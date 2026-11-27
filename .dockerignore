@@ -1,0 +1,10 @@
+datos/
+logs/
+tests/
+docs/
+despliegue/windows/
+**/__pycache__/
+*.pyc
+.git/
+.vscode/
+.env

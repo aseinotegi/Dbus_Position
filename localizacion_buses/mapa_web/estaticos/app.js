@@ -1,0 +1,559 @@
+/* Maqueta del mapa de buses. Solo consulta el servidor local (/api/*), nunca Moveuskadi.
+   - Filtro: una fila de chips («Todas», favoritas ★, «+ Líneas») + selector completo con buscador.
+   - Cada bus es un pequeño autobús orientado según su sentido de marcha, con el número dentro.
+   - «Paradas cerca de ti»: ubicación del móvil → paradas cercanas, próximos pasos y dónde va el bus. */
+'use strict';
+
+const HEX = { '8': '#d9480f', '9': '#1864ab', '29': '#2b8a3e' };
+const PALETA = ['#c2185b', '#6a1b9a', '#00838f', '#ef6c00', '#5d4037', '#283593', '#558b2f', '#ad1457'];
+const REFRESCO_MS = 5000;
+const REFRESCO_CERCA_MS = 20000;
+const CLAVE_FAV = 'mapa-buses.favoritas';
+const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
+// Autobús visto desde arriba, apuntando al norte (se rota con el rumbo). Caja 46×46, centro (23,23).
+const SVG_BUS = `<svg viewBox="0 0 46 46" aria-hidden="true">
+  <path class="flecha" d="M23 1 L29 8 L17 8 Z"/>
+  <rect class="carroceria" x="13" y="8" width="20" height="34" rx="5"/>
+  <rect class="parabrisas" x="15.5" y="10" width="15" height="5" rx="2"/>
+</svg>`;
+
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const color = (l) => HEX[l] || PALETA[[...String(l)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETA.length];
+
+const params = new URLSearchParams(location.search);
+const estado = {
+  rutas: [],
+  seleccion: new Set((params.get('lineas') || '').split(',').filter(Boolean)), // vacía = todas con GPS
+  favoritas: null,
+  datos: null, recibido: 0, errorServidor: null,
+  marcadores: new Map(), capasLinea: {},
+  tab: 'buses',
+  fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
+  verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no',
+  yo: null, yoMarker: null, capaCerca: L.layerGroup(), eligiendo: false, cerca: null, cercaTimer: null,
+};
+
+/* ------------------------------------------------------------------ mapa */
+const mapa = L.map('mapa', { zoomControl: false }).setView([43.3155, -1.975], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© OpenStreetMap · Datos Dbus vía Moveuskadi',
+}).addTo(mapa);
+mapa.createPane('paradas').style.zIndex = 450;   // encima de los recorridos, debajo de los buses
+const capaBuses = L.layerGroup().addTo(mapa);
+estado.capaCerca.addTo(mapa);
+
+$('#btn-mas').onclick = () => mapa.zoomIn();
+$('#btn-menos').onclick = () => mapa.zoomOut();
+$('#btn-norte').onclick = () => ajustarVista();
+$('#btn-ubicacion').onclick = () => { cambiarTab('cerca'); alternarHoja(true); pedirUbicacion(); };
+
+/* ------------------------------------------------------------------ tiempo */
+function relojAhora() {
+  const d = estado.datos;
+  return d ? Date.parse(d.reloj_utc) + (performance.now() - estado.recibido) * (d.ritmo || 1) : Date.now();
+}
+const edadS = (gps) => Math.max(0, (relojAhora() - Date.parse(gps)) / 1000);
+const esAntiguo = (s) => s > (estado.datos?.umbral_antiguo_s ?? 300);
+const hace = (s) => (s < 60 ? 'hace <1 min' : s < 3600 ? `hace ${Math.floor(s / 60)} min` : `hace ${Math.floor(s / 3600)} h`);
+const horaLocal = (utc) => new Date(utc).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const metros = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+
+/* ------------------------------------------------------------------ selección de líneas */
+const lineasGps = () => estado.datos?.lineas || estado.rutas.filter((r) => r.gps).map((r) => r.linea);
+const visible = (l) => (estado.seleccion.size ? estado.seleccion.has(l) : lineasGps().includes(l));
+const lineasActivas = () => (estado.seleccion.size ? [...estado.seleccion] : lineasGps());
+
+function cambiarSeleccion(nueva) {
+  estado.seleccion = new Set(nueva);
+  const url = new URL(location);
+  if (estado.seleccion.size) url.searchParams.set('lineas', [...estado.seleccion].join(','));
+  else url.searchParams.delete('lineas');
+  history.replaceState(null, '', url);
+  for (const [l, capa] of Object.entries(estado.capasLinea)) (visible(l) ? capa.addTo(mapa) : capa.remove());
+  pintarChips();
+  pintar();
+  ajustarVista();
+  if (estado.yo) cargarCercanas();
+}
+function alternarLinea(l) {
+  const s = new Set(estado.seleccion);
+  s.has(l) ? s.delete(l) : s.add(l);
+  cambiarSeleccion(s);
+}
+function cargarFavoritas() {
+  try { estado.favoritas = JSON.parse(localStorage.getItem(CLAVE_FAV)); } catch { estado.favoritas = null; }
+  if (!Array.isArray(estado.favoritas)) estado.favoritas = lineasGps().slice(0, 4);
+}
+function alternarFavorita(l) {
+  const i = estado.favoritas.indexOf(l);
+  i >= 0 ? estado.favoritas.splice(i, 1) : estado.favoritas.push(l);
+  localStorage.setItem(CLAVE_FAV, JSON.stringify(estado.favoritas));
+  pintarChips();
+  pintarRejilla();
+}
+
+function pintarChips() {
+  if (!estado.favoritas) return;
+  const cuenta = {};
+  (estado.datos?.vehiculos || []).forEach((v) => { cuenta[v.linea] = (cuenta[v.linea] || 0) + 1; });
+  const extra = [...estado.seleccion].filter((l) => !estado.favoritas.includes(l));
+  const gps = new Set(lineasGps());
+  const cont = $('#chips');
+  cont.innerHTML =
+    `<button class="chip todas" data-accion="todas" aria-pressed="${!estado.seleccion.size}">Todas</button>`
+    + [...estado.favoritas, ...extra].map((l) => `<button class="chip" data-linea="${esc(l)}" aria-pressed="${estado.seleccion.has(l)}"
+        style="--c:${color(l)}" aria-label="Línea ${esc(l)}${gps.has(l) ? `, ${cuenta[l] || 0} buses` : ', sin GPS'}">
+        <span class="num">${esc(l)}</span><span class="cuenta">${gps.has(l) ? (cuenta[l] ?? 0) + ' 🚌' : 'sin GPS'}</span></button>`).join('')
+    + '<button class="chip mas" data-accion="mas">+ Líneas</button>';
+  cont.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.accion === 'todas') cambiarSeleccion([]);
+    else if (b.dataset.accion === 'mas') abrirSelector();
+    else alternarLinea(b.dataset.linea);
+  }));
+}
+
+/* ------------------------------------------------------------------ selector completo */
+function abrirSelector() {
+  $('#velo').hidden = false;
+  $('#selector').hidden = false;
+  $('#buscador').value = '';
+  pintarRejilla();
+  setTimeout(() => $('#buscador').focus(), 50);
+}
+function cerrarSelector() { $('#velo').hidden = true; $('#selector').hidden = true; }
+$('#abrir-favoritas').onclick = abrirSelector;
+$('#cerrar-selector').onclick = cerrarSelector;
+$('#velo').onclick = cerrarSelector;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarSelector(); dejarDeElegir(); } });
+$('#buscador').addEventListener('input', pintarRejilla);
+$('#ver-todas').onclick = () => { cambiarSeleccion([]); cerrarSelector(); };
+
+function pintarRejilla() {
+  const q = $('#buscador').value.trim().toLowerCase();
+  const filas = estado.rutas.filter((r) => !q || r.linea.toLowerCase().startsWith(q) || r.nombre.toLowerCase().includes(q));
+  filas.sort((a, b) => (b.gps - a.gps) || (estado.favoritas.includes(b.linea) - estado.favoritas.includes(a.linea)));
+  $('#rejilla').innerHTML = filas.map((r) => {
+    const fav = estado.favoritas.includes(r.linea);
+    return `<li class="${r.gps ? '' : 'sin-gps'}" aria-selected="${estado.seleccion.has(r.linea)}" data-linea="${esc(r.linea)}">
+      <button class="num" style="--c:${color(r.linea)}" ${r.gps ? '' : 'disabled'} aria-label="Ver línea ${esc(r.linea)}">${esc(r.linea)}</button>
+      <span class="nombre">${esc(r.nombre || 'Línea ' + r.linea)}<small>${r.gps ? 'Posición GPS disponible' : 'Sin GPS en este piloto'}</small></span>
+      <button class="estrella" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de' : 'Añadir a'} mis líneas" ${r.gps ? '' : 'disabled'}>${ESTRELLA}</button>
+    </li>`;
+  }).join('') || '<li>No hay líneas que coincidan.</li>';
+  $('#rejilla').querySelectorAll('li[data-linea]').forEach((li) => {
+    if (li.classList.contains('sin-gps')) return;
+    const l = li.dataset.linea;
+    const ver = () => { cambiarSeleccion([l]); cerrarSelector(); };
+    li.querySelector('.num').onclick = ver;
+    li.querySelector('.nombre').onclick = ver;
+    li.querySelector('.estrella').onclick = () => alternarFavorita(l);
+  });
+}
+
+/* ------------------------------------------------------------------ recorridos y paradas */
+function ajustarVista() {
+  const limites = L.latLngBounds([]);
+  Object.entries(estado.capasLinea).filter(([l]) => visible(l))
+    .forEach(([, c]) => c.eachLayer((x) => (x.getBounds ? limites.extend(x.getBounds()) : null)));
+  if (!limites.isValid()) estado.marcadores.forEach((m) => visible(m.v?.linea) && limites.extend(m.marker.getLatLng()));
+  mapa.invalidateSize();
+  if (limites.isValid()) mapa.fitBounds(limites, { paddingTopLeft: [10, 60], paddingBottomRight: [70, 90] });
+}
+
+async function cargarTrazados() {
+  try {
+    const gj = await (await fetch('/api/lineas')).json();
+    const porLinea = {};
+    for (const f of gj.features) (porLinea[f.properties.linea] ||= []).push(f);
+    for (const [linea, feats] of Object.entries(porLinea)) {
+      const c = color(linea);
+      estado.capasLinea[linea] = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+        style: (f) => ({ color: c, weight: f.properties.principal ? 5 : 2, opacity: f.properties.principal ? 0.45 : 0.3,
+          dashArray: f.properties.principal ? null : '4 6' }),
+        pointToLayer: (f, ll) => L.circleMarker(ll, { pane: 'paradas', radius: 5, color: c, weight: 2.5, fillColor: '#fff', fillOpacity: 1 }),
+        onEachFeature: (f, layer) => {
+          const p = f.properties;
+          if (p.tipo === 'parada') {
+            layer.bindTooltip(esc(p.nombre), { direction: 'top' });
+            layer.on('click', () => abrirParada(p.stop_id, layer.getLatLng()));
+          } else {
+            layer.bindTooltip(`L${esc(p.linea)} → ${esc(p.destino)}${p.principal ? '' : ' (variante)'}`, { sticky: true });
+          }
+        },
+      });
+      if (visible(linea)) estado.capasLinea[linea].addTo(mapa);
+    }
+    if (!estado.yo) ajustarVista();          // con ubicación, se mantiene el encuadre de las paradas cercanas
+  } catch (e) { console.warn('Sin recorridos', e); }
+}
+
+/* ------------------------------------------------------------------ llegadas (parada) */
+function htmlParada(p, conDistancia) {
+  const cab = `<h3 data-parada="${esc(p.id)}">${esc(p.nombre)}${conDistancia
+    ? `<small>${metros(p.distancia_m)} · ${p.a_pie_min} min a pie</small>` : `<small>${esc(p.hora_local)}</small>`}</h3>`;
+  if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">Sin pasos programados de estas líneas en las próximas 2 horas.</div></div>`;
+  const filas = p.grupos.map((g) => {
+    const [primero, ...resto] = g.pasos;
+    const tiempo = (x) => (x.minutos < 1 ? 'ahora' : `${Math.round(x.minutos)} min`);
+    const bus = primero.bus;
+    let ref = '';
+    if (bus) {
+      const donde = bus.paradas === 0 ? 'en la parada o llegando'
+        : bus.paradas != null ? `a ${bus.paradas} parada${bus.paradas === 1 ? '' : 's'}${bus.metros != null ? ` (${metros(bus.metros)})` : ''}`
+          : 'en ruta';
+      ref = `<span class="ref">🚌 <a data-bus="${esc(bus.id)}">Bus ${esc(bus.id)} ${donde}</a> · ${hace(bus.edad_s)}</span>`;
+    } else {
+      ref = '<span class="ref">Aún no ha salido o sin GPS</span>';
+    }
+    const siguientes = (bus?.estimacion_min != null && estado.verEstimacion
+      ? `<small class="estim" title="Estimación propia: posición GPS + tiempos por tramo (${esc(bus.estimacion_fuente || '')})">≈ ${Math.round(bus.estimacion_min)} min según posición</small>` : '')
+      + (resto.length ? `<small>luego ${resto.map(tiempo).join(', ')}</small>` : '');
+    const origen = primero.origen === 'horario' ? '<small class="prog">programado</small>'
+      : primero.retraso_s > 0 ? `<small>+${Math.round(primero.retraso_s / 60)} min de retraso</small>` : '<small>a su hora</small>';
+    return `<div class="llegada" style="--c:${color(g.linea)}">
+      <span class="num">${esc(g.linea)}</span>
+      <span><span class="dest">→ ${esc(g.destino)}</span>${ref}</span>
+      <span class="tiempos"><b>${tiempo(primero)}</b>${origen}${siguientes}</span>
+    </div>`;
+  }).join('');
+  return `<div class="parada-card">${cab}${filas}</div>`;
+}
+
+function activarEnlacesBus(raiz) {
+  raiz.querySelectorAll('[data-bus]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); enfocarBus(a.dataset.bus); }));
+  raiz.querySelectorAll('[data-parada]').forEach((h) => h.addEventListener('click', () => {
+    const p = estado.cerca?.paradas.find((x) => x.id === h.dataset.parada);
+    if (p) mapa.setView([p.lat, p.lon], Math.max(mapa.getZoom(), 17));
+  }));
+}
+
+async function abrirParada(stopId, latlng) {
+  const pop = L.popup({ className: 'popup-parada', maxWidth: 300 }).setLatLng(latlng).setContent('Cargando…').openOn(mapa);
+  try {
+    const p = await (await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`)).json();
+    pop.setContent(`<div class="popup-parada">${htmlParada(p, false)}</div>`);
+    activarEnlacesBus(pop.getElement());
+  } catch { pop.setContent('No se pudo cargar la parada.'); }
+}
+
+function enfocarBus(id) {
+  const m = estado.marcadores.get(id);
+  if (!m) return;
+  if (window.innerWidth < 900) alternarHoja(false);
+  mapa.setView(m.marker.getLatLng(), Math.max(mapa.getZoom(), 16));
+  const el = m.marker.getElement()?.querySelector('.bus2');
+  el?.classList.add('resaltado');
+  setTimeout(() => el?.classList.remove('resaltado'), 2500);
+  m.marker.openPopup();
+}
+
+/* ------------------------------------------------------------------ ubicación y paradas cercanas */
+function pedirUbicacion() {
+  if (!navigator.geolocation) return avisoCerca('Este navegador no permite obtener la ubicación. Usa «Elegir en el mapa».');
+  if (!window.isSecureContext) return avisoCerca('El navegador solo da la ubicación en páginas seguras (HTTPS o localhost). Arranca el servidor con --https o usa «Elegir en el mapa».');
+  avisoCerca('Buscando tu ubicación…');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false),
+    (err) => avisoCerca(err.code === 1 ? 'Permiso de ubicación denegado. Puedes elegir un punto en el mapa.'
+      : 'No se pudo obtener la ubicación. Puedes elegir un punto en el mapa.'),
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+}
+function avisoCerca(t) { $('#cerca-nota').textContent = t; }
+
+function fijarUbicacion(lat, lon, simulada) {
+  estado.yo = { lat, lon, simulada };
+  dejarDeElegir();
+  if (!estado.yoMarker) {
+    estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
+  }
+  estado.yoMarker.setLatLng([lat, lon]).bindTooltip(simulada ? 'Ubicación elegida' : 'Estás aquí');
+  cargarCercanas(true);
+  clearInterval(estado.cercaTimer);
+  estado.cercaTimer = setInterval(() => cargarCercanas(false), REFRESCO_CERCA_MS);
+}
+
+async function cargarCercanas(encuadrar) {
+  if (!estado.yo) return;
+  try {
+    const c = await (await fetch(`/api/cercanas?lat=${estado.yo.lat}&lon=${estado.yo.lon}&lineas=${lineasActivas().join(',')}`)).json();
+    estado.cerca = c;
+    if (c.lejos) {
+      avisoCerca('Estás lejos de las líneas del piloto. Toca «Elegir en el mapa» y marca un punto de Donostia para probar.');
+    } else {
+      avisoCerca(`${estado.yo.simulada ? 'Punto elegido en el mapa' : 'Tu ubicación'} · paradas de ${lineasActivas().map((l) => 'L' + l).join(', ')} a menos de ${c.radio_m} m (o las más próximas).`);
+    }
+    $('#cerca-lista').innerHTML = c.paradas.map((p) => htmlParada(p, true)).join('') || '<p class="nota">No hay paradas de estas líneas cerca.</p>';
+    activarEnlacesBus($('#cerca-lista'));
+    estado.capaCerca.clearLayers();
+    L.circle([c.lat, c.lon], { radius: c.radio_m, className: 'yo-radio', color: '#1e88e5', weight: 1, fillOpacity: 0.05 }).addTo(estado.capaCerca);
+    const lim = L.latLngBounds([[c.lat, c.lon]]);
+    c.paradas.forEach((p) => {
+      L.circleMarker([p.lat, p.lon], { pane: 'paradas', radius: 9, color: '#1e88e5', weight: 3, fill: false, className: 'parada-cerca' })
+        .on('click', () => abrirParada(p.id, [p.lat, p.lon])).addTo(estado.capaCerca);
+      lim.extend([p.lat, p.lon]);
+    });
+    if (encuadrar && !c.lejos) mapa.fitBounds(lim.pad(0.4), { paddingBottomRight: [70, 120], maxZoom: 17 });
+  } catch (e) {
+    avisoCerca('No se pudieron cargar las paradas cercanas.');
+  }
+}
+
+function empezarAElegir() {
+  estado.eligiendo = true;
+  $('#elegir-mapa').setAttribute('aria-pressed', 'true');
+  mapa.getContainer().classList.add('eligiendo');
+  avisoCerca('Toca el mapa en el punto donde estarías.');
+  if (window.innerWidth < 900) alternarHoja(false);
+}
+function dejarDeElegir() {
+  estado.eligiendo = false;
+  $('#elegir-mapa')?.setAttribute('aria-pressed', 'false');
+  mapa.getContainer().classList.remove('eligiendo');
+}
+mapa.on('click', (e) => {
+  if (!estado.eligiendo) return;
+  fijarUbicacion(e.latlng.lat, e.latlng.lng, true);
+  cambiarTab('cerca');
+  alternarHoja(true);
+});
+$('#usar-ubicacion').onclick = pedirUbicacion;
+$('#elegir-mapa').onclick = () => (estado.eligiendo ? dejarDeElegir() : empezarAElegir());
+
+/* ------------------------------------------------------------------ datos y autobuses */
+async function refrescar() {
+  try {
+    const r = await fetch('/api/datos', { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    estado.datos = await r.json();
+    estado.recibido = performance.now();
+    estado.errorServidor = null;
+  } catch (e) {
+    estado.errorServidor = 'Sin conexión con el servidor local';
+  }
+  pintar();
+  pintarChips();
+}
+
+function htmlBus(v, ant) {
+  if (v.rumbo == null) {
+    return `<div class="bus2 sin-rumbo${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}"><div class="cuerpo"><div class="cuadro"></div></div><div class="num">${esc(v.linea)}</div></div>`;
+  }
+  return `<div class="bus2${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}">
+    <div class="cuerpo" style="transform:rotate(${v.rumbo}deg)">${SVG_BUS}</div><div class="num">${esc(v.linea)}</div></div>`;
+}
+const icono = (v, ant) => L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -20], tooltipAnchor: [0, 16], html: htmlBus(v, ant) });
+
+function popupHtml(v) {
+  const s = edadS(v.gps_utc);
+  const ant = esAntiguo(s);
+  const filas = [];
+  if (v.parada?.nombre) filas.push(['Cerca de', esc(v.parada.nombre)]);
+  if (v.retraso_s != null) filas.push(['Según Dbus', v.retraso_s > 0 ? `+${Math.round(v.retraso_s / 60)} min de retraso` : 'a su hora']);
+  filas.push(['Posición', `<span class="${ant ? 'antiguo-txt' : ''}">${hace(s)}${ant ? ' (antigua)' : ''}</span> · GPS ${horaLocal(v.gps_utc)}`]);
+  filas.push(['Autobús', esc(v.id)]);
+  return `<div class="popup"><b>Línea ${esc(v.linea)}</b>${v.destino ? ` → ${esc(v.destino)}` : ''}
+    <dl>${filas.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
+}
+
+function pintar() {
+  const d = estado.datos;
+  const modo = $('#modo');
+  const avisos = [];
+  let grave = false;
+  if (estado.errorServidor) { avisos.push(estado.errorServidor); grave = true; }
+  if (d) {
+    if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
+    else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
+    const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
+    if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push('Sin datos nuevos: el servicio de posiciones no responde'); grave = true; }
+    if (!d.gtfs.disponible) avisos.push('Sin recorridos: solo posiciones');
+  }
+  modo.hidden = !avisos.length;
+  modo.className = 'estado-modo' + (grave ? ' error' : '');
+  modo.textContent = avisos.join(' · ');
+  if (!d) return;
+
+  const visibles = d.vehiculos.filter((v) => visible(v.linea));
+  const ids = new Set(visibles.map((v) => v.id));
+  for (const [id, m] of estado.marcadores) {
+    if (!ids.has(id)) { capaBuses.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
+  }
+  for (const v of visibles) {
+    const ant = esAntiguo(edadS(v.gps_utc));
+    let m = estado.marcadores.get(v.id);
+    if (!m) {
+      const marker = L.marker([v.lat, v.lon], { icon: icono(v, ant), title: `Línea ${v.linea}${v.destino ? ' hacia ' + v.destino : ''}` });
+      marker.bindTooltip('', { permanent: true, direction: 'bottom', className: 'hace' });
+      marker.bindPopup('');
+      const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });
+      m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo };
+      capaBuses.addLayer(rastro);
+      capaBuses.addLayer(marker);
+      estado.marcadores.set(v.id, m);
+    } else if (Date.parse(v.gps_utc) >= Date.parse(m.gps)) {
+      m.marker.setLatLng([v.lat, v.lon]);   // nunca retrocede: solo con hora GPS igual o posterior
+      m.gps = v.gps_utc;
+    }
+    if (m.ant !== ant || m.rumbo !== v.rumbo) {
+      const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
+      if (cuerpo && m.ant === ant && v.rumbo != null && m.rumbo != null) cuerpo.style.transform = `rotate(${v.rumbo}deg)`;
+      else m.marker.setIcon(icono(v, ant));
+      m.ant = ant;
+      m.rumbo = v.rumbo;
+    }
+    m.rastro.setLatLngs(v.rastro);
+    m.v = v;
+    m.marker.getPopup().setContent(popupHtml(v));
+  }
+  pintarFantasmas(visibles);
+  pintarLista(visibles);
+  pintarFuentes(d);
+  pintarDiagnostico(d);
+  actualizarEdades();
+}
+
+/* Posición estimada: nunca sustituye al último GPS; se dibuja aparte y se corrige con cada GPS nuevo. */
+function pintarFantasmas(visibles) {
+  const quedan = new Set();
+  if (estado.verEstimacion) {
+    for (const v of visibles) {
+      const e = v.estimado;
+      if (!e) continue;
+      quedan.add(v.id);
+      const html = `<div class="bus2 fantasma" style="--c:${color(v.linea)}"><div class="cuerpo" style="transform:rotate(${v.rumbo ?? 0}deg)">${SVG_BUS}</div><div class="num">${esc(v.linea)}</div></div>`;
+      let f = estado.fantasmas.get(v.id);
+      if (!f) {
+        const marker = L.marker([e.lat, e.lon], { interactive: true, zIndexOffset: -500, title: 'Posición estimada' });
+        const linea = L.polyline(e.tramo, { color: color(v.linea), weight: 3, opacity: 0.6, dashArray: '1 7', lineCap: 'round' });
+        f = { marker, linea };
+        capaBuses.addLayer(linea);
+        capaBuses.addLayer(marker);
+        estado.fantasmas.set(v.id, f);
+      }
+      f.marker.setIcon(L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], html }));
+      f.marker.setLatLng([e.lat, e.lon]);
+      f.marker.bindTooltip(`Estimado: +${metros(e.avance_m)} desde el último GPS (${hace(e.segundos)}) · según ${esc(e.fuente || 'modelo')}`);
+      f.linea.setLatLngs(e.tramo);
+    }
+  }
+  for (const [id, f] of estado.fantasmas) {
+    if (!quedan.has(id)) { capaBuses.removeLayer(f.marker); capaBuses.removeLayer(f.linea); estado.fantasmas.delete(id); }
+  }
+}
+$('#ver-estimacion').checked = estado.verEstimacion;
+$('#ver-estimacion').addEventListener('change', (e) => {
+  estado.verEstimacion = e.target.checked;
+  localStorage.setItem('mapa-buses.estimacion', e.target.checked ? 'si' : 'no');
+  pintar();
+});
+
+function actualizarEdades() {
+  for (const m of estado.marcadores.values()) {
+    if (!m.v) continue;
+    const s = edadS(m.v.gps_utc);
+    const ant = esAntiguo(s);
+    const tt = m.marker.getTooltip();
+    tt.setContent(hace(s));
+    tt.getElement()?.classList.toggle('antiguo', ant);
+    if (m.ant !== ant) { m.marker.setIcon(icono(m.v, ant)); m.ant = ant; }
+  }
+  document.querySelectorAll('[data-gps]').forEach((el) => {
+    const s = edadS(el.dataset.gps);
+    el.textContent = hace(s);
+    el.closest('li')?.classList.toggle('antiguo', esAntiguo(s));
+  });
+}
+
+function flechaMini(rumbo, c) {
+  if (rumbo == null) return '';
+  return `<svg class="rumbo-mini" viewBox="0 0 12 12" style="transform:rotate(${rumbo}deg)"><path d="M6 0 L11 11 L6 8 L1 11 Z" fill="${c}"/></svg>`;
+}
+
+function pintarLista(visibles) {
+  const n = visibles.length;
+  const nAnt = visibles.filter((v) => esAntiguo(edadS(v.gps_utc))).length;
+  const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ') : 'todas las líneas';
+  if (estado.tab === 'cerca') {
+    $('#resumen').textContent = estado.cerca ? `${estado.cerca.paradas.length} paradas cerca · ${sel}` : 'Paradas cerca de ti';
+    $('#subresumen').textContent = estado.yo ? 'Toca para ver los próximos buses' : 'Usa tu ubicación o elige un punto';
+  } else {
+    $('#resumen').textContent = n ? `${n} autobús${n === 1 ? '' : 'es'} · ${sel}` : `Sin autobuses · ${sel}`;
+    $('#subresumen').textContent = n ? (nAnt ? `${nAnt} con posición antigua · ` : '') + 'Toca para ver la lista' : '';
+  }
+  const ul = $('#lista');
+  if (!n) {
+    ul.innerHTML = `<li class="vacio">${estado.datos.ronda === 0 ? 'Consultando…'
+      : 'No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).'}</li>`;
+    return;
+  }
+  ul.innerHTML = visibles.map((v) => `
+    <li data-id="${esc(v.id)}" style="--c:${color(v.linea)}">
+      <span class="num">${esc(v.linea)}</span>
+      <span class="info"><b>${flechaMini(v.rumbo, color(v.linea))}${v.destino ? esc(v.destino) : 'Línea ' + esc(v.linea)}</b>
+        <span>${v.parada?.nombre ? 'Cerca de ' + esc(v.parada.nombre) : 'Bus ' + esc(v.id)}</span></span>
+      <span class="edad" data-gps="${esc(v.gps_utc)}"></span>
+    </li>`).join('');
+  ul.querySelectorAll('li[data-id]').forEach((li) => li.addEventListener('click', () => enfocarBus(li.dataset.id)));
+}
+
+function pintarFuentes(d) {
+  $('#fuentes').innerHTML = Object.entries(d.fuentes).map(([nombre, f]) => {
+    const clase = f.estado === 'ok' ? 'ok' : f.estado === 'error' ? 'error' : '';
+    const det = f.estado === 'error' ? `error ×${f.errores_consecutivos}` : f.ultima_ok_utc ? `leída ${new Date(f.ultima_ok_utc).toLocaleTimeString('es-ES')}` : 'sin datos';
+    return `<span class="${clase}" title="${esc(f.ultimo_error || '')}">${esc(nombre)} · ${det}</span>`;
+  }).join('') + `<span>${d.gtfs.disponible ? 'GTFS ' + esc(d.gtfs.version || '') : 'sin GTFS'}</span>`;
+}
+
+function pintarDiagnostico(d) {
+  const nombres = {
+    nuevo_vehiculo: 'Vehículos nuevos', posicion_nueva: 'Posiciones nuevas', cambio_viaje: 'Cambios de viaje',
+    repetida: 'Lecturas repetidas', coincide_otra_fuente: 'Coincidencias entre fuentes',
+    discrepancia: 'Discrepancias (misma hora, otro punto)', antigua_ignorada: 'Lecturas antiguas ignoradas',
+    sin_hora_gps: 'Sin hora GPS', coordenada_invalida: 'Coordenada inválida', sin_vehiculo: 'Sin id de vehículo',
+  };
+  const filas = Object.entries(d.fusion).map(([k, n]) => `<tr><td>${esc(nombres[k] || k)}</td><td>${n}</td></tr>`).join('');
+  const rumbos = d.vehiculos.reduce((a, v) => { a[v.rumbo_origen || 'sin rumbo'] = (a[v.rumbo_origen || 'sin rumbo'] || 0) + 1; return a; }, {});
+  const disc = d.discrepancias.map((x) => `<li>Bus ${esc(x.vehiculo_id)} ${horaLocal(x.gps)}: ${x.distancia_m} m</li>`).join('');
+  $('#diag').innerHTML = `<p>${esc(d.etiqueta)} · ronda ${d.ronda}${d.rondas_total ? '/' + d.rondas_total : ''}</p>`
+    + `<p>Sentido de los iconos: ${Object.entries(rumbos).map(([k, n]) => `${esc(k)} ${n}`).join(', ')} (no se publica rumbo; se calcula sobre el recorrido)</p>`
+    + `<table>${filas || '<tr><td>Sin lecturas aún</td></tr>'}</table>` + (disc ? `<ul>${disc}</ul>` : '')
+    + (d.prediccion ? `<p>Predicción: ${esc(d.prediccion.modelo.estado)}${d.prediccion.evaluadas
+      ? ` · ${d.prediccion.evaluadas} posiciones evaluadas: error mediano ${d.prediccion.error_mediano_estimacion_m} m con estimación frente a ${d.prediccion.error_mediano_sin_estimar_m} m dejando el bus quieto`
+      : ' · evaluando con cada GPS nuevo…'}</p>` : '');
+}
+
+/* ------------------------------------------------------------------ hoja y pestañas */
+function alternarHoja(abrir) {
+  const h = $('#hoja-buses');
+  const nueva = abrir ?? h.dataset.abierta !== 'true';
+  h.dataset.abierta = String(nueva);
+  $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
+}
+$('#hoja-asa').onclick = () => alternarHoja();
+
+function cambiarTab(tab) {
+  estado.tab = tab;
+  document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  $('#panel-cerca').hidden = tab !== 'cerca';
+  $('#lista').hidden = tab !== 'buses';
+  if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
+}
+document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
+
+/* ------------------------------------------------------------------ arranque */
+(async function iniciar() {
+  try { estado.rutas = await (await fetch('/api/rutas')).json(); } catch { estado.rutas = []; }
+  await refrescar();
+  cargarFavoritas();
+  pintarChips();
+  cargarTrazados();
+  setInterval(refrescar, REFRESCO_MS);
+  setInterval(actualizarEdades, 1000);
+  if (params.get('tab') === 'cerca') { cambiarTab('cerca'); alternarHoja(true); }
+  const demo = params.get('yo');                 // ?yo=lat,lon para enseñar la maqueta con un punto fijo
+  if (demo) {
+    const [la, lo] = demo.split(',').map(Number);
+    if (Number.isFinite(la) && Number.isFinite(lo)) { cambiarTab('cerca'); alternarHoja(true); fijarUbicacion(la, lo, true); }
+  }
+})();

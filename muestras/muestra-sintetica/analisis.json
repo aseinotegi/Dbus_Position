@@ -1,0 +1,714 @@
+{
+  "sesion": {
+    "carpeta": "muestras\\muestra-sintetica",
+    "version_formato": 2,
+    "inicio_utc": "2026-11-27 08:00:00+00:00",
+    "fin_utc": "2026-11-27 08:09:40.650000+00:00",
+    "duracion_s": 580.65,
+    "rondas": 30,
+    "intervalo_s": 20,
+    "lineas": [
+      "8",
+      "9",
+      "29"
+    ],
+    "muestra": true
+  },
+  "descargas": {
+    "GTFS-RT": {
+      "consultas": 30,
+      "ok": 30,
+      "error": 0,
+      "descarga_s": {
+        "n": 30,
+        "min": 0.18,
+        "mediana": 0.18,
+        "p95": 0.18,
+        "max": 0.18
+      },
+      "ficheros_distintos": 7,
+      "consultas_fichero_repetido": 22,
+      "intervalo_cambio_fichero_s": {
+        "n": 7,
+        "min": 20.0,
+        "mediana": 80.0,
+        "p95": 120.0,
+        "max": 120.0
+      },
+      "recepcion_menos_hora_feed_s": {
+        "n": 30,
+        "min": 43.18,
+        "mediana": 93.18,
+        "p95": 143.18,
+        "max": 143.18
+      },
+      "last_modified_distintos": 5,
+      "errores": {},
+      "http": {
+        "200": 30
+      }
+    },
+    "SIRI": {
+      "consultas": 30,
+      "ok": 27,
+      "error": 3,
+      "descarga_s": {
+        "n": 27,
+        "min": 0.65,
+        "mediana": 0.65,
+        "p95": 0.65,
+        "max": 0.65
+      },
+      "ficheros_distintos": 6,
+      "consultas_fichero_repetido": 20,
+      "intervalo_cambio_fichero_s": {
+        "n": 6,
+        "min": 20.0,
+        "mediana": 90.0,
+        "p95": 120.0,
+        "max": 120.0
+      },
+      "recepcion_menos_hora_feed_s": {
+        "n": 0,
+        "min": null,
+        "mediana": null,
+        "p95": null,
+        "max": null
+      },
+      "last_modified_distintos": 5,
+      "errores": {
+        "HTTPError: 503 Service Unavailable (simulado)": 3
+      },
+      "http": {
+        "200": 27,
+        "503": 3
+      }
+    },
+    "rondas_sin_fuentes": 0,
+    "rondas_salvadas_por": {
+      "GTFS-RT": 3
+    }
+  },
+  "cobertura": {
+    "GTFS-RT|8": {
+      "vehiculos": 2,
+      "viajes": 2,
+      "posiciones": 60,
+      "con_hora_gps": 60,
+      "coord_validas": 60,
+      "consultas_ok_sin_vehiculos": 0,
+      "consultas_ok": 30
+    },
+    "GTFS-RT|9": {
+      "vehiculos": 2,
+      "viajes": 2,
+      "posiciones": 60,
+      "con_hora_gps": 60,
+      "coord_validas": 60,
+      "consultas_ok_sin_vehiculos": 0,
+      "consultas_ok": 30
+    },
+    "GTFS-RT|29": {
+      "vehiculos": 2,
+      "viajes": 2,
+      "posiciones": 48,
+      "con_hora_gps": 48,
+      "coord_validas": 48,
+      "consultas_ok_sin_vehiculos": 6,
+      "consultas_ok": 30
+    },
+    "SIRI|8": {
+      "vehiculos": 2,
+      "viajes": 2,
+      "posiciones": 54,
+      "con_hora_gps": 54,
+      "coord_validas": 54,
+      "consultas_ok_sin_vehiculos": 0,
+      "consultas_ok": 27
+    },
+    "SIRI|9": {
+      "vehiculos": 2,
+      "viajes": 2,
+      "posiciones": 54,
+      "con_hora_gps": 54,
+      "coord_validas": 54,
+      "consultas_ok_sin_vehiculos": 0,
+      "consultas_ok": 27
+    },
+    "SIRI|29": {
+      "vehiculos": 2,
+      "viajes": 2,
+      "posiciones": 42,
+      "con_hora_gps": 42,
+      "coord_validas": 42,
+      "consultas_ok_sin_vehiculos": 6,
+      "consultas_ok": 27
+    }
+  },
+  "actualizacion": {
+    "GTFS-RT": {
+      "lecturas": 168,
+      "posiciones_nuevas": 22,
+      "repetidas": 139,
+      "retrocesos": 1,
+      "intervalo_gps_s": {
+        "n": 21,
+        "min": 120.0,
+        "mediana": 120.0,
+        "p95": 120.0,
+        "max": 120.0
+      },
+      "publicada_sin_cambiar_mas_5min": 0,
+      "max_publicada_sin_cambiar_s": 140.0
+    },
+    "SIRI": {
+      "lecturas": 150,
+      "posiciones_nuevas": 24,
+      "repetidas": 120,
+      "retrocesos": 0,
+      "intervalo_gps_s": {
+        "n": 21,
+        "min": 120.0,
+        "mediana": 120.0,
+        "p95": 120.0,
+        "max": 120.0
+      },
+      "publicada_sin_cambiar_mas_5min": 0,
+      "max_publicada_sin_cambiar_s": 120.0
+    }
+  },
+  "frescura": {
+    "GTFS-RT": {
+      "todas_s": {
+        "n": 168,
+        "min": 89.18,
+        "mediana": 149.18,
+        "p95": 192.18,
+        "max": 232.18
+      },
+      "al_aparecer_s": {
+        "n": 22,
+        "min": 89.18,
+        "mediana": 92.18,
+        "p95": 92.18,
+        "max": 109.18
+      },
+      "mas_de_umbral": 30,
+      "umbral_s": 180,
+      "hora_gps_en_futuro": 0
+    },
+    "SIRI": {
+      "todas_s": {
+        "n": 150,
+        "min": 89.65,
+        "mediana": 132.65,
+        "p95": 192.65,
+        "max": 192.65
+      },
+      "al_aparecer_s": {
+        "n": 24,
+        "min": 89.65,
+        "mediana": 92.65,
+        "p95": 126.64999999999992,
+        "max": 152.65
+      },
+      "mas_de_umbral": 22,
+      "umbral_s": 180,
+      "hora_gps_en_futuro": 0
+    }
+  },
+  "cadena": {
+    "GTFS-RT|gps→fichero": {
+      "n": 22,
+      "min": 46.0,
+      "mediana": 47.5,
+      "p95": 49.0,
+      "max": 49.0
+    },
+    "GTFS-RT|fichero→publicado": {
+      "n": 22,
+      "min": 38.0,
+      "mediana": 38.0,
+      "p95": 38.0,
+      "max": 38.0
+    },
+    "GTFS-RT|gps→publicado": {
+      "n": 22,
+      "min": 84.0,
+      "mediana": 85.5,
+      "p95": 87.0,
+      "max": 87.0
+    },
+    "GTFS-RT|publicado→recibido": {
+      "n": 22,
+      "min": 5.18,
+      "mediana": 5.18,
+      "p95": 5.18,
+      "max": 25.18
+    },
+    "SIRI|gps→fichero": {
+      "n": 0,
+      "min": null,
+      "mediana": null,
+      "p95": null,
+      "max": null
+    },
+    "SIRI|fichero→publicado": {
+      "n": 0,
+      "min": null,
+      "mediana": null,
+      "p95": null,
+      "max": null
+    },
+    "SIRI|gps→publicado": {
+      "n": 24,
+      "min": 84.0,
+      "mediana": 87.0,
+      "p95": 87.0,
+      "max": 87.0
+    },
+    "SIRI|publicado→recibido": {
+      "n": 24,
+      "min": 5.65,
+      "mediana": 5.65,
+      "p95": 39.64999999999991,
+      "max": 65.65
+    }
+  },
+  "concordancia": {
+    "comunes": 28,
+    "solo_GTFS-RT": 0,
+    "solo_SIRI": 0,
+    "distancia_m": {
+      "n": 28,
+      "min": 0.0,
+      "mediana": 0.0,
+      "p95": 0.0,
+      "max": 35.02645027342205
+    },
+    "desacuerdos": 1,
+    "primero": {
+      "misma ronda": 27,
+      "SIRI antes": 1
+    },
+    "mismo_gps_otro_viaje": 0,
+    "inestables": {
+      "GTFS-RT": 0,
+      "SIRI": 1
+    },
+    "ejemplos_desacuerdo": [
+      {
+        "vehiculo": "9001",
+        "viaje": "18100009000209200101",
+        "gps": "2026-11-27 08:02:28+00:00",
+        "m": 35.02645027342205,
+        "GTFS-RT": [
+          43.321132,
+          -1.976938
+        ],
+        "SIRI": [
+          43.321447,
+          -1.976938
+        ]
+      }
+    ]
+  },
+  "combinar": {
+    "GTFS-RT": {
+      "vehiculo_ronda": 180,
+      "mejoradas": 1,
+      "segundos_ganados": {
+        "n": 1,
+        "min": 120.0,
+        "mediana": 120.0,
+        "p95": 120.0,
+        "max": 120.0
+      },
+      "recuperadas": 0
+    },
+    "SIRI": {
+      "vehiculo_ronda": 180,
+      "mejoradas": 0,
+      "segundos_ganados": {
+        "n": 0,
+        "min": null,
+        "mediana": null,
+        "p95": null,
+        "max": null
+      },
+      "recuperadas": 0
+    }
+  },
+  "saltos": {
+    "distancia_m": {
+      "n": 21,
+      "min": 44.19441958703624,
+      "mediana": 143.73331573541304,
+      "p95": 214.56128667371385,
+      "max": 434.85629174373173
+    },
+    "tiempo_s": {
+      "n": 21,
+      "min": 120.0,
+      "mediana": 120.0,
+      "p95": 120.0,
+      "max": 120.0
+    },
+    "kmh": {
+      "n": 21,
+      "min": 1.3258325876110875,
+      "mediana": 4.311999472062391,
+      "p95": 6.4368386002114155,
+      "max": 13.045688752311953
+    },
+    "sin_desplazamiento": 0,
+    "sospechosos": 0
+  },
+  "campos": {
+    "GTFS-RT|sentido": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|parada_ref": {
+      "rellenos": 168,
+      "total": 168,
+      "distintos": 15,
+      "top": [
+        [
+          "56",
+          19
+        ],
+        [
+          "96",
+          18
+        ],
+        [
+          "524",
+          12
+        ],
+        [
+          "452",
+          12
+        ],
+        [
+          "93",
+          12
+        ]
+      ]
+    },
+    "GTFS-RT|entidad_ref": {
+      "rellenos": 168,
+      "total": 168,
+      "distintos": 6,
+      "top": [
+        [
+          "8001",
+          30
+        ],
+        [
+          "8002",
+          30
+        ],
+        [
+          "9001",
+          30
+        ],
+        [
+          "9002",
+          30
+        ],
+        [
+          "2901",
+          24
+        ]
+      ]
+    },
+    "GTFS-RT|velocidad_publicada": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|ocupacion_publicada": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|ocupacion_porcentaje": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|rumbo_publicado": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|estado_parada": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|secuencia_parada": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|inicio_viaje": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "GTFS-RT|registro_utc": {
+      "rellenos": 0,
+      "total": 168,
+      "distintos": 0,
+      "top": []
+    },
+    "SIRI|sentido": {
+      "rellenos": 0,
+      "total": 150,
+      "distintos": 0,
+      "top": []
+    },
+    "SIRI|parada_ref": {
+      "rellenos": 150,
+      "total": 150,
+      "distintos": 15,
+      "top": [
+        [
+          "56",
+          15
+        ],
+        [
+          "96",
+          15
+        ],
+        [
+          "70",
+          12
+        ],
+        [
+          "157",
+          12
+        ],
+        [
+          "369",
+          12
+        ]
+      ]
+    },
+    "SIRI|entidad_ref": {
+      "rellenos": 150,
+      "total": 150,
+      "distintos": 6,
+      "top": [
+        [
+          "8001",
+          27
+        ],
+        [
+          "8002",
+          27
+        ],
+        [
+          "9001",
+          27
+        ],
+        [
+          "9002",
+          27
+        ],
+        [
+          "2901",
+          21
+        ]
+      ]
+    },
+    "SIRI|velocidad_publicada": {
+      "rellenos": 150,
+      "total": 150,
+      "distintos": 1,
+      "top": [
+        [
+          "0",
+          150
+        ]
+      ]
+    },
+    "SIRI|ocupacion_publicada": {
+      "rellenos": 150,
+      "total": 150,
+      "distintos": 1,
+      "top": [
+        [
+          "empty",
+          150
+        ]
+      ]
+    },
+    "SIRI|ocupacion_porcentaje": {
+      "rellenos": 0,
+      "total": 150,
+      "distintos": 0,
+      "top": []
+    },
+    "SIRI|rumbo_publicado": {
+      "rellenos": 0,
+      "total": 150,
+      "distintos": 0,
+      "top": []
+    },
+    "SIRI|estado_parada": {
+      "rellenos": 0,
+      "total": 150,
+      "distintos": 0,
+      "top": []
+    },
+    "SIRI|secuencia_parada": {
+      "rellenos": 0,
+      "total": 150,
+      "distintos": 0,
+      "top": []
+    },
+    "SIRI|inicio_viaje": {
+      "rellenos": 0,
+      "total": 150,
+      "distintos": 0,
+      "top": []
+    },
+    "SIRI|registro_utc": {
+      "rellenos": 150,
+      "total": 150,
+      "distintos": 10,
+      "top": [
+        [
+          "2026-11-27T07:58:28.000Z",
+          18
+        ],
+        [
+          "2026-11-27T07:58:31.000Z",
+          18
+        ],
+        [
+          "2026-11-27T08:02:28.000Z",
+          18
+        ],
+        [
+          "2026-11-27T08:02:31.000Z",
+          18
+        ],
+        [
+          "2026-11-27T08:04:28.000Z",
+          18
+        ]
+      ]
+    }
+  },
+  "gtfs": {
+    "viajes": 6,
+    "viajes_encontrados": 6,
+    "ruta_coincide": 6,
+    "paradas": 15,
+    "paradas_encontradas": 15,
+    "parada_en_patron": 318,
+    "con_patron": 318,
+    "distancia_trazado_m": {
+      "n": 28,
+      "min": 0.0,
+      "mediana": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "mas_50m": 0,
+    "mas_150m": 0
+  },
+  "veredicto": [
+    {
+      "estado": "✅",
+      "criterio": "Disponibilidad GTFS-RT",
+      "observado": "100.0 % correctas",
+      "lectura": "estable"
+    },
+    {
+      "estado": "⚠️",
+      "criterio": "Disponibilidad SIRI",
+      "observado": "90.0 % correctas",
+      "lectura": "conviene una fuente de respaldo"
+    },
+    {
+      "estado": "✅",
+      "criterio": "Posiciones utilizables (hora GPS y coordenada)",
+      "observado": "100.0 % de 318",
+      "lectura": "casi todas usables"
+    },
+    {
+      "estado": "✅",
+      "criterio": "Todas las líneas con vehículos",
+      "observado": "sí",
+      "lectura": "cobertura completa"
+    },
+    {
+      "estado": "⚠️",
+      "criterio": "Frescura del punto nuevo (mediana)",
+      "observado": "1 min 32 s",
+      "lectura": "útil si se muestra la edad"
+    },
+    {
+      "estado": "⚠️",
+      "criterio": "Cadencia de posiciones nuevas (mediana)",
+      "observado": "2 min 00 s",
+      "lectura": "a saltos: no animar el icono"
+    },
+    {
+      "estado": "ℹ️",
+      "criterio": "Redundancia entre fuentes",
+      "observado": "28 puntos comunes, 1 desacuerdos, mejoras al combinar 1/0",
+      "lectura": "combinar aporta algo: mantener ambas"
+    },
+    {
+      "estado": "✅",
+      "criterio": "Cruce de viajes con GTFS estático",
+      "observado": "100 %",
+      "lectura": "destino, sentido y trazado disponibles"
+    },
+    {
+      "estado": "✅",
+      "criterio": "Ajuste GPS al trazado (p95)",
+      "observado": "0 m",
+      "lectura": "GPS coherente con el recorrido"
+    },
+    {
+      "estado": "ℹ️",
+      "criterio": "Velocidad en GTFS-RT",
+      "observado": "no viene",
+      "lectura": "no utilizable"
+    },
+    {
+      "estado": "ℹ️",
+      "criterio": "Ocupación en GTFS-RT",
+      "observado": "no viene",
+      "lectura": "no utilizable"
+    },
+    {
+      "estado": "ℹ️",
+      "criterio": "Velocidad en SIRI",
+      "observado": "constante '0'",
+      "lectura": "no informativa"
+    },
+    {
+      "estado": "ℹ️",
+      "criterio": "Ocupación en SIRI",
+      "observado": "constante 'empty'",
+      "lectura": "no informativa"
+    }
+  ]
+}

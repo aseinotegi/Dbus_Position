@@ -1,0 +1,61 @@
+# Hoja de ruta
+
+Objetivo: un servicio de buses que sorprenda a los usuarios, combinando la posición GPS con predicciones
+basadas en el histórico, y una propuesta concreta para integrarlo en la app de Dbus.
+
+## Fase 0 · Viabilidad de los datos ✅ (27/11/2026)
+
+- [x] Lectores GTFS-RT, SIRI y TripUpdates; inventario de campos.
+- [x] Captura y análisis de calidad: fuentes redundantes, 100 % de descargas correctas, GPS cada ~2 min,
+      ~1 min 43 s de antigüedad al publicarse, 100 % de cruce con el GTFS estático.
+- [x] Veredicto: **hay base** para mostrar la «última posición conocida» indicando su antigüedad.
+
+## Fase 1 · Maqueta con el estilo de la app ✅
+
+- [x] Mapa web y móvil; filtro de líneas en una fila (favoritas, «+ Líneas», buscador).
+- [x] Autobús orientado según el sentido de marcha (calculado sobre el recorrido) y «hace x min» discreto.
+- [x] Paradas cercanas con ubicación, próximos pasos (horario + retraso de Dbus) y bus de referencia.
+- [x] Docker multiplataforma (amd64 / arm64) listo para la Raspberry.
+
+## Fase 2 · Recogida de histórico (en curso: mínimo 1 semana)
+
+- [x] Histórico SQLite de toda la flota, retrasos publicados, predicciones y evaluaciones.
+- [x] Modelo de tiempos por tramo que se reentrena solo.
+- [ ] Desplegar en la Raspberry y dejarla **7 días o más** recogiendo datos (ver `despliegue-raspberry.md`).
+- [ ] Revisar a diario `/api/historico` y `/salud`; copia de seguridad semanal de `historico.sqlite`.
+
+## Fase 3 · Patrones y predicción
+
+- [ ] Informe tras la primera semana: tramos más lentos y más variables por franja horaria.
+- [ ] Comparar el acierto del modelo propio con Dbus y con el horario (sección 4 del informe).
+- [ ] Festivos: tratarlos como domingo usando el calendario del GTFS.
+- [ ] Mejorar la llegada combinando el retraso publicado con la posición real (casos «llega ahora» con el bus a 3 paradas).
+- [ ] Permanencia en cabecera y regulación: detectar buses parados en el inicio del recorrido.
+- [ ] Explorar variables externas (lluvia, eventos, obras) para los tramos variables.
+
+## Fase 4 · Propuesta a Dbus
+
+- [ ] Documento con las métricas: frescura, puntualidad, acierto de previsiones, mejora de la posición estimada.
+- [ ] Demo en vivo (vista móvil) con el estilo de su app.
+- [ ] Plan de integración: qué aportaría su sistema interno (GPS más frecuente, rumbo, ocupación real).
+- [ ] Revisar licencias y condiciones de uso de los datos antes de publicar nada.
+
+## Backlog técnico
+
+- [ ] Planificador de viajes (pestaña «Planifica»): Dijkstra / RAPTOR sobre el GTFS.
+- [ ] Filtro de Kalman para el estado del bus (posición y velocidad) entre GPS.
+- [ ] Limpieza o agregación del histórico pasados N meses.
+- [ ] Panel web de calidad del histórico (gráficas de evolución).
+- [ ] Exportar los tramos en GeoJSON para visualizarlos coloreados por velocidad.
+
+## Decisiones tomadas
+
+| Decisión | Motivo |
+| --- | --- |
+| Solo la biblioteca estándar de Python | Despliegue trivial en la Raspberry, sin dependencias que romper |
+| Un único contenedor (consulta, histórico y web) | Una sola consulta a Moveuskadi; si falla el guardado, el mapa sigue |
+| SQLite en modo WAL | Un fichero, sin servidor, permite leer mientras se escribe |
+| La posición estimada es un «fantasma» aparte | El bus GPS real nunca se mueve con datos inventados ni retrocede |
+| Rumbo calculado sobre el recorrido | Dbus no publica rumbo ni `direction_id` |
+| Posición antigua a partir de 5 min | Lo normal es 1 min 40 s – 4 min; 5 min indica una actualización perdida |
+| Histórico de toda la flota y mapa solo de las líneas piloto | Los patrones salen de todas; la RAM se mantiene baja (~60 MB) |

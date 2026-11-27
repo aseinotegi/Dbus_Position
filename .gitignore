@@ -1,0 +1,19 @@
+# Datos de ejecución: histórico SQLite, capturas, GTFS en caché, modelo, informes y certificado local
+datos/
+logs/
+
+# Configuración local
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Capturas de la app oficial (marca de terceros): solo en local
+docs/referencias/

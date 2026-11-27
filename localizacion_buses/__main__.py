@@ -1,0 +1,35 @@
+"""Punto de entrada: python -m localizacion_buses <orden> [opciones]
+
+Órdenes:
+  mapa        Servidor del mapa: consulta Moveuskadi, guarda el histórico, predice y sirve la web.
+  capturar    Captura en CSV de una sesión (por defecto 120 min) para auditar las fuentes.
+  analizar    Informe de calidad de una sesión capturada.
+  inventario  Qué campos publica ahora cada formato (toda la flota).
+  historico   Informe del histórico: tramos, puntualidad y acierto de las previsiones.
+
+Ayuda de cada orden: python -m localizacion_buses <orden> --help
+"""
+
+import importlib
+import sys
+
+ORDENES = {
+    'mapa': 'localizacion_buses.mapa_web.servidor',
+    'capturar': 'localizacion_buses.calidad_de_datos.captura',
+    'analizar': 'localizacion_buses.calidad_de_datos.analisis',
+    'inventario': 'localizacion_buses.calidad_de_datos.inventario',
+    'historico': 'localizacion_buses.historico.informe',
+}
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in ORDENES:
+        print(__doc__)
+        return 0 if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help') else 2
+    orden = sys.argv.pop(1)
+    sys.argv[0] = f'python -m localizacion_buses {orden}'
+    return importlib.import_module(ORDENES[orden]).main()
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

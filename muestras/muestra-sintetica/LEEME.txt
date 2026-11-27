@@ -1,0 +1,2 @@
+MUESTRA SINTÉTICA generada por tests/generar_muestra.py.
+No son datos reales de Dbus: sirve para probar el análisis y el mapa sin conexión.

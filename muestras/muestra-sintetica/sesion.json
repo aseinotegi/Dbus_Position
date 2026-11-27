@@ -1,0 +1,18 @@
+{
+  "inicio_local": "2026-11-27T08:00:00.000Z",
+  "fuentes": {
+    "GTFS-RT": "muestra sintética",
+    "SIRI": "muestra sintética"
+  },
+  "lineas": [
+    "8",
+    "9",
+    "29"
+  ],
+  "duracion_min": 10.0,
+  "intervalo_s": 20,
+  "reloj_logs": "UTC",
+  "version_formato": 2,
+  "muestra_sintetica": true,
+  "aviso": "Datos inventados para validar el análisis y el mapa. No usar para conclusiones."
+}

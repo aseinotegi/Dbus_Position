@@ -1,0 +1,143 @@
+"""Predicción de avance y llegada de un bus a lo largo de su recorrido.
+
+El tiempo de cada tramo (de la parada i a la i+1 de un trazado) sale, por orden de preferencia, de:
+1. **histórico**: mediana observada para ese tramo, tipo de día y franja horaria (``modelo_tramos.json``,
+   generado por ``historico/pasos_por_parada.py`` a partir de las posiciones guardadas);
+2. **horario**: diferencia programada en el GTFS estático para un viaje representativo de ese trazado;
+3. **velocidad media**: longitud del tramo a ``VELOCIDAD_DEFECTO_MS``.
+
+El tiempo de tramo incluye la parada (subida y bajada), porque se mide de paso a paso por parada.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import timedelta
+from pathlib import Path
+
+VELOCIDAD_DEFECTO_MS = 4.0       # ~14 km/h: media urbana de bus con paradas
+MIN_MUESTRAS_FRANJA = 3
+MIN_MUESTRAS_TOTAL = 5
+
+
+def tipo_dia(t_local):
+    """'L' laborable, 'S' sábado, 'D' domingo. (Los festivos se tratarán como domingo cuando se añadan.)"""
+    return 'S' if t_local.weekday() == 5 else 'D' if t_local.weekday() == 6 else 'L'
+
+
+def clave_franja(t_local):
+    return f'{tipo_dia(t_local)}|{t_local.hour:02d}'
+
+
+class Predictor:
+    def __init__(self, gtfs, modelo=None):
+        self.gtfs = gtfs
+        self.modelo = modelo or {}
+        self.tramos = self.modelo.get('tramos', {})
+
+    @classmethod
+    def cargar(cls, gtfs, ruta_modelo):
+        ruta = Path(ruta_modelo)
+        modelo = None
+        if ruta.exists():
+            try:
+                modelo = json.loads(ruta.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                modelo = None
+        return cls(gtfs, modelo)
+
+    def info(self):
+        if not self.modelo:
+            return {'estado': 'sin histórico: se usa el horario programado', 'tramos': 0}
+        utiles = sum(1 for tr in self.tramos.values() for f in tr.values()
+                     if f.get('*') and f['*'][3] >= MIN_MUESTRAS_TOTAL)
+        estado = (f'histórico ({utiles} tramos con datos suficientes)' if utiles
+                  else 'histórico aún escaso: se usa el horario programado')
+        return {'estado': estado, 'tramos_utiles': utiles, 'generado_utc': self.modelo.get('generado_utc'),
+                'desde': self.modelo.get('desde'), 'hasta': self.modelo.get('hasta'),
+                'pasos': self.modelo.get('pasos'), 'tramos': sum(len(v) for v in self.tramos.values())}
+
+    # ------------------------------------------------------------------ tiempos de tramo
+    def tiempo_tramo(self, shape, rec, i, t_local):
+        """(segundos, fuente) para recorrer el tramo i (de la parada i a la i+1)."""
+        n = len(rec.paradas)
+        if i < 0 or i >= n - 1:
+            a = 0.0 if i < 0 else rec.paradas[-1][1]
+            b = rec.paradas[0][1] if i < 0 else rec.largo
+            return max(1.0, (b - a) / VELOCIDAD_DEFECTO_MS), 'velocidad media'
+        datos = self.tramos.get(shape, {}).get(str(i))
+        if datos:
+            clave = clave_franja(t_local)
+            fila = datos.get(clave)
+            if fila and fila[3] >= MIN_MUESTRAS_FRANJA:
+                return fila[0], 'histórico'
+            tipo, hora = clave.split('|')
+            vecinas = [datos.get(f'{tipo}|{(int(hora) + d) % 24:02d}') for d in (-1, 1)]
+            vecinas = [v for v in vecinas if v and v[3] >= MIN_MUESTRAS_FRANJA]
+            if vecinas:
+                return sum(v[0] for v in vecinas) / len(vecinas), 'histórico'
+            total = datos.get('*')
+            if total and total[3] >= MIN_MUESTRAS_TOTAL:
+                return total[0], 'histórico'
+        tr = self.gtfs.trazado(shape)
+        tiempos = (tr or {}).get('tiempos')
+        if tiempos and len(tiempos) == len(tr['paradas']) and len(tr['paradas']) == n:
+            dt = tiempos[i + 1] - tiempos[i]
+            if dt > 0:
+                return float(dt), 'horario'
+        largo = rec.paradas[i + 1][1] - rec.paradas[i][1]
+        return max(1.0, largo / VELOCIDAD_DEFECTO_MS), 'velocidad media'
+
+    def _limites(self, rec, i):
+        a = 0.0 if i < 0 else rec.paradas[i][1]
+        b = rec.paradas[i + 1][1] if i + 1 < len(rec.paradas) else rec.largo
+        return a, b
+
+    # ------------------------------------------------------------------ avance y llegada
+    def avanzar(self, shape, rec, metros, t_local, segundos):
+        """Metros estimados tras ``segundos`` desde ``metros`` en el instante ``t_local``.
+        Devuelve (metros, fuente_principal)."""
+        fuentes = []
+        restante = segundos
+        t = t_local
+        while restante > 0 and metros < rec.largo - 0.5:
+            i = rec.tramo_de(metros)
+            a, b = self._limites(rec, i)
+            dur, fuente = self.tiempo_tramo(shape, rec, i, t)
+            fuentes.append(fuente)
+            v = (b - a) / dur if dur > 0 else VELOCIDAD_DEFECTO_MS
+            if v <= 0:
+                break
+            hasta_fin = max(0.0, (b - metros) / v)
+            if restante <= hasta_fin:
+                metros += v * restante
+                break
+            restante -= hasta_fin
+            t = t + timedelta(seconds=hasta_fin)
+            metros = b + 0.01
+        return min(metros, rec.largo), (fuentes[0] if fuentes else None)
+
+    def eta(self, shape, rec, metros, t_local, metros_destino):
+        """Segundos estimados para ir de ``metros`` a ``metros_destino``. Devuelve (segundos, fuente)."""
+        if metros_destino <= metros:
+            return 0.0, None
+        total = 0.0
+        fuentes = []
+        t = t_local
+        while metros < metros_destino - 0.5:
+            i = rec.tramo_de(metros)
+            a, b = self._limites(rec, i)
+            dur, fuente = self.tiempo_tramo(shape, rec, i, t)
+            fuentes.append(fuente)
+            fin = min(b, metros_destino)
+            parte = dur * (fin - metros) / (b - a) if b > a else 0.0
+            total += parte
+            t = t + timedelta(seconds=parte)
+            if fin >= b - 1e-6 and b < metros_destino:
+                metros = b + 0.01
+            else:
+                metros = fin
+            if b >= rec.largo:
+                break
+        principal = max(set(fuentes), key=fuentes.count) if fuentes else None
+        return total, principal

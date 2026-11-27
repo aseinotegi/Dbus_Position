@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Mapa · buses en tiempo real (maqueta)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="app">
+  <!-- Cabecera al estilo de la app: logo · título · favoritos -->
+  <header class="cabecera">
+    <div class="logo" aria-label="Logo del operador (pendiente)">logo</div>
+    <h1>Mapa</h1>
+    <button class="boton-circulo" id="abrir-favoritas" aria-label="Mis líneas favoritas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>
+    </button>
+  </header>
+
+  <main class="zona-mapa">
+    <div id="mapa" aria-label="Mapa con los autobuses"></div>
+
+    <!-- Filtro compacto: una sola fila deslizable -->
+    <div class="filtro" role="toolbar" aria-label="Filtrar líneas">
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="estado-modo" id="modo" hidden></div>
+
+    <!-- Controles cuadrados como en la app -->
+    <div class="controles controles-arriba">
+      <button class="control" id="btn-norte" aria-label="Centrar en las líneas">N</button>
+      <button class="control" id="btn-ubicacion" aria-label="Mi ubicación">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/></svg>
+      </button>
+    </div>
+    <div class="controles controles-abajo">
+      <button class="control" id="btn-mas" aria-label="Acercar">+</button>
+      <button class="control" id="btn-menos" aria-label="Alejar">−</button>
+    </div>
+
+    <!-- Hoja de buses plegable -->
+    <section class="hoja-buses" id="hoja-buses" data-abierta="false">
+      <button class="hoja-asa" id="hoja-asa" aria-expanded="false" aria-controls="hoja-cuerpo">
+        <span class="agarre" aria-hidden="true"></span>
+        <span class="hoja-resumen"><b id="resumen">Cargando…</b><small id="subresumen"></small></span>
+      </button>
+      <div class="hoja-cuerpo" id="hoja-cuerpo">
+        <div class="pestanas-hoja" role="tablist">
+          <button role="tab" id="tab-buses" aria-selected="true" data-tab="buses">Buses</button>
+          <button role="tab" id="tab-cerca" aria-selected="false" data-tab="cerca">Paradas cerca de ti</button>
+        </div>
+        <div id="panel-cerca" hidden>
+          <div class="cerca-acciones">
+            <button class="boton-verde" id="usar-ubicacion">📍 Usar mi ubicación</button>
+            <button class="boton-borde" id="elegir-mapa">Elegir en el mapa</button>
+          </div>
+          <p class="nota" id="cerca-nota">Te mostramos las paradas más cercanas de las líneas seleccionadas, cuándo pasa el próximo bus y dónde está ahora.</p>
+          <div id="cerca-lista"></div>
+        </div>
+        <ul class="lista" id="lista"></ul>
+        <label class="interruptor"><input type="checkbox" id="ver-estimacion" checked>
+          <span>Mostrar posición estimada <small>(autobús translúcido: dónde debería ir según el histórico de tiempos; el sólido es el último GPS)</small></span></label>
+        <div class="fuentes" id="fuentes"></div>
+        <details class="diag"><summary>Diagnóstico de datos</summary><div id="diag"></div></details>
+        <p class="atribucion">
+          Datos: <a href="https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/" target="_blank" rel="noopener">Dbus / Open Data Euskadi, vía Moveuskadi</a> ·
+          Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+          Maqueta no oficial: muestra la <b>última posición GPS publicada</b> y su antigüedad, sin interpolar.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra de pestañas (maqueta: solo «Mapa» funciona) -->
+  <nav class="pestanas" aria-label="Secciones">
+    <a class="pestana activa" aria-current="page"><span class="icono"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>Mapa</a>
+    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke-width="2.6"/><path d="M12 7v5h-3" fill="none" stroke-width="2.6"/></svg></span>Horario</a>
+    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="M10 22l2-7 3 3v4M9 12l1-4 4 1 2 3 3 1M10 8l-3 2v3" fill="none" stroke-width="2.2"/></svg></span>Planifica</a>
+    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke-width="2.2"/><path d="M4 10h16" stroke-width="2.2"/></svg></span>Tickets</a>
+    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="10" rx="2" fill="none" stroke-width="2.2"/><path d="M7 4h12a2 2 0 0 1 2 2v8" fill="none" stroke-width="2.2"/></svg></span>Recarga</a>
+  </nav>
+</div>
+
+<!-- Selector de líneas: hoja modal con buscador -->
+<div class="velo" id="velo" hidden></div>
+<section class="selector" id="selector" role="dialog" aria-modal="true" aria-labelledby="selector-titulo" hidden>
+  <div class="selector-cab">
+    <h2 id="selector-titulo">Líneas</h2>
+    <button class="cerrar" id="cerrar-selector" aria-label="Cerrar">✕</button>
+  </div>
+  <input class="buscador" id="buscador" type="search" placeholder="Buscar línea o barrio" autocomplete="off">
+  <div class="selector-ayuda">Toca una línea para verla en el mapa. Con ★ la fijas en la barra.</div>
+  <div class="selector-acciones">
+    <button id="ver-todas">Ver todas las líneas con GPS</button>
+  </div>
+  <ul class="rejilla" id="rejilla"></ul>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
