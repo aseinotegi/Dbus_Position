@@ -3,7 +3,16 @@
 Usar un sistema de 64 bits, Docker Compose y almacenamiento persistente.
 La arquitectura ahora incluye PostgreSQL, API y 13 recolectores; las antiguas estimaciones de memoria
 del mapa aislado ya no representan este despliegue. Medir el consumo real con `docker stats`.
-Las imágenes están preparadas para amd64/arm64; no se ha probado esta versión en una Raspberry física.
+Las imágenes están preparadas para amd64/arm64. El 27/11/2026 se verificó el despliegue en una Raspberry
+ARM64 con Debian 12 y Docker Compose 5.0.2: PostgreSQL, backend y los 13 recolectores saludables,
+93 fuentes cubiertas, rutas HTTP accesibles y nuevas posiciones persistidas tras el arranque.
+También se verificó la restauración de 57.491 registros y la presencia de sus 21 versiones GTFS.
+El respaldo multimodal y el mapa sintético se probaron y quedaron desactivados normalmente.
+
+En esa máquina el kernel no tenía habilitado el controlador de memoria de cgroups: Docker ignoraba
+`mem_limit` y mostraba `0B / 0B` en sus estadísticas de memoria. Esto no impedía la captura, pero los
+límites no estaban siendo aplicados. Corregirlo requiere revisar la configuración de arranque del
+sistema y planificar un reinicio; no se hizo durante el despliegue para no interrumpir otras aplicaciones.
 
 ## Descargar el código sin desplegar
 
