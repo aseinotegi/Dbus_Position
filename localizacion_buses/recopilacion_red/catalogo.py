@@ -92,7 +92,7 @@ def construir(indice, seleccion='gipuzkoa', nucleos_renfe=('61',), con_siri_vm=F
             url = f.get('url') or ''
             carpeta = url.split('/transport/moveuskadi/', 1)[-1]
             op = slug(url)
-            if elegidos is not None and not any(carpeta.startswith(e) or op == e for e in elegidos):
+            if elegidos is not None and not any(carpeta.startswith(e.rstrip('/') + '/') or op == e for e in elegidos):
                 continue
             tipo = tipo_de(f.get('name') or url.rsplit('/', 1)[-1], f.get('format') or '')
             if not tipo or not cadencias.get(tipo):

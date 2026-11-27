@@ -7,6 +7,9 @@
   inventario  Qué campos publica ahora cada formato (toda la flota).
   historico   Informe del histórico: tramos, puntualidad y acierto de las previsiones.
   recopilar   Recopilación continua de la red (Gipuzkoa + Renfe Cercanías): posiciones, previsiones y alertas.
+  cobertura   Verifica el reparto de todas las fuentes entre los servicios.
+  preparar-bd Crea/actualiza los esquemas PostgreSQL.
+  migrar      Importa el histórico SQLite a PostgreSQL, con copia y verificación.
 
 Ayuda de cada orden: python -m localizacion_buses <orden> --help
 """
@@ -21,6 +24,9 @@ ORDENES = {
     'inventario': 'localizacion_buses.calidad_de_datos.inventario',
     'historico': 'localizacion_buses.historico.informe',
     'recopilar': 'localizacion_buses.recopilacion_red.recolector',
+    'cobertura': 'localizacion_buses.recopilacion_red.servicios',
+    'preparar-bd': 'localizacion_buses.persistencia.postgres',
+    'migrar': 'localizacion_buses.persistencia.migracion',
 }
 
 

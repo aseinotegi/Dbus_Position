@@ -1,111 +1,114 @@
-# Dbus Position · localización y predicción de buses en Donostia
+# Transporte Gipuzkoa · captura independiente y API
 
-Prototipo para **ver dónde está cada autobús de Dbus en un mapa**, con su sentido de marcha y la antigüedad de
-la posición, para **predecir su llegada** a partir del histórico y para **medir la calidad de los datos abiertos**
-(GTFS‑RT, SIRI y TripUpdates de Moveuskadi). Es la base de una propuesta para integrar el GPS en la app de Dbus.
+Recopilación de datos abiertos de Dbus, Lurraldebus, Renfe, Euskotren y autobuses urbanos.
+Cada servicio captura sus fuentes y conserva los originales; PostgreSQL guarda los datos interpretados.
+Un backend FastAPI de lectura los expone al futuro frontend y a los futuros procesos de análisis.
 
-Hecho solo con la biblioteca estándar de Python (3.8+). Se despliega con Docker en Linux, Windows, macOS o una
-Raspberry Pi (amd64 / arm64).
+## Arranque
 
-## Arranque rápido
-
-**Con Docker** (recomendado; es lo que se usa en la Raspberry):
+Python 3.12 en Docker, PostgreSQL 17, imágenes compatibles con amd64 y arm64.
 
 ```bash
-docker compose up -d --build          # → http://localhost:8080  ·  vista móvil: /movil.html
+python despliegue/configurar.py
+docker compose up -d --build
 ```
 
-Levanta dos servicios: `dbus` (mapa, histórico y predicción de Dbus) y `recolector` (base de datos multimodal
-de Gipuzkoa y Renfe Cercanías en `datos/red/`). Configuración en `.env` (ver `.env.example`).
+API y documentación interactiva: **http://localhost:8000/docs**. Contrato: `/openapi.json`.
+El backend escucha en localhost por defecto; se configura con `API_HOST` y `API_PUERTO`.
+PostgreSQL solo es accesible desde la red interna de Docker.
 
-**Sin Docker:**
+**Si ya había datos o contenedores del despliegue anterior**, sigue primero la
+[migración](docs/arquitectura.md#migración-del-despliegue-anterior). Cambiar el Compose no importa el histórico
+ni detiene por sí solo un recolector que ahora pertenece a un perfil opcional.
+
+## Servicios
+
+| Servicio | Datos |
+| --- | --- |
+| `dbus` | Fuentes de Dbus |
+| `lurraldebus` | Empresas y servicios bajo la carpeta Lurraldebus; se conserva cada identificador |
+| `renfe` | Horarios de Cercanías y Media Distancia; tiempo real de Cercanías, núcleo 61 por defecto |
+| `euskotren` | Fuentes ferroviarias; Euskotren Bus pertenece al grupo Lurraldebus del catálogo |
+| `hernani`, `irunbus`, `lasarte`, `oiartzun`, `eibar`, `zarautz`, `arrasate`, `errenteria`, `onati` | Un recolector por operador urbano |
+| `postgres` | Un esquema por servicio y volumen persistente `postgres-datos` |
+| `backend` | API de consultas, sin descargas de fuentes |
+| `preparar-bd` | Migración del esquema; termina correctamente antes de arrancar los consumidores |
+
+El catálogo comprobado al separar el sistema contiene **93 fuentes** repartidas entre **13 recolectores**.
+El reparto vive en `recopilacion_red/servicios.py`; se valida al actualizar el índice.
 
 ```bash
-python -m localizacion_buses mapa     # → http://localhost:8080
+docker compose exec dbus python -m localizacion_buses cobertura --indice datos/red/data-index.json
+docker compose exec renfe python -m localizacion_buses recopilar --estado
+docker compose logs -f lurraldebus
+docker compose restart renfe
 ```
 
-| Orden (`python -m localizacion_buses …`) | Qué hace |
-| --- | --- |
-| `mapa` | Consulta Moveuskadi cada 20 s, **guarda el histórico de toda la flota**, predice y sirve el mapa |
-| `historico` | Informe del histórico: tramos lentos y variables, puntualidad y **qué previsión acierta más** |
-| `recopilar` | **Base de datos multimodal**: Gipuzkoa (22 operadores) y Renfe Cercanías: posiciones, previsiones y alertas |
-| `capturar --minutos 120` | Sesión de auditoría en CSV |
-| `analizar [carpeta]` | Informe de calidad de una sesión: cobertura, frescura, concordancia y veredicto |
-| `inventario` | Qué campos publica ahora cada formato |
+Cada contenedor tiene su propio `datos/operadores/<servicio>/red/estado.json` y control de salud.
+Se comprueba el latido, la persistencia, la cobertura y la última consulta correcta según la cadencia
+de cada fuente. Un fichero válido sin vehículos es una respuesta correcta; no significa que haya GPS disponible.
 
-Opciones útiles de `mapa`: `--host 0.0.0.0 --https` (móvil con ubicación), `--lineas 8,9,29`,
-`--reproducir muestras/muestra-sintetica --ritmo 10` (demo sin red), `--umbral 300`.
-
-Demo de «Paradas cerca de ti» desde el PC: `http://localhost:8080/movil.html?yo=43.3215,-1.9785`.
-
-## Qué incluye
-
-- **Mapa web y móvil** con el estilo de la app. El filtro de líneas ocupa una sola fila (favoritas ★, «+ Líneas» con buscador).
-- **Autobús orientado**: el número va dentro y el sentido se calcula sobre el recorrido, porque Dbus no publica el rumbo.
-  Debajo aparece «hace x min» en pequeño.
-- **Paradas cerca de ti**: próximos pasos (horario + retraso de Dbus) y **dónde está el bus que viene** (a N paradas y a cuántos metros).
-- **Posición estimada** («fantasma» translúcido): dónde debería ir el bus según el histórico de tiempos por tramo.
-  El bus real nunca se mueve con datos inventados.
-- **Autoevaluación**: con cada GPS nuevo se mide el error de la estimación anterior y se guarda la
-  previsión de llegada (modelo propio, Dbus y horario) para compararlas con el paso real.
-- **Histórico SQLite** sin duplicados y un **modelo de tiempos por tramo** que se reentrena solo (cada hora al principio, después cada 6 h).
-
-## Resultados medidos (27/11/2026)
-
-| Pregunta | Resultado |
-| --- | --- |
-| ¿Llegan los ficheros? | 100 % de descargas correctas en GTFS‑RT y SIRI |
-| ¿Cada cuánto hay posición nueva? | Cada **2 min**, por lotes (96 buses comparten ~20 horas GPS) |
-| ¿Con qué antigüedad llega? | **1 min 43 s** de mediana al publicarse (~58 s hasta el fichero + ~39 s hasta publicarlo) |
-| ¿GTFS‑RT y SIRI difieren? | Mismo dato (0 desacuerdos); se usan juntos como respaldo |
-| ¿Cruzan con el GTFS estático? | 100 % de viajes y paradas → destino, sentido y recorrido fiables |
-| ¿Qué campos faltan? | Rumbo, `direction_id`, estado de parada; velocidad y ocupación constantes (`0` / `empty`) |
-| ¿Hay previsiones? | TripUpdates: un retraso por viaje, en minutos enteros (72 % a 0) |
-| Primeras evaluaciones | Error de la posición estimada: **74 m** de mediana, frente a 671 m dejando el bus quieto (muestra pequeña) |
-
-## Estructura (screaming architecture)
-
-```
-localizacion_buses/      el sistema, por funcionalidades
-  fuentes_abiertas/      lectura de GTFS‑RT, SIRI y TripUpdates
-  red_de_transporte/     GTFS estático: horarios, recorridos y paradas
-  seguimiento_flota/     un bus = un marcador; nunca retrocede
-  historico/             almacén SQLite, pasos por parada e informe
-  prediccion/            tiempos por tramo, posición estimada y llegada
-  recopilacion_red/      base de datos multimodal: Gipuzkoa + Renfe Cercanías
-  calidad_de_datos/      captura, análisis e inventario
-  mapa_web/              servidor, API y web
-  comun/                 geometría, informes y configuración
-tests/                   python -m unittest discover -s tests
-muestras/                muestra SINTÉTICA para probar sin red
-despliegue/              Docker (entrypoint, healthcheck) y lanzador de Windows
-docs/                    arquitectura, hoja de ruta, despliegue en Raspberry y encargo original
-datos/                   (no versionado) histórico, capturas, caché, modelo e informes
-```
-
-Más detalle en [docs/arquitectura.md](docs/arquitectura.md) · Plan y backlog en
-[docs/hoja-de-ruta.md](docs/hoja-de-ruta.md) · Raspberry en [docs/despliegue-raspberry.md](docs/despliegue-raspberry.md).
-
-## API
+## API v1
 
 | Ruta | Contenido |
 | --- | --- |
-| `/api/datos` | Buses de las líneas del mapa: posición, rumbo, antigüedad, destino, retraso y posición estimada |
-| `/api/cercanas?lat=&lon=&lineas=` | Paradas cercanas con próximos pasos y bus de referencia |
-| `/api/parada?id=&lineas=` | Detalle de una parada |
-| `/api/lineas` · `/api/rutas` | Recorridos y paradas (GeoJSON) · catálogo de líneas |
-| `/api/historico` | Estado del histórico y del modelo, y error de la estimación |
-| `/salud` | Healthcheck (lo usa Docker) |
+| `/salud` | Disponibilidad de PostgreSQL y sus esquemas |
+| `/api/v1/servicios` | Estado y salud de cada recolector |
+| `/api/v1/operadores` | Identificadores de operador y servicio |
+| `/api/v1/posiciones` | Histórico GPS multimodal |
+| `/api/v1/previsiones` | Cambios en las previsiones publicadas |
+| `/api/v1/alertas` | Versiones históricas de alertas |
+| `/api/v1/gtfs_versiones` | Metadatos de las versiones de horarios archivadas |
+| `/api/v1/consultas` | Descargas con cambios o errores |
+| `/api/v1/servicios/renfe/posiciones` | La misma consulta restringida a un servicio |
+| `/api/v1/legado/dbus/predicciones` | Histórico del antiguo mapa, una vez importado |
 
-## Tests
+Filtros: `servicio`, `operador`, `desde`, `hasta`, `limite` (1–1000), `offset` (0–100000).
+Las fechas requieren zona horaria; por ejemplo `2026-11-27T00:00:00Z`.
+Por defecto se devuelve el último día, salvo GTFS, que muestra todas las versiones.
+La respuesta incluye `datos`, `siguiente_offset`, `desde` y `hasta`; reutiliza el mismo `hasta` al paginar.
+El histórico original de Dbus conserva sus columnas y admite `limite`/`offset`.
+
+Las consultas multimodales normales excluyen respaldo y operadores desconocidos importados.
+Para estos últimos usa `servicio=respaldo` o `servicio=legado`.
+Las alertas son **históricas**, no necesariamente vigentes. El filtro de núcleo Renfe se aplica a posiciones
+y previsiones; sus alertas y los originales descargados mantienen el alcance del feed estatal.
+
+## Herramientas opcionales
 
 ```bash
-python -m unittest discover -s tests -v     # lectores, fusión, análisis, histórico y predicción
+# Captura multimodal independiente, solo cuando se solicita
+docker compose --profile respaldo up -d recolector
+docker compose stop recolector
+
+# Mapa antiguo en modo muestra sintética (no captura datos reales)
+docker compose --profile pruebas up -d mapa-test
 ```
 
-## Atribución y avisos
+El respaldo tiene esquema y carpeta propios. No hay conmutación automática ni mezcla automática de su
+histórico con el normal. La muestra del mapa está en http://localhost:8080; `PUERTO` puede cambiarlo.
+El frontend definitivo y los trabajos de análisis quedan pendientes de definir. El prototipo conserva
+sus utilidades de predicción y auditoría como código reutilizable, fuera del camino de ingestión.
 
-Datos: [Dbus / Open Data Euskadi, vía Moveuskadi](https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/)
-([licencia del NAP](https://nap.transportes.gob.es/licencia-datos)). Mapa © colaboradores de
-[OpenStreetMap](https://www.openstreetmap.org/copyright). **Prototipo no oficial**: no está afiliado a Dbus.
-La maqueta reserva un hueco para el logo y no usa la marca del operador.
+## Desarrollo y verificación
+
+```bash
+python -m venv .venv
+# Activar .venv según el sistema operativo
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+```
+
+Las pruebas PostgreSQL se activan con `TEST_DATABASE_URL`, apuntando a una base **desechable**.
+Cubren deduplicación persistente, rollback, exclusión de recolectores duplicados, importación repetida,
+copia SQLite con WAL y contrato HTTP. Sin esa variable se omiten las pruebas de integración.
+
+Arquitectura, migración y extensión: [docs/arquitectura.md](docs/arquitectura.md).
+Operación y copias: [docs/despliegue-raspberry.md](docs/despliegue-raspberry.md).
+El código original de Dbus se mantiene en `mapa_web/`, `historico/`, `prediccion/` y `calidad_de_datos/`.
+
+## Fuentes
+
+Datos públicos de [Moveuskadi / Open Data Euskadi](https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/)
+y Renfe Cercanías. Prototipo no oficial, sin afiliación a los operadores.
+La muestra de mapa utiliza Leaflet y OpenStreetMap.

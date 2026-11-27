@@ -1,5 +1,4 @@
-# Localización de buses Dbus: mapa, histórico y predicción. Multiplataforma: linux/amd64, linux/arm64
-# (Raspberry Pi 4/5 con SO de 64 bits) y linux/arm/v7. Solo biblioteca estándar de Python.
+# Imagen común: recolectores, backend FastAPI y herramientas. Python 3.12, amd64/arm64.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -15,15 +14,13 @@ RUN apt-get update \
  && groupadd -g 1000 dbus && useradd -u 1000 -g 1000 -M -d /app/datos dbus
 
 WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 COPY localizacion_buses/ localizacion_buses/
 COPY muestras/ muestras/
 COPY despliegue/docker/ despliegue/docker/
 
-VOLUME ["/app/datos"]
-EXPOSE 8080
-
-HEALTHCHECK --interval=60s --timeout=15s --start-period=180s --retries=3 \
-  CMD ["python", "despliegue/docker/salud.py"]
+EXPOSE 8000
 
 ENTRYPOINT ["python", "despliegue/docker/entrypoint.py"]
-CMD ["python", "-m", "localizacion_buses", "mapa", "--host=0.0.0.0", "--no-abrir"]
+CMD ["uvicorn", "localizacion_buses.backend.app:app", "--host=0.0.0.0", "--port=8000"]

@@ -1,69 +1,96 @@
-# Despliegue en Raspberry Pi
+# Operación con Docker y Raspberry Pi
 
-Requisitos: Raspberry Pi 4 o 5 (recomendado con 2 GB o más) con **SO de 64 bits** (Raspberry Pi OS Lite
-64‑bit), conexión a internet y, si puede ser, un SSD o un pendrive USB para los datos. El servicio
-usa unos 60 MB de RAM y el histórico crece unos 15–25 MB al día con toda la flota.
+Usar un sistema de 64 bits, Docker Compose y almacenamiento persistente.
+La arquitectura ahora incluye PostgreSQL, API y 13 recolectores; las antiguas estimaciones de memoria
+del mapa aislado ya no representan este despliegue. Medir el consumo real con `docker stats`.
+Las imágenes están preparadas para amd64/arm64; no se ha probado esta versión en una Raspberry física.
 
-## 1. Instalar Docker (una sola vez)
+## Descargar el código sin desplegar
 
-```bash
-curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER      # cierra la sesión y vuelve a entrar
-docker compose version             # comprobar
-```
-
-## 2. Traer el proyecto y arrancar
+En una Raspberry que todavía no tenga el repositorio:
 
 ```bash
 git clone https://github.com/aseinotegi/Dbus_Position.git
 cd Dbus_Position
-cp .env.example .env               # opcional: puerto, líneas, reentrenamiento
-mkdir -p datos
-docker compose up -d --build       # compila la imagen arm64 en la propia Raspberry (1–3 min)
 ```
 
-Se levantan **dos servicios**: `dbus` (mapa, histórico de Dbus y predicción) y `recolector` (recopilación
-multimodal de Gipuzkoa y Renfe Cercanías en `datos/red/`).
+Si ya existe, desde su carpeta: `git pull --ff-only origin main`.
+Estos pasos solo actualizan el código; los contenedores se arrancan en el paso siguiente.
+La configuración `.env` y los datos no viajan en Git: se conservan o preparan en la propia Raspberry.
 
-- Mapa: `http://IP-de-la-raspberry:8080/` · vista móvil: `/movil.html`
-- Recopilación: `docker compose exec recolector python -m localizacion_buses recopilar --estado`
-- Estado: `docker compose ps` (debe decir `healthy`) · registros: `docker compose logs -f`
-- El contenedor se reinicia solo (`restart: unless-stopped`), también tras un corte de luz.
-
-Para usar la **ubicación desde el móvil** hace falta HTTPS: descomenta `--https` en `docker-compose.yml`, ejecuta
-`docker compose up -d` y abre `https://IP-de-la-raspberry:8080/`. El navegador avisará del certificado autofirmado.
-
-## 3. Seguimiento durante la semana
+## Arranque nuevo
 
 ```bash
-curl -s localhost:8080/salud            # {"ok": true, ...}
-curl -s localhost:8080/api/historico    # posiciones, viajes, predicciones y error de la estimación
-docker compose exec dbus python -m localizacion_buses historico   # informe completo en datos/informes/
+python3 despliegue/configurar.py
+docker compose up -d --build
+docker compose ps
 ```
 
-Copia de seguridad (sin parar el servicio):
+Si se actualiza una instalación anterior, seguir primero la
+[migración](arquitectura.md#migración-del-despliegue-anterior).
+En Linux se pueden ajustar `APP_UID` y `APP_GID` al usuario del disco.
+La imagen PostgreSQL gestiona su propio usuario y volumen.
+
+`API_HOST=127.0.0.1` limita la API al equipo. Para una red local, definir expresamente
+la dirección de escucha requerida. `CORS_ORIGINS` permitirá los orígenes del futuro frontend.
+PostgreSQL no publica su puerto al anfitrión.
+
+## Seguimiento
 
 ```bash
-docker compose exec dbus python -c "import sqlite3; s=sqlite3.connect('/app/datos/historico.sqlite'); d=sqlite3.connect('/app/datos/copia.sqlite'); s.backup(d); d.close()"
+docker compose ps
+docker compose logs -f renfe
+docker compose exec renfe python -m localizacion_buses recopilar --estado
+docker compose exec dbus python -m localizacion_buses cobertura --indice datos/red/data-index.json
+curl http://localhost:8000/salud
+curl http://localhost:8000/api/v1/servicios
 ```
 
-## 4. Actualizar
+`preparar-bd` debe aparecer terminado con código 0. Los servidores y recolectores deben estar saludables.
+La comprobación de cobertura usa el índice descargado por el contenedor. Para revisar el índice actual
+de internet, omitir `--indice`.
+
+## Copias y restauración
+
+La base está en el volumen Docker `postgres-datos`, independiente de `DATOS`.
+No ejecutar `docker compose down -v` para una actualización: borraría ese volumen.
+
+Crear un dump con PostgreSQL y copiarlo fuera del contenedor evita redirecciones binarias de PowerShell:
 
 ```bash
-git pull && docker compose up -d --build     # los datos de ./datos se conservan
+docker compose exec postgres pg_dump -U transporte -d transporte -Fc -f /tmp/transporte.dump
+docker compose cp postgres:/tmp/transporte.dump ./transporte.dump
 ```
 
-## Alternativa: imagen compilada desde el PC
+Guardar también `datos/operadores/`, `datos/respaldo/`, los originales antiguos `datos/red/`,
+`datos/historico.sqlite`, las copias de `datos/administracion/` y la configuración local.
+Para automatizar copias, usar nombres con fecha y probar la restauración en una base vacía.
+Una restauración de prueba, sin tocar la base operativa:
 
 ```bash
-docker buildx build --platform linux/arm64,linux/amd64 -t USUARIO/dbus-mapa:latest --push .
+docker compose cp ./transporte.dump postgres:/tmp/restaurar.dump
+docker compose exec postgres createdb -U transporte transporte_restauracion
+docker compose exec postgres pg_restore -U transporte -d transporte_restauracion --no-owner /tmp/restaurar.dump
 ```
-Después, en la Raspberry, cambia `build: .` por `image: USUARIO/dbus-mapa:latest` y ejecuta `docker compose pull && docker compose up -d`.
 
-## Datos en el SSD (recomendado)
+## Respaldo y mapa de pruebas
 
-Monta el SSD (p. ej. en `/mnt/ssd`) y en `.env` pon `DATOS=/mnt/ssd/dbus`. Los dos servicios guardarán ahí todo.
+```bash
+docker compose --profile respaldo up -d recolector
+docker compose stop recolector
+docker compose --profile pruebas up -d mapa-test
+```
 
-Espacio orientativo con la configuración por defecto (Gipuzkoa + Cercanías San Sebastián, ficheros originales incluidos):
-del orden de **100–300 MB al día**, más los GTFS (unos 45 MB por versión de todos los operadores). En un SSD de
-512 GB hay sitio para años. Para recoger toda Euskadi: `OPERADORES=todos` y `RENFE_NUCLEOS=61,60` en `.env`.
+El respaldo guarda aparte; no se fusiona automáticamente con los recolectores normales.
+`mapa-test` reproduce una muestra sintética, no escribe en el histórico real ni consulta fuentes de transporte.
+
+## Actualizaciones
+
+```bash
+docker compose build backend
+docker compose up -d
+```
+
+Se reutiliza la misma imagen en todos los servicios. Las migraciones del esquema se aplican antes de
+arrancar sus consumidores. Cambiar una contraseña en `.env` no cambia la de una base ya inicializada:
+la rotación se debe hacer en PostgreSQL y en los clientes coordinadamente.

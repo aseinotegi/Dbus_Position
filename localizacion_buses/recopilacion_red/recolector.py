@@ -6,9 +6,8 @@ Uso:  python -m localizacion_buses recopilar                       # Gipuzkoa + 
       python -m localizacion_buses recopilar --una-ronda            # una consulta de cada feed (prueba)
       python -m localizacion_buses recopilar --estado               # resumen de lo recogido y sale
 
-Guarda en ``datos/red/``: ``red.sqlite`` (datos interpretados), ``brutos/`` (cada fichero original distinto,
-comprimido, para poder reinterpretarlo en el futuro), ``gtfs/`` (versiones de los GTFS estáticos) y
-``estado.json`` (lo usa el healthcheck de Docker).
+Con --almacen=postgres guarda lo interpretado en el esquema de --servicio. En datos/red/ conserva
+brutos/, gtfs/ y estado.json. El modo SQLite sigue disponible para auditorías locales antiguas.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import random
 import signal
 import threading
@@ -30,7 +30,7 @@ from urllib.request import Request, urlopen
 from ..comun.config import DATOS
 from ..fuentes_abiertas import gtfs_rt
 from ..fuentes_abiertas.moveuskadi import USER_AGENT, iso
-from . import catalogo
+from . import catalogo, servicios
 from .almacen_red import AlmacenRed
 
 RED = DATOS / 'red'
@@ -66,7 +66,12 @@ def descargar_condicional(url, etag=None, last_modified=None, timeout=30, max_by
 class Recolector:
     def __init__(self, args):
         self.args = args
-        self.almacen = AlmacenRed(RED / 'red.sqlite')
+        self.servicio = args.servicio or 'respaldo'
+        if args.almacen == 'postgres':
+            from ..persistencia.postgres import AlmacenPostgres
+            self.almacen = AlmacenPostgres(self.servicio)
+        else:
+            self.almacen = AlmacenRed(RED / 'red.sqlite')
         self.brutos = None if args.sin_brutos else RED / 'brutos'
         self.parar = threading.Event()
         self.lock = threading.Lock()
@@ -74,17 +79,21 @@ class Recolector:
         self.estado = {}                  # url -> dict de estado
         self.en_curso = set()
         self.indice_actualizado = 0.0
+        self.indice_disponible = False
         self.resumen_bd = {}
         self.resumen_t = 0.0
         self.inicio = ahora()
+        self.cobertura = {'ok': True}
 
     # ------------------------------------------------------------------ catálogo
     def actualizar_catalogo(self):
         try:
             indice = catalogo.descargar_indice()
+            self.indice_disponible = True
             (RED / 'data-index.json').parent.mkdir(parents=True, exist_ok=True)
             (RED / 'data-index.json').write_text(json.dumps(indice, ensure_ascii=False), encoding='utf-8')
         except (OSError, HTTPException, ValueError) as exc:
+            self.indice_disponible = False
             copia = RED / 'data-index.json'
             if not copia.exists():
                 print(f'No se pudo descargar el índice de Moveuskadi ({exc}) y no hay copia local.', flush=True)
@@ -93,7 +102,12 @@ class Recolector:
                 print(f'Índice de Moveuskadi no disponible ({exc}); se usa la copia local.', flush=True)
                 indice = json.loads(copia.read_text(encoding='utf-8'))
         nucleos = tuple(n.strip() for n in self.args.renfe_nucleos.split(',') if n.strip())
-        feeds = catalogo.construir(indice, self.args.operadores, nucleos, self.args.con_siri_vm, self.args.con_netex)
+        opciones = dict(con_siri_vm=self.args.con_siri_vm, con_netex=self.args.con_netex)
+        if self.servicio in servicios.SERVICIOS:
+            self.cobertura = servicios.cobertura(indice, nucleos, **opciones)
+            feeds = servicios.construir(indice, self.servicio, nucleos, **opciones)
+        else:
+            feeds = catalogo.construir(indice, self.args.operadores, nucleos, **opciones)
         with self.lock:
             previos = {f['url'] for f in self.feeds}
             for f in feeds:
@@ -119,31 +133,32 @@ class Recolector:
         est = self.estado[feed['url']]
         t0 = time.monotonic()
         recepcion = ahora()
+        est['consultas'] += 1
         try:
             http, cuerpo, etag, lm = descargar_condicional(feed['url'], est['etag'], est['last_modified'],
                                                            timeout=120 if feed['tipo'] in MAX_BYTES else 30,
                                                            max_bytes=MAX_BYTES.get(feed['tipo'], 20_000_000))
-            est.update(consultas=est['consultas'] + 1, errores_seguidos=0, ultimo_ok_utc=iso(recepcion),
-                       etag=etag, last_modified=lm)
-            if cuerpo is None:
+            sha = hashlib.sha256(cuerpo).hexdigest() if cuerpo is not None else est['sha256']
+            if cuerpo is None or sha == est['sha256']:
                 est['sin_cambios'] += 1
-                return
-            sha = hashlib.sha256(cuerpo).hexdigest()
-            if sha == est['sha256']:
-                est['sin_cambios'] += 1
-                return
-            est.update(sha256=sha, bytes=len(cuerpo), cambios=est['cambios'] + 1, ultimo_cambio_utc=iso(recepcion))
-            entidades, nuevas, hora_feed = self.procesar(feed, cuerpo, sha, recepcion)
-            est['entidades'] = entidades
-            self.almacen.consulta(feed['operador'], feed['tipo'], recepcion, 'ok', http, len(cuerpo), sha, hora_feed,
-                                  entidades, nuevas, int((time.monotonic() - t0) * 1000))
-        except (OSError, HTTPException, URLError, ValueError, TypeError, IndexError) as exc:
+            else:
+                entidades, nuevas, hora_feed = self.procesar(feed, cuerpo, sha, recepcion)
+                self.almacen.consulta(feed['operador'], feed['tipo'], recepcion, 'ok', http, len(cuerpo), sha, hora_feed,
+                                      entidades, nuevas, int((time.monotonic() - t0) * 1000))
+                est.update(sha256=sha, bytes=len(cuerpo), cambios=est['cambios'] + 1,
+                           ultimo_cambio_utc=iso(recepcion), entidades=entidades)
+            # Confirmar las cabeceras SOLO después de persistir. Un fallo debe poder reintentarse.
+            est.update(errores_seguidos=0, ultimo_error=None, ultimo_ok_utc=iso(recepcion), etag=etag, last_modified=lm)
+        except Exception as exc:  # también fallos de persistencia: no dar el feed por guardado
             texto = f'{type(exc).__name__}: {exc}'[:300]
-            est.update(consultas=est['consultas'] + 1, errores=est['errores'] + 1,
+            est.update(errores=est['errores'] + 1,
                        errores_seguidos=est['errores_seguidos'] + 1, ultimo_error=texto)
-            self.almacen.consulta(feed['operador'], feed['tipo'], recepcion, 'error',
-                                  getattr(exc, 'code', None), None, None, None, None, None,
-                                  int((time.monotonic() - t0) * 1000), texto)
+            try:
+                self.almacen.consulta(feed['operador'], feed['tipo'], recepcion, 'error',
+                                      getattr(exc, 'code', None), None, None, None, None, None,
+                                      int((time.monotonic() - t0) * 1000), texto)
+            except Exception:
+                pass  # El error original queda en estado.json aunque PostgreSQL esté caído.
             if est['errores_seguidos'] in (1, 10, 100):
                 print(f'{datetime.now():%H:%M:%S}  {feed["operador"]} {feed["tipo"]}: {texto}', flush=True)
 
@@ -164,9 +179,12 @@ class Recolector:
             carpeta = RED / tipo / feed['operador']
             carpeta.mkdir(parents=True, exist_ok=True)
             fichero = carpeta / f'{recepcion.astimezone():%Y%m%d}-{sha[:10]}.zip'
+            if not fichero.exists():
+                temporal = fichero.with_suffix('.tmp')
+                temporal.write_bytes(cuerpo)
+                temporal.replace(fichero)
             if self.almacen.gtfs_version(feed['operador'] + ('' if tipo == 'gtfs' else ':netex'), sha, recepcion,
                                          str(fichero.relative_to(RED)), len(cuerpo)):
-                fichero.write_bytes(cuerpo)
                 print(f'{datetime.now():%H:%M:%S}  {feed["operador"]}: nueva versión de {tipo.upper()} '
                       f'({len(cuerpo) / 1e6:.1f} MB)', flush=True)
             return None, 1, None
@@ -190,6 +208,8 @@ class Recolector:
 
     # ------------------------------------------------------------------ estado
     def escribir_estado(self):
+        if hasattr(self.almacen, 'comprobar_exclusiva'):
+            self.almacen.comprobar_exclusiva()
         if time.monotonic() - self.resumen_t > 120 or not self.resumen_bd:
             try:
                 self.resumen_bd = self.almacen.resumen()
@@ -203,7 +223,14 @@ class Recolector:
         ok_reciente = sum(1 for f in feeds if f['ultimo_ok_utc'] and
                           (ahora() - datetime.fromisoformat(f['ultimo_ok_utc'].replace('Z', '+00:00'))).total_seconds() < 600)
         estado = {'actualizado_utc': iso(ahora()), 'inicio_utc': iso(self.inicio), 'feeds_total': len(feeds),
-                  'feeds_ok_10min': ok_reciente, 'base_de_datos': self.resumen_bd, 'feeds': feeds}
+                  'servicio': self.servicio, 'almacen': self.args.almacen, 'almacen_ok': True,
+                  'cobertura': self.cobertura, 'feeds_ok_10min': ok_reciente,
+                  'base_de_datos': self.resumen_bd, 'feeds': feeds}
+        if hasattr(self.almacen, 'guardar_estado'):
+            try:
+                self.almacen.guardar_estado(estado)
+            except Exception as exc:
+                estado.update(almacen_ok=False, error_almacen=type(exc).__name__)
         tmp = RED / 'estado.json.tmp'
         tmp.write_text(json.dumps(estado, ensure_ascii=False, indent=1), encoding='utf-8')
         tmp.replace(RED / 'estado.json')
@@ -211,6 +238,8 @@ class Recolector:
     # ------------------------------------------------------------------ bucle
     def ejecutar(self):
         RED.mkdir(parents=True, exist_ok=True)
+        if hasattr(self.almacen, 'adquirir'):
+            self.almacen.adquirir()
         self.actualizar_catalogo()
         print(f'Recopilando en {RED} · brutos {"no" if self.brutos is None else "sí"} · Ctrl+C para parar', flush=True)
         ultimo_estado = 0.0
@@ -221,7 +250,7 @@ class Recolector:
                 return 0
             while not self.parar.is_set():
                 ahora_m = time.monotonic()
-                if ahora_m - self.indice_actualizado > 24 * 3600:
+                if ahora_m - self.indice_actualizado > (24 * 3600 if self.indice_disponible else 120):
                     self.actualizar_catalogo()
                 with self.lock:
                     pendientes = [f for f in self.feeds if f['url'] not in self.en_curso
@@ -273,6 +302,8 @@ def mostrar_estado():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--servicio', choices=(*servicios.SERVICIOS, 'respaldo'), default=os.environ.get('SERVICIO'))
+    ap.add_argument('--almacen', choices=('sqlite', 'postgres'), default=os.environ.get('ALMACEN', 'sqlite'))
     ap.add_argument('--operadores', default='gipuzkoa', help="'gipuzkoa', 'todos' o carpetas separadas por comas")
     ap.add_argument('--renfe-nucleos', default='61', help="prefijos de núcleo de Cercanías (61 = San Sebastián); '' sin Renfe")
     ap.add_argument('--sin-brutos', action='store_true', help='no archivar los ficheros originales')
@@ -282,6 +313,8 @@ def main():
     ap.add_argument('--una-ronda', action='store_true', help='consulta cada feed una vez y sale')
     ap.add_argument('--estado', action='store_true', help='muestra el estado de la recopilación y sale')
     args = ap.parse_args()
+    if args.hilos < 1:
+        ap.error('--hilos debe ser positivo')
     if args.estado:
         return mostrar_estado()
     rec = Recolector(args)
@@ -290,7 +323,13 @@ def main():
             signal.signal(senal, lambda *_: rec.parar.set())
         except (ValueError, OSError):
             pass
-    return rec.ejecutar()
+    try:
+        return rec.ejecutar()
+    finally:
+        if hasattr(rec.almacen, 'cerrar'):
+            rec.almacen.cerrar()
+        else:
+            rec.almacen.con.close()
 
 
 if __name__ == '__main__':

@@ -1,5 +1,17 @@
 # Hoja de ruta
 
+## Plataforma de datos · actualización 27/11/2026
+
+- [x] 13 recolectores por servicio, archivos y salud independientes; cobertura de 93 fuentes comprobada.
+- [x] PostgreSQL con un esquema por servicio y migración repetible de ambos históricos SQLite.
+- [x] Backend FastAPI de lectura con rutas v1 y documentación OpenAPI.
+- [x] Respaldo multimodal opcional y mapa antiguo como muestra de pruebas.
+- [ ] Frontend independiente conectado a la API (producto y tecnología pendientes de definir).
+- [ ] Procesos de análisis separados, resultados versionados y cruces multimodales.
+
+La arquitectura vigente está en [arquitectura.md](arquitectura.md). Las fases siguientes documentan
+el trabajo y las mediciones del prototipo original de Dbus; sus decisiones de despliegue se han sustituido.
+
 Objetivo: un servicio de buses que sorprenda a los usuarios, combinando la posición GPS con predicciones
 basadas en el histórico, y una propuesta concreta para integrarlo en la app de Dbus.
 
@@ -93,9 +105,9 @@ Hasta entonces el sistema recurre al horario programado y lo corrige con el ritm
 
 | Decisión | Motivo |
 | --- | --- |
-| Solo la biblioteca estándar de Python | Despliegue trivial en la Raspberry, sin dependencias que romper |
-| Un único contenedor (consulta, histórico y web) | Una sola consulta a Moveuskadi; si falla el guardado, el mapa sigue |
-| SQLite en modo WAL | Un fichero, sin servidor, permite leer mientras se escribe |
+| FastAPI y Psycopg en imagen común | Dependencias fijadas; recolectores y API separados |
+| Contenedores independientes por servicio | Reinicio, archivos y salud propios |
+| PostgreSQL para captura nueva | Esquemas por servicio; SQLite original conservado e importado |
 | La posición estimada es un «fantasma» aparte | El bus GPS real nunca se mueve con datos inventados ni retrocede |
 | El fantasma parte del GPS al recibirlo | Con cada GPS nuevo vuelve a la posición real; `--estimacion-desde gps` lo adelanta según la hora GPS |
 | Tráfico = ritmo del propio bus | Sin datos externos, el bus es el mejor sensor del tráfico que encuentra ahora |
