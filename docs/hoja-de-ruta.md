@@ -24,6 +24,28 @@ basadas en el histórico, y una propuesta concreta para integrarlo en la app de 
 - [ ] Desplegar en la Raspberry y dejarla **7 días o más** recogiendo datos (ver `despliegue-raspberry.md`).
 - [ ] Revisar a diario `/api/historico` y `/salud`; copia de seguridad semanal de `historico.sqlite`.
 
+## Fase 2b · Base de datos multimodal (en curso)
+
+- [x] Recolector de Gipuzkoa desde el índice oficial de Moveuskadi (22 operadores, 93 feeds) y Renfe Cercanías
+      San Sebastián (tiempo real estatal filtrado por el núcleo 61).
+- [x] Alertas de todos los operadores, con historial de versiones (inicio, cambios y última vez vista).
+- [x] Archivo de todos los ficheros originales y de cada versión de GTFS.
+- [ ] Revisar tras unos días qué operadores publican de verdad (hoy Lurraldebus y los urbanos envían feeds vacíos).
+- [ ] Interpretar SIRI EstimatedTimetable y SituationExchange (de momento solo se archivan).
+- [ ] Cruces multimodales: transbordos bus–tren, «¿llego al tren?», impacto de las alertas en los tiempos.
+- [ ] Otras fuentes: dbizi, parkings de Donostia, incidencias de tráfico, meteorología.
+
+### Qué publica cada fuente (comprobado el 27/11/2026)
+
+| Fuente | Posiciones | Previsiones | Alertas | Notas |
+| --- | --- | --- | --- | --- |
+| Dbus | ✅ cada 2 min, 96 buses | ✅ retraso de la próxima parada | ✅ (vacío hoy) | También SIRI ET con previsiones |
+| Euskotren | ❌ vacío (sin actualizar desde el 25/11) | ✅ parada a parada (≈4.500) | ✅ (vacío hoy) | |
+| Renfe Cercanías (estatal) | ✅ cada ~20 s, estación y estado | ✅ retraso por tren | ✅ 89 (accesibilidad, incidencias) | Núcleo San Sebastián = prefijo 61 |
+| Lurraldebus (7 empresas) | ❌ vacío | ❌ vacío | ❌ vacío | Se sigue vigilando por si empiezan a publicar |
+| Urbanos (Hernani, Tolosa, Zarautz, Eibar, Errenteria, Oñati, Oiartzun, Arrasate) | ❌ vacío | — | ❌ vacío | |
+| Irunbus, Lasarte, Renfe Media Distancia | — | — | — | Solo horarios (GTFS) |
+
 ## Fase 3 · Patrones y predicción
 
 - [x] La posición estimada vuelve al bus real con cada GPS, avanza desde que se recibe, no se adelanta más de

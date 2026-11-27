@@ -1,20 +1,30 @@
 # Arranque:   docker compose up -d --build
-# Estado:     docker compose ps            ·  Registros: docker compose logs -f
-# Informe:    docker compose exec dbus python -m localizacion_buses historico
+# Estado:     docker compose ps            ·  Registros: docker compose logs -f [dbus|recolector]
+# Informes:   docker compose exec dbus python -m localizacion_buses historico
+#             docker compose exec recolector python -m localizacion_buses recopilar --estado
+x-comun: &comun
+  build: .
+  image: dbus-mapa:latest
+  restart: unless-stopped
+  environment:
+    TZ: Europe/Madrid
+    APP_UID: "${APP_UID:-1000}"
+    APP_GID: "${APP_GID:-1000}"
+  volumes:
+    - ${DATOS:-./datos}:/app/datos   # históricos SQLite, ficheros originales, GTFS, modelo e informes
+  logging:                           # limita los registros para no llenar el disco
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
+  # Mapa de Dbus: consulta Dbus, guarda su histórico (datos/historico.sqlite), predice y sirve la web
   dbus:
-    build: .
-    image: dbus-mapa:latest
+    <<: *comun
     container_name: dbus-mapa
-    restart: unless-stopped
     ports:
       - "${PUERTO:-8080}:8080"
-    environment:
-      TZ: Europe/Madrid
-      APP_UID: "${APP_UID:-1000}"
-      APP_GID: "${APP_GID:-1000}"
-    volumes:
-      - ./datos:/app/datos          # histórico SQLite, GTFS en caché, modelo e informes
     command:
       - python
       - -m
@@ -24,10 +34,24 @@ services:
       - --no-abrir
       - --lineas=${LINEAS:-8,9,29}
       - --reentrenar-horas=${REENTRENAR_HORAS:-6}
-      # - --https                   # descomenta para usar la ubicación desde el móvil (HTTPS autofirmado)
-    logging:                         # limita los registros para no llenar la tarjeta SD
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+      # - --https                     # descomenta para usar la ubicación desde el móvil (HTTPS autofirmado)
+    mem_limit: 512m
+
+  # Recopilación multimodal: Gipuzkoa (Moveuskadi) + Renfe Cercanías → datos/red/
+  recolector:
+    <<: *comun
+    container_name: dbus-recolector
+    command:
+      - python
+      - -m
+      - localizacion_buses
+      - recopilar
+      - --operadores=${OPERADORES:-gipuzkoa}
+      - --renfe-nucleos=${RENFE_NUCLEOS:-61}
+    healthcheck:
+      test: ["CMD", "python", "despliegue/docker/salud_recolector.py"]
+      interval: 60s
+      timeout: 15s
+      start_period: 120s
+      retries: 3
     mem_limit: 512m

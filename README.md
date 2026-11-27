@@ -15,6 +15,9 @@ Raspberry Pi (amd64 / arm64).
 docker compose up -d --build          # → http://localhost:8080  ·  vista móvil: /movil.html
 ```
 
+Levanta dos servicios: `dbus` (mapa, histórico y predicción de Dbus) y `recolector` (base de datos multimodal
+de Gipuzkoa y Renfe Cercanías en `datos/red/`). Configuración en `.env` (ver `.env.example`).
+
 **Sin Docker:**
 
 ```bash
@@ -25,6 +28,7 @@ python -m localizacion_buses mapa     # → http://localhost:8080
 | --- | --- |
 | `mapa` | Consulta Moveuskadi cada 20 s, **guarda el histórico de toda la flota**, predice y sirve el mapa |
 | `historico` | Informe del histórico: tramos lentos y variables, puntualidad y **qué previsión acierta más** |
+| `recopilar` | **Base de datos multimodal**: Gipuzkoa (22 operadores) y Renfe Cercanías: posiciones, previsiones y alertas |
 | `capturar --minutos 120` | Sesión de auditoría en CSV |
 | `analizar [carpeta]` | Informe de calidad de una sesión: cobertura, frescura, concordancia y veredicto |
 | `inventario` | Qué campos publica ahora cada formato |
@@ -68,6 +72,7 @@ localizacion_buses/      el sistema, por funcionalidades
   seguimiento_flota/     un bus = un marcador; nunca retrocede
   historico/             almacén SQLite, pasos por parada e informe
   prediccion/            tiempos por tramo, posición estimada y llegada
+  recopilacion_red/      base de datos multimodal: Gipuzkoa + Renfe Cercanías
   calidad_de_datos/      captura, análisis e inventario
   mapa_web/              servidor, API y web
   comun/                 geometría, informes y configuración

@@ -6,6 +6,7 @@
   analizar    Informe de calidad de una sesión capturada.
   inventario  Qué campos publica ahora cada formato (toda la flota).
   historico   Informe del histórico: tramos, puntualidad y acierto de las previsiones.
+  recopilar   Recopilación continua de la red (Gipuzkoa + Renfe Cercanías): posiciones, previsiones y alertas.
 
 Ayuda de cada orden: python -m localizacion_buses <orden> --help
 """
@@ -19,6 +20,7 @@ ORDENES = {
     'analizar': 'localizacion_buses.calidad_de_datos.analisis',
     'inventario': 'localizacion_buses.calidad_de_datos.inventario',
     'historico': 'localizacion_buses.historico.informe',
+    'recopilar': 'localizacion_buses.recopilacion_red.recolector',
 }
 
 

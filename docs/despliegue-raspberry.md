@@ -22,7 +22,11 @@ mkdir -p datos
 docker compose up -d --build       # compila la imagen arm64 en la propia Raspberry (1–3 min)
 ```
 
+Se levantan **dos servicios**: `dbus` (mapa, histórico de Dbus y predicción) y `recolector` (recopilación
+multimodal de Gipuzkoa y Renfe Cercanías en `datos/red/`).
+
 - Mapa: `http://IP-de-la-raspberry:8080/` · vista móvil: `/movil.html`
+- Recopilación: `docker compose exec recolector python -m localizacion_buses recopilar --estado`
 - Estado: `docker compose ps` (debe decir `healthy`) · registros: `docker compose logs -f`
 - El contenedor se reinicia solo (`restart: unless-stopped`), también tras un corte de luz.
 
@@ -56,7 +60,10 @@ docker buildx build --platform linux/arm64,linux/amd64 -t USUARIO/dbus-mapa:late
 ```
 Después, en la Raspberry, cambia `build: .` por `image: USUARIO/dbus-mapa:latest` y ejecuta `docker compose pull && docker compose up -d`.
 
-## Datos en un disco USB
+## Datos en el SSD (recomendado)
 
-Monta el disco (p. ej. en `/mnt/datos`) y cambia en `docker-compose.yml` el volumen a `/mnt/datos/dbus:/app/datos`.
-Así la tarjeta SD sufre menos escrituras.
+Monta el SSD (p. ej. en `/mnt/ssd`) y en `.env` pon `DATOS=/mnt/ssd/dbus`. Los dos servicios guardarán ahí todo.
+
+Espacio orientativo con la configuración por defecto (Gipuzkoa + Cercanías San Sebastián, ficheros originales incluidos):
+del orden de **100–300 MB al día**, más los GTFS (unos 45 MB por versión de todos los operadores). En un SSD de
+512 GB hay sitio para años. Para recoger toda Euskadi: `OPERADORES=todos` y `RENFE_NUCLEOS=61,60` en `.env`.

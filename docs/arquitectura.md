@@ -6,9 +6,10 @@ predecir, guardar el histórico…), no *con qué* está hecho. Cada funcionalid
 
 ```
 localizacion_buses/
-├── __main__.py               python -m localizacion_buses <mapa|capturar|analizar|inventario|historico>
+├── __main__.py               python -m localizacion_buses <mapa|recopilar|historico|capturar|analizar|inventario>
 ├── fuentes_abiertas/
-│   └── moveuskadi.py         descarga, lector protobuf mínimo, GTFS-RT VehiclePositions, SIRI VM, TripUpdates
+│   ├── moveuskadi.py         descarga, lector protobuf mínimo, GTFS-RT VehiclePositions, SIRI VM, TripUpdates (Dbus)
+│   └── gtfs_rt.py            lector GTFS-RT genérico: posiciones, previsiones parada a parada y alertas
 ├── red_de_transporte/
 │   ├── gtfs_estatico.py      caché del GTFS, viajes, horarios, calendario de servicio, trazados por sentido
 │   └── recorrido.py          un trazado en metros: situar un GPS, rumbo, paradas a lo largo, punto en metros
@@ -20,6 +21,10 @@ localizacion_buses/
 │   └── informe.py            orden «historico»: tramos lentos/variables, puntualidad, acierto de previsiones
 ├── prediccion/
 │   └── tiempos_de_tramo.py   histórico → horario → velocidad media; avanzar() y eta() sobre el recorrido
+├── recopilacion_red/
+│   ├── catalogo.py           feeds de Gipuzkoa desde el índice oficial de Moveuskadi + Renfe Cercanías
+│   ├── recolector.py         orden «recopilar»: cadencias, descargas condicionales, archivo de originales
+│   └── almacen_red.py        datos/red/red.sqlite: posiciones, previsiones, alertas (con versiones), GTFS
 ├── calidad_de_datos/
 │   ├── captura.py            orden «capturar»: sesión CSV (posiciones.csv, consultas.csv, brutos/)
 │   ├── analisis.py           orden «analizar»: cobertura, frescura, concordancia, veredicto
@@ -53,12 +58,18 @@ red_de_transporte (GTFS estático, caché diaria): destino, sentido, recorrido, 
 - `seguimiento_flota`, `prediccion` e `historico` dependen de las anteriores, nunca de `mapa_web`.
 - `mapa_web` orquesta: es el único que conoce a todos.
 - `calidad_de_datos` es independiente del mapa: sirve para auditar las fuentes por separado.
+- `recopilacion_red` solo depende de `fuentes_abiertas` y `comun`: va en su propio contenedor, así que si se
+  cae el mapa la recogida sigue, y al revés.
 
 ## Datos de ejecución (`datos/`, fuera de git)
 
 | Ruta | Contenido |
 | --- | --- |
-| `historico.sqlite` | Histórico de toda la flota (con `-wal` y `-shm`) |
+| `historico.sqlite` | Histórico de toda la flota de Dbus (con `-wal` y `-shm`) |
+| `red/red.sqlite` | Histórico multimodal: posiciones, previsiones parada a parada, alertas y versiones de GTFS |
+| `red/brutos/<operador>/<día>/` | Cada fichero de tiempo real distinto, comprimido (.gz), para reinterpretarlo en el futuro |
+| `red/gtfs/<operador>/` | Cada versión distinta del GTFS estático de cada operador |
+| `red/estado.json` | Estado de cada feed (lo usa el healthcheck del recolector) |
 | `modelo_tramos.json` | Tiempos por tramo, tipo de día y hora; se regenera solo |
 | `gtfs_dbus.zip`, `gtfs_resumen-*.json` | GTFS estático y su resumen en caché |
 | `capturas/DBus-*/` | Sesiones de `capturar` |
