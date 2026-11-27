@@ -4,12 +4,39 @@ Recopilación de datos abiertos de Dbus, Lurraldebus, Renfe, Euskotren y autobus
 Cada servicio captura sus fuentes y conserva los originales; PostgreSQL guarda los datos interpretados.
 Un backend FastAPI de lectura los expone al futuro frontend y a los futuros procesos de análisis.
 
+## Estructura (screaming architecture por operador)
+
+Cada empresa de transporte es una pieza independiente que crece por su cuenta; lo común está una sola vez.
+
+```
+operadores/                    una carpeta por empresa
+  dbus/                        backend/ (fuentes, seguimiento, histórico, predicción, auditoría, mapa)
+                               frontend/ (mapa web y móvil) · muestras/ · despliegue/compose.yml · README.md
+  renfe/  euskotren/  lurraldebus/
+  hernani/  irunbus/  lasarte/  oiartzun/  eibar/  zarautz/  arrasate/  errenteria/  onati/
+                               backend/fuentes.py · despliegue/compose.yml · README.md
+  __init__.py                  registro: qué operadores existen y qué fuentes son de cada uno
+plataforma/                    lo común a todos
+  ingesta/                     recolector genérico, lectores GTFS-RT/SIRI, catálogo de Moveuskadi, salud
+  persistencia/                PostgreSQL (un esquema por operador), migraciones
+  api/                         API FastAPI multimodal
+  red_de_transporte/           GTFS estático genérico (horarios, recorridos, paradas)
+  comun/                       configuración, geometría, informes
+  despliegue/                  compose de la plataforma, base de los recolectores, scripts de Docker
+tests/                         plataforma/ y operadores/<operador>/
+docs/                          arquitectura, despliegue, hoja de ruta, encargo original
+docker-compose.yml             solo incluye plataforma/ y cada operadores/<operador>/despliegue/compose.yml
+```
+
+Órdenes: `python -m plataforma <recopilar|cobertura|preparar-bd|migrar>` y
+`python -m operadores.dbus <mapa|capturar|analizar|inventario|historico>`.
+
 ## Arranque
 
 Python 3.12 en Docker, PostgreSQL 17, imágenes compatibles con amd64 y arm64.
 
 ```bash
-python despliegue/configurar.py
+python plataforma/despliegue/configurar.py
 docker compose up -d --build
 ```
 
@@ -35,11 +62,11 @@ ni detiene por sí solo un recolector que ahora pertenece a un perfil opcional.
 | `preparar-bd` | Migración del esquema; termina correctamente antes de arrancar los consumidores |
 
 El catálogo comprobado al separar el sistema contiene **93 fuentes** repartidas entre **13 recolectores**.
-El reparto vive en `recopilacion_red/servicios.py`; se valida al actualizar el índice.
+Cada operador declara sus fuentes en `operadores/<operador>/backend/fuentes.py`; `plataforma/ingesta/servicios.py` valida el reparto al actualizar el índice.
 
 ```bash
-docker compose exec dbus python -m localizacion_buses cobertura --indice datos/red/data-index.json
-docker compose exec renfe python -m localizacion_buses recopilar --estado
+docker compose exec dbus python -m plataforma cobertura --indice datos/red/data-index.json
+docker compose exec renfe python -m plataforma recopilar --estado
 docker compose logs -f lurraldebus
 docker compose restart renfe
 ```
@@ -96,7 +123,7 @@ sus utilidades de predicción y auditoría como código reutilizable, fuera del 
 python -m venv .venv
 # Activar .venv según el sistema operativo
 python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -t . -v
 ```
 
 Las pruebas PostgreSQL se activan con `TEST_DATABASE_URL`, apuntando a una base **desechable**.
@@ -105,7 +132,7 @@ copia SQLite con WAL y contrato HTTP. Sin esa variable se omiten las pruebas de 
 
 Arquitectura, migración y extensión: [docs/arquitectura.md](docs/arquitectura.md).
 Operación y copias: [docs/despliegue-raspberry.md](docs/despliegue-raspberry.md).
-El código original de Dbus se mantiene en `mapa_web/`, `historico/`, `prediccion/` y `calidad_de_datos/`.
+El mapa, el histórico, la predicción y la auditoría de Dbus viven en `operadores/dbus/`.
 
 ## Fuentes
 

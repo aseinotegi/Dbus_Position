@@ -1,0 +1,11 @@
+# Arrasate: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «arrasate»); originales y GTFS en ${DATOS}/operadores/arrasate.
+services:
+  arrasate:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: arrasate
+    volumes:
+      - ${DATOS:-./datos}/operadores/arrasate:/app/datos

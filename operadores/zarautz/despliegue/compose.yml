@@ -1,0 +1,11 @@
+# Zarauzko hiribusa: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «zarautz»); originales y GTFS en ${DATOS}/operadores/zarautz.
+services:
+  zarautz:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: zarautz
+    volumes:
+      - ${DATOS:-./datos}/operadores/zarautz:/app/datos

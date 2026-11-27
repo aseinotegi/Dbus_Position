@@ -1,0 +1,11 @@
+# Euskotren: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «euskotren»); originales y GTFS en ${DATOS}/operadores/euskotren.
+services:
+  euskotren:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: euskotren
+    volumes:
+      - ${DATOS:-./datos}/operadores/euskotren:/app/datos

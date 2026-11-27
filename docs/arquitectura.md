@@ -14,15 +14,40 @@ flowchart LR
   T -. resultados derivados .-> P
 ```
 
-## Responsabilidades
+## Organización: un operador, una carpeta
 
-- `recopilacion_red/servicios.py`: reparto único de fuentes y validación de cobertura.
-- `recopilacion_red/recolector.py`: descarga condicional, cadencias, archivo y persistencia.
-- `persistencia/esquema.sql`: esquema versionado, aplicado por `preparar-bd` bajo bloqueo transaccional.
-- `persistencia/postgres.py`: transacciones, deduplicación y pool acotado por recolector.
-- `persistencia/migracion.py`: copia consistente de SQLite e importación comprobada.
-- `backend/app.py`: consultas de solo lectura, validación de filtros, límites y OpenAPI.
-- `mapa_web/`: prototipo anterior, opcional y en modo muestra en Compose.
+El proyecto sigue una *screaming architecture* por empresa: al abrirlo se ve qué operadores hay. Cada
+operador es una pieza que funciona en paralelo y crece por su cuenta (análisis, modelos, interfaz), mientras
+que lo común (ingesta, persistencia, API) existe una sola vez en `plataforma/`.
+
+| Carpeta | Contenido |
+| --- | --- |
+| `operadores/<operador>/backend/fuentes.py` | Qué carpetas del índice de Moveuskadi le pertenecen (y, en Renfe, el tiempo real estatal) |
+| `operadores/<operador>/backend/…` | Lo específico de ese operador (en Dbus: seguimiento, histórico, predicción, auditoría y mapa) |
+| `operadores/<operador>/frontend/` | Su interfaz, cuando la tenga (hoy, el mapa de Dbus) |
+| `operadores/<operador>/despliegue/compose.yml` | Su contenedor, que hereda la base común |
+| `operadores/<operador>/README.md` | Qué publica, qué falta, decisiones |
+| `operadores/__init__.py` | Registro: lista de operadores; la plataforma lo usa para el reparto, los esquemas y la API |
+| `plataforma/ingesta/` | Recolector genérico, lectores GTFS-RT/SIRI, catálogo, reparto (`servicios.py`) y salud |
+| `plataforma/persistencia/` | Esquema versionado (`esquema.sql`), transacciones y deduplicación, migración desde SQLite |
+| `plataforma/api/app.py` | Consultas de solo lectura, validación de filtros, límites y OpenAPI |
+| `plataforma/red_de_transporte/` | GTFS estático genérico: horarios, calendario, recorridos y paradas |
+| `plataforma/despliegue/` | Compose de la plataforma, base de los recolectores (`recolector.yml`) y scripts de Docker |
+
+Reglas de dependencia:
+
+- `plataforma/` no importa nada de un operador concreto; solo consulta el registro `operadores/__init__.py`.
+- Un operador puede usar `plataforma/`, pero no a otro operador. Lo que dos operadores compartan sube a `plataforma/`.
+- Cada recolector hereda la misma base y se diferencia solo por `SERVICIO` y su carpeta de datos.
+
+### Añadir un operador
+
+1. Crear `operadores/<nuevo>/backend/fuentes.py` con `SERVICIO`, `NOMBRE` y `SELECCION` (carpetas del índice).
+2. Crear `operadores/<nuevo>/despliegue/compose.yml` copiando el de otro operador y cambiando el nombre.
+3. Añadirlo a `NOMBRES` en `operadores/__init__.py` y su `include` en `docker-compose.yml`.
+4. `python -m plataforma cobertura` debe devolver `ok: true` (ninguna fuente sin dueño ni repetida).
+
+`preparar-bd` crea su esquema PostgreSQL en el siguiente arranque.
 
 Todos usan una imagen común. Cada recolector puede reiniciarse sin reiniciar API u otros recolectores.
 La captura no depende de que el backend esté funcionando. El backend no descarga fuentes.
@@ -60,7 +85,7 @@ No se copian ni eliminan los originales antiguos; hay que incluirlos en las copi
 Primero preparar y probar la nueva imagen, dejando los contenedores antiguos recogiendo:
 
 ```bash
-python despliegue/configurar.py
+python plataforma/despliegue/configurar.py
 docker compose build backend
 docker compose up -d postgres preparar-bd
 ```

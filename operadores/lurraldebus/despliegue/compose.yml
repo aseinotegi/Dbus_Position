@@ -1,0 +1,11 @@
+# Lurraldebus (7 empresas): recolector propio.
+# Datos interpretados en PostgreSQL (esquema «lurraldebus»); originales y GTFS en ${DATOS}/operadores/lurraldebus.
+services:
+  lurraldebus:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: lurraldebus
+    volumes:
+      - ${DATOS:-./datos}/operadores/lurraldebus:/app/datos

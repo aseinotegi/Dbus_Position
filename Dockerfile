@@ -1,4 +1,4 @@
-# Imagen común: recolectores, backend FastAPI y herramientas. Python 3.12, amd64/arm64.
+# Imagen común a la plataforma y a todos los operadores (recolectores, API, herramientas). Python 3.12, amd64/arm64.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -16,11 +16,10 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY localizacion_buses/ localizacion_buses/
-COPY muestras/ muestras/
-COPY despliegue/docker/ despliegue/docker/
+COPY plataforma/ plataforma/
+COPY operadores/ operadores/
 
 EXPOSE 8000
 
-ENTRYPOINT ["python", "despliegue/docker/entrypoint.py"]
-CMD ["uvicorn", "localizacion_buses.backend.app:app", "--host=0.0.0.0", "--port=8000"]
+ENTRYPOINT ["python", "plataforma/despliegue/docker/entrypoint.py"]
+CMD ["uvicorn", "plataforma.api.app:app", "--host=0.0.0.0", "--port=8000"]

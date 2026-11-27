@@ -1,0 +1,11 @@
+# Errenteria urbanoa: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «errenteria»); originales y GTFS en ${DATOS}/operadores/errenteria.
+services:
+  errenteria:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: errenteria
+    volumes:
+      - ${DATOS:-./datos}/operadores/errenteria:/app/datos

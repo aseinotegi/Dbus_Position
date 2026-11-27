@@ -1,0 +1,25 @@
+"""Fuentes de Dbus (Donostia)."""
+
+SERVICIO = 'dbus'
+NOMBRE = 'Dbus (Donostia)'
+# Carpetas del índice de Moveuskadi que pertenecen a este operador
+SELECCION = 'dbus'
+
+# Líneas del piloto (mapa, captura y análisis)
+LINEAS = ('8', '9', '29')
+
+# Ficheros de Dbus en el almacenamiento de Moveuskadi (URL final, sin la redirección de opendata.euskadi.eus)
+BASE = ('https://s3.itbatera.euskadi.eus/'
+        '02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/dbus/')
+FUENTES = {
+    'GTFS-RT': BASE + 'gtfsrt_dbus_vehicle_positions.pb',
+    'SIRI': BASE + 'siri_dbus_vehicle_monitoring.xml',
+}
+URL_GTFS_ESTATICO = BASE + 'gtfs_dbus.zip'
+URL_TRIP_UPDATES = BASE + 'gtfsrt_dbus_trip_updates.pb'
+
+
+def cargar_gtfs(carpeta, **opciones):
+    """GTFS estático de Dbus con la caché del mapa (gtfs_dbus.zip)."""
+    from plataforma.red_de_transporte.gtfs_estatico import GtfsEstatico
+    return GtfsEstatico.cargar(carpeta, url=URL_GTFS_ESTATICO, nombre='gtfs_dbus.zip', **opciones)

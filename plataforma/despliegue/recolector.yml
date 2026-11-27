@@ -1,0 +1,45 @@
+# Bases comunes de los contenedores. Las heredan con «extends» el compose de la plataforma
+# (plataforma/despliegue/compose.yml) y el de cada operador (operadores/<operador>/despliegue/compose.yml).
+services:
+  # Imagen única para todos los servicios (Python 3.12, amd64/arm64)
+  imagen:
+    build:
+      context: ../..
+    image: transporte-app:local
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 384m
+
+  # Servicio con acceso a PostgreSQL
+  base:
+    extends:
+      service: imagen
+    environment:
+      TZ: Europe/Madrid
+      APP_UID: "${APP_UID:-1000}"
+      APP_GID: "${APP_GID:-1000}"
+      PGHOST: postgres
+      PGDATABASE: transporte
+      PGUSER: transporte
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python plataforma/despliegue/configurar.py}"
+      ALMACEN: postgres
+
+  # Recolector de un operador: cada operador define SERVICIO y su carpeta de datos
+  recolector:
+    extends:
+      service: base
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    command: ["python", "-m", "plataforma", "recopilar", "--hilos=4", "--renfe-nucleos=${RENFE_NUCLEOS-61}"]
+    healthcheck:
+      test: ["CMD", "python", "plataforma/despliegue/docker/salud_recolector.py"]
+      interval: 60s
+      timeout: 15s
+      start_period: 180s
+      retries: 3
+    stop_grace_period: 150s

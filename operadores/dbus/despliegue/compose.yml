@@ -1,0 +1,33 @@
+# Dbus (Donostia): recolector propio.
+# Datos interpretados en PostgreSQL (esquema «dbus»); originales y GTFS en ${DATOS}/operadores/dbus.
+services:
+  dbus:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: dbus
+    volumes:
+      - ${DATOS:-./datos}/operadores/dbus:/app/datos
+
+  # Mapa de pruebas: reproduce la muestra sintética; no consulta fuentes ni escribe en el histórico real.
+  mapa-test:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: imagen
+    profiles: [pruebas]
+    environment:
+      TZ: Europe/Madrid
+      APP_UID: "${APP_UID:-1000}"
+      APP_GID: "${APP_GID:-1000}"
+    ports:
+      - "127.0.0.1:${PUERTO:-8080}:8080"
+    command: ["python", "-m", "operadores.dbus", "mapa", "--host=0.0.0.0", "--no-abrir", "--reproducir=operadores/dbus/muestras/muestra-sintetica", "--sin-descarga-gtfs", "--historico="]
+    volumes:
+      - ${DATOS:-./datos}/mapa-test:/app/datos
+    healthcheck:
+      test: ["CMD", "python", "plataforma/despliegue/docker/salud.py"]
+      interval: 60s
+      timeout: 15s
+      start_period: 60s
+      retries: 3

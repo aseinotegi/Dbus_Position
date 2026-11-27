@@ -1,0 +1,11 @@
+# Lasarte (Muittu Manttangorri): recolector propio.
+# Datos interpretados en PostgreSQL (esquema «lasarte»); originales y GTFS en ${DATOS}/operadores/lasarte.
+services:
+  lasarte:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: lasarte
+    volumes:
+      - ${DATOS:-./datos}/operadores/lasarte:/app/datos

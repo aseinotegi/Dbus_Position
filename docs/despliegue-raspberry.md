@@ -30,7 +30,7 @@ La configuración `.env` y los datos no viajan en Git: se conservan o preparan e
 ## Arranque nuevo
 
 ```bash
-python3 despliegue/configurar.py
+python3 plataforma/despliegue/configurar.py
 docker compose up -d --build
 docker compose ps
 ```
@@ -49,8 +49,8 @@ PostgreSQL no publica su puerto al anfitrión.
 ```bash
 docker compose ps
 docker compose logs -f renfe
-docker compose exec renfe python -m localizacion_buses recopilar --estado
-docker compose exec dbus python -m localizacion_buses cobertura --indice datos/red/data-index.json
+docker compose exec renfe python -m plataforma recopilar --estado
+docker compose exec dbus python -m plataforma cobertura --indice datos/red/data-index.json
 curl http://localhost:8000/salud
 curl http://localhost:8000/api/v1/servicios
 ```

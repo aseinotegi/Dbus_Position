@@ -1,7 +1,7 @@
 # Captura de Dbus · líneas 8, 9 y 29
 
-> **Documento histórico** (capturador original). Hoy la captura se lanza con `python -m localizacion_buses capturar`
-> o con `despliegue/windows/Iniciar-Captura.cmd`, y las sesiones se guardan en `datos/capturas/`. Ver el README.
+> **Documento histórico** (capturador original). Hoy la captura se lanza con `python -m operadores.dbus capturar`
+> o con `operadores/dbus/despliegue/windows/Iniciar-Captura.cmd`, y las sesiones se guardan en `datos/capturas/`. Ver el README.
 
 Descomprime el ZIP en una carpeta donde puedas escribir y haz doble clic en **Iniciar-DBus.cmd**. Déjalo abierto durante dos horas, con el equipo despierto y conectado a internet. `Ctrl+C` termina la captura y conserva los datos ya escritos. El lanzador busca Python 3.8 o posterior, incluida la instalación que trae Codex en este PC. El script usa la biblioteca estándar de Python.
 

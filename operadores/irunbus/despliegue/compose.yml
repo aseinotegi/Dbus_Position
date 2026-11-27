@@ -1,0 +1,11 @@
+# Irunbus: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «irunbus»); originales y GTFS en ${DATOS}/operadores/irunbus.
+services:
+  irunbus:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: irunbus
+    volumes:
+      - ${DATOS:-./datos}/operadores/irunbus:/app/datos

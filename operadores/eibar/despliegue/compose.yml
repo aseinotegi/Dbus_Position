@@ -1,0 +1,11 @@
+# Udalbus (Eibar): recolector propio.
+# Datos interpretados en PostgreSQL (esquema «eibar»); originales y GTFS en ${DATOS}/operadores/eibar.
+services:
+  eibar:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: eibar
+    volumes:
+      - ${DATOS:-./datos}/operadores/eibar:/app/datos

@@ -1,0 +1,11 @@
+# Hernaniko hiribusa: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «hernani»); originales y GTFS en ${DATOS}/operadores/hernani.
+services:
+  hernani:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: hernani
+    volumes:
+      - ${DATOS:-./datos}/operadores/hernani:/app/datos

@@ -1,238 +1,36 @@
-# Servicios normales: docker compose up -d --build
-# API: http://localhost:8000/docs
-# Respaldo manual: docker compose --profile respaldo up -d recolector
-x-entorno: &entorno
-  TZ: Europe/Madrid
-  APP_UID: "${APP_UID:-1000}"
-  APP_GID: "${APP_GID:-1000}"
-  PGHOST: postgres
-  PGDATABASE: transporte
-  PGUSER: transporte
-  PGPASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python despliegue/configurar.py}"
-  ALMACEN: postgres
-x-comun: &comun
-  build: .
-  image: transporte-app:local
-  restart: unless-stopped
-  environment: *entorno
-  logging:
-    driver: json-file
-    options:
-      max-size: "10m"
-      max-file: "3"
-  mem_limit: 384m
-x-recolector: &recolector
-  <<: *comun
-  depends_on:
-    preparar-bd:
-      condition: service_completed_successfully
-  command: ["python", "-m", "localizacion_buses", "recopilar", "--hilos=4", "--renfe-nucleos=${RENFE_NUCLEOS-61}"]
-  healthcheck:
-    test: ["CMD", "python", "despliegue/docker/salud_recolector.py"]
-    interval: 60s
-    timeout: 15s
-    start_period: 180s
-    retries: 3
-  stop_grace_period: 150s
-
-services:
-  postgres:
-    image: postgres:17-bookworm
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: transporte
-      POSTGRES_DB: transporte
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python despliegue/configurar.py}"
-      TZ: Europe/Madrid
-    volumes:
-      - postgres-datos:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U transporte -d transporte"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    mem_limit: 1g
-    logging:
-      driver: json-file
-      options: {max-size: "10m", max-file: "3"}
-
-  preparar-bd:
-    <<: *comun
-    restart: "no"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    command: ["python", "-m", "localizacion_buses", "preparar-bd"]
-    healthcheck:
-      disable: true
-
-  backend:
-    <<: *comun
-    depends_on:
-      preparar-bd:
-        condition: service_completed_successfully
-    ports:
-      - "${API_HOST:-127.0.0.1}:${API_PUERTO:-8000}:8000"
-    environment:
-      <<: *entorno
-      CORS_ORIGINS: "${CORS_ORIGINS:-}"
-    command: ["uvicorn", "localizacion_buses.backend.app:app", "--host=0.0.0.0", "--port=8000"]
-    healthcheck:
-      test: ["CMD", "python", "despliegue/docker/salud_backend.py"]
-      interval: 30s
-      timeout: 15s
-      start_period: 60s
-      retries: 3
-
-  dbus:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: dbus
-    volumes:
-      - ${DATOS:-./datos}/operadores/dbus:/app/datos
-
-  lurraldebus:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: lurraldebus
-    volumes:
-      - ${DATOS:-./datos}/operadores/lurraldebus:/app/datos
-
-  renfe:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: renfe
-    volumes:
-      - ${DATOS:-./datos}/operadores/renfe:/app/datos
-
-  euskotren:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: euskotren
-    volumes:
-      - ${DATOS:-./datos}/operadores/euskotren:/app/datos
-
-  hernani:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: hernani
-    volumes:
-      - ${DATOS:-./datos}/operadores/hernani:/app/datos
-
-  irunbus:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: irunbus
-    volumes:
-      - ${DATOS:-./datos}/operadores/irunbus:/app/datos
-
-  lasarte:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: lasarte
-    volumes:
-      - ${DATOS:-./datos}/operadores/lasarte:/app/datos
-
-  oiartzun:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: oiartzun
-    volumes:
-      - ${DATOS:-./datos}/operadores/oiartzun:/app/datos
-
-  eibar:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: eibar
-    volumes:
-      - ${DATOS:-./datos}/operadores/eibar:/app/datos
-
-  zarautz:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: zarautz
-    volumes:
-      - ${DATOS:-./datos}/operadores/zarautz:/app/datos
-
-  arrasate:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: arrasate
-    volumes:
-      - ${DATOS:-./datos}/operadores/arrasate:/app/datos
-
-  errenteria:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: errenteria
-    volumes:
-      - ${DATOS:-./datos}/operadores/errenteria:/app/datos
-
-  onati:
-    <<: *recolector
-    environment:
-      <<: *entorno
-      SERVICIO: onati
-    volumes:
-      - ${DATOS:-./datos}/operadores/onati:/app/datos
-
-  # Independiente también en PostgreSQL: no mezcla duplicados con el modo normal.
-  recolector:
-    <<: *recolector
-    profiles: [respaldo]
-    environment:
-      <<: *entorno
-      SERVICIO: respaldo
-    command: ["python", "-m", "localizacion_buses", "recopilar", "--hilos=4", "--operadores=${OPERADORES:-gipuzkoa}", "--renfe-nucleos=${RENFE_NUCLEOS-61}"]
-    volumes:
-      - ${DATOS:-./datos}/respaldo:/app/datos
-
-  migrar:
-    <<: *comun
-    profiles: [herramientas]
-    restart: "no"
-    depends_on:
-      preparar-bd:
-        condition: service_completed_successfully
-    command: ["python", "-m", "localizacion_buses", "migrar"]
-    volumes:
-      # SQLite mode=ro mantiene la BD de solo lectura; WAL puede necesitar crear su archivo -shm.
-      - ${DATOS:-./datos}:/legado
-      - ${DATOS:-./datos}/administracion:/app/datos
-    healthcheck:
-      disable: true
-
-  # Prototipo antiguo: muestra sintética, sin captura ni acceso a los históricos reales.
-  mapa-test:
-    <<: *comun
-    profiles: [pruebas]
-    environment:
-      TZ: Europe/Madrid
-      APP_UID: "${APP_UID:-1000}"
-      APP_GID: "${APP_GID:-1000}"
-    ports:
-      - "127.0.0.1:${PUERTO:-8080}:8080"
-    command: ["python", "-m", "localizacion_buses", "mapa", "--host=0.0.0.0", "--no-abrir", "--reproducir=muestras/muestra-sintetica", "--sin-descarga-gtfs", "--historico="]
-    volumes:
-      - ${DATOS:-./datos}/mapa-test:/app/datos
-    healthcheck:
-      test: ["CMD", "python", "despliegue/docker/salud.py"]
-      interval: 60s
-      timeout: 15s
-      start_period: 60s
-      retries: 3
-
-volumes:
-  postgres-datos:
+# Proyecto completo: plataforma común + un recolector por operador.
+#   Arranque:      python plataforma/despliegue/configurar.py && docker compose up -d --build
+#   API:           http://<API_HOST>:<API_PUERTO>/docs
+#   Estado:        docker compose ps · docker compose logs -f <operador>
+# Cada pieza vive en su carpeta: plataforma/despliegue/compose.yml y operadores/<operador>/despliegue/compose.yml.
+# Para añadir un operador: crear operadores/<nuevo>/ (backend/fuentes.py + despliegue/compose.yml),
+# registrarlo en operadores/__init__.py e incluirlo aquí.
+include:
+  - path: plataforma/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/dbus/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/lurraldebus/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/renfe/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/euskotren/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/hernani/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/irunbus/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/lasarte/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/oiartzun/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/eibar/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/zarautz/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/arrasate/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/errenteria/despliegue/compose.yml
+    project_directory: .
+  - path: operadores/onati/despliegue/compose.yml
+    project_directory: .

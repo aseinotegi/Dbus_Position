@@ -1,0 +1,11 @@
+# Xorrola (Oiartzun): recolector propio.
+# Datos interpretados en PostgreSQL (esquema «oiartzun»); originales y GTFS en ${DATOS}/operadores/oiartzun.
+services:
+  oiartzun:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: oiartzun
+    volumes:
+      - ${DATOS:-./datos}/operadores/oiartzun:/app/datos

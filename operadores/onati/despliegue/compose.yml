@@ -1,0 +1,11 @@
+# Oñati: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «onati»); originales y GTFS en ${DATOS}/operadores/onati.
+services:
+  onati:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: onati
+    volumes:
+      - ${DATOS:-./datos}/operadores/onati:/app/datos

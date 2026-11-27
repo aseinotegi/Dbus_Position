@@ -1,0 +1,88 @@
+# Plataforma común: PostgreSQL, preparación de esquemas, API y herramientas.
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: transporte
+      POSTGRES_DB: transporte
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python plataforma/despliegue/configurar.py}"
+      TZ: Europe/Madrid
+    volumes:
+      - postgres-datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transporte -d transporte"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # Crea o actualiza un esquema por operador antes de arrancar recolectores y API
+  preparar-bd:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: base
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["python", "-m", "plataforma", "preparar-bd"]
+    healthcheck:
+      disable: true
+
+  # API de lectura que une a todos los operadores: http://<API_HOST>:<API_PUERTO>/docs
+  backend:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: base
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    ports:
+      - "${API_HOST:-127.0.0.1}:${API_PUERTO:-8000}:8000"
+    environment:
+      CORS_ORIGINS: "${CORS_ORIGINS:-}"
+    command: ["uvicorn", "plataforma.api.app:app", "--host=0.0.0.0", "--port=8000"]
+    healthcheck:
+      test: ["CMD", "python", "plataforma/despliegue/docker/salud_backend.py"]
+      interval: 30s
+      timeout: 15s
+      start_period: 60s
+      retries: 3
+
+  # Respaldo multimodal (manual): docker compose --profile respaldo up -d recolector
+  # Independiente también en PostgreSQL: no mezcla duplicados con los recolectores de cada operador.
+  recolector:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    profiles: [respaldo]
+    environment:
+      SERVICIO: respaldo
+    command: ["python", "-m", "plataforma", "recopilar", "--hilos=4", "--operadores=${OPERADORES:-gipuzkoa}", "--renfe-nucleos=${RENFE_NUCLEOS-61}"]
+    volumes:
+      - ${DATOS:-./datos}/respaldo:/app/datos
+
+  # Importación del histórico SQLite antiguo (manual): docker compose --profile herramientas run --rm migrar
+  migrar:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: base
+    profiles: [herramientas]
+    restart: "no"
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    command: ["python", "-m", "plataforma", "migrar"]
+    volumes:
+      # SQLite mode=ro mantiene la BD de solo lectura; WAL puede necesitar crear su archivo -shm.
+      - ${DATOS:-./datos}:/legado
+      - ${DATOS:-./datos}/administracion:/app/datos
+    healthcheck:
+      disable: true
+
+volumes:
+  postgres-datos:

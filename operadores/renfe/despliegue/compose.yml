@@ -1,0 +1,11 @@
+# Renfe Cercanías y Media Distancia: recolector propio.
+# Datos interpretados en PostgreSQL (esquema «renfe»); originales y GTFS en ${DATOS}/operadores/renfe.
+services:
+  renfe:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: recolector
+    environment:
+      SERVICIO: renfe
+    volumes:
+      - ${DATOS:-./datos}/operadores/renfe:/app/datos
