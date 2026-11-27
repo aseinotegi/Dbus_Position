@@ -26,6 +26,11 @@ basadas en el histórico, y una propuesta concreta para integrarlo en la app de 
 
 ## Fase 3 · Patrones y predicción
 
+- [x] La posición estimada vuelve al bus real con cada GPS, avanza desde que se recibe, no se adelanta más de
+      2 paradas y se detiene si no llega otro GPS en 4 min.
+- [x] Tráfico actual: ritmo de cada bus (real frente a esperado) aplicado a su estimación y a su llegada.
+- [x] Espera en cabecera hasta la hora de salida programada.
+- [x] Indicador de madurez del modelo (porcentaje de tramos con datos suficientes).
 - [ ] Informe tras la primera semana: tramos más lentos y más variables por franja horaria.
 - [ ] Comparar el acierto del modelo propio con Dbus y con el horario (sección 4 del informe).
 - [ ] Festivos: tratarlos como domingo usando el calendario del GTFS.
@@ -48,6 +53,20 @@ basadas en el histórico, y una propuesta concreta para integrarlo en la app de 
 - [ ] Panel web de calidad del histórico (gráficas de evolución).
 - [ ] Exportar los tramos en GeoJSON para visualizarlos coloreados por velocidad.
 
+## Cuántos datos hacen falta
+
+El modelo usa, para cada tramo entre paradas, la **mediana por tipo de día (laborable, sábado o domingo) y por hora**,
+y exige al menos 3 muestras por franja (5 en total). Las líneas 8, 9 y 29 pasan unas 4 veces por hora y sentido:
+
+| Tiempo recogido | Qué se puede predecir con fiabilidad |
+| --- | --- |
+| 1 día laborable | Tiempos medios de cada tramo, sin distinguir horas |
+| 1 semana | Laborables por hora (unas 20 muestras por tramo y hora); sábados y domingos, solo con la media total |
+| 3–4 semanas | Sábados y domingos por hora; empieza a notarse la variabilidad (p75/p90) para dar rangos |
+| Varios meses | Estacionalidad, festivos y eventos; validar el modelo frente a Dbus con miles de llegadas |
+
+Hasta entonces el sistema recurre al horario programado y lo corrige con el ritmo actual de cada bus.
+
 ## Decisiones tomadas
 
 | Decisión | Motivo |
@@ -56,6 +75,8 @@ basadas en el histórico, y una propuesta concreta para integrarlo en la app de 
 | Un único contenedor (consulta, histórico y web) | Una sola consulta a Moveuskadi; si falla el guardado, el mapa sigue |
 | SQLite en modo WAL | Un fichero, sin servidor, permite leer mientras se escribe |
 | La posición estimada es un «fantasma» aparte | El bus GPS real nunca se mueve con datos inventados ni retrocede |
+| El fantasma parte del GPS al recibirlo | Con cada GPS nuevo vuelve a la posición real; `--estimacion-desde gps` lo adelanta según la hora GPS |
+| Tráfico = ritmo del propio bus | Sin datos externos, el bus es el mejor sensor del tráfico que encuentra ahora |
 | Rumbo calculado sobre el recorrido | Dbus no publica rumbo ni `direction_id` |
 | Posición antigua a partir de 5 min | Lo normal es 1 min 40 s – 4 min; 5 min indica una actualización perdida |
 | Histórico de toda la flota y mapa solo de las líneas piloto | Los patrones salen de todas; la RAM se mantiene baja (~60 MB) |

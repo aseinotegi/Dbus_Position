@@ -39,6 +39,9 @@ MAX_DIST_TRAZADO_M = 120      # más lejos del recorrido no se confía en el rum
 RADIO_CERCANAS_M = 500
 VELOCIDAD_PIE_M_MIN = 75
 MAX_ESTIMACION_S = 600        # más allá no se dibuja posición estimada
+RETENER_TRAS_S = 240          # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
+MAX_PARADAS_ADELANTE = 2      # la estimación no pasa de la 2.ª parada por delante del último GPS
+FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
 PARADAS_PREDICCION = 5        # próximas paradas para las que se guarda la predicción de llegada
 
 
@@ -115,6 +118,7 @@ class Motor:
         self.ruta_modelo = MODELO_TRAMOS
         self.predictor = Predictor.cargar(gtfs, self.ruta_modelo)
         self.bases = {}                       # vehículo -> última posición situada (para evaluar)
+        self.ritmos = {}                      # vehículo -> {'viaje', 'factor'}: tráfico actual de ese bus
         self.evaluaciones = deque(maxlen=2000)
         self.ultima_ronda_ok = None
         self.geojson = gtfs.geojson_lineas(self.lineas) if gtfs.disponible else {'type': 'FeatureCollection', 'features': []}
@@ -278,19 +282,23 @@ class Motor:
                 self.bases[vid] = {'gps': v['gps'], 'viaje': v['viaje_id'], 'metros': None}
                 continue
             shape = info['shape']
+            factor = self.factor(vid, v['viaje_id'])
             if base and base['viaje'] == v['viaje_id'] and base['metros'] is not None:
                 dt = (v['gps'] - base['gps']).total_seconds()
                 if 0 < dt <= 900:
-                    est, fuente = self.predictor.avanzar(shape, rec, base['metros'], base['gps'].astimezone(), dt)
+                    t_base = base['gps'].astimezone()
+                    est, fuente = self.predictor.avanzar(shape, rec, base['metros'], t_base, dt, factor)
                     real = metros - base['metros']
+                    metodo_ev = fuente if abs(factor - 1) < 0.01 else f'{fuente} ×{factor:.2f}'
                     evaluaciones.append((vid, iso(v['gps']), v['viaje_id'], v['linea'], dt, round(metros - est, 1),
-                                         round(real, 1), round(est - base['metros'], 1), fuente))
+                                         round(real, 1), round(est - base['metros'], 1), metodo_ev))
                     self.evaluaciones.append((abs(metros - est), abs(real), dt, fuente))
+                    factor = self._actualizar_ritmo(vid, v['viaje_id'], shape, rec, base['metros'], metros, t_base, dt)
             self.bases[vid] = {'gps': v['gps'], 'viaje': v['viaje_id'], 'metros': metros}
             gps_local = v['gps'].astimezone()
             retraso = (self.retrasos.get(v['viaje_id']) or {}).get('retraso_s')
             for sid, d in [x for x in rec.paradas if x[1] > metros + 5][:PARADAS_PREDICCION]:
-                eta_s, metodo = self.predictor.eta(shape, rec, metros, gps_local, d)
+                eta_s, metodo = self.eta_bus(v, info, rec, metros, d, factor)
                 prog = self.hora_programada(v['viaje_id'], sid, gps_local)
                 dbus = prog + timedelta(seconds=retraso) if prog is not None and retraso is not None else None
                 predicciones.append((ahora, vid, v['viaje_id'], v['linea'], sid, iso(v['gps']), round(d - metros, 1),
@@ -298,7 +306,50 @@ class Motor:
                                      iso(prog) or None, metodo))
         for vid in [k for k in self.bases if k not in self.fusion.vehiculos]:
             del self.bases[vid]
+            self.ritmos.pop(vid, None)
         return evaluaciones, predicciones
+
+    # ------------------------------------------------------------------ tráfico actual y cabecera
+    def factor(self, vid, viaje):
+        r = self.ritmos.get(vid)
+        return r['factor'] if r and r['viaje'] == viaje else 1.0
+
+    def _actualizar_ritmo(self, vid, viaje, shape, rec, m0, m1, t0, dt):
+        """El bus como sensor de tráfico: compara el tiempo real que tardó en avanzar con lo que esperaba el
+        modelo y suaviza el resultado (media móvil exponencial)."""
+        anterior = self.factor(vid, viaje)
+        avance = m1 - m0
+        en_cabecera = rec.paradas and m0 <= rec.paradas[0][1] + 80
+        if avance > 30:
+            esperado, _ = self.predictor.eta(shape, rec, m0, t0, m1)
+            if esperado < 20:
+                return anterior
+            nuevo = max(FACTOR_MIN, min(FACTOR_MAX, dt / esperado))
+        elif not en_cabecera and dt >= 90:
+            nuevo = FACTOR_MAX                     # parado en ruta: atasco, incidencia o parada muy larga
+        else:
+            return anterior
+        factor = round(0.5 * anterior + 0.5 * nuevo, 3)
+        self.ritmos[vid] = {'viaje': viaje, 'factor': factor}
+        return factor
+
+    def salida_programada(self, info_viaje, trip_id, rec, ref_local):
+        """Hora de salida programada si el bus está aún en la cabecera; si no, None."""
+        if not rec.paradas:
+            return None
+        return self.hora_programada(trip_id, rec.paradas[0][0], ref_local)
+
+    def eta_bus(self, v, info, rec, metros, destino_m, factor):
+        """Segundos desde la hora GPS hasta llegar a ``destino_m``, contando la espera en cabecera."""
+        gps_local = v['gps'].astimezone()
+        espera = 0.0
+        if rec.paradas and metros <= rec.paradas[0][1] + 80:
+            salida = self.salida_programada(info, v['viaje_id'], rec, gps_local)
+            if salida and salida > gps_local:
+                espera = (salida - gps_local).total_seconds()
+        eta_s, metodo = self.predictor.eta(info['shape'], rec, metros, gps_local + timedelta(seconds=espera),
+                                           destino_m, factor)
+        return espera + eta_s, metodo
 
     def estado_prediccion(self):
         ev = list(self.evaluaciones)
@@ -386,6 +437,41 @@ class Motor:
             return rec, None, round(rumbo_entre(pts[-2][1], pts[-2][2], pts[-1][1], pts[-1][2])), 'movimiento'
         return rec, None, None, None
 
+    def estimacion(self, v, viaje, rec, metros, reloj):
+        """Posición estimada («fantasma»). Con cada GPS nuevo vuelve a la posición real y avanza solo el tiempo
+        transcurrido desde que lo recibimos (o desde la hora GPS con --estimacion-desde gps). No pasa de
+        MAX_PARADAS_ADELANTE paradas, se detiene si no llega otro GPS en RETENER_TRAS_S y espera en cabecera."""
+        if not (rec and metros is not None and viaje):
+            return None
+        desde = v['gps'] if self.args.estimacion_desde == 'gps' else (v.get('recepcion') or v['gps'])
+        transcurrido = (reloj - desde).total_seconds()
+        if transcurrido <= 0 or (reloj - v['gps']).total_seconds() > MAX_ESTIMACION_S:
+            return None
+        inicio = desde.astimezone()
+        espera_cabecera = False
+        if rec.paradas and metros <= rec.paradas[0][1] + 80:
+            salida = self.salida_programada(viaje, v['viaje_id'], rec, inicio)
+            if salida and salida > inicio:
+                espera_cabecera = True
+                transcurrido -= (salida - inicio).total_seconds()
+                inicio = salida
+                if transcurrido <= 0:
+                    return None
+        retenida = transcurrido > RETENER_TRAS_S
+        delante = [d for _, d in rec.paradas if d > metros + 5]
+        limite = delante[MAX_PARADAS_ADELANTE - 1] if len(delante) >= MAX_PARADAS_ADELANTE else rec.largo
+        factor = self.factor(v['vehiculo_id'], v['viaje_id'])
+        est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, inicio, min(transcurrido, RETENER_TRAS_S),
+                                             factor, limite)
+        if est - metros <= 15:
+            return None
+        la, lo = rec.punto_en(est)
+        return {'lat': la, 'lon': lo, 'avance_m': round(est - metros), 'segundos': round(transcurrido),
+                'fuente': fuente, 'factor': round(factor, 2), 'retenida': retenida, 'tope_paradas': est >= limite - 1,
+                'espera_cabecera': espera_cabecera, 'desde': self.args.estimacion_desde,
+                'tramo': [[round(a, 6), round(b, 6)] for a, b in
+                          (rec.punto_en(metros + k * (est - metros) / 6) for k in range(7))]}
+
     def datos(self, linea=None):
         with self.lock:
             reloj = self.reloj_actual()
@@ -397,15 +483,7 @@ class Motor:
                 parada = self.gtfs.parada(v['parada_ref']) if self.gtfs.disponible and v['parada_ref'] else None
                 rec, metros, rumbo, rumbo_origen = self.situar(v)
                 retraso = self.retrasos.get(v['viaje_id'] or '', {}).get('retraso_s')
-                estimado = None
-                dt = (reloj - v['gps']).total_seconds()
-                if rec and metros is not None and viaje and 0 < dt <= MAX_ESTIMACION_S:
-                    est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, v['gps'].astimezone(), dt)
-                    if est - metros > 15:
-                        la, lo = rec.punto_en(est)
-                        estimado = {'lat': la, 'lon': lo, 'avance_m': round(est - metros), 'segundos': round(dt),
-                                    'fuente': fuente, 'tramo': [[round(a, 6), round(b, 6)] for a, b in
-                                                               (rec.punto_en(metros + k * (est - metros) / 6) for k in range(7))]}
+                estimado = self.estimacion(v, viaje, rec, metros, reloj)
                 vehiculos.append({
                     'id': v['vehiculo_id'], 'linea': v['linea'], 'viaje_id': v['viaje_id'],
                     'gps_utc': iso(v['gps']), 'lat': v['lat'], 'lon': v['lon'],
@@ -415,6 +493,7 @@ class Motor:
                     'sentido': viaje['sentido'] if viaje else v['sentido_rt'],
                     'sentido_origen': 'GTFS estático' if viaje else ('tiempo real' if v['sentido_rt'] else None),
                     'rumbo': rumbo, 'rumbo_origen': rumbo_origen, 'retraso_s': retraso, 'estimado': estimado,
+                    'ritmo': round(self.factor(v['vehiculo_id'], v['viaje_id']), 2),
                     'parada': {'id': v['parada_ref'], 'nombre': parada['nombre'] if parada else None}
                     if v['parada_ref'] else None,
                     'rastro': [[la, lo] for _, la, lo in v['rastro']],
@@ -480,11 +559,13 @@ class Motor:
                     restante = destino_m - metros
                     if restante < -40:
                         continue                         # el bus ya ha pasado por esta parada
-                    eta_s, metodo = self.predictor.eta(viaje['shape'], rec, metros, v['gps'].astimezone(), destino_m)
+                    eta_s, metodo = self.eta_bus(v, viaje, rec, metros, destino_m,
+                                                 self.factor(v['vehiculo_id'], v['viaje_id']))
                     bus = {'id': v['vehiculo_id'], 'metros': max(0, round(restante)),
                            'paradas': rec.paradas_entre(metros, destino_m) if restante > 0 else 0,
                            'edad_s': edad, 'lat': v['lat'], 'lon': v['lon'],
-                           'estimacion_min': round(max(0.0, eta_s - edad) / 60, 1), 'estimacion_fuente': metodo}
+                           'estimacion_min': round(max(0.0, eta_s - edad) / 60, 1), 'estimacion_fuente': metodo,
+                           'ritmo': round(self.factor(v['vehiculo_id'], v['viaje_id']), 2)}
                 else:
                     bus = {'id': v['vehiculo_id'], 'metros': None, 'paradas': None,
                            'edad_s': edad, 'lat': v['lat'], 'lon': v['lon']}
@@ -646,6 +727,8 @@ def main():
                         help="base SQLite donde guardar el histórico (cadena vacía para no guardar)")
     parser.add_argument('--reentrenar-horas', type=float, default=6, help='cada cuánto se recalcula el modelo de tramos')
     parser.add_argument('--dias-modelo', type=int, default=28, help='días de histórico que usa el modelo')
+    parser.add_argument('--estimacion-desde', choices=('recepcion', 'gps'), default='recepcion',
+                        help='la posición estimada parte del GPS real al recibirlo (por defecto) o desde su hora GPS')
     parser.add_argument('--https', action='store_true',
                         help='servir por HTTPS con certificado autofirmado (necesario para la ubicación en el móvil)')
     args = parser.parse_args()

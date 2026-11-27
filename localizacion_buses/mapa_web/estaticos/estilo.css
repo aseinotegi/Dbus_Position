@@ -342,3 +342,4 @@ button { font: inherit; color: inherit; }
 .interruptor input { width: 20px; height: 20px; accent-color: var(--verde); flex: none; }
 .interruptor small { display: block; color: var(--suave); font-size: .72rem; }
 .llegada .estim { display: block; font-size: .7rem; color: #5b3fa0; font-weight: 600; }
+.bus2.fantasma.retenida { opacity: .28; }

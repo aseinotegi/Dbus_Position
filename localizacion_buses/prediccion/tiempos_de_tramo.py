@@ -6,7 +6,9 @@ El tiempo de cada tramo (de la parada i a la i+1 de un trazado) sale, por orden 
 2. **horario**: diferencia programada en el GTFS estático para un viaje representativo de ese trazado;
 3. **velocidad media**: longitud del tramo a ``VELOCIDAD_DEFECTO_MS``.
 
-El tiempo de tramo incluye la parada (subida y bajada), porque se mide de paso a paso por parada.
+El tiempo de tramo incluye la parada (subida y bajada) y el tráfico habitual de esa franja, porque se mide de
+paso a paso por parada. El tráfico **de ahora** entra con ``factor``: el ritmo reciente del propio bus frente
+al modelo (1 = normal, 1,5 = un 50 % más lento). Lo calcula el servidor con cada GPS nuevo.
 """
 
 from __future__ import annotations
@@ -53,7 +55,9 @@ class Predictor:
                      if f.get('*') and f['*'][3] >= MIN_MUESTRAS_TOTAL)
         estado = (f'histórico ({utiles} tramos con datos suficientes)' if utiles
                   else 'histórico aún escaso: se usa el horario programado')
-        return {'estado': estado, 'tramos_utiles': utiles, 'generado_utc': self.modelo.get('generado_utc'),
+        total = sum(len(tr) for tr in self.tramos.values())
+        return {'estado': estado, 'tramos_utiles': utiles, 'madurez_pct': round(100 * utiles / total) if total else 0,
+                'generado_utc': self.modelo.get('generado_utc'),
                 'desde': self.modelo.get('desde'), 'hasta': self.modelo.get('hasta'),
                 'pasos': self.modelo.get('pasos'), 'tramos': sum(len(v) for v in self.tramos.values())}
 
@@ -94,16 +98,18 @@ class Predictor:
         return a, b
 
     # ------------------------------------------------------------------ avance y llegada
-    def avanzar(self, shape, rec, metros, t_local, segundos):
-        """Metros estimados tras ``segundos`` desde ``metros`` en el instante ``t_local``.
+    def avanzar(self, shape, rec, metros, t_local, segundos, factor=1.0, limite_m=None):
+        """Metros estimados tras ``segundos`` desde ``metros`` en el instante ``t_local``, sin pasar de ``limite_m``.
         Devuelve (metros, fuente_principal)."""
+        tope = rec.largo if limite_m is None else min(rec.largo, limite_m)
         fuentes = []
         restante = segundos
         t = t_local
-        while restante > 0 and metros < rec.largo - 0.5:
+        while restante > 0 and metros < tope - 0.5:
             i = rec.tramo_de(metros)
             a, b = self._limites(rec, i)
             dur, fuente = self.tiempo_tramo(shape, rec, i, t)
+            dur *= factor
             fuentes.append(fuente)
             v = (b - a) / dur if dur > 0 else VELOCIDAD_DEFECTO_MS
             if v <= 0:
@@ -115,9 +121,9 @@ class Predictor:
             restante -= hasta_fin
             t = t + timedelta(seconds=hasta_fin)
             metros = b + 0.01
-        return min(metros, rec.largo), (fuentes[0] if fuentes else None)
+        return min(metros, tope), (fuentes[0] if fuentes else None)
 
-    def eta(self, shape, rec, metros, t_local, metros_destino):
+    def eta(self, shape, rec, metros, t_local, metros_destino, factor=1.0):
         """Segundos estimados para ir de ``metros`` a ``metros_destino``. Devuelve (segundos, fuente)."""
         if metros_destino <= metros:
             return 0.0, None
@@ -128,6 +134,7 @@ class Predictor:
             i = rec.tramo_de(metros)
             a, b = self._limites(rec, i)
             dur, fuente = self.tiempo_tramo(shape, rec, i, t)
+            dur *= factor
             fuentes.append(fuente)
             fin = min(b, metros_destino)
             parte = dur * (fin - metros) / (b - a) if b > a else 0.0

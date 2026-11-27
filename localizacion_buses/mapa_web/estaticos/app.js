@@ -202,7 +202,8 @@ function htmlParada(p, conDistancia) {
       const donde = bus.paradas === 0 ? 'en la parada o llegando'
         : bus.paradas != null ? `a ${bus.paradas} parada${bus.paradas === 1 ? '' : 's'}${bus.metros != null ? ` (${metros(bus.metros)})` : ''}`
           : 'en ruta';
-      ref = `<span class="ref">🚌 <a data-bus="${esc(bus.id)}">Bus ${esc(bus.id)} ${donde}</a> · ${hace(bus.edad_s)}</span>`;
+      const lento = bus.ritmo > 1.2 ? ` · <b>va más lento de lo normal</b>` : '';
+      ref = `<span class="ref">🚌 <a data-bus="${esc(bus.id)}">Bus ${esc(bus.id)} ${donde}</a> · ${hace(bus.edad_s)}${lento}</span>`;
     } else {
       ref = '<span class="ref">Aún no ha salido o sin GPS</span>';
     }
@@ -421,7 +422,7 @@ function pintarFantasmas(visibles) {
       const e = v.estimado;
       if (!e) continue;
       quedan.add(v.id);
-      const html = `<div class="bus2 fantasma" style="--c:${color(v.linea)}"><div class="cuerpo" style="transform:rotate(${v.rumbo ?? 0}deg)">${SVG_BUS}</div><div class="num">${esc(v.linea)}</div></div>`;
+      const html = `<div class="bus2 fantasma${e.retenida ? ' retenida' : ''}" style="--c:${color(v.linea)}"><div class="cuerpo" style="transform:rotate(${v.rumbo ?? 0}deg)">${SVG_BUS}</div><div class="num">${esc(v.linea)}</div></div>`;
       let f = estado.fantasmas.get(v.id);
       if (!f) {
         const marker = L.marker([e.lat, e.lon], { interactive: true, zIndexOffset: -500, title: 'Posición estimada' });
@@ -433,7 +434,12 @@ function pintarFantasmas(visibles) {
       }
       f.marker.setIcon(L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], html }));
       f.marker.setLatLng([e.lat, e.lon]);
-      f.marker.bindTooltip(`Estimado: +${metros(e.avance_m)} desde el último GPS (${hace(e.segundos)}) · según ${esc(e.fuente || 'modelo')}`);
+      const notas = [
+        e.espera_cabecera ? 'ha esperado en cabecera hasta su hora de salida' : '',
+        e.factor > 1.15 ? `va un ${Math.round((e.factor - 1) * 100)} % más lento de lo normal` : e.factor < 0.87 ? 'va más rápido de lo normal' : '',
+        e.retenida ? 'detenida: esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 2 paradas' : '',
+      ].filter(Boolean);
+      f.marker.bindTooltip(`Posición estimada: +${metros(e.avance_m)} desde el último GPS, recibido ${hace(e.segundos)} · según ${esc(e.fuente || 'modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}. Con el próximo GPS vuelve a la posición real.`);
       f.linea.setLatLngs(e.tramo);
     }
   }
@@ -518,7 +524,7 @@ function pintarDiagnostico(d) {
   $('#diag').innerHTML = `<p>${esc(d.etiqueta)} · ronda ${d.ronda}${d.rondas_total ? '/' + d.rondas_total : ''}</p>`
     + `<p>Sentido de los iconos: ${Object.entries(rumbos).map(([k, n]) => `${esc(k)} ${n}`).join(', ')} (no se publica rumbo; se calcula sobre el recorrido)</p>`
     + `<table>${filas || '<tr><td>Sin lecturas aún</td></tr>'}</table>` + (disc ? `<ul>${disc}</ul>` : '')
-    + (d.prediccion ? `<p>Predicción: ${esc(d.prediccion.modelo.estado)}${d.prediccion.evaluadas
+    + (d.prediccion ? `<p>Predicción: ${esc(d.prediccion.modelo.estado)} · madurez del modelo ${d.prediccion.modelo.madurez_pct ?? 0} %${d.prediccion.evaluadas
       ? ` · ${d.prediccion.evaluadas} posiciones evaluadas: error mediano ${d.prediccion.error_mediano_estimacion_m} m con estimación frente a ${d.prediccion.error_mediano_sin_estimar_m} m dejando el bus quieto`
       : ' · evaluando con cada GPS nuevo…'}</p>` : '');
 }

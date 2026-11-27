@@ -67,6 +67,20 @@ class TestPredictor(unittest.TestCase):
         p2 = Predictor(GtfsFalso(tiempos=None))
         self.assertEqual(p2.tiempo_tramo('S1', rec, 1, T0)[1], 'velocidad media')
 
+    def test_factor_de_trafico_y_tope(self):
+        g = GtfsFalso(tiempos=[0, 100, 200, 300])
+        p = Predictor(g)
+        rec = g._rec
+        inicio = rec.paradas[0][1]
+        normal, _ = p.avanzar('S1', rec, inicio, T0, 100)
+        lento, _ = p.avanzar('S1', rec, inicio, T0, 100, factor=2.0)       # atasco: va a la mitad
+        self.assertAlmostEqual(lento - inicio, (normal - inicio) / 2, delta=10)
+        eta_lento, _ = p.eta('S1', rec, inicio, T0, rec.paradas[2][1], factor=1.5)
+        self.assertAlmostEqual(eta_lento, 300, delta=3)
+        tope = rec.paradas[1][1]
+        m, _ = p.avanzar('S1', rec, inicio, T0, 1000, limite_m=tope)       # nunca pasa del límite
+        self.assertAlmostEqual(m, tope, delta=1)
+
     def test_historico_prioriza_franja(self):
         g = GtfsFalso(tiempos=[0, 100, 200, 300])
         modelo = {'tramos': {'S1': {'1': {'L|09': [240.0, 200, 260, 10], '*': [150.0, 120, 180, 30]}}}}
