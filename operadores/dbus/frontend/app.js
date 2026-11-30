@@ -42,6 +42,9 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 mapa.createPane('paradas').style.zIndex = 450;   // encima de los recorridos, debajo de los buses
 const capaBuses = L.layerGroup().addTo(mapa);
 // Con el mapa alejado (toda la red), las etiquetas «hace X min» saturan: solo se muestran de cerca
+// Durante el zoom no se animan los buses (si no, se deslizarían desde su posición anterior en pantalla)
+mapa.on('zoomstart', () => document.getElementById('mapa').classList.add('zoom'));
+mapa.on('zoomend', () => document.getElementById('mapa').classList.remove('zoom'));
 const ajustarEtiquetas = () => document.getElementById('mapa').classList.toggle('lejos', mapa.getZoom() < 15);
 mapa.on('zoomend', ajustarEtiquetas);
 ajustarEtiquetas();
@@ -349,7 +352,7 @@ function htmlBus(v, ant) {
   return `<div class="bus2${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}">
     <div class="cuerpo" style="transform:rotate(${v.rumbo}deg)">${SVG_BUS}</div><div class="num">${esc(v.linea)}</div></div>`;
 }
-const icono = (v, ant) => L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -20], tooltipAnchor: [0, 16], html: htmlBus(v, ant) });
+const icono = (v, ant) => L.divIcon({ className: 'bus-animado', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -20], tooltipAnchor: [0, 16], html: htmlBus(v, ant) });
 
 function popupHtml(v) {
   const s = edadS(v.gps_utc);
@@ -390,11 +393,15 @@ function pintar() {
   for (const [id, m] of estado.marcadores) {
     if (!ids.has(id)) { capaBuses.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
   }
-  for (const v of visibles) {
-    const ant = esAntiguo(edadS(v.gps_utc));
+  for (const v0 of visibles) {
+    const ant = esAntiguo(edadS(v0.gps_utc));
+    // El icono va donde estimamos que está el bus ahora; el último GPS queda como punto de referencia
+    const e = estado.verEstimacion ? v0.estimado : null;
+    const v = e ? { ...v0, rumbo: e.rumbo ?? v0.rumbo } : v0;
+    const pos = e ? [e.lat, e.lon] : [v0.lat, v0.lon];
     let m = estado.marcadores.get(v.id);
     if (!m) {
-      const marker = L.marker([v.lat, v.lon], { icon: icono(v, ant), title: `Línea ${v.linea}${v.destino ? ' hacia ' + v.destino : ''}` });
+      const marker = L.marker(pos, { icon: icono(v, ant), title: `Línea ${v.linea}${v.destino ? ' hacia ' + v.destino : ''}` });
       marker.bindTooltip('', { permanent: true, direction: 'bottom', className: 'hace' });
       marker.bindPopup('');
       const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });
@@ -402,8 +409,8 @@ function pintar() {
       capaBuses.addLayer(rastro);
       capaBuses.addLayer(marker);
       estado.marcadores.set(v.id, m);
-    } else if (Date.parse(v.gps_utc) >= Date.parse(m.gps)) {
-      m.marker.setLatLng([v.lat, v.lon]);   // nunca retrocede: solo con hora GPS igual o posterior
+    } else {
+      m.marker.setLatLng(pos);              // el servidor garantiza que la posición dibujada nunca retrocede
       m.gps = v.gps_utc;
     }
     if (m.ant !== ant || m.rumbo !== v.rumbo) {
@@ -424,7 +431,7 @@ function pintar() {
   actualizarEdades();
 }
 
-/* Posición estimada: nunca sustituye al último GPS; se dibuja aparte y se corrige con cada GPS nuevo. */
+/* Último GPS recibido: punto pequeño unido al icono (que está en la posición estimada) por el tramo recorrido. */
 function pintarFantasmas(visibles) {
   const quedan = new Set();
   if (estado.verEstimacion) {
@@ -432,24 +439,23 @@ function pintarFantasmas(visibles) {
       const e = v.estimado;
       if (!e) continue;
       quedan.add(v.id);
-      const html = `<div class="bus2 fantasma${e.retenida ? ' retenida' : ''}" style="--c:${color(v.linea)}"><div class="cuerpo" style="transform:rotate(${v.rumbo ?? 0}deg)">${SVG_BUS}</div><div class="num">${esc(v.linea)}</div></div>`;
       let f = estado.fantasmas.get(v.id);
       if (!f) {
-        const marker = L.marker([e.lat, e.lon], { interactive: true, zIndexOffset: -500, title: 'Posición estimada' });
-        const linea = L.polyline(e.tramo, { color: color(v.linea), weight: 3, opacity: 0.6, dashArray: '1 7', lineCap: 'round' });
+        const marker = L.circleMarker([v.lat, v.lon], { radius: 4, color: color(v.linea), weight: 2, fillColor: '#fff', fillOpacity: 1, opacity: 0.9 });
+        const linea = L.polyline(e.tramo, { color: color(v.linea), weight: 3, opacity: 0.5, dashArray: '1 7', lineCap: 'round', interactive: false });
         f = { marker, linea };
         capaBuses.addLayer(linea);
         capaBuses.addLayer(marker);
         estado.fantasmas.set(v.id, f);
       }
-      f.marker.setIcon(L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], html }));
-      f.marker.setLatLng([e.lat, e.lon]);
+      f.marker.setLatLng([v.lat, v.lon]);
       const notas = [
         e.espera_cabecera ? 'ha esperado en cabecera hasta su hora de salida' : '',
         e.factor > 1.15 ? `va un ${Math.round((e.factor - 1) * 100)} % más lento de lo normal` : e.factor < 0.87 ? 'va más rápido de lo normal' : '',
+        e.esperando ? 'el GPS nuevo iba algo por detrás: el bus espera aquí en vez de retroceder' : '',
         e.retenida ? 'detenida: esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 2 paradas' : '',
       ].filter(Boolean);
-      f.marker.bindTooltip(`Posición estimada: +${metros(e.avance_m)} desde el último GPS, recibido ${hace(e.segundos)} · según ${esc(e.fuente || 'modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}. Con el próximo GPS vuelve a la posición real.`);
+      f.marker.bindTooltip(`Último GPS (${horaLocal(v.gps_utc)}). El bus se dibuja ${metros(e.avance_m)} más adelante: lo que habrá avanzado desde entonces según ${esc(e.fuente || 'el modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}.`);
       f.linea.setLatLngs(e.tramo);
     }
   }

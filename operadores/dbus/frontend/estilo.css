@@ -308,6 +308,9 @@ small.dbus { color: #7a8591; }
 .leaflet-tooltip.hace::before { display: none; }
 .leaflet-tooltip.hace.antiguo { color: var(--error); }
 #mapa.lejos .leaflet-tooltip.hace { display: none; }
+/* avance suave del bus entre actualizaciones (posición estimada); sin animación durante el zoom */
+.leaflet-marker-icon.bus-animado, .leaflet-tooltip.hace { transition: transform 2.5s linear; }
+#mapa.zoom .leaflet-marker-icon.bus-animado, #mapa.zoom .leaflet-tooltip.hace { transition: none; }
 
 /* lista: «hace x min» discreto */
 .edad { font-size: .72rem; color: var(--suave); }

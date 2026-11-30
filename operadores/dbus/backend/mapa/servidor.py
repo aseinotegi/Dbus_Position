@@ -181,6 +181,7 @@ class Motor:
         self.horarios = {}
         self.marcador = Marcador()
         self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
+        self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
         self.vuelta = 1
         if args.reproducir:
             self._cargar_reproduccion(Path(args.reproducir))
@@ -218,6 +219,7 @@ class Motor:
         self.bases.clear()
         self.ritmos.clear()
         self.puntuados.clear()
+        self.mostrado.clear()
         self.marcador.reiniciar()
         self.indice_sim = 0
         self.reloj = self.sim.inicio
@@ -697,15 +699,27 @@ class Motor:
         return rec, None, None, None
 
     def estimacion(self, v, viaje, rec, metros, reloj):
-        """Posición estimada («fantasma»). Con cada GPS nuevo vuelve a la posición real y avanza solo el tiempo
-        transcurrido desde que lo recibimos (o desde la hora GPS con --estimacion-desde gps). No pasa de
-        MAX_PARADAS_ADELANTE paradas, se detiene si no llega otro GPS en RETENER_TRAS_S y espera en cabecera."""
+        """Dónde dibujar el bus ahora. Medido con ``evaluar-posicion`` (27–30/11): partiendo de la hora GPS (que llega
+        ~1:46 tarde) y sin retroceder nunca, el error mediano es de 144 m, frente a 630 m dejándolo quieto y 410 m
+        avanzando solo desde la recepción.
+
+        - Avanza con los tiempos de tramo desde la hora del GPS (recupera el retraso de publicación).
+        - No pasa de MAX_PARADAS_ADELANTE paradas por delante del GPS ni sigue avanzando pasados RETENER_TRAS_S
+          desde que se recibió; en cabecera espera a su hora de salida.
+        - Nunca retrocede: si el GPS nuevo queda por detrás de lo ya dibujado, el bus espera ahí hasta que la
+          estimación lo alcanza.
+        """
         if not (rec and metros is not None and viaje):
             return None
-        desde = v['gps'] if self.args.estimacion_desde == 'gps' else (v.get('recepcion') or v['gps'])
-        transcurrido = (reloj - desde).total_seconds()
-        if transcurrido <= 0 or (reloj - v['gps']).total_seconds() > MAX_ESTIMACION_S:
+        vid = v['vehiculo_id']
+        recibido = v.get('recepcion') or v['gps']
+        desde = v['gps'] if self.args.estimacion_desde == 'gps' else recibido
+        if (reloj - v['gps']).total_seconds() > MAX_ESTIMACION_S:
+            self.mostrado.pop(vid, None)
             return None
+        retenida = (reloj - recibido).total_seconds() > RETENER_TRAS_S
+        hasta = min(reloj, recibido + timedelta(seconds=RETENER_TRAS_S))
+        transcurrido = (hasta - desde).total_seconds()
         inicio = desde.astimezone()
         espera_cabecera = False
         if rec.paradas and metros <= rec.paradas[0][1] + 80:
@@ -714,20 +728,25 @@ class Motor:
                 espera_cabecera = True
                 transcurrido -= (salida - inicio).total_seconds()
                 inicio = salida
-                if transcurrido <= 0:
-                    return None
-        retenida = transcurrido > RETENER_TRAS_S
         delante = [d for _, d in rec.paradas if d > metros + 5]
         limite = delante[MAX_PARADAS_ADELANTE - 1] if len(delante) >= MAX_PARADAS_ADELANTE else rec.largo
-        factor = self.factor(v['vehiculo_id'], v['viaje_id'])
-        est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, inicio, min(transcurrido, RETENER_TRAS_S),
-                                             factor, limite)
+        factor = self.factor(vid, v['viaje_id'])
+        est, fuente = metros, None
+        if transcurrido > 0:
+            est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, inicio, transcurrido, factor, limite)
+        previo = self.mostrado.get(vid)
+        esperando = False
+        if previo and previo['viaje'] == v['viaje_id'] and previo['metros'] > est:
+            est, esperando = previo['metros'], True          # nunca hacia atrás
+        self.mostrado[vid] = {'viaje': v['viaje_id'], 'metros': est}
         if est - metros <= 15:
             return None
         la, lo = rec.punto_en(est)
-        return {'lat': la, 'lon': lo, 'avance_m': round(est - metros), 'segundos': round(transcurrido),
-                'fuente': fuente, 'factor': round(factor, 2), 'retenida': retenida, 'tope_paradas': est >= limite - 1,
-                'espera_cabecera': espera_cabecera, 'desde': self.args.estimacion_desde,
+        _m, rumbo, _d = rec.situar(la, lo)
+        return {'lat': la, 'lon': lo, 'avance_m': round(est - metros), 'segundos': round((reloj - recibido).total_seconds()),
+                'fuente': fuente, 'factor': round(factor, 2), 'retenida': retenida, 'esperando': esperando,
+                'tope_paradas': est >= limite - 1, 'espera_cabecera': espera_cabecera, 'rumbo': round(rumbo),
+                'desde': self.args.estimacion_desde,
                 'tramo': [[round(a, 6), round(b, 6)] for a, b in
                           (rec.punto_en(metros + k * (est - metros) / 6) for k in range(7))]}
 
@@ -824,7 +843,9 @@ class Motor:
                 destino_m = rec.posicion_parada(stop_id) if rec else None
                 edad = round((reloj - v['gps']).total_seconds())
                 if metros is not None and destino_m is not None:
-                    restante = destino_m - metros
+                    dibujado = self.mostrado.get(v['vehiculo_id'])
+                    visible_m = dibujado['metros'] if dibujado and dibujado['viaje'] == trip else metros
+                    restante = destino_m - visible_m      # lo mismo que se ve en el mapa
                     if restante < -40:
                         continue                         # el bus ya ha pasado por esta parada
                     eta_s, metodo = self.eta_bus(v, viaje, rec, metros, destino_m,
@@ -837,7 +858,7 @@ class Motor:
                         else:                   # horario que no encaja con el recorrido: tiempos de tramo
                             t_prev = (v['gps'] + timedelta(seconds=eta_s)).astimezone(ahora.tzinfo)
                     bus = {'id': v['vehiculo_id'], 'metros': max(0, round(restante)),
-                           'paradas': rec.paradas_entre(metros, destino_m) if restante > 0 else 0,
+                           'paradas': rec.paradas_entre(visible_m, destino_m) if restante > 0 else 0,
                            'edad_s': edad, 'lat': v['lat'], 'lon': v['lon'],
                            'estimacion_min': round(max(0.0, eta_s - edad) / 60, 1), 'estimacion_fuente': metodo,
                            'ritmo': round(self.factor(v['vehiculo_id'], v['viaje_id']), 2)}
@@ -1011,8 +1032,9 @@ def main():
                         help="base SQLite donde guardar el histórico (cadena vacía para no guardar)")
     parser.add_argument('--reentrenar-horas', type=float, default=6, help='cada cuánto se recalcula el modelo de tramos')
     parser.add_argument('--dias-modelo', type=int, default=28, help='días de histórico que usa el modelo')
-    parser.add_argument('--estimacion-desde', choices=('recepcion', 'gps'), default='recepcion',
-                        help='la posición estimada parte del GPS real al recibirlo (por defecto) o desde su hora GPS')
+    parser.add_argument('--estimacion-desde', choices=('recepcion', 'gps'), default='gps',
+                        help='la posición estimada avanza desde la hora del GPS (por defecto: recupera los ~1:46 de '
+                             'retraso de publicación) o solo desde que se recibe')
     parser.add_argument('--https', action='store_true',
                         help='servir por HTTPS con certificado autofirmado (necesario para la ubicación en el móvil)')
     args = parser.parse_args()
