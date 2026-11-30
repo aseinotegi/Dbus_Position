@@ -66,9 +66,14 @@ basadas en el histórico, y una propuesta concreta para integrarlo en la app de 
 - [x] Espera en cabecera hasta la hora de salida programada.
 - [x] Indicador de madurez del modelo (porcentaje de tramos con datos suficientes).
 - [ ] Informe tras la primera semana: tramos más lentos y más variables por franja horaria.
-- [ ] Comparar el acierto del modelo propio con Dbus y con el horario (sección 4 del informe).
+- [x] Comparar el acierto del modelo propio con Dbus y con el horario: `python -m operadores.dbus evaluar`
+      (backtesting sobre PostgreSQL, validación cruzada por día). 30/11: GPS + horario 1:14 de error medio frente
+      a 2:40 de Dbus.
+- [ ] Repetir la evaluación con la semana completa y decidir el método por línea y antelación (combinar
+      retraso por GPS a corto plazo con tramos a más de 15 min).
 - [ ] Festivos: tratarlos como domingo usando el calendario del GTFS.
 - [ ] Mejorar la llegada combinando el retraso publicado con la posición real (casos «llega ahora» con el bus a 3 paradas).
+- [x] Regla de cabecera en la evaluación: un bus parado en el inicio no sale antes de su hora.
 - [ ] Permanencia en cabecera y regulación: detectar buses parados en el inicio del recorrido.
 - [ ] Explorar variables externas (lluvia, eventos, obras) para los tramos variables.
 

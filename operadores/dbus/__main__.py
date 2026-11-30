@@ -5,7 +5,8 @@
   capturar    Captura en CSV de una sesión (por defecto 120 min) para auditar las fuentes.
   analizar    Informe de calidad de una sesión capturada.
   inventario  Qué campos publica ahora cada formato (toda la flota).
-  historico   Informe del histórico: tramos, puntualidad y acierto de las previsiones.
+  historico   Informe del histórico SQLite: tramos, puntualidad y acierto de las previsiones.
+  evaluar     Mide las previsiones de llegada contra lo ocurrido (histórico PostgreSQL).
 """
 
 from plataforma.__main__ import main
@@ -16,6 +17,7 @@ ORDENES = {
     'analizar': 'operadores.dbus.backend.calidad_de_datos.analisis',
     'inventario': 'operadores.dbus.backend.calidad_de_datos.inventario',
     'historico': 'operadores.dbus.backend.historico.informe',
+    'evaluar': 'operadores.dbus.backend.prediccion.evaluacion',
 }
 
 if __name__ == '__main__':

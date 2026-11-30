@@ -48,6 +48,14 @@ class TestPostgres(unittest.TestCase):
         finally:
             otro.cerrar()
 
+    def test_mismo_viaje_otro_dia_se_guarda(self):
+        # Los operadores repiten trip_id cada día: el mismo retraso en la misma parada otro día es dato nuevo.
+        lunes = dict(self.prevision(), inicio='20261130 12:44:00', salida_retraso=0)
+        martes = dict(lunes, inicio='20261201 12:44:00')
+        self.assertEqual(self.alm.previsiones(self.operador, self.ahora, [lunes]), 1)
+        self.assertEqual(self.alm.previsiones(self.operador, self.ahora + timedelta(seconds=30), [lunes]), 0)
+        self.assertEqual(self.alm.previsiones(self.operador, self.ahora + timedelta(days=1), [martes]), 1)
+
     def test_exclusion_mutua(self):
         from plataforma.persistencia.postgres import AlmacenPostgres
         self.alm.adquirir()

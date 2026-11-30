@@ -95,7 +95,7 @@ class AlmacenRed:
                 continue
             parada = f['parada'] or '*'
             huella = (f['llegada_retraso'], iso(f['llegada']), f['salida_retraso'], iso(f['salida']),
-                      f['retraso_viaje'], f['relacion_parada'])
+                      f['retraso_viaje'], f['relacion_parada'], f.get('inicio'))  # mismo trip_id, otro día
             clave = (operador, f['viaje_id'], parada)
             if self.ultima_prevision.get(clave) == huella:
                 continue

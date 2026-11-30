@@ -57,13 +57,18 @@ def cargar_viajes(con, desde_utc=None, lineas=None):
 
 
 def pasos_de_viaje(gtfs, viaje_id, puntos):
-    """[(indice_parada, stop_id, instante_utc)] interpolados, y la lista de puntos situados."""
+    """[(indice_parada, stop_id, instante_utc)] interpolados, y la lista de puntos situados.
+
+    Cada punto es ``(gps_utc, lat, lon, parada_ref, ...)``; lo que siga a los cuatro primeros campos (p. ej. la
+    hora de recepción) se conserva en ``situados``: ``[(gps_utc, metros, punto_original)]``.
+    """
     info = gtfs.viaje(viaje_id)
     rec = gtfs.recorrido(info['shape']) if info and info['shape'] else None
     if not rec or len(rec.paradas) < 2:
         return [], []
     situados = []
-    for t, lat, lon, parada in puntos:
+    for punto in puntos:
+        t, lat, lon, parada = punto[:4]
         if lat is None or lon is None:
             continue
         m, _rumbo, dist = rec.situar(lat, lon, parada)
@@ -71,9 +76,9 @@ def pasos_de_viaje(gtfs, viaje_id, puntos):
             continue
         if situados and m < situados[-1][1] - 50:
             continue                     # retroceso (ruido o salto a otra parte del recorrido)
-        situados.append((t, max(m, situados[-1][1]) if situados else m))
+        situados.append((t, max(m, situados[-1][1]) if situados else m, punto))
     pasos = []
-    for (t1, m1), (t2, m2) in zip(situados, situados[1:]):
+    for (t1, m1, _), (t2, m2, _) in zip(situados, situados[1:]):
         hueco = (t2 - t1).total_seconds()
         if hueco <= 0 or hueco > MAX_HUECO_S or m2 <= m1:
             continue
@@ -87,17 +92,31 @@ def construir(con, gtfs, dias=28, lineas=None, ahora=None):
     """Devuelve (modelo, pasos_por_viaje). ``pasos_por_viaje``: {viaje: [(idx, stop, t)]}."""
     ahora = ahora or datetime.now(timezone.utc)
     viajes = cargar_viajes(con, ahora - timedelta(days=dias), lineas)
+    pasos_por_viaje = calcular_pasos(gtfs, viajes)
+    return modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora, dias), pasos_por_viaje
+
+
+def calcular_pasos(gtfs, viajes):
+    """{clave: [(idx, stop, t)]} de los viajes con algún paso. ``v['trip']`` (si existe) es el trip_id del GTFS;
+    si no, la propia clave (el histórico SQLite usa el trip_id como clave)."""
+    salida = {}
+    for clave, v in viajes.items():
+        pasos, _ = pasos_de_viaje(gtfs, v.get('trip', clave), v['puntos'])
+        if pasos:
+            salida[clave] = pasos
+    return salida
+
+
+def modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora=None, dias=None):
+    """Medianas por trazado, tramo, tipo de día y hora a partir de los pasos ya calculados."""
+    ahora = ahora or datetime.now(timezone.utc)
     muestras = defaultdict(lambda: defaultdict(list))   # shape -> idx -> [(clave_franja, segundos)]
-    pasos_por_viaje = {}
     desde = hasta = None
     total_pasos = 0
-    for viaje_id, v in viajes.items():
-        pasos, _ = pasos_de_viaje(gtfs, viaje_id, v['puntos'])
-        if not pasos:
-            continue
-        pasos_por_viaje[viaje_id] = pasos
+    for clave, pasos in pasos_por_viaje.items():
+        v = viajes[clave]
         total_pasos += len(pasos)
-        shape = gtfs.viaje(viaje_id)['shape']
+        shape = gtfs.viaje(v.get('trip', clave))['shape']
         for (i1, _s1, t1), (i2, _s2, t2) in zip(pasos, pasos[1:]):
             dur = (t2 - t1).total_seconds()
             if i2 == i1 + 1 and 0 < dur < MAX_TRAMO_S:
@@ -119,7 +138,7 @@ def construir(con, gtfs, dias=28, lineas=None, ahora=None):
     modelo = {'version': VERSION_MODELO, 'generado_utc': iso(ahora), 'dias': dias,
               'desde': iso(desde), 'hasta': iso(hasta), 'viajes': len(pasos_por_viaje), 'pasos': total_pasos,
               'tramos': tramos}
-    return modelo, pasos_por_viaje
+    return modelo
 
 
 def guardar_modelo(modelo, ruta):

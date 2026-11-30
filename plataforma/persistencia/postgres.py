@@ -109,8 +109,10 @@ class AlmacenPostgres:
                 if not f['viaje_id']:
                     continue
                 parada = f['parada'] or '*'
+                # «inicio» (fecha y hora de salida) distingue el mismo trip_id en días distintos: varios
+                # operadores repiten los trip_id cada día y, sin él, el mismo retraso de otro día no se guardaría.
                 huella = _hash([f[k] for k in ('llegada_retraso', 'llegada', 'salida_retraso', 'salida',
-                                               'retraso_viaje', 'relacion_parada')])
+                                               'retraso_viaje', 'relacion_parada', 'inicio')])
                 cambio = con.execute('''INSERT INTO previsiones_actuales VALUES (%s,%s,%s,%s)
                     ON CONFLICT (operador,viaje_id,parada) DO UPDATE SET huella=EXCLUDED.huella
                     WHERE previsiones_actuales.huella <> EXCLUDED.huella RETURNING 1''',
