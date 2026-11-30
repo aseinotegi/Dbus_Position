@@ -45,12 +45,71 @@ services:
       - "${API_HOST:-127.0.0.1}:${API_PUERTO:-8000}:8000"
     environment:
       CORS_ORIGINS: "${CORS_ORIGINS:-}"
+    volumes:
+      # Solo lectura: el panel muestra las copias y el espacio libre del disco
+      - ${DATOS:-./datos}/copias:/app/copias:ro
     command: ["uvicorn", "plataforma.api.app:app", "--host=0.0.0.0", "--port=8000"]
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud_backend.py"]
       interval: 30s
       timeout: 15s
       start_period: 60s
+      retries: 3
+
+  # Copia diaria de la base con restauración de prueba: ${DATOS}/copias (se conservan COPIAS_CONSERVAR)
+  # Copia inmediata: docker compose run --rm copias ahora
+  copias:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    entrypoint: ["sh", "/scripts/copias.sh"]
+    environment:
+      TZ: Europe/Madrid
+      PGHOST: postgres
+      PGUSER: transporte
+      PGDATABASE: transporte
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python plataforma/despliegue/configurar.py}"
+      COPIAS_HORA: "${COPIAS_HORA:-03:30}"
+      COPIAS_CONSERVAR: "${COPIAS_CONSERVAR:-7}"
+      APP_UID: "${APP_UID:-1000}"
+      APP_GID: "${APP_GID:-1000}"
+    volumes:
+      - ./plataforma/despliegue/copias:/scripts:ro
+      - ${DATOS:-./datos}/copias:/copias
+    healthcheck:
+      # Sana si la última copia salió bien y tiene menos de 26 h
+      test: ["CMD", "sh", "/scripts/salud.sh"]
+      interval: 5m
+      timeout: 10s
+      start_period: 30m
+      retries: 2
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # Revisa la recogida cada 5 min y avisa al móvil (AVISOS_NTFY); resumen diario a AVISOS_RESUMEN_HORA
+  vigilante:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: base
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    environment:
+      AVISOS_NTFY: "${AVISOS_NTFY:-}"
+      AVISOS_NTFY_TOKEN: "${AVISOS_NTFY_TOKEN:-}"
+      AVISOS_RESUMEN_HORA: "${AVISOS_RESUMEN_HORA:-09:00}"
+    command: ["python", "-m", "plataforma", "vigilar"]
+    volumes:
+      - ${DATOS:-./datos}/copias:/app/copias:ro
+    healthcheck:
+      test: ["CMD", "python", "plataforma/despliegue/docker/salud_vigilante.py"]
+      interval: 60s
+      timeout: 10s
+      start_period: 120s
       retries: 3
 
   # Respaldo multimodal (manual): docker compose --profile respaldo up -d recolector

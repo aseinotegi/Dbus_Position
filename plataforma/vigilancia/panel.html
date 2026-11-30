@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recogida de datos · Transporte Gipuzkoa</title>
+<style>
+  :root {
+    --fondo: #f6f7f9; --superficie: #ffffff; --borde: #e3e6eb;
+    --texto: #1c2430; --secundario: #5a6677; --tenue: #8a94a3;
+    --serie: #2f6bd8; --serie-suave: #c9d8f5;
+    --bien: #1f7a45; --bien-fondo: #e6f4ec; --aviso: #9a5b00; --aviso-fondo: #fbf1e1;
+    --critico: #b3261e; --critico-fondo: #fbe9e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #11151b; --superficie: #1a2029; --borde: #2c3440;
+      --texto: #e7ebf0; --secundario: #a7b1bf; --tenue: #7b8594;
+      --serie: #6f9cf0; --serie-suave: #2b3a57;
+      --bien: #5cc48a; --bien-fondo: #16301f; --aviso: #e2a64b; --aviso-fondo: #33270f;
+      --critico: #f08178; --critico-fondo: #3a1a18;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  .meta { color: var(--secundario); font-size: 13px; }
+  .estado { display: flex; align-items: center; gap: 12px; margin: 18px 0; padding: 14px 16px; border-radius: 10px;
+            border: 1px solid var(--borde); background: var(--superficie); }
+  .estado.bien { background: var(--bien-fondo); border-color: transparent; }
+  .estado.mal { background: var(--critico-fondo); border-color: transparent; }
+  .estado strong { font-size: 16px; }
+  .estado ul { margin: 6px 0 0; padding-left: 18px; }
+  .icono { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none;
+           color: #fff; font-weight: 700; font-size: 15px; }
+  .bien .icono { background: var(--bien); } .mal .icono { background: var(--critico); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .tile { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; }
+  .tile .etiqueta { color: var(--secundario); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .tile .valor { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .detalle { color: var(--secundario); font-size: 12.5px; margin-top: 2px; }
+  h2 { font-size: 15px; margin: 26px 0 10px; font-weight: 650; }
+  .tabla { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 860px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: 12px; color: var(--secundario); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .nombre { font-weight: 600; }
+  .sub { color: var(--tenue); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 2px 8px;
+          border-radius: 999px; white-space: nowrap; }
+  .chip.bien { color: var(--bien); background: var(--bien-fondo); }
+  .chip.mal { color: var(--critico); background: var(--critico-fondo); }
+  .chip.aviso { color: var(--aviso); background: var(--aviso-fondo); }
+  .flujo { display: flex; align-items: center; gap: 10px; }
+  .flujo .cifra { min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.ultimo { white-space: nowrap; }
+  a { color: var(--serie); }
+  svg.spark { display: block; overflow: visible; }
+  svg.spark rect.barra { fill: var(--serie); }
+  svg.spark rect.barra.vieja { fill: var(--serie-suave); }
+  svg.spark rect.zona { fill: transparent; cursor: default; }
+  svg.spark line { stroke: var(--borde); }
+  .silenciosos { color: var(--secundario); font-size: 13px; margin-top: 10px; }
+  #tooltip { position: fixed; pointer-events: none; background: var(--texto); color: var(--superficie); font-size: 12px;
+             padding: 5px 8px; border-radius: 6px; opacity: 0; transition: opacity .08s; white-space: nowrap; z-index: 9; }
+  .copias td { padding: 7px 12px; }
+  .error { color: var(--critico); }
+  footer { color: var(--tenue); font-size: 12px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Recogida de datos · Transporte Gipuzkoa</h1>
+    <div class="meta" id="meta">Cargando…</div>
+  </header>
+  <div id="contenido"></div>
+  <footer>Se actualiza cada minuto. Gráficas: registros por hora en las últimas 48 h (la barra de la derecha es la última hora; en tono claro, el día anterior).
+    Datos en bruto: <a href="/docs">/docs</a> · <a href="/api/v1/panel">/api/v1/panel</a></footer>
+</main>
+<div id="tooltip" role="tooltip"></div>
+<script>
+const ZONA = 'Europe/Madrid';
+const fmt = n => (n ?? 0).toLocaleString('es-ES');
+const hora = iso => iso ? new Date(iso).toLocaleTimeString('es-ES', {timeZone: ZONA, hour: '2-digit', minute: '2-digit'}) : '—';
+const fechaHora = iso => iso ? new Date(iso).toLocaleString('es-ES', {timeZone: ZONA, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '—';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function tamano(b) {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toLocaleString('es-ES', {maximumFractionDigits: i >= 3 ? 1 : 0}) + ' ' + u[i];
+}
+function hace(iso, ahora) {
+  if (!iso) return 'nunca';
+  const s = (new Date(ahora) - new Date(iso)) / 1000;
+  if (s < 90) return 'hace ' + Math.max(0, Math.round(s)) + ' s';
+  if (s < 5400) return 'hace ' + Math.round(s / 60) + ' min';
+  if (s < 172800) return 'hace ' + Math.round(s / 3600) + ' h';
+  return 'hace ' + Math.round(s / 86400) + ' días';
+}
+
+function sparkline(serie, generado, etiqueta) {
+  const w = 150, h = 30, n = serie.length, paso = w / n, max = Math.max(1, ...serie);
+  const fin = new Date(generado).getTime();
+  let barras = '';
+  serie.forEach((v, i) => {
+    const alto = v ? Math.max(2, (v / max) * h) : 0;
+    const x = i * paso;
+    const desde = new Date(fin - (n - i) * 3600e3).toISOString(), hasta = new Date(fin - (n - i - 1) * 3600e3).toISOString();
+    const texto = `${etiqueta}: ${fmt(v)} · ${fechaHora(desde)}–${hora(hasta)}`;
+    if (alto) barras += `<rect class="barra${i < n - 24 ? ' vieja' : ''}" x="${(x + .5).toFixed(1)}" y="${(h - alto).toFixed(1)}" width="${Math.max(1, paso - 1).toFixed(1)}" height="${alto.toFixed(1)}" rx="1"/>`;
+    barras += `<rect class="zona" x="${x.toFixed(1)}" y="0" width="${paso.toFixed(1)}" height="${h}" data-t="${esc(texto)}"/>`;
+  });
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(etiqueta)} por hora, 48 h">
+    <line x1="0" x2="${w}" y1="${h + .5}" y2="${h + .5}"/>${barras}</svg>`;
+}
+
+function celdaFlujo(f, nombre, generado) {
+  if (!f.ultimas_24h && !f.ultima_utc) return '<td class="sub">—</td>';
+  return `<td><div class="flujo">${sparkline(f.serie_48h, generado, nombre)}
+    <div class="cifra"><div>${fmt(f.ultimas_24h)}</div><div class="sub">${fmt(f.ultima_hora)} últ. hora</div></div></div></td>`;
+}
+
+function chipSalud(s, alertasServicio) {
+  if (!s.salud.ok || alertasServicio.length)
+    return `<span class="chip mal" title="${esc([...s.salud.motivos, ...alertasServicio.map(a => a.texto)].join('\n'))}">✕ Fallo</span>`;
+  return '<span class="chip bien">✓ Bien</span>';
+}
+
+function render(d) {
+  const ahora = d.generado_utc;
+  document.getElementById('meta').textContent = `Actualizado ${fechaHora(ahora)}`;
+  const alertas = d.alertas || [];
+  const estado = alertas.length
+    ? `<div class="estado mal"><div class="icono">!</div><div><strong>${alertas.length} problema${alertas.length > 1 ? 's' : ''}</strong>
+         <ul>${alertas.map(a => `<li>${esc(a.texto)}</li>`).join('')}</ul></div></div>`
+    : `<div class="estado bien"><div class="icono">✓</div><div><strong>Todo en orden</strong>
+         <div class="meta">Los recolectores responden y los datos llegan como los otros días a esta hora.</div></div></div>`;
+
+  const servicios = d.servicios;
+  const total = (s, t) => s.flujos[t].ultimas_24h;
+  const conDatos = servicios.filter(s => total(s, 'posiciones') || total(s, 'previsiones') || s.flujos.posiciones.ultima_utc || s.flujos.previsiones.ultima_utc)
+    .sort((a, b) => (total(b, 'posiciones') + total(b, 'previsiones')) - (total(a, 'posiciones') + total(a, 'previsiones')));
+  const silenciosos = servicios.filter(s => !conDatos.includes(s));
+  const sanos = servicios.filter(s => s.salud.ok).length;
+  const pos24 = servicios.reduce((a, s) => a + total(s, 'posiciones'), 0);
+  const prev24 = servicios.reduce((a, s) => a + total(s, 'previsiones'), 0);
+
+  const copias = d.copias || {};
+  const ultima = copias.ultima;
+  let copiaValor = '—', copiaDetalle = 'Servicio de copias no montado';
+  if (copias.disponible && !ultima) { copiaValor = 'Ninguna'; copiaDetalle = 'Pendiente de la primera copia'; }
+  if (ultima) {
+    copiaValor = ultima.ok ? fechaHora(ultima.fin_utc) : '<span class="error">Fallida</span>';
+    copiaDetalle = ultima.ok ? `${tamano(ultima.bytes)} · restaurada y verificada (${fmt(ultima.total)} filas)` : esc(ultima.error);
+  }
+  const disco = d.disco;
+  const tiles = `<div class="tiles">
+    <div class="tile"><div class="etiqueta">Recolectores sanos</div><div class="valor">${sanos} / ${servicios.length}</div>
+      <div class="detalle">${conDatos.length} con datos · ${silenciosos.length} con feeds vacíos</div></div>
+    <div class="tile"><div class="etiqueta">Posiciones · 24 h</div><div class="valor">${fmt(pos24)}</div>
+      <div class="detalle">Previsiones: ${fmt(prev24)}</div></div>
+    <div class="tile"><div class="etiqueta">Base de datos</div><div class="valor">${tamano(d.base_de_datos_bytes)}</div>
+      <div class="detalle">PostgreSQL, un esquema por operador</div></div>
+    <div class="tile"><div class="etiqueta">Disco</div><div class="valor">${disco ? Math.round(disco.fraccion * 100) + ' %' : '—'}</div>
+      <div class="detalle">${disco ? tamano(disco.libre) + ' libres de ' + tamano(disco.total) : 'Sin datos del disco'}</div></div>
+    <div class="tile"><div class="etiqueta">Última copia</div><div class="valor">${copiaValor}</div>
+      <div class="detalle">${copiaDetalle}</div></div>
+  </div>`;
+
+  const porServicio = s => alertas.filter(a => a.servicio === s.servicio);
+  const filas = conDatos.map(s => {
+    const c = s.consultas_24h, pct = c.total ? (100 * c.errores / c.total) : 0;
+    const ultima = [s.flujos.posiciones.ultima_utc, s.flujos.previsiones.ultima_utc].filter(Boolean).sort().pop();
+    const errores = c.errores
+      ? `<span title="${esc((c.ultimo_error || '') + ' · ' + fechaHora(c.ultimo_error_utc))}">${fmt(c.errores)} <span class="sub">(${pct.toLocaleString('es-ES', {maximumFractionDigits: 1})} %)</span></span>`
+      : '0';
+    return `<tr>
+      <td><div class="nombre">${esc(s.nombre)}</div><div class="sub">${esc(s.servicio)} · ${s.feeds ?? '?'} fuentes</div></td>
+      <td>${chipSalud(s, porServicio(s))}</td>
+      <td class="ultimo">${hace(ultima, ahora)}<div class="sub">${hora(ultima)}</div></td>
+      ${celdaFlujo(s.flujos.posiciones, 'Posiciones', ahora)}
+      ${celdaFlujo(s.flujos.previsiones, 'Previsiones', ahora)}
+      <td class="num">${s.alertas_vigentes ? fmt(s.alertas_vigentes) : '<span class="sub">0</span>'}</td>
+      <td class="num">${fmt(c.total)}</td>
+      <td class="num">${errores}</td>
+      <td class="num">${tamano(s.bytes)}</td></tr>`;
+  }).join('');
+
+  const silencio = silenciosos.length ? `<div class="silenciosos">Consultados pero sin datos publicados (feeds vacíos):
+    ${silenciosos.map(s => `${esc(s.nombre)} ${s.salud.ok ? '<span class="chip bien">✓</span>' : chipSalud(s, porServicio(s))}`).join(' · ')}</div>` : '';
+
+  const listaCopias = copias.ficheros && copias.ficheros.length ? `<h2>Copias guardadas</h2><div class="tabla"><table class="copias" style="min-width:0">
+    <tr><th>Fichero</th><th class="num">Tamaño</th></tr>
+    ${copias.ficheros.map(f => `<tr><td>${esc(f.fichero)}</td><td class="num">${tamano(f.bytes)}</td></tr>`).join('')}</table></div>` : '';
+
+  document.getElementById('contenido').innerHTML = estado + tiles + `<h2>Operadores con datos</h2>
+    <div class="tabla"><table>
+      <tr><th>Operador</th><th>Estado</th><th>Último dato</th><th>Posiciones · 24 h</th><th>Previsiones · 24 h</th>
+          <th class="num">Alertas vigentes</th><th class="num">Consultas · 24 h</th><th class="num">Errores · 24 h</th><th class="num">Tamaño</th></tr>
+      ${filas}</table></div>${silencio}${listaCopias}`;
+}
+
+async function cargar() {
+  try {
+    const r = await fetch('/api/v1/panel', {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    render(await r.json());
+  } catch (e) {
+    document.getElementById('meta').innerHTML = `<span class="error">No se pudo actualizar (${esc(e.message)}). Reintentando…</span>`;
+  }
+}
+
+const tip = document.getElementById('tooltip');
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-t]');
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.textContent = t.dataset.t; tip.style.opacity = 1;
+});
+document.addEventListener('mousemove', e => {
+  if (tip.style.opacity !== '1') return;
+  const x = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (e.clientY - 34) + 'px';
+});
+cargar();
+setInterval(cargar, 60000);
+</script>
+</body>
+</html>

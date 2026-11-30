@@ -20,15 +20,16 @@ plataforma/                    lo común a todos
   ingesta/                     recolector genérico, lectores GTFS-RT/SIRI, catálogo de Moveuskadi, salud
   persistencia/                PostgreSQL (un esquema por operador), migraciones
   api/                         API FastAPI multimodal
+  vigilancia/                  panel de estado (/panel), alertas y avisos al móvil
   red_de_transporte/           GTFS estático genérico (horarios, recorridos, paradas)
   comun/                       configuración, geometría, informes
-  despliegue/                  compose de la plataforma, base de los recolectores, scripts de Docker
+  despliegue/                  compose de la plataforma, base de los recolectores, copias, scripts de Docker
 tests/                         plataforma/ y operadores/<operador>/
 docs/                          arquitectura, despliegue, hoja de ruta, encargo original
 docker-compose.yml             solo incluye plataforma/ y cada operadores/<operador>/despliegue/compose.yml
 ```
 
-Órdenes: `python -m plataforma <recopilar|cobertura|preparar-bd|migrar>` y
+Órdenes: `python -m plataforma <recopilar|cobertura|preparar-bd|migrar|vigilar>` y
 `python -m operadores.dbus <mapa|capturar|analizar|inventario|historico>`.
 
 ## Arranque
@@ -41,6 +42,7 @@ docker compose up -d --build
 ```
 
 API y documentación interactiva: **http://localhost:8000/docs**. Contrato: `/openapi.json`.
+Panel de la recogida (estado por operador, datos por hora, copias, disco y alertas): **http://localhost:8000/panel**.
 El backend escucha en localhost por defecto; se configura con `API_HOST` y `API_PUERTO`.
 PostgreSQL solo es accesible desde la red interna de Docker.
 
@@ -60,6 +62,8 @@ ni detiene por sí solo un recolector que ahora pertenece a un perfil opcional.
 | `postgres` | Un esquema por servicio y volumen persistente `postgres-datos` |
 | `backend` | API de consultas, sin descargas de fuentes |
 | `preparar-bd` | Migración del esquema; termina correctamente antes de arrancar los consumidores |
+| `copias` | Copia diaria de la base (`pg_dump`) a las 03:30, restaurada y contada en una base temporal; conserva 7 |
+| `vigilante` | Revisa la recogida cada 5 min y avisa al móvil (ntfy) si algo falla; resumen diario a las 09:00 |
 
 El catálogo comprobado al separar el sistema contiene **93 fuentes** repartidas entre **13 recolectores**.
 Cada operador declara sus fuentes en `operadores/<operador>/backend/fuentes.py`; `plataforma/ingesta/servicios.py` valida el reparto al actualizar el índice.

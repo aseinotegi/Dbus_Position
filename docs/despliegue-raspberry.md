@@ -59,12 +59,53 @@ curl http://localhost:8000/api/v1/servicios
 La comprobación de cobertura usa el índice descargado por el contenedor. Para revisar el índice actual
 de internet, omitir `--indice`.
 
+## Panel y avisos
+
+- **Panel**: `http://localhost:8000/panel` (o el puerto `API_PUERTO`). Estado de cada recolector, último dato,
+  posiciones y previsiones por hora en las últimas 48 h, errores, tamaño, copias, disco y alertas activas.
+  Desde fuera de casa, por WireGuard y un túnel SSH: `ssh -N -L 8001:localhost:8001 as@10.8.0.1`.
+- **Vigilante** (servicio `vigilante`): cada 5 minutos revisa lo mismo que el panel. Considera que un operador
+  se ha quedado sin datos cuando lleva 20 minutos sin recibir nada y los días anteriores a esa misma hora sí
+  llegaban (de noche no avisa). Avisa si el problema dura dos revisiones seguidas, lo recuerda cada 6 horas y
+  avisa al resolverse. También avisa si la última copia falló o tiene más de 26 h y si el disco pasa del 85 %.
+- **Avisos al móvil** con [ntfy](https://ntfy.sh): instalar la app, suscribirse a un tema con un nombre largo e
+  imposible de adivinar y ponerlo en `.env` como `AVISOS_NTFY=https://ntfy.sh/<tema>`. Después
+  `docker compose up -d vigilante` y `docker compose exec vigilante python -m plataforma vigilar --probar-aviso`.
+  Sin `AVISOS_NTFY` las alertas solo quedan en el panel y en `docker compose logs vigilante`.
+  Cada día a `AVISOS_RESUMEN_HORA` llega un resumen; si un día no llega, el vigilante no está funcionando.
+
+```bash
+docker compose exec vigilante python -m plataforma vigilar --una-vez   # revisión completa en JSON
+docker compose logs --tail 50 vigilante
+```
+
 ## Copias y restauración
 
 La base está en el volumen Docker `postgres-datos`, independiente de `DATOS`.
 No ejecutar `docker compose down -v` para una actualización: borraría ese volumen.
 
-Crear un dump con PostgreSQL y copiarlo fuera del contenedor evita redirecciones binarias de PowerShell:
+El servicio `copias` hace cada día a `COPIAS_HORA` (03:30) un `pg_dump` en `${DATOS}/copias/` y lo
+**restaura en una base temporal** para contar sus filas: una copia solo cuenta como buena si se puede
+restaurar y no tiene menos filas que la anterior (la recogida nunca borra). El resultado queda en
+`copias/ultima.json`, que leen el panel y el vigilante. Se conservan las `COPIAS_CONSERVAR` (7) más recientes,
+y las antiguas solo se borran después de una copia verificada. Al arrancar, si no hay ninguna copia de menos de 20 h, hace una.
+
+```bash
+docker compose run --rm copias ahora   # copia inmediata, verificada
+cat datos/copias/ultima.json
+```
+
+Estas copias están en el mismo disco que la base: protegen de un borrado o de una base dañada, no de que
+falle el disco. Para eso, copiar de vez en cuando `datos/copias/` a otro equipo (por ejemplo con `rsync` o `scp`).
+
+Restaurar una copia en una base nueva, sin tocar la operativa:
+
+```bash
+docker compose exec postgres createdb -U transporte transporte_restauracion
+docker compose exec -T postgres pg_restore -U transporte -d transporte_restauracion --no-owner < datos/copias/transporte-AAAAMMDD-HHMM.dump
+```
+
+Una copia manual fuera del calendario, sin el servicio:
 
 ```bash
 docker compose exec postgres pg_dump -U transporte -d transporte -Fc -f /tmp/transporte.dump

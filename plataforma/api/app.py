@@ -2,15 +2,19 @@
 
 import logging
 import os
+import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Annotated
 
+from pathlib import Path
+
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout
@@ -19,6 +23,9 @@ from pydantic import AwareDatetime
 from ..persistencia.postgres import conexion_config
 from ..ingesta.salud import evaluar
 from ..ingesta.servicios import ESQUEMAS, SERVICIOS
+from ..vigilancia import estado as vigilancia
+
+PANEL = Path(__file__).resolve().parents[1] / 'vigilancia' / 'panel.html'
 
 ORDENES = {
     'posiciones': ('gps_utc', 'operador', 'vehiculo_id'),
@@ -89,6 +96,22 @@ def crear_app(dsn=None):
                               'salud': evaluar(estado) if estado else {'ok': False, 'motivos': ['sin estado']},
                               'estado': estado})
         return {'datos': resultado}
+
+    cache = {'instante': 0.0, 'datos': None}
+    candado = threading.Lock()
+
+    @app.get('/panel', include_in_schema=False)
+    def panel():
+        return FileResponse(PANEL, media_type='text/html; charset=utf-8', headers={'Cache-Control': 'no-cache'})
+
+    @app.get('/api/v1/panel', tags=['Estado'])
+    def estado_panel(con: Conexion):
+        """Estado de la recogida por operador, copias, disco y alertas activas (caché de 30 s)."""
+        with candado:
+            if cache['datos'] is None or time.monotonic() - cache['instante'] > 30:
+                cache['datos'] = vigilancia.revisar(con)
+                cache['instante'] = time.monotonic()
+            return cache['datos']
 
     @app.get('/api/v1/operadores', tags=['Catálogo'])
     def operadores(con: Conexion):
