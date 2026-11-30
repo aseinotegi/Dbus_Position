@@ -7,6 +7,7 @@
   inventario  Qué campos publica ahora cada formato (toda la flota).
   historico   Informe del histórico SQLite: tramos, puntualidad y acierto de las previsiones.
   evaluar     Mide las previsiones de llegada contra lo ocurrido (histórico PostgreSQL).
+  evaluar-posicion  Compara cómo dibujar el bus entre dos GPS (quieto, continuo, por paradas…).
 """
 
 from plataforma.__main__ import main
@@ -18,6 +19,7 @@ ORDENES = {
     'inventario': 'operadores.dbus.backend.calidad_de_datos.inventario',
     'historico': 'operadores.dbus.backend.historico.informe',
     'evaluar': 'operadores.dbus.backend.prediccion.evaluacion',
+    'evaluar-posicion': 'operadores.dbus.backend.prediccion.evaluacion_posicion',
 }
 
 if __name__ == '__main__':
