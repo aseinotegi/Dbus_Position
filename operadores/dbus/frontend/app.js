@@ -393,32 +393,41 @@ function pintar() {
   for (const [id, m] of estado.marcadores) {
     if (!ids.has(id)) { capaBuses.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
   }
-  for (const v0 of visibles) {
-    const ant = esAntiguo(edadS(v0.gps_utc));
-    // El icono va donde estimamos que está el bus ahora; el último GPS queda como punto de referencia
-    const e = estado.verEstimacion ? v0.estimado : null;
-    const v = e ? { ...v0, rumbo: e.rumbo ?? v0.rumbo } : v0;
-    const pos = e ? [e.lat, e.lon] : [v0.lat, v0.lon];
+  for (const v of visibles) {
+    const ant = esAntiguo(edadS(v.gps_utc));
+    // El bus se mueve a lo largo de su recorrido: hacia la posición estimada (o el último GPS si se desactiva)
+    const r = v.via ? recorridoDe(v.via.shape) : null;
+    const objetivo = v.via ? (estado.verEstimacion ? v.via.m : v.via.m_gps) : null;
     let m = estado.marcadores.get(v.id);
     if (!m) {
-      const marker = L.marker(pos, { icon: icono(v, ant), title: `Línea ${v.linea}${v.destino ? ' hacia ' + v.destino : ''}` });
+      const marker = L.marker([v.lat, v.lon], { icon: icono(v, ant), title: `Línea ${v.linea}${v.destino ? ' hacia ' + v.destino : ''}` });
       marker.bindTooltip('', { permanent: true, direction: 'bottom', className: 'hace' });
       marker.bindPopup('');
       const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });
-      m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo };
+      m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo, anim: null };
       capaBuses.addLayer(rastro);
       capaBuses.addLayer(marker);
       estado.marcadores.set(v.id, m);
-    } else {
-      m.marker.setLatLng(pos);              // el servidor garantiza que la posición dibujada nunca retrocede
-      m.gps = v.gps_utc;
     }
-    if (m.ant !== ant || m.rumbo !== v.rumbo) {
-      const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
-      if (cuerpo && m.ant === ant && v.rumbo != null && m.rumbo != null) cuerpo.style.transform = `rotate(${v.rumbo}deg)`;
-      else m.marker.setIcon(icono(v, ant));
-      m.ant = ant;
-      m.rumbo = v.rumbo;
+    m.gps = v.gps_utc;
+    if (m.ant !== ant) { m.marker.setIcon(icono(v, ant)); m.ant = ant; m.rumbo = v.rumbo; if (m.anim) colocar(m); }
+    if (r && objetivo != null) {
+      const a = m.anim;
+      if (!a || a.shape !== v.via.shape || objetivo < a.m - 150 || objetivo - a.m > 3000) {
+        m.anim = { shape: v.via.shape, r, m: objetivo, t: objetivo, rot: a ? a.rot : null };   // otro viaje: sin animar
+        colocar(m);
+      } else {
+        a.t = Math.max(a.m, objetivo);      // nunca hacia atrás: si el objetivo queda detrás, el bus espera
+      }
+    } else {
+      m.anim = null;                        // sin recorrido (aún cargando o fuera de él): último GPS tal cual
+      m.marker.setLatLng([v.lat, v.lon]);
+      if (m.rumbo !== v.rumbo) {
+        const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
+        if (cuerpo && v.rumbo != null && m.rumbo != null) cuerpo.style.transform = `rotate(${v.rumbo}deg)`;
+        else m.marker.setIcon(icono(v, ant));
+        m.rumbo = v.rumbo;
+      }
     }
     m.rastro.setLatLngs(v.rastro);
     m.v = v;
@@ -430,6 +439,68 @@ function pintar() {
   pintarDiagnostico(d);
   actualizarEdades();
 }
+
+/* ------------------------------------------------------------------ movimiento a lo largo del recorrido */
+// El navegador conoce el trazado de cada viaje (puntos y metros acumulados) y desplaza el bus por él: en las curvas
+// sigue la calle y gira con ella. No salta al objetivo: lo persigue (se acerca un 30 % por segundo, mínimo 3 m/s),
+// así que una corrección grande se reparte en varios segundos y el movimiento parece continuo.
+const PERSECUCION_S = 3;
+const VEL_MIN_MS = 3;
+const recorridos = new Map();          // shape -> {puntos, acum} | 'cargando'
+function recorridoDe(shape) {
+  const r = recorridos.get(shape);
+  if (r && r !== 'cargando') return r;
+  if (!r) {
+    recorridos.set(shape, 'cargando');
+    fetch(`/api/recorrido?shape=${encodeURIComponent(shape)}`).then((x) => (x.ok ? x.json() : null)).then((j) => {
+      if (j && j.puntos?.length === j.acum?.length) { recorridos.set(shape, j); if (estado.datos) pintar(); } else recorridos.delete(shape);
+    }).catch(() => recorridos.delete(shape));
+  }
+  return null;
+}
+function puntoEn(r, metros) {
+  const a = r.acum;
+  const m = Math.max(0, Math.min(a[a.length - 1], metros));
+  let lo = 0, hi = a.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (a[mid] <= m) lo = mid; else hi = mid; }
+  const f = a[hi] > a[lo] ? (m - a[lo]) / (a[hi] - a[lo]) : 0;
+  const [la1, lo1] = r.puntos[lo], [la2, lo2] = r.puntos[hi];
+  return [la1 + (la2 - la1) * f, lo1 + (lo2 - lo1) * f];
+}
+function rumboEn(r, metros) {         // dirección de la calle (±15 m): suaviza los giros en trazados con muchos vértices
+  const [a1, b1] = puntoEn(r, metros - 15), [a2, b2] = puntoEn(r, metros + 15);
+  return (Math.atan2((b2 - b1) * Math.cos(a1 * Math.PI / 180), a2 - a1) * 180 / Math.PI + 360) % 360;
+}
+function tramoEntre(r, desde, hasta) {
+  const pts = [puntoEn(r, desde)];
+  for (let i = 0; i < r.acum.length; i++) if (r.acum[i] > desde && r.acum[i] < hasta) pts.push(r.puntos[i]);
+  pts.push(puntoEn(r, hasta));
+  return pts;
+}
+function colocar(m) {
+  const a = m.anim;
+  m.marker.setLatLng(puntoEn(a.r, a.m));
+  const rumbo = rumboEn(a.r, a.m);
+  a.rot = a.rot == null ? rumbo : a.rot + ((((rumbo - a.rot) % 360) + 540) % 360 - 180);   // sin vueltas de 360°
+  const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
+  if (cuerpo) cuerpo.style.transform = `rotate(${a.rot.toFixed(1)}deg)`;
+}
+let ultimoFotograma = performance.now();
+function animar(ahora) {
+  const dt = Math.min(0.5, (ahora - ultimoFotograma) / 1000);
+  ultimoFotograma = ahora;
+  const k = 1 - Math.exp(-dt / PERSECUCION_S);
+  for (const m of estado.marcadores.values()) {
+    const a = m.anim;
+    if (!a) continue;
+    const falta = a.t - a.m;
+    if (falta < 0.3) continue;
+    a.m += Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt));
+    colocar(m);
+  }
+  requestAnimationFrame(animar);
+}
+requestAnimationFrame(animar);
 
 /* Último GPS recibido: punto pequeño unido al icono (que está en la posición estimada) por el tramo recorrido. */
 function pintarFantasmas(visibles) {
@@ -448,7 +519,8 @@ function pintarFantasmas(visibles) {
         capaBuses.addLayer(marker);
         estado.fantasmas.set(v.id, f);
       }
-      f.marker.setLatLng([v.lat, v.lon]);
+      const r = v.via ? recorridoDe(v.via.shape) : null;
+      f.marker.setLatLng(r ? puntoEn(r, v.via.m_gps) : [v.lat, v.lon]);
       const notas = [
         e.espera_cabecera ? 'ha esperado en cabecera hasta su hora de salida' : '',
         e.factor > 1.15 ? `va un ${Math.round((e.factor - 1) * 100)} % más lento de lo normal` : e.factor < 0.87 ? 'va más rápido de lo normal' : '',
@@ -456,7 +528,7 @@ function pintarFantasmas(visibles) {
         e.retenida ? 'detenida: esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 2 paradas' : '',
       ].filter(Boolean);
       f.marker.bindTooltip(`Último GPS (${horaLocal(v.gps_utc)}). El bus se dibuja ${metros(e.avance_m)} más adelante: lo que habrá avanzado desde entonces según ${esc(e.fuente || 'el modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}.`);
-      f.linea.setLatLngs(e.tramo);
+      f.linea.setLatLngs(r ? tramoEntre(r, v.via.m_gps, v.via.m) : e.tramo);
     }
   }
   for (const [id, f] of estado.fantasmas) {

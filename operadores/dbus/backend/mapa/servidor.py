@@ -777,6 +777,11 @@ class Motor:
                     'sentido_origen': 'GTFS estático' if viaje else ('tiempo real' if v['sentido_rt'] else None),
                     'rumbo': rumbo, 'rumbo_origen': rumbo_origen, 'retraso_s': retraso, 'estimado': estimado,
                     'retraso_gps_s': retraso_gps,
+                    # Posición sobre el recorrido: el navegador mueve el bus a lo largo de su trazado (sin cortar curvas)
+                    'via': {'shape': viaje['shape'], 'm_gps': round(metros, 1),
+                            'm': round(self.mostrado[v['vehiculo_id']]['metros']
+                                       if self.mostrado.get(v['vehiculo_id'], {}).get('viaje') == v['viaje_id']
+                                       else metros, 1)} if viaje and rec and metros is not None else None,
                     'ritmo': round(self.factor(v['vehiculo_id'], v['viaje_id']), 2),
                     'parada': {'id': v['parada_ref'], 'nombre': parada['nombre'] if parada else None}
                     if v['parada_ref'] else None,
@@ -906,6 +911,15 @@ class Motor:
             return {'lat': lat, 'lon': lon, 'radio_m': radio, 'lineas': lineas,
                     'lejos': bool(dist) and dist[0][0] > 3000, 'paradas': res}
 
+    def recorrido(self, shape):
+        """Puntos del trazado con su distancia acumulada en metros (la misma escala que ``via.m``)."""
+        with self.lock:
+            rec = self.gtfs.recorrido(shape) if self.gtfs.disponible else None
+            tr = self.gtfs.trazado(shape) if rec else None
+        if not rec:
+            return None
+        return {'shape': shape, 'puntos': tr['puntos'], 'acum': [round(a, 1) for a in rec.acum]}
+
     def parada(self, stop_id, lineas):
         with self.lock:
             return self.detalle_parada(stop_id, lineas)
@@ -953,6 +967,9 @@ def crear_manejador(motor):
                 return self._json(motor.geojson)
             if url.path == '/api/rutas':
                 return self._json(motor.catalogo)
+            if url.path == '/api/recorrido':
+                r = motor.recorrido((parse_qs(url.query).get('shape') or [''])[0])
+                return self._json(r if r else {'error': 'recorrido desconocido'}, 200 if r else 404)
             if url.path == '/salud':
                 ok = motor.modo != 'vivo' or (motor.ultima_ronda_ok and
                                               (ahora_utc() - motor.ultima_ronda_ok).total_seconds() < 300)

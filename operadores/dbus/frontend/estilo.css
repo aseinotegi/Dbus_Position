@@ -282,7 +282,7 @@ small.dbus { color: #7a8591; }
 
 /* ================================================================== autobús orientado */
 .bus2 { position: relative; width: 46px; height: 46px; }
-.bus2 .cuerpo { position: absolute; inset: 0; transition: transform .6s ease; }
+.bus2 .cuerpo { position: absolute; inset: 0; transition: transform .4s linear; }
 .bus2 svg { width: 46px; height: 46px; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .bus2 .carroceria { fill: var(--c); stroke: #fff; stroke-width: 2; }
 .bus2 .parabrisas { fill: rgba(0,0,0,.55); }
@@ -308,9 +308,7 @@ small.dbus { color: #7a8591; }
 .leaflet-tooltip.hace::before { display: none; }
 .leaflet-tooltip.hace.antiguo { color: var(--error); }
 #mapa.lejos .leaflet-tooltip.hace { display: none; }
-/* avance suave del bus entre actualizaciones (posición estimada); sin animación durante el zoom */
-.leaflet-marker-icon.bus-animado, .leaflet-tooltip.hace { transition: transform 2.5s linear; }
-#mapa.zoom .leaflet-marker-icon.bus-animado, #mapa.zoom .leaflet-tooltip.hace { transition: none; }
+/* el avance del bus lo anima el navegador a lo largo del recorrido (app.js); el giro se suaviza aquí */
 
 /* lista: «hace x min» discreto */
 .edad { font-size: .72rem; color: var(--suave); }
