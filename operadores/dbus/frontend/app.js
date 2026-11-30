@@ -41,6 +41,10 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(mapa);
 mapa.createPane('paradas').style.zIndex = 450;   // encima de los recorridos, debajo de los buses
 const capaBuses = L.layerGroup().addTo(mapa);
+// Con el mapa alejado (toda la red), las etiquetas «hace X min» saturan: solo se muestran de cerca
+const ajustarEtiquetas = () => document.getElementById('mapa').classList.toggle('lejos', mapa.getZoom() < 15);
+mapa.on('zoomend', ajustarEtiquetas);
+ajustarEtiquetas();
 estado.capaCerca.addTo(mapa);
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
@@ -207,9 +211,11 @@ function htmlParada(p, conDistancia) {
     } else {
       ref = '<span class="ref">Aún no ha salido o sin GPS</span>';
     }
-    const siguientes = (bus?.estimacion_min != null && estado.verEstimacion
+    const comparaDbus = primero.origen === 'gps' && primero.dbus_min != null && Math.abs(primero.dbus_min - primero.minutos) >= 1
+      ? `<small class="dbus" title="Lo que diría la app actual de Dbus (horario + su retraso)">Dbus diría ${Math.round(primero.dbus_min)} min</small>` : '';
+    const siguientes = (primero.origen !== 'gps' && bus?.estimacion_min != null && estado.verEstimacion
       ? `<small class="estim" title="Estimación propia: posición GPS + tiempos por tramo (${esc(bus.estimacion_fuente || '')})">≈ ${Math.round(bus.estimacion_min)} min según posición</small>` : '')
-      + (resto.length ? `<small>luego ${resto.map(tiempo).join(', ')}</small>` : '');
+      + comparaDbus + (resto.length ? `<small>luego ${resto.map(tiempo).join(', ')}</small>` : '');
     const origen = primero.origen === 'horario' ? '<small class="prog">programado</small>'
       : primero.retraso_s > 0 ? `<small>+${Math.round(primero.retraso_s / 60)} min de retraso</small>` : '<small>a su hora</small>';
     return `<div class="llegada" style="--c:${color(g.linea)}">
@@ -350,6 +356,8 @@ function popupHtml(v) {
   const ant = esAntiguo(s);
   const filas = [];
   if (v.parada?.nombre) filas.push(['Cerca de', esc(v.parada.nombre)]);
+  if (v.retraso_gps_s != null) filas.push(['Va', Math.abs(v.retraso_gps_s) < 60 ? 'a su hora'
+    : v.retraso_gps_s > 0 ? `${mmss(v.retraso_gps_s)} tarde` : `${mmss(-v.retraso_gps_s)} adelantado`]);
   if (v.retraso_s != null) filas.push(['Según Dbus', v.retraso_s > 0 ? `+${Math.round(v.retraso_s / 60)} min de retraso` : 'a su hora']);
   filas.push(['Posición', `<span class="${ant ? 'antiguo-txt' : ''}">${hace(s)}${ant ? ' (antigua)' : ''}</span> · GPS ${horaLocal(v.gps_utc)}`]);
   filas.push(['Autobús', esc(v.id)]);
@@ -365,13 +373,15 @@ function pintar() {
   if (estado.errorServidor) { avisos.push(estado.errorServidor); grave = true; }
   if (d) {
     if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
+    else if (d.modo === 'simulacion') avisos.push(`SIMULACIÓN · ${d.etiqueta.replace('Simulación con ', '')} · ×${d.ritmo} · ahora ${horaLocal(new Date(relojAhora()).toISOString())}`);
     else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
     const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
     if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push('Sin datos nuevos: el servicio de posiciones no responde'); grave = true; }
     if (!d.gtfs.disponible) avisos.push('Sin recorridos: solo posiciones');
   }
   modo.hidden = !avisos.length;
-  modo.className = 'estado-modo' + (grave ? ' error' : '');
+  modo.className = 'estado-modo' + (grave ? ' error' : d?.modo === 'simulacion' ? ' simulacion' : '');
+  pintarMarcador(d);
   modo.textContent = avisos.join(' · ');
   if (!d) return;
 
@@ -527,6 +537,45 @@ function pintarDiagnostico(d) {
     + (d.prediccion ? `<p>Predicción: ${esc(d.prediccion.modelo.estado)} · madurez del modelo ${d.prediccion.modelo.madurez_pct ?? 0} %${d.prediccion.evaluadas
       ? ` · ${d.prediccion.evaluadas} posiciones evaluadas: error mediano ${d.prediccion.error_mediano_estimacion_m} m con estimación frente a ${d.prediccion.error_mediano_sin_estimar_m} m dejando el bus quieto`
       : ' · evaluando con cada GPS nuevo…'}</p>` : '');
+}
+
+/* ------------------------------------------------------------------ simulación: marcador */
+const mmss = (s) => { s = Math.round(Math.abs(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const METODOS = [
+  { id: 'gps', nombre: 'Nuestra previsión', c: '#3f8a17', ayuda: 'horario + retraso medido con el GPS del bus' },
+  { id: 'dbus', nombre: 'Dbus hoy', c: '#7a8591', ayuda: 'horario + el retraso que publica Dbus' },
+  { id: 'horario', nombre: 'Solo horario', c: '#c4cad1', ayuda: 'la hora programada' },
+];
+function pintarMarcador(d) {
+  const caja = $('#marcador');
+  const m = d?.simulacion?.marcador;
+  caja.hidden = !m;
+  if (!m) return;
+  if (!caja.dataset.iniciado) { caja.open = matchMedia('(min-width: 900px)').matches; caja.dataset.iniciado = '1'; }
+  const n = m.total.gps.n;
+  if (!n) {
+    $('#marcador-cuerpo').innerHTML = `<p class="nota">Cada vez que llega un GPS se prevé la llegada a las paradas siguientes. Cuando el bus pasa de verdad, se puntúa. ${m.pendientes} previsiones esperando…</p>`;
+    return;
+  }
+  const filas = METODOS.map((x) => {
+    const t = m.total[x.id];
+    const pct = Math.round(100 * (t.dentro_2min || 0));
+    return `<tr title="${esc(x.ayuda)}"><td><span class="met" style="--c:${x.c}"></span>${x.nombre}</td>
+      <td class="num">${t.error_medio_s != null ? mmss(t.error_medio_s) : '—'}</td>
+      <td><div class="barra"><i style="--c:${x.c};width:${pct}%"></i></div></td><td class="num">${pct} %</td></tr>`;
+  }).join('');
+  const ante = Object.entries(m.antelacion).filter(([, t]) => t.gps.n).map(([e, t]) =>
+    `${e}: <b>${mmss(t.gps.error_medio_s)}</b> frente a ${mmss(t.dbus.error_medio_s)}`).join(' · ');
+  const ult = m.ultimos.slice(0, 4).map((u) => {
+    const e = (k) => { const v = u.errores[k]; const cls = Math.abs(v) <= 60 ? 'bien' : Math.abs(v) > 180 ? 'mal' : '';
+      return `<b class="${cls}">${v === 0 ? '0:00' : (v > 0 ? '+' : '−') + mmss(v)}</b>`; };
+    return `<li>L${esc(u.linea)} · ${esc(u.parada)} · pasó ${horaLocal(u.real)} (previsto ${u.antelacion_min} min antes)<br>
+      nosotros ${e('gps')} · Dbus ${e('dbus')} · horario ${e('horario')}</li>`;
+  }).join('');
+  $('#marcador-cuerpo').innerHTML = `<table><tr><th>Método</th><th>Error medio</th><th colspan="2">Acierta a ≤ 2 min</th></tr>${filas}</table>
+    <p class="nota">${n.toLocaleString('es-ES')} llegadas comparadas con el paso real${d.simulacion.vuelta > 1 ? ` · vuelta ${d.simulacion.vuelta}` : ''}.</p>
+    ${ante ? `<p class="nota">Por antelación (nosotros frente a Dbus): ${ante}</p>` : ''}
+    ${ult ? `<p class="nota">Últimas llegadas (error: + llegó antes, − llegó más tarde):</p><ul>${ult}</ul>` : ''}`;
 }
 
 /* ------------------------------------------------------------------ hoja y pestañas */

@@ -27,6 +27,29 @@ Detalles comprobados con el histórico:
 
 Órdenes: `python -m operadores.dbus <mapa|capturar|analizar|inventario|historico|evaluar>`.
 
+## Mapa en vivo y simulación
+
+| Servicio | Dirección | Qué hace |
+| --- | --- | --- |
+| `dbus-mapa` | `http://<API_HOST>:8002` (`MAPA_PUERTO`) | Todas las líneas en vivo, leyendo de PostgreSQL lo que guarda el recolector |
+| `dbus-simulacion` | `http://<API_HOST>:8003` (`SIMULACION_PUERTO`) | Reproduce una mañana real a ×10 y puntúa las previsiones contra el paso real |
+
+- **Llegada a una parada**: horario + retraso del bus medido con su GPS; en cabecera no sale antes de su hora.
+  Al lado, «Dbus diría X min» cuando la app actual daría otra cosa.
+- **Bus en el mapa**: icono orientado con su línea y «hace X min»; la posición estimada avanza con los tiempos de
+  tramo del histórico y vuelve a la real con cada GPS.
+- **Simulación**: `SIMULACION_INICIO` (`auto` = la última mañana completa 07:30–10:30, o `AAAA-MM-DD HH:MM`),
+  `SIMULACION_MINUTOS` y `SIMULACION_RITMO`. El modelo de tramos se entrena sin el día simulado. El marcador
+  compara cada previsión hecha al recibir un GPS con la hora a la que el bus pasó de verdad.
+- `/movil.html` muestra la vista de teléfono; `?yo=43.3215,-1.9785` fija una ubicación de ejemplo.
+
+En local, contra cualquier PostgreSQL con el esquema `dbus`:
+
+```bash
+python -m operadores.dbus mapa --origen postgres --lineas todas
+python -m operadores.dbus mapa --origen postgres --lineas todas --simular "2026-11-30 07:30" --ritmo 10
+```
+
 ## Evaluación de previsiones (`evaluar`)
 
 Reproduce el pasado con el histórico de PostgreSQL: en cada posición GPS recibida se prevé la llegada a las

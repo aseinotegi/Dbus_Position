@@ -81,6 +81,28 @@ button { font: inherit; color: inherit; }
   padding: 5px 10px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.15);
 }
 .estado-modo.error { background: #ffe5e5; border-color: #e57373; color: #8e1b1b; }
+.estado-modo.simulacion { background: #e8f1fb; border-color: #6a9fd4; color: #17406b; }
+
+/* marcador de la simulación: previsión propia frente a Dbus y al horario, contra el paso real */
+.marcador {
+  position: absolute; top: 96px; left: 10px; z-index: 500; width: min(360px, calc(100% - 90px));
+  background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: .78rem; color: #1b1d1f;
+}
+.marcador summary { cursor: pointer; font-weight: 700; padding: 8px 10px; }
+.marcador > div { padding: 0 10px 10px; }
+.marcador table { width: 100%; border-collapse: collapse; }
+.marcador th { text-align: left; font-weight: 600; color: #5a6470; padding: 3px 4px; font-size: .72rem; }
+.marcador td { padding: 4px; border-top: 1px solid #eef0f2; font-variant-numeric: tabular-nums; }
+.marcador td.num { text-align: right; white-space: nowrap; }
+.marcador .barra { height: 6px; border-radius: 3px; background: #eef0f2; min-width: 60px; }
+.marcador .barra i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+.marcador .met { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-right: 5px; }
+.marcador .nota { color: #5a6470; margin: 6px 0 2px; }
+.marcador ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.marcador li { padding: 4px 0; border-top: 1px solid #eef0f2; }
+.marcador li b { font-variant-numeric: tabular-nums; }
+.marcador .bien { color: #2d7a12; } .marcador .mal { color: #b3261e; }
+small.dbus { color: #7a8591; }
 
 /* controles cuadrados */
 .controles { position: absolute; right: 10px; z-index: 500; display: flex; flex-direction: column; gap: 12px; }
@@ -252,6 +274,7 @@ button { font: inherit; color: inherit; }
   .hoja-buses ~ .controles-abajo, .hoja-buses[data-abierta="true"] ~ .controles-abajo { display: flex; bottom: 24px; }
   .filtro { left: var(--ancho-panel); }
   .estado-modo { left: calc(var(--ancho-panel) + 12px); }
+  .marcador { left: calc(var(--ancho-panel) + 12px); }
   .control { width: 44px; height: 44px; font-size: 1.4rem; }
   .control svg { width: 24px; height: 24px; }
   .selector { width: 460px; bottom: auto; top: 50%; transform: translate(-50%, -50%); border-radius: 18px; }
@@ -284,6 +307,7 @@ button { font: inherit; color: inherit; }
 }
 .leaflet-tooltip.hace::before { display: none; }
 .leaflet-tooltip.hace.antiguo { color: var(--error); }
+#mapa.lejos .leaflet-tooltip.hace { display: none; }
 
 /* lista: «hace x min» discreto */
 .edad { font-size: .72rem; color: var(--suave); }

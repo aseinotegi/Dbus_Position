@@ -1,6 +1,9 @@
-"""Servidor local del mapa Dbus (líneas 8, 9 y 29). Python 3.8+, solo biblioteca estándar.
+"""Servidor del mapa Dbus. Python 3.8+ (PostgreSQL con psycopg para los modos de la Raspberry).
 
-Uso:  python -m operadores.dbus mapa                                    # datos actuales de Moveuskadi
+Uso:  python -m operadores.dbus mapa --origen postgres --lineas todas   # vivo, con lo que guarda el recolector
+      python -m operadores.dbus mapa --origen postgres --simular auto --ritmo 10   # simulación de una mañana real
+      python -m operadores.dbus mapa --simular "2026-11-30 07:30" --duracion 180 --origen postgres
+      python -m operadores.dbus mapa                                    # datos actuales de Moveuskadi (3 líneas)
       python -m operadores.dbus mapa --reproducir datos/capturas/DBus-…   # reproduce una captura guardada
       python -m operadores.dbus mapa --reproducir operadores/dbus/muestras/muestra-sintetica --ritmo 10
       python -m operadores.dbus mapa --host 0.0.0.0 --https             # accesible desde el móvil
@@ -12,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import heapq
+import itertools
 import json
 import threading
 import time
@@ -31,6 +36,7 @@ from plataforma.ingesta.moveuskadi import (ErrorFuente, ahora_utc,
                                                             consultar, descargar, iso, read_trip_updates)
 from operadores.dbus.backend.historico import pasos_por_parada as hist
 from operadores.dbus.backend.historico.almacen import Almacen
+from operadores.dbus.backend.prediccion import evaluacion as ev
 from operadores.dbus.backend.prediccion.tiempos_de_tramo import Predictor
 from operadores.dbus.backend.seguimiento_flota.fusion import Fusion
 
@@ -44,6 +50,52 @@ RETENER_TRAS_S = 240          # sin GPS nuevo en este tiempo, la estimación se 
 MAX_PARADAS_ADELANTE = 2      # la estimación no pasa de la 2.ª parada por delante del último GPS
 FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
 PARADAS_PREDICCION = 5        # próximas paradas para las que se guarda la predicción de llegada
+ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 min'))
+METODOS_MARCADOR = ('gps', 'dbus', 'horario')
+
+
+class Marcador:
+    """Puntuación en directo de la simulación: cada previsión hecha al recibir un GPS se compara con el paso real
+    cuando el reloj simulado llega a él. Solo cuenta donde Dbus había publicado retraso (comparación en igualdad)."""
+
+    def __init__(self):
+        self.pendientes = []
+        self.orden = itertools.count()
+        self.reiniciar()
+
+    def reiniciar(self):
+        self.pendientes.clear()
+        self.total = {m: [0, 0.0, 0] for m in METODOS_MARCADOR}          # n, suma |error|, aciertos ≤ 2 min
+        self.antelacion = {e: {m: [0, 0.0, 0] for m in METODOS_MARCADOR} for _a, _b, e in ANTELACIONES}
+        self.ultimos = []
+
+    def prever(self, t_real, emitida, previstas, detalle):
+        heapq.heappush(self.pendientes, (t_real, next(self.orden), emitida, previstas, detalle))
+
+    def puntuar(self, reloj):
+        while self.pendientes and self.pendientes[0][0] <= reloj:
+            t_real, _n, emitida, previstas, detalle = heapq.heappop(self.pendientes)
+            minutos = (t_real - emitida).total_seconds() / 60
+            cubo = next((e for a, b, e in ANTELACIONES if a <= minutos < b), None)
+            errores = {}
+            for m, t in previstas.items():
+                err = (t - t_real).total_seconds()
+                errores[m] = round(err)
+                for tabla in (self.total, self.antelacion.get(cubo, {})):
+                    if m in tabla:
+                        tabla[m][0] += 1
+                        tabla[m][1] += abs(err)
+                        tabla[m][2] += abs(err) <= 120
+            if 3 <= minutos <= 20:
+                self.ultimos.append(dict(detalle, real=iso(t_real), antelacion_min=round(minutos), errores=errores))
+                del self.ultimos[:-8]
+
+    def json(self):
+        def resumen(t):
+            return {m: {'n': n, 'error_medio_s': round(sx / n) if n else None,
+                        'dentro_2min': round(ok / n, 3) if n else None} for m, (n, sx, ok) in t.items()}
+        return {'total': resumen(self.total), 'antelacion': {e: resumen(t) for e, t in self.antelacion.items()},
+                'pendientes': len(self.pendientes), 'ultimos': list(reversed(self.ultimos))}
 
 
 def rumbo_entre(lat1, lon1, lat2, lon2):
@@ -124,8 +176,174 @@ class Motor:
         self.ultima_ronda_ok = None
         self.geojson = gtfs.geojson_lineas(self.lineas) if gtfs.disponible else {'type': 'FeatureCollection', 'features': []}
         self.catalogo = catalogo_lineas(gtfs, self.lineas)
+        self.origen = self.sim = None
+        self.fecha_viaje = {}                 # trip_id -> fecha de servicio (los trip_id se repiten cada día)
+        self.horarios = {}
+        self.marcador = Marcador()
+        self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
+        self.vuelta = 1
         if args.reproducir:
             self._cargar_reproduccion(Path(args.reproducir))
+        elif args.origen == 'postgres':
+            self._preparar_postgres()
+
+    # ------------------------------------------------------------------ PostgreSQL: vivo y simulación
+    def _preparar_postgres(self):
+        from .origen_postgres import OrigenPostgres, Simulacion
+        self.origen = OrigenPostgres(self.gtfs)
+        self.fuentes = {'PostgreSQL': EstadoFuente('PostgreSQL')}
+        if not self.args.simular:
+            self.etiqueta = 'Datos actuales de Dbus (recogidos por la Raspberry)'
+            self.ultimo_lote = ahora_utc() - timedelta(minutes=10)
+            return
+        if self.args.simular == 'auto':
+            inicio = self.origen.franja_reciente(ahora_utc(), zona=ev.LOCAL)
+            if inicio is None:
+                raise SystemExit('No hay ninguna mañana completa con datos para simular.')
+        else:
+            inicio = datetime.strptime(self.args.simular, '%Y-%m-%d %H:%M').replace(tzinfo=ev.LOCAL).astimezone(timezone.utc)
+        print(f'Cargando la simulación desde {inicio.astimezone(ev.LOCAL):%d/%m %H:%M}…', flush=True)
+        self.sim = Simulacion(self.origen, self.gtfs, inicio, int(self.args.duracion))
+        print(f'  {len(self.sim.lotes)} lotes de posiciones, {self.sim.viajes} viajes con paso real conocido', flush=True)
+        self.modo = 'simulacion'
+        local = inicio.astimezone(ev.LOCAL)
+        dias = ('lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo')
+        self.etiqueta = (f'Simulación con datos reales del {dias[local.weekday()]} {local:%d/%m}, '
+                         f'{local:%H:%M}–{self.sim.fin.astimezone(ev.LOCAL):%H:%M}')
+        self.ritmo = float(self.args.ritmo)
+        self._reiniciar_simulacion()
+
+    def _reiniciar_simulacion(self):
+        self.fusion = Fusion()
+        self.bases.clear()
+        self.ritmos.clear()
+        self.puntuados.clear()
+        self.marcador.reiniciar()
+        self.indice_sim = 0
+        self.reloj = self.sim.inicio
+        self.reloj_marca = time.monotonic()
+
+    def _recordar_fechas(self, regs):
+        for r in regs:
+            if r.get('viaje_id') and r.get('fecha'):
+                self.fecha_viaje[r['viaje_id']] = r['fecha']
+
+    def _paso_postgres(self):
+        ahora = ahora_utc()
+        est = self.fuentes['PostgreSQL']
+        try:
+            lotes = self.origen.lotes(self.ultimo_lote, ahora)
+            retrasos = self.origen.retrasos(ahora)
+        except Exception as exc:   # noqa: BLE001 - la base puede reiniciarse; se reintenta en la siguiente ronda
+            with self.lock:
+                est.consultas += 1
+                est.errores_consecutivos += 1
+                est.ultimo_error = f'{type(exc).__name__}: {exc}'
+            print(f'{datetime.now():%H:%M:%S}  PostgreSQL: {est.ultimo_error}', flush=True)
+            return
+        with self.lock:
+            est.consultas += 1
+            est.ultimo_intento = ahora
+            self.retrasos = retrasos
+            for recepcion, regs in lotes:
+                regs = [r for r in regs if r['linea'] in self.lineas]
+                self._recordar_fechas(regs)
+                self._aplicar(est, regs, recepcion, None)
+            if lotes:
+                self.ultimo_lote = lotes[-1][0]
+            est.errores_consecutivos = 0
+            self.ultima_ronda_ok = ahora
+            self.fusion.olvidar(ahora, OLVIDAR_S)
+            self.reloj = ahora
+            self.reloj_marca = time.monotonic()
+            self.ronda += 1
+            self._evaluar_y_predecir()
+
+    def _paso_simulacion(self):
+        reloj = self.reloj_actual()
+        if self.indice_sim >= len(self.sim.lotes) or reloj > self.sim.fin:
+            self.vuelta += 1
+            self._reiniciar_simulacion()
+            reloj = self.reloj
+        est = self.fuentes['PostgreSQL']
+        aplicados = False
+        while self.indice_sim < len(self.sim.lotes) and self.sim.lotes[self.indice_sim][0] <= reloj:
+            recepcion, regs = self.sim.lotes[self.indice_sim]
+            regs = [r for r in regs if r['linea'] in self.lineas]
+            self._recordar_fechas(regs)
+            self._aplicar(est, regs, recepcion, None)
+            est.consultas += 1
+            est.ultimo_intento = recepcion
+            self.indice_sim += 1
+            aplicados = True
+        self.reloj = reloj
+        self.reloj_marca = time.monotonic()
+        if aplicados:
+            self.ronda = self.indice_sim
+            self.rondas_total = len(self.sim.lotes)
+            self.retrasos = self.sim.retrasos_en(reloj)
+            self.fusion.olvidar(reloj, OLVIDAR_S)
+            self._evaluar_y_predecir()
+            self._prever_para_marcador(reloj)
+        self.marcador.puntuar(reloj)
+
+    def _prever_para_marcador(self, reloj):
+        """Con cada GPS nuevo, previsión de llegada a las paradas por delante (GPS, Dbus y horario)."""
+        for vid, v in self.fusion.vehiculos.items():
+            if self.puntuados.get(vid) == v['gps'] or not v['viaje_id']:
+                continue
+            self.puntuados[vid] = v['gps']
+            info = self.gtfs.viaje(v['viaje_id'])
+            rec, metros, _r, _o = self.situar(v)
+            if not (info and rec and metros is not None):
+                continue
+            hor = self.horario(v['viaje_id'], rec)
+            dbus = (self.retrasos.get(v['viaje_id']) or {}).get('retraso_s')
+            if not hor or dbus is None:
+                continue
+            retraso = self.retraso_gps(v, rec, metros, hor)
+            clave = f"{v['viaje_id']}|{self.fecha_viaje.get(v['viaje_id'], '')}"
+            for idx, (sid, d) in enumerate(rec.paradas):
+                if d <= metros:
+                    continue
+                t_real = self.sim.verdad.get((clave, idx))
+                if not t_real or t_real <= reloj or (t_real - reloj).total_seconds() > 3600:
+                    continue
+                parada = self.gtfs.parada(sid)
+                self.marcador.prever(t_real, reloj, {
+                    'gps': hor[idx] + timedelta(seconds=retraso), 'dbus': hor[idx] + timedelta(seconds=dbus),
+                    'horario': hor[idx]}, {'linea': v['linea'], 'bus': vid, 'parada': parada['nombre'] if parada else sid,
+                                           'emitida': iso(reloj)})
+
+    # ------------------------------------------------------------------ llegada: horario + retraso medido por GPS
+    def horario(self, trip, rec):
+        """Horas programadas (UTC) de cada parada del recorrido para el viaje de hoy, o None si no encajan."""
+        fecha = self.fecha_viaje.get(trip) or self.reloj.astimezone(ev.LOCAL).strftime('%Y%m%d')
+        clave = (trip, fecha)
+        if clave not in self.horarios:
+            if len(self.horarios) > 20000:
+                self.horarios.clear()
+            self.horarios[clave] = ev.horario_del_viaje(self.gtfs, trip, fecha, rec)
+        return self.horarios[clave]
+
+    @staticmethod
+    def retraso_gps(v, rec, metros, hor):
+        """Retraso del bus medido con su GPS (s). En cabecera no se adelanta: no sale antes de su hora."""
+        retraso = (v['gps'] - ev.hora_programada_en(hor, rec, metros)).total_seconds()
+        if metros <= rec.paradas[0][1] + ev.CABECERA_M:
+            retraso = max(0.0, retraso)
+        return retraso
+
+    def llegada_gps(self, v, rec, metros, stop_id):
+        """(hora_llegada_utc, retraso_s) a ``stop_id`` según el retraso medido por GPS, o (None, None)."""
+        hor = self.horario(v['viaje_id'], rec)
+        if not hor:
+            return None, None
+        idx = next((k for k, (s, d) in enumerate(rec.paradas) if s == stop_id and d > metros - 40), None)
+        if idx is None:
+            return None, None
+        retraso = self.retraso_gps(v, rec, metros, hor)
+        return hor[idx] + timedelta(seconds=retraso), retraso
 
     # ------------------------------------------------------------------ reproducción
     def _cargar_reproduccion(self, carpeta):
@@ -363,8 +581,36 @@ class Motor:
                        horizonte_mediano_s=round(sorted(e[2] for e in ev)[len(ev) // 2]))
         return res
 
+    def _entrenar_postgres(self):
+        """Modelo de tramos con el histórico de PostgreSQL. En simulación excluye el día simulado (sin trampas)."""
+        from operadores.dbus.backend.historico import postgres as pg
+        inicio = time.monotonic()
+        ahora = ahora_utc()
+        with pg.conectar() as con:
+            viajes = pg.cargar_viajes(con, ahora - timedelta(days=int(self.args.dias_modelo)), ahora)
+        if self.sim:
+            excluir = self.sim.inicio.astimezone(ev.LOCAL).strftime('%Y%m%d')
+            viajes = {c: v for c, v in viajes.items() if v['fecha'] != excluir}
+        pasos = hist.calcular_pasos(self.gtfs, viajes)
+        modelo = hist.modelo_desde_pasos(self.gtfs, viajes, pasos, dias=int(self.args.dias_modelo))
+        with self.lock:
+            self.predictor = Predictor(self.gtfs, modelo)
+        print(f'{datetime.now():%H:%M:%S}  Modelo de tramos (PostgreSQL): {modelo["viajes"]} viajes, '
+              f'{modelo["pasos"]} pasos ({time.monotonic() - inicio:.0f} s)', flush=True)
+
     def bucle_mantenimiento(self):
         """Reentrena el modelo de tramos y refresca el GTFS estático periódicamente (en segundo plano)."""
+        if self.origen:
+            espera = 5
+            while not self.parar.wait(espera):
+                try:
+                    self._entrenar_postgres()
+                except Exception as exc:   # noqa: BLE001
+                    print(f'Mantenimiento: {type(exc).__name__}: {exc}', flush=True)
+                espera = max(1.0, float(self.args.reentrenar_horas)) * 3600
+                if self.sim:
+                    return                      # la simulación no cambia: basta con un modelo
+            return
         if not self.almacen:
             return
         while not self.parar.wait(60):
@@ -407,6 +653,18 @@ class Motor:
         est.ultimo_resultado = self.fusion.aplicar(est.nombre, regs, recepcion)
 
     def bucle(self):
+        if self.sim:
+            while not self.parar.is_set():
+                with self.lock:
+                    self._paso_simulacion()
+                self.parar.wait(0.5)
+            return
+        if self.origen:
+            while not self.parar.is_set():
+                inicio = time.monotonic()
+                self._paso_postgres()
+                self.parar.wait(max(1.0, self.args.intervalo - (time.monotonic() - inicio)))
+            return
         if self.modo == 'vivo':
             with ThreadPoolExecutor(max_workers=len(FUENTES) + 1) as pool:
                 while not self.parar.is_set():
@@ -485,6 +743,11 @@ class Motor:
                 rec, metros, rumbo, rumbo_origen = self.situar(v)
                 retraso = self.retrasos.get(v['viaje_id'] or '', {}).get('retraso_s')
                 estimado = self.estimacion(v, viaje, rec, metros, reloj)
+                retraso_gps = None
+                if viaje and rec and metros is not None:
+                    hor = self.horario(v['viaje_id'], rec)
+                    if hor:
+                        retraso_gps = round(self.retraso_gps(v, rec, metros, hor))
                 vehiculos.append({
                     'id': v['vehiculo_id'], 'linea': v['linea'], 'viaje_id': v['viaje_id'],
                     'gps_utc': iso(v['gps']), 'lat': v['lat'], 'lon': v['lon'],
@@ -494,6 +757,7 @@ class Motor:
                     'sentido': viaje['sentido'] if viaje else v['sentido_rt'],
                     'sentido_origen': 'GTFS estático' if viaje else ('tiempo real' if v['sentido_rt'] else None),
                     'rumbo': rumbo, 'rumbo_origen': rumbo_origen, 'retraso_s': retraso, 'estimado': estimado,
+                    'retraso_gps_s': retraso_gps,
                     'ritmo': round(self.factor(v['vehiculo_id'], v['viaje_id']), 2),
                     'parada': {'id': v['parada_ref'], 'nombre': parada['nombre'] if parada else None}
                     if v['parada_ref'] else None,
@@ -514,6 +778,8 @@ class Motor:
                     'gtfs': {'disponible': self.gtfs.disponible, 'mensaje': self.gtfs.mensaje,
                              'version': self.gtfs.resumen.get('feed_info', {}).get('feed_version')},
                     'prediccion': self.estado_prediccion(),
+                    'simulacion': {'inicio_utc': iso(self.sim.inicio), 'fin_utc': iso(self.sim.fin),
+                                   'vuelta': self.vuelta, 'marcador': self.marcador.json()} if self.sim else None,
                     'vehiculos': vehiculos}
 
     # ------------------------------------------------------------------ paradas
@@ -549,7 +815,8 @@ class Motor:
             linea = self.gtfs.resumen['rutas'].get(viaje['ruta'], {}).get('corto', viaje['ruta'])
             r = self.retrasos.get(trip)
             retraso = r['retraso_s'] if r and r.get('retraso_s') is not None else None
-            t_prev = t_prog + timedelta(seconds=retraso) if retraso is not None else None
+            t_dbus = t_prog + timedelta(seconds=retraso) if retraso is not None else None
+            t_prev = t_dbus if not self.origen else None     # con PostgreSQL manda el retraso medido por GPS
             bus = None
             v = por_viaje.get(trip)
             if v:
@@ -562,6 +829,13 @@ class Motor:
                         continue                         # el bus ya ha pasado por esta parada
                     eta_s, metodo = self.eta_bus(v, viaje, rec, metros, destino_m,
                                                  self.factor(v['vehiculo_id'], v['viaje_id']))
+                    if self.origen:
+                        llegada, _ret = self.llegada_gps(v, rec, metros, stop_id)
+                        if llegada:
+                            t_prev = llegada.astimezone(ahora.tzinfo)
+                            eta_s, metodo = (llegada - v['gps']).total_seconds(), 'horario + retraso medido por GPS'
+                        else:                   # horario que no encaja con el recorrido: tiempos de tramo
+                            t_prev = (v['gps'] + timedelta(seconds=eta_s)).astimezone(ahora.tzinfo)
                     bus = {'id': v['vehiculo_id'], 'metros': max(0, round(restante)),
                            'paradas': rec.paradas_entre(metros, destino_m) if restante > 0 else 0,
                            'edad_s': edad, 'lat': v['lat'], 'lon': v['lon'],
@@ -578,11 +852,15 @@ class Motor:
             g = grupos.setdefault(clave, {'linea': linea, 'destino': viaje['destino'],
                                           'sentido': viaje['sentido'], 'pasos': []})
             if len(g['pasos']) < maximo:
+                por_gps = bool(self.origen and t_prev)
                 g['pasos'].append({
                     'viaje_id': trip, 'programada': t_prog.strftime('%H:%M'),
                     'prevista': t_prev.strftime('%H:%M') if t_prev else None,
-                    'retraso_s': retraso, 'minutos': round(max(0.0, minutos), 1),
-                    'origen': 'previsión Dbus' if t_prev else 'horario', 'bus': bus})
+                    'retraso_s': round((t_prev - t_prog).total_seconds()) if por_gps else retraso,
+                    'minutos': round(max(0.0, minutos), 1),
+                    'origen': 'gps' if por_gps else 'previsión Dbus' if t_prev else 'horario',
+                    'dbus_min': round(max(0.0, (t_dbus - ahora).total_seconds() / 60), 1) if t_dbus else None,
+                    'bus': bus})
         orden = sorted(grupos.values(), key=lambda g: (g['pasos'][0]['minutos'] if g['pasos'] else 999))
         return {'id': stop_id, 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
                 'lineas': sorted(self.paradas_de(lineas).get(stop_id, set()), key=lambda x: (len(x), x)),
@@ -721,6 +999,11 @@ def main():
     parser.add_argument('--umbral', type=int, default=300, help='segundos a partir de los cuales una posición es antigua (por defecto 5 min: se ha saltado una actualización)')
     parser.add_argument('--lineas', default=','.join(LINEAS))
     parser.add_argument('--reproducir', type=Path, help='carpeta de captura o muestra a reproducir')
+    parser.add_argument('--origen', choices=('moveuskadi', 'postgres'), default='moveuskadi',
+                        help='postgres: lee lo que guarda el recolector (Raspberry) en lugar de consultar Moveuskadi')
+    parser.add_argument('--simular', help="con --origen postgres: 'AAAA-MM-DD HH:MM' (hora local) o 'auto' "
+                                          '(la última mañana completa, 07:30–10:30)')
+    parser.add_argument('--duracion', type=int, default=180, help='minutos de la simulación')
     parser.add_argument('--ritmo', type=float, default=1.0, help='aceleración de la reproducción (p. ej. 10)')
     parser.add_argument('--sin-descarga-gtfs', action='store_true', help='usar solo el GTFS en caché')
     parser.add_argument('--no-abrir', action='store_true', help='no abrir el navegador')
@@ -733,7 +1016,12 @@ def main():
     parser.add_argument('--https', action='store_true',
                         help='servir por HTTPS con certificado autofirmado (necesario para la ubicación en el móvil)')
     args = parser.parse_args()
-    args.lineas = tuple(l.strip() for l in args.lineas.split(',') if l.strip())
+    todas = args.lineas.strip() == 'todas'
+    args.lineas = () if todas else tuple(l.strip() for l in args.lineas.split(',') if l.strip())
+    if args.simular and args.origen != 'postgres':
+        parser.error('--simular necesita --origen postgres')
+    if args.origen == 'postgres':
+        args.historico = ''               # el histórico ya lo guarda el recolector en PostgreSQL
     if args.intervalo < 10 and not args.reproducir:
         parser.error('El intervalo mínimo con datos actuales es 10 s (no sobrecargar Moveuskadi).')
     if args.reproducir and not (args.reproducir / 'posiciones.csv').exists():
@@ -742,6 +1030,8 @@ def main():
     print('Cargando GTFS estático…', flush=True)
     gtfs = cargar_gtfs(DATOS, descargar_si_falta=not args.sin_descarga_gtfs, lineas=args.lineas)
     print(f'  {gtfs.mensaje}', flush=True)
+    if todas:
+        args.lineas = tuple(sorted({r['corto'] for r in gtfs.resumen.get('rutas', {}).values()}))
     motor = Motor(args, gtfs)
     print(f'Modo: {motor.etiqueta}', flush=True)
     if motor.almacen:

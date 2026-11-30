@@ -31,3 +31,39 @@ services:
       timeout: 15s
       start_period: 60s
       retries: 3
+
+  # Mapa en vivo: lee de PostgreSQL lo que guarda el recolector (no vuelve a consultar Moveuskadi).
+  # Llegadas con horario + retraso medido por GPS; posición estimada con tiempos de tramo del histórico.
+  dbus-mapa:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: base
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    ports:
+      - "${API_HOST:-127.0.0.1}:${MAPA_PUERTO:-8002}:8080"
+    command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
+              "--no-abrir", "--intervalo=15"]
+    volumes:
+      - ${DATOS:-./datos}/operadores/dbus-mapa:/app/datos
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "plataforma/despliegue/docker/salud.py"]
+      interval: 60s
+      timeout: 15s
+      start_period: 120s
+      retries: 3
+
+  # Simulación: reproduce una mañana real (por defecto la última completa, 07:30–10:30) a ×10 y puntúa en directo
+  # nuestra previsión frente a la de Dbus y el horario, con el paso real de cada bus. Vuelve a empezar al terminar.
+  dbus-simulacion:
+    extends:
+      service: dbus-mapa
+    ports: !override
+      - "${API_HOST:-127.0.0.1}:${SIMULACION_PUERTO:-8003}:8080"
+    command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
+              "--no-abrir", "--simular=${SIMULACION_INICIO:-auto}", "--duracion=${SIMULACION_MINUTOS:-180}",
+              "--ritmo=${SIMULACION_RITMO:-10}"]
+    volumes: !override
+      - ${DATOS:-./datos}/operadores/dbus-simulacion:/app/datos
