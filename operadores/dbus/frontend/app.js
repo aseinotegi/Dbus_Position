@@ -218,6 +218,9 @@ function htmlParada(p, conDistancia) {
           : 'en ruta';
       const lento = bus.ritmo > 1.2 ? ` · <b>va más lento de lo normal</b>` : '';
       ref = `<span class="ref">🚌 <a data-bus="${esc(bus.id)}">Bus ${esc(bus.id)} ${donde}</a> · ${hace(bus.edad_s)}${lento}</span>`;
+    } else if (primero.viene_de) {
+      // Viaje sin salir: lo hará el bus que ahora termina su viaje anterior; hereda su retraso
+      ref = `<span class="ref">Aún no ha salido · lo hará el <a data-bus="${esc(primero.viene_de.bus)}">bus ${esc(primero.viene_de.bus)}</a>, que termina su viaje anterior</span>`;
     } else {
       ref = '<span class="ref">Aún no ha salido o sin GPS</span>';
     }

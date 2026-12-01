@@ -35,6 +35,8 @@ margen «4–7 min» que se cumple el 79 %, **feed GTFS-RT publicado** y validad
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.14.0 | 1/12/2026 | **Viajes sin salir con el retraso del viaje anterior** (1:35 frente a 1:52 del horario) |
+| v0.13.1 | 1/12/2026 | Industrialización: CI obligatoria, permisos por servicio, capturas protegidas |
 | v0.13.0 | 1/12/2026 | **Feed GTFS-RT con nuestras previsiones** (con incertidumbre) · plan reorganizado |
 | v0.12.0 | 1/12/2026 | Opciones del planificador como las elegiría una persona (comparado con Google) |
 | v0.11.0 | 1/12/2026 | Callejero de Gipuzkoa · tramos por la calle · planificador en el móvil |
@@ -57,7 +59,7 @@ gantt
 
     section Modelos de los buses (núcleo)
     Llegada por GPS, margen, posición, evaluación :done, m0, 2026-11-27, 2026-12-01
-    Retraso del viaje anterior del mismo bus     :m1, 2026-12-02, 2026-12-12
+    Retraso del viaje anterior del mismo bus     :done, m1, 2026-12-01, 2026-12-02
     Modelo combinado (2–3 semanas de datos)      :m2, 2026-12-14, 2027-01-08
     Tráfico en vivo con los buses de delante     :m3, 2027-01-11, 2027-02-19
     Aprendizaje automático (3 meses de datos)    :m4, 2027-03-01, 2027-04-16

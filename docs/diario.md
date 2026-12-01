@@ -4,6 +4,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, tarde) · v0.14.0 · Viajes que aún no han salido
+
+**Industrialización** (PR #1 y #4): CI obligatoria, `main` protegida, usuarios de base de datos por servicio,
+capturas protegidas hasta persistirlas y registro de pendientes en `docs/calidad/`. Desde ahora todo cambio va por
+rama y PR, con pruebas que fallen antes del arreglo.
+
+**Hecho**
+- El GTFS de Dbus no dice qué viaje hace después cada autobús, pero el `trip_id` lo codifica (cifras 9–12 = coche).
+  Comprobado con los datos: el mismo bus hace el viaje siguiente en el 98,6 % de los casos.
+- Retraso heredado para los viajes sin salir: 1:35 frente a 1:52 del horario; a menos de 3 min, 0:50 frente a 1:47.
+  Gana los cinco días. Vuelta mínima en cabecera: 60 s.
+- En el feed, la parada del mapa y el planificador, con su propio margen (79,7 % de cobertura).
+
+**Aprendido**: las líneas 46, 31, 36 y 37 recuperan en cabecera más de lo que prevé la regla; cuando Dbus sí
+publica retraso para un viaje sin salir (0,1 %), acierta más que nosotros.
+
+**Siguiente**: calidad y vigilancia del feed; vuelta mínima por línea.
+
 ## 1/12/2026 (martes, tarde) · v0.13.0 · Cambio de enfoque
 
 **Decisión**: no competir con Google Maps como planificador. Lo que nos diferencia es la hora real de los buses

@@ -51,6 +51,13 @@ def texto_resumen(llegadas, posicion, anterior=None):
     if m and m.get('cobertura') is not None:
         partes.append(f"margen de confianza: acierta el {pct(m['cobertura'])} (objetivo 80 %), "
                       f"ancho típico {mmss(m['anchura_mediana_s'])}")
+    s = llegadas.get('siguiente') or {}
+    if s.get('anterior') and s.get('horario'):
+        partes.append(f"viajes sin salir: {mmss(s['anterior']['mae_s'])} con el viaje anterior "
+                      f"(horario {mmss(s['horario']['mae_s'])})")
+    elif 'siguiente' in llegadas:
+        # La cadena sale del formato del trip_id de Dbus: si deja de encajar, que se vea
+        partes.append('AVISO: sin viajes encadenados por coche (¿ha cambiado el formato del trip_id de Dbus?)')
     p = posicion['estrategias'].get('continuo_sin_retroceso')
     if p:
         partes.append(f"posición en el mapa: {p['error_mediano_m']} m de error mediano")
@@ -73,6 +80,8 @@ def ejecutar(dias, conservar):
             'llegadas_gps_mae_s': g['retraso_actual']['mae_s'], 'llegadas_gps_2min': g['retraso_actual']['dentro_2min'],
             'llegadas_tramos_mae_s': g['tramos']['mae_s'], 'llegadas_dbus_mae_s': g['dbus']['mae_s'],
             'llegadas_horario_mae_s': g['horario']['mae_s'],
+            'siguiente_horario_mae_s': ((llegadas.get('siguiente') or {}).get('horario') or {}).get('mae_s'),
+            'siguiente_anterior_mae_s': ((llegadas.get('siguiente') or {}).get('anterior') or {}).get('mae_s'),
             'margen_cobertura': (llegadas['margen'] or {}).get('cobertura'),
             'margen_anchura_s': (llegadas['margen'] or {}).get('anchura_mediana_s'),
             'posicion': posicion['estrategias'],

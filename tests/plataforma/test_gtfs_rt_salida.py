@@ -24,6 +24,7 @@ class TestFeed(unittest.TestCase):
         oficial.header.incrementality = gtfs_realtime_pb2.FeedHeader.DIFFERENTIAL
         with self.assertRaisesRegex(ValueError, 'DIFFERENTIAL'):
             gtfs_rt.leer_feed(oficial.SerializeToString())
+
     def test_varint_negativo_en_diez_bytes(self):
         self.assertEqual(_varint(300), bytes([0xAC, 0x02]))
         self.assertEqual(len(_varint(-8)), 10)

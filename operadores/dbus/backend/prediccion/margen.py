@@ -75,6 +75,7 @@ class Calibrador:
         dentro = total = 0
         anchos = []
         por_tramo = defaultdict(lambda: [0, 0])
+        por_situacion = defaultdict(lambda: [0, 0])
         for (f, sit, linea, t), errs in self.errores.items():
             if f != fecha:
                 continue
@@ -88,9 +89,12 @@ class Calibrador:
                 total += 1
                 por_tramo[t][0] += ok
                 por_tramo[t][1] += 1
+                por_situacion[sit][0] += ok
+                por_situacion[sit][1] += 1
             anchos.extend([hi - lo] * len(errs))
         return {'fecha': fecha, 'llegadas': total, 'cobertura': round(dentro / total, 3) if total else None,
                 'anchura_mediana_s': _q(anchos, .5) if anchos else None,
+                'por_situacion': {s: round(a / b, 3) for s, (a, b) in sorted(por_situacion.items()) if b},
                 'por_tramo': {t: round(a / b, 3) for t, (a, b) in sorted(por_tramo.items(),
                                                                          key=lambda x: int(x[0].split('–')[0])) if b}}
 

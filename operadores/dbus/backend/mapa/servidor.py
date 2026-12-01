@@ -38,6 +38,7 @@ from operadores.dbus.backend.historico import pasos_por_parada as hist
 from operadores.dbus.backend.historico.almacen import Almacen
 from operadores.dbus.backend.prediccion import evaluacion as ev
 from operadores.dbus.backend.prediccion import margen
+from operadores.dbus.backend.prediccion import viaje_anterior as va
 from operadores.dbus.backend.prediccion.tiempos_de_tramo import Predictor
 from operadores.dbus.backend.seguimiento_flota.fusion import Fusion
 
@@ -53,6 +54,7 @@ FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
 PARADAS_PREDICCION = 5        # próximas paradas para las que se guarda la predicción de llegada
 ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 min'))
 METODOS_MARCADOR = ('gps', 'dbus', 'horario')
+HORIZONTE_SIGUIENTE_S = 3600  # viajes sin salir: solo los que empiezan en la próxima hora (lo evaluado)
 
 
 class Marcador:
@@ -171,6 +173,7 @@ class Motor:
             self.almacen = Almacen(args.historico)
         self.ruta_modelo = MODELO_TRAMOS
         self.predictor = Predictor.cargar(gtfs, self.ruta_modelo)
+        self.cadena = va.Cadena(gtfs) if gtfs.disponible else None   # viaje siguiente de cada coche
         self.bases = {}                       # vehículo -> última posición situada (para evaluar)
         self.ritmos = {}                      # vehículo -> {'viaje', 'factor'}: tráfico actual de ese bus
         self.evaluaciones = deque(maxlen=2000)
@@ -368,9 +371,61 @@ class Motor:
                     'vehicle': {'id': v['vehiculo_id'], 'label': v['vehiculo_id']},
                     'timestamp': int(v['gps'].timestamp()), 'delay': retraso,
                     'stop_time_update': actualizaciones}})
+            for s in self.previsiones_siguientes(reloj, max_edad_s).values():
+                actualizaciones = []
+                for idx, (sid, _d) in enumerate(s['recorrido'].paradas):
+                    prevista = s['horario'][idx] + timedelta(seconds=s['retraso_s'])
+                    evento = {'time': int(prevista.timestamp()), 'delay': s['retraso_s']}
+                    t = margen.tramo(max(0.0, (prevista - reloj).total_seconds() / 60))
+                    fila = margen.fila_para(tabla, s['linea'], va.SITUACION, t) if (tabla and t) else None
+                    if fila:
+                        evento['uncertainty'] = round((fila[2] - fila[0]) / 2)
+                    actualizaciones.append({'stop_id': sid, 'arrival': evento, 'departure': dict(evento)})
+                entidades.append({'id': f"{s['trip']}-{s['fecha']}", 'trip_update': {
+                    'trip': {'trip_id': s['trip'], 'route_id': s['ruta'], 'start_date': s['fecha'],
+                             'start_time': self._hora_gtfs(s['trip'])},
+                    'timestamp': s['gps'], 'delay': s['retraso_s'], 'stop_time_update': actualizaciones}})
             resultado = (int(reloj.timestamp()), entidades)
         self.feed_cache = (time.monotonic(), resultado)
         return resultado
+
+    def previsiones_siguientes(self, reloj, max_edad_s=600):
+        """{trip: previsión} de los viajes que aún no han salido y empiezan en la próxima hora, con el retraso que
+        hereden del viaje en curso del mismo coche (``viaje_anterior``). Se omiten los que ya tienen bus propio.
+        Llamar con ``self.lock``."""
+        if not self.cadena:
+            return {}
+        recientes = [v for v in self.fusion.vehiculos.values()
+                     if v.get('viaje_id') and (reloj - v['gps']).total_seconds() <= max_edad_s]
+        con_bus = {v['viaje_id'] for v in recientes}
+        salida = {}
+        for v in recientes:
+            rec, metros, _r, _o = self.situar(v)
+            hor = self.horario(v['viaje_id'], rec) if rec and metros is not None else None
+            if not hor:
+                continue
+            fecha = self.fecha_viaje.get(v['viaje_id']) or reloj.astimezone(ev.LOCAL).strftime('%Y%m%d')
+            prevision = va.prever_siguiente(self.gtfs, self.cadena, v['viaje_id'], fecha,
+                                            self.retraso_gps(v, rec, metros, hor))
+            if not prevision or prevision[0] in con_bus:
+                continue
+            trip, retraso, horario, rec_b = prevision
+            if (horario[0] - reloj).total_seconds() > HORIZONTE_SIGUIENTE_S:
+                continue
+            info = self.gtfs.viaje(trip)
+            salida[trip] = {'trip': trip, 'fecha': fecha, 'retraso_s': round(retraso), 'horario': horario,
+                            'recorrido': rec_b, 'ruta': info['ruta'],
+                            'linea': self.gtfs.resumen.get('rutas', {}).get(info['ruta'], {}).get('corto', info['ruta']),
+                            'anterior': v['viaje_id'], 'vehiculo_id': v['vehiculo_id'], 'gps': int(v['gps'].timestamp())}
+        return salida
+
+    def _hora_gtfs(self, trip):
+        """Hora de salida del viaje como en el GTFS (HH:MM:SS, puede pasar de 24:00)."""
+        tiempos = self.gtfs.resumen.get('tiempos', {}).get(trip)
+        if not tiempos:
+            return None
+        s = tiempos[0][1]
+        return f'{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}'
 
     def tabla_margen(self):
         """Calibración vigente; se relee si el análisis diario la ha cambiado (comprobado cada minuto)."""
@@ -702,6 +757,7 @@ class Motor:
                     print(f'GTFS estático actualizado: {nuevo.resumen.get("feed_info", {}).get("feed_version")}', flush=True)
                     with self.lock:
                         self.gtfs = nuevo
+                        self.cadena = va.Cadena(nuevo)
                         self.geojson = nuevo.geojson_lineas(self.lineas)
                         self.catalogo = catalogo_lineas(nuevo, self.lineas)
                 inicio = time.monotonic()
@@ -906,6 +962,7 @@ class Motor:
         reloj = self.reloj_actual()
         ahora = reloj.astimezone()
         por_viaje = {v['viaje_id']: v for v in self.fusion.vehiculos.values() if v['viaje_id']}
+        siguientes = self.previsiones_siguientes(reloj) if self.origen else {}
         grupos = {}
         for t_prog, trip in self.gtfs.salidas(stop_id, ahora, rutas, antes_min=20, despues_min=120):
             viaje = self.gtfs.viaje(trip)
@@ -917,6 +974,10 @@ class Motor:
             t_prev = t_dbus if not self.origen else None     # con PostgreSQL manda el retraso medido por GPS
             bus = None
             v = por_viaje.get(trip)
+            heredado = siguientes.get(trip) if not v else None
+            if heredado:
+                situacion = va.SITUACION
+                t_prev = t_prog + timedelta(seconds=heredado['retraso_s'])
             if v:
                 rec, metros, _rumbo, _o = self.situar(v)
                 destino_m = rec.posicion_parada(stop_id) if rec else None
@@ -953,17 +1014,19 @@ class Motor:
             g = grupos.setdefault(clave, {'linea': linea, 'destino': viaje['destino'],
                                           'sentido': viaje['sentido'], 'pasos': []})
             if len(g['pasos']) < maximo:
-                por_gps = bool(self.origen and t_prev)
+                por_gps = bool(self.origen and t_prev and (v or heredado))
                 rango = margen.intervalo(self.tabla_margen(), linea, situacion, minutos) if por_gps and situacion else None
                 g['pasos'].append({
                     'viaje_id': trip, 'programada': t_prog.strftime('%H:%M'),
                     'prevista': t_prev.strftime('%H:%M') if t_prev else None,
                     'retraso_s': round((t_prev - t_prog).total_seconds()) if por_gps else retraso,
                     'minutos': round(max(0.0, minutos), 1),
-                    'origen': 'gps' if por_gps else 'previsión Dbus' if t_prev else 'horario',
+                    'origen': ('viaje anterior' if heredado else 'gps') if por_gps
+                              else 'previsión Dbus' if t_prev else 'horario',
                     'dbus_min': round(max(0.0, (t_dbus - ahora).total_seconds() / 60), 1) if t_dbus else None,
                     'rango': [round(rango[0], 1), round(rango[1], 1)] if rango else None,
-                    'bus': bus})
+                    'bus': bus,
+                    'viene_de': {'bus': heredado['vehiculo_id'], 'viaje_id': heredado['anterior']} if heredado else None})
         orden = sorted(grupos.values(), key=lambda g: (g['pasos'][0]['minutos'] if g['pasos'] else 999))
         return {'id': stop_id, 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
                 'lineas': sorted(self.paradas_de(lineas).get(stop_id, set()), key=lambda x: (len(x), x)),
