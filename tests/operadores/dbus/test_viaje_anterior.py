@@ -185,6 +185,7 @@ class TestFeedDelMapa(unittest.TestCase):
         m.fecha_viaje, m.inicio_viaje, m.horarios = {A: FECHA}, {A: f'{FECHA} 09:00:00'}, {}
         m.reloj, m.reloj_marca, m.ritmo = gps + timedelta(seconds=100), time.monotonic(), 0.0
         m.feed_cache, m.margen, m.margen_revisado = (0.0, None), None, time.monotonic()
+        m.cabeceras, m.cabeceras_revisado = None, time.monotonic()
         return m, hor_a
 
     def test_publica_el_viaje_siguiente_con_el_retraso_heredado(self):
@@ -208,6 +209,12 @@ class TestFeedDelMapa(unittest.TestCase):
         otro = dict(m.fusion.vehiculos['601'], viaje_id=B, vehiculo_id='602')
         m.fusion.vehiculos['602'] = otro
         self.assertNotIn(B, m.previsiones_siguientes(m.reloj_actual()))
+
+    def test_usa_la_espera_aprendida_en_la_cabecera(self):
+        # Línea 99 en P3: sale siempre 2 min tarde (base 120 s) aunque el anterior llegue a tiempo
+        m, _ = self.motor(0)
+        m.cabeceras = {'version': 1, 'cabeceras': {'99|P3': [120, 60, 50]}, 'lineas': {}, 'global': [0, 60, 0]}
+        self.assertEqual(m.previsiones_siguientes(m.reloj_actual())[B]['retraso_s'], 120)
 
     def test_dos_buses_en_el_mismo_viaje(self):
         # Visto en vivo el 1/12: el bus 740, sustituido, seguía anunciando el viaje del 829 con un GPS de hace 8 min.

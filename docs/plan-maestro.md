@@ -35,6 +35,7 @@ margen «4–7 min» que se cumple el 79 %, **feed GTFS-RT publicado** y validad
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.18.0 | 1/12/2026 | Espera real en cada cabecera aprendida por línea · todas las paradas en el mapa |
 | v0.17.0 | 1/12/2026 | Cada viaje con sus paradas: recuperado el 14 % de viajes que se quedaban sin previsión |
 | v0.16.0 | 1/12/2026 | Parada sencilla: icono de parada y solo lo que falta para cada línea · enlace/QR por parada |
 | v0.15.0 | 1/12/2026 | Feed validado y vigilado: cobertura, reglas GTFS-RT y avisos al móvil |

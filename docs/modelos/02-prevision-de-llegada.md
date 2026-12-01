@@ -118,6 +118,21 @@ día no usado para calibrar: **79,7 %** de cobertura (objetivo 80 %). Lo publica
 porque aún no lo hace ningún bus), lo muestra la parada del mapa («lo hará el bus X, que termina su viaje
 anterior») y lo usa el planificador. Solo un salto: el viaje posterior a ese aún no se prevé.
 
+## Espera en cabecera aprendida (v0.18.0)
+
+La regla fija (vuelta mínima de 60 s para todas las líneas) se sustituye para los viajes heredados por dos
+parámetros por línea y cabecera, ajustados con los pasos reales de cada par de viajes del mismo coche:
+
+```
+retraso_salida = max(base, retraso_llegada − (colchón − vuelta))
+```
+
+`vuelta`: lo mínimo que espera aunque llegue tarde; `base`: lo que sale tarde aunque llegue bien. Con menos de 40
+pares en la cabecera se usa la línea (60) y, si no, el ajuste global. 8.607 pares (7 días), validación dejando
+fuera cada día: salida de cabecera prevista con 0:39 de error (regla fija 0:43, horario 1:19). Ejemplos: línea 19,
+vuelta 2 min y base 1 min; 26 y 33 salen en cuanto llegan; 9, base 45 s. El análisis diario la reajusta y la
+evalúa en las paradas del viaje siguiente (sección 6b del informe).
+
 ## Paradas de cada viaje (v0.17.0)
 
 Un trazado (`shape`) lo comparten viajes con paradas distintas. Hasta v0.16.0 se usaban las paradas de un solo

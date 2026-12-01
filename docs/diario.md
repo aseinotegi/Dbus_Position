@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, tarde) · v0.18.0 · Espera en cabeceras y paradas que faltaban
+
+**Despliegue de v0.17.0**: cobertura del feed del 91,5 % al 100 %, viajes sin salir previstos de 76 a 93; la línea
+8 sale de Boulevard con previsión.
+
+**Espera en cabecera** (lo que explicó el usuario: cada línea usa el colchón a su manera). Medido en 8.607 pares:
+la 19 necesita 2 min de vuelta y sale 1 min tarde aunque llegue bien; la 9 sale 45 s tarde; la 26 y la 33 salen
+en cuanto llegan; la 42 recupera en ruta. Aprendido por línea y cabecera: 0:43 → 0:39 en la hora de salida.
+
+**Paradas que faltaban** (visto por el usuario en la línea 8): mismo origen que en v0.17.0, ahora en el dibujo. Las
+540 paradas con horario ya salen en el mapa.
+
 ## 1/12/2026 (martes, tarde) · v0.17.0 · Cada viaje con sus paradas
 
 **Visto por el usuario**: línea 8, Boulevard (56) a 2 min y la siguiente parada (495) a 5 min, cuando el bus llegaba
