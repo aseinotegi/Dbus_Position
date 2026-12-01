@@ -46,10 +46,10 @@ malformados a producción. El chequeo del protocolo usó el lector real y los bi
 
 | ID | Requisito | Estado / criterio de cierre |
 | --- | --- | --- |
-| Q01 | CI en push/PR, integración obligatoria y main protegida | En ejecución en esta iteración; cerrar con workflow verde y regla de GitHub activa |
-| Q02 | Límites HTTP y validación GTFS-RT | Correcciones y regresiones en esta iteración; falta verificar publicación |
-| Q03 | Credenciales por operador y API de lectura | Implementación en esta iteración; exigir pruebas negativas y migración controlada del despliegue |
-| Q04 | Recuperación de capturas recibidas | Buzón persistente y cuarentena en esta iteración; probar fallo de BD, reinicio y confirmación |
+| Q01 | CI en push/PR, integración obligatoria y main protegida | Verificado el 01/12/2026: checks correctos y protección activa, también para administradores |
+| Q02 | Límites HTTP y validación GTFS-RT | Corregido y probado en CI; pendiente de verificar el despliegue |
+| Q03 | Credenciales por operador y API de lectura | Pruebas negativas correctas en CI; pendiente de migración controlada del despliegue |
+| Q04 | Recuperación de capturas recibidas | Buzón y cuarentena probados con fallo de BD, reinicio y repetición; pendiente de despliegue |
 | Q05 | Copias externas de base y archivos | Pipeline preparado; **pendiente de destino externo**, confirmado por el propietario el 01/12/2026 |
 | Q06 | Límites de memoria efectivos | Pendiente en el host: habilitar soporte y verificar antes de considerar aisladas las cargas |
 | Q07 | Migraciones evolutivas y reversión | Pendiente de incorporar antes del próximo cambio de tablas; la versión 1 solo inicializa el esquema |
@@ -80,6 +80,11 @@ valida la automatización y no activa ni acredita una copia fuera de la Raspberr
 La evidencia de ejecución en GitHub queda vinculada al [PR de industrialización](https://github.com/aseinotegi/Dbus_Position/pull/1)
 y sus checks. La configuración que debe aplicarse a main está versionada en
 [proteccion-main.json](../../.github/proteccion-main.json); añadir ese fichero no activa por sí solo la regla.
+El [workflow 46646830470](https://github.com/aseinotegi/Dbus_Position/actions/runs/46646830470) completó
+pruebas, seguridad e imagen amd64/arm64 correctamente. La regla de main se aplicó y se volvió a leer
+mediante la API de GitHub: exige `Calidad obligatoria`, PR y rama actualizada; bloquea force-push/borrado
+y también obliga a administradores. No se requieren aprobaciones de una segunda persona mientras solo
+haya un mantenedor.
 
 ## Criterio de aceptación de cambios
 
