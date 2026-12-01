@@ -35,6 +35,7 @@ margen «4–7 min» que se cumple el 79 %, **feed GTFS-RT publicado** y validad
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.16.0 | 1/12/2026 | Parada sencilla: icono de parada y solo lo que falta para cada línea · enlace/QR por parada |
 | v0.15.0 | 1/12/2026 | Feed validado y vigilado: cobertura, reglas GTFS-RT y avisos al móvil |
 | v0.14.0 | 1/12/2026 | **Viajes sin salir con el retraso del viaje anterior** (1:35 frente a 1:52 del horario) |
 | v0.13.1 | 1/12/2026 | Industrialización: CI obligatoria, permisos por servicio, capturas protegidas |

@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, tarde) · v0.16.0 · Parada sencilla
+
+**Decisión (usuario)**: en la parada, solo lo que falta para cada línea (y la distancia si el bus ya viene). El
+cliente no mira el horario ni quiere saber qué bus es o si va lento. Icono de parada de autobús en el mapa.
+
+**Hecho**: icono único por parada, tarjeta mínima y enlace `?parada=ID` (QR de marquesina).
+
 ## 1/12/2026 (martes, tarde) · v0.15.0 · Calidad y vigilancia del feed
 
 **Despliegue de v0.14.0** (15:15): copia verificada de las 13:40 e imagen anterior guardada como
