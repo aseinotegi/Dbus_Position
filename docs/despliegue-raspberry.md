@@ -59,6 +59,19 @@ curl http://localhost:8000/api/v1/servicios
 La comprobación de cobertura usa el índice descargado por el contenedor. Para revisar el índice actual
 de internet, omitir `--indice`.
 
+## Planificador
+
+Servicio `planificador` (puerto `PLANIFICADOR_PUERTO`, 8004): construye solo la red multimodal de hoy y de mañana en
+`${DATOS}/planificador/red_multimodal/` (y la rehace si algún operador publica un horario nuevo), refresca las horas
+previstas cada 30 s y ofrece `/api/v1/lugares` y `/api/v1/planificar` (documentación en `/docs`). El mapa de Dbus lo
+usa a través de `/api/plan/…` en su pestaña «Planifica»; un enlace como `http://localhost:8002/?desde=Gros&hasta=Tolosa`
+abre el viaje calculado.
+
+```bash
+curl "http://localhost:8004/api/v1/estado"                     # redes cargadas y último refresco del tiempo real
+curl "http://localhost:8004/api/v1/planificar?desde=Gros&hasta=Tolosa"
+```
+
 ## Panel y avisos
 
 - **Panel**: `http://localhost:8000/panel` (o el puerto `API_PUERTO`). Estado de cada recolector, último dato,

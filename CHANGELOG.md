@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.10.0] · 1/12/2026 · Planificador como servicio y en el mapa
+- **Servicio `planificador`** (puerto 8004): construye solo la red de hoy y mañana (y la rehace si llega un horario
+  nuevo), refresca las horas previstas cada 30 s y ofrece `/api/v1/lugares` y `/api/v1/planificar`.
+- **Pestaña «Planifica» en el mapa**: buscador de lugares, mi ubicación, hora, resultados que distinguen previsto de
+  programado y el itinerario dibujado. Enlaces que abren un viaje: `?desde=Gros&hasta=Tolosa`.
+- En vivo: Dbus 46 «11:23 (programado 11:24)», Dbus 29 en hora por GPS, C1 en hora por Renfe.
+
 ## [0.9.0] · 1/12/2026 · Horas previstas en el planificador
 - **Planificador con horas previstas** (`planificar --tiempo-real`): Dbus con nuestro modelo por GPS, Renfe y
   Euskotren con su tiempo real; cada tramo indica si su hora es prevista o programada y la diferencia. Probado en

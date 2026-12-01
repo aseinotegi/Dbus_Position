@@ -4,6 +4,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, tarde) · v0.10.0
+
+**Hecho**
+- Servicio planificador en la Raspberry: red diaria automática (hoy y mañana, 16 s cada una), horas previstas cada
+  30 s (83 viajes de Dbus, 106 de Euskotren, 10 de Renfe a las 11:15) y API.
+- Pestaña «Planifica» en el mapa (http://localhost:8002) y enlaces que abren un viaje.
+
+**Aprendido**
+- Dbus publica el color de todas sus líneas como blanco: se usa la paleta propia del mapa.
+- El primer refresco tras reiniciar tarda ~40 s (descarga el horario de Dbus para el modelo): hasta entonces el
+  planificador responde con horas programadas y lo dice.
+- En trayectos interurbanos domina Lurraldebus, sin tiempo real: es la mayor laguna para el objetivo.
+
+**Siguiente**: arrastrar el retraso del viaje anterior del bus (Dbus en cabecera), medir los transbordos con días
+reales y dibujar los tramos por la calle (hoy, recta entre paradas).
+
 ## 1/12/2026 (martes) · v0.7.0 → v0.9.0
 
 **Hecho**

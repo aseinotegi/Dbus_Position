@@ -2,17 +2,16 @@
 
 Revisión continua de lo que falta, falla o podría marcar la diferencia. Se actualiza en cada bloque de trabajo.
 **Impacto**: cuánto acerca al objetivo (horas previstas fiables para todo Gipuzkoa). **Esfuerzo**: orientativo.
-Última revisión: 1/12/2026 (v0.9.0).
+Última revisión: 1/12/2026 (v0.10.0).
 
 ## Prioridad ahora
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| 1 | **Construir la red multimodal sola cada día** (servicio, de madrugada, con el GTFS más reciente) | Hoy se construye a mano: el planificador usaría horarios viejos o del día equivocado | Alto | Bajo |
-| 2 | **API del planificador** (`/planificar` con horas previstas) | Sin API no hay app ni demo; es la pieza que conecta todo | Alto | Medio |
-| 3 | **Planificador en el mapa** (origen, destino, itinerario dibujado, previsto frente a programado) | Es lo que se enseña a Dbus y a la Diputación | Alto | Medio |
 | 4 | **Viajes de Dbus que aún no han salido**: arrastrar el retraso del viaje anterior del mismo bus | Mucha gente coge el bus en cabecera o a los pocos minutos; hoy ahí solo hay horario | Alto | Medio |
 | 5 | **Medir el planificador**: con días reales, ¿cuántos transbordos propuestos se podían hacer de verdad? | Es una métrica del plan (≥ 90 %) y el mejor argumento de venta | Alto | Medio |
+| 17 | **Dibujar los tramos por la calle** (trazados del GTFS) en vez de rectas entre paradas | El itinerario en el mapa se entiende mucho mejor | Medio | Bajo |
+| 18 | **Planifica en el móvil**: revisar el diseño en pantalla estrecha y con el teclado abierto | La mayoría lo usará desde el móvil | Alto | Bajo |
 
 ## Siguiente
 
@@ -38,3 +37,4 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia. Se act
 ## Hecho (de esta lista)
 
 - 1/12: paradas unificadas y buscador · alternativas del planificador · festivos · horas previstas en el planificador.
+- 1/12 (v0.10.0): red multimodal automática cada día · API del planificador · planificador en el mapa.

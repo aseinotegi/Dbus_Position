@@ -14,6 +14,7 @@ margen «4–7 min» que se cumple el 79 %, 21 operadores en una sola red (2.546
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.10.0 | 1/12/2026 | Red diaria automática · API del planificador · **pestaña Planifica en el mapa** |
 | v0.9.0 | 1/12/2026 | Festivos · **horas previstas en el planificador** (previsto hasta el 29/1: adelantado ~8 semanas) |
 | v0.8.0 | 1/12/2026 | Red de 21 operadores y RAPTOR · paradas unificadas y buscador · primera afinación de alternativas |
 | v0.7.0 | 1/12/2026 | Margen de confianza y análisis diario |
@@ -55,8 +56,8 @@ gantt
     Red de 21 operadores y RAPTOR               :done, p0, 2026-11-30, 2026-12-01
     Afinar alternativas, transbordos, caminata  :active, p1, 2026-12-01, 2026-12-30
     Horas previstas en el planificador (v1)     :done, p2, 2026-12-01, 2026-12-02
-    Red diaria automática y API planificador    :p2b, 2026-12-02, 2026-12-19
-    Planificador en el mapa                     :p2c, 2026-12-09, 2027-01-15
+    Red diaria automática y API planificador    :done, p2b, 2026-12-01, 2026-12-02
+    Planificador en el mapa (v1)                :done, p2c, 2026-12-01, 2026-12-02
     Medir transbordos con días reales           :p2d, 2026-12-21, 2027-01-15
     Probabilidad de llegar al transbordo        :p3, 2027-02-01, 2027-02-26
     Caminos a pie por calles reales             :p4, 2027-03-01, 2027-03-26
