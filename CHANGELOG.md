@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.17.0] · 1/12/2026 · Cada viaje con sus propias paradas
+- **Corregido**: varios viajes comparten trazado con paradas distintas (variantes) y se usaban las paradas de uno
+  solo. El horario de 4.861 de 34.308 viajes de Dbus (14 %) «no encajaba» y se quedaban sin previsión, también al
+  salir de cabecera (detectado en la línea 8 desde Boulevard). Ahora cada viaje usa las paradas de su horario sobre
+  su trazado; si alguna queda a más de 80 m del trazado, no se inventa su posición.
+- Con los mismos 2 días: viajes fuera de 683 a 3, previsiones evaluadas +12 %, error de la previsión por GPS
+  1:14 → 1:13 y viajes sin salir previstos +33 %.
+- El modelo de tramos pasa a la versión 2 (tramos por par de paradas, comunes a todas las variantes); un modelo de
+  la versión 1 se descarta y se usa el horario hasta que el análisis diario genera el nuevo.
+
 ## [0.16.0] · 1/12/2026 · Parada sencilla: solo lo que falta
 - **Paradas con el símbolo de parada de autobús** (círculo negro con un bus), una sola vez aunque pasen varias
   líneas; con el mapa alejado, un punto.

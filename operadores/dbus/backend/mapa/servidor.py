@@ -865,7 +865,7 @@ class Motor:
     def situar(self, v):
         """Posición del vehículo sobre el recorrido de su viaje: (recorrido, metros, rumbo, origen)."""
         viaje = self.gtfs.viaje(v['viaje_id']) if self.gtfs.disponible else None
-        rec = self.gtfs.recorrido(viaje['shape']) if viaje and viaje['shape'] else None
+        rec = self.gtfs.recorrido_de_viaje(v['viaje_id']) if viaje and viaje['shape'] else None
         if rec:
             metros, rumbo, dist = rec.situar(v['lat'], v['lon'], v['parada_ref'])
             if dist <= MAX_DIST_TRAZADO_M:

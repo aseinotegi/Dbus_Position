@@ -59,7 +59,7 @@ def previsiones(con, ahora, gtfs=None):
     cadena = cadena_de(gtfs)
     for trip, inicio, gps, recibido, lat, lon, parada in filas:
         info = gtfs.viaje(trip)
-        rec = gtfs.recorrido(info['shape']) if info and info['shape'] else None
+        rec = gtfs.recorrido_de_viaje(trip) if info and info['shape'] else None
         if not rec:
             continue
         metros, _rumbo, dist = rec.situar(lat, lon, parada)

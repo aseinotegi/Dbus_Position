@@ -165,7 +165,7 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
         if lineas and linea not in lineas:
             continue
         res.contadores['viajes'] += 1
-        rec = gtfs.recorrido(info['shape'])
+        rec = gtfs.recorrido_de_viaje(v['trip'])
         horario = horario_del_viaje(gtfs, v['trip'], v['fecha'], rec)
         if horario is None:
             res.contadores['viajes_sin_horario_compatible'] += 1

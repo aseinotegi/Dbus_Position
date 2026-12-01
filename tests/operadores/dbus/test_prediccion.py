@@ -37,6 +37,9 @@ class GtfsFalso:
     def recorrido(self, shape):
         return self._rec if shape == 'S1' else None
 
+    def recorrido_de_viaje(self, trip):
+        return self._rec if trip else None
+
     def trazado(self, shape):
         return {'puntos': PUNTOS, 'paradas': sorted(PARADAS), 'tiempos': self._tiempos} if shape == 'S1' else None
 
@@ -83,7 +86,8 @@ class TestPredictor(unittest.TestCase):
 
     def test_historico_prioriza_franja(self):
         g = GtfsFalso(tiempos=[0, 100, 200, 300])
-        modelo = {'tramos': {'S1': {'1': {'L|09': [240.0, 200, 260, 10], '*': [150.0, 120, 180, 30]}}}}
+        modelo = {'version': hist.VERSION_MODELO,      # tramo P1→P2 (índice 1), por par de paradas
+                  'tramos': {'S1': {'P1>P2': {'L|09': [240.0, 200, 260, 10], '*': [150.0, 120, 180, 30]}}}}
         p = Predictor(g, modelo)
         local = T0.replace(hour=9)
         self.assertEqual(p.tiempo_tramo('S1', g._rec, 1, local), (240.0, 'histórico'))
@@ -115,7 +119,7 @@ class TestHistorico(unittest.TestCase):
         self.assertAlmostEqual((pasos[1][2] - pasos[0][2]).total_seconds(), 100, delta=3)
         modelo, _ = hist.construir(con, g, dias=10000, ahora=T0 + timedelta(days=1))
         self.assertEqual(modelo['viajes'], 3)
-        fila = modelo['tramos']['S1']['0']['*']
+        fila = modelo['tramos']['S1']['P0>P1']['*']
         self.assertEqual(fila[3], 3)
         self.assertAlmostEqual(fila[0], 100, delta=3)
         con.close()

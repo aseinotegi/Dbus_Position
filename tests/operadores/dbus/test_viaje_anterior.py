@@ -54,6 +54,10 @@ class Gtfs:
     def recorrido(self, shape):
         return self._recs.get(shape)
 
+    def recorrido_de_viaje(self, trip):
+        v = self.viaje(trip)
+        return self._recs.get(v['shape']) if v else None
+
 
 def puntos(rec, salida, cada_s=30, velocidad=5.0, recepcion_s=100):
     """GPS de un bus que sale a ``salida`` y recorre ``rec`` a ``velocidad`` m/s (≈100 s por tramo)."""

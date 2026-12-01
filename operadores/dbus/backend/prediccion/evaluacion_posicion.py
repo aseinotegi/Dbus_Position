@@ -202,7 +202,7 @@ def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
     for clave in pasos:
         v = viajes[clave]
         info = gtfs.viaje(v['trip'])
-        rec = gtfs.recorrido(info['shape'])
+        rec = gtfs.recorrido_de_viaje(v['trip'])
         _p, situados = hist.pasos_de_viaje(gtfs, v['trip'], v['puntos'])
         if len(situados) < 2:
             continue

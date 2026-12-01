@@ -34,8 +34,10 @@ def clave_franja(t_local):
 
 class Predictor:
     def __init__(self, gtfs, modelo=None):
+        from operadores.dbus.backend.historico.pasos_por_parada import VERSION_MODELO
         self.gtfs = gtfs
-        self.modelo = modelo or {}
+        # Un modelo de otra versión (claves de tramo distintas) no se usa: mejor el horario que un dato mal leído
+        self.modelo = modelo if modelo and modelo.get('version') == VERSION_MODELO else {}
         self.tramos = self.modelo.get('tramos', {})
 
     @classmethod
@@ -70,7 +72,7 @@ class Predictor:
             a = 0.0 if i < 0 else rec.paradas[-1][1]
             b = rec.paradas[0][1] if i < 0 else rec.largo
             return max(1.0, (b - a) / VELOCIDAD_DEFECTO_MS), 'velocidad media'
-        datos = self.tramos.get(shape, {}).get(str(i))
+        datos = self.tramos.get(shape, {}).get(f'{rec.paradas[i][0]}>{rec.paradas[i + 1][0]}')
         if datos:
             clave = clave_franja(t_local)
             fila = datos.get(clave)

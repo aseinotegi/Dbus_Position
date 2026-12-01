@@ -121,6 +121,14 @@ recrearon `dbus-mapa`, `dbus-simulacion`, `dbus-analisis` y `planificador`; sin 
 contenedores saludables; feed en vivo con 169 viajes (79 sin salir); `/api/parada` devuelve el origen «viaje
 anterior». Análisis diario relanzado a mano para calibrar el margen nuevo (cobertura 80 % en el día de prueba).
 
+### v0.15.0 y v0.16.0 (01/12/2026, 16:25 Madrid)
+
+Revisión `354bc44` (PR #6, CI de main correcta en pruebas, seguridad e imagen). Copia verificada vigente (13:40);
+imagen anterior del mapa conservada como `transporte-reversion:v0.14.0`. Recreados `dbus-mapa`, `dbus-simulacion`,
+`vigilante` y `backend`; sin cambios de esquema; 21 contenedores saludables. Feed en vivo: 95 buses en ruta, 86
+publicados (91,5 %), 76 viajes sin salir, validación sin errores ni avisos y ningún viaje repetido. El vigilante lee
+el estado del feed y lo incluye en el resumen; sin alertas.
+
 ## Criterio de aceptación de cambios
 
 1. Tests unitarios e integración reales, sin omisiones en CI; regresión para cada defecto corregido.
