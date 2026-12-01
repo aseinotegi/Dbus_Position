@@ -134,6 +134,31 @@ fuera cada día: salida de cabecera prevista con 0:39 de error (regla fija 0:43,
 vuelta 2 min y base 1 min; 26 y 33 salen en cuanto llegan; 9, base 45 s. El análisis diario la reajusta y la
 evalúa en las paradas del viaje siguiente (sección 6b del informe).
 
+## El error «en cabecera»: diagnóstico y lo que no funciona (1/12/2026)
+
+Con el bus en cabecera la previsión falla 1:19 de media frente a 1:11 en ruta. Diagnóstico con 7 días:
+
+- **La hora de salida se acierta bien**: 34 s de error medio, sin sesgo (16.534 salidas). Solo el bus que ya pasó
+  su hora y sigue parado (10 %) sale de media 33 s más tarde de lo previsto.
+- **El error viene del trayecto que queda por delante**: desde la cabecera casi todas las paradas están lejos, y el
+  error crece con la antelación (0:38 a < 3 min, 2:05 a 20–40 min).
+
+Ideas medidas sobre 1,1 millones de previsiones, ajustando sin el día evaluado:
+
+| Idea | Total | En cabecera | Veredicto |
+| --- | --- | --- | --- |
+| Base (retraso medido por GPS, se mantiene) | 1:14 | 1:19 | — |
+| Deriva fija por minuto (por trazado y franja) | 1:21 | 1:28 | Empeora |
+| Regresión a la media por antelación | 1:14 | 1:18 | Coeficientes ≈ 1: el retraso **no** se recupera ni se acumula de forma predecible |
+| Extra del bus que ya pasó su hora (+24 s) | 1:14 | 1:19 | Despreciable |
+| Bus de delante, peso 1 (lo que ganó o perdió en esas paradas) | 1:28 | 1:41 | Empeora mucho |
+| Bus de delante, peso 0,15 | 1:13 | 1:18 | Mejora ≈ 2 %; correlación solo 0,19 |
+
+Conclusión: con un GPS cada ~2 min que llega con 1:45 de retraso, «el retraso se mantiene» está cerca de lo mejor
+posible; lo que queda es variación del tráfico que todavía no se ve. Las palancas grandes son **datos más
+frecuentes** (pedir a Dbus el GPS cada 15–30 s) y **aprendizaje automático con meses de datos** (calendario, tiempo,
+eventos). El bus de delante con peso aprendido se implementará cuando haya más semanas para fijar ese peso.
+
 ## Paradas de cada viaje (v0.17.0)
 
 Un trazado (`shape`) lo comparten viajes con paradas distintas. Hasta v0.16.0 se usaban las paradas de un solo
