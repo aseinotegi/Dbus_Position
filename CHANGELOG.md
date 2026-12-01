@@ -4,6 +4,22 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.14.0] · 1/12/2026 · Viajes que aún no han salido: retraso del viaje anterior del mismo coche
+- **Cadena de coches** deducida del `trip_id` de Dbus (no publica `block_id`): el mismo autobús hace el viaje
+  siguiente en el 98,6 % de los casos reales.
+- **Retraso heredado** para los viajes que salen en la próxima hora: `max(0, retraso del anterior − (colchón −
+  60 s))`. Error medio en sus paradas 1:35 frente a 1:52 del horario (0:50 frente a 1:47 a menos de 3 min).
+- Lo publican el **feed GTFS-RT**, la **parada del mapa** («lo hará el bus X») y las horas previstas del
+  **planificador**. Margen de confianza propio («viaje siguiente»), con 79,7 % de cobertura comprobada.
+- El **análisis diario** lo evalúa y calibra cada día, y avisa si la cadena deja de encajar.
+- Calidad: pruebas del feed del mapa con el esquema oficial, mínimo de pruebas en CI subido a 132.
+- Nueva orden `python -m operadores.dbus evaluar-viaje-anterior`.
+
+## [0.13.1] · 1/12/2026 · Industrialización (PR #1 y #4)
+- CI obligatoria y `main` protegida; usuarios de PostgreSQL por servicio sin superusuario; capturas guardadas en
+  disco hasta persistirlas, con cuarentena; validación de entradas de la API y del GTFS-RT; preparación de copias
+  externas cifradas. Detalle y pendientes en [docs/calidad/README.md](docs/calidad/README.md).
+
 ## [0.13.0] · 1/12/2026 · Feed GTFS-RT con nuestras previsiones (nuevo enfoque)
 - **Nuevo enfoque**: ser el motor de predicción de los buses, no otra app planificadora (ver el plan maestro). El
   planificador queda congelado.

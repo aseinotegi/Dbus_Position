@@ -8,6 +8,7 @@
   historico   Informe del histórico SQLite: tramos, puntualidad y acierto de las previsiones.
   evaluar     Mide las previsiones de llegada contra lo ocurrido (histórico PostgreSQL).
   evaluar-posicion  Compara cómo dibujar el bus entre dos GPS (quieto, continuo, por paradas…).
+  evaluar-viaje-anterior  Mide el retraso heredado del viaje anterior del mismo coche.
   analisis-diario   Cada día: evaluaciones, margen de confianza y evolución de las métricas.
 """
 
@@ -21,6 +22,7 @@ ORDENES = {
     'historico': 'operadores.dbus.backend.historico.informe',
     'evaluar': 'operadores.dbus.backend.prediccion.evaluacion',
     'evaluar-posicion': 'operadores.dbus.backend.prediccion.evaluacion_posicion',
+    'evaluar-viaje-anterior': 'operadores.dbus.backend.prediccion.viaje_anterior',
     'analisis-diario': 'operadores.dbus.backend.prediccion.analisis_diario',
 }
 

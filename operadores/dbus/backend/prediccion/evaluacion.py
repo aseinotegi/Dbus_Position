@@ -319,6 +319,20 @@ def filas_resumen(res):
     return salida
 
 
+def seccion_siguiente(siguiente):
+    """Viajes que aún no han salido: horario frente al retraso heredado del viaje anterior del mismo coche."""
+    h, a = siguiente.get('horario'), siguiente.get('anterior')
+    if not (h and a):
+        return ''
+    return '\n'.join(['', '## 6b. Viajes que aún no han salido', '',
+                      'Paradas del viaje siguiente de cada coche, previstas mientras el bus aún hace el anterior '
+                      f"({siguiente['pares']:_} pares de viajes).".replace('_', '.'), '',
+                      tabla(['Método', 'n', 'Error medio', '≤ 1 min', '≤ 2 min', 'Sesgo mediano'],
+                            [[nombre, f"{x['n']:_}".replace('_', '.'), mmss(x['mae_s']), pct(x['dentro_1min']),
+                              pct(x['dentro_2min']), mmss(x['sesgo_mediano_s'])]
+                             for nombre, x in (('Solo horario', h), ('Retraso del viaje anterior', a))]), ''])
+
+
 def seccion_margen(comprobacion, tabla):
     if not comprobacion or not comprobacion.get('llegadas'):
         return ''
@@ -359,6 +373,13 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     mostrar('Evaluando…')
     calibrador = margen.Calibrador()
     res = evaluar(gtfs, viajes, pasos, retrasos, modelos, lineas, calibrador)
+    from operadores.dbus.backend.prediccion import viaje_anterior as va      # importa este módulo: aquí, no arriba
+    mostrar('Evaluando los viajes que aún no han salido (retraso del viaje anterior del mismo coche)…')
+    res_sig = va.evaluar(gtfs, viajes, pasos, retrasos, va.Cadena(gtfs), vueltas=(va.VUELTA_MIN_S,),
+                         calibrador=calibrador)
+    siguiente = {'horario': res_sig.metricas('total', '', 'horario'),
+                 'anterior': res_sig.metricas('total', '', f'anterior_{va.VUELTA_MIN_S}'),
+                 'pares': res_sig.contadores['pares']}
 
     fechas = sorted({viajes[c]['fecha'] for c in pasos})
     contexto = {'desde': local(desde).strftime('%d/%m %H:%M'), 'hasta': local(hasta).strftime('%d/%m %H:%M'),
@@ -369,7 +390,7 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     prueba = fechas_cal[-2] if len(fechas_cal) >= 3 else (fechas_cal[-1] if len(fechas_cal) >= 2 else None)
     comprobacion = calibrador.comprobar(calibrador.calibrar(excluir=prueba), prueba) if prueba else None
     tabla = calibrador.calibrar()
-    texto = construir_informe(res, contexto) + seccion_margen(comprobacion, tabla)
+    texto = construir_informe(res, contexto) + seccion_siguiente(siguiente) + seccion_margen(comprobacion, tabla)
     carpeta = salida / f"evaluacion-{local(datetime.now(timezone.utc)):%Y%m%d-%H%M}"
     carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / 'evaluacion.md').write_text(texto, encoding='utf-8')
@@ -383,7 +404,8 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     if calibracion:
         margen.guardar(tabla, calibracion)
     (carpeta / 'evaluacion.json').write_text(json.dumps(
-        {'contexto': contexto, 'contadores': dict(res.contadores), 'resumen': resumen, 'margen': comprobacion},
+        {'contexto': contexto, 'contadores': dict(res.contadores), 'resumen': resumen, 'margen': comprobacion,
+         'siguiente': siguiente},
         ensure_ascii=False, indent=1), encoding='utf-8')
     if guardar_modelo and pasos:
         modelo = hist.modelo_desde_pasos(gtfs, viajes, pasos, dias=dias)
@@ -391,7 +413,7 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
         mostrar(f"Modelo de tramos guardado en {MODELO_TRAMOS}: {modelo['viajes']} viajes, {modelo['pasos']} pasos")
     metricas = {m: res.metricas('total', '', m) for m in METODOS}
     return {'carpeta': str(carpeta), 'texto': texto, 'fechas': fechas, 'comparadas': res.contadores['comparadas'],
-            'metodos': metricas, 'margen': comprobacion}
+            'metodos': metricas, 'margen': comprobacion, 'siguiente': siguiente}
 
 
 def main():

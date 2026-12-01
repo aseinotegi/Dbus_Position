@@ -69,8 +69,54 @@ pasar delante también a más distancia cuando tenga semanas de datos: ahí est�
 2. Para cada parada por delante: `llegada = programada + retraso_ahora`, y los minutos que faltan desde ahora.
 3. Se añade el margen de confianza ([03](03-margen-de-confianza.md)) → «4–7 min».
 4. Si el horario del viaje no encaja con su trazado (12 % de viajes), se usa D (tramos) como respaldo.
-5. Si el viaje aún no ha empezado (no hay GPS), se muestra la hora programada como «programado».
+5. Si el viaje aún no ha empezado, hereda el retraso del viaje anterior del mismo coche (método E, abajo) si
+   sale en la próxima hora; si no, se muestra la hora programada como «programado».
 6. Al lado se enseña «Dbus diría X min» cuando difiere en 1 minuto o más: la comparación visible.
+
+## E. Viajes que aún no han salido: retraso del viaje anterior del mismo coche (v0.14.0)
+
+Un viaje sin empezar no tiene GPS propio, pero el autobús que lo hará suele estar terminando el anterior. Si va
+tarde, el siguiente saldrá tarde salvo que la espera en cabecera lo absorba:
+
+```
+retraso_salida = max(0, retraso_del_anterior − (colchón − 60 s))
+llegada        = hora programada de la parada + retraso_salida
+```
+
+`colchón` es lo que el horario deja entre la llegada del anterior y la salida del siguiente; 60 s es la vuelta
+mínima en cabecera (elegida en la evaluación: 0, 60, 120, 180 y 300 s probados).
+
+**Qué viaje hace después cada coche.** El GTFS de Dbus no trae `block_id`, pero el `trip_id` lo codifica:
+`SSSS RRRR CCCC HHMM SS VV` = servicio, ruta, **coche**, hora, sentido y variante. Se encadenan los viajes
+consecutivos de un mismo servicio, ruta y coche que empiezan donde terminó el anterior, con ≤ 60 min de espera
+(31.924 pares). En los datos reales, **el mismo autobús hizo los dos viajes en el 98,6 %** de los casos (7.758 de
+7.869 pares). Si Dbus cambiara el formato del `trip_id`, la cadena quedaría vacía: el resumen diario lo avisa.
+
+**Resultados** (27/11–1/12, 1,56 millones de previsiones de paradas de viajes sin salir, ≤ 60 min):
+
+| Antelación | Solo horario | **Viaje anterior** |
+| --- | --- | --- |
+| 0–3 min | 1:47 | **0:50** |
+| 3–6 min | 1:44 | **0:52** |
+| 6–10 min | 1:39 | **1:00** |
+| 10–20 min | 1:42 | **1:15** |
+| 20–40 min | 1:51 | **1:36** |
+| 40–60 min | 2:08 | **2:01** |
+| **Total** | 1:52 (sesgo −0:33) | **1:35** (sesgo −0:11) |
+
+Gana todos los días (12–21 s de media) y sobre todo cuando el anterior va muy tarde: con ≥ 6 min de retraso, el
+horario falla 5:02 y el método 3:11. Dónde no ayuda o empeora:
+
+- **Algunas líneas recuperan más de lo que prevé la regla** (46, 31, 36, 37: sesgo positivo, previsión tardía).
+  Siguiente paso: vuelta mínima o recuperación aprendida por línea.
+- **Cuando el siguiente lo hace otro bus** (1,4 %) el error sube a ~4 min.
+- **Donde Dbus publica retraso para un viaje aún sin salir** (0,1 % de los casos, 1.594 previsiones) nuestra
+  previsión es peor que la suya: son casos raros (probablemente cambios de bus) que conviene estudiar.
+
+Su margen de confianza se calibra aparte (situación «viaje siguiente», más ancho que en ruta) y se comprobó en un
+día no usado para calibrar: **79,7 %** de cobertura (objetivo 80 %). Lo publica el feed GTFS-RT (sin vehículo,
+porque aún no lo hace ningún bus), lo muestra la parada del mapa («lo hará el bus X, que termina su viaje
+anterior») y lo usa el planificador. Solo un salto: el viaje posterior a ese aún no se prevé.
 
 ## Limitaciones honestas
 
