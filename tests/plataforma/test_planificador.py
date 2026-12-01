@@ -96,6 +96,32 @@ class TestRaptor(unittest.TestCase):
         self.assertEqual(res[0].vehiculos, 0)                   # 90 m: mejor andar
 
 
+class TestOrdenHumano(unittest.TestCase):
+    """Caso real comparado con Google Maps (1/12, Gros → Bentaberri a las 12:08)."""
+
+    def itinerario(self, salida, llegada, tramos):
+        from plataforma.planificador.raptor import Itinerario, Tramo
+        ts = [Tramo('viaje', 'a', 'b', salida, llegada, i_sube=0, i_baja=n) for n in tramos]
+        return Itinerario(salida, llegada, ts)
+
+    def test_directo_antes_que_dos_transbordos_por_4_minutos(self):
+        from plataforma.planificador.raptor import etiquetas, seleccionar
+        directo = self.itinerario(12 * H + 11 * 60, 12 * H + 36 * 60, [6])          # bus 33, 6 paradas
+        enrevesado = self.itinerario(12 * H + 10 * 60, 12 * H + 32 * 60, [2, 1, 1])  # 13 + 28 + topo 1 parada
+        res = seleccionar([enrevesado, directo], 3)
+        self.assertIs(res[0], directo)
+        self.assertNotIn(enrevesado, res)               # 2 transbordos para ganar 4 min: no se propone
+
+    def test_transbordo_que_si_compensa_y_etiquetas(self):
+        from plataforma.planificador.raptor import etiquetas, seleccionar
+        directo = self.itinerario(11 * H + 21 * 60, 11 * H + 47 * 60, [6])
+        rapido = self.itinerario(11 * H + 21 * 60, 11 * H + 38 * 60, [4, 3])        # 9 min antes con 1 transbordo
+        res = seleccionar([rapido, directo], 3)
+        self.assertEqual(len(res), 2)
+        self.assertEqual(etiquetas(res), ['la más rápida', 'la más directa'] if res[0] is rapido
+                         else ['la más directa', 'la más rápida'])
+
+
 class TestSinTramosAndandoDobles(unittest.TestCase):
     def test_solo_se_camina_desde_donde_uno_se_baja(self):
         # El bus 1 baja en B; de B se puede andar a B2 (tren) y de B2 a B3 (otro tren). Nunca B -> B2 -> B3 andando.

@@ -373,6 +373,11 @@ small.dbus { color: #7a8591; }
 .insignia.vivo { background: #e3f4d8; color: var(--verde-osc) !important; }
 .insignia.parcial { background: #fff4c2; color: #6b5200 !important; }
 .insignia.prog, .insignia.pie { background: #eceef0; color: var(--suave) !important; }
+.insignia.etiqueta { background: var(--amarillo); color: var(--tinta) !important; }
+.intermedias summary { cursor: pointer; font-size: .78rem; color: var(--suave); }
+.intermedias ul { list-style: none; margin: 4px 0 2px; padding: 0 0 0 8px; border-left: 2px solid var(--linea-sep); }
+.intermedias li { display: block; font-size: .78rem; color: var(--suave); }
+.intermedias li span { font-variant-numeric: tabular-nums; font-weight: 600; margin-right: 4px; }
 
 /* ================================================================== paradas y llegadas */
 .parada-card { border-top: 1px solid var(--linea-sep); padding: 10px 0; }

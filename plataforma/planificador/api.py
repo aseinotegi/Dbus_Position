@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException, Query
 from ..red_multimodal import paradas as paradas_mod
 from ..red_multimodal.red import hora as hhmm
 from ..tiempo_real.previsto import LOCAL
+from .raptor import etiquetas
 from .servicio import Servicio
 
 MODOS = {'bus': 'Bus', 'tren': 'Tren', 'metro': 'Metro', 'tranvía': 'Tranvía', 'funicular': 'Funicular'}
@@ -109,7 +110,9 @@ def itinerario_json(red, plan, it, origen, destino):
             pat = plan.patrones[t.patron]['datos']
             v = pat['viajes'][t.viaje]
             ids = pat['paradas'][t.i_sube:t.i_baja + 1]
-            base.update(modo=pat['modo'], modo_texto=MODOS.get(pat['modo'], pat['modo']), linea=pat['linea'],
+            base.update(intermedias=[{'nombre': red['paradas'][pid]['nombre'], 'hora': hhmm(v['llegadas'][i])}
+                                     for i, pid in enumerate(pat['paradas']) if t.i_sube < i < t.i_baja],
+                        modo=pat['modo'], modo_texto=MODOS.get(pat['modo'], pat['modo']), linea=pat['linea'],
                         color=color_linea(pat.get('color')),
                         operador=operador_texto(pat['operador']), destino_linea=pat['destino'],
                         paradas=t.i_baja - t.i_sube,
@@ -172,8 +175,8 @@ def crear_app(servicio=None):
                 'hasta': {'nombre': txt_d, 'lat': lat_d, 'lon': lon_d},
                 'tiempo_real': info_tr and {'instante_utc': info_tr['instante_utc'],
                                             'viajes': {operador_texto(o): n for o, n in info_tr['viajes'].items()}},
-                'itinerarios': [itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d))
-                                for it in res]}
+                'itinerarios': [dict(itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d)),
+                                     etiqueta=e) for it, e in zip(res, etiquetas(res))]}
 
     return app
 

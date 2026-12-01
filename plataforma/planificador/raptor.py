@@ -26,7 +26,10 @@ from ..red_multimodal.red import RODEO, VELOCIDAD_PIE, distancia_m
 RADIO_ACCESO_M = 800
 CAMBIO_MISMA_PARADA_S = 60
 MAX_RONDAS = 5                  # hasta 4 transbordos
-TRANSBORDO_VALE_S = 180         # un transbordo más solo compensa si se llega al menos 3 min antes
+# Coste «humano» para ordenar opciones (comparado con Google Maps el 1/12: la gente prefiere 4 min más a dos
+# transbordos): llegada + penalización por transbordo y por tramos de una sola parada.
+TRANSBORDO_VALE_S = 300         # un transbordo más solo compensa si se llega al menos 5 min antes
+TRAMO_CORTO_S = 180             # subirse a algo para una sola parada pesa como 3 min más
 # Qué alternativas merece la pena enseñar además de la más rápida
 ALTERNATIVA_MAX_RETRASO_S = 30 * 60     # no llegar más de 30 min después que la más rápida…
 ALTERNATIVA_MAX_FACTOR = 1.3            # …ni tardar más de 1,3 veces lo que ella (+5 min)
@@ -271,8 +274,9 @@ class Planificador:
         ordenadas = sorted(vistas.values(), key=lambda r: (r.llegada, r.transbordos))
         # Se descartan las dominadas: llegar más tarde, con más transbordos y saliendo antes
         def domina(o, r):
-            if o.transbordos < r.transbordos and o.llegada <= r.llegada + TRANSBORDO_VALE_S and o.salida >= r.salida - 300:
-                return True                  # ahorrar un par de minutos no justifica otro transbordo
+            extra = r.transbordos - o.transbordos
+            if extra > 0 and o.llegada <= r.llegada + TRANSBORDO_VALE_S * extra and o.salida >= r.salida - 300:
+                return True                  # ahorrar unos minutos no justifica otro transbordo
             return (o.llegada <= r.llegada and o.transbordos <= r.transbordos and o.salida >= r.salida and
                     (o.llegada < r.llegada or o.transbordos < r.transbordos or o.salida > r.salida))
         utiles = [r for r in ordenadas if not any(domina(o, r) for o in ordenadas)]
@@ -283,18 +287,25 @@ def primer_vehiculo(itinerario):
     return next(t for t in itinerario.tramos if t.tipo == 'viaje')
 
 
+def coste(it):
+    """Llegada + 5 min por transbordo + 3 min por tramo de una sola parada: el orden en que se proponen."""
+    cortos = sum(1 for t in it.tramos if t.tipo == 'viaje' and t.i_baja - t.i_sube <= 1)
+    return it.llegada + TRANSBORDO_VALE_S * it.transbordos + TRAMO_CORTO_S * cortos
+
+
 def seleccionar(itinerarios, n):
-    """La más rápida y, como alternativas, solo las que una persona razonable consideraría."""
+    """La de menor coste y, como alternativas, solo las que una persona razonable consideraría."""
     if not itinerarios:
         return []
-    mejor = min(itinerarios, key=lambda r: (r.llegada, r.transbordos, r.caminando_m))
+    mejor = min(itinerarios, key=lambda r: (coste(r), r.caminando_m))
     duracion = mejor.llegada - mejor.salida
     elegidas = [mejor]
-    for r in sorted(itinerarios, key=lambda r: (r.llegada, r.transbordos)):
+    for r in sorted(itinerarios, key=lambda r: (coste(r), r.llegada)):
         if r is mejor:
             continue
-        if r.transbordos > mejor.transbordos:
-            continue                                   # más transbordos y más tarde: nunca compensa
+        extra = r.transbordos - mejor.transbordos
+        if extra > 0 and r.llegada > mejor.llegada - TRANSBORDO_VALE_S * extra:
+            continue                                   # más transbordos sin llegar bastante antes: no compensa
         if r.llegada - mejor.llegada > ALTERNATIVA_MAX_RETRASO_S:
             continue
         if r.llegada - r.salida > ALTERNATIVA_MAX_FACTOR * duracion + 300:
@@ -304,7 +315,19 @@ def seleccionar(itinerarios, n):
         elegidas.append(r)
         if len(elegidas) == n:
             break
-    return sorted(elegidas, key=lambda r: (r.llegada, r.transbordos))
+    return sorted(elegidas, key=lambda r: (coste(r), r.llegada))
+
+
+def etiquetas(itinerarios):
+    """«la más directa» y «la más rápida» cuando no son la misma opción."""
+    if len(itinerarios) < 2:
+        return [None] * len(itinerarios)
+    rapida = min(range(len(itinerarios)), key=lambda i: (itinerarios[i].llegada, itinerarios[i].transbordos))
+    directa = min(range(len(itinerarios)), key=lambda i: (itinerarios[i].transbordos, itinerarios[i].llegada))
+    salida = [None] * len(itinerarios)
+    if rapida != directa:
+        salida[rapida], salida[directa] = 'la más rápida', 'la más directa'
+    return salida
 
 
 def firma(itinerario):

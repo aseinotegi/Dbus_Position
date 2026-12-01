@@ -109,12 +109,13 @@
     if (!d.itinerarios.length) { $p('#plan-resultados').innerHTML = '<p class="nota">No hay viajes en las próximas horas.</p>'; return; }
     $p('#plan-resultados').innerHTML = d.itinerarios.map((it, i) => `
       <article class="plan-it${i === plan.elegido ? ' elegido' : ''}" data-i="${i}" tabindex="0">
-        <header><b>${it.salida} → ${it.llegada}</b><span>${it.duracion_min} min · ${it.transbordos} transbordo${it.transbordos === 1 ? '' : 's'}</span>${insignia(it)}</header>
+        <header><b>${it.salida} → ${it.llegada}</b><span>${it.duracion_min} min · ${it.transbordos} transbordo${it.transbordos === 1 ? '' : 's'}</span>${insignia(it)}${it.etiqueta ? `<span class="insignia etiqueta">${esc(it.etiqueta)}</span>` : ''}</header>
         <ol>${it.tramos.map((t) => t.tipo === 'pie'
           ? `<li class="pie"><span class="hora">${t.salida}</span><span>🚶 Andando ${t.metros} m (${t.minutos} min) hasta ${esc(t.hasta.nombre)}</span></li>`
           : `<li class="vehiculo"><span class="hora">${t.salida}</span><span><span class="chip-linea" style="--c:${t.color || color(t.linea)}">${esc(t.linea)}</span>
               ${esc(t.modo_texto)} · ${esc(t.operador)} → ${esc(t.destino_linea)}<br>
-              <small>${esc(t.desde.etiqueta || t.desde.nombre)} → ${esc(t.hasta.etiqueta || t.hasta.nombre)}, llega ${t.llegada} (${t.paradas} parada${t.paradas === 1 ? '' : 's'})</small><br>
+              <small>${esc(t.desde.etiqueta || t.desde.nombre)} → ${esc(t.hasta.etiqueta || t.hasta.nombre)}, llega ${t.llegada}</small><br>
+              ${t.intermedias && t.intermedias.length ? `<details class="intermedias"><summary>${t.paradas} parada${t.paradas === 1 ? '' : 's'}</summary><ul>${t.intermedias.map((x) => `<li><span>${x.hora}</span> ${esc(x.nombre)}</li>`).join('')}</ul></details>` : `<small>${t.paradas} parada${t.paradas === 1 ? '' : 's'}</small><br>`}
               ${textoRetraso(t)}</span></li>`).join('')}</ol>
       </article>`).join('');
     $p('#plan-resultados').querySelectorAll('.plan-it').forEach((a) => {
