@@ -40,6 +40,11 @@ El siguiente gran paso de producto: **origen → destino con transbordos y horas
   Euskotren.
 - **Conexiones**: 8 estaciones de Renfe y 22 paradas de Euskotren a menos de 250 m de una parada de Dbus; unas 240
   paradas de Lurraldebus cerca de Dbus.
+- **Paso 1 hecho (1/12/2026)**: `python -m plataforma red-multimodal` une los GTFS de los 21 operadores en la red de
+  un día (`plataforma/red_multimodal/`). Para el 2/12: 2.546 paradas, 632 patrones, 8.264 viajes y 28.248
+  transbordos a pie (13.958 entre operadores); el 99,9 % de las paradas forma una única red conectada. Los viajes
+  se agrupan en patrones sin adelantamientos (lo que exige RAPTOR); los nocturnos de la víspera se incluyen; Renfe
+  y Euskotren se recortan a Gipuzkoa.
 - **Algoritmo**: RAPTOR (diseñado para transporte público; calcula viajes con transbordos sobre horarios) o
   Dijkstra dependiente del tiempo, alimentado con **horas previstas** (nuestro modelo para Dbus, tiempo real de los
   trenes) en lugar de solo las programadas.

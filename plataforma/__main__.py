@@ -6,6 +6,7 @@
   preparar-bd  Crea/actualiza los esquemas PostgreSQL.
   migrar       Importa el histórico SQLite a PostgreSQL, con copia y verificación.
   vigilar      Revisa la recogida y avisa al móvil si algo falla (panel en /panel de la API).
+  red-multimodal  Une los horarios de todos los operadores en una red con transbordos (planificador).
 
 Ayuda de cada orden: python -m plataforma <orden> --help
 Órdenes de un operador: python -m operadores.<operador> (p. ej. python -m operadores.dbus)
@@ -20,6 +21,7 @@ ORDENES = {
     'preparar-bd': 'plataforma.persistencia.postgres',
     'migrar': 'plataforma.persistencia.migracion',
     'vigilar': 'plataforma.vigilancia.vigilante',
+    'red-multimodal': 'plataforma.red_multimodal.orden',
 }
 
 

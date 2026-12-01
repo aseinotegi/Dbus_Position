@@ -32,6 +32,7 @@ que lo común (ingesta, persistencia, API) existe una sola vez en `plataforma/`.
 | `plataforma/persistencia/` | Esquema versionado (`esquema.sql`), transacciones y deduplicación, migración desde SQLite |
 | `plataforma/api/app.py` | Consultas de solo lectura, validación de filtros, límites y OpenAPI |
 | `plataforma/vigilancia/` | Estado de la recogida (`estado.py`), panel `/panel`, vigilante y avisos ntfy |
+| `plataforma/red_multimodal/` | Red de un día con todos los operadores (paradas, patrones sin adelantamientos, transbordos a pie): base del planificador |
 | `plataforma/red_de_transporte/` | GTFS estático genérico: horarios, calendario, recorridos y paradas |
 | `plataforma/despliegue/` | Compose de la plataforma, base de los recolectores (`recolector.yml`), copias (`copias/`) y scripts de Docker |
 
