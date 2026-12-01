@@ -1,8 +1,9 @@
 """Callejero de Gipuzkoa a partir de OpenStreetMap: calles, barrios, municipios y lugares de interés.
 
 El buscador de paradas solo conoce los nombres de las paradas. Para poder ir «a Benta Berri», «a la calle Easo 20»
-o «al Hospital Donostia» hace falta un callejero. Se construye una vez al mes con el extracto de Euskadi de
-Geofabrik (OpenStreetMap, licencia ODbL: © colaboradores de OpenStreetMap) y vive en la propia Raspberry: las
+o «al Hospital Donostia» hace falta un callejero. Se construye con el extracto de Euskadi de
+Geofabrik (OpenStreetMap, licencia ODbL: © colaboradores de OpenStreetMap), se rehace cada semana y vive en la
+Raspberry: las
 búsquedas de los usuarios no salen a ningún servicio externo.
 
   python -m plataforma callejero                 # descarga el extracto (si hay uno nuevo) y construye el callejero
@@ -25,7 +26,7 @@ from .red import ZONA_GIPUZKOA, distancia_m
 URL_EXTRACTO = 'https://download.geofabrik.de/europe/spain/pais-vasco-latest.osm.pbf'
 VERSION = 1
 AGRUPAR_CALLE_M = 700
-MAX_EDAD_DIAS = 30
+MAX_EDAD_DIAS = 7                   # OSM cambia a diario; se rehace cada semana (70 MB, ~4 min en la Raspberry)
 
 LUGARES = {  # place=… -> tipo
     'city': 'municipio', 'town': 'municipio', 'village': 'municipio',

@@ -4,6 +4,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, mediodía) · v0.11.0
+
+**Hecho**
+- Callejero de Gipuzkoa desde OpenStreetMap en la Raspberry (14.336 lugares, renovado cada semana); búsquedas sin
+  espacios y con número de portal. En vivo: Gros → «benta berri» con el Dbus 33 en hora prevista.
+- Tramos dibujados por la calle; Planifica revisado en el móvil.
+
+**Aprendido**
+- Los servidores públicos de Overpass están saturados y piden no automatizar: el extracto diario de Geofabrik es la
+  vía sólida.
+- El municipio por el núcleo más cercano falla (Martutene salía en Astigarraga): hacen falta los límites municipales.
+- Chrome sin pantalla no baja de ~500 px: para probar el móvil hay que usar `movil.html`.
+
+**Decisiones**
+- Callejero propio (OpenStreetMap) en vez de un servicio de pago: sin coste por búsqueda, sin enviar las búsquedas
+  de los usuarios fuera y sin restricciones de almacenamiento. Pendiente valorar el callejero oficial de Euskadi
+  con portales.
+
 ## 1/12/2026 (martes, tarde) · v0.10.0
 
 **Hecho**

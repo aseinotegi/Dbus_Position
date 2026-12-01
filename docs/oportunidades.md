@@ -2,7 +2,7 @@
 
 Revisión continua de lo que falta, falla o podría marcar la diferencia. Se actualiza en cada bloque de trabajo.
 **Impacto**: cuánto acerca al objetivo (horas previstas fiables para todo Gipuzkoa). **Esfuerzo**: orientativo.
-Última revisión: 1/12/2026 (v0.10.0).
+Última revisión: 1/12/2026 (v0.11.0).
 
 ## Prioridad ahora
 
@@ -10,8 +10,8 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia. Se act
 | --- | --- | --- | --- | --- |
 | 4 | **Viajes de Dbus que aún no han salido**: arrastrar el retraso del viaje anterior del mismo bus | Mucha gente coge el bus en cabecera o a los pocos minutos; hoy ahí solo hay horario | Alto | Medio |
 | 5 | **Medir el planificador**: con días reales, ¿cuántos transbordos propuestos se podían hacer de verdad? | Es una métrica del plan (≥ 90 %) y el mejor argumento de venta | Alto | Medio |
-| 17 | **Dibujar los tramos por la calle** (trazados del GTFS) en vez de rectas entre paradas | El itinerario en el mapa se entiende mucho mejor | Medio | Bajo |
-| 18 | **Planifica en el móvil**: revisar el diseño en pantalla estrecha y con el teclado abierto | La mayoría lo usará desde el móvil | Alto | Bajo |
+| 19 | **Portales**: llevar «Easo 20» al portal exacto (direcciones de OSM o el callejero oficial de Euskadi, si sus datos abiertos lo permiten) | Hoy lleva al centro de la calle | Medio | Medio |
+| 20 | **Probar Planifica con usuarios reales** en el móvil (teclado abierto, mi ubicación por HTTPS) | Es lo que decidirá si se entiende | Alto | Bajo |
 
 ## Siguiente
 
@@ -38,3 +38,4 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia. Se act
 
 - 1/12: paradas unificadas y buscador · alternativas del planificador · festivos · horas previstas en el planificador.
 - 1/12 (v0.10.0): red multimodal automática cada día · API del planificador · planificador en el mapa.
+- 1/12 (v0.11.0): callejero (calles, barrios, lugares de interés) · tramos por la calle · Planifica en el móvil.

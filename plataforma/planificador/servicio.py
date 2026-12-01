@@ -145,7 +145,7 @@ class Servicio:
             self.parar.wait(REFRESCO_S)
 
     def bucle_callejero(self):
-        """Callejero de OpenStreetMap: se carga si existe y se rehace una vez al mes (descarga ~70 MB)."""
+        """Callejero de OpenStreetMap: se carga si existe y se rehace cada semana (descarga ~70 MB)."""
         ruta = self.carpeta_callejero / 'callejero.json.gz'
         while not self.parar.is_set():
             try:

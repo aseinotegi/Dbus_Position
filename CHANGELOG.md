@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.11.0] · 1/12/2026 · Buscar cualquier sitio de Gipuzkoa
+- **Callejero propio desde OpenStreetMap** (extracto de Geofabrik, en la Raspberry, renovado cada semana): 6.734
+  calles, 5.596 municipios/barrios/lugares y 2.006 lugares de interés, con municipio por límites reales. Se busca
+  junto con paradas y estaciones: «benta berri», «Easo 20», «La Concha», «Garbera»…
+- **Tramos dibujados por la calle** con los trazados de las líneas.
+- **Planifica en el móvil** y sin versiones viejas del mapa en la caché del navegador.
+
 ## [0.10.0] · 1/12/2026 · Planificador como servicio y en el mapa
 - **Servicio `planificador`** (puerto 8004): construye solo la red de hoy y mañana (y la rehace si llega un horario
   nuevo), refresca las horas previstas cada 30 s y ofrece `/api/v1/lugares` y `/api/v1/planificar`.
