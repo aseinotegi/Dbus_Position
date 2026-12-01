@@ -183,6 +183,8 @@ class Motor:
         self.marcador = Marcador()
         self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
         self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
+        self.inicio_viaje = {}                # trip_id -> 'AAAAMMDD HH:MM:SS' (fecha y hora de salida del viaje)
+        self.feed_cache = (0.0, None)         # (instante, (timestamp, entidades)) del feed GTFS-RT
         self.margen = None                    # calibración del margen de confianza (la renueva el análisis diario)
         self.margen_firma = None
         self.margen_revisado = 0.0
@@ -233,6 +235,8 @@ class Motor:
         for r in regs:
             if r.get('viaje_id') and r.get('fecha'):
                 self.fecha_viaje[r['viaje_id']] = r['fecha']
+            if r.get('viaje_id') and r.get('inicio'):
+                self.inicio_viaje[r['viaje_id']] = r['inicio']
 
     def _paso_postgres(self):
         ahora = ahora_utc()
@@ -322,6 +326,52 @@ class Motor:
                                            'emitida': iso(reloj)})
 
     # ------------------------------------------------------------------ margen de confianza
+    # ------------------------------------------------------------------ feed GTFS-RT con nuestras previsiones
+    def feed_previsiones(self, max_edad_s=600):
+        """(timestamp, entidades) del feed TripUpdates con nuestra previsión: para cada bus con GPS reciente, la hora
+        prevista en cada parada que le queda = programada + retraso medido por GPS (regla de cabecera), con la
+        incertidumbre de nuestro margen calibrado (mitad del intervalo p10–p90, en segundos). Caché de 15 s."""
+        if time.monotonic() - self.feed_cache[0] < 15 and self.feed_cache[1]:
+            return self.feed_cache[1]
+        with self.lock:
+            reloj = self.reloj_actual()
+            tabla = self.tabla_margen()
+            entidades = []
+            for v in self.fusion.vehiculos.values():
+                trip = v.get('viaje_id')
+                if not trip or (reloj - v['gps']).total_seconds() > max_edad_s:
+                    continue
+                info = self.gtfs.viaje(trip) if self.gtfs.disponible else None
+                rec, metros, _r, _o = self.situar(v)
+                hor = self.horario(trip, rec) if info and rec and metros is not None else None
+                if not hor:
+                    continue
+                retraso = round(self.retraso_gps(v, rec, metros, hor))
+                situacion = 'en cabecera' if metros <= rec.paradas[0][1] + ev.CABECERA_M else 'en ruta'
+                actualizaciones = []
+                for idx, (sid, d) in enumerate(rec.paradas):
+                    if d <= metros:
+                        continue
+                    prevista = hor[idx] + timedelta(seconds=retraso)
+                    evento = {'time': int(prevista.timestamp()), 'delay': retraso}
+                    t = margen.tramo(max(0.0, (prevista - reloj).total_seconds() / 60))   # ya debería estar: el tramo más corto
+                    fila = margen.fila_para(tabla, v['linea'], situacion, t) if (tabla and t) else None
+                    if fila:
+                        evento['uncertainty'] = round((fila[2] - fila[0]) / 2)
+                    actualizaciones.append({'stop_id': sid, 'arrival': evento, 'departure': dict(evento)})
+                if not actualizaciones:
+                    continue
+                inicio = self.inicio_viaje.get(trip) or ''
+                entidades.append({'id': f"{trip}-{self.fecha_viaje.get(trip, '')}", 'trip_update': {
+                    'trip': {'trip_id': trip, 'route_id': info['ruta'], 'start_date': self.fecha_viaje.get(trip),
+                             'start_time': inicio[9:] if len(inicio) >= 17 else None},
+                    'vehicle': {'id': v['vehiculo_id'], 'label': v['vehiculo_id']},
+                    'timestamp': int(v['gps'].timestamp()), 'delay': retraso,
+                    'stop_time_update': actualizaciones}})
+            resultado = (int(reloj.timestamp()), entidades)
+        self.feed_cache = (time.monotonic(), resultado)
+        return resultado
+
     def tabla_margen(self):
         """Calibración vigente; se relee si el análisis diario la ha cambiado (comprobado cada minuto)."""
         if time.monotonic() - self.margen_revisado < 60:
@@ -1013,6 +1063,19 @@ def crear_manejador(motor):
                 return self._json(motor.datos(linea if linea in motor.lineas else None))
             if url.path == '/api/lineas':
                 return self._json(motor.geojson)
+            if url.path in ('/gtfs-rt/trip-updates.pb', '/gtfs-rt/trip-updates.json'):
+                from plataforma.tiempo_real.gtfs_rt_salida import feed_trip_updates
+                marca, entidades = motor.feed_previsiones()
+                if url.path.endswith('.json'):
+                    return self._json({'header': {'gtfs_realtime_version': '2.0', 'incrementality': 'FULL_DATASET',
+                                                  'timestamp': marca}, 'entity': entidades})
+                cuerpo = feed_trip_updates(marca, entidades)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/x-protobuf')
+                self.send_header('Content-Length', str(len(cuerpo)))
+                self.end_headers()
+                self.wfile.write(cuerpo)
+                return None
             if url.path == '/api/rutas':
                 return self._json(motor.catalogo)
             if url.path == '/api/recorrido':

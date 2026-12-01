@@ -28,7 +28,7 @@ class OrigenPostgres:
     def _registro(self, vehiculo, ruta, viaje, inicio, parada, gps, lat, lon):
         return {'linea': self.corto.get(ruta, ruta), 'vehiculo_id': vehiculo, 'viaje_id': viaje, 'sentido': None,
                 'parada_ref': parada, 'gps': gps, 'latitud': lat, 'longitud': lon,
-                'fecha': pg.fecha_servicio(inicio, gps)}
+                'fecha': pg.fecha_servicio(inicio, gps), 'inicio': inicio}
 
     def lotes(self, desde, hasta):
         """[(recepcion_utc, [registros])] recibidos en (desde, hasta], en orden. El filtro por hora GPS usa el índice."""

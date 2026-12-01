@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.13.0] · 1/12/2026 · Feed GTFS-RT con nuestras previsiones (nuevo enfoque)
+- **Nuevo enfoque**: ser el motor de predicción de los buses, no otra app planificadora (ver el plan maestro). El
+  planificador queda congelado.
+- **Feed GTFS-RT TripUpdates** con nuestra previsión (`/gtfs-rt/trip-updates.pb` y `.json` en el mapa de Dbus):
+  hora prevista en cada parada que le queda a cada bus, retraso en segundos e **incertidumbre** sacada del margen
+  calibrado. Codificador protobuf propio; validado con `gtfs-realtime-bindings`, la librería oficial de Google.
+
 ## [0.12.0] · 1/12/2026 · Opciones como las elegiría una persona
 - Comparado con Google Maps (Gros → Bentaberri): encontrábamos su misma opción pero enseñábamos antes una con dos
   transbordos que llegaba 4 min antes. Ahora se ordena por **coste humano** (llegada + 5 min por transbordo + 3 min

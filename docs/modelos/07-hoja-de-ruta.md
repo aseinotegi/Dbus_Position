@@ -31,7 +31,17 @@ Orden pensado para que cada paso se apoye en el anterior y en los datos que se v
   (validación cruzada por **semanas**). Con pocos datos sobreajusta: no antes de ~1 mes.
 - **Margen por franja** y margen para el modelo combinado.
 
-## Más allá de Dbus: red multimodal y planificador
+## Publicación: nuestras previsiones como feed estándar (1/12/2026, v0.13.0)
+
+El mapa de Dbus publica `/gtfs-rt/trip-updates.pb` (y `.json`): GTFS-Realtime TripUpdates, el formato que ya publica
+Dbus y que consumen Google Maps, Moveuskadi o cualquier app. Para cada bus con GPS de los últimos 10 min: la hora
+prevista en cada parada que le queda (programada + retraso medido por GPS, regla de cabecera), su retraso y la
+**incertidumbre** (`uncertainty`, en segundos: la mitad del intervalo p10–p90 del margen calibrado para esa
+antelación, situación y línea). Codificado sin dependencias en `plataforma/tiempo_real/gtfs_rt_salida.py` y
+validado con la librería oficial `gtfs-realtime-bindings`. Si Dbus lo adopta, sus canales —y Google Maps a través de
+ellos— mostrarían nuestras horas.
+
+## Más allá de Dbus: red multimodal y planificador (congelado)
 
 El siguiente gran paso de producto: **origen → destino con transbordos y horas reales**.
 

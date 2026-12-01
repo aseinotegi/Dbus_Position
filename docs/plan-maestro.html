@@ -107,10 +107,10 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: v
 
 <div class="envoltura">
   <header class="cabecera">
-    <span class="etiqueta">Plan maestro · actualizado el 1 de diciembre de 2026 · v0.10.0</span>
+    <span class="etiqueta">Plan maestro · actualizado el 1 de diciembre de 2026 · v0.13.0</span>
     <h1>Gipuzkoa en tiempo real</h1>
-    <p class="tesis">Que cualquier persona en Gipuzkoa sepa cuándo llega de verdad su bus o su tren, si llega al transbordo y cuánto puede fiarse de esa hora. Horas previstas con datos reales, no horarios programados.</p>
-    <p class="fecha">Plan de diciembre de 2026 a diciembre de 2027: lanzamiento en Gipuzkoa en julio de 2027 y extensión a todo Euskadi a final de año.</p>
+    <p class="tesis">Ser el motor que predice cuándo llega de verdad cada autobús de Gipuzkoa, y ponerlo donde la gente ya mira: la app del operador, Moveuskadi y Google Maps. No otra app de rutas: la hora correcta dentro de las que ya existen.</p>
+    <p class="fecha">Plan de diciembre de 2026 a diciembre de 2027. Nuestra previsión de Dbus falla 1:14 de media; la oficial, la que hoy llega a Google, 2:40. Ese hueco es el producto.</p>
     <div class="cifras" aria-label="Dónde estamos hoy">
       <div class="cifra"><span>Error medio de la llegada prevista (Dbus)</span><b>1:14</b><span class="compara">la previsión actual de Dbus: 2:40</span></div>
       <div class="cifra"><span>Llegadas acertadas a 2 minutos o menos</span><b>82 %</b><span class="compara">Dbus hoy: 54 %</span></div>
@@ -122,10 +122,13 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: v
   <section aria-labelledby="t-avance">
     <span class="etiqueta">Cómo vamos</span>
     <h2 id="t-avance">Avance por versiones</h2>
-    <p>El planificador con horas previstas estaba previsto para finales de enero y funciona desde el 1 de diciembre: en vivo, a las 11:03, sabía que el Cercanías C1 de Gros a Tolosa salía 1 minuto tarde y tenía hora prevista para 207 viajes de Dbus, Renfe y Euskotren. Lo que se libera se dedica a la API, al planificador en el mapa y a medir los transbordos con días reales.</p>
+    <p>El 1 de diciembre cambiamos de enfoque: competir con Google Maps como planificador no tiene sentido; mejorar la hora que Google y Dbus muestran, sí. Ese mismo día quedó publicado el feed GTFS-RT con nuestras previsiones y su incertidumbre, validado con la librería oficial de Google.</p>
     <div class="tabla-caja"><table>
       <thead><tr><th>Versión</th><th>Fecha</th><th>Qué cierra del plan</th></tr></thead>
       <tbody>
+        <tr><td class="num">v0.13.0</td><td class="num">1 dic 2026</td><td><b>Feed GTFS-RT con nuestras previsiones</b> · nuevo enfoque: motor de predicción, no otra app</td></tr>
+        <tr><td class="num">v0.12.0</td><td class="num">1 dic 2026</td><td>Planificador comparado con Google Maps: misma primera opción</td></tr>
+        <tr><td class="num">v0.11.0</td><td class="num">1 dic 2026</td><td>Callejero de Gipuzkoa · tramos por la calle</td></tr>
         <tr><td class="num">v0.10.0</td><td class="num">1 dic 2026</td><td>Red del día automática · API del planificador · <b>pestaña Planifica en el mapa</b> con horas previstas</td></tr>
         <tr><td class="num">v0.9.0</td><td class="num">1 dic 2026</td><td>Festivos deducidos del horario · <b>horas previstas en el planificador</b></td></tr>
         <tr><td class="num">v0.8.0</td><td class="num">1 dic 2026</td><td>Red de 21 operadores y planificador · paradas unificadas y buscador en euskera y castellano</td></tr>
@@ -157,62 +160,56 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: v
     <h2 id="t-fases">Las cinco líneas de trabajo</h2>
     <div class="fases">
       <article class="fase">
-        <h3>Datos y plataforma</h3>
-        <span class="periodo">nov. 2026 → nov. 2027</span>
+        <h3>Modelos de los buses</h3>
+        <span class="periodo">el núcleo · dic. 2026 → abr. 2027</span>
         <ul>
-          <li>Recogida continua de todos los operadores, copias verificadas cada día y vigilancia con avisos (ya en marcha).</li>
-          <li>Paradas unificadas: un nombre claro por parada, estaciones agrupadas, búsqueda en euskera y castellano.</li>
-          <li>Festivos y periodos especiales (Navidad, eventos) separados del comportamiento normal.</li>
-          <li>Servidor en la nube con la Raspberry como réplica, y copias fuera de casa.</li>
-          <li>Extensión a Bizkaia y Araba con los datos de Moveuskadi.</li>
-        </ul>
-        <p class="hecho-cuando"><b>Hecho cuando</b> el sistema funciona sin depender de un solo equipo y cualquier parada se encuentra por su nombre.</p>
-      </article>
-      <article class="fase">
-        <h3>Modelos de predicción</h3>
-        <span class="periodo">nov. 2026 → jun. 2027</span>
-        <ul>
-          <li>Ya en marcha: retraso medido por GPS, regla de cabecera, margen de confianza, posición en el mapa y evaluación diaria.</li>
-          <li>Modelo combinado con 2–3 semanas de datos: GPS para lo inmediato, tiempos de tramo para lo lejano.</li>
-          <li>Previsión de trenes: Renfe (posición cada 20 s) y Euskotren (previsión por estación), con su propio margen.</li>
-          <li>Tráfico en vivo con los buses de delante y pérdida gradual del retraso.</li>
+          <li>Ya en marcha: retraso medido por GPS, regla de cabecera, margen de confianza y evaluación diaria.</li>
+          <li>Retraso del viaje anterior del mismo bus, para los viajes que aún no han salido.</li>
+          <li>Modelo combinado y tráfico en vivo con lo que tardan los buses de delante.</li>
           <li>Aprendizaje automático con 3 meses de datos y detección de incidencias.</li>
         </ul>
-        <p class="hecho-cuando"><b>Hecho cuando</b> el error medio baja de 1 minuto y el margen se cumple el 80 % de las veces en todos los operadores con tiempo real.</p>
+        <p class="hecho-cuando"><b>Hecho cuando</b> el error medio baja de 1 minuto y el margen se cumple el 80 % de las veces.</p>
       </article>
       <article class="fase">
-        <h3>Planificador multimodal</h3>
-        <span class="periodo">dic. 2026 → may. 2027</span>
+        <h3>Publicación</h3>
+        <span class="periodo">dic. 2026 → jun. 2027</span>
         <ul>
-          <li>Ya en marcha: red de los 21 operadores y cálculo de rutas con RAPTOR.</li>
-          <li>Afinar alternativas, transbordos y tiempos a pie.</li>
-          <li><b>Horas previstas</b> en lugar de programadas: la diferencia frente a cualquier otro planificador.</li>
-          <li>Probabilidad de transbordo: «llegas al tren de las 08:12 con un 90 % de probabilidad».</li>
-          <li>Caminos a pie por calles reales y replanificación si se pierde un transbordo.</li>
+          <li>Ya en marcha: feed GTFS-RT con nuestras previsiones e incertidumbre, validado con la librería oficial de Google.</li>
+          <li>Calidad y vigilancia del feed las 24 horas.</li>
+          <li>API de llegadas por parada para pantallas y terceros.</li>
+          <li>Piloto con Dbus y, a través de Dbus, nuestras horas en Google Maps.</li>
         </ul>
-        <p class="hecho-cuando"><b>Hecho cuando</b> 9 de cada 10 transbordos que proponemos se pueden hacer de verdad.</p>
+        <p class="hecho-cuando"><b>Hecho cuando</b> la app de Dbus o Google Maps muestran nuestras horas.</p>
       </article>
       <article class="fase">
-        <h3>Producto</h3>
+        <h3>Producto para el usuario</h3>
         <span class="periodo">ene. → jul. 2027</span>
         <ul>
-          <li>API pública de tiempo real y planificador.</li>
-          <li>App web móvil: mapa de todos los operadores, paradas, llegadas con margen y planificador.</li>
-          <li>Accesibilidad y bilingüe euskera–castellano.</li>
-          <li>Beta cerrada con 100 personas que viajan a diario y avisos de «mi viaje».</li>
-          <li>Lanzamiento público en Gipuzkoa.</li>
+          <li>«¿Cuándo llega mi bus?» con margen, en el mapa, en la parada y en pantallas.</li>
+          <li>«¿Llego al transbordo?» con probabilidad: lo único del planificador que Google no ofrece.</li>
+          <li>El planificador queda congelado: funciona y sirve para demos.</li>
+          <li>Beta con 100 personas y lanzamiento.</li>
         </ul>
         <p class="hecho-cuando"><b>Hecho cuando</b> la gente de la beta lo usa a diario y confía en la hora que ve.</p>
       </article>
       <article class="fase">
-        <h3>Alianzas y difusión</h3>
-        <span class="periodo">dic. 2026 → dic. 2027</span>
+        <h3>Valor para los operadores</h3>
+        <span class="periodo">dic. 2026 → abr. 2027</span>
         <ul>
-          <li>Informe de resultados con 2–3 semanas de datos y presentación a Dbus.</li>
-          <li>Diputación de Gipuzkoa (Lurraldebus) y Gobierno Vasco (Moveuskadi): tiempo real de todos los buses.</li>
-          <li>Licencias de los datos abiertos y privacidad de los usuarios.</li>
-          <li>Acuerdo de datos con Dbus: GPS cada 15–30 s, ocupación y asignación de viajes a cada bus.</li>
-          <li>Medición de impacto y publicación del caso de éxito.</li>
+          <li>Informe para Dbus: nuestra previsión frente a la suya, por línea, hora y antelación.</li>
+          <li>Panel de puntualidad, tramos lentos, agrupamientos y salidas adelantadas.</li>
+          <li>Propuestas concretas de ajuste del horario.</li>
+        </ul>
+        <p class="hecho-cuando"><b>Hecho cuando</b> los operadores usan nuestros datos para decidir.</p>
+      </article>
+      <article class="fase">
+        <h3>Datos, plataforma y alianzas</h3>
+        <span class="periodo">nov. 2026 → dic. 2027</span>
+        <ul>
+          <li>Recogida continua de todos los operadores, copias verificadas y vigilancia con avisos.</li>
+          <li>Licencias de datos y privacidad; servidor en la nube con la Raspberry de réplica.</li>
+          <li>Diputación de Gipuzkoa y Gobierno Vasco: tiempo real de Lurraldebus y continuidad de los datos abiertos.</li>
+          <li>Extensión a Bizkaia y Araba.</li>
         </ul>
         <p class="hecho-cuando"><b>Hecho cuando</b> los operadores comparten mejores datos porque ven que mejoran su servicio.</p>
       </article>
@@ -233,14 +230,12 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: v
     <h2 id="t-camino">Camino crítico</h2>
     <p>Lo que no puede retrasarse sin retrasar el lanzamiento. Todo lo demás tiene margen.</p>
     <div class="camino">
-      <span class="paso">Acumular datos (3 semanas)</span><span class="flecha">→</span>
-      <span class="paso">Modelo combinado y trenes</span><span class="flecha">→</span>
-      <span class="paso">Horas previstas en el planificador</span><span class="flecha">→</span>
-      <span class="paso">App web móvil</span><span class="flecha">→</span>
-      <span class="paso">Beta con 100 personas</span><span class="flecha">→</span>
-      <span class="paso">Lanzamiento en Gipuzkoa</span>
+      <span class="paso">Retraso del viaje anterior y modelo combinado</span><span class="flecha">→</span>
+      <span class="paso">Informe y presentación a Dbus</span><span class="flecha">→</span>
+      <span class="paso">Piloto del feed con Dbus</span><span class="flecha">→</span>
+      <span class="paso">Nuestras horas en sus canales y en Google Maps</span>
     </div>
-    <p>En paralelo, sin bloquear el lanzamiento: el tiempo real de Lurraldebus y los datos de mayor frecuencia de Dbus. Si llegan, mejoran mucho el resultado; si no, el producto funciona con lo que ya hay y muestra el horario cuando no hay tiempo real.</p>
+    <p>En paralelo, sin bloquearlo: «¿cuándo llega mi bus?» y la beta, que demuestran el valor aunque la adopción por Dbus tarde.</p>
   </section>
 
   <section aria-labelledby="t-metricas">
@@ -268,6 +263,7 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: v
       <tbody>
         <tr><td>Lurraldebus y los urbanos no publican tiempo real</td><td><span class="pastilla alto">alto</span></td><td>Mostrar su horario marcado como «programado» y trabajar con la Diputación desde enero.</td></tr>
         <tr><td>Condiciones de uso de los datos abiertos o privacidad</td><td><span class="pastilla alto">alto</span></td><td>Revisión de licencias y RGPD antes de cualquier publicación (enero–febrero).</td></tr>
+        <tr><td>Dbus no adopta el feed</td><td><span class="pastilla alto">alto</span></td><td>Producto propio («¿cuándo llega mi bus?») y Moveuskadi como vía alternativa.</td></tr>
         <tr><td>Dbus lo percibe como competencia</td><td><span class="pastilla medio">medio</span></td><td>Planteamiento colaborativo: los modelos mejoran su propia app y el informe es suyo primero.</td></tr>
         <tr><td>La Raspberry es un punto único de fallo</td><td><span class="pastilla medio">medio</span></td><td>Servidor en la nube con la Raspberry como réplica y copias fuera de casa (febrero–marzo).</td></tr>
         <tr><td>Navidad y festivos distorsionan los modelos</td><td><span class="pastilla medio">medio</span></td><td>Calendario de días especiales y evaluación separada.</td></tr>
@@ -303,58 +299,49 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: v
   const fmt = (f) => new Date(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
 
   const PLAN = [
-    { grupo: 'Datos y plataforma', tareas: [
-      ['Recogida continua, copias y vigilancia', '2026-11-26', '2027-12-31', 'curso'],
-      ['Paradas unificadas y búsqueda por nombre', '2026-12-01', '2026-12-02', 'hecho'],
-      ['Festivos y periodos especiales', '2026-12-01', '2026-12-02', 'hecho'],
-      ['Servidor en la nube y copias externas', '2027-02-01', '2027-03-15', 'pend'],
-      ['Extensión a Bizkaia y Araba', '2027-09-01', '2027-11-30', 'pend'],
-    ]},
-    { grupo: 'Modelos de predicción', tareas: [
+    { grupo: 'Modelos de los buses (núcleo)', tareas: [
       ['Llegada por GPS, margen, posición y evaluación diaria', '2026-11-27', '2026-12-01', 'hecho'],
+      ['Retraso del viaje anterior del mismo bus', '2026-12-02', '2026-12-12', 'pend'],
       ['Modelo combinado con 2–3 semanas de datos', '2026-12-14', '2027-01-08', 'pend'],
-      ['Previsión de trenes: Renfe y Euskotren', '2026-12-14', '2027-01-22', 'pend'],
-      ['Pérdida gradual del retraso', '2027-01-11', '2027-01-29', 'pend'],
-      ['Tráfico en vivo con los buses de delante', '2027-01-25', '2027-03-05', 'pend'],
+      ['Tráfico en vivo con los buses de delante', '2027-01-11', '2027-02-19', 'pend'],
       ['Aprendizaje automático (3 meses de datos)', '2027-03-01', '2027-04-16', 'pend'],
       ['Detección de incidencias', '2027-03-15', '2027-04-30', 'pend'],
-      ['Lurraldebus en tiempo real', '2027-04-01', '2027-06-15', 'terceros'],
     ]},
-    { grupo: 'Planificador multimodal', tareas: [
-      ['Red de 21 operadores y rutas con RAPTOR', '2026-11-30', '2026-12-01', 'hecho'],
-      ['Afinar alternativas, transbordos y caminata', '2026-12-01', '2026-12-30', 'curso'],
-      ['Horas previstas en el planificador (v1)', '2026-12-01', '2026-12-02', 'hecho'],
-      ['Red diaria automática y API del planificador', '2026-12-01', '2026-12-02', 'hecho'],
-      ['Planificador en el mapa (v1)', '2026-12-01', '2026-12-02', 'hecho'],
-      ['Medir transbordos con días reales', '2026-12-21', '2027-01-15', 'pend'],
-      ['Probabilidad de llegar al transbordo', '2027-02-01', '2027-02-26', 'pend'],
-      ['Caminos a pie por calles reales', '2027-03-01', '2027-03-26', 'pend'],
-      ['Replanificación si se pierde un transbordo', '2027-04-05', '2027-05-07', 'pend'],
+    { grupo: 'Publicación', tareas: [
+      ['Feed GTFS-RT con nuestras previsiones', '2026-12-01', '2026-12-02', 'hecho'],
+      ['Calidad y vigilancia del feed', '2026-12-02', '2026-12-12', 'pend'],
+      ['API de llegadas por parada', '2026-12-09', '2026-12-23', 'pend'],
+      ['Piloto del feed con Dbus', '2027-02-01', '2027-04-30', 'terceros'],
+      ['Nuestras horas en Google Maps vía Dbus', '2027-04-01', '2027-06-30', 'terceros'],
     ]},
-    { grupo: 'Producto', tareas: [
-      ['Mapa Dbus en vivo y simulación', '2026-11-29', '2026-12-01', 'hecho'],
-      ['API pública de tiempo real y planificador', '2027-01-11', '2027-02-12', 'pend'],
-      ['App web móvil multimodal', '2027-02-01', '2027-04-09', 'pend'],
-      ['Accesibilidad, euskera y castellano', '2027-03-15', '2027-04-23', 'pend'],
+    { grupo: 'Producto para el usuario', tareas: [
+      ['Mapa en vivo, simulación y planificador (congelado)', '2026-11-29', '2026-12-01', 'hecho'],
+      ['«¿Cuándo llega mi bus?» en parada, móvil y pantalla', '2027-01-11', '2027-02-26', 'pend'],
+      ['Probabilidad de llegar al transbordo', '2027-03-01', '2027-03-26', 'pend'],
       ['Beta cerrada con 100 personas', '2027-04-26', '2027-06-04', 'pend'],
-      ['«Mi viaje»: avisos de retraso y transbordo', '2027-05-03', '2027-06-11', 'pend'],
       ['Lanzamiento público en Gipuzkoa', '2027-06-21', '2027-07-09', 'pend'],
     ]},
-    { grupo: 'Alianzas y difusión', tareas: [
+    { grupo: 'Valor para los operadores', tareas: [
       ['Informe de resultados para Dbus', '2026-12-14', '2027-01-08', 'pend'],
+      ['Panel de puntualidad y tramos lentos', '2027-01-18', '2027-03-15', 'pend'],
+      ['Propuestas de ajuste del horario', '2027-03-15', '2027-04-30', 'pend'],
+    ]},
+    { grupo: 'Datos, plataforma y alianzas', tareas: [
+      ['Recogida continua, copias y vigilancia', '2026-11-26', '2027-12-31', 'curso'],
       ['Licencias de datos y privacidad', '2027-01-04', '2027-02-12', 'pend'],
+      ['Servidor en la nube y copias externas', '2027-02-01', '2027-03-15', 'pend'],
       ['Diputación y Gobierno Vasco: tiempo real', '2027-01-18', '2027-03-31', 'terceros'],
-      ['Acuerdo de datos con Dbus', '2027-02-01', '2027-05-28', 'terceros'],
+      ['Extensión a Bizkaia y Araba', '2027-09-01', '2027-11-30', 'pend'],
       ['Medición de impacto y caso de éxito', '2027-07-12', '2027-12-17', 'pend'],
     ]},
   ];
   const HITOS = [
-    ['2026-12-01', 'Base lista', 'Recogida, modelo propio, margen, mapa, simulación y planificador funcionando', true],
+    ['2026-12-01', 'Feed GTFS-RT publicado', 'Nuestras previsiones en el formato que ya consumen Google Maps y Moveuskadi', true],
     ['2026-12-21', '3 semanas de datos', 'Varios laborables y fines de semana: modelo fiable y evaluable', false],
-    ['2027-01-15', 'Presentación a Dbus', 'Nuestra previsión frente a la suya, con datos de semanas', false],
-    ['2026-12-01', 'Planificador con horas previstas', 'Transbordos calculados con la realidad, no con el horario (previsto el 26/2: adelantado)', true],
-    ['2027-04-26', 'Beta con usuarios', 'Uso diario por personas reales y confianza en la hora', false],
-    ['2027-07-01', 'Lanzamiento en Gipuzkoa', 'Toda la provincia con horas previstas donde hay tiempo real', false],
+    ['2027-01-15', 'Presentación a Dbus', 'Nuestra previsión frente a la suya, con datos de semanas, y el feed listo para probar', false],
+    ['2027-03-31', 'Dbus prueba nuestro feed', 'Piloto en sus canales', false],
+    ['2027-04-26', 'Beta con usuarios', '«¿Cuándo llega mi bus?» en uso diario por personas reales', false],
+    ['2027-07-01', 'Lanzamiento en Gipuzkoa', 'Nuestras horas en los canales que la gente ya usa', false],
     ['2027-12-17', 'Caso de éxito', 'Impacto medido y extensión a Euskadi', false],
   ];
 

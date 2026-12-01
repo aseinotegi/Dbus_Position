@@ -4,6 +4,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, tarde) · v0.13.0 · Cambio de enfoque
+
+**Decisión**: no competir con Google Maps como planificador. Lo que nos diferencia es la hora real de los buses
+(1:14 frente a 2:40 de Dbus); si Google muestra tiempo real de Dbus, muestra la previsión de Dbus. El producto pasa a
+ser el **motor de predicción**: feed GTFS-RT, mejor modelo de buses, información para operadores y «¿cuándo llega mi
+bus?». El planificador se congela.
+
+**Hecho**
+- Feed GTFS-RT TripUpdates con nuestras previsiones e incertidumbre (mitad del intervalo p10–p90 del margen).
+  En la simulación: 60 viajes, 852 paradas previstas, 728 con incertidumbre. La librería oficial de Google lo lee
+  sin errores, incluidos los retrasos negativos (codificación de 10 bytes).
+- Plan maestro, Gantt y oportunidades reorganizados con el nuevo enfoque.
+
+**Siguiente**: retraso del viaje anterior del mismo bus (que el feed cubra también los viajes aún sin salir) y
+calidad/vigilancia del feed.
+
 ## 1/12/2026 (martes, mediodía) · v0.12.0
 
 **Comparación con Google Maps** (Gros → Bentaberri, misma ubicación): nuestro algoritmo encontraba su misma opción
