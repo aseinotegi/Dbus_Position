@@ -8,7 +8,7 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| 1 | **Error en cabecera** (1:17, el mayor que queda): distinguir bus que espera de bus que ya sale, espera por franja horaria y llevar la espera aprendida al planificador | Es donde más falla la previsión | Alto | Medio |
+| 1 | **Pedir a Dbus el GPS cada 15–30 s** (hoy ~2 min y llega con 1:45 de retraso) | Es la palanca grande: el error que queda es tráfico que aún no se ve (ver docs/modelos/02) | Alto | Bajo (depende de Dbus) |
 | 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed | Es lo que hará Google al recibirlo | Alto | Bajo |
 | 3 | **Evaluar el feed tal cual se publica** (sus horas frente al paso real), no solo el método | Es la cifra que irá al informe y al contrato con Dbus | Alto | Bajo |
 | 4 | **Informe de resultados para Dbus** con 2–3 semanas de datos | Abre la puerta al piloto del feed | Alto | Medio |
@@ -18,7 +18,7 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| 6 | **Tráfico en vivo** con lo que tardan los buses de delante en los mismos tramos | La mayor mejora esperable en hora punta e incidencias | Alto | Medio |
+| 6 | **Tráfico en vivo** con lo que tardan los buses de delante: medido el 1/12, solo ≈ 2 % (correlación 0,19); retomarlo con peso aprendido cuando haya más semanas | Mejora pequeña pero consistente | Medio | Medio |
 | 7 | **Modelo combinado** (GPS cerca, tramos lejos) cuando haya 2–3 semanas | Mejora a más de 10–15 min, donde aún fallamos | Alto | Medio |
 | 8 | **Panel para operadores**: puntualidad, tramos lentos, agrupamientos, salidas adelantadas | Valor que Google no da; argumento para la Diputación | Alto | Medio |
 | 9 | **Acceso estable sin túnel SSH** (Tailscale o Cloudflare Tunnel) | Necesario para la demo y para que Dbus pruebe el feed. Requiere tu decisión | Alto | Bajo |

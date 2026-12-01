@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, noche) · Diagnóstico del error en cabecera
+
+**Despliegue de v0.19.0** con `gh` (PR #9): CI, fusión, etiqueta y despliegue sin pasos manuales.
+
+**Diagnóstico**: la salida de cabecera se acierta bien (34 s); el 1:19 en cabecera es el trayecto por delante.
+Medidas cuatro ideas (deriva por minuto, regresión a la media, extra del bus retrasado en cabecera y bus de
+delante): ninguna mejora más de un 2 %. El retraso se mantiene; lo que queda es tráfico aún no visible. Todo en
+docs/modelos/02.
+
+**Decisión propuesta**: no meter complejidad por mejoras de < 2 %; pedir a Dbus GPS más frecuente (la palanca
+grande) y retomar el bus de delante con más semanas de datos.
+
 ## 1/12/2026 (martes, noche) · v0.19.0 · Bus parado en cabecera
 
 **Despliegue de v0.18.0**: 540 paradas en el mapa (línea 8 con Zarategi 8 y Gaztelu), feed al 100 %.
