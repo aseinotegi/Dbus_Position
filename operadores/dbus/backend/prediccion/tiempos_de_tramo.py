@@ -23,8 +23,9 @@ MIN_MUESTRAS_TOTAL = 5
 
 
 def tipo_dia(t_local):
-    """'L' laborable, 'S' sábado, 'D' domingo. (Los festivos se tratarán como domingo cuando se añadan.)"""
-    return 'S' if t_local.weekday() == 5 else 'D' if t_local.weekday() == 6 else 'L'
+    """'L' laborable, 'S' sábado o servicio reducido, 'D' domingo o festivo (ver ``calendario``)."""
+    from plataforma.red_de_transporte.calendario import tipo_dia as segun_calendario
+    return segun_calendario(t_local)
 
 
 def clave_franja(t_local):

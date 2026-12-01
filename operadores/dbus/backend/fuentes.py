@@ -20,6 +20,13 @@ URL_TRIP_UPDATES = BASE + 'gtfsrt_dbus_trip_updates.pb'
 
 
 def cargar_gtfs(carpeta, **opciones):
-    """GTFS estático de Dbus con la caché del mapa (gtfs_dbus.zip)."""
+    """GTFS estático de Dbus con la caché del mapa (gtfs_dbus.zip).
+
+    Registra además el calendario de tipos de día deducido de su horario (festivos = servicio de domingo), que
+    usan los modelos de tramos y las evaluaciones."""
+    from plataforma.red_de_transporte import calendario
     from plataforma.red_de_transporte.gtfs_estatico import GtfsEstatico
-    return GtfsEstatico.cargar(carpeta, url=URL_GTFS_ESTATICO, nombre='gtfs_dbus.zip', **opciones)
+    gtfs = GtfsEstatico.cargar(carpeta, url=URL_GTFS_ESTATICO, nombre='gtfs_dbus.zip', **opciones)
+    if gtfs.disponible:
+        calendario.establecer(calendario.Calendario.desde_gtfs(gtfs))
+    return gtfs

@@ -1,0 +1,122 @@
+"""Red con horas previstas: aplica el tiempo real de cada operador a la red del día para el planificador.
+
+Cada operador que tiene tiempo real aporta ``operadores/<operador>/backend/tiempo_real.py`` con:
+
+- ``CARPETAS``: las carpetas de la red multimodal a las que se aplica (p. ej. Renfe: Cercanías y Media Distancia);
+- ``previsiones(con, ahora) -> {trip_id: previsión}``, donde una previsión es
+  ``{'retraso_s': s, 'paradas': {stop_id: (llegada_utc, salida_utc)}, 'origen': texto, 'edad_s': s}``.
+  Si una parada tiene hora prevista se usa esa; si no, la programada + ``retraso_s``.
+
+La plataforma no sabe cómo predice cada operador (Dbus usa nuestro modelo; Renfe y Euskotren, lo que publican):
+solo aplica el resultado. Los viajes sin previsión se quedan con la hora programada y así se indica.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from importlib import import_module
+
+import operadores
+from ..red_multimodal.red import sin_adelantamientos
+
+try:
+    from zoneinfo import ZoneInfo
+    LOCAL = ZoneInfo('Europe/Madrid')
+except Exception:  # pragma: no cover
+    LOCAL = timezone.utc
+
+
+FEED_VIVO = timedelta(minutes=10)        # el operador tiene que seguir publicando para dar por buena su previsión
+TERMINADO = timedelta(minutes=5)         # un viaje cuya última hora prevista ya pasó ha terminado
+
+
+def feed_vivo(con, esquema, ahora, feed='previsiones'):
+    """¿Hubo una consulta correcta de ese feed en los últimos FEED_VIVO? (los cambios se guardan solo si cambian)."""
+    from psycopg import sql
+    ultima = con.execute(sql.SQL('''SELECT max(recepcion_utc) FROM {}.consultas
+        WHERE feed = %s AND estado = 'ok' AND recepcion_utc <= %s AND recepcion_utc > %s''').format(
+        sql.Identifier(esquema)), (feed, ahora, ahora - FEED_VIVO)).fetchone()[0]
+    return ultima is not None
+
+
+def proveedores():
+    """[(carpetas, módulo)] de los operadores con ``backend/tiempo_real.py``."""
+    salida = []
+    for nombre in operadores.NOMBRES:
+        try:
+            modulo = import_module(f'operadores.{nombre}.backend.tiempo_real')
+        except ModuleNotFoundError:
+            continue
+        salida.append((tuple(modulo.CARPETAS), modulo))
+    return salida
+
+
+def recoger(con, ahora, avisar=lambda t: None):
+    """{carpeta: {trip_id: previsión}} de todos los operadores con tiempo real, en el instante ``ahora`` (UTC)."""
+    por_carpeta = {}
+    for carpetas, modulo in proveedores():
+        try:
+            prev = modulo.previsiones(con, ahora)
+        except Exception as exc:   # noqa: BLE001 - un operador caído no debe tumbar el planificador
+            avisar(f'Tiempo real de {modulo.__name__}: {type(exc).__name__}: {exc}')
+            con.rollback() if hasattr(con, 'rollback') else None
+            continue
+        for c in carpetas:
+            por_carpeta[c] = prev
+    return por_carpeta
+
+
+def medianoche_utc(fecha_iso):
+    d = datetime.strptime(fecha_iso, '%Y-%m-%d')
+    return d.replace(tzinfo=LOCAL).astimezone(timezone.utc)
+
+
+def aplicar(red, previsiones, ahora):
+    """Copia de la red con las horas previstas. Los viajes cambiados conservan las programadas en
+    ``llegadas_prog``/``salidas_prog`` y llevan ``tiempo_real`` (origen del dato) y ``retraso_s``."""
+    base = medianoche_utc(red['fecha'])
+
+    def relativo(t):
+        return round((t - base).total_seconds())
+
+    patrones, aplicados = [], Counter()
+    for pat in red['patrones']:
+        prevs = previsiones.get(pat['operador'])
+        if not prevs:
+            patrones.append(pat)
+            continue
+        viajes, cambiado = [], False
+        for v in pat['viajes']:
+            p = prevs.get(v['id'].split('@')[0])
+            if not p:
+                viajes.append(v)
+                continue
+            llegadas, salidas = list(v['llegadas']), list(v['salidas'])
+            retraso = p.get('retraso_s') or 0
+            por_parada = p.get('paradas') or {}
+            for i, pid in enumerate(pat['paradas']):
+                sid = pid.split(':', 1)[1]
+                if sid in por_parada:
+                    a, d = por_parada[sid]
+                    llegadas[i], salidas[i] = relativo(a), relativo(d or a)
+                else:
+                    llegadas[i] += retraso
+                    salidas[i] += retraso
+            for i in range(len(llegadas)):                # un viaje no puede ir hacia atrás en el tiempo
+                if i:
+                    llegadas[i] = max(llegadas[i], salidas[i - 1])
+                salidas[i] = max(salidas[i], llegadas[i])
+            viajes.append(dict(v, llegadas=llegadas, salidas=salidas, llegadas_prog=v['llegadas'],
+                               salidas_prog=v['salidas'], tiempo_real=p.get('origen', 'tiempo real'),
+                               retraso_s=retraso, edad_s=p.get('edad_s')))
+            cambiado = True
+            aplicados[pat['operador']] += 1
+        if not cambiado:
+            patrones.append(pat)
+            continue
+        for k, grupo in enumerate(sin_adelantamientos(viajes)):     # un retraso puede hacer que uno adelante a otro
+            patrones.append(dict(pat, id=pat['id'] if not k else f"{pat['id']}~{k}", viajes=grupo))
+    return dict(red, patrones=patrones,
+                tiempo_real={'instante_utc': ahora.isoformat(timespec='seconds'), 'viajes': dict(aplicados),
+                             'operadores_con_datos': sorted(c for c, p in previsiones.items() if p)})
