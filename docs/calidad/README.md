@@ -64,6 +64,23 @@ Los IDs abiertos se revisan en cada cambio relacionado; no se cierran por antig�
 Las instrucciones de pruebas, permisos, recuperación y futura activación del respaldo externo están en
 [operación de los controles](operacion.md).
 
+## Verificación de la primera implementación
+
+El 01/12/2026 se ejecutaron 115 pruebas en Linux con Python 3.12 y PostgreSQL 17 desechable, sin
+omisiones. Incluyen recuperación de capturas distintas tras fallo y reinicio, repetición sin duplicar
+posiciones, aislamiento entre roles y rechazo de escrituras desde el lector. Cobertura local:
+52,29 % de líneas y 47,09 % de ramas. Ruff y pip-audit correctos; no hay hallazgos altos de Bandit,
+pero sus avisos medios siguen pendientes de revisión. Gitleaks no encontró secretos en los 29 commits
+del historial inicial inspeccionado.
+
+Se verificaron copia/restauración PostgreSQL con el rol de copia no superusuario y copia/restauración
+cifrada restic en un repositorio **local desechable**, incluyendo el fallo sin destino. Esto último
+valida la automatización y no activa ni acredita una copia fuera de la Raspberry.
+
+La evidencia de ejecución en GitHub queda vinculada al [PR de industrialización](https://github.com/aseinotegi/Dbus_Position/pull/1)
+y sus checks. La configuración que debe aplicarse a main está versionada en
+[proteccion-main.json](../../.github/proteccion-main.json); añadir ese fichero no activa por sí solo la regla.
+
 ## Criterio de aceptación de cambios
 
 1. Tests unitarios e integración reales, sin omisiones en CI; regresión para cada defecto corregido.

@@ -22,7 +22,7 @@ jobs:
           POSTGRES_DB: test_transporte
         ports: ['5432:5432']
         options: >-
-          --health-cmd 'pg_isready -U transporte -d test_transporte'
+          --health-cmd "pg_isready -U transporte -d test_transporte"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql://transporte:pruebas-ci@localhost:5432/test_transporte
