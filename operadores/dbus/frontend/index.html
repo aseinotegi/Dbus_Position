@@ -54,6 +54,30 @@
         <div class="pestanas-hoja" role="tablist">
           <button role="tab" id="tab-buses" aria-selected="true" data-tab="buses">Buses</button>
           <button role="tab" id="tab-cerca" aria-selected="false" data-tab="cerca">Paradas cerca de ti</button>
+          <button role="tab" id="tab-planifica" aria-selected="false" data-tab="planifica">Planifica</button>
+        </div>
+        <div id="panel-planifica" hidden>
+          <form id="form-plan" class="plan-form" autocomplete="off">
+            <div class="campo">
+              <label for="plan-desde">Desde</label>
+              <input id="plan-desde" type="search" placeholder="Parada, estación o municipio">
+              <button type="button" class="boton-mini" id="plan-aqui" aria-label="Usar mi ubicación" title="Usar mi ubicación">📍</button>
+              <ul class="sugerencias" id="sug-desde" hidden></ul>
+            </div>
+            <div class="campo">
+              <label for="plan-hasta">Hasta</label>
+              <input id="plan-hasta" type="search" placeholder="Parada, estación o municipio">
+              <button type="button" class="boton-mini" id="plan-invertir" aria-label="Intercambiar origen y destino" title="Intercambiar">⇅</button>
+              <ul class="sugerencias" id="sug-hasta" hidden></ul>
+            </div>
+            <div class="campo fila-hora">
+              <label for="plan-hora">Salida</label>
+              <input id="plan-hora" type="time">
+              <button type="submit" class="boton-verde">Buscar viaje</button>
+            </div>
+          </form>
+          <p class="nota" id="plan-nota">Bus, tren y topo de toda Gipuzkoa. Donde hay tiempo real (Dbus, Renfe, Euskotren) verás la hora prevista, no la programada.</p>
+          <div id="plan-resultados"></div>
         </div>
         <div id="panel-cerca" hidden>
           <div class="cerca-acciones">
@@ -104,5 +128,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="app.js"></script>
+<script src="planifica.js"></script>
 </body>
 </html>

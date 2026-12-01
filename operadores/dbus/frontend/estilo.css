@@ -332,6 +332,37 @@ small.dbus { color: #7a8591; }
 .boton-borde[aria-pressed="true"] { background: var(--amarillo); }
 .nota { font-size: .78rem; color: var(--suave); margin: 8px 0; }
 
+/* ================================================================== planificador */
+.plan-form { display: flex; flex-direction: column; gap: 8px; }
+.plan-form .campo { position: relative; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 6px; }
+.plan-form label { font-size: .78rem; font-weight: 700; color: var(--suave); }
+.plan-form input { min-width: 0; font: inherit; padding: 9px 10px; border: 2px solid var(--linea-sep); border-radius: 10px; background: var(--papel); color: var(--tinta); }
+.plan-form input:focus { outline: none; border-color: var(--verde); }
+.plan-form .fila-hora input { max-width: 120px; }
+.boton-mini { border: 2px solid var(--linea-sep); background: var(--papel); border-radius: 10px; width: 40px; height: 40px; cursor: pointer; }
+.sugerencias { position: absolute; top: 100%; left: 58px; right: 0; z-index: 30; list-style: none; margin: 2px 0 0; padding: 4px;
+  background: var(--papel); border: 1px solid var(--linea-sep); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); max-height: 260px; overflow-y: auto; }
+.sugerencias button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.sugerencias button:hover, .sugerencias button:focus { background: var(--amarillo); }
+.sugerencias small { display: block; color: var(--suave); font-size: .74rem; }
+.sugerencias .vacio { padding: 8px; color: var(--suave); font-size: .85rem; }
+.plan-it { border: 2px solid var(--linea-sep); border-radius: 12px; padding: 10px 12px; margin: 10px 0; cursor: pointer; }
+.plan-it.elegido { border-color: var(--verde); box-shadow: 0 0 0 2px var(--amarillo) inset; }
+.plan-it header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.plan-it header b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.plan-it header span { color: var(--suave); font-size: .82rem; }
+.plan-it ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.plan-it li { display: grid; grid-template-columns: 44px 1fr; gap: 6px; font-size: .86rem; line-height: 1.35; }
+.plan-it li .hora { font-weight: 700; font-variant-numeric: tabular-nums; }
+.plan-it li small { color: var(--suave); }
+.plan-it li small.vivo { color: var(--verde-osc); font-weight: 600; }
+.plan-it li small.prog { color: var(--antiguo); }
+.chip-linea { display: inline-block; min-width: 28px; text-align: center; padding: 1px 6px; border-radius: 6px; background: var(--c); color: #fff; font-weight: 800; font-size: .8rem; margin-right: 4px; }
+.insignia { font-size: .7rem !important; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+.insignia.vivo { background: #e3f4d8; color: var(--verde-osc) !important; }
+.insignia.parcial { background: #fff4c2; color: #6b5200 !important; }
+.insignia.prog, .insignia.pie { background: #eceef0; color: var(--suave) !important; }
+
 /* ================================================================== paradas y llegadas */
 .parada-card { border-top: 1px solid var(--linea-sep); padding: 10px 0; }
 .parada-card h3 { margin: 0; font-size: .98rem; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }

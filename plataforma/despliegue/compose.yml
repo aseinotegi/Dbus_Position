@@ -113,6 +113,31 @@ services:
       start_period: 120s
       retries: 3
 
+  # Planificador multimodal: red de todos los operadores construida sola cada día y horas previstas cada 30 s.
+  # API: http://<API_HOST>:<PLANIFICADOR_PUERTO>/docs · el mapa de Dbus la usa a través de /api/plan/…
+  planificador:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: base
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    ports:
+      - "${API_HOST:-127.0.0.1}:${PLANIFICADOR_PUERTO:-8004}:8000"
+    environment:
+      PLANIFICADOR_GTFS: /gtfs
+    command: ["uvicorn", "plataforma.planificador.api:app", "--host=0.0.0.0", "--port=8000"]
+    volumes:
+      - ${DATOS:-./datos}/planificador:/app/datos             # redes del día y GTFS de Dbus para su modelo
+      - ${DATOS:-./datos}/operadores:/gtfs:ro                 # GTFS que guardan los recolectores (solo lectura)
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/salud', timeout=10)"]
+      interval: 60s
+      timeout: 15s
+      start_period: 300s
+      retries: 3
+
   # Respaldo multimodal (manual): docker compose --profile respaldo up -d recolector
   # Independiente también en PostgreSQL: no mezcla duplicados con los recolectores de cada operador.
   recolector:

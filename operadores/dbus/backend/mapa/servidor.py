@@ -985,8 +985,24 @@ def crear_manejador(motor):
             self.end_headers()
             self.wfile.write(cuerpo)
 
+        def _planificador(self, ruta, consulta):
+            """Reenvía al servicio planificador (misma dirección para el navegador, sin CORS)."""
+            import os
+            import urllib.error
+            import urllib.request
+            base = os.environ.get('PLANIFICADOR_URL', 'http://planificador:8000').rstrip('/')
+            try:
+                with urllib.request.urlopen(f'{base}/api/v1/{ruta}?{consulta}', timeout=25) as r:
+                    return self._json(r.read(), r.status)
+            except urllib.error.HTTPError as e:
+                return self._json(e.read() or b'{}', e.code)
+            except OSError:
+                return self._json({'detail': 'El planificador no responde'}, 503)
+
         def do_GET(self):
             url = urlparse(self.path)
+            if url.path in ('/api/plan/lugares', '/api/plan/planificar'):
+                return self._planificador(url.path.rsplit('/', 1)[1], url.query)
             if url.path == '/api/datos':
                 linea = (parse_qs(url.query).get('linea') or [None])[0]
                 return self._json(motor.datos(linea if linea in motor.lineas else None))

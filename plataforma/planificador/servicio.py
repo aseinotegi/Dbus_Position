@@ -1,0 +1,173 @@
+"""Servicio del planificador: red del día siempre al día y horas previstas refrescadas cada pocos segundos.
+
+- **Red diaria automática**: al arrancar y cada ``REVISAR_S`` comprueba que existen las redes de hoy y de mañana y
+  que no son más antiguas que el GTFS más reciente de cualquier operador; si no, las construye (≈15 s cada una).
+  Las de más de ``CONSERVAR_DIAS`` se borran.
+- **Horas previstas**: cada ``REFRESCO_S`` lee el tiempo real de PostgreSQL, lo aplica a la red de hoy y prepara el
+  planificador. Las consultas usan siempre la última versión preparada (no esperan a PostgreSQL).
+- Si PostgreSQL no responde, se planifica con horario programado y la respuesta lo dice.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+import traceback
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import os
+
+from ..comun.config import DATOS
+from ..red_multimodal import gtfs, paradas as paradas_mod, red as red_mod
+from ..tiempo_real import previsto
+from .raptor import Planificador
+
+REFRESCO_S = 30
+REVISAR_S = 15 * 60
+CONSERVAR_DIAS = 7
+
+
+def log(texto):
+    print(f'{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}', flush=True)
+
+
+class Servicio:
+    def __init__(self, carpeta_gtfs=None, carpeta_red=None, dsn=None, tiempo_real=True):
+        self.carpeta_gtfs = Path(carpeta_gtfs or os.environ.get('PLANIFICADOR_GTFS') or DATOS / 'operadores')
+        self.carpeta_red = Path(carpeta_red or DATOS / 'red_multimodal')
+        self.dsn = dsn
+        self.con_tiempo_real = tiempo_real
+        self.lock = threading.Lock()
+        self.redes = {}                  # fecha -> red programada
+        self.planes = {}                 # fecha -> Planificador sobre la red programada
+        self.previsto = None             # (fecha, red prevista, Planificador, instante_utc, resumen)
+        self.ultima_revision = None
+        self.errores = []
+        self.parar = threading.Event()
+
+    # ------------------------------------------------------------------ red del día
+    def ruta(self, dia):
+        return self.carpeta_red / f'red-{dia:%Y%m%d}.json.gz'
+
+    def gtfs_mas_reciente(self):
+        feeds = gtfs.ultimo_por_carpeta(self.carpeta_gtfs)
+        return feeds, max((z.stat().st_mtime for _s, z in feeds.values()), default=0)
+
+    def asegurar_red(self, dia, forzar=False):
+        """Construye la red de ``dia`` si falta, es de una versión anterior o hay un GTFS más nuevo que ella."""
+        ruta = self.ruta(dia)
+        feeds, reciente = self.gtfs_mas_reciente()
+        if not feeds:
+            raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
+        vieja = not ruta.exists() or ruta.stat().st_mtime < reciente
+        if not (forzar or vieja):
+            return False
+        inicio = time.monotonic()
+        red = red_mod.construir(feeds, dia, avisar=lambda t: None)
+        red_mod.guardar(red, ruta)
+        with self.lock:
+            self.redes.pop(dia, None)
+            self.planes.pop(dia, None)
+        log(f"Red del {dia}: {len(red['paradas'])} paradas, "
+            f"{sum(len(p['viajes']) for p in red['patrones'])} viajes ({time.monotonic() - inicio:.0f} s)")
+        return True
+
+    def red(self, dia):
+        with self.lock:
+            if dia in self.redes:
+                return self.redes[dia]
+        ruta = self.ruta(dia)
+        if not ruta.exists():
+            self.asegurar_red(dia)
+        red = red_mod.cargar(ruta)
+        if red.get('version', 1) < red_mod.VERSION:
+            self.asegurar_red(dia, forzar=True)
+            red = red_mod.cargar(ruta)
+        with self.lock:
+            self.redes[dia] = red
+            # solo se guardan en memoria las de hoy y mañana
+            for d in [d for d in self.redes if d < date.today() - timedelta(days=1)]:
+                self.redes.pop(d, None)
+                self.planes.pop(d, None)
+        return red
+
+    def planificador(self, dia):
+        red = self.red(dia)
+        with self.lock:
+            if dia not in self.planes:
+                self.planes[dia] = Planificador(red)
+            return red, self.planes[dia]
+
+    def revisar_redes(self):
+        hoy = date.today()
+        for dia in (hoy, hoy + timedelta(days=1)):
+            self.asegurar_red(dia)
+        for ruta in self.carpeta_red.glob('red-*.json.gz'):
+            try:
+                dia = datetime.strptime(ruta.name[4:12], '%Y%m%d').date()
+            except ValueError:
+                continue
+            if dia < hoy - timedelta(days=CONSERVAR_DIAS):
+                ruta.unlink(missing_ok=True)
+        self.ultima_revision = datetime.now(timezone.utc)
+
+    # ------------------------------------------------------------------ horas previstas
+    def refrescar_previsto(self):
+        if not self.con_tiempo_real:
+            return
+        import psycopg
+        from ..persistencia.postgres import conexion_config
+        hoy = date.today()
+        red = self.red(hoy)
+        ahora = datetime.now(timezone.utc)
+        with psycopg.connect(self.dsn or conexion_config(), autocommit=True, connect_timeout=10,
+                             options='-c default_transaction_read_only=on -c timezone=UTC -c statement_timeout=20000') as con:
+            prev = previsto.recoger(con, ahora, avisar=log)
+        red_prevista = previsto.aplicar(red, prev, ahora)
+        plan = Planificador(red_prevista)
+        with self.lock:
+            self.previsto = (hoy, red_prevista, plan, ahora, red_prevista['tiempo_real'])
+
+    def bucle(self):
+        siguiente_revision = 0.0
+        while not self.parar.is_set():
+            try:
+                if time.monotonic() >= siguiente_revision:
+                    self.revisar_redes()
+                    siguiente_revision = time.monotonic() + REVISAR_S
+                self.refrescar_previsto()
+            except Exception as exc:   # noqa: BLE001 - el servicio sigue con lo último que tenga
+                self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} {type(exc).__name__}: {exc}'])[-10:]
+                log('Error: ' + traceback.format_exc(limit=3))
+            self.parar.wait(REFRESCO_S)
+
+    def arrancar(self):
+        threading.Thread(target=self.bucle, daemon=True).start()
+
+    # ------------------------------------------------------------------ consultas
+    def con_previsiones(self, dia):
+        """(red, planificador, info_tiempo_real) para ``dia``: con horas previstas si es hoy y están al día."""
+        with self.lock:
+            p = self.previsto
+        if p and p[0] == dia and (datetime.now(timezone.utc) - p[3]).total_seconds() < 5 * REFRESCO_S:
+            return p[1], p[2], {'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]}
+        red, plan = self.planificador(dia)
+        return red, plan, None
+
+    def lugares(self, texto, n=8):
+        red = self.red(date.today())
+        return [{'id': l['id'], 'nombre': l['nombre'], 'municipio': l['municipio'], 'tipo': l['tipo'],
+                 'lat': round(l['lat'], 6), 'lon': round(l['lon'], 6), 'modos': l['modos'],
+                 'operadores': [paradas_mod.OPERADOR_NOMBRE.get(o, 'Lurraldebus' if o.startswith('lurraldebus') else o)
+                                for o in l['operadores']]}
+                for l in paradas_mod.buscar(red, texto, n)]
+
+    def estado(self):
+        with self.lock:
+            p = self.previsto
+            redes = sorted(str(d) for d in self.redes)
+        return {'ok': bool(redes or p), 'redes_en_memoria': redes,
+                'ultima_revision_utc': self.ultima_revision.isoformat(timespec='seconds') if self.ultima_revision else None,
+                'tiempo_real': ({'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]} if p else None),
+                'errores': self.errores}

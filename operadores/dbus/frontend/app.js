@@ -675,7 +675,9 @@ function cambiarTab(tab) {
   estado.tab = tab;
   document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   $('#panel-cerca').hidden = tab !== 'cerca';
+  $('#panel-planifica').hidden = tab !== 'planifica';
   $('#lista').hidden = tab !== 'buses';
+  if (tab !== 'planifica' && window.limpiarPlan) window.limpiarPlan();
   if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
 }
 document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));

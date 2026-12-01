@@ -43,6 +43,8 @@ services:
         condition: service_completed_successfully
     ports:
       - "${API_HOST:-127.0.0.1}:${MAPA_PUERTO:-8002}:8080"
+    environment:
+      PLANIFICADOR_URL: http://planificador:8000              # la pestaña «Planifica» del mapa
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--intervalo=15", "--calibracion=/app/analisis/calibracion_llegadas.json"]
     volumes:
