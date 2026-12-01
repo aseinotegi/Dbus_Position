@@ -8,8 +8,9 @@ ENV PYTHONUNBUFFERED=1 \
     DBUS_DATOS=/app/datos
 
 # openssl: solo para generar el certificado local si se usa --https. tzdata ya viene en la imagen.
+# libexpat1: la necesita osmium (callejero de OpenStreetMap).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openssl \
+ && apt-get install -y --no-install-recommends openssl libexpat1 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -g 1000 dbus && useradd -u 1000 -g 1000 -M -d /app/datos dbus
 

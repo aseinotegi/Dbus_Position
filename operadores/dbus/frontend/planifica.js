@@ -3,7 +3,9 @@
    cambiarTab, alternarHoja, esc). */
 (function () {
   const $p = (s) => document.querySelector(s);
+  mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
   const capaPlan = L.layerGroup().addTo(mapa);
+  const contenedor = document.getElementById('mapa');
   const plan = { desde: null, hasta: null, resultados: null, elegido: 0 };
 
   // ---------------------------------------------------------------- autocompletado de lugares
@@ -22,12 +24,13 @@
           const d = await r.json();
           if (q !== ultimo) return;
           lista.innerHTML = (d.lugares || []).map((l, i) => `<li><button type="button" data-i="${i}">
-            <b>${esc(l.nombre)}</b><small>${esc(l.municipio || '')} · ${l.tipo === 'estación' ? 'estación' : 'parada'} · ${esc(l.operadores.join(', '))}</small></button></li>`).join('')
+            <span class="ico" aria-hidden="true">${icono(l.tipo)}</span><span><b>${esc(l.nombre)}</b>
+            <small>${[l.municipio, tipoTexto(l.tipo), l.operadores.join(', ')].filter(Boolean).map(esc).join(' · ')}</small></span></button></li>`).join('')
             || '<li class="vacio">Sin resultados</li>';
           lista.hidden = false;
           lista.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
             const l = d.lugares[Number(b.dataset.i)];
-            plan[clave] = { valor: l.id, texto: `${l.nombre} · ${l.municipio || ''}` };
+            plan[clave] = { valor: l.valor || l.id, texto: l.municipio ? `${l.nombre} · ${l.municipio}` : l.nombre };
             input.value = plan[clave].texto;
             lista.hidden = true;
           }));
@@ -35,6 +38,12 @@
       }, 200);
     });
     input.addEventListener('blur', () => setTimeout(() => { lista.hidden = true; }, 200));
+  }
+  function icono(tipo) {
+    return { 'estación': '🚆', parada: '🚏', calle: '🛣️', barrio: '🏘️', municipio: '🏙️', lugar: '📍' }[tipo] || '⭐';
+  }
+  function tipoTexto(tipo) {
+    return { 'estación': 'estación', parada: 'parada de bus', lugar: 'auzoa o paraje' }[tipo] || tipo;
   }
   campo('desde', 'desde');
   campo('hasta', 'hasta');
@@ -120,32 +129,35 @@
     plan.elegido = i;
     document.querySelectorAll('.plan-it').forEach((a) => a.classList.toggle('elegido', Number(a.dataset.i) === i));
     capaPlan.clearLayers();
+    contenedor.classList.add('planificando');               // el resto de líneas se atenúa
     const it = plan.resultados.itinerarios[i];
     const puntos = [];
     for (const t of it.tramos) {
       puntos.push(...t.trazo);
       if (t.tipo === 'pie') {
-        L.polyline(t.trazo, { color: '#5f656b', weight: 4, dashArray: '2 8', lineCap: 'round' }).addTo(capaPlan);
+        L.polyline(t.trazo, { pane: 'plan', color: '#5f656b', weight: 4, dashArray: '2 8', lineCap: 'round' }).addTo(capaPlan);
       } else {
         const c = t.color || color(t.linea);
-        L.polyline(t.trazo, { color: '#ffffff', weight: 9, opacity: 0.9 }).addTo(capaPlan);
-        L.polyline(t.trazo, { color: c, weight: 6 }).addTo(capaPlan)
+        L.polyline(t.trazo, { pane: 'plan', color: '#ffffff', weight: 9, opacity: 0.9 }).addTo(capaPlan);
+        L.polyline(t.trazo, { pane: 'plan', color: c, weight: 6 }).addTo(capaPlan)
           .bindTooltip(`${t.linea} · ${t.salida} → ${t.llegada}`);
-        L.circleMarker(t.trazo[0], { radius: 6, color: c, weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(capaPlan)
+        L.circleMarker(t.trazo[0], { pane: 'plan', radius: 6, color: c, weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(capaPlan)
           .bindTooltip(`Sube: ${t.desde.nombre} · ${t.salida}`);
       }
     }
     const fin = it.tramos[it.tramos.length - 1].trazo.slice(-1)[0];
-    L.circleMarker(it.tramos[0].trazo[0], { radius: 8, color: '#1b1d1f', weight: 3, fillColor: '#66b32e', fillOpacity: 1 }).addTo(capaPlan).bindTooltip('Salida');
-    L.circleMarker(fin, { radius: 8, color: '#1b1d1f', weight: 3, fillColor: '#c62828', fillOpacity: 1 }).addTo(capaPlan).bindTooltip('Destino');
-    if (puntos.length) mapa.fitBounds(L.latLngBounds(puntos), { padding: [40, 40] });
+    L.circleMarker(it.tramos[0].trazo[0], { pane: 'plan', radius: 8, color: '#1b1d1f', weight: 3, fillColor: '#66b32e', fillOpacity: 1 }).addTo(capaPlan).bindTooltip('Salida');
+    L.circleMarker(fin, { pane: 'plan', radius: 8, color: '#1b1d1f', weight: 3, fillColor: '#c62828', fillOpacity: 1 }).addTo(capaPlan).bindTooltip('Destino');
+    plan.limites = puntos.length ? L.latLngBounds(puntos) : null;
+    encuadrar();
+    setTimeout(encuadrar, 400);                              // cuando el mapa termina de recolocarse
   }
 
   // La pestaña inferior «Planifica» abre este panel
   document.querySelectorAll('.pestanas .pestana').forEach((a) => {
     if (a.textContent.trim() === 'Planifica') {
       a.removeAttribute('aria-disabled');
-      a.addEventListener('click', () => { cambiarTab('planifica'); alternarHoja(true); $p('#plan-desde').focus(); });
+      a.addEventListener('click', () => { cambiarTab('planifica'); alternarHoja(true); });
     }
   });
   // Enlaces que abren un viaje: ?desde=Gros&hasta=Tolosa[&hora=08:00] (para compartir o enseñar)
@@ -157,5 +169,14 @@
     if (qs.get('hora')) $p('#plan-hora').value = qs.get('hora');
     $p('#form-plan').requestSubmit();
   }
-  window.limpiarPlan = () => capaPlan.clearLayers();
+  function encuadrar() {
+    if (!plan.limites) return;
+    mapa.invalidateSize();
+    // En el móvil la hoja tapa la mitad inferior: el viaje se encuadra en la parte visible
+    const movil = matchMedia('(max-width: 899px)').matches;
+    mapa.fitBounds(plan.limites, movil ? { paddingTopLeft: [30, 70], paddingBottomRight: [30, Math.round(innerHeight * 0.55)] }
+      : { padding: [50, 50] });
+  }
+  window.vistaPlan = () => { if (plan.limites && capaPlan.getLayers().length) { encuadrar(); return true; } return false; };
+  window.limpiarPlan = () => { capaPlan.clearLayers(); plan.limites = null; contenedor.classList.remove('planificando'); };
 })();

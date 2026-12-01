@@ -15,7 +15,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 
 from . import gtfs, paradas as paradas_mod
@@ -25,7 +25,7 @@ RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 2                                      # 2: nombres limpios, municipios y lugares
+VERSION = 3                                      # 3: trazados para dibujar los tramos por la calle
 
 
 def distancia_m(lat1, lon1, lat2, lon2):
@@ -46,7 +46,7 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
     def dentro(lat, lon):
         return la0 <= lat <= la1 and lo0 <= lon <= lo1
 
-    paradas, patrones, operadores = {}, [], {}
+    paradas, patrones, operadores, trazados = {}, [], {}, {}
     for carpeta, (servicio, ruta) in sorted(feeds.items()):
         p, rutas, viajes = gtfs.leer(ruta, dia, dentro)
         avisar(f'  {carpeta:30} {len(viajes):6} viajes en la zona')
@@ -63,6 +63,7 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
             ruta_info = rutas.get(route_id, {'linea': route_id, 'nombre': '', 'modo': 'bus', 'color': None})
             for sub in sin_adelantamientos(lista):
                 pid = f'{carpeta}:{len(patrones)}'
+                shape = Counter(v.get('shape') for v in sub if v.get('shape')).most_common(1)
                 for sid in secuencia:
                     paradas[f'{carpeta}:{sid}']['modos'].add(ruta_info['modo'])
                 patrones.append({
@@ -70,17 +71,20 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
                     'nombre': ruta_info['nombre'], 'modo': ruta_info['modo'], 'color': ruta_info['color'],
                     'destino': sub[0]['destino'] or p[secuencia[-1]]['nombre'],
                     'paradas': [f'{carpeta}:{s}' for s in secuencia],
+                    'trazado': f'{carpeta}:{shape[0][0]}' if shape else None,
                     'viajes': [{'id': v['trip_id'], 'llegadas': v['llegadas'], 'salidas': v['salidas'],
                                 'sube': v['sube'] if not all(v['sube']) else None,
                                 'baja': v['baja'] if not all(v['baja']) else None} for v in sub]})
         operadores[carpeta] = servicio
+        usados = {p['trazado'].split(':', 1)[1] for p in patrones if p['operador'] == carpeta and p.get('trazado')}
+        trazados.update({f'{carpeta}:{k}': v for k, v in gtfs.leer_trazados(ruta, usados).items()})
     for p in paradas.values():
         p['modos'] = sorted(p['modos'])
     transbordos = calcular_transbordos(paradas)
     red = {'version': VERSION, 'fecha': dia.isoformat(), 'zona': list(zona), 'operadores': operadores,
            'parametros': {'radio_m': RADIO_M, 'rodeo': RODEO, 'velocidad_pie_ms': VELOCIDAD_PIE,
                           'margen_transbordo_s': MARGEN_TRANSBORDO_S},
-           'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos}
+           'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos, 'trazados': trazados}
     return paradas_mod.anotar(red)
 
 

@@ -64,6 +64,23 @@ def ultimo_por_carpeta(raiz):
     return salida
 
 
+def leer_trazados(ruta_zip, ids):
+    """{shape_id: [[lat, lon], …]} de los trazados pedidos (para dibujar los tramos por la calle)."""
+    if not ids:
+        return {}
+    puntos = {}
+    with zipfile.ZipFile(ruta_zip) as zf:
+        for p in filas(zf, 'shapes.txt'):
+            sid = p.get('shape_id')
+            if sid in ids:
+                try:
+                    puntos.setdefault(sid, []).append((int(float(p['shape_pt_sequence'])), float(p['shape_pt_lat']),
+                                                       float(p['shape_pt_lon'])))
+                except (KeyError, ValueError):
+                    continue
+    return {sid: [[round(a, 5), round(b, 5)] for _n, a, b in sorted(v)] for sid, v in puntos.items()}
+
+
 def leer(ruta_zip, dia: date, dentro):
     """Viajes que circulan ``dia`` (incluidos los nocturnos del día anterior que pasan de las 24:00).
 
@@ -96,7 +113,8 @@ def leer(ruta_zip, dia: date, dentro):
             sid = t.get('service_id')
             if sid in hoy or sid in ayer:
                 viajes[t['trip_id']] = {'route_id': t.get('route_id'), 'destino': t.get('trip_headsign', ''),
-                                        'hoy': sid in hoy, 'ayer': sid in ayer, 'paradas': []}
+                                        'hoy': sid in hoy, 'ayer': sid in ayer, 'paradas': [],
+                                        'shape': t.get('shape_id') or None}
         for st in filas(zf, 'stop_times.txt'):
             v = viajes.get(st.get('trip_id'))
             if v is None:
@@ -118,6 +136,7 @@ def leer(ruta_zip, dia: date, dentro):
             if len(tramo) < 2:
                 continue
             salida.append({'trip_id': trip_id if not desfase else trip_id + '@ayer', 'route_id': v['route_id'],
+                           'shape': v['shape'],
                            'destino': v['destino'], 'paradas': [s[1] for s in tramo],
                            'llegadas': [s[2] + desfase for s in tramo], 'salidas': [s[3] + desfase for s in tramo],
                            'sube': [s[4] for s in tramo], 'baja': [s[5] for s in tramo]})

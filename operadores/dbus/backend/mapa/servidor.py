@@ -975,6 +975,11 @@ def crear_manejador(motor):
         def log_message(self, *a):
             pass
 
+        def end_headers(self):
+            if not self.path.startswith(('/api/', '/salud')):
+                self.send_header('Cache-Control', 'no-cache')    # nuevas versiones del mapa sin recargar a la fuerza
+            super().end_headers()
+
         def _json(self, cuerpo, codigo=200):
             if not isinstance(cuerpo, bytes):
                 cuerpo = json.dumps(cuerpo, ensure_ascii=False).encode('utf-8')

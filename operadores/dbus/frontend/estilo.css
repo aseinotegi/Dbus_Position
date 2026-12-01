@@ -334,15 +334,17 @@ small.dbus { color: #7a8591; }
 
 /* ================================================================== planificador */
 .plan-form { display: flex; flex-direction: column; gap: 8px; }
-.plan-form .campo { position: relative; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 6px; }
+.hoja-buses.planificando { max-height: 88%; }
+.plan-form .campo { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
 .plan-form label { font-size: .78rem; font-weight: 700; color: var(--suave); }
-.plan-form input { min-width: 0; font: inherit; padding: 9px 10px; border: 2px solid var(--linea-sep); border-radius: 10px; background: var(--papel); color: var(--tinta); }
+.plan-form input { min-width: 0; font: inherit; font-size: 16px; padding: 9px 10px; border: 2px solid var(--linea-sep); border-radius: 10px; background: var(--papel); color: var(--tinta); }
 .plan-form input:focus { outline: none; border-color: var(--verde); }
 .plan-form .fila-hora input { max-width: 120px; }
 .boton-mini { border: 2px solid var(--linea-sep); background: var(--papel); border-radius: 10px; width: 40px; height: 40px; cursor: pointer; }
 .sugerencias { position: absolute; top: 100%; left: 58px; right: 0; z-index: 30; list-style: none; margin: 2px 0 0; padding: 4px;
   background: var(--papel); border: 1px solid var(--linea-sep); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); max-height: 260px; overflow-y: auto; }
-.sugerencias button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.sugerencias button { display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.sugerencias .ico { font-size: 1.05rem; line-height: 1.3; }
 .sugerencias button:hover, .sugerencias button:focus { background: var(--amarillo); }
 .sugerencias small { display: block; color: var(--suave); font-size: .74rem; }
 .sugerencias .vacio { padding: 8px; color: var(--suave); font-size: .85rem; }
@@ -352,7 +354,16 @@ small.dbus { color: #7a8591; }
 .plan-it header b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .plan-it header span { color: var(--suave); font-size: .82rem; }
 .plan-it ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.plan-it li { display: grid; grid-template-columns: 44px 1fr; gap: 6px; font-size: .86rem; line-height: 1.35; }
+.plan-it li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; font-size: .86rem; line-height: 1.35; overflow-wrap: anywhere; }
+.pestanas-hoja button { min-width: 0; line-height: 1.1; padding-inline: 8px; }
+.hoja-cuerpo { overflow-x: hidden; }
+#mapa.planificando .leaflet-overlay-pane, #mapa.planificando .leaflet-paradas-pane { opacity: .25; }
+@media (max-width: 420px) {
+  .plan-form .campo { grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .plan-form .fila-hora { grid-template-columns: 46px auto 1fr; }
+  .pestanas-hoja button { padding-inline: 6px; font-size: .8rem; }
+  .plan-form .fila-hora .boton-verde { padding-inline: 12px; }
+}
 .plan-it li .hora { font-weight: 700; font-variant-numeric: tabular-nums; }
 .plan-it li small { color: var(--suave); }
 .plan-it li small.vivo { color: var(--verde-osc); font-weight: 600; }

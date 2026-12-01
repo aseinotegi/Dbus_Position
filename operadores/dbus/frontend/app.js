@@ -160,6 +160,7 @@ function pintarRejilla() {
 
 /* ------------------------------------------------------------------ recorridos y paradas */
 function ajustarVista() {
+  if (window.vistaPlan && window.vistaPlan()) return;     // hay un viaje dibujado: se queda centrado en él
   const limites = L.latLngBounds([]);
   Object.entries(estado.capasLinea).filter(([l]) => visible(l))
     .forEach(([, c]) => c.eachLayer((x) => (x.getBounds ? limites.extend(x.getBounds()) : null)));
@@ -676,6 +677,7 @@ function cambiarTab(tab) {
   document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   $('#panel-cerca').hidden = tab !== 'cerca';
   $('#panel-planifica').hidden = tab !== 'planifica';
+  $('#hoja-buses').classList.toggle('planificando', tab === 'planifica');
   $('#lista').hidden = tab !== 'buses';
   if (tab !== 'planifica' && window.limpiarPlan) window.limpiarPlan();
   if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));

@@ -19,7 +19,7 @@ from pathlib import Path
 import os
 
 from ..comun.config import DATOS
-from ..red_multimodal import gtfs, paradas as paradas_mod, red as red_mod
+from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
 from .raptor import Planificador
 
@@ -44,6 +44,8 @@ class Servicio:
         self.previsto = None             # (fecha, red prevista, Planificador, instante_utc, resumen)
         self.ultima_revision = None
         self.errores = []
+        self.callejero = None
+        self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.parar = threading.Event()
 
     # ------------------------------------------------------------------ red del día
@@ -142,8 +144,29 @@ class Servicio:
                 log('Error: ' + traceback.format_exc(limit=3))
             self.parar.wait(REFRESCO_S)
 
+    def bucle_callejero(self):
+        """Callejero de OpenStreetMap: se carga si existe y se rehace una vez al mes (descarga ~70 MB)."""
+        ruta = self.carpeta_callejero / 'callejero.json.gz'
+        while not self.parar.is_set():
+            try:
+                if ruta.exists() and self.callejero is None:
+                    self.callejero = callejero_mod.cargar(ruta)
+                    log(f"Callejero cargado: {len(self.callejero['entradas'])} entradas")
+                viejo = not ruta.exists() or time.time() - ruta.stat().st_mtime > callejero_mod.MAX_EDAD_DIAS * 86400
+                if viejo:
+                    pbf = callejero_mod.descargar_extracto(self.carpeta_callejero, avisar=log)
+                    callejero_mod.guardar(callejero_mod.construir(pbf, avisar=log), ruta)
+                    pbf.unlink(missing_ok=True)                   # 70 MB que no hacen falta hasta el mes que viene
+                    self.callejero = callejero_mod.cargar(ruta)
+                    log(f"Callejero construido: {len(self.callejero['entradas'])} entradas")
+            except Exception as exc:   # noqa: BLE001 - sin callejero se buscan solo paradas
+                self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} callejero: {type(exc).__name__}: {exc}'])[-10:]
+                log('Callejero: ' + traceback.format_exc(limit=3))
+            self.parar.wait(6 * 3600)
+
     def arrancar(self):
         threading.Thread(target=self.bucle, daemon=True).start()
+        threading.Thread(target=self.bucle_callejero, daemon=True).start()
 
     # ------------------------------------------------------------------ consultas
     def con_previsiones(self, dia):
@@ -155,19 +178,24 @@ class Servicio:
         red, plan = self.planificador(dia)
         return red, plan, None
 
-    def lugares(self, texto, n=8):
-        red = self.red(date.today())
-        return [{'id': l['id'], 'nombre': l['nombre'], 'municipio': l['municipio'], 'tipo': l['tipo'],
-                 'lat': round(l['lat'], 6), 'lon': round(l['lon'], 6), 'modos': l['modos'],
-                 'operadores': [paradas_mod.OPERADOR_NOMBRE.get(o, 'Lurraldebus' if o.startswith('lurraldebus') else o)
-                                for o in l['operadores']]}
-                for l in paradas_mod.buscar(red, texto, n)]
+    def lugares(self, texto, n=8, red=None):
+        """Paradas y estaciones (con sus líneas) y, del callejero, calles, barrios, municipios y lugares de interés."""
+        red = red or self.red(date.today())
+        res = [{'valor': l['id'], 'id': l['id'], 'nombre': l['nombre'], 'municipio': l['municipio'], 'tipo': l['tipo'],
+                'lat': round(l['lat'], 6), 'lon': round(l['lon'], 6), 'modos': l['modos'], 'puntos': l['puntos'],
+                'operadores': [paradas_mod.OPERADOR_NOMBRE.get(o, 'Lurraldebus' if o.startswith('lurraldebus') else o)
+                               for o in l['operadores']]}
+               for l in paradas_mod.buscar(red, texto, n)]
+        res += [dict(c, operadores=[]) for c in callejero_mod.buscar(self.callejero, texto, n)]
+        res.sort(key=lambda x: -x['puntos'])
+        return res[:n]
 
     def estado(self):
         with self.lock:
             p = self.previsto
             redes = sorted(str(d) for d in self.redes)
         return {'ok': bool(redes or p), 'redes_en_memoria': redes,
+                'callejero': len(self.callejero['entradas']) if self.callejero else None,
                 'ultima_revision_utc': self.ultima_revision.isoformat(timespec='seconds') if self.ultima_revision else None,
                 'tiempo_real': ({'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]} if p else None),
                 'errores': self.errores}

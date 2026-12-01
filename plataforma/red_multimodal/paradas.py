@@ -241,7 +241,11 @@ def buscar(red, texto, n=8):
                 puntos = None
                 break
         if puntos is None:
-            continue
+            compacto = frase.replace(' ', '')
+            if len(compacto) >= 5 and nombre.replace(' ', '').startswith(compacto):
+                puntos = 2.5 * len(q)                         # «benta berri» = «Bentaberri»
+            else:
+                continue
         en_el_municipio = es_municipio and normalizar(l['municipio'] or '') == frase
         if frase and nombre == frase and (en_el_municipio or not es_municipio):
             puntos += 4                       # «Hondarribia»: el municipio, no la parada así llamada en Arrasate

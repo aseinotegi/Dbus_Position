@@ -58,11 +58,42 @@ def resolver(servicio, red, valor):
         return lat, lon, 'Ubicación elegida', None
     except ValueError:
         pass
-    encontrados = paradas_mod.buscar(red, valor, 1)
+    encontrados = servicio.lugares(valor, 1, red) if servicio else paradas_mod.buscar(red, valor, 1)
     if not encontrados:
-        raise HTTPException(404, f'No encuentro ningún lugar con «{valor}»')
+        raise HTTPException(404, f'No encuentro «{valor}». Prueba con una calle, un barrio, una parada o un municipio.')
     l = encontrados[0]
-    return l['lat'], l['lon'], f"{l['nombre']} · {l['municipio']}", l['paradas']
+    if l.get('id') in red.get('lugares', {}):
+        return l['lat'], l['lon'], f"{l['nombre']} · {l['municipio']}", red['lugares'][l['id']]['paradas']
+    return l['lat'], l['lon'], f"{l['nombre']} · {l['municipio']}" if l.get('municipio') else l['nombre'], None
+
+
+_RECORRIDOS = {}
+
+
+def trazo_por_calle(red, pat, i_sube, i_baja):
+    """Puntos del trazado de la línea entre la parada de subida y la de bajada; rectas entre paradas si no hay."""
+    ids = pat['paradas'][i_sube:i_baja + 1]
+    rectas = [[red['paradas'][p]['lat'], red['paradas'][p]['lon']] for p in ids]
+    puntos = red.get('trazados', {}).get(pat.get('trazado') or '')
+    if not puntos or len(puntos) < 2:
+        return rectas
+    from ..red_de_transporte.recorrido import Recorrido
+    clave = (red['fecha'], pat['trazado'])
+    rec = _RECORRIDOS.get(clave)
+    if rec is None:
+        if len(_RECORRIDOS) > 2000:
+            _RECORRIDOS.clear()
+        rec = _RECORRIDOS[clave] = Recorrido(puntos, [])
+    try:
+        m1, _r, d1 = rec.situar(*rectas[0])
+        delante = [c for c in rec.candidatos(*rectas[-1], max_dist=150) if c[0] > m1 and c[2] <= 150]
+    except ValueError:
+        return rectas
+    if d1 > 150 or not delante:
+        return rectas
+    m2 = min(delante, key=lambda c: c[0])[0]            # la primera vez que el trazado pasa por la parada de bajada
+    medio = [[round(a, 6), round(b, 6)] for a, b in (rec.punto_en(m) for m in rec.acum if m1 < m < m2)]
+    return [rectas[0], *medio, rectas[-1]]
 
 
 def itinerario_json(red, plan, it, origen, destino):
@@ -82,7 +113,7 @@ def itinerario_json(red, plan, it, origen, destino):
                         color=color_linea(pat.get('color')),
                         operador=operador_texto(pat['operador']), destino_linea=pat['destino'],
                         paradas=t.i_baja - t.i_sube,
-                        trazo=[[red['paradas'][p]['lat'], red['paradas'][p]['lon']] for p in ids],
+                        trazo=trazo_por_calle(red, pat, t.i_sube, t.i_baja),
                         tiempo_real=v.get('tiempo_real'))
             if v.get('tiempo_real'):
                 sp, lp = v['salidas_prog'][t.i_sube], v['llegadas_prog'][t.i_baja]
