@@ -194,6 +194,9 @@ class Motor:
         self.margen = None                    # calibración del margen de confianza (la renueva el análisis diario)
         self.margen_firma = None
         self.margen_revisado = 0.0
+        self.cabeceras = None                 # espera aprendida en cada cabecera (la renueva el análisis diario)
+        self.cabeceras_firma = None
+        self.cabeceras_revisado = 0.0
         self.vuelta = 1
         if args.reproducir:
             self._cargar_reproduccion(Path(args.reproducir))
@@ -437,7 +440,7 @@ class Motor:
                 continue
             fecha = self.fecha_viaje.get(v['viaje_id']) or reloj.astimezone(ev.LOCAL).strftime('%Y%m%d')
             prevision = va.prever_siguiente(self.gtfs, self.cadena, v['viaje_id'], fecha,
-                                            self.retraso_gps(v, rec, metros, hor))
+                                            self.retraso_gps(v, rec, metros, hor), cabeceras=self.tabla_cabeceras())
             if not prevision or prevision[0] in por_viaje:
                 continue
             trip, retraso, horario, rec_b = prevision
@@ -474,6 +477,25 @@ class Motor:
             return None
         s = tiempos[0][1]
         return f'{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}'
+
+    def tabla_cabeceras(self):
+        """Espera aprendida en cada cabecera (``cabeceras.json`` junto a la calibración); se relee si cambia."""
+        if time.monotonic() - self.cabeceras_revisado < 60:
+            return self.cabeceras
+        self.cabeceras_revisado = time.monotonic()
+        from operadores.dbus.backend.prediccion import cabeceras as cab
+        ruta = Path(self.args.calibracion).with_name('cabeceras.json') if self.args.calibracion else None
+        try:
+            firma = ruta.stat().st_mtime if ruta else None
+        except OSError:
+            firma = None
+        if firma != self.cabeceras_firma:
+            self.cabeceras = cab.cargar(ruta) if firma else None
+            self.cabeceras_firma = firma
+            if self.cabeceras:
+                print(f"{datetime.now():%H:%M:%S}  Espera en cabeceras: {len(self.cabeceras['cabeceras'])} cabeceras, "
+                      f"{len(self.cabeceras['lineas'])} líneas ({self.cabeceras['generado_utc']})", flush=True)
+        return self.cabeceras
 
     def tabla_margen(self):
         """Calibración vigente; se relee si el análisis diario la ha cambiado (comprobado cada minuto)."""

@@ -321,16 +321,19 @@ def filas_resumen(res):
 
 def seccion_siguiente(siguiente):
     """Viajes que aún no han salido: horario frente al retraso heredado del viaje anterior del mismo coche."""
-    h, a = siguiente.get('horario'), siguiente.get('anterior')
+    h, a, c = siguiente.get('horario'), siguiente.get('anterior'), siguiente.get('cabeceras')
     if not (h and a):
         return ''
+    filas = (('Solo horario', h), ('Retraso del viaje anterior (regla fija)', a))
+    if c:
+        filas += (('Espera aprendida en cada cabecera', c),)
     return '\n'.join(['', '## 6b. Viajes que aún no han salido', '',
                       'Paradas del viaje siguiente de cada coche, previstas mientras el bus aún hace el anterior '
                       f"({siguiente['pares']:_} pares de viajes).".replace('_', '.'), '',
                       tabla(['Método', 'n', 'Error medio', '≤ 1 min', '≤ 2 min', 'Sesgo mediano'],
                             [[nombre, f"{x['n']:_}".replace('_', '.'), mmss(x['mae_s']), pct(x['dentro_1min']),
                               pct(x['dentro_2min']), mmss(x['sesgo_mediano_s'])]
-                             for nombre, x in (('Solo horario', h), ('Retraso del viaje anterior', a))]), ''])
+                             for nombre, x in filas]), ''])
 
 
 def seccion_margen(comprobacion, tabla):
@@ -354,7 +357,7 @@ def seccion_margen(comprobacion, tabla):
 
 
 def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar_modelo=False, calibracion=None,
-             mostrar=print):
+             mostrar=print, cabeceras=None):
     """Evalúa, escribe el informe y devuelve un resumen con las métricas principales."""
     hasta = hasta or datetime.now(timezone.utc)
     desde = hasta - timedelta(days=dias)
@@ -373,13 +376,21 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     mostrar('Evaluando…')
     calibrador = margen.Calibrador()
     res = evaluar(gtfs, viajes, pasos, retrasos, modelos, lineas, calibrador)
-    from operadores.dbus.backend.prediccion import viaje_anterior as va      # importa este módulo: aquí, no arriba
-    mostrar('Evaluando los viajes que aún no han salido (retraso del viaje anterior del mismo coche)…')
-    res_sig = va.evaluar(gtfs, viajes, pasos, retrasos, va.Cadena(gtfs), vueltas=(va.VUELTA_MIN_S,),
-                         calibrador=calibrador)
+    from operadores.dbus.backend.prediccion import cabeceras as cab           # importan este módulo: aquí
+    from operadores.dbus.backend.prediccion import viaje_anterior as va
+    mostrar('Evaluando los viajes que aún no han salido (retraso del viaje anterior y espera en cabecera)…')
+    cadena = va.Cadena(gtfs)
+    obs = cab.observaciones(gtfs, viajes, pasos, cadena)
+    fechas_obs = sorted({o['fecha'] for o in obs})
+    # Cada día se evalúa con la espera ajustada en los DEMÁS días; la tabla publicada usa todos
+    tablas = {f: cab.ajustar(obs, excluir_fecha=f) for f in fechas_obs} if len(fechas_obs) >= 2 else None
+    res_sig = va.evaluar(gtfs, viajes, pasos, retrasos, cadena, vueltas=(va.VUELTA_MIN_S,),
+                         calibrador=calibrador, tablas_cabeceras=tablas)
+    tabla_cab = cab.ajustar(obs)
     siguiente = {'horario': res_sig.metricas('total', '', 'horario'),
                  'anterior': res_sig.metricas('total', '', f'anterior_{va.VUELTA_MIN_S}'),
-                 'pares': res_sig.contadores['pares']}
+                 'cabeceras': res_sig.metricas('total', '', 'cabeceras'),
+                 'pares': res_sig.contadores['pares'], 'pares_cabeceras': len(obs)}
 
     fechas = sorted({viajes[c]['fecha'] for c in pasos})
     contexto = {'desde': local(desde).strftime('%d/%m %H:%M'), 'hasta': local(hasta).strftime('%d/%m %H:%M'),
@@ -403,6 +414,9 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     margen.guardar(tabla, carpeta / 'calibracion_llegadas.json')
     if calibracion:
         margen.guardar(tabla, calibracion)
+    if cabeceras and obs:
+        cab.guardar(tabla_cab, cabeceras)
+    cab.guardar(tabla_cab, carpeta / 'cabeceras.json')
     (carpeta / 'evaluacion.json').write_text(json.dumps(
         {'contexto': contexto, 'contadores': dict(res.contadores), 'resumen': resumen, 'margen': comprobacion,
          'siguiente': siguiente},

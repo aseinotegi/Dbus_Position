@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.18.0] · 1/12/2026 · Espera real en cabeceras y todas las paradas en el mapa
+- **Espera en cabecera aprendida por línea y cabecera** (`cabeceras.py`): `retraso de salida = max(base, retraso
+  de llegada − (colchón − vuelta))`. Ajustada cada noche por el análisis diario (`cabeceras.json`) y usada por el
+  mapa y el feed para los viajes que aún no han salido. Con 7 días y dejando fuera el día evaluado, la salida de
+  cabecera se prevé con 0:39 de error frente a 0:43 de la regla fija (81 % frente a 77 % a ≤ 1 min).
+- **Corregido: faltaban paradas en el mapa** (línea 8: Zarategi 8 y Gaztelu; también 24, B2, 33, 45 y B9). El
+  trazado tomaba las paradas del primer viaje del fichero, a veces una variante corta, y solo se dibujaba el
+  trazado principal. Ahora cada trazado usa su variante más común y el mapa dibuja las paradas de todas las
+  variantes: las 540 paradas con horario de las 38 líneas.
+
 ## [0.17.0] · 1/12/2026 · Cada viaje con sus propias paradas
 - **Corregido**: varios viajes comparten trazado con paradas distintas (variantes) y se usaban las paradas de uno
   solo. El horario de 4.861 de 34.308 viajes de Dbus (14 %) «no encajaba» y se quedaban sin previsión, también al

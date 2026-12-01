@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from ..ingesta.moveuskadi import ErrorFuente, descargar
 from .recorrido import Recorrido
 
-VERSION_RESUMEN = 3
+VERSION_RESUMEN = 4      # 4: paradas del trazado = su variante más común + todas sus paradas
 
 
 def _leer_csv(zf, nombre):
@@ -105,17 +105,35 @@ def construir_resumen(ruta_zip, lineas=()):
         rutas_piloto = {rid for rid, r in rutas.items() if rid in lineas or r['corto'] in lineas}
         viajes_piloto = {t for t, v in viajes.items() if not lineas or v[0] in rutas_piloto}
         paradas_shape = defaultdict(list)
+        todas_shape = {}
         tiempos = defaultdict(list)
         if 'stop_times.txt' in nombres and viaje_por_shape:
-            objetivo = {v: s for s, v in viaje_por_shape.items()}
+            # Las paradas de cada viaje: un trazado lo comparten variantes con paradas distintas. Antes se tomaban
+            # las del primer viaje del fichero, a veces una variante corta (línea 8: faltaban Zarategi y Gaztelu).
+            secuencias = defaultdict(list)
             for st in _leer_csv(zf, 'stop_times.txt'):
-                shape = objetivo.get(st['trip_id'])
                 hora = st.get('arrival_time') or st.get('departure_time')
+                secuencias[st['trip_id']].append((int(st['stop_sequence']), st['stop_id'],
+                                                  _segundos(hora) if hora else None))
+            patrones = defaultdict(Counter)                 # shape -> Counter(tupla de paradas)
+            ejemplo = {}                                    # (shape, tupla) -> un viaje con ese patrón
+            for trip, lista in secuencias.items():
+                lista.sort()
+                shape = viajes.get(trip, [None] * 4)[3]
                 if shape:
-                    paradas_shape[shape].append((int(st['stop_sequence']), st['stop_id'],
-                                                 _segundos(hora) if hora else None))
-                if hora and st['trip_id'] in viajes_piloto:
-                    tiempos[st['trip_id']].append((int(st['stop_sequence']), st['stop_id'], _segundos(hora)))
+                    patron = tuple(sid for _, sid, _ in lista)
+                    patrones[shape][patron] += 1
+                    ejemplo.setdefault((shape, patron), trip)
+                if trip in viajes_piloto:
+                    tiempos[trip] = [x for x in lista if x[2] is not None]
+            for shape, cnt in patrones.items():
+                principal = cnt.most_common(1)[0][0]
+                paradas_shape[shape] = secuencias[ejemplo[(shape, principal)]]
+                todas = list(principal)
+                for patron, _n in cnt.most_common()[1:]:
+                    todas += [sid for sid in patron if sid not in todas]
+                todas_shape[shape] = todas
+            del secuencias
         calendario = {}
         if 'calendar.txt' in nombres:
             dias = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
@@ -131,6 +149,7 @@ def construir_resumen(ruta_zip, lineas=()):
         trazados[sid] = {'puntos': [[round(lat, 6), round(lon, 6)] for _, lat, lon in pts],
                          'cabecera': cabecera_shape[sid].most_common(1)[0][0] if cabecera_shape[sid] else '',
                          'paradas': [s for _, s, _ in sorted(paradas_shape.get(sid, []))],
+                         'paradas_todas': todas_shape.get(sid, []),
                          'tiempos': _relativos([t for _, _, t in sorted(paradas_shape.get(sid, []))])}
     variantes = {}
     for (ruta, sentido), cnt in uso_shape.items():
@@ -220,15 +239,15 @@ class GtfsEstatico:
                         'cuota': round(n / total, 3) if total else None},
                         'geometry': {'type': 'LineString',
                                      'coordinates': [[lon, lat] for lat, lon in tr['puntos']]}})
-                    if orden == 0:
-                        for sid in tr['paradas']:
-                            p = self.parada(sid)
-                            if p and (sid, sentido) not in paradas_vistas:
-                                paradas_vistas.add((sid, sentido))
-                                features.append({'type': 'Feature', 'properties': {
-                                    'tipo': 'parada', 'linea': linea, 'sentido': sentido,
-                                    'stop_id': sid, 'nombre': p['nombre'], 'destino': tr['cabecera']},
-                                    'geometry': {'type': 'Point', 'coordinates': [p['lon'], p['lat']]}})
+                    # Paradas de todas las variantes de la línea (ramales y viajes con paradas distintas)
+                    for sid in tr.get('paradas_todas') or tr['paradas']:
+                        p = self.parada(sid)
+                        if p and (sid, sentido) not in paradas_vistas:
+                            paradas_vistas.add((sid, sentido))
+                            features.append({'type': 'Feature', 'properties': {
+                                'tipo': 'parada', 'linea': linea, 'sentido': sentido,
+                                'stop_id': sid, 'nombre': p['nombre'], 'destino': tr['cabecera']},
+                                'geometry': {'type': 'Point', 'coordinates': [p['lon'], p['lat']]}})
         return {'type': 'FeatureCollection', 'features': features}
 
     # ---- horarios

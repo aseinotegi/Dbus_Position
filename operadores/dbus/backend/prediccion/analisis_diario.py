@@ -30,6 +30,7 @@ from operadores.dbus.backend.prediccion.evaluacion import LOCAL, local, mmss, pc
 from plataforma.comun.config import DATOS, INFORMES
 
 CALIBRACION = DATOS / 'calibracion_llegadas.json'
+CABECERAS = DATOS / 'cabeceras.json'          # espera aprendida en cada cabecera (la lee el mapa)
 METRICAS = DATOS / 'metricas_diarias.jsonl'
 RESUMEN = DATOS / 'resumen' / 'dbus.json'
 LATIDO = Path(os.environ.get('ANALISIS_LATIDO', '/tmp/analisis.latido'))
@@ -53,7 +54,8 @@ def texto_resumen(llegadas, posicion, anterior=None):
                       f"ancho típico {mmss(m['anchura_mediana_s'])}")
     s = llegadas.get('siguiente') or {}
     if s.get('anterior') and s.get('horario'):
-        partes.append(f"viajes sin salir: {mmss(s['anterior']['mae_s'])} con el viaje anterior "
+        mejor = s.get('cabeceras') or s['anterior']
+        partes.append(f"viajes sin salir: {mmss(mejor['mae_s'])} con el viaje anterior "
                       f"(horario {mmss(s['horario']['mae_s'])})")
     elif 'siguiente' in llegadas:
         # La cadena sale del formato del trip_id de Dbus: si deja de encajar, que se vea
@@ -67,7 +69,8 @@ def texto_resumen(llegadas, posicion, anterior=None):
 def ejecutar(dias, conservar):
     inicio = time.monotonic()
     mostrar(f'Análisis diario: últimos {dias} días')
-    llegadas = evaluacion.ejecutar(dias=dias, salida=INFORMES, calibracion=CALIBRACION, mostrar=mostrar)
+    llegadas = evaluacion.ejecutar(dias=dias, salida=INFORMES, calibracion=CALIBRACION, mostrar=mostrar,
+                                   cabeceras=CABECERAS)
     posicion = evaluacion_posicion.ejecutar(dias=dias, salida=INFORMES, mostrar=mostrar)
     anterior = None
     if METRICAS.exists():
@@ -82,6 +85,7 @@ def ejecutar(dias, conservar):
             'llegadas_horario_mae_s': g['horario']['mae_s'],
             'siguiente_horario_mae_s': ((llegadas.get('siguiente') or {}).get('horario') or {}).get('mae_s'),
             'siguiente_anterior_mae_s': ((llegadas.get('siguiente') or {}).get('anterior') or {}).get('mae_s'),
+            'siguiente_cabeceras_mae_s': ((llegadas.get('siguiente') or {}).get('cabeceras') or {}).get('mae_s'),
             'margen_cobertura': (llegadas['margen'] or {}).get('cobertura'),
             'margen_anchura_s': (llegadas['margen'] or {}).get('anchura_mediana_s'),
             'posicion': posicion['estrategias'],

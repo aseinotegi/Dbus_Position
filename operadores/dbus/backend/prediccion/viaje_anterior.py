@@ -73,10 +73,13 @@ def retraso_heredado(retraso_anterior_s, colchon_s, vuelta_min_s=VUELTA_MIN_S):
     return max(0.0, retraso_anterior_s - max(0.0, colchon_s - vuelta_min_s))
 
 
-def prever_siguiente(gtfs, cadena, trip_anterior, fecha, retraso_anterior_s, vuelta_min_s=VUELTA_MIN_S):
+def prever_siguiente(gtfs, cadena, trip_anterior, fecha, retraso_anterior_s, vuelta_min_s=VUELTA_MIN_S,
+                     cabeceras=None):
     """(trip, retraso_s, horario_utc, recorrido) del viaje siguiente del mismo coche, o None.
 
     ``retraso_anterior_s`` es el retraso actual del viaje en curso, medido por GPS (regla de cabecera incluida).
+    Con ``cabeceras`` (tabla de ``cabeceras.py``) se usa la espera aprendida en esa línea y cabecera; sin ella, la
+    regla fija con ``vuelta_min_s``.
     """
     trip = cadena.siguiente.get(trip_anterior)
     info = gtfs.viaje(trip) if trip else None
@@ -84,7 +87,13 @@ def prever_siguiente(gtfs, cadena, trip_anterior, fecha, retraso_anterior_s, vue
     horario = ev.horario_del_viaje(gtfs, trip, fecha, rec) if rec else None
     if not horario:
         return None
-    return trip, retraso_heredado(retraso_anterior_s, cadena.colchon[trip], vuelta_min_s), horario, rec
+    if cabeceras:
+        from operadores.dbus.backend.prediccion import cabeceras as cab
+        linea = gtfs.resumen.get('rutas', {}).get(info['ruta'], {}).get('corto', info['ruta'])
+        retraso = cab.retraso_salida(cabeceras, linea, rec.paradas[0][0], retraso_anterior_s, cadena.colchon[trip])
+    else:
+        retraso = retraso_heredado(retraso_anterior_s, cadena.colchon[trip], vuelta_min_s)
+    return trip, retraso, horario, rec
 
 
 # ---------------------------------------------------------------------------------------------- evaluación
@@ -96,7 +105,8 @@ def cubo(valor, cubos, formato='{a}–{b} min'):
     return None
 
 
-def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, cadena, vueltas=VUELTAS_EVALUADAS, calibrador=None):
+def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, cadena, vueltas=VUELTAS_EVALUADAS, calibrador=None,
+            tablas_cabeceras=None):
     """Errores (previsto − real) en las paradas del viaje SIGUIENTE, previstas con cada GPS del anterior.
 
     Métodos: ``horario`` (lo que hoy publica el feed para un viaje sin salir: nada, es decir, el horario),
@@ -153,8 +163,15 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, cadena, vueltas=VUELTAS_EVA
                 for vuelta in vueltas:
                     previsto = prog + timedelta(seconds=retraso_heredado(retraso_a, colchon, vuelta))
                     res.anotar(f'anterior_{vuelta}', (previsto - t_real).total_seconds(), **dims)
-                if calibrador is not None:
+                if tablas_cabeceras is not None:
+                    # Espera aprendida, ajustada sin el día evaluado (``tablas_cabeceras[fecha]``)
+                    from operadores.dbus.backend.prediccion import cabeceras as cab
+                    previsto = prog + timedelta(seconds=cab.retraso_salida(
+                        tablas_cabeceras.get(v_a['fecha']), linea, rec_b.paradas[0][0], retraso_a, colchon))
+                    res.anotar('cabeceras', (previsto - t_real).total_seconds(), **dims)
+                else:
                     previsto = prog + timedelta(seconds=retraso_heredado(retraso_a, colchon, VUELTA_MIN_S))
+                if calibrador is not None:
                     calibrador.anotar(v_a['fecha'], SITUACION, linea, (previsto - emitida).total_seconds() / 60,
                                       (previsto - t_real).total_seconds())
                 if dbus is not None:
