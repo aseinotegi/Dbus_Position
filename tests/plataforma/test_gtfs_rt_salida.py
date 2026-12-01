@@ -7,6 +7,23 @@ from plataforma.tiempo_real.gtfs_rt_salida import _varint, feed_trip_updates
 
 
 class TestFeed(unittest.TestCase):
+    def test_no_confunde_cuerpo_invalido_con_feed_vacio(self):
+        for cuerpo in (b'', b'\x0a\x00'):
+            with self.subTest(cuerpo=cuerpo), self.assertRaises(ValueError):
+                gtfs_rt.leer_feed(cuerpo)
+
+    def test_interoperabilidad_con_esquema_oficial(self):
+        from google.transit import gtfs_realtime_pb2
+        salida = feed_trip_updates(1796020100, [{'id': 'T1', 'trip_update': {
+            'trip': {'trip_id': 'T1'}, 'delay': -45,
+            'stop_time_update': [{'stop_id': 'S1', 'arrival': {'time': 1796020115, 'delay': -45}}]}}])
+        oficial = gtfs_realtime_pb2.FeedMessage()
+        oficial.ParseFromString(salida)
+        self.assertTrue(oficial.IsInitialized())
+        self.assertEqual(oficial.entity[0].trip_update.stop_time_update[0].arrival.delay, -45)
+        oficial.header.incrementality = gtfs_realtime_pb2.FeedHeader.DIFFERENTIAL
+        with self.assertRaisesRegex(ValueError, 'DIFFERENTIAL'):
+            gtfs_rt.leer_feed(oficial.SerializeToString())
     def test_varint_negativo_en_diez_bytes(self):
         self.assertEqual(_varint(300), bytes([0xAC, 0x02]))
         self.assertEqual(len(_varint(-8)), 10)

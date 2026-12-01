@@ -32,6 +32,7 @@ from . import gtfs_rt
 from .moveuskadi import USER_AGENT, iso
 from . import catalogo, servicios
 from .almacen_red import AlmacenRed
+from .buzon import Buzon, escribir_atomico
 
 RED = DATOS / 'red'
 MAX_BYTES = {'gtfs': 200_000_000, 'netex': 200_000_000}
@@ -73,6 +74,8 @@ class Recolector:
         else:
             self.almacen = AlmacenRed(RED / 'red.sqlite')
         self.brutos = None if args.sin_brutos else RED / 'brutos'
+        self.buzon = Buzon(RED / 'pendientes')
+        self.procesando = threading.RLock()
         self.parar = threading.Event()
         self.lock = threading.Lock()
         self.feeds = []
@@ -142,11 +145,8 @@ class Recolector:
             if cuerpo is None or sha == est['sha256']:
                 est['sin_cambios'] += 1
             else:
-                entidades, nuevas, hora_feed = self.procesar(feed, cuerpo, sha, recepcion)
-                self.almacen.consulta(feed['operador'], feed['tipo'], recepcion, 'ok', http, len(cuerpo), sha, hora_feed,
-                                      entidades, nuevas, int((time.monotonic() - t0) * 1000))
-                est.update(sha256=sha, bytes=len(cuerpo), cambios=est['cambios'] + 1,
-                           ultimo_cambio_utc=iso(recepcion), entidades=entidades)
+                self.buzon.encolar(feed, cuerpo, recepcion, http)
+            self.reprocesar(feed['url'])
             # Confirmar las cabeceras SOLO después de persistir. Un fallo debe poder reintentarse.
             est.update(errores_seguidos=0, ultimo_error=None, ultimo_ok_utc=iso(recepcion), etag=etag, last_modified=lm)
         except Exception as exc:  # también fallos de persistencia: no dar el feed por guardado
@@ -168,9 +168,32 @@ class Recolector:
         local = recepcion.astimezone()
         carpeta = self.brutos / feed['operador'] / local.strftime('%Y-%m-%d')
         carpeta.mkdir(parents=True, exist_ok=True)
-        nombre = f'{feed["tipo"]}-{local:%H%M%S}-{sha[:10]}{EXTENSION.get(feed["tipo"], ".bin")}.gz'
-        with gzip.open(carpeta / nombre, 'wb', compresslevel=6) as g:
-            g.write(cuerpo)
+        nombre = f'{feed["tipo"]}-{local:%H%M%S%f}-{sha[:10]}{EXTENSION.get(feed["tipo"], ".bin")}.gz'
+        escribir_atomico(carpeta / nombre, (gzip.compress(cuerpo, compresslevel=6, mtime=0),))
+
+    def reprocesar(self, url=None):
+        """FIFO de capturas; el fallo de BD deja la captura pendiente, nunca la confirma.
+
+        El candado evita que la recuperación periódica y una descarga procesen el mismo
+        archivo a la vez. Un formato inválido se conserva en cuarentena para su revisión.
+        """
+        with self.procesando:
+            for ruta in self.buzon.pendientes(url)[:100]:
+                try:
+                    meta, cuerpo, recepcion = self.buzon.leer(ruta)
+                    feed = meta['feed']
+                    entidades, nuevas, hora_feed = self.procesar(feed, cuerpo, meta['sha256'], recepcion)
+                except (ValueError, KeyError, TypeError) as exc:
+                    self.buzon.rechazar(ruta, f'{type(exc).__name__}: {exc}'[:300])
+                    raise ValueError('Captura inválida conservada en cuarentena') from exc
+                self.almacen.consulta(feed['operador'], feed['tipo'], recepcion, 'ok', meta['http'],
+                                      len(cuerpo), meta['sha256'], hora_feed, entidades, nuevas)
+                self.buzon.confirmar(ruta)
+                est = self.estado.get(feed['url'])
+                if est is not None:
+                    est.update(sha256=meta['sha256'], bytes=len(cuerpo), cambios=est['cambios'] + 1,
+                               ultimo_cambio_utc=iso(recepcion), entidades=entidades,
+                               ultimo_ok_utc=iso(recepcion), errores_seguidos=0, ultimo_error=None)
 
     def procesar(self, feed, cuerpo, sha, recepcion):
         """Archiva el original y guarda lo interpretado. Devuelve (entidades, nuevas, hora_feed)."""
@@ -180,9 +203,7 @@ class Recolector:
             carpeta.mkdir(parents=True, exist_ok=True)
             fichero = carpeta / f'{recepcion.astimezone():%Y%m%d}-{sha[:10]}.zip'
             if not fichero.exists():
-                temporal = fichero.with_suffix('.tmp')
-                temporal.write_bytes(cuerpo)
-                temporal.replace(fichero)
+                escribir_atomico(fichero, (cuerpo,))
             if self.almacen.gtfs_version(feed['operador'] + ('' if tipo == 'gtfs' else ':netex'), sha, recepcion,
                                          str(fichero.relative_to(RED)), len(cuerpo)):
                 print(f'{datetime.now():%H:%M:%S}  {feed["operador"]}: nueva versión de {tipo.upper()} '
@@ -225,6 +246,7 @@ class Recolector:
         estado = {'actualizado_utc': iso(ahora()), 'inicio_utc': iso(self.inicio), 'feeds_total': len(feeds),
                   'servicio': self.servicio, 'almacen': self.args.almacen, 'almacen_ok': True,
                   'cobertura': self.cobertura, 'feeds_ok_10min': ok_reciente,
+                  'cola': self.buzon.estado(),
                   'base_de_datos': self.resumen_bd, 'feeds': feeds}
         if hasattr(self.almacen, 'guardar_estado'):
             try:
@@ -241,8 +263,13 @@ class Recolector:
         if hasattr(self.almacen, 'adquirir'):
             self.almacen.adquirir()
         self.actualizar_catalogo()
+        try:
+            self.reprocesar()  # también capturas de fuentes que han desaparecido del catálogo
+        except Exception as exc:
+            print(f'Recuperación pendiente: {type(exc).__name__}', flush=True)
         print(f'Recopilando en {RED} · brutos {"no" if self.brutos is None else "sí"} · Ctrl+C para parar', flush=True)
         ultimo_estado = 0.0
+        ultimo_reintento = time.monotonic()
         with ThreadPoolExecutor(max_workers=self.args.hilos) as pool:
             if self.args.una_ronda:
                 list(pool.map(self.consultar, self.feeds))
@@ -250,6 +277,12 @@ class Recolector:
                 return 0
             while not self.parar.is_set():
                 ahora_m = time.monotonic()
+                if ahora_m - ultimo_reintento > 60:
+                    try:
+                        self.reprocesar()
+                    except Exception as exc:
+                        print(f'Recuperación pendiente: {type(exc).__name__}', flush=True)
+                    ultimo_reintento = time.monotonic()
                 if ahora_m - self.indice_actualizado > (24 * 3600 if self.indice_disponible else 120):
                     self.actualizar_catalogo()
                 with self.lock:

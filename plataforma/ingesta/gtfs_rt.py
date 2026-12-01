@@ -22,6 +22,10 @@ def leer_feed(body):
     """(cabecera, [entidades decodificadas])."""
     feed = protobuf(body)
     cab = _msg(feed, 1)
+    if not _str(cab, 1):
+        raise ValueError('Falta la cabecera o la versión GTFS-RT')
+    if _v(cab, 2, 0) != 0:
+        raise ValueError('Solo se admite GTFS-RT FULL_DATASET; DIFFERENTIAL requiere reconciliación')
     cabecera = {'version': _str(cab, 1), 'incremental': _v(cab, 2, 0) == 1, 'hora': _epoch(_v(cab, 3))}
     return cabecera, [protobuf(e) for e in feed.get(2, [])]
 

@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: lasarte
+      PGUSER: ingesta_lasarte
+    secrets: !override
+      - source: pg_ingesta_lasarte
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/lasarte:/app/datos

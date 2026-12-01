@@ -91,9 +91,15 @@ def leer_copias(carpeta=COPIAS):
         ultima = json.loads((carpeta / 'ultima.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         ultima = None
+    externa = {'configurada': False, 'ok': False}
+    if (carpeta / 'externa.json').exists():
+        try:
+            externa = json.loads((carpeta / 'externa.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            externa = {'configurada': True, 'ok': False}
     ficheros = sorted(({'fichero': p.name, 'bytes': p.stat().st_size} for p in carpeta.glob('transporte-*.dump')),
                       key=lambda f: f['fichero'], reverse=True)
-    return {'disponible': True, 'ultima': ultima, 'ficheros': ficheros}
+    return {'disponible': True, 'ultima': ultima, 'ficheros': ficheros, 'externa': externa}
 
 
 def leer_disco(carpeta=COPIAS):
@@ -159,6 +165,16 @@ def alertas(revision):
                 lista.append({'clave': 'copia:antigua', 'nivel': 'critico',
                               'texto': f'La última copia correcta tiene {int((ahora - fin).total_seconds() // 3600)} h'})
     disco = revision.get('disco')
+    externa = copias.get('externa', {})
+    if externa.get('configurada'):
+        try:
+            fin = datetime.fromisoformat(externa['fin_utc'].replace('Z', '+00:00'))
+            sana = externa.get('ok') and timedelta(0) <= ahora - fin <= COPIA_MAX
+        except (KeyError, ValueError, TypeError):
+            sana = False
+        if not sana:
+            lista.append({'clave': 'copia:externa', 'nivel': 'critico',
+                          'texto': 'La copia externa configurada está fallida, caducada o sin estado válido'})
     if disco and disco['fraccion'] > DISCO_MAX:
         lista.append({'clave': 'disco', 'nivel': 'critico', 'texto': f"Disco al {disco['fraccion']:.0%}"})
     return lista
@@ -204,6 +220,9 @@ def resumen(revision):
     if silenciosos:
         lineas.append(f"Sin datos publicados (feeds vacíos): {len(silenciosos)} operadores")
     ultima = (revision.get('copias') or {}).get('ultima')
+    externa = (revision.get('copias') or {}).get('externa', {})
+    if not externa.get('configurada'):
+        lineas.append('Copia externa: sin configurar; las copias locales no cubren la pérdida del equipo.')
     if ultima and ultima.get('ok'):
         fin = datetime.fromisoformat(ultima['fin_utc'].replace('Z', '+00:00'))
         lineas.append(f"Copia: {fin.astimezone(LOCAL):%d/%m %H:%M}, {tamano(ultima['bytes'])}, "

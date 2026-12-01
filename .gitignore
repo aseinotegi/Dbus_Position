@@ -4,6 +4,11 @@ logs/
 
 # Configuración local
 .env
+.secretos/
+.coverage*
+coverage.json
+coverage.xml
+.ruff_cache/
 .venv/
 
 # Python

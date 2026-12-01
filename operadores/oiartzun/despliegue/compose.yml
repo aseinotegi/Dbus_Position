@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: oiartzun
+      PGUSER: ingesta_oiartzun
+    secrets: !override
+      - source: pg_ingesta_oiartzun
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/oiartzun:/app/datos

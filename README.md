@@ -125,6 +125,9 @@ sus utilidades de predicción y auditoría como código reutilizable, fuera del 
 
 ## Desarrollo y verificación
 
+Antes de desarrollar o desplegar, leer [calidad e industrialización](docs/calidad/README.md): revisión
+inicial, requisitos de aceptación y riesgos pendientes. Las reglas de trabajo están en [AGENTS.md](AGENTS.md).
+
 ```bash
 python -m venv .venv
 # Activar .venv según el sistema operativo
@@ -132,7 +135,8 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -t . -v
 ```
 
-Las pruebas PostgreSQL se activan con `TEST_DATABASE_URL`, apuntando a una base **desechable**.
+Las pruebas PostgreSQL se activan con `TEST_DATABASE_URL`, apuntando a una base **desechable** cuyo nombre
+empiece por `test_`. CI usa `python -m tests.verificar` y falla si falta la base o se omite alguna prueba.
 Cubren deduplicación persistente, rollback, exclusión de recolectores duplicados, importación repetida,
 copia SQLite con WAL y contrato HTTP. Sin esa variable se omiten las pruebas de integración.
 

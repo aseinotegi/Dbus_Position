@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: lurraldebus
+      PGUSER: ingesta_lurraldebus
+    secrets: !override
+      - source: pg_ingesta_lurraldebus
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/lurraldebus:/app/datos
