@@ -21,7 +21,7 @@ import json
 import threading
 import time
 import webbrowser
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -54,6 +54,7 @@ FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
 PARADAS_PREDICCION = 5        # próximas paradas para las que se guarda la predicción de llegada
 ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 min'))
 METODOS_MARCADOR = ('gps', 'dbus', 'horario')
+DUPLICADO = 'otro bus más reciente en el mismo viaje'
 HORIZONTE_SIGUIENTE_S = 3600  # viajes sin salir: solo los que empiezan en la próxima hora (lo evaluado)
 
 
@@ -188,6 +189,8 @@ class Motor:
         self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
         self.inicio_viaje = {}                # trip_id -> 'AAAAMMDD HH:MM:SS' (fecha y hora de salida del viaje)
         self.feed_cache = (0.0, None)         # (instante, (timestamp, entidades)) del feed GTFS-RT
+        self.feed_cobertura = None            # buses en ruta, cuántos publica el feed y por qué faltan los demás
+        self.feed_validado = (None, None)     # (timestamp del feed, validación de sus bytes)
         self.margen = None                    # calibración del margen de confianza (la renueva el análisis diario)
         self.margen_firma = None
         self.margen_revisado = 0.0
@@ -340,14 +343,18 @@ class Motor:
             reloj = self.reloj_actual()
             tabla = self.tabla_margen()
             entidades = []
-            for v in self.fusion.vehiculos.values():
-                trip = v.get('viaje_id')
-                if not trip or (reloj - v['gps']).total_seconds() > max_edad_s:
-                    continue
+            fuera = Counter()            # por qué un bus en ruta no está en el feed (cobertura)
+            por_viaje, duplicados = self.buses_por_viaje(reloj, max_edad_s)
+            en_ruta = len(por_viaje) + duplicados
+            if duplicados:
+                fuera[DUPLICADO] = duplicados
+            for trip, v in por_viaje.items():
                 info = self.gtfs.viaje(trip) if self.gtfs.disponible else None
-                rec, metros, _r, _o = self.situar(v)
+                rec, metros, _r, _o = self.situar(v) if info else (None, None, None, None)
                 hor = self.horario(trip, rec) if info and rec and metros is not None else None
                 if not hor:
+                    fuera['viaje que no está en el GTFS' if not info else 'fuera de su recorrido'
+                          if not (rec and metros is not None) else 'horario que no encaja con su trazado'] += 1
                     continue
                 retraso = round(self.retraso_gps(v, rec, metros, hor))
                 situacion = 'en cabecera' if metros <= rec.paradas[0][1] + ev.CABECERA_M else 'en ruta'
@@ -363,6 +370,7 @@ class Motor:
                         evento['uncertainty'] = round((fila[2] - fila[0]) / 2)
                     actualizaciones.append({'stop_id': sid, 'arrival': evento, 'departure': dict(evento)})
                 if not actualizaciones:
+                    fuera['terminando: sin paradas por delante'] += 1
                     continue
                 inicio = self.inicio_viaje.get(trip) or ''
                 entidades.append({'id': f"{trip}-{self.fecha_viaje.get(trip, '')}", 'trip_update': {
@@ -371,6 +379,7 @@ class Motor:
                     'vehicle': {'id': v['vehiculo_id'], 'label': v['vehiculo_id']},
                     'timestamp': int(v['gps'].timestamp()), 'delay': retraso,
                     'stop_time_update': actualizaciones}})
+            con_bus = len(entidades)
             for s in self.previsiones_siguientes(reloj, max_edad_s).values():
                 actualizaciones = []
                 for idx, (sid, _d) in enumerate(s['recorrido'].paradas):
@@ -386,8 +395,32 @@ class Motor:
                              'start_time': self._hora_gtfs(s['trip'])},
                     'timestamp': s['gps'], 'delay': s['retraso_s'], 'stop_time_update': actualizaciones}})
             resultado = (int(reloj.timestamp()), entidades)
+            terminando = fuera['terminando: sin paradas por delante'] + fuera[DUPLICADO]
+            self.feed_cobertura = {
+                'reloj_utc': iso(reloj), 'buses_en_ruta': en_ruta, 'viajes_con_bus': con_bus,
+                'viajes_sin_salir': len(entidades) - con_bus,
+                'cobertura': round(con_bus / (en_ruta - terminando), 3) if en_ruta > terminando else None,
+                'fuera_del_feed': dict(fuera),
+                'gps_mas_reciente_s': min((round((reloj - v['gps']).total_seconds())
+                                          for v in self.fusion.vehiculos.values()), default=None)}
         self.feed_cache = (time.monotonic(), resultado)
         return resultado
+
+    def estado_feed(self):
+        """Calidad del feed tal como se publica: cobertura de los buses en ruta y validación de los bytes."""
+        from plataforma.tiempo_real import calidad_feed
+        from plataforma.tiempo_real.gtfs_rt_salida import feed_trip_updates
+        marca, entidades = self.feed_previsiones()
+        if self.feed_validado[0] != marca:
+            tiempos = self.gtfs.resumen.get('tiempos', {})
+
+            def horario(trip):
+                info = self.gtfs.viaje(trip)
+                return (info['ruta'], [sid for sid, _ in tiempos.get(trip, [])]) if info else None
+            self.feed_validado = (marca, calidad_feed.validar(feed_trip_updates(marca, entidades),
+                                                              self.reloj_actual().timestamp(), horario))
+        return {'version': 1, 'operador': 'dbus', 'modo': self.modo, 'generado_utc': iso(ahora_utc()),
+                'feed_timestamp': marca, **(self.feed_cobertura or {}), 'validacion': self.feed_validado[1]}
 
     def previsiones_siguientes(self, reloj, max_edad_s=600):
         """{trip: previsión} de los viajes que aún no han salido y empiezan en la próxima hora, con el retraso que
@@ -395,11 +428,9 @@ class Motor:
         Llamar con ``self.lock``."""
         if not self.cadena:
             return {}
-        recientes = [v for v in self.fusion.vehiculos.values()
-                     if v.get('viaje_id') and (reloj - v['gps']).total_seconds() <= max_edad_s]
-        con_bus = {v['viaje_id'] for v in recientes}
+        por_viaje, _ = self.buses_por_viaje(reloj, max_edad_s)
         salida = {}
-        for v in recientes:
+        for v in por_viaje.values():
             rec, metros, _r, _o = self.situar(v)
             hor = self.horario(v['viaje_id'], rec) if rec and metros is not None else None
             if not hor:
@@ -407,7 +438,7 @@ class Motor:
             fecha = self.fecha_viaje.get(v['viaje_id']) or reloj.astimezone(ev.LOCAL).strftime('%Y%m%d')
             prevision = va.prever_siguiente(self.gtfs, self.cadena, v['viaje_id'], fecha,
                                             self.retraso_gps(v, rec, metros, hor))
-            if not prevision or prevision[0] in con_bus:
+            if not prevision or prevision[0] in por_viaje:
                 continue
             trip, retraso, horario, rec_b = prevision
             if (horario[0] - reloj).total_seconds() > HORIZONTE_SIGUIENTE_S:
@@ -418,6 +449,23 @@ class Motor:
                             'linea': self.gtfs.resumen.get('rutas', {}).get(info['ruta'], {}).get('corto', info['ruta']),
                             'anterior': v['viaje_id'], 'vehiculo_id': v['vehiculo_id'], 'gps': int(v['gps'].timestamp())}
         return salida
+
+    def buses_por_viaje(self, reloj, max_edad_s=600):
+        """({trip: vehículo}, descartados). Un bus por viaje, el de GPS más reciente: cuando Dbus cambia de bus,
+        el sustituido puede seguir anunciando el viaje un rato (visto el 1/12/2026) y GTFS-RT no admite repetidos."""
+        por_viaje = {}
+        descartados = 0
+        for v in self.fusion.vehiculos.values():
+            trip = v.get('viaje_id')
+            if not trip or (reloj - v['gps']).total_seconds() > max_edad_s:
+                continue
+            otro = por_viaje.get(trip)
+            if otro is not None:
+                descartados += 1
+                if otro['gps'] >= v['gps']:
+                    continue
+            por_viaje[trip] = v
+        return por_viaje, descartados
 
     def _hora_gtfs(self, trip):
         """Hora de salida del viaje como en el GTFS (HH:MM:SS, puede pasar de 24:00)."""
@@ -1126,6 +1174,8 @@ def crear_manejador(motor):
                 return self._json(motor.datos(linea if linea in motor.lineas else None))
             if url.path == '/api/lineas':
                 return self._json(motor.geojson)
+            if url.path == '/gtfs-rt/estado.json':
+                return self._json(motor.estado_feed())
             if url.path in ('/gtfs-rt/trip-updates.pb', '/gtfs-rt/trip-updates.json'):
                 from plataforma.tiempo_real.gtfs_rt_salida import feed_trip_updates
                 marca, entidades = motor.feed_previsiones()

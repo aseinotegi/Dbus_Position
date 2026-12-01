@@ -8,6 +8,7 @@ import json
 import math
 import os
 import shutil
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -26,6 +27,11 @@ COPIA_MAX = timedelta(hours=26)
 DISCO_MAX = 0.85
 COPIAS = Path(os.environ.get('COPIAS_DIR', '/app/copias'))
 RESUMENES = Path(os.environ.get('RESUMENES_DIR', '/app/resumenes'))   # <operador>/*.json de los análisis diarios
+# Feeds GTFS-RT que publicamos: «nombre=url_del_estado,...». Cada URL devuelve el estado.json del feed.
+FEEDS_PUBLICADOS = os.environ.get('FEEDS_PUBLICADOS', '')
+FEED_PARADO_S = 180              # el feed no avanza: el motor que lo genera está atascado
+FEED_COBERTURA_MIN = float(os.environ.get('FEED_COBERTURA_MIN', '0.75'))
+FEED_MIN_BUSES = 10              # con menos buses en ruta (noche) la cobertura no es significativa
 
 try:
     from zoneinfo import ZoneInfo
@@ -109,7 +115,51 @@ def leer_disco(carpeta=COPIAS):
     return {'total': uso.total, 'usado': uso.used, 'libre': uso.free, 'fraccion': uso.used / uso.total}
 
 
-def revisar(con, ahora=None, carpeta_copias=COPIAS):
+def leer_feeds_publicados(config=None, ahora=None, abrir=urllib.request.urlopen):
+    """[{'nombre', 'url', 'estado' o None, 'error' o None}] de cada feed configurado en FEEDS_PUBLICADOS."""
+    config = FEEDS_PUBLICADOS if config is None else config
+    salida = []
+    for parte in (x.strip() for x in config.split(',') if x.strip()):
+        nombre_feed, _, url = parte.partition('=')
+        fila = {'nombre': nombre_feed.strip(), 'url': url.strip(), 'estado': None, 'error': None}
+        try:
+            with abrir(fila['url'], timeout=15) as r:
+                fila['estado'] = json.loads(r.read(5_000_000))
+        except (OSError, ValueError) as exc:     # URLError y timeouts son OSError
+            fila['error'] = f'{type(exc).__name__}: {exc}'[:200]
+        salida.append(fila)
+    return salida
+
+
+def alertas_feeds(feeds, ahora):
+    """Feed caído, parado, inválido o con poca cobertura de los buses en ruta."""
+    from ..tiempo_real.calidad_feed import describir
+    lista = []
+    for f in feeds:
+        base = f"feed:{f['nombre']}"
+        nom = f"Feed GTFS-RT {f['nombre']}"
+        e = f['estado']
+        if e is None:
+            lista.append({'clave': f'{base}:caido', 'nivel': 'critico', 'texto': f"{nom}: no responde ({f['error']})"})
+            continue
+        edad = ahora.timestamp() - e['feed_timestamp'] if e.get('feed_timestamp') else None
+        if edad is None or edad > FEED_PARADO_S:
+            lista.append({'clave': f'{base}:parado', 'nivel': 'critico',
+                          'texto': f"{nom}: no se actualiza" + (f' desde hace {int(edad // 60)} min' if edad else '')})
+        v = e.get('validacion') or {}
+        if v and not v.get('ok', True):
+            lista.append({'clave': f'{base}:invalido', 'nivel': 'critico',
+                          'texto': f"{nom}: no cumple GTFS-RT ({describir(v)})"})
+        cob = e.get('cobertura')
+        if cob is not None and (e.get('buses_en_ruta') or 0) >= FEED_MIN_BUSES and cob < FEED_COBERTURA_MIN:
+            causa = max((e.get('fuera_del_feed') or {}).items(), key=lambda x: x[1], default=None)
+            lista.append({'clave': f'{base}:cobertura', 'nivel': 'aviso',
+                          'texto': f"{nom}: solo publica el {cob:.0%} de los buses en ruta"
+                                   + (f' (sobre todo: {causa[0]}, {causa[1]})' if causa else '')})
+    return lista
+
+
+def revisar(con, ahora=None, carpeta_copias=COPIAS, feeds=None):
     """Instantánea completa. ``con`` debe devolver filas como diccionarios (row_factory=dict_row)."""
     ahora = ahora or datetime.now(timezone.utc)
     tamanos, total_bd = _tamanos(con)
@@ -130,7 +180,8 @@ def revisar(con, ahora=None, carpeta_copias=COPIAS):
             'consultas_24h': _consultas(con, s, ahora),
             'bytes': tamanos.get(s, 0)})
     revision = {'generado_utc': ahora, 'servicios': servicios, 'base_de_datos_bytes': total_bd,
-                'copias': leer_copias(carpeta_copias), 'disco': leer_disco(carpeta_copias)}
+                'copias': leer_copias(carpeta_copias), 'disco': leer_disco(carpeta_copias),
+                'feeds_publicados': leer_feeds_publicados(ahora=ahora) if feeds is None else feeds}
     revision['alertas'] = alertas(revision)
     return revision
 
@@ -177,6 +228,7 @@ def alertas(revision):
                           'texto': 'La copia externa configurada está fallida, caducada o sin estado válido'})
     if disco and disco['fraccion'] > DISCO_MAX:
         lista.append({'clave': 'disco', 'nivel': 'critico', 'texto': f"Disco al {disco['fraccion']:.0%}"})
+    lista += alertas_feeds(revision.get('feeds_publicados') or [], ahora)
     return lista
 
 
@@ -227,6 +279,13 @@ def resumen(revision):
         fin = datetime.fromisoformat(ultima['fin_utc'].replace('Z', '+00:00'))
         lineas.append(f"Copia: {fin.astimezone(LOCAL):%d/%m %H:%M}, {tamano(ultima['bytes'])}, "
                       f"restauración verificada ({miles(ultima['total'])} filas)")
+    for f in revision.get('feeds_publicados') or []:
+        e = f['estado']
+        if e:
+            cob = f", {e['cobertura']:.0%} de los buses en ruta" if e.get('cobertura') is not None else ''
+            valido = 'válido' if (e.get('validacion') or {}).get('ok', True) else 'con errores'
+            lineas.append(f"Feed GTFS-RT {f['nombre']}: {e.get('viajes_con_bus', 0)} viajes en ruta y "
+                          f"{e.get('viajes_sin_salir', 0)} sin salir{cob}, {valido}")
     for extra in resumenes_operadores(revision['generado_utc']):
         lineas.append(extra)
     lineas.append(f"Base de datos: {tamano(revision['base_de_datos_bytes'])}")

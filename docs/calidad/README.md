@@ -47,7 +47,7 @@ malformados a producción. El chequeo del protocolo usó el lector real y los bi
 | ID | Requisito | Estado / criterio de cierre |
 | --- | --- | --- |
 | Q01 | CI en push/PR, integración obligatoria y main protegida | Verificado el 01/12/2026: checks correctos y protección activa, también para administradores |
-| Q02 | Límites HTTP y validación GTFS-RT | Corregido, probado en CI y desplegado el 01/12/2026; muestras recientes de 25 feeds RT compatibles |
+| Q02 | Límites HTTP y validación GTFS-RT | Corregido, probado en CI y desplegado el 01/12/2026; muestras recientes de 25 feeds RT compatibles. Feed **publicado**: validación continua de sus bytes y vigilancia (v0.15.0); el 01/12 detectó un viaje repetido en vivo, corregido con regresión. Pendiente: pasar el validador de MobilityData |
 | Q03 | Credenciales por operador y API de lectura | Pruebas negativas en CI; desplegado y verificado: usuarios separados, lector sin INSERT/CREATE y copia sin superusuario |
 | Q04 | Recuperación de capturas recibidas | Fallo de BD/reinicio/repetición probados; desplegado, sin capturas pendientes ni cuarentena en la comprobación inicial |
 | Q05 | Copias externas de base y archivos | Pipeline preparado; **pendiente de destino externo**, confirmado por el propietario el 01/12/2026 |
@@ -111,6 +111,15 @@ USAGE sobre el esquema de Renfe. La copia posterior, ejecutada con el rol `copia
 
 La copia externa permanece inactiva por falta de destino. El host sigue sin aplicar límites de memoria.
 Una comprobación inicial correcta no cierra los pendientes de carga, continuidad, seguridad o ENS.
+
+### v0.14.0 (01/12/2026, 15:15 Madrid)
+
+Revisión `e22c2ab` (PR #5, CI correcta). Copia previa verificada de las 13:40 (857.544 filas); imagen anterior
+conservada como `transporte-reversion:v0.13.1` para revertir con `docker compose up -d --no-deps` tras
+reetiquetarla. Git actualizado con el usuario de despliegue, sin sudo (0 objetos de otro propietario). Solo se
+recrearon `dbus-mapa`, `dbus-simulacion`, `dbus-analisis` y `planificador`; sin cambios de esquema. Resultado: 21
+contenedores saludables; feed en vivo con 169 viajes (79 sin salir); `/api/parada` devuelve el origen «viaje
+anterior». Análisis diario relanzado a mano para calibrar el margen nuevo (cobertura 80 % en el día de prueba).
 
 ## Criterio de aceptación de cambios
 

@@ -92,6 +92,16 @@ está configurado. No hay borrado automático de snapshots. Definir retención, 
 completas antes de añadir `forget/prune`. SFTP requiere montar clave SSH y known_hosts verificado mediante
 un override privado; no desactivar la comprobación de host ni guardar claves en el repositorio.
 
+## Vigilancia del feed GTFS-RT publicado
+
+`FEEDS_PUBLICADOS` (servicio `vigilante`) lista `nombre=URL` de cada `estado.json`; por defecto, el del mapa de
+Dbus. Alertas: `feed:<nombre>:caido` (no responde), `:parado` (más de 3 min sin avanzar), `:invalido` (algún
+error de validación, con su código) y `:cobertura` (aviso: menos de `FEED_COBERTURA_MIN`, 75 %, de los buses en
+ruta, solo con 10 o más). Como el resto, se avisa al persistir dos revisiones y se recuerda cada 6 h.
+
+Para revisarlo a mano: `curl http://<IP>:8002/gtfs-rt/estado.json`. La validación no sustituye al validador de
+MobilityData, que sigue pendiente (Q02).
+
 ## Pendientes de infraestructura
 
 Los límites de memoria requieren corregir el soporte del host y comprobar `docker info` después del

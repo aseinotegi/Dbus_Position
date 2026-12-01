@@ -146,6 +146,8 @@ services:
       AVISOS_NTFY: "${AVISOS_NTFY:-}"
       AVISOS_NTFY_TOKEN: "${AVISOS_NTFY_TOKEN:-}"
       AVISOS_RESUMEN_HORA: "${AVISOS_RESUMEN_HORA:-09:00}"
+      # Feeds GTFS-RT que publicamos (calidad y cobertura): nombre=URL del estado, separados por comas
+      FEEDS_PUBLICADOS: "${FEEDS_PUBLICADOS-dbus=http://dbus-mapa:8080/gtfs-rt/estado.json}"
     command: ["python", "-m", "plataforma", "vigilar"]
     volumes:
       - ${DATOS:-./datos}/copias:/app/copias:ro

@@ -4,6 +4,27 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.16.0] · 1/12/2026 · Parada sencilla: solo lo que falta
+- **Paradas con el símbolo de parada de autobús** (círculo negro con un bus), una sola vez aunque pasen varias
+  líneas; con el mapa alejado, un punto.
+- **Al tocar una parada**: «Parada 135 · Mariaren Bihotza» y, por línea y destino, **cuánto falta**, ordenado. Si el
+  bus ya viene, también a qué distancia. Sin número de bus, ritmo, margen ni horario: el cliente solo quiere saber
+  cuánto le falta. Lo que solo tiene horario se muestra igual, en gris.
+- **Enlace directo a una parada** (`?parada=135`): abre el mapa en ella con la tarjeta desplegada. Sirve para un QR
+  en la marquesina.
+
+## [0.15.0] · 1/12/2026 · Calidad y vigilancia del feed GTFS-RT
+- **Validador del feed publicado** (`plataforma/tiempo_real/calidad_feed.py`): valida los bytes tal cual salen,
+  con un decodificador distinto del codificador, según las reglas del validador de MobilityData (E001–E025, W001,
+  W008) y comprobaciones propias (viajes o entidades repetidos, incertidumbre negativa).
+- **`/gtfs-rt/estado.json`** en el mapa: buses en ruta, cuántos publica el feed (cobertura), por qué faltan los
+  demás, viajes sin salir y resultado de la validación.
+- **El vigilante avisa al móvil** si el feed no responde, deja de actualizarse más de 3 min, no cumple GTFS-RT o
+  publica menos del 75 % de los buses en ruta (con ≥ 10 buses); el resumen diario incluye el estado del feed.
+- **Corregido**: un viaje podía salir dos veces en el feed cuando Dbus cambia de bus y el sustituido sigue
+  anunciándolo (detectado por el validador en el feed real). Manda el GPS más reciente, también para heredar el
+  retraso al viaje siguiente.
+
 ## [0.14.0] · 1/12/2026 · Viajes que aún no han salido: retraso del viaje anterior del mismo coche
 - **Cadena de coches** deducida del `trip_id` de Dbus (no publica `block_id`): el mismo autobús hace el viaje
   siguiente en el 98,6 % de los casos reales.

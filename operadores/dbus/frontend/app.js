@@ -27,7 +27,7 @@ const estado = {
   seleccion: new Set((params.get('lineas') || '').split(',').filter(Boolean)), // vacía = todas con GPS
   favoritas: null,
   datos: null, recibido: 0, errorServidor: null,
-  marcadores: new Map(), capasLinea: {},
+  marcadores: new Map(), capasLinea: {}, paradasLinea: {}, capaParadas: L.layerGroup(),
   tab: 'buses',
   fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
   verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no',
@@ -49,6 +49,7 @@ const ajustarEtiquetas = () => document.getElementById('mapa').classList.toggle(
 mapa.on('zoomend', ajustarEtiquetas);
 ajustarEtiquetas();
 estado.capaCerca.addTo(mapa);
+estado.capaParadas.addTo(mapa);
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
@@ -78,6 +79,7 @@ function cambiarSeleccion(nueva) {
   else url.searchParams.delete('lineas');
   history.replaceState(null, '', url);
   for (const [l, capa] of Object.entries(estado.capasLinea)) (visible(l) ? capa.addTo(mapa) : capa.remove());
+  pintarParadas();
   pintarChips();
   pintar();
   ajustarVista();
@@ -176,68 +178,76 @@ async function cargarTrazados() {
     for (const f of gj.features) (porLinea[f.properties.linea] ||= []).push(f);
     for (const [linea, feats] of Object.entries(porLinea)) {
       const c = color(linea);
+      estado.paradasLinea[linea] = feats.filter((f) => f.properties.tipo === 'parada').map((f) => ({
+        id: f.properties.stop_id, nombre: f.properties.nombre,
+        lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }));
       estado.capasLinea[linea] = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+        filter: (f) => f.properties.tipo !== 'parada',
         style: (f) => ({ color: c, weight: f.properties.principal ? 5 : 2, opacity: f.properties.principal ? 0.45 : 0.3,
           dashArray: f.properties.principal ? null : '4 6' }),
-        pointToLayer: (f, ll) => L.circleMarker(ll, { pane: 'paradas', radius: 5, color: c, weight: 2.5, fillColor: '#fff', fillOpacity: 1 }),
         onEachFeature: (f, layer) => {
           const p = f.properties;
-          if (p.tipo === 'parada') {
-            layer.bindTooltip(esc(p.nombre), { direction: 'top' });
-            layer.on('click', () => abrirParada(p.stop_id, layer.getLatLng()));
-          } else {
-            layer.bindTooltip(`L${esc(p.linea)} → ${esc(p.destino)}${p.principal ? '' : ' (variante)'}`, { sticky: true });
-          }
+          layer.bindTooltip(`L${esc(p.linea)} → ${esc(p.destino)}${p.principal ? '' : ' (variante)'}`, { sticky: true });
         },
       });
       if (visible(linea)) estado.capasLinea[linea].addTo(mapa);
     }
+    pintarParadas();
     if (!estado.yo) ajustarVista();          // con ubicación, se mantiene el encuadre de las paradas cercanas
   } catch (e) { console.warn('Sin recorridos', e); }
 }
 
-/* ------------------------------------------------------------------ llegadas (parada) */
-function htmlParada(p, conDistancia) {
-  const cab = `<h3 data-parada="${esc(p.id)}">${esc(p.nombre)}${conDistancia
-    ? `<small>${metros(p.distancia_m)} · ${p.a_pie_min} min a pie</small>` : `<small>${esc(p.hora_local)}</small>`}</h3>`;
-  if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">Sin pasos programados de estas líneas en las próximas 2 horas.</div></div>`;
-  const filas = p.grupos.map((g) => {
-    const [primero, ...resto] = g.pasos;
-    const tiempo = (x) => (x.minutos < 1 ? 'ahora' : `${Math.round(x.minutos)} min`);
-    // Margen de confianza: 8 de cada 10 veces el bus llega dentro de él (calibrado con el histórico)
-    const conMargen = (x) => {
-      if (!x.rango || x.minutos < 2) return tiempo(x);
-      const lo = Math.max(x.minutos < 3 ? 1 : 0, Math.floor(x.rango[0])), hi = Math.max(lo + 1, Math.ceil(x.rango[1]));
-      return lo < 1 ? `ahora–${hi} min` : `${lo}–${hi} min`;
-    };
-    const bus = primero.bus;
-    let ref = '';
-    if (bus) {
-      const donde = bus.paradas === 0 ? 'en la parada o llegando'
-        : bus.paradas != null ? `a ${bus.paradas} parada${bus.paradas === 1 ? '' : 's'}${bus.metros != null ? ` (${metros(bus.metros)})` : ''}`
-          : 'en ruta';
-      const lento = bus.ritmo > 1.2 ? ` · <b>va más lento de lo normal</b>` : '';
-      ref = `<span class="ref">🚌 <a data-bus="${esc(bus.id)}">Bus ${esc(bus.id)} ${donde}</a> · ${hace(bus.edad_s)}${lento}</span>`;
-    } else if (primero.viene_de) {
-      // Viaje sin salir: lo hará el bus que ahora termina su viaje anterior; hereda su retraso
-      ref = `<span class="ref">Aún no ha salido · lo hará el <a data-bus="${esc(primero.viene_de.bus)}">bus ${esc(primero.viene_de.bus)}</a>, que termina su viaje anterior</span>`;
-    } else {
-      ref = '<span class="ref">Aún no ha salido o sin GPS</span>';
+// Paradas: el símbolo de parada de autobús, una sola vez aunque pasen varias líneas. De lejos, un punto.
+const ICONO_PARADA = L.divIcon({
+  className: 'icono-parada', iconSize: [28, 28], iconAnchor: [14, 14],
+  html: '<div class="ip"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.73V19.5a1.5 1.5 0 0 1-3 0V18H8v1.5a1.5 1.5 0 0 1-3 0v-1.77A2 2 0 0 1 4 16V6a3 3 0 0 1 3-3zm-.5 3.5v5h11v-5h-11zm1.25 7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg></div>',
+});
+function pintarParadas() {
+  estado.capaParadas.clearLayers();
+  const vistas = new Set();
+  for (const [linea, paradas] of Object.entries(estado.paradasLinea)) {
+    if (!visible(linea)) continue;
+    for (const p of paradas) {
+      if (vistas.has(p.id)) continue;
+      vistas.add(p.id);
+      L.marker([p.lat, p.lon], { icon: ICONO_PARADA, pane: 'paradas', keyboard: false, title: p.nombre })
+        .on('click', (e) => abrirParada(p.id, e.target.getLatLng()))
+        .addTo(estado.capaParadas);
     }
-    const comparaDbus = primero.origen === 'gps' && primero.dbus_min != null && Math.abs(primero.dbus_min - primero.minutos) >= 1
-      ? `<small class="dbus" title="Lo que diría la app actual de Dbus (horario + su retraso)">Dbus diría ${Math.round(primero.dbus_min)} min</small>` : '';
-    const siguientes = (primero.origen !== 'gps' && bus?.estimacion_min != null && estado.verEstimacion
-      ? `<small class="estim" title="Estimación propia: posición GPS + tiempos por tramo (${esc(bus.estimacion_fuente || '')})">≈ ${Math.round(bus.estimacion_min)} min según posición</small>` : '')
-      + comparaDbus + (resto.length ? `<small>luego ${resto.map(tiempo).join(', ')}</small>` : '');
-    const origen = primero.origen === 'horario' ? '<small class="prog">programado</small>'
-      : primero.retraso_s > 0 ? `<small>+${Math.round(primero.retraso_s / 60)} min de retraso</small>` : '<small>a su hora</small>';
-    return `<div class="llegada" style="--c:${color(g.linea)}">
-      <span class="num">${esc(g.linea)}</span>
-      <span><span class="dest">→ ${esc(g.destino)}</span>${ref}</span>
-      <span class="tiempos"><b${primero.rango ? ' title="8 de cada 10 veces el bus llega dentro de este margen (calibrado con lo que ha pasado estos días)"' : ''}>${conMargen(primero)}</b>${origen}${siguientes}</span>
-    </div>`;
+  }
+}
+
+/* ------------------------------------------------------------------ llegadas (parada) */
+// Lo único que interesa en la parada: cuánto falta para cada línea. Sin número de bus, ritmo ni horario.
+function htmlParada(p, conDistancia) {
+  const cab = `<h3 data-parada="${esc(p.id)}"><span>Parada ${esc(p.id)}<small class="nombre">${esc(p.nombre)}</small></span>${conDistancia
+    ? `<small>${metros(p.distancia_m)} · ${p.a_pie_min} min a pie</small>` : ''}</h3>`;
+  if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">No hay buses de estas líneas en las próximas 2 horas.</div></div>`;
+  const filas = p.grupos.filter((g) => g.pasos.length).map((g) => {
+    const x = g.pasos[0];
+    const falta = x.minutos < 1 ? 'ahora' : `${Math.round(x.minutos)} min`;
+    // Distancia por el recorrido, solo si el bus ya viene hacia aquí
+    const lejos = x.bus?.metros != null && x.minutos >= 1 ? `<small>a ${metros(x.bus.metros)}</small>` : '';
+    // Sin previsión (solo horario): mismo dato, en gris y sin explicaciones
+    return `<li style="--c:${color(g.linea)}"><span class="num">${esc(g.linea)}</span>
+      <span class="dest">${esc(g.destino)}</span>
+      <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}${lejos}</span></li>`;
   }).join('');
-  return `<div class="parada-card">${cab}${filas}</div>`;
+  return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
+}
+
+// ?parada=135 abre el mapa en esa parada con lo que falta para cada línea (enlace o QR en la marquesina)
+function abrirParadaDelEnlace() {
+  const id = params.get('parada');
+  if (!id) return;
+  for (const paradas of Object.values(estado.paradasLinea)) {
+    const p = paradas.find((x) => x.id === id);
+    if (p) {
+      mapa.setView([p.lat, p.lon], 17);
+      abrirParada(p.id, L.latLng(p.lat, p.lon));
+      return;
+    }
+  }
 }
 
 function activarEnlacesBus(raiz) {
@@ -693,7 +703,7 @@ document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventList
   await refrescar();
   cargarFavoritas();
   pintarChips();
-  cargarTrazados();
+  cargarTrazados().then(abrirParadaDelEnlace);
   setInterval(refrescar, REFRESCO_MS);
   setInterval(actualizarEdades, 1000);
   if (params.get('tab') === 'cerca') { cambiarTab('cerca'); alternarHoja(true); }
