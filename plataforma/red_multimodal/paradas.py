@@ -242,14 +242,15 @@ def buscar(red, texto, n=8):
                 break
         if puntos is None:
             continue
-        if frase and nombre == frase:
-            puntos += 4
-        elif frase and nombre.startswith(frase):
+        en_el_municipio = es_municipio and normalizar(l['municipio'] or '') == frase
+        if frase and nombre == frase and (en_el_municipio or not es_municipio):
+            puntos += 4                       # «Hondarribia»: el municipio, no la parada así llamada en Arrasate
+        elif frase and nombre.startswith(frase) and not es_municipio:
             puntos += 1.5
         if pide_estacion and l['tipo'] == 'estación':
             puntos += 3
-        if es_municipio and normalizar(l['municipio'] or '') == frase:
-            puntos += 3 + (2 if l['tipo'] == 'estación' else 0)
+        if en_el_municipio:
+            puntos += 6 + (2 if l['tipo'] == 'estación' else 0)
         puntos += 0.6 * math.log1p(l['importancia'])
         resultados.append((puntos, lid))
     resultados.sort(key=lambda x: -x[0])

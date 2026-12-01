@@ -4,7 +4,8 @@ import unittest
 
 from plataforma.red_multimodal import paradas
 
-CONOCIDOS = {paradas.normalizar(m): m for m in ('Donostia', 'Tolosa', 'Lasarte-Oria', 'Errenteria', 'Hernani')}
+CONOCIDOS = {paradas.normalizar(m): m for m in ('Donostia', 'Tolosa', 'Lasarte-Oria', 'Errenteria', 'Hernani',
+                                                    'Hondarribia', 'Arrasate')}
 
 
 class TestNombres(unittest.TestCase):
@@ -40,6 +41,8 @@ def red_prueba():
         'renfe-cercanias:2': p('Tolosa', 'renfe-cercanias', ['tren'], 43.1380, -2.0750),
         'renfe-media:2': p('Tolosa', 'renfe-media', ['tren'], 43.1381, -2.0751),
         'lurraldebus-tbh:1': p('Tolosa - Rondilla Kalea 34', 'lurraldebus-tbh', ['bus'], 43.1370, -2.0760),
+        'arrasate:1': p('Hondarribia', 'arrasate', ['bus'], 43.0640, -2.4900),
+        'lurraldebus-ekialdebus:1': p('Hondarribia - Kosta Kalea 17', 'lurraldebus-ekialdebus', ['bus'], 43.3680, -1.7930),
     }
     patrones = [{'paradas': ['dbus:1', 'dbus:3']}, {'paradas': ['renfe-cercanias:1', 'renfe-cercanias:2']},
                 {'paradas': ['renfe-media:2', 'renfe-cercanias:1']}]
@@ -64,6 +67,7 @@ class TestLugaresYBuscador(unittest.TestCase):
         tolosa = primero('Tolosa')
         self.assertEqual((tolosa['municipio'], tolosa['tipo']), ('Tolosa', 'estación'))   # no la parada de Donostia
         self.assertEqual(primero('boulevard')['nombre'], 'Boulevard')
+        self.assertEqual(primero('Hondarribia')['municipio'], 'Hondarribia')     # no la parada de Arrasate
         self.assertEqual(paradas.buscar(self.red, 'zzzz'), [])
 
     def test_etiqueta(self):

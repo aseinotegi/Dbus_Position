@@ -51,6 +51,11 @@ El siguiente gran paso de producto: **origen → destino con transbordos y horas
   hasta 800 m al principio y al final, 1 min mínimo para cambiar de vehículo en la misma parada, respeta paradas
   solo de subida o bajada, ajusta la salida de casa al primer vehículo, descarta transbordos que ahorran menos de
   3 min y busca alternativas en salidas posteriores. Cada consulta tarda ~0,03 s en la Raspberry.
+- **Paradas y alternativas (1/12/2026)**: cada parada tiene nombre limpio y municipio; las paradas del mismo sitio
+  forman **lugares** (aceras, andenes, estación compartida); buscador sin tildes en euskera y castellano que prioriza
+  estaciones, municipios y lugares con más líneas (`plataforma/red_multimodal/paradas.py`). El planificador empieza
+  y termina en las paradas del lugar buscado, nunca encadena dos tramos andando y solo propone alternativas
+  razonables (sin más transbordos que la más rápida, ≤ 30 min más tarde, ≤ 1,3× su duración, ≤ 800 m más andando).
 - **Paso 3 (siguiente)**: alimentar RAPTOR con **horas previstas** en lugar de programadas (nuestro modelo para
   Dbus, tiempo real de Renfe y Euskotren) y, con los márgenes, la fiabilidad de cada transbordo.
 - **Modelos para los trenes**: el mismo enfoque (retraso actual, tramos entre estaciones, margen) aplicado a Renfe
