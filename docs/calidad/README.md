@@ -47,9 +47,9 @@ malformados a producción. El chequeo del protocolo usó el lector real y los bi
 | ID | Requisito | Estado / criterio de cierre |
 | --- | --- | --- |
 | Q01 | CI en push/PR, integración obligatoria y main protegida | Verificado el 01/12/2026: checks correctos y protección activa, también para administradores |
-| Q02 | Límites HTTP y validación GTFS-RT | Corregido y probado en CI; pendiente de verificar el despliegue |
-| Q03 | Credenciales por operador y API de lectura | Pruebas negativas correctas en CI; pendiente de migración controlada del despliegue |
-| Q04 | Recuperación de capturas recibidas | Buzón y cuarentena probados con fallo de BD, reinicio y repetición; pendiente de despliegue |
+| Q02 | Límites HTTP y validación GTFS-RT | Corregido, probado en CI y desplegado el 01/12/2026; muestras recientes de 25 feeds RT compatibles |
+| Q03 | Credenciales por operador y API de lectura | Pruebas negativas en CI; desplegado y verificado: usuarios separados, lector sin INSERT/CREATE y copia sin superusuario |
+| Q04 | Recuperación de capturas recibidas | Fallo de BD/reinicio/repetición probados; desplegado, sin capturas pendientes ni cuarentena en la comprobación inicial |
 | Q05 | Copias externas de base y archivos | Pipeline preparado; **pendiente de destino externo**, confirmado por el propietario el 01/12/2026 |
 | Q06 | Límites de memoria efectivos | Pendiente en el host: habilitar soporte y verificar antes de considerar aisladas las cargas |
 | Q07 | Migraciones evolutivas y reversión | Pendiente de incorporar antes del próximo cambio de tablas; la versión 1 solo inicializa el esquema |
@@ -85,6 +85,31 @@ pruebas, seguridad e imagen amd64/arm64 correctamente. La regla de main se aplic
 mediante la API de GitHub: exige `Calidad obligatoria`, PR y rama actualizada; bloquea force-push/borrado
 y también obliga a administradores. No se requieren aprobaciones de una segunda persona mientras solo
 haya un mantenedor.
+
+## Despliegue verificado en la Raspberry
+
+Aplicación desplegada: `fc8917a4fa19b47911597c8e74f1f06a71701dc6`.
+[CI de main correcta](https://github.com/aseinotegi/Dbus_Position/actions/runs/46647650434).
+[Instantánea de verificación](despliegue-2026-12-01.json).
+
+El 01/12/2026 se generó una copia previa restaurada correctamente (856.559 filas contadas), se
+conservaron las referencias a las imágenes anteriores y se corrigieron objetos Git propiedad de root
+que impedían actualizar con el usuario de despliegue. Usar Git como ese usuario, no con sudo.
+
+Se generaron secretos por rol, se aplicaron permisos en una transacción y se actualizaron primero
+backend/Dbus y después los demás consumidores. No se reinició PostgreSQL ni se borró el histórico.
+Resultado: 21 contenedores saludables, 13 recolectores, 93 fuentes, sin reinicios inesperados y sin
+pendientes/cuarentena. Las rutas de salud y datos de los puertos 8001–8004 respondieron correctamente.
+
+Se comprobaron inserciones posteriores al cambio: 97 posiciones Dbus y 72 Renfe en la ventana revisada.
+Euskotren no había publicado cambios normalizados nuevos en esa ventana; su recolector estaba sano.
+Esto no implica que todos los operadores publiquen vehículos o novedades en cada consulta.
+El lector no tiene INSERT sobre posiciones ni CREATE sobre el esquema; el recolector de Dbus no tiene
+USAGE sobre el esquema de Renfe. La copia posterior, ejecutada con el rol `copias`, se restauró y contó
+857.544 filas a las 13:40 de Madrid.
+
+La copia externa permanece inactiva por falta de destino. El host sigue sin aplicar límites de memoria.
+Una comprobación inicial correcta no cierra los pendientes de carga, continuidad, seguridad o ENS.
 
 ## Criterio de aceptación de cambios
 

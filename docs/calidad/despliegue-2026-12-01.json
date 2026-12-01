@@ -1,0 +1,382 @@
+{
+  "verificado_utc": "2026-12-01T12:40:58.531422+00:00",
+  "revision": "fc8917a4fa19b47911597c8e74f1f06a71701dc6",
+  "contenedores": [
+    {
+      "servicio": "onati",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_onati"
+    },
+    {
+      "servicio": "errenteria",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_errenteria"
+    },
+    {
+      "servicio": "arrasate",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_arrasate"
+    },
+    {
+      "servicio": "zarautz",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_zarautz"
+    },
+    {
+      "servicio": "eibar",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_eibar"
+    },
+    {
+      "servicio": "oiartzun",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_oiartzun"
+    },
+    {
+      "servicio": "lasarte",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_lasarte"
+    },
+    {
+      "servicio": "irunbus",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_irunbus"
+    },
+    {
+      "servicio": "hernani",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_hernani"
+    },
+    {
+      "servicio": "lurraldebus",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_lurraldebus"
+    },
+    {
+      "servicio": "euskotren",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_euskotren"
+    },
+    {
+      "servicio": "renfe",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_renfe"
+    },
+    {
+      "servicio": "copias",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:2108dbb856c681dee6811a0bba8d92fad8a84225f447599118e8275547fb32a3",
+      "usuario_pg": "copias"
+    },
+    {
+      "servicio": "vigilante",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "lector"
+    },
+    {
+      "servicio": "planificador",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "lector"
+    },
+    {
+      "servicio": "dbus-analisis",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "lector"
+    },
+    {
+      "servicio": "dbus-mapa",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "lector"
+    },
+    {
+      "servicio": "dbus-simulacion",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "lector"
+    },
+    {
+      "servicio": "backend",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "lector"
+    },
+    {
+      "servicio": "dbus",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:a6f9058bec3217052bdba9f32a5536b3eb12afa670e6882f76ab6e635988f6d3",
+      "usuario_pg": "ingesta_dbus"
+    },
+    {
+      "servicio": "postgres",
+      "salud": "healthy",
+      "reinicios": 0,
+      "imagen": "sha256:2108dbb856c681dee6811a0bba8d92fad8a84225f447599118e8275547fb32a3",
+      "usuario_pg": null
+    }
+  ],
+  "recolectores": [
+    {
+      "servicio": "dbus",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 6,
+      "actualizado_utc": "2026-12-01T12:40:40.012Z"
+    },
+    {
+      "servicio": "lurraldebus",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 46,
+      "actualizado_utc": "2026-12-01T12:40:33.276Z"
+    },
+    {
+      "servicio": "renfe",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 5,
+      "actualizado_utc": "2026-12-01T12:40:29.782Z"
+    },
+    {
+      "servicio": "euskotren",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 6,
+      "actualizado_utc": "2026-12-01T12:40:31.150Z"
+    },
+    {
+      "servicio": "hernani",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 4,
+      "actualizado_utc": "2026-12-01T12:40:34.540Z"
+    },
+    {
+      "servicio": "irunbus",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 1,
+      "actualizado_utc": "2026-12-01T12:40:36.054Z"
+    },
+    {
+      "servicio": "lasarte",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 1,
+      "actualizado_utc": "2026-12-01T12:40:37.263Z"
+    },
+    {
+      "servicio": "oiartzun",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 4,
+      "actualizado_utc": "2026-12-01T12:40:38.602Z"
+    },
+    {
+      "servicio": "eibar",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 4,
+      "actualizado_utc": "2026-12-01T12:40:39.771Z"
+    },
+    {
+      "servicio": "zarautz",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 4,
+      "actualizado_utc": "2026-12-01T12:40:41.549Z"
+    },
+    {
+      "servicio": "arrasate",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 4,
+      "actualizado_utc": "2026-12-01T12:40:42.723Z"
+    },
+    {
+      "servicio": "errenteria",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 4,
+      "actualizado_utc": "2026-12-01T12:40:44.317Z"
+    },
+    {
+      "servicio": "onati",
+      "salud": {
+        "ok": true,
+        "motivos": []
+      },
+      "almacen_ok": true,
+      "cola": {
+        "cuarentena": 0,
+        "pendientes": 0,
+        "mas_antigua_utc": null
+      },
+      "feeds": 4,
+      "actualizado_utc": "2026-12-01T12:40:45.828Z"
+    }
+  ],
+  "http": {
+    "8001": {
+      "status": 200,
+      "ok": true,
+      "ronda": null
+    },
+    "8002": {
+      "status": 200,
+      "ok": null,
+      "ronda": 7
+    },
+    "8003": {
+      "status": 200,
+      "ok": null,
+      "ronda": 12
+    },
+    "8004": {
+      "status": 200,
+      "ok": true,
+      "ronda": null
+    }
+  },
+  "copia": {
+    "fin_utc": "2026-12-01T12:40:00Z",
+    "ok": true,
+    "fichero": "transporte-20261201-1339.dump",
+    "bytes": 19121006,
+    "duracion_s": 15,
+    "total": 857544,
+    "error": null
+  },
+  "datos_y_permisos": "dbus|2026-12-01 13:39:00+01|97\nrenfe|2026-12-01 13:40:22+01|72\neuskotren|2026-12-01 13:38:50.306662+01|0\ntransporte|f|f\n"
+}
