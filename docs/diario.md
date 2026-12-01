@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, noche) · v0.19.0 · Bus parado en cabecera
+
+**Despliegue de v0.18.0**: 540 paradas en el mapa (línea 8 con Zarategi 8 y Gaztelu), feed al 100 %.
+
+**Hecho**: la salida habitual aprendida (`base`) también para el bus que ya espera en cabecera. Mejora pequeña
+(1:19 → 1:17 en 273.596 previsiones en cabecera): ahí está el mayor error que nos queda.
+
+**Proceso**: `gh` instalado y con sesión; PR, CI, fusión, etiqueta y despliegue sin pasos manuales.
+
 ## 1/12/2026 (martes, tarde) · v0.18.0 · Espera en cabeceras y paradas que faltaban
 
 **Despliegue de v0.17.0**: cobertura del feed del 91,5 % al 100 %, viajes sin salir previstos de 76 a 93; la línea

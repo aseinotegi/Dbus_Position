@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.19.0] · 1/12/2026 · Bus parado en cabecera con la salida habitual de su línea
+- Con el bus ya esperando en su cabecera, la previsión no solo impide que salga antes de su hora: tampoco antes de
+  lo que esa línea suele salir tarde en esa cabecera (la `base` aprendida en v0.18.0). Mapa, feed y evaluación
+  diaria usan la misma regla. Con 7 días (sin el día evaluado): 1:19 → 1:17 de error en cabecera, 52 % → 53 % a
+  ≤ 1 min. Mejora pequeña; el error en cabecera sigue siendo el mayor y es el siguiente frente.
+- Desde esta versión los cambios se fusionan y despliegan con `gh` (PR y CI obligatoria, sin cambios en la
+  protección de `main`).
+
 ## [0.18.0] · 1/12/2026 · Espera real en cabeceras y todas las paradas en el mapa
 - **Espera en cabecera aprendida por línea y cabecera** (`cabeceras.py`): `retraso de salida = max(base, retraso
   de llegada − (colchón − vuelta))`. Ajustada cada noche por el análisis diario (`cabeceras.json`) y usada por el

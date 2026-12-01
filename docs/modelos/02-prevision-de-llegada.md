@@ -127,7 +127,8 @@ parámetros por línea y cabecera, ajustados con los pasos reales de cada par de
 retraso_salida = max(base, retraso_llegada − (colchón − vuelta))
 ```
 
-`vuelta`: lo mínimo que espera aunque llegue tarde; `base`: lo que sale tarde aunque llegue bien. Con menos de 40
+`vuelta`: lo mínimo que espera aunque llegue tarde; `base`: lo que sale tarde aunque llegue bien. Desde
+v0.19.0 la `base` se aplica también al bus que ya espera en cabecera (`max(base, retraso medido)`; 1:19 → 1:17). Con menos de 40
 pares en la cabecera se usa la línea (60) y, si no, el ajuste global. 8.607 pares (7 días), validación dejando
 fuera cada día: salida de cabecera prevista con 0:39 de error (regla fija 0:43, horario 1:19). Ejemplos: línea 19,
 vuelta 2 min y base 1 min; 26 y 33 salen en cuanto llegan; 9, base 45 s. El análisis diario la reajusta y la

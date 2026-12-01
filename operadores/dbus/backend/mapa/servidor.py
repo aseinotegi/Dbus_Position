@@ -526,12 +526,13 @@ class Motor:
             self.horarios[clave] = ev.horario_del_viaje(self.gtfs, trip, fecha, rec)
         return self.horarios[clave]
 
-    @staticmethod
-    def retraso_gps(v, rec, metros, hor):
-        """Retraso del bus medido con su GPS (s). En cabecera no se adelanta: no sale antes de su hora."""
+    def retraso_gps(self, v, rec, metros, hor):
+        """Retraso del bus medido con su GPS (s). En cabecera no sale antes de su hora, ni antes de lo que esa
+        línea suele salir tarde en esa cabecera (``cabeceras.py``)."""
+        from operadores.dbus.backend.prediccion import cabeceras as cab
         retraso = (v['gps'] - ev.hora_programada_en(hor, rec, metros)).total_seconds()
         if metros <= rec.paradas[0][1] + ev.CABECERA_M:
-            retraso = max(0.0, retraso)
+            retraso = cab.retraso_en_cabecera(self.tabla_cabeceras(), v.get('linea'), rec.paradas[0][0], retraso)
         return retraso
 
     def llegada_gps(self, v, rec, metros, stop_id):

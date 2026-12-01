@@ -154,7 +154,8 @@ class Resultados:
         return sorted({v for (d, v, _m) in self.grupos if d == dim})
 
 
-def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=None, calibrador=None):
+def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=None, calibrador=None,
+            tablas_cabeceras=None):
     res = Resultados()
     nombre_linea = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
     predictores = {f: Predictor(gtfs, m) for f, m in modelos_por_fecha.items()}
@@ -178,8 +179,10 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
             en_cabecera = metros <= rec.paradas[0][1] + CABECERA_M
             delta_gps = (t_gps - hora_programada_en(horario, rec, metros)).total_seconds()
             salida_tramos = t_gps
-            if en_cabecera:            # no sale antes de su hora
-                delta_gps = max(0.0, delta_gps)
+            if en_cabecera:            # no sale antes de su hora (ni de lo que la línea suele salir tarde)
+                from operadores.dbus.backend.prediccion import cabeceras as cab
+                delta_gps = cab.retraso_en_cabecera((tablas_cabeceras or {}).get(v['fecha']), linea,
+                                                    rec.paradas[0][0], delta_gps)
                 salida_tramos = max(t_gps, horario[0])
             dbus = retrasos.vigente(clave, emitida)
             tramos = llegadas_tramos(pred, info['shape'], rec, max(metros, rec.paradas[0][1]), salida_tramos)                 if pred else {}
@@ -375,15 +378,15 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     modelos = modelos_validacion_cruzada(gtfs, viajes, pasos)
     mostrar('Evaluando…')
     calibrador = margen.Calibrador()
-    res = evaluar(gtfs, viajes, pasos, retrasos, modelos, lineas, calibrador)
     from operadores.dbus.backend.prediccion import cabeceras as cab           # importan este módulo: aquí
     from operadores.dbus.backend.prediccion import viaje_anterior as va
-    mostrar('Evaluando los viajes que aún no han salido (retraso del viaje anterior y espera en cabecera)…')
     cadena = va.Cadena(gtfs)
     obs = cab.observaciones(gtfs, viajes, pasos, cadena)
     fechas_obs = sorted({o['fecha'] for o in obs})
     # Cada día se evalúa con la espera ajustada en los DEMÁS días; la tabla publicada usa todos
     tablas = {f: cab.ajustar(obs, excluir_fecha=f) for f in fechas_obs} if len(fechas_obs) >= 2 else None
+    res = evaluar(gtfs, viajes, pasos, retrasos, modelos, lineas, calibrador, tablas_cabeceras=tablas)
+    mostrar('Evaluando los viajes que aún no han salido (retraso del viaje anterior y espera en cabecera)…')
     res_sig = va.evaluar(gtfs, viajes, pasos, retrasos, cadena, vueltas=(va.VUELTA_MIN_S,),
                          calibrador=calibrador, tablas_cabeceras=tablas)
     tabla_cab = cab.ajustar(obs)

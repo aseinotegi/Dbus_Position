@@ -2,13 +2,13 @@
 
 Revisión continua de lo que falta, falla o podría marcar la diferencia, ordenada según el enfoque del plan
 (**motor de predicción de buses**, no otra app planificadora; ver [plan-maestro.md](plan-maestro.md)).
-**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 1/12/2026 (v0.18.0).
+**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 1/12/2026 (v0.19.0).
 
 ## Prioridad ahora
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| 1 | **Espera en cabecera también para el bus ya parado en ella** (hoy la regla aprendida solo se usa para los viajes heredados) y **por franja horaria**; llevarla también al planificador | Completar lo de v0.18.0 | Medio | Bajo |
+| 1 | **Error en cabecera** (1:17, el mayor que queda): distinguir bus que espera de bus que ya sale, espera por franja horaria y llevar la espera aprendida al planificador | Es donde más falla la previsión | Alto | Medio |
 | 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed | Es lo que hará Google al recibirlo | Alto | Bajo |
 | 3 | **Evaluar el feed tal cual se publica** (sus horas frente al paso real), no solo el método | Es la cifra que irá al informe y al contrato con Dbus | Alto | Bajo |
 | 4 | **Informe de resultados para Dbus** con 2–3 semanas de datos | Abre la puerta al piloto del feed | Alto | Medio |
