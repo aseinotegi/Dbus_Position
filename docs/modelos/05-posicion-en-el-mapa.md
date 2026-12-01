@@ -1,0 +1,62 @@
+# 5. Posición del bus en el mapa
+
+Cada GPS de Dbus llega **1:46 después** de tomarse y el siguiente llega **2 min** más tarde. Si dibujamos el bus en
+el último GPS, siempre está atrasado entre 1:46 y casi 4 min: unos **630 m** de media. La pregunta es cómo
+dibujarlo entre dos GPS sin que haga cosas raras (saltos, retrocesos, cortar curvas).
+
+## Lo que medimos (`evaluar-posicion`)
+
+Se reproduce el pasado cada 10 s: dónde dibujaría el bus cada estrategia con lo recibido hasta entonces, y dónde
+estaba de verdad (interpolado entre el GPS anterior y el posterior, que en el pasado sí conocemos). 1.092.145
+instantes de 7.635 viajes.
+
+| Estrategia | Error mediano | ≤ 100 m | Retrocesos al llegar el GPS |
+| --- | --- | --- | --- |
+| Quieto en el último GPS | 630 m | 8 % | 0 % (salta 450 m de golpe) |
+| Avanzar desde la recepción (primera versión) | 410 m | 10 % | 33 % |
+| Un paso intermedio a los 60 s | 472 m | 12 % | 16 % |
+| Por paradas | 386 m | 16 % | 3 % |
+| Avanzar desde la hora del GPS | 142 m | 39 % | 16 % |
+| **Avanzar desde la hora del GPS, sin retroceder** | **144 m** | **39 %** | **0 %** |
+
+## La clave: recuperar el retraso de publicación
+
+Al recibir un GPS, ese dato ya tiene ~1:46. La estrategia ganadora no lo dibuja tal cual: calcula **cuánto habrá
+avanzado el bus desde que se tomó**, con los tiempos de tramo ([04](04-tiempos-de-tramo.md)) y el ritmo del bus.
+Las estrategias que parten del momento de recepción (incluida la del paso intermedio) siguen arrastrando ese
+retraso y por eso apenas mejoran.
+
+## Reglas (`servidor.py`, `estimacion`)
+
+1. **Punto de partida**: la posición del GPS sobre el recorrido y su hora.
+2. **Avance**: tiempos de tramo × ritmo del bus, desde la hora del GPS hasta ahora.
+3. **Cabecera**: si está en la primera parada, no avanza hasta su hora de salida.
+4. **Tope**: no pasa de la **2.ª parada** por delante del último GPS.
+5. **Retención**: si pasan **4 min** desde que se recibió el GPS sin otro nuevo, deja de avanzar (algo pasa).
+6. **Caducidad**: con un GPS de más de **10 min**, no se estima.
+7. **Nunca hacia atrás**: si el GPS nuevo deja la estimación por detrás de lo ya dibujado, el bus **espera** donde
+   está hasta que la estimación lo alcanza.
+
+## Cómo se mueve en pantalla (`app.js`)
+
+Medir bien no basta: también tiene que verse bien.
+
+- **Por la calle, no en línea recta.** El navegador recibe el trazado de cada línea (puntos y metros acumulados) y
+  mueve el bus a lo largo de él. En las curvas sigue la calle.
+- **Gira con la calle.** La orientación se calcula entre 15 m antes y 15 m después del bus (suaviza trazados con
+  muchos vértices) y nunca da vueltas de 360°.
+- **Persigue, no salta.** El bus se acerca a su posición objetivo un ~28 % de lo que le falta cada segundo
+  (constante de 3 s), con un mínimo de 3 m/s. Una corrección de 300 m se ve como un acelerón de unos segundos.
+- **Salto directo** solo si cambia de viaje o la diferencia es mayor de 3 km.
+- **El último GPS** se muestra como un punto pequeño sobre el recorrido, unido al bus por una línea de puntos.
+
+## Qué esperar
+
+Error mediano de ~110 m en el primer minuto tras recibir el GPS, ~175 m entre 1 y 2 min y ~255 m a partir de ahí.
+El bus del mapa es una **referencia aproximada**; lo que se promete es la hora de llegada.
+
+## Mejoras previstas
+
+- Medir el efecto del ritmo del bus (la evaluación actual no lo usa).
+- Ajustar la constante de persecución y el tope de paradas con los datos diarios.
+- Usar los buses de delante como sensor de tráfico ([07](07-hoja-de-ruta.md)).

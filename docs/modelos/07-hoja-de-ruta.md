@@ -1,0 +1,59 @@
+# 7. Hoja de ruta de los modelos
+
+Orden pensado para que cada paso se apoye en el anterior y en los datos que se van acumulando.
+
+## Ahora – mediados de diciembre: acumular y vigilar
+
+- Dejar que el análisis diario construya la serie de métricas (`metricas_diarias.jsonl`).
+- **Festivos**: tratar el 6 y el 8 de diciembre como domingo (calendario del GTFS) y separar el periodo navideño
+  para que no contamine el modelo de tramos.
+- **Recuperar el 12 % de viajes** cuyo horario no encaja con su trazado (construir el recorrido de cada variante con
+  sus propias paradas).
+
+## Con 2–3 semanas: el modelo combinado
+
+- **Combinar según la antelación**: retraso por GPS para lo inmediato y tiempos de tramo para lo lejano, o una
+  mezcla ponderada aprendida (el peso de cada método según los minutos que faltan, la línea y la franja).
+- **Pérdida gradual del retraso**: en vez de suponer que el retraso actual se mantiene, aprender cuánto se conserva
+  a k paradas (`retraso futuro ≈ a(k) × retraso actual + b(tramo, franja)`). Los datos ya muestran que se diluye
+  (correlación 0,95 → 0,53 a 20 paradas).
+- **Informe para Dbus** con la serie diaria, desglose por línea, hora y antelación, ejemplos reales y el problema de
+  cabecera.
+
+## Con 1–2 meses: tráfico en vivo y modelos más potentes
+
+- **Los buses de delante como sensores**: lo que tardó el bus anterior de la misma línea (o de otra que comparta la
+  calle, en el mismo sentido) en los mismos tramos hace pocos minutos. Es la forma de saber que **hoy** hay atasco
+  donde normalmente no lo hay.
+- **Aprendizaje automático** (gradient boosting, por ejemplo LightGBM): predice el tiempo hasta la parada con
+  variables como línea, tramo, hora, tipo de día, retraso actual, distancia, ritmo del bus, tiempos recientes de
+  los buses de delante. Se entrena fuera de horas en la Raspberry y se evalúa con el mismo protocolo
+  (validación cruzada por **semanas**). Con pocos datos sobreajusta: no antes de ~1 mes.
+- **Margen por franja** y margen para el modelo combinado.
+
+## Más allá de Dbus: red multimodal y planificador
+
+El siguiente gran paso de producto: **origen → destino con transbordos y horas reales**.
+
+- **Datos que ya recogemos**: horarios de todos los operadores de Gipuzkoa (Lurraldebus, urbanos), Renfe
+  Cercanías y Media Distancia, Euskotren. Tiempo real de Renfe C1 (posición cada 20 s) y previsiones por estación de
+  Euskotren.
+- **Conexiones**: 8 estaciones de Renfe y 22 paradas de Euskotren a menos de 250 m de una parada de Dbus; unas 240
+  paradas de Lurraldebus cerca de Dbus.
+- **Algoritmo**: RAPTOR (diseñado para transporte público; calcula viajes con transbordos sobre horarios) o
+  Dijkstra dependiente del tiempo, alimentado con **horas previstas** (nuestro modelo para Dbus, tiempo real de los
+  trenes) en lugar de solo las programadas.
+- **Modelos para los trenes**: el mismo enfoque (retraso actual, tramos entre estaciones, margen) aplicado a Renfe
+  y Euskotren con su histórico.
+- **Fiabilidad del transbordo**: con los márgenes de cada tramo se puede estimar la probabilidad de no perder la
+  conexión («llegas al tren de las 08:12 con un 90 % de probabilidad»).
+
+## Lo que pediríamos a Dbus (si colaboran)
+
+| Dato | Qué desbloquea |
+| --- | --- |
+| GPS cada 15–30 s | Bus en el mapa casi exacto; llegada a corto plazo mucho más precisa |
+| Rumbo y velocidad | Detección inmediata de atascos |
+| Ocupación (contadores de pasajeros) | «Va lleno», planificación de capacidad |
+| Asignación de viajes a cada bus (bloques) | Prever el siguiente viaje de cada bus y la salida de cabecera |
+| Eventos de puertas | Tiempo real en cada parada; separar tiempo de parada y de circulación |

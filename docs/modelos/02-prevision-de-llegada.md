@@ -1,0 +1,80 @@
+# 2. Previsión de llegada
+
+La pregunta: **¿a qué hora llegará este bus a esta parada?** Comparamos cuatro formas de responderla con la misma
+información disponible en cada momento.
+
+## Los cuatro métodos
+
+### A. Solo horario
+`llegada = hora programada de la parada`
+
+Ignora el tiempo real. Es la referencia mínima: cualquier método que no la supere no aporta.
+
+### B. Dbus (lo que enseña hoy su app)
+`llegada = hora programada + último retraso publicado por Dbus`
+
+Problemas medidos: el retraso va en **minutos enteros**, llega con el mismo retraso de publicación que el GPS y en
+**cabecera** publica retrasos de varios minutos que no se cumplen. Resultado: **acierta menos que el horario solo**.
+
+### C. Horario + retraso medido por GPS (el método principal)
+
+```
+retraso_ahora = hora del GPS − hora programada en ese punto del recorrido
+llegada       = hora programada de la parada + retraso_ahora
+```
+
+La **hora programada en ese punto** se interpola entre las dos paradas que rodean al bus. Ejemplo: el horario dice
+Parada 7 a las 08:10 y Parada 8 a las 08:12; el bus está al 25 % del camino entre ellas a las 08:11:30. Su hora
+programada allí sería 08:10:30, así que lleva **+60 s**. La previsión para la Parada 12 (programada 08:20) es
+08:21.
+
+**Regla de cabecera.** Si el bus está a menos de **40 m** de la primera parada, está esperando para salir y no
+saldrá antes de su hora: el retraso nunca se toma negativo (`retraso = max(0, retraso)`). Sin esta regla, un bus
+que llega 4 min antes a cabecera «parece» ir 4 min adelantado y la previsión se adelanta.
+
+Por qué funciona: aprovecha que el retraso se arrastra (correlación 0,95 a una parada, 0,85 a cinco) y lo mide en
+segundos y en el sitio exacto, no en minutos redondeados.
+
+### D. Tiempos de tramo (histórico)
+`llegada = hora del GPS + suma de lo que suele tardarse en cada tramo hasta la parada`
+
+Usa el modelo de [04](04-tiempos-de-tramo.md): cuánto se tarda en cada tramo según el día y la hora. Es el que
+debe capturar los atascos habituales; necesita semanas de datos para madurar.
+
+## Resultados (validación cruzada por día, 592.005 llegadas)
+
+| Método | Error medio | Mediana | p90 | ≤ 1 min | ≤ 2 min | Sesgo |
+| --- | --- | --- | --- | --- | --- | --- |
+| A. Solo horario | 2:10 | 1:28 | 4:39 | 37 % | 62 % | −0:43 |
+| B. Dbus | 2:40 | 1:48 | 5:43 | 30 % | 54 % | −0:12 |
+| **C. Retraso por GPS** | **1:14** | **0:50** | **2:45** | **57 %** | **82 %** | −0:05 |
+| D. Tramos (3 días) | 1:20 | 0:54 | 2:58 | 54 % | 79 % | −0:16 |
+
+Según cuánto falta para la llegada (error medio):
+
+| Antelación | Horario | Dbus | **GPS** | Tramos |
+| --- | --- | --- | --- | --- |
+| 0–3 min | 2:07 | 2:23 | 0:39 | **0:36** |
+| 3–6 min | 2:01 | 2:26 | 0:55 | **0:53** |
+| 6–10 min | 2:02 | 2:29 | **1:09** | 1:10 |
+| 10–20 min | 2:11 | 2:43 | **1:30** | 1:39 |
+| 20–40 min | 2:35 | 3:31 | **2:06** | 2:40 |
+
+Lectura: **C gana en conjunto** y es lo que usa el mapa. **D ya empata o gana a menos de 10 min**, y debería
+pasar delante también a más distancia cuando tenga semanas de datos: ahí está la mejora futura.
+
+## Cómo se usa en vivo (`servidor.py`)
+
+1. Llega un GPS → se sitúa en el recorrido → se calcula `retraso_ahora` (con regla de cabecera).
+2. Para cada parada por delante: `llegada = programada + retraso_ahora`, y los minutos que faltan desde ahora.
+3. Se añade el margen de confianza ([03](03-margen-de-confianza.md)) → «4–7 min».
+4. Si el horario del viaje no encaja con su trazado (12 % de viajes), se usa D (tramos) como respaldo.
+5. Si el viaje aún no ha empezado (no hay GPS), se muestra la hora programada como «programado».
+6. Al lado se enseña «Dbus diría X min» cuando difiere en 1 minuto o más: la comparación visible.
+
+## Limitaciones honestas
+
+- Con un GPS cada 2 min y 1:46 de retraso, la información siempre tiene entre 1:46 y ~4 min de antigüedad.
+- El método C supone que el retraso se mantiene; si el bus entra en un atasco tras el último GPS, no lo sabe hasta
+  el siguiente. Ahí es donde aportarán los buses de delante ([07](07-hoja-de-ruta.md)).
+- La «verdad» tiene un error de decenas de segundos ([01](01-datos-de-entrada.md)).

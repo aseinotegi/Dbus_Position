@@ -25,7 +25,7 @@ plataforma/                    lo común a todos
   comun/                       configuración, geometría, informes
   despliegue/                  compose de la plataforma, base de los recolectores, copias, scripts de Docker
 tests/                         plataforma/ y operadores/<operador>/
-docs/                          arquitectura, despliegue, diagnóstico de datos, hoja de ruta, encargo original
+docs/                          modelos/ (la biblia de los modelos), arquitectura, despliegue, diagnóstico, hoja de ruta
 docker-compose.yml             solo incluye plataforma/ y cada operadores/<operador>/despliegue/compose.yml
 ```
 
@@ -137,6 +137,7 @@ copia SQLite con WAL y contrato HTTP. Sin esa variable se omiten las pruebas de 
 Arquitectura, migración y extensión: [docs/arquitectura.md](docs/arquitectura.md).
 Operación y copias: [docs/despliegue-raspberry.md](docs/despliegue-raspberry.md).
 Qué datos tenemos, su calidad, modelos posibles y plan: [docs/diagnostico-datos.md](docs/diagnostico-datos.md).
+**Modelos predictivos** (qué usamos, cómo se calculan, cómo se miden y cómo se mejoran): [docs/modelos/](docs/modelos/README.md).
 El mapa, el histórico, la predicción y la auditoría de Dbus viven en `operadores/dbus/`.
 
 ## Fuentes
