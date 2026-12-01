@@ -34,7 +34,7 @@ TRAMO_CORTO_S = 180             # subirse a algo para una sola parada pesa como 
 ALTERNATIVA_MAX_RETRASO_S = 30 * 60     # no llegar más de 30 min después que la más rápida…
 ALTERNATIVA_MAX_FACTOR = 1.3            # …ni tardar más de 1,3 veces lo que ella (+5 min)
 ALTERNATIVA_MAX_ANDAR_EXTRA_M = 800     # ni andar 800 m más sin llegar al menos 5 min antes
-RADIO_LUGAR_ACCESO_M = 300              # al buscar un lugar: sus paradas y las de alrededor
+RADIO_LUGAR_ACCESO_M = 500              # al buscar un lugar: sus paradas y las de alrededor (la Gran Vía está a 315 m de Mariaren Bihotza)
 INF = float('inf')
 
 

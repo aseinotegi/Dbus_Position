@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.12.0] · 1/12/2026 · Opciones como las elegiría una persona
+- Comparado con Google Maps (Gros → Bentaberri): encontrábamos su misma opción pero enseñábamos antes una con dos
+  transbordos que llegaba 4 min antes. Ahora se ordena por **coste humano** (llegada + 5 min por transbordo + 3 min
+  por tramo de una sola parada) y un transbordo extra solo se propone si ahorra 5 min. Resultado: misma primera
+  opción que Google (bus 33, 12:10 → 12:36 frente a 12:08 → 12:35), con hora prevista.
+- Etiquetas «la más directa» / «la más rápida» y **paradas intermedias** con su hora en cada tramo.
+
 ## [0.11.0] · 1/12/2026 · Buscar cualquier sitio de Gipuzkoa
 - **Callejero propio desde OpenStreetMap** (extracto de Geofabrik, en la Raspberry, renovado cada semana): 6.734
   calles, 5.596 municipios/barrios/lugares y 2.006 lugares de interés, con municipio por límites reales. Se busca

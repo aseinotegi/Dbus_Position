@@ -2,7 +2,7 @@
 
 Revisión continua de lo que falta, falla o podría marcar la diferencia. Se actualiza en cada bloque de trabajo.
 **Impacto**: cuánto acerca al objetivo (horas previstas fiables para todo Gipuzkoa). **Esfuerzo**: orientativo.
-Última revisión: 1/12/2026 (v0.11.0).
+Última revisión: 1/12/2026 (v0.12.0).
 
 ## Prioridad ahora
 
@@ -11,6 +11,8 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia. Se act
 | 4 | **Viajes de Dbus que aún no han salido**: arrastrar el retraso del viaje anterior del mismo bus | Mucha gente coge el bus en cabecera o a los pocos minutos; hoy ahí solo hay horario | Alto | Medio |
 | 5 | **Medir el planificador**: con días reales, ¿cuántos transbordos propuestos se podían hacer de verdad? | Es una métrica del plan (≥ 90 %) y el mejor argumento de venta | Alto | Medio |
 | 19 | **Portales**: llevar «Easo 20» al portal exacto (direcciones de OSM o el callejero oficial de Euskadi, si sus datos abiertos lo permiten) | Hoy lleva al centro de la calle | Medio | Medio |
+| 21 | **Comparar sistemáticamente con Google Maps**: 30–50 trayectos reales, misma hora, y anotar diferencias | Detectar fallos como el del orden de opciones antes que los usuarios | Alto | Bajo |
+| 22 | **Precio del billete** (tarifas de los GTFS: `fare_attributes`/`fare_rules`, y Mugi) | Google lo muestra; es información que el usuario espera | Medio | Medio |
 | 20 | **Probar Planifica con usuarios reales** en el móvil (teclado abierto, mi ubicación por HTTPS) | Es lo que decidirá si se entiende | Alto | Bajo |
 
 ## Siguiente

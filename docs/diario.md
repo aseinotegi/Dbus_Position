@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, mediodía) · v0.12.0
+
+**Comparación con Google Maps** (Gros → Bentaberri, misma ubicación): nuestro algoritmo encontraba su misma opción
+(bus 33) pero la ordenaba detrás de una con dos transbordos y topo de una parada. Cambiado a coste humano; ahora la
+primera opción coincide con la de Google (12:10 → 12:36 frente a 12:08 → 12:35). Lo que Google muestra y nosotros aún
+no: **precio del billete** y caminos a pie reales (800 m por calle frente a nuestra estimación en línea recta × 1,3).
+Lo que nosotros damos y Google no siempre: hora prevista por GPS en cada tramo (p. ej. «24: 7 min tarde»), margen
+de confianza y qué es previsto y qué programado.
+
 ## 1/12/2026 (martes, mediodía) · v0.11.0
 
 **Hecho**
