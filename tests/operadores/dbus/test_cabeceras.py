@@ -59,6 +59,29 @@ class TestAjuste(unittest.TestCase):
         self.assertIsNone(cab.cargar(ruta.with_name('no-existe.json')))
 
 
+class TestBusParadoEnCabecera(unittest.TestCase):
+    TABLA = {'version': 1, 'cabeceras': {'99|P0': [90, 60, 50]}, 'lineas': {}, 'global': [0, 60, 0]}
+
+    def test_regla(self):
+        self.assertEqual(cab.retraso_en_cabecera(None, '99', 'P0', -30), 0)           # sin tabla: no sale antes
+        self.assertEqual(cab.retraso_en_cabecera(self.TABLA, '99', 'P0', -30), 90)    # la línea sale 90 s tarde
+        self.assertEqual(cab.retraso_en_cabecera(self.TABLA, '99', 'P0', 200), 200)   # ya va más tarde
+
+    def test_evaluacion_con_la_base_de_la_cabecera(self):
+        from tests.operadores.dbus.test_evaluacion import FECHA as F, Gtfs as GtfsEv, puntos_viaje
+        # Espera 4 min en cabecera y sale 90 s tarde: con la base aprendida, la previsión en cabecera acierta
+        g = GtfsEv()
+        viajes = {f'T|{F}': {'trip': 'T', 'fecha': F, 'linea': '99',
+                             'puntos': puntos_viaje(g._rec, 90, espera_cabecera_s=240)}}
+        pasos = hist.calcular_pasos(g, viajes)
+        r = Retrasos([('T', F, viajes[f'T|{F}']['puntos'][0][0] - timedelta(minutes=10), 0)])
+        sin = ev.evaluar(g, viajes, pasos, r, {F: None}).metricas('situacion', 'en cabecera', 'retraso_actual')
+        con = ev.evaluar(g, viajes, pasos, r, {F: None}, tablas_cabeceras={F: self.TABLA}).metricas(
+            'situacion', 'en cabecera', 'retraso_actual')
+        self.assertLess(con['mae_s'], sin['mae_s'])
+        self.assertLess(con['mae_s'], 30)
+
+
 class TestConDatosSinteticos(unittest.TestCase):
     """A llega 5 min tarde; B sale con el retraso que fije la cabecera real (simulada)."""
 

@@ -121,6 +121,13 @@ def parametros(tabla, linea, cabecera):
     return fila[0], fila[1]
 
 
+def retraso_en_cabecera(tabla, linea, cabecera, retraso_medido_s):
+    """Retraso de un bus ya parado en su cabecera: no sale antes de su hora y, si la línea suele salir tarde
+    aunque esté a tiempo, al menos con su ``base`` aprendida. Sin tabla, la regla de siempre (``max(0, …)``)."""
+    base = parametros(tabla, linea, cabecera)[0] if tabla else 0
+    return max(float(base), retraso_medido_s)
+
+
 def retraso_salida(tabla, linea, cabecera, retraso_anterior_s, colchon_s):
     base, vuelta = parametros(tabla, linea, cabecera)
     return prever(base, vuelta, retraso_anterior_s, colchon_s)

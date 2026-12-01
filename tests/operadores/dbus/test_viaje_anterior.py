@@ -216,6 +216,16 @@ class TestFeedDelMapa(unittest.TestCase):
         m.cabeceras = {'version': 1, 'cabeceras': {'99|P3': [120, 60, 50]}, 'lineas': {}, 'global': [0, 60, 0]}
         self.assertEqual(m.previsiones_siguientes(m.reloj_actual())[B]['retraso_s'], 120)
 
+    def test_bus_parado_en_cabecera_con_la_base_aprendida(self):
+        m, hor_a = self.motor(0)
+        v = m.fusion.vehiculos['601']
+        lat, lon = m.gtfs.recorrido('IDA').punto_en(0)
+        v.update(lat=lat, lon=lon, gps=hor_a[0] - timedelta(minutes=2))               # esperando en P0
+        rec, metros, _r, _o = m.situar(v)
+        self.assertEqual(m.retraso_gps(v, rec, metros, hor_a), 0)
+        m.cabeceras = {'version': 1, 'cabeceras': {'99|P0': [90, 60, 50]}, 'lineas': {}, 'global': [0, 60, 0]}
+        self.assertEqual(m.retraso_gps(v, rec, metros, hor_a), 90)
+
     def test_dos_buses_en_el_mismo_viaje(self):
         # Visto en vivo el 1/12: el bus 740, sustituido, seguía anunciando el viaje del 829 con un GPS de hace 8 min.
         # Un viaje solo puede aparecer una vez en GTFS-RT: manda el GPS más reciente, también para heredar.
