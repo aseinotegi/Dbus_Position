@@ -397,6 +397,28 @@ small.dbus { color: #7a8591; }
 .llegada .tiempos small { display: block; font-size: .7rem; color: var(--suave); }
 .llegada .tiempos .prog { font-style: italic; }
 .sin-pasos { font-size: .8rem; color: var(--suave); padding: 6px 0; }
+
+/* Parada sencilla: «Parada 135 / Mariaren Bihotza» y cuánto falta para cada línea */
+.parada-card h3 > span { display: block; font-size: 1.05rem; font-weight: 800; }
+.parada-card h3 .nombre { display: block; font-style: italic; font-weight: 500; font-size: .92rem; color: var(--tinta, #222); white-space: normal; }
+.llegadas { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--linea-sep); }
+.llegadas li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 7px 0; }
+.llegadas li + li { border-top: 1px solid var(--linea-sep); }
+.llegadas .num { display: grid; place-items: center; min-width: 32px; height: 26px; padding: 0 5px; border-radius: 6px;
+  background: var(--c); color: #fff; font-weight: 800; font-size: .85rem; }
+.llegadas .dest { font-size: .92rem; line-height: 1.2; }
+.llegadas .min { text-align: right; white-space: nowrap; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.llegadas .min small { display: block; font-weight: 600; font-size: .72rem; color: var(--suave); }
+.llegadas .min.prog { color: var(--suave); font-weight: 700; }
+
+/* Icono de parada: círculo negro con autobús blanco; con el mapa alejado, un punto */
+.icono-parada { background: none; border: 0; }
+.icono-parada .ip { width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; background: #111;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); display: grid; place-items: center;
+  transition: transform .15s; cursor: pointer; }
+.icono-parada svg { width: 16px; height: 16px; }
+.lejos .icono-parada .ip { transform: scale(.3); }
+.lejos .icono-parada svg { visibility: hidden; }
 .popup-parada { min-width: 230px; max-width: 280px; }
 .popup-parada .parada-card { border: 0; padding: 0; }
 
