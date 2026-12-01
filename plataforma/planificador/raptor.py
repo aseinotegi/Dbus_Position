@@ -27,6 +27,11 @@ RADIO_ACCESO_M = 800
 CAMBIO_MISMA_PARADA_S = 60
 MAX_RONDAS = 5                  # hasta 4 transbordos
 TRANSBORDO_VALE_S = 180         # un transbordo más solo compensa si se llega al menos 3 min antes
+# Qué alternativas merece la pena enseñar además de la más rápida
+ALTERNATIVA_MAX_RETRASO_S = 30 * 60     # no llegar más de 30 min después que la más rápida…
+ALTERNATIVA_MAX_FACTOR = 1.3            # …ni tardar más de 1,3 veces lo que ella (+5 min)
+ALTERNATIVA_MAX_ANDAR_EXTRA_M = 800     # ni andar 800 m más sin llegar al menos 5 min antes
+RADIO_LUGAR_ACCESO_M = 300              # al buscar un lugar: sus paradas y las de alrededor
 INF = float('inf')
 
 
@@ -108,12 +113,19 @@ class Planificador:
 
     # -------------------------------------------------------------------------------------- RAPTOR
     def _buscar(self, origen, destino, salida, max_rondas=MAX_RONDAS):
-        """origen/destino: [(parada, segundos, metros)]. Devuelve la lista de itinerarios de Pareto."""
+        """origen/destino: [(parada, segundos, metros)]. Devuelve la lista de itinerarios de Pareto.
+
+        Por ronda se guardan dos cosas: la llegada **en vehículo** (bajándose en esa parada) y la llegada **final**
+        (en vehículo o andando desde otra parada donde uno se bajó). Solo se camina desde donde uno se baja, así
+        que nunca salen dos tramos andando seguidos.
+        """
         n = len(self.ids)
-        llegada = [[INF] * n for _ in range(max_rondas + 1)]       # llegada[k][s] con k vehículos
+        rondas = max_rondas + 1
+        llegada = [[INF] * n for _ in range(rondas)]          # final: en vehículo o andando
+        etiqueta = [[None] * n for _ in range(rondas)]
+        en_vehiculo = [[INF] * n for _ in range(rondas)]      # bajándose de un vehículo en esa parada
+        etiqueta_vehiculo = [[None] * n for _ in range(rondas)]
         mejor = [INF] * n
-        etiqueta = [[None] * n for _ in range(max_rondas + 1)]
-        en_vehiculo = [[False] * n for _ in range(max_rondas + 1)]  # llegó bajando de un vehículo (no andando)
         egreso = {s: (seg, m) for s, seg, m in destino}
         marcadas = set()
         for s, seg, m in origen:
@@ -123,34 +135,34 @@ class Planificador:
                 etiqueta[0][s] = ('acceso', seg, m)
                 marcadas.add(s)
         mejor_destino = INF
-        directo = None
         resultados = []
-        for k in range(1, max_rondas + 1):
+        for k in range(1, rondas):
             # 1) patrones a recorrer, desde la primera parada marcada de cada uno
             cola = {}
             for s in marcadas:
-                for p, pos in self.por_parada[s]:
-                    if pos < cola.get(p, INF):
-                        cola[p] = pos
-            marcadas = set()
+                for pt, pos in self.por_parada[s]:
+                    if pos < cola.get(pt, INF):
+                        cola[pt] = pos
+            bajadas = set()
             prev, actual = llegada[k - 1], llegada[k]
-            for p, inicio in cola.items():
-                pat = self.patrones[p]
+            for pt, inicio in cola.items():
+                pat = self.patrones[pt]
                 paradas, viajes = pat['paradas'], pat['viajes']
-                viaje = None                                       # índice del viaje en el que vamos
-                sube_en = None
+                viaje, sube_en = None, None
                 for pos in range(inicio, len(paradas)):
                     s = paradas[pos]
                     v = viajes[viaje] if viaje is not None else None
                     if v is not None and (v['baja'] is None or v['baja'][pos]):
                         t = v['llegadas'][pos]
-                        if t < min(mejor[s], mejor_destino):
+                        if t < min(mejor[s], mejor_destino) and t < en_vehiculo[k][s]:
+                            en_vehiculo[k][s] = t
+                            etiqueta_vehiculo[k][s] = ('viaje', pt, viaje, sube_en, pos)
                             actual[s] = mejor[s] = t
-                            etiqueta[k][s] = ('viaje', p, viaje, sube_en, pos)
-                            en_vehiculo[k][s] = True
-                            marcadas.add(s)
+                            etiqueta[k][s] = etiqueta_vehiculo[k][s]
+                            bajadas.add(s)
                     # ¿se puede coger aquí un viaje anterior?
-                    listo = prev[s] + (CAMBIO_MISMA_PARADA_S if en_vehiculo[k - 1][s] else 0)
+                    vino_en_vehiculo = etiqueta[k - 1][s] is not None and etiqueta[k - 1][s][0] == 'viaje'
+                    listo = prev[s] + (CAMBIO_MISMA_PARADA_S if vino_en_vehiculo else 0)
                     if listo < INF and (v is None or listo <= v['salidas'][pos]):
                         columna = pat['salidas'][pos]
                         j = bisect.bisect_left(columna, listo)
@@ -158,50 +170,52 @@ class Planificador:
                             j += 1
                         if j < len(columna) and (viaje is None or j < viaje):
                             viaje, sube_en = j, pos
-            # 2) transbordos a pie desde lo mejorado por vehículos en esta ronda
-            for s in list(marcadas):
+            # 2) andando, solo desde donde uno se ha bajado en esta ronda
+            marcadas = set(bajadas)
+            for s in bajadas:
                 for b, seg, m in self.pie[s]:
-                    t = actual[s] + seg
+                    t = en_vehiculo[k][s] + seg
                     if t < min(mejor[b], mejor_destino):
                         actual[b] = mejor[b] = t
                         etiqueta[k][b] = ('pie', s, seg, m)
-                        en_vehiculo[k][b] = False
                         marcadas.add(b)
-            # 3) ¿mejora la llegada al destino con k vehículos?
+            # 3) ¿mejora la llegada al destino con k vehículos? (andando desde donde uno se baja)
             mejor_k, por = INF, None
             for s, (seg, m) in egreso.items():
-                if actual[s] + seg < mejor_k:
-                    mejor_k, por = actual[s] + seg, s
+                if en_vehiculo[k][s] + seg < mejor_k:
+                    mejor_k, por = en_vehiculo[k][s] + seg, s
             if por is not None and mejor_k < mejor_destino:
                 mejor_destino = mejor_k
-                resultados.append(self._reconstruir(etiqueta, llegada, k, por, egreso[por], salida))
+                resultados.append(self._reconstruir(etiqueta, etiqueta_vehiculo, llegada, k, por, egreso[por], salida))
             if not marcadas:
                 break
         return resultados
 
-    def _reconstruir(self, etiqueta, llegada, k, s, egreso, salida):
+    def _reconstruir(self, etiqueta, etiqueta_vehiculo, llegada, k, s, egreso, salida):
         seg_eg, m_eg = egreso
         tramos = []
-        llegada_final = None
+        e = etiqueta_vehiculo[k][s]                              # el último vehículo, bajando en s
         while True:
-            e = etiqueta[k][s]
-            if e[0] == 'acceso':
-                _t, seg, m = e
+            _t, pt, j, i_sube, i_baja = e
+            v = self.patrones[pt]['viajes'][j]
+            sube = self.patrones[pt]['paradas'][i_sube]
+            tramos.append(Tramo('viaje', self.ids[sube], self.ids[s], v['salidas'][i_sube], v['llegadas'][i_baja],
+                                patron=pt, viaje=j, i_sube=i_sube, i_baja=i_baja))
+            k -= 1
+            s = sube
+            previa = etiqueta[k][s]                              # cómo se llegó a la parada donde se subió
+            if previa[0] == 'acceso':
+                _t, seg, m = previa
                 tramos.append(Tramo('pie', 'origen', self.ids[s], salida, salida + seg, metros=m))
                 break
-            if e[0] == 'pie':
-                _t, desde, seg, m = e
+            if previa[0] == 'pie':
+                _t, desde, seg, m = previa
                 t_llega = llegada[k][s]
                 tramos.append(Tramo('pie', self.ids[desde], self.ids[s], t_llega - seg, t_llega, metros=m))
                 s = desde
-                continue
-            _t, p, j, i_sube, i_baja = e
-            v = self.patrones[p]['viajes'][j]
-            sube = self.patrones[p]['paradas'][i_sube]
-            tramos.append(Tramo('viaje', self.ids[sube], self.ids[s], v['salidas'][i_sube], v['llegadas'][i_baja],
-                                patron=p, viaje=j, i_sube=i_sube, i_baja=i_baja))
-            s = sube
-            k -= 1
+                e = etiqueta_vehiculo[k][desde]
+            else:
+                e = previa
         tramos.reverse()
         ultimo = tramos[-1]
         tramos.append(Tramo('pie', ultimo.hasta, 'destino', ultimo.llegada, ultimo.llegada + seg_eg, metros=m_eg))
@@ -211,13 +225,26 @@ class Planificador:
             tramos[0].salida += espera
             tramos[0].llegada += espera
         tramos = [t for t in tramos if not (t.tipo == 'pie' and t.metros == 0 and t.salida == t.llegada)]
+        if tramos and tramos[0].tipo == 'pie' and tramos[0].metros == 0:
+            tramos = tramos[1:]                                  # empezar en la propia parada: sin tramo andando
         return Itinerario(tramos[0].salida, tramos[-1].llegada, tramos)
 
     # -------------------------------------------------------------------------------------- consulta
-    def planificar(self, lat_o, lon_o, lat_d, lon_d, salida, max_rondas=MAX_RONDAS):
-        """Itinerarios de Pareto (más rápido / menos transbordos) saliendo a partir de ``salida`` (segundos)."""
-        origen = self.cercanas(lat_o, lon_o)
-        destino = self.cercanas(lat_d, lon_d)
+    def acceso(self, lat, lon, paradas=None):
+        """Paradas de partida o llegada: las de un lugar (sin andar) y las de alrededor, o las cercanas a un punto."""
+        if not paradas:
+            return self.cercanas(lat, lon)
+        propias = {self.indice[p] for p in paradas if p in self.indice}
+        lista = [(i, 0, 0) for i in propias]
+        lista += [x for x in self.cercanas(lat, lon, RADIO_LUGAR_ACCESO_M) if x[0] not in propias]
+        return lista
+
+    def planificar(self, lat_o, lon_o, lat_d, lon_d, salida, max_rondas=MAX_RONDAS, paradas_o=None, paradas_d=None):
+        """Itinerarios de Pareto (más rápido / menos transbordos) saliendo a partir de ``salida`` (segundos).
+
+        ``paradas_o``/``paradas_d``: paradas de un lugar buscado por nombre (se empieza o termina en ellas)."""
+        origen = self.acceso(lat_o, lon_o, paradas_o)
+        destino = self.acceso(lat_d, lon_d, paradas_d)
         resultados = self._buscar(origen, destino, salida, max_rondas)
         d = distancia_m(lat_o, lon_o, lat_d, lon_d)
         if d <= 2 * RADIO_ACCESO_M:
@@ -227,11 +254,11 @@ class Planificador:
                 resultados.insert(0, andando)
         return resultados
 
-    def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3):
+    def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None):
         """Hasta ``n`` itinerarios distintos: los de Pareto a esta hora y los de las salidas siguientes."""
         vistas, desde = {}, salida
         for _ in range(n + 3):
-            res = self.planificar(lat_o, lon_o, lat_d, lon_d, desde)
+            res = self.planificar(lat_o, lon_o, lat_d, lon_d, desde, paradas_o=paradas_o, paradas_d=paradas_d)
             for r in res:
                 vistas.setdefault(firma(r), r)
             con_vehiculo = [r for r in res if r.vehiculos]
@@ -249,11 +276,35 @@ class Planificador:
             return (o.llegada <= r.llegada and o.transbordos <= r.transbordos and o.salida >= r.salida and
                     (o.llegada < r.llegada or o.transbordos < r.transbordos or o.salida > r.salida))
         utiles = [r for r in ordenadas if not any(domina(o, r) for o in ordenadas)]
-        return utiles[:n]
+        return seleccionar(utiles, n)
 
 
 def primer_vehiculo(itinerario):
     return next(t for t in itinerario.tramos if t.tipo == 'viaje')
+
+
+def seleccionar(itinerarios, n):
+    """La más rápida y, como alternativas, solo las que una persona razonable consideraría."""
+    if not itinerarios:
+        return []
+    mejor = min(itinerarios, key=lambda r: (r.llegada, r.transbordos, r.caminando_m))
+    duracion = mejor.llegada - mejor.salida
+    elegidas = [mejor]
+    for r in sorted(itinerarios, key=lambda r: (r.llegada, r.transbordos)):
+        if r is mejor:
+            continue
+        if r.transbordos > mejor.transbordos:
+            continue                                   # más transbordos y más tarde: nunca compensa
+        if r.llegada - mejor.llegada > ALTERNATIVA_MAX_RETRASO_S:
+            continue
+        if r.llegada - r.salida > ALTERNATIVA_MAX_FACTOR * duracion + 300:
+            continue
+        if r.caminando_m - mejor.caminando_m > ALTERNATIVA_MAX_ANDAR_EXTRA_M:
+            continue
+        elegidas.append(r)
+        if len(elegidas) == n:
+            break
+    return sorted(elegidas, key=lambda r: (r.llegada, r.transbordos))
 
 
 def firma(itinerario):

@@ -96,5 +96,24 @@ class TestRaptor(unittest.TestCase):
         self.assertEqual(res[0].vehiculos, 0)                   # 90 m: mejor andar
 
 
+class TestSinTramosAndandoDobles(unittest.TestCase):
+    def test_solo_se_camina_desde_donde_uno_se_baja(self):
+        # El bus 1 baja en B; de B se puede andar a B2 (tren) y de B2 a B3 (otro tren). Nunca B -> B2 -> B3 andando.
+        red = red_prueba()
+        red['paradas']['tren:B3'] = {'nombre': 'B3', 'lat': 43.3135, 'lon': -1.980, 'operador': 'tren',
+                                     'modos': ['tren']}
+        red['patrones'].append({'id': 'tren:9', 'operador': 'tren', 'linea': 'X', 'modo': 'tren', 'destino': 'D',
+                                'paradas': ['tren:B3', 'tren:D'],
+                                'viajes': [{'id': 'x1', 'llegadas': [8 * H + 1000, 8 * H + 1500],
+                                            'salidas': [8 * H + 1000, 8 * H + 1500], 'sube': None, 'baja': None}]})
+        red['transbordos'] = calcular_transbordos(red['paradas'])
+        plan = Planificador(red)
+        resultados = plan.planificar(43.300, -1.980, 43.400, -1.900, 7 * H + 55 * 60)
+        self.assertTrue(resultados)
+        for it in resultados:
+            tipos = [t.tipo for t in it.tramos]
+            self.assertNotIn(('pie', 'pie'), list(zip(tipos, tipos[1:])))
+
+
 if __name__ == '__main__':
     unittest.main()

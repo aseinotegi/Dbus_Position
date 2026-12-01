@@ -18,14 +18,14 @@ import math
 from collections import defaultdict
 from datetime import date
 
-from . import gtfs
+from . import gtfs, paradas as paradas_mod
 
 ZONA_GIPUZKOA = (42.88, 43.42, -2.62, -1.72)    # lat mín, lat máx, lon mín, lon máx (con margen en los límites)
 RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 1
+VERSION = 2                                      # 2: nombres limpios, municipios y lugares
 
 
 def distancia_m(lat1, lon1, lat2, lon2):
@@ -77,10 +77,11 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
     for p in paradas.values():
         p['modos'] = sorted(p['modos'])
     transbordos = calcular_transbordos(paradas)
-    return {'version': VERSION, 'fecha': dia.isoformat(), 'zona': list(zona), 'operadores': operadores,
-            'parametros': {'radio_m': RADIO_M, 'rodeo': RODEO, 'velocidad_pie_ms': VELOCIDAD_PIE,
-                           'margen_transbordo_s': MARGEN_TRANSBORDO_S},
-            'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos}
+    red = {'version': VERSION, 'fecha': dia.isoformat(), 'zona': list(zona), 'operadores': operadores,
+           'parametros': {'radio_m': RADIO_M, 'rodeo': RODEO, 'velocidad_pie_ms': VELOCIDAD_PIE,
+                          'margen_transbordo_s': MARGEN_TRANSBORDO_S},
+           'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos}
+    return paradas_mod.anotar(red)
 
 
 def sin_adelantamientos(viajes):
