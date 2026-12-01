@@ -1,0 +1,45 @@
+# Diario del proyecto
+
+Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba. Versiones en
+[CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
+[plan-maestro.md](plan-maestro.md).
+
+## 1/12/2026 (martes) · v0.7.0 → v0.9.0
+
+**Hecho**
+- Margen de confianza calibrado (cobertura 79 % en un día no usado; objetivo 80 %) y análisis diario automático.
+- Biblia de los modelos en `docs/modelos/`. Plan maestro con Gantt y página para presentar.
+- Red multimodal con los 21 operadores y planificador RAPTOR (0,03 s por consulta).
+- Paradas con nombre limpio, municipio y lugares (1.577 lugares); buscador euskera/castellano.
+- Corregido en RAPTOR: dos tramos andando seguidos. Alternativas filtradas.
+- Festivos deducidos del horario de Dbus: 8/12, 25/12, 1/1 festivos; 24 y 31/12 reducidos.
+- **Paso 3: planificador con horas previstas**, adelantado al plan (previsto del 14/12 al 29/1). En vivo a las
+  11:03: C1 Gros → Tolosa +1 min; 207 viajes con hora prevista.
+
+**Aprendido**
+- Euskotren publica de madrugada la previsión de todos sus viajes del día y luego solo los cambios: hay que mirar
+  todo el día, no las últimas horas.
+- Los viajes de Dbus que aún no han salido no tienen GPS: hoy se planifican con el horario (oportunidad: arrastrar
+  el retraso del viaje anterior del mismo bus).
+
+**Decisiones**
+- El planificador marca siempre qué es previsto y qué programado: nunca presentar un horario como tiempo real.
+- Trabajo proactivo: diario, versiones con etiquetas y lista de oportunidades revisada en cada bloque.
+
+**Siguiente**: red multimodal automática cada día, API del planificador y planificador en el mapa.
+
+## 30/11/2026 (lunes) · v0.4.0 → v0.6.0
+
+**Hecho**
+- Copias diarias verificadas, panel de estado y vigilante con avisos ntfy.
+- Evaluación de previsiones: GPS 1:14 frente a Dbus 2:40; regla de cabecera (Dbus publica retrasos falsos en
+  cabecera).
+- Diagnóstico de los datos. Corrección de la deduplicación de previsiones (trip_id repetidos cada día).
+- Mapa en vivo y simulación con marcador; medición de 7 formas de dibujar el bus: la ganadora recupera el retraso
+  de publicación y no retrocede (144 m frente a 630 m). El bus avanza por su recorrido.
+
+## 28/11/2026 (sábado) · v0.3.0
+- Proyecto reorganizado por operador. Despliegue en la Raspberry sin perder datos (6 s de corte).
+
+## 27/11/2026 (viernes) · v0.1.0 → v0.2.0
+- Piloto Dbus, recogida multimodal de 13 operadores, PostgreSQL, API y Raspberry Pi.

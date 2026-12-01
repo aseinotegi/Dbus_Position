@@ -1,6 +1,6 @@
 # Gipuzkoa en tiempo real · Plan maestro
 
-Versión del 1/12/2026. Página para presentar: https://claude.ai/artifact/2UVFr154wFRGq5cx6taRTy
+Versión del 1/12/2026 (actualizada con la v0.9.0). Página para presentar: https://claude.ai/artifact/2UVFr154wFRGq5cx6taRTy
 
 **Objetivo**: que cualquier persona en Gipuzkoa sepa cuándo llega de verdad su bus o su tren, si llega al transbordo y
 cuánto puede fiarse de esa hora. Horas previstas con datos reales, no horarios programados. Lanzamiento en Gipuzkoa en
@@ -8,7 +8,22 @@ julio de 2027 y extensión a Euskadi a final de año.
 
 **Dónde estamos (1/12/2026)**: error medio de la llegada 1:14 (Dbus 2:40), 82 % de llegadas a ≤ 2 min (Dbus 54 %),
 margen «4–7 min» que se cumple el 79 %, 21 operadores en una sola red (2.546 paradas, 8.264 viajes al día) y
-planificador RAPTOR funcionando.
+**planificador con horas previstas** funcionando en vivo (Dbus, Renfe y Euskotren).
+
+## Avance
+
+| Versión | Fecha | Qué cierra del plan |
+| --- | --- | --- |
+| v0.9.0 | 1/12/2026 | Festivos · **horas previstas en el planificador** (previsto hasta el 29/1: adelantado ~8 semanas) |
+| v0.8.0 | 1/12/2026 | Red de 21 operadores y RAPTOR · paradas unificadas y buscador · primera afinación de alternativas |
+| v0.7.0 | 1/12/2026 | Margen de confianza y análisis diario |
+| v0.6.0 | 30/11/2026 | Mapa Dbus en vivo y simulación |
+
+Detalle en [CHANGELOG.md](../CHANGELOG.md), [diario.md](diario.md) y [oportunidades.md](oportunidades.md).
+
+**Cambios al plan por el adelanto**: lo que se libera en diciembre se dedica a la API del planificador, al
+planificador en el mapa y a medir los transbordos con días reales; la beta puede adelantarse si se mantiene el
+ritmo.
 
 ## Diagrama de Gantt
 
@@ -21,8 +36,8 @@ gantt
 
     section Datos y plataforma
     Recogida continua, copias y vigilancia     :active, d1, 2026-11-26, 2027-12-31
-    Paradas unificadas y búsqueda por nombre    :d2, 2026-12-02, 2026-12-23
-    Festivos y periodos especiales              :d3, 2026-12-02, 2026-12-12
+    Paradas unificadas y búsqueda por nombre    :done, d2, 2026-12-01, 2026-12-02
+    Festivos y periodos especiales              :done, d3, 2026-12-01, 2026-12-02
     Servidor en la nube y copias externas       :d4, 2027-02-01, 2027-03-15
     Extensión a Bizkaia y Araba                 :d5, 2027-09-01, 2027-11-30
 
@@ -38,8 +53,11 @@ gantt
 
     section Planificador multimodal
     Red de 21 operadores y RAPTOR               :done, p0, 2026-11-30, 2026-12-01
-    Afinar alternativas, transbordos, caminata  :p1, 2026-12-09, 2026-12-30
-    Horas previstas en el planificador          :p2, 2026-12-14, 2027-01-29
+    Afinar alternativas, transbordos, caminata  :active, p1, 2026-12-01, 2026-12-30
+    Horas previstas en el planificador (v1)     :done, p2, 2026-12-01, 2026-12-02
+    Red diaria automática y API planificador    :p2b, 2026-12-02, 2026-12-19
+    Planificador en el mapa                     :p2c, 2026-12-09, 2027-01-15
+    Medir transbordos con días reales           :p2d, 2026-12-21, 2027-01-15
     Probabilidad de llegar al transbordo        :p3, 2027-02-01, 2027-02-26
     Caminos a pie por calles reales             :p4, 2027-03-01, 2027-03-26
     Replanificación si se pierde un transbordo  :p5, 2027-04-05, 2027-05-07
@@ -64,7 +82,7 @@ gantt
     Base lista                                  :milestone, done, h0, 2026-12-01, 0d
     3 semanas de datos                          :milestone, h1, 2026-12-21, 0d
     Presentación a Dbus                         :milestone, h2, 2027-01-15, 0d
-    Planificador con horas previstas            :milestone, h3, 2027-02-26, 0d
+    Planificador con horas previstas            :milestone, done, h3, 2026-12-01, 0d
     Beta con usuarios                           :milestone, h4, 2027-04-26, 0d
     Lanzamiento en Gipuzkoa                     :milestone, h5, 2027-07-01, 0d
     Caso de éxito                               :milestone, h6, 2027-12-17, 0d

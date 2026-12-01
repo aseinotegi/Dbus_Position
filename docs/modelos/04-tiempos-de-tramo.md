@@ -54,8 +54,11 @@ Cada día aporta ~**2 observaciones** a cada combinación de tramo, tipo de día
 | Fines de semana (agrupando horas) | 2 fines de semana | mediados de diciembre |
 | Fines de semana hora a hora y variabilidad fiable | 4–6 fines de semana | enero |
 
-Los festivos (6 y 8 de diciembre) y Navidad no son días representativos: hay que tratarlos aparte
-([07](07-hoja-de-ruta.md)).
+**Festivos** (desde la v0.9.0): el tipo de día no sale del calendario, sino del propio horario de Dbus
+(`plataforma/red_de_transporte/calendario.py`). Se cuentan los viajes programados de cada fecha y se compara con un
+laborable (3.118), un sábado (2.676) y un domingo (1.955): el martes 8/12 tiene 1.881 → festivo, se trata como
+domingo; el 24 y el 31/12 tienen 2.785 → servicio reducido, como sábado. Así entran también los festivos locales
+sin listas a mano. Un día solo puede «bajar» de tipo (laborable → sábado/festivo), nunca subir.
 
 ## Cómo se entrena y se usa
 

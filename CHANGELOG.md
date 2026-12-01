@@ -1,0 +1,46 @@
+# Registro de versiones
+
+Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamiento público en Gipuzkoa). Cada versión
+tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
+[docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
+
+## [0.9.0] · 1/12/2026 · Horas previstas en el planificador
+- **Planificador con horas previstas** (`planificar --tiempo-real`): Dbus con nuestro modelo por GPS, Renfe y
+  Euskotren con su tiempo real; cada tramo indica si su hora es prevista o programada y la diferencia. Probado en
+  vivo: C1 Gros → Tolosa +1 min (Renfe); 90 viajes de Dbus, 107 de Euskotren y 10 de Renfe con hora prevista.
+- **Festivos y días especiales deducidos del horario**: 8/12, 25/12 y 1/1 festivos; 24 y 31/12 servicio reducido.
+  Los usan el modelo de tramos y las evaluaciones.
+
+## [0.8.0] · 1/12/2026 · Red multimodal y planificador
+- Red de un día con los **21 operadores** de Gipuzkoa (2.546 paradas, 8.264 viajes, 28.248 transbordos a pie).
+- **Planificador RAPTOR**: opción más rápida y de menos transbordos, ~0,03 s por consulta.
+- **Paradas con nombre claro, municipio y lugares**; buscador sin tildes en euskera y castellano.
+- Alternativas razonables; nunca dos tramos andando seguidos.
+- **Plan maestro** con Gantt hasta el lanzamiento.
+
+## [0.7.0] · 1/12/2026 · Margen de confianza y análisis diario
+- **Margen de confianza** «4–7 min» calibrado con el histórico: la llegada cae dentro el 79 % (objetivo 80 %).
+- **Análisis diario** a las 04:30: evaluaciones, nueva calibración, métricas día a día y resumen al móvil.
+- Documentación de los modelos en `docs/modelos/`.
+
+## [0.6.0] · 30/11/2026 · Mapa en vivo y simulación
+- Mapa de Dbus en vivo desde PostgreSQL (todas las líneas) y **simulación** de una mañana real con marcador.
+- El bus se dibuja **donde está ahora** (recupera 1:46 de retraso de publicación), nunca retrocede y **avanza por
+  su recorrido**: 144 m de error mediano frente a 630 m dejándolo quieto.
+
+## [0.5.0] · 30/11/2026 · Evaluación de previsiones
+- Backtesting de la llegada: **retraso medido por GPS 1:14 de error medio frente a 2:40 de Dbus**.
+- Diagnóstico completo de los datos (`docs/diagnostico-datos.md`).
+- Corrección: las previsiones de un mismo viaje en días distintos ya no se pierden.
+
+## [0.4.0] · 30/11/2026 · Operación segura
+- **Copias diarias verificadas** (se restauran y se cuentan), panel `/panel` y **vigilante con avisos al móvil**.
+
+## [0.3.0] · 28/11/2026 · Arquitectura por operador
+- `plataforma/` común y una carpeta por operador en `operadores/` (screaming architecture).
+
+## [0.2.0] · 27/11/2026 · Recogida multimodal en la Raspberry
+- Recolectores de 13 operadores, PostgreSQL, API FastAPI y despliegue en Raspberry Pi.
+
+## [0.1.0] · 27/11/2026 · Piloto Dbus
+- Captura y análisis de los datos de Dbus, primer mapa con estimación de posición.

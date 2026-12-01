@@ -1,0 +1,394 @@
+<title>Gipuzkoa en tiempo real</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: una columna de lectura; el Gantt ocupa todo el ancho y se desliza en horizontal en el móvil */
+:root {
+  --bg: #f5f7f6; --surface: #ffffff; --fg: #15211d; --muted: #5a6b65; --line: #dbe3e0;
+  --accent: #0f7a5c;          /* verde de señalización */
+  --hecho: #0f7a5c; --curso: #d98a1c; --pend: #3d6ea8; --terceros: #8a5bb0;
+  --hito: #c2410c; --hoy: #c2410c;
+  --bar-text: #ffffff;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1614; --surface: #17211e; --fg: #e5eeea; --muted: #9db0a9; --line: #2a3833;
+  --accent: #3fbf93; --hecho: #2fa37f; --curso: #e0a040; --pend: #5b8fd0; --terceros: #a77fd0;
+  --hito: #f08a4b; --hoy: #f08a4b; --bar-text: #0c1311; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1614; --surface: #17211e; --fg: #e5eeea; --muted: #9db0a9; --line: #2a3833;
+  --accent: #3fbf93; --hecho: #2fa37f; --curso: #e0a040; --pend: #5b8fd0; --terceros: #a77fd0;
+  --hito: #f08a4b; --hoy: #f08a4b; --bar-text: #0c1311; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.envoltura { max-width: 1180px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 48px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 4.5vw, 3.1rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.5rem; font-weight: 700; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; max-width: 68ch; }
+.etiqueta { font: 500 .72rem/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+section { display: grid; gap: 18px; min-width: 0; }
+
+/* Cabecera */
+.cabecera { display: grid; gap: 16px; }
+.cabecera .tesis { font-size: 1.15rem; color: var(--fg); }
+.cabecera .fecha { color: var(--muted); }
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.cifra { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; }
+.cifra b { font: 700 1.7rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.cifra span { color: var(--muted); font-size: .85rem; }
+.cifra .compara { color: var(--muted); font: 400 .8rem var(--mono); }
+
+/* Leyenda */
+.leyenda { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .85rem; color: var(--muted); }
+.leyenda span { display: inline-flex; align-items: center; gap: 7px; }
+.muestra { width: 22px; height: 10px; border-radius: 3px; display: inline-block; }
+.muestra.hito { width: 10px; height: 10px; border-radius: 1px; transform: rotate(45deg); background: var(--hito); }
+.muestra.hoy { width: 2px; height: 14px; border-radius: 0; background: var(--hoy); }
+.hecho { background: var(--hecho); } .curso { background: var(--curso); } .pend { background: var(--pend); }
+.terceros { background: repeating-linear-gradient(135deg, var(--terceros) 0 6px, color-mix(in srgb, var(--terceros) 70%, var(--surface)) 6px 10px); }
+
+/* Gantt */
+.gantt-caja { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.gantt { min-width: 980px; position: relative; font-size: .82rem; }
+.fila { display: grid; grid-template-columns: 290px 1fr; align-items: center; min-height: 34px; border-top: 1px solid var(--line); }
+.fila.cab { border-top: 0; min-height: 40px; position: sticky; top: 0; background: var(--surface); z-index: 2; }
+.fila.grupo { min-height: 38px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.fila.grupo .nombre { font: 700 .8rem var(--display); text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+.nombre { padding: 6px 14px; line-height: 1.3; min-width: 0; }
+.nombre small { display: block; color: var(--muted); font: 400 .72rem var(--mono); }
+.pista { position: relative; height: 100%; min-height: 34px; }
+.meses { display: grid; height: 100%; }
+.meses div { border-left: 1px solid var(--line); font: 500 .72rem/40px var(--mono); color: var(--muted); padding-left: 6px; white-space: nowrap; }
+.rejilla { position: absolute; inset: 0; display: grid; pointer-events: none; }
+.rejilla div { border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.barra { position: absolute; top: 8px; height: 18px; border-radius: 4px; color: var(--bar-text); font: 500 .7rem/18px var(--mono);
+  padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barra.curso { color: #1d1405; }
+.rombo { position: absolute; top: 10px; width: 13px; height: 13px; background: var(--hito); transform: translateX(-6.5px) rotate(45deg); border-radius: 2px; }
+.rombo-texto { position: absolute; top: 7px; font: 600 .72rem/20px var(--body); color: var(--hito); white-space: nowrap; }
+.linea-hoy { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--hoy); z-index: 1; pointer-events: none; }
+.linea-hoy span { position: absolute; top: 2px; left: 5px; font: 600 .68rem var(--mono); color: var(--hoy); background: var(--surface); padding: 0 3px; }
+
+/* Fases */
+.fases { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+.fase { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.fase .periodo { font: 500 .78rem var(--mono); color: var(--muted); }
+.fase ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.fase .hecho-cuando { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.fase .hecho-cuando b { color: var(--fg); }
+
+/* Tablas */
+.tabla-caja { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: 0; font: 600 .75rem var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: var(--mono); font-size: .85rem; }
+.pastilla { display: inline-block; font: 600 .7rem/1 var(--mono); padding: 4px 7px; border-radius: 999px; white-space: nowrap; }
+.pastilla.ok { background: color-mix(in srgb, var(--hecho) 18%, transparent); color: var(--hecho); }
+.pastilla.pend { background: color-mix(in srgb, var(--pend) 18%, transparent); color: var(--pend); }
+.pastilla.alto { background: color-mix(in srgb, var(--hito) 18%, transparent); color: var(--hito); }
+.pastilla.medio { background: color-mix(in srgb, var(--curso) 22%, transparent); color: var(--curso); }
+
+.camino { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .88rem; }
+.camino span.paso { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.camino span.flecha { color: var(--muted); font-family: var(--mono); }
+.pie { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 16px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 600px) { .envoltura { gap: 36px; padding-block: 24px 48px; } }
+</style>
+
+<div class="envoltura">
+  <header class="cabecera">
+    <span class="etiqueta">Plan maestro · actualizado el 1 de diciembre de 2026 · v0.9.0</span>
+    <h1>Gipuzkoa en tiempo real</h1>
+    <p class="tesis">Que cualquier persona en Gipuzkoa sepa cuándo llega de verdad su bus o su tren, si llega al transbordo y cuánto puede fiarse de esa hora. Horas previstas con datos reales, no horarios programados.</p>
+    <p class="fecha">Plan de diciembre de 2026 a diciembre de 2027: lanzamiento en Gipuzkoa en julio de 2027 y extensión a todo Euskadi a final de año.</p>
+    <div class="cifras" aria-label="Dónde estamos hoy">
+      <div class="cifra"><span>Error medio de la llegada prevista (Dbus)</span><b>1:14</b><span class="compara">la previsión actual de Dbus: 2:40</span></div>
+      <div class="cifra"><span>Llegadas acertadas a 2 minutos o menos</span><b>82 %</b><span class="compara">Dbus hoy: 54 %</span></div>
+      <div class="cifra"><span>Operadores en una sola red</span><b>21</b><span class="compara">2.546 paradas · 8.264 viajes al día</span></div>
+      <div class="cifra"><span>Margen «4–7 min» que se cumple</span><b>79 %</b><span class="compara">objetivo: 80 %</span></div>
+    </div>
+  </header>
+
+  <section aria-labelledby="t-avance">
+    <span class="etiqueta">Cómo vamos</span>
+    <h2 id="t-avance">Avance por versiones</h2>
+    <p>El planificador con horas previstas estaba previsto para finales de enero y funciona desde el 1 de diciembre: en vivo, a las 11:03, sabía que el Cercanías C1 de Gros a Tolosa salía 1 minuto tarde y tenía hora prevista para 207 viajes de Dbus, Renfe y Euskotren. Lo que se libera se dedica a la API, al planificador en el mapa y a medir los transbordos con días reales.</p>
+    <div class="tabla-caja"><table>
+      <thead><tr><th>Versión</th><th>Fecha</th><th>Qué cierra del plan</th></tr></thead>
+      <tbody>
+        <tr><td class="num">v0.9.0</td><td class="num">1 dic 2026</td><td>Festivos deducidos del horario · <b>horas previstas en el planificador</b></td></tr>
+        <tr><td class="num">v0.8.0</td><td class="num">1 dic 2026</td><td>Red de 21 operadores y planificador · paradas unificadas y buscador en euskera y castellano</td></tr>
+        <tr><td class="num">v0.7.0</td><td class="num">1 dic 2026</td><td>Margen de confianza calibrado · análisis diario automático</td></tr>
+        <tr><td class="num">v0.6.0</td><td class="num">30 nov 2026</td><td>Mapa Dbus en vivo y simulación con marcador</td></tr>
+        <tr><td class="num">v0.5.0</td><td class="num">30 nov 2026</td><td>Evaluación: nuestra previsión 1:14 frente a 2:40 de Dbus</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="t-gantt">
+    <span class="etiqueta">Calendario</span>
+    <h2 id="t-gantt">Diagrama de Gantt</h2>
+    <div class="leyenda">
+      <span><i class="muestra hecho"></i>Hecho</span>
+      <span><i class="muestra curso"></i>En curso</span>
+      <span><i class="muestra pend"></i>Planificado</span>
+      <span><i class="muestra terceros"></i>Depende de terceros</span>
+      <span><i class="muestra hito"></i>Hito</span>
+      <span><i class="muestra hoy"></i>Hoy</span>
+    </div>
+    <div class="gantt-caja" tabindex="0" aria-label="Diagrama de Gantt; desliza en horizontal en pantallas estrechas">
+      <div class="gantt" id="gantt"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-fases">
+    <span class="etiqueta">Qué se hace y cuándo está hecho</span>
+    <h2 id="t-fases">Las cinco líneas de trabajo</h2>
+    <div class="fases">
+      <article class="fase">
+        <h3>Datos y plataforma</h3>
+        <span class="periodo">nov. 2026 → nov. 2027</span>
+        <ul>
+          <li>Recogida continua de todos los operadores, copias verificadas cada día y vigilancia con avisos (ya en marcha).</li>
+          <li>Paradas unificadas: un nombre claro por parada, estaciones agrupadas, búsqueda en euskera y castellano.</li>
+          <li>Festivos y periodos especiales (Navidad, eventos) separados del comportamiento normal.</li>
+          <li>Servidor en la nube con la Raspberry como réplica, y copias fuera de casa.</li>
+          <li>Extensión a Bizkaia y Araba con los datos de Moveuskadi.</li>
+        </ul>
+        <p class="hecho-cuando"><b>Hecho cuando</b> el sistema funciona sin depender de un solo equipo y cualquier parada se encuentra por su nombre.</p>
+      </article>
+      <article class="fase">
+        <h3>Modelos de predicción</h3>
+        <span class="periodo">nov. 2026 → jun. 2027</span>
+        <ul>
+          <li>Ya en marcha: retraso medido por GPS, regla de cabecera, margen de confianza, posición en el mapa y evaluación diaria.</li>
+          <li>Modelo combinado con 2–3 semanas de datos: GPS para lo inmediato, tiempos de tramo para lo lejano.</li>
+          <li>Previsión de trenes: Renfe (posición cada 20 s) y Euskotren (previsión por estación), con su propio margen.</li>
+          <li>Tráfico en vivo con los buses de delante y pérdida gradual del retraso.</li>
+          <li>Aprendizaje automático con 3 meses de datos y detección de incidencias.</li>
+        </ul>
+        <p class="hecho-cuando"><b>Hecho cuando</b> el error medio baja de 1 minuto y el margen se cumple el 80 % de las veces en todos los operadores con tiempo real.</p>
+      </article>
+      <article class="fase">
+        <h3>Planificador multimodal</h3>
+        <span class="periodo">dic. 2026 → may. 2027</span>
+        <ul>
+          <li>Ya en marcha: red de los 21 operadores y cálculo de rutas con RAPTOR.</li>
+          <li>Afinar alternativas, transbordos y tiempos a pie.</li>
+          <li><b>Horas previstas</b> en lugar de programadas: la diferencia frente a cualquier otro planificador.</li>
+          <li>Probabilidad de transbordo: «llegas al tren de las 08:12 con un 90 % de probabilidad».</li>
+          <li>Caminos a pie por calles reales y replanificación si se pierde un transbordo.</li>
+        </ul>
+        <p class="hecho-cuando"><b>Hecho cuando</b> 9 de cada 10 transbordos que proponemos se pueden hacer de verdad.</p>
+      </article>
+      <article class="fase">
+        <h3>Producto</h3>
+        <span class="periodo">ene. → jul. 2027</span>
+        <ul>
+          <li>API pública de tiempo real y planificador.</li>
+          <li>App web móvil: mapa de todos los operadores, paradas, llegadas con margen y planificador.</li>
+          <li>Accesibilidad y bilingüe euskera–castellano.</li>
+          <li>Beta cerrada con 100 personas que viajan a diario y avisos de «mi viaje».</li>
+          <li>Lanzamiento público en Gipuzkoa.</li>
+        </ul>
+        <p class="hecho-cuando"><b>Hecho cuando</b> la gente de la beta lo usa a diario y confía en la hora que ve.</p>
+      </article>
+      <article class="fase">
+        <h3>Alianzas y difusión</h3>
+        <span class="periodo">dic. 2026 → dic. 2027</span>
+        <ul>
+          <li>Informe de resultados con 2–3 semanas de datos y presentación a Dbus.</li>
+          <li>Diputación de Gipuzkoa (Lurraldebus) y Gobierno Vasco (Moveuskadi): tiempo real de todos los buses.</li>
+          <li>Licencias de los datos abiertos y privacidad de los usuarios.</li>
+          <li>Acuerdo de datos con Dbus: GPS cada 15–30 s, ocupación y asignación de viajes a cada bus.</li>
+          <li>Medición de impacto y publicación del caso de éxito.</li>
+        </ul>
+        <p class="hecho-cuando"><b>Hecho cuando</b> los operadores comparten mejores datos porque ven que mejoran su servicio.</p>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-hitos">
+    <span class="etiqueta">Puntos de control</span>
+    <h2 id="t-hitos">Hitos</h2>
+    <div class="tabla-caja"><table>
+      <thead><tr><th>Fecha</th><th>Hito</th><th>Qué demuestra</th><th>Estado</th></tr></thead>
+      <tbody id="tabla-hitos"></tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="t-camino">
+    <span class="etiqueta">Dependencias</span>
+    <h2 id="t-camino">Camino crítico</h2>
+    <p>Lo que no puede retrasarse sin retrasar el lanzamiento. Todo lo demás tiene margen.</p>
+    <div class="camino">
+      <span class="paso">Acumular datos (3 semanas)</span><span class="flecha">→</span>
+      <span class="paso">Modelo combinado y trenes</span><span class="flecha">→</span>
+      <span class="paso">Horas previstas en el planificador</span><span class="flecha">→</span>
+      <span class="paso">App web móvil</span><span class="flecha">→</span>
+      <span class="paso">Beta con 100 personas</span><span class="flecha">→</span>
+      <span class="paso">Lanzamiento en Gipuzkoa</span>
+    </div>
+    <p>En paralelo, sin bloquear el lanzamiento: el tiempo real de Lurraldebus y los datos de mayor frecuencia de Dbus. Si llegan, mejoran mucho el resultado; si no, el producto funciona con lo que ya hay y muestra el horario cuando no hay tiempo real.</p>
+  </section>
+
+  <section aria-labelledby="t-metricas">
+    <span class="etiqueta">Cómo sabremos que funciona</span>
+    <h2 id="t-metricas">Métricas de éxito</h2>
+    <div class="tabla-caja"><table>
+      <thead><tr><th>Métrica</th><th>Hoy</th><th>Objetivo en el lanzamiento</th><th>Cómo se mide</th></tr></thead>
+      <tbody>
+        <tr><td>Error medio de la llegada prevista</td><td class="num">1:14</td><td class="num">&lt; 1:00</td><td>Evaluación diaria contra la hora real de paso</td></tr>
+        <tr><td>Llegadas acertadas a 2 minutos o menos</td><td class="num">82 %</td><td class="num">≥ 90 %</td><td>Evaluación diaria</td></tr>
+        <tr><td>Margen de confianza que se cumple</td><td class="num">79 %</td><td class="num">80 % ± 3</td><td>Comprobación en un día no usado para calibrar</td></tr>
+        <tr><td>Transbordos propuestos que se pueden hacer</td><td class="num">—</td><td class="num">≥ 90 %</td><td>Reproducción de días reales con el planificador</td></tr>
+        <tr><td>Error de la posición del bus en el mapa</td><td class="num">144 m</td><td class="num">&lt; 100 m</td><td>Evaluación de posición diaria</td></tr>
+        <tr><td>Operadores con hora prevista (no programada)</td><td class="num">3</td><td class="num">todos los que publiquen tiempo real</td><td>Cobertura de la red multimodal</td></tr>
+        <tr><td>Disponibilidad del servicio</td><td class="num">—</td><td class="num">≥ 99,5 %</td><td>Vigilante y panel de estado</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="t-riesgos">
+    <span class="etiqueta">Lo que puede torcerse</span>
+    <h2 id="t-riesgos">Riesgos y respuesta</h2>
+    <div class="tabla-caja"><table>
+      <thead><tr><th>Riesgo</th><th>Impacto</th><th>Respuesta</th></tr></thead>
+      <tbody>
+        <tr><td>Lurraldebus y los urbanos no publican tiempo real</td><td><span class="pastilla alto">alto</span></td><td>Mostrar su horario marcado como «programado» y trabajar con la Diputación desde enero.</td></tr>
+        <tr><td>Condiciones de uso de los datos abiertos o privacidad</td><td><span class="pastilla alto">alto</span></td><td>Revisión de licencias y RGPD antes de cualquier publicación (enero–febrero).</td></tr>
+        <tr><td>Dbus lo percibe como competencia</td><td><span class="pastilla medio">medio</span></td><td>Planteamiento colaborativo: los modelos mejoran su propia app y el informe es suyo primero.</td></tr>
+        <tr><td>La Raspberry es un punto único de fallo</td><td><span class="pastilla medio">medio</span></td><td>Servidor en la nube con la Raspberry como réplica y copias fuera de casa (febrero–marzo).</td></tr>
+        <tr><td>Navidad y festivos distorsionan los modelos</td><td><span class="pastilla medio">medio</span></td><td>Calendario de días especiales y evaluación separada.</td></tr>
+        <tr><td>Un operador cambia el formato de sus datos</td><td><span class="pastilla medio">medio</span></td><td>Vigilante con avisos al móvil y pruebas automáticas de lectura.</td></tr>
+        <tr><td>Capacidad de un equipo pequeño</td><td><span class="pastilla medio">medio</span></td><td>Seguir el camino crítico y dejar lo opcional para después del lanzamiento.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="t-actores">
+    <span class="etiqueta">Con quién</span>
+    <h2 id="t-actores">Qué pediríamos a cada actor</h2>
+    <div class="tabla-caja"><table>
+      <thead><tr><th>Actor</th><th>Qué aporta</th><th>Qué recibe</th></tr></thead>
+      <tbody>
+        <tr><td>Dbus</td><td>GPS cada 15–30 s, ocupación, asignación de viajes a cada bus</td><td>Previsiones el doble de precisas, informe de puntualidad y tramos lentos</td></tr>
+        <tr><td>Diputación de Gipuzkoa (Lurraldebus)</td><td>Tiempo real de los autobuses interurbanos</td><td>La red provincial completa en un solo planificador</td></tr>
+        <tr><td>Gobierno Vasco (Moveuskadi)</td><td>Continuidad y mejora de los datos abiertos</td><td>Un caso de uso que demuestra el valor de abrir los datos</td></tr>
+        <tr><td>Renfe y Euskotren</td><td>Su tiempo real (ya publicado)</td><td>Transbordos bus–tren fiables y más viajeros en los nudos</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <p class="pie">Fechas orientativas, calculadas para un equipo pequeño. Se revisan cada mes con las métricas de la evaluación diaria. Las cifras de «hoy» proceden del histórico real del 27 al 30 de noviembre de 2026.</p>
+</div>
+
+<script>
+(function () {
+  const INICIO = new Date('2026-11-23'), FIN = new Date('2027-12-31'), HOY = new Date('2026-12-01');
+  const dia = 86400000;
+  const total = (FIN - INICIO) / dia;
+  const pct = (f) => (100 * ((new Date(f) - INICIO) / dia) / total);
+  const fmt = (f) => new Date(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+
+  const PLAN = [
+    { grupo: 'Datos y plataforma', tareas: [
+      ['Recogida continua, copias y vigilancia', '2026-11-26', '2027-12-31', 'curso'],
+      ['Paradas unificadas y búsqueda por nombre', '2026-12-01', '2026-12-02', 'hecho'],
+      ['Festivos y periodos especiales', '2026-12-01', '2026-12-02', 'hecho'],
+      ['Servidor en la nube y copias externas', '2027-02-01', '2027-03-15', 'pend'],
+      ['Extensión a Bizkaia y Araba', '2027-09-01', '2027-11-30', 'pend'],
+    ]},
+    { grupo: 'Modelos de predicción', tareas: [
+      ['Llegada por GPS, margen, posición y evaluación diaria', '2026-11-27', '2026-12-01', 'hecho'],
+      ['Modelo combinado con 2–3 semanas de datos', '2026-12-14', '2027-01-08', 'pend'],
+      ['Previsión de trenes: Renfe y Euskotren', '2026-12-14', '2027-01-22', 'pend'],
+      ['Pérdida gradual del retraso', '2027-01-11', '2027-01-29', 'pend'],
+      ['Tráfico en vivo con los buses de delante', '2027-01-25', '2027-03-05', 'pend'],
+      ['Aprendizaje automático (3 meses de datos)', '2027-03-01', '2027-04-16', 'pend'],
+      ['Detección de incidencias', '2027-03-15', '2027-04-30', 'pend'],
+      ['Lurraldebus en tiempo real', '2027-04-01', '2027-06-15', 'terceros'],
+    ]},
+    { grupo: 'Planificador multimodal', tareas: [
+      ['Red de 21 operadores y rutas con RAPTOR', '2026-11-30', '2026-12-01', 'hecho'],
+      ['Afinar alternativas, transbordos y caminata', '2026-12-01', '2026-12-30', 'curso'],
+      ['Horas previstas en el planificador (v1)', '2026-12-01', '2026-12-02', 'hecho'],
+      ['Red diaria automática y API del planificador', '2026-12-02', '2026-12-19', 'pend'],
+      ['Planificador en el mapa', '2026-12-09', '2027-01-15', 'pend'],
+      ['Medir transbordos con días reales', '2026-12-21', '2027-01-15', 'pend'],
+      ['Probabilidad de llegar al transbordo', '2027-02-01', '2027-02-26', 'pend'],
+      ['Caminos a pie por calles reales', '2027-03-01', '2027-03-26', 'pend'],
+      ['Replanificación si se pierde un transbordo', '2027-04-05', '2027-05-07', 'pend'],
+    ]},
+    { grupo: 'Producto', tareas: [
+      ['Mapa Dbus en vivo y simulación', '2026-11-29', '2026-12-01', 'hecho'],
+      ['API pública de tiempo real y planificador', '2027-01-11', '2027-02-12', 'pend'],
+      ['App web móvil multimodal', '2027-02-01', '2027-04-09', 'pend'],
+      ['Accesibilidad, euskera y castellano', '2027-03-15', '2027-04-23', 'pend'],
+      ['Beta cerrada con 100 personas', '2027-04-26', '2027-06-04', 'pend'],
+      ['«Mi viaje»: avisos de retraso y transbordo', '2027-05-03', '2027-06-11', 'pend'],
+      ['Lanzamiento público en Gipuzkoa', '2027-06-21', '2027-07-09', 'pend'],
+    ]},
+    { grupo: 'Alianzas y difusión', tareas: [
+      ['Informe de resultados para Dbus', '2026-12-14', '2027-01-08', 'pend'],
+      ['Licencias de datos y privacidad', '2027-01-04', '2027-02-12', 'pend'],
+      ['Diputación y Gobierno Vasco: tiempo real', '2027-01-18', '2027-03-31', 'terceros'],
+      ['Acuerdo de datos con Dbus', '2027-02-01', '2027-05-28', 'terceros'],
+      ['Medición de impacto y caso de éxito', '2027-07-12', '2027-12-17', 'pend'],
+    ]},
+  ];
+  const HITOS = [
+    ['2026-12-01', 'Base lista', 'Recogida, modelo propio, margen, mapa, simulación y planificador funcionando', true],
+    ['2026-12-21', '3 semanas de datos', 'Varios laborables y fines de semana: modelo fiable y evaluable', false],
+    ['2027-01-15', 'Presentación a Dbus', 'Nuestra previsión frente a la suya, con datos de semanas', false],
+    ['2026-12-01', 'Planificador con horas previstas', 'Transbordos calculados con la realidad, no con el horario (previsto el 26/2: adelantado)', true],
+    ['2027-04-26', 'Beta con usuarios', 'Uso diario por personas reales y confianza en la hora', false],
+    ['2027-07-01', 'Lanzamiento en Gipuzkoa', 'Toda la provincia con horas previstas donde hay tiempo real', false],
+    ['2027-12-17', 'Caso de éxito', 'Impacto medido y extensión a Euskadi', false],
+  ];
+
+  // Meses
+  const meses = [];
+  for (let d = new Date(2026, 11, 1); d <= FIN; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) meses.push(new Date(d));
+  const col0 = pct(new Date(2026, 11, 1));
+  const anchoMes = (m) => {
+    const sig = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+    return pct(Math.min(sig, FIN)) - pct(m);
+  };
+  const plantilla = `${col0}% ` + meses.map((m) => anchoMes(m) + '%').join(' ');
+
+  const g = document.getElementById('gantt');
+  const html = [];
+  html.push(`<div class="fila cab"><div class="nombre"><span class="etiqueta">Tarea</span></div><div class="pista"><div class="meses" style="grid-template-columns:${plantilla}"><div></div>${
+    meses.map((m) => `<div>${m.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}${m.getMonth() === 0 || m.getMonth() === 11 && m.getFullYear() === 2026 ? ' ' + String(m.getFullYear()).slice(2) : ''}</div>`).join('')}</div></div></div>`);
+  const rejilla = `<div class="rejilla" style="grid-template-columns:${plantilla}"><div style="border:0"></div>${meses.map(() => '<div></div>').join('')}</div>`;
+  for (const bloque of PLAN) {
+    html.push(`<div class="fila grupo"><div class="nombre">${bloque.grupo}</div><div class="pista">${rejilla}</div></div>`);
+    for (const [nombre, a, b, estado] of bloque.tareas) {
+      const izq = pct(a), ancho = Math.max(0.6, pct(b) - izq);
+      const etiqueta = estado === 'hecho' ? 'hecho' : `${fmt(a)} – ${fmt(b)}`;
+      html.push(`<div class="fila"><div class="nombre">${nombre}<small>${fmt(a)} → ${fmt(b)}</small></div><div class="pista">${rejilla}<div class="barra ${estado}" style="left:${izq}%;width:${ancho}%" title="${nombre}: ${fmt(a)} – ${fmt(b)}">${ancho > 14 ? etiqueta : ''}</div></div></div>`);
+    }
+  }
+  html.push(`<div class="fila grupo"><div class="nombre">Hitos</div><div class="pista">${rejilla}</div></div>`);
+  for (const [f, nombre, , hecho] of HITOS) {
+    const x = pct(f);
+    const derecha = x > 70;
+    html.push(`<div class="fila"><div class="nombre">${nombre}<small>${fmt(f)}${hecho ? ' · hecho' : ''}</small></div><div class="pista">${rejilla}<i class="rombo" style="left:${x}%"></i><span class="rombo-texto" style="${derecha ? `right:${100 - x + 1.2}%` : `left:calc(${x}% + 12px)`}">${nombre}</span></div></div>`);
+  }
+  g.innerHTML = html.join('') + `<div class="linea-hoy" style="left:calc(290px + (100% - 290px) * ${pct(HOY) / 100})"><span>hoy</span></div>`;
+
+  document.getElementById('tabla-hitos').innerHTML = HITOS.map(([f, nombre, que, hecho]) =>
+    `<tr><td class="num">${new Date(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</td><td><b>${nombre}</b></td><td>${que}</td><td>${hecho ? '<span class="pastilla ok">hecho</span>' : '<span class="pastilla pend">planificado</span>'}</td></tr>`).join('');
+})();
+</script>

@@ -56,8 +56,14 @@ El siguiente gran paso de producto: **origen → destino con transbordos y horas
   estaciones, municipios y lugares con más líneas (`plataforma/red_multimodal/paradas.py`). El planificador empieza
   y termina en las paradas del lugar buscado, nunca encadena dos tramos andando y solo propone alternativas
   razonables (sin más transbordos que la más rápida, ≤ 30 min más tarde, ≤ 1,3× su duración, ≤ 800 m más andando).
-- **Paso 3 (siguiente)**: alimentar RAPTOR con **horas previstas** en lugar de programadas (nuestro modelo para
-  Dbus, tiempo real de Renfe y Euskotren) y, con los márgenes, la fiabilidad de cada transbordo.
+- **Paso 3 hecho (1/12/2026, v0.9.0)**: RAPTOR planifica con **horas previstas**
+  (`planificar --tiempo-real`). Cada operador con tiempo real aporta `operadores/<operador>/backend/tiempo_real.py`
+  (Dbus: retraso medido por GPS con regla de cabecera; Renfe: retraso por tren y hora por estación; Euskotren:
+  hora prevista por estación) y `plataforma/tiempo_real/previsto.py` la aplica a la red del día, separando en
+  patrones distintos los viajes que un retraso hace adelantar. Una previsión guardada solo como cambio sigue
+  vigente mientras el operador publica y el viaje no ha terminado (Euskotren publica de madrugada todo el día).
+  Pendiente: viajes de Dbus aún sin salir (arrastrar el retraso del viaje anterior del bus) y la probabilidad de
+  llegar a cada transbordo con los márgenes.
 - **Modelos para los trenes**: el mismo enfoque (retraso actual, tramos entre estaciones, margen) aplicado a Renfe
   y Euskotren con su histórico.
 - **Fiabilidad del transbordo**: con los márgenes de cada tramo se puede estimar la probabilidad de no perder la
