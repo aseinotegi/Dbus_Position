@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, tarde) · v0.17.0 · Cada viaje con sus paradas
+
+**Visto por el usuario**: línea 8, Boulevard (56) a 2 min y la siguiente parada (495) a 5 min, cuando el bus llegaba
+casi 4 min tarde y en Boulevard espera hasta su hora. La regla de cabecera y el retraso heredado existían, pero ese
+viaje no tenía previsión: su horario tiene 12 paradas y el trazado guardaba las 8 de una variante corta. Le pasaba
+al 14 % de los viajes.
+
+**Hecho**: paradas por viaje sobre su trazado; modelo de tramos por par de paradas. Mismos 2 días: 683 → 3 viajes
+fuera, +12 % de previsiones, 1:14 → 1:13, +33 % de viajes sin salir previstos.
+
+**Siguiente**: aprender la espera real en cada cabecera por línea y franja (cuánto recupera, si sale aunque vaya
+tarde), en lugar de los 60 s fijos.
+
 ## 1/12/2026 (martes, tarde) · v0.16.0 · Parada sencilla
 
 **Decisión (usuario)**: en la parada, solo lo que falta para cada línea (y la distancia si el bus ya viene). El

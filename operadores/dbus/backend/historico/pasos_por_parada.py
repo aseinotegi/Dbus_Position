@@ -23,7 +23,12 @@ from ..prediccion.tiempos_de_tramo import clave_franja
 MAX_HUECO_S = 330          # dos lotes de publicación (2 min) y un margen
 MAX_DESVIO_M = 120         # punto demasiado lejos del recorrido: no se usa
 MAX_TRAMO_S = 1800
-VERSION_MODELO = 1
+VERSION_MODELO = 2          # 2: tramos por par de paradas ('A>B'), válido para todas las variantes de un trazado
+
+
+def tramo_clave(parada_a, parada_b):
+    """Clave de un tramo en el modelo: la misma en todas las variantes (paradas) de un trazado."""
+    return f'{parada_a}>{parada_b}'
 
 
 def parse_t(texto):
@@ -63,7 +68,7 @@ def pasos_de_viaje(gtfs, viaje_id, puntos):
     hora de recepción) se conserva en ``situados``: ``[(gps_utc, metros, punto_original)]``.
     """
     info = gtfs.viaje(viaje_id)
-    rec = gtfs.recorrido(info['shape']) if info and info['shape'] else None
+    rec = gtfs.recorrido_de_viaje(viaje_id) if info and info['shape'] else None
     if not rec or len(rec.paradas) < 2:
         return [], []
     situados = []
@@ -110,23 +115,23 @@ def calcular_pasos(gtfs, viajes):
 def modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora=None, dias=None):
     """Medianas por trazado, tramo, tipo de día y hora a partir de los pasos ya calculados."""
     ahora = ahora or datetime.now(timezone.utc)
-    muestras = defaultdict(lambda: defaultdict(list))   # shape -> idx -> [(clave_franja, segundos)]
+    muestras = defaultdict(lambda: defaultdict(list))   # shape -> 'parada>parada' -> [(clave_franja, segundos)]
     desde = hasta = None
     total_pasos = 0
     for clave, pasos in pasos_por_viaje.items():
         v = viajes[clave]
         total_pasos += len(pasos)
         shape = gtfs.viaje(v.get('trip', clave))['shape']
-        for (i1, _s1, t1), (i2, _s2, t2) in zip(pasos, pasos[1:]):
+        for (i1, s1, t1), (i2, s2, t2) in zip(pasos, pasos[1:]):
             dur = (t2 - t1).total_seconds()
             if i2 == i1 + 1 and 0 < dur < MAX_TRAMO_S:
-                muestras[shape][i1].append((clave_franja(t1.astimezone()), dur))
+                muestras[shape][tramo_clave(s1, s2)].append((clave_franja(t1.astimezone()), dur))
         t0, t1 = v['puntos'][0][0], v['puntos'][-1][0]
         desde = t0 if desde is None or t0 < desde else desde
         hasta = t1 if hasta is None or t1 > hasta else hasta
     tramos = {}
-    for shape, por_idx in muestras.items():
-        for idx, lista in por_idx.items():
+    for shape, por_tramo in muestras.items():
+        for tramo, lista in por_tramo.items():
             grupos = defaultdict(list)
             for clave, dur in lista:
                 grupos[clave].append(dur)
@@ -134,7 +139,7 @@ def modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora=None, dias=None):
                     for k, vs in grupos.items()}
             todos = [d for _, d in lista]
             fila['*'] = [round(_pct(todos, .5), 1), round(_pct(todos, .25), 1), round(_pct(todos, .75), 1), len(todos)]
-            tramos.setdefault(shape, {})[str(idx)] = fila
+            tramos.setdefault(shape, {})[tramo] = fila
     modelo = {'version': VERSION_MODELO, 'generado_utc': iso(ahora), 'dias': dias,
               'desde': iso(desde), 'hasta': iso(hasta), 'viajes': len(pasos_por_viaje), 'pasos': total_pasos,
               'tramos': tramos}

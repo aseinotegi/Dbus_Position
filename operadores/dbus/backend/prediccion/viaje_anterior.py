@@ -80,7 +80,7 @@ def prever_siguiente(gtfs, cadena, trip_anterior, fecha, retraso_anterior_s, vue
     """
     trip = cadena.siguiente.get(trip_anterior)
     info = gtfs.viaje(trip) if trip else None
-    rec = gtfs.recorrido(info['shape']) if info and info.get('shape') else None
+    rec = gtfs.recorrido_de_viaje(trip) if info and info.get('shape') else None
     horario = ev.horario_del_viaje(gtfs, trip, fecha, rec) if rec else None
     if not horario:
         return None
@@ -113,8 +113,8 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, cadena, vueltas=VUELTAS_EVA
         if not trip_b or clave_b not in pasos_por_viaje:
             continue
         info_a, info_b = gtfs.viaje(v_a['trip']), gtfs.viaje(trip_b)
-        rec_a = gtfs.recorrido(info_a['shape']) if info_a else None
-        rec_b = gtfs.recorrido(info_b['shape']) if info_b else None
+        rec_a = gtfs.recorrido_de_viaje(v_a['trip']) if info_a else None
+        rec_b = gtfs.recorrido_de_viaje(trip_b) if info_b else None
         hor_a = ev.horario_del_viaje(gtfs, v_a['trip'], v_a['fecha'], rec_a) if rec_a else None
         hor_b = ev.horario_del_viaje(gtfs, trip_b, v_a['fecha'], rec_b) if rec_b else None
         if not (hor_a and hor_b):

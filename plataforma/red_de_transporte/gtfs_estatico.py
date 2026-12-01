@@ -151,6 +151,7 @@ class GtfsEstatico:
         self.disponible = bool(resumen)
         self._por_parada = None
         self._recorridos = {}
+        self._recorridos_viaje = {}
         self._servicios = {}
 
     @classmethod
@@ -296,3 +297,27 @@ class GtfsEstatico:
             r = Recorrido(tr['puntos'], [(s, self.parada(s)) for s in tr['paradas']])
         self._recorridos[shape_id] = r
         return r
+
+    def recorrido_de_viaje(self, trip_id, max_desvio_m=80):
+        """Recorrido con las paradas del horario de ESE viaje, proyectadas sobre su trazado.
+
+        Varios viajes comparten trazado con paradas distintas (variantes cortas o largas) y ``recorrido(shape)``
+        toma las de uno solo: en Dbus el horario de 4.861 de 34.308 viajes (14 %) no encajaba y se quedaban sin
+        previsión (p. ej. la línea 8 desde Boulevard, 1/12/2026). Si alguna parada del viaje queda a más de
+        ``max_desvio_m`` del trazado, no se inventa su posición: se devuelve el recorrido del trazado.
+        """
+        info = self.viaje(trip_id)
+        base = self.recorrido(info['shape']) if info and info['shape'] else None
+        paradas = [sid for sid, _ in self.resumen.get('tiempos', {}).get(trip_id or '', [])]
+        if base is None or not paradas or paradas == [sid for sid, _ in base.paradas]:
+            return base
+        clave = (info['shape'], tuple(paradas))
+        if clave not in self._recorridos_viaje:
+            if len(self._recorridos_viaje) > 5000:
+                self._recorridos_viaje.clear()
+            coords = [(sid, self.parada(sid)) for sid in paradas]
+            cerca = all(p and min(d for _a, _r, d in base.candidatos(p['lat'], p['lon'])) <= max_desvio_m
+                        for _sid, p in coords)
+            self._recorridos_viaje[clave] = (Recorrido(self.trazado(info['shape'])['puntos'], coords)
+                                             if cerca else base)
+        return self._recorridos_viaje[clave]

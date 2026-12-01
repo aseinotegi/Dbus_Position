@@ -2,14 +2,14 @@
 
 Revisión continua de lo que falta, falla o podría marcar la diferencia, ordenada según el enfoque del plan
 (**motor de predicción de buses**, no otra app planificadora; ver [plan-maestro.md](plan-maestro.md)).
-**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 1/12/2026 (v0.15.0).
+**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 1/12/2026 (v0.17.0).
 
 ## Prioridad ahora
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| 1 | **Vuelta mínima o recuperación por línea** en el retraso heredado (46, 31, 36 y 37 recuperan más de lo previsto) y estudiar los casos en que Dbus acierta más | Afinar lo de v0.14.0 donde aún falla | Medio | Bajo |
-| 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed, y **recuperar los viajes cuyo horario no encaja con su trazado**, la principal causa de cobertura perdida | Lo primero es lo que hará Google al recibirlo; lo segundo, más viajes en el feed | Alto | Medio |
+| 1 | **Espera real en cada cabecera, aprendida por línea, cabecera y franja**: cuánto recupera el bus, la vuelta mínima real y si sale tarde aunque el horario dé margen (46, 31, 36 y 37 recuperan más de lo previsto). Sustituye los 60 s fijos | Es lo que más pesa en la hora de los viajes que salen de cabecera | Alto | Medio |
+| 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed | Es lo que hará Google al recibirlo | Alto | Bajo |
 | 3 | **Evaluar el feed tal cual se publica** (sus horas frente al paso real), no solo el método | Es la cifra que irá al informe y al contrato con Dbus | Alto | Bajo |
 | 4 | **Informe de resultados para Dbus** con 2–3 semanas de datos | Abre la puerta al piloto del feed | Alto | Medio |
 | 5 | **API de llegadas por parada** (la base de «¿cuándo llega mi bus?», de pantallas y de terceros) | Producto propio aunque Dbus tarde en adoptar el feed | Alto | Bajo |
@@ -23,7 +23,6 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 | 8 | **Panel para operadores**: puntualidad, tramos lentos, agrupamientos, salidas adelantadas | Valor que Google no da; argumento para la Diputación | Alto | Medio |
 | 9 | **Acceso estable sin túnel SSH** (Tailscale o Cloudflare Tunnel) | Necesario para la demo y para que Dbus pruebe el feed. Requiere tu decisión | Alto | Bajo |
 | 10 | **Probabilidad de llegar al transbordo** con los márgenes | Lo único del planificador que Google no ofrece | Medio | Medio |
-| 11 | **Recuperar el 12 % de viajes de Dbus** cuyo horario no encaja con su trazado | Hoy quedan fuera del feed | Medio | Medio |
 | 12 | **Copias fuera de la Raspberry** | Un fallo del SSD perdería todo el histórico | Medio | Bajo |
 
 ## Más adelante
@@ -49,3 +48,5 @@ los trenes de Euskotren, filtro de alertas de Renfe.
 - 1/12 (v0.13.0): **feed GTFS-RT con nuestras previsiones**, validado con la librería oficial.
 - 1/12 (v0.14.0): **retraso del viaje anterior del mismo coche** para los viajes sin salir (1:35 frente a 1:52).
 - 1/12 (v0.15.0): **validación y vigilancia del feed** (cobertura, reglas GTFS-RT, avisos al móvil).
+- 1/12 (v0.16.0): parada sencilla (icono de parada, solo lo que falta) y enlace `?parada=ID`.
+- 1/12 (v0.17.0): **cada viaje con sus paradas**: recuperado el 14 % de viajes sin previsión.

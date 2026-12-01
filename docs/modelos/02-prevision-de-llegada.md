@@ -118,6 +118,14 @@ día no usado para calibrar: **79,7 %** de cobertura (objetivo 80 %). Lo publica
 porque aún no lo hace ningún bus), lo muestra la parada del mapa («lo hará el bus X, que termina su viaje
 anterior») y lo usa el planificador. Solo un salto: el viaje posterior a ese aún no se prevé.
 
+## Paradas de cada viaje (v0.17.0)
+
+Un trazado (`shape`) lo comparten viajes con paradas distintas. Hasta v0.16.0 se usaban las paradas de un solo
+viaje por trazado, y el horario del 14 % de los viajes no encajaba: quedaban sin previsión (por ejemplo, la línea 8
+saliendo de Boulevard, aunque el bus anterior llegara tarde). Ahora cada viaje proyecta sobre el trazado las
+paradas de su propio horario; el modelo de tramos se guarda por par de paradas (`P1>P2`), igual para todas las
+variantes. Con los mismos 2 días: 683 → 3 viajes fuera y error de la previsión por GPS 1:14 → 1:13.
+
 ## Limitaciones honestas
 
 - Con un GPS cada 2 min y 1:46 de retraso, la información siempre tiene entre 1:46 y ~4 min de antigüedad.
