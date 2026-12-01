@@ -105,6 +105,7 @@ services:
     command: ["python", "-m", "plataforma", "vigilar"]
     volumes:
       - ${DATOS:-./datos}/copias:/app/copias:ro
+      - ${DATOS:-./datos}/operadores/dbus-analisis/resumen:/app/resumenes/dbus:ro
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud_vigilante.py"]
       interval: 60s

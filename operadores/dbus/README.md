@@ -50,6 +50,20 @@ python -m operadores.dbus mapa --origen postgres --lineas todas
 python -m operadores.dbus mapa --origen postgres --lineas todas --simular "2026-11-30 07:30" --ritmo 10
 ```
 
+## Análisis diario y margen de confianza (`dbus-analisis`)
+
+Cada día a las 04:30 (`ANALISIS_HORA`), con los últimos 14 días (`ANALISIS_DIAS`):
+
+- Evalúa las llegadas y la posición del bus (`evaluar`, `evaluar-posicion`) con validación cruzada por día.
+- Recalcula el **margen de confianza** de cada llegada: percentiles 10–90 del error por antelación, cabecera/en
+  ruta y línea. Se comprueba en un día no usado para calibrar (objetivo: la llegada real dentro del margen el 80 %
+  de las veces; 1/12: 79 %). El mapa lo relee solo y muestra «4–7 min».
+- Añade una línea a `metricas_diarias.jsonl` (nuestra previsión frente a Dbus, día a día) y deja el resumen que el
+  vigilante incluye en el aviso de las 09:00.
+
+Todo queda en `${DATOS}/operadores/dbus-analisis/` (`informes/`, `calibracion_llegadas.json`,
+`metricas_diarias.jsonl`). Una pasada inmediata: `docker compose exec dbus-analisis python -m operadores.dbus analisis-diario --ahora`.
+
 ## Evaluación de previsiones (`evaluar`)
 
 Reproduce el pasado con el histórico de PostgreSQL: en cada posición GPS recibida se prevé la llegada a las

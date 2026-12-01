@@ -203,6 +203,12 @@ function htmlParada(p, conDistancia) {
   const filas = p.grupos.map((g) => {
     const [primero, ...resto] = g.pasos;
     const tiempo = (x) => (x.minutos < 1 ? 'ahora' : `${Math.round(x.minutos)} min`);
+    // Margen de confianza: 8 de cada 10 veces el bus llega dentro de él (calibrado con el histórico)
+    const conMargen = (x) => {
+      if (!x.rango || x.minutos < 2) return tiempo(x);
+      const lo = Math.max(x.minutos < 3 ? 1 : 0, Math.floor(x.rango[0])), hi = Math.max(lo + 1, Math.ceil(x.rango[1]));
+      return lo < 1 ? `ahora–${hi} min` : `${lo}–${hi} min`;
+    };
     const bus = primero.bus;
     let ref = '';
     if (bus) {
@@ -224,7 +230,7 @@ function htmlParada(p, conDistancia) {
     return `<div class="llegada" style="--c:${color(g.linea)}">
       <span class="num">${esc(g.linea)}</span>
       <span><span class="dest">→ ${esc(g.destino)}</span>${ref}</span>
-      <span class="tiempos"><b>${tiempo(primero)}</b>${origen}${siguientes}</span>
+      <span class="tiempos"><b${primero.rango ? ' title="8 de cada 10 veces el bus llega dentro de este margen (calibrado con lo que ha pasado estos días)"' : ''}>${conMargen(primero)}</b>${origen}${siguientes}</span>
     </div>`;
   }).join('');
   return `<div class="parada-card">${cab}${filas}</div>`;

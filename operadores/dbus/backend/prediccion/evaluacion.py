@@ -19,6 +19,10 @@ situación (en cabecera / en ruta), porque ahí Dbus publica retrasos de varios 
 Uso:  python -m operadores.dbus evaluar                       # últimos 7 días, todas las líneas
       python -m operadores.dbus evaluar --dias 14 --lineas 8,9,29
       python -m operadores.dbus evaluar --guardar-modelo      # además guarda el modelo con todos los días
+      python -m operadores.dbus evaluar --calibracion datos/calibracion_llegadas.json   # margen de confianza
+
+El margen de confianza («4–7 min») se calibra con los errores de la previsión por GPS (ver ``margen.py``) y se
+comprueba en el último día sin haberlo usado para calibrar.
 
 Escribe ``evaluacion.md``, ``resumen.csv`` y ``evaluacion.json`` en ``datos/informes/evaluacion-<fecha>/``.
 """
@@ -37,6 +41,7 @@ from pathlib import Path
 from operadores.dbus.backend.fuentes import cargar_gtfs
 from operadores.dbus.backend.historico import pasos_por_parada as hist
 from operadores.dbus.backend.historico import postgres as pg
+from operadores.dbus.backend.prediccion import margen
 from operadores.dbus.backend.prediccion.tiempos_de_tramo import Predictor, tipo_dia
 from plataforma.comun.config import DATOS, INFORMES, MODELO_TRAMOS
 
@@ -149,7 +154,7 @@ class Resultados:
         return sorted({v for (d, v, _m) in self.grupos if d == dim})
 
 
-def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=None):
+def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=None, calibrador=None):
     res = Resultados()
     nombre_linea = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
     predictores = {f: Predictor(gtfs, m) for f, m in modelos_por_fecha.items()}
@@ -200,6 +205,10 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
                         'situacion': 'en cabecera' if en_cabecera else 'en ruta'}
                 for metodo, t_prev in previstas.items():
                     res.anotar(metodo, (t_prev - t_real).total_seconds(), **dims)
+                if calibrador is not None:
+                    calibrador.anotar(v['fecha'], dims['situacion'], linea,
+                                      (previstas['retraso_actual'] - emitida).total_seconds() / 60,
+                                      (previstas['retraso_actual'] - t_real).total_seconds())
     return res
 
 
@@ -310,6 +319,81 @@ def filas_resumen(res):
     return salida
 
 
+def seccion_margen(comprobacion, tabla):
+    if not comprobacion or not comprobacion.get('llegadas'):
+        return ''
+    l = ['', '## 7. Margen de confianza de la previsión por GPS', '',
+         f"Intervalo entre los percentiles 10 y 90 del error, calibrado con {len(tabla['fechas'])} días y comprobado en "
+         f"el {comprobacion['fecha']} (no usado para calibrar): la llegada real cayó dentro del margen el "
+         f"**{pct(comprobacion['cobertura'])}** de {comprobacion['llegadas']:_} veces (objetivo: 80 %). ".replace('_', '.')
+         + f"Anchura mediana del margen: {mmss(comprobacion['anchura_mediana_s'])}.", '',
+         '| Faltan (previsto) | Margen típico en ruta | Margen en cabecera | Cobertura en el día de prueba |',
+         '| --- | --- | --- | --- |']
+    for t, cob in comprobacion['por_tramo'].items():
+        def m(sit):
+            f = tabla['situacion'].get(sit, {}).get(t)
+            return f'{mmss(-f[2])} / +{mmss(-f[0])}' if f else '—'
+        l.append(f'| {t} min | {m("en ruta")} | {m("en cabecera")} | {pct(cob)} |')
+    l += ['', 'Margen expresado respecto a la hora prevista: «−1:00 / +2:30» = puede llegar hasta 1 min antes o '
+          '2:30 después.']
+    return '\n'.join(l)
+
+
+def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar_modelo=False, calibracion=None,
+             mostrar=print):
+    """Evalúa, escribe el informe y devuelve un resumen con las métricas principales."""
+    hasta = hasta or datetime.now(timezone.utc)
+    desde = hasta - timedelta(days=dias)
+    mostrar('Cargando GTFS…')
+    gtfs = cargar_gtfs(DATOS)
+    if not gtfs.disponible:
+        raise RuntimeError(gtfs.mensaje)
+    mostrar('Leyendo PostgreSQL…')
+    with pg.conectar(dsn) as con:
+        viajes = pg.cargar_viajes(con, desde, hasta)
+        retrasos = pg.cargar_retrasos(con, desde, hasta)
+    mostrar(f'{len(viajes)} viajes. Reconstruyendo pasos por parada…')
+    pasos = hist.calcular_pasos(gtfs, viajes)
+    mostrar(f'{len(pasos)} viajes con pasos. Entrenando modelos (validación cruzada por día)…')
+    modelos = modelos_validacion_cruzada(gtfs, viajes, pasos)
+    mostrar('Evaluando…')
+    calibrador = margen.Calibrador()
+    res = evaluar(gtfs, viajes, pasos, retrasos, modelos, lineas, calibrador)
+
+    fechas = sorted({viajes[c]['fecha'] for c in pasos})
+    contexto = {'desde': local(desde).strftime('%d/%m %H:%M'), 'hasta': local(hasta).strftime('%d/%m %H:%M'),
+                'fechas': fechas, 'lineas': ', '.join(sorted(lineas)) if lineas else 'todas',
+                'viajes_con_pasos': len(pasos)}
+    # Margen: se comprueba en el último día completo con lo calibrado en los anteriores; se publica con todos
+    fechas_cal = calibrador.fechas()
+    prueba = fechas_cal[-2] if len(fechas_cal) >= 3 else (fechas_cal[-1] if len(fechas_cal) >= 2 else None)
+    comprobacion = calibrador.comprobar(calibrador.calibrar(excluir=prueba), prueba) if prueba else None
+    tabla = calibrador.calibrar()
+    texto = construir_informe(res, contexto) + seccion_margen(comprobacion, tabla)
+    carpeta = salida / f"evaluacion-{local(datetime.now(timezone.utc)):%Y%m%d-%H%M}"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / 'evaluacion.md').write_text(texto, encoding='utf-8')
+    resumen = filas_resumen(res)
+    with (carpeta / 'resumen.csv').open('w', newline='', encoding='utf-8-sig') as f:
+        if resumen:
+            w = csv.DictWriter(f, list(resumen[0]))
+            w.writeheader()
+            w.writerows(resumen)
+    margen.guardar(tabla, carpeta / 'calibracion_llegadas.json')
+    if calibracion:
+        margen.guardar(tabla, calibracion)
+    (carpeta / 'evaluacion.json').write_text(json.dumps(
+        {'contexto': contexto, 'contadores': dict(res.contadores), 'resumen': resumen, 'margen': comprobacion},
+        ensure_ascii=False, indent=1), encoding='utf-8')
+    if guardar_modelo and pasos:
+        modelo = hist.modelo_desde_pasos(gtfs, viajes, pasos, dias=dias)
+        hist.guardar_modelo(modelo, MODELO_TRAMOS)
+        mostrar(f"Modelo de tramos guardado en {MODELO_TRAMOS}: {modelo['viajes']} viajes, {modelo['pasos']} pasos")
+    metricas = {m: res.metricas('total', '', m) for m in METODOS}
+    return {'carpeta': str(carpeta), 'texto': texto, 'fechas': fechas, 'comparadas': res.contadores['comparadas'],
+            'metodos': metricas, 'margen': comprobacion}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--dias', type=int, default=7, help='días hacia atrás desde --hasta (por defecto 7)')
@@ -319,50 +403,18 @@ def main():
     ap.add_argument('--dsn', help='conexión PostgreSQL (por defecto, la del contenedor)')
     ap.add_argument('--guardar-modelo', action='store_true',
                     help=f'guarda el modelo de tramos con todos los días en {MODELO_TRAMOS}')
+    ap.add_argument('--calibracion', type=Path, help='guarda aquí también el margen de confianza (lo lee el mapa)')
     args = ap.parse_args()
     hasta = (datetime.strptime(args.hasta, '%Y-%m-%d').replace(tzinfo=timezone.utc) + timedelta(days=1)
-             if args.hasta else datetime.now(timezone.utc))
-    desde = hasta - timedelta(days=args.dias)
+             if args.hasta else None)
     lineas = {x.strip() for x in args.lineas.split(',') if x.strip()} or None
-
-    print('Cargando GTFS…', flush=True)
-    gtfs = cargar_gtfs(DATOS)
-    if not gtfs.disponible:
-        ap.error(gtfs.mensaje)
-    print('Leyendo PostgreSQL…', flush=True)
-    with pg.conectar(args.dsn) as con:
-        viajes = pg.cargar_viajes(con, desde, hasta)
-        retrasos = pg.cargar_retrasos(con, desde, hasta)
-    print(f'{len(viajes)} viajes. Reconstruyendo pasos por parada…', flush=True)
-    pasos = hist.calcular_pasos(gtfs, viajes)
-    print(f'{len(pasos)} viajes con pasos. Entrenando modelos (validación cruzada por día)…', flush=True)
-    modelos = modelos_validacion_cruzada(gtfs, viajes, pasos)
-    print('Evaluando…', flush=True)
-    res = evaluar(gtfs, viajes, pasos, retrasos, modelos, lineas)
-
-    fechas = sorted({viajes[c]['fecha'] for c in pasos})
-    contexto = {'desde': local(desde).strftime('%d/%m %H:%M'), 'hasta': local(hasta).strftime('%d/%m %H:%M'),
-                'fechas': fechas, 'lineas': ', '.join(sorted(lineas)) if lineas else 'todas',
-                'viajes_con_pasos': len(pasos)}
-    texto = construir_informe(res, contexto)
-    carpeta = args.salida / f"evaluacion-{local(datetime.now(timezone.utc)):%Y%m%d-%H%M}"
-    carpeta.mkdir(parents=True, exist_ok=True)
-    (carpeta / 'evaluacion.md').write_text(texto, encoding='utf-8')
-    resumen = filas_resumen(res)
-    with (carpeta / 'resumen.csv').open('w', newline='', encoding='utf-8-sig') as f:
-        if resumen:
-            w = csv.DictWriter(f, list(resumen[0]))
-            w.writeheader()
-            w.writerows(resumen)
-    (carpeta / 'evaluacion.json').write_text(json.dumps(
-        {'contexto': contexto, 'contadores': dict(res.contadores), 'resumen': resumen}, ensure_ascii=False, indent=1),
-        encoding='utf-8')
-    if args.guardar_modelo and pasos:
-        modelo = hist.modelo_desde_pasos(gtfs, viajes, pasos, dias=args.dias)
-        hist.guardar_modelo(modelo, MODELO_TRAMOS)
-        print(f"Modelo de tramos guardado en {MODELO_TRAMOS}: {modelo['viajes']} viajes, {modelo['pasos']} pasos")
-    print(texto)
-    print(f'\nInforme en {carpeta}')
+    try:
+        r = ejecutar(args.dias, hasta, lineas, args.salida, args.dsn, args.guardar_modelo, args.calibracion,
+                     mostrar=lambda t: print(t, flush=True))
+    except RuntimeError as exc:
+        ap.error(str(exc))
+    print(r['texto'])
+    print(f"\nInforme en {r['carpeta']}")
     return 0
 
 

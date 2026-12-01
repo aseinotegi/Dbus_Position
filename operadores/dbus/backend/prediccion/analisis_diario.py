@@ -1,0 +1,130 @@
+"""Análisis diario de las previsiones de Dbus (servicio ``dbus-analisis``).
+
+Cada día a ANALISIS_HORA (04:30, después de la copia de las 03:30), con los últimos ANALISIS_DIAS días:
+
+1. Evalúa las llegadas (horario, Dbus, retraso por GPS y tramos) y **recalcula el margen de confianza**
+   (``calibracion_llegadas.json``). El mapa lo relee solo, sin reiniciarse.
+2. Evalúa cómo dibujar el bus entre dos GPS (``evaluar-posicion``).
+3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día) y deja un resumen en
+   ``resumen/dbus.json``, que el vigilante incluye en el aviso diario de las 09:00.
+4. Borra los informes de más de ANALISIS_CONSERVAR días.
+
+  python -m operadores.dbus analisis-diario            # bucle (servicio)
+  python -m operadores.dbus analisis-diario --ahora    # una vez y sale
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+import traceback
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from operadores.dbus.backend.prediccion import evaluacion, evaluacion_posicion
+from operadores.dbus.backend.prediccion.evaluacion import LOCAL, local, mmss, pct
+from plataforma.comun.config import DATOS, INFORMES
+
+CALIBRACION = DATOS / 'calibracion_llegadas.json'
+METRICAS = DATOS / 'metricas_diarias.jsonl'
+RESUMEN = DATOS / 'resumen' / 'dbus.json'
+LATIDO = Path(os.environ.get('ANALISIS_LATIDO', '/tmp/analisis.latido'))
+
+
+def mostrar(texto):
+    print(f'{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}', flush=True)
+
+
+def texto_resumen(llegadas, posicion, anterior=None):
+    g, d = llegadas['metodos']['retraso_actual'], llegadas['metodos']['dbus']
+    partes = [f"Dbus · llegadas: error medio {mmss(g['mae_s'])} (Dbus {mmss(d['mae_s'])}), "
+              f"{pct(g['dentro_2min'])} a ≤ 2 min"]
+    if anterior and anterior.get('llegadas_gps_mae_s'):
+        dif = g['mae_s'] - anterior['llegadas_gps_mae_s']
+        if abs(dif) >= 3:
+            partes[-1] += f" ({'+' if dif > 0 else '−'}{mmss(abs(dif))} frente a ayer)"
+    m = llegadas.get('margen')
+    if m and m.get('cobertura') is not None:
+        partes.append(f"margen de confianza: acierta el {pct(m['cobertura'])} (objetivo 80 %), "
+                      f"ancho típico {mmss(m['anchura_mediana_s'])}")
+    p = posicion['estrategias'].get('continuo_sin_retroceso')
+    if p:
+        partes.append(f"posición en el mapa: {p['error_mediano_m']} m de error mediano")
+    return ' · '.join(partes)
+
+
+def ejecutar(dias, conservar):
+    inicio = time.monotonic()
+    mostrar(f'Análisis diario: últimos {dias} días')
+    llegadas = evaluacion.ejecutar(dias=dias, salida=INFORMES, calibracion=CALIBRACION, mostrar=mostrar)
+    posicion = evaluacion_posicion.ejecutar(dias=dias, salida=INFORMES, mostrar=mostrar)
+    anterior = None
+    if METRICAS.exists():
+        lineas = METRICAS.read_text(encoding='utf-8').strip().splitlines()
+        anterior = json.loads(lineas[-1]) if lineas else None
+    g = llegadas['metodos']
+    fila = {'fecha': local(datetime.now(timezone.utc)).strftime('%Y-%m-%d'),
+            'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'dias': dias, 'fechas_servicio': llegadas['fechas'], 'llegadas_comparadas': llegadas['comparadas'],
+            'llegadas_gps_mae_s': g['retraso_actual']['mae_s'], 'llegadas_gps_2min': g['retraso_actual']['dentro_2min'],
+            'llegadas_tramos_mae_s': g['tramos']['mae_s'], 'llegadas_dbus_mae_s': g['dbus']['mae_s'],
+            'llegadas_horario_mae_s': g['horario']['mae_s'],
+            'margen_cobertura': (llegadas['margen'] or {}).get('cobertura'),
+            'margen_anchura_s': (llegadas['margen'] or {}).get('anchura_mediana_s'),
+            'posicion': posicion['estrategias'],
+            'informes': [llegadas['carpeta'], posicion['carpeta']]}
+    with METRICAS.open('a', encoding='utf-8') as f:
+        f.write(json.dumps(fila, ensure_ascii=False) + '\n')
+    RESUMEN.parent.mkdir(parents=True, exist_ok=True)
+    RESUMEN.write_text(json.dumps({'titulo': 'Previsiones Dbus', 'generado_utc': fila['generado_utc'],
+                                   'texto': texto_resumen(llegadas, posicion, anterior)}, ensure_ascii=False),
+                       encoding='utf-8')
+    limite = time.time() - conservar * 86400
+    for carpeta in INFORMES.glob('evaluacion*'):
+        if carpeta.is_dir() and carpeta.stat().st_mtime < limite:
+            shutil.rmtree(carpeta, ignore_errors=True)
+    mostrar(f'Hecho en {time.monotonic() - inicio:.0f} s · {texto_resumen(llegadas, posicion, anterior)}')
+
+
+def segundos_hasta(hora):
+    h, m = (int(x) for x in hora.split(':'))
+    ahora = datetime.now(LOCAL)
+    objetivo = ahora.replace(hour=h, minute=m, second=0, microsecond=0)
+    if objetivo <= ahora:
+        objetivo += timedelta(days=1)
+    return (objetivo - ahora).total_seconds()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--ahora', action='store_true', help='ejecuta una vez y sale')
+    ap.add_argument('--hora', default=os.environ.get('ANALISIS_HORA', '04:30'))
+    ap.add_argument('--dias', type=int, default=int(os.environ.get('ANALISIS_DIAS', '14')))
+    ap.add_argument('--conservar', type=int, default=int(os.environ.get('ANALISIS_CONSERVAR', '30')))
+    args = ap.parse_args()
+    if args.ahora:
+        ejecutar(args.dias, args.conservar)
+        return 0
+    # Al arrancar, si no hay calibración reciente, se hace una pasada en seguida
+    reciente = CALIBRACION.exists() and time.time() - CALIBRACION.stat().st_mtime < 26 * 3600
+    espera = 30 if not reciente else segundos_hasta(args.hora)
+    while True:
+        mostrar(f'Próximo análisis en {espera / 3600:.1f} h')
+        fin = time.monotonic() + espera
+        while time.monotonic() < fin:
+            LATIDO.write_text(str(time.time()), encoding='utf-8')
+            time.sleep(min(60, max(1, fin - time.monotonic())))
+        try:
+            ejecutar(args.dias, args.conservar)
+        except Exception:   # noqa: BLE001 - un fallo un día no debe parar el servicio
+            mostrar('Error en el análisis diario:\n' + traceback.format_exc())
+        LATIDO.write_text(str(time.time()), encoding='utf-8')
+        espera = segundos_hasta(args.hora)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

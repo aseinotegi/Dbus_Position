@@ -187,23 +187,19 @@ def informe(acc, contexto):
     return '\n'.join(l)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--dias', type=int, default=7)
-    ap.add_argument('--salida', type=Path, default=INFORMES)
-    ap.add_argument('--dsn')
-    args = ap.parse_args()
+def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
+    """Evalúa las estrategias, escribe el informe y devuelve sus métricas principales."""
     hasta = datetime.now(timezone.utc)
-    desde = hasta - timedelta(days=args.dias)
-    print('Cargando GTFS y posiciones…', flush=True)
+    desde = hasta - timedelta(days=dias)
+    mostrar('Cargando GTFS y posiciones…')
     gtfs = cargar_gtfs(DATOS)
-    with pg.conectar(args.dsn) as con:
+    with pg.conectar(dsn) as con:
         viajes = pg.cargar_viajes(con, desde, hasta)
     pasos = hist.calcular_pasos(gtfs, viajes)
-    print(f'{len(pasos)} viajes. Modelos por día (validación cruzada)…', flush=True)
+    mostrar(f'{len(pasos)} viajes. Modelos por día (validación cruzada)…')
     modelos = {f: Predictor(gtfs, m) for f, m in ev.modelos_validacion_cruzada(gtfs, viajes, pasos).items()}
     acc = Acumulador()
-    for n, clave in enumerate(pasos):
+    for clave in pasos:
         v = viajes[clave]
         info = gtfs.viaje(v['trip'])
         rec = gtfs.recorrido(info['shape'])
@@ -212,15 +208,29 @@ def main():
             continue
         horario = ev.horario_del_viaje(gtfs, v['trip'], v['fecha'], rec)
         evaluar_viaje(acc, modelos[v['fecha']], info['shape'], rec, horario, situados)
-        if n % 1000 == 0:
-            print(f'  {n}/{len(pasos)}', flush=True)
     texto = informe(acc, {'desde': ev.local(desde).strftime('%d/%m'), 'hasta': ev.local(hasta).strftime('%d/%m %H:%M'),
                           'viajes': len(pasos)})
-    carpeta = args.salida / f"evaluacion-posicion-{ev.local(hasta):%Y%m%d-%H%M}"
+    carpeta = salida / f"evaluacion-posicion-{ev.local(hasta):%Y%m%d-%H%M}"
     carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / 'evaluacion_posicion.md').write_text(texto, encoding='utf-8')
-    print(texto)
-    print(f'\nInforme en {carpeta}')
+    metricas = {}
+    for e in ESTRATEGIAS:
+        err, sal = acc.errores[e], acc.saltos[e]
+        if err:
+            metricas[e] = {'error_mediano_m': round(q(err, .5)), 'error_p90_m': round(q(err, .9)),
+                           'retrocesos': round(sum(x < -RETROCESO_M for x in sal) / len(sal), 3) if sal else None}
+    return {'carpeta': str(carpeta), 'texto': texto, 'estrategias': metricas}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--dias', type=int, default=7)
+    ap.add_argument('--salida', type=Path, default=INFORMES)
+    ap.add_argument('--dsn')
+    args = ap.parse_args()
+    r = ejecutar(args.dias, args.salida, args.dsn, mostrar=lambda t: print(t, flush=True))
+    print(r['texto'])
+    print(f"\nInforme en {r['carpeta']}")
     return 0
 
 

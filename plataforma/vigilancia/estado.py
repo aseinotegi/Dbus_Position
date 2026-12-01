@@ -25,6 +25,7 @@ HORAS_SERIE = 48
 COPIA_MAX = timedelta(hours=26)
 DISCO_MAX = 0.85
 COPIAS = Path(os.environ.get('COPIAS_DIR', '/app/copias'))
+RESUMENES = Path(os.environ.get('RESUMENES_DIR', '/app/resumenes'))   # <operador>/*.json de los análisis diarios
 
 try:
     from zoneinfo import ZoneInfo
@@ -174,6 +175,20 @@ def tamano(b):
         b /= 1024
 
 
+def resumenes_operadores(ahora, carpeta=RESUMENES, max_horas=30):
+    """Textos recientes que dejan los análisis diarios de los operadores ({'texto', 'generado_utc'})."""
+    textos = []
+    for ruta in sorted(carpeta.glob('*/*.json')) if carpeta.is_dir() else []:
+        try:
+            datos = json.loads(ruta.read_text(encoding='utf-8'))
+            generado = datetime.fromisoformat(datos['generado_utc'].replace('Z', '+00:00'))
+        except (OSError, ValueError, KeyError):
+            continue
+        if ahora - generado <= timedelta(hours=max_horas) and datos.get('texto'):
+            textos.append(datos['texto'])
+    return textos
+
+
 def resumen(revision):
     """Texto corto para el resumen diario."""
     lineas = []
@@ -193,6 +208,8 @@ def resumen(revision):
         fin = datetime.fromisoformat(ultima['fin_utc'].replace('Z', '+00:00'))
         lineas.append(f"Copia: {fin.astimezone(LOCAL):%d/%m %H:%M}, {tamano(ultima['bytes'])}, "
                       f"restauración verificada ({miles(ultima['total'])} filas)")
+    for extra in resumenes_operadores(revision['generado_utc']):
+        lineas.append(extra)
     lineas.append(f"Base de datos: {tamano(revision['base_de_datos_bytes'])}")
     if revision.get('disco'):
         lineas.append(f"Disco: {revision['disco']['fraccion']:.0%} usado")

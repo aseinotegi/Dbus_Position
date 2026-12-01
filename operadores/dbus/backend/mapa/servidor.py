@@ -37,6 +37,7 @@ from plataforma.ingesta.moveuskadi import (ErrorFuente, ahora_utc,
 from operadores.dbus.backend.historico import pasos_por_parada as hist
 from operadores.dbus.backend.historico.almacen import Almacen
 from operadores.dbus.backend.prediccion import evaluacion as ev
+from operadores.dbus.backend.prediccion import margen
 from operadores.dbus.backend.prediccion.tiempos_de_tramo import Predictor
 from operadores.dbus.backend.seguimiento_flota.fusion import Fusion
 
@@ -182,6 +183,9 @@ class Motor:
         self.marcador = Marcador()
         self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
         self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
+        self.margen = None                    # calibración del margen de confianza (la renueva el análisis diario)
+        self.margen_firma = None
+        self.margen_revisado = 0.0
         self.vuelta = 1
         if args.reproducir:
             self._cargar_reproduccion(Path(args.reproducir))
@@ -316,6 +320,25 @@ class Motor:
                     'gps': hor[idx] + timedelta(seconds=retraso), 'dbus': hor[idx] + timedelta(seconds=dbus),
                     'horario': hor[idx]}, {'linea': v['linea'], 'bus': vid, 'parada': parada['nombre'] if parada else sid,
                                            'emitida': iso(reloj)})
+
+    # ------------------------------------------------------------------ margen de confianza
+    def tabla_margen(self):
+        """Calibración vigente; se relee si el análisis diario la ha cambiado (comprobado cada minuto)."""
+        if time.monotonic() - self.margen_revisado < 60:
+            return self.margen
+        self.margen_revisado = time.monotonic()
+        ruta = Path(self.args.calibracion) if self.args.calibracion else None
+        try:
+            firma = ruta.stat().st_mtime if ruta else None
+        except OSError:
+            firma = None
+        if firma != self.margen_firma:
+            self.margen = margen.cargar(ruta) if firma else None
+            self.margen_firma = firma
+            if self.margen:
+                print(f"{datetime.now():%H:%M:%S}  Margen de confianza: calibración de {len(self.margen['fechas'])} días "
+                      f"({self.margen['generado_utc']})", flush=True)
+        return self.margen
 
     # ------------------------------------------------------------------ llegada: horario + retraso medido por GPS
     def horario(self, trip, rec):
@@ -838,6 +861,7 @@ class Motor:
             viaje = self.gtfs.viaje(trip)
             linea = self.gtfs.resumen['rutas'].get(viaje['ruta'], {}).get('corto', viaje['ruta'])
             r = self.retrasos.get(trip)
+            situacion = None
             retraso = r['retraso_s'] if r and r.get('retraso_s') is not None else None
             t_dbus = t_prog + timedelta(seconds=retraso) if retraso is not None else None
             t_prev = t_dbus if not self.origen else None     # con PostgreSQL manda el retraso medido por GPS
@@ -856,6 +880,7 @@ class Motor:
                     eta_s, metodo = self.eta_bus(v, viaje, rec, metros, destino_m,
                                                  self.factor(v['vehiculo_id'], v['viaje_id']))
                     if self.origen:
+                        situacion = 'en cabecera' if metros <= rec.paradas[0][1] + ev.CABECERA_M else 'en ruta'
                         llegada, _ret = self.llegada_gps(v, rec, metros, stop_id)
                         if llegada:
                             t_prev = llegada.astimezone(ahora.tzinfo)
@@ -879,6 +904,7 @@ class Motor:
                                           'sentido': viaje['sentido'], 'pasos': []})
             if len(g['pasos']) < maximo:
                 por_gps = bool(self.origen and t_prev)
+                rango = margen.intervalo(self.tabla_margen(), linea, situacion, minutos) if por_gps and situacion else None
                 g['pasos'].append({
                     'viaje_id': trip, 'programada': t_prog.strftime('%H:%M'),
                     'prevista': t_prev.strftime('%H:%M') if t_prev else None,
@@ -886,6 +912,7 @@ class Motor:
                     'minutos': round(max(0.0, minutos), 1),
                     'origen': 'gps' if por_gps else 'previsión Dbus' if t_prev else 'horario',
                     'dbus_min': round(max(0.0, (t_dbus - ahora).total_seconds() / 60), 1) if t_dbus else None,
+                    'rango': [round(rango[0], 1), round(rango[1], 1)] if rango else None,
                     'bus': bus})
         orden = sorted(grupos.values(), key=lambda g: (g['pasos'][0]['minutos'] if g['pasos'] else 999))
         return {'id': stop_id, 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
@@ -1042,6 +1069,8 @@ def main():
     parser.add_argument('--simular', help="con --origen postgres: 'AAAA-MM-DD HH:MM' (hora local) o 'auto' "
                                           '(la última mañana completa, 07:30–10:30)')
     parser.add_argument('--duracion', type=int, default=180, help='minutos de la simulación')
+    parser.add_argument('--calibracion', default=str(DATOS / 'calibracion_llegadas.json'),
+                        help='margen de confianza de las llegadas (lo genera «evaluar --calibracion» o el análisis diario)')
     parser.add_argument('--ritmo', type=float, default=1.0, help='aceleración de la reproducción (p. ej. 10)')
     parser.add_argument('--sin-descarga-gtfs', action='store_true', help='usar solo el GTFS en caché')
     parser.add_argument('--no-abrir', action='store_true', help='no abrir el navegador')

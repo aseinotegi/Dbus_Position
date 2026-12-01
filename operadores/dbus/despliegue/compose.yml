@@ -44,9 +44,10 @@ services:
     ports:
       - "${API_HOST:-127.0.0.1}:${MAPA_PUERTO:-8002}:8080"
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
-              "--no-abrir", "--intervalo=15"]
+              "--no-abrir", "--intervalo=15", "--calibracion=/app/analisis/calibracion_llegadas.json"]
     volumes:
       - ${DATOS:-./datos}/operadores/dbus-mapa:/app/datos
+      - ${DATOS:-./datos}/operadores/dbus-analisis:/app/analisis:ro     # margen de confianza (análisis diario)
     mem_limit: 1g
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud.py"]
@@ -64,6 +65,30 @@ services:
       - "${API_HOST:-127.0.0.1}:${SIMULACION_PUERTO:-8003}:8080"
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--simular=${SIMULACION_INICIO:-auto}", "--duracion=${SIMULACION_MINUTOS:-180}",
-              "--ritmo=${SIMULACION_RITMO:-10}"]
+              "--ritmo=${SIMULACION_RITMO:-10}", "--calibracion=/app/analisis/calibracion_llegadas.json"]
     volumes: !override
       - ${DATOS:-./datos}/operadores/dbus-simulacion:/app/datos
+      - ${DATOS:-./datos}/operadores/dbus-analisis:/app/analisis:ro
+
+  # Análisis diario (04:30): evaluaciones de llegada y posición, margen de confianza que lee el mapa y evolución
+  # de las métricas en ${DATOS}/operadores/dbus-analisis (informes/, metricas_diarias.jsonl, resumen/).
+  dbus-analisis:
+    extends:
+      file: plataforma/despliegue/recolector.yml
+      service: base
+    depends_on:
+      preparar-bd:
+        condition: service_completed_successfully
+    environment:
+      ANALISIS_HORA: "${ANALISIS_HORA:-04:30}"
+      ANALISIS_DIAS: "${ANALISIS_DIAS:-14}"
+    command: ["python", "-m", "operadores.dbus", "analisis-diario"]
+    volumes:
+      - ${DATOS:-./datos}/operadores/dbus-analisis:/app/datos
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/analisis.latido') > 1800)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 1800s
+      retries: 3
