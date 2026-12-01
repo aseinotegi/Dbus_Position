@@ -14,6 +14,8 @@ DSN = os.environ.get('TEST_DATABASE_URL')
 class TestPostgres(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from tests.verificar import comprobar_base
+        comprobar_base(DSN)
         import psycopg
         from plataforma.persistencia.postgres import inicializar
         cls.psycopg = psycopg
@@ -65,6 +67,43 @@ class TestPostgres(unittest.TestCase):
                 otro.adquirir()
         finally:
             otro.cerrar()
+
+    def test_buzon_recupera_capturas_distintas_tras_fallo_y_reinicio(self):
+        import argparse
+        from unittest.mock import patch
+        from plataforma.ingesta import recolector
+        from tests.operadores.dbus.test_piloto import _gtfs
+        feed = {'url': 'https://fuente.example/rt', 'operador': self.operador, 'tipo': 'posiciones'}
+
+        def crear():
+            rec = recolector.Recolector(argparse.Namespace(servicio='dbus', almacen='postgres', sin_brutos=False))
+            rec.estado[feed['url']] = dict(consultas=0, cambios=0, sin_cambios=0, errores=0,
+                errores_seguidos=0, etag=None, last_modified=None, sha256=None)
+            return rec
+
+        with tempfile.TemporaryDirectory() as carpeta, patch.object(recolector, 'RED', Path(carpeta)), \
+             patch('plataforma.persistencia.postgres.AlmacenPostgres', return_value=self.alm):
+            rec = crear()
+            fila = dict(trip='T1', route='8', lat=43.3, lon=-1.9, ts=int(self.ahora.timestamp()), id='bus')
+            a = _gtfs([fila])
+            b = _gtfs([dict(fila, ts=fila['ts'] + 1, lat=43.301)])
+            with patch.object(recolector, 'descargar_condicional', return_value=(200, a, 'a', None)), \
+                 patch.object(self.alm, 'posiciones', side_effect=self.psycopg.OperationalError('base caída')):
+                rec.consultar(feed)
+            self.assertEqual(len(rec.buzon.pendientes()), 1)
+            nuevo = crear()  # solo sobrevive el buzón en disco, no el estado de memoria
+            with patch.object(recolector, 'descargar_condicional', return_value=(200, b, 'b', None)):
+                nuevo.consultar(feed)
+            self.assertFalse(nuevo.buzon.pendientes())
+            with self.alm.transaccion() as con:
+                self.assertEqual(con.execute('SELECT count(*) FROM posiciones WHERE operador=%s',
+                                              (self.operador,)).fetchone()[0], 2)
+            # Simular la repetición de una captura ya incorporada (caída antes de confirmar el buzón).
+            nuevo.buzon.encolar(feed, a, self.ahora)
+            nuevo.reprocesar()
+            with self.alm.transaccion() as con:
+                self.assertEqual(con.execute('SELECT count(*) FROM posiciones WHERE operador=%s',
+                                              (self.operador,)).fetchone()[0], 2)
 
     def test_posiciones_alertas_y_estados_aislados(self):
         from plataforma.persistencia.postgres import AlmacenPostgres

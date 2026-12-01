@@ -11,6 +11,10 @@
 #   sh copias.sh          bucle: copia al arrancar si no hay una de menos de 20 h, y cada día a COPIAS_HORA
 #   sh copias.sh ahora    una copia ahora y sale (docker compose run --rm copias ahora)
 set -u
+if [ -n "${PGPASSWORD_FILE:-}" ]; then
+  PGPASSWORD=$(cat "$PGPASSWORD_FILE") || exit 1
+  export PGPASSWORD
+fi
 
 DESTINO=/copias
 HORA=${COPIAS_HORA:-03:30}
@@ -54,11 +58,12 @@ copiar() {
   NOMBRE="transporte-$(date +%Y%m%d-%H%M).dump"
   PARCIAL="$DESTINO/.$NOMBRE.parcial"
   log "Copia: $NOMBRE"
-  pg_dump -Fc -Z 6 -f "$PARCIAL" || { fallo "pg_dump falló"; return 1; }
+  # Los permisos se reconstruyen con preparar-bd; no restaurar ACL de un superusuario desde el rol de copia.
+  pg_dump --no-acl -Fc -Z 6 -f "$PARCIAL" || { fallo "pg_dump falló"; return 1; }
 
   log "Restauración de prueba en $PRUEBA"
   dropdb --if-exists "$PRUEBA" && createdb "$PRUEBA" || { fallo "no se pudo crear la base de prueba"; return 1; }
-  pg_restore -d "$PRUEBA" --no-owner --exit-on-error -j 2 "$PARCIAL" || { fallo "la copia no se puede restaurar"; return 1; }
+  pg_restore -d "$PRUEBA" --no-owner --no-acl --exit-on-error -j 2 "$PARCIAL" || { fallo "la copia no se puede restaurar"; return 1; }
   CUENTA=$(contar "$PRUEBA") || { fallo "no se pudieron contar las filas restauradas"; return 1; }
   dropdb "$PRUEBA"
   FILAS=${CUENTA%|*}

@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: arrasate
+      PGUSER: ingesta_arrasate
+    secrets: !override
+      - source: pg_ingesta_arrasate
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/arrasate:/app/datos

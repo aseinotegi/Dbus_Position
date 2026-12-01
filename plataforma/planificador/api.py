@@ -10,8 +10,9 @@
 from __future__ import annotations
 
 import os
+import math
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException, Query
 
@@ -56,6 +57,8 @@ def resolver(servicio, red, valor):
         return l['lat'], l['lon'], f"{l['nombre']} · {l['municipio']}", l['paradas']
     try:
         lat, lon = (float(x) for x in valor.split(','))
+        if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+            raise HTTPException(422, 'Coordenadas fuera de rango')
         return lat, lon, 'Ubicación elegida', None
     except ValueError:
         pass
@@ -160,11 +163,13 @@ def crear_app(servicio=None):
 
     @app.get('/api/v1/planificar')
     def planificar(desde: str = Query(..., max_length=120), hasta: str = Query(..., max_length=120),
-                   hora: str | None = Query(None, pattern=r'^\d{1,2}:\d{2}$'),
-                   fecha: str | None = Query(None, pattern=r'^\d{4}-\d{2}-\d{2}$'),
+                   hora: str | None = Query(None, pattern=r'^(?:[01]?\d|2[0-3]):[0-5]\d$'),
+                   fecha: date | None = None,
                    opciones: int = Query(3, ge=1, le=5)):
         ahora = datetime.now(LOCAL)
-        dia = datetime.strptime(fecha, '%Y-%m-%d').date() if fecha else ahora.date()
+        dia = fecha or ahora.date()
+        if not ahora.date() <= dia <= ahora.date() + timedelta(days=7):
+            raise HTTPException(422, 'La fecha debe estar entre hoy y los próximos 7 días')
         h, m = (int(x) for x in (hora or ahora.strftime('%H:%M')).split(':'))
         red, plan, info_tr = servicio.con_previsiones(dia)
         lat_o, lon_o, txt_o, par_o = resolver(servicio, red, desde)

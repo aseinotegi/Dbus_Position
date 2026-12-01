@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: zarautz
+      PGUSER: ingesta_zarautz
+    secrets: !override
+      - source: pg_ingesta_zarautz
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/zarautz:/app/datos

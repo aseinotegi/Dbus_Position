@@ -8,4 +8,9 @@ operadores/*/despliegue/windows/
 .git/
 .vscode/
 .env
+.secretos/
+.coverage*
+coverage.json
+coverage.xml
+.ruff_cache/
 .venv/

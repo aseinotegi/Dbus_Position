@@ -1,0 +1,143 @@
+{
+  "fecha": "2026-12-01",
+  "commit": "93d0bfeebc292952e8de32210f4da4df3016fe19",
+  "entorno_pruebas": {
+    "python": "3.12.16",
+    "plataforma": "Linux amd64",
+    "postgresql": "17",
+    "bd": "transporte_audit, desechable local"
+  },
+  "suite": {
+    "descubiertas": 99,
+    "correctas": 99,
+    "omitidas": 0,
+    "fallidas": 0
+  },
+  "suite_windows_sin_pg": {
+    "descubiertas": 99,
+    "correctas": 94,
+    "omitidas": 5,
+    "python": "3.15.2"
+  },
+  "cobertura": {
+    "covered_lines": 3181,
+    "num_statements": 6331,
+    "percent_covered": 49.069353882631894,
+    "percent_covered_display": "49",
+    "missing_lines": 3150,
+    "excluded_lines": 4,
+    "percent_statements_covered": 50.24482704154162,
+    "percent_statements_covered_display": "50",
+    "num_branches": 2104,
+    "num_partial_branches": 184,
+    "covered_branches": 958,
+    "missing_branches": 1146,
+    "percent_branches_covered": 45.53231939163498,
+    "percent_branches_covered_display": "46"
+  },
+  "github": {
+    "main_protected": false,
+    "rulesets": [],
+    "commit_statuses": [],
+    "workflows_en_repo": false
+  },
+  "docker_build": "correcto, imagen local amd64; ARM64 no reconstruida en esta auditoria",
+  "compose_config": "correcto",
+  "ruff": {
+    "reglas": "E9,F63,F7,F82",
+    "hallazgos": 0
+  },
+  "bandit": {
+    "advertencias": 32,
+    "medium": 24,
+    "low": 8,
+    "high": 0,
+    "nota": "Avisos estaticos; no equivalen a vulnerabilidades confirmadas. Falta triage completo."
+  },
+  "pip_audit": {
+    "dependencias_resueltas": 22,
+    "vulnerabilidades_conocidas": 0,
+    "alcance": "requirements.txt resuelto durante la auditoria; no es analisis de la imagen del SO ni de todas las instalaciones desplegadas"
+  },
+  "backup_local": "pg_dump y pg_restore correctos en base desechable; 18 filas contadas en tablas seleccionadas",
+  "raspberry": {
+    "revision_checkout": "93d0bfeebc292952e8de32210f4da4df3016fe19",
+    "contenedores_proyecto": "21 en ejecucion, todos healthy en el instante revisado",
+    "memory_limit_support": false,
+    "rol_transporte_superuser": true,
+    "ultima_copia_utc": "2026-12-01T02:30:09Z",
+    "ultima_copia_verificada_filas": 754927
+  },
+  "pruebas_adicionales": [
+    {
+      "params": {
+        "fecha": "2026-02-31"
+      },
+      "status": 500,
+      "body": "Internal Server Error"
+    },
+    {
+      "params": {
+        "hora": "99:99"
+      },
+      "status": 200,
+      "body": "{\"fecha\":\"2026-12-01\",\"hora\":\"99:99\",\"desde\":{\"nombre\":\"Ubicación elegida\",\"lat\":43.3,\"lon\":-1.9},\"hasta\":{\"nombre\":\"Ubicación elegida\",\"lat\":43.4,\"lon\":-1.9},\"tiempo_real\":null,\"itinerarios\":[]}"
+    },
+    {
+      "params": {
+        "desde": "nan,0"
+      },
+      "status": 500,
+      "body": "Internal Server Error"
+    },
+    {
+      "params": {
+        "desde": "1000,1000"
+      },
+      "status": 200,
+      "body": "{\"fecha\":\"2026-12-01\",\"hora\":\"12:53\",\"desde\":{\"nombre\":\"Ubicación elegida\",\"lat\":1000.0,\"lon\":1000.0},\"hasta\":{\"nombre\":\"Ubicación elegida\",\"lat\":43.4,\"lon\":-1.9},\"tiempo_real\":null,\"itinerarios\":[]}"
+    },
+    {
+      "params": {
+        "fecha": "2099-12-01"
+      },
+      "status": 200,
+      "body": "{\"fecha\":\"2099-12-01\",\"hora\":\"12:53\",\"desde\":{\"nombre\":\"Ubicación elegida\",\"lat\":43.3,\"lon\":-1.9},\"hasta\":{\"nombre\":\"Ubicación elegida\",\"lat\":43.4,\"lon\":-1.9},\"tiempo_real\":null,\"itinerarios\":[]}"
+    },
+    {
+      "feed": "empty",
+      "custom_accepted": true,
+      "custom_result": [
+        {
+          "version": null,
+          "incremental": false,
+          "hora": null
+        },
+        []
+      ],
+      "official_initialized": false
+    },
+    {
+      "feed": "header_empty",
+      "custom_accepted": true,
+      "custom_result": [
+        {
+          "version": null,
+          "incremental": false,
+          "hora": null
+        },
+        []
+      ],
+      "official_initialized": false
+    }
+  ],
+  "alcance_pruebas_adicionales": "TestClient con servicio de planificacion sustituido para comprobar validacion HTTP; no se enviaron entradas malformadas a produccion. Lector GTFS-RT real frente a protobuf oficial.",
+  "limitaciones": [
+    "Sin prueba de carga sostenida o fallos de alimentacion",
+    "Sin pentest ni revision exhaustiva de seguridad",
+    "Sin escaneo de secretos del historial git o CVE de la imagen base",
+    "Sin ensayo de recuperacion de la Raspberry en otro equipo",
+    "Sin certificacion ENS ni pliego de contratacion concreto",
+    "No se han aplicado correcciones ni flujos CI"
+  ]
+}

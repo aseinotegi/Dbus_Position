@@ -7,6 +7,10 @@ services:
       service: recolector
     environment:
       SERVICIO: dbus
+      PGUSER: ingesta_dbus
+    secrets: !override
+      - source: pg_ingesta_dbus
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/dbus:/app/datos
 

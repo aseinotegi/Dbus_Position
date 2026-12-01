@@ -37,10 +37,10 @@ def iso(t):
     return t.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
-def cargar_trazados():
+def cargar_trazados(usar_cache=True):
     """Viajes y trazados reales si hay GTFS en caché; si no, recorridos rectos inventados."""
     cache = DATOS / 'gtfs_resumen-29-8-9.json'
-    if cache.exists():
+    if usar_cache and cache.exists():
         g = json.loads(cache.read_text(encoding='utf-8'))
         salida = {}
         for linea in LINEAS:
@@ -59,8 +59,10 @@ def cargar_trazados():
     return salida
 
 
-def main():
-    trazados = cargar_trazados()
+def main(destino=None, usar_cache=True):
+    global DESTINO
+    DESTINO = Path(destino) if destino else DESTINO
+    trazados = cargar_trazados(usar_cache)
     # (vehículo, línea, sentido inicial, desfase en el trazado)
     flota = [('8001', '8', '0', 0), ('8002', '8', '1', 20), ('9001', '9', '0', 5), ('9002', '9', '1', 30),
              ('2901', '29', '0', 60), ('2902', '29', '1', 10)]

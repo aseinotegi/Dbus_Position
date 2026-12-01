@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: renfe
+      PGUSER: ingesta_renfe
+    secrets: !override
+      - source: pg_ingesta_renfe
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/renfe:/app/datos

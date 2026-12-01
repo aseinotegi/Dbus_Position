@@ -1,0 +1,92 @@
+# Calidad, continuidad e industrialización
+
+La captura y conservación del histórico son la función principal del sistema. El criterio de entrega
+incluye datos recuperables, permisos limitados, pruebas automáticas y evidencias de operación. Un
+contenedor «healthy» o una demostración que funciona no son suficientes.
+
+## Revisión inicial: 1 de diciembre de 2026
+
+Revisión de `93d0bfeebc292952e8de32210f4da4df3016fe19` (v0.13.0), antes de las correcciones de esta rama.
+Las cifras siguientes son la línea de partida, no el resultado de versiones posteriores.
+El [resultado estructurado original](auditoria-inicial.json) conserva las comprobaciones y sus límites.
+
+| Comprobación | Evidencia inicial |
+| --- | --- |
+| Suite Linux amd64, Python 3.12.16 y PostgreSQL 17 desechable | 99 pruebas correctas, ninguna omitida |
+| Suite Windows sin base configurada | 94 correctas, 5 omitidas; resultado global correcto |
+| Cobertura de plataforma/ y operadores/ | 50,24 % de líneas; 45,53 % de ramas |
+| Docker y Compose | Construcción amd64 y validación correctas; ARM64 no reconstruida en esa revisión |
+| PostgreSQL | Se probó copia/restauración local; había transacciones, deduplicación y bloqueo por recolector |
+| GitHub | Sin workflows, `main` sin protección, sin checks obligatorios ni rulesets |
+| Dependencias Python | pip-audit: 22 dependencias resueltas, sin vulnerabilidades conocidas detectadas |
+| Análisis estático | Ruff E9/F63/F7/F82: sin hallazgos; Bandit: 24 avisos medios y 8 bajos, no vulnerabilidades confirmadas |
+| Raspberry | 21 contenedores del proyecto saludables; posiciones/previsiones recientes |
+| Copia del 01/12, 03:30 Madrid | Restauración declarada correcta, 754.927 filas contadas en tablas seleccionadas |
+| Host | `MemoryLimit=false`: los límites de memoria del Compose no se aplicaban |
+| Permisos | El usuario `transporte`, compartido por los servicios, era superusuario |
+
+No se ejecutaron pentest, carga sostenida, escaneo completo del historial de secretos, análisis de CVE de
+la imagen base ni recuperación de la Raspberry en otro equipo. La revisión no constituye certificación.
+
+### Fallos reproducidos
+
+- La API del planificador respondía 500 a `fecha=2026-02-31` y a coordenadas `nan,0`.
+- Aceptaba `hora=99:99`, coordenadas `1000,1000` y fechas sin horizonte máximo.
+- El lector genérico aceptaba bytes vacíos o cabecera vacía como un feed sin entidades; el esquema
+  oficial los considera mensajes sin los campos obligatorios.
+- Las pruebas de análisis escribían las muestras versionadas y podían usar GTFS del caché local.
+- No había reprocesamiento automático de capturas archivadas cuyo guardado en PostgreSQL fallara.
+
+Las pruebas HTTP de límites se hicieron con TestClient y un servicio sustituido, nunca enviando datos
+malformados a producción. El chequeo del protocolo usó el lector real y los bindings oficiales.
+
+## Registro de requisitos y pendientes
+
+«Implementado» describe código; «verificado en producción» requiere evidencia adicional de despliegue.
+
+| ID | Requisito | Estado / criterio de cierre |
+| --- | --- | --- |
+| Q01 | CI en push/PR, integración obligatoria y main protegida | En ejecución en esta iteración; cerrar con workflow verde y regla de GitHub activa |
+| Q02 | Límites HTTP y validación GTFS-RT | Correcciones y regresiones en esta iteración; falta verificar publicación |
+| Q03 | Credenciales por operador y API de lectura | Implementación en esta iteración; exigir pruebas negativas y migración controlada del despliegue |
+| Q04 | Recuperación de capturas recibidas | Buzón persistente y cuarentena en esta iteración; probar fallo de BD, reinicio y confirmación |
+| Q05 | Copias externas de base y archivos | Pipeline preparado; **pendiente de destino externo**, confirmado por el propietario el 01/12/2026 |
+| Q06 | Límites de memoria efectivos | Pendiente en el host: habilitar soporte y verificar antes de considerar aisladas las cargas |
+| Q07 | Migraciones evolutivas y reversión | Pendiente de incorporar antes del próximo cambio de tablas; la versión 1 solo inicializa el esquema |
+| Q08 | Imágenes reproducibles y trazables | Pendientes lock transitivo, publicación por digest, SBOM y revisión de CVE de la imagen |
+| Q09 | Recuperación completa y objetivos de continuidad | Pendientes RPO/RTO acordados y restauración en otro equipo, incluidos originales y configuración |
+| Q10 | Rendimiento y frontend | Pendientes carga con volumen representativo, prueba de navegador, accesibilidad y límites de consumo |
+| Q11 | Seguridad operacional | Pendientes revisión de avisos estáticos, acceso administrativo, rotación de credenciales SSH y revisión de exposición |
+| Q12 | Métricas/modelos reproducibles | Registrar versiones de datos, parser y modelo; validar temporalmente frente a horario y operador; medir deriva |
+| Q13 | Contratación pública | Pendientes alcance/pliego, clasificación ENS, responsabilidades, licencias y análisis de datos personales |
+
+Los IDs abiertos se revisan en cada cambio relacionado; no se cierran por antigüedad ni por tener CI verde.
+Las instrucciones de pruebas, permisos, recuperación y futura activación del respaldo externo están en
+[operación de los controles](operacion.md).
+
+## Criterio de aceptación de cambios
+
+1. Tests unitarios e integración reales, sin omisiones en CI; regresión para cada defecto corregido.
+2. Cobertura publicada y sin rebajar la referencia acordada para eludir un fallo; priorizar ingesta,
+   recuperación, permisos y contratos antes de aumentar porcentajes con pruebas triviales.
+3. Compose válido, imagen construida y dependencias revisadas. Las excepciones tienen motivo, alcance
+   y seguimiento; no se silencian categorías completas para pasar el pipeline.
+4. Sin secretos, datos de ejecución ni modificaciones accidentales de fixtures en el commit.
+5. Migración, recuperación, impacto en históricos y evidencia de validación descritos en el PR.
+6. Despliegue de una revisión identificable. La disponibilidad, la frescura de fuentes y la persistencia
+   se comprueban por separado. Una fuente válidamente vacía no equivale a un fallo de descarga.
+
+## Aplicabilidad a administraciones públicas
+
+El ENS puede extenderse al proveedor privado según el servicio contratado. Hay que definir alcance,
+categoría, análisis de riesgos, responsables y medidas. La categoría básica contempla autoevaluación
+para declaración; media y alta requieren auditoría de certificación. Los tests no acreditan por sí solos
+conformidad. [RD 311/2022, artículos 2 y 38](https://www.boe.es/buscar/act.php?id=BOE-A-2022-7191).
+
+La accesibilidad depende del ámbito del servicio web o móvil y exige seguimiento, no solo un escáner.
+[RD 1112/2018](https://www.boe.es/buscar/act.php?id=BOE-A-2018-12699). Revisar licencias de cada fuente y
+posibles datos personales, incluida ubicación vinculable a personas.
+[RGPD, artículo 4](https://www.boe.es/doue/2016/119/L00001-00088.pdf).
+
+Estos puntos deberán contrastarse con el pliego concreto. No se asigna categoría ENS ni se promete una
+certificación todavía. Referencia técnica del formato: [GTFS-RT](https://gtfs.org/documentation/realtime/reference/).

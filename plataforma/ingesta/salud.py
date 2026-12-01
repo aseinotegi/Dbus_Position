@@ -15,6 +15,11 @@ def evaluar(estado, instante=None):
             motivos.append('latido caducado')
         if not estado.get('almacen_ok', True):
             motivos.append('almacenamiento no disponible')
+        cola = estado.get('cola', {})
+        if cola.get('mas_antigua_utc') and edad(cola['mas_antigua_utc']) > 180:
+            motivos.append('capturas pendientes de persistir durante más de 180 segundos')
+        if cola.get('cuarentena'):
+            motivos.append('capturas en cuarentena pendientes de revisión')
         if not estado.get('cobertura', {}).get('ok', True):
             motivos.append('catálogo sin cobertura completa')
         feeds = estado['feeds']

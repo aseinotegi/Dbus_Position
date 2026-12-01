@@ -142,9 +142,11 @@ class TestFusion(unittest.TestCase):
 class TestAnalisis(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        import subprocess
-        subprocess.run([sys.executable, str(RAIZ / 'tests' / 'operadores' / 'dbus' / 'generar_muestra.py')], check=True, capture_output=True)
-        cls.muestra = RAIZ / 'operadores' / 'dbus' / 'muestras' / 'muestra-sintetica'
+        from .generar_muestra import main
+        carpeta = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(carpeta.cleanup)
+        cls.muestra = Path(carpeta.name)
+        main(cls.muestra, usar_cache=False)
 
     def test_detecta_casos_de_la_muestra(self):
         _, res = analizar_dbus.analizar(analizar_dbus.cargar_sesion(self.muestra), None)

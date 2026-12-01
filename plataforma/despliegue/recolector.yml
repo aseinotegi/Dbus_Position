@@ -24,9 +24,12 @@ services:
       APP_GID: "${APP_GID:-1000}"
       PGHOST: postgres
       PGDATABASE: transporte
-      PGUSER: transporte
-      PGPASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python plataforma/despliegue/configurar.py}"
+      PGUSER: lector
+      PGPASSWORD_FILE: /run/secrets/pg_password
       ALMACEN: postgres
+    secrets:
+      - source: pg_lector
+        target: pg_password
 
   # Recolector de un operador: cada operador define SERVICIO y su carpeta de datos
   recolector:

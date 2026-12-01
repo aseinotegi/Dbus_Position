@@ -88,8 +88,8 @@ class Servicio:
             red = red_mod.cargar(ruta)
         with self.lock:
             self.redes[dia] = red
-            # solo se guardan en memoria las de hoy y mañana
-            for d in [d for d in self.redes if d < date.today() - timedelta(days=1)]:
+            # Mismo horizonte acotado que la API; también descarta cachés futuras antiguas.
+            for d in [d for d in self.redes if not date.today() - timedelta(days=1) <= d <= date.today() + timedelta(days=7)]:
                 self.redes.pop(d, None)
                 self.planes.pop(d, None)
         return red
@@ -110,7 +110,7 @@ class Servicio:
                 dia = datetime.strptime(ruta.name[4:12], '%Y%m%d').date()
             except ValueError:
                 continue
-            if dia < hoy - timedelta(days=CONSERVAR_DIAS):
+            if dia < hoy - timedelta(days=CONSERVAR_DIAS) or dia > hoy + timedelta(days=7):
                 ruta.unlink(missing_ok=True)
         self.ultima_revision = datetime.now(timezone.utc)
 

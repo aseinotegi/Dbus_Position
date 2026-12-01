@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: onati
+      PGUSER: ingesta_onati
+    secrets: !override
+      - source: pg_ingesta_onati
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/onati:/app/datos

@@ -30,6 +30,13 @@ def revision(servicios, copias=None, disco=None):
 
 
 class TestAlertas(unittest.TestCase):
+    def test_copia_externa_no_configurada_y_caducada(self):
+        self.assertIn('Copia externa: sin configurar', estado.resumen(revision([])))
+        for externa in ({'configurada': True, 'ok': False},
+                        {'configurada': True, 'ok': True, 'fin_utc': '2026-11-28T00:00:00Z'}):
+            r = revision([], {'externa': externa})
+            self.assertEqual(r['alertas'][0]['clave'], 'copia:externa')
+
     def test_todo_bien(self):
         self.assertEqual(estado.alertas(revision([servicio()])), [])
 

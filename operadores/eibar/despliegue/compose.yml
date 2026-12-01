@@ -7,5 +7,9 @@ services:
       service: recolector
     environment:
       SERVICIO: eibar
+      PGUSER: ingesta_eibar
+    secrets: !override
+      - source: pg_ingesta_eibar
+        target: pg_password
     volumes:
       - ${DATOS:-./datos}/operadores/eibar:/app/datos

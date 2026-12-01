@@ -1,2 +1,7 @@
 -r requirements.txt
 httpx==0.29.0
+coverage==7.18.0
+ruff==0.17.6
+pip-audit==2.10.1
+gtfs-realtime-bindings==3.0.0
+bandit==1.9.4

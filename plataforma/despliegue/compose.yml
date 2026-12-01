@@ -26,6 +26,14 @@ services:
       file: plataforma/despliegue/recolector.yml
       service: base
     restart: "no"
+    environment:
+      PGUSER: transporte
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python plataforma/despliegue/configurar.py}"
+      PGPASSWORD_FILE: ""
+      PG_ROLES_DIR: /run/roles
+    secrets: !override []
+    volumes:
+      - ./.secretos/postgres:/run/roles:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,13 +76,16 @@ services:
     environment:
       TZ: Europe/Madrid
       PGHOST: postgres
-      PGUSER: transporte
+      PGUSER: copias
       PGDATABASE: transporte
-      PGPASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python plataforma/despliegue/configurar.py}"
+      PGPASSWORD_FILE: /run/secrets/pg_password
       COPIAS_HORA: "${COPIAS_HORA:-03:30}"
       COPIAS_CONSERVAR: "${COPIAS_CONSERVAR:-7}"
       APP_UID: "${APP_UID:-1000}"
       APP_GID: "${APP_GID:-1000}"
+    secrets:
+      - source: pg_copias
+        target: pg_password
     volumes:
       - ./plataforma/despliegue/copias:/scripts:ro
       - ${DATOS:-./datos}/copias:/copias
@@ -86,6 +97,39 @@ services:
       start_period: 30m
       retries: 2
     mem_limit: 512m
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # Inactivo hasta disponer de destino externo. Ver docs/calidad/operacion.md.
+  copias-externas:
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+    profiles: [copias-externas]
+    restart: unless-stopped
+    depends_on:
+      copias:
+        condition: service_healthy
+    entrypoint: ["sh", "/scripts/externas.sh"]
+    env_file:
+      - path: ./.secretos/copias-externas.env
+        required: false
+    environment:
+      RESTIC_PASSWORD_FILE: /run/secrets/restic_password
+    secrets:
+      - source: restic_password
+        target: restic_password
+    volumes:
+      - ./plataforma/despliegue/copias:/scripts:ro
+      - ${DATOS:-./datos}:/datos:ro
+      - ${DATOS:-./datos}/copias:/estado
+      - ./.env:/config/proyecto.env:ro
+      - ./.secretos/postgres:/config/postgres:ro
+    healthcheck:
+      test: ["CMD", "sh", "/scripts/salud_externa.sh"]
+      interval: 5m
+      timeout: 10s
+      start_period: 30m
+      retries: 2
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
@@ -147,6 +191,10 @@ services:
     profiles: [respaldo]
     environment:
       SERVICIO: respaldo
+      PGUSER: ingesta_respaldo
+    secrets: !override
+      - source: pg_ingesta_respaldo
+        target: pg_password
     command: ["python", "-m", "plataforma", "recopilar", "--hilos=4", "--operadores=${OPERADORES:-gipuzkoa}", "--renfe-nucleos=${RENFE_NUCLEOS-61}"]
     volumes:
       - ${DATOS:-./datos}/respaldo:/app/datos
@@ -158,6 +206,11 @@ services:
       service: base
     profiles: [herramientas]
     restart: "no"
+    environment:
+      PGUSER: transporte
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Ejecuta python plataforma/despliegue/configurar.py}"
+      PGPASSWORD_FILE: ""
+    secrets: !override []
     depends_on:
       preparar-bd:
         condition: service_completed_successfully
@@ -171,3 +224,39 @@ services:
 
 volumes:
   postgres-datos:
+
+secrets:
+  restic_password:
+    file: ./.secretos/restic_password
+  pg_lector:
+    file: ./.secretos/postgres/lector
+  pg_copias:
+    file: ./.secretos/postgres/copias
+  pg_ingesta_dbus:
+    file: ./.secretos/postgres/ingesta_dbus
+  pg_ingesta_lurraldebus:
+    file: ./.secretos/postgres/ingesta_lurraldebus
+  pg_ingesta_renfe:
+    file: ./.secretos/postgres/ingesta_renfe
+  pg_ingesta_euskotren:
+    file: ./.secretos/postgres/ingesta_euskotren
+  pg_ingesta_hernani:
+    file: ./.secretos/postgres/ingesta_hernani
+  pg_ingesta_irunbus:
+    file: ./.secretos/postgres/ingesta_irunbus
+  pg_ingesta_lasarte:
+    file: ./.secretos/postgres/ingesta_lasarte
+  pg_ingesta_oiartzun:
+    file: ./.secretos/postgres/ingesta_oiartzun
+  pg_ingesta_eibar:
+    file: ./.secretos/postgres/ingesta_eibar
+  pg_ingesta_zarautz:
+    file: ./.secretos/postgres/ingesta_zarautz
+  pg_ingesta_arrasate:
+    file: ./.secretos/postgres/ingesta_arrasate
+  pg_ingesta_errenteria:
+    file: ./.secretos/postgres/ingesta_errenteria
+  pg_ingesta_onati:
+    file: ./.secretos/postgres/ingesta_onati
+  pg_ingesta_respaldo:
+    file: ./.secretos/postgres/ingesta_respaldo

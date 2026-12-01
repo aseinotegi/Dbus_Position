@@ -20,10 +20,12 @@ TABLAS = ('posiciones', 'previsiones', 'alertas', 'gtfs_versiones', 'consultas')
 
 def conexion_config():
     """Parámetros separados: las contraseñas no necesitan escapar caracteres de una URL."""
+    fichero = os.environ.get('PGPASSWORD_FILE')
+    password = Path(fichero).read_text(encoding='utf-8').strip() if fichero else os.environ.get('PGPASSWORD', '')
     return os.environ.get('DATABASE_URL') or make_conninfo(
         host=os.environ.get('PGHOST', 'postgres'), port=os.environ.get('PGPORT', '5432'),
         dbname=os.environ.get('PGDATABASE', 'transporte'), user=os.environ.get('PGUSER', 'transporte'),
-        password=os.environ.get('PGPASSWORD', ''), connect_timeout=10)
+        password=password, connect_timeout=10)
 
 
 def inicializar(dsn=None):
@@ -33,6 +35,9 @@ def inicializar(dsn=None):
             con.execute(sql.SQL('CREATE SCHEMA IF NOT EXISTS {}').format(sql.Identifier(esquema)))
             con.execute(sql.SQL('SET LOCAL search_path TO {}').format(sql.Identifier(esquema)))
             con.execute(Path(__file__).with_name('esquema.sql').read_text(encoding='utf-8'))
+        if os.environ.get('PG_ROLES_DIR'):
+            from .permisos import configurar
+            configurar(con, os.environ['PG_ROLES_DIR'])
 
 
 def insertar(con, tabla, filas, conflicto='ON CONFLICT DO NOTHING'):

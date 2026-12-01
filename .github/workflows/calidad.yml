@@ -1,0 +1,133 @@
+name: Calidad
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: calidad-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pruebas:
+    name: Pruebas y PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: transporte
+          POSTGRES_PASSWORD: pruebas-ci
+          POSTGRES_DB: test_transporte
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd 'pg_isready -U transporte -d test_transporte'
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://transporte:pruebas-ci@localhost:5432/test_transporte
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Errores estáticos
+        run: python -m ruff check plataforma operadores tests --select E9,F63,F7,F82
+      - name: Pruebas sin omisiones
+        run: python -m coverage run --branch --source=plataforma,operadores -m tests.verificar
+      - name: Cobertura
+        run: |
+          python -m coverage json
+          python -m coverage xml
+          python -m tests.cobertura
+      - name: No modificar fixtures ni código durante los tests
+        run: git diff --exit-code
+      - name: Configuración de despliegue
+        run: |
+          python plataforma/despliegue/configurar.py
+          docker compose config --quiet
+          python -m tests.compose
+      - name: Copia PostgreSQL sin superusuario y restauración
+        env:
+          PGHOST: localhost
+          PGDATABASE: test_transporte
+          PGUSER: transporte
+          PGPASSWORD: pruebas-ci
+          PG_ROLES_DIR: .secretos/postgres
+        run: |
+          python -m plataforma preparar-bd
+          mkdir -p "$RUNNER_TEMP/copias"
+          docker run --rm --network host --entrypoint sh \
+            -e PGHOST=localhost -e PGDATABASE=test_transporte -e PGUSER=copias \
+            -e PGPASSWORD_FILE=/roles/copias \
+            -v "$PWD/.secretos/postgres:/roles:ro" \
+            -v "$PWD/plataforma/despliegue/copias:/scripts:ro" \
+            -v "$RUNNER_TEMP/copias:/copias" postgres:17-bookworm /scripts/copias.sh ahora
+      - name: Pipeline de copias externas en repositorio local desechable
+        run: |
+          docker run --rm --network none --entrypoint sh \
+            -v "$PWD/plataforma/despliegue/copias:/scripts:ro" \
+            -v "$PWD/tests/copias_externas.sh:/test.sh:ro" restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a /test.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cobertura
+          path: |
+            coverage.json
+            coverage.xml
+          retention-days: 30
+  seguridad:
+    name: Seguridad
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Dependencias conocidas vulnerables
+        run: python -m pip_audit -r requirements.txt
+      - name: Hallazgos estáticos altos
+        # Los avisos medios existentes se revisan en Q11; no se declaran resueltos.
+        run: python -m bandit -r plataforma operadores --severity-level high --confidence-level medium
+      - name: Secretos en el historial
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact
+  imagen:
+    name: Imagen amd64 y arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          tags: transporte-app:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+  calidad:
+    name: Calidad obligatoria
+    needs: [pruebas, seguridad, imagen]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exigir todos los trabajos correctos
+        env:
+          PRUEBAS: ${{ needs.pruebas.result }}
+          SEGURIDAD: ${{ needs.seguridad.result }}
+          IMAGEN: ${{ needs.imagen.result }}
+        run: test "$PRUEBAS" = success && test "$SEGURIDAD" = success && test "$IMAGEN" = success
