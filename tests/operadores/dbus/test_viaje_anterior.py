@@ -205,6 +205,37 @@ class TestFeedDelMapa(unittest.TestCase):
         m.fusion.vehiculos['602'] = otro
         self.assertNotIn(B, m.previsiones_siguientes(m.reloj_actual()))
 
+    def test_dos_buses_en_el_mismo_viaje(self):
+        # Visto en vivo el 1/12: el bus 740, sustituido, seguía anunciando el viaje del 829 con un GPS de hace 8 min.
+        # Un viaje solo puede aparecer una vez en GTFS-RT: manda el GPS más reciente, también para heredar.
+        m, _ = self.motor(300)
+        viejo = dict(m.fusion.vehiculos['601'], vehiculo_id='740', gps=m.fusion.vehiculos['601']['gps']
+                     - timedelta(minutes=6), lat=m.gtfs.recorrido('IDA').punto_en(0)[0],
+                     lon=m.gtfs.recorrido('IDA').punto_en(0)[1])
+        m.fusion.vehiculos['740'] = viejo
+        entidades = m.feed_previsiones()[1]
+        a = [e['trip_update'] for e in entidades if e['trip_update']['trip']['trip_id'] == A]
+        self.assertEqual(len(a), 1)
+        self.assertEqual(a[0]['vehicle']['id'], '601')
+        self.assertAlmostEqual(m.previsiones_siguientes(m.reloj_actual())[B]['retraso_s'], 240, delta=15)
+        self.assertEqual(m.feed_cobertura['fuera_del_feed'], {'otro bus más reciente en el mismo viaje': 1})
+        self.assertEqual(m.feed_cobertura['cobertura'], 1.0)
+
+    def test_estado_del_feed(self):
+        m, _ = self.motor(300)
+        m.modo, m.feed_cobertura, m.feed_validado = 'vivo', None, (None, None)
+        e = m.estado_feed()
+        self.assertTrue(e['validacion']['ok'], e['validacion'])
+        self.assertEqual((e['buses_en_ruta'], e['viajes_con_bus'], e['viajes_sin_salir'], e['cobertura']),
+                         (1, 1, 1, 1.0))
+        self.assertEqual(e['validacion']['viajes'], 2)
+        # Un bus cuyo viaje no está en el GTFS cuenta como en ruta pero fuera del feed
+        m.fusion.vehiculos['999'] = dict(m.fusion.vehiculos['601'], viaje_id='desconocido', vehiculo_id='999')
+        m.feed_cache = (0.0, None)
+        e = m.estado_feed()
+        self.assertEqual(e['cobertura'], 0.5)
+        self.assertEqual(e['fuera_del_feed'], {'viaje que no está en el GTFS': 1})
+
     def test_el_feed_es_gtfs_rt_valido(self):
         from google.transit import gtfs_realtime_pb2
         from plataforma.tiempo_real.gtfs_rt_salida import feed_trip_updates

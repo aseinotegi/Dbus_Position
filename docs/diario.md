@@ -4,6 +4,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 1/12/2026 (martes, tarde) · v0.15.0 · Calidad y vigilancia del feed
+
+**Despliegue de v0.14.0** (15:15): copia verificada de las 13:40 e imagen anterior guardada como
+`transporte-reversion:v0.13.1`. El feed en vivo pasó de ~86 a 169 viajes, 79 de ellos aún sin salir. Análisis
+diario relanzado para calibrar ya el margen de «viaje siguiente».
+
+**Hecho**
+- Validador del feed tal como se publica y `/gtfs-rt/estado.json` con cobertura y validación.
+- El vigilante avisa si el feed se cae, se para, no cumple GTFS-RT o pierde cobertura.
+
+**Encontrado al estrenarlo**: en el feed real, el viaje 18070018000115300101 salía dos veces: el bus 740 (GPS
+de hace 8 min, parado en cabecera) seguía anunciándolo después de que lo hiciera el 829. Prueba de regresión que
+fallaba antes del arreglo; ahora manda el GPS más reciente.
+
+**Siguiente**: evaluar el feed tal como se publica (sus horas frente al paso real) para el informe de Dbus.
+
 ## 1/12/2026 (martes, tarde) · v0.14.0 · Viajes que aún no han salido
 
 **Industrialización** (PR #1 y #4): CI obligatoria, `main` protegida, usuarios de base de datos por servicio,

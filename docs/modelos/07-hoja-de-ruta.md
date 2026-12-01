@@ -41,6 +41,14 @@ antelación, situación y línea). Codificado sin dependencias en `plataforma/ti
 validado con la librería oficial `gtfs-realtime-bindings`. Si Dbus lo adopta, sus canales —y Google Maps a través de
 ellos— mostrarían nuestras horas.
 
+Desde v0.14.0 el feed incluye también los viajes que aún no han salido, con el retraso heredado del viaje
+anterior del mismo coche y sin vehículo (todavía no lo hace ninguno).
+
+**Calidad (v0.15.0).** `/gtfs-rt/estado.json` dice cuántos buses en ruta publica el feed (cobertura), por qué faltan
+los demás (sobre todo viajes cuyo horario no encaja con su trazado) y el resultado de validar los bytes publicados
+con las reglas del validador de MobilityData. El vigilante avisa al móvil si el feed se cae, se para, no cumple
+GTFS-RT o pierde cobertura. Un viaje solo aparece una vez: si dos buses anuncian el mismo, manda el GPS más reciente.
+
 ## Más allá de Dbus: red multimodal y planificador (congelado)
 
 El siguiente gran paso de producto: **origen → destino con transbordos y horas reales**.

@@ -35,6 +35,7 @@ margen «4–7 min» que se cumple el 79 %, **feed GTFS-RT publicado** y validad
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.15.0 | 1/12/2026 | Feed validado y vigilado: cobertura, reglas GTFS-RT y avisos al móvil |
 | v0.14.0 | 1/12/2026 | **Viajes sin salir con el retraso del viaje anterior** (1:35 frente a 1:52 del horario) |
 | v0.13.1 | 1/12/2026 | Industrialización: CI obligatoria, permisos por servicio, capturas protegidas |
 | v0.13.0 | 1/12/2026 | **Feed GTFS-RT con nuestras previsiones** (con incertidumbre) · plan reorganizado |
@@ -67,7 +68,7 @@ gantt
 
     section Publicación
     Feed GTFS-RT con nuestras previsiones        :done, f0, 2026-12-01, 2026-12-02
-    Calidad del feed (cobertura, validador, vigilancia) :f1, 2026-12-02, 2026-12-12
+    Calidad del feed (cobertura, validador, vigilancia) :done, f1, 2026-12-01, 2026-12-02
     API de llegadas por parada                   :f2, 2026-12-09, 2026-12-23
     Piloto del feed con Dbus (terceros)          :crit, f3, 2027-02-01, 2027-04-30
     Nuestras horas en Google Maps vía Dbus (terceros) :crit, f4, 2027-04-01, 2027-06-30
