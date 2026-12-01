@@ -22,6 +22,7 @@ plataforma/                    lo común a todos
   api/                         API FastAPI multimodal
   vigilancia/                  panel de estado (/panel), alertas y avisos al móvil
   red_multimodal/              todos los operadores en una red con transbordos (base del planificador)
+  planificador/                viajes origen → destino con transbordos (RAPTOR)
   red_de_transporte/           GTFS estático genérico (horarios, recorridos, paradas)
   comun/                       configuración, geometría, informes
   despliegue/                  compose de la plataforma, base de los recolectores, copias, scripts de Docker
@@ -30,7 +31,7 @@ docs/                          modelos/ (la biblia de los modelos), arquitectura
 docker-compose.yml             solo incluye plataforma/ y cada operadores/<operador>/despliegue/compose.yml
 ```
 
-Órdenes: `python -m plataforma <recopilar|cobertura|preparar-bd|migrar|vigilar|red-multimodal>` y
+Órdenes: `python -m plataforma <recopilar|cobertura|preparar-bd|migrar|vigilar|red-multimodal|planificar>` y
 `python -m operadores.dbus <mapa|capturar|analizar|inventario|historico>`.
 
 ## Arranque

@@ -1,0 +1,100 @@
+"""RAPTOR sobre una red sintética pequeña con respuestas conocidas.
+
+    A ──bus 1── B ──bus 1── C          (bus 1: A 08:00, B 08:10, C 08:20; cada 30 min)
+                │ 50 m andando
+                B' ──tren── D           (tren: B' 08:15 → D 08:30; y 08:45 → 09:00)
+    A ──bus 2 (directo, lento)── D      (bus 2: A 08:05 → D 08:40)
+"""
+
+import unittest
+
+from plataforma.planificador.raptor import Planificador
+from plataforma.red_multimodal.red import calcular_transbordos
+
+H = 3600
+
+
+def red_prueba():
+    paradas = {
+        'bus:A': {'nombre': 'A', 'lat': 43.300, 'lon': -1.980, 'operador': 'bus', 'modos': ['bus']},
+        'bus:B': {'nombre': 'B', 'lat': 43.310, 'lon': -1.980, 'operador': 'bus', 'modos': ['bus']},
+        'bus:C': {'nombre': 'C', 'lat': 43.320, 'lon': -1.980, 'operador': 'bus', 'modos': ['bus']},
+        'tren:B2': {'nombre': "B'", 'lat': 43.3104, 'lon': -1.980, 'operador': 'tren', 'modos': ['tren']},
+        'tren:D': {'nombre': 'D', 'lat': 43.400, 'lon': -1.900, 'operador': 'tren', 'modos': ['tren']},
+        'bus:D': {'nombre': 'D bus', 'lat': 43.4002, 'lon': -1.9002, 'operador': 'bus', 'modos': ['bus']},
+    }
+
+    def viaje(i, salidas, sube=None):
+        return {'id': i, 'llegadas': salidas, 'salidas': salidas, 'sube': sube, 'baja': None}
+    patrones = [
+        {'id': 'bus:0', 'operador': 'bus', 'linea': '1', 'modo': 'bus', 'destino': 'C',
+         'paradas': ['bus:A', 'bus:B', 'bus:C'],
+         'viajes': [viaje('b1', [8 * H, 8 * H + 600, 8 * H + 1200]),
+                    viaje('b2', [8 * H + 1800, 8 * H + 2400, 8 * H + 3000])]},
+        {'id': 'tren:1', 'operador': 'tren', 'linea': 'C1', 'modo': 'tren', 'destino': 'D',
+         'paradas': ['tren:B2', 'tren:D'],
+         'viajes': [viaje('t1', [8 * H + 900, 8 * H + 1800]), viaje('t2', [8 * H + 2700, 9 * H])]},
+        {'id': 'bus:2', 'operador': 'bus', 'linea': '2', 'modo': 'bus', 'destino': 'D',
+         'paradas': ['bus:A', 'bus:D'], 'viajes': [viaje('d1', [8 * H + 300, 8 * H + 2400])]},
+    ]
+    red = {'fecha': '2026-12-02', 'paradas': paradas, 'patrones': patrones}
+    red['transbordos'] = calcular_transbordos(paradas)
+    return red
+
+
+class TestRaptor(unittest.TestCase):
+    def setUp(self):
+        self.red = red_prueba()
+        self.plan = Planificador(self.red)
+        self.A = (43.300, -1.980)
+        self.D = (43.400, -1.900)
+
+    def lineas(self, it):
+        return [self.plan.patrones[t.patron]['datos']['linea'] for t in it.tramos if t.tipo == 'viaje']
+
+    def test_mas_rapido_con_transbordo_y_directo(self):
+        res = self.plan.planificar(*self.A, *self.D, 7 * H + 55 * 60)
+        # Con 1 vehículo: bus 2 directo (llega 08:40). Con 2: bus 1 + andar + tren (llega 08:30)
+        self.assertEqual([self.lineas(r) for r in res], [['2'], ['1', 'C1']])
+        rapido = res[-1]
+        self.assertEqual(rapido.llegada, 8 * H + 1800 + 0)
+        andando = [t for t in rapido.tramos if t.tipo == 'pie' and t.desde == 'bus:B']
+        self.assertEqual(andando[0].hasta, 'tren:B2')           # transbordo a pie entre operadores
+
+    def test_espera_al_siguiente_viaje(self):
+        res = self.plan.planificar(*self.A, *self.D, 8 * H + 10 * 60)
+        # Ya se fueron b1 y d1: b2 (08:30) + tren t2 (08:45) llega a las 09:00
+        self.assertEqual(len(res), 1)
+        self.assertEqual(self.lineas(res[0]), ['1', 'C1'])
+        self.assertEqual(res[0].llegada, 9 * H)
+
+    def test_sin_subida_permitida(self):
+        self.red['patrones'][0]['viajes'][0]['sube'] = [False, True, True]   # b1 no admite subir en A
+        plan = Planificador(self.red)
+        res = plan.planificar(*self.A, *self.D, 7 * H + 55 * 60)
+        # Sin b1, lo mejor es el bus 2 directo (08:40); bus + tren llegaría a las 09:00: no se propone
+        self.assertEqual([self.lineas(r) for r in res], [['2']])
+        self.assertLess(res[0].llegada, 8 * H + 41 * 60)
+
+    def test_salida_ajustada_y_tiempo_total(self):
+        res = self.plan.planificar(*self.A, *self.D, 7 * H)
+        it = res[-1]
+        primero = it.tramos[1]
+        # Sale de casa justo para coger el primer bus, no a las 07:00
+        self.assertEqual(it.tramos[0].llegada, primero.salida)
+        self.assertGreater(it.salida, 7 * H + 50 * 60)
+
+    def test_opciones_y_transbordo_que_no_compensa(self):
+        res = self.plan.opciones(*self.A, *self.D, 7 * H + 55 * 60, n=3)
+        self.assertTrue(res)
+        self.assertEqual(res[0].llegada, 8 * H + 1800)
+        # El directo (llega 10 min más tarde, 0 transbordos) se mantiene como alternativa
+        self.assertIn(['2'], [self.lineas(r) for r in res])
+
+    def test_cerca_andando(self):
+        res = self.plan.planificar(43.300, -1.980, 43.3008, -1.980, 8 * H)
+        self.assertEqual(res[0].vehiculos, 0)                   # 90 m: mejor andar
+
+
+if __name__ == '__main__':
+    unittest.main()

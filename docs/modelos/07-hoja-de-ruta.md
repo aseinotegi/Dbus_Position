@@ -45,9 +45,14 @@ El siguiente gran paso de producto: **origen → destino con transbordos y horas
   transbordos a pie (13.958 entre operadores); el 99,9 % de las paradas forma una única red conectada. Los viajes
   se agrupan en patrones sin adelantamientos (lo que exige RAPTOR); los nocturnos de la víspera se incluyen; Renfe
   y Euskotren se recortan a Gipuzkoa.
-- **Algoritmo**: RAPTOR (diseñado para transporte público; calcula viajes con transbordos sobre horarios) o
-  Dijkstra dependiente del tiempo, alimentado con **horas previstas** (nuestro modelo para Dbus, tiempo real de los
-  trenes) en lugar de solo las programadas.
+- **Paso 2 hecho (1/12/2026)**: RAPTOR en `plataforma/planificador/raptor.py`
+  (`python -m plataforma planificar --desde … --hasta … --hora 08:00`). Por rondas: la ronda k da la mejor llegada
+  con k vehículos, así salen a la vez la opción más rápida y la de menos transbordos (frente de Pareto). Andando
+  hasta 800 m al principio y al final, 1 min mínimo para cambiar de vehículo en la misma parada, respeta paradas
+  solo de subida o bajada, ajusta la salida de casa al primer vehículo, descarta transbordos que ahorran menos de
+  3 min y busca alternativas en salidas posteriores. Cada consulta tarda ~0,03 s en la Raspberry.
+- **Paso 3 (siguiente)**: alimentar RAPTOR con **horas previstas** en lugar de programadas (nuestro modelo para
+  Dbus, tiempo real de Renfe y Euskotren) y, con los márgenes, la fiabilidad de cada transbordo.
 - **Modelos para los trenes**: el mismo enfoque (retraso actual, tramos entre estaciones, margen) aplicado a Renfe
   y Euskotren con su histórico.
 - **Fiabilidad del transbordo**: con los márgenes de cada tramo se puede estimar la probabilidad de no perder la
