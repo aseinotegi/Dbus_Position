@@ -1,0 +1,76 @@
+"""Paradas de todos los operadores para el mapa y lo que falta para cada línea en una parada.
+
+Trabaja sobre la red multimodal del día (``red_multimodal``): sin horas previstas da el horario; con la red que
+devuelve ``Servicio.con_previsiones`` (tiempo real aplicado) da la hora prevista y marca de dónde sale.
+No conoce a ningún operador en concreto: los agrupa por el nombre de su carpeta para darles un estilo en el mapa.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+VENTANA_S = 2 * 3600          # salidas de las próximas dos horas
+PASADAS_S = 60                # una salida de hace menos de un minuto todavía se enseña («ahora»)
+POR_LINEA = 2                 # próximas salidas por línea y destino
+MAXIMO_LINEAS = 12
+
+
+def grupo(operador):
+    """Familia de estilo en el mapa: dbus, euskotren, renfe, lurraldebus o urbano (el resto de autobuses)."""
+    if operador == 'dbus':
+        return 'dbus'
+    if operador == 'euskotren':
+        return 'euskotren'
+    if operador.startswith('renfe'):
+        return 'renfe'
+    if operador.startswith('lurraldebus'):
+        return 'lurraldebus'
+    return 'urbano'
+
+
+def lista(red):
+    """[[id, nombre, municipio, lat, lon, grupo, tipo]] compacto para dibujar todas las paradas (tipo: tren o bus)."""
+    salida = []
+    for pid, p in red['paradas'].items():
+        tipo = 'tren' if set(p.get('modos') or ()) & {'tren', 'metro', 'funicular'} else 'bus'
+        salida.append([pid, p['nombre'], p.get('municipio'), round(p['lat'], 6), round(p['lon'], 6),
+                       grupo(p['operador']), tipo])
+    return salida
+
+
+def indice(red):
+    """{parada: [(índice del patrón, posición)]} de las paradas donde se puede subir (no la última)."""
+    idx = defaultdict(list)
+    for k, pat in enumerate(red['patrones']):
+        for pos, pid in enumerate(pat['paradas'][:-1]):
+            idx[pid].append((k, pos))
+    return idx
+
+
+def salidas(red, pid, ahora_s, idx=None, ventana_s=VENTANA_S, por_linea=POR_LINEA, maximo=MAXIMO_LINEAS):
+    """Próximas salidas por línea y destino desde ``pid``, la más cercana primero.
+
+    ``ahora_s``: segundos desde la medianoche del día de servicio de ``red``. Cada línea lleva sus próximas salidas
+    (hora prevista si hay tiempo real, ``tiempo_real`` con el origen del dato, y la programada).
+    """
+    idx = indice(red) if idx is None else idx
+    grupos = defaultdict(list)
+    for k, pos in idx.get(pid, ()):
+        pat = red['patrones'][k]
+        for v in pat['viajes']:
+            t = v['salidas'][pos]
+            if not ahora_s - PASADAS_S <= t <= ahora_s + ventana_s:
+                continue
+            if v.get('sube') and not v['sube'][pos]:
+                continue
+            prog = (v.get('salidas_prog') or v['salidas'])[pos]
+            grupos[(pat['operador'], pat['linea'], pat['destino'])].append(
+                {'salida_s': t, 'programada_s': prog, 'tiempo_real': v.get('tiempo_real'), 'color': pat.get('color'),
+                 'modo': pat.get('modo')})
+    res = []
+    for (operador, linea, destino), lista_ in grupos.items():
+        lista_.sort(key=lambda x: x['salida_s'])
+        res.append({'operador': operador, 'grupo': grupo(operador), 'linea': linea, 'destino': destino,
+                    'color': lista_[0]['color'], 'modo': lista_[0]['modo'], 'pasos': lista_[:por_linea]})
+    res.sort(key=lambda g: g['pasos'][0]['salida_s'])
+    return res[:maximo]

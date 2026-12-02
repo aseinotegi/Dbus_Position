@@ -28,6 +28,8 @@ const estado = {
   favoritas: null,
   datos: null, recibido: 0, errorServidor: null,
   marcadores: new Map(), capasLinea: {}, paradasLinea: {}, capaParadas: L.layerGroup(),
+  todas: [],                                   // paradas de todos los operadores (planificador)
+  ocultos: new Set(JSON.parse(localStorage.getItem('mapa.grupos-ocultos') || '[]')),
   tab: 'buses',
   fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
   verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no',
@@ -51,6 +53,8 @@ ajustarEtiquetas();
 estado.capaCerca.addTo(mapa);
 estado.capaParadas.addTo(mapa);
 
+mapa.on('moveend', () => pintarParadas());
+$('#btn-capas').onclick = () => alternarCapas();
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
 $('#btn-norte').onclick = () => ajustarVista();
@@ -193,28 +197,120 @@ async function cargarTrazados() {
       if (visible(linea)) estado.capasLinea[linea].addTo(mapa);
     }
     pintarParadas();
-    if (!estado.yo) ajustarVista();          // con ubicación, se mantiene el encuadre de las paradas cercanas
+    // Con ubicación o con un enlace a una parada (?parada=), se respeta ese encuadre
+    if (!estado.yo && !params.get('parada')) ajustarVista();
+    await cargarTodasLasParadas();
   } catch (e) { console.warn('Sin recorridos', e); }
 }
 
-// Paradas: el símbolo de parada de autobús, una sola vez aunque pasen varias líneas. De lejos, un punto.
-const ICONO_PARADA = L.divIcon({
-  className: 'icono-parada', iconSize: [28, 28], iconAnchor: [14, 14],
-  html: '<div class="ip"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.73V19.5a1.5 1.5 0 0 1-3 0V18H8v1.5a1.5 1.5 0 0 1-3 0v-1.77A2 2 0 0 1 4 16V6a3 3 0 0 1 3-3zm-.5 3.5v5h11v-5h-11zm1.25 7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg></div>',
-});
+/* ------------------------------------------------------------------ paradas de todos los operadores */
+// Cada operador se reconoce por color y forma: autobús en círculo, tren en cuadrado. Lejos no se dibujan; a media
+// distancia, puntos en canvas (miles sin coste); de cerca, el icono, solo los que se ven (fluido en el móvil).
+// color: el fuerte (número de línea); relleno y borde: el punto a media distancia (imita el degradado del icono)
+const GRUPOS = {
+  dbus: { nombre: 'Dbus', color: '#1d6fd6', relleno: '#1d6fd6', borde: '#1fa055' },
+  lurraldebus: { nombre: 'Lurraldebus', color: '#3f8a2b', relleno: '#d9f0cf', borde: '#4c9a33' },
+  euskotren: { nombre: 'Euskotren', color: '#1747a6', relleno: '#1747a6', borde: '#ffffff' },
+  renfe: { nombre: 'Renfe', color: '#d52b1e', relleno: '#d52b1e', borde: '#ffffff' },
+  urbano: { nombre: 'Urbanos', color: '#e07b12', relleno: '#e07b12', borde: '#ffffff' },
+};
+const ZOOM_PUNTOS = 13, ZOOM_ICONOS = 15, MAX_ICONOS = 500;
+const lienzo = L.canvas({ padding: 0.3 });
+const GLIFO = {
+  bus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.73V19.5a1.5 1.5 0 0 1-3 0V18H8v1.5a1.5 1.5 0 0 1-3 0v-1.77A2 2 0 0 1 4 16V6a3 3 0 0 1 3-3zm-.5 3.5v5h11v-5h-11zm1.25 7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg>',
+  tren: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a4 4 0 0 1 4 4v9a3 3 0 0 1-2.2 2.9l1.7 2.6h-2.4L15.6 18H8.4l-1.5 2.5H4.5l1.7-2.6A3 3 0 0 1 4 15V6a4 4 0 0 1 4-4zm-1.5 4.5V11h11V6.5h-11zM8 13.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm8 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>',
+};
+const iconos = {};
+const iconoParada = (grupo, tipo) => (iconos[grupo + tipo] ||= L.divIcon({
+  className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [28, 28], iconAnchor: [14, 14],
+  html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
+}));
+
+async function cargarTodasLasParadas() {
+  try {
+    const d = await (await fetch('/api/plan/paradas')).json();
+    estado.todas = d.paradas.map(([id, nombre, municipio, lat, lon, grupo, tipo]) => ({ id, nombre, municipio, lat, lon, grupo, tipo }));
+  } catch (e) {
+    console.warn('Sin las paradas de los demás operadores', e);
+  }
+  pintarCapas();
+  pintarParadas();
+  abrirParadaDelEnlace();
+}
+
+// Dbus filtrado por líneas: sus paradas solo si son de alguna línea elegida
+function paradasDbusElegidas() {
+  if (!estado.seleccion.size) return null;
+  const s = new Set();
+  for (const l of estado.seleccion) (estado.paradasLinea[l] || []).forEach((p) => s.add('dbus:' + p.id));
+  return s;
+}
+
 function pintarParadas() {
   estado.capaParadas.clearLayers();
-  const vistas = new Set();
-  for (const [linea, paradas] of Object.entries(estado.paradasLinea)) {
-    if (!visible(linea)) continue;
-    for (const p of paradas) {
-      if (vistas.has(p.id)) continue;
-      vistas.add(p.id);
-      L.marker([p.lat, p.lon], { icon: ICONO_PARADA, pane: 'paradas', keyboard: false, title: p.nombre })
-        .on('click', (e) => abrirParada(p.id, e.target.getLatLng()))
-        .addTo(estado.capaParadas);
-    }
+  const z = mapa.getZoom();
+  if (z < ZOOM_PUNTOS || !estado.todas.length) return;
+  const zona = mapa.getBounds().pad(0.25);
+  const dbus = paradasDbusElegidas();
+  let iconosPuestos = 0;
+  for (const p of estado.todas) {
+    if (estado.ocultos.has(p.grupo) || (p.grupo === 'dbus' && dbus && !dbus.has(p.id))) continue;
+    if (!zona.contains([p.lat, p.lon])) continue;
+    const m = z >= ZOOM_ICONOS && iconosPuestos++ < MAX_ICONOS
+      ? L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), pane: 'paradas', keyboard: false, title: p.nombre })
+      : L.circleMarker([p.lat, p.lon], { renderer: lienzo, pane: 'paradas', radius: p.tipo === 'tren' ? 5.5 : 4.5,
+        color: GRUPOS[p.grupo]?.borde || '#fff', weight: 2, fillColor: GRUPOS[p.grupo]?.relleno || '#555', fillOpacity: 1 });
+    m.on('click', () => abrirParadaDe(p)).addTo(estado.capaParadas);
   }
+}
+
+function pintarCapas() {
+  const presentes = new Set(estado.todas.map((p) => p.grupo));
+  $('#capas-lista').innerHTML = Object.entries(GRUPOS).filter(([g]) => presentes.has(g)).map(([g, info]) =>
+    `<label class="capa"><input type="checkbox" value="${g}"${estado.ocultos.has(g) ? '' : ' checked'}>
+      <span class="muestra icono-parada g-${g}"><span class="ip"></span></span>${esc(info.nombre)}</label>`).join('');
+  $('#capas-lista').querySelectorAll('input').forEach((i) => i.addEventListener('change', () => {
+    i.checked ? estado.ocultos.delete(i.value) : estado.ocultos.add(i.value);
+    localStorage.setItem('mapa.grupos-ocultos', JSON.stringify([...estado.ocultos]));
+    pintarParadas();
+  }));
+}
+
+function alternarCapas(abrir) {
+  const panel = $('#panel-capas');
+  const ver = abrir ?? panel.hidden;
+  panel.hidden = !ver;
+  $('#btn-capas').setAttribute('aria-expanded', String(ver));
+}
+
+function abrirParadaDe(p) {
+  const latlng = L.latLng(p.lat, p.lon);
+  if (p.grupo === 'dbus') return abrirParada(p.id.slice(5), latlng);   // Dbus: su tarjeta, con la distancia del bus
+  return abrirParadaPlataforma(p, latlng);
+}
+
+function abrirParadaPlataforma(p, latlng) {
+  return abrirTarjeta(latlng, async () => {
+    const r = await fetch(`/api/plan/parada?id=${encodeURIComponent(p.id)}`);
+    if (!r.ok) throw new Error(r.status);
+    return htmlParadaPlataforma(await r.json(), p);
+  });
+}
+
+// Misma tarjeta sencilla que Dbus, para cualquier operador: línea, destino y lo que falta
+function htmlParadaPlataforma(d, p) {
+  const titulo = p.tipo === 'tren' ? `Estación ${d.nombre}` : d.nombre;
+  const sub = [d.municipio, d.operador].filter(Boolean).map(esc).join(' · ');
+  const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`;
+  if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">No hay salidas en las próximas 2 horas.</div></div>`;
+  const filas = d.lineas.map((l) => {
+    const x = l.pasos[0];
+    const falta = x.minutos < 1 ? 'ahora' : `${x.minutos} min`;
+    return `<li style="--c:${l.color || GRUPOS[l.grupo]?.color || '#555'}"><span class="num">${esc(l.linea)}</span>
+      <span class="dest">${esc(l.destino)}</span>
+      <span class="min${x.tiempo_real ? '' : ' prog'}">${falta}</span></li>`;
+  }).join('');
+  return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
 }
 
 /* ------------------------------------------------------------------ llegadas (parada) */
@@ -238,16 +334,13 @@ function htmlParada(p, conDistancia) {
 
 // ?parada=135 abre el mapa en esa parada con lo que falta para cada línea (enlace o QR en la marquesina)
 function abrirParadaDelEnlace() {
-  const id = params.get('parada');
-  if (!id) return;
-  for (const paradas of Object.values(estado.paradasLinea)) {
-    const p = paradas.find((x) => x.id === id);
-    if (p) {
-      mapa.setView([p.lat, p.lon], 17);
-      abrirParada(p.id, L.latLng(p.lat, p.lon));
-      return;
-    }
-  }
+  const id = params.get('parada');                 // «135» (Dbus) o «renfe-cercanias:11511» (cualquier operador)
+  if (!id || estado.enlaceAbierto) return;
+  const p = estado.todas.find((x) => x.id === id || x.id === 'dbus:' + id);
+  if (!p) return;
+  estado.enlaceAbierto = true;
+  mapa.setView([p.lat, p.lon], 17);
+  abrirParadaDe(p);
 }
 
 function activarEnlacesBus(raiz) {
@@ -258,13 +351,39 @@ function activarEnlacesBus(raiz) {
   }));
 }
 
-async function abrirParada(stopId, latlng) {
-  const pop = L.popup({ className: 'popup-parada', maxWidth: 300 }).setLatLng(latlng).setContent('Cargando…').openOn(mapa);
+// Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
+const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
+async function abrirTarjeta(latlng, cargar) {
+  if (!esMovil()) {
+    const pop = L.popup({ className: 'popup-parada', maxWidth: 320 }).setLatLng(latlng).setContent('Cargando…').openOn(mapa);
+    try {
+      pop.setContent(`<div class="popup-parada">${await cargar()}</div>`);
+      activarEnlacesBus(pop.getElement());
+    } catch { pop.setContent('No se pudo cargar la parada.'); }
+    return;
+  }
+  const hoja = $('#hoja-parada'), cuerpo = $('#hoja-parada-cuerpo');
+  cuerpo.innerHTML = '<p class="sin-pasos">Cargando…</p>';
+  hoja.hidden = false;
+  alternarCapas(false);
+  // La parada queda visible por encima de la hoja
+  mapa.setView(latlng, Math.max(mapa.getZoom(), 16), { animate: false });
+  mapa.panBy([0, Math.round(hoja.offsetHeight / 2)], { animate: false });
   try {
+    cuerpo.innerHTML = await cargar();
+    activarEnlacesBus(cuerpo);
+  } catch { cuerpo.innerHTML = '<p class="sin-pasos">No se pudo cargar la parada.</p>'; }
+}
+function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
+$('#hoja-parada-cerrar').onclick = cerrarTarjeta;
+mapa.on('click', cerrarTarjeta);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarTarjeta(); alternarCapas(false); } });
+
+function abrirParada(stopId, latlng) {
+  return abrirTarjeta(latlng, async () => {
     const p = await (await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`)).json();
-    pop.setContent(`<div class="popup-parada">${htmlParada(p, false)}</div>`);
-    activarEnlacesBus(pop.getElement());
-  } catch { pop.setContent('No se pudo cargar la parada.'); }
+    return htmlParada(p, false);
+  });
 }
 
 function enfocarBus(id) {
@@ -703,7 +822,7 @@ document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventList
   await refrescar();
   cargarFavoritas();
   pintarChips();
-  cargarTrazados().then(abrirParadaDelEnlace);
+  cargarTrazados();
   setInterval(refrescar, REFRESCO_MS);
   setInterval(actualizarEdades, 1000);
   if (params.get('tab') === 'cerca') { cambiarTab('cerca'); alternarHoja(true); }

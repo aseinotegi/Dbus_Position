@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.20.0] · 2/12/2026 · Mapa con las paradas de todos los operadores
+- **Nuevo enfoque**: una sola plataforma de transporte de Gipuzkoa, pensada para el móvil (ver el plan maestro).
+- **API del planificador**: `/api/v1/paradas` (las 2.547 paradas de hoy, 50 KB comprimidas) y `/api/v1/parada?id=`
+  (lo que falta para cada línea en una parada de cualquier operador, con hora prevista si hay tiempo real).
+- **Mapa**: paradas de Dbus (verde y azul), Lurraldebus (verde y blanco), Euskotren (azul), Renfe (rojo) y urbanos
+  (naranja); autobús en círculo, tren en cuadrado. Puntos en canvas a media distancia e iconos solo en pantalla de
+  cerca, para ir fluido en el móvil. Botón de capas para ocultar operadores.
+- **Tarjeta de parada en el móvil** como hoja que sube desde abajo (no tapa los controles); en escritorio, ventana.
+- El enlace `?parada=` acepta cualquier operador (`?parada=renfe-cercanias:11511`) y ya no lo pisa el encuadre inicial.
+
 ## [0.19.0] · 1/12/2026 · Bus parado en cabecera con la salida habitual de su línea
 - Con el bus ya esperando en su cabecera, la previsión no solo impide que salga antes de su hora: tampoco antes de
   lo que esa línea suele salir tarde en esa cabecera (la `base` aprendida en v0.18.0). Mapa, feed y evaluación
