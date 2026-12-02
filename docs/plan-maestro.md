@@ -39,18 +39,19 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 | --- | --- | --- |
 | **Preferencias al entrar** ✅ v0.24.0 | Una pregunta: «¿Qué sueles coger?» (uno o varios operadores); se cambia con un toque en la fila de arriba. Junto con el clustering, el mapa ya no satura | Probar con gente: ¿se entiende sin explicación? |
 | **«¿A dónde quieres ir?»** | Quien no sabe si tren o bus dice la zona; se resaltan las paradas cercanas que le llevan allí y se dibuja el recorrido | Que con un destino se vean 1–3 paradas útiles, no todas |
-| **Recorrido de cada línea** | Al tocar una línea en la tarjeta de una parada, se dibuja su recorrido (Dbus, Lurraldebus, trenes) | Que se entienda a dónde va sin abrir otra app |
+| **Recorrido de cada línea** ✅ v0.27.0 (desde Líneas) | Al tocar una línea en la tarjeta de una parada, se dibuja su recorrido (Dbus, Lurraldebus, trenes) | Que se entienda a dónde va sin abrir otra app |
 | **Iconos de marca** | Dbus verde y azul, Lurraldebus verde y blanco, planos (sin degradado), Euskotren azul, Renfe rojo | Que se distingan a simple vista en el móvil |
 | **Posición espaciada** ✅ v0.22.0 | Autobuses en su último GPS real, sin animación; refresco cada 15 s | Que no «salten» ni engañen |
 | **Clustering** ✅ v0.24.0 | Burbujas por operador que se abren al acercarse | Ver en el móvil a varios zooms |
 | **Fondo sin comercios** ✅ v0.25.0–v0.26.0 | Estilo «color» sin la capa de negocios, con fondo propio generado cada semana desde OpenStreetMap | Que nada despiste y esté al día |
-| **Pestañas Mapa · Líneas · Cerca** | «Entrar» en un operador: sus líneas, recorrido, paradas, próximas salidas, tabla de horarios y favoritas | Que se encuentre una línea en 2–3 toques |
-| **Diseño de app de movilidad** | Azul de Gipuzkoa (#004a91), mapa a pantalla completa, hojas desde abajo, tarjetas blancas. Logo de la Diputación solo con permiso | Que parezca una app moderna y propia |
+| **Pestañas Mapa · Líneas · Cerca** ✅ v0.27.0 | «Entrar» en un operador: sus líneas, recorrido, paradas, próximas salidas, tabla de horarios y favoritas | Que se encuentre una línea en 2–3 toques |
+| **Diseño de app de movilidad** ✅ v0.27.0 | Azul de Gipuzkoa (#004a91), mapa a pantalla completa, hojas desde abajo, tarjetas blancas. Logo de la Diputación solo con permiso | Que parezca una app moderna y propia |
 
 ## Avance
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.27.0 | 2/12/2026 | **Pestañas Mapa · Líneas · Cerca**: líneas por operador, ficha con paradas y horario, favoritas; diseño en azul de Gipuzkoa |
 | v0.26.0 | 2/12/2026 | Fondo de mapa propio, generado cada semana en la Raspberry |
 | v0.25.0 | 2/12/2026 | Fondo de mapa vectorial sin comercios (OpenFreeMap, estilo color) |
 | v0.24.0 | 2/12/2026 | Burbujas por operador y «¿qué sueles coger?» al entrar; fila de operadores |

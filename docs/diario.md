@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.27.0 · Pestañas y diseño nuevo
+
+**Petición (usuario)**: que elegir Dbus (o cualquier operador) sea como «entrar en su app»: líneas, favoritas,
+próximas salidas, horario; con los colores de gipuzkoa.eus/mugikortasuna y una estética como Uber, Cabify o Volt.
+**Hecho**: pestañas Mapa · Líneas · Cerca, ficha de línea con paradas y horario, recorrido en el mapa y diseño en azul
+#004a91 con marca propia (el logo de la Diputación, solo con permiso). Hoy hay 30 líneas de Dbus, 105 de Lurraldebus,
+26 urbanas, 4 de Euskotren y 3 de Renfe; la ficha de la 28 pesa 15 KB. Revisado en un iPhone 15 simulado y en
+escritorio: el recorrido quedaba tapado por las burbujas (ahora va encima y el resto se atenúa) y la E1 de Euskotren
+tiene 8 destinos (ahora en píldoras, no en un selector partido).
+
 ## 2/12/2026 (miércoles) · v0.26.0 · Fondo propio semanal
 
 Planetiler genera el mapa de Gipuzkoa en 1 min 42 s (22 MB, 1.884 teselas) en el PC. Probado con el servidor real

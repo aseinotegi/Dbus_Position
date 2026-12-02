@@ -21,7 +21,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
-from . import paradas_mapa, vehiculos as vehiculos_mod
+from . import lineas as lineas_mod, paradas_mapa, vehiculos as vehiculos_mod
 from .raptor import Planificador
 
 REFRESCO_S = 30
@@ -209,6 +209,20 @@ class Servicio:
         if self._cache_mapa[0] != id(red):
             self._cache_mapa = (id(red), paradas_mapa.lista(red))
         return red['fecha'], self._cache_mapa[1]
+
+    def lineas(self, grupo=None):
+        """Líneas con servicio hoy (de un grupo de operadores si se pide)."""
+        red = self.red(date.today())
+        clave = (id(red), grupo)
+        if getattr(self, '_cache_lineas', (None, None))[0] != clave:
+            self._cache_lineas = (clave, lineas_mod.lista(red, grupo))
+        return red['fecha'], self._cache_lineas[1]
+
+    def linea(self, operador, linea, ahora=None):
+        """Detalle de una línea con próximas salidas previstas donde hay tiempo real; None si no existe."""
+        red, _plan, _info = self.con_previsiones(date.today())
+        ahora = ahora or datetime.now(previsto.LOCAL)
+        return lineas_mod.detalle(red, operador, linea, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)
 
     def salidas_parada(self, pid, ahora=None):
         """(parada, [salidas por línea]) con horas previstas donde hay tiempo real, o None si no existe."""

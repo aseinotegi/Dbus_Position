@@ -909,6 +909,153 @@ function cambiarTab(tab) {
 }
 document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
 
+/* ------------------------------------------------------------------ pestañas: Mapa · Líneas · Cerca */
+const ESTRELLA_LLENA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
+const vl = {
+  grupo: null, lista: [], detalle: null, sentido: 0, filtro: '',
+  favoritas: (() => { try { return JSON.parse(localStorage.getItem('plataforma.favoritas')) || []; } catch { return []; } })(),
+};
+// El recorrido elegido va por encima de los marcadores: si no, los grupos del resto de operadores lo tapan
+mapa.createPane('lineaSel').style.zIndex = 640;
+const capaLineaSel = L.layerGroup().addTo(mapa);
+let seleccionPrevia = null;      // selección de líneas Dbus antes de «Ver en el mapa», para devolverla al quitar
+
+function abrirVista(v) {
+  document.body.dataset.vista = v;
+  document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  $('#vista-lineas').hidden = v !== 'lineas';
+  cerrarTarjeta();
+  if (v === 'cerca') { cambiarTab('cerca'); alternarHoja(true); }
+  else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
+  else if (v === 'lineas') {
+    alternarHoja(false);
+    if (!vl.grupo) cargarLineas([...(estado.visibles || ['dbus'])].find((g) => GRUPOS[g]) || 'dbus');
+  }
+}
+document.querySelectorAll('.pestana-app').forEach((b) => b.addEventListener('click', () => abrirVista(b.dataset.vista)));
+
+const colorLinea = (l) => l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
+const claveFav = (l) => `${l.operador}|${l.linea}`;
+const esFavorita = (l) => vl.favoritas.some((f) => f.clave === claveFav(l));
+function alternarFavoritaLinea(l) {
+  vl.favoritas = esFavorita(l) ? vl.favoritas.filter((f) => f.clave !== claveFav(l))
+    : [...vl.favoritas, { clave: claveFav(l), operador: l.operador, linea: l.linea, grupo: l.grupo, color: l.color,
+      destinos: l.destinos || l.sentidos?.map((s) => s.destino) || [] }];
+  localStorage.setItem('plataforma.favoritas', JSON.stringify(vl.favoritas));
+}
+
+async function cargarLineas(grupo) {
+  vl.grupo = grupo; vl.detalle = null; vl.filtro = '';
+  pintarCabezaLineas();
+  $('#vl-cuerpo').innerHTML = '<p class="vl-nota">Cargando líneas…</p>';
+  try {
+    const r = await fetch(`/api/plan/lineas?grupo=${encodeURIComponent(grupo)}`);
+    if (!r.ok) throw new Error(r.status);
+    vl.lista = (await r.json()).lineas;
+  } catch { vl.lista = []; $('#vl-cuerpo').innerHTML = '<p class="vl-nota">No se pudieron cargar las líneas.</p>'; return; }
+  pintarListaLineas();
+}
+
+function pintarCabezaLineas() {
+  $('#vl-cabeza').innerHTML = `<div class="vl-operadores" role="tablist" aria-label="Operador">${Object.entries(GRUPOS).map(([g, info]) =>
+    `<button role="tab" class="vl-op" data-grupo="${g}" aria-selected="${g === vl.grupo}">
+       <span class="muestra icono-parada g-${g}"><span class="ip"></span></span>${esc(info.nombre)}</button>`).join('')}</div>
+    <label class="vl-buscar"><span class="sr">Buscar línea</span>
+      <input id="vl-buscador" type="search" placeholder="Busca una línea o un destino" autocomplete="off" value="${esc(vl.filtro)}"></label>`;
+  $('#vl-cabeza').querySelectorAll('.vl-op').forEach((b) => b.addEventListener('click', () => cargarLineas(b.dataset.grupo)));
+  $('#vl-buscador').addEventListener('input', (e) => { vl.filtro = e.target.value; vl.detalle ? null : pintarListaLineas(); });
+}
+
+function filaLinea(l) {
+  const destinos = (l.destinos || []).slice(0, 2).join(' ↔ ');
+  const plano = (t) => (t || '').toLowerCase().replace(/[^a-z0-9ñ]/g, '');
+  const nombre = l.nombre && !plano(destinos).includes(plano(l.nombre)) ? l.nombre : '';
+  return `<li><button class="vl-linea" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}">
+      <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>
+      <span class="vl-texto"><b>${esc(destinos || l.nombre || 'Línea ' + l.linea)}</b>${nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
+      <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
+}
+
+function pintarListaLineas() {
+  const q = vl.filtro.trim().toLowerCase();
+  const coincide = (l) => !q || l.linea.toLowerCase().startsWith(q) || (l.nombre || '').toLowerCase().includes(q)
+    || (l.destinos || []).some((d) => d.toLowerCase().includes(q));
+  const favs = vl.favoritas.filter(coincide);
+  const lista = vl.lista.filter(coincide);
+  $('#vl-cuerpo').innerHTML = (favs.length ? `<h2 class="vl-titulo">Tus favoritas</h2><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
+    + `<h2 class="vl-titulo">${esc(GRUPOS[vl.grupo]?.nombre || '')} · ${lista.length} líneas</h2>`
+    + (lista.length ? `<ul class="vl-lista">${lista.map(filaLinea).join('')}</ul>` : '<p class="vl-nota">Ninguna línea coincide.</p>');
+  $('#vl-cuerpo').querySelectorAll('.vl-linea').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
+}
+
+async function abrirLinea(operador, linea) {
+  $('#vl-cuerpo').innerHTML = '<p class="vl-nota">Cargando la línea…</p>';
+  try {
+    const r = await fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`);
+    if (!r.ok) throw new Error(r.status);
+    vl.detalle = await r.json();
+    vl.sentido = 0;
+  } catch { $('#vl-cuerpo').innerHTML = '<p class="vl-nota">No se pudo cargar la línea.</p>'; return; }
+  pintarDetalle();
+  $('#vl-cuerpo').scrollTop = 0;
+}
+
+function pintarDetalle() {
+  const d = vl.detalle, s = d.sentidos[vl.sentido];
+  const fav = esFavorita(d);
+  const ahora = new Date();
+  const hhmmAhora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+  const proxima = s.horario.findIndex((h) => h >= hhmmAhora);
+  $('#vl-cuerpo').innerHTML = `
+    <button class="vl-volver" id="vl-volver">‹ Todas las líneas</button>
+    <div class="vl-ficha">
+      <span class="placa-linea grande" style="--c:${colorLinea(d)}">${esc(d.linea)}</span>
+      <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc(d.operador_nombre)}</small></div>
+      <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de' : 'Añadir a'} favoritas">${ESTRELLA_LLENA}</button>
+    </div>
+    ${d.sentidos.length > 1 ? `<div class="vl-sentidos${d.sentidos.length > 2 ? ' muchos' : ''}" role="tablist" aria-label="Sentido">${d.sentidos.map((x, i) =>
+      `<button role="tab" class="vl-sentido" data-i="${i}" aria-selected="${i === vl.sentido}">Hacia ${esc(x.destino)}</button>`).join('')}</div>` : ''}
+    <button class="boton-principal vl-mapa" id="vl-ver-mapa">Ver el recorrido en el mapa</button>
+    <h2 class="vl-titulo">Paradas</h2>
+    <ol class="vl-paradas" style="--c:${colorLinea(d)}">${s.paradas.map((p, i) => `<li>
+      <span class="vl-punto" aria-hidden="true"></span>
+      <span class="vl-parada">${esc(p.nombre)}</span>
+      <span class="vl-proximas">${i === s.paradas.length - 1 ? '<small>Final</small>' : p.proximas.length ? p.proximas.map((x, k) =>
+        `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${x.minutos < 1 ? 'ahora' : x.minutos < 60 ? `${x.minutos} min` : x.hora}</span>`).join('') : '<small>—</small>'}</span>
+    </li>`).join('')}</ol>
+    <details class="vl-horario"${s.horario.length <= 40 ? ' open' : ''}><summary>Horario de hoy desde ${esc(s.paradas[0]?.nombre || '')} · ${s.horario.length} salidas</summary>
+      <div class="vl-horas">${s.horario.map((h, i) => `<span class="${i < proxima ? 'pasada' : i === proxima ? 'siguiente' : ''}">${h}</span>`).join('')}</div></details>
+    <p class="vl-nota">En negrita, la hora prevista con tiempo real; en gris, el horario.</p>`;
+  $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
+  $('#vl-fav').onclick = () => { alternarFavoritaLinea(d); pintarDetalle(); };
+  $('#vl-ver-mapa').onclick = () => verLineaEnMapa(d, s);
+  document.querySelectorAll('.vl-sentido').forEach((b) => b.addEventListener('click', () => { vl.sentido = Number(b.dataset.i); pintarDetalle(); }));
+}
+
+function verLineaEnMapa(d, s) {
+  capaLineaSel.clearLayers();
+  const c = colorLinea(d);
+  const pane = 'lineaSel';
+  const traza = L.polyline(s.trazado, { pane, color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(capaLineaSel);
+  L.polyline(s.trazado, { pane, color: c, weight: 5, opacity: 1, interactive: false }).addTo(capaLineaSel);
+  s.paradas.forEach((p) => L.circleMarker([p.lat, p.lon], { pane, radius: 6, color: c, weight: 3, fillColor: '#fff', fillOpacity: 1 })
+    .bindTooltip(esc(p.nombre)).on('click', () => abrirParadaDe({ ...p, grupo: d.grupo, tipo: d.modo === 'bus' ? 'bus' : 'tren' })).addTo(capaLineaSel));
+  // En Dbus, además, solo los autobuses de esa línea; el resto del mapa se atenúa
+  if (d.grupo === 'dbus') { if (seleccionPrevia === null) seleccionPrevia = [...estado.seleccion]; cambiarSeleccion([d.linea]); }
+  document.body.classList.add('linea-enfocada');
+  document.body.classList.toggle('otros-vehiculos', d.grupo !== 'dbus');   // sin filtro propio: se atenúan
+  abrirVista('mapa');
+  mapa.fitBounds(traza.getBounds(), { paddingTopLeft: [30, 70], paddingBottomRight: [70, 150] });   // libre de la tarjeta y los controles
+  const aviso = $('#linea-en-mapa');
+  aviso.innerHTML = `<span class="placa-linea" style="--c:${c}">${esc(d.linea)}</span><span>Hacia ${esc(s.destino)}</span>
+    <button id="quitar-linea" aria-label="Quitar el recorrido">×</button>`;
+  aviso.hidden = false;
+  $('#quitar-linea').onclick = () => {
+    capaLineaSel.clearLayers(); aviso.hidden = true; document.body.classList.remove('linea-enfocada', 'otros-vehiculos');
+    if (seleccionPrevia !== null) { cambiarSeleccion(seleccionPrevia); seleccionPrevia = null; }
+  };
+}
+
 /* ------------------------------------------------------------------ arranque */
 (async function iniciar() {
   try { estado.rutas = await (await fetch('/api/rutas')).json(); } catch { estado.rutas = []; }
