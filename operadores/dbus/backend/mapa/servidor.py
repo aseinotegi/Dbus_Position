@@ -1190,7 +1190,8 @@ def crear_manejador(motor):
 
         def do_GET(self):
             url = urlparse(self.path)
-            if url.path in ('/api/plan/lugares', '/api/plan/planificar', '/api/plan/paradas', '/api/plan/parada'):
+            if url.path in ('/api/plan/lugares', '/api/plan/planificar', '/api/plan/paradas', '/api/plan/parada',
+                            '/api/plan/vehiculos'):
                 return self._planificador(url.path.rsplit('/', 1)[1], url.query)
             if url.path == '/api/datos':
                 linea = (parse_qs(url.query).get('linea') or [None])[0]

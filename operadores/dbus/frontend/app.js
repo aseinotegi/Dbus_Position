@@ -226,6 +226,42 @@ const iconoParada = (grupo, tipo) => (iconos[grupo + tipo] ||= L.divIcon({
   html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
 }));
 
+/* ------------------------------------------------------------------ trenes (planificador) */
+// Renfe con su GPS; Euskotren con su posición estimada (horario + retraso real), cada 30 s
+const capaTrenes = L.layerGroup().addTo(mapa);
+const REFRESCO_TRENES_MS = 30000;
+async function cargarTrenes() {
+  try {
+    const r = await fetch('/api/plan/vehiculos');
+    if (!r.ok) return;
+    estado.trenes = (await r.json()).vehiculos || [];
+    pintarTrenes();
+  } catch { /* sin planificador: no hay trenes */ }
+}
+function pintarTrenes() {
+  capaTrenes.clearLayers();
+  for (const t of estado.trenes || []) {
+    if (estado.ocultos.has(t.grupo)) continue;
+    const icono = L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
+      html: `<span>${esc(t.linea || 'Tren')}</span>` });
+    L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
+      title: `${t.linea || 'Tren'} → ${t.destino || ''}` })
+      .on('click', () => abrirTarjeta(L.latLng(t.lat, t.lon), async () => htmlTren(t)))
+      .addTo(capaTrenes);
+  }
+}
+function htmlTren(t) {
+  const r = t.retraso_s;
+  const puntualidad = r == null || !t.tiempo_real ? 'Sin dato de puntualidad'
+    : Math.abs(r) < 60 ? 'En hora' : r > 0 ? `${Math.round(r / 60)} min de retraso` : `${Math.round(-r / 60)} min adelantado`;
+  const fuente = t.fuente === 'gps' ? `Posición GPS de hace ${Math.max(1, Math.round((t.edad_s || 0) / 60))} min`
+    : 'Posición estimada con su horario y su retraso real';
+  return `<div class="parada-card"><h3><span>${esc(t.linea || 'Tren')} → ${esc(t.destino || '')}<small class="nombre">${esc(t.operador)}</small></span></h3>
+    <ul class="llegadas tren-datos"><li><span class="dest">${esc(puntualidad)}</span></li>
+    ${t.proxima ? `<li><span class="dest">Próxima estación: <b>${esc(t.proxima)}</b></span></li>` : ''}</ul>
+    <p class="sin-pasos">${esc(fuente)}</p></div>`;
+}
+
 async function cargarTodasLasParadas() {
   try {
     const d = await (await fetch('/api/plan/paradas')).json();
@@ -236,6 +272,8 @@ async function cargarTodasLasParadas() {
   pintarCapas();
   pintarParadas();
   abrirParadaDelEnlace();
+  cargarTrenes();
+  setInterval(cargarTrenes, REFRESCO_TRENES_MS);
 }
 
 // Dbus filtrado por líneas: sus paradas solo si son de alguna línea elegida
@@ -273,6 +311,7 @@ function pintarCapas() {
     i.checked ? estado.ocultos.delete(i.value) : estado.ocultos.add(i.value);
     localStorage.setItem('mapa.grupos-ocultos', JSON.stringify([...estado.ocultos]));
     pintarParadas();
+    pintarTrenes();
   }));
 }
 

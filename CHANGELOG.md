@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.23.0] · 2/12/2026 · Trenes en el mapa
+- **Renfe** con su GPS (última posición de cada tren en 10 min) y **Euskotren** con su posición estimada: horas de
+  paso previstas (horario + retraso real) e interpolación por el trazado de la vía; parado en la estación, en ella.
+- Nuevo `/api/v1/vehiculos` en el planificador (calculado en su refresco de 30 s) y capa de trenes en el mapa: placa
+  con la línea en el color del operador; al tocarla, destino, puntualidad, próxima estación y de dónde sale la posición.
+- Con datos reales del 2/12: 12 trenes de Renfe con GPS (todos cruzados con su viaje) y 13 de Euskotren estimados,
+  todos con retraso real.
+
 ## [0.22.0] · 2/12/2026 · Mapa más sencillo
 - Iconos de **Dbus** (verde y azul) y **Lurraldebus** (verde y blanco) con sus colores de marca, planos, sin degradado.
 - Tarjeta de parada **solo con previsiones**: sin distancia del bus.

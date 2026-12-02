@@ -439,6 +439,15 @@ small.dbus { color: #7a8591; }
 .hoja-parada-cerrar:focus-visible { outline: 3px solid var(--azul, #1d6fd6); }
 .hoja-parada:not([hidden]) ~ .controles-abajo { display: none; }
 
+/* Trenes en el mapa: placa con la línea, color del operador */
+.tren-mapa { background: none; border: 0; }
+.tren-mapa span { display: grid; place-items: center; min-width: 40px; height: 24px; box-sizing: border-box; padding: 0 6px;
+  border-radius: 7px; border: 2px solid #fff; color: #fff; font-weight: 800; font-size: .8rem; letter-spacing: .02em;
+  box-shadow: 0 1px 5px rgba(0,0,0,.45); cursor: pointer; }
+.tren-mapa.g-renfe span { background: #d52b1e; }
+.tren-mapa.g-euskotren span { background: #1747a6; }
+.tren-datos li { grid-template-columns: 1fr; }
+
 /* Capas: qué operadores se ven */
 .panel-capas { position: absolute; right: 72px; top: 62px; z-index: 650; margin: 0; padding: 10px 12px 6px;
   min-width: 190px; background: var(--papel); border: 1px solid var(--linea-sep); border-radius: 12px;

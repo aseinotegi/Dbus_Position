@@ -47,6 +47,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.23.0 | 2/12/2026 | **Trenes en el mapa**: Renfe con GPS y Euskotren estimado con su retraso real |
 | v0.22.0 | 2/12/2026 | Mapa más sencillo: iconos de marca planos, tarjeta solo con previsiones, planificador aparcado, posición GPS real |
 | v0.21.0 | 2/12/2026 | Cuarentena que distingue los ficheros inválidos de la fuente (revisión sin borrar) |
 | v0.20.0 | 2/12/2026 | **Plataforma unificada: mapa con las paradas de todos los operadores** y tarjeta de parada para cualquiera; móvil primero |

@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.23.0 · Trenes en el mapa
+
+Renfe con GPS y Euskotren estimado por el trazado con su retraso real. Lección: al comprobar el cruce de viajes de
+Renfe miré la red de mañana (horario nuevo, prefijo 6136J) en vez de la de hoy (6135X); con la de hoy cruzan todos.
+
 ## 2/12/2026 (miércoles) · v0.22.0 · Mapa más sencillo
 
 **Decisiones (usuario)**: solo el mapa (paradas, trenes y Dbus) con previsiones en la parada; planificador aparcado;
