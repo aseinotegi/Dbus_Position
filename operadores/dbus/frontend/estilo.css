@@ -419,9 +419,10 @@ small.dbus { color: #7a8591; }
 .icono-parada svg { width: 16px; height: 16px; }
 .icono-parada svg path { fill: #fff; }
 /* Un estilo por operador: autobús en círculo, tren en cuadrado redondeado */
-.g-dbus .ip { background: linear-gradient(135deg, #1fa055 0%, #1d6fd6 100%); }
-.g-lurraldebus .ip { background: linear-gradient(135deg, #6cbf4c 0%, #eef8e8 100%); border-color: #4c9a33; }
-.g-lurraldebus svg path { fill: #245c17; }
+/* Dbus y Lurraldebus con sus colores de marca, planos (sin difuminar): verde y azul; verde y blanco */
+.g-dbus .ip { background: linear-gradient(135deg, #3aa935 50%, #0a67b5 50%); }
+.g-lurraldebus .ip { background: #fff; border: 3px solid #3f9a2a; }
+.g-lurraldebus svg path { fill: #3f9a2a; }
 .g-euskotren .ip { background: #1747a6; }
 .g-renfe .ip { background: #d52b1e; }
 .g-urbano .ip { background: #e07b12; }

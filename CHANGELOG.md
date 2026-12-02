@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.22.0] · 2/12/2026 · Mapa más sencillo
+- Iconos de **Dbus** (verde y azul) y **Lurraldebus** (verde y blanco) con sus colores de marca, planos, sin degradado.
+- Tarjeta de parada **solo con previsiones**: sin distancia del bus.
+- **Planificador aparcado**: fuera la pestaña Planifica y la barra inferior de maqueta (Horario, Tickets…). El código
+  se conserva.
+- Autobuses en su **última posición GPS** sobre el recorrido (la estimación animada queda como opción) y refresco cada
+  15 s en lugar de 5 s.
+- Plan maestro: alcance actual e ideas de producto por probar (preferencias al entrar, destino, recorridos).
+
 ## [0.21.0] · 2/12/2026 · Cuarentena que distingue los fallos de la fuente
 - Cada captura en cuarentena guarda su **origen**: `fuente` (lo publicado no es protobuf decodificable) o
   `revisar`. Solo lo segundo pone el recolector en rojo; lo primero se conserva y sale en el resumen diario.
