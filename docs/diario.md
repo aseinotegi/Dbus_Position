@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.21.0 · Cuarentena con origen
+
+Euskotren publicó 7 ficheros inválidos (cabecera válida y ceros) entre las 00:00 y las 00:18 del 2/12; la cuarentena
+los apartó bien, pero el recolector quedó en rojo toda la noche. Ahora la cuarentena distingue los fallos de la
+fuente (se informan) de los que hay que revisar (alertan), y hay un procedimiento para darlos por revisados sin borrar.
+
 ## 2/12/2026 (miércoles) · v0.20.0 · Una sola plataforma
 
 **Decisión (usuario)**: no se puede pedir nada a los operadores; si la previsión ya está cerca de su límite, el foco

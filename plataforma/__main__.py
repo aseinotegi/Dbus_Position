@@ -9,6 +9,7 @@
   red-multimodal  Une los horarios de todos los operadores en una red con transbordos (planificador).
   planificar   Viaje de origen a destino con todos los operadores (RAPTOR).
   callejero    Calles, barrios y lugares de interés de Gipuzkoa desde OpenStreetMap.
+  buzon        Cuarentena de capturas: listar y dar por revisadas (con nota, sin borrar).
 
 Ayuda de cada orden: python -m plataforma <orden> --help
 Órdenes de un operador: python -m operadores.<operador> (p. ej. python -m operadores.dbus)
@@ -26,6 +27,7 @@ ORDENES = {
     'red-multimodal': 'plataforma.red_multimodal.orden',
     'planificar': 'plataforma.planificador.orden',
     'callejero': 'plataforma.red_multimodal.callejero',
+    'buzon': 'plataforma.ingesta.buzon',
 }
 
 

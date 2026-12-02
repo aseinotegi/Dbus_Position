@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.21.0] · 2/12/2026 · Cuarentena que distingue los fallos de la fuente
+- Cada captura en cuarentena guarda su **origen**: `fuente` (lo publicado no es protobuf decodificable) o
+  `revisar`. Solo lo segundo pone el recolector en rojo; lo primero se conserva y sale en el resumen diario.
+- Nueva orden `python -m plataforma buzon` para listar la cuarentena y dar capturas por revisadas con una nota
+  (pasan a `revisadas/`, nunca se borran).
+- Origen del cambio: Euskotren publicó 7 ficheros inválidos la noche del 1/12 y el recolector quedó en rojo.
+
 ## [0.20.0] · 2/12/2026 · Mapa con las paradas de todos los operadores
 - **Nuevo enfoque**: una sola plataforma de transporte de Gipuzkoa, pensada para el móvil (ver el plan maestro).
 - **API del planificador**: `/api/v1/paradas` (las 2.547 paradas de hoy, 50 KB comprimidas) y `/api/v1/parada?id=`
