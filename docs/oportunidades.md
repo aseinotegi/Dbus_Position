@@ -2,13 +2,12 @@
 
 Revisión continua de lo que falta, falla o podría marcar la diferencia, ordenada según el enfoque del plan
 (**motor de predicción de buses**, no otra app planificadora; ver [plan-maestro.md](plan-maestro.md)).
-**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 2/12/2026 (v0.22.0).
+**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 2/12/2026 (v0.23.0).
 
 ## Prioridad ahora
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| 1 | **Trenes en el mapa**: Renfe con su GPS y Euskotren estimado entre estaciones con su retraso real | Completa el mapa en vivo de la plataforma | Alto | Medio |
 | 1b | **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
 | 1c | **Llegadas de Lurraldebus y urbanos según horario** en el mapa (posición teórica, marcada como tal) | Sin tiempo real publicado, es lo único posible | Medio | Medio |
 | 1d | **Recorrido de una línea** al tocarla en la tarjeta de la parada | Ver a dónde va sin salir del mapa | Alto | Bajo |
@@ -55,3 +54,5 @@ los trenes de Euskotren, filtro de alertas de Renfe.
 - 1/12 (v0.16.0): parada sencilla (icono de parada, solo lo que falta) y enlace `?parada=ID`.
 - 1/12 (v0.17.0): **cada viaje con sus paradas**: recuperado el 14 % de viajes sin previsión.
 - 1/12 (v0.18.0): **espera en cabecera aprendida** por línea y cabecera; **todas las paradas** en el mapa.
+- 2/12 (v0.20.0–v0.23.0): plataforma unificada: todas las paradas, tarjeta para cualquier operador, cuarentena con
+  origen, mapa sencillo con iconos de marca y **trenes en el mapa** (Renfe GPS, Euskotren estimado).

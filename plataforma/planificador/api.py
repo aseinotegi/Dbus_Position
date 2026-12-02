@@ -188,6 +188,13 @@ def crear_app(servicio=None):
                                        'tiempo_real': bool(x['tiempo_real'])} for x in g['pasos']]}
                            for g in grupos]}
 
+    @app.get('/api/v1/vehiculos')
+    def vehiculos():
+        """Trenes en marcha: GPS (Renfe) o posición estimada con su horario y retraso real (Euskotren)."""
+        instante, lista = servicio.vehiculos
+        return {'instante_utc': instante.isoformat(timespec='seconds') if instante else None,
+                'vehiculos': [dict(v, operador=operador_texto(v['operador'])) for v in lista]}
+
     @app.get('/api/v1/planificar')
     def planificar(desde: str = Query(..., max_length=120), hasta: str = Query(..., max_length=120),
                    hora: str | None = Query(None, pattern=r'^(?:[01]?\d|2[0-3]):[0-5]\d$'),

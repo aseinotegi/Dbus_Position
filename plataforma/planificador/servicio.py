@@ -21,7 +21,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
-from . import paradas_mapa
+from . import paradas_mapa, vehiculos as vehiculos_mod
 from .raptor import Planificador
 
 REFRESCO_S = 30
@@ -47,6 +47,8 @@ class Servicio:
         self.errores = []
         self.callejero = None
         self._cache_mapa = (None, None)       # (id de la red, lista de paradas para el mapa)
+        self.vehiculos = (None, [])            # (instante UTC, trenes con GPS o posición estimada)
+        self._geometrias = (None, {})          # (fecha, trazados de los patrones en metros)
         self._cache_indice = (None, None)     # (id de la red con previsiones, índice parada -> patrones)
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.parar = threading.Event()
@@ -129,10 +131,18 @@ class Servicio:
         with psycopg.connect(self.dsn or conexion_config(), autocommit=True, connect_timeout=10,
                              options='-c default_transaction_read_only=on -c timezone=UTC -c statement_timeout=20000') as con:
             prev = previsto.recoger(con, ahora, avisar=log)
+            filas_gps = vehiculos_mod.leer_gps(con, ahora)
         red_prevista = previsto.aplicar(red, prev, ahora)
         plan = Planificador(red_prevista)
+        if self._geometrias[0] != hoy:
+            self._geometrias = (hoy, {})
+        local = ahora.astimezone(previsto.LOCAL)
+        ahora_s = local.hour * 3600 + local.minute * 60 + local.second
+        trenes = (vehiculos_mod.con_gps(red_prevista, filas_gps, ahora, ahora_s)
+                  + vehiculos_mod.estimados(red_prevista, ahora_s, self._geometrias[1]))
         with self.lock:
             self.previsto = (hoy, red_prevista, plan, ahora, red_prevista['tiempo_real'])
+            self.vehiculos = (ahora, trenes)
 
     def bucle(self):
         siguiente_revision = 0.0
