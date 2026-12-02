@@ -188,6 +188,22 @@ def crear_app(servicio=None):
                                        'tiempo_real': bool(x['tiempo_real'])} for x in g['pasos']]}
                            for g in grupos]}
 
+    @app.get('/api/v1/lineas')
+    def lineas(grupo: str | None = Query(None, pattern=r'^(dbus|lurraldebus|euskotren|renfe|urbano)$')):
+        """Líneas con servicio hoy, de todos los operadores o de un grupo."""
+        fecha, lista = servicio.lineas(grupo)
+        return {'fecha': fecha, 'lineas': [dict(l, operador_nombre=operador_texto(l['operador']),
+                                                color=color_linea(l['color'])) for l in lista]}
+
+    @app.get('/api/v1/linea')
+    def linea(operador: str = Query(..., max_length=60, pattern=r'^[\w.\-]+$'),
+              linea: str = Query(..., max_length=40, pattern=r'^[\w.\- ]+$')):
+        """Una línea: recorrido y paradas por sentido, próximas salidas y horario del día."""
+        d = servicio.linea(operador, linea)
+        if d is None:
+            raise HTTPException(404, 'Línea desconocida')
+        return dict(d, operador_nombre=operador_texto(operador), color=color_linea(d['color']))
+
     @app.get('/api/v1/vehiculos')
     def vehiculos():
         """Trenes en marcha: GPS (Renfe) o posición estimada con su horario y retraso real (Euskotren)."""

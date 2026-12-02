@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.27.0] · 2/12/2026 · Pestañas Mapa · Líneas · Cerca y diseño nuevo
+- **Barra de pestañas** abajo en el móvil (arriba en el escritorio): **Mapa**, **Líneas** y **Cerca**.
+- **Líneas**: se «entra» en un operador (Dbus, Lurraldebus, Euskotren, Renfe, urbanos) y se ven sus líneas con sus
+  destinos, un buscador, **favoritas** (en el propio móvil) y, al tocar una, su ficha: sentido, paradas en orden con las
+  **dos próximas salidas** de cada una (prevista en tiempo real donde la hay), **horario de hoy** desde la cabecera y
+  **«Ver el recorrido en el mapa»** (por encima del resto, que se atenúa; en Dbus, solo los autobuses de esa línea).
+- API nueva del planificador: `GET /api/v1/lineas?grupo=` y `GET /api/v1/linea?operador=&linea=` (404 si no existe;
+  recorrido aligerado a 400 puntos como máximo), servidas por el mapa en `/api/plan/lineas` y `/api/plan/linea`.
+- **Diseño de app de movilidad**: azul de Gipuzkoa (#004a91), cabecera con marca propia «Gipuzkoa en tiempo real»
+  (el logo de la Diputación no se usa sin su permiso), controles circulares blancos, píldoras y hojas redondeadas.
+
 ## [0.26.1] · 2/12/2026 · Corrección del fondo propio
 - La primera generación falló en la Raspberry: el temporal `.gipuzkoa.pmtiles.tmp` no acaba en `.pmtiles` y Planetiler
   deduce el formato por la extensión. Ahora `.gipuzkoa.tmp.pmtiles`, con prueba de regresión. Si falla, se reintenta
