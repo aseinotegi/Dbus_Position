@@ -7,6 +7,10 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from plataforma.ingesta import recolector
+import json
+import sys
+
+from plataforma.ingesta import buzon as buzon_mod
 from plataforma.ingesta.buzon import Buzon
 from plataforma.ingesta.salud import evaluar
 
@@ -77,6 +81,61 @@ class TestBuzon(unittest.TestCase):
             rec.reprocesar()
         self.assertEqual(rec.buzon.estado()['cuarentena'], 1)
         self.assertTrue(list((self.ruta / 'brutos').glob('*/*/*.gz')))
+
+    # Lo que publicó Euskotren a medianoche del 1/12/2026: cabecera GTFS-RT válida seguida de ceros
+    BASURA_DE_LA_FUENTE = bytes.fromhex('0a0d0a03322e30100018f1a2bdd806') + bytes(12)
+
+    def recolector(self):
+        with patch.object(recolector, 'RED', self.ruta):
+            rec = recolector.Recolector(argparse.Namespace(servicio='dbus', almacen='sqlite', sin_brutos=False))
+        self.addCleanup(rec.almacen.con.close)
+        return rec
+
+    def test_cuerpo_invalido_de_la_fuente_no_pone_la_salud_en_rojo(self):
+        rec = self.recolector()
+        rec.buzon.encolar(FEED, self.BASURA_DE_LA_FUENTE, AHORA)
+        with self.assertRaisesRegex(ValueError, 'cuarentena'):
+            rec.reprocesar()
+        estado = rec.buzon.estado()
+        self.assertEqual((estado['cuarentena'], estado['cuarentena_fuente']), (0, 1))
+        base = {'actualizado_utc': AHORA.isoformat(), 'feeds': [dict(operador='dbus', tipo='posiciones',
+                cadencia_s=20, ultimo_ok_utc=AHORA.isoformat())]}
+        self.assertTrue(evaluar(dict(base, cola=estado), AHORA)['ok'])
+        # Un protobuf válido que el lector rechaza sí exige revisión
+        rec.buzon.encolar(FEED, b'', AHORA.replace(second=5))
+        with self.assertRaises(ValueError):
+            rec.reprocesar()
+        self.assertEqual(rec.buzon.estado()['cuarentena'], 1)
+        self.assertFalse(evaluar(dict(base, cola=rec.buzon.estado()), AHORA)['ok'])
+
+    def test_cuarentena_anterior_sin_origen_se_clasifica_al_leerla(self):
+        ruta = self.buzon.encolar(dict(FEED, tipo='previsiones'), self.BASURA_DE_LA_FUENTE, AHORA)
+        self.buzon.rechazar(ruta, 'ValueError: Campo GTFS-RT inválido')
+        nota = next(self.buzon.ruta.glob('cuarentena/*/*.json'))
+        nota.write_text(json.dumps({'motivo': 'ValueError: Campo GTFS-RT inválido'}), encoding='utf-8')   # como el 1/12
+        self.assertEqual(self.buzon.estado()['cuarentena_fuente'], 1)
+
+    def test_revisar_conserva_el_original_con_su_nota(self):
+        ruta = self.buzon.encolar(FEED, b'original', AHORA)
+        self.buzon.rechazar(ruta, 'checksum')
+        en_cuarentena = next(self.buzon.ruta.glob('cuarentena/*/*.captura'))
+        with self.assertRaisesRegex(ValueError, 'nota'):
+            self.buzon.revisar(en_cuarentena, 'corto')
+        with self.assertRaisesRegex(ValueError, 'cuarentena'):
+            self.buzon.revisar(self.buzon.ruta / 'otro.captura', 'nota suficientemente larga')
+        destino = self.buzon.revisar(en_cuarentena, 'Comprobado: corrupción en disco, sin datos útiles')
+        self.assertEqual(self.buzon.leer(destino)[1], b'original')
+        nota = json.loads(destino.with_suffix('.json').read_text(encoding='utf-8'))
+        self.assertEqual((nota['motivo'], nota['revision']['nota'][:11]), ('checksum', 'Comprobado:'))
+        self.assertEqual({k: self.buzon.estado()[k] for k in ('cuarentena', 'revisadas')}, {'cuarentena': 0, 'revisadas': 1})
+
+    def test_orden_buzon(self):
+        ruta = self.buzon.encolar(FEED, self.BASURA_DE_LA_FUENTE, AHORA)
+        self.buzon.rechazar(ruta, 'Campo GTFS-RT inválido', 'fuente')
+        nombre = next(self.buzon.ruta.glob('cuarentena/*/*.captura')).name
+        with patch.object(recolector, 'RED', self.ruta),                 patch.object(sys, 'argv', ['buzon', '--revisar', nombre, '--nota', 'Fichero inválido de la fuente']):
+            self.assertEqual(buzon_mod.main(), 0)
+        self.assertEqual(Buzon(self.buzon.ruta).estado()['revisadas'], 1)
 
     def test_salud_detecta_cola_atrasada_y_cuarentena(self):
         estado = {'actualizado_utc': AHORA.isoformat(), 'feeds': [dict(operador='dbus', tipo='posiciones',

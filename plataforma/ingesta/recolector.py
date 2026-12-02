@@ -32,7 +32,7 @@ from . import gtfs_rt
 from .moveuskadi import USER_AGENT, iso
 from . import catalogo, servicios
 from .almacen_red import AlmacenRed
-from .buzon import Buzon, escribir_atomico
+from .buzon import Buzon, escribir_atomico, origen_del_fallo
 
 RED = DATOS / 'red'
 MAX_BYTES = {'gtfs': 200_000_000, 'netex': 200_000_000}
@@ -179,12 +179,13 @@ class Recolector:
         """
         with self.procesando:
             for ruta in self.buzon.pendientes(url)[:100]:
+                meta = cuerpo = None
                 try:
                     meta, cuerpo, recepcion = self.buzon.leer(ruta)
                     feed = meta['feed']
                     entidades, nuevas, hora_feed = self.procesar(feed, cuerpo, meta['sha256'], recepcion)
                 except (ValueError, KeyError, TypeError) as exc:
-                    self.buzon.rechazar(ruta, f'{type(exc).__name__}: {exc}'[:300])
+                    self.buzon.rechazar(ruta, f'{type(exc).__name__}: {exc}'[:300], origen_del_fallo(meta, cuerpo))
                     raise ValueError('Captura inválida conservada en cuarentena') from exc
                 self.almacen.consulta(feed['operador'], feed['tipo'], recepcion, 'ok', meta['http'],
                                       len(cuerpo), meta['sha256'], hora_feed, entidades, nuevas)

@@ -176,6 +176,7 @@ def revisar(con, ahora=None, carpeta_copias=COPIAS, feeds=None):
             'feeds': estado.get('feeds_total') if estado else None,
             'feeds_ok_10min': estado.get('feeds_ok_10min') if estado else None,
             'flujos': {t: _flujo(con, s, t, c, ahora) for t, c in FLUJOS.items()},
+            'cola': (estado or {}).get('cola') or {},
             'alertas_vigentes': alertas_vigentes,
             'consultas_24h': _consultas(con, s, ahora),
             'bytes': tamanos.get(s, 0)})
@@ -267,6 +268,10 @@ def resumen(revision):
         partes = [f"{miles(f['ultimas_24h'])} {t}" for t, f in s['flujos'].items() if f['ultimas_24h']]
         if partes:
             lineas.append(f"{s['nombre']}: {' · '.join(partes)} (24 h)")
+    for s in revision['servicios']:
+        n = (s.get('cola') or {}).get('cuarentena_fuente')
+        if n:
+            lineas.append(f"{s['nombre']}: {n} ficheros inválidos publicados por la fuente (conservados en cuarentena)")
     silenciosos = [s['nombre'] for s in revision['servicios']
                    if not any(f['ultimas_24h'] for f in s['flujos'].values())]
     if silenciosos:

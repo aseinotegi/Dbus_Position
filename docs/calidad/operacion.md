@@ -59,6 +59,24 @@ captura corrupta o un formato inválido pasa a `pendientes/cuarentena/` con su m
 El estado y la salud indican cola atrasada y cuarentena. Revisar y corregir el parser antes de mover
 manualmente una captura validada desde cuarentena a su carpeta original para reintentarla.
 
+Cada captura en cuarentena lleva su **origen**:
+
+- `fuente`: lo publicado ni siquiera es un protobuf decodificable (Euskotren, 1/12/2026 a medianoche: cabecera
+  válida seguida de ceros). No hay nada que corregir en el lector. Se conserva y se informa en el resumen diario
+  («N ficheros inválidos publicados por la fuente»), pero **no** pone el recolector en rojo.
+- `revisar`: todo lo demás (checksum roto, un protobuf válido que el lector no entiende…). Pone la salud en rojo
+  hasta que alguien lo revise.
+
+Revisar, dentro del contenedor del recolector afectado:
+
+```
+docker compose exec euskotren python -m plataforma buzon                     # lista cuarentena con su origen
+docker compose exec euskotren python -m plataforma buzon --revisar <captura>... --nota "qué se comprobó"
+```
+
+La captura y su nota pasan a `pendientes/revisadas/`; nunca se borran. Las capturas anteriores a guardar el origen
+se clasifican al leerlas.
+
 Garantía acotada: protege **respuestas recibidas y escritas al buzón**. No recupera lo que la fuente
 publicó mientras el equipo estaba apagado o sin conectividad. El recolector sigue necesitando conectar
 a PostgreSQL y adquirir su exclusión al arrancar; no es un sistema de ingestión completamente autónomo

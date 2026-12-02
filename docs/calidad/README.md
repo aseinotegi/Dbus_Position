@@ -49,7 +49,7 @@ malformados a producción. El chequeo del protocolo usó el lector real y los bi
 | Q01 | CI en push/PR, integración obligatoria y main protegida | Verificado el 01/12/2026: checks correctos y protección activa, también para administradores |
 | Q02 | Límites HTTP y validación GTFS-RT | Corregido, probado en CI y desplegado el 01/12/2026; muestras recientes de 25 feeds RT compatibles. Feed **publicado**: validación continua de sus bytes y vigilancia (v0.15.0); el 01/12 detectó un viaje repetido en vivo, corregido con regresión. Pendiente: pasar el validador de MobilityData |
 | Q03 | Credenciales por operador y API de lectura | Pruebas negativas en CI; desplegado y verificado: usuarios separados, lector sin INSERT/CREATE y copia sin superusuario |
-| Q04 | Recuperación de capturas recibidas | Fallo de BD/reinicio/repetición probados; desplegado, sin capturas pendientes ni cuarentena en la comprobación inicial |
+| Q04 | Recuperación de capturas recibidas | Fallo de BD/reinicio/repetición probados; desplegado, sin capturas pendientes ni cuarentena en la comprobación inicial. 02/12/2026: cuarentena con origen (`fuente`/`revisar`) y procedimiento de revisión sin borrar (v0.21.0), tras 7 ficheros inválidos publicados por Euskotren la noche del 1/12 |
 | Q05 | Copias externas de base y archivos | Pipeline preparado; **pendiente de destino externo**, confirmado por el propietario el 01/12/2026 |
 | Q06 | Límites de memoria efectivos | Pendiente en el host: habilitar soporte y verificar antes de considerar aisladas las cargas |
 | Q07 | Migraciones evolutivas y reversión | Pendiente de incorporar antes del próximo cambio de tablas; la versión 1 solo inicializa el esquema |
