@@ -41,6 +41,19 @@ const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([43.3155
 // OpenStreetMap se quedan viejos y despistan. ?fondo=claro|color|osm para comparar. Si no carga, OpenStreetMap.
 const ESTILOS = { claro: 'https://tiles.openfreemap.org/styles/positron', color: 'https://tiles.openfreemap.org/styles/liberty' };
 const CREDITO = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles · © OpenStreetMap';
+// Fondo propio: OpenStreetMap de Gipuzkoa generado cada semana en la Raspberry (mismo esquema que OpenFreeMap).
+// Si aún no existe o no se puede leer, el estilo sigue con los datos de OpenFreeMap.
+async function usarFondoPropio(estilo) {
+  const url = `${location.origin}/fondo/gipuzkoa.pmtiles`;
+  if (!window.pmtiles || !window.maplibregl || !estilo.sources?.openmaptiles) return;
+  try {
+    const r = await fetch(url, { method: 'HEAD' });
+    if (!r.ok) return;
+    maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);
+    estilo.sources.openmaptiles = { type: 'vector', url: `pmtiles://${url}`,
+      attribution: '© OpenMapTiles · © OpenStreetMap (actualizado cada semana)' };
+  } catch { /* sin fondo propio: el de OpenFreeMap */ }
+}
 const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
 (async () => {
   const fondo = params.get('fondo') || 'color';   // elegido el 2/12/2026
@@ -48,6 +61,7 @@ const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.p
   try {
     const estilo = await (await fetch(ESTILOS[fondo] || ESTILOS.color)).json();
     estilo.layers = estilo.layers.filter((c) => !String(c['source-layer'] || '').startsWith('poi'));
+    await usarFondoPropio(estilo);
     L.maplibreGL({ style: estilo, attribution: CREDITO }).addTo(mapa);
   } catch (e) {
     console.warn('Fondo vectorial no disponible; se usa OpenStreetMap', e);

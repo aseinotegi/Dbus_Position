@@ -120,6 +120,17 @@ ruta, solo con 10 o más). Como el resto, se avisa al persistir dos revisiones y
 Para revisarlo a mano: `curl http://<IP>:8002/gtfs-rt/estado.json`. La validación no sustituye al validador de
 MobilityData, que sigue pendiente (Q02).
 
+## Fondo de mapa propio
+
+El servicio `fondo-mapa` (imagen de Planetiler fijada por digest) regenera cada semana
+`${DATOS}/fondo/gipuzkoa.pmtiles` desde el extracto de Geofabrik del País Vasco, recortado a Gipuzkoa. Descarga solo
+datos públicos (Geofabrik, Natural Earth, polígonos de agua de OSM) a `${DATOS}/fondo/fuentes`; no usa la base de
+datos. Escribe a un temporal y lo sustituye de golpe; si falla, se conserva el anterior. Salud: el fichero tiene menos
+de 9 días.
+
+Regenerar a mano: `docker compose run --rm fondo-mapa ahora`. El mapa lo sirve por trozos en `/fondo/gipuzkoa.pmtiles`
+(montado de solo lectura en `dbus-mapa`); sin fichero, el frontal usa OpenFreeMap.
+
 ## Pendientes de infraestructura
 
 Los límites de memoria requieren corregir el soporte del host y comprobar `docker info` después del

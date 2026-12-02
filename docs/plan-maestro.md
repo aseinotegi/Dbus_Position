@@ -43,7 +43,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 | **Iconos de marca** | Dbus verde y azul, Lurraldebus verde y blanco, planos (sin degradado), Euskotren azul, Renfe rojo | Que se distingan a simple vista en el móvil |
 | **Posición espaciada** ✅ v0.22.0 | Autobuses en su último GPS real, sin animación; refresco cada 15 s | Que no «salten» ni engañen |
 | **Clustering** ✅ v0.24.0 | Burbujas por operador que se abren al acercarse | Ver en el móvil a varios zooms |
-| **Fondo sin comercios** ✅ v0.25.0 | OpenFreeMap «color» sin la capa de negocios; después, fondo propio semanal | Que nada despiste |
+| **Fondo sin comercios** ✅ v0.25.0–v0.26.0 | Estilo «color» sin la capa de negocios, con fondo propio generado cada semana desde OpenStreetMap | Que nada despiste y esté al día |
 | **Pestañas Mapa · Líneas · Cerca** | «Entrar» en un operador: sus líneas, recorrido, paradas, próximas salidas, tabla de horarios y favoritas | Que se encuentre una línea en 2–3 toques |
 | **Diseño de app de movilidad** | Azul de Gipuzkoa (#004a91), mapa a pantalla completa, hojas desde abajo, tarjetas blancas. Logo de la Diputación solo con permiso | Que parezca una app moderna y propia |
 
@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.26.0 | 2/12/2026 | Fondo de mapa propio, generado cada semana en la Raspberry |
 | v0.25.0 | 2/12/2026 | Fondo de mapa vectorial sin comercios (OpenFreeMap, estilo color) |
 | v0.24.0 | 2/12/2026 | Burbujas por operador y «¿qué sueles coger?» al entrar; fila de operadores |
 | v0.23.0 | 2/12/2026 | **Trenes en el mapa**: Renfe con GPS y Euskotren estimado con su retraso real |

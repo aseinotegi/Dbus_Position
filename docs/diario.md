@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.26.0 · Fondo propio semanal
+
+Planetiler genera el mapa de Gipuzkoa en 1 min 42 s (22 MB, 1.884 teselas) en el PC. Probado con el servidor real
+en un iPhone emulado: 18 lecturas de nuestro fichero y ninguna tesela de OpenFreeMap; mismo aspecto «color».
+
 ## 2/12/2026 (miércoles) · v0.25.0 · Fondo sin comercios
 
 **Problema (usuario)**: el fondo mostraba negocios y locales viejísimos. **Hecho**: fondo vectorial de OpenFreeMap sin
