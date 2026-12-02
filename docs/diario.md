@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.25.0 · Fondo sin comercios
+
+**Problema (usuario)**: el fondo mostraba negocios y locales viejísimos. **Hecho**: fondo vectorial de OpenFreeMap sin
+la capa de comercios; comparados en el iPhone simulado OpenStreetMap, «claro» (Positron) y «color» (Liberty); el
+usuario elige **color**. Siguiente: fondo propio generado cada semana desde OpenStreetMap (paso 2), pestañas Mapa ·
+Líneas · Cerca y diseño con el azul de Gipuzkoa (#004a91). El logo de la Diputación no se usa sin su permiso.
+
 ## 2/12/2026 (miércoles) · v0.24.0 · Burbujas y una pregunta
 
 **Decisión (usuario)**: clustering y una o dos preguntas sencillas para priorizar lo que se muestra, fáciles de
