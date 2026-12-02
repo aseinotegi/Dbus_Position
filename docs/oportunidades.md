@@ -2,7 +2,7 @@
 
 Revisión continua de lo que falta, falla o podría marcar la diferencia, ordenada según el enfoque del plan
 (**motor de predicción de buses**, no otra app planificadora; ver [plan-maestro.md](plan-maestro.md)).
-**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 2/12/2026 (v0.23.0).
+**Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 2/12/2026 (v0.24.0).
 
 ## Prioridad ahora
 
@@ -11,7 +11,7 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 | 1b | **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
 | 1c | **Llegadas de Lurraldebus y urbanos según horario** en el mapa (posición teórica, marcada como tal) | Sin tiempo real publicado, es lo único posible | Medio | Medio |
 | 1d | **Recorrido de una línea** al tocarla en la tarjeta de la parada | Ver a dónde va sin salir del mapa | Alto | Bajo |
-| 1e | **Preferencias al entrar** (≤ 3 preguntas) y **«¿a dónde quieres ir?»** con paradas útiles resaltadas | Menos saturación y ayuda real al que no conoce la red (ver el plan) | Alto | Medio |
+| 1e | **«¿A dónde quieres ir?»** con paradas útiles resaltadas (las preferencias al entrar ya están, v0.24.0) | Ayuda real al que no conoce la red (ver el plan) | Alto | Medio |
 | 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed | Es lo que hará Google al recibirlo | Alto | Bajo |
 | 3 | **Evaluar el feed tal cual se publica** (sus horas frente al paso real), no solo el método | Es la cifra que irá al informe y al contrato con Dbus | Alto | Bajo |
 | 4 | **Informe de resultados para Dbus** con 2–3 semanas de datos | Abre la puerta al piloto del feed | Alto | Medio |

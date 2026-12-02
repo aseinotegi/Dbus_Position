@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>Mapa · buses en tiempo real (maqueta)</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""
+        integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin=""
+        integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
@@ -38,14 +41,17 @@
       <button class="control" id="btn-ubicacion" aria-label="Mi ubicación">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/></svg>
       </button>
-      <button class="control" id="btn-capas" aria-label="Paradas por operador" aria-expanded="false" aria-controls="panel-capas">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8.5 12 14l10-5.5z" stroke="none"/><path d="m2 12.5 10 5.5 10-5.5M2 16.5 12 22l10-5.5" fill="none" stroke-width="2" stroke-linejoin="round"/></svg>
-      </button>
     </div>
-    <div class="panel-capas" id="panel-capas" role="group" aria-labelledby="capas-titulo" hidden>
-      <p class="capas-titulo" id="capas-titulo">Paradas</p>
-      <div id="capas-lista"></div>
-    </div>
+    <!-- Al entrar por primera vez: qué sueles coger (se cambia luego en la fila de arriba) -->
+    <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" hidden>
+      <div class="bienvenida-caja">
+        <h2 id="bienvenida-titulo">¿Qué sueles coger?</h2>
+        <p>Elige uno o varios. Puedes cambiarlo cuando quieras en la barra de arriba.</p>
+        <div class="opciones" id="bienvenida-opciones" role="group" aria-label="Transportes"></div>
+        <button class="boton-principal" id="bienvenida-ver" disabled>Ver el mapa</button>
+        <button class="boton-texto" id="bienvenida-todo">Ver todo</button>
+      </div>
+    </section>
     <div class="controles controles-abajo">
       <button class="control" id="btn-mas" aria-label="Acercar">+</button>
       <button class="control" id="btn-menos" aria-label="Alejar">−</button>
@@ -131,7 +137,10 @@
   <ul class="rejilla" id="rejilla"></ul>
 </section>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""
+        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""
+        integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr"></script>
 <script src="app.js"></script>
 <script src="planifica.js"></script>
 </body>

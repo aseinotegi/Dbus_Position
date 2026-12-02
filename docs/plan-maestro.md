@@ -37,16 +37,18 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Idea | Qué es | Cómo decidir |
 | --- | --- | --- |
-| **Preferencias al entrar** | Máximo 3 toques: ¿tren o bus? ¿Dbus (Donostia) o Lurraldebus (fuera)? Con eso se cargan y priorizan las paradas cercanas de lo que usa, sin saturar | Que se conteste en < 10 s y que el mapa inicial se vea más limpio |
+| **Preferencias al entrar** ✅ v0.24.0 | Una pregunta: «¿Qué sueles coger?» (uno o varios operadores); se cambia con un toque en la fila de arriba. Junto con el clustering, el mapa ya no satura | Probar con gente: ¿se entiende sin explicación? |
 | **«¿A dónde quieres ir?»** | Quien no sabe si tren o bus dice la zona; se resaltan las paradas cercanas que le llevan allí y se dibuja el recorrido | Que con un destino se vean 1–3 paradas útiles, no todas |
 | **Recorrido de cada línea** | Al tocar una línea en la tarjeta de una parada, se dibuja su recorrido (Dbus, Lurraldebus, trenes) | Que se entienda a dónde va sin abrir otra app |
 | **Iconos de marca** | Dbus verde y azul, Lurraldebus verde y blanco, planos (sin degradado), Euskotren azul, Renfe rojo | Que se distingan a simple vista en el móvil |
-| **Posición espaciada** | Autobuses en su último GPS real, sin animación; refresco cada 15 s | Que no «salten» ni engañen |
+| **Posición espaciada** ✅ v0.22.0 | Autobuses en su último GPS real, sin animación; refresco cada 15 s | Que no «salten» ni engañen |
+| **Clustering** ✅ v0.24.0 | Burbujas por operador que se abren al acercarse | Ver en el móvil a varios zooms |
 
 ## Avance
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.24.0 | 2/12/2026 | Burbujas por operador y «¿qué sueles coger?» al entrar; fila de operadores |
 | v0.23.0 | 2/12/2026 | **Trenes en el mapa**: Renfe con GPS y Euskotren estimado con su retraso real |
 | v0.22.0 | 2/12/2026 | Mapa más sencillo: iconos de marca planos, tarjeta solo con previsiones, planificador aparcado, posición GPS real |
 | v0.21.0 | 2/12/2026 | Cuarentena que distingue los ficheros inválidos de la fuente (revisión sin borrar) |
