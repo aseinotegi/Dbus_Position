@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.22.0 · Mapa más sencillo
+
+**Decisiones (usuario)**: solo el mapa (paradas, trenes y Dbus) con previsiones en la parada; planificador aparcado;
+posición de los autobuses menos «en tiempo real» y más precisa; iconos de Dbus y Lurraldebus con sus colores de
+marca, sin difuminar. Ideas por probar anotadas en el plan: preferencias al entrar (3 preguntas), «¿a dónde quieres
+ir?» y recorrido de cada línea.
+
 ## 2/12/2026 (miércoles) · v0.21.0 · Cuarentena con origen
 
 Euskotren publicó 7 ficheros inválidos (cabecera válida y ceros) entre las 00:00 y las 00:18 del 2/12; la cuarentena

@@ -67,7 +67,7 @@
         <div class="pestanas-hoja" role="tablist">
           <button role="tab" id="tab-buses" aria-selected="true" data-tab="buses">Buses</button>
           <button role="tab" id="tab-cerca" aria-selected="false" data-tab="cerca">Paradas cerca de ti</button>
-          <button role="tab" id="tab-planifica" aria-selected="false" data-tab="planifica">Planifica</button>
+          <!-- Planifica: aparcado (2/12/2026). El código sigue en planifica.js -->
         </div>
         <div id="panel-planifica" hidden>
           <form id="form-plan" class="plan-form" autocomplete="off">
@@ -114,14 +114,6 @@
     </section>
   </main>
 
-  <!-- Barra de pestañas (maqueta: solo «Mapa» funciona) -->
-  <nav class="pestanas" aria-label="Secciones">
-    <a class="pestana activa" aria-current="page"><span class="icono"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>Mapa</a>
-    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke-width="2.6"/><path d="M12 7v5h-3" fill="none" stroke-width="2.6"/></svg></span>Horario</a>
-    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="M10 22l2-7 3 3v4M9 12l1-4 4 1 2 3 3 1M10 8l-3 2v3" fill="none" stroke-width="2.2"/></svg></span>Planifica</a>
-    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke-width="2.2"/><path d="M4 10h16" stroke-width="2.2"/></svg></span>Tickets</a>
-    <a class="pestana" aria-disabled="true"><span class="icono"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="10" rx="2" fill="none" stroke-width="2.2"/><path d="M7 4h12a2 2 0 0 1 2 2v8" fill="none" stroke-width="2.2"/></svg></span>Recarga</a>
-  </nav>
 </div>
 
 <!-- Selector de líneas: hoja modal con buscador -->

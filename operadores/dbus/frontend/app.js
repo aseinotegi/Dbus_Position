@@ -6,7 +6,7 @@
 
 const HEX = { '8': '#d9480f', '9': '#1864ab', '29': '#2b8a3e' };
 const PALETA = ['#c2185b', '#6a1b9a', '#00838f', '#ef6c00', '#5d4037', '#283593', '#558b2f', '#ad1457'];
-const REFRESCO_MS = 5000;
+const REFRESCO_MS = 15000;   // el GPS de Dbus llega cada ~2 min: no hace falta preguntar más a menudo
 const REFRESCO_CERCA_MS = 20000;
 const CLAVE_FAV = 'mapa-buses.favoritas';
 const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
@@ -32,7 +32,7 @@ const estado = {
   ocultos: new Set(JSON.parse(localStorage.getItem('mapa.grupos-ocultos') || '[]')),
   tab: 'buses',
   fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
-  verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no',
+  verEstimacion: localStorage.getItem('mapa-buses.estimacion') === 'si',   // por defecto, la posición GPS real
   yo: null, yoMarker: null, capaCerca: L.layerGroup(), eligiendo: false, cerca: null, cercaTimer: null,
 };
 
@@ -209,7 +209,7 @@ async function cargarTrazados() {
 // color: el fuerte (número de línea); relleno y borde: el punto a media distancia (imita el degradado del icono)
 const GRUPOS = {
   dbus: { nombre: 'Dbus', color: '#1d6fd6', relleno: '#1d6fd6', borde: '#1fa055' },
-  lurraldebus: { nombre: 'Lurraldebus', color: '#3f8a2b', relleno: '#d9f0cf', borde: '#4c9a33' },
+  lurraldebus: { nombre: 'Lurraldebus', color: '#3f8a2b', relleno: '#ffffff', borde: '#3f9a2a' },
   euskotren: { nombre: 'Euskotren', color: '#1747a6', relleno: '#1747a6', borde: '#ffffff' },
   renfe: { nombre: 'Renfe', color: '#d52b1e', relleno: '#d52b1e', borde: '#ffffff' },
   urbano: { nombre: 'Urbanos', color: '#e07b12', relleno: '#e07b12', borde: '#ffffff' },
@@ -322,12 +322,10 @@ function htmlParada(p, conDistancia) {
   const filas = p.grupos.filter((g) => g.pasos.length).map((g) => {
     const x = g.pasos[0];
     const falta = x.minutos < 1 ? 'ahora' : `${Math.round(x.minutos)} min`;
-    // Distancia por el recorrido, solo si el bus ya viene hacia aquí
-    const lejos = x.bus?.metros != null && x.minutos >= 1 ? `<small>a ${metros(x.bus.metros)}</small>` : '';
     // Sin previsión (solo horario): mismo dato, en gris y sin explicaciones
     return `<li style="--c:${color(g.linea)}"><span class="num">${esc(g.linea)}</span>
       <span class="dest">${esc(g.destino)}</span>
-      <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}${lejos}</span></li>`;
+      <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}</span></li>`;
   }).join('');
   return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
 }
