@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.28.0 · Favoritas en el mapa y en Cerca
+
+Las favoritas salen ahora en el mapa (con los minutos) y en Cerca (parada más cercana por sentido). Probado en el
+iPhone simulado con la 28, la E1 y la BI02 desde un punto de Amara: Madrid 5 a 285 m, la estación de Euskotren a
+535 m y la parada de Lurraldebus a 280 m; tocar la E1 abre la tarjeta de la estación con su previsión.
+
 ## 2/12/2026 (miércoles) · v0.27.0 · Pestañas y diseño nuevo
 
 **Petición (usuario)**: que elegir Dbus (o cualquier operador) sea como «entrar en su app»: líneas, favoritas,

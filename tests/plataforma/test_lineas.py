@@ -79,6 +79,34 @@ class TestDetalle(unittest.TestCase):
         self.assertIsNone(ln.detalle(red(), 'dbus', '99', 8 * H))
 
 
+class TestFavoritas(unittest.TestCase):
+    def test_parada_mas_cercana_de_cada_sentido(self):
+        # Junto a la parada 2 (43.312): en la ida es la 2; a la vuelta (3→0) también, nunca la última
+        f = ln.favoritas(red(), [('dbus', '5')], 43.3121, -1.98, 8 * H)[0]
+        self.assertEqual((f['linea'], f['nombre']), ('5', 'Benta Berri'))
+        ida, vuelta = f['sentidos']
+        self.assertEqual((ida['destino'], ida['parada']['id']), ('Benta Berri', 'dbus:2'))
+        self.assertLess(ida['parada']['distancia_m'], 20)
+        self.assertEqual([x['hora'] for x in ida['proximas']], ['08:04', '08:11'])   # prevista y variante corta
+        self.assertEqual(vuelta['parada']['id'], 'dbus:2')
+
+    def test_nunca_la_ultima_parada(self):
+        f = ln.favoritas(red(), [('dbus', '5')], 43.3131, -1.98, 8 * H)[0]         # junto a la final (3)
+        self.assertEqual(f['sentidos'][0]['parada']['id'], 'dbus:2')
+
+    def test_sin_ubicacion_desde_la_cabecera_y_sin_servicio(self):
+        fs = ln.favoritas(red(), [('dbus', '10'), ('dbus', '99')], None, None, 8 * H)
+        self.assertEqual(fs[0]['sentidos'][0]['parada']['id'], 'dbus:0')
+        self.assertIsNone(fs[0]['sentidos'][0]['parada']['distancia_m'])
+        self.assertEqual(fs[1], {'operador': 'dbus', 'linea': '99', 'sin_servicio': True})
+
+    def test_como_mucho_tres_sentidos(self):
+        r = red()
+        for i, dest in enumerate(['A', 'B', 'C']):
+            r['patrones'].append(dict(r['patrones'][3], id=f'x{i}', destino=dest))
+        self.assertEqual(len(ln.favoritas(r, [('dbus', '10')], None, None, 7 * H)[0]['sentidos']), 3)
+
+
 class TestAPI(unittest.TestCase):
     def setUp(self):
         self.servicio = Mock()
@@ -93,6 +121,21 @@ class TestAPI(unittest.TestCase):
         self.servicio.linea.return_value = ln.detalle(red(), 'dbus', '5', 8 * H)
         d = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '5'}).json()
         self.assertEqual((d['operador_nombre'], len(d['sentidos'])), ('Dbus', 2))
+
+    def test_favoritas(self):
+        self.servicio.favoritas.return_value = ln.favoritas(red(), [('lurraldebus-x', 'E20')], None, None, 7 * H)
+        d = self.cliente.get('/api/v1/favoritas', params=[('l', 'lurraldebus-x:E20'), ('lat', '43.3'), ('lon', '-1.98')]).json()
+        self.servicio.favoritas.assert_called_with([('lurraldebus-x', 'E20')], 43.3, -1.98)
+        self.assertEqual((d['favoritas'][0]['operador_nombre'], d['favoritas'][0]['color']), ('Lurraldebus', '#00A650'))
+
+    def test_favoritas_limites(self):
+        self.servicio.favoritas.return_value = []
+        g = lambda params: self.cliente.get('/api/v1/favoritas', params=params).status_code  # noqa: E731
+        self.assertEqual(g([('l', 'dbus:5')] * 13), 422)                     # como mucho 12
+        self.assertEqual(g([('l', 'dbus')]), 422)                            # falta la línea
+        self.assertEqual(g([('l', 'dbus:5'), ('lat', '95'), ('lon', '0')]), 422)
+        self.assertEqual(g([('l', 'dbus:5'), ('lat', '43.3')]), 422)         # lat sin lon
+        self.assertEqual(g([('l', 'dbus:5')]), 200)
 
     def test_entradas_invalidas_y_desconocida(self):
         self.assertEqual(self.cliente.get('/api/v1/lineas', params={'grupo': 'metro'}).status_code, 422)

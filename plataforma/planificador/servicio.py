@@ -224,6 +224,12 @@ class Servicio:
         ahora = ahora or datetime.now(previsto.LOCAL)
         return lineas_mod.detalle(red, operador, linea, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)
 
+    def favoritas(self, pedidas, lat=None, lon=None, ahora=None):
+        """Parada más cercana y próximas salidas (previstas donde hay tiempo real) de cada línea favorita."""
+        red, _plan, _info = self.con_previsiones(date.today())
+        ahora = ahora or datetime.now(previsto.LOCAL)
+        return lineas_mod.favoritas(red, pedidas, lat, lon, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)
+
     def salidas_parada(self, pid, ahora=None):
         """(parada, [salidas por línea]) con horas previstas donde hay tiempo real, o None si no existe."""
         red, _plan, _info = self.con_previsiones(date.today())
