@@ -36,10 +36,25 @@ const estado = {
 };
 
 /* ------------------------------------------------------------------ mapa */
-const mapa = L.map('mapa', { zoomControl: false }).setView([43.3155, -1.975], 14);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, attribution: '© OpenStreetMap · Datos Dbus vía Moveuskadi',
-}).addTo(mapa);
+const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([43.3155, -1.975], 14);   // maxZoom: lo necesita el clustering
+// Fondo vectorial de OpenFreeMap (OpenStreetMap actualizado, sin clave) sin la capa de comercios y locales: en
+// OpenStreetMap se quedan viejos y despistan. ?fondo=claro|color|osm para comparar. Si no carga, OpenStreetMap.
+const ESTILOS = { claro: 'https://tiles.openfreemap.org/styles/positron', color: 'https://tiles.openfreemap.org/styles/liberty' };
+const CREDITO = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles · © OpenStreetMap';
+const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+(async () => {
+  const fondo = params.get('fondo') || 'color';   // elegido el 2/12/2026
+  if (fondo === 'osm' || !L.maplibreGL) return fondoOsm();
+  try {
+    const estilo = await (await fetch(ESTILOS[fondo] || ESTILOS.color)).json();
+    estilo.layers = estilo.layers.filter((c) => !String(c['source-layer'] || '').startsWith('poi'));
+    L.maplibreGL({ style: estilo, attribution: CREDITO }).addTo(mapa);
+  } catch (e) {
+    console.warn('Fondo vectorial no disponible; se usa OpenStreetMap', e);
+    fondoOsm();
+  }
+})();
+mapa.attributionControl.addAttribution('Datos: operadores vía Moveuskadi y Open Data Euskadi');
 mapa.createPane('paradas').style.zIndex = 450;   // encima de los recorridos, debajo de los buses
 const capaBuses = L.layerGroup().addTo(mapa);
 // Con el mapa alejado (toda la red), las etiquetas «hace X min» saturan: solo se muestran de cerca

@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.25.0] · 2/12/2026 · Fondo de mapa sin comercios
+- Fondo **vectorial de OpenFreeMap** (OpenStreetMap actualizado, sin clave ni límites) con el estilo «color»
+  (Liberty) y **sin la capa de comercios y locales**, que en OpenStreetMap se quedan viejos y despistan. Si no carga,
+  vuelve el de OpenStreetMap. `?fondo=claro|color|osm` para comparar.
+- Corregido: con un fondo que no declara zoom máximo, el agrupamiento en burbujas impedía arrancar la app; el mapa lo
+  declara ahora (19).
+- CARTO, que se probó primero, exige ahora clave de pago.
+
 ## [0.24.0] · 2/12/2026 · Burbujas y «¿qué sueles coger?»
 - **Clustering**: paradas, autobuses y trenes se agrupan en burbujas por operador, con su color y su cuenta; al
   acercarse se abren (paradas y autobuses desde zoom 16, trenes desde 14). Fin de la saturación a media distancia.
