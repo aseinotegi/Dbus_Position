@@ -1,40 +1,34 @@
 # Gipuzkoa en tiempo real · Plan maestro
 
-Versión del 1/12/2026, reorganizada con el nuevo enfoque (v0.13.0). Página para presentar:
+Versión del 2/12/2026: una sola plataforma de transporte (v0.20.0). Página para presentar:
 https://claude.ai/artifact/2UVFr154wFRGq5cx6taRTy
 
-## Enfoque: ser el motor de predicción, no otra app
+## Enfoque: una sola plataforma de transporte para Gipuzkoa (2/12/2026)
 
-**Decisión del 1/12/2026.** Competir con Google Maps como planificador es una batalla perdida: calles, caminos a
-pie, comercios, precios, tráfico y, sobre todo, ya está en el móvil de todo el mundo. En el mejor caso empatamos con
-su primera opción.
+**Decisión del 2/12/2026.** No podemos pedir nada a Dbus ni a los demás operadores: trabajamos con los datos
+abiertos que ya recogemos. Con ellos, la previsión de Dbus está cerca de su límite (ver docs/modelos/02, el
+diagnóstico del error en cabecera) y que Dbus adopte nuestro feed deja de ser el camino. Lo que molesta de verdad al
+usuario es que cada operador va por su lado, con su app.
 
-Donde ganamos es **la hora real de los buses**. Nuestra previsión tiene un error medio de **1:14 frente a 2:40** de la
-previsión oficial de Dbus, que acierta incluso peor que el horario. Si Google muestra «tiempo real» de Dbus, muestra
-la previsión de Dbus: no competimos contra Google, sino contra el dato que Google recibe. En los trenes (Renfe,
-Euskotren) el dato oficial ya es bueno y la carretera no les afecta: ahí aportamos poco.
+El producto es **una sola plataforma de transporte de la zona, pensada primero para el móvil**:
 
-Por eso el producto es:
+1. **Un mapa con todo el transporte**: las paradas de todos los operadores, cada uno con su estilo (Dbus verde y azul,
+   Lurraldebus verde y blanco, Euskotren azul, Renfe rojo, urbanos naranja), y los vehículos donde se puede.
+2. **Una tarjeta por parada** para cualquier operador: línea, destino y cuánto falta. Nada más.
+3. **Posición de los vehículos donde se pueda**: Dbus y Renfe con su GPS; Euskotren estimada entre estaciones con su
+   retraso real (va en hora y es fiable); Lurraldebus y los urbanos, sin tiempo real publicado, con su horario.
+4. **Las mejores horas de Dbus**: nuestra previsión acierta el doble que la oficial (1:13 frente a 2:41; 82 % frente a
+   54 % a ≤ 2 min). Se mantiene y se afina con más datos, pero no es ya el foco de inversión.
+5. **El planificador** vuelve como pieza de la plataforma (ya usa las horas previstas de todos).
 
-1. **Un feed de tiempo real estándar (GTFS-RT) con nuestras previsiones.** Si Dbus lo adopta, su app, Moveuskadi y
-   el propio Google Maps mostrarían nuestras horas. Hacemos que Google acierte en Gipuzkoa.
-2. **El mejor modelo de llegada de buses**: retraso del viaje anterior del mismo bus, tráfico en vivo con los buses
-   de delante, modelos por franja y día, y su margen de confianza.
-3. **Información para los operadores**: puntualidad, tramos lentos, agrupamientos, salidas adelantadas y propuestas
-   de ajuste del horario. Google no da nada de eso.
-4. **Para el usuario, una sola cosa que Google no hace bien**: «¿cuándo llega mi bus?» con margen, en el mapa, en la
-   parada o en una pantalla; y, como extra, «¿llego al transbordo?» con probabilidad.
-
-El **planificador queda congelado** (funciona, sirve para demos y como base de la probabilidad de transbordo), sin
-invertir más en caminos a pie, precios, portales ni comparaciones con Google.
-
-**Dónde estamos (1/12/2026)**: previsión de Dbus con 1:14 de error medio y 82 % de llegadas a ≤ 2 min (Dbus 54 %),
-margen «4–7 min» que se cumple el 79 %, **feed GTFS-RT publicado** y validado con la librería oficial de Google.
+**Dónde estamos (2/12/2026)**: mapa con las 2.547 paradas de los 5 grupos de operadores y tarjeta unificada (v0.20.0);
+Dbus con posición y previsión propias; feed GTFS-RT válido y vigilado.
 
 ## Avance
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.20.0 | 2/12/2026 | **Plataforma unificada: mapa con las paradas de todos los operadores** y tarjeta de parada para cualquiera; móvil primero |
 | v0.19.0 | 1/12/2026 | Bus parado en cabecera con la salida habitual de su línea |
 | v0.18.0 | 1/12/2026 | Espera real en cada cabecera aprendida por línea · todas las paradas en el mapa |
 | v0.17.0 | 1/12/2026 | Cada viaje con sus paradas: recuperado el 14 % de viajes que se quedaban sin previsión |

@@ -417,8 +417,38 @@ small.dbus { color: #7a8591; }
   border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); display: grid; place-items: center;
   transition: transform .15s; cursor: pointer; }
 .icono-parada svg { width: 16px; height: 16px; }
-.lejos .icono-parada .ip { transform: scale(.3); }
-.lejos .icono-parada svg { visibility: hidden; }
+.icono-parada svg path { fill: #fff; }
+/* Un estilo por operador: autobús en círculo, tren en cuadrado redondeado */
+.g-dbus .ip { background: linear-gradient(135deg, #1fa055 0%, #1d6fd6 100%); }
+.g-lurraldebus .ip { background: linear-gradient(135deg, #6cbf4c 0%, #eef8e8 100%); border-color: #4c9a33; }
+.g-lurraldebus svg path { fill: #245c17; }
+.g-euskotren .ip { background: #1747a6; }
+.g-renfe .ip { background: #d52b1e; }
+.g-urbano .ip { background: #e07b12; }
+.t-tren .ip { border-radius: 7px; }
+
+/* Hoja de la parada (móvil): sube desde abajo, encima de la lista de buses */
+.hoja-parada { position: absolute; left: 0; right: 0; bottom: 0; z-index: 700; max-height: 58%; overflow-y: auto;
+  background: var(--papel); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 18px rgba(0,0,0,.22);
+  padding: 14px 16px 16px; overscroll-behavior: contain; }
+.hoja-parada .parada-card { border: 0; padding: 0; }
+.hoja-parada .parada-card h3 { padding-right: 44px; }
+.hoja-parada-cerrar { position: absolute; top: 6px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: transparent; font-size: 1.8rem; line-height: 1; color: var(--suave); cursor: pointer; }
+.hoja-parada-cerrar:focus-visible { outline: 3px solid var(--azul, #1d6fd6); }
+.hoja-parada:not([hidden]) ~ .controles-abajo { display: none; }
+
+/* Capas: qué operadores se ven */
+.panel-capas { position: absolute; right: 72px; top: 62px; z-index: 650; margin: 0; padding: 10px 12px 6px;
+  min-width: 190px; background: var(--papel); border: 1px solid var(--linea-sep); border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+.capas-titulo { margin: 0 0 2px; font-weight: 800; font-size: .95rem; }
+.panel-capas[hidden] { display: none; }
+.capa { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .95rem; cursor: pointer; }
+.capa input { width: 20px; height: 20px; accent-color: var(--verde, #3f8a17); flex: none; }
+.capa .muestra { display: inline-grid; flex: none; }
+.capa .muestra .ip { width: 22px; height: 22px; box-shadow: none; }
+@media (max-width: 420px) { .popup-parada { min-width: 0; max-width: calc(100vw - 64px); } }
 .popup-parada { min-width: 230px; max-width: 280px; }
 .popup-parada .parada-card { border: 0; padding: 0; }
 

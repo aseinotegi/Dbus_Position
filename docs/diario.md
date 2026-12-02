@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.20.0 · Una sola plataforma
+
+**Decisión (usuario)**: no se puede pedir nada a los operadores; si la previsión ya está cerca de su límite, el foco
+pasa a unificar el transporte en una sola plataforma, móvil primero. La previsión de Dbus (el doble de acierto que
+la oficial) se mantiene como ventaja.
+
+**Hecho**: skills de diseño instaladas y revisadas (taste, web-design-guidelines, image-to-code, playwright-cli) y
+Node 26. API de paradas y salidas para todos los operadores; mapa con las 2.547 paradas por operador; hoja de parada
+en el móvil. Probado con las paradas reales en un iPhone emulado con playwright-cli: el enlace a la parada se
+encuadraba mal (carrera con el encuadre inicial) y el panel de capas se descolocaba; corregidos.
+
+**Siguiente**: trenes en el mapa (Renfe con GPS, Euskotren estimado) y agrupar los andenes de una misma estación.
+
 ## 1/12/2026 (martes, noche) · Diagnóstico del error en cabecera
 
 **Despliegue de v0.19.0** con `gh` (PR #9): CI, fusión, etiqueta y despliegue sin pasos manuales.

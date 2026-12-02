@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 
 from ..red_multimodal import paradas as paradas_mod
 from ..red_multimodal.red import hora as hhmm
@@ -145,6 +146,7 @@ def crear_app(servicio=None):
     app = FastAPI(title='Planificador multimodal de Gipuzkoa', version='1.0.0', lifespan=lifespan,
                   description='Viajes con todos los operadores; horas previstas donde hay tiempo real.')
     app.state.servicio = servicio
+    app.add_middleware(GZipMiddleware, minimum_size=1000)   # la lista de paradas pesa ~1 MB sin comprimir
 
     @app.get('/salud')
     def salud():
@@ -160,6 +162,31 @@ def crear_app(servicio=None):
     @app.get('/api/v1/lugares')
     def lugares(q: str = Query(..., min_length=2, max_length=80), n: int = Query(8, ge=1, le=20)):
         return {'lugares': servicio.lugares(q, n)}
+
+    @app.get('/api/v1/paradas')
+    def paradas():
+        """Todas las paradas de hoy para el mapa: [id, nombre, municipio, lat, lon, grupo, tipo]."""
+        fecha, lista = servicio.paradas_mapa()
+        return {'fecha': fecha, 'campos': ['id', 'nombre', 'municipio', 'lat', 'lon', 'grupo', 'tipo'],
+                'paradas': lista}
+
+    @app.get('/api/v1/parada')
+    def parada(id: str = Query(..., min_length=3, max_length=120, pattern=r'^[\w.\-]+:[\w.:\- ]+$')):
+        """Lo que falta para cada línea en una parada de cualquier operador (hora prevista si hay tiempo real)."""
+        r = servicio.salidas_parada(id)
+        if r is None:
+            raise HTTPException(404, 'Parada desconocida')
+        p, grupos, ahora_s = r
+        return {'id': id, 'nombre': p['nombre'], 'municipio': p.get('municipio'),
+                'operador': operador_texto(p['operador']), 'hora_local': hhmm(ahora_s)[:5],
+                'lineas': [{'linea': g['linea'], 'destino': g['destino'], 'operador': operador_texto(g['operador']),
+                            'grupo': g['grupo'], 'modo': MODOS.get(g['modo'], g['modo']),
+                            'color': color_linea(g['color']),
+                            'pasos': [{'minutos': max(0, round((x['salida_s'] - ahora_s) / 60)),
+                                       'hora': hhmm(x['salida_s'])[:5], 'programada': hhmm(x['programada_s'])[:5],
+                                       'retraso_s': x['salida_s'] - x['programada_s'],
+                                       'tiempo_real': bool(x['tiempo_real'])} for x in g['pasos']]}
+                           for g in grupos]}
 
     @app.get('/api/v1/planificar')
     def planificar(desde: str = Query(..., max_length=120), hasta: str = Query(..., max_length=120),

@@ -21,6 +21,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
+from . import paradas_mapa
 from .raptor import Planificador
 
 REFRESCO_S = 30
@@ -45,6 +46,8 @@ class Servicio:
         self.ultima_revision = None
         self.errores = []
         self.callejero = None
+        self._cache_mapa = (None, None)       # (id de la red, lista de paradas para el mapa)
+        self._cache_indice = (None, None)     # (id de la red con previsiones, índice parada -> patrones)
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.parar = threading.Event()
 
@@ -189,6 +192,25 @@ class Servicio:
         res += [dict(c, operadores=[]) for c in callejero_mod.buscar(self.callejero, texto, n)]
         res.sort(key=lambda x: -x['puntos'])
         return res[:n]
+
+    def paradas_mapa(self):
+        """(fecha, [[id, nombre, municipio, lat, lon, grupo, tipo]]) de todas las paradas de hoy."""
+        red = self.red(date.today())
+        if self._cache_mapa[0] != id(red):
+            self._cache_mapa = (id(red), paradas_mapa.lista(red))
+        return red['fecha'], self._cache_mapa[1]
+
+    def salidas_parada(self, pid, ahora=None):
+        """(parada, [salidas por línea]) con horas previstas donde hay tiempo real, o None si no existe."""
+        red, _plan, _info = self.con_previsiones(date.today())
+        p = red['paradas'].get(pid)
+        if p is None:
+            return None
+        if self._cache_indice[0] != id(red):
+            self._cache_indice = (id(red), paradas_mapa.indice(red))
+        ahora = ahora or datetime.now(previsto.LOCAL)
+        ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
+        return p, paradas_mapa.salidas(red, pid, ahora_s, self._cache_indice[1]), ahora_s
 
     def estado(self):
         with self.lock:

@@ -38,6 +38,13 @@
       <button class="control" id="btn-ubicacion" aria-label="Mi ubicación">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/></svg>
       </button>
+      <button class="control" id="btn-capas" aria-label="Paradas por operador" aria-expanded="false" aria-controls="panel-capas">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8.5 12 14l10-5.5z" stroke="none"/><path d="m2 12.5 10 5.5 10-5.5M2 16.5 12 22l10-5.5" fill="none" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="panel-capas" id="panel-capas" role="group" aria-labelledby="capas-titulo" hidden>
+      <p class="capas-titulo" id="capas-titulo">Paradas</p>
+      <div id="capas-lista"></div>
     </div>
     <div class="controles controles-abajo">
       <button class="control" id="btn-mas" aria-label="Acercar">+</button>
@@ -45,6 +52,12 @@
     </div>
 
     <!-- Hoja de buses plegable -->
+    <!-- Móvil: la parada tocada sube desde abajo (en pantallas anchas, ventana sobre el mapa) -->
+    <section class="hoja-parada" id="hoja-parada" hidden aria-live="polite" aria-label="Parada">
+      <button class="hoja-parada-cerrar" id="hoja-parada-cerrar" aria-label="Cerrar">×</button>
+      <div id="hoja-parada-cuerpo"></div>
+    </section>
+
     <section class="hoja-buses" id="hoja-buses" data-abierta="false">
       <button class="hoja-asa" id="hoja-asa" aria-expanded="false" aria-controls="hoja-cuerpo">
         <span class="agarre" aria-hidden="true"></span>
