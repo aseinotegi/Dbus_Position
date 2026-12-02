@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.24.0] · 2/12/2026 · Burbujas y «¿qué sueles coger?»
+- **Clustering**: paradas, autobuses y trenes se agrupan en burbujas por operador, con su color y su cuenta; al
+  acercarse se abren (paradas y autobuses desde zoom 16, trenes desde 14). Fin de la saturación a media distancia.
+- **Una pregunta al entrar** («¿Qué sueles coger?»: Dbus, Lurraldebus, Euskotren, Renfe, Urbanos; varios a la vez o
+  «Ver todo»). Se recuerda en el navegador y encuadra el mapa en lo elegido.
+- **Fila de operadores arriba**: un toque para ver u ocultar cada uno; con Dbus activo, «Líneas Dbus» abre su selector.
+  Sustituye al panel de capas y a la fila de líneas.
+- Menos ruido: recorridos solo de las líneas elegidas, sin etiquetas «hace X min» ni estelas punteadas.
+- Leaflet y Leaflet.markercluster con su hash de integridad (SRI).
+
 ## [0.23.0] · 2/12/2026 · Trenes en el mapa
 - **Renfe** con su GPS (última posición de cada tren en 10 min) y **Euskotren** con su posición estimada: horas de
   paso previstas (horario + retraso real) e interpolación por el trazado de la vía; parado en la estación, en ella.

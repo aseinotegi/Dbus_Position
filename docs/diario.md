@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 2/12/2026 (miércoles) · v0.24.0 · Burbujas y una pregunta
+
+**Decisión (usuario)**: clustering y una o dos preguntas sencillas para priorizar lo que se muestra, fáciles de
+cambiar después. Se pregunta por el **transporte** (la gente suele saber si coge bus, topo o tren); el destino queda
+para más adelante.
+
+**Hecho**: burbujas por operador, pregunta «¿Qué sueles coger?», fila de operadores arriba, recorridos solo de las
+líneas elegidas y fuera etiquetas y estelas. Probado en un iPhone emulado con los datos reales de producción (frontal
+local con las API reenviadas por túnel): a zoom 15 el mapa pasa de saturado a limpio.
+
 ## 2/12/2026 (miércoles) · v0.23.0 · Trenes en el mapa
 
 Renfe con GPS y Euskotren estimado por el trazado con su retraso real. Lección: al comprobar el cruce de viajes de

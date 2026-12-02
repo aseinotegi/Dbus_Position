@@ -308,6 +308,8 @@ small.dbus { color: #7a8591; }
 .leaflet-tooltip.hace::before { display: none; }
 .leaflet-tooltip.hace.antiguo { color: var(--error); }
 #mapa.lejos .leaflet-tooltip.hace { display: none; }
+/* Sin etiquetas permanentes «hace X min»: la edad del dato está al tocar el autobús (mapa limpio) */
+.leaflet-tooltip.hace { display: none; }
 /* el avance del bus lo anima el navegador a lo largo del recorrido (app.js); el giro se suaviza aquí */
 
 /* lista: «hace x min» discreto */
@@ -448,16 +450,48 @@ small.dbus { color: #7a8591; }
 .tren-mapa.g-euskotren span { background: #1747a6; }
 .tren-datos li { grid-template-columns: 1fr; }
 
-/* Capas: qué operadores se ven */
-.panel-capas { position: absolute; right: 72px; top: 62px; z-index: 650; margin: 0; padding: 10px 12px 6px;
-  min-width: 190px; background: var(--papel); border: 1px solid var(--linea-sep); border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0,0,0,.18); }
-.capas-titulo { margin: 0 0 2px; font-weight: 800; font-size: .95rem; }
-.panel-capas[hidden] { display: none; }
-.capa { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .95rem; cursor: pointer; }
-.capa input { width: 20px; height: 20px; accent-color: var(--verde, #3f8a17); flex: none; }
-.capa .muestra { display: inline-grid; flex: none; }
-.capa .muestra .ip { width: 22px; height: 22px; box-shadow: none; }
+/* Burbujas (clustering): una por operador, con su color; al acercarse se abren */
+.cluster { background: none; border: 0; }
+.cluster span { display: grid; place-items: center; align-content: center; width: 44px; height: 44px; box-sizing: border-box;
+  border-radius: 50%; border: 3px solid #fff; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); line-height: 1; }
+.cluster b { font-size: .95rem; font-weight: 800; }
+.cluster small { font-size: .58rem; font-weight: 700; margin-top: 1px; }
+.cluster.g-dbus span { background: linear-gradient(135deg, #3aa935 50%, #0a67b5 50%); }
+.cluster.g-lurraldebus span { background: #fff; color: #2f7d1f; border-color: #3f9a2a; }
+.cluster.g-euskotren span { background: #1747a6; }
+.cluster.g-renfe span { background: #d52b1e; }
+.cluster.g-urbano span { background: #e07b12; }
+.cluster.buses span { border-radius: 14px; }
+
+/* Fila de operadores (arriba): un toque para ver u ocultar cada uno */
+.chip.operador { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 6px; font-weight: 700; }
+.chip.operador[aria-pressed="false"] { opacity: .55; background: #f1f1f1; }
+.chip .muestra { display: inline-grid; flex: none; }
+.chip .muestra .ip { width: 22px; height: 22px; box-shadow: none; }
+
+/* Bienvenida: una pregunta, toques grandes */
+.bienvenida { position: absolute; inset: 0; z-index: 900; background: rgba(20, 24, 28, .45); display: flex;
+  align-items: flex-end; justify-content: center; }
+.bienvenida[hidden] { display: none; }
+.bienvenida-caja { width: 100%; max-width: 480px; background: var(--papel); border-radius: 22px 22px 0 0;
+  padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.25); }
+.bienvenida h2 { margin: 0 0 4px; font-size: 1.35rem; }
+.bienvenida p { margin: 0 0 14px; color: var(--suave); font-size: .92rem; }
+.opciones { display: grid; gap: 8px; margin-bottom: 14px; }
+.opcion { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 14px;
+  border: 2px solid var(--linea-sep); background: #fff; text-align: left; cursor: pointer; font: inherit; color: var(--tinta); }
+.opcion[aria-pressed="true"] { border-color: #2b7a14; background: #f1f9ec; box-shadow: inset 0 0 0 1px #2b7a14; }
+.opcion .muestra .ip { width: 32px; height: 32px; }
+.opcion .texto { display: flex; flex-direction: column; }
+.opcion small { color: var(--suave); font-size: .8rem; }
+.opcion:focus-visible, .boton-principal:focus-visible, .boton-texto:focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
+.boton-principal { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: #2b7a14; color: #fff;
+  font: inherit; font-weight: 800; font-size: 1.05rem; cursor: pointer; }
+.boton-principal:disabled { background: #b9c4b3; cursor: not-allowed; }
+.boton-texto { width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: none; color: #2b7a14;
+  font: inherit; font-weight: 700; cursor: pointer; }
+@media (min-width: 900px) { .bienvenida { align-items: center; } .bienvenida-caja { border-radius: 22px; } }
+
 @media (max-width: 420px) { .popup-parada { min-width: 0; max-width: calc(100vw - 64px); } }
 .popup-parada { min-width: 230px; max-width: 280px; }
 .popup-parada .parada-card { border: 0; padding: 0; }

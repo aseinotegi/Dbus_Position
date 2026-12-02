@@ -27,9 +27,8 @@ const estado = {
   seleccion: new Set((params.get('lineas') || '').split(',').filter(Boolean)), // vacía = todas con GPS
   favoritas: null,
   datos: null, recibido: 0, errorServidor: null,
-  marcadores: new Map(), capasLinea: {}, paradasLinea: {}, capaParadas: L.layerGroup(),
+  marcadores: new Map(), capasLinea: {}, paradasLinea: {},
   todas: [],                                   // paradas de todos los operadores (planificador)
-  ocultos: new Set(JSON.parse(localStorage.getItem('mapa.grupos-ocultos') || '[]')),
   tab: 'buses',
   fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
   verEstimacion: localStorage.getItem('mapa-buses.estimacion') === 'si',   // por defecto, la posición GPS real
@@ -51,10 +50,7 @@ const ajustarEtiquetas = () => document.getElementById('mapa').classList.toggle(
 mapa.on('zoomend', ajustarEtiquetas);
 ajustarEtiquetas();
 estado.capaCerca.addTo(mapa);
-estado.capaParadas.addTo(mapa);
 
-mapa.on('moveend', () => pintarParadas());
-$('#btn-capas').onclick = () => alternarCapas();
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
 $('#btn-norte').onclick = () => ajustarVista();
@@ -73,7 +69,9 @@ const metros = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m
 
 /* ------------------------------------------------------------------ selección de líneas */
 const lineasGps = () => estado.datos?.lineas || estado.rutas.filter((r) => r.gps).map((r) => r.linea);
-const visible = (l) => (estado.seleccion.size ? estado.seleccion.has(l) : lineasGps().includes(l));
+const visible = (l) => verGrupo('dbus') && (estado.seleccion.size ? estado.seleccion.has(l) : lineasGps().includes(l));
+// El recorrido se dibuja solo de las líneas elegidas: con todas a la vez el mapa se satura
+const rutaVisible = (l) => estado.seleccion.size > 0 && visible(l);
 const lineasActivas = () => (estado.seleccion.size ? [...estado.seleccion] : lineasGps());
 
 function cambiarSeleccion(nueva) {
@@ -82,7 +80,7 @@ function cambiarSeleccion(nueva) {
   if (estado.seleccion.size) url.searchParams.set('lineas', [...estado.seleccion].join(','));
   else url.searchParams.delete('lineas');
   history.replaceState(null, '', url);
-  for (const [l, capa] of Object.entries(estado.capasLinea)) (visible(l) ? capa.addTo(mapa) : capa.remove());
+  for (const [l, capa] of Object.entries(estado.capasLinea)) (rutaVisible(l) ? capa.addTo(mapa) : capa.remove());
   pintarParadas();
   pintarChips();
   pintar();
@@ -106,23 +104,18 @@ function alternarFavorita(l) {
   pintarRejilla();
 }
 
+// La fila de arriba cambia de operador con un toque; con Dbus activo, «Líneas» abre su selector
 function pintarChips() {
-  if (!estado.favoritas) return;
-  const cuenta = {};
-  (estado.datos?.vehiculos || []).forEach((v) => { cuenta[v.linea] = (cuenta[v.linea] || 0) + 1; });
-  const extra = [...estado.seleccion].filter((l) => !estado.favoritas.includes(l));
-  const gps = new Set(lineasGps());
   const cont = $('#chips');
-  cont.innerHTML =
-    `<button class="chip todas" data-accion="todas" aria-pressed="${!estado.seleccion.size}">Todas</button>`
-    + [...estado.favoritas, ...extra].map((l) => `<button class="chip" data-linea="${esc(l)}" aria-pressed="${estado.seleccion.has(l)}"
-        style="--c:${color(l)}" aria-label="Línea ${esc(l)}${gps.has(l) ? `, ${cuenta[l] || 0} buses` : ', sin GPS'}">
-        <span class="num">${esc(l)}</span><span class="cuenta">${gps.has(l) ? (cuenta[l] ?? 0) + ' 🚌' : 'sin GPS'}</span></button>`).join('')
-    + '<button class="chip mas" data-accion="mas">+ Líneas</button>';
+  const sel = estado.seleccion.size;
+  cont.innerHTML = Object.entries(GRUPOS).map(([g, info]) => `<button class="chip operador" data-grupo="${g}"
+      aria-pressed="${verGrupo(g)}" style="--c:${info.color}"><span class="muestra icono-parada g-${g}"><span class="ip"></span></span>${esc(info.nombre)}</button>`).join('')
+    + (verGrupo('dbus') ? `<button class="chip mas" data-accion="mas">${sel ? `Dbus: ${sel} línea${sel > 1 ? 's' : ''}` : 'Líneas Dbus'}</button>` : '');
   cont.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.accion === 'todas') cambiarSeleccion([]);
-    else if (b.dataset.accion === 'mas') abrirSelector();
-    else alternarLinea(b.dataset.linea);
+    if (b.dataset.accion === 'mas') return abrirSelector();
+    const actuales = new Set(estado.visibles || Object.keys(GRUPOS));
+    actuales.has(b.dataset.grupo) ? actuales.delete(b.dataset.grupo) : actuales.add(b.dataset.grupo);
+    cambiarOperadores(actuales);
   }));
 }
 
@@ -194,7 +187,7 @@ async function cargarTrazados() {
           layer.bindTooltip(`L${esc(p.linea)} → ${esc(p.destino)}${p.principal ? '' : ' (variante)'}`, { sticky: true });
         },
       });
-      if (visible(linea)) estado.capasLinea[linea].addTo(mapa);
+      if (rutaVisible(linea)) estado.capasLinea[linea].addTo(mapa);
     }
     pintarParadas();
     // Con ubicación o con un enlace a una parada (?parada=), se respeta ese encuadre
@@ -203,19 +196,16 @@ async function cargarTrazados() {
   } catch (e) { console.warn('Sin recorridos', e); }
 }
 
-/* ------------------------------------------------------------------ paradas de todos los operadores */
-// Cada operador se reconoce por color y forma: autobús en círculo, tren en cuadrado. Lejos no se dibujan; a media
-// distancia, puntos en canvas (miles sin coste); de cerca, el icono, solo los que se ven (fluido en el móvil).
-// color: el fuerte (número de línea); relleno y borde: el punto a media distancia (imita el degradado del icono)
+/* ------------------------------------------------------------------ operadores, paradas y clustering */
+// De lejos, burbujas con cuántas paradas (o buses) hay; al acercarse se abren y se ve el detalle. Una burbuja por
+// operador, con su color, para que se distinga qué hay en cada zona. Solo los operadores elegidos.
 const GRUPOS = {
-  dbus: { nombre: 'Dbus', color: '#1d6fd6', relleno: '#1d6fd6', borde: '#1fa055' },
-  lurraldebus: { nombre: 'Lurraldebus', color: '#3f8a2b', relleno: '#ffffff', borde: '#3f9a2a' },
-  euskotren: { nombre: 'Euskotren', color: '#1747a6', relleno: '#1747a6', borde: '#ffffff' },
-  renfe: { nombre: 'Renfe', color: '#d52b1e', relleno: '#d52b1e', borde: '#ffffff' },
-  urbano: { nombre: 'Urbanos', color: '#e07b12', relleno: '#e07b12', borde: '#ffffff' },
+  dbus: { nombre: 'Dbus', detalle: 'Autobús de Donostia', color: '#0a67b5' },
+  lurraldebus: { nombre: 'Lurraldebus', detalle: 'Autobús por Gipuzkoa', color: '#3f8a2b' },
+  euskotren: { nombre: 'Euskotren', detalle: 'Topo y tren', color: '#1747a6' },
+  renfe: { nombre: 'Renfe', detalle: 'Cercanías', color: '#d52b1e' },
+  urbano: { nombre: 'Urbanos', detalle: 'Irun, Errenteria, Hernani…', color: '#e07b12' },
 };
-const ZOOM_PUNTOS = 13, ZOOM_ICONOS = 15, MAX_ICONOS = 500;
-const lienzo = L.canvas({ padding: 0.3 });
 const GLIFO = {
   bus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.73V19.5a1.5 1.5 0 0 1-3 0V18H8v1.5a1.5 1.5 0 0 1-3 0v-1.77A2 2 0 0 1 4 16V6a3 3 0 0 1 3-3zm-.5 3.5v5h11v-5h-11zm1.25 7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg>',
   tren: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a4 4 0 0 1 4 4v9a3 3 0 0 1-2.2 2.9l1.7 2.6h-2.4L15.6 18H8.4l-1.5 2.5H4.5l1.7-2.6A3 3 0 0 1 4 15V6a4 4 0 0 1 4-4zm-1.5 4.5V11h11V6.5h-11zM8 13.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm8 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>',
@@ -225,10 +215,37 @@ const iconoParada = (grupo, tipo) => (iconos[grupo + tipo] ||= L.divIcon({
   className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [28, 28], iconAnchor: [14, 14],
   html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
 }));
+const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 16, ZOOM_DETALLE_TRENES = 14;
+const nuevoCluster = (grupo, zoomDetalle, buses) => L.markerClusterGroup({
+  chunkedLoading: true, showCoverageOnHover: false, spiderfyOnMaxZoom: false, maxClusterRadius: 60,
+  disableClusteringAtZoom: zoomDetalle, clusterPane: 'paradas',
+  iconCreateFunction: (c) => L.divIcon({ className: `cluster g-${grupo}${buses ? ' buses' : ''}`, iconSize: [44, 44],
+    html: `<span><b>${c.getChildCount()}</b>${buses ? '<small>buses</small>' : ''}</span>` }),
+});
+estado.clusters = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, nuevoCluster(g, ZOOM_DETALLE_PARADAS)]));
+const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
+
+// Qué operadores se ven: lo que eligió al entrar (localStorage); null = aún no ha elegido
+estado.visibles = (() => {
+  try { const v = JSON.parse(localStorage.getItem('mapa.operadores')); return Array.isArray(v) ? new Set(v) : null; }
+  catch { return null; }
+})();
+const verGrupo = (g) => !estado.visibles || estado.visibles.has(g);
+
+function cambiarOperadores(nuevos) {
+  estado.visibles = new Set(nuevos);
+  localStorage.setItem('mapa.operadores', JSON.stringify([...estado.visibles]));
+  for (const [g, c] of Object.entries(estado.clusters)) (verGrupo(g) ? c.addTo(mapa) : c.remove());
+  for (const [l, capa] of Object.entries(estado.capasLinea)) (rutaVisible(l) ? capa.addTo(mapa) : capa.remove());
+  pintarChips();
+  pintar();
+  pintarTrenes();
+}
 
 /* ------------------------------------------------------------------ trenes (planificador) */
 // Renfe con su GPS; Euskotren con su posición estimada (horario + retraso real), cada 30 s
-const capaTrenes = L.layerGroup().addTo(mapa);
+const clustersTrenes = {};          // de lejos, también agrupados por operador
+const clusterTrenes = (g) => (clustersTrenes[g] ||= nuevoCluster(g, ZOOM_DETALLE_TRENES).addTo(mapa));
 const REFRESCO_TRENES_MS = 30000;
 async function cargarTrenes() {
   try {
@@ -239,15 +256,15 @@ async function cargarTrenes() {
   } catch { /* sin planificador: no hay trenes */ }
 }
 function pintarTrenes() {
-  capaTrenes.clearLayers();
+  Object.values(clustersTrenes).forEach((c) => c.clearLayers());
   for (const t of estado.trenes || []) {
-    if (estado.ocultos.has(t.grupo)) continue;
+    if (!verGrupo(t.grupo)) continue;
     const icono = L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
       html: `<span>${esc(t.linea || 'Tren')}</span>` });
     L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
       title: `${t.linea || 'Tren'} → ${t.destino || ''}` })
       .on('click', () => abrirTarjeta(L.latLng(t.lat, t.lon), async () => htmlTren(t)))
-      .addTo(capaTrenes);
+      .addTo(clusterTrenes(t.grupo));
   }
 }
 function htmlTren(t) {
@@ -269,11 +286,12 @@ async function cargarTodasLasParadas() {
   } catch (e) {
     console.warn('Sin las paradas de los demás operadores', e);
   }
-  pintarCapas();
   pintarParadas();
+  pintarChips();
   abrirParadaDelEnlace();
   cargarTrenes();
   setInterval(cargarTrenes, REFRESCO_TRENES_MS);
+  if (!estado.visibles && !params.get('parada')) abrirBienvenida();
 }
 
 // Dbus filtrado por líneas: sus paradas solo si son de alguna línea elegida
@@ -284,42 +302,53 @@ function paradasDbusElegidas() {
   return s;
 }
 
+// Cada parada en el clúster de su operador (se rehace solo al cambiar las líneas de Dbus elegidas)
 function pintarParadas() {
-  estado.capaParadas.clearLayers();
-  const z = mapa.getZoom();
-  if (z < ZOOM_PUNTOS || !estado.todas.length) return;
-  const zona = mapa.getBounds().pad(0.25);
+  if (!estado.todas.length) return;
   const dbus = paradasDbusElegidas();
-  let iconosPuestos = 0;
+  const porGrupo = {};
   for (const p of estado.todas) {
-    if (estado.ocultos.has(p.grupo) || (p.grupo === 'dbus' && dbus && !dbus.has(p.id))) continue;
-    if (!zona.contains([p.lat, p.lon])) continue;
-    const m = z >= ZOOM_ICONOS && iconosPuestos++ < MAX_ICONOS
-      ? L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), pane: 'paradas', keyboard: false, title: p.nombre })
-      : L.circleMarker([p.lat, p.lon], { renderer: lienzo, pane: 'paradas', radius: p.tipo === 'tren' ? 5.5 : 4.5,
-        color: GRUPOS[p.grupo]?.borde || '#fff', weight: 2, fillColor: GRUPOS[p.grupo]?.relleno || '#555', fillOpacity: 1 });
-    m.on('click', () => abrirParadaDe(p)).addTo(estado.capaParadas);
+    if (p.grupo === 'dbus' && dbus && !dbus.has(p.id)) continue;
+    const m = L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), keyboard: false, title: p.nombre });
+    m.on('click', () => abrirParadaDe(p));
+    (porGrupo[p.grupo] ||= []).push(m);
+  }
+  for (const [g, c] of Object.entries(estado.clusters)) {
+    c.clearLayers();
+    c.addLayers(porGrupo[g] || []);
+    verGrupo(g) ? c.addTo(mapa) : c.remove();
   }
 }
 
-function pintarCapas() {
-  const presentes = new Set(estado.todas.map((p) => p.grupo));
-  $('#capas-lista').innerHTML = Object.entries(GRUPOS).filter(([g]) => presentes.has(g)).map(([g, info]) =>
-    `<label class="capa"><input type="checkbox" value="${g}"${estado.ocultos.has(g) ? '' : ' checked'}>
-      <span class="muestra icono-parada g-${g}"><span class="ip"></span></span>${esc(info.nombre)}</label>`).join('');
-  $('#capas-lista').querySelectorAll('input').forEach((i) => i.addEventListener('change', () => {
-    i.checked ? estado.ocultos.delete(i.value) : estado.ocultos.add(i.value);
-    localStorage.setItem('mapa.grupos-ocultos', JSON.stringify([...estado.ocultos]));
-    pintarParadas();
-    pintarTrenes();
+/* ------------------------------------------------------------------ bienvenida: una pregunta */
+function abrirBienvenida() {
+  const elegidos = new Set();
+  const caja = $('#bienvenida-opciones');
+  caja.innerHTML = Object.entries(GRUPOS).map(([g, info]) => `<button class="opcion" data-grupo="${g}" aria-pressed="false">
+      <span class="muestra icono-parada g-${g} t-${g === 'renfe' || g === 'euskotren' ? 'tren' : 'bus'}"><span class="ip">${g === 'renfe' || g === 'euskotren' ? GLIFO.tren : GLIFO.bus}</span></span>
+      <span class="texto"><b>${esc(info.nombre)}</b><small>${esc(info.detalle)}</small></span></button>`).join('');
+  caja.querySelectorAll('.opcion').forEach((b) => b.addEventListener('click', () => {
+    const g = b.dataset.grupo;
+    elegidos.has(g) ? elegidos.delete(g) : elegidos.add(g);
+    b.setAttribute('aria-pressed', String(elegidos.has(g)));
+    $('#bienvenida-ver').disabled = !elegidos.size;
   }));
+  const terminar = (lista) => {
+    $('#bienvenida').hidden = true;
+    cambiarOperadores(lista);
+    encuadrarElegidos();
+  };
+  $('#bienvenida-ver').onclick = () => terminar([...elegidos]);
+  $('#bienvenida-todo').onclick = () => terminar(Object.keys(GRUPOS));
+  $('#bienvenida').hidden = false;
+  caja.querySelector('.opcion')?.focus();
 }
 
-function alternarCapas(abrir) {
-  const panel = $('#panel-capas');
-  const ver = abrir ?? panel.hidden;
-  panel.hidden = !ver;
-  $('#btn-capas').setAttribute('aria-expanded', String(ver));
+// Con Dbus, Donostia; sin Dbus, la zona de las paradas de lo elegido
+function encuadrarElegidos() {
+  if (verGrupo('dbus')) return ajustarVista();
+  const lim = L.latLngBounds(estado.todas.filter((p) => verGrupo(p.grupo)).map((p) => [p.lat, p.lon]));
+  if (lim.isValid()) mapa.fitBounds(lim, { padding: [20, 20] });
 }
 
 function abrirParadaDe(p) {
@@ -402,7 +431,6 @@ async function abrirTarjeta(latlng, cargar) {
   const hoja = $('#hoja-parada'), cuerpo = $('#hoja-parada-cuerpo');
   cuerpo.innerHTML = '<p class="sin-pasos">Cargando…</p>';
   hoja.hidden = false;
-  alternarCapas(false);
   // La parada queda visible por encima de la hoja
   mapa.setView(latlng, Math.max(mapa.getZoom(), 16), { animate: false });
   mapa.panBy([0, Math.round(hoja.offsetHeight / 2)], { animate: false });
@@ -414,7 +442,7 @@ async function abrirTarjeta(latlng, cargar) {
 function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
 $('#hoja-parada-cerrar').onclick = cerrarTarjeta;
 mapa.on('click', cerrarTarjeta);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarTarjeta(); alternarCapas(false); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarjeta(); });
 
 function abrirParada(stopId, latlng) {
   return abrirTarjeta(latlng, async () => {
@@ -567,7 +595,7 @@ function pintar() {
   const visibles = d.vehiculos.filter((v) => visible(v.linea));
   const ids = new Set(visibles.map((v) => v.id));
   for (const [id, m] of estado.marcadores) {
-    if (!ids.has(id)) { capaBuses.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
+    if (!ids.has(id)) { clusterBuses.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
   }
   for (const v of visibles) {
     const ant = esAntiguo(edadS(v.gps_utc));
@@ -581,8 +609,7 @@ function pintar() {
       marker.bindPopup('');
       const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });
       m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo, anim: null };
-      capaBuses.addLayer(rastro);
-      capaBuses.addLayer(marker);
+      clusterBuses.addLayer(marker);      // sin estela punteada: con la posición GPS real solo añade ruido
       estado.marcadores.set(v.id, m);
     }
     m.gps = v.gps_utc;
