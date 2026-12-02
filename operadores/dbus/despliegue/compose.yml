@@ -54,6 +54,7 @@ services:
     volumes:
       - ${DATOS:-./datos}/operadores/dbus-mapa:/app/datos
       - ${DATOS:-./datos}/operadores/dbus-analisis:/app/analisis:ro     # margen de confianza (análisis diario)
+      - ${DATOS:-./datos}/fondo:/app/fondo:ro                         # fondo de mapa propio (servicio fondo-mapa)
     mem_limit: 1g
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud.py"]
@@ -75,6 +76,7 @@ services:
     volumes: !override
       - ${DATOS:-./datos}/operadores/dbus-simulacion:/app/datos
       - ${DATOS:-./datos}/operadores/dbus-analisis:/app/analisis:ro
+      - ${DATOS:-./datos}/fondo:/app/fondo:ro
 
   # Análisis diario (04:30): evaluaciones de llegada y posición, margen de confianza que lee el mapa y evolución
   # de las métricas en ${DATOS}/operadores/dbus-analisis (informes/, metricas_diarias.jsonl, resumen/).

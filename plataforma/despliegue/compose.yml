@@ -101,6 +101,27 @@ services:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
 
+  # Fondo de mapa propio: OpenStreetMap de Gipuzkoa (PMTiles) regenerado cada semana con Planetiler. Solo lee
+  # datos públicos (Geofabrik y fuentes de Natural Earth/OSM); no toca la base de datos. Lo sirve el mapa en /fondo/.
+  fondo-mapa:
+    image: ghcr.io/onthegomap/planetiler:latest@sha256:647279f411ae030c4c3eb40a01451540744cf5f7c5fb0f902f7c57ddf254af54
+    restart: unless-stopped
+    entrypoint: ["sh", "/scripts/fondo.sh"]
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx2g"
+    volumes:
+      - ./plataforma/despliegue/fondo:/scripts:ro
+      - ${DATOS:-./datos}/fondo:/data
+    healthcheck:
+      test: ["CMD", "sh", "/scripts/salud.sh"]
+      interval: 30m
+      timeout: 10s
+      start_period: 2h
+      retries: 2
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
   # Inactivo hasta disponer de destino externo. Ver docs/calidad/operacion.md.
   copias-externas:
     image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a

@@ -1160,7 +1160,9 @@ def crear_manejador(motor):
             pass
 
         def end_headers(self):
-            if not self.path.startswith(('/api/', '/salud')):
+            if self.path.startswith('/fondo/'):
+                self.send_header('Cache-Control', 'public, max-age=86400')   # el fondo cambia una vez por semana
+            elif not self.path.startswith(('/api/', '/salud')):
                 self.send_header('Cache-Control', 'no-cache')    # nuevas versiones del mapa sin recargar a la fuerza
             super().end_headers()
 
@@ -1188,8 +1190,47 @@ def crear_manejador(motor):
             except OSError:
                 return self._json({'detail': 'El planificador no responde'}, 503)
 
+        def _fondo(self, solo_cabeceras=False):
+            """Fondo de mapa propio (PMTiles) por trozos. Solo ese fichero: nunca otra ruta del disco."""
+            import os
+            from plataforma.comun import rangos
+            ruta = Path(os.environ.get('FONDO_PMTILES', '/app/fondo/gipuzkoa.pmtiles'))
+            if not ruta.is_file():
+                return self._json({'detail': 'Sin fondo propio todavía'}, 404)
+            tamano = ruta.stat().st_size
+            trozo = rangos.parsear(self.headers.get('Range'), tamano)
+            if trozo == 'invalido':
+                self.send_response(416)
+                self.send_header('Content-Range', f'bytes */{tamano}')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return None
+            inicio, fin = trozo or (0, tamano - 1)
+            if trozo is None and tamano > rangos.MAX_TROZO and not solo_cabeceras:
+                return self._json({'detail': 'Pide el fichero por trozos (Range)'}, 416)
+            self.send_response(206 if trozo else 200)
+            self.send_header('Content-Type', 'application/vnd.pmtiles')
+            self.send_header('Accept-Ranges', 'bytes')
+            self.send_header('Content-Length', str(fin - inicio + 1))
+            if trozo:
+                self.send_header('Content-Range', f'bytes {inicio}-{fin}/{tamano}')
+            self.send_header('ETag', f'"{int(ruta.stat().st_mtime)}-{tamano}"')
+            self.end_headers()
+            if not solo_cabeceras:
+                with ruta.open('rb') as f:
+                    f.seek(inicio)
+                    self.wfile.write(f.read(fin - inicio + 1))
+            return None
+
+        def do_HEAD(self):
+            if urlparse(self.path).path == '/fondo/gipuzkoa.pmtiles':
+                return self._fondo(solo_cabeceras=True)
+            return super().do_HEAD()
+
         def do_GET(self):
             url = urlparse(self.path)
+            if url.path == '/fondo/gipuzkoa.pmtiles':
+                return self._fondo()
             if url.path in ('/api/plan/lugares', '/api/plan/planificar', '/api/plan/paradas', '/api/plan/parada',
                             '/api/plan/vehiculos'):
                 return self._planificador(url.path.rsplit('/', 1)[1], url.query)

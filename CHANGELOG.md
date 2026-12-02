@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.26.0] · 2/12/2026 · Fondo de mapa propio, actualizado cada semana
+- Nuevo servicio **`fondo-mapa`**: cada semana genera con Planetiler el mapa de Gipuzkoa (esquema OpenMapTiles, el del
+  estilo «color») desde el extracto de OpenStreetMap de Geofabrik, en un único fichero PMTiles (~22 MB, < 2 min).
+- El mapa lo sirve en `/fondo/gipuzkoa.pmtiles` **por trozos** (HTTP Range, máximo 16 MB por trozo, solo ese
+  fichero) y el frontal lo lee con la librería oficial de PMTiles. Si aún no existe, sigue con OpenFreeMap.
+- Quedan en OpenFreeMap solo las tipografías y los iconos del estilo (ficheros fijos).
+
 ## [0.25.0] · 2/12/2026 · Fondo de mapa sin comercios
 - Fondo **vectorial de OpenFreeMap** (OpenStreetMap actualizado, sin clave ni límites) con el estilo «color»
   (Liberty) y **sin la capa de comercios y locales**, que en OpenStreetMap se quedan viejos y despistan. Si no carga,
