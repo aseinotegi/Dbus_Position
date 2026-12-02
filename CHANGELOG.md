@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.26.1] · 2/12/2026 · Corrección del fondo propio
+- La primera generación falló en la Raspberry: el temporal `.gipuzkoa.pmtiles.tmp` no acaba en `.pmtiles` y Planetiler
+  deduce el formato por la extensión. Ahora `.gipuzkoa.tmp.pmtiles`, con prueba de regresión. Si falla, se reintenta
+  en una hora (antes, al día siguiente). Mientras tanto el mapa usó OpenFreeMap, como estaba previsto.
+
 ## [0.26.0] · 2/12/2026 · Fondo de mapa propio, actualizado cada semana
 - Nuevo servicio **`fondo-mapa`**: cada semana genera con Planetiler el mapa de Gipuzkoa (esquema OpenMapTiles, el del
   estilo «color») desde el extracto de OpenStreetMap de Geofabrik, en un único fichero PMTiles (~22 MB, < 2 min).
