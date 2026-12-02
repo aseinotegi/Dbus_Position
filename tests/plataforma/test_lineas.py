@@ -100,6 +100,19 @@ class TestFavoritas(unittest.TestCase):
         self.assertIsNone(fs[0]['sentidos'][0]['parada']['distancia_m'])
         self.assertEqual(fs[1], {'operador': 'dbus', 'linea': '99', 'sin_servicio': True})
 
+    def test_sentidos_que_no_pasan_cerca_se_omiten(self):
+        # Regresión 2/12/2026: la E1 proponía «Hacia Ermua» desde Eibar, a 42 km, a quien estaba en Amara
+        r = red()
+        r['paradas']['dbus:9'] = {'nombre': 'Lejos', 'lat': 43.6, 'lon': -1.98, 'operador': 'dbus', 'modos': ['bus']}
+        r['paradas']['dbus:10'] = {'nombre': 'Más lejos', 'lat': 43.61, 'lon': -1.98, 'operador': 'dbus', 'modos': ['bus']}
+        r['patrones'].append(dict(r['patrones'][3], id='corto', destino='Más lejos', paradas=['dbus:9', 'dbus:10'],
+                                  viajes=r['patrones'][3]['viajes'] * 5))
+        destinos = [s['destino'] for s in ln.favoritas(r, [('dbus', '10')], 43.31, -1.98, 7 * H)[0]['sentidos']]
+        self.assertEqual(destinos, ['Altza'])
+        # Si ninguno pasa cerca, se queda el más cercano (mejor algo que nada)
+        destinos = [s['destino'] for s in ln.favoritas(r, [('dbus', '10')], 43.7, -1.98, 7 * H)[0]['sentidos']]
+        self.assertEqual(destinos, ['Más lejos'])
+
     def test_como_mucho_tres_sentidos(self):
         r = red()
         for i, dest in enumerate(['A', 'B', 'C']):

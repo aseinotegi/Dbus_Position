@@ -8,7 +8,8 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 
 Las favoritas salen ahora en el mapa (con los minutos) y en Cerca (parada más cercana por sentido). Probado en el
 iPhone simulado con la 28, la E1 y la BI02 desde un punto de Amara: Madrid 5 a 285 m, la estación de Euskotren a
-535 m y la parada de Lurraldebus a 280 m; tocar la E1 abre la tarjeta de la estación con su previsión.
+535 m y la parada de Lurraldebus a 280 m; tocar la E1 abre la tarjeta de la estación con su previsión. Ya desplegado, la E1 proponía también «Hacia Ermua» desde
+Eibar (42 km): en la v0.28.1 solo cuentan los sentidos con una parada a menos de 2 km.
 
 ## 2/12/2026 (miércoles) · v0.27.0 · Pestañas y diseño nuevo
 

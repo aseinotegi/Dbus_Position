@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.28.1] · 2/12/2026 · Favoritas: solo sentidos que pasan cerca
+- Con ubicación, en las favoritas solo salen los sentidos con una parada a menos de 2 km (si ninguno, el más
+  cercano). En producción la E1 proponía «Hacia Ermua» desde Eibar, a 42 km, a quien estaba en Amara. Con prueba de
+  regresión.
+
 ## [0.28.0] · 2/12/2026 · Favoritas en el mapa y en Cerca
 - **Mapa**: fila de favoritas flotando sobre el mapa con lo que falta para la próxima salida (negrita si es tiempo
   real); un toque dibuja su recorrido en el sentido que antes sale.
