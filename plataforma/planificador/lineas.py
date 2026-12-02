@@ -10,11 +10,14 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
+from ..comun.geo import haversine_m
 from .paradas_mapa import grupo
 
 PROXIMAS = 2                 # próximas salidas por parada
 MAX_PUNTOS = 400             # el trazado se aligera para el móvil (la E1 de Euskotren pasaba de 180 KB)
 PASADAS_S = 60
+MAX_FAVORITAS = 12          # líneas por consulta de favoritas
+SENTIDOS_FAVORITA = 3       # los de más viajes (la E1 de Euskotren tiene 8 destinos)
 
 
 def orden_natural(linea):
@@ -91,3 +94,30 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
     p0 = patrones[0]
     return {'operador': operador, 'grupo': grupo(operador), 'linea': linea, 'nombre': p0.get('nombre') or '',
             'color': p0.get('color'), 'modo': p0.get('modo'), 'sentidos': sentidos}
+
+
+def favoritas(red, pedidas, lat, lon, ahora_s):
+    """Para cada línea favorita, en cada sentido, la parada más cercana a (lat, lon) y sus próximas salidas.
+
+    Nunca la última parada (ahí no se sube). Sin ubicación, la cabecera. Las líneas sin servicio hoy vuelven
+    marcadas, para que la favorita no desaparezca sin explicación.
+    """
+    salida = []
+    for operador, linea in pedidas[:MAX_FAVORITAS]:
+        d = detalle(red, operador, linea, ahora_s)
+        if d is None:
+            salida.append({'operador': operador, 'linea': linea, 'sin_servicio': True})
+            continue
+        sentidos = []
+        for s in d['sentidos'][:SENTIDOS_FAVORITA]:
+            candidatas = s['paradas'][:-1] or s['paradas']
+            if lat is None:
+                p, dist = candidatas[0], None
+            else:
+                p = min(candidatas, key=lambda q: haversine_m(lat, lon, q['lat'], q['lon']))
+                dist = round(haversine_m(lat, lon, p['lat'], p['lon']))
+            sentidos.append({'destino': s['destino'], 'proximas': p['proximas'],
+                             'parada': {'id': p['id'], 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
+                                        'distancia_m': dist}})
+        salida.append({k: d[k] for k in ('operador', 'grupo', 'linea', 'nombre', 'color', 'modo')} | {'sentidos': sentidos})
+    return salida

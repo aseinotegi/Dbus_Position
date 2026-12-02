@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.28.0] · 2/12/2026 · Favoritas en el mapa y en Cerca
+- **Mapa**: fila de favoritas flotando sobre el mapa con lo que falta para la próxima salida (negrita si es tiempo
+  real); un toque dibuja su recorrido en el sentido que antes sale.
+- **Cerca**: bloque «Tus líneas» con, en cada sentido (hasta 3), la **parada más cercana** a tu ubicación o al punto
+  elegido, su distancia y las dos próximas salidas; sin ubicación, desde la cabecera. Un toque abre la tarjeta de esa
+  parada. Las líneas sin servicio hoy siguen apareciendo, marcadas.
+- API: `GET /api/v1/favoritas?l=operador:linea&lat=&lon=` (hasta 12 líneas, lat y lon juntas o ninguna; nunca
+  propone la última parada, donde no se sube). Se refresca cada 30 s.
+
 ## [0.27.0] · 2/12/2026 · Pestañas Mapa · Líneas · Cerca y diseño nuevo
 - **Barra de pestañas** abajo en el móvil (arriba en el escritorio): **Mapa**, **Líneas** y **Cerca**.
 - **Líneas**: se «entra» en un operador (Dbus, Lurraldebus, Euskotren, Renfe, urbanos) y se ven sus líneas con sus

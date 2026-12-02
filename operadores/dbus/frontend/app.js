@@ -518,6 +518,7 @@ function fijarUbicacion(lat, lon, simulada) {
 
 async function cargarCercanas(encuadrar) {
   if (!estado.yo) return;
+  if (encuadrar !== false) cargarFavoritas();
   try {
     const c = await (await fetch(`/api/cercanas?lat=${estado.yo.lat}&lon=${estado.yo.lon}&lineas=${lineasActivas().join(',')}`)).json();
     estado.cerca = c;
@@ -942,6 +943,69 @@ function alternarFavoritaLinea(l) {
     : [...vl.favoritas, { clave: claveFav(l), operador: l.operador, linea: l.linea, grupo: l.grupo, color: l.color,
       destinos: l.destinos || l.sentidos?.map((s) => s.destino) || [] }];
   localStorage.setItem('plataforma.favoritas', JSON.stringify(vl.favoritas));
+  cargarFavoritas();
+}
+
+/* ------------------------------------------------------------------ favoritas en el mapa y en Cerca */
+const REFRESCO_FAV_MS = 30000;
+estado.fav = [];
+
+async function cargarFavoritas() {
+  if (!vl.favoritas.length) { estado.fav = []; pintarFavoritas(); return; }
+  const q = new URLSearchParams(vl.favoritas.slice(0, 12).map((f) => ['l', `${f.operador}:${f.linea}`]));
+  if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(5)); q.set('lon', estado.yo.lon.toFixed(5)); }
+  try {
+    const r = await fetch(`/api/plan/favoritas?${q}`);
+    if (!r.ok) throw new Error(r.status);
+    estado.fav = (await r.json()).favoritas;
+  } catch { /* se queda lo último que llegó */ }
+  pintarFavoritas();
+}
+
+const textoMinutos = (x) => (x.minutos < 1 ? 'ahora' : x.minutos < 60 ? `${x.minutos} min` : x.hora);
+// El sentido que antes sale desde tu parada (con ubicación) o desde la cabecera
+const sentidoProximo = (f) => [...(f.sentidos || [])].filter((s) => s.proximas.length)
+  .sort((a, b) => a.proximas[0].minutos - b.proximas[0].minutos)[0];
+
+function pintarFavoritas() {
+  const fila = $('#favoritas-mapa');
+  fila.innerHTML = estado.fav.map((f, i) => {
+    const s = sentidoProximo(f);
+    return `<button class="fav-chip${f.sin_servicio ? ' apagada' : ''}" data-i="${i}"
+      aria-label="Línea ${esc(f.linea)}${s ? `, hacia ${esc(s.destino)}, ${textoMinutos(s.proximas[0])}` : ''}">
+      <span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span>
+      <span>${f.sin_servicio ? 'hoy no' : s ? `<b class="${s.proximas[0].tiempo_real ? 'real' : 'prog'}">${textoMinutos(s.proximas[0])}</b>` : '—'}</span></button>`;
+  }).join('');
+  fila.hidden = !estado.fav.length;
+  requestAnimationFrame(() => fila.classList.toggle('desborda', fila.scrollWidth > fila.clientWidth + 2));
+  fila.querySelectorAll('.fav-chip').forEach((b) => b.addEventListener('click', () => {
+    const f = estado.fav[b.dataset.i];
+    if (!f.sin_servicio) verFavoritaEnMapa(f, sentidoProximo(f)?.destino);
+  }));
+
+  const caja = $('#cerca-favoritas');
+  caja.hidden = !estado.fav.length;
+  caja.innerHTML = `<h3 class="cf-titulo">Tus líneas ${estado.yo ? '<small>desde tu parada más cercana</small>' : '<small>desde la cabecera · usa tu ubicación para ver tu parada</small>'}</h3>`
+    + estado.fav.map((f) => `<div class="cf-linea">
+      <span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span>
+      <div class="cf-sentidos">${f.sin_servicio ? '<p class="cf-nota">Sin servicio hoy</p>' : f.sentidos.map((s) => `
+        <button class="cf-sentido" data-id="${esc(s.parada.id)}" data-lat="${s.parada.lat}" data-lon="${s.parada.lon}" data-grupo="${esc(f.grupo)}" data-modo="${esc(f.modo || 'bus')}">
+          <span class="cf-texto"><b>Hacia ${esc(s.destino)}</b>
+            <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${s.parada.distancia_m < 1000 ? `${s.parada.distancia_m} m` : `${(s.parada.distancia_m / 1000).toFixed(1)} km`}` : ''}</small></span>
+          <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${textoMinutos(x)}</span>`).join('') : '<small>sin más hoy</small>'}</span>
+        </button>`).join('')}</div></div>`).join('');
+  caja.querySelectorAll('.cf-sentido').forEach((b) => b.addEventListener('click', () => abrirParadaDe({
+    id: b.dataset.id, lat: Number(b.dataset.lat), lon: Number(b.dataset.lon), grupo: b.dataset.grupo,
+    tipo: b.dataset.modo === 'bus' ? 'bus' : 'tren' })));
+}
+
+async function verFavoritaEnMapa(f, destino) {
+  try {
+    const r = await fetch(`/api/plan/linea?operador=${encodeURIComponent(f.operador)}&linea=${encodeURIComponent(f.linea)}`);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    verLineaEnMapa(d, d.sentidos.find((s) => s.destino === destino) || d.sentidos[0]);
+  } catch { /* sin conexión: no se dibuja */ }
 }
 
 async function cargarLineas(grupo) {
@@ -1057,6 +1121,8 @@ function verLineaEnMapa(d, s) {
 }
 
 /* ------------------------------------------------------------------ arranque */
+cargarFavoritas();
+setInterval(cargarFavoritas, REFRESCO_FAV_MS);
 (async function iniciar() {
   try { estado.rutas = await (await fetch('/api/rutas')).json(); } catch { estado.rutas = []; }
   await refrescar();

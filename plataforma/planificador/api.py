@@ -9,8 +9,9 @@
 
 from __future__ import annotations
 
-import os
 import math
+import os
+import re
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 
@@ -20,6 +21,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from ..red_multimodal import paradas as paradas_mod
 from ..red_multimodal.red import hora as hhmm
 from ..tiempo_real.previsto import LOCAL
+from . import lineas as lineas_mod
 from .raptor import etiquetas
 from .servicio import Servicio
 
@@ -203,6 +205,22 @@ def crear_app(servicio=None):
         if d is None:
             raise HTTPException(404, 'Línea desconocida')
         return dict(d, operador_nombre=operador_texto(operador), color=color_linea(d['color']))
+
+    @app.get('/api/v1/favoritas')
+    def favoritas(l: list[str] = Query(...),
+                  lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180)):
+        """Líneas favoritas (``l=operador:linea``, hasta 12): parada más cercana en cada sentido y próximas salidas."""
+        if len(l) > lineas_mod.MAX_FAVORITAS:
+            raise HTTPException(422, f'Como mucho {lineas_mod.MAX_FAVORITAS} favoritas')
+        if (lat is None) != (lon is None):
+            raise HTTPException(422, 'lat y lon van juntas')
+        pedidas = []
+        for x in l:
+            if len(x) > 100 or not re.fullmatch(r'[\w.\-]+:[\w.\- ]+', x):
+                raise HTTPException(422, 'Cada favorita es operador:linea')
+            pedidas.append(tuple(x.split(':', 1)))
+        return {'favoritas': [dict(f, operador_nombre=operador_texto(f['operador']), color=color_linea(f.get('color')))
+                              for f in servicio.favoritas(pedidas, lat, lon)]}
 
     @app.get('/api/v1/vehiculos')
     def vehiculos():

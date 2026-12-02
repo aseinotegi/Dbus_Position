@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.28.0 | 2/12/2026 | Favoritas en el mapa (con los minutos) y en Cerca (parada más cercana de cada sentido) |
 | v0.27.0 | 2/12/2026 | **Pestañas Mapa · Líneas · Cerca**: líneas por operador, ficha con paradas y horario, favoritas; diseño en azul de Gipuzkoa |
 | v0.26.0 | 2/12/2026 | Fondo de mapa propio, generado cada semana en la Raspberry |
 | v0.25.0 | 2/12/2026 | Fondo de mapa vectorial sin comercios (OpenFreeMap, estilo color) |
