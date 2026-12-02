@@ -18,6 +18,7 @@ MAX_PUNTOS = 400             # el trazado se aligera para el móvil (la E1 de Eu
 PASADAS_S = 60
 MAX_FAVORITAS = 12          # líneas por consulta de favoritas
 SENTIDOS_FAVORITA = 3       # los de más viajes (la E1 de Euskotren tiene 8 destinos)
+CERCA_FAVORITA_M = 2000     # con ubicación, solo los sentidos que pasan a menos de esto (la E1 proponía Eibar a 42 km)
 
 
 def orden_natural(linea):
@@ -99,7 +100,8 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
 def favoritas(red, pedidas, lat, lon, ahora_s):
     """Para cada línea favorita, en cada sentido, la parada más cercana a (lat, lon) y sus próximas salidas.
 
-    Nunca la última parada (ahí no se sube). Sin ubicación, la cabecera. Las líneas sin servicio hoy vuelven
+    Nunca la última parada (ahí no se sube). Sin ubicación, la cabecera. Con ubicación, solo los sentidos con una
+    parada a menos de ``CERCA_FAVORITA_M`` (si ninguno, el más cercano). Las líneas sin servicio hoy vuelven
     marcadas, para que la favorita no desaparezca sin explicación.
     """
     salida = []
@@ -109,7 +111,7 @@ def favoritas(red, pedidas, lat, lon, ahora_s):
             salida.append({'operador': operador, 'linea': linea, 'sin_servicio': True})
             continue
         sentidos = []
-        for s in d['sentidos'][:SENTIDOS_FAVORITA]:
+        for s in d['sentidos']:
             candidatas = s['paradas'][:-1] or s['paradas']
             if lat is None:
                 p, dist = candidatas[0], None
@@ -119,5 +121,9 @@ def favoritas(red, pedidas, lat, lon, ahora_s):
             sentidos.append({'destino': s['destino'], 'proximas': p['proximas'],
                              'parada': {'id': p['id'], 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
                                         'distancia_m': dist}})
+        if lat is not None:
+            cerca = [s for s in sentidos if s['parada']['distancia_m'] <= CERCA_FAVORITA_M]
+            sentidos = cerca or [min(sentidos, key=lambda s: s['parada']['distancia_m'])]
+        sentidos = sentidos[:SENTIDOS_FAVORITA]
         salida.append({k: d[k] for k in ('operador', 'grupo', 'linea', 'nombre', 'color', 'modo')} | {'sentidos': sentidos})
     return salida
