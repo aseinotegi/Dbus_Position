@@ -56,7 +56,7 @@ malformados a producción. El chequeo del protocolo usó el lector real y los bi
 | Q08 | Imágenes reproducibles y trazables | Pendientes lock transitivo, publicación por digest, SBOM y revisión de CVE de la imagen |
 | Q09 | Recuperación completa y objetivos de continuidad | Pendientes RPO/RTO acordados y restauración en otro equipo, incluidos originales y configuración |
 | Q10 | Rendimiento y frontend | Pendientes carga con volumen representativo, prueba de navegador, accesibilidad y límites de consumo |
-| Q11 | Seguridad operacional | Pendientes revisión de avisos estáticos, acceso administrativo, rotación de credenciales SSH y revisión de exposición |
+| Q11 | Seguridad operacional | Exposición del mapa revisada para publicarlo por Cloudflare Tunnel (v0.31.0): túnel propio sin puertos, límites por IP real y de concurrencia con pruebas (`tests/plataforma/test_limites.py`), imagen fijada por digest. Pendientes revisión de avisos estáticos, acceso administrativo, rotación de credenciales SSH, regla de límite en Cloudflare y cabeceras de seguridad (CSP) |
 | Q12 | Métricas/modelos reproducibles | Registrar versiones de datos, parser y modelo; validar temporalmente frente a horario y operador; medir deriva |
 | Q14 | Dependencia del formato del `trip_id` de Dbus | El retraso heredado (v0.14.0) deduce el coche de las cifras 9–12 del `trip_id`, que no es un contrato publicado. Detección: el resumen diario avisa si no hay viajes encadenados. Pendiente: alerta del vigilante y pedir a Dbus `block_id` |
 | Q13 | Contratación pública | Pendientes alcance/pliego, clasificación ENS, responsabilidades, licencias y análisis de datos personales |

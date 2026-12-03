@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.31.0] · 3/12/2026 · Preparado para https con Cloudflare Tunnel
+- Servicio **`tunel`** (cloudflared 2026.11.2 fijado por digest, perfil `tunel`): túnel propio del proyecto hacia
+  `dbus-mapa`, sin puertos abiertos, solo lectura, sin capacidades, token como secreto. Arranca cuando existe el
+  token; alta paso a paso en `docs/calidad/operacion.md`.
+- **Límites del mapa** para publicarlo: por persona (IP real tras Cloudflare) 600 peticiones/min con ráfaga de 300,
+  20/min para el planificador; 48 a la vez en total. 429 con `Retry-After` o 503, con pruebas.
+
 ## [0.30.0] · 3/12/2026 · El mapa enseña tus líneas
 - **Con favoritas, el mapa solo enseña sus autobuses y trenes**; lo demás, si abres una línea desde «Líneas» («Ver sus
   autobuses en el mapa» la suma, con su recorrido; × la quita). Las burbujas de paradas se ocultan hasta acercarse

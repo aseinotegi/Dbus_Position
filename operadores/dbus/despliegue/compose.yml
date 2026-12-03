@@ -49,6 +49,7 @@ services:
       - "${API_HOST:-127.0.0.1}:${MAPA_PUERTO:-8002}:8080"
     environment:
       PLANIFICADOR_URL: http://planificador:8000              # la pestaña «Planifica» del mapa
+      MAPA_CABECERA_IP: CF-Connecting-IP                       # IP real tras el túnel: límites por persona
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--intervalo=15", "--calibracion=/app/analisis/calibracion_llegadas.json"]
     volumes:
@@ -100,3 +101,35 @@ services:
       timeout: 10s
       start_period: 1800s
       retries: 3
+
+  # Acceso público por https al mapa (Cloudflare Tunnel propio del proyecto). Inactivo hasta tener el token:
+  # COMPOSE_PROFILES=tunel en .env y el token en .secretos/cloudflared_token (600, del usuario 1000).
+  # Sin puertos abiertos: solo sale hacia Cloudflare y solo llega a dbus-mapa. Ver docs/calidad/operacion.md.
+  tunel:
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    profiles: [tunel]
+    restart: unless-stopped
+    user: "1000:1000"                                          # dueño del fichero del token (sin abrirle permisos)
+    depends_on:
+      dbus-mapa:
+        condition: service_healthy
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run", "--token-file", "/run/secrets/tunel_token"]
+    secrets:
+      - tunel_token
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+secrets:
+  tunel_token:
+    file: ./.secretos/cloudflared_token

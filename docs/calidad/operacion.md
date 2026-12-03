@@ -131,6 +131,36 @@ de 9 días.
 Regenerar a mano: `docker compose run --rm fondo-mapa ahora`. El mapa lo sirve por trozos en `/fondo/gipuzkoa.pmtiles`
 (montado de solo lectura en `dbus-mapa`); sin fichero, el frontal usa OpenFreeMap.
 
+## Acceso público por https (Cloudflare Tunnel)
+
+El mapa se publica con un **túnel propio del proyecto** (servicio `tunel`, perfil `tunel`), no con los de otros
+proyectos de la Raspberry: así no depende de que estos sigan en marcha. El túnel solo sale hacia Cloudflare (no abre
+puertos) y solo llega a `dbus-mapa`. Sin https el navegador no da la ubicación, y la app se basa en ella.
+
+Alta (una vez, en el panel de Cloudflare con la cuenta del dominio):
+
+1. Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared → nombre `gipuzkoa-tiempo-real`.
+2. Copiar el token del comando que propone (lo que va tras `--token`). No instalar el conector que sugiere.
+3. *Public hostname*: el subdominio elegido → servicio `HTTP` → `dbus-mapa:8080` (puerto interno del contenedor).
+4. En la Raspberry, sin que el token pase por la terminal ni por el historial:
+
+   ```sh
+   cd ~/Dbus_Position
+   install -m 600 /dev/null .secretos/cloudflared_token
+   nano .secretos/cloudflared_token          # pegar el token, guardar
+   grep -q '^COMPOSE_PROFILES=' .env || echo 'COMPOSE_PROFILES=tunel' >> .env
+   docker compose up -d tunel && docker compose ps tunel
+   ```
+
+Comprobación: `curl -sI https://<subdominio>/salud` da 200 y `docker compose ps tunel` sale *healthy* (la sonda es
+`cloudflared tunnel ready`). Retirada: `docker compose stop tunel` y quitar `tunel` de `COMPOSE_PROFILES`; el mapa
+sigue en la red local. Cambio de token: sustituir el fichero y `docker compose restart tunel`.
+
+Límites (detrás del túnel, por IP real de `CF-Connecting-IP`): 600 peticiones/min con ráfaga de 300 (abrir el mapa
+son ~30–60 con el fondo), 20/min para `/api/plan/planificar` y 48 a la vez en total. Al pasarse, 429 con
+`Retry-After`; con todo ocupado, 503. Limitación: en la red local un cliente podría falsear `CF-Connecting-IP` y
+eludir su límite; el mapa no publica nada que no sea de datos abiertos.
+
 ## Pendientes de infraestructura
 
 Los límites de memoria requieren corregir el soporte del host y comprobar `docker info` después del

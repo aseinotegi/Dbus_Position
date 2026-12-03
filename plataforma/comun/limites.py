@@ -1,0 +1,71 @@
+"""Límites de peticiones para lo que se publica en internet (el mapa detrás de Cloudflare Tunnel).
+
+Un **cubo de fichas** por cliente: admite una ráfaga (abrir el mapa pide de golpe el fondo, los datos y las paradas)
+y después ``por_minuto`` sostenidas. La memoria está acotada: pasado ``max_clientes`` se olvida al más antiguo.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+
+# Abrir el mapa son ~30–60 peticiones (fondo por trozos incluido); moverlo, unas pocas más por segundo
+GENERAL_POR_MINUTO, GENERAL_RAFAGA = 600, 300
+# El planificador (aparcado) es lo único caro: una búsqueda de viaje puede costar segundos
+CARAS_POR_MINUTO, CARAS_RAFAGA = 20, 10
+SIMULTANEAS = 48            # hilos atendiendo a la vez; más allá, 503 en vez de agotar la memoria
+
+
+class Limitador:
+    def __init__(self, por_minuto, rafaga, max_clientes=10000, reloj=time.monotonic):
+        self.ritmo = por_minuto / 60.0
+        self.rafaga = float(rafaga)
+        self.max_clientes = max_clientes
+        self.reloj = reloj
+        self.cubos = OrderedDict()          # clave -> (fichas, instante)
+        self.lock = threading.Lock()
+
+    def __len__(self):
+        return len(self.cubos)
+
+    def permitir(self, clave):
+        """(True, 0) si se atiende; (False, segundos hasta la próxima ficha) si no."""
+        with self.lock:
+            ahora = self.reloj()
+            fichas, antes = self.cubos.pop(clave, (self.rafaga, ahora))
+            fichas = min(self.rafaga, fichas + (ahora - antes) * self.ritmo)
+            permitido = fichas >= 1
+            if permitido:
+                fichas -= 1
+            self.cubos[clave] = (fichas, ahora)
+            while len(self.cubos) > self.max_clientes:
+                self.cubos.popitem(last=False)
+            return permitido, 0.0 if permitido else (1 - fichas) / self.ritmo
+
+
+@dataclass
+class Limites:
+    """Lo que aplica el servidor del mapa. ``cabecera_ip``: de dónde sale la IP real (``CF-Connecting-IP`` detrás
+    del túnel); sin ella, la del socket. Solo debe configurarse si el servidor está detrás de un proxy de confianza."""
+    general: Limitador = field(default_factory=lambda: Limitador(GENERAL_POR_MINUTO, GENERAL_RAFAGA))
+    caras: Limitador = field(default_factory=lambda: Limitador(CARAS_POR_MINUTO, CARAS_RAFAGA))
+    simultaneas: threading.BoundedSemaphore | int = SIMULTANEAS
+    cabecera_ip: str | None = None
+
+    def __post_init__(self):
+        if isinstance(self.simultaneas, int):
+            self.simultaneas = threading.BoundedSemaphore(self.simultaneas)
+
+    @classmethod
+    def desde_entorno(cls):
+        return cls(cabecera_ip=os.environ.get('MAPA_CABECERA_IP') or None)
+
+    def cliente(self, cabeceras, direccion):
+        if self.cabecera_ip:
+            valor = (cabeceras.get(self.cabecera_ip) or '').strip()
+            if valor and len(valor) <= 45:
+                return valor
+        return direccion

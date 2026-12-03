@@ -15,4 +15,9 @@ for servicio, rol in esperados.items():
     assert entorno['PGPASSWORD_FILE'] == '/run/secrets/pg_password', servicio
     assert any(s['source'] == f'pg_{rol}' and s['target'] == 'pg_password' for s in actual['secrets']), servicio
 assert config['services']['copias-externas']['profiles'] == ['copias-externas']
-print('Roles y secretos del Compose comprobados; copia externa optativa.')
+tunel = config['services']['tunel']
+assert tunel['profiles'] == ['tunel'], 'El túnel público no debe arrancar sin token'
+assert not tunel.get('ports'), 'El túnel no abre puertos'
+assert '@sha256:' in tunel['image'], 'Imagen del túnel sin fijar'
+assert config['services']['dbus-mapa']['environment']['MAPA_CABECERA_IP'] == 'CF-Connecting-IP'
+print('Roles y secretos del Compose comprobados; copia externa y túnel optativos.')
