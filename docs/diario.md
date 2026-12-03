@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 3/12/2026 (jueves) · v0.32.0 · Tu bus hasta tu parada
+
+**Petición (usuario)**: de las favoritas, el recorrido del bus más cercano hasta tu parada, «rollo Uber», con el
+tiempo que ya aparece. **Hecho**: el vehículo se identifica por su viaje (Dbus 95/95 coinciden con la red; Euskotren
+también; Renfe usa el número de tren y el viaje se añade aparte). Probado en el iPhone simulado desde Amara: el 28
+de los hospitales hacia Madrid 5 con su recorrido y «4 min». Al probar salió que el primer encuadre se hacía con
+datos calculados antes de tener la ubicación (la cabecera): ahora solo cuenta lo calculado con ella.
+
 ## 3/12/2026 (jueves) · v0.31.0 · https con Cloudflare Tunnel (preparado)
 
 **Decisión (usuario)**: https con Cloudflare Tunnel. La Raspberry ya tiene dos túneles, pero son de otros proyectos

@@ -71,7 +71,7 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
     sentidos = []
     for destino, grupo_pats in por_destino.items():
         principal = max(grupo_pats, key=lambda p: (len(p['viajes']), len(p['paradas'])))
-        pasos = defaultdict(list)           # parada -> [(hora, tiempo_real)] de todos los patrones del sentido
+        pasos = defaultdict(list)           # parada -> [(hora, tiempo_real, viaje)] de todos los patrones del sentido
         horario = []
         for p in grupo_pats:
             for v in p['viajes']:
@@ -79,14 +79,14 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
                 for pos, pid in enumerate(p['paradas'][:-1]):
                     if v.get('sube') and not v['sube'][pos]:
                         continue
-                    pasos[pid].append((v['salidas'][pos], bool(v.get('tiempo_real'))))
+                    pasos[pid].append((v['salidas'][pos], bool(v.get('tiempo_real')), v['id']))
         paradas = []
         for pid in principal['paradas']:
             q = red['paradas'][pid]
             proximos = sorted(x for x in pasos.get(pid, ()) if x[0] >= ahora_s - PASADAS_S)[:proximas]
             paradas.append({'id': pid, 'nombre': q['nombre'], 'lat': round(q['lat'], 6), 'lon': round(q['lon'], 6),
                             'proximas': [{'hora': hhmm(t), 'minutos': max(0, round((t - ahora_s) / 60)),
-                                          'tiempo_real': tr} for t, tr in proximos]})
+                                          'tiempo_real': tr, 'viaje': viaje} for t, tr, viaje in proximos]})
         trazado = aligerar(red.get('trazados', {}).get(principal.get('trazado') or '')
                            or [[x['lat'], x['lon']] for x in paradas])
         sentidos.append({'destino': destino, 'viajes': sum(len(p['viajes']) for p in grupo_pats),
