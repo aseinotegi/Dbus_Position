@@ -98,7 +98,9 @@ const metros = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m
 
 /* ------------------------------------------------------------------ selección de líneas */
 const lineasGps = () => estado.datos?.lineas || estado.rutas.filter((r) => r.gps).map((r) => r.linea);
-const visible = (l) => verGrupo('dbus') && (estado.seleccion.size ? estado.seleccion.has(l) : lineasGps().includes(l));
+// Con líneas propias (favoritas o abiertas desde Líneas) solo se ven sus autobuses: lo que hace la 5 no interesa
+const visible = (l) => verGrupo('dbus') && (estado.seleccion.size ? estado.seleccion.has(l)
+  : lineasEnMapa().length ? vehiculoVisible('dbus', l) : lineasGps().includes(l));
 // El recorrido se dibuja solo de las líneas elegidas: con todas a la vez el mapa se satura
 const rutaVisible = (l) => estado.seleccion.size > 0 && visible(l);
 const lineasActivas = () => (estado.seleccion.size ? [...estado.seleccion] : lineasGps());
@@ -287,7 +289,7 @@ async function cargarTrenes() {
 function pintarTrenes() {
   Object.values(clustersTrenes).forEach((c) => c.clearLayers());
   for (const t of estado.trenes || []) {
-    if (!verGrupo(t.grupo)) continue;
+    if (!verGrupo(t.grupo) || !vehiculoVisible(t.grupo, t.linea)) continue;
     const icono = L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
       html: `<span>${esc(t.linea || 'Tren')}</span>` });
     L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
@@ -504,13 +506,17 @@ function pedirUbicacion() {
 }
 function avisoCerca(t) { $('#cerca-nota').textContent = t; }
 
-function fijarUbicacion(lat, lon, simulada) {
+function marcarYo(lat, lon, simulada) {
   estado.yo = { lat, lon, simulada };
-  dejarDeElegir();
   if (!estado.yoMarker) {
     estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
   }
   estado.yoMarker.setLatLng([lat, lon]).bindTooltip(simulada ? 'Ubicación elegida' : 'Estás aquí');
+}
+
+function fijarUbicacion(lat, lon, simulada) {
+  marcarYo(lat, lon, simulada);
+  dejarDeElegir();
   cargarCercanas(true);
   clearInterval(estado.cercaTimer);
   estado.cercaTimer = setInterval(() => cargarCercanas(false), REFRESCO_CERCA_MS);
@@ -800,7 +806,8 @@ function flechaMini(rumbo, c) {
 function pintarLista(visibles) {
   const n = visibles.length;
   const nAnt = visibles.filter((v) => esAntiguo(edadS(v.gps_utc))).length;
-  const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ') : 'todas las líneas';
+  const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ')
+    : lineasEnMapa().length ? 'tus líneas' : 'todas las líneas';
   if (estado.tab === 'cerca') {
     $('#resumen').textContent = estado.cerca ? `${estado.cerca.paradas.length} paradas cerca · ${sel}` : 'Paradas cerca de ti';
     $('#subresumen').textContent = estado.yo ? 'Toca para ver los próximos buses' : 'Usa tu ubicación o elige un punto';
@@ -919,7 +926,6 @@ const vl = {
 // El recorrido elegido va por encima de los marcadores: si no, los grupos del resto de operadores lo tapan
 mapa.createPane('lineaSel').style.zIndex = 640;
 const capaLineaSel = L.layerGroup().addTo(mapa);
-let seleccionPrevia = null;      // selección de líneas Dbus antes de «Ver en el mapa», para devolverla al quitar
 
 function abrirVista(v) {
   document.body.dataset.vista = v;
@@ -943,16 +949,45 @@ function alternarFavoritaLinea(l) {
     : [...vl.favoritas, { clave: claveFav(l), operador: l.operador, linea: l.linea, grupo: l.grupo, color: l.color,
       destinos: l.destinos || l.sentidos?.map((s) => s.destino) || [] }];
   localStorage.setItem('plataforma.favoritas', JSON.stringify(vl.favoritas));
+  cambiaronLineasMapa();
+}
+
+/* ------------------------------------------------------------------ tus líneas en el mapa */
+// Las favoritas y las que abres desde «Líneas» (solo esta sesión). De cada una: tu parada más cercana y lo que falta.
+const REFRESCO_FAV_MS = 30000;
+const GRUPOS_CON_VEHICULOS = new Set(['dbus', 'euskotren', 'renfe']);
+const GIPUZKOA = L.latLngBounds([42.9, -2.65], [43.45, -1.7]);
+estado.fav = [];
+estado.vistas = [];
+estado.detallesVistas = {};
+const capaMias = L.layerGroup().addTo(mapa);
+
+function lineasEnMapa() {
+  const m = new Map();
+  [...vl.favoritas, ...estado.vistas].forEach((l) => { if (!m.has(claveFav(l))) m.set(claveFav(l), l); });
+  return [...m.values()].slice(0, 12);
+}
+const vehiculoVisible = (grupo, linea) => { const ls = lineasEnMapa(); return !ls.length || ls.some((l) => l.grupo === grupo && l.linea === linea); };
+const esVista = (l) => !esFavorita(l) && estado.vistas.some((v) => claveFav(v) === claveFav(l));
+
+// Con tus líneas, las burbujas de paradas de todos los operadores estorban (parecen autobuses): solo de cerca
+function ajustarParadasVisibles() {
+  document.body.classList.toggle('paradas-ocultas', lineasEnMapa().length > 0 && mapa.getZoom() < ZOOM_DETALLE_PARADAS);
+}
+mapa.on('zoomend', ajustarParadasVisibles);
+
+function cambiaronLineasMapa() {
+  ajustarParadasVisibles();
+  pintar();
+  pintarTrenes();
+  pintarRutasVistas();
   cargarFavoritas();
 }
 
-/* ------------------------------------------------------------------ favoritas en el mapa y en Cerca */
-const REFRESCO_FAV_MS = 30000;
-estado.fav = [];
-
 async function cargarFavoritas() {
-  if (!vl.favoritas.length) { estado.fav = []; pintarFavoritas(); return; }
-  const q = new URLSearchParams(vl.favoritas.slice(0, 12).map((f) => ['l', `${f.operador}:${f.linea}`]));
+  const ls = lineasEnMapa();
+  if (!ls.length) { estado.fav = []; pintarFavoritas(); return; }
+  const q = new URLSearchParams(ls.map((f) => ['l', `${f.operador}:${f.linea}`]));
   if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(5)); q.set('lon', estado.yo.lon.toFixed(5)); }
   try {
     const r = await fetch(`/api/plan/favoritas?${q}`);
@@ -963,71 +998,102 @@ async function cargarFavoritas() {
 }
 
 const textoMinutos = (x) => (x.minutos < 1 ? 'ahora' : x.minutos < 60 ? `${x.minutos} min` : x.hora);
-// El sentido que antes sale desde tu parada (con ubicación) o desde la cabecera
+const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
+// El sentido que antes pasa por tu parada más cercana
 const sentidoProximo = (f) => [...(f.sentidos || [])].filter((s) => s.proximas.length)
   .sort((a, b) => a.proximas[0].minutos - b.proximas[0].minutos)[0];
 
-const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
-// De dónde sale el número: «en Madrid 5 · 285 m» (tu parada más cercana) o «sale de Boulevard 9» (cabecera)
-const textoDesde = (s) => (s.parada.distancia_m != null
-  ? `en ${s.parada.nombre} · ${textoDistancia(s.parada.distancia_m)}` : `sale de ${s.parada.nombre}`);
-
 function pintarFavoritas() {
   const fila = $('#favoritas-mapa');
+  capaMias.clearLayers();
   fila.innerHTML = estado.fav.map((f, i) => {
-    const s = sentidoProximo(f);
+    const s = estado.yo ? sentidoProximo(f) : null;
     const x = s?.proximas[0];
-    const frase = f.sin_servicio ? `Línea ${f.linea}: hoy no tiene servicio`
-      : s ? `Línea ${f.linea} hacia ${s.destino}: ${x.minutos < 1 ? 'ahora' : `en ${textoMinutos(x)}`} ${textoDesde(s)}${x.tiempo_real ? ' (tiempo real)' : ' (horario)'}`
-        : `Línea ${f.linea}: no hay más salidas hoy`;
-    return `<button class="fav-chip${f.sin_servicio ? ' apagada' : ''}" data-i="${i}" aria-label="${esc(frase)}" title="${esc(frase)}">
+    const frase = f.sin_servicio ? `Línea ${f.linea}: hoy sin servicio`
+      : !estado.yo ? `Línea ${f.linea}: activa la ubicación para ver tu parada`
+        : s ? `Línea ${f.linea} hacia ${s.destino}: llega a ${s.parada.nombre} ${x.minutos < 1 ? 'ahora' : `en ${textoMinutos(x)}`}`
+          : `Línea ${f.linea}: no hay más hoy`;
+    const quitar = esVista(f) ? `<button class="fav-quitar" data-i="${i}" aria-label="Quitar la línea ${esc(f.linea)} del mapa">×</button>` : '';
+    return `<div class="fav-item"><button class="fav-chip${f.sin_servicio ? ' apagada' : ''}" data-i="${i}" aria-label="${esc(frase)}" title="${esc(frase)}">
       <span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span>
-      <span class="fav-texto">${f.sin_servicio ? '<b>Hoy no</b><small>sin servicio</small>' : s
-        ? `<b class="${x.tiempo_real ? 'real' : 'prog'}">${textoMinutos(x)} <span class="fav-hacia">→ ${esc(s.destino)}</span></b><small>${esc(textoDesde(s))}</small>`
-        : '<b>—</b><small>no hay más hoy</small>'}</span></button>`;
-  }).join('') + (estado.fav.length && !estado.yo
-    ? '<button class="fav-chip fav-ubicacion" id="fav-ubicacion"><span class="fav-texto"><b>📍 Tu parada</b><small>contar desde aquí</small></span></button>' : '');
+      <span class="fav-texto">${f.sin_servicio ? '<b>Hoy no</b><small>sin servicio</small>'
+        : !estado.yo ? '<b>—</b><small>activa la ubicación</small>'
+          : s ? `<b class="${x.tiempo_real ? 'real' : 'prog'}">${textoMinutos(x)} <span class="fav-hacia">· ${esc(s.parada.nombre)}</span></b><small>→ ${esc(s.destino)} · ${textoDistancia(s.parada.distancia_m)}</small>`
+            : '<b>—</b><small>no hay más hoy</small>'}</span></button>${quitar}</div>`;
+  }).join('');
   fila.hidden = !estado.fav.length;
   requestAnimationFrame(() => fila.classList.toggle('desborda', fila.scrollWidth > fila.clientWidth + 2));
-  fila.querySelectorAll('.fav-chip[data-i]').forEach((b) => b.addEventListener('click', () => {
-    const f = estado.fav[b.dataset.i];
-    if (!f.sin_servicio) verFavoritaEnMapa(f, sentidoProximo(f)?.destino);
-  }));
-  $('#fav-ubicacion')?.addEventListener('click', () => { abrirVista('cerca'); pedirUbicacion(); });
 
-  const caja = $('#cerca-favoritas');
-  caja.hidden = !estado.fav.length;
-  caja.innerHTML = `<h3 class="cf-titulo">Tus líneas ${estado.yo ? '<small>desde tu parada más cercana</small>' : '<small>desde la cabecera · usa tu ubicación para ver tu parada</small>'}</h3>`
-    + estado.fav.map((f) => `<div class="cf-linea">
-      <span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span>
-      <div class="cf-sentidos">${f.sin_servicio ? '<p class="cf-nota">Sin servicio hoy</p>' : f.sentidos.map((s) => {
-        const conAviso = avisoDe(s.parada.id, f.linea, s.destino);
-        return `<div class="cf-fila">
-        <button class="cf-sentido" data-id="${esc(s.parada.id)}" data-lat="${s.parada.lat}" data-lon="${s.parada.lon}" data-grupo="${esc(f.grupo)}" data-modo="${esc(f.modo || 'bus')}">
-          <span class="cf-texto"><b>Hacia ${esc(s.destino)}</b><small>${esc(textoDesde(s))}</small></span>
-          <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${textoMinutos(x)}</span>`).join('') : '<small>sin más hoy</small>'}</span>
-        </button>
-        <button class="cf-aviso" aria-pressed="${!!conAviso}" data-parada="${esc(s.parada.id)}" data-nombre="${esc(s.parada.nombre)}" data-linea="${esc(f.linea)}" data-destino="${esc(s.destino)}"
-          aria-label="${conAviso ? 'Quitar el aviso' : `Avísame ${AVISO_MIN} min antes`} del ${esc(f.linea)} hacia ${esc(s.destino)} en ${esc(s.parada.nombre)}"
-          ${s.proximas.length ? '' : 'disabled'}>${CAMPANA}</button></div>`;
-      }).join('')}</div></div>`).join('')
-    + (estado.avisos.length ? `<p class="cf-nota">🔔 Te avisamos ${AVISO_MIN} min antes mientras la app esté abierta.</p>` : '');
-  caja.querySelectorAll('.cf-sentido').forEach((b) => b.addEventListener('click', () => abrirParadaDe({
-    id: b.dataset.id, lat: Number(b.dataset.lat), lon: Number(b.dataset.lon), grupo: b.dataset.grupo,
-    tipo: b.dataset.modo === 'bus' ? 'bus' : 'tren' })));
-  caja.querySelectorAll('.cf-aviso').forEach((b) => b.addEventListener('click', () => alternarAviso(b.dataset)));
+  // Tu parada de cada línea, resaltada por encima del resto con lo que falta
+  estado.fav.forEach((f) => {
+    const s = estado.yo ? sentidoProximo(f) : null;
+    if (!s) return;
+    const x = s.proximas[0];
+    L.marker([s.parada.lat, s.parada.lon], { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false,
+      title: `${f.linea} → ${s.destino}: ${textoMinutos(x)} en ${s.parada.nombre}`,
+      icon: L.divIcon({ className: 'parada-mia-icono', iconSize: null, iconAnchor: [14, 34],
+        html: `<span class="parada-mia"><span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span><b class="${x.tiempo_real ? 'real' : 'prog'}">${textoMinutos(x)}</b></span>` }) })
+      .on('click', () => abrirParadaDe(paradaDe(f, s))).addTo(capaMias);
+  });
+
+  fila.querySelectorAll('.fav-chip').forEach((b) => b.addEventListener('click', () => {
+    const f = estado.fav[b.dataset.i];
+    const s = estado.yo && !f.sin_servicio ? sentidoProximo(f) : null;
+    if (!s) return;
+    mapa.flyTo([s.parada.lat, s.parada.lon], Math.max(mapa.getZoom(), 16), { duration: 0.6 });
+    abrirParadaDe(paradaDe(f, s));
+  }));
+  fila.querySelectorAll('.fav-quitar').forEach((b) => b.addEventListener('click', () => quitarVista(estado.fav[b.dataset.i])));
+}
+const paradaDe = (f, s) => ({ id: s.parada.id, lat: s.parada.lat, lon: s.parada.lon, grupo: f.grupo, tipo: f.modo === 'bus' ? 'bus' : 'tren' });
+
+// «Ver en el mapa» desde Líneas: la línea se suma a las tuyas (sus vehículos, su recorrido y tu parada)
+function verLineaEnMapa(d) {
+  if (!esFavorita(d) && !estado.vistas.some((v) => claveFav(v) === claveFav(d))) {
+    estado.vistas = [...estado.vistas, { clave: claveFav(d), operador: d.operador, linea: d.linea, grupo: d.grupo, color: d.color }];
+  }
+  estado.detallesVistas[claveFav(d)] = d;
+  cambiaronLineasMapa();
+  abrirVista('mapa');
+  const lim = L.latLngBounds(d.sentidos.flatMap((s) => s.trazado));
+  if (estado.yo) lim.extend([estado.yo.lat, estado.yo.lon]);
+  if (lim.isValid()) mapa.fitBounds(lim, { paddingTopLeft: [30, 70], paddingBottomRight: [70, 160] });
 }
 
-/* ------------------------------------------------------------------ avisos «tu bus pasa en 5 min» (con la app abierta) */
-const AVISO_MIN = 5;
-const AVISO_CADUCA_MS = 3 * 3600 * 1000;    // un aviso olvidado no salta horas después
-const MAX_AVISOS = 5;
-const CAMPANA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>';
-estado.avisos = (() => { try { return JSON.parse(localStorage.getItem('plataforma.avisos')) || []; } catch { return []; } })()
-  .filter((a) => Date.now() - a.creado < AVISO_CADUCA_MS);
-const guardarAvisos = () => localStorage.setItem('plataforma.avisos', JSON.stringify(estado.avisos));
-const avisoDe = (parada, linea, destino) => estado.avisos.find((a) => a.parada === parada && a.linea === linea && a.destino === destino);
+function quitarVista(l) {
+  estado.vistas = estado.vistas.filter((v) => claveFav(v) !== claveFav(l));
+  delete estado.detallesVistas[claveFav(l)];
+  cambiaronLineasMapa();
+}
 
+// Recorrido de las líneas abiertas desde Líneas (las favoritas no: ya sabes por dónde van)
+function pintarRutasVistas() {
+  capaLineaSel.clearLayers();
+  for (const v of estado.vistas) {
+    const d = estado.detallesVistas[claveFav(v)];
+    if (!d) continue;
+    const c = colorLinea(d);
+    d.sentidos.slice(0, 2).forEach((s) => {
+      L.polyline(s.trazado, { pane: 'lineaSel', color: '#fff', weight: 7, opacity: 0.85, interactive: false }).addTo(capaLineaSel);
+      L.polyline(s.trazado, { pane: 'lineaSel', color: c, weight: 4, opacity: 0.9, interactive: false }).addTo(capaLineaSel);
+    });
+  }
+}
+
+// Ubicación desde el arranque (se da por concedida); el navegador solo la da en https o localhost
+function seguirUbicacion() {
+  if (!navigator.geolocation || !window.isSecureContext) return;
+  navigator.geolocation.watchPosition((pos) => {
+    if (estado.yo?.simulada) return;                       // un punto elegido a mano manda
+    const antes = estado.yo;
+    marcarYo(pos.coords.latitude, pos.coords.longitude, false);
+    const aqui = L.latLng(estado.yo.lat, estado.yo.lon);
+    if (!antes) { if (GIPUZKOA.contains(aqui)) mapa.setView(aqui, 15); cargarFavoritas(); }
+    else if (aqui.distanceTo([antes.lat, antes.lon]) > 50) cargarFavoritas();
+  }, () => { /* sin permiso: las píldoras piden la ubicación */ }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+}
+
+/* ------------------------------------------------------------------ compartir favoritas con un enlace (sin cuentas) */
 function mostrarToast(texto) {
   const t = $('#toast');
   t.textContent = texto;
@@ -1036,55 +1102,6 @@ function mostrarToast(texto) {
   estado.toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
 
-function alternarAviso({ parada, nombre, linea, destino }) {
-  const ya = avisoDe(parada, linea, destino);
-  if (ya) {
-    estado.avisos = estado.avisos.filter((a) => a !== ya);
-    mostrarToast('Aviso quitado.');
-  } else {
-    estado.avisos = [...estado.avisos, { parada, nombre, linea, destino, creado: Date.now() }].slice(-MAX_AVISOS);
-    // Notificación del sistema solo si el navegador la permite (https o localhost); si no, aviso dentro de la app.
-    // Sin esperar la respuesta: el aviso queda guardado aunque el permiso tarde o no llegue.
-    if ('Notification' in window && window.isSecureContext && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => { /* sin permiso: aviso dentro de la app */ });
-    }
-    mostrarToast(`Te avisaremos ${AVISO_MIN} min antes de que el ${linea} hacia ${destino} pase por ${nombre}. Deja la app abierta.`);
-  }
-  guardarAvisos();
-  pintarFavoritas();
-  comprobarAvisos();
-}
-
-// Una comprobación cada vez: dos a la vez podrían notificar dos veces el mismo aviso
-async function comprobarAvisos() {
-  if (estado.comprobandoAvisos) { estado.repetirAvisos = true; return; }
-  estado.comprobandoAvisos = true;
-  try { await comprobarAvisosUnaVez(); } finally { estado.comprobandoAvisos = false; }
-  if (estado.repetirAvisos) { estado.repetirAvisos = false; comprobarAvisos(); }
-}
-
-async function comprobarAvisosUnaVez() {
-  const antes = estado.avisos.length;
-  estado.avisos = estado.avisos.filter((a) => Date.now() - a.creado < AVISO_CADUCA_MS);
-  for (const a of [...estado.avisos]) {
-    let d;
-    try { const r = await fetch(`/api/plan/parada?id=${encodeURIComponent(a.parada)}`); if (!r.ok) continue; d = await r.json(); } catch { continue; }
-    const x = d.lineas.find((l) => l.linea === a.linea && l.destino === a.destino)?.pasos[0];
-    if (!x || x.minutos > AVISO_MIN) continue;
-    const texto = `${a.linea} hacia ${a.destino}: ${x.minutos < 1 ? 'llega ahora' : `llega en ${x.minutos} min`} a ${a.nombre}`;
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try { new Notification('Tu bus está cerca', { body: texto, tag: `${a.parada}|${a.linea}|${a.destino}` }); } catch { /* algunos móviles solo desde service worker */ }
-    }
-    mostrarToast(`🔔 ${texto}`);
-    navigator.vibrate?.([200, 100, 200]);
-    estado.avisos = estado.avisos.filter((b) => b !== a);       // de un solo uso
-  }
-  guardarAvisos();
-  if (estado.avisos.length !== antes) pintarFavoritas();        // la campana vuelve a gris
-}
-setInterval(comprobarAvisos, REFRESCO_FAV_MS);
-
-/* ------------------------------------------------------------------ compartir favoritas con un enlace (sin cuentas) */
 const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
 
 async function compartirFavoritas() {
@@ -1151,7 +1168,8 @@ function pintarCabezaLineas() {
     <label class="vl-buscar"><span class="sr">Buscar línea</span>
       <input id="vl-buscador" type="search" placeholder="Busca una línea o un destino" autocomplete="off" value="${esc(vl.filtro)}"></label>`;
   $('#vl-cabeza').querySelectorAll('.vl-op').forEach((b) => b.addEventListener('click', () => cargarLineas(b.dataset.grupo)));
-  $('#vl-buscador').addEventListener('input', (e) => { vl.filtro = e.target.value; vl.detalle ? null : pintarListaLineas(); });
+  // Se puede buscar otra línea con una abierta: la búsqueda cierra la ficha y busca en todos los operadores
+  $('#vl-buscador').addEventListener('input', (e) => { vl.filtro = e.target.value; vl.detalle = null; pintarListaLineas(); });
 }
 
 function filaLinea(l) {
@@ -1160,18 +1178,27 @@ function filaLinea(l) {
   const nombre = l.nombre && !plano(destinos).includes(plano(l.nombre)) ? l.nombre : '';
   return `<li><button class="vl-linea" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}">
       <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>
-      <span class="vl-texto"><b>${esc(destinos || l.nombre || 'Línea ' + l.linea)}</b>${nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
+      <span class="vl-texto"><b>${esc(destinos || l.nombre || 'Línea ' + l.linea)}</b>${vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc(GRUPOS[l.grupo].nombre)}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
       <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
+}
+
+async function todasLasLineas() {
+  if (!vl.todas) {
+    try { const r = await fetch('/api/plan/lineas'); vl.todas = r.ok ? (await r.json()).lineas : null; } catch { vl.todas = null; }
+  }
+  return vl.todas;
 }
 
 function pintarListaLineas() {
   const q = vl.filtro.trim().toLowerCase();
   const coincide = (l) => !q || l.linea.toLowerCase().startsWith(q) || (l.nombre || '').toLowerCase().includes(q)
     || (l.destinos || []).some((d) => d.toLowerCase().includes(q));
+  if (q && !vl.todas) { todasLasLineas().then(() => { if (vl.filtro.trim().toLowerCase() === q && !vl.detalle) pintarListaLineas(); }); }
   const favs = vl.favoritas.filter(coincide);
-  const lista = vl.lista.filter(coincide);
+  // Al buscar, en todos los operadores (la E1 aparece aunque estés en Dbus); sin búsqueda, las del operador elegido
+  const lista = (q && vl.todas ? vl.todas : vl.lista).filter(coincide);
   $('#vl-cuerpo').innerHTML = (favs.length ? `<div class="vl-titulo-fila"><h2 class="vl-titulo">Tus favoritas</h2><button class="boton-texto vl-compartir" id="vl-compartir">Compartir</button></div><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
-    + `<h2 class="vl-titulo">${esc(GRUPOS[vl.grupo]?.nombre || '')} · ${lista.length} líneas</h2>`
+    + `<h2 class="vl-titulo">${q && vl.todas ? 'Resultados' : esc(GRUPOS[vl.grupo]?.nombre || '')} · ${lista.length} líneas</h2>`
     + (lista.length ? `<ul class="vl-lista">${lista.map(filaLinea).join('')}</ul>` : '<p class="vl-nota">Ninguna línea coincide.</p>');
   $('#vl-cuerpo').querySelectorAll('.vl-linea').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
   $('#vl-compartir')?.addEventListener('click', compartirFavoritas);
@@ -1184,9 +1211,29 @@ async function abrirLinea(operador, linea) {
     if (!r.ok) throw new Error(r.status);
     vl.detalle = await r.json();
     vl.sentido = 0;
+    vl.cerca = null;
   } catch { $('#vl-cuerpo').innerHTML = '<p class="vl-nota">No se pudo cargar la línea.</p>'; return; }
   pintarDetalle();
+  // Lo primero de la ficha: tu parada más cercana de esta línea y lo que falta
+  const d = vl.detalle;
+  const q = new URLSearchParams([['l', `${operador}:${linea}`]]);
+  if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(5)); q.set('lon', estado.yo.lon.toFixed(5)); }
+  try {
+    const r = await fetch(`/api/plan/favoritas?${q}`);
+    if (r.ok && vl.detalle === d) { vl.cerca = (await r.json()).favoritas[0]; pintarDetalle(); }
+  } catch { /* la ficha sigue sin el bloque */ }
   $('#vl-cuerpo').scrollTop = 0;
+}
+
+function htmlCercaDeTi(d) {
+  const f = vl.cerca;
+  if (!f) return '';
+  if (f.sin_servicio) return '<div class="vl-cerca"><p class="vl-nota">Hoy no tiene servicio.</p></div>';
+  if (!estado.yo) return '<div class="vl-cerca"><p class="vl-nota">Activa la ubicación para ver tu parada más cercana y lo que falta.</p></div>';
+  return `<div class="vl-cerca"><h2 class="vl-titulo">Cerca de ti</h2><ul>${f.sentidos.map((s) => `<li>
+      <span class="vl-texto"><b>${esc(s.parada.nombre)} <small class="vl-dist">${textoDistancia(s.parada.distancia_m)}</small></b><small>→ ${esc(s.destino)}</small></span>
+      <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${textoMinutos(x)}</span>`).join('') : '<small>sin más hoy</small>'}</span>
+    </li>`).join('')}</ul></div>`;
 }
 
 function pintarDetalle() {
@@ -1196,16 +1243,17 @@ function pintarDetalle() {
   const hhmmAhora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
   const proxima = s.horario.findIndex((h) => h >= hhmmAhora);
   $('#vl-cuerpo').innerHTML = `
-    <button class="vl-volver" id="vl-volver">‹ Todas las líneas</button>
+    <button class="vl-volver" id="vl-volver">‹ Líneas</button>
     <div class="vl-ficha">
       <span class="placa-linea grande" style="--c:${colorLinea(d)}">${esc(d.linea)}</span>
       <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc(d.operador_nombre)}</small></div>
       <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de' : 'Añadir a'} favoritas">${ESTRELLA_LLENA}</button>
     </div>
+    ${htmlCercaDeTi(d)}
+    <button class="boton-principal vl-mapa" id="vl-ver-mapa">${GRUPOS_CON_VEHICULOS.has(d.grupo) ? `Ver sus ${d.modo === 'bus' ? 'autobuses' : 'trenes'} en el mapa` : 'Ver en el mapa'}</button>
+    <h2 class="vl-titulo">Todas las paradas</h2>
     ${d.sentidos.length > 1 ? `<div class="vl-sentidos${d.sentidos.length > 2 ? ' muchos' : ''}" role="tablist" aria-label="Sentido">${d.sentidos.map((x, i) =>
       `<button role="tab" class="vl-sentido" data-i="${i}" aria-selected="${i === vl.sentido}">Hacia ${esc(x.destino)}</button>`).join('')}</div>` : ''}
-    <button class="boton-principal vl-mapa" id="vl-ver-mapa">Ver el recorrido en el mapa</button>
-    <h2 class="vl-titulo">Paradas</h2>
     <ol class="vl-paradas" style="--c:${colorLinea(d)}">${s.paradas.map((p, i) => `<li>
       <span class="vl-punto" aria-hidden="true"></span>
       <span class="vl-parada">${esc(p.nombre)}</span>
@@ -1217,38 +1265,16 @@ function pintarDetalle() {
     <p class="vl-nota">En negrita, la hora prevista con tiempo real; en gris, el horario.</p>`;
   $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
   $('#vl-fav').onclick = () => { alternarFavoritaLinea(d); pintarDetalle(); };
-  $('#vl-ver-mapa').onclick = () => verLineaEnMapa(d, s);
+  $('#vl-ver-mapa').onclick = () => verLineaEnMapa(d);
   document.querySelectorAll('.vl-sentido').forEach((b) => b.addEventListener('click', () => { vl.sentido = Number(b.dataset.i); pintarDetalle(); }));
-}
-
-function verLineaEnMapa(d, s) {
-  capaLineaSel.clearLayers();
-  const c = colorLinea(d);
-  const pane = 'lineaSel';
-  const traza = L.polyline(s.trazado, { pane, color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(capaLineaSel);
-  L.polyline(s.trazado, { pane, color: c, weight: 5, opacity: 1, interactive: false }).addTo(capaLineaSel);
-  s.paradas.forEach((p) => L.circleMarker([p.lat, p.lon], { pane, radius: 6, color: c, weight: 3, fillColor: '#fff', fillOpacity: 1 })
-    .bindTooltip(esc(p.nombre)).on('click', () => abrirParadaDe({ ...p, grupo: d.grupo, tipo: d.modo === 'bus' ? 'bus' : 'tren' })).addTo(capaLineaSel));
-  // En Dbus, además, solo los autobuses de esa línea; el resto del mapa se atenúa
-  if (d.grupo === 'dbus') { if (seleccionPrevia === null) seleccionPrevia = [...estado.seleccion]; cambiarSeleccion([d.linea]); }
-  document.body.classList.add('linea-enfocada');
-  document.body.classList.toggle('otros-vehiculos', d.grupo !== 'dbus');   // sin filtro propio: se atenúan
-  abrirVista('mapa');
-  mapa.fitBounds(traza.getBounds(), { paddingTopLeft: [30, 70], paddingBottomRight: [70, 150] });   // libre de la tarjeta y los controles
-  const aviso = $('#linea-en-mapa');
-  aviso.innerHTML = `<span class="placa-linea" style="--c:${c}">${esc(d.linea)}</span><span>Hacia ${esc(s.destino)}</span>
-    <button id="quitar-linea" aria-label="Quitar el recorrido">×</button>`;
-  aviso.hidden = false;
-  $('#quitar-linea').onclick = () => {
-    capaLineaSel.clearLayers(); aviso.hidden = true; document.body.classList.remove('linea-enfocada', 'otros-vehiculos');
-    if (seleccionPrevia !== null) { cambiarSeleccion(seleccionPrevia); seleccionPrevia = null; }
-  };
 }
 
 /* ------------------------------------------------------------------ arranque */
 importarFavoritas();
 cargarFavoritas();
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);
+seguirUbicacion();
+ajustarParadasVisibles();
 (async function iniciar() {
   try { estado.rutas = await (await fetch('/api/rutas')).json(); } catch { estado.rutas = []; }
   await refrescar();
@@ -1261,6 +1287,7 @@ setInterval(cargarFavoritas, REFRESCO_FAV_MS);
   const demo = params.get('yo');                 // ?yo=lat,lon para enseñar la maqueta con un punto fijo
   if (demo) {
     const [la, lo] = demo.split(',').map(Number);
-    if (Number.isFinite(la) && Number.isFinite(lo)) { cambiarTab('cerca'); alternarHoja(true); fijarUbicacion(la, lo, true); }
+    // Hace de ubicación (para probar sin https, donde el navegador no la da)
+    if (Number.isFinite(la) && Number.isFinite(lo)) { marcarYo(la, lo, true); mapa.setView([la, lo], 15); cargarFavoritas(); }
   }
 })();

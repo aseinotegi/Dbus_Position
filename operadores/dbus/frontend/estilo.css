@@ -616,10 +616,6 @@ small.dbus { color: #7a8591; }
 .vl-horas .pasada { color: #aab1ba; background: none; }
 .vl-horas .siguiente { background: var(--primario); color: #fff; }
 
-/* recorrido elegido en el mapa */
-.linea-en-mapa { position: absolute; left: 12px; bottom: 96px; z-index: 650; display: flex; align-items: center; gap: 10px;
-  padding: 8px 8px 8px 10px; background: #fff; border-radius: 14px; box-shadow: var(--sombra-fuerte); font-weight: 700; }
-.linea-en-mapa button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--fondo); font-size: 1.3rem; cursor: pointer; }
 
 @media (min-width: 900px) {
   .app { grid-template-rows: 64px 1fr; }
@@ -631,12 +627,9 @@ small.dbus { color: #7a8591; }
   .pestana-app[aria-current="page"] svg { background: none; padding: 0; width: 22px; }
   .pestana-app svg { width: 22px; height: 22px; }
   .vista-lineas { right: auto; width: 440px; box-shadow: var(--sombra-fuerte); }
-  .linea-en-mapa { left: calc(var(--ancho-panel) + 16px); bottom: 24px; }
+
 }
 
-/* recorrido enfocado: el resto de marcadores se atenúa */
-.linea-enfocada .leaflet-paradas-pane, .linea-enfocada.otros-vehiculos .leaflet-marker-pane { opacity: .4; }
-body[data-vista="cerca"] .linea-en-mapa { display: none; }
 
 /* hoja «Cerca» con el diseño nuevo: la barra de abajo sustituye a las pestañas internas */
 .pestanas-hoja { display: none; }
@@ -662,14 +655,9 @@ body[data-vista="cerca"] .interruptor, body[data-vista="cerca"] .fuentes, body[d
 .fav-chip.apagada { opacity: .6; }
 .fav-chip:focus-visible, .cf-sentido:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-mapa,
-.linea-enfocada .favoritas-mapa { display: none; }
+
 @media (min-width: 900px) { .favoritas-mapa { left: calc(var(--ancho-panel) + 16px); bottom: 24px; } }
 
-/* favoritas en Cerca */
-.cerca-favoritas { margin: 14px 0; }
-.cf-titulo { margin: 0 0 8px; font-size: .95rem; display: flex; flex-direction: column; }
-.cf-titulo small { font-weight: 500; color: var(--suave); font-size: .78rem; }
-.cf-linea { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 0;
   border-top: 1px solid var(--linea-sep); }
 .cf-linea .placa-linea { margin-top: 6px; }
 .cf-sentidos { display: flex; flex-direction: column; }
@@ -686,19 +674,9 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .fav-texto b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
 .fav-hacia { font-weight: 600; color: var(--suave); }
 .fav-texto small { color: var(--suave); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
-.fav-ubicacion { border: 1px dashed var(--primario); color: var(--primario); }
-.fav-ubicacion b { color: var(--primario); }
 
-/* fila de Cerca con campana de aviso */
-.cf-fila { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
-.cf-fila + .cf-fila { border-top: 1px dashed var(--linea-sep); }
-.cf-fila .cf-sentido + .cf-sentido { border-top: 0; }
-.cf-aviso { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; display: grid; place-items: center; }
-.cf-aviso svg { width: 20px; height: 20px; fill: #8a929c; }
-.cf-aviso[aria-pressed="true"] { background: var(--primario); }
-.cf-aviso[aria-pressed="true"] svg { fill: #fff; }
-.cf-aviso:disabled { opacity: .35; cursor: default; }
-.cf-aviso:focus-visible, .vl-compartir:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+
+
 
 /* aviso dentro de la app (y respaldo cuando el navegador no deja notificar) */
 .toast { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 3000;
@@ -708,3 +686,26 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .vl-titulo-fila { display: flex; align-items: baseline; justify-content: space-between; }
 .vl-compartir { font-weight: 700; font-size: .85rem; padding: 8px 4px; }
 .vl-compartir { width: auto; min-height: 40px; margin: 0; }
+
+/* tus líneas en el mapa: píldora (lo que falta · tu parada) con × para las abiertas desde Líneas */
+.fav-item { position: relative; flex: none; }
+.fav-quitar { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border-radius: 50%; border: 0;
+  background: var(--tinta); color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; box-shadow: var(--sombra); }
+.favoritas-mapa { padding-top: 8px; }
+/* tu parada de cada línea, por encima del resto */
+.parada-mia-icono { background: none; border: 0; }
+.parada-mia { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 10px;
+  background: #fff; box-shadow: var(--sombra-fuerte); white-space: nowrap; font-size: .85rem; border: 2px solid var(--primario); }
+.parada-mia::after { content: ''; position: absolute; left: 10px; bottom: -8px; border: 6px solid transparent; border-top-color: var(--primario); border-bottom: 0; }
+.parada-mia .placa-linea { height: 24px; min-width: 30px; font-size: .8rem; }
+.parada-mia .real { color: var(--tinta); } .parada-mia .prog { color: #6b7380; }
+/* ficha de línea: «Cerca de ti» lo primero */
+.vl-cerca { margin-top: 12px; }
+.vl-cerca .vl-titulo { margin-top: 4px; }
+.vl-cerca ul { list-style: none; margin: 0; padding: 4px 14px; background: #fff; border-radius: var(--radio); border: 2px solid var(--primario-suave); }
+.vl-cerca li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; min-height: 56px; }
+.vl-cerca li + li { border-top: 1px solid var(--linea-sep); }
+.vl-cerca .vl-proximas .real, .vl-cerca .vl-proximas .prog { font-size: 1.05rem; }
+.vl-dist { font-weight: 500; color: var(--suave); }
+.paradas-ocultas .leaflet-paradas-pane { display: none; }
+.paradas-ocultas .leaflet-marker-pane .leaflet-marker-icon:has(.ip) { display: none; }

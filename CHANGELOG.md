@@ -4,6 +4,18 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.30.0] · 3/12/2026 · El mapa enseña tus líneas
+- **Con favoritas, el mapa solo enseña sus autobuses y trenes**; lo demás, si abres una línea desde «Líneas» («Ver sus
+  autobuses en el mapa» la suma, con su recorrido; × la quita). Las burbujas de paradas se ocultan hasta acercarse
+  (zoom 16), porque parecían autobuses.
+- Cada línea en el mapa: **tu parada más cercana y lo que falta**, en la píldora («2 min · Madrid 5 → Boulevard · 285
+  m») y resaltada sobre el mapa. Tocarla lleva a la parada y abre su tarjeta.
+- **Ubicación desde el arranque** (se da por concedida). El navegador solo la da en https o localhost: hasta tener
+  https, `?yo=lat,lon` hace de ubicación.
+- **Líneas**: el buscador funciona con una línea abierta y busca en todos los operadores; la ficha empieza por
+  «Cerca de ti» (tu parada en cada sentido y lo que falta).
+- Fuera: el bloque de favoritas de «Cerca» y la campana de avisos de la v0.29.0.
+
 ## [0.29.0] · 3/12/2026 · Favoritas que se entienden, avisos y enlace para compartir
 - **Píldoras de favoritas explicadas**: «3 min → Intxaurrondo Sur · en Askatasuna 15 · 1.5 km» (desde tu parada más
   cercana) o «sale de Boulevard 15» (desde la cabecera, sin ubicación). Antes solo decía «29 · 4 min» y no se sabía de

@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 3/12/2026 (jueves) · v0.30.0 · El mapa enseña tus líneas
+
+**Decisión (usuario)**: la gente consulta una línea concreta. Con ubicación siempre, cada favorita dice tu parada más
+cercana y lo que falta, nada más, resaltada en el mapa; los autobuses del resto no interesan salvo que abras esa línea;
+buscar otra línea sin volver atrás; y mejor «cerca de ti» que el recorrido. **Hecho** (iPhone simulado desde Amara con
+la 28 y la E1): «8 autobuses · tus líneas», Madrid 5 con «28 · 2 min»; abrir la 5 desde Líneas la suma (14 autobuses) y
+× la quita. Se quitan la campana de avisos y el bloque de Cerca. Pendiente que condiciona todo: **https**, sin el cual
+el navegador no da la ubicación.
+
 ## 3/12/2026 (jueves) · v0.29.0 · Favoritas que se entienden, avisos y compartir
 
 **Problema (usuario)**: «29 · 4 min» en el mapa: ¿4 minutos para qué, desde dónde? Sin ubicación era la salida desde la
