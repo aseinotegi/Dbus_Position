@@ -11,7 +11,8 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 | 1b | **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
 | 1c | **Llegadas de Lurraldebus y urbanos según horario** en el mapa (posición teórica, marcada como tal) | Sin tiempo real publicado, es lo único posible | Medio | Medio |
 | 1d | **Recorrido de una línea** al tocarla en la tarjeta de la parada (desde la pestaña Líneas ya está, v0.27.0) | Ver a dónde va sin salir del mapa | Alto | Bajo |
-| 1f | **Avisos con la app cerrada** (hoy, v0.29.0, solo con la app abierta): requiere https, service worker y Web Push con un servidor que guarde suscripciones; depende del acceso estable (#9) | El aviso sirve de verdad cuando el móvil está en el bolsillo | Alto | Medio |
+| 1f | **https para la app** (acceso estable, #9): sin él el navegador no da la ubicación y la v0.30.0 se basa en ella | Sin ubicación no hay «tu parada» | Alto | Bajo |
+| 1g | Avisos «tu bus llega en 5 min» (probados en la v0.29.0 y retirados en la v0.30.0 por sencillez); retomar con https y Web Push si se piden | El aviso sirve con el móvil en el bolsillo | Medio | Medio |
 | 1e | **«¿A dónde quieres ir?»** con paradas útiles resaltadas (las preferencias al entrar ya están, v0.24.0) | Ayuda real al que no conoce la red (ver el plan) | Alto | Medio |
 | 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed | Es lo que hará Google al recibirlo | Alto | Bajo |
 | 3 | **Evaluar el feed tal cual se publica** (sus horas frente al paso real), no solo el método | Es la cifra que irá al informe y al contrato con Dbus | Alto | Bajo |
