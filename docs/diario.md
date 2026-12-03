@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 3/12/2026 (jueves) · v0.32.1 · https en marcha
+
+El usuario da de alta el túnel y `transporte.andersein.com`. Comprobado: página, API y salud por https (Cloudflare,
+Madrid) y, en el iPhone simulado con ubicación concedida, «28 · 4 min · Madrid 14» con su bus y su recorrido. Sin
+Cloudflare Access todavía: la dirección es pública. Al arrancar el túnel, Docker avisó de que la Raspberry no aplica
+límites de memoria (`cgroup_disable=memory` en el arranque): anotado como Q15, el arreglo requiere reiniciar.
+
 ## 3/12/2026 (jueves) · v0.32.0 · Tu bus hasta tu parada
 
 **Petición (usuario)**: de las favoritas, el recorrido del bus más cercano hasta tu parada, «rollo Uber», con el

@@ -152,6 +152,10 @@ Alta (una vez, en el panel de Cloudflare con la cuenta del dominio):
    docker compose up -d tunel && docker compose ps tunel
    ```
 
+En marcha desde el 3/12/2026 en `https://transporte.andersein.com` (subdominio de prueba), **sin Cloudflare
+Access**: cualquiera con la dirección ve el mapa. Para restringirlo: Zero Trust → Access → Applications → Self-hosted
+con ese dominio y una política *Allow* por correo.
+
 Comprobación: `curl -sI https://<subdominio>/salud` da 200 y `docker compose ps tunel` sale *healthy* (la sonda es
 `cloudflared tunnel ready`). Retirada: `docker compose stop tunel` y quitar `tunel` de `COMPOSE_PROFILES`; el mapa
 sigue en la red local. Cambio de token: sustituir el fichero y `docker compose restart tunel`.

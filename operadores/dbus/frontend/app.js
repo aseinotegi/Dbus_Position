@@ -1061,6 +1061,7 @@ function pintarFavoritas() {
 const capaTramos = L.layerGroup().addTo(mapa);
 estado.detallesFav = {};            // clave -> {d, cargado}: recorrido de cada línea tuya (una vez por hora)
 const DETALLE_VIGENCIA_MS = 3600 * 1000;
+const TRAMO_MAX_MIN = 15;          // más lejos, el recorrido cruza media ciudad y estorba: basta con el tiempo
 
 function detalleFav(f) {
   const c = estado.detallesFav[claveFav(f)];
@@ -1103,6 +1104,7 @@ function pintarTramos() {
     const s = sentidoProximo(f);
     if (s?.parada.distancia_m == null) continue;          // datos calculados sin tu ubicación: no es «tu» parada
     const x = s.proximas[0];
+    if (x.minutos > TRAMO_MAX_MIN) continue;
     const veh = vehiculoDelViaje(f.grupo, x.viaje);
     if (!veh) continue;                                   // aún no ha salido o no da posición: basta con el tiempo
     const c = colorLinea(f);
