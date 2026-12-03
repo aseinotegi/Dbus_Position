@@ -47,6 +47,7 @@ class TestEstimados(unittest.TestCase):
         self.assertEqual(p['proxima'], 'Estación 1')
         self.assertTrue(p['tiempo_real'])
         self.assertEqual(p['retraso_s'], 120)
+        self.assertEqual(p['viaje'], red()['patrones'][0]['viajes'][0]['id'])   # para saber qué tren va a tu parada
 
     def test_parado_en_la_estacion(self):
         p = self.pos(330)                                   # llegó a las 300, sale a las 360
@@ -78,7 +79,8 @@ class TestGps(unittest.TestCase):
         self.assertEqual((c1['linea'], c1['destino'], c1['grupo'], c1['fuente'], c1['edad_s'], c1['retraso_s']),
                          ('C1', 'Irun', 'renfe', 'gps', 90, -30))
         self.assertEqual(c1['proxima'], 'Irun')
-        self.assertEqual((otro['linea'], otro['grupo']), (None, 'renfe'))
+        self.assertEqual(c1['viaje'], '6135X26722C1')                  # el id del tren es el vehículo; el viaje, aparte
+        self.assertEqual((otro['linea'], otro['grupo'], otro['viaje']), (None, 'renfe', None))
 
 
 class TestAPI(unittest.TestCase):

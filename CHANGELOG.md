@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.32.0] · 3/12/2026 · Tu bus hasta tu parada, al estilo Uber
+- De cada línea tuya, el **autobús o tren que llega antes a tu parada** se dibuja destacado (con su icono aunque los
+  demás vayan en burbujas) y, desde él hasta tu parada, **su recorrido**; el tiempo, el de la píldora y la parada.
+- Se identifica por el viaje: la API de líneas da ahora el `viaje` de cada próxima salida y la de trenes el `viaje`
+  de cada tren (Renfe da el número de tren como id). Dbus ya lo daba (`viaje_id`). Con pruebas.
+- Al abrir, el mapa encuadra una vez tu ubicación, tu parada y tu bus (salvo que ya lo hayas movido).
+- Corregido: al llegar la ubicación, una respuesta calculada sin ella podía dar por «tu parada» la cabecera.
+
 ## [0.31.0] · 3/12/2026 · Preparado para https con Cloudflare Tunnel
 - Servicio **`tunel`** (cloudflared 2026.11.2 fijado por digest, perfil `tunel`): túnel propio del proyecto hacia
   `dbus-mapa`, sin puertos abiertos, solo lectura, sin capacidades, token como secreto. Arranca cuando existe el

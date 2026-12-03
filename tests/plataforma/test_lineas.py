@@ -17,8 +17,8 @@ def red():
     paradas['lurraldebus-x:9'] = {'nombre': 'Tolosa', 'lat': 43.13, 'lon': -2.07, 'operador': 'lurraldebus-x',
                                   'modos': ['bus']}
 
-    def viaje(salidas, real=None):
-        v = {'id': 'v', 'llegadas': salidas, 'salidas': salidas, 'sube': None, 'baja': None}
+    def viaje(salidas, real=None, id='v'):
+        v = {'id': id, 'llegadas': salidas, 'salidas': salidas, 'sube': None, 'baja': None}
         if real is not None:
             v.update(salidas=[t + real for t in salidas], salidas_prog=salidas, tiempo_real='GPS')
         return v
@@ -26,8 +26,8 @@ def red():
     return {'paradas': paradas, 'trazados': {'dbus:S': [[43.31, -1.98], [43.313, -1.98]]}, 'patrones': [
         {'id': 'dbus:0', 'operador': 'dbus', 'linea': '5', 'nombre': 'Benta Berri', 'color': None, 'modo': 'bus',
          'destino': 'Benta Berri', 'trazado': 'dbus:S', 'paradas': ida,
-         'viajes': [viaje([8 * H, 8 * H + 60, 8 * H + 120, 8 * H + 180], real=120),
-                    viaje([9 * H, 9 * H + 60, 9 * H + 120, 9 * H + 180])]},
+         'viajes': [viaje([8 * H, 8 * H + 60, 8 * H + 120, 8 * H + 180], real=120, id='ida8'),
+                    viaje([9 * H, 9 * H + 60, 9 * H + 120, 9 * H + 180], id='ida9')]},
         {'id': 'dbus:1', 'operador': 'dbus', 'linea': '5', 'nombre': 'Benta Berri', 'color': None, 'modo': 'bus',
          'destino': 'Benta Berri', 'trazado': None, 'paradas': ida[1:],               # variante corta
          'viajes': [viaje([8 * H + 600, 8 * H + 660, 8 * H + 720])]},
@@ -63,6 +63,7 @@ class TestDetalle(unittest.TestCase):
         self.assertEqual(ida['horario'], ['08:00', '08:10', '09:00'])        # programadas, también la variante
         p0 = ida['paradas'][0]['proximas']
         self.assertEqual([(x['hora'], x['minutos'], x['tiempo_real']) for x in p0], [('08:02', 2, True), ('09:00', 60, False)])
+        self.assertEqual([x['viaje'] for x in p0], ['ida8', 'ida9'])        # para dibujar el bus que viene
         # En la parada 1 pasan las dos variantes: la prevista de las 8:03 y la corta de las 8:10
         self.assertEqual([x['hora'] for x in ida['paradas'][1]['proximas']], ['08:03', '08:10'])
         self.assertEqual(ida['paradas'][3]['proximas'], [])                  # final: no se sube

@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.32.0 | 3/12/2026 | Tu bus hasta tu parada (al estilo Uber): vehículo por su viaje y su recorrido hasta la parada |
 | v0.31.0 | 3/12/2026 | Túnel https propio preparado (Cloudflare) y límites de peticiones del mapa |
 | v0.30.0 | 3/12/2026 | El mapa enseña tus líneas: solo sus vehículos, tu parada más cercana y lo que falta; ubicación desde el arranque |
 | v0.29.0 | 3/12/2026 | Favoritas explicadas (destino y parada), «Avísame» 5 min antes y compartir favoritas con un enlace |

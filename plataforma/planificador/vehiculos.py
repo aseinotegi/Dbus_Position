@@ -88,7 +88,7 @@ def estimados(red, ahora_s, cache, operadores=ESTIMADOS):
                 f = (ahora_s - sal[i]) / tramo if tramo > 0 else 0.0
                 d = geo.estaciones[i] + (geo.estaciones[i + 1] - geo.estaciones[i]) * min(1.0, max(0.0, f))
             lat, lon = geo.punto(d)
-            salida.append({'id': v['id'], 'grupo': grupo(pat['operador']), 'operador': pat['operador'],
+            salida.append({'id': v['id'], 'viaje': v['id'], 'grupo': grupo(pat['operador']), 'operador': pat['operador'],
                            'linea': pat['linea'], 'destino': pat['destino'], 'lat': round(lat, 6),
                            'lon': round(lon, 6), 'fuente': 'estimada', 'tiempo_real': bool(v.get('tiempo_real')),
                            'retraso_s': v.get('retraso_s'), 'proxima': _proxima(red, pat, v, ahora_s)})
@@ -115,7 +115,8 @@ def con_gps(red, filas, ahora, ahora_s):
         if not (la0 <= lat <= la1 and lo0 <= lon <= lo1):
             continue
         pat, v = viajes.get(viaje, (None, None))
-        salida.append({'id': f'{esquema}:{vehiculo}', 'grupo': grupo(pat['operador'] if pat else esquema),
+        salida.append({'id': f'{esquema}:{vehiculo}', 'viaje': v['id'] if v else None,
+                       'grupo': grupo(pat['operador'] if pat else esquema),
                        'operador': pat['operador'] if pat else esquema,
                        'linea': pat['linea'] if pat else None, 'destino': pat['destino'] if pat else None,
                        'lat': round(lat, 6), 'lon': round(lon, 6), 'fuente': 'gps',
