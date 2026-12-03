@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.29.0] · 3/12/2026 · Favoritas que se entienden, avisos y enlace para compartir
+- **Píldoras de favoritas explicadas**: «3 min → Intxaurrondo Sur · en Askatasuna 15 · 1.5 km» (desde tu parada más
+  cercana) o «sale de Boulevard 15» (desde la cabecera, sin ubicación). Antes solo decía «29 · 4 min» y no se sabía de
+  dónde salía. Sin ubicación, una píldora «📍 Tu parada» la pide.
+- **Avísame**: campana en cada favorita de Cerca. Avisa una vez cuando al bus o tren le faltan 5 min para esa parada
+  (hora prevista con tiempo real), con notificación del sistema si el navegador la permite (https o localhost) y, si
+  no, aviso dentro de la app y vibración. **Solo con la app abierta**; caduca a las 3 h.
+- **Compartir favoritas** con un enlace (`?favoritas=dbus:28,euskotren:E1`, sin cuentas): al abrirlo en otro móvil se
+  añaden (validadas, como mucho 12) y el enlace se limpia de la barra.
+
 ## [0.28.1] · 2/12/2026 · Favoritas: solo sentidos que pasan cerca
 - Con ubicación, en las favoritas solo salen los sentidos con una parada a menos de 2 km (si ninguno, el más
   cercano). En producción la E1 proponía «Hacia Ermua» desde Eibar, a 42 km, a quien estaba en Amara. Con prueba de

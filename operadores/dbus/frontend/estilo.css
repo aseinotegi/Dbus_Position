@@ -679,3 +679,32 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .cf-texto { display: flex; flex-direction: column; min-width: 0; }
 .cf-texto b { font-size: .92rem; } .cf-texto small { color: var(--suave); font-size: .8rem; }
 .cf-nota { margin: 8px 0; color: var(--suave); }
+
+/* píldora de favorita con su explicación: minutos y destino; debajo, desde qué parada */
+.fav-chip { height: 54px; padding-right: 14px; max-width: 250px; }
+.fav-texto { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; text-align: left; }
+.fav-texto b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.fav-hacia { font-weight: 600; color: var(--suave); }
+.fav-texto small { color: var(--suave); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.fav-ubicacion { border: 1px dashed var(--primario); color: var(--primario); }
+.fav-ubicacion b { color: var(--primario); }
+
+/* fila de Cerca con campana de aviso */
+.cf-fila { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.cf-fila + .cf-fila { border-top: 1px dashed var(--linea-sep); }
+.cf-fila .cf-sentido + .cf-sentido { border-top: 0; }
+.cf-aviso { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; display: grid; place-items: center; }
+.cf-aviso svg { width: 20px; height: 20px; fill: #8a929c; }
+.cf-aviso[aria-pressed="true"] { background: var(--primario); }
+.cf-aviso[aria-pressed="true"] svg { fill: #fff; }
+.cf-aviso:disabled { opacity: .35; cursor: default; }
+.cf-aviso:focus-visible, .vl-compartir:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+
+/* aviso dentro de la app (y respaldo cuando el navegador no deja notificar) */
+.toast { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 3000;
+  width: min(92vw, 420px); padding: 12px 16px; border-radius: 14px; background: var(--tinta); color: #fff;
+  box-shadow: var(--sombra-fuerte); font-weight: 600; font-size: .92rem; line-height: 1.35; }
+
+.vl-titulo-fila { display: flex; align-items: baseline; justify-content: space-between; }
+.vl-compartir { font-weight: 700; font-size: .85rem; padding: 8px 4px; }
+.vl-compartir { width: auto; min-height: 40px; margin: 0; }
