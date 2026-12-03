@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.32.1] · 3/12/2026 · https en marcha
+- **https en marcha** en `https://transporte.andersein.com` (túnel propio): el navegador da la ubicación real.
+  Comprobado en el iPhone simulado con ubicación concedida.
+- El recorrido de tu bus a tu parada solo se dibuja si llega en 15 min o menos: la E1 a 22 min cruzaba media ciudad.
+- Nuevo riesgo Q15: la Raspberry arranca sin límites de memoria (`cgroup_disable=memory`); todos los `mem_limit` se
+  ignoran.
+
 ## [0.32.0] · 3/12/2026 · Tu bus hasta tu parada, al estilo Uber
 - De cada línea tuya, el **autobús o tren que llega antes a tu parada** se dibuja destacado (con su icono aunque los
   demás vayan en burbujas) y, desde él hasta tu parada, **su recorrido**; el tiempo, el de la píldora y la parada.

@@ -11,7 +11,6 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 | 1b | **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
 | 1c | **Llegadas de Lurraldebus y urbanos según horario** en el mapa (posición teórica, marcada como tal) | Sin tiempo real publicado, es lo único posible | Medio | Medio |
 | 1d | **Recorrido de una línea** al tocarla en la tarjeta de la parada (desde la pestaña Líneas ya está, v0.27.0) | Ver a dónde va sin salir del mapa | Alto | Bajo |
-| 1f | **https para la app** (acceso estable, #9): sin él el navegador no da la ubicación y la v0.30.0 se basa en ella | Sin ubicación no hay «tu parada» | Alto | Bajo |
 | 1g | Avisos «tu bus llega en 5 min» (probados en la v0.29.0 y retirados en la v0.30.0 por sencillez); retomar con https y Web Push si se piden | El aviso sirve con el móvil en el bolsillo | Medio | Medio |
 | 1e | **«¿A dónde quieres ir?»** con paradas útiles resaltadas (las preferencias al entrar ya están, v0.24.0) | Ayuda real al que no conoce la red (ver el plan) | Alto | Medio |
 | 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed | Es lo que hará Google al recibirlo | Alto | Bajo |
@@ -26,7 +25,7 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 | 6 | **Tráfico en vivo** con lo que tardan los buses de delante: medido el 1/12, solo ≈ 2 % (correlación 0,19); retomarlo con peso aprendido cuando haya más semanas | Mejora pequeña pero consistente | Medio | Medio |
 | 7 | **Modelo combinado** (GPS cerca, tramos lejos) cuando haya 2–3 semanas | Mejora a más de 10–15 min, donde aún fallamos | Alto | Medio |
 | 8 | **Panel para operadores**: puntualidad, tramos lentos, agrupamientos, salidas adelantadas | Valor que Google no da; argumento para la Diputación | Alto | Medio |
-| 9 | **Acceso estable sin túnel SSH** (Tailscale o Cloudflare Tunnel) | Necesario para la demo y para que Dbus pruebe el feed. Requiere tu decisión | Alto | Bajo |
+| 9 | **Restringir o abrir `transporte.andersein.com`** (acceso estable ya en marcha por Cloudflare Tunnel, v0.32.1): Cloudflare Access mientras sea de prueba; regla de límite y CSP antes de anunciarlo | Hoy cualquiera con la dirección lo ve | Alto | Bajo |
 | 10 | **Probabilidad de llegar al transbordo** con los márgenes | Lo único del planificador que Google no ofrece | Medio | Medio |
 | 12 | **Copias fuera de la Raspberry** | Un fallo del SSD perdería todo el histórico | Medio | Bajo |
 
