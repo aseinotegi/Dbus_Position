@@ -967,36 +967,160 @@ const textoMinutos = (x) => (x.minutos < 1 ? 'ahora' : x.minutos < 60 ? `${x.min
 const sentidoProximo = (f) => [...(f.sentidos || [])].filter((s) => s.proximas.length)
   .sort((a, b) => a.proximas[0].minutos - b.proximas[0].minutos)[0];
 
+const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
+// De dónde sale el número: «en Madrid 5 · 285 m» (tu parada más cercana) o «sale de Boulevard 9» (cabecera)
+const textoDesde = (s) => (s.parada.distancia_m != null
+  ? `en ${s.parada.nombre} · ${textoDistancia(s.parada.distancia_m)}` : `sale de ${s.parada.nombre}`);
+
 function pintarFavoritas() {
   const fila = $('#favoritas-mapa');
   fila.innerHTML = estado.fav.map((f, i) => {
     const s = sentidoProximo(f);
-    return `<button class="fav-chip${f.sin_servicio ? ' apagada' : ''}" data-i="${i}"
-      aria-label="Línea ${esc(f.linea)}${s ? `, hacia ${esc(s.destino)}, ${textoMinutos(s.proximas[0])}` : ''}">
+    const x = s?.proximas[0];
+    const frase = f.sin_servicio ? `Línea ${f.linea}: hoy no tiene servicio`
+      : s ? `Línea ${f.linea} hacia ${s.destino}: ${x.minutos < 1 ? 'ahora' : `en ${textoMinutos(x)}`} ${textoDesde(s)}${x.tiempo_real ? ' (tiempo real)' : ' (horario)'}`
+        : `Línea ${f.linea}: no hay más salidas hoy`;
+    return `<button class="fav-chip${f.sin_servicio ? ' apagada' : ''}" data-i="${i}" aria-label="${esc(frase)}" title="${esc(frase)}">
       <span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span>
-      <span>${f.sin_servicio ? 'hoy no' : s ? `<b class="${s.proximas[0].tiempo_real ? 'real' : 'prog'}">${textoMinutos(s.proximas[0])}</b>` : '—'}</span></button>`;
-  }).join('');
+      <span class="fav-texto">${f.sin_servicio ? '<b>Hoy no</b><small>sin servicio</small>' : s
+        ? `<b class="${x.tiempo_real ? 'real' : 'prog'}">${textoMinutos(x)} <span class="fav-hacia">→ ${esc(s.destino)}</span></b><small>${esc(textoDesde(s))}</small>`
+        : '<b>—</b><small>no hay más hoy</small>'}</span></button>`;
+  }).join('') + (estado.fav.length && !estado.yo
+    ? '<button class="fav-chip fav-ubicacion" id="fav-ubicacion"><span class="fav-texto"><b>📍 Tu parada</b><small>contar desde aquí</small></span></button>' : '');
   fila.hidden = !estado.fav.length;
   requestAnimationFrame(() => fila.classList.toggle('desborda', fila.scrollWidth > fila.clientWidth + 2));
-  fila.querySelectorAll('.fav-chip').forEach((b) => b.addEventListener('click', () => {
+  fila.querySelectorAll('.fav-chip[data-i]').forEach((b) => b.addEventListener('click', () => {
     const f = estado.fav[b.dataset.i];
     if (!f.sin_servicio) verFavoritaEnMapa(f, sentidoProximo(f)?.destino);
   }));
+  $('#fav-ubicacion')?.addEventListener('click', () => { abrirVista('cerca'); pedirUbicacion(); });
 
   const caja = $('#cerca-favoritas');
   caja.hidden = !estado.fav.length;
   caja.innerHTML = `<h3 class="cf-titulo">Tus líneas ${estado.yo ? '<small>desde tu parada más cercana</small>' : '<small>desde la cabecera · usa tu ubicación para ver tu parada</small>'}</h3>`
     + estado.fav.map((f) => `<div class="cf-linea">
       <span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span>
-      <div class="cf-sentidos">${f.sin_servicio ? '<p class="cf-nota">Sin servicio hoy</p>' : f.sentidos.map((s) => `
+      <div class="cf-sentidos">${f.sin_servicio ? '<p class="cf-nota">Sin servicio hoy</p>' : f.sentidos.map((s) => {
+        const conAviso = avisoDe(s.parada.id, f.linea, s.destino);
+        return `<div class="cf-fila">
         <button class="cf-sentido" data-id="${esc(s.parada.id)}" data-lat="${s.parada.lat}" data-lon="${s.parada.lon}" data-grupo="${esc(f.grupo)}" data-modo="${esc(f.modo || 'bus')}">
-          <span class="cf-texto"><b>Hacia ${esc(s.destino)}</b>
-            <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${s.parada.distancia_m < 1000 ? `${s.parada.distancia_m} m` : `${(s.parada.distancia_m / 1000).toFixed(1)} km`}` : ''}</small></span>
+          <span class="cf-texto"><b>Hacia ${esc(s.destino)}</b><small>${esc(textoDesde(s))}</small></span>
           <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${textoMinutos(x)}</span>`).join('') : '<small>sin más hoy</small>'}</span>
-        </button>`).join('')}</div></div>`).join('');
+        </button>
+        <button class="cf-aviso" aria-pressed="${!!conAviso}" data-parada="${esc(s.parada.id)}" data-nombre="${esc(s.parada.nombre)}" data-linea="${esc(f.linea)}" data-destino="${esc(s.destino)}"
+          aria-label="${conAviso ? 'Quitar el aviso' : `Avísame ${AVISO_MIN} min antes`} del ${esc(f.linea)} hacia ${esc(s.destino)} en ${esc(s.parada.nombre)}"
+          ${s.proximas.length ? '' : 'disabled'}>${CAMPANA}</button></div>`;
+      }).join('')}</div></div>`).join('')
+    + (estado.avisos.length ? `<p class="cf-nota">🔔 Te avisamos ${AVISO_MIN} min antes mientras la app esté abierta.</p>` : '');
   caja.querySelectorAll('.cf-sentido').forEach((b) => b.addEventListener('click', () => abrirParadaDe({
     id: b.dataset.id, lat: Number(b.dataset.lat), lon: Number(b.dataset.lon), grupo: b.dataset.grupo,
     tipo: b.dataset.modo === 'bus' ? 'bus' : 'tren' })));
+  caja.querySelectorAll('.cf-aviso').forEach((b) => b.addEventListener('click', () => alternarAviso(b.dataset)));
+}
+
+/* ------------------------------------------------------------------ avisos «tu bus pasa en 5 min» (con la app abierta) */
+const AVISO_MIN = 5;
+const AVISO_CADUCA_MS = 3 * 3600 * 1000;    // un aviso olvidado no salta horas después
+const MAX_AVISOS = 5;
+const CAMPANA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>';
+estado.avisos = (() => { try { return JSON.parse(localStorage.getItem('plataforma.avisos')) || []; } catch { return []; } })()
+  .filter((a) => Date.now() - a.creado < AVISO_CADUCA_MS);
+const guardarAvisos = () => localStorage.setItem('plataforma.avisos', JSON.stringify(estado.avisos));
+const avisoDe = (parada, linea, destino) => estado.avisos.find((a) => a.parada === parada && a.linea === linea && a.destino === destino);
+
+function mostrarToast(texto) {
+  const t = $('#toast');
+  t.textContent = texto;
+  t.hidden = false;
+  clearTimeout(estado.toastTimer);
+  estado.toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+
+function alternarAviso({ parada, nombre, linea, destino }) {
+  const ya = avisoDe(parada, linea, destino);
+  if (ya) {
+    estado.avisos = estado.avisos.filter((a) => a !== ya);
+    mostrarToast('Aviso quitado.');
+  } else {
+    estado.avisos = [...estado.avisos, { parada, nombre, linea, destino, creado: Date.now() }].slice(-MAX_AVISOS);
+    // Notificación del sistema solo si el navegador la permite (https o localhost); si no, aviso dentro de la app.
+    // Sin esperar la respuesta: el aviso queda guardado aunque el permiso tarde o no llegue.
+    if ('Notification' in window && window.isSecureContext && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => { /* sin permiso: aviso dentro de la app */ });
+    }
+    mostrarToast(`Te avisaremos ${AVISO_MIN} min antes de que el ${linea} hacia ${destino} pase por ${nombre}. Deja la app abierta.`);
+  }
+  guardarAvisos();
+  pintarFavoritas();
+  comprobarAvisos();
+}
+
+// Una comprobación cada vez: dos a la vez podrían notificar dos veces el mismo aviso
+async function comprobarAvisos() {
+  if (estado.comprobandoAvisos) { estado.repetirAvisos = true; return; }
+  estado.comprobandoAvisos = true;
+  try { await comprobarAvisosUnaVez(); } finally { estado.comprobandoAvisos = false; }
+  if (estado.repetirAvisos) { estado.repetirAvisos = false; comprobarAvisos(); }
+}
+
+async function comprobarAvisosUnaVez() {
+  const antes = estado.avisos.length;
+  estado.avisos = estado.avisos.filter((a) => Date.now() - a.creado < AVISO_CADUCA_MS);
+  for (const a of [...estado.avisos]) {
+    let d;
+    try { const r = await fetch(`/api/plan/parada?id=${encodeURIComponent(a.parada)}`); if (!r.ok) continue; d = await r.json(); } catch { continue; }
+    const x = d.lineas.find((l) => l.linea === a.linea && l.destino === a.destino)?.pasos[0];
+    if (!x || x.minutos > AVISO_MIN) continue;
+    const texto = `${a.linea} hacia ${a.destino}: ${x.minutos < 1 ? 'llega ahora' : `llega en ${x.minutos} min`} a ${a.nombre}`;
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification('Tu bus está cerca', { body: texto, tag: `${a.parada}|${a.linea}|${a.destino}` }); } catch { /* algunos móviles solo desde service worker */ }
+    }
+    mostrarToast(`🔔 ${texto}`);
+    navigator.vibrate?.([200, 100, 200]);
+    estado.avisos = estado.avisos.filter((b) => b !== a);       // de un solo uso
+  }
+  guardarAvisos();
+  if (estado.avisos.length !== antes) pintarFavoritas();        // la campana vuelve a gris
+}
+setInterval(comprobarAvisos, REFRESCO_FAV_MS);
+
+/* ------------------------------------------------------------------ compartir favoritas con un enlace (sin cuentas) */
+const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
+
+async function compartirFavoritas() {
+  const url = new URL(location.origin + location.pathname);
+  url.searchParams.set('favoritas', vl.favoritas.map((f) => `${f.operador}:${f.linea}`).join(','));
+  const texto = `Mis líneas: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Gipuzkoa en tiempo real', text: texto, url: url.href });
+    else { await navigator.clipboard.writeText(url.href); mostrarToast('Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.'); }
+  } catch { prompt('Copia este enlace y ábrelo en el otro móvil:', url.href); }
+}
+
+async function importarFavoritas() {
+  const url = new URL(location);
+  const valor = url.searchParams.get('favoritas');
+  if (!valor) return;
+  url.searchParams.delete('favoritas');
+  history.replaceState(null, '', url);
+  const pedidas = [...new Set(valor.split(','))].filter((x) => x.length <= 100 && PATRON_FAV.test(x)).slice(0, 12)
+    .filter((x) => !vl.favoritas.some((f) => f.clave === x.replace(':', '|')));
+  if (!pedidas.length) { mostrarToast('Esas favoritas ya las tenías.'); return; }
+  let datos = [];
+  try {
+    const r = await fetch(`/api/plan/favoritas?${new URLSearchParams(pedidas.map((x) => ['l', x]))}`);
+    if (r.ok) datos = (await r.json()).favoritas;
+  } catch { /* se añaden sin destinos */ }
+  pedidas.forEach((x, i) => {
+    const [operador, linea] = x.split(':');
+    const d = datos[i] || {};
+    vl.favoritas.push({ clave: `${operador}|${linea}`, operador, linea, grupo: d.grupo, color: d.color,
+      destinos: (d.sentidos || []).map((s) => s.destino) });
+  });
+  vl.favoritas = vl.favoritas.slice(0, 12);
+  localStorage.setItem('plataforma.favoritas', JSON.stringify(vl.favoritas));
+  mostrarToast(`Añadidas ${pedidas.length} favoritas.`);
+  cargarFavoritas();
 }
 
 async function verFavoritaEnMapa(f, destino) {
@@ -1046,10 +1170,11 @@ function pintarListaLineas() {
     || (l.destinos || []).some((d) => d.toLowerCase().includes(q));
   const favs = vl.favoritas.filter(coincide);
   const lista = vl.lista.filter(coincide);
-  $('#vl-cuerpo').innerHTML = (favs.length ? `<h2 class="vl-titulo">Tus favoritas</h2><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
+  $('#vl-cuerpo').innerHTML = (favs.length ? `<div class="vl-titulo-fila"><h2 class="vl-titulo">Tus favoritas</h2><button class="boton-texto vl-compartir" id="vl-compartir">Compartir</button></div><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
     + `<h2 class="vl-titulo">${esc(GRUPOS[vl.grupo]?.nombre || '')} · ${lista.length} líneas</h2>`
     + (lista.length ? `<ul class="vl-lista">${lista.map(filaLinea).join('')}</ul>` : '<p class="vl-nota">Ninguna línea coincide.</p>');
   $('#vl-cuerpo').querySelectorAll('.vl-linea').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
+  $('#vl-compartir')?.addEventListener('click', compartirFavoritas);
 }
 
 async function abrirLinea(operador, linea) {
@@ -1121,6 +1246,7 @@ function verLineaEnMapa(d, s) {
 }
 
 /* ------------------------------------------------------------------ arranque */
+importarFavoritas();
 cargarFavoritas();
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);
 (async function iniciar() {

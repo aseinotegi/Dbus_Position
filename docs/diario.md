@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 3/12/2026 (jueves) · v0.29.0 · Favoritas que se entienden, avisos y compartir
+
+**Problema (usuario)**: «29 · 4 min» en el mapa: ¿4 minutos para qué, desde dónde? Sin ubicación era la salida desde la
+cabecera y no lo decía. **Hecho**: cada píldora dice destino y parada («en Askatasuna 15 · 1.5 km» o «sale de Boulevard
+15»); campana «Avísame» en Cerca; compartir favoritas con un enlace. Probado en el iPhone simulado contra la tarjeta de
+parada de producción: un 29 a 2 min avisó al momento y la E1 a 27 min quedó esperando. Al probar salió que el aviso no
+se guardaba mientras el navegador preguntaba el permiso (ahora se guarda antes) y que dos comprobaciones a la vez
+podían avisar dos veces (ahora van de una en una). Limitación: sin https (acceso por IP) no hay notificación del
+sistema, solo aviso dentro de la app, y en ningún caso con la app cerrada.
+
 ## 2/12/2026 (miércoles) · v0.28.0 · Favoritas en el mapa y en Cerca
 
 Las favoritas salen ahora en el mapa (con los minutos) y en Cerca (parada más cercana por sentido). Probado en el
