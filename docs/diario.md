@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 3/12/2026 (jueves) · v0.31.0 · https con Cloudflare Tunnel (preparado)
+
+**Decisión (usuario)**: https con Cloudflare Tunnel. La Raspberry ya tiene dos túneles, pero son de otros proyectos
+(baraja-amistad-pi e industrial-uns-demo) y se gestionan desde el panel con su token: se podrían reutilizar
+añadiendo un nombre público, pero el mapa caería con ellos. Se monta uno propio (servicio `tunel`), que espera el
+token del panel. Antes de publicar, el mapa no tenía ningún límite: ahora por IP real y de concurrencia, con pruebas.
+
 ## 3/12/2026 (jueves) · v0.30.0 · El mapa enseña tus líneas
 
 **Decisión (usuario)**: la gente consulta una línea concreta. Con ubicación siempre, cada favorita dice tu parada más

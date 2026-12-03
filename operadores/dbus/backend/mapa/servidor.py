@@ -18,6 +18,7 @@ import csv
 import heapq
 import itertools
 import json
+import math
 import threading
 import time
 import webbrowser
@@ -32,6 +33,7 @@ from operadores.dbus.backend.fuentes import LINEAS
 from operadores.dbus.backend.fuentes import FUENTES, URL_TRIP_UPDATES, cargar_gtfs
 from plataforma.comun.config import DATOS, HISTORICO_DB, MODELO_TRAMOS
 from plataforma.comun.geo import haversine_m
+from plataforma.comun.limites import Limites
 from plataforma.ingesta.moveuskadi import (ErrorFuente, ahora_utc,
                                                             consultar, descargar, iso, read_trip_updates)
 from operadores.dbus.backend.historico import pasos_por_parada as hist
@@ -1149,8 +1151,12 @@ def catalogo_lineas(gtfs, lineas_gps):
     return sorted(lista, key=orden)
 
 
-def crear_manejador(motor):
+RUTAS_CARAS = ('/api/plan/planificar',)      # las que pueden costar segundos: límite propio
+
+
+def crear_manejador(motor, limites=None):
     web = FRONTEND
+    limites = limites or Limites.desde_entorno()
 
     class Manejador(SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
@@ -1166,10 +1172,12 @@ def crear_manejador(motor):
                 self.send_header('Cache-Control', 'no-cache')    # nuevas versiones del mapa sin recargar a la fuerza
             super().end_headers()
 
-        def _json(self, cuerpo, codigo=200):
+        def _json(self, cuerpo, codigo=200, reintentar=None):
             if not isinstance(cuerpo, bytes):
                 cuerpo = json.dumps(cuerpo, ensure_ascii=False).encode('utf-8')
             self.send_response(codigo)
+            if reintentar:
+                self.send_header('Retry-After', str(reintentar))
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(cuerpo)))
@@ -1222,12 +1230,34 @@ def crear_manejador(motor):
                     self.wfile.write(f.read(fin - inicio + 1))
             return None
 
+        def _con_limites(self, atender):
+            """Por cliente: ráfaga y ritmo (429); en total, peticiones a la vez (503). Publicado en internet."""
+            if not limites.simultaneas.acquire(blocking=False):
+                return self._json({'error': 'Servidor ocupado, inténtalo en unos segundos'}, 503, reintentar=5)
+            try:
+                cliente = limites.cliente(self.headers, self.client_address[0])
+                ruta = urlparse(self.path).path
+                for lim in (limites.caras, limites.general) if ruta in RUTAS_CARAS else (limites.general,):
+                    permitido, espera = lim.permitir(cliente)
+                    if not permitido:
+                        return self._json({'error': 'Demasiadas peticiones, espera un poco'}, 429,
+                                          reintentar=max(1, math.ceil(espera)))
+                return atender()
+            finally:
+                limites.simultaneas.release()
+
         def do_HEAD(self):
+            return self._con_limites(self._atender_head)
+
+        def do_GET(self):
+            return self._con_limites(self._atender_get)
+
+        def _atender_head(self):
             if urlparse(self.path).path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo(solo_cabeceras=True)
             return super().do_HEAD()
 
-        def do_GET(self):
+        def _atender_get(self):
             url = urlparse(self.path)
             if url.path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo()
