@@ -709,3 +709,38 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .vl-dist { font-weight: 500; color: var(--suave); }
 .paradas-ocultas .leaflet-paradas-pane { display: none; }
 .paradas-ocultas .leaflet-marker-pane .leaflet-marker-icon:has(.ip) { display: none; }
+
+/* píldora de línea con sus dos sentidos (cada uno: destino, lo que falta y tu parada) y sus acciones */
+.fav-item { display: flex; align-items: stretch; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 14px; background: #fff;
+  box-shadow: var(--sombra); max-width: 330px; }
+.fav-item > .placa-linea { align-self: center; height: 30px; min-width: 36px; }
+.fav-sentidos { display: flex; flex-direction: column; min-width: 0; }
+.fav-sentido { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: baseline;
+  padding: 2px 4px; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; border-radius: 8px; min-width: 0; }
+.fav-sentido + .fav-sentido { border-top: 1px solid var(--linea-sep); }
+.fav-sentido .fav-hacia { font-size: .8rem; font-weight: 700; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.fav-sentido b { font-size: .95rem; white-space: nowrap; } .fav-sentido b.prog { color: #6b7380; }
+.fav-sentido small { grid-column: 1 / -1; color: var(--suave); font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+.fav-acciones { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.fav-modo, .fav-quitar { position: static; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--fondo);
+  color: var(--tinta); font-size: 1rem; line-height: 1; cursor: pointer; box-shadow: none; }
+.fav-modo[aria-pressed="true"] { background: var(--primario); color: #fff; }
+.fav-ocultas { flex: none; align-self: center; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px dashed var(--primario);
+  background: #fff; color: var(--primario); font-weight: 700; cursor: pointer; box-shadow: var(--sombra); }
+.fav-sentido:focus-visible, .fav-modo:focus-visible, .fav-quitar:focus-visible, .fav-ocultas:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.parada-mia small { font-size: .7rem; color: var(--suave); max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+/* ficha de línea comprimida */
+.vl-plegable { margin-top: 12px; background: #fff; border-radius: var(--radio); padding: 4px 14px; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
+.vl-plegable > summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.vl-plegable[open] { padding-bottom: 14px; }
+.vl-plegable .vl-paradas { box-shadow: none; padding: 4px 0; }
+.vl-completo { width: 100%; min-height: 44px; margin: 4px 0 8px; }
+
+/* botones de la píldora bajo la placa (a la derecha los tapaban el zoom y el difuminado) */
+.fav-item { max-width: 290px; }
+.fav-lado { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fav-lado .placa-linea { height: 28px; min-width: 36px; }
+.fav-lado .fav-acciones { flex-direction: row; gap: 4px; }
+.fav-lado .fav-modo, .fav-lado .fav-quitar { width: 26px; height: 26px; font-size: .9rem; }
+.parada-mia { gap: 4px; padding: 2px 6px 2px 2px; font-size: .8rem; }
+.parada-mia small { max-width: 64px; white-space: nowrap; }

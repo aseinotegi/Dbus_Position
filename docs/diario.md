@@ -4,6 +4,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 3/12/2026 (jueves) · v0.33.0 · Por el recorrido, en los dos sentidos
+
+**Problemas (usuario)**: el camino del bus a la parada no respetaba el recorrido; hay que ver los dos sentidos (desde
+Sagüés la 8 hacia Intxaurrondo para en Zurriola, hacia Boulevard en Gran Vía); los buses a veces cruzados 90°; las
+preferencias no se guardaban; ocultar una favorita sin quitarla; ver todo el recorrido a demanda; Líneas más sencilla.
+**Causas**: el corte se hacía en el navegador sobre el trazado principal buscando el vértice más cercano (en ida y
+vuelta por la misma calle, paso equivocado), y desde el GPS en vez de la posición dibujada; el icono tomaba el rumbo
+del GPS al rehacerse en las burbujas; y las favoritas sí se guardan, pero por dirección web (IP y dominio son
+almacenes distintos). **Hecho**: recorrido en el servidor con paradas situadas en orden; sentidos por orden de paso
+(por nombre de estación: la E1 tiene un andén por sentido y por rumbo juntaba Pasaia con Bilbao); modos cerca y
+completo; × para ocultar. Probado desde Sagüés con la 8 y la 13: 3 autobuses en el mapa (uno por sentido), recorridos
+de 2,9 km, 1,0 km y 0,8 km por la calle. Al probar salió que con el horario como guía un bus retrasado se quedaba sin
+recorrido: ahora manda su posición (prueba de regresión).
+
 ## 3/12/2026 (jueves) · v0.32.1 · https en marcha
 
 El usuario da de alta el túnel y `transporte.andersein.com`. Comprobado: página, API y salud por https (Cloudflare,

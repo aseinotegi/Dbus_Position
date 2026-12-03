@@ -7,6 +7,7 @@ recorrido y sus paradas son los del patrón con más viajes.
 
 from __future__ import annotations
 
+import math
 import re
 from collections import defaultdict
 
@@ -17,7 +18,7 @@ PROXIMAS = 2                 # próximas salidas por parada
 MAX_PUNTOS = 400             # el trazado se aligera para el móvil (la E1 de Euskotren pasaba de 180 KB)
 PASADAS_S = 60
 MAX_FAVORITAS = 12          # líneas por consulta de favoritas
-SENTIDOS_FAVORITA = 3       # los de más viajes (la E1 de Euskotren tiene 8 destinos)
+SENTIDOS_FAVORITA = 2       # ida y vuelta: la E1 tiene 8 destinos, pero solo dos sentidos
 CERCA_FAVORITA_M = 2000     # con ubicación, solo los sentidos que pasan a menos de esto (la E1 proponía Eibar a 42 km)
 
 
@@ -97,12 +98,37 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
             'color': p0.get('color'), 'modo': p0.get('modo'), 'sentidos': sentidos}
 
 
-def favoritas(red, pedidas, lat, lon, ahora_s):
-    """Para cada línea favorita, en cada sentido, la parada más cercana a (lat, lon) y sus próximas salidas.
+def rumbo(a, b):
+    """Rumbo (grados) de la parada ``a`` a la ``b``."""
+    dl = math.radians(b['lon'] - a['lon'])
+    p1, p2 = math.radians(a['lat']), math.radians(b['lat'])
+    x = math.sin(dl) * math.cos(p2)
+    y = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return math.degrees(math.atan2(x, y)) % 360
 
-    Nunca la última parada (ahí no se sube). Sin ubicación, la cabecera. Con ubicación, solo los sentidos con una
-    parada a menos de ``CERCA_FAVORITA_M`` (si ninguno, el más cercano). Las líneas sin servicio hoy vuelven
-    marcadas, para que la favorita no desaparezca sin explicación.
+
+def _mismo_sentido(x, y):
+    """Mismo sentido físico si pasan por sus estaciones comunes en el mismo orden; sin dos comunes (ramales que no
+    se tocan), por el rumbo de salida desde la parada elegida. Se compara por **nombre**: Euskotren publica cada andén
+    como una parada distinta (``…_Plataforma_Q1``/``Q2``), así que por id los dos sentidos casi no comparten paradas."""
+    pos_y = {}
+    for i, pid in enumerate(y['orden']):
+        pos_y.setdefault(pid, i)
+    comunes = [pos_y[pid] for pid in dict.fromkeys(x['orden']) if pid in pos_y]
+    if len(comunes) >= 2:
+        return comunes[-1] > comunes[0]
+    return abs((x['rumbo'] - y['rumbo'] + 180) % 360 - 180) < 90
+
+
+def favoritas(red, pedidas, lat, lon, ahora_s):
+    """Para cada línea favorita, **sus dos sentidos**: en cada uno, la parada más cercana a (lat, lon) y las próximas
+    salidas de todos sus destinos.
+
+    La red no trae el sentido (``direction_id``): se deduce de hacia dónde sale el vehículo desde tu parada. Los
+    destinos que salen hacia el mismo lado son un sentido (la E1 en Anoeta: Bilbao, Zumaia y Eibar hacia el oeste;
+    Pasaia hacia el este). Nunca la última parada (ahí no se sube). Sin ubicación, la cabecera. Con ubicación, solo
+    los destinos con una parada a menos de ``CERCA_FAVORITA_M`` (si ninguno, el más cercano). Las líneas sin
+    servicio hoy vuelven marcadas, para que la favorita no desaparezca sin explicación.
     """
     salida = []
     for operador, linea in pedidas[:MAX_FAVORITAS]:
@@ -110,20 +136,35 @@ def favoritas(red, pedidas, lat, lon, ahora_s):
         if d is None:
             salida.append({'operador': operador, 'linea': linea, 'sin_servicio': True})
             continue
-        sentidos = []
+        destinos = []                       # por destino: su parada más cercana, hacia dónde sale y sus salidas
         for s in d['sentidos']:
             candidatas = s['paradas'][:-1] or s['paradas']
             if lat is None:
-                p, dist = candidatas[0], None
+                i, dist = 0, None
             else:
-                p = min(candidatas, key=lambda q: haversine_m(lat, lon, q['lat'], q['lon']))
-                dist = round(haversine_m(lat, lon, p['lat'], p['lon']))
-            sentidos.append({'destino': s['destino'], 'proximas': p['proximas'],
-                             'parada': {'id': p['id'], 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
-                                        'distancia_m': dist}})
+                i = min(range(len(candidatas)),
+                        key=lambda k: haversine_m(lat, lon, candidatas[k]['lat'], candidatas[k]['lon']))
+                dist = round(haversine_m(lat, lon, candidatas[i]['lat'], candidatas[i]['lon']))
+            p = candidatas[i]
+            siguiente = s['paradas'][i + 1] if i + 1 < len(s['paradas']) else p
+            destinos.append({'destino': s['destino'], 'viajes': s['viajes'], 'parada': p, 'distancia_m': dist,
+                             'rumbo': rumbo(p, siguiente), 'orden': [q['nombre'].strip().lower() for q in s['paradas']]})
         if lat is not None:
-            cerca = [s for s in sentidos if s['parada']['distancia_m'] <= CERCA_FAVORITA_M]
-            sentidos = cerca or [min(sentidos, key=lambda s: s['parada']['distancia_m'])]
-        sentidos = sentidos[:SENTIDOS_FAVORITA]
+            cerca = [x for x in destinos if x['distancia_m'] <= CERCA_FAVORITA_M]
+            destinos = cerca or [min(destinos, key=lambda x: x['distancia_m'])]
+        grupos = []                         # sentidos físicos, el de más viajes primero
+        for x in destinos:                  # (detalle ya los da ordenados por viajes)
+            g = next((g for g in grupos if _mismo_sentido(g[0], x)), None)
+            (g.append(x) if g is not None else grupos.append([x]))
+        sentidos = []
+        for g in grupos[:SENTIDOS_FAVORITA]:
+            rep = min(g, key=lambda x: (x['distancia_m'] if x['distancia_m'] is not None else 0, -x['viajes']))
+            p = rep['parada']
+            proximas = sorted((dict(px, destino=x['destino']) for x in g if x['parada']['id'] == p['id']
+                               for px in x['parada']['proximas']), key=lambda px: px['minutos'])[:PROXIMAS]
+            sentidos.append({'destino': proximas[0]['destino'] if proximas else rep['destino'],
+                             'destinos': [x['destino'] for x in g], 'proximas': proximas,
+                             'parada': {'id': p['id'], 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
+                                        'distancia_m': rep['distancia_m']}})
         salida.append({k: d[k] for k in ('operador', 'grupo', 'linea', 'nombre', 'color', 'modo')} | {'sentidos': sentidos})
     return salida
