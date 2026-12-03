@@ -114,11 +114,67 @@ class TestFavoritas(unittest.TestCase):
         destinos = [s['destino'] for s in ln.favoritas(r, [('dbus', '10')], 43.7, -1.98, 7 * H)[0]['sentidos']]
         self.assertEqual(destinos, ['Más lejos'])
 
-    def test_como_mucho_tres_sentidos(self):
+    def test_destinos_del_mismo_sentido_se_juntan(self):
+        # Tres destinos más de la 10 por las mismas paradas (0 → 1): mismo sentido físico, una sola entrada
         r = red()
         for i, dest in enumerate(['A', 'B', 'C']):
             r['patrones'].append(dict(r['patrones'][3], id=f'x{i}', destino=dest))
-        self.assertEqual(len(ln.favoritas(r, [('dbus', '10')], None, None, 7 * H)[0]['sentidos']), 3)
+        f = ln.favoritas(r, [('dbus', '10')], None, None, 7 * H)[0]
+        self.assertEqual(len(f['sentidos']), 1)
+        self.assertEqual(sorted(f['sentidos'][0]['destinos']), ['A', 'Altza', 'B', 'C'])
+
+    def test_dos_sentidos_como_mucho_y_proximas_con_su_destino(self):
+        # Como la E1 en Anoeta: hacia el este (Pasaia) y hacia el oeste (Bilbao y Zumaia, con salidas juntas)
+        r = red()
+        este = ['dbus:0', 'dbus:1', 'dbus:2']
+        oeste = ['dbus:2', 'dbus:1', 'dbus:0']
+        for i, (dest, paradas, t) in enumerate([('Pasaia', este, 8 * H + 300), ('Bilbao', oeste, 8 * H + 120),
+                                                 ('Zumaia', oeste, 8 * H + 240)]):
+            r['patrones'].append({'id': f'e{i}', 'operador': 'dbus', 'linea': 'E1', 'nombre': '', 'color': None,
+                                  'modo': 'tren', 'destino': dest, 'trazado': None, 'paradas': paradas,
+                                  'viajes': [{'id': f'v{dest}', 'llegadas': [t] * 3, 'salidas': [t] * 3,
+                                              'sube': None, 'baja': None}]})
+        f = ln.favoritas(r, [('dbus', 'E1')], 43.3111, -1.98, 8 * H)[0]           # junto a la parada 1
+        self.assertEqual(len(f['sentidos']), 2)
+        oeste_s = next(s for s in f['sentidos'] if 'Bilbao' in s['destinos'])
+        self.assertEqual(sorted(oeste_s['destinos']), ['Bilbao', 'Zumaia'])
+        self.assertEqual(oeste_s['parada']['id'], 'dbus:1')
+        self.assertEqual([(x['destino'], x['minutos'], x['viaje']) for x in oeste_s['proximas']],
+                         [('Bilbao', 2, 'vBilbao'), ('Zumaia', 4, 'vZumaia')])
+        self.assertEqual(oeste_s['destino'], 'Bilbao')                           # el de la próxima salida
+
+
+class TestSentidoPorOrden(unittest.TestCase):
+    def test_el_orden_de_paso_manda_sobre_el_rumbo(self):
+        # Regresión 3/12/2026: la E1 en Anoeta juntaba Pasaia con Bilbao porque las dos salen «hacia el norte»
+        # (a Amara y a Lugaritz). En forma de L: desde B, A queda al noroeste y C al noreste (54° de diferencia)
+        r = red()
+        r['paradas'].update({'l:A': {'nombre': 'A', 'lat': 43.301, 'lon': -1.9805}, 'l:B': {'nombre': 'B', 'lat': 43.300, 'lon': -1.980},
+                             'l:C': {'nombre': 'C', 'lat': 43.301, 'lon': -1.9795}})
+        for i, (dest, paradas) in enumerate([('Este', ['l:A', 'l:B', 'l:C']), ('Oeste', ['l:C', 'l:B', 'l:A'])]):
+            r['patrones'].append({'id': f'l{i}', 'operador': 'dbus', 'linea': 'L', 'nombre': '', 'color': None,
+                                  'modo': 'bus', 'destino': dest, 'trazado': None, 'paradas': paradas,
+                                  'viajes': [{'id': f'v{i}', 'llegadas': [9 * H] * 3, 'salidas': [9 * H] * 3,
+                                              'sube': None, 'baja': None}]})
+        f = ln.favoritas(r, [('dbus', 'L')], 43.3001, -1.980, 8 * H)[0]
+        self.assertEqual(sorted(s['destino'] for s in f['sentidos']), ['Este', 'Oeste'])
+
+    def test_andenes_distintos_de_la_misma_estacion(self):
+        # Como Euskotren: cada sentido para en su andén (ids distintos, mismo nombre de estación)
+        r = red()
+        for k, n in enumerate(['Lugaritz', 'Anoeta', 'Loiola']):
+            for q in ('Q1', 'Q2'):
+                r['paradas'][f'e:{n}_{q}'] = {'nombre': n, 'lat': 43.30 + k * 0.004, 'lon': -1.98 + (0.0001 if q == 'Q2' else 0)}
+        for i, (dest, q, orden) in enumerate([('Pasaia', 'Q1', ['Lugaritz', 'Anoeta', 'Loiola']),
+                                              ('Bilbao', 'Q2', ['Loiola', 'Anoeta', 'Lugaritz']),
+                                              ('Zumaia', 'Q2', ['Loiola', 'Anoeta', 'Lugaritz'])]):
+            r['patrones'].append({'id': f'q{i}', 'operador': 'dbus', 'linea': 'Q', 'nombre': '', 'color': None,
+                                  'modo': 'tren', 'destino': dest, 'trazado': None,
+                                  'paradas': [f'e:{n}_{q}' for n in orden],
+                                  'viajes': [{'id': f'w{i}', 'llegadas': [9 * H] * 3, 'salidas': [9 * H] * 3,
+                                              'sube': None, 'baja': None}]})
+        f = ln.favoritas(r, [('dbus', 'Q')], 43.304, -1.98, 8 * H)[0]
+        self.assertEqual(sorted(sorted(s['destinos']) for s in f['sentidos']), [['Bilbao', 'Zumaia'], ['Pasaia']])
 
 
 class TestAPI(unittest.TestCase):

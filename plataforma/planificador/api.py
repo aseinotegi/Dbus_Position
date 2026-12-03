@@ -222,6 +222,16 @@ def crear_app(servicio=None):
         return {'favoritas': [dict(f, operador_nombre=operador_texto(f['operador']), color=color_linea(f.get('color')))
                               for f in servicio.favoritas(pedidas, lat, lon)]}
 
+    @app.get('/api/v1/tramo')
+    def tramo(viaje: str = Query(..., min_length=1, max_length=120, pattern=r'^[\w.:\- ]+$'),
+              parada: str = Query(..., min_length=3, max_length=120, pattern=r'^[\w.\-]+:[\w.:\- ]+$'),
+              lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180)):
+        """Recorrido del vehículo de un viaje hasta una parada, por el trazado de ese viaje (al estilo Uber)."""
+        t = servicio.tramo(viaje, parada, lat, lon)
+        if t is None:
+            raise HTTPException(404, 'Sin recorrido: el vehículo ya pasó, el viaje terminó o no se conoce')
+        return t
+
     @app.get('/api/v1/vehiculos')
     def vehiculos():
         """Trenes en marcha: GPS (Renfe) o posición estimada con su horario y retraso real (Euskotren)."""

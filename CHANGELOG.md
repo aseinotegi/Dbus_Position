@@ -4,6 +4,24 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.33.0] · 3/12/2026 · Por el recorrido, en los dos sentidos
+- **El recorrido del bus a tu parada sigue el trazado de su viaje**: lo calcula el servidor (`/api/v1/tramo`)
+  situando las paradas en orden sobre el trazado, así que en las líneas que pasan dos veces por la misma calle ya no
+  se engancha al paso equivocado. Manda la posición del vehículo (la dibujada, no el GPS de hace 2 min); la hora solo
+  desempata. Sin recorrido fiable no se dibuja nada (nunca una línea recta).
+- **Los dos sentidos** de cada línea: en cada uno, tu parada más cercana, el vehículo que llega a ella, su recorrido y
+  lo que falta. El sentido se deduce del orden de paso por las estaciones (por nombre: Euskotren publica un andén por
+  sentido), y los destinos del mismo sentido se juntan (la E1 en Anoeta: Bilbao y Zumaia por un lado, Pasaia por otro).
+- En el mapa, de cada línea tuya **solo esos vehículos**; ⤢ muestra el recorrido completo en los dos sentidos, todas
+  sus paradas y todos sus vehículos. × oculta una favorita del mapa sin quitarla de favoritas («Mostrar ocultas»).
+- **Líneas, ficha más sencilla**: «Cerca de ti» en los dos sentidos, «Ver en el mapa» y, plegados, «Todas las paradas y
+  recorrido» (con «Ver recorrido completo en el mapa») y «Horarios de hoy».
+- **Autobuses que ya no se cruzan**: el icono gira con la calle donde se dibuja (posición estimada), también cuando
+  las burbujas lo rehacen; antes podía quedarse con el rumbo del GPS tras una curva.
+- **Se recuerda en el navegador**: líneas abiertas, modo de cada una, ocultas (12 h), operador de Líneas y la última
+  vista del mapa; se pide almacenamiento persistente. Las favoritas ya se guardaban, pero cada dirección web es otro
+  almacén: al pasar de la IP a `transporte.andersein.com` hay que volver a marcarlas.
+
 ## [0.32.1] · 3/12/2026 · https en marcha
 - **https en marcha** en `https://transporte.andersein.com` (túnel propio): el navegador da la ubicación real.
   Comprobado en el iPhone simulado con ubicación concedida.
