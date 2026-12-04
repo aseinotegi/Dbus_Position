@@ -74,6 +74,33 @@ class TestTramo(unittest.TestCase):
         self.assertTrue(any(abs(q[1] - (-1.98 + DLON * 8)) < 1e-6 for q in t['puntos']))   # pasa por C
 
 
+class TestEncadenado(unittest.TestCase):
+    """El bus que vendrá a tu parada aún hace su viaje anterior (va a la cabecera y da la vuelta)."""
+
+    def red(self):
+        r = red_con_lazo()
+        # Dos viajes del mismo coche: ida A → B → C y, al llegar, vuelta C → D → E (otro patrón)
+        pat = r['patrones'][0]
+        ida = dict(pat, id='x:ida', paradas=['x:A', 'x:B', 'x:C'], trazado=None,
+                   viajes=[{'id': 'ida', 'llegadas': [8 * H, 8 * H + 120, 8 * H + 240], 'salidas': [8 * H, 8 * H + 120, 8 * H + 240]}])
+        vuelta = dict(pat, id='x:vuelta', paradas=['x:C', 'x:D', 'x:E'], trazado=None,
+                      viajes=[{'id': 'vuelta', 'llegadas': [8 * H + 600, 8 * H + 720, 8 * H + 840], 'salidas': [8 * H + 600, 8 * H + 720, 8 * H + 840]}])
+        r['patrones'] = [ida, vuelta]
+        return r
+
+    def test_por_el_final_de_su_viaje_y_el_principio_del_siguiente(self):
+        r = self.red()
+        t = tr.tramo(r, tr.Indice(r), 'vuelta', 'x:D', LAT, -1.98 + DLON * 2, 8 * H + 60, desde='ida')
+        self.assertAlmostEqual(t['metros'], 81 * 6 + 11 + 81 * 4, delta=40)       # hasta C y de C a D
+        self.assertEqual(t['paradas'], 3)                                          # B, C (vuelta) y D
+        self.assertFalse(t['aproximado'])
+
+    def test_desde_desconocido_o_igual(self):
+        r = self.red()
+        self.assertIsNone(tr.tramo(r, tr.Indice(r), 'vuelta', 'x:D', LAT, -1.98, 8 * H, desde='otro'))
+        self.assertIsNotNone(tr.tramo(r, tr.Indice(r), 'vuelta', 'x:D', LAT, -1.98 + DLON * 8, 8 * H + 650, desde='vuelta'))
+
+
 class TestAPI(unittest.TestCase):
     def setUp(self):
         self.servicio = Mock()
@@ -85,6 +112,8 @@ class TestAPI(unittest.TestCase):
                                             'aproximado': False}
         p = {'viaje': 'ES:Euskotren:Journey:15602700:', 'parada': 'euskotren:ES:Euskotren:Quay:1', 'lat': 43.3, 'lon': -1.98}
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=p).json()['metros'], 1300)
+        self.cliente.get('/api/v1/tramo', params=dict(p, desde='18100029000110150101'))
+        self.assertEqual(self.servicio.tramo.call_args.kwargs.get('desde'), '18100029000110150101')
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, viaje='<x>')).status_code, 422)
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, lat=100)).status_code, 422)
         self.servicio.tramo.return_value = None

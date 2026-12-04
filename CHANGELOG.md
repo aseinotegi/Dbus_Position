@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.33.1] · 4/12/2026 · El bus que aún hace su viaje anterior
+- Si el viaje que llega a tu parada aún no ha empezado, el autobús es el que hace el **viaje anterior del mismo coche**
+  (Dbus codifica el coche en el `trip_id`): se le muestra y su recorrido sigue hasta la cabecera y, tras la vuelta,
+  hasta tu parada. Antes ese sentido se quedaba sin autobús ni recorrido (la 29 en los dos sentidos, la 9 hacia
+  Okendo en Zarategi, que aparecía y desaparecía según el autobús empezaba el viaje). `/api/v1/tramo` admite `desde`.
+
 ## [0.33.0] · 3/12/2026 · Por el recorrido, en los dos sentidos
 - **El recorrido del bus a tu parada sigue el trazado de su viaje**: lo calcula el servidor (`/api/v1/tramo`)
   situando las paradas en orden sobre el trazado, así que en las líneas que pasan dos veces por la misma calle ya no

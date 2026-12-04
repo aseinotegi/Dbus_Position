@@ -100,7 +100,28 @@ class Indice:
         return self._metros[pat['id']]
 
 
-def tramo(red, indice, viaje, parada, lat, lon, ahora_s):
+def tramo(red, indice, viaje, parada, lat, lon, ahora_s, desde=None):
+    """Como ``_tramo``; con ``desde`` (el viaje que hace ahora el vehículo, el anterior de su coche), el recorrido
+    sigue hasta el final de ese viaje y, tras la vuelta en cabecera, desde el principio de ``viaje`` hasta la parada."""
+    if not desde or desde == viaje:
+        return _tramo(red, indice, viaje, parada, lat, lon, ahora_s)
+    pa, pv = indice.viajes.get(desde), indice.viajes.get(viaje)
+    if pa is None or pv is None:
+        return None
+    t1 = _tramo(red, indice, desde, pa[0]['paradas'][-1], lat, lon, ahora_s)
+    if t1 is None:
+        return None
+    pat = pv[0]
+    k = next((i for i, p in enumerate(pat['paradas']) if p == parada), None)
+    if k is None:
+        return None
+    geo, ms = indice.geometria(pat), indice.metros_paradas(pat)
+    puntos = [geo.punto_en(0)] + [p for p, a in zip(geo.puntos, geo.acum) if 0 < a < ms[k]] + [geo.punto_en(ms[k])]
+    return {'puntos': aligerar(t1['puntos'] + puntos, MAX_PUNTOS), 'metros': t1['metros'] + round(ms[k]),
+            'paradas': t1['paradas'] + k, 'aproximado': t1['aproximado'], 'encadenado': True}
+
+
+def _tramo(red, indice, viaje, parada, lat, lon, ahora_s):
     """{puntos, metros, paradas, aproximado} desde el vehículo del ``viaje`` hasta ``parada``; None si ya pasó por
     ella o si el viaje no se conoce.
 
