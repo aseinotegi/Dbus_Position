@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 4/12/2026 (viernes) · v0.33.1 · El bus que aún hace su viaje anterior
+
+**Problema (usuario)**: con la 29 salían las dos paradas pero solo un recorrido; con la 9 la parada de Zarategi
+(hacia Okendo) aparecía y desaparecía. **Causa**: el viaje que llega a tu parada aún no había empezado y su autobús
+seguía en el viaje anterior (yendo a la cabecera); se buscaba por el viaje nuevo y no se encontraba. Comprobado en
+producción: los dos 29 siguientes (coches 0001 y 0003) eran los autobuses 826 y 824 en su viaje anterior; en Gros, el
+803 llega hacia Okendo y, tras la vuelta, es el que vuelve hacia Egia. **Hecho**: autobús por coche y recorrido
+encadenado por la cabecera, con pruebas. Desde Amara, la 29 con los dos autobuses y sus recorridos (1,6 km y 0,8 km).
+
 ## 3/12/2026 (jueves) · v0.33.0 · Por el recorrido, en los dos sentidos
 
 **Problemas (usuario)**: el camino del bus a la parada no respetaba el recorrido; hay que ver los dos sentidos (desde

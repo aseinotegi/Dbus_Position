@@ -225,9 +225,11 @@ def crear_app(servicio=None):
     @app.get('/api/v1/tramo')
     def tramo(viaje: str = Query(..., min_length=1, max_length=120, pattern=r'^[\w.:\- ]+$'),
               parada: str = Query(..., min_length=3, max_length=120, pattern=r'^[\w.\-]+:[\w.:\- ]+$'),
-              lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180)):
-        """Recorrido del vehículo de un viaje hasta una parada, por el trazado de ese viaje (al estilo Uber)."""
-        t = servicio.tramo(viaje, parada, lat, lon)
+              lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180),
+              desde: str | None = Query(None, min_length=1, max_length=120, pattern=r'^[\w.:\- ]+$')):
+        """Recorrido del vehículo de un viaje hasta una parada, por el trazado de ese viaje (al estilo Uber). Con
+        ``desde``: el vehículo aún hace ese viaje (el anterior de su coche) y el recorrido lo encadena."""
+        t = servicio.tramo(viaje, parada, lat, lon, desde=desde)
         if t is None:
             raise HTTPException(404, 'Sin recorrido: el vehículo ya pasó, el viaje terminó o no se conoce')
         return t

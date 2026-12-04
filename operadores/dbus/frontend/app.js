@@ -1013,7 +1013,7 @@ function vehiculoEnMapa(grupo, linea, viaje) {
   if (modoDe(l) === 'completo') return true;
   const f = estado.fav.find((x) => claveFav(x) === claveFav(l));
   if (!f || !conUbicacion(f)) return true;                       // sin tu ubicación no hay «tus paradas»
-  return estado.viajesCerca.has(viaje);
+  return estado.viajesCerca.has(viaje) || (grupo === 'dbus' && [...estado.viajesCerca].some((t) => anteriorDelCoche(viaje, t)));
 }
 
 // Con tus líneas, las burbujas de paradas de todos los operadores estorban (parecen autobuses): solo de cerca
@@ -1129,20 +1129,33 @@ function vehiculoDelViaje(grupo, viaje) {
   if (grupo === 'dbus') return estado.datos?.vehiculos.find((v) => v.viaje_id === viaje) || null;
   return (estado.trenes || []).find((t) => t.viaje === viaje) || null;
 }
+// Dbus codifica el coche en el trip_id (SSSS RRRR CCCC HHMM SS VV: servicio, ruta, coche, hora…). ¿Es «actual» un
+// viaje anterior del mismo coche que «siguiente»? Entonces ese autobús es el que, tras la vuelta, hará «siguiente».
+const anteriorDelCoche = (actual, siguiente) => /^\d{20}$/.test(actual || '') && /^\d{20}$/.test(siguiente || '')
+  && actual !== siguiente && actual.slice(0, 12) === siguiente.slice(0, 12) && actual.slice(12, 16) <= siguiente.slice(12, 16);
+// El vehículo que vendrá: el del propio viaje o, si aún no ha empezado, el coche que hace el anterior
+function vehiculoQueViene(grupo, viaje) {
+  const v = vehiculoDelViaje(grupo, viaje);
+  if (v) return { veh: v, desde: null };
+  if (grupo !== 'dbus') return null;
+  const w = estado.datos?.vehiculos.find((x) => anteriorDelCoche(x.viaje_id, viaje));
+  return w ? { veh: w, desde: w.viaje_id } : null;
+}
 // Donde se dibuja (el bus de Dbus va en su posición estimada, no en el GPS de hace ~2 min)
 function posicionDibujada(grupo, veh) {
   const ll = grupo === 'dbus' ? estado.marcadores.get(veh.id)?.marker.getLatLng() : null;
   return ll ? [ll.lat, ll.lng] : [veh.lat, veh.lon];
 }
 
-function tramoDe(viaje, parada, pos) {
-  const clave = `${viaje}|${parada}`;
+function tramoDe(viaje, parada, pos, desde) {
+  const clave = `${viaje}|${parada}|${desde || ''}`;
   const c = estado.tramos[clave];
   // Se vuelve a pedir si el vehículo se ha movido (>40 m) o cada 20 s; una petición en curso no se repite
   const movido = c?.lat == null || L.latLng(c.lat, c.lon).distanceTo(pos) > 40;
   if ((movido || !c.t || Date.now() - c.t > 20000) && !c?.pidiendo) {
     estado.tramos[clave] = { ...c, pidiendo: true };
     const q = new URLSearchParams({ viaje, parada, lat: pos[0].toFixed(6), lon: pos[1].toFixed(6) });
+    if (desde) q.set('desde', desde);
     fetch(`/api/plan/tramo?${q}`).then((r) => (r.ok ? r.json() : null)).then((r) => {
       estado.tramos[clave] = { r, lat: pos[0], lon: pos[1], t: Date.now() };
       pintarTramos();
@@ -1165,10 +1178,12 @@ function pintarTramos() {
     for (const s of f.sentidos) {
       encuadre.extend([s.parada.lat, s.parada.lon]);
       const x = s.proximas[0];
-      const veh = x && x.minutos <= TRAMO_MAX_MIN ? vehiculoDelViaje(f.grupo, x.viaje) : null;
-      if (!veh) continue;                                 // aún no ha salido, no da posición o queda lejos
+      const viene = x && x.minutos <= TRAMO_MAX_MIN ? vehiculoQueViene(f.grupo, x.viaje) : null;
+      if (!viene) continue;                               // aún no ha salido, no da posición o queda lejos
+      const veh = viene.veh;
       const pos = posicionDibujada(f.grupo, veh);
-      const t = tramoDe(x.viaje, s.parada.id, pos);
+      // Si aún hace su viaje anterior, el recorrido sigue hasta la cabecera y vuelve hasta tu parada
+      const t = tramoDe(x.viaje, s.parada.id, pos, viene.desde);
       if (!t) continue;                                   // sin recorrido fiable no se dibuja (nunca en línea recta)
       hay = true;
       t.puntos.forEach((q) => encuadre.extend(q));
