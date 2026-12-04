@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 4/12/2026 (viernes) · v0.34.0 · Los dos sentidos se distinguen
+
+**Problema (usuario)**: con la 33 desde Baratxategi, dos líneas verdes y dos autobuses verdes: no se sabe cuál va
+hacia Antiguo y cuál hacia Gros. **Análisis**: paradas Zarategi 71 y 80 a ~60 m; los recorridos casi no se solapan
+(1–2 %), pero todo iba del mismo color y la marca de una parada tapaba a la otra. Además, hacia Gros decía «ahora» con
+el autobús a 1,3 km saliendo de cocheras con retraso 0: la previsión no recoge salidas tardías de cocheras (pendiente,
+aparte). **Hecho**: dos tonos por sentido, flechas, destino bajo el autobús y marca doble para paradas juntas.
+
 ## 4/12/2026 (viernes) · v0.33.1 · El bus que aún hace su viaje anterior
 
 **Problema (usuario)**: con la 29 salían las dos paradas pero solo un recorrido; con la 9 la parada de Zarategi

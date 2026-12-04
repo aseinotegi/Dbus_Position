@@ -735,6 +735,7 @@ function colocar(m) {
   a.rot = a.rot == null ? rumbo : a.rot + ((((rumbo - a.rot) % 360) + 540) % 360 - 180);   // sin vueltas de 360°
   const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
   if (cuerpo) cuerpo.style.transform = `rotate(${a.rot.toFixed(1)}deg)`;
+  estado.siguen?.get(m.v?.id)?.forEach((capa) => capa.setLatLng(m.marker.getLatLng()));
 }
 let ultimoFotograma = performance.now();
 function animar(ahora) {
@@ -1071,7 +1072,7 @@ function pintarFavoritas() {
         : f.sentidos.map((s, k) => {
           const x = s.proximas[0];
           return `<button class="fav-sentido" data-i="${i}" data-k="${k}" aria-label="${esc(`${f.linea} hacia ${s.destino}: ${x ? `llega a ${s.parada.nombre} ${x.minutos < 1 ? 'ahora' : `en ${textoMinutos(x)}`}` : 'no hay más hoy'}`)}">
-            <span class="fav-hacia">→ ${esc(s.destino)}</span>
+            <span class="fav-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(f), k)}"></i>→ ${esc(s.destino)}</span>
             <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : '—'}</b>
             <small>${esc(s.parada.nombre)} · ${textoDistancia(s.parada.distancia_m)}</small></button>`;
         }).join('');
@@ -1105,18 +1106,47 @@ function pintarFavoritas() {
   pintarMias();
 }
 
+/* --- los dos sentidos se distinguen: dos tonos de la misma línea, flechas y destino bajo el autobús --- */
+// Sentido 1 con el color de la línea; sentido 2, el mismo aclarado. Se sigue reconociendo la línea por su color.
+function tonoSentido(c, k) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
+  if (!k || !m) return c;
+  const n = parseInt(m[1], 16);
+  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * 0.45).toString(16).padStart(2, '0')).join('');
+}
+// Texto legible sobre ese fondo (los tonos claros llevan texto oscuro)
+function tintaSobre(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 165 ? '#111418' : '#fff';
+}
+const destinoCorto = (d) => (d || '').split(/\s*-\s*/)[0];
+const placaTono = (f, k) => { const t = tonoSentido(colorLinea(f), k); return `<span class="placa-linea" style="--c:${t};color:${tintaSobre(t)}">${esc(f.linea)}</span>`; };
+const JUNTAS_M = 80;                // tus dos paradas a menos de esto: una sola marca con las dos filas
+
 // Tus paradas (una por sentido), por encima del resto con lo que falta
 function pintarMias() {
   capaMias.clearLayers();
   for (const f of estado.fav) {
     if (!conUbicacion(f)) continue;
-    for (const s of f.sentidos) {
-      const x = s.proximas[0];
-      L.marker([s.parada.lat, s.parada.lon], { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false,
-        title: `${f.linea} → ${s.destino}${x ? `: ${textoMinutos(x)}` : ''} en ${s.parada.nombre}`,
-        icon: L.divIcon({ className: 'parada-mia-icono', iconSize: null, iconAnchor: [14, 34],
-          html: `<span class="parada-mia"><span class="placa-linea" style="--c:${colorLinea(f)}">${esc(f.linea)}</span><b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : '—'}</b><small>→ ${esc(s.destino)}</small></span>` }) })
-        .on('click', () => abrirParadaDe(paradaDe(f, s))).addTo(capaMias);
+    const fila = (s, k) => { const x = s.proximas[0];
+      return `<span class="pm-fila" data-k="${k}">${placaTono(f, k)}<b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : '—'}</b><small>→ ${esc(destinoCorto(s.destino))}</small></span>`; };
+    const [s0, s1] = f.sentidos;
+    const juntas = s1 && L.latLng(s0.parada.lat, s0.parada.lon).distanceTo([s1.parada.lat, s1.parada.lon]) < JUNTAS_M;
+    // Paradas casi juntas (las dos aceras): una marca con las dos filas, que si no una tapa a la otra
+    const grupos = juntas ? [[[s0, 0], [s1, 1]]] : f.sentidos.map((s, k) => [[s, k]]);
+    for (const g of grupos) {
+      const lat = g.reduce((a, [s]) => a + s.parada.lat, 0) / g.length, lon = g.reduce((a, [s]) => a + s.parada.lon, 0) / g.length;
+      L.marker([lat, lon], { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false,
+        title: g.map(([s]) => `${f.linea} → ${s.destino}${s.proximas[0] ? `: ${textoMinutos(s.proximas[0])}` : ''} en ${s.parada.nombre}`).join(' · '),
+        icon: L.divIcon({ className: 'parada-mia-icono', iconSize: null, iconAnchor: [14, 34 + (g.length - 1) * 30],
+          html: `<span class="parada-mia${g.length > 1 ? ' doble' : ''}">${g.map(([s, k]) => fila(s, k)).join('')}</span>` }) })
+        .on('click', (e) => {
+          const k = Number(e.originalEvent?.target?.closest?.('[data-k]')?.dataset.k ?? g[0][1]);
+          const s = f.sentidos[k] || g[0][0];
+          abrirParadaDe(paradaDe(f, s));
+        }).addTo(capaMias);
     }
   }
   pintarTramos();
@@ -1167,30 +1197,59 @@ function tramoDe(viaje, parada, pos, desde) {
 // Al abrir, una vez: tú, tus paradas y tus vehículos a la vista (salvo que ya hayas movido el mapa)
 mapa.on('dragstart', () => { estado.mapaTocado = true; });
 
+// Flechas sobre el recorrido, apuntando hacia tu parada: dicen que el autobús viene y por dónde
+function flechasEn(puntos, c, capa) {
+  const lls = puntos.map((p) => L.latLng(p));
+  let total = 0;
+  for (let i = 1; i < lls.length; i++) total += lls[i - 1].distanceTo(lls[i]);
+  const paso = Math.max(140, total / 12);
+  let acum = 0, siguiente = paso / 2;
+  for (let i = 1; i < lls.length; i++) {
+    const a = lls[i - 1], b = lls[i], d = a.distanceTo(b);
+    while (d > 0 && acum + d >= siguiente) {
+      const f = (siguiente - acum) / d;
+      const rumbo = (Math.atan2((b.lng - a.lng) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360;
+      L.marker([a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f], { pane: 'tramos', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'flecha-tramo', iconSize: [16, 16], iconAnchor: [8, 8],
+          html: `<svg viewBox="0 0 16 16" style="transform:rotate(${rumbo.toFixed(0)}deg)"><circle cx="8" cy="8" r="7.5" fill="${c}"/><path d="M4.5 10 L8 5.5 L11.5 10" fill="none" stroke="${tintaSobre(c)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>` }) }).addTo(capa);
+      siguiente += paso;
+    }
+    acum += d;
+  }
+}
+estado.siguen = new Map();          // vehículo -> capas que se mueven con él (halo y destino)
+
 function pintarTramos() {
   capaTramos.clearLayers();
+  estado.siguen = new Map();
   if (!estado.yo) return;
   const encuadre = L.latLngBounds([[estado.yo.lat, estado.yo.lon]]);
   let hay = false;
   for (const f of estado.fav) {
     if (!conUbicacion(f)) continue;
-    const c = colorLinea(f);
-    for (const s of f.sentidos) {
+    f.sentidos.forEach((s, k) => {
+      const c = tonoSentido(colorLinea(f), k);
       encuadre.extend([s.parada.lat, s.parada.lon]);
       const x = s.proximas[0];
       const viene = x && x.minutos <= TRAMO_MAX_MIN ? vehiculoQueViene(f.grupo, x.viaje) : null;
-      if (!viene) continue;                               // aún no ha salido, no da posición o queda lejos
+      if (!viene) return;                                 // aún no ha salido, no da posición o queda lejos
       const veh = viene.veh;
       const pos = posicionDibujada(f.grupo, veh);
       // Si aún hace su viaje anterior, el recorrido sigue hasta la cabecera y vuelve hasta tu parada
       const t = tramoDe(x.viaje, s.parada.id, pos, viene.desde);
-      if (!t) continue;                                   // sin recorrido fiable no se dibuja (nunca en línea recta)
+      if (!t) return;                                     // sin recorrido fiable no se dibuja (nunca en línea recta)
       hay = true;
       t.puntos.forEach((q) => encuadre.extend(q));
       L.polyline(t.puntos, { pane: 'tramos', color: '#fff', weight: 9, opacity: 0.95, interactive: false }).addTo(capaTramos);
       L.polyline(t.puntos, { pane: 'tramos', color: c, weight: 5, opacity: 1, dashArray: t.aproximado ? '6 8' : null, interactive: false }).addTo(capaTramos);
-      L.circleMarker(pos, { pane: 'tramos', radius: 22, color: c, weight: 3, fillColor: c, fillOpacity: 0.15, interactive: false }).addTo(capaTramos);
-    }
+      flechasEn(t.puntos, c, capaTramos);
+      if (estado.siguen.has(veh.id)) return;              // el mismo autobús sirve los dos sentidos: un halo y un destino
+      const halo = L.circleMarker(pos, { pane: 'tramos', radius: 22, color: c, weight: 3, fillColor: c, fillOpacity: 0.15, interactive: false }).addTo(capaTramos);
+      const destino = L.marker(pos, { pane: 'lineaSel', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'destino-bus', iconSize: null, iconAnchor: [0, 0],
+          html: `<span style="--c:${c};color:${tintaSobre(c)}">→ ${esc(destinoCorto(s.destino))}</span>` }) }).addTo(capaTramos);
+      estado.siguen.set(veh.id, [halo, destino]);
+    });
   }
   if (hay && !estado.tramoEncuadrado && !estado.mapaTocado && document.body.dataset.vista !== 'lineas') {
     estado.tramoEncuadrado = true;
