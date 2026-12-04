@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.34.0] · 4/12/2026 · Los dos sentidos se distinguen
+- **Dos tonos de la misma línea**, uno por sentido (el color de la línea y el mismo aclarado), en el recorrido, el
+  halo del autobús, la marca de la parada y la muestra de la píldora: se sigue reconociendo la línea.
+- **Flechas** sobre el recorrido hacia tu parada y **destino bajo el autobús** («→ Antiguo»), que se mueve con él.
+- Si tus dos paradas están a menos de 80 m (las dos aceras), **una sola marca con las dos filas**: antes una tapaba
+  a la otra. Caso de partida: la 33 en Zarategi 71 y 80, desde Baratxategi.
+
 ## [0.33.1] · 4/12/2026 · El bus que aún hace su viaje anterior
 - Si el viaje que llega a tu parada aún no ha empezado, el autobús es el que hace el **viaje anterior del mismo coche**
   (Dbus codifica el coche en el `trip_id`): se le muestra y su recorrido sigue hasta la cabecera y, tras la vuelta,
