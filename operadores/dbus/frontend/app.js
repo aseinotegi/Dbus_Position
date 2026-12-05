@@ -336,12 +336,36 @@ function paradasDbusElegidas() {
   return s;
 }
 
+// Euskotren y Renfe publican un andén por sentido (y Lurraldebus, a veces, una parada por acera) con el mismo nombre:
+// se juntan en una sola marca, y su tarjeta da los dos sentidos. Antes la marca de encima escondía el otro sentido.
+const JUNTAR_ESTACION_M = 120;
+const sinTildes = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+function agruparEstaciones(paradas) {
+  const salida = [], porClave = new Map();
+  for (const p of paradas) {
+    if (p.grupo === 'dbus') { salida.push(p); continue; }        // Dbus tiene su propia tarjeta por parada
+    const clave = `${p.grupo}|${sinTildes(p.nombre)}`;
+    const cerca = (porClave.get(clave) || []).find((e) => L.latLng(e.lat, e.lon).distanceTo([p.lat, p.lon]) < JUNTAR_ESTACION_M);
+    if (cerca) {
+      cerca.ids.push(p.id);
+      cerca.lat = (cerca.lat * (cerca.ids.length - 1) + p.lat) / cerca.ids.length;
+      cerca.lon = (cerca.lon * (cerca.ids.length - 1) + p.lon) / cerca.ids.length;
+    } else {
+      const e = { ...p, ids: [p.id] };
+      porClave.set(clave, [...(porClave.get(clave) || []), e]);
+      salida.push(e);
+    }
+  }
+  return salida;
+}
+
 // Cada parada en el clúster de su operador (se rehace solo al cambiar las líneas de Dbus elegidas)
 function pintarParadas() {
   if (!estado.todas.length) return;
   const dbus = paradasDbusElegidas();
   const porGrupo = {};
-  for (const p of estado.todas) {
+  estado.estaciones ||= agruparEstaciones(estado.todas);
+  for (const p of estado.estaciones) {
     if (p.grupo === 'dbus' && dbus && !dbus.has(p.id)) continue;
     const m = L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), keyboard: false, title: p.nombre });
     m.on('click', () => abrirParadaDe(p));
@@ -391,12 +415,17 @@ function abrirParadaDe(p) {
   return abrirParadaPlataforma(p, latlng);
 }
 
+// Una estación puede ser varios andenes: se piden todos y sus salidas se juntan (los dos sentidos en una tarjeta)
+async function salidasDe(p) {
+  const res = await Promise.all((p.ids || [p.id]).map((id) => fetch(`/api/plan/parada?id=${encodeURIComponent(id)}`)
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+  const ok = res.filter(Boolean);
+  if (!ok.length) throw new Error('sin datos');
+  return { ...ok[0], lineas: ok.flatMap((d) => d.lineas).sort((a, b) => (a.pasos[0]?.minutos ?? 999) - (b.pasos[0]?.minutos ?? 999)) };
+}
+
 function abrirParadaPlataforma(p, latlng) {
-  return abrirTarjeta(latlng, async () => {
-    const r = await fetch(`/api/plan/parada?id=${encodeURIComponent(p.id)}`);
-    if (!r.ok) throw new Error(r.status);
-    return htmlParadaPlataforma(await r.json(), p);
-  });
+  return abrirTarjeta(latlng, async () => htmlParadaPlataforma(await salidasDe(p), p));
 }
 
 // Misma tarjeta sencilla que Dbus, para cualquier operador: línea, destino y lo que falta
@@ -525,31 +554,55 @@ function fijarUbicacion(lat, lon, simulada) {
   estado.cercaTimer = setInterval(() => cargarCercanas(false), REFRESCO_CERCA_MS);
 }
 
+// Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
+const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
 async function cargarCercanas(encuadrar) {
   if (!estado.yo) return;
   if (encuadrar !== false) cargarFavoritas();
-  try {
-    const c = await (await fetch(`/api/cercanas?lat=${estado.yo.lat}&lon=${estado.yo.lon}&lineas=${lineasActivas().join(',')}`)).json();
-    estado.cerca = c;
-    if (c.lejos) {
-      avisoCerca('Estás lejos de las líneas del piloto. Toca «Elegir en el mapa» y marca un punto de Donostia para probar.');
-    } else {
-      avisoCerca(`${estado.yo.simulada ? 'Punto elegido en el mapa' : 'Tu ubicación'} · paradas de ${lineasActivas().map((l) => 'L' + l).join(', ')} a menos de ${c.radio_m} m (o las más próximas).`);
-    }
-    $('#cerca-lista').innerHTML = c.paradas.map((p) => htmlParada(p, true)).join('') || '<p class="nota">No hay paradas de estas líneas cerca.</p>';
-    activarEnlacesBus($('#cerca-lista'));
-    estado.capaCerca.clearLayers();
-    L.circle([c.lat, c.lon], { radius: c.radio_m, className: 'yo-radio', color: '#1e88e5', weight: 1, fillOpacity: 0.05 }).addTo(estado.capaCerca);
-    const lim = L.latLngBounds([[c.lat, c.lon]]);
-    c.paradas.forEach((p) => {
-      L.circleMarker([p.lat, p.lon], { pane: 'paradas', radius: 9, color: '#1e88e5', weight: 3, fill: false, className: 'parada-cerca' })
-        .on('click', () => abrirParada(p.id, [p.lat, p.lon])).addTo(estado.capaCerca);
-      lim.extend([p.lat, p.lon]);
-    });
-    if (encuadrar && !c.lejos) mapa.fitBounds(lim.pad(0.4), { paddingBottomRight: [70, 120], maxZoom: 17 });
-  } catch (e) {
-    avisoCerca('No se pudieron cargar las paradas cercanas.');
-  }
+  if (!estado.todas.length) { avisoCerca('Cargando las paradas…'); return; }
+  estado.estaciones ||= agruparEstaciones(estado.todas);
+  const yo = L.latLng(estado.yo.lat, estado.yo.lon);
+  const todas = estado.estaciones.filter((p) => verGrupo(p.grupo))
+    .map((p) => ({ ...p, distancia_m: Math.round(yo.distanceTo([p.lat, p.lon])) }))
+    .sort((x, y) => x.distancia_m - y.distancia_m);
+  // Primero la más cercana de cada operador (la estación del topo a 340 m no debe quedar tras ocho paradas de bus) y
+  // luego las demás por distancia
+  const enRadio = todas.filter((p) => p.distancia_m <= CERCA_RADIO_M);
+  const primeras = Object.values(enRadio.reduce((a, p) => { a[p.grupo] ||= p; return a; }, {}));
+  const dentro = [...primeras, ...enRadio.filter((p) => !primeras.includes(p))].slice(0, CERCA_MAX)
+    .sort((x, y) => x.distancia_m - y.distancia_m);
+  const lista = dentro.length >= CERCA_MIN ? dentro : todas.slice(0, CERCA_MIN);
+  estado.cerca = { paradas: lista };
+  avisoCerca(!lista.length ? 'No hay paradas de los operadores activos.'
+    : dentro.length >= CERCA_MIN ? `${estado.yo.simulada ? 'Desde el punto elegido' : 'Cerca de ti'}: paradas a menos de 1 km de los operadores activos.`
+      : `No hay muchas paradas a menos de 1 km: estas son las más cercanas.`);
+  $('#cerca-lista').innerHTML = lista.map((p, i) => `<div class="parada-card cerca-tarjeta" data-i="${i}">
+      <h3><button class="cerca-cab" data-i="${i}"><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
+        <span>${esc(p.tipo === 'tren' ? `Estación ${p.nombre}` : p.nombre)}<small class="nombre">${esc(GRUPOS[p.grupo]?.nombre || '')} · ${metros(p.distancia_m)} · ${Math.max(1, Math.round(p.distancia_m / 80))} min a pie</small></span></button></h3>
+      <ul class="llegadas" id="cerca-salidas-${i}"><li class="sin-pasos">Cargando…</li></ul></div>`).join('');
+  $('#cerca-lista').querySelectorAll('.cerca-cab').forEach((bt) => bt.addEventListener('click', () => abrirParadaDe(lista[bt.dataset.i])));
+  estado.capaCerca.clearLayers();
+  const lim = L.latLngBounds([[yo.lat, yo.lng]]);
+  lista.forEach((p) => {
+    L.circleMarker([p.lat, p.lon], { pane: 'paradas', radius: 11, color: '#1e88e5', weight: 3, fill: false, className: 'parada-cerca' })
+      .on('click', () => abrirParadaDe(p)).addTo(estado.capaCerca);
+    lim.extend([p.lat, p.lon]);
+  });
+  if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17 });
+  pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
+  // Las salidas de cada una, en paralelo: lo que falta para cada línea (como en su tarjeta)
+  lista.forEach(async (p, i) => {
+    const ul = $(`#cerca-salidas-${i}`);
+    try {
+      const d = await salidasDe(p);
+      if (estado.cerca?.paradas !== lista || !ul) return;
+      ul.innerHTML = d.lineas.slice(0, 4).map((l) => {
+        const x = l.pasos[0];
+        return `<li style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
+          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.minutos < 1 ? 'ahora' : `${x.minutos} min`}</span></li>`;
+      }).join('') || '<li class="sin-pasos">Nada en las próximas 2 horas</li>';
+    } catch { if (ul) ul.innerHTML = '<li class="sin-pasos">Sin datos ahora</li>'; }
+  });
 }
 
 function empezarAElegir() {
@@ -948,7 +1001,7 @@ function abrirVista(v) {
   document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#vista-lineas').hidden = v !== 'lineas';
   cerrarTarjeta();
-  if (v === 'cerca') { cambiarTab('cerca'); alternarHoja(true); }
+  if (v === 'cerca') { cambiarTab('cerca'); alternarHoja(true); if (estado.yo) cargarCercanas(true); }   // con tu ubicación, la lista sin pulsar nada
   else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
   else if (v === 'lineas') {
     alternarHoja(false);

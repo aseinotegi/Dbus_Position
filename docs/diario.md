@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 5/12/2026 (sábado) · v0.36.0 · Cerca con todos los operadores y estaciones en una marca
+
+Segunda tanda de lo que encontró el tester. Cerca ya no usa la consulta antigua de Dbus: Irun estación da Renfe a 20 m
+y los urbanos; Lasarte, la estación del topo a 340 m (que quedaba tras ocho paradas de bus, por eso va primero la
+más cercana de cada operador); Intxaurrondo, Euskotren a 220 m y Renfe a 480 m. Amara de Euskotren es una sola
+marca con los dos sentidos.
+
 ## 5/12/2026 (sábado) · v0.35.0 · Tester independiente, «¿De dónde a dónde?» y panel de tus líneas
 
 **Petición (usuario)**: probar la app de arriba abajo como usuario, con un agente ajeno a los cambios haciendo de
