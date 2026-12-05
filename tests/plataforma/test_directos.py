@@ -17,7 +17,8 @@ def red():
     paradas = {}
     for k, n in enumerate(nombres):
         for q in ('Q1', 'Q2'):
-            paradas[f'euskotren:{n}_{q}'] = {'nombre': n, 'lat': 43.30 + k * 0.004, 'lon': -1.99, 'operador': 'euskotren'}
+            paradas[f'euskotren:{n}_{q}'] = {'nombre': n, 'lat': 43.30 + k * 0.004, 'lon': -1.99, 'operador': 'euskotren',
+                                             'municipio': 'Donostia'}
     paradas['dbus:1'] = {'nombre': 'Amara', 'lat': 43.30, 'lon': -1.98, 'operador': 'dbus'}
 
     def viaje(id_, t0, real=None):
@@ -61,6 +62,52 @@ class TestDirectos(unittest.TestCase):
         self.assertEqual(dr.directos(red(), 'euskotren', 'Amara', 'Amara', 8 * H), [])
 
 
+def red_lurraldebus():
+    """Dos paradas en Donostia y dos en Tolosa (nombres de calle, como Lurraldebus); y un duplicado tipo Renfe."""
+    paradas = {'lurraldebus-x:1': {'nombre': 'Askatasunaren Hiribidea 28', 'municipio': 'Donostia', 'lat': 43.31, 'lon': -1.98},
+               'lurraldebus-x:2': {'nombre': 'Tolosa Hiribidea 5', 'municipio': 'Donostia', 'lat': 43.30, 'lon': -1.99},
+               'lurraldebus-x:3': {'nombre': 'Oria Kalea, Zezen Plaza', 'municipio': 'Tolosa', 'lat': 43.13, 'lon': -2.07},
+               'lurraldebus-x:4': {'nombre': 'Geltokia', 'municipio': 'Tolosa', 'lat': 43.14, 'lon': -2.07},
+               'renfe:1': {'nombre': 'San Sebastián-Donostia', 'municipio': 'Donostia', 'lat': 43.32, 'lon': -1.98},
+               'renfe:2': {'nombre': 'Zumarraga', 'municipio': 'Zumarraga', 'lat': 43.08, 'lon': -2.31},
+               'renfe:3': {'nombre': 'Gros', 'municipio': 'Donostia', 'lat': 43.32, 'lon': -1.97}}
+
+    def pat(i, op, linea, destino, paradas_, t, dur):
+        return {'id': f'p{i}', 'operador': op, 'linea': linea, 'nombre': '', 'color': None, 'modo': 'bus', 'destino': destino,
+                'paradas': paradas_, 'viajes': [{'id': f'v{i}', 'llegadas': [t + dur * k for k in range(len(paradas_))],
+                                                  'salidas': [t + dur * k for k in range(len(paradas_))], 'sube': None, 'baja': None}]}
+    return {'paradas': paradas, 'patrones': [
+        pat(0, 'lurraldebus-x', 'BU07', 'Tolosa', ['lurraldebus-x:1', 'lurraldebus-x:2', 'lurraldebus-x:3', 'lurraldebus-x:4'], 9 * H, 900),
+        pat(1, 'renfe-cercanias', 'C1', 'Legazpi', ['renfe:3', 'renfe:1', 'renfe:2'], 9 * H, 1800),
+        pat(2, 'renfe-cercanias', 'Regional', 'Altsasu', ['renfe:3', 'renfe:1', 'renfe:2'], 9 * H, 1800),
+    ]}
+
+
+class TestPueblosYNombres(unittest.TestCase):
+    def test_estaciones_incluyen_los_pueblos(self):
+        e = dr.estaciones(red_lurraldebus(), 'lurraldebus')
+        pueblos = [x['nombre'] for x in e if x.get('pueblo')]
+        self.assertEqual(pueblos, ['Donostia', 'Tolosa'])
+        self.assertEqual(next(x for x in e if x['nombre'] == 'Geltokia')['municipio'], 'Tolosa')
+
+    def test_de_pueblo_a_pueblo_dice_desde_que_parada(self):
+        # Regresión 5/12/2026: «Donostia → Tolosa» no daba nada (solo conocía nombres de calle)
+        r = dr.buscar(red_lurraldebus(), 'lurraldebus', 'Donostia', 'Tolosa', 8 * H)
+        v = r['viajes'][0]
+        self.assertEqual((v['linea'], v['desde_parada'], v['hasta_parada'], v['sale']), ('BU07', 'Askatasunaren Hiribidea 28', 'Geltokia', '09:00'))   # en el destino, su última parada del pueblo
+
+    def test_nombre_aproximado_unico_o_sugerencias(self):
+        # «Donostia» en Renfe es «San Sebastián-Donostia»: si solo hay una que lo contiene, se usa
+        r = dr.buscar(red_lurraldebus(), 'renfe', 'donostia', 'Zumarraga', 8 * H)
+        self.assertEqual(r['desde']['nombre'], 'San Sebastián-Donostia')
+        self.assertEqual(len(r['viajes']), 1)                      # C1 y Regional a la misma hora: el mismo tren
+        r = dr.buscar(red_lurraldebus(), 'renfe', 'Zumaia', 'Gros', 8 * H)
+        self.assertIsNone(r['desde']['nombre'])
+        self.assertEqual(r['viajes'], [])
+        r = dr.buscar(red_lurraldebus(), 'renfe', 'o', 'Gros', 8 * H)          # demasiado vago: sugerencias
+        self.assertGreater(len(r['desde']['sugerencias']), 1)
+
+
 class TestAPI(unittest.TestCase):
     def setUp(self):
         self.servicio = Mock()
@@ -70,7 +117,7 @@ class TestAPI(unittest.TestCase):
     def test_estaciones_y_directos(self):
         self.servicio.estaciones.return_value = dr.estaciones(red(), 'euskotren')
         self.assertEqual(len(self.cliente.get('/api/v1/estaciones', params={'grupo': 'euskotren'}).json()['estaciones']), 4)
-        self.servicio.directos.return_value = dr.directos(red(), 'euskotren', 'Bentaberri', 'Intxaurrondo', 8 * H)
+        self.servicio.directos.return_value = dr.buscar(red(), 'euskotren', 'Bentaberri', 'Intxaurrondo', 8 * H)
         d = self.cliente.get('/api/v1/directos', params={'grupo': 'euskotren', 'desde': 'Bentaberri', 'hasta': 'Intxaurrondo'}).json()
         self.assertEqual((d['viajes'][0]['linea'], d['viajes'][0]['color']), ('E1', '#0055A5'))
         self.servicio.directos.assert_called_with('euskotren', 'Bentaberri', 'Intxaurrondo')

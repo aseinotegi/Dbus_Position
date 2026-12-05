@@ -239,7 +239,8 @@ class Servicio:
         """Próximos viajes directos entre dos estaciones, con hora prevista donde hay tiempo real."""
         red, _plan, _info = self.con_previsiones(date.today())
         ahora = ahora or datetime.now(previsto.LOCAL)
-        return directos_mod.directos(red, grupo, desde, hasta, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)
+        return directos_mod.buscar(red, grupo, desde, hasta, ahora.hour * 3600 + ahora.minute * 60 + ahora.second,
+                                   est=self.estaciones(grupo))
 
     def tramo(self, viaje, parada, lat, lon, ahora=None, desde=None):
         """Recorrido del vehículo del ``viaje`` hasta ``parada`` por su trazado (hora prevista donde hay tiempo real)."""
