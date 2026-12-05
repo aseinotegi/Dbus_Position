@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.36.0] · 5/12/2026 · Cerca con todos los operadores y estaciones en una marca
+- **Cerca con todos los operadores activos**: las paradas a menos de 1 km (si hay menos de 3, las 3 más cercanas),
+  primero la más cercana de cada operador, cada una con lo que falta por línea. Antes solo Dbus: en Irun proponía
+  paradas Dbus a 9,8 km; ahora la estación de Renfe a 20 m y los urbanos de Irun. Con tu ubicación, la lista sale
+  al abrir la pestaña.
+- **Estaciones en una sola marca**: los andenes de Euskotren y Renfe (y las paradas de Lurraldebus con el mismo
+  nombre a menos de 120 m) son una marca cuya tarjeta da los dos sentidos. En Amara, la marca de encima escondía los
+  trenes hacia Pasaia.
+
 ## [0.35.0] · 5/12/2026 · «¿De dónde a dónde?», panel de tus líneas y fallos del tester
 - **«¿De dónde a dónde?»** en Líneas para Euskotren, Renfe y Lurraldebus: origen (la estación más cercana por
   defecto) y destino, y salen los próximos viajes **directos** con línea, salida → llegada, duración y cuánto falta.

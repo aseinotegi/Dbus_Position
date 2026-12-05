@@ -8,13 +8,11 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| 1b | **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
+| 1b | ✅ v0.36.0 **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
 | 1c | **Llegadas de Lurraldebus y urbanos según horario** en el mapa (posición teórica, marcada como tal) | Sin tiempo real publicado, es lo único posible | Medio | Medio |
 | 1d | **Recorrido de una línea** al tocarla en la tarjeta de la parada (desde la pestaña Líneas ya está, v0.27.0) | Ver a dónde va sin salir del mapa | Alto | Bajo |
 | 1g | Avisos «tu bus llega en 5 min» (probados en la v0.29.0 y retirados en la v0.30.0 por sencillez); retomar con https y Web Push si se piden | El aviso sirve con el móvil en el bolsillo | Medio | Medio |
 | 1e | **«¿A dónde quieres ir?»** con paradas útiles resaltadas (las preferencias al entrar ya están, v0.24.0) | Ayuda real al que no conoce la red (ver el plan) | Alto | Medio |
-| 1i | **Cerca con todos los operadores** (hoy solo Dbus; en Irun proponía paradas Dbus a 9,8 km) | Lo primero que mira quien no es de Donostia | Alto | Medio |
-| 1j | **Estación de Euskotren en una sola marca** (hoy una por andén: la de encima esconde el otro sentido) | En Amara no se veía el tren hacia Intxaurrondo | Alto | Bajo |
 | 1k | **Mapa legible a zoom 13** con los cinco operadores (burbujas amontonadas) y textos técnicos fuera de la hoja | Primera impresión | Medio | Medio |
 | 1h | **Hora imposible según la posición**: si el autobús no puede llegar en el tiempo previsto (p. ej. 1,7 km en 0 min, saliendo tarde de cocheras), marcar «retrasado» o estimar desde su posición. Medir antes cuántas veces pasa | Un «ahora» con el bus a 1 km quita confianza | Alto | Medio |
 | 2 | **Pasar el validador de MobilityData** (Java, fuera de la Raspberry) sobre capturas del feed | Es lo que hará Google al recibirlo | Alto | Bajo |

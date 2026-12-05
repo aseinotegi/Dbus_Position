@@ -785,3 +785,10 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 /* los créditos del mapa, sobre la hoja y no encima de su texto */
 @media (max-width: 899px) { .leaflet-top.leaflet-left .leaflet-control-attribution { margin: 52px 0 0 8px; max-width: calc(100vw - 84px); font-size: 9px; line-height: 1.3; background: rgba(255,255,255,.75); border-radius: 6px; } }
 #btn-norte svg { stroke: var(--tinta); fill: none; }
+
+/* Cerca con todos los operadores */
+.cerca-tarjeta h3 { margin: 0; }
+.cerca-cab { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.cerca-cab .muestra .ip { width: 28px; height: 28px; }
+.cerca-cab small.nombre { display: block; }
+.cerca-tarjeta { margin-bottom: 10px; }
