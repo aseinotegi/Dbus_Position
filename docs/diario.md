@@ -4,6 +4,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 5/12/2026 (sábado) · v0.35.0 · Tester independiente, «¿De dónde a dónde?» y panel de tus líneas
+
+**Petición (usuario)**: probar la app de arriba abajo como usuario, con un agente ajeno a los cambios haciendo de
+tester; que sin líneas vuelvan todas las paradas (también Renfe, urbanos, Euskotren); moverse mejor por las
+favoritas y poder omitirlas; y mejorar Euskotren, donde la gente piensa en origen-destino y no en líneas.
+**Tester** (sesión propia de playwright-cli, iPhone 15 y escritorio): 10 fallos y una veintena de problemas de
+experiencia. Confirmados y arreglados aquí los principales (ver CHANGELOG). Su causa más curiosa: una regla CSS que
+quedó sin cuerpo al retirar el bloque de favoritas de Cerca (v0.30.0) anulaba la que oculta el panel en Cerca.
+**Hecho**: «¿De dónde a dónde?» (de Intxaurrondo a Bentaberri: T1 en 4 min, T0, E1…), panel plegable «Mis líneas»
+con «Ver todo», y el filtro del mapa solo con líneas a la vista. Pendiente (siguiente tanda): Cerca con todos los
+operadores (hoy solo Dbus: en Irun proponía paradas Dbus a 9,8 km), estaciones de Euskotren en una sola marca (hoy
+una por andén), burbujas de cinco operadores a zoom 13, textos técnicos en la hoja y vehículos de Lurraldebus/urbanos
+(no hay datos en vivo).
+
 ## 4/12/2026 (viernes) · v0.34.0 · Los dos sentidos se distinguen
 
 **Problema (usuario)**: con la 33 desde Baratxategi, dos líneas verdes y dos autobuses verdes: no se sabe cuál va

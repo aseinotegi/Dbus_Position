@@ -21,7 +21,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
-from . import lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
+from . import directos as directos_mod, lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
 from .raptor import Planificador
 
 REFRESCO_S = 30
@@ -223,6 +223,23 @@ class Servicio:
         red, _plan, _info = self.con_previsiones(date.today())
         ahora = ahora or datetime.now(previsto.LOCAL)
         return lineas_mod.detalle(red, operador, linea, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)
+
+    def estaciones(self, grupo):
+        """Estaciones (por nombre) con servicio hoy del grupo; se calcula una vez por red."""
+        red = self.red(date.today())
+        cache = getattr(self, '_cache_estaciones', {})
+        if cache.get('red') != id(red):
+            cache = {'red': id(red)}
+            self._cache_estaciones = cache
+        if grupo not in cache:
+            cache[grupo] = directos_mod.estaciones(red, grupo)
+        return cache[grupo]
+
+    def directos(self, grupo, desde, hasta, ahora=None):
+        """Próximos viajes directos entre dos estaciones, con hora prevista donde hay tiempo real."""
+        red, _plan, _info = self.con_previsiones(date.today())
+        ahora = ahora or datetime.now(previsto.LOCAL)
+        return directos_mod.directos(red, grupo, desde, hasta, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)
 
     def tramo(self, viaje, parada, lat, lon, ahora=None, desde=None):
         """Recorrido del vehículo del ``viaje`` hasta ``parada`` por su trazado (hora prevista donde hay tiempo real)."""

@@ -654,19 +654,10 @@ body[data-vista="cerca"] .interruptor, body[data-vista="cerca"] .fuentes, body[d
 .fav-chip .real { color: var(--tinta); } .fav-chip .prog { color: #6b7380; font-weight: 650; }
 .fav-chip.apagada { opacity: .6; }
 .fav-chip:focus-visible, .cf-sentido:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
-body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-mapa,
-
+/* en Líneas y en Cerca, el panel de tus líneas no tapa nada */
+body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-mapa { display: none !important; }
 @media (min-width: 900px) { .favoritas-mapa { left: calc(var(--ancho-panel) + 16px); bottom: 24px; } }
 
-  border-top: 1px solid var(--linea-sep); }
-.cf-linea .placa-linea { margin-top: 6px; }
-.cf-sentidos { display: flex; flex-direction: column; }
-.cf-sentido { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; min-height: 48px; padding: 4px 0;
-  border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
-.cf-sentido + .cf-sentido { border-top: 1px dashed var(--linea-sep); }
-.cf-texto { display: flex; flex-direction: column; min-width: 0; }
-.cf-texto b { font-size: .92rem; } .cf-texto small { color: var(--suave); font-size: .8rem; }
-.cf-nota { margin: 8px 0; color: var(--suave); }
 
 /* píldora de favorita con su explicación: minutos y destino; debajo, desde qué parada */
 .fav-chip { height: 54px; padding-right: 14px; max-width: 250px; }
@@ -756,3 +747,41 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .destino-bus { background: none; border: 0; }
 .destino-bus span { position: absolute; transform: translate(-50%, 24px); padding: 1px 7px; border-radius: 8px; background: var(--c);
   font-size: .72rem; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.3); border: 1.5px solid #fff; }
+
+/* panel «Mis líneas»: plegado muestra lo próximo; desplegado, la lista vertical (fácil de recorrer) */
+.favoritas-mapa { display: block; overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 0; }
+.favoritas-mapa.desborda { -webkit-mask-image: none; mask-image: none; padding: 0; }
+.ml-cabeza { display: flex; gap: 8px; align-items: stretch; }
+.ml-resumen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 10px 6px 8px;
+  border: 0; border-radius: 14px; background: #fff; box-shadow: var(--sombra); font: inherit; text-align: left; cursor: pointer; }
+.ml-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ml-texto b { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ml-texto b.prog { color: #6b7380; }
+.ml-hacia { font-weight: 650; color: var(--tinta); font-size: .85rem; }
+.ml-texto small { color: var(--suave); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-cuenta { flex: none; color: var(--primario); font-weight: 700; font-size: .78rem; white-space: nowrap; }
+.ml-todo { flex: none; min-width: 64px; border: 0; border-radius: 14px; background: #fff; box-shadow: var(--sombra); color: var(--primario);
+  font: inherit; font-weight: 750; font-size: .8rem; cursor: pointer; padding: 0 10px; }
+.ml-todo[aria-pressed="true"] { background: var(--primario); color: #fff; }
+.ml-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; max-height: 42vh; overflow-y: auto; padding: 2px; order: -1; }
+.favoritas-mapa { display: flex; flex-direction: column-reverse; }
+.ml-lista .fav-item { max-width: none; width: 100%; }
+.ml-lista .fav-ocultas { align-self: flex-start; }
+.ml-resumen:focus-visible, .ml-todo:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+
+/* «¿De dónde a dónde?» */
+.dd { margin-bottom: 6px; }
+.dd-caja { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 6px 8px; padding: 10px 12px; background: #fff;
+  border-radius: var(--radio); box-shadow: 0 1px 2px rgba(16,24,40,.06); align-items: center; }
+.dd-campo { display: flex; align-items: center; gap: 8px; grid-column: 1; }
+.dd-campo span { width: 22px; font-weight: 800; color: var(--suave); font-size: .85rem; }
+.dd-campo input { flex: 1; min-width: 0; height: 42px; border: 0; border-radius: 10px; background: var(--fondo); padding: 0 12px; font: inherit; font-size: 1rem; }
+.dd-campo input:focus-visible { outline: 2px solid var(--primario); }
+.dd-cambiar { grid-column: 2; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--fondo); font-size: 1.2rem; cursor: pointer; }
+.dd-resultados { margin-top: 8px; }
+.dd-viaje { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; min-height: 56px; padding: 8px 14px;
+  border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.dd-dur { font-weight: 600; color: var(--suave); }
+.dd-viaje .vl-proximas span { font-size: 1rem; }
+/* los créditos del mapa, sobre la hoja y no encima de su texto */
+@media (max-width: 899px) { .leaflet-top.leaflet-left .leaflet-control-attribution { margin: 52px 0 0 8px; max-width: calc(100vw - 84px); font-size: 9px; line-height: 1.3; background: rgba(255,255,255,.75); border-radius: 6px; } }
+#btn-norte svg { stroke: var(--tinta); fill: none; }
