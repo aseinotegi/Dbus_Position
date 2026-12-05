@@ -14,6 +14,7 @@ from .lineas import hhmm
 from .paradas_mapa import grupo
 
 MAX_VIAJES = 6
+POR_PUEBLO = {'lurraldebus'}       # se puede buscar por pueblo (sus paradas tienen nombre de calle)
 YA_SALIDO_S = 60            # un tren que salió hace menos de un minuto aún se muestra («ahora»)
 
 
@@ -24,26 +25,74 @@ def normalizar(nombre):
 
 
 def estaciones(red, grupo_pedido):
-    """[{nombre, lat, lon}] de las estaciones (por nombre) con servicio del grupo, por orden alfabético."""
-    vistas = {}
+    """[{nombre, lat, lon, municipio}] de las estaciones (por nombre) con servicio del grupo, y **los pueblos**
+    ({nombre, pueblo: True}): en Lurraldebus las paradas tienen nombre de calle y la gente busca «Tolosa»."""
+    vistas, pueblos = {}, {}
     for pat in red['patrones']:
         if grupo(pat['operador']) != grupo_pedido or not pat['viajes']:
             continue
         for pid in pat['paradas']:
             q = red['paradas'][pid]
-            e = vistas.setdefault(normalizar(q['nombre']), {'nombre': q['nombre'].strip(), 'lats': [], 'lons': [], 'ids': set()})
+            e = vistas.setdefault(normalizar(q['nombre']), {'nombre': q['nombre'].strip(), 'lats': [], 'lons': [], 'ids': set(),
+                                                           'municipios': {}})
             if pid not in e['ids']:
                 e['ids'].add(pid)
                 e['lats'].append(q['lat'])
                 e['lons'].append(q['lon'])
+                m = (q.get('municipio') or '').strip()
+                if m:
+                    e['municipios'][m] = e['municipios'].get(m, 0) + 1
+                    pueblos.setdefault(normalizar(m), m)
     salida = [{'nombre': e['nombre'], 'lat': round(sum(e['lats']) / len(e['lats']), 6),
-               'lon': round(sum(e['lons']) / len(e['lons']), 6)} for e in vistas.values()]
-    return sorted(salida, key=lambda e: normalizar(e['nombre']))
+               'lon': round(sum(e['lons']) / len(e['lons']), 6),
+               'municipio': max(e['municipios'], key=e['municipios'].get) if e['municipios'] else None} for e in vistas.values()]
+    nombres = {normalizar(e['nombre']) for e in salida}
+    if grupo_pedido in POR_PUEBLO:              # en trenes las estaciones ya tienen nombre reconocible
+        salida += [{'nombre': m, 'pueblo': True} for k, m in pueblos.items() if k not in nombres]   # un pueblo con estación
+    return sorted(salida, key=lambda e: (normalizar(e['nombre']), not e.get('pueblo')))        # de su nombre ya está
+
+
+def _resolver(red, grupo_pedido, texto, est):
+    """{nombre, pueblo, nombres (normalizados), sugerencias}: estación exacta; si no, pueblo exacto; si no, la única
+    estación que contiene el texto («Donostia» → «San Sebastián-Donostia»); si hay varias, sugerencias."""
+    t = normalizar(texto)
+    vacio = {'nombre': None, 'pueblo': False, 'nombres': set(), 'sugerencias': []}
+    if not t:
+        return vacio
+    exacta = next((e for e in est if normalizar(e['nombre']) == t and not e.get('pueblo')), None)
+    if exacta:
+        return {'nombre': exacta['nombre'], 'pueblo': False, 'nombres': {t}, 'sugerencias': []}
+    pueblo = next((e for e in est if e.get('pueblo') and normalizar(e['nombre']) == t), None)
+    if pueblo:
+        nombres = {normalizar(e['nombre']) for e in est if not e.get('pueblo') and normalizar(e.get('municipio') or '') == t}
+        return {'nombre': pueblo['nombre'], 'pueblo': True, 'nombres': nombres, 'sugerencias': []}
+    contienen = [e for e in est if not e.get('pueblo') and t in normalizar(e['nombre'])]
+    if len(contienen) == 1:
+        e = contienen[0]
+        return {'nombre': e['nombre'], 'pueblo': False, 'nombres': {normalizar(e['nombre'])}, 'sugerencias': []}
+    return dict(vacio, sugerencias=[e['nombre'] for e in contienen[:6]])
+
+
+def buscar(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES, est=None):
+    """{desde, hasta, viajes}: resuelve los dos textos (estación, pueblo o nombre aproximado) y busca los directos."""
+    est = est if est is not None else estaciones(red, grupo_pedido)
+    a, b = _resolver(red, grupo_pedido, desde, est), _resolver(red, grupo_pedido, hasta, est)
+    viajes = directos(red, grupo_pedido, a['nombres'], b['nombres'], ahora_s, n) if a['nombres'] and b['nombres'] else []
+    publico = lambda r: {k: r[k] for k in ('nombre', 'pueblo', 'sugerencias')}  # noqa: E731
+    return {'desde': publico(a), 'hasta': publico(b), 'viajes': viajes}
 
 
 def directos(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES):
-    """Próximos viajes que pasan por ``desde`` y después por ``hasta`` (en ese orden), el que antes sale primero."""
-    a, b = normalizar(desde), normalizar(hasta)
+    """Próximos viajes que pasan por ``desde`` y después por ``hasta`` (en ese orden), el que antes sale primero.
+
+    ``desde``/``hasta``: un nombre de estación o un conjunto de nombres normalizados (todas las paradas de un pueblo).
+    El mismo tren no se repite: a la misma hora de salida y llegada es el mismo para quien viaja (Renfe publica algunos
+    trenes como C1 y como Regional a la vez).
+    """
+    a = {normalizar(desde)} if isinstance(desde, str) else set(desde)
+    b = {normalizar(hasta)} if isinstance(hasta, str) else set(hasta)
+    a.discard('')
+    b.discard('')
     if not a or not b or a == b:
         return []
     viajes = []
@@ -51,8 +100,10 @@ def directos(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES):
         if grupo(pat['operador']) != grupo_pedido:
             continue
         nombres = [normalizar(red['paradas'][p]['nombre']) for p in pat['paradas']]
-        i = next((k for k, x in enumerate(nombres) if x == a), None)
-        j = next((k for k, x in enumerate(nombres) if x == b and i is not None and k > i), None)
+        i = next((k for k, x in enumerate(nombres) if x in a), None)
+        en_b = [k for k, x in enumerate(nombres) if x in b and i is not None and k > i and x not in a]
+        # Destino pueblo: su última parada en él (el centro o la cabecera), no la primera al entrar en el término
+        j = (en_b[-1] if len(b) > 1 else en_b[0]) if en_b else None
         if i is None or j is None:
             continue
         for v in pat['viajes']:
@@ -63,13 +114,15 @@ def directos(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES):
                 continue
             viajes.append({'operador': pat['operador'], 'linea': pat['linea'], 'destino': pat['destino'],
                            'color': pat.get('color'), 'modo': pat.get('modo'), 'viaje': v['id'],
+                           'desde_parada': red['paradas'][pat['paradas'][i]]['nombre'].strip(),
+                           'hasta_parada': red['paradas'][pat['paradas'][j]]['nombre'].strip(),
                            'sale': hhmm(sale), 'llega': hhmm(llega), 'minutos': max(0, round((sale - ahora_s) / 60)),
                            'duracion_min': max(1, round((llega - sale) / 60)), 'paradas': j - i,
                            'tiempo_real': bool(v.get('tiempo_real')), '_t': sale})
-    viajes.sort(key=lambda x: (x['_t'], x['duracion_min']))
+    viajes.sort(key=lambda x: (x['_t'], x['duracion_min'], not x['tiempo_real']))
     unicos, vistos = [], set()
-    for x in viajes:                        # el mismo tren no se repite (variantes con la misma hora)
-        clave = (x['linea'], x['sale'], x['llega'])
+    for x in viajes:
+        clave = (x['sale'], x['llega'])
         if clave not in vistos:
             vistos.add(clave)
             unicos.append({k: val for k, val in x.items() if k != '_t'})

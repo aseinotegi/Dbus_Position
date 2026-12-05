@@ -4,6 +4,20 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.37.0] · 5/12/2026 · Lo que encontró el tester en la segunda ronda
+- **«¿De dónde a dónde?»**: Lurraldebus **por pueblo** («Donostia → Tolosa», desde su primera parada del pueblo hasta
+  la última del destino, y se dice cuáles); **nombres aproximados** («Donostia» → «San Sebastián-Donostia»; si hay
+  varios, se proponen; si ninguno, se dice en vez de «no hay trenes»); sin el **mismo tren repetido** (Renfe publica
+  algunos como C1 y como Regional); distancia a pie a la estación de origen y marca «en vivo».
+- **Cerca**: se recalcula al activar o desactivar operadores; primero la más cercana de cada operador; texto sin
+  «buses». Las estaciones de tren se dibujan por encima de las paradas de autobús (en Intxaurrondo una de Dbus tapaba
+  la de Renfe).
+- **Mis líneas**: un control por cosa (con todas ocultas, tocar el panel las muestra; «Ver todo» solo si hay alguna a
+  la vista); se pliega al tocar el mapa; en escritorio no ocupa todo el ancho; destino menos cortado. Con ubicación,
+  los vehículos de tus líneas esperan a saber cuáles vienen a ti (antes se veían todos un momento).
+- Créditos ya no tapan la bienvenida; el contador cuenta los trenes nada más cargarlos; en escritorio la fila de
+  operadores no queda bajo el panel de Líneas; los recorridos sin camino se reintentan al minuto (menos 404).
+
 ## [0.36.0] · 5/12/2026 · Cerca con todos los operadores y estaciones en una marca
 - **Cerca con todos los operadores activos**: las paradas a menos de 1 km (si hay menos de 3, las 3 más cercanas),
   primero la más cercana de cada operador, cada una con lo que falta por línea. Antes solo Dbus: en Irun proponía

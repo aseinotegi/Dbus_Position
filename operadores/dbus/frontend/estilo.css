@@ -792,3 +792,15 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .cerca-cab .muestra .ip { width: 28px; height: 28px; }
 .cerca-cab small.nombre { display: block; }
 .cerca-tarjeta { margin-bottom: 10px; }
+
+/* tanda 3 del tester */
+.bienvenida { z-index: 1100; }                         /* por encima de los créditos del mapa */
+.ml-cuenta { min-width: 34px; text-align: right; }
+.en-vivo { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #1f9d55; vertical-align: 1px;
+  box-shadow: 0 0 0 2px rgba(31,157,85,.2); }
+.dd-sugerencia { border: 1px solid var(--primario); background: #fff; color: var(--primario); border-radius: 999px; padding: 4px 10px;
+  font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; margin: 2px; }
+@media (min-width: 900px) {
+  .favoritas-mapa { right: auto; width: 380px; }      /* en escritorio no ocupa todo el ancho */
+  body[data-vista="lineas"] .filtro { left: 440px; }   /* la fila de operadores no queda bajo el panel de Líneas */
+}

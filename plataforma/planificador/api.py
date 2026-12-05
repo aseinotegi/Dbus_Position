@@ -246,8 +246,9 @@ def crear_app(servicio=None):
     def directos(grupo: str = Query(..., pattern=GRUPO), desde: str = Query(..., max_length=120, pattern=ESTACION),
                  hasta: str = Query(..., max_length=120, pattern=ESTACION)):
         """Próximos viajes directos de ``desde`` a ``hasta`` (nombres de estación) con su línea, salida y llegada."""
-        return {'viajes': [dict(v, operador_nombre=operador_texto(v['operador']), color=color_linea(v.get('color')))
-                           for v in servicio.directos(grupo, desde, hasta)]}
+        r = servicio.directos(grupo, desde, hasta)
+        return dict(r, viajes=[dict(v, operador_nombre=operador_texto(v['operador']), color=color_linea(v.get('color')))
+                               for v in r['viajes']])
 
     @app.get('/api/v1/vehiculos')
     def vehiculos():

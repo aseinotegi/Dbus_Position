@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 5/12/2026 (sábado) · v0.37.0 · Segunda ronda del tester
+
+El tester validó la v0.35.0 (7 de 8 arreglos bien) y la v0.36.0 (Cerca y estaciones funcionan) y encontró lo nuevo:
+Renfe solo con el nombre exacto («Donostia» no existe: es «San Sebastián-Donostia»), Lurraldebus inservible (1190
+paradas con nombre de calle y sin pueblo), C1 y Regional duplicados a la misma hora, Cerca que no seguía a los
+operadores y la estación de Renfe de Intxaurrondo tapada por una parada de Dbus. **Hecho**: búsqueda por pueblo y por
+nombre aproximado con sugerencias (pruebas), sin trenes repetidos, Cerca que se recalcula, estaciones encima, y el
+panel de tus líneas con un control por cosa. Comprobado: «Donostia → Tolosa» da BU07/BU08/BU09 con sus paradas;
+«Donostia → Zumarraga» en Renfe se corrige solo y dice que la estación está a 790 m.
+
 ## 5/12/2026 (sábado) · v0.36.0 · Cerca con todos los operadores y estaciones en una marca
 
 Segunda tanda de lo que encontró el tester. Cerca ya no usa la consulta antigua de Dbus: Irun estación da Renfe a 20 m

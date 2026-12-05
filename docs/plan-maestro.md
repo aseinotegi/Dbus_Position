@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.37.0 | 5/12/2026 | «¿De dónde a dónde?» por pueblo y con nombres aproximados; Cerca y Mis líneas pulidos (2.ª ronda del tester) |
 | v0.36.0 | 5/12/2026 | Cerca con todos los operadores y estaciones (andenes) en una sola marca |
 | v0.35.0 | 5/12/2026 | «¿De dónde a dónde?» para trenes e interurbanos, panel «Mis líneas» con «Ver todo» y fallos del tester |
 | v0.34.0 | 4/12/2026 | Los dos sentidos se distinguen: dos tonos, flechas, destino bajo el autobús y marca doble |
