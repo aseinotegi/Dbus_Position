@@ -4,6 +4,21 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.35.0] · 5/12/2026 · «¿De dónde a dónde?», panel de tus líneas y fallos del tester
+- **«¿De dónde a dónde?»** en Líneas para Euskotren, Renfe y Lurraldebus: origen (la estación más cercana por
+  defecto) y destino, y salen los próximos viajes **directos** con línea, salida → llegada, duración y cuánto falta.
+  De Intxaurrondo a Bentaberri: T1, T0, E1… sin saber qué línea «va». API `/api/v1/estaciones` y `/api/v1/directos`.
+- **Panel «Mis líneas»** en vez de píldoras en fila: plegado dice lo próximo de todas tus líneas; desplegado, la
+  lista vertical. **«Ver todo»** aparta tus líneas (siguen guardadas) y el mapa lo enseña todo.
+- **Sin líneas a la vista, el mapa vuelve a enseñarlo todo**: antes, con las favoritas ocultas o líneas abiertas
+  recordadas, las paradas de todos los operadores y los vehículos del resto no volvían.
+- Fallos del tester independiente: una favorita oculta volvía oculta al marcarla otra vez; el panel tapaba
+  «Usar mi ubicación» en Cerca (una regla CSS quedó rota al retirar un bloque: prueba nueva que comprueba el CSS);
+  el botón «Líneas Dbus» abría un selector vacío con error (retirado); los créditos del mapa tapaban la hoja (en el
+  móvil, arriba); «autobúses», «1 LÍNEAS», «1.6 km»; el contador cuenta también los trenes; el botón «N» pasa a
+  «Ver toda la zona»; la pestaña de operador sigue a la línea abierta; al buscar «28» salen antes las líneas que las
+  calles con un 28; próximas como «3 min · 33 min».
+
 ## [0.34.0] · 4/12/2026 · Los dos sentidos se distinguen
 - **Dos tonos de la misma línea**, uno por sentido (el color de la línea y el mismo aclarado), en el recorrido, el
   halo del autobús, la marca de la parada y la muestra de la píldora: se sigue reconociendo la línea.

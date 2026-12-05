@@ -234,6 +234,21 @@ def crear_app(servicio=None):
             raise HTTPException(404, 'Sin recorrido: el vehículo ya pasó, el viaje terminó o no se conoce')
         return t
 
+    GRUPO = r'^(dbus|lurraldebus|euskotren|renfe|urbano)$'
+    ESTACION = r'^[^<>{}]{1,120}$'          # nombres de estación: cualquier letra, sin marcas de código
+
+    @app.get('/api/v1/estaciones')
+    def estaciones(grupo: str = Query(..., pattern=GRUPO)):
+        """Estaciones (por nombre, sin andenes repetidos) del grupo, para el «¿De dónde a dónde?»."""
+        return {'estaciones': servicio.estaciones(grupo)}
+
+    @app.get('/api/v1/directos')
+    def directos(grupo: str = Query(..., pattern=GRUPO), desde: str = Query(..., max_length=120, pattern=ESTACION),
+                 hasta: str = Query(..., max_length=120, pattern=ESTACION)):
+        """Próximos viajes directos de ``desde`` a ``hasta`` (nombres de estación) con su línea, salida y llegada."""
+        return {'viajes': [dict(v, operador_nombre=operador_texto(v['operador']), color=color_linea(v.get('color')))
+                           for v in servicio.directos(grupo, desde, hasta)]}
+
     @app.get('/api/v1/vehiculos')
     def vehiculos():
         """Trenes en marcha: GPS (Renfe) o posición estimada con su horario y retraso real (Euskotren)."""

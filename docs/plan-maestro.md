@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.35.0 | 5/12/2026 | «¿De dónde a dónde?» para trenes e interurbanos, panel «Mis líneas» con «Ver todo» y fallos del tester |
 | v0.34.0 | 4/12/2026 | Los dos sentidos se distinguen: dos tonos, flechas, destino bajo el autobús y marca doble |
 | v0.33.1 | 4/12/2026 | El autobús que aún hace su viaje anterior aparece y su recorrido se encadena por la cabecera |
 | v0.33.0 | 3/12/2026 | Recorrido por el trazado del viaje, los dos sentidos, modo completo, ocultar, ficha de Líneas sencilla y preferencias guardadas |
