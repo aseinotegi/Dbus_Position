@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.38.1] · 6/12/2026 · Sin rectas en los trenes
+- El tramo hasta la siguiente estación no se pinta si el viaje no tiene trazado (2 puntos: una recta que cruzaba el
+  mapa en rojo, en algunos Renfe).
+
 ## [0.38.0] · 6/12/2026 · Recorrido de los trenes, «¿A dónde vas?» con Google Maps y Cerca sin botón
 - **Trenes con su recorrido**: las líneas de Euskotren y Renfe, sutiles (finas y translúcidas), y de cada tren a su
   próxima estación, claro, por el trazado de su viaje (lo calcula el planificador: `proxima_id` y `hacia_siguiente`
