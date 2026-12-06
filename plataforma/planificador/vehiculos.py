@@ -86,7 +86,9 @@ def con_siguiente(red, indice, trenes, ahora_s):
         pv = indice.viajes.get(t.get('viaje')) if t.get('viaje') else None
         pid = _proxima_id(pv[0], pv[1], ahora_s) if pv else None
         t['proxima_id'] = pid
-        tr = tramo(red, indice, t['viaje'], pid, t['lat'], t['lon'], ahora_s) if pid else None
+        # Sin trazado propio el tramo uniría estaciones en línea recta: eso no es la vía y no se da
+        con_trazado = bool(pv and len(red.get('trazados', {}).get(pv[0].get('trazado') or '') or []) > 1)
+        tr = tramo(red, indice, t['viaje'], pid, t['lat'], t['lon'], ahora_s) if pid and con_trazado else None
         t['hacia_siguiente'] = aligerar(tr['puntos'], PUNTOS_SIGUIENTE) if tr else None
     return trenes
 

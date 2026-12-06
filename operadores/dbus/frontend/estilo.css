@@ -824,3 +824,9 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
   background: var(--primario-suave); color: var(--primario); font-weight: 750; font-size: .82rem; white-space: nowrap; }
 @media (max-width: 899px) { .hoja-buses { max-height: 55%; } }
 @media (min-width: 900px) { .hoja-boton { display: none; } .hoja-asa { padding-right: 16px; } }
+
+/* aviso discreto cuando las paradas de autobús aún no se ven (zoom < 15) */
+.aviso-zoom { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 640; padding: 5px 12px; border-radius: 999px;
+  background: rgba(17, 20, 24, .72); color: #fff; font-size: .78rem; font-weight: 650; pointer-events: none; white-space: nowrap; }
+@media (max-width: 899px) { .aviso-zoom { top: 92px; } }      /* bajo los créditos del mapa */
+body[data-vista="lineas"] .aviso-zoom, body[data-vista="cerca"] .aviso-zoom { display: none; }

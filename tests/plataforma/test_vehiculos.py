@@ -80,6 +80,15 @@ class TestHaciaLaSiguiente(unittest.TestCase):
         self.assertAlmostEqual(t['hacia_siguiente'][0][1], t['lon'], places=3)   # sale del tren…
         self.assertAlmostEqual(t['hacia_siguiente'][-1][1], LON[1], places=3)    # …y llega a la estación 1
 
+    def test_sin_trazado_no_hay_recorrido(self):
+        # Regresión 6/12/2026: sin trazado el tramo unía estaciones en línea recta (zigzag rojo en el mapa)
+        from plataforma.planificador.tramos import Indice
+        r = red()
+        trenes = vh.con_gps(r, [('renfe', '26722', '6135X26722C1', LAT, -1.90, AHORA)], AHORA, 300)
+        vh.con_siguiente(r, Indice(r), trenes, 300)
+        self.assertEqual(trenes[0]['proxima_id'], 'renfe-cercanias:R1')
+        self.assertIsNone(trenes[0]['hacia_siguiente'])
+
     def test_sin_viaje_conocido_no_hay_recorrido(self):
         from plataforma.planificador.tramos import Indice
         r = red()
