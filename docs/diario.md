@@ -9,7 +9,9 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 **Problemas (usuario)**: «un montón de líneas» en los trenes, como si fueran vías distintas; la hoja de Cerca dejaba
 el mapa pequeño, costaba plegarla y al arrastrarla el navegador recargaba. **Hecho**: red de vías única por operador
 (Euskotren: 114 tramos de una red, en vez de 20 trazados superpuestos), botón de la hoja y arrastre propio. El usuario
-autoriza reiniciar la Raspberry para activar los límites de memoria (Q15).
+autoriza reiniciar la Raspberry para activar los límites de memoria (Q15): `cgroup_enable=memory` en el arranque
+(con copia previa), reinicio (vuelven los 38 contenedores, también los de otros proyectos) y recreación de los del
+proyecto. `docker stats` ya muestra el límite de cada servicio; solo `fondo-mapa` no declara uno.
 
 ## 6/12/2026 (domingo) · v0.38.0 · Trenes con recorrido y «¿A dónde vas?» con Google Maps
 

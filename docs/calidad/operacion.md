@@ -165,6 +165,15 @@ son ~30–60 con el fondo), 20/min para `/api/plan/planificar` y 48 a la vez en 
 `Retry-After`; con todo ocupado, 503. Limitación: en la red local un cliente podría falsear `CF-Connecting-IP` y
 eludir su límite; el mapa no publica nada que no sea de datos abiertos.
 
+## Límites de memoria (cgroups) en la Raspberry
+
+Raspberry Pi OS arranca con `cgroup_disable=memory` y Docker descartaba todos los `mem_limit`. Desde el 6/12/2026
+`/boot/firmware/cmdline.txt` termina en `cgroup_enable=memory cgroup_memory=1` (una sola línea; copia previa en
+`/boot/firmware/cmdline.txt.antes-cgroup-20261206`). Tras el reinicio hay que **recrear** los contenedores
+(`docker compose up -d --force-recreate --no-build`): los límites solo se aplican al crearlos. Comprobación:
+`cat /sys/fs/cgroup/cgroup.controllers` incluye `memory`, `docker info` sin avisos y `docker stats` muestra el límite
+de cada servicio. Reversión: restaurar la copia de `cmdline.txt` y reiniciar.
+
 ## Pendientes de infraestructura
 
 Los límites de memoria requieren corregir el soporte del host y comprobar `docker info` después del
