@@ -240,7 +240,8 @@ class Servicio:
         red, _plan, _info = self.con_previsiones(date.today())
         ahora = ahora or datetime.now(previsto.LOCAL)
         return directos_mod.buscar(red, grupo, desde, hasta, ahora.hour * 3600 + ahora.minute * 60 + ahora.second,
-                                   est=self.estaciones(grupo))
+                                   est=self.estaciones(grupo),
+                                   otros={g: self.estaciones(g) for g in ('euskotren', 'renfe', 'lurraldebus') if g != grupo})
 
     def tramo(self, viaje, parada, lat, lon, ahora=None, desde=None):
         """Recorrido del vehículo del ``viaje`` hasta ``parada`` por su trazado (hora prevista donde hay tiempo real)."""

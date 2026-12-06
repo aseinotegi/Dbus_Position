@@ -73,13 +73,22 @@ def _resolver(red, grupo_pedido, texto, est):
     return dict(vacio, sugerencias=[e['nombre'] for e in contienen[:6]])
 
 
-def buscar(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES, est=None):
-    """{desde, hasta, viajes}: resuelve los dos textos (estación, pueblo o nombre aproximado) y busca los directos."""
+def buscar(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES, est=None, otros=None):
+    """{desde, hasta, viajes}: resuelve los dos textos (estación, pueblo o nombre aproximado) y busca los directos.
+
+    ``otros``: {grupo: estaciones} de los demás operadores, para decir «Amara es de Euskotren» si no está en este."""
     est = est if est is not None else estaciones(red, grupo_pedido)
     a, b = _resolver(red, grupo_pedido, desde, est), _resolver(red, grupo_pedido, hasta, est)
     viajes = directos(red, grupo_pedido, a['nombres'], b['nombres'], ahora_s, n) if a['nombres'] and b['nombres'] else []
-    publico = lambda r: {k: r[k] for k in ('nombre', 'pueblo', 'sugerencias')}  # noqa: E731
-    return {'desde': publico(a), 'hasta': publico(b), 'viajes': viajes}
+    def publico(r, texto):
+        salida = {k: r[k] for k in ('nombre', 'pueblo', 'sugerencias')}
+        salida['en_otro'] = None
+        if not r['nombre'] and otros:
+            t = normalizar(texto)
+            salida['en_otro'] = next((g for g, lista in otros.items() if g != grupo_pedido
+                                      and any(normalizar(e['nombre']) == t for e in lista)), None)
+        return salida
+    return {'desde': publico(a, desde), 'hasta': publico(b, hasta), 'viajes': viajes}
 
 
 def directos(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES):
@@ -112,7 +121,7 @@ def directos(red, grupo_pedido, desde, hasta, ahora_s, n=MAX_VIAJES):
             sale, llega = v['salidas'][i], v['llegadas'][j]
             if sale < ahora_s - YA_SALIDO_S:
                 continue
-            viajes.append({'operador': pat['operador'], 'linea': pat['linea'], 'destino': pat['destino'],
+            viajes.append({'operador': pat['operador'], 'grupo': grupo(pat['operador']), 'linea': pat['linea'], 'destino': pat['destino'],
                            'color': pat.get('color'), 'modo': pat.get('modo'), 'viaje': v['id'],
                            'desde_parada': red['paradas'][pat['paradas'][i]]['nombre'].strip(),
                            'hasta_parada': red['paradas'][pat['paradas'][j]]['nombre'].strip(),
