@@ -807,3 +807,11 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 
 /* resultados con nombres de parada largos (Lurraldebus): como mucho tres líneas */
 .dd-viaje .vl-texto small { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* «¿A dónde vas?» (Google Maps): discreto, encima de todo en Líneas */
+.adonde { display: flex; gap: 6px; margin: 4px 0 0; }
+.adonde input { flex: 1; min-width: 0; height: 40px; border: 1px solid var(--linea-sep); border-radius: 12px; background: #fff; padding: 0 12px; font: inherit; font-size: .95rem; }
+.adonde input:focus-visible { outline: 2px solid var(--primario); }
+.adonde-ir { flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--primario-suave); color: var(--primario);
+  font: inherit; font-weight: 750; font-size: .85rem; cursor: pointer; }
+.adonde-nota { margin: 4px 2px 6px; color: var(--suave); font-size: .75rem; }

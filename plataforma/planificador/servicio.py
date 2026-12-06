@@ -140,6 +140,10 @@ class Servicio:
         ahora_s = local.hour * 3600 + local.minute * 60 + local.second
         trenes = (vehiculos_mod.con_gps(red_prevista, filas_gps, ahora, ahora_s)
                   + vehiculos_mod.estimados(red_prevista, ahora_s, self._geometrias[1]))
+        try:                        # por dónde va cada tren hasta su próxima estación (si falla, el mapa sigue igual)
+            vehiculos_mod.con_siguiente(red_prevista, tramos_mod.Indice(red_prevista), trenes, ahora_s)
+        except Exception as e:      # noqa: BLE001
+            log(f'Sin tramo hasta la siguiente estación: {e}')
         with self.lock:
             self.previsto = (hoy, red_prevista, plan, ahora, red_prevista['tiempo_real'])
             self.vehiculos = (ahora, trenes)

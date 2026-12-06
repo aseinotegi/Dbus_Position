@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 6/12/2026 (domingo) · v0.38.0 · Trenes con recorrido y «¿A dónde vas?» con Google Maps
+
+**Petición (usuario)**: recorrido en los trenes (la siguiente parada clara y la línea sutil), quitar «Usar mi
+ubicación» en Cerca si ya hay permiso, y un «¿A dónde vas?» desde la ubicación, preguntando si se puede usar el
+motor de Google Maps en vez de uno propio. **Decisión**: abrir Google Maps con el viaje (enlace oficial de rutas,
+sin clave ni coste); su API de rutas exige clave de pago y mostrar el resultado en un mapa de Google, no en el nuestro.
+El «¿De dónde a dónde?» propio se queda para estaciones de tren e interurbanos, con tiempo real.
+
 ## 6/12/2026 (domingo) · v0.37.1 · Tercera ronda del tester
 
 El tester validó la v0.37.0: los 9 puntos arreglados y ningún 404 de recorridos. Quedan detalles menores (arreglados

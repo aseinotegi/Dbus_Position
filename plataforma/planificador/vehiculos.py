@@ -63,10 +63,32 @@ def geometria(red, pat, cache):
 
 
 def _proxima(red, pat, v, ahora_s):
+    pid = _proxima_id(pat, v, ahora_s)
+    return red['paradas'][pid]['nombre'] if pid else None
+
+
+def _proxima_id(pat, v, ahora_s):
     for i, t in enumerate(v['llegadas']):
         if t >= ahora_s:
-            return red['paradas'][pat['paradas'][i]]['nombre']
+            return pat['paradas'][i]
     return None
+
+
+PUNTOS_SIGUIENTE = 60       # el tramo hasta la siguiente estación, aligerado (va en cada refresco del mapa)
+
+
+def con_siguiente(red, indice, trenes, ahora_s):
+    """Añade a cada tren ``proxima_id`` y ``hacia_siguiente``: su recorrido por el trazado hasta la próxima estación
+    (para pintarlo claro en el mapa; el resto de la línea va sutil). Sin viaje conocido, None."""
+    from .lineas import aligerar
+    from .tramos import tramo
+    for t in trenes:
+        pv = indice.viajes.get(t.get('viaje')) if t.get('viaje') else None
+        pid = _proxima_id(pv[0], pv[1], ahora_s) if pv else None
+        t['proxima_id'] = pid
+        tr = tramo(red, indice, t['viaje'], pid, t['lat'], t['lon'], ahora_s) if pid else None
+        t['hacia_siguiente'] = aligerar(tr['puntos'], PUNTOS_SIGUIENTE) if tr else None
+    return trenes
 
 
 def estimados(red, ahora_s, cache, operadores=ESTIMADOS):

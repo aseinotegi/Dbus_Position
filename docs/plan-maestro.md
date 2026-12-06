@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.38.0 | 6/12/2026 | Recorrido de los trenes, «¿A dónde vas?» con Google Maps y Cerca sin botón de ubicación |
 | v0.37.1 | 6/12/2026 | Estación de otro operador, colores y textos (3.ª ronda del tester) |
 | v0.37.0 | 5/12/2026 | «¿De dónde a dónde?» por pueblo y con nombres aproximados; Cerca y Mis líneas pulidos (2.ª ronda del tester) |
 | v0.36.0 | 5/12/2026 | Cerca con todos los operadores y estaciones (andenes) en una sola marca |

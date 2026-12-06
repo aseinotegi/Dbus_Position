@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.38.0] · 6/12/2026 · Recorrido de los trenes, «¿A dónde vas?» con Google Maps y Cerca sin botón
+- **Trenes con su recorrido**: las líneas de Euskotren y Renfe, sutiles (finas y translúcidas), y de cada tren a su
+  próxima estación, claro, por el trazado de su viaje (lo calcula el planificador: `proxima_id` y `hacia_siguiente`
+  en `/api/v1/vehiculos`). En los autobuses no, sería un caos.
+- **«¿A dónde vas?»** en Líneas, discreto: escribe una calle o un lugar y se abre Google Maps (la app en el móvil) con
+  el viaje en transporte público desde tu ubicación. No competimos con su planificador puerta a puerta; sin clave ni
+  coste, y solo se envía al pulsar.
+- **Cerca** sin «Usar mi ubicación» cuando ya la tenemos (queda «Elegir otro punto en el mapa»).
+
 ## [0.37.1] · 6/12/2026 · Detalles de la tercera ronda del tester
 - «¿De dónde a dónde?»: si la estación es de otro operador lo dice («Amara es una estación de Euskotren») con un botón
   que pasa a ese operador con el mismo origen y destino; placas con el color del operador (las de Lurraldebus e
