@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.39.0] · 6/12/2026 · Una sola vía y una hoja que se maneja bien
+- **Una sola vía por tramo**: cada línea y destino traía su trazado (la E1, ocho) y varias líneas comparten vía;
+  pintados todos parecían muchas vías paralelas. Ahora se unen en una red por operador (recorrido cada 25 m, el más
+  largo primero, sin repetir lo ya pintado a ~60 m, ramales enganchados sin huecos). Fuera los trazados que el
+  planificador inventa uniendo estaciones en línea recta (viajes sin trazado). El tramo de cada tren a su próxima
+  estación, más fino, para que no parezca otra vía.
+- **Hoja inferior**: botón claro «Ver mapa ▾ / Ver lista ▴»; arrastrar la cabecera la abre o cierra sin que el
+  navegador lo tome por «tirar para recargar» (antes recargaba la página); abierta ocupa como mucho el 55 % y el mapa
+  sigue a la vista.
+
 ## [0.38.1] · 6/12/2026 · Sin rectas en los trenes
 - El tramo hasta la siguiente estación no se pinta si el viaje no tiene trazado (2 puntos: una recta que cruzaba el
   mapa en rojo, en algunos Renfe).

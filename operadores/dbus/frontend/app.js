@@ -307,7 +307,10 @@ async function cargarLineasTren() {
       for (const l of lineas) {
         const d = await (await fetch(`/api/plan/linea?operador=${encodeURIComponent(l.operador)}&linea=${encodeURIComponent(l.linea)}`)).json();
         const vistos = new Set();
-        const trazados = d.sentidos.map((s) => s.trazado).filter((t) => {
+        // Sin trazado en los datos, el planificador une las estaciones en línea recta: eso no es la vía y no se pinta
+        const esDeParadas = (s) => s.trazado.length === s.paradas.length
+          && s.trazado.every((q, i) => Math.abs(q[0] - s.paradas[i].lat) < 1e-5 && Math.abs(q[1] - s.paradas[i].lon) < 1e-5);
+        const trazados = d.sentidos.filter((s) => !esDeParadas(s)).map((s) => s.trazado).filter((t) => {
           const firma = `${t.length}|${t[0]}|${t[t.length - 1]}`, inversa = `${t.length}|${t[t.length - 1]}|${t[0]}`;
           if (vistos.has(firma) || vistos.has(inversa)) return false;     // ida y vuelta por la misma vía: una vez
           vistos.add(firma);
@@ -318,14 +321,61 @@ async function cargarLineasTren() {
     } catch { /* sin planificador: sin recorridos de tren */ }
   }
   estado.lineasTren = salida;
+  estado.redVias = {};
   pintarLineasTren();
+}
+
+// Cada línea y cada destino traen su trazado (la E1 tiene 8) y varias líneas comparten vía: pintados todos parecían
+// muchas vías paralelas. Se unen en UNA red de vías por operador: se recorre cada trazado cada 25 m (el más largo
+// primero) y solo se añade lo que no esté ya pintado a menos de ~60 m; los ramales se enganchan a la red sin huecos.
+const VIA_PASO_M = 25, VIA_CELDA = 0.00025;          // ~28 m de latitud por celda; se miran también las vecinas
+function remuestrear(t, paso) {
+  const salida = [t[0]];
+  let resto = 0;
+  for (let i = 1; i < t.length; i++) {
+    const a = L.latLng(t[i - 1]), b = L.latLng(t[i]), d = a.distanceTo(b);
+    let s = paso - resto;
+    while (s <= d) { const f = s / d; salida.push([a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f]); s += paso; }
+    resto = d - (s - paso);
+  }
+  salida.push(t[t.length - 1]);
+  return salida;
+}
+function redDeVias(trazados) {
+  const ocupadas = new Set();
+  const celda = (p) => [Math.floor(p[0] / VIA_CELDA), Math.floor(p[1] / VIA_CELDA)];
+  const ocupada = (p) => { const [i, j] = celda(p); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (ocupadas.has(`${i + a},${j + b}`)) return true; return false; };
+  const largo = (t) => t.reduce((s, p, i) => (i ? s + L.latLng(t[i - 1]).distanceTo(p) : 0), 0);
+  const lineas = [];
+  for (const t of [...trazados].filter((x) => x?.length > 1).sort((x, y) => largo(y) - largo(x))) {
+    const pts = remuestrear(t, VIA_PASO_M);
+    let tramo = [], anterior = null;
+    for (const p of pts) {
+      if (ocupada(p)) {
+        if (tramo.length) { tramo.push(p); if (tramo.length > 1) lineas.push(tramo); tramo = []; }   // hasta la red
+      } else {
+        if (!tramo.length && anterior) tramo.push(anterior);                                         // desde la red
+        tramo.push(p);
+      }
+      anterior = p;
+    }
+    if (tramo.length > 1) lineas.push(tramo);
+    pts.forEach((p) => { const [i, j] = celda(p); ocupadas.add(`${i},${j}`); });
+  }
+  return lineas;
 }
 
 function pintarLineasTren() {
   capaLineasTren.clearLayers();
-  for (const l of estado.lineasTren || []) {
-    if (!verGrupo(l.grupo) || !vehiculoVisible(l.grupo, l.linea)) continue;
-    l.trazados.forEach((t) => L.polyline(t, { color: l.color, weight: 3, opacity: 0.32, interactive: false, lineCap: 'round' }).addTo(capaLineasTren));
+  for (const g of GRUPOS_TREN) {
+    if (!verGrupo(g)) continue;
+    const lineas = (estado.lineasTren || []).filter((l) => l.grupo === g && vehiculoVisible(g, l.linea));
+    if (!lineas.length) continue;
+    const clave = `${g}|${lineas.map((l) => l.linea).join(',')}`;
+    estado.redVias ||= {};
+    estado.redVias[clave] ||= redDeVias(lineas.flatMap((l) => l.trazados));
+    L.polyline(estado.redVias[clave], { color: GRUPOS[g].color, weight: 3, opacity: 0.38, interactive: false, lineCap: 'round', lineJoin: 'round' })
+      .addTo(capaLineasTren);
   }
 }
 
@@ -337,8 +387,8 @@ function pintarTrenes() {
     if (!verGrupo(t.grupo) || !vehiculoEnMapa(t.grupo, t.linea, t.viaje)) continue;
     if (t.hacia_siguiente?.length > 2) {         // con 2 puntos sería una recta (viaje sin trazado): no se pinta
       const c = (estado.lineasTren || []).find((l) => l.grupo === t.grupo && l.linea === t.linea)?.color || GRUPOS[t.grupo]?.color || '#555';
-      L.polyline(t.hacia_siguiente, { pane: 'tramos', color: '#fff', weight: 7, opacity: 0.9, interactive: false }).addTo(capaSiguiente);
-      L.polyline(t.hacia_siguiente, { pane: 'tramos', color: c, weight: 4, opacity: 1, interactive: false }).addTo(capaSiguiente);
+      // Más fino que una vía: con dos trenes cerca en sentidos contrarios no debe parecer otra vía
+      L.polyline(t.hacia_siguiente, { pane: 'tramos', color: c, weight: 3.5, opacity: 0.95, interactive: false, lineCap: 'round' }).addTo(capaSiguiente);
     }
     const icono = L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
       html: `<span>${esc(t.linea || 'Tren')}</span>` });
@@ -1025,8 +1075,23 @@ function alternarHoja(abrir) {
   const nueva = abrir ?? h.dataset.abierta !== 'true';
   h.dataset.abierta = String(nueva);
   $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
+  $('#hoja-boton').textContent = nueva ? 'Ver mapa ▾' : 'Ver lista ▴';
 }
-$('#hoja-asa').onclick = () => alternarHoja();
+// Tocar la cabecera abre o cierra; arrastrarla hacia abajo o hacia arriba, también. El arrastre no llega al navegador
+// (con «touch-action: none»), que antes lo tomaba por «tirar para recargar» y recargaba la página.
+(() => {
+  const asa = $('#hoja-asa');
+  let y0 = null, arrastrado = false;
+  asa.addEventListener('pointerdown', (e) => { y0 = e.clientY; arrastrado = false; });
+  asa.addEventListener('pointermove', (e) => { if (y0 != null && Math.abs(e.clientY - y0) > 12) arrastrado = true; });
+  asa.addEventListener('pointerup', (e) => {
+    if (y0 == null) return;
+    const dy = e.clientY - y0;
+    y0 = null;
+    if (arrastrado && Math.abs(dy) > 30) alternarHoja(dy < 0);
+  });
+  asa.addEventListener('click', () => { if (!arrastrado) alternarHoja(); arrastrado = false; });
+})();
 
 function cambiarTab(tab) {
   estado.tab = tab;

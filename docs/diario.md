@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 6/12/2026 (domingo) · v0.39.0 · Una sola vía, hoja manejable y reinicio de la Raspberry
+
+**Problemas (usuario)**: «un montón de líneas» en los trenes, como si fueran vías distintas; la hoja de Cerca dejaba
+el mapa pequeño, costaba plegarla y al arrastrarla el navegador recargaba. **Hecho**: red de vías única por operador
+(Euskotren: 114 tramos de una red, en vez de 20 trazados superpuestos), botón de la hoja y arrastre propio. El usuario
+autoriza reiniciar la Raspberry para activar los límites de memoria (Q15).
+
 ## 6/12/2026 (domingo) · v0.38.0 · Trenes con recorrido y «¿A dónde vas?» con Google Maps
 
 **Petición (usuario)**: recorrido en los trenes (la siguiente parada clara y la línea sutil), quitar «Usar mi

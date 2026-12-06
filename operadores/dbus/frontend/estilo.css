@@ -815,3 +815,12 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .adonde-ir { flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--primario-suave); color: var(--primario);
   font: inherit; font-weight: 750; font-size: .85rem; cursor: pointer; }
 .adonde-nota { margin: 4px 2px 6px; color: var(--suave); font-size: .75rem; }
+
+/* hoja inferior: botón claro, arrastre propio y el mapa siempre a la vista */
+html, body { overscroll-behavior: none; }                  /* sin «tirar para recargar» al arrastrar la hoja */
+.hoja-cuerpo { overscroll-behavior: contain; }
+.hoja-asa { touch-action: none; position: relative; padding-right: 120px; }
+.hoja-boton { position: absolute; right: 14px; top: 50%; transform: translateY(-30%); padding: 7px 12px; border-radius: 999px;
+  background: var(--primario-suave); color: var(--primario); font-weight: 750; font-size: .82rem; white-space: nowrap; }
+@media (max-width: 899px) { .hoja-buses { max-height: 55%; } }
+@media (min-width: 900px) { .hoja-boton { display: none; } .hoja-asa { padding-right: 16px; } }
