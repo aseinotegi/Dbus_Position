@@ -248,14 +248,31 @@ const iconoParada = (grupo, tipo) => (iconos[grupo + tipo] ||= L.divIcon({
   className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [28, 28], iconAnchor: [14, 14],
   html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
 }));
-const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 16, ZOOM_DETALLE_TRENES = 14;
+const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 15, ZOOM_DETALLE_TRENES = 14;
+// A zoom 13 había medio centenar de burbujas con número (paradas de cinco operadores, autobuses y trenes) y no se
+// sabía qué contaba cada una. Ahora las paradas de autobús solo aparecen de cerca (zoom 15), una a una y sin burbujas;
+// las estaciones de tren, pocas y útiles para orientarse, siempre. Las únicas burbujas con número son de vehículos.
+const ZOOM_PARADAS_BUS = 15, ZOOM_ESTACIONES = 11;
 const nuevoCluster = (grupo, zoomDetalle, buses) => L.markerClusterGroup({
   chunkedLoading: true, showCoverageOnHover: false, spiderfyOnMaxZoom: false, maxClusterRadius: 60,
   disableClusteringAtZoom: zoomDetalle, clusterPane: 'paradas',
   iconCreateFunction: (c) => L.divIcon({ className: `cluster g-${grupo}${buses ? ' buses' : ''}`, iconSize: [44, 44],
     html: `<span><b>${c.getChildCount()}</b>${buses ? '<small>buses</small>' : ''}</span>` }),
 });
-estado.clusters = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, nuevoCluster(g, ZOOM_DETALLE_PARADAS)]));
+estado.clusters = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, nuevoCluster(g, ZOOM_PARADAS_BUS)]));
+estado.capasEstacion = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, L.layerGroup()]));
+
+// Qué capas de paradas se ven: por operador activo y por zoom
+function actualizarParadasPorZoom() {
+  const z = mapa.getZoom();
+  for (const g of Object.keys(GRUPOS)) {
+    (verGrupo(g) && z >= ZOOM_PARADAS_BUS) ? estado.clusters[g].addTo(mapa) : estado.clusters[g].remove();
+    (verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
+  }
+  const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
+  $('#aviso-zoom').hidden = !(hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
+}
+mapa.on('zoomend', actualizarParadasPorZoom);
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 
 // Qué operadores se ven: lo que eligió al entrar (localStorage); null = aún no ha elegido
@@ -268,7 +285,7 @@ const verGrupo = (g) => !estado.visibles || estado.visibles.has(g);
 function cambiarOperadores(nuevos) {
   estado.visibles = new Set(nuevos);
   localStorage.setItem('mapa.operadores', JSON.stringify([...estado.visibles]));
-  for (const [g, c] of Object.entries(estado.clusters)) (verGrupo(g) ? c.addTo(mapa) : c.remove());
+  actualizarParadasPorZoom();
   for (const [l, capa] of Object.entries(estado.capasLinea)) (rutaVisible(l) ? capa.addTo(mapa) : capa.remove());
   pintarChips();
   pintar();
@@ -462,18 +479,20 @@ function pintarParadas() {
   const dbus = paradasDbusElegidas();
   const porGrupo = {};
   estado.estaciones ||= agruparEstaciones(estado.todas);
+  Object.values(estado.capasEstacion).forEach((c) => c.clearLayers());
   for (const p of estado.estaciones) {
     if (p.grupo === 'dbus' && dbus && !dbus.has(p.id)) continue;
     const m = L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), keyboard: false, title: p.nombre,
       zIndexOffset: p.tipo === 'tren' ? 600 : 0 });
     m.on('click', () => abrirParadaDe(p));
-    (porGrupo[p.grupo] ||= []).push(m);
+    if (p.tipo === 'tren') estado.capasEstacion[p.grupo]?.addLayer(m);   // estaciones: siempre, sin agrupar
+    else (porGrupo[p.grupo] ||= []).push(m);
   }
   for (const [g, c] of Object.entries(estado.clusters)) {
     c.clearLayers();
     c.addLayers(porGrupo[g] || []);
-    verGrupo(g) ? c.addTo(mapa) : c.remove();
   }
+  actualizarParadasPorZoom();
 }
 
 /* ------------------------------------------------------------------ bienvenida: una pregunta */

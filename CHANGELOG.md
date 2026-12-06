@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.40.0] · 6/12/2026 · Un mapa legible de lejos
+- **Sin burbujas de paradas**: a zoom 13 había 51 burbujas con número (paradas de cinco operadores, autobuses y
+  trenes). Ahora las paradas de autobús aparecen de cerca (zoom 15), una a una; de lejos, un aviso discreto («Acerca el
+  mapa para ver las paradas»). Las **estaciones de tren**, pocas y útiles para orientarse, se ven siempre, sueltas.
+  Las únicas burbujas con número son de vehículos, y desde zoom 15 se ve cada autobús.
+- Los trenes de viajes sin trazado ya no traen tramo hasta la siguiente estación (lo unían en línea recta: zigzag
+  rojo). Con prueba de regresión.
+
 ## [0.39.1] · 6/12/2026 · Límite de memoria del fondo de mapa
 - `fondo-mapa` con `mem_limit: 3g`: generando Gipuzkoa con ese límite en la Raspberry el pico fue de 1,56 GiB y el
   fondo salió igual (22 MB, 1884 teselas). `copias-externas` (inactiva) con 1 GiB.
