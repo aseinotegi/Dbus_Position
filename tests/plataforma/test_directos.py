@@ -107,6 +107,17 @@ class TestPueblosYNombres(unittest.TestCase):
         r = dr.buscar(red_lurraldebus(), 'renfe', 'o', 'Gros', 8 * H)          # demasiado vago: sugerencias
         self.assertGreater(len(r['desde']['sugerencias']), 1)
 
+    def test_cada_viaje_dice_su_operador_para_el_color(self):
+        v = dr.buscar(red_lurraldebus(), 'lurraldebus', 'Donostia', 'Tolosa', 8 * H)['viajes'][0]
+        self.assertEqual(v['grupo'], 'lurraldebus')               # antes las placas salían grises (sin color)
+
+    def test_estacion_de_otro_operador(self):
+        # «Amara» en Renfe: no existe, pero es de Euskotren; se dice en vez de «no encuentro la estación»
+        otros = {'euskotren': dr.estaciones(red(), 'euskotren')}
+        r = dr.buscar(red_lurraldebus(), 'renfe', 'Amara', 'Gros', 8 * H, otros=otros)
+        self.assertIsNone(r['desde']['nombre'])
+        self.assertEqual(r['desde']['en_otro'], 'euskotren')
+
 
 class TestAPI(unittest.TestCase):
     def setUp(self):

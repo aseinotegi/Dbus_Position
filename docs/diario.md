@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 6/12/2026 (domingo) · v0.37.1 · Tercera ronda del tester
+
+El tester validó la v0.37.0: los 9 puntos arreglados y ningún 404 de recorridos. Quedan detalles menores (arreglados
+aquí) y una duda de datos: un «C1» de Renfe hacia Legazpi con 7 paradas y 69 min (frente a 19 paradas y 66 min de
+los demás), quizá un semidirecto mal etiquetado en el GTFS; pendiente de mirar en los datos.
+
 ## 5/12/2026 (sábado) · v0.37.0 · Segunda ronda del tester
 
 El tester validó la v0.35.0 (7 de 8 arreglos bien) y la v0.36.0 (Cerca y estaciones funcionan) y encontró lo nuevo:

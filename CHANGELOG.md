@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.37.1] · 6/12/2026 · Detalles de la tercera ronda del tester
+- «¿De dónde a dónde?»: si la estación es de otro operador lo dice («Amara es una estación de Euskotren») con un botón
+  que pasa a ese operador con el mismo origen y destino; placas con el color del operador (las de Lurraldebus e
+  Intercity salían grises); nombres de parada largos en tres líneas como mucho.
+- Cerca: la cabecera dice «N paradas cerca de ti» (antes «· todas las líneas» aunque hubiera operadores apagados).
+- Mis líneas: con todas ocultas, un solo control para mostrarlas.
+
 ## [0.37.0] · 5/12/2026 · Lo que encontró el tester en la segunda ronda
 - **«¿De dónde a dónde?»**: Lurraldebus **por pueblo** («Donostia → Tolosa», desde su primera parada del pueblo hasta
   la última del destino, y se dice cuáles); **nombres aproximados** («Donostia» → «San Sebastián-Donostia»; si hay

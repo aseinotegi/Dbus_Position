@@ -804,3 +804,6 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
   .favoritas-mapa { right: auto; width: 380px; }      /* en escritorio no ocupa todo el ancho */
   body[data-vista="lineas"] .filtro { left: 440px; }   /* la fila de operadores no queda bajo el panel de Líneas */
 }
+
+/* resultados con nombres de parada largos (Lurraldebus): como mucho tres líneas */
+.dd-viaje .vl-texto small { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

@@ -880,7 +880,8 @@ function pintarLista(visibles) {
   const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ')
     : lineasMostradas().length ? 'tus líneas' : 'todas las líneas';
   if (estado.tab === 'cerca') {
-    $('#resumen').textContent = estado.cerca ? `${estado.cerca.paradas.length} paradas cerca · ${sel}` : 'Paradas cerca de ti';
+    const nc = estado.cerca?.paradas.length || 0;
+    $('#resumen').textContent = estado.cerca ? `${nc} ${nc === 1 ? 'parada' : 'paradas'} cerca de ti` : 'Paradas cerca de ti';
     $('#subresumen').textContent = estado.yo ? 'Toca para ver lo que falta en cada una' : 'Usa tu ubicación o elige un punto';
   } else {
     const trenes = (estado.trenes || []).filter((t) => verGrupo(t.grupo) && vehiculoEnMapa(t.grupo, t.linea, t.viaje)).length;
@@ -1169,7 +1170,7 @@ function pintarFavoritas() {
       ${!estado.verMis || lineasMostradas().length ? `<button class="ml-todo" id="ml-todo" aria-pressed="${!estado.verMis}" title="${estado.verMis ? 'Ver todo el mapa (tus líneas siguen guardadas)' : 'Volver a ver solo tus líneas'}">${estado.verMis ? 'Ver todo' : 'Mis líneas'}</button>` : ''}
     </div>
     <div class="ml-lista" id="ml-lista"${estado.misAbierto && estado.verMis ? '' : ' hidden'}>${items}
-      ${ocultas.length ? `<button class="fav-ocultas" id="fav-ocultas">Mostrar ${ocultas.length === 1 ? `la ${esc(ocultas[0].linea)}` : `${ocultas.length} ocultas`}</button>` : ''}</div>`;
+      ${ocultas.length && lineasMostradas().length ? `<button class="fav-ocultas" id="fav-ocultas">Mostrar ${ocultas.length === 1 ? `la ${esc(ocultas[0].linea)}` : `${ocultas.length} ocultas`}</button>` : ''}</div>`;
   fila.hidden = !todas.length;
   fila.classList.remove('desborda');
   $('#ml-resumen').addEventListener('click', () => {
@@ -1602,13 +1603,20 @@ async function buscarDD(g) {
   const aviso = ['desde', 'hasta'].map((k) => {
     const x = r[k];
     if (x.nombre) return '';
+    if (x.en_otro) return `<p class="vl-nota">«${esc(k === 'desde' ? desde : hasta)}» es una estación de ${esc(GRUPOS[x.en_otro]?.nombre || x.en_otro)}.
+      <button class="dd-sugerencia" data-otro="${esc(x.en_otro)}">Buscar en ${esc(GRUPOS[x.en_otro]?.nombre || x.en_otro)}</button></p>`;
     return `<p class="vl-nota">No encuentro la ${que} «${esc(k === 'desde' ? desde : hasta)}».${x.sugerencias.length
       ? ` ¿Quieres decir ${x.sugerencias.map((s) => `<button class="dd-sugerencia" data-campo="${k}" data-valor="${esc(s)}">${esc(s)}</button>`).join(' ')}?`
       : ' Elígela de la lista.'}</p>`;
   }).join('');
   if (aviso) {
     caja.innerHTML = aviso;
-    caja.querySelectorAll('.dd-sugerencia').forEach((bt) => bt.addEventListener('click', () => { $(`#dd-${bt.dataset.campo}`).value = bt.dataset.valor; buscarDD(g); }));
+    caja.querySelectorAll('.dd-sugerencia[data-campo]').forEach((bt) => bt.addEventListener('click', () => { $(`#dd-${bt.dataset.campo}`).value = bt.dataset.valor; buscarDD(g); }));
+    // La estación es de otro operador: se pasa a su pestaña con el mismo origen y destino
+    caja.querySelectorAll('.dd-sugerencia[data-otro]').forEach((bt) => bt.addEventListener('click', () => {
+      localStorage.setItem(`plataforma.dd.${bt.dataset.otro}`, JSON.stringify({ desde, hasta }));
+      cargarLineas(bt.dataset.otro);
+    }));
     return;
   }
   // Nombre corregido («Donostia» → «San Sebastián-Donostia»): se escribe el bueno en el campo
