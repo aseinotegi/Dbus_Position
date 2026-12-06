@@ -51,6 +51,8 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.39.0 | 6/12/2026 | Una sola vía por tramo en los trenes y hoja inferior con botón y arrastre propio; límites de memoria activos en la Raspberry |
+| v0.38.1 | 6/12/2026 | Sin rectas en los tramos de tren sin trazado |
 | v0.38.0 | 6/12/2026 | Recorrido de los trenes, «¿A dónde vas?» con Google Maps y Cerca sin botón de ubicación |
 | v0.37.1 | 6/12/2026 | Estación de otro operador, colores y textos (3.ª ronda del tester) |
 | v0.37.0 | 5/12/2026 | «¿De dónde a dónde?» por pueblo y con nombres aproximados; Cerca y Mis líneas pulidos (2.ª ronda del tester) |
