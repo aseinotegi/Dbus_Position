@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.39.1 | 6/12/2026 | Límite de memoria del fondo de mapa (medido) y comprobación de límites en el Compose |
 | v0.39.0 | 6/12/2026 | Una sola vía por tramo en los trenes y hoja inferior con botón y arrastre propio; límites de memoria activos en la Raspberry |
 | v0.38.1 | 6/12/2026 | Sin rectas en los tramos de tren sin trazado |
 | v0.38.0 | 6/12/2026 | Recorrido de los trenes, «¿A dónde vas?» con Google Maps y Cerca sin botón de ubicación |

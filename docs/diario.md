@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 6/12/2026 (domingo) · v0.39.1 · Límite del fondo de mapa
+
+Antes de fijarlo se midió: una generación de prueba en la Raspberry con 3 GiB de límite (a un fichero aparte, sin
+tocar el de producción) tuvo un pico de 1,56 GiB y dio el mismo fondo. Queda en 3 GiB; las copias externas, en 1 GiB.
+La comprobación del Compose ya no deja pasar servicios sin límite.
+
 ## 6/12/2026 (domingo) · v0.39.0 · Una sola vía, hoja manejable y reinicio de la Raspberry
 
 **Problemas (usuario)**: «un montón de líneas» en los trenes, como si fueran vías distintas; la hoja de Cerca dejaba
