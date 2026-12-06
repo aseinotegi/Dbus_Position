@@ -68,6 +68,26 @@ class TestEstimados(unittest.TestCase):
         self.assertEqual({v['operador'] for v in vh.estimados(red(), 150, {})}, {'euskotren'})
 
 
+class TestHaciaLaSiguiente(unittest.TestCase):
+    def test_recorrido_del_tren_a_su_siguiente_estacion(self):
+        # Para pintar en el mapa, de forma clara, por dónde va el tren hasta su próxima estación
+        from plataforma.planificador.tramos import Indice
+        r = red()
+        trenes = vh.estimados(r, 150, {})                    # a mitad entre la estación 0 y la 1
+        vh.con_siguiente(r, Indice(r), trenes, 150)
+        t = trenes[0]
+        self.assertEqual(t['proxima_id'], 'euskotren:E1')
+        self.assertAlmostEqual(t['hacia_siguiente'][0][1], t['lon'], places=3)   # sale del tren…
+        self.assertAlmostEqual(t['hacia_siguiente'][-1][1], LON[1], places=3)    # …y llega a la estación 1
+
+    def test_sin_viaje_conocido_no_hay_recorrido(self):
+        from plataforma.planificador.tramos import Indice
+        r = red()
+        trenes = [{'id': 'renfe:99999', 'viaje': None, 'lat': 43.3, 'lon': -1.95}]
+        vh.con_siguiente(r, Indice(r), trenes, 150)
+        self.assertIsNone(trenes[0]['hacia_siguiente'])
+
+
 class TestGps(unittest.TestCase):
     def test_gps_con_su_viaje_y_sin_el(self):
         filas = [('renfe', '26722', '6135X26722C1', 43.32, -1.96, AHORA - timedelta(seconds=90)),

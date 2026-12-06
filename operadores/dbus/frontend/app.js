@@ -286,15 +286,60 @@ async function cargarTrenes() {
     const r = await fetch('/api/plan/vehiculos');
     if (!r.ok) return;
     estado.trenes = (await r.json()).vehiculos || [];
+    if (!estado.lineasTren || Date.now() - (estado.lineasTrenT || 0) > 3600 * 1000) { estado.lineasTrenT = Date.now(); cargarLineasTren(); }
     pintarTrenes();
     if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id)));
     pintarTramos?.();
   } catch { /* sin planificador: no hay trenes */ }
 }
+// En los trenes sí se pinta el recorrido (en los autobuses sería un caos): la línea entera, sutil, y de cada tren a su
+// próxima estación, claro. El tramo lo calcula el planificador por el trazado del viaje.
+const GRUPOS_TREN = ['euskotren', 'renfe'];
+const capaSiguiente = L.layerGroup().addTo(mapa);
+const capaLineasTren = L.layerGroup().addTo(mapa);
+estado.lineasTren = null;                       // [{grupo, linea, color, trazados}] (una vez por hora)
+
+async function cargarLineasTren() {
+  const salida = [];
+  for (const g of GRUPOS_TREN) {
+    try {
+      const lineas = (await (await fetch(`/api/plan/lineas?grupo=${g}`)).json()).lineas;
+      for (const l of lineas) {
+        const d = await (await fetch(`/api/plan/linea?operador=${encodeURIComponent(l.operador)}&linea=${encodeURIComponent(l.linea)}`)).json();
+        const vistos = new Set();
+        const trazados = d.sentidos.map((s) => s.trazado).filter((t) => {
+          const firma = `${t.length}|${t[0]}|${t[t.length - 1]}`, inversa = `${t.length}|${t[t.length - 1]}|${t[0]}`;
+          if (vistos.has(firma) || vistos.has(inversa)) return false;     // ida y vuelta por la misma vía: una vez
+          vistos.add(firma);
+          return true;
+        });
+        salida.push({ grupo: g, linea: l.linea, color: colorLinea({ ...l, grupo: g }), trazados });
+      }
+    } catch { /* sin planificador: sin recorridos de tren */ }
+  }
+  estado.lineasTren = salida;
+  pintarLineasTren();
+}
+
+function pintarLineasTren() {
+  capaLineasTren.clearLayers();
+  for (const l of estado.lineasTren || []) {
+    if (!verGrupo(l.grupo) || !vehiculoVisible(l.grupo, l.linea)) continue;
+    l.trazados.forEach((t) => L.polyline(t, { color: l.color, weight: 3, opacity: 0.32, interactive: false, lineCap: 'round' }).addTo(capaLineasTren));
+  }
+}
+
 function pintarTrenes() {
   Object.values(clustersTrenes).forEach((c) => c.clearLayers());
+  capaSiguiente.clearLayers();
+  pintarLineasTren();
   for (const t of estado.trenes || []) {
     if (!verGrupo(t.grupo) || !vehiculoEnMapa(t.grupo, t.linea, t.viaje)) continue;
+    if (t.hacia_siguiente?.length > 1) {
+      const c = (estado.lineasTren || []).find((l) => l.grupo === t.grupo && l.linea === t.linea)?.color || GRUPOS[t.grupo]?.color || '#555';
+      L.polyline(t.hacia_siguiente, { pane: 'tramos', color: '#fff', weight: 7, opacity: 0.9, interactive: false }).addTo(capaSiguiente);
+      L.polyline(t.hacia_siguiente, { pane: 'tramos', color: c, weight: 4, opacity: 1, interactive: false }).addTo(capaSiguiente);
+    }
     const icono = L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
       html: `<span>${esc(t.linea || 'Tren')}</span>` });
     L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
@@ -547,6 +592,10 @@ function marcarYo(lat, lon, simulada) {
     estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
   }
   estado.yoMarker.setLatLng([lat, lon]).bindTooltip(simulada ? 'Ubicación elegida' : 'Estás aquí');
+  // Con la ubicación ya concedida, Cerca no pide «Usar mi ubicación»; queda «Elegir otro punto», discreto
+  $('#usar-ubicacion').hidden = !simulada;
+  $('#elegir-mapa').textContent = 'Elegir otro punto en el mapa';
+  if (!simulada && document.body.dataset.vista === 'cerca' && !estado.cerca) cargarCercanas(true);
 }
 
 function fijarUbicacion(lat, lon, simulada) {
@@ -1096,7 +1145,7 @@ function cambiaronLineasMapa() {
   guardarLineasMapa();
   ajustarParadasVisibles();
   pintar();
-  pintarTrenes();
+  pintarTrenes();                    // también el recorrido sutil de las líneas de tren que se ven
   pintarCompletas();
   cargarFavoritas();
 }
@@ -1530,12 +1579,39 @@ function pintarListaLineas() {
   const peso = (l) => (l.linea.toLowerCase() === q ? 0 : l.linea.toLowerCase().startsWith(q) ? 1 : 2);
   const lista = (q && vl.todas ? vl.todas : vl.lista).filter(coincide).sort((a, b) => (q ? peso(a) - peso(b) : 0));
   const conDD = !q && GRUPOS_DD.has(vl.grupo);
-  $('#vl-cuerpo').innerHTML = (conDD ? htmlDD() : '') + (favs.length ? `<div class="vl-titulo-fila"><h2 class="vl-titulo">Tus favoritas</h2><button class="boton-texto vl-compartir" id="vl-compartir">Compartir</button></div><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
+  $('#vl-cuerpo').innerHTML = (!q ? htmlADonde() : '') + (conDD ? htmlDD() : '') + (favs.length ? `<div class="vl-titulo-fila"><h2 class="vl-titulo">Tus favoritas</h2><button class="boton-texto vl-compartir" id="vl-compartir">Compartir</button></div><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
     + `<h2 class="vl-titulo">${q && vl.todas ? 'Resultados' : esc(GRUPOS[vl.grupo]?.nombre || '')} · ${lista.length} ${lista.length === 1 ? 'línea' : 'líneas'}</h2>`
     + (lista.length ? `<ul class="vl-lista">${lista.map(filaLinea).join('')}</ul>` : '<p class="vl-nota">Ninguna línea coincide.</p>');
   $('#vl-cuerpo').querySelectorAll('.vl-linea').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
   $('#vl-compartir')?.addEventListener('click', compartirFavoritas);
   if (conDD) iniciarDD();
+  if (!q) iniciarADonde();
+}
+
+/* --- «¿A dónde vas?»: desde tu ubicación a cualquier calle o lugar, con el planificador de Google Maps --- */
+// No competimos con Google en itinerarios puerta a puerta: se abre Google Maps (la app en el móvil) con el viaje en
+// transporte público ya puesto. Sin clave ni coste; solo se envía lo que la persona escribe y su ubicación, al pulsar.
+function htmlADonde() {
+  return `<form class="adonde" id="adonde" role="search" aria-label="A dónde vas">
+      <label class="sr" for="adonde-destino">¿A dónde vas?</label>
+      <input id="adonde-destino" type="search" autocomplete="off" placeholder="¿A dónde vas? Calle, lugar…" value="${esc(localStorage.getItem('plataforma.adonde') || '')}">
+      <button type="submit" class="adonde-ir" aria-label="Ver cómo llegar en Google Maps">Cómo llegar ↗</button>
+    </form>
+    <p class="adonde-nota">${estado.yo ? 'Desde tu ubicación' : 'Desde donde estés'}, en transporte público, con Google Maps.</p>`;
+}
+
+function iniciarADonde() {
+  $('#adonde')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const destino = $('#adonde-destino').value.trim();
+    if (!destino) { $('#adonde-destino').focus(); return; }
+    localStorage.setItem('plataforma.adonde', destino);
+    // Sin ciudad, «calle Matía» podría ser de otro sitio: se añade Gipuzkoa si no se ha escrito
+    const lugar = /gipuzkoa|guip[uú]zcoa|donostia|san sebasti/i.test(destino) ? destino : `${destino}, Gipuzkoa`;
+    const q = new URLSearchParams({ api: '1', destination: lugar, travelmode: 'transit' });
+    if (estado.yo) q.set('origin', `${estado.yo.lat.toFixed(5)},${estado.yo.lon.toFixed(5)}`);
+    window.open(`https://www.google.com/maps/dir/?${q}`, '_blank', 'noopener');
+  });
 }
 
 /* --- «¿De dónde a dónde?»: en trenes e interurbanos la gente piensa en estaciones, no en líneas --- */
