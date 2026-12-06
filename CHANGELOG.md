@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.39.1] · 6/12/2026 · Límite de memoria del fondo de mapa
+- `fondo-mapa` con `mem_limit: 3g`: generando Gipuzkoa con ese límite en la Raspberry el pico fue de 1,56 GiB y el
+  fondo salió igual (22 MB, 1884 teselas). `copias-externas` (inactiva) con 1 GiB.
+- `tests.compose` exige `mem_limit` en todos los servicios: ninguno puede quedarse sin límite y tumbar la máquina.
+
 ## [0.39.0] · 6/12/2026 · Una sola vía y una hoja que se maneja bien
 - **Una sola vía por tramo**: cada línea y destino traía su trazado (la E1, ocho) y varias líneas comparten vía;
   pintados todos parecían muchas vías paralelas. Ahora se unen en una red por operador (recorrido cada 25 m, el más

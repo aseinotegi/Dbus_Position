@@ -109,6 +109,8 @@ services:
     entrypoint: ["sh", "/scripts/fondo.sh"]
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx2g"
+    # Medido el 6/12/2026 generando Gipuzkoa con este límite: pico de 1,56 GiB (2 GiB de montón de Java + memoria propia)
+    mem_limit: 3g
     volumes:
       - ./plataforma/despliegue/fondo:/scripts:ro
       - ${DATOS:-./datos}/fondo:/data
@@ -131,6 +133,7 @@ services:
       copias:
         condition: service_healthy
     entrypoint: ["sh", "/scripts/externas.sh"]
+    mem_limit: 1g                     # restic: unos cientos de MiB para las copias del proyecto
     env_file:
       - path: ./.secretos/copias-externas.env
         required: false
