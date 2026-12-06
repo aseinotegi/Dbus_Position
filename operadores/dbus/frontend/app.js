@@ -335,7 +335,7 @@ function pintarTrenes() {
   pintarLineasTren();
   for (const t of estado.trenes || []) {
     if (!verGrupo(t.grupo) || !vehiculoEnMapa(t.grupo, t.linea, t.viaje)) continue;
-    if (t.hacia_siguiente?.length > 1) {
+    if (t.hacia_siguiente?.length > 2) {         // con 2 puntos sería una recta (viaje sin trazado): no se pinta
       const c = (estado.lineasTren || []).find((l) => l.grupo === t.grupo && l.linea === t.linea)?.color || GRUPOS[t.grupo]?.color || '#555';
       L.polyline(t.hacia_siguiente, { pane: 'tramos', color: '#fff', weight: 7, opacity: 0.9, interactive: false }).addTo(capaSiguiente);
       L.polyline(t.hacia_siguiente, { pane: 'tramos', color: c, weight: 4, opacity: 1, interactive: false }).addTo(capaSiguiente);
