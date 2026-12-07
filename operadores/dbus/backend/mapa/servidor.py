@@ -201,6 +201,7 @@ class Motor:
         self.cabeceras = None                 # espera aprendida en cada cabecera (la renueva el análisis diario)
         self.cabeceras_firma = None
         self.cabeceras_revisado = 0.0
+        self.analitica_cache = (None, None)   # (firma de los ficheros, JSON del panel de métricas)
         self.vuelta = 1
         if args.reproducir:
             self._cargar_reproduccion(Path(args.reproducir))
@@ -500,6 +501,43 @@ class Motor:
                 print(f"{datetime.now():%H:%M:%S}  Espera en cabeceras: {len(self.cabeceras['cabeceras'])} cabeceras, "
                       f"{len(self.cabeceras['lineas'])} líneas ({self.cabeceras['generado_utc']})", flush=True)
         return self.cabeceras
+
+    def analitica(self):
+        """Panel de métricas (``/analitica``): la instantánea y las series que escribe el análisis diario junto a la
+        calibración. JSON ya codificado; se rehace solo si alguno de los ficheros cambia. None si aún no hay panel."""
+        if not self.args.calibracion:
+            return None
+        carpeta = Path(self.args.calibracion).parent
+        ficheros = (carpeta / 'panel' / 'panel.json', carpeta / 'metricas_diarias.jsonl',
+                    carpeta / 'panel' / 'lineas.jsonl')
+        firma = []
+        for f in ficheros:
+            try:
+                firma.append((f.stat().st_mtime, f.stat().st_size))
+            except OSError:
+                firma.append(None)
+        firma = tuple(firma)
+        if firma == self.analitica_cache[0]:
+            return self.analitica_cache[1]
+        cuerpo = None
+        if firma[0]:
+            def jsonl(ruta, ultimas):
+                if not ruta.is_file():
+                    return []
+                filas = []
+                for linea in ruta.read_text(encoding='utf-8').splitlines()[-ultimas:]:
+                    try:
+                        filas.append(json.loads(linea))
+                    except ValueError:
+                        continue                  # una línea rota no tumba el panel
+                return filas
+            historia = [{k: v for k, v in f.items() if k not in ('informes', 'fechas_servicio')}
+                        for f in jsonl(ficheros[1], ANALITICA_DIAS)]
+            cuerpo = json.dumps({'panel': json.loads(ficheros[0].read_text(encoding='utf-8')),
+                                 'historia': historia, 'lineas': jsonl(ficheros[2], ANALITICA_DIAS)},
+                                ensure_ascii=False).encode('utf-8')
+        self.analitica_cache = (firma, cuerpo)
+        return cuerpo
 
     def tabla_margen(self):
         """Calibración vigente; se relee si el análisis diario la ha cambiado (comprobado cada minuto)."""
@@ -1064,7 +1102,7 @@ class Motor:
                     dibujado = self.mostrado.get(v['vehiculo_id'])
                     visible_m = dibujado['metros'] if dibujado and dibujado['viaje'] == trip else metros
                     restante = destino_m - visible_m      # lo mismo que se ve en el mapa
-                    # Ha pasado solo si un GPS ya lo dejó atrás (8/12/2026): quitarlo cuando el dibujo cruzaba la
+                    # Ha pasado solo si un GPS ya lo dejó atrás (7/12/2026): quitarlo cuando el dibujo cruzaba la
                     # parada lo daba por pasado antes de tiempo el 13,6 % de las veces; con el GPS, nunca
                     if metros - destino_m > CONFIRMA_M:
                         continue
@@ -1161,6 +1199,7 @@ def catalogo_lineas(gtfs, lineas_gps):
     return sorted(lista, key=orden)
 
 
+ANALITICA_DIAS = 400                          # días de evolución que sirve el panel de métricas
 RUTAS_CARAS = ('/api/plan/planificar',)      # las que pueden costar segundos: límite propio
 VERSIONADOS = ('estilo.css', 'i18n.js', 'app.js', 'manifest.webmanifest')
 
@@ -1206,6 +1245,15 @@ def crear_manejador(motor, limites=None):
                 self.send_header('Retry-After', str(reintentar))
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+        def _analitica_pagina(self):
+            cuerpo = (web / 'analitica.html').read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('X-Robots-Tag', 'noindex, nofollow')
             self.send_header('Content-Length', str(len(cuerpo)))
             self.end_headers()
             self.wfile.write(cuerpo)
@@ -1299,6 +1347,15 @@ def crear_manejador(motor, limites=None):
                 return self._pagina()
             if url.path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo()
+            if url.path == '/analitica':          # panel de métricas: sin enlazar desde la aplicación ni indexar
+                return self._analitica_pagina()
+            if url.path == '/api/analitica':
+                try:
+                    cuerpo = motor.analitica()
+                except (OSError, ValueError) as exc:
+                    print(f'{datetime.now():%H:%M:%S}  Panel de métricas ilegible: {exc}', flush=True)
+                    return self._json({'error': 'El panel de métricas no se puede leer'}, 503)
+                return self._json(cuerpo if cuerpo else {'error': 'Aún no hay análisis diario'}, 200 if cuerpo else 404)
             if url.path in ('/api/plan/lugares', '/api/plan/planificar', '/api/plan/paradas', '/api/plan/parada',
                             '/api/plan/vehiculos', '/api/plan/lineas', '/api/plan/linea', '/api/plan/favoritas', '/api/plan/tramo',
                             '/api/plan/estaciones', '/api/plan/directos', '/api/plan/bici', '/api/plan/bidegorris', '/api/plan/vias'):

@@ -6,8 +6,8 @@ Cada día a ANALISIS_HORA (04:30, después de la copia de las 03:30), con los ú
    (``calibracion_llegadas.json``). El mapa lo relee solo, sin reiniciarse.
 2. Evalúa cómo dibujar el bus entre dos GPS (``evaluar-posicion``) y cuántas veces cada criterio diría «ha
    pasado» antes de tiempo (``evaluar-pasos``; el letrero tiene que estar a 0).
-3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día) y deja un resumen en
-   ``resumen/dbus.json``, que el vigilante incluye en el aviso diario de las 09:00.
+3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día), deja un resumen en
+   ``resumen/dbus.json`` y escribe la instantánea del panel de métricas (``panel/``, ver ``panel.py``).
 4. Borra los informes de más de ANALISIS_CONSERVAR días.
 
   python -m operadores.dbus analisis-diario            # bucle (servicio)
@@ -26,7 +26,7 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from operadores.dbus.backend.prediccion import evaluacion, evaluacion_pasos, evaluacion_posicion
+from operadores.dbus.backend.prediccion import evaluacion, evaluacion_pasos, evaluacion_posicion, panel
 from operadores.dbus.backend.prediccion.evaluacion import LOCAL, local, mmss, pct
 from plataforma.comun.config import DATOS, INFORMES
 
@@ -34,6 +34,8 @@ CALIBRACION = DATOS / 'calibracion_llegadas.json'
 CABECERAS = DATOS / 'cabeceras.json'          # espera aprendida en cada cabecera (la lee el mapa)
 METRICAS = DATOS / 'metricas_diarias.jsonl'
 RESUMEN = DATOS / 'resumen' / 'dbus.json'
+PANEL = DATOS / 'panel' / 'panel.json'
+SERIE_LINEAS = DATOS / 'panel' / 'lineas.jsonl'
 LATIDO = Path(os.environ.get('ANALISIS_LATIDO', '/tmp/analisis.latido'))
 
 
@@ -106,11 +108,28 @@ def ejecutar(dias, conservar):
     RESUMEN.write_text(json.dumps({'titulo': 'Previsiones Dbus', 'generado_utc': fila['generado_utc'],
                                    'texto': texto_resumen(llegadas, posicion, anterior, pasos)}, ensure_ascii=False),
                        encoding='utf-8')
+    try:                                     # el panel es un extra: no puede tumbar el análisis
+        escribir_panel(llegadas, posicion, pasos, dias, fila)
+    except Exception as exc:                 # noqa: BLE001
+        mostrar(f'panel: {type(exc).__name__}: {exc}')
     limite = time.time() - conservar * 86400
     for carpeta in INFORMES.glob('evaluacion*'):
         if carpeta.is_dir() and carpeta.stat().st_mtime < limite:
             shutil.rmtree(carpeta, ignore_errors=True)
     mostrar(f'Hecho en {time.monotonic() - inicio:.0f} s · {texto_resumen(llegadas, posicion, anterior, pasos)}')
+
+
+def escribir_panel(llegadas, posicion, pasos, dias, fila):
+    from operadores.dbus.backend.fuentes import cargar_gtfs
+    gtfs = cargar_gtfs(DATOS)
+
+    def nombre(sid):
+        p = gtfs.parada(sid)
+        return p['nombre'] if p else None
+    panel.guardar_panel(PANEL, panel.construir(llegadas, posicion, pasos, dias=dias,
+                                               generado_utc=fila['generado_utc'], nombre_parada=nombre))
+    panel.guardar_serie(SERIE_LINEAS, panel.fila_serie(fila['fecha'], llegadas.get('resumen') or [],
+                                                       posicion.get('por_linea')), informes=INFORMES)
 
 
 def segundos_hasta(hora):

@@ -1,4 +1,4 @@
-"""¿Se enseña un paso por una parada, y cómo? Un solo criterio para todos los letreros (8/12/2026).
+"""¿Se enseña un paso por una parada, y cómo? Un solo criterio para todos los letreros (7/12/2026).
 
 Medido con 312.986 pasos reales de Dbus (29/11–7/12): quitar el bus del letrero 60 s después de su hora prevista lo
 daba por pasado antes de tiempo el 7,9 % de las veces (el 4,3 % con 2 min o más); la previsión oficial de Dbus, el

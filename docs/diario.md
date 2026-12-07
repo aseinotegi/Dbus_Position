@@ -4,14 +4,23 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
-## 8/12/2026 (martes) · v0.59.0 · Nunca «ha pasado» sin confirmar
+## 7/12/2026 (lunes) · v0.60.0 · Panel de métricas
+
+**Usuario**: ha dejado el aviso diario de ntfy; quiere una ventana para ver si el modelo mejora, frente a Dbus, por
+línea y por tramo/parada, y el margen. Primero en una dirección pública sin enlazar, luego privada con Cloudflare
+Access. **Hecho**: `/analitica` y `/api/analitica` en el mapa (lee de `dbus-analisis`, montado solo lectura). La
+instantánea la escribe el análisis nocturno; las paradas se miden con la previsión hecha a ≤ 10 min (error del último
+tramo). Probado con los datos reales del 7/12 (11 días, 2.365.486 llegadas): nosotros 1:18, Dbus 3:07, horario 2:43;
+el 4/12 fue un mal día para todos. **Pendiente**: Cloudflare Access (usuario).
+
+## 7/12/2026 (lunes) · v0.59.0 · Nunca «ha pasado» sin confirmar
 
 **Medido** (312.986 pasos de Dbus, 29/11–7/12; «antes» = 30 s o más antes del paso real): Dbus 32,9 % (18,6 % con
 ≥ 2 min); nuestra hora + 60 s 7,9 % (4,3 %); + 120 s 2,9 %; + 180 s 1,0 %; el dibujo del mapa 13,6 % (1,7 %);
 GPS más allá de la parada 0 % (mediana 3 min 8 s tarde). **Decisión (usuario)**: tres estados en el letrero
 (minutos → «Pasando» → fuera al confirmar por GPS) y vigilarlo cada día. Hecho.
 
-## 8/12/2026 (martes) · v0.58.2 · Retirada la regla del letrero
+## 7/12/2026 (lunes) · v0.58.2 · Retirada la regla del letrero
 
 **Medido** (22.544 viajes): con «el letrero manda» el error mediano de posición sube de 135 a 149 m y a ≤ 100 m baja
 del 41 al 37 %; el letrero se equivoca más que el mapa (da por pasado un bus solo por la hora). **Decisión
@@ -19,7 +28,7 @@ del 41 al 37 %; el letrero se equivoca más que el mapa (da por pasado un bus so
 certeza solo lo sabemos cuando llega un GPS más allá de la parada (2–4 min tarde). Previsión de llegada (error medio,
 27/11–7/12): Dbus 187 s, horario 163 s, nuestra 78 s.
 
-## 8/12/2026 (martes) · v0.58.1 · El letrero manda
+## 7/12/2026 (lunes) · v0.58.1 · El letrero manda
 
 **Usuario (grave)**: el letrero ya enseña el bus siguiente («14 min») y el mapa dibuja el anterior aún por llegar a
 la parada. **Causa**: dos cálculos distintos; el letrero usa la previsión (horario + retraso por GPS) y lo quita 60 s

@@ -222,7 +222,7 @@ class TestPagina(unittest.TestCase):
         self.assertIn('MOSTRAR_ADONDE ? htmlADonde()', js)
 
     def test_letrero_dice_pasando_sin_confirmar(self):
-        # 8/12/2026: «Pasando» mientras ningún GPS haya dejado atrás la parada (nunca «ha pasado» sin confirmar)
+        # 7/12/2026: «Pasando» mientras ningún GPS haya dejado atrás la parada (nunca «ha pasado» sin confirmar)
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
         self.assertIn("const textoMinutos = (x) => (x.pasando ? t('Pasando')", js)
         self.assertGreaterEqual(js.count("x.pasando ? t('Pasando')"), 4, 'en todos los letreros')
