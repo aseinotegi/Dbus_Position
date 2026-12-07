@@ -52,6 +52,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
 | v0.57.0 | 7/12/2026 | Una sola línea en el mapa, sin el resto de iconos, y ✕ para quitarla |
+| v0.58.0 | 7/12/2026 | Información como cuarta pestaña; un solo buscador en Líneas (Google Maps oculto) |
 | v0.56.0 | 7/12/2026 | Transportes ordenados de Donostia hacia la provincia y un solo buscador en Líneas |
 | v0.55.0 | 7/12/2026 | EU/ES e Información («i») en la cabecera, junto al selector de transportes |
 | v0.54.0 | 7/12/2026 | Interfaz en euskera y castellano, página de Información y privacidad (sin registro de ubicaciones) |

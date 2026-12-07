@@ -1353,7 +1353,6 @@ mapa.createPane('lineaSel').style.zIndex = 640;
 function abrirVista(v) {
   document.body.dataset.vista = v;
   $('#vista-info').hidden = v !== 'info';
-  $('#btn-info').setAttribute('aria-pressed', String(v === 'info'));
   if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();
   document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#vista-lineas').hidden = v !== 'lineas';
@@ -2184,9 +2183,8 @@ mapa.attributionControl.addAttribution('Bici: dBizi');   // los bidegorris son d
 pintarBici();
 
 /* ------------------------------------------------------------------ información e idioma */
-// Arriba a la derecha: «i» abre y cierra Información (también desde los créditos) y EU | ES cambia el idioma
+// Información: cuarta pestaña de la barra (también desde los créditos); EU | ES, arriba a la derecha, cambia el idioma
 traducirPagina();
-$('#btn-info').addEventListener('click', () => abrirVista(document.body.dataset.vista === 'info' ? 'mapa' : 'info'));
 $('#info-volver').onclick = () => abrirVista('mapa');
 document.querySelectorAll('.idioma-mini button').forEach((b) => {
   b.setAttribute('aria-pressed', String(b.dataset.idioma === idioma));

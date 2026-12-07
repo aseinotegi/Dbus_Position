@@ -198,8 +198,10 @@ class TestPagina(unittest.TestCase):
                       'Aviso legal y contacto', 'Lege-oharra eta harremana', 'mailto:'):
             self.assertIn(texto, info)
         cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
-        for control in ('class="idioma-mini"', 'data-idioma="eu"', 'data-idioma="es"', 'id="btn-info"'):
-            self.assertIn(control, cabecera, 'idioma e Información arriba a la derecha, junto al selector')
+        for control in ('class="idioma-mini"', 'data-idioma="eu"', 'data-idioma="es"'):
+            self.assertIn(control, cabecera, 'idioma arriba a la derecha, junto al selector')
+        barra = html.split('<nav class="barra-pestanas"')[1].split('</nav>')[0]
+        self.assertIn('data-vista="info"', barra, 'Información, cuarta pestaña (usuario, 7/12/2026)')
 
     def test_una_sola_linea_en_el_mapa_y_se_quita_con_la_x(self):
         # Usuario (7/12/2026): las líneas abiertas con «Ver en el mapa» se apilaban, el resto de iconos seguía y no
