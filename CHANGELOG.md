@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.57.0] · 7/12/2026 · Una línea en el mapa, y se quita con ✕
+- «Ver en el mapa» desde Líneas enseña **solo esa línea**: su recorrido, tus paradas y lo que falta, y sus vehículos,
+  sin el resto de paradas, estaciones, bici ni vías. **Una sola a la vez**: la nueva sustituye a la anterior (antes
+  se apilaban). Abajo, «[29] ✕»: la placa abre su ficha y la ✕ la quita y vuelve todo lo elegido arriba.
+
 ## [0.56.0] · 7/12/2026 · De Donostia a la provincia
 - **Orden de los transportes** en todas partes (menú, bienvenida, Líneas): de Donostia hacia la provincia — Dbus,
   bici (dBizi), Euskotren, Lurraldebus, Renfe y urbanos. En Líneas, dBizi va justo debajo de Dbus.

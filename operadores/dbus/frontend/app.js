@@ -323,13 +323,13 @@ estado.capasEstacion = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, L.l
 
 // Qué capas de paradas se ven: por operador activo y por zoom
 function actualizarParadasPorZoom() {
-  const z = mapa.getZoom();
+  const z = mapa.getZoom(), foco = !!lineaFoco();             // con una línea elegida, sin paradas generales
   for (const g of Object.keys(GRUPOS)) {
-    (verGrupo(g) && z >= ZOOM_PARADAS_BUS) ? estado.clusters[g].addTo(mapa) : estado.clusters[g].remove();
-    (verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
+    (!foco && verGrupo(g) && z >= ZOOM_PARADAS_BUS) ? estado.clusters[g].addTo(mapa) : estado.clusters[g].remove();
+    (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
   }
   const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
-  $('#aviso-zoom').hidden = !(hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
+  $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
 }
 mapa.on('zoomend', actualizarParadasPorZoom);
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
@@ -568,6 +568,7 @@ function tramoPorVia(g, tramo) {
 
 function pintarLineasTren() {
   capaLineasTren.clearLayers();
+  if (lineaFoco()) return;                                // con una línea elegida, sin la red de vías
   if (estado.vias) {
     for (const g of GRUPOS_TREN) {
       if (!verGrupo(g) || !estado.vias[g]) continue;
@@ -1404,7 +1405,7 @@ const TRAMO_MAX_MIN = 20;          // más lejos, basta con el tiempo: el recorr
 const OCULTAS_CADUCAN_MS = 12 * 3600 * 1000;
 const leerLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
 estado.fav = [];
-estado.vistas = leerLS('plataforma.vistas', []);                 // abiertas desde Líneas (se recuerdan)
+estado.vistas = leerLS('plataforma.vistas', []).slice(-1);       // la línea abierta desde Líneas: una sola (se recuerda)
 estado.modos = leerLS('plataforma.modos', {});                    // clave -> 'completo'
 estado.ocultas = (() => { const o = leerLS('plataforma.ocultas', null); return new Set(o && Date.now() - o.t < OCULTAS_CADUCAN_MS ? o.claves : []); })();
 estado.viajesCerca = new Set();
@@ -1435,7 +1436,11 @@ function lineasEnMapa() {                       // las tuyas (favoritas y abiert
 }
 // Las que filtran el mapa. Sin ninguna a la vista (no tienes, las ocultaste o elegiste «Ver todo el mapa»), el mapa
 // vuelve a enseñarlo todo: paradas de todos los operadores y todos los vehículos.
-const lineasMostradas = () => (estado.verMis ? lineasEnMapa().filter((l) => !estado.ocultas.has(claveFav(l))) : []);
+// Una línea elegida con «Ver en el mapa» manda: solo ella (sin paradas, estaciones, bici ni otros vehículos) hasta
+// quitarla con ✕. Sin línea elegida, tus favoritas visibles; sin ninguna, todo lo elegido arriba (7/12/2026)
+function lineaFoco() { return estado.vistas?.[0] || null; }   // función: se usa antes de esta línea al arrancar
+const lineasMostradas = () => (lineaFoco() ? [lineaFoco()]
+  : estado.verMis ? vl.favoritas.filter((l) => !estado.ocultas.has(claveFav(l))) : []);
 const modoDe = (l) => estado.modos[claveFav(l)] || 'cerca';
 const vehiculoVisible = (grupo, linea) => !lineasMostradas().length || lineasMostradas().some((l) => l.grupo === grupo && l.linea === linea);
 const esVista = (l) => !esFavorita(l) && estado.vistas.some((v) => claveFav(v) === claveFav(l));
@@ -1461,6 +1466,8 @@ mapa.on('zoomend', ajustarParadasVisibles);
 function cambiaronLineasMapa() {
   guardarLineasMapa();
   ajustarParadasVisibles();
+  actualizarParadasPorZoom();
+  pintarBici();
   pintar();
   pintarTrenes();                    // también el recorrido sutil de las líneas de tren que se ven
   pintarCompletas();
@@ -1503,10 +1510,18 @@ function pintarFavoritas() {
   const vistas = lineasMostradas();
   const chip = $('#chip-lineas');
   chip.hidden = !vistas.length;
-  chip.innerHTML = vistas.slice(0, 4).map((l) => `<span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>`).join('')
-    + (vistas.length > 4 ? `<span class="chip-mas">+${vistas.length - 4}</span>` : '') + `<span class="chip-ir">${t('Tus líneas ›')}</span>`;
-  chip.setAttribute('aria-label', t('Viendo en el mapa {lista}. Abrir tus líneas', { lista: vistas.map((l) => l.linea).join(', ') }));
-  chip.onclick = () => abrirVista('lineas');
+  const foco = lineaFoco();
+  const placas = vistas.slice(0, 4).map((l) => `<span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>`).join('')
+    + (vistas.length > 4 ? `<span class="chip-mas">+${vistas.length - 4}</span>` : '');
+  // Con una línea elegida: su placa (abre la ficha) y ✕ para quitarla y volver a ver todo lo elegido arriba
+  chip.innerHTML = foco
+    ? `<button class="chip-cuerpo" aria-label="${t('Ficha de la línea {l}', { l: esc(foco.linea) })}">${placas}</button>
+       <button class="chip-quitar" aria-label="${t('Quitar la {l}', { l: esc(foco.linea) })}">✕</button>`
+    : `<button class="chip-cuerpo" aria-label="${t('Viendo en el mapa {lista}. Abrir tus líneas', { lista: vistas.map((l) => esc(l.linea)).join(', ') })}">${placas}<span class="chip-ir">${t('Tus líneas ›')}</span></button>`;
+  if (vistas.length) {
+    chip.querySelector('.chip-cuerpo').onclick = () => { abrirVista('lineas'); if (foco) abrirLinea(foco.operador, foco.linea); };
+    chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));
+  }
   $('#favoritas-mapa').hidden = true;
   if (document.body.dataset.vista === 'lineas' && $('#vl-tus')) pintarTusLineas();
   pintarMias();
@@ -1764,9 +1779,8 @@ function pintarCompletas() {
 
 // Desde Líneas: «Ver en el mapa» (modo cerca) o «Ver recorrido completo». La línea se suma a las tuyas.
 function verLineaEnMapa(d, modo = 'cerca') {
-  if (!esFavorita(d) && !estado.vistas.some((v) => claveFav(v) === claveFav(d))) {
-    estado.vistas = [...estado.vistas, { clave: claveFav(d), operador: d.operador, linea: d.linea, grupo: d.grupo, color: d.color }];
-  }
+  // Sustituye a la que hubiera: antes se iban sumando una encima de otra
+  estado.vistas = [{ clave: claveFav(d), operador: d.operador, linea: d.linea, grupo: d.grupo, color: d.color }];
   estado.ocultas.delete(claveFav(d));
   if (modo === 'completo') estado.modos[claveFav(d)] = 'completo'; else delete estado.modos[claveFav(d)];
   estado.detallesFav[claveFav(d)] = { d, cargado: Date.now() };
@@ -2152,7 +2166,7 @@ function abrirEstacionBici(id) {
 }
 
 function pintarBici() {
-  const ver = verGrupo('bici');
+  const ver = verGrupo('bici') && !lineaFoco();             // con una línea elegida, sin bici
   if (ver) cargarBidegorris();
   if (bici.vias) (ver ? bici.vias.addTo(mapa) : bici.vias.remove());
   (ver && mapa.getZoom() >= ZOOM_BICI) ? bici.capaEstaciones.addTo(mapa) : bici.capaEstaciones.remove();

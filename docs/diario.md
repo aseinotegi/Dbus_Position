@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.57.0 · Una línea en el mapa
+
+**Usuario**: al ver una línea en el mapa, el resto de iconos contamina; las líneas se apilan; no hay forma de
+quitarla. Hecho: modo «una línea» (sustituye a la anterior, oculta lo demás) y ✕ para volver a verlo todo.
+
 ## 7/12/2026 (lunes) · v0.56.0 · De Donostia a la provincia
 
 **Usuario**: el orden, con Donostia como epicentro (Dbus, dBizi, Euskotren, Lurraldebus, Renfe, urbanos), y quitar

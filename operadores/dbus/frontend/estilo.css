@@ -1025,3 +1025,10 @@ html[data-idioma="eu"] .vista-info [lang="es"], html[data-idioma="es"] .vista-in
 .idioma-mini button:focus-visible, .cab-info:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 @media (max-width: 380px) { .selector-operadores { padding: 0 6px; gap: 4px; } .op-puntos i { width: 10px; height: 10px; } }
 .marca { margin-right: 8px; }
+
+/* Línea elegida: placa (abre la ficha) y ✕ para volver a verlo todo */
+.chip-lineas .chip-cuerpo { display: inline-flex; align-items: center; gap: 4px; height: 100%; padding: 0; border: 0; background: none;
+  font: inherit; cursor: pointer; }
+.chip-lineas .chip-quitar { flex: none; width: 32px; height: 32px; margin-left: 6px; border: 0; border-radius: 50%; background: var(--fondo);
+  font-size: .95rem; font-weight: 800; color: var(--tinta); cursor: pointer; }
+.chip-lineas button:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
