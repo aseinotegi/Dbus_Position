@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.43.0] · 7/12/2026 · El bus donde está ahora
+- **Posición estimada por defecto**: el GPS de Dbus llega cada 2 min y con 1:47 de retraso; en su último GPS el bus
+  se dibujaba a 622 m (mediana) de donde estaba. Estimado desde la hora del GPS, sin retroceder: 135 m (evaluación
+  diaria, 23/11–7/12). El punto pequeño sigue marcando el último GPS.
+- **T1 en «Tus líneas»**: en Intxaurrondo decía «→ Añorga · 22:34» por la mañana. Los 2 viajes a Añorga figuran en
+  otro andén unos metros más cerca; ahora manda el destino con más viajes de la estación y las salidas de todos sus
+  andenes («→ Lasarte-Oria · 9 min»). Con prueba.
+- **⌖ sin ubicación** avisa («Ubicación desactivada: actívala en el navegador») en vez de no hacer nada.
+- **Siempre un transporte**: ya no se puede quitar el último y dejar el mapa vacío con «Ninguno».
+- Informe de posición: la etiqueta «(mapa)» marca la estrategia que usa el mapa.
+
 ## [0.42.0] · 7/12/2026 · Mapa a pantalla completa
 - **Mapa a pantalla completa**: en Mapa ya no hay hoja con «107 autobuses · todas las líneas · 11 con posición
   antigua» (es un dato interno; sigue con `?diag=1`). La cabecera y el menú de abajo son translúcidos y el mapa sigue

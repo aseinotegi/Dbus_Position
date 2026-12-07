@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.43.0 · El bus donde está ahora
+
+**Usuario**: tras una semana de datos, los buses no parecen estar donde están. **Análisis**: Dbus manda un GPS cada
+120 s y lo publica 107 s después (p90 119 s), sin velocidad ni estado en parada. Desde el 2/12 el mapa los dibujaba
+en el último GPS: 622 m de error mediano (p90 1.135 m). La estimación, ya medida a diario y estable toda la semana,
+da 135 m (p90 486 m; 106 m recién llegado el GPS, 238 m con más de 2 min). **Decisión (usuario)**: estimación por
+defecto. **Tester (ronda 6)**: ⌖ mudo sin ubicación, «Ninguno» dejaba el mapa vacío y la T1 seguía con «→ Añorga
+22:34» (causa: andenes distintos para Añorga y Lasarte). Arreglados. Pendiente de decidir: Cerca sin ubicación.
+**Base de datos**: 933 MB en Postgres y 1,7 GB de capturas; disco al 8 %. Siguientes ideas para la posición: medir el
+ritmo del bus en la evaluación, el bus de delante como sensor y pedir a Dbus un GPS más frecuente.
+
 ## 7/12/2026 (lunes) · v0.42.0 · Mapa a pantalla completa
 
 **Usuario**: en Mapa sin línea elegida aparecía una hoja con «107 autobuses, todas las líneas, 11 con posición

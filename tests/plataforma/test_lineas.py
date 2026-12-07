@@ -176,6 +176,26 @@ class TestSentidoPorOrden(unittest.TestCase):
         f = ln.favoritas(r, [('dbus', 'Q')], 43.304, -1.98, 8 * H)[0]
         self.assertEqual(sorted(sorted(s['destinos']) for s in f['sentidos']), [['Bilbao', 'Zumaia'], ['Pasaia']])
 
+    def test_un_destino_raro_en_otro_anden_no_tapa_el_principal(self):
+        # Regresión 7/12/2026: la T1 en Intxaurrondo decía «→ Añorga 22:34» por la mañana. Los 2 viajes del día a
+        # Añorga figuran en el andén Q1 (a pocos metros más cerca) y los 69 a Lasarte en el Q2; se mostraban solo
+        # las salidas del andén más cercano
+        r = red()
+        for k, n in enumerate(['Irun', 'Intxaurrondo', 'Loiola']):
+            for q in ('Q1', 'Q2'):
+                r['paradas'][f'e:{n}_{q}'] = {'nombre': n, 'lat': 43.30 + k * 0.004, 'lon': -1.98 + (0.00005 if q == 'Q2' else 0)}
+
+        def pat(i, dest, q, viajes):
+            return {'id': f'm{i}', 'operador': 'dbus', 'linea': 'M', 'nombre': '', 'color': None, 'modo': 'tren',
+                    'destino': dest, 'trazado': None, 'paradas': [f'e:{n}_{q}' for n in ['Irun', 'Intxaurrondo', 'Loiola']],
+                    'viajes': [{'id': f'm{i}-{t}', 'llegadas': [t, t + 60, t + 120], 'salidas': [t, t + 60, t + 120],
+                                'sube': None, 'baja': None} for t in viajes]}
+        r['patrones'] += [pat(0, 'Lasarte', 'Q2', [9 * H, 9 * H + 900, 9 * H + 1800]), pat(1, 'Añorga', 'Q1', [22 * H])]
+        f = ln.favoritas(r, [('dbus', 'M')], 43.304, -1.98, 8 * H + 3000)[0]
+        s = f['sentidos'][0]
+        self.assertEqual(s['destino'], 'Lasarte')
+        self.assertEqual([px['destino'] for px in s['proximas']][:2], ['Lasarte', 'Lasarte'])
+
 
 class TestAPI(unittest.TestCase):
     def setUp(self):
