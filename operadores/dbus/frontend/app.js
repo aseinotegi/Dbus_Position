@@ -2029,14 +2029,19 @@ async function cargarBidegorris() {
   }
 }
 
-// El icono entero son las bicis libres: la parte verde, las eléctricas; la azul, las mecánicas (como en dBizi)
-const pctElectricas = (s) => (s.bicis && s.electricas != null ? Math.round(100 * s.electricas / s.bicis) : null);
-const iconoBici = (s) => {
-  const pct = pctElectricas(s);
-  const fondo = pct == null ? '' : ` style="--elec:${pct}%"`;
-  return L.divIcon({ className: `bici-estacion${s.bicis ? '' : ' vacia'}${s.alquila ? '' : ' cerrada'}${pct == null ? '' : ' reparto'}`,
-    iconSize: [46, 28], iconAnchor: [23, 14], html: `<span${fondo}>${GLIFO.bici}<b>${s.bicis}</b></span>` });
-};
+// De un vistazo, lo que importa para coger y para dejar: eléctricas (verde, rayo), mecánicas (azul, bici) y anclajes
+// libres (P). Debajo, la estación entera en proporción: verde, azul y gris para los huecos.
+const RAYO = '<svg viewBox="0 0 24 24" aria-hidden="true" class="rayo"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>';
+function iconoBici(s) {
+  const elec = s.electricas ?? 0, mec = s.mecanicas ?? Math.max(0, s.bicis - elec), huecos = s.huecos;
+  const total = Math.max(1, elec + mec + huecos);
+  const pe = Math.round(100 * elec / total), pm = Math.round(100 * (elec + mec) / total);
+  const html = `<span class="bici-chip">
+      <span class="seg e${elec ? '' : ' cero'}">${RAYO}<b>${elec}</b></span><span class="seg m${mec ? '' : ' cero'}">${GLIFO.bici}<b>${mec}</b></span><span class="seg h${huecos ? '' : ' cero'}"><i>P</i><b>${huecos}</b></span>
+      <span class="barra" style="--pe:${pe}%;--pm:${pm}%"></span></span>`;
+  return L.divIcon({ className: `bici-estacion${s.alquila ? '' : ' cerrada'}${s.devuelve ? '' : ' sin-devolver'}`,
+    iconSize: [104, 30], iconAnchor: [52, 15], html });
+}
 
 async function cargarEstacionesBici() {
   try {
@@ -2056,7 +2061,8 @@ function htmlEstacionBici(s) {
   const plural = (n, uno, varios) => `<b>${n}</b> ${n === 1 ? uno : varios}`;
   const tipos = s.electricas != null && s.bicis ? `<small><i class="punto-elec"></i>${s.electricas} eléctricas · <i class="punto-mec"></i>${s.mecanicas} mecánicas</small>` : '';
   return `<div class="parada-card bici-card"><h3><span>${esc(s.nombre)}<small class="nombre">dBizi${s.direccion ? ' · ' + esc(s.direccion) : ''}</small></span></h3>
-    <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}</li></ul>
+    <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}<small>${s.huecos ? 'Para dejar la bici' : 'Llena: no se puede dejar'}</small></li></ul>
+    ${s.devuelve ? '' : '<p class="sin-pasos">Ahora no se pueden dejar bicis en esta estación.</p>'}
     ${s.alquila ? '' : '<p class="sin-pasos">Ahora no se puede alquilar en esta estación.</p>'}
     ${SISTEMA ? `<a class="bici-app" href="${TIENDAS_DBIZI[SISTEMA]}" target="_blank" rel="noopener">Alquilar en la app de dBizi ›</a>`
     : `<p class="bici-tiendas">Se alquila con la app de dBizi (PBSC):</p><div class="bici-botones">
