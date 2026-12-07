@@ -201,6 +201,17 @@ class TestPagina(unittest.TestCase):
         for control in ('class="idioma-mini"', 'data-idioma="eu"', 'data-idioma="es"', 'id="btn-info"'):
             self.assertIn(control, cabecera, 'idioma e Información arriba a la derecha, junto al selector')
 
+    def test_una_sola_linea_en_el_mapa_y_se_quita_con_la_x(self):
+        # Usuario (7/12/2026): las líneas abiertas con «Ver en el mapa» se apilaban, el resto de iconos seguía y no
+        # había forma de quitarla. Ahora una sola, el mapa solo con ella, y ✕ para volver a verlo todo
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        ver = js.split('function verLineaEnMapa(')[1].split('function quitarVista(')[0]
+        self.assertIn('estado.vistas = [{', ver, 'sustituye a la anterior, no se suma')
+        self.assertIn("estado.vistas = leerLS('plataforma.vistas', []).slice(-1);", js)
+        self.assertIn('(!foco && verGrupo(g) && z >= ZOOM_PARADAS_BUS)', js)
+        self.assertIn("const ver = verGrupo('bici') && !lineaFoco();", js)
+        self.assertIn("chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));", js)
+
 
 class TestPrivacidad(unittest.TestCase):
     def test_el_planificador_no_registra_peticiones(self):
