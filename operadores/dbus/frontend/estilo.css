@@ -975,3 +975,11 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .bici-tiendas { margin: 12px 0 0; color: var(--suave); font-size: .82rem; text-align: center; }
 .bici-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bici-botones .bici-app { margin-top: 6px; }
+
+/* reparto de la estación: verde las eléctricas, azul las mecánicas (el icono entero = las bicis libres) */
+:root { --bici-elec: #2e9d4f; --bici-mec: #1f6fd1; }
+.bici-estacion.reparto span { background: linear-gradient(90deg, var(--bici-elec) 0 var(--elec), var(--bici-mec) var(--elec) 100%);
+  text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+.punto-elec, .punto-mec { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.punto-elec { background: var(--bici-elec); }
+.punto-mec { background: var(--bici-mec); margin-left: 2px; }
