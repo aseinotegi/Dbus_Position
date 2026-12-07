@@ -4,7 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
-## [0.59.0] · 8/12/2026 · Nunca «ha pasado» sin confirmar
+## [0.60.0] · 7/12/2026 · Panel de métricas
+- **Panel en `/analitica`** (sin enlazar desde la aplicación y con `noindex`; protegerlo con Cloudflare Access está
+  pendiente): nosotros frente a Dbus y el horario por día de servicio y noche a noche; dónde fallamos (antelación,
+  hora, tipo de día, situación); cada línea (error, ≤ 2 min, mejora frente a Dbus, posición en el mapa) con su
+  evolución y sus paradas peores y mejores; las paradas de toda la red; margen de confianza, letrero «ha pasado»
+  antes de tiempo y volumen de datos. Modo oscuro y pensado para el móvil.
+- **El análisis de las 04:30 escribe la instantánea** (`panel/panel.json`) y una serie diaria por línea
+  (`panel/lineas.jsonl`, rellenada la primera vez con los informes existentes). Nuevo: error **por parada de cada
+  línea** (previsión hecha a ≤ 10 min) y error de **posición por línea**.
+
+## [0.59.0] · 7/12/2026 · Nunca «ha pasado» sin confirmar
 - **El letrero tiene tres estados** para los buses con GPS: los minutos que faltan; **«Pasando»** cuando su hora
   pasó pero ningún GPS lo ha dejado atrás todavía (el bus siguiente, debajo); y solo cuando un GPS llega más allá
   de la parada, desaparece. Medido con 312.986 pasos de Dbus (29/11–7/12): el criterio anterior (hora prevista
@@ -14,13 +24,13 @@ tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con m
 - **Vigilancia diaria**: el análisis de las 04:30 mide cuántas veces cada criterio diría «ha pasado» antes de
   tiempo (`evaluar-pasos`) y lo apunta en las métricas; si el letrero se adelantara alguna vez, el resumen avisa.
 
-## [0.58.2] · 8/12/2026 · Retirada la regla «el letrero manda»
+## [0.58.2] · 7/12/2026 · Retirada la regla «el letrero manda»
 - Se retira la regla de la v0.58.1. Medida con el histórico (22.544 viajes, 29/11–7/12), empeoraba la posición
   (error mediano de 135 a 149 m; a ≤ 100 m, del 41 al 37 %): el letrero da por pasado un bus solo por la hora, y se
   adelanta cuando el bus va perdiendo tiempo. Siguiente paso: medir con el histórico cuándo se puede afirmar «ha
   pasado» sin equivocarse (ver diario).
 
-## [0.58.1] · 8/12/2026 · El bus nunca antes de una parada que el letrero da por pasada
+## [0.58.1] · 7/12/2026 · El bus nunca antes de una parada que el letrero da por pasada
 - El letrero de la parada (Tus líneas, Cerca, ficha de línea) quita un bus 60 s después de su hora prevista y enseña
   el siguiente; el mapa, con otro cálculo (avance por tramos, tope de 2 paradas, retención), podía seguir
   dibujándolo antes de esa parada. Ahora el letrero manda: si la hora prevista de una parada + 60 s ya pasó, el bus

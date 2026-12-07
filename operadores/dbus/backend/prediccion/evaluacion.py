@@ -154,6 +154,9 @@ class Resultados:
         return sorted({v for (d, v, _m) in self.grupos if d == dim})
 
 
+HORIZONTE_PARADA_S = 600
+
+
 def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=None, calibrador=None,
             tablas_cabeceras=None):
     res = Resultados()
@@ -206,6 +209,10 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
                 dims = {'horizonte': cubo_horizonte(horizonte), 'linea': linea, 'franja': franja(t_loc),
                         'dia': tipo_dia(t_loc), 'fecha': v['fecha'],
                         'situacion': 'en cabecera' if en_cabecera else 'en ruta'}
+                # Por parada de cada línea (panel: dónde fallamos), solo con la previsión hecha a ≤ 10 min: así el
+                # error es el del tramo que llega a esa parada y no lo acumulado desde lejos
+                if horizonte <= HORIZONTE_PARADA_S:
+                    dims['parada'] = f'{linea}|{rec.paradas[idx][0]}'
                 for metodo, t_prev in previstas.items():
                     res.anotar(metodo, (t_prev - t_real).total_seconds(), **dims)
                 if calibrador is not None:
@@ -313,7 +320,7 @@ def construir_informe(res, contexto):
 
 def filas_resumen(res):
     salida = []
-    for dim in ('total', 'horizonte', 'situacion', 'franja', 'dia', 'fecha', 'linea'):
+    for dim in ('total', 'horizonte', 'situacion', 'franja', 'dia', 'fecha', 'linea', 'parada'):
         for v in res.valores(dim):
             for m in METODOS:
                 x = res.metricas(dim, v, m)
@@ -430,7 +437,7 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
         mostrar(f"Modelo de tramos guardado en {MODELO_TRAMOS}: {modelo['viajes']} viajes, {modelo['pasos']} pasos")
     metricas = {m: res.metricas('total', '', m) for m in METODOS}
     return {'carpeta': str(carpeta), 'texto': texto, 'fechas': fechas, 'comparadas': res.contadores['comparadas'],
-            'metodos': metricas, 'margen': comprobacion, 'siguiente': siguiente}
+            'metodos': metricas, 'margen': comprobacion, 'siguiente': siguiente, 'resumen': resumen}
 
 
 def main():

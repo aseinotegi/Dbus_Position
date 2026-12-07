@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel de métricas · gipuzkoa mugituz</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --plano: #f9f9f7; --superficie: #fcfcfb; --tinta: #0b0b0b; --tinta-2: #52514e; --apagado: #898781;
+  --rejilla: #e1e0d9; --eje: #c3c2b7; --borde: rgba(11,11,11,.10); --lavado: rgba(11,11,11,.04);
+  --s-gps: #2a78d6; --s-dbus: #eb6834; --s-horario: #1baf7a;
+  --bien: #006300; --mal: #d03b3b; --aviso: #fab219;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --plano: #0d0d0d; --superficie: #1a1a19; --tinta: #f0efec; --tinta-2: #c3c2b7; --apagado: #898781;
+    --rejilla: #2c2c2a; --eje: #383835; --borde: rgba(255,255,255,.10); --lavado: rgba(255,255,255,.05);
+    --s-gps: #3987e5; --s-dbus: #d95926; --s-horario: #199e70;
+    --bien: #0ca30c; --mal: #e66767;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--plano); color: var(--tinta); min-height: 100vh;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+main { max-width: 1080px; margin: 0 auto; padding: 16px 14px 48px; }
+header h1 { font-size: 20px; margin: 4px 0 2px; }
+header p, .nota { color: var(--tinta-2); margin: 2px 0; font-size: 13px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+.tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 14px; margin-top: 14px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+.kpi { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 12px; }
+.kpi .t { color: var(--tinta-2); font-size: 12px; }
+.kpi .v { font-size: 26px; font-weight: 600; margin: 2px 0; }
+.kpi .s { color: var(--tinta-2); font-size: 12px; }
+.estado { font-weight: 600; }
+.estado.bien { color: var(--bien); } .estado.mal { color: var(--mal); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--tinta-2); margin: 6px 0; }
+.leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.grafico { position: relative; width: 100%; }
+.grafico svg { display: block; width: 100%; overflow: visible; }
+.grafico text { fill: var(--apagado); font-size: 11px; }
+.grafico .rotulo { font-size: 11px; font-weight: 600; }
+.pestanas { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.pestanas button { border: 1px solid var(--borde); background: transparent; color: var(--tinta-2); border-radius: 999px;
+  padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.pestanas button[aria-pressed="true"] { background: var(--tinta); color: var(--superficie); border-color: var(--tinta); }
+.dos { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 760px) { .dos { grid-template-columns: 1fr 1fr; } }
+.dos > .tarjeta { margin-top: 0; }
+.tabla { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--rejilla); white-space: nowrap; }
+th:first-child, td:first-child, td.izq, th.izq { text-align: left; }
+th { color: var(--tinta-2); font-weight: 600; cursor: default; }
+th[data-orden] { cursor: pointer; }
+th[data-orden]:hover { color: var(--tinta); }
+tbody tr.elegible { cursor: pointer; }
+tbody tr.elegible:hover, tbody tr[aria-selected="true"] { background: var(--lavado); }
+.barrita { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; vertical-align: 0; margin-left: 6px; }
+.mejor { color: var(--bien); } .peor { color: var(--mal); }
+#tooltip { font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; position: fixed; pointer-events: none; z-index: 10; background: var(--superficie); color: var(--tinta);
+  border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15);
+  display: none; max-width: 260px; }
+#tooltip b { display: block; margin-bottom: 3px; }
+#tooltip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.vacio { color: var(--apagado); font-size: 13px; padding: 10px 0; }
+.error { color: var(--mal); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <header>
+    <h1>Panel de métricas · previsiones Dbus</h1>
+    <p id="cabecera">Cargando…</p>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="Resumen"></section>
+
+  <section class="tarjeta">
+    <h2>Error medio por día de servicio</h2>
+    <p class="nota">Cuánto se equivoca cada previsión con la llegada real, cada día de la ventana analizada. Más bajo es mejor.</p>
+    <div class="leyenda" data-leyenda="metodos"></div>
+    <div class="grafico" id="g-dias"></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Evolución noche a noche</h2>
+    <p class="nota">Cada punto es un análisis nocturno sobre los últimos <span class="ventana">14</span> días: así se ve si el modelo mejora.</p>
+    <div class="leyenda" data-leyenda="metodos"></div>
+    <div class="grafico" id="g-historia"></div>
+  </section>
+
+  <div class="dos" style="margin-top:14px">
+    <section class="tarjeta">
+      <h2>Posición en el mapa</h2>
+      <p class="nota">Error mediano entre el bus dibujado y donde estaba de verdad (metros).</p>
+      <div class="grafico" id="g-posicion"></div>
+    </section>
+    <section class="tarjeta">
+      <h2>Margen de confianza</h2>
+      <p class="nota">Veces que la llegada real cae dentro del margen mostrado. Objetivo: 80 %.</p>
+      <div class="grafico" id="g-margen"></div>
+    </section>
+  </div>
+
+  <section class="tarjeta">
+    <h2>¿Dónde fallamos?</h2>
+    <p class="nota">Error medio según cuánto falta para la llegada, la hora del día, el tipo de día y si el bus aún no ha salido.</p>
+    <div class="pestanas" id="p-desglose" role="group" aria-label="Desglose"></div>
+    <div class="leyenda" data-leyenda="metodos"></div>
+    <div class="grafico" id="g-desglose"></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Por línea</h2>
+    <p class="nota">Toca una línea para ver su evolución y sus paradas. Las columnas se ordenan tocando su título.</p>
+    <div class="tabla" id="t-lineas"></div>
+  </section>
+
+  <section class="tarjeta" id="detalle-linea" hidden>
+    <h2 id="detalle-titulo">Línea</h2>
+    <div class="leyenda" data-leyenda="dos"></div>
+    <div class="grafico" id="g-linea"></div>
+    <div class="dos" style="margin-top:14px">
+      <div><h2>Paradas donde más fallamos</h2><div class="tabla" id="t-linea-peores"></div></div>
+      <div><h2>Paradas donde mejor acertamos</h2><div class="tabla" id="t-linea-mejores"></div></div>
+    </div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Paradas de toda la red</h2>
+    <p class="nota">Error de la previsión hecha a 10 minutos o menos de la llegada (el del último tramo, no lo acumulado desde lejos). Solo paradas con al menos 50 llegadas.</p>
+    <div class="dos">
+      <div><h2>Peores</h2><div class="tabla" id="t-peores"></div></div>
+      <div><h2>Mejores</h2><div class="tabla" id="t-mejores"></div></div>
+    </div>
+  </section>
+
+  <div class="dos" style="margin-top:14px">
+    <section class="tarjeta">
+      <h2>Letrero: «ha pasado» antes de tiempo</h2>
+      <p class="nota">Pasos de bus medidos y cuántas veces cada criterio lo habría dado por pasado al menos 30 s antes de llegar. El letrero tiene que estar a 0.</p>
+      <div class="tabla" id="t-pasos"></div>
+    </section>
+    <section class="tarjeta">
+      <h2>Datos analizados</h2>
+      <div class="tabla" id="t-volumen"></div>
+    </section>
+  </div>
+
+  <div class="dos" style="margin-top:14px">
+    <section class="tarjeta">
+      <h2>Margen por antelación</h2>
+      <div class="tabla" id="t-margen"></div>
+    </section>
+    <section class="tarjeta">
+      <h2>Cómo dibujar el bus entre dos GPS</h2>
+      <div class="tabla" id="t-posicion"></div>
+    </section>
+  </div>
+</main>
+</div>
+<div id="tooltip" role="status"></div>
+<script>
+'use strict';
+const METODOS = [
+  { id: 'retraso_actual', nombre: 'Nosotros', color: '--s-gps', hist: 'llegadas_gps_mae_s' },
+  { id: 'dbus', nombre: 'Dbus', color: '--s-dbus', hist: 'llegadas_dbus_mae_s' },
+  { id: 'horario', nombre: 'Horario', color: '--s-horario', hist: 'llegadas_horario_mae_s' },
+];
+const DESGLOSES = [['horizonte', 'Antelación'], ['franja', 'Hora del día'], ['dia', 'Tipo de día'], ['situacion', 'Situación']];
+const DIAS = { L: 'Laborable', S: 'Sábado', D: 'Domingo y festivo' };
+const CRITERIOS = { letrero: 'Letrero (GPS lo deja atrás)', hora_60: 'Hora prevista + 60 s', mapa: 'Dibujo del mapa', dbus: 'Dbus' };
+const ESTRATEGIAS = { quieto: 'Quieto en el último GPS', continuo_recepcion: 'Continuo desde la recepción',
+  continuo_gps: 'Continuo desde la hora GPS', continuo_sin_retroceso: 'Sin retroceder (el del mapa)',
+  paso_intermedio: 'Paso intermedio', por_paradas: 'Por paradas', paradas_sin_retroceso: 'Por paradas, sin retroceder' };
+
+const raiz = document.querySelector('.viz-root');
+const color = v => getComputedStyle(raiz).getPropertyValue(v).trim();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = x => x == null ? '—' : Math.round(x).toLocaleString('es-ES');
+const pct = (x, d = 0) => x == null ? '—' : (100 * x).toLocaleString('es-ES', { maximumFractionDigits: d, minimumFractionDigits: d }) + ' %';
+function mmss(s) {
+  if (s == null || isNaN(s)) return '—';
+  const signo = s < 0 ? '−' : '', t = Math.round(Math.abs(s));
+  return `${signo}${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+function fechaCorta(f) {
+  const t = String(f).replace(/-/g, '');
+  return /^\d{8}$/.test(t) ? `${+t.slice(6, 8)}/${+t.slice(4, 6)}` : f;
+}
+const ordenHorizonte = v => parseFloat(v) || 0;
+
+// ------------------------------------------------------------------ tooltip
+const tip = document.getElementById('tooltip');
+function mostrarTip(ev, html) {
+  tip.innerHTML = html; tip.style.left = '0px'; tip.style.top = '0px'; tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+}
+const ocultarTip = () => { tip.style.display = 'none'; };
+addEventListener('scroll', ocultarTip, { passive: true });
+const filaTip = (c, nombre, valor) => `<div><i style="background:${c}"></i>${esc(nombre)}: <b style="display:inline">${valor}</b></div>`;
+
+function svg(tag, attrs = {}, padre) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (padre) padre.appendChild(e);
+  return e;
+}
+function escala(min, max, a, b) { return v => max === min ? (a + b) / 2 : a + (v - min) * (b - a) / (max - min); }
+const PASOS_TIEMPO = [15, 30, 60, 120, 180, 300, 600, 1200, 1800, 3600];   // marcas del eje en minutos redondos
+function marcas(max, n = 4, tiempo = false) {
+  if (!(max > 0)) return [0];
+  const paso0 = max / n, mag = 10 ** Math.floor(Math.log10(paso0));
+  const paso = (tiempo ? PASOS_TIEMPO.find(p => p >= paso0) : null) || [1, 2, 2.5, 5, 10].map(k => k * mag).find(p => p >= paso0);
+  const out = []; for (let v = 0; v <= max + 1e-9; v += paso) out.push(v);
+  if (out[out.length - 1] < max) out.push(out[out.length - 1] + paso);
+  return out;
+}
+
+// ------------------------------------------------------------------ líneas (series en el tiempo)
+// series: [{nombre, color (var), valores: [num|null]}]; etiquetas: [texto eje x]; fmt: valor -> texto
+function graficoLineas(cont, etiquetas, series, { fmt = mmss, alto = 220, objetivo = null, min0 = true, fmtEje = fmt } = {}) {
+  cont.innerHTML = '';
+  const vals = series.flatMap(s => s.valores).filter(v => v != null);
+  if (!etiquetas.length || !vals.length) { cont.innerHTML = '<p class="vacio">Sin datos todavía.</p>'; return; }
+  const ancho = Math.max(280, cont.clientWidth), m = { i: 46, d: 64, a: 10, b: 26 };
+  let max = Math.max(...vals, objetivo ?? -Infinity), min = min0 ? 0 : Math.min(...vals, objetivo ?? Infinity);
+  const ticks = marcas(max - (min0 ? 0 : min), 4, fmtEje === mmss).map(t => t + (min0 ? 0 : min)); max = ticks[ticks.length - 1];
+  const x = escala(0, etiquetas.length - 1, m.i, ancho - m.d), y = escala(min, max, alto - m.b, m.a);
+  const s = svg('svg', { viewBox: `0 0 ${ancho} ${alto}`, height: alto, role: 'img' }, cont);
+  for (const t of ticks) {
+    svg('line', { x1: m.i, x2: ancho - m.d, y1: y(t), y2: y(t), stroke: color(t === min ? '--eje' : '--rejilla'), 'stroke-width': 1 }, s);
+    svg('text', { x: m.i - 6, y: y(t) + 4, 'text-anchor': 'end' }, s).textContent = fmtEje(t);
+  }
+  const cada = Math.max(1, Math.ceil(etiquetas.length / Math.floor((ancho - m.i - m.d) / 44)));
+  etiquetas.forEach((e, i) => {
+    if (i % cada === 0 || i === etiquetas.length - 1)
+      svg('text', { x: x(i), y: alto - 8, 'text-anchor': 'middle' }, s).textContent = e;
+  });
+  if (objetivo != null) {
+    svg('line', { x1: m.i, x2: ancho - m.d, y1: y(objetivo), y2: y(objetivo), stroke: color('--tinta-2'), 'stroke-dasharray': '4 4', 'stroke-width': 1 }, s);
+    svg('text', { x: ancho - m.d + 6, y: y(objetivo) + 4 }, s).textContent = 'objetivo';
+  }
+  const rotulos = [];
+  for (const se of series) {
+    const c = color(se.color);
+    let d = '', abierto = false;
+    se.valores.forEach((v, i) => {
+      if (v == null) { abierto = false; return; }
+      d += `${abierto ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; abierto = true;
+    });
+    svg('path', { d, fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, s);
+    se.valores.forEach((v, i) => {
+      const solo = v != null && se.valores[i - 1] == null && se.valores[i + 1] == null;
+      if (solo || etiquetas.length <= 20 && v != null)
+        svg('circle', { cx: x(i), cy: y(v), r: 4, fill: c, stroke: color('--superficie'), 'stroke-width': 2 }, s);
+    });
+    const ult = se.valores.map((v, i) => [v, i]).filter(([v]) => v != null).pop();
+    if (ult) rotulos.push({ y: y(ult[0]), x: x(ult[1]), texto: se.nombre, c });
+  }
+  // rótulos directos al final de cada serie, sin pisarse
+  rotulos.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < rotulos.length; i++) if (rotulos[i].y - rotulos[i - 1].y < 13) rotulos[i].y = rotulos[i - 1].y + 13;
+  for (const r of rotulos) {
+    const t = svg('text', { x: r.x + 8, y: r.y + 4, class: 'rotulo' }, s); t.textContent = r.texto; t.style.fill = color('--tinta-2');
+  }
+  // capa de interacción: línea vertical + tooltip con todas las series
+  const guia = svg('line', { y1: m.a, y2: alto - m.b, stroke: color('--eje'), 'stroke-width': 1, visibility: 'hidden' }, s);
+  const zona = svg('rect', { x: m.i - 10, y: 0, width: ancho - m.i - m.d + 20, height: alto, fill: 'transparent' }, s);
+  const mover = ev => {
+    const caja = s.getBoundingClientRect(), px = (ev.clientX - caja.left) * ancho / caja.width;
+    const i = Math.max(0, Math.min(etiquetas.length - 1, Math.round((px - m.i) / ((ancho - m.i - m.d) / Math.max(1, etiquetas.length - 1)))));
+    guia.setAttribute('x1', x(i)); guia.setAttribute('x2', x(i)); guia.setAttribute('visibility', 'visible');
+    mostrarTip(ev, `<b>${esc(etiquetas[i])}</b>` + series.map(se => filaTip(color(se.color), se.nombre, fmt(se.valores[i]))).join(''));
+  };
+  zona.addEventListener('pointermove', mover); zona.addEventListener('pointerdown', mover);
+  zona.addEventListener('pointerleave', () => { guia.setAttribute('visibility', 'hidden'); ocultarTip(); });
+}
+
+// ------------------------------------------------------------------ barras horizontales agrupadas
+function graficoBarras(cont, categorias, series, { fmt = mmss, extra = () => '' } = {}) {
+  cont.innerHTML = '';
+  const vals = categorias.flatMap(c => series.map(se => se.valor(c))).filter(v => v != null);
+  if (!vals.length) { cont.innerHTML = '<p class="vacio">Sin datos todavía.</p>'; return; }
+  const ancho = Math.max(280, cont.clientWidth), m = { i: 92, d: 48 }, alto_b = 10, hueco = 2, sep = 14;
+  const grupo = series.length * (alto_b + hueco) - hueco, alto = categorias.length * (grupo + sep) + 22;
+  const ticks = marcas(Math.max(...vals), 4, fmt === mmss), max = ticks[ticks.length - 1];
+  const x = escala(0, max, m.i, ancho - m.d);
+  const s = svg('svg', { viewBox: `0 0 ${ancho} ${alto}`, height: alto, role: 'img' }, cont);
+  for (const t of ticks) {
+    svg('line', { x1: x(t), x2: x(t), y1: 0, y2: alto - 20, stroke: color(t === 0 ? '--eje' : '--rejilla'), 'stroke-width': 1 }, s);
+    svg('text', { x: x(t), y: alto - 6, 'text-anchor': 'middle' }, s).textContent = fmt(t);
+  }
+  categorias.forEach((cat, k) => {
+    const y0 = k * (grupo + sep) + 4;
+    const et = svg('text', { x: m.i - 8, y: y0 + grupo / 2 + 4, 'text-anchor': 'end' }, s); et.textContent = cat.nombre; et.style.fill = color('--tinta-2');
+    series.forEach((se, j) => {
+      const v = se.valor(cat); if (v == null) return;
+      const y = y0 + j * (alto_b + hueco), w = Math.max(6, x(v) - x(0)), c = color(se.color);
+      // barra con el extremo de datos redondeado (4 px) y anclada al eje
+      svg('path', { d: `M${x(0)},${y}h${w - 4}a4,4 0 0 1 4,4v${alto_b - 8}a4,4 0 0 1 -4,4h${-(w - 4)}z`, fill: c }, s);
+      if (j === 0 || series.length === 1) svg('text', { x: x(0) + w + 5, y: y + alto_b - 1 }, s).textContent = fmt(v);
+      const zona = svg('rect', { x: m.i - 4, y: y - 1, width: ancho - m.i, height: alto_b + 2, fill: 'transparent' }, s);
+      const ver = ev => mostrarTip(ev, `<b>${esc(cat.nombre)}</b>` + series.map(o => filaTip(color(o.color), o.nombre, fmt(o.valor(cat)))).join('') + extra(cat));
+      zona.addEventListener('pointermove', ver); zona.addEventListener('pointerdown', ver); zona.addEventListener('pointerleave', ocultarTip);
+    });
+  });
+}
+
+function leyendas() {
+  for (const el of document.querySelectorAll('[data-leyenda]')) {
+    const lista = el.dataset.leyenda === 'dos' ? METODOS.slice(0, 2) : METODOS;
+    el.innerHTML = lista.map(m => `<span><i style="background:${color(m.color)}"></i>${m.nombre}</span>`).join('');
+  }
+}
+
+// ------------------------------------------------------------------ tablas
+function tabla(cont, columnas, filas, { orden = null, alElegir = null, elegida = null } = {}) {
+  let clave = orden?.[0], asc = orden?.[1] ?? true;
+  const pintar = () => {
+    const vistas = clave ? [...filas].sort((a, b) => {
+      const va = columnas.find(c => c.id === clave).ordenar(a), vb = columnas.find(c => c.id === clave).ordenar(b);
+      if (va == null) return 1; if (vb == null) return -1;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * (asc ? 1 : -1);
+    }) : filas;
+    cont.innerHTML = `<table><thead><tr>${columnas.map(c => `<th class="${c.izq ? 'izq' : ''}" ${c.ordenar ? `data-orden="${c.id}"` : ''} scope="col">${esc(c.titulo)}${clave === c.id ? (asc ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
+      <tbody>${vistas.map((f, i) => `<tr data-i="${filas.indexOf(f)}" class="${alElegir ? 'elegible' : ''}" ${elegida && elegida(f) ? 'aria-selected="true"' : ''}>${columnas.map(c => `<td class="${c.izq ? 'izq' : ''}">${c.celda(f)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    cont.querySelectorAll('th[data-orden]').forEach(th => th.addEventListener('click', () => {
+      asc = clave === th.dataset.orden ? !asc : true; clave = th.dataset.orden; pintar();
+    }));
+    if (alElegir) cont.querySelectorAll('tbody tr').forEach(tr => tr.addEventListener('click', () => alElegir(filas[+tr.dataset.i])));
+  };
+  if (!filas.length) { cont.innerHTML = '<p class="vacio">Sin datos todavía.</p>'; return; }
+  pintar();
+}
+const barrita = (v, max, c) => v == null ? '' : `<span class="barrita" style="width:${Math.round(48 * Math.min(1, v / max))}px;background:${color(c)}"></span>`;
+function comparaDbus(gps, dbus) {
+  if (gps == null || dbus == null || !dbus) return '—';
+  const r = 1 - gps / dbus;
+  return `<span class="${r >= 0 ? 'mejor' : 'peor'}">${r >= 0 ? '▼' : '▲'} ${pct(Math.abs(r))}</span>`;
+}
+
+// ------------------------------------------------------------------ panel
+let DATOS = null, lineaElegida = null, desglose = 'horizonte';
+
+function pintarTodo() {
+  const { panel: p, historia, lineas } = DATOS;
+  leyendas();
+  document.querySelectorAll('.ventana').forEach(e => { e.textContent = p.ventana_dias; });
+  const f = p.fechas || [];
+  document.getElementById('cabecera').textContent =
+    `Análisis del ${new Date(p.generado_utc).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })} · ` +
+    `${f.length} días de servicio (${f.length ? fechaCorta(f[0]) + '–' + fechaCorta(f[f.length - 1]) : '—'}) · ` +
+    `${n0(p.volumen?.llegadas_comparadas)} llegadas comparadas`;
+
+  // KPIs
+  const g = p.global || {}, mapa = p.posicion?.mapa, mg = p.margen || {}, letrero = p.pasos?.letrero;
+  const mejora = g.retraso_actual && g.dbus ? 1 - g.retraso_actual.mae_s / g.dbus.mae_s : null;
+  const kpis = [
+    ['Error medio · nosotros', mmss(g.retraso_actual?.mae_s), `Dbus ${mmss(g.dbus?.mae_s)} · horario ${mmss(g.horario?.mae_s)}`],
+    ['Mejora frente a Dbus', mejora == null ? '—' : pct(mejora), 'menos error medio en cada llegada'],
+    ['Aciertos a ≤ 2 min', pct(g.retraso_actual?.dentro_2min), `Dbus ${pct(g.dbus?.dentro_2min)}`],
+    ['Posición en el mapa', mapa ? `${mapa.error_mediano_m} m` : '—', mapa ? `error mediano · 9 de cada 10 a ≤ ${mapa.error_p90_m} m` : ''],
+    ['Margen de confianza', pct(mg.cobertura), `<span class="estado ${mg.cobertura == null ? '' : Math.abs(mg.cobertura - .8) <= .05 ? 'bien' : 'mal'}">${mg.cobertura == null ? '' : Math.abs(mg.cobertura - .8) <= .05 ? '✓ en objetivo (80 %)' : '⚠ fuera de objetivo (80 %)'}</span>`],
+    ['Letrero antes de tiempo', letrero ? pct(letrero.antes_30s, 1) : '—', letrero ? `<span class="estado ${letrero.antes_30s ? 'mal' : 'bien'}">${letrero.antes_30s ? '⚠ debe ser 0' : '✓ nunca'}</span> · ${n0(letrero.n)} pasos` : 'sin medir'],
+  ];
+  document.getElementById('kpis').innerHTML = kpis.map(([t, v, s]) => `<div class="kpi"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+
+  // por día de servicio
+  // Solo días con servicio suficiente: el día en curso a las 04:30 tiene un puñado de llegadas nocturnas
+  const porFecha = p.desgloses?.fecha || {}, nDia = d => porFecha[d].retraso_actual?.n || 0;
+  const todas = Object.keys(porFecha).sort(), mediana = [...todas.map(nDia)].sort((a, b) => a - b)[todas.length >> 1] || 0;
+  const fechas = todas.filter(d => nDia(d) >= mediana / 5);
+  graficoLineas(document.getElementById('g-dias'), fechas.map(fechaCorta),
+    METODOS.map(m => ({ nombre: m.nombre, color: m.color, valores: fechas.map(d => porFecha[d][m.id]?.mae_s ?? null) })));
+
+  // evolución noche a noche (una fila por día: la última de ese día)
+  const hist = Object.values(Object.fromEntries((historia || []).map(h => [h.fecha, h])));
+  graficoLineas(document.getElementById('g-historia'), hist.map(h => fechaCorta(h.fecha)),
+    METODOS.map(m => ({ nombre: m.nombre, color: m.color, valores: hist.map(h => h[m.hist] ?? null) })));
+  graficoLineas(document.getElementById('g-posicion'), hist.map(h => fechaCorta(h.fecha)),
+    [{ nombre: 'Mapa', color: '--s-gps', valores: hist.map(h => h.posicion?.continuo_sin_retroceso?.error_mediano_m ?? null) }],
+    { fmt: v => v == null ? '—' : `${Math.round(v)} m`, alto: 180 });
+  graficoLineas(document.getElementById('g-margen'), hist.map(h => fechaCorta(h.fecha)),
+    [{ nombre: 'Cobertura', color: '--s-gps', valores: hist.map(h => h.margen_cobertura ?? null) }],
+    { fmt: v => pct(v, 1), fmtEje: v => pct(v), alto: 180, objetivo: .8, min0: false });
+
+  pintarDesglose();
+  pintarLineas();
+  pintarParadas();
+  pintarTablas();
+}
+
+function pintarDesglose() {
+  const p = DATOS.panel, botones = document.getElementById('p-desglose');
+  botones.innerHTML = DESGLOSES.map(([id, nombre]) => `<button type="button" data-d="${id}" aria-pressed="${id === desglose}">${nombre}</button>`).join('');
+  botones.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { desglose = b.dataset.d; pintarDesglose(); }));
+  const datos = p.desgloses?.[desglose] || {};
+  let claves = Object.keys(datos);
+  if (desglose === 'horizonte') claves.sort((a, b) => ordenHorizonte(a) - ordenHorizonte(b));
+  else if (desglose === 'dia') claves.sort((a, b) => 'LSD'.indexOf(a) - 'LSD'.indexOf(b));
+  else claves.sort();
+  const nombre = k => desglose === 'dia' ? (DIAS[k] || k) : desglose === 'horizonte' ? `a ${k}` : desglose === 'franja' ? `${k} h` : k;
+  graficoBarras(document.getElementById('g-desglose'), claves.map(k => ({ k, nombre: nombre(k) })),
+    METODOS.map(m => ({ nombre: m.nombre, color: m.color, valor: c => datos[c.k]?.[m.id]?.mae_s ?? null })),
+    { extra: c => `<div style="margin-top:4px;color:var(--tinta-2)">${n0(datos[c.k]?.retraso_actual?.n)} llegadas · ≤ 2 min ${pct(datos[c.k]?.retraso_actual?.dentro_2min)}</div>` });
+}
+
+function pintarLineas() {
+  const filas = Object.entries(DATOS.panel.lineas || {}).map(([linea, x]) => ({ linea, ...x }));
+  const max = Math.max(1, ...filas.flatMap(f => [f.gps_mae_s, f.dbus_mae_s].filter(v => v != null)));
+  const num = l => { const n = parseFloat(l); return isNaN(n) ? 1e6 + l.charCodeAt(0) : n; };
+  tabla(document.getElementById('t-lineas'), [
+    { id: 'linea', titulo: 'Línea', izq: true, celda: f => `<b>${esc(f.linea)}</b>`, ordenar: f => num(f.linea) },
+    { id: 'gps', titulo: 'Nosotros', celda: f => mmss(f.gps_mae_s) + barrita(f.gps_mae_s, max, '--s-gps'), ordenar: f => f.gps_mae_s },
+    { id: 'dbus', titulo: 'Dbus', celda: f => mmss(f.dbus_mae_s) + barrita(f.dbus_mae_s, max, '--s-dbus'), ordenar: f => f.dbus_mae_s },
+    { id: 'horario', titulo: 'Horario', celda: f => mmss(f.horario_mae_s), ordenar: f => f.horario_mae_s },
+    { id: 'mejora', titulo: 'vs Dbus', celda: f => comparaDbus(f.gps_mae_s, f.dbus_mae_s), ordenar: f => f.dbus_mae_s ? f.gps_mae_s / f.dbus_mae_s : null },
+    { id: 'dos', titulo: '≤ 2 min', celda: f => pct(f.gps_2min), ordenar: f => f.gps_2min },
+    { id: 'pos', titulo: 'Posición', celda: f => f.pos_mediana_m == null ? '—' : `${f.pos_mediana_m} m`, ordenar: f => f.pos_mediana_m },
+    { id: 'n', titulo: 'Llegadas', celda: f => n0(f.n), ordenar: f => f.n },
+  ], filas, { orden: ['linea', true], elegida: f => f.linea === lineaElegida, alElegir: f => {
+    lineaElegida = f.linea;
+    document.querySelectorAll('#t-lineas tbody tr').forEach(tr => tr.setAttribute('aria-selected', String(filas[+tr.dataset.i].linea === lineaElegida)));
+    pintarDetalle(true);
+  } });
+}
+
+function columnasParada(conLinea) {
+  return [
+    ...(conLinea ? [{ id: 'l', titulo: 'Línea', izq: true, celda: f => esc(f.linea) }] : []),
+    { id: 'p', titulo: 'Parada', izq: true, celda: f => esc(f.nombre) },
+    { id: 'g', titulo: 'Nosotros', celda: f => mmss(f.gps_mae_s) },
+    { id: 'd', titulo: 'Dbus', celda: f => mmss(f.dbus_mae_s) },
+    { id: 's', titulo: 'Sesgo', celda: f => f.gps_sesgo_s == null ? '—' : (f.gps_sesgo_s > 0 ? 'tarde ' : f.gps_sesgo_s < 0 ? 'pronto ' : '') + mmss(Math.abs(f.gps_sesgo_s)) },
+    { id: 'n', titulo: 'n', celda: f => n0(f.n) },
+  ];
+}
+
+function pintarDetalle(desplazar = false) {
+  const caja = document.getElementById('detalle-linea');
+  if (!lineaElegida) { caja.hidden = true; return; }
+  caja.hidden = false;
+  document.getElementById('detalle-titulo').textContent = `Línea ${lineaElegida}`;
+  const serie = (DATOS.lineas || []).filter(d => d.lineas?.[lineaElegida]);
+  graficoLineas(document.getElementById('g-linea'), serie.map(d => fechaCorta(d.fecha)), [
+    { nombre: 'Nosotros', color: '--s-gps', valores: serie.map(d => d.lineas[lineaElegida].gps_mae_s ?? null) },
+    { nombre: 'Dbus', color: '--s-dbus', valores: serie.map(d => d.lineas[lineaElegida].dbus_mae_s ?? null) },
+  ], { alto: 180 });
+  const paradas = (DATOS.panel.paradas || []).filter(p => p.linea === lineaElegida);
+  tabla(document.getElementById('t-linea-peores'), columnasParada(false), paradas.slice(0, 8));
+  tabla(document.getElementById('t-linea-mejores'), columnasParada(false), paradas.slice(-8).reverse());
+  if (desplazar) caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function pintarParadas() {
+  const paradas = DATOS.panel.paradas || [];
+  tabla(document.getElementById('t-peores'), columnasParada(true), paradas.slice(0, 12));
+  tabla(document.getElementById('t-mejores'), columnasParada(true), paradas.slice(-12).reverse());
+}
+
+function pintarTablas() {
+  const p = DATOS.panel;
+  tabla(document.getElementById('t-pasos'), [
+    { id: 'c', titulo: 'Criterio', izq: true, celda: f => esc(CRITERIOS[f.c] || f.c) },
+    { id: 'a', titulo: '≥ 30 s antes', celda: f => `<span class="${f.c === 'letrero' ? (f.antes_30s ? 'peor' : 'mejor') : ''}">${pct(f.antes_30s, 1)}</span>` },
+    { id: 'b', titulo: '≥ 2 min antes', celda: f => pct(f.antes_2min, 1) },
+    { id: 'm', titulo: 'Mediana', celda: f => (f.mediana_s > 0 ? 'tarde ' : f.mediana_s < 0 ? 'pronto ' : '') + mmss(Math.abs(f.mediana_s)) },
+    { id: 'n', titulo: 'Pasos', celda: f => n0(f.n) },
+  ], Object.entries(p.pasos || {}).map(([c, x]) => ({ c, ...x })));
+  const v = p.volumen || {};
+  tabla(document.getElementById('t-volumen'), [
+    { id: 'q', titulo: 'Qué', izq: true, celda: f => f[0] }, { id: 'v', titulo: 'Cuántos', celda: f => f[1] },
+  ], [['Días de servicio', n0(v.dias_servicio)], ['Llegadas comparadas', n0(v.llegadas_comparadas)],
+      ['Posiciones evaluadas', n0(v.posiciones_evaluadas)], ['Pasos por parada medidos', n0(v.pasos_medidos)],
+      ['Líneas', n0(Object.keys(p.lineas || {}).length)], ['Paradas con datos suficientes', n0((p.paradas || []).length)]]);
+  const tramos = Object.entries(p.margen?.por_tramo || {});
+  tabla(document.getElementById('t-margen'), [
+    { id: 't', titulo: 'Antelación', izq: true, celda: f => `a ${esc(f[0])}` },
+    { id: 'c', titulo: 'Dentro del margen', celda: f => pct(f[1]) },
+  ], tramos);
+  tabla(document.getElementById('t-posicion'), [
+    { id: 'e', titulo: 'Estrategia', izq: true, celda: f => esc(ESTRATEGIAS[f[0]] || f[0]) },
+    { id: 'm', titulo: 'Mediana', celda: f => `${f[1].error_mediano_m} m` },
+    { id: 'p', titulo: '9 de cada 10', celda: f => `≤ ${f[1].error_p90_m} m` },
+    { id: 'r', titulo: 'Retrocesos', celda: f => f[1].retrocesos == null ? '—' : pct(f[1].retrocesos, 1) },
+  ], Object.entries(p.posicion?.estrategias || {}).sort((a, b) => a[1].error_mediano_m - b[1].error_mediano_m));
+}
+
+async function cargar() {
+  try {
+    const r = await fetch('/api/analitica', { cache: 'no-store' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    DATOS = j;
+    pintarTodo();
+  } catch (e) {
+    document.getElementById('cabecera').innerHTML = `<span class="error">No se ha podido cargar el panel: ${esc(e.message)}</span>`;
+  }
+}
+let ancho = innerWidth;
+addEventListener('resize', () => { if (DATOS && Math.abs(innerWidth - ancho) > 20) { ancho = innerWidth; pintarTodo(); if (lineaElegida) pintarDetalle(); } });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => DATOS && pintarTodo());
+cargar();
+</script>
+</body>
+</html>

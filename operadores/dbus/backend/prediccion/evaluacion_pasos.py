@@ -1,4 +1,4 @@
-"""¿Cuándo dice cada criterio que un bus «ha pasado» por una parada, y cuántas veces se adelanta? (8/12/2026)
+"""¿Cuándo dice cada criterio que un bus «ha pasado» por una parada, y cuántas veces se adelanta? (7/12/2026)
 
 Para cada paso real de un bus de Dbus por una parada (interpolado entre el GPS anterior y el posterior), el momento
 en que cada criterio lo daría por pasado, con solo lo recibido hasta entonces:

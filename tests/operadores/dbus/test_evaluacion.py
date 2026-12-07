@@ -101,6 +101,15 @@ class TestEvaluar(unittest.TestCase):
         self.assertIn('Resultado global', ev.construir_informe(res, {
             'desde': '', 'hasta': '', 'fechas': [FECHA], 'lineas': 'todas', 'viajes_con_pasos': 1}))
 
+    def test_error_por_parada_de_cada_linea(self):
+        # Panel de métricas: cada parada de la línea, solo con previsiones hechas a ≤ 10 min
+        g = Gtfs()
+        res = self.evaluar(puntos_viaje(g._rec, 180), retraso_dbus=0)
+        self.assertEqual(res.valores('parada'), ['99|P1', '99|P2'])     # la parada final no se evalúa
+        cercanas = sum(1 for (d, _v, m), e in res.grupos.items() for _ in e if d == 'parada' and m == 'retraso_actual')
+        self.assertEqual(cercanas, res.metricas('total', '', 'retraso_actual')['n'], 'el viaje dura 5 min: todas')
+        self.assertIn('parada', {f['dimension'] for f in ev.filas_resumen(res)})
+
     def test_regla_de_cabecera(self):
         # Llega a cabecera 4 min antes y sale en hora: no debe parecer adelantado.
         g = Gtfs()

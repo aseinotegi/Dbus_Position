@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+from array import array
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -42,6 +43,7 @@ from plataforma.comun.config import DATOS, INFORMES
 ESTRATEGIAS = ('quieto', 'continuo_recepcion', 'continuo_gps', 'continuo_sin_retroceso', 'paso_intermedio',
                'por_paradas', 'paradas_sin_retroceso')
 SIN_RETROCESO = {'continuo_sin_retroceso', 'paradas_sin_retroceso'}
+ESTRATEGIA_MAPA = 'continuo_sin_retroceso'      # la que usa el mapa
 NOMBRES = {'quieto': 'Quieto en el último GPS', 'continuo_recepcion': 'Continuo desde la recepción',
            'continuo_gps': 'Continuo desde la hora GPS',
            'continuo_sin_retroceso': 'Continuo desde la hora GPS, sin retroceder (mapa)',
@@ -94,9 +96,10 @@ class Acumulador:
         self.errores = defaultdict(list)          # estrategia -> [error_m]
         self.por_espera = defaultdict(list)       # (estrategia, tramo de espera) -> [error_m]
         self.saltos = defaultdict(list)           # estrategia -> [salto_m al llegar el GPS siguiente]
+        self.por_linea = defaultdict(lambda: array('f'))   # línea -> [error_m] de la estrategia del mapa (panel)
 
 
-def evaluar_viaje(acc, pred, shape, rec, horario, situados):
+def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
     puntos = [(t, m, p[4] if len(p) > 4 and p[4] else t) for t, m, p in situados]
     tiempos = [t for t, _m, _r in puntos]
     anterior = None                     # {estrategia: función de dibujo} del intervalo anterior (mismo viaje)
@@ -156,6 +159,8 @@ def evaluar_viaje(acc, pred, shape, rec, horario, situados):
                     err = abs(dibujo[e](tau) - real)
                     acc.errores[e].append(err)
                     acc.por_espera[(e, cubo)].append(err)
+                    if linea and e == ESTRATEGIA_MAPA:
+                        acc.por_linea[linea].append(err)
             tau += timedelta(seconds=PASO_S)
         anterior = dibujo
 
@@ -199,6 +204,7 @@ def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
     mostrar(f'{len(pasos)} viajes. Modelos por día (validación cruzada)…')
     modelos = {f: Predictor(gtfs, m) for f, m in ev.modelos_validacion_cruzada(gtfs, viajes, pasos).items()}
     acc = Acumulador()
+    nombre_linea = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
     for clave in pasos:
         v = viajes[clave]
         info = gtfs.viaje(v['trip'])
@@ -207,7 +213,8 @@ def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
         if len(situados) < 2:
             continue
         horario = ev.horario_del_viaje(gtfs, v['trip'], v['fecha'], rec)
-        evaluar_viaje(acc, modelos[v['fecha']], info['shape'], rec, horario, situados)
+        evaluar_viaje(acc, modelos[v['fecha']], info['shape'], rec, horario, situados,
+                      linea=nombre_linea.get(info['ruta'], info['ruta']))
     texto = informe(acc, {'desde': ev.local(desde).strftime('%d/%m'), 'hasta': ev.local(hasta).strftime('%d/%m %H:%M'),
                           'viajes': len(pasos)})
     carpeta = salida / f"evaluacion-posicion-{ev.local(hasta):%Y%m%d-%H%M}"
@@ -219,7 +226,9 @@ def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
         if err:
             metricas[e] = {'error_mediano_m': round(q(err, .5)), 'error_p90_m': round(q(err, .9)),
                            'retrocesos': round(sum(x < -RETROCESO_M for x in sal) / len(sal), 3) if sal else None}
-    return {'carpeta': str(carpeta), 'texto': texto, 'estrategias': metricas}
+    por_linea = {l: {'n': len(err), 'error_mediano_m': round(q(err, .5)), 'error_p90_m': round(q(err, .9))}
+                 for l, err in acc.por_linea.items() if len(err) >= 100}
+    return {'carpeta': str(carpeta), 'texto': texto, 'estrategias': metricas, 'por_linea': por_linea}
 
 
 def main():

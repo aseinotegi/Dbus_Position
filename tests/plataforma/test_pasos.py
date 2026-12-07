@@ -1,4 +1,4 @@
-"""Letreros: nunca «ha pasado» sin un GPS que lo confirme (``planificador.pasos``), 8/12/2026.
+"""Letreros: nunca «ha pasado» sin un GPS que lo confirme (``planificador.pasos``), 7/12/2026.
 
 Regresión: con la hora prevista + 60 s el letrero daba el bus por pasado antes de tiempo el 7,9 % de las veces
 (312.986 pasos de Dbus, 29/11–7/12); esperando a un GPS más allá de la parada, ninguna."""

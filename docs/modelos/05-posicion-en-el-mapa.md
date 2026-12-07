@@ -78,7 +78,7 @@ tramos (0,04). Conclusión: el modelo por tramo, tipo de día y hora ya recoge l
 (horario + retraso del último GPS) + 60 s ya pasó empeoraba la posición (135 → 149 m de mediana; ≤ 100 m, 41 → 37 %).
 La hora prevista se adelanta cuando el bus va perdiendo tiempo; el avance por tramos acierta más.
 
-**¿Cuándo ha pasado un bus? (8/12/2026, `evaluar-pasos`)**: con certeza, solo cuando llega un GPS más allá de la
+**¿Cuándo ha pasado un bus? (7/12/2026, `evaluar-pasos`)**: con certeza, solo cuando llega un GPS más allá de la
 parada (2–4 min después del paso real). Sobre 312.986 pasos, dar el bus por pasado con su hora prevista + 60 s se
 adelantaba el 7,9 % de las veces; con la de Dbus, el 32,9 %; con el GPS, nunca. Desde la v0.59.0 el letrero dice
 «Pasando» hasta esa confirmación, y el análisis diario lo vigila.
