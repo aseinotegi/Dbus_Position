@@ -106,6 +106,22 @@ class TestPagina(unittest.TestCase):
         self.assertIn("const total = Math.max(1, elec + mec + huecos);", js)
         self.assertIn('var(--bici-elec) 0 var(--pe), var(--bici-mec) var(--pe) var(--pm), var(--bici-hueco) var(--pm) 100%', css)
 
+    def test_marca_gipuzkoa_mugituz(self):
+        # 7/12/2026: logo propio. El completo en la cabecera; el símbolo, en el icono de la app y la pestaña
+        import json
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
+        self.assertIn('src="marca/logo-completo.png" alt="Gipuzkoa mugituz"', cabecera)
+        manifiesto = json.loads((FRONTAL / 'manifest.webmanifest').read_text(encoding='utf-8'))
+        rutas = [i['src'] for i in manifiesto['icons']] + ['marca/icono-32.png', 'marca/apple-touch-icon.png',
+                                                           'marca/logo-completo.png', 'marca/simbolo.png']
+        for ruta in rutas:
+            self.assertTrue((FRONTAL / ruta).is_file(), ruta)
+        self.assertIn('maskable', {i['purpose'] for i in manifiesto['icons']})
+        verde = manifiesto['theme_color']
+        self.assertIn(f'--primario: {verde};', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), 'el mismo verde')
+        self.assertIn(f'<meta name="theme-color" content="{verde}">', html)
+
 
 if __name__ == '__main__':
     unittest.main()

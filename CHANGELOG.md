@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.49.0] · 7/12/2026 · Gipuzkoa mugituz
+- **Marca propia**: el logo «gipuzkoa mugituz» en la cabecera (móvil y web) y su símbolo («g») como icono de la app
+  instalable, de la pestaña del navegador y de la pantalla de inicio del móvil (con versión adaptable de Android).
+- **Un solo verde** (#02342E, el del logo) para la marca y los acentos de la app: pestaña activa, botones,
+  selecciones y la barra del navegador. Los colores de cada operador no cambian.
+- Estaciones de bici: completas desde el zoom 16; de 14 a 15, un punto pequeño con la barra del reparto (con todos
+  los transportes se amontonaban con las paradas).
+
 ## [0.48.0] · 7/12/2026 · Estaciones: coger y dejar de un vistazo
 - Cada estación de dBizi muestra tres números: **eléctricas** (verde, rayo), **mecánicas** (azul, bici) y **anclajes
   libres** (P, para dejar la bici). Debajo, una barra con la estación entera: verde, azul y gris para los huecos.
