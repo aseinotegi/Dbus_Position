@@ -541,7 +541,7 @@ small.dbus { color: #7a8591; }
   font-size: 1.35rem; color: var(--tinta); }
 .control svg { width: 22px; height: 22px; fill: var(--tinta); stroke: var(--tinta); }
 .control:active { background: var(--primario-suave); }
-.control:focus-visible, .pestana-app:focus-visible, .vl-linea:focus-visible, .vl-op:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.control:focus-visible, .pestana-app:focus-visible, .vl-linea:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 
 /* hojas y tarjetas */
 .hoja-buses, .hoja-parada { border-radius: 22px 22px 0 0; box-shadow: var(--sombra-fuerte); }
@@ -563,12 +563,6 @@ small.dbus { color: #7a8591; }
 /* vista Líneas */
 .vista-lineas { position: absolute; inset: 0; z-index: 1001; display: flex; flex-direction: column; background: var(--fondo); }
 .vl-cabeza { padding: 12px 14px 8px; background: #fff; box-shadow: 0 1px 0 var(--linea-sep); }
-.vl-operadores { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 10px; }
-.vl-operadores::-webkit-scrollbar { display: none; }
-.vl-op { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 6px; border-radius: 999px;
-  border: 1px solid var(--linea-sep); background: #fff; font-weight: 650; cursor: pointer; }
-.vl-op[aria-selected="true"] { background: var(--primario); border-color: var(--primario); color: #fff; }
-.vl-op .muestra .ip { width: 24px; height: 24px; box-shadow: none; border-width: 2px; }
 .vl-buscar input { width: 100%; height: 44px; border-radius: 12px; border: 0; background: var(--fondo); padding: 0 14px;
   font: inherit; font-size: 1rem; }
 .vl-buscar input:focus-visible { outline: 2px solid var(--primario); }
@@ -999,3 +993,15 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .bici-punto svg { width: 15px; height: 15px; margin-bottom: 3px; }
 .bici-punto .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
   background: linear-gradient(90deg, var(--bici-elec) 0 var(--pe), var(--bici-mec) var(--pe) var(--pm), var(--bici-hueco) var(--pm) 100%); }
+
+/* Líneas: estaciones de dBizi con lo básico */
+.bici-mini { display: inline-flex; flex: none; height: 26px; border-radius: 8px; overflow: hidden; font-weight: 800; font-size: .8rem;
+  box-shadow: 0 0 0 1px var(--linea-sep); }
+.bici-mini .seg { display: inline-flex; align-items: center; gap: 2px; padding: 0 5px; color: #fff; font-variant-numeric: tabular-nums; }
+.bici-mini .seg.e { background: var(--bici-elec); }
+.bici-mini .seg.m { background: var(--bici-mec); }
+.bici-mini .seg.h { background: #fff; color: #333a42; }
+.bici-mini .seg svg { width: 12px; height: 12px; }
+.bici-mini .rayo { fill: #fff; }
+.bici-mini .seg.m .glifo-bici { stroke: #fff; }
+.bici-mini .seg.h i { font-style: normal; font-size: .68rem; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 3px; line-height: 1; }

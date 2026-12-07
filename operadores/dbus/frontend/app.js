@@ -347,6 +347,7 @@ function cambiarOperadores(nuevos) {
   pintar();
   pintarTrenes();
   pintarBici();
+  if (document.body.dataset.vista === 'lineas' && !vl.detalle) cargarLineas();      // Líneas obedece al selector
   if (document.body.dataset.vista === 'cerca' && estado.yo) cargarCercanas(false);   // la lista respeta los operadores
 }
 
@@ -1317,7 +1318,7 @@ document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventList
 /* ------------------------------------------------------------------ pestañas: Mapa · Líneas · Cerca */
 const ESTRELLA_LLENA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
 const vl = {
-  grupo: null, lista: [], detalle: null, sentido: 0, filtro: '',
+  listas: {}, detalle: null, sentido: 0, filtro: '',           // listas: {grupo: [líneas]}, de los transportes activos
   favoritas: (() => { try { return JSON.parse(localStorage.getItem('plataforma.favoritas')) || []; } catch { return []; } })(),
 };
 // El recorrido elegido va por encima de los marcadores: si no, los grupos del resto de operadores lo tapan
@@ -1337,8 +1338,7 @@ function abrirVista(v) {
   else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
   else if (v === 'lineas') {
     alternarHoja(false);
-    if (!vl.grupo) cargarLineas(GRUPOS_LINEAS.includes(localStorage.getItem('plataforma.lineas.grupo')) ? localStorage.getItem('plataforma.lineas.grupo')
-      : [...(estado.visibles || ['dbus'])].find((g) => GRUPOS_LINEAS.includes(g)) || 'dbus');
+    if (!vl.detalle) cargarLineas();
   }
 }
 document.querySelectorAll('.pestana-app').forEach((b) => b.addEventListener('click', () => abrirVista(b.dataset.vista)));
@@ -1826,27 +1826,28 @@ async function verFavoritaEnMapa(f, destino) {
   } catch { /* sin conexión: no se dibuja */ }
 }
 
-async function cargarLineas(grupo) {
-  vl.grupo = grupo; vl.detalle = null; vl.filtro = '';
-  localStorage.setItem('plataforma.lineas.grupo', grupo);
+// Un solo selector (el de arriba): Líneas enseña, por secciones, los transportes que tengas activos. Antes tenía sus
+// propias pestañas de operador y no obedecía al de arriba (con solo Euskotren activo seguía en Dbus).
+const gruposEnLineas = () => GRUPOS_LINEAS.filter(verGrupo);
+async function cargarLineas() {
+  vl.detalle = null;
   pintarCabezaLineas();
-  $('#vl-cuerpo').innerHTML = '<p class="vl-nota">Cargando líneas…</p>';
-  try {
-    const r = await fetch(`/api/plan/lineas?grupo=${encodeURIComponent(grupo)}`);
-    if (!r.ok) throw new Error(r.status);
-    vl.lista = (await r.json()).lineas;
-  } catch { vl.lista = []; $('#vl-cuerpo').innerHTML = '<p class="vl-nota">No se pudieron cargar las líneas.</p>'; return; }
-  pintarListaLineas();
+  const faltan = gruposEnLineas().filter((g) => !vl.listas[g]);
+  if (faltan.length) $('#vl-cuerpo').innerHTML = '<p class="vl-nota">Cargando líneas…</p>';
+  await Promise.all(faltan.map(async (g) => {
+    try {
+      const r = await fetch(`/api/plan/lineas?grupo=${encodeURIComponent(g)}`);
+      if (r.ok) vl.listas[g] = (await r.json()).lineas;
+    } catch { /* esa sección sale vacía */ }
+  }));
+  if (verGrupo('bici') && !bici.estaciones.length) await cargarEstacionesBici();
+  if (document.body.dataset.vista === 'lineas' && !vl.detalle) pintarListaLineas();
 }
 
 function pintarCabezaLineas() {
-  $('#vl-cabeza').innerHTML = `<div class="vl-operadores" role="tablist" aria-label="Operador">${GRUPOS_LINEAS.map((g) => [g, GRUPOS[g]]).map(([g, info]) =>
-    `<button role="tab" class="vl-op" data-grupo="${g}" aria-selected="${g === vl.grupo}">
-       <span class="muestra icono-parada g-${g}"><span class="ip"></span></span>${esc(info.nombre)}</button>`).join('')}</div>
-    <label class="vl-buscar"><span class="sr">Buscar línea</span>
+  $('#vl-cabeza').innerHTML = `<label class="vl-buscar"><span class="sr">Buscar línea</span>
       <input id="vl-buscador" type="search" placeholder="Busca una línea o un destino" autocomplete="off" value="${esc(vl.filtro)}"></label>`;
-  $('#vl-cabeza').querySelectorAll('.vl-op').forEach((b) => b.addEventListener('click', () => cargarLineas(b.dataset.grupo)));
-  // Se puede buscar otra línea con una abierta: la búsqueda cierra la ficha y busca en todos los operadores
+  // Se puede buscar otra línea con una abierta: la búsqueda cierra la ficha
   $('#vl-buscador').addEventListener('input', (e) => { vl.filtro = e.target.value; vl.detalle = null; pintarListaLineas(); });
 }
 
@@ -1860,28 +1861,43 @@ function filaLinea(l) {
       <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
 }
 
-async function todasLasLineas() {
-  if (!vl.todas) {
-    try { const r = await fetch('/api/plan/lineas'); vl.todas = r.ok ? (await r.json()).lineas : null; } catch { vl.todas = null; }
-  }
-  return vl.todas;
+// Bici en Líneas: sus estaciones con lo básico (eléctricas, mecánicas y anclajes libres), las más cercanas primero
+function htmlEstacionesBici(q) {
+  const yo = estado.yo ? L.latLng(estado.yo.lat, estado.yo.lon) : null;
+  const lista = bici.estaciones.filter((s) => !q || s.nombre.toLowerCase().includes(q) || (s.direccion || '').toLowerCase().includes(q))
+    .map((s) => ({ s, d: yo ? yo.distanceTo([s.lat, s.lon]) : null }))
+    .sort((a, b) => (a.d ?? 0) - (b.d ?? 0) || a.s.nombre.localeCompare(b.s.nombre));
+  if (!lista.length) return '';
+  return `<h2 class="vl-titulo">dBizi · ${lista.length} ${lista.length === 1 ? 'estación' : 'estaciones'}</h2><ul class="vl-lista">${lista.map(({ s, d }) => `<li>
+      <button class="vl-linea vl-bici" data-bici="${esc(s.id)}">
+        <span class="bici-mini"><span class="seg e">${RAYO}<b>${s.electricas ?? 0}</b></span><span class="seg m">${GLIFO.bici}<b>${s.mecanicas ?? s.bicis}</b></span><span class="seg h"><i>P</i><b>${s.huecos}</b></span></span>
+        <span class="vl-texto"><b>${esc(s.nombre)}</b>${d != null ? `<small>${textoDistancia(Math.round(d))}</small>` : ''}</span>
+        <span class="vl-flecha" aria-hidden="true">›</span></button></li>`).join('')}</ul>`;
 }
 
 function pintarListaLineas() {
   const q = vl.filtro.trim().toLowerCase();
   const coincide = (l) => !q || l.linea.toLowerCase().startsWith(q) || (l.nombre || '').toLowerCase().includes(q)
     || (l.destinos || []).some((d) => d.toLowerCase().includes(q));
-  if (q && !vl.todas) { todasLasLineas().then(() => { if (vl.filtro.trim().toLowerCase() === q && !vl.detalle) pintarListaLineas(); }); }
-  const favs = vl.favoritas.filter(coincide);
-  // Al buscar, en todos los operadores (la E1 aparece aunque estés en Dbus); sin búsqueda, las del operador elegido
   const peso = (l) => (l.linea.toLowerCase() === q ? 0 : l.linea.toLowerCase().startsWith(q) ? 1 : 2);
-  const lista = (q && vl.todas ? vl.todas : vl.lista).filter(coincide).sort((a, b) => (q ? peso(a) - peso(b) : 0));
-  const conDD = !q && GRUPOS_DD.has(vl.grupo);
+  const grupos = gruposEnLineas();
+  const conDD = !q && grupos.some((g) => GRUPOS_DD.has(g));
+  // Una sección por transporte activo; al buscar, los resultados de todos ellos juntos
+  const secciones = q
+    ? (() => { const r = grupos.flatMap((g) => vl.listas[g] || []).filter(coincide).sort((a, b) => peso(a) - peso(b));
+      return r.length ? `<h2 class="vl-titulo">Resultados · ${r.length}</h2><ul class="vl-lista">${r.map(filaLinea).join('')}</ul>` : ''; })()
+    : grupos.map((g) => { const l = vl.listas[g] || [];
+      return `<h2 class="vl-titulo">${esc(GRUPOS[g].nombre)} · ${l.length} ${l.length === 1 ? 'línea' : 'líneas'}</h2>`
+        + (l.length ? `<ul class="vl-lista">${l.map(filaLinea).join('')}</ul>` : '<p class="vl-nota">No se pudieron cargar.</p>'); }).join('');
+  const biciHtml = verGrupo('bici') ? htmlEstacionesBici(q) : '';
+  const favs = vl.favoritas.filter(coincide);
   $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-tus" aria-label="Tus líneas"></section>` : '') + (!q ? htmlADonde() : '') + (conDD ? htmlDD() : '')
     + (q && favs.length ? `<h2 class="vl-titulo">Tus líneas</h2><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
-    + `<h2 class="vl-titulo">${q && vl.todas ? 'Resultados' : esc(GRUPOS[vl.grupo]?.nombre || '')} · ${lista.length} ${lista.length === 1 ? 'línea' : 'líneas'}</h2>`
-    + (lista.length ? `<ul class="vl-lista">${lista.map(filaLinea).join('')}</ul>` : '<p class="vl-nota">Ninguna línea coincide.</p>');
-  $('#vl-cuerpo').querySelectorAll('.vl-linea').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
+    + secciones + biciHtml
+    + (q && !secciones && !biciHtml ? '<p class="vl-nota">Nada coincide.</p>' : '')
+    + (!grupos.length && !verGrupo('bici') ? '<p class="vl-nota">Elige arriba qué transportes ver.</p>' : '');
+  $('#vl-cuerpo').querySelectorAll('.vl-linea[data-linea]').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
+  $('#vl-cuerpo').querySelectorAll('.vl-bici').forEach((b) => b.addEventListener('click', () => { abrirVista('mapa'); abrirEstacionBici(b.dataset.bici); }));
   if (!q) pintarTusLineas();
   if (conDD) iniciarDD();
   if (!q) iniciarADonde();
@@ -1918,17 +1934,16 @@ function iniciarADonde() {
 // salen los próximos trenes directos con su línea, salida y llegada.
 const GRUPOS_DD = new Set(['euskotren', 'renfe', 'lurraldebus']);
 vl.estaciones = {};
-const ddGuardado = (g) => leerLS(`plataforma.dd.${g}`, {});
 
+const gruposDD = () => [...GRUPOS_DD].filter(verGrupo);
 function htmlDD() {
-  const g = vl.grupo, d = ddGuardado(g);
-  const que = g === 'lurraldebus' ? 'pueblo o parada' : 'estación';
+  const d = leerLS('plataforma.dd', {});
   return `<section class="dd" aria-label="De dónde a dónde">
       <h2 class="vl-titulo">¿De dónde a dónde?</h2>
       <div class="dd-caja">
-        <label class="dd-campo"><span>De</span><input id="dd-desde" list="dd-lista" autocomplete="off" placeholder="${que} de origen" value="${esc(d.desde || '')}"></label>
+        <label class="dd-campo"><span>De</span><input id="dd-desde" list="dd-lista" autocomplete="off" placeholder="Estación o pueblo de origen" value="${esc(d.desde || '')}"></label>
         <button class="dd-cambiar" id="dd-cambiar" aria-label="Intercambiar origen y destino" title="Intercambiar">⇅</button>
-        <label class="dd-campo"><span>A</span><input id="dd-hasta" list="dd-lista" autocomplete="off" placeholder="¿a qué ${que} vas?" value="${esc(d.hasta || '')}"></label>
+        <label class="dd-campo"><span>A</span><input id="dd-hasta" list="dd-lista" autocomplete="off" placeholder="¿A dónde vas?" value="${esc(d.hasta || '')}"></label>
       </div>
       <datalist id="dd-lista"></datalist>
       <div class="dd-resultados" id="dd-resultados" aria-live="polite"></div>
@@ -1936,22 +1951,21 @@ function htmlDD() {
 }
 
 async function iniciarDD() {
-  const g = vl.grupo;
-  if (!vl.estaciones[g]) {
+  const grupos = gruposDD();
+  await Promise.all(grupos.filter((g) => !vl.estaciones[g]).map(async (g) => {
     try { const r = await fetch(`/api/plan/estaciones?grupo=${g}`); vl.estaciones[g] = r.ok ? (await r.json()).estaciones : []; } catch { vl.estaciones[g] = []; }
-  }
-  if (vl.grupo !== g || !$('#dd-desde')) return;
-  const est = vl.estaciones[g];
+  }));
+  if (!$('#dd-desde')) return;
+  // Las estaciones de todos (Intxaurrondo es de Euskotren y de Renfe: una vez)
+  const est = [...new Map(grupos.flatMap((g) => vl.estaciones[g] || []).map((e) => [e.nombre, e])).values()];
   $('#dd-lista').innerHTML = est.map((e) => `<option value="${esc(e.nombre)}">${e.pueblo ? 'Pueblo · todas sus paradas' : esc(e.municipio || '')}</option>`).join('');
-  // Sin origen guardado: la estación más cercana a ti (si está a menos de 3 km). En Lurraldebus, tu **pueblo**: la
-  // parada más cercana puede no tener servicio y daba un falso «no hay autobuses» con el bus a 150 m
+  // Sin origen guardado: la estación más cercana a ti (a menos de 3 km)
   if (!$('#dd-desde').value && estado.yo && est.length) {
     const yo = L.latLng(estado.yo.lat, estado.yo.lon);
     const cerca = est.filter((e) => e.lat != null).reduce((a, e) => { const d = yo.distanceTo([e.lat, e.lon]); return d < a.d ? { e, d } : a; }, { e: null, d: Infinity });
-    const pueblo = g === 'lurraldebus' && cerca.e?.municipio && est.find((e) => e.pueblo && e.nombre === cerca.e.municipio);
-    if (cerca.d < 3000) $('#dd-desde').value = pueblo ? pueblo.nombre : cerca.e.nombre;
+    if (cerca.d < 3000) $('#dd-desde').value = cerca.e.nombre;
   }
-  const buscar = () => buscarDD(g);
+  const buscar = () => buscarDD();
   ['dd-desde', 'dd-hasta'].forEach((id) => {
     $(`#${id}`).addEventListener('change', buscar);
     $(`#${id}`).addEventListener('input', () => { if (est.some((e) => e.nombre === $(`#${id}`).value)) buscar(); });
@@ -1961,56 +1975,55 @@ async function iniciarDD() {
   buscar();
 }
 
-async function buscarDD(g) {
+// Se pregunta a cada transporte activo y se juntan los viajes por hora de salida
+async function buscarDD() {
   const desde = $('#dd-desde')?.value.trim(), hasta = $('#dd-hasta')?.value.trim();
   const caja = $('#dd-resultados');
   if (!caja) return;
-  localStorage.setItem(`plataforma.dd.${g}`, JSON.stringify({ desde, hasta }));
+  localStorage.setItem('plataforma.dd', JSON.stringify({ desde, hasta }));
   if (!desde || !hasta) { caja.innerHTML = ''; return; }
   caja.innerHTML = '<p class="vl-nota">Buscando…</p>';
-  let r;
-  try {
-    const q = new URLSearchParams({ grupo: g, desde, hasta });
-    if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(5)); q.set('lon', estado.yo.lon.toFixed(5)); }   // sale de tu parada
-    const resp = await fetch(`/api/plan/directos?${q}`);
-    r = resp.ok ? await resp.json() : null;
-  } catch { r = null; }
-  if (!r) { caja.innerHTML = '<p class="vl-nota">No se pudo consultar.</p>'; return; }
+  const consultas = await Promise.all(gruposDD().map(async (g) => {
+    try {
+      const q = new URLSearchParams({ grupo: g, desde, hasta });
+      if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(5)); q.set('lon', estado.yo.lon.toFixed(5)); }   // sale de tu parada
+      const resp = await fetch(`/api/plan/directos?${q}`);
+      return resp.ok ? { g, r: await resp.json() } : null;
+    } catch { return null; }
+  }));
   if ($('#dd-desde')?.value.trim() !== desde || $('#dd-hasta')?.value.trim() !== hasta) return;   // ya han cambiado
-  const que = g === 'lurraldebus' ? 'parada o pueblo' : 'estación';
-  // Si no se reconoce el nombre, se dice y se proponen los parecidos (no «no hay trenes»)
-  const aviso = ['desde', 'hasta'].map((k) => {
-    const x = r[k];
-    if (x.nombre) return '';
-    if (x.en_otro) return `<p class="vl-nota">«${esc(k === 'desde' ? desde : hasta)}» es una estación de ${esc(GRUPOS[x.en_otro]?.nombre || x.en_otro)}.
-      <button class="dd-sugerencia" data-otro="${esc(x.en_otro)}">Buscar en ${esc(GRUPOS[x.en_otro]?.nombre || x.en_otro)}</button></p>`;
-    return `<p class="vl-nota">No encuentro la ${que} «${esc(k === 'desde' ? desde : hasta)}».${x.sugerencias.length
-      ? ` ¿Quieres decir ${x.sugerencias.map((s) => `<button class="dd-sugerencia" data-campo="${k}" data-valor="${esc(s)}">${esc(s)}</button>`).join(' ')}?`
-      : ' Elígela de la lista.'}</p>`;
-  }).join('');
-  if (aviso) {
-    caja.innerHTML = aviso;
-    caja.querySelectorAll('.dd-sugerencia[data-campo]').forEach((bt) => bt.addEventListener('click', () => { $(`#dd-${bt.dataset.campo}`).value = bt.dataset.valor; buscarDD(g); }));
-    // La estación es de otro operador: se pasa a su pestaña con el mismo origen y destino
-    caja.querySelectorAll('.dd-sugerencia[data-otro]').forEach((bt) => bt.addEventListener('click', () => {
-      localStorage.setItem(`plataforma.dd.${bt.dataset.otro}`, JSON.stringify({ desde, hasta }));
-      cargarLineas(bt.dataset.otro);
+  const ok = consultas.filter(Boolean);
+  if (!ok.length) { caja.innerHTML = '<p class="vl-nota">No se pudo consultar.</p>'; return; }
+  const validos = ok.filter(({ r }) => r.desde.nombre && r.hasta.nombre);
+  if (!validos.length) {
+    // Ningún transporte activo lo reconoce: lo dice, propone parecidos o el transporte (inactivo) que lo tiene
+    const r = ok[0].r;
+    caja.innerHTML = ['desde', 'hasta'].map((k) => {
+      const x = r[k], texto = k === 'desde' ? desde : hasta;
+      if (ok.some((c) => c.r[k].nombre)) return '';
+      if (x.en_otro && GRUPOS[x.en_otro]) return `<p class="vl-nota">«${esc(texto)}» es de ${esc(GRUPOS[x.en_otro].nombre)}.
+        <button class="dd-sugerencia" data-activar="${esc(x.en_otro)}">Ver ${esc(GRUPOS[x.en_otro].nombre)}</button></p>`;
+      const sug = [...new Set(ok.flatMap((c) => c.r[k].sugerencias))].slice(0, 6);
+      return `<p class="vl-nota">No encuentro «${esc(texto)}».${sug.length
+        ? ` ¿Quieres decir ${sug.map((t) => `<button class="dd-sugerencia" data-campo="${k}" data-valor="${esc(t)}">${esc(t)}</button>`).join(' ')}?`
+        : ''}</p>`;
+    }).join('');
+    caja.querySelectorAll('.dd-sugerencia[data-campo]').forEach((bt) => bt.addEventListener('click', () => { $(`#dd-${bt.dataset.campo}`).value = bt.dataset.valor; buscarDD(); }));
+    caja.querySelectorAll('.dd-sugerencia[data-activar]').forEach((bt) => bt.addEventListener('click', () => {
+      cambiarOperadores([...new Set([...(estado.visibles || Object.keys(GRUPOS)), bt.dataset.activar])]);
     }));
     return;
   }
-  // Nombre corregido («Donostia» → «San Sebastián-Donostia»): se escribe el bueno en el campo
-  if (!r.desde.pueblo && r.desde.nombre !== desde) $('#dd-desde').value = r.desde.nombre;
-  if (!r.hasta.pueblo && r.hasta.nombre !== hasta) $('#dd-hasta').value = r.hasta.nombre;
-  const est = (vl.estaciones[g] || []).find((e) => e.nombre === r.desde.nombre && e.lat != null);
-  const aPie = est && estado.yo ? Math.round(L.latLng(estado.yo.lat, estado.yo.lon).distanceTo([est.lat, est.lon])) : null;
-  const viajes = r.viajes;
-  caja.innerHTML = (aPie != null && aPie < 5000 ? `<p class="vl-nota">${esc(r.desde.nombre)} está a ${metros(aPie)} de ti (${Math.max(1, Math.round(aPie / 80))} min a pie).</p>` : '')
-    + (viajes.length ? `<ul class="vl-lista">${viajes.map((v) => `<li><button class="dd-viaje" data-operador="${esc(v.operador)}" data-linea="${esc(v.linea)}">
+  const r0 = validos[0].r;
+  if (!r0.desde.pueblo && r0.desde.nombre !== desde) $('#dd-desde').value = r0.desde.nombre;   // nombre corregido
+  if (!r0.hasta.pueblo && r0.hasta.nombre !== hasta) $('#dd-hasta').value = r0.hasta.nombre;
+  const viajes = validos.flatMap(({ r }) => r.viajes.map((v) => ({ ...v, _pueblo: r.desde.pueblo || r.hasta.pueblo, _desdePueblo: r.desde.pueblo })))
+    .sort((a, b) => a.minutos - b.minutos).slice(0, 8);
+  caja.innerHTML = viajes.length ? `<ul class="vl-lista">${viajes.map((v) => `<li><button class="dd-viaje" data-operador="${esc(v.operador)}" data-linea="${esc(v.linea)}">
       <span class="placa-linea" style="--c:${colorLinea(v)}">${esc(v.linea)}</span>
-      <span class="vl-texto"><b>${esc(v.sale)} → ${esc(v.llega)} <small class="dd-dur">· ${v.duracion_min} min</small></b><small>hacia ${esc(v.destino)} · ${v.paradas} ${v.paradas === 1 ? 'parada' : 'paradas'}${r.desde.pueblo || r.hasta.pueblo ? `<br>${esc(v.desde_parada)}${v.a_pie_m != null && r.desde.pueblo ? ` (a ${metros(v.a_pie_m)})` : ''} → ${esc(v.hasta_parada)}` : ''}</small></span>
-      <span class="vl-proximas"><span class="${v.tiempo_real ? 'real' : 'prog'}">${v.tiempo_real ? '<i class="en-vivo" aria-label="en vivo"></i>' : ''}${v.minutos < 1 ? 'ahora' : v.minutos < 60 ? `en ${v.minutos} min` : v.sale}</span></span></button></li>`).join('')}</ul>
-`
-    : `<p class="vl-nota">No hay ${g === 'lurraldebus' ? 'autobuses' : 'trenes'} directos de ${esc(r.desde.nombre)} a ${esc(r.hasta.nombre)} en lo que queda de día.</p>`);
+      <span class="vl-texto"><b>${esc(v.sale)} → ${esc(v.llega)} <small class="dd-dur">· ${v.duracion_min} min</small></b><small>hacia ${esc(v.destino)} · ${v.paradas} ${v.paradas === 1 ? 'parada' : 'paradas'}${v._pueblo ? `<br>${esc(v.desde_parada)}${v.a_pie_m != null && v._desdePueblo ? ` (a ${metros(v.a_pie_m)})` : ''} → ${esc(v.hasta_parada)}` : ''}</small></span>
+      <span class="vl-proximas"><span class="${v.tiempo_real ? 'real' : 'prog'}">${v.tiempo_real ? '<i class="en-vivo" aria-label="en vivo"></i>' : ''}${v.minutos < 1 ? 'ahora' : v.minutos < 60 ? `en ${v.minutos} min` : v.sale}</span></span></button></li>`).join('')}</ul>`
+    : `<p class="vl-nota">No hay directos de ${esc(r0.desde.nombre)} a ${esc(r0.hasta.nombre)} en lo que queda de día.</p>`;
   caja.querySelectorAll('.dd-viaje').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
 }
 
@@ -2023,12 +2036,6 @@ async function abrirLinea(operador, linea) {
     vl.sentido = 0;
     vl.cerca = null;
     vl.abierto = null;
-    if (GRUPOS[vl.detalle.grupo] && vl.detalle.grupo !== vl.grupo) {
-      vl.grupo = vl.detalle.grupo;
-      localStorage.setItem('plataforma.lineas.grupo', vl.grupo);
-      pintarCabezaLineas();
-      fetch(`/api/plan/lineas?grupo=${encodeURIComponent(vl.grupo)}`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) vl.lista = j.lineas; });
-    }
   } catch { $('#vl-cuerpo').innerHTML = '<p class="vl-nota">No se pudo cargar la línea.</p>'; return; }
   pintarDetalle();
   // Lo primero de la ficha: tu parada más cercana de esta línea y lo que falta

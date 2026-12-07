@@ -74,7 +74,6 @@ class TestPagina(unittest.TestCase):
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
         self.assertIn("bici: { nombre: 'Bici'", js)
         self.assertIn("const GRUPOS_LINEAS = Object.keys(GRUPOS).filter((g) => g !== 'bici');", js)
-        self.assertIn('${GRUPOS_LINEAS.map((g) => [g, GRUPOS[g]])', js)
         for enlace in ('apps.apple.com/es/app/pbsc/id557237724', 'play.google.com/store/apps/details?id=pbsc.bikes'):
             self.assertIn(enlace, js)          # las de dbizi.eus (la app de PBSC), no una no oficial
         servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
@@ -148,6 +147,16 @@ class TestPagina(unittest.TestCase):
         self.assertIn('superficie: redDeVias(de(false)), tuneles: redDeVias(de(true))', js)
         self.assertIn('const c = tramoPorVia(t.grupo, t.hacia_siguiente);', js)
         self.assertIn('ENGANCHE_M = 120', js)
+
+    def test_lineas_obedece_al_selector_de_arriba(self):
+        # Usuario (7/12/2026): dos selectores (arriba y en Líneas) que no se hablaban. Manda el de arriba: Líneas
+        # enseña por secciones los transportes activos (la bici, con sus estaciones) y no tiene pestañas propias
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn('const gruposEnLineas = () => GRUPOS_LINEAS.filter(verGrupo);', js)
+        self.assertNotIn('class="vl-op"', js)
+        self.assertIn("if (document.body.dataset.vista === 'lineas' && !vl.detalle) cargarLineas();", js)
+        self.assertIn("const biciHtml = verGrupo('bici') ? htmlEstacionesBici(q) : '';", js)
+        self.assertIn('const gruposDD = () => [...GRUPOS_DD].filter(verGrupo);', js)
 
 
 if __name__ == '__main__':

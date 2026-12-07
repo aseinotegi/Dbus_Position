@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.52.0 | 7/12/2026 | Un solo selector de transportes: Líneas por secciones de lo activo (bici incluida) y «De dónde a dónde» común |
 | v0.51.0 | 7/12/2026 | Red de tren de OpenStreetMap: una sola vía por operador y tramos de cada tren por la vía real |
 | v0.50.0 | 7/12/2026 | Buses sin giros al moverse, interfaz sin textos de relleno y CSS/JS con huella |
 | v0.49.0 | 7/12/2026 | Marca propia «gipuzkoa mugituz» y un solo verde en la app |
