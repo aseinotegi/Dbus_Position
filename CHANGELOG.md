@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.53.0] · 7/12/2026 · Mapa del móvil más limpio
+- Los números de las paradas de Cerca solo se ven en la pestaña Cerca (al volver a Mapa se quedaban).
+- Móvil: los créditos del mapa (Leaflet, operadores, OpenStreetMap…) plegados en un botón «i» abajo a la derecha;
+  se despliegan al tocarlo. Fuera los botones + y − (se hace zoom con los dedos); queda ⌖ para centrar.
+
 ## [0.52.1] · 7/12/2026 · El menú de transportes se cierra tocando fuera
 - «Qué ver en el mapa» se cierra al tocar en cualquier sitio fuera del recuadro (antes, en el móvil, había que volver
   a pulsar el selector). Ese toque solo cierra: no abre la parada o la línea que hubiera debajo.
