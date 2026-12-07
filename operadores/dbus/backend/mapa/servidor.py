@@ -53,6 +53,8 @@ MAX_ESTIMACION_S = 600        # más allá no se dibuja posición estimada
 RETENER_TRAS_S = 240          # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
 MAX_PARADAS_ADELANTE = 2      # la estimación no pasa de la 2.ª parada por delante del último GPS
 FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
+PASADO_TRAS_S = 60            # como PASADAS_S del planificador: 60 s después de su hora, el letrero quita el bus
+PASADO_M = 15                 # y en el mapa se dibuja justo pasada esa parada
 AJUSTAR_POSICION_POR_RITMO = False   # medido el 7/12/2026: el ritmo empeora la posición (ver docs/modelos/05)
 PARADAS_PREDICCION = 5        # próximas paradas para las que se guarda la predicción de llegada
 ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 min'))
@@ -538,6 +540,23 @@ class Motor:
             retraso = cab.retraso_en_cabecera(self.tabla_cabeceras(), v.get('linea'), rec.paradas[0][0], retraso)
         return retraso
 
+    def pasado_por_hora(self, v, rec, metros, reloj):
+        """Metros justo pasada la última parada por delante del GPS cuya hora prevista (programada + retraso
+        medido por GPS, como el feed) pasó hace más de PASADO_TRAS_S; None si ninguna."""
+        hor = self.horario(v['viaje_id'], rec)
+        if not hor:
+            return None
+        retraso = self.retraso_gps(v, rec, metros, hor)
+        ultimo = None
+        for idx, (_sid, d) in enumerate(rec.paradas):
+            if d <= metros:
+                continue
+            if hor[idx] + timedelta(seconds=retraso + PASADO_TRAS_S) < reloj:
+                ultimo = d
+            else:
+                break
+        return min(ultimo + PASADO_M, rec.largo) if ultimo is not None else None
+
     def llegada_gps(self, v, rec, metros, stop_id):
         """(hora_llegada_utc, retraso_s) a ``stop_id`` según el retraso medido por GPS, o (None, None)."""
         hor = self.horario(v['viaje_id'], rec)
@@ -939,6 +958,13 @@ class Motor:
         est, fuente = metros, None
         if transcurrido > 0:
             est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, inicio, transcurrido, factor, limite)
+        # El letrero manda (8/12/2026): si la previsión de una parada (la del feed y el planificador) pasó hace más de
+        # PASADO_TRAS_S, el letrero ya enseña el bus siguiente; el bus no puede seguir dibujado antes de esa parada,
+        # aunque el avance por tramos, el tope de paradas o la retención lo dejaran atrás
+        pasado_m = self.pasado_por_hora(v, rec, metros, reloj)
+        pasado_por_hora = pasado_m is not None and pasado_m > est
+        if pasado_por_hora:
+            est = pasado_m
         previo = self.mostrado.get(vid)
         esperando = False
         if previo and previo['viaje'] == v['viaje_id'] and previo['metros'] > est:
@@ -950,6 +976,7 @@ class Motor:
         _m, rumbo, _d = rec.situar(la, lo)
         return {'lat': la, 'lon': lo, 'avance_m': round(est - metros), 'segundos': round((reloj - recibido).total_seconds()),
                 'fuente': fuente, 'factor': round(factor, 2), 'retenida': retenida, 'esperando': esperando,
+                'pasado_por_hora': pasado_por_hora,
                 'tope_paradas': est >= limite - 1, 'espera_cabecera': espera_cabecera, 'rumbo': round(rumbo),
                 'desde': self.args.estimacion_desde,
                 'tramo': [[round(a, 6), round(b, 6)] for a, b in
