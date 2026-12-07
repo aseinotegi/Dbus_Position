@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.41.0 · Mapa despejado y cuarta ronda del tester
+
+**Tester (ronda 4, como tres usuarios)**: lo más grave, un falso «no hay autobuses» en Lurraldebus (origen por defecto
+en una parada sin servicio, con el BU07 a 180 m) y el planificador ignorando tu posición (proponía Gipuzkoa Plaza con
+el BI02 a 30 m). **Usuario**: el panel de favoritas y la fila de operadores le quitan mapa. **Hecho**: mapa con un
+menú de operadores y un chip; «Tus líneas» en Líneas; Lurraldebus desde tu pueblo y tu parada (desde Tolosa a
+Donostia: BU07 desde Oria Kalea, a 180 m); Cerca abierta y numerada; y el resto de mejoras rápidas del tester.
+
 ## 6/12/2026 (domingo) · v0.40.0 · Mapa legible a zoom 13
 
 A zoom 13 con los cinco operadores se contaban 51 burbujas: imposible saber qué era cada número. Ahora 11, todas de

@@ -51,7 +51,7 @@ malformados a producción. El chequeo del protocolo usó el lector real y los bi
 | Q03 | Credenciales por operador y API de lectura | Pruebas negativas en CI; desplegado y verificado: usuarios separados, lector sin INSERT/CREATE y copia sin superusuario |
 | Q04 | Recuperación de capturas recibidas | Fallo de BD/reinicio/repetición probados; desplegado, sin capturas pendientes ni cuarentena en la comprobación inicial. 02/12/2026: cuarentena con origen (`fuente`/`revisar`) y procedimiento de revisión sin borrar (v0.21.0), tras 7 ficheros inválidos publicados por Euskotren la noche del 1/12 |
 | Q05 | Copias externas de base y archivos | Pipeline preparado; **pendiente de destino externo**, confirmado por el propietario el 01/12/2026 |
-| Q06 | Límites de memoria efectivos | Pendiente en el host: habilitar soporte y verificar antes de considerar aisladas las cargas |
+| Q06 | Límites de memoria efectivos | Resuelto el 6/12/2026: ver Q15 |
 | Q07 | Migraciones evolutivas y reversión | Pendiente de incorporar antes del próximo cambio de tablas; la versión 1 solo inicializa el esquema |
 | Q08 | Imágenes reproducibles y trazables | Pendientes lock transitivo, publicación por digest, SBOM y revisión de CVE de la imagen |
 | Q09 | Recuperación completa y objetivos de continuidad | Pendientes RPO/RTO acordados y restauración en otro equipo, incluidos originales y configuración |

@@ -1,0 +1,11 @@
+{
+  "name": "Gipuzkoa en tiempo real",
+  "short_name": "Gipuzkoa",
+  "description": "Bus, topo y tren de Gipuzkoa en tiempo real",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#004a91",
+  "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
