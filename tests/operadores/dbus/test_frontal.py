@@ -96,12 +96,15 @@ class TestPagina(unittest.TestCase):
         self.assertIn('href="${TIENDAS_DBIZI.ios}"', js)
         self.assertIn('href="${TIENDAS_DBIZI.android}"', js)
 
-    def test_estacion_de_bici_reparte_electricas_y_mecanicas(self):
-        # Usuario (7/12/2026): el icono entero son las bicis libres; verde la parte eléctrica, azul la mecánica
+    def test_estacion_de_bici_eléctricas_mecánicas_y_anclajes_de_un_vistazo(self):
+        # Usuario (7/12/2026): ver de un vistazo cuántas eléctricas (verde), cuántas mecánicas (azul) y si hay sitio
+        # para dejar la bici (anclajes libres); la barra reparte la estación entera
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
-        self.assertIn('Math.round(100 * s.electricas / s.bicis)', js)
-        self.assertIn('linear-gradient(90deg, var(--bici-elec) 0 var(--elec), var(--bici-mec) var(--elec) 100%)', css)
+        for seg in ('<span class="seg e', '<span class="seg m', '<span class="seg h'):
+            self.assertIn(seg, js)
+        self.assertIn("const total = Math.max(1, elec + mec + huecos);", js)
+        self.assertIn('var(--bici-elec) 0 var(--pe), var(--bici-mec) var(--pe) var(--pm), var(--bici-hueco) var(--pm) 100%', css)
 
 
 if __name__ == '__main__':

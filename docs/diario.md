@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.48.0 · Coger y dejar de un vistazo
+
+**Usuario**: además de cuántas eléctricas y mecánicas hay, ver si hay sitio para dejar la bici. El icono pasa a tres
+números (eléctricas, mecánicas y anclajes libres) con la barra de la estación debajo.
+
 ## 7/12/2026 (lunes) · v0.47.0 · Eléctricas y mecánicas
 
 **Usuario**: distinguir en cada estación las bicis eléctricas de las mecánicas, como se suele hacer: el icono entero

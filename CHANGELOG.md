@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.48.0] · 7/12/2026 · Estaciones: coger y dejar de un vistazo
+- Cada estación de dBizi muestra tres números: **eléctricas** (verde, rayo), **mecánicas** (azul, bici) y **anclajes
+  libres** (P, para dejar la bici). Debajo, una barra con la estación entera: verde, azul y gris para los huecos.
+- La tarjeta dice si se puede dejar la bici («Llena: no se puede dejar») y avisa si la estación no admite devoluciones.
+
 ## [0.47.0] · 7/12/2026 · Eléctricas y mecánicas en cada estación
 - El icono de cada estación de dBizi reparte sus bicis libres: la parte verde son las eléctricas y la azul las
   mecánicas (el icono entero, el total). La tarjeta lo explica con los mismos colores.

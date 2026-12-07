@@ -955,12 +955,6 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .g-bici .ip { background: #0e9f8e; }
 .icono-parada .glifo-bici, .bici-estacion .glifo-bici { fill: none !important; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icono-parada .glifo-bici path, .icono-parada .glifo-bici circle { fill: none !important; }
-.bici-estacion { background: none; border: 0; }
-.bici-estacion span { display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 8px 0 5px; border-radius: 999px;
-  background: #0e9f8e; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-weight: 800; font-size: .82rem; }
-.bici-estacion svg { width: 18px; height: 18px; }
-.bici-estacion.vacia span { background: #8a929c; }
-.bici-estacion.cerrada span { background: #5f656b; opacity: .8; }
 .bici-datos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bici-datos li { background: var(--fondo); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
 .bici-datos b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
@@ -976,10 +970,24 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .bici-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bici-botones .bici-app { margin-top: 6px; }
 
-/* reparto de la estación: verde las eléctricas, azul las mecánicas (el icono entero = las bicis libres) */
-:root { --bici-elec: #2e9d4f; --bici-mec: #1f6fd1; }
-.bici-estacion.reparto span { background: linear-gradient(90deg, var(--bici-elec) 0 var(--elec), var(--bici-mec) var(--elec) 100%);
-  text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+/* estación de dBizi: eléctricas (verde), mecánicas (azul), anclajes libres (P) y la barra de toda la estación */
+:root { --bici-elec: #2e9d4f; --bici-mec: #1f6fd1; --bici-hueco: #c9ced4; }
+.bici-estacion { background: none; border: 0; }
+.bici-chip { position: relative; display: inline-flex; align-items: stretch; height: 26px; border-radius: 9px; overflow: hidden;
+  background: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-weight: 800; font-size: .8rem; }
+.bici-chip .seg { display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 3px; color: #fff; font-variant-numeric: tabular-nums; }
+.bici-chip .seg.e { background: var(--bici-elec); }
+.bici-chip .seg.m { background: var(--bici-mec); }
+.bici-chip .seg.h { background: #fff; color: #333a42; }
+.bici-chip .seg.cero { opacity: .55; }
+.bici-chip .seg svg { width: 13px; height: 13px; }
+.bici-chip .rayo { fill: #fff; }
+.bici-chip .seg.m .glifo-bici { stroke: #fff; }
+.bici-chip .seg.h i { font-style: normal; font-size: .7rem; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 3px; line-height: 1; }
+.bici-chip .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, var(--bici-elec) 0 var(--pe), var(--bici-mec) var(--pe) var(--pm), var(--bici-hueco) var(--pm) 100%); }
+.bici-estacion.cerrada .bici-chip { filter: grayscale(1); opacity: .75; }
+.bici-estacion.sin-devolver .seg.h { text-decoration: line-through; }
 .punto-elec, .punto-mec { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 .punto-elec { background: var(--bici-elec); }
 .punto-mec { background: var(--bici-mec); margin-left: 2px; }
