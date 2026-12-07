@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from .pasos import estado as estado_paso
+
 VENTANA_S = 2 * 3600          # salidas de las próximas dos horas
-PASADAS_S = 60                # una salida de hace menos de un minuto todavía se enseña («ahora»)
 POR_LINEA = 2                 # próximas salidas por línea y destino
 MAXIMO_LINEAS = 12
 
@@ -59,14 +60,15 @@ def salidas(red, pid, ahora_s, idx=None, ventana_s=VENTANA_S, por_linea=POR_LINE
         pat = red['patrones'][k]
         for v in pat['viajes']:
             t = v['salidas'][pos]
-            if not ahora_s - PASADAS_S <= t <= ahora_s + ventana_s:
+            e = estado_paso(v, pos, t, ahora_s)          # «Pasando» hasta que un GPS lo confirme (pasos.py)
+            if not e or t > ahora_s + ventana_s:
                 continue
             if v.get('sube') and not v['sube'][pos]:
                 continue
             prog = (v.get('salidas_prog') or v['salidas'])[pos]
             grupos[(pat['operador'], pat['linea'], pat['destino'])].append(
                 {'salida_s': t, 'programada_s': prog, 'tiempo_real': v.get('tiempo_real'), 'color': pat.get('color'),
-                 'modo': pat.get('modo')})
+                 'modo': pat.get('modo'), 'pasando': e == 'pasando'})
     res = []
     for (operador, linea, destino), lista_ in grupos.items():
         lista_.sort(key=lambda x: x['salida_s'])

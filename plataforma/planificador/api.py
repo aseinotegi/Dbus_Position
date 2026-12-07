@@ -198,7 +198,8 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                             'pasos': [{'minutos': max(0, round((x['salida_s'] - ahora_s) / 60)),
                                        'hora': hhmm(x['salida_s'])[:5], 'programada': hhmm(x['programada_s'])[:5],
                                        'retraso_s': x['salida_s'] - x['programada_s'],
-                                       'tiempo_real': bool(x['tiempo_real'])} for x in g['pasos']]}
+                                       'tiempo_real': bool(x['tiempo_real']),
+                                       'pasando': bool(x.get('pasando'))} for x in g['pasos']]}
                            for g in grupos]}
 
     @app.get('/api/v1/lineas')

@@ -19,6 +19,7 @@ ORIGEN_SIGUIENTE = 'GPS · retraso del viaje anterior del mismo coche'
 HORIZONTE_SIGUIENTE = timedelta(hours=1)
 VENTANA = timedelta(minutes=10)          # posiciones más viejas no se usan
 MAX_DESVIO_M = 120
+CONFIRMA_M = 10                  # el GPS está al menos esto más allá de la parada: el bus ya pasó
 
 _gtfs = None
 _cadena = (None, None)          # (gtfs, Cadena) para no reconstruirla en cada consulta
@@ -70,7 +71,9 @@ def previsiones(con, ahora, gtfs=None):
         if metros <= rec.paradas[0][1] + ev.CABECERA_M:
             retraso = max(0.0, retraso)
         edad = round((ahora - recibido).total_seconds())
-        salida[trip] = {'retraso_s': round(retraso), 'origen': ORIGEN, 'edad_s': edad}
+        # Las paradas que este GPS ya ha dejado atrás: confirmadas (el letrero las quita; ver planificador/pasos.py)
+        salida[trip] = {'retraso_s': round(retraso), 'origen': ORIGEN, 'edad_s': edad,
+                        'pasadas': [sid for sid, d in rec.paradas if d < metros - CONFIRMA_M]}
         prevision = prever_siguiente(gtfs, cadena, trip, fecha_servicio(inicio, gps), retraso)
         if prevision and prevision[2][0] - ahora <= HORIZONTE_SIGUIENTE:
             siguientes[prevision[0]] = {'retraso_s': round(prevision[1]), 'origen': ORIGEN_SIGUIENTE, 'edad_s': edad}

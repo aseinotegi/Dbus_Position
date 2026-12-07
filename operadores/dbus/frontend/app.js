@@ -756,7 +756,7 @@ function htmlParadaPlataforma(d, p) {
   if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
   const filas = d.lineas.map((l) => {
     const x = l.pasos[0];
-    const falta = x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos });
+    const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos });
     return `<li style="--c:${l.color || GRUPOS[l.grupo]?.color || '#555'}"><span class="num">${esc(l.linea)}</span>
       <span class="dest">${esc(l.destino)}</span>
       <span class="min${x.tiempo_real ? '' : ' prog'}">${falta}</span></li>`;
@@ -772,7 +772,7 @@ function htmlParada(p, conDistancia) {
   if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay buses de estas líneas en las próximas 2 horas.')}</div></div>`;
   const filas = p.grupos.filter((g) => g.pasos.length).map((g) => {
     const x = g.pasos[0];
-    const falta = x.minutos < 1 ? t('ahora') : t('{n} min', { n: Math.round(x.minutos) });
+    const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: Math.round(x.minutos) });
     // Sin previsión (solo horario): mismo dato, en gris y sin explicaciones
     return `<li style="--c:${color(g.linea)}"><span class="num">${esc(g.linea)}</span>
       <span class="dest">${esc(g.destino)}</span>
@@ -934,7 +934,7 @@ async function cargarCercanas(encuadrar) {
       ul.innerHTML = d.lineas.slice(0, 4).map((l) => {
         const x = l.pasos[0];
         return `<li style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
-          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}</span></li>`;
+          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}</span></li>`;
       }).join('') || `<li class="sin-pasos">${t('Nada en las próximas 2 horas')}</li>`;
       // Sin servicio: al final de la lista (en Tolosa la primera era una parada sin nada)
       if (!d.lineas.length) { const tj = ul.closest('.cerca-tarjeta'); tj.classList.add('sin-servicio'); tj.parentElement.append(tj); }
@@ -1492,7 +1492,8 @@ async function cargarFavoritas() {
   pintarFavoritas();
 }
 
-const textoMinutos = (x) => (x.minutos < 1 ? t('ahora') : x.minutos < 60 ? t('{n} min', { n: x.minutos }) : x.hora);
+// «Pasando»: su hora pasó y ningún GPS lo ha dejado atrás todavía (nunca «ha pasado» sin confirmar; 8/12/2026)
+const textoMinutos = (x) => (x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : x.minutos < 60 ? t('{n} min', { n: x.minutos }) : x.hora);
 const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 // Respuesta calculada con tu ubicación (trae distancias); sin ella, las paradas serían las de cabecera
 const conUbicacion = (f) => !!estado.yo && !f.sin_servicio && (f.sentidos || []).some((z) => z.parada.distancia_m != null);
