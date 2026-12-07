@@ -212,6 +212,13 @@ class TestPagina(unittest.TestCase):
         self.assertIn("const ver = verGrupo('bici') && !lineaFoco();", js)
         self.assertIn("chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));", js)
 
+    def test_a_donde_vas_oculto_pero_conservado(self):
+        # Usuario (7/12/2026): ocultar «¿A dónde vas?» (Google Maps) en Líneas, sin borrarlo, por si vuelve
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn('const MOSTRAR_ADONDE = false;', js)
+        self.assertIn('function htmlADonde()', js)
+        self.assertIn('MOSTRAR_ADONDE ? htmlADonde()', js)
+
 
 class TestPrivacidad(unittest.TestCase):
     def test_el_planificador_no_registra_peticiones(self):
