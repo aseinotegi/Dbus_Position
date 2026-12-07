@@ -22,14 +22,14 @@ instantes de 7.635 viajes.
 ## La clave: recuperar el retraso de publicación
 
 Al recibir un GPS, ese dato ya tiene ~1:46. La estrategia ganadora no lo dibuja tal cual: calcula **cuánto habrá
-avanzado el bus desde que se tomó**, con los tiempos de tramo ([04](04-tiempos-de-tramo.md)) y el ritmo del bus.
+avanzado el bus desde que se tomó**, con los tiempos de tramo ([04](04-tiempos-de-tramo.md)) (desde la v0.46.0, sin el ritmo del bus: empeoraba la posición).
 Las estrategias que parten del momento de recepción (incluida la del paso intermedio) siguen arrastrando ese
 retraso y por eso apenas mejoran.
 
 ## Reglas (`servidor.py`, `estimacion`)
 
 1. **Punto de partida**: la posición del GPS sobre el recorrido y su hora.
-2. **Avance**: tiempos de tramo × ritmo del bus, desde la hora del GPS hasta ahora.
+2. **Avance**: tiempos de tramo, desde la hora del GPS hasta ahora (el ritmo del bus solo se usa en las llegadas).
 3. **Cabecera**: si está en la primera parada, no avanza hasta su hora de salida.
 4. **Tope**: no pasa de la **2.ª parada** por delante del último GPS.
 5. **Retención**: si pasan **4 min** desde que se recibió el GPS sin otro nuevo, deja de avanzar (algo pasa).
@@ -63,11 +63,10 @@ El bus del mapa es una **referencia aproximada**; lo que se promete es la hora d
 
 ## Mejoras previstas
 
-- Medir el efecto del ritmo del bus (la evaluación actual no lo usa).
 - Ajustar la constante de persecución y el tope de paradas con los datos diarios.
 - Usar los buses de delante como sensor de tráfico ([07](07-hoja-de-ruta.md)).
 
-## Experimentos del 7/12/2026 (sin desplegar)
+## Experimentos del 7/12/2026 (el ritmo, retirado de la posición en la v0.46.0)
 
 Con 22.134 viajes (29/11–7/12), el **ritmo del propio bus** que aplica el mapa empeora la posición: 153 m de mediana
 frente a 135 m sin él (p90 509 frente a 486 m); suavizado, 140 m. El retraso de un tramo apenas predice el del

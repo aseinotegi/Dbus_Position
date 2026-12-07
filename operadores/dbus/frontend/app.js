@@ -647,7 +647,9 @@ function activarEnlacesBus(raiz) {
 const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
 async function abrirTarjeta(latlng, cargar) {
   if (!esMovil()) {
-    const pop = L.popup({ className: 'popup-parada', maxWidth: 320 }).setLatLng(latlng).setContent('Cargando…').openOn(mapa);
+    // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
+    const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] })
+      .setLatLng(latlng).setContent('Cargando…').openOn(mapa);
     try {
       pop.setContent(`<div class="popup-parada">${await cargar()}</div>`);
       activarEnlacesBus(pop.getElement());
@@ -865,7 +867,7 @@ function pintar() {
     if (!m) {
       const marker = L.marker([v.lat, v.lon], { icon: icono(v, ant, v.estimado?.rumbo ?? v.rumbo), title: `Línea ${v.linea}${v.destino ? ' hacia ' + v.destino : ''}` });
       marker.bindTooltip('', { permanent: true, direction: 'bottom', className: 'hace' });
-      marker.bindPopup('');
+      marker.bindPopup('', { autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] });   // libre de la cabecera
       const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });
       m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo, anim: null, v };
       // Las burbujas rehacen el icono al agrupar/desagrupar: se le vuelve a poner el rumbo de la calle
@@ -882,6 +884,7 @@ function pintar() {
         colocar(m);
       } else {
         a.t = Math.max(a.m, objetivo);      // nunca hacia atrás: si el objetivo queda detrás, el bus espera
+        if (estado.alVolver) { a.m = a.t; colocar(m); }
       }
     } else {
       m.anim = null;                        // sin recorrido (aún cargando o fuera de él): último GPS tal cual
@@ -897,6 +900,7 @@ function pintar() {
     m.v = v;
     m.marker.getPopup().setContent(popupHtml(v));
   }
+  if (estado.alVolver && estado.datos) estado.alVolver = false;
   pintarFantasmas(visibles);
   pintarLista(visibles);
   pintarFuentes(d);
@@ -950,8 +954,24 @@ function colocar(m) {
   if (cuerpo) cuerpo.style.transform = `rotate(${a.rot.toFixed(1)}deg)`;
   estado.siguen?.get(m.v?.id)?.forEach((capa) => capa.setLatLng(m.marker.getLatLng()));
 }
+// Con la pestaña en segundo plano el navegador para la animación: al volver, cada bus arrastraba minutos de recorrido
+// pendiente (corría por la calle y giraba durante segundos, con el rumbo de antes). Ahora, tras una pausa larga o al
+// volver a la pestaña, los buses se colocan directamente en su sitio y con su rumbo, sin animar el atraso.
+const PAUSA_LARGA_MS = 2000;
+function colocarYa() {
+  document.body.classList.add('sin-transicion');           // el giro tampoco se anima
+  for (const m of estado.marcadores.values()) if (m.anim) { m.anim.m = m.anim.t; colocar(m); }
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('sin-transicion')));
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  colocarYa();
+  estado.alVolver = true;                                   // los datos nuevos también se colocan sin animar
+  refrescar();
+});
 let ultimoFotograma = performance.now();
 function animar(ahora) {
+  if (ahora - ultimoFotograma > PAUSA_LARGA_MS) colocarYa();
   const dt = Math.min(0.5, (ahora - ultimoFotograma) / 1000);
   ultimoFotograma = ahora;
   const k = 1 - Math.exp(-dt / PERSECUCION_S);
@@ -1985,9 +2005,12 @@ ajustarParadasVisibles();
 const ZOOM_BICI = 14, REFRESCO_BICI_MS = 30000;
 mapa.createPane('bidegorris').style.zIndex = 420;          // sobre el fondo, bajo paradas y vehículos
 const bici = { vias: null, cargandoVias: false, capaEstaciones: L.layerGroup(), estaciones: [], timer: null };
-const APP_DBIZI = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'https://apps.apple.com/es/app/pbsc/id557237724'
-  : /Android/i.test(navigator.userAgent) ? 'https://play.google.com/store/apps/details?id=pbsc.bikes'
-  : 'https://www.dbizi.eus/es/bienvenido';
+// La app es la de PBSC (la que enlaza dbizi.eus). En el móvil, su tienda; en el ordenador había un enlace a dbizi.eus y
+// no se llegaba a PBSC: ahora se ofrecen las dos tiendas. El iPad se presenta como Mac: se reconoce por la pantalla táctil.
+const TIENDAS_DBIZI = { ios: 'https://apps.apple.com/es/app/pbsc/id557237724',
+  android: 'https://play.google.com/store/apps/details?id=pbsc.bikes' };
+const SISTEMA = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios'
+  : /Android/i.test(navigator.userAgent) ? 'android' : null;
 
 async function cargarBidegorris() {
   if (bici.vias || bici.cargandoVias) return;
@@ -2028,7 +2051,10 @@ function htmlEstacionBici(s) {
   return `<div class="parada-card bici-card"><h3><span>${esc(s.nombre)}<small class="nombre">dBizi${s.direccion ? ' · ' + esc(s.direccion) : ''}</small></span></h3>
     <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}</li></ul>
     ${s.alquila ? '' : '<p class="sin-pasos">Ahora no se puede alquilar en esta estación.</p>'}
-    <a class="bici-app" href="${APP_DBIZI}" target="_blank" rel="noopener">Alquilar en la app de dBizi ›</a>
+    ${SISTEMA ? `<a class="bici-app" href="${TIENDAS_DBIZI[SISTEMA]}" target="_blank" rel="noopener">Alquilar en la app de dBizi ›</a>`
+    : `<p class="bici-tiendas">Se alquila con la app de dBizi (PBSC):</p><div class="bici-botones">
+        <a class="bici-app" href="${TIENDAS_DBIZI.ios}" target="_blank" rel="noopener">App Store ›</a>
+        <a class="bici-app" href="${TIENDAS_DBIZI.android}" target="_blank" rel="noopener">Google Play ›</a></div>`}
     ${s.actualizado_utc ? `<p class="bici-nota">Actualizado a las ${horaLocal(s.actualizado_utc)}</p>` : ''}</div>`;
 }
 function abrirEstacionBici(id) {

@@ -965,7 +965,13 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .bici-datos li { background: var(--fondo); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
 .bici-datos b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .bici-datos small { display: block; color: var(--suave); font-size: .76rem; margin-top: 2px; }
+.leaflet-container a.bici-app, .bici-app { color: #fff; }
 .bici-app { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px; border-radius: 12px;
   background: #0e9f8e; color: #fff; font-weight: 750; text-decoration: none; }
 .bici-app:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 .bici-nota { margin: 8px 0 0; color: var(--suave); font-size: .76rem; text-align: center; }
+
+.sin-transicion .bus2 .cuerpo { transition: none !important; }
+.bici-tiendas { margin: 12px 0 0; color: var(--suave); font-size: .82rem; text-align: center; }
+.bici-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bici-botones .bici-app { margin-top: 6px; }
