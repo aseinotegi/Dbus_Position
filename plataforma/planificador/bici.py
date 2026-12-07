@@ -149,12 +149,17 @@ def geojson_bidegorris(osm):
     return {'type': 'FeatureCollection', 'features': rasgos}
 
 
-class Bidegorris:
-    """GeoJSON de bidegorris en disco, regenerado en segundo plano cuando tiene más de ``DIAS_BIDEGORRIS`` días."""
+class CapaOSM:
+    """GeoJSON de OpenStreetMap en disco, regenerado en segundo plano cuando tiene más de ``DIAS_BIDEGORRIS`` días.
 
-    def __init__(self, archivo, leer=leer_json, reloj=time.time):
+    ``consulta`` (Overpass), ``convertir`` (respuesta → FeatureCollection) y ``min_rasgos`` (menos es una respuesta
+    rota: no se guarda) dicen qué capa es: bidegorris por omisión, vías de tren en ``vias``."""
+
+    def __init__(self, archivo, leer=leer_json, reloj=time.time, consulta=CONSULTA, convertir=None, min_rasgos=MIN_TRAMOS):
         self.archivo = Path(archivo)
         self.leer, self.reloj = leer, reloj
+        self.consulta, self.min_rasgos = consulta, min_rasgos
+        self.convertir = convertir or geojson_bidegorris
         self.cerrojo = threading.Lock()
         self.generando = False
         self.cache = None                   # (mtime, bytes)
@@ -166,10 +171,10 @@ class Bidegorris:
         """Descarga y guarda (escritura atómica). Devuelve True si hay capa nueva."""
         for servidor in OVERPASS:
             try:
-                osm = self.leer(servidor, datos=urlencode({'data': CONSULTA}).encode(), timeout=200,
+                osm = self.leer(servidor, datos=urlencode({'data': self.consulta}).encode(), timeout=200,
                                 max_bytes=MAX_BYTES_OSM)
-                capa = geojson_bidegorris(osm)
-                if len(capa['features']) < MIN_TRAMOS:
+                capa = self.convertir(osm)
+                if len(capa['features']) < self.min_rasgos:
                     raise ValueError(f"solo {len(capa['features'])} tramos")
                 capa['fuente'] = '© OpenStreetMap (ODbL)'
                 capa['generado_utc'] = _iso(self.reloj())
@@ -200,8 +205,11 @@ class Bidegorris:
         if self._viejo():
             self._en_segundo_plano()
         if not self.archivo.exists():
-            raise NoDisponible('Generando los bidegorris; vuelve a intentarlo en un par de minutos')
+            raise NoDisponible('Generando la capa; vuelve a intentarlo en un par de minutos')
         mtime = self.archivo.stat().st_mtime
         if not self.cache or self.cache[0] != mtime:
             self.cache = (mtime, self.archivo.read_bytes())
         return self.cache[1]
+
+
+Bidegorris = CapaOSM                       # la primera capa de OpenStreetMap (v0.45.0)

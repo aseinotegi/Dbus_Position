@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.51.0] · 7/12/2026 · Una sola vía, la real
+- **Red de tren de OpenStreetMap**: antes se dibujaba con los trazados GTFS de cada línea y destino (algo desplazados
+  entre sí): salían vías paralelas que se cortaban y rectas por el campo donde el operador solo da estaciones. Ahora,
+  las vías reales de Gipuzkoa (1.029 tramos: Euskotren por su ancho de 1.000 mm, Renfe por el de 1.668 mm), sin
+  playas de vías, apartaderos ni el tren turístico; la doble vía fundida en **una sola línea** por operador y los
+  túneles en discontinua. Se renueva cada semana; si OpenStreetMap falla, se conserva la anterior.
+- **El tramo de cada tren hasta su próxima estación va por la vía**: se recorre la red como un navegador (camino más
+  corto entre el punto de vía del tren y el de la estación). Sin camino (fuera de Gipuzkoa), no se dibuja.
+- **Buses**: de cerca (zoom ≥ 15) en una capa sin agrupar, de modo que se mueven sin recrearse; de lejos, en la
+  burbuja y recolocados una vez por refresco. Corrige el error al cambiar de transportes de la versión anterior.
+
 ## [0.50.0] · 7/12/2026 · Buses sin giros, menos texto y sin mezclas de versiones
 - **Los buses ya no giran sin control al moverse**: la burbuja de agrupar (markercluster) quitaba y volvía a poner
   cada bus en cada fotograma; el icono renacía con el rumbo viejo y la transición lo hacía girar (30 elementos

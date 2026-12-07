@@ -7,6 +7,7 @@
   GET /api/v1/estado                                  redes cargadas y último refresco del tiempo real
   GET /api/v1/bici                                    estaciones de dBizi con bicis y huecos libres (tiempo real)
   GET /api/v1/bidegorris                              bidegorris de Gipuzkoa (GeoJSON de OpenStreetMap)
+  GET /api/v1/vias                                    vías de tren de Gipuzkoa por operador (GeoJSON de OpenStreetMap)
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from ..red_multimodal.red import hora as hhmm
 from ..tiempo_real.previsto import LOCAL
 from . import bici as bici_mod
 from . import lineas as lineas_mod
+from . import vias as vias_mod
 from .raptor import etiquetas
 from .servicio import Servicio
 
@@ -141,10 +143,12 @@ def itinerario_json(red, plan, it, origen, destino):
             'tramos': tramos}
 
 
-def crear_app(servicio=None, estaciones_bici=None, bidegorris=None):
+def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
     servicio = servicio or Servicio(tiempo_real=os.environ.get('PLANIFICADOR_TIEMPO_REAL', '1') != '0')
     estaciones_bici = estaciones_bici or bici_mod.Estaciones()
     bidegorris = bidegorris or bici_mod.Bidegorris(DATOS / 'bici' / 'bidegorris.geojson')
+    vias = vias or bici_mod.CapaOSM(DATOS / 'vias' / 'vias.geojson', consulta=vias_mod.CONSULTA,
+                                    convertir=vias_mod.geojson_vias, min_rasgos=vias_mod.MIN_VIAS)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -285,6 +289,15 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None):
             raise HTTPException(503, str(e), headers={'Retry-After': '120'}) from None
         return Response(cuerpo, media_type='application/json',
                         headers={'Cache-Control': 'public, max-age=3600'})
+
+    @app.get('/api/v1/vias')
+    def vias_geojson():
+        """Vías de tren (OpenStreetMap): una línea por vía física, con su operador. 503 mientras se genera."""
+        try:
+            cuerpo = vias.obtener()
+        except bici_mod.NoDisponible as e:
+            raise HTTPException(503, str(e), headers={'Retry-After': '120'}) from None
+        return Response(cuerpo, media_type='application/json', headers={'Cache-Control': 'public, max-age=3600'})
 
     @app.get('/api/v1/planificar')
     def planificar(desde: str = Query(..., max_length=120), hasta: str = Query(..., max_length=120),

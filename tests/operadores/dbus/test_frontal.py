@@ -126,8 +126,10 @@ class TestPagina(unittest.TestCase):
         # Usuario (7/12/2026): al moverse por tandas muchos buses giraban sin parar. La burbuja (markercluster) los
         # quitaba y ponía en cada fotograma y el icono renacía con el rumbo viejo; la transición lo hacía girar
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
-        self.assertIn('moverBus(m, puntoEn(a.r, a.m));', js)
-        self.assertIn("mapa.on('zoomstart', avisarBurbujas);", js)
+        # v0.51.0: de cerca, en una capa sin agrupar (moverlos sin avisar a la burbuja la descuadraba)
+        self.assertIn('const grupoBuses = () => (busesSueltos() ? capaBusesSueltos : clusterBuses);', js)
+        self.assertIn('grupoBuses().addLayer(marker);', js)
+        self.assertIn("if (!estado.busesSueltos) { a.m = a.t; colocar(m); continue; }", js)
         self.assertNotIn('transition: transform .4s', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
 
     def test_sin_textos_de_relleno(self):
@@ -137,6 +139,15 @@ class TestPagina(unittest.TestCase):
                         'Para dejar la bici', 'Toca una línea para verla', 'Puedes cambiarlo cuando quieras',
                         'Directos, sin transbordo', 'Actualizado a las', 'Se alquila con la app'):
             self.assertNotIn(relleno, texto)
+
+    def test_vias_de_tren_una_sola_y_por_la_via_real(self):
+        # Usuario (7/12/2026): vías paralelas que se cortaban y rectas por el campo. La red sale de OpenStreetMap
+        # fundida por operador y el tramo de cada tren va por la vía (si no hay camino, no se dibuja)
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("fetch('/api/plan/vias')", js)
+        self.assertIn('superficie: redDeVias(de(false)), tuneles: redDeVias(de(true))', js)
+        self.assertIn('const c = tramoPorVia(t.grupo, t.hacia_siguiente);', js)
+        self.assertIn('ENGANCHE_M = 120', js)
 
 
 if __name__ == '__main__':
