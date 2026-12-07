@@ -21,9 +21,13 @@
   <!-- Marca propia (no es una app oficial: el logo institucional solo con permiso) -->
   <header class="cabecera">
     <!-- Logo propio (7/12/2026): el completo en la cabecera; el símbolo solo, en el icono de la app y espacios pequeños -->
-    <div class="marca" id="marca" role="button" tabindex="0" aria-label="Información"><img class="marca-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96"><img class="marca-simbolo" src="marca/simbolo.png" alt="Gipuzkoa mugituz" width="121" height="128"></div>
+    <div class="marca"><img class="marca-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96"><img class="marca-simbolo" src="marca/simbolo.png" alt="Gipuzkoa mugituz" width="121" height="128"></div>
     <button class="boton-circulo" id="abrir-favoritas" hidden aria-label="Líneas de Dbus"></button>
-    <!-- Qué transportes se ven: a la vista, junto a la marca (antes un icono de capas que no se entendía) -->
+    <!-- Arriba a la derecha: idioma (EU | ES), Información («i») y qué transportes se ven -->
+    <div class="idioma-mini" role="group" aria-label="Hizkuntza / Idioma" data-sin-traducir>
+      <button data-idioma="eu" lang="eu">EU</button><button data-idioma="es" lang="es">ES</button>
+    </div>
+    <button class="cab-info" id="btn-info" aria-label="Información" aria-pressed="false">i</button>
     <button class="selector-operadores" id="btn-operadores" aria-expanded="false" aria-controls="menu-operadores">
       <span class="op-puntos" id="operadores-puntos" aria-hidden="true"></span><span id="operadores-texto">Transportes</span><span class="op-flecha" aria-hidden="true">▾</span>
     </button>
@@ -71,9 +75,6 @@
     <section class="vista-info" id="vista-info" hidden aria-label="Información" data-sin-traducir>
       <button class="vl-volver" id="info-volver"><span lang="es">‹ Mapa</span><span lang="eu">‹ Mapa</span></button>
       <img class="info-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96">
-      <div class="info-idioma" role="group" aria-label="Idioma / Hizkuntza">
-        <button data-idioma="eu">Euskara</button><button data-idioma="es">Castellano</button>
-      </div>
       <div lang="es">
         <p class="info-lema">El transporte de Gipuzkoa en un solo mapa: autobús, topo, tren y bici, dónde están y cuándo pasan.</p>
         <h2>No es una app oficial</h2>

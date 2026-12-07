@@ -191,10 +191,12 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertLess(html.index('<script src="i18n.js"></script>'), html.index('<script src="app.js"></script>'))
         info = html.split('id="vista-info"')[1].split('</section>')[0]
-        for texto in ('No es una app oficial', 'Privacidad', 'Ez da aplikazio ofiziala', 'Pribatutasuna', 'data-idioma="eu"',
+        for texto in ('No es una app oficial', 'Privacidad', 'Ez da aplikazio ofiziala', 'Pribatutasuna',
                       'Aviso legal y contacto', 'Lege-oharra eta harremana', 'mailto:'):
             self.assertIn(texto, info)
-        self.assertIn('id="marca" role="button"', html, 'el logo abre Información')
+        cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
+        for control in ('class="idioma-mini"', 'data-idioma="eu"', 'data-idioma="es"', 'id="btn-info"'):
+            self.assertIn(control, cabecera, 'idioma e Información arriba a la derecha, junto al selector')
 
 
 class TestPrivacidad(unittest.TestCase):

@@ -1351,6 +1351,7 @@ mapa.createPane('lineaSel').style.zIndex = 640;
 function abrirVista(v) {
   document.body.dataset.vista = v;
   $('#vista-info').hidden = v !== 'info';
+  $('#btn-info').setAttribute('aria-pressed', String(v === 'info'));
   if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();
   document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#vista-lineas').hidden = v !== 'lineas';
@@ -2262,12 +2263,11 @@ mapa.attributionControl.addAttribution('Bici: dBizi');   // los bidegorris son d
 pintarBici();
 
 /* ------------------------------------------------------------------ información e idioma */
-// Se abre tocando el logo (o desde «i»); el texto completo, en los dos idiomas, está en index.html
+// Arriba a la derecha: «i» abre y cierra Información (también desde los créditos) y EU | ES cambia el idioma
 traducirPagina();
-$('#marca').addEventListener('click', () => abrirVista('info'));
-$('#marca').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirVista('info'); } });
+$('#btn-info').addEventListener('click', () => abrirVista(document.body.dataset.vista === 'info' ? 'mapa' : 'info'));
 $('#info-volver').onclick = () => abrirVista('mapa');
-document.querySelectorAll('.info-idioma button').forEach((b) => {
+document.querySelectorAll('.idioma-mini button').forEach((b) => {
   b.setAttribute('aria-pressed', String(b.dataset.idioma === idioma));
   b.addEventListener('click', () => cambiarIdioma(b.dataset.idioma));
 });
