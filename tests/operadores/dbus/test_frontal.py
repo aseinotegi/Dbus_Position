@@ -59,6 +59,16 @@ class TestPagina(unittest.TestCase):
         self.assertIn("actuales.size === 1) return avisoBreve(", js)
         self.assertIn('Array.isArray(v) && v.length ? new Set(v) : null', js, 'una lista vacía guardada vale por todos')
 
+    def test_el_mapa_no_sale_de_lo_que_cubre_el_fondo(self):
+        # 7/12/2026: al alejarse o arrastrar fuera de Gipuzkoa el fondo quedaba en blanco y parecía que no cargaba
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        fondo = (FRONTAL.parents[2] / 'plataforma' / 'despliegue' / 'fondo' / 'fondo.sh').read_text(encoding='utf-8')
+        oeste, sur, este, norte = re.search(r'FONDO_ZONA:-(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)', fondo).groups()
+        self.assertIn(f'L.latLngBounds([{sur}, {oeste}], [{norte}, {este}])', js, 'el recuadro del mapa y el del fondo')
+        self.assertIn('mapa.setMaxBounds(GIPUZKOA)', js)
+        self.assertIn('mapa.options.maxBoundsViscosity = 1', js)
+        self.assertIn('getBoundsZoom(GIPUZKOA, true)', js)
+
 
 if __name__ == '__main__':
     unittest.main()

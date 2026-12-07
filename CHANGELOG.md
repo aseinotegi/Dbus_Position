@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.44.0] · 7/12/2026 · El mapa no sale de Gipuzkoa
+- El fondo propio solo cubre Gipuzkoa: al alejarse o arrastrar fuera, el resto quedaba en blanco y parecía que el
+  mapa no cargaba. Ahora no se puede salir del recuadro del fondo ni alejarse tanto que se vea su borde (zoom mínimo
+  11 en móvil y escritorio). Con prueba de que el recuadro del mapa y el del fondo coinciden.
+
 ## [0.43.0] · 7/12/2026 · El bus donde está ahora
 - **Posición estimada por defecto**: el GPS de Dbus llega cada 2 min y con 1:47 de retraso; en su último GPS el bus
   se dibujaba a 622 m (mediana) de donde estaba. Estimado desde la hora del GPS, sin retroceder: 135 m (evaluación
