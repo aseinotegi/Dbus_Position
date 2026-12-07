@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.41.1 · Cerca sin «Elegir otro punto»
+
+**Decisión (usuario)**: con la ubicación y el mapa centrado en uno, elegir otro punto sobra (se mueve el mapa). Se
+retira. La quinta ronda del tester (v0.41.0) confirma los arreglos de la cuarta y deja pendiente: el sentido de la T1
+en «Tus líneas» («→ Añorga 22:34» en vez de «→ Lasarte»), la parada de salida de Lurraldebus dentro del recorrido, el
+chip del mapa como interruptor, la hoja en escritorio y las vías de Renfe.
+
 ## 7/12/2026 (lunes) · v0.41.0 · Mapa despejado y cuarta ronda del tester
 
 **Tester (ronda 4, como tres usuarios)**: lo más grave, un falso «no hay autobuses» en Lurraldebus (origen por defecto
