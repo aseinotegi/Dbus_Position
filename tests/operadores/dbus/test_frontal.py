@@ -164,6 +164,16 @@ class TestPagina(unittest.TestCase):
         self.assertIn("if ($('#menu-operadores').hidden || e.target.closest('#menu-operadores, #btn-operadores')) return;", js)
         self.assertIn('}, true);', js.split("e.target.closest('#menu-operadores, #btn-operadores')")[1][:200])
 
+    def test_movil_mapa_limpio_y_numeros_de_cerca_solo_en_cerca(self):
+        # Usuario (7/12/2026): los números de Cerca se quedaban en Mapa; créditos que ocupaban una franja; + y −
+        # sobran en el móvil (se hace zoom con los dedos)
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn("if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();", js)
+        self.assertEqual(js.count('estado.capaCerca.addTo(mapa)'), 1, 'solo al abrir Cerca')
+        self.assertIn("creditos.classList.add('compacta');", js)
+        self.assertIn('.controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }', css)
+
 
 if __name__ == '__main__':
     unittest.main()

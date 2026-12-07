@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.53.0 · Mapa del móvil más limpio
+
+**Usuario**: los números de Cerca seguían en Mapa; el texto de créditos estorba; sobran + y − en el móvil. Hecho:
+números solo en Cerca, créditos tras un botón «i», y en el móvil solo queda ⌖.
+
 ## 7/12/2026 (lunes) · v0.52.1 · Menú que se cierra tocando fuera
 
 **Usuario**: en el móvil, cerrar el menú de transportes tocando fuera. Hecho, sin que ese toque active lo de debajo.

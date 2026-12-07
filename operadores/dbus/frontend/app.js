@@ -72,8 +72,21 @@ const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.p
   }
 })();
 mapa.attributionControl.addAttribution('Datos: operadores vía Moveuskadi y Open Data Euskadi');
-// En el móvil, los créditos arriba (bajo la fila de operadores): abajo tapaban la hoja y el panel de tus líneas
-if (matchMedia('(max-width: 899px)').matches) mapa.attributionControl.setPosition('topleft');
+// En el móvil, los créditos plegados en un botón «i» abajo a la derecha: el texto entero ocupaba una franja del mapa.
+// Se despliegan al tocarlo (OpenStreetMap y los operadores siguen acreditados, a un toque)
+if (matchMedia('(max-width: 899px)').matches) {
+  mapa.attributionControl.setPosition('bottomright');
+  const creditos = mapa.attributionControl.getContainer();
+  creditos.classList.add('compacta');
+  creditos.setAttribute('role', 'button');
+  creditos.setAttribute('aria-label', 'Créditos del mapa');
+  creditos.tabIndex = 0;
+  L.DomEvent.on(creditos, 'click', (e) => {
+    if (e.target.closest('a') && creditos.classList.contains('abierta')) return;   // los enlaces, si está abierta
+    L.DomEvent.stop(e);
+    creditos.classList.toggle('abierta');
+  });
+}
 mapa.createPane('paradas').style.zIndex = 450;   // encima de los recorridos, debajo de los buses
 const capaBuses = L.layerGroup().addTo(mapa);
 // Con el mapa alejado (toda la red), las etiquetas «hace X min» saturan: solo se muestran de cerca
@@ -83,7 +96,7 @@ mapa.on('zoomend', () => document.getElementById('mapa').classList.remove('zoom'
 const ajustarEtiquetas = () => document.getElementById('mapa').classList.toggle('lejos', mapa.getZoom() < 15);
 mapa.on('zoomend', ajustarEtiquetas);
 ajustarEtiquetas();
-estado.capaCerca.addTo(mapa);
+// Los números de Cerca solo en la pestaña Cerca (al volver a Mapa se quedaban): ver abrirVista
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
@@ -1334,6 +1347,7 @@ mapa.createPane('lineaSel').style.zIndex = 640;
 
 function abrirVista(v) {
   document.body.dataset.vista = v;
+  if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();
   document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#vista-lineas').hidden = v !== 'lineas';
   cerrarTarjeta();
