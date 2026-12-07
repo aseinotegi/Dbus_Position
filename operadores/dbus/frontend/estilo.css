@@ -1026,11 +1026,20 @@ html[data-idioma="eu"] .vista-info [lang="es"], html[data-idioma="es"] .vista-in
 .vista-info p { margin: 0; }
 .info-logo { display: block; height: 56px; width: auto; margin: 10px 0 14px; }
 .info-lema { font-size: 1rem !important; font-weight: 600; }
-.info-idioma { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.08); margin-bottom: 14px; }
-.info-idioma button { height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--suave); cursor: pointer; }
-.info-idioma button[aria-pressed="true"] { background: var(--primario); color: #fff; }
 .info-fuentes { margin: 0; padding-left: 18px; }
 .info-fuentes a, .vista-info p a { color: var(--primario); font-weight: 650; }
-.marca { cursor: pointer; }
-.marca:focus-visible { outline: 3px solid var(--primario); outline-offset: 4px; border-radius: 6px; }
 @media (min-width: 900px) { .vista-info { right: auto; width: 520px; box-shadow: var(--sombra-fuerte); } }
+
+/* Cabecera, a la derecha: EU | ES, «i» y el selector de transportes */
+.idioma-mini { display: inline-flex; margin-left: auto; padding: 3px; gap: 2px; border-radius: 999px; border: 1px solid var(--linea-sep);
+  background: rgba(255, 255, 255, .85); }
+.idioma-mini button { min-width: 30px; height: 30px; padding: 0 6px; border: 0; border-radius: 999px; background: none;
+  font-size: .78rem; font-weight: 800; color: var(--suave); cursor: pointer; }
+.idioma-mini button[aria-pressed="true"] { background: var(--primario); color: #fff; }
+.cab-info { flex: none; width: 38px; height: 38px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--linea-sep);
+  background: rgba(255, 255, 255, .85); font: 700 italic 17px/1 Georgia, serif; color: var(--primario); cursor: pointer; }
+.cab-info[aria-pressed="true"] { background: var(--primario); color: #fff; border-color: var(--primario); }
+.selector-operadores { margin-left: 6px; }
+.idioma-mini button:focus-visible, .cab-info:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+@media (max-width: 380px) { .selector-operadores { padding: 0 6px; gap: 4px; } .op-puntos i { width: 10px; height: 10px; } }
+.marca { margin-right: 8px; }

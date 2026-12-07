@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.55.0] · 7/12/2026 · Idioma e Información en la cabecera
+- Arriba a la derecha, junto al selector de transportes: **EU | ES** para cambiar de idioma y **«i»** para abrir y
+  cerrar Información (aviso legal, privacidad, fuentes). El logo ya no abre Información y el selector de idioma sale
+  de esa página.
+
 ## [0.54.1] · 7/12/2026 · Aviso legal
 - Información: aviso legal con el titular y un correo de contacto para avisar de fallos o proponer mejoras, en
   castellano y euskera.
