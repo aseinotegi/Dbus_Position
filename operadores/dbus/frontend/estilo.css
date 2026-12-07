@@ -1030,7 +1030,7 @@ html[data-idioma="eu"] .vista-info [lang="es"], html[data-idioma="es"] .vista-in
 .info-idioma button { height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--suave); cursor: pointer; }
 .info-idioma button[aria-pressed="true"] { background: var(--primario); color: #fff; }
 .info-fuentes { margin: 0; padding-left: 18px; }
-.info-fuentes a { color: var(--primario); font-weight: 650; }
+.info-fuentes a, .vista-info p a { color: var(--primario); font-weight: 650; }
 .marca { cursor: pointer; }
 .marca:focus-visible { outline: 3px solid var(--primario); outline-offset: 4px; border-radius: 6px; }
 @media (min-width: 900px) { .vista-info { right: auto; width: 520px; box-shadow: var(--sombra-fuerte); } }

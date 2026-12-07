@@ -4,6 +4,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.54.1 · Aviso legal
+
+**Usuario**: titular y contacto del aviso legal, los suyos. Añadidos a Información en los dos idiomas.
+
 ## 7/12/2026 (lunes) · v0.54.0 · Euskera, Información y auditoría de seguridad
 
 **Usuario**: el euskera y la página de información son clave para el MVP; auditoría de seguridad con un agente.
