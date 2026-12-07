@@ -67,5 +67,13 @@ El bus del mapa es una **referencia aproximada**; lo que se promete es la hora d
 - Ajustar la constante de persecución y el tope de paradas con los datos diarios.
 - Usar los buses de delante como sensor de tráfico ([07](07-hoja-de-ruta.md)).
 
+## Experimentos del 7/12/2026 (sin desplegar)
+
+Con 22.134 viajes (29/11–7/12), el **ritmo del propio bus** que aplica el mapa empeora la posición: 153 m de mediana
+frente a 135 m sin él (p90 509 frente a 486 m); suavizado, 140 m. El retraso de un tramo apenas predice el del
+siguiente (correlación 0,21). El **bus de delante** en el mismo tramo, tampoco (0,11–0,15, sin mejora medible). Los
+**semáforos** (391 en Donostia según OpenStreetMap; sus ciclos no son públicos) no explican la dispersión de los
+tramos (0,04). Conclusión: el modelo por tramo, tipo de día y hora ya recoge lo predecible; lo que queda es ruido.
+
 **Fuera de alcance**: un GPS más frecuente o con menos retraso. Depende de la infraestructura de Dbus y no va a
 cambiar (7/12/2026): las mejoras tienen que salir del modelo, con un GPS cada 120 s publicado 107 s después.

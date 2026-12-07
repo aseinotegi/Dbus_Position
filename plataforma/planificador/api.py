@@ -5,6 +5,8 @@
   GET /api/v1/planificar?desde=Gros&hasta=Tolosa      viajes con horas previstas (hoy) o programadas
       desde / hasta: id de lugar («L123»), «lat,lon» o texto · hora=HH:MM · fecha=AAAA-MM-DD · opciones=3
   GET /api/v1/estado                                  redes cargadas y último refresco del tiempo real
+  GET /api/v1/bici                                    estaciones de dBizi con bicis y huecos libres (tiempo real)
+  GET /api/v1/bidegorris                              bidegorris de Gipuzkoa (GeoJSON de OpenStreetMap)
 """
 
 from __future__ import annotations
@@ -16,11 +18,14 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import Response
 from fastapi.middleware.gzip import GZipMiddleware
 
+from ..comun.config import DATOS
 from ..red_multimodal import paradas as paradas_mod
 from ..red_multimodal.red import hora as hhmm
 from ..tiempo_real.previsto import LOCAL
+from . import bici as bici_mod
 from . import lineas as lineas_mod
 from .raptor import etiquetas
 from .servicio import Servicio
@@ -136,8 +141,10 @@ def itinerario_json(red, plan, it, origen, destino):
             'tramos': tramos}
 
 
-def crear_app(servicio=None):
+def crear_app(servicio=None, estaciones_bici=None, bidegorris=None):
     servicio = servicio or Servicio(tiempo_real=os.environ.get('PLANIFICADOR_TIEMPO_REAL', '1') != '0')
+    estaciones_bici = estaciones_bici or bici_mod.Estaciones()
+    bidegorris = bidegorris or bici_mod.Bidegorris(DATOS / 'bici' / 'bidegorris.geojson')
 
     @asynccontextmanager
     async def lifespan(app):
@@ -260,6 +267,24 @@ def crear_app(servicio=None):
         instante, lista = servicio.vehiculos
         return {'instante_utc': instante.isoformat(timespec='seconds') if instante else None,
                 'vehiculos': [dict(v, operador=operador_texto(v['operador'])) for v in lista]}
+
+    @app.get('/api/v1/bici')
+    def bici():
+        """Estaciones de dBizi: bicis libres (eléctricas y mecánicas) y anclajes libres, de su GBFS."""
+        try:
+            return estaciones_bici.obtener()
+        except bici_mod.NoDisponible:
+            raise HTTPException(503, 'dBizi no responde ahora', headers={'Retry-After': '60'}) from None
+
+    @app.get('/api/v1/bidegorris')
+    def bidegorris_geojson():
+        """Bidegorris de Gipuzkoa (OpenStreetMap). 503 mientras se genera la primera vez."""
+        try:
+            cuerpo = bidegorris.obtener()
+        except bici_mod.NoDisponible as e:
+            raise HTTPException(503, str(e), headers={'Retry-After': '120'}) from None
+        return Response(cuerpo, media_type='application/json',
+                        headers={'Cache-Control': 'public, max-age=3600'})
 
     @app.get('/api/v1/planificar')
     def planificar(desde: str = Query(..., max_length=120), hasta: str = Query(..., max_length=120),

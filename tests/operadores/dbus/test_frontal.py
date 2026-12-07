@@ -57,7 +57,7 @@ class TestPagina(unittest.TestCase):
         # Ronda 6 del tester: quitar el único transporte dejaba el mapa vacío con «Ninguno»
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
         self.assertIn("actuales.size === 1) return avisoBreve(", js)
-        self.assertIn('Array.isArray(v) && v.length ? new Set(v) : null', js, 'una lista vacía guardada vale por todos')
+        self.assertIn('if (!Array.isArray(v) || !v.length) return null;', js, 'una lista vacía guardada vale por todos')
 
     def test_el_mapa_no_sale_de_lo_que_cubre_el_fondo(self):
         # 7/12/2026: al alejarse o arrastrar fuera de Gipuzkoa el fondo quedaba en blanco y parecía que no cargaba
@@ -68,6 +68,17 @@ class TestPagina(unittest.TestCase):
         self.assertIn('mapa.setMaxBounds(GIPUZKOA)', js)
         self.assertIn('mapa.options.maxBoundsViscosity = 1', js)
         self.assertIn('getBoundsZoom(GIPUZKOA, true)', js)
+
+    def test_bici_es_un_transporte_sin_lineas_y_enlaza_la_app_oficial(self):
+        # 7/12/2026: «Bici» (dBizi y bidegorris) va en el selector, pero no en Líneas (no tiene)
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("bici: { nombre: 'Bici'", js)
+        self.assertIn("const GRUPOS_LINEAS = Object.keys(GRUPOS).filter((g) => g !== 'bici');", js)
+        self.assertIn('${GRUPOS_LINEAS.map((g) => [g, GRUPOS[g]])', js)
+        for enlace in ('apps.apple.com/es/app/pbsc/id557237724', 'play.google.com/store/apps/details?id=pbsc.bikes'):
+            self.assertIn(enlace, js)          # las de dbizi.eus (la app de PBSC), no una no oficial
+        servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
+        self.assertIn("'/api/plan/bici', '/api/plan/bidegorris'", servidor)
 
 
 if __name__ == '__main__':

@@ -9,6 +9,8 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
 | 1p | **Posición del bus: más allá de 135 m.** Medir en la evaluación el ritmo del bus (producción lo usa y la evaluación no), y probar el bus de delante de la misma línea como sensor de tráfico. **Descartado** pedir a Dbus un GPS más frecuente: es su infraestructura y no va a cambiar (decisión del 7/12/2026); se trabaja con el GPS cada 120 s y 107 s de retraso | La estimación ya está por defecto (v0.43.0); toda mejora tiene que salir de cómo usamos los datos que hay | Alto | Medio |
+| 1r | **Quitar el ritmo del bus de la posición del mapa**: en el experimento del 7/12 (22.134 viajes) la posición empeora con él (153 m frente a 135 m de mediana); el bus de delante y los semáforos no aportan | Mejora medida de 18 m sin coste | Medio | Bajo |
+| 1s | **Bici, siguientes pasos**: estaciones de dBizi en Cerca, histórico de su estado (cuándo se vacía cada estación) y confirmar la licencia del GBFS | La bici como un transporte más también al buscar cerca | Medio | Medio |
 | 1q | **Cerca sin ubicación** (ronda 6 del tester): solo una nota; decidir si vuelve «Elegir un punto en el mapa» únicamente cuando no hay ubicación | Quien no comparte ubicación no puede usar Cerca | Medio | Bajo |
 | 1b | ✅ v0.36.0 **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
 | 1c | **Llegadas de Lurraldebus y urbanos según horario** en el mapa (posición teórica, marcada como tal) | Sin tiempo real publicado, es lo único posible | Medio | Medio |

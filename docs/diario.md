@@ -4,6 +4,26 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.45.0 · Bici y experimentos de posición
+
+**Experimentos de posición (sin desplegar; 29/11–7/12, 22.134 viajes de Dbus, solo lectura)**:
+
+| Estrategia | Mediana | p90 |
+| --- | --- | --- |
+| Estimación sin ritmo (informe diario) | 135 m | 486 m |
+| Ritmo del propio bus, como el mapa en producción | 153 m | 509 m |
+| Ritmo suave (EMA 0,3, entre 0,8 y 1,4) | 140 m | 489 m |
+| Bus de delante en el mismo tramo | 135 m | 485 m |
+
+El ritmo que aplica hoy el mapa **empeora** la posición (+18 m de mediana): el retraso de un tramo apenas predice el
+siguiente (correlación 0,21) y el del bus de delante aún menos (0,11–0,15 según el intervalo). El modelo por tramo y
+hora ya recoge la hora del día (residuo mediano 0,98–1,0). Semáforos: 391 en Donostia (OpenStreetMap; no hay datos
+abiertos de sus ciclos); su densidad no explica la dispersión de los tramos (correlación 0,04). Pendiente de decidir:
+quitar el ritmo de la posición del mapa.
+
+**Usuario**: integrar la bici como un transporte más (bidegorris de Gipuzkoa y dBizi, con enlace a su app). **Hecho**
+en la v0.45.0; dBizi publica GBFS (PBSC) con 70 estaciones; los GPX de la Diputación no se pueden descargar.
+
 ## 7/12/2026 (lunes) · v0.44.0 · El mapa no sale de Gipuzkoa
 
 **Usuario**: alejándose, fuera de Gipuzkoa el mapa quedaba en blanco y daba sensación de no cargar. **Hecho**: el

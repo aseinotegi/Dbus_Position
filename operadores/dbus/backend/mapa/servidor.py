@@ -1263,7 +1263,7 @@ def crear_manejador(motor, limites=None):
                 return self._fondo()
             if url.path in ('/api/plan/lugares', '/api/plan/planificar', '/api/plan/paradas', '/api/plan/parada',
                             '/api/plan/vehiculos', '/api/plan/lineas', '/api/plan/linea', '/api/plan/favoritas', '/api/plan/tramo',
-                            '/api/plan/estaciones', '/api/plan/directos'):
+                            '/api/plan/estaciones', '/api/plan/directos', '/api/plan/bici', '/api/plan/bidegorris'):
                 return self._planificador(url.path.rsplit('/', 1)[1], url.query)
             if url.path == '/api/datos':
                 linea = (parse_qs(url.query).get('linea') or [None])[0]
