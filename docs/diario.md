@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.44.0 · El mapa no sale de Gipuzkoa
+
+**Usuario**: alejándose, fuera de Gipuzkoa el mapa quedaba en blanco y daba sensación de no cargar. **Hecho**: el
+mapa queda dentro del recuadro del fondo (el mismo de `fondo.sh`) y el zoom mínimo deja la pantalla siempre dentro.
+
 ## 7/12/2026 (lunes) · v0.43.0 · El bus donde está ahora
 
 **Usuario**: tras una semana de datos, los buses no parecen estar donde están. **Análisis**: Dbus manda un GPS cada

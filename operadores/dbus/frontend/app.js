@@ -1200,7 +1200,16 @@ function alternarFavoritaLinea(l) {
 // «completo» (⤢): todo su recorrido en los dos sentidos, todos sus vehículos y todas sus paradas.
 const REFRESCO_FAV_MS = 30000;
 const GRUPOS_CON_VEHICULOS = new Set(['dbus', 'euskotren', 'renfe']);
-const GIPUZKOA = L.latLngBounds([42.9, -2.65], [43.45, -1.7]);
+const GIPUZKOA = L.latLngBounds([42.9, -2.65], [43.45, -1.7]);   // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
+// Fuera de este recuadro el fondo está en blanco y parecía que el mapa no cargaba: no se puede salir arrastrando ni
+// alejarse tanto que se vea el borde (el zoom mínimo es el que deja la pantalla entera dentro del recuadro)
+function limitarAlFondo() {
+  mapa.setMinZoom(Math.max(8, mapa.getBoundsZoom(GIPUZKOA, true)));
+}
+mapa.options.maxBoundsViscosity = 1;
+mapa.setMaxBounds(GIPUZKOA);
+limitarAlFondo();
+mapa.on('resize', limitarAlFondo);
 const TRAMO_MAX_MIN = 20;          // más lejos, basta con el tiempo: el recorrido cruzaría media ciudad
 const OCULTAS_CADUCAN_MS = 12 * 3600 * 1000;
 const leerLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
