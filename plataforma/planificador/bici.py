@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -80,8 +81,9 @@ def combinar(info, estado, electricas=frozenset(ELECTRICAS)):
         tipos = {t.get('vehicle_type_id'): int(t.get('count') or 0) for t in st.get('vehicle_types_available') or []}
         n_elec = sum(n for t, n in tipos.items() if t in electricas)
         bicis = int(st.get('num_bikes_available') or 0)
-        nombre = str(s.get('name') or sid)
-        nombre = nombre.split(' - ', 1)[1].strip().title() if ' - ' in nombre else nombre.strip().title()
+        # «02 - BRETXA», «49- Altza Kiroldegia», «50 – Harrobieta»: sin el número de delante
+        nombre = re.sub(r'^\s*\d+\s*[-–]\s*', '', str(s.get('name') or sid)).strip()
+        nombre = nombre.title() if nombre.isupper() else nombre
         salida.append({'id': sid, 'nombre': nombre, 'direccion': (s.get('address') or '').strip() or None,
                        'lat': round(float(lat), 6), 'lon': round(float(lon), 6),
                        'capacidad': s.get('capacity'), 'bicis': bicis,

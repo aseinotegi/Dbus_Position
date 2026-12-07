@@ -42,6 +42,15 @@ class TestEstaciones(unittest.TestCase):
         self.assertEqual((s['nombre'], s['bicis'], s['electricas'], s['mecanicas'], s['huecos']), ('Bretxa', 9, 7, 2, 5))
         self.assertEqual(s['actualizado_utc'], '2026-12-07T09:42:26+00:00')
 
+    def test_nombre_sin_numero_delante(self):
+        # Regresión 7/12/2026: «49- Altza Kiroldegia» salía con el número (solo se quitaba « - »)
+        estado = {'data': {'stations': [{'station_id': k, 'num_bikes_available': 1, 'num_docks_available': 1} for k in '123']}}
+        info = {'data': {'stations': [{'station_id': '1', 'name': '49- Altza Kiroldegia', 'lat': 43.3, 'lon': -1.9},
+                                      {'station_id': '2', 'name': '02 - BRETXA', 'lat': 43.3, 'lon': -1.9},
+                                      {'station_id': '3', 'name': 'Antso Jakituna / Sancho El Sabio', 'lat': 43.3, 'lon': -1.9}]}}
+        self.assertEqual([s['nombre'] for s in bici.combinar(info, estado)],
+                         ['Altza Kiroldegia', 'Bretxa', 'Antso Jakituna / Sancho El Sabio'])
+
     def test_electricas_segun_el_feed(self):
         # Regresión del primer borrador: con los tipos fijos (EFIT, BOOST) las COSMO contaban como mecánicas
         self.assertEqual(bici.electricas_de(TIPOS), {'BOOST', 'COSMO'})

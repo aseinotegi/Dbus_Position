@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.52.0] · 7/12/2026 · Un solo selector de transportes
+- **Manda el selector de arriba**: Líneas ya no tiene sus propias pestañas de operador (no obedecían al de arriba:
+  con solo Euskotren activo seguía enseñando Dbus). Ahora muestra, por secciones, los transportes que tengas activos
+  y cambia al momento si cambias la selección. El buscador busca en todos ellos.
+- **Bici en Líneas**: con la bici activa, sus 70 estaciones con lo básico (eléctricas, mecánicas y anclajes libres),
+  las más cercanas primero; al tocar una, se abre en el mapa.
+- **«¿De dónde a dónde?» común**: pregunta a la vez a Euskotren, Renfe y Lurraldebus (los activos) y junta los
+  viajes por hora (de Intxaurrondo a Pasaia: T0, T1, E1 y C1). Si el sitio es de un transporte que no tienes activo,
+  lo dice y ofrece activarlo.
+- Nombres de estación de dBizi sin el número de delante («49- Altza Kiroldegia» → «Altza Kiroldegia»).
+
 ## [0.51.0] · 7/12/2026 · Una sola vía, la real
 - **Red de tren de OpenStreetMap**: antes se dibujaba con los trazados GTFS de cada línea y destino (algo desplazados
   entre sí): salían vías paralelas que se cortaban y rectas por el campo donde el operador solo da estaciones. Ahora,

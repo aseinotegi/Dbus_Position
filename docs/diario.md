@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.52.0 · Un solo selector
+
+**Usuario**: el selector de arriba y las pestañas de Líneas no se hablaban; debe mandar el de arriba, y con la bici
+activa ver sus estaciones. **Hecho**: Líneas por secciones de los transportes activos (y dBizi), sin pestañas, y el
+«¿De dónde a dónde?» común a los trenes e interurbanos activos.
+
 ## 7/12/2026 (lunes) · v0.51.0 · Una sola vía, la real
 
 **Usuario**: «el tren tiene una única vía»; en el mapa salían vías paralelas que se cortaban. **Causa**: cada línea y
