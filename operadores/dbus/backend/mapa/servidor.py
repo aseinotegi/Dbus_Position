@@ -53,6 +53,7 @@ MAX_ESTIMACION_S = 600        # más allá no se dibuja posición estimada
 RETENER_TRAS_S = 240          # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
 MAX_PARADAS_ADELANTE = 2      # la estimación no pasa de la 2.ª parada por delante del último GPS
 FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
+AJUSTAR_POSICION_POR_RITMO = False   # medido el 7/12/2026: el ritmo empeora la posición (ver docs/modelos/05)
 PARADAS_PREDICCION = 5        # próximas paradas para las que se guarda la predicción de llegada
 ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 min'))
 METODOS_MARCADOR = ('gps', 'dbus', 'horario')
@@ -932,7 +933,9 @@ class Motor:
                 inicio = salida
         delante = [d for _, d in rec.paradas if d > metros + 5]
         limite = delante[MAX_PARADAS_ADELANTE - 1] if len(delante) >= MAX_PARADAS_ADELANTE else rec.largo
-        factor = self.factor(vid, v['viaje_id'])
+        # Sin el ritmo del bus: en el experimento del 7/12/2026 (22.134 viajes) empeoraba la posición (153 m de
+        # error mediano frente a 135 m). El ritmo sigue en las llegadas (eta_bus)
+        factor = 1.0 if not AJUSTAR_POSICION_POR_RITMO else self.factor(vid, v['viaje_id'])
         est, fuente = metros, None
         if transcurrido > 0:
             est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, inicio, transcurrido, factor, limite)

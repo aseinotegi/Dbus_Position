@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.46.0] · 7/12/2026 · Bus sin ritmo, vuelta a la pestaña y enlace de dBizi
+- **Posición del bus sin el ritmo**: en el experimento con 22.134 viajes el ritmo del bus empeoraba la posición
+  (153 m de error mediano frente a 135 m). La posición ya no lo usa; las llegadas, sí. Con prueba.
+- **Al volver a la pestaña** (vídeo del usuario), los buses corrían por la calle y giraban durante segundos para
+  recuperar el tiempo en segundo plano. Ahora se colocan directamente en su sitio y con su rumbo, y se piden datos
+  nuevos al instante.
+- **dBizi**: en el ordenador (y en el iPad, que se presenta como Mac) el botón llevaba a dbizi.eus y no a la app de
+  PBSC. Ahora el móvil va a su tienda y, si no se sabe, se ofrecen App Store y Google Play.
+- Las ventanas del mapa (estación, parada, bus) ya no quedan cortadas bajo la cabecera translúcida.
+
 ## [0.45.0] · 7/12/2026 · Bici: dBizi y bidegorris
 - **«Bici», un transporte más** en el selector. Al elegirlo se resaltan los **bidegorris de toda Gipuzkoa**
   (OpenStreetMap: 2.146 tramos, ~390 km; a cualquier zoom, el fondo solo los traía desde el 13) y, de cerca, las

@@ -80,6 +80,22 @@ class TestPagina(unittest.TestCase):
         servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
         self.assertIn("'/api/plan/bici', '/api/plan/bidegorris'", servidor)
 
+    def test_al_volver_a_la_pestana_los_buses_no_arrastran_el_atraso(self):
+        # Vídeo del usuario (7/12/2026): al volver a la pestaña los buses corrían y giraban durante segundos
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("document.addEventListener('visibilitychange'", js)
+        self.assertIn('if (ahora - ultimoFotograma > PAUSA_LARGA_MS) colocarYa();', js)
+        self.assertIn('.sin-transicion .bus2 .cuerpo { transition: none !important; }',
+                      (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
+
+    def test_dbizi_en_el_ordenador_ofrece_las_dos_tiendas(self):
+        # El usuario (7/12/2026): «no me lleva a PBSC». Sin móvil reconocido el enlace iba a dbizi.eus
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertNotIn("'https://www.dbizi.eus/es/bienvenido'", js)
+        self.assertIn("navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1", js, 'el iPad, como iOS')
+        self.assertIn('href="${TIENDAS_DBIZI.ios}"', js)
+        self.assertIn('href="${TIENDAS_DBIZI.android}"', js)
+
 
 if __name__ == '__main__':
     unittest.main()

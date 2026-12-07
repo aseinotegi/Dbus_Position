@@ -299,3 +299,30 @@ class TestProveedorPlanificador(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestPosicionSinRitmo(unittest.TestCase):
+    """``Motor.estimacion``: la posición del mapa no usa el ritmo del bus.
+
+    Regresión 7/12/2026: con 22.134 viajes (29/11–7/12), aplicar el ritmo empeoraba la posición (153 m de error
+    mediano frente a 135 m sin él). El ritmo se sigue usando para las llegadas."""
+
+    def test_avanza_con_factor_1_aunque_el_bus_vaya_lento(self):
+        from unittest.mock import Mock
+        from operadores.dbus.backend.mapa.servidor import Motor
+        g = Gtfs()
+        rec = g.recorrido('IDA')
+        gps = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+        m = Motor.__new__(Motor)
+        m.args = SimpleNamespace(estimacion_desde='gps')
+        m.mostrado = {}
+        m.ritmos = {'601': {'viaje': A, 'factor': 2.0}}            # va el doble de lento de lo normal
+        m.predictor = Mock()
+        m.predictor.avanzar.return_value = (rec.paradas[1][1] + 200, 'histórico')
+        m.salida_programada = Mock(return_value=None)
+        v = {'vehiculo_id': '601', 'viaje_id': A, 'gps': gps, 'recepcion': gps + timedelta(seconds=100)}
+        e = m.estimacion(v, {'shape': 'IDA'}, rec, rec.paradas[1][1], gps + timedelta(seconds=150))
+        factor_usado = m.predictor.avanzar.call_args.args[5]
+        self.assertEqual(factor_usado, 1.0)
+        self.assertEqual(e['factor'], 1.0)
+        self.assertEqual(m.factor('601', A), 2.0, 'el ritmo se conserva para las llegadas')

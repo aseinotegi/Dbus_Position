@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.46.0 · Bus sin ritmo y vuelta a la pestaña
+
+**Decisión (usuario)**: quitar el ritmo de la posición (medido: 153 → 135 m). **Vídeo del usuario**: al volver a la
+pestaña, varios buses (17, 8, 14, 37) aparecían con el rumbo equivocado y corrían/giraban durante 4–5 s: el navegador
+para la animación en segundo plano y al volver se animaba todo el atraso. Ahora se colocan de golpe. **dBizi**: «no
+me lleva a PBSC» en el ordenador (iba a dbizi.eus): ahora las dos tiendas.
+
 ## 7/12/2026 (lunes) · v0.45.0 · Bici y experimentos de posición
 
 **Experimentos de posición (sin desplegar; 29/11–7/12, 22.134 viajes de Dbus, solo lectura)**:
