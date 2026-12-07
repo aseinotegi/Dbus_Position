@@ -107,6 +107,18 @@ class TestPueblosYNombres(unittest.TestCase):
         r = dr.buscar(red_lurraldebus(), 'renfe', 'o', 'Gros', 8 * H)          # demasiado vago: sugerencias
         self.assertGreater(len(r['desde']['sugerencias']), 1)
 
+    def test_desde_un_pueblo_sale_de_tu_parada_mas_cercana(self):
+        # Regresión 7/12/2026 (tester): en la estación de Renfe de Donostia proponía el BI02 desde Gipuzkoa Plaza
+        # (la primera parada del autobús en Donostia) con el mismo autobús pasando a 30 m
+        v = dr.buscar(red_lurraldebus(), 'lurraldebus', 'Donostia', 'Tolosa', 8 * H, cerca=(43.3001, -1.9901))['viajes'][0]
+        self.assertEqual((v['desde_parada'], v['sale']), ('Tolosa Hiribidea 5', '09:15'))
+        self.assertLess(v['a_pie_m'], 30)
+
+    def test_no_propone_lo_que_sale_antes_de_que_llegues_andando(self):
+        lejos = (43.3072, -1.99)                                   # ~800 m de la parada: 10 min andando
+        self.assertEqual(dr.buscar(red_lurraldebus(), 'lurraldebus', 'Donostia', 'Tolosa', 9 * H + 600, cerca=lejos)['viajes'], [])
+        self.assertEqual(len(dr.buscar(red_lurraldebus(), 'lurraldebus', 'Donostia', 'Tolosa', 9 * H + 200, cerca=lejos)['viajes']), 1)
+
     def test_cada_viaje_dice_su_operador_para_el_color(self):
         v = dr.buscar(red_lurraldebus(), 'lurraldebus', 'Donostia', 'Tolosa', 8 * H)['viajes'][0]
         self.assertEqual(v['grupo'], 'lurraldebus')               # antes las placas salían grises (sin color)
@@ -131,13 +143,16 @@ class TestAPI(unittest.TestCase):
         self.servicio.directos.return_value = dr.buscar(red(), 'euskotren', 'Bentaberri', 'Intxaurrondo', 8 * H)
         d = self.cliente.get('/api/v1/directos', params={'grupo': 'euskotren', 'desde': 'Bentaberri', 'hasta': 'Intxaurrondo'}).json()
         self.assertEqual((d['viajes'][0]['linea'], d['viajes'][0]['color']), ('E1', '#0055A5'))
-        self.servicio.directos.assert_called_with('euskotren', 'Bentaberri', 'Intxaurrondo')
+        self.servicio.directos.assert_called_with('euskotren', 'Bentaberri', 'Intxaurrondo', cerca=None)
+        self.cliente.get('/api/v1/directos', params={'grupo': 'lurraldebus', 'desde': 'Donostia', 'hasta': 'Tolosa', 'lat': 43.3, 'lon': -1.99})
+        self.servicio.directos.assert_called_with('lurraldebus', 'Donostia', 'Tolosa', cerca=(43.3, -1.99))
 
     def test_limites(self):
         g = lambda p: self.cliente.get('/api/v1/directos', params=p).status_code  # noqa: E731
         self.assertEqual(g({'grupo': 'metro', 'desde': 'a', 'hasta': 'b'}), 422)
         self.assertEqual(g({'grupo': 'euskotren', 'desde': '<script>', 'hasta': 'b'}), 422)
         self.assertEqual(g({'grupo': 'euskotren', 'desde': 'a' * 121, 'hasta': 'b'}), 422)
+        self.assertEqual(g({'grupo': 'euskotren', 'desde': 'a', 'hasta': 'b', 'lat': 43.3}), 422)
 
 
 if __name__ == '__main__':

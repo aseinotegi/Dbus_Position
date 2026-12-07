@@ -244,9 +244,13 @@ def crear_app(servicio=None):
 
     @app.get('/api/v1/directos')
     def directos(grupo: str = Query(..., pattern=GRUPO), desde: str = Query(..., max_length=120, pattern=ESTACION),
-                 hasta: str = Query(..., max_length=120, pattern=ESTACION)):
-        """Próximos viajes directos de ``desde`` a ``hasta`` (nombres de estación) con su línea, salida y llegada."""
-        r = servicio.directos(grupo, desde, hasta)
+                 hasta: str = Query(..., max_length=120, pattern=ESTACION),
+                 lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180)):
+        """Próximos viajes directos de ``desde`` a ``hasta`` (estación o pueblo) con su línea, salida y llegada. Con
+        ``lat``/``lon``: desde un pueblo sale de la parada más cercana a ti y dice a cuánto está."""
+        if (lat is None) != (lon is None):
+            raise HTTPException(422, 'lat y lon van juntas')
+        r = servicio.directos(grupo, desde, hasta, cerca=(lat, lon) if lat is not None else None)
         return dict(r, viajes=[dict(v, operador_nombre=operador_texto(v['operador']), color=color_linea(v.get('color')))
                                for v in r['viajes']])
 

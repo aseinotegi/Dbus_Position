@@ -239,13 +239,14 @@ class Servicio:
             cache[grupo] = directos_mod.estaciones(red, grupo)
         return cache[grupo]
 
-    def directos(self, grupo, desde, hasta, ahora=None):
+    def directos(self, grupo, desde, hasta, ahora=None, cerca=None):
         """Próximos viajes directos entre dos estaciones, con hora prevista donde hay tiempo real."""
         red, _plan, _info = self.con_previsiones(date.today())
         ahora = ahora or datetime.now(previsto.LOCAL)
         return directos_mod.buscar(red, grupo, desde, hasta, ahora.hour * 3600 + ahora.minute * 60 + ahora.second,
                                    est=self.estaciones(grupo),
-                                   otros={g: self.estaciones(g) for g in ('euskotren', 'renfe', 'lurraldebus') if g != grupo})
+                                   otros={g: self.estaciones(g) for g in ('euskotren', 'renfe', 'lurraldebus') if g != grupo},
+                                   cerca=cerca)
 
     def tramo(self, viaje, parada, lat, lon, ahora=None, desde=None):
         """Recorrido del vehículo del ``viaje`` hasta ``parada`` por su trazado (hora prevista donde hay tiempo real)."""

@@ -4,6 +4,21 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.41.0] · 7/12/2026 · Mapa despejado y la cuarta ronda del tester
+- **Mapa despejado**: fuera la fila de operadores de arriba (se cortaba) y el panel de favoritas (comía mapa). Los
+  operadores, en un menú del botón de capas; tus líneas, en **Líneas → «Tus líneas»**, con los dos sentidos, lo que
+  falta y «En el mapa / Oculta» por línea, ⤢ recorrido completo y quitar. En el mapa, solo un chip con las líneas que
+  se ven («33 T1 · Tus líneas ›»). Desaparece «Ver todo»: sin líneas a la vista, el mapa lo enseña todo.
+- **«¿De dónde a dónde?»**: en Lurraldebus el origen por defecto es tu **pueblo** (la parada más cercana podía no tener
+  servicio y daba un falso «no hay autobuses»); desde un pueblo, cada viaje sale de **tu parada más cercana**, dice a
+  cuánto está y no propone lo que sale antes de que llegues andando. API `directos` con `lat`/`lon`. Con pruebas.
+- **Cerca**: abierta con la lista si hay ubicación; paradas numeradas en la lista y en el mapa; las que no tienen
+  servicio, al final.
+- De noche, «sin más hoy» en vez de «—»; tras la bienvenida, el mapa en ti a nivel de calle; estaciones de tren más
+  pequeñas y cuadradas (no se confunden con los trenes); la hoja avisa de que Lurraldebus y urbanos solo tienen horario;
+  lo técnico de la hoja, en «Acerca de los datos»; app instalable (manifiesto e icono, que además quita el 404 del
+  favicon); los tramos de varios trenes por la misma vía, en una sola línea.
+
 ## [0.40.0] · 6/12/2026 · Un mapa legible de lejos
 - **Sin burbujas de paradas**: a zoom 13 había 51 burbujas con número (paradas de cinco operadores, autobuses y
   trenes). Ahora las paradas de autobús aparecen de cerca (zoom 15), una a una; de lejos, un aviso discreto («Acerca el
