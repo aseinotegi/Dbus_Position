@@ -21,7 +21,7 @@
   <!-- Marca propia (no es una app oficial: el logo institucional solo con permiso) -->
   <header class="cabecera">
     <!-- Logo propio (7/12/2026): el completo en la cabecera; el símbolo solo, en el icono de la app y espacios pequeños -->
-    <div class="marca"><img class="marca-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96"><img class="marca-simbolo" src="marca/simbolo.png" alt="Gipuzkoa mugituz" width="121" height="128"></div>
+    <div class="marca" id="marca" role="button" tabindex="0" aria-label="Información"><img class="marca-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96"><img class="marca-simbolo" src="marca/simbolo.png" alt="Gipuzkoa mugituz" width="121" height="128"></div>
     <button class="boton-circulo" id="abrir-favoritas" hidden aria-label="Líneas de Dbus"></button>
     <!-- Qué transportes se ven: a la vista, junto a la marca (antes un icono de capas que no se entendía) -->
     <button class="selector-operadores" id="btn-operadores" aria-expanded="false" aria-controls="menu-operadores">
@@ -67,6 +67,41 @@
       <div id="hoja-parada-cuerpo"></div>
     </section>
 
+    <!-- Información (7/12/2026): qué es, privacidad, fuentes e idioma. Se abre desde el logo y desde «i» -->
+    <section class="vista-info" id="vista-info" hidden aria-label="Información" data-sin-traducir>
+      <button class="vl-volver" id="info-volver"><span lang="es">‹ Mapa</span><span lang="eu">‹ Mapa</span></button>
+      <img class="info-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96">
+      <div class="info-idioma" role="group" aria-label="Idioma / Hizkuntza">
+        <button data-idioma="eu">Euskara</button><button data-idioma="es">Castellano</button>
+      </div>
+      <div lang="es">
+        <p class="info-lema">El transporte de Gipuzkoa en un solo mapa: autobús, topo, tren y bici, dónde están y cuándo pasan.</p>
+        <h2>No es una app oficial</h2>
+        <p>Es un proyecto independiente. No pertenece a Dbus, Lurraldebus, Euskotren, Renfe, dBizi ni a ninguna administración, ni está avalado por ellos. Las horas y las posiciones son orientativas: para algo importante, consulta al operador.</p>
+        <h2>Cómo leer los datos</h2>
+        <p>Donde el operador publica tiempo real (Dbus, Euskotren y Renfe) verás la hora prevista; si no (Lurraldebus y urbanos), la del horario, en gris. La posición de los autobuses de Dbus se calcula a partir de su último GPS, que llega con unos dos minutos de retraso.</p>
+        <h2>Privacidad</h2>
+        <p>No hay cuentas ni cookies de seguimiento. Tus preferencias (transportes, líneas favoritas e idioma) se guardan solo en tu móvil. Si compartes tu ubicación, se usa para buscar paradas cercanas: se envía al servidor con cada consulta y no se guarda. Se envía redondeada a unos 10 m. La web pasa por Cloudflare, y el mapa carga sus piezas de unpkg, OpenFreeMap y OpenStreetMap: todos ellos ven datos técnicos de la conexión, como la dirección IP. «Cómo llegar» abre Google Maps con el destino que escribas y tu ubicación.</p>
+        <h2>Fuentes y licencias</h2>
+      </div>
+      <div lang="eu">
+        <p class="info-lema">Gipuzkoako garraioa mapa bakar batean: autobusa, topoa, trena eta bizikleta, non dauden eta noiz pasatzen diren.</p>
+        <h2>Ez da aplikazio ofiziala</h2>
+        <p>Proiektu independentea da. Ez da Dbus, Lurraldebus, Euskotren, Renfe, dBizi edo inongo administrazioren jabetzakoa, eta haiek ez dute babesten. Orduak eta kokapenak gutxi gorabeherakoak dira: zerbait garrantzitsua bada, galdetu operadoreari.</p>
+        <h2>Nola irakurri datuak</h2>
+        <p>Operadoreak denbora errealeko datuak argitaratzen dituenean (Dbus, Euskotren eta Renfe), aurreikusitako ordua ikusiko duzu; bestela (Lurraldebus eta hiri-autobusak), ordutegikoa, grisez. Dbus-en autobusen kokapena azken GPSetik kalkulatzen da, eta GPS hori bi minutu inguruko atzerapenarekin iristen da.</p>
+        <h2>Pribatutasuna</h2>
+        <p>Ez dago konturik, ezta jarraipen-cookierik ere. Zure hobespenak (garraioak, gogoko lineak eta hizkuntza) zure mugikorrean bakarrik gordetzen dira. Zure kokapena partekatzen baduzu, inguruko geltokiak bilatzeko erabiltzen da: kontsulta bakoitzean zerbitzarira bidaltzen da eta ez da gordetzen. 10 m ingurura biribilduta bidaltzen da. Webgunea Cloudflaretik igarotzen da, eta mapak unpkg, OpenFreeMap eta OpenStreetMap zerbitzuetatik kargatzen ditu bere atalak: guztiek ikusten dituzte konexioaren datu teknikoak, IP helbidea adibidez. «Nola iritsi» botoiak Google Maps irekitzen du idatzi duzun helmugarekin eta zure kokapenarekin.</p>
+        <h2>Iturriak eta lizentziak</h2>
+      </div>
+      <ul class="info-fuentes">
+        <li><a href="https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/" target="_blank" rel="noopener">Moveuskadi · Open Data Euskadi</a> <span lang="es">— horarios y tiempo real de los operadores</span><span lang="eu">— operadoreen ordutegiak eta denbora erreala</span></li>
+        <li><a href="https://data.renfe.com/" target="_blank" rel="noopener">Renfe Data</a> <span lang="es">— trenes de Cercanías</span><span lang="eu">— aldiriko trenak</span></li>
+        <li><a href="https://www.dbizi.eus/" target="_blank" rel="noopener">dBizi</a> <span lang="es">— estaciones y bicis (GBFS)</span><span lang="eu">— geltokiak eta bizikletak (GBFS)</span></li>
+        <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> <span lang="es">— mapa, vías y bidegorris (ODbL)</span><span lang="eu">— mapa, trenbideak eta bidegorriak (ODbL)</span></li>
+        <li><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a> · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></li>
+      </ul>
+    </section>
     <!-- Pestaña «Líneas»: entrar en un operador, sus líneas, una línea con paradas y horario -->
     <section class="vista-lineas" id="vista-lineas" hidden aria-label="Líneas">
       <div class="vl-cabeza" id="vl-cabeza"></div>
@@ -170,6 +205,7 @@
         integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS"></script>
 <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js" crossorigin=""
         integrity="sha384-pbKNZbDshUsLnZMIVsn/t+j3xEY9PGfuX5Z22l5rcy/obXz3EwaMx1F5d9sRsJMn"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="planifica.js"></script>
 </body>

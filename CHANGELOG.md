@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.54.0] · 7/12/2026 · Euskara eta castellano, e Información
+- **Euskera**: toda la interfaz en euskera o castellano. Se toma el idioma del móvil y se cambia en Información
+  (se guarda en el móvil). Los nombres de paradas, líneas y estaciones van como los publica cada operador.
+  Traducción propia: conviene que la revise una persona euskaldun antes del lanzamiento.
+- **Información** (tocando el logo, o desde «i»): qué es, que no es oficial, cómo leer los datos, privacidad,
+  fuentes y licencias, e idioma.
+- **Privacidad**: el planificador ya no registra las peticiones (el registro guardaba la ubicación de cada
+  consulta); la ubicación se envía redondeada a ~10 m. Auditoría de seguridad: S05.
+- Fuera el último texto de relleno de la ficha de línea («Salidas desde… · N salidas»).
+
 ## [0.53.0] · 7/12/2026 · Mapa del móvil más limpio
 - Los números de las paradas de Cerca solo se ven en la pestaña Cerca (al volver a Mapa se quedaban).
 - Móvil: los créditos del mapa (Leaflet, operadores, OpenStreetMap…) plegados en un botón «i» abajo a la derecha;

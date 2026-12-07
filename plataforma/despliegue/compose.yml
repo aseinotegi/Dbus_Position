@@ -56,7 +56,7 @@ services:
     volumes:
       # Solo lectura: el panel muestra las copias y el espacio libre del disco
       - ${DATOS:-./datos}/copias:/app/copias:ro
-    command: ["uvicorn", "plataforma.api.app:app", "--host=0.0.0.0", "--port=8000"]
+    command: ["uvicorn", "plataforma.api.app:app", "--host=0.0.0.0", "--port=8000", "--no-access-log"]
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud_backend.py"]
       interval: 30s
@@ -196,7 +196,7 @@ services:
       - "${API_HOST:-127.0.0.1}:${PLANIFICADOR_PUERTO:-8004}:8000"
     environment:
       PLANIFICADOR_GTFS: /gtfs
-    command: ["uvicorn", "plataforma.planificador.api:app", "--host=0.0.0.0", "--port=8000"]
+    command: ["uvicorn", "plataforma.planificador.api:app", "--host=0.0.0.0", "--port=8000", "--no-access-log"]   # sin registro de peticiones: llevan la ubicación (lat, lon)
     volumes:
       - ${DATOS:-./datos}/planificador:/app/datos             # redes del día y GTFS de Dbus para su modelo
       - ${DATOS:-./datos}/operadores:/gtfs:ro                 # GTFS que guardan los recolectores (solo lectura)

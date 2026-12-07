@@ -174,6 +174,35 @@ class TestPagina(unittest.TestCase):
         self.assertIn("creditos.classList.add('compacta');", js)
         self.assertIn('.controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }', css)
 
+    def test_todo_texto_traducible_tiene_euskera(self):
+        # 7/12/2026: castellano y euskera. Cada texto que el código pasa por t() debe estar en el diccionario: si
+        # no, saldría en castellano con la app en euskera sin que nadie lo note
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        claves = set(re.findall(r"'([^']*)':\s*'", i18n.split('const EU = {')[1].split('};')[0]))
+        usadas = set(re.findall(r"\btr?\('([^']+)'", js))
+        for par in (re.findall(r"\btn\([^,]+,\s*'([^']+)',\s*'([^']+)'", js)
+                    + re.findall(r"\bt\([^()']*\?\s*'([^']+)'\s*:\s*'([^']+)'", js)):
+            usadas |= set(par)
+        self.assertGreater(len(usadas), 100)
+        self.assertEqual(sorted(u for u in usadas if u not in claves), [])
+
+    def test_informacion_en_dos_idiomas_e_i18n_antes_que_app(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertLess(html.index('<script src="i18n.js"></script>'), html.index('<script src="app.js"></script>'))
+        info = html.split('id="vista-info"')[1].split('</section>')[0]
+        for texto in ('No es una app oficial', 'Privacidad', 'Ez da aplikazio ofiziala', 'Pribatutasuna', 'data-idioma="eu"'):
+            self.assertIn(texto, info)
+        self.assertIn('id="marca" role="button"', html, 'el logo abre Información')
+
+
+class TestPrivacidad(unittest.TestCase):
+    def test_el_planificador_no_registra_peticiones(self):
+        # Auditoría S05 (7/12/2026): el registro de uvicorn guardaba la ubicación (lat, lon) de cada consulta
+        compose = (FRONTAL.parents[2] / 'plataforma' / 'despliegue' / 'compose.yml').read_text(encoding='utf-8')
+        linea = next(l for l in compose.splitlines() if 'plataforma.planificador.api:app' in l)
+        self.assertIn('--no-access-log', linea)
+
 
 if __name__ == '__main__':
     unittest.main()
