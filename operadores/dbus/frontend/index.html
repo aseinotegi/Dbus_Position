@@ -23,11 +23,10 @@
     <!-- Logo propio (7/12/2026): el completo en la cabecera; el símbolo solo, en el icono de la app y espacios pequeños -->
     <div class="marca"><img class="marca-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96"><img class="marca-simbolo" src="marca/simbolo.png" alt="Gipuzkoa mugituz" width="121" height="128"></div>
     <button class="boton-circulo" id="abrir-favoritas" hidden aria-label="Líneas de Dbus"></button>
-    <!-- Arriba a la derecha: idioma (EU | ES), Información («i») y qué transportes se ven -->
+    <!-- Arriba a la derecha: idioma (EU | ES) y qué transportes se ven (Información, en la barra de pestañas) -->
     <div class="idioma-mini" role="group" aria-label="Hizkuntza / Idioma" data-sin-traducir>
       <button data-idioma="eu" lang="eu">EU</button><button data-idioma="es" lang="es">ES</button>
     </div>
-    <button class="cab-info" id="btn-info" aria-label="Información" aria-pressed="false">i</button>
     <button class="selector-operadores" id="btn-operadores" aria-expanded="false" aria-controls="menu-operadores">
       <span class="op-puntos" id="operadores-puntos" aria-hidden="true"></span><span id="operadores-texto">Transportes</span><span class="op-flecha" aria-hidden="true">▾</span>
     </button>
@@ -183,6 +182,7 @@
     <button class="pestana-app" data-vista="mapa" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Mapa</span></button>
     <button class="pestana-app" data-vista="lineas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.5h9a3.5 3.5 0 0 1 0 7H9a3.5 3.5 0 0 0 0 7h9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="5" cy="6.5" r="2.6"/><circle cx="19" cy="20.5" r="2.6"/></svg><span>Líneas</span></button>
     <button class="pestana-app" data-vista="cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 20l8-4 8 4z"/></svg><span>Cerca</span></button>
+    <button class="pestana-app" data-vista="info" aria-label="Información"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 10.5h2V17h-2zM12 6.8a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6z"/></svg><span>Info</span></button>
   </nav>
 </div>
 
