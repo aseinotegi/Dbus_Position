@@ -158,6 +158,12 @@ class TestPagina(unittest.TestCase):
         self.assertIn("const biciHtml = verGrupo('bici') ? htmlEstacionesBici(q) : '';", js)
         self.assertIn('const gruposDD = () => [...GRUPOS_DD].filter(verGrupo);', js)
 
+    def test_el_menu_de_transportes_se_cierra_tocando_fuera(self):
+        # Usuario (7/12/2026): en el móvil había que volver a pulsar el selector para cerrar «Qué ver en el mapa»
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("if ($('#menu-operadores').hidden || e.target.closest('#menu-operadores, #btn-operadores')) return;", js)
+        self.assertIn('}, true);', js.split("e.target.closest('#menu-operadores, #btn-operadores')")[1][:200])
+
 
 if __name__ == '__main__':
     unittest.main()

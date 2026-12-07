@@ -182,6 +182,14 @@ $('#btn-operadores').addEventListener('click', (e) => {
 });
 const cerrarMenuOperadores = () => { $('#menu-operadores').hidden = true; $('#btn-operadores').setAttribute('aria-expanded', 'false'); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenuOperadores(); });
+// Tocar fuera del recuadro lo cierra (en el móvil no hay que volver a pulsar el selector). Ese toque solo cierra: no
+// abre por accidente la parada o la línea que hubiera debajo. Arrastrar el mapa sigue funcionando.
+document.addEventListener('click', (e) => {
+  if ($('#menu-operadores').hidden || e.target.closest('#menu-operadores, #btn-operadores')) return;
+  cerrarMenuOperadores();
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
 
 /* ------------------------------------------------------------------ selector completo */
 function abrirSelector() {

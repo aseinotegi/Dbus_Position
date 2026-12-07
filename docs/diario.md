@@ -4,6 +4,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.52.1 · Menú que se cierra tocando fuera
+
+**Usuario**: en el móvil, cerrar el menú de transportes tocando fuera. Hecho, sin que ese toque active lo de debajo.
+
 ## 7/12/2026 (lunes) · v0.52.0 · Un solo selector
 
 **Usuario**: el selector de arriba y las pestañas de Líneas no se hablaban; debe mandar el de arriba, y con la bici
