@@ -309,6 +309,21 @@ function actualizarParadasPorZoom() {
 }
 mapa.on('zoomend', actualizarParadasPorZoom);
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
+// De cerca (zoom ≥ 15) los buses nunca se agrupan: van en una capa normal y se mueven fotograma a fotograma sin que la
+// burbuja los quite y los vuelva a poner (renacían con el rumbo viejo y giraban sin control). De lejos, en la burbuja,
+// se recolocan una vez por refresco (sin animar: cada movimiento los recrearía).
+const capaBusesSueltos = L.layerGroup().addTo(mapa);
+const busesSueltos = () => mapa.getZoom() >= ZOOM_DETALLE_BUSES;
+const grupoBuses = () => (busesSueltos() ? capaBusesSueltos : clusterBuses);
+mapa.on('zoomend', () => {
+  const sueltos = busesSueltos();
+  if (sueltos === estado.busesSueltos) return;
+  estado.busesSueltos = sueltos;
+  const marcadores = [...estado.marcadores.values()].map((m) => m.marker);
+  if (sueltos) { clusterBuses.removeLayers(marcadores); marcadores.forEach((mk) => capaBusesSueltos.addLayer(mk)); }
+  else { capaBusesSueltos.clearLayers(); clusterBuses.addLayers(marcadores); }
+});
+estado.busesSueltos = busesSueltos();
 
 // Qué operadores se ven: lo que eligió al entrar (localStorage); null = aún no ha elegido
 estado.visibles = (() => {
@@ -345,7 +360,8 @@ async function cargarTrenes() {
     const r = await fetch('/api/plan/vehiculos');
     if (!r.ok) return;
     estado.trenes = (await r.json()).vehiculos || [];
-    if (!estado.lineasTren || Date.now() - (estado.lineasTrenT || 0) > 3600 * 1000) { estado.lineasTrenT = Date.now(); cargarLineasTren(); }
+    if (!estado.vias && !estado.viasCargando) cargarVias();
+    if (estado.vias === false && (!estado.lineasTren || Date.now() - (estado.lineasTrenT || 0) > 3600 * 1000)) { estado.lineasTrenT = Date.now(); cargarLineasTren(); }
     pintarTrenes();
     if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id)));
     pintarTramos?.();
@@ -424,8 +440,119 @@ function redDeVias(trazados) {
   return lineas;
 }
 
+// Vías reales de OpenStreetMap (v0.51.0): una línea por vía física y operador. Los trazados GTFS (uno por línea y
+// destino, algo desplazados entre sí) daban vías paralelas que se cortaban y rectas donde solo hay estaciones.
+const rendererVias = L.canvas({ padding: 0.3 });
+async function cargarVias() {
+  estado.viasCargando = true;
+  try {
+    const r = await fetch('/api/plan/vias');
+    if (!r.ok) throw new Error(String(r.status));
+    estado.vias = fundirVias(await r.json());
+    estado.grafosVias = Object.fromEntries(GRUPOS_TREN.map((g) => [g, grafoVias([...estado.vias[g].superficie, ...estado.vias[g].tuneles])]));
+  } catch {
+    estado.vias = false;                                   // sin capa: los trazados de cada línea, como antes
+    setTimeout(() => { if (estado.vias === false) estado.vias = null; }, 10 * 60 * 1000);   // se reintenta
+  }
+  estado.viasCargando = false;
+  pintarTrenes();
+}
+// OpenStreetMap dibuja cada vía física: la doble vía salía como dos líneas. Por operador se funden las que van a
+// pocos metros (como los trazados antes, con redDeVias) y queda una sola línea; aparte, las de túnel (discontinuas).
+// {grupo: {superficie: [[lat, lon]…]…, tuneles: …}}
+function fundirVias(capa) {
+  const vias = {};
+  for (const g of GRUPOS_TREN) {
+    const de = (tunel) => capa.features.filter((f) => f.properties.grupo === g && f.properties.tunel === tunel)
+      .map((f) => f.geometry.coordinates.map(([lon, lat]) => [lat, lon]));
+    vias[g] = { superficie: redDeVias(de(false)), tuneles: redDeVias(de(true)) };
+  }
+  return vias;
+}
+// La vía fundida de cada operador como grafo (nodos cada ~25 m; los extremos de cada línea se enganchan a la más
+// cercana a menos de ENGANCHE_M: así los ramales y los túneles se unen a la red) para recorrerla de un punto a otro.
+const VIAS_CELDA = 0.0005, ENGANCHE_M = 120, CERCA_VIA_M = 150;   // 120 m: con 45 quedaban cortes en estaciones (16 de 23 trenes con camino; con 120, 23)
+const distM = (p, q) => Math.hypot((p[1] - q[1]) * Math.cos(p[0] * Math.PI / 180), p[0] - q[0]) * 111320;
+const celdaVia = (p) => `${Math.floor(p[0] / VIAS_CELDA)},${Math.floor(p[1] / VIAS_CELDA)}`;
+function grafoVias(lineas, enganche = ENGANCHE_M) {
+  const nodos = [], linea = [], ady = [], celdas = new Map();
+  const cercanos = (p, radio, fuera) => {
+    const [ci, cj] = celdaVia(p).split(',').map(Number), salida = [];
+    const r = Math.ceil(radio / 55);
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const i of celdas.get(`${ci + a},${cj + b}`) || []) {
+      if (linea[i] === fuera) continue;
+      const d = distM(p, nodos[i]);
+      if (d <= radio) salida.push([d, i]);
+    }
+    return salida.sort((x, y) => x[0] - y[0]);
+  };
+  const unir = (a, b) => { const d = distM(nodos[a], nodos[b]); ady[a].push([b, d]); ady[b].push([a, d]); };
+  const extremos = [];
+  lineas.forEach((l, n) => {
+    let previo = -1;
+    l.forEach((p, k) => {
+      const i = nodos.length;
+      nodos.push(p); linea.push(n); ady.push([]);
+      const c = celdaVia(p);
+      (celdas.get(c) || celdas.set(c, []).get(c)).push(i);
+      if (previo >= 0) unir(previo, i);
+      if (k === 0 || k === l.length - 1) extremos.push(i);
+      previo = i;
+    });
+  });
+  for (const i of extremos) { const [m] = cercanos(nodos[i], enganche, linea[i]); if (m) unir(i, m[1]); }
+  return { nodos, ady, cercano: (p) => cercanos(p, CERCA_VIA_M, -1)[0]?.[1] };
+}
+// Camino más corto por la vía (Dijkstra con montículo), o null si no hay o se aleja demasiado
+function caminoPorVia(grafo, desde, hasta) {
+  const a = grafo.cercano(desde), b = grafo.cercano(hasta);
+  if (a == null || b == null) return null;
+  const tope = 3 * distM(grafo.nodos[a], grafo.nodos[b]) + 2000;
+  const dist = new Map([[a, 0]]), previo = new Map(), monton = [[0, a]];
+  const sacar = () => {
+    const raiz = monton[0], ultimo = monton.pop();
+    if (monton.length) { monton[0] = ultimo; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+      if (l < monton.length && monton[l][0] < monton[m][0]) m = l; if (r < monton.length && monton[r][0] < monton[m][0]) m = r;
+      if (m === i) break; [monton[i], monton[m]] = [monton[m], monton[i]]; i = m; } }
+    return raiz;
+  };
+  const meter = (x) => { monton.push(x); let i = monton.length - 1;
+    while (i) { const p = (i - 1) >> 1; if (monton[p][0] <= monton[i][0]) break; [monton[p], monton[i]] = [monton[i], monton[p]]; i = p; } };
+  while (monton.length) {
+    const [d, u] = sacar();
+    if (u === b) break;
+    if (d > (dist.get(u) ?? Infinity) || d > tope) continue;
+    for (const [v, w] of grafo.ady[u]) {
+      const nd = d + w;
+      if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); previo.set(v, u); meter([nd, v]); }
+    }
+  }
+  if (!dist.has(b)) return null;
+  const camino = [];
+  for (let u = b; u !== undefined; u = previo.get(u)) camino.push(grafo.nodos[u]);
+  return camino.reverse();
+}
+// El tramo de un tren hasta su próxima estación, por la vía real. Si no se encuentra camino, no se dibuja: los
+// trazados de Renfe son tan toscos que pintarlos daba rectas por el campo
+function tramoPorVia(g, tramo) {
+  const grafo = estado.grafosVias?.[g];
+  if (!grafo) return null;
+  const c = caminoPorVia(grafo, tramo[0], tramo[tramo.length - 1]);
+  return c && c.length > 1 ? c : null;
+}
+
 function pintarLineasTren() {
   capaLineasTren.clearLayers();
+  if (estado.vias) {
+    for (const g of GRUPOS_TREN) {
+      if (!verGrupo(g) || !estado.vias[g]) continue;
+      L.polyline(estado.vias[g].superficie, { color: GRUPOS[g].color, weight: 3, opacity: 0.45, interactive: false,
+        renderer: rendererVias, lineCap: 'round', lineJoin: 'round' }).addTo(capaLineasTren);
+      L.polyline(estado.vias[g].tuneles, { color: GRUPOS[g].color, weight: 2.5, opacity: 0.3, dashArray: '5 6',
+        interactive: false, renderer: rendererVias, lineCap: 'butt' }).addTo(capaLineasTren);
+    }
+    return;
+  }
   for (const g of GRUPOS_TREN) {
     if (!verGrupo(g)) continue;
     const lineas = (estado.lineasTren || []).filter((l) => l.grupo === g && vehiculoVisible(g, l.linea));
@@ -445,7 +572,10 @@ function pintarTrenes() {
   const siguientes = {};
   for (const t of estado.trenes || []) {
     if (!verGrupo(t.grupo) || !vehiculoEnMapa(t.grupo, t.linea, t.viaje)) continue;
-    if (t.hacia_siguiente?.length > 2) (siguientes[t.grupo] ||= []).push(t.hacia_siguiente);   // 2 puntos = recta: no
+    if (estado.grafosVias && t.hacia_siguiente?.length > 1) {          // por la vía real (si no hay camino, nada)
+      const c = tramoPorVia(t.grupo, t.hacia_siguiente);
+      if (c) (siguientes[t.grupo] ||= []).push(c);
+    } else if (!estado.vias && t.hacia_siguiente?.length > 2) (siguientes[t.grupo] ||= []).push(t.hacia_siguiente);   // 2 puntos = recta: no
     const icono = L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
       html: `<span>${esc(t.linea || 'Tren')}</span>` });
     L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
@@ -853,11 +983,10 @@ function pintar() {
   modo.textContent = avisos.join(' · ');
   if (!d) return;
 
-  avisarBurbujas();
   const visibles = d.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id));
   const ids = new Set(visibles.map((v) => v.id));
   for (const [id, m] of estado.marcadores) {
-    if (!ids.has(id)) { clusterBuses.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
+    if (!ids.has(id)) { clusterBuses.removeLayer(m.marker); capaBusesSueltos.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
   }
   for (const v of visibles) {
     const ant = esAntiguo(edadS(v.gps_utc));
@@ -873,7 +1002,7 @@ function pintar() {
       m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo, anim: null, v };
       // Las burbujas rehacen el icono al agrupar/desagrupar: se le vuelve a poner el rumbo de la calle
       marker.on('add', () => aplicarRumbo(m));
-      clusterBuses.addLayer(marker);      // sin estela punteada: con la posición GPS real solo añade ruido
+      grupoBuses().addLayer(marker);      // sin estela punteada: con la posición GPS real solo añade ruido
       estado.marcadores.set(v.id, m);
     }
     m.gps = v.gps_utc;
@@ -946,34 +1075,9 @@ function tramoEntre(r, desde, hasta) {
   pts.push(puntoEn(r, hasta));
   return pts;
 }
-// Antes, cada fotograma, la burbuja (markercluster) quitaba y volvía a poner el bus: el icono renacía con el rumbo de
-// cuando se creó y la transición lo hacía girar hasta el bueno (30 elementos distintos en 30 fotogramas). Con decenas
-// de buses moviéndose a la vez tras cada refresco, giraban sin parar. Ahora el bus visible se mueve directamente y a
-// la burbuja solo se le avisa en cada refresco y antes de cambiar el zoom.
-function moverBus(m, latlng) {
-  const mk = m.marker;
-  if (mk._map && mk._icon) {
-    m.posBurbuja ||= mk.getLatLng();                       // donde lo tiene la burbuja
-    mk._latlng = L.latLng(latlng);
-    mk.update();
-    for (const capa of [mk.getTooltip(), mk.getPopup()]) if (capa?.isOpen()) capa.setLatLng(mk._latlng);   // sin 'move'
-  } else {
-    if (m.posBurbuja) avisarBurbuja(m);
-    mk.setLatLng(latlng);
-  }
-}
-function avisarBurbuja(m) {
-  if (!m.posBurbuja) return;
-  const actual = m.marker.getLatLng();
-  m.marker._latlng = m.posBurbuja;
-  m.posBurbuja = null;
-  m.marker.setLatLng(actual);                              // la burbuja lo cambia de sitio (una vez)
-}
-const avisarBurbujas = () => { for (const m of estado.marcadores.values()) avisarBurbuja(m); };
-mapa.on('zoomstart', avisarBurbujas);
 function colocar(m) {
   const a = m.anim;
-  moverBus(m, puntoEn(a.r, a.m));
+  m.marker.setLatLng(puntoEn(a.r, a.m));
   const rumbo = rumboEn(a.r, a.m);
   a.rot = a.rot == null ? rumbo : a.rot + ((((rumbo - a.rot) % 360) + 540) % 360 - 180);   // sin vueltas de 360°
   const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
@@ -1006,6 +1110,7 @@ function animar(ahora) {
     if (!a) continue;
     const falta = a.t - a.m;
     if (falta < 0.3) continue;
+    if (!estado.busesSueltos) { a.m = a.t; colocar(m); continue; }   // en la burbuja: de una vez, sin animar
     a.m += Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt));
     colocar(m);
   }

@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.51.0 · Una sola vía, la real
+
+**Usuario**: «el tren tiene una única vía»; en el mapa salían vías paralelas que se cortaban. **Causa**: cada línea y
+destino trae su trazado GTFS (algo desplazado), y Renfe los da tan toscos que el tramo de cada tren iba en recta por
+el campo. **Hecho**: vías de OpenStreetMap (por ancho de vía), doble vía fundida, y tramos recorriendo esa red
+(23 de 23 trenes dentro de Gipuzkoa con camino; con 45 m de enganche eran 16). De paso, los buses de cerca pasan a una
+capa sin agrupar: el arreglo de la v0.50.0 (moverlos sin avisar a la burbuja) la descuadraba al cambiar de transportes.
+
 ## 7/12/2026 (lunes) · v0.50.0 · Buses sin giros y menos texto
 
 **Usuario**: los buses «se ponen a girar perdidos» al moverse por tandas; quitar los textos secundarios; el logo «de
