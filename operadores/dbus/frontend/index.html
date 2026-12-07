@@ -50,7 +50,6 @@
     <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" hidden>
       <div class="bienvenida-caja">
         <h2 id="bienvenida-titulo">¿Qué sueles coger?</h2>
-        <p>Elige uno o varios. Puedes cambiarlo cuando quieras en la barra de arriba.</p>
         <div class="opciones" id="bienvenida-opciones" role="group" aria-label="Transportes"></div>
         <button class="boton-principal" id="bienvenida-ver" disabled>Ver el mapa</button>
         <button class="boton-texto" id="bienvenida-todo">Ver todo</button>
@@ -117,11 +116,11 @@
               <button type="submit" class="boton-verde">Buscar viaje</button>
             </div>
           </form>
-          <p class="nota" id="plan-nota">Bus, tren y topo de toda Gipuzkoa. Donde hay tiempo real (Dbus, Renfe, Euskotren) verás la hora prevista, no la programada.</p>
+          <p class="nota" id="plan-nota"></p>
           <div id="plan-resultados"></div>
         </div>
         <div id="panel-cerca" hidden>
-          <p class="nota" id="cerca-nota">Las paradas más cercanas de todos los operadores activos y lo que falta en cada una.</p>
+          <p class="nota" id="cerca-nota"></p>
           <div id="cerca-lista"></div>
         </div>
         <ul class="lista" id="lista"></ul>
@@ -155,7 +154,6 @@
     <button class="cerrar" id="cerrar-selector" aria-label="Cerrar">✕</button>
   </div>
   <input class="buscador" id="buscador" type="search" placeholder="Buscar línea o barrio" autocomplete="off">
-  <div class="selector-ayuda">Toca una línea para verla en el mapa. Con ★ la fijas en la barra.</div>
   <div class="selector-acciones">
     <button id="ver-todas">Ver todas las líneas con GPS</button>
   </div>

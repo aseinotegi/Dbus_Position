@@ -853,6 +853,7 @@ function pintar() {
   modo.textContent = avisos.join(' · ');
   if (!d) return;
 
+  avisarBurbujas();
   const visibles = d.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id));
   const ids = new Set(visibles.map((v) => v.id));
   for (const [id, m] of estado.marcadores) {
@@ -945,9 +946,34 @@ function tramoEntre(r, desde, hasta) {
   pts.push(puntoEn(r, hasta));
   return pts;
 }
+// Antes, cada fotograma, la burbuja (markercluster) quitaba y volvía a poner el bus: el icono renacía con el rumbo de
+// cuando se creó y la transición lo hacía girar hasta el bueno (30 elementos distintos en 30 fotogramas). Con decenas
+// de buses moviéndose a la vez tras cada refresco, giraban sin parar. Ahora el bus visible se mueve directamente y a
+// la burbuja solo se le avisa en cada refresco y antes de cambiar el zoom.
+function moverBus(m, latlng) {
+  const mk = m.marker;
+  if (mk._map && mk._icon) {
+    m.posBurbuja ||= mk.getLatLng();                       // donde lo tiene la burbuja
+    mk._latlng = L.latLng(latlng);
+    mk.update();
+    for (const capa of [mk.getTooltip(), mk.getPopup()]) if (capa?.isOpen()) capa.setLatLng(mk._latlng);   // sin 'move'
+  } else {
+    if (m.posBurbuja) avisarBurbuja(m);
+    mk.setLatLng(latlng);
+  }
+}
+function avisarBurbuja(m) {
+  if (!m.posBurbuja) return;
+  const actual = m.marker.getLatLng();
+  m.marker._latlng = m.posBurbuja;
+  m.posBurbuja = null;
+  m.marker.setLatLng(actual);                              // la burbuja lo cambia de sitio (una vez)
+}
+const avisarBurbujas = () => { for (const m of estado.marcadores.values()) avisarBurbuja(m); };
+mapa.on('zoomstart', avisarBurbujas);
 function colocar(m) {
   const a = m.anim;
-  m.marker.setLatLng(puntoEn(a.r, a.m));
+  moverBus(m, puntoEn(a.r, a.m));
   const rumbo = rumboEn(a.r, a.m);
   a.rot = a.rot == null ? rumbo : a.rot + ((((rumbo - a.rot) % 360) + 540) % 360 - 180);   // sin vueltas de 360°
   const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
@@ -1765,7 +1791,7 @@ function htmlADonde() {
       <input id="adonde-destino" type="search" autocomplete="off" placeholder="¿A dónde vas? Calle, lugar…" value="${esc(localStorage.getItem('plataforma.adonde') || '')}">
       <button type="submit" class="adonde-ir" aria-label="Ver cómo llegar en Google Maps">Cómo llegar ↗</button>
     </form>
-    <p class="adonde-nota">${estado.yo ? 'Desde tu ubicación' : 'Desde donde estés'}, en transporte público, con Google Maps.</p>`;
+`;
 }
 
 function iniciarADonde() {
@@ -1835,7 +1861,7 @@ async function buscarDD(g) {
   const caja = $('#dd-resultados');
   if (!caja) return;
   localStorage.setItem(`plataforma.dd.${g}`, JSON.stringify({ desde, hasta }));
-  if (!desde || !hasta) { caja.innerHTML = `<p class="vl-nota">Elige origen y destino y te decimos qué ${g === 'lurraldebus' ? 'autobús' : 'tren'} coger y cuándo pasa.</p>`; return; }
+  if (!desde || !hasta) { caja.innerHTML = ''; return; }
   caja.innerHTML = '<p class="vl-nota">Buscando…</p>';
   let r;
   try {
@@ -1878,7 +1904,7 @@ async function buscarDD(g) {
       <span class="placa-linea" style="--c:${colorLinea(v)}">${esc(v.linea)}</span>
       <span class="vl-texto"><b>${esc(v.sale)} → ${esc(v.llega)} <small class="dd-dur">· ${v.duracion_min} min</small></b><small>hacia ${esc(v.destino)} · ${v.paradas} ${v.paradas === 1 ? 'parada' : 'paradas'}${r.desde.pueblo || r.hasta.pueblo ? `<br>${esc(v.desde_parada)}${v.a_pie_m != null && r.desde.pueblo ? ` (a ${metros(v.a_pie_m)})` : ''} → ${esc(v.hasta_parada)}` : ''}</small></span>
       <span class="vl-proximas"><span class="${v.tiempo_real ? 'real' : 'prog'}">${v.tiempo_real ? '<i class="en-vivo" aria-label="en vivo"></i>' : ''}${v.minutos < 1 ? 'ahora' : v.minutos < 60 ? `en ${v.minutos} min` : v.sale}</span></span></button></li>`).join('')}</ul>
-      <p class="vl-nota">Directos, sin transbordo. <i class="en-vivo" aria-hidden="true"></i> en vivo; en gris, según horario.</p>`
+`
     : `<p class="vl-nota">No hay ${g === 'lurraldebus' ? 'autobuses' : 'trenes'} directos de ${esc(r.desde.nombre)} a ${esc(r.hasta.nombre)} en lo que queda de día.</p>`);
   caja.querySelectorAll('.dd-viaje').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
 }
@@ -1955,7 +1981,7 @@ function pintarDetalle() {
       <p class="vl-nota">Salidas desde ${esc(s.paradas[0]?.nombre || '')} hacia ${esc(s.destino)} · ${s.horario.length} salidas</p>
       <div class="vl-horas">${s.horario.map((h, i) => `<span class="${i < proxima ? 'pasada' : i === proxima ? 'siguiente' : ''}">${h}</span>`).join('')}</div>
     </details>
-    <p class="vl-nota">En negrita, la hora prevista con tiempo real; en gris, el horario.</p>`;
+`;
   $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
   $('#vl-fav').onclick = () => { alternarFavoritaLinea(d); pintarDetalle(); };
   $('#vl-ver-mapa').onclick = () => verLineaEnMapa(d, 'cerca');
@@ -2069,14 +2095,14 @@ function htmlEstacionBici(s) {
   const plural = (n, uno, varios) => `<b>${n}</b> ${n === 1 ? uno : varios}`;
   const tipos = s.electricas != null && s.bicis ? `<small><i class="punto-elec"></i>${s.electricas} eléctricas · <i class="punto-mec"></i>${s.mecanicas} mecánicas</small>` : '';
   return `<div class="parada-card bici-card"><h3><span>${esc(s.nombre)}<small class="nombre">dBizi${s.direccion ? ' · ' + esc(s.direccion) : ''}</small></span></h3>
-    <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}<small>${s.huecos ? 'Para dejar la bici' : 'Llena: no se puede dejar'}</small></li></ul>
+    <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}${s.huecos ? '' : '<small>Llena: no se puede dejar</small>'}</li></ul>
     ${s.devuelve ? '' : '<p class="sin-pasos">Ahora no se pueden dejar bicis en esta estación.</p>'}
     ${s.alquila ? '' : '<p class="sin-pasos">Ahora no se puede alquilar en esta estación.</p>'}
     ${SISTEMA ? `<a class="bici-app" href="${TIENDAS_DBIZI[SISTEMA]}" target="_blank" rel="noopener">Alquilar en la app de dBizi ›</a>`
-    : `<p class="bici-tiendas">Se alquila con la app de dBizi (PBSC):</p><div class="bici-botones">
-        <a class="bici-app" href="${TIENDAS_DBIZI.ios}" target="_blank" rel="noopener">App Store ›</a>
-        <a class="bici-app" href="${TIENDAS_DBIZI.android}" target="_blank" rel="noopener">Google Play ›</a></div>`}
-    ${s.actualizado_utc ? `<p class="bici-nota">Actualizado a las ${horaLocal(s.actualizado_utc)}</p>` : ''}</div>`;
+    : `<div class="bici-botones">
+        <a class="bici-app" href="${TIENDAS_DBIZI.ios}" target="_blank" rel="noopener">Alquilar · App Store</a>
+        <a class="bici-app" href="${TIENDAS_DBIZI.android}" target="_blank" rel="noopener">Alquilar · Google Play</a></div>`}
+</div>`;
 }
 function abrirEstacionBici(id) {
   const s = bici.estaciones.find((x) => x.id === id);

@@ -197,7 +197,6 @@ small.dbus { color: #7a8591; }
   font: inherit; font-size: 1rem;
 }
 .buscador:focus { outline: none; border-color: var(--verde); }
-.selector-ayuda { font-size: .78rem; color: var(--suave); }
 .selector-acciones { margin: 8px 0; }
 .selector-acciones button {
   border: 2px solid var(--verde); background: var(--papel); border-radius: 999px; padding: 6px 14px;
@@ -282,7 +281,7 @@ small.dbus { color: #7a8591; }
 
 /* ================================================================== autobús orientado */
 .bus2 { position: relative; width: 46px; height: 46px; }
-.bus2 .cuerpo { position: absolute; inset: 0; transition: transform .4s linear; }
+.bus2 .cuerpo { position: absolute; inset: 0; }   /* sin transición: el rumbo ya cambia fotograma a fotograma */
 .bus2 svg { width: 46px; height: 46px; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .bus2 .carroceria { fill: var(--c); stroke: #fff; stroke-width: 2; }
 .bus2 .parabrisas { fill: rgba(0,0,0,.55); }
@@ -813,7 +812,6 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .adonde input:focus-visible { outline: 2px solid var(--primario); }
 .adonde-ir { flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--primario-suave); color: var(--primario);
   font: inherit; font-weight: 750; font-size: .85rem; cursor: pointer; }
-.adonde-nota { margin: 4px 2px 6px; color: var(--suave); font-size: .75rem; }
 
 /* hoja inferior: botón claro, arrastre propio y el mapa siempre a la vista */
 html, body { overscroll-behavior: none; }                  /* sin «tirar para recargar» al arrastrar la hoja */
@@ -963,10 +961,8 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .bici-app { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px; border-radius: 12px;
   background: #0e9f8e; color: #fff; font-weight: 750; text-decoration: none; }
 .bici-app:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
-.bici-nota { margin: 8px 0 0; color: var(--suave); font-size: .76rem; text-align: center; }
 
 .sin-transicion .bus2 .cuerpo { transition: none !important; }
-.bici-tiendas { margin: 12px 0 0; color: var(--suave); font-size: .82rem; text-align: center; }
 .bici-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bici-botones .bici-app { margin-top: 6px; }
 

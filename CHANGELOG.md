@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.50.0] · 7/12/2026 · Buses sin giros, menos texto y sin mezclas de versiones
+- **Los buses ya no giran sin control al moverse**: la burbuja de agrupar (markercluster) quitaba y volvía a poner
+  cada bus en cada fotograma; el icono renacía con el rumbo viejo y la transición lo hacía girar (30 elementos
+  distintos en 30 fotogramas). Ahora el bus visible se mueve directamente y su etiqueta lo sigue; la burbuja se
+  actualiza en cada refresco y antes de cambiar el zoom. Sin transición de giro: el rumbo ya cambia con la calle.
+- **Minimalista**: fuera los textos de relleno (explicaciones de colores, «elige origen y destino…», «en transporte
+  público, con Google Maps», «para dejar la bici», «actualizado a las…», ayuda de la bienvenida…). Se quedan los
+  avisos y los estados (cargando, sin datos, estación llena, activa la ubicación).
+- **Sin mezclas de versiones tras desplegar**: Cloudflare guarda CSS y JS 4 h en el navegador; con la página nueva
+  y el estilo viejo el logo salía enorme. La página enlaza ahora `estilo.css?v=<huella>` y `app.js?v=<huella>`.
+
 ## [0.49.0] · 7/12/2026 · Gipuzkoa mugituz
 - **Marca propia**: el logo «gipuzkoa mugituz» en la cabecera (móvil y web) y su símbolo («g») como icono de la app
   instalable, de la pestaña del navegador y de la pantalla de inicio del móvil (con versión adaptable de Android).
