@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.54.0 · Euskera, Información y auditoría de seguridad
+
+**Usuario**: el euskera y la página de información son clave para el MVP; auditoría de seguridad con un agente.
+**Hecho**: interfaz bilingüe (diccionario castellano → euskera, prueba de que todo texto tiene traducción) e
+Información. **Auditoría** (agente, solo lectura): sin recorrido de rutas, SSRF ni secretos; SRI en el CDN; roles de
+PostgreSQL mínimos. Bloquean el lanzamiento: HTTP sin redirigir ni HSTS (Cloudflare), cabeceras de seguridad, coste y
+caché de la API, y la ubicación en el registro del planificador (resuelto en esta versión). Pendientes en Q17.
+
 ## 7/12/2026 (lunes) · v0.53.0 · Mapa del móvil más limpio
 
 **Usuario**: los números de Cerca seguían en Mapa; el texto de créditos estorba; sobran + y − en el móvil. Hecho:

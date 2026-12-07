@@ -1155,7 +1155,7 @@ def catalogo_lineas(gtfs, lineas_gps):
 
 
 RUTAS_CARAS = ('/api/plan/planificar',)      # las que pueden costar segundos: límite propio
-VERSIONADOS = ('estilo.css', 'app.js', 'manifest.webmanifest')
+VERSIONADOS = ('estilo.css', 'i18n.js', 'app.js', 'manifest.webmanifest')
 
 
 def pagina_con_versiones(web):

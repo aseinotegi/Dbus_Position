@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.54.0 | 7/12/2026 | Interfaz en euskera y castellano, página de Información y privacidad (sin registro de ubicaciones) |
 | v0.53.0 | 7/12/2026 | Mapa del móvil más limpio: créditos plegados, sin + y −, números de Cerca solo en Cerca |
 | v0.52.0 | 7/12/2026 | Un solo selector de transportes: Líneas por secciones de lo activo (bici incluida) y «De dónde a dónde» común |
 | v0.51.0 | 7/12/2026 | Red de tren de OpenStreetMap: una sola vía por operador y tramos de cada tren por la vía real |

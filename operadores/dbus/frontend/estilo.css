@@ -766,7 +766,7 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .dd-caja { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 6px 8px; padding: 10px 12px; background: #fff;
   border-radius: var(--radio); box-shadow: 0 1px 2px rgba(16,24,40,.06); align-items: center; }
 .dd-campo { display: flex; align-items: center; gap: 8px; grid-column: 1; }
-.dd-campo span { width: 22px; font-weight: 800; color: var(--suave); font-size: .85rem; }
+.dd-campo span { flex: none; min-width: 22px; font-weight: 800; color: var(--suave); font-size: .85rem; }
 .dd-campo input { flex: 1; min-width: 0; height: 42px; border: 0; border-radius: 10px; background: var(--fondo); padding: 0 12px; font: inherit; font-size: 1rem; }
 .dd-campo input:focus-visible { outline: 2px solid var(--primario); }
 .dd-cambiar { grid-column: 2; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--fondo); font-size: 1.2rem; cursor: pointer; }
@@ -1017,3 +1017,20 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
     border-radius: 10px; font-size: 10px; line-height: 1.35; color: var(--tinta); }
   .leaflet-control-attribution.compacta.abierta::before { display: none; }
 }
+
+/* Información: texto en los dos idiomas (se ve el elegido) */
+html[data-idioma="eu"] .vista-info [lang="es"], html[data-idioma="es"] .vista-info [lang="eu"] { display: none; }
+.vista-info { position: absolute; inset: 0; z-index: 1001; overflow-y: auto; background: var(--fondo); padding: 14px 18px 40px; }
+.vista-info h2 { margin: 22px 0 6px; font-size: 1rem; color: var(--primario); }
+.vista-info p, .vista-info li { font-size: .92rem; line-height: 1.5; color: var(--tinta); }
+.vista-info p { margin: 0; }
+.info-logo { display: block; height: 56px; width: auto; margin: 10px 0 14px; }
+.info-lema { font-size: 1rem !important; font-weight: 600; }
+.info-idioma { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.08); margin-bottom: 14px; }
+.info-idioma button { height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--suave); cursor: pointer; }
+.info-idioma button[aria-pressed="true"] { background: var(--primario); color: #fff; }
+.info-fuentes { margin: 0; padding-left: 18px; }
+.info-fuentes a { color: var(--primario); font-weight: 650; }
+.marca { cursor: pointer; }
+.marca:focus-visible { outline: 3px solid var(--primario); outline-offset: 4px; border-radius: 6px; }
+@media (min-width: 900px) { .vista-info { right: auto; width: 520px; box-shadow: var(--sombra-fuerte); } }
