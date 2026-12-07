@@ -320,9 +320,51 @@ class TestPosicionSinRitmo(unittest.TestCase):
         m.predictor = Mock()
         m.predictor.avanzar.return_value = (rec.paradas[1][1] + 200, 'histórico')
         m.salida_programada = Mock(return_value=None)
+        m.horario = Mock(return_value=None)                       # sin horario: no entra el «pasado según letrero»
         v = {'vehiculo_id': '601', 'viaje_id': A, 'gps': gps, 'recepcion': gps + timedelta(seconds=100)}
         e = m.estimacion(v, {'shape': 'IDA'}, rec, rec.paradas[1][1], gps + timedelta(seconds=150))
         factor_usado = m.predictor.avanzar.call_args.args[5]
         self.assertEqual(factor_usado, 1.0)
         self.assertEqual(e['factor'], 1.0)
         self.assertEqual(m.factor('601', A), 2.0, 'el ritmo se conserva para las llegadas')
+
+
+class TestBusPasadoSegunElLetrero(unittest.TestCase):
+    """Regresión 8/12/2026 (usuario): el letrero de la parada ya daba el bus por pasado («14 min», el siguiente) y
+    el mapa lo seguía dibujando antes de la parada. El letrero manda: si la hora prevista de una parada + 60 s (lo
+    mismo que usa el planificador para quitarlo) ya pasó, el bus se dibuja pasada esa parada."""
+
+    def motor(self, reloj, gps):
+        from unittest.mock import Mock
+        from operadores.dbus.backend.mapa.servidor import Motor
+        g = Gtfs()
+        rec = g.recorrido('IDA')
+        m = Motor.__new__(Motor)
+        m.args = SimpleNamespace(estimacion_desde='gps')
+        m.mostrado, m.ritmos = {}, {}
+        m.predictor = Mock()
+        m.predictor.avanzar.side_effect = lambda shape, rec, metros, *a, **k: (metros + 1, 'histórico')   # casi quieto
+        m.salida_programada = Mock(return_value=None)
+        # Horario: una parada cada 2 min desde el GPS; sin retraso
+        m.horario = Mock(return_value=[gps + timedelta(minutes=2 * k) for k in range(len(rec.paradas))])
+        m.retraso_gps = Mock(return_value=0.0)
+        return m, rec
+
+    def test_pasada_la_hora_de_la_parada_el_bus_ya_la_ha_pasado(self):
+        gps = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc)
+        m, rec = self.motor(None, gps)
+        metros = rec.paradas[0][1] + 10                     # justo después de la primera parada
+        v = {'vehiculo_id': '601', 'viaje_id': A, 'gps': gps, 'recepcion': gps + timedelta(seconds=100)}
+        reloj = gps + timedelta(minutes=2, seconds=70)       # la 2.ª parada estaba prevista a las 9:02: +70 s
+        e = m.estimacion(v, {'shape': 'IDA'}, rec, metros, reloj)
+        self.assertIsNotNone(e)
+        self.assertGreater(e['avance_m'] + metros, rec.paradas[1][1], 'dibujado pasada la 2.ª parada')
+        self.assertTrue(e['pasado_por_hora'])
+
+    def test_si_aun_no_toca_no_se_adelanta(self):
+        gps = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc)
+        m, rec = self.motor(None, gps)
+        metros = rec.paradas[0][1] + 10
+        v = {'vehiculo_id': '601', 'viaje_id': A, 'gps': gps, 'recepcion': gps + timedelta(seconds=100)}
+        e = m.estimacion(v, {'shape': 'IDA'}, rec, metros, gps + timedelta(minutes=2, seconds=30))   # dentro de los 60 s
+        self.assertTrue(e is None or e['avance_m'] + metros < rec.paradas[1][1])

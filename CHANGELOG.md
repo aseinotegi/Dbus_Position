@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.58.1] · 8/12/2026 · El bus nunca antes de una parada que el letrero da por pasada
+- El letrero de la parada (Tus líneas, Cerca, ficha de línea) quita un bus 60 s después de su hora prevista y enseña
+  el siguiente; el mapa, con otro cálculo (avance por tramos, tope de 2 paradas, retención), podía seguir
+  dibujándolo antes de esa parada. Ahora el letrero manda: si la hora prevista de una parada + 60 s ya pasó, el bus
+  se dibuja pasada esa parada. Con prueba.
+
 ## [0.58.0] · 7/12/2026 · Información en la barra de pestañas
 - Información pasa a ser la cuarta pestaña (Mapa · Líneas · Cerca · Info), abajo en el móvil y arriba en el
   escritorio. Fuera la «i» de la cabecera; allí queda EU | ES junto al selector de transportes.

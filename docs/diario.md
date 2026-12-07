@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · v0.58.1 · El letrero manda
+
+**Usuario (grave)**: el letrero ya enseña el bus siguiente («14 min») y el mapa dibuja el anterior aún por llegar a
+la parada. **Causa**: dos cálculos distintos; el letrero usa la previsión (horario + retraso por GPS) y lo quita 60 s
+después de su hora; el dibujo avanza por tramos y se frena (tope de 2 paradas, retención sin GPS). **Hecho**: el
+dibujo nunca queda antes de una parada cuya hora prevista + 60 s ya pasó.
+
 ## 7/12/2026 (lunes) · v0.58.0 · Información en la barra
 
 **Usuario**: Información en la barra de abajo del móvil, con Mapa, Líneas y Cerca. Hecho (cuarta pestaña).
