@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.41.1] · 7/12/2026 · Cerca sin «Elegir otro punto»
+- Fuera «Elegir otro punto en el mapa» de Cerca: con tu ubicación el mapa ya está centrado en ti y, para otra zona,
+  basta moverlo. Cerca se queda con lo útil (paradas cercanas, distancia, líneas y lo que falta); «Usar mi ubicación»
+  solo aparece si aún no la tenemos. Mensajes de error de ubicación sin referencias a esa opción.
+
 ## [0.41.0] · 7/12/2026 · Mapa despejado y la cuarta ronda del tester
 - **Mapa despejado**: fuera la fila de operadores de arriba (se cortaba) y el panel de favoritas (comía mapa). Los
   operadores, en un menú del botón de capas; tus líneas, en **Líneas → «Tus líneas»**, con los dos sentidos, lo que

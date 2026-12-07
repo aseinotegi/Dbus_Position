@@ -32,7 +32,7 @@ const estado = {
   tab: 'buses',
   fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
   verEstimacion: localStorage.getItem('mapa-buses.estimacion') === 'si',   // por defecto, la posición GPS real
-  yo: null, yoMarker: null, capaCerca: L.layerGroup(), eligiendo: false, cerca: null, cercaTimer: null,
+  yo: null, yoMarker: null, capaCerca: L.layerGroup(), cerca: null, cercaTimer: null,
 };
 
 /* ------------------------------------------------------------------ mapa */
@@ -176,7 +176,7 @@ function cerrarSelector() { $('#velo').hidden = true; $('#selector').hidden = tr
 $('#abrir-favoritas').onclick = abrirSelector;
 $('#cerrar-selector').onclick = cerrarSelector;
 $('#velo').onclick = cerrarSelector;
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarSelector(); dejarDeElegir(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarSelector(); });
 $('#buscador').addEventListener('input', pintarRejilla);
 $('#ver-todas').onclick = () => { cambiarSeleccion([]); cerrarSelector(); };
 
@@ -660,13 +660,13 @@ function enfocarBus(id) {
 
 /* ------------------------------------------------------------------ ubicación y paradas cercanas */
 function pedirUbicacion() {
-  if (!navigator.geolocation) return avisoCerca('Este navegador no permite obtener la ubicación. Usa «Elegir en el mapa».');
-  if (!window.isSecureContext) return avisoCerca('El navegador solo da la ubicación en páginas seguras (HTTPS o localhost). Arranca el servidor con --https o usa «Elegir en el mapa».');
+  if (!navigator.geolocation) return avisoCerca('Este navegador no permite obtener la ubicación.');
+  if (!window.isSecureContext) return avisoCerca('El navegador solo da la ubicación en páginas seguras (https).');
   avisoCerca('Buscando tu ubicación…');
   navigator.geolocation.getCurrentPosition(
     (pos) => fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false),
-    (err) => avisoCerca(err.code === 1 ? 'Permiso de ubicación denegado. Puedes elegir un punto en el mapa.'
-      : 'No se pudo obtener la ubicación. Puedes elegir un punto en el mapa.'),
+    (err) => avisoCerca(err.code === 1 ? 'Permiso de ubicación denegado. Actívalo en el navegador para ver las paradas cercanas.'
+      : 'No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'),
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
 }
 function avisoCerca(t) { $('#cerca-nota').textContent = t; }
@@ -677,15 +677,13 @@ function marcarYo(lat, lon, simulada) {
     estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
   }
   estado.yoMarker.setLatLng([lat, lon]).bindTooltip(simulada ? 'Ubicación elegida' : 'Estás aquí');
-  // Con la ubicación ya concedida, Cerca no pide «Usar mi ubicación»; queda «Elegir otro punto», discreto
+  // Con la ubicación ya concedida, Cerca no pide nada: solo las paradas cercanas (para otra zona, basta mover el mapa)
   $('#usar-ubicacion').hidden = !simulada;
-  $('#elegir-mapa').textContent = 'Elegir otro punto en el mapa';
   if (!simulada && document.body.dataset.vista === 'cerca' && !estado.cerca) cargarCercanas(true);
 }
 
 function fijarUbicacion(lat, lon, simulada) {
   marcarYo(lat, lon, simulada);
-  dejarDeElegir();
   cargarCercanas(true);
   clearInterval(estado.cercaTimer);
   estado.cercaTimer = setInterval(() => cargarCercanas(false), REFRESCO_CERCA_MS);
@@ -746,26 +744,7 @@ async function cargarCercanas(encuadrar) {
   });
 }
 
-function empezarAElegir() {
-  estado.eligiendo = true;
-  $('#elegir-mapa').setAttribute('aria-pressed', 'true');
-  mapa.getContainer().classList.add('eligiendo');
-  avisoCerca('Toca el mapa en el punto donde estarías.');
-  if (window.innerWidth < 900) alternarHoja(false);
-}
-function dejarDeElegir() {
-  estado.eligiendo = false;
-  $('#elegir-mapa')?.setAttribute('aria-pressed', 'false');
-  mapa.getContainer().classList.remove('eligiendo');
-}
-mapa.on('click', (e) => {
-  if (!estado.eligiendo) return;
-  fijarUbicacion(e.latlng.lat, e.latlng.lng, true);
-  cambiarTab('cerca');
-  alternarHoja(true);
-});
-$('#usar-ubicacion').onclick = pedirUbicacion;
-$('#elegir-mapa').onclick = () => (estado.eligiendo ? dejarDeElegir() : empezarAElegir());
+$('#usar-ubicacion').onclick = pedirUbicacion;   // «Elegir otro punto en el mapa» se retira: con tu ubicación basta
 
 /* ------------------------------------------------------------------ datos y autobuses */
 async function refrescar() {

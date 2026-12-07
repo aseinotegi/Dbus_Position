@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.41.1 | 7/12/2026 | Cerca sin «Elegir otro punto en el mapa» |
 | v0.41.0 | 7/12/2026 | Mapa despejado (operadores en un menú, tus líneas en Líneas) y mejoras de la 4.ª ronda del tester |
 | v0.40.0 | 6/12/2026 | Mapa legible de lejos: paradas de autobús desde zoom 15, estaciones siempre y solo burbujas de vehículos |
 | v0.39.1 | 6/12/2026 | Límite de memoria del fondo de mapa (medido) y comprobación de límites en el Compose |
