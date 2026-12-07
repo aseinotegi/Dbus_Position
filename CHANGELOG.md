@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.45.0] · 7/12/2026 · Bici: dBizi y bidegorris
+- **«Bici», un transporte más** en el selector. Al elegirlo se resaltan los **bidegorris de toda Gipuzkoa**
+  (OpenStreetMap: 2.146 tramos, ~390 km; a cualquier zoom, el fondo solo los traía desde el 13) y, de cerca, las
+  **70 estaciones de dBizi** con sus bicis libres. Al tocar una: bicis (eléctricas y mecánicas), anclajes libres, la
+  hora del dato y **«Alquilar en la app de dBizi»** (la app oficial de PBSC según el sistema del móvil).
+- Estado en tiempo real del GBFS de dBizi (cada 30 s, con caché en el servidor y el último dato bueno si PBSC falla).
+  Quien ya veía todos los transportes ve también la bici. Bici no aparece en Líneas (no tiene).
+- La red de la Diputación (Gipuzkoa Irekia) no se usa: 7 rutas interurbanas en GPX de 2021, sin descarga pública.
+
 ## [0.44.0] · 7/12/2026 · El mapa no sale de Gipuzkoa
 - El fondo propio solo cubre Gipuzkoa: al alejarse o arrastrar fuera, el resto quedaba en blanco y parecía que el
   mapa no cargaba. Ahora no se puede salir del recuadro del fondo ni alejarse tanto que se vea su borde (zoom mínimo

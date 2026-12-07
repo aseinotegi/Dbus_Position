@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.45.0 | 7/12/2026 | Bici como transporte: bidegorris de Gipuzkoa y estaciones de dBizi en tiempo real |
 | v0.44.0 | 7/12/2026 | El mapa no sale del fondo de Gipuzkoa (sin zonas en blanco) |
 | v0.43.0 | 7/12/2026 | Bus en su posición estimada por defecto (622 → 135 m de error mediano) y arreglos de la 6.ª ronda del tester |
 | v0.42.0 | 7/12/2026 | Mapa a pantalla completa: sin hoja de vehículos, barras translúcidas, transportes en la cabecera |

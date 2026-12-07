@@ -950,3 +950,22 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
   padding: 10px 14px; border-radius: 12px; background: rgba(17, 20, 24, .88); color: #fff; font-size: .88rem; font-weight: 600;
   text-align: center; box-shadow: var(--sombra-fuerte); }
 @media (min-width: 900px) { .aviso-breve { bottom: 32px; } }
+
+/* ================================================================== bici (dBizi y bidegorris) */
+.g-bici .ip { background: #0e9f8e; }
+.icono-parada .glifo-bici, .bici-estacion .glifo-bici { fill: none !important; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icono-parada .glifo-bici path, .icono-parada .glifo-bici circle { fill: none !important; }
+.bici-estacion { background: none; border: 0; }
+.bici-estacion span { display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 8px 0 5px; border-radius: 999px;
+  background: #0e9f8e; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-weight: 800; font-size: .82rem; }
+.bici-estacion svg { width: 18px; height: 18px; }
+.bici-estacion.vacia span { background: #8a929c; }
+.bici-estacion.cerrada span { background: #5f656b; opacity: .8; }
+.bici-datos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bici-datos li { background: var(--fondo); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
+.bici-datos b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.bici-datos small { display: block; color: var(--suave); font-size: .76rem; margin-top: 2px; }
+.bici-app { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px; border-radius: 12px;
+  background: #0e9f8e; color: #fff; font-weight: 750; text-decoration: none; }
+.bici-app:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.bici-nota { margin: 8px 0 0; color: var(--suave); font-size: .76rem; text-align: center; }

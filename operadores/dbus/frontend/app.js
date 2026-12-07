@@ -269,9 +269,13 @@ const GRUPOS = {
   euskotren: { nombre: 'Euskotren', detalle: 'Topo y tren', color: '#1747a6' },
   renfe: { nombre: 'Renfe', detalle: 'Cercanías', color: '#d52b1e' },
   urbano: { nombre: 'Urbanos', detalle: 'Irun, Errenteria, Hernani…', color: '#e07b12' },
+  bici: { nombre: 'Bici', detalle: 'dBizi y bidegorris', color: '#0e9f8e' },
 };
+// Los que tienen líneas (pestaña Líneas, «¿De dónde a dónde?»): la bici no
+const GRUPOS_LINEAS = Object.keys(GRUPOS).filter((g) => g !== 'bici');
 const GLIFO = {
   bus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.73V19.5a1.5 1.5 0 0 1-3 0V18H8v1.5a1.5 1.5 0 0 1-3 0v-1.77A2 2 0 0 1 4 16V6a3 3 0 0 1 3-3zm-.5 3.5v5h11v-5h-11zm1.25 7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg>',
+  bici: '<svg viewBox="0 0 24 24" aria-hidden="true" class="glifo-bici"><circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M5.5 16 9.2 8.5h6.3L18.5 16M9.2 8.5 12.3 16l3.2-7.5M8 5.5h3"/></svg>',
   tren: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a4 4 0 0 1 4 4v9a3 3 0 0 1-2.2 2.9l1.7 2.6h-2.4L15.6 18H8.4l-1.5 2.5H4.5l1.7-2.6A3 3 0 0 1 4 15V6a4 4 0 0 1 4-4zm-1.5 4.5V11h11V6.5h-11zM8 13.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm8 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>',
 };
 const iconos = {};
@@ -308,7 +312,13 @@ const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 
 // Qué operadores se ven: lo que eligió al entrar (localStorage); null = aún no ha elegido
 estado.visibles = (() => {
-  try { const v = JSON.parse(localStorage.getItem('mapa.operadores')); return Array.isArray(v) && v.length ? new Set(v) : null; }   // vacío (de antes): todos
+  try {
+    const v = JSON.parse(localStorage.getItem('mapa.operadores'));
+    if (!Array.isArray(v) || !v.length) return null;                 // vacío (de antes): todos
+    const antes = ['dbus', 'lurraldebus', 'euskotren', 'renfe', 'urbano'];
+    if (!v.includes('bici') && antes.every((g) => v.includes(g))) v.push('bici');   // lo veía todo: también la bici
+    return new Set(v);
+  }
   catch { return null; }
 })();
 const verGrupo = (g) => !estado.visibles || estado.visibles.has(g);
@@ -321,6 +331,7 @@ function cambiarOperadores(nuevos) {
   pintarChips();
   pintar();
   pintarTrenes();
+  pintarBici();
   if (document.body.dataset.vista === 'cerca' && estado.yo) cargarCercanas(false);   // la lista respeta los operadores
 }
 
@@ -534,7 +545,7 @@ function abrirBienvenida() {
   const elegidos = new Set();
   const caja = $('#bienvenida-opciones');
   caja.innerHTML = Object.entries(GRUPOS).map(([g, info]) => `<button class="opcion" data-grupo="${g}" aria-pressed="false">
-      <span class="muestra icono-parada g-${g} t-${g === 'renfe' || g === 'euskotren' ? 'tren' : 'bus'}"><span class="ip">${g === 'renfe' || g === 'euskotren' ? GLIFO.tren : GLIFO.bus}</span></span>
+      <span class="muestra icono-parada g-${g} t-${g === 'renfe' || g === 'euskotren' ? 'tren' : 'bus'}"><span class="ip">${g === 'bici' ? GLIFO.bici : g === 'renfe' || g === 'euskotren' ? GLIFO.tren : GLIFO.bus}</span></span>
       <span class="texto"><b>${esc(info.nombre)}</b><small>${esc(info.detalle)}</small></span></button>`).join('');
   caja.querySelectorAll('.opcion').forEach((b) => b.addEventListener('click', () => {
     const g = b.dataset.grupo;
@@ -1175,8 +1186,8 @@ function abrirVista(v) {
   else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
   else if (v === 'lineas') {
     alternarHoja(false);
-    if (!vl.grupo) cargarLineas(GRUPOS[localStorage.getItem('plataforma.lineas.grupo')] ? localStorage.getItem('plataforma.lineas.grupo')
-      : [...(estado.visibles || ['dbus'])].find((g) => GRUPOS[g]) || 'dbus');
+    if (!vl.grupo) cargarLineas(GRUPOS_LINEAS.includes(localStorage.getItem('plataforma.lineas.grupo')) ? localStorage.getItem('plataforma.lineas.grupo')
+      : [...(estado.visibles || ['dbus'])].find((g) => GRUPOS_LINEAS.includes(g)) || 'dbus');
   }
 }
 document.querySelectorAll('.pestana-app').forEach((b) => b.addEventListener('click', () => abrirVista(b.dataset.vista)));
@@ -1678,7 +1689,7 @@ async function cargarLineas(grupo) {
 }
 
 function pintarCabezaLineas() {
-  $('#vl-cabeza').innerHTML = `<div class="vl-operadores" role="tablist" aria-label="Operador">${Object.entries(GRUPOS).map(([g, info]) =>
+  $('#vl-cabeza').innerHTML = `<div class="vl-operadores" role="tablist" aria-label="Operador">${GRUPOS_LINEAS.map((g) => [g, GRUPOS[g]]).map(([g, info]) =>
     `<button role="tab" class="vl-op" data-grupo="${g}" aria-selected="${g === vl.grupo}">
        <span class="muestra icono-parada g-${g}"><span class="ip"></span></span>${esc(info.nombre)}</button>`).join('')}</div>
     <label class="vl-buscar"><span class="sr">Buscar línea</span>
@@ -1966,3 +1977,75 @@ ajustarParadasVisibles();
     if (Number.isFinite(la) && Number.isFinite(lo)) { marcarYo(la, lo, true); if (!estado.tramoEncuadrado) mapa.setView([la, lo], 15); cargarFavoritas(); }
   }
 })();
+
+/* ------------------------------------------------------------------ bici: dBizi y bidegorris */
+// Un transporte más. Al elegir «Bici»: los bidegorris de toda Gipuzkoa (OpenStreetMap, a cualquier zoom: el fondo
+// solo los trae desde el 13) y, de cerca, las estaciones de dBizi con sus bicis y anclajes libres (GBFS, cada 30 s).
+// Alquilar no se puede desde aquí: la tarjeta lleva a la app de dBizi (PBSC), la de las tiendas que enlaza dbizi.eus.
+const ZOOM_BICI = 14, REFRESCO_BICI_MS = 30000;
+mapa.createPane('bidegorris').style.zIndex = 420;          // sobre el fondo, bajo paradas y vehículos
+const bici = { vias: null, cargandoVias: false, capaEstaciones: L.layerGroup(), estaciones: [], timer: null };
+const APP_DBIZI = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'https://apps.apple.com/es/app/pbsc/id557237724'
+  : /Android/i.test(navigator.userAgent) ? 'https://play.google.com/store/apps/details?id=pbsc.bikes'
+  : 'https://www.dbizi.eus/es/bienvenido';
+
+async function cargarBidegorris() {
+  if (bici.vias || bici.cargandoVias) return;
+  bici.cargandoVias = true;
+  try {
+    const r = await fetch('/api/plan/bidegorris');
+    if (!r.ok) throw new Error(String(r.status));
+    const capa = await r.json();
+    bici.vias = L.geoJSON(capa, { pane: 'bidegorris', interactive: false, renderer: L.canvas({ pane: 'bidegorris' }),
+      style: (f) => ({ color: GRUPOS.bici.color, weight: 3, opacity: f.properties.segregado ? 0.9 : 0.65,
+        dashArray: f.properties.segregado ? null : '4 6', lineCap: 'round', lineJoin: 'round' }) });
+    bici.cargandoVias = false;
+    pintarBici();
+  } catch {                                  // aún generándose (503) o sin red: se reintenta en un minuto
+    setTimeout(() => { bici.cargandoVias = false; if (verGrupo('bici')) cargarBidegorris(); }, 60000);
+  }
+}
+
+const iconoBici = (s) => L.divIcon({ className: `bici-estacion${s.bicis ? '' : ' vacia'}${s.alquila ? '' : ' cerrada'}`,
+  iconSize: [46, 28], iconAnchor: [23, 14], html: `<span>${GLIFO.bici}<b>${s.bicis}</b></span>` });
+
+async function cargarEstacionesBici() {
+  try {
+    const r = await fetch('/api/plan/bici');
+    if (!r.ok) return;
+    bici.estaciones = (await r.json()).estaciones || [];
+  } catch { return; }
+  bici.capaEstaciones.clearLayers();
+  for (const s of bici.estaciones) {
+    L.marker([s.lat, s.lon], { icon: iconoBici(s), pane: 'paradas', title: `${s.nombre}: ${s.bicis} bicis, ${s.huecos} anclajes libres` })
+      .on('click', (e) => { L.DomEvent.stop(e); abrirEstacionBici(s.id); }).addTo(bici.capaEstaciones);
+  }
+}
+
+function htmlEstacionBici(s) {
+  const plural = (n, uno, varios) => `<b>${n}</b> ${n === 1 ? uno : varios}`;
+  const tipos = s.electricas != null && s.bicis ? `<small>${s.electricas} eléctricas · ${s.mecanicas} mecánicas</small>` : '';
+  return `<div class="parada-card bici-card"><h3><span>${esc(s.nombre)}<small class="nombre">dBizi${s.direccion ? ' · ' + esc(s.direccion) : ''}</small></span></h3>
+    <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}</li></ul>
+    ${s.alquila ? '' : '<p class="sin-pasos">Ahora no se puede alquilar en esta estación.</p>'}
+    <a class="bici-app" href="${APP_DBIZI}" target="_blank" rel="noopener">Alquilar en la app de dBizi ›</a>
+    ${s.actualizado_utc ? `<p class="bici-nota">Actualizado a las ${horaLocal(s.actualizado_utc)}</p>` : ''}</div>`;
+}
+function abrirEstacionBici(id) {
+  const s = bici.estaciones.find((x) => x.id === id);
+  if (s) abrirTarjeta(L.latLng(s.lat, s.lon), async () => htmlEstacionBici(bici.estaciones.find((x) => x.id === id) || s));
+}
+
+function pintarBici() {
+  const ver = verGrupo('bici');
+  if (ver) cargarBidegorris();
+  if (bici.vias) (ver ? bici.vias.addTo(mapa) : bici.vias.remove());
+  (ver && mapa.getZoom() >= ZOOM_BICI) ? bici.capaEstaciones.addTo(mapa) : bici.capaEstaciones.remove();
+  if (ver && !bici.timer) {
+    cargarEstacionesBici();
+    bici.timer = setInterval(() => { if (!document.hidden) cargarEstacionesBici(); }, REFRESCO_BICI_MS);
+  } else if (!ver && bici.timer) { clearInterval(bici.timer); bici.timer = null; }
+}
+mapa.on('zoomend', pintarBici);
+mapa.attributionControl.addAttribution('Bici: dBizi');   // los bidegorris son de OpenStreetMap, ya acreditado
+pintarBici();
