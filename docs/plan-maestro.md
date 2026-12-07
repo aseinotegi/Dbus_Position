@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.56.0 | 7/12/2026 | Transportes ordenados de Donostia hacia la provincia y un solo buscador en Líneas |
 | v0.55.0 | 7/12/2026 | EU/ES e Información («i») en la cabecera, junto al selector de transportes |
 | v0.54.0 | 7/12/2026 | Interfaz en euskera y castellano, página de Información y privacidad (sin registro de ubicaciones) |
 | v0.53.0 | 7/12/2026 | Mapa del móvil más limpio: créditos plegados, sin + y −, números de Cerca solo en Cerca |
