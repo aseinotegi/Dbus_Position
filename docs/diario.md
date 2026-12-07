@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.57.1 · Un solo buscador en Líneas
+
+**Decisión (usuario)**: en Líneas manda «Busca una línea o un destino»; «¿A dónde vas?» (Google Maps) se oculta, sin
+borrarlo, y se decidirá más adelante si vuelve y dónde.
+
 ## 7/12/2026 (lunes) · v0.57.0 · Una línea en el mapa
 
 **Usuario**: al ver una línea en el mapa, el resto de iconos contamina; las líneas se apilan; no hay forma de

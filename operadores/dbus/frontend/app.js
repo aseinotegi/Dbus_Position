@@ -1935,7 +1935,7 @@ function pintarListaLineas() {
         + (l.length ? `<ul class="vl-lista">${l.map(filaLinea).join('')}</ul>` : `<p class="vl-nota">${t('No se pudieron cargar.')}</p>`); }).join('');
   const favs = vl.favoritas.filter(coincide);
   // «¿De dónde a dónde?» retirado (7/12/2026): duplicaba «¿A dónde vas?» (Google Maps), que se queda
-  $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-tus" aria-label="Tus líneas"></section>` : '') + (!q ? htmlADonde() : '')
+  $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-tus" aria-label="Tus líneas"></section>` : '') + (!q && MOSTRAR_ADONDE ? htmlADonde() : '')
     + (q && favs.length ? `<h2 class="vl-titulo">${t('Tus líneas')}</h2><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
     + secciones
     + (q && !secciones ? `<p class="vl-nota">${t('Nada coincide.')}</p>` : '')
@@ -1943,10 +1943,13 @@ function pintarListaLineas() {
   $('#vl-cuerpo').querySelectorAll('.vl-linea[data-linea]').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
   $('#vl-cuerpo').querySelectorAll('.vl-bici').forEach((b) => b.addEventListener('click', () => { abrirVista('mapa'); abrirEstacionBici(b.dataset.bici); }));
   if (!q) pintarTusLineas();
-  if (!q) iniciarADonde();
+  if (!q && MOSTRAR_ADONDE) iniciarADonde();
 }
 
 /* --- «¿A dónde vas?»: desde tu ubicación a cualquier calle o lugar, con el planificador de Google Maps --- */
+// Oculto desde el 7/12/2026 (decisión del usuario): junto al buscador de líneas confundía, y para ir a una calle ya
+// está Google Maps. El código se conserva: para volver a enseñarlo, true (ver docs/oportunidades.md, 1t)
+const MOSTRAR_ADONDE = false;
 // No competimos con Google en itinerarios puerta a puerta: se abre Google Maps (la app en el móvil) con el viaje en
 // transporte público ya puesto. Sin clave ni coste; solo se envía lo que la persona escribe y su ubicación, al pulsar.
 function htmlADonde() {

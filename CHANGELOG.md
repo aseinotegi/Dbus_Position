@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.57.1] · 7/12/2026 · Líneas con un solo buscador
+- Oculto «¿A dónde vas?» (Google Maps) en Líneas: junto al buscador de líneas y destinos confundía. Se conserva el
+  código (`MOSTRAR_ADONDE`) por si vuelve; anotado en oportunidades (1t).
+
 ## [0.57.0] · 7/12/2026 · Una línea en el mapa, y se quita con ✕
 - «Ver en el mapa» desde Líneas enseña **solo esa línea**: su recorrido, tus paradas y lo que falta, y sus vehículos,
   sin el resto de paradas, estaciones, bici ni vías. **Una sola a la vez**: la nueva sustituye a la anterior (antes
