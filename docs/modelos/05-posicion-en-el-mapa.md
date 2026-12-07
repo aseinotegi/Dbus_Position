@@ -66,3 +66,6 @@ El bus del mapa es una **referencia aproximada**; lo que se promete es la hora d
 - Medir el efecto del ritmo del bus (la evaluación actual no lo usa).
 - Ajustar la constante de persecución y el tope de paradas con los datos diarios.
 - Usar los buses de delante como sensor de tráfico ([07](07-hoja-de-ruta.md)).
+
+**Fuera de alcance**: un GPS más frecuente o con menos retraso. Depende de la infraestructura de Dbus y no va a
+cambiar (7/12/2026): las mejoras tienen que salir del modelo, con un GPS cada 120 s publicado 107 s después.
