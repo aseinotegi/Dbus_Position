@@ -34,10 +34,7 @@ retraso y por eso apenas mejoran.
 4. **Tope**: no pasa de la **2.ª parada** por delante del último GPS.
 5. **Retención**: si pasan **4 min** desde que se recibió el GPS sin otro nuevo, deja de avanzar (algo pasa).
 6. **Caducidad**: con un GPS de más de **10 min**, no se estima.
-7. **El letrero manda** (8/12/2026): si la hora prevista de una parada (programada + retraso por GPS, la del feed)
-   más 60 s ya pasó, el letrero enseña el bus siguiente; el bus se dibuja pasada esa parada aunque las reglas 2–5 lo
-   dejaran atrás. Así el mapa y el letrero nunca se contradicen.
-8. **Nunca hacia atrás**: si el GPS nuevo deja la estimación por detrás de lo ya dibujado, el bus **espera** donde
+7. **Nunca hacia atrás**: si el GPS nuevo deja la estimación por detrás de lo ya dibujado, el bus **espera** donde
    está hasta que la estimación lo alcanza.
 
 ## Por defecto, estimado (desde el 7/12/2026)
