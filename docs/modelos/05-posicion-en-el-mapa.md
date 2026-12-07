@@ -34,10 +34,7 @@ retraso y por eso apenas mejoran.
 4. **Tope**: no pasa de la **2.ª parada** por delante del último GPS.
 5. **Retención**: si pasan **4 min** desde que se recibió el GPS sin otro nuevo, deja de avanzar (algo pasa).
 6. **Caducidad**: con un GPS de más de **10 min**, no se estima.
-7. **El letrero manda** (8/12/2026): si la hora prevista de una parada (programada + retraso por GPS, la del feed)
-   más 60 s ya pasó, el letrero enseña el bus siguiente; el bus se dibuja pasada esa parada aunque las reglas 2–5 lo
-   dejaran atrás. Así el mapa y el letrero nunca se contradicen.
-8. **Nunca hacia atrás**: si el GPS nuevo deja la estimación por detrás de lo ya dibujado, el bus **espera** donde
+7. **Nunca hacia atrás**: si el GPS nuevo deja la estimación por detrás de lo ya dibujado, el bus **espera** donde
    está hasta que la estimación lo alcanza.
 
 ## Por defecto, estimado (desde el 7/12/2026)
@@ -76,6 +73,10 @@ frente a 135 m sin él (p90 509 frente a 486 m); suavizado, 140 m. El retraso de
 siguiente (correlación 0,21). El **bus de delante** en el mismo tramo, tampoco (0,11–0,15, sin mejora medible). Los
 **semáforos** (391 en Donostia según OpenStreetMap; sus ciclos no son públicos) no explican la dispersión de los
 tramos (0,04). Conclusión: el modelo por tramo, tipo de día y hora ya recoge lo predecible; lo que queda es ruido.
+
+**«El letrero manda» (v0.58.1, retirado en la v0.58.2)**: forzar el bus pasada toda parada cuya hora prevista
+(horario + retraso del último GPS) + 60 s ya pasó empeoraba la posición (135 → 149 m de mediana; ≤ 100 m, 41 → 37 %).
+La hora prevista se adelanta cuando el bus va perdiendo tiempo; el avance por tramos acierta más.
 
 **Fuera de alcance**: un GPS más frecuente o con menos retraso. Depende de la infraestructura de Dbus y no va a
 cambiar (7/12/2026): las mejoras tienen que salir del modelo, con un GPS cada 120 s publicado 107 s después.
