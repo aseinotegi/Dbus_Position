@@ -19,6 +19,7 @@ MAX_PUNTOS = 400             # el trazado se aligera para el móvil (la E1 de Eu
 PASADAS_S = 60
 MAX_FAVORITAS = 12          # líneas por consulta de favoritas
 SENTIDOS_FAVORITA = 2       # ida y vuelta: la E1 tiene 8 destinos, pero solo dos sentidos
+MISMA_ESTACION_M = 150     # andenes de una misma estación (mismo nombre) a menos de esto
 CERCA_FAVORITA_M = 2000     # con ubicación, solo los sentidos que pasan a menos de esto (la E1 proponía Eibar a 42 km)
 
 
@@ -107,6 +108,10 @@ def rumbo(a, b):
     return math.degrees(math.atan2(x, y)) % 360
 
 
+def _nombre(p):
+    return (p.get('nombre') or '').strip().lower()
+
+
 def _mismo_sentido(x, y):
     """Mismo sentido físico si pasan por sus estaciones comunes en el mismo orden; sin dos comunes (ramales que no
     se tocan), por el rumbo de salida desde la parada elegida. Se compara por **nombre**: Euskotren publica cada andén
@@ -158,11 +163,22 @@ def favoritas(red, pedidas, lat, lon, ahora_s):
             (g.append(x) if g is not None else grupos.append([x]))
         sentidos = []
         for g in grupos[:SENTIDOS_FAVORITA]:
-            rep = min(g, key=lambda x: (x['distancia_m'] if x['distancia_m'] is not None else 0, -x['viajes']))
+            # La misma estación puede tener un andén por destino (la T1 en Intxaurrondo: 2 viajes a Añorga en el Q1,
+            # 69 a Lasarte en el Q2, a pocos metros). Manda el destino con más viajes entre las paradas de esa
+            # estación, y las próximas salen de todos sus andenes; antes, el andén más cercano por metros decidía
+            # y la T1 decía «→ Añorga 22:34» por la mañana
+            dist = lambda x: x['distancia_m'] if x['distancia_m'] is not None else 0
+            mas_cerca = min(g, key=lambda x: (dist(x), -x['viajes']))
+            misma = [x for x in g if x['parada']['id'] == mas_cerca['parada']['id']
+                     or (_nombre(x['parada']) == _nombre(mas_cerca['parada'])
+                         and haversine_m(x['parada']['lat'], x['parada']['lon'], mas_cerca['parada']['lat'],
+                                         mas_cerca['parada']['lon']) <= MISMA_ESTACION_M)]
+            rep = max(misma, key=lambda x: (x['viajes'], -dist(x)))
             p = rep['parada']
-            proximas = sorted((dict(px, destino=x['destino']) for x in g if x['parada']['id'] == p['id']
+            proximas = sorted((dict(px, destino=x['destino']) for x in misma
                                for px in x['parada']['proximas']), key=lambda px: px['minutos'])[:PROXIMAS]
-            sentidos.append({'destino': proximas[0]['destino'] if proximas else rep['destino'],
+            principal = rep['destino'] if any(px['destino'] == rep['destino'] for px in proximas) else None
+            sentidos.append({'destino': principal or (proximas[0]['destino'] if proximas else rep['destino']),
                              'destinos': [x['destino'] for x in g], 'proximas': proximas,
                              'parada': {'id': p['id'], 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],
                                         'distancia_m': rep['distancia_m']}})

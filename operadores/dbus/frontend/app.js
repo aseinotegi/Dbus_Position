@@ -34,7 +34,7 @@ const estado = {
   todas: [],                                   // paradas de todos los operadores (planificador)
   tab: 'buses',
   fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
-  verEstimacion: localStorage.getItem('mapa-buses.estimacion') === 'si',   // por defecto, la posición GPS real
+  verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no',   // por defecto, estimada: el GPS llega con ~2 min
   yo: null, yoMarker: null, capaCerca: L.layerGroup(), cerca: null, cercaTimer: null,
 };
 
@@ -90,8 +90,17 @@ $('#btn-menos').onclick = () => mapa.zoomOut();
 // ⌖ solo te centra en el mapa (la ubicación se pide al empezar; si no la hay, se vuelve a pedir una vez)
 $('#btn-ubicacion').onclick = () => {
   if (estado.yo) mapa.setView([estado.yo.lat, estado.yo.lon], Math.max(mapa.getZoom(), 16));
-  else pedirUbicacion(true);
+  else if (estado.ubicacionDenegada) avisoBreve('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.');
+  else { avisoBreve('Buscando tu ubicación…'); pedirUbicacion(true); }
 };
+// Aviso que desaparece solo (sin botones: no tapa el mapa)
+function avisoBreve(t) {
+  const el = $('#aviso-breve');
+  el.textContent = t;
+  el.hidden = false;
+  clearTimeout(avisoBreve.t);
+  avisoBreve.t = setTimeout(() => { el.hidden = true; }, 4000);
+}
 
 /* ------------------------------------------------------------------ tiempo */
 function relojAhora() {
@@ -159,6 +168,7 @@ function pintarChips() {
   cont.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.accion === 'mas') return abrirSelector();
     const actuales = new Set(estado.visibles || Object.keys(GRUPOS));
+    if (actuales.has(b.dataset.grupo) && actuales.size === 1) return avisoBreve('Deja al menos un transporte en el mapa.');
     actuales.has(b.dataset.grupo) ? actuales.delete(b.dataset.grupo) : actuales.add(b.dataset.grupo);
     cambiarOperadores(actuales);
   }));
@@ -298,7 +308,7 @@ const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 
 // Qué operadores se ven: lo que eligió al entrar (localStorage); null = aún no ha elegido
 estado.visibles = (() => {
-  try { const v = JSON.parse(localStorage.getItem('mapa.operadores')); return Array.isArray(v) ? new Set(v) : null; }
+  try { const v = JSON.parse(localStorage.getItem('mapa.operadores')); return Array.isArray(v) && v.length ? new Set(v) : null; }   // vacío (de antes): todos
   catch { return null; }
 })();
 const verGrupo = (g) => !estado.visibles || estado.visibles.has(g);
@@ -669,16 +679,24 @@ function enfocarBus(id) {
 
 /* ------------------------------------------------------------------ ubicación y paradas cercanas */
 function pedirUbicacion(centrar) {
-  if (!navigator.geolocation) return avisoCerca('Este navegador no permite obtener la ubicación.');
-  if (!window.isSecureContext) return avisoCerca('El navegador solo da la ubicación en páginas seguras (https).');
+  const sinUbicacion = (t) => { avisoCerca(t); if (centrar) avisoBreve(t); };
+  if (!navigator.geolocation) return sinUbicacion('Este navegador no permite obtener la ubicación.');
+  if (!window.isSecureContext) return sinUbicacion('El navegador solo da la ubicación en páginas seguras (https).');
   avisoCerca('Buscando tu ubicación…');
   navigator.geolocation.getCurrentPosition(
     (pos) => {
+      estado.ubicacionDenegada = false;
+      if (centrar) $('#aviso-breve').hidden = true;
       fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false);
       if (centrar) mapa.setView([pos.coords.latitude, pos.coords.longitude], Math.max(mapa.getZoom(), 16));
     },
-    (err) => avisoCerca(err.code === 1 ? 'Permiso de ubicación denegado. Actívalo en el navegador para ver las paradas cercanas.'
-      : 'No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'),
+    (err) => {
+      if (err.code === 1) estado.ubicacionDenegada = true;      // el navegador no volverá a preguntar
+      const t = err.code === 1 ? 'Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.'
+        : 'No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.';
+      avisoCerca(t);
+      if (centrar) avisoBreve(err.code === 1 ? 'Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.' : t);
+    },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
 }
 function avisoCerca(t) { $('#cerca-nota').textContent = t; }

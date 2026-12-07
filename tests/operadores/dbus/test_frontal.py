@@ -47,6 +47,18 @@ class TestPagina(unittest.TestCase):
         self.assertIn('id="btn-operadores"', cabecera)
         self.assertNotIn('btn-norte', html)
 
+    def test_el_bus_se_dibuja_estimado_por_defecto(self):
+        # 7/12/2026: en su último GPS el bus va ~2 min tarde (error mediano 622 m); estimado, 135 m. Solo quien lo
+        # desactiva a mano («no» guardado) lo ve en el GPS
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no'", js)
+
+    def test_no_se_puede_quitar_el_ultimo_transporte(self):
+        # Ronda 6 del tester: quitar el único transporte dejaba el mapa vacío con «Ninguno»
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("actuales.size === 1) return avisoBreve(", js)
+        self.assertIn('Array.isArray(v) && v.length ? new Set(v) : null', js, 'una lista vacía guardada vale por todos')
+
 
 if __name__ == '__main__':
     unittest.main()

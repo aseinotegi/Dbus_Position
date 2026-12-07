@@ -37,6 +37,12 @@ retraso y por eso apenas mejoran.
 7. **Nunca hacia atrás**: si el GPS nuevo deja la estimación por detrás de lo ya dibujado, el bus **espera** donde
    está hasta que la estimación lo alcanza.
 
+## Por defecto, estimado (desde el 7/12/2026)
+
+Del 2/12 al 7/12 el mapa dibujaba el bus **en su último GPS** (la estimación era una opción escondida): 622 m de
+error mediano, frente a 135 m estimado (evaluación diaria del 23/11 al 7/12, 3,9 millones de instantes). Desde la
+v0.43.0 la estimación vuelve a ser lo normal; quien la desactiva en «Acerca de los datos» la mantiene desactivada.
+
 ## Cómo se mueve en pantalla (`app.js`)
 
 Medir bien no basta: también tiene que verse bien.

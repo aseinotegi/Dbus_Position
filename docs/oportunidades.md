@@ -8,6 +8,8 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
+| 1p | **Posición del bus: más allá de 135 m.** Medir en la evaluación el ritmo del bus (producción lo usa y la evaluación no), probar el bus de delante de la misma línea como sensor de tráfico y pedir a Dbus/Moveuskadi un GPS más frecuente y con menos de 107 s de retraso | La estimación ya está por defecto (v0.43.0); el límite es la frescura del dato | Alto | Medio |
+| 1q | **Cerca sin ubicación** (ronda 6 del tester): solo una nota; decidir si vuelve «Elegir un punto en el mapa» únicamente cuando no hay ubicación | Quien no comparte ubicación no puede usar Cerca | Medio | Bajo |
 | 1b | ✅ v0.36.0 **Agrupar andenes de una misma estación** (Euskotren publica cada andén como parada) y paradas compartidas | Un icono por estación, una tarjeta con todo | Medio | Bajo |
 | 1c | **Llegadas de Lurraldebus y urbanos según horario** en el mapa (posición teórica, marcada como tal) | Sin tiempo real publicado, es lo único posible | Medio | Medio |
 | 1d | **Recorrido de una línea** al tocarla en la tarjeta de la parada (desde la pestaña Líneas ya está, v0.27.0) | Ver a dónde va sin salir del mapa | Alto | Bajo |

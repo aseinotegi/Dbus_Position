@@ -42,9 +42,9 @@ from plataforma.comun.config import DATOS, INFORMES
 ESTRATEGIAS = ('quieto', 'continuo_recepcion', 'continuo_gps', 'continuo_sin_retroceso', 'paso_intermedio',
                'por_paradas', 'paradas_sin_retroceso')
 SIN_RETROCESO = {'continuo_sin_retroceso', 'paradas_sin_retroceso'}
-NOMBRES = {'quieto': 'Quieto en el último GPS', 'continuo_recepcion': 'Continuo desde la recepción (mapa actual)',
+NOMBRES = {'quieto': 'Quieto en el último GPS', 'continuo_recepcion': 'Continuo desde la recepción',
            'continuo_gps': 'Continuo desde la hora GPS',
-           'continuo_sin_retroceso': 'Continuo desde la hora GPS, sin retroceder',
+           'continuo_sin_retroceso': 'Continuo desde la hora GPS, sin retroceder (mapa)',
            'paso_intermedio': 'Un paso intermedio a los 60 s',
            'por_paradas': 'Por paradas (solo si ya la ha pasado)',
            'paradas_sin_retroceso': 'Por paradas, sin retroceder'}
