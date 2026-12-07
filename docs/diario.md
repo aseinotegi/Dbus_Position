@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.49.0 · Gipuzkoa mugituz
+
+**Usuario**: logos propios, el completo donde hay sitio y el símbolo donde no; mismo verde en la cabecera y en la app.
+Primero «Guipuzkoa Transportes» y, a petición suya, **«gipuzkoa mugituz»** (en euskera). Hecho: PNG ligeros
+recoloreados a un único verde (#02342E), iconos de la app (192, 512 y adaptable) y acentos de la interfaz.
+
 ## 7/12/2026 (lunes) · v0.48.0 · Coger y dejar de un vistazo
 
 **Usuario**: además de cuántas eléctricas y mecánicas hay, ver si hay sitio para dejar la bici. El icono pasa a tres

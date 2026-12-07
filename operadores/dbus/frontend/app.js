@@ -2002,7 +2002,7 @@ ajustarParadasVisibles();
 // Un transporte más. Al elegir «Bici»: los bidegorris de toda Gipuzkoa (OpenStreetMap, a cualquier zoom: el fondo
 // solo los trae desde el 13) y, de cerca, las estaciones de dBizi con sus bicis y anclajes libres (GBFS, cada 30 s).
 // Alquilar no se puede desde aquí: la tarjeta lleva a la app de dBizi (PBSC), la de las tiendas que enlaza dbizi.eus.
-const ZOOM_BICI = 14, REFRESCO_BICI_MS = 30000;
+const ZOOM_BICI = 14, ZOOM_BICI_DETALLE = 16, REFRESCO_BICI_MS = 30000;   // de 14 a 15, compactas (no tapan las paradas)
 mapa.createPane('bidegorris').style.zIndex = 420;          // sobre el fondo, bajo paradas y vehículos
 const bici = { vias: null, cargandoVias: false, capaEstaciones: L.layerGroup(), estaciones: [], timer: null };
 // La app es la de PBSC (la que enlaza dbizi.eus). En el móvil, su tienda; en el ordenador había un enlace a dbizi.eus y
@@ -2032,10 +2032,14 @@ async function cargarBidegorris() {
 // De un vistazo, lo que importa para coger y para dejar: eléctricas (verde, rayo), mecánicas (azul, bici) y anclajes
 // libres (P). Debajo, la estación entera en proporción: verde, azul y gris para los huecos.
 const RAYO = '<svg viewBox="0 0 24 24" aria-hidden="true" class="rayo"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>';
-function iconoBici(s) {
+function iconoBici(s, compacto) {
   const elec = s.electricas ?? 0, mec = s.mecanicas ?? Math.max(0, s.bicis - elec), huecos = s.huecos;
   const total = Math.max(1, elec + mec + huecos);
   const pe = Math.round(100 * elec / total), pm = Math.round(100 * (elec + mec) / total);
+  if (compacto) {
+    return L.divIcon({ className: `bici-estacion compacta${s.alquila ? '' : ' cerrada'}`, iconSize: [26, 26], iconAnchor: [13, 13],
+      html: `<span class="bici-punto">${GLIFO.bici}<span class="barra" style="--pe:${pe}%;--pm:${pm}%"></span></span>` });
+  }
   const html = `<span class="bici-chip">
       <span class="seg e${elec ? '' : ' cero'}">${RAYO}<b>${elec}</b></span><span class="seg m${mec ? '' : ' cero'}">${GLIFO.bici}<b>${mec}</b></span><span class="seg h${huecos ? '' : ' cero'}"><i>P</i><b>${huecos}</b></span>
       <span class="barra" style="--pe:${pe}%;--pm:${pm}%"></span></span>`;
@@ -2049,9 +2053,13 @@ async function cargarEstacionesBici() {
     if (!r.ok) return;
     bici.estaciones = (await r.json()).estaciones || [];
   } catch { return; }
+  pintarEstacionesBici();
+}
+function pintarEstacionesBici() {
+  bici.compacto = mapa.getZoom() < ZOOM_BICI_DETALLE;
   bici.capaEstaciones.clearLayers();
   for (const s of bici.estaciones) {
-    L.marker([s.lat, s.lon], { icon: iconoBici(s), pane: 'paradas',
+    L.marker([s.lat, s.lon], { icon: iconoBici(s, bici.compacto), pane: 'paradas',
       title: `${s.nombre}: ${s.bicis} bicis${s.electricas != null && s.bicis ? ` (${s.electricas} eléctricas, ${s.mecanicas} mecánicas)` : ''}, ${s.huecos} anclajes libres` })
       .on('click', (e) => { L.DomEvent.stop(e); abrirEstacionBici(s.id); }).addTo(bici.capaEstaciones);
   }
@@ -2080,6 +2088,7 @@ function pintarBici() {
   if (ver) cargarBidegorris();
   if (bici.vias) (ver ? bici.vias.addTo(mapa) : bici.vias.remove());
   (ver && mapa.getZoom() >= ZOOM_BICI) ? bici.capaEstaciones.addTo(mapa) : bici.capaEstaciones.remove();
+  if (bici.estaciones.length && bici.compacto !== (mapa.getZoom() < ZOOM_BICI_DETALLE)) pintarEstacionesBici();
   if (ver && !bici.timer) {
     cargarEstacionesBici();
     bici.timer = setInterval(() => { if (!document.hidden) cargarEstacionesBici(); }, REFRESCO_BICI_MS);

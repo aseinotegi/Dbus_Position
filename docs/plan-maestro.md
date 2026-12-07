@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.49.0 | 7/12/2026 | Marca propia «gipuzkoa mugituz» y un solo verde en la app |
 | v0.48.0 | 7/12/2026 | Estaciones de dBizi con eléctricas, mecánicas y anclajes libres de un vistazo |
 | v0.47.0 | 7/12/2026 | Estaciones de dBizi con el reparto de bicis eléctricas (verde) y mecánicas (azul) |
 | v0.46.0 | 7/12/2026 | Posición sin ritmo (135 m), buses en su sitio al volver a la pestaña y enlace de dBizi a PBSC |

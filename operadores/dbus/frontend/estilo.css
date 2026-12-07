@@ -513,10 +513,10 @@ small.dbus { color: #7a8591; }
 .bus2.fantasma.retenida { opacity: .28; }
 
 /* ================================================================== DISEÑO 2026-12 · app de movilidad
-   Azul de Gipuzkoa (#004a91, el de gipuzkoa.eus/mugikortasuna) con estética de app moderna: mapa a pantalla
+   Verde del logo propio (#02342e, desde el 7/12/2026; antes el azul #004a91) con estética de app moderna: mapa a pantalla
    completa, tarjetas blancas redondeadas, controles circulares con sombra y una barra de pestañas abajo. */
 :root {
-  --primario: #004a91; --primario-osc: #00356a; --primario-suave: #e8f0f9;
+  --primario: #02342e; --primario-osc: #01231f; --primario-suave: #e2eeeb;   /* el verde del logo «gipuzkoa mugituz» (7/12/2026) */
   --tinta: #111418; --suave: #5b6470; --linea-sep: #e6e8ec; --fondo: #f4f5f7;
   --radio: 16px; --sombra: 0 2px 12px rgba(16, 24, 40, .14); --sombra-fuerte: 0 8px 28px rgba(16, 24, 40, .22);
   --verde: #2b7a14; --verde-osc: #1f5c0e;
@@ -991,3 +991,15 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .punto-elec, .punto-mec { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 .punto-elec { background: var(--bici-elec); }
 .punto-mec { background: var(--bici-mec); margin-left: 2px; }
+
+/* logo propio: el completo en la cabecera; si no cabe (pantallas muy estrechas), solo el símbolo */
+.marca img { display: block; height: 34px; width: auto; }
+.marca .marca-simbolo { display: none; }
+@media (max-width: 340px) { .marca .marca-logo { display: none; } .marca .marca-simbolo { display: block; height: 32px; } }
+@media (min-width: 900px) { .marca img { height: 40px; } }
+
+.bici-punto { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
+  background: #0e9f8e; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.bici-punto svg { width: 15px; height: 15px; margin-bottom: 3px; }
+.bici-punto .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
+  background: linear-gradient(90deg, var(--bici-elec) 0 var(--pe), var(--bici-mec) var(--pe) var(--pm), var(--bici-hueco) var(--pm) 100%); }
