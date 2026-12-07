@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.47.0 · Eléctricas y mecánicas
+
+**Usuario**: distinguir en cada estación las bicis eléctricas de las mecánicas, como se suele hacer: el icono entero
+es el total, verde la parte eléctrica y azul el resto. Hecho.
+
 ## 7/12/2026 (lunes) · v0.46.0 · Bus sin ritmo y vuelta a la pestaña
 
 **Decisión (usuario)**: quitar el ritmo de la posición (medido: 153 → 135 m). **Vídeo del usuario**: al volver a la

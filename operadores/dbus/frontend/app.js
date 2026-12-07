@@ -2029,8 +2029,14 @@ async function cargarBidegorris() {
   }
 }
 
-const iconoBici = (s) => L.divIcon({ className: `bici-estacion${s.bicis ? '' : ' vacia'}${s.alquila ? '' : ' cerrada'}`,
-  iconSize: [46, 28], iconAnchor: [23, 14], html: `<span>${GLIFO.bici}<b>${s.bicis}</b></span>` });
+// El icono entero son las bicis libres: la parte verde, las eléctricas; la azul, las mecánicas (como en dBizi)
+const pctElectricas = (s) => (s.bicis && s.electricas != null ? Math.round(100 * s.electricas / s.bicis) : null);
+const iconoBici = (s) => {
+  const pct = pctElectricas(s);
+  const fondo = pct == null ? '' : ` style="--elec:${pct}%"`;
+  return L.divIcon({ className: `bici-estacion${s.bicis ? '' : ' vacia'}${s.alquila ? '' : ' cerrada'}${pct == null ? '' : ' reparto'}`,
+    iconSize: [46, 28], iconAnchor: [23, 14], html: `<span${fondo}>${GLIFO.bici}<b>${s.bicis}</b></span>` });
+};
 
 async function cargarEstacionesBici() {
   try {
@@ -2040,14 +2046,15 @@ async function cargarEstacionesBici() {
   } catch { return; }
   bici.capaEstaciones.clearLayers();
   for (const s of bici.estaciones) {
-    L.marker([s.lat, s.lon], { icon: iconoBici(s), pane: 'paradas', title: `${s.nombre}: ${s.bicis} bicis, ${s.huecos} anclajes libres` })
+    L.marker([s.lat, s.lon], { icon: iconoBici(s), pane: 'paradas',
+      title: `${s.nombre}: ${s.bicis} bicis${s.electricas != null && s.bicis ? ` (${s.electricas} eléctricas, ${s.mecanicas} mecánicas)` : ''}, ${s.huecos} anclajes libres` })
       .on('click', (e) => { L.DomEvent.stop(e); abrirEstacionBici(s.id); }).addTo(bici.capaEstaciones);
   }
 }
 
 function htmlEstacionBici(s) {
   const plural = (n, uno, varios) => `<b>${n}</b> ${n === 1 ? uno : varios}`;
-  const tipos = s.electricas != null && s.bicis ? `<small>${s.electricas} eléctricas · ${s.mecanicas} mecánicas</small>` : '';
+  const tipos = s.electricas != null && s.bicis ? `<small><i class="punto-elec"></i>${s.electricas} eléctricas · <i class="punto-mec"></i>${s.mecanicas} mecánicas</small>` : '';
   return `<div class="parada-card bici-card"><h3><span>${esc(s.nombre)}<small class="nombre">dBizi${s.direccion ? ' · ' + esc(s.direccion) : ''}</small></span></h3>
     <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}</li></ul>
     ${s.alquila ? '' : '<p class="sin-pasos">Ahora no se puede alquilar en esta estación.</p>'}

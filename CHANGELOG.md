@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.47.0] · 7/12/2026 · Eléctricas y mecánicas en cada estación
+- El icono de cada estación de dBizi reparte sus bicis libres: la parte verde son las eléctricas y la azul las
+  mecánicas (el icono entero, el total). La tarjeta lo explica con los mismos colores.
+
 ## [0.46.0] · 7/12/2026 · Bus sin ritmo, vuelta a la pestaña y enlace de dBizi
 - **Posición del bus sin el ritmo**: en el experimento con 22.134 viajes el ritmo del bus empeoraba la posición
   (153 m de error mediano frente a 135 m). La posición ya no lo usa; las llegadas, sí. Con prueba.
