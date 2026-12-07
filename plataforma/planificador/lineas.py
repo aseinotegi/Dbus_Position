@@ -13,10 +13,10 @@ from collections import defaultdict
 
 from ..comun.geo import haversine_m
 from .paradas_mapa import grupo
+from .pasos import estado as estado_paso
 
 PROXIMAS = 2                 # próximas salidas por parada
 MAX_PUNTOS = 400             # el trazado se aligera para el móvil (la E1 de Euskotren pasaba de 180 KB)
-PASADAS_S = 60
 MAX_FAVORITAS = 12          # líneas por consulta de favoritas
 SENTIDOS_FAVORITA = 2       # ida y vuelta: la E1 tiene 8 destinos, pero solo dos sentidos
 MISMA_ESTACION_M = 150     # andenes de una misma estación (mismo nombre) a menos de esto
@@ -81,14 +81,17 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
                 for pos, pid in enumerate(p['paradas'][:-1]):
                     if v.get('sube') and not v['sube'][pos]:
                         continue
-                    pasos[pid].append((v['salidas'][pos], bool(v.get('tiempo_real')), v['id']))
+                    e = estado_paso(v, pos, v['salidas'][pos], ahora_s)
+                    if e:
+                        pasos[pid].append((v['salidas'][pos], bool(v.get('tiempo_real')), v['id'], e == 'pasando'))
         paradas = []
         for pid in principal['paradas']:
             q = red['paradas'][pid]
-            proximos = sorted(x for x in pasos.get(pid, ()) if x[0] >= ahora_s - PASADAS_S)[:proximas]
+            proximos = sorted(pasos.get(pid, ()))[:proximas]
             paradas.append({'id': pid, 'nombre': q['nombre'], 'lat': round(q['lat'], 6), 'lon': round(q['lon'], 6),
                             'proximas': [{'hora': hhmm(t), 'minutos': max(0, round((t - ahora_s) / 60)),
-                                          'tiempo_real': tr, 'viaje': viaje} for t, tr, viaje in proximos]})
+                                          'tiempo_real': tr, 'viaje': viaje, 'pasando': pasando}
+                                         for t, tr, viaje, pasando in proximos]})
         trazado = aligerar(red.get('trazados', {}).get(principal.get('trazado') or '')
                            or [[x['lat'], x['lon']] for x in paradas])
         sentidos.append({'destino': destino, 'viajes': sum(len(p['viajes']) for p in grupo_pats),

@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · v0.59.0 · Nunca «ha pasado» sin confirmar
+
+**Medido** (312.986 pasos de Dbus, 29/11–7/12; «antes» = 30 s o más antes del paso real): Dbus 32,9 % (18,6 % con
+≥ 2 min); nuestra hora + 60 s 7,9 % (4,3 %); + 120 s 2,9 %; + 180 s 1,0 %; el dibujo del mapa 13,6 % (1,7 %);
+GPS más allá de la parada 0 % (mediana 3 min 8 s tarde). **Decisión (usuario)**: tres estados en el letrero
+(minutos → «Pasando» → fuera al confirmar por GPS) y vigilarlo cada día. Hecho.
+
 ## 8/12/2026 (martes) · v0.58.2 · Retirada la regla del letrero
 
 **Medido** (22.544 viajes): con «el letrero manda» el error mediano de posición sube de 135 a 149 m y a ≤ 100 m baja

@@ -53,6 +53,7 @@ MAX_ESTIMACION_S = 600        # más allá no se dibuja posición estimada
 RETENER_TRAS_S = 240          # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
 MAX_PARADAS_ADELANTE = 2      # la estimación no pasa de la 2.ª parada por delante del último GPS
 FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
+CONFIRMA_M = 10               # el GPS está al menos esto más allá de la parada: el bus ya pasó (confirmado)
 AJUSTAR_POSICION_POR_RITMO = False   # medido el 7/12/2026: el ritmo empeora la posición (ver docs/modelos/05)
 PARADAS_PREDICCION = 5        # próximas paradas para las que se guarda la predicción de llegada
 ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 min'))
@@ -1049,6 +1050,7 @@ class Motor:
             t_dbus = t_prog + timedelta(seconds=retraso) if retraso is not None else None
             t_prev = t_dbus if not self.origen else None     # con PostgreSQL manda el retraso medido por GPS
             bus = None
+            pasado_dibujo = False
             v = por_viaje.get(trip)
             heredado = siguientes.get(trip) if not v else None
             if heredado:
@@ -1062,8 +1064,11 @@ class Motor:
                     dibujado = self.mostrado.get(v['vehiculo_id'])
                     visible_m = dibujado['metros'] if dibujado and dibujado['viaje'] == trip else metros
                     restante = destino_m - visible_m      # lo mismo que se ve en el mapa
-                    if restante < -40:
-                        continue                         # el bus ya ha pasado por esta parada
+                    # Ha pasado solo si un GPS ya lo dejó atrás (8/12/2026): quitarlo cuando el dibujo cruzaba la
+                    # parada lo daba por pasado antes de tiempo el 13,6 % de las veces; con el GPS, nunca
+                    if metros - destino_m > CONFIRMA_M:
+                        continue
+                    pasado_dibujo = restante < 0
                     eta_s, metodo = self.eta_bus(v, viaje, rec, metros, destino_m,
                                                  self.factor(v['vehiculo_id'], v['viaje_id']))
                     if self.origen:
@@ -1086,6 +1091,8 @@ class Motor:
             minutos = (referencia - ahora).total_seconds() / 60
             if not bus and minutos < -1:
                 continue                                 # sin bus y ya debería haber pasado
+            # Con bus y sin confirmar: «Pasando» si el dibujo ya cruzó la parada o su hora pasó hace más de 30 s
+            pasando = bool(bus and bus.get('metros') is not None and (pasado_dibujo or minutos < -0.5))
             clave = (linea, viaje['destino'])
             g = grupos.setdefault(clave, {'linea': linea, 'destino': viaje['destino'],
                                           'sentido': viaje['sentido'], 'pasos': []})
@@ -1101,7 +1108,7 @@ class Motor:
                               else 'previsión Dbus' if t_prev else 'horario',
                     'dbus_min': round(max(0.0, (t_dbus - ahora).total_seconds() / 60), 1) if t_dbus else None,
                     'rango': [round(rango[0], 1), round(rango[1], 1)] if rango else None,
-                    'bus': bus,
+                    'bus': bus, 'pasando': pasando,
                     'viene_de': {'bus': heredado['vehiculo_id'], 'viaje_id': heredado['anterior']} if heredado else None})
         orden = sorted(grupos.values(), key=lambda g: (g['pasos'][0]['minutos'] if g['pasos'] else 999))
         return {'id': stop_id, 'nombre': p['nombre'], 'lat': p['lat'], 'lon': p['lon'],

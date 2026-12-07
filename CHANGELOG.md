@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.59.0] · 8/12/2026 · Nunca «ha pasado» sin confirmar
+- **El letrero tiene tres estados** para los buses con GPS: los minutos que faltan; **«Pasando»** cuando su hora
+  pasó pero ningún GPS lo ha dejado atrás todavía (el bus siguiente, debajo); y solo cuando un GPS llega más allá
+  de la parada, desaparece. Medido con 312.986 pasos de Dbus (29/11–7/12): el criterio anterior (hora prevista
+  + 60 s) se adelantaba el 7,9 % de las veces y el de Dbus el 32,9 %; esperar al GPS, ninguna (cuesta ~3 min).
+  En Tus líneas, Cerca, la ficha de línea y la tarjeta de parada de Dbus (que antes lo quitaba cuando el dibujo
+  cruzaba la parada: 13,6 % antes de tiempo).
+- **Vigilancia diaria**: el análisis de las 04:30 mide cuántas veces cada criterio diría «ha pasado» antes de
+  tiempo (`evaluar-pasos`) y lo apunta en las métricas; si el letrero se adelantara alguna vez, el resumen avisa.
+
 ## [0.58.2] · 8/12/2026 · Retirada la regla «el letrero manda»
 - Se retira la regla de la v0.58.1. Medida con el histórico (22.544 viajes, 29/11–7/12), empeoraba la posición
   (error mediano de 135 a 149 m; a ≤ 100 m, del 41 al 37 %): el letrero da por pasado un bus solo por la hora, y se

@@ -4,7 +4,8 @@ Cada día a ANALISIS_HORA (04:30, después de la copia de las 03:30), con los ú
 
 1. Evalúa las llegadas (horario, Dbus, retraso por GPS y tramos) y **recalcula el margen de confianza**
    (``calibracion_llegadas.json``). El mapa lo relee solo, sin reiniciarse.
-2. Evalúa cómo dibujar el bus entre dos GPS (``evaluar-posicion``).
+2. Evalúa cómo dibujar el bus entre dos GPS (``evaluar-posicion``) y cuántas veces cada criterio diría «ha
+   pasado» antes de tiempo (``evaluar-pasos``; el letrero tiene que estar a 0).
 3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día) y deja un resumen en
    ``resumen/dbus.json``, que el vigilante incluye en el aviso diario de las 09:00.
 4. Borra los informes de más de ANALISIS_CONSERVAR días.
@@ -25,7 +26,7 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from operadores.dbus.backend.prediccion import evaluacion, evaluacion_posicion
+from operadores.dbus.backend.prediccion import evaluacion, evaluacion_pasos, evaluacion_posicion
 from operadores.dbus.backend.prediccion.evaluacion import LOCAL, local, mmss, pct
 from plataforma.comun.config import DATOS, INFORMES
 
@@ -40,7 +41,7 @@ def mostrar(texto):
     print(f'{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}', flush=True)
 
 
-def texto_resumen(llegadas, posicion, anterior=None):
+def texto_resumen(llegadas, posicion, anterior=None, pasos=None):
     g, d = llegadas['metodos']['retraso_actual'], llegadas['metodos']['dbus']
     partes = [f"Dbus · llegadas: error medio {mmss(g['mae_s'])} (Dbus {mmss(d['mae_s'])}), "
               f"{pct(g['dentro_2min'])} a ≤ 2 min"]
@@ -63,6 +64,9 @@ def texto_resumen(llegadas, posicion, anterior=None):
     p = posicion['estrategias'].get('continuo_sin_retroceso')
     if p:
         partes.append(f"posición en el mapa: {p['error_mediano_m']} m de error mediano")
+    letrero = (pasos or {}).get('letrero')
+    if letrero and letrero['antes_30s']:      # el letrero no debe dar nunca un bus por pasado antes de tiempo
+        partes.append(f"AVISO: el letrero da por pasado un bus antes de tiempo el {100 * letrero['antes_30s']:.1f} %")
     return ' · '.join(partes)
 
 
@@ -72,6 +76,11 @@ def ejecutar(dias, conservar):
     llegadas = evaluacion.ejecutar(dias=dias, salida=INFORMES, calibracion=CALIBRACION, mostrar=mostrar,
                                    cabeceras=CABECERAS)
     posicion = evaluacion_posicion.ejecutar(dias=dias, salida=INFORMES, mostrar=mostrar)
+    try:                                     # que un fallo aquí no se lleve el resto del análisis
+        pasos = evaluacion_pasos.ejecutar(dias=min(dias, 8), mostrar=mostrar)
+    except Exception as exc:                 # noqa: BLE001
+        mostrar(f'evaluar-pasos: {type(exc).__name__}: {exc}')
+        pasos = None
     anterior = None
     if METRICAS.exists():
         lineas = METRICAS.read_text(encoding='utf-8').strip().splitlines()
@@ -89,18 +98,19 @@ def ejecutar(dias, conservar):
             'margen_cobertura': (llegadas['margen'] or {}).get('cobertura'),
             'margen_anchura_s': (llegadas['margen'] or {}).get('anchura_mediana_s'),
             'posicion': posicion['estrategias'],
+            'pasos': pasos,
             'informes': [llegadas['carpeta'], posicion['carpeta']]}
     with METRICAS.open('a', encoding='utf-8') as f:
         f.write(json.dumps(fila, ensure_ascii=False) + '\n')
     RESUMEN.parent.mkdir(parents=True, exist_ok=True)
     RESUMEN.write_text(json.dumps({'titulo': 'Previsiones Dbus', 'generado_utc': fila['generado_utc'],
-                                   'texto': texto_resumen(llegadas, posicion, anterior)}, ensure_ascii=False),
+                                   'texto': texto_resumen(llegadas, posicion, anterior, pasos)}, ensure_ascii=False),
                        encoding='utf-8')
     limite = time.time() - conservar * 86400
     for carpeta in INFORMES.glob('evaluacion*'):
         if carpeta.is_dir() and carpeta.stat().st_mtime < limite:
             shutil.rmtree(carpeta, ignore_errors=True)
-    mostrar(f'Hecho en {time.monotonic() - inicio:.0f} s · {texto_resumen(llegadas, posicion, anterior)}')
+    mostrar(f'Hecho en {time.monotonic() - inicio:.0f} s · {texto_resumen(llegadas, posicion, anterior, pasos)}')
 
 
 def segundos_hasta(hora):

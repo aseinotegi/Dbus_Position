@@ -107,9 +107,14 @@ def aplicar(red, previsiones, ahora):
                 if i:
                     llegadas[i] = max(llegadas[i], salidas[i - 1])
                 salidas[i] = max(salidas[i], llegadas[i])
-            viajes.append(dict(v, llegadas=llegadas, salidas=salidas, llegadas_prog=v['llegadas'],
-                               salidas_prog=v['salidas'], tiempo_real=p.get('origen', 'tiempo real'),
-                               retraso_s=retraso, edad_s=p.get('edad_s')))
+            nuevo = dict(v, llegadas=llegadas, salidas=salidas, llegadas_prog=v['llegadas'],
+                         salidas_prog=v['salidas'], tiempo_real=p.get('origen', 'tiempo real'),
+                         retraso_s=retraso, edad_s=p.get('edad_s'))
+            if 'pasadas' in p:              # con GPS: la última parada que un GPS ya dejó atrás (-1 si ninguna)
+                pasadas = set(p['pasadas'])
+                nuevo['confirmado_hasta'] = max((i for i, pid in enumerate(pat['paradas'])
+                                                 if pid.split(':', 1)[1] in pasadas), default=-1)
+            viajes.append(nuevo)
             cambiado = True
             aplicados[pat['operador']] += 1
         if not cambiado:
