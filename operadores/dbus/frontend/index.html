@@ -22,6 +22,10 @@
   <header class="cabecera">
     <div class="marca"><svg class="marca-simbolo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#004a91"/><path d="M9 23c0-6 14-4 14-10a4 4 0 0 0-8 0" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="9" cy="23" r="2.6" fill="#fff"/><circle cx="19" cy="9" r="2.6" fill="#7fc6ff"/></svg><span><b>Gipuzkoa</b> en tiempo real</span></div>
     <button class="boton-circulo" id="abrir-favoritas" hidden aria-label="Líneas de Dbus"></button>
+    <!-- Qué transportes se ven: a la vista, junto a la marca (antes un icono de capas que no se entendía) -->
+    <button class="selector-operadores" id="btn-operadores" aria-expanded="false" aria-controls="menu-operadores">
+      <span class="op-puntos" id="operadores-puntos" aria-hidden="true"></span><span id="operadores-texto">Transportes</span><span class="op-flecha" aria-hidden="true">▾</span>
+    </button>
   </header>
 
   <main class="zona-mapa">
@@ -37,10 +41,6 @@
 
     <!-- Controles cuadrados como en la app -->
     <div class="controles controles-arriba">
-      <button class="control" id="btn-operadores" aria-label="Operadores" aria-expanded="false" aria-controls="menu-operadores" title="Operadores">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5zM2 12.5l10 5 10-5M2 17l10 5 10-5" fill="none" stroke-width="2" stroke-linejoin="round"/></svg>
-        <span class="control-marca" id="operadores-marca" hidden></span></button>
-      <button class="control" id="btn-norte" aria-label="Ver toda la zona" title="Ver toda la zona"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="control" id="btn-ubicacion" aria-label="Mi ubicación">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/></svg>
       </button>
@@ -119,9 +119,6 @@
           <div id="plan-resultados"></div>
         </div>
         <div id="panel-cerca" hidden>
-          <div class="cerca-acciones">
-            <button class="boton-verde" id="usar-ubicacion">📍 Usar mi ubicación</button>
-          </div>
           <p class="nota" id="cerca-nota">Las paradas más cercanas de todos los operadores activos y lo que falta en cada una.</p>
           <div id="cerca-lista"></div>
         </div>
