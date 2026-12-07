@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.52.1] · 7/12/2026 · El menú de transportes se cierra tocando fuera
+- «Qué ver en el mapa» se cierra al tocar en cualquier sitio fuera del recuadro (antes, en el móvil, había que volver
+  a pulsar el selector). Ese toque solo cierra: no abre la parada o la línea que hubiera debajo.
+
 ## [0.52.0] · 7/12/2026 · Un solo selector de transportes
 - **Manda el selector de arriba**: Líneas ya no tiene sus propias pestañas de operador (no obedecían al de arriba:
   con solo Euskotren activo seguía enseñando Dbus). Ahora muestra, por secciones, los transportes que tengas activos
