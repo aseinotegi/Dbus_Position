@@ -784,7 +784,6 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .dd-viaje .vl-proximas span { font-size: 1rem; }
 /* los créditos del mapa, sobre la hoja y no encima de su texto */
 @media (max-width: 899px) { .leaflet-top.leaflet-left .leaflet-control-attribution { margin: 52px 0 0 8px; max-width: calc(100vw - 84px); font-size: 9px; line-height: 1.3; background: rgba(255,255,255,.75); border-radius: 6px; } }
-#btn-norte svg { stroke: var(--tinta); fill: none; }
 
 /* Cerca con todos los operadores */
 .cerca-tarjeta h3 { margin: 0; }
@@ -841,9 +840,6 @@ body[data-vista="lineas"] .aviso-zoom, body[data-vista="cerca"] .aviso-zoom { di
   .aviso-zoom { top: 54px; }
 }
 .control { position: relative; }
-#btn-operadores svg { stroke: var(--tinta); fill: none; }
-.control-marca { position: absolute; top: -4px; right: -6px; padding: 1px 5px; border-radius: 999px; background: var(--primario); color: #fff;
-  font-size: .62rem; font-weight: 800; }
 /* menú de operadores */
 .menu-operadores { position: absolute; top: 12px; right: 66px; z-index: 1050; width: min(300px, calc(100vw - 90px)); padding: 10px;
   background: #fff; border-radius: 16px; box-shadow: var(--sombra-fuerte); }
@@ -902,3 +898,49 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="cerca"] .chip-lineas, .
 /* «Acerca de los datos»: lo técnico, plegado */
 .acerca { margin-top: 12px; border-top: 1px solid var(--linea-sep); padding-top: 8px; }
 .acerca > summary { cursor: pointer; color: var(--suave); font-size: .85rem; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+
+/* ================================================================== mapa a pantalla completa (7/12/2026) */
+/* En Mapa no hay hoja de vehículos (el recuento es un dato interno; con ?diag=1 sigue) */
+body[data-vista="mapa"]:not(.diag) .hoja-buses { display: none; }
+body[data-vista="mapa"]:not(.diag) .controles-abajo { display: flex; bottom: 16px; }
+body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
+/* Cabecera y menú translúcidos encima del mapa: el mapa sigue debajo y gana alto */
+.zona-mapa { overflow: visible; }
+#mapa { top: -56px; bottom: calc(-64px - env(safe-area-inset-bottom)); }
+.leaflet-top { top: 56px; }
+.leaflet-bottom { bottom: calc(64px + env(safe-area-inset-bottom)); }
+.cabecera, .barra-pestanas { background: rgba(255, 255, 255, .62); -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  backdrop-filter: saturate(1.6) blur(14px); }
+.cabecera { position: relative; z-index: 800; box-shadow: 0 1px 0 rgba(16, 24, 40, .08); }
+.barra-pestanas { position: relative; box-shadow: 0 -1px 0 rgba(16, 24, 40, .08); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .cabecera, .barra-pestanas { background: rgba(255, 255, 255, .94); }
+}
+@media (max-width: 899px) {             /* con la hoja de Cerca abierta, los + / − asomaban por encima */
+  .hoja-buses[data-abierta="true"] ~ .chip-lineas, body:has(.hoja-buses[data-abierta="true"]) .controles-abajo { display: none; }
+}
+@media (min-width: 900px) {
+  #mapa { top: -64px; bottom: 0; }
+  .leaflet-top { top: 64px; }
+  .leaflet-bottom { bottom: 0; }
+  .barra-pestanas { position: absolute; background: rgba(244, 245, 247, .7); }
+  body[data-vista="mapa"]:not(.diag) #mapa { left: 0; }
+  body[data-vista="mapa"]:not(.diag) .chip-lineas { left: 16px; bottom: 24px; }
+  body[data-vista="mapa"]:not(.diag) .controles-abajo { bottom: 24px; }
+  body[data-vista="mapa"]:not(.diag) .estado-modo, body[data-vista="mapa"]:not(.diag) .marcador { left: 12px; }
+}
+
+/* Transportes en la cabecera, a la derecha de la marca; ⌖ más pequeño y sin el botón de ver toda la zona */
+.selector-operadores { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 10px 0 8px; margin-left: auto;
+  border: 1px solid var(--linea-sep); border-radius: 999px; background: rgba(255, 255, 255, .85); color: var(--tinta);
+  font-size: .85rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.selector-operadores[aria-expanded="true"] { border-color: var(--primario); color: var(--primario); }
+.selector-operadores:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.op-puntos { display: inline-flex; }
+.op-puntos i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; margin-left: -4px; }
+.op-puntos i:first-child { margin-left: 0; }
+.op-flecha { font-size: .7rem; color: var(--suave); }
+.menu-operadores { top: 8px; right: 10px; }
+#btn-ubicacion { width: 40px; height: 40px; }
+#btn-ubicacion svg { width: 20px; height: 20px; }
+@media (min-width: 900px) { .menu-operadores { top: 8px; right: 20px; } }

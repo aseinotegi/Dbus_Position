@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.42.0 · Mapa a pantalla completa
+
+**Usuario**: en Mapa sin línea elegida aparecía una hoja con «107 autobuses, todas las líneas, 11 con posición
+antigua», datos internos que no dicen nada a quien viaja; «Usar mi ubicación» sobraba (ya se pidió al empezar) y
+ocupaba pantalla; el mapa se veía pequeño entre la cabecera y el menú; y el icono de capas no se entendía como
+selector de transportes. **Hecho**: hoja fuera en Mapa (con `?diag=1` sigue), cabecera y menú translúcidos sobre el
+mapa, ⌖ solo centra, transportes en la cabecera con sus colores y sin el botón de ver toda la zona.
+
 ## 7/12/2026 (lunes) · v0.41.1 · Cerca sin «Elegir otro punto»
 
 **Decisión (usuario)**: con la ubicación y el mapa centrado en uno, elegir otro punto sobra (se mueve el mapa). Se

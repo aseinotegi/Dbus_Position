@@ -22,6 +22,9 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const color = (l) => HEX[l] || PALETA[[...String(l)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETA.length];
 
 const params = new URLSearchParams(location.search);
+// En Mapa no hay hoja con el recuento de vehículos (dato interno): solo con ?diag=1
+document.body.dataset.vista = 'mapa';
+document.body.classList.toggle('diag', params.has('diag'));
 const estado = {
   rutas: [],
   seleccion: new Set((params.get('lineas') || '').split(',').filter(Boolean)), // vacía = todas con GPS
@@ -84,8 +87,11 @@ estado.capaCerca.addTo(mapa);
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
-$('#btn-norte').onclick = () => ajustarVista();
-$('#btn-ubicacion').onclick = () => { abrirVista('cerca'); pedirUbicacion(); };
+// ⌖ solo te centra en el mapa (la ubicación se pide al empezar; si no la hay, se vuelve a pedir una vez)
+$('#btn-ubicacion').onclick = () => {
+  if (estado.yo) mapa.setView([estado.yo.lat, estado.yo.lon], Math.max(mapa.getZoom(), 16));
+  else pedirUbicacion(true);
+};
 
 /* ------------------------------------------------------------------ tiempo */
 function relojAhora() {
@@ -144,9 +150,12 @@ function pintarChips() {
   cont.innerHTML = Object.entries(GRUPOS).map(([g, info]) => `<button class="chip operador" data-grupo="${g}"
       aria-pressed="${verGrupo(g)}" style="--c:${info.color}"><span class="muestra icono-parada g-${g}"><span class="ip"></span></span>
       <span class="op-texto"><b>${esc(info.nombre)}</b><small>${esc(info.detalle)}</small></span><span class="op-marca" aria-hidden="true">${verGrupo(g) ? '✓' : ''}</span></button>`).join('');
-  const activos = Object.keys(GRUPOS).filter(verGrupo).length, total = Object.keys(GRUPOS).length;
-  $('#operadores-marca').hidden = activos === total;
-  $('#operadores-marca').textContent = `${activos}/${total}`;
+  // En la cabecera: un punto de color por transporte activo y qué se ve («Todos», «Dbus», «3 de 5»)
+  const activos = Object.keys(GRUPOS).filter(verGrupo), total = Object.keys(GRUPOS).length;
+  $('#operadores-puntos').innerHTML = activos.map((g) => `<i style="background:${GRUPOS[g].color}"></i>`).join('');
+  $('#operadores-texto').textContent = activos.length === total ? 'Todos' : activos.length === 1 ? GRUPOS[activos[0]].nombre
+    : activos.length ? `${activos.length} de ${total}` : 'Ninguno';
+  $('#btn-operadores').setAttribute('aria-label', `Transportes en el mapa: ${activos.map((g) => GRUPOS[g].nombre).join(', ') || 'ninguno'}`);
   cont.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.accion === 'mas') return abrirSelector();
     const actuales = new Set(estado.visibles || Object.keys(GRUPOS));
@@ -659,12 +668,15 @@ function enfocarBus(id) {
 }
 
 /* ------------------------------------------------------------------ ubicación y paradas cercanas */
-function pedirUbicacion() {
+function pedirUbicacion(centrar) {
   if (!navigator.geolocation) return avisoCerca('Este navegador no permite obtener la ubicación.');
   if (!window.isSecureContext) return avisoCerca('El navegador solo da la ubicación en páginas seguras (https).');
   avisoCerca('Buscando tu ubicación…');
   navigator.geolocation.getCurrentPosition(
-    (pos) => fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false),
+    (pos) => {
+      fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false);
+      if (centrar) mapa.setView([pos.coords.latitude, pos.coords.longitude], Math.max(mapa.getZoom(), 16));
+    },
     (err) => avisoCerca(err.code === 1 ? 'Permiso de ubicación denegado. Actívalo en el navegador para ver las paradas cercanas.'
       : 'No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'),
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
@@ -677,8 +689,6 @@ function marcarYo(lat, lon, simulada) {
     estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
   }
   estado.yoMarker.setLatLng([lat, lon]).bindTooltip(simulada ? 'Ubicación elegida' : 'Estás aquí');
-  // Con la ubicación ya concedida, Cerca no pide nada: solo las paradas cercanas (para otra zona, basta mover el mapa)
-  $('#usar-ubicacion').hidden = !simulada;
   if (!simulada && document.body.dataset.vista === 'cerca' && !estado.cerca) cargarCercanas(true);
 }
 
@@ -744,7 +754,6 @@ async function cargarCercanas(encuadrar) {
   });
 }
 
-$('#usar-ubicacion').onclick = pedirUbicacion;   // «Elegir otro punto en el mapa» se retira: con tu ubicación basta
 
 /* ------------------------------------------------------------------ datos y autobuses */
 async function refrescar() {
@@ -999,7 +1008,7 @@ function pintarLista(visibles) {
   if (estado.tab === 'cerca') {
     const nc = estado.cerca?.paradas.length || 0;
     $('#resumen').textContent = estado.cerca ? `${nc} ${nc === 1 ? 'parada' : 'paradas'} cerca de ti` : 'Paradas cerca de ti';
-    $('#subresumen').textContent = estado.yo ? 'Toca para ver lo que falta en cada una' : 'Usa tu ubicación o elige un punto';
+    $('#subresumen').textContent = estado.yo ? 'Toca para ver lo que falta en cada una' : 'Activa la ubicación para verlas';
   } else {
     const trenes = (estado.trenes || []).filter((t) => verGrupo(t.grupo) && vehiculoEnMapa(t.grupo, t.linea, t.viaje)).length;
     const partes = [n && `${n} ${n === 1 ? 'autobús' : 'autobuses'}`, trenes && `${trenes} ${trenes === 1 ? 'tren' : 'trenes'}`].filter(Boolean);
@@ -1139,7 +1148,12 @@ function abrirVista(v) {
   document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#vista-lineas').hidden = v !== 'lineas';
   cerrarTarjeta();
-  if (v === 'cerca') { cambiarTab('cerca'); alternarHoja(true); if (estado.yo) cargarCercanas(true); }   // abierta y con la lista, sin pulsar nada
+  if (v === 'cerca') {
+    cambiarTab('cerca'); alternarHoja(true);
+    // Sin botón «Usar mi ubicación»: se pidió al empezar; si se denegó, solo una nota
+    if (estado.yo) cargarCercanas(true);
+    else avisoCerca('Activa la ubicación en el navegador para ver las paradas cercanas.');
+  }   // abierta y con la lista, sin pulsar nada
   else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
   else if (v === 'lineas') {
     alternarHoja(false);

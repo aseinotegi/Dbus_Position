@@ -25,6 +25,28 @@ class TestEstilo(unittest.TestCase):
     def test_el_panel_de_tus_lineas_no_tapa_lineas_ni_cerca(self):
         self.assertRegex(self.css, r'body\[data-vista="lineas"\] \.favoritas-mapa, body\[data-vista="cerca"\] \.favoritas-mapa\s*\{\s*display: none')
 
+    def test_en_mapa_no_hay_hoja_de_vehiculos_salvo_en_diagnostico(self):
+        # 7/12/2026: el recuento «107 autobuses · 11 con posición antigua» es un dato interno; el mapa, a pantalla completa
+        self.assertRegex(self.css, r'body\[data-vista="mapa"\]:not\(\.diag\) \.hoja-buses\s*\{\s*display: none')
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("document.body.dataset.vista = 'mapa';", js.split('function ')[0], 'la vista inicial debe ser Mapa')
+
+
+class TestPagina(unittest.TestCase):
+    def test_sin_boton_usar_mi_ubicacion(self):
+        # 7/12/2026: la ubicación se pide al empezar; Cerca sin ella solo muestra una nota, sin botón que ocupe pantalla
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertNotIn('usar-ubicacion', html + js)
+        self.assertNotIn("abrirVista('cerca'); pedirUbicacion", js, '⌖ solo centra el mapa, no abre Cerca')
+
+    def test_transportes_en_la_cabecera_y_sin_boton_de_toda_la_zona(self):
+        # 7/12/2026: el icono de capas no se entendía como «qué transportes ver»; va en la cabecera con lo elegido
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
+        self.assertIn('id="btn-operadores"', cabecera)
+        self.assertNotIn('btn-norte', html)
+
 
 if __name__ == '__main__':
     unittest.main()

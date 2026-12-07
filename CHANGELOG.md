@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.42.0] · 7/12/2026 · Mapa a pantalla completa
+- **Mapa a pantalla completa**: en Mapa ya no hay hoja con «107 autobuses · todas las líneas · 11 con posición
+  antigua» (es un dato interno; sigue con `?diag=1`). La cabecera y el menú de abajo son translúcidos y el mapa sigue
+  por debajo, así que se gana alto en móvil y en escritorio (allí el mapa ocupa también el panel lateral).
+- **Sin «Usar mi ubicación»**: la ubicación se pide al empezar; Cerca sin ella solo muestra una nota. El botón ⌖ ya
+  no abre Cerca: te centra en el mapa (si no hay ubicación, la pide una vez). Más pequeño.
+- **Transportes en la cabecera**: el icono de capas no se entendía; ahora, a la derecha de «Gipuzkoa en tiempo real»,
+  un botón con un punto de color por transporte activo y qué se ve («Todos», «Dbus», «3 de 5»). Fuera el botón de
+  ver toda la zona.
+
 ## [0.41.1] · 7/12/2026 · Cerca sin «Elegir otro punto»
 - Fuera «Elegir otro punto en el mapa» de Cerca: con tu ubicación el mapa ya está centrado en ti y, para otra zona,
   basta moverlo. Cerca se queda con lo útil (paradas cercanas, distancia, líneas y lo que falta); «Usar mi ubicación»
