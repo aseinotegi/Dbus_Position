@@ -74,5 +74,9 @@ siguiente (correlación 0,21). El **bus de delante** en el mismo tramo, tampoco 
 **semáforos** (391 en Donostia según OpenStreetMap; sus ciclos no son públicos) no explican la dispersión de los
 tramos (0,04). Conclusión: el modelo por tramo, tipo de día y hora ya recoge lo predecible; lo que queda es ruido.
 
+**«El letrero manda» (v0.58.1, retirado en la v0.58.2)**: forzar el bus pasada toda parada cuya hora prevista
+(horario + retraso del último GPS) + 60 s ya pasó empeoraba la posición (135 → 149 m de mediana; ≤ 100 m, 41 → 37 %).
+La hora prevista se adelanta cuando el bus va perdiendo tiempo; el avance por tramos acierta más.
+
 **Fuera de alcance**: un GPS más frecuente o con menos retraso. Depende de la infraestructura de Dbus y no va a
 cambiar (7/12/2026): las mejoras tienen que salir del modelo, con un GPS cada 120 s publicado 107 s después.

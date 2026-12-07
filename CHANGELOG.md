@@ -4,6 +4,19 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.58.2] · 8/12/2026 · Retirada la regla «el letrero manda»
+- Se retira la regla de la v0.58.1. Medida con el histórico (22.544 viajes, 29/11–7/12), empeoraba la posición
+  (error mediano de 135 a 149 m; a ≤ 100 m, del 41 al 37 %): el letrero da por pasado un bus solo por la hora, y se
+  adelanta cuando el bus va perdiendo tiempo. Siguiente paso: medir con el histórico cuándo se puede afirmar «ha
+  pasado» sin equivocarse (ver diario).
+
+## [0.58.1] · 8/12/2026 · El bus nunca antes de una parada que el letrero da por pasada
+- El letrero de la parada (Tus líneas, Cerca, ficha de línea) quita un bus 60 s después de su hora prevista y enseña
+  el siguiente; el mapa, con otro cálculo (avance por tramos, tope de 2 paradas, retención), podía seguir
+  dibujándolo antes de esa parada. Ahora el letrero manda: si la hora prevista de una parada + 60 s ya pasó, el bus
+  se dibuja pasada esa parada. Con prueba.
+
+
 ## [0.58.0] · 7/12/2026 · Información en la barra de pestañas
 - Información pasa a ser la cuarta pestaña (Mapa · Líneas · Cerca · Info), abajo en el móvil y arriba en el
   escritorio. Fuera la «i» de la cabecera; allí queda EU | ES junto al selector de transportes.
