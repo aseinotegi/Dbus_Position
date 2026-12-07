@@ -761,20 +761,6 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .ml-lista .fav-ocultas { align-self: flex-start; }
 .ml-resumen:focus-visible, .ml-todo:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 
-/* «¿De dónde a dónde?» */
-.dd { margin-bottom: 6px; }
-.dd-caja { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 6px 8px; padding: 10px 12px; background: #fff;
-  border-radius: var(--radio); box-shadow: 0 1px 2px rgba(16,24,40,.06); align-items: center; }
-.dd-campo { display: flex; align-items: center; gap: 8px; grid-column: 1; }
-.dd-campo span { flex: none; min-width: 22px; font-weight: 800; color: var(--suave); font-size: .85rem; }
-.dd-campo input { flex: 1; min-width: 0; height: 42px; border: 0; border-radius: 10px; background: var(--fondo); padding: 0 12px; font: inherit; font-size: 1rem; }
-.dd-campo input:focus-visible { outline: 2px solid var(--primario); }
-.dd-cambiar { grid-column: 2; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--fondo); font-size: 1.2rem; cursor: pointer; }
-.dd-resultados { margin-top: 8px; }
-.dd-viaje { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; min-height: 56px; padding: 8px 14px;
-  border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
-.dd-dur { font-weight: 600; color: var(--suave); }
-.dd-viaje .vl-proximas span { font-size: 1rem; }
 /* los créditos del mapa, sobre la hoja y no encima de su texto */
 
 
@@ -790,15 +776,11 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .ml-cuenta { min-width: 34px; text-align: right; }
 .en-vivo { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #1f9d55; vertical-align: 1px;
   box-shadow: 0 0 0 2px rgba(31,157,85,.2); }
-.dd-sugerencia { border: 1px solid var(--primario); background: #fff; color: var(--primario); border-radius: 999px; padding: 4px 10px;
-  font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; margin: 2px; }
 @media (min-width: 900px) {
   .favoritas-mapa { right: auto; width: 380px; }      /* en escritorio no ocupa todo el ancho */
   body[data-vista="lineas"] .filtro { left: 440px; }   /* la fila de operadores no queda bajo el panel de Líneas */
 }
 
-/* resultados con nombres de parada largos (Lurraldebus): como mucho tres líneas */
-.dd-viaje .vl-texto small { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* «¿A dónde vas?» (Google Maps): discreto, encima de todo en Líneas */
 .adonde { display: flex; gap: 6px; margin: 4px 0 0; }

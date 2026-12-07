@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.56.0 · De Donostia a la provincia
+
+**Usuario**: el orden, con Donostia como epicentro (Dbus, dBizi, Euskotren, Lurraldebus, Renfe, urbanos), y quitar
+el buscador duplicado de Líneas (se queda el de Google Maps). Hecho.
+
 ## 7/12/2026 (lunes) · v0.55.0 · Idioma e Información en la cabecera
 
 **Usuario**: EU/ES y la información arriba a la derecha, cerca del selector; no desde el logo. Hecho.

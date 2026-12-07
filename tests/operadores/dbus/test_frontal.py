@@ -155,8 +155,11 @@ class TestPagina(unittest.TestCase):
         self.assertIn('const gruposEnLineas = () => GRUPOS_LINEAS.filter(verGrupo);', js)
         self.assertNotIn('class="vl-op"', js)
         self.assertIn("if (document.body.dataset.vista === 'lineas' && !vl.detalle) cargarLineas();", js)
-        self.assertIn("const biciHtml = verGrupo('bici') ? htmlEstacionesBici(q) : '';", js)
-        self.assertIn('const gruposDD = () => [...GRUPOS_DD].filter(verGrupo);', js)
+        self.assertNotIn('function htmlDD(', js, '«¿De dónde a dónde?» retirado: duplicaba «¿A dónde vas?»')
+        # De Donostia hacia la provincia: Dbus, bici, Euskotren, Lurraldebus, Renfe, urbanos (también en Líneas)
+        orden = re.findall(r"^  (\w+): \{ nombre:", js.split('const GRUPOS = {')[1].split('};')[0], re.M)
+        self.assertEqual(orden, ['dbus', 'bici', 'euskotren', 'lurraldebus', 'renfe', 'urbano'])
+        self.assertIn("if (g === 'bici') return htmlEstacionesBici('');", js)
 
     def test_el_menu_de_transportes_se_cierra_tocando_fuera(self):
         # Usuario (7/12/2026): en el móvil había que volver a pulsar el selector para cerrar «Qué ver en el mapa»
