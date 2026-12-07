@@ -1155,11 +1155,25 @@ def catalogo_lineas(gtfs, lineas_gps):
 
 
 RUTAS_CARAS = ('/api/plan/planificar',)      # las que pueden costar segundos: límite propio
+VERSIONADOS = ('estilo.css', 'app.js', 'manifest.webmanifest')
+
+
+def pagina_con_versiones(web):
+    """index.html con ``estilo.css?v=<huella>`` (y app.js, manifiesto). Cloudflare guarda CSS y JS 4 h en el
+    navegador aunque digamos ``no-cache``: tras un despliegue se mezclaba la página nueva con el estilo viejo (el logo
+    salía enorme). Con la huella del contenido, cada versión tiene su dirección y la caché no puede servir la antigua."""
+    import hashlib
+    html = (web / 'index.html').read_text(encoding='utf-8')
+    for nombre in VERSIONADOS:
+        huella = hashlib.sha256((web / nombre).read_bytes()).hexdigest()[:12]
+        html = html.replace(f'"{nombre}"', f'"{nombre}?v={huella}"')
+    return html.encode('utf-8')
 
 
 def crear_manejador(motor, limites=None):
     web = FRONTEND
     limites = limites or Limites.desde_entorno()
+    pagina = None
 
     class Manejador(SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
@@ -1169,7 +1183,9 @@ def crear_manejador(motor, limites=None):
             pass
 
         def end_headers(self):
-            if self.path.startswith('/fondo/'):
+            if '?v=' in self.path and not self.path.startswith('/api/'):
+                self.send_header('Cache-Control', 'public, max-age=31536000, immutable')   # la huella cambia con él
+            elif self.path.startswith('/fondo/'):
                 self.send_header('Cache-Control', 'public, max-age=86400')   # el fondo cambia una vez por semana
             elif not self.path.startswith(('/api/', '/salud')):
                 self.send_header('Cache-Control', 'no-cache')    # nuevas versiones del mapa sin recargar a la fuerza
@@ -1260,8 +1276,20 @@ def crear_manejador(motor, limites=None):
                 return self._fondo(solo_cabeceras=True)
             return super().do_HEAD()
 
+        def _pagina(self):
+            nonlocal pagina
+            if pagina is None:
+                pagina = pagina_con_versiones(web)          # los ficheros no cambian dentro de la imagen
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(pagina)))
+            self.end_headers()
+            self.wfile.write(pagina)
+
         def _atender_get(self):
             url = urlparse(self.path)
+            if url.path in ('/', '/index.html'):
+                return self._pagina()
             if url.path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo()
             if url.path in ('/api/plan/lugares', '/api/plan/planificar', '/api/plan/paradas', '/api/plan/parada',

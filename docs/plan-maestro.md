@@ -51,6 +51,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 
 | Versión | Fecha | Qué cierra del plan |
 | --- | --- | --- |
+| v0.50.0 | 7/12/2026 | Buses sin giros al moverse, interfaz sin textos de relleno y CSS/JS con huella |
 | v0.49.0 | 7/12/2026 | Marca propia «gipuzkoa mugituz» y un solo verde en la app |
 | v0.48.0 | 7/12/2026 | Estaciones de dBizi con eléctricas, mecánicas y anclajes libres de un vistazo |
 | v0.47.0 | 7/12/2026 | Estaciones de dBizi con el reparto de bicis eléctricas (verde) y mecánicas (azul) |

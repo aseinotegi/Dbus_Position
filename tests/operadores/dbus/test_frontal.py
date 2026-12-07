@@ -122,6 +122,22 @@ class TestPagina(unittest.TestCase):
         self.assertIn(f'--primario: {verde};', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), 'el mismo verde')
         self.assertIn(f'<meta name="theme-color" content="{verde}">', html)
 
+    def test_los_buses_no_giran_al_moverse(self):
+        # Usuario (7/12/2026): al moverse por tandas muchos buses giraban sin parar. La burbuja (markercluster) los
+        # quitaba y ponía en cada fotograma y el icono renacía con el rumbo viejo; la transición lo hacía girar
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn('moverBus(m, puntoEn(a.r, a.m));', js)
+        self.assertIn("mapa.on('zoomstart', avisarBurbujas);", js)
+        self.assertNotIn('transition: transform .4s', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
+
+    def test_sin_textos_de_relleno(self):
+        # Usuario (7/12/2026): interfaz minimalista, solo los textos imprescindibles
+        texto = (FRONTAL / 'app.js').read_text(encoding='utf-8') + (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        for relleno in ('En negrita, la hora prevista', 'Elige origen y destino', 'en transporte público, con Google Maps',
+                        'Para dejar la bici', 'Toca una línea para verla', 'Puedes cambiarlo cuando quieras',
+                        'Directos, sin transbordo', 'Actualizado a las', 'Se alquila con la app'):
+            self.assertNotIn(relleno, texto)
+
 
 if __name__ == '__main__':
     unittest.main()

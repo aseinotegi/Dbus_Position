@@ -109,3 +109,25 @@ class TestServidorMapa(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestVersionesDelFrontal(unittest.TestCase):
+    """Regresión 7/12/2026: Cloudflare guarda CSS y JS 4 h en el navegador; tras desplegar el logo nuevo se vio con
+    el estilo viejo (enorme). La página enlaza cada fichero con la huella de su contenido."""
+    arrancar = TestServidorMapa.arrancar
+    pedir = TestServidorMapa.pedir
+
+    def test_pagina_enlaza_estilo_y_js_con_su_huella(self):
+        import hashlib
+        from operadores.dbus.backend.mapa.servidor import FRONTEND
+        base = self.arrancar(Limites(general=Limitador(60, 100)))
+        codigo, cab, cuerpo = self.pedir(base + '/')
+        html = cuerpo.decode('utf-8')
+        self.assertEqual(codigo, 200)
+        self.assertIn('no-cache', cab['Cache-Control'])
+        for nombre in ('estilo.css', 'app.js'):
+            huella = hashlib.sha256((FRONTEND / nombre).read_bytes()).hexdigest()[:12]
+            self.assertIn(f'"{nombre}?v={huella}"', html)
+            self.assertNotIn(f'"{nombre}"', html)
+        codigo, cab, _ = self.pedir(f'{base}/estilo.css?v=x')
+        self.assertEqual((codigo, cab['Cache-Control']), (200, 'public, max-age=31536000, immutable'))

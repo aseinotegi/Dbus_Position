@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 7/12/2026 (lunes) · v0.50.0 · Buses sin giros y menos texto
+
+**Usuario**: los buses «se ponen a girar perdidos» al moverse por tandas; quitar los textos secundarios; el logo «de
+espanto». **Causas**: markercluster recreaba cada bus en cada fotograma (medido: 30 elementos en 30 fotogramas) y la
+transición de 0,4 s lo giraba desde el rumbo con que se creó; el logo se veía con el CSS de horas antes porque
+Cloudflare fija 4 h de caché a CSS y JS. **Hecho**: movimiento directo, huella en CSS y JS, textos de relleno fuera.
+
 ## 7/12/2026 (lunes) · v0.49.0 · Gipuzkoa mugituz
 
 **Usuario**: logos propios, el completo donde hay sitio y el símbolo donde no; mismo verde en la cabecera y en la app.
