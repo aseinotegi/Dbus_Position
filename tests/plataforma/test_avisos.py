@@ -87,6 +87,17 @@ class Renfe(unittest.TestCase):
         self.assertEqual(lista[1]['titulo']['eu'], 'Igogailua')
 
 
+class RenfeVacios(unittest.TestCase):
+    def test_aviso_sin_texto_no_se_enseña(self):
+        # Producción (8/12/2026): Renfe publica AVISO_529731 con descripción «\r\n» en la estación 11405
+        filas = [('V', '\r\n', {'cabecera': {}, 'descripcion': {'es': '\r\n'}}, [{'parada': '11511'}], [], AHORA)]
+        self.assertEqual(avisos.avisos_renfe(filas, {'renfe-cercanias:11511'}, AHORA), [])
+
+    def test_sin_descripcion_usa_la_cabecera(self):
+        filas = [('C', None, {'cabecera': {'es': 'Obras en Irun'}, 'descripcion': {}}, [{'parada': '11511'}], [], AHORA)]
+        self.assertEqual(avisos.avisos_renfe(filas, {'renfe-cercanias:11511'}, AHORA)[0]['titulo'], {'es': 'Obras en Irun'})
+
+
 class Cache(unittest.TestCase):
     def setUp(self):
         self.t = AHORA.timestamp()

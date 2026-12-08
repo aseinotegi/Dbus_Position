@@ -231,6 +231,7 @@ class TestPagina(unittest.TestCase):
         self.assertIn('avisosLinea(l.operador, l.linea).length', funcion('htmlTusLineas'))
         for tarjeta in ('htmlParadaPlataforma', 'htmlParada'):
             self.assertIn('htmlAvisosTarjeta(avisosParada(', funcion(tarjeta), tarjeta)
+        self.assertIn("l.grupo !== 'renfe'", funcion('htmlParadaPlataforma'), 'un ascensor de Loiola no sale en Donostia')
         lista = funcion('htmlListaAvisos')
         self.assertIn('esc(textoAviso(a))', lista, 'el texto del operador se escapa')
         self.assertIn('rel="noopener"', lista)

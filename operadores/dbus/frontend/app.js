@@ -753,7 +753,8 @@ function htmlParadaPlataforma(d, p) {
   const titulo = p.tipo === 'tren' ? t('Estación {n}', { n: d.nombre }) : d.nombre;
   const sub = [d.municipio, d.operador].filter(Boolean).map(esc).join(' · ');
   const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`
-    + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.map((l) => [l.grupo, l.linea])));
+    // Renfe da sus avisos de línea con la estación solo en el texto («LOIOLA. Ascensores…»): en cada estación, solo los suyos
+    + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea])));
   if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
   const filas = d.lineas.map((l) => {
     const x = l.pasos[0];
