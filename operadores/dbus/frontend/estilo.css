@@ -1006,6 +1006,7 @@ html[data-idioma="eu"] .vista-info [lang="es"], html[data-idioma="es"] .vista-in
 .vista-info h2 { margin: 22px 0 6px; font-size: 1rem; color: var(--primario); }
 .vista-info p, .vista-info li { font-size: .92rem; line-height: 1.5; color: var(--tinta); }
 .vista-info p { margin: 0; }
+.vista-info p + p { margin-top: 8px; }
 .info-logo { display: block; height: 56px; width: auto; margin: 10px 0 14px; }
 .info-lema { font-size: 1rem !important; font-weight: 600; }
 .info-fuentes { margin: 0; padding-left: 18px; }

@@ -153,3 +153,9 @@ El mapa, el histórico, la predicción y la auditoría de Dbus viven en `operado
 Datos públicos de [Moveuskadi / Open Data Euskadi](https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/)
 y Renfe Cercanías. Prototipo no oficial, sin afiliación a los operadores.
 La muestra de mapa utiliza Leaflet y OpenStreetMap.
+
+## Licencia
+
+Copyright (c) 2026 Ander Sein Otegui. **Todos los derechos reservados**: no es software libre. Sin permiso
+escrito del titular no se puede usar, copiar, modificar ni distribuir. Ver [LICENSE](LICENSE). Los datos y las
+bibliotecas de terceros conservan sus propias licencias.
