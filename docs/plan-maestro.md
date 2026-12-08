@@ -115,7 +115,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 | v0.6.0 | 30/11/2026 | Mapa Dbus en vivo y simulación |
 | v0.5.0 | 30/11/2026 | Evaluación: nuestra previsión 1:14 frente a 2:40 de Dbus |
 
-Detalle en [CHANGELOG.md](../CHANGELOG.md), [diario.md](diario.md) y [oportunidades.md](oportunidades.md).
+Detalle en [CHANGELOG.md](../CHANGELOG.md), [diario.md](diario.md) y [oportunidades.md](oportunidades.md). Competencia: [competencia.md](competencia.md).
 
 ## Diagrama de Gantt
 

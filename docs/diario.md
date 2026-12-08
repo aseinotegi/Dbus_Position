@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · Estudio de la competencia
+
+**Usuario**: estudiar Bide+, Rutalo y Euskadi Go para aprender de ellas y posicionarnos por encima. **Hecho**:
+[competencia.md](competencia.md) (análisis desde fuera, sin copiar nada) y bloque «Competencia» en
+[oportunidades.md](oportunidades.md) (C1–C10). Ninguna tiene previsión propia de Dbus (las tres muestran la de Dbus,
+3:08 de error medio frente a nuestro 1:18) ni bici en Donostia; las tres tienen avisos de incidencias, que nos faltan.
+Contradicción por resolver: el directo de Euskotren (C1).
+
 ## 8/12/2026 (martes) · v0.60.1 · Sobre el proyecto y licencia
 
 **Usuario**: quiere en Información unas líneas sobre él y sobre el proyecto (demasiadas plataformas, mejor unificar)

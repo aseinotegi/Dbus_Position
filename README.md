@@ -145,6 +145,7 @@ Operación y copias: [docs/despliegue-raspberry.md](docs/despliegue-raspberry.md
 Qué datos tenemos, su calidad, modelos posibles y plan: [docs/diagnostico-datos.md](docs/diagnostico-datos.md).
 **Modelos predictivos** (qué usamos, cómo se calculan, cómo se miden y cómo se mejoran): [docs/modelos/](docs/modelos/README.md).
 **Plan maestro** (Gantt, hitos y métricas hasta el lanzamiento): [docs/plan-maestro.md](docs/plan-maestro.md).
+**Competencia** (Euskadi Go, Rutalo, Bide+: qué hacen, qué aprendemos y dónde les ganamos): [docs/competencia.md](docs/competencia.md).
 **Seguimiento**: versiones en [CHANGELOG.md](CHANGELOG.md), día a día en [docs/diario.md](docs/diario.md) y pendientes priorizados en [docs/oportunidades.md](docs/oportunidades.md).
 El mapa, el histórico, la predicción y la auditoría de Dbus viven en `operadores/dbus/`.
 
