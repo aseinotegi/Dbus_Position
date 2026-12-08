@@ -21,7 +21,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
-from . import directos as directos_mod, lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
+from . import avisos as avisos_mod, directos as directos_mod, lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
 from .raptor import Planificador
 
 REFRESCO_S = 30
@@ -52,6 +52,7 @@ class Servicio:
         self._cache_indice = (None, None)     # (id de la red con previsiones, índice parada -> patrones)
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.parar = threading.Event()
+        self.avisos = avisos_mod.Avisos(originales=self.carpeta_red.parent / 'avisos')   # obras, desvíos, ascensores
 
     # ------------------------------------------------------------------ red del día
     def ruta(self, dia):
@@ -132,6 +133,10 @@ class Servicio:
                              options='-c default_transaction_read_only=on -c timezone=UTC -c statement_timeout=20000') as con:
             prev = previsto.recoger(con, ahora, avisar=log)
             filas_gps = vehiculos_mod.leer_gps(con, ahora)
+            try:                    # avisos de Renfe en Gipuzkoa (si falla, se quedan los últimos)
+                self.avisos.poner_renfe(avisos_mod.avisos_renfe(avisos_mod.leer_renfe(con, ahora), red['paradas'], ahora))
+            except Exception as e:  # noqa: BLE001
+                log(f'Avisos de Renfe: {type(e).__name__}: {e}')
         red_prevista = previsto.aplicar(red, prev, ahora)
         plan = Planificador(red_prevista)
         if self._geometrias[0] != hoy:

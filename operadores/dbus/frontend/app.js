@@ -752,7 +752,8 @@ function abrirParadaPlataforma(p, latlng) {
 function htmlParadaPlataforma(d, p) {
   const titulo = p.tipo === 'tren' ? t('Estación {n}', { n: d.nombre }) : d.nombre;
   const sub = [d.municipio, d.operador].filter(Boolean).map(esc).join(' · ');
-  const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`;
+  const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`
+    + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.map((l) => [l.grupo, l.linea])));
   if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
   const filas = d.lineas.map((l) => {
     const x = l.pasos[0];
@@ -768,7 +769,8 @@ function htmlParadaPlataforma(d, p) {
 // Lo único que interesa en la parada: cuánto falta para cada línea. Sin número de bus, ritmo ni horario.
 function htmlParada(p, conDistancia) {
   const cab = `<h3 data-parada="${esc(p.id)}"><span>${t('Parada')} ${esc(p.id)}<small class="nombre">${esc(p.nombre)}</small></span>${conDistancia
-    ? `<small>${metros(p.distancia_m)} · ${t('{n} min a pie', { n: p.a_pie_min })}</small>` : ''}</h3>`;
+    ? `<small>${metros(p.distancia_m)} · ${t('{n} min a pie', { n: p.a_pie_min })}</small>` : ''}</h3>`
+    + htmlAvisosTarjeta(avisosParada([], p.grupos.map((g) => ['dbus', g.linea])));
   if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay buses de estas líneas en las próximas 2 horas.')}</div></div>`;
   const filas = p.grupos.filter((g) => g.pasos.length).map((g) => {
     const x = g.pasos[0];
@@ -1507,6 +1509,44 @@ function etiquetaSalida(x) {
   if (r != null && r <= -RETRASO_ETIQUETA_S) return `<small class="etq etq-adelanto" title="${t('Adelantado {n} min', { n })}">${t('−{n} min', { n })}</small>`;
   return `<small class="etq etq-directo" title="${t('Hora prevista con datos en directo')}">${t('en directo')}</small>`;
 }
+/* ------------------------------------------------------------------ avisos de los operadores */
+// Obras, desvíos, paradas trasladadas, ascensores: lo que publican Dbus (su web) y Renfe. Se piden cada 10 min.
+const REFRESCO_AVISOS_MS = 600000;
+estado.avisos = [];
+async function cargarAvisos() {
+  try {
+    const r = await fetch('/api/plan/avisos');
+    if (!r.ok) return;
+    estado.avisos = (await r.json()).avisos || [];
+  } catch { return; }
+  if (document.body.dataset.vista === 'lineas') { if (vl.detalle) pintarDetalle(); else if ($('#vl-tus')) pintarTusLineas(); }
+}
+// Avisos de una línea (por operador o por grupo: las tarjetas de parada traen el grupo) y de una parada
+const avisosLinea = (op, linea) => estado.avisos.filter((a) => (a.operador === op || a.grupo === op) && a.lineas.includes(linea));
+function avisosParada(ids, lineas) {
+  return estado.avisos.filter((a) => a.paradas.some((p) => ids.includes(p))
+    || lineas.some(([g, l]) => a.grupo === g && a.lineas.includes(l)));
+}
+const textoAviso = (a) => a.titulo[idioma] || a.titulo.es || a.titulo.eu || '';
+// Fecha corta propia (no todos los móviles traen el euskera en Intl): «1 dic» / «abe. 1»
+const MESES = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'],
+  eu: ['urt', 'ots', 'mar', 'api', 'mai', 'eka', 'uzt', 'abu', 'ira', 'urr', 'aza', 'abe'] };
+function fechaAviso(a) {
+  const f = a.fecha_utc && new Date(a.fecha_utc);
+  if (!f || Number.isNaN(f.getTime())) return '';
+  return idioma === 'eu' ? `${MESES.eu[f.getMonth()]}. ${f.getDate()}` : `${f.getDate()} ${MESES.es[f.getMonth()]}`;
+}
+function htmlListaAvisos(lista) {
+  return `<ul class="avisos-lista">${lista.map((a) => {
+    const url = a.url[idioma] || a.url.es || a.url.eu;
+    return `<li><p>${esc(textoAviso(a))}</p><small>${esc(a.operador_nombre || a.fuente)}${a.fecha_utc ? ` · ${esc(fechaAviso(a))}` : ''}${url && /^https:\/\//.test(url)
+      ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">${t('Más información')}</a>` : ''}</small></li>`;
+  }).join('')}</ul>`;
+}
+// En la ficha de la línea, a la vista; en la tarjeta de parada, plegados (que no tapen lo que falta)
+const htmlAvisosFicha = (lista) => (lista.length ? `<section class="avisos" aria-label="${t('Avisos')}"><h2 class="vl-titulo">⚠ ${t('Avisos')}</h2>${htmlListaAvisos(lista)}</section>` : '');
+const htmlAvisosTarjeta = (lista) => (lista.length ? `<details class="avisos-tarjeta"><summary>⚠ ${lista.length === 1 ? t('1 aviso') : t('{n} avisos', { n: lista.length })}</summary>${htmlListaAvisos(lista)}</details>` : '');
+
 const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 // Respuesta calculada con tu ubicación (trae distancias); sin ella, las paradas serían las de cabecera
 const conUbicacion = (f) => !!estado.yo && !f.sin_servicio && (f.sentidos || []).some((z) => z.parada.distancia_m != null);
@@ -1559,8 +1599,9 @@ function htmlTusLineas() {
             <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${textoDistancia(s.parada.distancia_m)}` : ''}</small></button>`;
         }).join('');
       return `<article class="tl${enMapa ? '' : ' fuera'}">
-        <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}">
-            <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span></button>
+        <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}${avisosLinea(l.operador, l.linea).length ? `, ${t('con avisos')}` : ''}">
+            <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
+              ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
           <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}">${enMapa ? t('En el mapa') : t('Oculta')}</button>
           <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" title="${t('Recorrido completo, todas las paradas y autobuses')}">⤢</button>
           <button class="tl-quitar" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
@@ -2037,6 +2078,7 @@ function pintarDetalle() {
       <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc(d.operador_nombre)}</small></div>
       <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? t('Quitar de favoritas') : t('Añadir a favoritas')}">${ESTRELLA_LLENA}</button>
     </div>
+    ${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}
     ${htmlCercaDeTi(d)}
     <button class="boton-principal vl-mapa" id="vl-ver-mapa">${t('Ver en el mapa')}</button>
     <details class="vl-plegable" id="vl-paradas"${vl.abierto === 'paradas' ? ' open' : ''}><summary>${t('Todas las paradas y recorrido')}</summary>
@@ -2077,6 +2119,8 @@ importarFavoritas();
 cargarFavoritas();
 pintarCompletas();                 // líneas que dejaste en «recorrido completo»
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);
+cargarAvisos();
+setInterval(cargarAvisos, REFRESCO_AVISOS_MS);
 seguirUbicacion();
 ajustarParadasVisibles();
 (async function iniciar() {

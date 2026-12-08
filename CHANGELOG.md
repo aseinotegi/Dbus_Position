@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.62.0] · 8/12/2026 · Avisos de los operadores
+- **Avisos de obras, desvíos, paradas trasladadas y ascensores** en la ficha de cada línea (a la vista, con fecha y
+  enlace «Más información» a la web del operador), con una marca en Tus líneas y plegados en la tarjeta de parada o
+  estación afectada. En castellano y euskera.
+- Fuentes: **Dbus** (los avisos que publica en su web, por RSS, en los dos idiomas; se enseña el título y se enlaza
+  el texto completo) y **Renfe** (su GTFS-RT de avisos, que ya guardábamos, filtrado a Gipuzkoa: líneas del núcleo de
+  San Sebastián y estaciones de nuestra red). Euskotren, Lurraldebus y los urbanos no publican avisos aprovechables
+  (sus feeds de avisos llegan vacíos).
+- Nueva API `/api/v1/avisos` (en el mapa, `/api/plan/avisos`). Dbus se consulta como mucho cada 10 min; si falla, se
+  sirve la última copia buena hasta 6 h. Cada RSS distinto se guarda tal como llegó.
+
 ## [0.61.0] · 8/12/2026 · Cada hora dice de dónde sale
 - **Etiqueta en cada salida**: «en directo», «+N min» si va con retraso (o «−N min» si va adelantado) según el dato
   en directo, u «horario» cuando no hay datos en directo. En las tarjetas de parada (Dbus y resto de operadores),

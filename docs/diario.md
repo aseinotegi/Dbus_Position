@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · v0.62.0 · Avisos de los operadores (C2)
+
+Qué publica cada operador hoy: los feeds GTFS-RT de avisos de Dbus, Euskotren, Lurraldebus y urbanos llegan
+**siempre vacíos** (15 bytes) y el SIRI-SX de Euskotren devuelve una página de error. Con datos: **Renfe** (GTFS-RT de
+toda España; en Gipuzkoa, ascensores de Loiola, Zumarraga y Donostia, en «euskera // castellano») y **Dbus**, que
+publica sus avisos en la web con RSS por idioma y las líneas como categorías (sin fecha de fin; el mismo aviso sale
+en cada idioma con segundos o minutos de diferencia, así que se emparejan por línea y cercanía). El RSS de Euskotren
+mezcla noticias, solo en euskera y sin líneas: aparcado. **Hecho**: avisos en la ficha de línea, marca en Tus líneas y
+plegados en las tarjetas de parada; visto en un iPhone simulado (Dbus 13: traslado de Larratxo 46 por obras).
+
 ## 8/12/2026 (martes) · v0.61.0 · Cada hora dice de dónde sale (C1)
 
 **Euskotren** (7 días en `euskotren.previsiones`): el 74,6–77,8 % de las horas previstas llevan retraso distinto de
