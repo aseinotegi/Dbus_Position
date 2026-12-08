@@ -41,7 +41,10 @@ const EU = {
   'Sin recorridos: solo posiciones': 'Ibilbiderik gabe: kokapenak bakarrik',
   'Sin conexión con el servidor': 'Ez dago konexiorik zerbitzariarekin',
   // Tiempos
-  'ahora': 'orain', 'Pasando': 'Pasatzen', '{n} min': '{n} min', 'en {n} min': '{n} min barru', 'hace <1 min': 'duela <1 min',
+  'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', '+{n} min': '+{n} min',
+  '−{n} min': '−{n} min', 'Con {n} min de retraso': '{n} min-ko atzerapenarekin', 'Adelantado {n} min': '{n} min aurreratuta',
+  'Hora prevista con datos en directo': 'Zuzeneko datuekin aurreikusitako ordua',
+  'Hora del horario, sin datos en directo': 'Ordutegiko ordua, zuzeneko daturik gabe', '{n} min': '{n} min', 'en {n} min': '{n} min barru', 'hace <1 min': 'duela <1 min',
   'hace {n} min': 'duela {n} min', 'hace {n} h': 'duela {n} h', '{n} min a pie': '{n} min oinez',
   // Tarjetas de parada, bus y tren
   'Cargando…': 'Kargatzen…', 'No se pudo cargar la parada.': 'Ezin izan da geltokia kargatu.',

@@ -64,6 +64,8 @@ class TestDetalle(unittest.TestCase):
         p0 = ida['paradas'][0]['proximas']
         self.assertEqual([(x['hora'], x['minutos'], x['tiempo_real']) for x in p0], [('08:02', 2, True), ('09:00', 60, False)])
         self.assertEqual([x['viaje'] for x in p0], ['ida8', 'ida9'])        # para dibujar el bus que viene
+        # Etiqueta de cada salida (8/12/2026): retraso frente al horario solo si hay tiempo real
+        self.assertEqual([x['retraso_s'] for x in p0], [120, None])
         # En la parada 1 pasan las dos variantes: la prevista de las 8:03 y la corta de las 8:10
         self.assertEqual([x['hora'] for x in ida['paradas'][1]['proximas']], ['08:03', '08:10'])
         self.assertEqual(ida['paradas'][3]['proximas'], [])                  # final: no se sube

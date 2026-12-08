@@ -21,6 +21,7 @@ ideas. Las oportunidades que salen de aquí están en [oportunidades.md](oportun
 | Posición del bus en el mapa | No (mapa de red y planos) | Vehículos que vienen | Sí (algoritmo propio en Bizkaibus) | Sí, calculada entre GPS |
 | Urbanos de Gipuzkoa | No aparecen en su web | Irun, Errenteria, Hernani, Zarautz, Eibar, Arrasate, Oñati | Lurraldebus | Todos los de Moveuskadi |
 | Bici (dBizi) y bidegorris | No | No en Donostia (BiciMAD, Bicing) | No | **Sí** |
+| Etiqueta del origen de la hora | «En directo» / «Con retraso» / «Programado» | — | — | «en directo» / «+N min» / «horario» (v0.61.0) |
 | Avisos de incidencias | Sí | Sí, por operador | Sí, con push | **No** |
 | Aviso «llega tu bus» | — | Sí | Sí (Web Push) | **No** |
 | Sin conexión | No (necesita internet) | Sí: horarios, paradas y rutas en el móvil | Sí: datos por red en el service worker | **No** |
@@ -60,7 +61,7 @@ https://www.bideplus.eus · el proyecto técnico: algoritmo propio en Bizkaibus,
   67 % a 10–20. **La nuestra** (Dbus, 14 días al 7/12/2026): 97 %, 92 %, 85 %, 73 %. Redes distintas: comparación
   orientativa.
 - **Débil**: en Dbus usa la previsión del operador; afirma que el directo de Euskotren solo repite el horario
-  (a comprobar: Euskadi Go y Rutalo lo dan como directo).
+  (comprobado el 8/12/2026 con nuestro histórico: **sí es directo**; el 75–78 % de sus horas lleva retraso y se actualizan todo el día).
 
 ## Nuestro sitio
 

@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.61.0] · 8/12/2026 · Cada hora dice de dónde sale
+- **Etiqueta en cada salida**: «en directo», «+N min» si va con retraso (o «−N min» si va adelantado) según el dato
+  en directo, u «horario» cuando no hay datos en directo. En las tarjetas de parada (Dbus y resto de operadores),
+  Cerca, Tus líneas y la ficha de línea; texto además del color. Información lo explica.
+- La API de líneas y favoritas da también `retraso_s` de cada salida (solo con tiempo real).
+- **Comprobado** que Euskotren publica tiempo real de verdad (7 días: el 75–78 % de sus horas lleva retraso, mediana
+  41 s, actualizadas todo el día), en contra de lo que afirma Bide+.
+
 ## [0.60.1] · 8/12/2026 · Sobre el proyecto y licencia
 - **Información**: nueva sección «Sobre el proyecto» (por qué existe y quién lo desarrolla) y © con todos los
   derechos reservados, en castellano y euskera.

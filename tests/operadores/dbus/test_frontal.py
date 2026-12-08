@@ -205,6 +205,19 @@ class TestPagina(unittest.TestCase):
         barra = html.split('<nav class="barra-pestanas"')[1].split('</nav>')[0]
         self.assertIn('data-vista="info"', barra, 'Información, cuarta pestaña (usuario, 7/12/2026)')
 
+    def test_cada_hora_dice_de_donde_sale(self):
+        # Competencia C1 (8/12/2026): «en directo», «+N min» u «horario» en tarjetas, Cerca, Tus líneas y la ficha
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn('function etiquetaSalida(x)', js)
+        self.assertGreaterEqual(js.count('etiquetaSalida(x)'), 6, 'definición y cinco sitios')
+        cuerpo = js.split('function etiquetaSalida(x)')[1].split('\n}\n')[0]
+        for texto in ("t('horario')", "t('en directo')", "t('+{n} min', { n })"):
+            self.assertIn(texto, cuerpo)
+        self.assertIn('.etq-horario', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
+        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+        self.assertIn('<b>en directo</b>', info)
+        self.assertIn('<b>zuzenean</b>', info)
+
     def test_una_sola_linea_en_el_mapa_y_se_quita_con_la_x(self):
         # Usuario (7/12/2026): las líneas abiertas con «Ver en el mapa» se apilaban, el resto de iconos seguía y no
         # había forma de quitarla. Ahora una sola, el mapa solo con ella, y ✕ para volver a verlo todo
