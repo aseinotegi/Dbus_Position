@@ -1531,11 +1531,13 @@ function avisosParada(ids, lineas) {
 const textoAviso = (a) => a.titulo[idioma] || a.titulo.es || a.titulo.eu || '';
 // Fecha corta propia (no todos los móviles traen el euskera en Intl): «1 dic» / «abe. 1»
 const MESES = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'],
-  eu: ['urt', 'ots', 'mar', 'api', 'mai', 'eka', 'uzt', 'abu', 'ira', 'urr', 'aza', 'abe'] };
+  eu: ['urt', 'ots', 'mar', 'api', 'mai', 'eka', 'uzt', 'abu', 'ira', 'urr', 'aza', 'abe'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
 function fechaAviso(a) {
   const f = a.fecha_utc && new Date(a.fecha_utc);
   if (!f || Number.isNaN(f.getTime())) return '';
-  return idioma === 'eu' ? `${MESES.eu[f.getMonth()]}. ${f.getDate()}` : `${f.getDate()} ${MESES.es[f.getMonth()]}`;
+  if (idioma === 'eu') return `${MESES.eu[f.getMonth()]}. ${f.getDate()}`;
+  return idioma === 'en' ? `${MESES.en[f.getMonth()]} ${f.getDate()}` : `${f.getDate()} ${MESES.es[f.getMonth()]}`;
 }
 function htmlListaAvisos(lista) {
   return `<ul class="avisos-lista">${lista.map((a) => {
@@ -2242,9 +2244,16 @@ mapa.attributionControl.addAttribution('Bici: dBizi');   // los bidegorris son d
 pintarBici();
 
 /* ------------------------------------------------------------------ información e idioma */
-// Información: cuarta pestaña de la barra (también desde los créditos); EU | ES, arriba a la derecha, cambia el idioma
+// Información: cuarta pestaña de la barra (también desde los créditos); EU | ES | EN, arriba a la derecha, cambia el idioma
 traducirPagina();
 $('#info-volver').onclick = () => abrirVista('mapa');
+// Texto grande: se guarda en el móvil y se aplica antes de pintar (la clase va en <html> y la pone i18n.js al cargar)
+$('#texto-grande').setAttribute('aria-pressed', String(document.documentElement.classList.contains('grande')));
+$('#texto-grande').addEventListener('click', () => {
+  const grande = document.documentElement.classList.toggle('grande');
+  localStorage.setItem('plataforma.textoGrande', grande ? 'si' : 'no');
+  $('#texto-grande').setAttribute('aria-pressed', String(grande));
+});
 document.querySelectorAll('.idioma-mini button').forEach((b) => {
   b.setAttribute('aria-pressed', String(b.dataset.idioma === idioma));
   b.addEventListener('click', () => cambiarIdioma(b.dataset.idioma));

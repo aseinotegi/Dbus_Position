@@ -16,7 +16,7 @@ ideas. Las oportunidades que salen de aquí están en [oportunidades.md](oportun
 | Formato | App nativa (iOS/Android) | App nativa (iOS/Android) | Web instalable (PWA), PHP + JS | Web instalable, Python + JS |
 | Modelo | Gratis con banner | Gratis, sin anuncios | Gratis, donaciones | Gratis, sin anuncios |
 | Alcance | Euskadi (16 servicios, 427 líneas) | Bilbao, Donostia, Vitoria, Madrid, Barcelona | Euskal Herria, 16 redes (con Navarra e Iparralde) | Gipuzkoa a fondo |
-| Idiomas | es, eu, en, ca, gl, fr | es, eu, en | es, eu | es, eu |
+| Idiomas | es, eu, en, ca, gl, fr; texto grande | es, eu, en | es, eu | es, eu, en (v0.63.0); texto grande (v0.63.0) |
 | **Dbus en directo** | La previsión de Dbus | La previsión de Dbus | La previsión de Dbus («sin limitaciones conocidas»); a ratos «sin directo» | **Previsión propia**: error medio 1:18 frente a 3:08 de Dbus |
 | Posición del bus en el mapa | No (mapa de red y planos) | Vehículos que vienen | Sí (algoritmo propio en Bizkaibus) | Sí, calculada entre GPS |
 | Urbanos de Gipuzkoa | No aparecen en su web | Irun, Errenteria, Hernani, Zarautz, Eibar, Arrasate, Oñati | Lurraldebus | Todos los de Moveuskadi |
@@ -70,5 +70,5 @@ Gipuzkoa**: previsión propia medida cada noche, los buses en el mapa, el letrer
 confirmarlo, urbanos, bici y bidegorris, sin anuncios ni cuentas.
 
 Lo que **los tres** tenían y nosotros no: avisos de incidencias (ya los tenemos desde la v0.62.0, sin push). Lo que tienen dos de tres: aviso de llegada, uso sin
-conexión, inglés. Lo barato que solo hace uno: etiqueta de origen de la hora (Euskadi Go), texto grande (Euskadi Go),
+conexión, inglés (ya lo tenemos desde la v0.63.0). Lo barato que solo hace uno: etiqueta de origen de la hora (Euskadi Go), texto grande (Euskadi Go; nosotros desde la v0.63.0),
 páginas por municipio y prensa (Rutalo), página de estado y medición publicada (Bide+).
