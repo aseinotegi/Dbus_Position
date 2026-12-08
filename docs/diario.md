@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · v0.61.0 · Cada hora dice de dónde sale (C1)
+
+**Euskotren** (7 días en `euskotren.previsiones`): el 74,6–77,8 % de las horas previstas llevan retraso distinto de
+0 (mediana 37–43 s, p90 163–205 s), con 8.000–9.000 cambios por hora en servicio y viajes con 10 o más versiones por
+parada: es tiempo real, no el horario repetido (Bide+ se equivoca; Info ya era correcta). Rareza anotada: retrasos
+de ~24 h en viajes que cruzan la medianoche (no afectan: se usa la hora absoluta). **Hecho**: etiqueta «en directo» /
+«+N min» / «horario» en cada salida, como Euskadi Go. Visto en un iPhone simulado con datos de producción: Renfe C1 a
+Irun «+9 min», Lurraldebus y Regional «horario».
+
 ## 8/12/2026 (martes) · Estudio de la competencia
 
 **Usuario**: estudiar Bide+, Rutalo y Euskadi Go para aprender de ellas y posicionarnos por encima. **Hecho**:

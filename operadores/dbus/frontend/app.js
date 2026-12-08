@@ -759,7 +759,7 @@ function htmlParadaPlataforma(d, p) {
     const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos });
     return `<li style="--c:${l.color || GRUPOS[l.grupo]?.color || '#555'}"><span class="num">${esc(l.linea)}</span>
       <span class="dest">${esc(l.destino)}</span>
-      <span class="min${x.tiempo_real ? '' : ' prog'}">${falta}</span></li>`;
+      <span class="min${x.tiempo_real ? '' : ' prog'}">${falta}${etiquetaSalida(x)}</span></li>`;
   }).join('');
   return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
 }
@@ -776,7 +776,7 @@ function htmlParada(p, conDistancia) {
     // Sin previsión (solo horario): mismo dato, en gris y sin explicaciones
     return `<li style="--c:${color(g.linea)}"><span class="num">${esc(g.linea)}</span>
       <span class="dest">${esc(g.destino)}</span>
-      <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}</span></li>`;
+      <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}${etiquetaSalida(x)}</span></li>`;
   }).join('');
   return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
 }
@@ -934,7 +934,7 @@ async function cargarCercanas(encuadrar) {
       ul.innerHTML = d.lineas.slice(0, 4).map((l) => {
         const x = l.pasos[0];
         return `<li style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
-          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}</span></li>`;
+          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span></li>`;
       }).join('') || `<li class="sin-pasos">${t('Nada en las próximas 2 horas')}</li>`;
       // Sin servicio: al final de la lista (en Tolosa la primera era una parada sin nada)
       if (!d.lineas.length) { const tj = ul.closest('.cerca-tarjeta'); tj.classList.add('sin-servicio'); tj.parentElement.append(tj); }
@@ -1494,6 +1494,19 @@ async function cargarFavoritas() {
 
 // «Pasando»: su hora pasó y ningún GPS lo ha dejado atrás todavía (nunca «ha pasado» sin confirmar; 7/12/2026)
 const textoMinutos = (x) => (x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : x.minutos < 60 ? t('{n} min', { n: x.minutos }) : x.hora);
+// De dónde sale cada hora (8/12/2026, competencia C1): «en directo», «+3 min» si va con retraso según el dato en
+// directo, o «horario» si no hay dato en directo. Nunca un horario que parezca tiempo real.
+const RETRASO_ETIQUETA_S = 120;
+const enDirecto = (x) => (x.tiempo_real != null ? !!x.tiempo_real : !!x.origen && x.origen !== 'horario');
+function etiquetaSalida(x) {
+  if (!x || x.pasando) return '';
+  if (!enDirecto(x)) return `<small class="etq etq-horario" title="${t('Hora del horario, sin datos en directo')}">${t('horario')}</small>`;
+  const r = x.retraso_s;
+  const n = r == null ? 0 : Math.round(Math.abs(r) / 60);
+  if (r != null && r >= RETRASO_ETIQUETA_S) return `<small class="etq etq-retraso" title="${t('Con {n} min de retraso', { n })}">${t('+{n} min', { n })}</small>`;
+  if (r != null && r <= -RETRASO_ETIQUETA_S) return `<small class="etq etq-adelanto" title="${t('Adelantado {n} min', { n })}">${t('−{n} min', { n })}</small>`;
+  return `<small class="etq etq-directo" title="${t('Hora prevista con datos en directo')}">${t('en directo')}</small>`;
+}
 const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 // Respuesta calculada con tu ubicación (trae distancias); sin ella, las paradas serían las de cabecera
 const conUbicacion = (f) => !!estado.yo && !f.sin_servicio && (f.sentidos || []).some((z) => z.parada.distancia_m != null);
@@ -1542,7 +1555,7 @@ function htmlTusLineas() {
           const x = s.proximas[0];
           return `<button class="tl-sentido" data-clave="${esc(claveFav(l))}" data-k="${k}">
             <span class="tl-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(l), k)}"></i>→ ${esc(s.destino)}</span>
-            <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : textoSinMas}</b>
+            <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : textoSinMas}${etiquetaSalida(x)}</b>
             <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${textoDistancia(s.parada.distancia_m)}` : ''}</small></button>`;
         }).join('');
       return `<article class="tl${enMapa ? '' : ' fuera'}">
@@ -2004,7 +2017,7 @@ function htmlCercaDeTi(d) {
   if (!estado.yo) return `<div class="vl-cerca"><p class="vl-nota">${t('Activa la ubicación para ver tus paradas más cercanas y lo que falta.')}</p></div>`;
   return `<div class="vl-cerca"><h2 class="vl-titulo">${t('Cerca de ti')}</h2><ul>${f.sentidos.map((s) => `<li>
       <span class="vl-texto"><b>→ ${esc(s.destino)}</b><small>${esc(s.parada.nombre)} · ${textoDistancia(s.parada.distancia_m)}</small></span>
-      <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
+      <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}${k ? '' : etiquetaSalida(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
     </li>`).join('')}</ul></div>`;
 }
 

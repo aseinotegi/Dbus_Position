@@ -55,6 +55,7 @@ Se prueban una a una, se miran en el móvil y se decide con lo que se vea. Ningu
 | v0.59.0 | 7/12/2026 | Letrero en tres estados: nunca «ha pasado» sin un GPS que lo confirme; vigilado cada día |
 | v0.60.0 | 7/12/2026 | Panel de métricas en `/analitica` (sin enlazar): nosotros frente a Dbus, por línea, parada, antelación y hora; margen, letrero y volumen |
 | v0.60.1 | 8/12/2026 | «Sobre el proyecto» en Información y licencia de todos los derechos reservados |
+| v0.61.0 | 8/12/2026 | Cada hora dice de dónde sale: «en directo», «+N min» u «horario»; Euskotren comprobado |
 | v0.58.0 | 7/12/2026 | Información como cuarta pestaña; un solo buscador en Líneas (Google Maps oculto) |
 | v0.56.0 | 7/12/2026 | Transportes ordenados de Donostia hacia la provincia y un solo buscador en Líneas |
 | v0.55.0 | 7/12/2026 | EU/ES e Información («i») en la cabecera, junto al selector de transportes |

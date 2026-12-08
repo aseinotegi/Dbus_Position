@@ -73,7 +73,7 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
     sentidos = []
     for destino, grupo_pats in por_destino.items():
         principal = max(grupo_pats, key=lambda p: (len(p['viajes']), len(p['paradas'])))
-        pasos = defaultdict(list)           # parada -> [(hora, tiempo_real, viaje)] de todos los patrones del sentido
+        pasos = defaultdict(list)   # parada -> [(hora, tiempo_real, viaje, pasando, retraso)] de todos los patrones
         horario = []
         for p in grupo_pats:
             for v in p['viajes']:
@@ -83,15 +83,19 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
                         continue
                     e = estado_paso(v, pos, v['salidas'][pos], ahora_s)
                     if e:
-                        pasos[pid].append((v['salidas'][pos], bool(v.get('tiempo_real')), v['id'], e == 'pasando'))
+                        retraso = (v['salidas'][pos] - v['salidas_prog'][pos]
+                                   if v.get('tiempo_real') and v.get('salidas_prog') else None)
+                        pasos[pid].append((v['salidas'][pos], bool(v.get('tiempo_real')), v['id'], e == 'pasando',
+                                           retraso))
         paradas = []
         for pid in principal['paradas']:
             q = red['paradas'][pid]
             proximos = sorted(pasos.get(pid, ()))[:proximas]
             paradas.append({'id': pid, 'nombre': q['nombre'], 'lat': round(q['lat'], 6), 'lon': round(q['lon'], 6),
                             'proximas': [{'hora': hhmm(t), 'minutos': max(0, round((t - ahora_s) / 60)),
-                                          'tiempo_real': tr, 'viaje': viaje, 'pasando': pasando}
-                                         for t, tr, viaje, pasando in proximos]})
+                                          'tiempo_real': tr, 'viaje': viaje, 'pasando': pasando,
+                                          'retraso_s': retraso}
+                                         for t, tr, viaje, pasando, retraso in proximos]})
         trazado = aligerar(red.get('trazados', {}).get(principal.get('trazado') or '')
                            or [[x['lat'], x['lon']] for x in paradas])
         sentidos.append({'destino': destino, 'viajes': sum(len(p['viajes']) for p in grupo_pats),

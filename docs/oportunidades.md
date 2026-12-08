@@ -11,7 +11,7 @@ que todos tienen y mantener lo que nadie más tiene (previsión propia de Dbus, 
 
 | # | Qué | Por qué importa | Impacto | Esfuerzo |
 | --- | --- | --- | --- | --- |
-| C1 | **Comprobar el directo de Euskotren** con nuestro histórico (Bide+ dice que repite el horario; Euskadi Go y Rutalo, que es directo) y corregir Información si hace falta. Después, **etiqueta en cada salida**: «En directo» / «Con retraso +3» / «Programado» | No afirmar tiempo real que no lo es; la etiqueta explícita es más clara que el gris | Alto | Bajo |
+| C1 | ✅ v0.61.0 (Euskotren sí es directo; etiqueta en cada salida) **Comprobar el directo de Euskotren** con nuestro histórico (Bide+ dice que repite el horario; Euskadi Go y Rutalo, que es directo) y corregir Información si hace falta. Después, **etiqueta en cada salida**: «En directo» / «Con retraso +3» / «Programado» | No afirmar tiempo real que no lo es; la etiqueta explícita es más clara que el gris | Alto | Bajo |
 | C2 | **Avisos de incidencias** de los operadores (GTFS-RT ServiceAlerts y avisos publicados) en líneas, paradas y Cerca | Los tres competidores lo tienen | Alto | Medio |
 | C3 | **Inglés** y **texto grande** | Turistas en Donostia; gente mayor en el autobús (Euskadi Go: seis idiomas y texto grande) | Alto | Bajo |
 | C4 | **Aviso «llega tu bus»** con Web Push (retoma 1g) | Rutalo y Bide+ lo tienen; con nuestra previsión, el aviso es más fiable | Alto | Medio |
