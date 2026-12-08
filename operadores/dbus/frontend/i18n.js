@@ -41,6 +41,9 @@ const EU = {
   'Sin recorridos: solo posiciones': 'Ibilbiderik gabe: kokapenak bakarrik',
   'Sin conexión con el servidor': 'Ez dago konexiorik zerbitzariarekin',
   // Tiempos
+  // Avisos de los operadores
+  'Avisos': 'Oharrak', '1 aviso': 'Ohar 1', '{n} avisos': '{n} ohar', 'Más información': 'Informazio gehiago',
+  'Hay avisos del operador': 'Garraiolariaren oharrak daude', 'con avisos': 'oharrekin',
   'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', '+{n} min': '+{n} min',
   '−{n} min': '−{n} min', 'Con {n} min de retraso': '{n} min-ko atzerapenarekin', 'Adelantado {n} min': '{n} min aurreratuta',
   'Hora prevista con datos en directo': 'Zuzeneko datuekin aurreikusitako ordua',

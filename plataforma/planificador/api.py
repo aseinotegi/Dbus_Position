@@ -5,6 +5,7 @@
   GET /api/v1/planificar?desde=Gros&hasta=Tolosa      viajes con horas previstas (hoy) o programadas
       desde / hasta: id de lugar («L123»), «lat,lon» o texto · hora=HH:MM · fecha=AAAA-MM-DD · opciones=3
   GET /api/v1/estado                                  redes cargadas y último refresco del tiempo real
+  GET /api/v1/avisos                                  avisos de los operadores (Dbus por RSS, Renfe por GTFS-RT)
   GET /api/v1/bici                                    estaciones de dBizi con bicis y huecos libres (tiempo real)
   GET /api/v1/bidegorris                              bidegorris de Gipuzkoa (GeoJSON de OpenStreetMap)
   GET /api/v1/vias                                    vías de tren de Gipuzkoa por operador (GeoJSON de OpenStreetMap)
@@ -272,6 +273,12 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         instante, lista = servicio.vehiculos
         return {'instante_utc': instante.isoformat(timespec='seconds') if instante else None,
                 'vehiculos': [dict(v, operador=operador_texto(v['operador'])) for v in lista]}
+
+    @app.get('/api/v1/avisos')
+    def avisos():
+        """Avisos vigentes de los operadores (obras, desvíos, paradas trasladadas, ascensores), por línea y parada."""
+        r = servicio.avisos.obtener()
+        return dict(r, avisos=[dict(a, operador_nombre=operador_texto(a['operador'])) for a in r['avisos']])
 
     @app.get('/api/v1/bici')
     def bici():

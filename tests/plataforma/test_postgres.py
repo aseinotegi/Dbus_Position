@@ -129,6 +129,30 @@ class TestPostgres(unittest.TestCase):
         finally:
             otro.cerrar()
 
+    def test_avisos_de_renfe_desde_la_base(self):
+        # C2 (8/12/2026): el planificador lee renfe.alertas tal como las guarda el recolector
+        from plataforma.persistencia.postgres import AlmacenPostgres
+        from plataforma.planificador import avisos
+        renfe = AlmacenPostgres('renfe', DSN)
+        self.addCleanup(renfe.cerrar)
+        clave = 'test-' + uuid.uuid4().hex
+        base = dict(causa='UNKNOWN_CAUSE', efecto='OTHER_EFFECT', cabecera=None, url=None, textos={})
+        renfe.alertas('renfe-cercanias', self.ahora, [
+            dict(base, alerta_id=clave + '-a', descripcion='Igogailua // Ascensor fuera de servicio',
+                 periodos=[[self.ahora - timedelta(hours=1), None]], afectados=[{'parada': '11511'}]),
+            dict(base, alerta_id=clave + '-b', descripcion='Pasado', periodos=[[self.ahora - timedelta(days=2),
+                 self.ahora - timedelta(days=1)]], afectados=[{'ruta': '61T0001C1'}]),
+            dict(base, alerta_id=clave + '-c', descripcion='Otro núcleo', periodos=[],
+                 afectados=[{'ruta': '10T0001C5', 'parada': '17000'}])])
+        with renfe.transaccion() as con:
+            filas = avisos.leer_renfe(con, self.ahora)
+        lista = [a for a in avisos.avisos_renfe(filas, {'renfe-cercanias:11511'}, self.ahora) if clave in a['id']]
+        self.assertEqual([a['id'] for a in lista], [f'renfe-{clave}-a'])
+        self.assertEqual(lista[0]['titulo'], {'eu': 'Igogailua', 'es': 'Ascensor fuera de servicio'})
+        with renfe.transaccion() as con:
+            self.assertEqual([f for f in avisos.leer_renfe(con, self.ahora + timedelta(hours=1)) if clave in f[0]], [],
+                             'lo que ya no publica el feed deja de mostrarse')
+
     def test_migracion_y_api(self):
         from fastapi.testclient import TestClient
         from plataforma.api.app import crear_app

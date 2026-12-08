@@ -218,6 +218,27 @@ class TestPagina(unittest.TestCase):
         self.assertIn('<b>en directo</b>', info)
         self.assertIn('<b>zuzenean</b>', info)
 
+    def test_avisos_de_los_operadores_en_ficha_tus_lineas_y_paradas(self):
+        # Competencia C2 (8/12/2026): obras, desvíos y ascensores de Dbus y Renfe donde se mira la línea o la parada
+        servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
+        self.assertIn("'/api/plan/avisos'", servidor, 'el mapa reenvía los avisos al planificador')
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("fetch('/api/plan/avisos')", js)
+        self.assertIn('setInterval(cargarAvisos, REFRESCO_AVISOS_MS);', js)
+        self.assertIn('${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}', js.split('function pintarDetalle()')[1])
+        def funcion(nombre):
+            return js.split(f'function {nombre}(')[1].split('\n}\n')[0]
+        self.assertIn('avisosLinea(l.operador, l.linea).length', funcion('htmlTusLineas'))
+        for tarjeta in ('htmlParadaPlataforma', 'htmlParada'):
+            self.assertIn('htmlAvisosTarjeta(avisosParada(', funcion(tarjeta), tarjeta)
+        lista = funcion('htmlListaAvisos')
+        self.assertIn('esc(textoAviso(a))', lista, 'el texto del operador se escapa')
+        self.assertIn('rel="noopener"', lista)
+        self.assertIn(r'/^https:\/\//.test(url)', lista, 'solo enlaces https')
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ("'Avisos': 'Oharrak'", "'Más información':", "'{n} avisos':"):
+            self.assertIn(clave, i18n)
+
     def test_una_sola_linea_en_el_mapa_y_se_quita_con_la_x(self):
         # Usuario (7/12/2026): las líneas abiertas con «Ver en el mapa» se apilaban, el resto de iconos seguía y no
         # había forma de quitarla. Ahora una sola, el mapa solo con ella, y ✕ para volver a verlo todo

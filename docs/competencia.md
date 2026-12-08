@@ -22,7 +22,7 @@ ideas. Las oportunidades que salen de aquí están en [oportunidades.md](oportun
 | Urbanos de Gipuzkoa | No aparecen en su web | Irun, Errenteria, Hernani, Zarautz, Eibar, Arrasate, Oñati | Lurraldebus | Todos los de Moveuskadi |
 | Bici (dBizi) y bidegorris | No | No en Donostia (BiciMAD, Bicing) | No | **Sí** |
 | Etiqueta del origen de la hora | «En directo» / «Con retraso» / «Programado» | — | — | «en directo» / «+N min» / «horario» (v0.61.0) |
-| Avisos de incidencias | Sí | Sí, por operador | Sí, con push | **No** |
+| Avisos de incidencias | Sí | Sí, por operador | Sí, con push | Sí desde v0.62.0 (Dbus y Renfe; sin push) |
 | Aviso «llega tu bus» | — | Sí | Sí (Web Push) | **No** |
 | Sin conexión | No (necesita internet) | Sí: horarios, paradas y rutas en el móvil | Sí: datos por red en el service worker | **No** |
 | Planificador | Con transbordos, cualquier día | Puerta a puerta, en el móvil | En el móvil (WebAssembly) | En el servidor |
@@ -69,6 +69,6 @@ Ninguno compite en **Dbus** ni en el **detalle de Gipuzkoa**. Posicionamiento: *
 Gipuzkoa**: previsión propia medida cada noche, los buses en el mapa, el letrero que nunca da un bus por pasado sin
 confirmarlo, urbanos, bici y bidegorris, sin anuncios ni cuentas.
 
-Lo que **los tres** tienen y nosotros no: avisos de incidencias. Lo que tienen dos de tres: aviso de llegada, uso sin
+Lo que **los tres** tenían y nosotros no: avisos de incidencias (ya los tenemos desde la v0.62.0, sin push). Lo que tienen dos de tres: aviso de llegada, uso sin
 conexión, inglés. Lo barato que solo hace uno: etiqueta de origen de la hora (Euskadi Go), texto grande (Euskadi Go),
 páginas por municipio y prensa (Rutalo), página de estado y medición publicada (Bide+).
