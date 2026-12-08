@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · C4 aparcado
+
+Prototipo del aviso «llega tu bus» (cinco pantallas, fuera del repositorio): campana por salida, aviso «con tiempo de
+ir andando», aviso activo en el mapa y notificación. **Decisión**: no se implementa hasta tener la app en App Store y
+Google Play (nueva oportunidad C11); antes de hacerlo, simular el margen con el histórico.
+
 ## 8/12/2026 (martes) · v0.63.0 · Inglés y texto grande (C3)
 
 Inglés con las mismas 175 claves que el euskera (una prueba exige que no falte ninguna de las que usa la interfaz) e
