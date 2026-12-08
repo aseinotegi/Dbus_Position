@@ -473,7 +473,8 @@ small.dbus { color: #7a8591; }
   align-items: flex-end; justify-content: center; }
 .bienvenida[hidden] { display: none; }
 .bienvenida-caja { width: 100%; max-width: 480px; background: var(--papel); border-radius: 22px 22px 0 0;
-  padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.25); }
+  padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.25);
+  max-height: 100%; overflow-y: auto; box-sizing: border-box; }       /* en pantallas bajas (iPhone SE) no se corta */
 .bienvenida h2 { margin: 0 0 4px; font-size: 1.35rem; }
 .bienvenida p { margin: 0 0 14px; color: var(--suave); font-size: .92rem; }
 .opciones { display: grid; gap: 8px; margin-bottom: 14px; }
@@ -1000,8 +1001,22 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
   .leaflet-control-attribution.compacta.abierta::before { display: none; }
 }
 
-/* Información: texto en los dos idiomas (se ve el elegido) */
-html[data-idioma="eu"] .vista-info [lang="es"], html[data-idioma="es"] .vista-info [lang="eu"] { display: none; }
+/* Información: texto en los tres idiomas (se ve el elegido) */
+html:not([data-idioma="es"]) .vista-info [lang="es"], html:not([data-idioma="eu"]) .vista-info [lang="eu"],
+html:not([data-idioma="en"]) .vista-info [lang="en"] { display: none; }
+
+/* Texto grande (Información): agranda lo que se lee (tarjetas, listas, fichas, Información y avisos), no el mapa */
+.texto-grande { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 12px; padding: 10px 14px;
+  border: 1px solid var(--linea-sep); border-radius: 12px; background: #fff; font: inherit; font-weight: 600; color: var(--tinta);
+  cursor: pointer; text-align: left; }
+.texto-grande .pastilla { position: relative; flex: none; margin-left: auto; width: 42px; height: 26px; border-radius: 999px; background: #c9ced4; transition: background .15s; }
+.texto-grande .pastilla::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+.texto-grande[aria-pressed="true"] .pastilla { background: var(--primario); }
+.texto-grande[aria-pressed="true"] .pastilla::after { transform: translateX(16px); }
+.texto-grande:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.texto-grande-aa { font-size: 13px; } .texto-grande-aa b { font-size: 19px; }
+html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-cuerpo) { zoom: 1.2; }
 .vista-info { position: absolute; inset: 0; z-index: 1001; overflow-y: auto; background: var(--fondo); padding: 14px 18px 40px; }
 .vista-info h2 { margin: 22px 0 6px; font-size: 1rem; color: var(--primario); }
 .vista-info p, .vista-info li { font-size: .92rem; line-height: 1.5; color: var(--tinta); }

@@ -240,6 +240,45 @@ class TestPagina(unittest.TestCase):
         for clave in ("'Avisos': 'Oharrak'", "'Más información':", "'{n} avisos':"):
             self.assertIn(clave, i18n)
 
+    def test_ingles_completo_y_texto_grande(self):
+        # Competencia C3 (8/12/2026): inglés para quien visita Gipuzkoa y texto grande, como Euskadi Go
+        literal = r"'((?:[^'\\]|\\.)*)'"
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+
+        def claves(nombre):
+            cuerpo = i18n.split(f'const {nombre} = {{')[1].split('\n};')[0]
+            return set(re.findall(literal + r":\s*'", cuerpo))
+        eu, en = claves('EU'), claves('EN')
+        self.assertEqual(en ^ eu, set(), 'euskera e inglés con las mismas claves')
+        usadas = set()
+        for nombre in ('app.js', 'planifica.js'):
+            js = (FRONTAL / nombre).read_text(encoding='utf-8')
+            usadas |= set(re.findall(r"\bt\(" + literal, js))
+            for uno, varios in re.findall(r"\btn\([^,]+,\s*" + literal + r",\s*" + literal, js):
+                usadas |= {uno, varios}
+        self.assertGreater(len(usadas), 100)
+        self.assertEqual(usadas - en, set(), 'todo texto de la interfaz tiene inglés')
+        self.assertIn("const IDIOMAS = { eu: 'Euskara', es: 'Castellano', en: 'English' };", i18n)
+        self.assertIn("if (/^(es|ca|gl)\\b/i.test(l)) return 'es';", i18n, 'castellano, catalán y gallego → castellano')
+        self.assertIn("return lista.length ? 'en' : 'es';", i18n, 'cualquier otro idioma del móvil → inglés')
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<button data-idioma="en" lang="en">EN</button>', html)
+        info = html.split('id="vista-info"')[1].split('</section>')[0]
+        for idioma in ('es', 'eu', 'en'):
+            self.assertIn(f'<div lang="{idioma}">', info)
+            self.assertEqual(info.count(f'<span lang="{idioma}">'), info.count('<span lang="es">'), idioma)
+        self.assertIn('<b>live</b>', info)
+        # Texto grande: interruptor en Información, guardado en el móvil y aplicado antes de pintar
+        self.assertIn('id="texto-grande" aria-pressed="false"', info)
+        self.assertIn("if (localStorage.getItem('plataforma.textoGrande') === 'si') document.documentElement.classList.add('grande');", i18n)
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn("localStorage.setItem('plataforma.textoGrande', grande ? 'si' : 'no');", js)
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        regla = re.search(r'html\.grande :is\(([^)]*)\) \{ zoom: 1\.2; \}', css)
+        self.assertIsNotNone(regla)
+        self.assertNotIn('#mapa', regla.group(1), 'el mapa no se agranda (Leaflet calcula con píxeles)')
+        self.assertIn('html:not([data-idioma="en"]) .vista-info [lang="en"]', css)
+
     def test_una_sola_linea_en_el_mapa_y_se_quita_con_la_x(self):
         # Usuario (7/12/2026): las líneas abiertas con «Ver en el mapa» se apilaban, el resto de iconos seguía y no
         # había forma de quitarla. Ahora una sola, el mapa solo con ella, y ✕ para volver a verlo todo

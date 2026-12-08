@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · v0.63.0 · Inglés y texto grande (C3)
+
+Inglés con las mismas 175 claves que el euskera (una prueba exige que no falte ninguna de las que usa la interfaz) e
+Información traducida. Idioma por defecto según el móvil: un turista francés o alemán ve inglés, no castellano.
+Texto grande con `zoom: 1.2` solo en lo que se lee (no en el mapa: Leaflet calcula en píxeles). Visto en un iPhone SE
+simulado: la bienvenida se cortaba por arriba (también antes, en castellano); ahora se desplaza.
+
 ## 8/12/2026 (martes) · v0.62.0 · Avisos de los operadores (C2)
 
 Qué publica cada operador hoy: los feeds GTFS-RT de avisos de Dbus, Euskotren, Lurraldebus y urbanos llegan

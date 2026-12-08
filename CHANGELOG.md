@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.63.0] · 8/12/2026 · English y texto grande
+- **Inglés**: toda la interfaz e Información, con el botón EN junto a EU | ES. Sin elegir, se usa el idioma del móvil:
+  euskera → euskera; castellano, catalán o gallego → castellano; cualquier otro → inglés. Los nombres de paradas y
+  líneas, y el texto de los avisos, van como los publica cada operador.
+- **Texto grande** (interruptor en Información, se guarda en el móvil): agranda un 20 % tarjetas de parada, listas,
+  fichas de línea, Cerca e Información; el mapa queda igual.
+- La bienvenida ya no se corta en pantallas bajas (iPhone SE): se desplaza.
+
 ## [0.62.1] · 8/12/2026 · Avisos vacíos de Renfe
 - Renfe publica a veces avisos sin texto (en producción, uno en la estación 11405): ya no se enseñan; si falta la
   descripción se usa la cabecera.
