@@ -141,7 +141,11 @@ def avisos_renfe(filas, paradas_red, ahora):
                 paradas.add(pid)
         if not (lineas or paradas):
             continue                               # de otro núcleo
-        texto = descripcion or ((textos or {}).get('descripcion') or {}).get('es') or ''
+        textos = textos or {}
+        texto = next((x for x in (descripcion, (textos.get('descripcion') or {}).get('es'),
+                                  (textos.get('cabecera') or {}).get('es')) if x and x.strip()), None)
+        if not texto:
+            continue                               # Renfe publica a veces avisos vacíos («\r\n»)
         salida[alerta_id] = {'id': f'renfe-{alerta_id}', 'operador': 'renfe-cercanias', 'grupo': 'renfe',
                              'lineas': sorted(lineas), 'paradas': sorted(paradas), 'titulo': textos_renfe(texto),
                              'url': {}, 'fecha_utc': primera.isoformat(timespec='seconds') if primera else None,
