@@ -1,0 +1,29 @@
+Copyright (c) 2026 Ander Sein Otegui. Todos los derechos reservados.
+
+Este repositorio, que incluye el código fuente, la documentación, el diseño, los logotipos y la marca
+«gipuzkoa mugituz», es obra y propiedad de Ander Sein Otegui.
+
+No se concede ninguna licencia. Sin autorización previa y por escrito del titular, queda prohibido usar,
+copiar, modificar, adaptar, traducir, distribuir, publicar, sublicenciar, vender, ejecutar como servicio o
+crear obras derivadas de este repositorio o de cualquier parte de él.
+
+Que el repositorio pueda verse en GitHub no concede más derechos que los estrictamente previstos en las
+Condiciones de servicio de GitHub para los repositorios públicos (ver su contenido y bifurcarlo dentro de
+GitHub). Esas condiciones no autorizan a usar, copiar ni distribuir el código fuera de GitHub.
+
+Para solicitar permisos: aseinotegi@gmail.com
+
+DATOS Y COMPONENTES DE TERCEROS
+
+Los datos de transporte y cartografía, así como las bibliotecas de terceros que se utilizan, no son propiedad
+del titular. Conservan sus propias licencias y se utilizan conforme a ellas, entre otras:
+Open Data Euskadi / Moveuskadi, Renfe Data, dBizi (GBFS), OpenStreetMap (ODbL), OpenFreeMap y OpenMapTiles,
+Leaflet, Leaflet.markercluster, MapLibre GL JS, PMTiles y las dependencias de Python que figuran en
+requirements.txt.
+
+---
+
+English summary: Copyright (c) 2026 Ander Sein Otegui. All rights reserved. No licence is granted. You may
+not use, copy, modify, distribute or create derivative works of this repository, in whole or in part,
+without the prior written permission of the copyright holder. Third-party data and libraries remain under
+their own licences.

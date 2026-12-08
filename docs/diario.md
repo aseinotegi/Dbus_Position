@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 8/12/2026 (martes) · v0.60.1 · Sobre el proyecto y licencia
+
+**Usuario**: quiere en Información unas líneas sobre él y sobre el proyecto (demasiadas plataformas, mejor unificar)
+y una licencia que deje claro que el desarrollo es suyo y que nadie puede usarlo. **Hecho**: sección «Sobre el
+proyecto» y © en Información; `LICENSE` de todos los derechos reservados (sin licencia abierta). **Ojo**: el
+repositorio es público y las condiciones de GitHub permiten a cualquiera verlo y bifurcarlo dentro de GitHub;
+para impedirlo del todo habría que hacerlo privado (decisión del usuario).
+
 ## 7/12/2026 (lunes) · v0.60.0 · Panel de métricas
 
 **Usuario**: ha dejado el aviso diario de ntfy; quiere una ventana para ver si el modelo mejora, frente a Dbus, por

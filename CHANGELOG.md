@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.60.1] · 8/12/2026 · Sobre el proyecto y licencia
+- **Información**: nueva sección «Sobre el proyecto» (por qué existe y quién lo desarrolla) y © con todos los
+  derechos reservados, en castellano y euskera.
+- **Licencia del repositorio** (`LICENSE`): todos los derechos reservados, sin licencia de uso; los datos y las
+  bibliotecas de terceros mantienen las suyas.
+
 ## [0.60.0] · 7/12/2026 · Panel de métricas
 - **Panel en `/analitica`** (sin enlazar desde la aplicación y con `noindex`; protegerlo con Cloudflare Access está
   pendiente): nosotros frente a Dbus y el horario por día de servicio y noche a noche; dónde fallamos (antelación,
