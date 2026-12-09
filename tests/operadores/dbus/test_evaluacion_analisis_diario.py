@@ -74,9 +74,8 @@ class TestMetricasDiarias(unittest.TestCase):
     def test_un_fallo_al_escribir_deja_el_fichero_como_estaba(self):
         original = json.dumps(AYER) + '\n'
         self.metricas.write_text(original, encoding='utf-8')
-        with mock.patch.object(ad.os, 'replace', side_effect=OSError('disco lleno')):
-            with self.assertRaises(OSError):
-                ad.anadir_metrica(self.metricas, {'fecha': '2026-12-09'})
+        with mock.patch.object(ad.os, 'replace', side_effect=OSError('disco lleno')), self.assertRaises(OSError):
+            ad.anadir_metrica(self.metricas, {'fecha': '2026-12-09'})
         self.assertEqual(self.metricas.read_text(encoding='utf-8'), original)
         self.assertEqual(sorted(os.listdir(self.carpeta)), ['metricas_diarias.jsonl'], 'sin temporales sueltos')
 
