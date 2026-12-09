@@ -126,6 +126,10 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   para la predicción (uno investiga y otro mide con datos reservados) y métricas de experiencia además del error.
   Fijó qué sigue necesitando su permiso: dinero y cuentas, exposición pública, comunicación con terceros, textos
   legales y cualquier operación que borre datos ([CLAUDE.md](../CLAUDE.md)).
+- **El equipo, en la Raspberry** (9/12/2026). Para dirigirlo desde el móvil sin el PC encendido, el autor decidió que
+  el equipo trabaje en la Raspberry con un usuario propio sin permisos sobre producción (descartó la opción rápida
+  con su usuario administrador) y cambió su regla anterior: los experimentos de predicción pueden correr allí, con
+  tope de memoria y procesador y solo leyendo los datos.
 
 ### 6. Validación en la calle
 El autor ha usado la aplicación en sus desplazamientos y ha encontrado errores que ninguna prueba automática había

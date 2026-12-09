@@ -99,14 +99,26 @@ Resumen para el maestro
 - Pendiente / necesito de otra zona: …
 ```
 
-## Herramientas comunes
+## Dónde trabaja el equipo
 
-- **Pruebas como en CI** (Python 3.12 + PostgreSQL 17 desechable en Docker, árbol en solo lectura, también desde un
-  worktree): `sh .claude/equipo/pruebas.sh` (toda la batería) o `sh .claude/equipo/pruebas.sh tests.plataforma.test_bici`
-  (módulos). El Python de Windows no sirve. No sustituye a la CI: no pasa ruff, cobertura, Compose ni copias.
-- **GitHub**: `"/c/Program Files/GitHub CLI/gh.exe"` con la sesión del director. Nunca la credencial de git a mano.
-- **Raspberry** (producción): `ssh as@10.8.0.1`; git sin sudo, docker con sudo. Solo operacion la modifica; los
-  demás, si acaso, leen con el rol `lector` de PostgreSQL.
+**Desde el 9/12/2026 el equipo vive en la Raspberry** (decisión del director): usuario `equipo`, copia propia en
+`/home/equipo/Dbus_Position` y sesión de control remoto «gipuzkoa mugituz» (servicio `claude-remoto`), para que el
+director la use desde el móvil o el navegador sin el PC encendido. La copia que corre en producción es otra
+(`/home/as/Dbus_Position`) y el usuario `equipo` no puede tocarla.
+
+- **Sin sudo ni Docker**: el usuario `equipo` no puede afectar a producción. Todo lo que ejecuta tiene un tope de
+  4 GB de memoria y 2 núcleos (`user-1002.slice`), para no frenar la app.
+- **Pruebas**: la CI de GitHub es la ejecución de referencia. La comprobación «falla antes del arreglo» se hace
+  subiendo una rama temporal `<agente>/prueba-<tema>` con solo las pruebas nuevas sobre main (la CI debe fallar) y
+  borrándola después. `sh .claude/equipo/pruebas.sh` solo sirve donde haya Docker (el PC del director).
+- **Producción**: hasta que operacion entregue los scripts de despliegue y de base de experimentos con su regla de
+  sudo limitada, desplegar y leer la base de producción **no es posible desde la Raspberry**: el maestro lo anota
+  como pendiente y avisa al director, que lo puede hacer desde el PC.
+- **Experimentos**: permitidos en la Raspberry con esos topes y solo con lectura de datos (decisión del director,
+  9/12/2026), nunca en la copia de producción.
+- **GitHub**: `gh` con la sesión del director. Nunca la credencial de git a mano.
+- **PC del director** (Windows, si está encendido): `gh` en `"/c/Program Files/GitHub CLI/gh.exe"`, Docker para
+  `pruebas.sh` y acceso a producción con `ssh as@10.8.0.1`.
 - **Uso**: cada agente trabaja lo justo para su tarea; el maestro vigila el consumo y lo reporta en `/estado`.
 
 Comandos: `/avanzar` (el maestro elige y lanza el siguiente trabajo), `/tarea`, `/revisar`, `/estado`, `/desplegar`.
