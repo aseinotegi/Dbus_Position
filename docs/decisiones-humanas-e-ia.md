@@ -1,0 +1,170 @@
+# Decisiones humanas y uso de inteligencia artificial
+
+Este documento explica quién ha hecho qué en **gipuzkoa mugituz**. Sirve de base para la sección de uso de IA de la
+memoria de los Premios Open Data Euskadi. Las bases de la sexta edición (2026) piden indicar las herramientas de IA
+utilizadas y las fases en las que intervinieron, y exigen una intervención creativa, técnica o analítica significativa
+de las personas autoras.
+
+Todo lo que se afirma aquí se puede comprobar en el repositorio:
+- el [diario](diario.md), donde cada entrada marca lo que pidió, vio o decidió el autor (*Usuario*, *Decisión*);
+- los pull requests y los commits;
+- los comentarios de las pruebas, que citan la petición humana que las originó («Usuario (9/12/2026): …»).
+
+## En resumen
+
+El proyecto lo concibe, dirige y valida una persona: **Ander Sein Otegui**. La IA trabaja como un equipo de desarrollo
+al que se le encarga el trabajo técnico, siempre bajo unas reglas fijadas por el autor y con su validación del
+resultado.
+
+| Decide y valida la persona autora | Ejecuta la IA, bajo esas decisiones |
+| --- | --- |
+| Qué problema se resuelve y para quién | Escribir el código que lo implementa |
+| Qué se construye, en qué orden y qué se aparca | Proponer alternativas y medirlas con el histórico |
+| Cómo se ve y se usa la aplicación | Traducir la decisión de diseño a HTML, CSS y JavaScript |
+| Qué datos se usan y cuáles no, y con qué licencias | Leer, guardar y validar esos datos |
+| Las reglas de calidad y de arquitectura | Escribir las pruebas que esas reglas exigen |
+| Si una versión funciona: la prueba en la calle y en el móvil | Desplegar y verificar en el servidor |
+| La infraestructura, el dominio y la operación | Documentar cada cambio en el diario |
+
+## Herramientas de IA utilizadas y fases
+
+| Herramienta | Fase | Qué hizo | Qué hizo el autor en esa fase |
+| --- | --- | --- | --- |
+| ChatGPT (OpenAI) *[a confirmar por el autor]* | Investigación inicial | Ayudó a revisar fuentes de datos públicos (51 fuentes, 10 ideas) | Eligió el problema (ver el autobús de Dbus en un mapa), las líneas piloto y las fuentes, y redactó el encargo ([encargo-y-glosario.md](encargo-y-glosario.md)) |
+| Codex (OpenAI) *[a confirmar por el autor]* | Primer prototipo (27/11/2026) | Prototipo a partir del encargo y del capturador previo del autor | Aportó su capturador de Dbus (SIRI y GTFS-RT), el encargo y la validación en su Raspberry Pi |
+| Claude Code (Anthropic) | Desarrollo desde el 27/11/2026 | La mayor parte del código, las pruebas, los scripts de medición, la documentación y las traducciones a euskera e inglés | Decidió qué hacer y en qué orden, fijó las reglas de calidad, revisó cada resultado en el móvil y en la calle, y aceptó, cambió o descartó cada propuesta |
+
+**Proporción comprobable:** de los 190 commits hasta el 9/12/2026, 107 llevan la marca «Co-Authored-By: Claude». Los
+demás son del autor o de la fase inicial.
+
+**Imágenes:**
+- El logotipo de gipuzkoa mugituz y las imágenes de los vehículos los aportó el autor *[confirmar si alguna se generó
+  con IA]*.
+- La IA solo las recortó y redujo de tamaño para el mapa.
+
+**Dentro de la aplicación no hay IA generativa.** Las previsiones de llegada y la posición estimada de los autobuses
+salen de modelos estadísticos sobre el histórico (tiempos por tramo, retraso del viaje anterior), cuya precisión se mide
+cada día y se publica. Ninguna decisión que afecte a la persona usuaria la toma un modelo de lenguaje.
+
+## Lo que han aportado las personas
+
+### 1. Origen e idea
+- **El problema.** Saber si merece la pena salir ya hacia la parada viendo dónde va el autobús, algo que la app oficial
+  de Dbus no enseña. Viene de la experiencia del autor como usuario del transporte de Donostia.
+- **El punto de partida técnico.** Su propio capturador de Dbus para Windows, que consultaba GTFS-RT y SIRI cada 20
+  segundos ([captura-original-LEEME.md](captura-original-LEEME.md)).
+- **La visión.** Una sola plataforma para todo el transporte de Gipuzkoa, pensada primero para el móvil (2/12/2026).
+
+### 2. Producto y prioridades
+- **No competir con Google Maps como planificador** (1/12/2026). Lo que diferencia al proyecto es la hora real de los
+  autobuses y verlos en el mapa.
+- **Aparcar el planificador** y centrarse en el mapa con previsiones en cada parada (2/12/2026).
+- **Donostia como epicentro**, con el orden de los transportes Dbus, dBizi, Euskotren, Lurraldebus, Renfe y urbanos
+  (7/12/2026).
+- **Integrar la bici** como un transporte más: bidegorris y dBizi, con enlace a su app oficial (7/12/2026).
+- **El euskera y la página de Información, imprescindibles para la primera versión pública** (7/12/2026). Después,
+  inglés y texto grande (8/12/2026).
+- **Los avisos «llega tu bus», aparcados** (8/12/2026). El autor vio el prototipo y decidió no implementarlos hasta
+  publicar la app en App Store y Google Play.
+- **Estudio de la competencia** (Bide+, Rutalo, Euskadi Go) para posicionar el proyecto, sin copiar código, textos ni
+  datos de otros ([competencia.md](competencia.md)).
+
+### 3. Diseño e interfaz
+- **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, el completo donde hay sitio y el símbolo donde
+  no, con el mismo verde en cabecera y app (7/12/2026).
+- **Interfaz minimalista**, solo con los textos imprescindibles (7/12/2026).
+- **Navegación.** Cuatro pestañas, con Información en la barra inferior (7/12/2026). Un solo selector de transportes
+  que manda sobre el resto, y un solo buscador en Líneas (7/12/2026).
+- **Qué enseña la parada.** Solo lo que falta para cada línea, y la distancia si el bus ya viene (1/12/2026).
+- **Letreros.** El tiempo es siempre lo que falta, con el retraso dentro; debajo solo «con retraso» o «adelantado»
+  (9/12/2026). El autor detectó que «3 min» con «+3 min» debajo confundía.
+- **Nunca decir «ha pasado» si no se sabe.** Tres estados en el letrero (7/12/2026).
+- **Bicis.** Eléctricas, mecánicas y huecos para dejar la bici, de un vistazo (7/12/2026).
+- **Vehículos.** Autobús y trenes vistos desde arriba con imágenes aportadas por el autor, y su tamaño proporcional al
+  zoom (9/12/2026).
+- **Mapa limpio.** Sin comercios en el fondo, a pantalla completa, sin botones sobrantes en el móvil y sin quedar en
+  blanco fuera de Gipuzkoa (2–7/12/2026).
+
+### 4. Modelos y análisis de datos
+- **Medir antes de decidir.** Principio del autor, aplicado en cada cambio de los modelos.
+- **Decisiones tras las mediciones** (7/12/2026):
+  - estimar la posición del bus en lugar de enseñar el último GPS (622 → 135 m de error);
+  - quitar el «ritmo» del propio bus porque empeoraba la posición;
+  - retirar la regla «el letrero manda» porque se equivocaba más.
+- **No pedir nada a los operadores** (2/12 y 7/12/2026). El autor descartó pedir a Dbus un GPS más frecuente: las
+  mejoras tienen que salir del modelo, con los datos públicos tal como son.
+- **Conocimiento del terreno.** El autor explicó cómo usa cada línea el colchón en cabecera (1/12/2026), base de la
+  regla de espera en cabecera.
+- **Vigilar la calidad del dato.** Pidió analizar el retraso del GPS de Dbus, buscar fuentes alternativas, vigilarlo y
+  recortar la parte que depende del proyecto (9/12/2026).
+- **Buses parados en el mapa.** Detectó que se quedaban quietos y luego avanzaban de golpe, y pidió interpolar mejor.
+  Tras repetir siete días de histórico, el bus pasó de estar parado en el mapa el 52 % del tiempo al 13 % (9/12/2026).
+
+### 5. Arquitectura, calidad y forma de trabajar
+- **Estructura del proyecto.** Una plataforma común y una carpeta por operador, siguiendo la experiencia del autor en
+  otros proyectos (28/11/2026). También quiso separar los recolectores de datos y usar PostgreSQL con una API propia
+  (27/11/2026).
+- **Reglas de calidad de obligado cumplimiento** ([AGENTS.md](../AGENTS.md)). El autor encargó una revisión de calidad
+  independiente y la adoptó como norma ([calidad](calidad/README.md)):
+  - cada error se corrige con una prueba que falle antes del arreglo;
+  - nunca se borran históricos;
+  - permisos mínimos;
+  - migraciones versionadas;
+  - CI obligatoria con `main` protegida (1/12/2026).
+- **Flujo de cada cambio.** Rama, pull request con descripción del problema, pruebas y limitaciones, CI en verde,
+  versión etiquetada, despliegue con copia de reversión y verificación en producción. Todo queda en el diario, el
+  CHANGELOG y la tabla de calidad.
+- **Revisión independiente.** El autor pidió dos cosas (5/12 y 7/12/2026):
+  - un *tester* ajeno a los cambios que probara la app como lo haría una persona usuaria;
+  - una auditoría de seguridad antes del lanzamiento.
+
+### 6. Validación en la calle
+El autor ha usado la aplicación en sus desplazamientos y ha encontrado errores que ninguna prueba automática había
+detectado. Cada uno se convirtió en una prueba de regresión:
+- **Línea 8** (1/12/2026): la parada siguiente salía a 5 min cuando el bus ya llegaba. A cada viaje le faltaban sus
+  propias paradas.
+- **Líneas 29 y 9** (4/12/2026): una parada solo enseñaba un recorrido, porque el bus aún hacía su viaje anterior.
+- **Línea 33 desde Baratxategi** (4/12/2026): los dos sentidos no se distinguían.
+- **Trenes** (6–7/12/2026): «el tren tiene una única vía». Salían vías paralelas.
+- **Vuelta a la pestaña** (7/12/2026): vídeo del autor con los buses corriendo y girando al volver a la app.
+- **«29 · 4 min»** (3/12/2026): no se entendía 4 minutos para qué ni desde dónde.
+
+### 7. Infraestructura y operación
+- **Servidor.** Raspberry Pi propia del autor, con sus límites de memoria y sus copias diarias verificadas.
+- **Publicación.** Dominio `transporte.andersein.com` y túnel de Cloudflare, dados de alta por el autor (3/12/2026).
+- **Avisos.** Avisos al móvil con ntfy y resumen diario, configurados por el autor.
+
+### 8. Responsabilidad, datos y ética
+- **Titular** de la aplicación, del aviso legal y del contacto.
+- **Fuentes y licencias.** Solo datos abiertos de las administraciones vascas (Moveuskadi, Open Data Euskadi), Renfe
+  Data, OpenStreetMap y dBizi. La licencia de dBizi está pendiente de confirmar con su titular antes del lanzamiento.
+- **Privacidad.** Sin cuentas ni seguimiento; la ubicación no queda registrada en el servidor
+  (7/12/2026).
+- **Marcas.** No se usa el logotipo de la Diputación, y la aplicación se presenta como no oficial.
+
+## Propuestas de la IA que el autor cambió o descartó
+
+| Fecha | Propuesta | Decisión del autor |
+| --- | --- | --- |
+| 1/12/2026 | Pedir a Dbus un GPS más frecuente | Descartado: sin pedir nada a los operadores |
+| 2/12/2026 | Seguir con el planificador de rutas | Aparcado: primero el mapa |
+| 6/12/2026 | Motor de rutas propio | Abrir Google Maps con el viaje; después, ocultarlo sin borrarlo (7/12/2026) |
+| 7/12/2026 | «El letrero manda» | Retirada tras medir que empeoraba |
+| 7/12/2026 | Ritmo del bus en la posición | Retirado tras medir que empeoraba |
+| 8/12/2026 | Avisos «llega tu bus» (prototipo de cinco pantallas) | Aparcados hasta estar en las tiendas |
+| 9/12/2026 | Aprobación manual de cada fusión | Descartada: el control está en las decisiones y la validación, no en un clic |
+| 9/12/2026 | Vehículos de 54 px a cualquier zoom | Rehecho: tamaño proporcional al zoom |
+
+## Cómo se ejerce el control humano
+1. **Ningún cambio sin petición.** Cada cambio nace de una petición del autor o de una propuesta que él acepta. Las dos
+   quedan escritas en el diario y en el pull request.
+2. **Nada se da por bueno sin medir.** Las reglas que fijó el autor obligan a medir antes de decidir y a acompañar
+   cada arreglo de una prueba. La IA no puede rebajar esos controles.
+3. **Validación del autor.** El autor revisa cada versión en su móvil y en la calle, y su observación manda sobre
+   cualquier métrica. Por ejemplo, los buses parados, el letrero confuso o el tamaño de los vehículos.
+4. **Trazabilidad.** La versión desplegada se ve en Información y coincide con el CHANGELOG. Cada versión tiene su
+   etiqueta y una copia de reversión.
+
+## Pendiente de revisión humana
+- Traducciones a euskera e inglés, hechas por la IA. El euskera puntúa en el baremo y debe revisarlo una persona.
+- Confirmar las herramientas de la fase inicial y el origen de las imágenes (marcados *[a confirmar]*).
