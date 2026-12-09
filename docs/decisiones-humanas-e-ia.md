@@ -30,17 +30,19 @@ resultado.
 
 | Herramienta | Fase | Qué hizo | Qué hizo el autor en esa fase |
 | --- | --- | --- | --- |
-| ChatGPT (OpenAI) *[a confirmar por el autor]* | Investigación inicial | Ayudó a revisar fuentes de datos públicos (51 fuentes, 10 ideas) | Eligió el problema (ver el autobús de Dbus en un mapa), las líneas piloto y las fuentes, y redactó el encargo ([encargo-y-glosario.md](encargo-y-glosario.md)) |
-| Codex (OpenAI) *[a confirmar por el autor]* | Primer prototipo (27/11/2026) | Prototipo a partir del encargo y del capturador previo del autor | Aportó su capturador de Dbus (SIRI y GTFS-RT), el encargo y la validación en su Raspberry Pi |
+| Claude Code (Anthropic) | Primer prototipo (27/11/2026) | Piloto de localización y predicción de los buses de Dbus (commit `35ba2f3`, ya con la marca «Co-Authored-By: Claude») | Aportó su capturador de Dbus (SIRI y GTFS-RT), eligió el problema, las líneas piloto y las fuentes, y redactó el encargo ([encargo-y-glosario.md](encargo-y-glosario.md)) |
+| Codex (OpenAI) *[uso posible, a confirmar por el autor]* | Fase inicial (hasta el 27/11/2026) | El encargo se redactó pensando en Codex y el lanzador del capturador de Windows usa su entorno de Python. Los dos commits del 27/11 sobre PostgreSQL, API y validación en la Raspberry Pi no llevan marca de IA | Separación de recolectores, PostgreSQL y API propia, y validación en su Raspberry Pi |
+| ChatGPT (OpenAI) | Imágenes | Generación de los logotipos y de las imágenes de los vehículos | Decidió qué debían mostrar, eligió entre las versiones y las aprobó |
 | Claude Code (Anthropic) | Desarrollo desde el 27/11/2026 | La mayor parte del código, las pruebas, los scripts de medición, la documentación y las traducciones a euskera e inglés | Decidió qué hacer y en qué orden, fijó las reglas de calidad, revisó cada resultado en el móvil y en la calle, y aceptó, cambió o descartó cada propuesta |
 
 **Proporción comprobable:** de los 190 commits hasta el 9/12/2026, 107 llevan la marca «Co-Authored-By: Claude». Los
 demás son del autor o de la fase inicial.
 
 **Imágenes:**
-- El logotipo de gipuzkoa mugituz y las imágenes de los vehículos los aportó el autor *[confirmar si alguna se generó
-  con IA]*.
-- La IA solo las recortó y redujo de tamaño para el mapa.
+- El autor creó las imágenes de los vehículos y los logotipos con ChatGPT (OpenAI), generación de imágenes: decidió qué
+  debía verse, eligió entre las versiones y las aprobó.
+- Claude Code solo las recortó y redujo de tamaño para el mapa.
+- La investigación previa de fuentes de datos públicos la hizo el autor, sin ChatGPT.
 
 **Dentro de la aplicación no hay IA generativa.** Las previsiones de llegada y la posición estimada de los autobuses
 salen de modelos estadísticos sobre el histórico (tiempos por tramo, retraso del viaje anterior), cuya precisión se mide
@@ -70,8 +72,8 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   datos de otros ([competencia.md](competencia.md)).
 
 ### 3. Diseño e interfaz
-- **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, el completo donde hay sitio y el símbolo donde
-  no, con el mismo verde en cabecera y app (7/12/2026).
+- **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, creados por él con ChatGPT. El completo donde
+  hay sitio y el símbolo donde no, con el mismo verde en cabecera y app (7/12/2026).
 - **Interfaz minimalista**, solo con los textos imprescindibles (7/12/2026).
 - **Navegación.** Cuatro pestañas, con Información en la barra inferior (7/12/2026). Un solo selector de transportes
   que manda sobre el resto, y un solo buscador en Líneas (7/12/2026).
@@ -80,7 +82,7 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   (9/12/2026). El autor detectó que «3 min» con «+3 min» debajo confundía.
 - **Nunca decir «ha pasado» si no se sabe.** Tres estados en el letrero (7/12/2026).
 - **Bicis.** Eléctricas, mecánicas y huecos para dejar la bici, de un vistazo (7/12/2026).
-- **Vehículos.** Autobús y trenes vistos desde arriba con imágenes aportadas por el autor, y su tamaño proporcional al
+- **Vehículos.** Autobús y trenes vistos desde arriba con imágenes creadas por el autor, y su tamaño proporcional al
   zoom (9/12/2026).
 - **Mapa limpio.** Sin comercios en el fondo, a pantalla completa, sin botones sobrantes en el móvil y sin quedar en
   blanco fuera de Gipuzkoa (2–7/12/2026).
@@ -167,4 +169,4 @@ detectado. Cada uno se convirtió en una prueba de regresión:
 
 ## Pendiente de revisión humana
 - Traducciones a euskera e inglés, hechas por la IA. El euskera puntúa en el baremo y debe revisarlo una persona.
-- Confirmar las herramientas de la fase inicial y el origen de las imágenes (marcados *[a confirmar]*).
+- Confirmar si se usó Codex en la fase inicial (marcado *[a confirmar]*).
