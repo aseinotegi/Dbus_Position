@@ -1348,6 +1348,7 @@ document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventList
 const ESTRELLA_LLENA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
 const vl = {
   listas: {}, detalle: null, sentido: 0, filtro: '',           // listas: {grupo: [líneas]}, de los transportes activos
+  horarios: {}, dia: null, dias: null, paradaHorario: null,   // horarios de otro día: caché por línea y fecha (null = hoy)
   favoritas: (() => { try { return JSON.parse(localStorage.getItem('plataforma.favoritas')) || []; } catch { return []; } })(),
 };
 // El recorrido elegido va por encima de los marcadores: si no, los grupos del resto de operadores lo tapan
@@ -2039,6 +2040,7 @@ async function abrirLinea(operador, linea) {
     if (!r.ok) throw new Error(r.status);
     vl.detalle = await r.json();
     vl.sentido = 0;
+    vl.dia = null; vl.dias = null; vl.paradaHorario = null;
     vl.cerca = null;
     vl.abierto = null;
   } catch { $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('No se pudo cargar la línea.')}</p>`; return; }
@@ -2065,6 +2067,73 @@ function htmlCercaDeTi(d) {
     </li>`).join('')}</ul></div>`;
 }
 
+// Horarios de otro día (C5): hoy y los seis siguientes, desde cualquier parada del sentido elegido
+const DIAS_SEMANA = { es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], eu: ['ig.', 'al.', 'ar.', 'az.', 'og.', 'or.', 'lr.'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+const claveHorario = (d, fecha) => `${d.operador}:${d.linea}:${fecha || ''}`;
+function textoDia(fecha, i) {
+  if (i === 0) return t('Hoy');
+  if (i === 1) return t('Mañana');
+  const f = new Date(`${fecha}T12:00:00`);
+  return `${(DIAS_SEMANA[idioma] || DIAS_SEMANA.es)[f.getDay()]} ${f.getDate()}`;
+}
+async function cargarHorario(d, fecha) {
+  const clave = claveHorario(d, fecha);
+  if (vl.horarios[clave]) return;
+  vl.horarios[clave] = { cargando: true };
+  const q = new URLSearchParams({ operador: d.operador, linea: d.linea });
+  if (fecha) q.set('fecha', fecha);
+  try {
+    const r = await fetch(`/api/plan/horario?${q}`);
+    vl.horarios[clave] = r.ok ? await r.json() : { error: r.status === 503 ? t('Preparando el horario de ese día…') : t('No se pudo cargar el horario.') };
+    if (r.status === 503) setTimeout(() => { delete vl.horarios[clave]; }, 30000);
+  } catch { vl.horarios[clave] = { error: t('No se pudo cargar el horario.') }; }
+  if (vl.detalle === d) pintarHorario();
+}
+function pintarHorario() {
+  const caja = $('#vl-horario-cuerpo'), d = vl.detalle;
+  if (!caja || !d) return;
+  const ahora = new Date();
+  caja.innerHTML = htmlHorario(d, d.sentidos[vl.sentido], `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`);
+  activarHorario();
+  const elegido = caja.querySelector('.vl-dia[aria-selected="true"]');   // el día elegido, siempre a la vista en la fila
+  if (elegido) elegido.parentElement.scrollLeft = elegido.offsetLeft - (elegido.parentElement.clientWidth - elegido.offsetWidth) / 2;
+}
+function htmlHorario(d, s, hhmmAhora) {
+  const h = vl.horarios[claveHorario(d, vl.dia)];
+  if (!h || h.cargando) {
+    if (vl.abierto === 'horarios') cargarHorario(d, vl.dia);
+    return `<p class="vl-nota">${t('Cargando…')}</p>`;
+  }
+  const dias = h.dias || vl.dias || [];
+  if (h.dias) vl.dias = h.dias;
+  const chips = dias.length ? `<div class="vl-dias" role="tablist" aria-label="${t('Día')}">${dias.map((x, i) =>
+    `<button role="tab" class="vl-dia ${x.estado}" data-fecha="${x.fecha}" aria-selected="${x.fecha === (vl.dia || dias[0].fecha)}">${textoDia(x.fecha, i)}${
+      x.estado === 'normal' ? '' : `<small>${x.estado === 'reducido' ? t('reducido') : t('sin servicio')}</small>`}</button>`).join('')}</div>` : '';
+  if (h.error) return `${chips}<p class="vl-nota">${esc(h.error)}</p>`;
+  if (h.estado === 'sin_servicio' || !h.sentidos.length) return `${chips}<p class="vl-aviso-dia">${t('Sin servicio este día.')}</p>`;
+  const sh = h.sentidos.find((x) => x.destino === s.destino) || h.sentidos[0];
+  const conHoras = sh.paradas.filter((p) => p.horas.length);
+  const cerca = vl.cerca?.sentidos?.find((x) => x.destino === s.destino)?.parada?.id;
+  const elegida = conHoras.find((p) => p.id === vl.paradaHorario) || conHoras.find((p) => p.id === cerca) || conHoras[0];
+  if (!elegida) return `${chips}<p class="vl-aviso-dia">${t('Sin servicio este día.')}</p>`;
+  const normal = Math.max(...dias.map((x) => x.salidas));
+  const aviso = h.estado === 'reducido' ? `<p class="vl-aviso-dia">${t('Servicio reducido: {n} salidas (un día normal, {m}).', { n: h.salidas ?? dias.find((x) => x.fecha === h.fecha)?.salidas, m: normal })}</p>` : '';
+  const esHoy = !vl.dia || vl.dia === dias[0]?.fecha;
+  const proxima = esHoy ? elegida.horas.findIndex((x) => x >= hhmmAhora) : -1;
+  return `${chips}${aviso}
+    <label class="vl-desde">${t('Desde')} <select id="vl-hor-parada">${conHoras.map((p) =>
+      `<option value="${esc(p.id)}"${p === elegida ? ' selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>
+    <div class="vl-horas">${elegida.horas.map((x, i) => `<span class="${esHoy && proxima >= 0 && i < proxima ? 'pasada' : i === proxima ? 'siguiente' : ''}">${x}</span>`).join('')}</div>`;
+}
+function activarHorario() {
+  document.querySelectorAll('.vl-dia').forEach((b) => b.addEventListener('click', () => {
+    vl.dia = b.dataset.fecha === vl.dias?.[0]?.fecha ? null : b.dataset.fecha;
+    pintarHorario();
+  }));
+  $('#vl-hor-parada')?.addEventListener('change', (e) => { vl.paradaHorario = e.target.value; pintarHorario(); });
+}
+
 // Ficha de una línea: lo primero, tus paradas en los dos sentidos; paradas y horarios, plegados
 function pintarDetalle() {
   const d = vl.detalle, s = d.sentidos[vl.sentido];
@@ -2073,7 +2142,6 @@ function pintarDetalle() {
   const hhmmAhora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
   const sentidos = d.sentidos.length > 1 ? `<div class="vl-sentidos${d.sentidos.length > 2 ? ' muchos' : ''}" role="tablist" aria-label="${t('Sentido')}">${d.sentidos.map((x, i) =>
     `<button role="tab" class="vl-sentido" data-i="${i}" aria-selected="${i === vl.sentido}">${t('Hacia {d}', { d: esc(x.destino) })}</button>`).join('')}</div>` : '';
-  const proxima = s.horario.findIndex((h) => h >= hhmmAhora);
   $('#vl-cuerpo').innerHTML = `
     <button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button>
     <div class="vl-ficha">
@@ -2094,17 +2162,21 @@ function pintarDetalle() {
           `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}</span>`).join('') : '<small>—</small>'}</span>
       </li>`).join('')}</ol>
     </details>
-    <details class="vl-plegable" id="vl-horarios"${vl.abierto === 'horarios' ? ' open' : ''}><summary>${t('Horarios de hoy')}</summary>
+    <details class="vl-plegable" id="vl-horarios"${vl.abierto === 'horarios' ? ' open' : ''}><summary>${t('Horarios')}</summary>
       ${sentidos}
-      <div class="vl-horas">${s.horario.map((h, i) => `<span class="${i < proxima ? 'pasada' : i === proxima ? 'siguiente' : ''}">${h}</span>`).join('')}</div>
+      <div id="vl-horario-cuerpo">${htmlHorario(d, s, hhmmAhora)}</div>
     </details>
 `;
   $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
   $('#vl-fav').onclick = () => { alternarFavoritaLinea(d); pintarDetalle(); };
   $('#vl-ver-mapa').onclick = () => verLineaEnMapa(d, 'cerca');
   $('#vl-ver-completo').onclick = () => verLineaEnMapa(d, 'completo');
-  ['paradas', 'horarios'].forEach((k) => $(`#vl-${k}`).addEventListener('toggle', (e) => { if (e.target.open) vl.abierto = k; else if (vl.abierto === k) vl.abierto = null; }));
-  document.querySelectorAll('.vl-sentido').forEach((b) => b.addEventListener('click', () => { vl.sentido = Number(b.dataset.i); pintarDetalle(); }));
+  ['paradas', 'horarios'].forEach((k) => $(`#vl-${k}`).addEventListener('toggle', (e) => {
+    if (e.target.open) vl.abierto = k; else if (vl.abierto === k) vl.abierto = null;
+    if (k === 'horarios' && e.target.open) pintarHorario();          // el horario se pide al abrirlo, no antes
+  }));
+  document.querySelectorAll('.vl-sentido').forEach((b) => b.addEventListener('click', () => { vl.sentido = Number(b.dataset.i); vl.paradaHorario = null; pintarDetalle(); }));
+  activarHorario();
 }
 
 /* ------------------------------------------------------------------ arranque */

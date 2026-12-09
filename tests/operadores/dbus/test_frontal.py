@@ -279,6 +279,22 @@ class TestPagina(unittest.TestCase):
         self.assertNotIn('#mapa', regla.group(1), 'el mapa no se agranda (Leaflet calcula con píxeles)')
         self.assertIn('html:not([data-idioma="en"]) .vista-info [lang="en"]', css)
 
+    def test_horarios_de_otro_dia_en_la_ficha(self):
+        # Competencia C5 (9/12/2026): horario de hoy a 6 días vista, desde cualquier parada, con servicio reducido
+        servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
+        self.assertIn("'/api/plan/horario'", servidor, 'el mapa reenvía el horario al planificador')
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        ficha = js.split('function pintarDetalle()')[1].split('\n}\n')[0]
+        self.assertIn('${htmlHorario(d, s, hhmmAhora)}', ficha)
+        self.assertIn("if (k === 'horarios' && e.target.open) pintarHorario();", ficha, 'se pide al abrirlo')
+        self.assertNotIn('s.horario.map', ficha, 'ya no solo el de hoy')
+        horario = js.split('function htmlHorario(')[1].split('\n}\n')[0]
+        self.assertIn("if (vl.abierto === 'horarios') cargarHorario(d, vl.dia);", horario)
+        for texto in ("t('Sin servicio este día.')", "t('Servicio reducido: {n} salidas (un día normal, {m}).'",
+                      "id=\"vl-hor-parada\"", 'esc(p.nombre)'):
+            self.assertIn(texto, horario)
+        self.assertIn("fetch(`/api/plan/horario?${q}`)", js)
+
     def test_una_sola_linea_en_el_mapa_y_se_quita_con_la_x(self):
         # Usuario (7/12/2026): las líneas abiertas con «Ver en el mapa» se apilaban, el resto de iconos seguía y no
         # había forma de quitarla. Ahora una sola, el mapa solo con ella, y ✕ para volver a verlo todo

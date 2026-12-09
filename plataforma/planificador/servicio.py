@@ -3,6 +3,8 @@
 - **Red diaria automática**: al arrancar y cada ``REVISAR_S`` comprueba que existen las redes de hoy y de mañana y
   que no son más antiguas que el GTFS más reciente de cualquier operador; si no, las construye (≈15 s cada una).
   Las de más de ``CONSERVAR_DIAS`` se borran.
+- **Horarios de otro día**: un hilo aparte prepara el horario compacto de hoy y los ``horarios.DIAS - 1`` siguientes
+  (uno tras otro, sin retrasar el tiempo real) y lo rehace si llega un GTFS más nuevo.
 - **Horas previstas**: cada ``REFRESCO_S`` lee el tiempo real de PostgreSQL, lo aplica a la red de hoy y prepara el
   planificador. Las consultas usan siempre la última versión preparada (no esperan a PostgreSQL).
 - Si PostgreSQL no responde, se planifica con horario programado y la respuesta lo dice.
@@ -21,7 +23,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
-from . import avisos as avisos_mod, directos as directos_mod, lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
+from . import avisos as avisos_mod, directos as directos_mod, horarios as horarios_mod, lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
 from .raptor import Planificador
 
 REFRESCO_S = 30
@@ -53,6 +55,9 @@ class Servicio:
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.parar = threading.Event()
         self.avisos = avisos_mod.Avisos(originales=self.carpeta_red.parent / 'avisos')   # obras, desvíos, ascensores
+        self.carpeta_horarios = self.carpeta_red.parent / 'horarios'
+        self._horarios = {}              # fecha -> (mtime, horario compacto): como mucho dos en memoria
+        self._resumenes = {}             # fecha -> (mtime, {operador:linea: salidas})
 
     # ------------------------------------------------------------------ red del día
     def ruta(self, dia):
@@ -119,6 +124,90 @@ class Servicio:
             if dia < hoy - timedelta(days=CONSERVAR_DIAS) or dia > hoy + timedelta(days=7):
                 ruta.unlink(missing_ok=True)
         self.ultima_revision = datetime.now(timezone.utc)
+
+    # ------------------------------------------------------------------ horarios de otro día
+    def ruta_horario(self, dia):
+        return self.carpeta_horarios / f'horario-{dia:%Y%m%d}.json.gz'
+
+    def ruta_resumen(self, dia):
+        return self.carpeta_horarios / f'resumen-{dia:%Y%m%d}.json'
+
+    def asegurar_horario(self, dia):
+        """Prepara el horario compacto de ``dia`` si falta, es de otra versión o hay un GTFS más nuevo."""
+        ruta = self.ruta_horario(dia)
+        feeds, reciente = self.gtfs_mas_reciente()
+        if not feeds:
+            raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
+        if ruta.exists() and self.ruta_resumen(dia).exists() and ruta.stat().st_mtime >= reciente:
+            try:
+                if horarios_mod.cargar(self.ruta_resumen(dia)).get('version') == horarios_mod.VERSION:
+                    return False
+            except (OSError, ValueError):
+                pass                                    # resumen roto: se rehace
+        inicio = time.monotonic()
+        red_dia = self.ruta(dia)
+        if red_dia.exists() and red_dia.stat().st_mtime >= reciente:
+            red = red_mod.cargar(red_dia)               # hoy y mañana ya tienen su red
+        else:
+            red = red_mod.construir(feeds, dia, avisar=lambda t: None)
+        horario = horarios_mod.extraer(red)
+        del red
+        horarios_mod.guardar(horario, ruta)
+        horarios_mod.guardar({'version': horarios_mod.VERSION, 'fecha': horario['fecha'],
+                              'salidas': horarios_mod.resumen(horario)}, self.ruta_resumen(dia))
+        log(f'Horario del {dia}: {len(horario["lineas"])} líneas ({time.monotonic() - inicio:.0f} s)')
+        return True
+
+    def revisar_horarios(self, hoy=None):
+        hoy = hoy or date.today()
+        for n in range(horarios_mod.DIAS):
+            if self.parar.is_set():
+                return
+            self.asegurar_horario(hoy + timedelta(days=n))
+        for ruta in list(self.carpeta_horarios.glob('horario-*.json.gz')) + list(self.carpeta_horarios.glob('resumen-*.json')):
+            try:
+                dia = datetime.strptime(ruta.name.split('-', 1)[1][:8], '%Y%m%d').date()
+            except ValueError:
+                continue
+            if not hoy <= dia < hoy + timedelta(days=horarios_mod.DIAS):
+                ruta.unlink(missing_ok=True)
+
+    def bucle_horarios(self):
+        while not self.parar.is_set():
+            try:
+                self.revisar_horarios()
+            except Exception as exc:   # noqa: BLE001 - sin horarios de otro día, el resto sigue
+                self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} horarios: {type(exc).__name__}: {exc}'])[-10:]
+                log('Horarios: ' + traceback.format_exc(limit=3))
+            self.parar.wait(REVISAR_S)
+
+    def _leer_cacheado(self, cache, ruta, maximo):
+        mtime = ruta.stat().st_mtime
+        with self.lock:
+            guardado = cache.get(ruta.name)
+            if guardado and guardado[0] == mtime:
+                return guardado[1]
+        datos = horarios_mod.cargar(ruta)
+        with self.lock:
+            cache[ruta.name] = (mtime, datos)
+            while len(cache) > maximo:
+                cache.pop(next(iter(cache)))
+        return datos
+
+    def horario(self, operador, linea, dia, hoy=None):
+        """Horario de una línea un día (de hoy a ``DIAS - 1`` días vista). None si la línea no existe esos días;
+        LookupError si ese día aún no está preparado."""
+        hoy = hoy or date.today()
+        salidas = []
+        for n in range(horarios_mod.DIAS):
+            d = hoy + timedelta(days=n)
+            ruta = self.ruta_resumen(d)
+            if ruta.exists():
+                salidas.append((d.isoformat(), self._leer_cacheado(self._resumenes, ruta, horarios_mod.DIAS)['salidas']))
+        ruta = self.ruta_horario(dia)
+        if not ruta.exists() or dia.isoformat() not in {f for f, _r in salidas}:
+            raise LookupError(f'Horario del {dia} aún en preparación')
+        return horarios_mod.respuesta(self._leer_cacheado(self._horarios, ruta, 2), salidas, operador, linea)
 
     # ------------------------------------------------------------------ horas previstas
     def refrescar_previsto(self):
@@ -189,6 +278,7 @@ class Servicio:
     def arrancar(self):
         threading.Thread(target=self.bucle, daemon=True).start()
         threading.Thread(target=self.bucle_callejero, daemon=True).start()
+        threading.Thread(target=self.bucle_horarios, daemon=True).start()
 
     # ------------------------------------------------------------------ consultas
     def con_previsiones(self, dia):

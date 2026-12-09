@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.64.0] · 9/12/2026 · Horarios de otro día
+- **Ficha de línea → Horarios**: de hoy a seis días vista (Hoy, Mañana, vie 11…), desde cualquier parada del sentido
+  (por defecto, la tuya más cercana). Los días con menos salidas de lo normal llevan «reducido» y un aviso
+  («Servicio reducido: 161 salidas, un día normal 322»); los días sin servicio lo dicen. En castellano, euskera e
+  inglés.
+- Nueva API `/api/v1/horario` (en el mapa, `/api/plan/horario`). El planificador prepara en un hilo aparte un horario
+  compacto por día (solo horas programadas por parada) y lo rehace si llega un GTFS nuevo; no carga redes de otros
+  días en memoria. Los nocturnos que pasan de medianoche cuentan en su día de servicio, como en los horarios oficiales.
+
 ## [0.63.0] · 8/12/2026 · English y texto grande
 - **Inglés**: toda la interfaz e Información, con el botón EN junto a EU | ES. Sin elegir, se usa el idioma del móvil:
   euskera → euskera; castellano, catalán o gallego → castellano; cualquier otro → inglés. Los nombres de paradas y

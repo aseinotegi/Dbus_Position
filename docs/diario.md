@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.64.0 · Horarios de otro día (C5)
+
+Medido en la Raspberry: construir la red de un día cuesta 19 s y el planificador ocupa 381 MiB de su límite de 1 GiB,
+así que no se cargan redes de otros días para responder: un hilo prepara, día a día, un horario compacto (minutos por
+parada) y un resumen de salidas por línea para marcar servicio reducido (menos del 75 % de su mejor día de la semana)
+o sin servicio. Hallado al probar: la red de cada día incluye los nocturnos de la víspera (`@ayer`); en el horario
+cuentan en su propio día. Visto en un iPhone simulado con un horario simulado a partir de la línea real (aún no
+desplegado): pastillas de días, «Desde» con la parada y aviso de servicio reducido.
+
 ## 8/12/2026 (martes) · C4 aparcado
 
 Prototipo del aviso «llega tu bus» (cinco pantallas, fuera del repositorio): campana por salida, aviso «con tiempo de
