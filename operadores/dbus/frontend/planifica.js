@@ -21,6 +21,7 @@
         ultimo = q;
         try {
           const r = await fetch(`/api/plan/lugares?q=${encodeURIComponent(q)}&n=6`);
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const d = await r.json();
           if (q !== ultimo) return;
           lista.innerHTML = (d.lugares || []).map((l, i) => `<li><button type="button" data-i="${i}">
