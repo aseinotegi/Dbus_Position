@@ -21,6 +21,7 @@ import json
 import math
 import threading
 import time
+import traceback
 import webbrowser
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
@@ -183,6 +184,8 @@ class Motor:
         self.ritmos = {}                      # vehículo -> {'viaje', 'factor'}: tráfico actual de ese bus
         self.evaluaciones = deque(maxlen=2000)
         self.ultima_ronda_ok = None
+        self.fallos_bucle = self.fallos_bucle_seguidos = 0   # rondas que lanzaron una excepción inesperada
+        self.ultimo_fallo_bucle = self.ultimo_fallo_bucle_tipo = None
         self.geojson = gtfs.geojson_lineas(self.lineas) if gtfs.disponible else {'type': 'FeatureCollection', 'features': []}
         self.catalogo = catalogo_lineas(gtfs, self.lineas)
         self.origen = self.sim = None
@@ -909,6 +912,24 @@ class Motor:
         est.por_linea = {l: sum(1 for r in regs if r['linea'] == l) for l in self.lineas}
         est.ultimo_resultado = self.fusion.aplicar(est.nombre, regs, recepcion)
 
+    def _ronda_protegida(self, paso):
+        """Ejecuta una ronda sin que un fallo inesperado mate el hilo: se registra con traza, se cuenta
+        (visible en /salud, sin detalles internos) y el siguiente ciclo corre igual."""
+        try:
+            paso()
+        except Exception as exc:   # noqa: BLE001 - el hilo no debe morir; el fallo queda registrado y contado
+            with self.lock:
+                self.fallos_bucle += 1
+                self.fallos_bucle_seguidos += 1
+                self.ultimo_fallo_bucle = ahora_utc()
+                self.ultimo_fallo_bucle_tipo = type(exc).__name__
+            print(f'{datetime.now():%H:%M:%S}  Ronda fallida ({type(exc).__name__}); se reintenta en el siguiente ciclo',
+                  flush=True)
+            traceback.print_exc()
+        else:
+            with self.lock:
+                self.fallos_bucle_seguidos = 0
+
     def bucle(self):
         if self.sim:
             while not self.parar.is_set():
@@ -922,7 +943,7 @@ class Motor:
                 if (ultimo_paso is None or time.monotonic() - ultimo_paso >= self.args.intervalo
                         or self._hay_lote_nuevo()):
                     ultimo_paso = time.monotonic()
-                    self._paso_postgres()
+                    self._ronda_protegida(self._paso_postgres)
                 self.parar.wait(MIRAR_LOTE_S)
             return
         if self.modo == 'vivo':
@@ -1424,7 +1445,11 @@ def crear_manejador(motor, limites=None):
                 ok = motor.modo != 'vivo' or (motor.ultima_ronda_ok and
                                               (ahora_utc() - motor.ultima_ronda_ok).total_seconds() < 300)
                 return self._json({'ok': bool(ok), 'ultima_ronda_ok_utc': iso(motor.ultima_ronda_ok),
-                                   'ronda': motor.ronda}, 200 if ok else 503)
+                                   'ronda': motor.ronda, 'fallos_bucle': motor.fallos_bucle,
+                                   'fallos_bucle_seguidos': motor.fallos_bucle_seguidos,
+                                   'ultimo_fallo_bucle_utc': iso(motor.ultimo_fallo_bucle),
+                                   'ultimo_fallo_bucle_tipo': motor.ultimo_fallo_bucle_tipo},
+                                  200 if ok else 503)
             if url.path == '/api/historico':
                 with motor.lock:
                     pred = motor.estado_prediccion()
