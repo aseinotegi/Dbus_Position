@@ -2,6 +2,9 @@
 
 import json
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -397,6 +400,119 @@ class TestPrivacidad(unittest.TestCase):
         compose = (FRONTAL.parents[2] / 'plataforma' / 'despliegue' / 'compose.yml').read_text(encoding='utf-8')
         linea = next(l for l in compose.splitlines() if 'plataforma.planificador.api:app' in l)
         self.assertIn('--no-access-log', linea)
+
+
+# Ejecuta app.js de verdad (Node, sin navegador): Leaflet y el DOM son un doble que acepta cualquier llamada; /api/*
+# responde lo que pide cada caso. Lo que se mira es qué peticiones se hacen, el aviso y el reintento.
+HARNES_CARGA = r"""
+const vm = require('vm'), fs = require('fs');
+process.on('unhandledRejection', () => {});
+const [dir, modo] = process.argv.slice(2);
+const crear = () => {
+  const p = new Proxy(function () {}, {
+    get: (_, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : p),
+    set: () => true, apply: () => p, construct: () => p, has: () => true,
+  });
+  return p;
+};
+const stub = crear();
+const llamadas = [], temporizadores = [], avisos = [];
+const aviso = new Proxy({}, { set(o, k, v) { if (k === 'textContent') avisos.push(v); o[k] = v; return true; }, get: (o, k) => (k in o ? o[k] : stub) });
+const respuesta = (ok, status, cuerpo) => ({ ok, status, json: async () => cuerpo });
+let lineasOk = false;
+const ctx = {
+  console: { warn() {}, log() {}, error() {} }, URL, URLSearchParams, JSON, Promise, Math, Date, Number, String, Array, Object, Set, Map, Symbol,
+  Error, isFinite, parseInt, parseFloat, encodeURIComponent, decodeURIComponent, Intl, RegExp, Infinity, NaN, WeakMap, Boolean, Proxy, Reflect,
+  location: { search: '', origin: 'http://x', href: 'http://x/', hash: '', pathname: '/', toString: () => 'http://x/' },
+  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  navigator: { languages: [modo.endsWith('eu') ? 'eu' : 'es'], language: 'es' },
+  document: { querySelector: (s) => (s === '#aviso-breve' ? aviso : stub), querySelectorAll: () => [],
+    documentElement: { dataset: {}, classList: { add() {}, contains: () => false } },
+    body: { dataset: {}, querySelectorAll: () => [], classList: { toggle() {}, add() {}, remove() {}, contains: () => false } },
+    addEventListener() {}, createElement: () => stub, createTreeWalker: () => ({ nextNode: () => false }), getElementById: () => stub },
+  setTimeout: (fn, ms) => { temporizadores.push({ fn, ms }); return temporizadores.length; }, clearTimeout() {},
+  setInterval: (fn, ms) => { temporizadores.push({ fn, ms, intervalo: true }); return 0; }, clearInterval() {},
+  fetch: async (url) => {
+    llamadas.push(url);
+    if (url === '/api/lineas') {
+      if (lineasOk) return respuesta(true, 200, { features: [] });
+      if (modo.startsWith('red')) throw new TypeError('Failed to fetch');
+      return respuesta(false, modo.startsWith('429') ? 429 : 503, {});
+    }
+    if (url === '/api/plan/paradas') return respuesta(true, 200, { paradas: [] });
+    if (url === '/api/plan/vehiculos') return respuesta(true, 200, { vehiculos: [] });
+    if (url === '/api/datos') return respuesta(true, 200, { modo: 'real', fuentes: {}, gtfs: { disponible: true }, vehiculos: [], fusion: {}, discrepancias: [] });
+    if (url === '/api/rutas') return respuesta(true, 200, []);
+    return respuesta(true, 200, {});
+  },
+  L: stub,
+};
+ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
+for (const n of ['history', 'matchMedia', 'requestAnimationFrame', 'ResizeObserver', 'Image', 'Capacitor', 'screen', 'visualViewport',
+  'addEventListener', 'dispatchEvent', 'getComputedStyle', 'innerWidth', 'innerHeight', 'Audio', 'Notification', 'IntersectionObserver',
+  'AbortController', 'CustomEvent', 'Event', 'sessionStorage', 'performance', 'alert', 'open', 'caches', 'structuredClone', 'NodeFilter']) ctx[n] = stub;
+vm.createContext(ctx);
+const pausa = () => new Promise((r) => setImmediate(r));
+const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
+(async () => {
+  for (const f of ['i18n.js', 'app.js']) vm.runInContext(fs.readFileSync(`${dir}/${f}`, 'utf8'), ctx, { filename: f });
+  await esperar();
+  const arranque = { llamadas: [...llamadas], avisos: [...avisos], intervalos: temporizadores.filter((t) => t.intervalo).map((t) => t.ms) };
+  lineasOk = true;                                    // el servidor se recupera y salta el reintento
+  const reintento = temporizadores.find((t) => !t.intervalo && t.ms >= 5000 && t.ms <= 120000);
+  if (reintento) reintento.fn();
+  await esperar();
+  console.log(JSON.stringify({ arranque, reintentado: !!reintento, final: llamadas }));
+})().catch((e) => console.log(JSON.stringify({ error: String(e && e.stack || e) })));
+"""
+
+
+class TestCargaResistente(unittest.TestCase):
+    """Issue #95 (Q24.2): que falle /api/lineas al arrancar no puede cortar el resto de la carga."""
+
+    def ejecutar(self, modo):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar app.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'harnes.js'
+            guion.write_text(HARNES_CARGA, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL), modo], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        salida = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertNotIn('error', salida, salida.get('error'))
+        return salida
+
+    def comprobar(self, modo, aviso):
+        s = self.ejecutar(modo)
+        a = s['arranque']
+        self.assertIn('/api/lineas', a['llamadas'])
+        # Lo que va detrás de los recorridos sigue: paradas de otros operadores y trenes (con su refresco periódico)
+        self.assertIn('/api/plan/paradas', a['llamadas'])
+        self.assertIn('/api/plan/vehiculos', a['llamadas'])
+        self.assertIn(30000, a['intervalos'])
+        # Aviso visible (en el idioma elegido) y reintento
+        self.assertEqual(a['avisos'], [aviso])
+        self.assertTrue(s['reintentado'], 'sin reintento de /api/lineas')
+        self.assertEqual(s['final'].count('/api/lineas'), 2)
+        # El reintento solo repite los recorridos: no vuelve a pedir las paradas ni a duplicar el refresco de trenes
+        self.assertEqual(s['final'].count('/api/plan/paradas'), 1)
+
+    def test_lineas_503_no_corta_la_carga(self):
+        self.comprobar('503', 'No se pudieron cargar los recorridos. Reintentando…')
+
+    def test_lineas_429_no_corta_la_carga(self):
+        self.comprobar('429', 'No se pudieron cargar los recorridos. Reintentando…')
+
+    def test_lineas_sin_red_no_corta_la_carga(self):
+        self.comprobar('red', 'No se pudieron cargar los recorridos. Reintentando…')
+
+    def test_el_aviso_sale_en_euskera(self):
+        self.comprobar('503eu', 'Ezin izan dira ibilbideak kargatu. Berriro saiatzen…')
+
+    def test_los_fetch_comprueban_r_ok(self):
+        # Una respuesta 4xx/5xx con JSON de error no es un dato: ningún fetch encadena .json() sin mirar r.ok
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r"await \(await fetch\(`?'?/api/[^)]*\)\)\.json\(\)", js), [])
 
 
 if __name__ == '__main__':

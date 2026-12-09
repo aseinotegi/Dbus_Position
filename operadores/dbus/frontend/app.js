@@ -265,9 +265,24 @@ function ajustarVista() {
   if (limites.isValid()) mapa.fitBounds(limites, { paddingTopLeft: [10, 60], paddingBottomRight: [70, 90] });
 }
 
-async function cargarTrazados() {
+// Los recorridos de Dbus son una parte de la carga, no la puerta de las demás: si /api/lineas falla (red, 429, 503) se
+// avisa, se reintenta con espera creciente y el resto (paradas de otros operadores, trenes, enlace ?parada=,
+// bienvenida) sigue su curso.
+const ESPERA_TRAZADOS_MS = [5000, 15000, 45000, 120000];
+async function cargarTrazados(intento = 0) {
+  const ok = await pintarTrazados();
+  if (!ok) {
+    avisoBreve(t('No se pudieron cargar los recorridos. Reintentando…'));
+    setTimeout(() => cargarTrazados(intento + 1), ESPERA_TRAZADOS_MS[Math.min(intento, ESPERA_TRAZADOS_MS.length - 1)]);
+  }
+  if (intento === 0) await cargarTodasLasParadas();
+}
+
+async function pintarTrazados() {
   try {
-    const gj = await (await fetch('/api/lineas')).json();
+    const r = await fetch('/api/lineas');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const gj = await r.json();
     const porLinea = {};
     for (const f of gj.features) (porLinea[f.properties.linea] ||= []).push(f);
     for (const [linea, feats] of Object.entries(porLinea)) {
@@ -289,8 +304,8 @@ async function cargarTrazados() {
     pintarParadas();
     // Con ubicación o con un enlace a una parada (?parada=), se respeta ese encuadre
     if (!estado.yo && !params.get('parada') && !estado.vistaRestaurada) ajustarVista();
-    await cargarTodasLasParadas();
-  } catch (e) { console.warn('Sin recorridos', e); }
+    return true;
+  } catch (e) { console.warn('Sin recorridos', e); return false; }
 }
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
@@ -413,9 +428,13 @@ async function cargarLineasTren() {
   const salida = [];
   for (const g of GRUPOS_TREN) {
     try {
-      const lineas = (await (await fetch(`/api/plan/lineas?grupo=${g}`)).json()).lineas;
+      const rl = await fetch(`/api/plan/lineas?grupo=${g}`);
+      if (!rl.ok) throw new Error(`HTTP ${rl.status}`);
+      const lineas = (await rl.json()).lineas;
       for (const l of lineas) {
-        const d = await (await fetch(`/api/plan/linea?operador=${encodeURIComponent(l.operador)}&linea=${encodeURIComponent(l.linea)}`)).json();
+        const rd = await fetch(`/api/plan/linea?operador=${encodeURIComponent(l.operador)}&linea=${encodeURIComponent(l.linea)}`);
+        if (!rd.ok) continue;                 // una línea que falla no quita las demás
+        const d = await rd.json();
         const vistos = new Set();
         // Sin trazado en los datos, el planificador une las estaciones en línea recta: eso no es la vía y no se pinta
         const esDeParadas = (s) => s.trazado.length === s.paradas.length
@@ -657,7 +676,9 @@ function htmlTren(t) {
 
 async function cargarTodasLasParadas() {
   try {
-    const d = await (await fetch('/api/plan/paradas')).json();
+    const r = await fetch('/api/plan/paradas');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
     estado.todas = d.paradas.map(([id, nombre, municipio, lat, lon, grupo, tipo]) => ({ id, nombre, municipio, lat, lon, grupo, tipo }));
   } catch (e) {
     console.warn('Sin las paradas de los demás operadores', e);
@@ -860,7 +881,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarj
 
 function abrirParada(stopId, latlng) {
   return abrirTarjeta(latlng, async () => {
-    const p = await (await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`)).json();
+    const r = await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const p = await r.json();
     return htmlParada(p, false);
   });
 }
@@ -2236,7 +2259,11 @@ setInterval(cargarAvisos, REFRESCO_AVISOS_MS);
 seguirUbicacion();
 ajustarParadasVisibles();
 (async function iniciar() {
-  try { estado.rutas = await (await fetch('/api/rutas')).json(); } catch { estado.rutas = []; }
+  try {
+    const r = await fetch('/api/rutas');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    estado.rutas = await r.json();
+  } catch { estado.rutas = []; }
   await refrescar();
   cargarFavoritas();
   pintarChips();
