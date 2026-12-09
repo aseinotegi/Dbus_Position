@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.2] · 9/12/2026 · Vehículos a escala del zoom
+- Los autobuses ya no salen enormes con el mapa alejado: su largo crece con el zoom (22 px en zoom 15, 26 en 16,
+  32 en 17 y 40 en 18; antes, 54 px siempre, unos 94 m en una vista de barrio) y los trenes, más largos que el bus
+  (36–66 px). Imágenes recortadas a la carrocería (sin márgenes ni retrovisores), de menos de 2 KB.
+- La línea va en una etiqueta pequeña al lado del vehículo en vez de encima: ya no lo tapa.
+
 ## [0.67.1] · 9/12/2026 · Imágenes de vehículos con su tipo
 - Producción servía las imágenes de los vehículos como `application/octet-stream` (la imagen del servidor no trae la
   tabla de tipos del sistema): ahora salen como `image/webp`, que es lo que esperan los navegadores.

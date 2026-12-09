@@ -1,5 +1,6 @@
 """Comprobaciones del frontal del mapa que no necesitan navegador."""
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -131,6 +132,16 @@ class TestPagina(unittest.TestCase):
             self.assertEqual((datos[:4], datos[8:12]), (b'RIFF', b'WEBP'))
             self.assertLess(len(datos), 10_000, 'ligera: se dibuja decenas de veces')
         self.assertNotIn('SVG_BUS', js)
+        # Usuario (9/12/2026): con el mapa alejado los autobuses salían enormes (54 px fijos ≈ 94 m a zoom 16). El
+        # largo crece con el zoom y el autobús no es tan largo como un tren
+        tabla = re.search(r'const LARGO_VEHICULO = \{ bus: (\[.*?\]\]), tren: (\[.*?\]\]) \};', js)
+        bus, tren = (json.loads(tabla.group(i)) for i in (1, 2))
+        for serie in (bus, tren):
+            self.assertEqual([z for z, _ in serie], sorted(z for z, _ in serie))
+            self.assertEqual([l for _, l in serie], sorted(l for _, l in serie), 'más zoom, más grande')
+        self.assertLessEqual(dict(bus)[16], 30)
+        self.assertTrue(all(b < t for (_, b), (_, t) in zip(bus, tren)))
+        self.assertIn('height: var(--largo-bus', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
         # Producción (python slim, sin /etc/mime.types) las servía como application/octet-stream: el tipo va fijado
         from operadores.dbus.backend.mapa.servidor import crear_manejador
         manejador = crear_manejador(None)

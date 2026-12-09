@@ -282,12 +282,13 @@ small.dbus { color: #7a8591; }
 /* ================================================================== autobús orientado */
 .bus2 { position: relative; width: 46px; height: 46px; }
 .bus2 .cuerpo { position: absolute; inset: 0; }   /* sin transición: el rumbo ya cambia fotograma a fotograma */
-/* Imagen del vehículo visto desde arriba (18×54 px, ~proporción de un autobús de 12 m), rotada con el rumbo; la línea,
-   en una placa de su color sin rotar, para que se lea siempre */
-img.vehiculo { position: absolute; left: 50%; top: 50%; width: 18px; height: 54px; margin: -27px 0 0 -9px;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); pointer-events: none; user-select: none; }
+/* Imagen del vehículo visto desde arriba, recortada a su carrocería y rotada con el rumbo. Su largo depende del zoom
+   (--largo-bus / --largo-tren, de app.js); el ancho sale de la propia imagen. La línea va en una etiqueta de su color
+   al lado, sin rotar, para que se lea siempre y no tape el vehículo */
+img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus, 26px); width: auto;
+  transform: translate(-50%, -50%); filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.55)); pointer-events: none; user-select: none; }
 .bus2 .num {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 18px; height: 16px;
+  position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% + 12px), calc(-50% - 12px)); min-width: 18px; height: 16px;
   box-sizing: border-box; padding: 0 3px; display: grid; place-items: center; border-radius: 8px; pointer-events: none;
   background: var(--c); border: 2px solid #fff; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45);
   font: 800 10px/1 -apple-system, "Segoe UI", sans-serif;
@@ -296,7 +297,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; width: 18px; height: 54p
 .bus2.antiguo .num { border-style: dashed; }
 .bus2.sin-rumbo .cuerpo { display: grid; place-items: center; }
 .bus2.sin-rumbo .cuadro {
-  width: 30px; height: 30px; border-radius: 8px; background: var(--c); border: 2px solid #fff;
+  width: 16px; height: 16px; border-radius: 5px; background: var(--c); border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(0,0,0,.45);
 }
 .bus2.sin-rumbo.antiguo .cuadro { border-style: dashed; }
@@ -451,8 +452,8 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; width: 18px; height: 54p
 .tren-mapa.g-euskotren span { background: #1747a6; }
 .tren-mapa.con-imagen { cursor: pointer; }
 .tren-mapa.con-imagen .cuerpo { position: absolute; inset: 0; }
-.tren-mapa.con-imagen img.vehiculo { width: 20px; height: 60px; margin: -30px 0 0 -10px; }
-.tren-mapa.con-imagen span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 0;
+.tren-mapa.con-imagen img.vehiculo { height: var(--largo-tren, 44px); }
+.tren-mapa.con-imagen span { position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% + 14px), calc(-50% - 14px)); min-width: 0;
   height: 18px; padding: 0 5px; border-radius: 6px; font-size: .68rem; }
 .tren-datos li { grid-template-columns: 1fr; }
 
