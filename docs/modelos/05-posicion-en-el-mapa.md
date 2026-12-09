@@ -65,8 +65,9 @@ El bus del mapa es una **referencia aproximada**; lo que se promete es la hora d
 ## Tope de 2 a 5 paradas (9/12/2026, v0.65.0)
 
 **Problema (usuario)**: los buses se quedaban quietos 1–2 min y, al llegar el GPS, avanzaban de golpe. **Causa**: el
-GPS de Dbus llega ahora con ~3 min (mediana 183 s, p90 261 s; antes 1:46) y en ese tiempo el bus ya ha pasado más de
-dos paradas, así que la estimación chocaba con el tope y se quedaba allí: en producción, el 54 % de los buses estaba
+GPS se publica ~1:45 después de tomarse y el siguiente llega 2 min más tarde, así que el último GPS llega a tener
+~3:45 (en el mapa, edad mediana 183 s); en ese tiempo el bus ya ha pasado más de dos paradas y la estimación chocaba
+con el tope y se quedaba allí: en producción, el 54 % de los buses estaba
 en el tope y el 53 % no se había movido en 10 s.
 
 Medido con `evaluar-posicion --dias 7` (18.638 viajes, 2,76 millones de instantes). «Parado en el mapa»: el bus

@@ -4,12 +4,27 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.65.1 · ¿Ha empeorado el GPS de Dbus?
+
+**Pregunta (usuario)**: ¿por qué el GPS ha pasado de 1:46 a 3 min y hay otra fuente si falla? **No ha empeorado**:
+retraso de publicación (recepción − hora GPS en `dbus.posiciones`) de 100–112 s de mediana cada día del 27/11 al
+9/12 (p90 ~120 s). Los 183 s medidos por la mañana eran la **edad en el mapa** (publicación + tiempo hasta el GPS
+siguiente, 0–120 s), otra magnitud. Hoy de 7:47 a 8:40 hubo un episodio: ficheros escritos hasta 40 s más tarde de lo
+normal (mediana de las 8 h 124 s, p90 160 s); a las 9 h, normal otra vez.
+
+Cadena medida en vivo (cada 10 s, 6 min): los buses fijan su GPS hacia el segundo 53–58 de cada ciclo de 2 min; el
+fichero se escribe en Moveuskadi ~1:35 después (su cabecera, ~15–40 s antes de escribirse) y lo leemos a los
+0–20 s. **Otras fuentes**: el SIRI VehicleMonitoring de Moveuskadi es el mismo dato (mismas posiciones y horas GPS,
+fichero escrito en el mismo segundo): no adelanta nada y falla a la vez. El NAP del Ministerio enlaza estos mismos
+ficheros. **Corregido**: CHANGELOG 0.65.0, modelo 05, calidad Q21 y el texto de Información («unos dos minutos»).
+
 ## 9/12/2026 (miércoles) · v0.65.0 · Letreros y buses parados
 
 **Problema (usuario)**: «3 min» con «+3 min» debajo no se sabe si son 3 o 6; y los buses se quedaban quietos 1–2 min
 y luego avanzaban de golpe. **Letreros**: el número es siempre lo que falta (con el retraso dentro) y debajo solo
-«con retraso»/«adelantado». **Mapa**: medido en producción, el GPS de Dbus ya llega con 183 s de mediana (antes 1:46)
-y el 54 % de los buses estaba clavado en el tope de 2 paradas. Repetidos 7 días con topes de 2 a 6 paradas: con 5,
+«con retraso»/«adelantado». **Mapa**: medido en producción, el 54 % de los buses estaba clavado en el tope de 2 paradas
+(la «edad» del GPS en el mapa, 183 s de mediana, se confundió al principio con un retraso de publicación mayor; ver
+la entrada siguiente). Repetidos 7 días con topes de 2 a 6 paradas: con 5,
 parado en el mapa 52 % → 13 %, saltos > 300 m 36 % → 6 %, error mediano 139 → 112 m; con 6 ya no mejora. Además, el
 navegador no dibuja el bus a más de 22 m/s.
 

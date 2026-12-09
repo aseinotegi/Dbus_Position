@@ -18,9 +18,9 @@ from datetime import timedelta
 from pathlib import Path
 
 VELOCIDAD_DEFECTO_MS = 4.0       # ~14 km/h: media urbana de bus con paradas
-# Paradas por delante del último GPS que puede adelantarse el bus dibujado en el mapa. Era 2 cuando el GPS llegaba con
-# ~1:46; el 9/12/2026 llega con ~3 min (mediana) y el bus se quedaba en el tope el 52 % del tiempo en que el real se
-# movía, para saltar después. Medido con evaluar-posicion (7 días, 2,76 millones de instantes): con 5, error mediano
+# Paradas por delante del último GPS que puede adelantarse el bus dibujado en el mapa. Con 2, el bus se quedaba en el
+# tope el 52 % del tiempo en que el real se movía, para saltar después: el GPS se publica ~1:45 después de tomarse y
+# el siguiente llega 2 min más tarde, así que cuando le toca el relevo el GPS tiene ya hasta ~3:45. Medido con evaluar-posicion (7 días, 2,76 millones de instantes): con 5, error mediano
 # 112 m (antes 139), p90 347 m (498), saltos > 300 m 6 % (36 %), parado en el mapa 13 % (52 %); 6 ya no mejora.
 MAX_PARADAS_ADELANTE = 5
 MIN_MUESTRAS_FRANJA = 3
