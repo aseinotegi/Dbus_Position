@@ -65,7 +65,6 @@
       "tests/operadores/dbus/generar_muestra.py",
       "docs/modelos/06-evaluacion-e-iteracion.md",
       "docs/modelos/experimentos/**",
-      "experimentos/registro/**",
       "experimentos/reservado/**"
     ],
     "frontend": [

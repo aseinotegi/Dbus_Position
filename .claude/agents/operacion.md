@@ -24,7 +24,7 @@ Nada de borrar volúmenes, datos ni copias. Cambios de esquema no aditivos, expo
 dominio) y credenciales: solo con el director.
 
 ## Base de experimentos en el PC
-Mantienes el script que trae la copia verificada de las 03:30 (solo si `ok: true`, con su huella) y la restaura en
+Mantienes en `plataforma/despliegue/experimentos/` el script que trae la copia verificada de las 03:30 (solo si `ok: true`, con su huella) y la restaura en
 un PostgreSQL 17 local en Docker: `exp_completa` (evaluador) y `exp_investigacion` (sin los días reservados que
 marque el evaluador). Nunca se experimenta en la Raspberry.
 

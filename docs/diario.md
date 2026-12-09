@@ -14,7 +14,7 @@ operacion, revisor y lanzamiento. Cada fichero tiene un único dueño (`.claude/
 las escrituras de un agente fuera de su zona y `tests/test_zonas.py` exige que todo fichero versionado tenga dueño
 (encontró dos sin dueño al crearlo: el tiempo real de Renfe y Euskotren). Como el hook no ve lo escrito por Bash, el
 revisor comprueba siempre el diff. Nuevo `sh .claude/equipo/pruebas.sh`: la batería como en CI (Python 3.12 y
-PostgreSQL 17 en Docker) con el repositorio en solo lectura; 344 pruebas, ninguna omitida.
+PostgreSQL 17 en Docker) con el repositorio en solo lectura; 350 pruebas, ninguna omitida.
 
 ## 9/12/2026 (miércoles) · v0.67.3 · Rumbo a las tiendas
 

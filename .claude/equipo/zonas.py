@@ -5,10 +5,12 @@ Tres usos:
                                                      (código 2) un Edit/Write de un agente fuera de su zona
   python .claude/equipo/zonas.py dueno RUTA...       dice el dueño de cada ruta
   python .claude/equipo/zonas.py comprobar AGENTE [BASE]
-                                                     lista los ficheros del diff BASE...HEAD (por defecto
-                                                     origin/main) que no son de AGENTE; código 1 si hay alguno
+                                                     lista los ficheros del diff BASE...HEAD del árbol actual
+                                                     (por defecto origin/main, renombrados por los dos lados) que
+                                                     no son de AGENTE; código 1 si hay alguno
 
-El mapa está en zonas.json. Gana el patrón más específico: el que tenga más caracteres fijos.
+El mapa está en zonas.json. Gana el patrón más específico: el que tenga más caracteres fijos. La ruta se mide desde
+el árbol que la contiene (el repositorio o el worktree del agente), no desde donde está este script.
 El hook no cubre lo que se escribe con Bash; por eso el revisor comprueba siempre el diff con `comprobar`.
 """
 
@@ -20,7 +22,6 @@ import sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-RAIZ = AQUI.parents[1]
 HERRAMIENTAS_DE_ESCRITURA = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
 
 
@@ -58,8 +59,24 @@ def puede_escribir(agente, ruta, mapa):
     return ruta in mapa.get('compartidos', []) or dueno(ruta, mapa) == agente
 
 
-def relativa(ruta, raiz=RAIZ):
-    """Ruta relativa al repositorio con «/», o None si está fuera."""
+def raiz_de(ruta):
+    """Raíz del árbol de trabajo del equipo que contiene la ruta (repositorio o worktree), o None.
+
+    Sube desde la ruta hasta la primera carpeta con `.git` (carpeta en el repositorio, fichero en un worktree).
+    Solo cuenta si ese árbol tiene el mapa de zonas: un worktree dentro de `.claude/worktrees/` es su propia raíz.
+    """
+    actual = os.path.dirname(os.path.abspath(ruta))
+    while True:
+        if os.path.exists(os.path.join(actual, '.git')):
+            return actual if os.path.isfile(os.path.join(actual, '.claude', 'equipo', 'zonas.json')) else None
+        padre = os.path.dirname(actual)
+        if padre == actual:
+            return None
+        actual = padre
+
+
+def relativa(ruta, raiz):
+    """Ruta relativa a la raíz con «/», o None si está fuera."""
     absoluta = os.path.normcase(os.path.abspath(ruta))
     base = os.path.normcase(os.path.abspath(raiz))
     if absoluta != base and not absoluta.startswith(base + os.sep):
@@ -67,7 +84,7 @@ def relativa(ruta, raiz=RAIZ):
     return os.path.relpath(os.path.abspath(ruta), os.path.abspath(raiz)).replace(os.sep, '/')
 
 
-def decidir(llamada, mapa, raiz=RAIZ):
+def decidir(llamada, mapa):
     """Motivo del bloqueo, o None si la llamada puede seguir."""
     agente = llamada.get('agent_type')
     if not agente or agente not in mapa['zonas'] or llamada.get('tool_name') not in HERRAMIENTAS_DE_ESCRITURA:
@@ -77,15 +94,23 @@ def decidir(llamada, mapa, raiz=RAIZ):
     if not ruta:
         return None
     if not os.path.isabs(ruta):
-        ruta = os.path.join(llamada.get('cwd') or raiz, ruta)
+        ruta = os.path.join(llamada.get('cwd') or os.getcwd(), ruta)
+    raiz = raiz_de(ruta)
+    if raiz is None:
+        return None  # fuera de cualquier árbol del proyecto (borradores): no es zona de nadie
     rel = relativa(ruta, raiz)
-    if rel is None or rel.startswith('.git/'):
-        return None  # fuera del repositorio (borradores): no es zona de nadie
     if puede_escribir(agente, rel, mapa):
         return None
     propietario = dueno(rel, mapa) or 'nadie (falta en .claude/equipo/zonas.json)'
     return (f'{rel} es de {propietario}, no de {agente}. No lo escribas: pide el cambio al maestro '
             f'en tu resumen para que lo encargue a su dueño.')
+
+
+def ficheros_del_diff(base, cwd=None):
+    """Ficheros tocados entre BASE y HEAD, con los renombrados como origen y destino."""
+    salida = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', f'{base}...HEAD'], cwd=cwd,
+                            capture_output=True, text=True, check=True).stdout
+    return [f for f in salida.split('\0') if f]
 
 
 def fuera_de_zona(agente, ficheros, mapa):
@@ -97,7 +122,12 @@ def _hook():
         llamada = json.load(sys.stdin)
     except ValueError:
         return 0  # sin llamada legible no se bloquea a ciegas
-    motivo = decidir(llamada, cargar())
+    try:
+        motivo = decidir(llamada, cargar())
+    except Exception as error:  # un fallo del control no puede dejar escribir a un agente sin comprobar
+        if not llamada.get('agent_type'):
+            return 0
+        motivo = f'No se pudo comprobar la zona ({error!r}); avisa al maestro.'
     if motivo:
         print(motivo, file=sys.stderr)
         return 2
@@ -117,9 +147,7 @@ def main(argv):
         if agente not in mapa['zonas']:
             print(f'Agente desconocido: {agente}', file=sys.stderr)
             return 2
-        diff = subprocess.run(['git', 'diff', '--name-only', f'{base}...HEAD'], cwd=RAIZ,
-                              capture_output=True, text=True, check=True).stdout.split()
-        malos = fuera_de_zona(agente, diff, mapa)
+        malos = fuera_de_zona(agente, ficheros_del_diff(base), mapa)
         for f in malos:
             print(f'{f}\t{dueno(f, mapa) or "SIN DUEÑO"}')
         return 1 if malos else 0

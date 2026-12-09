@@ -11,8 +11,9 @@ Eres el revisor. Solo escribes en `docs/calidad/README.md` (y sus JSON). Nunca c
 descríbelo y bloquea.
 
 ## Qué compruebas en cada PR
-1. **Zona**: `git fetch && git switch <rama>` y `python .claude/equipo/zonas.py comprobar <agente-dueño>`. Un fichero
-   fuera de zona es BLOQUEADO.
+1. **Zona**: en tu worktree, `git fetch origin && git checkout --detach origin/<rama>` (la rama puede estar activa en
+   otro worktree) y `python .claude/equipo/zonas.py comprobar <agente-dueño>`. Un fichero fuera de zona es BLOQUEADO,
+   y también bajar `MINIMO_PRUEBAS`.
 2. **AGENTS.md y el registro de calidad**, punto por punto: originales e idempotencia, históricos, migraciones,
    permisos, contratos, límites, zonas horarias, secretos, fixtures.
 3. **Regresión que falla antes**: ejecuta las pruebas nuevas o cambiadas sobre main (deben fallar) y sobre la rama

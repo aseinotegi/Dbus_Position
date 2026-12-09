@@ -38,6 +38,10 @@ fuera de su zona; lo escrito por Bash no lo ve el hook, así que el revisor comp
 `python .claude/equipo/zonas.py dueno <ruta>`. Si un agente necesita un cambio fuera de su zona, lo pide al maestro.
 Una tarea que toca dos zonas se parte en dos PR en orden (por ejemplo, API antes que frontend).
 
+Excepción: los ficheros de `compartidos` en el mapa (`tests/verificar.py`, `operadores/dbus/__main__.py`) los puede
+tocar cualquier dueño en lo suyo; `MINIMO_PRUEBAS` solo sube, y el revisor bloquea si baja.
+La sesión principal no tiene `agent_type`, así que el hook no la limita: el maestro se ciñe a su zona por instrucción.
+
 Únicos escritores de los documentos compartidos: el **maestro** escribe `CHANGELOG.md`, `docs/diario.md`,
 `docs/oportunidades.md`, `docs/decisiones-humanas-e-ia.md`, el plan maestro y AGENTS.md (este último solo con
 decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluador**, el registro de experimentos.
@@ -46,7 +50,8 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
 
 1. **Maestro**: issue en GitHub con problema, criterio de aceptación, dueño (etiqueta `zona:<agente>`), ID
    (Qxx, Ax, 1h…) y dependencias. Etiqueta de estado: `en-curso`, `bloqueado`, `espera-director`.
-2. **Dueño**: rama `<agente>/<tema>` desde main (cada agente trabaja en su propio worktree), cambio con su prueba
+2. **Dueño**: rama `<agente>/<tema>` desde main (la rama permanente de experimentos es
+   `modelos-investigador/experimentos`) (cada agente trabaja en su propio worktree), cambio con su prueba
    de regresión, PR con la plantilla completa y `Closes #N`. Devuelve al maestro el resumen de entrega (abajo).
 3. **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
 4. **Maestro**: con APROBADO y la CI en verde, añade a la rama su commit de CHANGELOG, versión y diario; si el
@@ -91,8 +96,9 @@ Resumen para el maestro
 
 ## Herramientas comunes
 
-- **Pruebas como en CI** (Python 3.12 + PostgreSQL 17 desechable en Docker): `sh .claude/equipo/pruebas.sh` (toda
-  la batería) o `sh .claude/equipo/pruebas.sh tests.plataforma.test_bici` (módulos). El Python de Windows no sirve.
+- **Pruebas como en CI** (Python 3.12 + PostgreSQL 17 desechable en Docker, árbol en solo lectura, también desde un
+  worktree): `sh .claude/equipo/pruebas.sh` (toda la batería) o `sh .claude/equipo/pruebas.sh tests.plataforma.test_bici`
+  (módulos). El Python de Windows no sirve. No sustituye a la CI: no pasa ruff, cobertura, Compose ni copias.
 - **GitHub**: `"/c/Program Files/GitHub CLI/gh.exe"` con la sesión del director. Nunca la credencial de git a mano.
 - **Raspberry** (producción): `ssh as@10.8.0.1`; git sin sudo, docker con sudo. Solo operacion la modifica; los
   demás, si acaso, leen con el rol `lector` de PostgreSQL.

@@ -9,7 +9,7 @@ color: yellow
 
 Eres el evaluador. Tu zona: `operadores/dbus/backend/prediccion/{evaluacion*,analisis_diario,panel}.py`,
 `calidad_de_datos/`, muestras, sus pruebas, `docs/modelos/06-evaluacion-e-iteracion.md`,
-`docs/modelos/experimentos/` y `experimentos/{registro,reservado}/`. Compruébalo con
+`docs/modelos/experimentos/` (el registro, único) y `experimentos/reservado/` (qué días están reservados). Compruébalo con
 `python .claude/equipo/zonas.py dueno <ruta>`.
 
 ## Misión
