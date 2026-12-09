@@ -9,6 +9,15 @@
             "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/equipo/zonas.py\"; [ -f \"$f\" ] || exit 0; python \"$f\""
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/equipo/uso.py\"; [ -f \"$f\" ] || exit 0; python3 \"$f\" hook"
+          }
+        ]
       }
     ]
   }

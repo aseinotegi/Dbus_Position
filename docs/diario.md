@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · Control de los límites de uso
+
+**Decisión (director)**: un agente que controle los límites de uso de 5 h y semanal; cuando quede poco, que pare a
+los agentes y una tarea cron espere al reinicio y continúe. **Hecho**: `.claude/equipo/uso.py` lee el uso real del
+evento `rate_limit_event` de `claude -p --output-format stream-json` (una llamada mínima con Haiku) y decide: normal,
+ahorro (5 h ≥ 75 % o semanal ≥ 85 %: solo terminar lo empezado) o pausa (≥ 90 % / ≥ 95 %). En pausa, un hook bloquea
+el Agent y una línea del crontab de `equipo` vuelve a medir 5 min después del reinicio y relanza al maestro con la
+nota de lo que quedó a medias (o reprograma si sigue sin margen). Agente `uso` (Haiku) y paso 0 de `/avanzar`.
+**Medido al crearlo (18:56)**: 5 h 49–51 % y **semanal 90–91 %**, que se reinicia el viernes 11 a las 18:00: el equipo
+pasa a ahorro desde ya. **Límites**: cada medida gasta una llamada mínima; el maestro no puede interrumpir a un
+agente a mitad de paso, solo dejar de lanzar; la reanudación arranca una sesión nueva del maestro (no continúa esta
+conversación) y no se ha probado aún un ciclo real de pausa y reanudación.
+
 ## 9/12/2026 (miércoles) · v0.67.4 · El mapa sigue aunque falle un paso (Q24.1)
 
 **Hecho**: PR #98 (backend). El hilo que refresca el mapa ya no muere por una excepción; lote y vehículo

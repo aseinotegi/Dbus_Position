@@ -5,9 +5,13 @@ argument-hint: "[foco opcional, p. ej. «predicción» o «lanzamiento»]"
 
 Actúa como el maestro (`.claude/agents/maestro.md` y CLAUDE.md). Foco indicado: $ARGUMENTS
 
+0. Uso: `python3 .claude/equipo/uso.py medir` (o el agente `uso`). **pausa** (5 h ≥ 90 % o semanal ≥ 95 %):
+   `uso.py pausar --tarea "<lo que queda a medias>"`, deja que los agentes en curso terminen su paso o páralos, y
+   cierra el turno; cron te relanza tras el reinicio. **ahorro** (5 h ≥ 75 % o semanal ≥ 85 %): solo terminar lo
+   empezado, sin trabajos nuevos. Vuelve a medir antes de cada tanda de agentes.
 1. Estado: `gh pr list`, `gh issue list --state open`, CI de main, último diario, oportunidades y el último informe
    del evaluador si existe. Termina primero lo que está a medias (PR esperando revisión, fusión o despliegue).
 2. Elige como mucho 3 trabajos nuevos por impacto/esfuerzo hacia el objetivo de CLAUDE.md, sin entrar en lo que
    necesita al director. Crea sus issues (`/tarea`) y lanza a los dueños; en paralelo solo si no comparten zona.
 3. Lleva cada PR por el ciclo: revisor → tu commit de CHANGELOG/versión/diario → CI → fusión → operacion despliega.
-4. Cierra con el resumen para el director: hecho, en curso, bloqueado, lo que necesita de él y el uso consumido.
+4. Cierra con el resumen para el director: hecho, en curso, bloqueado, lo que necesita de él y el uso (la línea de `uso.py estado`).
