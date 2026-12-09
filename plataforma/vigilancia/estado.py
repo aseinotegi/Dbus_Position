@@ -32,6 +32,11 @@ FEEDS_PUBLICADOS = os.environ.get('FEEDS_PUBLICADOS', '')
 FEED_PARADO_S = 180              # el feed no avanza: el motor que lo genera está atascado
 FEED_COBERTURA_MIN = float(os.environ.get('FEED_COBERTURA_MIN', '0.75'))
 FEED_MIN_BUSES = 10              # con menos buses en ruta (noche) la cobertura no es significativa
+# Retraso de publicación del GPS (recepción − hora GPS). Se compara con el propio operador en las 24 h anteriores, no
+# con una cifra fija: Dbus publica con ~1:45 y otros operadores con muy distinto retraso.
+RETRASO_VENTANA = timedelta(minutes=15)
+RETRASO_EXTRA_S = 45             # avisar si la mediana reciente supera la normal en más de esto…
+RETRASO_MIN_POSICIONES = 30      # …con suficientes posiciones recibidas para que la mediana signifique algo
 
 try:
     from zoneinfo import ZoneInfo
@@ -70,6 +75,31 @@ def _flujo(con, esquema, tabla, campo, ahora):
     return {'ultima_utc': ultima, 'ultima_hora': sum(serie[-1:]), 'ultimas_24h': sum(serie[-24:]), 'serie_48h': serie,
             'reciente': reciente, 'esperado_ahora': esperado, 'dias_referencia': ref['dias'],
             'dias_con_datos': ref['con_datos']}
+
+
+def _retraso_gps(con, esquema, ahora):
+    """Mediana de recepción − hora GPS de lo recibido en los últimos 15 min y en las 24 h anteriores.
+
+    Se agrupa por la hora de recepción, no por la del GPS: las posiciones recientes que aún no han llegado
+    sesgarían la mediana hacia abajo justo cuando el retraso crece."""
+    t = sql.SQL('{}.posiciones').format(sql.Identifier(esquema))
+    f = con.execute(sql.SQL('''SELECT
+            count(*) FILTER (WHERE recepcion_utc > %(a)s - %(v)s) AS n,
+            percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM recepcion_utc - gps_utc))
+                FILTER (WHERE recepcion_utc > %(a)s - %(v)s) AS actual_s,
+            count(*) FILTER (WHERE recepcion_utc <= %(a)s - %(v)s) AS n_normal,
+            percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM recepcion_utc - gps_utc))
+                FILTER (WHERE recepcion_utc <= %(a)s - %(v)s) AS normal_s
+            FROM {t} WHERE gps_utc > %(a)s - interval '25 hours' AND gps_utc <= %(a)s
+              AND recepcion_utc > %(a)s - interval '24 hours' AND recepcion_utc <= %(a)s''').format(t=t),
+        {'a': ahora, 'v': RETRASO_VENTANA}).fetchone()
+    return {'posiciones': f['n'], 'actual_s': f['actual_s'], 'normal_s': f['normal_s'],
+            'posiciones_normal': f['n_normal']}
+
+
+def minutos(segundos):
+    s = int(round(segundos))
+    return f'{s // 60}:{s % 60:02d}'
 
 
 def _consultas(con, esquema, ahora):
@@ -179,6 +209,7 @@ def revisar(con, ahora=None, carpeta_copias=COPIAS, feeds=None):
             'cola': (estado or {}).get('cola') or {},
             'alertas_vigentes': alertas_vigentes,
             'consultas_24h': _consultas(con, s, ahora),
+            'retraso_gps': _retraso_gps(con, s, ahora),
             'bytes': tamanos.get(s, 0)})
     revision = {'generado_utc': ahora, 'servicios': servicios, 'base_de_datos_bytes': total_bd,
                 'copias': leer_copias(carpeta_copias), 'disco': leer_disco(carpeta_copias),
@@ -203,6 +234,13 @@ def alertas(revision):
                 lista.append({'clave': f"sin-datos:{s['servicio']}:{tabla}", 'nivel': 'critico',
                               'servicio': s['servicio'],
                               'texto': f"{s['nombre']}: sin {tabla} {desde}; los días anteriores a esta hora sí llegaban"})
+        r = s.get('retraso_gps') or {}
+        if (r.get('actual_s') is not None and r.get('normal_s') is not None
+                and r['posiciones'] >= RETRASO_MIN_POSICIONES and r['posiciones_normal'] >= RETRASO_MIN_POSICIONES
+                and r['actual_s'] - r['normal_s'] > RETRASO_EXTRA_S):
+            lista.append({'clave': f"retraso-gps:{s['servicio']}", 'nivel': 'aviso', 'servicio': s['servicio'],
+                          'texto': f"{s['nombre']}: el GPS llega con {minutos(r['actual_s'])} de retraso "
+                                   f"(lo normal en las 24 h anteriores, {minutos(r['normal_s'])})"})
     copias = revision.get('copias') or {}
     if copias.get('disponible'):
         ultima = copias.get('ultima')
@@ -267,7 +305,10 @@ def resumen(revision):
     for s in revision['servicios']:
         partes = [f"{miles(f['ultimas_24h'])} {t}" for t, f in s['flujos'].items() if f['ultimas_24h']]
         if partes:
-            lineas.append(f"{s['nombre']}: {' · '.join(partes)} (24 h)")
+            r = s.get('retraso_gps') or {}
+            retraso = (f", GPS publicado con {minutos(r['normal_s'])} de retraso"
+                       if r.get('normal_s') is not None and r.get('posiciones_normal', 0) >= RETRASO_MIN_POSICIONES else '')
+            lineas.append(f"{s['nombre']}: {' · '.join(partes)} (24 h){retraso}")
     for s in revision['servicios']:
         n = (s.get('cola') or {}).get('cuarentena_fuente')
         if n:

@@ -52,6 +52,21 @@ class TestAlertas(unittest.TestCase):
         noche = flujo(reciente=False, esperado=False)
         self.assertEqual(estado.alertas(revision([servicio(posiciones=noche)])), [])
 
+    def test_avisa_si_el_gps_llega_mucho_mas_tarde_de_lo_normal(self):
+        # Usuario (9/12/2026): saber si Dbus empieza a publicar el GPS más tarde (lo normal, ~1:45)
+        def con_retraso(actual, n=90):
+            s = servicio()
+            s['retraso_gps'] = {'posiciones': n, 'actual_s': actual, 'normal_s': 105, 'posiciones_normal': 40000}
+            return s
+        a = estado.alertas(revision([con_retraso(170)]))
+        self.assertEqual([x['clave'] for x in a], ['retraso-gps:dbus'])
+        self.assertIn('el GPS llega con 2:50 de retraso', a[0]['texto'])
+        self.assertIn('1:45', a[0]['texto'])
+        self.assertEqual(estado.alertas(revision([con_retraso(124)])), [], 'el episodio del 9/12 a las 8 h no avisa')
+        self.assertEqual(estado.alertas(revision([con_retraso(300, n=5)])), [], 'pocas posiciones: sin aviso')
+        self.assertIn('Dbus: 100 posiciones · 100 previsiones (24 h), GPS publicado con 1:45 de retraso',
+                      estado.resumen(revision([con_retraso(110)])))
+
     def test_copias_y_disco(self):
         base = {'disponible': True, 'ficheros': []}
         self.assertEqual(estado.alertas(revision([], dict(base, ultima=None)))[0]['clave'], 'copia:ninguna')

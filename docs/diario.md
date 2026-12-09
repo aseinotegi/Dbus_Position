@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.66.0 · GPS al ritmo de Dbus y vigilado
+
+**Pedido (usuario)**: vigilar el retraso del GPS y recortar nuestra parte. Lo nuestro sumaba dos esperas: el
+recolector leía cada 20 s (media 10 s) y el mapa leía PostgreSQL cada 15 s (media 7,5 s). Ahora el recolector usa
+la hora de escritura del fichero (Last-Modified, intervalos de 115–128 s) para mirar cada 3 s solo alrededor de la
+siguiente, con unas 5 peticiones por ciclo en vez de 6; el mapa mira cada 2 s si el recolector ha guardado algo
+(`max(recepcion_utc)` de `consultas`, por índice). El vigilante avisa si la mediana de 15 min supera en más de 45 s
+la de las 24 h anteriores: el episodio de esta mañana (124 s frente a 105) no habría avisado; uno de 3 min, sí. La
+consulta cuesta ~60 ms para los 13 operadores (medido en la Raspberry).
+
 ## 9/12/2026 (miércoles) · v0.65.1 · ¿Ha empeorado el GPS de Dbus?
 
 **Pregunta (usuario)**: ¿por qué el GPS ha pasado de 1:46 a 3 min y hay otra fuente si falla? **No ha empeorado**:

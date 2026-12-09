@@ -42,6 +42,13 @@ class OrigenPostgres:
                 lotes[rec].append(self._registro(*resto))
         return sorted(lotes.items())
 
+    def ultima_recepcion(self):
+        """Recepción del último fichero de posiciones guardado por el recolector (consulta mínima, por índice)."""
+        with pg.conectar(self.dsn) as con:
+            return con.execute(f'''SELECT max(recepcion_utc) FROM {pg.ESQUEMA}.consultas
+                WHERE operador = 'dbus' AND feed = 'posiciones' AND estado = 'ok'
+                  AND recepcion_utc > now() - interval '10 minutes' ''').fetchone()[0]
+
     def retrasos(self, instante):
         """{trip_id: {'retraso_s'}} vigentes en ``instante`` (último publicado en los 15 min anteriores)."""
         with pg.conectar(self.dsn) as con:
