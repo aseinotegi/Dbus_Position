@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.1] · 9/12/2026 · Imágenes de vehículos con su tipo
+- Producción servía las imágenes de los vehículos como `application/octet-stream` (la imagen del servidor no trae la
+  tabla de tipos del sistema): ahora salen como `image/webp`, que es lo que esperan los navegadores.
+
 ## [0.67.0] · 9/12/2026 · Vehículos con su imagen y versión en Información
 - **Autobuses y trenes con su imagen** vista desde arriba: el autobús de Dbus, el tren de Renfe y el de Euskotren,
   girados hacia donde van, en lugar de los recuadros. La línea va encima en una placa de su color. Los trenes miran

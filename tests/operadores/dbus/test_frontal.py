@@ -131,6 +131,11 @@ class TestPagina(unittest.TestCase):
             self.assertEqual((datos[:4], datos[8:12]), (b'RIFF', b'WEBP'))
             self.assertLess(len(datos), 10_000, 'ligera: se dibuja decenas de veces')
         self.assertNotIn('SVG_BUS', js)
+        # Producción (python slim, sin /etc/mime.types) las servía como application/octet-stream: el tipo va fijado
+        from operadores.dbus.backend.mapa.servidor import crear_manejador
+        manejador = crear_manejador(None)
+        self.assertEqual(manejador.extensions_map['.webp'], 'image/webp')
+        self.assertEqual(manejador.guess_type(manejador.__new__(manejador), 'vehiculos/bus.webp'), 'image/webp')
         self.assertIn("<div class=\"cuerpo\" style=\"transform:rotate(${rumbo}deg)\">${imgVehiculo('dbus')}</div>", js)
         self.assertIn('${imgVehiculo(t.grupo)}', js)
         self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;', js)
