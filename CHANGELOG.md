@@ -4,12 +4,18 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.65.1] · 9/12/2026 · El GPS de Dbus no ha empeorado
+- Información vuelve a decir que el GPS de Dbus llega con unos **dos** minutos de retraso. En la 0.65.0 se dijo tres:
+  se había confundido la edad del GPS en el mapa con el retraso de publicación, que sigue en ~1:45 (medido del 27/11
+  al 9/12). Corregidas también las notas de la 0.65.0, el modelo de posición y la tabla de calidad.
+
 ## [0.65.0] · 9/12/2026 · Letreros más claros y buses que no se paran
 - **Letreros**: se acaba el «3 min» con «+3 min» debajo (¿3 o 6?). El tiempo que se ve es siempre lo que falta, con
   el retraso ya incluido; debajo, sin números, «con retraso» o «adelantado» (al tocarlo: «Va 3 min tarde respecto a
   su horario; el tiempo que falta ya lo tiene en cuenta»). Información lo explica en los tres idiomas.
-- **Buses en el mapa**: ya no se quedan quietos 1–2 min para avanzar de golpe al llegar el GPS. El GPS de Dbus llega
-  ahora con ~3 min y la estimación no podía pasar de la 2.ª parada por delante; ahora llega hasta la 5.ª. Medido
+- **Buses en el mapa**: ya no se quedan quietos 1–2 min para avanzar de golpe al llegar el GPS. Justo antes del GPS
+  siguiente, el último tiene ya hasta ~3:45 (se publica ~1:45 después de tomarse y llega uno cada 2 min) y la
+  estimación no podía pasar de la 2.ª parada por delante; ahora llega hasta la 5.ª. Medido
   con 7 días de histórico (18.638 viajes): tiempo parado en el mapa con el bus real en marcha, 52 % → 13 %; saltos
   de más de 300 m al llegar el GPS, 36 % → 6 %; error mediano, 139 → 112 m.
 - En pantalla el bus no se dibuja a más de 22 m/s (~80 km/h): una corrección de 300 m se reparte en ~14 s.
