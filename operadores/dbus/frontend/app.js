@@ -96,6 +96,18 @@ mapa.on('zoomend', () => document.getElementById('mapa').classList.remove('zoom'
 const ajustarEtiquetas = () => document.getElementById('mapa').classList.toggle('lejos', mapa.getZoom() < 15);
 mapa.on('zoomend', ajustarEtiquetas);
 ajustarEtiquetas();
+// Largo dibujado de los vehículos (px) según el zoom. A escala real un autobús de 12 m mide ~7 px a zoom 16 (1,7 m
+// por píxel): se agranda lo justo para reconocerlo, sin que parezca tan largo como un tren. Usuario (9/12/2026): con
+// 54 px fijos el autobús medía unos 94 m en el barrio.
+const LARGO_VEHICULO = { bus: [[0, 18], [15, 22], [16, 26], [17, 32], [18, 40]], tren: [[0, 30], [15, 36], [16, 44], [17, 54], [18, 66]] };
+const largoVehiculo = (tipo, z) => LARGO_VEHICULO[tipo].filter(([desde]) => z >= desde).pop()[1];
+function ajustarVehiculos() {
+  const z = mapa.getZoom(), caja = document.getElementById('mapa');
+  caja.style.setProperty('--largo-bus', `${largoVehiculo('bus', z)}px`);
+  caja.style.setProperty('--largo-tren', `${largoVehiculo('tren', z)}px`);
+}
+mapa.on('zoomend', ajustarVehiculos);
+ajustarVehiculos();
 // Los números de Cerca solo en la pestaña Cerca (al volver a Mapa se quedaban): ver abrirVista
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
