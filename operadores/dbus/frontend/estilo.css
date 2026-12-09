@@ -609,6 +609,19 @@ small.dbus { color: #7a8591; }
 .vl-horas span { text-align: center; padding: 6px 0; border-radius: 8px; background: var(--fondo); font-weight: 650; font-size: .88rem; }
 .vl-horas .pasada { color: #aab1ba; background: none; }
 .vl-horas .siguiente { background: var(--primario); color: #fff; }
+/* Horarios de otro día: días como pastillas (desplazables), parada de origen y aviso de servicio reducido */
+.vl-dias { position: relative; display: flex; gap: 6px; margin: 12px 0 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.vl-dia { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 64px; min-height: 44px;
+  padding: 4px 10px; border: 1px solid var(--linea-sep); border-radius: 12px; background: #fff; font: inherit; font-weight: 650; font-size: .85rem; cursor: pointer; }
+.vl-dia small { font-size: .68rem; font-weight: 600; color: #9a5800; }
+.vl-dia.sin_servicio { color: var(--suave); } .vl-dia.sin_servicio small { color: var(--suave); }
+.vl-dia[aria-selected="true"] { background: var(--primario); border-color: var(--primario); color: #fff; }
+.vl-dia[aria-selected="true"] small { color: #ffe2a8; }
+.vl-dia:focus-visible, .vl-desde select:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.vl-desde { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; font-size: .88rem; color: var(--suave); }
+.vl-desde select { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--linea-sep); border-radius: 10px;
+  background: #fff; font: inherit; font-weight: 650; color: var(--tinta); }
+.vl-aviso-dia { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #fff6e0; border: 1px solid #f0d08a; color: #7a4a00; font-size: .88rem; font-weight: 600; }
 
 
 @media (min-width: 900px) {

@@ -116,6 +116,11 @@ const EU = {
   'Quitar de favoritas la {l}': '{l} gogokoetatik kendu', 'Sentido': 'Noranzkoa', 'Hacia {d}': '{d} aldera',
   'Ver en el mapa': 'Mapan ikusi', 'Ver recorrido completo en el mapa': 'Ibilbide osoa mapan ikusi', 'Horarios de hoy': 'Gaurko ordutegiak',
   'Viendo en el mapa {lista}. Abrir tus líneas': 'Mapan: {lista}. Zure lineak ireki',
+  // Horarios de otro día
+  'Horarios': 'Ordutegiak', 'Hoy': 'Gaur', 'Mañana': 'Bihar', 'Día': 'Eguna', 'Desde': 'Hemendik',
+  'reducido': 'murriztua', 'sin servicio': 'zerbitzurik gabe', 'Sin servicio este día.': 'Egun honetan ez dago zerbitzurik.',
+  'Servicio reducido: {n} salidas (un día normal, {m}).': 'Zerbitzu murriztua: {n} irteera (egun arrunt batean, {m}).',
+  'Preparando el horario de ese día…': 'Egun horretako ordutegia prestatzen…', 'No se pudo cargar el horario.': 'Ezin izan da ordutegia kargatu.',
 };
 
 const EN = {
@@ -210,6 +215,11 @@ const EN = {
   'Quitar de favoritas la {l}': 'Remove {l} from favourites', 'Sentido': 'Direction', 'Hacia {d}': 'To {d}',
   'Ver en el mapa': 'Show on the map', 'Ver recorrido completo en el mapa': 'Show full route on the map', 'Horarios de hoy': 'Today’s timetable',
   'Viendo en el mapa {lista}. Abrir tus líneas': 'Showing {lista} on the map. Open your lines',
+  // Horarios de otro día
+  'Horarios': 'Timetables', 'Hoy': 'Today', 'Mañana': 'Tomorrow', 'Día': 'Day', 'Desde': 'From',
+  'reducido': 'reduced', 'sin servicio': 'no service', 'Sin servicio este día.': 'No service on this day.',
+  'Servicio reducido: {n} salidas (un día normal, {m}).': 'Reduced service: {n} departures (a normal day has {m}).',
+  'Preparando el horario de ese día…': 'Preparing the timetable for that day…', 'No se pudo cargar el horario.': 'Could not load the timetable.',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

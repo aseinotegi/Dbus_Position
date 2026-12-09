@@ -28,6 +28,7 @@ from ..red_multimodal import paradas as paradas_mod
 from ..red_multimodal.red import hora as hhmm
 from ..tiempo_real.previsto import LOCAL
 from . import bici as bici_mod
+from . import horarios as horarios_mod
 from . import lineas as lineas_mod
 from . import vias as vias_mod
 from .raptor import etiquetas
@@ -218,6 +219,24 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         if d is None:
             raise HTTPException(404, 'Línea desconocida')
         return dict(d, operador_nombre=operador_texto(operador), color=color_linea(d['color']))
+
+    @app.get('/api/v1/horario')
+    def horario(operador: str = Query(..., max_length=60, pattern=r'^[\w.\-]+$'),
+                linea: str = Query(..., max_length=40, pattern=r'^[\w.\- ]+$'),
+                fecha: date | None = Query(None)):
+        """Horario programado de una línea un día (de hoy a 6 días vista): horas en cada parada de cada sentido, y
+        salidas de cada día con su estado (normal, reducido o sin servicio)."""
+        hoy = date.today()
+        fecha = fecha or hoy
+        if not hoy <= fecha < hoy + timedelta(days=horarios_mod.DIAS):
+            raise HTTPException(422, f'La fecha va de hoy a {horarios_mod.DIAS - 1} días vista')
+        try:
+            d = servicio.horario(operador, linea, fecha)
+        except LookupError:
+            raise HTTPException(503, 'El horario de ese día aún se está preparando', headers={'Retry-After': '60'})
+        if d is None:
+            raise HTTPException(404, 'Línea desconocida')
+        return dict(d, operador_nombre=operador_texto(operador))
 
     @app.get('/api/v1/favoritas')
     def favoritas(l: list[str] = Query(...),
