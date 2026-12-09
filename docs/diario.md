@@ -4,6 +4,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.67.5 · Análisis diario tolerante (Q24.3)
+
+**Hecho**: PR #99 (modelos-evaluador). Lectura que salta líneas rotas, escritura atómica bajo cerrojo de carpeta,
+propietario y modo conservados, comparación con la fecha real. 13 pruebas; la de partida falló con main (run
+48364093159). **Proceso**: dos bloqueos del revisor (comparación «frente a ayer» engañosa y un cerrojo que una pasada
+manual como root habría dejado inservible). **Pendiente** (Q24): `/analitica` lee el JSONL en UTF-8 estricto,
+`panel.leer_serie` no tolera líneas rotas y la pasada manual documentada corre como root.
+
+## 9/12/2026 (miércoles) · v0.67.4 · El mapa sigue aunque falle un paso (Q24.1)
+
+**Hecho**: PR #98 (backend). El hilo que refresca el mapa ya no muere por una excepción; lote y vehículo
+venenosos aislados, registro acotado y `/salud` en 503 tras tres fallos seguidos. Diez pruebas nuevas que fallan
+con main (run 48365457430); mínimo de pruebas 350 → 360.
+
+**Proceso**: el revisor lo bloqueó dos veces (CI en rojo, `/salud` que no se degradaba, lotes venenosos que
+congelaban igual, registro sin límite y, después, una descripción que ya no era fiel). Todo corregido antes de
+fusionar. **Siguiente**: alerta del vigilante (operacion); #99 aprobado y #100 en corrección.
+
 ## 9/12/2026 (miércoles) · Diagnóstico de calidad del código (Q24)
 
 **Hecho**: el revisor midió el código de main (`36978cf`) sin tocarlo; informe en

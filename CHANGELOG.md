@@ -4,6 +4,21 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.5] · 9/12/2026 · El análisis diario no se para por una línea dañada
+- Si el fichero de métricas diarias acababa con una línea cortada (por un apagón, por ejemplo), el análisis nocturno
+  fallaba cada día y el panel de calidad y el resumen dejaban de actualizarse sin avisar. Ahora salta la línea
+  dañada (sin borrarla) y lo anota; cada fila nueva se escribe de golpe, sin poder quedar a medias, y dos pasadas a
+  la vez ya no pierden filas.
+- El resumen solo dice «frente a ayer» cuando compara de verdad con ayer; si no, da la fecha.
+
+## [0.67.4] · 9/12/2026 · El mapa no se congela si falla un paso
+- Antes, un error inesperado al procesar las posiciones o al calcular la llegada paraba el refresco del mapa: los
+  autobuses se quedaban quietos sin ningún aviso hasta reiniciar el servicio. Ahora el error se registra y el mapa
+  sigue en la siguiente vuelta; un lote de datos que falla tres veces se salta (solo en memoria, la base no se toca)
+  y un autobús con datos raros ya no deja sin calcular a los demás.
+- El estado del mapa (`/salud`) pasa a «no sano» tras tres vueltas fallidas seguidas y cuenta los fallos, para que
+  se vea desde fuera. Falta la alerta del vigilante (Q24).
+
 ## [0.67.3] · 9/12/2026 · Vehículos sin logotipos de los operadores
 - Las imágenes del autobús y de los trenes ya no llevan los logotipos de Dbus, Renfe ni Euskotren: son marcas ajenas
   y las tiendas de aplicaciones rechazan apps que las usan sin permiso. Mismo tamaño y aspecto.
