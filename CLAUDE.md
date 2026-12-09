@@ -1,0 +1,112 @@
+@AGENTS.md
+
+# Equipo de desarrollo de gipuzkoa mugituz
+
+**Objetivo del director (Ander, 9/12/2026)**: la mejor app de transporte de Gipuzkoa, claramente por encima de la
+competencia ([competencia](docs/competencia.md)). Por orden: la **predicción de posición y llegada de los
+autobuses**, lo mejor posible con los datos que hay; horarios; **Cerca** con buses, trenes y bicis; todo el
+transporte de Gipuzkoa. Prioridad 1 de calendario: [lanzamiento en las tiendas](docs/oportunidades.md).
+
+El director fija objetivos y prueba la app en la calle; **el equipo se autogestiona**: decide tareas, abre ramas,
+fusiona, versiona y despliega dentro de los límites de abajo, y argumenta cada cambio en el PR, el CHANGELOG y el
+diario. Las reglas de calidad son las de AGENTS.md (importado arriba) y [calidad](docs/calidad/README.md); aquí no se
+repiten.
+
+## Roles
+
+| Agente | Qué hace | Modelo |
+| --- | --- | --- |
+| **maestro** | Sesión principal (o `claude --agent maestro`). Decide y ordena el trabajo, lo encarga, vigila dependencias y uso, fusiona, y crea o retira agentes. No escribe código de producto | opus |
+| **backend** | Datos y API: ingesta, persistencia, red, planificador, API, servidor del mapa | sonnet |
+| **modelos-investigador** | Experimenta sin parar para mejorar posición y llegada; lleva a producción lo que el evaluador aprueba | opus |
+| **modelos-evaluador** | Dueño de la medición: datos reservados, registro de experimentos, veredicto y vigilancia diaria | opus |
+| **frontend** | La app: mapa, Cerca, horarios, i18n ES/EU/EN, accesibilidad, Capacitor, modo repetición | sonnet |
+| **operacion** | Despliegue, vigilancia, copias, seguridad, CI, Raspberry, Cloudflare, base de experimentos | opus |
+| **revisor** | Revisa cada PR: APROBADO o BLOQUEADO. Mantiene el registro de calidad | opus |
+| **lanzamiento** | Temporal: fichas de las tiendas, privacidad, formularios, normas de Apple y Google | sonnet |
+
+Definiciones en `.claude/agents/`. El maestro crea un agente cuando un problema necesita dedicación propia y lo
+retira si no aporta (sin PR fusionado ni hallazgo útil en dos semanas, o su trabajo cabe en otro). Cada alta o baja
+va en un PR con su motivo y queda en el diario.
+
+## Zonas: un dueño por fichero
+
+El mapa está en [.claude/equipo/zonas.json](.claude/equipo/zonas.json) (gana el patrón más específico) y
+`tests/test_zonas.py` exige que todo fichero versionado tenga dueño. Un hook bloquea los Edit/Write de un agente
+fuera de su zona; lo escrito por Bash no lo ve el hook, así que el revisor comprueba siempre el diff:
+`python .claude/equipo/zonas.py comprobar <agente>`. Para saber de quién es algo:
+`python .claude/equipo/zonas.py dueno <ruta>`. Si un agente necesita un cambio fuera de su zona, lo pide al maestro.
+Una tarea que toca dos zonas se parte en dos PR en orden (por ejemplo, API antes que frontend).
+
+Excepción: los ficheros de `compartidos` en el mapa (`tests/verificar.py`, `operadores/dbus/__main__.py`) los puede
+tocar cualquier dueño en lo suyo; `MINIMO_PRUEBAS` solo sube, y el revisor bloquea si baja.
+La sesión principal no tiene `agent_type`, así que el hook no la limita: el maestro se ciñe a su zona por instrucción.
+
+Únicos escritores de los documentos compartidos: el **maestro** escribe `CHANGELOG.md`, `docs/diario.md`,
+`docs/oportunidades.md`, `docs/decisiones-humanas-e-ia.md`, el plan maestro y AGENTS.md (este último solo con
+decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluador**, el registro de experimentos.
+
+## Ciclo de una tarea
+
+1. **Maestro**: issue en GitHub con problema, criterio de aceptación, dueño (etiqueta `zona:<agente>`), ID
+   (Qxx, Ax, 1h…) y dependencias. Etiqueta de estado: `en-curso`, `bloqueado`, `espera-director`.
+2. **Dueño**: rama `<agente>/<tema>` desde main (la rama permanente de experimentos es
+   `modelos-investigador/experimentos`), cambio con su prueba de regresión, PR con la plantilla completa y
+   `Closes #N`. Devuelve al maestro el resumen de entrega (abajo).
+   **Cada agente trabaja en su propio worktree, nunca en el árbol principal** (es del director y puede tener
+   cambios sin guardar): `git fetch origin && git worktree add .claude/worktrees/<agente>-<tema> -b <rama> origin/main`
+   (o `--detach origin/<rama>` para una rama que ya existe), todo el trabajo dentro de esa carpeta, y al terminar
+   y hacer push, `git worktree remove .claude/worktrees/<agente>-<tema>`. El aislamiento automático de Claude Code
+   (`isolation: worktree`) no se usa: en Windows rechaza sus propios worktrees al comparar `c:` con `C:`.
+3. **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
+4. **Maestro**: con APROBADO y la CI en verde, añade a la rama su commit de CHANGELOG, versión y diario; si el
+   cambio cierra o abre un Qxx, el revisor añade el suyo en `docs/calidad/README.md`. Espera la CI y fusiona
+   (`gh pr merge N --merge --delete-branch`).
+5. **Operacion**: despliega la versión con copia verificada e imagen de reversión, la verifica y etiqueta
+   (`vX.Y.Z`). El maestro anota la prueba del despliegue en el diario del siguiente PR.
+
+Cambios de modelo: además, **veredicto del evaluador** con cifras y vídeo de repetición antes del paso 3.
+
+**Versiones**: cada PR que cambia lo que se despliega sube versión (0.x: minor para funciones, patch para
+arreglos) con una entrada en CHANGELOG que explica qué cambia y por qué para quien usa la app. Los cambios internos
+(proceso, documentación, experimentos) no suben versión: van al diario.
+
+## Autonomía: qué decide el equipo y qué el director
+
+El equipo decide, sin preguntar, todo lo reversible: qué tarea va primero, cómo se implementa, qué se fusiona y
+qué se despliega, qué agentes hay. Las decisiones de producto que tome el maestro se anotan en
+`docs/decisiones-humanas-e-ia.md` como **«decisión del equipo (IA)»**, separadas de las del director: ese documento
+es la base de la memoria de los Premios Open Data Euskadi y debe distinguirlo con honestidad.
+
+Se para y pregunta al director (issue `espera-director` y aviso en el resumen) antes de:
+- gastar dinero, crear cuentas o enviar algo a revisión de las tiendas;
+- abrir o cambiar la exposición pública (Cloudflare, dominio, Access), rotar credenciales o tocar su red doméstica;
+- comunicarse con terceros (Dbus, Diputación, operadores, prensa) o publicar textos legales;
+- cualquier operación que borre o reescriba datos del histórico, o una migración que no sea aditiva;
+- las tareas marcadas «Pendiente (responsable)» en oportunidades, y cambiar estas reglas o AGENTS.md.
+
+Si algo falla en producción, operacion revierte primero a la imagen anterior y después avisa.
+
+## Entrega de cada agente al maestro
+
+```
+Resumen para el maestro
+- Tarea / issue: #N (ID)
+- Rama y PR: <rama> · #M (o «sin PR»: motivo)
+- Qué cambia y por qué: 2–3 líneas, en lenguaje de usuario
+- Pruebas: qué se ejecutó y resultado (la de regresión, ¿fallaba antes?)
+- Cifras: antes → después (si aplica)
+- Pendiente / necesito de otra zona: …
+```
+
+## Herramientas comunes
+
+- **Pruebas como en CI** (Python 3.12 + PostgreSQL 17 desechable en Docker, árbol en solo lectura, también desde un
+  worktree): `sh .claude/equipo/pruebas.sh` (toda la batería) o `sh .claude/equipo/pruebas.sh tests.plataforma.test_bici`
+  (módulos). El Python de Windows no sirve. No sustituye a la CI: no pasa ruff, cobertura, Compose ni copias.
+- **GitHub**: `"/c/Program Files/GitHub CLI/gh.exe"` con la sesión del director. Nunca la credencial de git a mano.
+- **Raspberry** (producción): `ssh as@10.8.0.1`; git sin sudo, docker con sudo. Solo operacion la modifica; los
+  demás, si acaso, leen con el rol `lector` de PostgreSQL.
+- **Uso**: cada agente trabaja lo justo para su tarea; el maestro vigila el consumo y lo reporta en `/estado`.
+
+Comandos: `/avanzar` (el maestro elige y lanza el siguiente trabajo), `/tarea`, `/revisar`, `/estado`, `/desplegar`.

@@ -1,0 +1,106 @@
+{
+  "_leeme": "Dueño único de cada ruta. Gana el patrón más específico (más largo) que encaje. Lo usan el hook de zonas y el revisor (python .claude/equipo/zonas.py). Solo lo modifica el maestro.",
+  "compartidos": [
+    "tests/verificar.py",
+    "operadores/dbus/__main__.py"
+  ],
+  "zonas": {
+    "maestro": [
+      "CLAUDE.md",
+      "AGENTS.md",
+      ".claude/**",
+      "tests/test_zonas.py",
+      "README.md",
+      "CHANGELOG.md",
+      ".gitignore",
+      "docs/diario.md",
+      "docs/oportunidades.md",
+      "docs/decisiones-humanas-e-ia.md",
+      "docs/plan-maestro.md",
+      "docs/plan-maestro.html",
+      "docs/hoja-de-ruta.md",
+      "docs/competencia.md",
+      "docs/encargo-y-glosario.md",
+      "docs/captura-original-LEEME.md",
+      "docs/equipo/**"
+    ],
+    "backend": [
+      "plataforma/__init__.py",
+      "plataforma/__main__.py",
+      "plataforma/ingesta/**",
+      "plataforma/persistencia/**",
+      "plataforma/red_de_transporte/**",
+      "plataforma/red_multimodal/**",
+      "plataforma/planificador/**",
+      "plataforma/tiempo_real/**",
+      "plataforma/api/**",
+      "plataforma/comun/**",
+      "operadores/__init__.py",
+      "operadores/*/__init__.py",
+      "operadores/*/README.md",
+      "operadores/*/backend/**",
+      "operadores/dbus/backend/mapa/**",
+      "tests/__init__.py",
+      "tests/plataforma/**",
+      "docs/arquitectura.md",
+      "docs/diagnostico-datos.md"
+    ],
+    "modelos-investigador": [
+      "operadores/dbus/backend/prediccion/**",
+      "operadores/dbus/backend/seguimiento_flota/**",
+      "operadores/dbus/backend/historico/**",
+      "operadores/dbus/backend/tiempo_real.py",
+      "tests/operadores/**",
+      "docs/modelos/**",
+      "experimentos/**"
+    ],
+    "modelos-evaluador": [
+      "operadores/dbus/backend/prediccion/evaluacion*.py",
+      "operadores/dbus/backend/prediccion/analisis_diario.py",
+      "operadores/dbus/backend/prediccion/panel.py",
+      "operadores/dbus/backend/calidad_de_datos/**",
+      "operadores/dbus/muestras/**",
+      "tests/operadores/dbus/test_evaluacion*.py",
+      "tests/operadores/dbus/test_panel.py",
+      "tests/operadores/dbus/generar_muestra.py",
+      "docs/modelos/06-evaluacion-e-iteracion.md",
+      "docs/modelos/experimentos/**",
+      "experimentos/reservado/**"
+    ],
+    "frontend": [
+      "operadores/*/frontend/**",
+      "tests/operadores/dbus/test_frontal.py",
+      "docs/modelos/09-dibujo-del-movimiento.md",
+      "app/**"
+    ],
+    "operacion": [
+      "plataforma/despliegue/**",
+      "plataforma/vigilancia/**",
+      "operadores/*/despliegue/**",
+      "docker-compose.yml",
+      "Dockerfile",
+      ".dockerignore",
+      ".env.example",
+      ".gitattributes",
+      "requirements.txt",
+      "requirements-dev.txt",
+      ".github/**",
+      "tests/compose.py",
+      "tests/cobertura.py",
+      "tests/copias_externas.sh",
+      "tests/plataforma/test_vigilancia.py",
+      "tests/plataforma/test_limites.py",
+      "docs/despliegue-raspberry.md",
+      "docs/calidad/operacion.md",
+      "LICENSE"
+    ],
+    "revisor": [
+      "docs/calidad/README.md",
+      "docs/calidad/*.json"
+    ],
+    "lanzamiento": [
+      "docs/lanzamiento/**",
+      "operadores/dbus/frontend/legal/**"
+    ]
+  }
+}

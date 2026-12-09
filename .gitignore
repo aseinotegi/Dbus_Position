@@ -23,3 +23,8 @@ Thumbs.db
 
 # Capturas de la app oficial (marca de terceros): solo en local
 docs/referencias/
+
+# Equipo de agentes: configuración personal, worktrees y notas locales
+.claude/settings.local.json
+.claude/worktrees/
+docs/.obsidian/
