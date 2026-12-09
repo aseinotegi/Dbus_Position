@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.67.6 · Carga resistente de la app (Q24.2)
+
+**Hecho**: PR #100 (frontend). Recorridos aparte del resto de la carga, aviso y reintento, `r.ok` en todos los
+`fetch` de `app.js` y `planifica.js`. Primera prueba que **ejecuta** `app.js` (Node con dobles de Leaflet y DOM).
+**Proceso**: un bloqueo del revisor (capas duplicadas al reintentar, comprobación estática incompleta y reencuadre
+no deseado), reproducido y verificado en Chromium. **Pendiente**: declarar Node en la CI y en `pruebas.sh`
+(operacion), `pointer-events: none` en el aviso (frontend) y revisión humana del euskera (B6). Con esto quedan
+hechas las tres primeras acciones de Q24.
+
 ## 9/12/2026 (miércoles) · v0.67.5 · Análisis diario tolerante (Q24.3)
 
 **Hecho**: PR #99 (modelos-evaluador). Lectura que salta líneas rotas, escritura atómica bajo cerrojo de carpeta,
