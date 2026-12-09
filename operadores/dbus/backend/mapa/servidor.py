@@ -1253,6 +1253,9 @@ def crear_manejador(motor, limites=None):
     pagina = None
 
     class Manejador(SimpleHTTPRequestHandler):
+        # La imagen de producción (python slim) no trae /etc/mime.types: sin esto, .webp sale como octet-stream
+        extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.webp': 'image/webp'}
+
         def __init__(self, *a, **k):
             super().__init__(*a, directory=str(web), **k)
 
