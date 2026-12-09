@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.67.3 · Rumbo a las tiendas
+
+**Decisión (usuario)**: la app tiene que estar en App Store y Google Play; pasa a ser la prioridad 1. Publicación a
+la vez en las dos tiendas, con cuenta personal, avisos push en la primera versión (Apple rechaza apps que solo
+envuelven una web) y sin logotipos de operadores. Se elige Capacitor sobre la web actual frente a reescribir en
+Flutter (2–3 semanas frente a 2–3 meses y un solo código). Sin VPS para lanzar. El uso sin conexión completo queda
+para después. Plan ordenado en [oportunidades](oportunidades.md#lanzamiento-en-app-store-y-google-play--prioridad-1-9122026).
+Hecho hoy: logotipos de Dbus («d·bus» y la rana), Renfe (dos) y Euskotren (dos emblemas) tapados con el color del
+panel en los originales y vueltas a generar las imágenes (33, 17 y 19 × 150 px, < 2 KB).
+
 ## 9/12/2026 (miércoles) · v0.67.0 · Vehículos con imagen y versión visible
 
 Imágenes del usuario (autobús de Dbus, tren de Renfe y de Euskotren vistos desde arriba, PNG de 724×2172 con fondo

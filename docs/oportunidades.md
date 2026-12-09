@@ -4,6 +4,42 @@ Revisión continua de lo que falta, falla o podría marcar la diferencia, ordena
 (**motor de predicción de buses**, no otra app planificadora; ver [plan-maestro.md](plan-maestro.md)).
 **Impacto**: cuánto acerca al objetivo. **Esfuerzo**: orientativo. Última revisión: 2/12/2026 (v0.24.0).
 
+## Lanzamiento en App Store y Google Play · prioridad 1 (9/12/2026)
+
+**Decisión del responsable (9/12/2026)**: la app tiene que estar en el móvil; es lo primero. Se publica **a la vez**
+en las dos tiendas (aprobada en ambas y lanzada el mismo día con la publicación gestionada de Google y la manual de
+Apple), con **cuenta personal** de desarrollador, **avisos push en la primera versión** (C4) y **sin logotipos de
+operadores** en las imágenes. Tecnología: la web actual empaquetada con Capacitor (no Flutter), con la interfaz
+dentro de la app y funciones nativas. Sin VPS para lanzar: la Raspberry detrás de Cloudflare; un VPS pequeño solo si
+llegan usuarios de verdad. Costes: Apple 99 €/año y Google 25 $ una vez.
+
+Camino crítico: la **prueba cerrada de Google** (12 personas durante 14 días con cuenta personal nueva) y la revisión
+de Apple, que rechaza apps que solo envuelven una web (norma 4.2) o que no funcionan sin ubicación (5.1.1).
+
+| # | Qué | Estado |
+| --- | --- | --- |
+| A1 | Cuentas de desarrollador personales (Apple y Google) y verificación de identidad | Pendiente (responsable) |
+| A2 | 12 personas para la prueba cerrada de Google | Pendiente (responsable) |
+| A3 | Quitar los logotipos de Dbus, Renfe y Euskotren de las imágenes de los vehículos (marcas ajenas, norma 5.2 de Apple) | ✅ v0.67.3 |
+| A4 | Seguridad S01–S03 (HTTPS y HSTS, cabeceras, coste y caché de la API) | Pendiente |
+| A5 | Abrir `transporte.andersein.com` con límite en Cloudflare y `/analitica` protegido (nº 9) | Pendiente |
+| A6 | Copias fuera de la Raspberry (nº 12) | Pendiente |
+| A7 | Política de privacidad pública y formularios de datos de las dos tiendas | Pendiente |
+| A8 | Licencia de dBizi confirmada con su titular | Pendiente (responsable) |
+| A9 | Cerca sin ubicación (1q) | Pendiente |
+| B1 | Capacitor: interfaz dentro de la app, icono, pantalla de inicio, zonas seguras del iPhone | Pendiente |
+| B2 | Ubicación nativa, pantalla «sin conexión» con lo último visto, enlaces a Google Maps y dBizi, origen de la app en la API | Pendiente |
+| B3 | Avisos «llega tu bus» (C4), tras simular el margen con el histórico | Pendiente |
+| B4 | Compilación de Android e iOS en GitHub Actions | Pendiente |
+| B5 | Fichas en castellano, euskera e inglés con capturas | Pendiente |
+| B6 | Revisión humana del euskera | Pendiente (responsable) |
+| C-a | Hora imposible según la posición (1h) | Recomendado antes |
+| C-b | Accesibilidad (Q10) | Recomendado antes |
+| C-c | Recorrido de la línea desde la tarjeta de la parada (1d) | Recomendado antes |
+| C-d | Medición publicada y página de estado (C7, C6) | Recomendado antes |
+
+El uso sin conexión completo (C8) queda para después del lanzamiento: la primera versión guarda lo último visto.
+
 ## Competencia (8/12/2026)
 
 Salen del estudio de [competencia.md](competencia.md) (Euskadi Go, Rutalo, Bide+). Objetivo: quedar por encima en lo
@@ -14,14 +50,14 @@ que todos tienen y mantener lo que nadie más tiene (previsión propia de Dbus, 
 | C1 | ✅ v0.61.0 (Euskotren sí es directo; etiqueta en cada salida) **Comprobar el directo de Euskotren** con nuestro histórico (Bide+ dice que repite el horario; Euskadi Go y Rutalo, que es directo) y corregir Información si hace falta. Después, **etiqueta en cada salida**: «En directo» / «Con retraso +3» / «Programado» | No afirmar tiempo real que no lo es; la etiqueta explícita es más clara que el gris | Alto | Bajo |
 | C2 | ✅ v0.62.0 (Dbus por RSS y Renfe por GTFS-RT; el resto no publica) **Avisos de incidencias** de los operadores (GTFS-RT ServiceAlerts y avisos publicados) en líneas, paradas y Cerca | Los tres competidores lo tienen | Alto | Medio |
 | C3 | ✅ v0.63.0 **Inglés** y **texto grande** | Turistas en Donostia; gente mayor en el autobús (Euskadi Go: seis idiomas y texto grande) | Alto | Bajo |
-| C4 | ⏸ **Aparcado (8/12/2026)** hasta publicar en App Store y Google Play (C11): decisión del responsable, los avisos solo tienen sentido con la app en las tiendas. Prototipo del flujo hecho (campana por salida; aviso «con tiempo de ir andando» = minutos a pie + margen; aviso activo en el mapa; notificación). Antes de implementar: simular con el histórico qué margen hace que el aviso llegue a tiempo el 95 % de las veces. **Aviso «llega tu bus»** | Rutalo y Bide+ lo tienen; con nuestra previsión, el aviso es más fiable | Alto | Medio |
+| C4 | ➡ **En la primera versión de la app (9/12/2026, B3 del lanzamiento)**; antes, aparcado (8/12/2026) hasta publicar en las tiendas. **Aparcado (8/12/2026)** hasta publicar en App Store y Google Play (C11): decisión del responsable, los avisos solo tienen sentido con la app en las tiendas. Prototipo del flujo hecho (campana por salida; aviso «con tiempo de ir andando» = minutos a pie + margen; aviso activo en el mapa; notificación). Antes de implementar: simular con el histórico qué margen hace que el aviso llegue a tiempo el 95 % de las veces. **Aviso «llega tu bus»** | Rutalo y Bide+ lo tienen; con nuestra previsión, el aviso es más fiable | Alto | Medio |
 | C5 | ✅ v0.64.0 (sin aviso push: lo de servicio reducido se ve en la ficha) **Horarios de otro día** por línea y parada, y aviso de servicio reducido | Euskadi Go y Bide+ | Medio | Bajo |
 | C6 | **Página de estado pública** por red: qué publica cada operador, qué hacemos y límites; buses en directo ahora | Transparencia (Bide+); sale casi gratis del vigilante | Medio | Bajo |
 | C7 | **Publicar nuestra medición** (frente a Dbus y al horario) en Información y una página de método | Bide+ lo hace con DOI; nuestras cifras en Dbus son mejores que la previsión oficial | Medio | Bajo |
 | C8 | **Sin conexión**: paradas y horarios en el móvil; cercanas calculadas en el teléfono (la ubicación no sale) | Rutalo y Bide+; argumento de privacidad | Medio | Alto |
 | C9 | **Páginas por municipio** para buscadores (Donostia, Zarautz, Irun…) y página de prensa | Así llega la gente desde Google (Rutalo) | Medio | Bajo |
 | C10 | **Planos oficiales** y accesos/ascensores de estaciones (Topo, Renfe) si hay datos abiertos | Euskadi Go | Bajo | Medio |
-| C11 | **Publicar en App Store y Google Play** (envoltorio de la web, cuentas de desarrollador, revisión de Apple y Google, política de privacidad) | Requisito para los avisos (C4) y para que la gente la encuentre e instale | Alto | Alto |
+| C11 | ➡ **Prioridad 1, ver «Lanzamiento en App Store y Google Play».** **Publicar en App Store y Google Play** (envoltorio de la web, cuentas de desarrollador, revisión de Apple y Google, política de privacidad) | Requisito para los avisos (C4) y para que la gente la encuentre e instale | Alto | Alto |
 
 ## Prioridad ahora
 
