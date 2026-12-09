@@ -21,6 +21,7 @@ import json
 import math
 import threading
 import time
+import traceback
 import webbrowser
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
@@ -50,6 +51,9 @@ MAX_DIST_TRAZADO_M = 120      # más lejos del recorrido no se confía en el rum
 RADIO_CERCANAS_M = 500
 VELOCIDAD_PIE_M_MIN = 75
 MAX_ESTIMACION_S = 600        # más allá no se dibuja posición estimada
+MAX_INTENTOS_LOTE = 3          # un lote que falla al aplicarse se salta (en memoria) tras tantos intentos
+MAX_FALLOS_SALUD = 3           # con tantos fallos de ronda seguidos, /salud responde 503
+RESUMEN_FALLOS = 60            # durante una racha de fallos iguales, una línea de resumen cada tantos
 MIRAR_LOTE_S = 2              # con --origen postgres, cada cuánto se mira si el recolector ha guardado un lote nuevo
 RETENER_TRAS_S = 240         # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
 FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
@@ -183,6 +187,12 @@ class Motor:
         self.ritmos = {}                      # vehículo -> {'viaje', 'factor'}: tráfico actual de ese bus
         self.evaluaciones = deque(maxlen=2000)
         self.ultima_ronda_ok = None
+        self.intentos_lote = {}               # recepción del lote -> intentos fallidos al aplicarlo
+        self.lotes_descartados = 0
+        self.fallos_vehiculo = 0
+        self.ultimo_fallo_vehiculo_tipo = None
+        self.fallos_bucle = self.fallos_bucle_seguidos = 0   # rondas que lanzaron una excepción inesperada
+        self.ultimo_fallo_bucle = self.ultimo_fallo_bucle_tipo = None
         self.geojson = gtfs.geojson_lineas(self.lineas) if gtfs.disponible else {'type': 'FeatureCollection', 'features': []}
         self.catalogo = catalogo_lineas(gtfs, self.lineas)
         self.origen = self.sim = None
@@ -285,16 +295,36 @@ class Motor:
             for recepcion, regs in lotes:
                 regs = [r for r in regs if r['linea'] in self.lineas]
                 self._recordar_fechas(regs)
-                self._aplicar(est, regs, recepcion, None)
-            if lotes:
-                self.ultimo_lote = lotes[-1][0]
+                try:
+                    self._aplicar(est, regs, recepcion, None)
+                except Exception as exc:   # noqa: BLE001 - se cuenta, se registra y se reintenta o se salta
+                    if not self._fallo_de_lote(est, recepcion, exc):
+                        raise
+                else:
+                    self.intentos_lote.pop(recepcion, None)
+                self.ultimo_lote = recepcion      # avanza lote a lote: lo ya aplicado no se rehace
             est.errores_consecutivos = 0
-            self.ultima_ronda_ok = ahora
             self.fusion.olvidar(ahora, OLVIDAR_S)
             self.reloj = ahora
             self.reloj_marca = time.monotonic()
             self.ronda += 1
             self._evaluar_y_predecir()
+            self.ultima_ronda_ok = ahora          # solo tras completar la ronda entera
+
+    def _fallo_de_lote(self, est, recepcion, exc):
+        """Un lote que no se deja aplicar se reintenta MAX_INTENTOS_LOTE veces; después se salta solo en memoria
+        (la base no se toca: el lote sigue guardado). Devuelve True si se salta."""
+        est.errores_consecutivos += 1
+        est.ultimo_error = type(exc).__name__
+        n = self.intentos_lote[recepcion] = self.intentos_lote.get(recepcion, 0) + 1
+        if n < MAX_INTENTOS_LOTE:
+            return False
+        del self.intentos_lote[recepcion]
+        self.lotes_descartados += 1
+        print(f'{datetime.now():%H:%M:%S}  Lote {iso(recepcion)} descartado en memoria tras {n} intentos '
+              f'({type(exc).__name__}); sigue guardado en la base', flush=True)
+        traceback.print_exception(exc)
+        return True
 
     def _paso_simulacion(self):
         reloj = self.reloj_actual()
@@ -748,41 +778,55 @@ class Motor:
         evaluaciones, predicciones = [], []
         ahora = iso(self.reloj)
         for vid, v in self.fusion.vehiculos.items():
-            base = self.bases.get(vid)
-            if base and base['gps'] == v['gps']:
-                continue
-            info = self.gtfs.viaje(v['viaje_id']) if self.gtfs.disponible else None
-            rec, metros, _r, _o = self.situar(v)
-            if not (info and rec and metros is not None):
-                self.bases[vid] = {'gps': v['gps'], 'viaje': v['viaje_id'], 'metros': None}
-                continue
-            shape = info['shape']
-            factor = self.factor(vid, v['viaje_id'])
-            if base and base['viaje'] == v['viaje_id'] and base['metros'] is not None:
-                dt = (v['gps'] - base['gps']).total_seconds()
-                if 0 < dt <= 900:
-                    t_base = base['gps'].astimezone()
-                    est, fuente = self.predictor.avanzar(shape, rec, base['metros'], t_base, dt, factor)
-                    real = metros - base['metros']
-                    metodo_ev = fuente if abs(factor - 1) < 0.01 else f'{fuente} ×{factor:.2f}'
-                    evaluaciones.append((vid, iso(v['gps']), v['viaje_id'], v['linea'], dt, round(metros - est, 1),
-                                         round(real, 1), round(est - base['metros'], 1), metodo_ev))
-                    self.evaluaciones.append((abs(metros - est), abs(real), dt, fuente))
-                    factor = self._actualizar_ritmo(vid, v['viaje_id'], shape, rec, base['metros'], metros, t_base, dt)
-            self.bases[vid] = {'gps': v['gps'], 'viaje': v['viaje_id'], 'metros': metros}
-            gps_local = v['gps'].astimezone()
-            retraso = (self.retrasos.get(v['viaje_id']) or {}).get('retraso_s')
-            for sid, d in [x for x in rec.paradas if x[1] > metros + 5][:PARADAS_PREDICCION]:
-                eta_s, metodo = self.eta_bus(v, info, rec, metros, d, factor)
-                prog = self.hora_programada(v['viaje_id'], sid, gps_local)
-                dbus = prog + timedelta(seconds=retraso) if prog is not None and retraso is not None else None
-                predicciones.append((ahora, vid, v['viaje_id'], v['linea'], sid, iso(v['gps']), round(d - metros, 1),
-                                     iso(v['gps'] + timedelta(seconds=eta_s)), iso(dbus) or None,
-                                     iso(prog) or None, metodo))
+            try:
+                base = self.bases.get(vid)
+                if base and base['gps'] == v['gps']:
+                    continue
+                info = self.gtfs.viaje(v['viaje_id']) if self.gtfs.disponible else None
+                rec, metros, _r, _o = self.situar(v)
+                if not (info and rec and metros is not None):
+                    self.bases[vid] = {'gps': v['gps'], 'viaje': v['viaje_id'], 'metros': None}
+                    continue
+                shape = info['shape']
+                factor = self.factor(vid, v['viaje_id'])
+                if base and base['viaje'] == v['viaje_id'] and base['metros'] is not None:
+                    dt = (v['gps'] - base['gps']).total_seconds()
+                    if 0 < dt <= 900:
+                        t_base = base['gps'].astimezone()
+                        est, fuente = self.predictor.avanzar(shape, rec, base['metros'], t_base, dt, factor)
+                        real = metros - base['metros']
+                        metodo_ev = fuente if abs(factor - 1) < 0.01 else f'{fuente} ×{factor:.2f}'
+                        evaluaciones.append((vid, iso(v['gps']), v['viaje_id'], v['linea'], dt, round(metros - est, 1),
+                                             round(real, 1), round(est - base['metros'], 1), metodo_ev))
+                        self.evaluaciones.append((abs(metros - est), abs(real), dt, fuente))
+                        factor = self._actualizar_ritmo(vid, v['viaje_id'], shape, rec, base['metros'], metros, t_base, dt)
+                self.bases[vid] = {'gps': v['gps'], 'viaje': v['viaje_id'], 'metros': metros}
+                gps_local = v['gps'].astimezone()
+                retraso = (self.retrasos.get(v['viaje_id']) or {}).get('retraso_s')
+                for sid, d in [x for x in rec.paradas if x[1] > metros + 5][:PARADAS_PREDICCION]:
+                    eta_s, metodo = self.eta_bus(v, info, rec, metros, d, factor)
+                    prog = self.hora_programada(v['viaje_id'], sid, gps_local)
+                    dbus = prog + timedelta(seconds=retraso) if prog is not None and retraso is not None else None
+                    predicciones.append((ahora, vid, v['viaje_id'], v['linea'], sid, iso(v['gps']), round(d - metros, 1),
+                                         iso(v['gps'] + timedelta(seconds=eta_s)), iso(dbus) or None,
+                                         iso(prog) or None, metodo))
+            except Exception as exc:   # noqa: BLE001 - un vehículo roto no deja sin evaluar a los demás
+                self._fallo_de_vehiculo(vid, exc)
         for vid in [k for k in self.bases if k not in self.fusion.vehiculos]:
             del self.bases[vid]
             self.ritmos.pop(vid, None)
         return evaluaciones, predicciones
+
+    def _fallo_de_vehiculo(self, vid, exc):
+        tipo = type(exc).__name__
+        self.fallos_vehiculo += 1
+        if tipo != self.ultimo_fallo_vehiculo_tipo:      # traza completa solo al cambiar de error
+            self.ultimo_fallo_vehiculo_tipo = tipo
+            print(f'{datetime.now():%H:%M:%S}  Evaluación del vehículo {vid} fallida ({tipo})', flush=True)
+            traceback.print_exception(exc)
+        elif self.fallos_vehiculo % RESUMEN_FALLOS == 0:
+            print(f'{datetime.now():%H:%M:%S}  Evaluación de vehículos: {self.fallos_vehiculo} fallos ({tipo})',
+                  flush=True)
 
     # ------------------------------------------------------------------ tráfico actual y cabecera
     def factor(self, vid, viaje):
@@ -902,12 +946,37 @@ class Motor:
                 print(f'Mantenimiento: {type(exc).__name__}: {exc}', flush=True)
 
     def _aplicar(self, est, regs, recepcion, last_modified):
+        resultado = self.fusion.aplicar(est.nombre, regs, recepcion)   # si falla, no se da la fuente por buena
         est.correctas += 1
         est.errores_consecutivos = 0
         est.ultima_ok = recepcion
         est.last_modified = last_modified
         est.por_linea = {l: sum(1 for r in regs if r['linea'] == l) for l in self.lineas}
-        est.ultimo_resultado = self.fusion.aplicar(est.nombre, regs, recepcion)
+        est.ultimo_resultado = resultado
+
+    def _ronda_protegida(self, paso):
+        """Ejecuta una ronda sin que un fallo inesperado mate el hilo: se registra con traza, se cuenta
+        (visible en /salud, sin detalles internos) y el siguiente ciclo corre igual."""
+        try:
+            paso()
+        except Exception as exc:   # noqa: BLE001 - el hilo no debe morir; el fallo queda registrado y contado
+            tipo = type(exc).__name__
+            with self.lock:
+                nuevo = self.fallos_bucle_seguidos == 0 or tipo != self.ultimo_fallo_bucle_tipo
+                self.fallos_bucle += 1
+                self.fallos_bucle_seguidos += 1
+                seguidos = self.fallos_bucle_seguidos
+                self.ultimo_fallo_bucle = ahora_utc()
+                self.ultimo_fallo_bucle_tipo = tipo
+            hora = f'{datetime.now():%H:%M:%S}'
+            if nuevo:     # traza completa al empezar la racha o al cambiar de error; después, una línea
+                print(f'{hora}  Ronda fallida ({tipo}); se reintenta en el siguiente ciclo', flush=True)
+                traceback.print_exc()
+            elif seguidos % RESUMEN_FALLOS == 0:
+                print(f'{hora}  Ronda fallida: {seguidos} fallos seguidos ({tipo})', flush=True)
+        else:
+            with self.lock:
+                self.fallos_bucle_seguidos = 0
 
     def bucle(self):
         if self.sim:
@@ -922,7 +991,7 @@ class Motor:
                 if (ultimo_paso is None or time.monotonic() - ultimo_paso >= self.args.intervalo
                         or self._hay_lote_nuevo()):
                     ultimo_paso = time.monotonic()
-                    self._paso_postgres()
+                    self._ronda_protegida(self._paso_postgres)
                 self.parar.wait(MIRAR_LOTE_S)
             return
         if self.modo == 'vivo':
@@ -1421,10 +1490,18 @@ def crear_manejador(motor, limites=None):
                 r = motor.recorrido((parse_qs(url.query).get('shape') or [''])[0])
                 return self._json(r if r else {'error': 'recorrido desconocido'}, 200 if r else 404)
             if url.path == '/salud':
-                ok = motor.modo != 'vivo' or (motor.ultima_ronda_ok and
-                                              (ahora_utc() - motor.ultima_ronda_ok).total_seconds() < 300)
+                seguidos = getattr(motor, 'fallos_bucle_seguidos', 0)
+                ok = (motor.modo != 'vivo' or (motor.ultima_ronda_ok and
+                                               (ahora_utc() - motor.ultima_ronda_ok).total_seconds() < 300)) \
+                    and seguidos < MAX_FALLOS_SALUD
                 return self._json({'ok': bool(ok), 'ultima_ronda_ok_utc': iso(motor.ultima_ronda_ok),
-                                   'ronda': motor.ronda}, 200 if ok else 503)
+                                   'ronda': motor.ronda, 'fallos_bucle': getattr(motor, 'fallos_bucle', 0),
+                                   'fallos_bucle_seguidos': seguidos,
+                                   'ultimo_fallo_bucle_utc': iso(getattr(motor, 'ultimo_fallo_bucle', None)),
+                                   'ultimo_fallo_bucle_tipo': getattr(motor, 'ultimo_fallo_bucle_tipo', None),
+                                   'lotes_descartados': getattr(motor, 'lotes_descartados', 0),
+                                   'fallos_vehiculo': getattr(motor, 'fallos_vehiculo', 0)},
+                                  200 if ok else 503)
             if url.path == '/api/historico':
                 with motor.lock:
                     pred = motor.estado_prediccion()

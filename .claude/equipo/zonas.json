@@ -96,7 +96,8 @@
     ],
     "revisor": [
       "docs/calidad/README.md",
-      "docs/calidad/*.json"
+      "docs/calidad/*.json",
+      "docs/calidad/diagnostico*.md"
     ],
     "lanzamiento": [
       "docs/lanzamiento/**",

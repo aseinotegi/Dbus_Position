@@ -4,6 +4,33 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.67.4 · El mapa sigue aunque falle un paso (Q24.1)
+
+**Hecho**: PR #98 (backend). El hilo que refresca el mapa ya no muere por una excepción; lote y vehículo
+venenosos aislados, registro acotado y `/salud` en 503 tras tres fallos seguidos. Diez pruebas nuevas que fallan
+con main (run 48365457430); mínimo de pruebas 350 → 360.
+
+**Proceso**: el revisor lo bloqueó dos veces (CI en rojo, `/salud` que no se degradaba, lotes venenosos que
+congelaban igual, registro sin límite y, después, una descripción que ya no era fiel). Todo corregido antes de
+fusionar. **Siguiente**: alerta del vigilante (operacion); #99 aprobado y #100 en corrección.
+
+## 9/12/2026 (miércoles) · Diagnóstico de calidad del código (Q24)
+
+**Hecho**: el revisor midió el código de main (`36978cf`) sin tocarlo; informe en
+[calidad/diagnostico-codigo.md](calidad/diagnostico-codigo.md), con el comando de cada cifra. ruff no encuentra
+fallos reales; 100 funciones con complejidad > 10; 29 de 88 módulos sin prueba directa; `app.js` (2.369 líneas) sin
+ninguna prueba que lo ejecute. Los riesgos para quien usa la app están en el manejo de errores: el mapa puede
+quedarse congelado sin avisar, la app puede abrir medio vacía tras un fallo puntual y el análisis diario puede
+pararse sin alerta.
+
+**Decisión del equipo**: atacar primero esos tres, en paralelo porque son de zonas distintas: #94 (backend),
+#95 (frontend) y #96 (modelos-evaluador). Q24 se cierra con los tres fusionados y su prueba que falla antes. Las
+acciones 4–10 quedan en el informe. Queda sin decidir si se retiran el histórico SQLite y el modo `--origen
+moveuskadi`, que no se usan en producción.
+
+**Nota**: este PR solo trae documentación (no sube versión). Lo escribió el revisor, así que no lleva revisión
+independiente; la salvaguarda es la CI.
+
 ## 9/12/2026 (miércoles) · Equipo de agentes
 
 **Decisión (usuario)**: el desarrollo pasa a un equipo de agentes que se autogestiona, con él como director: fija el
