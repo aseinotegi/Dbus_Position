@@ -8,6 +8,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -101,6 +102,43 @@ class TestMetricasDiarias(unittest.TestCase):
         self.metricas.chmod(0o640)
         ad.anadir_metrica(self.metricas, {'fecha': '2026-12-10'})
         self.assertEqual(self.metricas.stat().st_mode & 0o777, 0o640)
+
+    def test_un_lock_ajeno_sin_permiso_de_escritura_no_impide_escribir(self):
+        # una pasada manual como root dejó un cerrojo que el servicio (uid 1000) no puede abrir para escribir
+        cerrojo = self.metricas.with_name(self.metricas.name + '.lock')
+        cerrojo.write_text('', encoding='utf-8')
+        cerrojo.chmod(0o444)
+        self.addCleanup(cerrojo.chmod, 0o644)
+        ad.anadir_metrica(self.metricas, {'fecha': '2026-12-10'})
+        self.assertEqual(ad.leer_metricas(self.metricas), [{'fecha': '2026-12-10'}])
+
+    def test_conserva_el_propietario_del_original(self):
+        self.metricas.write_text(json.dumps(AYER) + '\n', encoding='utf-8')
+        estado = self.metricas.stat()
+        with mock.patch.object(ad.os, 'fchown', wraps=os.fchown) as fchown:
+            ad.anadir_metrica(self.metricas, {'fecha': '2026-12-10'})
+        fchown.assert_called_once_with(mock.ANY, estado.st_uid, estado.st_gid)
+        self.assertEqual((self.metricas.stat().st_uid, self.metricas.stat().st_gid), (estado.st_uid, estado.st_gid))
+
+    def test_sin_permiso_para_cambiar_propietario_escribe_igual(self):
+        self.metricas.write_text(json.dumps(AYER) + '\n', encoding='utf-8')
+        with mock.patch.object(ad.os, 'fchown', side_effect=PermissionError('no root')):
+            ad.anadir_metrica(self.metricas, {'fecha': '2026-12-10'})
+        self.assertEqual(len(ad.leer_metricas(self.metricas)), 2)
+
+    def test_limpia_temporales_huerfanos_viejos_y_respeta_los_recientes(self):
+        viejo = self.carpeta / 'metricas_diarias.jsonl.abc123.tmp'
+        reciente = self.carpeta / 'metricas_diarias.jsonl.def456.tmp'
+        ajeno = self.carpeta / 'otro.jsonl.abc123.tmp'
+        for f in (viejo, reciente, ajeno):
+            f.write_text('a medias', encoding='utf-8')
+        hace_dos_horas = time.time() - 7200
+        for f in (viejo, ajeno):
+            os.utime(f, (hace_dos_horas, hace_dos_horas))
+        ad.anadir_metrica(self.metricas, {'fecha': '2026-12-10'})
+        self.assertFalse(viejo.exists())
+        self.assertTrue(reciente.exists(), 'puede ser de otra pasada en curso')
+        self.assertTrue(ajeno.exists())
 
     def test_dos_ejecuciones_a_la_vez_no_pierden_filas(self):
         def escribir(quien):

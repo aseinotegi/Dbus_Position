@@ -118,22 +118,45 @@ def leer_metricas(ruta):
     return filas
 
 
+TEMPORAL_HUERFANO_S = 3600                   # un .tmp más viejo que esto es de una pasada que murió
+
+
 def anadir_metrica(ruta, fila):
     """Añade ``fila`` a ``metricas_diarias.jsonl`` sin dejar nunca una línea a medias: copia el contenido
     actual byte a byte (también una línea rota: no se borra historia) a un temporal único (``mkstemp``), añade la
-    fila, fsync y rename atómico, todo bajo un cerrojo (``.lock``) para que dos ejecuciones a la vez no pierdan una
-    fila. Si el fichero no acababa en salto de línea, la fila nueva empieza en su propia línea."""
+    fila, fsync y rename atómico. El temporal recibe el modo y, si el proceso puede, el propietario del original:
+    una pasada manual como root no deja el fichero fuera del alcance del servicio (uid 1000). Si el fichero no
+    acababa en salto de línea, la fila nueva empieza en su propia línea.
+
+    Todo va bajo un cerrojo ``flock`` sobre la propia carpeta (solo lectura, sin fichero extra que pueda quedar
+    con otro propietario), para que el servicio y un ``--ahora`` manual a la vez no pierdan una fila."""
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    # Cerrojo: si el servicio y un ``--ahora`` manual escriben a la vez, ninguno pisa la fila del otro
-    with open(ruta.with_name(ruta.name + '.lock'), 'a') as cerrojo:
-        if fcntl:
-            fcntl.flock(cerrojo, fcntl.LOCK_EX)
+    if not fcntl:                            # Windows (desarrollo): sin cerrojo
         _anadir_metrica(ruta, fila)
+        return
+    cerrojo = os.open(ruta.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(cerrojo, fcntl.LOCK_EX)
+        _anadir_metrica(ruta, fila)
+    finally:
+        os.close(cerrojo)                    # suelta el flock
+
+
+def _limpiar_temporales(ruta):
+    limite = time.time() - TEMPORAL_HUERFANO_S
+    for viejo in ruta.parent.glob(ruta.name + '.*.tmp'):
+        try:
+            if viejo.stat().st_mtime < limite:
+                viejo.unlink()
+        except OSError:
+            pass
 
 
 def _anadir_metrica(ruta, fila):
-    original = ruta.read_bytes() if ruta.exists() else b''
+    _limpiar_temporales(ruta)
+    estado = ruta.stat() if ruta.exists() else None
+    original = ruta.read_bytes() if estado else b''
     if original and not original.endswith(b'\n'):
         original += b'\n'
     descriptor, temporal = tempfile.mkstemp(dir=ruta.parent, prefix=ruta.name + '.', suffix='.tmp')
@@ -141,8 +164,13 @@ def _anadir_metrica(ruta, fila):
         with os.fdopen(descriptor, 'wb') as f:
             f.write(original + (json.dumps(fila, ensure_ascii=False) + '\n').encode('utf-8'))
             f.flush()
+            os.fchmod(f.fileno(), estado.st_mode & 0o777 if estado else 0o644)   # mkstemp crea 0600
+            if estado and hasattr(os, 'fchown'):
+                try:
+                    os.fchown(f.fileno(), estado.st_uid, estado.st_gid)
+                except PermissionError:      # sin root no se puede regalar: queda del proceso, que sí lo lee
+                    pass
             os.fsync(f.fileno())
-        os.chmod(temporal, ruta.stat().st_mode & 0o777 if ruta.exists() else 0o644)   # mkstemp crea 0600
         os.replace(temporal, ruta)
     except BaseException:
         Path(temporal).unlink(missing_ok=True)
