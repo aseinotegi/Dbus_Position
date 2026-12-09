@@ -941,7 +941,7 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 @media (min-width: 900px) { .menu-operadores { top: 8px; right: 20px; } }
 
 /* aviso breve (⌖ sin ubicación, último transporte): abajo, sobre el mapa, y se va solo */
-.aviso-breve { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 1060; max-width: min(92vw, 420px);
+.aviso-breve { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 1200; max-width: min(92vw, 420px);
   padding: 10px 14px; border-radius: 12px; background: rgba(17, 20, 24, .88); color: #fff; font-size: .88rem; font-weight: 600;
   text-align: center; box-shadow: var(--sombra-fuerte); }
 @media (min-width: 900px) { .aviso-breve { bottom: 32px; } }

@@ -420,10 +420,23 @@ const llamadas = [], temporizadores = [], avisos = [];
 const aviso = new Proxy({}, { set(o, k, v) { if (k === 'textContent') avisos.push(v); o[k] = v; return true; }, get: (o, k) => (k in o ? o[k] : stub) });
 const respuesta = (ok, status, cuerpo) => ({ ok, status, json: async () => cuerpo });
 let lineasOk = false;
+const activas = new Set(), manejadores = {};
+let encuadres = 0;
+const capa = (datos) => { const suya = (datos?.features || []).some((f) => f?.properties?.destino);   // solo las de /api/lineas
+  const c = { addTo() { if (suya) activas.add(c); return c; }, remove() { activas.delete(c); return c; } }; return new Proxy(c, { get: (o, k) => (k in o ? o[k] : stub) }); };
+const mapaFalso = new Proxy({}, { get: (o, k) => (k === 'fitBounds' ? () => { encuadres++; } : k === 'setView' || k === 'on' ? () => mapaFalso
+  : k === 'getContainer' ? () => ({ addEventListener: (ev, fn) => { manejadores[ev] = fn; } }) : stub) });
+const L = new Proxy({}, { get: (o, k) => (k === 'geoJSON' ? capa : k === 'map' ? () => mapaFalso : stub) });
+const mala = { features: [
+  { properties: { linea: 'A', tipo: 'recorrido', destino: 'x', principal: true }, geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1]] } },
+  { properties: { linea: 'B', tipo: 'parada', stop_id: '1', nombre: 'p' }, geometry: null }] };
+const buena = { features: [
+  { properties: { linea: 'A', tipo: 'recorrido', destino: 'x', principal: true }, geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1]] } },
+  { properties: { linea: 'B', tipo: 'recorrido', destino: 'y', principal: true }, geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1]] } }] };
 const ctx = {
   console: { warn() {}, log() {}, error() {} }, URL, URLSearchParams, JSON, Promise, Math, Date, Number, String, Array, Object, Set, Map, Symbol,
   Error, isFinite, parseInt, parseFloat, encodeURIComponent, decodeURIComponent, Intl, RegExp, Infinity, NaN, WeakMap, Boolean, Proxy, Reflect,
-  location: { search: '', origin: 'http://x', href: 'http://x/', hash: '', pathname: '/', toString: () => 'http://x/' },
+  location: { search: modo.includes('parcial') ? '?lineas=A,B' : '', origin: 'http://x', href: 'http://x/', hash: '', pathname: '/', toString: () => 'http://x/' },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   navigator: { languages: [modo.endsWith('eu') ? 'eu' : 'es'], language: 'es' },
   document: { querySelector: (s) => (s === '#aviso-breve' ? aviso : stub), querySelectorAll: () => [],
@@ -435,7 +448,8 @@ const ctx = {
   fetch: async (url) => {
     llamadas.push(url);
     if (url === '/api/lineas') {
-      if (lineasOk) return respuesta(true, 200, { features: [] });
+      if (lineasOk) return respuesta(true, 200, modo.includes('parcial') ? buena : { features: [] });
+      if (modo.includes('parcial')) return respuesta(true, 200, mala);
       if (modo.startsWith('red')) throw new TypeError('Failed to fetch');
       return respuesta(false, modo.startsWith('429') ? 429 : 503, {});
     }
@@ -445,7 +459,7 @@ const ctx = {
     if (url === '/api/rutas') return respuesta(true, 200, []);
     return respuesta(true, 200, {});
   },
-  L: stub,
+  L,
 };
 ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
 for (const n of ['history', 'matchMedia', 'requestAnimationFrame', 'ResizeObserver', 'Image', 'Capacitor', 'screen', 'visualViewport',
@@ -458,11 +472,13 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   for (const f of ['i18n.js', 'app.js']) vm.runInContext(fs.readFileSync(`${dir}/${f}`, 'utf8'), ctx, { filename: f });
   await esperar();
   const arranque = { llamadas: [...llamadas], avisos: [...avisos], intervalos: temporizadores.filter((t) => t.intervalo).map((t) => t.ms) };
+  const activasAntes = activas.size, encuadresAntes = encuadres;
+  if (modo.includes('tocado')) manejadores.wheel();      // la persona mueve el mapa antes del reintento
   lineasOk = true;                                    // el servidor se recupera y salta el reintento
   const reintento = temporizadores.find((t) => !t.intervalo && t.ms >= 5000 && t.ms <= 120000);
   if (reintento) reintento.fn();
   await esperar();
-  console.log(JSON.stringify({ arranque, reintentado: !!reintento, final: llamadas }));
+  console.log(JSON.stringify({ arranque, reintentado: !!reintento, final: llamadas, activasAntes, activas: activas.size, encuadres: encuadres - encuadresAntes }));
 })().catch((e) => console.log(JSON.stringify({ error: String(e && e.stack || e) })));
 """
 
@@ -506,13 +522,32 @@ class TestCargaResistente(unittest.TestCase):
     def test_lineas_sin_red_no_corta_la_carga(self):
         self.comprobar('red', 'No se pudieron cargar los recorridos. Reintentando…')
 
+    def test_un_fallo_a_mitad_no_deja_ni_duplica_lineas_en_el_mapa(self):
+        # Revisión de #100: /api/lineas da 200 pero un elemento no se puede procesar; las capas ya creadas se
+        # quedaban en el mapa y cada reintento añadía otras (1 → 2 → 3 líneas)
+        s = self.ejecutar('parcial')
+        self.assertEqual(s['activasAntes'], 0)
+        self.assertEqual(s['activas'], 2)
+        self.assertEqual(s['arranque']['avisos'], ['No se pudieron cargar los recorridos. Reintentando…'])
+
+    def test_un_reintento_que_acierta_reencuadra_solo_si_nadie_ha_movido_el_mapa(self):
+        self.assertEqual(self.ejecutar('503')['encuadres'], 1)
+        self.assertEqual(self.ejecutar('503tocado')['encuadres'], 0)
+
     def test_el_aviso_sale_en_euskera(self):
         self.comprobar('503eu', 'Ezin izan dira ibilbideak kargatu. Berriro saiatzen…')
 
     def test_los_fetch_comprueban_r_ok(self):
-        # Una respuesta 4xx/5xx con JSON de error no es un dato: ningún fetch encadena .json() sin mirar r.ok
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
-        self.assertEqual(re.findall(r"await \(await fetch\(`?'?/api/[^)]*\)\)\.json\(\)", js), [])
+        # Una respuesta 4xx/5xx con JSON de error no es un dato: tras cada fetch de app.js y planifica.js, antes del
+        # siguiente, se mira `.ok`. Es una comprobación textual (no prueba que la rama de error esté bien tratada: eso
+        # lo hacen las pruebas de arriba para los recorridos), pero no se le escapa ninguna forma de encadenar .json().
+        for nombre in ('app.js', 'planifica.js'):
+            js = (FRONTAL / nombre).read_text(encoding='utf-8')
+            inicios = [m.start() for m in re.finditer(r'\bfetch\(', js)]
+            self.assertTrue(inicios, nombre)
+            for k, a in enumerate(inicios):
+                b = inicios[k + 1] if k + 1 < len(inicios) else len(js)
+                self.assertRegex(js[a:min(b, a + 600)], r'\.ok\b', f'{nombre}:{js[:a].count(chr(10)) + 1}: fetch sin mirar r.ok')
 
 
 if __name__ == '__main__':

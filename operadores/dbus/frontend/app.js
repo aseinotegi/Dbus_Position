@@ -60,7 +60,9 @@ const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.p
   const fondo = params.get('fondo') || 'color';   // elegido el 2/12/2026
   if (fondo === 'osm' || !L.maplibreGL) return fondoOsm();
   try {
-    const estilo = await (await fetch(ESTILOS[fondo] || ESTILOS.color)).json();
+    const re = await fetch(ESTILOS[fondo] || ESTILOS.color);
+    if (!re.ok) throw new Error(`HTTP ${re.status}`);
+    const estilo = await re.json();
     estilo.layers = estilo.layers.filter((c) => !String(c['source-layer'] || '').startsWith('poi'));
     await usarFondoPropio(estilo);
     L.maplibreGL({ style: estilo, attribution: CREDITO }).addTo(mapa);
@@ -268,9 +270,11 @@ function ajustarVista() {
 // Los recorridos de Dbus son una parte de la carga, no la puerta de las demás: si /api/lineas falla (red, 429, 503) se
 // avisa, se reintenta con espera creciente y el resto (paradas de otros operadores, trenes, enlace ?parada=,
 // bienvenida) sigue su curso.
+mapa.on('dragstart', () => { estado.mapaTocado = true; });
+for (const ev of ['wheel', 'touchstart', 'dblclick']) mapa.getContainer().addEventListener(ev, () => { estado.mapaTocado = true; }, { passive: true });
 const ESPERA_TRAZADOS_MS = [5000, 15000, 45000, 120000];
 async function cargarTrazados(intento = 0) {
-  const ok = await pintarTrazados();
+  const ok = await pintarTrazados(intento === 0);
   if (!ok) {
     avisoBreve(t('No se pudieron cargar los recorridos. Reintentando…'));
     setTimeout(() => cargarTrazados(intento + 1), ESPERA_TRAZADOS_MS[Math.min(intento, ESPERA_TRAZADOS_MS.length - 1)]);
@@ -278,19 +282,21 @@ async function cargarTrazados(intento = 0) {
   if (intento === 0) await cargarTodasLasParadas();
 }
 
-async function pintarTrazados() {
+// Las capas se construyen aparte y solo pasan al mapa y a `estado` cuando todo ha ido bien: un fallo a mitad (datos
+// raros) no deja líneas a medias, y el reintento no las duplica.
+async function pintarTrazados(primera) {
   try {
     const r = await fetch('/api/lineas');
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const gj = await r.json();
-    const porLinea = {};
+    const porLinea = {}, capas = {}, paradas = {};
     for (const f of gj.features) (porLinea[f.properties.linea] ||= []).push(f);
     for (const [linea, feats] of Object.entries(porLinea)) {
       const c = color(linea);
-      estado.paradasLinea[linea] = feats.filter((f) => f.properties.tipo === 'parada').map((f) => ({
+      paradas[linea] = feats.filter((f) => f.properties.tipo === 'parada').map((f) => ({
         id: f.properties.stop_id, nombre: f.properties.nombre,
         lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }));
-      estado.capasLinea[linea] = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+      capas[linea] = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
         filter: (f) => f.properties.tipo !== 'parada',
         style: (f) => ({ color: c, weight: f.properties.principal ? 5 : 2, opacity: f.properties.principal ? 0.45 : 0.3,
           dashArray: f.properties.principal ? null : '4 6' }),
@@ -299,11 +305,17 @@ async function pintarTrazados() {
           layer.bindTooltip(`L${esc(p.linea)} → ${esc(p.destino)}${p.principal ? '' : ' (variante)'}`, { sticky: true });
         },
       });
-      if (rutaVisible(linea)) estado.capasLinea[linea].addTo(mapa);
+    }
+    Object.values(estado.capasLinea).forEach((c) => c.remove());
+    Object.assign(estado.paradasLinea, paradas);
+    for (const [linea, c] of Object.entries(capas)) {
+      estado.capasLinea[linea] = c;
+      if (rutaVisible(linea)) c.addTo(mapa);
     }
     pintarParadas();
-    // Con ubicación o con un enlace a una parada (?parada=), se respeta ese encuadre
-    if (!estado.yo && !params.get('parada') && !estado.vistaRestaurada) ajustarVista();
+    // Con ubicación o con un enlace a una parada (?parada=), se respeta ese encuadre; un reintento tardío tampoco
+    // mueve un mapa que la persona ya ha movido
+    if (!estado.yo && !params.get('parada') && !estado.vistaRestaurada && (primera || !estado.mapaTocado)) ajustarVista();
     return true;
   } catch (e) { console.warn('Sin recorridos', e); return false; }
 }
