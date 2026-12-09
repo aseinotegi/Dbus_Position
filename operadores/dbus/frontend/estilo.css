@@ -282,23 +282,25 @@ small.dbus { color: #7a8591; }
 /* ================================================================== autobús orientado */
 .bus2 { position: relative; width: 46px; height: 46px; }
 .bus2 .cuerpo { position: absolute; inset: 0; }   /* sin transición: el rumbo ya cambia fotograma a fotograma */
-.bus2 svg { width: 46px; height: 46px; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
-.bus2 .carroceria { fill: var(--c); stroke: #fff; stroke-width: 2; }
-.bus2 .parabrisas { fill: rgba(0,0,0,.55); }
-.bus2 .flecha { fill: var(--c); stroke: #fff; stroke-width: 1.5; }
+/* Imagen del vehículo visto desde arriba (18×54 px, ~proporción de un autobús de 12 m), rotada con el rumbo; la línea,
+   en una placa de su color sin rotar, para que se lea siempre */
+img.vehiculo { position: absolute; left: 50%; top: 50%; width: 18px; height: 54px; margin: -27px 0 0 -9px;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); pointer-events: none; user-select: none; }
 .bus2 .num {
-  position: absolute; inset: 0; display: grid; place-items: center; color: #fff; pointer-events: none;
-  font: 800 12px/1 -apple-system, "Segoe UI", sans-serif; text-shadow: 0 0 2px rgba(0,0,0,.6);
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 18px; height: 16px;
+  box-sizing: border-box; padding: 0 3px; display: grid; place-items: center; border-radius: 8px; pointer-events: none;
+  background: var(--c); border: 2px solid #fff; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45);
+  font: 800 10px/1 -apple-system, "Segoe UI", sans-serif;
 }
 .bus2.antiguo { opacity: .55; }
-.bus2.antiguo .carroceria { stroke-dasharray: 3 2; }
+.bus2.antiguo .num { border-style: dashed; }
 .bus2.sin-rumbo .cuerpo { display: grid; place-items: center; }
 .bus2.sin-rumbo .cuadro {
   width: 30px; height: 30px; border-radius: 8px; background: var(--c); border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(0,0,0,.45);
 }
 .bus2.sin-rumbo.antiguo .cuadro { border-style: dashed; }
-.bus2.resaltado svg, .bus2.resaltado .cuadro { filter: drop-shadow(0 0 6px #ffe600) drop-shadow(0 0 2px #000); }
+.bus2.resaltado img.vehiculo, .bus2.resaltado .cuadro { filter: drop-shadow(0 0 6px #ffe600) drop-shadow(0 0 2px #000); }
 
 .leaflet-tooltip.hace {
   background: rgba(255,255,255,.9); border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.25); color: var(--suave);
@@ -447,6 +449,11 @@ small.dbus { color: #7a8591; }
   box-shadow: 0 1px 5px rgba(0,0,0,.45); cursor: pointer; }
 .tren-mapa.g-renfe span { background: #d52b1e; }
 .tren-mapa.g-euskotren span { background: #1747a6; }
+.tren-mapa.con-imagen { cursor: pointer; }
+.tren-mapa.con-imagen .cuerpo { position: absolute; inset: 0; }
+.tren-mapa.con-imagen img.vehiculo { width: 20px; height: 60px; margin: -30px 0 0 -10px; }
+.tren-mapa.con-imagen span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 0;
+  height: 18px; padding: 0 5px; border-radius: 6px; font-size: .68rem; }
 .tren-datos li { grid-template-columns: 1fr; }
 
 /* Burbujas (clustering): una por operador, con su color; al acercarse se abren */
@@ -1039,6 +1046,7 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .info-lema { font-size: 1rem !important; font-weight: 600; }
 .info-fuentes { margin: 0; padding-left: 18px; }
 .info-fuentes a, .vista-info p a { color: var(--primario); font-weight: 650; }
+.info-version { margin-top: 22px !important; text-align: right; font-size: .72rem !important; color: var(--suave, #777) !important; }
 @media (min-width: 900px) { .vista-info { right: auto; width: 520px; box-shadow: var(--sombra-fuerte); } }
 
 /* Cabecera, a la derecha: EU | ES, «i» y el selector de transportes */
