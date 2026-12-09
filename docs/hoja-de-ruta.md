@@ -61,7 +61,7 @@ basadas en el histórico, y una propuesta concreta para integrarlo en la app de 
 ## Fase 3 · Patrones y predicción
 
 - [x] La posición estimada vuelve al bus real con cada GPS, avanza desde que se recibe, no se adelanta más de
-      2 paradas y se detiene si no llega otro GPS en 4 min.
+      5 paradas (2 hasta la v0.64.0) y se detiene si no llega otro GPS en 4 min.
 - [x] Tráfico actual: ritmo de cada bus (real frente a esperado) aplicado a su estimación y a su llegada.
 - [x] Espera en cabecera hasta la hora de salida programada.
 - [x] Indicador de madurez del modelo (porcentaje de tramos con datos suficientes).
