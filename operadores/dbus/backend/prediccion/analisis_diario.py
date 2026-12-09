@@ -6,7 +6,8 @@ Cada día a ANALISIS_HORA (04:30, después de la copia de las 03:30), con los ú
    (``calibracion_llegadas.json``). El mapa lo relee solo, sin reiniciarse.
 2. Evalúa cómo dibujar el bus entre dos GPS (``evaluar-posicion``) y cuántas veces cada criterio diría «ha
    pasado» antes de tiempo (``evaluar-pasos``; el letrero tiene que estar a 0).
-3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día), deja un resumen en
+3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día; escritura atómica y lectura que salta
+   líneas rotas sin borrarlas), deja un resumen en
    ``resumen/dbus.json`` y escribe la instantánea del panel de métricas (``panel/``, ver ``panel.py``).
 4. Borra los informes de más de ANALISIS_CONSERVAR días.
 
@@ -72,6 +73,59 @@ def texto_resumen(llegadas, posicion, anterior=None, pasos=None):
     return ' · '.join(partes)
 
 
+def leer_metricas(ruta):
+    """Filas válidas de ``metricas_diarias.jsonl``. Una línea rota (p. ej. cortada por un apagón a mitad de
+    escritura) se avisa y se salta: no puede parar el análisis de cada día. El fichero no se toca."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return []
+    filas = []
+    for n, linea in enumerate(ruta.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+        if not linea.strip():
+            continue
+        try:
+            fila = json.loads(linea)
+        except ValueError as exc:
+            mostrar(f'{ruta.name}: línea {n} inválida, se conserva y se ignora ({exc})')
+            continue
+        if isinstance(fila, dict):
+            filas.append(fila)
+        else:
+            mostrar(f'{ruta.name}: línea {n} no es un objeto, se conserva y se ignora')
+    return filas
+
+
+def anadir_metrica(ruta, fila):
+    """Añade ``fila`` a ``metricas_diarias.jsonl`` sin dejar nunca una línea a medias: copia el contenido
+    actual byte a byte (también una línea rota: no se borra historia) a un temporal, añade la fila, fsync y
+    rename atómico. Si el fichero no acababa en salto de línea, la fila nueva empieza en su propia línea."""
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    original = ruta.read_bytes() if ruta.exists() else b''
+    if original and not original.endswith(b'\n'):
+        original += b'\n'
+    temporal = ruta.with_name(ruta.name + '.tmp')
+    try:
+        with temporal.open('wb') as f:
+            f.write(original + (json.dumps(fila, ensure_ascii=False) + '\n').encode('utf-8'))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporal, ruta)
+    except BaseException:
+        temporal.unlink(missing_ok=True)
+        raise
+    try:                                     # que el rename sobreviva a un apagón
+        descriptor = os.open(ruta.parent, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(descriptor)
+    except OSError:
+        pass
+    finally:
+        os.close(descriptor)
+
+
 def ejecutar(dias, conservar):
     inicio = time.monotonic()
     mostrar(f'Análisis diario: últimos {dias} días')
@@ -83,10 +137,8 @@ def ejecutar(dias, conservar):
     except Exception as exc:                 # noqa: BLE001
         mostrar(f'evaluar-pasos: {type(exc).__name__}: {exc}')
         pasos = None
-    anterior = None
-    if METRICAS.exists():
-        lineas = METRICAS.read_text(encoding='utf-8').strip().splitlines()
-        anterior = json.loads(lineas[-1]) if lineas else None
+    filas = leer_metricas(METRICAS)
+    anterior = filas[-1] if filas else None
     g = llegadas['metodos']
     fila = {'fecha': local(datetime.now(timezone.utc)).strftime('%Y-%m-%d'),
             'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
@@ -102,8 +154,7 @@ def ejecutar(dias, conservar):
             'posicion': posicion['estrategias'],
             'pasos': pasos,
             'informes': [llegadas['carpeta'], posicion['carpeta']]}
-    with METRICAS.open('a', encoding='utf-8') as f:
-        f.write(json.dumps(fila, ensure_ascii=False) + '\n')
+    anadir_metrica(METRICAS, fila)
     RESUMEN.parent.mkdir(parents=True, exist_ok=True)
     RESUMEN.write_text(json.dumps({'titulo': 'Previsiones Dbus', 'generado_utc': fila['generado_utc'],
                                    'texto': texto_resumen(llegadas, posicion, anterior, pasos)}, ensure_ascii=False),
