@@ -122,6 +122,7 @@ const EU = {
   'reducido': 'murriztua', 'sin servicio': 'zerbitzurik gabe', 'Sin servicio este día.': 'Egun honetan ez dago zerbitzurik.',
   'Servicio reducido: {n} salidas (un día normal, {m}).': 'Zerbitzu murriztua: {n} irteera (egun arrunt batean, {m}).',
   'Preparando el horario de ese día…': 'Egun horretako ordutegia prestatzen…', 'No se pudo cargar el horario.': 'Ezin izan da ordutegia kargatu.',
+  'No se pudieron cargar los recorridos. Reintentando…': 'Ezin izan dira ibilbideak kargatu. Berriro saiatzen…',
 };
 
 const EN = {
@@ -222,6 +223,7 @@ const EN = {
   'reducido': 'reduced', 'sin servicio': 'no service', 'Sin servicio este día.': 'No service on this day.',
   'Servicio reducido: {n} salidas (un día normal, {m}).': 'Reduced service: {n} departures (a normal day has {m}).',
   'Preparando el horario de ese día…': 'Preparing the timetable for that day…', 'No se pudo cargar el horario.': 'Could not load the timetable.',
+  'No se pudieron cargar los recorridos. Reintentando…': 'Could not load the routes. Retrying…',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

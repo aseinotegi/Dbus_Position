@@ -4,6 +4,20 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.6] · 9/12/2026 · La app abre completa aunque fallen los recorridos
+- Si al abrir la app fallaba la carga de los recorridos de las líneas (sin cobertura, servidor ocupado), se quedaba a
+  medias: sin paradas de los demás operadores, sin trenes, sin abrir el enlace de una parada y sin la bienvenida.
+  Ahora todo eso carga igual, sale el aviso «No se pudieron cargar los recorridos. Reintentando…» (ES/EU/EN) y se
+  reintenta solo, sin duplicar líneas en el mapa ni moverlo si ya lo has movido tú.
+- Todas las consultas de la app comprueban si el servidor respondió bien antes de leer la respuesta.
+
+## [0.67.5] · 9/12/2026 · El análisis diario no se para por una línea dañada
+- Si el fichero de métricas diarias acababa con una línea cortada (por un apagón, por ejemplo), el análisis nocturno
+  fallaba cada día y el panel de calidad y el resumen dejaban de actualizarse sin avisar. Ahora salta la línea
+  dañada (sin borrarla) y lo anota; cada fila nueva se escribe de golpe, sin poder quedar a medias, y dos pasadas a
+  la vez ya no pierden filas.
+- El resumen solo dice «frente a ayer» cuando compara de verdad con ayer; si no, da la fecha.
+
 ## [0.67.4] · 9/12/2026 · El mapa no se congela si falla un paso
 - Antes, un error inesperado al procesar las posiciones o al calcular la llegada paraba el refresco del mapa: los
   autobuses se quedaban quietos sin ningún aviso hasta reiniciar el servicio. Ahora el error se registra y el mapa

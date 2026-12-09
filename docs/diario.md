@@ -17,6 +17,23 @@ pasa a ahorro desde ya. **Límites**: cada medida gasta una llamada mínima; el 
 agente a mitad de paso, solo dejar de lanzar; la reanudación arranca una sesión nueva del maestro (no continúa esta
 conversación) y no se ha probado aún un ciclo real de pausa y reanudación.
 
+## 9/12/2026 (miércoles) · v0.67.6 · Carga resistente de la app (Q24.2)
+
+**Hecho**: PR #100 (frontend). Recorridos aparte del resto de la carga, aviso y reintento, `r.ok` en todos los
+`fetch` de `app.js` y `planifica.js`. Primera prueba que **ejecuta** `app.js` (Node con dobles de Leaflet y DOM).
+**Proceso**: un bloqueo del revisor (capas duplicadas al reintentar, comprobación estática incompleta y reencuadre
+no deseado), reproducido y verificado en Chromium. **Pendiente**: declarar Node en la CI y en `pruebas.sh`
+(operacion), `pointer-events: none` en el aviso (frontend) y revisión humana del euskera (B6). Con esto quedan
+hechas las tres primeras acciones de Q24.
+
+## 9/12/2026 (miércoles) · v0.67.5 · Análisis diario tolerante (Q24.3)
+
+**Hecho**: PR #99 (modelos-evaluador). Lectura que salta líneas rotas, escritura atómica bajo cerrojo de carpeta,
+propietario y modo conservados, comparación con la fecha real. 13 pruebas; la de partida falló con main (run
+48364093159). **Proceso**: dos bloqueos del revisor (comparación «frente a ayer» engañosa y un cerrojo que una pasada
+manual como root habría dejado inservible). **Pendiente** (Q24): `/analitica` lee el JSONL en UTF-8 estricto,
+`panel.leer_serie` no tolera líneas rotas y la pasada manual documentada corre como root.
+
 ## 9/12/2026 (miércoles) · v0.67.4 · El mapa sigue aunque falle un paso (Q24.1)
 
 **Hecho**: PR #98 (backend). El hilo que refresca el mapa ya no muere por una excepción; lote y vehículo

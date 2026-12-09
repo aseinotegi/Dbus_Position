@@ -6,7 +6,8 @@ Cada día a ANALISIS_HORA (04:30, después de la copia de las 03:30), con los ú
    (``calibracion_llegadas.json``). El mapa lo relee solo, sin reiniciarse.
 2. Evalúa cómo dibujar el bus entre dos GPS (``evaluar-posicion``) y cuántas veces cada criterio diría «ha
    pasado» antes de tiempo (``evaluar-pasos``; el letrero tiene que estar a 0).
-3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día), deja un resumen en
+3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día; escritura atómica y lectura que salta
+   líneas rotas sin borrarlas), deja un resumen en
    ``resumen/dbus.json`` y escribe la instantánea del panel de métricas (``panel/``, ver ``panel.py``).
 4. Borra los informes de más de ANALISIS_CONSERVAR días.
 
@@ -21,10 +22,16 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import time
 import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:                          # Windows (desarrollo): sin cerrojo
+    fcntl = None
 
 from operadores.dbus.backend.prediccion import evaluacion, evaluacion_pasos, evaluacion_posicion, panel
 from operadores.dbus.backend.prediccion.evaluacion import LOCAL, local, mmss, pct
@@ -43,14 +50,31 @@ def mostrar(texto):
     print(f'{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}', flush=True)
 
 
-def texto_resumen(llegadas, posicion, anterior=None, pasos=None):
+def frente_a(anterior, hoy):
+    """«a ayer» solo si ``anterior`` es exactamente del día anterior a ``hoy`` (AAAA-MM-DD); si no, su fecha."""
+    fecha = str(anterior.get('fecha') or '')
+    try:
+        if hoy and datetime.strptime(hoy, '%Y-%m-%d') - datetime.strptime(fecha, '%Y-%m-%d') == timedelta(days=1):
+            return 'a ayer'
+    except ValueError:
+        pass
+    return f'al {fecha}' if fecha else 'a la ejecución anterior'
+
+
+def fila_anterior(filas, hoy):
+    """Última fila válida de un día anterior a ``hoy``: una repetición del mismo día no se compara consigo misma."""
+    previas = [f for f in filas if isinstance(f.get('fecha'), str) and f['fecha'] < hoy]
+    return previas[-1] if previas else None
+
+
+def texto_resumen(llegadas, posicion, anterior=None, pasos=None, hoy=None):
     g, d = llegadas['metodos']['retraso_actual'], llegadas['metodos']['dbus']
     partes = [f"Dbus · llegadas: error medio {mmss(g['mae_s'])} (Dbus {mmss(d['mae_s'])}), "
               f"{pct(g['dentro_2min'])} a ≤ 2 min"]
     if anterior and anterior.get('llegadas_gps_mae_s'):
         dif = g['mae_s'] - anterior['llegadas_gps_mae_s']
         if abs(dif) >= 3:
-            partes[-1] += f" ({'+' if dif > 0 else '−'}{mmss(abs(dif))} frente a ayer)"
+            partes[-1] += f" ({'+' if dif > 0 else '−'}{mmss(abs(dif))} frente {frente_a(anterior, hoy)})"
     m = llegadas.get('margen')
     if m and m.get('cobertura') is not None:
         partes.append(f"margen de confianza: acierta el {pct(m['cobertura'])} (objetivo 80 %), "
@@ -72,8 +96,101 @@ def texto_resumen(llegadas, posicion, anterior=None, pasos=None):
     return ' · '.join(partes)
 
 
-def ejecutar(dias, conservar):
+def leer_metricas(ruta):
+    """Filas válidas de ``metricas_diarias.jsonl``. Una línea rota (p. ej. cortada por un apagón a mitad de
+    escritura) se avisa y se salta: no puede parar el análisis de cada día. El fichero no se toca."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return []
+    filas = []
+    for n, linea in enumerate(ruta.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+        if not linea.strip():
+            continue
+        try:
+            fila = json.loads(linea)
+        except ValueError as exc:
+            mostrar(f'{ruta.name}: línea {n} inválida, se conserva y se ignora ({exc})')
+            continue
+        if isinstance(fila, dict):
+            filas.append(fila)
+        else:
+            mostrar(f'{ruta.name}: línea {n} no es un objeto, se conserva y se ignora')
+    return filas
+
+
+TEMPORAL_HUERFANO_S = 3600                   # un .tmp más viejo que esto es de una pasada que murió
+
+
+def anadir_metrica(ruta, fila):
+    """Añade ``fila`` a ``metricas_diarias.jsonl`` sin dejar nunca una línea a medias: copia el contenido
+    actual byte a byte (también una línea rota: no se borra historia) a un temporal único (``mkstemp``), añade la
+    fila, fsync y rename atómico. El temporal recibe el modo y, si el proceso puede, el propietario del original:
+    una pasada manual como root no deja el fichero fuera del alcance del servicio (uid 1000). Si el fichero no
+    acababa en salto de línea, la fila nueva empieza en su propia línea.
+
+    Todo va bajo un cerrojo ``flock`` sobre la propia carpeta (solo lectura, sin fichero extra que pueda quedar
+    con otro propietario), para que el servicio y un ``--ahora`` manual a la vez no pierdan una fila."""
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    if not fcntl:                            # Windows (desarrollo): sin cerrojo
+        _anadir_metrica(ruta, fila)
+        return
+    cerrojo = os.open(ruta.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(cerrojo, fcntl.LOCK_EX)
+        _anadir_metrica(ruta, fila)
+    finally:
+        os.close(cerrojo)                    # suelta el flock
+
+
+def _limpiar_temporales(ruta):
+    limite = time.time() - TEMPORAL_HUERFANO_S
+    for viejo in ruta.parent.glob(ruta.name + '.*.tmp'):
+        try:
+            if viejo.stat().st_mtime < limite:
+                viejo.unlink()
+        except OSError:
+            pass
+
+
+def _anadir_metrica(ruta, fila):
+    _limpiar_temporales(ruta)
+    estado = ruta.stat() if ruta.exists() else None
+    original = ruta.read_bytes() if estado else b''
+    if original and not original.endswith(b'\n'):
+        original += b'\n'
+    descriptor, temporal = tempfile.mkstemp(dir=ruta.parent, prefix=ruta.name + '.', suffix='.tmp')
+    try:
+        with os.fdopen(descriptor, 'wb') as f:
+            f.write(original + (json.dumps(fila, ensure_ascii=False) + '\n').encode('utf-8'))
+            f.flush()
+            os.fchmod(f.fileno(), estado.st_mode & 0o777 if estado else 0o644)   # mkstemp crea 0600
+            if estado and hasattr(os, 'fchown'):
+                try:
+                    os.fchown(f.fileno(), estado.st_uid, estado.st_gid)
+                except PermissionError:      # sin root no se puede regalar: queda del proceso, que sí lo lee
+                    pass
+            os.fsync(f.fileno())
+        os.replace(temporal, ruta)
+    except BaseException:
+        Path(temporal).unlink(missing_ok=True)
+        raise
+    try:                                     # que el rename sobreviva a un apagón
+        descriptor = os.open(ruta.parent, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(descriptor)
+    except OSError:
+        pass
+    finally:
+        os.close(descriptor)
+
+
+def ejecutar(dias, conservar, ahora=None):
     inicio = time.monotonic()
+    ahora = ahora or datetime.now(timezone.utc)
+    hoy = local(ahora).strftime('%Y-%m-%d')
     mostrar(f'Análisis diario: últimos {dias} días')
     llegadas = evaluacion.ejecutar(dias=dias, salida=INFORMES, calibracion=CALIBRACION, mostrar=mostrar,
                                    cabeceras=CABECERAS)
@@ -83,13 +200,10 @@ def ejecutar(dias, conservar):
     except Exception as exc:                 # noqa: BLE001
         mostrar(f'evaluar-pasos: {type(exc).__name__}: {exc}')
         pasos = None
-    anterior = None
-    if METRICAS.exists():
-        lineas = METRICAS.read_text(encoding='utf-8').strip().splitlines()
-        anterior = json.loads(lineas[-1]) if lineas else None
+    anterior = fila_anterior(leer_metricas(METRICAS), hoy)
     g = llegadas['metodos']
-    fila = {'fecha': local(datetime.now(timezone.utc)).strftime('%Y-%m-%d'),
-            'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+    fila = {'fecha': hoy,
+            'generado_utc': ahora.isoformat(timespec='seconds'),
             'dias': dias, 'fechas_servicio': llegadas['fechas'], 'llegadas_comparadas': llegadas['comparadas'],
             'llegadas_gps_mae_s': g['retraso_actual']['mae_s'], 'llegadas_gps_2min': g['retraso_actual']['dentro_2min'],
             'llegadas_tramos_mae_s': g['tramos']['mae_s'], 'llegadas_dbus_mae_s': g['dbus']['mae_s'],
@@ -102,11 +216,10 @@ def ejecutar(dias, conservar):
             'posicion': posicion['estrategias'],
             'pasos': pasos,
             'informes': [llegadas['carpeta'], posicion['carpeta']]}
-    with METRICAS.open('a', encoding='utf-8') as f:
-        f.write(json.dumps(fila, ensure_ascii=False) + '\n')
+    anadir_metrica(METRICAS, fila)
     RESUMEN.parent.mkdir(parents=True, exist_ok=True)
     RESUMEN.write_text(json.dumps({'titulo': 'Previsiones Dbus', 'generado_utc': fila['generado_utc'],
-                                   'texto': texto_resumen(llegadas, posicion, anterior, pasos)}, ensure_ascii=False),
+                                   'texto': texto_resumen(llegadas, posicion, anterior, pasos, hoy)}, ensure_ascii=False),
                        encoding='utf-8')
     try:                                     # el panel es un extra: no puede tumbar el análisis
         escribir_panel(llegadas, posicion, pasos, dias, fila)
@@ -116,7 +229,7 @@ def ejecutar(dias, conservar):
     for carpeta in INFORMES.glob('evaluacion*'):
         if carpeta.is_dir() and carpeta.stat().st_mtime < limite:
             shutil.rmtree(carpeta, ignore_errors=True)
-    mostrar(f'Hecho en {time.monotonic() - inicio:.0f} s · {texto_resumen(llegadas, posicion, anterior, pasos)}')
+    mostrar(f'Hecho en {time.monotonic() - inicio:.0f} s · {texto_resumen(llegadas, posicion, anterior, pasos, hoy)}')
 
 
 def escribir_panel(llegadas, posicion, pasos, dias, fila):
