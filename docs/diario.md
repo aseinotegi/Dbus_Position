@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · Equipo de agentes
+
+**Decisión (usuario)**: el desarrollo pasa a un equipo de agentes que se autogestiona, con él como director: fija el
+objetivo (la mejor app de transporte de Gipuzkoa, con la predicción de los autobuses como núcleo) y valida en la
+calle; el equipo decide tareas, fusiona, versiona y despliega dentro de unos límites ([CLAUDE.md](../CLAUDE.md)).
+Ocho agentes en `.claude/agents/`: maestro (coordina), backend, modelos-investigador, modelos-evaluador, frontend,
+operacion, revisor y lanzamiento. Cada fichero tiene un único dueño (`.claude/equipo/zonas.json`): un hook bloquea
+las escrituras de un agente fuera de su zona y `tests/test_zonas.py` exige que todo fichero versionado tenga dueño
+(encontró dos sin dueño al crearlo: el tiempo real de Renfe y Euskotren). Como el hook no ve lo escrito por Bash, el
+revisor comprueba siempre el diff. Nuevo `sh .claude/equipo/pruebas.sh`: la batería como en CI (Python 3.12 y
+PostgreSQL 17 en Docker) con el repositorio en solo lectura; 344 pruebas, ninguna omitida.
+
 ## 9/12/2026 (miércoles) · v0.67.3 · Rumbo a las tiendas
 
 **Decisión (usuario)**: la app tiene que estar en App Store y Google Play; pasa a ser la prioridad 1. Publicación a

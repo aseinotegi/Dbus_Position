@@ -119,6 +119,13 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
 - **Revisión independiente.** El autor pidió dos cosas (5/12 y 7/12/2026):
   - un *tester* ajeno a los cambios que probara la app como lo haría una persona usuaria;
   - una auditoría de seguridad antes del lanzamiento.
+- **Organización como equipo de agentes** (9/12/2026). El autor decidió pasar de una IA que ejecuta peticiones a un
+  equipo de agentes con roles fijos que se autogestiona, con él como director: fija el objetivo (la mejor app de
+  transporte de Gipuzkoa, con la predicción de los autobuses como núcleo) y valida en la calle. Pidió que cada
+  fichero tenga un único agente que escribe en él, que quien escribe código no revise su propio trabajo, dos roles
+  para la predicción (uno investiga y otro mide con datos reservados) y métricas de experiencia además del error.
+  Fijó qué sigue necesitando su permiso: dinero y cuentas, exposición pública, comunicación con terceros, textos
+  legales y cualquier operación que borre datos ([CLAUDE.md](../CLAUDE.md)).
 
 ### 6. Validación en la calle
 El autor ha usado la aplicación en sus desplazamientos y ha encontrado errores que ninguna prueba automática había
@@ -156,10 +163,23 @@ detectado. Cada uno se convirtió en una prueba de regresión:
 | 8/12/2026 | Avisos «llega tu bus» (prototipo de cinco pantallas) | Aparcados hasta estar en las tiendas |
 | 9/12/2026 | Aprobación manual de cada fusión | Descartada: el control está en las decisiones y la validación, no en un clic |
 | 9/12/2026 | Vehículos de 54 px a cualquier zoom | Rehecho: tamaño proporcional al zoom |
+| 9/12/2026 | Que el director aprobara cada fusión y cada despliegue del equipo de agentes | Descartado: el equipo se autogestiona y él fija objetivos y límites |
+
+## Decisiones del equipo de agentes (IA)
+
+Decisiones de producto o de método tomadas por el equipo dentro de los objetivos del autor, sin consulta previa.
+El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
+
+| Fecha | Decisión | Motivo |
+| --- | --- | --- |
+| 9/12/2026 | Criterio para llevar un modelo a producción: bajan mediana y p90 del error, gana en ≥ 5 de 7 días reservados, ninguna línea empeora más de +10 s de mediana o +30 s de p90, y las métricas de experiencia no empeoran más de 1 punto o un 10 % | El autor pidió que el equipo propusiera el umbral; exigir varios días evita confundir una mejora con el ruido de un día |
+| 9/12/2026 | Mientras haya menos de 4 semanas de histórico, se reservan 3 días (laborable, sábado y festivo) en lugar de una semana | Con 13 días de datos, reservar una semana dejaba al investigador solo 6 |
 
 ## Cómo se ejerce el control humano
-1. **Ningún cambio sin petición.** Cada cambio nace de una petición del autor o de una propuesta que él acepta. Las dos
-   quedan escritas en el diario y en el pull request.
+1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de
+   una propuesta que él aceptaba. Desde entonces el autor fija los objetivos y los límites, y el equipo de agentes
+   decide las tareas dentro de ellos: cada decisión del equipo queda escrita, con su motivo, en el pull request, el
+   diario y la tabla «Decisiones del equipo de agentes», separada de las del autor.
 2. **Nada se da por bueno sin medir.** Las reglas que fijó el autor obligan a medir antes de decidir y a acompañar
    cada arreglo de una prueba. La IA no puede rebajar esos controles.
 3. **Validación del autor.** El autor revisa cada versión en su móvil y en la calle, y su observación manda sobre
