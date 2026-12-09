@@ -5,13 +5,13 @@ cada cuánto llega y qué le falta.
 
 ## Lo que entra al modelo
 
-| Ingrediente | Fuente | Qué aporta | Limitación |
-| --- | --- | --- | --- |
-| **Posición GPS** | Dbus, GTFS-RT VehiclePositions | Vehículo, viaje (`trip_id`), lat/lon, parada de referencia | Una cada **2 min**, publicada **1:46** después de tomarse. Sin rumbo, velocidad ni ocupación |
-| **Horario** | GTFS estático de Dbus | Hora programada de cada viaje en cada parada, calendario | Algunas variantes no encajan con su trazado (12 % de viajes) |
-| **Trazado** | GTFS (`shapes.txt`) | La calle por la que va cada variante de línea | — |
-| **Retraso publicado** | Dbus, GTFS-RT TripUpdates | Lo que Dbus cree que lleva de retraso el viaje | Minutos enteros, solo la próxima parada, falla en cabecera |
-| **El pasado** | Nuestro histórico en PostgreSQL | Cómo se comportó cada tramo otros días | Crece cada día: es lo que madura los modelos |
+| Ingrediente           | Fuente                          | Qué aporta                                                 | Limitación                                                                                   |
+| --------------------- | ------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Posición GPS**      | Dbus, GTFS-RT VehiclePositions  | Vehículo, viaje (`trip_id`), lat/lon, parada de referencia | Una cada **2 min**, publicada **1:46** después de tomarse. Sin rumbo, velocidad ni ocupación |
+| **Horario**           | GTFS estático de Dbus           | Hora programada de cada viaje en cada parada, calendario   | Algunas variantes no encajan con su trazado (12 % de viajes)                                 |
+| **Trazado**           | GTFS (`shapes.txt`)             | La calle por la que va cada variante de línea              | —                                                                                            |
+| **Retraso publicado** | Dbus, GTFS-RT TripUpdates       | Lo que Dbus cree que lleva de retraso el viaje             | Minutos enteros, solo la próxima parada, falla en cabecera                                   |
+| **El pasado**         | Nuestro histórico en PostgreSQL | Cómo se comportó cada tramo otros días                     | Crece cada día: es lo que madura los modelos                                                 |
 
 Calidad medida: se ve el **98,9 %** de los viajes programados y el GPS cae a **32 m** de su recorrido (mediana).
 Los datos son fiables; lo que limita es la frecuencia.
