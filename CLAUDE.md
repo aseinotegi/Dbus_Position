@@ -23,6 +23,7 @@ repiten.
 | **frontend** | La app: mapa, Cerca, horarios, i18n ES/EU/EN, accesibilidad, Capacitor, modo repetición | sonnet |
 | **operacion** | Despliegue, vigilancia, copias, seguridad, CI, Raspberry, Cloudflare, base de experimentos | opus |
 | **revisor** | Revisa cada PR: APROBADO o BLOQUEADO. Mantiene el registro de calidad | opus |
+| **uso** | Mide los límites de 5 h y semanal; en «pausa» bloquea lanzar agentes y programa en cron la reanudación | haiku |
 | **lanzamiento** | Temporal: fichas de las tiendas, privacidad, formularios, normas de Apple y Google | sonnet |
 
 Definiciones en `.claude/agents/`. El maestro crea un agente cuando un problema necesita dedicación propia y lo
@@ -119,6 +120,10 @@ director la use desde el móvil o el navegador sin el PC encendido. La copia que
 - **GitHub**: `gh` con la sesión del director. Nunca la credencial de git a mano.
 - **PC del director** (Windows, si está encendido): `gh` en `"/c/Program Files/GitHub CLI/gh.exe"`, Docker para
   `pruebas.sh` y acceso a producción con `ssh as@10.8.0.1`.
-- **Uso**: cada agente trabaja lo justo para su tarea; el maestro vigila el consumo y lo reporta en `/estado`.
+- **Uso**: cada agente trabaja lo justo para su tarea. `python3 .claude/equipo/uso.py medir` da el uso de las
+  ventanas de 5 h y semanal: «ahorro» (≥ 90 % en cualquiera) solo termina lo empezado; «pausa» (≥ 98 %) bloquea
+  el Agent y deja en el crontab de `equipo` la reanudación del maestro 5 min después del reinicio (decisión del
+  director, 9/12/2026). Estado fuera del repositorio, en `~/.local/state/gipuzkoa-equipo/`. El maestro relanzado es una sesión nueva
+  (`claude -p`) que puede coincidir con la sesión remota del director; una pausa vencida 15 min deja de bloquear.
 
 Comandos: `/avanzar` (el maestro elige y lanza el siguiente trabajo), `/tarea`, `/revisar`, `/estado`, `/desplegar`.
