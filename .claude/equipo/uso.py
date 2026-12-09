@@ -30,12 +30,13 @@ REPO = Path(os.environ.get('EQUIPO_REPO', Path.home() / 'Dbus_Position'))
 CLAUDE = os.environ.get('EQUIPO_CLAUDE', shutil.which('claude') or str(Path.home() / '.local/bin/claude'))
 MARCA_CRON = '# gipuzkoa-equipo:reanudar'
 
-# Umbrales (fracción usada). Ahorro: solo se termina lo empezado, sin trabajo nuevo. Pausa: se para todo.
+# Umbrales (fracción usada; pausa al 98 %, decisión del director 9/12/2026). Ahorro: solo se termina lo empezado, sin trabajo nuevo. Pausa: se para todo.
 UMBRALES = {
-    'five_hour': {'ahorro': 0.75, 'pausa': 0.90},
-    'seven_day': {'ahorro': 0.85, 'pausa': 0.95},
+    'five_hour': {'ahorro': 0.90, 'pausa': 0.98},
+    'seven_day': {'ahorro': 0.90, 'pausa': 0.98},
 }
 MARGEN_REANUDAR_S = 5 * 60       # se reanuda 5 min después del reinicio
+GRACIA_PAUSA_S = 15 * 60          # pasado este tiempo tras la reanudación prevista, la pausa ya no bloquea
 CADUCIDAD_MEDIDA_S = 30 * 60     # una medida más vieja no sirve para decidir
 NOMBRES = {'five_hour': '5 h', 'seven_day': 'semanal'}
 
@@ -190,6 +191,11 @@ def pausa_activa():
     return p if p and p.get('activa') else None
 
 
+def pausa_vencida(pausa, ahora):
+    """La reanudación por cron no llegó (equipo apagado, cron parado, fallo): la pausa no debe bloquear para siempre."""
+    return ahora > int(pausa.get('reanudar') or 0) + GRACIA_PAUSA_S
+
+
 def pausar(tarea, ventanas, ahora):
     epoch = instante_reanudar(ventanas or {}, ahora)
     datos = {'activa': True, 'desde': ahora, 'reanudar': epoch, 'tarea': tarea,
@@ -200,6 +206,15 @@ def pausar(tarea, ventanas, ahora):
 
 
 def reanudar(ahora):
+    try:
+        import fcntl
+        cerrojo = open(DIRECTORIO / 'reanudar.lock', 'a')
+        fcntl.flock(cerrojo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('uso: ya hay otra reanudación en curso')
+        return 0
+    except OSError as error:
+        print(f'uso: sin cerrojo de reanudación ({error}); sigo', file=sys.stderr)
     pausa = pausa_activa()
     if not pausa:
         desprogramar()
@@ -218,8 +233,13 @@ def reanudar(ahora):
     instruccion = ('/avanzar Reanudación tras la pausa por límite de uso. Antes de nada, '
                    f"`python .claude/equipo/uso.py estado`. Trabajo que quedó parado: {pausa.get('tarea', '(sin nota)')}")
     with open(DIRECTORIO / 'maestro.log', 'a', encoding='utf-8') as registro:
-        subprocess.Popen([CLAUDE, '-p', instruccion, '--agent', 'maestro', '--permission-mode', 'auto'],
-                         cwd=str(REPO), stdout=registro, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            subprocess.Popen([CLAUDE, '-p', instruccion, '--agent', 'maestro', '--permission-mode', 'auto'],
+                             cwd=str(REPO), stdout=registro, stderr=subprocess.STDOUT, start_new_session=True)
+        except OSError as error:
+            registro.write(f'{datetime.now().astimezone().isoformat()} no se pudo relanzar al maestro: {error}\n')
+            print(f'uso: pausa quitada, pero no se pudo relanzar al maestro: {error}', file=sys.stderr)
+            return 1
     print(f'uso: reanudado ({nivel}); maestro relanzado')
     return 0
 
@@ -228,6 +248,10 @@ def hook(entrada):
     """PreToolUse del Agent: con pausa activa, no se lanzan agentes (código 2 y motivo para el modelo)."""
     pausa = pausa_activa()
     if not pausa:
+        return 0
+    if pausa_vencida(pausa, int(time.time())):
+        print('uso: pausa vencida sin reanudar (¿cron no se ejecutó?); no bloquea. Ejecuta `uso.py reanudar`.',
+              file=sys.stderr)
         return 0
     cuando = datetime.fromtimestamp(pausa['reanudar']).astimezone().strftime('%a %d %H:%M')
     print(f'Pausa por límite de uso ({pausa.get("uso", "")}): no se lanzan agentes hasta {cuando}, cuando cron '

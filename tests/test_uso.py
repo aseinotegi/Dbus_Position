@@ -80,18 +80,20 @@ class TestUso(unittest.TestCase):
     def test_niveles_por_ventana(self):
         d = self.uso.decidir
         self.assertEqual(d(_ventanas(0.49, 0.50)), ('normal', None))
-        self.assertEqual(d(_ventanas(0.49, 0.90)), ('ahorro', 'seven_day'))
-        self.assertEqual(d(_ventanas(0.80, 0.10)), ('ahorro', 'five_hour'))
-        self.assertEqual(d(_ventanas(0.92, 0.10)), ('pausa', 'five_hour'))
-        self.assertEqual(d(_ventanas(0.10, 0.96)), ('pausa', 'seven_day'))
+        self.assertEqual(d(_ventanas(0.49, 0.89)), ('normal', None))
+        self.assertEqual(d(_ventanas(0.49, 0.91)), ('ahorro', 'seven_day'))
+        self.assertEqual(d(_ventanas(0.95, 0.10)), ('ahorro', 'five_hour'))
+        self.assertEqual(d(_ventanas(0.97, 0.97)), ('ahorro', 'seven_day'))
+        self.assertEqual(d(_ventanas(0.98, 0.10)), ('pausa', 'five_hour'))
+        self.assertEqual(d(_ventanas(0.10, 0.99)), ('pausa', 'seven_day'))
         # Las dos en pausa: manda la que se reinicia más tarde
-        self.assertEqual(d(_ventanas(0.95, 0.97)), ('pausa', 'seven_day'))
+        self.assertEqual(d(_ventanas(0.99, 0.98)), ('pausa', 'seven_day'))
 
     def test_reanuda_tras_el_reinicio_mas_tardio_en_pausa(self):
         ahora = 1_000_000
-        v = _ventanas(0.95, 0.50, ahora)
+        v = _ventanas(0.99, 0.50, ahora)
         self.assertEqual(self.uso.instante_reanudar(v, ahora), ahora + 3600 + 300)
-        v = _ventanas(0.95, 0.97, ahora)
+        v = _ventanas(0.99, 0.98, ahora)
         self.assertEqual(self.uso.instante_reanudar(v, ahora), ahora + 86400 + 300)
         # Reinicio ya pasado o desconocido: se vuelve a mirar en 1 h
         self.assertEqual(self.uso.instante_reanudar({}, ahora), ahora + 3600)
@@ -99,8 +101,8 @@ class TestUso(unittest.TestCase):
     def test_pausar_programa_una_sola_linea_de_cron_y_conserva_las_ajenas(self):
         self.crontab = '0 3 * * * /usr/bin/otra-tarea\n'
         ahora = 1_000_000
-        self.uso.pausar('terminar PR #100', _ventanas(0.95, 0.5, ahora), ahora)
-        self.uso.pausar('terminar PR #100', _ventanas(0.95, 0.5, ahora), ahora)
+        self.uso.pausar('terminar PR #100', _ventanas(0.99, 0.5, ahora), ahora)
+        self.uso.pausar('terminar PR #100', _ventanas(0.99, 0.5, ahora), ahora)
         lineas = self.crontab.splitlines()
         self.assertIn('0 3 * * * /usr/bin/otra-tarea', lineas)
         propias = [l for l in lineas if self.uso.MARCA_CRON in l]
@@ -114,19 +116,33 @@ class TestUso(unittest.TestCase):
         err = io.StringIO()
         with redirect_stderr(err):
             self.assertEqual(self.uso.hook('{}'), 0)
-            self.uso.pausar('x', _ventanas(0.95, 0.5), 1_000_000)
-            self.assertEqual(self.uso.hook('{}'), 2)
+            self.uso.pausar('x', _ventanas(0.99, 0.5), 1_000_000)
+            with mock.patch.object(self.uso.time, 'time', return_value=1_000_000):
+                self.assertEqual(self.uso.hook('{}'), 2)
         self.assertIn('límite de uso', err.getvalue())
 
     def test_el_hook_no_bloquea_por_un_estado_ilegible(self):
         (Path(self.dir) / 'pausa.json').write_text('{roto')
-        with redirect_stderr(io.StringIO()):
+        with redirect_stderr(io.StringIO()), mock.patch('sys.stdin', io.StringIO('{}')):
             self.assertEqual(self.uso.main(['hook']), 0)
+
+    def test_una_pausa_vencida_no_bloquea_para_siempre(self):
+        # Si cron no llegó a reanudar (equipo apagado, cron parado), el control falla en abierto
+        ahora = 1_000_000
+        self.uso.pausar('x', _ventanas(0.99, 0.5, ahora), ahora)
+        reanudar = self.uso.pausa_activa()['reanudar']
+        err = io.StringIO()
+        with redirect_stderr(err):
+            with mock.patch.object(self.uso.time, 'time', return_value=reanudar + 60):
+                self.assertEqual(self.uso.hook('{}'), 2)
+            with mock.patch.object(self.uso.time, 'time', return_value=reanudar + 16 * 60):
+                self.assertEqual(self.uso.hook('{}'), 0)
+        self.assertIn('vencida', err.getvalue())
 
     def test_reanudar_sin_margen_reprograma_y_no_lanza_al_maestro(self):
         ahora = 1_000_000
-        self.uso.pausar('seguir', _ventanas(0.95, 0.5, ahora), ahora)
-        nuevo = {'medido': ahora, 'ventanas': _ventanas(0.93, 0.5, ahora + 7200)}
+        self.uso.pausar('seguir', _ventanas(0.99, 0.5, ahora), ahora)
+        nuevo = {'medido': ahora, 'ventanas': _ventanas(0.985, 0.5, ahora + 7200)}
         with mock.patch.object(self.uso, 'medir', return_value=nuevo), \
                 mock.patch.object(self.uso.subprocess, 'Popen') as popen, redirect_stdout(io.StringIO()):
             self.uso.reanudar(ahora + 3900)
@@ -136,7 +152,7 @@ class TestUso(unittest.TestCase):
 
     def test_reanudar_sin_medida_no_presume_margen(self):
         ahora = 1_000_000
-        self.uso.pausar('seguir', _ventanas(0.95, 0.5, ahora), ahora)
+        self.uso.pausar('seguir', _ventanas(0.99, 0.5, ahora), ahora)
         with mock.patch.object(self.uso, 'medir', return_value=None), \
                 mock.patch.object(self.uso.subprocess, 'Popen') as popen, redirect_stdout(io.StringIO()):
             self.uso.reanudar(ahora + 3900)
@@ -146,7 +162,7 @@ class TestUso(unittest.TestCase):
     def test_reanudar_con_margen_quita_pausa_y_cron_y_relanza_al_maestro_con_la_tarea(self):
         ahora = 1_000_000
         self.crontab = '0 3 * * * /usr/bin/otra-tarea\n'
-        self.uso.pausar('terminar PR #100', _ventanas(0.95, 0.5, ahora), ahora)
+        self.uso.pausar('terminar PR #100', _ventanas(0.99, 0.5, ahora), ahora)
         nuevo = {'medido': ahora, 'ventanas': _ventanas(0.02, 0.5, ahora)}
         with mock.patch.object(self.uso, 'medir', return_value=nuevo), \
                 mock.patch.object(self.uso.subprocess, 'Popen') as popen, redirect_stdout(io.StringIO()):
@@ -157,6 +173,19 @@ class TestUso(unittest.TestCase):
         self.assertIn('--agent', orden)
         self.assertEqual(orden[orden.index('--agent') + 1], 'maestro')
         self.assertIn('terminar PR #100', orden[2])
+
+    def test_dos_reanudaciones_a_la_vez_no_lanzan_dos_maestros(self):
+        import fcntl
+        ahora = 1_000_000
+        self.uso.pausar('seguir', _ventanas(0.99, 0.5, ahora), ahora)
+        with open(Path(self.dir) / 'reanudar.lock', 'a') as otro:
+            fcntl.flock(otro, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with mock.patch.object(self.uso, 'medir') as medir, \
+                    mock.patch.object(self.uso.subprocess, 'Popen') as popen, redirect_stdout(io.StringIO()):
+                self.uso.reanudar(ahora + 3900)
+        medir.assert_not_called()
+        popen.assert_not_called()
+        self.assertIsNotNone(self.uso.pausa_activa())
 
 
 if __name__ == '__main__':

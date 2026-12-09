@@ -9,7 +9,7 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 **Decisión (director)**: un agente que controle los límites de uso de 5 h y semanal; cuando quede poco, que pare a
 los agentes y una tarea cron espere al reinicio y continúe. **Hecho**: `.claude/equipo/uso.py` lee el uso real del
 evento `rate_limit_event` de `claude -p --output-format stream-json` (una llamada mínima con Haiku) y decide: normal,
-ahorro (5 h ≥ 75 % o semanal ≥ 85 %: solo terminar lo empezado) o pausa (≥ 90 % / ≥ 95 %). En pausa, un hook bloquea
+ahorro (≥ 90 % en cualquiera de las dos: solo terminar lo empezado) o pausa (≥ 98 %, umbral fijado por el director). En pausa, un hook bloquea
 el Agent y una línea del crontab de `equipo` vuelve a medir 5 min después del reinicio y relanza al maestro con la
 nota de lo que quedó a medias (o reprograma si sigue sin margen). Agente `uso` (Haiku) y paso 0 de `/avanzar`.
 **Medido al crearlo (18:56)**: 5 h 49–51 % y **semanal 90–91 %**, que se reinicia el viernes 11 a las 18:00: el equipo
