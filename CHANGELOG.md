@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.0] · 9/12/2026 · Vehículos con su imagen y versión en Información
+- **Autobuses y trenes con su imagen** vista desde arriba: el autobús de Dbus, el tren de Renfe y el de Euskotren,
+  girados hacia donde van, en lugar de los recuadros. La línea va encima en una placa de su color. Los trenes miran
+  hacia su siguiente estación; si no se sabe, siguen con la placa de antes. Imágenes de ~2,5 KB cada una.
+- **Versión en Información** (abajo a la derecha), la misma de este registro: sirve para comprobar qué hay desplegado.
+
 ## [0.66.0] · 9/12/2026 · El GPS, en cuanto se publica, y vigilado
 - **Aviso si Dbus publica el GPS más tarde de lo normal**: el vigilante compara la mediana de los últimos 15 min
   (recepción − hora GPS) con la de las 24 h anteriores y avisa por ntfy si la supera en más de 45 s durante dos

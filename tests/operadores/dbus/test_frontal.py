@@ -122,6 +122,36 @@ class TestPagina(unittest.TestCase):
         self.assertIn("const total = Math.max(1, elec + mec + huecos);", js)
         self.assertIn('var(--bici-elec) 0 var(--pe), var(--bici-mec) var(--pe) var(--pm), var(--bici-hueco) var(--pm) 100%', css)
 
+    def test_vehiculos_con_su_imagen(self):
+        # Usuario (9/12/2026): autobús de Dbus, tren de Renfe y de Euskotren vistos desde arriba en vez de recuadros
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        for grupo, fichero in (('dbus', 'bus'), ('renfe', 'renfe'), ('euskotren', 'euskotren')):
+            self.assertIn(f"{grupo}: 'vehiculos/{fichero}.webp'", js)
+            datos = (FRONTAL / 'vehiculos' / f'{fichero}.webp').read_bytes()
+            self.assertEqual((datos[:4], datos[8:12]), (b'RIFF', b'WEBP'))
+            self.assertLess(len(datos), 10_000, 'ligera: se dibuja decenas de veces')
+        self.assertNotIn('SVG_BUS', js)
+        self.assertIn("<div class=\"cuerpo\" style=\"transform:rotate(${rumbo}deg)\">${imgVehiculo('dbus')}</div>", js)
+        self.assertIn('${imgVehiculo(t.grupo)}', js)
+        self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;', js)
+
+    def test_informacion_ensena_la_version_del_changelog(self):
+        # Usuario (9/12/2026): comprobar en Información si la versión desplegada es la última
+        import tempfile
+        from operadores.dbus.backend.mapa.servidor import CHANGELOG, pagina_con_versiones, version_publicada
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        info = html.split('id="vista-info"')[1].split('</section>')[0]
+        self.assertIn('<p class="info-version">', info)
+        self.assertIn('{{VERSION}}', info)
+        primera = re.search(r'^## \[([\d.]+)\]', CHANGELOG.read_text(encoding='utf-8'), re.M).group(1)
+        self.assertEqual(version_publicada(), primera)
+        pagina = pagina_con_versiones(FRONTAL).decode('utf-8')
+        self.assertNotIn('{{VERSION}}', pagina)
+        self.assertIn(f'<span lang="en">Version</span> {primera}</p>', pagina)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(version_publicada(Path(d) / 'no-existe.md'), 'desarrollo')
+        self.assertIn('COPY CHANGELOG.md ./', (FRONTAL.parents[2] / 'Dockerfile').read_text(encoding='utf-8'))
+
     def test_marca_gipuzkoa_mugituz(self):
         # 7/12/2026: logo propio. El completo en la cabecera; el símbolo, en el icono de la app y la pestaña
         import json

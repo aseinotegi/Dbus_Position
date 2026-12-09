@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.67.0 · Vehículos con imagen y versión visible
+
+Imágenes del usuario (autobús de Dbus, tren de Renfe y de Euskotren vistos desde arriba, PNG de 724×2172 con fondo
+transparente) recortadas y reducidas a 48 px de ancho en WebP (~2,5 KB cada una). En el mapa, 18×54 px el autobús y
+20×60 px los trenes, girados con el rumbo; la línea, en una placa de su color sin girar. Los trenes no traen rumbo:
+se calcula hacia su siguiente estación (`hacia_siguiente`); sin ese camino, la placa de antes. Visto en un iPhone
+simulado con datos de producción: se reconocen de cerca; con zoom de barrio, el autobús asoma por los dos lados de la
+placa. La versión de Información sale de la primera entrada de CHANGELOG.md, que ahora se copia en la imagen.
+
 ## 9/12/2026 (miércoles) · v0.66.0 · GPS al ritmo de Dbus y vigilado
 
 **Pedido (usuario)**: vigilar el retraso del GPS y recortar nuestra parte. Lo nuestro sumaba dos esperas: el

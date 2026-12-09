@@ -1220,7 +1220,20 @@ RUTAS_CARAS = ('/api/plan/planificar',)      # las que pueden costar segundos: l
 VERSIONADOS = ('estilo.css', 'i18n.js', 'app.js', 'manifest.webmanifest')
 
 
-def pagina_con_versiones(web):
+CHANGELOG = Path(__file__).resolve().parents[4] / 'CHANGELOG.md'
+
+
+def version_publicada(changelog=CHANGELOG):
+    """Versión de la primera entrada del registro de versiones («## [0.66.0] · …»), la que se despliega."""
+    import re
+    try:
+        m = re.search(r'^## \[(\d+\.\d+\.\d+)\]', changelog.read_text(encoding='utf-8'), re.M)
+    except OSError:
+        m = None
+    return m.group(1) if m else 'desarrollo'
+
+
+def pagina_con_versiones(web, version=None):
     """index.html con ``estilo.css?v=<huella>`` (y app.js, manifiesto). Cloudflare guarda CSS y JS 4 h en el
     navegador aunque digamos ``no-cache``: tras un despliegue se mezclaba la página nueva con el estilo viejo (el logo
     salía enorme). Con la huella del contenido, cada versión tiene su dirección y la caché no puede servir la antigua."""
@@ -1229,6 +1242,8 @@ def pagina_con_versiones(web):
     for nombre in VERSIONADOS:
         huella = hashlib.sha256((web / nombre).read_bytes()).hexdigest()[:12]
         html = html.replace(f'"{nombre}"', f'"{nombre}?v={huella}"')
+    # Usuario (9/12/2026): ver en Información qué versión hay desplegada
+    html = html.replace('{{VERSION}}', version or version_publicada())
     return html.encode('utf-8')
 
 

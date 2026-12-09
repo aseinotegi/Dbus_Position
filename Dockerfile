@@ -19,6 +19,8 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY plataforma/ plataforma/
 COPY operadores/ operadores/
+# La versión que enseña Información sale de aquí (primera entrada)
+COPY CHANGELOG.md ./
 
 EXPOSE 8000
 

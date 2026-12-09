@@ -10,12 +10,10 @@ const REFRESCO_MS = 15000;   // el GPS de Dbus llega cada ~2 min: no hace falta 
 const REFRESCO_CERCA_MS = 20000;
 const CLAVE_FAV = 'mapa-buses.favoritas';
 const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
-// Autobús visto desde arriba, apuntando al norte (se rota con el rumbo). Caja 46×46, centro (23,23).
-const SVG_BUS = `<svg viewBox="0 0 46 46" aria-hidden="true">
-  <path class="flecha" d="M23 1 L29 8 L17 8 Z"/>
-  <rect class="carroceria" x="13" y="8" width="20" height="34" rx="5"/>
-  <rect class="parabrisas" x="15.5" y="10" width="15" height="5" rx="2"/>
-</svg>`;
+// Vehículos vistos desde arriba, con el frente hacia el norte (se rotan con el rumbo). Usuario (9/12/2026): imágenes
+// propias de autobús de Dbus, Renfe y Euskotren en vez de recuadros; la línea va en una placa de su color encima.
+const IMG_VEHICULO = { dbus: 'vehiculos/bus.webp', renfe: 'vehiculos/renfe.webp', euskotren: 'vehiculos/euskotren.webp' };
+const imgVehiculo = (grupo) => `<img class="vehiculo" src="${IMG_VEHICULO[grupo]}" alt="" draggable="false">`;
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -602,8 +600,12 @@ function pintarTrenes() {
       const c = tramoPorVia(t.grupo, t.hacia_siguiente);
       if (c) (siguientes[t.grupo] ||= []).push(c);
     } else if (!estado.vias && t.hacia_siguiente?.length > 2) (siguientes[t.grupo] ||= []).push(t.hacia_siguiente);   // 2 puntos = recta: no
-    const icono = L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
-      html: `<span>${esc(t.linea || 'Tren')}</span>` });
+    const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;
+    const icono = rumbo == null
+      ? L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
+        html: `<span>${esc(t.linea || 'Tren')}</span>` })
+      : L.divIcon({ className: `tren-mapa con-imagen g-${t.grupo}`, iconSize: [60, 60], iconAnchor: [30, 30],
+        html: `<div class="cuerpo" style="transform:rotate(${rumbo.toFixed(1)}deg)">${imgVehiculo(t.grupo)}</div><span>${esc(t.linea || 'Tren')}</span>` });
     L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
       title: `${t.linea || 'Tren'} → ${t.destino || ''}` })
       .on('click', () => abrirTarjeta(L.latLng(t.lat, t.lon), async () => htmlTren(t)))
@@ -615,6 +617,18 @@ function pintarTrenes() {
     L.polyline(redDeVias(tramos), { pane: 'tramos', color: GRUPOS[g].color, weight: 3.5, opacity: 0.95, interactive: false, lineCap: 'round', lineJoin: 'round' })
       .addTo(capaSiguiente);
   }
+}
+// Hacia dónde va el tren: del primer al último punto de su camino hasta la siguiente estación (sin él, la placa de
+// siempre, sin imagen: no se sabe hacia dónde mirar)
+function rumboTren(t) {
+  const c = t.hacia_siguiente;
+  if (!c || c.length < 2) return null;
+  const [a1, b1] = c[0];
+  // el primer punto a más de ~20 m: la dirección de la vía junto al tren, sin el ruido de puntos casi iguales
+  const sig = c.find(([la, lo]) => Math.hypot(la - a1, (lo - b1) * Math.cos(a1 * Math.PI / 180)) > 0.00018);
+  if (!sig) return null;
+  const [a2, b2] = sig;
+  return (Math.atan2((b2 - b1) * Math.cos(a1 * Math.PI / 180), a2 - a1) * 180 / Math.PI + 360) % 360;
 }
 function htmlTren(t) {
   const tr = (texto, datos) => window.t(texto, datos);
@@ -967,7 +981,7 @@ function htmlBus(v, ant, rumbo = v.rumbo) {
     return `<div class="bus2 sin-rumbo${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}"><div class="cuerpo"><div class="cuadro"></div></div><div class="num">${esc(v.linea)}</div></div>`;
   }
   return `<div class="bus2${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}">
-    <div class="cuerpo" style="transform:rotate(${rumbo}deg)">${SVG_BUS}</div><div class="num">${esc(v.linea)}</div></div>`;
+    <div class="cuerpo" style="transform:rotate(${rumbo}deg)">${imgVehiculo('dbus')}</div><div class="num">${esc(v.linea)}</div></div>`;
 }
 const icono = (v, ant, rumbo) => L.divIcon({ className: 'bus-animado', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -20], tooltipAnchor: [0, 16], html: htmlBus(v, ant, rumbo) });
 // El bus se dibuja en su posición estimada (hasta 2 paradas por delante del GPS): su rumbo es el de la calle en ese
@@ -1174,7 +1188,7 @@ function pintarFantasmas(visibles) {
         e.espera_cabecera ? 'ha esperado en cabecera hasta su hora de salida' : '',
         e.factor > 1.15 ? `va un ${Math.round((e.factor - 1) * 100)} % más lento de lo normal` : e.factor < 0.87 ? 'va más rápido de lo normal' : '',
         e.esperando ? 'el GPS nuevo iba algo por detrás: el bus espera aquí en vez de retroceder' : '',
-        e.retenida ? 'detenida: esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 2 paradas' : '',
+        e.retenida ? 'detenida: esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 5 paradas' : '',
       ].filter(Boolean);
       f.marker.bindTooltip(`Último GPS (${horaLocal(v.gps_utc)}). El bus se dibuja ${metros(e.avance_m)} más adelante: lo que habrá avanzado desde entonces según ${esc(e.fuente || 'el modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}.`);
       f.linea.setLatLngs(r ? tramoEntre(r, v.via.m_gps, v.via.m) : e.tramo);
