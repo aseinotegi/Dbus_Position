@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.66.0] · 9/12/2026 · El GPS, en cuanto se publica, y vigilado
+- **Aviso si Dbus publica el GPS más tarde de lo normal**: el vigilante compara la mediana de los últimos 15 min
+  (recepción − hora GPS) con la de las 24 h anteriores y avisa por ntfy si la supera en más de 45 s durante dos
+  revisiones («Dbus: el GPS llega con 2:50 de retraso (lo normal en las 24 h anteriores, 1:45)»). Vale para todos los
+  operadores con posiciones, cada uno frente a sí mismo. El resumen diario incluye el retraso normal.
+- **Recogida al ritmo de la fuente**: el recolector aprende cada cuánto escribe Dbus sus ficheros (Last-Modified,
+  ~120 s) y en vez de leer cada 20 s espera hasta poco antes de la siguiente escritura y mira cada 3 s hasta que sale;
+  si no sale a su hora o el ritmo se vuelve irregular, vuelve a leer cada 20 s. El mapa comprueba cada 2 s si hay
+  un fichero nuevo guardado en vez de leer cada 15 s. Entre las dos, el GPS se pinta de media ~15 s antes.
+
 ## [0.65.1] · 9/12/2026 · El GPS de Dbus no ha empeorado
 - Información vuelve a decir que el GPS de Dbus llega con unos **dos** minutos de retraso. En la 0.65.0 se dijo tres:
   se había confundido la edad del GPS en el mapa con el retraso de publicación, que sigue en ~1:45 (medido del 27/11

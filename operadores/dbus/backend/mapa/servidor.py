@@ -50,7 +50,8 @@ MAX_DIST_TRAZADO_M = 120      # más lejos del recorrido no se confía en el rum
 RADIO_CERCANAS_M = 500
 VELOCIDAD_PIE_M_MIN = 75
 MAX_ESTIMACION_S = 600        # más allá no se dibuja posición estimada
-RETENER_TRAS_S = 240          # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
+MIRAR_LOTE_S = 2              # con --origen postgres, cada cuánto se mira si el recolector ha guardado un lote nuevo
+RETENER_TRAS_S = 240         # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
 FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
 CONFIRMA_M = 10               # el GPS está al menos esto más allá de la parada: el bus ya pasó (confirmado)
 AJUSTAR_POSICION_POR_RITMO = False   # medido el 7/12/2026: el ritmo empeora la posición (ver docs/modelos/05)
@@ -250,6 +251,19 @@ class Motor:
                 self.fecha_viaje[r['viaje_id']] = r['fecha']
             if r.get('viaje_id') and r.get('inicio'):
                 self.inicio_viaje[r['viaje_id']] = r['inicio']
+
+    def _hay_lote_nuevo(self):
+        """¿Ha guardado el recolector posiciones después del último lote leído? Así el GPS nuevo se pinta en ~2 s
+        en vez de esperar hasta --intervalo. Si falla la consulta, se espera a la ronda normal. Se compara con la
+        última consulta vista (no con el último lote): un fichero sin posiciones nuevas no provoca lecturas seguidas."""
+        try:
+            ultima = self.origen.ultima_recepcion()
+        except Exception:   # noqa: BLE001 - la ronda normal informa del error
+            return False
+        if ultima and ultima != getattr(self, 'consulta_vista', None):
+            self.consulta_vista = ultima
+            return True
+        return False
 
     def _paso_postgres(self):
         ahora = ahora_utc()
@@ -903,10 +917,13 @@ class Motor:
                 self.parar.wait(0.5)
             return
         if self.origen:
+            ultimo_paso = None
             while not self.parar.is_set():
-                inicio = time.monotonic()
-                self._paso_postgres()
-                self.parar.wait(max(1.0, self.args.intervalo - (time.monotonic() - inicio)))
+                if (ultimo_paso is None or time.monotonic() - ultimo_paso >= self.args.intervalo
+                        or self._hay_lote_nuevo()):
+                    ultimo_paso = time.monotonic()
+                    self._paso_postgres()
+                self.parar.wait(MIRAR_LOTE_S)
             return
         if self.modo == 'vivo':
             with ThreadPoolExecutor(max_workers=len(FUENTES) + 1) as pool:

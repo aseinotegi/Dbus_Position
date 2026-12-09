@@ -58,6 +58,33 @@ class TestPostgres(unittest.TestCase):
         self.assertEqual(self.alm.previsiones(self.operador, self.ahora + timedelta(seconds=30), [lunes]), 0)
         self.assertEqual(self.alm.previsiones(self.operador, self.ahora + timedelta(days=1), [martes]), 1)
 
+    def test_retraso_del_gps_y_ultimo_lote(self):
+        from types import SimpleNamespace
+        from psycopg.rows import dict_row
+        from operadores.dbus.backend.mapa.origen_postgres import OrigenPostgres
+        from plataforma.vigilancia import estado
+        # Fechas del año 2001: ninguna otra prueba escribe ahí
+        ahora = datetime(2001, 3, 1, 12, 0, tzinfo=timezone.utc)
+        fila = {k: None for k in ('ruta', 'viaje_id', 'sentido', 'inicio', 'etiqueta', 'rumbo', 'velocidad', 'parada',
+                                  'secuencia', 'estado_parada', 'ocupacion', 'ocupacion_pct')}
+        for minuto in range(20, 24 * 60, 2):                     # normal: 100 s
+            rec = ahora - timedelta(minutes=minuto)
+            self.alm.posiciones(self.operador, rec, [dict(fila, vehiculo_id='n', lat=43.3, lon=-2.0,
+                                                          gps=rec - timedelta(seconds=100))])
+        for k in range(40):                                      # últimos 15 min: 200 s
+            rec = ahora - timedelta(seconds=10 + 20 * k)
+            self.alm.posiciones(self.operador, rec, [dict(fila, vehiculo_id=f'r{k}', lat=43.3, lon=-2.0,
+                                                          gps=rec - timedelta(seconds=200))])
+        with self.psycopg.connect(DSN, row_factory=dict_row) as con:
+            r = estado._retraso_gps(con, 'dbus', ahora)
+        self.assertGreaterEqual(r['posiciones'], 40)
+        self.assertAlmostEqual(r['actual_s'], 200)
+        self.assertAlmostEqual(r['normal_s'], 100)
+        # El mapa ve en seguida que el recolector ha guardado un fichero nuevo de posiciones
+        recien = datetime.now(timezone.utc)
+        self.alm.consulta('dbus', 'posiciones', recien, 'ok')
+        self.assertGreaterEqual(OrigenPostgres(SimpleNamespace(resumen={}), DSN).ultima_recepcion(), recien)
+
     def test_exclusion_mutua(self):
         from plataforma.persistencia.postgres import AlmacenPostgres
         self.alm.adquirir()

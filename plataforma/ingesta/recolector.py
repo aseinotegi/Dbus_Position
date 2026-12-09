@@ -23,6 +23,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -42,6 +43,44 @@ EXTENSION = {'posiciones': '.pb', 'previsiones': '.pb', 'alertas': '.pb', 'siri_
 
 def ahora():
     return datetime.now(timezone.utc)
+
+
+# Feeds que se publican a ritmo fijo (Dbus escribe posiciones y previsiones cada ~120 s). Leídos cada `cadencia`, el
+# dato espera de media media cadencia a que lo recojamos; aprendiendo su ritmo por la hora de escritura del fichero
+# (Last-Modified), se espera hasta poco antes de la siguiente y entonces se consulta cada RAPIDO_S hasta que sale.
+RITMICOS = ('posiciones', 'previsiones')
+RITMO_ESCRITURAS = 4          # escrituras necesarias para fiarse del ritmo (3 intervalos)
+RITMO_TOLERANCIA_S = 20       # los intervalos medidos no difieren más que esto (Dbus: 115–128 s)
+RITMO_MIN_S = 40              # con publicaciones más seguidas, la cadencia normal ya basta
+RAPIDO_S = 3
+ADELANTO_S = 10               # se empieza a mirar este tiempo antes de la escritura prevista…
+MARGEN_S = 30                 # …y si a los 30 s de lo previsto no ha salido, se vuelve a la cadencia normal
+
+
+def proxima_consulta(escrituras, ahora_s, cadencia):
+    """Segundos hasta la próxima consulta de un feed rítmico. ``escrituras``: epoch de sus últimas Last-Modified."""
+    if len(escrituras) >= RITMO_ESCRITURAS:
+        intervalos = [b - a for a, b in zip(escrituras, escrituras[1:])][-(RITMO_ESCRITURAS - 1):]
+        periodo = sorted(intervalos)[len(intervalos) // 2]
+        if periodo >= RITMO_MIN_S and max(intervalos) - min(intervalos) <= RITMO_TOLERANCIA_S:
+            siguiente = escrituras[-1] + periodo
+            if ahora_s < siguiente - ADELANTO_S:
+                return siguiente - ADELANTO_S - ahora_s
+            if ahora_s <= siguiente + MARGEN_S:
+                return RAPIDO_S
+    return cadencia
+
+
+def anotar_escritura(escrituras, last_modified):
+    """Añade la hora de escritura del fichero si es nueva (lista acotada a RITMO_ESCRITURAS)."""
+    try:
+        t = parsedate_to_datetime(last_modified).timestamp() if last_modified else None
+    except (TypeError, ValueError):
+        t = None
+    if t is None or (escrituras and t <= escrituras[-1]):
+        return
+    escrituras.append(t)
+    del escrituras[:-RITMO_ESCRITURAS]
 
 
 def descargar_condicional(url, etag=None, last_modified=None, timeout=30, max_bytes=20_000_000):
@@ -120,7 +159,8 @@ class Recolector:
                                              'consultas': 0, 'cambios': 0, 'sin_cambios': 0, 'errores': 0,
                                              'errores_seguidos': 0, 'ultimo_error': None, 'ultimo_ok_utc': None,
                                              'ultimo_cambio_utc': None, 'entidades': None, 'etag': None,
-                                             'last_modified': None, 'sha256': None, 'bytes': None}
+                                             'last_modified': None, 'sha256': None, 'bytes': None,
+                                             'escrituras': []}
             self.feeds = feeds
         self.indice_actualizado = time.monotonic()
         nuevos = {f['url'] for f in feeds} - previos
@@ -141,6 +181,8 @@ class Recolector:
             http, cuerpo, etag, lm = descargar_condicional(feed['url'], est['etag'], est['last_modified'],
                                                            timeout=120 if feed['tipo'] in MAX_BYTES else 30,
                                                            max_bytes=MAX_BYTES.get(feed['tipo'], 20_000_000))
+            if cuerpo is not None and feed['tipo'] in RITMICOS:
+                anotar_escritura(est.setdefault('escrituras', []), lm)
             sha = hashlib.sha256(cuerpo).hexdigest() if cuerpo is not None else est['sha256']
             if cuerpo is None or sha == est['sha256']:
                 est['sin_cambios'] += 1
@@ -240,7 +282,7 @@ class Recolector:
             self.resumen_t = time.monotonic()
         with self.lock:
             feeds = [{'operador': f['operador'], 'tipo': f['tipo'], 'cadencia_s': f['cadencia'],
-                      **{k: v for k, v in self.estado[f['url']].items() if k not in ('proxima', 'etag')}}
+                      **{k: v for k, v in self.estado[f['url']].items() if k not in ('proxima', 'etag', 'escrituras')}}
                      for f in self.feeds]
         ok_reciente = sum(1 for f in feeds if f['ultimo_ok_utc'] and
                           (ahora() - datetime.fromisoformat(f['ultimo_ok_utc'].replace('Z', '+00:00'))).total_seconds() < 600)
@@ -292,8 +334,13 @@ class Recolector:
                     for f in pendientes:
                         est = self.estado[f['url']]
                         # tras errores seguidos, se espacian los reintentos (hasta 10 min)
-                        espera = f['cadencia'] * (2 ** min(est['errores_seguidos'], 5)) if est['errores_seguidos'] else f['cadencia']
-                        est['proxima'] = ahora_m + min(espera, max(f['cadencia'], 600))
+                        if est['errores_seguidos']:
+                            espera = min(f['cadencia'] * (2 ** min(est['errores_seguidos'], 5)), max(f['cadencia'], 600))
+                        elif f['tipo'] in RITMICOS:
+                            espera = proxima_consulta(est.get('escrituras') or [], time.time(), f['cadencia'])
+                        else:
+                            espera = f['cadencia']
+                        est['proxima'] = ahora_m + espera
                         self.en_curso.add(f['url'])
                 for f in pendientes:
                     pool.submit(self._tarea, f)
