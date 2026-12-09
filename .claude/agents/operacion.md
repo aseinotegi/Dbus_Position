@@ -3,7 +3,6 @@ name: operacion
 description: Despliegue, operación y seguridad. Úsalo para desplegar una versión fusionada en la Raspberry, revertir, revisar el vigilante y el panel, copias de seguridad, la base de experimentos en el PC, CI y GitHub Actions, Docker y Compose, dependencias, Cloudflare y los hallazgos de seguridad (S01–S10, Q11, Q17).
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: opus
-isolation: worktree
 color: red
 ---
 

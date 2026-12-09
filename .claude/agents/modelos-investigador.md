@@ -3,7 +3,6 @@ name: modelos-investigador
 description: Investigación de los modelos de posición y llegada de los autobuses. Úsalo para proponer y probar hipótesis (variables, métodos, filtros entre GPS, bus de delante, festivos, cabeceras), buscar oportunidades en los datos y, cuando el evaluador dé un veredicto favorable, llevar el modelo a producción.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: opus
-isolation: worktree
 color: green
 ---
 

@@ -3,7 +3,6 @@ name: revisor
 description: Revisión independiente de un PR antes de fusionarlo. Úsalo siempre tras cada PR de otro agente; responde APROBADO o BLOQUEADO con motivos concretos y mantiene docs/calidad/README.md. No escribe código.
 tools: Read, Grep, Glob, Bash, Edit, Skill
 model: opus
-isolation: worktree
 color: orange
 ---
 

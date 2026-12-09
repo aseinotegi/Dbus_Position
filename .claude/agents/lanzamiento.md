@@ -3,7 +3,6 @@ name: lanzamiento
 description: Temporal, mientras las tiendas sean la prioridad 1. Úsalo para fichas de App Store y Google Play en ES/EU/EN, la política de privacidad, los formularios de datos (privacidad de Apple y seguridad de datos de Google) y comprobar las normas de revisión (4.2, 5.1.1, 5.2 de Apple y las de Google Play). Solo textos.
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch
 model: sonnet
-isolation: worktree
 color: pink
 ---
 

@@ -51,8 +51,13 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
 1. **Maestro**: issue en GitHub con problema, criterio de aceptación, dueño (etiqueta `zona:<agente>`), ID
    (Qxx, Ax, 1h…) y dependencias. Etiqueta de estado: `en-curso`, `bloqueado`, `espera-director`.
 2. **Dueño**: rama `<agente>/<tema>` desde main (la rama permanente de experimentos es
-   `modelos-investigador/experimentos`) (cada agente trabaja en su propio worktree), cambio con su prueba
-   de regresión, PR con la plantilla completa y `Closes #N`. Devuelve al maestro el resumen de entrega (abajo).
+   `modelos-investigador/experimentos`), cambio con su prueba de regresión, PR con la plantilla completa y
+   `Closes #N`. Devuelve al maestro el resumen de entrega (abajo).
+   **Cada agente trabaja en su propio worktree, nunca en el árbol principal** (es del director y puede tener
+   cambios sin guardar): `git fetch origin && git worktree add .claude/worktrees/<agente>-<tema> -b <rama> origin/main`
+   (o `--detach origin/<rama>` para una rama que ya existe), todo el trabajo dentro de esa carpeta, y al terminar
+   y hacer push, `git worktree remove .claude/worktrees/<agente>-<tema>`. El aislamiento automático de Claude Code
+   (`isolation: worktree`) no se usa: en Windows rechaza sus propios worktrees al comparar `c:` con `C:`.
 3. **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
 4. **Maestro**: con APROBADO y la CI en verde, añade a la rama su commit de CHANGELOG, versión y diario; si el
    cambio cierra o abre un Qxx, el revisor añade el suyo en `docs/calidad/README.md`. Espera la CI y fusiona

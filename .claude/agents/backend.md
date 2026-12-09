@@ -3,7 +3,6 @@ name: backend
 description: Datos y API de la plataforma. Úsalo para cambios en ingesta, persistencia y migraciones, red de transporte y red multimodal, planificador, API, servidor del mapa de Dbus (incluido el modo simulación/repetición del lado servidor) y fuentes de los operadores.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
-isolation: worktree
 color: blue
 ---
 

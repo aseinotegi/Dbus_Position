@@ -3,7 +3,6 @@ name: modelos-evaluador
 description: Dueño de la medición de los modelos de autobús. Úsalo para registrar experimentos antes de probarlos, dar el veredicto sobre un candidato, calcular las métricas de experiencia, vigilar a diario el modelo en producción (deriva, líneas que empeoran) y escribir el informe semanal.
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 model: opus
-isolation: worktree
 color: yellow
 ---
 
