@@ -7,9 +7,10 @@ dónde dibujaría el bus cada estrategia, usando solo lo recibido hasta entonces
 
 Estrategias:
 - **quieto**: la última posición recibida.
-- **continuo_recepcion**: avance continuo desde que se recibe el GPS (lo que hace hoy el mapa): 2 paradas como
-  máximo, se detiene a los 4 min.
-- **continuo_gps**: avance continuo contando también el retraso de publicación (desde la hora del GPS).
+- **continuo_recepcion**: avance continuo desde que se recibe el GPS: 2 paradas como máximo, se detiene a los 4 min.
+- **continuo_gps**: avance continuo contando también el retraso de publicación (desde la hora del GPS), con el
+  tope de paradas del mapa (``MAX_PARADAS_ADELANTE``).
+- **tope2_sin_retroceso**, **tope3_sin_retroceso**: como el mapa, con 2 (lo que hacía hasta el 9/12/2026) o 3 paradas.
 - **paso_intermedio**: a los 60 s de recibirlo, un único salto a la posición estimada (máximo 1 parada).
 - **por_paradas**: el bus solo salta a la parada siguiente cuando la estimación indica que ya la ha pasado
   (con 40 m de margen), como mucho una parada por delante.
@@ -37,16 +38,21 @@ from operadores.dbus.backend.fuentes import cargar_gtfs
 from operadores.dbus.backend.historico import pasos_por_parada as hist
 from operadores.dbus.backend.historico import postgres as pg
 from operadores.dbus.backend.prediccion import evaluacion as ev
-from operadores.dbus.backend.prediccion.tiempos_de_tramo import Predictor
+from operadores.dbus.backend.prediccion.tiempos_de_tramo import MAX_PARADAS_ADELANTE, Predictor
 from plataforma.comun.config import DATOS, INFORMES
 
-ESTRATEGIAS = ('quieto', 'continuo_recepcion', 'continuo_gps', 'continuo_sin_retroceso', 'paso_intermedio',
-               'por_paradas', 'paradas_sin_retroceso')
-SIN_RETROCESO = {'continuo_sin_retroceso', 'paradas_sin_retroceso'}
+ESTRATEGIAS = ('quieto', 'continuo_recepcion', 'continuo_gps', 'continuo_sin_retroceso', 'tope2_sin_retroceso',
+               'tope3_sin_retroceso', 'paso_intermedio', 'por_paradas', 'paradas_sin_retroceso')
+SIN_RETROCESO = {'continuo_sin_retroceso', 'tope2_sin_retroceso', 'tope3_sin_retroceso', 'paradas_sin_retroceso'}
+# Paradas por delante del último GPS que puede adelantarse la estimación continua
+TOPES = {'continuo_gps': MAX_PARADAS_ADELANTE, 'continuo_sin_retroceso': MAX_PARADAS_ADELANTE,
+         'tope2_sin_retroceso': 2, 'tope3_sin_retroceso': 3}
 ESTRATEGIA_MAPA = 'continuo_sin_retroceso'      # la que usa el mapa
 NOMBRES = {'quieto': 'Quieto en el último GPS', 'continuo_recepcion': 'Continuo desde la recepción',
            'continuo_gps': 'Continuo desde la hora GPS',
            'continuo_sin_retroceso': 'Continuo desde la hora GPS, sin retroceder (mapa)',
+           'tope2_sin_retroceso': 'Igual, con tope de 2 paradas (hasta el 9/12/2026)',
+           'tope3_sin_retroceso': 'Igual, con tope de 3 paradas',
            'paso_intermedio': 'Un paso intermedio a los 60 s',
            'por_paradas': 'Por paradas (solo si ya la ha pasado)',
            'paradas_sin_retroceso': 'Por paradas, sin retroceder'}
@@ -55,7 +61,9 @@ MAX_ESPERA_S = 300          # más allá de 5 min sin GPS nuevo no se evalúa
 RETENER_S = 240
 MARGEN_PARADA_M = 40
 RETROCESO_M = 25
-PARADAS_CURVA = 4
+PARADO_M = 5                # en 10 s el bus dibujado se mueve menos que esto…
+MOVIENDOSE_M = 30           # …mientras el real avanza más que esto: «parado en el mapa»
+PARADAS_CURVA = MAX_PARADAS_ADELANTE + 2   # la curva prevista llega más allá del tope
 
 
 def curva_avance(pred, shape, rec, metros, t_inicio):
@@ -97,6 +105,7 @@ class Acumulador:
         self.por_espera = defaultdict(list)       # (estrategia, tramo de espera) -> [error_m]
         self.saltos = defaultdict(list)           # estrategia -> [salto_m al llegar el GPS siguiente]
         self.por_linea = defaultdict(lambda: array('f'))   # línea -> [error_m] de la estrategia del mapa (panel)
+        self.parado = defaultdict(lambda: [0, 0])  # estrategia -> [pasos parado en el mapa, pasos con el real moviéndose]
 
 
 def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
@@ -117,20 +126,21 @@ def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
         curva_rec = [(t + (recibido - t_gps), m) for t, m in curva]   # misma curva, empezando al recibirlo
         tope2 = paradas_delante(rec, m0, 2)
         tope1 = paradas_delante(rec, m0, 1)
+        topes = {e: (rec.largo if n is None else paradas_delante(rec, m0, n)) for e, n in TOPES.items()}
         intermedio = min(tope1, en(curva, recibido + timedelta(seconds=60)))
         # Lo que se estaba dibujando justo antes de llegar este GPS: base de las variantes sin retroceso
         base = {e: f(recibido - timedelta(seconds=1)) for e, f in anterior.items()} if anterior else {}
 
         def crudo(estrategia, tau, recibido=recibido, curva=curva, curva_rec=curva_rec, tope1=tope1, tope2=tope2,
-                  intermedio=intermedio, m0=m0):
+                  intermedio=intermedio, m0=m0, topes=topes):
             espera = (tau - recibido).total_seconds()
             ref = recibido + timedelta(seconds=min(espera, RETENER_S))
             if estrategia == 'quieto':
                 return m0
             if estrategia == 'continuo_recepcion':
                 return max(m0, min(tope2, en(curva_rec, ref)))
-            if estrategia in ('continuo_gps', 'continuo_sin_retroceso'):
-                return max(m0, min(tope2, en(curva, ref)))
+            if estrategia in TOPES and estrategia != 'continuo_recepcion':
+                return max(m0, min(topes[estrategia], en(curva, ref)))
             if estrategia == 'paso_intermedio':
                 return max(m0, intermedio) if espera >= 60 else m0
             if estrategia in ('por_paradas', 'paradas_sin_retroceso'):
@@ -148,6 +158,7 @@ def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
                 acc.saltos[e].append(dibujo[e](recibido) - base[e])
 
         tau = recibido
+        previo_real, previo_dibujo = None, {}
         while tau < siguiente_recibido:
             j = bisect.bisect_right(tiempos, tau) - 1           # GPS reales que rodean a tau
             if 0 <= j < len(puntos) - 1 and (puntos[j + 1][0] - puntos[j][0]).total_seconds() <= 330:
@@ -156,11 +167,19 @@ def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
                 espera = (tau - recibido).total_seconds()
                 cubo = '0–60 s' if espera < 60 else '60–120 s' if espera < 120 else '120–300 s'
                 for e in ESTRATEGIAS:
-                    err = abs(dibujo[e](tau) - real)
+                    dib = dibujo[e](tau)
+                    err = abs(dib - real)
                     acc.errores[e].append(err)
                     acc.por_espera[(e, cubo)].append(err)
                     if linea and e == ESTRATEGIA_MAPA:
                         acc.por_linea[linea].append(err)
+                    if previo_real is not None and real - previo_real > MOVIENDOSE_M:
+                        acc.parado[e][1] += 1
+                        acc.parado[e][0] += abs(dib - previo_dibujo[e]) < PARADO_M
+                    previo_dibujo[e] = dib
+                previo_real = real
+            else:
+                previo_real = None
             tau += timedelta(seconds=PASO_S)
         anterior = dibujo
 
@@ -175,15 +194,18 @@ def informe(acc, contexto):
          f"Datos: {contexto['desde']} → {contexto['hasta']} · {contexto['viajes']} viajes · "
          f"{len(acc.errores['quieto']):,} instantes evaluados (cada {PASO_S} s)".replace(',', '.'), '',
          'Error = distancia a lo largo del recorrido entre donde se dibuja el bus y donde estaba de verdad. '
-         'Salto = cuánto se mueve el bus al llegar el GPS siguiente (negativo: vuelve atrás).', '',
-         '| Estrategia | Error mediano | Error p90 | ≤ 100 m | Salto mediano | Retrocesos > 25 m | Saltos > 300 m |',
-         '| --- | --- | --- | --- | --- | --- | --- |']
+         'Salto = cuánto se mueve el bus al llegar el GPS siguiente (negativo: vuelve atrás). Parado en el mapa = '
+         f'de los intervalos de {PASO_S} s en que el bus real avanza más de {MOVIENDOSE_M} m, en cuántos el dibujado '
+         f'se mueve menos de {PARADO_M} m.', '',
+         '| Estrategia | Error mediano | Error p90 | ≤ 100 m | Salto mediano | Retrocesos > 25 m | Saltos > 300 m | Parado en el mapa |',
+         '| --- | --- | --- | --- | --- | --- | --- | --- |']
     for e in ESTRATEGIAS:
         err, sal = acc.errores[e], acc.saltos[e]
         l.append(f"| {NOMBRES[e]} | {q(err, .5):.0f} m | {q(err, .9):.0f} m | "
                  f"{100 * sum(x <= 100 for x in err) / len(err):.0f} % | {q([abs(x) for x in sal], .5):.0f} m | "
                  f"{100 * sum(x < -RETROCESO_M for x in sal) / len(sal):.0f} % | "
-                 f"{100 * sum(abs(x) > 300 for x in sal) / len(sal):.0f} % |")
+                 f"{100 * sum(abs(x) > 300 for x in sal) / len(sal):.0f} % | "
+                 f"{100 * acc.parado[e][0] / max(1, acc.parado[e][1]):.0f} % |")
     l += ['', '## Error mediano según el tiempo desde que llegó el GPS', '',
           '| Estrategia | 0–60 s | 60–120 s | 120–300 s |', '| --- | --- | --- | --- |']
     for e in ESTRATEGIAS:

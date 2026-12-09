@@ -31,7 +31,7 @@ retraso y por eso apenas mejoran.
 1. **Punto de partida**: la posición del GPS sobre el recorrido y su hora.
 2. **Avance**: tiempos de tramo, desde la hora del GPS hasta ahora (el ritmo del bus solo se usa en las llegadas).
 3. **Cabecera**: si está en la primera parada, no avanza hasta su hora de salida.
-4. **Tope**: no pasa de la **2.ª parada** por delante del último GPS.
+4. **Tope**: no pasa de la **5.ª parada** por delante del último GPS (hasta la v0.64.0, la 2.ª; ver abajo).
 5. **Retención**: si pasan **4 min** desde que se recibió el GPS sin otro nuevo, deja de avanzar (algo pasa).
 6. **Caducidad**: con un GPS de más de **10 min**, no se estima.
 7. **Nunca hacia atrás**: si el GPS nuevo deja la estimación por detrás de lo ya dibujado, el bus **espera** donde
@@ -52,7 +52,8 @@ Medir bien no basta: también tiene que verse bien.
 - **Gira con la calle.** La orientación se calcula entre 15 m antes y 15 m después del bus (suaviza trazados con
   muchos vértices) y nunca da vueltas de 360°.
 - **Persigue, no salta.** El bus se acerca a su posición objetivo un ~28 % de lo que le falta cada segundo
-  (constante de 3 s), con un mínimo de 3 m/s. Una corrección de 300 m se ve como un acelerón de unos segundos.
+  (constante de 3 s), con un mínimo de 3 m/s y, desde la v0.65.0, **como mucho 22 m/s (~80 km/h)**: una corrección
+  de 300 m se reparte en ~14 s en vez de verse como un acelerón de 3 s.
 - **Salto directo** solo si cambia de viaje o la diferencia es mayor de 3 km.
 - **El último GPS** se muestra como un punto pequeño sobre el recorrido, unido al bus por una línea de puntos.
 
@@ -60,6 +61,28 @@ Medir bien no basta: también tiene que verse bien.
 
 Error mediano de ~110 m en el primer minuto tras recibir el GPS, ~175 m entre 1 y 2 min y ~255 m a partir de ahí.
 El bus del mapa es una **referencia aproximada**; lo que se promete es la hora de llegada.
+
+## Tope de 2 a 5 paradas (9/12/2026, v0.65.0)
+
+**Problema (usuario)**: los buses se quedaban quietos 1–2 min y, al llegar el GPS, avanzaban de golpe. **Causa**: el
+GPS de Dbus llega ahora con ~3 min (mediana 183 s, p90 261 s; antes 1:46) y en ese tiempo el bus ya ha pasado más de
+dos paradas, así que la estimación chocaba con el tope y se quedaba allí: en producción, el 54 % de los buses estaba
+en el tope y el 53 % no se había movido en 10 s.
+
+Medido con `evaluar-posicion --dias 7` (18.638 viajes, 2,76 millones de instantes). «Parado en el mapa»: el bus
+dibujado se mueve menos de 5 m en 10 s mientras el real avanza más de 30 m.
+
+| Tope | Error mediano | p90 | Saltos > 300 m al llegar el GPS | Parado en el mapa |
+| --- | --- | --- | --- | --- |
+| 2 paradas (hasta la v0.64.0) | 139 m | 498 m | 36 % | 52 % |
+| 3 paradas | 116 m | 376 m | 17 % | 26 % |
+| 4 paradas | 113 m | 351 m | 9 % | 16 % |
+| **5 paradas** | **112 m** | **347 m** | **6 %** | **13 %** |
+| 6 paradas | 112 m | 347 m | 5 % | 12 % |
+
+Se elige 5: a partir de ahí apenas mejora y el tope sigue protegiendo de una estimación desbocada. Queda un 13 % de
+tiempo parado en el mapa que no se ha desglosado (candidatos: retención tras 4 min sin GPS y espera tras un GPS que
+queda por detrás de lo dibujado). La prueba es `tests/operadores/dbus/test_posicion_mapa.py`.
 
 ## Mejoras previstas
 

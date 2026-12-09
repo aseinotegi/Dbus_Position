@@ -1070,10 +1070,13 @@ function pintar() {
 
 /* ------------------------------------------------------------------ movimiento a lo largo del recorrido */
 // El navegador conoce el trazado de cada viaje (puntos y metros acumulados) y desplaza el bus por él: en las curvas
-// sigue la calle y gira con ella. No salta al objetivo: lo persigue (se acerca un 30 % por segundo, mínimo 3 m/s),
-// así que una corrección grande se reparte en varios segundos y el movimiento parece continuo.
+// sigue la calle y gira con ella. No salta al objetivo: lo persigue (se acerca un 30 % por segundo, mínimo 3 m/s y
+// como mucho VEL_MAX_MS), así que una corrección grande se reparte en varios segundos y el movimiento parece continuo.
+// Usuario (9/12/2026): las correcciones de cientos de metros se veían como avances bruscos; con el tope de velocidad,
+// 300 m se recorren en ~14 s en vez de ~3 s.
 const PERSECUCION_S = 3;
 const VEL_MIN_MS = 3;
+const VEL_MAX_MS = 22;                 // ~80 km/h: más rápido que un autobús urbano no se dibuja
 const recorridos = new Map();          // shape -> {puntos, acum} | 'cargando'
 function recorridoDe(shape) {
   const r = recorridos.get(shape);
@@ -1141,7 +1144,7 @@ function animar(ahora) {
     const falta = a.t - a.m;
     if (falta < 0.3) continue;
     if (!estado.busesSueltos) { a.m = a.t; colocar(m); continue; }   // en la burbuja: de una vez, sin animar
-    a.m += Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt));
+    a.m += Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt), VEL_MAX_MS * dt);
     colocar(m);
   }
   requestAnimationFrame(animar);
@@ -1498,8 +1501,10 @@ async function cargarFavoritas() {
 
 // «Pasando»: su hora pasó y ningún GPS lo ha dejado atrás todavía (nunca «ha pasado» sin confirmar; 7/12/2026)
 const textoMinutos = (x) => (x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : x.minutos < 60 ? t('{n} min', { n: x.minutos }) : x.hora);
-// De dónde sale cada hora (8/12/2026, competencia C1): «en directo», «+3 min» si va con retraso según el dato en
-// directo, o «horario» si no hay dato en directo. Nunca un horario que parezca tiempo real.
+// De dónde sale cada hora (8/12/2026, competencia C1): «en directo», «con retraso» / «adelantado» según el dato en
+// directo, u «horario» si no hay dato en directo. Nunca un horario que parezca tiempo real. Sin cifras (9/12/2026):
+// «3 min» con «+3 min» debajo se leía como «¿6 o 3?»; el número grande es siempre lo que falta (ya con el retraso) y
+// los minutos de retraso van solo en la ayuda y para el lector de pantalla.
 const RETRASO_ETIQUETA_S = 120;
 const enDirecto = (x) => (x.tiempo_real != null ? !!x.tiempo_real : !!x.origen && x.origen !== 'horario');
 function etiquetaSalida(x) {
@@ -1507,8 +1512,14 @@ function etiquetaSalida(x) {
   if (!enDirecto(x)) return `<small class="etq etq-horario" title="${t('Hora del horario, sin datos en directo')}">${t('horario')}</small>`;
   const r = x.retraso_s;
   const n = r == null ? 0 : Math.round(Math.abs(r) / 60);
-  if (r != null && r >= RETRASO_ETIQUETA_S) return `<small class="etq etq-retraso" title="${t('Con {n} min de retraso', { n })}">${t('+{n} min', { n })}</small>`;
-  if (r != null && r <= -RETRASO_ETIQUETA_S) return `<small class="etq etq-adelanto" title="${t('Adelantado {n} min', { n })}">${t('−{n} min', { n })}</small>`;
+  if (r != null && r >= RETRASO_ETIQUETA_S) {
+    const ayuda = t('Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta', { n });
+    return `<small class="etq etq-retraso" title="${ayuda}" aria-label="${ayuda}">${t('con retraso')}</small>`;
+  }
+  if (r != null && r <= -RETRASO_ETIQUETA_S) {
+    const ayuda = t('Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta', { n });
+    return `<small class="etq etq-adelanto" title="${ayuda}" aria-label="${ayuda}">${t('adelantado')}</small>`;
+  }
   return `<small class="etq etq-directo" title="${t('Hora prevista con datos en directo')}">${t('en directo')}</small>`;
 }
 /* ------------------------------------------------------------------ avisos de los operadores */

@@ -87,6 +87,23 @@ class TestPagina(unittest.TestCase):
         self.assertIn('.sin-transicion .bus2 .cuerpo { transition: none !important; }',
                       (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
 
+    def test_una_correccion_grande_no_se_dibuja_como_un_salto(self):
+        # Usuario (9/12/2026): al llegar el GPS el bus avanzaba cientos de metros en un par de segundos
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        cte = {n: float(re.search(rf'const {n} = ([\d.]+);', js).group(1))
+               for n in ('PERSECUCION_S', 'VEL_MIN_MS', 'VEL_MAX_MS')}
+        self.assertIn('a.m += Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt), VEL_MAX_MS * dt);', js)
+        self.assertLessEqual(cte['VEL_MAX_MS'], 25, 'no más rápido que un bus a ~90 km/h')
+        self.assertGreater(cte['VEL_MAX_MS'], 15, 'un bus real a 50 km/h no se queda atrás')
+        # 300 m de corrección a 60 fotogramas por segundo: debe repartirse en más de 10 s
+        dt, m, t = 1 / 60, 0.0, 0.0
+        k = 1 - 2.718281828 ** (-dt / cte['PERSECUCION_S'])
+        while 300 - m > 0.3:
+            falta = 300 - m
+            m += min(falta, max(falta * k, cte['VEL_MIN_MS'] * dt), cte['VEL_MAX_MS'] * dt)
+            t += dt
+        self.assertGreater(t, 10)
+
     def test_dbizi_en_el_ordenador_ofrece_las_dos_tiendas(self):
         # El usuario (7/12/2026): «no me lleva a PBSC». Sin móvil reconocido el enlace iba a dbizi.eus
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
@@ -211,12 +228,20 @@ class TestPagina(unittest.TestCase):
         self.assertIn('function etiquetaSalida(x)', js)
         self.assertGreaterEqual(js.count('etiquetaSalida(x)'), 6, 'definición y cinco sitios')
         cuerpo = js.split('function etiquetaSalida(x)')[1].split('\n}\n')[0]
-        for texto in ("t('horario')", "t('en directo')", "t('+{n} min', { n })"):
+        for texto in ("t('horario')", "t('en directo')", "t('con retraso')", "t('adelantado')"):
             self.assertIn(texto, cuerpo)
+        # Usuario (9/12/2026): «3 min» con «+3 min» debajo no se entendía (¿llega en 3 o en 6?). La etiqueta no lleva
+        # cifras; los minutos de retraso, solo en la ayuda, que dice que el tiempo que falta ya los incluye
+        visibles = re.findall(r'>\$\{([^}]*)\}</small>', cuerpo)
+        self.assertTrue(visibles)
+        for texto in visibles:
+            self.assertNotIn('{n}', texto, f'cifra en la etiqueta visible: {texto}')
+        self.assertIn('el tiempo que falta ya lo tiene en cuenta', cuerpo)
         self.assertIn('.etq-horario', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
         info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
-        self.assertIn('<b>en directo</b>', info)
-        self.assertIn('<b>zuzenean</b>', info)
+        for texto in ('<b>en directo</b>', '<b>zuzenean</b>', '<b>con retraso</b>', '<b>delayed</b>', 'el retraso ya está incluido'):
+            self.assertIn(texto, info)
+        self.assertNotIn('<b>+3 min</b>', info)
 
     def test_avisos_de_los_operadores_en_ficha_tus_lineas_y_paradas(self):
         # Competencia C2 (8/12/2026): obras, desvíos y ascensores de Dbus y Renfe donde se mira la línea o la parada

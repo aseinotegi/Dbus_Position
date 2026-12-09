@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 9/12/2026 (miércoles) · v0.65.0 · Letreros y buses parados
+
+**Problema (usuario)**: «3 min» con «+3 min» debajo no se sabe si son 3 o 6; y los buses se quedaban quietos 1–2 min
+y luego avanzaban de golpe. **Letreros**: el número es siempre lo que falta (con el retraso dentro) y debajo solo
+«con retraso»/«adelantado». **Mapa**: medido en producción, el GPS de Dbus ya llega con 183 s de mediana (antes 1:46)
+y el 54 % de los buses estaba clavado en el tope de 2 paradas. Repetidos 7 días con topes de 2 a 6 paradas: con 5,
+parado en el mapa 52 % → 13 %, saltos > 300 m 36 % → 6 %, error mediano 139 → 112 m; con 6 ya no mejora. Además, el
+navegador no dibuja el bus a más de 22 m/s.
+
 ## 9/12/2026 (miércoles) · v0.64.0 · Horarios de otro día (C5)
 
 Medido en la Raspberry: construir la red de un día cuesta 19 s y el planificador ocupa 381 MiB de su límite de 1 GiB,

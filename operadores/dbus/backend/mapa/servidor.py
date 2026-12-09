@@ -41,7 +41,7 @@ from operadores.dbus.backend.historico.almacen import Almacen
 from operadores.dbus.backend.prediccion import evaluacion as ev
 from operadores.dbus.backend.prediccion import margen
 from operadores.dbus.backend.prediccion import viaje_anterior as va
-from operadores.dbus.backend.prediccion.tiempos_de_tramo import Predictor
+from operadores.dbus.backend.prediccion.tiempos_de_tramo import MAX_PARADAS_ADELANTE, Predictor
 from operadores.dbus.backend.seguimiento_flota.fusion import Fusion
 
 FRONTEND = Path(__file__).resolve().parents[2] / 'frontend'
@@ -51,7 +51,6 @@ RADIO_CERCANAS_M = 500
 VELOCIDAD_PIE_M_MIN = 75
 MAX_ESTIMACION_S = 600        # más allá no se dibuja posición estimada
 RETENER_TRAS_S = 240          # sin GPS nuevo en este tiempo, la estimación se detiene (no sigue avanzando)
-MAX_PARADAS_ADELANTE = 2      # la estimación no pasa de la 2.ª parada por delante del último GPS
 FACTOR_MIN, FACTOR_MAX = 0.6, 2.5
 CONFIRMA_M = 10               # el GPS está al menos esto más allá de la parada: el bus ya pasó (confirmado)
 AJUSTAR_POSICION_POR_RITMO = False   # medido el 7/12/2026: el ritmo empeora la posición (ver docs/modelos/05)
