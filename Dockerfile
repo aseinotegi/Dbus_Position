@@ -1,5 +1,5 @@
 # Imagen común a la plataforma y a todos los operadores (recolectores, API, herramientas). Python 3.12, amd64/arm64.
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
