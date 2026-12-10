@@ -18,7 +18,11 @@ seguridad `operadores/dbus/frontend/humo/humo.py`, que carga la app en Chromium 
 red salvo unpkg con caché) y recorre Mapa, Líneas, Cerca e Info en es/eu/en; falla ante errores de consola,
 excepciones, peticiones sin dato de prueba u hojas de estilo sin reglas. Playwright funciona en la Raspberry (arm64)
 en un venv. El revisor bloqueó una vez: las hojas CSS se servían como JavaScript y la app se probaba sin estilos.
-**Pendiente**: job de CI que la ejecute (operacion) y excluir `humo/` de lo que sirve el mapa; datos de prueba mínimos
+**PR #120 (operacion)**: job `humo` en la CI (Playwright 1.65.3 fijado en el job, es / eu con ubicación / en, ~40 s
+en paralelo) dentro de «Calidad obligatoria»; `humo/` fuera de la imagen (`.dockerignore`, comprobado en
+`tests/compose.py`). Avanza Q10 sin cerrarlo. Pendiente menor: incluir la imagen del runner en la clave de caché del
+navegador; unpkg es una dependencia de disponibilidad de la CI.
+**Pendiente (de #118)**: excluir `humo/` del servidor en desarrollo local (backend); datos de prueba mínimos
 (no cubre aún el pintado de líneas ni llegadas).
 
 ## 10/12/2026 (jueves) · v0.67.10 · Cerca en orden de distancia (#115)

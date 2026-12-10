@@ -3,6 +3,8 @@ logs/
 tests/
 docs/
 operadores/*/despliegue/windows/
+# Prueba de humo (#117): herramienta de la CI, el mapa no la sirve
+operadores/*/frontend/humo/
 **/__pycache__/
 *.pyc
 .git/
