@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · Reestructuración del frontend: util.js (#117)
+
+**Hecho**: PR #121 (frontend): 14 funciones puras de `app.js` a `util.js` (47 líneas) con 10 pruebas Node; `app.js` y
+`planifica.js` pasan a módulos ES (`app.js` 2.412 → 2.366 líneas); se borra una `cargarFavoritas` duplicada que nunca
+se ejecutaba. El revisor bloqueó una vez: el importmap dejaba la app en blanco en Safari/iOS < 16.4 (el mínimo es
+Safari 14) y la prueba de humo, solo con Chromium, no lo veía. Decisión del equipo: imports relativos sin importmap y una
+prueba que lo fija. Abre Q25 (caché de los módulos). **No se despliega** hasta fusionar #123 (versionado de `util.js`).
+
 ## 10/12/2026 (jueves) · Reestructuración del frontend, fase 1: prueba de humo en Chromium (#117)
 
 **Despliegue de la v0.67.10 (10/12, 11:52 UTC, sesión del director en producción)**: revisión `9583540`, etiqueta
