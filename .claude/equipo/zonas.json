@@ -24,6 +24,7 @@
       "docs/captura-original-LEEME.md",
       "docs/equipo/**",
       "tests/test_uso.py",
+      "tests/test_nucleo.py",
       "docs/producto/README.md"
     ],
     "backend": [

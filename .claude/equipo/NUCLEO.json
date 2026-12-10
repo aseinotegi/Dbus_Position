@@ -1,0 +1,8 @@
+{
+  "base": "equipo-agentes",
+  "version": "0.1.0",
+  "ficheros": {
+    "zonas.py": "3b517d8a8e144a3b81e31e3232930751fc3cb43fae11633a0671d2d9fd17d2ad",
+    "uso.py": "468d59b6cd4fc4852b74e8294d452e4758a4dad42e9ac1f7470eed7f6e4817bf"
+  }
+}
