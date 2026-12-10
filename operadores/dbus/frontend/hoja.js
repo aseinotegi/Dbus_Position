@@ -8,6 +8,18 @@ export const gestoHoja = (dy, arrastrado) => (arrastrado && Math.abs(dy) > 30 ? 
 // al arrastrar ni al hacer zoom, y las marcas no lo propagan: abren su parada sin recoger la hoja.
 export const recogeAlTocarMapa = (abierta, tab) => abierta === true && tab !== 'planifica';
 
+// Un doble toque (zoom) no debe recoger la hoja: Leaflet da «click» en el primer toque y «dblclick» después. Se espera
+// un instante (250 ms, no se nota) y, si llega el doble, se anula. `plazo` y `anular` se inyectan para probarlo.
+export const ESPERA_DOBLE_TOQUE = 250;
+export function toqueSimple(accion, { plazo = setTimeout, anular = clearTimeout, ms = ESPERA_DOBLE_TOQUE } = {}) {
+  let pendiente = null;
+  const cancelar = () => { if (pendiente != null) { anular(pendiente); pendiente = null; } };
+  return {
+    toque: () => { cancelar(); pendiente = plazo(() => { pendiente = null; accion(); }, ms); },
+    doble: cancelar,
+  };
+}
+
 export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera }) {
   const $ = (s) => document.querySelector(s);
   function alternarHoja(abrir) {
@@ -32,7 +44,9 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   });
   asa.addEventListener('click', () => { if (!arrastrado) alternarHoja(); arrastrado = false; });
 
-  mapa.on('click', () => { if (recogeAlTocarMapa($('#hoja-buses').dataset.abierta === 'true', estado.tab)) alternarHoja(false); });
+  const recoger = toqueSimple(() => { if (recogeAlTocarMapa($('#hoja-buses').dataset.abierta === 'true', estado.tab)) alternarHoja(false); });
+  mapa.on('click', recoger.toque);
+  mapa.on('dblclick zoomstart', recoger.doble);
 
   function cambiarTab(tab) {
     estado.tab = tab;

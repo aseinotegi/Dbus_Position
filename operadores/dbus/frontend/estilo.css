@@ -1012,15 +1012,22 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 /* Móvil: sin + y − (se hace zoom con los dedos; queda ⌖) y los créditos plegados en un botón «i» */
 @media (max-width: 899px) {
   .controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }
-  .leaflet-control-attribution.compacta { position: relative; width: 26px; height: 26px; margin: 0 10px 10px 0 !important; padding: 0;
-    border-radius: 50%; overflow: hidden; background: rgba(255,255,255,.88); box-shadow: 0 1px 4px rgba(0,0,0,.25);
-    font-size: 0; line-height: 0; color: transparent; cursor: pointer; }
-  .leaflet-control-attribution.compacta::before { content: 'i'; position: absolute; inset: 0; display: grid; place-items: center;
-    font: 700 italic 14px/1 Georgia, serif; color: var(--suave); }
-  .leaflet-control-attribution.compacta.abierta { width: auto; height: auto; max-width: calc(100vw - 20px); padding: 6px 10px;
-    border-radius: 10px; font-size: 10px; line-height: 1.35; color: var(--tinta); }
+  /* Créditos del mapa: botón «i» de 44 px arriba a la derecha, bajo el de ubicación (12 + 40 + 8 px). Hojas y fichas salen por
+     abajo, así que nunca lo tapan, y siempre que se ve el mapa hay un crédito a un toque (ODbL, #147) */
+  .leaflet-control-attribution.compacta { position: relative; width: 44px; height: 44px; margin: 60px 10px 0 0 !important; padding: 0;
+    overflow: hidden; background: none; box-shadow: none; font-size: 0; line-height: 0; color: transparent; cursor: pointer; }
+  .leaflet-control-attribution.compacta::before { content: 'i'; position: absolute; inset: 7px; display: grid; place-items: center;
+    border-radius: 50%; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.25);
+    font: 700 italic 15px/1 Georgia, serif; color: var(--tinta); }
+  .leaflet-control-attribution.compacta.abierta { width: auto; height: auto; min-width: 44px; max-width: calc(100vw - 20px); padding: 8px 12px;
+    border-radius: 10px; background: rgba(255,255,255,.95); box-shadow: 0 1px 4px rgba(0,0,0,.25); font-size: 11px; line-height: 1.4; color: var(--tinta); }
   .leaflet-control-attribution.compacta.abierta::before { display: none; }
+  .acerca > summary { min-height: 44px; }
+  .acerca-i { margin-left: auto; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+    font: 700 italic 16px/1 Georgia, serif; color: var(--suave); }
+  .acerca-i:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 }
+@media (min-width: 900px) { .acerca-i { display: none; } }
 
 /* Información: texto en los tres idiomas (se ve el elegido) */
 html:not([data-idioma="es"]) .vista-info [lang="es"], html:not([data-idioma="eu"]) .vista-info [lang="eu"],

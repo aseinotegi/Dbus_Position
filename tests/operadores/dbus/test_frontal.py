@@ -1188,6 +1188,19 @@ console.log(JSON.stringify({
   tipos: [...w.htmlOpcionesBienvenida().matchAll(/g-(\w+) t-(\w+)/g)].map((m) => `${m[1]}:${m[2]}`).join(),
   hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.panelesDe('planifica'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
   recoge: [h.recogeAlTocarMapa(true, 'cerca'), h.recogeAlTocarMapa(true, 'buses'), h.recogeAlTocarMapa(false, 'cerca'), h.recogeAlTocarMapa(true, 'planifica'), h.recogeAlTocarMapa(undefined, 'cerca')],
+  toque: (() => {
+    const cola = []; let n = 0, hechos = 0;
+    const plazo = (f, ms) => { cola.push({ id: ++n, f, ms }); return n; };
+    const anular = (id) => { const i = cola.findIndex((c) => c.id === id); if (i >= 0) cola.splice(i, 1); };
+    const disparar = () => { const c = cola.shift(); if (c) c.f(); };
+    const r = h.toqueSimple(() => { hechos++; }, { plazo, anular });
+    r.toque(); const antes = hechos; disparar();                    // toque simple: recoge al vencer el plazo
+    const simple = [antes, hechos];
+    r.toque(); r.doble(); disparar();                               // doble toque: click y luego dblclick, no recoge
+    const doble = hechos;
+    r.toque(); r.toque(); disparar(); disparar();                   // dos toques seguidos sin dblclick: uno solo
+    return [simple, doble, hechos, h.ESPERA_DOBLE_TOQUE, cola.length];
+  })(),
   trazados: [[0, 1, 2, 3, 4, 9].map(z.esperaTrazados), z.paradasDeFeatures([{ properties: { tipo: 'parada', stop_id: 's1', nombre: 'A' }, geometry: { coordinates: [-2, 43] } }, { properties: { tipo: 'linea' }, geometry: {} }])],
 }));
 """
@@ -1266,6 +1279,24 @@ class TestBiciOperadoresJs(unittest.TestCase):
 
     def test_un_toque_en_el_mapa_recoge_la_hoja_salvo_cerrada_o_en_planifica(self):
         self.assertEqual(self.salida()['recoge'], [True, True, False, False, False])
+
+    def test_un_doble_toque_en_el_mapa_no_recoge_la_hoja_y_uno_simple_si(self):
+        simple, doble, hechos, espera, pendientes = self.salida()['toque']
+        self.assertEqual(simple, [0, 1], 'el toque simple recoge al vencer el plazo, no antes')
+        self.assertEqual(doble, 1, 'click + dblclick (zoom) no recoge')
+        self.assertEqual(hechos, 2, 'dos clics seguidos sin dblclick recogen una sola vez')
+        self.assertLessEqual(espera, 300, 'el retraso no se nota')
+        self.assertEqual(pendientes, 0)
+
+    def test_el_pie_de_creditos_se_traduce_y_la_i_va_en_la_fila_acerca(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<span>Mapa ©</span>', html, 'texto propio: si no, el traductor no lo encuentra («Mapa ©» en inglés)')
+        self.assertIn('id="acerca-i"', html)
+        # El comportamiento (visible, de 44 px y sin solaparse en cada vista) lo exige el humo en un navegador real
+        mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
+        self.assertIn("attributionControl.setPosition('topright')", mapa, 'la «i» va arriba, donde no la tapan hojas ni fichas')
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        self.assertIn("'Mapa ©': 'Map ©'", i18n)
 
     def test_trazados_espera_creciente_con_tope_y_paradas_de_la_linea(self):
         espera, paradas = self.salida()['trazados']

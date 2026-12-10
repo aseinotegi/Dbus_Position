@@ -4,6 +4,26 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.70.1 · Créditos del mapa siempre visibles (#147, C4)
+
+**Hecho**: PR #157 (frontend): la «i» de créditos pasa a un botón de 44 px arriba a la derecha, bajo el de ubicación,
+visible con el mapa en Cerca (hoja recogida y abierta) y con una ficha abierta; «Map ©» en inglés; un doble toque en
+el mapa ya no recoge la hoja (`toqueSimple`, 250 ms). Revisor: BLOQUEADO (los créditos ODbL quedaban ocultos en
+Cerca y con ficha abierta) y APROBADO tras el arreglo; el humo exige ahora la «i» visible, de 44 px, tocable y sin
+solapes. «Falla antes»: ejecución 48654329310. Pruebas 542 → 544. Pendiente: enlazar «© OpenStreetMap» del fondo de
+respaldo a openstreetmap.org/copyright; humo a 360 px en la CI (operacion); un toque en el mapa seguido de otro en
+una fila en menos de 250 ms recoge la hoja (improbable).
+
+**Despliegue de v0.70.0** (director, 10/12): los tres servicios sanos; `/api/v1/parada` devuelve `operador_id`;
+etiquetas v0.69.1, v0.69.2 y v0.70.0 subidas.
+
+**Línea FT (fútbol)**: no aparece en el GTFS (versión 20261207080227), ni en SIRI en directo el 10/12 a las 21:06, ni
+en el histórico del 27/11 al 10/12 (38 rutas, todas del GTFS), ni en los avisos de Dbus. No se publica en datos
+abiertos; solo Dbus podría confirmarlo (contacto: decisión del director).
+
+**Favoritos**: el director elige la opción B (pestaña Favoritos con paradas y líneas, y chips en el mapa) tras ver
+las maquetas sobre la app real. Pide además analizar si el selector de idioma de la cabecera puede ocupar menos.
+
 ## 10/12/2026 (jueves) · v0.70.0 · Seguir este bus (#150, S3)
 
 **Hecho**: PR #154 (frontend), petición del director con el plan del estratega: filas de salida tocables (≥ 48 px,

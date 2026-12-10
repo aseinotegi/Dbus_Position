@@ -42,10 +42,10 @@ async function ponerFondo(L, mapa, params) {
   }
 }
 
-// En el móvil, los créditos plegados en un botón «i» abajo a la derecha: el texto entero ocupaba una franja del mapa.
+// En el móvil, los créditos plegados en un botón «i» arriba a la derecha, bajo el de ubicación: el texto entero ocupaba una franja del mapa.
 // Se despliegan al tocarlo (OpenStreetMap y los operadores siguen acreditados, a un toque)
 function creditosCompactos(L, mapa, abrirVista) {
-  mapa.attributionControl.setPosition('bottomright');
+  mapa.attributionControl.setPosition('topright');
   const creditos = mapa.attributionControl.getContainer();
   creditos.classList.add('compacta');
   creditos.setAttribute('role', 'button');
@@ -65,6 +65,8 @@ export function crearMapa(L, params, { abrirVista }) {
   mapa.attributionControl.addAttribution(t('Datos: operadores vía Moveuskadi y Open Data Euskadi'));
   mapa.attributionControl.addAttribution(`<a href="#" data-info>${t('Información')}</a>`);
   if (matchMedia('(max-width: 899px)').matches) creditosCompactos(L, mapa, abrirVista);
+  // La «i» de la fila «Acerca de los datos» (Cerca): lleva a Información, donde están los créditos completos
+  document.getElementById('acerca-i')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); abrirVista('info'); });
   for (const [nombre, z] of Object.entries(PANES)) mapa.createPane(nombre).style.zIndex = z;
   // Durante el zoom no se animan los buses (si no, se deslizarían desde su posición anterior en pantalla)
   const caja = document.getElementById('mapa');

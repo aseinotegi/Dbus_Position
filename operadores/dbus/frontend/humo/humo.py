@@ -173,24 +173,54 @@ def comprobar_mapa(pag):
         pag.wait_for_selector('.bici-estacion', timeout=5000)
         pag.evaluate("document.querySelector('.bici-estacion').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
         pag.wait_for_selector('.bici-card .bici-app', timeout=3000)
+        pag.wait_for_timeout(400)
+        fallos += credito_libre(pag, 'Mapa, ficha abierta')
     except PlaywrightTimeout:
         fallos.append('Mapa: no salen las estaciones de dBizi o su tarjeta')
     return fallos
 
 
 def comprobar_recoger_hoja(pag):
-    """C2 (#119): con la hoja de Cerca desplegada, arrastrar el mapa no la recoge y un toque sí (la lista sigue)."""
+    """C2 (#119) y C4 (#147): con la hoja de Cerca desplegada y el mapa quieto, arrastrar el mapa no la recoge, un doble toque
+    (zoom) tampoco y un toque simple sí (la lista sigue). El punto tocado se elige sin marca ni control encima."""
     abierta = "document.querySelector('#hoja-buses').dataset.abierta"
+    fallos = []
+    if pag.evaluate(abierta) != 'true':
+        pag.click('#hoja-asa')
+    try:
+        pag.wait_for_function(abierta + " === 'true'", timeout=3000)
+        pag.wait_for_function("(() => { const h = document.querySelector('#hoja-buses').getBoundingClientRect(); "
+                              "return h.top > 0 && !document.querySelector('#mapa').classList.contains('zoom'); })()", timeout=3000)
+    except Exception:
+        return ['Cerca: la hoja no llega a quedar desplegada para probar el toque en el mapa']
     caja = pag.locator('#mapa').bounding_box()
-    x, y = caja['x'] + caja['width'] * 0.7, caja['y'] + 150
+    # Un punto del mapa visible (sobre la hoja no), que sea el propio mapa y no una marca, un control ni el aviso
+    punto = pag.evaluate("""(c) => {
+        const hoja = document.querySelector('#hoja-buses').getBoundingClientRect();
+        for (let y = c.y + 150; y < Math.min(hoja.top - 20, c.y + 400); y += 20) {
+          for (const f of [0.7, 0.55, 0.4]) {
+            const x = c.x + c.width * f, e = document.elementFromPoint(x, y);
+            if (e && e.id === 'mapa' || (e && e.classList.contains('leaflet-tile')) || (e && e.closest('.leaflet-map-pane') && !e.closest('.leaflet-marker-pane, .leaflet-popup-pane, .leaflet-tooltip-pane, .leaflet-control')
+                && !e.closest('.leaflet-marker-icon, .leaflet-interactive'))) return [x, y];
+          }
+        }
+        return null; }""", caja)
+    if not punto:
+        return ['Cerca: no hay un punto libre del mapa donde probar el toque']
+    x, y = punto
     pag.mouse.move(x, y)
     pag.mouse.down()
     pag.mouse.move(x + 60, y + 10, steps=6)
     pag.mouse.up()
-    pag.wait_for_timeout(300)
-    fallos = []
+    pag.wait_for_timeout(400)
     if pag.evaluate(abierta) != 'true':
         fallos.append('Cerca: arrastrar el mapa recogió la hoja')
+    pag.mouse.dblclick(x, y)
+    pag.wait_for_timeout(600)          # más que el plazo del doble toque (250 ms)
+    if pag.evaluate(abierta) != 'true':
+        fallos.append('Cerca: un doble toque (zoom) en el mapa recogió la hoja')
+    pag.wait_for_function("!document.querySelector('#mapa').classList.contains('zoom')", timeout=3000)
+    pag.wait_for_timeout(300)
     pag.mouse.click(x, y)
     try:
         pag.wait_for_function(abierta + " === 'false'", timeout=3000)
@@ -199,6 +229,54 @@ def comprobar_recoger_hoja(pag):
     if not pag.evaluate("document.querySelectorAll('.cerca-tarjeta').length"):
         fallos.append('Cerca: al recoger la hoja se perdió la lista')
     pag.evaluate("document.querySelector('#hoja-asa').click()")
+    return fallos
+
+
+JS_CREDITO_LIBRE = """() => {
+  const c = document.querySelector('.leaflet-control-attribution.compacta');
+  if (!c || getComputedStyle(c).display === 'none' || getComputedStyle(c).visibility === 'hidden') return 'no se ve';
+  const r = c.getBoundingClientRect();
+  if (r.width < 44 || r.height < 44) return `area de toque de ${Math.round(r.width)}x${Math.round(r.height)} px`;
+  if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return 'fuera de la pantalla';
+  const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  if (!e || !c.contains(e)) return 'otro elemento encima: ' + (e && (e.id || e.className));
+  const cruza = (q) => { const o = q.getBoundingClientRect();
+    return o.width > 0 && o.height > 0 && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; };
+  for (const q of document.querySelectorAll('#hoja-buses, #hoja-parada, #btn-ubicacion, .controles, #pildora-bus, .chip-lineas, .aviso-zoom, #menu-operadores')) {
+    if (q.offsetParent !== null && !q.hidden && cruza(q)) return 'solapa con ' + (q.id || q.className);
+  }
+  return null; }"""
+
+
+def credito_libre(pag, donde):
+    """C4 (#147): siempre que se ve el mapa hay una «i» de créditos visible, de 44 px y sin solaparse con nada."""
+    problema = pag.evaluate(JS_CREDITO_LIBRE)
+    return [f'Créditos ({donde}): {problema}'] if problema else []
+
+
+def comprobar_creditos(pag, lengua):
+    """C4 (#147): en Cerca con la hoja recogida y desplegada hay una «i» de créditos visible y libre; la «i» de «Acerca de los datos»
+    está a la derecha de su fila (44 px) y el pie dice «Map ©» / «Mapa ©» en cada lengua."""
+    ev = pag.evaluate
+    abierta = "document.querySelector('#hoja-buses').dataset.abierta"
+    fallos = []
+    for quiero in ('true', 'false'):
+        if ev(abierta) != quiero:
+            pag.click('#hoja-asa')
+            pag.wait_for_function(abierta + f" === '{quiero}'", timeout=3000)
+        pag.wait_for_timeout(400)           # termina la transición de la hoja
+        fallos += credito_libre(pag, 'Cerca, hoja ' + ('abierta' if quiero == 'true' else 'recogida'))
+    if ev(abierta) != 'true':
+        pag.click('#hoja-asa')
+    ok = ev("""(() => { const i = document.querySelector('#acerca-i'), s = document.querySelector('.acerca > summary');
+      const a = i.getBoundingClientRect(), b = s.getBoundingClientRect();
+      return a.width >= 44 && a.height >= 44 && b.height >= 44 && a.right <= b.right + 1 && a.left > b.left + b.width / 2 && !!i.getAttribute('aria-label'); })()""")
+    if not ok:
+        fallos.append('Créditos: la «i» de «Acerca de los datos» no está a la derecha de su fila o mide menos de 44 px')
+    pie = ev("document.querySelector('.atribucion span').textContent")
+    esperado = {'es': 'Mapa ©', 'eu': 'Mapa ©', 'en': 'Map ©'}[lengua]
+    if esperado not in ev("document.querySelector('.atribucion').textContent"):
+        fallos.append(f'Créditos: el pie no dice «{esperado}» ({pie!r})')
     return fallos
 
 
@@ -453,6 +531,7 @@ def main(argv=None) -> int:
     ap.add_argument('--con-ubicacion', action='store_true')
     ap.add_argument('--modo', default='todos', choices=['todos', 'directo', 'simulacion'])   # todos: una pasada por modo
     ap.add_argument('--cache', default=str(Path(tempfile.gettempdir()) / 'humo-cdn'))
+    ap.add_argument('--ancho', type=int, default=390, help='ancho del móvil simulado (360 y 390 en la revisión)')
     ap.add_argument('--capturas', help='carpeta donde guardar una captura por pestaña')
     a = ap.parse_args(argv)
     if a.modo == 'todos':
@@ -492,7 +571,7 @@ def main(argv=None) -> int:
     with sync_playwright() as p:
         nav = p.chromium.launch()
         ctx = nav.new_context(
-            viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True, locale=a.lengua,
+            viewport={'width': a.ancho, 'height': 800}, is_mobile=True, has_touch=True, locale=a.lengua,
             geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if a.con_ubicacion else None,
             permissions=['geolocation'] if a.con_ubicacion else [])
         pag = ctx.new_page()
@@ -567,6 +646,9 @@ def main(argv=None) -> int:
             if vista == 'cerca':
                 if a.capturas:
                     Path(a.capturas).mkdir(parents=True, exist_ok=True)
+                fallos += comprobar_creditos(pag, a.lengua)
+                if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+                    pag.click('#hoja-asa')
                 fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
                 fallos += comprobar_tus_paradas(pag, a.con_ubicacion, f'{a.capturas}/{a.lengua}-tus-paradas.png' if a.capturas else None)
             if vista == 'lineas':
