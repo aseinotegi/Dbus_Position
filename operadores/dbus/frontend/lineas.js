@@ -128,7 +128,12 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     try {
       const r = await fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`);
       if (r.status === 404 && esBuho({ operador, linea })) {
-        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Esta línea no tiene servicio en los próximos 7 días.')}</p>`;
+        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Esta línea no tiene servicio en los próximos días.')}</p>`;
+        $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
+        return;
+      }
+      if (r.status === 503) {
+        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Estamos preparando la línea: vuelve a intentarlo en un momento.')}</p>`;
         $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
         return;
       }

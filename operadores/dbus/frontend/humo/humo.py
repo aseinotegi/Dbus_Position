@@ -186,7 +186,7 @@ def comprobar_lineas(pag, con_ubicacion):
             fallos.append('Líneas: el búho B1 debe ofrecerse y el B5 (sin viajes) no')
         elif not re.search(r'(sáb|lr\.|Sat) 3', pag.inner_text('.vl-linea[data-linea="B1"]')):
             fallos.append('Líneas: la fila del búho no dice cuándo circula de nuevo')
-        # La ficha de un búho que hoy no circula abre con la nota del día; la que no tiene servicio en 7 días, con un mensaje claro
+        # La ficha de un búho que hoy no circula abre con la nota del día; la que no tiene servicio en días, con un mensaje claro
         pag.click('.vl-linea[data-linea="B1"]')
         pag.wait_for_selector('#vl-fav', timeout=5000)
         if not re.search(r'(sáb|lr\.|Sat) 3', pag.inner_text('.vl-aviso-dia')):
@@ -195,7 +195,7 @@ def comprobar_lineas(pag, con_ubicacion):
         pag.click('.vl-linea[data-linea="B2"]')
         pag.wait_for_selector('.vl-nota', timeout=5000)
         if 'No se pudo' in pag.inner_text('#vl-cuerpo') or pag.locator('#vl-volver').count() != 1:
-            fallos.append('Líneas: el búho sin servicio en 7 días debe explicarlo y dejar volver')
+            fallos.append('Líneas: el búho sin servicio en días debe explicarlo y dejar volver')
         pag.click('#vl-volver')
         pag.click('.vl-linea[data-linea="E5"]')
         pag.wait_for_selector('#vl-fav', timeout=5000)
@@ -245,7 +245,7 @@ def main(argv=None) -> int:
 
     def api(route):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
-        if ruta == '/api/plan/linea' and 'linea=B2' in route.request.url:     # sin servicio en 7 días: 404 como el servidor
+        if ruta == '/api/plan/linea' and 'linea=B2' in route.request.url:     # sin servicio en días: 404 como el servidor
             route.fulfill(status=404, content_type='application/json', body='{"detail":"Línea desconocida"}')
         elif ruta == '/api/plan/linea' and 'linea=B1' in route.request.url:   # hoy no circula: la ficha del próximo día
             ficha = {**salidas[ruta], 'linea': 'B1', 'nombre': '', 'fecha': '2099-01-03', 'servicio_hoy': False}

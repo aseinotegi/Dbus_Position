@@ -1341,9 +1341,11 @@ class TestBuhosJs(unittest.TestCase):
         lineas = (FRONTAL / 'lineas.js').read_text(encoding='utf-8')
         self.assertIn('r.status === 404 && esBuho(', lineas)
         self.assertIn('textoSinServicioHoy(d)', lineas)
+        self.assertIn('r.status === 503', lineas)
+        self.assertNotIn('7 días', lineas)
         self.assertNotIn('fechaLocal', lineas)
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        for clave in ("'Sin servicio hoy · horario del {d}'", "'Esta línea no tiene servicio en los próximos 7 días.'"):
+        for clave in ("'Sin servicio hoy · horario del {d}'", "'Esta línea no tiene servicio en los próximos días.'", "'Estamos preparando la línea: vuelve a intentarlo en un momento.'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
     def test_lista_de_lineas_pide_los_dias_y_la_ficha_y_la_tarjeta_lo_dicen(self):
