@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.11 · Versionado de los módulos del frontend (#117)
+
+**Hecho**: PR #123 (backend): `util.js` y `planifica.js` versionados; el servidor reescribe `'./util.js'` dentro de
+`app.js` y `planifica.js` con su huella y la huella de `app.js` se calcula sobre lo servido (cambiar solo `util.js`
+cambia la URL de `app.js`); `HEAD` con el tamaño reescrito. Cierra Q25. **Proceso**: el revisor bloqueó dos veces por
+zona (prueba en un fichero de frontend; luego dos líneas en `test_limites.py`, de operacion). Propuse aceptar la
+segunda como excepción con el visto bueno de operacion; el revisor no la aceptó porque CLAUDE.md pide partir en dos PR
+y cambiar esa regla es del director. Se partió: PR #125 (operacion) primero. **Producto**: alta del agente (#122) y
+primer informe (#124): 5 propuestas; aceptada ya la P1 (textos sin traducir en EU/EN, #126). Al fusionar #124 borré la
+rama antes de confirmar la fusión (que había fallado) y el PR se cerró; recuperado sin pérdida. Regla: borrar la rama
+solo tras `merged: true`. **Pendiente tras desplegar**: comprobar por Cloudflare que `/app.js?v=` y `/util.js?v=` salen
+`immutable`; sin prueba en Safari ni en un móvil real.
+
 ## 10/12/2026 (jueves) · Reestructuración del frontend: util.js (#117)
 
 **Hecho**: PR #121 (frontend): 14 funciones puras de `app.js` a `util.js` (47 líneas) con 10 pruebas Node; `app.js` y
