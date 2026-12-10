@@ -1,0 +1,93 @@
+/* «Seguimiento»: el vehículo que llega a una parada, con halo, destino y recorrido con flechas hasta ella. Un solo
+   patrón para Tus paradas, Cerca y la ficha de parada: se le da {viaje, parada, grupo, linea, destino} (más el color
+   con que se dibuja) y pinta en la capa que se le pasa. Nunca dibuja un vehículo que no existe ni un recorrido en línea recta. */
+import { esc } from './util.js';
+import { tintaSobre, destinoCorto, anteriorDelCoche } from './salidas.js';
+
+// El vehículo de ese viaje: Dbus por su viaje_id; trenes por el viaje que da el planificador
+export function vehiculoDelViaje(grupo, viaje, datos, trenes) {
+  if (!viaje) return null;
+  if (grupo === 'dbus') return datos?.vehiculos?.find((v) => v.viaje_id === viaje) || null;
+  return (trenes || []).find((t) => t.viaje === viaje) || null;
+}
+
+// El vehículo que vendrá: el del propio viaje o, si aún no ha empezado, el coche que hace el anterior
+export function vehiculoQueViene(grupo, viaje, datos, trenes) {
+  const v = vehiculoDelViaje(grupo, viaje, datos, trenes);
+  if (v) return { veh: v, desde: null };
+  if (grupo !== 'dbus') return null;
+  const w = datos?.vehiculos?.find((x) => anteriorDelCoche(x.viaje_id, viaje));
+  return w ? { veh: w, desde: w.viaje_id } : null;
+}
+
+export function crearSeguimiento({ estado, L, capa, alCambiar }) {
+  // Donde se dibuja (el bus de Dbus va en su posición estimada, no en el GPS de hace ~2 min)
+  function posicionDibujada(grupo, veh) {
+    const ll = grupo === 'dbus' ? estado.marcadores.get(veh.id)?.marker.getLatLng() : null;
+    return ll ? [ll.lat, ll.lng] : [veh.lat, veh.lon];
+  }
+
+  function tramoDe(viaje, parada, pos, desde) {
+    const clave = `${viaje}|${parada}|${desde || ''}`;
+    const c = estado.tramos[clave];
+    // Se vuelve a pedir si el vehículo se ha movido (>40 m) o cada 20 s; una petición en curso no se repite
+    const movido = c?.lat == null || L.latLng(c.lat, c.lon).distanceTo(pos) > 40;
+    const espera = c?.r === null ? 60000 : 20000;            // sin recorrido (ya pasó, no ha salido): no insistir
+    if ((movido || !c.t || Date.now() - c.t > espera) && !c?.pidiendo) {
+      estado.tramos[clave] = { ...c, pidiendo: true };
+      const q = new URLSearchParams({ viaje, parada, lat: pos[0].toFixed(6), lon: pos[1].toFixed(6) });
+      if (desde) q.set('desde', desde);
+      fetch(`/api/plan/tramo?${q}`).then((r) => (r.ok ? r.json() : null)).then((r) => {
+        estado.tramos[clave] = { r, lat: pos[0], lon: pos[1], t: Date.now() };
+        alCambiar();
+      }).catch(() => { estado.tramos[clave] = { ...c, pidiendo: false, t: Date.now() }; });
+    }
+    return c?.r || null;
+  }
+
+  // Flechas sobre el recorrido, apuntando hacia la parada: dicen que el autobús viene y por dónde
+  function flechasEn(puntos, c) {
+    const lls = puntos.map((p) => L.latLng(p));
+    let total = 0;
+    for (let i = 1; i < lls.length; i++) total += lls[i - 1].distanceTo(lls[i]);
+    const paso = Math.max(140, total / 12);
+    let acum = 0, siguiente = paso / 2;
+    for (let i = 1; i < lls.length; i++) {
+      const a = lls[i - 1], b = lls[i], d = a.distanceTo(b);
+      while (d > 0 && acum + d >= siguiente) {
+        const f = (siguiente - acum) / d;
+        const rumbo = (Math.atan2((b.lng - a.lng) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360;
+        L.marker([a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f], { pane: 'tramos', interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'flecha-tramo', iconSize: [16, 16], iconAnchor: [8, 8],
+            html: `<svg viewBox="0 0 16 16" style="transform:rotate(${rumbo.toFixed(0)}deg)"><circle cx="8" cy="8" r="7.5" fill="${c}"/><path d="M4.5 10 L8 5.5 L11.5 10" fill="none" stroke="${tintaSobre(c)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>` }) }).addTo(capa);
+        siguiente += paso;
+      }
+      acum += d;
+    }
+  }
+
+  // Dibuja el seguimiento en la capa y amplía `encuadre` con su recorrido; devuelve si hay algo dibujado.
+  // `seg.color`: el del sentido. Sin vehículo en el mapa o sin recorrido fiable no se pinta nada.
+  function pintarSeguimiento(seg, encuadre) {
+    const viene = vehiculoQueViene(seg.grupo, seg.viaje, estado.datos, estado.trenes);
+    if (!viene) return false;                           // aún no ha salido, no da posición o queda lejos
+    const veh = viene.veh, c = seg.color;
+    const pos = posicionDibujada(seg.grupo, veh);
+    // Si aún hace su viaje anterior, el recorrido sigue hasta la cabecera y vuelve hasta la parada
+    const t = tramoDe(seg.viaje, seg.parada, pos, viene.desde);
+    if (!t) return false;                               // sin recorrido fiable no se dibuja (nunca en línea recta)
+    t.puntos.forEach((q) => encuadre?.extend(q));
+    L.polyline(t.puntos, { pane: 'tramos', color: '#fff', weight: 9, opacity: 0.95, interactive: false }).addTo(capa);
+    L.polyline(t.puntos, { pane: 'tramos', color: c, weight: 5, opacity: 1, dashArray: t.aproximado ? '6 8' : null, interactive: false }).addTo(capa);
+    flechasEn(t.puntos, c);
+    if (estado.siguen.has(veh.id)) return true;         // el mismo autobús sirve los dos sentidos: un halo y un destino
+    const halo = L.circleMarker(pos, { pane: 'tramos', radius: 22, color: c, weight: 3, fillColor: c, fillOpacity: 0.15, interactive: false }).addTo(capa);
+    const destino = L.marker(pos, { pane: 'lineaSel', interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'destino-bus', iconSize: null, iconAnchor: [0, 0],
+        html: `<span style="--c:${c};color:${tintaSobre(c)}">→ ${esc(destinoCorto(seg.destino))}</span>` }) }).addTo(capa);
+    estado.siguen.set(veh.id, [halo, destino]);
+    return true;
+  }
+
+  return { pintarSeguimiento };
+}

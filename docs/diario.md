@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.69.2 · Seguir este bus, S2: el seguimiento en su propia pieza (#150)
+
+**Hecho**: PR #153 (frontend): `seguimiento.js` con `pintarSeguimiento({viaje, parada, grupo, linea, destino,
+color})` y las funciones puras `vehiculoDelViaje` y `vehiculoQueViene`, sacadas de `pintarTramos`; `lineasmapa.js`
+275 → 202 líneas. Revisor: APROBADO (comparado línea a línea; capturas de Tus paradas iguales salvo el encuadre
+animado). Pruebas 521 → 526. Nota para S4: dos trenes seguidos a la vez compartirían la clave `undefined` en
+`estado.siguen` (usar `veh.id ?? veh.viaje`). El S3 (#154) está BLOQUEADO por el foco del teclado al abrir y cerrar.
+
 ## 10/12/2026 (jueves) · v0.69.1 · operador_id en las paradas (#155)
 
 **Despliegue de la v0.69.0 (10/12, sesión del director en producción)**: copia verificada

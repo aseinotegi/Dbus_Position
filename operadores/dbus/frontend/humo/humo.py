@@ -32,7 +32,7 @@ FECHAS = [(date.today() + timedelta(days=i)).isoformat() for i in range(7)]
 SALIDAS = {
     '/api/datos': {
         'modo': 'directo', 'fuentes': {'Posiciones': {'estado': 'ok'}}, 'gtfs': {'disponible': True},
-        'ronda': 1, 'fusion': {}, 'discrepancias': [], 'etiqueta': 'Prueba', 'lineas': ['E5'], 'vehiculos': [{'id': 'bus-1', 'linea': 'E5', 'lat': ORIGEN[0], 'lon': ORIGEN[1],
+        'ronda': 1, 'fusion': {}, 'discrepancias': [], 'etiqueta': 'Prueba', 'lineas': ['E5'], 'vehiculos': [{'id': 'bus-1', 'viaje_id': 'v9', 'linea': 'E5', 'lat': ORIGEN[0], 'lon': ORIGEN[1],
                                    'rumbo': 90, 'destino': 'Prueba', 'gps_utc': GPS, 'rastro': []}]},
     '/api/recorrido': {'puntos': [[ORIGEN[0], ORIGEN[1]], [ORIGEN[0] + 0.0067, ORIGEN[1]], [ORIGEN[0] + 0.0067, ORIGEN[1] + 0.0118]],
                        'acum': [0, 745, 1650]},   # primero al norte (rumbo 0°), luego al este
@@ -73,6 +73,8 @@ SALIDAS = {
     '/api/plan/favoritas': {'favoritas': [{'operador': 'dbus', 'linea': 'E5', 'grupo': 'dbus', 'color': None, 'modo': 'bus', 'sin_servicio': False, 'sentidos': [
         {'destino': 'Amara', 'parada': {'id': 'dbus:1', 'nombre': 'Boulevard', 'lat': ORIGEN[0], 'lon': ORIGEN[1], 'distancia_m': 20},
          'proximas': [{'minutos': 3, 'tiempo_real': True, 'viaje': 'v9'}]}]}]},
+    # El recorrido del bus de la favorita (viaje v9) hasta su parada: Tus paradas lo dibuja con flechas, halo y destino
+    '/api/plan/tramo': {'puntos': [[ORIGEN[0] - 0.003, ORIGEN[1] - 0.004], [ORIGEN[0] - 0.003, ORIGEN[1]], [ORIGEN[0], ORIGEN[1]]], 'aproximado': False},
     '/api/plan/avisos': [],
     '/api/plan/bidegorris': {'type': 'FeatureCollection', 'features': []},
     '/api/plan/bici': {'estaciones': [
@@ -251,6 +253,24 @@ def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
     return fallos
 
 
+def comprobar_seguimiento(pag, captura=None):
+    """#150 S2: el bus que llega a tu parada favorita se ve con su halo, su destino y el recorrido con flechas hasta ella."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    try:
+        pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
+        pag.wait_for_selector('.flecha-tramo', state='attached', timeout=5000)
+    except PlaywrightTimeout:
+        if captura:
+            pag.screenshot(path=captura)
+        return ['Seguimiento: el bus que llega a tu parada no sale con su destino y el recorrido con flechas']
+    fallos = []
+    if pag.locator('.destino-bus').count() != 1:
+        fallos.append('Seguimiento: debe haber un solo destino bajo el bus que sigues')
+    if captura:
+        pag.screenshot(path=captura)
+    return fallos
+
+
 def comprobar_lineas(pag, con_ubicacion):
     """Líneas: la lista por transportes, la ficha de una línea (tus paradas, paradas y horarios con sus días), la
     estrella que la guarda como favorita (aparece en «Tus líneas») y la vuelta a la lista."""
@@ -425,6 +445,9 @@ def main(argv=None) -> int:
             if a.capturas:
                 Path(a.capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{a.capturas}/{a.lengua}-{vista}.png')
+        if a.con_ubicacion:       # tras Líneas: la línea E5 ya es favorita y su bus llega a su parada
+            pag.click('.pestana-app[data-vista="mapa"]')
+            fallos += comprobar_seguimiento(pag, f'{a.capturas}/{a.lengua}-mapa-seguimiento.png' if a.capturas else None)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
