@@ -23,7 +23,8 @@
       "docs/encargo-y-glosario.md",
       "docs/captura-original-LEEME.md",
       "docs/equipo/**",
-      "tests/test_uso.py"
+      "tests/test_uso.py",
+      "docs/producto/README.md"
     ],
     "backend": [
       "plataforma/__init__.py",
