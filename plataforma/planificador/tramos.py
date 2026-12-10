@@ -118,7 +118,29 @@ def tramo(red, indice, viaje, parada, lat, lon, ahora_s, desde=None):
     geo, ms = indice.geometria(pat), indice.metros_paradas(pat)
     puntos = [geo.punto_en(0)] + [p for p, a in zip(geo.puntos, geo.acum) if 0 < a < ms[k]] + [geo.punto_en(ms[k])]
     return {'puntos': aligerar(t1['puntos'] + puntos, MAX_PUNTOS), 'metros': t1['metros'] + round(ms[k]),
-            'paradas': t1['paradas'] + k, 'aproximado': t1['aproximado'], 'encadenado': True}
+            'paradas': t1['paradas'] + k, 'aproximado': t1['aproximado'], 'encadenado': True, 'programado': False}
+
+
+def programado(red, indice, viaje, parada, ahora_s):
+    """Recorrido **según horario** (sin posición del vehículo): desde la última parada por la que debería haber
+    pasado el viaje hasta ``parada``. None si el viaje no se conoce, no para ahí o ya pasó. Sin red ni cálculo nuevo:
+    solo el trazado y las paradas ya indexados."""
+    pv = indice.viajes.get(viaje)
+    if pv is None:
+        return None
+    pat, v = pv
+    ocurrencias = [i for i, p in enumerate(pat['paradas']) if p == parada]
+    j = next((i for i, t in enumerate(v['salidas']) if t >= ahora_s), None)
+    k = next((i for i in ocurrencias if j is not None and i >= j), None)
+    if k is None:
+        return None
+    geo, ms = indice.geometria(pat), indice.metros_paradas(pat)
+    m_bus = ms[j - 1] if j > 0 else ms[0]
+    m_bus = min(m_bus, ms[k])
+    puntos = ([geo.punto_en(m_bus)] + [p for p, a in zip(geo.puntos, geo.acum) if m_bus < a < ms[k]]
+              + [geo.punto_en(ms[k])])
+    return {'puntos': aligerar(puntos, MAX_PUNTOS), 'metros': round(ms[k] - m_bus),
+            'paradas': max(1, k - j + 1), 'aproximado': True, 'programado': True}
 
 
 def _tramo(red, indice, viaje, parada, lat, lon, ahora_s):
@@ -166,4 +188,4 @@ def _tramo(red, indice, viaje, parada, lat, lon, ahora_s):
     puntos = ([geo.punto_en(m_bus)] + [p for p, a in zip(geo.puntos, geo.acum) if m_bus < a < ms[k]]
               + [geo.punto_en(ms[k])])
     return {'puntos': aligerar(puntos, MAX_PUNTOS), 'metros': round(ms[k] - m_bus),
-            'paradas': max(1, k - (j or 0) + 1), 'aproximado': aproximado}
+            'paradas': max(1, k - (j or 0) + 1), 'aproximado': aproximado, 'programado': False}

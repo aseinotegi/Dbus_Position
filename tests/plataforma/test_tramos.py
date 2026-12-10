@@ -74,6 +74,35 @@ class TestTramo(unittest.TestCase):
         self.assertTrue(any(abs(q[1] - (-1.98 + DLON * 8)) < 1e-6 for q in t['puntos']))   # pasa por C
 
 
+class TestProgramado(unittest.TestCase):
+    """Viaje sin posición (Lurraldebus, urbanos): el trazado según horario hasta la parada."""
+
+    def setUp(self):
+        self.red = red_con_lazo()
+        self.indice = tr.Indice(self.red)
+
+    def test_recorrido_programado_sin_posicion(self):
+        # 08:01:30: debería estar pasada A y B... última parada pasada = B (salida 08:01); va a C
+        t = tr.programado(self.red, self.indice, 'v1', 'x:C', 8 * H + 90)
+        self.assertTrue(t['programado'])
+        self.assertTrue(t['aproximado'])
+        self.assertAlmostEqual(t['metros'], 81 * 4, delta=30)
+        self.assertEqual(t['paradas'], 1)
+        self.assertAlmostEqual(t['puntos'][-1][1], -1.98 + DLON * 8, places=5)
+
+    def test_antes_de_salir_empieza_en_cabecera(self):
+        t = tr.programado(self.red, self.indice, 'v1', 'x:B', 8 * H - 600)
+        self.assertAlmostEqual(t['puntos'][0][1], -1.98, places=6)
+
+    def test_ya_paso_o_desconocido(self):
+        self.assertIsNone(tr.programado(self.red, self.indice, 'v1', 'x:B', 8 * H + 130))
+        self.assertIsNone(tr.programado(self.red, self.indice, 'otro', 'x:B', 8 * H))
+        self.assertIsNone(tr.programado(self.red, self.indice, 'v1', 'x:Z', 8 * H))
+
+    def test_con_posicion_no_es_programado(self):
+        self.assertFalse(tr.tramo(self.red, self.indice, 'v1', 'x:C', LAT, -1.98, 8 * H + 30)['programado'])
+
+
 class TestEncadenado(unittest.TestCase):
     """El bus que vendrá a tu parada aún hace su viaje anterior (va a la cabecera y da la vuelta)."""
 
@@ -118,6 +147,18 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, lat=100)).status_code, 422)
         self.servicio.tramo.return_value = None
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=p).status_code, 404)
+
+    def test_tramo_programado_sin_lat_lon(self):
+        self.servicio.tramo.return_value = {'puntos': [[43.3, -1.98], [43.31, -1.97]], 'metros': 900, 'paradas': 2,
+                                            'aproximado': True, 'programado': True}
+        p = {'viaje': 'v1', 'parada': 'x:C'}
+        r = self.cliente.get('/api/v1/tramo', params=p)
+        self.assertEqual((r.status_code, r.json()['programado']), (200, True))
+        self.assertIsNone(self.servicio.tramo.call_args.args[2] if len(self.servicio.tramo.call_args.args) > 2 else None)
+        self.servicio.tramo.return_value = None
+        self.assertEqual(self.cliente.get('/api/v1/tramo', params=p).status_code, 404)      # ya pasó
+        self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, lat=43.3)).status_code, 422)
+        self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, desde='v0')).status_code, 422)
 
 
 if __name__ == '__main__':

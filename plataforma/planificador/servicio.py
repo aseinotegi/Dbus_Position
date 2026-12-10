@@ -492,12 +492,15 @@ class Servicio:
                                    otros={g: self.estaciones(g) for g in ('euskotren', 'renfe', 'lurraldebus') if g != grupo},
                                    cerca=cerca)
 
-    def tramo(self, viaje, parada, lat, lon, ahora=None, desde=None):
+    def tramo(self, viaje, parada, lat=None, lon=None, ahora=None, desde=None):
         """Recorrido del vehículo del ``viaje`` hasta ``parada`` por su trazado (hora prevista donde hay tiempo real)."""
         red, _plan, _info = self.con_previsiones(date.today())
         if getattr(self, '_cache_tramos', (None, None))[0] != id(red):
             self._cache_tramos = (id(red), tramos_mod.Indice(red))
         ahora = ahora or datetime.now(previsto.LOCAL)
+        ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
+        if lat is None or lon is None:                 # sin posición del vehículo: el trazado según horario
+            return tramos_mod.programado(red, self._cache_tramos[1], viaje, parada, ahora_s)
         return tramos_mod.tramo(red, self._cache_tramos[1], viaje, parada, lat, lon,
                                 ahora.hour * 3600 + ahora.minute * 60 + ahora.second, desde=desde)
 
