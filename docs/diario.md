@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.19 · La hoja de Cerca se recoge al tocar el mapa (#119)
+
+**Hecho**: PR #143 (frontend): `recogeAlTocarMapa` en `hoja.js`; un toque en el mapa recoge la hoja de Cerca y la de
+autobuses (Planifica queda fuera); humo `comprobar_recoger_hoja` (arrastre no recoge, toque sí). Pruebas 480 → 481.
+Revisor: APROBADO. Matices del revisor: el doble toque para zoom también recoge la hoja (Leaflet emite el clic en el
+primer toque), y el humo nuevo puede ser intermitente (no espera a que la hoja esté abierta ni a que el mapa se pare,
+y toca un punto fijo que podría caer en una marca); se endurece en un PR aparte. **Despliegue de la v0.67.18**: hecho
+por el director el 10/12 (`dbus-mapa` y `dbus-simulacion` sanos, `app.js?v=c4c9cc4ae78e`); lo probó en la calle sin
+encontrar errores. **Decisión del director**: los horarios de las paradas de Lurraldebus y urbanos se quedan como
+los publica el operador (GTFS `stop_times.txt`); sin tiempo real de esos operadores, no se estiman tiempos propios.
+**Búhos (#137)**: PR #142 BLOQUEADO por el revisor (la ficha de un búho que hoy no circula da 404; fecha del móvil
+en vez de la de Madrid); se arregla con un PR de backend y otro de frontend.
+
 ## 10/12/2026 (jueves) · v0.67.18 · Fin de la reestructuración del frontend (#117)
 
 **Hecho**: PR #136 (frontend): `bici.js` (129), `operadores.js` (129), `trazados.js` (69), `hoja.js` (65) y
