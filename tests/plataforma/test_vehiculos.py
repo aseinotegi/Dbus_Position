@@ -152,5 +152,37 @@ class TestViajeIncoherente(unittest.TestCase):
         self.assertEqual(e['viajes_incoherentes'], {'ultimo_refresco': 2, 'refrescos_seguidos': INCOHERENTES_SEGUIDOS})
 
 
+class TestRefrescoConViajeIncoherente(unittest.TestCase):
+    """Con la firma que ya existía (sin parámetros nuevos): un viaje roto no tumba ``estimados`` ni el refresco."""
+
+    def roto(self):
+        r = red()
+        v = r['patrones'][0]['viajes']
+        v.append({**v[0], 'id': 'T2'})
+        v[0]['salidas'] = [0, 360]
+        for x in v:                                              # en marcha a cualquier hora del día
+            x['llegadas'] = [0, 300, 86399]
+            x['salidas'] = x['salidas'][:2] + ([86399] if len(x['salidas']) == 3 else [])
+        v[0]['salidas'] = [0, 360]
+        return r
+
+    def test_estimados_firma_antigua(self):
+        lista = vh.estimados(self.roto(), 300, {})
+        self.assertEqual([t['viaje'] for t in lista], ['T2'])
+
+    def test_refrescar_previsto_firma_antigua(self):
+        from unittest.mock import patch
+        from plataforma.planificador import servicio as sv
+        s = sv.Servicio(carpeta_gtfs='/nonexistent', carpeta_red='/nonexistent', tiempo_real=True)
+        r = self.roto()
+        r['tiempo_real'] = {}
+        with patch.object(s, 'red', return_value=r), patch('psycopg.connect'), \
+                patch.object(sv.previsto, 'recoger', return_value={}), patch.object(sv.previsto, 'aplicar', return_value=r), \
+                patch.object(sv.vehiculos_mod, 'leer_gps', return_value=[]), patch.object(sv, 'Planificador'), \
+                patch.object(sv.vehiculos_mod, 'con_siguiente'), patch.object(sv, 'log'):
+            s.refrescar_previsto()
+        self.assertEqual([t['viaje'] for t in s.vehiculos[1]], ['T2'])
+
+
 if __name__ == '__main__':
     unittest.main()
