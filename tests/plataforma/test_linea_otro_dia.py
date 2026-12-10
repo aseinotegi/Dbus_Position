@@ -68,7 +68,7 @@ class TestFichaOtroDia(unittest.TestCase):
             self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
             self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
             self.s.ruta(self.sabado).unlink()          # sin red preparada: 503, no construcción
-            self.s._fichas.clear()
+            getattr(self.s, '_fichas', {}).clear()
             r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
         construir.assert_not_called()
         self.assertEqual(r.status_code, 503)
