@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.8 · Borde en los vehículos estimados (#103)
+
+**Hecho**: PR #107 (backend). La causa de los 6 `IndexError` del planificador era un borde (`ahora` igual a la última
+llegada de un viaje, también sano), no datos rotos; se corrige y el salto de viajes incoherentes queda como defensa.
+Comparado segundo a segundo con main en cinco formas de viaje: sin diferencias salvo el borde. **Proceso**: el maestro
+pidió dos veces que la prueba demostrara el fallo real antes de pasar a revisión.
+
 ## 10/12/2026 (jueves) · v0.67.7 · Análisis diario sin memoria (#106)
 
 **Despliegue de la v0.67.6 (9/12, 21:20, desde el PC del director, #104)**: revisión `80ff26c`, etiqueta `v0.67.6`;

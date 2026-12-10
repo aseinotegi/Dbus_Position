@@ -125,5 +125,73 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(cliente.get('/api/v1/vehiculos').json(), {'instante_utc': None, 'vehiculos': []})
 
 
+class TestViajeIncoherente(unittest.TestCase):
+    def roto(self):
+        r = red()
+        v = r['patrones'][0]['viajes']
+        v.append({**v[0], 'id': 'T2'})                               # un viaje sano al lado
+        v[0]['salidas'] = [0, 360]                                   # 3 llegadas y 2 salidas
+        return r
+
+    def test_se_salta_y_el_resto_sigue(self):
+        r, descartados = self.roto(), []
+        lista = vh.estimados(r, 300, {}, incoherentes=descartados)
+        self.assertEqual(descartados, [('euskotren', 'T1')])
+        self.assertEqual([t['viaje'] for t in lista], ['T2'])
+
+    def test_sin_lista_de_descartes_tampoco_falla(self):
+        self.assertEqual(len(vh.estimados(self.roto(), 300, {})), 1)
+
+    def test_salud_no_es_sana_si_se_repite(self):
+        from plataforma.planificador.servicio import INCOHERENTES_SEGUIDOS, Servicio
+        s = Servicio(carpeta_gtfs='/nonexistent', carpeta_red='/nonexistent', tiempo_real=False)
+        self.assertTrue(s.estado()['sano'])
+        s.incoherentes = (2, INCOHERENTES_SEGUIDOS)
+        e = s.estado()
+        self.assertFalse(e['sano'])
+        self.assertEqual(e['viajes_incoherentes'], {'ultimo_refresco': 2, 'refrescos_seguidos': INCOHERENTES_SEGUIDOS})
+
+
+class TestRefrescoConViajeIncoherente(unittest.TestCase):
+    """Con la firma que ya existía (sin parámetros nuevos): un viaje roto no tumba ``estimados`` ni el refresco."""
+
+    def roto(self):
+        r = red()
+        v = r['patrones'][0]['viajes']
+        v.append({**v[0], 'id': 'T2'})
+        for x in v:                                              # en marcha a las 23:59:59
+            x['llegadas'], x['salidas'] = [0, 300, 86400], [0, 360, 86400]
+        v[0]['llegadas'] = [0, 86399]                            # 2 llegadas y 3 salidas: lleg[i + 1] no existe
+        v[0]['salidas'] = [0, 1, 86399]                          # solo falla al llegar a la última hora (23:59:59)
+        return r
+
+    def test_viaje_sano_en_su_ultima_llegada(self):
+        """Regresión #103: con ahora_s igual a la última llegada, `lleg[i + 1]` se salía de la lista."""
+        r = red()
+        v = r['patrones'][0]['viajes'][0]
+        p = vh.estimados(r, v['llegadas'][-1], {})[0]
+        self.assertAlmostEqual(p['lon'], LON[2], places=4)             # en la última estación
+        self.assertEqual(vh.estimados(r, v['salidas'][0], {})[0]['lon'], round(LON[0], 6))   # primera salida
+        self.assertAlmostEqual(vh.estimados(r, v['salidas'][1], {})[0]['lon'], LON[1], places=4)  # salida intermedia
+
+    def test_estimados_firma_antigua(self):
+        lista = vh.estimados(self.roto(), 86399, {})
+        self.assertEqual([t['viaje'] for t in lista], ['T2'])
+
+    def test_refrescar_previsto_firma_antigua(self):
+        from unittest.mock import patch
+        from plataforma.planificador import servicio as sv
+        s = sv.Servicio(carpeta_gtfs='/nonexistent', carpeta_red='/nonexistent', tiempo_real=True)
+        r = self.roto()
+        r['tiempo_real'] = {}
+        reloj = Mock(now=Mock(return_value=datetime(2026, 12, 2, 22, 59, 59, tzinfo=timezone.utc)))   # 23:59:59 en Madrid
+        with patch.object(s, 'red', return_value=r), patch('psycopg.connect'), patch.object(sv, 'datetime', reloj), \
+                patch.object(sv.previsto, 'recoger', return_value={}), patch.object(sv.previsto, 'aplicar', return_value=r), \
+                patch.object(sv.vehiculos_mod, 'leer_gps', return_value=[]), patch.object(sv, 'Planificador'), \
+                patch.object(sv.vehiculos_mod, 'con_siguiente'), patch.object(sv, 'log'):
+            s.refrescar_previsto()
+        self.assertEqual([t['viaje'] for t in s.vehiculos[1]], ['T2'])
+
+
 if __name__ == '__main__':
     unittest.main()
