@@ -4,6 +4,21 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.69.0] · 10/12/2026 · Tus paradas, arriba en Cerca
+- Cada parada lleva una estrella, en su ficha y en Cerca. Las que guardes (hasta 8) salen arriba en Cerca, en «Tus
+  paradas», con la próxima salida de cada línea (como mucho dos), aunque no hayas dado tu ubicación, y se
+  actualizan solas.
+- Si una parada guardada también está cerca, sale una sola vez, con su número del mapa y la distancia. Cuando no
+  tiene salidas próximas, lo dice.
+- Se guardan solo en tu móvil. Si el móvil no deja guardar (por ejemplo, en la navegación privada de Safari), la app
+  lo avisa en vez de aparentar que se ha guardado.
+
+## [0.68.2] · 10/12/2026 · Preparando «seguir este bus»
+- El servidor ya sabe, para cada salida de una parada, qué viaje es y si tiene datos en directo, y puede dibujar el
+  recorrido de un autobús hasta tu parada también según horario (Lurraldebus y demás líneas sin posición), marcado
+  como aproximado. Aún no cambia nada de lo que ves: lo usará la app en la próxima versión para que, al tocar una
+  línea en Cerca, veas dónde está ese autobús.
+
 ## [0.68.1] · 10/12/2026 · Botones de alquiler de dBizi, centrados
 - En la ficha de una estación dBizi, el texto de «Alquilar · App Store» y «Alquilar · Google Play» sale centrado
   aunque ocupe dos líneas, y los botones son algo más altos y fáciles de tocar.

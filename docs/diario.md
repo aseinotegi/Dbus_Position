@@ -4,6 +4,47 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.69.0 · Tus paradas en Cerca (#138)
+
+**Hecho**: PR #152 (frontend), propuesta P3 de producto: `tusparadas.js` (estrella en ficha y Cerca, hasta 8 en
+`plataforma.paradas`, validadas al leer), filas de salida compartidas (`htmlSalidasCerca`, con `data-viaje` y demás
+`data-*` para #150). Primera crítica del **estratega** (Fable) sobre capturas sacadas por `frontend`: favorita cercana
+una sola vez, sin aviso duplicado, cabeceras en versalitas, estrella como botón propio de 44 px fuera de las filas, 2
+salidas como mucho. Revisor: BLOQUEADO una vez (una parada guardada desde Tus líneas se guardaba sin nombre y se
+perdía al recargar; `setItem` sin try/catch) y APROBADO, con los cuatro puntos del estratega medidos en el humo. Pruebas
+507 → 519. Pendientes sin bloqueo: favoritas por distancia y hueco bajo las salidas (anotados en #150); foco tras
+guardar desde una tarjeta de Cerca; `aria-describedby` de la estrella; euskera (B6).
+
+## 10/12/2026 (jueves) · v0.68.2 · Seguir este bus, parte de backend (#149)
+
+**Hecho**: PR #151 (backend): `/api/v1/parada` añade `viaje` y `posicion` (= `bool(tiempo_real)`: en Dbus también es
+true en el viaje siguiente del mismo coche, `ORIGEN_SIGUIENTE`; en trenes, predicción GTFS-RT sin garantía de
+posición) a cada paso; `/api/v1/tramo` acepta ir sin `lat`/`lon` y devuelve el recorrido programado desde la última
+parada que el viaje debería haber pasado (`programado` y `aproximado`), 404 si ya pasó y 422 con parámetros a medias;
+como mucho 300 puntos y sin construir redes. Revisor: BLOQUEADO una vez (de 22:00 a 24:00 los búhos de mañana,
+`<trip>@manana`, daban 404 en el tramo; ahora se resuelven con la red de madrugada) y APROBADO. Pruebas 501 → 507.
+También fusionado el PR #148 (equipo): agente **estratega** con Fable y retirada de `producto`; regla de modelos en
+CLAUDE.md. Sin cambio de versión por ese PR.
+
+## 10/12/2026 (jueves) · Fable como estratega; «seguir este bus» desde Cerca
+
+**Despliegue de la v0.68.1 (10/12, sesión del director en producción)**: recreados `planificador`, `dbus-mapa` y
+`dbus-simulacion`, los tres sanos; reversión `transporte-reversion:v0.67.18-<servicio>`; etiquetas `v0.68.0` y
+`v0.68.1` subidas desde la Raspberry. `/api/v1/linea?operador=dbus&linea=B1` responde 200 un jueves (antes 404).
+`datos/planificador` 37 → 45 MB con las redes de los próximos días; el planificador en reposo, 360 MiB de 1 GiB.
+Copia previa sin anotar (pedida al director).
+
+**Usuario**: en Cerca, tocar una línea de una parada (Mariaren Bihotza: 46, 31, 14, 13) no lleva a ninguna parte;
+pidió ver dónde está ese bus sin ir a Líneas, y que se cierre fácil. **Decisión del director**: un agente
+**estratega** con Fable, su mano derecha para la estrategia, y el maestro sigue en Opus para ejecutar. Primer encargo
+del estratega: «seguir este bus» (tocar la fila recoge la hoja y enseña solo el vehículo de ese viaje con su
+recorrido hasta la parada, píldora con ✕ y Atrás; sin posición, recorrido discontinuo y «según horario», nunca un bus
+inventado; un solo patrón para Cerca, ficha de parada y Tus paradas). El director aceptó el diseño y el orden:
+después de Tus paradas (#138) y antes de #139, #140 y #141.
+**Decisión del director (después)**: pensar es de Fable u Opus y Sonnet solo ejecuta tareas bien definidas; el
+agente `producto` (Sonnet) se retira y su trabajo pasa al estratega (Fable), sin escritura ni ejecución: los informes
+los guarda el maestro en `docs/producto/` (zona que pasa al maestro) y las capturas las saca `frontend`.
+
 ## 10/12/2026 (jueves) · v0.68.1 · Botones de alquiler de dBizi centrados (#145)
 
 **Hecho**: PR #146 (frontend), pedido por el director con una captura del móvil: `.bici-app` con `text-align:
