@@ -25,6 +25,7 @@ repiten.
 | **revisor** | Revisa cada PR: APROBADO o BLOQUEADO. Mantiene el registro de calidad | opus |
 | **uso** | Mide los límites de 5 h y semanal; en «pausa» bloquea lanzar agentes y programa en cron la reanudación | haiku |
 | **lanzamiento** | Temporal: fichas de las tiendas, privacidad, formularios, normas de Apple y Google | sonnet |
+| **estratega** | Mano derecha del director: piensa cada idea y decisión de producto (interacción, casos difíciles, plan de entrega por zonas, lugar en la cola) antes de que el maestro la encargue. Solo propone; no escribe ficheros | fable |
 | **producto** | Diseño, ideas y marketing: crítica de la interfaz con capturas, competencia, tecnologías y skills, cómo vender la app. Solo propone | sonnet |
 
 Definiciones en `.claude/agents/`. El maestro crea un agente cuando un problema necesita dedicación propia y lo
