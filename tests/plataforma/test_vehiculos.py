@@ -159,11 +159,10 @@ class TestRefrescoConViajeIncoherente(unittest.TestCase):
         r = red()
         v = r['patrones'][0]['viajes']
         v.append({**v[0], 'id': 'T2'})
-        v[0]['salidas'] = [0, 360]
         for x in v:                                              # en marcha a cualquier hora del día
-            x['llegadas'] = [0, 300, 86399]
-            x['salidas'] = x['salidas'][:2] + ([86399] if len(x['salidas']) == 3 else [])
-        v[0]['salidas'] = [0, 360]
+            x['llegadas'], x['salidas'] = [0, 300, 86399], [0, 360, 86399]
+        v[0]['llegadas'] = [0, 86399]                            # 2 llegadas y 3 salidas: lleg[i + 1] no existe
+        v[0]['salidas'] = [0, 1, 86399]
         return r
 
     def test_estimados_firma_antigua(self):
