@@ -3,9 +3,9 @@
    - Cada bus es un pequeño autobús orientado según su sentido de marcha, con el número dentro.
    - «Paradas cerca de ti»: ubicación del móvil → paradas cercanas, próximos pasos y dónde va el bus. */
 import { esc, color, horaLocal, metros, largoVehiculo, distM, sinTildes, puntoEn, rumboEn, tramoEntre, rumboTren, mmss } from './util.js';
+import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
+import { iniciarInformacion } from './informacion.js';
 
-const REFRESCO_MS = 15000;   // el GPS de Dbus llega cada ~2 min: no hace falta preguntar más a menudo
-const REFRESCO_CERCA_MS = 20000;
 const CLAVE_FAV = 'mapa-buses.favoritas';
 const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
 // Vehículos vistos desde arriba, con el frente hacia el norte (se rotan con el rumbo). Usuario (9/12/2026): imágenes
@@ -19,18 +19,7 @@ const params = new URLSearchParams(location.search);
 // En Mapa no hay hoja con el recuento de vehículos (dato interno): solo con ?diag=1
 document.body.dataset.vista = 'mapa';
 document.body.classList.toggle('diag', params.has('diag'));
-const estado = {
-  rutas: [],
-  seleccion: new Set((params.get('lineas') || '').split(',').filter(Boolean)), // vacía = todas con GPS
-  favoritas: null,
-  datos: null, recibido: 0, errorServidor: null,
-  marcadores: new Map(), capasLinea: {}, paradasLinea: {},
-  todas: [],                                   // paradas de todos los operadores (planificador)
-  tab: 'buses',
-  fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
-  verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no',   // por defecto, estimada: el GPS llega con ~2 min
-  yo: null, yoMarker: null, capaCerca: L.layerGroup(), cerca: null, cercaTimer: null,
-};
+const estado = crearEstado(params, L, localStorage);
 
 /* ------------------------------------------------------------------ mapa */
 const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([43.3155, -1.975], 14);   // maxZoom: lo necesita el clustering
@@ -2349,19 +2338,7 @@ pintarBici();
 
 /* ------------------------------------------------------------------ información e idioma */
 // Información: cuarta pestaña de la barra (también desde los créditos); EU | ES | EN, arriba a la derecha, cambia el idioma
-traducirPagina();
-$('#info-volver').onclick = () => abrirVista('mapa');
-// Texto grande: se guarda en el móvil y se aplica antes de pintar (la clase va en <html> y la pone i18n.js al cargar)
-$('#texto-grande').setAttribute('aria-pressed', String(document.documentElement.classList.contains('grande')));
-$('#texto-grande').addEventListener('click', () => {
-  const grande = document.documentElement.classList.toggle('grande');
-  localStorage.setItem('plataforma.textoGrande', grande ? 'si' : 'no');
-  $('#texto-grande').setAttribute('aria-pressed', String(grande));
-});
-document.querySelectorAll('.idioma-mini button').forEach((b) => {
-  b.setAttribute('aria-pressed', String(b.dataset.idioma === idioma));
-  b.addEventListener('click', () => cambiarIdioma(b.dataset.idioma));
-});
+iniciarInformacion({ abrirVista });
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
 Object.assign(window, { mapa, estado, cambiarTab, alternarHoja });
