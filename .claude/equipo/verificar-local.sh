@@ -52,6 +52,11 @@ ejecutadas=$(sed -n 's/^Ran \([0-9]*\) tests\{0,1\}.*/\1/p' "$salida")
 tail -3 "$salida"
 rm -f "$salida"
 minimo=$(sed -n 's/^MINIMO_PRUEBAS = \([0-9]*\)/\1/p' tests/verificar.py)
+case "$ejecutadas$minimo" in ''|*[!0-9]*) ;; *) [ -n "$ejecutadas" ] && [ -n "$minimo" ] && ok=1 ;; esac
+if [ "${ok:-0}" != 1 ]; then
+  echo "verificar-local: no se pudo leer el número de pruebas o MINIMO_PRUEBAS" >&2
+  exit 1
+fi
 if [ "$ejecutadas" -lt "$minimo" ]; then
   echo "verificar-local: $ejecutadas pruebas, menos que MINIMO_PRUEBAS=$minimo" >&2
   exit 1

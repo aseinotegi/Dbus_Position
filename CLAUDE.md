@@ -113,7 +113,8 @@ director la use desde el móvil o el navegador sin el PC encendido. La copia que
   **Antes de cada push**, `sh .claude/equipo/verificar-local.sh` (unos 15 s): errores estáticos, la batería entera
   salvo PostgreSQL, el mínimo de pruebas, bandit y que los tests no ensucian el árbol. El hook pre-push lo ejecuta
   solo con cada commit que se sube (activo en la Raspberry con `core.hooksPath`; las ramas `*/prueba-*` se saltan)
-  y **no se salta con `--no-verify`**: un commit que no pasa aquí no se sube.
+  y no se salta (`--no-verify` está denegado, aunque la regla no cubre todas las variantes): un commit que no pasa
+  aquí no se sube. El hook verifica el último commit de cada rama con el script de la copia desde la que se sube.
   La CI de las ramas normales corre solo en el PR (y en main). `sh .claude/equipo/pruebas.sh` solo sirve donde haya
   Docker (el PC del director).
 - **Ficheros temporales**: en el scratchpad compartido, siempre con el prefijo del agente (`backend-pr.md`,
