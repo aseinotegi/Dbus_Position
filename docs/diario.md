@@ -19,6 +19,9 @@ del estratega: «seguir este bus» (tocar la fila recoge la hoja y enseña solo 
 recorrido hasta la parada, píldora con ✕ y Atrás; sin posición, recorrido discontinuo y «según horario», nunca un bus
 inventado; un solo patrón para Cerca, ficha de parada y Tus paradas). El director aceptó el diseño y el orden:
 después de Tus paradas (#138) y antes de #139, #140 y #141.
+**Decisión del director (después)**: pensar es de Fable u Opus y Sonnet solo ejecuta tareas bien definidas; el
+agente `producto` (Sonnet) se retira y su trabajo pasa al estratega (Fable), sin escritura ni ejecución: los informes
+los guarda el maestro en `docs/producto/` (zona que pasa al maestro) y las capturas las saca `frontend`.
 
 ## 10/12/2026 (jueves) · v0.68.1 · Botones de alquiler de dBizi centrados (#145)
 
