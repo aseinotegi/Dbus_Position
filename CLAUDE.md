@@ -110,6 +110,10 @@ director la use desde el móvil o el navegador sin el PC encendido. La copia que
 - **Sin sudo ni Docker**: el usuario `equipo` no puede afectar a producción. Todo lo que ejecuta tiene un tope de
   4 GB de memoria y 2 núcleos (`user-1002.slice`), para no frenar la app.
 - **Pruebas**: la CI de GitHub es la ejecución de referencia. La comprobación «falla antes del arreglo»: la prueba que falla antes se demuestra con una rama `<agente>/prueba-<tema>` sacada del main actual con **solo** las pruebas nuevas o cambiadas: el workflow «Falla antes del arreglo» sale **en verde** si cada una falla (aserción, o import de algo que aún no existe) y en rojo si alguna pasa o falla por otra causa; se enlaza esa ejecución en el PR y se borra la rama.
+  **Antes de cada push**, `sh .claude/equipo/verificar-local.sh` (unos 15 s): errores estáticos, la batería entera
+  salvo PostgreSQL, el mínimo de pruebas, bandit y que los tests no ensucian el árbol. El hook pre-push lo ejecuta
+  solo con cada commit que se sube (activo en la Raspberry con `core.hooksPath`; las ramas `*/prueba-*` se saltan)
+  y **no se salta con `--no-verify`**: un commit que no pasa aquí no se sube.
   La CI de las ramas normales corre solo en el PR (y en main). `sh .claude/equipo/pruebas.sh` solo sirve donde haya
   Docker (el PC del director).
 - **Ficheros temporales**: en el scratchpad compartido, siempre con el prefijo del agente (`backend-pr.md`,
