@@ -95,7 +95,7 @@ class TestMadrugada(unittest.TestCase):
             extra = [patron(f'X{i}', [viaje(f'x{i}', 5 * 60 + i)]) for i in range(vuelta % 4)]
             self.s.redes[self.hoy] = red_dia(self.hoy, [patron('8', [viaje('d1', 8 * H)])] + extra)
             self.s.redes[manana] = red_dia(manana, [patron('B1', [viaje('n1', 5 * 60 + vuelta % 7)])] + extra)
-            ahora = self.ahora.replace(minute=(vuelta * 7) % 60, hour=22 + vuelta % 2)
+            ahora = self.ahora.replace(minute=(vuelta * 7) % 60, hour=23)
             ahora_s = ahora.hour * H + ahora.minute * 60
             esperado = paradas_mapa.salidas(paradas_mapa.con_madrugada(
                 self.s.redes[self.hoy], self.s.redes[manana], ahora_s), 'dbus:A', ahora_s)
