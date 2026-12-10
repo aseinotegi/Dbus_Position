@@ -81,6 +81,9 @@ curl "http://localhost:8004/api/v1/planificar?desde=Gros&hasta=Tolosa"
   se ha quedado sin datos cuando lleva 20 minutos sin recibir nada y los días anteriores a esa misma hora sí
   llegaban (de noche no avisa). Avisa si el problema dura dos revisiones seguidas, lo recuerda cada 6 horas y
   avisa al resolverse. También avisa si la última copia falló o tiene más de 26 h y si el disco pasa del 85 %.
+  Y si el análisis diario de Dbus lleva más de 26 h sin escribir su fila en `metricas_diarias.jsonl` (o el
+  fichero falta o no se lee): el 9 y el 10/12/2026 el kernel lo mató por memoria sin que nada avisara (#106).
+  Lo lee de `${DATOS}/operadores/dbus-analisis`, montado en solo lectura; `ANALISIS_DIARIOS` lo configura.
 - **Avisos al móvil** con [ntfy](https://ntfy.sh): instalar la app, suscribirse a un tema con un nombre largo e
   imposible de adivinar y ponerlo en `.env` como `AVISOS_NTFY=https://ntfy.sh/<tema>`. Después
   `docker compose up -d vigilante` y `docker compose exec vigilante python -m plataforma vigilar --probar-aviso`.

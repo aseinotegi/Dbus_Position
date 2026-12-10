@@ -172,10 +172,13 @@ services:
       AVISOS_RESUMEN_HORA: "${AVISOS_RESUMEN_HORA:-09:00}"
       # Feeds GTFS-RT que publicamos (calidad y cobertura): nombre=URL del estado, separados por comas
       FEEDS_PUBLICADOS: "${FEEDS_PUBLICADOS-dbus=http://dbus-mapa:8080/gtfs-rt/estado.json}"
+      # Análisis diarios que deben escribir su fila de métricas cada día (alerta a las 26 h sin fila)
+      ANALISIS_DIARIOS: "${ANALISIS_DIARIOS-dbus=/app/analisis/dbus/metricas_diarias.jsonl}"
     command: ["python", "-m", "plataforma", "vigilar"]
     volumes:
       - ${DATOS:-./datos}/copias:/app/copias:ro
       - ${DATOS:-./datos}/operadores/dbus-analisis/resumen:/app/resumenes/dbus:ro
+      - ${DATOS:-./datos}/operadores/dbus-analisis:/app/analisis/dbus:ro
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud_vigilante.py"]
       interval: 60s
