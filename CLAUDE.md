@@ -25,6 +25,7 @@ repiten.
 | **revisor** | Revisa cada PR: APROBADO o BLOQUEADO. Mantiene el registro de calidad | opus |
 | **uso** | Mide los límites de 5 h y semanal; en «pausa» bloquea lanzar agentes y programa en cron la reanudación | haiku |
 | **lanzamiento** | Temporal: fichas de las tiendas, privacidad, formularios, normas de Apple y Google | sonnet |
+| **producto** | Diseño, ideas y marketing: crítica de la interfaz con capturas, competencia, tecnologías y skills, cómo vender la app. Solo propone | sonnet |
 
 Definiciones en `.claude/agents/`. El maestro crea un agente cuando un problema necesita dedicación propia y lo
 retira si no aporta (sin PR fusionado ni hallazgo útil en dos semanas, o su trabajo cabe en otro). Cada alta o baja
