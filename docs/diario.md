@@ -4,6 +4,23 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · Reestructuración del frontend, fase 1: prueba de humo en Chromium (#117)
+
+**Despliegue de la v0.67.10 (10/12, 11:52 UTC, sesión del director en producción)**: revisión `9583540`, etiqueta
+`v0.67.10` (subida desde la Raspberry); copia verificada `transporte-20261210-1052.dump`; reversión
+`transporte-reversion:v0.67.9-dbus-mapa` y `-dbus-simulacion`; recreados `dbus-mapa` y `dbus-simulacion`, el mapa
+sano en 6 s y `/salud` ok.
+
+**Hecho**: el director pidió partir los ficheros muy cargados (`app.js` 2.412 líneas, `servidor.py` 1.644,
+`estilo.css` 1.097). Issue #117 (R1) con plan de 10 módulos ES por responsabilidad, de menor a mayor riesgo; `buses`,
+`lineas` y `cerca` quedarán por debajo de 400 líneas en el mismo PR en que se mueven. PR #118 (frontend): red de
+seguridad `operadores/dbus/frontend/humo/humo.py`, que carga la app en Chromium sin cabeza (móvil, API simulada, sin
+red salvo unpkg con caché) y recorre Mapa, Líneas, Cerca e Info en es/eu/en; falla ante errores de consola,
+excepciones, peticiones sin dato de prueba u hojas de estilo sin reglas. Playwright funciona en la Raspberry (arm64)
+en un venv. El revisor bloqueó una vez: las hojas CSS se servían como JavaScript y la app se probaba sin estilos.
+**Pendiente**: job de CI que la ejecute (operacion) y excluir `humo/` de lo que sirve el mapa; datos de prueba mínimos
+(no cubre aún el pintado de líneas ni llegadas).
+
 ## 10/12/2026 (jueves) · v0.67.10 · Cerca en orden de distancia (#115)
 
 **Despliegue de la v0.67.9 (10/12, 11:53, desde la sesión del director en producción)**: revisión `c1f36d0`, etiqueta
