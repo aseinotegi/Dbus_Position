@@ -196,6 +196,32 @@ def comprobar_recoger_hoja(pag):
     return fallos
 
 
+def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
+    """P3 (#138): «Tus paradas» arriba en Cerca con su próxima salida (también sin ubicación) y la estrella las guarda y las quita."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    try:
+        pag.wait_for_selector('#cerca-tus .tus-parada #tus-salidas-0 .num', timeout=5000)
+    except PlaywrightTimeout:
+        return ['Tus paradas: la guardada no sale arriba en Cerca con su próxima salida']
+    if pag.evaluate("document.querySelector('#cerca-tus').nextElementSibling.id") != 'cerca-nota':
+        fallos.append('Tus paradas: no va arriba, antes de la nota de Cerca')
+    fila = pag.evaluate("(() => { const f = document.querySelector('#cerca-tus li.salida'); return f && [f.dataset.linea, f.dataset.parada]; })()")
+    if fila != ['E1', 'euskotren:1']:
+        fallos.append(f'Tus paradas: la fila no lleva los datos de su viaje ({fila})')
+    if captura:
+        pag.screenshot(path=captura)
+    if con_ubicacion:
+        pag.click('.cerca-tarjeta[data-i="1"] .estrella-parada')
+        if pag.evaluate("document.querySelectorAll('#cerca-tus .tus-parada').length") != 2:
+            fallos.append('Tus paradas: la estrella de una tarjeta de Cerca no la guarda arriba')
+        pag.click('.cerca-tarjeta[data-i="1"] .estrella-parada')
+    pag.click('#cerca-tus .estrella-parada')
+    if pag.evaluate("document.querySelectorAll('#cerca-tus .tus-parada').length") != 0 or not pag.is_hidden('#cerca-tus'):
+        fallos.append('Tus paradas: la estrella no la quita')
+    return fallos
+
+
 def comprobar_lineas(pag, con_ubicacion):
     """Líneas: la lista por transportes, la ficha de una línea (tus paradas, paradas y horarios con sus días), la
     estrella que la guarda como favorita (aparece en «Tus líneas») y la vuelta a la lista."""
@@ -303,6 +329,9 @@ def main(argv=None) -> int:
         # Fuera del servidor local y del CDN no sale nada (teselas, fuentes...)
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{a.lengua}')")
+        # Una parada ya guardada (Amara, a ~110 m): Tus paradas sale en Cerca aunque no haya ubicación
+        pag.add_init_script("if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify("
+                            f"[{{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}]))")
         pag.goto(f'{base}/index.html', wait_until='load')
         pag.wait_for_load_state('networkidle')
         # Hojas de estilo del CDN: una con 0 reglas (tipo MIME mal servido) deja el mapa roto sin otro síntoma
@@ -351,6 +380,10 @@ def main(argv=None) -> int:
                 except PlaywrightTimeout:
                     fallos.append('Cerca: no salen las tres paradas con sus salidas')
                 fallos += comprobar_recoger_hoja(pag)
+            if vista == 'cerca':
+                if a.capturas:
+                    Path(a.capturas).mkdir(parents=True, exist_ok=True)
+                fallos += comprobar_tus_paradas(pag, a.con_ubicacion, f'{a.capturas}/{a.lengua}-tus-paradas.png' if a.capturas else None)
             if vista == 'lineas':
                 fallos += comprobar_lineas(pag, a.con_ubicacion)
             if a.lengua != 'es':

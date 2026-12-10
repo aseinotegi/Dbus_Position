@@ -55,6 +55,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     cerrarTarjeta();
     if (v === 'cerca') {
       cambiarTab('cerca'); alternarHoja(true);
+      fuera.pintarTusParadas();       // tus paradas, también sin ubicación
       // Sin botón «Usar mi ubicación»: se pidió al empezar; si se denegó, solo una nota
       if (estado.yo) fuera.cargarCercanas(true);
       else fuera.avisoCerca(t('Activa la ubicación en el navegador para ver las paradas cercanas.'));

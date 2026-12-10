@@ -1095,3 +1095,12 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .avisos-tarjeta summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #7a4a00; }
 .avisos-tarjeta .avisos-lista { margin-top: 6px; }
 .tl-sentido b .etq, .vl-proximas .etq { text-align: right; }
+
+/* Tus paradas (P3): estrella en la tarjeta de parada y en Cerca, y la lista de guardadas arriba en Cerca */
+.estrella-parada { flex: none; width: 44px; height: 44px; margin: -8px -6px -8px 0; border: 0; background: none; font-size: 1.6rem; line-height: 1;
+  color: var(--suave); cursor: pointer; border-radius: 50%; }
+.estrella-parada[aria-pressed="true"] { color: #d99a00; }
+.estrella-parada:focus-visible { outline: 3px solid var(--primario); }
+.cerca-tarjeta h3 { display: flex; align-items: center; gap: 4px; }
+.cerca-tus { margin-bottom: 6px; }
+.cerca-tus .vl-titulo { margin-top: 4px; }

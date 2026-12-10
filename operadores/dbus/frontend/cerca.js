@@ -31,13 +31,15 @@ export const htmlTarjetaCerca = (p, i) => `<div class="parada-card cerca-tarjeta
       <ul class="llegadas" id="cerca-salidas-${i}"><li class="sin-pasos">${t('Cargando…')}</li></ul></div>`;
 
 // Las 4 primeras salidas de una parada (lo que falta para cada línea, como en su tarjeta)
-export const htmlSalidasCerca = (d, etiquetaSalida) => d.lineas.slice(0, 4).map((l) => {
+// Cada fila lleva los datos de su viaje (`data-*`): «seguir este bus» (#150) los lee de aquí, igual en Cerca y en Tus paradas
+export const htmlSalidasCerca = (d, etiquetaSalida, parada = '') => d.lineas.slice(0, 4).map((l) => {
   const x = l.pasos[0];
-  return `<li style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
+  return `<li class="salida" data-parada="${esc(parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}"
+          style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
           <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span></li>`;
 }).join('') || `<li class="sin-pasos">${t('Nada en las próximas 2 horas')}</li>`;
 
-export function crearCerca({ estado, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs }) {
+export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs }) {
   const $ = (s) => document.querySelector(s);
   const avisoCerca = (texto) => { $('#cerca-nota').textContent = texto; };
 
@@ -86,6 +88,7 @@ export function crearCerca({ estado, L, mapa, paradas, verGrupo, avisoBreve, car
   function pintarListaCerca(lista) {
     $('#cerca-lista').innerHTML = lista.map(htmlTarjetaCerca).join('');
     $('#cerca-lista').querySelectorAll('.cerca-cab').forEach((bt) => bt.addEventListener('click', () => paradas.abrirParadaDe(lista[bt.dataset.i])));
+    $('#cerca-lista').querySelectorAll('.cerca-tarjeta').forEach((el) => tus.ponerEstrella(el, lista[el.dataset.i]));
   }
   // Numeradas como en la lista, para saber cuál es cuál en el mapa
   function pintarMarcasCerca(lista, yo) {
@@ -106,7 +109,7 @@ export function crearCerca({ estado, L, mapa, paradas, verGrupo, avisoBreve, car
       try {
         const d = await paradas.salidasDe(p);
         if (estado.cerca?.paradas !== lista || !ul) return;
-        ul.innerHTML = htmlSalidasCerca(d, etiquetaSalida);
+        ul.innerHTML = htmlSalidasCerca(d, etiquetaSalida, p.id);
         // Sin servicio: se queda en su sitio (el orden es siempre por distancia y el número coincide con el del mapa), atenuada
         if (!d.lineas.length) ul.closest('.cerca-tarjeta').classList.add('sin-servicio');
       } catch { if (ul) ul.innerHTML = `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
