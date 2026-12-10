@@ -1632,6 +1632,7 @@ const ds = { viaje: 'v1', parada: 'euskotren:1', grupo: 'euskotren', linea: 'E1'
 const paso = (viaje, minutos, extra) => ({ viaje, minutos, hora: '10:0' + minutos, tiempo_real: true, posicion: true, ...extra });
 const dato = (pasos, extra) => ({ lineas: [{ grupo: 'euskotren', linea: 'E1', destino: 'Hendaia', pasos, ...extra }] });
 const seg = m.seguimientoDeFila(ds);
+const RELOJ = Date.parse('2026-12-10T17:10:00Z');
 const fila = c.htmlSalidasCerca({ lineas: [{ grupo: 'euskotren', linea: 'E1', destino: 'Hendaia', color: '#1747a6', parada: 'euskotren:2', pasos: [{ minutos: 4, hora: '10:04', tiempo_real: true, viaje: 'v1', posicion: true }] },
   { grupo: 'dbus', linea: '5', destino: 'Amara', pasos: [{ minutos: 7, hora: '10:07' }] }] }, () => '', 'euskotren:1');
 // El ciclo: un DOM de mentira
@@ -1706,7 +1707,10 @@ console.log(JSON.stringify({
   textos: { vivo: m.textosPildora(seg, { enVivo: true }, 'Amara'), horario: m.textosPildora(seg, { enVivo: false }, 'Amara'),
     pasado: m.textosPildora({ ...seg, pasado: { siguiente: { minutos: 9 } } }, { enVivo: true }), pasadoSin: m.textosPildora({ ...seg, pasado: { siguiente: null } }, { enVivo: true }),
     repeticion: m.textosPildora(seg, { enVivo: true, repeticion: true }, 'Amara').cuando, pasando: m.textosPildora({ ...seg, pasando: true }, { enVivo: true }).cuando,
-    hora: m.textosPildora({ ...seg, minutos: 75 }, { enVivo: true }).cuando },
+    hora: m.textosPildora({ ...seg, minutos: 75 }, { enVivo: true }).cuando,
+    simulada: m.textosPildora(seg, { enVivo: true, repeticion: true, relojMs: RELOJ }, 'Amara').cuando,
+    simuladaEsperada: `${String(new Date(RELOJ + 4 * 60000).getHours()).padStart(2, '0')}:${String(new Date(RELOJ + 4 * 60000).getMinutes()).padStart(2, '0')}`,
+    horarioRepeticion: m.textosPildora(seg, { enVivo: false, repeticion: true, relojMs: RELOJ }).aviso },
   orden: [tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'b', lat: 43.32, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id),
     tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], null).map((p) => p.id),
     tp.ordenarPorDistancia([{ id: 'x', lat: 43.3, lon: -1.98 }, { id: 'y', lat: 43.3, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id)],
@@ -1758,6 +1762,9 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual(x['pasado']['aviso'], {'clave': 'Ya ha pasado · seguir el siguiente ({n} min)', 'n': 9, 'accion': True})
         self.assertEqual(x['pasadoSin']['aviso'], {'clave': 'Ya ha pasado'})
         self.assertEqual(x['repeticion'], '10:04 · Amara', 'en repetición la hora, no una cuenta atrás con el reloj del servidor')
+        self.assertEqual(x['simulada'], x['simuladaEsperada'] + ' · Amara', 'en repetición: reloj simulado + los minutos de la fila (no la hora del servidor)')
+        self.assertNotEqual(x['simulada'].split(' ')[0], '10:04')
+        self.assertEqual(x['horarioRepeticion'], {'clave': 'Sin posición en directo · según horario'}, 'la hora no sale dos veces')
         self.assertEqual(x['pasando'], 'Pasando')
         self.assertEqual(x['hora'], '10:04', 'pasada la hora, la hora y no «75 min»')
 
@@ -1829,7 +1836,7 @@ class TestSeguirJs(unittest.TestCase):
     def test_textos_nuevos_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         for clave in ('Ver en el mapa: {fila}', 'Abrir la parada: {fila}', 'Ya ha pasado · seguir el siguiente ({n} min)', 'Ya ha pasado',
-                      'Sin posición en directo · según horario {hora}'):
+                      'Sin posición en directo · según horario {hora}', 'Sin posición en directo · según horario'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
     def test_la_pildora_y_sus_avisos_estan_en_la_pagina(self):

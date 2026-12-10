@@ -1132,6 +1132,9 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .pb-aviso { display: block; width: 100%; margin: 0; padding: 8px 14px; border: 0; border-top: 1px solid var(--linea-sep); background: #f4f5f7;
   color: var(--tinta); font: inherit; font-size: .88rem; font-weight: 650; text-align: left; }
 .pb-siguiente { min-height: 44px; background: #fff3cd; cursor: pointer; }
+.pb-siguiente::after { content: ' ›'; font-size: 1.2rem; font-weight: 800; }
+.pb-abrir:not(:disabled)::after { content: '›'; flex: none; margin-left: auto; padding-right: 4px; color: var(--suave); font-size: 1.6rem; line-height: 1; }
+.pb-abrir:disabled { opacity: 1; color: var(--tinta); }
 .parada-seguida { background: none; border: 0; }
 .parada-seguida .ps-punto { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: #111; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .parada-seguida .ps-nombre { position: absolute; transform: translate(-50%, -34px); padding: 1px 7px; border-radius: 8px; background: #111; color: #fff;

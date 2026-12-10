@@ -3,6 +3,7 @@
    directo o según horario, y la ✕ lo cierra. Se cierra también con Atrás, al subir la hoja, al tocar otra fila o al cambiar
    de pestaña, y todo vuelve como estaba. Sin posición en directo: recorrido discontinuo y «según horario», nunca un bus
    inventado. Lo de decidir (qué fila, si sigue o ya pasó, qué textos) son funciones puras. */
+import { horaLocal } from './util.js';
 import { textoMinutos, tintaSobre } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
 
@@ -30,15 +31,19 @@ export function reubicar(d, seg, parada = '') {
 
 // Lo que dice la píldora. `enVivo`: hay un vehículo dibujado en el mapa. `repeticion`: modo repetición, donde el reloj de
 // los viajes no es el del servidor (se da la hora, no una cuenta atrás que no cuadraría con el mapa).
-export function textosPildora(seg, { enVivo, repeticion = false }, parada = '') {
-  const cuando = repeticion && seg.hora ? seg.hora : textoMinutos({ minutos: seg.minutos, hora: seg.hora, pasando: seg.pasando });
+// En repetición, la hora es la del reloj simulado más los minutos de la fila (la hora del servidor no cuadraría con él)
+export const horaSimulada = (relojMs, minutos) => horaLocal(new Date(relojMs + minutos * 60000).toISOString());
+export function textosPildora(seg, { enVivo, repeticion = false, relojMs = null }, parada = '') {
+  const hora = repeticion && relojMs != null ? horaSimulada(relojMs, seg.minutos) : seg.hora;
+  const cuando = repeticion && hora ? hora : textoMinutos({ minutos: seg.minutos, hora: seg.hora, pasando: seg.pasando });
   const base = { linea: seg.linea, destino: seg.destino, cuando: seg.pasado ? '' : [cuando, parada].filter(Boolean).join(' · '),
     etiqueta: seg.pasado ? '' : enVivo ? 'en directo' : 'horario' };
   if (seg.pasado) {
     const s = seg.pasado.siguiente;
     return { ...base, aviso: s ? { clave: 'Ya ha pasado · seguir el siguiente ({n} min)', n: s.minutos, accion: true } : { clave: 'Ya ha pasado' } };
   }
-  if (!enVivo) return { ...base, aviso: { clave: 'Sin posición en directo · según horario {hora}', hora: seg.hora } };
+  // En repetición la hora ya va en la primera línea: no se repite
+  if (!enVivo) return { ...base, aviso: repeticion ? { clave: 'Sin posición en directo · según horario' } : { clave: 'Sin posición en directo · según horario {hora}', hora: seg.hora } };
   return { ...base, aviso: null };
 }
 
@@ -64,7 +69,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     if (!sg || !pb) { if (pb) pb.hidden = true; return; }
     const vivo = enVivo();
     const par = estado.todas.find((p) => p.id === sg.parada);
-    const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion() }, par?.nombre || '');
+    const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, par?.nombre || '');
     pb.hidden = false;
     pb.style.setProperty('--c', sg.color);
     pb.style.setProperty('--tc', tintaSobre(sg.color));

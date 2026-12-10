@@ -208,7 +208,7 @@ const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, 
 // «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
   alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),
-  repintar: () => { pintar(); pintarTrenes(); pintarTramos(); },
+  repintar: () => { pintar(); pintarTrenes(); pintarTramos(); }, reloj: () => datos.relojAhora(),
   operadorDe: (grupo, linea) => (['dbus', 'euskotren', 'renfe'].includes(grupo) ? grupo : vl.listas[grupo]?.find((l) => l.linea === linea)?.operador || null) } });
 seguir.iniciar();
 

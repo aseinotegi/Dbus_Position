@@ -71,7 +71,7 @@ SALIDAS = {
         {'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'color': '#1747a6',
          'pasos': [{'minutos': 4, 'hora': '10:04', 'tiempo_real': True, 'viaje': 'v1', 'posicion': True}]},
         # Una salida sin posición en directo (Lurraldebus): se sigue por horario, nunca con un bus inventado
-        {'grupo': 'dbus', 'linea': 'E7', 'destino': 'Sin posición', 'color': None,
+        {'grupo': 'dbus', 'linea': 'E7', 'destino': 'Altza', 'color': None,
          'pasos': [{'minutos': 12, 'hora': '14:32', 'tiempo_real': False, 'viaje': 'v7', 'posicion': False}]}]},
     '/api/parada': {'id': '135', 'nombre': 'Boulevard', 'grupos': [{'linea': 'E5', 'destino': 'Prueba', 'pasos': [{'minutos': 3, 'origen': 'gps'}]}]},
     '/api/plan/favoritas': {'favoritas': [{'operador': 'dbus', 'linea': 'E5', 'grupo': 'dbus', 'color': None, 'modo': 'bus', 'sin_servicio': False, 'sentidos': [
@@ -259,7 +259,7 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
         pag.wait_for_selector('.leaflet-tramos-pane path[stroke-dasharray]', state='attached', timeout=5000)
     except PlaywrightTimeout:
         return fallos + ['Seguir: sin posición no sale el recorrido discontinuo con la píldora «horario»']
-    if '14:32' not in pildora()[1] or ev("document.querySelectorAll('.destino-bus, .bus-animado').length"):
+    if ('14:32' in pildora()[1]) != directo or ev("document.querySelectorAll('.destino-bus, .bus-animado').length"):
         fallos.append(f'Seguir: sin posición debe decir la hora del horario y no pintar ningún bus ({pildora()})')
     if capturas:
         pag.screenshot(path=f'{capturas}/{lengua}-seguir-horario.png')
