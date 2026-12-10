@@ -137,6 +137,7 @@ class TestPagina(unittest.TestCase):
         self.assertNotIn('SVG_BUS', js)
         # Usuario (9/12/2026): con el mapa alejado los autobuses salían enormes (54 px fijos ≈ 94 m a zoom 16). El
         # largo crece con el zoom y el autobús no es tan largo como un tren
+        self.assertTrue((FRONTAL / 'util.js').exists(), 'las funciones puras están en util.js')
         util = (FRONTAL / 'util.js').read_text(encoding='utf-8')
         tabla = re.search(r'const LARGO_VEHICULO = \{ bus: (\[.*?\]\]), tren: (\[.*?\]\]) \};', util)
         bus, tren = (json.loads(tabla.group(i)) for i in (1, 2))
