@@ -171,6 +171,22 @@ class TestPagina(unittest.TestCase):
             self.assertEqual(version_publicada(Path(d) / 'no-existe.md'), 'desarrollo')
         self.assertIn('COPY CHANGELOG.md ./', (FRONTAL.parents[2] / 'Dockerfile').read_text(encoding='utf-8'))
 
+    def test_versiones_cubren_modulos_e_importmap(self):
+        # R1 (#117): util.js y planifica.js se versionan y la URL del importmap también, o la caché serviría mezcla
+        import tempfile
+        from operadores.dbus.backend.mapa.servidor import pagina_con_versiones
+        with tempfile.TemporaryDirectory() as d:
+            web = Path(d)
+            for n in ('estilo.css', 'i18n.js', 'util.js', 'app.js', 'planifica.js', 'manifest.webmanifest'):
+                (web / n).write_text(f'contenido {n}', encoding='utf-8')
+            (web / 'index.html').write_text(
+                '<script type="importmap">{"imports": {"util": "./util.js"}}</script>'
+                '<script type="module" src="app.js"></script><script type="module" src="planifica.js"></script>',
+                encoding='utf-8')
+            html = pagina_con_versiones(web, version='x').decode('utf-8')
+        for fragmento in ('"./util.js?v=', 'src="app.js?v=', 'src="planifica.js?v='):
+            self.assertRegex(html, re.escape(fragmento) + r'[0-9a-f]{12}"')
+
     def test_marca_gipuzkoa_mugituz(self):
         # 7/12/2026: logo propio. El completo en la cabecera; el símbolo, en el icono de la app y la pestaña
         import json

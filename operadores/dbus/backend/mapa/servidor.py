@@ -1288,7 +1288,7 @@ def catalogo_lineas(gtfs, lineas_gps):
 
 ANALITICA_DIAS = 400                          # días de evolución que sirve el panel de métricas
 RUTAS_CARAS = ('/api/plan/planificar',)      # las que pueden costar segundos: límite propio
-VERSIONADOS = ('estilo.css', 'i18n.js', 'app.js', 'manifest.webmanifest')
+VERSIONADOS = ('estilo.css', 'i18n.js', 'util.js', 'app.js', 'planifica.js', 'manifest.webmanifest')
 
 
 CHANGELOG = Path(__file__).resolve().parents[4] / 'CHANGELOG.md'
@@ -1311,8 +1311,11 @@ def pagina_con_versiones(web, version=None):
     import hashlib
     html = (web / 'index.html').read_text(encoding='utf-8')
     for nombre in VERSIONADOS:
+        if not (web / nombre).is_file():            # p. ej. util.js hasta que llegue el frontend que lo usa
+            continue
         huella = hashlib.sha256((web / nombre).read_bytes()).hexdigest()[:12]
-        html = html.replace(f'"{nombre}"', f'"{nombre}?v={huella}"')
+        for ruta in (nombre, f'./{nombre}'):        # src="app.js" y la URL del importmap "./util.js"
+            html = html.replace(f'"{ruta}"', f'"{ruta}?v={huella}"')
     # Usuario (9/12/2026): ver en Información qué versión hay desplegada
     html = html.replace('{{VERSION}}', version or version_publicada())
     return html.encode('utf-8')
