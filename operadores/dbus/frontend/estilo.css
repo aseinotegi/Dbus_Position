@@ -955,12 +955,12 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .bici-datos b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .bici-datos small { display: block; color: var(--suave); font-size: .76rem; margin-top: 2px; }
 .leaflet-container a.bici-app, .bici-app { color: #fff; }
-.bici-app { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px; border-radius: 12px;
+.bici-app { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 12px; padding: 6px 10px; box-sizing: border-box; text-align: center; line-height: 1.2; border-radius: 12px;
   background: #0e9f8e; color: #fff; font-weight: 750; text-decoration: none; }
 .bici-app:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 
 .sin-transicion .bus2 .cuerpo { transition: none !important; }
-.bici-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bici-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; }
 .bici-botones .bici-app { margin-top: 6px; }
 
 /* estación de dBizi: eléctricas (verde), mecánicas (azul), anclajes libres (P) y la barra de toda la estación */

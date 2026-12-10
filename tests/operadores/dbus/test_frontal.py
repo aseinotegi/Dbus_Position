@@ -271,6 +271,16 @@ class TestPagina(unittest.TestCase):
         self.assertIn("creditos.classList.add('compacta');", (FRONTAL / 'mapa.js').read_text(encoding='utf-8'))
         self.assertIn('.controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }', css)
 
+    def test_boton_de_alquilar_bici_centrado_aunque_se_parta_en_dos_lineas(self):
+        # C3 (#145): «Alquilar · App Store» salía pegado a la izquierda al partirse en dos líneas
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        regla = re.search(r'\n\.bici-app \{([^}]*)\}', css).group(1)
+        self.assertIn('text-align: center', regla)
+        self.assertIn('align-items: center', regla)
+        self.assertIn('justify-content: center', regla)
+        self.assertIn('align-items: stretch', re.search(r'\.bici-botones \{([^}]*)\}', css).group(1),
+                      'los dos botones con la misma altura')
+
     def test_todo_texto_traducible_tiene_euskera(self):
         # 7/12/2026: castellano y euskera. Cada texto que el código pasa por t() debe estar en el diccionario: si
         # no, saldría en castellano con la app en euskera sin que nadie lo note
