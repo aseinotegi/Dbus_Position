@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.68.2 · Seguir este bus, parte de backend (#149)
+
+**Hecho**: PR #151 (backend): `/api/v1/parada` añade `viaje` y `posicion` (= `bool(tiempo_real)`: en Dbus también es
+true en el viaje siguiente del mismo coche, `ORIGEN_SIGUIENTE`; en trenes, predicción GTFS-RT sin garantía de
+posición) a cada paso; `/api/v1/tramo` acepta ir sin `lat`/`lon` y devuelve el recorrido programado desde la última
+parada que el viaje debería haber pasado (`programado` y `aproximado`), 404 si ya pasó y 422 con parámetros a medias;
+como mucho 300 puntos y sin construir redes. Revisor: BLOQUEADO una vez (de 22:00 a 24:00 los búhos de mañana,
+`<trip>@manana`, daban 404 en el tramo; ahora se resuelven con la red de madrugada) y APROBADO. Pruebas 501 → 507.
+También fusionado el PR #148 (equipo): agente **estratega** con Fable y retirada de `producto`; regla de modelos en
+CLAUDE.md. Sin cambio de versión por ese PR.
+
 ## 10/12/2026 (jueves) · Fable como estratega; «seguir este bus» desde Cerca
 
 **Despliegue de la v0.68.1 (10/12, sesión del director en producción)**: recreados `planificador`, `dbus-mapa` y

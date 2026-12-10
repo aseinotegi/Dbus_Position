@@ -97,7 +97,7 @@ def salidas(red, pid, ahora_s, idx=None, ventana_s=VENTANA_S, por_linea=POR_LINE
             prog = (v.get('salidas_prog') or v['salidas'])[pos]
             grupos[(pat['operador'], pat['linea'], pat['destino'])].append(
                 {'salida_s': t, 'programada_s': prog, 'tiempo_real': v.get('tiempo_real'), 'color': pat.get('color'),
-                 'modo': pat.get('modo'), 'pasando': e == 'pasando'})
+                 'modo': pat.get('modo'), 'pasando': e == 'pasando', 'viaje': v['id']})
     res = []
     for (operador, linea, destino), lista_ in grupos.items():
         lista_.sort(key=lambda x: x['salida_s'])

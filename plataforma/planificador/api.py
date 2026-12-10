@@ -201,7 +201,8 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                                        'hora': hhmm(x['salida_s'])[:5], 'programada': hhmm(x['programada_s'])[:5],
                                        'retraso_s': x['salida_s'] - x['programada_s'],
                                        'tiempo_real': bool(x['tiempo_real']),
-                                       'pasando': bool(x.get('pasando'))} for x in g['pasos']]}
+                                       'pasando': bool(x.get('pasando')), 'viaje': x.get('viaje'),
+                                       'posicion': bool(x['tiempo_real'])} for x in g['pasos']]}
                            for g in grupos]}
 
     @app.get('/api/v1/lineas')
@@ -262,10 +263,13 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
     @app.get('/api/v1/tramo')
     def tramo(viaje: str = Query(..., min_length=1, max_length=120, pattern=r'^[\w.:\- ]+$'),
               parada: str = Query(..., min_length=3, max_length=120, pattern=r'^[\w.\-]+:[\w.:\- ]+$'),
-              lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180),
+              lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180),
               desde: str | None = Query(None, min_length=1, max_length=120, pattern=r'^[\w.:\- ]+$')):
         """Recorrido del vehículo de un viaje hasta una parada, por el trazado de ese viaje (al estilo Uber). Con
-        ``desde``: el vehículo aún hace ese viaje (el anterior de su coche) y el recorrido lo encadena."""
+        ``desde``: el vehículo aún hace ese viaje (el anterior de su coche) y el recorrido lo encadena. Sin
+        ``lat``/``lon`` (viaje sin posición): el recorrido según horario, con ``programado: true``."""
+        if (lat is None) != (lon is None) or (desde and lat is None):
+            raise HTTPException(422, 'lat y lon van juntos, y desde exige la posición del vehículo')
         t = servicio.tramo(viaje, parada, lat, lon, desde=desde)
         if t is None:
             raise HTTPException(404, 'Sin recorrido: el vehículo ya pasó, el viaje terminó o no se conoce')

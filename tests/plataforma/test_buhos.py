@@ -59,6 +59,20 @@ class TestMadrugada(unittest.TestCase):
         self.assertEqual([p['salida_s'] for p in buho[0]['pasos']], [86400 + 300])   # B1 de las 05:00 queda fuera
         self.assertFalse(any(g['linea'] == '8' for g in grupos))                      # el de las 08:00 ya pasó
 
+    def test_tramo_del_buho_de_mañana_a_las_2350(self):
+        """Regresión (revisor, PR 151): el viaje de la salida es ``n1@manana`` y el tramo buscaba solo en la red de hoy."""
+        ahora = self.ahora.replace(minute=50)
+        _p, grupos, _a = self.s.salidas_parada('dbus:A', ahora)
+        viaje_id = next(g for g in grupos if g['linea'] == 'B1')['pasos'][0].get('viaje')
+        self.assertEqual(viaje_id, 'n1@manana')
+        t = self.s.tramo(viaje_id, 'dbus:C', ahora=ahora)                         # sin posición: programado
+        self.assertIsNotNone(t)
+        self.assertTrue(t['programado'])
+        t = self.s.tramo(viaje_id, 'dbus:C', 43.3, -1.98, ahora=ahora)             # con posición
+        self.assertIsNotNone(t)
+        self.assertIs(self.s._cache_tramos[0], self.s._cache_madrugada[3])         # índice ligado a la red ampliada
+        self.assertIsNone(self.s.tramo('no-existe@manana', 'dbus:C', ahora=ahora))
+
     def test_de_dia_no_se_mezcla_mañana(self):
         antes = self.ahora.replace(hour=12)
         _p, grupos, _ahora = self.s.salidas_parada('dbus:A', antes)
