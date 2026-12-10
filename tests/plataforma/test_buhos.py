@@ -85,7 +85,27 @@ class TestMadrugada(unittest.TestCase):
     def test_red_ampliada_se_reutiliza_en_el_tramo(self):
         a = self.s._con_madrugada(self.s.redes[self.hoy], 23 * H + 1800)
         b = self.s._con_madrugada(self.s.redes[self.hoy], 23 * H + 1830)
-        self.assertIs(a, b)
+        self.assertIs(a[0], b[0])
+        self.assertIs(a[1], b[1])
+
+    def test_alternar_tramos_y_redes_da_lo_mismo_que_sin_cache(self):
+        """Regresión: la caché por ``id()`` servía el índice de otra red cuando CPython reutilizaba el id."""
+        manana = self.hoy + timedelta(days=1)
+        for vuelta in range(60):
+            extra = [patron(f'X{i}', [viaje(f'x{i}', 5 * 60 + i)]) for i in range(vuelta % 4)]
+            self.s.redes[self.hoy] = red_dia(self.hoy, [patron('8', [viaje('d1', 8 * H)])] + extra)
+            self.s.redes[manana] = red_dia(manana, [patron('B1', [viaje('n1', 5 * 60 + vuelta % 7)])] + extra)
+            ahora = self.ahora.replace(minute=(vuelta * 7) % 60, hour=22 + vuelta % 2)
+            ahora_s = ahora.hour * H + ahora.minute * 60
+            esperado = paradas_mapa.salidas(paradas_mapa.con_madrugada(
+                self.s.redes[self.hoy], self.s.redes[manana], ahora_s), 'dbus:A', ahora_s)
+            _p, grupos, _a = self.s.salidas_parada('dbus:A', ahora)
+            self.assertEqual(grupos, esperado)
+            # la caché retiene las redes mismas (no su id()): el índice guardado es el de la red ampliada vigente
+            c = self.s._cache_madrugada
+            self.assertIs(c[0], self.s.redes[self.hoy])
+            self.assertEqual(c[4], paradas_mapa.indice(c[3]))
+            self.s.linea('dbus', 'B1', ahora)               # alterna con el detalle, que usa la misma caché
 
     def test_red_de_mañana_de_version_antigua_no_se_construye(self):
         manana = self.hoy + timedelta(days=1)

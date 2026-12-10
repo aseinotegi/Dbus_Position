@@ -1,6 +1,8 @@
 name: Calidad
 on:
+  # push solo en main: los PR se prueban con pull_request y las ramas */prueba-* con falla-antes.yml
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -35,6 +37,10 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements*.txt
+      # TestCargaResistente ejecuta app.js con Node: versión fijada, no la que traiga ubuntu-latest (Q24.2)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
       - run: python -m pip install -r requirements-dev.txt
       - name: Errores estáticos
         run: python -m ruff check plataforma operadores tests --select E9,F63,F7,F82
