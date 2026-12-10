@@ -1,0 +1,40 @@
+/* Bienvenida: una pregunta («¿qué transportes quieres ver?») la primera vez. Los textos salen por t() (global). */
+import { esc } from './util.js';
+import { GRUPOS, GLIFO } from './paradas.js';
+
+const esTren = (g) => g === 'renfe' || g === 'euskotren';
+export const htmlOpcionesBienvenida = () => Object.entries(GRUPOS).map(([g, info]) => `<button class="opcion" data-grupo="${g}" aria-pressed="false">
+      <span class="muestra icono-parada g-${g} t-${esTren(g) ? 'tren' : 'bus'}"><span class="ip">${g === 'bici' ? GLIFO.bici : esTren(g) ? GLIFO.tren : GLIFO.bus}</span></span>
+      <span class="texto"><b>${esc(t(info.nombre))}</b><small>${esc(t(info.detalle))}</small></span></button>`).join('');
+
+export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista, cambiarOperadores }) {
+  const $ = (s) => document.querySelector(s);
+  // Con Dbus, Donostia; sin Dbus, la zona de las paradas de lo elegido
+  function encuadrarElegidos() {
+    if (verGrupo('dbus')) return ajustarVista();
+    const lim = L.latLngBounds(estado.todas.filter((p) => verGrupo(p.grupo)).map((p) => [p.lat, p.lon]));
+    if (lim.isValid()) mapa.fitBounds(lim, { padding: [20, 20] });
+  }
+  function abrirBienvenida() {
+    const elegidos = new Set();
+    const caja = $('#bienvenida-opciones');
+    caja.innerHTML = htmlOpcionesBienvenida();
+    caja.querySelectorAll('.opcion').forEach((b) => b.addEventListener('click', () => {
+      const g = b.dataset.grupo;
+      elegidos.has(g) ? elegidos.delete(g) : elegidos.add(g);
+      b.setAttribute('aria-pressed', String(elegidos.has(g)));
+      $('#bienvenida-ver').disabled = !elegidos.size;
+    }));
+    const terminar = (lista) => {
+      $('#bienvenida').hidden = true;
+      cambiarOperadores(lista);
+      if (estado.yo && zona.contains([estado.yo.lat, estado.yo.lon])) mapa.setView([estado.yo.lat, estado.yo.lon], 15);
+      else encuadrarElegidos();
+    };
+    $('#bienvenida-ver').onclick = () => terminar([...elegidos]);
+    $('#bienvenida-todo').onclick = () => terminar(Object.keys(GRUPOS));
+    $('#bienvenida').hidden = false;
+    caja.querySelector('.opcion')?.focus();
+  }
+  return { abrirBienvenida };
+}

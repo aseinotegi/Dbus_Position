@@ -1,0 +1,65 @@
+/* Hoja de abajo (lista de buses, Cerca, Planifica) y pestañas de la app (Mapa · Líneas · Cerca · Información).
+   Se enlaza con funciones porque necesita a Cerca, Líneas y las tarjetas, que se crean después. */
+// Qué panel de la hoja se oculta según la pestaña elegida
+export const panelesDe = (tab) => ({ cerca: tab !== 'cerca', planifica: tab !== 'planifica', lista: tab !== 'buses', planificando: tab === 'planifica' });
+// Arrastrar la cabecera: abre al subir y cierra al bajar, solo si se movió de verdad (más de 30 px); si no, null
+export const gestoHoja = (dy, arrastrado) => (arrastrado && Math.abs(dy) > 30 ? dy < 0 : null);
+
+export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera }) {
+  const $ = (s) => document.querySelector(s);
+  function alternarHoja(abrir) {
+    const h = $('#hoja-buses');
+    const nueva = abrir ?? h.dataset.abierta !== 'true';
+    h.dataset.abierta = String(nueva);
+    $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
+    $('#hoja-boton').textContent = t(nueva ? 'Ver mapa ▾' : 'Ver lista ▴');
+  }
+  // Tocar la cabecera abre o cierra; arrastrarla, también. El arrastre no llega al navegador (con «touch-action: none»),
+  // que antes lo tomaba por «tirar para recargar» y recargaba la página.
+  const asa = $('#hoja-asa');
+  let y0 = null, arrastrado = false;
+  asa.addEventListener('pointerdown', (e) => { y0 = e.clientY; arrastrado = false; });
+  asa.addEventListener('pointermove', (e) => { if (y0 != null && Math.abs(e.clientY - y0) > 12) arrastrado = true; });
+  asa.addEventListener('pointerup', (e) => {
+    if (y0 == null) return;
+    const abrir = gestoHoja(e.clientY - y0, arrastrado);
+    y0 = null;
+    if (abrir != null) alternarHoja(abrir);
+  });
+  asa.addEventListener('click', () => { if (!arrastrado) alternarHoja(); arrastrado = false; });
+
+  function cambiarTab(tab) {
+    estado.tab = tab;
+    const p = panelesDe(tab);
+    document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    $('#panel-cerca').hidden = p.cerca;
+    $('#panel-planifica').hidden = p.planifica;
+    $('#hoja-buses').classList.toggle('planificando', p.planificando);
+    $('#lista').hidden = p.lista;
+    if (tab !== 'planifica' && window.limpiarPlan) window.limpiarPlan();
+    if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
+  }
+  document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
+
+  function abrirVista(v) {
+    document.body.dataset.vista = v;
+    $('#vista-info').hidden = v !== 'info';
+    if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();
+    document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+    $('#vista-lineas').hidden = v !== 'lineas';
+    cerrarTarjeta();
+    if (v === 'cerca') {
+      cambiarTab('cerca'); alternarHoja(true);
+      // Sin botón «Usar mi ubicación»: se pidió al empezar; si se denegó, solo una nota
+      if (estado.yo) fuera.cargarCercanas(true);
+      else fuera.avisoCerca(t('Activa la ubicación en el navegador para ver las paradas cercanas.'));
+    }   // abierta y con la lista, sin pulsar nada
+    else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
+    else if (v === 'lineas') {
+      alternarHoja(false);
+      if (!vl.detalle) fuera.cargarLineas();
+    }
+  }
+  document.querySelectorAll('.pestana-app').forEach((b) => b.addEventListener('click', () => abrirVista(b.dataset.vista)));
+  return { alternarHoja, cambiarTab, abrirVista };
+}

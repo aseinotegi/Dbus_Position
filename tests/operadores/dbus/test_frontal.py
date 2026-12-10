@@ -11,7 +11,7 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
-MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
@@ -68,7 +68,7 @@ class TestPagina(unittest.TestCase):
 
     def test_no_se_puede_quitar_el_ultimo_transporte(self):
         # Ronda 6 del tester: quitar el único transporte dejaba el mapa vacío con «Ninguno»
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = (FRONTAL / 'operadores.js').read_text(encoding='utf-8')
         self.assertIn("actuales.size === 1) return avisoBreve(", js)
         self.assertIn('if (!Array.isArray(v) || !v.length) return null;', js, 'una lista vacía guardada vale por todos')
 
@@ -122,16 +122,16 @@ class TestPagina(unittest.TestCase):
 
     def test_dbizi_en_el_ordenador_ofrece_las_dos_tiendas(self):
         # El usuario (7/12/2026): «no me lleva a PBSC». Sin móvil reconocido el enlace iba a dbizi.eus
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = (FRONTAL / 'bici.js').read_text(encoding='utf-8')
         self.assertNotIn("'https://www.dbizi.eus/es/bienvenido'", js)
-        self.assertIn("navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1", js, 'el iPad, como iOS')
+        self.assertIn("plataforma === 'MacIntel' && toques > 1", js, 'el iPad, como iOS')
         self.assertIn('href="${TIENDAS_DBIZI.ios}"', js)
         self.assertIn('href="${TIENDAS_DBIZI.android}"', js)
 
     def test_estacion_de_bici_eléctricas_mecánicas_y_anclajes_de_un_vistazo(self):
         # Usuario (7/12/2026): ver de un vistazo cuántas eléctricas (verde), cuántas mecánicas (azul) y si hay sitio
         # para dejar la bici (anclajes libres); la barra reparte la estación entera
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = (FRONTAL / 'bici.js').read_text(encoding='utf-8')
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         for seg in ('<span class="seg e', '<span class="seg m', '<span class="seg h'):
             self.assertIn(seg, js)
@@ -242,7 +242,7 @@ class TestPagina(unittest.TestCase):
         self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         self.assertIn('const gruposEnLineas = () => GRUPOS_LINEAS.filter(verGrupo);', js)
         self.assertNotIn('class="vl-op"', js)
-        self.assertIn("if (document.body.dataset.vista === 'lineas' && !vl.detalle) cargarLineas();", js)
+        self.assertIn("if (document.body.dataset.vista === 'lineas' && !vl.detalle) fuera.cargarLineas();", js)
         self.assertNotIn('function htmlDD(', js, '«¿De dónde a dónde?» retirado: duplicaba «¿A dónde vas?»')
         # De Donostia hacia la provincia: Dbus, bici, Euskotren, Lurraldebus, Renfe, urbanos (también en Líneas)
         orden = re.findall(r"^  (\w+): \{ nombre:", js.split('export const GRUPOS = {')[1].split('};')[0], re.M)
@@ -251,14 +251,14 @@ class TestPagina(unittest.TestCase):
 
     def test_el_menu_de_transportes_se_cierra_tocando_fuera(self):
         # Usuario (7/12/2026): en el móvil había que volver a pulsar el selector para cerrar «Qué ver en el mapa»
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = (FRONTAL / 'operadores.js').read_text(encoding='utf-8')
         self.assertIn("if ($('#menu-operadores').hidden || e.target.closest('#menu-operadores, #btn-operadores')) return;", js)
         self.assertIn('}, true);', js.split("e.target.closest('#menu-operadores, #btn-operadores')")[1][:200])
 
     def test_movil_mapa_limpio_y_numeros_de_cerca_solo_en_cerca(self):
         # Usuario (7/12/2026): los números de Cerca se quedaban en Mapa; créditos que ocupaban una franja; + y −
         # sobran en el móvil (se hace zoom con los dedos)
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn("if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();", js)
         self.assertEqual(js.count('estado.capaCerca.addTo(mapa)'), 1, 'solo al abrir Cerca')
@@ -285,7 +285,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -518,7 +518,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -689,9 +689,9 @@ class TestMapaJs(unittest.TestCase):
         for f in FRONTAL.glob('*.js'):
             js = f.read_text(encoding='utf-8')
             grafo[f.name] = [Path(r).name for r in re.findall(r"^\s*(?:import|export)\b[^;'\"]*?from\s*['\"](\./[^'\"]+)['\"]|^\s*import\s*['\"](\./[^'\"]+)['\"]", js, re.M) for r in [r[0] or r[1]]]
-            if f.name != 'app.js':
-                self.assertLessEqual(len(js.splitlines()), 400, f'{f.name} pasa de 400 líneas')
-        for modulo in ('mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js'):
+            # app.js es solo arranque y enlace de módulos: tope propio, más bajo (ver LEEME.md)
+            self.assertLessEqual(len(js.splitlines()), 300 if f.name == 'app.js' else 400, f'{f.name} pasa de su tope de líneas')
+        for modulo in ('mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js'):
             self.assertIn(modulo, grafo['app.js'])
         estado = {}
 
@@ -1143,3 +1143,116 @@ class TestLineasJs(unittest.TestCase):
                          'sin respuesta del servidor se añaden sin destinos')
         self.assertEqual(tope, 12)
         self.assertEqual(s['enlace'], ['https://x.eus/mapa?favoritas=dbus%3A5%2Ceuskotren%3AE1', 'https://x.eus/?favoritas='])
+
+
+HARNES_R1_FINAL = r"""
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, uno, varios) => t(n === 1 ? uno : varios, { n });
+const dir = process.argv[2];
+const b = await import(dir + '/bici.js');
+const o = await import(dir + '/operadores.js');
+const w = await import(dir + '/bienvenida.js');
+const h = await import(dir + '/hoja.js');
+const z = await import(dir + '/trazados.js');
+const est = (id, nombre, extra) => ({ id, nombre, lat: 43, lon: -2, bicis: 5, huecos: 7, alquila: true, devuelve: true, ...extra });
+const rutas = [{ linea: '5', nombre: 'Amara', gps: true }, { linea: '10', nombre: 'Intxaurrondo', gps: false }, { linea: '28', nombre: 'Antiguo', gps: true }, { linea: '51', nombre: 'Loiola', gps: true }];
+console.log(JSON.stringify({
+  sistema: [b.sistemaDe('Mozilla iPhone', '', 0), b.sistemaDe('Mozilla Android 14', 'Linux', 5), b.sistemaDe('Mozilla Macintosh', 'MacIntel', 5), b.sistemaDe('Mozilla Macintosh', 'MacIntel', 0), b.sistemaDe('X11', 'Linux x86_64', 0)],
+  cuentas: [b.cuentasBici({ electricas: 2, mecanicas: 3, huecos: 5 }), b.cuentasBici({ bicis: 4, electricas: 1, huecos: 0 }), b.cuentasBici({ bicis: 0, huecos: 0 })],
+  orden: [b.ordenarEstaciones([est('a', 'Zubieta'), est('b', 'Amara'), est('c', 'Boulevard', { direccion: 'Calle Mayor' })], '', null).map((x) => x.s.id),
+    b.ordenarEstaciones([est('a', 'Zubieta'), est('b', 'Amara')], '', (s) => (s.id === 'a' ? 10 : 50)).map((x) => x.s.id),
+    b.ordenarEstaciones([est('a', 'Zubieta'), est('c', 'Boulevard', { direccion: 'Calle Mayor' })], 'mayor', null).map((x) => x.s.id), b.ordenarEstaciones([est('a', 'Zubieta')], 'zzz', null).length],
+  lista: [b.htmlEstacionesDe([]), b.htmlEstacionesDe(b.ordenarEstaciones([est('a', '<b>Z</b>', { electricas: 1, mecanicas: 4 })], '', () => 80)).replace(/\s+/g, ' ')],
+  tarjeta: [b.htmlEstacionBici(est('a', 'Amara', { electricas: 2, mecanicas: 3 }), 'ios'), b.htmlEstacionBici(est('a', 'Amara', { huecos: 0, alquila: false, devuelve: false }), null)],
+  visibles: [o.leerVisibles(null), o.leerVisibles('roto'), o.leerVisibles('[]'), [...o.leerVisibles('["dbus","renfe"]')], [...o.leerVisibles('["dbus","lurraldebus","euskotren","renfe","urbano"]')], [...o.leerVisibles('["dbus","bici"]')]],
+  resumen: [o.resumenOperadores(['dbus', 'bici'], 2), o.resumenOperadores(['dbus'], 6), o.resumenOperadores(['dbus', 'renfe'], 6), o.resumenOperadores([], 6)],
+  rutas: [o.filtrarRutas(rutas, '', ['51']).map((r) => r.linea), o.filtrarRutas(rutas, ' 2', []).map((r) => r.linea), o.filtrarRutas(rutas, 'loio', []).map((r) => r.linea), o.filtrarRutas(rutas, 'zzz', [])],
+  rejilla: [o.htmlRejilla([], [], new Set()), o.htmlRejilla([rutas[1], rutas[0]], ['5'], new Set(['5'])).replace(/\s+/g, ' ')],
+  bienvenida: w.htmlOpcionesBienvenida().match(/data-grupo="(\w+)"/g).join(),
+  tipos: [...w.htmlOpcionesBienvenida().matchAll(/g-(\w+) t-(\w+)/g)].map((m) => `${m[1]}:${m[2]}`).join(),
+  hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.panelesDe('planifica'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
+  trazados: [[0, 1, 2, 3, 4, 9].map(z.esperaTrazados), z.paradasDeFeatures([{ properties: { tipo: 'parada', stop_id: 's1', nombre: 'A' }, geometry: { coordinates: [-2, 43] } }, { properties: { tipo: 'linea' }, geometry: {} }])],
+}));
+"""
+
+
+class TestBiciOperadoresJs(unittest.TestCase):
+    """R1 (#117): bici.js, operadores.js, bienvenida.js, hoja.js y trazados.js; lo puro se prueba sin navegador."""
+
+    _salida = None
+
+    def salida(self):
+        if TestBiciOperadoresJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar los módulos (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'r1final.mjs'
+                guion.write_text(HARNES_R1_FINAL, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestBiciOperadoresJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestBiciOperadoresJs._salida
+
+    def test_sistema_del_movil_para_la_tienda_de_dbizi(self):
+        self.assertEqual(self.salida()['sistema'], ['ios', 'android', 'ios', None, None], 'el iPad se presenta como Mac: solo con pantalla táctil')
+
+    def test_cuentas_de_la_estacion_y_barra_en_proporcion(self):
+        a, b, c = self.salida()['cuentas']
+        self.assertEqual(a, {'elec': 2, 'mec': 3, 'huecos': 5, 'pe': 20, 'pm': 50})
+        self.assertEqual((b['mec'], b['pm']), (3, 100), 'sin dato de mecánicas: las bicis que no son eléctricas')
+        self.assertEqual((c['pe'], c['pm']), (0, 0), 'estación vacía: sin dividir entre cero')
+
+    def test_estaciones_por_cercania_nombre_y_busqueda(self):
+        s = self.salida()
+        self.assertEqual(s['orden'], [['b', 'c', 'a'], ['a', 'b'], ['c'], 0])
+        self.assertEqual(s['lista'][0], '')
+        self.assertIn('&lt;b&gt;Z&lt;/b&gt;', s['lista'][1], 'el nombre se escapa')
+        self.assertIn('dBizi · 1 estación', s['lista'][1])
+
+    def test_tarjeta_de_estacion_avisa_y_ofrece_la_app_segun_el_sistema(self):
+        con, sin = self.salida()['tarjeta']
+        self.assertIn('2 eléctricas', con)
+        self.assertIn('apps.apple.com', con)
+        self.assertNotIn('play.google.com', con, 'en un iPhone, solo su tienda')
+        self.assertNotIn('sin-pasos', con)
+        for texto in ('Llena: no se puede dejar', 'Ahora no se pueden dejar bicis', 'Ahora no se puede alquilar', 'App Store', 'Google Play'):
+            self.assertIn(texto, sin)
+
+    def test_operadores_guardados_lista_rota_o_vacia_vale_por_todos_y_la_bici_se_suma(self):
+        v = self.salida()['visibles']
+        self.assertEqual(v[:3], [None, None, None])
+        self.assertEqual(sorted(v[3]), ['dbus', 'renfe'])
+        self.assertIn('bici', v[4], 'quien lo veía todo antes de la bici también la ve')
+        self.assertEqual(sorted(v[5]), ['bici', 'dbus'])
+        self.assertEqual(self.salida()['resumen'], ['Todos', 'Dbus', '2/6', 'Ninguno'])
+
+    def test_selector_de_lineas_con_gps_primero_favoritas_y_buscador(self):
+        s = self.salida()
+        self.assertEqual(s['rutas'], [['51', '5', '28', '10'], ['28'], ['51'], []])
+        self.assertIn('No hay líneas que coincidan', s['rejilla'][0])
+        self.assertIn('aria-selected="true"', s['rejilla'][1])
+        self.assertEqual(s['rejilla'][1].count('disabled'), 2, 'sin GPS: ni se abre ni se marca')
+
+    def test_bienvenida_ofrece_cada_transporte_con_su_icono(self):
+        s = self.salida()
+        self.assertEqual(s['bienvenida'].count('data-grupo'), 6)
+        self.assertIn('bici:bus', s['tipos'])
+        self.assertIn('renfe:tren,', s['tipos'] + ',')
+        self.assertIn('euskotren:tren', s['tipos'])
+
+    def test_hoja_paneles_por_pestana_y_gesto_de_arrastre(self):
+        buses, cerca, planifica, subir, bajar, corto, quieto = self.salida()['hoja']
+        self.assertEqual(buses, {'cerca': True, 'planifica': True, 'lista': False, 'planificando': False})
+        self.assertEqual((cerca['cerca'], cerca['lista']), (False, True))
+        self.assertEqual((planifica['planifica'], planifica['planificando']), (False, True))
+        self.assertEqual([subir, bajar, corto, quieto], [True, False, None, None], 'solo un arrastre de más de 30 px abre o cierra')
+
+    def test_trazados_espera_creciente_con_tope_y_paradas_de_la_linea(self):
+        espera, paradas = self.salida()['trazados']
+        self.assertEqual(espera, [5000, 15000, 45000, 120000, 120000, 120000])
+        self.assertEqual(paradas, [{'id': 's1', 'nombre': 'A', 'lat': 43, 'lon': -2}])
+
+    def test_el_selector_de_lineas_parte_de_las_favoritas_guardadas(self):
+        # El humo reforzado (R1) lo destapó: estado.favoritas empezaba en null y el selector fallaba al pintar cualquier línea
+        js = (FRONTAL / 'operadores.js').read_text(encoding='utf-8')
+        self.assertIn("estado.favoritas ||= leerLS(CLAVE_FAV, [], localStorage);", js)

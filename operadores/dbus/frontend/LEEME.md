@@ -1,0 +1,53 @@
+# Frontend: guía corta
+
+La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual desde `index.html`
+(`<script type="module" src="app.js">`, tras `i18n.js`, que publica `t()`, `tn()` e `idioma` como globales).
+
+## Mapa de módulos
+
+`app.js` solo crea el estado y el mapa, crea cada módulo y los enlaza entre sí. No tiene lógica propia.
+
+| Módulo | Qué es | Importa |
+| --- | --- | --- |
+| `util.js`, `estado.js`, `informacion.js`, `hoja.js` | funciones puras; estado inicial; pestaña Información; hoja de abajo y pestañas de la app | nada |
+| `mapa.js`, `datos.js`, `movimiento.js`, `vias.js`, `horarios.js`, `trazados.js` | mapa de Leaflet; carga de /api/datos; movimiento por el recorrido; vías; horarios; recorridos de Dbus | `util.js` |
+| `buses.js` | dibujo de los autobuses | `util.js`, `movimiento.js` |
+| `trenes.js` | trenes de Renfe y Euskotren | `util.js`, `buses.js`, `vias.js` |
+| `paradas.js` | transportes (`GRUPOS`), iconos y tarjetas de parada | `util.js` |
+| `salidas.js` | textos y avisos de salidas (puro) | `util.js`, `paradas.js` |
+| `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca; primera pregunta; menú de transportes y selector de líneas | `util.js`, `paradas.js` |
+| `bici.js` | bidegorris y estaciones de dBizi | `util.js`, `paradas.js`, `salidas.js` |
+| `lineasmapa.js`, `favoritas.js` | Tus líneas en el mapa y favoritas | `util.js`, `salidas.js` |
+| `lineas.js` | pestaña Líneas y ficha | `util.js`, `paradas.js`, `salidas.js`, `horarios.js` |
+| `planifica.js` | Planifica; no importa a `app.js`: usa lo que este publica en `window` | `util.js` |
+| `app.js` | arranque y enlace | todos los anteriores salvo `planifica.js` |
+
+Los módulos no se importan entre sí para hablarse: reciben lo que necesitan por parámetro (`crearX({ estado, L, mapa, fuera })`)
+y lo que se crea después se pide con funciones (`fuera.cargarLineas()`), así no hay ciclos. Cada `crearX` devuelve sus funciones.
+
+## Reglas
+
+- **Tamaño**: un módulo no pasa de 400 líneas; `app.js` no pasa de 300 (hoy ~265). Si crece, se parte por tema.
+  `test_modulos_sin_ciclos_de_imports_y_cortos` lo exige.
+- **Lo puro, aparte y probado con Node**: lo que no necesita DOM ni Leaflet (formatos, orden, filtros, decisiones) va como
+  función exportada arriba del módulo y tiene prueba en `tests/operadores/dbus/test_frontal.py` (guion de Node, sin navegador).
+  Un arreglo lleva una prueba que falla antes de arreglar.
+- **Imports relativos y con extensión** (`./util.js`), **sin importmap ni especificadores desnudos**: Safari/iOS < 16.4 deja la
+  app en blanco. **Sin ciclos.**
+- **Textos siempre por i18n**: todo texto visible o accesible pasa por `t('…')`/`tn(…)` y tiene clave en `i18n.js` en castellano,
+  euskera e inglés (el euskera queda pendiente de revisión humana). Interfaz minimalista: solo los textos imprescindibles.
+- **Accesibilidad**: contraste, objetivos táctiles grandes, `aria-*` y texto grande.
+- **Humo antes de cada push** (Chromium sin cabeza, API simulada): `python operadores/dbus/frontend/humo/humo.py --lengua es|eu|en [--con-ubicacion] [--modo todos|directo|simulacion]`
+  (instrucciones de instalación en la cabecera del fichero). Si lo que cambias no se ejerce, amplía la fixture en `humo.py`.
+- **No tocar contratos de la API** desde aquí: un dato nuevo se pide a backend.
+
+## Añadir un módulo
+
+1. Crea `nombre.js` con `export function crearNombre({ …dependencias, fuera })`; sin variables globales de nivel superior
+   (el arnés de pruebas junta los módulos en un mismo ámbito: dos `const $` en el nivel superior chocan).
+2. Impórtalo en `app.js`, créalo donde ya existan sus dependencias y pásale lo posterior como `() => …`.
+3. Añade su nombre a las listas de `tests/operadores/dbus/test_frontal.py` (`MODULOS_R1`, imports relativos, arnés de `app.js`,
+   ciclos) y pruebas de lo puro; sube `MINIMO_PRUEBAS` en `tests/verificar.py`.
+4. Amplía la fixture del humo si el módulo pinta algo nuevo.
+
+El versionado es automático: el servidor añade `?v=<huella>` a `index.html` y a cada import relativo; no se escribe a mano.
