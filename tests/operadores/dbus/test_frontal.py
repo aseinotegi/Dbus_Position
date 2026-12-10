@@ -2070,3 +2070,97 @@ class TestFavoritasPreparacion(unittest.TestCase):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
+
+
+# #158 (revisión): la API admite 12 líneas por petición y el enlace de importar solo añade; nunca quita lo guardado.
+HARNES_F1_API = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, uno, varios) => t(n === 1 ? uno : varios, { n });
+const f = await import(process.argv[2] + '/favoritas.js');
+const nodo = () => ({ hidden: true, innerHTML: '', textContent: '', hijos: [], classList: { toggle() {} }, append() {}, addEventListener() {}, querySelector: () => nodo(), querySelectorAll: () => [] });
+const toasts = [];
+const toast = { ...nodo(), append(x) { toasts.push(x.textContent); } };
+const nodos = { '#toast': toast, '#chip-lineas': nodo(), '#favoritas-mapa': nodo() };
+globalThis.document = { querySelector: (s) => nodos[s] || null, createElement: () => nodo(), body: { dataset: { vista: 'mapa' } } };
+const peticiones = [];
+globalThis.fetch = async (url) => {
+  const ls = new URL(url, 'http://x').searchParams.getAll('l');
+  peticiones.push(ls.length);
+  if (ls.length > 12) return { ok: false, status: 422, json: async () => ({}) };
+  return { ok: true, status: 200, json: async () => ({ favoritas: ls.map((x) => { const [operador, linea] = x.split(':'); return { clave: `${operador}|${linea}`, operador, linea, sentidos: [] }; }) }) };
+};
+const linea = (i) => ({ clave: `dbus|L${i}`, operador: 'dbus', linea: `L${i}`, grupo: 'dbus' });
+const montar = (n, vistas, almacen) => {
+  globalThis.localStorage = almacen;
+  const vl = { favoritas: Array.from({ length: n }, (_, i) => linea(i)) };
+  const estado = { ocultas: new Set(), fav: [], viajesCerca: new Set(), yo: null };
+  const todas = () => [...vl.favoritas, ...vistas];
+  const lm = { lineasEnMapa: todas, lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca', esVista: () => false,
+    esFavorita: () => false, cambiaronLineasMapa() {}, quitarVista() {}, pintarMias() {} };
+  const fav = f.crearFavoritas({ estado, L: {}, mapa: {}, vl, lm, fuera: { pintar() {}, pintarTrenes() {} } });
+  return { fav, vl, estado };
+};
+const escrituras = [];
+const bien = { setItem: (k, v) => { escrituras.push(v); } };
+const rota = { setItem: () => { throw new Error('QuotaExceededError'); } };
+const trece = montar(12, [linea(99)], bien);
+await trece.fav.cargarFavoritas();
+const conTiempos = [peticiones.slice(), trece.estado.fav.length];
+const enlace = (n) => { globalThis.location = new URL('https://x.eus/mapa?favoritas=' + Array.from({ length: n }, (_, i) => `dbus:N${i}`).join(',')); globalThis.history = { state: null, replaceState() {} }; };
+const importar = async (guardadas, pedidas, almacen) => {
+  toasts.length = 0; escrituras.length = 0; enlace(pedidas);
+  const m = montar(guardadas, [], almacen);
+  await m.fav.importarFavoritas();
+  return [m.vl.favoritas.length, m.vl.favoritas.slice(0, guardadas).every((x, i) => x.linea === `L${i}`), toasts.at(-1), escrituras.length];
+};
+console.log(JSON.stringify({
+  conTiempos,
+  tandas: [f.tandas(Array(13).fill(0)).map((x) => x.length), f.tandas([]), f.tandas(Array(24).fill(0)).map((x) => x.length)],
+  catorce: await importar(14, 3, bien),
+  hueco: await importar(10, 5, bien),
+  lleno: await importar(12, 2, bien),
+  roto: await importar(5, 2, rota),
+  importadas: [f.favoritasConImportadas(Array.from({ length: 14 }, (_, i) => linea(i)), ['a:1'], []).length, f.favoritasConImportadas(Array.from({ length: 10 }, (_, i) => linea(i)), ['a:1', 'a:2', 'a:3'], []).length],
+}));
+"""
+
+
+class TestFavoritasApiEImportar(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestFavoritasApiEImportar._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar favoritas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'f1api.mjs'
+                guion.write_text(HARNES_F1_API, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestFavoritasApiEImportar._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestFavoritasApiEImportar._salida
+
+    def test_con_mas_de_doce_lineas_se_piden_en_tandas_y_hay_tiempos_de_todas(self):
+        peticiones, total = self.s['conTiempos']
+        self.assertEqual(peticiones, [12, 1], 'la API rechaza (422) más de 12 por petición')
+        self.assertEqual(total, 13, 'las respuestas se unen: ninguna línea se queda sin tiempos')
+        self.assertEqual(self.s['tandas'], [[12, 1], [], [12, 12]])
+
+    def test_importar_un_enlace_solo_anade_y_nunca_quita_lo_guardado(self):
+        total, intactas, aviso, escrituras = self.s['catorce']
+        self.assertEqual((total, intactas, escrituras), (14, True, 0), 'con 14 guardadas no se recorta ni se reescribe')
+        self.assertEqual(aviso, 'Máximo 12 líneas guardadas')
+        self.assertEqual(self.s['lleno'][2:], ['Máximo 12 líneas guardadas', 0])
+        self.assertEqual(self.s['importadas'], [14, 12])
+
+    def test_importar_avisa_de_las_que_se_añaden_de_verdad(self):
+        total, intactas, aviso, escrituras = self.s['hueco']
+        self.assertEqual((total, intactas, escrituras), (12, True, 1))
+        self.assertEqual(aviso, 'Añadidas 2 favoritas.', 'con 10 guardadas y 5 pedidas, caben 2')
+
+    def test_si_el_movil_no_guarda_al_importar_no_cambia_nada(self):
+        total, intactas, aviso, _ = self.s['roto']
+        self.assertEqual((total, intactas), (5, True))
+        self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')

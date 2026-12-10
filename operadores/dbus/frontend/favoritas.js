@@ -21,7 +21,15 @@ export function favoritasConImportadas(favoritas, pedidas, datos) {
     const d = datos[i] || {};
     return { clave: `${operador}|${linea}`, operador, linea, grupo: d.grupo, color: d.color, destinos: (d.sentidos || []).map((s) => s.destino) };
   });
-  return [...favoritas, ...nuevas].slice(0, MAX_FAVORITAS);
+  return [...favoritas, ...nuevas.slice(0, huecoDeFavoritas(favoritas))];    // importar es añadir: nunca quita lo que ya tienes
+}
+// Cuántas más caben (0 si ya hay 12 o más guardadas)
+export const huecoDeFavoritas = (favoritas) => Math.max(0, MAX_FAVORITAS - favoritas.length);
+// La API admite hasta MAX_FAVORITAS líneas por petición: se piden en tandas
+export function tandas(lista, n = MAX_FAVORITAS) {
+  const r = [];
+  for (let i = 0; i < lista.length; i += n) r.push(lista.slice(i, i + n));
+  return r;
 }
 // Ordenar y deshacer (pestaña Favoritos, #160): funciones puras sobre cualquier lista (líneas o paradas); nunca tocan la original
 export const TOASTS_MS = 8000;
@@ -82,18 +90,20 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   async function cargarFavoritas() {
     const ls = lineasEnMapa();           // todas: Líneas enseña los tiempos también de las que no están en el mapa
     if (!ls.length) { estado.fav = []; pintarFavoritas(); return; }
-    const q = new URLSearchParams(ls.map((f) => ['l', `${f.operador}:${f.linea}`]));
-    if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(4)); q.set('lon', estado.yo.lon.toFixed(4)); }
     const yoPedido = estado.yo;
     try {
-      const r = await fetch(`/api/plan/favoritas?${q}`);
-      if (!r.ok) throw new Error(r.status);
-      const fav = (await r.json()).favoritas;
+      const partes = await Promise.all(tandas(ls).map(async (tanda) => {
+        const q = new URLSearchParams(tanda.map((f) => ['l', `${f.operador}:${f.linea}`]));
+        if (yoPedido) { q.set('lat', yoPedido.lat.toFixed(4)); q.set('lon', yoPedido.lon.toFixed(4)); }
+        const r = await fetch(`/api/plan/favoritas?${q}`);
+        if (!r.ok) throw new Error(r.status);
+        return (await r.json()).favoritas;
+      }));
       // Si mientras tanto llegó la ubicación o te moviste (>50 m), es de otro sitio: ya hay otra petición en camino.
       // Con el temblor normal del GPS (pocos metros) se acepta, o no se actualizaría nunca.
       const otroSitio = estado.yo && (!yoPedido || L.latLng(yoPedido.lat, yoPedido.lon).distanceTo([estado.yo.lat, estado.yo.lon]) > 50);
       if (otroSitio) return;
-      estado.fav = fav;
+      estado.fav = partes.flat();
     } catch { /* se queda lo último que llegó */ }
     pintarFavoritas();
   }
@@ -224,16 +234,23 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     if (!valor) return;
     url.searchParams.delete('favoritas');
     history.replaceState(history.state, '', url);
-    const pedidas = pedidasDelEnlace(valor, vl.favoritas);
-    if (!pedidas.length) { mostrarToast(t('Esas favoritas ya las tenías.')); return; }
+    const nuevas = pedidasDelEnlace(valor, vl.favoritas);
+    if (!nuevas.length) { mostrarToast(t('Esas favoritas ya las tenías.')); return; }
+    const pedidas = nuevas.slice(0, huecoDeFavoritas(vl.favoritas));      // solo las que caben
+    if (!pedidas.length) { mostrarToast(t('Máximo {n} líneas guardadas', { n: MAX_FAVORITAS })); return; }
     let datos = [];
     try {
       const r = await fetch(`/api/plan/favoritas?${new URLSearchParams(pedidas.map((x) => ['l', x]))}`);
       if (r.ok) datos = (await r.json()).favoritas;
     } catch { /* se añaden sin destinos */ }
-    vl.favoritas = favoritasConImportadas(vl.favoritas, pedidas, datos);
-    localStorage.setItem('plataforma.favoritas', JSON.stringify(vl.favoritas));
-    mostrarToast(tn(pedidas.length, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.'));
+    const nuevasFav = favoritasConImportadas(vl.favoritas, pedidas, datos);
+    try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevasFav)); } catch {
+      mostrarToast(t('No se pudo guardar la línea en este móvil'));
+      return;
+    }
+    const anadidas = nuevasFav.length - vl.favoritas.length;
+    vl.favoritas = nuevasFav;
+    mostrarToast(tn(anadidas, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.'));
     cargarFavoritas();
   }
 
