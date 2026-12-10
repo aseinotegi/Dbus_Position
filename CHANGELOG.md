@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.19] · 10/12/2026 · La hoja de Cerca se recoge al tocar el mapa
+- Con la lista de Cerca o la de autobuses desplegada, un toque en el mapa la recoge, como se espera de una ventana
+  emergente. Arrastrar el mapa o pellizcar para hacer zoom no la recoge, y tocar un número del mapa sigue abriendo
+  su parada. La lista y tu ubicación se conservan al volver a subirla.
+
 ## [0.67.18] · 10/12/2026 · La app, ordenada por dentro
 - Termina la reorganización: la bici, el selector de transportes, la bienvenida y la hoja inferior pasan a sus
   propias piezas, y el fichero principal queda en 265 líneas (tenía más de 2.400). No cambia nada de lo que ves.

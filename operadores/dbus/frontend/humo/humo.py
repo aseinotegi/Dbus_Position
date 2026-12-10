@@ -172,6 +172,30 @@ def comprobar_mapa(pag):
     return fallos
 
 
+def comprobar_recoger_hoja(pag):
+    """C2 (#119): con la hoja de Cerca desplegada, arrastrar el mapa no la recoge y un toque sí (la lista sigue)."""
+    abierta = "document.querySelector('#hoja-buses').dataset.abierta"
+    caja = pag.locator('#mapa').bounding_box()
+    x, y = caja['x'] + caja['width'] * 0.7, caja['y'] + 150
+    pag.mouse.move(x, y)
+    pag.mouse.down()
+    pag.mouse.move(x + 60, y + 10, steps=6)
+    pag.mouse.up()
+    pag.wait_for_timeout(300)
+    fallos = []
+    if pag.evaluate(abierta) != 'true':
+        fallos.append('Cerca: arrastrar el mapa recogió la hoja')
+    pag.mouse.click(x, y)
+    try:
+        pag.wait_for_function(abierta + " === 'false'", timeout=3000)
+    except Exception:
+        fallos.append('Cerca: un toque en el mapa no recoge la hoja')
+    if not pag.evaluate("document.querySelectorAll('.cerca-tarjeta').length"):
+        fallos.append('Cerca: al recoger la hoja se perdió la lista')
+    pag.evaluate("document.querySelector('#hoja-asa').click()")
+    return fallos
+
+
 def comprobar_lineas(pag, con_ubicacion):
     """Líneas: la lista por transportes, la ficha de una línea (tus paradas, paradas y horarios con sus días), la
     estrella que la guarda como favorita (aparece en «Tus líneas») y la vuelta a la lista."""
@@ -324,6 +348,7 @@ def main(argv=None) -> int:
                         fallos.append('Cerca: la estación más cercana no va la primera')
                 except PlaywrightTimeout:
                     fallos.append('Cerca: no salen las tres paradas con sus salidas')
+                fallos += comprobar_recoger_hoja(pag)
             if vista == 'lineas':
                 fallos += comprobar_lineas(pag, a.con_ubicacion)
             if a.lengua != 'es':
