@@ -125,9 +125,47 @@ jobs:
           tags: transporte-app:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+  humo:
+    name: Humo del frontend en Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Versión fijada aquí y no en requirements: es herramienta de la CI, no va en la imagen (#117)
+      PLAYWRIGHT: '1.65.3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/workflows/calidad.yml
+      - run: python -m pip install "playwright==$PLAYWRIGHT"
+      - name: Caché de Chromium
+        id: navegador
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT }}
+      - name: Chromium y sus dependencias del sistema
+        env:
+          EN_CACHE: ${{ steps.navegador.outputs.cache-hit }}
+        run: |
+          if [ "$EN_CACHE" = true ]; then
+            python -m playwright install-deps chromium
+          else
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Humo es sin ubicación
+        run: python operadores/dbus/frontend/humo/humo.py --lengua es --cache "$RUNNER_TEMP/humo-cdn"
+      - name: Humo eu con ubicación
+        run: python operadores/dbus/frontend/humo/humo.py --lengua eu --con-ubicacion --cache "$RUNNER_TEMP/humo-cdn"
+      - name: Humo en sin ubicación
+        run: python operadores/dbus/frontend/humo/humo.py --lengua en --cache "$RUNNER_TEMP/humo-cdn"
   calidad:
     name: Calidad obligatoria
-    needs: [pruebas, seguridad, imagen]
+    needs: [pruebas, seguridad, imagen, humo]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -136,4 +174,5 @@ jobs:
           PRUEBAS: ${{ needs.pruebas.result }}
           SEGURIDAD: ${{ needs.seguridad.result }}
           IMAGEN: ${{ needs.imagen.result }}
-        run: test "$PRUEBAS" = success && test "$SEGURIDAD" = success && test "$IMAGEN" = success
+          HUMO: ${{ needs.humo.result }}
+        run: test "$PRUEBAS" = success && test "$SEGURIDAD" = success && test "$IMAGEN" = success && test "$HUMO" = success

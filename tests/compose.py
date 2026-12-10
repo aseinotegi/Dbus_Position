@@ -44,5 +44,8 @@ def disparadores(fichero):
 assert disparadores('calidad.yml') == ['  push:', '    branches: [main]', '  pull_request:', '  workflow_dispatch:'], \
     disparadores('calidad.yml')
 assert disparadores('falla-antes.yml') == ['  push:', "    branches: ['*/prueba-*']"], disparadores('falla-antes.yml')
+# #117: la prueba de humo vive junto al frontend, pero no entra en la imagen y el mapa no la sirve
+ignorados = (Path(__file__).resolve().parents[1] / '.dockerignore').read_text(encoding='utf-8').splitlines()
+assert 'operadores/*/frontend/humo/' in ignorados, 'La imagen incluiría la prueba de humo'
 print('Disparadores de los workflows comprobados.')
 print('Roles, secretos y límites de memoria del Compose comprobados; copia externa y túnel optativos.')
