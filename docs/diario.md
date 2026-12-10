@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.12 · Textos sin traducir en euskera e inglés (#126, P1)
+
+**Hecho**: primera propuesta de producto aceptada. PR #127 (frontend): 22 textos castellanos con la app en euskera y
+20 en inglés → 0; el humo comprueba en EU y EN, en cada pestaña y con «Acerca de los datos» abierto, texto,
+placeholder, aria-label y title. El revisor reprodujo el «falla antes» a mano (20 y 20 sobre main). **Pendiente**:
+revisión humana del euskera nuevo (B6); el humo no cubre aún ficha de línea, bici ni avisos con datos reales;
+propuesta del revisor: que el workflow «Falla antes del arreglo» pueda ejecutar también el humo (operacion).
+
 ## 10/12/2026 (jueves) · v0.67.11 · Versionado de los módulos del frontend (#117)
 
 **Hecho**: PR #123 (backend): `util.js` y `planifica.js` versionados; el servidor reescribe `'./util.js'` dentro de
