@@ -70,7 +70,9 @@ class TestVersionados(unittest.TestCase):
 
 class TestVersionadoGenerico(unittest.TestCase):
     def _v(self, web, nombre, origen):
-        return re.search(rf"'\./{re.escape(nombre)}\?v=([0-9a-f]{{12}})'", modulo_con_versiones(web, origen).decode())
+        m = re.search(rf"'\./{re.escape(nombre)}\?v=([0-9a-f]{{12}})'", modulo_con_versiones(web, origen).decode())
+        self.assertIsNotNone(m, f'{origen} debe importar {nombre} con huella')
+        return m
 
     def test_cadena_de_tres_modulos(self):
         with tempfile.TemporaryDirectory() as d:
