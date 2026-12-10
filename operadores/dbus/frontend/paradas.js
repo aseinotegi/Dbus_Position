@@ -1,0 +1,221 @@
+/* Paradas y estaciones en el mapa (marcas, burbujas por operador y zoom, estaciones con varios andenes juntos) y la
+   tarjeta con lo que falta para cada línea (hoja en el móvil, ventana en pantallas anchas). Recibe del resto de la app
+   lo que toca (visibilidad, avisos) para no depender de app.js. */
+import { esc, color, metros, distHaversine, sinTildes } from './util.js';
+
+// De lejos, burbujas con cuántas paradas (o buses) hay; al acercarse se abren y se ve el detalle. Una burbuja por
+// operador, con su color, para que se distinga qué hay en cada zona. Solo los operadores elegidos.
+// En este orden en todas partes (menú, bienvenida, Líneas): de Donostia hacia la provincia (decisión del 7/12/2026)
+export const GRUPOS = {
+  dbus: { nombre: 'Dbus', detalle: 'Autobús de Donostia', color: '#0a67b5' },
+  bici: { nombre: 'Bici', detalle: 'dBizi y bidegorris', color: '#0e9f8e' },
+  euskotren: { nombre: 'Euskotren', detalle: 'Topo y tren', color: '#1747a6' },
+  lurraldebus: { nombre: 'Lurraldebus', detalle: 'Autobús por Gipuzkoa', color: '#3f8a2b' },
+  renfe: { nombre: 'Renfe', detalle: 'Cercanías', color: '#d52b1e' },
+  urbano: { nombre: 'Urbanos', detalle: 'Irun, Errenteria, Hernani…', color: '#e07b12' },
+};
+export const GLIFO = {
+  bus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.73V19.5a1.5 1.5 0 0 1-3 0V18H8v1.5a1.5 1.5 0 0 1-3 0v-1.77A2 2 0 0 1 4 16V6a3 3 0 0 1 3-3zm-.5 3.5v5h11v-5h-11zm1.25 7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg>',
+  bici: '<svg viewBox="0 0 24 24" aria-hidden="true" class="glifo-bici"><circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M5.5 16 9.2 8.5h6.3L18.5 16M9.2 8.5 12.3 16l3.2-7.5M8 5.5h3"/></svg>',
+  tren: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a4 4 0 0 1 4 4v9a3 3 0 0 1-2.2 2.9l1.7 2.6h-2.4L15.6 18H8.4l-1.5 2.5H4.5l1.7-2.6A3 3 0 0 1 4 15V6a4 4 0 0 1 4-4zm-1.5 4.5V11h11V6.5h-11zM8 13.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm8 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>',
+};
+// A zoom 13 había medio centenar de burbujas con número (paradas de cinco operadores, autobuses y trenes) y no se
+// sabía qué contaba cada una. Ahora las paradas de autobús solo aparecen de cerca (zoom 15), una a una y sin burbujas;
+// las estaciones de tren, pocas y útiles para orientarse, siempre. Las únicas burbujas con número son de vehículos.
+const ZOOM_PARADAS_BUS = 15, ZOOM_ESTACIONES = 11;
+export const crearCluster = (L, grupo, zoomDetalle, buses) => L.markerClusterGroup({
+  chunkedLoading: true, showCoverageOnHover: false, spiderfyOnMaxZoom: false, maxClusterRadius: 60,
+  disableClusteringAtZoom: zoomDetalle, clusterPane: 'paradas',
+  iconCreateFunction: (c) => L.divIcon({ className: `cluster g-${grupo}${buses ? ' buses' : ''}`, iconSize: [44, 44],
+    html: `<span><b>${c.getChildCount()}</b>${buses ? `<small>${t('buses')}</small>` : ''}</span>` }),
+});
+
+// Euskotren y Renfe publican un andén por sentido (y Lurraldebus, a veces, una parada por acera) con el mismo nombre:
+// se juntan en una sola marca, y su tarjeta da los dos sentidos. Antes la marca de encima escondía el otro sentido.
+export const JUNTAR_ESTACION_M = 120;
+export function agruparEstaciones(paradas, distancia = distHaversine) {
+  const salida = [], porClave = new Map();
+  for (const p of paradas) {
+    if (p.grupo === 'dbus') { salida.push(p); continue; }        // Dbus tiene su propia tarjeta por parada
+    const clave = `${p.grupo}|${sinTildes(p.nombre)}`;
+    const cerca = (porClave.get(clave) || []).find((e) => distancia([e.lat, e.lon], [p.lat, p.lon]) < JUNTAR_ESTACION_M);
+    if (cerca) {
+      cerca.ids.push(p.id);
+      cerca.lat = (cerca.lat * (cerca.ids.length - 1) + p.lat) / cerca.ids.length;
+      cerca.lon = (cerca.lon * (cerca.ids.length - 1) + p.lon) / cerca.ids.length;
+    } else {
+      const e = { ...p, ids: [p.id] };
+      porClave.set(clave, [...(porClave.get(clave) || []), e]);
+      salida.push(e);
+    }
+  }
+  return salida;
+}
+
+
+export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus }) {
+  const $ = (s) => document.querySelector(s);
+  const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
+  const iconos = {};
+  const iconoParada = (grupo, tipo) => (iconos[grupo + tipo] ||= L.divIcon({
+    className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [28, 28], iconAnchor: [14, 14],
+    html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
+  }));
+  estado.clusters = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, cluster(g, ZOOM_PARADAS_BUS)]));
+  estado.capasEstacion = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, L.layerGroup()]));
+
+  // Qué capas de paradas se ven: por operador activo y por zoom
+  function actualizarParadasPorZoom() {
+    const z = mapa.getZoom(), foco = !!lineaFoco();             // con una línea elegida, sin paradas generales
+    for (const g of Object.keys(GRUPOS)) {
+      (!foco && verGrupo(g) && z >= ZOOM_PARADAS_BUS) ? estado.clusters[g].addTo(mapa) : estado.clusters[g].remove();
+      (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
+    }
+    const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
+    $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
+  }
+  mapa.on('zoomend', actualizarParadasPorZoom);
+  // Dbus filtrado por líneas: sus paradas solo si son de alguna línea elegida
+  function paradasDbusElegidas() {
+    if (!estado.seleccion.size) return null;
+    const s = new Set();
+    for (const l of estado.seleccion) (estado.paradasLinea[l] || []).forEach((p) => s.add('dbus:' + p.id));
+    return s;
+  }
+
+  // Cada parada en el clúster de su operador (se rehace solo al cambiar las líneas de Dbus elegidas)
+  function pintarParadas() {
+    if (!estado.todas.length) return;
+    const dbus = paradasDbusElegidas();
+    const porGrupo = {};
+    estado.estaciones ||= agruparEstaciones(estado.todas);
+    Object.values(estado.capasEstacion).forEach((c) => c.clearLayers());
+    for (const p of estado.estaciones) {
+      if (p.grupo === 'dbus' && dbus && !dbus.has(p.id)) continue;
+      const m = L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), keyboard: false, title: p.nombre,
+        zIndexOffset: p.tipo === 'tren' ? 600 : 0 });
+      m.on('click', () => abrirParadaDe(p));
+      if (p.tipo === 'tren') estado.capasEstacion[p.grupo]?.addLayer(m);   // estaciones: siempre, sin agrupar
+      else (porGrupo[p.grupo] ||= []).push(m);
+    }
+    for (const [g, c] of Object.entries(estado.clusters)) {
+      c.clearLayers();
+      c.addLayers(porGrupo[g] || []);
+    }
+    actualizarParadasPorZoom();
+  }
+
+  function abrirParadaDe(p) {
+    const latlng = L.latLng(p.lat, p.lon);
+    if (p.grupo === 'dbus') return abrirParada(p.id.slice(5), latlng);   // Dbus: su tarjeta, con la distancia del bus
+    return abrirParadaPlataforma(p, latlng);
+  }
+
+  // Una estación puede ser varios andenes: se piden todos y sus salidas se juntan (los dos sentidos en una tarjeta)
+  async function salidasDe(p) {
+    const res = await Promise.all((p.ids || [p.id]).map((id) => fetch(`/api/plan/parada?id=${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+    const ok = res.filter(Boolean);
+    if (!ok.length) throw new Error('sin datos');
+    return { ...ok[0], lineas: ok.flatMap((d) => d.lineas).sort((a, b) => (a.pasos[0]?.minutos ?? 999) - (b.pasos[0]?.minutos ?? 999)) };
+  }
+
+  function abrirParadaPlataforma(p, latlng) {
+    return abrirTarjeta(latlng, async () => htmlParadaPlataforma(await salidasDe(p), p));
+  }
+
+  // Misma tarjeta sencilla que Dbus, para cualquier operador: línea, destino y lo que falta
+  function htmlParadaPlataforma(d, p) {
+    const titulo = p.tipo === 'tren' ? t('Estación {n}', { n: d.nombre }) : d.nombre;
+    const sub = [d.municipio, d.operador].filter(Boolean).map(esc).join(' · ');
+    const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`
+      // Renfe da sus avisos de línea con la estación solo en el texto («LOIOLA. Ascensores…»): en cada estación, solo los suyos
+      + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea])));
+    if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
+    const filas = d.lineas.map((l) => {
+      const x = l.pasos[0];
+      const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos });
+      return `<li style="--c:${l.color || GRUPOS[l.grupo]?.color || '#555'}"><span class="num">${esc(l.linea)}</span>
+        <span class="dest">${esc(l.destino)}</span>
+        <span class="min${x.tiempo_real ? '' : ' prog'}">${falta}${etiquetaSalida(x)}</span></li>`;
+    }).join('');
+    return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
+  }
+
+  /* ------------------------------------------------------------------ llegadas (parada) */
+  // Lo único que interesa en la parada: cuánto falta para cada línea. Sin número de bus, ritmo ni horario.
+  function htmlParada(p, conDistancia) {
+    const cab = `<h3 data-parada="${esc(p.id)}"><span>${t('Parada')} ${esc(p.id)}<small class="nombre">${esc(p.nombre)}</small></span>${conDistancia
+      ? `<small>${metros(p.distancia_m)} · ${t('{n} min a pie', { n: p.a_pie_min })}</small>` : ''}</h3>`
+      + htmlAvisosTarjeta(avisosParada([], p.grupos.map((g) => ['dbus', g.linea])));
+    if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay buses de estas líneas en las próximas 2 horas.')}</div></div>`;
+    const filas = p.grupos.filter((g) => g.pasos.length).map((g) => {
+      const x = g.pasos[0];
+      const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: Math.round(x.minutos) });
+      // Sin previsión (solo horario): mismo dato, en gris y sin explicaciones
+      return `<li style="--c:${color(g.linea)}"><span class="num">${esc(g.linea)}</span>
+        <span class="dest">${esc(g.destino)}</span>
+        <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}${etiquetaSalida(x)}</span></li>`;
+    }).join('');
+    return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
+  }
+
+  // ?parada=135 abre el mapa en esa parada con lo que falta para cada línea (enlace o QR en la marquesina)
+  function abrirParadaDelEnlace() {
+    const id = params.get('parada');                 // «135» (Dbus) o «renfe-cercanias:11511» (cualquier operador)
+    if (!id || estado.enlaceAbierto) return;
+    const p = estado.todas.find((x) => x.id === id || x.id === 'dbus:' + id);
+    if (!p) return;
+    estado.enlaceAbierto = true;
+    mapa.setView([p.lat, p.lon], 17);
+    abrirParadaDe(p);
+  }
+
+  function activarEnlacesBus(raiz) {
+    raiz.querySelectorAll('[data-bus]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); enfocarBus(a.dataset.bus); }));
+    raiz.querySelectorAll('[data-parada]').forEach((h) => h.addEventListener('click', () => {
+      const p = estado.cerca?.paradas.find((x) => x.id === h.dataset.parada);
+      if (p) mapa.setView([p.lat, p.lon], Math.max(mapa.getZoom(), 17));
+    }));
+  }
+
+  // Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
+  const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
+  async function abrirTarjeta(latlng, cargar) {
+    if (!esMovil()) {
+      // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
+      const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] })
+        .setLatLng(latlng).setContent(t('Cargando…')).openOn(mapa);
+      try {
+        pop.setContent(`<div class="popup-parada">${await cargar()}</div>`);
+        activarEnlacesBus(pop.getElement());
+      } catch { pop.setContent(t('No se pudo cargar la parada.')); }
+      return;
+    }
+    const hoja = $('#hoja-parada'), cuerpo = $('#hoja-parada-cuerpo');
+    cuerpo.innerHTML = `<p class="sin-pasos">${t('Cargando…')}</p>`;
+    hoja.hidden = false;
+    // La parada queda visible por encima de la hoja
+    mapa.setView(latlng, Math.max(mapa.getZoom(), 16), { animate: false });
+    mapa.panBy([0, Math.round(hoja.offsetHeight / 2)], { animate: false });
+    try {
+      cuerpo.innerHTML = await cargar();
+      activarEnlacesBus(cuerpo);
+    } catch { cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`; }
+  }
+  function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
+  $('#hoja-parada-cerrar').onclick = cerrarTarjeta;
+  mapa.on('click', cerrarTarjeta);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarjeta(); });
+
+  function abrirParada(stopId, latlng) {
+    return abrirTarjeta(latlng, async () => {
+      const r = await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const p = await r.json();
+      return htmlParada(p, false);
+    });
+  }
+
+  return { nuevoCluster: cluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
+}
