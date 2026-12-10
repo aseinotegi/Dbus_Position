@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.15 · Reestructuración del frontend: datos, movimiento y buses (#117)
+
+**Despliegue de la v0.67.13 (10/12, ~13:35, sesión del director en producción)**: revisión `f78db71`, etiqueta
+`v0.67.13`; recreados `dbus-mapa` y `dbus-simulacion`, sanos en 12 s. Comprobado por Cloudflare: `app.js?v=` importa
+`util`, `estado` e `informacion` con su huella, servidos `immutable` (HIT); la página, `no-cache`. `/app.js` sin `?v`
+sale con `max-age=14400` aunque el origen manda `no-cache`: lo reescribe Cloudflare (Browser Cache TTL); sin efecto
+porque la app siempre pide con `?v`; cambiarlo es del director. **El director lo probó en su iPhone**: carga, euskera
+correcto y versión 0.67.13. Decisión del director: terminar la reestructuración y desplegarla entera.
+
+**Hecho**: PR #133 (frontend): `datos.js` (124), `movimiento.js` (80) y `buses.js` (204); `app.js` 2.276 → 1.932. El
+humo recorre ahora también el modo simulación (rumbo del trazado, aviso y marcador). Aprobado a la primera; el humo aún
+no prueba la animación hacia el objetivo (sí `pasoM` en Node).
+
 ## 10/12/2026 (jueves) · v0.67.14 · Reestructuración del frontend: mapa.js (#117)
 
 **Hecho**: PR #130 (frontend): `mapa.js` (83 líneas: Leaflet, fondo con respaldo, créditos, panes y zoom); `app.js`
