@@ -173,8 +173,8 @@ def comprobar_mapa(pag):
         pag.wait_for_selector('.bici-estacion', timeout=5000)
         pag.evaluate("document.querySelector('.bici-estacion').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
         pag.wait_for_selector('.bici-card .bici-app', timeout=3000)
-        if pag.evaluate("(() => { const c = document.querySelector('.leaflet-control-attribution.compacta'); return !!c && getComputedStyle(c).display !== 'none'; })()"):
-            fallos.append('Créditos: la «i» flotante tapa la ficha abierta de dBizi')
+        pag.wait_for_timeout(400)
+        fallos += credito_libre(pag, 'Mapa, ficha abierta')
     except PlaywrightTimeout:
         fallos.append('Mapa: no salen las estaciones de dBizi o su tarjeta')
     return fallos
@@ -232,25 +232,51 @@ def comprobar_recoger_hoja(pag):
     return fallos
 
 
+JS_CREDITO_LIBRE = """() => {
+  const c = document.querySelector('.leaflet-control-attribution.compacta');
+  if (!c || getComputedStyle(c).display === 'none' || getComputedStyle(c).visibility === 'hidden') return 'no se ve';
+  const r = c.getBoundingClientRect();
+  if (r.width < 44 || r.height < 44) return `area de toque de ${Math.round(r.width)}x${Math.round(r.height)} px`;
+  if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return 'fuera de la pantalla';
+  const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  if (!e || !c.contains(e)) return 'otro elemento encima: ' + (e && (e.id || e.className));
+  const cruza = (q) => { const o = q.getBoundingClientRect();
+    return o.width > 0 && o.height > 0 && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; };
+  for (const q of document.querySelectorAll('#hoja-buses, #hoja-parada, #btn-ubicacion, .controles, #pildora-bus, .chip-lineas, .aviso-zoom, #menu-operadores')) {
+    if (q.offsetParent !== null && !q.hidden && cruza(q)) return 'solapa con ' + (q.id || q.className);
+  }
+  return null; }"""
+
+
+def credito_libre(pag, donde):
+    """C4 (#147): siempre que se ve el mapa hay una «i» de créditos visible, de 44 px y sin solaparse con nada."""
+    problema = pag.evaluate(JS_CREDITO_LIBRE)
+    return [f'Créditos ({donde}): {problema}'] if problema else []
+
+
 def comprobar_creditos(pag, lengua):
-    """C4 (#147): la «i» flotante de créditos no tapa fichas ni hojas (solo se ve en Mapa sin ficha), la «i» de «Acerca de los
-    datos» está a la derecha de su fila y el pie dice «Map ©» / «Mapa ©» en cada lengua."""
+    """C4 (#147): en Cerca con la hoja recogida y desplegada hay una «i» de créditos visible y libre; la «i» de «Acerca de los datos»
+    está a la derecha de su fila (44 px) y el pie dice «Map ©» / «Mapa ©» en cada lengua."""
     ev = pag.evaluate
+    abierta = "document.querySelector('#hoja-buses').dataset.abierta"
     fallos = []
-    vista = ev("document.body.dataset.vista")
-    flotante = "(() => { const c = document.querySelector('.leaflet-control-attribution.compacta'); return !!c && getComputedStyle(c).display !== 'none'; })()"
-    if vista != 'mapa' and ev(flotante):
-        fallos.append(f'Créditos: la «i» flotante sigue visible en {vista} (tapa la hoja)')
-    if vista == 'cerca':
-        ok = ev("""(() => { const i = document.querySelector('#acerca-i'), s = document.querySelector('.acerca > summary');
-          const a = i.getBoundingClientRect(), b = s.getBoundingClientRect();
-          return a.width >= 36 && a.height >= 36 && a.right <= b.right + 1 && a.left > b.left + b.width / 2 && !!i.getAttribute('aria-label'); })()""")
-        if not ok:
-            fallos.append('Créditos: la «i» de «Acerca de los datos» no está a la derecha de su fila o es pequeña')
-        pie = ev("document.querySelector('.atribucion span').textContent")
-        esperado = {'es': 'Mapa ©', 'eu': 'Mapa ©', 'en': 'Map ©'}[lengua]
-        if esperado not in ev("document.querySelector('.atribucion').textContent"):
-            fallos.append(f'Créditos: el pie no dice «{esperado}» ({pie!r})')
+    for quiero in ('true', 'false'):
+        if ev(abierta) != quiero:
+            pag.click('#hoja-asa')
+            pag.wait_for_function(abierta + f" === '{quiero}'", timeout=3000)
+        pag.wait_for_timeout(400)           # termina la transición de la hoja
+        fallos += credito_libre(pag, 'Cerca, hoja ' + ('abierta' if quiero == 'true' else 'recogida'))
+    if ev(abierta) != 'true':
+        pag.click('#hoja-asa')
+    ok = ev("""(() => { const i = document.querySelector('#acerca-i'), s = document.querySelector('.acerca > summary');
+      const a = i.getBoundingClientRect(), b = s.getBoundingClientRect();
+      return a.width >= 44 && a.height >= 44 && b.height >= 44 && a.right <= b.right + 1 && a.left > b.left + b.width / 2 && !!i.getAttribute('aria-label'); })()""")
+    if not ok:
+        fallos.append('Créditos: la «i» de «Acerca de los datos» no está a la derecha de su fila o mide menos de 44 px')
+    pie = ev("document.querySelector('.atribucion span').textContent")
+    esperado = {'es': 'Mapa ©', 'eu': 'Mapa ©', 'en': 'Map ©'}[lengua]
+    if esperado not in ev("document.querySelector('.atribucion').textContent"):
+        fallos.append(f'Créditos: el pie no dice «{esperado}» ({pie!r})')
     return fallos
 
 
@@ -621,6 +647,8 @@ def main(argv=None) -> int:
                 if a.capturas:
                     Path(a.capturas).mkdir(parents=True, exist_ok=True)
                 fallos += comprobar_creditos(pag, a.lengua)
+                if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+                    pag.click('#hoja-asa')
                 fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
                 fallos += comprobar_tus_paradas(pag, a.con_ubicacion, f'{a.capturas}/{a.lengua}-tus-paradas.png' if a.capturas else None)
             if vista == 'lineas':

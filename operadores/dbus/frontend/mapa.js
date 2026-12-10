@@ -42,10 +42,10 @@ async function ponerFondo(L, mapa, params) {
   }
 }
 
-// En el móvil, los créditos plegados en un botón «i» abajo a la derecha: el texto entero ocupaba una franja del mapa.
+// En el móvil, los créditos plegados en un botón «i» arriba a la derecha, bajo el de ubicación: el texto entero ocupaba una franja del mapa.
 // Se despliegan al tocarlo (OpenStreetMap y los operadores siguen acreditados, a un toque)
 function creditosCompactos(L, mapa, abrirVista) {
-  mapa.attributionControl.setPosition('bottomright');
+  mapa.attributionControl.setPosition('topright');
   const creditos = mapa.attributionControl.getContainer();
   creditos.classList.add('compacta');
   creditos.setAttribute('role', 'button');

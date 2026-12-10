@@ -1292,8 +1292,9 @@ class TestBiciOperadoresJs(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertIn('<span>Mapa ©</span>', html, 'texto propio: si no, el traductor no lo encuentra («Mapa ©» en inglés)')
         self.assertIn('id="acerca-i"', html)
-        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
-        self.assertRegex(css, r'body:not\(\[data-vista="mapa"\]\) \.leaflet-control-attribution\.compacta[^{]*\{ display: none')
+        # El comportamiento (visible, de 44 px y sin solaparse en cada vista) lo exige el humo en un navegador real
+        mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
+        self.assertIn("attributionControl.setPosition('topright')", mapa, 'la «i» va arriba, donde no la tapan hojas ni fichas')
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         self.assertIn("'Mapa ©': 'Map ©'", i18n)
 
