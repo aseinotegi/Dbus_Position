@@ -151,7 +151,7 @@ const EU = {
   'Horas previstas con el tiempo real de {x}. Lurraldebus y los urbanos aún no lo publican: su hora es la programada.': '{x} operadorearen denbora errealarekin aurreikusitako orduak. Lurraldebusek eta hiri-autobusek oraindik ez dute argitaratzen: haien ordua programatua da.',
   'Sin tiempo real en este momento: horas programadas.': 'Une honetan denbora errealik ez: ordu programatuak.', 'No hay viajes en las próximas horas.': 'Ez dago bidaiarik hurrengo orduetan.',
   // B2 (10/12/2026): búhos. Euskera pendiente de revisión humana (B6).
-  'Búhos': 'Hontzak', 'Próximo servicio: {d}': 'Hurrengo zerbitzua: {d}', 'Solo madrugadas de fin de semana y festivos': 'Asteburuetako eta jaiegunetako goizaldeetan bakarrik',
+  'Búhos': 'Hontzak', 'Sin servicio hoy · horario del {d}': 'Gaur zerbitzurik ez · {d}ko ordutegia', 'Esta línea no tiene servicio en los próximos 7 días.': 'Linea honek ez du zerbitzurik hurrengo 7 egunetan.', 'Próximo servicio: {d}': 'Hurrengo zerbitzua: {d}', 'Solo madrugadas de fin de semana y festivos': 'Asteburuetako eta jaiegunetako goizaldeetan bakarrik',
 };
 
 const EN = {
@@ -281,7 +281,7 @@ const EN = {
   'Horas previstas con el tiempo real de {x}. Lurraldebus y los urbanos aún no lo publican: su hora es la programada.': 'Times predicted with real-time data from {x}. Lurraldebus and the town buses do not publish it yet: their time is the scheduled one.',
   'Sin tiempo real en este momento: horas programadas.': 'No real time right now: scheduled times.', 'No hay viajes en las próximas horas.': 'No trips in the next few hours.',
   // B2 (10/12/2026): búhos. Euskera pendiente de revisión humana (B6).
-  'Búhos': 'Night buses', 'Próximo servicio: {d}': 'Next service: {d}', 'Solo madrugadas de fin de semana y festivos': 'Early mornings on weekends and public holidays only',
+  'Búhos': 'Night buses', 'Sin servicio hoy · horario del {d}': 'No service today · timetable for {d}', 'Esta línea no tiene servicio en los próximos 7 días.': 'This line has no service in the next 7 days.', 'Próximo servicio: {d}': 'Next service: {d}', 'Solo madrugadas de fin de semana y festivos': 'Early mornings on weekends and public holidays only',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

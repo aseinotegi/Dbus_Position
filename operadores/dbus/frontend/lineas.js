@@ -5,7 +5,7 @@ import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
 import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea } from './salidas.js';
 import { hhmm } from './horarios.js';
-import { DIAS_VENTANA, esBuho, fechaLocal, repartirBuhos, textoProximo } from './buhos.js';
+import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 
 export const REFRESCO_AVISOS_MS = 600000;
 // Los que tienen líneas (pestaña Líneas): la bici no
@@ -63,7 +63,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     const nombre = l.nombre && !plano(destinos).includes(plano(l.nombre)) ? l.nombre : '';
     return `<li><button class="vl-linea" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}">
         <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>
-        <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${esBuho(l) && textoProximo(l, fechaLocal(new Date())) ? `<small>${esc(textoProximo(l, fechaLocal(new Date())))}</small>` : vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc(t(GRUPOS[l.grupo].nombre))}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
+        <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${esBuho(l) && textoProximo(l, fechaMadrid()) ? `<small>${esc(textoProximo(l, fechaMadrid()))}</small>` : vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc(t(GRUPOS[l.grupo].nombre))}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
         <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
   }
 
@@ -127,6 +127,11 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('Cargando la línea…')}</p>`;
     try {
       const r = await fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`);
+      if (r.status === 404 && esBuho({ operador, linea })) {
+        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Esta línea no tiene servicio en los próximos 7 días.')}</p>`;
+        $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
+        return;
+      }
       if (!r.ok) throw new Error(r.status);
       vl.detalle = await r.json();
       vl.sentido = 0;
@@ -161,7 +166,8 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
   function htmlNotaBuho(d) {
     if (!esBuho(d)) return '';
     const l = (vl.listas[d.grupo] || []).find((x) => x.operador === d.operador && x.linea === d.linea);
-    const proximo = l ? textoProximo(l, fechaLocal(new Date())) : '';
+    // Con la API nueva, la propia ficha dice de qué día es; con la antigua, el próximo día sale de la lista
+    const proximo = textoSinServicioHoy(d) || (l ? textoProximo(l, fechaMadrid()) : '');
     return `<p class="vl-aviso-dia">${t('Solo madrugadas de fin de semana y festivos')}${proximo ? `<br>${esc(proximo)}` : ''}</p>`;
   }
 

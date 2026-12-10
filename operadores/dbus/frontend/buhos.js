@@ -7,7 +7,8 @@ export const DIAS_VENTANA = 7;
 export const esBuho = (l) => /^B\d+$/i.test(l.linea) && (l.operador === 'dbus' || l.grupo === 'dbus');
 // Sin `dias` (servidor antiguo o ficha abierta desde otro sitio) no se sabe: no se oculta nada
 const sinServicioEnVentana = (l) => Array.isArray(l.dias) && !l.servicio_hoy && !l.dias.length;
-export const fechaLocal = (f) => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+// «Hoy» es el de Europe/Madrid (el del servidor), no el del móvil: un visitante con la hora de otro país vería otro día
+export const fechaMadrid = (f = new Date()) => f.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
 
 // Las líneas de una lista en las normales y los búhos que se ofrecen (los de fuera de la ventana, ni una cosa ni otra)
 export function repartirBuhos(lista) {
@@ -28,4 +29,9 @@ export function proximoServicio(l, hoy) {
 export function textoProximo(l, hoy) {
   const f = proximoServicio(l, hoy);
   return f ? t('Próximo servicio: {d}', { d: textoDia(f, 2) }) : '';
+}
+
+// Ficha de un búho que hoy no circula: el servidor da la del próximo día con servicio y `servicio_hoy: false` con su `fecha`
+export function textoSinServicioHoy(d) {
+  return d.servicio_hoy === false && d.fecha ? t('Sin servicio hoy · horario del {d}', { d: textoDia(d.fecha, 2) }) : '';
 }
