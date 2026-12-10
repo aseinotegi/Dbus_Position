@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.68.1 · Botones de alquiler de dBizi centrados (#145)
+
+**Hecho**: PR #146 (frontend), pedido por el director con una captura del móvil: `.bici-app` con `text-align:
+center` y 48 px de alto (antes 44, texto a la izquierda). El revisor lo comprobó con el humo en la app entera a
+360 px en es/eu/en. Pruebas 500 → 501. **Pendiente**: a 360 px el botón «i» de los créditos del mapa tapa la esquina
+de «Google Play» (ya pasaba antes; issue aparte). Las dos pruebas de `test_frontal.py` que fallaban a frontend en la
+Raspberry fallaban por usar un venv sin `psycopg`; con el de `verificar-local.sh` pasan.
+
 ## 10/12/2026 (jueves) · v0.68.0 · Búhos en Líneas (#137)
 
 **Hecho**: PR #142 (frontend): `buhos.js` y sección «Búhos/Hontzak/Night buses» con las líneas B de Dbus aunque hoy

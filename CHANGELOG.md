@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.68.1] · 10/12/2026 · Botones de alquiler de dBizi, centrados
+- En la ficha de una estación dBizi, el texto de «Alquilar · App Store» y «Alquilar · Google Play» sale centrado
+  aunque ocupe dos líneas, y los botones son algo más altos y fáciles de tocar.
+
 ## [0.68.0] · 10/12/2026 · Los búhos, a la vista
 - Nueva sección «Búhos» (Hontzak, Night buses) en Líneas: los autobuses nocturnos de Dbus aparecen siempre, aunque
   hoy no circulen, con su próximo día de servicio («Próximo servicio: sáb 12»). Las líneas nocturnas sin servicio
