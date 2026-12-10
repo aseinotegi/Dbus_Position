@@ -11,7 +11,7 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
-MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
@@ -285,7 +285,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -334,11 +334,12 @@ class TestPagina(unittest.TestCase):
         # Competencia C2 (8/12/2026): obras, desvíos y ascensores de Dbus y Renfe donde se mira la línea o la parada
         servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
         self.assertIn("'/api/plan/avisos'", servidor, 'el mapa reenvía los avisos al planificador')
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
-        self.assertIn("fetch('/api/plan/avisos')", js)
+        self.assertTrue((FRONTAL / 'salidas.js').exists() and (FRONTAL / 'lineas.js').exists(), 'avisos en salidas.js y lineas.js')
+        js = frontend_js()
+        self.assertIn("fetch('/api/plan/avisos')", (FRONTAL / 'lineas.js').read_text(encoding='utf-8'))
         self.assertIn('setInterval(cargarAvisos, REFRESCO_AVISOS_MS);', js)
         self.assertIn('${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}', js.split('function pintarDetalle()')[1])
-        def funcion(nombre, texto=js, fin='\n}\n'):
+        def funcion(nombre, texto=js, fin='\n  }\n'):
             return texto.split(f'function {nombre}(')[1].split(fin)[0]
         self.assertIn('avisosLinea(l.operador, l.linea).length', funcion('htmlTusLineas'))
         self.assertTrue((FRONTAL / 'paradas.js').exists(), 'las tarjetas de parada están en paradas.js')
@@ -346,7 +347,7 @@ class TestPagina(unittest.TestCase):
         for tarjeta in ('htmlParadaPlataforma', 'htmlParada'):
             self.assertIn('htmlAvisosTarjeta(avisosParada(', funcion(tarjeta, paradas, '\n  }\n'), tarjeta)
         self.assertIn("l.grupo !== 'renfe'", funcion('htmlParadaPlataforma', paradas, '\n  }\n'), 'un ascensor de Loiola no sale en Donostia')
-        lista = funcion('htmlListaAvisos')
+        lista = funcion('htmlListaAvisos', fin='\n}\n')
         self.assertIn('esc(textoAviso(a))', lista, 'el texto del operador se escapa')
         self.assertIn('rel="noopener"', lista)
         self.assertIn(r'/^https:\/\//.test(url)', lista, 'solo enlaces https')
@@ -398,12 +399,12 @@ class TestPagina(unittest.TestCase):
         # Competencia C5 (9/12/2026): horario de hoy a 6 días vista, desde cualquier parada, con servicio reducido
         servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
         self.assertIn("'/api/plan/horario'", servidor, 'el mapa reenvía el horario al planificador')
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
-        ficha = js.split('function pintarDetalle()')[1].split('\n}\n')[0]
+        js = frontend_js()
+        ficha = js.split('function pintarDetalle()')[1].split('\n  }\n')[0]
         self.assertIn('${htmlHorario(d, s, hhmmAhora)}', ficha)
         self.assertIn("if (k === 'horarios' && e.target.open) pintarHorario();", ficha, 'se pide al abrirlo')
         self.assertNotIn('s.horario.map', ficha, 'ya no solo el de hoy')
-        horario = js.split('function htmlHorario(')[1].split('\n}\n')[0]
+        horario = js.split('function htmlHorario(')[1].split('\n  }\n')[0]
         self.assertIn("if (vl.abierto === 'horarios') cargarHorario(d, vl.dia);", horario)
         for texto in ("t('Sin servicio este día.')", "t('Servicio reducido: {n} salidas (un día normal, {m}).'",
                       "id=\"vl-hor-parada\"", 'esc(p.nombre)'):
@@ -417,14 +418,15 @@ class TestPagina(unittest.TestCase):
         self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         ver = js.split('function verLineaEnMapa(')[1].split('function quitarVista(')[0]
         self.assertIn('estado.vistas = [{', ver, 'sustituye a la anterior, no se suma')
-        self.assertIn("estado.vistas = leerLS('plataforma.vistas', []).slice(-1);", js)
+        self.assertIn("estado.vistas = leerLS('plataforma.vistas', [], localStorage).slice(-1);", js)
         self.assertIn('(!foco && verGrupo(g) && z >= ZOOM_PARADAS_BUS)', js)
         self.assertIn("const ver = verGrupo('bici') && !lineaFoco();", js)
         self.assertIn("chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));", js)
 
     def test_a_donde_vas_oculto_pero_conservado(self):
         # Usuario (7/12/2026): ocultar «¿A dónde vas?» (Google Maps) en Líneas, sin borrarlo, por si vuelve
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertTrue((FRONTAL / 'lineas.js').exists(), 'la pestaña Líneas está en lineas.js')
+        js = (FRONTAL / 'lineas.js').read_text(encoding='utf-8')
         self.assertIn('const MOSTRAR_ADONDE = false;', js)
         self.assertIn('function htmlADonde()', js)
         self.assertIn('MOSTRAR_ADONDE ? htmlADonde()', js)
@@ -516,7 +518,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -689,7 +691,7 @@ class TestMapaJs(unittest.TestCase):
             grafo[f.name] = [Path(r).name for r in re.findall(r"^\s*(?:import|export)\b[^;'\"]*?from\s*['\"](\./[^'\"]+)['\"]|^\s*import\s*['\"](\./[^'\"]+)['\"]", js, re.M) for r in [r[0] or r[1]]]
             if f.name != 'app.js':
                 self.assertLessEqual(len(js.splitlines()), 400, f'{f.name} pasa de 400 líneas')
-        for modulo in ('mapa.js', 'datos.js', 'movimiento.js', 'buses.js'):
+        for modulo in ('mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js'):
             self.assertIn(modulo, grafo['app.js'])
         estado = {}
 
@@ -1007,3 +1009,137 @@ class TestCercaOrden(unittest.TestCase):
     def test_empate_de_distancia_conserva_el_orden_de_entrada(self):
         s = self.seleccionar([self.p('x', 'dbus', 100), self.p('y', 'dbus', 200), self.p('z', 'topo', 200), self.p('w', 'dbus', 200)])
         self.assertEqual([x['nombre'] for x in s['lista']], ['x', 'y', 'z', 'w'])
+
+
+# R1 (#117): salidas.js, horarios.js y favoritas.js (Líneas, ficha y favoritas) son funciones puras: se prueban en Node.
+HARNES_LINEAS = r"""
+globalThis.idioma = process.argv[3];
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const s = await import(process.argv[2] + '/salidas.js');
+const h = await import(process.argv[2] + '/horarios.js');
+const f = await import(process.argv[2] + '/favoritas.js');
+const etq = (x) => (s.etiquetaSalida(x).match(/etq-(\w+)/) || [, ''])[1];
+const coche = (c, hora) => `0001${'0002'}${c}${hora}0000`.slice(0, 20);
+const aviso = (extra) => ({ titulo: { es: 'Obras', eu: 'Lanak', en: 'Works' }, url: { es: 'https://x.eus/a', eu: 'http://no.seguro' }, operador_nombre: 'Dbus',
+  fecha_utc: '2026-12-01T10:00:00Z', lineas: ['5'], paradas: ['p1'], operador: 'dbus', grupo: 'dbus', ...extra });
+const fav = [{ clave: 'dbus|5', operador: 'dbus', linea: '5' }];
+const datos = [{ grupo: 'euskotren', color: '#123456', sentidos: [{ destino: 'Hendaia' }, { destino: 'Bilbo' }] }];
+console.log(JSON.stringify({
+  minutos: [s.textoMinutos({ pasando: true }), s.textoMinutos({ minutos: 0 }), s.textoMinutos({ minutos: 7 }), s.textoMinutos({ minutos: 75, hora: '10:15' })],
+  etiqueta: [etq(null), etq({ pasando: true }), etq({ origen: 'horario' }), etq({ tiempo_real: false }), etq({ tiempo_real: true }), etq({ tiempo_real: true, retraso_s: 119 }),
+    etq({ tiempo_real: true, retraso_s: 120 }), etq({ tiempo_real: true, retraso_s: -300 }), etq({ origen: 'gps' })],
+  ayuda: s.etiquetaSalida({ tiempo_real: true, retraso_s: 300 }).includes('Va 5 min tarde'),
+  distancia: [s.textoDistancia(null), s.textoDistancia(80), s.textoDistancia(999), s.textoDistancia(1500)],
+  ubicacion: [s.conUbicacion({ sentidos: [{ parada: { distancia_m: 5 } }] }, null), s.conUbicacion({ sentidos: [{ parada: { distancia_m: 5 } }] }, { lat: 1 }),
+    s.conUbicacion({ sin_servicio: true, sentidos: [{ parada: { distancia_m: 5 } }] }, { lat: 1 }), s.conUbicacion({ sentidos: [{ parada: {} }] }, { lat: 1 })],
+  parada: [s.paradaDe({ grupo: 'dbus', modo: 'bus' }, { parada: { id: 'a', lat: 1, lon: 2 } }).tipo, s.paradaDe({ grupo: 'renfe', modo: 'tren' }, { parada: { id: 'a', lat: 1, lon: 2 } }).tipo],
+  tono: [s.tonoSentido('#102030', 0), s.tonoSentido('#000000', 1), s.tonoSentido('#ffffff', 1), s.tonoSentido('rojo', 1), s.tonoSentido(undefined, 1)],
+  tinta: [s.tintaSobre('#ffffff'), s.tintaSobre('#000000'), s.tintaSobre('#ffcc00'), s.tintaSobre(null)],
+  corto: [s.destinoCorto('Amara - Gros - Centro'), s.destinoCorto('Hendaia'), s.destinoCorto(null)],
+  coche: [s.anteriorDelCoche(coche('0007', '0800'), coche('0007', '0900')), s.anteriorDelCoche(coche('0007', '0900'), coche('0007', '0800')),
+    s.anteriorDelCoche(coche('0007', '0800'), coche('0008', '0900')), s.anteriorDelCoche('abc', coche('0007', '0900')), s.anteriorDelCoche(coche('0007', '0800'), coche('0007', '0800'))],
+  colorLinea: [s.colorLinea({ color: '#abc' }), s.colorLinea({ grupo: 'dbus', linea: '5' }) === s.colorLinea({ grupo: 'dbus', linea: '5' }), s.colorLinea({ grupo: 'nada' }), s.claveFav({ operador: 'dbus', linea: '5' })],
+  fechas: [s.fechaAviso(aviso({})).replace(/\d+/, 'N'), s.fechaAviso({}), s.fechaAviso({ fecha_utc: 'rota' })],
+  textoAviso: [s.textoAviso(aviso({})), s.textoAviso(aviso({ titulo: { eu: 'Lanak' } })), s.textoAviso(aviso({ titulo: {} }))],
+  lista: s.htmlListaAvisos([aviso({ titulo: { es: '<b>x</b>' } }), aviso({ url: { es: 'http://no.seguro' } })]),
+  ficha: [s.htmlAvisosFicha([]), s.htmlAvisosFicha([aviso({})]).includes('vl-titulo'), s.htmlAvisosTarjeta([]), s.htmlAvisosTarjeta([aviso({})]).includes('1 aviso'),
+    s.htmlAvisosTarjeta([aviso({}), aviso({})]).includes('2 avisos')],
+  deLinea: [s.avisosDeLinea([aviso({})], 'dbus', '5').length, s.avisosDeLinea([aviso({})], 'dbus', '6').length, s.avisosDeLinea([aviso({ operador: 'otro', grupo: 'otro' })], 'dbus', '5').length,
+    s.avisosDeLinea([aviso({ operador: undefined })], 'dbus', '5').length],
+  deParada: [s.avisosDeParada([aviso({})], ['p1'], []).length, s.avisosDeParada([aviso({})], ['p9'], []).length, s.avisosDeParada([aviso({})], ['p9'], [['dbus', '5']]).length,
+    s.avisosDeParada([aviso({ lineas: ['5'] })], ['p9'], [['renfe', '5']]).length],
+  dias: [h.textoDia('2026-12-10', 0), h.textoDia('2026-12-11', 1), h.textoDia('2026-12-12', 2), h.textoDia('2026-12-13', 3), h.claveHorario({ operador: 'dbus', linea: '5' }, null), h.claveHorario({ operador: 'dbus', linea: '5' }, '2026-12-12')],
+  hhmm: [h.hhmm(new Date(2026, 11, 10, 7, 5)), h.hhmm(new Date(2026, 11, 10, 23, 59))],
+  parar: [h.paradaElegida([{ id: 'a' }, { id: 'b' }, { id: 'c' }], 'c', 'b').id, h.paradaElegida([{ id: 'a' }, { id: 'b' }], 'z', 'b').id, h.paradaElegida([{ id: 'a' }, { id: 'b' }], null, null).id,
+    h.paradaElegida([], 'a', 'b') ?? null],
+  proxima: [h.indiceProxima(['06:00', '12:00', '23:30'], '12:00', true), h.indiceProxima(['06:00', '12:00'], '12:01', true), h.indiceProxima(['06:00', '12:00'], '05:00', false), h.indiceProxima([], '05:00', true)],
+  pedidas: [f.pedidasDelEnlace('dbus:5,dbus:5,euskotren:E1', fav), f.pedidasDelEnlace('dbus:5', fav), f.pedidasDelEnlace(null, fav), f.pedidasDelEnlace('mal formado,<x>:1,a:b;c,' + 'x'.repeat(101) + ':1', []),
+    f.pedidasDelEnlace(Array.from({ length: 20 }, (_, i) => `dbus:L${i}`).join(','), []).length],
+  importadas: [f.favoritasConImportadas(fav, ['euskotren:E1', 'dbus:7'], datos).map((x) => [x.clave, x.grupo ?? null, x.color ?? null, x.destinos]),
+    f.favoritasConImportadas(Array.from({ length: 11 }, (_, i) => ({ clave: `dbus|${i}` })), ['a:1', 'a:2', 'a:3'], []).length],
+  enlace: [f.enlaceDeFavoritas('https://x.eus/mapa', [{ operador: 'dbus', linea: '5' }, { operador: 'euskotren', linea: 'E1' }]).href, f.enlaceDeFavoritas('https://x.eus/', []).href],
+}));
+"""
+
+
+class TestLineasJs(unittest.TestCase):
+    """R1 (#117): salidas.js, horarios.js y favoritas.js (Líneas, ficha, horarios y favoritas); lo puro se prueba sin navegador."""
+
+    _salidas = {}
+
+    def salida(self, idioma='es'):
+        if idioma not in TestLineasJs._salidas:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar los módulos (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'lineas.mjs'
+                guion.write_text(HARNES_LINEAS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL), idioma], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestLineasJs._salidas[idioma] = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestLineasJs._salidas[idioma]
+
+    def test_pasando_ahora_y_minutos(self):
+        self.assertEqual(self.salida()['minutos'], ['Pasando', 'ahora', '7 min', '10:15'], 'a partir de una hora, la hora de salida')
+
+    def test_cada_hora_dice_de_donde_sale_y_el_retraso_es_de_dos_minutos(self):
+        # Nunca un horario que parezca tiempo real; «con retraso» y «adelantado» desde 120 s
+        self.assertEqual(self.salida()['etiqueta'],
+                         ['', '', 'horario', 'horario', 'directo', 'directo', 'retraso', 'adelanto', 'directo'])
+        self.assertTrue(self.salida()['ayuda'], 'los minutos de retraso, solo en la ayuda')
+
+    def test_distancia_y_ubicacion(self):
+        s = self.salida()
+        self.assertEqual(s['distancia'], ['', '80 m', '999 m', '1,5 km'])
+        self.assertEqual(s['ubicacion'], [False, True, False, False], 'sin tu ubicación, sin servicio o sin distancias: no son «tus paradas»')
+        self.assertEqual(s['parada'], ['bus', 'tren'])
+
+    def test_tonos_de_los_dos_sentidos_y_tinta_legible(self):
+        s = self.salida()
+        self.assertEqual(s['tono'], ['#102030', '#737373', '#ffffff', 'rojo', None], 'el sentido 2 aclarado; lo que no es color, igual')
+        self.assertEqual(s['tinta'], ['#111418', '#fff', '#111418', '#fff'])
+        self.assertEqual(s['corto'], ['Amara', 'Hendaia', ''])
+
+    def test_el_coche_del_viaje_anterior(self):
+        self.assertEqual(self.salida()['coche'], [True, False, False, False, False],
+                         'solo el mismo coche con un viaje anterior; nada con identificadores raros ni el mismo viaje')
+
+    def test_color_y_clave_de_la_linea(self):
+        self.assertEqual(self.salida()['colorLinea'], ['#abc', True, '#555', 'dbus|5'])
+
+    def test_avisos_texto_fecha_y_enlaces_seguros(self):
+        s = self.salida()
+        self.assertEqual(s['fechas'], ['N dic', '', ''])
+        self.assertEqual(s['textoAviso'], ['Obras', 'Lanak', ''])
+        self.assertIn('&lt;b&gt;x&lt;/b&gt;', s['lista'], 'el texto del operador se escapa')
+        self.assertEqual(s['lista'].count('<a href="https://x.eus/a"'), 1, 'solo https: el enlace http no se pinta')
+        self.assertNotIn('no.seguro', s['lista'])
+        self.assertEqual(s['ficha'], ['', True, '', True, True])
+        eu = self.salida('eu')
+        self.assertEqual(eu['fechas'][0], 'abe. N', 'en euskera, mes y día')
+        self.assertEqual(eu['textoAviso'][0], 'Lanak')
+
+    def test_avisos_de_una_linea_y_de_una_parada(self):
+        s = self.salida()
+        self.assertEqual(s['deLinea'], [1, 0, 0, 1], 'por operador o por grupo')
+        self.assertEqual(s['deParada'], [1, 0, 1, 0], 'por parada o por la línea de ese grupo; un aviso de Renfe no sale en Dbus')
+
+    def test_horarios_dias_parada_y_proxima_salida(self):
+        s = self.salida()
+        self.assertEqual(s['dias'][:2], ['Hoy', 'Mañana'])
+        self.assertRegex(s['dias'][2], r'^(sáb|vie|dom|lun|mar|mié|jue) 12$')
+        self.assertEqual(s['dias'][4:], ['dbus:5:', 'dbus:5:2026-12-12'])
+        self.assertEqual(s['hhmm'], ['07:05', '23:59'])
+        self.assertEqual(s['parar'], ['c', 'b', 'a', None], 'la elegida, si no la cercana, si no la primera')
+        self.assertEqual(s['proxima'], [1, -1, -1, -1], 'la próxima es la primera de hoy a partir de ahora; otro día o ninguna: -1')
+
+    def test_enlace_de_favoritas_validacion_y_limite(self):
+        s = self.salida()
+        self.assertEqual(s['pedidas'][:3], [['euskotren:E1'], [], []], 'sin repetidas ni las que ya tienes')
+        self.assertEqual(s['pedidas'][3], [], 'formato inválido, caracteres raros o demasiado largo: fuera')
+        self.assertEqual(s['pedidas'][4], 12)
+        añadidas, tope = s['importadas']
+        self.assertEqual(añadidas, [['dbus|5', None, None, None], ['euskotren|E1', 'euskotren', '#123456', ['Hendaia', 'Bilbo']], ['dbus|7', None, None, []]],
+                         'sin respuesta del servidor se añaden sin destinos')
+        self.assertEqual(tope, 12)
+        self.assertEqual(s['enlace'], ['https://x.eus/mapa?favoritas=dbus%3A5%2Ceuskotren%3AE1', 'https://x.eus/?favoritas='])

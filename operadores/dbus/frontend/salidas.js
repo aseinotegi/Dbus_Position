@@ -1,0 +1,86 @@
+/* Textos y colores de las salidas, las líneas y los avisos: funciones puras (sin DOM ni Leaflet), usadas por Tus líneas,
+   la ficha de línea, las tarjetas de parada y Cerca. Los textos salen por t()/idioma de i18n.js (globales). */
+import { esc, color } from './util.js';
+import { GRUPOS } from './paradas.js';
+
+export const claveFav = (l) => `${l.operador}|${l.linea}`;
+export const colorLinea = (l) => l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
+
+// «Pasando»: su hora pasó y ningún GPS lo ha dejado atrás todavía (nunca «ha pasado» sin confirmar; 7/12/2026)
+export const textoMinutos = (x) => (x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : x.minutos < 60 ? t('{n} min', { n: x.minutos }) : x.hora);
+// De dónde sale cada hora (8/12/2026, competencia C1): «en directo», «con retraso» / «adelantado» según el dato en
+// directo, u «horario» si no hay dato en directo. Nunca un horario que parezca tiempo real. Sin cifras (9/12/2026):
+// «3 min» con «+3 min» debajo se leía como «¿6 o 3?»; el número grande es siempre lo que falta (ya con el retraso) y
+// los minutos de retraso van solo en la ayuda y para el lector de pantalla.
+export const RETRASO_ETIQUETA_S = 120;
+export const enDirecto = (x) => (x.tiempo_real != null ? !!x.tiempo_real : !!x.origen && x.origen !== 'horario');
+export function etiquetaSalida(x) {
+  if (!x || x.pasando) return '';
+  if (!enDirecto(x)) return `<small class="etq etq-horario" title="${t('Hora del horario, sin datos en directo')}">${t('horario')}</small>`;
+  const r = x.retraso_s;
+  const n = r == null ? 0 : Math.round(Math.abs(r) / 60);
+  if (r != null && r >= RETRASO_ETIQUETA_S) {
+    const ayuda = t('Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta', { n });
+    return `<small class="etq etq-retraso" title="${ayuda}" aria-label="${ayuda}">${t('con retraso')}</small>`;
+  }
+  if (r != null && r <= -RETRASO_ETIQUETA_S) {
+    const ayuda = t('Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta', { n });
+    return `<small class="etq etq-adelanto" title="${ayuda}" aria-label="${ayuda}">${t('adelantado')}</small>`;
+  }
+  return `<small class="etq etq-directo" title="${t('Hora prevista con datos en directo')}">${t('en directo')}</small>`;
+}
+
+export const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+// Respuesta calculada con tu ubicación (trae distancias); sin ella, las paradas serían las de cabecera
+export const conUbicacion = (f, yo) => !!yo && !f.sin_servicio && (f.sentidos || []).some((z) => z.parada.distancia_m != null);
+export const paradaDe = (f, s) => ({ id: s.parada.id, lat: s.parada.lat, lon: s.parada.lon, grupo: f.grupo, tipo: f.modo === 'bus' ? 'bus' : 'tren' });
+
+/* --- los dos sentidos se distinguen: dos tonos de la misma línea, flechas y destino bajo el autobús --- */
+// Sentido 1 con el color de la línea; sentido 2, el mismo aclarado. Se sigue reconociendo la línea por su color.
+export function tonoSentido(c, k) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
+  if (!k || !m) return c;
+  const n = parseInt(m[1], 16);
+  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * 0.45).toString(16).padStart(2, '0')).join('');
+}
+// Texto legible sobre ese fondo (los tonos claros llevan texto oscuro)
+export function tintaSobre(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 165 ? '#111418' : '#fff';
+}
+export const destinoCorto = (d) => (d || '').split(/\s*-\s*/)[0];
+export const placaTono = (f, k) => { const c = tonoSentido(colorLinea(f), k); return `<span class="placa-linea" style="--c:${c};color:${tintaSobre(c)}">${esc(f.linea)}</span>`; };
+
+// Dbus codifica el coche en el trip_id (SSSS RRRR CCCC HHMM SS VV: servicio, ruta, coche, hora…). ¿Es «actual» un
+// viaje anterior del mismo coche que «siguiente»? Entonces ese autobús es el que, tras la vuelta, hará «siguiente».
+export const anteriorDelCoche = (actual, siguiente) => /^\d{20}$/.test(actual || '') && /^\d{20}$/.test(siguiente || '')
+  && actual !== siguiente && actual.slice(0, 12) === siguiente.slice(0, 12) && actual.slice(12, 16) <= siguiente.slice(12, 16);
+
+/* --- avisos de los operadores: obras, desvíos, paradas trasladadas, ascensores (Dbus y Renfe) --- */
+// Fecha corta propia (no todos los móviles traen el euskera en Intl): «1 dic» / «abe. 1»
+const MESES = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'],
+  eu: ['urt', 'ots', 'mar', 'api', 'mai', 'eka', 'uzt', 'abu', 'ira', 'urr', 'aza', 'abe'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+export const textoAviso = (a) => a.titulo[idioma] || a.titulo.es || a.titulo.eu || '';
+export function fechaAviso(a) {
+  const f = a.fecha_utc && new Date(a.fecha_utc);
+  if (!f || Number.isNaN(f.getTime())) return '';
+  if (idioma === 'eu') return `${MESES.eu[f.getMonth()]}. ${f.getDate()}`;
+  return idioma === 'en' ? `${MESES.en[f.getMonth()]} ${f.getDate()}` : `${f.getDate()} ${MESES.es[f.getMonth()]}`;
+}
+export function htmlListaAvisos(lista) {
+  return `<ul class="avisos-lista">${lista.map((a) => {
+    const url = a.url[idioma] || a.url.es || a.url.eu;
+    return `<li><p>${esc(textoAviso(a))}</p><small>${esc(a.operador_nombre || a.fuente)}${a.fecha_utc ? ` · ${esc(fechaAviso(a))}` : ''}${url && /^https:\/\//.test(url)
+      ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">${t('Más información')}</a>` : ''}</small></li>`;
+  }).join('')}</ul>`;
+}
+// En la ficha de la línea, a la vista; en la tarjeta de parada, plegados (que no tapen lo que falta)
+export const htmlAvisosFicha = (lista) => (lista.length ? `<section class="avisos" aria-label="${t('Avisos')}"><h2 class="vl-titulo">⚠ ${t('Avisos')}</h2>${htmlListaAvisos(lista)}</section>` : '');
+export const htmlAvisosTarjeta = (lista) => (lista.length ? `<details class="avisos-tarjeta"><summary>⚠ ${lista.length === 1 ? t('1 aviso') : t('{n} avisos', { n: lista.length })}</summary>${htmlListaAvisos(lista)}</details>` : '');
+// Avisos de una línea (por operador o por grupo: las tarjetas de parada traen el grupo) y de una parada
+export const avisosDeLinea = (avisos, op, linea) => avisos.filter((a) => (a.operador === op || a.grupo === op) && a.lineas.includes(linea));
+export const avisosDeParada = (avisos, ids, lineas) => avisos.filter((a) => a.paradas.some((p) => ids.includes(p))
+  || lineas.some(([g, l]) => a.grupo === g && a.lineas.includes(l)));

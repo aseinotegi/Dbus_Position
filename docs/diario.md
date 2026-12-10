@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.17 · Reestructuración del frontend: líneas, horarios y favoritas (#117)
+
+**Hecho**: PR #135 (frontend): `salidas.js` (86), `lineasmapa.js` (275), `favoritas.js` (193), `lineas.js` (202) y
+`horarios.js` (81); `app.js` 1.384 → 633. Un único objeto de estado de Líneas compartido sin copias; retirada
+`verFavoritaEnMapa` (código muerto). El humo ejercita ya lista, ficha, horario de 7 días con servicio reducido y
+favoritas. Aprobado a la primera. **Queda**: bici, selector de operadores, bienvenida, hoja y arranque.
+
 ## 10/12/2026 (jueves) · v0.67.16 · Reestructuración del frontend: paradas, trenes y Cerca (#117)
 
 **Hecho**: PR #134 (frontend): `vias.js` (118), `trenes.js` (157), `paradas.js` (221) y `cerca.js` (134); `app.js`

@@ -11,7 +11,7 @@ Uso (venv aparte, no es dependencia del proyecto):
 Sale con 1 si hay errores de consola, excepciones de la página o peticiones a la API sin dato de prueba.
 """
 import argparse
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import functools
 import http.server
 import json
@@ -27,6 +27,7 @@ FRONTEND = Path(__file__).resolve().parents[1]
 CDN = re.compile(r'^https://unpkg\.com/')
 ORIGEN = (43.3183, -1.9812)   # Donostia
 GPS = datetime.now(timezone.utc).isoformat()
+FECHAS = [(date.today() + timedelta(days=i)).isoformat() for i in range(7)]
 
 SALIDAS = {
     '/api/datos': {
@@ -37,7 +38,21 @@ SALIDAS = {
                        'acum': [0, 745, 1650]},   # primero al norte (rumbo 0°), luego al este
     '/api/rutas': [],
     '/api/lineas': {'type': 'FeatureCollection', 'features': []},
-    '/api/plan/lineas': [],
+    # Líneas: una de Dbus y una de Euskotren; la ficha, el horario de hoy a 6 días y lo que falta en tu parada más cercana
+    '/api/plan/lineas': {'lineas': [
+        {'operador': 'dbus', 'linea': 'E5', 'nombre': 'Prueba', 'grupo': 'dbus', 'color': None, 'destinos': ['Amara', 'Boulevard']},
+        {'operador': 'euskotren', 'linea': 'E1', 'nombre': 'Hendaia', 'grupo': 'euskotren', 'color': '#1747a6', 'destinos': ['Hendaia', 'Bilbo']}]},
+    '/api/plan/linea': {'operador': 'dbus', 'operador_nombre': 'Dbus', 'linea': 'E5', 'nombre': 'Prueba', 'grupo': 'dbus', 'color': None, 'modo': 'bus',
+                        'sentidos': [{'destino': 'Amara', 'trazado': [[ORIGEN[0], ORIGEN[1]], [ORIGEN[0] + 0.004, ORIGEN[1]]],
+                                      'paradas': [{'id': 'dbus:1', 'nombre': 'Boulevard', 'lat': ORIGEN[0], 'lon': ORIGEN[1], 'proximas': [{'minutos': 3, 'tiempo_real': True}]},
+                                                  {'id': 'dbus:2', 'nombre': 'Amara', 'lat': ORIGEN[0] + 0.004, 'lon': ORIGEN[1], 'proximas': []}]},
+                                     {'destino': 'Boulevard', 'trazado': [[ORIGEN[0] + 0.004, ORIGEN[1]], [ORIGEN[0], ORIGEN[1]]],
+                                      'paradas': [{'id': 'dbus:3', 'nombre': 'Amara', 'lat': ORIGEN[0] + 0.004, 'lon': ORIGEN[1], 'proximas': []},
+                                                  {'id': 'dbus:4', 'nombre': 'Boulevard', 'lat': ORIGEN[0], 'lon': ORIGEN[1], 'proximas': []}]}]},
+    '/api/plan/horario': {'estado': 'normal', 'fecha': FECHAS[0], 'salidas': 2, 'dias': [
+        {'fecha': f, 'estado': 'normal' if i != 2 else 'reducido', 'salidas': 2 if i != 2 else 1} for i, f in enumerate(FECHAS)],
+        'sentidos': [{'destino': 'Amara', 'paradas': [{'id': 'dbus:1', 'nombre': 'Boulevard', 'horas': ['00:05', '23:55']}]},
+                     {'destino': 'Boulevard', 'paradas': [{'id': 'dbus:3', 'nombre': 'Amara', 'horas': ['06:00']}]}]},
     '/api/plan/vehiculos': {'vehiculos': [{'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'operador': 'Euskotren', 'lat': ORIGEN[0] + 0.001,
                                            'lon': ORIGEN[1], 'viaje': 'v1', 'proxima': 'Amara', 'tiempo_real': True, 'retraso_s': 0, 'fuente': 'estimada',
                                            'hacia_siguiente': [[ORIGEN[0] + 0.001, ORIGEN[1]], [ORIGEN[0] + 0.002, ORIGEN[1]], [ORIGEN[0] + 0.003, ORIGEN[1]]]}]},
@@ -50,7 +65,9 @@ SALIDAS = {
     '/api/plan/parada': {'nombre': 'Amara', 'municipio': 'Donostia', 'operador': 'Euskotren', 'lineas': [
         {'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'color': '#1747a6', 'pasos': [{'minutos': 4, 'tiempo_real': True}]}]},
     '/api/parada': {'id': '135', 'nombre': 'Boulevard', 'grupos': [{'linea': 'E5', 'destino': 'Prueba', 'pasos': [{'minutos': 3, 'origen': 'gps'}]}]},
-    '/api/plan/favoritas': {},
+    '/api/plan/favoritas': {'favoritas': [{'operador': 'dbus', 'linea': 'E5', 'grupo': 'dbus', 'color': None, 'modo': 'bus', 'sin_servicio': False, 'sentidos': [
+        {'destino': 'Amara', 'parada': {'id': 'dbus:1', 'nombre': 'Boulevard', 'lat': ORIGEN[0], 'lon': ORIGEN[1], 'distancia_m': 20},
+         'proximas': [{'minutos': 3, 'tiempo_real': True, 'viaje': 'v9'}]}]}]},
     '/api/plan/avisos': [],
     '/api/plan/bidegorris': {'type': 'FeatureCollection', 'features': []},
     '/api/plan/bici': [],
@@ -103,6 +120,42 @@ def desde_cache(cache: Path, url: str) -> bytes:
         with urllib.request.urlopen(url, timeout=30) as r:
             f.write_bytes(r.read())
     return f.read_bytes()
+
+
+def comprobar_lineas(pag, con_ubicacion):
+    """Líneas: la lista por transportes, la ficha de una línea (tus paradas, paradas y horarios con sus días), la
+    estrella que la guarda como favorita (aparece en «Tus líneas») y la vuelta a la lista."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    try:
+        pag.wait_for_selector('.vl-linea[data-linea="E5"]', timeout=5000)
+        if pag.locator('.vl-linea[data-linea]').count() < 2:
+            fallos.append('Líneas: faltan líneas en la lista (una de Dbus y una de Euskotren)')
+        pag.click('.vl-linea[data-linea="E5"]')
+        pag.wait_for_selector('#vl-fav', timeout=5000)
+        if con_ubicacion:
+            pag.wait_for_selector('.vl-cerca li', timeout=5000)
+            if 'Amara' not in pag.inner_text('.vl-cerca'):
+                fallos.append('Líneas: la ficha no dice hacia dónde va tu parada más cercana')
+        pag.click('#vl-horarios summary')
+        pag.wait_for_selector('.vl-dia', timeout=5000)
+        dias = pag.locator('.vl-dia').count()
+        if dias != 7 or pag.locator('.vl-dia.reducido').count() != 1:
+            fallos.append(f'Líneas: horarios con {dias} días (deben ser 7, uno de servicio reducido)')
+        if pag.locator('.vl-horas span').count() != 2 or pag.locator('#vl-hor-parada option').count() != 1:
+            fallos.append('Líneas: el horario no lista las dos salidas de la parada')
+        pag.click('.vl-dia >> nth=2')
+        pag.wait_for_selector('.vl-dia[aria-selected="true"] >> text=/reducido|murriztua|reduced/i', timeout=5000)
+        pag.click('#vl-fav')
+        pag.click('#vl-volver')
+        pag.wait_for_selector('#vl-tus .tl', timeout=5000)
+        if pag.locator('#vl-tus .tl .placa-linea').first.inner_text() != 'E5':
+            fallos.append('Líneas: la favorita no aparece en «Tus líneas»')
+        if con_ubicacion:
+            pag.wait_for_selector('#vl-tus .tl-sentido', timeout=5000)
+    except PlaywrightTimeout:
+        fallos.append('Líneas: lista, ficha, horarios o favoritas no responden')
+    return fallos
 
 
 def main(argv=None) -> int:
@@ -199,6 +252,8 @@ def main(argv=None) -> int:
                         fallos.append('Cerca: la estación más cercana no va la primera')
                 except PlaywrightTimeout:
                     fallos.append('Cerca: no salen las tres paradas con sus salidas')
+            if vista == 'lineas':
+                fallos += comprobar_lineas(pag, a.con_ubicacion)
             if a.lengua != 'es':
                 # Con «Acerca de los datos» desplegado, nada en castellano en ninguna pestaña
                 pag.evaluate("document.querySelector('details.acerca').open = true")

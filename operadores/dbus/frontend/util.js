@@ -52,3 +52,6 @@ export const distHaversine = (p, q) => {
   const a = s1 * s1 + Math.cos(p[0] * rad) * Math.cos(q[0] * rad) * s2 * s2;
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
+
+// Lee un valor JSON guardado en el móvil; si no hay o está roto, el valor por defecto
+export const leerLS = (k, def, almacen) => { try { return JSON.parse(almacen.getItem(k)) ?? def; } catch { return def; } };

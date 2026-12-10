@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.17] · 10/12/2026 · Líneas, horarios y favoritas, en sus propias piezas
+- La pestaña Líneas, la ficha de cada línea, los horarios y tus favoritas pasan a sus propios ficheros. No cambia
+  nada de lo que ves y tus favoritas guardadas se conservan.
+
 ## [0.67.16] · 10/12/2026 · Paradas, trenes y Cerca, en sus propias piezas
 - Las paradas y estaciones, los trenes y la pestaña Cerca pasan a sus propios ficheros. No cambia nada de lo que ves:
   Cerca sigue ordenada por distancia y con los mismos números en la lista y en el mapa.
