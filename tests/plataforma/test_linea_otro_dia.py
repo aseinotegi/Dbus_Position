@@ -14,7 +14,7 @@ from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
 from plataforma.planificador import servicio as servicio_mod
 from plataforma.red_multimodal import red as red_mod
-from tests.plataforma import reloj_fijo
+from tests.plataforma import test_reloj_fijo as reloj_fijo
 
 H = 3600
 

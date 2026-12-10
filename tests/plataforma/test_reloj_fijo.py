@@ -1,4 +1,6 @@
-"""Reloj simulado para pruebas: fija el instante sin depender de la fecha ni la zona de la máquina.
+"""(Módulo auxiliar con nombre test_*: solo contiene el reloj; no define pruebas.)
+
+Reloj simulado para pruebas: fija el instante sin depender de la fecha ni la zona de la máquina.
 
 Imita producción (``TZ=Europe/Madrid``): ``date.today()`` es el día de Madrid del instante fijado y
 ``datetime.now(tz)`` ese mismo instante en ``tz``. Se aplica a los módulos del planificador."""
