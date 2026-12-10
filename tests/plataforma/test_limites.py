@@ -119,14 +119,14 @@ class TestVersionesDelFrontal(unittest.TestCase):
 
     def test_pagina_enlaza_estilo_y_js_con_su_huella(self):
         import hashlib
-        from operadores.dbus.backend.mapa.servidor import FRONTEND
         base = self.arrancar(Limites(general=Limitador(60, 100)))
         codigo, cab, cuerpo = self.pedir(base + '/')
         html = cuerpo.decode('utf-8')
         self.assertEqual(codigo, 200)
         self.assertIn('no-cache', cab['Cache-Control'])
         for nombre in ('estilo.css', 'app.js'):
-            huella = hashlib.sha256((FRONTEND / nombre).read_bytes()).hexdigest()[:12]
+            servido = self.pedir(f'{base}/{nombre}')[2]            # la huella es la del contenido que se sirve
+            huella = hashlib.sha256(servido).hexdigest()[:12]
             self.assertIn(f'"{nombre}?v={huella}"', html)
             self.assertNotIn(f'"{nombre}"', html)
         codigo, cab, _ = self.pedir(f'{base}/estilo.css?v=x')
