@@ -1277,7 +1277,9 @@ def catalogo_lineas(gtfs, lineas_gps):
         c = x['linea']
         return (0, int(c), c) if c.isdigit() else (1, 0, c)
     rutas = gtfs.resumen.get('rutas', {}) if gtfs.disponible else {}
-    lista = [{'linea': r['corto'], 'nombre': r['largo'], 'gps': r['corto'] in lineas_gps} for r in rutas.values()]
+    con_viajes = {v[0] for v in gtfs.resumen.get('viajes', {}).values()} if gtfs.disponible else set()
+    lista = [{'linea': r['corto'], 'nombre': r['largo'], 'gps': r['corto'] in lineas_gps,
+              'sin_viajes': rid not in con_viajes} for rid, r in rutas.items()]
     for l in lineas_gps:
         if not any(x['linea'] == l for x in lista):
             lista.append({'linea': l, 'nombre': '', 'gps': True})
