@@ -243,6 +243,7 @@ class TestPagina(unittest.TestCase):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn("if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();", js)
         self.assertEqual(js.count('estado.capaCerca.addTo(mapa)'), 1, 'solo al abrir Cerca')
+        self.assertTrue((FRONTAL / 'mapa.js').exists(), 'los créditos compactos están en mapa.js')
         self.assertIn("creditos.classList.add('compacta');", (FRONTAL / 'mapa.js').read_text(encoding='utf-8'))
         self.assertIn('.controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }', css)
 
