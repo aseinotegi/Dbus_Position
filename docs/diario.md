@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.69.1 · operador_id en las paradas (#155)
+
+**Despliegue de la v0.69.0 (10/12, sesión del director en producción)**: copia verificada
+`transporte-20261210-1052.dump` (59 MB, 2.697.464 filas, `ok: true`), referencia de los despliegues del día;
+reversión `transporte-reversion:v0.68.1-<servicio>`; recreados `planificador`, `dbus-mapa` y `dbus-simulacion`, los
+tres sanos; planificador a 296 MiB de 1 GiB; `/api/v1/parada?id=dbus:34` trae `viaje` y `posicion: true` en la línea 5;
+etiquetas `v0.68.2` y `v0.69.0` subidas desde la Raspberry.
+
+**Hecho**: PR #156 (backend), decisión del estratega tras revisar S3 de «seguir este bus»: cada línea de
+`/api/v1/parada` trae `operador_id`, la misma clave que usa `/api/v1/linea`, para que la píldora abra la ficha de
+Lurraldebus y de los urbanos sin haber cargado Líneas. Revisor: APROBADO. Pruebas 520 → 521. «Sale a las … de X»
+para el bus en cabecera queda descartado por ahora (decisión del estratega: «según horario» no engaña).
+
 ## 10/12/2026 (jueves) · v0.69.0 · Tus paradas en Cerca (#138)
 
 **Hecho**: PR #152 (frontend), propuesta P3 de producto: `tusparadas.js` (estrella en ficha y Cerca, hasta 8 en

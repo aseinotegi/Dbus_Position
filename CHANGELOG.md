@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.69.1] · 10/12/2026 · Cada línea de una parada dice de qué operador es
+- El servidor indica el operador de cada línea que pasa por una parada. No cambia nada de lo que ves: servirá para
+  que, al seguir un autobús de Lurraldebus o de un urbano, puedas abrir siempre la ficha de su línea.
+
 ## [0.69.0] · 10/12/2026 · Tus paradas, arriba en Cerca
 - Cada parada lleva una estrella, en su ficha y en Cerca. Las que guardes (hasta 8) salen arriba en Cerca, en «Tus
   paradas», con la próxima salida de cada línea (como mucho dos), aunque no hayas dado tu ubicación, y se
