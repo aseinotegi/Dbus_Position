@@ -953,6 +953,16 @@ function fijarUbicacion(lat, lon, simulada) {
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
 const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
+// Selección pura: `todas` ya va por distancia (distancia_m). Siempre sale en orden de distancia; la más cercana de cada
+// operador dentro del radio entra aunque haya más de `max` paradas más cerca (la estación a 340 m no queda fuera).
+function seleccionarCercanas(todas, radio, max, min) {
+  const enRadio = todas.filter((p) => p.distancia_m <= radio);
+  const primeras = Object.values(enRadio.reduce((a, p) => { a[p.grupo] ||= p; return a; }, {})).slice(0, max);
+  const resto = enRadio.filter((p) => !primeras.includes(p)).slice(0, max - primeras.length);
+  const elegidas = new Set([...primeras, ...resto]);
+  const dentro = enRadio.filter((p) => elegidas.has(p));   // ya por distancia; en empate, el orden de entrada
+  return dentro.length >= min ? { lista: dentro, dentro: true } : { lista: todas.slice(0, min), dentro: false };
+}
 async function cargarCercanas(encuadrar) {
   if (!estado.yo) return;
   if (encuadrar !== false) cargarFavoritas();
@@ -962,16 +972,10 @@ async function cargarCercanas(encuadrar) {
   const todas = estado.estaciones.filter((p) => verGrupo(p.grupo))
     .map((p) => ({ ...p, distancia_m: Math.round(yo.distanceTo([p.lat, p.lon])) }))
     .sort((x, y) => x.distancia_m - y.distancia_m);
-  // Primero la más cercana de cada operador (la estación del topo a 340 m no debe quedar tras ocho paradas de bus) y
-  // luego las demás por distancia
-  const enRadio = todas.filter((p) => p.distancia_m <= CERCA_RADIO_M);
-  const primeras = Object.values(enRadio.reduce((a, p) => { a[p.grupo] ||= p; return a; }, {}));
-  const dentro = [...primeras.sort((x, y) => x.distancia_m - y.distancia_m), ...enRadio.filter((p) => !primeras.includes(p))]
-    .slice(0, CERCA_MAX);                // primero la más cercana de cada operador, luego el resto por distancia
-  const lista = dentro.length >= CERCA_MIN ? dentro : todas.slice(0, CERCA_MIN);
+  const { lista, dentro } = seleccionarCercanas(todas, CERCA_RADIO_M, CERCA_MAX, CERCA_MIN);
   estado.cerca = { paradas: lista };
   avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
-    : dentro.length >= CERCA_MIN ? t(estado.yo.simulada ? 'Desde el punto elegido: paradas a menos de 1 km de los operadores activos.' : 'Cerca de ti: paradas a menos de 1 km de los operadores activos.')
+    : dentro ? t(estado.yo.simulada ? 'Desde el punto elegido: paradas a menos de 1 km de los operadores activos.' : 'Cerca de ti: paradas a menos de 1 km de los operadores activos.')
       : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
   $('#cerca-lista').innerHTML = lista.map((p, i) => `<div class="parada-card cerca-tarjeta" data-i="${i}">
       <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
@@ -1000,8 +1004,8 @@ async function cargarCercanas(encuadrar) {
         return `<li style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
           <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span></li>`;
       }).join('') || `<li class="sin-pasos">${t('Nada en las próximas 2 horas')}</li>`;
-      // Sin servicio: al final de la lista (en Tolosa la primera era una parada sin nada)
-      if (!d.lineas.length) { const tj = ul.closest('.cerca-tarjeta'); tj.classList.add('sin-servicio'); tj.parentElement.append(tj); }
+      // Sin servicio: se queda en su sitio (el orden es siempre por distancia y el número coincide con el del mapa), atenuada
+      if (!d.lineas.length) ul.closest('.cerca-tarjeta').classList.add('sin-servicio');
     } catch { if (ul) ul.innerHTML = `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
   });
 }

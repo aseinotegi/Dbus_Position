@@ -4,6 +4,23 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.10 · Cerca en orden de distancia (#115)
+
+**Despliegue de la v0.67.9 (10/12, 11:53, desde la sesión del director en producción)**: revisión `c1f36d0`, etiqueta
+`v0.67.9` (subida desde la Raspberry: la copia de producción no tiene credencial de GitHub); copia verificada
+`transporte-20261210-1052.dump` (2.697.464 filas, 37 s); reversión `transporte-reversion:v0.67.6-<servicio>` (todos los
+servicios usan la imagen `transporte-app:local`); recreados planificador, dbus-mapa, dbus-simulacion, dbus-analisis y
+vigilante, sanos en 36 s, `/salud` ok, límite del análisis 4 GiB. **Pasada manual del análisis** (14 días, 1.963 s, sin
+OOM): llegadas 1:16 de error medio (Dbus 3:02), 82 % a ≤ 2 min, margen de confianza 82 % (objetivo 80 %, ancho 4:31),
+viajes sin salir 1:39 (horario 2:13), posición 108 m de error mediano (135 m en el informe del 27/11–7/12; ventanas
+solapadas).
+
+**Hecho**: el director vio el orden de Cerca «raro». PR #116 (frontend): selección en una función pura probada con
+Node; orden por distancia entre operadores activos, la más cercana de cada operador entra entre las 8 en su sitio y las
+paradas sin servicio no se mueven. El revisor bloqueó una vez (`MINIMO_PRUEBAS` sin subir); el caso de empate añadido
+destapó un desorden real. **Pendiente**: «sin servicio» sin prueba automática hasta reestructurar `app.js`; sin prueba en
+navegador móvil (no hay Playwright en la Raspberry).
+
 ## 10/12/2026 (jueves) · Verificación local antes de cada push
 
 **Problema (director)**: seguían llegando fallos de GitHub. Los dos últimos: un commit intermedio de backend en
