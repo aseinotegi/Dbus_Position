@@ -11,6 +11,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 se ejecutaba. El revisor bloqueó una vez: el importmap dejaba la app en blanco en Safari/iOS < 16.4 (el mínimo es
 Safari 14) y la prueba de humo, solo con Chromium, no lo veía. Decisión del equipo: imports relativos sin importmap y una
 prueba que lo fija. Abre Q25 (caché de los módulos). **No se despliega** hasta fusionar #123 (versionado de `util.js`).
+## 10/12/2026 (jueves) · Nuevo agente: producto (diseño, ideas y marketing)
+
+**Decisión del director**: un agente que mire la app desde fuera: crítica de la interfaz con capturas, competencia y
+referentes de diseño, tecnologías y skills aprovechables y marketing. **Hecho**: `.claude/agents/producto.md` (sonnet,
+solo propone: no programa ni abre issues de tarea), zona `docs/producto/`, etiquetas `propuesta` y `zona:producto`.
+Control de uso: por encargo o semanal, informes de como mucho 5 propuestas. Se retira con la regla general de CLAUDE.md
+(sin PR fusionado ni hallazgo útil en dos semanas); para este agente, «útil» es una propuesta aceptada. Primer encargo: crítica de la interfaz actual con capturas y
+comparación con tres apps de referencia.
 
 ## 10/12/2026 (jueves) · Reestructuración del frontend, fase 1: prueba de humo en Chromium (#117)
 
