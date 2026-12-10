@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.70.1] · 10/12/2026 · Créditos del mapa siempre a mano
+- Los créditos del mapa (OpenStreetMap, operadores, dBizi) están ahora en un botón «i» arriba a la derecha, bajo el
+  de ubicación. Se ven siempre que se ve el mapa, también en Cerca con la lista abierta o con una ficha abierta, y ya
+  no tapan nada. El botón y la fila «Acerca de los datos» son más fáciles de tocar (44 px).
+- En inglés, los créditos dicen «Map ©».
+- Tocar dos veces seguidas el mapa para acercarlo ya no recoge la lista de Cerca.
+
 ## [0.70.0] · 10/12/2026 · Seguir este bus
 - En Cerca y en Tus paradas, cada línea de una parada se puede tocar («›»). Al tocarla, la lista se recoge y el mapa
   enseña solo ese autobús, el que llega a tu parada, con su recorrido hasta ella. Encima, una etiqueta como
