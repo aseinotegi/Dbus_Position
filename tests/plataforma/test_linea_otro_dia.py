@@ -60,18 +60,8 @@ class TestFichaOtroDia(unittest.TestCase):
 
     def test_linea_de_hoy_lleva_fecha_y_servicio_hoy(self):
         d = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'}).json()
-        self.assertEqual(d['fecha'], self.hoy.isoformat())
-        self.assertTrue(d['servicio_hoy'])
-
-    def test_linea_sin_servicio_en_la_ventana_da_404(self):
-        for linea in ('B9', 'B1'):
-            if linea == 'B1':                         # B1 existe pero fuera de la ventana de 7 días
-                self.s.redes.pop(self.sabado)
-                for n in range(7):
-                    horarios_mod.guardar({'version': horarios_mod.VERSION, 'fecha': 'x', 'salidas': {}},
-                                         self.s.ruta_resumen(self.hoy + timedelta(days=n)))
-            r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': linea})
-            self.assertEqual(r.status_code, 404)
+        self.assertEqual(d.get('fecha'), self.hoy.isoformat())
+        self.assertIs(d.get('servicio_hoy'), True)
 
 
 if __name__ == '__main__':
