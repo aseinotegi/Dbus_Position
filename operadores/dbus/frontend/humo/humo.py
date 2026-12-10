@@ -6,7 +6,7 @@ terceros (Leaflet, MapLibre...) vienen del CDN de index.html; se descargan una v
 Uso (venv aparte, no es dependencia del proyecto):
     python -m venv .venv-humo && .venv-humo/bin/pip install playwright
     .venv-humo/bin/playwright install chromium          # en CI además: --with-deps
-    .venv-humo/bin/python operadores/dbus/frontend/humo/humo.py [--lengua es|eu|en] [--con-ubicacion]
+    .venv-humo/bin/python operadores/dbus/frontend/humo/humo.py [--lengua es|eu|en] [--con-ubicacion] [--modo todos|directo|simulacion]
 
 Sale con 1 si hay errores de consola, excepciones de la página o peticiones a la API sin dato de prueba.
 """
@@ -31,8 +31,10 @@ GPS = datetime.now(timezone.utc).isoformat()
 SALIDAS = {
     '/api/datos': {
         'modo': 'directo', 'fuentes': {'Posiciones': {'estado': 'ok'}}, 'gtfs': {'disponible': True},
-        'ronda': 1, 'fusion': {}, 'discrepancias': [], 'etiqueta': 'Prueba', 'vehiculos': [{'id': 'bus-1', 'linea': 'E5', 'lat': ORIGEN[0], 'lon': ORIGEN[1],
-                                   'rumbo': 90, 'destino': 'Prueba', 'gps_utc': GPS}]},
+        'ronda': 1, 'fusion': {}, 'discrepancias': [], 'etiqueta': 'Prueba', 'lineas': ['E5'], 'vehiculos': [{'id': 'bus-1', 'linea': 'E5', 'lat': ORIGEN[0], 'lon': ORIGEN[1],
+                                   'rumbo': 90, 'destino': 'Prueba', 'gps_utc': GPS, 'rastro': []}]},
+    '/api/recorrido': {'puntos': [[ORIGEN[0], ORIGEN[1]], [ORIGEN[0] + 0.0067, ORIGEN[1]], [ORIGEN[0] + 0.0067, ORIGEN[1] + 0.0118]],
+                       'acum': [0, 745, 1650]},   # primero al norte (rumbo 0°), luego al este
     '/api/rutas': [],
     '/api/lineas': {'type': 'FeatureCollection', 'features': []},
     '/api/plan/lineas': [],
@@ -43,6 +45,19 @@ SALIDAS = {
     '/api/plan/avisos': [],
     '/api/plan/bidegorris': {'type': 'FeatureCollection', 'features': []},
     '/api/plan/bici': [],
+}
+
+# Modo repetición (simulación): el bus va por un recorrido (se mueve a lo largo de él) y hay marcador de aciertos
+_ERR = {'n': 12, 'error_medio_s': 40, 'dentro_2min': 0.8}
+SIMULACION = {
+    'modo': 'simulacion', 'etiqueta': 'Simulación con prueba', 'ritmo': 10, 'reloj_utc': GPS, 'rondas_total': 5,
+    'simulacion': {'vuelta': 2, 'marcador': {
+        'pendientes': 3, 'total': {'gps': _ERR, 'dbus': {**_ERR, 'error_medio_s': 70}, 'horario': {**_ERR, 'error_medio_s': 200}},
+        'antelacion': {'5': {'gps': _ERR, 'dbus': {**_ERR, 'error_medio_s': 60}}},
+        'ultimos': [{'linea': 'E5', 'parada': 'Prueba', 'real': GPS, 'antelacion_min': 5, 'errores': {'gps': 10, 'dbus': -70, 'horario': 200}}]}},
+    'vehiculos': [{**SALIDAS['/api/datos']['vehiculos'][0], 'via': {'shape': 'S1', 'm': 500, 'm_gps': 300},
+                   'estimado': {'rumbo': 90, 'tramo': [[ORIGEN[0], ORIGEN[1]], [ORIGEN[0], ORIGEN[1] + 0.003]], 'avance_m': 200,
+                                'fuente': 'prueba', 'factor': 1.0}}],
 }
 
 
@@ -86,19 +101,24 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--lengua', default='es', choices=['es', 'eu', 'en'])
     ap.add_argument('--con-ubicacion', action='store_true')
+    ap.add_argument('--modo', default='todos', choices=['todos', 'directo', 'simulacion'])   # todos: una pasada por modo
     ap.add_argument('--cache', default=str(Path(tempfile.gettempdir()) / 'humo-cdn'))
     ap.add_argument('--capturas', help='carpeta donde guardar una captura por pestaña')
     a = ap.parse_args(argv)
+    if a.modo == 'todos':
+        resto = [x for x in (sys.argv[1:] if argv is None else argv)]
+        return max(main(resto + ['--modo', m]) for m in ('directo', 'simulacion'))
     cache = Path(a.cache)
     cache.mkdir(parents=True, exist_ok=True)
     srv = servidor_estatico()
     base = f'http://127.0.0.1:{srv.server_port}'
     fallos, sin_dato = [], set()
+    salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **(SIMULACION if a.modo == 'simulacion' else {})}}
 
     def api(route):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
-        if ruta in SALIDAS:
-            route.fulfill(status=200, content_type='application/json', body=json.dumps(SALIDAS[ruta]))
+        if ruta in salidas:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(salidas[ruta]))
         else:
             sin_dato.add(ruta)
             route.fulfill(status=404, content_type='application/json', body='{}')
@@ -139,6 +159,18 @@ def main(argv=None) -> int:
             pag.wait_for_selector('#bienvenida', state='hidden')
         except PlaywrightTimeout:
             fallos.append('la bienvenida no se muestra o no se cierra')
+        # El autobús se pinta; en repetición, además, el aviso de simulación, el marcador y el bus colocado sobre su
+        # recorrido (rumbo 0° del primer tramo, no el 90° del GPS: pasa por el módulo de movimiento)
+        try:
+            pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
+            if a.modo == 'simulacion':
+                pag.wait_for_function("document.querySelector('.bus-animado .cuerpo')?.style.transform === 'rotate(0deg)'", timeout=5000)
+                if 'SIMULACIÓN' not in pag.inner_text('#modo'):
+                    fallos.append('modo simulación: falta el aviso «SIMULACIÓN»')
+                if pag.is_hidden('#marcador'):
+                    fallos.append('modo simulación: el marcador no se muestra')
+        except PlaywrightTimeout:
+            fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
         for vista in ('mapa', 'lineas', 'cerca', 'info'):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
             try:
@@ -157,7 +189,7 @@ def main(argv=None) -> int:
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
     fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
-    print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {"con" if a.con_ubicacion else "sin"} ubicación)')
+    print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {"con" if a.con_ubicacion else "sin"} ubicación, {a.modo})')
     return 1 if fallos else 0
 
 
