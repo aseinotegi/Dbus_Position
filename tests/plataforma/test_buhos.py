@@ -5,6 +5,13 @@ import unittest
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+from operadores.dbus.backend.mapa.servidor import catalogo_lineas
+from plataforma.planificador.api import crear_app
+from plataforma.red_multimodal import red as red_mod
 from plataforma.planificador import horarios as horarios_mod, lineas as lineas_mod, paradas_mapa
 from plataforma.planificador.servicio import Servicio
 from plataforma.tiempo_real import previsto
@@ -69,6 +76,36 @@ class TestMadrugada(unittest.TestCase):
         _p, grupos, _ahora = self.s.salidas_parada('dbus:A', self.ahora)
         self.assertEqual(grupos, [])
 
+    def test_detalle_no_cuenta_los_viajes_de_mañana(self):
+        d = self.s.linea('dbus', 'B1', self.ahora)
+        self.assertEqual(d['sentidos'][0]['viajes'], 0)          # ninguno es de hoy
+        self.assertEqual(d['sentidos'][0]['horario'], [])
+        self.assertEqual(len(d['sentidos'][0]['paradas'][0]['proximas']), 1)   # pero sale como próxima
+
+    def test_red_ampliada_se_reutiliza_en_el_tramo(self):
+        a = self.s._con_madrugada(self.s.redes[self.hoy], 23 * H + 1800)
+        b = self.s._con_madrugada(self.s.redes[self.hoy], 23 * H + 1830)
+        self.assertIs(a, b)
+
+    def test_red_de_mañana_de_version_antigua_no_se_construye(self):
+        manana = self.hoy + timedelta(days=1)
+        antigua = dict(self.s.redes.pop(manana), version=red_mod.VERSION - 1)
+        red_mod.guardar(antigua, self.s.ruta(manana))
+        with mock.patch.object(self.s, 'asegurar_red') as asegurar:
+            _p, grupos, _ahora = self.s.salidas_parada('dbus:A', self.ahora)
+            d = self.s.linea('dbus', 'B1', self.ahora)
+        asegurar.assert_not_called()
+        self.assertEqual(grupos, [])
+        self.assertIsNone(d)
+        self.assertNotIn(manana, self.s.redes)
+
+    def test_red_de_mañana_actual_en_disco_se_usa(self):
+        manana = self.hoy + timedelta(days=1)
+        red = self.s.redes.pop(manana)
+        red_mod.guardar(dict(red, version=red_mod.VERSION), self.s.ruta(manana))
+        _p, grupos, _ahora = self.s.salidas_parada('dbus:A', self.ahora)
+        self.assertEqual([g['linea'] for g in grupos], ['B1'])
+
     def test_no_duplica_nocturnos_de_la_victima(self):
         red = paradas_mapa.con_madrugada(self.s.redes[self.hoy], self.s.redes[self.hoy + timedelta(days=1)],
                                          23 * H + 1800)
@@ -108,8 +145,27 @@ class TestLineasSemana(unittest.TestCase):
         self.assertEqual(por['B3']['dias'], [(self.hoy + timedelta(days=2)).isoformat()])
         self.assertEqual(len(por['8']['dias']), 3)
 
+    def test_dias_fuera_de_rango_dan_422(self):
+        cliente = TestClient(crear_app(self.s))
+        for n in (0, 8):
+            self.assertEqual(cliente.get('/api/v1/lineas', params={'dias': n}).status_code, 422)
+        self.assertEqual(cliente.get('/api/v1/lineas', params={'dias': 7}).status_code, 200)
+
     def test_orden_natural(self):
         self.assertEqual(lineas_mod.orden_natural('B3'), lineas_mod.orden_natural('b3'))
+
+
+class GtfsFalso:
+    disponible = True
+    resumen = {'rutas': {'1': {'corto': 'B1', 'largo': 'x'}, '2': {'corto': 'B5', 'largo': 'y'}},
+               'viajes': {'t1': ['1', '', '', '', '1805']}}
+
+
+class TestCatalogoSinViajes(unittest.TestCase):
+    def test_marca_rutas_sin_viajes(self):
+        por = {c['linea']: c for c in catalogo_lineas(GtfsFalso, ())}
+        self.assertFalse(por['B1']['sin_viajes'])
+        self.assertTrue(por['B5']['sin_viajes'])
 
 
 if __name__ == '__main__':

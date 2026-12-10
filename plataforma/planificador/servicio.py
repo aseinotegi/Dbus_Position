@@ -55,6 +55,7 @@ class Servicio:
         self._cache_mapa = (None, None)       # (id de la red, lista de paradas para el mapa)
         self.vehiculos = (None, [])            # (instante UTC, trenes con GPS o posición estimada)
         self._geometrias = (None, {})          # (fecha, trazados de los patrones en metros)
+        self._cache_madrugada = (None, None)  # ((id red, id red de mañana, tramo de 5 min), red ampliada)
         self._cache_indice = (None, None)     # (id de la red con previsiones, índice parada -> patrones)
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.parar = threading.Event()
@@ -354,16 +355,38 @@ class Servicio:
         return red['fecha'], sorted(salida.values(),
                                     key=lambda l: (l['grupo'], lineas_mod.orden_natural(l['linea']), l['operador']))
 
+    def _red_manana_lista(self):
+        """La red de mañana solo si ya está en memoria o su fichero es de la versión actual; nunca la construye ni la
+        reconstruye (una petición no debe pagar ese coste ni competir con ``asegurar_red``)."""
+        manana = date.today() + timedelta(days=1)
+        with self.lock:
+            if manana in self.redes:
+                return self.redes[manana]
+        ruta = self.ruta(manana)
+        if not ruta.exists():
+            return None
+        red = red_mod.cargar(ruta)
+        if red.get('version', 1) < red_mod.VERSION:
+            return None
+        with self.lock:
+            return self.redes.setdefault(manana, red)
+
     def _con_madrugada(self, red, ahora_s):
         """``red`` más los viajes de madrugada de mañana si la ventana de salidas cruza la medianoche (búhos).
 
-        No construye la red de mañana si no está ya preparada: sin ella, se queda como hasta ahora."""
+        No construye la red de mañana: si no está lista (ausente o de versión antigua), se queda como hasta ahora.
+        La red ampliada se guarda por tramos de 5 minutos para no copiarla en cada petición."""
         if ahora_s + paradas_mapa.VENTANA_S <= 86400:
             return red
-        manana = date.today() + timedelta(days=1)
         try:
-            if manana in self.redes or self.ruta(manana).exists():
-                return paradas_mapa.con_madrugada(red, self.red(manana), ahora_s)
+            manana = self._red_manana_lista()
+            if manana is None:
+                return red
+            tramo = ahora_s // 300
+            clave = (id(red), id(manana), tramo)
+            if self._cache_madrugada[0] != clave:
+                self._cache_madrugada = (clave, paradas_mapa.con_madrugada(red, manana, (tramo + 1) * 300))
+            return self._cache_madrugada[1]
         except Exception as exc:   # noqa: BLE001 - sin la red de mañana, las salidas de hoy siguen
             log(f'Red de mañana para la madrugada: {type(exc).__name__}: {exc}')
         return red
@@ -418,9 +441,7 @@ class Servicio:
             return None
         ahora = ahora or datetime.now(previsto.LOCAL)
         ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
-        ampliada = self._con_madrugada(red, ahora_s)
-        if ampliada is not red:                          # cruza la medianoche: índice propio, sin cachear
-            return p, paradas_mapa.salidas(ampliada, pid, ahora_s), ahora_s
+        red = self._con_madrugada(red, ahora_s)
         if self._cache_indice[0] != id(red):
             self._cache_indice = (id(red), paradas_mapa.indice(red))
         return p, paradas_mapa.salidas(red, pid, ahora_s, self._cache_indice[1]), ahora_s
