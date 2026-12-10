@@ -19,6 +19,7 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 | `tusparadas.js` | «Tus paradas»: estrella en las paradas y su próxima salida arriba en Cerca (guardado en el móvil) | `util.js`, `paradas.js`, `cerca.js` |
 | `bici.js` | bidegorris y estaciones de dBizi | `util.js`, `paradas.js`, `salidas.js` |
 | `seguimiento.js` | «Seguimiento» de un viaje: vehículo, halo y recorrido con flechas hasta una parada (Tus paradas, Cerca) | `util.js`, `salidas.js` |
+| `seguir.js` | «Seguir este bus»: tocar una fila de salida deja solo ese viaje en el mapa, con una píldora sobre la hoja recogida (Cerca, Tus paradas) | `salidas.js`, `seguimiento.js` |
 | `lineasmapa.js`, `favoritas.js` | Tus líneas en el mapa y favoritas | `util.js`, `salidas.js`, `seguimiento.js` |
 | `lineas.js` | pestaña Líneas y ficha | `util.js`, `paradas.js`, `salidas.js`, `horarios.js` |
 | `planifica.js` | Planifica; no importa a `app.js`: usa lo que este publica en `window` | `util.js` |

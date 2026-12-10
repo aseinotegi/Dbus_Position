@@ -30,16 +30,20 @@ export const htmlTarjetaCerca = (p, i) => `<div class="parada-card cerca-tarjeta
         <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${esc(t(GRUPOS[p.grupo]?.nombre || ''))} · ${metros(p.distancia_m)} · ${t('{n} min a pie', { n: minutosAPie(p.distancia_m) })}</small></span></button></h3>
       <ul class="llegadas" id="cerca-salidas-${i}"><li class="sin-pasos">${t('Cargando…')}</li></ul></div>`;
 
-// Las 4 primeras salidas de una parada (lo que falta para cada línea, como en su tarjeta)
-// Cada fila lleva los datos de su viaje (`data-*`): «seguir este bus» (#150) los lee de aquí, igual en Cerca y en Tus paradas
+// Las 4 primeras salidas de una parada (lo que falta para cada línea, como en su tarjeta). Cada fila es un botón (mínimo
+// 48 px, con «›»): al tocarla, seguir.js enseña ese viaje en el mapa. Lleva los datos del viaje (`data-*`), igual en Cerca y en Tus paradas.
+export const textoFila = (l, x) => `${l.linea} → ${l.destino}, ${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}`;
 export const htmlSalidasCerca = (d, etiquetaSalida, parada = '', max = 4, vacio = t('Nada en las próximas 2 horas')) => d.lineas.slice(0, max).map((l) => {
   const x = l.pasos[0];
-  return `<li class="salida" data-parada="${esc(parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}"
-          style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
-          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span></li>`;
+  const c = l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
+  const etiqueta = t(x.viaje ? 'Ver en el mapa: {fila}' : 'Abrir la parada: {fila}', { fila: textoFila(l, x) });
+  return `<li class="salida" data-parada="${esc(l.parada || parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}"
+          data-hora="${esc(x.hora || '')}" data-minutos="${esc(x.minutos)}" data-pasando="${x.pasando ? 1 : 0}" data-posicion="${x.posicion ? 1 : 0}" data-color="${esc(c)}" style="--c:${esc(c)}">
+          <button type="button" class="salida-fila" aria-label="${esc(etiqueta)}"><span class="num">${esc(l.linea)}</span>
+          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
 }).join('') || `<li class="sin-pasos">${vacio}</li>`;
 
-export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs }) {
+export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs, alSalidas }) {
   const $ = (s) => document.querySelector(s);
   const avisoCerca = (texto) => { $('#cerca-nota').textContent = texto; };
 
@@ -116,6 +120,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
         const d = await paradas.salidasDe(p);
         if (estado.cerca?.paradas !== lista || !ul) return;
         ul.innerHTML = htmlSalidasCerca(d, etiquetaSalida, p.id);
+        alSalidas?.(p.id, d);
         // Sin servicio: se queda en su sitio (el orden es siempre por distancia y el número coincide con el del mapa), atenuada
         if (!d.lineas.length) ul.closest('.cerca-tarjeta').classList.add('sin-servicio');
       } catch { if (ul) ul.innerHTML = `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }

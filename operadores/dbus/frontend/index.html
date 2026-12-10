@@ -153,6 +153,18 @@
     <div class="aviso-zoom" id="aviso-zoom" hidden>Acerca el mapa para ver las paradas</div>
     <div class="aviso-breve" id="aviso-breve" role="status" aria-live="polite" hidden></div>
 
+    <div class="pildora-bus" id="pildora-bus" hidden>
+      <div class="pb-fila">
+        <button type="button" class="pb-abrir" id="pb-abrir">
+          <span class="placa-linea" id="pb-linea"></span>
+          <span class="pb-texto"><b id="pb-destino"></b>
+            <small><span id="pb-cuando" role="status" aria-live="polite"></span> <span class="etq" id="pb-etiqueta"></span></small></span></button>
+        <button type="button" class="pb-cerrar" id="pb-cerrar" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="pb-aviso" id="pb-aviso" role="status" aria-live="polite" hidden></p>
+      <button type="button" class="pb-aviso pb-siguiente" id="pb-siguiente" hidden></button>
+    </div>
+
     <section class="hoja-buses" id="hoja-buses" data-abierta="false">
       <button class="hoja-asa" id="hoja-asa" aria-expanded="false" aria-controls="hoja-cuerpo">
         <span class="agarre" aria-hidden="true"></span>

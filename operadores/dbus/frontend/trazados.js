@@ -19,8 +19,10 @@ export function crearTrazados({ estado, L, mapa, params, visible, rutaVisible, a
     if (limites.isValid()) mapa.fitBounds(limites, { paddingTopLeft: [10, 60], paddingBottomRight: [70, 90] });
   }
 
-  mapa.on('dragstart', () => { estado.mapaTocado = true; });
-  for (const ev of ['wheel', 'touchstart', 'dblclick']) mapa.getContainer().addEventListener(ev, () => { estado.mapaTocado = true; }, { passive: true });
+  // Si la persona toca el mapa, ya no se mueve solo (ni el encuadre de arriba ni el del bus que sigue: seguir.js)
+  const tocado = () => { estado.mapaTocado = true; if (estado.seguido) estado.seguido.tocado = true; };
+  mapa.on('dragstart', tocado);
+  for (const ev of ['wheel', 'touchstart', 'dblclick']) mapa.getContainer().addEventListener(ev, tocado, { passive: true });
   async function cargarTrazados(intento = 0) {
     const ok = await pintarTrazados(intento === 0);
     if (!ok) {

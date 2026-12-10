@@ -27,18 +27,20 @@ export function crearSeguimiento({ estado, L, capa, alCambiar }) {
     return ll ? [ll.lat, ll.lng] : [veh.lat, veh.lon];
   }
 
+  // Con `pos`, el recorrido desde el vehículo; sin ella (viaje sin posición), el recorrido según horario (se pide una vez)
   function tramoDe(viaje, parada, pos, desde) {
-    const clave = `${viaje}|${parada}|${desde || ''}`;
+    const clave = `${viaje}|${parada}|${desde || ''}${pos ? '' : '|horario'}`;
     const c = estado.tramos[clave];
     // Se vuelve a pedir si el vehículo se ha movido (>40 m) o cada 20 s; una petición en curso no se repite
-    const movido = c?.lat == null || L.latLng(c.lat, c.lon).distanceTo(pos) > 40;
-    const espera = c?.r === null ? 60000 : 20000;            // sin recorrido (ya pasó, no ha salido): no insistir
+    const movido = pos ? c?.lat == null || L.latLng(c.lat, c.lon).distanceTo(pos) > 40 : !c;
+    const espera = c?.r === null || !pos ? 60000 : 20000;    // sin recorrido (ya pasó, no ha salido): no insistir
     if ((movido || !c.t || Date.now() - c.t > espera) && !c?.pidiendo) {
       estado.tramos[clave] = { ...c, pidiendo: true };
-      const q = new URLSearchParams({ viaje, parada, lat: pos[0].toFixed(6), lon: pos[1].toFixed(6) });
+      const q = new URLSearchParams({ viaje, parada });
+      if (pos) { q.set('lat', pos[0].toFixed(6)); q.set('lon', pos[1].toFixed(6)); }
       if (desde) q.set('desde', desde);
       fetch(`/api/plan/tramo?${q}`).then((r) => (r.ok ? r.json() : null)).then((r) => {
-        estado.tramos[clave] = { r, lat: pos[0], lon: pos[1], t: Date.now() };
+        estado.tramos[clave] = { r, lat: pos?.[0], lon: pos?.[1], t: Date.now() };
         alCambiar();
       }).catch(() => { estado.tramos[clave] = { ...c, pidiendo: false, t: Date.now() }; });
     }
@@ -66,27 +68,31 @@ export function crearSeguimiento({ estado, L, capa, alCambiar }) {
     }
   }
 
-  // Dibuja el seguimiento en la capa y amplía `encuadre` con su recorrido; devuelve si hay algo dibujado.
-  // `seg.color`: el del sentido. Sin vehículo en el mapa o sin recorrido fiable no se pinta nada.
-  function pintarSeguimiento(seg, encuadre) {
-    const viene = vehiculoQueViene(seg.grupo, seg.viaje, estado.datos, estado.trenes);
-    if (!viene) return false;                           // aún no ha salido, no da posición o queda lejos
-    const veh = viene.veh, c = seg.color;
-    const pos = posicionDibujada(seg.grupo, veh);
+  // Dibuja el seguimiento en la capa y amplía `encuadre` con su recorrido. Devuelve 'vivo' (el vehículo, su halo y el
+  // recorrido desde él), 'horario' (solo con `{ horario: true }`: el recorrido según horario, discontinuo y sin vehículo,
+  // para un viaje sin posición) o false (nada). `seg.color`: el del sentido. Con `seg.posicion === false` nunca se usa un
+  // vehículo aunque parezca el mismo; sin recorrido fiable no se pinta nada (jamás una recta ni un bus inventado).
+  function pintarSeguimiento(seg, encuadre, { horario = false } = {}) {
+    const viene = seg.posicion === false ? null : vehiculoQueViene(seg.grupo, seg.viaje, estado.datos, estado.trenes);
+    if (!viene && !horario) return false;               // aún no ha salido, no da posición o queda lejos
+    const c = seg.color;
+    const veh = viene?.veh;
+    const pos = veh ? posicionDibujada(seg.grupo, veh) : null;
     // Si aún hace su viaje anterior, el recorrido sigue hasta la cabecera y vuelve hasta la parada
-    const t = tramoDe(seg.viaje, seg.parada, pos, viene.desde);
+    const t = tramoDe(seg.viaje, seg.parada, pos, viene?.desde);
     if (!t) return false;                               // sin recorrido fiable no se dibuja (nunca en línea recta)
     t.puntos.forEach((q) => encuadre?.extend(q));
     L.polyline(t.puntos, { pane: 'tramos', color: '#fff', weight: 9, opacity: 0.95, interactive: false }).addTo(capa);
-    L.polyline(t.puntos, { pane: 'tramos', color: c, weight: 5, opacity: 1, dashArray: t.aproximado ? '6 8' : null, interactive: false }).addTo(capa);
+    L.polyline(t.puntos, { pane: 'tramos', color: c, weight: 5, opacity: 1, dashArray: t.aproximado || !pos ? '6 8' : null, interactive: false }).addTo(capa);
     flechasEn(t.puntos, c);
-    if (estado.siguen.has(veh.id)) return true;         // el mismo autobús sirve los dos sentidos: un halo y un destino
+    if (!veh) return 'horario';
+    if (estado.siguen.has(veh.id)) return 'vivo';       // el mismo autobús sirve los dos sentidos: un halo y un destino
     const halo = L.circleMarker(pos, { pane: 'tramos', radius: 22, color: c, weight: 3, fillColor: c, fillOpacity: 0.15, interactive: false }).addTo(capa);
     const destino = L.marker(pos, { pane: 'lineaSel', interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'destino-bus', iconSize: null, iconAnchor: [0, 0],
         html: `<span style="--c:${c};color:${tintaSobre(c)}">→ ${esc(destinoCorto(seg.destino))}</span>` }) }).addTo(capa);
     estado.siguen.set(veh.id, [halo, destino]);
-    return true;
+    return 'vivo';
   }
 
   return { pintarSeguimiento };
