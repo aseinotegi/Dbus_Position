@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.20] · 10/12/2026 · La ficha de una línea que hoy no circula ya abre
+- Una línea sin servicio hoy, como los búhos de lunes a viernes, abre su ficha con el recorrido y el horario de su
+  próximo día de servicio (hasta 6 días adelante), en vez de dar error. Ese horario es el programado, sin minutos
+  de espera, porque no es de hoy.
+- Si el horario de ese día aún se está preparando (por ejemplo, justo después de un reinicio), la app pide volver a
+  intentarlo en un momento en vez de decir que la línea no tiene servicio.
+
 ## [0.67.19] · 10/12/2026 · La hoja de Cerca se recoge al tocar el mapa
 - Con la lista de Cerca o la de autobuses desplegada, un toque en el mapa la recoge, como se espera de una ventana
   emergente. Arrastrar el mapa o pellizcar para hacer zoom no la recoge, y tocar un número del mapa sigue abriendo
