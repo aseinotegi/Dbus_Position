@@ -1807,7 +1807,7 @@ class TestSeguirJs(unittest.TestCase):
     def test_una_fila_sin_viaje_no_se_sigue(self):
         seg, sin_viaje, nulo, posicion = self.s['fila']
         self.assertEqual((seg['viaje'], seg['parada'], seg['minutos'], seg['posicion']), ('v1', 'euskotren:1', 4, True))
-        self.assertEqual(seg['origen'], '', 'sin vista de origen, no hay a dónde volver')
+        self.assertEqual(seg.get('origen', 'falta'), '', 'sin vista de origen, no hay a dónde volver')
         self.assertIsNone(sin_viaje)
         self.assertIsNone(nulo)
         self.assertFalse(posicion)
