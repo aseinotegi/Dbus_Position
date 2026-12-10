@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · Nuevo agente: producto (diseño, ideas y marketing)
+
+**Decisión del director**: un agente que mire la app desde fuera: crítica de la interfaz con capturas, competencia y
+referentes de diseño, tecnologías y skills aprovechables y marketing. **Hecho**: `.claude/agents/producto.md` (sonnet,
+solo propone: no programa ni abre issues de tarea), zona `docs/producto/`, etiquetas `propuesta` y `zona:producto`.
+Control de uso: por encargo o semanal, informes de como mucho 5 propuestas. Se retira con la regla general (dos
+semanas sin propuesta aceptada que llegue a la app). Primer encargo: crítica de la interfaz actual con capturas y
+comparación con tres apps de referencia.
+
 ## 10/12/2026 (jueves) · Reestructuración del frontend, fase 1: prueba de humo en Chromium (#117)
 
 **Despliegue de la v0.67.10 (10/12, 11:52 UTC, sesión del director en producción)**: revisión `9583540`, etiqueta

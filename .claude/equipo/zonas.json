@@ -103,6 +103,9 @@
     "lanzamiento": [
       "docs/lanzamiento/**",
       "operadores/dbus/frontend/legal/**"
+    ],
+    "producto": [
+      "docs/producto/**"
     ]
   }
 }
