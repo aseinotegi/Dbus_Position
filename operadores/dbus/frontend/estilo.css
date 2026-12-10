@@ -688,6 +688,11 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .toast { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 3000;
   width: min(92vw, 420px); padding: 12px 16px; border-radius: 14px; background: var(--tinta); color: #fff;
   box-shadow: var(--sombra-fuerte); font-weight: 600; font-size: .92rem; line-height: 1.35; }
+/* con botón de acción («Deshacer»): abajo, sobre la barra de pestañas (en pantalla ancha, abajo del todo) */
+.toast.toast-accion { top: auto; bottom: calc(var(--alto-pestanas) + 12px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toast.toast-accion[hidden] { display: none; }
+.toast-boton { flex: none; min-height: 44px; min-width: 44px; padding: 0 14px; border: 2px solid #fff; border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; }
+@media (min-width: 900px) { .toast.toast-accion { bottom: 24px; } }
 
 .vl-titulo-fila { display: flex; align-items: baseline; justify-content: space-between; }
 .vl-compartir { font-weight: 700; font-size: .85rem; padding: 8px 4px; }

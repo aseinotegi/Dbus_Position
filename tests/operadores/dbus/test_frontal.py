@@ -1480,7 +1480,7 @@ class TestTusParadasJs(unittest.TestCase):
         nulo, texto, mezcla, muchas = self.s['validas']
         self.assertEqual((nulo, texto), ([], []))
         self.assertEqual(mezcla, ['a', 'd'], 'sin repetidas ni incompletas ni coordenadas rotas')
-        self.assertEqual(muchas, 8)
+        self.assertEqual(muchas, 20, 'al leer nunca se recorta: el tope de 8 se aplica solo al añadir')
 
     def test_de_una_parada_solo_se_guarda_lo_necesario(self):
         claves, ids = self.s['estacion']
@@ -1807,6 +1807,7 @@ class TestSeguirJs(unittest.TestCase):
     def test_una_fila_sin_viaje_no_se_sigue(self):
         seg, sin_viaje, nulo, posicion = self.s['fila']
         self.assertEqual((seg['viaje'], seg['parada'], seg['minutos'], seg['posicion']), ('v1', 'euskotren:1', 4, True))
+        self.assertEqual(seg['origen'], '', 'sin vista de origen, no hay a dónde volver')
         self.assertIsNone(sin_viaje)
         self.assertIsNone(nulo)
         self.assertFalse(posicion)
@@ -1926,3 +1927,146 @@ class TestSeguirJs(unittest.TestCase):
         self.assertIn('id="pb-cuando" role="status" aria-live="polite"', html)
         self.assertIn('id="pb-aviso" role="status" aria-live="polite"', html)
         self.assertIn('aria-label="Cerrar">✕', html)
+
+
+# F1 (#158): preparación de Favoritos. Orden y deshacer son funciones puras; el tope de 12 líneas se aplica al añadir (nunca al
+# leer) y el guardado está protegido. `crearFavoritas` se prueba con un DOM mínimo y un localStorage que puede fallar.
+HARNES_F1 = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const f = await import(process.argv[2] + '/favoritas.js');
+const lm = await import(process.argv[2] + '/lineasmapa.js');
+const sg = await import(process.argv[2] + '/seguir.js');
+const nodos = [];
+const crear = () => { const n = { hijos: [], clases: new Set(), _texto: '', get textContent() { return this._texto; }, set textContent(v) { this._texto = v; this.hijos = []; }, hidden: true, listeners: {},
+  append(...x) { this.hijos.push(...x); }, addEventListener(e, fn) { this.listeners[e] = fn; },
+  classList: { toggle: (c, v) => (v ? n.clases.add(c) : n.clases.delete(c)) } }; return n; };
+const toast = crear();
+globalThis.document = { querySelector: (s) => (s === '#toast' ? toast : null), createElement: () => crear(), body: { dataset: { vista: 'lineas' } } };
+const linea = (i) => ({ clave: `dbus|L${i}`, operador: 'dbus', linea: `L${i}`, grupo: 'dbus', color: '#123456', destinos: ['A', 'B'] });
+const montar = (n, almacen) => {
+  globalThis.localStorage = almacen;
+  const vl = { favoritas: Array.from({ length: n }, (_, i) => linea(i)) };
+  const estado = { ocultas: new Set() };
+  let cambios = 0;
+  const lmx = { lineasEnMapa: () => lm.unirLineas(vl.favoritas, []), lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca',
+    esVista: () => false, esFavorita: (l) => vl.favoritas.some((x) => x.clave === `${l.operador}|${l.linea}`), cambiaronLineasMapa: () => { cambios++; }, quitarVista() {}, pintarMias() {} };
+  const fav = f.crearFavoritas({ estado, L: {}, mapa: {}, vl, lm: lmx, fuera: {} });
+  return { fav, vl, cambios: () => cambios };
+};
+const memoria = {};
+const bien = { getItem: (k) => memoria[k] ?? null, setItem: (k, v) => { memoria[k] = v; } };
+const lleno = montar(14, bien);                                   // 14 sembradas (de una versión sin tope): se ven todas y no se reescribe nada
+const vistas14 = lm.unirLineas(lleno.vl.favoritas, []).length;
+const escrituras = Object.keys(memoria).length;
+const quince = lleno.fav.alternarFavoritaLinea({ operador: 'dbus', linea: 'NUEVA', grupo: 'dbus' });
+const aviso15 = toast.hijos[0].textContent;
+const sinEscribir = escrituras === Object.keys(memoria).length;
+const doce = montar(11, bien);
+const treceava = [doce.fav.alternarFavoritaLinea({ operador: 'dbus', linea: 'X12' }), doce.vl.favoritas.length,
+  doce.fav.alternarFavoritaLinea({ operador: 'dbus', linea: 'X13' }), doce.vl.favoritas.length];
+const quitando = montar(14, bien);                                // con el tope superado, quitar sí se puede
+const quitada = [quitando.fav.alternarFavoritaLinea({ operador: 'dbus', linea: 'L0' }), quitando.vl.favoritas.length];
+const roto = montar(2, { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } });
+const sinEspacio = [roto.fav.alternarFavoritaLinea({ operador: 'dbus', linea: 'NUEVA' }), roto.vl.favoritas.map((x) => x.linea), roto.cambios(), toast.hijos[0].textContent,
+  roto.fav.alternarFavoritaLinea({ operador: 'dbus', linea: 'L0' }), roto.vl.favoritas.map((x) => x.linea)];
+// El aviso con botón de acción: abajo (clase), 8 s, y el botón ejecuta y lo cierra
+const temporizadores = [];
+globalThis.setTimeout = (fn, ms) => { temporizadores.push(ms); return temporizadores.length; };
+globalThis.clearTimeout = () => {};
+let deshecho = 0;
+const t1 = montar(1, bien);
+t1.fav.mostrarToast('Línea quitada', { texto: 'Deshacer', alPulsar: () => { deshecho++; } });
+const conAccion = [toast.clases.has('toast-accion'), toast.hijos.length, toast.hijos[1].textContent, toast.hidden, temporizadores.at(-1)];
+toast.hijos[1].listeners.click();
+const trasPulsar = [deshecho, toast.hidden];
+t1.fav.mostrarToast('Enlace copiado');
+const sinAccion = [toast.clases.has('toast-accion'), toast.hijos.length, temporizadores.at(-1)];
+const ab = ['a', 'b', 'c'];
+const unico = ['x'];
+const quitadoB = f.quitarElemento(ab, 1);
+console.log(JSON.stringify({
+  sembradas: [vistas14, escrituras, quince, aviso15, lleno.vl.favoritas.length, sinEscribir],
+  treceava, quitada, sinEspacio, conAccion, trasPulsar, sinAccion,
+  mover: [f.moverElemento(ab, 1, -1), f.moverElemento(ab, 1, 1), f.moverElemento(ab, 0, -1) === ab, f.moverElemento(ab, 2, 1) === ab, f.moverElemento(unico, 0, 1) === unico,
+    f.moverElemento(unico, 0, -1) === unico, f.moverElemento(ab, 9, -1) === ab, f.moverElemento(ab, -1, 1) === ab, ab],
+  quitar: [quitadoB.lista, quitadoB.quitado, f.quitarElemento(ab, 5).quitado, f.quitarElemento(unico, 0).lista],
+  restaurar: [f.restaurarElemento(quitadoB.lista, quitadoB.quitado), f.restaurarElemento(['a'], { elemento: 'z', indice: 5 }), f.restaurarElemento(f.quitarElemento(ab, 0).lista, f.quitarElemento(ab, 0).quitado),
+    f.restaurarElemento(f.quitarElemento(ab, 2).lista, f.quitarElemento(ab, 2).quitado), f.restaurarElemento([], f.quitarElemento(unico, 0).quitado),
+    f.restaurarElemento(ab, quitadoB.quitado), f.restaurarElemento(ab, null) === ab],
+  conNueva: [f.conLineaNueva([1, 2], 3, 3), f.conLineaNueva([1, 2, 3], 4, 3).length, f.conLineaNueva(Array(14).fill(0), 1) .length, f.MAX_FAVORITAS],
+  origen: [sg.vistaDeVuelta('favoritos'), sg.vistaDeVuelta('cerca'), sg.vistaDeVuelta(''), sg.vistaDeVuelta(undefined), sg.seguimientoDeFila({ viaje: 'v', parada: 'p', origen: 'favoritos' }).origen],
+  unir: lm.unirLineas([linea(1), linea(2)], [linea(2), linea(3)]).map((x) => x.linea),
+}));
+"""
+
+
+class TestFavoritasPreparacion(unittest.TestCase):
+    """#158 (F1): tope de 12 al añadir (sin recortar lo guardado), guardado protegido, aviso con acción y orden/deshacer puros."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestFavoritasPreparacion._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar favoritas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'f1.mjs'
+                guion.write_text(HARNES_F1, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestFavoritasPreparacion._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestFavoritasPreparacion._salida
+
+    def test_catorce_guardadas_se_ven_todas_y_la_quince_no_se_guarda(self):
+        vistas, escrituras, quince, aviso, total, igual = self.s['sembradas']
+        self.assertEqual(vistas, 14, 'al leer nunca se recorta')
+        self.assertEqual(escrituras, 0, 'leer no reescribe la clave')
+        self.assertFalse(quince)
+        self.assertEqual(aviso, 'Máximo 12 líneas guardadas')
+        self.assertEqual(total, 14)
+        self.assertTrue(igual, 'y el intento tampoco escribe')
+
+    def test_el_tope_es_de_doce_al_añadir_y_quitar_siempre_se_puede(self):
+        self.assertEqual(self.s['treceava'], [True, 12, False, 12])
+        self.assertEqual(self.s['quitada'], [True, 13])
+
+    def test_si_el_movil_no_guarda_la_lista_queda_como_estaba_y_avisa(self):
+        añadir, lista, cambios, aviso, quitar, lista2 = self.s['sinEspacio']
+        self.assertEqual((añadir, lista, cambios), (False, ['L0', 'L1'], 0), 'no cambia el mapa ni lo que dicen las estrellas')
+        self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')
+        self.assertEqual((quitar, lista2), (False, ['L0', 'L1']), 'tampoco quita si no puede guardar')
+
+    def test_el_aviso_con_accion_va_abajo_dura_8_s_y_su_boton_actua(self):
+        self.assertEqual(self.s['conAccion'], [True, 2, 'Deshacer', False, 8000])
+        self.assertEqual(self.s['trasPulsar'], [1, True])
+        self.assertEqual(self.s['sinAccion'], [False, 1, 6000], 'el aviso sin acción es el de siempre')
+
+    def test_mover_y_quitar_y_restaurar_en_su_posicion(self):
+        m = self.s['mover']
+        self.assertEqual(m[:2], [['b', 'a', 'c'], ['a', 'c', 'b']])
+        self.assertTrue(all(m[2:8]), 'extremos, lista de 1 e índices fuera: la misma lista')
+        self.assertEqual(m[8], ['a', 'b', 'c'], 'no toca la original')
+        lista, quitado, nada, vacia = self.s['quitar']
+        self.assertEqual((lista, quitado, nada, vacia), (['a', 'c'], {'elemento': 'b', 'indice': 1}, None, []))
+        r = self.s['restaurar']
+        self.assertEqual(r[0], ['a', 'b', 'c'])
+        self.assertEqual(r[1], ['a', 'z'], 'si la lista es ahora más corta, al final')
+        self.assertEqual((r[2], r[3], r[4]), (['a', 'b', 'c'], ['a', 'b', 'c'], ['x']), 'primero, último y lista de 1')
+        self.assertEqual(r[5], ['a', 'b', 'c'], 'sin duplicar')
+        self.assertTrue(r[6])
+
+    def test_tope_solo_al_añadir(self):
+        self.assertEqual(self.s['conNueva'], [[1, 2, 3], 3, 14, 12])
+
+    def test_seguir_acepta_una_vista_de_origen(self):
+        self.assertEqual(self.s['origen'], ['favoritos', None, None, None, 'favoritos'])
+
+    def test_unir_lineas_sin_repetir_y_sin_tope(self):
+        self.assertEqual(self.s['unir'], ['L1', 'L2', 'L3'])
+
+    def test_textos_nuevos_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este móvil'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')

@@ -23,6 +23,31 @@ export function favoritasConImportadas(favoritas, pedidas, datos) {
   });
   return [...favoritas, ...nuevas].slice(0, MAX_FAVORITAS);
 }
+// Ordenar y deshacer (pestaña Favoritos, #160): funciones puras sobre cualquier lista (líneas o paradas); nunca tocan la original
+export const TOASTS_MS = 8000;
+// Mueve el elemento `i` un puesto (`delta` = -1 arriba, +1 abajo); en los extremos o con un índice fuera, la misma lista
+export function moverElemento(lista, i, delta) {
+  const j = i + delta;
+  if (!Number.isInteger(i) || i < 0 || i >= lista.length || j < 0 || j >= lista.length) return lista;
+  const nueva = [...lista];
+  [nueva[i], nueva[j]] = [nueva[j], nueva[i]];
+  return nueva;
+}
+// Quita el elemento `i` y recuerda cuál era y dónde estaba, para poder restaurarlo; fuera de rango, nada que deshacer
+export function quitarElemento(lista, i) {
+  if (!Number.isInteger(i) || i < 0 || i >= lista.length) return { lista, quitado: null };
+  return { lista: lista.filter((_, k) => k !== i), quitado: { elemento: lista[i], indice: i } };
+}
+// Lo quitado vuelve a su posición (o al final si la lista es ahora más corta); si ya está (`mismo`), no se duplica
+export function restaurarElemento(lista, quitado, mismo = (a, b) => a === b) {
+  if (!quitado || lista.some((x) => mismo(x, quitado.elemento))) return lista;
+  const nueva = [...lista];
+  nueva.splice(Math.min(quitado.indice, nueva.length), 0, quitado.elemento);
+  return nueva;
+}
+// Añadir una línea guardada: con el tope lleno no añade (la misma lista). Al leer lo guardado nunca se recorta: solo al añadir.
+export const conLineaNueva = (lista, linea, max = MAX_FAVORITAS) => (lista.length >= max ? lista : [...lista, linea]);
+
 export const enlaceDeFavoritas = (base, favoritas) => {
   const url = new URL(base);
   url.searchParams.set('favoritas', favoritas.map((f) => `${f.operador}:${f.linea}`).join(','));
@@ -36,14 +61,22 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   const conUb = (f) => conUbicacion(f, estado.yo);
   const avisosLinea = (op, linea) => avisosDeLinea(estado.avisos, op, linea);
 
+  // Guarda o quita una línea. Devuelve si cambió: con 12 guardadas no añade (avisa) y si el móvil no deja escribir, queda lo que había
   function alternarFavoritaLinea(l) {
-    vl.favoritas = esFavorita(l) ? vl.favoritas.filter((f) => f.clave !== claveFav(l))
-      : [...vl.favoritas, { clave: claveFav(l), operador: l.operador, linea: l.linea, grupo: l.grupo, color: l.color,
-        destinos: l.destinos || l.sentidos?.map((s) => s.destino) || [] }];
-    localStorage.setItem('plataforma.favoritas', JSON.stringify(vl.favoritas));
+    const quitar = esFavorita(l);
+    const nuevas = quitar ? vl.favoritas.filter((f) => f.clave !== claveFav(l))
+      : conLineaNueva(vl.favoritas, { clave: claveFav(l), operador: l.operador, linea: l.linea, grupo: l.grupo, color: l.color,
+        destinos: l.destinos || l.sentidos?.map((s) => s.destino) || [] });
+    if (nuevas === vl.favoritas) { mostrarToast(t('Máximo {n} líneas guardadas', { n: MAX_FAVORITAS })); return false; }
+    try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevas)); } catch {
+      mostrarToast(t('No se pudo guardar la línea en este móvil'));      // Safari privado o sin espacio: las estrellas dicen lo que hay de verdad
+      return false;
+    }
+    vl.favoritas = nuevas;
     estado.ocultas.delete(claveFav(l));
     cambiaronLineasMapa();
     if (document.body.dataset.vista === 'lineas' && $('#vl-tus')) pintarTusLineas();
+    return true;
   }
 
   async function cargarFavoritas() {
@@ -154,12 +187,26 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   }
 
   /* ------------------------------------------------------------------ compartir favoritas con un enlace (sin cuentas) */
-  function mostrarToast(texto) {
-    const t = $('#toast');
-    t.textContent = texto;
-    t.hidden = false;
+  // Sin `accion`, el aviso de siempre (arriba, 6 s). Con `accion` ({ texto, alPulsar }, p. ej. «Deshacer»), abajo sobre la
+  // barra de pestañas y 8 s, con un botón; un aviso nuevo sustituye al anterior
+  function mostrarToast(texto, accion = null) {
+    const caja = $('#toast');
+    caja.classList.toggle('toast-accion', !!accion);
+    caja.textContent = '';
+    const frase = document.createElement('span');
+    frase.textContent = texto;
+    caja.append(frase);
+    if (accion) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-boton';
+      b.textContent = accion.texto;
+      b.addEventListener('click', () => { caja.hidden = true; clearTimeout(estado.toastTimer); accion.alPulsar(); });
+      caja.append(b);
+    }
+    caja.hidden = false;
     clearTimeout(estado.toastTimer);
-    estado.toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+    estado.toastTimer = setTimeout(() => { caja.hidden = true; }, accion ? TOASTS_MS : 6000);
   }
 
   async function compartirFavoritas() {

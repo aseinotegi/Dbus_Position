@@ -11,12 +11,13 @@ export const CLAVE_PARADAS = 'plataforma.paradas';
 
 export const paradaGuardada = (p) => ({ id: p.id, nombre: p.nombre, grupo: p.grupo, tipo: p.tipo || 'bus', lat: p.lat, lon: p.lon,
   ...(Array.isArray(p.ids) && p.ids.length > 1 ? { ids: p.ids.filter((x) => typeof x === 'string') } : {}) });
-// Lo que hay en el móvil puede venir de otra versión o estar roto: solo se aceptan paradas completas, sin repetir
+// Lo que hay en el móvil puede venir de otra versión o estar roto: solo se aceptan paradas completas, sin repetir.
+// Sin tope al leer (el de 8 se aplica al añadir): lo guardado nunca se recorta
 export function paradasValidas(crudo) {
   if (!Array.isArray(crudo)) return [];
   const vistas = new Set();
   return crudo.filter((p) => p && typeof p.id === 'string' && typeof p.nombre === 'string' && typeof p.grupo === 'string'
-    && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !vistas.has(p.id) && vistas.add(p.id)).slice(0, MAX_PARADAS).map(paradaGuardada);
+    && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !vistas.has(p.id) && vistas.add(p.id)).map(paradaGuardada);
 }
 // Con tu ubicación, las más cercanas primero (sin ella, en el orden en que las guardaste); estable en empates
 export const ordenarPorDistancia = (lista, yo) => (yo ? lista.map((p, i) => [p, i, distHaversine([yo.lat, yo.lon], [p.lat, p.lon])])
