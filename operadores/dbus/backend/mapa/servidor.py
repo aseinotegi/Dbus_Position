@@ -1455,6 +1455,8 @@ def crear_manejador(motor, limites=None):
         def _atender_head(self):
             if urlparse(self.path).path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo(solo_cabeceras=True)
+            if urlparse(self.path).path in ('/app.js', '/planifica.js'):
+                return self._modulo(urlparse(self.path).path[1:])
             return super().do_HEAD()
 
         def _pagina(self):
