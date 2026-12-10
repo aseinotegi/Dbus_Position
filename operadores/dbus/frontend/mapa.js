@@ -1,0 +1,83 @@
+/* El mapa de Leaflet: creación, fondo (vectorial de OpenFreeMap o propio; OpenStreetMap si falla), créditos, panes
+   y los ajustes que dependen del zoom. Recibe Leaflet y lo que toca de la página para poder probarse desde Node. */
+import { largoVehiculo } from './util.js';
+
+const ESTILOS = { claro: 'https://tiles.openfreemap.org/styles/positron', color: 'https://tiles.openfreemap.org/styles/liberty' };
+const CREDITO = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles · © OpenStreetMap';
+
+// ?fondo=claro|color|osm: «color» (elegido el 2/12/2026) si falta o no se conoce
+export const urlEstilo = (fondo) => ESTILOS[fondo] || ESTILOS.color;
+// Sin la capa de comercios y locales: en OpenStreetMap se quedan viejos y despistan
+export const sinComercios = (estilo) => ({ ...estilo, layers: estilo.layers.filter((c) => !String(c['source-layer'] || '').startsWith('poi')) });
+// Panes: z-index de cada capa propia (recorridos < bidegorris < paradas < tramos < vehículos < línea elegida)
+export const PANES = { bidegorris: 420, paradas: 450, tramos: 590, lineaSel: 640 };
+
+// Fondo propio: OpenStreetMap de Gipuzkoa generado cada semana en la Raspberry (mismo esquema que OpenFreeMap).
+// Si aún no existe o no se puede leer, el estilo sigue con los datos de OpenFreeMap.
+async function usarFondoPropio(estilo) {
+  const url = `${location.origin}/fondo/gipuzkoa.pmtiles`;
+  if (!window.pmtiles || !window.maplibregl || !estilo.sources?.openmaptiles) return;
+  try {
+    const r = await fetch(url, { method: 'HEAD' });
+    if (!r.ok) return;
+    maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);
+    estilo.sources.openmaptiles = { type: 'vector', url: `pmtiles://${url}`,
+      attribution: '© OpenMapTiles · © OpenStreetMap (actualizado cada semana)' };
+  } catch { /* sin fondo propio: el de OpenFreeMap */ }
+}
+
+async function ponerFondo(L, mapa, params) {
+  const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  const fondo = params.get('fondo') || 'color';
+  if (fondo === 'osm' || !L.maplibreGL) return fondoOsm();
+  try {
+    const re = await fetch(urlEstilo(fondo));
+    if (!re.ok) throw new Error(`HTTP ${re.status}`);
+    const estilo = sinComercios(await re.json());
+    await usarFondoPropio(estilo);
+    L.maplibreGL({ style: estilo, attribution: CREDITO }).addTo(mapa);
+  } catch (e) {
+    console.warn('Fondo vectorial no disponible; se usa OpenStreetMap', e);
+    fondoOsm();
+  }
+}
+
+// En el móvil, los créditos plegados en un botón «i» abajo a la derecha: el texto entero ocupaba una franja del mapa.
+// Se despliegan al tocarlo (OpenStreetMap y los operadores siguen acreditados, a un toque)
+function creditosCompactos(L, mapa, abrirVista) {
+  mapa.attributionControl.setPosition('bottomright');
+  const creditos = mapa.attributionControl.getContainer();
+  creditos.classList.add('compacta');
+  creditos.setAttribute('role', 'button');
+  creditos.setAttribute('aria-label', 'Créditos del mapa');
+  creditos.tabIndex = 0;
+  L.DomEvent.on(creditos, 'click', (e) => {
+    if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); creditos.classList.remove('abierta'); abrirVista('info'); return; }
+    if (e.target.closest('a') && creditos.classList.contains('abierta')) return;   // los enlaces, si está abierta
+    L.DomEvent.stop(e);
+    creditos.classList.toggle('abierta');
+  });
+}
+
+export function crearMapa(L, params, { abrirVista }) {
+  const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([43.3155, -1.975], 14);   // maxZoom: lo necesita el clustering
+  ponerFondo(L, mapa, params);
+  mapa.attributionControl.addAttribution(t('Datos: operadores vía Moveuskadi y Open Data Euskadi'));
+  mapa.attributionControl.addAttribution(`<a href="#" data-info>${t('Información')}</a>`);
+  if (matchMedia('(max-width: 899px)').matches) creditosCompactos(L, mapa, abrirVista);
+  for (const [nombre, z] of Object.entries(PANES)) mapa.createPane(nombre).style.zIndex = z;
+  // Durante el zoom no se animan los buses (si no, se deslizarían desde su posición anterior en pantalla)
+  const caja = document.getElementById('mapa');
+  mapa.on('zoomstart', () => caja.classList.add('zoom'));
+  mapa.on('zoomend', () => caja.classList.remove('zoom'));
+  // Con el mapa alejado (toda la red), las etiquetas «hace X min» saturan: solo se muestran de cerca
+  const ajustar = () => {
+    const z = mapa.getZoom();
+    caja.classList.toggle('lejos', z < 15);
+    caja.style.setProperty('--largo-bus', `${largoVehiculo('bus', z)}px`);
+    caja.style.setProperty('--largo-tren', `${largoVehiculo('tren', z)}px`);
+  };
+  mapa.on('zoomend', ajustar);
+  ajustar();
+  return mapa;
+}
