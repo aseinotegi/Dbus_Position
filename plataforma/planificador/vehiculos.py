@@ -110,8 +110,8 @@ def estimados(red, ahora_s, cache, operadores=ESTIMADOS, incoherentes=None):
                 continue
             geo = geometria(red, pat, cache)
             i = bisect.bisect_right(lleg, ahora_s) - 1          # última estación a la que ha llegado
-            if i < len(sal) - 1 and ahora_s <= sal[i]:
-                d = geo.estaciones[i]                          # parado en la estación
+            if i >= len(lleg) - 1 or (i < len(sal) - 1 and ahora_s <= sal[i]):
+                d = geo.estaciones[i]                          # parado en la estación (o recién llegado a la última)
             else:
                 tramo = lleg[i + 1] - sal[i]
                 f = (ahora_s - sal[i]) / tramo if tramo > 0 else 0.0

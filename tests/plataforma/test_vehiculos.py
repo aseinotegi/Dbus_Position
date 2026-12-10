@@ -165,6 +165,15 @@ class TestRefrescoConViajeIncoherente(unittest.TestCase):
         v[0]['salidas'] = [0, 1, 86399]                          # solo falla al llegar a la última hora (23:59:59)
         return r
 
+    def test_viaje_sano_en_su_ultima_llegada(self):
+        """Regresión #103: con ahora_s igual a la última llegada, `lleg[i + 1]` se salía de la lista."""
+        r = red()
+        v = r['patrones'][0]['viajes'][0]
+        p = vh.estimados(r, v['llegadas'][-1], {})[0]
+        self.assertAlmostEqual(p['lon'], LON[2], places=4)             # en la última estación
+        self.assertEqual(vh.estimados(r, v['salidas'][0], {})[0]['lon'], round(LON[0], 6))   # primera salida
+        self.assertAlmostEqual(vh.estimados(r, v['salidas'][1], {})[0]['lon'], LON[1], places=4)  # salida intermedia
+
     def test_estimados_firma_antigua(self):
         lista = vh.estimados(self.roto(), 86399, {})
         self.assertEqual([t['viaje'] for t in lista], ['T2'])
