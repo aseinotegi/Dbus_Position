@@ -171,21 +171,26 @@ class TestPagina(unittest.TestCase):
             self.assertEqual(version_publicada(Path(d) / 'no-existe.md'), 'desarrollo')
         self.assertIn('COPY CHANGELOG.md ./', (FRONTAL.parents[2] / 'Dockerfile').read_text(encoding='utf-8'))
 
-    def test_versiones_cubren_modulos_e_importmap(self):
-        # R1 (#117): util.js y planifica.js se versionan y la URL del importmap también, o la caché serviría mezcla
+    def test_versiones_cubren_modulos_e_imports(self):
+        # R1 (#117): util.js y planifica.js se versionan y los imports de util.js dentro de los módulos también
         import tempfile
-        from operadores.dbus.backend.mapa.servidor import pagina_con_versiones
+        from operadores.dbus.backend.mapa.servidor import modulo_con_versiones, pagina_con_versiones
         with tempfile.TemporaryDirectory() as d:
             web = Path(d)
-            for n in ('estilo.css', 'i18n.js', 'util.js', 'app.js', 'planifica.js', 'manifest.webmanifest'):
+            for n in ('estilo.css', 'i18n.js', 'util.js', 'manifest.webmanifest'):
                 (web / n).write_text(f'contenido {n}', encoding='utf-8')
+            for n in ('app.js', 'planifica.js'):
+                (web / n).write_text("import { a } from './util.js';\n", encoding='utf-8')
             (web / 'index.html').write_text(
-                '<script type="importmap">{"imports": {"util": "./util.js"}}</script>'
                 '<script type="module" src="app.js"></script><script type="module" src="planifica.js"></script>',
                 encoding='utf-8')
-            html = pagina_con_versiones(web, version='x').decode('utf-8')
-        for fragmento in ('"./util.js?v=', 'src="app.js?v=', 'src="planifica.js?v='):
-            self.assertRegex(html, re.escape(fragmento) + r'[0-9a-f]{12}"')
+            html1 = pagina_con_versiones(web, version='x').decode('utf-8')
+            for n in ('app.js', 'planifica.js'):
+                self.assertRegex(html1, rf'src="{n}\?v=[0-9a-f]{{12}}"')
+                self.assertRegex(modulo_con_versiones(web, n).decode(), r"from '\./util\.js\?v=[0-9a-f]{12}'")
+            (web / 'util.js').write_text('otro util', encoding='utf-8')
+            html2 = pagina_con_versiones(web, version='x').decode('utf-8')
+        self.assertNotEqual(html1, html2, 'cambiar solo util.js debe cambiar la dirección de app.js')
 
     def test_marca_gipuzkoa_mugituz(self):
         # 7/12/2026: logo propio. El completo en la cabecera; el símbolo, en el icono de la app y la pestaña
