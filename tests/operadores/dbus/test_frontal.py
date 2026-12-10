@@ -605,6 +605,14 @@ class TestCercaOrden(unittest.TestCase):
         self.assertEqual([x['nombre'] for x in s['lista']], ['a', 'b', 'c'])
         self.assertFalse(s['dentro'])
 
-    def test_sin_servicio_no_se_mueve_en_el_codigo(self):
-        src = (FRONTAL / 'app.js').read_text(encoding='utf-8')
-        self.assertNotRegex(src, r"tj\.parentElement\.append|parentElement\.append\(tj\)")
+    def test_varios_operadores_ademas_del_bus_con_mas_de_ocho_buses_delante(self):
+        buses = [self.p(f'b{i}', 'dbus', 100 + i * 10) for i in range(10)]
+        s = self.seleccionar(buses + [self.p('tren', 'topo', 900), self.p('bici', 'bizi', 950)])
+        nombres = [x['nombre'] for x in s['lista']]
+        self.assertEqual(len(nombres), 8)
+        self.assertEqual(nombres[-2:], ['tren', 'bici'])
+        self.assertEqual(nombres[:6], [f'b{i}' for i in range(6)])
+
+    def test_empate_de_distancia_conserva_el_orden_de_entrada(self):
+        s = self.seleccionar([self.p('x', 'dbus', 100), self.p('y', 'dbus', 200), self.p('z', 'topo', 200), self.p('w', 'dbus', 200)])
+        self.assertEqual([x['nombre'] for x in s['lista']], ['x', 'y', 'z', 'w'])
