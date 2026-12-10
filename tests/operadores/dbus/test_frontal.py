@@ -1506,6 +1506,7 @@ class TestTusParadasJs(unittest.TestCase):
 
     def test_la_estrella_esta_donde_debe(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('id="cerca-tus"', html)
         self.assertLess(html.index('id="cerca-tus"'), html.index('id="cerca-nota"'), 'Tus paradas va arriba, antes de la lista de Cerca')
         self.assertIn("fuera.avisoCerca('');", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'), 'sin ubicación, sin párrafo bajo tus favoritos')
 
