@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.70.2] · 10/12/2026 · Preparando Favoritos
+- Puedes guardar hasta 12 líneas; al intentar añadir la 13.ª, la app lo dice y no la guarda. Si ya tenías más
+  guardadas, se conservan todas y todas tienen sus tiempos.
+- Abrir un enlace de líneas compartido ya solo añade las que caben: nunca borra las tuyas, y el aviso dice cuántas se
+  han añadido de verdad.
+- Si el móvil no deja guardar una línea, lo dice y no cambia nada.
+- Por dentro, las piezas para la pestaña Favoritos que llega en la 0.71.0 (ordenar, quitar y deshacer).
+
 ## [0.70.1] · 10/12/2026 · Créditos del mapa siempre a mano
 - Los créditos del mapa (OpenStreetMap, operadores, dBizi) están ahora en un botón «i» arriba a la derecha, bajo el
   de ubicación. Se ven siempre que se ve el mapa, también en Cerca con la lista abierta o con una ficha abierta, y ya
