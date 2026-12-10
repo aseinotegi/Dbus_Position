@@ -125,6 +125,7 @@ def desde_cache(cache: Path, url: str) -> bytes:
 def comprobar_lineas(pag, con_ubicacion):
     """Líneas: la lista por transportes, la ficha de una línea (tus paradas, paradas y horarios con sus días), la
     estrella que la guarda como favorita (aparece en «Tus líneas») y la vuelta a la lista."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     try:
         pag.wait_for_selector('.vl-linea[data-linea="E5"]', timeout=5000)
