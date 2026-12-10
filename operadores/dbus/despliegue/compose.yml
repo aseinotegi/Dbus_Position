@@ -94,7 +94,7 @@ services:
     command: ["python", "-m", "operadores.dbus", "analisis-diario"]
     volumes:
       - ${DATOS:-./datos}/operadores/dbus-analisis:/app/datos
-    mem_limit: 2g
+    mem_limit: 4g                  # con 2g el kernel lo mataba en evaluacion_posicion (9 y 10/12/2026, #106)
     healthcheck:
       test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/analisis.latido') > 1800)"]
       interval: 60s

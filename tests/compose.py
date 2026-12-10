@@ -22,4 +22,11 @@ assert tunel['profiles'] == ['tunel'], 'El túnel público no debe arrancar sin 
 assert not tunel.get('ports'), 'El túnel no abre puertos'
 assert '@sha256:' in tunel['image'], 'Imagen del túnel sin fijar'
 assert config['services']['dbus-mapa']['environment']['MAPA_CABECERA_IP'] == 'CF-Connecting-IP'
+# #106: con 2g el análisis diario moría por memoria; el vigilante lee sus métricas sin poder escribirlas
+assert int(config['services']['dbus-analisis']['mem_limit']) >= 4 << 30, 'dbus-analisis necesita al menos 4g'
+vigilante = config['services']['vigilante']
+ruta_metricas = vigilante['environment']['ANALISIS_DIARIOS'].partition('=')[2]
+montaje = [v for v in vigilante['volumes'] if v['target'] == '/app/analisis/dbus']
+assert montaje and montaje[0].get('read_only'), 'El vigilante debe montar el análisis de Dbus en solo lectura'
+assert ruta_metricas == '/app/analisis/dbus/metricas_diarias.jsonl', ruta_metricas
 print('Roles, secretos y límites de memoria del Compose comprobados; copia externa y túnel optativos.')

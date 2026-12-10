@@ -37,6 +37,9 @@ FEED_MIN_BUSES = 10              # con menos buses en ruta (noche) la cobertura 
 RETRASO_VENTANA = timedelta(minutes=15)
 RETRASO_EXTRA_S = 45             # avisar si la mediana reciente supera la normal en más de esto…
 RETRASO_MIN_POSICIONES = 30      # …con suficientes posiciones recibidas para que la mediana signifique algo
+# Análisis diarios que deben escribir una fila al día: «operador=ruta_de_metricas_diarias.jsonl,...». Vacío: no se vigila.
+ANALISIS_DIARIOS = os.environ.get('ANALISIS_DIARIOS', '')
+ANALISIS_MAX = timedelta(hours=26)   # corre a las 04:30: más de 26 h sin fila es que la pasada de hoy no terminó
 
 try:
     from zoneinfo import ZoneInfo
@@ -189,7 +192,55 @@ def alertas_feeds(feeds, ahora):
     return lista
 
 
-def revisar(con, ahora=None, carpeta_copias=COPIAS, feeds=None):
+def leer_analisis(config=None):
+    """[{'nombre', 'ruta', 'ultima_utc' o None, 'error' o None}] de cada análisis diario configurado.
+
+    Se queda con el ``generado_utc`` más reciente de las filas válidas. Una línea rota (un apagón a mitad de
+    escritura) se salta, como hace ``leer_metricas`` del análisis: no debe tapar las filas buenas."""
+    config = ANALISIS_DIARIOS if config is None else config
+    salida = []
+    for parte in (x.strip() for x in config.split(',') if x.strip()):
+        nombre_analisis, _, ruta = parte.partition('=')
+        fila = {'nombre': nombre_analisis.strip(), 'ruta': ruta.strip(), 'ultima_utc': None, 'error': None}
+        try:
+            texto = Path(fila['ruta']).read_text(encoding='utf-8', errors='replace')
+        except OSError as exc:
+            fila['error'] = 'no existe' if isinstance(exc, FileNotFoundError) else f'no se puede leer ({type(exc).__name__})'
+            salida.append(fila)
+            continue
+        for linea in texto.splitlines():
+            try:
+                dato = json.loads(linea)
+                generado = datetime.fromisoformat(str(dato['generado_utc']).replace('Z', '+00:00'))
+            except (ValueError, KeyError, TypeError):
+                continue
+            if generado.tzinfo is None:
+                generado = generado.replace(tzinfo=timezone.utc)
+            if fila['ultima_utc'] is None or generado > fila['ultima_utc']:
+                fila['ultima_utc'] = generado
+        if fila['ultima_utc'] is None:
+            fila['error'] = 'sin ninguna fila válida'
+        salida.append(fila)
+    return salida
+
+
+def alertas_analisis(analisis, ahora):
+    """El análisis diario no escribe su fila de métricas: el proceso muere (p. ej. sin memoria) o está parado."""
+    lista = []
+    for a in analisis:
+        nom = f"Análisis diario {a['nombre']}"
+        if a['ultima_utc'] is None:
+            texto = f"{nom}: metricas_diarias.jsonl {a['error'] or 'sin datos'}"
+        elif ahora - a['ultima_utc'] > ANALISIS_MAX:
+            texto = (f"{nom}: sin fila nueva desde hace {int((ahora - a['ultima_utc']).total_seconds() // 3600)} h "
+                     f"(la última, {a['ultima_utc'].astimezone(LOCAL):%d/%m %H:%M})")
+        else:
+            continue
+        lista.append({'clave': f"analisis:{a['nombre']}", 'nivel': 'critico', 'texto': texto})
+    return lista
+
+
+def revisar(con, ahora=None, carpeta_copias=COPIAS, feeds=None, analisis=None):
     """Instantánea completa. ``con`` debe devolver filas como diccionarios (row_factory=dict_row)."""
     ahora = ahora or datetime.now(timezone.utc)
     tamanos, total_bd = _tamanos(con)
@@ -213,7 +264,8 @@ def revisar(con, ahora=None, carpeta_copias=COPIAS, feeds=None):
             'bytes': tamanos.get(s, 0)})
     revision = {'generado_utc': ahora, 'servicios': servicios, 'base_de_datos_bytes': total_bd,
                 'copias': leer_copias(carpeta_copias), 'disco': leer_disco(carpeta_copias),
-                'feeds_publicados': leer_feeds_publicados(ahora=ahora) if feeds is None else feeds}
+                'feeds_publicados': leer_feeds_publicados(ahora=ahora) if feeds is None else feeds,
+                'analisis': leer_analisis() if analisis is None else analisis}
     revision['alertas'] = alertas(revision)
     return revision
 
@@ -268,6 +320,7 @@ def alertas(revision):
     if disco and disco['fraccion'] > DISCO_MAX:
         lista.append({'clave': 'disco', 'nivel': 'critico', 'texto': f"Disco al {disco['fraccion']:.0%}"})
     lista += alertas_feeds(revision.get('feeds_publicados') or [], ahora)
+    lista += alertas_analisis(revision.get('analisis') or [], ahora)
     return lista
 
 

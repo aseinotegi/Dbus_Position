@@ -97,6 +97,45 @@ class TestAlertas(unittest.TestCase):
         self.assertEqual(estado.leer_copias(Path(d) / 'no-existe'), {'disponible': False})
 
 
+class TestAnalisisDiario(unittest.TestCase):
+    """#106: el análisis diario murió dos noches por memoria y nadie se enteró; el vigilante debe avisar."""
+
+    def alertas(self, contenido=None, carpeta_como_fichero=False):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / 'metricas_diarias.jsonl'
+            if carpeta_como_fichero:
+                ruta.mkdir()
+            elif contenido is not None:
+                ruta.write_text(contenido, encoding='utf-8')
+            analisis = estado.leer_analisis(f'dbus={ruta}')
+        r = revision([])
+        r['analisis'] = analisis
+        return [a for a in estado.alertas(r) if a['clave'] == 'analisis:dbus']
+
+    @staticmethod
+    def fila(horas):
+        return json.dumps({'dia': '2026-11-29', 'generado_utc': (AHORA - timedelta(hours=horas)).isoformat()}) + '\n'
+
+    def test_fila_reciente_no_avisa_aunque_haya_lineas_rotas(self):
+        # Una línea cortada por un apagón (incluso la última) no tapa la fila buena anterior
+        self.assertEqual(self.alertas(self.fila(50) + '{"generado_utc": "roto\n' + self.fila(5) + '{"dia": "2026-11-'), [])
+        self.assertEqual(self.alertas(self.fila(5) + '[1, 2]\n{"generado_utc": null}\n\n'), [])
+
+    def test_sin_fila_en_26_horas_avisa(self):
+        alerta, = self.alertas(self.fila(80) + self.fila(27))
+        self.assertEqual(alerta['nivel'], 'critico')
+        self.assertIn('desde hace 27 h', alerta['texto'])
+        self.assertEqual(self.alertas(self.fila(25)), [])
+
+    def test_fichero_ausente_ilegible_o_sin_filas_validas_avisa(self):
+        self.assertIn('no existe', self.alertas()[0]['texto'])
+        self.assertIn('no se puede leer', self.alertas(carpeta_como_fichero=True)[0]['texto'])
+        self.assertIn('sin ninguna fila válida', self.alertas('{"roto\n[]\n')[0]['texto'])
+
+    def test_sin_configurar_no_vigila(self):
+        self.assertEqual(estado.leer_analisis(''), [])
+
+
 class TestVigilante(unittest.TestCase):
     def setUp(self):
         self.enviados = []
