@@ -53,7 +53,7 @@ export function agruparEstaciones(paradas, distancia = distHaversine) {
 }
 
 
-export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus }) {
+export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus, tus }) {
   const $ = (s) => document.querySelector(s);
   const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
   const iconos = {};
@@ -107,7 +107,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
 
   function abrirParadaDe(p) {
     const latlng = L.latLng(p.lat, p.lon);
-    if (p.grupo === 'dbus') return abrirParada(p.id.slice(5), latlng);   // Dbus: su tarjeta, con la distancia del bus
+    if (p.grupo === 'dbus') return abrirParada(p.id.slice(5), latlng, p);   // Dbus: su tarjeta, con la distancia del bus
     return abrirParadaPlataforma(p, latlng);
   }
 
@@ -121,7 +121,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   }
 
   function abrirParadaPlataforma(p, latlng) {
-    return abrirTarjeta(latlng, async () => htmlParadaPlataforma(await salidasDe(p), p));
+    return abrirTarjeta(latlng, async () => htmlParadaPlataforma(await salidasDe(p), p), p);
   }
 
   // Misma tarjeta sencilla que Dbus, para cualquier operador: línea, destino y lo que falta
@@ -181,7 +181,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
 
   // Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
   const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
-  async function abrirTarjeta(latlng, cargar) {
+  async function abrirTarjeta(latlng, cargar, parada) {
     if (!esMovil()) {
       // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
       const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] })
@@ -189,6 +189,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       try {
         pop.setContent(`<div class="popup-parada">${await cargar()}</div>`);
         activarEnlacesBus(pop.getElement());
+        tus.ponerEstrella(pop.getElement(), parada);
       } catch { pop.setContent(t('No se pudo cargar la parada.')); }
       return;
     }
@@ -201,6 +202,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     try {
       cuerpo.innerHTML = await cargar();
       activarEnlacesBus(cuerpo);
+      tus.ponerEstrella(cuerpo, parada);
     } catch { cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`; }
   }
   function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
@@ -208,13 +210,13 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   mapa.on('click', cerrarTarjeta);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarjeta(); });
 
-  function abrirParada(stopId, latlng) {
+  function abrirParada(stopId, latlng, parada) {
     return abrirTarjeta(latlng, async () => {
       const r = await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const p = await r.json();
       return htmlParada(p, false);
-    });
+    }, parada);
   }
 
   return { nuevoCluster: cluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };

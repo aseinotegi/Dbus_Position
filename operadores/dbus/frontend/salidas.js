@@ -33,7 +33,7 @@ export function etiquetaSalida(x) {
 export const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 // Respuesta calculada con tu ubicación (trae distancias); sin ella, las paradas serían las de cabecera
 export const conUbicacion = (f, yo) => !!yo && !f.sin_servicio && (f.sentidos || []).some((z) => z.parada.distancia_m != null);
-export const paradaDe = (f, s) => ({ id: s.parada.id, lat: s.parada.lat, lon: s.parada.lon, grupo: f.grupo, tipo: f.modo === 'bus' ? 'bus' : 'tren' });
+export const paradaDe = (f, s) => ({ id: s.parada.id, nombre: s.parada.nombre, lat: s.parada.lat, lon: s.parada.lon, grupo: f.grupo, tipo: f.modo === 'bus' ? 'bus' : 'tren' });
 
 /* --- los dos sentidos se distinguen: dos tonos de la misma línea, flechas y destino bajo el autobús --- */
 // Sentido 1 con el color de la línea; sentido 2, el mismo aclarado. Se sigue reconociendo la línea por su color.

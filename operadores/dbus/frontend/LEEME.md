@@ -16,6 +16,7 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 | `paradas.js` | transportes (`GRUPOS`), iconos y tarjetas de parada | `util.js` |
 | `salidas.js` | textos y avisos de salidas (puro) | `util.js`, `paradas.js` |
 | `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca; primera pregunta; menú de transportes y selector de líneas | `util.js`, `paradas.js` |
+| `tusparadas.js` | «Tus paradas»: estrella en las paradas y su próxima salida arriba en Cerca (guardado en el móvil) | `util.js`, `paradas.js`, `cerca.js` |
 | `bici.js` | bidegorris y estaciones de dBizi | `util.js`, `paradas.js`, `salidas.js` |
 | `lineasmapa.js`, `favoritas.js` | Tus líneas en el mapa y favoritas | `util.js`, `salidas.js` |
 | `lineas.js` | pestaña Líneas y ficha | `util.js`, `paradas.js`, `salidas.js`, `horarios.js` |

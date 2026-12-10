@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.69.0 · Tus paradas en Cerca (#138)
+
+**Hecho**: PR #152 (frontend), propuesta P3 de producto: `tusparadas.js` (estrella en ficha y Cerca, hasta 8 en
+`plataforma.paradas`, validadas al leer), filas de salida compartidas (`htmlSalidasCerca`, con `data-viaje` y demás
+`data-*` para #150). Primera crítica del **estratega** (Fable) sobre capturas sacadas por `frontend`: favorita cercana
+una sola vez, sin aviso duplicado, cabeceras en versalitas, estrella como botón propio de 44 px fuera de las filas, 2
+salidas como mucho. Revisor: BLOQUEADO una vez (una parada guardada desde Tus líneas se guardaba sin nombre y se
+perdía al recargar; `setItem` sin try/catch) y APROBADO, con los cuatro puntos del estratega medidos en el humo. Pruebas
+507 → 519. Pendientes sin bloqueo: favoritas por distancia y hueco bajo las salidas (anotados en #150); foco tras
+guardar desde una tarjeta de Cerca; `aria-describedby` de la estrella; euskera (B6).
+
 ## 10/12/2026 (jueves) · v0.68.2 · Seguir este bus, parte de backend (#149)
 
 **Hecho**: PR #151 (backend): `/api/v1/parada` añade `viaje` y `posicion` (= `bool(tiempo_real)`: en Dbus también es

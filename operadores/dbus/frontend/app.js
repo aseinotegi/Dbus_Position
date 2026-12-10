@@ -21,6 +21,7 @@ import { crearBici } from './bici.js';
 import { crearOperadores } from './operadores.js';
 import { crearBienvenida } from './bienvenida.js';
 import { crearHoja } from './hoja.js';
+import { crearTusParadas } from './tusparadas.js';
 import { crearTrazados } from './trazados.js';
 
 
@@ -97,7 +98,9 @@ function cambiarSeleccion(nueva) {
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
 const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => operadores.verGrupo(g), lineaFoco: () => lineaFoco(), lineasActivas: () => lineasActivas(),
-  avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, enfocarBus: (id) => enfocarBus(id) });
+  avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, enfocarBus: (id) => enfocarBus(id),
+  tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) } });   // «Tus paradas» se crea justo debajo, ya con las paradas
+const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS });
 const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 // De cerca (zoom ≥ 15) los buses nunca se agrupan: van en una capa normal y se mueven fotograma a fotograma sin que la
@@ -171,7 +174,7 @@ const { pintar, pintarLista, actualizarEdades } = buses;
 
 /* ------------------------------------------------------------------ ubicación y paradas cercanas */
 // La pestaña Cerca vive en cerca.js (Cerca: lista, marcas numeradas y salidas por parada)
-const cerca = crearCerca({ estado, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
+const cerca = crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
   etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS });
 const { pedirUbicacion, avisoCerca, marcarYo, cargarCercanas } = cerca;
 
@@ -200,7 +203,7 @@ mapa.on('resize', limitarAlFondo);
 mapa.on('click', () => cerrarMenuOperadores());
 const trazados = crearTrazados({ estado, L, mapa, params, visible, rutaVisible, avisoBreve, fuera: { pintarParadas, cargarTodasLasParadas } });
 const bienvenida = crearBienvenida({ estado, L, mapa, zona: GIPUZKOA, verGrupo, ajustarVista: trazados.ajustarVista, cambiarOperadores });
-const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, avisoCerca, cargarLineas } });
+const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, avisoCerca, cargarLineas, pintarTusParadas: () => tus.pintar() } });
 
 // Ubicación desde el arranque (se da por concedida); el navegador solo la da en https o localhost
 function seguirUbicacion() {

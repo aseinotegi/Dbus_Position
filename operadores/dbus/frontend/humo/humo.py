@@ -196,6 +196,61 @@ def comprobar_recoger_hoja(pag):
     return fallos
 
 
+def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
+    """P3 (#138): «Tus paradas» arriba en Cerca (también sin ubicación): como mucho 2 salidas, «Sin salidas próximas», la que también
+    está cerca lleva su número y la lista de Cerca la omite sin renumerar, y la estrella las guarda y las quita sin recargar."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    n_tus = lambda: pag.evaluate("document.querySelectorAll('#cerca-tus .tus-parada').length")
+    oculta = lambda i: pag.evaluate(f"document.querySelector('#cerca-lista .cerca-tarjeta[data-i=\"{i}\"]').hidden")
+    fallos = []
+    try:
+        pag.wait_for_selector('#cerca-tus .tus-parada #tus-salidas-0 .num', timeout=5000)
+        pag.wait_for_selector('#cerca-tus #tus-salidas-1 .sin-pasos', timeout=5000)
+    except PlaywrightTimeout:
+        return ['Tus paradas: las guardadas no salen arriba en Cerca con sus salidas']
+    if pag.evaluate("document.querySelector('#cerca-tus').nextElementSibling.id") != 'cerca-nota':
+        fallos.append('Tus paradas: no va arriba, antes de la nota de Cerca')
+    if 'Amara' not in pag.inner_text('#cerca-tus .tus-parada[data-id="euskotren:1"]'):
+        fallos.append('Tus paradas: falta la parada guardada')
+    fila = pag.evaluate("(() => { const f = document.querySelector('#cerca-tus li.salida'); return f && [f.dataset.linea, f.dataset.parada]; })()")
+    if fila != ['E1', 'euskotren:1']:
+        fallos.append(f'Tus paradas: la fila no lleva los datos de su viaje ({fila})')
+    if pag.evaluate("document.querySelector('#cerca-tus li.sin-pasos')?.textContent") in (None, '', 'Cargando…'):
+        fallos.append('Tus paradas: una guardada sin salidas no lo dice')
+    if pag.evaluate("document.querySelectorAll('#cerca-tus .tus-parada li.salida').length") > 2:
+        fallos.append('Tus paradas: más de 2 salidas por parada')
+    if pag.evaluate("[...document.querySelectorAll('#cerca-tus .estrella-parada')].some((b) => b.offsetWidth < 44 || b.offsetHeight < 44 || b.closest('li'))"):
+        fallos.append('Tus paradas: la estrella es menor de 44 px o está dentro de una fila de salida')
+    if pag.evaluate("document.querySelector('#cerca-tus .estrella-parada').getAttribute('aria-pressed')") != 'true':
+        fallos.append('Tus paradas: la estrella no dice que está guardada')
+    if con_ubicacion:
+        if not pag.evaluate("document.querySelector('#cerca-tus [data-id=\"euskotren:1\"] .cerca-num')?.textContent === '1'"):
+            fallos.append('Tus paradas: la guardada que también está cerca no lleva el número de su marca')
+        if not oculta(0):
+            fallos.append('Cerca: la parada guardada no se omite de la lista')
+        if oculta(1):
+            fallos.append('Cerca: se omitió una parada que no estaba guardada')
+        if not pag.evaluate("document.querySelector('#cerca-nota').classList.contains('etiqueta')"):
+            fallos.append('Cerca: la cabecera «cerca de ti · a menos de 1 km» no es una etiqueta')
+        pag.click('#cerca-lista .cerca-tarjeta[data-i="1"] .estrella-parada')
+        if n_tus() != 3 or not oculta(1):
+            fallos.append('Tus paradas: la estrella de una tarjeta de Cerca no la guarda arriba')
+    elif pag.inner_text('#cerca-nota').strip():
+        fallos.append('Cerca: sin ubicación sobra el párrafo bajo tus paradas')
+    if captura:
+        pag.evaluate("document.querySelector('#cerca-tus').scrollIntoView({ block: 'start' })")
+        pag.screenshot(path=captura)
+    if con_ubicacion:
+        pag.click('#cerca-tus .tus-parada[data-id="dbus:135"] .estrella-parada')
+        if n_tus() != 2 or oculta(1):
+            fallos.append('Tus paradas: al quitar la estrella, la fila no desaparece o la tarjeta no vuelve a Cerca')
+    pag.click('#cerca-tus .estrella-parada')
+    pag.click('#cerca-tus .estrella-parada')
+    if n_tus() != 0 or not pag.is_hidden('#cerca-tus'):
+        fallos.append('Tus paradas: sin ninguna guardada la sección sigue pintada')
+    return fallos
+
+
 def comprobar_lineas(pag, con_ubicacion):
     """Líneas: la lista por transportes, la ficha de una línea (tus paradas, paradas y horarios con sus días), la
     estrella que la guarda como favorita (aparece en «Tus líneas») y la vuelta a la lista."""
@@ -274,6 +329,8 @@ def main(argv=None) -> int:
         elif ruta == '/api/plan/linea' and 'linea=B1' in route.request.url:   # hoy no circula: la ficha del próximo día
             ficha = {**salidas[ruta], 'linea': 'B1', 'nombre': '', 'fecha': '2099-01-03', 'servicio_hoy': False}
             route.fulfill(status=200, content_type='application/json', body=json.dumps(ficha))
+        elif ruta == '/api/plan/parada' and 'id=renfe%3A1' in route.request.url:     # una parada sin salidas
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({**salidas[ruta], 'nombre': 'Donostia-Atotxa', 'lineas': []}))
         elif ruta in salidas:
             route.fulfill(status=200, content_type='application/json', body=json.dumps(salidas[ruta]))
         else:
@@ -303,6 +360,10 @@ def main(argv=None) -> int:
         # Fuera del servidor local y del CDN no sale nada (teselas, fuentes...)
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{a.lengua}')")
+        # Una parada ya guardada (Amara, a ~110 m): Tus paradas sale en Cerca aunque no haya ubicación
+        pag.add_init_script("if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify("
+                            f"[{{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}, "
+                            f"{{id: 'renfe:1', nombre: 'Donostia-Atotxa', grupo: 'renfe', tipo: 'tren', lat: {ORIGEN[0] + 0.004}, lon: {ORIGEN[1]}}}]))")
         pag.goto(f'{base}/index.html', wait_until='load')
         pag.wait_for_load_state('networkidle')
         # Hojas de estilo del CDN: una con 0 reglas (tipo MIME mal servido) deja el mapa roto sin otro síntoma
@@ -341,16 +402,20 @@ def main(argv=None) -> int:
             if vista == 'cerca' and a.con_ubicacion:
                 # Cerca: 3 tarjetas (los dos andenes de Amara, una sola), numeradas 1..3 como sus marcas y por distancia
                 try:
-                    pag.wait_for_selector('#cerca-salidas-2 .num', timeout=5000)
-                    numeros = pag.evaluate("[...document.querySelectorAll('.cerca-num')].map((e) => e.textContent).join()")
+                    pag.wait_for_selector('#cerca-salidas-1 .num', timeout=5000)
+                    numeros = pag.evaluate("[...document.querySelectorAll('#cerca-lista .cerca-num')].map((e) => e.textContent).join()")
                     marcas = pag.evaluate("[...document.querySelectorAll('.cerca-marca')].map((e) => e.textContent).join()")
                     if numeros != '1,2,3' or marcas != numeros:
                         fallos.append(f'Cerca: numeración de la lista ({numeros}) y del mapa ({marcas})')
-                    if 'Amara' not in pag.inner_text('.cerca-tarjeta[data-i="0"]'):
+                    if 'Amara' not in pag.evaluate("document.querySelector('.cerca-tarjeta[data-i=\"0\"]').textContent"):
                         fallos.append('Cerca: la estación más cercana no va la primera')
                 except PlaywrightTimeout:
                     fallos.append('Cerca: no salen las tres paradas con sus salidas')
                 fallos += comprobar_recoger_hoja(pag)
+            if vista == 'cerca':
+                if a.capturas:
+                    Path(a.capturas).mkdir(parents=True, exist_ok=True)
+                fallos += comprobar_tus_paradas(pag, a.con_ubicacion, f'{a.capturas}/{a.lengua}-tus-paradas.png' if a.capturas else None)
             if vista == 'lineas':
                 fallos += comprobar_lineas(pag, a.con_ubicacion)
             if a.lengua != 'es':
