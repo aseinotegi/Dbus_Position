@@ -259,6 +259,7 @@ class TestPagina(unittest.TestCase):
 
     def test_informacion_en_dos_idiomas_e_i18n_antes_que_app(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<script type="module" src="app.js"></script>', html)
         self.assertLess(html.index('<script src="i18n.js"></script>'), html.index('<script type="module" src="app.js"></script>'))
         info = html.split('id="vista-info"')[1].split('</section>')[0]
         for texto in ('No es una app oficial', 'Privacidad', 'Ez da aplikazio ofiziala', 'Pribatutasuna',
@@ -580,16 +581,20 @@ console.log(JSON.stringify(r));
 class TestUtilJs(unittest.TestCase):
     """R1 (#117): las funciones puras de app.js viven en util.js y se prueban sin navegador."""
 
-    @classmethod
-    def setUpClass(cls):
-        node = shutil.which('node')
-        assert node, 'hace falta Node para ejecutar util.js (la CI de GitHub lo trae)'
-        with tempfile.TemporaryDirectory() as d:
-            guion = Path(d) / 'util.mjs'
-            guion.write_text(HARNES_UTIL, encoding='utf-8')
-            r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
-        assert r.returncode == 0, r.stderr[-2000:]
-        cls.s = json.loads(r.stdout.strip().splitlines()[-1])
+    _salida = None
+
+    @property
+    def s(self):
+        if TestUtilJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar util.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'util.mjs'
+                guion.write_text(HARNES_UTIL, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestUtilJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestUtilJs._salida
 
     def test_esc_escapa_html_y_tolera_nulos(self):
         self.assertEqual(self.s['esc'], '&lt;a href=&quot;x&quot; t=&#39;y&#39;&gt;&amp;&lt;/a&gt;')
