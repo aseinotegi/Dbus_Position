@@ -19,6 +19,7 @@ import heapq
 import itertools
 import json
 import math
+import re
 import threading
 import time
 import traceback
@@ -1304,7 +1305,8 @@ def version_publicada(changelog=CHANGELOG):
     return m.group(1) if m else 'desarrollo'
 
 
-MODULOS = ('app.js', 'planifica.js')          # módulos ES que importan './util.js'
+_IMPORT_JS = re.compile(r"""\b(from|import)(\s*)(['"])\./([A-Za-z0-9_-]+\.js)\3""")
+_CACHE_MODULOS = {}
 
 
 def _huella(datos):
@@ -1312,15 +1314,47 @@ def _huella(datos):
     return hashlib.sha256(datos).hexdigest()[:12]
 
 
+def _modulos_web(web):
+    """Nombres de los .js del directorio del frontend: la lista blanca de lo que se reescribe y se sirve."""
+    return sorted(f.name for f in web.glob('*.js') if f.is_file() and _IMPORT_JS.fullmatch(f"from './{f.name}'"))
+
+
+def _reescribir(web, nombre, permitidos, en_curso, memo):
+    """(contenido reescrito, huella). Cada import './X.js' pasa a './X.js?v=<huella de X ya reescrito>', recursivo.
+    Un ciclo se corta dejando sin versión el import que cierra el ciclo."""
+    if nombre in memo:
+        return memo[nombre]
+    en_curso.add(nombre)
+
+    def cambia(m):
+        otro = m.group(4)
+        if otro not in permitidos or otro in en_curso:
+            return m.group(0)
+        v = _reescribir(web, otro, permitidos, en_curso, memo)[1]
+        return f"{m.group(1)}{m.group(2)}{m.group(3)}./{otro}?v={v}{m.group(3)}"
+
+    texto = (web / nombre).read_bytes().decode('utf-8')
+    datos = _IMPORT_JS.sub(cambia, texto).encode('utf-8')
+    en_curso.discard(nombre)
+    memo[nombre] = (datos, _huella(datos))
+    return memo[nombre]
+
+
 def modulo_con_versiones(web, nombre):
-    """Contenido de un módulo JS con sus ``import … from './util.js'`` apuntando a ``./util.js?v=<huella>``: sin esto,
-    un util.js viejo en la caché de Cloudflare se mezclaría con un app.js nuevo."""
-    datos = (web / nombre).read_bytes()
-    if nombre in MODULOS and (web / 'util.js').is_file():
-        v = _huella((web / 'util.js').read_bytes())
-        for q in ("'", '"'):
-            datos = datos.replace(f'{q}./util.js{q}'.encode(), f'{q}./util.js?v={v}{q}'.encode())
-    return datos
+    """Contenido de un módulo JS con sus import/export estáticos relativos ('./X.js') apuntando a './X.js?v=<huella>'
+    (recursiva): sin esto, un módulo viejo en la caché de Cloudflare se mezclaría con otro nuevo. Los .js que no son
+    módulos con nombre de la lista blanca se sirven tal cual. Caché en memoria, invalidada si cambia algún .js."""
+    permitidos = _modulos_web(web)
+    if nombre not in permitidos:
+        return (web / nombre).read_bytes()
+    firma = tuple((n, (web / n).stat().st_mtime_ns, (web / n).stat().st_size) for n in permitidos)
+    clave = str(web)
+    previo = _CACHE_MODULOS.get(clave)
+    if not previo or previo[0] != firma:
+        previo = _CACHE_MODULOS[clave] = (firma, {})
+    if nombre not in previo[1]:
+        previo[1][nombre] = _reescribir(web, nombre, set(permitidos), set(), {})[0]
+    return previo[1][nombre]
 
 
 def pagina_con_versiones(web, version=None):
@@ -1329,8 +1363,8 @@ def pagina_con_versiones(web, version=None):
     salía enorme). Con la huella del contenido servido (incluida la de util.js en los módulos), cada versión tiene su
     dirección y la caché no puede servir la antigua."""
     html = (web / 'index.html').read_text(encoding='utf-8')
-    for nombre in VERSIONADOS:
-        if not (web / nombre).is_file():            # p. ej. util.js hasta que llegue el frontend que lo usa
+    for nombre in dict.fromkeys(VERSIONADOS + tuple(_modulos_web(web))):
+        if not (web / nombre).is_file():
             continue
         huella = _huella(modulo_con_versiones(web, nombre))
         html = html.replace(f'"{nombre}"', f'"{nombre}?v={huella}"')
@@ -1455,7 +1489,7 @@ def crear_manejador(motor, limites=None):
         def _atender_head(self):
             if urlparse(self.path).path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo(solo_cabeceras=True)
-            if urlparse(self.path).path in ('/app.js', '/planifica.js'):
+            if self._es_modulo(urlparse(self.path).path):
                 return self._modulo(urlparse(self.path).path[1:])
             return super().do_HEAD()
 
@@ -1468,6 +1502,9 @@ def crear_manejador(motor, limites=None):
             self.send_header('Content-Length', str(len(pagina)))
             self.end_headers()
             self.wfile.write(pagina)
+
+        def _es_modulo(self, ruta):
+            return ruta.startswith('/') and ruta[1:] in _modulos_web(web)
 
         def _modulo(self, nombre):
             try:
@@ -1485,7 +1522,7 @@ def crear_manejador(motor, limites=None):
             url = urlparse(self.path)
             if url.path in ('/', '/index.html'):
                 return self._pagina()
-            if url.path in ('/app.js', '/planifica.js'):
+            if self._es_modulo(url.path):
                 return self._modulo(url.path[1:])
             if url.path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo()
