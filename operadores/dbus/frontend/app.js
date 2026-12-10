@@ -959,7 +959,8 @@ function seleccionarCercanas(todas, radio, max, min) {
   const enRadio = todas.filter((p) => p.distancia_m <= radio);
   const primeras = Object.values(enRadio.reduce((a, p) => { a[p.grupo] ||= p; return a; }, {})).slice(0, max);
   const resto = enRadio.filter((p) => !primeras.includes(p)).slice(0, max - primeras.length);
-  const dentro = [...primeras, ...resto].sort((x, y) => x.distancia_m - y.distancia_m);
+  const elegidas = new Set([...primeras, ...resto]);
+  const dentro = enRadio.filter((p) => elegidas.has(p));   // ya por distancia; en empate, el orden de entrada
   return dentro.length >= min ? { lista: dentro, dentro: true } : { lista: todas.slice(0, min), dentro: false };
 }
 async function cargarCercanas(encuadrar) {
