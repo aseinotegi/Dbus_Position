@@ -158,6 +158,7 @@ class TestAPI(unittest.TestCase):
         self.servicio.tramo.return_value = None
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=p).status_code, 404)      # ya pasó
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, lat=43.3)).status_code, 422)
+        self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, lon=-1.9)).status_code, 422)
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=dict(p, desde='v0')).status_code, 422)
 
 

@@ -495,13 +495,15 @@ class Servicio:
     def tramo(self, viaje, parada, lat=None, lon=None, ahora=None, desde=None):
         """Recorrido del vehículo del ``viaje`` hasta ``parada`` por su trazado (hora prevista donde hay tiempo real)."""
         red, _plan, _info = self.con_previsiones(date.today())
-        if getattr(self, '_cache_tramos', (None, None))[0] != id(red):
-            self._cache_tramos = (id(red), tramos_mod.Indice(red))
         ahora = ahora or datetime.now(previsto.LOCAL)
+        red = self._con_madrugada(red, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)[0]   # búhos «@manana»
+        c = getattr(self, '_cache_tramos', None)         # una sola lectura: hay hilos
+        if c is None or c[0] is not red:
+            c = self._cache_tramos = (red, tramos_mod.Indice(red))
         ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
         if lat is None or lon is None:                 # sin posición del vehículo: el trazado según horario
-            return tramos_mod.programado(red, self._cache_tramos[1], viaje, parada, ahora_s)
-        return tramos_mod.tramo(red, self._cache_tramos[1], viaje, parada, lat, lon,
+            return tramos_mod.programado(red, c[1], viaje, parada, ahora_s)
+        return tramos_mod.tramo(red, c[1], viaje, parada, lat, lon,
                                 ahora.hour * 3600 + ahora.minute * 60 + ahora.second, desde=desde)
 
     def favoritas(self, pedidas, lat=None, lon=None, ahora=None):
