@@ -137,7 +137,8 @@ class TestPagina(unittest.TestCase):
         self.assertNotIn('SVG_BUS', js)
         # Usuario (9/12/2026): con el mapa alejado los autobuses salían enormes (54 px fijos ≈ 94 m a zoom 16). El
         # largo crece con el zoom y el autobús no es tan largo como un tren
-        tabla = re.search(r'const LARGO_VEHICULO = \{ bus: (\[.*?\]\]), tren: (\[.*?\]\]) \};', js)
+        util = (FRONTAL / 'util.js').read_text(encoding='utf-8')
+        tabla = re.search(r'const LARGO_VEHICULO = \{ bus: (\[.*?\]\]), tren: (\[.*?\]\]) \};', util)
         bus, tren = (json.loads(tabla.group(i)) for i in (1, 2))
         for serie in (bus, tren):
             self.assertEqual([z for z, _ in serie], sorted(z for z, _ in serie))
@@ -258,7 +259,7 @@ class TestPagina(unittest.TestCase):
 
     def test_informacion_en_dos_idiomas_e_i18n_antes_que_app(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        self.assertLess(html.index('<script src="i18n.js"></script>'), html.index('<script src="app.js"></script>'))
+        self.assertLess(html.index('<script src="i18n.js"></script>'), html.index('<script type="module" src="app.js"></script>'))
         info = html.split('id="vista-info"')[1].split('</section>')[0]
         for texto in ('No es una app oficial', 'Privacidad', 'Ez da aplikazio ofiziala', 'Pribatutasuna',
                       'Aviso legal y contacto', 'Lege-oharra eta harremana', 'mailto:',
@@ -469,7 +470,13 @@ vm.createContext(ctx);
 const pausa = () => new Promise((r) => setImmediate(r));
 const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
 (async () => {
-  for (const f of ['i18n.js', 'app.js']) vm.runInContext(fs.readFileSync(`${dir}/${f}`, 'utf8'), ctx, { filename: f });
+  // app.js es un módulo ES: se ejecuta como guion con sus importaciones de util.js ya en el ámbito
+  const util = await import(`${dir}/util.js`);
+  Object.assign(ctx, util);
+  for (const f of ['i18n.js', 'app.js']) {
+    const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/m, '');
+    vm.runInContext(cod, ctx, { filename: f });
+  }
   await esperar();
   const arranque = { llamadas: [...llamadas], avisos: [...avisos], intervalos: temporizadores.filter((t) => t.intervalo).map((t) => t.ms) };
   const activasAntes = activas.size, encuadresAntes = encuadres;
@@ -548,6 +555,85 @@ class TestCargaResistente(unittest.TestCase):
             for k, a in enumerate(inicios):
                 b = inicios[k + 1] if k + 1 < len(inicios) else len(js)
                 self.assertRegex(js[a:min(b, a + 600)], r'\.ok\b', f'{nombre}:{js[:a].count(chr(10)) + 1}: fetch sin mirar r.ok')
+
+
+# util.js son funciones puras: se importan desde Node tal cual (sin DOM ni Leaflet) y se comprueba lo que devuelven.
+HARNES_UTIL = r"""
+const u = await import(process.argv[2] + '/util.js');
+const r = { esc: u.esc(`<a href="x" t='y'>&</a>`), escNulo: [u.esc(null), u.esc(undefined), u.esc(0)],
+  color: [u.color('8'), u.color('E5') === u.color('E5'), u.PALETA.includes(u.color('E5')), u.PALETA.includes(u.color(12))],
+  metros: [u.metros(null), u.metros(0), u.metros(94), u.metros(1000), u.metros(1500), u.metros(12345)],
+  mmss: [u.mmss(0), u.mmss(75), u.mmss(-75), u.mmss(3599.6)],
+  sinTildes: [u.sinTildes('  Añorga-Txiki ÁÉÍ '), u.sinTildes(null)],
+  largo: [u.largoVehiculo('bus', 10), u.largoVehiculo('bus', 16), u.largoVehiculo('bus', 22), u.largoVehiculo('tren', 17.5)],
+  distM: [u.distM([43, -2], [43, -2]), Math.round(u.distM([43, -2], [43.001, -2]))],
+  rumboTren: [u.rumboTren({}), u.rumboTren({ hacia_siguiente: [[43, -2]] }), u.rumboTren({ hacia_siguiente: [[43, -2], [43.00001, -2]] }),
+    Math.round(u.rumboTren({ hacia_siguiente: [[43, -2], [43, -1.99]] })), Math.round(u.rumboTren({ hacia_siguiente: [[43, -2], [42.99, -2]] }))] };
+const rec = { puntos: [[43, -2], [43, -1.99], [43.01, -1.99]], acum: [0, 1000, 2000] };
+r.puntoEn = [u.puntoEn(rec, -5), u.puntoEn(rec, 500), u.puntoEn(rec, 1500), u.puntoEn(rec, 9999)];
+r.rumboEn = [Math.round(u.rumboEn(rec, 500)), Math.round(u.rumboEn(rec, 1500))];
+r.tramo = u.tramoEntre(rec, 500, 1500);
+console.log(JSON.stringify(r));
+"""
+
+
+class TestUtilJs(unittest.TestCase):
+    """R1 (#117): las funciones puras de app.js viven en util.js y se prueban sin navegador."""
+
+    @classmethod
+    def setUpClass(cls):
+        node = shutil.which('node')
+        assert node, 'hace falta Node para ejecutar util.js (la CI de GitHub lo trae)'
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'util.mjs'
+            guion.write_text(HARNES_UTIL, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        assert r.returncode == 0, r.stderr[-2000:]
+        cls.s = json.loads(r.stdout.strip().splitlines()[-1])
+
+    def test_esc_escapa_html_y_tolera_nulos(self):
+        self.assertEqual(self.s['esc'], '&lt;a href=&quot;x&quot; t=&#39;y&#39;&gt;&amp;&lt;/a&gt;')
+        self.assertEqual(self.s['escNulo'], ['', '', '0'])
+
+    def test_color_de_linea_es_estable_y_de_la_paleta(self):
+        c8, estable, en_paleta, numero = self.s['color']
+        self.assertEqual(c8, '#d9480f')
+        self.assertTrue(estable and en_paleta and numero)
+
+    def test_metros_redondea_a_decenas_y_pasa_a_km_con_coma(self):
+        self.assertEqual(self.s['metros'], ['', '0 m', '90 m', '1,0 km', '1,5 km', '12,3 km'])
+
+    def test_mmss(self):
+        self.assertEqual(self.s['mmss'], ['0:00', '1:15', '1:15', '60:00'])
+
+    def test_sin_tildes_y_mayusculas(self):
+        self.assertEqual(self.s['sinTildes'], ['anorga-txiki aei', ''])
+
+    def test_largo_del_vehiculo_crece_con_el_zoom(self):
+        self.assertEqual(self.s['largo'], [18, 26, 40, 54])
+
+    def test_distancia_en_metros(self):
+        self.assertEqual(self.s['distM'][0], 0)
+        self.assertAlmostEqual(self.s['distM'][1], 111, delta=1)
+
+    def test_rumbo_del_tren_solo_si_hay_camino(self):
+        sin, un_punto, ruido, este, sur = self.s['rumboTren']
+        self.assertIsNone(sin)
+        self.assertIsNone(un_punto)
+        self.assertIsNone(ruido, 'puntos a menos de ~20 m: no se sabe hacia dónde mira')
+        self.assertEqual((este, sur), (90, 180))
+
+    def test_punto_en_el_recorrido_se_queda_dentro_y_interpola(self):
+        antes, medio, tramo2, despues = self.s['puntoEn']
+        self.assertEqual(antes, [43, -2])
+        self.assertAlmostEqual(medio[1], -1.995)
+        self.assertEqual(despues, [43.01, -1.99])
+        self.assertAlmostEqual(tramo2[0], 43.005)
+
+    def test_rumbo_y_tramo_en_el_recorrido(self):
+        self.assertEqual(self.s['rumboEn'][1], 0)
+        self.assertEqual(len(self.s['tramo']), 3, 'extremos y el vértice intermedio')
+        self.assertEqual(self.s['tramo'][1], [43, -1.99])
 
 
 if __name__ == '__main__':
