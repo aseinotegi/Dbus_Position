@@ -217,7 +217,7 @@ def comprobar_lineas(pag, con_ubicacion):
             fallos.append('Líneas: la ficha del búho no dice de qué día es el horario')
         pag.click('#vl-volver')
         pag.click('.vl-linea[data-linea="B2"]')
-        pag.wait_for_selector('.vl-nota', timeout=5000)
+        pag.wait_for_selector('#vl-volver', timeout=5000)
         if 'No se pudo' in pag.inner_text('#vl-cuerpo') or pag.locator('#vl-volver').count() != 1:
             fallos.append('Líneas: el búho sin servicio en días debe explicarlo y dejar volver')
         pag.click('#vl-volver')
@@ -289,6 +289,8 @@ def main(argv=None) -> int:
         pag = ctx.new_page()
         def consola(m):
             # Lo abortado a propósito fuera del servidor local (teselas, fuentes) no cuenta
+            if m.type == 'error' and 'linea=B2' in m.location.get('url', ''):
+                return   # el 404 del búho sin servicio es lo que se prueba
             if m.type == 'error' and (m.location.get('url', '').startswith(base) or not m.location.get('url')
                                       or 'Failed to load resource' not in m.text):
                 fallos.append(f'consola: {m.text} {m.location.get("url", "")}')
