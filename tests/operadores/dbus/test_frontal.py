@@ -552,3 +552,59 @@ class TestCargaResistente(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+HARNES_CERCA = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[2] + '/app.js', 'utf8');
+const i = src.indexOf('function seleccionarCercanas(');
+if (i < 0) { console.log(JSON.stringify({ error: 'no existe seleccionarCercanas' })); process.exit(0); }
+const f = src.slice(i, src.indexOf('\n}\n', i) + 3);
+const ctx = {}; vm.createContext(ctx); vm.runInContext(f, ctx);
+const todas = JSON.parse(process.argv[3]);
+console.log(JSON.stringify(ctx.seleccionarCercanas(todas, 1000, 8, 3)));
+"""
+
+
+class TestCercaOrden(unittest.TestCase):
+    """Issue #115 (C1): en Cerca las paradas van siempre por distancia."""
+
+    def seleccionar(self, paradas):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar app.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'harnes.js'
+            guion.write_text(HARNES_CERCA, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL), json.dumps(paradas)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        salida = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertNotIn('error', salida, salida.get('error'))
+        return salida
+
+    @staticmethod
+    def p(n, grupo, d):
+        return {'nombre': n, 'grupo': grupo, 'distancia_m': d}
+
+    def test_la_estacion_lejana_no_se_cuela_delante_de_un_bus_cercano(self):
+        s = self.seleccionar([self.p('b1', 'dbus', 100), self.p('b2', 'dbus', 200), self.p('b3', 'dbus', 300), self.p('tren', 'topo', 900)])
+        self.assertEqual([x['nombre'] for x in s['lista']], ['b1', 'b2', 'b3', 'tren'])
+        self.assertTrue(s['dentro'])
+
+    def test_la_mas_cercana_de_cada_operador_entra_aunque_haya_mas_de_ocho_buses_antes(self):
+        buses = [self.p(f'b{i}', 'dbus', 100 + i * 10) for i in range(10)]
+        s = self.seleccionar(buses + [self.p('tren', 'topo', 900)])
+        nombres = [x['nombre'] for x in s['lista']]
+        self.assertEqual(len(nombres), 8)
+        self.assertIn('tren', nombres)
+        self.assertEqual(nombres[-1], 'tren')
+        d = [x['distancia_m'] for x in s['lista']]
+        self.assertEqual(d, sorted(d))
+
+    def test_pocas_en_el_radio_devuelve_las_mas_cercanas_por_distancia(self):
+        s = self.seleccionar([self.p('a', 'dbus', 1200), self.p('b', 'dbus', 1500), self.p('c', 'dbus', 1800), self.p('d', 'dbus', 2500)])
+        self.assertEqual([x['nombre'] for x in s['lista']], ['a', 'b', 'c'])
+        self.assertFalse(s['dentro'])
+
+    def test_sin_servicio_no_se_mueve_en_el_codigo(self):
+        src = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertNotRegex(src, r"tj\.parentElement\.append|parentElement\.append\(tj\)")
