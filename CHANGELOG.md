@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.11] · 10/12/2026 · La app empieza a ordenarse por dentro
+- Primer paso para partir el código de la app en piezas más pequeñas: las utilidades comunes pasan a su propio
+  fichero. No cambia nada de lo que ves; la app sigue funcionando desde iOS 14.
+- Tras cada actualización el navegador descarga siempre las piezas de la misma versión, aunque Cloudflare guarde
+  copias antiguas: así no puede quedarse con una mezcla de código viejo y nuevo.
+
 ## [0.67.10] · 10/12/2026 · Cerca, en orden de distancia
 - En «Cerca» las paradas salen siempre de la más cercana a la más lejana, contando solo los operadores que tienes
   activos. Antes iba primero la más cercana de cada operador (una estación a 900 m delante de un bus a 100 m) y las

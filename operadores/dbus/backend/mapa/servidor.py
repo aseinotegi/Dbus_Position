@@ -1288,7 +1288,7 @@ def catalogo_lineas(gtfs, lineas_gps):
 
 ANALITICA_DIAS = 400                          # días de evolución que sirve el panel de métricas
 RUTAS_CARAS = ('/api/plan/planificar',)      # las que pueden costar segundos: límite propio
-VERSIONADOS = ('estilo.css', 'i18n.js', 'app.js', 'manifest.webmanifest')
+VERSIONADOS = ('estilo.css', 'i18n.js', 'util.js', 'app.js', 'planifica.js', 'manifest.webmanifest')
 
 
 CHANGELOG = Path(__file__).resolve().parents[4] / 'CHANGELOG.md'
@@ -1304,14 +1304,35 @@ def version_publicada(changelog=CHANGELOG):
     return m.group(1) if m else 'desarrollo'
 
 
+MODULOS = ('app.js', 'planifica.js')          # módulos ES que importan './util.js'
+
+
+def _huella(datos):
+    import hashlib
+    return hashlib.sha256(datos).hexdigest()[:12]
+
+
+def modulo_con_versiones(web, nombre):
+    """Contenido de un módulo JS con sus ``import … from './util.js'`` apuntando a ``./util.js?v=<huella>``: sin esto,
+    un util.js viejo en la caché de Cloudflare se mezclaría con un app.js nuevo."""
+    datos = (web / nombre).read_bytes()
+    if nombre in MODULOS and (web / 'util.js').is_file():
+        v = _huella((web / 'util.js').read_bytes())
+        for q in ("'", '"'):
+            datos = datos.replace(f'{q}./util.js{q}'.encode(), f'{q}./util.js?v={v}{q}'.encode())
+    return datos
+
+
 def pagina_con_versiones(web, version=None):
     """index.html con ``estilo.css?v=<huella>`` (y app.js, manifiesto). Cloudflare guarda CSS y JS 4 h en el
     navegador aunque digamos ``no-cache``: tras un despliegue se mezclaba la página nueva con el estilo viejo (el logo
-    salía enorme). Con la huella del contenido, cada versión tiene su dirección y la caché no puede servir la antigua."""
-    import hashlib
+    salía enorme). Con la huella del contenido servido (incluida la de util.js en los módulos), cada versión tiene su
+    dirección y la caché no puede servir la antigua."""
     html = (web / 'index.html').read_text(encoding='utf-8')
     for nombre in VERSIONADOS:
-        huella = hashlib.sha256((web / nombre).read_bytes()).hexdigest()[:12]
+        if not (web / nombre).is_file():            # p. ej. util.js hasta que llegue el frontend que lo usa
+            continue
+        huella = _huella(modulo_con_versiones(web, nombre))
         html = html.replace(f'"{nombre}"', f'"{nombre}?v={huella}"')
     # Usuario (9/12/2026): ver en Información qué versión hay desplegada
     html = html.replace('{{VERSION}}', version or version_publicada())
@@ -1434,6 +1455,8 @@ def crear_manejador(motor, limites=None):
         def _atender_head(self):
             if urlparse(self.path).path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo(solo_cabeceras=True)
+            if urlparse(self.path).path in ('/app.js', '/planifica.js'):
+                return self._modulo(urlparse(self.path).path[1:])
             return super().do_HEAD()
 
         def _pagina(self):
@@ -1446,10 +1469,24 @@ def crear_manejador(motor, limites=None):
             self.end_headers()
             self.wfile.write(pagina)
 
+        def _modulo(self, nombre):
+            try:
+                cuerpo = modulo_con_versiones(web, nombre)
+            except OSError:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/javascript; charset=utf-8')
+            self.send_header('Content-Length', str(len(cuerpo)))
+            self.end_headers()
+            if self.command != 'HEAD':
+                self.wfile.write(cuerpo)
+
         def _atender_get(self):
             url = urlparse(self.path)
             if url.path in ('/', '/index.html'):
                 return self._pagina()
+            if url.path in ('/app.js', '/planifica.js'):
+                return self._modulo(url.path[1:])
             if url.path == '/fondo/gipuzkoa.pmtiles':
                 return self._fondo()
             if url.path == '/analitica':          # panel de métricas: sin enlazar desde la aplicación ni indexar
