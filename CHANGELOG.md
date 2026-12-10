@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.12] · 10/12/2026 · Todo en euskera y en inglés
+- Con la app en euskera o en inglés aparecían más de veinte textos en castellano: «Ver mapa», «Acerca de los datos»,
+  el resumen de la hoja inferior, los avisos de compartir y de favoritas, los botones de zoom o el texto para lectores
+  de pantalla de «Tus líneas». Ahora salen en la lengua elegida. El euskera nuevo queda pendiente de revisión humana.
+
 ## [0.67.11] · 10/12/2026 · La app empieza a ordenarse por dentro
 - Primer paso para partir el código de la app en piezas más pequeñas: las utilidades comunes pasan a su propio
   fichero. No cambia nada de lo que ves; la app sigue funcionando desde iOS 14.
