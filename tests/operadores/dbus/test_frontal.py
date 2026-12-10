@@ -12,7 +12,7 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
-MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
@@ -301,7 +301,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -534,7 +534,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -1515,3 +1515,107 @@ class TestTusParadasJs(unittest.TestCase):
         for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas', 'a menos de {r}',
                       'No se pudo guardar la parada en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
+
+
+# #150 S2: «seguimiento» (seguimiento.js). Qué vehículo se elige y qué se dibuja, con un Leaflet de mentira que anota las capas.
+HARNES_SEGUIMIENTO = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k) => k;
+const m = await import(process.argv[2] + '/seguimiento.js');
+const coche = (c, hora) => `0001${'0002'}${c}${hora}0000`.slice(0, 20);
+const datos = { vehiculos: [{ id: 'b1', viaje_id: coche('0007', '0800'), lat: 1, lon: 2 }, { id: 'b2', viaje_id: coche('0009', '0800'), lat: 3, lon: 4 }] };
+const trenes = [{ viaje: 'T1', lat: 5, lon: 6 }];
+const el = (a) => (a ? { id: a.veh.id ?? a.veh.viaje, desde: a.desde } : null);
+const capas = [];
+const L = {
+  latLng: (a, b) => { const [la, lo] = Array.isArray(a) ? a : [a, b]; return { lat: la, lng: lo, distanceTo(o) { return Math.hypot(la - (o.lat ?? o[0]), lo - (o.lng ?? o[1])) * 111000; } }; },
+  polyline: (p, o) => { const x = { tipo: 'linea', p, o, addTo() { capas.push(x); return x; } }; return x; },
+  circleMarker: (p, o) => { const x = { tipo: 'halo', p, o, addTo() { capas.push(x); return x; } }; return x; },
+  marker: (p, o) => { const x = { tipo: o.icon.o.className, p, addTo() { capas.push(x); return x; } }; return x; },
+  divIcon: (o) => ({ o }),
+};
+const estado = { datos, trenes, tramos: {}, siguen: new Map(), marcadores: new Map() };
+const peticiones = [];
+globalThis.fetch = (u) => { peticiones.push(String(u)); return new Promise(() => {}); };
+let repintados = 0;
+const s = m.crearSeguimiento({ estado, L, capa: {}, alCambiar: () => { repintados++; } });
+const seg = { viaje: coche('0007', '0800'), parada: 'dbus:1', grupo: 'dbus', linea: '5', destino: 'Amara - Gros', color: '#336699' };
+const enc = { extend() {} };
+const tipos = () => capas.map((c) => c.tipo + (c.o?.dashArray ? ':discontinua' : ''));
+// 1) el vehículo del viaje existe pero aún no hay recorrido: se pide y no se dibuja nada
+const sinRecorrido = s.pintarSeguimiento(seg, enc);
+const tras1 = [capas.length, peticiones.length, peticiones[0]];
+// 2) con recorrido: línea blanca, línea de color, flechas, halo y destino
+estado.tramos[`${seg.viaje}|dbus:1|`] = { r: { puntos: [[1, 2], [1.01, 2], [1.01, 2.01]], aproximado: false }, lat: 1, lon: 2, t: Date.now() };
+const conRecorrido = s.pintarSeguimiento(seg, enc);
+const dibujo = tipos();
+// 3) el mismo bus para un segundo sentido: un solo halo
+const nHalos = () => capas.filter((c) => c.tipo === 'halo').length;
+s.pintarSeguimiento(seg, enc);
+// 4) recorrido aproximado: discontinuo
+capas.length = 0; estado.siguen = new Map();
+estado.tramos[`${seg.viaje}|dbus:1|`].r.aproximado = true;
+s.pintarSeguimiento(seg, enc);
+const aprox = tipos();
+console.log(JSON.stringify({
+  elegir: {
+    propio: el(m.vehiculoQueViene('dbus', coche('0007', '0800'), datos, trenes)),
+    anterior: el(m.vehiculoQueViene('dbus', coche('0007', '0900'), datos, trenes)),
+    otroCoche: el(m.vehiculoQueViene('dbus', coche('0008', '0900'), datos, trenes)),
+    yaPasado: el(m.vehiculoQueViene('dbus', coche('0007', '0700'), datos, trenes)),
+    tren: el(m.vehiculoQueViene('renfe', 'T1', datos, trenes)),
+    trenAusente: el(m.vehiculoQueViene('renfe', 'T9', datos, trenes)),
+    sinViaje: el(m.vehiculoQueViene('dbus', null, datos, trenes)),
+    sinDatos: el(m.vehiculoQueViene('dbus', coche('0007', '0800'), null, null)),
+  },
+  tras1, sinRecorrido, conRecorrido, dibujo, halos: nHalos(), aprox,
+  sinVehiculo: (() => { const n = capas.length; const r = s.pintarSeguimiento({ ...seg, viaje: coche('0042', '0800') }, enc); return [r, capas.length - n]; })(),
+}));
+"""
+
+
+class TestSeguimientoJs(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestSeguimientoJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar seguimiento.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'seg.mjs'
+                guion.write_text(HARNES_SEGUIMIENTO, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestSeguimientoJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestSeguimientoJs._salida
+
+    def test_el_vehiculo_es_el_del_viaje_o_el_coche_que_hace_el_anterior(self):
+        e = self.s['elegir']
+        self.assertEqual(e['propio'], {'id': 'b1', 'desde': None})
+        self.assertEqual(e['anterior'], {'id': 'b1', 'desde': '000100020007' + '0800' + '0000'}, 'el mismo coche, aún en su viaje anterior')
+        self.assertIsNone(e['otroCoche'], 'otro coche no vale')
+        self.assertIsNone(e['yaPasado'], 'un viaje anterior al que hace el coche no es el suyo')
+        self.assertEqual(e['tren'], {'id': 'T1', 'desde': None})
+        for k in ('trenAusente', 'sinViaje', 'sinDatos'):
+            self.assertIsNone(e[k], k)
+
+    def test_sin_recorrido_se_pide_y_no_se_dibuja_nada_nunca_una_recta(self):
+        self.assertFalse(self.s['sinRecorrido'])
+        self.assertEqual(self.s['tras1'][:2], [0, 1])
+        self.assertIn('viaje=', self.s['tras1'][2])
+        self.assertIn('lat=', self.s['tras1'][2])
+
+    def test_con_recorrido_se_dibuja_recorrido_flechas_halo_y_destino_una_sola_vez(self):
+        self.assertTrue(self.s['conRecorrido'])
+        d = self.s['dibujo']
+        self.assertEqual(d[:2], ['linea', 'linea'])
+        self.assertEqual((d.count('halo'), d.count('destino-bus')), (1, 1))
+        self.assertGreaterEqual(d.count('flecha-tramo'), 1)
+        self.assertEqual(self.s['halos'], 1, 'el mismo autobús en los dos sentidos: un solo halo')
+
+    def test_un_recorrido_aproximado_se_dibuja_discontinuo(self):
+        self.assertIn('linea:discontinua', self.s['aprox'])
+
+    def test_sin_vehiculo_en_el_mapa_no_se_inventa_uno(self):
+        self.assertEqual(self.s['sinVehiculo'], [False, 0])
