@@ -1104,3 +1104,5 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .cerca-tarjeta h3 { display: flex; align-items: center; gap: 4px; }
 .cerca-tus { margin-bottom: 6px; }
 .cerca-tus .vl-titulo { margin-top: 4px; }
+.nota.etiqueta { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 16px 2px 8px; }
+.nota:empty { display: none; }

@@ -25,19 +25,19 @@ export function conDistancia(paradas, yo, activo, distancia = distHaversine) {
 }
 export const minutosAPie = (m) => Math.max(1, Math.round(m / 80));
 
-export const htmlTarjetaCerca = (p, i) => `<div class="parada-card cerca-tarjeta" data-i="${i}">
+export const htmlTarjetaCerca = (p, i) => `<div class="parada-card cerca-tarjeta" data-i="${i}" data-id="${esc(p.id)}">
       <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
         <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${esc(t(GRUPOS[p.grupo]?.nombre || ''))} · ${metros(p.distancia_m)} · ${t('{n} min a pie', { n: minutosAPie(p.distancia_m) })}</small></span></button></h3>
       <ul class="llegadas" id="cerca-salidas-${i}"><li class="sin-pasos">${t('Cargando…')}</li></ul></div>`;
 
 // Las 4 primeras salidas de una parada (lo que falta para cada línea, como en su tarjeta)
 // Cada fila lleva los datos de su viaje (`data-*`): «seguir este bus» (#150) los lee de aquí, igual en Cerca y en Tus paradas
-export const htmlSalidasCerca = (d, etiquetaSalida, parada = '') => d.lineas.slice(0, 4).map((l) => {
+export const htmlSalidasCerca = (d, etiquetaSalida, parada = '', max = 4, vacio = t('Nada en las próximas 2 horas')) => d.lineas.slice(0, max).map((l) => {
   const x = l.pasos[0];
   return `<li class="salida" data-parada="${esc(parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}"
           style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
           <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span></li>`;
-}).join('') || `<li class="sin-pasos">${t('Nada en las próximas 2 horas')}</li>`;
+}).join('') || `<li class="sin-pasos">${vacio}</li>`;
 
 export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs }) {
   const $ = (s) => document.querySelector(s);
@@ -81,14 +81,20 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     estado.cercaTimer = setInterval(() => cargarCercanas(false), refrescoMs);
   }
 
-  const textoNota = (lista, dentro) => (!lista.length ? t('No hay paradas de los operadores activos.')
-    : dentro ? t(estado.yo.simulada ? 'Desde el punto elegido: paradas a menos de 1 km de los operadores activos.' : 'Cerca de ti: paradas a menos de 1 km de los operadores activos.')
-      : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
+  // Con paradas dentro del radio, la cabecera es una etiqueta («Cerca de ti · a menos de 1 km»); si no, la frase de siempre
+  const textoRadio = (m) => (m < 1000 ? `${m} m` : `${+(m / 1000).toFixed(1)} km`.replace('.', ','));
+  function notaCerca(lista, dentro) {
+    const nota = $('#cerca-nota');
+    nota.classList.toggle('etiqueta', !!lista.length && dentro);
+    avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
+      : dentro ? `${t(estado.yo.simulada ? 'Desde el punto elegido' : 'Cerca de ti')} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`
+        : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
+  }
 
   function pintarListaCerca(lista) {
     $('#cerca-lista').innerHTML = lista.map(htmlTarjetaCerca).join('');
     $('#cerca-lista').querySelectorAll('.cerca-cab').forEach((bt) => bt.addEventListener('click', () => paradas.abrirParadaDe(lista[bt.dataset.i])));
-    $('#cerca-lista').querySelectorAll('.cerca-tarjeta').forEach((el) => tus.ponerEstrella(el, lista[el.dataset.i]));
+    $('#cerca-lista').querySelectorAll('.cerca-tarjeta').forEach((el) => { tus.ponerEstrella(el, lista[el.dataset.i]); el.hidden = tus.esGuardada(lista[el.dataset.i]); });
   }
   // Numeradas como en la lista, para saber cuál es cuál en el mapa
   function pintarMarcasCerca(lista, yo) {
@@ -125,8 +131,9 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     const todas = conDistancia(estado.estaciones, estado.yo, verGrupo);
     const { lista, dentro } = seleccionarCercanas(todas, CERCA_RADIO_M, CERCA_MAX, CERCA_MIN);
     estado.cerca = { paradas: lista };
-    avisoCerca(textoNota(lista, dentro));
+    notaCerca(lista, dentro);
     pintarListaCerca(lista);
+    tus.pintar();             // sus paradas que también están cerca llevan número y distancia
     const lim = pintarMarcasCerca(lista, yo);
     if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17 });
     pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);

@@ -1379,6 +1379,7 @@ globalThis.idioma = 'es';
 globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
 const m = await import(process.argv[2] + '/tusparadas.js');
 const c = await import(process.argv[2] + '/cerca.js');
+const sal = await import(process.argv[2] + '/salidas.js');
 const par = (id, extra) => ({ id, nombre: 'Parada ' + id, grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98, ...extra });
 const una = m.alternarParada([], par('dbus:1'));
 const dos = m.alternarParada(una, par('dbus:2'));
@@ -1386,7 +1387,30 @@ const quitada = m.alternarParada(dos, par('dbus:1'));
 const llena = Array.from({ length: m.MAX_PARADAS }, (_, i) => par('x' + i));
 const estacion = m.paradaGuardada(par('e:1', { tipo: 'tren', ids: ['e:1', 'e:2'], municipio: 'no se guarda', distancia_m: 5 }));
 const filas = c.htmlSalidasCerca({ lineas: [{ grupo: 'dbus', linea: 'E5', destino: 'Amara "x"', pasos: [{ minutos: 3, tiempo_real: true, viaje: 'v9' }] }] }, () => '', 'dbus:135');
+// Guardar desde una favorita (paradaDe) con un DOM mínimo: la estrella, lo que se escribe en el móvil y lo que se vuelve a leer
+globalThis.setInterval = () => 0;
+globalThis.document = { querySelector: () => null, querySelectorAll: () => [], body: { dataset: {} } };
+const nuevoH3 = () => { const h3 = { html: '', boton: null, insertAdjacentHTML(_, h) { this.html = h; this.boton = { alClic: null, addEventListener(_e, f) { this.alClic = f; } }; },
+  querySelector(sel) { return sel === '.estrella-parada' ? this.boton : null; } }; return h3; };
+const probarGuardar = (p, almacen) => {
+  const avisos = [], h3 = nuevoH3();
+  const tus = m.crearTusParadas({ estado: {}, paradas: {}, avisoBreve: (x) => avisos.push(x), etiquetaSalida: () => '', refrescoMs: 1, almacen });
+  tus.ponerEstrella({ querySelector: () => h3 }, p);
+  const antes = h3.html;
+  h3.boton?.alClic({ stopPropagation() {} });
+  return { antes, avisos, lista: tus.lista().map((x) => [x.id, x.nombre]) };
+};
+const favorita = { grupo: 'dbus', modo: 'bus' }, sentido = { parada: { id: 'dbus:1', nombre: 'Boulevard', lat: 43.3, lon: -1.98, distancia_m: 20 } };
+const memoria = {}; const bien = { getItem: (k) => memoria[k] ?? null, setItem: (k, v) => { memoria[k] = v; } };
+const guardando = probarGuardar(sal.paradaDe(favorita, sentido), bien);
+const sinEspacio = probarGuardar(sal.paradaDe(favorita, sentido), { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } });
+const sinNombre = probarGuardar({ id: 'x', grupo: 'dbus', tipo: 'bus', lat: 1, lon: 1 }, bien);
+const trasRecargar = m.paradasValidas(JSON.parse(memoria[m.CLAVE_PARADAS])).map((x) => [x.id, x.nombre]);
+const tres = { lineas: [1, 2, 3].map((n) => ({ grupo: 'dbus', linea: 'L' + n, destino: 'D', pasos: [{ minutos: n }] })) };
 console.log(JSON.stringify({
+  guardar: [guardando.antes, guardando.lista, trasRecargar, sinEspacio.lista, sinEspacio.avisos.length, sinEspacio.antes.includes('aria-pressed="false"'), sinNombre.antes],
+  cercana: m.htmlTusParadas([par('dbus:1')], {}, [par('z'), par('dbus:1', { distancia_m: 120 })]),
+  salidas_tus: [(m.htmlSalidasTus(tres, () => '', 'dbus:1').match(/<li /g) || []).length, m.htmlSalidasTus({ lineas: [] }, () => '', 'dbus:1')],
   alternar: [una.map((p) => p.id), dos.map((p) => p.id), quitada.map((p) => p.id), m.alternarParada(llena, par('nueva')) === llena, m.alternarParada(llena, par('x3')).length],
   validas: [m.paradasValidas(null), m.paradasValidas('x'), m.paradasValidas([par('a'), par('a'), { id: 'b' }, par('c', { lat: 'x' }), null, par('d')]).map((p) => p.id),
     m.paradasValidas(Array.from({ length: 20 }, (_, i) => par('p' + i))).length],
@@ -1444,10 +1468,9 @@ class TestTusParadasJs(unittest.TestCase):
     def test_la_estrella_dice_su_estado_y_escapa_el_nombre(self):
         guardada, nueva = self.s['estrella']
         self.assertIn('aria-pressed="true"', guardada)
-        self.assertIn('Quitar de tus paradas: Parada dbus:1', guardada)
+        self.assertIn('aria-label="Quitar de tus paradas"', guardada)
         self.assertIn('aria-pressed="false"', nueva)
-        self.assertNotIn('<c>', nueva)
-        self.assertIn('Guardar en tus paradas', nueva)
+        self.assertIn('aria-label="Añadir a tus paradas"', nueva)
 
     def test_las_filas_de_salida_llevan_los_datos_del_viaje_para_seguirlo_despues(self):
         # #150 (seguir este bus) leerá esto de la fila: la misma en Cerca y en Tus paradas
@@ -1455,17 +1478,39 @@ class TestTusParadasJs(unittest.TestCase):
         for a in ('data-parada="dbus:135"', 'data-grupo="dbus"', 'data-linea="E5"', 'data-viaje="v9"', 'data-destino="Amara &quot;x&quot;"'):
             self.assertIn(a, f)
 
-    def test_la_estrella_esta_en_la_ficha_de_parada_en_cerca_y_hay_donde_pintar_tus_paradas(self):
-        paradas = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
-        self.assertIn('tus.ponerEstrella(cuerpo, parada)', paradas)
-        self.assertIn('tus.ponerEstrella(pop.getElement(), parada)', paradas)
-        self.assertIn('abrirParada(p.id.slice(5), latlng, p)', paradas, 'Dbus también recibe su parada para poder guardarla')
-        self.assertIn('tus.ponerEstrella(el, lista[el.dataset.i])', (FRONTAL / 'cerca.js').read_text(encoding='utf-8'))
+    def test_guardar_desde_una_favorita_conserva_el_nombre_y_se_vuelve_a_leer(self):
+        # Regresión del revisor: paradaDe no traía el nombre; la estrella decía «Guardar…: », guardaba `nombre: undefined` y al recargar se descartaba
+        antes, lista, tras_recargar, _, _, _, _ = self.s['guardar']
+        self.assertIn('aria-label="Añadir a tus paradas"', antes)
+        self.assertEqual(lista, [['dbus:1', 'Boulevard']])
+        self.assertEqual(tras_recargar, [['dbus:1', 'Boulevard']], 'tras recargar sigue ahí')
+
+    def test_si_el_movil_no_deja_guardar_no_cambia_nada_y_avisa(self):
+        _, _, _, lista, avisos, sigue_sin_guardar, _ = self.s['guardar']
+        self.assertEqual(lista, [], 'el estado en memoria no cambia si no se pudo escribir')
+        self.assertEqual(avisos, 1)
+        self.assertTrue(sigue_sin_guardar, 'la estrella sigue diciendo que no está guardada')
+
+    def test_una_parada_sin_nombre_no_ofrece_estrella(self):
+        self.assertEqual(self.s['guardar'][6], '', 'no se ofrece guardar lo que luego no se podría leer')
+
+    def test_una_guardada_que_tambien_esta_cerca_lleva_su_numero_y_distancia(self):
+        h = self.s['cercana']
+        self.assertIn('<span class="cerca-num" aria-hidden="true">2</span>', h, 'el número del mapa (la lista de Cerca no se renumera)')
+        self.assertIn('120 m', h)
+
+    def test_tus_paradas_da_como_mucho_dos_salidas_y_dice_cuando_no_hay(self):
+        dos, vacio = self.s['salidas_tus']
+        self.assertEqual(dos, 2)
+        self.assertIn('Sin salidas próximas', vacio)
+
+    def test_la_estrella_esta_donde_debe(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertLess(html.index('id="cerca-tus"'), html.index('id="cerca-nota"'), 'Tus paradas va arriba, antes de la lista de Cerca')
-        self.assertIn('fuera.pintarTusParadas();', (FRONTAL / 'hoja.js').read_text(encoding='utf-8'), 'al abrir Cerca se pintan, haya ubicación o no')
+        self.assertIn("fuera.avisoCerca('');", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'), 'sin ubicación, sin párrafo bajo tus favoritos')
 
     def test_tus_paradas_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        for clave in ('Tus paradas', 'Quitar de tus paradas: {n}', 'Guardar en tus paradas: {n}', 'Máximo {n} paradas guardadas'):
+        for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas', 'a menos de {r}',
+                      'No se pudo guardar la parada en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
