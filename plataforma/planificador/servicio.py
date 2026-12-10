@@ -35,6 +35,9 @@ def log(texto):
     print(f'{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}', flush=True)
 
 
+INCOHERENTES_SEGUIDOS = 3     # tantos refrescos seguidos con viajes incoherentes y /salud deja de decir «sano»
+
+
 class Servicio:
     def __init__(self, carpeta_gtfs=None, carpeta_red=None, dsn=None, tiempo_real=True):
         self.carpeta_gtfs = Path(carpeta_gtfs or os.environ.get('PLANIFICADOR_GTFS') or DATOS / 'operadores')
@@ -47,6 +50,7 @@ class Servicio:
         self.previsto = None             # (fecha, red prevista, Planificador, instante_utc, resumen)
         self.ultima_revision = None
         self.errores = []
+        self.incoherentes = (0, 0)             # (viajes saltados en el último refresco, refrescos seguidos con alguno)
         self.callejero = None
         self._cache_mapa = (None, None)       # (id de la red, lista de paradas para el mapa)
         self.vehiculos = (None, [])            # (instante UTC, trenes con GPS o posición estimada)
@@ -232,8 +236,12 @@ class Servicio:
             self._geometrias = (hoy, {})
         local = ahora.astimezone(previsto.LOCAL)
         ahora_s = local.hour * 3600 + local.minute * 60 + local.second
+        incoherentes = []
         trenes = (vehiculos_mod.con_gps(red_prevista, filas_gps, ahora, ahora_s)
-                  + vehiculos_mod.estimados(red_prevista, ahora_s, self._geometrias[1]))
+                  + vehiculos_mod.estimados(red_prevista, ahora_s, self._geometrias[1], incoherentes=incoherentes))
+        if incoherentes:
+            log(f'Viajes incoherentes saltados: {len(incoherentes)}; p. ej. {incoherentes[0][0]}:{str(incoherentes[0][1])[:60]}')
+        self.incoherentes = (len(incoherentes), self.incoherentes[1] + 1 if incoherentes else 0)
         try:                        # por dónde va cada tren hasta su próxima estación (si falla, el mapa sigue igual)
             vehiculos_mod.con_siguiente(red_prevista, tramos_mod.Indice(red_prevista), trenes, ahora_s)
         except Exception as e:      # noqa: BLE001
@@ -378,4 +386,6 @@ class Servicio:
                 'callejero': len(self.callejero['entradas']) if self.callejero else None,
                 'ultima_revision_utc': self.ultima_revision.isoformat(timespec='seconds') if self.ultima_revision else None,
                 'tiempo_real': ({'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]} if p else None),
+                'viajes_incoherentes': {'ultimo_refresco': self.incoherentes[0], 'refrescos_seguidos': self.incoherentes[1]},
+                'sano': self.incoherentes[1] < INCOHERENTES_SEGUIDOS,
                 'errores': self.errores}

@@ -125,5 +125,32 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(cliente.get('/api/v1/vehiculos').json(), {'instante_utc': None, 'vehiculos': []})
 
 
+class TestViajeIncoherente(unittest.TestCase):
+    def roto(self):
+        r = red()
+        v = r['patrones'][0]['viajes']
+        v.append({**v[0], 'id': 'T2'})                               # un viaje sano al lado
+        v[0]['salidas'] = [0, 360]                                   # 3 llegadas y 2 salidas
+        return r
+
+    def test_se_salta_y_el_resto_sigue(self):
+        r, descartados = self.roto(), []
+        lista = vh.estimados(r, 300, {}, incoherentes=descartados)
+        self.assertEqual(descartados, [('euskotren', 'T1')])
+        self.assertEqual([t['viaje'] for t in lista], ['T2'])
+
+    def test_sin_lista_de_descartes_tampoco_falla(self):
+        self.assertEqual(len(vh.estimados(self.roto(), 300, {})), 1)
+
+    def test_salud_no_es_sana_si_se_repite(self):
+        from plataforma.planificador.servicio import INCOHERENTES_SEGUIDOS, Servicio
+        s = Servicio(carpeta_gtfs='/nonexistent', carpeta_red='/nonexistent', tiempo_real=False)
+        self.assertTrue(s.estado()['sano'])
+        s.incoherentes = (2, INCOHERENTES_SEGUIDOS)
+        e = s.estado()
+        self.assertFalse(e['sano'])
+        self.assertEqual(e['viajes_incoherentes'], {'ultimo_refresco': 2, 'refrescos_seguidos': INCOHERENTES_SEGUIDOS})
+
+
 if __name__ == '__main__':
     unittest.main()

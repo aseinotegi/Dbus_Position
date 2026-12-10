@@ -93,14 +93,19 @@ def con_siguiente(red, indice, trenes, ahora_s):
     return trenes
 
 
-def estimados(red, ahora_s, cache, operadores=ESTIMADOS):
-    """Trenes de ``operadores`` en marcha ahora, con posición estimada por sus horas de paso (previstas si las hay)."""
+def estimados(red, ahora_s, cache, operadores=ESTIMADOS, incoherentes=None):
+    """Trenes de ``operadores`` en marcha ahora, con posición estimada por sus horas de paso (previstas si las hay).
+    Un viaje con llegadas y salidas de distinta longitud (o vacías) se salta y se anota en ``incoherentes``."""
     salida = []
     for pat in red['patrones']:
         if pat['operador'] not in operadores:
             continue
         for v in pat['viajes']:
             lleg, sal = v['llegadas'], v['salidas']
+            if len(lleg) != len(sal) or not sal:
+                if incoherentes is not None:
+                    incoherentes.append((pat['operador'], v['id']))
+                continue
             if not sal[0] <= ahora_s <= lleg[-1]:
                 continue
             geo = geometria(red, pat, cache)
