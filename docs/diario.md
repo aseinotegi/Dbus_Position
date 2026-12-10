@@ -4,6 +4,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.70.2 · Favoritos, F1: preparación (#158)
+
+**Hecho**: PR #163 (frontend), primera entrega del plan del estratega para Favoritos B (#158–#161) e idioma (L1,
+#162): tope de 12 líneas solo al añadir, con guardado protegido; al leer `plataforma.paradas` y `plataforma.favoritas`
+nunca se recorta; funciones puras de mover, quitar y restaurar; toast con acción (abajo, 8 s); `seguir` sabe a qué
+vista volver. Revisor: BLOQUEADO (quitar el recorte de lectura llevaba más de 12 líneas a `/api/plan/favoritas`, que
+responde 422, y los tiempos desaparecían; importar un enlace recortaba y reescribía lo guardado) y APROBADO tras pedir
+en tandas de 12 e importar solo hasta el hueco. «Falla antes»: 48657785028 y 48658864220. Pruebas 544 → 557. Para
+#159/#160: foco de `seguir.js` solo en la vista de vuelta; pausar el toast con foco o puntero (WCAG 2.2.1); `allSettled`
+en las tandas; avisar de las líneas importadas que no caben.
+
+**Despliegue de v0.70.1** (director, 10/12): `dbus-mapa` y `dbus-simulacion` recreados; los dos responden 0.70.1;
+etiqueta v0.70.1.
+
+**Paradas que no se abren** (director, 10/12, en Zarategi): ninguna parada responde al toque (Dbus, Lurraldebus,
+Euskotren) mientras los buses y la ubicación sí. Hipótesis: el SVG del pane `tramos` (z 590) tapa el pane `paradas`
+(z 450). Diagnóstico de frontend en curso; el arreglo irá antes que F2.
+
 ## 10/12/2026 (jueves) · v0.70.1 · Créditos del mapa siempre visibles (#147, C4)
 
 **Hecho**: PR #157 (frontend): la «i» de créditos pasa a un botón de 44 px arriba a la derecha, bajo el de ubicación,

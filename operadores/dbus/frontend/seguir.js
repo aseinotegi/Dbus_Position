@@ -13,8 +13,10 @@ export const PASADO_CIERRA_MS = 20000;     // «ya ha pasado» se cierra solo si
 export function seguimientoDeFila(ds) {
   if (!ds || !ds.viaje || !ds.parada) return null;
   return { viaje: ds.viaje, parada: ds.parada, grupo: ds.grupo, linea: ds.linea, operador: ds.operador || '', destino: ds.destino, color: ds.color || '#555',
-    hora: ds.hora || '', minutos: Number(ds.minutos) || 0, pasando: ds.pasando === '1', posicion: ds.posicion === '1' };
+    hora: ds.hora || '', minutos: Number(ds.minutos) || 0, pasando: ds.pasando === '1', posicion: ds.posicion === '1', origen: ds.origen || '' };
 }
+// La vista a la que volver al cerrar (`origen`, p. ej. «favoritos»): Cerca ya vuelve con su hoja y sin origen no hay vuelta
+export const vistaDeVuelta = (origen) => (typeof origen === 'string' && origen && origen !== 'cerca' ? origen : null);
 
 // Con lo último que llegó de la parada: ¿sigue su viaje (con sus minutos y si da posición) o ya pasó (y cuál es el siguiente)?
 // `parada`: la de la que se pidió `d` (cada línea trae el andén del que sale, si hay varios); null si `d` no es de la parada que sigues
@@ -108,6 +110,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
   function cerrar({ hoja = true, vista = true } = {}) {
     if (!estado.seguido) return;
     clearTimeout(avisoTimer);
+    const vuelta = vistaDeVuelta(estado.seguido.origen);
     estado.seguido = null;
     if (empujado) { empujado = false; if (history.state?.seguir) { ignorarPop = true; history.back(); } }
     capas.forEach((c) => c.addTo(mapa));
@@ -118,6 +121,11 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
       fuera.alternarHoja(true);
       const fila = [...document.querySelectorAll('li.salida')].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);
       (fila?.querySelector('.salida-fila') || $('#hoja-asa'))?.focus?.();      // a la fila de la que venías; si ya no está, al asa de la hoja
+    }
+    else if (hoja && vista && vuelta) {
+      fuera.abrirVista(vuelta);                  // la vista desde la que seguías (Favoritos…), con el foco en la fila de la que venías
+      const fila = [...document.querySelectorAll('[data-parada][data-viaje]')].find((x) => x.dataset.parada === foco?.parada && x.dataset.viaje === foco?.viaje);
+      (fila?.querySelector('.salida-fila') || fila)?.focus?.();
     }
     antes = null; foco = null;
   }

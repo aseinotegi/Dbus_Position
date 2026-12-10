@@ -11,6 +11,13 @@ const OCULTAS_CADUCAN_MS = 12 * 3600 * 1000;
 const DETALLE_VIGENCIA_MS = 3600 * 1000;
 const JUNTAS_M = 80;                // tus dos paradas a menos de esto: una sola marca con las dos filas
 
+// Tus líneas: favoritas y la abierta desde Líneas, sin repetir. Sin tope al leer: con más de 12 guardadas se ven todas
+export function unirLineas(favoritas, vistas) {
+  const m = new Map();
+  [...favoritas, ...vistas].forEach((l) => { if (!m.has(claveFav(l))) m.set(claveFav(l), l); });
+  return [...m.values()];
+}
+
 // `fuera`: lo que esta pieza pide a las demás (se enlaza con funciones porque ellas también la usan a ella)
 export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera }) {
   const conUb = (f) => conUbicacion(f, estado.yo);
@@ -41,9 +48,7 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   }
 
   function lineasEnMapa() {                       // las tuyas (favoritas y abiertas desde Líneas), también las ocultas
-    const m = new Map();
-    [...vl.favoritas, ...estado.vistas].forEach((l) => { if (!m.has(claveFav(l))) m.set(claveFav(l), l); });
-    return [...m.values()].slice(0, 12);
+    return unirLineas(vl.favoritas, estado.vistas);
   }
   // Las que filtran el mapa. Sin ninguna a la vista (no tienes, las ocultaste o elegiste «Ver todo el mapa»), el mapa
   // vuelve a enseñarlo todo: paradas de todos los operadores y todos los vehículos.
