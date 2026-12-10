@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.9 · Búhos que cruzan la medianoche (#105, #111)
+
+**Hecho**: diagnóstico de backend (#105): los búhos B1–B10 están en el GTFS (1.024 viajes, solo sábado, domingo y
+festivos, 00:05–04:00, todos con hora < 24:00); la API trabajaba con «el día de hoy». PR #112: madrugada de mañana en
+salidas y detalle de línea, `/api/v1/lineas?dias=N` con días de servicio y `sin_viajes` en el catálogo. **Proceso**: tres
+bloqueos del revisor (prueba fuera de zona, red de mañana construida en la petición y una caché con clave `id()` que
+CPython reutiliza: 500 o salidas de otra línea, reproducido 54 de 200). **Pendiente**: frontend (grupo «Búhos»), y
+confirmar si Dbus publica tiempo real de los búhos (noche del 11 al 12/12).
+
 ## 10/12/2026 (jueves) · CI sin avisos falsos y procedimiento del equipo en la Raspberry
 
 **Problema (director)**: llegaban avisos de fallo de GitHub cada vez que se subía algo. Main estaba en verde: los

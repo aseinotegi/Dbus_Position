@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.9] · 10/12/2026 · Los búhos del viernes por la noche
+- Los búhos (líneas B nocturnas de Dbus) solo circulan las madrugadas de sábado, domingo y festivos, y sus salidas
+  de las 00:05 cuentan como del día siguiente: el viernes a las 23:30 la app no las enseñaba. Ahora las salidas de una
+  parada y el detalle de una línea incluyen las de la madrugada siguiente.
+- La lista de líneas puede pedir los próximos 7 días e indica qué días tiene servicio cada una; las rutas B sin
+  ningún viaje (B5, B7, B11–B14) quedan marcadas. La app las usará en una próxima versión.
+
 ## [0.67.8] · 10/12/2026 · El planificador no se cae con los vehículos estimados
 - Cuando la hora coincidía justo con la llegada de un tren a su última estación, el cálculo de dónde va cada vehículo
   fallaba y se perdía ese refresco entero de horas previstas (6 veces el 9/12). Ahora ese vehículo sale en su última
