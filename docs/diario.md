@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.13 · Versionado genérico de los módulos del frontend (#117)
+
+**Hecho**: PR #129 (backend): todo import/export relativo `./X.js` de los `.js` servidos se versiona con la huella
+recursiva de X (lista blanca de los `.js` del directorio; nada de `..`, subcarpetas ni URL), así que separar más
+módulos ya no necesita PR de backend. Cierra Q25 con riesgos residuales anotados por el revisor: ciclos de imports (hoy
+no hay; propuesta: prueba que los prohíba en el frontend real), `import()` dinámicos sin versionar y recorrido del
+directorio en cada petición (barato con ~10 ficheros). Desplegable: incluye #121, #123, #127 y #128.
+**Pendiente tras desplegar**: comprobar por Cloudflare que los módulos con `?v=` salen `immutable`.
+
 ## 10/12/2026 (jueves) · Reestructuración del frontend: estado.js e informacion.js (#117)
 
 **Hecho**: PR #128 (frontend): `estado.js` (21 líneas, `crearEstado` probado con Node) e `informacion.js` (20); `app.js`

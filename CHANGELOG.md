@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.13] · 10/12/2026 · Más orden por dentro, sin mezclas tras actualizar
+- El código de la app sigue partiéndose en piezas: el estado y la pestaña Información tienen ya su propio fichero.
+  No cambia nada de lo que ves.
+- Cada pieza lleva su propia marca de versión, también las que vengan después: tras una actualización el navegador
+  nunca combina una pieza nueva con otra antigua guardada en Cloudflare.
+
 ## [0.67.12] · 10/12/2026 · Todo en euskera y en inglés
 - Con la app en euskera o en inglés aparecían más de veinte textos en castellano: «Ver mapa», «Acerca de los datos»,
   el resumen de la hoja inferior, los avisos de compartir y de favoritas, los botones de zoom o el texto para lectores
