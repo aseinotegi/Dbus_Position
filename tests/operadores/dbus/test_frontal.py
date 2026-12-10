@@ -54,8 +54,9 @@ class TestPagina(unittest.TestCase):
     def test_el_bus_se_dibuja_estimado_por_defecto(self):
         # 7/12/2026: en su último GPS el bus va ~2 min tarde (error mediano 622 m); estimado, 135 m. Solo quien lo
         # desactiva a mano («no» guardado) lo ve en el GPS
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
-        self.assertIn("verEstimacion: localStorage.getItem('mapa-buses.estimacion') !== 'no'", js)
+        self.assertTrue((FRONTAL / 'estado.js').exists(), 'el estado inicial está en estado.js')
+        js = (FRONTAL / 'estado.js').read_text(encoding='utf-8')
+        self.assertIn("verEstimacion: almacen.getItem('mapa-buses.estimacion') !== 'no'", js)
 
     def test_no_se_puede_quitar_el_ultimo_transporte(self):
         # Ronda 6 del tester: quitar el único transporte dejaba el mapa vacío con «Ninguno»
@@ -262,7 +263,8 @@ class TestPagina(unittest.TestCase):
         # Safari/iOS < 16.4 no entiende los mapas de importación: un `import ... from 'util'` deja la app en blanco
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
-        for nombre in ('app.js', 'planifica.js', 'util.js'):
+        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js'):
+            self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
                 ruta = m.group(1) or m.group(2)
@@ -358,7 +360,8 @@ class TestPagina(unittest.TestCase):
         # Texto grande: interruptor en Información, guardado en el móvil y aplicado antes de pintar
         self.assertIn('id="texto-grande" aria-pressed="false"', info)
         self.assertIn("if (localStorage.getItem('plataforma.textoGrande') === 'si') document.documentElement.classList.add('grande');", i18n)
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertTrue((FRONTAL / 'informacion.js').exists(), 'el texto grande está en informacion.js')
+        js = (FRONTAL / 'informacion.js').read_text(encoding='utf-8')
         self.assertIn("localStorage.setItem('plataforma.textoGrande', grande ? 'si' : 'no');", js)
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         regla = re.search(r'html\.grande :is\(([^)]*)\) \{ zoom: 1\.2; \}', css)
@@ -482,11 +485,12 @@ vm.createContext(ctx);
 const pausa = () => new Promise((r) => setImmediate(r));
 const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
 (async () => {
-  // app.js es un módulo ES: se ejecuta como guion con sus importaciones de util.js ya en el ámbito
+  // app.js es un módulo ES: se ejecuta como guion con sus importaciones ya en el ámbito (util.js como objeto; estado.js
+  // e informacion.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'app.js']) {
-    const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/m, '');
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'app.js']) {
+    const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
   await esperar();
@@ -587,6 +591,37 @@ r.rumboEn = [Math.round(u.rumboEn(rec, 500)), Math.round(u.rumboEn(rec, 1500))];
 r.tramo = u.tramoEntre(rec, 500, 1500);
 console.log(JSON.stringify(r));
 """
+
+
+HARNES_ESTADO = r"""
+const e = await import(process.argv[2] + '/estado.js');
+const L = { layerGroup: () => 'capa' };
+const guardado = (v) => ({ getItem: (k) => (k === 'mapa-buses.estimacion' ? v : null) });
+const a = e.crearEstado(new URLSearchParams('lineas=A,,B'), L, guardado(null));
+const b = e.crearEstado(new URLSearchParams(''), L, guardado('no'));
+console.log(JSON.stringify({ sel: [...a.seleccion], vacia: b.seleccion.size, est: [a.verEstimacion, b.verEstimacion],
+  capa: a.capaCerca, tab: a.tab, propios: a.marcadores !== b.marcadores && a.capasLinea !== b.capasLinea,
+  refresco: [e.REFRESCO_MS, e.REFRESCO_CERCA_MS] }));
+"""
+
+
+class TestEstadoJs(unittest.TestCase):
+    """R1 (#117): el estado inicial vive en estado.js y se prueba sin navegador."""
+
+    def test_estado_inicial(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar estado.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'estado.mjs'
+            guion.write_text(HARNES_ESTADO, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        s = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(s['sel'], ['A', 'B'], 'las líneas de la dirección, sin vacías')
+        self.assertEqual(s['vacia'], 0, 'sin ?lineas, selección vacía (todas con GPS)')
+        self.assertEqual(s['est'], [True, False], 'estimada por defecto; «no» en el almacén la desactiva')
+        self.assertEqual((s['capa'], s['tab'], s['propios']), ('capa', 'buses', True))
+        self.assertEqual(s['refresco'], [15000, 20000])
 
 
 class TestUtilJs(unittest.TestCase):
