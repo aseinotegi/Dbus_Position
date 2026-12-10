@@ -55,7 +55,9 @@ class Servicio:
         self._cache_mapa = (None, None)       # (id de la red, lista de paradas para el mapa)
         self.vehiculos = (None, [])            # (instante UTC, trenes con GPS o posición estimada)
         self._geometrias = (None, {})          # (fecha, trazados de los patrones en metros)
-        self._cache_indice = (None, None)     # (id de la red con previsiones, índice parada -> patrones)
+        # Las cachés guardan las redes mismas y se comparan con ``is``: un ``id()`` se reutiliza al liberarse la red.
+        self._cache_madrugada = None          # (red, red de mañana, tramo de 5 min, red ampliada, su índice)
+        self._cache_indice = None             # (red, índice parada -> patrones)
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.parar = threading.Event()
         self.avisos = avisos_mod.Avisos(originales=self.carpeta_red.parent / 'avisos')   # obras, desvíos, ascensores
@@ -317,19 +319,87 @@ class Servicio:
             self._cache_mapa = (id(red), paradas_mapa.lista(red))
         return red['fecha'], self._cache_mapa[1]
 
-    def lineas(self, grupo=None):
-        """Líneas con servicio hoy (de un grupo de operadores si se pide)."""
+    def lineas(self, grupo=None, dias=1):
+        """Líneas con servicio hoy (de un grupo de operadores si se pide).
+
+        Con ``dias`` > 1 (hasta ``horarios.DIAS``) suma las que solo circulan otros días de esa ventana (los búhos,
+        de fin de semana) y cada línea lleva ``dias`` (fechas con servicio) y ``servicio_hoy``."""
         red = self.red(date.today())
         clave = (id(red), grupo)
         if getattr(self, '_cache_lineas', (None, None))[0] != clave:
             self._cache_lineas = (clave, lineas_mod.lista(red, grupo))
-        return red['fecha'], self._cache_lineas[1]
+        base = self._cache_lineas[1]
+        if dias <= 1:
+            return red['fecha'], base
+        hoy = date.today()
+        por_dia = {}
+        for n in range(min(dias, horarios_mod.DIAS)):
+            d = hoy + timedelta(days=n)
+            ruta = self.ruta_resumen(d)
+            if ruta.exists():
+                por_dia[d] = self._leer_cacheado(self._resumenes, ruta, horarios_mod.DIAS)['salidas']
+        salida = {(l['operador'], l['linea']): dict(l, servicio_hoy=True, dias=[]) for l in base}
+        for d, salidas in por_dia.items():
+            for clave_l, viajes in salidas.items():
+                operador, _, linea = clave_l.partition(':')
+                if not viajes or (grupo and paradas_mapa.grupo(operador) != grupo):
+                    continue
+                l = salida.get((operador, linea))
+                if l is None:
+                    l = salida[(operador, linea)] = {
+                        'operador': operador, 'grupo': paradas_mapa.grupo(operador), 'linea': linea, 'nombre': '',
+                        'color': None, 'modo': 'bus', 'destinos': [], 'viajes': 0, 'servicio_hoy': False, 'dias': []}
+                l['dias'].append(d.isoformat())
+        for l in salida.values():
+            if l['servicio_hoy'] and hoy.isoformat() not in l['dias']:
+                l['dias'].insert(0, hoy.isoformat())
+        return red['fecha'], sorted(salida.values(),
+                                    key=lambda l: (l['grupo'], lineas_mod.orden_natural(l['linea']), l['operador']))
+
+    def _red_manana_lista(self):
+        """La red de mañana solo si ya está en memoria o su fichero es de la versión actual; nunca la construye ni la
+        reconstruye (una petición no debe pagar ese coste ni competir con ``asegurar_red``)."""
+        manana = date.today() + timedelta(days=1)
+        with self.lock:
+            if manana in self.redes:
+                return self.redes[manana]
+        ruta = self.ruta(manana)
+        if not ruta.exists():
+            return None
+        red = red_mod.cargar(ruta)
+        if red.get('version', 1) < red_mod.VERSION:
+            return None
+        with self.lock:
+            return self.redes.setdefault(manana, red)
+
+    def _con_madrugada(self, red, ahora_s):
+        """(red efectiva, índice o None): ``red`` más los viajes de madrugada de mañana si la ventana de salidas cruza
+        la medianoche (búhos).
+
+        No construye la red de mañana: si no está lista (ausente o de versión antigua), se queda como hasta ahora.
+        La red ampliada y su índice se guardan por tramos de 5 minutos para no recalcularlos en cada petición."""
+        if ahora_s + paradas_mapa.VENTANA_S <= 86400:
+            return red, None
+        try:
+            manana = self._red_manana_lista()
+            if manana is None:
+                return red, None
+            tramo = ahora_s // 300
+            c = self._cache_madrugada                     # una sola lectura: hay hilos
+            if c is None or c[0] is not red or c[1] is not manana or c[2] != tramo:
+                ampliada = paradas_mapa.con_madrugada(red, manana, (tramo + 1) * 300)
+                c = self._cache_madrugada = (red, manana, tramo, ampliada, paradas_mapa.indice(ampliada))
+            return c[3], c[4]
+        except Exception as exc:   # noqa: BLE001 - sin la red de mañana, las salidas de hoy siguen
+            log(f'Red de mañana para la madrugada: {type(exc).__name__}: {exc}')
+        return red, None
 
     def linea(self, operador, linea, ahora=None):
         """Detalle de una línea con próximas salidas previstas donde hay tiempo real; None si no existe."""
         red, _plan, _info = self.con_previsiones(date.today())
         ahora = ahora or datetime.now(previsto.LOCAL)
-        return lineas_mod.detalle(red, operador, linea, ahora.hour * 3600 + ahora.minute * 60 + ahora.second)
+        ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
+        return lineas_mod.detalle(self._con_madrugada(red, ahora_s)[0], operador, linea, ahora_s)
 
     def estaciones(self, grupo):
         """Estaciones (por nombre) con servicio hoy del grupo; se calcula una vez por red."""
@@ -372,11 +442,15 @@ class Servicio:
         p = red['paradas'].get(pid)
         if p is None:
             return None
-        if self._cache_indice[0] != id(red):
-            self._cache_indice = (id(red), paradas_mapa.indice(red))
         ahora = ahora or datetime.now(previsto.LOCAL)
         ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
-        return p, paradas_mapa.salidas(red, pid, ahora_s, self._cache_indice[1]), ahora_s
+        red, idx = self._con_madrugada(red, ahora_s)
+        if idx is None:
+            c = self._cache_indice                        # una sola lectura: hay hilos
+            if c is None or c[0] is not red:
+                c = self._cache_indice = (red, paradas_mapa.indice(red))
+            idx = c[1]
+        return p, paradas_mapa.salidas(red, pid, ahora_s, idx), ahora_s
 
     def estado(self):
         with self.lock:

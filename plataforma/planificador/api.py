@@ -205,9 +205,11 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                            for g in grupos]}
 
     @app.get('/api/v1/lineas')
-    def lineas(grupo: str | None = Query(None, pattern=r'^(dbus|lurraldebus|euskotren|renfe|urbano)$')):
-        """Líneas con servicio hoy, de todos los operadores o de un grupo."""
-        fecha, lista = servicio.lineas(grupo)
+    def lineas(grupo: str | None = Query(None, pattern=r'^(dbus|lurraldebus|euskotren|renfe|urbano)$'),
+               dias: int = Query(1, ge=1, le=7)):
+        """Líneas con servicio hoy, de todos los operadores o de un grupo. Con ``dias`` > 1, también las que solo
+        circulan algún otro día de esa ventana (búhos), con ``dias`` (fechas con servicio) y ``servicio_hoy``."""
+        fecha, lista = servicio.lineas(grupo, dias)
         return {'fecha': fecha, 'lineas': [dict(l, operador_nombre=operador_texto(l['operador']),
                                                 color=color_linea(l['color'])) for l in lista]}
 

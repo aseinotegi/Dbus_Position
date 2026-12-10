@@ -77,7 +77,8 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
         horario = []
         for p in grupo_pats:
             for v in p['viajes']:
-                horario.append(v['salidas'][0] if not v.get('salidas_prog') else v['salidas_prog'][0])
+                if not str(v.get('id', '')).endswith('@manana'):   # los de mañana solo cuentan en «próximas»
+                    horario.append(v['salidas'][0] if not v.get('salidas_prog') else v['salidas_prog'][0])
                 for pos, pid in enumerate(p['paradas'][:-1]):
                     if v.get('sube') and not v['sube'][pos]:
                         continue
@@ -98,7 +99,8 @@ def detalle(red, operador, linea, ahora_s, proximas=PROXIMAS):
                                          for t, tr, viaje, pasando, retraso in proximos]})
         trazado = aligerar(red.get('trazados', {}).get(principal.get('trazado') or '')
                            or [[x['lat'], x['lon']] for x in paradas])
-        sentidos.append({'destino': destino, 'viajes': sum(len(p['viajes']) for p in grupo_pats),
+        sentidos.append({'destino': destino, 'viajes': sum(1 for p in grupo_pats for v in p['viajes']
+                                       if not str(v.get('id', '')).endswith('@manana')),
                          'paradas': paradas, 'trazado': trazado, 'horario': [hhmm(t) for t in sorted(horario)]})
     sentidos.sort(key=lambda s: -s['viajes'])
     p0 = patrones[0]

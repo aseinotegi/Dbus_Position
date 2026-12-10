@@ -29,6 +29,35 @@ def grupo(operador):
     return 'urbano'
 
 
+def con_madrugada(red, manana, ahora_s, horizonte_s=VENTANA_S):
+    """``red`` con los viajes de ``manana`` que salen de madrugada, para cuando la ventana cruza la medianoche.
+
+    Los búhos de Dbus del viernes noche son del servicio del sábado (00:05): la red de hoy no los tiene. Sus horas se
+    desplazan +86400 s para seguir en el mismo eje que ``ahora_s``. Se omiten los ``@ayer`` de la red de mañana (son
+    los nocturnos de hoy, que ya están en ``red``). Sin red de mañana o sin cruce, devuelve ``red`` tal cual."""
+    if not manana or ahora_s + horizonte_s <= 86400:
+        return red
+    limite = ahora_s + horizonte_s - 86400
+    paradas = dict(red['paradas'])
+    patrones = list(red['patrones'])
+    for pat in manana['patrones']:
+        viajes = []
+        for v in pat['viajes']:
+            if str(v.get('id', '')).endswith('@ayer') or not v['salidas'] or v['salidas'][0] > limite:
+                continue
+            nuevo = dict(v, id=f"{v.get('id')}@manana", llegadas=[x + 86400 for x in v['llegadas']],
+                         salidas=[x + 86400 for x in v['salidas']])
+            if v.get('salidas_prog'):
+                nuevo['salidas_prog'] = [x + 86400 for x in v['salidas_prog']]
+            viajes.append(nuevo)
+        if viajes:
+            for pid in pat['paradas']:
+                if pid in manana['paradas']:
+                    paradas.setdefault(pid, manana['paradas'][pid])
+            patrones.append(dict(pat, id=f"{pat.get('id')}@manana", viajes=viajes))
+    return dict(red, paradas=paradas, patrones=patrones)
+
+
 def lista(red):
     """[[id, nombre, municipio, lat, lon, grupo, tipo]] compacto para dibujar todas las paradas (tipo: tren o bus)."""
     salida = []
