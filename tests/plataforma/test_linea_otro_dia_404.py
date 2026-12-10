@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 from plataforma.planificador import horarios as horarios_mod
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
+from plataforma.planificador import servicio as servicio_mod
 from plataforma.red_multimodal import red as red_mod
+from tests.plataforma import reloj_fijo
 
 H = 3600
 
@@ -30,11 +32,13 @@ def patron(linea, t0):
 
 
 class TestFichaSinServicio(unittest.TestCase):
+    INSTANTE = reloj_fijo.UTC_2330
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         raiz = Path(self.tmp.name)
         self.s = Servicio(carpeta_gtfs=raiz / 'gtfs', carpeta_red=raiz / 'red', tiempo_real=False)
-        self.hoy = date.today()
+        self.hoy = reloj_fijo.fijar(self, self.INSTANTE, (servicio_mod,))
         self.sabado = self.hoy + timedelta(days=3)
         self.s.redes[self.hoy] = red_dia(self.hoy, [patron('8', 8 * H)])
         self.s.redes[self.sabado] = red_dia(self.sabado, [patron('B1', 23 * H + 300)])
@@ -74,6 +78,10 @@ class TestFichaSinServicio(unittest.TestCase):
         with mock.patch('plataforma.planificador.lineas.detalle', side_effect=KeyError('x')):
             r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'})
         self.assertEqual(r.status_code, 500)
+
+
+class TestFichaSinServicio0030(TestFichaSinServicio):
+    INSTANTE = reloj_fijo.UTC_0030
 
 
 if __name__ == '__main__':

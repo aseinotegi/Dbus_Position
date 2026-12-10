@@ -12,7 +12,9 @@ from fastapi.testclient import TestClient
 from plataforma.planificador import horarios as horarios_mod
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
+from plataforma.planificador import servicio as servicio_mod
 from plataforma.red_multimodal import red as red_mod
+from tests.plataforma import reloj_fijo
 
 H = 3600
 
@@ -31,11 +33,13 @@ def patron(linea, t0):
 
 
 class TestFichaOtroDia(unittest.TestCase):
+    INSTANTE = reloj_fijo.UTC_2330
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         raiz = Path(self.tmp.name)
         self.s = Servicio(carpeta_gtfs=raiz / 'gtfs', carpeta_red=raiz / 'red', tiempo_real=False)
-        self.hoy = date.today()
+        self.hoy = reloj_fijo.fijar(self, self.INSTANTE, (servicio_mod,))
         self.sabado = self.hoy + timedelta(days=3)
         self.s.redes[self.hoy] = red_dia(self.hoy, [patron('8', 8 * H)])
         # la red del sábado la dejó en disco asegurar_horario; la petición solo la lee
@@ -142,6 +146,10 @@ class TestGuardarConcurrente(unittest.TestCase):
                 red_mod.guardar({'x': object()}, ruta)
             self.assertEqual(red_mod.cargar(ruta), {'fecha': 'buena'})
             self.assertEqual([p.name for p in Path(tmp).iterdir()], [ruta.name])
+
+
+class TestFichaOtroDia0030(TestFichaOtroDia):
+    INSTANTE = reloj_fijo.UTC_0030
 
 
 if __name__ == '__main__':
