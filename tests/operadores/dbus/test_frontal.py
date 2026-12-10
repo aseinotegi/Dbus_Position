@@ -1662,7 +1662,7 @@ e['#pildora-bus'].hidden = true;
 const botonFila = elem(); const filasEnPantalla = [{ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila }];
 globalThis.document = { querySelector: (s) => e[s], querySelectorAll: () => filasEnPantalla, activeElement: null, body: { dataset: { vista: 'cerca' } } };
 const nombreFoco = () => (document.activeElement === e['#pb-cerrar'] ? 'cerrar' : document.activeElement === botonFila ? 'fila' : document.activeElement === e['#hoja-asa'] ? 'asa' : 'ninguno');
-let fichas = true;
+
 const registro = [];
 const ventana = {}; globalThis.window = { innerWidth: 390, addEventListener: (ev, f) => { ventana[ev] = f; } };
 const historial = { state: null, pushState(s) { this.state = s; registro.push('push'); }, back() { this.state = null; registro.push('back'); setImmediate(() => ventana.popstate?.()); } };
@@ -1672,8 +1672,8 @@ globalThis.setTimeout = (f, ms) => { temporizadores.push({ f, ms }); return temp
 const capa = (n) => ({ addTo: () => { registro.push('+' + n); } });
 const estado = { todas: [{ id: 'euskotren:1', nombre: 'Amara' }], datos: { modo: 'directo', vehiculos: [] }, trenes: [], seguido: null };
 const mapa = { getCenter: () => ({ lat: 43.3, lng: -1.98 }), getZoom: () => 15, removeLayer: () => registro.push('-capa'), setView: (c2, z) => registro.push(`vista ${c2.lat} ${z}`), on() {} };
-const vivos = { alternarHoja: (a) => registro.push('hoja ' + a), abrirVista: () => {}, abrirParadaDe: (p) => registro.push('parada ' + p.id), abrirLinea: () => {},
-  repintar: () => registro.push('repintar'), fichaDisponible: async () => fichas };
+const vivos = { alternarHoja: (a) => registro.push('hoja ' + a), abrirVista: (v) => registro.push('vista ' + v), abrirParadaDe: (p) => registro.push('parada ' + p.id), abrirLinea: (o, l) => registro.push(`ficha ${o} ${l}`),
+  repintar: () => registro.push('repintar') };
 const s = m.crearSeguir({ estado, mapa, capas: [capa(1), capa(2)], fuera: vivos });
 s.iniciar();
 const panel = e['#panel-cerca'];
@@ -1716,14 +1716,14 @@ toca(ds); filasEnPantalla.length = 0;
 e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
 const focoSinFila = nombreFoco();
 filasEnPantalla.push({ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila });
-// La ficha de la línea: la píldora la abre; si responde con error deja de ser pulsable
+// La ficha de la línea: la píldora la abre ya (sin pedir nada antes); sus errores (404, 503) son de la ficha
 toca(ds); registro.splice(0);
-fichas = false; await e['#pb-abrir'].oyentes.click();
-const sinFicha = { disabled: e['#pb-abrir'].disabled, sigue: !!estado.seguido, registro: registro.splice(0) };
-fichas = true; toca(ds);
-const conFicha = e['#pb-abrir'].disabled;
-await e['#pb-abrir'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const habilitada = !e['#pb-abrir'].disabled;
+e['#pb-abrir'].oyentes.click();
 const abreFicha = { seguido: estado.seguido, registro: registro.splice(0) };
+await new Promise((r) => setImmediate(r));      // el popstate del history.back() del cierre
+toca(ds);
+const trasFicha = e['#pb-abrir'].disabled;      // un 503 de la ficha no deja la píldora desactivada: no se mira
 toca({ ...ds, operador: '' });
 const sinOperador = e['#pb-abrir'].disabled;
 // Atrás y subir la hoja
@@ -1752,7 +1752,7 @@ console.log(JSON.stringify({
     tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], null).map((p) => p.id),
     tp.ordenarPorDistancia([{ id: 'x', lat: 43.3, lon: -1.98 }, { id: 'y', lat: 43.3, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id)],
   html: fila,
-  ciclo: { focoAlAbrir, focoAlCerrar, focoSinFila, sinFicha, conFicha, abreFicha, sinOperador, tras, otra, sinViaje, fuera, pasado, siguiente, sinPosicion, otraParada, enRepeticion, cerrado, atras, alSubir },
+  ciclo: { focoAlAbrir, focoAlCerrar, focoSinFila, habilitada, trasFicha, abreFicha, sinOperador, tras, otra, sinViaje, fuera, pasado, siguiente, sinPosicion, otraParada, enRepeticion, cerrado, atras, alSubir },
 }));
 """
 
@@ -1876,11 +1876,12 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual(c['focoAlCerrar'], 'fila', 'al cerrar, a la fila de la que venías')
         self.assertEqual(c['focoSinFila'], 'asa', 'si la fila ya no está, al asa de la hoja')
 
-    def test_la_pildora_abre_la_ficha_de_su_operador_y_si_falla_deja_de_ser_pulsable(self):
+    def test_la_pildora_abre_la_ficha_de_su_operador_sin_pedir_nada_antes(self):
         c = self.s['ciclo']
-        self.assertEqual((c['sinFicha']['disabled'], c['sinFicha']['sigue']), (True, True), 'ficha con error: sigue el seguimiento, la píldora ya no es pulsable')
-        self.assertFalse(c['conFicha'])
+        self.assertTrue(c['habilitada'])
+        self.assertEqual(c['abreFicha']['registro'][-2:], ['vista lineas', 'ficha euskotren E1'], 'la vista y la ficha, a la vez y sin comprobar nada antes')
         self.assertIsNone(c['abreFicha']['seguido'])
+        self.assertFalse(c['trasFicha'], 'si la ficha falla (503…), la píldora sigue activa para el próximo toque')
         self.assertTrue(c['sinOperador'], 'sin operador_id no hay ficha que abrir')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):

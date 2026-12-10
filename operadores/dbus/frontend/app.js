@@ -208,9 +208,7 @@ const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, 
 // «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
   alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),
-  repintar: () => { pintar(); pintarTrenes(); pintarTramos(); }, reloj: () => datos.relojAhora(),
-  fichaDisponible: (operador, linea) => fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`)
-    .then((r) => r.ok).catch(() => false) } });
+  repintar: () => { pintar(); pintarTrenes(); pintarTramos(); }, reloj: () => datos.relojAhora() } });
 seguir.iniciar();
 
 // Ubicación desde el arranque (se da por concedida); el navegador solo la da en https o localhost

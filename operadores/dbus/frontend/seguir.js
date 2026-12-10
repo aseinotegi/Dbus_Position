@@ -83,7 +83,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     $('#pb-aviso').hidden = !x.aviso || accion;           // una frase que se anuncia sola, o un botón si hay un siguiente que seguir
     $('#pb-siguiente').hidden = !accion;
     ponerTexto($(accion ? '#pb-siguiente' : '#pb-aviso'), texto);
-    $('#pb-abrir').disabled = !sg.operador || !!sg.sinFicha;     // sin ficha que abrir, no parece pulsable
+    $('#pb-abrir').disabled = !sg.operador;      // sin operador_id no hay ficha que abrir: no parece pulsable
     ubicar();
   }
 
@@ -159,11 +159,9 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     $('#panel-cerca').addEventListener('click', (e) => { const li = e.target.closest('li.salida'); if (li && e.target.closest('.salida-fila')) alTocarFila(li); });
     $('#pb-cerrar').addEventListener('click', () => cerrar());
     $('#pb-siguiente').addEventListener('click', seguirSiguiente);
-    $('#pb-abrir').addEventListener('click', async () => {      // la ficha de la línea, si responde; si no, la píldora deja de ser pulsable
+    $('#pb-abrir').addEventListener('click', () => {            // la ficha de la línea: se abre ya y ella trata sus errores (404, 503…)
       const sg = estado.seguido;
       if (!sg?.operador) return;
-      if (!(await fuera.fichaDisponible(sg.operador, sg.linea))) { sg.sinFicha = true; pintar(); return; }
-      if (estado.seguido !== sg) return;
       cerrar({ hoja: false, vista: false });
       fuera.abrirVista('lineas');
       fuera.abrirLinea(sg.operador, sg.linea);

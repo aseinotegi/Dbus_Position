@@ -282,6 +282,20 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
         pag.wait_for_function("document.querySelector('#pildora-bus').hidden", timeout=3000)
     except PlaywrightTimeout:
         fallos.append('Seguir: al subir la hoja no se cierra el seguimiento')
+    # La píldora abre la ficha de la línea con una sola petición a /linea
+    pag.click(fila('E1'))
+    pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=3000)
+    antes = estado_humo['linea']
+    pag.click('#pb-abrir')
+    try:
+        pag.wait_for_function("document.body.dataset.vista === 'lineas'", timeout=3000)
+        pag.wait_for_timeout(500)
+    except PlaywrightTimeout:
+        fallos.append('Seguir: tocar la píldora no abre la ficha de la línea')
+    if estado_humo['linea'] - antes != 1:
+        fallos.append(f"Seguir: la píldora pidió {estado_humo['linea'] - antes} veces /linea (debe ser 1)")
+    pag.click('.pestana-app[data-vista="cerca"]')
+    pag.wait_for_function("document.body.dataset.vista === 'cerca'", timeout=3000)
     # 3) «ya ha pasado»: lo que llega de la parada ya no trae su viaje
     if directo and lengua == 'es':
         pag.click(fila('E1'))
@@ -449,11 +463,13 @@ def main(argv=None) -> int:
     srv = servidor_estatico()
     base = f'http://127.0.0.1:{srv.server_port}'
     fallos, sin_dato = [], set()
-    estado_humo = {'pasado': False}
+    estado_humo = {'pasado': False, 'linea': 0}
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **(SIMULACION if a.modo == 'simulacion' else {})}}
 
     def api(route):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        if ruta == '/api/plan/linea':
+            estado_humo['linea'] += 1
         if ruta == '/api/plan/linea' and 'linea=B2' in route.request.url:     # sin servicio en días: 404 como el servidor
             route.fulfill(status=404, content_type='application/json', body='{"detail":"Línea desconocida"}')
         elif ruta == '/api/plan/linea' and 'linea=B1' in route.request.url:   # hoy no circula: la ficha del próximo día
