@@ -30,6 +30,8 @@ if [ $# -gt 0 ]; then
   trap 'rm -rf "$temporal"' EXIT
   git archive "$1" | tar -x -C "$temporal"
   cd "$temporal"
+  # Dentro de un hook git exporta GIT_DIR e índice del repositorio real: la copia temporal no debe tocarlos.
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
   git init -q && git add -A && git -c user.name=v -c user.email=v@local commit -qm base
 fi
 
