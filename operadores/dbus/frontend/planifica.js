@@ -3,6 +3,7 @@
    cambiarTab, alternarHoja; los publica en window) y de util.js (esc, color). */
 import { esc, color } from './util.js';
 (function () {
+  const tt = (texto, datos) => window.t(texto, datos);
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
   const capaPlan = L.layerGroup().addTo(mapa);
@@ -56,10 +57,10 @@ import { esc, color } from './util.js';
       $p('#plan-desde').value = 'Mi ubicación';
     };
     if (estado.yo) return usar(estado.yo.lat, estado.yo.lon);
-    if (!navigator.geolocation || !window.isSecureContext) return nota('Este navegador no da la ubicación aquí: escribe una parada o un municipio.');
-    nota('Buscando tu ubicación…');
+    if (!navigator.geolocation || !window.isSecureContext) return nota(tt('Este navegador no da la ubicación aquí: escribe una parada o un municipio.'));
+    nota(tt('Buscando tu ubicación…'));
     navigator.geolocation.getCurrentPosition((p) => { nota(''); usar(p.coords.latitude, p.coords.longitude); },
-      () => nota('No se pudo obtener la ubicación: escribe una parada o un municipio.'), { timeout: 10000 });
+      () => nota(tt('No se pudo obtener la ubicación: escribe una parada o un municipio.')), { timeout: 10000 });
   });
   $p('#plan-invertir').addEventListener('click', () => {
     [plan.desde, plan.hasta] = [plan.hasta, plan.desde];
@@ -75,40 +76,40 @@ import { esc, color } from './util.js';
     e.preventDefault();
     const desde = plan.desde?.valor || $p('#plan-desde').value.trim();
     const hasta = plan.hasta?.valor || $p('#plan-hasta').value.trim();
-    if (!desde || !hasta) return nota('Escribe de dónde sales y a dónde vas.');
+    if (!desde || !hasta) return nota(tt('Escribe de dónde sales y a dónde vas.'));
     nota('Buscando…');
     $p('#plan-resultados').innerHTML = '';
     try {
       const q = new URLSearchParams({ desde, hasta, hora: $p('#plan-hora').value || ahoraHHMM() });
       const r = await fetch(`/api/plan/planificar?${q}`);
       const d = await r.json();
-      if (!r.ok) return nota(d.detail || 'No se pudo calcular el viaje.');
+      if (!r.ok) return nota(d.detail || tt('No se pudo calcular el viaje.'));
       plan.resultados = d;
       pintarResultados(d);
       if (d.itinerarios.length) dibujar(0);
-    } catch { nota('El planificador no responde. Inténtalo de nuevo en unos segundos.'); }
+    } catch { nota(tt('El planificador no responde. Inténtalo de nuevo en unos segundos.')); }
   });
 
   function insignia(it) {
-    if (!it.vehiculos) return '<span class="insignia pie">andando</span>';
-    if (it.con_tiempo_real === it.vehiculos) return '<span class="insignia vivo">en tiempo real</span>';
-    if (it.con_tiempo_real) return '<span class="insignia parcial">tiempo real parcial</span>';
-    return '<span class="insignia prog">horario programado</span>';
+    if (!it.vehiculos) return `<span class="insignia pie">${tt('andando')}</span>`;
+    if (it.con_tiempo_real === it.vehiculos) return `<span class="insignia vivo">${tt('en tiempo real')}</span>`;
+    if (it.con_tiempo_real) return `<span class="insignia parcial">${tt('tiempo real parcial')}</span>`;
+    return `<span class="insignia prog">${tt('horario programado')}</span>`;
   }
 
   function textoRetraso(t) {
-    if (!t.tiempo_real) return '<small class="prog">programado: este viaje no publica tiempo real</small>';
+    if (!t.tiempo_real) return `<small class="prog">${tt('programado: este viaje no publica tiempo real')}</small>`;
     const d = t.retraso_salida_min;
-    const cuanto = d === 0 ? 'en hora' : d > 0 ? `${d} min tarde (programado ${t.salida_programada})` : `${-d} min antes (programado ${t.salida_programada})`;
+    const cuanto = d === 0 ? tt('en hora') : d > 0 ? tt('{d} min tarde (programado {h})', { d, h: t.salida_programada }) : tt('{d} min antes (programado {h})', { d: -d, h: t.salida_programada });
     return `<small class="vivo">${cuanto} · ${esc(t.tiempo_real)}</small>`;
   }
 
   function pintarResultados(d) {
     const tr = d.tiempo_real;
     const conDatos = tr ? Object.keys(tr.viajes) : [];
-    nota(conDatos.length ? `Horas previstas con el tiempo real de ${conDatos.join(', ')}. Lurraldebus y los urbanos aún no lo publican: su hora es la programada.`
-      : 'Sin tiempo real en este momento: horas programadas.');
-    if (!d.itinerarios.length) { $p('#plan-resultados').innerHTML = '<p class="nota">No hay viajes en las próximas horas.</p>'; return; }
+    nota(conDatos.length ? tt('Horas previstas con el tiempo real de {x}. Lurraldebus y los urbanos aún no lo publican: su hora es la programada.', { x: conDatos.join(', ') })
+      : tt('Sin tiempo real en este momento: horas programadas.'));
+    if (!d.itinerarios.length) { $p('#plan-resultados').innerHTML = `<p class="nota">${tt('No hay viajes en las próximas horas.')}</p>`; return; }
     $p('#plan-resultados').innerHTML = d.itinerarios.map((it, i) => `
       <article class="plan-it${i === plan.elegido ? ' elegido' : ''}" data-i="${i}" tabindex="0">
         <header><b>${it.salida} → ${it.llegada}</b><span>${it.duracion_min} min · ${it.transbordos} transbordo${it.transbordos === 1 ? '' : 's'}</span>${insignia(it)}${it.etiqueta ? `<span class="insignia etiqueta">${esc(it.etiqueta)}</span>` : ''}</header>

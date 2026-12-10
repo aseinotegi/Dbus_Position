@@ -46,6 +46,23 @@ SALIDAS = {
 }
 
 
+# Cadenas castellanas que ya salieron en euskera/inglés (P1, 10/12/2026): no deben volver a verse con la app en otra lengua
+CASTELLANO = re.compile(r'Acerca de los datos|Ver mapa|Ver lista|Ningún vehículo|solo horario, sin posición|'
+                        r'Datos: operadores|Bici: dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
+# Texto visible y atributos accesibles; devuelve los que siguen en castellano: o están en la lista de arriba, o son
+# una clave del diccionario (texto fuente) que no se tradujo
+JS_VISIBLE = '''(patron) => {
+  const re = new RegExp(patron), mal = new Set();
+  const revisa = (txt, el) => { const x = txt.trim();
+    if (x && el.checkVisibility() && !el.closest('.texto-grande-aa') && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))) mal.add(x.slice(0, 80)); };
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode; if (!n.parentElement.closest('script,style')) revisa(n.nodeValue, n.parentElement); }
+  document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((e) => ['placeholder', 'aria-label', 'title']
+    .forEach((a) => { if (e.getAttribute(a)) revisa(e.getAttribute(a), e); }));
+  return [...mal];
+}'''
+
+
 def servidor_estatico():
     class Silencioso(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a, **k):
@@ -129,6 +146,10 @@ def main(argv=None) -> int:
             except PlaywrightTimeout:
                 fallos.append(f'la pestaña {vista} no se abre')
             pag.wait_for_load_state('networkidle')
+            if a.lengua != 'es':
+                # Con «Acerca de los datos» desplegado, nada en castellano en ninguna pestaña
+                pag.evaluate("document.querySelector('details.acerca').open = true")
+                fallos += [f'sin traducir al {a.lengua} ({vista}): «{x}»' for x in pag.evaluate(JS_VISIBLE, CASTELLANO.pattern)]
             if a.capturas:
                 Path(a.capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{a.capturas}/{a.lengua}-{vista}.png')

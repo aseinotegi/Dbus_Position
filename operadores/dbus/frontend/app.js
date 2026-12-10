@@ -67,7 +67,7 @@ const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.p
     fondoOsm();
   }
 })();
-mapa.attributionControl.addAttribution('Datos: operadores vía Moveuskadi y Open Data Euskadi');
+mapa.attributionControl.addAttribution(t('Datos: operadores vía Moveuskadi y Open Data Euskadi'));
 mapa.attributionControl.addAttribution(`<a href="#" data-info>${t('Información')}</a>`);
 // En el móvil, los créditos plegados en un botón «i» abajo a la derecha: el texto entero ocupaba una franja del mapa.
 // Se despliegan al tocarlo (OpenStreetMap y los operadores siguen acreditados, a un toque)
@@ -108,7 +108,7 @@ $('#btn-menos').onclick = () => mapa.zoomOut();
 // ⌖ solo te centra en el mapa (la ubicación se pide al empezar; si no la hay, se vuelve a pedir una vez)
 $('#btn-ubicacion').onclick = () => {
   if (estado.yo) mapa.setView([estado.yo.lat, estado.yo.lon], Math.max(mapa.getZoom(), 16));
-  else if (estado.ubicacionDenegada) avisoBreve('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.');
+  else if (estado.ubicacionDenegada) avisoBreve(t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.'));
   else { avisoBreve(t('Buscando tu ubicación…')); pedirUbicacion(true); }
 };
 // Aviso que desaparece solo (sin botones: no tapa el mapa)
@@ -1234,30 +1234,31 @@ function pintarLista(visibles) {
   const n = visibles.length;
   const nAnt = visibles.filter((v) => esAntiguo(edadS(v.gps_utc))).length;
   const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ')
-    : lineasMostradas().length ? 'tus líneas' : 'todas las líneas';
+    : lineasMostradas().length ? t('tus líneas') : t('todas las líneas');
   if (estado.tab === 'cerca') {
     const nc = estado.cerca?.paradas.length || 0;
     $('#resumen').textContent = estado.cerca ? tn(nc, '1 parada cerca de ti', '{n} paradas cerca de ti') : t('Paradas cerca de ti');
     $('#subresumen').textContent = estado.yo ? t('Toca para ver lo que falta en cada una') : t('Activa la ubicación para verlas');
   } else {
     const trenes = (estado.trenes || []).filter((t) => verGrupo(t.grupo) && vehiculoEnMapa(t.grupo, t.linea, t.viaje)).length;
-    const partes = [n && `${n} ${n === 1 ? 'autobús' : 'autobuses'}`, trenes && `${trenes} ${trenes === 1 ? 'tren' : 'trenes'}`].filter(Boolean);
-    $('#resumen').textContent = partes.length ? `${partes.join(' y ')} · ${sel}` : `Ningún vehículo ahora · ${sel}`;
+    const partes = [n && tn(n, '1 autobús', '{n} autobuses'), trenes && tn(trenes, '1 tren', '{n} trenes')].filter(Boolean);
+    const y = ` ${t('y')} `;
+    $('#resumen').textContent = partes.length ? `${partes.join(y)} · ${sel}` : `${t('Ningún vehículo ahora')} · ${sel}`;
     const soloHorario = ['lurraldebus', 'urbano'].filter(verGrupo).map((g) => GRUPOS[g].nombre);
-    $('#subresumen').textContent = (n ? (nAnt ? `${nAnt} con posición antigua · ` : '') + 'Toca para ver la lista' : '')
-      + (soloHorario.length ? `${n ? ' · ' : ''}${soloHorario.join(' y ')}: solo horario, sin posición en vivo` : '');
+    $('#subresumen').textContent = (n ? (nAnt ? `${t('{n} con posición antigua', { n: nAnt })} · ` : '') + t('Toca para ver la lista') : '')
+      + (soloHorario.length ? `${n ? ' · ' : ''}${t('{x}: solo horario, sin posición en vivo', { x: soloHorario.map((g) => t(g)).join(y) })}` : '');
   }
   const ul = $('#lista');
   if (!n) {
-    ul.innerHTML = `<li class="vacio">${estado.datos.ronda === 0 ? 'Consultando…'
-      : 'No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).'}</li>`;
+    ul.innerHTML = `<li class="vacio">${estado.datos.ronda === 0 ? t('Consultando…')
+      : t('No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).')}</li>`;
     return;
   }
   ul.innerHTML = visibles.map((v) => `
     <li data-id="${esc(v.id)}" style="--c:${color(v.linea)}">
       <span class="num">${esc(v.linea)}</span>
-      <span class="info"><b>${flechaMini(v.rumbo, color(v.linea))}${v.destino ? esc(v.destino) : 'Línea ' + esc(v.linea)}</b>
-        <span>${v.parada?.nombre ? 'Cerca de ' + esc(v.parada.nombre) : 'Bus ' + esc(v.id)}</span></span>
+      <span class="info"><b>${flechaMini(v.rumbo, color(v.linea))}${v.destino ? esc(v.destino) : t('Línea {l}', { l: esc(v.linea) })}</b>
+        <span>${v.parada?.nombre ? t('Cerca de {p}', { p: esc(v.parada.nombre) }) : t('Bus {id}', { id: esc(v.id) })}</span></span>
       <span class="edad" data-gps="${esc(v.gps_utc)}"></span>
     </li>`).join('');
   ul.querySelectorAll('li[data-id]').forEach((li) => li.addEventListener('click', () => enfocarBus(li.dataset.id)));
@@ -1333,7 +1334,7 @@ function alternarHoja(abrir) {
   const nueva = abrir ?? h.dataset.abierta !== 'true';
   h.dataset.abierta = String(nueva);
   $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
-  $('#hoja-boton').textContent = nueva ? 'Ver mapa ▾' : 'Ver lista ▴';
+  $('#hoja-boton').textContent = t(nueva ? 'Ver mapa ▾' : 'Ver lista ▴');
 }
 // Tocar la cabecera abre o cierra; arrastrarla hacia abajo o hacia arriba, también. El arrastre no llega al navegador
 // (con «touch-action: none»), que antes lo tomaba por «tirar para recargar» y recargaba la página.
@@ -1698,7 +1699,7 @@ function pintarMias() {
   for (const f of favEnMapa()) {
     if (!conUbicacion(f)) continue;
     const fila = (s, k) => { const x = s.proximas[0];
-      return `<span class="pm-fila" data-k="${k}">${placaTono(f, k)}<b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : 'sin más hoy'}</b><small>→ ${esc(destinoCorto(s.destino))}</small></span>`; };
+      return `<span class="pm-fila" data-k="${k}">${placaTono(f, k)}<b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : t('sin más hoy')}</b><small>→ ${esc(destinoCorto(s.destino))}</small></span>`; };
     const [s0, s1] = f.sentidos;
     const juntas = s1 && L.latLng(s0.parada.lat, s0.parada.lon).distanceTo([s1.parada.lat, s1.parada.lon]) < JUNTAS_M;
     // Paradas casi juntas (las dos aceras): una marca con las dos filas, que si no una tapa a la otra
@@ -1706,7 +1707,7 @@ function pintarMias() {
     for (const g of grupos) {
       const lat = g.reduce((a, [s]) => a + s.parada.lat, 0) / g.length, lon = g.reduce((a, [s]) => a + s.parada.lon, 0) / g.length;
       L.marker([lat, lon], { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false,
-        title: g.map(([s]) => `${f.linea} → ${s.destino}${s.proximas[0] ? `: ${textoMinutos(s.proximas[0])}` : ''} en ${s.parada.nombre}`).join(' · '),
+        title: g.map(([s]) => `${f.linea} → ${s.destino}${s.proximas[0] ? `: ${textoMinutos(s.proximas[0])}` : ''} (${s.parada.nombre})`).join(' · '),
         icon: L.divIcon({ className: 'parada-mia-icono', iconSize: null, iconAnchor: [14, 34 + (g.length - 1) * 30],
           html: `<span class="parada-mia${g.length > 1 ? ' doble' : ''}">${g.map(([s, k]) => fila(s, k)).join('')}</span>` }) })
         .on('click', (e) => {
@@ -1911,11 +1912,11 @@ const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
 async function compartirFavoritas() {
   const url = new URL(location.origin + location.pathname);
   url.searchParams.set('favoritas', vl.favoritas.map((f) => `${f.operador}:${f.linea}`).join(','));
-  const texto = `Mis líneas: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
+  const texto = `${t('Mis líneas')}: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
   try {
-    if (navigator.share) await navigator.share({ title: 'Gipuzkoa en tiempo real', text: texto, url: url.href });
-    else { await navigator.clipboard.writeText(url.href); mostrarToast('Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.'); }
-  } catch { prompt('Copia este enlace y ábrelo en el otro móvil:', url.href); }
+    if (navigator.share) await navigator.share({ title: t('Gipuzkoa en tiempo real'), text: texto, url: url.href });
+    else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.')); }
+  } catch { prompt(t('Copia este enlace y ábrelo en el otro móvil:'), url.href); }
 }
 
 async function importarFavoritas() {
@@ -1926,7 +1927,7 @@ async function importarFavoritas() {
   history.replaceState(null, '', url);
   const pedidas = [...new Set(valor.split(','))].filter((x) => x.length <= 100 && PATRON_FAV.test(x)).slice(0, 12)
     .filter((x) => !vl.favoritas.some((f) => f.clave === x.replace(':', '|')));
-  if (!pedidas.length) { mostrarToast('Esas favoritas ya las tenías.'); return; }
+  if (!pedidas.length) { mostrarToast(t('Esas favoritas ya las tenías.')); return; }
   let datos = [];
   try {
     const r = await fetch(`/api/plan/favoritas?${new URLSearchParams(pedidas.map((x) => ['l', x]))}`);
@@ -1940,7 +1941,7 @@ async function importarFavoritas() {
   });
   vl.favoritas = vl.favoritas.slice(0, 12);
   localStorage.setItem('plataforma.favoritas', JSON.stringify(vl.favoritas));
-  mostrarToast(`Añadidas ${pedidas.length} favoritas.`);
+  mostrarToast(tn(pedidas.length, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.'));
   cargarFavoritas();
 }
 
@@ -2020,7 +2021,7 @@ function pintarListaLineas() {
         + (l.length ? `<ul class="vl-lista">${l.map(filaLinea).join('')}</ul>` : `<p class="vl-nota">${t('No se pudieron cargar.')}</p>`); }).join('');
   const favs = vl.favoritas.filter(coincide);
   // «¿De dónde a dónde?» retirado (7/12/2026): duplicaba «¿A dónde vas?» (Google Maps), que se queda
-  $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-tus" aria-label="Tus líneas"></section>` : '') + (!q && MOSTRAR_ADONDE ? htmlADonde() : '')
+  $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-tus" aria-label="${t('Tus líneas')}"></section>` : '') + (!q && MOSTRAR_ADONDE ? htmlADonde() : '')
     + (q && favs.length ? `<h2 class="vl-titulo">${t('Tus líneas')}</h2><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
     + secciones
     + (q && !secciones ? `<p class="vl-nota">${t('Nada coincide.')}</p>` : '')
@@ -2343,7 +2344,7 @@ function pintarBici() {
   } else if (!ver && bici.timer) { clearInterval(bici.timer); bici.timer = null; }
 }
 mapa.on('zoomend', pintarBici);
-mapa.attributionControl.addAttribution('Bici: dBizi');   // los bidegorris son de OpenStreetMap, ya acreditado
+mapa.attributionControl.addAttribution(t('Bici: dBizi'));   // los bidegorris son de OpenStreetMap, ya acreditado
 pintarBici();
 
 /* ------------------------------------------------------------------ información e idioma */
