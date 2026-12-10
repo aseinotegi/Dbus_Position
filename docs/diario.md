@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.16 · Reestructuración del frontend: paradas, trenes y Cerca (#117)
+
+**Hecho**: PR #134 (frontend): `vias.js` (118), `trenes.js` (157), `paradas.js` (221) y `cerca.js` (134); `app.js`
+1.932 → 1.384 (2.412 al empezar). `distHaversine` en `util.js` (idéntico bit a bit a `distanceTo` de Leaflet, según el
+revisor). El humo no ejercitaba paradas ni Cerca (fixture mal formada y vacía): ahora comprueba agrupación de andenes,
+orden por distancia y numeración lista = mapa, y cazó un fallo del propio traslado (`GLIFO` sin importar). Cerca queda
+partida en funciones para #119. Aprobado a la primera.
+
 ## 10/12/2026 (jueves) · v0.67.15 · Reestructuración del frontend: datos, movimiento y buses (#117)
 
 **Despliegue de la v0.67.13 (10/12, ~13:35, sesión del director en producción)**: revisión `f78db71`, etiqueta
