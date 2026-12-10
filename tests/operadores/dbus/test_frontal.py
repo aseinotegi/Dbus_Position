@@ -258,6 +258,16 @@ class TestPagina(unittest.TestCase):
         self.assertGreater(len(usadas), 100)
         self.assertEqual(sorted(u for u in usadas if u not in claves), [])
 
+    def test_sin_importmap_ni_especificadores_desnudos(self):
+        # Safari/iOS < 16.4 no entiende los mapas de importación: un `import ... from 'util'` deja la app en blanco
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('importmap', html)
+        for nombre in ('app.js', 'planifica.js', 'util.js'):
+            js = (FRONTAL / nombre).read_text(encoding='utf-8')
+            for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
+                ruta = m.group(1) or m.group(2)
+                self.assertRegex(ruta, r'^\.{1,2}/', f'{nombre}: especificador desnudo «{ruta}»')
+
     def test_informacion_en_dos_idiomas_e_i18n_antes_que_app(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertIn('<script type="module" src="app.js"></script>', html)

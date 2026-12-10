@@ -2,7 +2,7 @@
    - Filtro: una fila de chips («Todas», favoritas ★, «+ Líneas») + selector completo con buscador.
    - Cada bus es un pequeño autobús orientado según su sentido de marcha, con el número dentro.
    - «Paradas cerca de ti»: ubicación del móvil → paradas cercanas, próximos pasos y dónde va el bus. */
-import { esc, color, horaLocal, metros, largoVehiculo, distM, sinTildes, puntoEn, rumboEn, tramoEntre, rumboTren, mmss } from 'util';
+import { esc, color, horaLocal, metros, largoVehiculo, distM, sinTildes, puntoEn, rumboEn, tramoEntre, rumboTren, mmss } from './util.js';
 
 const REFRESCO_MS = 15000;   // el GPS de Dbus llega cada ~2 min: no hace falta preguntar más a menudo
 const REFRESCO_CERCA_MS = 20000;
