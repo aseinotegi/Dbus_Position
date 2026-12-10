@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.18] · 10/12/2026 · La app, ordenada por dentro
+- Termina la reorganización: la bici, el selector de transportes, la bienvenida y la hoja inferior pasan a sus
+  propias piezas, y el fichero principal queda en 265 líneas (tenía más de 2.400). No cambia nada de lo que ves.
+- Arreglado un fallo escondido: el selector completo de líneas de Dbus (hoy oculto) fallaba al abrirse.
+
 ## [0.67.17] · 10/12/2026 · Líneas, horarios y favoritas, en sus propias piezas
 - La pestaña Líneas, la ficha de cada línea, los horarios y tus favoritas pasan a sus propios ficheros. No cambia
   nada de lo que ves y tus favoritas guardadas se conservan.

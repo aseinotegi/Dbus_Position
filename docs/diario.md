@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.18 · Fin de la reestructuración del frontend (#117)
+
+**Hecho**: PR #136 (frontend): `bici.js` (129), `operadores.js` (129), `trazados.js` (69), `hoja.js` (65) y
+`bienvenida.js` (40); `app.js` 633 → 265 (2.412 al empezar el día). Tope automático: `app.js` ≤ 300 y cada módulo ≤ 400,
+sin ciclos; guía `operadores/dbus/frontend/LEEME.md`. El humo reforzado destapó un fallo latente desde la v0.67.13
+(`estado.favoritas` nulo rompía el selector oculto de líneas Dbus); arreglado. Cierra #117 y el tamaño de `app.js` en
+Q24 (sigue abierto `servidor.py`, 1.644 líneas). Balance de R1: 9 PR de frontend, 3 de backend y 2 de operacion; 21
+módulos; pruebas 428 → 480; el humo recorre ya todas las pestañas, el modo repetición, Cerca, Líneas, horarios,
+favoritas, bici y selector en ES/EU/EN. **Pendiente**: desplegar 0.67.14–0.67.18 juntas (decisión del director) y que
+lo pruebe en la calle; sin prueba en Safari salvo la del director en su iPhone.
+
 ## 10/12/2026 (jueves) · v0.67.17 · Reestructuración del frontend: líneas, horarios y favoritas (#117)
 
 **Hecho**: PR #135 (frontend): `salidas.js` (86), `lineasmapa.js` (275), `favoritas.js` (193), `lineas.js` (202) y
