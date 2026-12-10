@@ -86,12 +86,13 @@ export function crearSeguimiento({ estado, L, capa, alCambiar }) {
     L.polyline(t.puntos, { pane: 'tramos', color: c, weight: 5, opacity: 1, dashArray: t.aproximado || !pos ? '6 8' : null, interactive: false }).addTo(capa);
     flechasEn(t.puntos, c);
     if (!veh) return 'horario';
-    if (estado.siguen.has(veh.id)) return 'vivo';       // el mismo autobús sirve los dos sentidos: un halo y un destino
+    const clave = veh.id ?? veh.viaje;                  // los trenes no traen `id`: no compartir la clave `undefined`
+    if (estado.siguen.has(clave)) return 'vivo';       // el mismo autobús sirve los dos sentidos: un halo y un destino
     const halo = L.circleMarker(pos, { pane: 'tramos', radius: 22, color: c, weight: 3, fillColor: c, fillOpacity: 0.15, interactive: false }).addTo(capa);
     const destino = L.marker(pos, { pane: 'lineaSel', interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'destino-bus', iconSize: null, iconAnchor: [0, 0],
         html: `<span style="--c:${c};color:${tintaSobre(c)}">→ ${esc(destinoCorto(seg.destino))}</span>` }) }).addTo(capa);
-    estado.siguen.set(veh.id, [halo, destino]);
+    estado.siguen.set(clave, [halo, destino]);
     return 'vivo';
   }
 

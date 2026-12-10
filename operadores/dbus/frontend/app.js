@@ -88,7 +88,7 @@ function cambiarSeleccion(nueva) {
   const url = new URL(location);
   if (estado.seleccion.size) url.searchParams.set('lineas', [...estado.seleccion].join(','));
   else url.searchParams.delete('lineas');
-  history.replaceState(null, '', url);
+  history.replaceState(history.state, '', url);     // sin borrar el estado de «seguir este bus»
   for (const [l, capa] of Object.entries(estado.capasLinea)) (rutaVisible(l) ? capa.addTo(mapa) : capa.remove());
   pintarParadas();
   operadores.pintarChips();
@@ -209,7 +209,8 @@ const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, 
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
   alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),
   repintar: () => { pintar(); pintarTrenes(); pintarTramos(); }, reloj: () => datos.relojAhora(),
-  operadorDe: (grupo, linea) => (['dbus', 'euskotren', 'renfe'].includes(grupo) ? grupo : vl.listas[grupo]?.find((l) => l.linea === linea)?.operador || null) } });
+  fichaDisponible: (operador, linea) => fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`)
+    .then((r) => r.ok).catch(() => false) } });
 seguir.iniciar();
 
 // Ubicación desde el arranque (se da por concedida); el navegador solo la da en https o localhost

@@ -1524,7 +1524,7 @@ globalThis.t = (k) => k;
 const m = await import(process.argv[2] + '/seguimiento.js');
 const coche = (c, hora) => `0001${'0002'}${c}${hora}0000`.slice(0, 20);
 const datos = { vehiculos: [{ id: 'b1', viaje_id: coche('0007', '0800'), lat: 1, lon: 2 }, { id: 'b2', viaje_id: coche('0009', '0800'), lat: 3, lon: 4 }] };
-const trenes = [{ viaje: 'T1', lat: 5, lon: 6 }];
+const trenes = [{ viaje: 'T1', lat: 5, lon: 6 }, { viaje: 'T2', lat: 7, lon: 8 }];
 const el = (a) => (a ? { id: a.veh.id ?? a.veh.viaje, desde: a.desde } : null);
 const capas = [];
 const L = {
@@ -1557,7 +1557,15 @@ capas.length = 0; estado.siguen = new Map();
 estado.tramos[`${seg.viaje}|dbus:1|`].r.aproximado = true;
 s.pintarSeguimiento(seg, enc);
 const aprox = tipos();
+const halosBus = nHalos();
+// 5) dos trenes (sin `id`) a la vez: cada uno su halo, no comparten la clave undefined
+capas.length = 0; estado.siguen = new Map();
+for (const v of ['T1', 'T2']) estado.tramos[`${v}|renfe:1|`] = { r: { puntos: [[5, 6], [5.01, 6]], aproximado: false }, lat: 5, lon: 6, t: Date.now() };
+estado.tramos['T2|renfe:1|'].lat = 7; estado.tramos['T2|renfe:1|'].lon = 8;
+for (const v of ['T1', 'T2']) s.pintarSeguimiento({ ...seg, grupo: 'renfe', viaje: v, parada: 'renfe:1' }, enc);
+const halosTrenes = capas.filter((c) => c.tipo === 'halo').length;
 console.log(JSON.stringify({
+  halosTrenes,
   elegir: {
     propio: el(m.vehiculoQueViene('dbus', coche('0007', '0800'), datos, trenes)),
     anterior: el(m.vehiculoQueViene('dbus', coche('0007', '0900'), datos, trenes)),
@@ -1568,7 +1576,7 @@ console.log(JSON.stringify({
     sinViaje: el(m.vehiculoQueViene('dbus', null, datos, trenes)),
     sinDatos: el(m.vehiculoQueViene('dbus', coche('0007', '0800'), null, null)),
   },
-  tras1, sinRecorrido, conRecorrido, dibujo, halos: nHalos(), aprox,
+  tras1, sinRecorrido, conRecorrido, dibujo, halos: halosBus, aprox,
   sinVehiculo: (() => { const n = capas.length; const r = s.pintarSeguimiento({ ...seg, viaje: coche('0042', '0800') }, enc); return [r, capas.length - n]; })(),
 }));
 """
@@ -1617,6 +1625,15 @@ class TestSeguimientoJs(unittest.TestCase):
     def test_un_recorrido_aproximado_se_dibuja_discontinuo(self):
         self.assertIn('linea:discontinua', self.s['aprox'])
 
+    def test_dos_trenes_sin_id_no_comparten_halo(self):
+        self.assertEqual(self.s['halosTrenes'], 2)
+
+    def test_replacestate_conserva_el_estado_del_historial(self):
+        # «seguir este bus» guarda {seguir} en el historial: cambiar la URL de la selección no debe borrarlo
+        for nombre in ('app.js', 'favoritas.js'):
+            js = (FRONTAL / nombre).read_text(encoding='utf-8')
+            self.assertNotIn('replaceState(null', js, nombre)
+
     def test_sin_vehiculo_en_el_mapa_no_se_inventa_uno(self):
         self.assertEqual(self.s['sinVehiculo'], [False, 0])
 
@@ -1628,7 +1645,7 @@ globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceA
 const m = await import(process.argv[2] + '/seguir.js');
 const c = await import(process.argv[2] + '/cerca.js');
 const tp = await import(process.argv[2] + '/tusparadas.js');
-const ds = { viaje: 'v1', parada: 'euskotren:1', grupo: 'euskotren', linea: 'E1', destino: 'Hendaia', color: '#1747a6', hora: '10:04', minutos: '4', pasando: '0', posicion: '1' };
+const ds = { viaje: 'v1', parada: 'euskotren:1', grupo: 'euskotren', operador: 'euskotren', linea: 'E1', destino: 'Hendaia', color: '#1747a6', hora: '10:04', minutos: '4', pasando: '0', posicion: '1' };
 const paso = (viaje, minutos, extra) => ({ viaje, minutos, hora: '10:0' + minutos, tiempo_real: true, posicion: true, ...extra });
 const dato = (pasos, extra) => ({ lineas: [{ grupo: 'euskotren', linea: 'E1', destino: 'Hendaia', pasos, ...extra }] });
 const seg = m.seguimientoDeFila(ds);
@@ -1636,13 +1653,16 @@ const RELOJ = Date.parse('2026-12-10T17:10:00Z');
 const fila = c.htmlSalidasCerca({ lineas: [{ grupo: 'euskotren', linea: 'E1', destino: 'Hendaia', color: '#1747a6', parada: 'euskotren:2', pasos: [{ minutos: 4, hora: '10:04', tiempo_real: true, viaje: 'v1', posicion: true }] },
   { grupo: 'dbus', linea: '5', destino: 'Amara', pasos: [{ minutos: 7, hora: '10:07' }] }] }, () => '', 'euskotren:1');
 // El ciclo: un DOM de mentira
-const elem = (extra) => ({ hidden: false, dataset: {}, style: { setProperty() {} }, textContent: '', disabled: false, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; },
+const elem = (extra) => ({ focus() { document.activeElement = this; }, hidden: false, dataset: {}, style: { setProperty() {} }, textContent: '', disabled: false, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; },
   getBoundingClientRect: () => ({ top: 700, bottom: 800, height: 100 }), ...extra });
 const e = {};
-for (const id of ['#pildora-bus', '#pb-linea', '#pb-destino', '#pb-cuando', '#pb-etiqueta', '#pb-aviso', '#pb-siguiente', '#pb-abrir', '#pb-cerrar', '#panel-cerca']) e[id] = elem();
+for (const id of ['#hoja-asa', '#pildora-bus', '#pb-linea', '#pb-destino', '#pb-cuando', '#pb-etiqueta', '#pb-aviso', '#pb-siguiente', '#pb-abrir', '#pb-cerrar', '#panel-cerca']) e[id] = elem();
 e['#hoja-buses'] = elem({ parentElement: { getBoundingClientRect: () => ({ bottom: 800 }) } });
 e['#pildora-bus'].hidden = true;
-globalThis.document = { querySelector: (s) => e[s], body: { dataset: { vista: 'cerca' } } };
+const botonFila = elem(); const filasEnPantalla = [{ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila }];
+globalThis.document = { querySelector: (s) => e[s], querySelectorAll: () => filasEnPantalla, activeElement: null, body: { dataset: { vista: 'cerca' } } };
+const nombreFoco = () => (document.activeElement === e['#pb-cerrar'] ? 'cerrar' : document.activeElement === botonFila ? 'fila' : document.activeElement === e['#hoja-asa'] ? 'asa' : 'ninguno');
+let fichas = true;
 const registro = [];
 const ventana = {}; globalThis.window = { innerWidth: 390, addEventListener: (ev, f) => { ventana[ev] = f; } };
 const historial = { state: null, pushState(s) { this.state = s; registro.push('push'); }, back() { this.state = null; registro.push('back'); setImmediate(() => ventana.popstate?.()); } };
@@ -1653,12 +1673,13 @@ const capa = (n) => ({ addTo: () => { registro.push('+' + n); } });
 const estado = { todas: [{ id: 'euskotren:1', nombre: 'Amara' }], datos: { modo: 'directo', vehiculos: [] }, trenes: [], seguido: null };
 const mapa = { getCenter: () => ({ lat: 43.3, lng: -1.98 }), getZoom: () => 15, removeLayer: () => registro.push('-capa'), setView: (c2, z) => registro.push(`vista ${c2.lat} ${z}`), on() {} };
 const vivos = { alternarHoja: (a) => registro.push('hoja ' + a), abrirVista: () => {}, abrirParadaDe: (p) => registro.push('parada ' + p.id), abrirLinea: () => {},
-  repintar: () => registro.push('repintar'), operadorDe: () => 'euskotren' };
+  repintar: () => registro.push('repintar'), fichaDisponible: async () => fichas };
 const s = m.crearSeguir({ estado, mapa, capas: [capa(1), capa(2)], fuera: vivos });
 s.iniciar();
 const panel = e['#panel-cerca'];
 const toca = (dataset, dentroDeFila = true) => panel.oyentes.click({ target: { closest: (sel) => (sel === 'li.salida' ? { dataset } : sel === '.salida-fila' && dentroDeFila ? {} : null) } });
 toca(ds);
+const focoAlAbrir = nombreFoco();
 const tras = { seguido: estado.seguido && [estado.seguido.viaje, estado.seguido.tocado], registro: registro.splice(0), pildora: [e['#pildora-bus'].hidden, e['#pb-linea'].textContent, e['#pb-destino'].textContent, e['#pb-cuando'].textContent, e['#pildora-bus'].dataset.estado, e['#pildora-bus'].style.bottom] };
 // otra fila mientras se sigue: no se guarda otro «antes» ni se vuelve a empujar el historial
 toca({ ...ds, viaje: 'v2', minutos: '9' });
@@ -1688,7 +1709,23 @@ estado.datos.modo = 'simulacion'; s.alSalidas('euskotren:1', dato([])); const en
 // ✕
 e['#pb-cerrar'].oyentes.click();
 await new Promise((r) => setImmediate(r));      // el navegador responde al history.back() con un popstate
+const focoAlCerrar = nombreFoco();
 const cerrado = { seguido: estado.seguido, oculta: e['#pildora-bus'].hidden, registro: registro.splice(0) };
+// Cerrar con la fila ya repintada sin ese viaje: el foco va al asa de la hoja
+toca(ds); filasEnPantalla.length = 0;
+e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const focoSinFila = nombreFoco();
+filasEnPantalla.push({ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila });
+// La ficha de la línea: la píldora la abre; si responde con error deja de ser pulsable
+toca(ds); registro.splice(0);
+fichas = false; await e['#pb-abrir'].oyentes.click();
+const sinFicha = { disabled: e['#pb-abrir'].disabled, sigue: !!estado.seguido, registro: registro.splice(0) };
+fichas = true; toca(ds);
+const conFicha = e['#pb-abrir'].disabled;
+await e['#pb-abrir'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const abreFicha = { seguido: estado.seguido, registro: registro.splice(0) };
+toca({ ...ds, operador: '' });
+const sinOperador = e['#pb-abrir'].disabled;
 // Atrás y subir la hoja
 toca(ds); registro.splice(0);
 historial.state = { seguir: true };
@@ -1715,7 +1752,7 @@ console.log(JSON.stringify({
     tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], null).map((p) => p.id),
     tp.ordenarPorDistancia([{ id: 'x', lat: 43.3, lon: -1.98 }, { id: 'y', lat: 43.3, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id)],
   html: fila,
-  ciclo: { tras, otra, sinViaje, fuera, pasado, siguiente, sinPosicion, otraParada, enRepeticion, cerrado, atras, alSubir },
+  ciclo: { focoAlAbrir, focoAlCerrar, focoSinFila, sinFicha, conFicha, abreFicha, sinOperador, tras, otra, sinViaje, fuera, pasado, siguiente, sinPosicion, otraParada, enRepeticion, cerrado, atras, alSubir },
 }));
 """
 
@@ -1832,6 +1869,19 @@ class TestSeguirJs(unittest.TestCase):
         self.assertIn('hoja true', c['atras']['registro'])
         self.assertNotIn('hoja true', c['alSubir'], 'al subir la hoja ya está abierta: no se vuelve a abrir')
         self.assertIn('vista 43.3 15', c['alSubir'])
+
+    def test_el_foco_va_a_la_pildora_y_vuelve_a_la_fila(self):
+        c = self.s['ciclo']
+        self.assertEqual(c['focoAlAbrir'], 'cerrar', 'al recoger la hoja, el foco a la ✕ (no se queda en body)')
+        self.assertEqual(c['focoAlCerrar'], 'fila', 'al cerrar, a la fila de la que venías')
+        self.assertEqual(c['focoSinFila'], 'asa', 'si la fila ya no está, al asa de la hoja')
+
+    def test_la_pildora_abre_la_ficha_de_su_operador_y_si_falla_deja_de_ser_pulsable(self):
+        c = self.s['ciclo']
+        self.assertEqual((c['sinFicha']['disabled'], c['sinFicha']['sigue']), (True, True), 'ficha con error: sigue el seguimiento, la píldora ya no es pulsable')
+        self.assertFalse(c['conFicha'])
+        self.assertIsNone(c['abreFicha']['seguido'])
+        self.assertTrue(c['sinOperador'], 'sin operador_id no hay ficha que abrir')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')

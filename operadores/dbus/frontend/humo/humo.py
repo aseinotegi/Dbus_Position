@@ -69,9 +69,9 @@ SALIDAS = {
                                       ['renfe:1', 'Donostia-Atotxa', 'Donostia', ORIGEN[0] + 0.004, ORIGEN[1], 'renfe', 'tren']]},
     '/api/plan/parada': {'nombre': 'Amara', 'municipio': 'Donostia', 'operador': 'Euskotren', 'lineas': [
         {'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'color': '#1747a6',
-         'pasos': [{'minutos': 4, 'hora': '10:04', 'tiempo_real': True, 'viaje': 'v1', 'posicion': True}]},
+         'operador_id': 'euskotren', 'pasos': [{'minutos': 4, 'hora': '10:04', 'tiempo_real': True, 'viaje': 'v1', 'posicion': True}]},
         # Una salida sin posición en directo (Lurraldebus): se sigue por horario, nunca con un bus inventado
-        {'grupo': 'dbus', 'linea': 'E7', 'destino': 'Altza', 'color': None,
+        {'grupo': 'dbus', 'linea': 'E7', 'destino': 'Altza', 'color': None, 'operador_id': 'dbus',
          'pasos': [{'minutos': 12, 'hora': '14:32', 'tiempo_real': False, 'viaje': 'v7', 'posicion': False}]}]},
     '/api/parada': {'id': '135', 'nombre': 'Boulevard', 'grupos': [{'linea': 'E5', 'destino': 'Prueba', 'pasos': [{'minutos': 3, 'origen': 'gps'}]}]},
     '/api/plan/favoritas': {'favoritas': [{'operador': 'dbus', 'linea': 'E5', 'grupo': 'dbus', 'color': None, 'modo': 'bus', 'sin_servicio': False, 'sentidos': [
@@ -220,7 +220,8 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
     pildora = lambda: ev("(() => { const p = document.querySelector('#pildora-bus'); return !p.hidden && [p.dataset.estado, p.innerText.replace(/\\s+/g, ' ')]; })()")
     # 1) con posición: un solo vehículo con recorrido, la píldora sobre la hoja recogida
     previos = ev("document.querySelectorAll('.destino-bus').length")      # los de Tus líneas (si hay): vuelven al cerrar
-    pag.click(fila('E1'))
+    pag.focus(fila('E1'))
+    pag.keyboard.press('Enter')                 # con teclado: el foco debe ir a la píldora, no quedarse en body
     try:
         pag.wait_for_function(abierta + " === 'false' && !document.querySelector('#pildora-bus').hidden", timeout=3000)
         pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
@@ -242,12 +243,16 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
         pag.wait_for_timeout(600)
         if not ev("document.querySelector('#pb-cuando').textContent.includes('Amara')"):    # nombre de la parada (Amara) junto a los minutos
             fallos.append('Seguir: los minutos no llevan el nombre de la parada')
+    if ev("document.activeElement.id") != 'pb-cerrar':
+        fallos.append(f"Seguir: al abrir con teclado el foco no está en la ✕ ({ev('document.activeElement.tagName')})")
     # ✕: vuelve todo (hoja abierta, lista y scroll, vehículos)
     pag.click('#pb-cerrar')
     try:
         pag.wait_for_function("document.querySelector('#pildora-bus').hidden && " + abierta + " === 'true'", timeout=3000)
     except PlaywrightTimeout:
         fallos.append('Seguir: ✕ no cierra la píldora y devuelve la hoja')
+    if ev("document.activeElement.closest('li.salida')?.dataset.linea") != 'E1':
+        fallos.append('Seguir: al cerrar el foco no vuelve a la fila de la que venías')
     maximo = ev("document.querySelector('#hoja-cuerpo').scrollHeight - document.querySelector('#hoja-cuerpo').clientHeight")
     scroll, restos = ev("document.querySelector('#hoja-cuerpo').scrollTop"), ev("document.querySelectorAll('.destino-bus').length")
     if scroll != min(30, maximo) or restos != previos:

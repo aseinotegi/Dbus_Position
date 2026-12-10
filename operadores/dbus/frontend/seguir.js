@@ -12,7 +12,7 @@ export const PASADO_CIERRA_MS = 20000;     // «ya ha pasado» se cierra solo si
 // El seguimiento que sale de los `data-*` de una fila (cerca.js: htmlSalidasCerca); null si la fila no trae viaje que seguir
 export function seguimientoDeFila(ds) {
   if (!ds || !ds.viaje || !ds.parada) return null;
-  return { viaje: ds.viaje, parada: ds.parada, grupo: ds.grupo, linea: ds.linea, destino: ds.destino, color: ds.color || '#555',
+  return { viaje: ds.viaje, parada: ds.parada, grupo: ds.grupo, linea: ds.linea, operador: ds.operador || '', destino: ds.destino, color: ds.color || '#555',
     hora: ds.hora || '', minutos: Number(ds.minutos) || 0, pasando: ds.pasando === '1', posicion: ds.posicion === '1' };
 }
 
@@ -49,7 +49,7 @@ export function textosPildora(seg, { enVivo, repeticion = false, relojMs = null 
 
 export function crearSeguir({ estado, mapa, capas, fuera }) {
   const $ = (s) => document.querySelector(s);
-  let antes = null, avisoTimer = null, empujado = false, ignorarPop = false;
+  let antes = null, foco = null, avisoTimer = null, empujado = false, ignorarPop = false;
   const modoRepeticion = () => estado.datos?.modo === 'simulacion';
 
   const enVivo = () => !!estado.seguido && estado.seguido.posicion !== false && !!vehiculoQueViene(estado.seguido.grupo, estado.seguido.viaje, estado.datos, estado.trenes);
@@ -83,7 +83,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     $('#pb-aviso').hidden = !x.aviso || accion;           // una frase que se anuncia sola, o un botón si hay un siguiente que seguir
     $('#pb-siguiente').hidden = !accion;
     ponerTexto($(accion ? '#pb-siguiente' : '#pb-aviso'), texto);
-    $('#pb-abrir').disabled = !fuera.operadorDe(sg.grupo, sg.linea);
+    $('#pb-abrir').disabled = !sg.operador || !!sg.sinFicha;     // sin ficha que abrir, no parece pulsable
     ubicar();
   }
 
@@ -92,6 +92,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     clearTimeout(avisoTimer);
     if (nuevo) {
       antes = { centro: mapa.getCenter(), zoom: mapa.getZoom() };
+      foco = { parada: seg.parada, viaje: seg.viaje };       // la fila a la que volver (teclado y lectores de pantalla)
       capas.forEach((c) => mapa.removeLayer(c));
       if (!empujado) { history.pushState({ seguir: true }, ''); empujado = true; }
     }
@@ -99,6 +100,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     fuera.alternarHoja(false);
     fuera.repintar();                       // vehículos y recorrido: solo los de este viaje
     pintar();
+    $('#pb-cerrar').focus?.();              // la hoja se recoge: el foco no se queda en una fila que ya no se ve
   }
 
   // Cerrar: todo vuelve como estaba (hoja abierta con su lista y su scroll, encuadre y capas), salvo lo que hizo la
@@ -112,8 +114,12 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     fuera.repintar();
     $('#pildora-bus').hidden = true;
     if (vista && antes) mapa.setView(antes.centro, antes.zoom);
-    if (hoja && document.body.dataset.vista === 'cerca') fuera.alternarHoja(true);
-    antes = null;
+    if (hoja && document.body.dataset.vista === 'cerca') {
+      fuera.alternarHoja(true);
+      const fila = [...document.querySelectorAll('li.salida')].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);
+      (fila?.querySelector('.salida-fila') || $('#hoja-asa'))?.focus?.();      // a la fila de la que venías; si ya no está, al asa de la hoja
+    }
+    antes = null; foco = null;
   }
 
   // Lo último que llegó de la parada que sigues: minutos al día, o «ya ha pasado» con el siguiente a un toque
@@ -153,12 +159,14 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     $('#panel-cerca').addEventListener('click', (e) => { const li = e.target.closest('li.salida'); if (li && e.target.closest('.salida-fila')) alTocarFila(li); });
     $('#pb-cerrar').addEventListener('click', () => cerrar());
     $('#pb-siguiente').addEventListener('click', seguirSiguiente);
-    $('#pb-abrir').addEventListener('click', () => {            // la ficha de la línea
-      const sg = estado.seguido, op = sg && fuera.operadorDe(sg.grupo, sg.linea);
-      if (!op) return;
+    $('#pb-abrir').addEventListener('click', async () => {      // la ficha de la línea, si responde; si no, la píldora deja de ser pulsable
+      const sg = estado.seguido;
+      if (!sg?.operador) return;
+      if (!(await fuera.fichaDisponible(sg.operador, sg.linea))) { sg.sinFicha = true; pintar(); return; }
+      if (estado.seguido !== sg) return;
       cerrar({ hoja: false, vista: false });
       fuera.abrirVista('lineas');
-      fuera.abrirLinea(op, sg.linea);
+      fuera.abrirLinea(sg.operador, sg.linea);
     });
     window.addEventListener('popstate', () => {
       if (ignorarPop) { ignorarPop = false; return; }
