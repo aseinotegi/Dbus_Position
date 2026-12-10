@@ -4,6 +4,9 @@
 export const panelesDe = (tab) => ({ cerca: tab !== 'cerca', planifica: tab !== 'planifica', lista: tab !== 'buses', planificando: tab === 'planifica' });
 // Arrastrar la cabecera: abre al subir y cierra al bajar, solo si se movió de verdad (más de 30 px); si no, null
 export const gestoHoja = (dy, arrastrado) => (arrastrado && Math.abs(dy) > 30 ? dy < 0 : null);
+// Un toque en el mapa recoge la hoja si está desplegada, salvo en Planifica (ahí se escribe). Leaflet no da «click»
+// al arrastrar ni al hacer zoom, y las marcas no lo propagan: abren su parada sin recoger la hoja.
+export const recogeAlTocarMapa = (abierta, tab) => abierta === true && tab !== 'planifica';
 
 export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera }) {
   const $ = (s) => document.querySelector(s);
@@ -27,6 +30,8 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     if (abrir != null) alternarHoja(abrir);
   });
   asa.addEventListener('click', () => { if (!arrastrado) alternarHoja(); arrastrado = false; });
+
+  mapa.on('click', () => { if (recogeAlTocarMapa($('#hoja-buses').dataset.abierta === 'true', estado.tab)) alternarHoja(false); });
 
   function cambiarTab(tab) {
     estado.tab = tab;

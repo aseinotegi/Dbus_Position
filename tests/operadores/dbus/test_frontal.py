@@ -1176,6 +1176,7 @@ console.log(JSON.stringify({
   bienvenida: w.htmlOpcionesBienvenida().match(/data-grupo="(\w+)"/g).join(),
   tipos: [...w.htmlOpcionesBienvenida().matchAll(/g-(\w+) t-(\w+)/g)].map((m) => `${m[1]}:${m[2]}`).join(),
   hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.panelesDe('planifica'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
+  recoge: [h.recogeAlTocarMapa(true, 'cerca'), h.recogeAlTocarMapa(true, 'buses'), h.recogeAlTocarMapa(false, 'cerca'), h.recogeAlTocarMapa(true, 'planifica'), h.recogeAlTocarMapa(undefined, 'cerca')],
   trazados: [[0, 1, 2, 3, 4, 9].map(z.esperaTrazados), z.paradasDeFeatures([{ properties: { tipo: 'parada', stop_id: 's1', nombre: 'A' }, geometry: { coordinates: [-2, 43] } }, { properties: { tipo: 'linea' }, geometry: {} }])],
 }));
 """
@@ -1251,6 +1252,9 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertEqual((cerca['cerca'], cerca['lista']), (False, True))
         self.assertEqual((planifica['planifica'], planifica['planificando']), (False, True))
         self.assertEqual([subir, bajar, corto, quieto], [True, False, None, None], 'solo un arrastre de más de 30 px abre o cierra')
+
+    def test_un_toque_en_el_mapa_recoge_la_hoja_salvo_cerrada_o_en_planifica(self):
+        self.assertEqual(self.salida()['recoge'], [True, True, False, False, False])
 
     def test_trazados_espera_creciente_con_tope_y_paradas_de_la_linea(self):
         espera, paradas = self.salida()['trazados']
