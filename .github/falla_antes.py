@@ -129,8 +129,10 @@ class Resultado(unittest.TestResult):
 
 def veredicto(problemas, objetivos, por_prueba):
     """(correcto, motivos). ``por_prueba``: id → [(estado, tipo, traza)], incluidos fixtures de clase o módulo."""
-    motivos = list(problemas)
-    if not objetivos and not problemas:
+    if problemas:
+        return False, list(problemas)
+    motivos = []
+    if not objetivos:
         motivos.append('La rama no añade ni cambia ningún método test_*: no hay nada que demuestre el fallo.')
     for prueba in objetivos:
         estados = {e for e, _, _ in por_prueba.get(prueba, [])}
