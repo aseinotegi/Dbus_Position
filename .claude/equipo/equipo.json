@@ -1,0 +1,9 @@
+{
+  "_leeme": "Configuración de este proyecto para el núcleo común (equipo-agentes): estado y marca de cron del control de uso, carpeta donde se relanza al maestro y umbrales (decisión del director 9/12/2026: pausa al 98 %).",
+  "nombre": "gipuzkoa-equipo",
+  "carpeta": "~/Dbus_Position",
+  "umbrales": {
+    "five_hour": {"ahorro": 0.90, "pausa": 0.98},
+    "seven_day": {"ahorro": 0.90, "pausa": 0.98}
+  }
+}
