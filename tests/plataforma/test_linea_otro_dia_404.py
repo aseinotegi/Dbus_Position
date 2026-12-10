@@ -1,15 +1,17 @@
-"""Ficha de línea (#137): sin servicio en la ventana de 7 días sigue siendo 404 (no falla antes: ya era así)."""
+"""Ficha de línea (#137): comportamientos que ya eran así en main y se conservan (no fallan antes)."""
 
 import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
 from plataforma.planificador import horarios as horarios_mod
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
+from plataforma.red_multimodal import red as red_mod
 
 H = 3600
 
@@ -43,7 +45,7 @@ class TestFichaSinServicio(unittest.TestCase):
                 salidas['dbus:B1'] = 1
             horarios_mod.guardar({'version': horarios_mod.VERSION, 'fecha': d.isoformat(), 'salidas': salidas},
                                  self.s.ruta_resumen(d))
-        self.cliente = TestClient(crear_app(self.s))
+        self.cliente = TestClient(crear_app(self.s), raise_server_exceptions=False)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -57,6 +59,21 @@ class TestFichaSinServicio(unittest.TestCase):
                                          self.s.ruta_resumen(self.hoy + timedelta(days=n)))
             r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': linea})
             self.assertEqual(r.status_code, 404)
+
+    def test_asegurar_horario_no_guarda_la_red_de_hoy_ni_la_de_manana(self):
+        for n in (0, 1):
+            dia = self.hoy + timedelta(days=n)
+            self.s.ruta(dia).unlink(missing_ok=True)
+            red = dict(red_dia(dia, [patron('8', 3600)]), version=red_mod.VERSION)
+            with mock.patch.object(self.s, 'gtfs_mas_reciente', return_value=({'x': 1}, 0)), \
+                    mock.patch.object(red_mod, 'construir', return_value=red):
+                self.s.asegurar_horario(dia)
+            self.assertFalse(self.s.ruta(dia).exists(), 'esa red es de asegurar_red (un solo escritor)')
+
+    def test_fallo_interno_es_500_no_503(self):
+        with mock.patch('plataforma.planificador.lineas.detalle', side_effect=KeyError('x')):
+            r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'})
+        self.assertEqual(r.status_code, 500)
 
 
 if __name__ == '__main__':

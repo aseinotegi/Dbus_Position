@@ -1,6 +1,7 @@
 """Ficha de línea sin servicio hoy (#137): el búho se abre con el horario del próximo día con servicio."""
 
 import tempfile
+import threading
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
@@ -100,6 +101,47 @@ class TestFichaOtroDia(unittest.TestCase):
         d = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'}).json()
         self.assertEqual(d.get('fecha'), self.hoy.isoformat())
         self.assertIs(d.get('servicio_hoy'), True)
+
+
+    def test_sin_resumenes_aun_da_503_y_no_404(self):
+        for n in range(1, 7):
+            self.s.ruta_resumen(self.hoy + timedelta(days=n)).unlink()
+        r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.headers.get('retry-after'), '60')
+
+
+class TestGuardarConcurrente(unittest.TestCase):
+    def test_dos_escritores_dejan_una_red_valida_y_sin_temporales(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / 'red-20261212.json.gz'
+            red = dict(red_dia(date(2026, 12, 12), [patron('B1', 3600)]), version=red_mod.VERSION)
+            errores = []
+
+            def escribir():
+                try:
+                    for _ in range(15):
+                        red_mod.guardar(red, ruta)
+                except BaseException as e:   # noqa: BLE001
+                    errores.append(e)
+
+            hilos = [threading.Thread(target=escribir) for _ in range(4)]
+            for h in hilos:
+                h.start()
+            for h in hilos:
+                h.join()
+            self.assertEqual(errores, [])
+            self.assertEqual(red_mod.cargar(ruta)['fecha'], '2026-12-12')
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], [ruta.name])
+
+    def test_si_falla_la_escritura_no_queda_temporal_ni_se_pisa_la_red(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / 'red-20261212.json.gz'
+            red_mod.guardar({'fecha': 'buena'}, ruta)
+            with self.assertRaises(TypeError):
+                red_mod.guardar({'x': object()}, ruta)
+            self.assertEqual(red_mod.cargar(ruta), {'fecha': 'buena'})
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], [ruta.name])
 
 
 if __name__ == '__main__':

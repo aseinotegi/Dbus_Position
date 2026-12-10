@@ -38,6 +38,10 @@ def log(texto):
 INCOHERENTES_SEGUIDOS = 3     # tantos refrescos seguidos con viajes incoherentes y /salud deja de decir «sano»
 
 
+class FichaEnPreparacion(Exception):
+    """La ficha de otro día aún no se puede servir (horarios o red en preparación): 503 con ``Retry-After``."""
+
+
 class Servicio:
     def __init__(self, carpeta_gtfs=None, carpeta_red=None, dsn=None, tiempo_real=True):
         self.carpeta_gtfs = Path(carpeta_gtfs or os.environ.get('PLANIFICADOR_GTFS') or DATOS / 'operadores')
@@ -146,7 +150,8 @@ class Servicio:
         feeds, reciente = self.gtfs_mas_reciente()
         if not feeds:
             raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
-        red_ok = self.ruta(dia).exists() and self.ruta(dia).stat().st_mtime >= reciente   # la ficha de línea la necesita
+        propia = dia <= date.today() + timedelta(days=1)       # hoy y mañana: su red es de asegurar_red
+        red_ok = propia or (self.ruta(dia).exists() and self.ruta(dia).stat().st_mtime >= reciente)
         if red_ok and ruta.exists() and self.ruta_resumen(dia).exists() and ruta.stat().st_mtime >= reciente:
             try:
                 if horarios_mod.cargar(self.ruta_resumen(dia)).get('version') == horarios_mod.VERSION:
@@ -159,7 +164,8 @@ class Servicio:
             red = red_mod.cargar(red_dia)               # hoy y mañana ya tienen su red
         else:
             red = red_mod.construir(feeds, dia, avisar=lambda t: None)
-            red_mod.guardar(red, red_dia)               # la ficha de línea de ese día la carga de aquí, sin construir
+            if dia > date.today() + timedelta(days=1):  # hoy y mañana son de asegurar_red: un solo escritor
+                red_mod.guardar(red, red_dia)           # la ficha de línea de ese día la carga de aquí, sin construir
         horario = horarios_mod.extraer(red)
         del red
         horarios_mod.guardar(horario, ruta)
@@ -416,21 +422,26 @@ class Servicio:
 
         Coste acotado: el día se elige con los resúmenes de horarios (ya preparados y cacheados). La petición nunca
         construye una red: solo carga la guardada por ``asegurar_horario`` si existe, es de la versión actual y no es
-        más antigua que el GTFS; si no, ``LookupError`` (503 con ``Retry-After``). En memoria queda la ficha (no la
+        más antigua que el GTFS; si no, ``FichaEnPreparacion`` (503 con ``Retry-After``). En memoria queda la ficha (no la
         red), por línea, día y mtime del fichero; sin ``proximas``: en otro día no hay «próximas»."""
         clave = f'{operador}:{linea}'
+        faltan = False
         for n in range(1, horarios_mod.DIAS):
             dia = hoy + timedelta(days=n)
             ruta = self.ruta_resumen(dia)
             try:
                 if not ruta.exists():
+                    faltan = True
                     continue
                 viajes = self._leer_cacheado(self._resumenes, ruta, horarios_mod.DIAS)['salidas'].get(clave)
             except (OSError, ValueError):
+                faltan = True
                 continue
             if not viajes:
                 continue
             return self._ficha_de_dia(operador, linea, dia)
+        if faltan:       # aún se preparan los horarios (tras arrancar): no afirmar «sin servicio»
+            raise FichaEnPreparacion('Resúmenes de horarios aún en preparación')
         return None
 
     def _ficha_de_dia(self, operador, linea, dia):
@@ -438,9 +449,9 @@ class Servicio:
         try:
             mtime = ruta.stat().st_mtime
         except OSError:
-            raise LookupError(f'Red del {dia} aún en preparación') from None
+            raise FichaEnPreparacion(f'Red del {dia} aún en preparación') from None
         if mtime < self.gtfs_mas_reciente()[1]:
-            raise LookupError(f'Red del {dia} más antigua que el GTFS')
+            raise FichaEnPreparacion(f'Red del {dia} más antigua que el GTFS')
         k = (operador, linea, dia, mtime)
         with self.lock:
             if k in self._fichas:
@@ -451,7 +462,7 @@ class Servicio:
                     return self._fichas[k]
             red = red_mod.cargar(ruta)
             if red.get('version', 1) < red_mod.VERSION:
-                raise LookupError(f'Red del {dia} de versión antigua')
+                raise FichaEnPreparacion(f'Red del {dia} de versión antigua')
             d = lineas_mod.detalle(red, operador, linea, 0, proximas=0)
             del red
             ficha = None if d is None else dict(d, fecha=dia.isoformat(), servicio_hoy=False)

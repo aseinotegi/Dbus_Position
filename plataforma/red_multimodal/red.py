@@ -13,8 +13,11 @@ Es la base del planificador de viajes (paso 2, RAPTOR). La estructura sigue la d
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import math
+import os
+import tempfile
 from collections import Counter, defaultdict
 from datetime import date
 
@@ -129,11 +132,20 @@ def calcular_transbordos(paradas):
 
 # ------------------------------------------------------------------------------------------ guardar y cargar
 def guardar(red, ruta):
+    """Escritura atómica con temporal único: dos escritores a la vez dejan un fichero válido (gana el último)."""
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ruta.with_suffix('.tmp')
-    with gzip.open(tmp, 'wt', encoding='utf-8') as f:
-        json.dump(red, f, ensure_ascii=False, separators=(',', ':'))
-    tmp.replace(ruta)
+    fd, tmp = tempfile.mkstemp(dir=ruta.parent, prefix=ruta.name + '.', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'wb') as crudo, gzip.GzipFile(fileobj=crudo, mode='wb') as gz, \
+                io.TextIOWrapper(gz, encoding='utf-8') as f:
+            json.dump(red, f, ensure_ascii=False, separators=(',', ':'))
+        os.replace(tmp, ruta)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def cargar(ruta):

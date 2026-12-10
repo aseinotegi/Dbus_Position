@@ -32,7 +32,7 @@ from . import horarios as horarios_mod
 from . import lineas as lineas_mod
 from . import vias as vias_mod
 from .raptor import etiquetas
-from .servicio import Servicio
+from .servicio import FichaEnPreparacion, Servicio
 
 MODOS = {'bus': 'Bus', 'tren': 'Tren', 'metro': 'Metro', 'tranvía': 'Tranvía', 'funicular': 'Funicular'}
 
@@ -219,7 +219,7 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         """Una línea: recorrido y paradas por sentido, próximas salidas y horario del día."""
         try:
             d = servicio.linea(operador, linea)
-        except LookupError:
+        except FichaEnPreparacion:
             raise HTTPException(503, 'La ficha de ese día aún se está preparando', headers={'Retry-After': '60'})
         if d is None:
             raise HTTPException(404, 'Línea desconocida')
