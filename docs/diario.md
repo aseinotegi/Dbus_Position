@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · CI sin avisos falsos y procedimiento del equipo en la Raspberry
+
+**Problema (director)**: llegaban avisos de fallo de GitHub cada vez que se subía algo. Main estaba en verde: los
+fallos eran a propósito (ramas `*/prueba-*` que demuestran que una prueba falla antes del arreglo), más ejecuciones
+dobles (push y PR) y canceladas. **Hecho**: PR #110 (operacion) — la CI de ramas corre solo en el PR y en main, Node
+fijado (26.15.0) y un workflow «Falla antes del arreglo» que sale **en verde** cuando cada prueba nueva o cambiada
+falla por aserción o por un import de algo aún inexistente, y en rojo si pasa, si falla por otra causa (entorno, base,
+errata), si se omite o si la rama trae algo más que pruebas. El revisor lo bloqueó una vez por verdes falsos. Este PR
+cambia el procedimiento en CLAUDE.md, backend, frontend y revisor; `/estado` sin `ssh as@`; Node en `pruebas.sh`;
+ficheros temporales con prefijo del agente (dos agentes se pisaron una descripción de PR en el scratchpad). Cierra #92
+(se mantiene el worktree manual en vez de `isolation: worktree`: funciona y no hay motivo para cambiarlo ahora).
+
 ## 10/12/2026 (jueves) · v0.67.8 · Borde en los vehículos estimados (#103)
 
 **Hecho**: PR #107 (backend). La causa de los 6 `IndexError` del planificador era un borde (`ahora` igual a la última

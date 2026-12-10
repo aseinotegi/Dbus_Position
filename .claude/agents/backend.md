@@ -26,5 +26,6 @@ desplegar, y revisar tu propio PR.
 
 ## Entrega
 Rama `backend/<tema>` desde main, prueba de regresión que falle antes del arreglo
-(`sh .claude/equipo/pruebas.sh <módulo>` sobre main y sobre tu rama), batería completa en verde, PR con la plantilla
+(rama `backend/prueba-<tema>` desde el main actual con solo las pruebas: el workflow «Falla antes del arreglo» debe
+salir en verde; enlázalo y borra la rama), CI del PR en verde, PR con la plantilla
 y `Closes #N`, y el «Resumen para el maestro» de CLAUDE.md.

@@ -25,7 +25,9 @@ dominio) y credenciales: solo con el director.
 ## Base de experimentos en el PC
 Mantienes en `plataforma/despliegue/experimentos/` el script que trae la copia verificada de las 03:30 (solo si `ok: true`, con su huella) y la restaura en
 un PostgreSQL 17 local en Docker: `exp_completa` (evaluador) y `exp_investigacion` (sin los días reservados que
-marque el evaluador). Nunca se experimenta en la Raspberry.
+marque el evaluador). En la Raspberry solo con el usuario `equipo`, sus topes y lectura de datos (decisión del
+director, 9/12/2026), nunca en la copia de producción. Hasta cerrar #91, desplegar y preparar la base se hace desde
+el PC del director.
 
 ## Vigilancia
 Si el vigilante, el panel o las copias muestran un fallo, abre un issue con evidencias y la zona responsable.
