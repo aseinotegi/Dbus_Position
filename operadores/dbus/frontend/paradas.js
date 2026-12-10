@@ -23,6 +23,10 @@ export const GLIFO = {
 // sabía qué contaba cada una. Ahora las paradas de autobús solo aparecen de cerca (zoom 15), una a una y sin burbujas;
 // las estaciones de tren, pocas y útiles para orientarse, siempre. Las únicas burbujas con número son de vehículos.
 const ZOOM_PARADAS_BUS = 15, ZOOM_ESTACIONES = 11;
+// Al abrir una parada el mapa se recentra sin animar: la parada salta y un segundo toque (el de quien repite) cae en el
+// mapa. Ese click no debe cerrar la ficha recién abierta; pasado este plazo, tocar el mapa la cierra como siempre.
+export const ESPERA_TRAS_ABRIR_MS = 600;
+export const tocarMapaCierra = (ahora, abiertaEn) => abiertaEn == null || ahora - abiertaEn >= ESPERA_TRAS_ABRIR_MS;
 export const crearCluster = (L, grupo, zoomDetalle, buses) => L.markerClusterGroup({
   chunkedLoading: true, showCoverageOnHover: false, spiderfyOnMaxZoom: false, maxClusterRadius: 60,
   disableClusteringAtZoom: zoomDetalle, clusterPane: 'paradas',
@@ -53,7 +57,7 @@ export function agruparEstaciones(paradas, distancia = distHaversine) {
 }
 
 
-export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus, tus }) {
+export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus, tus, alAbrir, reloj = Date.now }) {
   const $ = (s) => document.querySelector(s);
   const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
   const iconos = {};
@@ -182,7 +186,10 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
 
   // Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
   const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
+  let abiertaEn = null;
   async function abrirTarjeta(latlng, cargar, parada) {
+    alAbrir?.();       // abrir una parada cierra «seguir este bus»: su píldora taparía la ficha entera (z-index igual, más abajo en el DOM)
+    abiertaEn = reloj();
     if (!esMovil()) {
       // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
       const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] })
@@ -208,7 +215,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   }
   function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
   $('#hoja-parada-cerrar').onclick = cerrarTarjeta;
-  mapa.on('click', cerrarTarjeta);
+  mapa.on('click', () => { if (tocarMapaCierra(reloj(), abiertaEn)) cerrarTarjeta(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarjeta(); });
 
   function abrirParada(stopId, latlng, parada) {

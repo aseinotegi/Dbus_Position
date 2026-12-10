@@ -4,6 +4,21 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.70.3 · Paradas que no responden al toque (#164, P1)
+
+**Hecho**: el director, en Zarategi, no podía abrir ninguna parada (Dbus, Lurraldebus, Euskotren) mientras buses y
+ubicación respondían. La hipótesis del maestro (el SVG del pane `tramos`) era falsa: tiene `pointer-events: none`.
+Frontend lo midió en producción (Playwright táctil, 390 px, 569 paradas en «Todo») y halló: la píldora de seguir
+(`z-index` 700, después en el DOM) tapaba la ficha entera mientras cargaba; la caja de 46×46 del bus se tragaba
+toques (3,5 %); un segundo toque caía en el mapa y cerraba la ficha; y paradas apiladas (16 % casi tapadas, 20 % a
+zoom 15), que abren la de encima. PR #167: abrir una parada, tren o bici cierra el seguimiento (`vista:false`); solo
+un círculo de 26 px del bus es tocable; el click del mapa se ignora 600 ms tras abrir. Revisor: APROBADO. «Falla
+antes»: 48661963218. Pruebas 557 → 562. Pendiente: las paradas apiladas, con el plan del estratega en #165 (área de
+44 px y la más cercana al dedo) y #166 (pilas con lista «{n} paradas aquí»), por delante de F2; la caja de 60×60 del
+icono de tren tapa paradas (Amara, Atotxa), en #165; el foco cae al `body` al cerrar el seguimiento; una prueba
+regex sobre `app.js` que conviene sustituir por humo; `performance.now` en vez de `Date.now`. El círculo de 26 px
+del bus está por debajo de 44 px: lo prueba el director en la calle.
+
 ## 10/12/2026 (jueves) · v0.70.2 · Favoritos, F1: preparación (#158)
 
 **Hecho**: PR #163 (frontend), primera entrega del plan del estratega para Favoritos B (#158–#161) e idioma (L1,

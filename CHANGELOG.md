@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.70.3] · 10/12/2026 · Las paradas responden al toque
+- Si estabas siguiendo un autobús, tocar una parada (o un tren o una estación de bici) no hacía nada visible: la
+  etiqueta del seguimiento tapaba la ficha. Ahora el seguimiento se cierra y la ficha se ve entera.
+- Un autobús que pasa al lado de una parada ya no se queda con el toque: solo responde un círculo alrededor del bus.
+- Tocar dos veces seguidas una parada ya no la abre y la cierra al momento.
+
 ## [0.70.2] · 10/12/2026 · Preparando Favoritos
 - Puedes guardar hasta 12 líneas; al intentar añadir la 13.ª, la app lo dice y no la guarda. Si ya tenías más
   guardadas, se conservan todas y todas tienen sus tiempos.

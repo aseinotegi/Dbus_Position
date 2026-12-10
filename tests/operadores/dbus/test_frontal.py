@@ -884,9 +884,6 @@ class TestUtilJs(unittest.TestCase):
         self.assertEqual(self.s['tramo'][1], [43, -1.99])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 HARNES_PARADAS = r"""
 const v = await import(process.argv[2] + '/vias.js');
@@ -2164,3 +2161,91 @@ class TestFavoritasApiEImportar(unittest.TestCase):
         total, intactas, aviso, _ = self.s['roto']
         self.assertEqual((total, intactas), (5, True))
         self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')
+
+
+HARNES_TOQUES = r"""
+globalThis.t = (s) => s;
+globalThis.window = { matchMedia: () => ({ matches: true }) };      // móvil: la ficha es la hoja de abajo
+const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: () => null });
+const els = {};
+globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListener() {}, body: { dataset: {} } };
+const L = { markerClusterGroup: () => ({ addTo() { return this; }, remove() {} }), layerGroup: () => ({ addTo() { return this; }, remove() {} }),
+  divIcon: (o) => o, latLng: (a, b) => [a, b] };
+const registro = [];
+const clicks = [];
+const mapa = { on: (ev, f) => { if (ev === 'click') clicks.push(f); }, getZoom: () => 16,
+  setView: () => registro.push('setView'), panBy: () => registro.push('panBy') };
+let ahora = 1000;
+const { crearParadas } = await import(process.argv[2] + '/paradas.js');
+const par = crearParadas({ estado: { seleccion: new Set(), todas: [] }, L, mapa, params: new URLSearchParams(), verGrupo: () => true, lineaFoco: () => null,
+  lineasActivas: () => [], avisosParada: () => [], htmlAvisosTarjeta: () => '', etiquetaSalida: () => '', enfocarBus: () => {}, tus: { ponerEstrella() {} },
+  alAbrir: () => registro.push('alAbrir'), reloj: () => ahora });
+const hoja = document.querySelector('#hoja-parada');
+await par.abrirTarjeta([43.3, -1.98], async () => '<p>x</p>', { id: 'dbus:1', nombre: 'X' });
+const trasAbrir = { hidden: hoja.hidden, registro: registro.slice() };
+const tocarMapa = (ms) => { ahora = 1000 + ms; clicks.forEach((f) => f()); return hoja.hidden; };
+const a100 = tocarMapa(100), a599 = tocarMapa(599);
+const a600 = tocarMapa(600);
+// y una vez cerrada, se vuelve a abrir y vale otro plazo
+ahora = 5000; await par.abrirTarjeta([43.3, -1.98], async () => '<p>x</p>', { id: 'dbus:1', nombre: 'X' });
+const reabierta = hoja.hidden; ahora = 5300; clicks.forEach((f) => f());
+console.log(JSON.stringify({ trasAbrir, a100, a599, a600, reabierta, aTiempo: hoja.hidden }));
+"""
+
+
+class TestToquesParadasJs(unittest.TestCase):
+    """P1 (#164): la ficha de parada siempre visible, sin segundos toques que la cierren y sin buses que tapen la parada."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestToquesParadasJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'toques.mjs'
+                guion.write_text(HARNES_TOQUES, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestToquesParadasJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestToquesParadasJs._salida
+
+    def test_abrir_una_parada_cierra_el_seguimiento_antes_de_mover_el_mapa(self):
+        # la píldora de «seguir este bus» (z-index 700, más abajo en el DOM) tapaba la ficha entera, «Cargando…» incluido
+        tras = self.s['trasAbrir']
+        self.assertFalse(tras['hidden'], 'la ficha se abre')
+        self.assertEqual(tras['registro'][:1], ['alAbrir'], 'primero se cierra el seguimiento (que no devuelva el mapa a su sitio después)')
+        self.assertEqual(tras['registro'].count('alAbrir'), 1)
+
+    def test_app_cierra_el_seguimiento_al_abrir_una_parada(self):
+        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertRegex(js, r'alAbrir: \(\) => seguir\.cerrar\(\{ hoja: false, vista: false \}\)',
+                         'sin vista:false el seguimiento devolvería el mapa a donde estaba y la parada saldría de la pantalla')
+
+    def test_un_segundo_toque_no_cierra_la_ficha_recien_abierta(self):
+        self.assertFalse(self.s['a100'], 'el toque de repetición cae en el mapa porque la parada salta al recentrar')
+        self.assertFalse(self.s['a599'])
+
+    def test_un_toque_en_el_mapa_pasados_600_ms_la_cierra(self):
+        self.assertTrue(self.s['a600'])
+        self.assertFalse(self.s['reabierta'])
+        self.assertFalse(self.s['aTiempo'], 'cada apertura tiene su propio plazo')
+
+    def test_las_esquinas_transparentes_del_icono_de_bus_dejan_pasar_el_toque(self):
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+
+        def ultimo(selector):
+            valor = None
+            for sel, cuerpo in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+                if selector in [x.strip() for x in sel.split(',')]:
+                    m = re.search(r'pointer-events:\s*([a-z]+)', cuerpo)
+                    valor = m.group(1) if m else valor
+            return valor
+        self.assertEqual(ultimo('.leaflet-marker-icon.bus-animado'), 'none', 'la caja de 46×46 no recibe toques')
+        for visible in ('.bus2 img.vehiculo', '.bus2 .cuadro', '.bus2 .num'):
+            self.assertEqual(ultimo(visible), 'auto', f'{visible}: lo que se ve del bus sigue abriendo el bus')
+
+
+if __name__ == '__main__':
+    unittest.main()

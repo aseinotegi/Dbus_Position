@@ -396,6 +396,71 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
     return fallos
 
 
+def comprobar_toques(pag, lengua, capturas=None):
+    """#164: con «seguir este bus» activo, tocar una parada abre su ficha entera y quita la píldora (antes la píldora, con el
+    mismo z-index y más abajo en el DOM, la tapaba). Dos toques seguidos la dejan abierta; pasados 600 ms, tocar el mapa la cierra."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    ev = pag.evaluate
+    if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+        pag.click('#hoja-asa')
+    pag.wait_for_selector('#cerca-tus li.salida .salida-fila', timeout=5000)
+    pag.click('#cerca-tus li.salida[data-linea="E1"] .salida-fila')
+    try:
+        pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=3000)
+    except PlaywrightTimeout:
+        return ['Toques: no se pudo empezar a seguir un bus']
+    pag.wait_for_timeout(800)
+    punto = ev("""(() => { const m = document.querySelector('#mapa').getBoundingClientRect();
+      for (const i of document.querySelectorAll('.icono-parada.leaflet-marker-icon')) { const r = i.getBoundingClientRect();
+        const x = r.x + r.width / 2, y = r.y + r.height / 2;
+        if (x > 10 && x < innerWidth - 10 && y > m.y + 70 && y < innerHeight - 260 && i.contains(document.elementFromPoint(x, y))) return [x, y]; }
+      return null; })()""")
+    if not punto:
+        return ['Toques: con el seguimiento activo no hay ninguna parada tocable en el mapa (falta fixture)']
+    pag.touchscreen.tap(*punto)
+    try:
+        pag.wait_for_function("!document.querySelector('#hoja-parada').hidden", timeout=3000)
+    except PlaywrightTimeout:
+        return fallos + ['Toques: tocar una parada con el seguimiento activo no abre su ficha']
+    pag.wait_for_timeout(300)
+    if not ev("document.querySelector('#pildora-bus').hidden"):
+        fallos.append('Toques: abrir una parada no cierra el seguimiento (la píldora sigue)')
+    # la cabecera de la ficha (nombre, ★, ×) es lo que recibe el toque en su centro, no la píldora ni otra cosa
+    tapado = ev("""['#hoja-parada h3', '#hoja-parada-cerrar'].filter((s) => { const e = document.querySelector(s); if (!e) return true;
+      const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return r.height === 0 || !t || !t.closest('#hoja-parada'); })""")
+    if tapado:
+        fallos.append(f'Toques: la ficha de la parada queda tapada o sin cabecera ({tapado})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-toques-ficha-con-seguimiento.png')
+    # segundo toque (el del que repite): la parada ya no está ahí y cae en el mapa; no debe cerrar la ficha
+    pag.touchscreen.tap(*punto)
+    pag.wait_for_timeout(300)
+    if ev("document.querySelector('#hoja-parada').hidden"):
+        fallos.append('Toques: un segundo toque seguido cierra la ficha recién abierta')
+    pag.wait_for_timeout(700)
+    pag.touchscreen.tap(*punto)
+    pag.wait_for_timeout(300)
+    if not ev("document.querySelector('#hoja-parada').hidden"):
+        fallos.append('Toques: tocar el mapa pasados 600 ms no cierra la ficha')
+    if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':      # Cerca como estaba: la hoja abierta
+        pag.click('#hoja-asa')
+    return fallos
+
+
+def comprobar_toque_bus(pag):
+    """#164: la caja transparente de 46×46 del icono de un bus deja pasar el toque; la imagen, el número y un círculo central lo reciben."""
+    r = pag.evaluate("""(() => { const b = document.querySelector('.bus-animado'); if (!b) return null; const c = b.getBoundingClientRect();
+      const dentro = (x, y) => !!document.elementFromPoint(x, y)?.closest('.bus-animado');
+      const cuerpo = b.querySelector('.num').getBoundingClientRect();
+      return { esquina: dentro(c.left + 2, c.top + 2), cuerpo: dentro(cuerpo.x + cuerpo.width / 2, cuerpo.y + cuerpo.height / 2) }; })()""")
+    if r is None:
+        return ['Toques: no hay ningún bus en el mapa para comprobar su área tocable']
+    return ([] if not r['esquina'] else ['Toques: la esquina transparente del icono de un bus se traga el toque']) \
+        + ([] if r['cuerpo'] else ['Toques: el cuerpo del bus no recibe el toque'])
+
+
 def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
     """P3 (#138): «Tus paradas» arriba en Cerca (también sin ubicación): como mucho 2 salidas, «Sin salidas próximas», la que también
     está cerca lleva su número y la lista de Cerca la omite sin renumerar, y la estrella las guarda y las quita sin recargar."""
@@ -623,6 +688,7 @@ def main(argv=None) -> int:
         except PlaywrightTimeout:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
         fallos += comprobar_mapa(pag)
+        fallos += comprobar_toque_bus(pag)
         for vista in ('mapa', 'lineas', 'cerca', 'info'):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
             try:
@@ -650,6 +716,7 @@ def main(argv=None) -> int:
                 if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
                     pag.click('#hoja-asa')
                 fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
+                fallos += comprobar_toques(pag, a.lengua, a.capturas)
                 fallos += comprobar_tus_paradas(pag, a.con_ubicacion, f'{a.capturas}/{a.lengua}-tus-paradas.png' if a.capturas else None)
             if vista == 'lineas':
                 fallos += comprobar_lineas(pag, a.con_ubicacion)
