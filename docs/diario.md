@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.14 · Reestructuración del frontend: mapa.js (#117)
+
+**Hecho**: PR #130 (frontend): `mapa.js` (83 líneas: Leaflet, fondo con respaldo, créditos, panes y zoom); `app.js`
+2.344 → 2.276; los panes se crean todos al arrancar (mismo orden de pintado: Leaflet apila por z-index). Prueba nueva
+que recorre los módulos reales y falla con ciclos de imports, imports a módulos inexistentes o módulos > 400 líneas
+(cubre el riesgo residual de ciclos de Q25). Aprobado a la primera.
+
 ## 10/12/2026 (jueves) · v0.67.13 · Versionado genérico de los módulos del frontend (#117)
 
 **Hecho**: PR #129 (backend): todo import/export relativo `./X.js` de los `.js` servidos se versiona con la huella

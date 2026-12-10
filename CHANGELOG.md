@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.14] · 10/12/2026 · El mapa, en su propia pieza
+- La parte de la app que crea el mapa, su fondo y sus capas pasa a su propio fichero. No cambia nada de lo que ves;
+  una comprobación automática impide ahora que las piezas dependan unas de otras en círculo o crezcan de más.
+
 ## [0.67.13] · 10/12/2026 · Más orden por dentro, sin mezclas tras actualizar
 - El código de la app sigue partiéndose en piezas: el estado y la pestaña Información tienen ya su propio fichero.
   No cambia nada de lo que ves.
