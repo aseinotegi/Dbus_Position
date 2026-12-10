@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · sin versión · Pruebas de /linea sin fecha local (#169)
+
+**Hecho**: el revisor del #168 vio que `test_linea_otro_dia*` usaban `date.today()` en UTC mientras la API usa la
+hora de Madrid: fallaban cada día de 23:00 a 24:00 UTC (CI 48671312590). PR #170 (backend): reloj simulado
+(`tests/plataforma/test_reloj_fijo.py`) que imita `TZ=Europe/Madrid`; cada clase a las 23:30 y a las 00:30 UTC;
+pasan con TZ UTC, Tokio, Los Ángeles, Kiritimati y Pago Pago. Sin cambios en la API. Revisor: APROBADO. «Falla
+antes»: 48674145676. Pruebas 562 → 577. Abiertos: un solo origen del día de servicio en `servicio.py` y `api.py`
+(riesgo latente si faltara `TZ`, ligado a la acción 8 de Q24) y la laguna del workflow «Falla antes», que no ve
+cambios en `setUp` ni pruebas heredadas. Pendiente menor: un instante de día en las pruebas.
+
 ## 10/12/2026 (jueves) · v0.70.3 · Paradas que no responden al toque (#164, P1)
 
 **Hecho**: el director, en Zarategi, no podía abrir ninguna parada (Dbus, Lurraldebus, Euskotren) mientras buses y
