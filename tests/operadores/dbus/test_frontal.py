@@ -334,8 +334,9 @@ class TestPagina(unittest.TestCase):
         # Competencia C2 (8/12/2026): obras, desvíos y ascensores de Dbus y Renfe donde se mira la línea o la parada
         servidor = (FRONTAL.parent / 'backend' / 'mapa' / 'servidor.py').read_text(encoding='utf-8')
         self.assertIn("'/api/plan/avisos'", servidor, 'el mapa reenvía los avisos al planificador')
+        self.assertTrue((FRONTAL / 'salidas.js').exists() and (FRONTAL / 'lineas.js').exists(), 'avisos en salidas.js y lineas.js')
         js = frontend_js()
-        self.assertIn("fetch('/api/plan/avisos')", js)
+        self.assertIn("fetch('/api/plan/avisos')", (FRONTAL / 'lineas.js').read_text(encoding='utf-8'))
         self.assertIn('setInterval(cargarAvisos, REFRESCO_AVISOS_MS);', js)
         self.assertIn('${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}', js.split('function pintarDetalle()')[1])
         def funcion(nombre, texto=js, fin='\n  }\n'):
@@ -424,7 +425,8 @@ class TestPagina(unittest.TestCase):
 
     def test_a_donde_vas_oculto_pero_conservado(self):
         # Usuario (7/12/2026): ocultar «¿A dónde vas?» (Google Maps) en Líneas, sin borrarlo, por si vuelve
-        js = frontend_js()
+        self.assertTrue((FRONTAL / 'lineas.js').exists(), 'la pestaña Líneas está en lineas.js')
+        js = (FRONTAL / 'lineas.js').read_text(encoding='utf-8')
         self.assertIn('const MOSTRAR_ADONDE = false;', js)
         self.assertIn('function htmlADonde()', js)
         self.assertIn('MOSTRAR_ADONDE ? htmlADonde()', js)
