@@ -66,3 +66,35 @@ class TestVersionados(unittest.TestCase):
             finally:
                 http_.shutdown()
                 http_.server_close()
+
+
+class TestVersionadoGenerico(unittest.TestCase):
+    def _v(self, web, nombre, origen):
+        m = re.search(rf"'\./{re.escape(nombre)}\?v=([0-9a-f]{{12}})'", modulo_con_versiones(web, origen).decode())
+        self.assertIsNotNone(m, f'{origen} debe importar {nombre} con huella')
+        return m
+
+    def test_cadena_de_tres_modulos(self):
+        with tempfile.TemporaryDirectory() as d:
+            web = Path(d)
+            (web / 'app.js').write_text("import { b } from './b.js';\nexport * from \"./c.js\";\n", encoding='utf-8')
+            (web / 'b.js').write_text("import { c } from './c.js';\n", encoding='utf-8')
+            (web / 'c.js').write_text('export const c = 1;', encoding='utf-8')
+            fuera = "import './no_existe.js';\nimport '../util.js';\nimport './sub/x.js';\nimport 'https://x/y.js';\n"
+            (web / 'd.js').write_text(fuera + "import './c.js';", encoding='utf-8')
+            antes = (self._v(web, 'b.js', 'app.js').group(1), self._v(web, 'c.js', 'b.js').group(1))
+            self.assertIn('"./c.js?v=', modulo_con_versiones(web, 'app.js').decode())
+            self.assertTrue(modulo_con_versiones(web, 'd.js').decode().startswith(fuera), 'lista blanca: no se toca')
+            self.assertIn("./c.js?v=", modulo_con_versiones(web, 'd.js').decode())
+            (web / 'c.js').write_text('export const c = 22;', encoding='utf-8')
+            despues = (self._v(web, 'b.js', 'app.js').group(1), self._v(web, 'c.js', 'b.js').group(1))
+        self.assertNotEqual(antes[0], despues[0], 'cambiar c.js debe cambiar la URL de b.js en app.js')
+        self.assertNotEqual(antes[1], despues[1])
+
+    def test_ciclo_termina(self):
+        with tempfile.TemporaryDirectory() as d:
+            web = Path(d)
+            (web / 'a.js').write_text("import './b.js';", encoding='utf-8')
+            (web / 'b.js').write_text("import { a } from './a.js';", encoding='utf-8')
+            self.assertIn("./b.js?v=", modulo_con_versiones(web, 'a.js').decode())
+            self.assertIn("./a.js", modulo_con_versiones(web, 'b.js').decode())
