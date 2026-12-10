@@ -195,6 +195,7 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         return {'id': id, 'nombre': p['nombre'], 'municipio': p.get('municipio'),
                 'operador': operador_texto(p['operador']), 'hora_local': hhmm(ahora_s)[:5],
                 'lineas': [{'linea': g['linea'], 'destino': g['destino'], 'operador': operador_texto(g['operador']),
+                            'operador_id': g['operador'],
                             'grupo': g['grupo'], 'modo': MODOS.get(g['modo'], g['modo']),
                             'color': color_linea(g['color']),
                             'pasos': [{'minutos': max(0, round((x['salida_s'] - ahora_s) / 60)),
