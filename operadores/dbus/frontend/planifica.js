@@ -1,6 +1,7 @@
 /* Pestaña «Planifica»: viajes con todos los operadores de Gipuzkoa, con horas previstas donde hay tiempo real.
    Usa la API del servicio planificador a través del propio mapa (/api/plan/…). Depende de app.js (mapa, estado,
-   cambiarTab, alternarHoja, esc). */
+   cambiarTab, alternarHoja; los publica en window) y de util.js (esc, color). */
+import { esc, color } from './util.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas

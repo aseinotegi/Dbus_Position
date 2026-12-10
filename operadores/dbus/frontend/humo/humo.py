@@ -115,7 +115,7 @@ def main(argv=None) -> int:
         if not hojas:
             fallos.append('no se cargó ninguna hoja de estilo del CDN')
         fallos += [f'hoja sin reglas: {u}' for u, n in hojas if n == 0]
-        # La bienvenida (primera vez) se cierra con «Ver todo»; si ya no sale, se sigue
+        # La bienvenida (primera vez) se cierra con «Ver todo»; si no sale o no se cierra, es un fallo
         try:
             pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
             pag.click('#bienvenida-todo')
