@@ -36,7 +36,7 @@ SALIDAS = {
                                    'rumbo': 90, 'destino': 'Prueba', 'gps_utc': GPS, 'rastro': []}]},
     '/api/recorrido': {'puntos': [[ORIGEN[0], ORIGEN[1]], [ORIGEN[0] + 0.0067, ORIGEN[1]], [ORIGEN[0] + 0.0067, ORIGEN[1] + 0.0118]],
                        'acum': [0, 745, 1650]},   # primero al norte (rumbo 0°), luego al este
-    '/api/rutas': [],
+    '/api/rutas': [{'linea': 'E5', 'nombre': 'Prueba', 'gps': True}, {'linea': 'E7', 'nombre': 'Sin posición', 'gps': False}],
     '/api/lineas': {'type': 'FeatureCollection', 'features': []},
     # Líneas: una de Dbus y una de Euskotren; la ficha, el horario de hoy a 6 días y lo que falta en tu parada más cercana
     '/api/plan/lineas': {'lineas': [
@@ -70,7 +70,10 @@ SALIDAS = {
          'proximas': [{'minutos': 3, 'tiempo_real': True, 'viaje': 'v9'}]}]}]},
     '/api/plan/avisos': [],
     '/api/plan/bidegorris': {'type': 'FeatureCollection', 'features': []},
-    '/api/plan/bici': [],
+    '/api/plan/bici': {'estaciones': [
+        {'id': 'b1', 'nombre': 'Boulevard', 'direccion': 'Calle Prueba 1', 'lat': ORIGEN[0], 'lon': ORIGEN[1], 'bicis': 5, 'electricas': 2, 'mecanicas': 3,
+         'huecos': 7, 'alquila': True, 'devuelve': True},
+        {'id': 'b2', 'nombre': 'Amara', 'lat': ORIGEN[0] + 0.002, 'lon': ORIGEN[1] + 0.002, 'bicis': 0, 'huecos': 0, 'alquila': False, 'devuelve': False}]},
 }
 
 # Modo repetición (simulación): el bus va por un recorrido (se mueve a lo largo de él) y hay marcador de aciertos
@@ -120,6 +123,48 @@ def desde_cache(cache: Path, url: str) -> bytes:
         with urllib.request.urlopen(url, timeout=30) as r:
             f.write_bytes(r.read())
     return f.read_bytes()
+
+
+def comprobar_mapa(pag):
+    """Mapa: el menú de transportes (quitar y poner uno), el selector de líneas con su buscador y la estrella, y la bici
+    (estaciones de dBizi con su tarjeta)."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    try:
+        pag.click('#btn-operadores')
+        pag.wait_for_selector('#menu-operadores:not([hidden])', timeout=3000)
+        if pag.locator('#chips .chip').count() != 6:
+            fallos.append('Mapa: el menú no lista los seis transportes')
+        pag.click('#chips .chip[data-grupo="bici"]')
+        pag.wait_for_selector('#chips .chip[data-grupo="bici"][aria-pressed="false"]', timeout=3000)
+        pag.click('#chips .chip[data-grupo="bici"]')
+        pag.wait_for_selector('#chips .chip[data-grupo="bici"][aria-pressed="true"]', timeout=3000)
+        pag.keyboard.press('Escape')
+        pag.wait_for_selector('#menu-operadores', state='hidden', timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Mapa: el menú de transportes no quita, pone o cierra un transporte')
+    try:
+        # El botón del selector de líneas está oculto en la maqueta: se prueba por código
+        pag.evaluate("document.querySelector('#abrir-favoritas').click()")
+        pag.wait_for_selector('#rejilla li[data-linea="E5"]', timeout=3000)
+        pag.fill('#buscador', 'zzz')
+        pag.wait_for_selector('#rejilla li:not([data-linea])', timeout=3000)
+        pag.fill('#buscador', 'E')
+        pag.evaluate("document.querySelector('#rejilla li[data-linea=\"E5\"] .estrella').click()")
+        pag.wait_for_selector('#rejilla li[data-linea="E5"] .estrella[aria-pressed="true"]', timeout=3000)
+        pag.evaluate("document.querySelector('#rejilla li[data-linea=\"E5\"] .estrella').click()")
+        pag.evaluate("document.querySelector('#cerrar-selector').click()")
+        pag.wait_for_selector('#selector', state='hidden', timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Mapa: el selector de líneas no busca, marca la estrella o se cierra')
+    try:
+        pag.evaluate(f"window.mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16)")
+        pag.wait_for_selector('.bici-estacion', timeout=5000)
+        pag.evaluate("document.querySelector('.bici-estacion').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+        pag.wait_for_selector('.bici-card .bici-app', timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Mapa: no salen las estaciones de dBizi o su tarjeta')
+    return fallos
 
 
 def comprobar_lineas(pag, con_ubicacion):
@@ -233,6 +278,7 @@ def main(argv=None) -> int:
                     fallos.append('modo simulación: el marcador no se muestra')
         except PlaywrightTimeout:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
+        fallos += comprobar_mapa(pag)
         for vista in ('mapa', 'lineas', 'cerca', 'info'):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
             try:
