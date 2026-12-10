@@ -38,9 +38,18 @@ SALIDAS = {
     '/api/rutas': [],
     '/api/lineas': {'type': 'FeatureCollection', 'features': []},
     '/api/plan/lineas': [],
-    '/api/plan/vehiculos': [],
+    '/api/plan/vehiculos': {'vehiculos': [{'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'operador': 'Euskotren', 'lat': ORIGEN[0] + 0.001,
+                                           'lon': ORIGEN[1], 'viaje': 'v1', 'proxima': 'Amara', 'tiempo_real': True, 'retraso_s': 0, 'fuente': 'estimada',
+                                           'hacia_siguiente': [[ORIGEN[0] + 0.001, ORIGEN[1]], [ORIGEN[0] + 0.002, ORIGEN[1]], [ORIGEN[0] + 0.003, ORIGEN[1]]]}]},
     '/api/plan/vias': {'type': 'FeatureCollection', 'features': []},
-    '/api/plan/paradas': [],
+    # Dos andenes de la misma estación (una sola marca), una parada de Dbus y una de Renfe: Cerca lista tres
+    '/api/plan/paradas': {'paradas': [['euskotren:1', 'Amara', 'Donostia', ORIGEN[0] + 0.001, ORIGEN[1], 'euskotren', 'tren'],
+                                      ['euskotren:2', 'Amara', 'Donostia', ORIGEN[0] + 0.0012, ORIGEN[1], 'euskotren', 'tren'],
+                                      ['dbus:135', 'Boulevard', 'Donostia', ORIGEN[0] - 0.002, ORIGEN[1], 'dbus', 'bus'],
+                                      ['renfe:1', 'Donostia-Atotxa', 'Donostia', ORIGEN[0] + 0.004, ORIGEN[1], 'renfe', 'tren']]},
+    '/api/plan/parada': {'nombre': 'Amara', 'municipio': 'Donostia', 'operador': 'Euskotren', 'lineas': [
+        {'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'color': '#1747a6', 'pasos': [{'minutos': 4, 'tiempo_real': True}]}]},
+    '/api/parada': {'id': '135', 'nombre': 'Boulevard', 'grupos': [{'linea': 'E5', 'destino': 'Prueba', 'pasos': [{'minutos': 3, 'origen': 'gps'}]}]},
     '/api/plan/favoritas': {},
     '/api/plan/avisos': [],
     '/api/plan/bidegorris': {'type': 'FeatureCollection', 'features': []},
@@ -178,6 +187,18 @@ def main(argv=None) -> int:
             except PlaywrightTimeout:
                 fallos.append(f'la pestaña {vista} no se abre')
             pag.wait_for_load_state('networkidle')
+            if vista == 'cerca' and a.con_ubicacion:
+                # Cerca: 3 tarjetas (los dos andenes de Amara, una sola), numeradas 1..3 como sus marcas y por distancia
+                try:
+                    pag.wait_for_selector('#cerca-salidas-2 .num', timeout=5000)
+                    numeros = pag.evaluate("[...document.querySelectorAll('.cerca-num')].map((e) => e.textContent).join()")
+                    marcas = pag.evaluate("[...document.querySelectorAll('.cerca-marca')].map((e) => e.textContent).join()")
+                    if numeros != '1,2,3' or marcas != numeros:
+                        fallos.append(f'Cerca: numeración de la lista ({numeros}) y del mapa ({marcas})')
+                    if 'Amara' not in pag.inner_text('.cerca-tarjeta[data-i="0"]'):
+                        fallos.append('Cerca: la estación más cercana no va la primera')
+                except PlaywrightTimeout:
+                    fallos.append('Cerca: no salen las tres paradas con sus salidas')
             if a.lengua != 'es':
                 # Con «Acerca de los datos» desplegado, nada en castellano en ninguna pestaña
                 pag.evaluate("document.querySelector('details.acerca').open = true")

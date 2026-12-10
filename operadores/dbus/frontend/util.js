@@ -45,3 +45,10 @@ export function rumboTren(t) {
   return (Math.atan2((b2 - b1) * Math.cos(a1 * Math.PI / 180), a2 - a1) * 180 / Math.PI + 360) % 360;
 }
 export const mmss = (s) => { s = Math.round(Math.abs(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+// Distancia en metros sobre la esfera (haversine, radio 6371000 m): la misma que da Leaflet con distanceTo
+export const distHaversine = (p, q) => {
+  const rad = Math.PI / 180, R = 6371000;
+  const s1 = Math.sin((q[0] - p[0]) * rad / 2), s2 = Math.sin((q[1] - p[1]) * rad / 2);
+  const a = s1 * s1 + Math.cos(p[0] * rad) * Math.cos(q[0] * rad) * s2 * s2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};

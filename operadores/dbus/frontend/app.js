@@ -2,13 +2,16 @@
    - Filtro: una fila de chips («Todas», favoritas ★, «+ Líneas») + selector completo con buscador.
    - Cada bus es un pequeño autobús orientado según su sentido de marcha, con el número dentro.
    - «Paradas cerca de ti»: ubicación del móvil → paradas cercanas, próximos pasos y dónde va el bus. */
-import { esc, color, metros, distM, sinTildes, rumboTren } from './util.js';
+import { esc, color, metros } from './util.js';
 import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
 import { crearMapa } from './mapa.js';
 import { iniciarInformacion } from './informacion.js';
 import { crearDatos } from './datos.js';
 import { crearMovimiento } from './movimiento.js';
-import { crearBuses, IMG_VEHICULO, imgVehiculo } from './buses.js';
+import { crearBuses } from './buses.js';
+import { GRUPOS, GLIFO, crearParadas } from './paradas.js';
+import { crearTrenes, REFRESCO_TRENES_MS } from './trenes.js';
+import { crearCerca } from './cerca.js';
 
 const CLAVE_FAV = 'mapa-buses.favoritas';
 const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
@@ -224,54 +227,12 @@ async function pintarTrazados(primera) {
 }
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
-// De lejos, burbujas con cuántas paradas (o buses) hay; al acercarse se abren y se ve el detalle. Una burbuja por
-// operador, con su color, para que se distinga qué hay en cada zona. Solo los operadores elegidos.
-// En este orden en todas partes (menú, bienvenida, Líneas): de Donostia hacia la provincia (decisión del 7/12/2026)
-const GRUPOS = {
-  dbus: { nombre: 'Dbus', detalle: 'Autobús de Donostia', color: '#0a67b5' },
-  bici: { nombre: 'Bici', detalle: 'dBizi y bidegorris', color: '#0e9f8e' },
-  euskotren: { nombre: 'Euskotren', detalle: 'Topo y tren', color: '#1747a6' },
-  lurraldebus: { nombre: 'Lurraldebus', detalle: 'Autobús por Gipuzkoa', color: '#3f8a2b' },
-  renfe: { nombre: 'Renfe', detalle: 'Cercanías', color: '#d52b1e' },
-  urbano: { nombre: 'Urbanos', detalle: 'Irun, Errenteria, Hernani…', color: '#e07b12' },
-};
 // Los que tienen líneas (pestaña Líneas, «¿De dónde a dónde?»): la bici no
 const GRUPOS_LINEAS = Object.keys(GRUPOS).filter((g) => g !== 'bici');
-const GLIFO = {
-  bus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.73V19.5a1.5 1.5 0 0 1-3 0V18H8v1.5a1.5 1.5 0 0 1-3 0v-1.77A2 2 0 0 1 4 16V6a3 3 0 0 1 3-3zm-.5 3.5v5h11v-5h-11zm1.25 7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg>',
-  bici: '<svg viewBox="0 0 24 24" aria-hidden="true" class="glifo-bici"><circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M5.5 16 9.2 8.5h6.3L18.5 16M9.2 8.5 12.3 16l3.2-7.5M8 5.5h3"/></svg>',
-  tren: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a4 4 0 0 1 4 4v9a3 3 0 0 1-2.2 2.9l1.7 2.6h-2.4L15.6 18H8.4l-1.5 2.5H4.5l1.7-2.6A3 3 0 0 1 4 15V6a4 4 0 0 1 4-4zm-1.5 4.5V11h11V6.5h-11zM8 13.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm8 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>',
-};
-const iconos = {};
-const iconoParada = (grupo, tipo) => (iconos[grupo + tipo] ||= L.divIcon({
-  className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [28, 28], iconAnchor: [14, 14],
-  html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
-}));
-const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 15, ZOOM_DETALLE_TRENES = 14;
-// A zoom 13 había medio centenar de burbujas con número (paradas de cinco operadores, autobuses y trenes) y no se
-// sabía qué contaba cada una. Ahora las paradas de autobús solo aparecen de cerca (zoom 15), una a una y sin burbujas;
-// las estaciones de tren, pocas y útiles para orientarse, siempre. Las únicas burbujas con número son de vehículos.
-const ZOOM_PARADAS_BUS = 15, ZOOM_ESTACIONES = 11;
-const nuevoCluster = (grupo, zoomDetalle, buses) => L.markerClusterGroup({
-  chunkedLoading: true, showCoverageOnHover: false, spiderfyOnMaxZoom: false, maxClusterRadius: 60,
-  disableClusteringAtZoom: zoomDetalle, clusterPane: 'paradas',
-  iconCreateFunction: (c) => L.divIcon({ className: `cluster g-${grupo}${buses ? ' buses' : ''}`, iconSize: [44, 44],
-    html: `<span><b>${c.getChildCount()}</b>${buses ? `<small>${t('buses')}</small>` : ''}</span>` }),
-});
-estado.clusters = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, nuevoCluster(g, ZOOM_PARADAS_BUS)]));
-estado.capasEstacion = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, L.layerGroup()]));
-
-// Qué capas de paradas se ven: por operador activo y por zoom
-function actualizarParadasPorZoom() {
-  const z = mapa.getZoom(), foco = !!lineaFoco();             // con una línea elegida, sin paradas generales
-  for (const g of Object.keys(GRUPOS)) {
-    (!foco && verGrupo(g) && z >= ZOOM_PARADAS_BUS) ? estado.clusters[g].addTo(mapa) : estado.clusters[g].remove();
-    (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
-  }
-  const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
-  $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
-}
-mapa.on('zoomend', actualizarParadasPorZoom);
+const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 15;
+const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => verGrupo(g), lineaFoco: () => lineaFoco(), lineasActivas: () => lineasActivas(),
+  avisosParada: (ids, lineas) => avisosParada(ids, lineas), htmlAvisosTarjeta: (l) => htmlAvisosTarjeta(l), etiquetaSalida: (x) => etiquetaSalida(x), enfocarBus: (id) => enfocarBus(id) });
+const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 // De cerca (zoom ≥ 15) los buses nunca se agrupan: van en una capa normal y se mueven fotograma a fotograma sin que la
 // burbuja los quite y los vuelva a poner (renacían con el rumbo viejo y giraban sin control). De lejos, en la burbuja,
@@ -316,265 +277,14 @@ function cambiarOperadores(nuevos) {
 }
 
 /* ------------------------------------------------------------------ trenes (planificador) */
-// Renfe con su GPS; Euskotren con su posición estimada (horario + retraso real), cada 30 s
-const clustersTrenes = {};          // de lejos, también agrupados por operador
-const clusterTrenes = (g) => (clustersTrenes[g] ||= nuevoCluster(g, ZOOM_DETALLE_TRENES).addTo(mapa));
-const REFRESCO_TRENES_MS = 30000;
-async function cargarTrenes() {
-  try {
-    const r = await fetch('/api/plan/vehiculos');
-    if (!r.ok) return;
-    estado.trenes = (await r.json()).vehiculos || [];
-    if (!estado.vias && !estado.viasCargando) cargarVias();
-    if (estado.vias === false && (!estado.lineasTren || Date.now() - (estado.lineasTrenT || 0) > 3600 * 1000)) { estado.lineasTrenT = Date.now(); cargarLineasTren(); }
-    pintarTrenes();
+// Renfe con su GPS; Euskotren con su posición estimada (horario + retraso real), cada 30 s; el dibujo vive en trenes.js
+const trenes = crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, lineaFoco: () => lineaFoco(),
+  vehiculoVisible: (g, l) => vehiculoVisible(g, l), vehiculoEnMapa: (g, l, v) => vehiculoEnMapa(g, l, v), colorLinea: (l) => colorLinea(l), abrirTarjeta,
+  alCargar: () => {
     if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id)));
     pintarTramos?.();
-  } catch { /* sin planificador: no hay trenes */ }
-}
-// En los trenes sí se pinta el recorrido (en los autobuses sería un caos): la línea entera, sutil, y de cada tren a su
-// próxima estación, claro. El tramo lo calcula el planificador por el trazado del viaje.
-const GRUPOS_TREN = ['euskotren', 'renfe'];
-const capaSiguiente = L.layerGroup().addTo(mapa);
-const capaLineasTren = L.layerGroup().addTo(mapa);
-estado.lineasTren = null;                       // [{grupo, linea, color, trazados}] (una vez por hora)
-
-async function cargarLineasTren() {
-  const salida = [];
-  for (const g of GRUPOS_TREN) {
-    try {
-      const rl = await fetch(`/api/plan/lineas?grupo=${g}`);
-      if (!rl.ok) throw new Error(`HTTP ${rl.status}`);
-      const lineas = (await rl.json()).lineas;
-      for (const l of lineas) {
-        const rd = await fetch(`/api/plan/linea?operador=${encodeURIComponent(l.operador)}&linea=${encodeURIComponent(l.linea)}`);
-        if (!rd.ok) continue;                 // una línea que falla no quita las demás
-        const d = await rd.json();
-        const vistos = new Set();
-        // Sin trazado en los datos, el planificador une las estaciones en línea recta: eso no es la vía y no se pinta
-        const esDeParadas = (s) => s.trazado.length === s.paradas.length
-          && s.trazado.every((q, i) => Math.abs(q[0] - s.paradas[i].lat) < 1e-5 && Math.abs(q[1] - s.paradas[i].lon) < 1e-5);
-        const trazados = d.sentidos.filter((s) => !esDeParadas(s)).map((s) => s.trazado).filter((t) => {
-          const firma = `${t.length}|${t[0]}|${t[t.length - 1]}`, inversa = `${t.length}|${t[t.length - 1]}|${t[0]}`;
-          if (vistos.has(firma) || vistos.has(inversa)) return false;     // ida y vuelta por la misma vía: una vez
-          vistos.add(firma);
-          return true;
-        });
-        salida.push({ grupo: g, linea: l.linea, color: colorLinea({ ...l, grupo: g }), trazados });
-      }
-    } catch { /* sin planificador: sin recorridos de tren */ }
-  }
-  estado.lineasTren = salida;
-  estado.redVias = {};
-  pintarLineasTren();
-}
-
-// Cada línea y cada destino traen su trazado (la E1 tiene 8) y varias líneas comparten vía: pintados todos parecían
-// muchas vías paralelas. Se unen en UNA red de vías por operador: se recorre cada trazado cada 25 m (el más largo
-// primero) y solo se añade lo que no esté ya pintado a menos de ~60 m; los ramales se enganchan a la red sin huecos.
-const VIA_PASO_M = 25, VIA_CELDA = 0.00025;          // ~28 m de latitud por celda; se miran también las vecinas
-function remuestrear(t, paso) {
-  const salida = [t[0]];
-  let resto = 0;
-  for (let i = 1; i < t.length; i++) {
-    const a = L.latLng(t[i - 1]), b = L.latLng(t[i]), d = a.distanceTo(b);
-    let s = paso - resto;
-    while (s <= d) { const f = s / d; salida.push([a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f]); s += paso; }
-    resto = d - (s - paso);
-  }
-  salida.push(t[t.length - 1]);
-  return salida;
-}
-function redDeVias(trazados) {
-  const ocupadas = new Set();
-  const celda = (p) => [Math.floor(p[0] / VIA_CELDA), Math.floor(p[1] / VIA_CELDA)];
-  const ocupada = (p) => { const [i, j] = celda(p); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (ocupadas.has(`${i + a},${j + b}`)) return true; return false; };
-  const largo = (t) => t.reduce((s, p, i) => (i ? s + L.latLng(t[i - 1]).distanceTo(p) : 0), 0);
-  const lineas = [];
-  for (const t of [...trazados].filter((x) => x?.length > 1).sort((x, y) => largo(y) - largo(x))) {
-    const pts = remuestrear(t, VIA_PASO_M);
-    let tramo = [], anterior = null;
-    for (const p of pts) {
-      if (ocupada(p)) {
-        if (tramo.length) { tramo.push(p); if (tramo.length > 1) lineas.push(tramo); tramo = []; }   // hasta la red
-      } else {
-        if (!tramo.length && anterior) tramo.push(anterior);                                         // desde la red
-        tramo.push(p);
-      }
-      anterior = p;
-    }
-    if (tramo.length > 1) lineas.push(tramo);
-    pts.forEach((p) => { const [i, j] = celda(p); ocupadas.add(`${i},${j}`); });
-  }
-  return lineas;
-}
-
-// Vías reales de OpenStreetMap (v0.51.0): una línea por vía física y operador. Los trazados GTFS (uno por línea y
-// destino, algo desplazados entre sí) daban vías paralelas que se cortaban y rectas donde solo hay estaciones.
-const rendererVias = L.canvas({ padding: 0.3 });
-async function cargarVias() {
-  estado.viasCargando = true;
-  try {
-    const r = await fetch('/api/plan/vias');
-    if (!r.ok) throw new Error(String(r.status));
-    estado.vias = fundirVias(await r.json());
-    estado.grafosVias = Object.fromEntries(GRUPOS_TREN.map((g) => [g, grafoVias([...estado.vias[g].superficie, ...estado.vias[g].tuneles])]));
-  } catch {
-    estado.vias = false;                                   // sin capa: los trazados de cada línea, como antes
-    setTimeout(() => { if (estado.vias === false) estado.vias = null; }, 10 * 60 * 1000);   // se reintenta
-  }
-  estado.viasCargando = false;
-  pintarTrenes();
-}
-// OpenStreetMap dibuja cada vía física: la doble vía salía como dos líneas. Por operador se funden las que van a
-// pocos metros (como los trazados antes, con redDeVias) y queda una sola línea; aparte, las de túnel (discontinuas).
-// {grupo: {superficie: [[lat, lon]…]…, tuneles: …}}
-function fundirVias(capa) {
-  const vias = {};
-  for (const g of GRUPOS_TREN) {
-    const de = (tunel) => capa.features.filter((f) => f.properties.grupo === g && f.properties.tunel === tunel)
-      .map((f) => f.geometry.coordinates.map(([lon, lat]) => [lat, lon]));
-    vias[g] = { superficie: redDeVias(de(false)), tuneles: redDeVias(de(true)) };
-  }
-  return vias;
-}
-// La vía fundida de cada operador como grafo (nodos cada ~25 m; los extremos de cada línea se enganchan a la más
-// cercana a menos de ENGANCHE_M: así los ramales y los túneles se unen a la red) para recorrerla de un punto a otro.
-const VIAS_CELDA = 0.0005, ENGANCHE_M = 120, CERCA_VIA_M = 150;   // 120 m: con 45 quedaban cortes en estaciones (16 de 23 trenes con camino; con 120, 23)
-const celdaVia = (p) => `${Math.floor(p[0] / VIAS_CELDA)},${Math.floor(p[1] / VIAS_CELDA)}`;
-function grafoVias(lineas, enganche = ENGANCHE_M) {
-  const nodos = [], linea = [], ady = [], celdas = new Map();
-  const cercanos = (p, radio, fuera) => {
-    const [ci, cj] = celdaVia(p).split(',').map(Number), salida = [];
-    const r = Math.ceil(radio / 55);
-    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const i of celdas.get(`${ci + a},${cj + b}`) || []) {
-      if (linea[i] === fuera) continue;
-      const d = distM(p, nodos[i]);
-      if (d <= radio) salida.push([d, i]);
-    }
-    return salida.sort((x, y) => x[0] - y[0]);
-  };
-  const unir = (a, b) => { const d = distM(nodos[a], nodos[b]); ady[a].push([b, d]); ady[b].push([a, d]); };
-  const extremos = [];
-  lineas.forEach((l, n) => {
-    let previo = -1;
-    l.forEach((p, k) => {
-      const i = nodos.length;
-      nodos.push(p); linea.push(n); ady.push([]);
-      const c = celdaVia(p);
-      (celdas.get(c) || celdas.set(c, []).get(c)).push(i);
-      if (previo >= 0) unir(previo, i);
-      if (k === 0 || k === l.length - 1) extremos.push(i);
-      previo = i;
-    });
-  });
-  for (const i of extremos) { const [m] = cercanos(nodos[i], enganche, linea[i]); if (m) unir(i, m[1]); }
-  return { nodos, ady, cercano: (p) => cercanos(p, CERCA_VIA_M, -1)[0]?.[1] };
-}
-// Camino más corto por la vía (Dijkstra con montículo), o null si no hay o se aleja demasiado
-function caminoPorVia(grafo, desde, hasta) {
-  const a = grafo.cercano(desde), b = grafo.cercano(hasta);
-  if (a == null || b == null) return null;
-  const tope = 3 * distM(grafo.nodos[a], grafo.nodos[b]) + 2000;
-  const dist = new Map([[a, 0]]), previo = new Map(), monton = [[0, a]];
-  const sacar = () => {
-    const raiz = monton[0], ultimo = monton.pop();
-    if (monton.length) { monton[0] = ultimo; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
-      if (l < monton.length && monton[l][0] < monton[m][0]) m = l; if (r < monton.length && monton[r][0] < monton[m][0]) m = r;
-      if (m === i) break; [monton[i], monton[m]] = [monton[m], monton[i]]; i = m; } }
-    return raiz;
-  };
-  const meter = (x) => { monton.push(x); let i = monton.length - 1;
-    while (i) { const p = (i - 1) >> 1; if (monton[p][0] <= monton[i][0]) break; [monton[p], monton[i]] = [monton[i], monton[p]]; i = p; } };
-  while (monton.length) {
-    const [d, u] = sacar();
-    if (u === b) break;
-    if (d > (dist.get(u) ?? Infinity) || d > tope) continue;
-    for (const [v, w] of grafo.ady[u]) {
-      const nd = d + w;
-      if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); previo.set(v, u); meter([nd, v]); }
-    }
-  }
-  if (!dist.has(b)) return null;
-  const camino = [];
-  for (let u = b; u !== undefined; u = previo.get(u)) camino.push(grafo.nodos[u]);
-  return camino.reverse();
-}
-// El tramo de un tren hasta su próxima estación, por la vía real. Si no se encuentra camino, no se dibuja: los
-// trazados de Renfe son tan toscos que pintarlos daba rectas por el campo
-function tramoPorVia(g, tramo) {
-  const grafo = estado.grafosVias?.[g];
-  if (!grafo) return null;
-  const c = caminoPorVia(grafo, tramo[0], tramo[tramo.length - 1]);
-  return c && c.length > 1 ? c : null;
-}
-
-function pintarLineasTren() {
-  capaLineasTren.clearLayers();
-  if (lineaFoco()) return;                                // con una línea elegida, sin la red de vías
-  if (estado.vias) {
-    for (const g of GRUPOS_TREN) {
-      if (!verGrupo(g) || !estado.vias[g]) continue;
-      L.polyline(estado.vias[g].superficie, { color: GRUPOS[g].color, weight: 3, opacity: 0.45, interactive: false,
-        renderer: rendererVias, lineCap: 'round', lineJoin: 'round' }).addTo(capaLineasTren);
-      L.polyline(estado.vias[g].tuneles, { color: GRUPOS[g].color, weight: 2.5, opacity: 0.3, dashArray: '5 6',
-        interactive: false, renderer: rendererVias, lineCap: 'butt' }).addTo(capaLineasTren);
-    }
-    return;
-  }
-  for (const g of GRUPOS_TREN) {
-    if (!verGrupo(g)) continue;
-    const lineas = (estado.lineasTren || []).filter((l) => l.grupo === g && vehiculoVisible(g, l.linea));
-    if (!lineas.length) continue;
-    const clave = `${g}|${lineas.map((l) => l.linea).join(',')}`;
-    estado.redVias ||= {};
-    estado.redVias[clave] ||= redDeVias(lineas.flatMap((l) => l.trazados));
-    L.polyline(estado.redVias[clave], { color: GRUPOS[g].color, weight: 3, opacity: 0.38, interactive: false, lineCap: 'round', lineJoin: 'round' })
-      .addTo(capaLineasTren);
-  }
-}
-
-function pintarTrenes() {
-  Object.values(clustersTrenes).forEach((c) => c.clearLayers());
-  capaSiguiente.clearLayers();
-  pintarLineasTren();
-  const siguientes = {};
-  for (const t of estado.trenes || []) {
-    if (!verGrupo(t.grupo) || !vehiculoEnMapa(t.grupo, t.linea, t.viaje)) continue;
-    if (estado.grafosVias && t.hacia_siguiente?.length > 1) {          // por la vía real (si no hay camino, nada)
-      const c = tramoPorVia(t.grupo, t.hacia_siguiente);
-      if (c) (siguientes[t.grupo] ||= []).push(c);
-    } else if (!estado.vias && t.hacia_siguiente?.length > 2) (siguientes[t.grupo] ||= []).push(t.hacia_siguiente);   // 2 puntos = recta: no
-    const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;
-    const icono = rumbo == null
-      ? L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
-        html: `<span>${esc(t.linea || 'Tren')}</span>` })
-      : L.divIcon({ className: `tren-mapa con-imagen g-${t.grupo}`, iconSize: [60, 60], iconAnchor: [30, 30],
-        html: `<div class="cuerpo" style="transform:rotate(${rumbo.toFixed(1)}deg)">${imgVehiculo(t.grupo)}</div><span>${esc(t.linea || 'Tren')}</span>` });
-    L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
-      title: `${t.linea || 'Tren'} → ${t.destino || ''}` })
-      .on('click', () => abrirTarjeta(L.latLng(t.lat, t.lon), async () => htmlTren(t)))
-      .addTo(clusterTrenes(t.grupo));
-  }
-  // Varios trenes por la misma vía (en sentidos contrarios, con trazados a pocos metros) daban líneas paralelas:
-  // sus tramos hasta la siguiente estación se unen igual que las vías, uno por operador
-  for (const [g, tramos] of Object.entries(siguientes)) {
-    L.polyline(redDeVias(tramos), { pane: 'tramos', color: GRUPOS[g].color, weight: 3.5, opacity: 0.95, interactive: false, lineCap: 'round', lineJoin: 'round' })
-      .addTo(capaSiguiente);
-  }
-}
-function htmlTren(t) {
-  const tr = (texto, datos) => window.t(texto, datos);
-  const r = t.retraso_s;
-  const puntualidad = r == null || !t.tiempo_real ? tr('Sin dato de puntualidad')
-    : Math.abs(r) < 60 ? tr('En hora') : r > 0 ? tr('{n} min de retraso', { n: Math.round(r / 60) }) : tr('{n} min adelantado', { n: Math.round(-r / 60) });
-  const fuente = t.fuente === 'gps' ? tr('Posición GPS de hace {n} min', { n: Math.max(1, Math.round((t.edad_s || 0) / 60)) })
-    : tr('Posición estimada con su horario y su retraso real');
-  return `<div class="parada-card"><h3><span>${esc(t.linea || 'Tren')} → ${esc(t.destino || '')}<small class="nombre">${esc(t.operador)}</small></span></h3>
-    <ul class="llegadas tren-datos"><li><span class="dest">${esc(puntualidad)}</span></li>
-    ${t.proxima ? `<li><span class="dest">${tr('Próxima estación:')} <b>${esc(t.proxima)}</b></span></li>` : ''}</ul>
-    <p class="sin-pasos">${esc(fuente)}</p></div>`;
-}
+  } });
+const { cargarTrenes, pintarTrenes } = trenes;
 
 async function cargarTodasLasParadas() {
   try {
@@ -591,58 +301,6 @@ async function cargarTodasLasParadas() {
   cargarTrenes();
   setInterval(cargarTrenes, REFRESCO_TRENES_MS);
   if (!estado.visibles && !params.get('parada')) abrirBienvenida();
-}
-
-// Dbus filtrado por líneas: sus paradas solo si son de alguna línea elegida
-function paradasDbusElegidas() {
-  if (!estado.seleccion.size) return null;
-  const s = new Set();
-  for (const l of estado.seleccion) (estado.paradasLinea[l] || []).forEach((p) => s.add('dbus:' + p.id));
-  return s;
-}
-
-// Euskotren y Renfe publican un andén por sentido (y Lurraldebus, a veces, una parada por acera) con el mismo nombre:
-// se juntan en una sola marca, y su tarjeta da los dos sentidos. Antes la marca de encima escondía el otro sentido.
-const JUNTAR_ESTACION_M = 120;
-function agruparEstaciones(paradas) {
-  const salida = [], porClave = new Map();
-  for (const p of paradas) {
-    if (p.grupo === 'dbus') { salida.push(p); continue; }        // Dbus tiene su propia tarjeta por parada
-    const clave = `${p.grupo}|${sinTildes(p.nombre)}`;
-    const cerca = (porClave.get(clave) || []).find((e) => L.latLng(e.lat, e.lon).distanceTo([p.lat, p.lon]) < JUNTAR_ESTACION_M);
-    if (cerca) {
-      cerca.ids.push(p.id);
-      cerca.lat = (cerca.lat * (cerca.ids.length - 1) + p.lat) / cerca.ids.length;
-      cerca.lon = (cerca.lon * (cerca.ids.length - 1) + p.lon) / cerca.ids.length;
-    } else {
-      const e = { ...p, ids: [p.id] };
-      porClave.set(clave, [...(porClave.get(clave) || []), e]);
-      salida.push(e);
-    }
-  }
-  return salida;
-}
-
-// Cada parada en el clúster de su operador (se rehace solo al cambiar las líneas de Dbus elegidas)
-function pintarParadas() {
-  if (!estado.todas.length) return;
-  const dbus = paradasDbusElegidas();
-  const porGrupo = {};
-  estado.estaciones ||= agruparEstaciones(estado.todas);
-  Object.values(estado.capasEstacion).forEach((c) => c.clearLayers());
-  for (const p of estado.estaciones) {
-    if (p.grupo === 'dbus' && dbus && !dbus.has(p.id)) continue;
-    const m = L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), keyboard: false, title: p.nombre,
-      zIndexOffset: p.tipo === 'tren' ? 600 : 0 });
-    m.on('click', () => abrirParadaDe(p));
-    if (p.tipo === 'tren') estado.capasEstacion[p.grupo]?.addLayer(m);   // estaciones: siempre, sin agrupar
-    else (porGrupo[p.grupo] ||= []).push(m);
-  }
-  for (const [g, c] of Object.entries(estado.clusters)) {
-    c.clearLayers();
-    c.addLayers(porGrupo[g] || []);
-  }
-  actualizarParadasPorZoom();
 }
 
 /* ------------------------------------------------------------------ bienvenida: una pregunta */
@@ -677,118 +335,6 @@ function encuadrarElegidos() {
   if (lim.isValid()) mapa.fitBounds(lim, { padding: [20, 20] });
 }
 
-function abrirParadaDe(p) {
-  const latlng = L.latLng(p.lat, p.lon);
-  if (p.grupo === 'dbus') return abrirParada(p.id.slice(5), latlng);   // Dbus: su tarjeta, con la distancia del bus
-  return abrirParadaPlataforma(p, latlng);
-}
-
-// Una estación puede ser varios andenes: se piden todos y sus salidas se juntan (los dos sentidos en una tarjeta)
-async function salidasDe(p) {
-  const res = await Promise.all((p.ids || [p.id]).map((id) => fetch(`/api/plan/parada?id=${encodeURIComponent(id)}`)
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
-  const ok = res.filter(Boolean);
-  if (!ok.length) throw new Error('sin datos');
-  return { ...ok[0], lineas: ok.flatMap((d) => d.lineas).sort((a, b) => (a.pasos[0]?.minutos ?? 999) - (b.pasos[0]?.minutos ?? 999)) };
-}
-
-function abrirParadaPlataforma(p, latlng) {
-  return abrirTarjeta(latlng, async () => htmlParadaPlataforma(await salidasDe(p), p));
-}
-
-// Misma tarjeta sencilla que Dbus, para cualquier operador: línea, destino y lo que falta
-function htmlParadaPlataforma(d, p) {
-  const titulo = p.tipo === 'tren' ? t('Estación {n}', { n: d.nombre }) : d.nombre;
-  const sub = [d.municipio, d.operador].filter(Boolean).map(esc).join(' · ');
-  const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`
-    // Renfe da sus avisos de línea con la estación solo en el texto («LOIOLA. Ascensores…»): en cada estación, solo los suyos
-    + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea])));
-  if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
-  const filas = d.lineas.map((l) => {
-    const x = l.pasos[0];
-    const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos });
-    return `<li style="--c:${l.color || GRUPOS[l.grupo]?.color || '#555'}"><span class="num">${esc(l.linea)}</span>
-      <span class="dest">${esc(l.destino)}</span>
-      <span class="min${x.tiempo_real ? '' : ' prog'}">${falta}${etiquetaSalida(x)}</span></li>`;
-  }).join('');
-  return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
-}
-
-/* ------------------------------------------------------------------ llegadas (parada) */
-// Lo único que interesa en la parada: cuánto falta para cada línea. Sin número de bus, ritmo ni horario.
-function htmlParada(p, conDistancia) {
-  const cab = `<h3 data-parada="${esc(p.id)}"><span>${t('Parada')} ${esc(p.id)}<small class="nombre">${esc(p.nombre)}</small></span>${conDistancia
-    ? `<small>${metros(p.distancia_m)} · ${t('{n} min a pie', { n: p.a_pie_min })}</small>` : ''}</h3>`
-    + htmlAvisosTarjeta(avisosParada([], p.grupos.map((g) => ['dbus', g.linea])));
-  if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay buses de estas líneas en las próximas 2 horas.')}</div></div>`;
-  const filas = p.grupos.filter((g) => g.pasos.length).map((g) => {
-    const x = g.pasos[0];
-    const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: Math.round(x.minutos) });
-    // Sin previsión (solo horario): mismo dato, en gris y sin explicaciones
-    return `<li style="--c:${color(g.linea)}"><span class="num">${esc(g.linea)}</span>
-      <span class="dest">${esc(g.destino)}</span>
-      <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}${etiquetaSalida(x)}</span></li>`;
-  }).join('');
-  return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul></div>`;
-}
-
-// ?parada=135 abre el mapa en esa parada con lo que falta para cada línea (enlace o QR en la marquesina)
-function abrirParadaDelEnlace() {
-  const id = params.get('parada');                 // «135» (Dbus) o «renfe-cercanias:11511» (cualquier operador)
-  if (!id || estado.enlaceAbierto) return;
-  const p = estado.todas.find((x) => x.id === id || x.id === 'dbus:' + id);
-  if (!p) return;
-  estado.enlaceAbierto = true;
-  mapa.setView([p.lat, p.lon], 17);
-  abrirParadaDe(p);
-}
-
-function activarEnlacesBus(raiz) {
-  raiz.querySelectorAll('[data-bus]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); enfocarBus(a.dataset.bus); }));
-  raiz.querySelectorAll('[data-parada]').forEach((h) => h.addEventListener('click', () => {
-    const p = estado.cerca?.paradas.find((x) => x.id === h.dataset.parada);
-    if (p) mapa.setView([p.lat, p.lon], Math.max(mapa.getZoom(), 17));
-  }));
-}
-
-// Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
-const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
-async function abrirTarjeta(latlng, cargar) {
-  if (!esMovil()) {
-    // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
-    const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] })
-      .setLatLng(latlng).setContent(t('Cargando…')).openOn(mapa);
-    try {
-      pop.setContent(`<div class="popup-parada">${await cargar()}</div>`);
-      activarEnlacesBus(pop.getElement());
-    } catch { pop.setContent(t('No se pudo cargar la parada.')); }
-    return;
-  }
-  const hoja = $('#hoja-parada'), cuerpo = $('#hoja-parada-cuerpo');
-  cuerpo.innerHTML = `<p class="sin-pasos">${t('Cargando…')}</p>`;
-  hoja.hidden = false;
-  // La parada queda visible por encima de la hoja
-  mapa.setView(latlng, Math.max(mapa.getZoom(), 16), { animate: false });
-  mapa.panBy([0, Math.round(hoja.offsetHeight / 2)], { animate: false });
-  try {
-    cuerpo.innerHTML = await cargar();
-    activarEnlacesBus(cuerpo);
-  } catch { cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`; }
-}
-function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
-$('#hoja-parada-cerrar').onclick = cerrarTarjeta;
-mapa.on('click', cerrarTarjeta);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarjeta(); });
-
-function abrirParada(stopId, latlng) {
-  return abrirTarjeta(latlng, async () => {
-    const r = await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const p = await r.json();
-    return htmlParada(p, false);
-  });
-}
-
 function enfocarBus(id) {
   const m = estado.marcadores.get(id);
   if (!m) return;
@@ -800,106 +346,6 @@ function enfocarBus(id) {
   m.marker.openPopup();
 }
 
-/* ------------------------------------------------------------------ ubicación y paradas cercanas */
-function pedirUbicacion(centrar) {
-  const sinUbicacion = (t) => { avisoCerca(t); if (centrar) avisoBreve(t); };
-  if (!navigator.geolocation) return sinUbicacion(t('Este navegador no permite obtener la ubicación.'));
-  if (!window.isSecureContext) return sinUbicacion(t('El navegador solo da la ubicación en páginas seguras (https).'));
-  avisoCerca(t('Buscando tu ubicación…'));
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      estado.ubicacionDenegada = false;
-      if (centrar) $('#aviso-breve').hidden = true;
-      fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false);
-      if (centrar) mapa.setView([pos.coords.latitude, pos.coords.longitude], Math.max(mapa.getZoom(), 16));
-    },
-    (err) => {
-      if (err.code === 1) estado.ubicacionDenegada = true;      // el navegador no volverá a preguntar
-      const texto = err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.')
-        : t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.');
-      avisoCerca(texto);
-      if (centrar) avisoBreve(err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.') : texto);
-    },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
-}
-function avisoCerca(t) { $('#cerca-nota').textContent = t; }
-
-function marcarYo(lat, lon, simulada) {
-  estado.yo = { lat, lon, simulada };
-  if (!estado.yoMarker) {
-    estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
-  }
-  estado.yoMarker.setLatLng([lat, lon]).bindTooltip(simulada ? 'Ubicación elegida' : 'Estás aquí');
-  if (!simulada && document.body.dataset.vista === 'cerca' && !estado.cerca) cargarCercanas(true);
-}
-
-function fijarUbicacion(lat, lon, simulada) {
-  marcarYo(lat, lon, simulada);
-  cargarCercanas(true);
-  clearInterval(estado.cercaTimer);
-  estado.cercaTimer = setInterval(() => cargarCercanas(false), REFRESCO_CERCA_MS);
-}
-
-// Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
-const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
-// Selección pura: `todas` ya va por distancia (distancia_m). Siempre sale en orden de distancia; la más cercana de cada
-// operador dentro del radio entra aunque haya más de `max` paradas más cerca (la estación a 340 m no queda fuera).
-function seleccionarCercanas(todas, radio, max, min) {
-  const enRadio = todas.filter((p) => p.distancia_m <= radio);
-  const primeras = Object.values(enRadio.reduce((a, p) => { a[p.grupo] ||= p; return a; }, {})).slice(0, max);
-  const resto = enRadio.filter((p) => !primeras.includes(p)).slice(0, max - primeras.length);
-  const elegidas = new Set([...primeras, ...resto]);
-  const dentro = enRadio.filter((p) => elegidas.has(p));   // ya por distancia; en empate, el orden de entrada
-  return dentro.length >= min ? { lista: dentro, dentro: true } : { lista: todas.slice(0, min), dentro: false };
-}
-async function cargarCercanas(encuadrar) {
-  if (!estado.yo) return;
-  if (encuadrar !== false) cargarFavoritas();
-  if (!estado.todas.length) { avisoCerca(t('Cargando las paradas…')); return; }
-  estado.estaciones ||= agruparEstaciones(estado.todas);
-  const yo = L.latLng(estado.yo.lat, estado.yo.lon);
-  const todas = estado.estaciones.filter((p) => verGrupo(p.grupo))
-    .map((p) => ({ ...p, distancia_m: Math.round(yo.distanceTo([p.lat, p.lon])) }))
-    .sort((x, y) => x.distancia_m - y.distancia_m);
-  const { lista, dentro } = seleccionarCercanas(todas, CERCA_RADIO_M, CERCA_MAX, CERCA_MIN);
-  estado.cerca = { paradas: lista };
-  avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
-    : dentro ? t(estado.yo.simulada ? 'Desde el punto elegido: paradas a menos de 1 km de los operadores activos.' : 'Cerca de ti: paradas a menos de 1 km de los operadores activos.')
-      : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
-  $('#cerca-lista').innerHTML = lista.map((p, i) => `<div class="parada-card cerca-tarjeta" data-i="${i}">
-      <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
-        <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${esc(t(GRUPOS[p.grupo]?.nombre || ''))} · ${metros(p.distancia_m)} · ${t('{n} min a pie', { n: Math.max(1, Math.round(p.distancia_m / 80)) })}</small></span></button></h3>
-      <ul class="llegadas" id="cerca-salidas-${i}"><li class="sin-pasos">${t('Cargando…')}</li></ul></div>`).join('');
-  $('#cerca-lista').querySelectorAll('.cerca-cab').forEach((bt) => bt.addEventListener('click', () => abrirParadaDe(lista[bt.dataset.i])));
-  estado.capaCerca.clearLayers();
-  const lim = L.latLngBounds([[yo.lat, yo.lng]]);
-  // Numeradas como en la lista, para saber cuál es cuál en el mapa
-  lista.forEach((p, i) => {
-    L.marker([p.lat, p.lon], { pane: 'lineaSel', zIndexOffset: 1500, keyboard: false, title: `${i + 1}. ${p.nombre}`,
-      icon: L.divIcon({ className: 'cerca-marca', iconSize: [24, 24], iconAnchor: [12, 12], html: `<span>${i + 1}</span>` }) })
-      .on('click', () => abrirParadaDe(p)).addTo(estado.capaCerca);
-    lim.extend([p.lat, p.lon]);
-  });
-  if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17 });
-  pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
-  // Las salidas de cada una, en paralelo: lo que falta para cada línea (como en su tarjeta)
-  lista.forEach(async (p, i) => {
-    const ul = $(`#cerca-salidas-${i}`);
-    try {
-      const d = await salidasDe(p);
-      if (estado.cerca?.paradas !== lista || !ul) return;
-      ul.innerHTML = d.lineas.slice(0, 4).map((l) => {
-        const x = l.pasos[0];
-        return `<li style="--c:${l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555'}"><span class="num">${esc(l.linea)}</span>
-          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span></li>`;
-      }).join('') || `<li class="sin-pasos">${t('Nada en las próximas 2 horas')}</li>`;
-      // Sin servicio: se queda en su sitio (el orden es siempre por distancia y el número coincide con el del mapa), atenuada
-      if (!d.lineas.length) ul.closest('.cerca-tarjeta').classList.add('sin-servicio');
-    } catch { if (ul) ul.innerHTML = `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
-  });
-}
-
-
 /* ------------------------------------------------------------------ datos y autobuses */
 // El pintado vive en buses.js, el movimiento por el recorrido en movimiento.js y la carga de /api/datos en datos.js;
 // se enlazan con funciones (no importándose entre sí) porque cada uno necesita algo de los otros
@@ -907,6 +353,12 @@ const movimiento = crearMovimiento({ estado, alCargarRecorrido: () => buses.pint
 const buses = crearBuses({ estado, L, datos, movimiento, capas: { capaBuses, clusterBuses, capaBusesSueltos, grupoBuses },
   visible, vehiculoEnMapa, verGrupo, lineasMostradas: () => lineasMostradas(), GRUPOS, enfocarBus });   // lineasMostradas se declara más abajo
 const { pintar, pintarLista, actualizarEdades } = buses;
+
+/* ------------------------------------------------------------------ ubicación y paradas cercanas */
+// La pestaña Cerca vive en cerca.js (Cerca: lista, marcas numeradas y salidas por parada)
+const cerca = crearCerca({ estado, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
+  etiquetaSalida: (x) => etiquetaSalida(x), refrescoMs: REFRESCO_CERCA_MS });
+const { pedirUbicacion, avisoCerca, marcarYo, cargarCercanas } = cerca;
 
 /* ------------------------------------------------------------------ hoja y pestañas */
 function alternarHoja(abrir) {

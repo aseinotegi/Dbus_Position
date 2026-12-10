@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.16] · 10/12/2026 · Paradas, trenes y Cerca, en sus propias piezas
+- Las paradas y estaciones, los trenes y la pestaña Cerca pasan a sus propios ficheros. No cambia nada de lo que ves:
+  Cerca sigue ordenada por distancia y con los mismos números en la lista y en el mapa.
+
 ## [0.67.15] · 10/12/2026 · Los autobuses, en sus propias piezas
 - La carga de datos, el movimiento de los autobuses por su recorrido y su dibujo en el mapa pasan a sus propios
   ficheros. No cambia nada de lo que ves: el autobús sigue sin adelantarse nunca a la posición que calcula el modelo.

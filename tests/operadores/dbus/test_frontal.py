@@ -11,6 +11,14 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+
+
+def frontend_js():
+    """app.js y los módulos que cuelgan de él, juntos (menos i18n.js y planifica.js, que tienen sus propias pruebas)."""
+    return '\n'.join(f.read_text(encoding='utf-8') for f in sorted(FRONTAL.glob('*.js')) if f.name not in ('i18n.js', 'planifica.js'))
+
+
 class TestEstilo(unittest.TestCase):
     def setUp(self):
         self.css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
@@ -76,7 +84,8 @@ class TestPagina(unittest.TestCase):
 
     def test_bici_es_un_transporte_sin_lineas_y_enlaza_la_app_oficial(self):
         # 7/12/2026: «Bici» (dBizi y bidegorris) va en el selector, pero no en Líneas (no tiene)
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = frontend_js()
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         self.assertIn("bici: { nombre: 'Bici'", js)
         self.assertIn("const GRUPOS_LINEAS = Object.keys(GRUPOS).filter((g) => g !== 'bici');", js)
         for enlace in ('apps.apple.com/es/app/pbsc/id557237724', 'play.google.com/store/apps/details?id=pbsc.bikes'):
@@ -139,6 +148,8 @@ class TestPagina(unittest.TestCase):
             datos = (FRONTAL / 'vehiculos' / f'{fichero}.webp').read_bytes()
             self.assertEqual((datos[:4], datos[8:12]), (b'RIFF', b'WEBP'))
             self.assertLess(len(datos), 10_000, 'ligera: se dibuja decenas de veces')
+        self.assertTrue((FRONTAL / 'trenes.js').exists(), 'el dibujo de los trenes está en trenes.js')
+        trenes = (FRONTAL / 'trenes.js').read_text(encoding='utf-8')
         self.assertNotIn('SVG_BUS', js + buses)
         # Usuario (9/12/2026): con el mapa alejado los autobuses salían enormes (54 px fijos ≈ 94 m a zoom 16). El
         # largo crece con el zoom y el autobús no es tan largo como un tren
@@ -158,8 +169,8 @@ class TestPagina(unittest.TestCase):
         self.assertEqual(manejador.extensions_map['.webp'], 'image/webp')
         self.assertEqual(manejador.guess_type(manejador.__new__(manejador), 'vehiculos/bus.webp'), 'image/webp')
         self.assertIn("<div class=\"cuerpo\" style=\"transform:rotate(${rumbo}deg)\">${imgVehiculo('dbus')}</div>", buses)
-        self.assertIn('${imgVehiculo(t.grupo)}', js)
-        self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;', js)
+        self.assertIn('${imgVehiculo(t.grupo)}', trenes)
+        self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;', trenes)
 
     def test_informacion_ensena_la_version_del_changelog(self):
         # Usuario (9/12/2026): comprobar en Información si la versión desplegada es la última
@@ -216,22 +227,25 @@ class TestPagina(unittest.TestCase):
     def test_vias_de_tren_una_sola_y_por_la_via_real(self):
         # Usuario (7/12/2026): vías paralelas que se cortaban y rectas por el campo. La red sale de OpenStreetMap
         # fundida por operador y el tramo de cada tren va por la vía (si no hay camino, no se dibuja)
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
-        self.assertIn("fetch('/api/plan/vias')", js)
-        self.assertIn('superficie: redDeVias(de(false)), tuneles: redDeVias(de(true))', js)
-        self.assertIn('const c = tramoPorVia(t.grupo, t.hacia_siguiente);', js)
-        self.assertIn('ENGANCHE_M = 120', js)
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'trenes y vías están en sus módulos')
+        trenes = (FRONTAL / 'trenes.js').read_text(encoding='utf-8')
+        vias = (FRONTAL / 'vias.js').read_text(encoding='utf-8')
+        self.assertIn("fetch('/api/plan/vias')", trenes)
+        self.assertIn('superficie: redDeVias(de(false)), tuneles: redDeVias(de(true))', vias)
+        self.assertIn('const c = tramoPorVia(t.grupo, t.hacia_siguiente);', trenes)
+        self.assertIn('ENGANCHE_M = 120', vias)
 
     def test_lineas_obedece_al_selector_de_arriba(self):
         # Usuario (7/12/2026): dos selectores (arriba y en Líneas) que no se hablaban. Manda el de arriba: Líneas
         # enseña por secciones los transportes activos (la bici, con sus estaciones) y no tiene pestañas propias
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = frontend_js()
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         self.assertIn('const gruposEnLineas = () => GRUPOS_LINEAS.filter(verGrupo);', js)
         self.assertNotIn('class="vl-op"', js)
         self.assertIn("if (document.body.dataset.vista === 'lineas' && !vl.detalle) cargarLineas();", js)
         self.assertNotIn('function htmlDD(', js, '«¿De dónde a dónde?» retirado: duplicaba «¿A dónde vas?»')
         # De Donostia hacia la provincia: Dbus, bici, Euskotren, Lurraldebus, Renfe, urbanos (también en Líneas)
-        orden = re.findall(r"^  (\w+): \{ nombre:", js.split('const GRUPOS = {')[1].split('};')[0], re.M)
+        orden = re.findall(r"^  (\w+): \{ nombre:", js.split('export const GRUPOS = {')[1].split('};')[0], re.M)
         self.assertEqual(orden, ['dbus', 'bici', 'euskotren', 'lurraldebus', 'renfe', 'urbano'])
         self.assertIn("if (g === 'bici') return htmlEstacionesBici('');", js)
 
@@ -255,7 +269,8 @@ class TestPagina(unittest.TestCase):
     def test_todo_texto_traducible_tiene_euskera(self):
         # 7/12/2026: castellano y euskera. Cada texto que el código pasa por t() debe estar en el diccionario: si
         # no, saldría en castellano con la app en euskera sin que nadie lo note
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = frontend_js()
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         claves = set(re.findall(r"'([^']*)':\s*'", i18n.split('const EU = {')[1].split('};')[0]))
         usadas = set(re.findall(r"\btr?\('([^']+)'", js))
@@ -269,7 +284,8 @@ class TestPagina(unittest.TestCase):
         # Safari/iOS < 16.4 no entiende los mapas de importación: un `import ... from 'util'` deja la app en blanco
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
-        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js'):
+        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -294,7 +310,8 @@ class TestPagina(unittest.TestCase):
 
     def test_cada_hora_dice_de_donde_sale(self):
         # Competencia C1 (8/12/2026): «en directo», «+N min» u «horario» en tarjetas, Cerca, Tus líneas y la ficha
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = frontend_js()
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         self.assertIn('function etiquetaSalida(x)', js)
         self.assertGreaterEqual(js.count('etiquetaSalida(x)'), 6, 'definición y cinco sitios')
         cuerpo = js.split('function etiquetaSalida(x)')[1].split('\n}\n')[0]
@@ -321,12 +338,14 @@ class TestPagina(unittest.TestCase):
         self.assertIn("fetch('/api/plan/avisos')", js)
         self.assertIn('setInterval(cargarAvisos, REFRESCO_AVISOS_MS);', js)
         self.assertIn('${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}', js.split('function pintarDetalle()')[1])
-        def funcion(nombre):
-            return js.split(f'function {nombre}(')[1].split('\n}\n')[0]
+        def funcion(nombre, texto=js, fin='\n}\n'):
+            return texto.split(f'function {nombre}(')[1].split(fin)[0]
         self.assertIn('avisosLinea(l.operador, l.linea).length', funcion('htmlTusLineas'))
+        self.assertTrue((FRONTAL / 'paradas.js').exists(), 'las tarjetas de parada están en paradas.js')
+        paradas = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
         for tarjeta in ('htmlParadaPlataforma', 'htmlParada'):
-            self.assertIn('htmlAvisosTarjeta(avisosParada(', funcion(tarjeta), tarjeta)
-        self.assertIn("l.grupo !== 'renfe'", funcion('htmlParadaPlataforma'), 'un ascensor de Loiola no sale en Donostia')
+            self.assertIn('htmlAvisosTarjeta(avisosParada(', funcion(tarjeta, paradas, '\n  }\n'), tarjeta)
+        self.assertIn("l.grupo !== 'renfe'", funcion('htmlParadaPlataforma', paradas, '\n  }\n'), 'un ascensor de Loiola no sale en Donostia')
         lista = funcion('htmlListaAvisos')
         self.assertIn('esc(textoAviso(a))', lista, 'el texto del operador se escapa')
         self.assertIn('rel="noopener"', lista)
@@ -345,9 +364,9 @@ class TestPagina(unittest.TestCase):
             return set(re.findall(literal + r":\s*'", cuerpo))
         eu, en = claves('EU'), claves('EN')
         self.assertEqual(en ^ eu, set(), 'euskera e inglés con las mismas claves')
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         usadas = set()
-        for nombre in ('app.js', 'planifica.js'):
-            js = (FRONTAL / nombre).read_text(encoding='utf-8')
+        for js in (frontend_js(), (FRONTAL / 'planifica.js').read_text(encoding='utf-8')):
             usadas |= set(re.findall(r"\bt\(" + literal, js))
             for uno, varios in re.findall(r"\btn\([^,]+,\s*" + literal + r",\s*" + literal, js):
                 usadas |= {uno, varios}
@@ -394,7 +413,8 @@ class TestPagina(unittest.TestCase):
     def test_una_sola_linea_en_el_mapa_y_se_quita_con_la_x(self):
         # Usuario (7/12/2026): las líneas abiertas con «Ver en el mapa» se apilaban, el resto de iconos seguía y no
         # había forma de quitarla. Ahora una sola, el mapa solo con ella, y ✕ para volver a verlo todo
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = frontend_js()
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         ver = js.split('function verLineaEnMapa(')[1].split('function quitarVista(')[0]
         self.assertIn('estado.vistas = [{', ver, 'sustituye a la anterior, no se suma')
         self.assertIn("estado.vistas = leerLS('plataforma.vistas', []).slice(-1);", js)
@@ -411,7 +431,8 @@ class TestPagina(unittest.TestCase):
 
     def test_letrero_dice_pasando_sin_confirmar(self):
         # 7/12/2026: «Pasando» mientras ningún GPS haya dejado atrás la parada (nunca «ha pasado» sin confirmar)
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        js = frontend_js()
+        self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
         self.assertIn("const textoMinutos = (x) => (x.pasando ? t('Pasando')", js)
         self.assertGreaterEqual(js.count("x.pasando ? t('Pasando')"), 4, 'en todos los letreros')
 
@@ -495,7 +516,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -849,9 +870,84 @@ if __name__ == '__main__':
     unittest.main()
 
 
+HARNES_PARADAS = r"""
+const v = await import(process.argv[2] + '/vias.js');
+const p = await import(process.argv[2] + '/paradas.js');
+const c = await import(process.argv[2] + '/cerca.js');
+const u = await import(process.argv[2] + '/util.js');
+const est = (id, nombre, grupo, lat, lon) => ({ id, nombre, grupo, tipo: 'tren', lat, lon });
+const agrupadas = p.agruparEstaciones([
+  est('a1', 'Amara', 'euskotren', 43.3, -1.98), est('a2', 'AMARA ', 'euskotren', 43.3004, -1.98),       // andenes a ~45 m: una
+  est('a3', 'Amara', 'euskotren', 43.302, -1.98), est('r1', 'Amara', 'renfe', 43.3, -1.98),            // ~220 m / otro operador: aparte
+  { id: 'dbus:1', nombre: 'Amara', grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98 }, { id: 'dbus:2', nombre: 'Amara', grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98 }]);
+// Una vía recta cada 25 m y otra paralela a ~5 m: una sola red; el grafo une los dos tramos y el camino va por ella
+const recta = (lat0, lon0, n, dlon = 0.0003) => Array.from({ length: n }, (_, i) => [lat0, lon0 + i * dlon]);
+const red = v.redDeVias([recta(43, -2, 40), recta(43.00005, -2, 40)]);
+const grafo = v.grafoVias([recta(43, -2, 20), recta(43, -2 + 19 * 0.0003, 20)]);
+const camino = v.caminoPorVia(grafo, [43, -2], [43, -2 + 38 * 0.0003]);
+const sinCamino = v.caminoPorVia(grafo, [43, -2], [43.5, -2]);
+const yo = { lat: 43.3, lon: -1.98 };
+const todas = [est('x', 'Lejos', 'dbus', 43.31, -1.98), est('y', 'Cerca', 'renfe', 43.3005, -1.98), est('z', 'Oculta', 'urbano', 43.3001, -1.98)];
+const ord = c.conDistancia(todas, yo, (g) => g !== 'urbano');
+const sel = c.seleccionarCercanas(ord.map((x) => ({ ...x })), c.CERCA_RADIO_M, c.CERCA_MAX, c.CERCA_MIN);
+console.log(JSON.stringify({
+  agrupadas: agrupadas.map((e) => [e.id, e.ids]),
+  red: [red.length, Math.round(red.flat().length / 10)],
+  camino: [camino && camino.length > 30, camino && camino[0], sinCamino],
+  fundir: Object.keys(v.fundirVias({ features: [] }, ['euskotren', 'renfe'])),
+  haversine: [u.distHaversine([43, -2], [43, -2]), Math.round(u.distHaversine([43, -2], [43.001, -2]))],
+  orden: [ord.map((x) => x.id), ord.map((x) => x.distancia_m), sel.dentro, sel.lista.length],
+  pie: [c.minutosAPie(10), c.minutosAPie(400), c.minutosAPie(401)],
+}));
+"""
+
+
+class TestParadasTrenesCercaJs(unittest.TestCase):
+    """R1 (#117): vias.js, paradas.js y cerca.js; lo puro se prueba sin navegador."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestParadasTrenesCercaJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar los módulos (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'paradas.mjs'
+                guion.write_text(HARNES_PARADAS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestParadasTrenesCercaJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestParadasTrenesCercaJs._salida
+
+    def test_los_andenes_de_una_estacion_son_una_sola_marca(self):
+        self.assertEqual(self.s['agrupadas'], [['a1', ['a1', 'a2']], ['a3', ['a3']], ['r1', ['r1']], ['dbus:1', None], ['dbus:2', None]],
+                         'mismo operador, mismo nombre y a menos de 120 m: juntos; Dbus, siempre una marca por parada')
+
+    def test_las_vias_paralelas_se_funden_y_el_camino_sigue_la_via(self):
+        lineas, _ = self.s['red']
+        self.assertEqual(lineas, 1, 'dos trazados a 5 m de distancia son una sola vía')
+        hay_camino, origen, sin_camino = self.s['camino']
+        self.assertTrue(hay_camino)
+        self.assertEqual(origen, [43, -2])
+        self.assertIsNone(sin_camino, 'si la vía no llega, no se inventa un camino en recta')
+        self.assertEqual(self.s['fundir'], ['euskotren', 'renfe'])
+
+    def test_distancia_haversine_como_la_de_leaflet(self):
+        self.assertEqual(self.s['haversine'], [0, 111])
+
+    def test_cerca_ordena_por_distancia_y_respeta_los_operadores_activos(self):
+        ids, distancias, dentro, n = self.s['orden']
+        self.assertEqual(ids, ['y', 'x'], 'la oculta (operador desactivado) no cuenta y la más cercana va primero')
+        self.assertEqual(distancias, sorted(distancias))
+        self.assertFalse(dentro, 'solo una dentro del kilómetro: salen las más cercanas')
+        self.assertEqual(n, 2)
+        self.assertEqual(self.s['pie'], [1, 5, 5])
+
+
 HARNES_CERCA = r"""
 const fs = require('fs'), vm = require('vm');
-const src = fs.readFileSync(process.argv[2] + '/app.js', 'utf8');
+const src = fs.readFileSync(process.argv[2] + '/cerca.js', 'utf8');
 const i = src.indexOf('function seleccionarCercanas(');
 if (i < 0) { console.log(JSON.stringify({ error: 'no existe seleccionarCercanas' })); process.exit(0); }
 const f = src.slice(i, src.indexOf('\n}\n', i) + 3);
