@@ -27,10 +27,11 @@ repiten.
 | **lanzamiento** | Temporal: fichas de las tiendas, privacidad, formularios, normas de Apple y Google | sonnet |
 | **estratega** | Mano derecha del director y departamento de producto: piensa cada idea y decisión (interacción, casos difíciles, plan de entrega por zonas, lugar en la cola), critica la interfaz sobre capturas, mira competencia, tecnologías y skills y cómo vender la app. Solo propone; no ejecuta | fable |
 
-**Modelos** (decisión del director, 10/12/2026): pensar, decidir, revisar y medir es de Fable u Opus; Sonnet solo
-ejecuta, y solo tareas que el estratega o el maestro han dejado bien definidas (issue con criterio de aceptación
-comprobable y, si hay decisiones de producto, el plan del estratega). Si una revisión necesita herramientas (capturas,
-pruebas), las ejecuta un agente Sonnet y el análisis lo hace Fable.
+**Modelos** (decisión del director, 10/12/2026): pensar, decidir y revisar, y medir la calidad de los modelos, es
+de Fable u Opus; Sonnet solo ejecuta, y solo tareas que el estratega o el maestro han dejado bien definidas (issue
+con criterio de aceptación comprobable y, si hay decisiones de producto, el plan del estratega). El estratega no
+ejecuta: si una crítica suya necesita capturas, las saca `frontend` y las analiza él. El revisor y el evaluador
+ejecutan sus propias comprobaciones, y `uso` (Haiku) solo hace la medición mecánica de los límites.
 
 Definiciones en `.claude/agents/`. El maestro crea un agente cuando un problema necesita dedicación propia y lo
 retira si no aporta (sin PR fusionado ni hallazgo útil en dos semanas, o su trabajo cabe en otro). Cada alta o baja
