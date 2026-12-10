@@ -195,3 +195,95 @@ class TestNtfy(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def _cargar_falla_antes():
+    import importlib.util
+    ruta = Path(__file__).resolve().parents[2] / '.github' / 'falla_antes.py'
+    spec = importlib.util.spec_from_file_location('falla_antes', ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+class TestFallaAntes(unittest.TestCase):
+    """#109: el workflow de las ramas */prueba-* no puede dar verdes falsos (revisión del PR #110)."""
+
+    fa = _cargar_falla_antes()
+    T = 'tests.plataforma.test_x.C.test_nueva'
+
+    def veredicto(self, por_prueba, objetivos=(T,), problemas=()):
+        return self.fa.veredicto(list(problemas), list(objetivos), por_prueba)[0]
+
+    def test_solo_admite_anadir_o_cambiar_ficheros_de_prueba(self):
+        ficheros, problemas = self.fa.comprobar_ficheros(
+            'A\ttests/plataforma/test_x.py\nM\ttests/test_y.py\nM\tplataforma/api.py\nM\ttests/verificar.py\n'
+            'A\ttests/plataforma/ayuda.py\nD\ttests/test_z.py\nR100\ttests/test_a.py\ttests/test_b.py\n')
+        self.assertEqual(ficheros, ['tests/plataforma/test_x.py', 'tests/test_y.py'])
+        self.assertEqual(len(problemas), 5, problemas)
+
+    def test_solo_cuentan_los_metodos_nuevos_o_cambiados(self):
+        main = 'class C:\n    def test_a(self):\n        assert 1\n    def test_b(self):\n        assert 1\n'
+        rama = main.replace('def test_b(self):\n        assert 1', 'def test_b(self):\n        assert 2')
+        rama += 'class D:\n    def test_c(self):\n        pass\n    def ayuda(self):\n        pass\n'
+        self.assertEqual(self.fa.pruebas_cambiadas(main, rama), ['C.test_b', 'D.test_c'])
+        self.assertEqual(self.fa.pruebas_cambiadas(None, main), ['C.test_a', 'C.test_b'])
+
+    def test_errores_permitidos_solo_de_nombres_que_faltan_en_el_codigo(self):
+        import types
+        permitido = self.fa.error_permitido
+        self.assertTrue(permitido(ImportError('x', name='plataforma.api')))
+        self.assertTrue(permitido(AttributeError('x', obj=types.ModuleType('operadores.dbus.modelo'))))
+        self.assertFalse(permitido(ModuleNotFoundError('x', name='psycopg')))
+        self.assertFalse(permitido(AttributeError('x', obj=types.ModuleType('json'))))
+        self.assertFalse(permitido(AttributeError('x')))
+        self.assertFalse(permitido(NameError('errata')))
+        self.assertFalse(permitido(ConnectionError('base caida')))
+
+    def test_verde_solo_si_cada_prueba_nueva_falla(self):
+        otra = 'tests.plataforma.test_x.C.test_otra'
+        self.assertTrue(self.veredicto({self.T: [('falla', 'AssertionError', '')]}))
+        self.assertTrue(self.veredicto({self.T: [('falta-en-main', 'ImportError', '')]}))
+        casos = {
+            'error de base': {self.T: [('error', 'ConnectionError', '')]},
+            'errata': {self.T: [('error', 'NameError', '')]},
+            'una pasa': {self.T: [('falla', 'AssertionError', '')], otra: [('pasa', '', '')]},
+            'omitida': {self.T: [('falla', 'AssertionError', '')], otra: [('omitida', 'motivo', '')]},
+            'fallo esperado': {self.T: [('fallo-esperado', 'AssertionError', '')], otra: [('falla', 'x', '')]},
+            'exito inesperado': {self.T: [('exito-inesperado', '', '')], otra: [('falla', 'x', '')]},
+            'sin ejecutar': {otra: [('falla', 'AssertionError', '')]},
+            'fixture rota': {self.T: [('falla', 'x', '')], 'setUpClass (C)': [('error', 'OSError', '')]},
+        }
+        for nombre, por_prueba in casos.items():
+            with self.subTest(nombre):
+                self.assertFalse(self.veredicto(por_prueba, objetivos=(self.T, otra)))
+        self.assertFalse(self.veredicto({}, objetivos=()), 'sin pruebas nuevas')
+        self.assertFalse(self.veredicto({self.T: [('falla', 'x', '')]}, problemas=['otro fichero']))
+
+    def test_registra_el_estado_real_de_cada_prueba(self):
+        class Caso(unittest.TestCase):
+            def test_asercion(self):
+                self.assertEqual(1, 2)
+
+            def test_errata(self):
+                nombre_inexistente  # noqa: F821, B018
+
+            @unittest.skip('motivo')
+            def test_omitida(self):
+                pass
+
+            @unittest.expectedFailure
+            def test_esperada(self):
+                self.fail()
+
+            def test_subprueba(self):
+                with self.subTest(1):
+                    self.fail()
+
+        resultado = self.fa.Resultado()
+        unittest.defaultTestLoader.loadTestsFromTestCase(Caso).run(resultado)
+        estados = {i.rsplit('.', 1)[1]: [(e, t) for e, t, _ in v] for i, v in resultado.por_prueba.items()}
+        self.assertEqual(estados, {
+            'test_asercion': [('falla', 'AssertionError')], 'test_errata': [('error', 'NameError')],
+            'test_omitida': [('omitida', 'motivo')], 'test_esperada': [('fallo-esperado', 'AssertionError')],
+            'test_subprueba': [('falla', 'AssertionError')]})

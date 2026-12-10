@@ -1,6 +1,8 @@
 """Comprobar el Compose resuelto, sin imprimir variables ni secretos."""
 import json
+import re
 import subprocess
+from pathlib import Path
 from plataforma.ingesta.servicios import SERVICIOS
 
 config = json.loads(subprocess.check_output(['docker', 'compose', '--profile', '*', 'config', '--format', 'json']))
@@ -29,4 +31,18 @@ ruta_metricas = vigilante['environment']['ANALISIS_DIARIOS'].partition('=')[2]
 montaje = [v for v in vigilante['volumes'] if v['target'] == '/app/analisis/dbus']
 assert montaje and montaje[0].get('read_only'), 'El vigilante debe montar el análisis de Dbus en solo lectura'
 assert ruta_metricas == '/app/analisis/dbus/metricas_diarias.jsonl', ruta_metricas
+
+
+def disparadores(fichero):
+    """Bloque `on:` de un workflow, sin comentarios ni líneas vacías (no hay PyYAML en las dependencias)."""
+    texto = (Path(__file__).resolve().parents[1] / '.github' / 'workflows' / fichero).read_text(encoding='utf-8')
+    bloque = re.search(r'^on:\n((?:[ #].*\n|\n)*)', texto, re.M).group(1)
+    return [linea.rstrip() for linea in bloque.splitlines() if linea.strip() and not linea.lstrip().startswith('#')]
+
+
+# Avisos de fallo constantes: push solo en main; las ramas */prueba-* van a falla-antes.yml, que invierte el veredicto
+assert disparadores('calidad.yml') == ['  push:', '    branches: [main]', '  pull_request:', '  workflow_dispatch:'], \
+    disparadores('calidad.yml')
+assert disparadores('falla-antes.yml') == ['  push:', "    branches: ['*/prueba-*']"], disparadores('falla-antes.yml')
+print('Disparadores de los workflows comprobados.')
 print('Roles, secretos y límites de memoria del Compose comprobados; copia externa y túnel optativos.')
