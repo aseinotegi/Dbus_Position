@@ -4,6 +4,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · Reestructuración del frontend: estado.js e informacion.js (#117)
+
+**Hecho**: PR #128 (frontend): `estado.js` (21 líneas, `crearEstado` probado con Node) e `informacion.js` (20); `app.js`
+2.367 → 2.344. El revisor reabre Q25: un cambio futuro de estos módulos no cambiaría la URL de `app.js`. Decisión del
+equipo: en vez de un PR de backend por módulo, versionado genérico de todos los módulos relativos (backend, en curso);
+la versión desplegable sale con ese PR. El primer despliegue con estos ficheros sería seguro (no hay copia antigua).
+
 ## 10/12/2026 (jueves) · v0.67.12 · Textos sin traducir en euskera e inglés (#126, P1)
 
 **Hecho**: primera propuesta de producto aceptada. PR #127 (frontend): 22 textos castellanos con la app en euskera y
