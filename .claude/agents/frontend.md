@@ -28,5 +28,5 @@ textos imprescindibles (decisión del director).
 Escribir fuera de tu zona, tocar la Raspberry, desplegar, revisar tu propio PR.
 
 ## Entrega
-Rama `frontend/<tema>`, prueba de regresión (`sh .claude/equipo/pruebas.sh tests.operadores.dbus.test_frontal`
-falla en main y pasa en tu rama), PR con la plantilla y capturas, y el «Resumen para el maestro».
+Rama `frontend/<tema>`, prueba de regresión (rama `frontend/prueba-<tema>` desde el main actual con solo las
+pruebas: el workflow «Falla antes del arreglo» debe salir en verde; enlázalo y borra la rama), PR con la plantilla y capturas, y el «Resumen para el maestro».

@@ -33,9 +33,13 @@ until docker exec "$ID-pg" pg_isready -h 127.0.0.1 -U transporte -d test_transpo
   sleep 1
 done
 
+# Node fijado para las pruebas que ejecutan app.js (Q24.2): el binario de la imagen oficial, por digest, a un volumen
+NODE_IMG=node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
+MSYS_NO_PATHCONV=1 docker run --rm -v equipo-node-26.15.0:/n "$NODE_IMG" cp /usr/local/bin/node /n/node
+
 if [ $# -eq 0 ]; then ORDEN="python -m tests.verificar"; else ORDEN="python -m unittest -v $*"; fi
 # shellcheck disable=SC2086  # EXTRA son opciones de docker separadas a propósito
 MSYS_NO_PATHCONV=1 docker run --rm --network "$RED" -v "$RAIZ:/src:ro" $EXTRA -e PYTHONDONTWRITEBYTECODE=1 -w /src \
   -e TEST_DATABASE_URL="postgresql://transporte:pruebas@$ID-pg:5432/test_transporte" \
-  -v equipo-pip-cache:/root/.cache/pip python:3.12-bookworm \
-  sh -c "git config --global --add safe.directory '*'; pip install -q -r requirements-dev.txt && $ORDEN"
+  -v equipo-pip-cache:/root/.cache/pip -v equipo-node-26.15.0:/opt/node:ro python:3.12-bookworm \
+  sh -c "export PATH=/opt/node:\$PATH; node --version; git config --global --add safe.directory '*'; pip install -q -r requirements-dev.txt && $ORDEN"

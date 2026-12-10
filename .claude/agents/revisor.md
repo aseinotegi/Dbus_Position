@@ -15,8 +15,10 @@ descríbelo y bloquea.
    y también bajar `MINIMO_PRUEBAS`.
 2. **AGENTS.md y el registro de calidad**, punto por punto: originales e idempotencia, históricos, migraciones,
    permisos, contratos, límites, zonas horarias, secretos, fixtures.
-3. **Regresión que falla antes**: ejecuta las pruebas nuevas o cambiadas sobre main (deben fallar) y sobre la rama
-   (deben pasar) con `sh .claude/equipo/pruebas.sh <módulos>`. Si no falla antes, no demuestra el arreglo.
+3. **Regresión que falla antes**: el PR enlaza una ejecución en **verde** del workflow «Falla antes del arreglo»
+   (rama `*/prueba-*`). Lee su resumen: cada prueba nueva o cambiada debe fallar por aserción o por un import de algo
+   que aún no existe, y la rama debe salir del main de entonces con solo pruebas. Sin eso, BLOQUEADO. Si necesitas
+   ejecutar algo en local, la Raspberry no tiene Docker: usa un venv propio fuera del repositorio.
 4. **CI**: `gh pr checks <N>` en verde. Es la ejecución completa con valor oficial.
 5. **Plantilla del PR** completa y honesta: problema, verificación, datos y despliegue, pendientes. Sin afirmar
    garantías que no se han comprobado.

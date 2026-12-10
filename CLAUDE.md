@@ -109,9 +109,14 @@ director la use desde el móvil o el navegador sin el PC encendido. La copia que
 
 - **Sin sudo ni Docker**: el usuario `equipo` no puede afectar a producción. Todo lo que ejecuta tiene un tope de
   4 GB de memoria y 2 núcleos (`user-1002.slice`), para no frenar la app.
-- **Pruebas**: la CI de GitHub es la ejecución de referencia. La comprobación «falla antes del arreglo» se hace
-  subiendo una rama temporal `<agente>/prueba-<tema>` con solo las pruebas nuevas sobre main (la CI debe fallar) y
-  borrándola después. `sh .claude/equipo/pruebas.sh` solo sirve donde haya Docker (el PC del director).
+- **Pruebas**: la CI de GitHub es la ejecución de referencia. La comprobación «falla antes del arreglo»: la prueba que falla antes se demuestra con una rama `<agente>/prueba-<tema>` sacada del main actual con **solo** las pruebas nuevas o cambiadas: el workflow «Falla antes del arreglo» sale **en verde** si cada una falla (aserción, o import de algo que aún no existe) y en rojo si alguna pasa o falla por otra causa; se enlaza esa ejecución en el PR y se borra la rama.
+  La CI de las ramas normales corre solo en el PR (y en main). `sh .claude/equipo/pruebas.sh` solo sirve donde haya
+  Docker (el PC del director).
+- **Ficheros temporales**: en el scratchpad compartido, siempre con el prefijo del agente (`backend-pr.md`,
+  `operacion-…`): dos agentes en paralelo se pisaban los ficheros.
+- **Diagnóstico de producción**: `ssh -i ~/.ssh/id_ed25519_produccion as@10.8.0.1` ejecuta una lista fija de lecturas
+  (estado y memoria de los contenedores, registro del análisis, métricas y OOM del kernel; decisión del director,
+  10/12/2026). No da consola ni permite cambiar nada.
 - **Producción**: hasta que operacion entregue los scripts de despliegue y de base de experimentos con su regla de
   sudo limitada, desplegar y leer la base de producción **no es posible desde la Raspberry**: el maestro lo anota
   como pendiente y avisa al director, que lo puede hacer desde el PC.
