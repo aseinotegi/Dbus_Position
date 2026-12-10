@@ -4,12 +4,14 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
 from plataforma.planificador import horarios as horarios_mod
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
+from plataforma.red_multimodal import red as red_mod
 
 H = 3600
 
@@ -35,7 +37,9 @@ class TestFichaOtroDia(unittest.TestCase):
         self.hoy = date.today()
         self.sabado = self.hoy + timedelta(days=3)
         self.s.redes[self.hoy] = red_dia(self.hoy, [patron('8', 8 * H)])
-        self.s.redes[self.sabado] = red_dia(self.sabado, [patron('B1', 23 * H + 300)])
+        # la red del sábado la dejó en disco asegurar_horario; la petición solo la lee
+        red_mod.guardar(dict(red_dia(self.sabado, [patron('B1', 30 * 60), patron('B1', 23 * H + 300)]),
+                             version=red_mod.VERSION), self.s.ruta(self.sabado))
         for n in range(7):
             d = self.hoy + timedelta(days=n)
             salidas = {'dbus:8': 1}
@@ -43,7 +47,7 @@ class TestFichaOtroDia(unittest.TestCase):
                 salidas['dbus:B1'] = 1
             horarios_mod.guardar({'version': horarios_mod.VERSION, 'fecha': d.isoformat(), 'salidas': salidas},
                                  self.s.ruta_resumen(d))
-        self.cliente = TestClient(crear_app(self.s))
+        self.cliente = TestClient(crear_app(self.s), raise_server_exceptions=False)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -54,9 +58,43 @@ class TestFichaOtroDia(unittest.TestCase):
         d = r.json()
         self.assertEqual(d['fecha'], self.sabado.isoformat())
         self.assertFalse(d['servicio_hoy'])
-        self.assertEqual(d['sentidos'][0]['horario'], ['23:05'])
+        self.assertEqual(d['sentidos'][0]['horario'], ['00:30', '23:05'])
         self.assertEqual([p['nombre'] for p in d['sentidos'][0]['paradas']], ['A', 'B', 'C'])
-        self.assertFalse(any(p['tiempo_real'] for p in d['sentidos'][0]['paradas'][0]['proximas']))
+        # en otro día no hay «próximas»: un búho de las 00:30 no puede pintarse como «30 min»
+        self.assertTrue(all(p['proximas'] == [] for p in d['sentidos'][0]['paradas']))
+
+    def test_la_peticion_no_construye_ni_guarda_la_red(self):
+        with mock.patch.object(red_mod, 'construir') as construir:
+            self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
+            self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
+            self.s.ruta(self.sabado).unlink()          # sin red preparada: 503, no construcción
+            self.s._fichas.clear()
+            r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
+        construir.assert_not_called()
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.headers.get('retry-after'), '60')
+        self.assertNotIn(self.sabado, self.s.redes)
+
+    def test_red_mas_antigua_que_el_gtfs_da_503(self):
+        with mock.patch.object(self.s, 'gtfs_mas_reciente', return_value=({'x': 1}, 2e10)):
+            r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': 'B1'})
+        self.assertEqual(r.status_code, 503)
+
+    def test_segunda_peticion_usa_la_ficha_en_cache(self):
+        with mock.patch.object(red_mod, 'cargar', wraps=red_mod.cargar) as cargar:
+            for _ in range(3):
+                self.assertEqual(self.cliente.get('/api/v1/linea',
+                                                  params={'operador': 'dbus', 'linea': 'B1'}).status_code, 200)
+        self.assertEqual(cargar.call_count, 1)
+
+    def test_asegurar_horario_guarda_la_red_que_construye(self):
+        otro = self.hoy + timedelta(days=5)
+        red = dict(red_dia(otro, [patron('B1', 3600)]), version=red_mod.VERSION)
+        with mock.patch.object(self.s, 'gtfs_mas_reciente', return_value=({'x': 1}, 0)), \
+                mock.patch.object(red_mod, 'construir', return_value=red) as construir:
+            self.s.asegurar_horario(otro)
+        construir.assert_called_once()
+        self.assertTrue(self.s.ruta(otro).exists())
 
     def test_linea_de_hoy_lleva_fecha_y_servicio_hoy(self):
         d = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'}).json()

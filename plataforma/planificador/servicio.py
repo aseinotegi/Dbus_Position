@@ -63,6 +63,8 @@ class Servicio:
         self.avisos = avisos_mod.Avisos(originales=self.carpeta_red.parent / 'avisos')   # obras, desvíos, ascensores
         self.carpeta_horarios = self.carpeta_red.parent / 'horarios'
         self._horarios = {}              # fecha -> (mtime, horario compacto): como mucho dos en memoria
+        self._fichas = {}                # (operador, línea, día, mtime de la red) -> ficha de otro día
+        self._lock_fichas = threading.Lock()
         self._resumenes = {}             # fecha -> (mtime, {operador:linea: salidas})
 
     # ------------------------------------------------------------------ red del día
@@ -144,7 +146,8 @@ class Servicio:
         feeds, reciente = self.gtfs_mas_reciente()
         if not feeds:
             raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
-        if ruta.exists() and self.ruta_resumen(dia).exists() and ruta.stat().st_mtime >= reciente:
+        red_ok = self.ruta(dia).exists() and self.ruta(dia).stat().st_mtime >= reciente   # la ficha de línea la necesita
+        if red_ok and ruta.exists() and self.ruta_resumen(dia).exists() and ruta.stat().st_mtime >= reciente:
             try:
                 if horarios_mod.cargar(self.ruta_resumen(dia)).get('version') == horarios_mod.VERSION:
                     return False
@@ -156,6 +159,7 @@ class Servicio:
             red = red_mod.cargar(red_dia)               # hoy y mañana ya tienen su red
         else:
             red = red_mod.construir(feeds, dia, avisar=lambda t: None)
+            red_mod.guardar(red, red_dia)               # la ficha de línea de ese día la carga de aquí, sin construir
         horario = horarios_mod.extraer(red)
         del red
         horarios_mod.guardar(horario, ruta)
@@ -404,14 +408,16 @@ class Servicio:
         ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
         d = lineas_mod.detalle(self._con_madrugada(red, ahora_s)[0], operador, linea, ahora_s)
         if d is not None:
-            return dict(d, fecha=red['fecha'], servicio_hoy=True)
+            return dict(d, fecha=ahora.date().isoformat(), servicio_hoy=True)
         return self._linea_otro_dia(operador, linea, ahora.date())
 
     def _linea_otro_dia(self, operador, linea, hoy):
         """Ficha programada del primer día posterior con servicio de la línea, o None.
 
-        Coste acotado: el día se elige con los resúmenes de horarios (ya preparados y cacheados en memoria, sin
-        construir redes) y solo se carga la red de ese día (``red`` la cachea y la guarda en disco)."""
+        Coste acotado: el día se elige con los resúmenes de horarios (ya preparados y cacheados). La petición nunca
+        construye una red: solo carga la guardada por ``asegurar_horario`` si existe, es de la versión actual y no es
+        más antigua que el GTFS; si no, ``LookupError`` (503 con ``Retry-After``). En memoria queda la ficha (no la
+        red), por línea, día y mtime del fichero; sin ``proximas``: en otro día no hay «próximas»."""
         clave = f'{operador}:{linea}'
         for n in range(1, horarios_mod.DIAS):
             dia = hoy + timedelta(days=n)
@@ -424,10 +430,36 @@ class Servicio:
                 continue
             if not viajes:
                 continue
-            d = lineas_mod.detalle(self.red(dia), operador, linea, 0)
-            if d is not None:
-                return dict(d, fecha=dia.isoformat(), servicio_hoy=False)
+            return self._ficha_de_dia(operador, linea, dia)
         return None
+
+    def _ficha_de_dia(self, operador, linea, dia):
+        ruta = self.ruta(dia)
+        try:
+            mtime = ruta.stat().st_mtime
+        except OSError:
+            raise LookupError(f'Red del {dia} aún en preparación') from None
+        if mtime < self.gtfs_mas_reciente()[1]:
+            raise LookupError(f'Red del {dia} más antigua que el GTFS')
+        k = (operador, linea, dia, mtime)
+        with self.lock:
+            if k in self._fichas:
+                return self._fichas[k]
+        with self._lock_fichas:                       # una carga de red a la vez: memoria acotada en el contenedor
+            with self.lock:
+                if k in self._fichas:
+                    return self._fichas[k]
+            red = red_mod.cargar(ruta)
+            if red.get('version', 1) < red_mod.VERSION:
+                raise LookupError(f'Red del {dia} de versión antigua')
+            d = lineas_mod.detalle(red, operador, linea, 0, proximas=0)
+            del red
+            ficha = None if d is None else dict(d, fecha=dia.isoformat(), servicio_hoy=False)
+            with self.lock:
+                self._fichas[k] = ficha
+                while len(self._fichas) > 32:
+                    self._fichas.pop(next(iter(self._fichas)))
+            return ficha
 
     def estaciones(self, grupo):
         """Estaciones (por nombre) con servicio hoy del grupo; se calcula una vez por red."""

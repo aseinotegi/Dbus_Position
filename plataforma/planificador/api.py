@@ -217,7 +217,10 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
     def linea(operador: str = Query(..., max_length=60, pattern=r'^[\w.\-]+$'),
               linea: str = Query(..., max_length=40, pattern=r'^[\w.\- ]+$')):
         """Una línea: recorrido y paradas por sentido, próximas salidas y horario del día."""
-        d = servicio.linea(operador, linea)
+        try:
+            d = servicio.linea(operador, linea)
+        except LookupError:
+            raise HTTPException(503, 'La ficha de ese día aún se está preparando', headers={'Retry-After': '60'})
         if d is None:
             raise HTTPException(404, 'Línea desconocida')
         return dict(d, operador_nombre=operador_texto(operador), color=color_linea(d['color']))
