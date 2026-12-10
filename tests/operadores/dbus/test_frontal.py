@@ -243,7 +243,7 @@ class TestPagina(unittest.TestCase):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn("if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();", js)
         self.assertEqual(js.count('estado.capaCerca.addTo(mapa)'), 1, 'solo al abrir Cerca')
-        self.assertIn("creditos.classList.add('compacta');", js)
+        self.assertIn("creditos.classList.add('compacta');", (FRONTAL / 'mapa.js').read_text(encoding='utf-8'))
         self.assertIn('.controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }', css)
 
     def test_todo_texto_traducible_tiene_euskera(self):
@@ -263,7 +263,7 @@ class TestPagina(unittest.TestCase):
         # Safari/iOS < 16.4 no entiende los mapas de importación: un `import ... from 'util'` deja la app en blanco
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
-        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js'):
+        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -485,11 +485,11 @@ vm.createContext(ctx);
 const pausa = () => new Promise((r) => setImmediate(r));
 const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
 (async () => {
-  // app.js es un módulo ES: se ejecuta como guion con sus importaciones ya en el ámbito (util.js como objeto; estado.js
-  // e informacion.js, que usan los globales del doble, como guiones previos sin `export`)
+  // app.js es un módulo ES: se ejecuta como guion con sus importaciones ya en el ámbito (util.js como objeto; estado.js,
+  // informacion.js y mapa.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -622,6 +622,60 @@ class TestEstadoJs(unittest.TestCase):
         self.assertEqual(s['est'], [True, False], 'estimada por defecto; «no» en el almacén la desactiva')
         self.assertEqual((s['capa'], s['tab'], s['propios']), ('capa', 'buses', True))
         self.assertEqual(s['refresco'], [15000, 20000])
+
+
+HARNES_MAPA = r"""
+const m = await import(process.argv[2] + '/mapa.js');
+const estilo = { sources: { a: 1 }, layers: [{ id: 'x', 'source-layer': 'water' }, { id: 'p', 'source-layer': 'poi' }, { id: 'q', 'source-layer': 'poi_label' }, { id: 'n' }] };
+const limpio = m.sinComercios(estilo);
+console.log(JSON.stringify({ capas: limpio.layers.map((c) => c.id), original: estilo.layers.length, fuentes: limpio.sources,
+  url: [m.urlEstilo('claro'), m.urlEstilo('rara'), m.urlEstilo(null)], panes: m.PANES }));
+"""
+
+
+class TestMapaJs(unittest.TestCase):
+    """R1 (#117): el mapa vive en mapa.js; sus funciones puras se prueban sin navegador."""
+
+    def test_funciones_puras(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar mapa.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'mapa.mjs'
+            guion.write_text(HARNES_MAPA, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        s = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(s['capas'], ['x', 'n'], 'sin las capas de comercios (poi*); las sin source-layer se conservan')
+        self.assertEqual(s['original'], 4, 'no modifica el estilo recibido')
+        self.assertEqual(s['fuentes'], {'a': 1})
+        self.assertEqual(s['url'][1], s['url'][2], 'un fondo desconocido o ausente es «color»')
+        self.assertIn('positron', s['url'][0])
+        self.assertIn('liberty', s['url'][1])
+        p = s['panes']
+        self.assertEqual(sorted(p, key=p.get), ['bidegorris', 'paradas', 'tramos', 'lineaSel'], 'orden de apilado')
+
+    def test_modulos_sin_ciclos_de_imports_y_cortos(self):
+        # Recorre los módulos reales del frontend: un ciclo entre ellos rompería la carga en el navegador
+        grafo = {}
+        for f in FRONTAL.glob('*.js'):
+            js = f.read_text(encoding='utf-8')
+            grafo[f.name] = [Path(r).name for r in re.findall(r"^\s*(?:import|export)\b[^;'\"]*?from\s*['\"](\./[^'\"]+)['\"]|^\s*import\s*['\"](\./[^'\"]+)['\"]", js, re.M) for r in [r[0] or r[1]]]
+            if f.name != 'app.js':
+                self.assertLessEqual(len(js.splitlines()), 400, f'{f.name} pasa de 400 líneas')
+        self.assertIn('mapa.js', grafo['app.js'])
+        estado = {}
+
+        def visitar(n, ruta):
+            self.assertNotEqual(estado.get(n), 1, f"ciclo de imports: {' -> '.join(ruta + [n])}")
+            if estado.get(n) == 2:
+                return
+            estado[n] = 1
+            for v in grafo.get(n, []):
+                self.assertIn(v, grafo, f'{n} importa {v}, que no existe')
+                visitar(v, ruta + [n])
+            estado[n] = 2
+        for n in grafo:
+            visitar(n, [])
 
 
 class TestUtilJs(unittest.TestCase):

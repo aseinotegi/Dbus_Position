@@ -4,6 +4,7 @@
    - «Paradas cerca de ti»: ubicación del móvil → paradas cercanas, próximos pasos y dónde va el bus. */
 import { esc, color, horaLocal, metros, largoVehiculo, distM, sinTildes, puntoEn, rumboEn, tramoEntre, rumboTren, mmss } from './util.js';
 import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
+import { crearMapa } from './mapa.js';
 import { iniciarInformacion } from './informacion.js';
 
 const CLAVE_FAV = 'mapa-buses.favoritas';
@@ -22,74 +23,8 @@ document.body.classList.toggle('diag', params.has('diag'));
 const estado = crearEstado(params, L, localStorage);
 
 /* ------------------------------------------------------------------ mapa */
-const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([43.3155, -1.975], 14);   // maxZoom: lo necesita el clustering
-// Fondo vectorial de OpenFreeMap (OpenStreetMap actualizado, sin clave) sin la capa de comercios y locales: en
-// OpenStreetMap se quedan viejos y despistan. ?fondo=claro|color|osm para comparar. Si no carga, OpenStreetMap.
-const ESTILOS = { claro: 'https://tiles.openfreemap.org/styles/positron', color: 'https://tiles.openfreemap.org/styles/liberty' };
-const CREDITO = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles · © OpenStreetMap';
-// Fondo propio: OpenStreetMap de Gipuzkoa generado cada semana en la Raspberry (mismo esquema que OpenFreeMap).
-// Si aún no existe o no se puede leer, el estilo sigue con los datos de OpenFreeMap.
-async function usarFondoPropio(estilo) {
-  const url = `${location.origin}/fondo/gipuzkoa.pmtiles`;
-  if (!window.pmtiles || !window.maplibregl || !estilo.sources?.openmaptiles) return;
-  try {
-    const r = await fetch(url, { method: 'HEAD' });
-    if (!r.ok) return;
-    maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);
-    estilo.sources.openmaptiles = { type: 'vector', url: `pmtiles://${url}`,
-      attribution: '© OpenMapTiles · © OpenStreetMap (actualizado cada semana)' };
-  } catch { /* sin fondo propio: el de OpenFreeMap */ }
-}
-const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
-(async () => {
-  const fondo = params.get('fondo') || 'color';   // elegido el 2/12/2026
-  if (fondo === 'osm' || !L.maplibreGL) return fondoOsm();
-  try {
-    const re = await fetch(ESTILOS[fondo] || ESTILOS.color);
-    if (!re.ok) throw new Error(`HTTP ${re.status}`);
-    const estilo = await re.json();
-    estilo.layers = estilo.layers.filter((c) => !String(c['source-layer'] || '').startsWith('poi'));
-    await usarFondoPropio(estilo);
-    L.maplibreGL({ style: estilo, attribution: CREDITO }).addTo(mapa);
-  } catch (e) {
-    console.warn('Fondo vectorial no disponible; se usa OpenStreetMap', e);
-    fondoOsm();
-  }
-})();
-mapa.attributionControl.addAttribution(t('Datos: operadores vía Moveuskadi y Open Data Euskadi'));
-mapa.attributionControl.addAttribution(`<a href="#" data-info>${t('Información')}</a>`);
-// En el móvil, los créditos plegados en un botón «i» abajo a la derecha: el texto entero ocupaba una franja del mapa.
-// Se despliegan al tocarlo (OpenStreetMap y los operadores siguen acreditados, a un toque)
-if (matchMedia('(max-width: 899px)').matches) {
-  mapa.attributionControl.setPosition('bottomright');
-  const creditos = mapa.attributionControl.getContainer();
-  creditos.classList.add('compacta');
-  creditos.setAttribute('role', 'button');
-  creditos.setAttribute('aria-label', 'Créditos del mapa');
-  creditos.tabIndex = 0;
-  L.DomEvent.on(creditos, 'click', (e) => {
-    if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); creditos.classList.remove('abierta'); abrirVista('info'); return; }
-    if (e.target.closest('a') && creditos.classList.contains('abierta')) return;   // los enlaces, si está abierta
-    L.DomEvent.stop(e);
-    creditos.classList.toggle('abierta');
-  });
-}
-mapa.createPane('paradas').style.zIndex = 450;   // encima de los recorridos, debajo de los buses
+const mapa = crearMapa(L, params, { abrirVista });
 const capaBuses = L.layerGroup().addTo(mapa);
-// Con el mapa alejado (toda la red), las etiquetas «hace X min» saturan: solo se muestran de cerca
-// Durante el zoom no se animan los buses (si no, se deslizarían desde su posición anterior en pantalla)
-mapa.on('zoomstart', () => document.getElementById('mapa').classList.add('zoom'));
-mapa.on('zoomend', () => document.getElementById('mapa').classList.remove('zoom'));
-const ajustarEtiquetas = () => document.getElementById('mapa').classList.toggle('lejos', mapa.getZoom() < 15);
-mapa.on('zoomend', ajustarEtiquetas);
-ajustarEtiquetas();
-function ajustarVehiculos() {
-  const z = mapa.getZoom(), caja = document.getElementById('mapa');
-  caja.style.setProperty('--largo-bus', `${largoVehiculo('bus', z)}px`);
-  caja.style.setProperty('--largo-tren', `${largoVehiculo('tren', z)}px`);
-}
-mapa.on('zoomend', ajustarVehiculos);
-ajustarVehiculos();
 // Los números de Cerca solo en la pestaña Cerca (al volver a Mapa se quedaban): ver abrirVista
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
@@ -1361,7 +1296,6 @@ const vl = {
   favoritas: (() => { try { return JSON.parse(localStorage.getItem('plataforma.favoritas')) || []; } catch { return []; } })(),
 };
 // El recorrido elegido va por encima de los marcadores: si no, los grupos del resto de operadores lo tapan
-mapa.createPane('lineaSel').style.zIndex = 640;
 
 function abrirVista(v) {
   document.body.dataset.vista = v;
@@ -1428,7 +1362,6 @@ estado.detallesFav = {};                                          // clave -> {d
 const DETALLE_VIGENCIA_MS = 3600 * 1000;
 navigator.storage?.persist?.().catch(() => {});                   // que el navegador no borre tus preferencias
 
-mapa.createPane('tramos').style.zIndex = 590;                     // bajo los vehículos, sobre las paradas
 const capaMias = L.layerGroup().addTo(mapa);
 const capaTramos = L.layerGroup().addTo(mapa);
 const capaCompletas = L.layerGroup().addTo(mapa);
@@ -2241,7 +2174,6 @@ ajustarParadasVisibles();
 // solo los trae desde el 13) y, de cerca, las estaciones de dBizi con sus bicis y anclajes libres (GBFS, cada 30 s).
 // Alquilar no se puede desde aquí: la tarjeta lleva a la app de dBizi (PBSC), la de las tiendas que enlaza dbizi.eus.
 const ZOOM_BICI = 14, ZOOM_BICI_DETALLE = 16, REFRESCO_BICI_MS = 30000;   // de 14 a 15, compactas (no tapan las paradas)
-mapa.createPane('bidegorris').style.zIndex = 420;          // sobre el fondo, bajo paradas y vehículos
 const bici = { vias: null, cargandoVias: false, capaEstaciones: L.layerGroup(), estaciones: [], timer: null };
 // La app es la de PBSC (la que enlaza dbizi.eus). En el móvil, su tienda; en el ordenador había un enlace a dbizi.eus y
 // no se llegaba a PBSC: ahora se ofrecen las dos tiendas. El iPad se presenta como Mac: se reconoce por la pantalla táctil.
