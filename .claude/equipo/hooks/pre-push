@@ -1,0 +1,12 @@
+#!/bin/sh
+# Antes de cada push verifica cada commit que se sube (.claude/equipo/verificar-local.sh).
+# Las ramas */prueba-* se saltan: sus pruebas deben fallar a propósito (workflow «Falla antes del arreglo»).
+# Se activa una vez por copia: git config core.hooksPath .claude/equipo/hooks
+set -eu
+cero=0000000000000000000000000000000000000000
+while read -r ref_local sha_local ref_remota sha_remota; do
+  [ "$sha_local" = "$cero" ] && continue
+  case "$ref_remota" in */prueba-*) echo "pre-push: $ref_remota es de «falla antes», no se verifica"; continue ;; esac
+  echo "pre-push: verificando $sha_local para $ref_remota"
+  sh "$(git rev-parse --show-toplevel)/.claude/equipo/verificar-local.sh" "$sha_local" </dev/null
+done

@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · Verificación local antes de cada push
+
+**Problema (director)**: seguían llegando fallos de GitHub. Los dos últimos: un commit intermedio de backend en
+`backend/buhos` con una aserción rota (arreglada en el siguiente commit, pero ya subida) y una rama de prueba roja a
+propósito. **Hecho**: `.claude/equipo/verificar-local.sh` reproduce en la Raspberry lo que hace la CI salvo PostgreSQL y
+Docker: ruff, la batería entera (423 pruebas; las 11 de PostgreSQL salen omitidas), `MINIMO_PRUEBAS`, bandit alto y que los
+tests no ensucian el árbol, en unos 15 s, con un entorno persistente en `~/.local/share/gipuzkoa-equipo/venv` que se
+reinstala si cambian los requisitos. Un hook pre-push lo ejecuta con cada commit que se sube (copia temporal con
+`git archive`, para verificar lo que se sube y no el árbol de trabajo); `git push --no-verify` está denegado en
+`.claude/settings.json`. Comprobado: pasa sobre main y rechaza un test roto. **Limitaciones**: Python 3.11 y Node 22
+aquí frente a 3.12 y 26 en la CI; las pruebas de PostgreSQL, compose, copias y pip-audit siguen siendo solo de la CI.
+
 ## 10/12/2026 (jueves) · v0.67.9 · Búhos que cruzan la medianoche (#105, #111)
 
 **Hecho**: diagnóstico de backend (#105): los búhos B1–B10 están en el GTFS (1.024 viajes, solo sábado, domingo y
