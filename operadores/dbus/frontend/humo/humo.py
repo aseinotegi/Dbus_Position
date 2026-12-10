@@ -41,6 +41,11 @@ SALIDAS = {
     # Líneas: una de Dbus y una de Euskotren; la ficha, el horario de hoy a 6 días y lo que falta en tu parada más cercana
     '/api/plan/lineas': {'lineas': [
         {'operador': 'dbus', 'linea': 'E5', 'nombre': 'Prueba', 'grupo': 'dbus', 'color': None, 'destinos': ['Amara', 'Boulevard']},
+        {'operador': 'dbus', 'linea': 'B1', 'nombre': '', 'grupo': 'dbus', 'color': None, 'destinos': [], 'servicio_hoy': False,
+         'dias': ['2099-01-03', '2099-01-04']},      # búho: solo fines de semana (como el servidor real: sin destinos ni nombre)
+        {'operador': 'dbus', 'linea': 'B2', 'nombre': '', 'grupo': 'dbus', 'color': None, 'destinos': [], 'servicio_hoy': False,
+         'dias': ['2099-01-03']},      # búho cuya ficha da 404 (ver `api`)
+        {'operador': 'dbus', 'linea': 'B5', 'nombre': '', 'grupo': 'dbus', 'color': None, 'destinos': ['Sin viajes'], 'servicio_hoy': False, 'dias': []},
         {'operador': 'euskotren', 'linea': 'E1', 'nombre': 'Hendaia', 'grupo': 'euskotren', 'color': '#1747a6', 'destinos': ['Hendaia', 'Bilbo']}]},
     '/api/plan/linea': {'operador': 'dbus', 'operador_nombre': 'Dbus', 'linea': 'E5', 'nombre': 'Prueba', 'grupo': 'dbus', 'color': None, 'modo': 'bus',
                         'sentidos': [{'destino': 'Amara', 'trazado': [[ORIGEN[0], ORIGEN[1]], [ORIGEN[0] + 0.004, ORIGEN[1]]],
@@ -200,6 +205,22 @@ def comprobar_lineas(pag, con_ubicacion):
         pag.wait_for_selector('.vl-linea[data-linea="E5"]', timeout=5000)
         if pag.locator('.vl-linea[data-linea]').count() < 2:
             fallos.append('Líneas: faltan líneas en la lista (una de Dbus y una de Euskotren)')
+        # Búhos: sección propia con la B1 y su próximo día; la B5 (sin viajes) no se ofrece
+        if pag.locator('.vl-linea[data-linea="B1"]').count() < 1 or pag.locator('.vl-linea[data-linea="B5"]').count() != 0:
+            fallos.append('Líneas: el búho B1 debe ofrecerse y el B5 (sin viajes) no')
+        elif not re.search(r'(sáb|lr\.|Sat) 3', pag.inner_text('.vl-linea[data-linea="B1"]')):
+            fallos.append('Líneas: la fila del búho no dice cuándo circula de nuevo')
+        # La ficha de un búho que hoy no circula abre con la nota del día; la que no tiene servicio en días, con un mensaje claro
+        pag.click('.vl-linea[data-linea="B1"]')
+        pag.wait_for_selector('#vl-fav', timeout=5000)
+        if not re.search(r'(sáb|lr\.|Sat) 3', pag.inner_text('.vl-aviso-dia')):
+            fallos.append('Líneas: la ficha del búho no dice de qué día es el horario')
+        pag.click('#vl-volver')
+        pag.click('.vl-linea[data-linea="B2"]')
+        pag.wait_for_selector('#vl-volver', timeout=5000)
+        if 'No se pudo' in pag.inner_text('#vl-cuerpo') or pag.locator('#vl-volver').count() != 1:
+            fallos.append('Líneas: el búho sin servicio en días debe explicarlo y dejar volver')
+        pag.click('#vl-volver')
         pag.click('.vl-linea[data-linea="E5"]')
         pag.wait_for_selector('#vl-fav', timeout=5000)
         if con_ubicacion:
@@ -248,7 +269,12 @@ def main(argv=None) -> int:
 
     def api(route):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
-        if ruta in salidas:
+        if ruta == '/api/plan/linea' and 'linea=B2' in route.request.url:     # sin servicio en días: 404 como el servidor
+            route.fulfill(status=404, content_type='application/json', body='{"detail":"Línea desconocida"}')
+        elif ruta == '/api/plan/linea' and 'linea=B1' in route.request.url:   # hoy no circula: la ficha del próximo día
+            ficha = {**salidas[ruta], 'linea': 'B1', 'nombre': '', 'fecha': '2099-01-03', 'servicio_hoy': False}
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(ficha))
+        elif ruta in salidas:
             route.fulfill(status=200, content_type='application/json', body=json.dumps(salidas[ruta]))
         else:
             sin_dato.add(ruta)
@@ -263,6 +289,8 @@ def main(argv=None) -> int:
         pag = ctx.new_page()
         def consola(m):
             # Lo abortado a propósito fuera del servidor local (teselas, fuentes) no cuenta
+            if m.type == 'error' and 'linea=B2' in m.location.get('url', ''):
+                return   # el 404 del búho sin servicio es lo que se prueba
             if m.type == 'error' and (m.location.get('url', '').startswith(base) or not m.location.get('url')
                                       or 'Failed to load resource' not in m.text):
                 fallos.append(f'consola: {m.text} {m.location.get("url", "")}')

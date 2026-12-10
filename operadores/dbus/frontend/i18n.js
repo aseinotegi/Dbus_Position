@@ -150,6 +150,8 @@ const EU = {
   '{d} min tarde (programado {h})': '{d} min berandu (programatua {h})', '{d} min antes (programado {h})': '{d} min lehenago (programatua {h})',
   'Horas previstas con el tiempo real de {x}. Lurraldebus y los urbanos aún no lo publican: su hora es la programada.': '{x} operadorearen denbora errealarekin aurreikusitako orduak. Lurraldebusek eta hiri-autobusek oraindik ez dute argitaratzen: haien ordua programatua da.',
   'Sin tiempo real en este momento: horas programadas.': 'Une honetan denbora errealik ez: ordu programatuak.', 'No hay viajes en las próximas horas.': 'Ez dago bidaiarik hurrengo orduetan.',
+  // B2 (10/12/2026): búhos. Euskera pendiente de revisión humana (B6).
+  'Búhos': 'Hontzak', 'Sin servicio hoy · horario del {d}': 'Gaur zerbitzurik ez · {d}ko ordutegia', 'Esta línea no tiene servicio en los próximos días.': 'Linea honek ez du zerbitzurik hurrengo egunetan.', 'Estamos preparando la línea: vuelve a intentarlo en un momento.': 'Linea prestatzen ari gara: saiatu berriro une batean.', 'Próximo servicio: {d}': 'Hurrengo zerbitzua: {d}', 'Solo madrugadas de fin de semana y festivos': 'Asteburuetako eta jaiegunetako goizaldeetan bakarrik',
 };
 
 const EN = {
@@ -278,6 +280,8 @@ const EN = {
   '{d} min tarde (programado {h})': '{d} min late (scheduled {h})', '{d} min antes (programado {h})': '{d} min early (scheduled {h})',
   'Horas previstas con el tiempo real de {x}. Lurraldebus y los urbanos aún no lo publican: su hora es la programada.': 'Times predicted with real-time data from {x}. Lurraldebus and the town buses do not publish it yet: their time is the scheduled one.',
   'Sin tiempo real en este momento: horas programadas.': 'No real time right now: scheduled times.', 'No hay viajes en las próximas horas.': 'No trips in the next few hours.',
+  // B2 (10/12/2026): búhos. Euskera pendiente de revisión humana (B6).
+  'Búhos': 'Night buses', 'Sin servicio hoy · horario del {d}': 'No service today · timetable for {d}', 'Esta línea no tiene servicio en los próximos días.': 'This line has no service in the coming days.', 'Estamos preparando la línea: vuelve a intentarlo en un momento.': 'We are preparing the line: try again in a moment.', 'Próximo servicio: {d}': 'Next service: {d}', 'Solo madrugadas de fin de semana y festivos': 'Early mornings on weekends and public holidays only',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

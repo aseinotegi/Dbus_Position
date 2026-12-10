@@ -13,7 +13,7 @@ from operadores.dbus.backend.mapa.servidor import catalogo_lineas
 from plataforma.planificador.api import crear_app
 from plataforma.red_multimodal import red as red_mod
 from plataforma.planificador import horarios as horarios_mod, lineas as lineas_mod, paradas_mapa
-from plataforma.planificador.servicio import Servicio
+from plataforma.planificador.servicio import FichaEnPreparacion, Servicio
 from plataforma.tiempo_real import previsto
 
 H = 3600
@@ -113,10 +113,10 @@ class TestMadrugada(unittest.TestCase):
         red_mod.guardar(antigua, self.s.ruta(manana))
         with mock.patch.object(self.s, 'asegurar_red') as asegurar:
             _p, grupos, _ahora = self.s.salidas_parada('dbus:A', self.ahora)
-            d = self.s.linea('dbus', 'B1', self.ahora)
+            with self.assertRaises(FichaEnPreparacion):     # sin resúmenes aún: no afirmar «sin servicio»
+                self.s.linea('dbus', 'B1', self.ahora)
         asegurar.assert_not_called()
         self.assertEqual(grupos, [])
-        self.assertIsNone(d)
         self.assertNotIn(manana, self.s.redes)
 
     def test_red_de_mañana_actual_en_disco_se_usa(self):

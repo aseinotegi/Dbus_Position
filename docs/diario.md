@@ -4,6 +4,40 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.68.1 · Botones de alquiler de dBizi centrados (#145)
+
+**Hecho**: PR #146 (frontend), pedido por el director con una captura del móvil: `.bici-app` con `text-align:
+center` y 48 px de alto (antes 44, texto a la izquierda). El revisor lo comprobó con el humo en la app entera a
+360 px en es/eu/en. Pruebas 500 → 501. **Pendiente**: a 360 px el botón «i» de los créditos del mapa tapa la esquina
+de «Google Play» (ya pasaba antes; issue aparte). Las dos pruebas de `test_frontal.py` que fallaban a frontend en la
+Raspberry fallaban por usar un venv sin `psycopg`; con el de `verificar-local.sh` pasan.
+
+## 10/12/2026 (jueves) · v0.68.0 · Búhos en Líneas (#137)
+
+**Hecho**: PR #142 (frontend): `buhos.js` y sección «Búhos/Hontzak/Night buses» con las líneas B de Dbus aunque hoy
+no circulen (lista con `/api/plan/lineas?grupo=..&dias=7`), «Próximo servicio» con la fecha de Europe/Madrid
+(`fechaMadrid`; antes usaba la zona del móvil), y la ficha con la nota «Sin servicio hoy · horario del …» o los
+mensajes de 404 y 503 del contrato de la v0.67.20. El humo abre la ficha del B1 (200, `servicio_hoy: false`) y la del
+B2 (404). Revisor: BLOQUEADO (ficha 404 con el servidor real y fecha del móvil) y APROBADO con la condición de fusionar
+después del #144. Pruebas 493 → 500 (481 + 12 de #144 + 7 de #142). Cierra #137. **Pendiente**: que la sección hable
+de «noche del viernes al sábado»; euskera nuevo sin revisión humana (B6); comprobar la noche del 11 al 12 si Dbus
+codifica los búhos de madrugada como sábado 00:xx o viernes 24:xx.
+
+## 10/12/2026 (jueves) · v0.67.20 · Ficha de una línea sin servicio hoy (#137, parte de backend)
+
+**Hecho**: PR #144 (backend): `/api/v1/linea` añade `fecha` y `servicio_hoy`; sin viajes hoy, devuelve la ficha del
+próximo día con servicio (hasta hoy+6, con los resúmenes de horarios ya cacheados), `proximas` vacío, y 503 con
+`Retry-After` (`FichaEnPreparacion`) si la red de ese día aún no está guardada; la petición nunca construye una red.
+`asegurar_horario` guarda las redes de hoy+2 en adelante; `red_mod.guardar` pasa a temporal único (`mkstemp` +
+`os.replace`): el revisor reprodujo 20/20 ficheros corruptos con dos escritores sobre el mismo `.tmp`. Pruebas
+481 → 493. Revisor: dos bloqueos (minutos contados desde medianoche y una red construida dentro de la petición;
+después la carrera de escritores y un `except LookupError` que convertía cualquier fallo en 503) y APROBADO a la
+tercera; abre **Q26** con los riesgos que quedan (temporales huérfanos, 503 breves tras medianoche, una carga de red
+por línea en frío, 503 si sube la versión de la red sin GTFS nuevo). **Pendiente en el despliegue**: `du` de las 5
+redes nuevas y `docker stats` del planificador con un búho abierto en frío. **Idea del director**: enlace a la
+recarga de la tarjeta Mugi, anotada en oportunidades (#17, más adelante). **Pedido del director**: centrar el texto
+de los botones de alquiler de dBizi (#145, en curso).
+
 ## 10/12/2026 (jueves) · v0.67.19 · La hoja de Cerca se recoge al tocar el mapa (#119)
 
 **Hecho**: PR #143 (frontend): `recogeAlTocarMapa` en `hoja.js`; un toque en el mapa recoge la hoja de Cerca y la de
