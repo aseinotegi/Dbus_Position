@@ -54,6 +54,7 @@ class TestPagina(unittest.TestCase):
     def test_el_bus_se_dibuja_estimado_por_defecto(self):
         # 7/12/2026: en su último GPS el bus va ~2 min tarde (error mediano 622 m); estimado, 135 m. Solo quien lo
         # desactiva a mano («no» guardado) lo ve en el GPS
+        self.assertTrue((FRONTAL / 'estado.js').exists(), 'el estado inicial está en estado.js')
         js = (FRONTAL / 'estado.js').read_text(encoding='utf-8')
         self.assertIn("verEstimacion: almacen.getItem('mapa-buses.estimacion') !== 'no'", js)
 
@@ -263,6 +264,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js'):
+            self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
                 ruta = m.group(1) or m.group(2)
@@ -358,6 +360,7 @@ class TestPagina(unittest.TestCase):
         # Texto grande: interruptor en Información, guardado en el móvil y aplicado antes de pintar
         self.assertIn('id="texto-grande" aria-pressed="false"', info)
         self.assertIn("if (localStorage.getItem('plataforma.textoGrande') === 'si') document.documentElement.classList.add('grande');", i18n)
+        self.assertTrue((FRONTAL / 'informacion.js').exists(), 'el texto grande está en informacion.js')
         js = (FRONTAL / 'informacion.js').read_text(encoding='utf-8')
         self.assertIn("localStorage.setItem('plataforma.textoGrande', grande ? 'si' : 'no');", js)
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
