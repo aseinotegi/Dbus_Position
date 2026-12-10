@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.68.0 · Búhos en Líneas (#137)
+
+**Hecho**: PR #142 (frontend): `buhos.js` y sección «Búhos/Hontzak/Night buses» con las líneas B de Dbus aunque hoy
+no circulen (lista con `/api/plan/lineas?grupo=..&dias=7`), «Próximo servicio» con la fecha de Europe/Madrid
+(`fechaMadrid`; antes usaba la zona del móvil), y la ficha con la nota «Sin servicio hoy · horario del …» o los
+mensajes de 404 y 503 del contrato de la v0.67.20. El humo abre la ficha del B1 (200, `servicio_hoy: false`) y la del
+B2 (404). Revisor: BLOQUEADO (ficha 404 con el servidor real y fecha del móvil) y APROBADO con la condición de fusionar
+después del #144. Pruebas 493 → 500 (481 + 12 de #144 + 7 de #142). Cierra #137. **Pendiente**: que la sección hable
+de «noche del viernes al sábado»; euskera nuevo sin revisión humana (B6); comprobar la noche del 11 al 12 si Dbus
+codifica los búhos de madrugada como sábado 00:xx o viernes 24:xx.
+
 ## 10/12/2026 (jueves) · v0.67.20 · Ficha de una línea sin servicio hoy (#137, parte de backend)
 
 **Hecho**: PR #144 (backend): `/api/v1/linea` añade `fecha` y `servicio_hoy`; sin viajes hoy, devuelve la ficha del

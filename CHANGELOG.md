@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.68.0] · 10/12/2026 · Los búhos, a la vista
+- Nueva sección «Búhos» (Hontzak, Night buses) en Líneas: los autobuses nocturnos de Dbus aparecen siempre, aunque
+  hoy no circulen, con su próximo día de servicio («Próximo servicio: sáb 12»). Las líneas nocturnas sin servicio
+  en la próxima semana no se muestran.
+- Al abrir un búho que hoy no circula, su ficha avisa «Sin servicio hoy · horario del sáb 12» y enseña el horario
+  de ese día. Si la línea no tiene servicio en los próximos días, o su horario aún se está preparando, lo dice con
+  un mensaje claro en vez de un error.
+- El día de hoy se calcula con la hora de Madrid, aunque el móvil tenga otra zona horaria.
+
 ## [0.67.20] · 10/12/2026 · La ficha de una línea que hoy no circula ya abre
 - Una línea sin servicio hoy, como los búhos de lunes a viernes, abre su ficha con el recorrido y el horario de su
   próximo día de servicio (hasta 6 días adelante), en vez de dar error. Ese horario es el programado, sin minutos

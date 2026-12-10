@@ -2,6 +2,7 @@
    «Tus líneas» en la pestaña Líneas (sus dos sentidos, lo que falta y si se ven en el mapa) y compartirlas con un enlace
    sin cuentas. Lo que sale de la lista en el enlace y lo que entra al abrirlo son funciones puras. */
 import { esc } from './util.js';
+import { esBuho } from './buhos.js';
 import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea } from './salidas.js';
 
 export const MAX_FAVORITAS = 12;
@@ -100,7 +101,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
         const f = estado.fav.find((x) => claveFav(x) === claveFav(l));
         const enMapa = !estado.ocultas.has(claveFav(l));
         const completo = modoDe(l) === 'completo';
-        const filas = !f ? `<p class="tl-nota">${t('Cargando…')}</p>` : f.sin_servicio ? `<p class="tl-nota">${t('Hoy sin servicio')}</p>`
+        const filas = !f ? `<p class="tl-nota">${t('Cargando…')}</p>` : f.sin_servicio ? `<p class="tl-nota">${esBuho(l) ? t('Solo madrugadas de fin de semana y festivos') : t('Hoy sin servicio')}</p>`
           : f.sentidos.map((s, k) => {
             const x = s.proximas[0];
             return `<button class="tl-sentido" data-clave="${esc(claveFav(l))}" data-k="${k}">

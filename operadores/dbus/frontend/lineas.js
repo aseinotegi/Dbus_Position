@@ -5,6 +5,7 @@ import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
 import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea } from './salidas.js';
 import { hhmm } from './horarios.js';
+import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 
 export const REFRESCO_AVISOS_MS = 600000;
 // Los que tienen líneas (pestaña Líneas): la bici no
@@ -41,7 +42,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     if (faltan.length) $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('Cargando líneas…')}</p>`;
     await Promise.all(faltan.map(async (g) => {
       try {
-        const r = await fetch(`/api/plan/lineas?grupo=${encodeURIComponent(g)}`);
+        const r = await fetch(`/api/plan/lineas?grupo=${encodeURIComponent(g)}&dias=${DIAS_VENTANA}`);
         if (r.ok) vl.listas[g] = (await r.json()).lineas;
       } catch { /* esa sección sale vacía */ }
     }));
@@ -62,7 +63,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     const nombre = l.nombre && !plano(destinos).includes(plano(l.nombre)) ? l.nombre : '';
     return `<li><button class="vl-linea" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}">
         <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>
-        <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc(t(GRUPOS[l.grupo].nombre))}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
+        <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${esBuho(l) && textoProximo(l, fechaMadrid()) ? `<small>${esc(textoProximo(l, fechaMadrid()))}</small>` : vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc(t(GRUPOS[l.grupo].nombre))}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
         <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
   }
 
@@ -73,15 +74,17 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     const peso = (l) => (l.linea.toLowerCase() === q ? 0 : l.linea.toLowerCase().startsWith(q) ? 1 : 2);
     const grupos = gruposEnLineas();
     // Una sección por transporte activo, en el orden de GRUPOS (la bici, tras Dbus); al buscar, las líneas juntas
-    const resultados = q ? grupos.flatMap((g) => vl.listas[g] || []).filter(coincide).sort((a, b) => peso(a) - peso(b)) : [];
+    const resultados = q ? grupos.flatMap((g) => { const r = repartirBuhos(vl.listas[g] || []); return [...r.normales, ...r.buhos]; }).filter(coincide).sort((a, b) => peso(a) - peso(b)) : [];
     const secciones = q
       ? (resultados.length ? `<h2 class="vl-titulo">${t('Resultados · {n}', { n: resultados.length })}</h2><ul class="vl-lista">${resultados.map(filaLinea).join('')}</ul>` : '')
         + (verGrupo('bici') ? htmlEstacionesBici(q) : '')
       : Object.keys(GRUPOS).filter(verGrupo).map((g) => {
         if (g === 'bici') return htmlEstacionesBici('');
-        const l = vl.listas[g] || [];
-        return `<h2 class="vl-titulo">${esc(tn(l.length, '{g} · 1 línea', '{g} · {n} líneas', { g: t(GRUPOS[g].nombre) }))}</h2>`
-          + (l.length ? `<ul class="vl-lista">${l.map(filaLinea).join('')}</ul>` : `<p class="vl-nota">${t('No se pudieron cargar.')}</p>`); }).join('');
+        const { normales, buhos } = repartirBuhos(vl.listas[g] || []);
+        const seccion = (l, nombre, vacio) => `<h2 class="vl-titulo">${esc(tn(l.length, '{g} · 1 línea', '{g} · {n} líneas', { g: nombre }))}</h2>`
+          + (l.length ? `<ul class="vl-lista">${l.map(filaLinea).join('')}</ul>` : vacio);
+        return seccion(normales, t(GRUPOS[g].nombre), `<p class="vl-nota">${t('No se pudieron cargar.')}</p>`)
+          + (buhos.length ? seccion(buhos, t('Búhos'), '') : ''); }).join('');
     const favs = vl.favoritas.filter(coincide);
     // «¿De dónde a dónde?» retirado (7/12/2026): duplicaba «¿A dónde vas?» (Google Maps), que se queda
     $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-tus" aria-label="${t('Tus líneas')}"></section>` : '') + (!q && MOSTRAR_ADONDE ? htmlADonde() : '')
@@ -124,6 +127,16 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('Cargando la línea…')}</p>`;
     try {
       const r = await fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`);
+      if (r.status === 404 && esBuho({ operador, linea })) {
+        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Esta línea no tiene servicio en los próximos días.')}</p>`;
+        $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
+        return;
+      }
+      if (r.status === 503) {
+        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Estamos preparando la línea: vuelve a intentarlo en un momento.')}</p>`;
+        $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
+        return;
+      }
       if (!r.ok) throw new Error(r.status);
       vl.detalle = await r.json();
       vl.sentido = 0;
@@ -154,6 +167,15 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
       </li>`).join('')}</ul></div>`;
   }
 
+  // Búhos: cuándo circulan y, si hoy no, el próximo día (viene de la lista, que se pidió con `dias`)
+  function htmlNotaBuho(d) {
+    if (!esBuho(d)) return '';
+    const l = (vl.listas[d.grupo] || []).find((x) => x.operador === d.operador && x.linea === d.linea);
+    // Con la API nueva, la propia ficha dice de qué día es; con la antigua, el próximo día sale de la lista
+    const proximo = textoSinServicioHoy(d) || (l ? textoProximo(l, fechaMadrid()) : '');
+    return `<p class="vl-aviso-dia">${t('Solo madrugadas de fin de semana y festivos')}${proximo ? `<br>${esc(proximo)}` : ''}</p>`;
+  }
+
   // Ficha de una línea: lo primero, tus paradas en los dos sentidos; paradas y horarios, plegados
   function pintarDetalle() {
     const d = vl.detalle, s = d.sentidos[vl.sentido];
@@ -168,6 +190,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
         <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc(d.operador_nombre)}</small></div>
         <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? t('Quitar de favoritas') : t('Añadir a favoritas')}">${ESTRELLA_LLENA}</button>
       </div>
+      ${htmlNotaBuho(d)}
       ${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}
       ${htmlCercaDeTi(d)}
       <button class="boton-principal vl-mapa" id="vl-ver-mapa">${t('Ver en el mapa')}</button>
