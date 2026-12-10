@@ -159,14 +159,14 @@ class TestRefrescoConViajeIncoherente(unittest.TestCase):
         r = red()
         v = r['patrones'][0]['viajes']
         v.append({**v[0], 'id': 'T2'})
-        for x in v:                                              # en marcha a cualquier hora del día
-            x['llegadas'], x['salidas'] = [0, 300, 86399], [0, 360, 86399]
+        for x in v:                                              # en marcha a las 23:59:59
+            x['llegadas'], x['salidas'] = [0, 300, 86400], [0, 360, 86400]
         v[0]['llegadas'] = [0, 86399]                            # 2 llegadas y 3 salidas: lleg[i + 1] no existe
-        v[0]['salidas'] = [0, 1, 86399]
+        v[0]['salidas'] = [0, 1, 86399]                          # solo falla al llegar a la última hora (23:59:59)
         return r
 
     def test_estimados_firma_antigua(self):
-        lista = vh.estimados(self.roto(), 300, {})
+        lista = vh.estimados(self.roto(), 86399, {})
         self.assertEqual([t['viaje'] for t in lista], ['T2'])
 
     def test_refrescar_previsto_firma_antigua(self):
@@ -175,7 +175,8 @@ class TestRefrescoConViajeIncoherente(unittest.TestCase):
         s = sv.Servicio(carpeta_gtfs='/nonexistent', carpeta_red='/nonexistent', tiempo_real=True)
         r = self.roto()
         r['tiempo_real'] = {}
-        with patch.object(s, 'red', return_value=r), patch('psycopg.connect'), \
+        reloj = Mock(now=Mock(return_value=datetime(2026, 12, 2, 22, 59, 59, tzinfo=timezone.utc)))   # 23:59:59 en Madrid
+        with patch.object(s, 'red', return_value=r), patch('psycopg.connect'), patch.object(sv, 'datetime', reloj), \
                 patch.object(sv.previsto, 'recoger', return_value={}), patch.object(sv.previsto, 'aplicar', return_value=r), \
                 patch.object(sv.vehiculos_mod, 'leer_gps', return_value=[]), patch.object(sv, 'Planificador'), \
                 patch.object(sv.vehiculos_mod, 'con_siguiente'), patch.object(sv, 'log'):
