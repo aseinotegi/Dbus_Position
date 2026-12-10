@@ -2,17 +2,16 @@
    - Filtro: una fila de chips («Todas», favoritas ★, «+ Líneas») + selector completo con buscador.
    - Cada bus es un pequeño autobús orientado según su sentido de marcha, con el número dentro.
    - «Paradas cerca de ti»: ubicación del móvil → paradas cercanas, próximos pasos y dónde va el bus. */
-import { esc, color, horaLocal, metros, largoVehiculo, distM, sinTildes, puntoEn, rumboEn, tramoEntre, rumboTren, mmss } from './util.js';
+import { esc, color, metros, distM, sinTildes, rumboTren } from './util.js';
 import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
 import { crearMapa } from './mapa.js';
 import { iniciarInformacion } from './informacion.js';
+import { crearDatos } from './datos.js';
+import { crearMovimiento } from './movimiento.js';
+import { crearBuses, IMG_VEHICULO, imgVehiculo } from './buses.js';
 
 const CLAVE_FAV = 'mapa-buses.favoritas';
 const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
-// Vehículos vistos desde arriba, con el frente hacia el norte (se rotan con el rumbo). Usuario (9/12/2026): imágenes
-// propias de autobús de Dbus, Renfe y Euskotren en vez de recuadros; la línea va en una placa de su color encima.
-const IMG_VEHICULO = { dbus: 'vehiculos/bus.webp', renfe: 'vehiculos/renfe.webp', euskotren: 'vehiculos/euskotren.webp' };
-const imgVehiculo = (grupo) => `<img class="vehiculo" src="${IMG_VEHICULO[grupo]}" alt="" draggable="false">`;
 
 const $ = (s) => document.querySelector(s);
 
@@ -45,13 +44,8 @@ function avisoBreve(t) {
 }
 
 /* ------------------------------------------------------------------ tiempo */
-function relojAhora() {
-  const d = estado.datos;
-  return d ? Date.parse(d.reloj_utc) + (performance.now() - estado.recibido) * (d.ritmo || 1) : Date.now();
-}
-const edadS = (gps) => Math.max(0, (relojAhora() - Date.parse(gps)) / 1000);
-const esAntiguo = (s) => s > (estado.datos?.umbral_antiguo_s ?? 300);
-const hace = (s) => (s < 60 ? t('hace <1 min') : s < 3600 ? t('hace {n} min', { n: Math.floor(s / 60) }) : t('hace {n} h', { n: Math.floor(s / 3600) }));
+const datos = crearDatos({ estado, alRefrescar: () => { buses.pintar(); pintarChips(); pintarTramos?.(); } });   // pintarTramos: el bus que viene a tu parada se ha movido (su recorrido se acorta)
+const { hace } = datos;
 
 /* ------------------------------------------------------------------ selección de líneas */
 const lineasGps = () => estado.datos?.lineas || estado.rutas.filter((r) => r.gps).map((r) => r.linea);
@@ -907,350 +901,12 @@ async function cargarCercanas(encuadrar) {
 
 
 /* ------------------------------------------------------------------ datos y autobuses */
-async function refrescar() {
-  try {
-    const r = await fetch('/api/datos', { cache: 'no-store' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    estado.datos = await r.json();
-    estado.recibido = performance.now();
-    estado.errorServidor = null;
-  } catch (e) {
-    estado.errorServidor = t('Sin conexión con el servidor');
-  }
-  pintar();
-  pintarChips();
-  pintarTramos?.();                  // el bus que viene a tu parada se ha movido (su recorrido se acorta)
-}
-
-function htmlBus(v, ant, rumbo = v.rumbo) {
-  if (rumbo == null) {
-    return `<div class="bus2 sin-rumbo${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}"><div class="cuerpo"><div class="cuadro"></div></div><div class="num">${esc(v.linea)}</div></div>`;
-  }
-  return `<div class="bus2${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}">
-    <div class="cuerpo" style="transform:rotate(${rumbo}deg)">${imgVehiculo('dbus')}</div><div class="num">${esc(v.linea)}</div></div>`;
-}
-const icono = (v, ant, rumbo) => L.divIcon({ className: 'bus-animado', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -20], tooltipAnchor: [0, 16], html: htmlBus(v, ant, rumbo) });
-// El bus se dibuja en su posición estimada (hasta 2 paradas por delante del GPS): su rumbo es el de la calle en ese
-// punto (anim.rot), no el del GPS. Si no, tras una curva queda cruzado 90°.
-const rumboDibujado = (m, v) => (m?.anim?.rot != null ? m.anim.rot : v.estimado?.rumbo ?? v.rumbo);
-function aplicarRumbo(m) {
-  const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
-  const r = rumboDibujado(m, m.v || {});
-  if (cuerpo && r != null) cuerpo.style.transform = `rotate(${Number(r).toFixed(1)}deg)`;
-}
-
-function popupHtml(v) {
-  const s = edadS(v.gps_utc);
-  const ant = esAntiguo(s);
-  const filas = [];
-  if (v.parada?.nombre) filas.push([t('Cerca de'), esc(v.parada.nombre)]);
-  if (v.retraso_gps_s != null) filas.push([t('Va'), Math.abs(v.retraso_gps_s) < 60 ? t('a su hora')
-    : v.retraso_gps_s > 0 ? t('{x} tarde', { x: mmss(v.retraso_gps_s) }) : t('{x} adelantado', { x: mmss(-v.retraso_gps_s) })]);
-  if (v.retraso_s != null) filas.push([t('Según Dbus'), v.retraso_s > 0 ? t('+{n} min de retraso', { n: Math.round(v.retraso_s / 60) }) : t('a su hora')]);
-  filas.push([t('Posición'), `<span class="${ant ? 'antiguo-txt' : ''}">${hace(s)}${ant ? t(' (antigua)') : ''}</span> · GPS ${horaLocal(v.gps_utc)}`]);
-  filas.push([t('Autobús'), esc(v.id)]);
-  return `<div class="popup"><b>${t('Línea {l}', { l: esc(v.linea) })}</b>${v.destino ? ` → ${esc(v.destino)}` : ''}
-    <dl>${filas.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
-}
-
-function pintar() {
-  const d = estado.datos;
-  const modo = $('#modo');
-  const avisos = [];
-  let grave = false;
-  if (estado.errorServidor) { avisos.push(estado.errorServidor); grave = true; }
-  if (d) {
-    if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
-    else if (d.modo === 'simulacion') avisos.push(`SIMULACIÓN · ${d.etiqueta.replace('Simulación con ', '')} · ×${d.ritmo} · ahora ${horaLocal(new Date(relojAhora()).toISOString())}`);
-    else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
-    const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
-    if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(t('Sin datos nuevos: el servicio de posiciones no responde')); grave = true; }
-    if (!d.gtfs.disponible) avisos.push(t('Sin recorridos: solo posiciones'));
-  }
-  modo.hidden = !avisos.length;
-  modo.className = 'estado-modo' + (grave ? ' error' : d?.modo === 'simulacion' ? ' simulacion' : '');
-  pintarMarcador(d);
-  modo.textContent = avisos.join(' · ');
-  if (!d) return;
-
-  const visibles = d.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id));
-  const ids = new Set(visibles.map((v) => v.id));
-  for (const [id, m] of estado.marcadores) {
-    if (!ids.has(id)) { clusterBuses.removeLayer(m.marker); capaBusesSueltos.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
-  }
-  for (const v of visibles) {
-    const ant = esAntiguo(edadS(v.gps_utc));
-    // El bus se mueve a lo largo de su recorrido: hacia la posición estimada (o el último GPS si se desactiva)
-    const r = v.via ? recorridoDe(v.via.shape) : null;
-    const objetivo = v.via ? (estado.verEstimacion ? v.via.m : v.via.m_gps) : null;
-    let m = estado.marcadores.get(v.id);
-    if (!m) {
-      const marker = L.marker([v.lat, v.lon], { icon: icono(v, ant, v.estimado?.rumbo ?? v.rumbo), title: v.destino ? t('Línea {l} hacia {d}', { l: v.linea, d: v.destino }) : t('Línea {l}', { l: v.linea }) });
-      marker.bindTooltip('', { permanent: true, direction: 'bottom', className: 'hace' });
-      marker.bindPopup('', { autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] });   // libre de la cabecera
-      const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });
-      m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo, anim: null, v };
-      // Las burbujas rehacen el icono al agrupar/desagrupar: se le vuelve a poner el rumbo de la calle
-      marker.on('add', () => aplicarRumbo(m));
-      grupoBuses().addLayer(marker);      // sin estela punteada: con la posición GPS real solo añade ruido
-      estado.marcadores.set(v.id, m);
-    }
-    m.gps = v.gps_utc;
-    if (m.ant !== ant) { m.marker.setIcon(icono(v, ant, rumboDibujado(m, v))); m.ant = ant; m.rumbo = v.rumbo; if (m.anim) colocar(m); }
-    if (r && objetivo != null) {
-      const a = m.anim;
-      if (!a || a.shape !== v.via.shape || objetivo < a.m - 150 || objetivo - a.m > 3000) {
-        m.anim = { shape: v.via.shape, r, m: objetivo, t: objetivo, rot: a ? a.rot : null };   // otro viaje: sin animar
-        colocar(m);
-      } else {
-        a.t = Math.max(a.m, objetivo);      // nunca hacia atrás: si el objetivo queda detrás, el bus espera
-        if (estado.alVolver) { a.m = a.t; colocar(m); }
-      }
-    } else {
-      m.anim = null;                        // sin recorrido (aún cargando o fuera de él): último GPS tal cual
-      m.marker.setLatLng([v.lat, v.lon]);
-      if (m.rumbo !== v.rumbo) {
-        const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
-        if (cuerpo && v.rumbo != null && m.rumbo != null) cuerpo.style.transform = `rotate(${v.rumbo}deg)`;
-        else m.marker.setIcon(icono(v, ant));
-        m.rumbo = v.rumbo;
-      }
-    }
-    m.rastro.setLatLngs(v.rastro);
-    m.v = v;
-    m.marker.getPopup().setContent(popupHtml(v));
-  }
-  if (estado.alVolver && estado.datos) estado.alVolver = false;
-  pintarFantasmas(visibles);
-  pintarLista(visibles);
-  pintarFuentes(d);
-  pintarDiagnostico(d);
-  actualizarEdades();
-}
-
-/* ------------------------------------------------------------------ movimiento a lo largo del recorrido */
-// El navegador conoce el trazado de cada viaje (puntos y metros acumulados) y desplaza el bus por él: en las curvas
-// sigue la calle y gira con ella. No salta al objetivo: lo persigue (se acerca un 30 % por segundo, mínimo 3 m/s y
-// como mucho VEL_MAX_MS), así que una corrección grande se reparte en varios segundos y el movimiento parece continuo.
-// Usuario (9/12/2026): las correcciones de cientos de metros se veían como avances bruscos; con el tope de velocidad,
-// 300 m se recorren en ~14 s en vez de ~3 s.
-const PERSECUCION_S = 3;
-const VEL_MIN_MS = 3;
-const VEL_MAX_MS = 22;                 // ~80 km/h: más rápido que un autobús urbano no se dibuja
-const recorridos = new Map();          // shape -> {puntos, acum} | 'cargando'
-function recorridoDe(shape) {
-  const r = recorridos.get(shape);
-  if (r && r !== 'cargando') return r;
-  if (!r) {
-    recorridos.set(shape, 'cargando');
-    fetch(`/api/recorrido?shape=${encodeURIComponent(shape)}`).then((x) => (x.ok ? x.json() : null)).then((j) => {
-      if (j && j.puntos?.length === j.acum?.length) { recorridos.set(shape, j); if (estado.datos) pintar(); } else recorridos.delete(shape);
-    }).catch(() => recorridos.delete(shape));
-  }
-  return null;
-}
-function colocar(m) {
-  const a = m.anim;
-  m.marker.setLatLng(puntoEn(a.r, a.m));
-  const rumbo = rumboEn(a.r, a.m);
-  a.rot = a.rot == null ? rumbo : a.rot + ((((rumbo - a.rot) % 360) + 540) % 360 - 180);   // sin vueltas de 360°
-  const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
-  if (cuerpo) cuerpo.style.transform = `rotate(${a.rot.toFixed(1)}deg)`;
-  estado.siguen?.get(m.v?.id)?.forEach((capa) => capa.setLatLng(m.marker.getLatLng()));
-}
-// Con la pestaña en segundo plano el navegador para la animación: al volver, cada bus arrastraba minutos de recorrido
-// pendiente (corría por la calle y giraba durante segundos, con el rumbo de antes). Ahora, tras una pausa larga o al
-// volver a la pestaña, los buses se colocan directamente en su sitio y con su rumbo, sin animar el atraso.
-const PAUSA_LARGA_MS = 2000;
-function colocarYa() {
-  document.body.classList.add('sin-transicion');           // el giro tampoco se anima
-  for (const m of estado.marcadores.values()) if (m.anim) { m.anim.m = m.anim.t; colocar(m); }
-  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('sin-transicion')));
-}
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
-  colocarYa();
-  estado.alVolver = true;                                   // los datos nuevos también se colocan sin animar
-  refrescar();
-});
-let ultimoFotograma = performance.now();
-function animar(ahora) {
-  if (ahora - ultimoFotograma > PAUSA_LARGA_MS) colocarYa();
-  const dt = Math.min(0.5, (ahora - ultimoFotograma) / 1000);
-  ultimoFotograma = ahora;
-  const k = 1 - Math.exp(-dt / PERSECUCION_S);
-  for (const m of estado.marcadores.values()) {
-    const a = m.anim;
-    if (!a) continue;
-    const falta = a.t - a.m;
-    if (falta < 0.3) continue;
-    if (!estado.busesSueltos) { a.m = a.t; colocar(m); continue; }   // en la burbuja: de una vez, sin animar
-    a.m += Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt), VEL_MAX_MS * dt);
-    colocar(m);
-  }
-  requestAnimationFrame(animar);
-}
-requestAnimationFrame(animar);
-
-/* Último GPS recibido: punto pequeño unido al icono (que está en la posición estimada) por el tramo recorrido. */
-function pintarFantasmas(visibles) {
-  const quedan = new Set();
-  if (estado.verEstimacion) {
-    for (const v of visibles) {
-      const e = v.estimado;
-      if (!e) continue;
-      quedan.add(v.id);
-      let f = estado.fantasmas.get(v.id);
-      if (!f) {
-        const marker = L.circleMarker([v.lat, v.lon], { radius: 4, color: color(v.linea), weight: 2, fillColor: '#fff', fillOpacity: 1, opacity: 0.9 });
-        const linea = L.polyline(e.tramo, { color: color(v.linea), weight: 3, opacity: 0.5, dashArray: '1 7', lineCap: 'round', interactive: false });
-        f = { marker, linea };
-        capaBuses.addLayer(linea);
-        capaBuses.addLayer(marker);
-        estado.fantasmas.set(v.id, f);
-      }
-      const r = v.via ? recorridoDe(v.via.shape) : null;
-      f.marker.setLatLng(r ? puntoEn(r, v.via.m_gps) : [v.lat, v.lon]);
-      const notas = [
-        e.espera_cabecera ? 'ha esperado en cabecera hasta su hora de salida' : '',
-        e.factor > 1.15 ? `va un ${Math.round((e.factor - 1) * 100)} % más lento de lo normal` : e.factor < 0.87 ? 'va más rápido de lo normal' : '',
-        e.esperando ? 'el GPS nuevo iba algo por detrás: el bus espera aquí en vez de retroceder' : '',
-        e.retenida ? 'detenida: esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 5 paradas' : '',
-      ].filter(Boolean);
-      f.marker.bindTooltip(`Último GPS (${horaLocal(v.gps_utc)}). El bus se dibuja ${metros(e.avance_m)} más adelante: lo que habrá avanzado desde entonces según ${esc(e.fuente || 'el modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}.`);
-      f.linea.setLatLngs(r ? tramoEntre(r, v.via.m_gps, v.via.m) : e.tramo);
-    }
-  }
-  for (const [id, f] of estado.fantasmas) {
-    if (!quedan.has(id)) { capaBuses.removeLayer(f.marker); capaBuses.removeLayer(f.linea); estado.fantasmas.delete(id); }
-  }
-}
-$('#ver-estimacion').checked = estado.verEstimacion;
-$('#ver-estimacion').addEventListener('change', (e) => {
-  estado.verEstimacion = e.target.checked;
-  localStorage.setItem('mapa-buses.estimacion', e.target.checked ? 'si' : 'no');
-  pintar();
-});
-
-function actualizarEdades() {
-  for (const m of estado.marcadores.values()) {
-    if (!m.v) continue;
-    const s = edadS(m.v.gps_utc);
-    const ant = esAntiguo(s);
-    const tt = m.marker.getTooltip();
-    tt.setContent(hace(s));
-    tt.getElement()?.classList.toggle('antiguo', ant);
-    if (m.ant !== ant) { m.marker.setIcon(icono(m.v, ant, rumboDibujado(m, m.v))); m.ant = ant; }
-  }
-  document.querySelectorAll('[data-gps]').forEach((el) => {
-    const s = edadS(el.dataset.gps);
-    el.textContent = hace(s);
-    el.closest('li')?.classList.toggle('antiguo', esAntiguo(s));
-  });
-}
-
-function flechaMini(rumbo, c) {
-  if (rumbo == null) return '';
-  return `<svg class="rumbo-mini" viewBox="0 0 12 12" style="transform:rotate(${rumbo}deg)"><path d="M6 0 L11 11 L6 8 L1 11 Z" fill="${c}"/></svg>`;
-}
-
-function pintarLista(visibles) {
-  const n = visibles.length;
-  const nAnt = visibles.filter((v) => esAntiguo(edadS(v.gps_utc))).length;
-  const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ')
-    : lineasMostradas().length ? t('tus líneas') : t('todas las líneas');
-  if (estado.tab === 'cerca') {
-    const nc = estado.cerca?.paradas.length || 0;
-    $('#resumen').textContent = estado.cerca ? tn(nc, '1 parada cerca de ti', '{n} paradas cerca de ti') : t('Paradas cerca de ti');
-    $('#subresumen').textContent = estado.yo ? t('Toca para ver lo que falta en cada una') : t('Activa la ubicación para verlas');
-  } else {
-    const trenes = (estado.trenes || []).filter((t) => verGrupo(t.grupo) && vehiculoEnMapa(t.grupo, t.linea, t.viaje)).length;
-    const partes = [n && tn(n, '1 autobús', '{n} autobuses'), trenes && tn(trenes, '1 tren', '{n} trenes')].filter(Boolean);
-    const y = ` ${t('y')} `;
-    $('#resumen').textContent = partes.length ? `${partes.join(y)} · ${sel}` : `${t('Ningún vehículo ahora')} · ${sel}`;
-    const soloHorario = ['lurraldebus', 'urbano'].filter(verGrupo).map((g) => GRUPOS[g].nombre);
-    $('#subresumen').textContent = (n ? (nAnt ? `${t('{n} con posición antigua', { n: nAnt })} · ` : '') + t('Toca para ver la lista') : '')
-      + (soloHorario.length ? `${n ? ' · ' : ''}${t('{x}: solo horario, sin posición en vivo', { x: soloHorario.map((g) => t(g)).join(y) })}` : '');
-  }
-  const ul = $('#lista');
-  if (!n) {
-    ul.innerHTML = `<li class="vacio">${estado.datos.ronda === 0 ? t('Consultando…')
-      : t('No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).')}</li>`;
-    return;
-  }
-  ul.innerHTML = visibles.map((v) => `
-    <li data-id="${esc(v.id)}" style="--c:${color(v.linea)}">
-      <span class="num">${esc(v.linea)}</span>
-      <span class="info"><b>${flechaMini(v.rumbo, color(v.linea))}${v.destino ? esc(v.destino) : t('Línea {l}', { l: esc(v.linea) })}</b>
-        <span>${v.parada?.nombre ? t('Cerca de {p}', { p: esc(v.parada.nombre) }) : t('Bus {id}', { id: esc(v.id) })}</span></span>
-      <span class="edad" data-gps="${esc(v.gps_utc)}"></span>
-    </li>`).join('');
-  ul.querySelectorAll('li[data-id]').forEach((li) => li.addEventListener('click', () => enfocarBus(li.dataset.id)));
-}
-
-function pintarFuentes(d) {
-  $('#fuentes').innerHTML = Object.entries(d.fuentes).map(([nombre, f]) => {
-    const clase = f.estado === 'ok' ? 'ok' : f.estado === 'error' ? 'error' : '';
-    const det = f.estado === 'error' ? `error ×${f.errores_consecutivos}` : f.ultima_ok_utc ? `leída ${new Date(f.ultima_ok_utc).toLocaleTimeString('es-ES')}` : 'sin datos';
-    return `<span class="${clase}" title="${esc(f.ultimo_error || '')}">${esc(nombre)} · ${det}</span>`;
-  }).join('') + `<span>${d.gtfs.disponible ? 'GTFS ' + esc(d.gtfs.version || '') : 'sin GTFS'}</span>`;
-}
-
-function pintarDiagnostico(d) {
-  const nombres = {
-    nuevo_vehiculo: 'Vehículos nuevos', posicion_nueva: 'Posiciones nuevas', cambio_viaje: 'Cambios de viaje',
-    repetida: 'Lecturas repetidas', coincide_otra_fuente: 'Coincidencias entre fuentes',
-    discrepancia: 'Discrepancias (misma hora, otro punto)', antigua_ignorada: 'Lecturas antiguas ignoradas',
-    sin_hora_gps: 'Sin hora GPS', coordenada_invalida: 'Coordenada inválida', sin_vehiculo: 'Sin id de vehículo',
-  };
-  const filas = Object.entries(d.fusion).map(([k, n]) => `<tr><td>${esc(nombres[k] || k)}</td><td>${n}</td></tr>`).join('');
-  const rumbos = d.vehiculos.reduce((a, v) => { a[v.rumbo_origen || 'sin rumbo'] = (a[v.rumbo_origen || 'sin rumbo'] || 0) + 1; return a; }, {});
-  const disc = d.discrepancias.map((x) => `<li>Bus ${esc(x.vehiculo_id)} ${horaLocal(x.gps)}: ${x.distancia_m} m</li>`).join('');
-  $('#diag').innerHTML = `<p>${esc(d.etiqueta)} · ronda ${d.ronda}${d.rondas_total ? '/' + d.rondas_total : ''}</p>`
-    + `<p>Sentido de los iconos: ${Object.entries(rumbos).map(([k, n]) => `${esc(k)} ${n}`).join(', ')} (no se publica rumbo; se calcula sobre el recorrido)</p>`
-    + `<table>${filas || '<tr><td>Sin lecturas aún</td></tr>'}</table>` + (disc ? `<ul>${disc}</ul>` : '')
-    + (d.prediccion ? `<p>Predicción: ${esc(d.prediccion.modelo.estado)} · madurez del modelo ${d.prediccion.modelo.madurez_pct ?? 0} %${d.prediccion.evaluadas
-      ? ` · ${d.prediccion.evaluadas} posiciones evaluadas: error mediano ${d.prediccion.error_mediano_estimacion_m} m con estimación frente a ${d.prediccion.error_mediano_sin_estimar_m} m dejando el bus quieto`
-      : ' · evaluando con cada GPS nuevo…'}</p>` : '');
-}
-
-/* ------------------------------------------------------------------ simulación: marcador */
-const METODOS = [
-  { id: 'gps', nombre: 'Nuestra previsión', c: '#3f8a17', ayuda: 'horario + retraso medido con el GPS del bus' },
-  { id: 'dbus', nombre: 'Dbus hoy', c: '#7a8591', ayuda: 'horario + el retraso que publica Dbus' },
-  { id: 'horario', nombre: 'Solo horario', c: '#c4cad1', ayuda: 'la hora programada' },
-];
-function pintarMarcador(d) {
-  const caja = $('#marcador');
-  const m = d?.simulacion?.marcador;
-  caja.hidden = !m;
-  if (!m) return;
-  if (!caja.dataset.iniciado) { caja.open = matchMedia('(min-width: 900px)').matches; caja.dataset.iniciado = '1'; }
-  const n = m.total.gps.n;
-  if (!n) {
-    $('#marcador-cuerpo').innerHTML = `<p class="nota">Cada vez que llega un GPS se prevé la llegada a las paradas siguientes. Cuando el bus pasa de verdad, se puntúa. ${m.pendientes} previsiones esperando…</p>`;
-    return;
-  }
-  const filas = METODOS.map((x) => {
-    const t = m.total[x.id];
-    const pct = Math.round(100 * (t.dentro_2min || 0));
-    return `<tr title="${esc(x.ayuda)}"><td><span class="met" style="--c:${x.c}"></span>${x.nombre}</td>
-      <td class="num">${t.error_medio_s != null ? mmss(t.error_medio_s) : '—'}</td>
-      <td><div class="barra"><i style="--c:${x.c};width:${pct}%"></i></div></td><td class="num">${pct} %</td></tr>`;
-  }).join('');
-  const ante = Object.entries(m.antelacion).filter(([, t]) => t.gps.n).map(([e, t]) =>
-    `${e}: <b>${mmss(t.gps.error_medio_s)}</b> frente a ${mmss(t.dbus.error_medio_s)}`).join(' · ');
-  const ult = m.ultimos.slice(0, 4).map((u) => {
-    const e = (k) => { const v = u.errores[k]; const cls = Math.abs(v) <= 60 ? 'bien' : Math.abs(v) > 180 ? 'mal' : '';
-      return `<b class="${cls}">${v === 0 ? '0:00' : (v > 0 ? '+' : '−') + mmss(v)}</b>`; };
-    return `<li>L${esc(u.linea)} · ${esc(u.parada)} · pasó ${horaLocal(u.real)} (previsto ${u.antelacion_min} min antes)<br>
-      nosotros ${e('gps')} · Dbus ${e('dbus')} · horario ${e('horario')}</li>`;
-  }).join('');
-  $('#marcador-cuerpo').innerHTML = `<table><tr><th>Método</th><th>Error medio</th><th colspan="2">Acierta a ≤ 2 min</th></tr>${filas}</table>
-    <p class="nota">${n.toLocaleString('es-ES')} llegadas comparadas con el paso real${d.simulacion.vuelta > 1 ? ` · vuelta ${d.simulacion.vuelta}` : ''}.</p>
-    ${ante ? `<p class="nota">Por antelación (nosotros frente a Dbus): ${ante}</p>` : ''}
-    ${ult ? `<p class="nota">Últimas llegadas (error: + llegó antes, − llegó más tarde):</p><ul>${ult}</ul>` : ''}`;
-}
+// El pintado vive en buses.js, el movimiento por el recorrido en movimiento.js y la carga de /api/datos en datos.js;
+// se enlazan con funciones (no importándose entre sí) porque cada uno necesita algo de los otros
+const movimiento = crearMovimiento({ estado, alCargarRecorrido: () => buses.pintar(), alVolver: () => datos.refrescar() });
+const buses = crearBuses({ estado, L, datos, movimiento, capas: { capaBuses, clusterBuses, capaBusesSueltos, grupoBuses },
+  visible, vehiculoEnMapa, verGrupo, lineasMostradas: () => lineasMostradas(), GRUPOS, enfocarBus });   // lineasMostradas se declara más abajo
+const { pintar, pintarLista, actualizarEdades } = buses;
 
 /* ------------------------------------------------------------------ hoja y pestañas */
 function alternarHoja(abrir) {
@@ -2154,11 +1810,11 @@ ajustarParadasVisibles();
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     estado.rutas = await r.json();
   } catch { estado.rutas = []; }
-  await refrescar();
+  await datos.refrescar();
   cargarFavoritas();
   pintarChips();
   cargarTrazados();
-  setInterval(refrescar, REFRESCO_MS);
+  setInterval(datos.refrescar, REFRESCO_MS);
   setInterval(actualizarEdades, 1000);
   if (params.get('tab') === 'cerca') { cambiarTab('cerca'); alternarHoja(true); }
   const demo = params.get('yo');                 // ?yo=lat,lon para enseñar la maqueta con un punto fijo

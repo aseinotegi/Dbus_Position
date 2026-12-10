@@ -86,7 +86,8 @@ class TestPagina(unittest.TestCase):
 
     def test_al_volver_a_la_pestana_los_buses_no_arrastran_el_atraso(self):
         # Vídeo del usuario (7/12/2026): al volver a la pestaña los buses corrían y giraban durante segundos
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertTrue((FRONTAL / 'movimiento.js').exists(), 'el movimiento de los buses está en movimiento.js')
+        js = (FRONTAL / 'movimiento.js').read_text(encoding='utf-8')
         self.assertIn("document.addEventListener('visibilitychange'", js)
         self.assertIn('if (ahora - ultimoFotograma > PAUSA_LARGA_MS) colocarYa();', js)
         self.assertIn('.sin-transicion .bus2 .cuerpo { transition: none !important; }',
@@ -94,10 +95,11 @@ class TestPagina(unittest.TestCase):
 
     def test_una_correccion_grande_no_se_dibuja_como_un_salto(self):
         # Usuario (9/12/2026): al llegar el GPS el bus avanzaba cientos de metros en un par de segundos
-        js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertTrue((FRONTAL / 'movimiento.js').exists(), 'el movimiento de los buses está en movimiento.js')
+        js = (FRONTAL / 'movimiento.js').read_text(encoding='utf-8')
         cte = {n: float(re.search(rf'const {n} = ([\d.]+);', js).group(1))
                for n in ('PERSECUCION_S', 'VEL_MIN_MS', 'VEL_MAX_MS')}
-        self.assertIn('a.m += Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt), VEL_MAX_MS * dt);', js)
+        self.assertIn('return Math.min(falta, Math.max(falta * k, VEL_MIN_MS * dt), VEL_MAX_MS * dt);', js)
         self.assertLessEqual(cte['VEL_MAX_MS'], 25, 'no más rápido que un bus a ~90 km/h')
         self.assertGreater(cte['VEL_MAX_MS'], 15, 'un bus real a 50 km/h no se queda atrás')
         # 300 m de corrección a 60 fotogramas por segundo: debe repartirse en más de 10 s
@@ -129,13 +131,15 @@ class TestPagina(unittest.TestCase):
 
     def test_vehiculos_con_su_imagen(self):
         # Usuario (9/12/2026): autobús de Dbus, tren de Renfe y de Euskotren vistos desde arriba en vez de recuadros
+        self.assertTrue((FRONTAL / 'buses.js').exists(), 'el dibujo de los autobuses está en buses.js')
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        buses = (FRONTAL / 'buses.js').read_text(encoding='utf-8')
         for grupo, fichero in (('dbus', 'bus'), ('renfe', 'renfe'), ('euskotren', 'euskotren')):
-            self.assertIn(f"{grupo}: 'vehiculos/{fichero}.webp'", js)
+            self.assertIn(f"{grupo}: 'vehiculos/{fichero}.webp'", buses)
             datos = (FRONTAL / 'vehiculos' / f'{fichero}.webp').read_bytes()
             self.assertEqual((datos[:4], datos[8:12]), (b'RIFF', b'WEBP'))
             self.assertLess(len(datos), 10_000, 'ligera: se dibuja decenas de veces')
-        self.assertNotIn('SVG_BUS', js)
+        self.assertNotIn('SVG_BUS', js + buses)
         # Usuario (9/12/2026): con el mapa alejado los autobuses salían enormes (54 px fijos ≈ 94 m a zoom 16). El
         # largo crece con el zoom y el autobús no es tan largo como un tren
         self.assertTrue((FRONTAL / 'util.js').exists(), 'las funciones puras están en util.js')
@@ -153,7 +157,7 @@ class TestPagina(unittest.TestCase):
         manejador = crear_manejador(None)
         self.assertEqual(manejador.extensions_map['.webp'], 'image/webp')
         self.assertEqual(manejador.guess_type(manejador.__new__(manejador), 'vehiculos/bus.webp'), 'image/webp')
-        self.assertIn("<div class=\"cuerpo\" style=\"transform:rotate(${rumbo}deg)\">${imgVehiculo('dbus')}</div>", js)
+        self.assertIn("<div class=\"cuerpo\" style=\"transform:rotate(${rumbo}deg)\">${imgVehiculo('dbus')}</div>", buses)
         self.assertIn('${imgVehiculo(t.grupo)}', js)
         self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;', js)
 
@@ -196,8 +200,9 @@ class TestPagina(unittest.TestCase):
         js = (FRONTAL / 'app.js').read_text(encoding='utf-8')
         # v0.51.0: de cerca, en una capa sin agrupar (moverlos sin avisar a la burbuja la descuadraba)
         self.assertIn('const grupoBuses = () => (busesSueltos() ? capaBusesSueltos : clusterBuses);', js)
-        self.assertIn('grupoBuses().addLayer(marker);', js)
-        self.assertIn("if (!estado.busesSueltos) { a.m = a.t; colocar(m); continue; }", js)
+        self.assertTrue((FRONTAL / 'buses.js').exists() and (FRONTAL / 'movimiento.js').exists())
+        self.assertIn('grupoBuses().addLayer(marker);', (FRONTAL / 'buses.js').read_text(encoding='utf-8'))
+        self.assertIn("if (!estado.busesSueltos) { a.m = a.t; colocar(m); continue; }", (FRONTAL / 'movimiento.js').read_text(encoding='utf-8'))
         self.assertNotIn('transition: transform .4s', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
 
     def test_sin_textos_de_relleno(self):
@@ -264,7 +269,7 @@ class TestPagina(unittest.TestCase):
         # Safari/iOS < 16.4 no entiende los mapas de importación: un `import ... from 'util'` deja la app en blanco
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
-        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js'):
+        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -487,10 +492,10 @@ const pausa = () => new Promise((r) => setImmediate(r));
 const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
 (async () => {
   // app.js es un módulo ES: se ejecuta como guion con sus importaciones ya en el ámbito (util.js como objeto; estado.js,
-  // informacion.js y mapa.js, que usan los globales del doble, como guiones previos sin `export`)
+  // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -663,7 +668,8 @@ class TestMapaJs(unittest.TestCase):
             grafo[f.name] = [Path(r).name for r in re.findall(r"^\s*(?:import|export)\b[^;'\"]*?from\s*['\"](\./[^'\"]+)['\"]|^\s*import\s*['\"](\./[^'\"]+)['\"]", js, re.M) for r in [r[0] or r[1]]]
             if f.name != 'app.js':
                 self.assertLessEqual(len(js.splitlines()), 400, f'{f.name} pasa de 400 líneas')
-        self.assertIn('mapa.js', grafo['app.js'])
+        for modulo in ('mapa.js', 'datos.js', 'movimiento.js', 'buses.js'):
+            self.assertIn(modulo, grafo['app.js'])
         estado = {}
 
         def visitar(n, ruta):
@@ -677,6 +683,103 @@ class TestMapaJs(unittest.TestCase):
             estado[n] = 2
         for n in grafo:
             visitar(n, [])
+
+
+HARNES_BUSES = r"""
+const d = await import(process.argv[2] + '/datos.js');
+const m = await import(process.argv[2] + '/movimiento.js');
+const b = await import(process.argv[2] + '/buses.js');
+const tr = (k, p) => (p ? k.replace('{n}', p.n) : k);
+const sim = { modo: 'simulacion', etiqueta: 'Simulación con lunes', ritmo: 10, reloj_utc: '2026-12-01T10:00:00Z', fuentes: {}, gtfs: { disponible: true } };
+const base = { modo: 'directo', fuentes: { Posiciones: { estado: 'ok' }, Previsiones: { estado: 'error' } }, gtfs: { disponible: true } };
+const marcador = (n) => ({ simulacion: { vuelta: 2, marcador: { pendientes: 4, total: { gps: { n, error_medio_s: 30, dentro_2min: 0.8 }, dbus: { n, error_medio_s: 70, dentro_2min: 0.5 },
+  horario: { n, error_medio_s: 200, dentro_2min: 0.1 } }, antelacion: {}, ultimos: [{ linea: 'E5', parada: 'X', real: '2026-12-01T10:00:00Z', antelacion_min: 5, errores: { gps: 10, dbus: -70, horario: 200 } }] } } });
+const dec = (a, sh, o) => m.objetivoNuevo(a, sh, o);
+const paso = (falta, dt) => m.pasoM(falta, dt);
+let acumulado = 0, tiempo = 0;
+while (300 - acumulado > 0.3) { acumulado += paso(300 - acumulado, 1 / 60); tiempo += 1 / 60; }
+console.log(JSON.stringify({
+  reloj: [d.relojDe(null, 0, 0, 777), d.relojDe({ reloj_utc: '2026-12-01T10:00:00Z' }, 1000, 3000, 0) - Date.parse('2026-12-01T10:00:00Z'),
+    d.relojDe({ reloj_utc: '2026-12-01T10:00:00Z', ritmo: 10 }, 1000, 3000, 0) - Date.parse('2026-12-01T10:00:00Z')],
+  antiguo: [d.esAntiguoPor(301, null), d.esAntiguoPor(300, null), d.esAntiguoPor(61, { umbral_antiguo_s: 60 })],
+  hace: [d.haceTexto(30, tr), d.haceTexto(120, tr), d.haceTexto(7300, tr)],
+  modos: [d.avisosModo(null, 'caído', 0, tr), d.avisosModo(sim, null, Date.parse('2026-12-01T10:00:00Z'), tr).avisos[0].replace(/ahora .*/, 'ahora H'),
+    d.avisosModo({ ...base, modo: 'muestra' }, null, 0, tr).avisos, d.avisosModo({ ...base, fuentes: { Posiciones: { estado: 'error' } } }, null, 0, tr),
+    d.avisosModo({ ...base, gtfs: { disponible: false } }, null, 0, tr)],
+  marcador: [d.htmlMarcador(marcador(0)).includes('4 previsiones esperando'), d.htmlMarcador(marcador(12)).includes('12 llegadas comparadas'),
+    d.htmlMarcador(marcador(12)).includes('vuelta 2'), d.htmlMarcador(marcador(12)).includes('Nuestra previsión')],
+  paso: [paso(0.2, 1 / 60), paso(1000, 1 / 60), paso(0.5, 1), Math.round(tiempo)],
+  giro: [m.giroSinVueltas(null, 20), m.giroSinVueltas(350, 10), m.giroSinVueltas(10, 350), m.giroSinVueltas(90, 100)],
+  objetivo: [dec(null, 'S', 10), dec({ shape: 'S', m: 500, t: 500 }, 'T', 510), dec({ shape: 'S', m: 500, t: 500 }, 'S', 340),
+    dec({ shape: 'S', m: 500, t: 500 }, 'S', 3600), dec({ shape: 'S', m: 500, t: 500 }, 'S', 400), dec({ shape: 'S', m: 500, t: 500 }, 'S', 900)],
+  rumbo: [b.rumboDibujado({ anim: { rot: 0 } }, { rumbo: 90, estimado: { rumbo: 45 } }), b.rumboDibujado({ anim: null }, { rumbo: 90, estimado: { rumbo: 45 } }),
+    b.rumboDibujado(null, { rumbo: 90 })],
+  html: [b.htmlBus({ linea: 'E5', rumbo: null }, false).includes('sin-rumbo'), b.htmlBus({ linea: '<b>', rumbo: 90 }, true).includes('&lt;b&gt;'),
+    b.htmlBus({ linea: '8', rumbo: 90 }, true).includes('bus2 antiguo'), b.flechaMini(null, '#000'), b.imgVehiculo('renfe').includes('vehiculos/renfe.webp')],
+}));
+"""
+
+
+class TestBusesJs(unittest.TestCase):
+    """R1 (#117): datos.js, movimiento.js y buses.js; lo puro se prueba sin navegador."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestBusesJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar los módulos (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'buses.mjs'
+                guion.write_text(HARNES_BUSES, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestBusesJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestBusesJs._salida
+
+    def test_reloj_corre_al_ritmo_de_la_repeticion(self):
+        sin_datos, directo, x10 = self.s['reloj']
+        self.assertEqual(sin_datos, 777, 'sin datos, la hora del móvil')
+        self.assertEqual(directo, 2000, 'en directo, lo transcurrido desde que llegaron los datos')
+        self.assertEqual(x10, 20000, 'en repetición ×10, diez veces más deprisa')
+
+    def test_posicion_antigua_y_hace(self):
+        self.assertEqual(self.s['antiguo'], [True, False, True], 'umbral de 300 s salvo que el servidor diga otro')
+        self.assertEqual(self.s['hace'], ['hace <1 min', 'hace 2 min', 'hace 2 h'])
+
+    def test_aviso_de_modo(self):
+        caido, simulacion, muestra, sin_fuentes, sin_gtfs = self.s['modos']
+        self.assertEqual(caido, {'avisos': ['caído'], 'grave': True})
+        self.assertEqual(simulacion, 'SIMULACIÓN · lunes · ×10 · ahora H')
+        self.assertEqual(muestra, ['MUESTRA DE PRUEBA · datos inventados'])
+        self.assertEqual(sin_fuentes, {'avisos': ['Sin datos nuevos: el servicio de posiciones no responde'], 'grave': True},
+                         '«Previsiones» no cuenta: solo las fuentes de posición')
+        self.assertEqual(sin_gtfs, {'avisos': ['Sin recorridos: solo posiciones'], 'grave': False})
+
+    def test_marcador_de_la_repeticion(self):
+        self.assertEqual(self.s['marcador'], [True, True, True, True],
+                         'sin llegadas puntuadas, el texto de espera; con ellas, la tabla y la vuelta')
+
+    def test_el_bus_persigue_su_objetivo_sin_saltar_ni_pasarse(self):
+        corto, lejos, resto, segundos = self.s['paso']
+        self.assertEqual(corto, 0, 'a menos de 0,3 m se da por llegado')
+        self.assertAlmostEqual(lejos, 22 / 60, places=6, msg='tope de velocidad (22 m/s)')
+        self.assertEqual(resto, 0.5, 'nunca avanza más de lo que falta: no inventa recorrido')
+        self.assertGreater(segundos, 10, '300 m de corrección se reparten en más de 10 s')
+
+    def test_giro_sin_vueltas_de_360(self):
+        self.assertEqual(self.s['giro'], [20, 370, -10, 100])
+
+    def test_cuando_se_reinicia_la_animacion(self):
+        sin_anim, otro_viaje, atras, salto, poco_atras, adelante = self.s['objetivo']
+        self.assertEqual([sin_anim, otro_viaje, atras, salto], ['reiniciar'] * 4)
+        self.assertEqual([poco_atras, adelante], ['seguir', 'seguir'], 'un retroceso corto no echa al bus hacia atrás: espera')
+
+    def test_rumbo_dibujado_y_html_del_bus(self):
+        self.assertEqual(self.s['rumbo'], [0, 45, 90], 'el de la calle si se anima; si no, el estimado; si no, el del GPS')
+        sin_rumbo, escapado, antiguo, flecha, imagen = self.s['html']
+        self.assertEqual((sin_rumbo, escapado, antiguo, flecha, imagen), (True, True, True, '', True))
 
 
 class TestUtilJs(unittest.TestCase):
