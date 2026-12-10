@@ -395,11 +395,39 @@ class Servicio:
         return red, None
 
     def linea(self, operador, linea, ahora=None):
-        """Detalle de una línea con próximas salidas previstas donde hay tiempo real; None si no existe."""
+        """Detalle de una línea con próximas salidas previstas donde hay tiempo real; None si no existe.
+
+        Lleva ``fecha`` (día del horario mostrado) y ``servicio_hoy``. Si hoy no tiene viajes (búhos de fin de semana),
+        es la ficha del próximo día con servicio de la ventana de horarios, solo con horario programado."""
         red, _plan, _info = self.con_previsiones(date.today())
         ahora = ahora or datetime.now(previsto.LOCAL)
         ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
-        return lineas_mod.detalle(self._con_madrugada(red, ahora_s)[0], operador, linea, ahora_s)
+        d = lineas_mod.detalle(self._con_madrugada(red, ahora_s)[0], operador, linea, ahora_s)
+        if d is not None:
+            return dict(d, fecha=red['fecha'], servicio_hoy=True)
+        return self._linea_otro_dia(operador, linea, ahora.date())
+
+    def _linea_otro_dia(self, operador, linea, hoy):
+        """Ficha programada del primer día posterior con servicio de la línea, o None.
+
+        Coste acotado: el día se elige con los resúmenes de horarios (ya preparados y cacheados en memoria, sin
+        construir redes) y solo se carga la red de ese día (``red`` la cachea y la guarda en disco)."""
+        clave = f'{operador}:{linea}'
+        for n in range(1, horarios_mod.DIAS):
+            dia = hoy + timedelta(days=n)
+            ruta = self.ruta_resumen(dia)
+            try:
+                if not ruta.exists():
+                    continue
+                viajes = self._leer_cacheado(self._resumenes, ruta, horarios_mod.DIAS)['salidas'].get(clave)
+            except (OSError, ValueError):
+                continue
+            if not viajes:
+                continue
+            d = lineas_mod.detalle(self.red(dia), operador, linea, 0)
+            if d is not None:
+                return dict(d, fecha=dia.isoformat(), servicio_hoy=False)
+        return None
 
     def estaciones(self, grupo):
         """Estaciones (por nombre) con servicio hoy del grupo; se calcula una vez por red."""
