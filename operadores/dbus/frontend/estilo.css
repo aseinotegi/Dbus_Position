@@ -426,6 +426,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .icono-parada .ip { width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; background: #111;
   border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); display: grid; place-items: center;
   transition: transform .15s; cursor: pointer; }
+.leaflet-marker-icon.icono-parada { display: grid; place-items: center; }   /* caja tocable de 44×44; el disco, 28 */
 .icono-parada svg { width: 16px; height: 16px; }
 .icono-parada svg path { fill: #fff; }
 /* Un estilo por operador: autobús en círculo, tren en cuadrado redondeado */
@@ -457,6 +458,11 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .tren-mapa.g-renfe span { background: #d52b1e; }
 .tren-mapa.g-euskotren span { background: #1747a6; }
 .tren-mapa.con-imagen { cursor: pointer; }
+/* Igual que el bus: la caja de 60×60 se tragaba el toque de las paradas de debajo (Amara, Atotxa). Solo reciben toques
+   la imagen, la placa de la línea y un círculo central de 26 px */
+.leaflet-marker-icon.tren-mapa.con-imagen { pointer-events: none; }
+.tren-mapa.con-imagen img.vehiculo, .tren-mapa.con-imagen span { pointer-events: auto; }
+.tren-mapa.con-imagen::before { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; pointer-events: auto; }
 .tren-mapa.con-imagen .cuerpo { position: absolute; inset: 0; }
 .tren-mapa.con-imagen img.vehiculo { height: var(--largo-tren, 44px); }
 .tren-mapa.con-imagen span { position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% + 14px), calc(-50% - 14px)); min-width: 0;
@@ -898,7 +904,6 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="cerca"] .chip-lineas, .
 .cerca-tarjeta.sin-servicio { opacity: .6; }
 /* estaciones de tren más pequeñas y cuadradas: no se confunden con los trenes (que llevan su línea) */
 .icono-parada.t-tren .ip { border-radius: 6px; }
-.leaflet-marker-icon.icono-parada.t-tren { width: 22px !important; height: 22px !important; margin-left: -11px !important; margin-top: -11px !important; }
 .leaflet-marker-icon.icono-parada.t-tren .ip { width: 22px; height: 22px; }
 .leaflet-marker-icon.icono-parada.t-tren .ip svg { width: 13px; height: 13px; }
 /* «Acerca de los datos»: lo técnico, plegado */

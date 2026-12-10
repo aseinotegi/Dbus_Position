@@ -461,6 +461,65 @@ def comprobar_toque_bus(pag):
         + ([] if r['cuerpo'] else ['Toques: el cuerpo del bus no recibe el toque'])
 
 
+def comprobar_toque_tren(pag):
+    """#165: la caja transparente de 60×60 del icono de un tren con imagen deja pasar el toque (tapaba Amara y Atotxa); su centro lo recibe."""
+    r = pag.evaluate("""(() => { const b = document.querySelector('.tren-mapa.con-imagen'); if (!b) return null; const c = b.getBoundingClientRect();
+      const dentro = (x, y) => document.elementsFromPoint(x, y).some((e) => e.closest('.tren-mapa'));   // aunque una estación lo tape: no es una esquina vacía
+      return { caja: [c.width, c.height], esquina: dentro(c.left + 2, c.top + 2), centro: dentro(c.left + c.width / 2, c.top + c.height / 2) }; })()""")
+    if r is None:
+        return ['Toques: no hay ningún tren con imagen en el mapa para comprobar su área tocable']
+    return ([] if not r['esquina'] else ['Toques: la esquina transparente del icono de un tren se traga el toque']) \
+        + ([] if r['centro'] else ['Toques: el centro del tren no recibe el toque'])
+
+
+def comprobar_toque_parada(pag, lengua, capturas=None):
+    """#165: cada marca tiene una caja tocable de 44×44 (el disco, 28). Una parada aislada: a 18 px del centro, fuera del disco, el toque la abre;
+    a ~28 px en diagonal (dentro de la caja, fuera de los 22 px) cuenta como toque al mapa: no abre nada y cierra la ficha."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    ev = pag.evaluate
+    buscar = """(() => { const m = document.querySelector('#mapa').getBoundingClientRect();
+      const todas = [...document.querySelectorAll('.icono-parada.leaflet-marker-icon')].map((i) => { const r = i.getBoundingClientRect();
+        return { i, x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; });
+      for (const p of todas) {
+        if (p.x < 60 || p.x > innerWidth - 60 || p.y < m.y + 120 || p.y > innerHeight - 300) continue;
+        if (todas.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 90)) continue;
+        return { x: p.x, y: p.y, w: p.w, h: p.h, nombre: p.i.title }; }
+      return null; })()"""
+    p = ev(buscar)
+    if not p:
+        return ['Toques: no hay ninguna parada aislada y visible en el mapa (falta fixture)']
+    fallos = []
+    if abs(p['w'] - 44) > .5 or abs(p['h'] - 44) > .5:
+        fallos.append(f'Toques: la caja tocable de la parada mide {p["w"]:.0f}×{p["h"]:.0f} y debe medir 44×44')
+    cerrada = "document.querySelector('#hoja-parada').hidden"
+    if not ev(cerrada):                                 # una ficha de una comprobación anterior
+        pag.click('#hoja-parada-cerrar')
+        p = ev(buscar) or p
+    pag.touchscreen.tap(p['x'] + 20, p['y'] + 20)       # 28 px del centro, dentro de la caja: es el mapa
+    pag.wait_for_timeout(400)
+    if not ev(cerrada):
+        fallos.append('Toques: un toque a 28 px del centro de una parada la abre (debe ser un toque al mapa)')
+    pag.touchscreen.tap(p['x'] + 18, p['y'])            # 18 px: fuera del disco de 28, dentro de la caja de 44
+    try:
+        pag.wait_for_function("!document.querySelector('#hoja-parada').hidden", timeout=3000)
+    except PlaywrightTimeout:
+        return fallos + ['Toques: un toque a 18 px del centro de una parada aislada no abre su ficha']
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-toque-parada-a-18px.png')
+    pag.wait_for_timeout(800)                           # pasados los 600 ms de #164
+    # la ficha se abre tapando parte del mapa: otra parada aislada (o la misma) que quede a la vista, con el punto de 28 px libre de la ficha
+    libre = buscar.replace('p.y > innerHeight - 300', 'p.y > innerHeight').replace('p.y < m.y + 120', 'p.y < m.y + 40').replace(
+        'return { x: p.x', "if (document.elementFromPoint(p.x + 20, p.y + 20)?.closest('#hoja-parada, #hoja-buses')) continue;\n        return { x: p.x")
+    p = ev(libre)
+    if not p:
+        return fallos + ['Toques: con la ficha abierta no queda ninguna parada aislada a la vista para tocar a 28 px (falta fixture)']
+    pag.touchscreen.tap(p['x'] + 20, p['y'] + 20)
+    pag.wait_for_timeout(300)
+    if not ev(cerrada):
+        fallos.append('Toques: un toque a 28 px del centro de una parada no cierra la ficha abierta')
+    return fallos
+
+
 def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
     """P3 (#138): «Tus paradas» arriba en Cerca (también sin ubicación): como mucho 2 salidas, «Sin salidas próximas», la que también
     está cerca lleva su número y la lista de Cerca la omite sin renumerar, y la estrella las guarda y las quita sin recargar."""
@@ -689,6 +748,8 @@ def main(argv=None) -> int:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
         fallos += comprobar_mapa(pag)
         fallos += comprobar_toque_bus(pag)
+        fallos += comprobar_toque_tren(pag)
+        fallos += comprobar_toque_parada(pag, a.lengua, a.capturas)
         for vista in ('mapa', 'lineas', 'cerca', 'info'):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
             try:

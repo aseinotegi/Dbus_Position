@@ -26,6 +26,19 @@ const ZOOM_PARADAS_BUS = 15, ZOOM_ESTACIONES = 11;
 // Al abrir una parada el mapa se recentra sin animar: la parada salta y un segundo toque (el de quien repite) cae en el
 // mapa. Ese click no debe cerrar la ficha recién abierta; pasado este plazo, tocar el mapa la cierra como siempre.
 export const ESPERA_TRAS_ABRIR_MS = 600;
+// Cada marca tiene una caja tocable de 44×44 px (el disco visible es de 28 o 22): las cajas vecinas se solapan, y el
+// navegador daría el toque a la que esté encima aunque el dedo caiga más cerca de otra. Gana la marca cuyo centro esté
+// más cerca del dedo y a 22 px o menos; más lejos, el toque es del mapa. Empate: el id menor, y luego el orden recibido.
+export const RADIO_TOQUE_PX = 22;
+export function paradaDelToque(punto, candidatos, radio = RADIO_TOQUE_PX) {
+  let mejor = null, dMejor = Infinity;
+  for (const c of candidatos) {
+    const d = Math.hypot(c.x - punto.x, c.y - punto.y);
+    if (d > radio) continue;
+    if (d < dMejor || (d === dMejor && String(c.id ?? '') < String(mejor.id ?? ''))) { mejor = c; dMejor = d; }
+  }
+  return mejor;
+}
 export const tocarMapaCierra = (ahora, abiertaEn) => abiertaEn == null || ahora - abiertaEn >= ESPERA_TRAS_ABRIR_MS;
 export const crearCluster = (L, grupo, zoomDetalle, buses) => L.markerClusterGroup({
   chunkedLoading: true, showCoverageOnHover: false, spiderfyOnMaxZoom: false, maxClusterRadius: 60,
@@ -62,7 +75,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
   const iconos = {};
   const iconoParada = (grupo, tipo) => (iconos[grupo + tipo] ||= L.divIcon({
-    className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [28, 28], iconAnchor: [14, 14],
+    className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [44, 44], iconAnchor: [22, 22],
     html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
   }));
   estado.clusters = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, cluster(g, ZOOM_PARADAS_BUS)]));
@@ -87,18 +100,41 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     return s;
   }
 
+  // Marcas pintadas ahora; las que están a la vista (en su capa, sin agrupar) compiten por el toque
+  const marcas = [];
+  function candidatosToque() {
+    const salida = [];
+    for (const { m, p } of marcas) {
+      const g = p.grupo, capa = p.tipo === 'tren' ? estado.capasEstacion[g] : estado.clusters[g];
+      if (!mapa.hasLayer(capa) || !capa.hasLayer(m)) continue;
+      if (p.tipo !== 'tren' && capa.getVisibleParent(m) !== m) continue;
+      const c = mapa.latLngToContainerPoint(m.getLatLng());
+      salida.push({ x: c.x, y: c.y, id: p.id, parada: p });
+    }
+    return salida;
+  }
+  function tocarMarca(e, p) {
+    const o = e.originalEvent, dedo = o && mapa.mouseEventToContainerPoint(o);
+    if (!dedo) return abrirParadaDe(p);
+    const gana = paradaDelToque(dedo, candidatosToque());
+    if (gana) abrirParadaDe(gana.parada);
+    else if (tocarMapaCierra(reloj(), abiertaEn)) cerrarTarjeta();       // la caja de 44 px es más grande que la marca: fuera de los 22 px, es el mapa
+  }
+
   // Cada parada en el clúster de su operador (se rehace solo al cambiar las líneas de Dbus elegidas)
   function pintarParadas() {
     if (!estado.todas.length) return;
     const dbus = paradasDbusElegidas();
     const porGrupo = {};
     estado.estaciones ||= agruparEstaciones(estado.todas);
+    marcas.length = 0;
     Object.values(estado.capasEstacion).forEach((c) => c.clearLayers());
     for (const p of estado.estaciones) {
       if (p.grupo === 'dbus' && dbus && !dbus.has(p.id)) continue;
       const m = L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), keyboard: false, title: p.nombre,
         zIndexOffset: p.tipo === 'tren' ? 600 : 0 });
-      m.on('click', () => abrirParadaDe(p));
+      m.on('click', (e) => tocarMarca(e, p));
+      marcas.push({ m, p });
       if (p.tipo === 'tren') estado.capasEstacion[p.grupo]?.addLayer(m);   // estaciones: siempre, sin agrupar
       else (porGrupo[p.grupo] ||= []).push(m);
     }

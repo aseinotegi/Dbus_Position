@@ -960,6 +960,72 @@ class TestParadasTrenesCercaJs(unittest.TestCase):
         self.assertEqual(self.s['pie'], [1, 5, 5])
 
 
+HARNES_TOQUE_PARADA = r"""
+const p = await import(process.argv[2] + '/paradas.js');
+const c = (id, x, y) => ({ id, x, y });
+const dedo = { x: 100, y: 100 };
+console.log(JSON.stringify({
+  radio: p.RADIO_TOQUE_PX,
+  mas_cercana: p.paradaDelToque(dedo, [c('lejos', 100, 118), c('cerca', 106, 100), c('media', 100, 112)])?.id,
+  al_borde: p.paradaDelToque(dedo, [c('a', 122, 100)])?.id,
+  pasado_el_radio: p.paradaDelToque(dedo, [c('a', 123, 100), c('b', 100, 77)]) ?? null,
+  sin_candidatos: p.paradaDelToque(dedo, []) ?? null,
+  radio_propio: [p.paradaDelToque(dedo, [c('a', 130, 100)], 30)?.id, p.paradaDelToque(dedo, [c('a', 131, 100)], 30) ?? null],
+  empate: [p.paradaDelToque(dedo, [c('b', 110, 100), c('a', 90, 100)])?.id, p.paradaDelToque(dedo, [c('a', 90, 100), c('b', 110, 100)])?.id],
+  datos_propios: p.paradaDelToque(dedo, [{ id: 'x', x: 101, y: 100, parada: { nombre: 'Amara' } }])?.parada.nombre,
+}));
+"""
+
+
+class TestToqueDeParadaJs(unittest.TestCase):
+    """PA1 (#165): la caja tocable de cada marca mide 44 px y gana la parada más cercana al dedo, no la que está encima."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestToqueDeParadaJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'toque.mjs'
+                guion.write_text(HARNES_TOQUE_PARADA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestToqueDeParadaJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestToqueDeParadaJs._salida
+
+    def test_gana_la_marca_mas_cercana_al_dedo(self):
+        self.assertEqual(self.s['mas_cercana'], 'cerca')
+
+    def test_el_radio_es_de_22_px_incluido_el_borde(self):
+        self.assertEqual(self.s['radio'], 22)
+        self.assertEqual(self.s['al_borde'], 'a', 'a 22 px justos todavía cuenta')
+        self.assertIsNone(self.s['pasado_el_radio'], 'a más de 22 px el toque es del mapa')
+        self.assertIsNone(self.s['sin_candidatos'])
+        self.assertEqual(self.s['radio_propio'], ['a', None])
+
+    def test_el_empate_es_determinista(self):
+        self.assertEqual(self.s['empate'], ['a', 'a'], 'a igual distancia, el id menor, venga en el orden que venga')
+
+    def test_devuelve_el_candidato_entero(self):
+        self.assertEqual(self.s['datos_propios'], 'Amara')
+
+    def test_cada_marca_de_parada_tiene_caja_de_44_y_el_disco_no_cambia(self):
+        js = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('iconSize: [44, 44], iconAnchor: [22, 22]', js, 'la caja tocable de paradas y estaciones es de 44×44')
+        self.assertRegex(css, r'\.icono-parada \.ip \{ width: 28px; height: 28px;', 'el disco de la parada sigue en 28 px')
+        self.assertRegex(css, r'\.icono-parada\.t-tren \.ip \{ width: 22px; height: 22px; \}', 'el de la estación, en 22 px')
+        self.assertNotRegex(css, r'icono-parada\.t-tren \{[^}]*!important', 'la estación ya no encoge su caja a 22 px con !important')
+        self.assertIn('tocarMarca', js)
+
+    def test_el_icono_de_tren_con_imagen_solo_es_tocable_en_un_circulo_central(self):
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'\.leaflet-marker-icon\.tren-mapa\.con-imagen \{ pointer-events: none; \}', 'su caja de 60×60 deja pasar el toque')
+        self.assertRegex(css, r'\.tren-mapa\.con-imagen::before \{[^}]*width: 26px; height: 26px;[^}]*pointer-events: auto;')
+
+
 HARNES_CERCA = r"""
 const fs = require('fs'), vm = require('vm');
 const src = fs.readFileSync(process.argv[2] + '/cerca.js', 'utf8');
