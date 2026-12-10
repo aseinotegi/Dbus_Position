@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 import functools
 import http.server
 import json
+import mimetypes
 import re
 import sys
 import tempfile
@@ -64,7 +65,7 @@ def desde_cache(cache: Path, url: str) -> bytes:
 
 
 def main(argv=None) -> int:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
     ap.add_argument('--lengua', default='es', choices=['es', 'eu', 'en'])
     ap.add_argument('--con-ubicacion', action='store_true')
@@ -99,19 +100,35 @@ def main(argv=None) -> int:
                 fallos.append(f'consola: {m.text} {m.location.get("url", "")}')
         pag.on('console', consola)
         pag.on('pageerror', lambda e: fallos.append(f'excepción: {e.stack or e}'))
-        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url),
-                                           content_type='application/javascript'))
+        pag.route(CDN, lambda r: r.fulfill(
+            body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
         pag.route(re.compile(r'/api/'), api)
         # Fuera del servidor local y del CDN no sale nada (teselas, fuentes...)
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{a.lengua}')")
         pag.goto(f'{base}/index.html', wait_until='load')
-        pag.wait_for_timeout(1500)
+        pag.wait_for_load_state('networkidle')
+        # Hojas de estilo del CDN: una con 0 reglas (tipo MIME mal servido) deja el mapa roto sin otro síntoma
+        hojas = pag.evaluate('''() => [...document.styleSheets].filter((h) => (h.href || '').includes('unpkg.com'))
+            .map((h) => [h.href, h.cssRules.length])''')
+        if not hojas:
+            fallos.append('no se cargó ninguna hoja de estilo del CDN')
+        fallos += [f'hoja sin reglas: {u}' for u, n in hojas if n == 0]
+        # La bienvenida (primera vez) se cierra con «Ver todo»; si ya no sale, se sigue
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+            pag.wait_for_selector('#bienvenida', state='hidden')
+        except PlaywrightTimeout:
+            fallos.append('la bienvenida no se muestra o no se cierra')
         for vista in ('mapa', 'lineas', 'cerca', 'info'):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
-            pag.wait_for_timeout(600)
-            if pag.get_attribute('body', 'data-vista') != vista:
+            try:
+                pag.wait_for_function('v => document.body.dataset.vista === v', arg=vista, timeout=3000)
+            except PlaywrightTimeout:
                 fallos.append(f'la pestaña {vista} no se abre')
+            pag.wait_for_load_state('networkidle')
             if a.capturas:
                 Path(a.capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{a.capturas}/{a.lengua}-{vista}.png')
