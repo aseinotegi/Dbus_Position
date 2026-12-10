@@ -131,6 +131,14 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   con su usuario administrador) y cambió su regla anterior: los experimentos de predicción pueden correr allí, con
   tope de memoria y procesador y solo leyendo los datos.
 
+- **Un estratega, aparte del coordinador** (10/12/2026). El autor decidió que las decisiones estratégicas de producto
+  las piense un modelo distinto (Fable), como su mano derecha, y que el coordinador del equipo siga en Opus: ejecutar
+  herramientas no necesita esa capacidad, pensar la estrategia sí. Primer encargo: cómo ver dónde está el autobús
+  al tocar una línea en Cerca; el autor aceptó la propuesta y que vaya después de «Tus paradas». El mismo día
+  fijó el reparto de modelos: todo lo que sea pensar, razonar o revisar, como mínimo Opus o Fable; Sonnet solo para
+  ejecutar tareas ya bien definidas. Unió el agente de producto (crítica de interfaz, ideas, marketing) al estratega,
+  porque el producto también es estrategia; si una crítica necesita capturas, las saca un ejecutor y la analiza Fable.
+
 ### 6. Validación en la calle
 El autor ha usado la aplicación en sus desplazamientos y ha encontrado errores que ninguna prueba automática había
 detectado. Cada uno se convirtió en una prueba de regresión:

@@ -25,7 +25,7 @@
       "docs/equipo/**",
       "tests/test_uso.py",
       "tests/test_nucleo.py",
-      "docs/producto/README.md"
+      "docs/producto/**"
     ],
     "backend": [
       "plataforma/__init__.py",
@@ -105,9 +105,6 @@
     "lanzamiento": [
       "docs/lanzamiento/**",
       "operadores/dbus/frontend/legal/**"
-    ],
-    "producto": [
-      "docs/producto/**"
     ]
   }
 }

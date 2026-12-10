@@ -4,6 +4,25 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · Fable como estratega; «seguir este bus» desde Cerca
+
+**Despliegue de la v0.68.1 (10/12, sesión del director en producción)**: recreados `planificador`, `dbus-mapa` y
+`dbus-simulacion`, los tres sanos; reversión `transporte-reversion:v0.67.18-<servicio>`; etiquetas `v0.68.0` y
+`v0.68.1` subidas desde la Raspberry. `/api/v1/linea?operador=dbus&linea=B1` responde 200 un jueves (antes 404).
+`datos/planificador` 37 → 45 MB con las redes de los próximos días; el planificador en reposo, 360 MiB de 1 GiB.
+Copia previa sin anotar (pedida al director).
+
+**Usuario**: en Cerca, tocar una línea de una parada (Mariaren Bihotza: 46, 31, 14, 13) no lleva a ninguna parte;
+pidió ver dónde está ese bus sin ir a Líneas, y que se cierre fácil. **Decisión del director**: un agente
+**estratega** con Fable, su mano derecha para la estrategia, y el maestro sigue en Opus para ejecutar. Primer encargo
+del estratega: «seguir este bus» (tocar la fila recoge la hoja y enseña solo el vehículo de ese viaje con su
+recorrido hasta la parada, píldora con ✕ y Atrás; sin posición, recorrido discontinuo y «según horario», nunca un bus
+inventado; un solo patrón para Cerca, ficha de parada y Tus paradas). El director aceptó el diseño y el orden:
+después de Tus paradas (#138) y antes de #139, #140 y #141.
+**Decisión del director (después)**: pensar es de Fable u Opus y Sonnet solo ejecuta tareas bien definidas; el
+agente `producto` (Sonnet) se retira y su trabajo pasa al estratega (Fable), sin escritura ni ejecución: los informes
+los guarda el maestro en `docs/producto/` (zona que pasa al maestro) y las capturas las saca `frontend`.
+
 ## 10/12/2026 (jueves) · v0.68.1 · Botones de alquiler de dBizi centrados (#145)
 
 **Hecho**: PR #146 (frontend), pedido por el director con una captura del móvil: `.bici-app` con `text-align:
