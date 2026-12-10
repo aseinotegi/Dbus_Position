@@ -176,7 +176,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const valor = url.searchParams.get('favoritas');
     if (!valor) return;
     url.searchParams.delete('favoritas');
-    history.replaceState(null, '', url);
+    history.replaceState(history.state, '', url);
     const pedidas = pedidasDelEnlace(valor, vl.favoritas);
     if (!pedidas.length) { mostrarToast(t('Esas favoritas ya las tenías.')); return; }
     let datos = [];

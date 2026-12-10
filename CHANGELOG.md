@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.70.0] · 10/12/2026 · Seguir este bus
+- En Cerca y en Tus paradas, cada línea de una parada se puede tocar («›»). Al tocarla, la lista se recoge y el mapa
+  enseña solo ese autobús, el que llega a tu parada, con su recorrido hasta ella. Encima, una etiqueta como
+  «46 → Morlans · 4 min · en directo» con una ✕ grande: se cierra con ella, con Atrás o subiendo la lista, y todo
+  vuelve a como estaba. Tocar la etiqueta abre la ficha de la línea, también de Lurraldebus y de los urbanos.
+- Si la línea no da su posición (Lurraldebus y otros), se ve su recorrido en discontinuo y «Sin posición en
+  directo · según horario 14:32»: nunca un autobús inventado.
+- Si el autobús ya ha pasado, lo dice y ofrece seguir el siguiente; si no tocas nada, se cierra sola.
+- Tus paradas salen por distancia cuando hay ubicación. Funciona con teclado y lector de pantalla.
+
 ## [0.69.2] · 10/12/2026 · Preparando «seguir este bus» en la app
 - El dibujo del autobús que llega a una parada (su recorrido con flechas hasta ella) pasa a una pieza propia que
   compartirán Tus paradas, Cerca y la ficha de parada. No cambia nada de lo que ves.

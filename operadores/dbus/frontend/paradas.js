@@ -113,9 +113,10 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
 
   // Una estación puede ser varios andenes: se piden todos y sus salidas se juntan (los dos sentidos en una tarjeta)
   async function salidasDe(p) {
-    const res = await Promise.all((p.ids || [p.id]).map((id) => fetch(`/api/plan/parada?id=${encodeURIComponent(id)}`)
+    const ids = p.ids || [p.id];
+    const res = await Promise.all(ids.map((id) => fetch(`/api/plan/parada?id=${encodeURIComponent(id)}`)
       .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
-    const ok = res.filter(Boolean);
+    const ok = res.map((d, i) => d && { ...d, lineas: d.lineas.map((l) => ({ ...l, parada: ids[i] })) }).filter(Boolean);   // cada línea, con el andén del que sale (para seguir su viaje)
     if (!ok.length) throw new Error('sin datos');
     return { ...ok[0], lineas: ok.flatMap((d) => d.lineas).sort((a, b) => (a.pasos[0]?.minutos ?? 999) - (b.pasos[0]?.minutos ?? 999)) };
   }

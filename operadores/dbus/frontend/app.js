@@ -22,6 +22,7 @@ import { crearOperadores } from './operadores.js';
 import { crearBienvenida } from './bienvenida.js';
 import { crearHoja } from './hoja.js';
 import { crearTusParadas } from './tusparadas.js';
+import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
 
 
@@ -48,7 +49,7 @@ const vl = {
 };
 const lm = crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas: ZOOM_DETALLE_PARADAS, fuera: {
   actualizarParadasPorZoom: () => actualizarParadasPorZoom(), pintarBici: () => bici.pintarBici(), pintar: () => pintar(), pintarTrenes: () => pintarTrenes(),
-  cargarFavoritas: () => cargarFavoritas(), abrirParadaDe: (p) => abrirParadaDe(p), abrirVista } });
+  cargarFavoritas: () => cargarFavoritas(), abrirParadaDe: (p) => abrirParadaDe(p), abrirVista, alPintarSeguido: () => seguir.pintar() } });
 const { lineaFoco, lineasMostradas, vehiculoVisible, vehiculoEnMapa, pintarTramos } = lm;
 // Los números de Cerca solo en la pestaña Cerca (al volver a Mapa se quedaban): ver abrirVista
 
@@ -76,7 +77,7 @@ const { hace } = datos;
 /* ------------------------------------------------------------------ selección de líneas */
 const lineasGps = () => estado.datos?.lineas || estado.rutas.filter((r) => r.gps).map((r) => r.linea);
 // Con líneas propias (favoritas o abiertas desde Líneas) solo se ven sus autobuses: lo que hace la 5 no interesa
-const visible = (l) => verGrupo('dbus') && (estado.seleccion.size ? estado.seleccion.has(l)
+const visible = (l) => verGrupo('dbus') && (estado.seguido ? vehiculoVisible('dbus', l) : estado.seleccion.size ? estado.seleccion.has(l)
   : lineasMostradas().length ? vehiculoVisible('dbus', l) : lineasGps().includes(l));
 // El recorrido se dibuja solo de las líneas elegidas: con todas a la vez el mapa se satura
 const rutaVisible = (l) => estado.seleccion.size > 0 && visible(l);
@@ -87,7 +88,7 @@ function cambiarSeleccion(nueva) {
   const url = new URL(location);
   if (estado.seleccion.size) url.searchParams.set('lineas', [...estado.seleccion].join(','));
   else url.searchParams.delete('lineas');
-  history.replaceState(null, '', url);
+  history.replaceState(history.state, '', url);     // sin borrar el estado de «seguir este bus»
   for (const [l, capa] of Object.entries(estado.capasLinea)) (rutaVisible(l) ? capa.addTo(mapa) : capa.remove());
   pintarParadas();
   operadores.pintarChips();
@@ -100,7 +101,7 @@ function cambiarSeleccion(nueva) {
 const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => operadores.verGrupo(g), lineaFoco: () => lineaFoco(), lineasActivas: () => lineasActivas(),
   avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, enfocarBus: (id) => enfocarBus(id),
   tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) } });   // «Tus paradas» se crea justo debajo, ya con las paradas
-const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS });
+const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d) });
 const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 // De cerca (zoom ≥ 15) los buses nunca se agrupan: van en una capa normal y se mueven fotograma a fotograma sin que la
@@ -175,7 +176,7 @@ const { pintar, pintarLista, actualizarEdades } = buses;
 /* ------------------------------------------------------------------ ubicación y paradas cercanas */
 // La pestaña Cerca vive en cerca.js (Cerca: lista, marcas numeradas y salidas por parada)
 const cerca = crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
-  etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS });
+  etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d) });
 const { pedirUbicacion, avisoCerca, marcarYo, cargarCercanas } = cerca;
 
 
@@ -203,7 +204,12 @@ mapa.on('resize', limitarAlFondo);
 mapa.on('click', () => cerrarMenuOperadores());
 const trazados = crearTrazados({ estado, L, mapa, params, visible, rutaVisible, avisoBreve, fuera: { pintarParadas, cargarTodasLasParadas } });
 const bienvenida = crearBienvenida({ estado, L, mapa, zona: GIPUZKOA, verGrupo, ajustarVista: trazados.ajustarVista, cambiarOperadores });
-const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, avisoCerca, cargarLineas, pintarTusParadas: () => tus.pintar() } });
+const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, avisoCerca, cargarLineas, pintarTusParadas: () => tus.pintar(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
+// «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
+const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
+  alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),
+  repintar: () => { pintar(); pintarTrenes(); pintarTramos(); }, reloj: () => datos.relojAhora() } });
+seguir.iniciar();
 
 // Ubicación desde el arranque (se da por concedida); el navegador solo la da en https o localhost
 function seguirUbicacion() {

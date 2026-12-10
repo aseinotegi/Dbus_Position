@@ -1106,3 +1106,37 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .cerca-tus .vl-titulo { margin-top: 4px; }
 .nota.etiqueta { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 16px 2px 8px; }
 .nota:empty { display: none; }
+
+/* Seguir este bus (#150): las filas de salida son botones de 48 px con «›»; la píldora va sobre la hoja recogida */
+.llegadas li.salida { display: block; padding: 0; }
+.salida-fila { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; width: 100%; min-height: 48px; padding: 6px 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cerca-tarjeta { margin-bottom: 0; }          /* el hueco bajo las salidas: el relleno de la tarjeta ya separa */
+.salida-fila:active { background: var(--fondo); }
+.salida-fila:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; border-radius: 8px; }
+.salida-fila .chev { width: 12px; color: var(--suave); font-size: 1.6rem; line-height: 1; text-align: center; }
+.pildora-bus { position: absolute; left: 10px; right: 10px; bottom: 76px; z-index: 700; overflow: hidden; background: #fff; border: 2px solid var(--c, var(--primario));
+  border-radius: 16px; box-shadow: var(--sombra-fuerte); }
+@media (min-width: 900px) { .pildora-bus { left: calc(var(--ancho-panel) + 12px); right: auto; width: 420px; bottom: 24px; } }
+.pb-fila { display: flex; align-items: stretch; }
+.pb-abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px 6px 10px; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pb-abrir:disabled { cursor: default; }
+.pb-abrir .placa-linea { color: var(--tc, #fff); }
+.pb-texto { display: flex; flex-direction: column; min-width: 0; }
+.pb-texto b { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-texto small { font-size: .88rem; font-weight: 700; color: var(--tinta); }
+.pb-texto .etq { font-weight: 600; font-size: .72rem; color: var(--suave); }
+.pb-cerrar { flex: none; width: 52px; min-height: 56px; border: 0; background: none; font-size: 1.3rem; cursor: pointer; }
+.pb-abrir:focus-visible, .pb-cerrar:focus-visible, .pb-siguiente:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; }
+.pb-aviso { display: block; width: 100%; margin: 0; padding: 8px 14px; border: 0; border-top: 1px solid var(--linea-sep); background: #f4f5f7;
+  color: var(--tinta); font: inherit; font-size: .88rem; font-weight: 650; text-align: left; }
+.pb-siguiente { min-height: 44px; background: #fff3cd; cursor: pointer; }
+.pb-siguiente::after { content: ' ›'; font-size: 1.2rem; font-weight: 800; }
+.pb-abrir:not(:disabled)::after { content: '›'; flex: none; margin-left: auto; padding-right: 4px; color: var(--suave); font-size: 1.6rem; line-height: 1; }
+.pb-abrir:disabled { opacity: 1; color: var(--tinta); }
+.parada-seguida { background: none; border: 0; }
+.parada-seguida .ps-punto { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: #111; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.parada-seguida .ps-nombre { position: absolute; transform: translate(-50%, -34px); padding: 1px 7px; border-radius: 8px; background: #111; color: #fff;
+  font-size: .72rem; font-weight: 800; white-space: nowrap; border: 1.5px solid #fff; }
+@media (prefers-reduced-motion: reduce) { .hoja-buses { transition: none; } }

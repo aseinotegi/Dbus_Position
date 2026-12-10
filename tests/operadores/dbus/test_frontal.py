@@ -12,7 +12,7 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
-MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js', 'seguir.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
@@ -301,7 +301,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'seguir.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -534,7 +534,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'seguir.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -1524,7 +1524,7 @@ globalThis.t = (k) => k;
 const m = await import(process.argv[2] + '/seguimiento.js');
 const coche = (c, hora) => `0001${'0002'}${c}${hora}0000`.slice(0, 20);
 const datos = { vehiculos: [{ id: 'b1', viaje_id: coche('0007', '0800'), lat: 1, lon: 2 }, { id: 'b2', viaje_id: coche('0009', '0800'), lat: 3, lon: 4 }] };
-const trenes = [{ viaje: 'T1', lat: 5, lon: 6 }];
+const trenes = [{ viaje: 'T1', lat: 5, lon: 6 }, { viaje: 'T2', lat: 7, lon: 8 }];
 const el = (a) => (a ? { id: a.veh.id ?? a.veh.viaje, desde: a.desde } : null);
 const capas = [];
 const L = {
@@ -1557,7 +1557,15 @@ capas.length = 0; estado.siguen = new Map();
 estado.tramos[`${seg.viaje}|dbus:1|`].r.aproximado = true;
 s.pintarSeguimiento(seg, enc);
 const aprox = tipos();
+const halosBus = nHalos();
+// 5) dos trenes (sin `id`) a la vez: cada uno su halo, no comparten la clave undefined
+capas.length = 0; estado.siguen = new Map();
+for (const v of ['T1', 'T2']) estado.tramos[`${v}|renfe:1|`] = { r: { puntos: [[5, 6], [5.01, 6]], aproximado: false }, lat: 5, lon: 6, t: Date.now() };
+estado.tramos['T2|renfe:1|'].lat = 7; estado.tramos['T2|renfe:1|'].lon = 8;
+for (const v of ['T1', 'T2']) s.pintarSeguimiento({ ...seg, grupo: 'renfe', viaje: v, parada: 'renfe:1' }, enc);
+const halosTrenes = capas.filter((c) => c.tipo === 'halo').length;
 console.log(JSON.stringify({
+  halosTrenes,
   elegir: {
     propio: el(m.vehiculoQueViene('dbus', coche('0007', '0800'), datos, trenes)),
     anterior: el(m.vehiculoQueViene('dbus', coche('0007', '0900'), datos, trenes)),
@@ -1568,7 +1576,7 @@ console.log(JSON.stringify({
     sinViaje: el(m.vehiculoQueViene('dbus', null, datos, trenes)),
     sinDatos: el(m.vehiculoQueViene('dbus', coche('0007', '0800'), null, null)),
   },
-  tras1, sinRecorrido, conRecorrido, dibujo, halos: nHalos(), aprox,
+  tras1, sinRecorrido, conRecorrido, dibujo, halos: halosBus, aprox,
   sinVehiculo: (() => { const n = capas.length; const r = s.pintarSeguimiento({ ...seg, viaje: coche('0042', '0800') }, enc); return [r, capas.length - n]; })(),
 }));
 """
@@ -1617,5 +1625,273 @@ class TestSeguimientoJs(unittest.TestCase):
     def test_un_recorrido_aproximado_se_dibuja_discontinuo(self):
         self.assertIn('linea:discontinua', self.s['aprox'])
 
+    def test_dos_trenes_sin_id_no_comparten_halo(self):
+        self.assertEqual(self.s['halosTrenes'], 2)
+
+    def test_replacestate_conserva_el_estado_del_historial(self):
+        # «seguir este bus» guarda {seguir} en el historial: cambiar la URL de la selección no debe borrarlo
+        for nombre in ('app.js', 'favoritas.js'):
+            js = (FRONTAL / nombre).read_text(encoding='utf-8')
+            self.assertNotIn('replaceState(null', js, nombre)
+
     def test_sin_vehiculo_en_el_mapa_no_se_inventa_uno(self):
         self.assertEqual(self.s['sinVehiculo'], [False, 0])
+
+
+# #150 S3: «seguir este bus» (seguir.js). Lo puro, y el ciclo abrir/cerrar con un DOM de mentira que anota lo que ocurre.
+HARNES_SEGUIR = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const m = await import(process.argv[2] + '/seguir.js');
+const c = await import(process.argv[2] + '/cerca.js');
+const tp = await import(process.argv[2] + '/tusparadas.js');
+const ds = { viaje: 'v1', parada: 'euskotren:1', grupo: 'euskotren', operador: 'euskotren', linea: 'E1', destino: 'Hendaia', color: '#1747a6', hora: '10:04', minutos: '4', pasando: '0', posicion: '1' };
+const paso = (viaje, minutos, extra) => ({ viaje, minutos, hora: '10:0' + minutos, tiempo_real: true, posicion: true, ...extra });
+const dato = (pasos, extra) => ({ lineas: [{ grupo: 'euskotren', linea: 'E1', destino: 'Hendaia', pasos, ...extra }] });
+const seg = m.seguimientoDeFila(ds);
+const RELOJ = Date.parse('2026-12-10T17:10:00Z');
+const fila = c.htmlSalidasCerca({ lineas: [{ grupo: 'euskotren', linea: 'E1', destino: 'Hendaia', color: '#1747a6', parada: 'euskotren:2', pasos: [{ minutos: 4, hora: '10:04', tiempo_real: true, viaje: 'v1', posicion: true }] },
+  { grupo: 'dbus', linea: '5', destino: 'Amara', pasos: [{ minutos: 7, hora: '10:07' }] }] }, () => '', 'euskotren:1');
+// El ciclo: un DOM de mentira
+const elem = (extra) => ({ focus() { document.activeElement = this; }, hidden: false, dataset: {}, style: { setProperty() {} }, textContent: '', disabled: false, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; },
+  getBoundingClientRect: () => ({ top: 700, bottom: 800, height: 100 }), ...extra });
+const e = {};
+for (const id of ['#hoja-asa', '#pildora-bus', '#pb-linea', '#pb-destino', '#pb-cuando', '#pb-etiqueta', '#pb-aviso', '#pb-siguiente', '#pb-abrir', '#pb-cerrar', '#panel-cerca']) e[id] = elem();
+e['#hoja-buses'] = elem({ parentElement: { getBoundingClientRect: () => ({ bottom: 800 }) } });
+e['#pildora-bus'].hidden = true;
+const botonFila = elem(); const filasEnPantalla = [{ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila }];
+globalThis.document = { querySelector: (s) => e[s], querySelectorAll: () => filasEnPantalla, activeElement: null, body: { dataset: { vista: 'cerca' } } };
+const nombreFoco = () => (document.activeElement === e['#pb-cerrar'] ? 'cerrar' : document.activeElement === botonFila ? 'fila' : document.activeElement === e['#hoja-asa'] ? 'asa' : 'ninguno');
+
+const registro = [];
+const ventana = {}; globalThis.window = { innerWidth: 390, addEventListener: (ev, f) => { ventana[ev] = f; } };
+const historial = { state: null, pushState(s) { this.state = s; registro.push('push'); }, back() { this.state = null; registro.push('back'); setImmediate(() => ventana.popstate?.()); } };
+globalThis.history = historial;
+const temporizadores = [];
+globalThis.setTimeout = (f, ms) => { temporizadores.push({ f, ms }); return temporizadores.length; }; globalThis.clearTimeout = () => {};
+const capa = (n) => ({ addTo: () => { registro.push('+' + n); } });
+const estado = { todas: [{ id: 'euskotren:1', nombre: 'Amara' }], datos: { modo: 'directo', vehiculos: [] }, trenes: [], seguido: null };
+const mapa = { getCenter: () => ({ lat: 43.3, lng: -1.98 }), getZoom: () => 15, removeLayer: () => registro.push('-capa'), setView: (c2, z) => registro.push(`vista ${c2.lat} ${z}`), on() {} };
+const vivos = { alternarHoja: (a) => registro.push('hoja ' + a), abrirVista: (v) => registro.push('vista ' + v), abrirParadaDe: (p) => registro.push('parada ' + p.id), abrirLinea: (o, l) => registro.push(`ficha ${o} ${l}`),
+  repintar: () => registro.push('repintar') };
+const s = m.crearSeguir({ estado, mapa, capas: [capa(1), capa(2)], fuera: vivos });
+s.iniciar();
+const panel = e['#panel-cerca'];
+const toca = (dataset, dentroDeFila = true) => panel.oyentes.click({ target: { closest: (sel) => (sel === 'li.salida' ? { dataset } : sel === '.salida-fila' && dentroDeFila ? {} : null) } });
+toca(ds);
+const focoAlAbrir = nombreFoco();
+const tras = { seguido: estado.seguido && [estado.seguido.viaje, estado.seguido.tocado], registro: registro.splice(0), pildora: [e['#pildora-bus'].hidden, e['#pb-linea'].textContent, e['#pb-destino'].textContent, e['#pb-cuando'].textContent, e['#pildora-bus'].dataset.estado, e['#pildora-bus'].style.bottom] };
+// otra fila mientras se sigue: no se guarda otro «antes» ni se vuelve a empujar el historial
+toca({ ...ds, viaje: 'v2', minutos: '9' });
+const otra = { viaje: estado.seguido.viaje, registro: registro.splice(0) };
+// una fila sin viaje: abre la parada, no sigue nada
+estado.seguido = null; e['#pildora-bus'].hidden = true;
+toca({ ...ds, viaje: '' });
+const sinViaje = { seguido: estado.seguido, registro: registro.splice(0) };
+// fuera de un botón de fila (otra cosa del panel): nada
+toca(ds, false);
+const fuera = estado.seguido;
+toca(ds);
+registro.splice(0);
+// ya ha pasado: lo que llega no trae el viaje
+s.alSalidas('euskotren:1', dato([paso('v2', 9)]));
+const pasado = { estado: e['#pildora-bus'].dataset.estado, sig: [e['#pb-siguiente'].hidden, e['#pb-siguiente'].textContent], aviso: e['#pb-aviso'].hidden, cierra: temporizadores.at(-1).ms, registro: registro.splice(0) };
+e['#pb-siguiente'].oyentes.click();
+const siguiente = { viaje: estado.seguido.viaje, estado: e['#pildora-bus'].dataset.estado, cuando: e['#pb-cuando'].textContent };
+registro.splice(0);
+// llega la posición del viaje (antes horario): se repinta
+s.alSalidas('euskotren:1', dato([paso('v2', 8, { posicion: false })]));
+const sinPosicion = { estado: e['#pildora-bus'].dataset.estado, aviso: e['#pb-aviso'].textContent, registro: registro.splice(0) };
+// otra parada no cuenta; la repetición tampoco
+s.alSalidas('dbus:9', { lineas: [] });
+const otraParada = estado.seguido.viaje;
+estado.datos.modo = 'simulacion'; s.alSalidas('euskotren:1', dato([])); const enRepeticion = e['#pildora-bus'].dataset.estado; estado.datos.modo = 'directo';
+// ✕
+e['#pb-cerrar'].oyentes.click();
+await new Promise((r) => setImmediate(r));      // el navegador responde al history.back() con un popstate
+const focoAlCerrar = nombreFoco();
+const cerrado = { seguido: estado.seguido, oculta: e['#pildora-bus'].hidden, registro: registro.splice(0) };
+// Cerrar con la fila ya repintada sin ese viaje: el foco va al asa de la hoja
+toca(ds); filasEnPantalla.length = 0;
+e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const focoSinFila = nombreFoco();
+filasEnPantalla.push({ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila });
+// La ficha de la línea: la píldora la abre ya (sin pedir nada antes); sus errores (404, 503) son de la ficha
+toca(ds); registro.splice(0);
+const habilitada = !e['#pb-abrir'].disabled;
+e['#pb-abrir'].oyentes.click();
+const abreFicha = { seguido: estado.seguido, registro: registro.splice(0) };
+await new Promise((r) => setImmediate(r));      // el popstate del history.back() del cierre
+toca(ds);
+const trasFicha = e['#pb-abrir'].disabled;      // un 503 de la ficha no deja la píldora desactivada: no se mira
+toca({ ...ds, operador: '' });
+const sinOperador = e['#pb-abrir'].disabled;
+// Atrás y subir la hoja
+toca(ds); registro.splice(0);
+historial.state = { seguir: true };
+ventana.popstate();
+const atras = { seguido: estado.seguido, oculta: e['#pildora-bus'].hidden, registro: registro.splice(0) };
+toca(ds); registro.splice(0);
+s.cerrar({ hoja: false });
+const alSubir = registro.splice(0);
+console.log(JSON.stringify({
+  fila: [seg, m.seguimientoDeFila({ ...ds, viaje: '' }), m.seguimientoDeFila(null), m.seguimientoDeFila({ ...ds, posicion: '0' }).posicion],
+  reubicar: {
+    sigue: m.reubicar(dato([paso('v1', 4), paso('v2', 9)]), seg, 'euskotren:1'), pasado: m.reubicar(dato([paso('v2', 9)]), seg, 'euskotren:1'), sinMas: m.reubicar(dato([]), seg, 'euskotren:1'),
+    lineaFuera: m.reubicar(dato([paso('v1', 4)]), seg, 'dbus:9'), otraParada: m.reubicar(dato([paso('v1', 4)], { parada: 'euskotren:2' }), seg, 'euskotren:2'),
+    delAnden: m.reubicar(dato([paso('v1', 4)], { parada: 'euskotren:2' }), seg, 'euskotren:1').sigue, otroDestino: m.reubicar(dato([paso('v1', 4)], { destino: 'Bilbo' }), seg, 'euskotren:1'),
+  },
+  textos: { vivo: m.textosPildora(seg, { enVivo: true }, 'Amara'), horario: m.textosPildora(seg, { enVivo: false }, 'Amara'),
+    pasado: m.textosPildora({ ...seg, pasado: { siguiente: { minutos: 9 } } }, { enVivo: true }), pasadoSin: m.textosPildora({ ...seg, pasado: { siguiente: null } }, { enVivo: true }),
+    repeticion: m.textosPildora(seg, { enVivo: true, repeticion: true }, 'Amara').cuando, pasando: m.textosPildora({ ...seg, pasando: true }, { enVivo: true }).cuando,
+    hora: m.textosPildora({ ...seg, minutos: 75 }, { enVivo: true }).cuando,
+    simulada: m.textosPildora(seg, { enVivo: true, repeticion: true, relojMs: RELOJ }, 'Amara').cuando,
+    simuladaEsperada: `${String(new Date(RELOJ + 4 * 60000).getHours()).padStart(2, '0')}:${String(new Date(RELOJ + 4 * 60000).getMinutes()).padStart(2, '0')}`,
+    horarioRepeticion: m.textosPildora(seg, { enVivo: false, repeticion: true, relojMs: RELOJ }).aviso },
+  orden: [tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'b', lat: 43.32, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id),
+    tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], null).map((p) => p.id),
+    tp.ordenarPorDistancia([{ id: 'x', lat: 43.3, lon: -1.98 }, { id: 'y', lat: 43.3, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id)],
+  html: fila,
+  ciclo: { focoAlAbrir, focoAlCerrar, focoSinFila, habilitada, trasFicha, abreFicha, sinOperador, tras, otra, sinViaje, fuera, pasado, siguiente, sinPosicion, otraParada, enRepeticion, cerrado, atras, alSubir },
+}));
+"""
+
+
+class TestSeguirJs(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestSeguirJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar seguir.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'seguir.mjs'
+                guion.write_text(HARNES_SEGUIR, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestSeguirJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestSeguirJs._salida
+
+    def test_una_fila_sin_viaje_no_se_sigue(self):
+        seg, sin_viaje, nulo, posicion = self.s['fila']
+        self.assertEqual((seg['viaje'], seg['parada'], seg['minutos'], seg['posicion']), ('v1', 'euskotren:1', 4, True))
+        self.assertIsNone(sin_viaje)
+        self.assertIsNone(nulo)
+        self.assertFalse(posicion)
+
+    def test_reubicar_distingue_si_sigue_o_ya_paso_y_no_mezcla_paradas(self):
+        r = self.s['reubicar']
+        self.assertEqual((r['sigue']['sigue'], r['sigue']['minutos'], r['sigue']['posicion']), (True, 4, True))
+        self.assertFalse(r['pasado']['sigue'])
+        self.assertEqual(r['pasado']['siguiente']['viaje'], 'v2', 'el siguiente es el próximo viaje de esa línea y sentido')
+        self.assertIsNone(r['sinMas']['siguiente'])
+        self.assertIsNone(r['lineaFuera'], 'lo que llega de otra parada no cuenta')
+        self.assertIsNone(r['sinMas']['siguiente'])
+        self.assertIsNone(r['otraParada'])
+        self.assertFalse(r['delAnden'], 'la misma línea en otro andén no es tu viaje')
+        self.assertFalse(r['otroDestino']['sigue'], 'otro sentido de la misma línea no es tu viaje')
+
+    def test_textos_de_la_pildora(self):
+        x = self.s['textos']
+        self.assertEqual((x['vivo']['cuando'], x['vivo']['etiqueta'], x['vivo']['aviso']), ('4 min · Amara', 'en directo', None))
+        self.assertEqual((x['horario']['etiqueta'], x['horario']['aviso']['hora']), ('horario', '10:04'), 'sin posición: según horario, nunca «en directo»')
+        self.assertEqual(x['pasado']['aviso'], {'clave': 'Ya ha pasado · seguir el siguiente ({n} min)', 'n': 9, 'accion': True})
+        self.assertEqual(x['pasadoSin']['aviso'], {'clave': 'Ya ha pasado'})
+        self.assertEqual(x['repeticion'], '10:04 · Amara', 'en repetición la hora, no una cuenta atrás con el reloj del servidor')
+        self.assertEqual(x['simulada'], x['simuladaEsperada'] + ' · Amara', 'en repetición: reloj simulado + los minutos de la fila (no la hora del servidor)')
+        self.assertNotEqual(x['simulada'].split(' ')[0], '10:04')
+        self.assertEqual(x['horarioRepeticion'], {'clave': 'Sin posición en directo · según horario'}, 'la hora no sale dos veces')
+        self.assertEqual(x['pasando'], 'Pasando')
+        self.assertEqual(x['hora'], '10:04', 'pasada la hora, la hora y no «75 min»')
+
+    def test_las_guardadas_salen_por_distancia_si_hay_ubicacion(self):
+        con, sin, empate = self.s['orden']
+        self.assertEqual(con, ['c', 'a', 'b'])
+        self.assertEqual(sin, ['a', 'c'], 'sin ubicación, el orden en que las guardaste')
+        self.assertEqual(empate, ['x', 'y'])
+
+    def test_las_filas_son_botones_con_flecha_y_dicen_a_donde_llevan(self):
+        h = self.s['html']
+        self.assertEqual(h.count('class="salida-fila"'), 2)
+        self.assertEqual(h.count('<span class="chev" aria-hidden="true">›</span>'), 2)
+        self.assertIn('aria-label="Ver en el mapa: E1 → Hendaia, 4 min"', h)
+        self.assertIn('aria-label="Abrir la parada: 5 → Amara, 7 min"', h, 'sin viaje que seguir, la fila abre la parada')
+        self.assertIn('data-parada="euskotren:2"', h, 'el andén del que sale cada línea, no el de la estación')
+        self.assertIn('data-parada="euskotren:1"', h)
+        self.assertIn('data-posicion="1"', h)
+        self.assertIn('data-hora="10:04"', h)
+
+    def test_tocar_una_fila_la_sigue_y_la_hoja_se_recoge(self):
+        c = self.s['ciclo']
+        self.assertEqual(c['tras']['seguido'], ['v1', False])
+        self.assertEqual(c['tras']['registro'], ['-capa', '-capa', 'push', 'hoja false', 'repintar'])
+        hidden, linea, destino, cuando, estado, bottom = c['tras']['pildora']
+        self.assertEqual((hidden, linea, destino, cuando, estado), (False, 'E1', '→ Hendaia', '4 min · Amara', 'horario'), 'sin vehículo en el mapa del arnés: según horario')
+        self.assertEqual(bottom, '110px', 'justo encima del borde real de la hoja (100 px de alto + 10)')
+
+    def test_otra_fila_cambia_de_viaje_sin_apilar_historial(self):
+        c = self.s['ciclo']
+        self.assertEqual(c['otra']['viaje'], 'v2')
+        self.assertNotIn('push', c['otra']['registro'])
+        self.assertNotIn('-capa', c['otra']['registro'])
+
+    def test_una_fila_sin_viaje_abre_la_parada_y_fuera_del_boton_no_hace_nada(self):
+        c = self.s['ciclo']
+        self.assertIsNone(c['sinViaje']['seguido'])
+        self.assertEqual(c['sinViaje']['registro'], ['parada euskotren:1'])
+        self.assertIsNone(c['fuera'])
+
+    def test_ya_ha_pasado_ofrece_el_siguiente_y_se_cierra_solo_si_nadie_toca(self):
+        c = self.s['ciclo']
+        p = c['pasado']
+        self.assertEqual(p['estado'], 'pasado')
+        self.assertEqual((p['sig'], p['aviso']), ([False, 'Ya ha pasado · seguir el siguiente (9 min)'], True))
+        self.assertEqual(p['cierra'], 20000)
+        self.assertIn('repintar', p['registro'], 'ya no se enseña el vehículo ni su recorrido')
+        self.assertEqual((c['siguiente']['viaje'], c['siguiente']['estado']), ('v2', 'horario'))
+        self.assertIn('9 min', c['siguiente']['cuando'])
+
+    def test_si_cambia_si_da_posicion_se_repinta_y_otras_paradas_y_la_repeticion_no_cuentan(self):
+        c = self.s['ciclo']
+        self.assertIn('repintar', c['sinPosicion']['registro'])
+        self.assertIn('Sin posición en directo · según horario', c['sinPosicion']['aviso'])
+        self.assertEqual(c['otraParada'], 'v2')
+        self.assertNotEqual(c['enRepeticion'], 'pasado', 'en repetición los viajes no se comparan con el reloj del servidor')
+
+    def test_cerrar_devuelve_la_vista_la_hoja_y_las_capas_y_atras_hace_lo_mismo(self):
+        c = self.s['ciclo']
+        self.assertTrue(c['cerrado']['oculta'])
+        self.assertIsNone(c['cerrado']['seguido'])
+        self.assertEqual(c['cerrado']['registro'], ['back', '+1', '+2', 'repintar', 'vista 43.3 15', 'hoja true'])
+        self.assertIsNone(c['atras']['seguido'])
+        self.assertNotIn('back', c['atras']['registro'], 'si el cierre viene de Atrás, no se vuelve a retroceder')
+        self.assertIn('hoja true', c['atras']['registro'])
+        self.assertNotIn('hoja true', c['alSubir'], 'al subir la hoja ya está abierta: no se vuelve a abrir')
+        self.assertIn('vista 43.3 15', c['alSubir'])
+
+    def test_el_foco_va_a_la_pildora_y_vuelve_a_la_fila(self):
+        c = self.s['ciclo']
+        self.assertEqual(c['focoAlAbrir'], 'cerrar', 'al recoger la hoja, el foco a la ✕ (no se queda en body)')
+        self.assertEqual(c['focoAlCerrar'], 'fila', 'al cerrar, a la fila de la que venías')
+        self.assertEqual(c['focoSinFila'], 'asa', 'si la fila ya no está, al asa de la hoja')
+
+    def test_la_pildora_abre_la_ficha_de_su_operador_sin_pedir_nada_antes(self):
+        c = self.s['ciclo']
+        self.assertTrue(c['habilitada'])
+        self.assertEqual(c['abreFicha']['registro'][-2:], ['vista lineas', 'ficha euskotren E1'], 'la vista y la ficha, a la vez y sin comprobar nada antes')
+        self.assertIsNone(c['abreFicha']['seguido'])
+        self.assertFalse(c['trasFicha'], 'si la ficha falla (503…), la píldora sigue activa para el próximo toque')
+        self.assertTrue(c['sinOperador'], 'sin operador_id no hay ficha que abrir')
+
+    def test_textos_nuevos_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ('Ver en el mapa: {fila}', 'Abrir la parada: {fila}', 'Ya ha pasado · seguir el siguiente ({n} min)', 'Ya ha pasado',
+                      'Sin posición en directo · según horario {hora}', 'Sin posición en directo · según horario'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
+
+    def test_la_pildora_y_sus_avisos_estan_en_la_pagina(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('id="pb-cuando" role="status" aria-live="polite"', html)
+        self.assertIn('id="pb-aviso" role="status" aria-live="polite"', html)
+        self.assertIn('aria-label="Cerrar">✕', html)

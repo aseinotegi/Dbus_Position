@@ -16,6 +16,7 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   const conUb = (f) => conUbicacion(f, estado.yo);
   const esFavorita = (l) => vl.favoritas.some((f) => f.clave === claveFav(l));
   const { actualizarParadasPorZoom, pintarBici, pintar, pintarTrenes, cargarFavoritas, abrirParadaDe, abrirVista } = fuera;
+  estado.seguido = null;               // el viaje que sigues desde una fila de salida (seguir.js): solo él se ve en el mapa
   estado.fav = [];
   estado.vistas = leerLS('plataforma.vistas', [], localStorage).slice(-1);       // la línea abierta desde Líneas: una sola (se recuerda)
   estado.modos = leerLS('plataforma.modos', {}, localStorage);                    // clave -> 'completo'
@@ -52,11 +53,17 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   const lineasMostradas = () => (lineaFoco() ? [lineaFoco()]
     : estado.verMis ? vl.favoritas.filter((l) => !estado.ocultas.has(claveFav(l))) : []);
   const modoDe = (l) => estado.modos[claveFav(l)] || 'cerca';
-  const vehiculoVisible = (grupo, linea) => !lineasMostradas().length || lineasMostradas().some((l) => l.grupo === grupo && l.linea === linea);
+  const delSeguido = (grupo, linea) => grupo === estado.seguido.grupo && linea === estado.seguido.linea;
+  const vehiculoVisible = (grupo, linea) => (estado.seguido ? delSeguido(grupo, linea)
+    : !lineasMostradas().length || lineasMostradas().some((l) => l.grupo === grupo && l.linea === linea));
   const esVista = (l) => !esFavorita(l) && estado.vistas.some((v) => claveFav(v) === claveFav(l));
 
   // En modo «cerca», de cada línea solo los vehículos que llegan a tus paradas (uno por sentido)
   function vehiculoEnMapa(grupo, linea, viaje) {
+    if (estado.seguido) {                                           // solo el de ese viaje (o el coche que aún hace el anterior), y solo si da posición
+      const sg = estado.seguido;
+      return sg.posicion !== false && delSeguido(grupo, linea) && (viaje === sg.viaje || (grupo === 'dbus' && anteriorDelCoche(viaje, sg.viaje)));
+    }
     if (!lineasMostradas().length) return true;
     const l = lineasMostradas().find((x) => x.grupo === grupo && x.linea === linea);
     if (!l) return false;
@@ -118,9 +125,33 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
 
   estado.siguen = new Map();          // vehículo -> capas que se mueven con él (halo y destino)
 
+  // «Seguir este bus»: solo ese vehículo con halo y su recorrido hasta la parada (o, sin posición, el recorrido según
+  // horario), la parada y tu punto. Se encuadra una vez (y otra al llegar el recorrido) salvo que toques el mapa.
+  function pintarSeguido() {
+    const sg = estado.seguido;
+    const par = estado.todas.find((p) => p.id === sg.parada);
+    const enc = L.latLngBounds([]);
+    if (estado.yo) enc.extend([estado.yo.lat, estado.yo.lon]);
+    if (par) {
+      enc.extend([par.lat, par.lon]);
+      L.marker([par.lat, par.lon], { pane: 'lineaSel', zIndexOffset: 2500, interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'parada-seguida', iconSize: null, iconAnchor: [0, 0],
+          html: `<span class="ps-punto"></span><span class="ps-nombre">${esc(par.nombre)}</span>` }) }).addTo(capaTramos);
+    }
+    const r = sg.pasado ? false : pintarSeguimiento(sg, enc, { horario: true });     // si ya pasó, ni vehículo ni recorrido
+    sg.enVivo = r === 'vivo';
+    if (!sg.tocado && enc.isValid() && (!sg.encuadrado || (r && !sg.encuadradoRuta))) {
+      sg.encuadrado = true;
+      if (r) sg.encuadradoRuta = true;
+      mapa.fitBounds(enc, { paddingTopLeft: [40, 90], paddingBottomRight: [40, 200], maxZoom: 16 });   // libre de la píldora y la hoja recogida
+    }
+    fuera.alPintarSeguido?.();
+  }
+
   function pintarTramos() {
     capaTramos.clearLayers();
     estado.siguen = new Map();
+    if (estado.seguido) { pintarSeguido(); return; }
     if (!estado.yo) return;
     const encuadre = L.latLngBounds([[estado.yo.lat, estado.yo.lon]]);
     let hay = false;

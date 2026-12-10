@@ -14,6 +14,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     const h = $('#hoja-buses');
     const nueva = abrir ?? h.dataset.abierta !== 'true';
     h.dataset.abierta = String(nueva);
+    if (nueva) fuera.alSubirHoja?.();      // subir la hoja (asa, arrastre o «Ver lista») cierra el seguimiento de un bus
     $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
     $('#hoja-boton').textContent = t(nueva ? 'Ver mapa ▾' : 'Ver lista ▴');
   }
@@ -47,6 +48,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
 
   function abrirVista(v) {
+    fuera.cerrarSeguir?.();            // el viaje que seguías se cierra al cambiar de pestaña
     document.body.dataset.vista = v;
     $('#vista-info').hidden = v !== 'info';
     if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();

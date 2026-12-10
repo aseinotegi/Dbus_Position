@@ -68,7 +68,11 @@ SALIDAS = {
                                       ['dbus:135', 'Boulevard', 'Donostia', ORIGEN[0] - 0.002, ORIGEN[1], 'dbus', 'bus'],
                                       ['renfe:1', 'Donostia-Atotxa', 'Donostia', ORIGEN[0] + 0.004, ORIGEN[1], 'renfe', 'tren']]},
     '/api/plan/parada': {'nombre': 'Amara', 'municipio': 'Donostia', 'operador': 'Euskotren', 'lineas': [
-        {'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'color': '#1747a6', 'pasos': [{'minutos': 4, 'tiempo_real': True}]}]},
+        {'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'color': '#1747a6',
+         'operador_id': 'euskotren', 'pasos': [{'minutos': 4, 'hora': '10:04', 'tiempo_real': True, 'viaje': 'v1', 'posicion': True}]},
+        # Una salida sin posición en directo (Lurraldebus): se sigue por horario, nunca con un bus inventado
+        {'grupo': 'dbus', 'linea': 'E7', 'destino': 'Altza', 'color': None, 'operador_id': 'dbus',
+         'pasos': [{'minutos': 12, 'hora': '14:32', 'tiempo_real': False, 'viaje': 'v7', 'posicion': False}]}]},
     '/api/parada': {'id': '135', 'nombre': 'Boulevard', 'grupos': [{'linea': 'E5', 'destino': 'Prueba', 'pasos': [{'minutos': 3, 'origen': 'gps'}]}]},
     '/api/plan/favoritas': {'favoritas': [{'operador': 'dbus', 'linea': 'E5', 'grupo': 'dbus', 'color': None, 'modo': 'bus', 'sin_servicio': False, 'sentidos': [
         {'destino': 'Amara', 'parada': {'id': 'dbus:1', 'nombre': 'Boulevard', 'lat': ORIGEN[0], 'lon': ORIGEN[1], 'distancia_m': 20},
@@ -198,6 +202,122 @@ def comprobar_recoger_hoja(pag):
     return fallos
 
 
+def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
+    """#150 S3: cada fila de salida es un botón de 48 px con «›». Al tocarla, la hoja se recoge (con su lista y su scroll), el mapa
+    deja solo ese viaje y una píldora con ✕ queda justo sobre la hoja. Sin posición: recorrido discontinuo y «según horario», sin
+    vehículo. Se cierra con ✕, Atrás y al subir la hoja, y todo vuelve como estaba; «ya ha pasado» ofrece el siguiente."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    ev = pag.evaluate
+    abierta = "document.querySelector('#hoja-buses').dataset.abierta"
+    if ev(abierta) != 'true':
+        pag.click('#hoja-asa')
+    pag.wait_for_selector('#cerca-tus li.salida .salida-fila', timeout=5000)
+    ev("document.querySelector('#hoja-cuerpo').scrollTop = 30")
+    fila = lambda linea: f'#cerca-tus li.salida[data-linea="{linea}"] .salida-fila'
+    if ev("[...document.querySelectorAll('li.salida .salida-fila')].filter((b) => b.offsetParent).some((b) => b.offsetHeight < 48 || !b.querySelector('.chev'))"):
+        fallos.append('Seguir: una fila de salida mide menos de 48 px o no lleva «›»')
+    pildora = lambda: ev("(() => { const p = document.querySelector('#pildora-bus'); return !p.hidden && [p.dataset.estado, p.innerText.replace(/\\s+/g, ' ')]; })()")
+    # 1) con posición: un solo vehículo con recorrido, la píldora sobre la hoja recogida
+    previos = ev("document.querySelectorAll('.destino-bus').length")      # los de Tus líneas (si hay): vuelven al cerrar
+    pag.focus(fila('E1'))
+    pag.keyboard.press('Enter')                 # con teclado: el foco debe ir a la píldora, no quedarse en body
+    try:
+        pag.wait_for_function(abierta + " === 'false' && !document.querySelector('#pildora-bus').hidden", timeout=3000)
+        pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
+        pag.wait_for_selector('.flecha-tramo', state='attached', timeout=5000)
+    except PlaywrightTimeout:
+        return fallos + ['Seguir: tocar una fila no recoge la hoja o no dibuja el vehículo con su recorrido']
+    estado, texto = pildora()
+    if estado != 'directo' or 'E1' not in texto or 'Hendaia' not in texto:
+        fallos.append(f'Seguir: la píldora no dice línea, destino y directo ({estado}, {texto})')
+    if ev("document.querySelectorAll('.destino-bus').length") != 1 or ev("document.querySelectorAll('.bus-animado').length"):
+        fallos.append('Seguir: debe verse un solo vehículo con su destino (sobran los demás buses)')
+    if not ev("document.querySelector('#pb-cuando').getAttribute('aria-live') === 'polite' && document.querySelector('#pb-cerrar').offsetWidth >= 44"):
+        fallos.append('Seguir: los minutos de la píldora no son aria-live o la ✕ mide menos de 44 px')
+    if ev("(() => { const p = document.querySelector('#pildora-bus').getBoundingClientRect(), h = document.querySelector('#hoja-buses').getBoundingClientRect(); return p.bottom > h.top || h.top - p.bottom > 24; })()"):
+        fallos.append('Seguir: la píldora no está justo encima del borde de la hoja recogida')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-seguir-directo.png')
+    if directo:
+        pag.wait_for_timeout(600)
+        if not ev("document.querySelector('#pb-cuando').textContent.includes('Amara')"):    # nombre de la parada (Amara) junto a los minutos
+            fallos.append('Seguir: los minutos no llevan el nombre de la parada')
+    if ev("document.activeElement.id") != 'pb-cerrar':
+        fallos.append(f"Seguir: al abrir con teclado el foco no está en la ✕ ({ev('document.activeElement.tagName')})")
+    # ✕: vuelve todo (hoja abierta, lista y scroll, vehículos)
+    pag.click('#pb-cerrar')
+    try:
+        pag.wait_for_function("document.querySelector('#pildora-bus').hidden && " + abierta + " === 'true'", timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Seguir: ✕ no cierra la píldora y devuelve la hoja')
+    if ev("document.activeElement.closest('li.salida')?.dataset.linea") != 'E1':
+        fallos.append('Seguir: al cerrar el foco no vuelve a la fila de la que venías')
+    maximo = ev("document.querySelector('#hoja-cuerpo').scrollHeight - document.querySelector('#hoja-cuerpo').clientHeight")
+    scroll, restos = ev("document.querySelector('#hoja-cuerpo').scrollTop"), ev("document.querySelectorAll('.destino-bus').length")
+    if scroll != min(30, maximo) or restos != previos:
+        fallos.append(f'Seguir: al cerrar no se conserva el scroll de la lista o queda el vehículo en el mapa (scroll {scroll} de {maximo}, vehículos {restos})')
+    # 2) sin posición: recorrido discontinuo, «según horario», nunca un bus
+    pag.click(fila('E7'))
+    try:
+        pag.wait_for_function("document.querySelector('#pildora-bus').dataset.estado === 'horario'", timeout=3000)
+        pag.wait_for_selector('.leaflet-tramos-pane path[stroke-dasharray]', state='attached', timeout=5000)
+    except PlaywrightTimeout:
+        return fallos + ['Seguir: sin posición no sale el recorrido discontinuo con la píldora «horario»']
+    if ('14:32' in pildora()[1]) != directo or ev("document.querySelectorAll('.destino-bus, .bus-animado').length"):
+        fallos.append(f'Seguir: sin posición debe decir la hora del horario y no pintar ningún bus ({pildora()})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-seguir-horario.png')
+    # Atrás cierra
+    pag.go_back()
+    try:
+        pag.wait_for_function("document.querySelector('#pildora-bus').hidden && " + abierta + " === 'true'", timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Seguir: Atrás no cierra el seguimiento')
+    # Al subir la hoja se cierra (aquí, recogiéndola y volviéndola a subir con el asa)
+    pag.click(fila('E1'))
+    pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=3000)
+    pag.click('#hoja-asa')
+    try:
+        pag.wait_for_function("document.querySelector('#pildora-bus').hidden", timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Seguir: al subir la hoja no se cierra el seguimiento')
+    # La píldora abre la ficha de la línea con una sola petición a /linea
+    pag.click(fila('E1'))
+    pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=3000)
+    antes = estado_humo['linea']
+    pag.click('#pb-abrir')
+    try:
+        pag.wait_for_function("document.body.dataset.vista === 'lineas'", timeout=3000)
+        pag.wait_for_timeout(500)
+    except PlaywrightTimeout:
+        fallos.append('Seguir: tocar la píldora no abre la ficha de la línea')
+    if estado_humo['linea'] - antes != 1:
+        fallos.append(f"Seguir: la píldora pidió {estado_humo['linea'] - antes} veces /linea (debe ser 1)")
+    pag.click('.pestana-app[data-vista="cerca"]')
+    pag.wait_for_function("document.body.dataset.vista === 'cerca'", timeout=3000)
+    # 3) «ya ha pasado»: lo que llega de la parada ya no trae su viaje
+    if directo and lengua == 'es':
+        pag.click(fila('E1'))
+        pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=3000)
+        estado_humo['pasado'] = True
+        try:
+            pag.wait_for_function("document.querySelector('#pildora-bus').dataset.estado === 'pasado'", timeout=30000)
+            if '9 min' not in pag.inner_text('#pb-siguiente'):
+                fallos.append('Seguir: «ya ha pasado» no ofrece el siguiente con sus minutos')
+            else:
+                if capturas:
+                    pag.screenshot(path=f'{capturas}/{lengua}-seguir-pasado.png')
+                pag.click('#pb-siguiente')
+                pag.wait_for_function("document.querySelector('#pildora-bus').dataset.estado !== 'pasado' && document.querySelector('#pb-cuando').textContent.includes('9 min')", timeout=3000)
+        except PlaywrightTimeout:
+            fallos.append('Seguir: tras pasar el viaje no sale «ya ha pasado · seguir el siguiente»')
+        finally:
+            estado_humo['pasado'] = False
+        pag.click('#pb-cerrar')
+    return fallos
+
+
 def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
     """P3 (#138): «Tus paradas» arriba en Cerca (también sin ubicación): como mucho 2 salidas, «Sin salidas próximas», la que también
     está cerca lleva su número y la lista de Cerca la omite sin renumerar, y la estrella las guarda y las quita sin recargar."""
@@ -237,6 +357,9 @@ def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
         pag.click('#cerca-lista .cerca-tarjeta[data-i="1"] .estrella-parada')
         if n_tus() != 3 or not oculta(1):
             fallos.append('Tus paradas: la estrella de una tarjeta de Cerca no la guarda arriba')
+        orden = pag.evaluate("[...document.querySelectorAll('#cerca-tus .tus-parada')].map((e) => e.dataset.id)")
+        if orden != ['euskotren:1', 'dbus:135', 'renfe:1']:          # guardadas en otro orden (Amara, Atotxa, Boulevard): con ubicación, por distancia
+            fallos.append(f'Tus paradas: con ubicación no salen por distancia ({orden})')
     elif pag.inner_text('#cerca-nota').strip():
         fallos.append('Cerca: sin ubicación sobra el párrafo bajo tus paradas')
     if captura:
@@ -340,14 +463,23 @@ def main(argv=None) -> int:
     srv = servidor_estatico()
     base = f'http://127.0.0.1:{srv.server_port}'
     fallos, sin_dato = [], set()
+    estado_humo = {'pasado': False, 'linea': 0}
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **(SIMULACION if a.modo == 'simulacion' else {})}}
 
     def api(route):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        if ruta == '/api/plan/linea':
+            estado_humo['linea'] += 1
         if ruta == '/api/plan/linea' and 'linea=B2' in route.request.url:     # sin servicio en días: 404 como el servidor
             route.fulfill(status=404, content_type='application/json', body='{"detail":"Línea desconocida"}')
         elif ruta == '/api/plan/linea' and 'linea=B1' in route.request.url:   # hoy no circula: la ficha del próximo día
             ficha = {**salidas[ruta], 'linea': 'B1', 'nombre': '', 'fecha': '2099-01-03', 'servicio_hoy': False}
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(ficha))
+        elif ruta == '/api/plan/tramo' and 'lat=' not in route.request.url:        # sin posición: el recorrido según horario
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({**salidas[ruta], 'aproximado': True, 'programado': True}))
+        elif ruta == '/api/plan/parada' and estado_humo['pasado'] and 'id=euskotren' in route.request.url:     # el v1 ya pasó: sale otro
+            ficha = json.loads(json.dumps(salidas[ruta]))
+            ficha['lineas'][0]['pasos'] = [{'minutos': 9, 'hora': '10:13', 'tiempo_real': True, 'viaje': 'v2', 'posicion': True}]
             route.fulfill(status=200, content_type='application/json', body=json.dumps(ficha))
         elif ruta == '/api/plan/parada' and 'id=renfe%3A1' in route.request.url:     # una parada sin salidas
             route.fulfill(status=200, content_type='application/json', body=json.dumps({**salidas[ruta], 'nombre': 'Donostia-Atotxa', 'lineas': []}))
@@ -435,6 +567,7 @@ def main(argv=None) -> int:
             if vista == 'cerca':
                 if a.capturas:
                     Path(a.capturas).mkdir(parents=True, exist_ok=True)
+                fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
                 fallos += comprobar_tus_paradas(pag, a.con_ubicacion, f'{a.capturas}/{a.lengua}-tus-paradas.png' if a.capturas else None)
             if vista == 'lineas':
                 fallos += comprobar_lineas(pag, a.con_ubicacion)

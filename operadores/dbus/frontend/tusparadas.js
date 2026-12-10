@@ -2,7 +2,7 @@
    cada una; sirve también sin ubicación. Lo que se guarda y lo que se lee son funciones puras. Las filas de salida son
    las mismas que las de Cerca (cerca.js, con los datos del viaje en la fila) para que «seguir este bus» (#150) sea
    uno solo en Cerca, la ficha de parada y aquí. */
-import { esc, metros } from './util.js';
+import { esc, metros, distHaversine } from './util.js';
 import { GRUPOS, GLIFO } from './paradas.js';
 import { htmlSalidasCerca, minutosAPie } from './cerca.js';
 
@@ -18,6 +18,9 @@ export function paradasValidas(crudo) {
   return crudo.filter((p) => p && typeof p.id === 'string' && typeof p.nombre === 'string' && typeof p.grupo === 'string'
     && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !vistas.has(p.id) && vistas.add(p.id)).slice(0, MAX_PARADAS).map(paradaGuardada);
 }
+// Con tu ubicación, las más cercanas primero (sin ella, en el orden en que las guardaste); estable en empates
+export const ordenarPorDistancia = (lista, yo) => (yo ? lista.map((p, i) => [p, i, distHaversine([yo.lat, yo.lon], [p.lat, p.lon])])
+  .sort((a, b) => a[2] - b[2] || a[1] - b[1]).map((x) => x[0]) : lista);
 export const estaGuardada = (lista, p) => lista.some((x) => x.id === p.id);
 // Guarda o quita; con el tope lleno no guarda (la lista vuelve igual)
 export function alternarParada(lista, p, max = MAX_PARADAS) {
@@ -43,12 +46,13 @@ export const htmlTusParadas = (lista, salidas = {}, cercanas = []) => (!lista.le
       <ul class="llegadas" id="tus-salidas-${i}">${salidas[p.id] || `<li class="sin-pasos">${t('Cargando…')}</li>`}</ul></div>`;
   }).join(''));
 
-export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs, almacen = localStorage }) {
+export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs, almacen = localStorage, alSalidas }) {
   const $ = (s) => document.querySelector(s);
   let guardadas = [];
   try { guardadas = paradasValidas(JSON.parse(almacen.getItem(CLAVE_PARADAS))); } catch { /* sin guardadas */ }
   const html = {};            // lo último que llegó de cada parada: al repintar no vuelve a «Cargando…»
   let ronda = 0;
+  let orden = [];             // las guardadas como están pintadas (por distancia si hay ubicación): el índice es el de sus ids en pantalla
 
   const esGuardada = (p) => estaGuardada(guardadas, p);
   function alternar(p) {
@@ -67,10 +71,11 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
 
   async function cargarSalidas() {
     const mia = ++ronda;
-    guardadas.forEach(async (p, i) => {
+    orden.forEach(async (p, i) => {
       try {
         const d = await paradas.salidasDe(p);
         html[p.id] = htmlSalidasTus(d, etiquetaSalida, p.id);
+        alSalidas?.(p.id, d);
       } catch { html[p.id] ||= `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
       const ul = $(`#tus-salidas-${i}`);
       if (mia === ronda && ul && ul.closest('.tus-parada')?.dataset.id === p.id) ul.innerHTML = html[p.id];
@@ -81,8 +86,9 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
     const caja = $('#cerca-tus');
     if (!caja) return;
     caja.hidden = !guardadas.length;
-    caja.innerHTML = htmlTusParadas(guardadas, html, estado.cerca?.paradas || []);
-    caja.querySelectorAll('.tus-cab').forEach((b) => b.addEventListener('click', () => paradas.abrirParadaDe(guardadas[b.dataset.i])));
+    orden = ordenarPorDistancia(guardadas, estado.yo);
+    caja.innerHTML = htmlTusParadas(orden, html, estado.cerca?.paradas || []);
+    caja.querySelectorAll('.tus-cab').forEach((b) => b.addEventListener('click', () => paradas.abrirParadaDe(orden[b.dataset.i])));
     caja.querySelectorAll('.estrella-parada').forEach((b) => b.addEventListener('click', () => alternar(guardadas.find((p) => p.id === b.dataset.id))));
     if (guardadas.length) cargarSalidas();
   }
