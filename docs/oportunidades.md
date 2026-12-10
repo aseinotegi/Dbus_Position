@@ -100,6 +100,7 @@ que todos tienen y mantener lo que nadie más tiene (previsión propia de Dbus, 
 | 14 | Detección de incidencias (bus parado, desvío, tramo colapsado) | Medio | Medio |
 | 15 | Lurraldebus: tiempo real a través de la Diputación; mientras, fiabilidad histórica de su horario | Alto | Alto |
 | 16 | Evaluar el tiempo real de Renfe y Euskotren (aportamos poco, pero hay que confirmarlo) | Bajo | Medio |
+| 17 | Enlace a la recarga de la tarjeta Mugi (vale para Dbus, Lurraldebus, Euskotren y Renfe de cercanías), desde Información y las fichas de pago; confirmar antes la dirección oficial de recarga y para qué operadores sirve (idea del director, 10/12/2026) | Medio | Bajo |
 
 ## Congelado (planificador)
 
