@@ -11,7 +11,7 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
-MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
@@ -523,7 +523,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -1262,3 +1262,71 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertTrue((FRONTAL / 'operadores.js').exists(), 'operadores.js existe (R1: módulo propio)')
         js = (FRONTAL / 'operadores.js').read_text(encoding='utf-8')
         self.assertIn("estado.favoritas ||= leerLS(CLAVE_FAV, [], localStorage);", js)
+
+
+# B2 (#137): búhos. Lo que se ofrece y lo que se dice son funciones puras de buhos.js.
+HARNES_BUHOS = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const b = await import(process.argv[2] + '/buhos.js');
+const bus = (linea, extra) => ({ operador: 'dbus', grupo: 'dbus', linea, ...extra });
+const lista = [bus('5', { servicio_hoy: true, dias: ['2026-12-11'] }),
+  bus('B1', { servicio_hoy: false, dias: ['2026-12-12', '2026-12-13'] }), bus('B5', { servicio_hoy: false, dias: [] }),
+  bus('B2', { servicio_hoy: true, dias: ['2026-12-12'] }), bus('B7'), { operador: 'euskotren', grupo: 'euskotren', linea: 'B1' }];
+const r = b.repartirBuhos(lista);
+console.log(JSON.stringify({
+  repartir: [r.normales.map((l) => l.operador + l.linea), r.buhos.map((l) => l.linea)],
+  es: [b.esBuho(bus('B1')), b.esBuho(bus('B12')), b.esBuho(bus('E5')), b.esBuho(bus('5')), b.esBuho({ operador: 'euskotren', linea: 'B1' })],
+  proximo: [b.proximoServicio(lista[1], '2026-12-11'), b.proximoServicio(lista[1], '2026-12-12'), b.proximoServicio(lista[3], '2026-12-12'), b.proximoServicio(lista[4], '2026-12-11'),
+    b.proximoServicio(lista[2], '2026-12-11')],
+  texto: [b.textoProximo(lista[1], '2026-12-11'), b.textoProximo(lista[3], '2026-12-12')],
+  fecha: b.fechaLocal(new Date(2026, 0, 5, 23, 59)),
+}));
+"""
+
+
+class TestBuhosJs(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestBuhosJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar buhos.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'buhos.mjs'
+                guion.write_text(HARNES_BUHOS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestBuhosJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestBuhosJs._salida
+
+    def test_los_buhos_sin_ningun_dia_con_viajes_no_se_ofrecen(self):
+        normales, buhos = self.s['repartir']
+        self.assertEqual(normales, ['dbus5', 'euskotrenB1'], 'la B1 de Euskotren no es un búho')
+        self.assertEqual(buhos, ['B1', 'B2', 'B7'], 'B5 (sin viajes en la ventana) fuera; B7 sin datos de días: no se oculta lo que no se sabe')
+
+    def test_que_es_un_buho(self):
+        self.assertEqual(self.s['es'], [True, True, False, False, False])
+
+    def test_proximo_dia_solo_si_hoy_no_circula(self):
+        viernes, sabado, circula_hoy, sin_datos, sin_dias = self.s['proximo']
+        self.assertEqual(viernes, '2026-12-12', 'el viernes, el próximo es el sábado')
+        self.assertEqual(sabado, '2026-12-13', 'el sábado, ya circulando, el siguiente día de la lista')
+        self.assertIsNone(circula_hoy)
+        self.assertIsNone(sin_datos)
+        self.assertIsNone(sin_dias)
+        self.assertEqual(self.s['texto'], ['Próximo servicio: sáb 12', ''])
+
+    def test_fecha_local_no_pasa_por_utc(self):
+        self.assertEqual(self.s['fecha'], '2026-01-05')
+
+    def test_lista_de_lineas_pide_los_dias_y_la_ficha_y_la_tarjeta_lo_dicen(self):
+        lineas = (FRONTAL / 'lineas.js').read_text(encoding='utf-8')
+        self.assertIn('&dias=${DIAS_VENTANA}', lineas)
+        self.assertIn("t('Búhos')", lineas)
+        self.assertIn('htmlNotaBuho(d)', lineas)
+        self.assertIn('esBuho(l)', (FRONTAL / 'favoritas.js').read_text(encoding='utf-8'))
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ("'Búhos'", "'Solo madrugadas de fin de semana y festivos'", "'Próximo servicio: {d}'"):
+            self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')

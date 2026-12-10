@@ -41,6 +41,9 @@ SALIDAS = {
     # Líneas: una de Dbus y una de Euskotren; la ficha, el horario de hoy a 6 días y lo que falta en tu parada más cercana
     '/api/plan/lineas': {'lineas': [
         {'operador': 'dbus', 'linea': 'E5', 'nombre': 'Prueba', 'grupo': 'dbus', 'color': None, 'destinos': ['Amara', 'Boulevard']},
+        {'operador': 'dbus', 'linea': 'B1', 'nombre': '', 'grupo': 'dbus', 'color': None, 'destinos': ['Altza', 'Antiguo'], 'servicio_hoy': False,
+         'dias': ['2099-01-03', '2099-01-04']},      # búho: solo fines de semana
+        {'operador': 'dbus', 'linea': 'B5', 'nombre': '', 'grupo': 'dbus', 'color': None, 'destinos': ['Sin viajes'], 'servicio_hoy': False, 'dias': []},
         {'operador': 'euskotren', 'linea': 'E1', 'nombre': 'Hendaia', 'grupo': 'euskotren', 'color': '#1747a6', 'destinos': ['Hendaia', 'Bilbo']}]},
     '/api/plan/linea': {'operador': 'dbus', 'operador_nombre': 'Dbus', 'linea': 'E5', 'nombre': 'Prueba', 'grupo': 'dbus', 'color': None, 'modo': 'bus',
                         'sentidos': [{'destino': 'Amara', 'trazado': [[ORIGEN[0], ORIGEN[1]], [ORIGEN[0] + 0.004, ORIGEN[1]]],
@@ -176,6 +179,11 @@ def comprobar_lineas(pag, con_ubicacion):
         pag.wait_for_selector('.vl-linea[data-linea="E5"]', timeout=5000)
         if pag.locator('.vl-linea[data-linea]').count() < 2:
             fallos.append('Líneas: faltan líneas en la lista (una de Dbus y una de Euskotren)')
+        # Búhos: sección propia con la B1 y su próximo día; la B5 (sin viajes) no se ofrece
+        if pag.locator('.vl-linea[data-linea="B1"]').count() < 1 or pag.locator('.vl-linea[data-linea="B5"]').count() != 0:
+            fallos.append('Líneas: el búho B1 debe ofrecerse y el B5 (sin viajes) no')
+        elif not re.search(r'(sáb|lr\.|Sat) 3', pag.inner_text('.vl-linea[data-linea="B1"]')):
+            fallos.append('Líneas: la fila del búho no dice cuándo circula de nuevo')
         pag.click('.vl-linea[data-linea="E5"]')
         pag.wait_for_selector('#vl-fav', timeout=5000)
         if con_ubicacion:
