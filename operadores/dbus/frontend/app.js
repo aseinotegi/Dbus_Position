@@ -100,7 +100,8 @@ function cambiarSeleccion(nueva) {
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
 const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => operadores.verGrupo(g), lineaFoco: () => lineaFoco(), lineasActivas: () => lineasActivas(),
   avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, enfocarBus: (id) => enfocarBus(id),
-  tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) } });   // «Tus paradas» se crea justo debajo, ya con las paradas
+  tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) },
+  alAbrir: () => seguir.cerrar({ hoja: false, vista: false }) });   // «Tus paradas» se crea justo debajo, ya con las paradas
 const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d) });
 const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);

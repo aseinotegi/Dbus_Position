@@ -301,6 +301,12 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   box-shadow: 0 1px 4px rgba(0,0,0,.45);
 }
 .bus2.sin-rumbo.antiguo .cuadro { border-style: dashed; }
+/* El icono mide 46×46 y su caja transparente se tragaba el toque de la parada de debajo: solo lo que se ve del bus
+   (la imagen, el cuadro sin rumbo), su número y un círculo de 26 px a su alrededor reciben toques (la imagen sola mide
+   26×6 px: difícil de acertar con el dedo); Leaflet sigue encontrando el marcador por el padre */
+.leaflet-marker-icon.bus-animado { pointer-events: none; }
+.bus2 img.vehiculo, .bus2 .cuadro, .bus2 .num { pointer-events: auto; }
+.bus2::before { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; pointer-events: auto; }
 .bus2.resaltado img.vehiculo, .bus2.resaltado .cuadro { filter: drop-shadow(0 0 6px #ffe600) drop-shadow(0 0 2px #000); }
 
 .leaflet-tooltip.hace {
