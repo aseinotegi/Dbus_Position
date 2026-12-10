@@ -4,6 +4,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.70.0 · Seguir este bus (#150, S3)
+
+**Hecho**: PR #154 (frontend), petición del director con el plan del estratega: filas de salida tocables (≥ 48 px,
+«›») en Cerca y Tus paradas; la hoja se recoge y el mapa deja solo el vehículo de ese viaje con su recorrido; píldora
+con ✕ sobre el borde real de la hoja, `aria-live`, cierre con ✕, Atrás, subir la hoja, cambiar de pestaña u otra fila;
+sin posición (o sin vehículo en el mapa), `/tramo` sin lat/lon, recorrido discontinuo y «según horario»; «Ya ha
+pasado · seguir el siguiente», cierre a los 20 s; la píldora abre la ficha con `operador_id` (#156). Estratega:
+capturas revisadas, pidió la hora coherente en repetición, la píldora en directo y retoques. Revisor: BLOQUEADO dos
+veces (foco del teclado al abrir y cerrar; una comprobación previa que pedía la ficha dos veces y desactivaba la
+píldora con un 503) y APROBADO: 1 petición por toque, 20 aperturas sin peticiones ni temporizadores colgados. Pruebas
+526 → 542. Pendiente: S4 (la misma fila en la ficha de parada); atenuar el resto del mapa durante el seguimiento;
+traducir el aviso de simulación; una fila sin viaje en una estación con varios andenes abre un solo andén; el humo
+tarda ~23 s más por la espera de «ya ha pasado»; euskera nuevo (B6).
+
 ## 10/12/2026 (jueves) · v0.69.2 · Seguir este bus, S2: el seguimiento en su propia pieza (#150)
 
 **Hecho**: PR #153 (frontend): `seguimiento.js` con `pintarSeguimiento({viaje, parada, grupo, linea, destino,
