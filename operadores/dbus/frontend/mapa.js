@@ -65,6 +65,8 @@ export function crearMapa(L, params, { abrirVista }) {
   mapa.attributionControl.addAttribution(t('Datos: operadores vía Moveuskadi y Open Data Euskadi'));
   mapa.attributionControl.addAttribution(`<a href="#" data-info>${t('Información')}</a>`);
   if (matchMedia('(max-width: 899px)').matches) creditosCompactos(L, mapa, abrirVista);
+  // La «i» de la fila «Acerca de los datos» (Cerca): lleva a Información, donde están los créditos completos
+  document.getElementById('acerca-i')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); abrirVista('info'); });
   for (const [nombre, z] of Object.entries(PANES)) mapa.createPane(nombre).style.zIndex = z;
   // Durante el zoom no se animan los buses (si no, se deslizarían desde su posición anterior en pantalla)
   const caja = document.getElementById('mapa');

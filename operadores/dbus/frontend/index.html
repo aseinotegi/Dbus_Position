@@ -206,14 +206,14 @@
           <div id="cerca-lista"></div>
         </div>
         <ul class="lista" id="lista"></ul>
-        <details class="acerca"><summary>Acerca de los datos</summary>
+        <details class="acerca"><summary><span>Acerca de los datos</span><button type="button" class="acerca-i" id="acerca-i" aria-label="Créditos del mapa">i</button></summary>
         <label class="interruptor"><input type="checkbox" id="ver-estimacion" checked>
           <span>Mover el bus según su posición estimada <small>(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)</small></span></label>
         <div class="fuentes" id="fuentes"></div>
         <details class="diag"><summary>Diagnóstico de datos</summary><div id="diag"></div></details>
         <p class="atribucion">
           Datos: <a href="https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/" target="_blank" rel="noopener">Dbus / Open Data Euskadi, vía Moveuskadi</a> ·
-          Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+          <span>Mapa ©</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
           <span>No es una app oficial de los operadores. Los autobuses de Dbus se dibujan donde estarán según su último GPS.</span>
         </p>
         </details>

@@ -1020,7 +1020,14 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
   .leaflet-control-attribution.compacta.abierta { width: auto; height: auto; max-width: calc(100vw - 20px); padding: 6px 10px;
     border-radius: 10px; font-size: 10px; line-height: 1.35; color: var(--tinta); }
   .leaflet-control-attribution.compacta.abierta::before { display: none; }
+  /* La «i» flotante solo en Mapa y sin ficha abierta: en Cerca y Líneas pasa a la fila «Acerca de los datos» (#147) */
+  body:not([data-vista="mapa"]) .leaflet-control-attribution.compacta,
+  body:has(.hoja-parada:not([hidden])) .leaflet-control-attribution.compacta { display: none; }
+  .acerca-i { margin-left: auto; flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+    font: 700 italic 16px/1 Georgia, serif; color: var(--suave); }
+  .acerca-i:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 }
+@media (min-width: 900px) { .acerca-i { display: none; } }
 
 /* Información: texto en los tres idiomas (se ve el elegido) */
 html:not([data-idioma="es"]) .vista-info [lang="es"], html:not([data-idioma="eu"]) .vista-info [lang="eu"],
