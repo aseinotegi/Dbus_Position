@@ -67,7 +67,7 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       const objetivo = v.via ? (estado.verEstimacion ? v.via.m : v.via.m_gps) : null;
       let m = estado.marcadores.get(v.id);
       if (!m) {
-        const marker = L.marker([v.lat, v.lon], { icon: icono(v, ant, v.estimado?.rumbo ?? v.rumbo), title: v.destino ? t('Línea {l} hacia {d}', { l: v.linea, d: v.destino }) : t('Línea {l}', { l: v.linea }) });
+        const marker = L.marker([v.lat, v.lon], { zIndexOffset: 5000, icon: icono(v, ant, v.estimado?.rumbo ?? v.rumbo), title: v.destino ? t('Línea {l} hacia {d}', { l: v.linea, d: v.destino }) : t('Línea {l}', { l: v.linea }) });
         marker.bindTooltip('', { permanent: true, direction: 'bottom', className: 'hace' });
         marker.bindPopup('', { autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] });   // libre de la cabecera
         const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });

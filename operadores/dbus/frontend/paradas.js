@@ -28,14 +28,14 @@ const ZOOM_PARADAS_BUS = 15, ZOOM_ESTACIONES = 11;
 export const ESPERA_TRAS_ABRIR_MS = 600;
 // Cada marca tiene una caja tocable de 44×44 px (el disco visible es de 28 o 22): las cajas vecinas se solapan, y el
 // navegador daría el toque a la que esté encima aunque el dedo caiga más cerca de otra. Gana la marca cuyo centro esté
-// más cerca del dedo y a 22 px o menos; más lejos, el toque es del mapa. Empate: el id menor, y luego el orden recibido.
+// más cerca del dedo y a 22 px o menos; más lejos, el toque es del mapa. Empate: el id menor (en orden numérico: dbus:9 antes que dbus:10), y luego el orden recibido.
 export const RADIO_TOQUE_PX = 22;
 export function paradaDelToque(punto, candidatos, radio = RADIO_TOQUE_PX) {
   let mejor = null, dMejor = Infinity;
   for (const c of candidatos) {
     const d = Math.hypot(c.x - punto.x, c.y - punto.y);
     if (d > radio) continue;
-    if (d < dMejor || (d === dMejor && String(c.id ?? '') < String(mejor.id ?? ''))) { mejor = c; dMejor = d; }
+    if (d < dMejor || (d === dMejor && String(c.id ?? '').localeCompare(String(mejor.id ?? ''), 'en', { numeric: true }) < 0)) { mejor = c; dMejor = d; }
   }
   return mejor;
 }
@@ -118,7 +118,16 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!dedo) return abrirParadaDe(p);
     const gana = paradaDelToque(dedo, candidatosToque());
     if (gana) abrirParadaDe(gana.parada);
-    else if (tocarMapaCierra(reloj(), abiertaEn)) cerrarTarjeta();       // la caja de 44 px es más grande que la marca: fuera de los 22 px, es el mapa
+    else tocarMapaDeVerdad(o);       // la caja de 44 px es más grande que la marca: fuera de los 22 px, es el mapa
+  }
+  // Un toque lejano dentro de la caja llega a lo que haya debajo (clúster, estación de bici, mapa): se repite el click
+  // sin las marcas de parada por encima. Si debajo está el mapa, sus manejadores cierran el menú, recogen la hoja y la ficha.
+  function tocarMapaDeVerdad(o) {
+    const iconos = [...document.querySelectorAll('.icono-parada.leaflet-marker-icon')];
+    iconos.forEach((i) => { i.style.pointerEvents = 'none'; });
+    const debajo = document.elementFromPoint(o.clientX, o.clientY);
+    iconos.forEach((i) => { i.style.pointerEvents = ''; });
+    debajo?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: o.clientX, clientY: o.clientY }));
   }
 
   // Cada parada en el clúster de su operador (se rehace solo al cambiar las líneas de Dbus elegidas)
