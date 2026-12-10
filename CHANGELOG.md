@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.67.8] · 10/12/2026 · El planificador no se cae con los vehículos estimados
+- Cuando la hora coincidía justo con la llegada de un tren a su última estación, el cálculo de dónde va cada vehículo
+  fallaba y se perdía ese refresco entero de horas previstas (6 veces el 9/12). Ahora ese vehículo sale en su última
+  estación y el resto sigue. Un viaje con datos incoherentes se salta y se cuenta en `/salud`.
+
+## [0.67.7] · 10/12/2026 · El análisis diario vuelve a funcionar
+- Desde el 8/12 el análisis nocturno que mide nuestras previsiones no terminaba: se quedaba sin memoria (2 GB) al
+  evaluar la posición de los buses con 14 días de datos, y el panel de calidad y el resumen se quedaron parados. Sube
+  a 4 GB.
+- El vigilante avisa si pasan más de 26 h sin una medición nueva, para no volver a enterarnos días después.
+
 ## [0.67.6] · 9/12/2026 · La app abre completa aunque fallen los recorridos
 - Si al abrir la app fallaba la carga de los recorridos de las líneas (sin cobertura, servidor ocupado), se quedaba a
   medias: sin paradas de los demás operadores, sin trenes, sin abrir el enlace de una parada y sin la bienvenida.

@@ -4,6 +4,30 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 10/12/2026 (jueves) · v0.67.8 · Borde en los vehículos estimados (#103)
+
+**Hecho**: PR #107 (backend). La causa de los 6 `IndexError` del planificador era un borde (`ahora` igual a la última
+llegada de un viaje, también sano), no datos rotos; se corrige y el salto de viajes incoherentes queda como defensa.
+Comparado segundo a segundo con main en cinco formas de viaje: sin diferencias salvo el borde. **Proceso**: el maestro
+pidió dos veces que la prueba demostrara el fallo real antes de pasar a revisión.
+
+## 10/12/2026 (jueves) · v0.67.7 · Análisis diario sin memoria (#106)
+
+**Despliegue de la v0.67.6 (9/12, 21:20, desde el PC del director, #104)**: revisión `80ff26c`, etiqueta `v0.67.6`;
+recreados `dbus-mapa`, `dbus-simulacion` y `dbus-analisis`; copia verificada `transporte-20261209-0330.dump` (17 h 50
+min, 2.405.326 filas); reversión `transporte-reversion:v0.67.3` y `v0.67.3-analisis`; los tres sanos en 27 s, `/salud`
+con los contadores nuevos a cero, 84 vehículos, `app.js` e `i18n.js` idénticos al repositorio. Incidencias: error del
+planificador (#103) e imágenes de reversión antiguas acumuladas (~187 MB cada una).
+
+**Hecho**: el director vio que no había informe de estos días. Por SSH de solo lectura (clave con orden fija, puesta
+por el director): el kernel mató `dbus-analisis` por memoria el 9/12 a las 04:51 y el 10/12 a las 04:53 (≈2,08 GB de
+2 GiB), durante la evaluación de la posición; la de llegadas sí terminaba. Sin fila en `metricas_diarias.jsonl` desde el
+8/12. PR #108 (operacion): límite a 4 GiB y alerta del vigilante si no hay fila válida de menos de 26 h (4 pruebas que
+fallan con main). **Pendiente**: desplegar y pasada manual (director, desde el PC); que la evaluación de posición vaya
+día a día (evaluador, tras #91); la suma de límites de memoria ya supera la RAM (techos, no reservas).
+
+**Decisión (director)**: clave SSH del usuario `equipo` en `as`, limitada a una lista fija de lecturas de diagnóstico.
+
 ## 9/12/2026 (miércoles) · Control de los límites de uso
 
 **Decisión (director)**: un agente que controle los límites de uso de 5 h y semanal; cuando quede poco, que pare a
