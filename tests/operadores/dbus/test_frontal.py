@@ -68,7 +68,7 @@ class TestPagina(unittest.TestCase):
 
     def test_no_se_puede_quitar_el_ultimo_transporte(self):
         # Ronda 6 del tester: quitar el único transporte dejaba el mapa vacío con «Ninguno»
-        self.assertTrue((FRONTAL / 'operadores').exists(), 'operadores existe (R1: módulo propio)')
+        self.assertTrue((FRONTAL / 'operadores.js').exists(), 'operadores.js existe (R1: módulo propio)')
         js = (FRONTAL / 'operadores.js').read_text(encoding='utf-8')
         self.assertIn("actuales.size === 1) return avisoBreve(", js)
         self.assertIn('if (!Array.isArray(v) || !v.length) return null;', js, 'una lista vacía guardada vale por todos')
@@ -123,7 +123,7 @@ class TestPagina(unittest.TestCase):
 
     def test_dbizi_en_el_ordenador_ofrece_las_dos_tiendas(self):
         # El usuario (7/12/2026): «no me lleva a PBSC». Sin móvil reconocido el enlace iba a dbizi.eus
-        self.assertTrue((FRONTAL / 'bici').exists(), 'bici existe (R1: módulo propio)')
+        self.assertTrue((FRONTAL / 'bici.js').exists(), 'bici.js existe (R1: módulo propio)')
         js = (FRONTAL / 'bici.js').read_text(encoding='utf-8')
         self.assertNotIn("'https://www.dbizi.eus/es/bienvenido'", js)
         self.assertIn("plataforma === 'MacIntel' && toques > 1", js, 'el iPad, como iOS')
@@ -133,7 +133,7 @@ class TestPagina(unittest.TestCase):
     def test_estacion_de_bici_eléctricas_mecánicas_y_anclajes_de_un_vistazo(self):
         # Usuario (7/12/2026): ver de un vistazo cuántas eléctricas (verde), cuántas mecánicas (azul) y si hay sitio
         # para dejar la bici (anclajes libres); la barra reparte la estación entera
-        self.assertTrue((FRONTAL / 'bici').exists(), 'bici existe (R1: módulo propio)')
+        self.assertTrue((FRONTAL / 'bici.js').exists(), 'bici.js existe (R1: módulo propio)')
         js = (FRONTAL / 'bici.js').read_text(encoding='utf-8')
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         for seg in ('<span class="seg e', '<span class="seg m', '<span class="seg h'):
@@ -254,7 +254,7 @@ class TestPagina(unittest.TestCase):
 
     def test_el_menu_de_transportes_se_cierra_tocando_fuera(self):
         # Usuario (7/12/2026): en el móvil había que volver a pulsar el selector para cerrar «Qué ver en el mapa»
-        self.assertTrue((FRONTAL / 'operadores').exists(), 'operadores existe (R1: módulo propio)')
+        self.assertTrue((FRONTAL / 'operadores.js').exists(), 'operadores.js existe (R1: módulo propio)')
         js = (FRONTAL / 'operadores.js').read_text(encoding='utf-8')
         self.assertIn("if ($('#menu-operadores').hidden || e.target.closest('#menu-operadores, #btn-operadores')) return;", js)
         self.assertIn('}, true);', js.split("e.target.closest('#menu-operadores, #btn-operadores')")[1][:200])
@@ -262,7 +262,7 @@ class TestPagina(unittest.TestCase):
     def test_movil_mapa_limpio_y_numeros_de_cerca_solo_en_cerca(self):
         # Usuario (7/12/2026): los números de Cerca se quedaban en Mapa; créditos que ocupaban una franja; + y −
         # sobran en el móvil (se hace zoom con los dedos)
-        self.assertTrue((FRONTAL / 'hoja').exists(), 'hoja existe (R1: módulo propio)')
+        self.assertTrue((FRONTAL / 'hoja.js').exists(), 'hoja.js existe (R1: módulo propio)')
         js = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn("if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();", js)
@@ -1259,6 +1259,6 @@ class TestBiciOperadoresJs(unittest.TestCase):
 
     def test_el_selector_de_lineas_parte_de_las_favoritas_guardadas(self):
         # El humo reforzado (R1) lo destapó: estado.favoritas empezaba en null y el selector fallaba al pintar cualquier línea
-        self.assertTrue((FRONTAL / 'operadores').exists(), 'operadores existe (R1: módulo propio)')
+        self.assertTrue((FRONTAL / 'operadores.js').exists(), 'operadores.js existe (R1: módulo propio)')
         js = (FRONTAL / 'operadores.js').read_text(encoding='utf-8')
         self.assertIn("estado.favoritas ||= leerLS(CLAVE_FAV, [], localStorage);", js)
