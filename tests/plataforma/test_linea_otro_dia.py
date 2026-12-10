@@ -107,6 +107,12 @@ class TestFichaOtroDia(unittest.TestCase):
         self.assertIs(d.get('servicio_hoy'), True)
 
 
+    def test_hoy_es_el_dia_de_madrid_del_instante_fijado(self):
+        """A las 23:30 UTC en Madrid ya es mañana: la prueba y la API deben coincidir en el día."""
+        self.assertEqual(self.hoy, self.INSTANTE.astimezone(reloj_fijo.MADRID).date())
+        d = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'}).json()
+        self.assertEqual(d.get('fecha'), self.hoy.isoformat())
+
     def test_sin_resumenes_aun_da_503_y_no_404(self):
         for n in range(1, 7):
             self.s.ruta_resumen(self.hoy + timedelta(days=n)).unlink()

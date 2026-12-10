@@ -74,6 +74,12 @@ class TestFichaSinServicio(unittest.TestCase):
                 self.s.asegurar_horario(dia)
             self.assertFalse(self.s.ruta(dia).exists(), 'esa red es de asegurar_red (un solo escritor)')
 
+    def test_hoy_es_el_dia_de_madrid_del_instante_fijado(self):
+        """A las 23:30 UTC en Madrid ya es mañana: la prueba y la API deben coincidir en el día."""
+        self.assertEqual(self.hoy, self.INSTANTE.astimezone(reloj_fijo.MADRID).date())
+        d = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'}).json()
+        self.assertEqual(d.get('fecha'), self.hoy.isoformat())
+
     def test_fallo_interno_es_500_no_503(self):
         with mock.patch('plataforma.planificador.lineas.detalle', side_effect=KeyError('x')):
             r = self.cliente.get('/api/v1/linea', params={'operador': 'dbus', 'linea': '8'})
