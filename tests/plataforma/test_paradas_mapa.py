@@ -101,9 +101,9 @@ class TestAPI(unittest.TestCase):
         paso = d['lineas'][0]['pasos'][0]
         self.assertEqual((paso['minutos'], paso['hora'], paso['programada'], paso['retraso_s'], paso['tiempo_real']),
                          (5, '08:05', '08:02', 180, True))
-        self.assertEqual((paso['viaje'], paso['posicion']), ('x', True))   # viaje para seguirlo; posición en directo
+        self.assertEqual((paso.get('viaje'), paso.get('posicion')), ('x', True))   # viaje para seguirlo; posición en directo
         sin = [p for g in d['lineas'] for p in g['pasos'] if not p['tiempo_real']]
-        self.assertTrue(sin and all(p['viaje'] and p['posicion'] is False for p in sin))   # solo horario
+        self.assertTrue(sin and all(p.get('viaje') and p.get('posicion') is False for p in sin))   # solo horario
         self.assertIsNone(d['lineas'][0]['color'])                         # Dbus declara blanco: no sirve para pintar
 
     def test_parada_desconocida_o_id_invalido(self):

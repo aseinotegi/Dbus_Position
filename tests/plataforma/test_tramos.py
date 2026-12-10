@@ -100,7 +100,7 @@ class TestProgramado(unittest.TestCase):
         self.assertIsNone(tr.programado(self.red, self.indice, 'v1', 'x:Z', 8 * H))
 
     def test_con_posicion_no_es_programado(self):
-        self.assertFalse(tr.tramo(self.red, self.indice, 'v1', 'x:C', LAT, -1.98, 8 * H + 30)['programado'])
+        self.assertIs(tr.tramo(self.red, self.indice, 'v1', 'x:C', LAT, -1.98, 8 * H + 30).get('programado', 'falta'), False)
 
 
 class TestEncadenado(unittest.TestCase):
@@ -153,7 +153,7 @@ class TestAPI(unittest.TestCase):
                                             'aproximado': True, 'programado': True}
         p = {'viaje': 'v1', 'parada': 'x:C'}
         r = self.cliente.get('/api/v1/tramo', params=p)
-        self.assertEqual((r.status_code, r.json()['programado']), (200, True))
+        self.assertEqual((r.status_code, r.json().get('programado')), (200, True))
         self.assertIsNone(self.servicio.tramo.call_args.args[2] if len(self.servicio.tramo.call_args.args) > 2 else None)
         self.servicio.tramo.return_value = None
         self.assertEqual(self.cliente.get('/api/v1/tramo', params=p).status_code, 404)      # ya pasó
