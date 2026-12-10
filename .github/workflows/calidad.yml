@@ -1,6 +1,8 @@
 name: Calidad
 on:
+  # push solo en main: los PR se prueban con pull_request y las ramas */prueba-* con falla-antes.yml
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
