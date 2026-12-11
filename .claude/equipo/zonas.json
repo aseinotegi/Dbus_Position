@@ -95,7 +95,8 @@
       "tests/plataforma/test_limites.py",
       "docs/despliegue-raspberry.md",
       "docs/calidad/operacion.md",
-      "LICENSE"
+      "LICENSE",
+      "tests/plataforma/test_despliegue_nocturno.py"
     ],
     "revisor": [
       "docs/calidad/README.md",

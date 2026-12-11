@@ -14,6 +14,27 @@ px). **Cambio de proceso**: el revisor hace en cada PR de frontend su propio pas
 cada pantalla tocada, abre y mira cada captura, y sin eso no aprueba (`.claude/agents/revisor.md`). El director pide
 sustituir al revisor si vuelve a pasar.
 
+## 11/12/2026 (viernes) · v0.73.1 · Icono de Favoritos en pantalla ancha (#181)
+- **Qué**: a 900 px o más el svg de las pestañas encogía dentro de su fila flex (Favoritos 0×22, Cerca 16×22).
+  `flex: none` en los iconos de tamaño fijo; humo `comprobar_iconos_pestanas` a 360, 390, 900 y 1280 px. PR #182,
+  «falla antes» 48736504757.
+- **Revisión**: APROBADO con el primer pase visual obligatorio del revisor (360, 390, 900 y 1280 px; es, eu y en; 264
+  escenas comparadas con main: el `flex: none` preventivo solo cambia los iconos de la barra). El pase encontró **Q30**:
+  entre 900 y 1019 px la barra tapa el selector de idioma de la v0.73.0 y Favoritos queda sin margen. Lo vio porque
+  miró 900 px; la regla del PR #179 lo exige desde ahora. Q30 pasa a ser la siguiente tarea de frontend.
+- **Proceso**: la revisión lo había numerado Q29, que ya usaba el despliegue nocturno (#178); renumerado a Q30 al
+  fusionar.
+
+## 11/12/2026 (viernes) · Despliegue nocturno (#91)
+
+**Decisión (director)**: producción se despliega de madrugada, como mucho una vez al día, con un usuario nuevo
+`despliegue`; el equipo sigue trabajando de día y lo fusionado entra esa noche. Una versión que no queda sana se retira
+sola. **Decisión del equipo (IA)**: un guion fijo, sin IA ni consumo de uso, a las **04:00** (detrás de la copia
+verificada de las 03:30, que tarda ~41 s). `despliegue` solo puede ejecutar con sudo, como `as`, `nocturno`,
+`revertir` y `estado`; `equipo`, `revertir` y `estado`; `direccion`, `estado`. Copia del guion en
+`/usr/local/sbin` (de root): cambiarlo exige PR y reinstalar. De día no se despliega; operacion revierte si hace
+falta y por la mañana revisa y etiqueta. Pruebas 634 → 667.
+
 ## 11/12/2026 (viernes) · v0.73.0 · Selector de idioma compacto (#162, L1)
 
 **Hecho**: PR #175 (frontend), petición del director con el plan del estratega: botón «ES ▾» de 44 px con menú
