@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.74.0] · 11/12/2026 · Cerca sin ubicación: elige un lugar
+- Si no das permiso de ubicación, el móvil no la encuentra o estás fuera de Gipuzkoa, Cerca ya no se queda vacía: te
+  dice por qué y te ofrece **«Usar el centro del mapa»**, «Volver a buscar mi ubicación» (si fue un fallo pasajero) y
+  «Ver tus favoritos».
+- Con el centro del mapa ves las paradas, estaciones y bicis cercanas a ese punto, marcado en el mapa. La lista dice
+  «cerca del lugar elegido», nunca «de ti», y no calcula minutos a pie: no es tu posición.
+- El lugar se recuerda solo en tu móvil. Si luego llega tu ubicación, la lista no cambia sola: tienes «Usar mi
+  ubicación» para volver a «Cerca de ti».
+
 ## [0.73.1] · 11/12/2026 · Icono de Favoritos visible en pantalla ancha
 - En el ordenador y en pantallas anchas (900 px o más) la pestaña Favoritos salía sin icono y el de Cerca, recortado:
   ahora los cinco iconos de la barra se ven enteros en castellano, euskera e inglés.

@@ -11,7 +11,7 @@ import { crearMovimiento } from './movimiento.js';
 import { crearBuses } from './buses.js';
 import { GRUPOS, crearParadas } from './paradas.js';
 import { crearTrenes, REFRESCO_TRENES_MS } from './trenes.js';
-import { crearCerca } from './cerca.js';
+import { crearCerca, centrarAlPrimerFix } from './cerca.js';
 import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada } from './salidas.js';
 import { crearLineasMapa } from './lineasmapa.js';
 import { crearFavoritas, lineasValidas, REFRESCO_FAV_MS } from './favoritas.js';
@@ -60,7 +60,7 @@ $('#btn-menos').onclick = () => mapa.zoomOut();
 // ⌖ solo te centra en el mapa (la ubicación se pide al empezar; si no la hay, se vuelve a pedir una vez)
 $('#btn-ubicacion').onclick = () => {
   if (estado.yo) mapa.setView([estado.yo.lat, estado.yo.lon], Math.max(mapa.getZoom(), 16));
-  else if (estado.ubicacionDenegada) avisoBreve(t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.'));
+  else if (estado.ubicacion === 'denegada') avisoBreve(t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.'));
   else { avisoBreve(t('Buscando tu ubicación…')); pedirUbicacion(true); }
 };
 // Aviso que desaparece solo (sin botones: no tapa el mapa)
@@ -96,7 +96,7 @@ function cambiarSeleccion(nueva) {
   operadores.pintarChips();
   pintar();
   trazados.ajustarVista();
-  if (estado.yo) cargarCercanas();
+  if (estado.yo || estado.puntoCerca) cargarCercanas();
 }
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
@@ -183,7 +183,7 @@ const { pintar, pintarLista, actualizarEdades } = buses;
 // La pestaña Cerca vive en cerca.js (Cerca: lista, marcas numeradas y salidas por parada)
 const cerca = crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
   etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d), abrirVista, hayFavoritos: () => tus.lista().length + vl.favoritas.length > 0 });
-const { pedirUbicacion, avisoCerca, marcarYo, cargarCercanas } = cerca;
+const { pedirUbicacion, marcarYo, cargarCercanas } = cerca;
 
 
 // Favoritas y Tus líneas (favoritas.js), la pestaña Líneas con su ficha (lineas.js) y los horarios (horarios.js)
@@ -211,7 +211,7 @@ mapa.on('resize', limitarAlFondo);
 mapa.on('click', () => cerrarMenuOperadores());
 const trazados = crearTrazados({ estado, L, mapa, params, visible, rutaVisible, avisoBreve, fuera: { pintarParadas, cargarTodasLasParadas } });
 const bienvenida = crearBienvenida({ estado, L, mapa, zona: GIPUZKOA, verGrupo, ajustarVista: trazados.ajustarVista, cambiarOperadores });
-const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, avisoCerca, cargarLineas, alAbrirFavoritos: () => favoritos.alAbrir(), pintarVerFavoritos: () => cerca.pintarVerFavoritos(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
+const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, cargarLineas, alAbrirFavoritos: () => favoritos.alAbrir(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
 // «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
   alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),
@@ -226,9 +226,10 @@ function seguirUbicacion() {
     const antes = estado.yo;
     marcarYo(pos.coords.latitude, pos.coords.longitude, false);
     const aqui = L.latLng(estado.yo.lat, estado.yo.lon);
-    if (!antes) { if (GIPUZKOA.contains(aqui) && !estado.tramoEncuadrado) mapa.setView(aqui, 15); cargarFavoritas(); }
+    // con un lugar elegido en Cerca, el mapa no se mueve (la marca no debe quedar bajo la hoja)
+    if (!antes) { if (centrarAlPrimerFix({ dentro: GIPUZKOA.contains(aqui), tramoEncuadrado: estado.tramoEncuadrado, punto: estado.puntoCerca })) mapa.setView(aqui, 15); cargarFavoritas(); }
     else if (aqui.distanceTo([antes.lat, antes.lon]) > 50) cargarFavoritas();
-  }, () => { /* sin permiso: las píldoras piden la ubicación */ }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+  }, (err) => cerca.errorUbicacion(err), { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
 }
 
 

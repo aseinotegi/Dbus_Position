@@ -173,9 +173,9 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
     const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ')
       : lineasMostradas().length ? t('tus líneas') : t('todas las líneas');
     if (estado.tab === 'cerca') {
-      const nc = estado.cerca?.paradas.length || 0;
-      $('#resumen').textContent = estado.cerca ? tn(nc, '1 parada cerca de ti', '{n} paradas cerca de ti') : t('Paradas cerca de ti');
-      $('#subresumen').textContent = estado.yo ? t('Toca para ver lo que falta en cada una') : t('Activa la ubicación para verlas');
+      // cerca.js decide el título (del lugar elegido, de ti o del panel sin ubicación): «cerca de ti» solo si es tu ubicación
+      $('#resumen').textContent = estado.cercaTitulo?.resumen || t('Paradas cerca de ti');
+      $('#subresumen').textContent = estado.cercaTitulo?.sub || '';
     } else {
       const trenes = (estado.trenes || []).filter((t) => verGrupo(t.grupo) && vehiculoEnMapa(t.grupo, t.linea, t.viaje)).length;
       const partes = [n && tn(n, '1 autobús', '{n} autobuses'), trenes && tn(trenes, '1 tren', '{n} trenes')].filter(Boolean);

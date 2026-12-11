@@ -52,7 +52,7 @@ export function crearOperadores({ estado, mapa, vl, avisoBreve, fuera }) {
     fuera.pintarTrenes();
     fuera.pintarBici();
     if (document.body.dataset.vista === 'lineas' && !vl.detalle) fuera.cargarLineas();      // Líneas obedece al selector
-    if (document.body.dataset.vista === 'cerca' && estado.yo) fuera.cargarCercanas(false);   // la lista respeta los operadores
+    if (document.body.dataset.vista === 'cerca' && (estado.yo || estado.puntoCerca)) fuera.cargarCercanas(false);   // la lista respeta los operadores
   }
 
   // Operadores: en un menú que abre el botón de capas; en la cabecera, un punto de color por transporte activo

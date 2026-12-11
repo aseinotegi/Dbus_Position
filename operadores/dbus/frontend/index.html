@@ -220,9 +220,17 @@
           <div id="plan-resultados"></div>
         </div>
         <div id="panel-cerca" hidden>
-          <p class="nota" id="cerca-nota"></p>
-          <button type="button" class="boton-borde cerca-ver-fav" id="cerca-ver-fav" hidden>Ver tus favoritos</button>
+          <p class="nota" id="cerca-nota" role="status" tabindex="-1"></p>
+          <div id="cerca-panel" hidden>
+            <button type="button" class="boton-borde cerca-boton" id="cerca-centro">Usar el centro del mapa</button>
+            <button type="button" class="boton-borde cerca-boton" id="cerca-reintentar" hidden>Volver a buscar mi ubicación</button>
+            <button type="button" class="boton-borde cerca-ver-fav" id="cerca-ver-fav" hidden>Ver tus favoritos</button>
+          </div>
           <div id="cerca-lista"></div>
+          <div id="cerca-acciones" hidden>
+            <button type="button" class="boton-borde cerca-boton" id="cerca-cambiar">Cambiar de lugar</button>
+            <button type="button" class="boton-borde cerca-boton" id="cerca-usar-yo" hidden>Usar mi ubicación</button>
+          </div>
         </div>
         <ul class="lista" id="lista"></ul>
         <details class="acerca"><summary><span>Acerca de los datos</span><button type="button" class="acerca-i" id="acerca-i" aria-label="Créditos del mapa">i</button></summary>
