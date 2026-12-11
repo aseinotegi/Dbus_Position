@@ -860,6 +860,10 @@ def main(argv=None) -> int:
     ap.add_argument('--ancho', type=int, default=390, help='ancho del móvil simulado (360 y 390 en la revisión)')
     ap.add_argument('--capturas', help='carpeta donde guardar una captura por pestaña')
     a = ap.parse_args(argv)
+    if a.modo == 'todos' and a.junto_al_bus:
+        # --junto-al-bus solo vale en directo (el bus está quieto): en simulación se mueve por su recorrido y el toque a su centro fallaba
+        # (así «--junto-al-bus» sin --modo daba un fallo falso en el pase de simulación)
+        return main([x for x in (sys.argv[1:] if argv is None else argv)] + ['--modo', 'directo'])
     if a.modo == 'todos':
         resto = [x for x in (sys.argv[1:] if argv is None else argv)]
         return max([main(resto + ['--modo', m]) for m in ('directo', 'simulacion')] + [main(resto + ['--modo', 'directo', '--junto-al-bus'])])
