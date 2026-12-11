@@ -154,6 +154,10 @@ detectado. Cada uno se convirtió en una prueba de regresión:
 - **Servidor.** Raspberry Pi propia del autor, con sus límites de memoria y sus copias diarias verificadas.
 - **Publicación.** Dominio `transporte.andersein.com` y túnel de Cloudflare, dados de alta por el autor (3/12/2026).
 - **Avisos.** Avisos al móvil con ntfy y resumen diario, configurados por el autor.
+- **Despliegue nocturno** (11/12/2026). El autor decide que producción se actualice como mucho una vez al día, de
+  madrugada, con un usuario propio (`despliegue`) y no con el suyo, y que una versión que no quede sana se retire
+  sola: «No podemos dejar una versión desplegada que no funciona». La IA propone que lo haga un guion fijo, sin IA,
+  con una regla de sudo de órdenes exactas, y a las 04:00 en vez de a las 2–3 para ir detrás de la copia verificada.
 
 ### 8. Responsabilidad, datos y ética
 - **Titular** de la aplicación, del aviso legal y del contacto.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Despliegue nocturno de gipuzkoa mugituz a las 04:00, tras la copia verificada de las 03:30
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+# Si la Raspberry estaba apagada a esa hora, no se despliega de día al arrancar
+Persistent=false
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

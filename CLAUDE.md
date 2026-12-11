@@ -70,8 +70,14 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
 4. **Maestro**: con APROBADO y la CI en verde, añade a la rama su commit de CHANGELOG, versión y diario; si el
    cambio cierra o abre un Qxx, el revisor añade el suyo en `docs/calidad/README.md`. Espera la CI y fusiona
    (`gh pr merge N --merge --delete-branch`).
-5. **Operacion**: despliega la versión con copia verificada e imagen de reversión, la verifica y etiqueta
-   (`vX.Y.Z`). El maestro anota la prueba del despliegue en el diario del siguiente PR.
+5. **Despliegue nocturno** (decisión del director, 11/12/2026): cada noche a las 04:00, tras la copia verificada de
+   las 03:30, el guion `mugituz-despliegue` (usuario `despliegue`, sin IA) despliega lo último de main si la CI está
+   en verde, **como mucho una vez al día**. Si algún servicio no queda sano, vuelve solo a la revisión y a las
+   imágenes anteriores y avisa al móvil: nunca se queda en producción una versión que no funciona. Por la mañana
+   operacion revisa el resultado (`sudo -u as /usr/local/sbin/mugituz-despliegue estado`) y etiqueta `vX.Y.Z`; el
+   maestro lo anota en el diario. **De día no se despliega**; si producción falla, operacion revierte
+   (`sudo -u as /usr/local/sbin/mugituz-despliegue revertir`) y avisa. Un despliegue urgente de día, solo con el
+   director.
 
 Cambios de modelo: además, **veredicto del evaluador** con cifras y vídeo de repetición antes del paso 3.
 
@@ -129,9 +135,9 @@ director la use desde el móvil o el navegador sin el PC encendido. La copia que
 - **Diagnóstico de producción**: `ssh -i ~/.ssh/id_ed25519_produccion as@10.8.0.1` ejecuta una lista fija de lecturas
   (estado y memoria de los contenedores, registro del análisis, métricas y OOM del kernel; decisión del director,
   10/12/2026). No da consola ni permite cambiar nada.
-- **Producción**: hasta que operacion entregue los scripts de despliegue y de base de experimentos con su regla de
-  sudo limitada, desplegar y leer la base de producción **no es posible desde la Raspberry**: el maestro lo anota
-  como pendiente y avisa al director, que lo puede hacer desde el PC.
+- **Producción**: la despliega el guion nocturno (paso 5 del ciclo); `equipo` solo puede pedir con sudo `estado` y
+  `revertir`, nada más. Leer la base de producción sigue **sin ser posible desde la Raspberry** hasta tener el
+  script de la base de experimentos (#91): el maestro lo anota como pendiente y avisa al director.
 - **Experimentos**: permitidos en la Raspberry con esos topes y solo con lectura de datos (decisión del director,
   9/12/2026), nunca en la copia de producción.
 - **GitHub**: `gh` con la sesión del director. Nunca la credencial de git a mano.

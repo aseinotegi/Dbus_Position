@@ -1,11 +1,16 @@
 ---
-description: Despliega una versión ya fusionada en main con el agente operacion (copia verificada, imagen de reversión, verificación y etiqueta).
-argument-hint: "<versión, p. ej. 0.68.0>"
+description: Consulta o revierte el despliegue nocturno de las 04:00 (el guion despliega solo; de día no se despliega).
+argument-hint: "[revertir]"
 ---
 
-Versión: $ARGUMENTS
+Petición: $ARGUMENTS
 
-1. Comprueba que esa versión es la primera entrada del CHANGELOG de main y que la CI de main está en verde.
-2. Lanza el agente `operacion` con la versión, los PR incluidos desde la última etiqueta y los servicios afectados.
-3. Si es un cambio de esquema no aditivo, de exposición pública o de credenciales, para y pregunta al director.
-4. Con su resultado, anota la verificación para el diario del siguiente PR y cierra los issues desplegados.
+Desde el 11/12/2026 (decisión del director) despliega cada noche a las 04:00 el guion `mugituz-despliegue`: lo último
+de main con la CI en verde, como mucho una vez al día, con vuelta atrás automática.
+
+1. Sin argumento: `sudo -u as /usr/local/sbin/mugituz-despliegue estado` y resume para el director qué versión está
+   en producción, qué pasó la última noche y qué entra la próxima (commits de main desde `produccion`).
+2. Si el resultado de la noche no es `desplegado`, lanza a `operacion` para abrir el issue con los problemas.
+3. Con `revertir`: solo si producción está fallando. Lanza a `operacion` para que ejecute
+   `sudo -u as /usr/local/sbin/mugituz-despliegue revertir`, verifique y avise.
+4. Un despliegue urgente de día no se hace sin el director: issue `espera-director`.
