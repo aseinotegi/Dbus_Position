@@ -37,6 +37,8 @@ class Mundo(md.Sistema):
         # {puerto: segundos}: recién arrancado, no contesta (sin respuesta) hasta pasados esos segundos
         self.http_lento = dict(opciones.get('http_lento', {}))
         self.lento_solo_nuevo = opciones.get('lento_solo_nuevo', False)
+        # (servicio, segundos): la versión nueva se reinicia una vez al llevar esos segundos en marcha
+        self.reinicia_a_los = opciones.get('reinicia_a_los')
         self.reinicia = set(opciones.get('reinicia', ()))
         self.reversion_enferma = opciones.get('reversion_enferma', False)
         self.copia_ahora_ok = opciones.get('copia_ahora_ok', True)
@@ -71,6 +73,12 @@ class Mundo(md.Sistema):
         for s in self.reinicia:  # solo la versión nueva es inestable
             if self.contenedores[s]['imagen'] == 'img-nuevo':
                 self.contenedores[s]['reinicios'] += 1
+        if self.reinicia_a_los:
+            s, segundos = self.reinicia_a_los
+            c = self.contenedores[s]
+            if c['imagen'] == 'img-nuevo' and self.reloj - c['creado'] >= dt.timedelta(seconds=segundos):
+                c['reinicios'] += 1
+                self.reinicia_a_los = None
 
     def proteger(self):
         self.protegido = True  # el guion real ignora SIGTERM y SIGINT desde aquí
@@ -320,6 +328,15 @@ class DespliegueNocturno(unittest.TestCase):
         self.assertEqual(ultimo['resultado'], 'revertido')
         self.assertIn('dbus-mapa: /salud responde nada', ultimo['problemas'])
         self.assertGreaterEqual(m.reloj - AHORA, dt.timedelta(seconds=self.cfg.espera_s))
+
+    def test_reinicio_mientras_se_espera_a_que_contesten_revierte(self):
+        # La espera de HTTP puede durar minutos (la simulación entrenando); un reinicio en ella (p. ej. un OOM)
+        # tiene que contar aunque después el servicio aguante los 2 minutos de estabilidad
+        m = self.mundo(http_lento={8002: 180}, reinicia_a_los=('planificador', 60))
+        self.assertEqual(md.nocturno(m), 1)
+        ultimo = self.ultimo()
+        self.assertEqual(ultimo['resultado'], 'revertido')
+        self.assertIn('planificador: se ha reiniciado', ultimo['problemas'])
 
     def test_servicio_que_se_reinicia_tras_quedar_sano_revierte(self):
         m = self.mundo(reinicia={'planificador'})

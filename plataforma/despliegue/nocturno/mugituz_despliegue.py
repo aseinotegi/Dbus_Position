@@ -328,10 +328,11 @@ def verificar(s, esperados, preparar=True):
         if s.ahora() >= limite:
             return problemas
         s.dormir(s.cfg.intervalo_s)
+    # La cuenta de reinicios empieza aquí: la espera de HTTP puede durar minutos y un reinicio en ella también cuenta
+    antes = reinicios(s, ps, esperados)
     problemas = problemas_http(s, esperados)
     if problemas:
         return problemas
-    antes = reinicios(s, ps, esperados)
     s.dormir(s.cfg.estabilidad_s)
     problemas, ps = problemas_contenedores(s, esperados, lento, preparar)
     if problemas:

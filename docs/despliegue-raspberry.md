@@ -85,7 +85,7 @@ Cada noche, el guion:
    (los de salud lenta, como `fondo-mapa`, basta con que estén arrancando); `preparar-bd` terminado con código 0; 8001 `/salud`, 8002 `/salud`, 8003 `/` y 8004 `/api/v1/estado` con 2xx
    (se reintenta cada 15 s durante hasta otros 10 minutos: la simulación, sana para Docker, tarda en contestar a `/`
    recién arrancada; el motivo de cada fallo, rechazada o tiempo agotado, queda en `registro.log`);
-   y, 2 minutos después, sin reinicios.
+   y ningún reinicio desde que quedan sanos hasta 2 minutos después de contestar (también durante esa espera).
 6. Si algo falla, **vuelve solo** a la revisión y a las imágenes guardadas, comprueba que queda sano y avisa al
    móvil (`AVISOS_NTFY`). Si la vuelta atrás tampoco queda sana, aviso urgente y se reintenta cada noche hasta
    conseguirlo. Un SIGTERM a mitad del despliegue (apagado, `systemctl stop`) también provoca la vuelta atrás, y
