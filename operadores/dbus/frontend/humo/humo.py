@@ -899,7 +899,7 @@ JS_ICONOS = """() => [...document.querySelectorAll('.barra-pestanas .pestana-app
   const v = b.querySelector('svg'), s = b.querySelector('span'), r = v.getBoundingClientRect(), c = b.getBoundingClientRect(), t = s.getBoundingClientRect(), e = getComputedStyle(v);
   return { vista: b.dataset.vista, ancho: r.width, alto: r.height, visible: e.display !== 'none' && e.visibility !== 'hidden' && Number(e.opacity) > 0 && r.width > 0,
     dentro: r.left >= c.left - 0.5 && r.right <= c.right + 0.5,
-    cortada: s.scrollWidth > s.clientWidth + 1 || t.left < c.left - 0.5 || t.right > c.right + 0.5 || s.getClientRects().length !== 1 || s.textContent.includes('…') };
+    cortada: !(b.getAttribute('aria-current') !== 'page' && b.closest('.barra-pestanas.compacta') && innerWidth >= 900 && getComputedStyle(s).clipPath !== 'none') && (s.scrollWidth > s.clientWidth + 1 || t.left < c.left - 0.5 || t.right > c.right + 0.5 || s.getClientRects().length !== 1 || s.textContent.includes('…')) };
 })"""
 
 
@@ -924,6 +924,75 @@ def comprobar_iconos_pestanas(pag, lengua, capturas=None):
                 fallos.append(f'Iconos de pestañas ({lengua}, {ancho} px): el de «{i["vista"]}» no se ve o se sale de su botón')
             if i['cortada']:
                 fallos.append(f'Iconos de pestañas ({lengua}, {ancho} px): la etiqueta de «{i["vista"]}» está cortada')
+    pag.set_viewport_size(original)
+    pag.wait_for_timeout(150)
+    return fallos
+
+
+JS_CABECERA_ANCHA = """() => {
+  const caja = (e) => { const r = e.getBoundingClientRect(); return { izq: r.left, der: r.right, arr: r.top, aba: r.bottom, w: r.width, h: r.height }; };
+  const barra = document.querySelector('.barra-pestanas'), rb = caja(barra);
+  const controles = ['.marca', '#btn-idioma', '#btn-operadores'].map((s) => document.querySelector(s)).filter((e) => e && e.getClientRects().length);
+  const cab = controles.map((e) => {
+    const r = caja(e), x = (r.izq + r.der) / 2, y = (r.arr + r.aba) / 2, arriba = document.elementFromPoint(x, y);
+    return { nombre: e.id || e.className, solapa: r.izq < rb.der && r.der > rb.izq && r.arr < rb.aba && r.aba > rb.arr, tapado: !(arriba && (e === arriba || e.contains(arriba))), ancho: r.w };
+  });
+  const compacta = barra.classList.contains('compacta');
+  const pestanas = [...barra.querySelectorAll('.pestana-app')].map((b) => {
+    const r = b.getBoundingClientRect(), partes = [...b.children].map((c) => c.getBoundingClientRect()).filter((c) => c.width > 2);
+    const activa = b.getAttribute('aria-current') === 'page', etiqueta = b.querySelector('span').getBoundingClientRect().width > 2;
+    return { vista: b.dataset.vista, izq: Math.min(...partes.map((c) => c.left)) - r.left, der: r.right - Math.max(...partes.map((c) => c.right)), ancho: r.width, alto: r.height,
+      fuera: r.left < rb.izq - 0.5 || r.right > rb.der + 0.5, activa, etiqueta, titulo: b.getAttribute('title') || '' };
+  });
+  // ¿habría cabido la barra con todas las etiquetas? (se quita `compacta` un instante y se mide)
+  barra.classList.remove('compacta');
+  const completa = barra.scrollWidth, libre = Math.min(...controles.slice(1).map((e) => e.getBoundingClientRect().left)) - document.querySelector('.marca').getBoundingClientRect().right;
+  if (compacta) barra.classList.add('compacta');
+  return { cab, pestanas, barra: rb, ancho: innerWidth, desborda: document.documentElement.scrollWidth > innerWidth + 1, compacta, completa, libre };
+}"""
+
+
+def comprobar_cabecera_ancha(pag, lengua, capturas=None):
+    """Q30 (#184): desde 900 px, con la letra normal y al 130 % y 150 %, la barra de pestañas no tapa ningún control de la cabecera
+    (sin solape y `elementFromPoint` en el centro devuelve el propio control), no se sale de sí misma, cada pestaña deja 8 px o más
+    entre su contenido y el borde de su píldora, solo pasa a «solo iconos» si las etiquetas no caben (y entonces las demás llevan
+    `title`), y con la letra normal a 1024 px o más las etiquetas se ven."""
+    fallos = []
+    original = pag.viewport_size
+    for letra in (100, 130, 150):
+        pag.evaluate(f"document.documentElement.style.fontSize = '{letra}%'" if letra != 100 else "document.documentElement.style.fontSize = ''")
+        for ancho in (900, 960, 1024, 1100, 1280):
+            pag.set_viewport_size({'width': ancho, 'height': original['height']})
+            pag.wait_for_timeout(150)
+            for vista in ('mapa', 'favoritos'):
+                pag.evaluate(f"document.querySelector('.pestana-app[data-vista=\"{vista}\"]').click()")
+                pag.wait_for_timeout(150)
+                m = pag.evaluate(JS_CABECERA_ANCHA)
+                donde = f'{lengua}, {ancho} px, letra {letra} %, {vista}'
+                if len(m['cab']) < 3:
+                    fallos.append(f'Cabecera ({donde}): faltan controles ({len(m["cab"])} de 3 visibles)')
+                for c in m['cab']:
+                    if c['solapa'] or c['tapado']:
+                        fallos.append(f'Cabecera ({donde}): la barra de pestañas tapa «{c["nombre"]}» (solapa {c["solapa"]}, tapado {c["tapado"]})')
+                for t in m['pestanas']:
+                    if min(t['izq'], t['der']) < 8:
+                        fallos.append(f'Pestañas ({donde}): «{t["vista"]}» deja {min(t["izq"], t["der"]):.1f} px de aire (mínimo 8)')
+                    if t['fuera']:
+                        fallos.append(f'Pestañas ({donde}): «{t["vista"]}» se sale de la barra')
+                    if m['compacta'] and not t['activa'] and (t['etiqueta'] or not t['titulo']):
+                        fallos.append(f'Pestañas ({donde}): en «solo iconos» «{t["vista"]}» debe llevar title y la etiqueta oculta')
+                    if not m['compacta'] and (not t['etiqueta'] or t['titulo']):
+                        fallos.append(f'Pestañas ({donde}): con la barra completa «{t["vista"]}» debe mostrar su etiqueta y no llevar title')
+                if m['compacta'] and m['completa'] <= m['libre'] - 32:
+                    fallos.append(f'Cabecera ({donde}): la barra está en «solo iconos» aunque con etiquetas cabía ({m["completa"]} px en {m["libre"]:.0f})')
+                if letra == 100 and ancho >= 1024 and m['compacta']:
+                    fallos.append(f'Cabecera ({donde}): a 1024 px o más con letra normal deben verse las etiquetas')
+                if m['barra']['izq'] < 0 or m['barra']['der'] > ancho or m['desborda']:
+                    fallos.append(f'Cabecera ({donde}): la barra o la página se desbordan')
+                if capturas and (letra == 100 or (letra == 130 and ancho in (900, 1100))):
+                    Path(capturas).mkdir(parents=True, exist_ok=True)
+                    pag.screenshot(path=f'{capturas}/frontend-q30-{lengua}-{ancho}{"" if letra == 100 else f"-letra{letra}"}-{vista}.png', clip={'x': 0, 'y': 0, 'width': ancho, 'height': 76})
+    pag.evaluate("document.documentElement.style.fontSize = ''; document.querySelector('.pestana-app[data-vista=\"mapa\"]').click()")
     pag.set_viewport_size(original)
     pag.wait_for_timeout(150)
     return fallos
@@ -2043,6 +2112,7 @@ def main(argv=None) -> int:
             return 1 if fallos else 0
         fallos += comprobar_etiquetas_pestanas(pag, a.ancho)
         fallos += comprobar_iconos_pestanas(pag, a.lengua, a.capturas)
+        fallos += comprobar_cabecera_ancha(pag, a.lengua, a.capturas)
         fallos += comprobar_idioma_cabecera(pag, a.lengua, a.ancho, a.capturas)
         pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
         fallos += comprobar_mapa(pag)

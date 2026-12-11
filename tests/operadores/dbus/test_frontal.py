@@ -567,7 +567,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -3284,6 +3284,85 @@ class TestFavoritosRevision(unittest.TestCase):
         humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
         self.assertIn('comprobar_iconos_pestanas(pag, a.lengua, a.capturas)', humo, 'el humo mide el icono de cada pestaña a 360, 390, 900 y 1280 px')
 
+    def test_la_barra_de_pestanas_de_escritorio_no_tapa_la_cabecera_y_el_humo_lo_mide(self):
+        # Q30 (#184): centrada con 548 px fijos tapaba «ES ▾» entre 900 y 1019 px; ahora ocupa el hueco entre la marca y los controles
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('@media (min-width: 900px) {\n  .app { --hueco-izq', css, 'la cabecera de escritorio define los huecos de la barra')
+        regla = re.search(r'(?m)^  \.barra-pestanas \{([^}]*)\}', css[css.index('@media (min-width: 900px) {\n  .app { --hueco-izq'):])
+        self.assertIsNotNone(regla, 'la barra de escritorio sigue la regla con huecos laterales')
+        self.assertNotIn('translateX(-50%)', regla.group(1), 'sin centrarla en la pantalla: se centra en el hueco libre')
+        self.assertIn('var(--hueco-der)', regla.group(1), 'deja libre el sitio de los controles de la derecha')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_cabecera_ancha(pag, a.lengua, a.capturas)', humo, 'el humo comprueba la cabecera ancha en las tres lenguas')
+        self.assertIn('document.elementFromPoint', humo, 'un control tapado se detecta por el elemento que recibe el toque, no solo por rectángulos')
+        self.assertIn('min(t[\'izq\'], t[\'der\']) < 8', humo, 'cada pestaña deja 8 px de aire a su contenido')
+
+
+
+HARNES_Q30_BARRA = r"""
+const { ajustarBarra } = await import(process.argv[2] + '/barra.js');
+const el = (rect = {}) => { const atr = {}, cls = new Set(); return { atr, cls, style: { setProperty: (k, v) => { atr[k] = v; }, removeProperty: (k) => { delete atr[k]; } },
+  classList: { remove: (c) => cls.delete(c), toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); }, contains: (c) => cls.has(c) },
+  getBoundingClientRect: () => rect, getAttribute: (k) => atr[k] ?? null, setAttribute: (k, v) => { atr[k] = v; }, removeAttribute: (k) => { delete atr[k]; } }; };
+function montar(textos, scrollWidth) {
+  const barra = el(); barra.scrollWidth = scrollWidth;
+  const pest = textos.map((t, i) => { const b = el(); b.span = { textContent: t }; b.querySelector = () => b.span; if (i === 0) b.atr['aria-current'] = 'page'; return b; });
+  barra.querySelectorAll = () => pest;
+  const marca = el({ right: 150 }), idioma = el(); idioma.getBoundingClientRect = () => ({ left: globalThis.anchoVentana - 200 });
+  const doc = { querySelector: (s) => ({ '.barra-pestanas': barra, '.marca': marca, '#btn-idioma': idioma })[s] };
+  return { barra, pest, doc };
+}
+const win = (ancho) => ({ get innerWidth() { globalThis.anchoVentana = ancho; return ancho; }, matchMedia: () => ({ matches: ancho >= 900 }) });
+const salida = {};
+let m = montar(['Mapa', 'Líneas'], 548);                      // hueco = 1280 - 166 - (1280 - 700 + 16)
+ajustarBarra(m.doc, win(1280));
+salida.ancha = { compacta: m.barra.cls.has('compacta'), titulos: m.pest.map((b) => b.atr.title ?? null), izq: m.barra.atr['--hueco-izq'], der: m.barra.atr['--hueco-der'] };
+m = montar(['Mapa', 'Líneas'], 548);
+ajustarBarra(m.doc, win(900));                                  // 900 - 166 - 216 = 518 < 548
+salida.estrecha = { compacta: m.barra.cls.has('compacta'), titulos: m.pest.map((b) => b.atr.title ?? null) };
+m.pest[1].span.textContent = 'Lines';                           // cambio de idioma
+ajustarBarra(m.doc, win(900));
+salida.idioma = m.pest.map((b) => b.atr.title ?? null);
+ajustarBarra(m.doc, win(390));                                  // móvil: no se toca
+salida.movil = { compacta: m.barra.cls.has('compacta'), titulos: m.pest.map((b) => b.atr.title ?? null), izq: m.barra.atr['--hueco-izq'] ?? null };
+console.log(JSON.stringify(salida));
+"""
+
+
+class TestBarraEscritorioQ30(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestBarraEscritorioQ30._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar barra.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'q30barra.mjs'
+                guion.write_text(HARNES_Q30_BARRA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestBarraEscritorioQ30._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestBarraEscritorioQ30._salida
+
+    def test_con_sitio_la_barra_lleva_todas_las_etiquetas_y_sin_sitio_pasa_a_iconos_con_title(self):
+        self.assertEqual(self.s['ancha'], {'compacta': False, 'titulos': [None, None], 'izq': '166px', 'der': '216px'}, 'los huecos se miden: marca y botón de idioma')
+        self.assertEqual(self.s['estrecha'], {'compacta': True, 'titulos': [None, 'Líneas']}, 'solo las pestañas no activas llevan title, con su texto')
+
+    def test_el_title_sigue_al_idioma_y_en_el_movil_no_se_toca_nada(self):
+        self.assertEqual(self.s['idioma'], [None, 'Lines'])
+        self.assertEqual(self.s['movil'], {'compacta': False, 'titulos': [None, None], 'izq': None})
+
+    def test_el_humo_mide_1100_y_la_letra_grande_y_el_recorte_solo_se_admite_en_las_no_activas_del_modo_iconos(self):
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('for ancho in (900, 960, 1024, 1100, 1280):', humo)
+        self.assertIn('for letra in (100, 130, 150):', humo)
+        exencion = re.search(r"cortada: !\((.*?clipPath !== 'none')\)", humo)
+        self.assertIsNotNone(exencion, 'el recorte de una etiqueta solo exime con condiciones')
+        for condicion in ("aria-current') !== 'page'", "closest('.barra-pestanas.compacta')", 'innerWidth >= 900'):
+            self.assertIn(condicion, exencion.group(1), 'una etiqueta recortada con la barra completa (p. ej. a 1280 px) o en la pestaña activa debe fallar')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertNotIn('max-width: 1099px', css, 'el paso a «solo iconos» lo decide lo que cabe (barra.js), no un ancho fijo')
 
 
 # F2 (#159, nota de #163): las tandas de /api/plan/favoritas van cada una por su lado; si una falla, sus líneas conservan lo último y las demás se actualizan

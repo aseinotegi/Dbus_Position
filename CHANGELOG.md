@@ -4,6 +4,21 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.75.0] · 11/12/2026 · Tú eliges qué líneas ves en el mapa
+- Tus líneas favoritas ya no se quedan siempre en el mapa: Favoritos es acceso rápido y el mapa lo enseña todo salvo
+  que elijas. Cada línea de Favoritos tiene el botón **«En el mapa»** para ver solo esas.
+- Con líneas elegidas, arriba en el mapa aparece una etiqueta con ellas y una **✕** que vuelve a enseñarlo todo. Si
+  eliges muchas, se ven las primeras y «+N».
+- La elección se olvida sola a las 3 horas, para que el mapa no se quede filtrado sin querer. Desaparecen «Oculta» y
+  «Tus líneas ›».
+
+## [0.74.1] · 11/12/2026 · La barra de pestañas ya no tapa el idioma en el ordenador
+- En ventanas de 900 a 1019 px de ancho la barra de pestañas tapaba el botón de idioma «ES ▾» (desde la 0.73.0). Ahora
+  la barra mide el sitio que hay y nunca tapa la marca, el idioma ni «Transportes», tampoco con la letra del
+  navegador más grande.
+- Las pestañas enseñan su nombre siempre que cabe (desde unos 960–1024 px). Si no cabe, las no activas quedan en icono
+  con su nombre al pasar el ratón, en tu idioma. En el móvil no cambia nada.
+
 ## [0.74.0] · 11/12/2026 · Cerca sin ubicación: elige un lugar
 - Si no das permiso de ubicación, el móvil no la encuentra o estás fuera de Gipuzkoa, Cerca ya no se queda vacía: te
   dice por qué y te ofrece **«Usar el centro del mapa»**, «Volver a buscar mi ubicación» (si fue un fallo pasajero) y

@@ -26,6 +26,7 @@ import { crearPilas } from './pilas.js';
 import { crearFavoritos } from './favoritos.js';
 import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
+import { iniciarBarra } from './barra.js';
 
 
 const $ = (s) => document.querySelector(s);
@@ -244,6 +245,7 @@ function seguirUbicacion() {
   mapa.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { const c = mapa.getCenter();
     localStorage.setItem('plataforma.mapa.vista', JSON.stringify({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), z: mapa.getZoom() })); }, 800); });
 })();
+iniciarBarra();               // Q30: la barra de pestañas de escritorio reparte el sitio con la marca y los controles
 const importando = new URLSearchParams(location.search).has('favoritas');      // el aviso de importar no pisa el aviso único: este espera al próximo arranque
 importarFavoritas();
 favoritos.avisoUnico(importando);             // quien ya tenía guardados: «ahora están en Favoritos», una sola vez
