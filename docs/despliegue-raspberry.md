@@ -71,7 +71,7 @@ pantalla, y lo que hizo se ve con `/usr/local/sbin/mugituz-despliegue estado`. P
 `sudo systemctl enable --now mugituz-despliegue.timer`. La recuperación al arrancar
 (`mugituz-despliegue-arranque.service`) sigue activa: solo actúa si un despliegue quedó a medias.
 
-Desde el 11/12/2026 (decisión del director), producción se actualiza **sola cada noche a las 04:00**, después de la
+Con el temporizador activo, producción se actualiza **sola cada noche a las 04:00**, después de la
 copia verificada de las 03:30, y **como mucho una vez al día**. Lo hace el guion
 [`plataforma/despliegue/nocturno/mugituz_despliegue.py`](../plataforma/despliegue/nocturno/mugituz_despliegue.py),
 instalado como `/usr/local/sbin/mugituz-despliegue` y lanzado por `mugituz-despliegue.timer` con el usuario de sistema
