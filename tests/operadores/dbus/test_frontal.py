@@ -3105,7 +3105,7 @@ const sinUbicacion = (yo, hay) => { estadoC.yo = yo; hayFav = hay; cerca.pintarV
 const verFavoritos = [sinUbicacion(null, true), sinUbicacion({ lat: 1, lon: 1 }, true), sinUbicacion(null, false)];
 estadoC.cercaTimer = 5; salidasPedidas.length = 0; tickC(); await esperar();
 const conOtroTemporizador = salidasPedidas.length;
-console.log(JSON.stringify({ focoParadas, focoLineas, titulosConFoco, alAbrir, trasQuitarP, trasDeshacerP, soloLineas, lineaAvisa, aplazado, luego, sobran, chipAbre, viendo, tusLineasHtml, filasCerca, verFavoritos, conOtroTemporizador }));
+console.log(JSON.stringify({ focoParadas, focoLineas, titulosConFoco, alAbrir, trasQuitarP, trasDeshacerP, soloLineas, lineaAvisa, aplazado, luego, sobran, chipAbre, viendo, tusLineasHtml, filasCerca, verFavoritos, conOtroTemporizador, vacioTotal: fv.htmlVacioTodo() }));
 """
 
 
@@ -3185,10 +3185,14 @@ class TestFavoritosRevision(unittest.TestCase):
         self.assertEqual(self.s['conOtroTemporizador'], 0, 'con el temporizador de ⌖ no hay un segundo refresco')
 
     def test_el_vacio_total_lleva_titulo_frase_y_dos_botones(self):
-        pagina = (FRONTAL / 'favoritos.js').read_text(encoding='utf-8')
+        vacio = self.s['vacioTotal']
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        self.assertRegex(pagina, r'data-ir="cerca"')
-        self.assertRegex(pagina, r'data-ir="lineas"')
+        self.assertEqual(re.findall(r'<button class="([\w-]+)" data-ir="(\w+)">([^<]+)</button>', vacio),
+                         [('boton-verde', 'cerca', 'Ver paradas cerca'), ('boton-borde', 'lineas', 'Ver líneas')], 'el primario abre Cerca; el secundario, Líneas')
+        self.assertIn('<h2 tabindex="-1">Aquí estarán tus paradas y tus líneas</h2>', vacio)
+        self.assertIn('Se guardan solo en este móvil.', vacio)
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('.fav-vacio-botones button { min-height: 48px; }', css, 'botones de 44 px o más')
         for clave in ('Aquí estarán tus paradas y tus líneas', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.',
                       'Ver paradas cerca', 'Ver líneas', 'No cabe 1 más: máximo {max} líneas.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
