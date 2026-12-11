@@ -47,6 +47,29 @@ export const crearCluster = (L, grupo, zoomDetalle, buses) => L.markerClusterGro
     html: `<span><b>${c.getChildCount()}</b>${buses ? `<small>${t('buses')}</small>` : ''}</span>` }),
 });
 
+// PA2 (#166): un único grupo para todas las paradas visibles (de cualquier operador). Dos marcas a 24 px o menos del
+// centro se juntan en una «pila»: el icono de la parada de delante con un segundo disco detrás, sin número. Sin zoom
+// al tocarla (se abre su lista) y sin abanico; a zoom 19 las que sigan juntas se quedan en pila.
+export const RADIO_PILA_PX = 24, DESPLAZA_PILA_PX = 6, MARGEN_MARCA_PX = 40;   // MARGEN: hueco entre la marca y el borde de la hoja
+// Delante, el tren; después, el orden de GRUPOS (de Donostia hacia la provincia), el nombre y el id (numérico: dbus:9 antes que dbus:10)
+export function ordenarPila(lista) {
+  const grupos = Object.keys(GRUPOS), rango = (p) => (grupos.includes(p.grupo) ? grupos.indexOf(p.grupo) : grupos.length);
+  const nombre = (p) => sinTildes(String(p.nombre ?? '')).toLowerCase();
+  return [...lista].sort((a, b) => (b.tipo === 'tren') - (a.tipo === 'tren') || rango(a) - rango(b)
+    || (nombre(a) < nombre(b) ? -1 : nombre(a) > nombre(b) ? 1 : 0)
+    || String(a.id ?? '').localeCompare(String(b.id ?? ''), 'en', { numeric: true }));
+}
+export const etiquetaPila = (lista) => t('{n} paradas aquí: {lista}', { n: lista.length, lista: lista.map((p) => p.nombre).join(', ') });
+const caraPila = (p, atras) => `<span class="cara${atras ? ' atras' : ''} g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${atras ? '' : GLIFO[p.tipo] || GLIFO.bus}</span></span>`;
+// `lista` ya va ordenada: la primera da el icono, la segunda el disco de detrás
+export const htmlIconoPila = (lista) => `<span class="pila-caja" role="img" aria-label="${esc(etiquetaPila(lista))}">${caraPila(lista[1] || lista[0], true)}${caraPila(lista[0])}</span>`;
+export const crearGrupoParadas = (L, paradaDe) => L.markerClusterGroup({
+  chunkedLoading: true, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
+  maxClusterRadius: RADIO_PILA_PX, clusterPane: 'paradas',
+  iconCreateFunction: (c) => L.divIcon({ className: 'icono-parada pila', iconSize: [44, 44], iconAnchor: [22, 22],
+    html: htmlIconoPila(ordenarPila(c.getAllChildMarkers().map(paradaDe).filter(Boolean))) }),
+});
+
 // Euskotren y Renfe publican un andén por sentido (y Lurraldebus, a veces, una parada por acera) con el mismo nombre:
 // se juntan en una sola marca, y su tarjeta da los dos sentidos. Antes la marca de encima escondía el otro sentido.
 export const JUNTAR_ESTACION_M = 120;
@@ -70,7 +93,7 @@ export function agruparEstaciones(paradas, distancia = distHaversine) {
 }
 
 
-export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus, tus, alAbrir, reloj = Date.now }) {
+export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus, tus, alAbrir, abrirPila, reloj = Date.now }) {
   const $ = (s) => document.querySelector(s);
   const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
   const iconos = {};
@@ -78,16 +101,30 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     className: `icono-parada g-${grupo} t-${tipo}`, iconSize: [44, 44], iconAnchor: [22, 22],
     html: `<div class="ip">${GLIFO[tipo] || GLIFO.bus}</div>`,
   }));
-  estado.clusters = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, cluster(g, ZOOM_PARADAS_BUS)]));
+  const paradaDeMarca = new Map();                 // marca -> parada (lo que la pila necesita saber de cada una)
+  const enGrupo = new Set();                       // marcas que están ahora en el grupo
+  estado.grupoParadas = crearGrupoParadas(L, (m) => paradaDeMarca.get(m));
   estado.capasEstacion = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, L.layerGroup()]));
 
-  // Qué capas de paradas se ven: por operador activo y por zoom
+  // Qué se ve: el grupo (autobuses y, desde el zoom 15, estaciones) solo de cerca y sin línea elegida; las estaciones, de
+  // lejos (zoom 11 a 14), en sus capas. En el grupo entran solo las marcas de los operadores elegidos: un operador
+  // oculto no cuenta en ninguna pila.
   function actualizarParadasPorZoom() {
     const z = mapa.getZoom(), foco = !!lineaFoco();             // con una línea elegida, sin paradas generales
-    for (const g of Object.keys(GRUPOS)) {
-      (!foco && verGrupo(g) && z >= ZOOM_PARADAS_BUS) ? estado.clusters[g].addTo(mapa) : estado.clusters[g].remove();
-      (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
+    const deCerca = z >= ZOOM_PARADAS_BUS, sube = [], baja = [];
+    for (const { m, p } of marcas) {
+      const quiere = verGrupo(p.grupo) && (p.tipo !== 'tren' || deCerca);
+      if (quiere !== enGrupo.has(m)) { (quiere ? sube : baja).push(m); (quiere ? enGrupo.add(m) : enGrupo.delete(m)); }
     }
+    // Una marca nunca está a la vez en el grupo y en la capa de estaciones: se saca de donde estaba antes de meterla en la otra.
+    // Si no, la que ya está en el mapa no se «añade» y la otra capa, al quitarla, la borra: la estación desaparecía al cambiar de zoom.
+    const deEstacion = (fn) => { for (const { m, p } of marcas) if (p.tipo === 'tren') fn(estado.capasEstacion[p.grupo], m); };
+    if (baja.length) estado.grupoParadas.removeLayers(baja);
+    if (deCerca) deEstacion((capa, m) => capa.removeLayer(m));
+    if (sube.length) estado.grupoParadas.addLayers(sube);
+    if (!deCerca) deEstacion((capa, m) => { if (!enGrupo.has(m)) capa.addLayer(m); });
+    (!foco && deCerca) ? estado.grupoParadas.addTo(mapa) : estado.grupoParadas.remove();
+    for (const g of Object.keys(GRUPOS)) (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
     const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
     $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
   }
@@ -100,26 +137,33 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     return s;
   }
 
-  // Marcas pintadas ahora; las que están a la vista (en su capa, sin agrupar) compiten por el toque
+  // Marcas pintadas ahora; lo que está a la vista (una marca suelta o una pila entera) compite por el toque
   const marcas = [];
   function candidatosToque() {
-    const salida = [];
+    const salida = [], pilas = new Set(), punto = (ll) => mapa.latLngToContainerPoint(ll);
     for (const { m, p } of marcas) {
-      const g = p.grupo, capa = p.tipo === 'tren' ? estado.capasEstacion[g] : estado.clusters[g];
+      const capa = enGrupo.has(m) ? estado.grupoParadas : estado.capasEstacion[p.grupo];
       if (!mapa.hasLayer(capa) || !capa.hasLayer(m)) continue;
-      if (p.tipo !== 'tren' && capa.getVisibleParent(m) !== m) continue;
-      const c = mapa.latLngToContainerPoint(m.getLatLng());
-      salida.push({ x: c.x, y: c.y, id: p.id, parada: p });
+      const v = capa === estado.grupoParadas ? capa.getVisibleParent(m) : m;
+      if (!v) continue;
+      if (v === m) { const c = punto(m.getLatLng()); salida.push({ x: c.x, y: c.y, id: p.id, parada: p }); continue; }
+      if (pilas.has(v)) continue;
+      pilas.add(v);
+      const lista = ordenarPila(v.getAllChildMarkers().map((x) => paradaDeMarca.get(x)).filter(Boolean)), c = punto(v.getLatLng());
+      salida.push({ x: c.x, y: c.y, id: lista[0]?.id, parada: lista[0], pila: lista, latlng: v.getLatLng(), icono: v._icon });
     }
     return salida;
   }
-  function tocarMarca(e, p) {
-    const o = e.originalEvent, dedo = o && mapa.mouseEventToContainerPoint(o);
-    if (!dedo) return abrirParadaDe(p);
+  const abrirGanadora = (g) => (g.pila ? abrirPila(g.pila, g.latlng, g.icono) : abrirParadaDe(g.parada));
+  function resolverToque(e, porDefecto) {
+    const o = e.originalEvent, dedo = o && Number.isFinite(o.clientX) && mapa.mouseEventToContainerPoint(o);
+    if (!dedo) return porDefecto();
     const gana = paradaDelToque(dedo, candidatosToque());
-    if (gana) abrirParadaDe(gana.parada);
+    if (gana) abrirGanadora(gana);
     else tocarMapaDeVerdad(o);       // la caja de 44 px es más grande que la marca: fuera de los 22 px, es el mapa
   }
+  const tocarMarca = (e, p) => resolverToque(e, () => abrirParadaDe(p));
+  estado.grupoParadas.on('clusterclick', (e) => resolverToque(e, () => abrirPila(ordenarPila(e.layer.getAllChildMarkers().map((m) => paradaDeMarca.get(m)).filter(Boolean)), e.layer.getLatLng(), e.layer._icon)));
   // Un toque lejano dentro de la caja llega a lo que haya debajo (clúster, estación de bici, mapa): se repite el click
   // sin las marcas de parada por encima. Si debajo está el mapa, sus manejadores cierran el menú, recogen la hoja y la ficha.
   function tocarMapaDeVerdad(o) {
@@ -130,26 +174,23 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     debajo?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: o.clientX, clientY: o.clientY }));
   }
 
-  // Cada parada en el clúster de su operador (se rehace solo al cambiar las líneas de Dbus elegidas)
+  // Cada parada, en el grupo único o (estaciones de lejos) en la capa de su operador; se rehace al cambiar las líneas de Dbus elegidas
   function pintarParadas() {
     if (!estado.todas.length) return;
     const dbus = paradasDbusElegidas();
-    const porGrupo = {};
     estado.estaciones ||= agruparEstaciones(estado.todas);
     marcas.length = 0;
+    enGrupo.clear();
+    paradaDeMarca.clear();
     Object.values(estado.capasEstacion).forEach((c) => c.clearLayers());
+    estado.grupoParadas.clearLayers();
     for (const p of estado.estaciones) {
       if (p.grupo === 'dbus' && dbus && !dbus.has(p.id)) continue;
       const m = L.marker([p.lat, p.lon], { icon: iconoParada(p.grupo, p.tipo), keyboard: false, title: p.nombre,
         zIndexOffset: p.tipo === 'tren' ? 600 : 0 });
       m.on('click', (e) => tocarMarca(e, p));
       marcas.push({ m, p });
-      if (p.tipo === 'tren') estado.capasEstacion[p.grupo]?.addLayer(m);   // estaciones: siempre, sin agrupar
-      else (porGrupo[p.grupo] ||= []).push(m);
-    }
-    for (const [g, c] of Object.entries(estado.clusters)) {
-      c.clearLayers();
-      c.addLayers(porGrupo[g] || []);
+      paradaDeMarca.set(m, p);
     }
     actualizarParadasPorZoom();
   }
@@ -231,18 +272,28 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
 
   // Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
   const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
-  let abiertaEn = null;
-  async function abrirTarjeta(latlng, cargar, parada) {
+  let abiertaEn = null, focoAlCerrar = null, ventana = null;      // focoAlCerrar: la marca de pila a la que vuelve el foco con Escape
+  // `alMostrar(raiz)`: lo que hace falta una vez pintada la tarjeta (la lista de una pila); `zoomMin`: hasta dónde acerca el mapa en el móvil
+  async function abrirTarjeta(latlng, cargar, parada, { alMostrar, zoomMin = 16, foco = null } = {}) {
+    focoAlCerrar = foco;
     alAbrir?.();       // abrir una parada cierra «seguir este bus»: su píldora taparía la ficha entera (z-index igual, más abajo en el DOM)
     abiertaEn = reloj();
     if (!esMovil()) {
       // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
-      const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] })
+      // La lista de una pila (alMostrar) crece al llegar las salidas: altura máxima del 60 % con desplazamiento dentro
+      const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24],
+        ...(alMostrar ? { maxHeight: Math.round(mapa.getSize().y * 0.6) } : {}) })
         .setLatLng(latlng).setContent(t('Cargando…')).openOn(mapa);
+      ventana = pop;
       try {
-        pop.setContent(`<div class="popup-parada">${await cargar()}</div>`);
+        // Un nodo, no un texto: ventana.update() (al crecer con las salidas) vuelve a poner el contenido y con un texto borraría lo cargado
+        const nodo = document.createElement('div');
+        nodo.className = 'popup-parada';
+        nodo.innerHTML = await cargar();
+        pop.setContent(nodo);
         activarEnlacesBus(pop.getElement());
         tus.ponerEstrella(pop.getElement(), parada);
+        alMostrar?.(pop.getElement());
       } catch { pop.setContent(t('No se pudo cargar la parada.')); }
       return;
     }
@@ -250,18 +301,36 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     cuerpo.innerHTML = `<p class="sin-pasos">${t('Cargando…')}</p>`;
     hoja.hidden = false;
     // La parada queda visible por encima de la hoja
-    mapa.setView(latlng, Math.max(mapa.getZoom(), 16), { animate: false });
+    mapa.setView(latlng, Math.max(mapa.getZoom(), zoomMin), { animate: false });
     mapa.panBy([0, Math.round(hoja.offsetHeight / 2)], { animate: false });
     try {
       cuerpo.innerHTML = await cargar();
       activarEnlacesBus(cuerpo);
       tus.ponerEstrella(cuerpo, parada);
+      alMostrar?.(cuerpo);
+      if (alMostrar) dejarVisible(latlng);
     } catch { cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`; }
+  }
+  // La hoja de una pila crece al cargar las salidas: si tapa la marca, el mapa se desplaza lo justo para que quede por encima
+  // Al llegar las salidas: en el móvil, con la hoja visible, el mapa se desplaza para que la marca quede sobre ella; en pantallas
+  // anchas (o con la hoja ya cerrada) no se mueve el mapa, y la ventana se vuelve a encajar (autoPan) porque ha crecido.
+  function dejarVisible(latlng) {
+    const hoja = $('#hoja-parada');
+    if (!esMovil() || hoja.hidden) { if (ventana && mapa.hasLayer(ventana)) ventana.update(); return; }
+    const limite = hoja.getBoundingClientRect().top - mapa.getContainer().getBoundingClientRect().top - MARGEN_MARCA_PX, y = mapa.latLngToContainerPoint(latlng).y;
+    if (y > limite) mapa.panBy([0, Math.round(y - limite)], { animate: false });
   }
   function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
   $('#hoja-parada-cerrar').onclick = cerrarTarjeta;
   mapa.on('click', () => { if (tocarMapaCierra(reloj(), abiertaEn)) cerrarTarjeta(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarjeta(); });
+  // Escape cierra solo lo de más arriba: la hoja y, si no hay, la ventana (en pantallas anchas la ficha y la lista de una pila son una
+  // ventana; Leaflet no la cierra con Escape en Chrome). Si era una pila, el foco vuelve a su marca.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('#hoja-parada').hidden) cerrarTarjeta(); else mapa.closePopup?.();
+    if (focoAlCerrar?.isConnected) focoAlCerrar.focus?.({ preventScroll: true });
+    focoAlCerrar = null;
+  });
 
   function abrirParada(stopId, latlng, parada) {
     return abrirTarjeta(latlng, async () => {
@@ -272,5 +341,5 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     }, parada);
   }
 
-  return { nuevoCluster: cluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
+  return { nuevoCluster: cluster, dejarVisible, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
 }

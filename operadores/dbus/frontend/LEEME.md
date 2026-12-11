@@ -13,7 +13,8 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 | `mapa.js`, `datos.js`, `movimiento.js`, `vias.js`, `horarios.js`, `trazados.js` | mapa de Leaflet; carga de /api/datos; movimiento por el recorrido; vías; horarios; recorridos de Dbus | `util.js` |
 | `buses.js` | dibujo de los autobuses | `util.js`, `movimiento.js` |
 | `trenes.js` | trenes de Renfe y Euskotren | `util.js`, `buses.js`, `vias.js` |
-| `paradas.js` | transportes (`GRUPOS`), iconos y tarjetas de parada | `util.js` |
+| `paradas.js` | transportes (`GRUPOS`), iconos y tarjetas de parada; un único grupo de marcas que junta en «pilas» las paradas a 24 px | `util.js` |
+| `pilas.js` | la lista de una pila (una tarjeta por parada: estrella y 2 salidas) | `util.js`, `paradas.js` |
 | `salidas.js` | textos y avisos de salidas (puro) | `util.js`, `paradas.js` |
 | `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca; primera pregunta; menú de transportes y selector de líneas | `util.js`, `paradas.js` |
 | `tusparadas.js` | «Tus paradas»: estrella en las paradas y su próxima salida arriba en Cerca (guardado en el móvil) | `util.js`, `paradas.js`, `cerca.js` |
@@ -42,6 +43,8 @@ y lo que se crea después se pide con funciones (`fuera.cargarLineas()`), así n
 - **Accesibilidad**: contraste, objetivos táctiles grandes, `aria-*` y texto grande.
 - **Humo antes de cada push** (Chromium sin cabeza, API simulada): `python operadores/dbus/frontend/humo/humo.py --lengua es|eu|en [--con-ubicacion] [--modo todos|directo|simulacion]`
   (instrucciones de instalación en la cabecera del fichero). Si lo que cambias no se ejerce, amplía la fixture en `humo.py`.
+- **Medir solapes de paradas** (manual, sin red, no es de la CI): `python operadores/dbus/frontend/humo/medir_solapes.py` (uso y definiciones en su cabecera;
+  `--frontend` apunta a otra copia, p. ej. el main de antes, para comparar). Usa `humo/paradas-donostia.json`.
 - **No tocar contratos de la API** desde aquí: un dato nuevo se pide a backend.
 
 ## Añadir un módulo

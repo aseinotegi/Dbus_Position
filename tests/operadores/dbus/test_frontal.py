@@ -12,7 +12,7 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
-MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js', 'seguir.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js', 'pilas.js', 'seguir.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
@@ -301,7 +301,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'seguir.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -435,7 +435,7 @@ class TestPagina(unittest.TestCase):
         ver = js.split('function verLineaEnMapa(')[1].split('function quitarVista(')[0]
         self.assertIn('estado.vistas = [{', ver, 'sustituye a la anterior, no se suma')
         self.assertIn("estado.vistas = leerLS('plataforma.vistas', [], localStorage).slice(-1);", js)
-        self.assertIn('(!foco && verGrupo(g) && z >= ZOOM_PARADAS_BUS)', js)
+        self.assertIn('(!foco && deCerca) ? estado.grupoParadas.addTo(mapa) : estado.grupoParadas.remove()', js)   # con una línea elegida, sin paradas generales
         self.assertIn("const ver = verGrupo('bici') && !lineaFoco();", js)
         self.assertIn("chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));", js)
 
@@ -534,7 +534,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'seguir.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -1030,7 +1030,8 @@ globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListene
 const pedidos = [];
 globalThis.fetch = (url) => { pedidos.push(url); return Promise.reject(new Error('sin red')); };
 const capa = () => { const ms = new Set(); return { addTo() { return this; }, remove() {}, clearLayers() { ms.clear(); }, addLayers(l) { l.forEach((m) => ms.add(m)); },
-  addLayer(m) { ms.add(m); }, hasLayer: (m) => ms.has(m), getVisibleParent: (m) => (ms.has(m) ? m : null) }; };
+  addLayer(m) { ms.add(m); }, removeLayer(m) { ms.delete(m); }, removeLayers(l) { l.forEach((m) => ms.delete(m)); }, on() { return this; },
+  hasLayer: (m) => ms.has(m), getVisibleParent: (m) => (ms.has(m) ? m : null) }; };
 const iconos = [], marcadores = {};
 const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => { iconos.push(o); return o; }, latLng: (a, b) => [a, b],
   marker: (ll, o) => { const m = { ll, o, on(ev, f) { if (ev === 'click') m.click = f; return m; }, getLatLng: () => ll }; marcadores[o.title] = m; return m; } };
@@ -1090,6 +1091,342 @@ class TestToqueDeMarcasJs(unittest.TestCase):
         self.assertEqual(despachos[0], ['sin-marcas-encima', 'none'], 'se mira qué hay debajo con las marcas de parada sin recibir toques')
         self.assertEqual(despachos[1][0], 'click', 'y lo de debajo recibe el click (clúster, bici, mapa: cierra menú, hoja y ficha)')
         self.assertEqual(pointer, '', 'las marcas recuperan sus toques')
+
+
+HARNES_PILAS = r"""
+globalThis.t = (s, o) => (o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s);
+globalThis.window = { matchMedia: () => ({ matches: true }) };
+globalThis.MouseEvent = class { constructor(tipo, o) { this.tipo = tipo; Object.assign(this, o); } };
+const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: () => null });
+const els = {}, despachados = [];
+const iconoDom = { style: { pointerEvents: '' } };
+const debajo = { dispatchEvent: (e) => despachados.push(e.tipo) };
+globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListener() {}, body: { dataset: {} },
+  querySelectorAll: () => [iconoDom], elementFromPoint: () => debajo };
+const pedidos = [];
+globalThis.fetch = (url) => { pedidos.push(url); return Promise.reject(new Error('sin red')); };
+// enMapa: lo que de verdad se pinta. Como Leaflet: añadir lo que ya está no hace nada, y quitarlo de una capa lo saca del mapa
+const enMapa = new Set();
+const capa = () => { const ms = new Set(); return { addTo() { return this; }, remove() {}, clearLayers() { ms.clear(); }, addLayers(l) { l.forEach((m) => { ms.add(m); enMapa.add(m); }); },
+  addLayer(m) { ms.add(m); enMapa.add(m); }, removeLayer(m) { if (ms.has(m)) { ms.delete(m); enMapa.delete(m); } }, removeLayers(l) { l.forEach((m) => { ms.delete(m); enMapa.delete(m); }); }, on() { return this; },
+  hasLayer: (m) => ms.has(m), getVisibleParent: (m) => (ms.has(m) ? m : null) }; };
+// Un markerClusterGroup de mentira que agrupa como el de verdad: a 24 px o menos del centro de un grupo, se une a él
+const opcionesGrupo = [], grupos = [];
+const grupo = (opciones) => {
+  opcionesGrupo.push(opciones);
+  const ms = new Set(), clusters = [], manejadores = {};
+  const g = { opciones, manejadores, addTo() { return this; }, remove() {}, on(ev, f) { manejadores[ev] = f; return this; }, clearLayers() { ms.clear(); },
+    addLayers(l) { l.forEach((m) => { ms.add(m); enMapa.add(m); }); g.recalcular(); }, addLayer(m) { ms.add(m); enMapa.add(m); g.recalcular(); },
+    removeLayers(l) { l.forEach((m) => { ms.delete(m); enMapa.delete(m); }); g.recalcular(); }, hasLayer: (m) => ms.has(m),
+    recalcular() {
+      clusters.length = 0;
+      for (const m of ms) {
+        const [la, lo] = m.getLatLng();
+        const c = clusters.find((k) => Math.hypot(k.la - la, k.lo - lo) <= opciones.maxClusterRadius);
+        if (c) c.hijas.push(m); else clusters.push({ la, lo, hijas: [m] });
+      }
+      for (const c of clusters) { c.getAllChildMarkers = () => c.hijas; c.getLatLng = () => [c.la, c.lo]; }
+    },
+    getVisibleParent(m) { g.recalcular(); const c = clusters.find((k) => k.hijas.includes(m)); return !c ? null : c.hijas.length === 1 ? m : c; },
+    clusters: () => { g.recalcular(); return clusters.filter((c) => c.hijas.length > 1); } };
+  grupos.push(g);
+  return g;
+};
+let marcadores = {};
+const L = { markerClusterGroup: grupo, layerGroup: capa, divIcon: (o) => o, latLng: (a, b) => [a, b],
+  marker: (ll, o) => { const m = { ll, o, on(ev, f) { if (ev === 'click') m.click = f; return m; }, getLatLng: () => ll }; marcadores[o.title] = m; return m; } };
+let zoom = 17;
+const mapa = { on() {}, getZoom: () => zoom, setView() {}, panBy() {}, hasLayer: () => true,
+  latLngToContainerPoint: ([lat, lon]) => ({ x: lon, y: lat }), mouseEventToContainerPoint: (e) => ({ x: e.clientX, y: e.clientY }) };
+const p = await import(process.argv[2] + '/paradas.js');
+const todas = [
+  { id: 'dbus:1', nombre: 'A', grupo: 'dbus', tipo: 'bus', lat: 100, lon: 100 },
+  { id: 'lurraldebus:1', nombre: 'B', grupo: 'lurraldebus', tipo: 'bus', lat: 100, lon: 100 },
+  { id: 'dbus:2', nombre: 'C', grupo: 'dbus', tipo: 'bus', lat: 100, lon: 130 },
+  { id: 'euskotren:1', nombre: 'Estacion', grupo: 'euskotren', tipo: 'tren', lat: 300, lon: 300 }];
+const crear = (verGrupo) => {
+  marcadores = {};
+  const abiertas = [], estado = { seleccion: new Set(), todas };
+  const par = p.crearParadas({ estado, L, mapa, params: new URLSearchParams(), verGrupo, lineaFoco: () => null,
+    lineasActivas: () => [], avisosParada: () => [], htmlAvisosTarjeta: () => '', etiquetaSalida: () => '', enfocarBus: () => {}, tus: { ponerEstrella() {} },
+    alAbrir() {}, abrirPila: (lista, ll) => abiertas.push([lista.map((x) => x.id), ll]) });
+  zoom = 17;
+  par.pintarParadas();
+  return { par, estado, abiertas, g: estado.grupoParadas, marcas: marcadores };
+};
+const todos = crear(() => true);
+const nGrupos = grupos.length;
+const pila = todos.g.clusters()[0];
+const icono = todos.g.opciones.iconCreateFunction(pila);
+const tocar = (x, y) => { todos.abiertas.length = 0; pedidos.length = 0; despachados.length = 0;
+  todos.g.manejadores.clusterclick({ layer: pila, originalEvent: { clientX: x, clientY: y } }); return [todos.abiertas.slice(), pedidos.slice(), despachados.slice()]; };
+const sinMouse = (() => { todos.abiertas.length = 0; todos.g.manejadores.clusterclick({ layer: pila }); return todos.abiertas.slice(); })();
+const lejos = (() => { zoom = 14; todos.par.actualizarParadasPorZoom(); return [todos.g.hasLayer(todos.marcas.Estacion), enMapa.has(todos.marcas.Estacion)]; })();
+const cerca = (() => { zoom = 15; todos.par.actualizarParadasPorZoom(); return [todos.g.hasLayer(todos.marcas.Estacion), enMapa.has(todos.marcas.Estacion)]; })();
+const ocultaLurra = crear((g) => g !== 'lurraldebus');
+const cuenta = (c) => [c.g.clusters().length, Object.keys(c.marcas).filter((n) => c.g.hasLayer(c.marcas[n]))];
+const ordenar = (l) => p.ordenarPila(l).map((x) => x.id);
+const T = (id, grupo, nombre, tipo = 'bus') => ({ id, grupo, nombre, tipo });
+console.log(JSON.stringify({
+  grupos: nGrupos, opciones: { radio: opcionesGrupo[0].maxClusterRadius, sinZoomDetalle: !('disableClusteringAtZoom' in opcionesGrupo[0]),
+    zoomAlTocar: opcionesGrupo[0].zoomToBoundsOnClick, abanico: opcionesGrupo[0].spiderfyOnMaxZoom, panel: opcionesGrupo[0].clusterPane },
+  pilas: todos.g.clusters().map((c) => c.hijas.length), icono,
+  toca_pila: tocar(104, 100), toca_cercana: tocar(118, 100), toca_lejos: tocar(112, 120), sin_mouse: sinMouse,
+  oculta: cuenta(ocultaLurra), lejos, cerca,
+  orden: [ordenar([T('dbus:2', 'dbus', 'B'), T('lurraldebus:1', 'lurraldebus', 'A'), T('renfe:1', 'renfe', 'Z', 'tren'), T('euskotren:9', 'euskotren', 'Y', 'tren')]),
+          ordenar([T('dbus:10', 'dbus', 'Plaza'), T('dbus:9', 'dbus', 'Plaza'), T('dbus:3', 'dbus', 'ábaco'), T('bici:1', 'bici', 'A')]),
+          ordenar([T('x:1', 'inventado', 'A'), T('dbus:1', 'dbus', 'Z')])],
+  mismo_orden: (() => { const l = [T('a', 'dbus', 'N'), T('b', 'renfe', 'M', 'tren')], c = JSON.stringify(l); p.ordenarPila(l); return JSON.stringify(l) === c; })(),
+  etiqueta: p.etiquetaPila([T('a', 'dbus', 'Plaza'), T('b', 'renfe', 'Atotxa', 'tren')]),
+}));
+"""
+
+
+class TestPilasDeParadasJs(unittest.TestCase):
+    """PA2 (#166): las paradas a 24 px o menos se juntan en una marca de pila (un único grupo de Leaflet); su orden y su toque."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestPilasDeParadasJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'pilas.mjs'
+                guion.write_text(HARNES_PILAS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestPilasDeParadasJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestPilasDeParadasJs._salida
+
+    def test_un_solo_grupo_de_24_px_sin_zoom_ni_abanico(self):
+        self.assertEqual(self.s['grupos'], 1, 'un único markerClusterGroup para todas las paradas, no uno por operador')
+        o = self.s['opciones']
+        self.assertEqual((o['radio'], o['sinZoomDetalle'], o['zoomAlTocar'], o['abanico']), (24, True, False, False))
+
+    def test_dos_paradas_de_operadores_distintos_en_el_mismo_punto_son_una_pila(self):
+        self.assertEqual(self.s['pilas'], [2], 'A y B juntas; C, a 30 px, suelta')
+
+    def test_la_marca_de_pila_es_el_icono_de_delante_con_un_disco_detras_y_sin_numero(self):
+        i = self.s['icono']
+        self.assertEqual((i['iconSize'], i['iconAnchor']), ([44, 44], [22, 22]), 'caja tocable de 44 px')
+        self.assertIn('icono-parada', i['className'])
+        html = i['html']
+        self.assertLess(html.index('cara atras g-lurraldebus'), html.index('cara g-dbus'), 'el disco de detrás (2.ª parada) va antes en el DOM que el de delante (1.ª)')
+        self.assertIn('aria-label="2 paradas aquí: A, B"', html)
+        self.assertNotRegex(re.sub(r'aria-label="[^"]*"', '', html), r'>\s*\d', 'sin número en la marca')
+
+    def test_tocar_la_pila_abre_la_lista_y_gana_la_marca_mas_cercana_al_dedo(self):
+        self.assertEqual(self.s['toca_pila'][0], [[['dbus:1', 'lurraldebus:1'], [100, 100]]], 'la lista, con la parada de delante primero')
+        self.assertEqual(self.s['toca_cercana'][0], [], 'a 12 px de C y 18 de la pila: gana C, que abre su ficha')
+        self.assertEqual(len(self.s['toca_cercana'][1]), 1)
+        self.assertIn('id=2', self.s['toca_cercana'][1][0])
+        self.assertEqual(self.s['sin_mouse'], [[['dbus:1', 'lurraldebus:1'], [100, 100]]], 'sin evento de ratón (teclado), abre la pila tocada')
+
+    def test_un_toque_lejano_sobre_una_pila_llega_a_lo_de_debajo(self):
+        abiertas, pedidos, despachos = self.s['toca_lejos']
+        self.assertEqual((abiertas, pedidos), ([], []))
+        self.assertEqual(despachos, ['click'], 'a más de 22 px de toda marca y pila, el click se repite sobre lo que haya debajo')
+
+    def test_un_operador_oculto_no_cuenta_en_la_pila(self):
+        pilas, marcas = self.s['oculta']
+        self.assertEqual(pilas, 0, 'sin Lurraldebus, A queda sola')
+        self.assertEqual(sorted(marcas), ['A', 'C', 'Estacion'], 'solo las marcas de los operadores elegidos entran en el grupo: la B (Lurraldebus) no')
+
+    def test_las_estaciones_entran_en_el_grupo_desde_el_zoom_15(self):
+        self.assertEqual(self.s['lejos'][0], False, 'a zoom 14, fuera del grupo (en su capa de estaciones)')
+        self.assertEqual(self.s['cerca'][0], True, 'a zoom 15, en el grupo (pueden formar pila con una parada de bus)')
+
+    def test_una_estacion_suelta_sigue_pintada_al_bajar_de_zoom_15_a_14(self):
+        # Revisión de #173: se añadía a su capa (ya estaba en el mapa: nada) y después el grupo la quitaba del mapa
+        self.assertTrue(self.s['lejos'][1], 'a zoom 14 la estación suelta debe seguir en el mapa')
+        self.assertTrue(self.s['cerca'][1])
+
+    def test_orden_tren_delante_despues_grupos_nombre_e_id(self):
+        tren, nombre, raro = self.s['orden']
+        self.assertEqual(tren, ['euskotren:9', 'renfe:1', 'dbus:2', 'lurraldebus:1'],
+                         'los trenes primero (por orden de GRUPOS: euskotren antes que renfe); luego dbus antes que lurraldebus')
+        self.assertEqual(nombre, ['dbus:3', 'dbus:9', 'dbus:10', 'bici:1'], 'mismo grupo: por nombre sin tildes (ábaco antes que Plaza); mismo nombre: id numérico (9 antes que 10); bici, después en GRUPOS')
+        self.assertEqual(raro, ['dbus:1', 'x:1'], 'un operador que no está en GRUPOS va al final')
+        self.assertTrue(self.s['mismo_orden'], 'ordenar no altera la lista recibida')
+
+    def test_la_etiqueta_accesible_dice_cuantas_y_cuales(self):
+        self.assertEqual(self.s['etiqueta'], '2 paradas aquí: Plaza, Atotxa')
+
+
+HARNES_LISTA_PILA = r"""
+globalThis.t = (s, o) => (o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s);
+const m = await import(process.argv[2] + '/pilas.js');
+const tus = await import(process.argv[2] + '/tusparadas.js');
+const lista = [
+  { id: 'lurraldebus:7', nombre: 'Plaza', grupo: 'lurraldebus', tipo: 'bus', lat: 1, lon: 1 },
+  { id: 'dbus:12', nombre: 'Plaza', grupo: 'dbus', tipo: 'bus', lat: 1, lon: 1 },
+  { id: 'euskotren:3', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: 1, lon: 1 }];
+// DOM mínimo: lo que pilas.js busca en la hoja
+const boton = (n) => { const i = String(n); const b = { dataset: { i }, clics: [], addEventListener(ev, f) { if (ev === 'click') b.clics.push(f); }, closest: () => ({ dataset: { i } }) }; return b; };
+const botones = [0, 1, 2].map(boton), tarjetas = [0, 1, 2].map((i) => ({ dataset: { i: String(i) } }));
+const uls = [0, 1, 2].map(() => ({ isConnected: true, innerHTML: '', querySelectorAll: () => [] }));
+const titulo = { focus(o) { titulo.enfocado = o; } };
+const raiz = { querySelectorAll: (s) => (s === '.cerca-cab' ? botones : s === '.cerca-tarjeta' ? tarjetas : []),
+  querySelector: (s) => (s === '.pila-titulo' ? titulo : uls[Number(s.match(/salidas-(\d)/)?.[1])] ?? null) };
+const html = [], abiertas = [], estrellas = [], pedidasSalidas = [];
+const paradas = { abrirTarjeta: async (ll, cargar, parada, op) => { html.push(await cargar(), ll, parada, op.zoomMin); op.alMostrar(raiz); },
+  abrirParadaDe: (x) => abiertas.push(x.id),
+  salidasDe: async (x) => { pedidasSalidas.push(x.id); if (x.id === 'dbus:12') throw new Error('sin datos');
+    return { lineas: [1, 2, 3].map((n) => ({ linea: 'L' + n, destino: 'D' + n, grupo: x.grupo, color: '#123', parada: x.id, pasos: [{ minutos: n, viaje: 'v' + n, tiempo_real: true }] })) }; } };
+const pilas = m.crearPilas({ paradas, tus: { ponerEstrella: (el, x) => estrellas.push([el.dataset.i, x.id]) }, etiquetaSalida: () => '',
+  htmlSalidas: (d, e, id) => tus.htmlSalidasTus(d, e, id) });
+await pilas.abrir(lista, [1, 1]);
+await new Promise((r) => setImmediate(r));
+botones[1].clics.forEach((f) => f());
+console.log(JSON.stringify({ html: html[0], ll: html[1], parada: html[2], zoomMin: html[3], estrellas, abiertas, pedidasSalidas, foco: titulo.enfocado,
+  uls: uls.map((u) => u.innerHTML), orden: [...html[0].matchAll(/data-id="([^"]+)"/g)].map((x) => x[1]) }));
+"""
+
+
+class TestListaDePilaJs(unittest.TestCase):
+    """PA2 (#166): la lista de una pila: una tarjeta por parada, su estrella, sus 2 salidas y «Sin datos ahora» si una falla."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestListaDePilaJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar pilas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'lista.mjs'
+                guion.write_text(HARNES_LISTA_PILA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestListaDePilaJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestListaDePilaJs._salida
+
+    def test_las_tarjetas_van_en_orden_tren_dbus_lurraldebus(self):
+        self.assertEqual(self.s['orden'], ['euskotren:3', 'dbus:12', 'lurraldebus:7'])
+
+    def test_titulo_y_subtitulo_con_el_numero_de_paradas(self):
+        self.assertIn('<h3 class="pila-titulo" tabindex="-1">3 paradas aquí</h3>', self.s['html'])
+        self.assertIn('Toca una parada para ver todas sus salidas', self.s['html'])
+        self.assertNotIn('lo que falta', self.s['html'])
+
+    def test_se_abre_como_una_parada_sin_acercar_el_mapa_y_con_el_foco_en_el_titulo(self):
+        self.assertEqual(self.s['ll'], [1, 1])
+        self.assertIsNone(self.s['parada'], 'la pila no es una parada: no lleva la estrella de una sola')
+        self.assertEqual(self.s['zoomMin'], 0, 'no acerca el mapa: la pila que tocas sigue siendo la que ves')
+        self.assertEqual(self.s['foco'], {'preventScroll': True})
+
+    def test_cada_tarjeta_lleva_la_estrella_de_su_parada(self):
+        self.assertEqual(self.s['estrellas'], [['0', 'euskotren:3'], ['1', 'dbus:12'], ['2', 'lurraldebus:7']])
+
+    def test_cada_parada_enseña_sus_dos_primeras_salidas_y_la_que_falla_lo_dice_sin_afectar_a_las_demas(self):
+        self.assertEqual(sorted(self.s['pedidasSalidas']), ['dbus:12', 'euskotren:3', 'lurraldebus:7'])
+        uls = self.s['uls']
+        self.assertEqual(uls[0].count('<li class="salida"'), 2)
+        self.assertEqual(uls[2].count('<li class="salida"'), 2)
+        self.assertEqual(uls[1], '<li class="sin-pasos">Sin datos ahora</li>')
+
+    def test_las_filas_no_siguen_ningun_bus_y_llevan_a_la_ficha_de_su_parada(self):
+        self.assertNotIn('data-viaje="v', self.s['uls'][0], 'en la lista no se sigue un viaje (eso es de Cerca)')
+        self.assertIn('Abrir la parada: ', self.s['uls'][0])
+
+    def test_la_cadena_nueva_esta_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave, eu, en in (('{n} paradas aquí', '{n} geltoki hemen', '{n} stops here'),
+                              ('{n} paradas aquí: {lista}', '{n} geltoki hemen: {lista}', '{n} stops here: {lista}'),
+                              ('Toca una parada para ver todas sus salidas', 'Ukitu geltoki bat bere irteera guztiak ikusteko', 'Tap a stop to see all its departures')):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
+            for traduccion in (eu, en):
+                if traduccion:
+                    self.assertIn(f"'{clave}': '{traduccion}'", i18n)
+
+    def test_tocar_la_cabecera_de_una_tarjeta_abre_la_ficha_de_esa_parada(self):
+        self.assertEqual(self.s['abiertas'], ['dbus:12'], 'la 2.ª tarjeta (data-i=1) es la parada dbus:12')
+
+
+HARNES_HOJA_PILA = r"""
+globalThis.t = (s, o) => (o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s);
+const modo = process.argv[3] || 'movil';
+globalThis.window = { matchMedia: () => ({ matches: modo !== 'ancho' }) };
+const hijo = () => ({ isConnected: true, innerHTML: '', querySelectorAll: () => [], focus() {} });
+const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: hijo });
+const els = {}, teclas = [];
+globalThis.document = { querySelector: (s) => (els[s] ||= el()), createElement: () => ({ className: '', innerHTML: '' }), addEventListener: (ev, f) => { if (ev === 'keydown') teclas.push(f); }, body: { dataset: {} } };
+globalThis.fetch = () => Promise.reject(new Error('sin red'));
+const capa = () => ({ addTo() { return this; }, remove() {}, clearLayers() {}, addLayers() {}, addLayer() {}, removeLayer() {}, removeLayers() {}, on() { return this; }, hasLayer: () => false });
+const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => o, latLng: (a, b) => [a, b], marker: () => ({ on() { return this; } }),
+  popup: (o) => { const p = { o, setLatLng() { return this; }, setContent(c) { contenidos.push(typeof c); return this; }, openOn() { return this; }, getElement: () => el(), update() { reencajes++; } }; return p; } };
+let desplazado = 0, popups = 0, reencajes = 0;
+const contenidos = [];
+const mapa = { on() {}, getZoom: () => 17, setView() {}, hasLayer: () => true, getSize: () => ({ y: 800 }), getContainer: () => ({ getBoundingClientRect: () => ({ top: 0 }) }), panBy: (d) => { desplazado -= d[1]; },
+  latLngToContainerPoint: ([lat]) => ({ x: 0, y: lat + desplazado }), closePopup: () => { popups++; } };
+const { crearParadas } = await import(process.argv[2] + '/paradas.js');
+const { crearPilas } = await import(process.argv[2] + '/pilas.js');
+const par = crearParadas({ estado: { seleccion: new Set(), todas: [] }, L, mapa, params: new URLSearchParams(), verGrupo: () => true, lineaFoco: () => null,
+  lineasActivas: () => [], avisosParada: () => [], htmlAvisosTarjeta: () => '', etiquetaSalida: () => '', enfocarBus: () => {}, tus: { ponerEstrella() {} }, alAbrir() {} });
+const pilas = crearPilas({ paradas: par, tus: { ponerEstrella() {} }, etiquetaSalida: () => '', htmlSalidas: () => '' });
+const hoja = document.querySelector('#hoja-parada');
+const lista = [{ id: 'dbus:1', nombre: 'A', grupo: 'dbus', tipo: 'bus' }, { id: 'dbus:2', nombre: 'B', grupo: 'dbus', tipo: 'bus' }];
+hoja.getBoundingClientRect = () => ({ top: 800 - 480 });      // 60 % de 800 al llenarse con muchas paradas
+const icono = { isConnected: true, focos: 0, focus() { this.focos++; } };
+const abierta = pilas.abrir(lista, [700, 0], icono);
+const base = desplazado;
+if (modo === 'oculta') hoja.hidden = true;       // la persona cierra la hoja antes de que lleguen las salidas
+await abierta;
+for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+const yMarca = mapa.latLngToContainerPoint([700]).y;
+const esc = () => teclas.forEach((f) => f({ key: 'Escape' }));
+hoja.hidden = false; popups = 0; icono.focos = 0; esc();
+const trasPrimera = { hoja: hoja.hidden, popups, focos: icono.focos };
+esc();
+const trasSegunda = { hoja: hoja.hidden, popups, focos: icono.focos };
+console.log(JSON.stringify({ desplazado: desplazado - (modo === 'movil' ? 0 : base), reencajes, contenidos, yMarca, bordeHoja: hoja.getBoundingClientRect().top, trasPrimera, trasSegunda }));
+"""
+
+
+class TestHojaDePilaJs(unittest.TestCase):
+    """Revisión de #173: la marca de la pila queda visible sobre la hoja (sin acercar el mapa) y Escape cierra solo lo de arriba."""
+
+    _salida = {}
+
+    def ejecutar(self, modo):
+        if modo not in TestHojaDePilaJs._salida:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'hoja.mjs'
+                guion.write_text(HARNES_HOJA_PILA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL), modo], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestHojaDePilaJs._salida[modo] = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestHojaDePilaJs._salida[modo]
+
+    @property
+    def s(self):
+        return self.ejecutar('movil')
+
+    def test_la_marca_queda_por_encima_de_la_hoja_ya_llena(self):
+        self.assertLessEqual(self.s['yMarca'], self.s['bordeHoja'] - 40, 'con la hoja al 60 % la marca sigue a la vista, con 40 px de aire')
+
+    def test_escape_cierra_primero_la_hoja_y_devuelve_el_foco_a_la_marca(self):
+        self.assertEqual(self.s['trasPrimera'], {'hoja': True, 'popups': 0, 'focos': 1}, 'con la hoja abierta, Escape cierra la hoja y no toca la ventana')
+
+    def test_escape_sin_hoja_cierra_la_ventana(self):
+        self.assertEqual(self.s['trasSegunda']['popups'], 1)
+
+
+    def test_en_pantalla_ancha_no_se_desplaza_el_mapa_y_la_ventana_se_vuelve_a_encajar(self):
+        # Revisión de #173: con #hoja-parada oculta su borde vale 0 y el mapa saltaba +230 y +285 px (la ventana quedaba bajo la cabecera)
+        r = self.ejecutar('ancho')
+        self.assertEqual(r['desplazado'], 0)
+        self.assertGreaterEqual(r['reencajes'], 1, 'al llegar las salidas la ventana crece: se vuelve a encajar')
+        # Leaflet vuelve a poner el contenido en update(): con un texto borraría las salidas recién cargadas, con un nodo no
+        self.assertEqual(r['contenidos'][-1], 'object', 'el contenido final de la ventana debe ser un nodo, no un texto')
+
+    def test_con_la_hoja_cerrada_antes_de_las_salidas_el_mapa_no_se_mueve(self):
+        r = self.ejecutar('oculta')
+        self.assertEqual(r['desplazado'], 0)
 
 
 HARNES_CERCA = r"""
@@ -2301,7 +2638,7 @@ globalThis.window = { matchMedia: () => ({ matches: true }) };      // móvil: l
 const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: () => null });
 const els = {};
 globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListener() {}, body: { dataset: {} } };
-const L = { markerClusterGroup: () => ({ addTo() { return this; }, remove() {} }), layerGroup: () => ({ addTo() { return this; }, remove() {} }),
+const L = { markerClusterGroup: () => ({ addTo() { return this; }, remove() {}, on() { return this; } }), layerGroup: () => ({ addTo() { return this; }, remove() {} }),
   divIcon: (o) => o, latLng: (a, b) => [a, b] };
 const registro = [];
 const clicks = [];

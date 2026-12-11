@@ -29,6 +29,15 @@ ORIGEN = (43.3183, -1.9812)   # Donostia
 GPS = datetime.now(timezone.utc).isoformat()
 FECHAS = [(date.today() + timedelta(days=i)).isoformat() for i in range(7)]
 
+# PA2 (#166), a más de 1 km de todo lo demás (no entran en Cerca): dos paradas de operadores distintos en el mismo punto (una
+# pila) y dos de Dbus a 20 m (a zoom 18, dos marcas sueltas; la segunda no carga: «Sin datos ahora»)
+PILA = (ORIGEN[0] + 0.012, ORIGEN[1] + 0.012)
+PAR = (ORIGEN[0] + 0.012, ORIGEN[1] + 0.016)
+PARADAS_PILAS = [['dbus:901', 'Plaza Pila', 'Donostia', PILA[0], PILA[1], 'dbus', 'bus'],
+                 ['lurraldebus:901', 'Plaza Pila', 'Donostia', PILA[0], PILA[1], 'lurraldebus', 'bus'],
+                 ['dbus:902', 'Par Uno', 'Donostia', PAR[0], PAR[1], 'dbus', 'bus'],
+                 ['dbus:903', 'Par Dos', 'Donostia', PAR[0] + 0.00018, PAR[1], 'dbus', 'bus']]
+
 SALIDAS = {
     '/api/datos': {
         'modo': 'directo', 'fuentes': {'Posiciones': {'estado': 'ok'}}, 'gtfs': {'disponible': True},
@@ -66,7 +75,7 @@ SALIDAS = {
     '/api/plan/paradas': {'paradas': [['euskotren:1', 'Amara', 'Donostia', ORIGEN[0] + 0.001, ORIGEN[1], 'euskotren', 'tren'],
                                       ['euskotren:2', 'Amara', 'Donostia', ORIGEN[0] + 0.0012, ORIGEN[1], 'euskotren', 'tren'],
                                       ['dbus:135', 'Boulevard', 'Donostia', ORIGEN[0] - 0.002, ORIGEN[1], 'dbus', 'bus'],
-                                      ['renfe:1', 'Donostia-Atotxa', 'Donostia', ORIGEN[0] + 0.004, ORIGEN[1], 'renfe', 'tren']]},
+                                      ['renfe:1', 'Donostia-Atotxa', 'Donostia', ORIGEN[0] + 0.004, ORIGEN[1], 'renfe', 'tren']] + PARADAS_PILAS},
     '/api/plan/parada': {'nombre': 'Amara', 'municipio': 'Donostia', 'operador': 'Euskotren', 'lineas': [
         {'grupo': 'euskotren', 'linea': 'E1', 'destino': 'Hendaia', 'color': '#1747a6',
          'operador_id': 'euskotren', 'pasos': [{'minutos': 4, 'hora': '10:04', 'tiempo_real': True, 'viaje': 'v1', 'posicion': True}]},
@@ -482,6 +491,8 @@ def comprobar_toque_parada(pag, lengua, capturas=None):
       for (const p of todas) {
         if (p.x < 60 || p.x > innerWidth - 60 || p.y < m.y + 120 || p.y > innerHeight - 300) continue;
         if (todas.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 90)) continue;
+        const sobre = document.elementFromPoint(p.x + 19, p.y + 18);       // el punto a 26 px debe ser mapa, no un panel (el marcador de la simulación)
+        if (!sobre || !(p.i.contains(sobre) || sobre.closest('.leaflet-map-pane'))) continue;
         return { x: p.x, y: p.y, w: p.w, h: p.h, nombre: p.i.title }; }
       return null; })()"""
     p = ev(buscar)
@@ -519,6 +530,179 @@ def comprobar_toque_parada(pag, lengua, capturas=None):
     pag.wait_for_timeout(300)
     if not ev(cerrada):
         fallos.append('Toques: un toque a 26 px del centro de una parada no cierra la ficha abierta')
+    return fallos
+
+
+def comprobar_pila_ancha(pag, lengua, capturas=None):
+    """Revisión de #173, a 900 px o más (la lista de la pila es una ventana de Leaflet): con toque real del ratón, al llegar las salidas la ventana
+    crece y se vuelve a encajar: su borde de arriba queda por debajo de la cabecera y el de abajo dentro de la pantalla, con el título a la vista."""
+    ev = pag.evaluate
+    ev(f"__mapa.setView([{PILA[0]}, {PILA[1]}], 16, {{animate: false}}); 0")
+    pag.wait_for_timeout(1500)
+    punto = ev("""() => { const i = [...document.querySelectorAll('.icono-parada.pila')].find((e) => e.querySelector('[role=img]')?.getAttribute('aria-label')?.includes('Plaza Pila'));
+      if (!i) return null; const r = i.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""")
+    if not punto:
+        return ['Pila ancha: no sale la pila de Plaza Pila']
+    pag.mouse.click(*punto)
+    try:
+        pag.wait_for_selector('.leaflet-popup .pila-titulo', timeout=3000)
+        pag.wait_for_selector('.leaflet-popup .cerca-tarjeta[data-i="1"] .salida', timeout=5000)
+    except Exception:
+        return ['Pila ancha: tocar la pila no abre la ventana con las salidas de sus dos paradas']
+    pag.wait_for_timeout(800)
+    caja = ev("""() => { const p = document.querySelector('.leaflet-popup').getBoundingClientRect(), t = document.querySelector('.leaflet-popup .pila-titulo').getBoundingClientRect(),
+      c = document.querySelector('.cabecera').getBoundingClientRect(); return { top: p.top, bottom: p.bottom, titulo: t.top, cabecera: c.bottom, alto: innerHeight }; }""")
+    fallos = []
+    if caja['top'] < caja['cabecera'] - 1 or caja['titulo'] < caja['cabecera'] - 1:
+        fallos.append(f'Pila ancha: la ventana queda bajo la cabecera ({caja})')
+    if caja['bottom'] > caja['alto']:
+        fallos.append(f'Pila ancha: la ventana se sale por abajo ({caja})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-pila-ancha.png')
+    return fallos
+
+
+TITULO_PILA = {'es': r'^2 paradas aquí', 'eu': r'^2 geltoki hemen', 'en': r'^2 stops here'}
+
+
+def comprobar_pila(pag, lengua, capturas=None):
+    """PA2 (#166), con toques reales: dos paradas de operadores distintos en el mismo punto salen como UNA pila; su lista enseña las dos
+    (delante la de Dbus) con sus salidas, la estrella de una tarjeta guarda solo esa parada, la cabecera de la segunda abre su ficha,
+    Escape cierra; a zoom 18 dos paradas a 20 m son dos marcas sueltas (una sin datos: «Sin datos ahora» y la otra normal); y con un
+    operador oculto sus paradas no cuentan en la pila."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    ev = pag.evaluate
+    fallos = []
+    pedidos = []
+    pag.on('request', lambda r: pedidos.append(r.url) if '/api/plan/parada' in r.url else None)
+    pag.click('.pestana-app[data-vista="mapa"]')           # en Cerca, su hoja tapa media pantalla
+    pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
+    vista = ev("[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]")
+    ir = lambda p, z: (ev(f"__mapa.setView([{p[0]}, {p[1]}], {z}, {{animate: false}}); 0"), pag.wait_for_timeout(1500))
+    cerrar = lambda: (ev("document.querySelector('#hoja-parada').hidden = true; __mapa.closePopup(); 0"), pag.wait_for_timeout(700))
+    centro_pila = """() => { const i = [...document.querySelectorAll('.icono-parada.pila')].find((e) => e.querySelector('[role=img]')?.getAttribute('aria-label')?.includes('Plaza Pila'));
+      if (!i) return null; const r = i.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height,
+        etiqueta: i.querySelector('[role=img]').getAttribute('aria-label') }; }"""
+    ir(PILA, 17)
+    a_ancho = lambda: ev('innerWidth') - 30           # al borde derecho del mapa, sin controles a esa altura
+    pila = ev(centro_pila)
+    if not pila:
+        return ['Pila: dos paradas de operadores distintos en el mismo punto no salen como una pila']
+    if abs(pila['w'] - 44) > .5 or abs(pila['h'] - 44) > .5:
+        fallos.append(f'Pila: la caja tocable mide {pila["w"]:.0f}×{pila["h"]:.0f} y debe medir 44×44')
+    if not re.search(r'(2 paradas aquí|2 geltoki hemen|2 stops here): Plaza Pila, Plaza Pila', pila['etiqueta']):
+        fallos.append(f'Pila: etiqueta accesible inesperada ({pila["etiqueta"]!r})')
+    if ev("document.querySelectorAll('.icono-parada:not(.pila)[title=\"Plaza Pila\"]').length"):
+        fallos.append('Pila: además de la pila salen marcas sueltas de sus paradas')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-pila-mapa.png')
+    pag.touchscreen.tap(pila['x'], pila['y'])
+    try:
+        pag.wait_for_selector('#hoja-parada:not([hidden]) .pila-titulo', timeout=3000)
+        pag.wait_for_selector('#hoja-parada .cerca-tarjeta[data-i="1"] .salida', timeout=5000)
+    except PlaywrightTimeout:
+        return fallos + ['Pila: tocar la pila no abre la lista con las salidas de sus dos paradas']
+    titulo = ev("document.querySelector('.pila-titulo').textContent")
+    if not re.search(TITULO_PILA[lengua], titulo):
+        fallos.append(f'Pila: título inesperado ({titulo!r})')
+    if ev("document.activeElement?.classList.contains('pila-titulo')") is not True:
+        fallos.append('Pila: el foco no está en el título de la lista')
+    if ev("[...document.querySelectorAll('#hoja-parada .cerca-tarjeta')].map((c) => c.dataset.id).join()") != 'dbus:901,lurraldebus:901':
+        fallos.append('Pila: las tarjetas no son las dos paradas, la de Dbus delante')
+    if ev("[...document.querySelectorAll('#hoja-parada .cerca-tarjeta')].map((c) => c.querySelectorAll('.salida').length).join()") != '2,2':
+        fallos.append('Pila: cada tarjeta debe enseñar sus 2 próximas salidas')
+    if ev("document.querySelectorAll('#hoja-parada .estrella-parada').length") != 2:
+        fallos.append('Pila: cada tarjeta lleva su estrella')
+    if ev("document.querySelector('#hoja-parada .pila-sub').textContent.trim().length") < 5:
+        fallos.append('Pila: falta el subtítulo')
+    pag.wait_for_timeout(400)
+    if ev("(() => { const i = [...document.querySelectorAll('.icono-parada.pila')].find((e) => e.querySelector('[role=img]')?.getAttribute('aria-label')?.includes('Plaza Pila'));"
+          " return !i || i.getBoundingClientRect().bottom > document.querySelector('#hoja-parada').getBoundingClientRect().top; })()"):
+        fallos.append('Pila: con la lista abierta la marca de la pila queda tapada por la hoja')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-pila-lista.png')
+    # la estrella de la segunda guarda solo esa parada
+    pag.click('#hoja-parada .cerca-tarjeta[data-i="1"] .estrella-parada')
+    guardadas = ev("JSON.parse(localStorage.getItem('plataforma.paradas')).map((p) => p.id).filter((i) => i.endsWith(':901'))")
+    if guardadas != ['lurraldebus:901']:
+        fallos.append(f'Pila: la estrella de una tarjeta debe guardar solo esa parada ({guardadas})')
+    pag.click('#hoja-parada .cerca-tarjeta[data-i="1"] .estrella-parada')
+    # la cabecera de la segunda abre su ficha individual (otra lista de salidas, sin título de pila)
+    pedidos.clear()
+    pag.click('#hoja-parada .cerca-tarjeta[data-i="1"] .cerca-cab')
+    try:
+        pag.wait_for_function("!document.querySelector('#hoja-parada .pila-titulo') && document.querySelector('#hoja-parada .parada-card h3')", timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Pila: la cabecera de una tarjeta no abre la ficha de esa parada')
+    if not any('lurraldebus%3A901' in u or 'lurraldebus:901' in u for u in pedidos):
+        fallos.append('Pila: la ficha abierta desde la lista no es la de la segunda parada')
+    # Escape cierra
+    cerrar()
+    ir(PILA, 17)                      # abrir la ficha movió el mapa
+    pila = ev(centro_pila)
+    pag.touchscreen.tap(pila['x'], pila['y'])
+    pag.wait_for_selector('#hoja-parada:not([hidden]) .pila-titulo', timeout=3000)
+    pag.keyboard.press('Escape')
+    pag.wait_for_timeout(300)
+    if not ev("document.querySelector('#hoja-parada').hidden"):
+        fallos.append('Pila: Escape no cierra la lista')
+    # tocar el mapa (pasados los 600 ms) también la cierra
+    cerrar()
+    ir(PILA, 17)
+    pila = ev(centro_pila)
+    pag.touchscreen.tap(pila['x'], pila['y'])
+    pag.wait_for_selector('#hoja-parada:not([hidden]) .pila-titulo', timeout=3000)
+    pag.wait_for_timeout(800)
+    pag.touchscreen.tap(a_ancho(), 250)
+    pag.wait_for_timeout(300)
+    if not ev("document.querySelector('#hoja-parada').hidden"):
+        fallos.append('Pila: tocar el mapa no cierra la lista')
+    # un operador oculto no cuenta: sin Lurraldebus, la parada de Dbus sale sola
+    cerrar()
+    ev("document.querySelector('#btn-operadores').click()")
+    pag.click('#chips .chip[data-grupo="lurraldebus"]')
+    pag.keyboard.press('Escape')
+    pag.wait_for_timeout(800)
+    if ev(centro_pila) or not ev("document.querySelector('.icono-parada:not(.pila)[title=\"Plaza Pila\"]')"):
+        fallos.append('Pila: con Lurraldebus oculto, la pila debe dejar una sola marca de Dbus')
+    ev("document.querySelector('#btn-operadores').click()")
+    pag.click('#chips .chip[data-grupo="lurraldebus"]')
+    pag.keyboard.press('Escape')
+    pag.wait_for_timeout(800)
+    if not ev(centro_pila):
+        fallos.append('Pila: al volver a mostrar Lurraldebus la pila no vuelve')
+    # dos paradas a 20 m: pila de lejos (z15), dos marcas sueltas a zoom 18; la pila con una parada que falla dice «Sin datos ahora»
+    ir(PAR, 15)
+    centro_par = """() => { const i = [...document.querySelectorAll('.icono-parada.pila')].find((e) => e.querySelector('[role=img]')?.getAttribute('aria-label')?.includes('Par Uno'));
+      if (!i) return null; const r = i.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }"""
+    p15 = ev(centro_par)
+    if not p15:
+        fallos.append('Pila: dos paradas a 20 m no se juntan a zoom 15')
+    else:
+        pag.touchscreen.tap(p15['x'], p15['y'])
+        pag.wait_for_timeout(1500)
+        # «Par Dos» (la que falla) va antes que «Par Uno»: por nombre
+        tarjetas = ev("[...document.querySelectorAll('#hoja-parada .cerca-tarjeta')].map((c) => [c.dataset.id, c.querySelectorAll('.salida').length, c.querySelector('.sin-pasos')?.textContent ?? ''])")
+        esperado = {'es': 'Sin datos ahora', 'eu': 'Daturik ez orain', 'en': 'No data right now'}[lengua]
+        if tarjetas != [['dbus:903', 0, esperado], ['dbus:902', 2, '']]:
+            fallos.append(f'Pila: la parada que no carga debe decir «{esperado}» y la otra enseñar sus salidas ({tarjetas})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/{lengua}-pila-sin-datos.png')
+    cerrar()
+    ir(PAR, 18)
+    sueltas = ev("[...document.querySelectorAll('.icono-parada:not(.pila)')].map((e) => e.title).filter((n) => n.startsWith('Par ')).sort().join()")
+    if sueltas != 'Par Dos,Par Uno' or ev("document.querySelectorAll('.icono-parada.pila').length") and ev(centro_par):
+        fallos.append(f'Pila: a zoom 18 dos paradas a 20 m deben verse como dos marcas sueltas ({sueltas!r})')
+    # revisión de #173: una estación suelta (Amara) sigue pintada al alejar el zoom de 16 a 14 y al volver a 17
+    estacion = (ORIGEN[0] + 0.001, ORIGEN[1])
+    for z in (16, 14, 17, 14):
+        ir(estacion, z)
+        if not ev("!!document.querySelector('.leaflet-marker-pane .icono-parada[title=\"Amara\"]')"):
+            fallos.append(f'Pila: la estación Amara no se ve a zoom {z} tras cambiar de zoom')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-pila-zoom18-dos-marcas.png')
+    ir(vista[:2], vista[2])
+    cerrar()
     return fallos
 
 
@@ -705,6 +889,10 @@ def main(argv=None) -> int:
     ap.add_argument('--ancho', type=int, default=390, help='ancho del móvil simulado (360 y 390 en la revisión)')
     ap.add_argument('--capturas', help='carpeta donde guardar una captura por pestaña')
     a = ap.parse_args(argv)
+    if a.modo == 'todos' and a.junto_al_bus:
+        # --junto-al-bus solo vale en directo (el bus está quieto): en simulación se mueve por su recorrido y el toque a su centro fallaba
+        # (así «--junto-al-bus» sin --modo daba un fallo falso en el pase de simulación)
+        return main([x for x in (sys.argv[1:] if argv is None else argv)] + ['--modo', 'directo'])
     if a.modo == 'todos':
         resto = [x for x in (sys.argv[1:] if argv is None else argv)]
         return max([main(resto + ['--modo', m]) for m in ('directo', 'simulacion')] + [main(resto + ['--modo', 'directo', '--junto-al-bus'])])
@@ -733,6 +921,8 @@ def main(argv=None) -> int:
             ficha = json.loads(json.dumps(salidas[ruta]))
             ficha['lineas'][0]['pasos'] = [{'minutos': 9, 'hora': '10:13', 'tiempo_real': True, 'viaje': 'v2', 'posicion': True}]
             route.fulfill(status=200, content_type='application/json', body=json.dumps(ficha))
+        elif ruta == '/api/plan/parada' and 'id=dbus%3A903' in route.request.url:     # PA2: una parada de la pila que no carga
+            route.fulfill(status=503, content_type='application/json', body='{}')
         elif ruta == '/api/plan/parada' and 'id=renfe%3A1' in route.request.url:     # una parada sin salidas
             route.fulfill(status=200, content_type='application/json', body=json.dumps({**salidas[ruta], 'nombre': 'Donostia-Atotxa', 'lineas': []}))
         elif ruta in salidas:
@@ -750,8 +940,8 @@ def main(argv=None) -> int:
         pag = ctx.new_page()
         def consola(m):
             # Lo abortado a propósito fuera del servidor local (teselas, fuentes) no cuenta
-            if m.type == 'error' and 'linea=B2' in m.location.get('url', ''):
-                return   # el 404 del búho sin servicio es lo que se prueba
+            if m.type == 'error' and ('linea=B2' in m.location.get('url', '') or 'id=dbus%3A903' in m.location.get('url', '')):
+                return   # el 404 del búho sin servicio y el 503 de la parada que no carga son lo que se prueba
             if m.type == 'error' and (m.location.get('url', '').startswith(base) or not m.location.get('url')
                                       or 'Failed to load resource' not in m.text):
                 fallos.append(f'consola: {m.text} {m.location.get("url", "")}')
@@ -796,6 +986,13 @@ def main(argv=None) -> int:
                     fallos.append('modo simulación: el marcador no se muestra')
         except PlaywrightTimeout:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
+        if a.ancho >= 900:         # pantalla ancha: solo lo de la ventana de la pila (el resto del humo es del móvil)
+            fallos += comprobar_pila_ancha(pag, a.lengua, a.capturas)
+            nav.close()
+            srv.shutdown()
+            fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
+            print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {a.ancho} px, solo la pila)')
+            return 1 if fallos else 0
         fallos += comprobar_mapa(pag)
         fallos += comprobar_toque_bus(pag)
         fallos += comprobar_toque_tren(pag)
@@ -803,6 +1000,7 @@ def main(argv=None) -> int:
             fallos += comprobar_vehiculos_junto_a_paradas(pag)
         else:
             fallos += comprobar_toque_parada(pag, a.lengua, a.capturas)
+            fallos += comprobar_pila(pag, a.lengua, a.capturas)
         for vista in (() if a.junto_al_bus else ('mapa', 'lineas', 'cerca', 'info')):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
             try:
@@ -818,7 +1016,7 @@ def main(argv=None) -> int:
                     marcas = pag.evaluate("[...document.querySelectorAll('.cerca-marca')].map((e) => e.textContent).join()")
                     if numeros != '1,2,3' or marcas != numeros:
                         fallos.append(f'Cerca: numeración de la lista ({numeros}) y del mapa ({marcas})')
-                    if 'Amara' not in pag.evaluate("document.querySelector('.cerca-tarjeta[data-i=\"0\"]').textContent"):
+                    if 'Amara' not in pag.evaluate("document.querySelector('#cerca-lista .cerca-tarjeta[data-i=\"0\"]').textContent"):
                         fallos.append('Cerca: la estación más cercana no va la primera')
                 except PlaywrightTimeout:
                     fallos.append('Cerca: no salen las tres paradas con sus salidas')

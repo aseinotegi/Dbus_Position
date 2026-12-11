@@ -4,6 +4,26 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.71.0 · Paradas apiladas (#166, PA2)
+
+**Hecho**: PR #173 (frontend), segunda parte del plan del estratega: un único `markerClusterGroup` (radio 24 px, sin
+zoom ni abanico al tocar) sustituye a los seis clústeres por operador; las paradas que se pisarían forman una pila
+con lista «{n} paradas aquí» (`pilas.js`); las estaciones entran en el grupo desde z15. Herramienta manual versionada
+`humo/medir_solapes.py` con `humo/paradas-donostia.json` (513 paradas, datos abiertos). Estratega, sobre capturas:
+disco trasero del color de su operador (parecía un globo), separación y tope del 60 % en la lista, subtítulo
+«Toca una parada para ver todas sus salidas», Escape por capas. Revisor: BLOQUEADO dos veces (una estación
+desaparecía al bajar de z15 a z14; en pantalla ancha la ventana quedaba a −77 px porque `dejarVisible` desplazaba el
+mapa con la hoja oculta, y `popup.update()` borraba las salidas) y APROBADO. El fallo del humo `--junto-al-bus` era
+del propio humo en simulación (el bus se mueve), no de la regla de toque. «Falla antes»: 48686535222, 48693723212 y
+48700014251. Pruebas 585 → 608.
+
+**Cifras** (simulación de la regla, 390 px, «Todo», z15–18): marca×zoom tapadas ≥ 50 % 16,5 % → 1,0 % y > 25 %
+51,3 % → 2,0 %; paradas distintas ≥ 50 % 22,0 % → 1,8 % y > 25 % 60,1 % → 2,9 % (a 360 px, 2,5 % y 11,6 %). Con radio
+28 px no mejora por paradas distintas. **Decisión del equipo (IA)**: se acepta 24 px aunque por paradas distintas no
+se llega al ≤ 1 % de #166, por la magnitud de la mejora y porque `paradaDelToque` resuelve el toque; lo valida el
+director en la calle. Pendiente: humo a 1280 px en la CI (operacion); la lista de una pila no se refresca sola;
+insignia con número para pilas de 3 o más solo si hace falta.
+
 ## 11/12/2026 (viernes) · v0.70.4 · Paradas: área tocable de 44 px (#165, PA1)
 
 **Hecho**: PR #168 (frontend), primera parte del plan del estratega para las paradas apiladas: caja tocable de 44×44
