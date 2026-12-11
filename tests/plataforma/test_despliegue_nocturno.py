@@ -34,6 +34,11 @@ class Mundo(md.Sistema):
         self.falla_build = opciones.get('falla_build', False)
         self.enfermos_tras_up = set(opciones.get('enfermos_tras_up', ()))
         self.http_roto = set(opciones.get('http_roto', ()))
+        # {puerto: segundos}: recién arrancado, no contesta (sin respuesta) hasta pasados esos segundos
+        self.http_lento = dict(opciones.get('http_lento', {}))
+        self.lento_solo_nuevo = opciones.get('lento_solo_nuevo', False)
+        # (servicio, segundos): la versión nueva se reinicia una vez al llevar esos segundos en marcha
+        self.reinicia_a_los = opciones.get('reinicia_a_los')
         self.reinicia = set(opciones.get('reinicia', ()))
         self.reversion_enferma = opciones.get('reversion_enferma', False)
         self.copia_ahora_ok = opciones.get('copia_ahora_ok', True)
@@ -42,7 +47,7 @@ class Mundo(md.Sistema):
         self.corte = opciones.get('corte')  # 'sigterm' o 'luz' justo después de `up -d`
         self.sigterm_al_revertir = opciones.get('sigterm_al_revertir', False)
         self.protegido = False
-        self.reloj = AHORA
+        self.reloj = AHORA - dt.timedelta(days=1)  # los contenedores de antes llevan un día en marcha
         self.avisos, self.ordenes = [], []
         self.n = 0
         self.imagenes = {'transporte-app:local': 'img-viejo'}
@@ -50,10 +55,12 @@ class Mundo(md.Sistema):
         self.contenedores['postgres'] = self._nuevo('img-postgres')
         self.contenedores['fondo-mapa'] = self._nuevo('img-fondo', 'starting')  # salud cada 30 min
         self.contenedores['preparar-bd'] = {**self._nuevo('img-viejo'), 'estado': 'exited'}
+        self.reloj = AHORA
 
     def _nuevo(self, imagen, salud='healthy'):
         self.n += 1
-        return {'id': f'c{self.n}', 'imagen': imagen, 'estado': 'running', 'salud': salud, 'reinicios': 0}
+        return {'id': f'c{self.n}', 'imagen': imagen, 'estado': 'running', 'salud': salud, 'reinicios': 0,
+                'creado': self.reloj}
 
     def ahora(self):
         return self.reloj
@@ -66,6 +73,12 @@ class Mundo(md.Sistema):
         for s in self.reinicia:  # solo la versión nueva es inestable
             if self.contenedores[s]['imagen'] == 'img-nuevo':
                 self.contenedores[s]['reinicios'] += 1
+        if self.reinicia_a_los:
+            s, segundos = self.reinicia_a_los
+            c = self.contenedores[s]
+            if c['imagen'] == 'img-nuevo' and self.reloj - c['creado'] >= dt.timedelta(seconds=segundos):
+                c['reinicios'] += 1
+                self.reinicia_a_los = None
 
     def proteger(self):
         self.protegido = True  # el guion real ignora SIGTERM y SIGINT desde aquí
@@ -80,6 +93,11 @@ class Mundo(md.Sistema):
         puertos = {8001: 'backend', 8002: 'dbus-mapa', 8004: 'planificador'}
         rotos = [p for p in self.http_roto
                  if f':{p}/' in url and self.contenedores[puertos[p]]['imagen'] == 'img-nuevo']
+        for p, segundos in self.http_lento.items():
+            c = self.contenedores[puertos[p]]
+            if f':{p}/' in url and (c['imagen'] == 'img-nuevo' or not self.lento_solo_nuevo) \
+                    and self.reloj - c['creado'] < dt.timedelta(seconds=segundos):
+                return 0
         return 500 if rotos else 200  # solo la versión nueva falla
 
     def json_url(self, url):
@@ -294,6 +312,31 @@ class DespliegueNocturno(unittest.TestCase):
         self.assertEqual(md.nocturno(m), 1)
         self.assertEqual(m.head, VIEJO)
         self.assertIn('backend: /salud responde 500', self.ultimo()['problemas'])
+
+    def test_servicio_sano_que_tarda_en_contestar_tras_arrancar_no_revierte(self):
+        # 11/12/2026: la simulación, sana para Docker, no contestaba aún a «/» justo tras arrancar; el guion lo
+        # comprobaba una sola vez, revertía la 0.75.0 y daba por fallida también la vuelta atrás (por lo mismo)
+        m = self.mundo(http_lento={8002: 180})
+        self.assertEqual(md.nocturno(m), 0)
+        self.assertEqual(self.ultimo()['resultado'], 'desplegado')
+        self.assertEqual(m.head, NUEVO)
+
+    def test_servicio_que_no_contesta_revierte_tras_esperar_lo_previsto(self):
+        m = self.mundo(http_lento={8002: 10 ** 6}, lento_solo_nuevo=True)
+        self.assertEqual(md.nocturno(m), 1)
+        ultimo = self.ultimo()
+        self.assertEqual(ultimo['resultado'], 'revertido')
+        self.assertIn('dbus-mapa: /salud responde nada', ultimo['problemas'])
+        self.assertGreaterEqual(m.reloj - AHORA, dt.timedelta(seconds=self.cfg.espera_s))
+
+    def test_reinicio_mientras_se_espera_a_que_contesten_revierte(self):
+        # La espera de HTTP puede durar minutos (la simulación entrenando); un reinicio en ella (p. ej. un OOM)
+        # tiene que contar aunque después el servicio aguante los 2 minutos de estabilidad
+        m = self.mundo(http_lento={8002: 180}, reinicia_a_los=('planificador', 60))
+        self.assertEqual(md.nocturno(m), 1)
+        ultimo = self.ultimo()
+        self.assertEqual(ultimo['resultado'], 'revertido')
+        self.assertIn('planificador: se ha reiniciado', ultimo['problemas'])
 
     def test_servicio_que_se_reinicia_tras_quedar_sano_revierte(self):
         m = self.mundo(reinicia={'planificador'})

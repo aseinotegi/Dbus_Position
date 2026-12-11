@@ -21,6 +21,7 @@ import datetime as dt
 import fcntl
 import json
 import fnmatch
+import http.client
 import os
 import pwd
 import re
@@ -83,12 +84,15 @@ class Sistema:
         return r
 
     def http(self, url, timeout=15):
+        """Código HTTP, o 0 si no hubo respuesta; el motivo (rechazada, tiempo agotado…) queda en el registro."""
         try:
             with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310 (URL de la propia máquina)
                 return r.status
         except urllib.error.HTTPError as e:
             return e.code
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            motivo = getattr(e, 'reason', None) or e
+            self.registrar(f'{url}: sin respuesta ({type(motivo).__name__}: {motivo})'[:300])
             return 0
 
     def json_url(self, url):
@@ -274,6 +278,10 @@ def problemas_contenedores(s, esperados, lentos=frozenset(), preparar=True):
 
 
 def problemas_http(s, esperados):
+    """Cada servicio con HTTP debe responder 2xx. Un servicio sano según Docker puede tardar en contestar a una ruta
+    distinta de la de su healthcheck (la simulación, recién arrancada, entrena su modelo): se reintenta hasta
+    `espera_s` y solo cuenta como problema lo que sigue sin responder al final (el motivo, en el registro)."""
+    pendientes = {}
     problemas = []
     for n, (puerto, ruta) in s.cfg.http.items():
         if n not in esperados:
@@ -283,11 +291,18 @@ def problemas_http(s, esperados):
         if not direccion:
             problemas.append(f'{n}: sin puerto publicado')
             continue
-        direccion = direccion.replace('0.0.0.0:', '127.0.0.1:')
-        codigo = s.http(f'http://{direccion}{ruta}')
-        if not 200 <= codigo < 300:
-            problemas.append(f'{n}: {ruta} responde {codigo or "nada"}')
-    return problemas
+        pendientes[n] = (f'http://{direccion.replace("0.0.0.0:", "127.0.0.1:")}{ruta}', ruta)
+    limite = s.ahora() + dt.timedelta(seconds=s.cfg.espera_s)
+    while True:
+        fallos = {}
+        for n, (url, ruta) in pendientes.items():
+            codigo = s.http(url)
+            if not 200 <= codigo < 300:
+                fallos[n] = f'{n}: {ruta} responde {codigo or "nada"}'
+        pendientes = {n: pendientes[n] for n in fallos}
+        if not pendientes or s.ahora() >= limite:
+            return problemas + list(fallos.values())
+        s.dormir(s.cfg.intervalo_s)
 
 
 def reinicios(s, ps, esperados):
@@ -313,10 +328,11 @@ def verificar(s, esperados, preparar=True):
         if s.ahora() >= limite:
             return problemas
         s.dormir(s.cfg.intervalo_s)
+    # La cuenta de reinicios empieza aquí: la espera de HTTP puede durar minutos y un reinicio en ella también cuenta
+    antes = reinicios(s, ps, esperados)
     problemas = problemas_http(s, esperados)
     if problemas:
         return problemas
-    antes = reinicios(s, ps, esperados)
     s.dormir(s.cfg.estabilidad_s)
     problemas, ps = problemas_contenedores(s, esperados, lento, preparar)
     if problemas:
