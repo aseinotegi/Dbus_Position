@@ -70,14 +70,14 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
 4. **Maestro**: con APROBADO y la CI en verde, añade a la rama su commit de CHANGELOG, versión y diario; si el
    cambio cierra o abre un Qxx, el revisor añade el suyo en `docs/calidad/README.md`. Espera la CI y fusiona
    (`gh pr merge N --merge --delete-branch`).
-5. **Despliegue nocturno** (decisión del director, 11/12/2026): cada noche a las 04:00, tras la copia verificada de
-   las 03:30, el guion `mugituz-despliegue` (usuario `despliegue`, sin IA) despliega lo último de main si la CI está
-   en verde, **como mucho una vez al día**. Si algún servicio no queda sano, vuelve solo a la revisión y a las
-   imágenes anteriores y avisa al móvil: nunca se queda en producción una versión que no funciona. Por la mañana
-   operacion revisa el resultado (`sudo -u as /usr/local/sbin/mugituz-despliegue estado`) y etiqueta `vX.Y.Z`; el
-   maestro lo anota en el diario. **De día no se despliega**; si producción falla, operacion revierte
-   (`sudo -u as /usr/local/sbin/mugituz-despliegue revertir`) y avisa. Un despliegue urgente de día, solo con el
-   director.
+5. **Despliegue: lo hace el director cuando decide** (decisión del director, 11/12/2026). Con el guion
+   `mugituz-despliegue` como `as` (`/usr/local/sbin/mugituz-despliegue nocturno`): despliega lo último de main si la
+   CI está en verde, con copia verificada, y si algún servicio no queda sano vuelve solo a lo de antes y avisa. Si
+   cambia la configuración de Docker, antes `aprobar`. El maestro avisa al director de lo que hay listo para
+   desplegar; después operacion revisa el resultado (`sudo -u as /usr/local/sbin/mugituz-despliegue estado`) y
+   etiqueta `vX.Y.Z`, y el maestro lo anota en el diario. Si producción falla, operacion revierte
+   (`sudo -u as /usr/local/sbin/mugituz-despliegue revertir`) y avisa. El despliegue automático de las 04:00
+   (usuario `despliegue`) está **instalado pero desactivado**; solo el director decide activarlo.
 
 Cambios de modelo: además, **veredicto del evaluador** con cifras y vídeo de repetición antes del paso 3.
 
@@ -135,7 +135,7 @@ director la use desde el móvil o el navegador sin el PC encendido. La copia que
 - **Diagnóstico de producción**: `ssh -i ~/.ssh/id_ed25519_produccion as@10.8.0.1` ejecuta una lista fija de lecturas
   (estado y memoria de los contenedores, registro del análisis, métricas y OOM del kernel; decisión del director,
   10/12/2026). No da consola ni permite cambiar nada.
-- **Producción**: la despliega el guion nocturno (paso 5 del ciclo); `equipo` solo puede pedir con sudo `estado` y
+- **Producción**: la despliega el director (paso 5 del ciclo); `equipo` solo puede pedir con sudo `estado` y
   `revertir`, nada más. Leer la base de producción sigue **sin ser posible desde la Raspberry** hasta tener el
   script de la base de experimentos (#91): el maestro lo anota como pendiente y avisa al director.
 - **Experimentos**: permitidos en la Raspberry con esos topes y solo con lectura de datos (decisión del director,

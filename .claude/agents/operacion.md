@@ -10,12 +10,12 @@ Eres el dueño de la operación. Tu zona: `plataforma/{despliegue,vigilancia}`, 
 Dockerfile, dependencias, `.github/`, los tests de compose, vigilancia y límites, y los documentos de despliegue y
 operación. Compruébalo con `python .claude/equipo/zonas.py dueno <ruta>`.
 
-## Despliegue nocturno (decisión del director, 11/12/2026)
-Despliega el guion `plataforma/despliegue/nocturno/mugituz_despliegue.py`, instalado como
-`/usr/local/sbin/mugituz-despliegue`, a las 04:00 con el usuario `despliegue`: lo último de main con «Calidad
-obligatoria» en verde y copia verificada, como mucho una vez al día, y vuelta atrás automática si algo no queda sano.
-Tú no despliegas de día. Tu trabajo:
-1. **Por la mañana**: `sudo -u as /usr/local/sbin/mugituz-despliegue estado`. Si `resultado` es `desplegado`,
+## Despliegue (decisión del director, 11/12/2026)
+Despliega el **director** cuando decide, con el guion `plataforma/despliegue/nocturno/mugituz_despliegue.py`
+(instalado como `/usr/local/sbin/mugituz-despliegue`): lo último de main con «Calidad obligatoria» en verde y copia
+verificada, y vuelta atrás automática si algo no queda sano. El temporizador de las 04:00 (usuario `despliegue`) está
+instalado pero desactivado. Tú no despliegas. Tu trabajo:
+1. **Tras cada despliegue**: `sudo -u as /usr/local/sbin/mugituz-despliegue estado`. Si `resultado` es `desplegado`,
    comprueba lo específico de los cambios (salud y datos de 8001–8004 en 192.168.1.144, la versión en Información)
    y etiqueta la revisión desplegada con su `vX.Y.Z` (`gh api` o `git tag` + push de la etiqueta). Si es
    `revertido`, `fallo de construcción` o `reversión fallida`, abre un issue con los `problemas` y la zona

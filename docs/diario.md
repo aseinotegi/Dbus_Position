@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · Despliegue a mano, automático preparado
+
+**Hecho**: PR #178 fusionado tras cuatro revisiones (Q29) e instalado en la Raspberry: usuario `despliegue` (uid
+995), guion en `/usr/local/sbin`, regla de sudo, temporizador y recuperación al arrancar. Permisos probados en
+real: cada usuario solo sus órdenes (estado, revertir o desplegar); denegados una consola como `as`, root, `mercados`,
+escribir el guion y escribir el estado de la reversión. **Prueba real de la vuelta atrás** en producción (OK del director), a la misma
+revisión 9b137b6: 19 servicios recreados con sus imágenes exactas, todo sano y estable en 271 s.
+**Decisión (director)**: por ahora despliega él cuando toque; el temporizador de las 04:00 queda instalado pero
+**desactivado**, preparado para el futuro. El equipo prepara lo desplegable y operacion revisa y etiqueta después.
+
 ## 11/12/2026 (viernes) · Despliegue nocturno (#91)
 
 **Decisión (director)**: producción se despliega de madrugada, como mucho una vez al día, con un usuario nuevo

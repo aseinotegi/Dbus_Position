@@ -158,6 +158,8 @@ detectado. Cada uno se convirtió en una prueba de regresión:
   madrugada, con un usuario propio (`despliegue`) y no con el suyo, y que una versión que no quede sana se retire
   sola: «No podemos dejar una versión desplegada que no funciona». La IA propone que lo haga un guion fijo, sin IA,
   con una regla de sudo de órdenes exactas, y a las 04:00 en vez de a las 2–3 para ir detrás de la copia verificada.
+  Ese mismo día, tras la prueba real de la vuelta atrás, el autor decide desplegar él mismo por ahora y dejar el
+  despliegue automático instalado pero desactivado, preparado para el futuro.
 
 ### 8. Responsabilidad, datos y ética
 - **Titular** de la aplicación, del aviso legal y del contacto.
