@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · sin versión · Pase visual obligatorio del revisor
+
+**Problema**: el director vio en producción (v0.73.0, ordenador) la pestaña Favoritos sin icono: a ≥ 900 px el svg
+se encogía a 0 px porque «Favoritos» es la etiqueta más larga de la barra en fila. Ni el autor, ni el estratega (que
+revisó capturas solo de móvil), ni el revisor ni el humo miraron ese ancho. Arreglo en curso (frontend, con una
+comprobación general en el humo: todo icono de la barra ≥ 18 px y ninguna etiqueta cortada a 360, 390, 900 y 1280
+px). **Cambio de proceso**: el revisor hace en cada PR de frontend su propio pase visual a 360, 390, 900 y 1280 px de
+cada pantalla tocada, abre y mira cada captura, y sin eso no aprueba (`.claude/agents/revisor.md`). El director pide
+sustituir al revisor si vuelve a pasar.
+
 ## 11/12/2026 (viernes) · v0.73.1 · Icono de Favoritos en pantalla ancha (#181)
 - **Qué**: a 900 px o más el svg de las pestañas encogía dentro de su fila flex (Favoritos 0×22, Cerca 16×22).
   `flex: none` en los iconos de tamaño fijo; humo `comprobar_iconos_pestanas` a 360, 390, 900 y 1280 px. PR #182,
