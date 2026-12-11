@@ -1347,15 +1347,19 @@ class TestListaDePilaJs(unittest.TestCase):
 
 HARNES_HOJA_PILA = r"""
 globalThis.t = (s, o) => (o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s);
-globalThis.window = { matchMedia: () => ({ matches: true }) };
-const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: () => null });
+const modo = process.argv[3] || 'movil';
+globalThis.window = { matchMedia: () => ({ matches: modo !== 'ancho' }) };
+const hijo = () => ({ isConnected: true, innerHTML: '', querySelectorAll: () => [], focus() {} });
+const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: hijo });
 const els = {}, teclas = [];
-globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListener: (ev, f) => { if (ev === 'keydown') teclas.push(f); }, body: { dataset: {} } };
+globalThis.document = { querySelector: (s) => (els[s] ||= el()), createElement: () => ({ className: '', innerHTML: '' }), addEventListener: (ev, f) => { if (ev === 'keydown') teclas.push(f); }, body: { dataset: {} } };
 globalThis.fetch = () => Promise.reject(new Error('sin red'));
 const capa = () => ({ addTo() { return this; }, remove() {}, clearLayers() {}, addLayers() {}, addLayer() {}, removeLayer() {}, removeLayers() {}, on() { return this; }, hasLayer: () => false });
-const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => o, latLng: (a, b) => [a, b], marker: () => ({ on() { return this; } }) };
-let desplazado = 0, popups = 0;
-const mapa = { on() {}, getZoom: () => 17, setView() {}, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0 }) }), panBy: (d) => { desplazado -= d[1]; },
+const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => o, latLng: (a, b) => [a, b], marker: () => ({ on() { return this; } }),
+  popup: (o) => { const p = { o, setLatLng() { return this; }, setContent(c) { contenidos.push(typeof c); return this; }, openOn() { return this; }, getElement: () => el(), update() { reencajes++; } }; return p; } };
+let desplazado = 0, popups = 0, reencajes = 0;
+const contenidos = [];
+const mapa = { on() {}, getZoom: () => 17, setView() {}, hasLayer: () => true, getSize: () => ({ y: 800 }), getContainer: () => ({ getBoundingClientRect: () => ({ top: 0 }) }), panBy: (d) => { desplazado -= d[1]; },
   latLngToContainerPoint: ([lat]) => ({ x: 0, y: lat + desplazado }), closePopup: () => { popups++; } };
 const { crearParadas } = await import(process.argv[2] + '/paradas.js');
 const { crearPilas } = await import(process.argv[2] + '/pilas.js');
@@ -1366,34 +1370,41 @@ const hoja = document.querySelector('#hoja-parada');
 const lista = [{ id: 'dbus:1', nombre: 'A', grupo: 'dbus', tipo: 'bus' }, { id: 'dbus:2', nombre: 'B', grupo: 'dbus', tipo: 'bus' }];
 hoja.getBoundingClientRect = () => ({ top: 800 - 480 });      // 60 % de 800 al llenarse con muchas paradas
 const icono = { isConnected: true, focos: 0, focus() { this.focos++; } };
-await pilas.abrir(lista, [700, 0], icono);
+const abierta = pilas.abrir(lista, [700, 0], icono);
+const base = desplazado;
+if (modo === 'oculta') hoja.hidden = true;       // la persona cierra la hoja antes de que lleguen las salidas
+await abierta;
+for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
 const yMarca = mapa.latLngToContainerPoint([700]).y;
 const esc = () => teclas.forEach((f) => f({ key: 'Escape' }));
-hoja.hidden = false; esc();
+hoja.hidden = false; popups = 0; icono.focos = 0; esc();
 const trasPrimera = { hoja: hoja.hidden, popups, focos: icono.focos };
 esc();
 const trasSegunda = { hoja: hoja.hidden, popups, focos: icono.focos };
-console.log(JSON.stringify({ yMarca, bordeHoja: hoja.getBoundingClientRect().top, trasPrimera, trasSegunda }));
+console.log(JSON.stringify({ desplazado: desplazado - (modo === 'movil' ? 0 : base), reencajes, contenidos, yMarca, bordeHoja: hoja.getBoundingClientRect().top, trasPrimera, trasSegunda }));
 """
 
 
 class TestHojaDePilaJs(unittest.TestCase):
     """Revisión de #173: la marca de la pila queda visible sobre la hoja (sin acercar el mapa) y Escape cierra solo lo de arriba."""
 
-    _salida = None
+    _salida = {}
 
-    @property
-    def s(self):
-        if TestHojaDePilaJs._salida is None:
+    def ejecutar(self, modo):
+        if modo not in TestHojaDePilaJs._salida:
             node = shutil.which('node')
             self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
             with tempfile.TemporaryDirectory() as d:
                 guion = Path(d) / 'hoja.mjs'
                 guion.write_text(HARNES_HOJA_PILA, encoding='utf-8')
-                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+                r = subprocess.run([node, str(guion), str(FRONTAL), modo], capture_output=True, text=True, timeout=60, check=False)
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
-            TestHojaDePilaJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
-        return TestHojaDePilaJs._salida
+            TestHojaDePilaJs._salida[modo] = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestHojaDePilaJs._salida[modo]
+
+    @property
+    def s(self):
+        return self.ejecutar('movil')
 
     def test_la_marca_queda_por_encima_de_la_hoja_ya_llena(self):
         self.assertLessEqual(self.s['yMarca'], self.s['bordeHoja'] - 40, 'con la hoja al 60 % la marca sigue a la vista, con 40 px de aire')
@@ -1403,6 +1414,19 @@ class TestHojaDePilaJs(unittest.TestCase):
 
     def test_escape_sin_hoja_cierra_la_ventana(self):
         self.assertEqual(self.s['trasSegunda']['popups'], 1)
+
+
+    def test_en_pantalla_ancha_no_se_desplaza_el_mapa_y_la_ventana_se_vuelve_a_encajar(self):
+        # Revisión de #173: con #hoja-parada oculta su borde vale 0 y el mapa saltaba +230 y +285 px (la ventana quedaba bajo la cabecera)
+        r = self.ejecutar('ancho')
+        self.assertEqual(r['desplazado'], 0)
+        self.assertGreaterEqual(r['reencajes'], 1, 'al llegar las salidas la ventana crece: se vuelve a encajar')
+        # Leaflet vuelve a poner el contenido en update(): con un texto borraría las salidas recién cargadas, con un nodo no
+        self.assertEqual(r['contenidos'][-1], 'object', 'el contenido final de la ventana debe ser un nodo, no un texto')
+
+    def test_con_la_hoja_cerrada_antes_de_las_salidas_el_mapa_no_se_mueve(self):
+        r = self.ejecutar('oculta')
+        self.assertEqual(r['desplazado'], 0)
 
 
 HARNES_CERCA = r"""

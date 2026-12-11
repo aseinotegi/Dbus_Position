@@ -533,6 +533,35 @@ def comprobar_toque_parada(pag, lengua, capturas=None):
     return fallos
 
 
+def comprobar_pila_ancha(pag, lengua, capturas=None):
+    """Revisión de #173, a 900 px o más (la lista de la pila es una ventana de Leaflet): con toque real del ratón, al llegar las salidas la ventana
+    crece y se vuelve a encajar: su borde de arriba queda por debajo de la cabecera y el de abajo dentro de la pantalla, con el título a la vista."""
+    ev = pag.evaluate
+    ev(f"__mapa.setView([{PILA[0]}, {PILA[1]}], 16, {{animate: false}}); 0")
+    pag.wait_for_timeout(1500)
+    punto = ev("""() => { const i = [...document.querySelectorAll('.icono-parada.pila')].find((e) => e.querySelector('[role=img]')?.getAttribute('aria-label')?.includes('Plaza Pila'));
+      if (!i) return null; const r = i.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""")
+    if not punto:
+        return ['Pila ancha: no sale la pila de Plaza Pila']
+    pag.mouse.click(*punto)
+    try:
+        pag.wait_for_selector('.leaflet-popup .pila-titulo', timeout=3000)
+        pag.wait_for_selector('.leaflet-popup .cerca-tarjeta[data-i="1"] .salida', timeout=5000)
+    except Exception:
+        return ['Pila ancha: tocar la pila no abre la ventana con las salidas de sus dos paradas']
+    pag.wait_for_timeout(800)
+    caja = ev("""() => { const p = document.querySelector('.leaflet-popup').getBoundingClientRect(), t = document.querySelector('.leaflet-popup .pila-titulo').getBoundingClientRect(),
+      c = document.querySelector('.cabecera').getBoundingClientRect(); return { top: p.top, bottom: p.bottom, titulo: t.top, cabecera: c.bottom, alto: innerHeight }; }""")
+    fallos = []
+    if caja['top'] < caja['cabecera'] - 1 or caja['titulo'] < caja['cabecera'] - 1:
+        fallos.append(f'Pila ancha: la ventana queda bajo la cabecera ({caja})')
+    if caja['bottom'] > caja['alto']:
+        fallos.append(f'Pila ancha: la ventana se sale por abajo ({caja})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-pila-ancha.png')
+    return fallos
+
+
 TITULO_PILA = {'es': r'^2 paradas aquí', 'eu': r'^2 geltoki hemen', 'en': r'^2 stops here'}
 
 
@@ -957,6 +986,13 @@ def main(argv=None) -> int:
                     fallos.append('modo simulación: el marcador no se muestra')
         except PlaywrightTimeout:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
+        if a.ancho >= 900:         # pantalla ancha: solo lo de la ventana de la pila (el resto del humo es del móvil)
+            fallos += comprobar_pila_ancha(pag, a.lengua, a.capturas)
+            nav.close()
+            srv.shutdown()
+            fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
+            print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {a.ancho} px, solo la pila)')
+            return 1 if fallos else 0
         fallos += comprobar_mapa(pag)
         fallos += comprobar_toque_bus(pag)
         fallos += comprobar_toque_tren(pag)

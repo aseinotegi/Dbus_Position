@@ -272,7 +272,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
 
   // Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
   const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
-  let abiertaEn = null, focoAlCerrar = null;      // focoAlCerrar: la marca de pila a la que vuelve el foco con Escape
+  let abiertaEn = null, focoAlCerrar = null, ventana = null;      // focoAlCerrar: la marca de pila a la que vuelve el foco con Escape
   // `alMostrar(raiz)`: lo que hace falta una vez pintada la tarjeta (la lista de una pila); `zoomMin`: hasta dónde acerca el mapa en el móvil
   async function abrirTarjeta(latlng, cargar, parada, { alMostrar, zoomMin = 16, foco = null } = {}) {
     focoAlCerrar = foco;
@@ -280,10 +280,17 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     abiertaEn = reloj();
     if (!esMovil()) {
       // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
-      const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] })
+      // La lista de una pila (alMostrar) crece al llegar las salidas: altura máxima del 60 % con desplazamiento dentro
+      const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24],
+        ...(alMostrar ? { maxHeight: Math.round(mapa.getSize().y * 0.6) } : {}) })
         .setLatLng(latlng).setContent(t('Cargando…')).openOn(mapa);
+      ventana = pop;
       try {
-        pop.setContent(`<div class="popup-parada">${await cargar()}</div>`);
+        // Un nodo, no un texto: ventana.update() (al crecer con las salidas) vuelve a poner el contenido y con un texto borraría lo cargado
+        const nodo = document.createElement('div');
+        nodo.className = 'popup-parada';
+        nodo.innerHTML = await cargar();
+        pop.setContent(nodo);
         activarEnlacesBus(pop.getElement());
         tus.ponerEstrella(pop.getElement(), parada);
         alMostrar?.(pop.getElement());
@@ -305,8 +312,11 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     } catch { cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`; }
   }
   // La hoja de una pila crece al cargar las salidas: si tapa la marca, el mapa se desplaza lo justo para que quede por encima
+  // Al llegar las salidas: en el móvil, con la hoja visible, el mapa se desplaza para que la marca quede sobre ella; en pantallas
+  // anchas (o con la hoja ya cerrada) no se mueve el mapa, y la ventana se vuelve a encajar (autoPan) porque ha crecido.
   function dejarVisible(latlng) {
     const hoja = $('#hoja-parada');
+    if (!esMovil() || hoja.hidden) { if (ventana && mapa.hasLayer(ventana)) ventana.update(); return; }
     const limite = hoja.getBoundingClientRect().top - mapa.getContainer().getBoundingClientRect().top - MARGEN_MARCA_PX, y = mapa.latLngToContainerPoint(latlng).y;
     if (y > limite) mapa.panBy([0, Math.round(y - limite)], { animate: false });
   }
