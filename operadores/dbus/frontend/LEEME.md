@@ -17,11 +17,12 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 | `pilas.js` | la lista de una pila (una tarjeta por parada: estrella y 2 salidas) | `util.js`, `paradas.js` |
 | `salidas.js` | textos y avisos de salidas (puro) | `util.js`, `paradas.js` |
 | `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca; primera pregunta; menú de transportes y selector de líneas | `util.js`, `paradas.js` |
-| `tusparadas.js` | «Tus paradas»: estrella en las paradas y su próxima salida arriba en Cerca (guardado en el móvil) | `util.js`, `paradas.js`, `cerca.js` |
+| `tusparadas.js` | «Tus paradas»: estrella en las paradas y, en Favoritos, su próxima salida (guardado en el móvil; la ★ de Favoritos quita con «Deshacer») | `util.js`, `paradas.js`, `cerca.js`, `favoritas.js`, `favoritos.js` |
+| `favoritos.js` | pestaña Favoritos: qué se enseña (vacío total o parcial) y el aviso de una sola vez | `util.js` |
 | `bici.js` | bidegorris y estaciones de dBizi | `util.js`, `paradas.js`, `salidas.js` |
 | `seguimiento.js` | «Seguimiento» de un viaje: vehículo, halo y recorrido con flechas hasta una parada (Tus paradas, Cerca) | `util.js`, `salidas.js` |
-| `seguir.js` | «Seguir este bus»: tocar una fila de salida deja solo ese viaje en el mapa, con una píldora sobre la hoja recogida (Cerca, Tus paradas) | `salidas.js`, `seguimiento.js` |
-| `lineasmapa.js`, `favoritas.js` | Tus líneas en el mapa y favoritas | `util.js`, `salidas.js`, `seguimiento.js` |
+| `seguir.js` | «Seguir este bus»: tocar una fila de salida deja solo ese viaje en el mapa, con una píldora sobre la hoja recogida (Cerca, Favoritos) | `salidas.js`, `seguimiento.js` |
+| `lineasmapa.js`, `favoritas.js` | Tus líneas en el mapa, favoritas, «Tus líneas» (en Favoritos) y «Viendo en el mapa» (en Líneas) | `util.js`, `salidas.js`, `seguimiento.js`, `favoritos.js` |
 | `lineas.js` | pestaña Líneas y ficha | `util.js`, `paradas.js`, `salidas.js`, `horarios.js` |
 | `planifica.js` | Planifica; no importa a `app.js`: usa lo que este publica en `window` | `util.js` |
 | `app.js` | arranque y enlace | todos los anteriores salvo `planifica.js` |

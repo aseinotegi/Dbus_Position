@@ -1,10 +1,13 @@
-/* «Tus paradas»: las paradas que guardas con la estrella (en este móvil, sin cuentas) y, arriba en Cerca, lo que falta en
-   cada una; sirve también sin ubicación. Lo que se guarda y lo que se lee son funciones puras. Las filas de salida son
-   las mismas que las de Cerca (cerca.js, con los datos del viaje en la fila) para que «seguir este bus» (#150) sea
-   uno solo en Cerca, la ficha de parada y aquí. */
+/* «Tus paradas»: las paradas que guardas con la estrella (en este móvil, sin cuentas) y, en la pestaña Favoritos, lo que
+   falta en cada una, en el orden en que las guardaste; sirve también sin ubicación. Lo que se guarda y lo que se lee son
+   funciones puras. Las filas de salida son las mismas que las de Cerca (cerca.js, con los datos del viaje en la fila) para
+   que «seguir este bus» (#150) sea uno solo en Cerca, la ficha de parada y aquí. Las salidas solo se piden con Favoritos
+   abierto (o mientras sigues un viaje que saliste de aquí). */
 import { esc, metros, distHaversine } from './util.js';
 import { GRUPOS, GLIFO } from './paradas.js';
-import { htmlSalidasCerca, minutosAPie } from './cerca.js';
+import { htmlSalidasCerca, minutosAPie, ponerSalidas } from './cerca.js';
+import { quitarElemento, restaurarElemento } from './favoritas.js';
+import { htmlNotaVacia } from './favoritos.js';
 
 export const MAX_PARADAS = 8;
 export const CLAVE_PARADAS = 'plataforma.paradas';
@@ -19,9 +22,6 @@ export function paradasValidas(crudo) {
   return crudo.filter((p) => p && typeof p.id === 'string' && typeof p.nombre === 'string' && typeof p.grupo === 'string'
     && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !vistas.has(p.id) && vistas.add(p.id)).map(paradaGuardada);
 }
-// Con tu ubicación, las más cercanas primero (sin ella, en el orden en que las guardaste); estable en empates
-export const ordenarPorDistancia = (lista, yo) => (yo ? lista.map((p, i) => [p, i, distHaversine([yo.lat, yo.lon], [p.lat, p.lon])])
-  .sort((a, b) => a[2] - b[2] || a[1] - b[1]).map((x) => x[0]) : lista);
 export const estaGuardada = (lista, p) => lista.some((x) => x.id === p.id);
 // Guarda o quita; con el tope lleno no guarda (la lista vuelve igual)
 export function alternarParada(lista, p, max = MAX_PARADAS) {
@@ -33,71 +33,101 @@ export const etiquetaEstrella = (guardada) => (guardada ? t('Quitar de tus parad
 export const htmlEstrella = (p, guardada) => `<button class="estrella-parada" aria-pressed="${guardada}" data-id="${esc(p.id)}" aria-label="${esc(etiquetaEstrella(guardada))}">${guardada ? '★' : '☆'}</button>`;
 
 export const MAX_SALIDAS_TUS = 2;
-export const htmlSalidasTus = (d, etiquetaSalida, id) => htmlSalidasCerca(d, etiquetaSalida, id, MAX_SALIDAS_TUS, t('Sin salidas próximas'));
-// `cercanas`: la lista de Cerca (con su número y distancia): si la parada está ahí, se pinta aquí con ellos y Cerca la omite
-export const htmlTusParadas = (lista, salidas = {}, cercanas = []) => (!lista.length ? '' : `<h2 class="vl-titulo">${t('Tus paradas')}</h2>`
+// `origen`: la vista a la que vuelve «seguir este bus» al cerrarse (Favoritos)
+export const htmlSalidasTus = (d, etiquetaSalida, id, origen = '') => htmlSalidasCerca(d, etiquetaSalida, id, MAX_SALIDAS_TUS, t('Sin salidas próximas'), origen);
+// Con tu ubicación (`yo`), cada una dice a cuánto está; sin ella, solo de qué transporte es. Siempre en el orden en que las guardaste
+export const htmlTusParadas = (lista, salidas = {}, yo = null) => (!lista.length ? '' : `<h2 class="vl-titulo">${t('Tus paradas')}</h2>`
   + lista.map((p, i) => {
-    const k = cercanas.findIndex((x) => x.id === p.id), c = cercanas[k];
-    const numero = c ? `<span class="cerca-num" aria-hidden="true">${k + 1}</span>` : '';
-    const sub = [t(GRUPOS[p.grupo]?.nombre || ''), ...(c?.distancia_m != null ? [metros(c.distancia_m), t('{n} min a pie', { n: minutosAPie(c.distancia_m) })] : [])].map(esc).join(' · ');
+    const m = yo ? Math.round(distHaversine([yo.lat, yo.lon], [p.lat, p.lon])) : null;
+    const sub = [t(GRUPOS[p.grupo]?.nombre || ''), ...(m != null ? [metros(m), ...(m <= 1500 ? [t('{n} min a pie', { n: minutosAPie(m) })] : [])] : [])].map(esc).join(' · ');
     return `<div class="parada-card cerca-tarjeta tus-parada" data-id="${esc(p.id)}">
-      <h3><button class="cerca-cab tus-cab" data-i="${i}">${numero}<span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo)}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
+      <h3><button class="cerca-cab tus-cab" data-i="${i}"><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo)}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
         <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${sub}</small></span></button>
         ${htmlEstrella(p, true)}</h3>
       <ul class="llegadas" id="tus-salidas-${i}">${salidas[p.id] || `<li class="sin-pasos">${t('Cargando…')}</li>`}</ul></div>`;
   }).join(''));
 
-export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs, almacen = localStorage, alSalidas }) {
+// `abrirVista`: para ir al mapa al tocar una parada guardada; `avisar`: el aviso con «Deshacer»; `alCambiar`: repinta Favoritos entera;
+// `hayLineas`: si tienes líneas guardadas (sin paradas, la lista dice qué tocar para tenerlas)
+export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs, almacen = localStorage, alSalidas, abrirVista, avisar, alCambiar, hayLineas }) {
   const $ = (s) => document.querySelector(s);
   let guardadas = [];
   try { guardadas = paradasValidas(JSON.parse(almacen.getItem(CLAVE_PARADAS))); } catch { /* sin guardadas */ }
   const html = {};            // lo último que llegó de cada parada: al repintar no vuelve a «Cargando…»
   let ronda = 0;
-  let orden = [];             // las guardadas como están pintadas (por distancia si hay ubicación): el índice es el de sus ids en pantalla
+  let orden = [];             // las guardadas como están pintadas: el índice es el de sus ids en pantalla
 
   const esGuardada = (p) => estaGuardada(guardadas, p);
-  function alternar(p) {
-    const nuevas = alternarParada(guardadas, p);
-    if (nuevas === guardadas) { avisoBreve(t('Máximo {n} paradas guardadas', { n: MAX_PARADAS })); return false; }
+  const repintar = () => (alCambiar ? alCambiar() : pintar());
+  // Escribe la lista; si el móvil no deja (Safari privado, sin espacio), no cambia nada y las estrellas dicen lo que hay de verdad
+  function guardar(nuevas) {
     try { almacen.setItem(CLAVE_PARADAS, JSON.stringify(nuevas)); } catch {
-      sincronizar();            // Safari privado o sin espacio: no se guarda y las estrellas dicen lo que hay de verdad
+      sincronizar();
       avisoBreve(t('No se pudo guardar la parada en este móvil'));
       return false;
     }
     guardadas = nuevas;
-    pintar();
+    return true;
+  }
+  function alternar(p) {
+    const nuevas = alternarParada(guardadas, p);
+    if (nuevas === guardadas) { avisoBreve(t('Máximo {n} paradas guardadas', { n: MAX_PARADAS })); return false; }
+    if (!guardar(nuevas)) return false;
+    repintar();
     sincronizar();
     return true;
   }
+  // La ★ de Favoritos quita la parada y deja deshacer (solo la última): vuelve a su posición. El foco pasa a la fila que ocupa su lugar
+  function quitarConDeshacer(p) {
+    const { lista, quitado } = quitarElemento(guardadas, guardadas.findIndex((x) => x.id === p.id));
+    if (!quitado || !guardar(lista)) return false;
+    repintar();
+    sincronizar();
+    const estrellas = [...document.querySelectorAll('#fav-paradas .estrella-parada')];
+    (estrellas[quitado.indice] || estrellas[quitado.indice - 1] || $('#vista-favoritos'))?.focus?.();
+    avisar?.(t('Parada quitada'), { texto: t('Deshacer'), alPulsar: () => {
+      const nueva = restaurarElemento(guardadas, quitado, (a, b) => a.id === b.id);
+      if (nueva !== guardadas && guardar(nueva)) { repintar(); sincronizar(); }
+    } });
+    return true;
+  }
 
-  async function cargarSalidas() {
+  async function pedirSalidas(p, i, mia) {
+    try {
+      const d = await paradas.salidasDe(p);
+      html[p.id] = htmlSalidasTus(d, etiquetaSalida, p.id, 'favoritos');
+      alSalidas?.(p.id, d);
+    } catch { html[p.id] ||= `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
+    const ul = $(`#tus-salidas-${i}`);
+    if (mia === ronda && ul && ul.closest('.tus-parada')?.dataset.id === p.id) ponerSalidas(ul, html[p.id]);
+  }
+
+  function cargarSalidas() {
     const mia = ++ronda;
-    orden.forEach(async (p, i) => {
-      try {
-        const d = await paradas.salidasDe(p);
-        html[p.id] = htmlSalidasTus(d, etiquetaSalida, p.id);
-        alSalidas?.(p.id, d);
-      } catch { html[p.id] ||= `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
-      const ul = $(`#tus-salidas-${i}`);
-      if (mia === ronda && ul && ul.closest('.tus-parada')?.dataset.id === p.id) ul.innerHTML = html[p.id];
-    });
+    orden.forEach((p, i) => pedirSalidas(p, i, mia));
   }
 
   function pintar() {
-    const caja = $('#cerca-tus');
-    if (!caja) return;
-    caja.hidden = !guardadas.length;
-    orden = ordenarPorDistancia(guardadas, estado.yo);
-    caja.innerHTML = htmlTusParadas(orden, html, estado.cerca?.paradas || []);
-    caja.querySelectorAll('.tus-cab').forEach((b) => b.addEventListener('click', () => paradas.abrirParadaDe(orden[b.dataset.i])));
-    caja.querySelectorAll('.estrella-parada').forEach((b) => b.addEventListener('click', () => alternar(guardadas.find((p) => p.id === b.dataset.id))));
+    const caja = $('#fav-paradas');
+    if (!caja || document.body.dataset.vista !== 'favoritos') return;
+    orden = [...guardadas];
+    caja.innerHTML = orden.length ? htmlTusParadas(orden, html, estado.yo)
+      : hayLineas?.() ? htmlNotaVacia(t('Tus paradas'), t('Toca la ★ en una parada para tenerla aquí.')) : '';
+    // Tocar el nombre: al mapa, con su ficha (Favoritos cubre el mapa)
+    caja.querySelectorAll('.tus-cab').forEach((b) => b.addEventListener('click', () => { abrirVista?.('mapa'); paradas.abrirParadaDe(orden[b.dataset.i]); }));
+    caja.querySelectorAll('.estrella-parada').forEach((b) => b.addEventListener('click', () => quitarConDeshacer(guardadas.find((p) => p.id === b.dataset.id))));
     if (guardadas.length) cargarSalidas();
   }
 
-  // Con la pestaña Cerca abierta se refrescan solas (con o sin ubicación)
-  setInterval(() => { if (guardadas.length && document.body.dataset.vista === 'cerca') cargarSalidas(); }, refrescoMs);
+  // Solo con Favoritos abierto se refrescan solas; mientras sigues un viaje que empezaste ahí, solo la parada que sigues (la píldora y «ya ha pasado» lo necesitan)
+  setInterval(() => {
+    if (document.body.dataset.vista === 'favoritos') { if (guardadas.length) cargarSalidas(); return; }
+    const sg = estado.seguido;
+    const p = sg?.origen === 'favoritos' && guardadas.find((x) => x.id === sg.parada || x.ids?.includes(sg.parada));
+    if (p) pedirSalidas(p, -1, ronda);
+  }, refrescoMs);
 
-  // Todas las estrellas de esa parada que haya en pantalla (tarjeta, Cerca, Tus paradas) dicen lo mismo
+  // Todas las estrellas de esa parada que haya en pantalla (tarjeta, Cerca, Favoritos) dicen lo mismo
   function sincronizar() {
     document.querySelectorAll('.estrella-parada').forEach((b) => {
       const g = guardadas.some((x) => x.id === b.dataset.id);
@@ -105,8 +135,6 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
       b.setAttribute('aria-label', etiquetaEstrella(g));
       b.textContent = g ? '★' : '☆';
     });
-    // Una guardada que también está cerca se pinta solo arriba (con su número); la lista de Cerca no se renumera
-    document.querySelectorAll('#cerca-lista .cerca-tarjeta').forEach((el) => { el.hidden = guardadas.some((x) => x.id === el.dataset.id); });
   }
   // La estrella de la cabecera de una tarjeta de parada (hoja, ventana o Cerca); no abre ni mueve nada más
   function ponerEstrella(raiz, p) {
@@ -115,5 +143,5 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
     h3.insertAdjacentHTML('beforeend', htmlEstrella(p, esGuardada(p)));
     h3.querySelector('.estrella-parada').addEventListener('click', (e) => { e.stopPropagation(); alternar(p); });
   }
-  return { pintar, alternar, esGuardada, ponerEstrella, lista: () => guardadas };
+  return { pintar, alternar, quitarConDeshacer, esGuardada, ponerEstrella, lista: () => guardadas };
 }

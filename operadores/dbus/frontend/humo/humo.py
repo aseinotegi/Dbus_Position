@@ -20,6 +20,7 @@ import re
 import sys
 import tempfile
 import threading
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -290,7 +291,7 @@ def comprobar_creditos(pag, lengua):
 
 
 def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
-    """#150 S3: cada fila de salida es un botón de 48 px con «›». Al tocarla, la hoja se recoge (con su lista y su scroll), el mapa
+    """#150 S3 (en Cerca, con ubicación; desde Favoritos, comprobar_seguir_favoritos): cada fila de salida es un botón de 48 px con «›». Al tocarla, la hoja se recoge (con su lista y su scroll), el mapa
     deja solo ese viaje y una píldora con ✕ queda justo sobre la hoja. Sin posición: recorrido discontinuo y «según horario», sin
     vehículo. Se cierra con ✕, Atrás y al subir la hoja, y todo vuelve como estaba; «ya ha pasado» ofrece el siguiente."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -299,9 +300,9 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
     abierta = "document.querySelector('#hoja-buses').dataset.abierta"
     if ev(abierta) != 'true':
         pag.click('#hoja-asa')
-    pag.wait_for_selector('#cerca-tus li.salida .salida-fila', timeout=5000)
+    pag.wait_for_selector('#cerca-lista li.salida .salida-fila', timeout=5000)
     ev("document.querySelector('#hoja-cuerpo').scrollTop = 30")
-    fila = lambda linea: f'#cerca-tus li.salida[data-linea="{linea}"] .salida-fila'
+    fila = lambda linea: f'#cerca-lista li.salida[data-linea="{linea}"] .salida-fila >> nth=0'     # una estación de dos andenes repite la fila
     if ev("[...document.querySelectorAll('li.salida .salida-fila')].filter((b) => b.offsetParent).some((b) => b.offsetHeight < 48 || !b.querySelector('.chev'))"):
         fallos.append('Seguir: una fila de salida mide menos de 48 px o no lleva «›»')
     pildora = lambda: ev("(() => { const p = document.querySelector('#pildora-bus'); return !p.hidden && [p.dataset.estado, p.innerText.replace(/\\s+/g, ' ')]; })()")
@@ -339,7 +340,8 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
     except PlaywrightTimeout:
         fallos.append('Seguir: ✕ no cierra la píldora y devuelve la hoja')
     if ev("document.activeElement.closest('li.salida')?.dataset.linea") != 'E1':
-        fallos.append('Seguir: al cerrar el foco no vuelve a la fila de la que venías')
+        detalle = ev("[...document.querySelectorAll('li.salida')].map((l) => l.dataset.parada + l.dataset.viaje + (l.offsetParent ? 'v' : 'h')).join()")
+        fallos.append(f"Seguir: al cerrar el foco no vuelve a la fila de la que venías (en {ev('document.activeElement.tagName')}; filas {detalle})")
     maximo = ev("document.querySelector('#hoja-cuerpo').scrollHeight - document.querySelector('#hoja-cuerpo').clientHeight")
     scroll, restos = ev("document.querySelector('#hoja-cuerpo').scrollTop"), ev("document.querySelectorAll('.destino-bus').length")
     if scroll != min(30, maximo) or restos != previos:
@@ -411,10 +413,9 @@ def comprobar_toques(pag, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     ev = pag.evaluate
-    if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
-        pag.click('#hoja-asa')
-    pag.wait_for_selector('#cerca-tus li.salida .salida-fila', timeout=5000)
-    pag.click('#cerca-tus li.salida[data-linea="E1"] .salida-fila')
+    pag.click('.pestana-app[data-vista="favoritos"]')           # Favoritos tiene las filas con o sin ubicación
+    pag.wait_for_selector('#fav-paradas li.salida .salida-fila', timeout=5000)
+    pag.locator('#fav-paradas li.salida[data-linea="E1"] .salida-fila').first.click()
     try:
         pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=3000)
     except PlaywrightTimeout:
@@ -426,6 +427,8 @@ def comprobar_toques(pag, lengua, capturas=None):
         if (x > 10 && x < innerWidth - 10 && y > m.y + 70 && y < innerHeight - 260 && i.contains(document.elementFromPoint(x, y))) return [x, y]; }
       return null; })()""")
     if not punto:
+        if capturas:
+            pag.screenshot(path=f'{capturas}/{lengua}-toques-sin-parada.png')
         return ['Toques: con el seguimiento activo no hay ninguna parada tocable en el mapa (falta fixture)']
     pag.touchscreen.tap(*punto)
     try:
@@ -453,8 +456,6 @@ def comprobar_toques(pag, lengua, capturas=None):
     pag.wait_for_timeout(300)
     if not ev("document.querySelector('#hoja-parada').hidden"):
         fallos.append('Toques: tocar el mapa pasados 600 ms no cierra la ficha')
-    if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':      # Cerca como estaba: la hoja abierta
-        pag.click('#hoja-asa')
     return fallos
 
 
@@ -750,61 +751,372 @@ def comprobar_vehiculos_junto_a_paradas(pag):
     return fallos
 
 
-def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
-    """P3 (#138): «Tus paradas» arriba en Cerca (también sin ubicación): como mucho 2 salidas, «Sin salidas próximas», la que también
-    está cerca lleva su número y la lista de Cerca la omite sin renumerar, y la estrella las guarda y las quita sin recargar."""
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    n_tus = lambda: pag.evaluate("document.querySelectorAll('#cerca-tus .tus-parada').length")
-    oculta = lambda i: pag.evaluate(f"document.querySelector('#cerca-lista .cerca-tarjeta[data-i=\"{i}\"]').hidden")
+def tocar(pag, selector):
+    """Un toque real (pantalla táctil) en el centro del elemento: comprueba que lo recibe él y no algo que lo tape."""
+    el = pag.locator(selector).first
+    el.scroll_into_view_if_needed()
+    caja = el.bounding_box()
+    pag.touchscreen.tap(caja['x'] + caja['width'] / 2, caja['y'] + caja['height'] / 2)
+
+
+JS_ETIQUETAS = """() => {
+  const barra = document.querySelector('.barra-pestanas');
+  const r = [...barra.querySelectorAll('.pestana-app')].map((b) => {
+    const s = b.querySelector('span'), t = s.getBoundingClientRect(), c = b.getBoundingClientRect();
+    return { texto: s.textContent, boton: [Math.round(c.width), Math.round(c.height)], ancho: Math.round(t.width),
+      corta: s.scrollWidth > s.clientWidth + 1 || t.left < c.left - 0.5 || t.right > c.right + 0.5 || s.getClientRects().length !== 1
+        || s.textContent.includes('…') || getComputedStyle(s).textOverflow === 'ellipsis' };
+  });
+  return { r, desborda: barra.scrollWidth > barra.clientWidth + 1 };
+}"""
+
+
+def comprobar_etiquetas_pestanas(pag, ancho):
+    """F2 (#159): las 5 etiquetas de la barra caben enteras (sin «…»), también con el texto grande de la app y con la letra del
+    sistema al 130 %, y cada pestaña se puede tocar con el dedo (44 px) y abre su vista."""
     fallos = []
+    for modo, preparar, deshacer in (('normal', '', ''), ('texto grande', "document.documentElement.classList.add('grande')", "document.documentElement.classList.remove('grande')"),
+                                     ('letra del sistema al 130 %', "document.documentElement.style.fontSize = '130%'", "document.documentElement.style.fontSize = ''")):
+        if preparar:
+            pag.evaluate(preparar)
+        x = pag.evaluate(JS_ETIQUETAS)
+        if len(x['r']) != 5:
+            fallos.append(f'Pestañas: hay {len(x["r"])} y deben ser 5')
+        for e in x['r']:
+            if e['corta']:
+                fallos.append(f'Pestañas ({modo}, {ancho} px): la etiqueta «{e["texto"]}» se corta ({e["ancho"]} px en un botón de {e["boton"][0]})')
+            if e['boton'][0] < 44 or e['boton'][1] < 44:
+                fallos.append(f'Pestañas: «{e["texto"]}» mide {e["boton"]} (menos de 44 px)')
+        if x['desborda']:
+            fallos.append(f'Pestañas ({modo}): la barra se desborda')
+        if deshacer:
+            pag.evaluate(deshacer)
+    # un toque real en cada una: abre su vista
+    for vista in ('favoritos', 'info', 'cerca', 'lineas', 'mapa'):
+        tocar(pag, f'.pestana-app[data-vista="{vista}"]')
+        try:
+            pag.wait_for_function('v => document.body.dataset.vista === v', arg=vista, timeout=3000)
+        except Exception:
+            fallos.append(f'Pestañas: un toque en «{vista}» no la abre')
+    return fallos
+
+
+def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
+    """F2 (#159): Cerca ya no trae «Tus paradas» arriba; una guardada que está cerca sale en su posición con la ★ llena (y se quita
+    desde ahí sin recargar); sin ubicación, no hay lista y «Ver tus favoritos» lleva a Favoritos."""
+    fallos = []
+    ev = pag.evaluate
+    if pag.locator('#cerca-tus').count() or ev("!!document.querySelector('#hoja-buses .tus-parada')"):
+        fallos.append('Cerca: sigue habiendo «Tus paradas» (se movieron a Favoritos, no se duplican)')
+    boton = pag.locator('#cerca-ver-fav')
+    if con_ubicacion:
+        if boton.is_visible():
+            fallos.append('Cerca: «Ver tus favoritos» no debe verse con ubicación (hay lista)')
+        try:
+            pag.wait_for_selector('#cerca-lista .cerca-tarjeta[data-i="0"] .estrella-parada', timeout=5000)
+        except Exception:
+            return fallos + ['Cerca: las tarjetas de Cerca no llevan la ★']
+        primera = ev("(() => { const t = document.querySelector('#cerca-lista .cerca-tarjeta[data-i=\"0\"]'); return [t.dataset.id, t.hidden, t.querySelector('.estrella-parada').getAttribute('aria-pressed'), t.querySelector('.cerca-num').textContent]; })()")
+        if primera != ['euskotren:1', False, 'true', '1']:
+            fallos.append(f'Cerca: la guardada que está cerca no sale en su posición (1) con la ★ llena ({primera})')
+        if ev("document.querySelector('#cerca-lista .cerca-tarjeta[data-i=\"1\"] .estrella-parada').getAttribute('aria-pressed')") != 'false':
+            fallos.append('Cerca: una parada sin guardar sale con la ★ llena')
+        tocar(pag, '#cerca-lista .cerca-tarjeta[data-i="1"] .estrella-parada')          # Boulevard: se guarda, la última
+        pag.wait_for_function("document.querySelector('#cerca-lista .cerca-tarjeta[data-i=\"1\"] .estrella-parada').getAttribute('aria-pressed') === 'true'", timeout=3000)
+        if ev("document.querySelector('#cerca-lista .cerca-tarjeta[data-i=\"1\"]').hidden"):
+            fallos.append('Cerca: al guardar una parada, su tarjeta desaparece de la lista')
+    else:
+        if not boton.is_visible() or boton.bounding_box()['height'] < 44:
+            fallos.append('Cerca: sin ubicación y con favoritos, falta «Ver tus favoritos» (44 px)')
+        elif ev("document.querySelector('#cerca-ver-fav').textContent.trim()") == 'Ver tus favoritos' and lengua != 'es':
+            fallos.append('Cerca: «Ver tus favoritos» sin traducir')
+        if pag.inner_text('#cerca-nota').strip():
+            fallos.append('Cerca: sin ubicación sobra el párrafo de la nota')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/{lengua}-cerca-sin-ubicacion.png')
+        tocar(pag, '#cerca-ver-fav')
+        try:
+            pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
+        except Exception:
+            fallos.append('Cerca: «Ver tus favoritos» no abre Favoritos')
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_function("document.body.dataset.vista === 'cerca'", timeout=3000)
+    return fallos
+
+
+def comprobar_favoritos(pag, con_ubicacion, lengua, capturas=None):
+    """F2 (#159): Favoritos con paradas y líneas guardadas (también sin ubicación): paradas en el orden guardado, con 2 salidas como
+    mucho y «Sin salidas próximas»; la línea guardada con sus sentidos (con ubicación); la última tarjeta queda ≥ 12 px sobre la barra,
+    con el texto normal y el grande; la ★ de una parada la quita con «Deshacer» y esta la devuelve a su sitio."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    ev = pag.evaluate
+    ids = lambda: ev("[...document.querySelectorAll('#fav-paradas .tus-parada')].map((e) => e.dataset.id)")
     try:
-        pag.wait_for_selector('#cerca-tus .tus-parada #tus-salidas-0 .num', timeout=5000)
-        pag.wait_for_selector('#cerca-tus #tus-salidas-1 .sin-pasos', timeout=5000)
+        pag.wait_for_selector('#fav-paradas .tus-parada #tus-salidas-0 .num', timeout=5000)
+        pag.wait_for_selector('#fav-paradas #tus-salidas-1 .sin-pasos', timeout=5000)
+        pag.wait_for_selector('#fav-lineas .tl', timeout=5000)
     except PlaywrightTimeout:
-        return ['Tus paradas: las guardadas no salen arriba en Cerca con sus salidas']
-    if pag.evaluate("document.querySelector('#cerca-tus').nextElementSibling.id") != 'cerca-nota':
-        fallos.append('Tus paradas: no va arriba, antes de la nota de Cerca')
-    if 'Amara' not in pag.inner_text('#cerca-tus .tus-parada[data-id="euskotren:1"]'):
-        fallos.append('Tus paradas: falta la parada guardada')
-    fila = pag.evaluate("(() => { const f = document.querySelector('#cerca-tus li.salida'); return f && [f.dataset.linea, f.dataset.parada]; })()")
-    if fila != ['E1', 'euskotren:1']:
-        fallos.append(f'Tus paradas: la fila no lleva los datos de su viaje ({fila})')
-    if pag.evaluate("document.querySelector('#cerca-tus li.sin-pasos')?.textContent") in (None, '', 'Cargando…'):
-        fallos.append('Tus paradas: una guardada sin salidas no lo dice')
-    if pag.evaluate("document.querySelectorAll('#cerca-tus .tus-parada li.salida').length") > 2:
-        fallos.append('Tus paradas: más de 2 salidas por parada')
-    if pag.evaluate("[...document.querySelectorAll('#cerca-tus .estrella-parada')].some((b) => b.offsetWidth < 44 || b.offsetHeight < 44 || b.closest('li'))"):
-        fallos.append('Tus paradas: la estrella es menor de 44 px o está dentro de una fila de salida')
-    if pag.evaluate("document.querySelector('#cerca-tus .estrella-parada').getAttribute('aria-pressed')") != 'true':
-        fallos.append('Tus paradas: la estrella no dice que está guardada')
+        return ['Favoritos: no salen las paradas guardadas con sus salidas y la línea guardada']
+    guardadas = ['euskotren:1', 'renfe:1'] + (['dbus:135'] if con_ubicacion else [])      # con ubicación, Cerca guardó Boulevard la última
+    if ids() != guardadas:
+        fallos.append(f'Favoritos: las paradas no salen en el orden en que se guardaron ({ids()} y debían ser {guardadas})')
+    if ev("document.querySelector('#fav-vacio').offsetParent !== null"):
+        fallos.append('Favoritos: sale el estado vacío con cosas guardadas')
+    if ev("document.querySelectorAll('#fav-paradas .cerca-num, #fav-paradas .cerca-marca').length"):
+        fallos.append('Favoritos: una parada lleva el número de una marca de Cerca')
+    if 'Amara' not in pag.inner_text('#fav-paradas .tus-parada[data-id="euskotren:1"]'):
+        fallos.append('Favoritos: falta la parada guardada')
+    if ev("document.querySelectorAll('#fav-paradas .tus-parada li.salida').length") > 2 * len(guardadas):
+        fallos.append('Favoritos: más de 2 salidas por parada')
+    if ev("document.querySelector('#fav-paradas li.sin-pasos')?.textContent") in (None, '', 'Cargando…'):
+        fallos.append('Favoritos: una guardada sin salidas no lo dice')
+    if ev("[...document.querySelectorAll('#fav-paradas .estrella-parada')].some((b) => b.offsetWidth < 44 || b.offsetHeight < 44 || b.closest('li') || b.getAttribute('aria-pressed') !== 'true')"):
+        fallos.append('Favoritos: la ★ es menor de 44 px, está dentro de una fila o no dice que está guardada')
+    if ev("[...document.querySelectorAll('#fav-paradas li.salida')].some((l) => l.dataset.origen !== 'favoritos')"):
+        fallos.append('Favoritos: una fila de salida no lleva data-origen="favoritos"')
+    if ev("document.querySelector('#fav-paradas').nextElementSibling.id") != 'fav-lineas':
+        fallos.append('Favoritos: «Tus líneas» no va después de «Tus paradas»')
+    if ev("!!document.querySelector('#vista-lineas .tus-lineas .tl, #vl-tus')"):
+        fallos.append('Favoritos: la línea guardada sigue duplicada en Líneas')
     if con_ubicacion:
-        if not pag.evaluate("document.querySelector('#cerca-tus [data-id=\"euskotren:1\"] .cerca-num')?.textContent === '1'"):
-            fallos.append('Tus paradas: la guardada que también está cerca no lleva el número de su marca')
-        if not oculta(0):
-            fallos.append('Cerca: la parada guardada no se omite de la lista')
-        if oculta(1):
-            fallos.append('Cerca: se omitió una parada que no estaba guardada')
-        if not pag.evaluate("document.querySelector('#cerca-nota').classList.contains('etiqueta')"):
-            fallos.append('Cerca: la cabecera «cerca de ti · a menos de 1 km» no es una etiqueta')
-        pag.click('#cerca-lista .cerca-tarjeta[data-i="1"] .estrella-parada')
-        if n_tus() != 3 or not oculta(1):
-            fallos.append('Tus paradas: la estrella de una tarjeta de Cerca no la guarda arriba')
-        orden = pag.evaluate("[...document.querySelectorAll('#cerca-tus .tus-parada')].map((e) => e.dataset.id)")
-        if orden != ['euskotren:1', 'dbus:135', 'renfe:1']:          # guardadas en otro orden (Amara, Atotxa, Boulevard): con ubicación, por distancia
-            fallos.append(f'Tus paradas: con ubicación no salen por distancia ({orden})')
-    elif pag.inner_text('#cerca-nota').strip():
-        fallos.append('Cerca: sin ubicación sobra el párrafo bajo tus paradas')
-    if captura:
-        pag.evaluate("document.querySelector('#cerca-tus').scrollIntoView({ block: 'start' })")
-        pag.screenshot(path=captura)
+        try:
+            pag.wait_for_selector('#fav-lineas .tl-sentido', timeout=5000)
+        except PlaywrightTimeout:
+            fallos.append('Favoritos: la línea guardada no dice sus sentidos')
+        distancia = ev("document.querySelector('#fav-paradas .tus-parada[data-id=\"euskotren:1\"] small.nombre').textContent")
+        if not re.search(r'\d+ (m|km)', distancia):
+            fallos.append(f'Favoritos: con ubicación, la parada no dice a cuánto está ({distancia!r})')
+    elif ev("/\\d+ (m|km)/.test(document.querySelector('#fav-paradas .tus-parada small.nombre').textContent)"):
+        fallos.append('Favoritos: sin ubicación se inventa una distancia')
+    # La última tarjeta, ≥ 12 px sobre la barra de pestañas: con el texto normal y con el grande
+    for modo in ('normal', 'grande'):
+        if modo == 'grande':
+            ev("document.documentElement.classList.add('grande')")
+        ev("document.querySelector('#fav-cuerpo').scrollTop = 1e6")
+        pag.wait_for_timeout(100)
+        holgura = ev("""(() => { const barra = document.querySelector('.barra-pestanas').getBoundingClientRect().top;
+          const ultimo = [...document.querySelectorAll('#fav-lineas .tl, #fav-lineas .vl-nota, #fav-paradas .tus-parada')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom);
+          return Math.round(barra - Math.max(...ultimo)); })()""")
+        if holgura < 12:
+            fallos.append(f'Favoritos ({modo}): la última tarjeta queda a {holgura} px de la barra (mínimo 12)')
+        if modo == 'grande':
+            ev("document.documentElement.classList.remove('grande')")
+    ev("document.querySelector('#fav-cuerpo').scrollTop = 0")
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-lleno.png')
+    # ★ → quita y avisa con «Deshacer» (abajo, sobre la barra); Deshacer la devuelve a su posición
+    antes = ids()
+    tocar(pag, f'#fav-paradas .tus-parada[data-id="{antes[1]}"] .estrella-parada')
+    try:
+        pag.wait_for_function(f"document.querySelectorAll('#fav-paradas .tus-parada').length === {len(antes) - 1}", timeout=3000)
+        pag.wait_for_selector('#toast.toast-accion:not([hidden]) .toast-boton', timeout=3000)
+    except PlaywrightTimeout:
+        return fallos + ['Favoritos: la ★ no quita la parada o no avisa con «Deshacer»']
+    if ids() != [antes[0]] + antes[2:] or json.loads(ev("localStorage.getItem('plataforma.paradas')")).__len__() != len(antes) - 1:
+        fallos.append(f'Favoritos: tras quitar, la lista o lo guardado no cuadran ({ids()})')
+    barra = ev("document.querySelector('.barra-pestanas').getBoundingClientRect().top")
+    toast = ev("(() => { const r = document.querySelector('#toast').getBoundingClientRect(); return [r.bottom, document.querySelector('#toast .toast-boton').offsetHeight, document.querySelector('#toast .toast-boton').offsetWidth]; })()")
+    if toast[0] > barra or toast[1] < 44 or toast[2] < 44:
+        fallos.append(f'Favoritos: el aviso con «Deshacer» tapa la barra o su botón mide menos de 44 px ({toast})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-quitada.png')
+    tocar(pag, '#toast .toast-boton')
+    try:
+        pag.wait_for_function(f"document.querySelectorAll('#fav-paradas .tus-parada').length === {len(antes)}", timeout=3000)
+    except PlaywrightTimeout:
+        return fallos + ['Favoritos: «Deshacer» no devuelve la parada']
+    if ids() != antes:
+        fallos.append(f'Favoritos: «Deshacer» no la devuelve a su posición ({ids()} y era {antes})')
+    return fallos
+
+
+def comprobar_seguir_favoritos(pag, estado_humo, lengua, directo, con_ubicacion, capturas=None):
+    """F2 (#159): seguir un bus desde Favoritos lleva al mapa (Favoritos lo cubría) con su píldora; ✕ y Atrás vuelven a Favoritos con
+    el foco en la fila; cambiar de pestaña no vuelve; tocar la fila no repite peticiones; y «ya ha pasado» se detecta aunque Favoritos
+    esté cerrado (solo se refresca la parada que sigues)."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    ev = pag.evaluate
+    vista = lambda: ev('document.body.dataset.vista')
+    fila = lambda linea: f'#fav-paradas li.salida[data-linea="{linea}"] .salida-fila'
+    pildora_oculta = "document.querySelector('#pildora-bus').hidden"
+    pag.wait_for_selector('#fav-paradas li.salida .salida-fila', timeout=5000)
+    if ev("[...document.querySelectorAll('#fav-paradas li.salida .salida-fila')].some((b) => b.offsetHeight < 48 || !b.querySelector('.chev'))"):
+        fallos.append('Seguir (Favoritos): una fila de salida mide menos de 48 px o no lleva «›»')
+    paradas, tramos = estado_humo['parada'], estado_humo['tramo']
+    pag.locator(fila('E1')).first.focus()
+    pag.keyboard.press('Enter')
+    try:
+        pag.wait_for_function(f"!{pildora_oculta} && document.body.dataset.vista === 'mapa'", timeout=3000)
+        pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
+    except PlaywrightTimeout:
+        return fallos + ['Seguir (Favoritos): tocar una fila no lleva al mapa con la píldora y el vehículo']
+    pag.wait_for_timeout(700)
+    # Con ubicación, Cerca refresca la suya cada 20 s por detrás y se mezclaría con lo que se cuenta: solo sin ella
+    if not con_ubicacion and estado_humo['parada'] != paradas:
+        fallos.append(f"Seguir (Favoritos): al tocar la fila se repitieron {estado_humo['parada'] - paradas} peticiones de salidas de paradas")
+    if not con_ubicacion and estado_humo['tramo'] - tramos > 1:
+        fallos.append(f"Seguir (Favoritos): un toque pidió {estado_humo['tramo'] - tramos} recorridos (debe ser 1)")
+    if ev("document.querySelector('#vista-favoritos').offsetParent !== null"):
+        fallos.append('Seguir (Favoritos): Favoritos sigue tapando el mapa')
+    if ev("document.activeElement.id") != 'pb-cerrar':
+        fallos.append(f"Seguir (Favoritos): el foco no pasa a la ✕ ({ev('document.activeElement.tagName')})")
+    texto = ev("document.querySelector('#pildora-bus').innerText.replace(/\\s+/g, ' ')")
+    if 'E1' not in texto or 'Hendaia' not in texto:
+        fallos.append(f'Seguir (Favoritos): la píldora no dice línea y destino ({texto})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-seguir.png')
+    tocar(pag, '#pb-cerrar')
+    try:
+        pag.wait_for_function(f"{pildora_oculta} && document.body.dataset.vista === 'favoritos'", timeout=3000)
+    except PlaywrightTimeout:
+        return fallos + ['Seguir (Favoritos): ✕ no cierra la píldora y vuelve a Favoritos']
+    if ev("document.activeElement.closest('li.salida')?.dataset.linea") != 'E1' or ev("document.activeElement.closest('#vista-favoritos') === null"):
+        fallos.append(f"Seguir (Favoritos): al cerrar, el foco no vuelve a la fila de la que venías ({ev('document.activeElement.tagName + document.activeElement.id')})")
+    tramos = estado_humo['tramo']
+    pag.wait_for_timeout(1500)
+    if not con_ubicacion and estado_humo['tramo'] != tramos:
+        fallos.append('Seguir (Favoritos): al cerrar quedan peticiones o temporizadores colgados')
+    # Atrás cierra y vuelve
+    pag.locator(fila('E1')).first.click()
+    pag.wait_for_function(f"!{pildora_oculta}", timeout=3000)
+    pag.go_back()
+    try:
+        pag.wait_for_function(f"{pildora_oculta} && document.body.dataset.vista === 'favoritos'", timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Seguir (Favoritos): Atrás no cierra el seguimiento y vuelve a Favoritos')
+    # Cambiar de pestaña lo cierra y no vuelve a Favoritos
+    pag.locator(fila('E1')).first.click()
+    pag.wait_for_function(f"!{pildora_oculta}", timeout=3000)
+    tocar(pag, '.pestana-app[data-vista="lineas"]')
+    try:
+        pag.wait_for_function(f"{pildora_oculta} && document.body.dataset.vista === 'lineas'", timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Seguir (Favoritos): cambiar de pestaña no cierra el seguimiento o vuelve a Favoritos')
+    tocar(pag, '.pestana-app[data-vista="favoritos"]')
+    pag.wait_for_selector('#fav-paradas li.salida .salida-fila', timeout=3000)
+    # Sin posición en directo (E7): recorrido discontinuo y «según horario»
+    pag.locator(fila('E7')).first.click()
+    try:
+        pag.wait_for_function("document.querySelector('#pildora-bus').dataset.estado === 'horario'", timeout=3000)
+    except PlaywrightTimeout:
+        fallos.append('Seguir (Favoritos): sin posición no sale la píldora «horario»')
+    tocar(pag, '#pb-cerrar')
+    pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
+    # «Ya ha pasado»: con Favoritos cerrado (se está en el mapa), solo se refresca la parada que sigues
+    if directo and lengua == 'es':
+        pag.locator(fila('E1')).first.click()
+        pag.wait_for_function(f"!{pildora_oculta}", timeout=3000)
+        estado_humo['pasado'] = True
+        try:
+            pag.wait_for_function("document.querySelector('#pildora-bus').dataset.estado === 'pasado'", timeout=30000)
+            if '9 min' not in pag.inner_text('#pb-siguiente'):
+                fallos.append('Seguir (Favoritos): «ya ha pasado» no ofrece el siguiente con sus minutos')
+            else:
+                if capturas:
+                    pag.screenshot(path=f'{capturas}/{lengua}-favoritos-seguir-pasado.png')
+                tocar(pag, '#pb-siguiente')
+                pag.wait_for_function("document.querySelector('#pildora-bus').dataset.estado !== 'pasado' && document.querySelector('#pb-cuando').textContent.includes('9 min')", timeout=3000)
+        except PlaywrightTimeout:
+            fallos.append('Seguir (Favoritos): con Favoritos cerrado no se detecta que el viaje ya pasó (no se refresca la parada que sigues)')
+        finally:
+            estado_humo['pasado'] = False
+        tocar(pag, '#pb-cerrar')
+        pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
+    return fallos
+
+
+def comprobar_sin_peticiones_de_favoritas(pag, estado_humo, con_ubicacion):
+    """F2 (#159): con otra pestaña abierta no se piden las salidas de las paradas guardadas (solo Favoritos las refresca). Sin
+    ubicación: con ella, Cerca refresca por detrás su propia lista con las mismas peticiones (lo cubren las pruebas unitarias)."""
+    fallos = []
     if con_ubicacion:
-        pag.click('#cerca-tus .tus-parada[data-id="dbus:135"] .estrella-parada')
-        if n_tus() != 2 or oculta(1):
-            fallos.append('Tus paradas: al quitar la estrella, la fila no desaparece o la tarjeta no vuelve a Cerca')
-    pag.click('#cerca-tus .estrella-parada')
-    pag.click('#cerca-tus .estrella-parada')
-    if n_tus() != 0 or not pag.is_hidden('#cerca-tus'):
-        fallos.append('Tus paradas: sin ninguna guardada la sección sigue pintada')
+        return fallos
+    for vista in ('mapa', 'lineas', 'cerca', 'info'):
+        tocar(pag, f'.pestana-app[data-vista="{vista}"]')
+        pag.wait_for_function('v => document.body.dataset.vista === v', arg=vista, timeout=3000)
+        pag.wait_for_timeout(300)
+        antes = estado_humo['parada']
+        pag.wait_for_timeout(2500)
+        if estado_humo['parada'] != antes:
+            fallos.append(f'Favoritos: en {vista} se piden las salidas de las paradas guardadas')
+    return fallos
+
+
+def comprobar_vacios_y_aviso(pag, lengua, capturas=None):
+    """F2 (#159): vacío de toda la pestaña, vacíos parciales (solo paradas / solo líneas) y el aviso de una sola vez («ahora están en
+    Favoritos»): sale a quien ya tenía guardados, se anota, no vuelve y «Ver» abre Favoritos."""
+    fallos = []
+    ev = pag.evaluate
+    paradas = ev("localStorage.getItem('plataforma.paradas')")
+    lineas = ev("localStorage.getItem('plataforma.favoritas')")
+
+    def recargar(p, l, visto=True):
+        # visto=False: sin la marca de «ya visto» (y la prueba impide que el guion de arranque la ponga)
+        marca = ('sessionStorage.removeItem("humo.sinvisto")' if visto
+                 else 'sessionStorage.setItem("humo.sinvisto", "1"); localStorage.removeItem("plataforma.favoritos.visto")')
+        ev("(() => { localStorage.setItem('plataforma.paradas', " + json.dumps(p) + "); localStorage.setItem('plataforma.favoritas', " + json.dumps(l) + "); " + marca + "; })()")
+        pag.reload(wait_until='load')
+        pag.wait_for_load_state('networkidle')
+        pag.wait_for_function("window.mapa && document.body.dataset.vista === 'mapa'", timeout=5000)
+
+    # Vacío total
+    recargar('[]', '[]')
+    tocar(pag, '.pestana-app[data-vista="favoritos"]')
+    pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
+    if not ev("document.querySelector('#fav-vacio').offsetParent !== null && document.querySelector('#fav-vacio h2').textContent.length > 3"):
+        fallos.append('Favoritos vacío: no sale el estado vacío con su título')
+    if ev("document.querySelector('#fav-paradas').offsetParent !== null || document.querySelector('#fav-lineas').offsetParent !== null"):
+        fallos.append('Favoritos vacío: salen las listas vacías además del estado vacío')
+    if ev("document.querySelectorAll('#fav-vacio p').length") != 1:
+        fallos.append('Favoritos vacío: debe llevar una sola frase')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-vacio.png')
+    # Solo líneas: «Tus paradas» dice qué tocar
+    recargar('[]', lineas)
+    tocar(pag, '.pestana-app[data-vista="favoritos"]')
+    pag.wait_for_selector('#fav-lineas .tl', timeout=5000)
+    if not ev("document.querySelector('#fav-paradas .vl-nota')?.textContent.includes('★') && document.querySelector('#fav-vacio').offsetParent === null"):
+        fallos.append('Favoritos sin paradas: no dice cómo guardar una')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-parcial-sin-paradas.png')
+    # Solo paradas: «Tus líneas» dice qué tocar
+    recargar(paradas, '[]')
+    tocar(pag, '.pestana-app[data-vista="favoritos"]')
+    pag.wait_for_selector('#fav-paradas .tus-parada', timeout=5000)
+    if not ev("document.querySelector('#fav-lineas .vl-nota')?.textContent.includes('★') && document.querySelector('#fav-lineas .tl') === null"):
+        fallos.append('Favoritos sin líneas: no dice cómo guardar una')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-parcial-sin-lineas.png')
+    # El aviso de una vez: sale a quien ya tenía guardados, solo una vez; «Ver» abre Favoritos
+    recargar(paradas, lineas, visto=False)
+    try:
+        pag.wait_for_selector('#toast.toast-accion:not([hidden]) .toast-boton', timeout=5000)
+    except Exception:
+        return fallos + ['Aviso de una vez: no sale a quien ya tenía paradas y líneas guardadas']
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-aviso-unico.png')
+    if ev("document.querySelector('#toast .toast-boton').offsetHeight") < 44 or ev("document.querySelector('#toast').getBoundingClientRect().bottom") > ev("document.querySelector('.barra-pestanas').getBoundingClientRect().top"):
+        fallos.append('Aviso de una vez: el botón mide menos de 44 px o tapa la barra')
+    if ev("localStorage.getItem('plataforma.favoritos.visto')") != 'si':
+        fallos.append('Aviso de una vez: no se anota que ya se vio')
+    tocar(pag, '#toast .toast-boton')
+    try:
+        pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
+    except Exception:
+        fallos.append('Aviso de una vez: «Ver» no abre Favoritos')
+    pag.reload(wait_until='load')
+    pag.wait_for_load_state('networkidle')
+    pag.wait_for_timeout(800)
+    if not pag.is_hidden('#toast'):
+        fallos.append('Aviso de una vez: vuelve a salir al recargar')
+    # Sin nada guardado no sale nunca (ni después, al guardar algo)
+    recargar('[]', '[]', visto=False)
+    pag.wait_for_timeout(800)
+    if not pag.is_hidden('#toast') or ev("localStorage.getItem('plataforma.favoritos.visto')") != 'si':
+        fallos.append('Aviso de una vez: a quien empieza sin nada no se le debe avisar y se anota igual')
+    recargar(paradas, lineas)
     return fallos
 
 
@@ -826,9 +1138,10 @@ def comprobar_seguimiento(pag, captura=None):
     return fallos
 
 
-def comprobar_lineas(pag, con_ubicacion):
+def comprobar_lineas(pag, con_ubicacion, lengua='es', capturas=None):
     """Líneas: la lista por transportes, la ficha de una línea (tus paradas, paradas y horarios con sus días), la
-    estrella que la guarda como favorita (aparece en «Tus líneas») y la vuelta a la lista."""
+    estrella que la guarda como favorita (aparece en Favoritos, no aquí) y la vuelta a la lista; y «Viendo en el mapa» para la línea
+    que miras con «Ver en el mapa» sin guardarla."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     try:
@@ -868,11 +1181,25 @@ def comprobar_lineas(pag, con_ubicacion):
         pag.wait_for_selector('.vl-dia[aria-selected="true"] >> text=/reducido|murriztua|reduced/i', timeout=5000)
         pag.click('#vl-fav')
         pag.click('#vl-volver')
-        pag.wait_for_selector('#vl-tus .tl', timeout=5000)
-        if pag.locator('#vl-tus .tl .placa-linea').first.inner_text() != 'E5':
-            fallos.append('Líneas: la favorita no aparece en «Tus líneas»')
-        if con_ubicacion:
-            pag.wait_for_selector('#vl-tus .tl-sentido', timeout=5000)
+        pag.wait_for_selector('#vl-viendo', state='attached', timeout=5000)
+        # F2: la favorita ya no sale aquí (está en Favoritos); «Viendo en el mapa» solo con la línea vista que no es favorita
+        if pag.locator('#vl-tus').count() or pag.locator('#vl-cuerpo .tl').count() or pag.inner_text('#vl-viendo').strip():
+            fallos.append('Líneas: la favorita sigue pintada aquí (debe estar solo en Favoritos)')
+        pag.click('.vl-linea[data-linea="B1"]')
+        pag.wait_for_selector('#vl-ver-mapa', timeout=5000)
+        pag.click('#vl-ver-mapa')
+        pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
+        pag.click('.pestana-app[data-vista="lineas"]')
+        pag.click('#vl-volver')            # la pestaña conserva la ficha que dejaste: «Viendo en el mapa» está en la lista
+        pag.wait_for_selector('#vl-viendo .tl', timeout=5000)
+        if 'B1' not in pag.inner_text('#vl-viendo .tl') or pag.locator('#vl-viendo .vl-titulo').count() != 1 or pag.locator('#vl-viendo .tl-quitar').inner_text() != '×':
+            fallos.append('Líneas: «Viendo en el mapa» no enseña la línea vista con su ×')
+        if lengua != 'es' and 'Viendo en el mapa' in pag.inner_text('#vl-viendo'):
+            fallos.append('Líneas: «Viendo en el mapa» sin traducir')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/{lengua}-lineas-viendo.png')
+        pag.click('#vl-viendo .tl-quitar')
+        pag.wait_for_function("document.querySelector('#vl-viendo').innerText.trim() === ''", timeout=3000)
     except PlaywrightTimeout:
         fallos.append('Líneas: lista, ficha, horarios o favoritas no responden')
     return fallos
@@ -901,7 +1228,7 @@ def main(argv=None) -> int:
     srv = servidor_estatico()
     base = f'http://127.0.0.1:{srv.server_port}'
     fallos, sin_dato = [], set()
-    estado_humo = {'pasado': False, 'linea': 0}
+    estado_humo = {'pasado': False, 'linea': 0, 'parada': 0, 'tramo': 0}
     if a.junto_al_bus:
         SALIDAS['/api/plan/paradas'] = {'paradas': SALIDAS['/api/plan/paradas']['paradas'] + [PARADA_JUNTO_AL_BUS]}
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **(SIMULACION if a.modo == 'simulacion' else {})}}
@@ -910,11 +1237,18 @@ def main(argv=None) -> int:
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
         if ruta == '/api/plan/linea':
             estado_humo['linea'] += 1
+        if ruta in ('/api/plan/parada', '/api/plan/tramo'):
+            estado_humo['parada' if ruta.endswith('parada') else 'tramo'] += 1
         if ruta == '/api/plan/linea' and 'linea=B2' in route.request.url:     # sin servicio en días: 404 como el servidor
             route.fulfill(status=404, content_type='application/json', body='{"detail":"Línea desconocida"}')
         elif ruta == '/api/plan/linea' and 'linea=B1' in route.request.url:   # hoy no circula: la ficha del próximo día
             ficha = {**salidas[ruta], 'linea': 'B1', 'nombre': '', 'fecha': '2099-01-03', 'servicio_hoy': False}
             route.fulfill(status=200, content_type='application/json', body=json.dumps(ficha))
+        elif ruta == '/api/plan/favoritas':        # una entrada por línea pedida (`l=operador:linea`), como el servidor
+            pedidas = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query).get('l', [])
+            modelo = salidas[ruta]['favoritas'][0]
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(
+                {'favoritas': [{**modelo, 'operador': x.split(':')[0], 'linea': x.split(':')[1]} for x in pedidas]}))
         elif ruta == '/api/plan/tramo' and 'lat=' not in route.request.url:        # sin posición: el recorrido según horario
             route.fulfill(status=200, content_type='application/json', body=json.dumps({**salidas[ruta], 'aproximado': True, 'programado': True}))
         elif ruta == '/api/plan/parada' and estado_humo['pasado'] and 'id=euskotren' in route.request.url:     # el v1 ya pasó: sale otro
@@ -955,6 +1289,8 @@ def main(argv=None) -> int:
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{a.lengua}')")
+        # El aviso de una vez («ahora están en Favoritos») ya visto, salvo cuando se prueba (comprobar_aviso_unico)
+        pag.add_init_script("if (localStorage.getItem('plataforma.favoritos.visto') === null && !sessionStorage.getItem('humo.sinvisto')) localStorage.setItem('plataforma.favoritos.visto', 'si')")
         # Una parada ya guardada (Amara, a ~110 m): Tus paradas sale en Cerca aunque no haya ubicación
         pag.add_init_script("if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify("
                             f"[{{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}, "
@@ -993,6 +1329,7 @@ def main(argv=None) -> int:
             fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
             print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {a.ancho} px, solo la pila)')
             return 1 if fallos else 0
+        fallos += comprobar_etiquetas_pestanas(pag, a.ancho)
         fallos += comprobar_mapa(pag)
         fallos += comprobar_toque_bus(pag)
         fallos += comprobar_toque_tren(pag)
@@ -1001,7 +1338,7 @@ def main(argv=None) -> int:
         else:
             fallos += comprobar_toque_parada(pag, a.lengua, a.capturas)
             fallos += comprobar_pila(pag, a.lengua, a.capturas)
-        for vista in (() if a.junto_al_bus else ('mapa', 'lineas', 'cerca', 'info')):
+        for vista in (() if a.junto_al_bus else ('mapa', 'lineas', 'cerca', 'favoritos', 'info')):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
             try:
                 pag.wait_for_function('v => document.body.dataset.vista === v', arg=vista, timeout=3000)
@@ -1027,11 +1364,18 @@ def main(argv=None) -> int:
                 fallos += comprobar_creditos(pag, a.lengua)
                 if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
                     pag.click('#hoja-asa')
-                fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
+                if a.con_ubicacion:
+                    fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
+                fallos += comprobar_cerca_sin_tus(pag, a.con_ubicacion, a.lengua, a.capturas)
+            if vista == 'favoritos':
+                fallos += comprobar_favoritos(pag, a.con_ubicacion, a.lengua, a.capturas)
+                fallos += comprobar_seguir_favoritos(pag, estado_humo, a.lengua, a.modo == 'directo', a.con_ubicacion, a.capturas)
                 fallos += comprobar_toques(pag, a.lengua, a.capturas)
-                fallos += comprobar_tus_paradas(pag, a.con_ubicacion, f'{a.capturas}/{a.lengua}-tus-paradas.png' if a.capturas else None)
+                fallos += comprobar_sin_peticiones_de_favoritas(pag, estado_humo, a.con_ubicacion)
+                tocar(pag, '.pestana-app[data-vista="favoritos"]')
+                pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
             if vista == 'lineas':
-                fallos += comprobar_lineas(pag, a.con_ubicacion)
+                fallos += comprobar_lineas(pag, a.con_ubicacion, a.lengua, a.capturas)
             if a.lengua != 'es':
                 # Con «Acerca de los datos» desplegado, nada en castellano en ninguna pestaña
                 pag.evaluate("document.querySelector('details.acerca').open = true")
@@ -1042,6 +1386,8 @@ def main(argv=None) -> int:
         if a.con_ubicacion and not a.junto_al_bus:       # tras Líneas: la línea E5 ya es favorita y su bus llega a su parada
             pag.click('.pestana-app[data-vista="mapa"]')
             fallos += comprobar_seguimiento(pag, f'{a.capturas}/{a.lengua}-mapa-seguimiento.png' if a.capturas else None)
+        if not a.junto_al_bus and a.modo == 'directo':
+            fallos += comprobar_vacios_y_aviso(pag, a.lengua, a.capturas)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app

@@ -2,7 +2,7 @@
    (lineasmapa.js lo dibuja con seguimiento.js); una píldora sobre la hoja recogida dice línea, destino, minutos y si es en
    directo o según horario, y la ✕ lo cierra. Se cierra también con Atrás, al subir la hoja, al tocar otra fila o al cambiar
    de pestaña, y todo vuelve como estaba. Sin posición en directo: recorrido discontinuo y «según horario», nunca un bus
-   inventado. Lo de decidir (qué fila, si sigue o ya pasó, qué textos) son funciones puras. */
+   inventado. Desde Favoritos (que cubre el mapa) lleva al mapa y, al cerrar, vuelve a Favoritos con el foco en la fila. Lo de decidir (qué fila, si sigue o ya pasó, qué textos) son funciones puras. */
 import { horaLocal } from './util.js';
 import { textoMinutos, tintaSobre } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
@@ -93,6 +93,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const nuevo = !estado.seguido;
     clearTimeout(avisoTimer);
     if (nuevo) {
+      if (vistaDeVuelta(seg.origen)) fuera.abrirVista('mapa', { conservarSeguimiento: true });      // la vista que cubría el mapa, fuera, sin cerrar lo que empieza
       antes = { centro: mapa.getCenter(), zoom: mapa.getZoom() };
       foco = { parada: seg.parada, viaje: seg.viaje };       // la fila a la que volver (teclado y lectores de pantalla)
       capas.forEach((c) => mapa.removeLayer(c));
@@ -119,13 +120,14 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     if (vista && antes) mapa.setView(antes.centro, antes.zoom);
     if (hoja && document.body.dataset.vista === 'cerca') {
       fuera.alternarHoja(true);
-      const fila = [...document.querySelectorAll('li.salida')].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);
+      const fila = [...($('#panel-cerca')?.querySelectorAll('li.salida') || [])].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);      // solo en Cerca: Favoritos, oculta, repite filas      // solo en Cerca: Favoritos, oculta, repite filas
       (fila?.querySelector('.salida-fila') || $('#hoja-asa'))?.focus?.();      // a la fila de la que venías; si ya no está, al asa de la hoja
     }
     else if (hoja && vista && vuelta) {
       fuera.abrirVista(vuelta);                  // la vista desde la que seguías (Favoritos…), con el foco en la fila de la que venías
-      const fila = [...document.querySelectorAll('[data-parada][data-viaje]')].find((x) => x.dataset.parada === foco?.parada && x.dataset.viaje === foco?.viaje);
-      (fila?.querySelector('.salida-fila') || fila)?.focus?.();
+      // Solo se busca en esa vista; si la fila ya no está (la parada se quitó), al botón de la vista en la barra
+      const fila = [...($(`#vista-${vuelta}`)?.querySelectorAll('[data-parada][data-viaje]') || [])].find((x) => x.dataset.parada === foco?.parada && x.dataset.viaje === foco?.viaje);
+      (fila?.querySelector('.salida-fila') || $(`.pestana-app[data-vista="${vuelta}"]`))?.focus?.();
     }
     antes = null; foco = null;
   }
@@ -160,11 +162,16 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const seg = seguimientoDeFila(li.dataset);
     if (seg) { empezar(seg); return; }
     const p = estado.todas.find((x) => x.id === li.dataset.parada);       // sin viaje que seguir: al menos, su parada
-    if (p) fuera.abrirParadaDe(p);
+    if (!p) return;
+    if (vistaDeVuelta(li.dataset.origen)) fuera.abrirVista('mapa');       // desde Favoritos, el mapa está tapado
+    fuera.abrirParadaDe(p);
   }
 
   function iniciar() {
-    $('#panel-cerca').addEventListener('click', (e) => { const li = e.target.closest('li.salida'); if (li && e.target.closest('.salida-fila')) alTocarFila(li); });
+    // Las filas de salida de Cerca y de Favoritos (con `data-origen="favoritos"`)
+    const alTocar = (e) => { const li = e.target.closest('li.salida'); if (li && e.target.closest('.salida-fila')) alTocarFila(li); };
+    $('#panel-cerca').addEventListener('click', alTocar);
+    $('#vista-favoritos')?.addEventListener('click', alTocar);
     $('#pb-cerrar').addEventListener('click', () => cerrar());
     $('#pb-siguiente').addEventListener('click', seguirSiguiente);
     $('#pb-abrir').addEventListener('click', () => {            // la ficha de la línea: se abre ya y ella trata sus errores (404, 503…)

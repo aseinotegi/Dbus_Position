@@ -12,7 +12,7 @@ from pathlib import Path
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
 
-MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js', 'pilas.js', 'seguir.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
+MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
@@ -36,7 +36,7 @@ class TestEstilo(unittest.TestCase):
         self.assertNotRegex(self.css, r',\s*\n\s*\n', 'lista de selectores sin cuerpo')
 
     def test_el_panel_de_tus_lineas_no_tapa_lineas_ni_cerca(self):
-        self.assertRegex(self.css, r'body\[data-vista="lineas"\] \.favoritas-mapa, body\[data-vista="cerca"\] \.favoritas-mapa\s*\{\s*display: none')
+        self.assertRegex(self.css, r'body\[data-vista="lineas"\] \.favoritas-mapa, body\[data-vista="favoritos"\] \.favoritas-mapa, body\[data-vista="cerca"\] \.favoritas-mapa\s*\{\s*display: none')
 
     def test_en_mapa_no_hay_hoja_de_vehiculos_salvo_en_diagnostico(self):
         # 7/12/2026: el recuento «107 autobuses · 11 con posición antigua» es un dato interno; el mapa, a pantalla completa
@@ -301,7 +301,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -357,7 +357,8 @@ class TestPagina(unittest.TestCase):
         self.assertIn('${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}', js.split('function pintarDetalle()')[1])
         def funcion(nombre, texto=js, fin='\n  }\n'):
             return texto.split(f'function {nombre}(')[1].split(fin)[0]
-        self.assertIn('avisosLinea(l.operador, l.linea).length', funcion('htmlTusLineas'))
+        self.assertIn('function htmlTarjetaLinea(', js, 'cada línea guardada (en Favoritos y en «Viendo en el mapa») sale de una sola tarjeta')
+        self.assertIn('avisosLinea(l.operador, l.linea).length', funcion('htmlTarjetaLinea'))
         self.assertTrue((FRONTAL / 'paradas.js').exists(), 'las tarjetas de parada están en paradas.js')
         paradas = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
         for tarjeta in ('htmlParadaPlataforma', 'htmlParada'):
@@ -534,7 +535,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -1906,7 +1907,10 @@ const trasRecargar = m.paradasValidas(JSON.parse(memoria[m.CLAVE_PARADAS])).map(
 const tres = { lineas: [1, 2, 3].map((n) => ({ grupo: 'dbus', linea: 'L' + n, destino: 'D', pasos: [{ minutos: n }] })) };
 console.log(JSON.stringify({
   guardar: [guardando.antes, guardando.lista, trasRecargar, sinEspacio.lista, sinEspacio.avisos.length, sinEspacio.antes.includes('aria-pressed="false"'), sinNombre.antes],
-  cercana: m.htmlTusParadas([par('dbus:1')], {}, [par('z'), par('dbus:1', { distancia_m: 120 })]),
+  cercana: m.htmlTusParadas([par('dbus:1')], {}, { lat: 43.3011, lon: -1.98 }),
+  lejana: m.htmlTusParadas([par('dbus:1', { lat: 43.4 })], {}, { lat: 43.3, lon: -1.98 }),
+  sinUbicacion: m.htmlTusParadas([par('dbus:1')], {}, null),
+  ordenGuardado: m.htmlTusParadas([par('dbus:9', { lat: 43.9 }), par('dbus:1')], {}, { lat: 43.3, lon: -1.98 }).match(/tus-parada" data-id="[^"]+"/g),
   salidas_tus: [(m.htmlSalidasTus(tres, () => '', 'dbus:1').match(/<li /g) || []).length, m.htmlSalidasTus({ lineas: [] }, () => '', 'dbus:1')],
   alternar: [una.map((p) => p.id), dos.map((p) => p.id), quitada.map((p) => p.id), m.alternarParada(llena, par('nueva')) === llena, m.alternarParada(llena, par('x3')).length],
   validas: [m.paradasValidas(null), m.paradasValidas('x'), m.paradasValidas([par('a'), par('a'), { id: 'b' }, par('c', { lat: 'x' }), null, par('d')]).map((p) => p.id),
@@ -1991,21 +1995,29 @@ class TestTusParadasJs(unittest.TestCase):
     def test_una_parada_sin_nombre_no_ofrece_estrella(self):
         self.assertEqual(self.s['guardar'][6], '', 'no se ofrece guardar lo que luego no se podría leer')
 
-    def test_una_guardada_que_tambien_esta_cerca_lleva_su_numero_y_distancia(self):
+    def test_una_guardada_dice_a_cuanto_esta_si_hay_ubicacion_y_sigue_su_orden(self):
+        # F2 (#159): en Favoritos no hay marcas numeradas en el mapa; la distancia sí, y el orden es el que guardaste (no el de cercanía)
         h = self.s['cercana']
-        self.assertIn('<span class="cerca-num" aria-hidden="true">2</span>', h, 'el número del mapa (la lista de Cerca no se renumera)')
+        self.assertNotIn('cerca-num', h)
         self.assertIn('120 m', h)
+        self.assertIn('2 min a pie', h)
+        self.assertIn('11,1 km', self.s['lejana'])
+        self.assertNotIn('a pie', self.s['lejana'], 'a 11 km no se anda')
+        self.assertNotIn(' m<', self.s['sinUbicacion'])
+        self.assertNotIn('a pie', self.s['sinUbicacion'])
+        self.assertEqual(self.s['ordenGuardado'], ['tus-parada" data-id="dbus:9"', 'tus-parada" data-id="dbus:1"'])
 
     def test_tus_paradas_da_como_mucho_dos_salidas_y_dice_cuando_no_hay(self):
         dos, vacio = self.s['salidas_tus']
         self.assertEqual(dos, 2)
         self.assertIn('Sin salidas próximas', vacio)
 
-    def test_la_estrella_esta_donde_debe(self):
+    def test_tus_paradas_ya_no_estan_en_cerca_sino_en_favoritos(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        self.assertIn('id="cerca-tus"', html)
-        self.assertLess(html.index('id="cerca-tus"'), html.index('id="cerca-nota"'), 'Tus paradas va arriba, antes de la lista de Cerca')
-        self.assertIn("fuera.avisoCerca('');", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'), 'sin ubicación, sin párrafo bajo tus favoritos')
+        self.assertNotIn('cerca-tus', html + (FRONTAL / 'tusparadas.js').read_text(encoding='utf-8'), 'Tus paradas se movieron, no se duplican')
+        self.assertIn("fuera.avisoCerca('');", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'), 'sin ubicación, sin párrafo en Cerca')
+        favoritos = html.split('id="vista-favoritos"')[1].split('</section>\n    <!-- Favoritas')[0]
+        self.assertLess(favoritos.index('id="fav-paradas"'), favoritos.index('id="fav-lineas"'), 'paradas primero, líneas después')
 
     def test_tus_paradas_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
@@ -2153,10 +2165,11 @@ const fila = c.htmlSalidasCerca({ lineas: [{ grupo: 'euskotren', linea: 'E1', de
 const elem = (extra) => ({ focus() { document.activeElement = this; }, hidden: false, dataset: {}, style: { setProperty() {} }, textContent: '', disabled: false, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; },
   getBoundingClientRect: () => ({ top: 700, bottom: 800, height: 100 }), ...extra });
 const e = {};
-for (const id of ['#hoja-asa', '#pildora-bus', '#pb-linea', '#pb-destino', '#pb-cuando', '#pb-etiqueta', '#pb-aviso', '#pb-siguiente', '#pb-abrir', '#pb-cerrar', '#panel-cerca']) e[id] = elem();
+for (const id of ['#vista-favoritos', '#hoja-asa', '#pildora-bus', '#pb-linea', '#pb-destino', '#pb-cuando', '#pb-etiqueta', '#pb-aviso', '#pb-siguiente', '#pb-abrir', '#pb-cerrar', '#panel-cerca']) e[id] = elem();
 e['#hoja-buses'] = elem({ parentElement: { getBoundingClientRect: () => ({ bottom: 800 }) } });
 e['#pildora-bus'].hidden = true;
 const botonFila = elem(); const filasEnPantalla = [{ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila }];
+e['#panel-cerca'].querySelectorAll = () => filasEnPantalla.filter((f) => !f.deFavoritos);       // lo que hay dentro de Cerca
 globalThis.document = { querySelector: (s) => e[s], querySelectorAll: () => filasEnPantalla, activeElement: null, body: { dataset: { vista: 'cerca' } } };
 const nombreFoco = () => (document.activeElement === e['#pb-cerrar'] ? 'cerrar' : document.activeElement === botonFila ? 'fila' : document.activeElement === e['#hoja-asa'] ? 'asa' : 'ninguno');
 
@@ -2231,7 +2244,41 @@ const atras = { seguido: estado.seguido, oculta: e['#pildora-bus'].hidden, regis
 toca(ds); registro.splice(0);
 s.cerrar({ hoja: false });
 const alSubir = registro.splice(0);
+// F2 (#159): una fila de Favoritos (`data-origen`) lleva al mapa sin cerrar lo que empieza y, al cerrar, vuelve con el foco en su fila
+vivos.abrirVista = (v, o) => { document.body.dataset.vista = v; registro.push(`vista ${v}${o?.conservarSeguimiento ? ' conservando' : ''}`); };
+document.body.dataset.vista = 'favoritos';
+const botonFav = elem(), pestanaFav = elem();
+e['.pestana-app[data-vista="favoritos"]'] = pestanaFav;
+const filasFav = [{ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFav }];
+e['#vista-favoritos'].querySelectorAll = () => filasFav;
+const tocaFav = (dataset) => e['#vista-favoritos'].oyentes.click({ target: { closest: (sel) => (sel === 'li.salida' ? { dataset } : sel === '.salida-fila' ? {} : null) } });
+const nombreFocoFav = () => (document.activeElement === botonFav ? 'fila' : document.activeElement === pestanaFav ? 'pestaña' : 'ninguno');
+registro.splice(0);
+tocaFav({ ...ds, origen: 'favoritos' });
+const favAbre = { seguido: estado.seguido?.origen, registro: registro.splice(0), vista: document.body.dataset.vista };
+e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const favCierra = { seguido: estado.seguido, registro: registro.splice(0), foco: nombreFocoFav(), vista: document.body.dataset.vista };
+// si la fila ya no está (se quitó la parada), el foco va a la pestaña
+tocaFav({ ...ds, origen: 'favoritos' }); filasFav.length = 0; registro.splice(0);
+e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const favSinFila = nombreFocoFav();
+// una fila sin viaje desde Favoritos: primero el mapa, luego su parada
+document.body.dataset.vista = 'favoritos'; registro.splice(0);
+tocaFav({ ...ds, viaje: '', origen: 'favoritos' });
+const favSinViaje = registro.splice(0);
+// el foco no se busca en Cerca: una fila de Cerca con el mismo viaje no lo roba
+const cercaIgual = { dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFila };
+filasEnPantalla.length = 0; filasEnPantalla.push(cercaIgual); filasFav.push({ dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFav });
+document.body.dataset.vista = 'favoritos'; tocaFav({ ...ds, origen: 'favoritos' });
+e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const favFocoPropio = nombreFocoFav();
+// y cerrar sin origen (Cerca) no abre ninguna otra vista
+document.body.dataset.vista = 'cerca'; registro.splice(0); filasEnPantalla.length = 0; filasEnPantalla.push({ deFavoritos: true, dataset: { parada: 'euskotren:1', viaje: 'v1' }, querySelector: () => botonFav }, cercaIgual);
+toca(ds); e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
+const cercaFocoPropio = nombreFoco();      // Favoritos (oculta) tiene una fila con el mismo viaje: no roba el foco
+const cercaSigueIgual = registro.splice(0).filter((x) => x.startsWith('vista ') && x !== 'vista 43.3 15');
 console.log(JSON.stringify({
+  favoritos: { favAbre, favCierra, favSinFila, favSinViaje, favFocoPropio, cercaFocoPropio, cercaSigueIgual },
   fila: [seg, m.seguimientoDeFila({ ...ds, viaje: '' }), m.seguimientoDeFila(null), m.seguimientoDeFila({ ...ds, posicion: '0' }).posicion],
   reubicar: {
     sigue: m.reubicar(dato([paso('v1', 4), paso('v2', 9)]), seg, 'euskotren:1'), pasado: m.reubicar(dato([paso('v2', 9)]), seg, 'euskotren:1'), sinMas: m.reubicar(dato([]), seg, 'euskotren:1'),
@@ -2245,9 +2292,6 @@ console.log(JSON.stringify({
     simulada: m.textosPildora(seg, { enVivo: true, repeticion: true, relojMs: RELOJ }, 'Amara').cuando,
     simuladaEsperada: `${String(new Date(RELOJ + 4 * 60000).getHours()).padStart(2, '0')}:${String(new Date(RELOJ + 4 * 60000).getMinutes()).padStart(2, '0')}`,
     horarioRepeticion: m.textosPildora(seg, { enVivo: false, repeticion: true, relojMs: RELOJ }).aviso },
-  orden: [tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'b', lat: 43.32, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id),
-    tp.ordenarPorDistancia([{ id: 'a', lat: 43.31, lon: -1.98 }, { id: 'c', lat: 43.30, lon: -1.98 }], null).map((p) => p.id),
-    tp.ordenarPorDistancia([{ id: 'x', lat: 43.3, lon: -1.98 }, { id: 'y', lat: 43.3, lon: -1.98 }], { lat: 43.3, lon: -1.98 }).map((p) => p.id)],
   html: fila,
   ciclo: { focoAlAbrir, focoAlCerrar, focoSinFila, habilitada, trasFicha, abreFicha, sinOperador, tras, otra, sinViaje, fuera, pasado, siguiente, sinPosicion, otraParada, enRepeticion, cerrado, atras, alSubir },
 }));
@@ -2302,12 +2346,6 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual(x['horarioRepeticion'], {'clave': 'Sin posición en directo · según horario'}, 'la hora no sale dos veces')
         self.assertEqual(x['pasando'], 'Pasando')
         self.assertEqual(x['hora'], '10:04', 'pasada la hora, la hora y no «75 min»')
-
-    def test_las_guardadas_salen_por_distancia_si_hay_ubicacion(self):
-        con, sin, empate = self.s['orden']
-        self.assertEqual(con, ['c', 'a', 'b'])
-        self.assertEqual(sin, ['a', 'c'], 'sin ubicación, el orden en que las guardaste')
-        self.assertEqual(empate, ['x', 'y'])
 
     def test_las_filas_son_botones_con_flecha_y_dicen_a_donde_llevan(self):
         h = self.s['html']
@@ -2381,6 +2419,23 @@ class TestSeguirJs(unittest.TestCase):
         self.assertIsNone(c['abreFicha']['seguido'])
         self.assertFalse(c['trasFicha'], 'si la ficha falla (503…), la píldora sigue activa para el próximo toque')
         self.assertTrue(c['sinOperador'], 'sin operador_id no hay ficha que abrir')
+
+    def test_seguir_desde_favoritos_lleva_al_mapa_sin_cerrarse_y_al_cerrar_vuelve_con_el_foco_en_la_fila(self):
+        f = self.s['favoritos']
+        self.assertEqual(f['favAbre']['seguido'], 'favoritos')
+        self.assertEqual(f['favAbre']['vista'], 'mapa', 'Favoritos cubre el mapa: se pasa al mapa')
+        self.assertIn('vista mapa conservando', f['favAbre']['registro'], 'sin cerrar el seguimiento que empieza')
+        self.assertIsNone(f['favCierra']['seguido'])
+        self.assertEqual((f['favCierra']['vista'], f['favCierra']['foco']), ('favoritos', 'fila'), 'vuelve a Favoritos con el foco en la fila de la que venías')
+        self.assertEqual(f['favSinFila'], 'pestaña', 'si la fila ya no está, al botón de Favoritos de la barra (nunca a body)')
+        self.assertEqual(f['favFocoPropio'], 'fila', 'la fila se busca solo en Favoritos')
+
+    def test_una_fila_de_favoritos_sin_viaje_abre_el_mapa_y_luego_la_parada(self):
+        self.assertEqual(self.s['favoritos']['favSinViaje'], ['vista mapa', 'parada euskotren:1'])
+
+    def test_cerrar_un_seguimiento_de_cerca_no_abre_otra_vista_y_su_foco_no_va_a_favoritos(self):
+        self.assertEqual(self.s['favoritos']['cercaSigueIgual'], [])
+        self.assertEqual(self.s['favoritos']['cercaFocoPropio'], 'fila', 'una fila oculta de Favoritos con el mismo viaje no roba el foco de Cerca')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
@@ -2624,12 +2679,341 @@ class TestFavoritasApiEImportar(unittest.TestCase):
     def test_importar_avisa_de_las_que_se_añaden_de_verdad(self):
         total, intactas, aviso, escrituras = self.s['hueco']
         self.assertEqual((total, intactas, escrituras), (12, True, 1))
-        self.assertEqual(aviso, 'Añadidas 2 favoritas.', 'con 10 guardadas y 5 pedidas, caben 2')
+        self.assertEqual(aviso, 'Añadidas 2 favoritas. No caben 3 más: máximo 12 líneas.', 'con 10 guardadas y 5 pedidas, caben 2 y se avisa de las otras 3')
 
     def test_si_el_movil_no_guarda_al_importar_no_cambia_nada(self):
         total, intactas, aviso, _ = self.s['roto']
         self.assertEqual((total, intactas), (5, True))
         self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')
+
+
+# F2 (#159): pestaña Favoritos. Lo guardado en el formato de v0.70.1 se lee tal cual y no se reescribe hasta editar; las salidas de las
+# paradas guardadas solo se piden con Favoritos abierto; la ★ de Favoritos quita con «Deshacer»; el aviso de una vez; el aviso con
+# acción se pausa con el puntero o el foco encima.
+HARNES_F2 = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, uno, varios, p) => t(n === 1 ? uno : varios, { n, ...p });
+const tp = await import(process.argv[2] + '/tusparadas.js');
+const fa = await import(process.argv[2] + '/favoritas.js');
+const fv = await import(process.argv[2] + '/favoritos.js');
+const lm = await import(process.argv[2] + '/lineasmapa.js');
+const par = (id, extra) => ({ id, nombre: 'Parada ' + id, grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98, ...extra });
+const linea = (i, extra) => ({ clave: `dbus|L${i}`, operador: 'dbus', linea: `L${i}`, grupo: 'dbus', color: '#123456', destinos: ['A', 'B'], ...extra });
+// 1) Formato de v0.70.1 (3 paradas, una con `ids`; 4 líneas, una sin destinos; una entrada rota en cada lista)
+const paradasCrudas = [par('dbus:1'), { id: 'roto' }, par('euskotren:1', { tipo: 'tren', grupo: 'euskotren', ids: ['euskotren:1', 'euskotren:2'] }), par('renfe:1', { grupo: 'renfe', tipo: 'tren' })];
+const lineasCrudas = [linea(1), null, linea(2, { destinos: undefined }), { clave: 'x' }, linea(3), linea(4), linea(1)];
+const crudoP = JSON.stringify(paradasCrudas), crudoL = JSON.stringify(lineasCrudas);
+const escrituras = [];
+const almacen = { getItem: (k) => (k === tp.CLAVE_PARADAS ? crudoP : k === 'plataforma.favoritas' ? crudoL : null), setItem: (k, v) => { escrituras.push([k, v]); } };
+let intervalos = [];
+globalThis.setInterval = (f) => { intervalos.push(f); return intervalos.length; };
+const cajas = {};
+const caja = (sel) => (cajas[sel] ||= { innerHTML: '', hidden: false, escuchas: 0, querySelectorAll: () => [], focus() {} });
+globalThis.document = { querySelector: (s) => (['#fav-paradas', '#vista-favoritos'].includes(s) ? caja(s) : null), querySelectorAll: () => [], body: { dataset: { vista: 'mapa' } } };
+const pedidas = [];
+const paradas = { salidasDe: async (p) => { pedidas.push(p.id); return { lineas: [] }; }, abrirParadaDe() {} };
+const avisos = [];
+const cambios = [];
+const montarTus = (alm, opciones = {}) => {
+  const estado = { yo: null, seguido: null };
+  const tus = tp.crearTusParadas({ estado, paradas, avisoBreve: (x) => avisos.push(x), etiquetaSalida: () => '', refrescoMs: 1, almacen: alm,
+    abrirVista() {}, avisar: (txt, acc) => avisos.push([txt, acc?.texto, acc]), alCambiar: () => cambios.push(1), hayLineas: () => true, ...opciones });
+  return { tus, estado, tick: intervalos.at(-1) };
+};
+const { tus, estado, tick } = montarTus(almacen);
+const leidas = tus.lista().map((p) => p.id);
+document.body.dataset.vista = 'favoritos'; tus.pintar();
+const pintadas = [(caja('#fav-paradas').innerHTML.match(/tus-parada" data-id="[^"]+"/g) || []).map((x) => x.split('"')[2]), pedidas.length];
+const sinEscribir = escrituras.length;
+const lasLineas = fa.lineasValidas(JSON.parse(crudoL));
+const unaVacia = (() => { const m = montarTus({ getItem: () => '[]', setItem() {} }, { hayLineas: () => true }); m.tus.pintar(); return caja('#fav-paradas').innerHTML; })();
+const ninguna = (() => { const m = montarTus({ getItem: () => '[]', setItem() {} }, { hayLineas: () => false }); m.tus.pintar(); return caja('#fav-paradas').innerHTML; })();
+// 2) Peticiones de salidas: solo con Favoritos abierto (o siguiendo un viaje que empezó ahí, y solo esa parada)
+const peticiones = async (vista, seguido = null) => { document.body.dataset.vista = vista; estado.seguido = seguido; pedidas.length = 0; tick(); await new Promise((r) => setImmediate(r)); return pedidas.slice(); };
+document.body.dataset.vista = 'mapa'; pedidas.length = 0; tus.pintar();
+const pintarFuera = pedidas.slice();
+const refresco = {
+  mapa: await peticiones('mapa'), cerca: await peticiones('cerca'), lineas: await peticiones('lineas'), info: await peticiones('info'),
+  favoritos: await peticiones('favoritos'),
+  siguiendo: await peticiones('mapa', { origen: 'favoritos', parada: 'euskotren:2' }),
+  siguiendoDeCerca: await peticiones('mapa', { origen: '', parada: 'dbus:1' }),
+  siguiendoOtra: await peticiones('mapa', { origen: 'favoritos', parada: 'dbus:9' }),
+};
+// 3) La ★ de Favoritos quita y deja deshacer en su posición; si el móvil no guarda, no cambia nada
+const memoria = { [tp.CLAVE_PARADAS]: JSON.stringify([par('a'), par('b'), par('c')]) };
+const mem = { getItem: (k) => memoria[k] ?? null, setItem: (k, v) => { memoria[k] = v; } };
+const q = montarTus(mem);
+avisos.length = 0; cambios.length = 0;
+const quito = q.tus.quitarConDeshacer(par('b'));
+const trasQuitar = [quito, q.tus.lista().map((p) => p.id), JSON.parse(memoria[tp.CLAVE_PARADAS]).map((p) => p.id), cambios.length, avisos[0].slice(0, 2)];
+avisos[0][2].alPulsar();
+const trasDeshacer = [q.tus.lista().map((p) => p.id), JSON.parse(memoria[tp.CLAVE_PARADAS]).map((p) => p.id), cambios.length];
+avisos[0][2].alPulsar();
+const dobleDeshacer = q.tus.lista().map((p) => p.id);
+const rota = montarTus({ getItem: () => JSON.stringify([par('a'), par('b')]), setItem: () => { throw new Error('QuotaExceededError'); } });
+avisos.length = 0;
+const sinEspacio = [rota.tus.quitarConDeshacer(par('a')), rota.tus.lista().map((p) => p.id), avisos.map((a) => (Array.isArray(a) ? a[0] : a))];
+const desconocida = q.tus.quitarConDeshacer(par('zzz'));
+// 4) Lo mismo con las líneas (y vuelve al mapa)
+const toast = (() => { const n = { hijos: [], clases: new Set(), _texto: '', hidden: true, listeners: {}, get textContent() { return this._texto; }, set textContent(v) { this._texto = v; this.hijos = []; },
+  append(...x) { this.hijos.push(...x); }, addEventListener(e, fn) { this.listeners[e] = fn; }, classList: { toggle: (c, v) => (v ? n.clases.add(c) : n.clases.delete(c)) } }; return n; })();
+const hijo = () => ({ listeners: {}, addEventListener(e, fn) { this.listeners[e] = fn; }, set textContent(v) { this._t = v; }, get textContent() { return this._t; } });
+const activos = new Set(); let id = 0;
+globalThis.setTimeout = (fn, ms) => { activos.add(++id); return id; };
+globalThis.clearTimeout = (h) => { activos.delete(h); };
+const memL = {}; globalThis.localStorage = { getItem: (k) => memL[k] ?? null, setItem: (k, v) => { memL[k] = v; } };
+globalThis.document = { querySelector: (s) => (s === '#toast' ? toast : null), createElement: () => hijo(), querySelectorAll: () => [], body: { dataset: { vista: 'favoritos' } } };
+const montarLineas = (n, almacen) => {
+  globalThis.localStorage = almacen;
+  const vl = { favoritas: Array.from({ length: n }, (_, i) => linea(i)) };
+  const estado2 = { ocultas: new Set(), fav: [], vistas: [] };
+  const log = { mapa: 0, favoritos: 0 };
+  const lmx = { lineasEnMapa: () => lm.unirLineas(vl.favoritas, []), lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca',
+    esVista: () => false, esFavorita: (l) => vl.favoritas.some((x) => x.clave === `${l.operador}|${l.linea}`), cambiaronLineasMapa: () => { log.mapa++; }, quitarVista() {}, pintarMias() {} };
+  const fav = fa.crearFavoritas({ estado: estado2, L: {}, mapa: {}, vl, lm: lmx, fuera: { repintarFavoritos: () => { log.favoritos++; } } });
+  return { fav, vl, log };
+};
+const ml = montarLineas(4, localStorage);
+const quitoL = ml.fav.quitarFavoritaConDeshacer(linea(1));
+const textoToast = [toast.hijos[0].textContent, toast.hijos[1].textContent, toast.clases.has('toast-accion')];
+const trasQuitarL = [quitoL, ml.vl.favoritas.map((x) => x.linea), JSON.parse(memL['plataforma.favoritas']).map((x) => x.linea), ml.log.mapa, ml.log.favoritos, textoToast];
+toast.hijos[1].listeners.click();
+const trasDeshacerL = [ml.vl.favoritas.map((x) => x.linea), JSON.parse(memL['plataforma.favoritas']).map((x) => x.linea), ml.log.mapa, ml.log.favoritos];
+const rotoL = montarLineas(2, { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } });
+const sinEspacioL = [rotoL.fav.quitarFavoritaConDeshacer(linea(0)), rotoL.vl.favoritas.map((x) => x.linea), toast.hijos[0].textContent];
+// 5) El aviso con acción no se cierra con el puntero encima ni con el foco dentro
+const pausa = montarLineas(1, localStorage);
+activos.clear();
+pausa.fav.mostrarToast('Línea quitada', { texto: 'Deshacer', alPulsar() {} });
+const corriendo = activos.size;
+toast.listeners.pointerenter();
+const trasEntrar = activos.size;
+toast.listeners.pointerleave();
+const trasSalir = activos.size;
+toast.listeners.focusin();
+const trasFoco = activos.size;
+toast.listeners.focusout();
+const trasSoltar = activos.size;
+// 6) El aviso de una sola vez
+const vistaAlmacen = {}; const alm = { getItem: (k) => vistaAlmacen[k] ?? null, setItem: (k, v) => { vistaAlmacen[k] = v; } };
+const mostrados = []; const vistas = [];
+const favStub = { mostrarToast: (txt, acc) => mostrados.push([txt, acc.texto, acc]), pintarTusLineas() {} };
+const crearFv = (nParadas, nLineas, almacenFv) => fv.crearFavoritos({ vl: { favoritas: Array(nLineas).fill(0) }, tus: { lista: () => Array(nParadas).fill(0), pintar() {} }, favoritas: favStub, almacen: almacenFv, abrirVista: (v) => vistas.push(v) });
+const unaVez = [crearFv(2, 1, alm).avisoUnico(), crearFv(2, 1, alm).avisoUnico(), vistaAlmacen[fv.CLAVE_VISTO]];
+mostrados[0][2].alPulsar();
+const sinNada = {}; const almNada = { getItem: (k) => sinNada[k] ?? null, setItem: (k, v) => { sinNada[k] = v; } };
+const nuevoUsuario = [crearFv(0, 0, almNada).avisoUnico(), sinNada[fv.CLAVE_VISTO], crearFv(1, 0, almNada).avisoUnico()];
+const almRoto = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
+const sinAlmacen = crearFv(2, 2, almRoto).avisoUnico();
+const almLecturaRota = { getItem: () => { throw new Error('SecurityError'); }, setItem() {} };
+const sinLectura = crearFv(2, 2, almLecturaRota).avisoUnico();
+const alAbrir = {}; const almAbrir = { getItem: (k) => alAbrir[k] ?? null, setItem: (k, v) => { alAbrir[k] = v; } };
+globalThis.document = { querySelector: () => ({ hidden: false, innerHTML: '' }), body: { dataset: { vista: 'favoritos' } } };
+crearFv(1, 1, almAbrir).alAbrir();
+const trasAbrir = [alAbrir[fv.CLAVE_VISTO], crearFv(1, 1, almAbrir).avisoUnico()];
+console.log(JSON.stringify({
+  leidas: { paradas: leidas, lineas: lasLineas.map((l) => l.linea), destinos: lasLineas.map((l) => l.destinos?.length ?? null), pintadas, sinEscribir, alFinal: escrituras.length, unaVacia, ninguna },
+  refresco, pintarFuera,
+  paradas: { trasQuitar, trasDeshacer, dobleDeshacer, sinEspacio, desconocida },
+  lineas: { trasQuitarL, trasDeshacerL, sinEspacioL },
+  pausa: [corriendo, trasEntrar, trasSalir, trasFoco, trasSoltar],
+  aviso: { unaVez, mostrados: mostrados.map((m) => m.slice(0, 2)), vistas, nuevoUsuario, sinAlmacen, sinLectura, trasAbrir },
+  casos: [fv.casoVacio(0, 0), fv.casoVacio(0, 2), fv.casoVacio(3, 0), fv.casoVacio(1, 1)],
+  notaVacia: fv.htmlNotaVacia('Tus líneas', 'Toca <b>'),
+}));
+"""
+
+
+class TestFavoritosJs(unittest.TestCase):
+    """#159 (F2): la pestaña Favoritos, sus vacíos, el aviso de una vez y lo que ya no pide ni pinta fuera de ella."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestFavoritosJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar favoritos.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'f2.mjs'
+                guion.write_text(HARNES_F2, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestFavoritosJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestFavoritosJs._salida
+
+    def test_lo_guardado_en_el_formato_de_v0_70_1_se_ve_en_su_orden_y_no_se_reescribe(self):
+        x = self.s['leidas']
+        self.assertEqual(x['paradas'], ['dbus:1', 'euskotren:1', 'renfe:1'], 'la rota fuera; el resto, en el mismo orden')
+        self.assertEqual(x['lineas'], ['L1', 'L2', 'L3', 'L4'], 'sin las rotas ni la repetida')
+        self.assertEqual(x['destinos'], [2, None, 2, 2], 'una línea sin destinos se conserva tal cual')
+        self.assertEqual(x['pintadas'][0], ['dbus:1', 'euskotren:1', 'renfe:1'], 'Favoritos las pinta en el orden guardado, no por cercanía')
+        self.assertEqual(x['pintadas'][1], 3, 'y pide las salidas de las tres')
+        self.assertEqual((x['sinEscribir'], x['alFinal']), (0, 0), 'leer y pintar no escriben: el JSON no cambia hasta editar')
+
+    def test_un_vacio_parcial_dice_que_tocar_y_sin_nada_en_la_otra_lista_no_pinta_nota(self):
+        self.assertIn('Tus paradas', self.s['leidas']['unaVacia'])
+        self.assertIn('Toca la ★ en una parada para tenerla aquí.', self.s['leidas']['unaVacia'])
+        self.assertEqual(self.s['leidas']['ninguna'], '', 'con las dos vacías, el estado vacío es de toda la pestaña')
+        c = self.s['casos']
+        self.assertEqual(c, ['todo', 'paradas', 'lineas', None])
+        self.assertIn('&lt;b&gt;', self.s['notaVacia'], 'el texto se escapa')
+
+    def test_las_salidas_de_tus_paradas_solo_se_piden_con_favoritos_abierto(self):
+        r = self.s['refresco']
+        for vista in ('mapa', 'cerca', 'lineas', 'info'):
+            self.assertEqual(r[vista], [], f'en {vista} no se piden las salidas de las paradas guardadas')
+        self.assertEqual(self.s['pintarFuera'], [], 'repintar con otra pestaña abierta tampoco pide nada')
+        self.assertEqual(sorted(r['favoritos']), ['dbus:1', 'euskotren:1', 'renfe:1'])
+
+    def test_siguiendo_un_viaje_de_favoritos_solo_se_refresca_la_parada_que_sigues(self):
+        r = self.s['refresco']
+        self.assertEqual(r['siguiendo'], ['euskotren:1'], 'el andén euskotren:2 es de la estación guardada euskotren:1: «ya ha pasado» y los minutos siguen vivos')
+        self.assertEqual(r['siguiendoDeCerca'], [], 'un viaje seguido desde Cerca lo refresca Cerca')
+        self.assertEqual(r['siguiendoOtra'], [], 'una parada que no es de tus favoritas no se pide')
+
+    def test_la_estrella_de_favoritos_quita_y_deshacer_la_devuelve_a_su_sitio(self):
+        quito, tras, guardado, cambios, aviso = self.s['paradas']['trasQuitar']
+        self.assertTrue(quito)
+        self.assertEqual((tras, guardado), (['a', 'c'], ['a', 'c']), 'se guarda al momento')
+        self.assertEqual(cambios, 1, 'Favoritos se repinta')
+        self.assertEqual(aviso, ['Parada quitada', 'Deshacer'])
+        lista, guardado, cambios = self.s['paradas']['trasDeshacer']
+        self.assertEqual((lista, guardado), (['a', 'b', 'c'], ['a', 'b', 'c']), 'vuelve a su posición, no al final')
+        self.assertEqual(cambios, 2)
+        self.assertEqual(self.s['paradas']['dobleDeshacer'], ['a', 'b', 'c'], 'pulsar dos veces no la duplica')
+        self.assertFalse(self.s['paradas']['desconocida'])
+
+    def test_si_el_movil_no_guarda_la_parada_sigue_y_se_avisa(self):
+        quito, lista, avisos = self.s['paradas']['sinEspacio']
+        self.assertEqual((quito, lista), (False, ['a', 'b']))
+        self.assertEqual(avisos, ['No se pudo guardar la parada en este móvil'], 'y sin «Deshacer» de algo que no ocurrió')
+
+    def test_la_estrella_de_una_linea_en_favoritos_quita_y_deshacer_la_devuelve_al_mapa(self):
+        quito, lista, guardado, mapa, favoritos, toast = self.s['lineas']['trasQuitarL']
+        self.assertTrue(quito)
+        self.assertEqual((lista, guardado), (['L0', 'L2', 'L3'], ['L0', 'L2', 'L3']))
+        self.assertEqual((mapa, favoritos), (1, 1), 'el mapa y Favoritos se repintan')
+        self.assertEqual(toast, ['Línea quitada', 'Deshacer', True])
+        lista, guardado, mapa, favoritos = self.s['lineas']['trasDeshacerL']
+        self.assertEqual((lista, guardado), (['L0', 'L1', 'L2', 'L3'], ['L0', 'L1', 'L2', 'L3']), 'en su posición, con su objeto')
+        self.assertEqual((mapa, favoritos), (2, 2), 'la línea vuelve al mapa')
+        quito, lista, aviso = self.s['lineas']['sinEspacioL']
+        self.assertEqual((quito, lista, aviso), (False, ['L0', 'L1'], 'No se pudo guardar la línea en este móvil'))
+
+    def test_el_aviso_con_accion_se_pausa_con_el_puntero_o_el_foco(self):
+        corriendo, entrar, salir, foco, soltar = self.s['pausa']
+        self.assertEqual((corriendo, entrar, salir, foco, soltar), (1, 0, 1, 0, 1), 'WCAG 2.2.1: no se cierra mientras lo estás usando; al soltarlo vuelve a contar')
+
+    def test_el_aviso_de_una_vez_solo_sale_a_quien_ya_tenia_guardados_y_una_sola_vez(self):
+        a = self.s['aviso']
+        self.assertEqual(a['unaVez'], [True, False, 'si'])
+        self.assertEqual(a['mostrados'], [['Tus paradas y líneas guardadas están ahora en Favoritos', 'Ver']])
+        self.assertEqual(a['vistas'], ['favoritos'], '«Ver» abre Favoritos')
+        self.assertEqual(a['nuevoUsuario'], [False, 'si', False], 'sin nada guardado no hay aviso, y más tarde tampoco: lo que guarde ya nace en Favoritos')
+        self.assertFalse(a['sinAlmacen'], 'si no puede anotar que lo viste, no se repite en cada arranque')
+        self.assertFalse(a['sinLectura'])
+        self.assertEqual(a['trasAbrir'], ['si', False], 'abrir Favoritos por tu cuenta también lo da por visto')
+
+    def test_la_pagina_tiene_cinco_pestanas_y_la_vista_de_favoritos(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        barra = html.split('<nav class="barra-pestanas"')[1].split('</nav>')[0]
+        self.assertEqual(re.findall(r'data-vista="(\w+)"', barra), ['mapa', 'lineas', 'cerca', 'favoritos', 'info'])
+        self.assertIn('<span>Favoritos</span>', barra)
+        self.assertIn('est-contorno', barra, 'estrella de contorno si está inactiva')
+        self.assertIn('est-llena', barra, 'y maciza si es la activa')
+        for ident in ('vista-favoritos', 'fav-vacio', 'fav-paradas', 'fav-lineas', 'cerca-ver-fav'):
+            self.assertIn(f'id="{ident}"', html)
+        self.assertNotIn('cerca-tus', html)
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('.pestana-app[aria-current="page"] .est-llena { display: inline; }', css)
+        self.assertRegex(css, r'\.pestana-app \.est-llena, \.pestana-app\[aria-current="page"\] \.est-contorno \{ display: none; \}')
+
+    def test_lineas_no_pinta_favoritas_y_el_chip_del_mapa_abre_favoritos(self):
+        lineas = (FRONTAL / 'lineas.js').read_text(encoding='utf-8')
+        self.assertNotIn('vl-tus', frontend_js(), 'Tus líneas se movió, no se duplica')
+        self.assertIn('id="vl-viendo"', lineas)
+        favoritas = (FRONTAL / 'favoritas.js').read_text(encoding='utf-8')
+        self.assertIn("else abrirVista('favoritos');", favoritas)
+        self.assertIn("const viendo = () => estado.vistas.filter((l) => !esFavorita(l));", favoritas, '«Viendo en el mapa» solo con la línea vista que no es favorita')
+        self.assertIn("abrirVista('lineas'); abrirLinea(b.dataset.operador, b.dataset.linea)", favoritas, 'la ficha desde Favoritos abre antes Líneas')
+
+    def test_favoritos_se_abre_desde_la_barra_y_cerca_ofrece_ir_a_el_sin_ubicacion(self):
+        hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
+        self.assertIn("$('#vista-favoritos').hidden = v !== 'favoritos';", hoja)
+        self.assertIn("else if (v === 'favoritos') { alternarHoja(false); fuera.alAbrirFavoritos(); }", hoja)
+        self.assertIn('function abrirVista(v, { conservarSeguimiento = false } = {})', hoja)
+        cerca = (FRONTAL / 'cerca.js').read_text(encoding='utf-8')
+        self.assertIn("$('#cerca-ver-fav').hidden = !!estado.yo || !hayFavoritos();", cerca)
+        self.assertNotIn('tus.pintar', cerca, 'Cerca ya no pinta tus paradas arriba ni oculta las guardadas')
+        self.assertNotIn('el.hidden = tus.esGuardada', cerca, 'una guardada cercana sale en su posición, con la ★ llena')
+
+    def test_textos_nuevos_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ('Favoritos', 'Aún no tienes favoritos', 'Toca la ★ en una parada o en una línea para tenerla aquí, también sin ubicación.',
+                      'Toca la ★ en una parada para tenerla aquí.', 'Toca la ★ en la ficha de una línea para tenerla aquí.', 'Viendo en el mapa',
+                      'Ver tus favoritos', 'Tus paradas y líneas guardadas están ahora en Favoritos', 'Ver', 'Deshacer', 'Parada quitada', 'Línea quitada',
+                      'No caben {n} más: máximo {max} líneas.'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
+
+
+# F2 (#159, nota de #163): las tandas de /api/plan/favoritas van cada una por su lado; si una falla, sus líneas conservan lo último y las demás se actualizan
+HARNES_F2_TANDAS = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const f = await import(process.argv[2] + '/favoritas.js');
+const nodo = () => ({ hidden: true, innerHTML: '', textContent: '', classList: { toggle() {} }, append() {}, addEventListener() {}, querySelector: () => nodo(), querySelectorAll: () => [] });
+const nodos = { '#toast': nodo(), '#chip-lineas': nodo(), '#favoritas-mapa': nodo(), '#fav-lineas': nodo() };
+globalThis.document = { querySelector: (s) => nodos[s] || null, createElement: () => nodo(), querySelectorAll: () => [], body: { dataset: { vista: 'mapa' } } };
+let fallar = new Set();
+globalThis.fetch = async (url) => {
+  const ls = new URL(url, 'http://x').searchParams.getAll('l');
+  if (ls.some((x) => fallar.has(x))) return { ok: false, status: 503, json: async () => ({}) };
+  return { ok: true, status: 200, json: async () => ({ favoritas: ls.map((x) => { const [operador, linea] = x.split(':'); return { operador, linea, version: globalThis.version, sentidos: [] }; }) }) };
+};
+const linea = (i) => ({ clave: `dbus|L${i}`, operador: 'dbus', linea: `L${i}`, grupo: 'dbus' });
+const vl = { favoritas: Array.from({ length: 14 }, (_, i) => linea(i)) };
+const estado = { ocultas: new Set(), fav: [], viajesCerca: new Set(), yo: null, vistas: [] };
+const lm = { lineasEnMapa: () => vl.favoritas, lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca', esVista: () => false,
+  esFavorita: () => false, cambiaronLineasMapa() {}, quitarVista() {}, pintarMias() {} };
+const fav = f.crearFavoritas({ estado, L: {}, mapa: {}, vl, lm, fuera: { pintar() {}, pintarTrenes() {} } });
+globalThis.version = 1;
+await fav.cargarFavoritas();
+const primera = [estado.fav.length, [...new Set(estado.fav.map((x) => x.version))]];
+globalThis.version = 2; fallar = new Set(['dbus:L12']);                   // la 2.ª tanda (L12 y L13) falla
+await fav.cargarFavoritas();
+const trasFallo = estado.fav.map((x) => `${x.linea}:${x.version}`);
+fallar = new Set(['dbus:L0', 'dbus:L12']);                                // fallan las dos: se queda lo último
+globalThis.version = 3;
+await fav.cargarFavoritas();
+console.log(JSON.stringify({ primera, trasFallo, iguales: JSON.stringify(estado.fav.map((x) => `${x.linea}:${x.version}`)) === JSON.stringify(trasFallo) }));
+"""
+
+
+class TestFavoritasTandasParciales(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestFavoritasTandasParciales._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar favoritas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'f2tandas.mjs'
+                guion.write_text(HARNES_F2_TANDAS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestFavoritasTandasParciales._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestFavoritasTandasParciales._salida
+
+    def test_si_falla_una_tanda_las_demas_se_actualizan_y_la_que_fallo_conserva_lo_ultimo(self):
+        self.assertEqual(self.s['primera'], [14, [1]])
+        t = self.s['trasFallo']
+        self.assertEqual(len(t), 14, 'ninguna línea desaparece')
+        self.assertEqual(t[:12], [f'L{i}:2' for i in range(12)], 'la 1.ª tanda sí se actualiza')
+        self.assertEqual(t[12:], ['L12:1', 'L13:1'], 'la que falló, con lo de antes (no «Cargando…»)')
+        self.assertTrue(self.s['iguales'], 'si fallan todas, se queda lo último')
 
 
 HARNES_TOQUES = r"""
