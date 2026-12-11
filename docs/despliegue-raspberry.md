@@ -61,6 +61,16 @@ de internet, omitir `--indice`.
 
 ## Despliegue nocturno
 
+**Estado actual (decisión del director, 11/12/2026): el temporizador `mugituz-despliegue.timer` está instalado pero
+desactivado.** Por ahora despliega el director a mano, cuando toca, con
+`ssh as@10.8.0.1 /usr/local/sbin/mugituz-despliegue nocturno`: es el mismo guion, con los mismos controles y la misma
+vuelta atrás automática que se describen abajo. Si cambia la configuración de Docker, antes hay que aprobarla como
+`as` con `/usr/local/sbin/mugituz-despliegue aprobar`. El guion admite un intento por día natural (aunque ese intento
+se haya revertido) y no repite una revisión revertida hasta que llegue a main un arreglo; si no hace nada, lo dice en
+pantalla, y lo que hizo se ve con `/usr/local/sbin/mugituz-despliegue estado`. Para pasar al despliegue automático:
+`sudo systemctl enable --now mugituz-despliegue.timer`. La recuperación al arrancar
+(`mugituz-despliegue-arranque.service`) sigue activa: solo actúa si un despliegue quedó a medias.
+
 Desde el 11/12/2026 (decisión del director), producción se actualiza **sola cada noche a las 04:00**, después de la
 copia verificada de las 03:30, y **como mucho una vez al día**. Lo hace el guion
 [`plataforma/despliegue/nocturno/mugituz_despliegue.py`](../plataforma/despliegue/nocturno/mugituz_despliegue.py),
