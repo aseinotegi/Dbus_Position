@@ -7,7 +7,13 @@ import { claveFav, colorLinea, textoMinutos, conUbicacion, paradaDe, tonoSentido
 import { crearSeguimiento } from './seguimiento.js';
 
 const TRAMO_MAX_MIN = 20;          // más lejos, basta con el tiempo: el recorrido cruzaría media ciudad
-const OCULTAS_CADUCAN_MS = 12 * 3600 * 1000;
+// F5 (#180): el mapa lo enseña todo salvo lo que elijas. Lo elegido se recuerda 3 h desde el último cambio (`plataforma.enMapa`: { t, claves })
+export const EN_MAPA_CLAVE = 'plataforma.enMapa';
+export const EN_MAPA_CADUCA_MS = 3 * 3600 * 1000;
+const enMapaVigente = (crudo, ahora) => !!crudo && typeof crudo === 'object' && typeof crudo.t === 'number' && Number.isFinite(crudo.t)
+  && ahora - crudo.t < EN_MAPA_CADUCA_MS && Array.isArray(crudo.claves) && crudo.claves.every((c) => typeof c === 'string');
+// Lo guardado puede estar roto o caducado: entonces, nada elegido (el mapa lo enseña todo)
+export const enMapaValido = (crudo, ahora) => (enMapaVigente(crudo, ahora) ? [...crudo.claves] : []);
 const DETALLE_VIGENCIA_MS = 3600 * 1000;
 const JUNTAS_M = 80;                // tus dos paradas a menos de esto: una sola marca con las dos filas
 
@@ -27,9 +33,12 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   estado.fav = [];
   estado.vistas = leerLS('plataforma.vistas', [], localStorage).slice(-1);       // la línea abierta desde Líneas: una sola (se recuerda)
   estado.modos = leerLS('plataforma.modos', {}, localStorage);                    // clave -> 'completo'
-  estado.ocultas = (() => { const o = leerLS('plataforma.ocultas', null, localStorage); return new Set(o && Date.now() - o.t < OCULTAS_CADUCAN_MS ? o.claves : []); })();
+  // Lo elegido para el mapa: favoritas desde Favoritos (`enMapa`, varias) o una línea abierta desde Líneas (`vistas`); nunca las dos a la vez.
+  // Falta o caducó: nada elegido, y la línea de Líneas tampoco (solo en memoria: no se escribe nada hasta el próximo cambio)
+  const crudoEnMapa = leerLS(EN_MAPA_CLAVE, null, localStorage);
+  estado.enMapa = new Set(enMapaValido(crudoEnMapa, Date.now()));
+  if (!enMapaVigente(crudoEnMapa, Date.now())) estado.vistas = [];
   estado.viajesCerca = new Set();
-  estado.verMis = true;                // cada línea se enseña u oculta en el mapa desde Líneas (no hay «Ver todo»)
   estado.misAbierto = localStorage.getItem('plataforma.misAbierto') === 'si';
   estado.tramos = {};                                               // viaje|parada -> {r, lat, lon, t, pidiendo}
   estado.detallesFav = {};                                          // clave -> {d, cargado}
@@ -39,24 +48,24 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   const capaTramos = L.layerGroup().addTo(mapa);
   const capaCompletas = L.layerGroup().addTo(mapa);
 
+  // Si el móvil no deja escribir, vale lo que hay en memoria hasta cerrar la app (sin avisar)
   function guardarLineasMapa() {
-    localStorage.setItem('plataforma.vistas', JSON.stringify(estado.vistas));
-    localStorage.setItem('plataforma.modos', JSON.stringify(estado.modos));
-    localStorage.setItem('plataforma.ocultas', JSON.stringify({ t: Date.now(), claves: [...estado.ocultas] }));
-    localStorage.setItem('plataforma.verMis', estado.verMis ? 'si' : 'no');
-    localStorage.setItem('plataforma.misAbierto', estado.misAbierto ? 'si' : 'no');
+    try {
+      localStorage.setItem('plataforma.vistas', JSON.stringify(estado.vistas));
+      localStorage.setItem('plataforma.modos', JSON.stringify(estado.modos));
+      localStorage.setItem(EN_MAPA_CLAVE, JSON.stringify({ t: Date.now(), claves: [...estado.enMapa] }));
+      localStorage.setItem('plataforma.misAbierto', estado.misAbierto ? 'si' : 'no');
+    } catch { /* ver arriba */ }
   }
 
   function lineasEnMapa() {                       // las tuyas (favoritas y abiertas desde Líneas), también las ocultas
     return unirLineas(vl.favoritas, estado.vistas);
   }
-  // Las que filtran el mapa. Sin ninguna a la vista (no tienes, las ocultaste o elegiste «Ver todo el mapa»), el mapa
-  // vuelve a enseñarlo todo: paradas de todos los operadores y todos los vehículos.
+  // Las que filtran el mapa. Sin ninguna a la vista, el mapa lo enseña todo: paradas de todos los operadores y todos los vehículos.
   // Una línea elegida con «Ver en el mapa» manda: solo ella (sin paradas, estaciones, bici ni otros vehículos) hasta
-  // quitarla con ✕. Sin línea elegida, tus favoritas visibles; sin ninguna, todo lo elegido arriba (7/12/2026)
+  // quitarla con ✕. Sin línea elegida, solo las favoritas que elegiste en Favoritos (guardar con la ★ no las pone en el mapa)
   function lineaFoco() { return estado.vistas?.[0] || null; }   // función: se usa antes de esta línea al arrancar
-  const lineasMostradas = () => (lineaFoco() ? [lineaFoco()]
-    : estado.verMis ? vl.favoritas.filter((l) => !estado.ocultas.has(claveFav(l))) : []);
+  const lineasMostradas = () => (lineaFoco() ? [lineaFoco()] : vl.favoritas.filter((l) => estado.enMapa.has(claveFav(l))));
   const modoDe = (l) => estado.modos[claveFav(l)] || 'cerca';
   const delSeguido = (grupo, linea) => grupo === estado.seguido.grupo && linea === estado.seguido.linea;
   const vehiculoVisible = (grupo, linea) => (estado.seguido ? delSeguido(grupo, linea)
@@ -96,7 +105,7 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
     cargarFavoritas();
   }
 
-  const favEnMapa = () => estado.fav.filter((f) => !estado.ocultas.has(claveFav(f)));
+  const favEnMapa = () => estado.fav.filter((f) => lineasMostradas().some((l) => claveFav(l) === claveFav(f)));
 
   // Tus paradas (una por sentido), por encima del resto con lo que falta
   function pintarMias() {
@@ -215,7 +224,7 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   function verLineaEnMapa(d, modo = 'cerca') {
     // Sustituye a la que hubiera: antes se iban sumando una encima de otra
     estado.vistas = [{ clave: claveFav(d), operador: d.operador, linea: d.linea, grupo: d.grupo, color: d.color }];
-    estado.ocultas.delete(claveFav(d));
+    estado.enMapa.clear();                    // las dos formas de poner líneas en el mapa no conviven
     if (modo === 'completo') estado.modos[claveFav(d)] = 'completo'; else delete estado.modos[claveFav(d)];
     estado.detallesFav[claveFav(d)] = { d, cargado: Date.now() };
     cambiaronLineasMapa();
@@ -227,6 +236,25 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
     if (lim.isValid()) mapa.fitBounds(lim, { paddingTopLeft: [30, 120], paddingBottomRight: [70, 250], maxZoom: 16 });
   }
 
+  // Desde Favoritos: poner una favorita en el mapa (varias a la vez). Vacía la línea de Líneas. Con `solo`, si la línea no estaba,
+  // sustituye a las demás; si ya estaba, las deja como están
+  function ponerEnMapa(l, { solo = false } = {}) {
+    estado.vistas = [];
+    if (solo && !estado.enMapa.has(claveFav(l))) estado.enMapa.clear();
+    estado.enMapa.add(claveFav(l));
+    cambiaronLineasMapa();
+  }
+  function quitarDelMapa(l) {
+    estado.enMapa.delete(claveFav(l));
+    estado.vistas = estado.vistas.filter((v) => claveFav(v) !== claveFav(l));
+    cambiaronLineasMapa();
+  }
+  function quitarTodoDelMapa() {
+    estado.enMapa.clear();
+    estado.vistas = [];
+    cambiaronLineasMapa();
+  }
+
   function quitarVista(l) {
     estado.vistas = estado.vistas.filter((v) => claveFav(v) !== claveFav(l));
     delete estado.modos[claveFav(l)];
@@ -234,5 +262,5 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   }
 
   return { capaMias, lineasEnMapa, lineaFoco, lineasMostradas, modoDe, vehiculoVisible, esVista, esFavorita, vehiculoEnMapa, favEnMapa,
-    ajustarParadasVisibles, cambiaronLineasMapa, pintarMias, pintarTramos, pintarCompletas, verLineaEnMapa, quitarVista };
+    ajustarParadasVisibles, cambiaronLineasMapa, pintarMias, pintarTramos, pintarCompletas, verLineaEnMapa, quitarVista, ponerEnMapa, quitarDelMapa, quitarTodoDelMapa };
 }
