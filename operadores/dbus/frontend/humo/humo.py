@@ -461,6 +461,111 @@ def comprobar_toque_bus(pag):
         + ([] if r['cuerpo'] else ['Toques: el cuerpo del bus no recibe el toque'])
 
 
+def comprobar_toque_tren(pag):
+    """#165: la caja transparente de 60×60 del icono de un tren con imagen deja pasar el toque (tapaba Amara y Atotxa). Que el centro y la placa abren el tren lo prueba comprobar_vehiculos_junto_a_paradas."""
+    r = pag.evaluate("""(() => { const b = document.querySelector('.tren-mapa.con-imagen'); if (!b) return null; const c = b.getBoundingClientRect();
+      const dentro = (x, y) => !!document.elementFromPoint(x, y)?.closest('.tren-mapa');
+      return { esquina: dentro(c.left + 2, c.top + 2) }; })()""")
+    if r is None:
+        return ['Toques: no hay ningún tren con imagen en el mapa para comprobar su área tocable']
+    return [] if not r['esquina'] else ['Toques: la esquina transparente del icono de un tren se traga el toque']
+
+
+def comprobar_toque_parada(pag, lengua, capturas=None):
+    """#165: cada marca tiene una caja tocable de 44×44 (el disco, 28). Una parada aislada: a 18 px del centro, fuera del disco, el toque la abre;
+    a ~26 px en diagonal (dentro de la caja, fuera de los 22 px) cuenta como toque al mapa: no abre nada y cierra la ficha."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    ev = pag.evaluate
+    buscar = """(() => { const m = document.querySelector('#mapa').getBoundingClientRect();
+      const todas = [...document.querySelectorAll('.icono-parada.leaflet-marker-icon')].map((i) => { const r = i.getBoundingClientRect();
+        return { i, x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; });
+      for (const p of todas) {
+        if (p.x < 60 || p.x > innerWidth - 60 || p.y < m.y + 120 || p.y > innerHeight - 300) continue;
+        if (todas.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 90)) continue;
+        return { x: p.x, y: p.y, w: p.w, h: p.h, nombre: p.i.title }; }
+      return null; })()"""
+    p = ev(buscar)
+    if not p:
+        return ['Toques: no hay ninguna parada aislada y visible en el mapa (falta fixture)']
+    fallos = []
+    if abs(p['w'] - 44) > .5 or abs(p['h'] - 44) > .5:
+        fallos.append(f'Toques: la caja tocable de la parada mide {p["w"]:.0f}×{p["h"]:.0f} y debe medir 44×44')
+    cerrada = "document.querySelector('#hoja-parada').hidden"
+    if not ev(cerrada):                                 # una ficha de una comprobación anterior
+        pag.click('#hoja-parada-cerrar')
+        p = ev(buscar) or p
+    ev("window.__clicksMapa = 0; window.__mapa.on('click', () => { window.__clicksMapa++; })")   # un toque lejano es un click del mapa de verdad (cierra menú y hoja)
+    pag.touchscreen.tap(p['x'] + 19, p['y'] + 18)       # 26 px del centro, dentro de la caja: es el mapa
+    pag.wait_for_timeout(400)
+    if ev('window.__clicksMapa') != 1:
+        fallos.append('Toques: un toque a 26 px de una parada no llega al mapa como un click del mapa')
+    if not ev(cerrada):
+        fallos.append('Toques: un toque a 26 px del centro de una parada la abre (debe ser un toque al mapa)')
+    pag.touchscreen.tap(p['x'] + 18, p['y'])            # 18 px: fuera del disco de 28, dentro de la caja de 44
+    try:
+        pag.wait_for_function("!document.querySelector('#hoja-parada').hidden", timeout=3000)
+    except PlaywrightTimeout:
+        return fallos + ['Toques: un toque a 18 px del centro de una parada aislada no abre su ficha']
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-toque-parada-a-18px.png')
+    pag.wait_for_timeout(800)                           # pasados los 600 ms de #164
+    # la ficha se abre tapando parte del mapa: otra parada aislada (o la misma) que quede a la vista, con el punto de 26 px libre de la ficha
+    libre = buscar.replace('p.y > innerHeight - 300', 'p.y > innerHeight').replace('p.y < m.y + 120', 'p.y < m.y + 40').replace(
+        'return { x: p.x', "if (document.elementFromPoint(p.x + 19, p.y + 18)?.closest('#hoja-parada, #hoja-buses')) continue;\n        return { x: p.x")
+    p = ev(libre)
+    if not p:
+        return fallos + ['Toques: con la ficha abierta no queda ninguna parada aislada a la vista para tocar a 26 px (falta fixture)']
+    pag.touchscreen.tap(p['x'] + 19, p['y'] + 18)
+    pag.wait_for_timeout(300)
+    if not ev(cerrada):
+        fallos.append('Toques: un toque a 26 px del centro de una parada no cierra la ficha abierta')
+    return fallos
+
+
+PARADA_JUNTO_AL_BUS = ['dbus:900', 'Sur del bus', 'Donostia', ORIGEN[0] - 0.00014, ORIGEN[1], 'dbus', 'bus']     # ~16 m al sur del bus: a z17, 18 px
+
+
+def comprobar_vehiculos_junto_a_paradas(pag):
+    """#165: la caja de 44 px de una parada no roba el toque a un vehículo. Toques reales (no elementFromPoint): un bus con una parada 18 px al sur
+    abre el bus, y un tren parado sobre su estación (E1 en Amara) se abre por el centro y por la placa de su línea. Se ejecuta con --junto-al-bus."""
+    ev = pag.evaluate
+    fallos = []
+
+    def tocar(x, y):
+        if not ev("document.querySelector('#hoja-parada').hidden"):
+            pag.click('#hoja-parada-cerrar')
+        ev("document.querySelectorAll('.leaflet-popup-close-button').forEach((b) => b.click())")
+        pag.wait_for_timeout(700)
+        pag.touchscreen.tap(x, y)
+        pag.wait_for_timeout(900)
+        return ev("""(() => { const h = document.querySelector('#hoja-parada'), p = document.querySelector('.leaflet-popup');
+          return { hoja: h.hidden ? '' : h.innerText, popup: p ? p.innerText : '' }; })()""")
+
+    def centro(sel):
+        return ev("""(s) => { const e = document.querySelector(s); if (!e) return null; const c = e.getBoundingClientRect();
+          return [c.x + c.width / 2, c.y + c.height / 2]; }""", sel)
+
+    ev(f"window.__mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 17, {{animate: false}}); 0")
+    pag.wait_for_timeout(1500)
+    bus = centro('.bus-animado')
+    if not bus:
+        return ['Toques: no hay bus para probar el toque junto a una parada']
+    texto = tocar(*bus)
+    if 'E5' not in texto['popup'] or texto['hoja']:      # el bus abre su popup; una parada, la hoja
+        fallos.append(f'Toques: tocar el centro de un bus con una parada 18 px al sur no abre el bus ({texto})')
+    ev(f"window.__mapa.setView([{ORIGEN[0] + 0.001}, {ORIGEN[1]}], 17, {{animate: false}}); 0")
+    pag.wait_for_timeout(1500)
+    for nombre, sel in (('el centro', '.tren-mapa'), ('la placa de la línea', '.tren-mapa span')):
+        punto = centro(sel)
+        if not punto:
+            fallos.append('Toques: no hay tren para probar el toque sobre una estación')
+            continue
+        texto = tocar(*punto)
+        if '→ Hendaia' not in texto['hoja'] + texto['popup']:        # la ficha de un tren dice «E1 → Hendaia»; la de la estación, no
+            fallos.append(f'Toques: tocar {nombre} de un tren parado sobre su estación no abre el tren ({texto})')
+    return fallos
+
+
 def comprobar_tus_paradas(pag, con_ubicacion, captura=None):
     """P3 (#138): «Tus paradas» arriba en Cerca (también sin ubicación): como mucho 2 salidas, «Sin salidas próximas», la que también
     está cerca lleva su número y la lista de Cerca la omite sin renumerar, y la estrella las guarda y las quita sin recargar."""
@@ -596,18 +701,21 @@ def main(argv=None) -> int:
     ap.add_argument('--con-ubicacion', action='store_true')
     ap.add_argument('--modo', default='todos', choices=['todos', 'directo', 'simulacion'])   # todos: una pasada por modo
     ap.add_argument('--cache', default=str(Path(tempfile.gettempdir()) / 'humo-cdn'))
+    ap.add_argument('--junto-al-bus', action='store_true', help='fixture con una parada junto al bus: solo comprueba los toques a vehículos')
     ap.add_argument('--ancho', type=int, default=390, help='ancho del móvil simulado (360 y 390 en la revisión)')
     ap.add_argument('--capturas', help='carpeta donde guardar una captura por pestaña')
     a = ap.parse_args(argv)
     if a.modo == 'todos':
         resto = [x for x in (sys.argv[1:] if argv is None else argv)]
-        return max(main(resto + ['--modo', m]) for m in ('directo', 'simulacion'))
+        return max([main(resto + ['--modo', m]) for m in ('directo', 'simulacion')] + [main(resto + ['--modo', 'directo', '--junto-al-bus'])])
     cache = Path(a.cache)
     cache.mkdir(parents=True, exist_ok=True)
     srv = servidor_estatico()
     base = f'http://127.0.0.1:{srv.server_port}'
     fallos, sin_dato = [], set()
     estado_humo = {'pasado': False, 'linea': 0}
+    if a.junto_al_bus:
+        SALIDAS['/api/plan/paradas'] = {'paradas': SALIDAS['/api/plan/paradas']['paradas'] + [PARADA_JUNTO_AL_BUS]}
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **(SIMULACION if a.modo == 'simulacion' else {})}}
 
     def api(route):
@@ -655,6 +763,7 @@ def main(argv=None) -> int:
         pag.route(re.compile(r'/api/'), api)
         # Fuera del servidor local y del CDN no sale nada (teselas, fuentes...)
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{a.lengua}')")
         # Una parada ya guardada (Amara, a ~110 m): Tus paradas sale en Cerca aunque no haya ubicación
         pag.add_init_script("if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify("
@@ -689,7 +798,12 @@ def main(argv=None) -> int:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
         fallos += comprobar_mapa(pag)
         fallos += comprobar_toque_bus(pag)
-        for vista in ('mapa', 'lineas', 'cerca', 'info'):
+        fallos += comprobar_toque_tren(pag)
+        if a.junto_al_bus:
+            fallos += comprobar_vehiculos_junto_a_paradas(pag)
+        else:
+            fallos += comprobar_toque_parada(pag, a.lengua, a.capturas)
+        for vista in (() if a.junto_al_bus else ('mapa', 'lineas', 'cerca', 'info')):
             pag.click(f'.pestana-app[data-vista="{vista}"]')
             try:
                 pag.wait_for_function('v => document.body.dataset.vista === v', arg=vista, timeout=3000)
@@ -727,7 +841,7 @@ def main(argv=None) -> int:
             if a.capturas:
                 Path(a.capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{a.capturas}/{a.lengua}-{vista}.png')
-        if a.con_ubicacion:       # tras Líneas: la línea E5 ya es favorita y su bus llega a su parada
+        if a.con_ubicacion and not a.junto_al_bus:       # tras Líneas: la línea E5 ya es favorita y su bus llega a su parada
             pag.click('.pestana-app[data-vista="mapa"]')
             fallos += comprobar_seguimiento(pag, f'{a.capturas}/{a.lengua}-mapa-seguimiento.png' if a.capturas else None)
         nav.close()

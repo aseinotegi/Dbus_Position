@@ -960,6 +960,138 @@ class TestParadasTrenesCercaJs(unittest.TestCase):
         self.assertEqual(self.s['pie'], [1, 5, 5])
 
 
+HARNES_TOQUE_PARADA = r"""
+const p = await import(process.argv[2] + '/paradas.js');
+const c = (id, x, y) => ({ id, x, y });
+const dedo = { x: 100, y: 100 };
+console.log(JSON.stringify({
+  radio: p.RADIO_TOQUE_PX,
+  mas_cercana: p.paradaDelToque(dedo, [c('lejos', 100, 118), c('cerca', 106, 100), c('media', 100, 112)])?.id,
+  al_borde: p.paradaDelToque(dedo, [c('a', 122, 100)])?.id,
+  pasado_el_radio: p.paradaDelToque(dedo, [c('a', 123, 100), c('b', 100, 77)]) ?? null,
+  sin_candidatos: p.paradaDelToque(dedo, []) ?? null,
+  radio_propio: [p.paradaDelToque(dedo, [c('a', 130, 100)], 30)?.id, p.paradaDelToque(dedo, [c('a', 131, 100)], 30) ?? null],
+  empate: [p.paradaDelToque(dedo, [c('b', 110, 100), c('a', 90, 100)])?.id, p.paradaDelToque(dedo, [c('a', 90, 100), c('b', 110, 100)])?.id],
+  empate_numerico: p.paradaDelToque(dedo, [c('dbus:10', 110, 100), c('dbus:9', 90, 100)])?.id,
+  datos_propios: p.paradaDelToque(dedo, [{ id: 'x', x: 101, y: 100, parada: { nombre: 'Amara' } }])?.parada.nombre,
+}));
+"""
+
+
+class TestToqueDeParadaJs(unittest.TestCase):
+    """PA1 (#165): la caja tocable de cada marca mide 44 px y gana la parada más cercana al dedo, no la que está encima."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestToqueDeParadaJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'toque.mjs'
+                guion.write_text(HARNES_TOQUE_PARADA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestToqueDeParadaJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestToqueDeParadaJs._salida
+
+    def test_gana_la_marca_mas_cercana_al_dedo(self):
+        self.assertEqual(self.s['mas_cercana'], 'cerca')
+
+    def test_el_radio_es_de_22_px_incluido_el_borde(self):
+        self.assertEqual(self.s['radio'], 22)
+        self.assertEqual(self.s['al_borde'], 'a', 'a 22 px justos todavía cuenta')
+        self.assertIsNone(self.s['pasado_el_radio'], 'a más de 22 px el toque es del mapa')
+        self.assertIsNone(self.s['sin_candidatos'])
+        self.assertEqual(self.s['radio_propio'], ['a', None])
+
+    def test_el_empate_es_determinista(self):
+        self.assertEqual(self.s['empate'], ['a', 'a'], 'a igual distancia, el id menor, venga en el orden que venga')
+
+    def test_devuelve_el_candidato_entero(self):
+        self.assertEqual(self.s['datos_propios'], 'Amara')
+
+    def test_el_empate_compara_los_ids_como_numeros(self):
+        self.assertEqual(self.s['empate_numerico'], 'dbus:9', 'dbus:9 va antes que dbus:10')
+
+
+HARNES_TOQUE_MARCAS = r"""
+globalThis.t = (s) => s;
+globalThis.window = { matchMedia: () => ({ matches: true }) };
+globalThis.MouseEvent = class { constructor(tipo, o) { this.tipo = tipo; Object.assign(this, o); } };
+const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: () => null });
+const els = {}, despachados = [], iconosDom = [];
+const iconoDom = { style: { pointerEvents: '' } };
+const debajo = { dispatchEvent: (e) => despachados.push([e.tipo, e.clientX, e.clientY, iconoDom.style.pointerEvents]) };
+globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListener() {}, body: { dataset: {} },
+  querySelectorAll: () => [iconoDom],
+  elementFromPoint: () => { despachados.push(['sin-marcas-encima', iconoDom.style.pointerEvents]); return debajo; } };
+const pedidos = [];
+globalThis.fetch = (url) => { pedidos.push(url); return Promise.reject(new Error('sin red')); };
+const capa = () => { const ms = new Set(); return { addTo() { return this; }, remove() {}, clearLayers() { ms.clear(); }, addLayers(l) { l.forEach((m) => ms.add(m)); },
+  addLayer(m) { ms.add(m); }, hasLayer: (m) => ms.has(m), getVisibleParent: (m) => (ms.has(m) ? m : null) }; };
+const iconos = [], marcadores = {};
+const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => { iconos.push(o); return o; }, latLng: (a, b) => [a, b],
+  marker: (ll, o) => { const m = { ll, o, on(ev, f) { if (ev === 'click') m.click = f; return m; }, getLatLng: () => ll }; marcadores[o.title] = m; return m; } };
+const mapa = { on() {}, getZoom: () => 17, setView() {}, panBy() {}, hasLayer: () => true,
+  latLngToContainerPoint: ([lat, lon]) => ({ x: lon, y: lat }), mouseEventToContainerPoint: (e) => ({ x: e.clientX, y: e.clientY }) };
+const { crearParadas } = await import(process.argv[2] + '/paradas.js');
+const estado = { seleccion: new Set(), todas: [
+  { id: 'dbus:1', nombre: 'A', grupo: 'dbus', tipo: 'bus', lat: 100, lon: 100 },
+  { id: 'dbus:2', nombre: 'B', grupo: 'dbus', tipo: 'bus', lat: 100, lon: 112 },
+  { id: 'euskotren:1', nombre: 'Estacion', grupo: 'euskotren', tipo: 'tren', lat: 300, lon: 300 }] };
+const par = crearParadas({ estado, L, mapa, params: new URLSearchParams(), verGrupo: () => true, lineaFoco: () => null,
+  lineasActivas: () => [], avisosParada: () => [], htmlAvisosTarjeta: () => '', etiquetaSalida: () => '', enfocarBus: () => {}, tus: { ponerEstrella() {} },
+  alAbrir() {} });
+par.pintarParadas();
+const toque = (marca, x, y) => { pedidos.length = 0; despachados.length = 0; marcadores[marca].click({ originalEvent: { clientX: x, clientY: y } }); return [pedidos.slice(), despachados.slice()]; };
+console.log(JSON.stringify({
+  cajas: iconos.map((i) => [i.iconSize, i.iconAnchor]),
+  // el dedo cae en la caja de A pero a 3 px del centro de B: abre B
+  mas_cercana: toque('A', 110, 100)[0].map((u) => u.match(/id=([^&]*)/)[1]),
+  // a 26 px de A (dentro de su caja de 44) no abre ninguna: el click pasa a lo que haya debajo, ya sin las marcas por encima
+  lejano: toque('A', 100 - 19, 100 + 18).concat([iconoDom.style.pointerEvents]),
+  estacion: toque('Estacion', 300 + 5, 300)[0].map((u) => u.match(/id=([^&]*)/)[1]),
+}));
+"""
+
+
+class TestToqueDeMarcasJs(unittest.TestCase):
+    """PA1 (#165): el manejador real de las marcas (paradas.js con Leaflet simulado)."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestToqueDeMarcasJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'marcas.mjs'
+                guion.write_text(HARNES_TOQUE_MARCAS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestToqueDeMarcasJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestToqueDeMarcasJs._salida
+
+    def test_cada_marca_tiene_una_caja_tocable_de_44(self):
+        self.assertTrue(self.s['cajas'])
+        for tam, ancla in self.s['cajas']:
+            self.assertEqual((tam, ancla), ([44, 44], [22, 22]), 'paradas y estaciones: caja de 44×44 con el disco centrado')
+
+    def test_un_toque_en_la_caja_de_una_marca_abre_la_mas_cercana_al_dedo(self):
+        self.assertEqual(self.s['mas_cercana'], ['2'], 'Dbus pide su parada sin prefijo: la B, no la A cuya caja recibió el toque')
+        self.assertEqual([x.replace('%3A', ':') for x in self.s['estacion']], ['euskotren:1'])
+
+    def test_un_toque_lejano_dentro_de_la_caja_no_abre_nada_y_llega_a_lo_de_debajo(self):
+        pedidos, despachos, pointer = self.s['lejano']
+        self.assertEqual(pedidos, [], 'a 26 px del centro no se abre ninguna parada')
+        self.assertEqual(despachos[0], ['sin-marcas-encima', 'none'], 'se mira qué hay debajo con las marcas de parada sin recibir toques')
+        self.assertEqual(despachos[1][0], 'click', 'y lo de debajo recibe el click (clúster, bici, mapa: cierra menú, hoja y ficha)')
+        self.assertEqual(pointer, '', 'las marcas recuperan sus toques')
+
+
 HARNES_CERCA = r"""
 const fs = require('fs'), vm = require('vm');
 const src = fs.readFileSync(process.argv[2] + '/cerca.js', 'utf8');

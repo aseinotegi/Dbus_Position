@@ -127,7 +127,7 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
           html: `<span>${esc(t.linea || 'Tren')}</span>` })
         : L.divIcon({ className: `tren-mapa con-imagen g-${t.grupo}`, iconSize: [60, 60], iconAnchor: [30, 30],
           html: `<div class="cuerpo" style="transform:rotate(${rumbo.toFixed(1)}deg)">${imgVehiculo(t.grupo)}</div><span>${esc(t.linea || 'Tren')}</span>` });
-      L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 400, keyboard: false,
+      L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 5000, keyboard: false,
         title: `${t.linea || 'Tren'} → ${t.destino || ''}` })
         .on('click', () => abrirTarjeta(L.latLng(t.lat, t.lon), async () => htmlTren(t)))
         .addTo(clusterTrenes(t.grupo));
