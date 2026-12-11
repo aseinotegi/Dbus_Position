@@ -307,7 +307,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   // La hoja de una pila crece al cargar las salidas: si tapa la marca, el mapa se desplaza lo justo para que quede por encima
   function dejarVisible(latlng) {
     const hoja = $('#hoja-parada');
-    const limite = mapa.getSize().y - hoja.offsetHeight - MARGEN_MARCA_PX, y = mapa.latLngToContainerPoint(latlng).y;
+    const limite = hoja.getBoundingClientRect().top - mapa.getContainer().getBoundingClientRect().top - MARGEN_MARCA_PX, y = mapa.latLngToContainerPoint(latlng).y;
     if (y > limite) mapa.panBy([0, Math.round(y - limite)], { animate: false });
   }
   function cerrarTarjeta() { $('#hoja-parada').hidden = true; }

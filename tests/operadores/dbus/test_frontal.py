@@ -1355,7 +1355,7 @@ globalThis.fetch = () => Promise.reject(new Error('sin red'));
 const capa = () => ({ addTo() { return this; }, remove() {}, clearLayers() {}, addLayers() {}, addLayer() {}, removeLayer() {}, removeLayers() {}, on() { return this; }, hasLayer: () => false });
 const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => o, latLng: (a, b) => [a, b], marker: () => ({ on() { return this; } }) };
 let desplazado = 0, popups = 0;
-const mapa = { on() {}, getZoom: () => 17, setView() {}, getSize: () => ({ y: 800 }), panBy: (d) => { desplazado -= d[1]; },
+const mapa = { on() {}, getZoom: () => 17, setView() {}, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0 }) }), panBy: (d) => { desplazado -= d[1]; },
   latLngToContainerPoint: ([lat]) => ({ x: 0, y: lat + desplazado }), closePopup: () => { popups++; } };
 const { crearParadas } = await import(process.argv[2] + '/paradas.js');
 const { crearPilas } = await import(process.argv[2] + '/pilas.js');
@@ -1364,7 +1364,7 @@ const par = crearParadas({ estado: { seleccion: new Set(), todas: [] }, L, mapa,
 const pilas = crearPilas({ paradas: par, tus: { ponerEstrella() {} }, etiquetaSalida: () => '', htmlSalidas: () => '' });
 const hoja = document.querySelector('#hoja-parada');
 const lista = [{ id: 'dbus:1', nombre: 'A', grupo: 'dbus', tipo: 'bus' }, { id: 'dbus:2', nombre: 'B', grupo: 'dbus', tipo: 'bus' }];
-hoja.offsetHeight = 480;                    // 60 % de 800 al llenarse con muchas paradas
+hoja.getBoundingClientRect = () => ({ top: 800 - 480 });      // 60 % de 800 al llenarse con muchas paradas
 const icono = { isConnected: true, focos: 0, focus() { this.focos++; } };
 await pilas.abrir(lista, [700, 0], icono);
 const yMarca = mapa.latLngToContainerPoint([700]).y;
@@ -1373,7 +1373,7 @@ hoja.hidden = false; esc();
 const trasPrimera = { hoja: hoja.hidden, popups, focos: icono.focos };
 esc();
 const trasSegunda = { hoja: hoja.hidden, popups, focos: icono.focos };
-console.log(JSON.stringify({ yMarca, bordeHoja: 800 - hoja.offsetHeight, trasPrimera, trasSegunda }));
+console.log(JSON.stringify({ yMarca, bordeHoja: hoja.getBoundingClientRect().top, trasPrimera, trasSegunda }));
 """
 
 
