@@ -31,7 +31,7 @@ descríbelo y bloquea.
    pantalla. Las capturas del autor no sustituyen a las tuyas. Si no las has
    mirado, no hay APROBADO. En PR de modelos, que exista el veredicto FAVORABLE del evaluador.
    Motivo (11/12/2026): la v0.72.0 salió con la pestaña Favoritos sin icono en pantalla ancha y la v0.73.0 con el
-   botón de idioma tapado entre 900 y 1019 px (Q29); nadie miró esos anchos.
+   botón de idioma tapado entre 900 y 1019 px (Q30); nadie miró esos anchos.
 7. Correcciones: busca el fallo real (casos límite, errores silenciosos, concurrencia), no el estilo.
 
 ## Respuesta
