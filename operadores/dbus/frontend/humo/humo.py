@@ -899,8 +899,9 @@ def comprobar_etiquetas_pestanas(pag, ancho):
     """F2 (#159): las 5 etiquetas de la barra caben enteras (sin «…»), también con el texto grande de la app y con la letra del
     sistema al 130 %, y cada pestaña se puede tocar con el dedo (44 px) y abre su vista."""
     fallos = []
-    for modo, preparar, deshacer in (('normal', '', ''), ('texto grande', "document.documentElement.classList.add('grande')", "document.documentElement.classList.remove('grande')"),
-                                     ('letra del sistema al 130 %', "document.documentElement.style.fontSize = '130%'", "document.documentElement.style.fontSize = ''")):
+    previa = pag.evaluate("document.documentElement.classList.contains('grande')")      # se restaura: con --texto-grande, el resto sigue en grande
+    for modo, preparar, deshacer in (('normal', "document.documentElement.classList.remove('grande')", ''), ('texto grande', "document.documentElement.classList.add('grande')", ''),
+                                     ('letra del sistema al 130 %', "document.documentElement.classList.remove('grande'); document.documentElement.style.fontSize = '130%'", "document.documentElement.style.fontSize = ''")):
         if preparar:
             pag.evaluate(preparar)
         x = pag.evaluate(JS_ETIQUETAS)
@@ -915,6 +916,7 @@ def comprobar_etiquetas_pestanas(pag, ancho):
             fallos.append(f'Pestañas ({modo}): la barra se desborda')
         if deshacer:
             pag.evaluate(deshacer)
+    pag.evaluate(f"document.documentElement.classList.toggle('grande', {'true' if previa else 'false'})")
     # un toque real en cada una: abre su vista
     for vista in ('favoritos', 'info', 'cerca', 'lineas', 'mapa'):
         tocar(pag, f'.pestana-app[data-vista="{vista}"]')
@@ -1014,9 +1016,9 @@ def comprobar_favoritos(pag, con_ubicacion, lengua, capturas=None):
     elif ev("/\\d+ (m|km)/.test(document.querySelector('#fav-paradas .tus-parada small.nombre').textContent)"):
         fallos.append('Favoritos: sin ubicación se inventa una distancia')
     # La última tarjeta, ≥ 12 px sobre la barra de pestañas: con el texto normal y con el grande
+    previa = ev("document.documentElement.classList.contains('grande')")      # se restaura al terminar (con --texto-grande, el resto sigue en grande)
     for modo in ('normal', 'grande'):
-        if modo == 'grande':
-            ev("document.documentElement.classList.add('grande')")
+        ev(f"document.documentElement.classList.toggle('grande', {'true' if modo == 'grande' else 'false'})")
         ev("document.querySelector('#fav-cuerpo').scrollTop = 1e6")
         pag.wait_for_timeout(100)
         holgura = ev("""(() => { const barra = document.querySelector('.barra-pestanas').getBoundingClientRect().top;
@@ -1024,8 +1026,7 @@ def comprobar_favoritos(pag, con_ubicacion, lengua, capturas=None):
           return Math.round(barra - Math.max(...ultimo)); })()""")
         if holgura < 12:
             fallos.append(f'Favoritos ({modo}): la última tarjeta queda a {holgura} px de la barra (mínimo 12)')
-        if modo == 'grande':
-            ev("document.documentElement.classList.remove('grande')")
+    ev(f"document.documentElement.classList.toggle('grande', {'true' if previa else 'false'})")
     ev("document.querySelector('#fav-cuerpo').scrollTop = 0")
     if capturas:
         pag.screenshot(path=f'{capturas}/{lengua}-favoritos-lleno.png')

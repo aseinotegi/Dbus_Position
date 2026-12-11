@@ -683,6 +683,45 @@ console.log(JSON.stringify({ sel: [...a.seleccion], vacia: b.seleccion.size, est
 """
 
 
+HARNES_INFORMACION = r"""
+// DOM mínimo: <html data-idioma> y tres botones con data-idioma; solo los botones deben recibir marca y clic
+const mk = (id, idioma) => { const a = {}, l = {}; return { id, dataset: idioma ? { idioma } : {}, attrs: a, listeners: l, hidden: true, textContent: '',
+  setAttribute: (k, v) => { a[k] = String(v); }, addEventListener: (t, f) => { (l[t] ||= []).push(f); }, click() { (l.click || []).forEach((f) => f({ target: this, stopPropagation() {}, preventDefault() {} })); },
+  contains: () => false, focus() {}, querySelector: () => null, classList: { contains: () => false, toggle: () => false } }; };
+const html = mk('html', 'es'), botones = ['eu', 'es', 'en'].map((c) => mk(null, c));
+const porId = { 'info-volver': mk('info-volver'), 'texto-grande': mk('texto-grande'), 'idioma-codigo': mk('idioma-codigo'), 'btn-idioma': mk('btn-idioma'), 'menu-idioma': mk('menu-idioma') };
+const llamadas = [];
+globalThis.idioma = 'es'; globalThis.IDIOMAS = { eu: 'Euskara', es: 'Castellano', en: 'English' };
+globalThis.traducirPagina = () => {}; globalThis.cambiarIdioma = (c) => llamadas.push(c); globalThis.localStorage = { setItem() {} };
+html.classList = { contains: () => false, toggle: () => false };
+globalThis.document = { documentElement: html, activeElement: null, addEventListener() {},
+  querySelector: (sel) => porId[sel.slice(1)],
+  querySelectorAll: (sel) => (sel === 'button[data-idioma]' ? botones : sel === '[data-idioma]' ? [html, ...botones] : []) };
+const m = await import(process.argv[2] + '/informacion.js');
+m.iniciarInformacion({ abrirVista() {} });
+html.click();
+botones[0].click();
+console.log(JSON.stringify({ htmlMarca: html.attrs['aria-current'] ?? null, marcados: botones.map((b) => b.attrs['aria-current'] ?? null), llamadas }));
+"""
+
+
+class TestInformacionJs(unittest.TestCase):
+    """L1 (#162, Q28 b): el idioma se marca y se cambia solo desde los botones, no desde <html data-idioma>."""
+
+    def test_solo_los_botones_de_idioma_reciben_marca_y_clic(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar informacion.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'informacion.mjs'
+            guion.write_text(HARNES_INFORMACION, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        s = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertIsNone(s['htmlMarca'], '<html> no recibe aria-current')
+        self.assertEqual(s['marcados'], [None, 'true', None], 'solo el botón del idioma vigente queda marcado')
+        self.assertEqual(s['llamadas'], ['eu'], 'un clic fuera de la fila no llama a cambiarIdioma; el del botón, sí')
+
+
 class TestEstadoJs(unittest.TestCase):
     """R1 (#117): el estado inicial vive en estado.js y se prueba sin navegador."""
 

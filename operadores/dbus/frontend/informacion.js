@@ -15,7 +15,7 @@ export function iniciarInformacion({ abrirVista }) {
   $('#idioma-codigo').textContent = idioma.toUpperCase();
   const boton = $('#btn-idioma'), menu = $('#menu-idioma');
   boton.setAttribute('aria-label', `Hizkuntza / Idioma / Language: ${IDIOMAS[idioma]}`);
-  document.querySelectorAll('[data-idioma]').forEach((b) => {
+  document.querySelectorAll('button[data-idioma]').forEach((b) => {
     if (b.dataset.idioma === idioma) b.setAttribute('aria-current', 'true');
     b.addEventListener('click', () => cambiarIdioma(b.dataset.idioma));
   });
