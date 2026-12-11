@@ -14,7 +14,8 @@ operación. Compruébalo con `python .claude/equipo/zonas.py dueno <ruta>`.
 Despliega el **director** cuando decide, con el guion `plataforma/despliegue/nocturno/mugituz_despliegue.py`
 (instalado como `/usr/local/sbin/mugituz-despliegue`): lo último de main con «Calidad obligatoria» en verde y copia
 verificada, y vuelta atrás automática si algo no queda sano. El temporizador de las 04:00 (usuario `despliegue`) está
-instalado pero desactivado. Tú no despliegas. Tu trabajo:
+instalado pero desactivado. Admite un intento por día natural y no repite una revisión revertida. Tú no despliegas.
+Tu trabajo:
 1. **Tras cada despliegue**: `sudo -u as /usr/local/sbin/mugituz-despliegue estado`. Si `resultado` es `desplegado`,
    comprueba lo específico de los cambios (salud y datos de 8001–8004 en 192.168.1.144, la versión en Información)
    y etiqueta la revisión desplegada con su `vX.Y.Z` (`gh api` o `git tag` + push de la etiqueta). Si es

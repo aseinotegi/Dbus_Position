@@ -13,6 +13,18 @@ escribir el guion y escribir el estado de la reversión. **Prueba real de la vue
 revisión 9b137b6: 19 servicios recreados con sus imágenes exactas, todo sano y estable en 271 s.
 **Decisión (director)**: por ahora despliega él cuando toque; el temporizador de las 04:00 queda instalado pero
 **desactivado**, preparado para el futuro. El equipo prepara lo desplegable y operacion revisa y etiqueta después.
+La prueba se hizo llamando a la vuelta atrás con un estado temporal, no con `nocturno`: no cuenta como el intento del día.
+
+## 11/12/2026 (viernes) · v0.73.1 · Icono de Favoritos en pantalla ancha (#181)
+- **Qué**: a 900 px o más el svg de las pestañas encogía dentro de su fila flex (Favoritos 0×22, Cerca 16×22).
+  `flex: none` en los iconos de tamaño fijo; humo `comprobar_iconos_pestanas` a 360, 390, 900 y 1280 px. PR #182,
+  «falla antes» 48736504757.
+- **Revisión**: APROBADO con el primer pase visual obligatorio del revisor (360, 390, 900 y 1280 px; es, eu y en; 264
+  escenas comparadas con main: el `flex: none` preventivo solo cambia los iconos de la barra). El pase encontró **Q30**:
+  entre 900 y 1019 px la barra tapa el selector de idioma de la v0.73.0 y Favoritos queda sin margen. Lo vio porque
+  miró 900 px; la regla del PR #179 lo exige desde ahora. Q30 pasa a ser la siguiente tarea de frontend.
+- **Proceso**: la revisión lo había numerado Q29, que ya usaba el despliegue nocturno (#178); renumerado a Q30 al
+  fusionar.
 
 ## 11/12/2026 (viernes) · Despliegue nocturno (#91)
 

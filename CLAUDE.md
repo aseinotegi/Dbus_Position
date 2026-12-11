@@ -73,7 +73,9 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
 5. **Despliegue: lo hace el director cuando decide** (decisión del director, 11/12/2026). Con el guion
    `mugituz-despliegue` como `as` (`/usr/local/sbin/mugituz-despliegue nocturno`): despliega lo último de main si la
    CI está en verde, con copia verificada, y si algún servicio no queda sano vuelve solo a lo de antes y avisa. Si
-   cambia la configuración de Docker, antes `aprobar`. El maestro avisa al director de lo que hay listo para
+   cambia la configuración de Docker, antes `aprobar`. Admite **un intento por día natural** (aunque se haya
+   revertido) y no vuelve a desplegar una revisión revertida hasta que llegue un arreglo: si no hace nada, lo dice en
+   pantalla, y lo que hizo se comprueba con `estado`. El maestro avisa al director de lo que hay listo para
    desplegar; después operacion revisa el resultado (`sudo -u as /usr/local/sbin/mugituz-despliegue estado`) y
    etiqueta `vX.Y.Z`, y el maestro lo anota en el diario. Si producción falla, operacion revierte
    (`sudo -u as /usr/local/sbin/mugituz-despliegue revertir`) y avisa. El despliegue automático de las 04:00
