@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.75.0 · Líneas en el mapa a elección (#180, F5)
+- **Qué**: PR #188 (frontend), petición del director (las favoritas no deben estar siempre en el mapa y tiene que
+  poder quitarlas). Botón «En el mapa» por línea en Favoritos, chip con ✕ en el mapa, elección en `plataforma.enMapa`
+  con caducidad de 3 h; «Ver en el mapa» y «En el mapa» excluyentes. Pruebas 696 → 712; «falla antes» 48764565389.
+- **Revisión**: estratega (CAMBIOS: pedir evidencia de dos recorridos, filtro de vehículos y 6 líneas) y revisor
+  (BLOQUEADO: el chip no se repintaba al tocar un sentido y una marca de tiempo futura no caducaba nunca). Corregido;
+  el humo ahora da a cada línea su recorrido y vehículo. Sin ubicación no se pintan recorridos, como ya pasaba en main
+  (`pintarTramos` parte de la ubicación): otra tarea si se quiere.
+- **Corte del lote**: con esto se cierra el primer lote por ciclos (0.73.1, 0.74.0, 0.74.1, 0.75.0). No se fusiona
+  nada más hasta que el director lo valide en la calle.
+
 ## 11/12/2026 (viernes) · v0.74.1 · Barra de escritorio sin tapar la cabecera (#184, Q30)
 - **Qué**: PR #186 (frontend). `barra.js` mide marca e idioma y pone los huecos; si la barra no cabe, clase `compacta`
   (solo la activa con etiqueta, las demás con `title` traducido y etiqueta recortada, aún legible para lectores de

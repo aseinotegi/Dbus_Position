@@ -89,7 +89,7 @@ const EU = {
   'Ver en el mapa: {fila}': 'Ikusi mapan: {fila}', 'Abrir la parada: {fila}': 'Ireki geltokia: {fila}',
   'Ya ha pasado · seguir el siguiente ({n} min)': 'Jada pasatu da · jarraitu hurrengoari ({n} min)', 'Ya ha pasado': 'Jada pasatu da',
   'Sin posición en directo · según horario {hora}': 'Zuzeneko kokapenik ez · ordutegiaren arabera {hora}', 'Sin posición en directo · según horario': 'Zuzeneko kokapenik ez · ordutegiaren arabera',
-  'Tus líneas': 'Zure lineak', 'Tus líneas ›': 'Zure lineak ›', 'Nada coincide.': 'Ez dago bat datorren ezer.',
+  'Tus líneas': 'Zure lineak', 'Nada coincide.': 'Ez dago bat datorren ezer.',
   'Elige arriba qué transportes ver.': 'Aukeratu goian zein garraio ikusi.', '‹ Líneas': '‹ Lineak',
   'Cargando la línea…': 'Linea kargatzen…', 'No se pudo cargar la línea.': 'Ezin izan da linea kargatu.',
   'Buscando tus paradas…': 'Zure geltokiak bilatzen…', 'Hoy no tiene servicio.': 'Gaur ez du zerbitzurik.',
@@ -97,7 +97,7 @@ const EU = {
   'Activa la ubicación para ver tus paradas más cercanas y lo que falta.': 'Aktibatu kokapena zure geltoki hurbilenak eta zenbat falta den ikusteko.',
   'Cerca de ti': 'Zure inguruan', 'Todas las paradas y recorrido': 'Geltoki guztiak eta ibilbidea', 'Horario': 'Ordutegia',
   'Añadir a favoritas': 'Gogokoetara gehitu', 'Quitar de favoritas': 'Gogokoetatik kendu',
-  'En el mapa': 'Mapan', 'Oculta': 'Ezkutatuta', 'Ver recorrido completo': 'Ibilbide osoa ikusi',
+  'En el mapa': 'Mapan', 'Ver recorrido completo': 'Ibilbide osoa ikusi',
   // ¿A dónde vas? y ¿De dónde a dónde?
   '¿A dónde vas? Calle, lugar…': 'Nora zoaz? Kalea, lekua…', 'Cómo llegar ↗': 'Nola iritsi ↗',
   'Ver cómo llegar en Google Maps': 'Ikusi nola iritsi Google Mapsen', 'A dónde vas': 'Nora zoaz',
@@ -166,6 +166,8 @@ const EU = {
   'Aquí estarán tus paradas y tus líneas': 'Hemen egongo dira zure geltokiak eta lineak', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.': 'Ukitu geltoki edo linea baten ★ beti eskura izateko. Mugikor honetan bakarrik gordetzen dira.', 'Ver paradas cerca': 'Ikusi inguruko geltokiak', 'Ver líneas': 'Ikusi lineak',
   // A9-1 (#176): Cerca desde un lugar elegido. Euskera pendiente de revisión humana (B6).
   'Sin tu ubicación: elige un lugar': 'Kokapenik gabe: aukeratu leku bat', 'Fuera de Gipuzkoa: elige un lugar': 'Gipuzkoatik kanpo: aukeratu leku bat', 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.': 'Ez dugu zure kokapena erabiltzeko baimenik. Ezarpenetan eman dezakezu; bitartean, aukeratu leku bat.', 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.': 'Ezin izan dugu zure kokapena lortu. Saiatu berriro edo aukeratu leku bat.', 'Aquí no se puede obtener la ubicación: elige un lugar.': 'Hemen ezin da kokapena lortu: aukeratu leku bat.', 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.': 'Gipuzkoatik kanpo zaude: aukeratu leku bat bertako geltokiak ikusteko.', 'Usar el centro del mapa': 'Erabili maparen erdigunea', 'Volver a buscar mi ubicación': 'Bilatu berriro nire kokapena', 'Cambiar de lugar': 'Aldatu lekua', 'Usar mi ubicación': 'Erabili nire kokapena', 'Centro del mapa': 'Maparen erdigunea', '1 parada cerca del lugar elegido': 'Geltoki 1 aukeratutako lekuaren inguruan', '{n} paradas cerca del lugar elegido': '{n} geltoki aukeratutako lekuaren inguruan', 'Lugar elegido': 'Aukeratutako lekua', 'Estás aquí': 'Hemen zaude', 'Ubicación elegida': 'Aukeratutako kokapena',
+  // F5 (#180): el mapa lo enseña todo salvo lo que elijas. Euskera pendiente de revisión humana (B6).
+  'Línea {l} en el mapa': '{l} linea mapan', 'Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.': 'Aukeratu zein ikusi mapan. Bat ere ez badago, mapak dena erakusten du.', 'Quitar del mapa: {lista}': 'Kendu mapatik: {lista}', 'El mapa vuelve a enseñarlo todo': 'Mapak dena erakusten du berriro',
 };
 
 const EN = {
@@ -233,7 +235,7 @@ const EN = {
   'Ver en el mapa: {fila}': 'Show on map: {fila}', 'Abrir la parada: {fila}': 'Open the stop: {fila}',
   'Ya ha pasado · seguir el siguiente ({n} min)': 'Already gone · follow the next one ({n} min)', 'Ya ha pasado': 'Already gone',
   'Sin posición en directo · según horario {hora}': 'No live position · scheduled {hora}', 'Sin posición en directo · según horario': 'No live position · scheduled',
-  'Tus líneas': 'Your lines', 'Tus líneas ›': 'Your lines ›', 'Nada coincide.': 'No matches.',
+  'Tus líneas': 'Your lines', 'Nada coincide.': 'No matches.',
   'Elige arriba qué transportes ver.': 'Choose above which transport to show.', '‹ Líneas': '‹ Lines',
   'Cargando la línea…': 'Loading the line…', 'No se pudo cargar la línea.': 'Could not load the line.',
   'Buscando tus paradas…': 'Finding your stops…', 'Hoy no tiene servicio.': 'No service today.',
@@ -241,7 +243,7 @@ const EN = {
   'Activa la ubicación para ver tus paradas más cercanas y lo que falta.': 'Turn on location to see your nearest stops and what is coming.',
   'Cerca de ti': 'Near you', 'Todas las paradas y recorrido': 'All stops and route', 'Horario': 'Timetable',
   'Añadir a favoritas': 'Add to favourites', 'Quitar de favoritas': 'Remove from favourites',
-  'En el mapa': 'On the map', 'Oculta': 'Hidden', 'Ver recorrido completo': 'Show full route',
+  'En el mapa': 'On the map', 'Ver recorrido completo': 'Show full route',
   // ¿A dónde vas? y ¿De dónde a dónde?
   '¿A dónde vas? Calle, lugar…': 'Where to? Street, place…', 'Cómo llegar ↗': 'Directions ↗',
   'Ver cómo llegar en Google Maps': 'Get directions in Google Maps', 'A dónde vas': 'Where to',
@@ -310,6 +312,8 @@ const EN = {
   'Aquí estarán tus paradas y tus líneas': 'Your stops and lines will be here', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.': 'Tap the ★ on a stop or a line to keep it at hand. They are saved only on this phone.', 'Ver paradas cerca': 'See nearby stops', 'Ver líneas': 'See lines',
   // A9-1 (#176): Cerca desde un lugar elegido. Euskera pendiente de revisión humana (B6).
   'Sin tu ubicación: elige un lugar': 'No location: choose a place', 'Fuera de Gipuzkoa: elige un lugar': 'Outside Gipuzkoa: choose a place', 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.': 'We don\'t have permission to use your location. You can allow it in settings; meanwhile, choose a place.', 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.': 'We could not get your location. Try again or choose a place.', 'Aquí no se puede obtener la ubicación: elige un lugar.': 'Location is not available here: choose a place.', 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.': 'You are outside Gipuzkoa: choose a place to see its stops.', 'Usar el centro del mapa': 'Use the centre of the map', 'Volver a buscar mi ubicación': 'Look for my location again', 'Cambiar de lugar': 'Change place', 'Usar mi ubicación': 'Use my location', 'Centro del mapa': 'Centre of the map', '1 parada cerca del lugar elegido': '1 stop near the chosen place', '{n} paradas cerca del lugar elegido': '{n} stops near the chosen place', 'Lugar elegido': 'Chosen place', 'Estás aquí': 'You are here', 'Ubicación elegida': 'Chosen location',
+  // F5 (#180): el mapa lo enseña todo salvo lo que elijas. Euskera pendiente de revisión humana (B6).
+  'Línea {l} en el mapa': 'Line {l} on the map', 'Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.': 'Choose which ones to show on the map. With none, the map shows everything.', 'Quitar del mapa: {lista}': 'Remove from the map: {lista}', 'El mapa vuelve a enseñarlo todo': 'The map shows everything again',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

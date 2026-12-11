@@ -470,7 +470,7 @@ class TestPagina(unittest.TestCase):
         self.assertIn("estado.vistas = leerLS('plataforma.vistas', [], localStorage).slice(-1);", js)
         self.assertIn('(!foco && deCerca) ? estado.grupoParadas.addTo(mapa) : estado.grupoParadas.remove()', js)   # con una línea elegida, sin paradas generales
         self.assertIn("const ver = verGrupo('bici') && !lineaFoco();", js)
-        self.assertIn("chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));", js)
+        self.assertIn("if (foco) { quitarVista(foco); return; }", js, 'con una línea elegida, la ✕ la quita como siempre')
 
     def test_a_donde_vas_oculto_pero_conservado(self):
         # Usuario (7/12/2026): ocultar «¿A dónde vas?» (Google Maps) en Líneas, sin borrarlo, por si vuelve
@@ -2540,7 +2540,7 @@ const linea = (i) => ({ clave: `dbus|L${i}`, operador: 'dbus', linea: `L${i}`, g
 const montar = (n, almacen) => {
   globalThis.localStorage = almacen;
   const vl = { favoritas: Array.from({ length: n }, (_, i) => linea(i)) };
-  const estado = { ocultas: new Set() };
+  const estado = { enMapa: new Set() };
   let cambios = 0;
   const lmx = { lineasEnMapa: () => lm.unirLineas(vl.favoritas, []), lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca',
     esVista: () => false, esFavorita: (l) => vl.favoritas.some((x) => x.clave === `${l.operador}|${l.linea}`), cambiaronLineasMapa: () => { cambios++; }, quitarVista() {}, pintarMias() {} };
@@ -2687,7 +2687,7 @@ const linea = (i) => ({ clave: `dbus|L${i}`, operador: 'dbus', linea: `L${i}`, g
 const montar = (n, vistas, almacen) => {
   globalThis.localStorage = almacen;
   const vl = { favoritas: Array.from({ length: n }, (_, i) => linea(i)) };
-  const estado = { ocultas: new Set(), fav: [], viajesCerca: new Set(), yo: null };
+  const estado = { enMapa: new Set(), fav: [], viajesCerca: new Set(), yo: null };
   const todas = () => [...vl.favoritas, ...vistas];
   const lm = { lineasEnMapa: todas, lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca', esVista: () => false,
     esFavorita: () => false, cambiaronLineasMapa() {}, quitarVista() {}, pintarMias() {} };
@@ -2839,7 +2839,7 @@ globalThis.document = { querySelector: (s) => (s === '#toast' ? toast : null), c
 const montarLineas = (n, almacen) => {
   globalThis.localStorage = almacen;
   const vl = { favoritas: Array.from({ length: n }, (_, i) => linea(i)) };
-  const estado2 = { ocultas: new Set(), fav: [], vistas: [] };
+  const estado2 = { enMapa: new Set(), fav: [], vistas: [] };
   const log = { mapa: 0, favoritos: 0 };
   const lmx = { lineasEnMapa: () => lm.unirLineas(vl.favoritas, []), lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca',
     esVista: () => false, esFavorita: (l) => vl.favoritas.some((x) => x.clave === `${l.operador}|${l.linea}`), cambiaronLineasMapa: () => { log.mapa++; }, quitarVista() {}, pintarMias() {} };
@@ -3073,7 +3073,7 @@ const montarLineas = (lineas, extra = {}) => {
   const almacen = mem({});
   globalThis.localStorage = almacen;
   const vl = { favoritas: lineas.slice() };
-  const estado = { ocultas: new Set(), fav: [], avisos: [], modos: {}, vistas: [], viajesCerca: new Set(), yo: null, ...extra.estado };
+  const estado = { enMapa: new Set(), fav: [], avisos: [], modos: {}, vistas: [], viajesCerca: new Set(), yo: null, ...extra.estado };
   const log = { favoritos: [], vistas: [] };
   const lmx = { lineasEnMapa: () => lm.unirLineas(vl.favoritas, []), lineasMostradas: () => extra.mostradas || [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca',
     esFavorita: (l) => vl.favoritas.some((x) => x.clave === l.clave), esVista: (l) => !vl.favoritas.some((x) => x.clave === l.clave) && estado.vistas.some((x) => x.clave === l.clave), cambiaronLineasMapa() {}, quitarVista() {}, pintarMias() {} };
@@ -3144,7 +3144,7 @@ poner('es');
 
 // 5) El chip «Tus líneas ›» abre Favoritos con el título de las líneas arriba y con el foco; «Viendo en el mapa» solo la línea que no es favorita
 let log5 = [];
-const chip = { hidden: true, innerHTML: '', cuerpo: { onclick: null }, querySelector(s) { return s === '.chip-cuerpo' ? this.cuerpo : null; } };
+const chip = { hidden: true, innerHTML: '', cuerpo: { onclick: null }, quitar: { addEventListener(e, f) { this.alPulsar = f; } }, querySelector(s) { return s === '.chip-cuerpo' ? this.cuerpo : s === '.chip-quitar' ? this.quitar : null; } };
 const tituloLineas = { scrollIntoView: (o) => log5.push(['scroll', o.block]), focus: (o) => log5.push(['foco', !!o?.preventScroll]) };
 const sobre5 = { '#chip-lineas': chip, '#fav-lineas h2': tituloLineas, '#favoritas-mapa': { hidden: false } };
 const mc = montarLineas([linea(1)], { mostradas: [linea(1)] });
@@ -3381,7 +3381,7 @@ globalThis.fetch = async (url) => {
 };
 const linea = (i) => ({ clave: `dbus|L${i}`, operador: 'dbus', linea: `L${i}`, grupo: 'dbus' });
 const vl = { favoritas: Array.from({ length: 14 }, (_, i) => linea(i)) };
-const estado = { ocultas: new Set(), fav: [], viajesCerca: new Set(), yo: null, vistas: [] };
+const estado = { enMapa: new Set(), fav: [], viajesCerca: new Set(), yo: null, vistas: [] };
 const lm = { lineasEnMapa: () => vl.favoritas, lineasMostradas: () => [], lineaFoco: () => null, favEnMapa: () => [], modoDe: () => 'cerca', esVista: () => false,
   esFavorita: () => false, cambiaronLineasMapa() {}, quitarVista() {}, pintarMias() {} };
 const fav = f.crearFavoritas({ estado, L: {}, mapa: {}, vl, lm, fuera: { pintar() {}, pintarTrenes() {} } });
@@ -3927,3 +3927,365 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         # La regla de honestidad: `estado.yo` solo lo escriben marcarYo (ubicación real o ?yo=) y el borrado por permiso retirado
         asignaciones = [(f.name, m.group(0)) for f in FRONTAL.glob('*.js') for m in re.finditer(r'estado\.yo = [^;]+;', f.read_text(encoding='utf-8'))]
         self.assertEqual(sorted(asignaciones), [('cerca.js', 'estado.yo = null;'), ('cerca.js', 'estado.yo = { lat, lon, simulada };')])
+
+
+HARNES_F5 = r"""
+const fs = await import('fs'), vm = await import('vm');
+const raiz = process.argv[2];
+const poner = (lengua) => {
+  const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  globalThis.t = (k, p) => ctx.t(k, p);
+  globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
+};
+poner('es');
+const lm = await import(raiz + '/lineasmapa.js');
+const fa = await import(raiz + '/favoritas.js');
+const H = 3600 * 1000, AHORA = Date.now();
+const CLAVE = lm.EN_MAPA_CLAVE;
+
+// 1) enMapaValido: ausente, roto, caducado a las 3 h y vigente
+const validos = {
+  ausente: lm.enMapaValido(null, AHORA), indefinido: lm.enMapaValido(undefined, AHORA), cadena: lm.enMapaValido('dbus|29', AHORA), lista: lm.enMapaValido(['dbus|29'], AHORA),
+  sinT: lm.enMapaValido({ claves: ['dbus|29'] }, AHORA), tCadena: lm.enMapaValido({ t: 'ahora', claves: ['dbus|29'] }, AHORA), tNaN: lm.enMapaValido({ t: NaN, claves: ['dbus|29'] }, AHORA),
+  clavesCadena: lm.enMapaValido({ t: AHORA, claves: 'dbus|29' }, AHORA), clavesMezcla: lm.enMapaValido({ t: AHORA, claves: ['dbus|29', 7] }, AHORA),
+  tresHoras: lm.enMapaValido({ t: AHORA - 3 * H, claves: ['dbus|29'] }, AHORA), casiTresHoras: lm.enMapaValido({ t: AHORA - 3 * H + 1000, claves: ['dbus|29'] }, AHORA), futuro: lm.enMapaValido({ t: AHORA + H, claves: ['dbus|29'] }, AHORA),
+  vigente: lm.enMapaValido({ t: AHORA - H, claves: ['dbus|29', 'dbus|9'] }, AHORA), caduca: lm.EN_MAPA_CADUCA_MS,
+};
+
+// 2) El modelo: lineasMostradas, ponerEnMapa, quitarDelMapa, arranque y escritura
+const mem = (inicial = {}) => { const m = { ...inicial }; const reg = []; return { m, reg, getItem: (k) => { reg.push(['get', k]); return m[k] ?? null; }, setItem: (k, v) => { reg.push(['set', k]); m[k] = v; }, removeItem: (k) => { reg.push(['rem', k]); delete m[k]; } }; };
+globalThis.document = { body: { classList: { toggle() {} }, dataset: { vista: 'mapa' } }, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({}) };
+const capa = () => ({ addTo() { return this; }, clearLayers() {}, addLayer() {} });
+const L = { layerGroup: capa, latLngBounds: () => ({ extend() {}, isValid: () => false }), latLng: (a, b) => ({ lat: a, lng: b, distanceTo: () => 0 }), marker: () => ({ on() { return this; }, addTo() {} }), divIcon: (o) => o, polyline: () => ({ addTo() {} }), circleMarker: () => ({ bindTooltip() { return this; }, on() { return this; }, addTo() {} }) };
+const lin = (linea, extra = {}) => ({ clave: `dbus|${linea}`, operador: 'dbus', linea, grupo: 'dbus', color: '#123456', ...extra });
+const sentidos = (n) => [0, 1].map((k) => ({ destino: 'Destino ' + n + k, parada: { id: `dbus:${n}${k}`, nombre: 'Parada ' + n + k, lat: 43.3, lon: -1.98, distancia_m: 50 }, proximas: [{ minutos: 3, viaje: 'v' + n + k, tiempo_real: true }] }));
+const montar = (almacen, { favoritas = [lin('29'), lin('9'), lin('33')], yo = null } = {}) => {
+  globalThis.localStorage = almacen;
+  const vl = { favoritas };
+  const estado = { yo, todas: [], avisos: [] };
+  const cuenta = { cambios: 0, paradas: [], vistas: [] };
+  const mapa = { on() {}, getZoom: () => 15, flyTo() {}, getContainer: () => ({ focus() { cuenta.foco = (cuenta.foco || 0) + 1; } }), getCenter: () => ({}), fitBounds() {} };
+  const fuera = { actualizarParadasPorZoom() {}, pintarBici() {}, pintar() {}, pintarTrenes() {}, cargarFavoritas() { cuenta.cambios++; }, abrirParadaDe: (p) => cuenta.paradas.push(p.id), abrirVista: (v) => cuenta.vistas.push(v), alPintarSeguido() {} };
+  const m = lm.crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas: 16, fuera });
+  estado.fav = favoritas.map((l) => ({ ...l, sentidos: sentidos(l.linea) }));       // crearLineasMapa la deja vacía
+  return { m, estado, vl, cuenta, mapa };
+};
+const claves = (m) => m.lineasMostradas().map((l) => l.linea);
+const modelo = {};
+{
+  const { m, estado } = montar(mem());
+  modelo.vacio = { mostradas: claves(m), fav: m.favEnMapa().length, enMapa: [...estado.enMapa], foco: m.lineaFoco() };
+  m.ponerEnMapa(lin('29'));
+  modelo.una = claves(m);
+  m.ponerEnMapa(lin('9'));
+  modelo.dos = claves(m);
+  m.ponerEnMapa(lin('33'), { solo: true });
+  modelo.solo = claves(m);
+  m.ponerEnMapa(lin('9'));
+  m.ponerEnMapa(lin('9'), { solo: true });
+  modelo.soloYaEstaba = claves(m);
+  m.quitarDelMapa(lin('9'));
+  modelo.quitada = claves(m);
+  m.quitarTodoDelMapa();
+  modelo.todoFuera = claves(m);
+}
+{
+  // Guardar con la ★ no la pone en el mapa; con una línea en foco, favEnMapa solo deja la del foco
+  const { m, estado } = montar(mem());
+  m.verLineaEnMapa({ operador: 'dbus', linea: '33', grupo: 'dbus', color: '#1', sentidos: [] });
+  modelo.foco = { mostradas: claves(m), fav: m.favEnMapa().map((f) => f.linea), enMapa: [...estado.enMapa] };
+  m.ponerEnMapa(lin('29'));
+  modelo.focoSustituido = { mostradas: claves(m), vistas: estado.vistas.length };
+  m.verLineaEnMapa({ operador: 'dbus', linea: '9', grupo: 'dbus', color: '#1', sentidos: [] });
+  modelo.verVaciaEnMapa = { enMapa: [...estado.enMapa], vistas: estado.vistas.map((v) => v.linea) };
+}
+{
+  // Arranque: vigente, caducado, ausente; lo viejo (`plataforma.ocultas`) ni se lee ni se escribe ni se borra
+  const viejo = JSON.stringify({ t: AHORA, claves: ['dbus|29'] });
+  const vistas = JSON.stringify([{ clave: 'dbus|77', operador: 'dbus', linea: '77', grupo: 'dbus' }]);
+  const vigente = mem({ [CLAVE]: JSON.stringify({ t: AHORA - H, claves: ['dbus|9'] }), 'plataforma.vistas': vistas, 'plataforma.ocultas': viejo });
+  const a = montar(vigente);
+  const caducado = mem({ [CLAVE]: JSON.stringify({ t: AHORA - 4 * H, claves: ['dbus|9'] }), 'plataforma.vistas': vistas, 'plataforma.ocultas': viejo });
+  const b = montar(caducado);
+  const escriturasAlArrancar = [vigente, caducado].map((x) => x.reg.filter((r) => r[0] === 'set').length);
+  const caducadoMostradas = claves(b.m);
+  b.m.ponerEnMapa(lin('29'));       // escribe en `caducado`: el almacén global es el de la última `montar`
+  const esc = JSON.parse(caducado.m[CLAVE]);
+  const ausente = mem({ 'plataforma.vistas': vistas, 'plataforma.ocultas': viejo });
+  const c = montar(ausente);
+  const roto = mem({ [CLAVE]: '{no es json', 'plataforma.ocultas': viejo });
+  const d = montar(roto);
+  modelo.arranque = {
+    vigente: { mostradas: claves(a.m), vistas: a.estado.vistas.length }, caducado: { mostradas: caducadoMostradas },
+    ausente: { mostradas: claves(c.m), vistas: c.estado.vistas.length }, roto: claves(d.m), escriturasAlArrancar,
+    ocultasTocadas: [vigente, caducado, ausente, roto].map((x) => x.reg.filter((r) => r[1] === 'plataforma.ocultas').length),
+    ocultasIntactas: [vigente, caducado, ausente, roto].map((x) => x.m['plataforma.ocultas'] === viejo),
+  };
+  modelo.escrito = { t: typeof esc.t === 'number' && Math.abs(esc.t - Date.now()) < 5000, claves: esc.claves };
+}
+{
+  const reg = [];
+  const rota = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem() {} };
+  const { m } = montar(rota);
+  let lanzo = false;
+  try { m.ponerEnMapa(lin('29')); } catch { lanzo = true; }
+  modelo.movilQueNoGuarda = { lanzo, mostradas: claves(m) };
+}
+// Arranque en frío: ni siquiera con la clave nueva ausente se escribe nada
+{
+  const a = mem({ 'plataforma.vistas': JSON.stringify([{ clave: 'dbus|77', operador: 'dbus', linea: '77', grupo: 'dbus' }]) });
+  const { estado } = montar(a);
+  modelo.fríoSinEscribir = { vistasEnMemoria: estado.vistas.length, vistasEnAlmacen: JSON.parse(a.m['plataforma.vistas']).length, sets: a.reg.filter((r) => r[0] === 'set').length };
+}
+
+// 3) Favoritas: la ★ no pone en el mapa, quitar la saca, deshacer la devuelve solo si estaba; las tarjetas; el chip; los botones
+const botones = { '.chip-cuerpo': { onclick: null }, '.chip-quitar': { addEventListener() {} } };
+const nodo = (id) => ({ id, hidden: true, innerHTML: '', textContent: '', hijos: [], classList: { toggle() {} }, append(b) { this.hijos.push(b); }, addEventListener(e, f) { this.alPulsar = f; },
+  contains: () => false, querySelector(s) { return botones[s] || null; }, querySelectorAll(s) { return botones[s + '[]'] || []; } });
+const nodos = {};
+const dom = (extra = {}) => {
+  for (const k of Object.keys(nodos)) delete nodos[k];
+  Object.assign(nodos, { '#toast': nodo('toast'), '#chip-lineas': nodo('chip'), '#favoritas-mapa': nodo('fm'), '#fav-lineas': nodo('fav-lineas'), '#vl-compartir': null, '#fav-lineas h2': { focus() {}, scrollIntoView() {} } }, extra);
+  globalThis.document = { querySelector: (s) => nodos[s] || null, querySelectorAll: () => [], createElement: () => ({ addEventListener(e, f) { this.alPulsar = f; } }), body: { classList: { toggle() {} }, dataset: { vista: 'mapa' } }, activeElement: null };
+};
+const favoritas = (almacen, opciones) => {
+  dom();
+  const x = montar(almacen, opciones);
+  const fuera = { pintar() {}, pintarTrenes() {}, abrirVista: (v) => { x.cuenta.vistas.push(v); }, abrirLinea() {}, abrirParadaDe: (p) => x.cuenta.paradas.push(p.id), repintarFavoritos() {}, hayParadas: () => false };
+  const fav = fa.crearFavoritas({ estado: x.estado, L, mapa: x.mapa, vl: x.vl, lm: x.m, fuera });
+  return { ...x, fav };
+};
+const fvs = {};
+{
+  const x = favoritas(mem(), { favoritas: [lin('29')] });
+  const nueva = lin('9');
+  x.fav.alternarFavoritaLinea(nueva);
+  fvs.guardarConEstrella = { guardadas: x.vl.favoritas.map((l) => l.linea), enMapa: [...x.estado.enMapa], mostradas: claves(x.m) };
+  x.m.ponerEnMapa(nueva);
+  x.fav.alternarFavoritaLinea(nueva);
+  fvs.quitarConEstrella = { guardadas: x.vl.favoritas.map((l) => l.linea), enMapa: [...x.estado.enMapa] };
+}
+{
+  const deshacer = (estabaEnMapa) => {
+    const x = favoritas(mem(), { favoritas: [lin('29'), lin('9'), lin('33')] });
+    if (estabaEnMapa) x.m.ponerEnMapa(lin('9'));
+    x.fav.quitarFavoritaConDeshacer(lin('9'));
+    const quitada = { guardadas: x.vl.favoritas.map((l) => l.linea), enMapa: [...x.estado.enMapa] };
+    nodos['#toast'].hijos.at(-1).alPulsar();
+    return { quitada, tras: { guardadas: x.vl.favoritas.map((l) => l.linea), enMapa: [...x.estado.enMapa], mostradas: claves(x.m) } };
+  };
+  fvs.deshacerEstaba = deshacer(true);
+  fvs.deshacerNoEstaba = deshacer(false);
+}
+{
+  // Tarjetas en Favoritos: ninguna `fuera`, todas sin pulsar; tras poner la 29, solo ella, con «✓ » y su aria-label
+  const x = favoritas(mem());
+  document.body.dataset.vista = 'favoritos';
+  x.fav.pintarTusLineas();
+  const antes = nodos['#fav-lineas'].innerHTML;
+  x.m.ponerEnMapa(lin('29'));
+  x.fav.pintarTusLineas();
+  const despues = nodos['#fav-lineas'].innerHTML;
+  const mapas = (h) => [...h.matchAll(/<button class="tl-mapa" data-clave="dbus\|(\d+)" aria-pressed="(\w+)" aria-label="([^"]*)">(.*?)<\/button>/g)].map((r) => [r[1], r[2], r[3], r[4]]);
+  fvs.tarjetas = { antes: mapas(antes), despues: mapas(despues), fueraAntes: antes.includes(' fuera'), nota: antes.includes('<p class="vl-nota">Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.</p>'), oculta: antes.includes('Oculta') };
+}
+{
+  // El chip: oculto sin líneas; con favoritas, placas, +n y ✕ (sin «Tus líneas ›»); la ✕ quita todo, lleva el foco al mapa y avisa
+  const x = favoritas(mem(), { favoritas: ['1', '2', '3', '4', '5', '6'].map((n) => lin(n)) });
+  const chip = nodos['#chip-lineas'];
+  const cuerpo = { onclick: null }, quitar = { alPulsar: null, addEventListener(e, f) { this.alPulsar = f; } };
+  botones['.chip-cuerpo'] = cuerpo; botones['.chip-quitar'] = quitar;
+  x.fav.pintarFavoritas();
+  const oculto = chip.hidden;
+  ['1', '2', '3', '4', '5'].forEach((n) => x.m.ponerEnMapa(lin(n)));
+  x.fav.pintarFavoritas();
+  const html = chip.innerHTML, visibleCon5 = !chip.hidden;
+  quitar.alPulsar();
+  fvs.chip = { oculto, visibleCon5, placas: (html.match(/class="placa-linea"/g) || []).length, mas: /chip-mas">\+1</.test(html), ir: html.includes('chip-ir') || html.includes('Tus líneas ›'),
+    aria: html.match(/class="chip-quitar" aria-label="([^"]*)"/)?.[1], enMapaTras: [...x.estado.enMapa], oculto2: chip.hidden, foco: x.cuenta.foco || 0, toast: nodos['#toast'].hijos.map((h) => h.textContent), favoritasGuardadas: x.vl.favoritas.length };
+}
+{
+  // Botones de la tarjeta: «En el mapa» pone y quita; ⤢ pone y al desactivar la deja; un sentido deja solo esa línea (con 29 puesta) y abre la parada
+  const x = favoritas(mem());
+  document.body.dataset.vista = 'favoritos';
+  botones['.chip-cuerpo'] = { onclick: null }; botones['.chip-quitar'] = { addEventListener() {} };
+  const clic = (sel, clave, k) => {
+    botones[sel + '[]'] = [{ dataset: { clave, ...(k != null ? { k: String(k) } : {}) }, addEventListener(e, f) { this.f = f; } }];
+    x.fav.pintarTusLineas();
+    botones[sel + '[]'][0].f();
+    delete botones[sel + '[]'];
+  };
+  const vistas = (n) => x.cuenta.vistas.slice(n);
+  clic('.tl-mapa', 'dbus|29'); const a = claves(x.m);
+  clic('.tl-mapa', 'dbus|29'); const b = claves(x.m);
+  clic('.tl-completo', 'dbus|9'); const c = { mostradas: claves(x.m), modo: x.estado.modos['dbus|9'] };
+  clic('.tl-completo', 'dbus|9'); const d = { mostradas: claves(x.m), modo: x.estado.modos['dbus|9'] || null };
+  x.m.ponerEnMapa(lin('29'));
+  const antesSentido = claves(x.m);
+  clic('.tl-sentido', 'dbus|33', 1); const e = { antes: antesSentido, mostradas: claves(x.m), paradas: x.cuenta.paradas.slice(), vistas: x.cuenta.vistas.slice(), };
+  fvs.botones = { a, b, c, d, e };
+  // El chip cambia al tocar el sentido, sin esperar al servidor; y un segundo toque con la línea ya sola no repinta ni vuelve a pedir
+  const placas = () => (nodos['#chip-lineas'].innerHTML.match(/class="placa-linea"[^>]*>([^<]*)</g) || []).length;
+  fvs.sentidoChip = { placas: placas(), oculto: nodos['#chip-lineas'].hidden };
+  const pedidos = x.cuenta.cambios;
+  clic('.tl-sentido', 'dbus|33', 0);
+  fvs.sentidoRepetido = { pedidos: x.cuenta.cambios - pedidos, mostradas: claves(x.m) };
+}
+{
+  // Quitar una favorita con la ★ (ficha de Líneas) repinta el chip en el acto
+  const x = favoritas(mem(), { favoritas: [lin('29'), lin('9')] });
+  botones['.chip-cuerpo'] = { onclick: null }; botones['.chip-quitar'] = { addEventListener() {} };
+  x.m.ponerEnMapa(lin('29')); x.m.ponerEnMapa(lin('9'));
+  x.fav.pintarFavoritas();
+  const placas = () => (nodos['#chip-lineas'].innerHTML.match(/class="placa-linea"/g) || []).length;
+  const antes = placas();
+  x.fav.alternarFavoritaLinea(lin('9'));
+  fvs.estrellaChip = { antes, despues: placas(), oculto: nodos['#chip-lineas'].hidden };
+  x.fav.alternarFavoritaLinea(lin('29'));
+  fvs.estrellaChip.sinLineas = nodos['#chip-lineas'].hidden;
+}
+// 4) Textos y CSS
+const lenguas = {};
+for (const l of ['eu', 'en']) {
+  poner(l);
+  lenguas[l] = { aria: t('Línea {l} en el mapa', { l: '29' }), nota: t('Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.'), quitar: t('Quitar del mapa: {lista}', { lista: '29, 9' }), toast: t('El mapa vuelve a enseñarlo todo') };
+}
+console.log(JSON.stringify({ validos, modelo, fvs, lenguas }));
+"""
+
+
+class TestEnElMapaF5(unittest.TestCase):
+    """F5 (#180): guardar una línea no la pone en el mapa; lo que se ve en el mapa se elige en Favoritos y caduca a las 3 h."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestEnElMapaF5._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar lineasmapa.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'f5.mjs'
+                guion.write_text(HARNES_F5, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestEnElMapaF5._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestEnElMapaF5._salida
+
+    def test_en_mapa_valido_ausente_roto_caducado_y_vigente(self):
+        v = self.s['validos']
+        for malo in ('ausente', 'indefinido', 'cadena', 'lista', 'sinT', 'tCadena', 'tNaN', 'clavesCadena', 'clavesMezcla'):
+            self.assertEqual(v[malo], [], malo)
+        self.assertEqual(v['caduca'], 3 * 3600 * 1000)
+        self.assertEqual(v['tresHoras'], [], 'a las 3 h exactas ya caducó')
+        self.assertEqual(v['casiTresHoras'], ['dbus|29'])
+        self.assertEqual(v['vigente'], ['dbus|29', 'dbus|9'])
+
+    def test_con_tres_favoritas_y_nada_elegido_el_mapa_no_filtra_nada(self):
+        m = self.s['modelo']['vacio']
+        self.assertEqual(m, {'mostradas': [], 'fav': 0, 'enMapa': [], 'foco': None})
+
+    def test_poner_en_el_mapa_varias_solo_sustituye_y_quitar(self):
+        m = self.s['modelo']
+        self.assertEqual((m['una'], m['dos']), (['29'], ['29', '9']))
+        self.assertEqual(m['solo'], ['33'], 'con solo, si la línea no estaba, sustituye el conjunto')
+        self.assertEqual(m['soloYaEstaba'], ['9', '33'], 'con solo, si ya estaba, el conjunto no cambia')
+        self.assertEqual(m['quitada'], ['33'])
+        self.assertEqual(m['todoFuera'], [])
+
+    def test_las_dos_formas_de_poner_lineas_en_el_mapa_no_conviven(self):
+        m = self.s['modelo']
+        self.assertEqual(m['foco'], {'mostradas': ['33'], 'fav': ['33'], 'enMapa': []}, 'con una línea en foco, las cajitas son solo de ella (no de las otras favoritas)')
+        self.assertEqual(m['focoSustituido'], {'mostradas': ['29'], 'vistas': 0}, 'poner desde Favoritos vacía la línea de Líneas')
+        self.assertEqual(m['verVaciaEnMapa'], {'enMapa': [], 'vistas': ['9']}, '«Ver en el mapa» vacía las elegidas en Favoritos')
+
+    def test_al_arrancar_lo_vigente_se_conserva_y_lo_caducado_no_y_lo_viejo_no_se_toca(self):
+        a = self.s['modelo']['arranque']
+        self.assertEqual(a['vigente'], {'mostradas': ['77'], 'vistas': 1}, 'vigente: la línea de Líneas se conserva (y manda)')
+        self.assertEqual(a['ausente'], {'mostradas': [], 'vistas': 0}, 'sin la clave, el mapa lo enseña todo y la línea de Líneas tampoco se ve')
+        self.assertEqual(a['roto'], [])
+        self.assertEqual(a['caducado']['mostradas'], [], 'caducado a las 4 h: el mapa lo enseña todo')
+        self.assertEqual(a['escriturasAlArrancar'], [0, 0], 'arrancar no escribe nada')
+        self.assertEqual(a['ocultasTocadas'], [0, 0, 0, 0], 'plataforma.ocultas ni se lee, ni se escribe, ni se borra')
+        self.assertEqual(a['ocultasIntactas'], [True] * 4)
+        f = self.s['modelo']['fríoSinEscribir']
+        self.assertEqual(f, {'vistasEnMemoria': 0, 'vistasEnAlmacen': 1, 'sets': 0}, 'la línea de Líneas caducada se olvida solo en memoria')
+        e = self.s['modelo']['escrito']
+        self.assertEqual(e, {'t': True, 'claves': ['dbus|29']}, 'cada cambio escribe t y las claves')
+
+    def test_si_el_movil_no_deja_guardar_vale_la_eleccion_en_memoria(self):
+        self.assertEqual(self.s['modelo']['movilQueNoGuarda'], {'lanzo': False, 'mostradas': ['29']})
+
+    def test_guardar_con_la_estrella_no_pone_la_linea_en_el_mapa_y_quitarla_la_saca(self):
+        f = self.s['fvs']
+        self.assertEqual(f['guardarConEstrella'], {'guardadas': ['29', '9'], 'enMapa': [], 'mostradas': []})
+        self.assertEqual(f['quitarConEstrella'], {'guardadas': ['29'], 'enMapa': []})
+
+    def test_el_deshacer_devuelve_la_linea_al_mapa_solo_si_estaba(self):
+        f = self.s['fvs']
+        self.assertEqual(f['deshacerEstaba']['quitada'], {'guardadas': ['29', '33'], 'enMapa': []})
+        self.assertEqual(f['deshacerEstaba']['tras'], {'guardadas': ['29', '9', '33'], 'enMapa': ['dbus|9'], 'mostradas': ['9']})
+        self.assertEqual(f['deshacerNoEstaba']['tras'], {'guardadas': ['29', '9', '33'], 'enMapa': [], 'mostradas': []})
+
+    def test_las_tarjetas_de_favoritos_dicen_en_el_mapa_con_aria_pressed_y_sin_oculta(self):
+        t = self.s['fvs']['tarjetas']
+        self.assertEqual([x[:2] for x in t['antes']], [['29', 'false'], ['9', 'false'], ['33', 'false']])
+        self.assertEqual([x[2] for x in t['antes']], ['Línea 29 en el mapa', 'Línea 9 en el mapa', 'Línea 33 en el mapa'])
+        self.assertEqual([x[3] for x in t['antes']], ['En el mapa'] * 3, 'el texto es fijo: «En el mapa»')
+        self.assertEqual([x[:2] for x in t['despues']], [['29', 'true'], ['9', 'false'], ['33', 'false']])
+        self.assertEqual(t['despues'][0][3], '<span aria-hidden="true">✓ </span>En el mapa', 'pulsado, con «✓ » oculto al lector')
+        self.assertFalse(t['fueraAntes'] or t['oculta'], 'ninguna tarjeta `fuera` ni «Oculta»')
+        self.assertTrue(t['nota'], 'bajo «Tus líneas», la nota de qué hace elegir')
+
+    def test_el_chip_enseña_las_placas_y_una_x_que_quita_todo_con_foco_al_mapa_y_aviso(self):
+        c = self.s['fvs']['chip']
+        self.assertTrue(c['oculto'], 'sin líneas a la vista, el chip está oculto')
+        self.assertTrue(c['visibleCon5'])
+        self.assertEqual((c['placas'], c['mas']), (4, True), 'hasta 4 placas y +n')
+        self.assertFalse(c['ir'], 'se retira «Tus líneas ›»')
+        self.assertEqual(c['aria'], 'Quitar del mapa: 1, 2, 3, 4, 5')
+        self.assertEqual((c['enMapaTras'], c['oculto2'], c['foco']), ([], True, 1), 'la ✕ lo quita todo y el foco va al mapa')
+        self.assertEqual(c['toast'], ['El mapa vuelve a enseñarlo todo'])
+        self.assertEqual(c['favoritasGuardadas'], 6, 'las favoritas siguen guardadas')
+
+    def test_los_botones_de_la_tarjeta_ponen_y_quitan_del_mapa(self):
+        b = self.s['fvs']['botones']
+        self.assertEqual((b['a'], b['b']), (['29'], []))
+        self.assertEqual(b['c'], {'mostradas': ['9'], 'modo': 'completo'}, '⤢ al activarlo pone la línea en el mapa')
+        self.assertEqual(b['d'], {'mostradas': ['9'], 'modo': None}, 'al desactivarlo, la línea sigue en el mapa')
+        self.assertEqual(b['e']['antes'], ['29', '9'])
+        self.assertEqual(b['e']['mostradas'], ['33'], 'tocar un sentido con otra línea puesta: solo esa línea')
+        self.assertEqual(b['e']['paradas'], ['dbus:331'], 'y abre la parada de ese sentido')
+
+    def test_una_eleccion_con_la_hora_en_el_futuro_no_vale(self):
+        self.assertEqual(self.s['validos']['futuro'], [], 'con t en el futuro no caducaría nunca')
+
+    def test_el_chip_cambia_en_el_acto_al_tocar_un_sentido_o_quitar_la_estrella(self):
+        f = self.s['fvs']
+        self.assertEqual(f['sentidoChip'], {'placas': 1, 'oculto': False}, 'solo la 33, sin esperar al servidor')
+        self.assertEqual(f['estrellaChip'], {'antes': 2, 'despues': 1, 'oculto': False, 'sinLineas': True})
+
+    def test_tocar_un_sentido_de_la_unica_linea_en_el_mapa_no_vuelve_a_pedir(self):
+        self.assertEqual(self.s['fvs']['sentidoRepetido'], {'pedidos': 0, 'mostradas': ['33']})
+
+    def test_los_textos_nuevos_en_euskera_e_ingles_y_se_retiran_los_viejos(self):
+        eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
+        self.assertEqual((eu['aria'], en['aria']), ('29 linea mapan', 'Line 29 on the map'))
+        self.assertEqual(eu['nota'], 'Aukeratu zein ikusi mapan. Bat ere ez badago, mapak dena erakusten du.')
+        self.assertEqual(en['nota'], 'Choose which ones to show on the map. With none, the map shows everything.')
+        self.assertEqual((eu['quitar'], en['quitar']), ('Kendu mapatik: 29, 9', 'Remove from the map: 29, 9'))
+        self.assertEqual((eu['toast'], en['toast']), ('Mapak dena erakusten du berriro', 'The map shows everything again'))
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        self.assertNotIn("'Oculta':", i18n)
+        self.assertNotIn("'Tus líneas ›':", i18n)
+
+    def test_se_retiran_ocultas_y_su_caducidad_y_la_x_del_chip_mide_44(self):
+        js = frontend_js()
+        self.assertNotIn('estado.ocultas', js)
+        self.assertNotIn('OCULTAS_CADUCAN_MS', js)
+        self.assertNotIn('estado.verMis', js)
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertRegex(css, r'\.chip-lineas \.chip-quitar::after \{[^}]*inset: -6px', 'área tocable de 44×44 sobre un dibujo de 32 px')
+        self.assertNotIn('.tl.fuera', css)

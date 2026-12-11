@@ -73,7 +73,7 @@ export const enlaceDeFavoritas = (base, favoritas) => {
 
 export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   const $ = (s) => document.querySelector(s);
-  const { lineasEnMapa, lineasMostradas, lineaFoco, favEnMapa, modoDe, esVista, esFavorita, cambiaronLineasMapa, quitarVista, pintarMias } = lm;
+  const { lineasEnMapa, lineasMostradas, lineaFoco, favEnMapa, modoDe, esVista, esFavorita, cambiaronLineasMapa, quitarVista, pintarMias, ponerEnMapa, quitarDelMapa, quitarTodoDelMapa } = lm;
   const { pintar, pintarTrenes, abrirVista, abrirLinea, abrirParadaDe, repintarFavoritos } = fuera;
   const conUb = (f) => conUbicacion(f, estado.yo);
   const avisosLinea = (op, linea) => avisosDeLinea(estado.avisos, op, linea);
@@ -86,10 +86,13 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     }
     return true;
   }
-  function aplicarLineas(nuevas, l) {
+  // Guardar con la ★ no pone la línea en el mapa; quitarla, la saca. `alMapa`: el deshacer la devuelve solo si estaba
+  function aplicarLineas(nuevas, l, alMapa = false) {
     vl.favoritas = nuevas;
-    estado.ocultas.delete(claveFav(l));
+    if (!nuevas.some((f) => f.clave === claveFav(l))) estado.enMapa.delete(claveFav(l));
+    else if (alMapa) { estado.vistas = []; estado.enMapa.add(claveFav(l)); }
     cambiaronLineasMapa();
+    pintarChip();                      // el chip del mapa, ya
     repintarFavoritos?.({ solo: 'lineas', pedir: false });
     if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
   }
@@ -104,15 +107,16 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     aplicarLineas(nuevas, l);
     return true;
   }
-  // La ★ de Favoritos quita la línea y deja deshacer (solo la última): vuelve a su posición, y al mapa
+  // La ★ de Favoritos quita la línea y deja deshacer (solo la última): vuelve a su posición, y al mapa solo si estaba en él
   function quitarFavoritaConDeshacer(l) {
     const { lista, quitado } = quitarElemento(vl.favoritas, vl.favoritas.findIndex((f) => f.clave === claveFav(l)));
     if (!quitado || !guardarLineas(lista)) return false;
+    const estabaEnMapa = estado.enMapa.has(claveFav(l));
     aplicarLineas(lista, l);
     enfocarTrasQuitar([...document.querySelectorAll('#fav-lineas .tl-quitar')], quitado.indice, 'fav-lineas');
     mostrarToast(t('Línea quitada'), { texto: t('Deshacer'), alPulsar: () => {
       const nueva = restaurarElemento(vl.favoritas, quitado, (a, b) => a.clave === b.clave);
-      if (nueva !== vl.favoritas && guardarLineas(nueva)) aplicarLineas(nueva, l);
+      if (nueva !== vl.favoritas && guardarLineas(nueva)) aplicarLineas(nueva, l, estabaEnMapa);
     } });
     return true;
   }
@@ -154,33 +158,46 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const antes = [...estado.viajesCerca].join();
     estado.viajesCerca = new Set(favEnMapa().filter(conUb).flatMap((f) => f.sentidos.map((s) => s.proximas[0]?.viaje).filter(Boolean)));
     if ([...estado.viajesCerca].join() !== antes) { pintar(); pintarTrenes(); }
-    const vistas = lineasMostradas();
-    const chip = $('#chip-lineas');
-    chip.hidden = !vistas.length;
-    const foco = lineaFoco();
-    const placas = vistas.slice(0, 4).map((l) => `<span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>`).join('')
-      + (vistas.length > 4 ? `<span class="chip-mas">+${vistas.length - 4}</span>` : '');
-    // Con una línea elegida: su placa (abre la ficha) y ✕ para quitarla y volver a ver todo lo elegido arriba
-    chip.innerHTML = foco
-      ? `<button class="chip-cuerpo" aria-label="${t('Ficha de la línea {l}', { l: esc(foco.linea) })}">${placas}</button>
-         <button class="chip-quitar" aria-label="${t('Quitar la {l}', { l: esc(foco.linea) })}">✕</button>`
-      : `<button class="chip-cuerpo" aria-label="${t('Viendo en el mapa {lista}. Abrir tus líneas', { lista: vistas.map((l) => esc(l.linea)).join(', ') })}">${placas}<span class="chip-ir">${t('Tus líneas ›')}</span></button>`;
-    if (vistas.length) {
-      // Con una línea elegida, su ficha; si no, «Tus líneas›» abre Favoritos
-      chip.querySelector('.chip-cuerpo').onclick = () => { if (foco) { abrirVista('lineas'); abrirLinea(foco.operador, foco.linea); } else irATusLineas(); };
-      chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));
-    }
+    pintarChip();
     $('#favoritas-mapa').hidden = true;
     if (document.body.dataset.vista === 'favoritos') pintarTusLineas();
     else if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
     pintarMias();
   }
 
+  // El chip del mapa con las líneas que se ven. Aparte, para repintarlo en el acto cuando cambia lo que se ve (sin esperar al servidor)
+  function pintarChip() {
+    const vistas = lineasMostradas();
+    const chip = $('#chip-lineas');
+    if (!chip) return;
+    chip.hidden = !vistas.length;
+    const foco = lineaFoco();
+    const placas = vistas.slice(0, 4).map((l) => `<span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>`).join('')
+      + (vistas.length > 4 ? `<span class="chip-mas">+${vistas.length - 4}</span>` : '');
+    // Con una línea elegida: su placa (abre la ficha) y ✕ para quitarla. Con favoritas a la vista: sus placas (abren Favoritos) y ✕ para quitarlas todas
+    const lista = vistas.map((l) => esc(l.linea)).join(', ');
+    chip.innerHTML = foco
+      ? `<button class="chip-cuerpo" aria-label="${t('Ficha de la línea {l}', { l: esc(foco.linea) })}">${placas}</button>
+         <button class="chip-quitar" aria-label="${t('Quitar la {l}', { l: esc(foco.linea) })}">✕</button>`
+      : `<button class="chip-cuerpo" aria-label="${t('Viendo en el mapa {lista}. Abrir tus líneas', { lista })}">${placas}</button>
+         <button class="chip-quitar" aria-label="${t('Quitar del mapa: {lista}', { lista })}">✕</button>`;
+    if (vistas.length) {
+      chip.querySelector('.chip-cuerpo').onclick = () => { if (foco) { abrirVista('lineas'); abrirLinea(foco.operador, foco.linea); } else irATusLineas(); };
+      chip.querySelector('.chip-quitar').addEventListener('click', () => {
+        if (foco) { quitarVista(foco); return; }
+        quitarTodoDelMapa();
+        pintarFavoritas();                                    // el chip se va ya, sin esperar a la respuesta del servidor
+        mapa.getContainer().focus?.();                        // el chip desaparece: el foco va al mapa
+        mostrarToast(t('El mapa vuelve a enseñarlo todo'));
+      });
+    }
+  }
+
   // Cada línea con sus dos sentidos, lo que falta y si se ve en el mapa (Favoritos, y «Viendo en el mapa» en Líneas)
   const textoSinMas = t('sin más hoy');
   function htmlTarjetaLinea(l) {
     const f = estado.fav.find((x) => claveFav(x) === claveFav(l));
-    const enMapa = !estado.ocultas.has(claveFav(l));
+    const enMapa = lineasMostradas().some((m) => claveFav(m) === claveFav(l));
     const completo = modoDe(l) === 'completo';
     const filas = !f ? `<p class="tl-nota">${t('Cargando…')}</p>` : f.sin_servicio ? `<p class="tl-nota">${esBuho(l) ? t('Solo madrugadas de fin de semana y festivos') : t('Hoy sin servicio')}</p>`
       : f.sentidos.map((s, k) => {
@@ -190,16 +207,17 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
           <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : textoSinMas}${etiquetaSalida(x)}</b>
           <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${textoDistancia(s.parada.distancia_m)}` : ''}</small></button>`;
       }).join('');
-    return `<article class="tl${enMapa ? '' : ' fuera'}">
+    return `<article class="tl">
       <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}${avisosLinea(l.operador, l.linea).length ? `, ${t('con avisos')}` : ''}">
           <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
             ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
-        <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}">${enMapa ? t('En el mapa') : t('Oculta')}</button>
+        <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}" aria-label="${t('Línea {l} en el mapa', { l: esc(l.linea) })}">${enMapa ? '<span aria-hidden="true">✓ </span>' : ''}${t('En el mapa')}</button>
         <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" title="${t('Recorrido completo, todas las paradas y autobuses')}">⤢</button>
         <button class="tl-quitar${esVista(l) ? ' tl-vista' : ''}" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
       <div class="tl-sentidos">${filas}</div></article>`;
   }
   const htmlTusLineas = (lista) => (!lista.length ? '' : `<div class="vl-titulo-fila"><h2 class="vl-titulo" tabindex="-1">${t('Tus líneas')}</h2><button class="boton-texto vl-compartir" id="vl-compartir">${t('Compartir')}</button></div>
+    <p class="vl-nota">${t('Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.')}</p>
     <div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
   const htmlViendo = (lista) => (!lista.length ? '' : `<h2 class="vl-titulo">${t('Viendo en el mapa')}</h2><div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
   const viendo = () => estado.vistas.filter((l) => !esFavorita(l));      // la línea que miras sin guardarla
@@ -232,14 +250,18 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   function enlazar(caja) {
     const linea = (clave) => lineasEnMapa().find((l) => claveFav(l) === clave);
     caja.querySelectorAll('.tl-ficha').forEach((b) => b.addEventListener('click', () => { abrirVista('lineas'); abrirLinea(b.dataset.operador, b.dataset.linea); }));
+    const seVe = (l) => lineasMostradas().some((m) => claveFav(m) === claveFav(l));
     caja.querySelectorAll('.tl-mapa').forEach((b) => b.addEventListener('click', () => {
-      estado.ocultas.has(b.dataset.clave) ? estado.ocultas.delete(b.dataset.clave) : estado.ocultas.add(b.dataset.clave);
-      cambiaronLineasMapa();
+      const l = linea(b.dataset.clave);
+      if (l) (seVe(l) ? quitarDelMapa(l) : ponerEnMapa(l));
+      pintarFavoritas();                       // el botón y el chip cambian ya, sin esperar a la respuesta del servidor
     }));
+    // ⤢: al activarlo, la línea se pone en el mapa; al desactivarlo, sigue en él
     caja.querySelectorAll('.tl-completo').forEach((b) => b.addEventListener('click', () => {
-      const c = b.dataset.clave;
-      if (estado.modos[c] === 'completo') delete estado.modos[c]; else { estado.modos[c] = 'completo'; estado.ocultas.delete(c); }
-      cambiaronLineasMapa();
+      const c = b.dataset.clave, l = linea(c);
+      if (estado.modos[c] === 'completo') { delete estado.modos[c]; cambiaronLineasMapa(); }
+      else { estado.modos[c] = 'completo'; if (!(l && ponerEnMapa(l))) cambiaronLineasMapa(); }
+      pintarFavoritas();
     }));
     caja.querySelectorAll('.tl-quitar').forEach((b) => b.addEventListener('click', () => {
       const l = linea(b.dataset.clave);
@@ -250,7 +272,8 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     caja.querySelectorAll('.tl-sentido').forEach((b) => b.addEventListener('click', () => {
       const f = estado.fav.find((x) => claveFav(x) === b.dataset.clave), s = f?.sentidos[b.dataset.k];
       if (!s) return;
-      if (estado.ocultas.delete(b.dataset.clave)) cambiaronLineasMapa();
+      const l = linea(b.dataset.clave);
+      if (l) { ponerEnMapa(l, { solo: true }); pintarChip(); }   // el chip cambia ya, sin esperar al servidor
       abrirVista('mapa');
       mapa.flyTo([s.parada.lat, s.parada.lon], Math.max(mapa.getZoom(), 16), { duration: 0.6 });
       abrirParadaDe(paradaDe(f, s));
