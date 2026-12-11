@@ -186,6 +186,7 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | --- | --- | --- |
 | 9/12/2026 | Criterio para llevar un modelo a producción: bajan mediana y p90 del error, gana en ≥ 5 de 7 días reservados, ninguna línea empeora más de +10 s de mediana o +30 s de p90, y las métricas de experiencia no empeoran más de 1 punto o un 10 % | El autor pidió que el equipo propusiera el umbral; exigir varios días evita confundir una mejora con el ruido de un día |
 | 9/12/2026 | Mientras haya menos de 4 semanas de histórico, se reservan 3 días (laborable, sábado y festivo) en lugar de una semana | Con 13 días de datos, reservar una semana dejaba al investigador solo 6 |
+| 11/12/2026 | Paradas apiladas: se agrupan a 24 px de pantalla y se acepta 1,8 % de paradas aún tapadas a 390 px frente al objetivo del 1 % | La mejora es de 22 % a 1,8 %; un radio de 28 px no la mejoraba, y el toque lo resuelve la regla de la parada más cercana. Lo valida el autor en la calle |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de

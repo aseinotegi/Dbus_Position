@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.71.0] · 11/12/2026 · Paradas apiladas
+- Cuando dos o más paradas quedarían una encima de otra en el mapa (Dbus y Lurraldebus en el mismo poste, las dos
+  aceras de una calle), se pintan como una sola marca con un segundo círculo detrás, del color de su operador.
+- Al tocarla sale «2 paradas aquí» con cada parada, su estrella y sus próximas salidas. Tocando una se abre su
+  ficha de siempre. Si una parada no responde, solo esa dice «Sin datos ahora».
+- Al acercar el mapa, las paradas se separan solas. Nada cambia en los datos: cada parada conserva su número, sus
+  enlaces y tus favoritos.
+- Escape cierra primero la lista y después la ventana, y en pantallas anchas la ventana ya no se sale por arriba.
+
 ## [0.70.4] · 11/12/2026 · Paradas más fáciles de acertar
 - Cada parada y estación se puede tocar en un cuadrado de 44 px, aunque el dibujo siga igual de pequeño. Si hay
   varias cerca, se abre la más próxima a tu dedo, no la que está pintada encima.
