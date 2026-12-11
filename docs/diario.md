@@ -4,6 +4,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · sin versión · Despliegue de la 0.75.0 revertido en falso; reintento HTTP en el guion
+- **Qué pasó**: el director lanzó a mano `mugituz-despliegue nocturno` (12:45 UTC) para el lote 0.73.1–0.75.0. Todo
+  quedó sano salvo la comprobación HTTP de `dbus-simulacion` (`/`), que hacía **un solo intento** nada más quedar
+  healthy, mientras la simulación entrenaba su modelo. El guion revirtió a 0.73.0 y, al repetir la comprobación tras
+  revertir, marcó «reversión fallida». Producción quedó en 0.73.0, sana (comprobado por el maestro: los 23 servicios
+  healthy, 8003 responde 200). Nada se perdió.
+- **Arreglo (PR #191, operacion)**: la comprobación HTTP reintenta cada 15 s hasta 10 min y anota el motivo de cada
+  «sin respuesta» en `registro.log`. El revisor bloqueó la primera versión: los reinicios se contaban después de los
+  reintentos y un contenedor que se reiniciara en ese rato pasaba (reproducido con el `Mundo`); corregido. Pruebas
+  712 → 715. Q29 ampliado (riesgo m: la verificación de la vuelta atrás puede durar ~23 min).
+- **Pendiente del director**: la 0.75.0 por la vía manual (con `revertir` antes para normalizar el estado del guion);
+  reinstalar el guion (`instalar.sh`) y `aprobar` antes de volver a usarlo. Sin verificar: si fue conexión rechazada o
+  tiempo agotado.
+- **CI de main**: el humo falló una vez en `comprobar_lugar_elegido` («Element is not attached to the DOM») y pasó al
+  relanzarlo; otro intermitente de toques en #191. Al siguiente lote.
+
 ## 11/12/2026 (viernes) · v0.75.0 · Líneas en el mapa a elección (#180, F5)
 - **Qué**: PR #188 (frontend), petición del director (las favoritas no deben estar siempre en el mapa y tiene que
   poder quitarlas). Botón «En el mapa» por línea en Favoritos, chip con ✕ en el mapa, elección en `plataforma.enMapa`
