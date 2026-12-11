@@ -442,14 +442,21 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .pila-caja { display: grid; place-items: center; width: 44px; height: 44px; }
 .pila .cara { grid-area: 1 / 1; display: grid; place-items: center; }
 .pila .cara.atras { transform: translate(6px, -6px); }
+/* El disco de detrás solo asoma como media luna: siempre con el color de su operador, nunca blanco (parecía un globo de diálogo) */
+.pila .g-lurraldebus.atras .ip { background: #3f9a2a; }
 .pila .t-tren .ip { width: 22px; height: 22px; }
 .pila .t-tren .ip svg { width: 13px; height: 13px; }
 .pila:focus-visible { outline: 3px solid var(--primario); border-radius: 50%; }
 /* Lista de la pila: título, frase y una tarjeta por parada (como en Cerca) */
 .pila-titulo { margin: 0; padding-right: 44px; font-size: 1.1rem; font-weight: 800; }
 .pila-titulo:focus { outline: none; }
-.pila-sub { margin: 2px 0 8px; color: var(--suave); font-size: .85rem; }
+.pila-sub { margin: 2px 0 16px; color: var(--suave); font-size: .85rem; }
+.pila-lista .parada-card { border-top: 1px solid var(--linea-sep); padding: 16px 0 0; margin-bottom: 16px; }
+.pila-lista .parada-card:last-child { margin-bottom: 0; }
 .pila-lista .parada-card h3 { padding-right: 0; }
+.pila-lista .llegadas { margin-top: 4px; border-top: 0; }
+.pila-lista .sin-pasos { padding: 0 0 0 38px; }      /* «Sin datos ahora» pegado a la cabecera de su parada */
+.hoja-parada:has(.pila-lista) { max-height: 60%; }
 
 /* Hoja de la parada (móvil): sube desde abajo, encima de la lista de buses */
 .hoja-parada { position: absolute; left: 0; right: 0; bottom: 0; z-index: 700; max-height: 58%; overflow-y: auto;

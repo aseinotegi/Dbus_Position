@@ -1105,8 +1105,10 @@ globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListene
   querySelectorAll: () => [iconoDom], elementFromPoint: () => debajo };
 const pedidos = [];
 globalThis.fetch = (url) => { pedidos.push(url); return Promise.reject(new Error('sin red')); };
-const capa = () => { const ms = new Set(); return { addTo() { return this; }, remove() {}, clearLayers() { ms.clear(); }, addLayers(l) { l.forEach((m) => ms.add(m)); },
-  addLayer(m) { ms.add(m); }, removeLayer(m) { ms.delete(m); }, removeLayers(l) { l.forEach((m) => ms.delete(m)); }, on() { return this; },
+// enMapa: lo que de verdad se pinta. Como Leaflet: añadir lo que ya está no hace nada, y quitarlo de una capa lo saca del mapa
+const enMapa = new Set();
+const capa = () => { const ms = new Set(); return { addTo() { return this; }, remove() {}, clearLayers() { ms.clear(); }, addLayers(l) { l.forEach((m) => { ms.add(m); enMapa.add(m); }); },
+  addLayer(m) { ms.add(m); enMapa.add(m); }, removeLayer(m) { if (ms.has(m)) { ms.delete(m); enMapa.delete(m); } }, removeLayers(l) { l.forEach((m) => { ms.delete(m); enMapa.delete(m); }); }, on() { return this; },
   hasLayer: (m) => ms.has(m), getVisibleParent: (m) => (ms.has(m) ? m : null) }; };
 // Un markerClusterGroup de mentira que agrupa como el de verdad: a 24 px o menos del centro de un grupo, se une a él
 const opcionesGrupo = [], grupos = [];
@@ -1114,8 +1116,8 @@ const grupo = (opciones) => {
   opcionesGrupo.push(opciones);
   const ms = new Set(), clusters = [], manejadores = {};
   const g = { opciones, manejadores, addTo() { return this; }, remove() {}, on(ev, f) { manejadores[ev] = f; return this; }, clearLayers() { ms.clear(); },
-    addLayers(l) { l.forEach((m) => ms.add(m)); g.recalcular(); }, addLayer(m) { ms.add(m); g.recalcular(); },
-    removeLayers(l) { l.forEach((m) => ms.delete(m)); g.recalcular(); }, hasLayer: (m) => ms.has(m),
+    addLayers(l) { l.forEach((m) => { ms.add(m); enMapa.add(m); }); g.recalcular(); }, addLayer(m) { ms.add(m); enMapa.add(m); g.recalcular(); },
+    removeLayers(l) { l.forEach((m) => { ms.delete(m); enMapa.delete(m); }); g.recalcular(); }, hasLayer: (m) => ms.has(m),
     recalcular() {
       clusters.length = 0;
       for (const m of ms) {
@@ -1159,8 +1161,8 @@ const icono = todos.g.opciones.iconCreateFunction(pila);
 const tocar = (x, y) => { todos.abiertas.length = 0; pedidos.length = 0; despachados.length = 0;
   todos.g.manejadores.clusterclick({ layer: pila, originalEvent: { clientX: x, clientY: y } }); return [todos.abiertas.slice(), pedidos.slice(), despachados.slice()]; };
 const sinMouse = (() => { todos.abiertas.length = 0; todos.g.manejadores.clusterclick({ layer: pila }); return todos.abiertas.slice(); })();
-const lejos = (() => { zoom = 14; todos.par.actualizarParadasPorZoom(); return todos.g.hasLayer(todos.marcas.Estacion); })();
-const cerca = (() => { zoom = 15; todos.par.actualizarParadasPorZoom(); return todos.g.hasLayer(todos.marcas.Estacion); })();
+const lejos = (() => { zoom = 14; todos.par.actualizarParadasPorZoom(); return [todos.g.hasLayer(todos.marcas.Estacion), enMapa.has(todos.marcas.Estacion)]; })();
+const cerca = (() => { zoom = 15; todos.par.actualizarParadasPorZoom(); return [todos.g.hasLayer(todos.marcas.Estacion), enMapa.has(todos.marcas.Estacion)]; })();
 const ocultaLurra = crear((g) => g !== 'lurraldebus');
 const cuenta = (c) => [c.g.clusters().length, Object.keys(c.marcas).filter((n) => c.g.hasLayer(c.marcas[n]))];
 const ordenar = (l) => p.ordenarPila(l).map((x) => x.id);
@@ -1233,8 +1235,13 @@ class TestPilasDeParadasJs(unittest.TestCase):
         self.assertEqual(sorted(marcas), ['A', 'C', 'Estacion'], 'solo las marcas de los operadores elegidos entran en el grupo: la B (Lurraldebus) no')
 
     def test_las_estaciones_entran_en_el_grupo_desde_el_zoom_15(self):
-        self.assertFalse(self.s['lejos'], 'a zoom 14, en su capa de estaciones')
-        self.assertTrue(self.s['cerca'], 'a zoom 15, en el grupo (pueden formar pila con una parada de bus)')
+        self.assertEqual(self.s['lejos'][0], False, 'a zoom 14, fuera del grupo (en su capa de estaciones)')
+        self.assertEqual(self.s['cerca'][0], True, 'a zoom 15, en el grupo (pueden formar pila con una parada de bus)')
+
+    def test_una_estacion_suelta_sigue_pintada_al_bajar_de_zoom_15_a_14(self):
+        # Revisión de #173: se añadía a su capa (ya estaba en el mapa: nada) y después el grupo la quitaba del mapa
+        self.assertTrue(self.s['lejos'][1], 'a zoom 14 la estación suelta debe seguir en el mapa')
+        self.assertTrue(self.s['cerca'][1])
 
     def test_orden_tren_delante_despues_grupos_nombre_e_id(self):
         tren, nombre, raro = self.s['orden']
@@ -1301,7 +1308,8 @@ class TestListaDePilaJs(unittest.TestCase):
 
     def test_titulo_y_subtitulo_con_el_numero_de_paradas(self):
         self.assertIn('<h3 class="pila-titulo" tabindex="-1">3 paradas aquí</h3>', self.s['html'])
-        self.assertIn('Toca para ver lo que falta en cada una', self.s['html'])
+        self.assertIn('Toca una parada para ver todas sus salidas', self.s['html'])
+        self.assertNotIn('lo que falta', self.s['html'])
 
     def test_se_abre_como_una_parada_sin_acercar_el_mapa_y_con_el_foco_en_el_titulo(self):
         self.assertEqual(self.s['ll'], [1, 1])
@@ -1327,7 +1335,7 @@ class TestListaDePilaJs(unittest.TestCase):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         for clave, eu, en in (('{n} paradas aquí', '{n} geltoki hemen', '{n} stops here'),
                               ('{n} paradas aquí: {lista}', '{n} geltoki hemen: {lista}', '{n} stops here: {lista}'),
-                              ('Toca para ver lo que falta en cada una', None, None)):     # esta ya existía (Cerca)
+                              ('Toca una parada para ver todas sus salidas', 'Ukitu geltoki bat bere irteera guztiak ikusteko', 'Tap a stop to see all its departures')):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
             for traduccion in (eu, en):
                 if traduccion:
@@ -1335,6 +1343,66 @@ class TestListaDePilaJs(unittest.TestCase):
 
     def test_tocar_la_cabecera_de_una_tarjeta_abre_la_ficha_de_esa_parada(self):
         self.assertEqual(self.s['abiertas'], ['dbus:12'], 'la 2.ª tarjeta (data-i=1) es la parada dbus:12')
+
+
+HARNES_HOJA_PILA = r"""
+globalThis.t = (s, o) => (o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s);
+globalThis.window = { matchMedia: () => ({ matches: true }) };
+const el = () => ({ hidden: true, innerHTML: '', offsetHeight: 200, onclick: null, dataset: {}, querySelectorAll: () => [], querySelector: () => null });
+const els = {}, teclas = [];
+globalThis.document = { querySelector: (s) => (els[s] ||= el()), addEventListener: (ev, f) => { if (ev === 'keydown') teclas.push(f); }, body: { dataset: {} } };
+globalThis.fetch = () => Promise.reject(new Error('sin red'));
+const capa = () => ({ addTo() { return this; }, remove() {}, clearLayers() {}, addLayers() {}, addLayer() {}, removeLayer() {}, removeLayers() {}, on() { return this; }, hasLayer: () => false });
+const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => o, latLng: (a, b) => [a, b], marker: () => ({ on() { return this; } }) };
+let desplazado = 0, popups = 0;
+const mapa = { on() {}, getZoom: () => 17, setView() {}, getSize: () => ({ y: 800 }), panBy: (d) => { desplazado -= d[1]; },
+  latLngToContainerPoint: ([lat]) => ({ x: 0, y: lat + desplazado }), closePopup: () => { popups++; } };
+const { crearParadas } = await import(process.argv[2] + '/paradas.js');
+const { crearPilas } = await import(process.argv[2] + '/pilas.js');
+const par = crearParadas({ estado: { seleccion: new Set(), todas: [] }, L, mapa, params: new URLSearchParams(), verGrupo: () => true, lineaFoco: () => null,
+  lineasActivas: () => [], avisosParada: () => [], htmlAvisosTarjeta: () => '', etiquetaSalida: () => '', enfocarBus: () => {}, tus: { ponerEstrella() {} }, alAbrir() {} });
+const pilas = crearPilas({ paradas: par, tus: { ponerEstrella() {} }, etiquetaSalida: () => '', htmlSalidas: () => '' });
+const hoja = document.querySelector('#hoja-parada');
+const lista = [{ id: 'dbus:1', nombre: 'A', grupo: 'dbus', tipo: 'bus' }, { id: 'dbus:2', nombre: 'B', grupo: 'dbus', tipo: 'bus' }];
+hoja.offsetHeight = 480;                    // 60 % de 800 al llenarse con muchas paradas
+const icono = { isConnected: true, focos: 0, focus() { this.focos++; } };
+await pilas.abrir(lista, [700, 0], icono);
+const yMarca = mapa.latLngToContainerPoint([700]).y;
+const esc = () => teclas.forEach((f) => f({ key: 'Escape' }));
+hoja.hidden = false; esc();
+const trasPrimera = { hoja: hoja.hidden, popups, focos: icono.focos };
+esc();
+const trasSegunda = { hoja: hoja.hidden, popups, focos: icono.focos };
+console.log(JSON.stringify({ yMarca, bordeHoja: 800 - hoja.offsetHeight, trasPrimera, trasSegunda }));
+"""
+
+
+class TestHojaDePilaJs(unittest.TestCase):
+    """Revisión de #173: la marca de la pila queda visible sobre la hoja (sin acercar el mapa) y Escape cierra solo lo de arriba."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestHojaDePilaJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'hoja.mjs'
+                guion.write_text(HARNES_HOJA_PILA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestHojaDePilaJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestHojaDePilaJs._salida
+
+    def test_la_marca_queda_por_encima_de_la_hoja_ya_llena(self):
+        self.assertLessEqual(self.s['yMarca'], self.s['bordeHoja'] - 40, 'con la hoja al 60 % la marca sigue a la vista, con 40 px de aire')
+
+    def test_escape_cierra_primero_la_hoja_y_devuelve_el_foco_a_la_marca(self):
+        self.assertEqual(self.s['trasPrimera'], {'hoja': True, 'popups': 0, 'focos': 1}, 'con la hoja abierta, Escape cierra la hoja y no toca la ventana')
+
+    def test_escape_sin_hoja_cierra_la_ventana(self):
+        self.assertEqual(self.s['trasSegunda']['popups'], 1)
 
 
 HARNES_CERCA = r"""

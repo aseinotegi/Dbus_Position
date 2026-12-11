@@ -11,18 +11,18 @@ export const htmlTarjetaPila = (p, i) => `<div class="parada-card cerca-tarjeta"
 
 // `lista` ya va ordenada (ordenarPila)
 export const htmlPila = (lista) => `<div class="pila-lista"><h3 class="pila-titulo" tabindex="-1">${t('{n} paradas aquí', { n: lista.length })}</h3>
-  <p class="pila-sub">${t('Toca para ver lo que falta en cada una')}</p>${lista.map(htmlTarjetaPila).join('')}</div>`;
+  <p class="pila-sub">${t('Toca una parada para ver todas sus salidas')}</p>${lista.map(htmlTarjetaPila).join('')}</div>`;
 
 // Aquí una fila no sigue ningún bus (eso es de Cerca): lleva a la ficha de su parada, y así lo dice
 export const sinViaje = (d) => ({ ...d, lineas: d.lineas.map((l) => ({ ...l, pasos: l.pasos.map((x) => ({ ...x, viaje: '' })) })) });
 
 export function crearPilas({ paradas, tus, etiquetaSalida, htmlSalidas }) {
   // Las paradas de la pila, de delante hacia atrás, en una hoja con su título (el foco va a él)
-  function abrir(lista, latlng) {
+  function abrir(lista, latlng, icono) {
     const orden = ordenarPila(lista);
-    return paradas.abrirTarjeta(latlng, async () => htmlPila(orden), null, { zoomMin: 0, alMostrar: (raiz) => mostrar(raiz, orden) });
+    return paradas.abrirTarjeta(latlng, async () => htmlPila(orden), null, { zoomMin: 0, foco: icono, alMostrar: (raiz) => mostrar(raiz, orden, latlng) });
   }
-  function mostrar(raiz, orden) {
+  function mostrar(raiz, orden, latlng) {
     const abrirDe = (el) => paradas.abrirParadaDe(orden[el.closest('.cerca-tarjeta').dataset.i]);
     raiz.querySelectorAll('.cerca-cab').forEach((b) => b.addEventListener('click', () => abrirDe(b)));
     raiz.querySelectorAll('.cerca-tarjeta').forEach((el) => tus.ponerEstrella(el, orden[el.dataset.i]));
@@ -35,6 +35,7 @@ export function crearPilas({ paradas, tus, etiquetaSalida, htmlSalidas }) {
         ul.innerHTML = htmlSalidas(d, etiquetaSalida, p.id);
         ul.querySelectorAll('.salida-fila').forEach((b) => b.addEventListener('click', () => abrirDe(b)));
       } catch { if (ul?.isConnected) ul.innerHTML = `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
+      if (ul?.isConnected) paradas.dejarVisible?.(latlng);      // las salidas hacen crecer la hoja: la marca no debe quedar debajo
     });
   }
   return { abrir };

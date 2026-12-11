@@ -586,6 +586,10 @@ def comprobar_pila(pag, lengua, capturas=None):
         fallos.append('Pila: cada tarjeta lleva su estrella')
     if ev("document.querySelector('#hoja-parada .pila-sub').textContent.trim().length") < 5:
         fallos.append('Pila: falta el subtítulo')
+    pag.wait_for_timeout(400)
+    if ev("(() => { const i = [...document.querySelectorAll('.icono-parada.pila')].find((e) => e.querySelector('[role=img]')?.getAttribute('aria-label')?.includes('Plaza Pila'));"
+          " return !i || i.getBoundingClientRect().bottom > document.querySelector('#hoja-parada').getBoundingClientRect().top; })()"):
+        fallos.append('Pila: con la lista abierta la marca de la pila queda tapada por la hoja')
     if capturas:
         pag.screenshot(path=f'{capturas}/{lengua}-pila-lista.png')
     # la estrella de la segunda guarda solo esa parada
@@ -660,6 +664,12 @@ def comprobar_pila(pag, lengua, capturas=None):
     sueltas = ev("[...document.querySelectorAll('.icono-parada:not(.pila)')].map((e) => e.title).filter((n) => n.startsWith('Par ')).sort().join()")
     if sueltas != 'Par Dos,Par Uno' or ev("document.querySelectorAll('.icono-parada.pila').length") and ev(centro_par):
         fallos.append(f'Pila: a zoom 18 dos paradas a 20 m deben verse como dos marcas sueltas ({sueltas!r})')
+    # revisión de #173: una estación suelta (Amara) sigue pintada al alejar el zoom de 16 a 14 y al volver a 17
+    estacion = (ORIGEN[0] + 0.001, ORIGEN[1])
+    for z in (16, 14, 17, 14):
+        ir(estacion, z)
+        if not ev("!!document.querySelector('.leaflet-marker-pane .icono-parada[title=\"Amara\"]')"):
+            fallos.append(f'Pila: la estación Amara no se ve a zoom {z} tras cambiar de zoom')
     if capturas:
         pag.screenshot(path=f'{capturas}/{lengua}-pila-zoom18-dos-marcas.png')
     ir(vista[:2], vista[2])

@@ -50,7 +50,7 @@ export const crearCluster = (L, grupo, zoomDetalle, buses) => L.markerClusterGro
 // PA2 (#166): un único grupo para todas las paradas visibles (de cualquier operador). Dos marcas a 24 px o menos del
 // centro se juntan en una «pila»: el icono de la parada de delante con un segundo disco detrás, sin número. Sin zoom
 // al tocarla (se abre su lista) y sin abanico; a zoom 19 las que sigan juntas se quedan en pila.
-export const RADIO_PILA_PX = 24, DESPLAZA_PILA_PX = 6;
+export const RADIO_PILA_PX = 24, DESPLAZA_PILA_PX = 6, MARGEN_MARCA_PX = 40;   // MARGEN: hueco entre la marca y el borde de la hoja
 // Delante, el tren; después, el orden de GRUPOS (de Donostia hacia la provincia), el nombre y el id (numérico: dbus:9 antes que dbus:10)
 export function ordenarPila(lista) {
   const grupos = Object.keys(GRUPOS), rango = (p) => (grupos.includes(p.grupo) ? grupos.indexOf(p.grupo) : grupos.length);
@@ -115,10 +115,14 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     for (const { m, p } of marcas) {
       const quiere = verGrupo(p.grupo) && (p.tipo !== 'tren' || deCerca);
       if (quiere !== enGrupo.has(m)) { (quiere ? sube : baja).push(m); (quiere ? enGrupo.add(m) : enGrupo.delete(m)); }
-      if (p.tipo === 'tren') { const capa = estado.capasEstacion[p.grupo]; if (deCerca) capa.removeLayer(m); else capa.addLayer(m); }
     }
+    // Una marca nunca está a la vez en el grupo y en la capa de estaciones: se saca de donde estaba antes de meterla en la otra.
+    // Si no, la que ya está en el mapa no se «añade» y la otra capa, al quitarla, la borra: la estación desaparecía al cambiar de zoom.
+    const deEstacion = (fn) => { for (const { m, p } of marcas) if (p.tipo === 'tren') fn(estado.capasEstacion[p.grupo], m); };
     if (baja.length) estado.grupoParadas.removeLayers(baja);
+    if (deCerca) deEstacion((capa, m) => capa.removeLayer(m));
     if (sube.length) estado.grupoParadas.addLayers(sube);
+    if (!deCerca) deEstacion((capa, m) => { if (!enGrupo.has(m)) capa.addLayer(m); });
     (!foco && deCerca) ? estado.grupoParadas.addTo(mapa) : estado.grupoParadas.remove();
     for (const g of Object.keys(GRUPOS)) (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
     const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
@@ -146,11 +150,11 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       if (pilas.has(v)) continue;
       pilas.add(v);
       const lista = ordenarPila(v.getAllChildMarkers().map((x) => paradaDeMarca.get(x)).filter(Boolean)), c = punto(v.getLatLng());
-      salida.push({ x: c.x, y: c.y, id: lista[0]?.id, parada: lista[0], pila: lista, latlng: v.getLatLng() });
+      salida.push({ x: c.x, y: c.y, id: lista[0]?.id, parada: lista[0], pila: lista, latlng: v.getLatLng(), icono: v._icon });
     }
     return salida;
   }
-  const abrirGanadora = (g) => (g.pila ? abrirPila(g.pila, g.latlng) : abrirParadaDe(g.parada));
+  const abrirGanadora = (g) => (g.pila ? abrirPila(g.pila, g.latlng, g.icono) : abrirParadaDe(g.parada));
   function resolverToque(e, porDefecto) {
     const o = e.originalEvent, dedo = o && Number.isFinite(o.clientX) && mapa.mouseEventToContainerPoint(o);
     if (!dedo) return porDefecto();
@@ -159,7 +163,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     else tocarMapaDeVerdad(o);       // la caja de 44 px es más grande que la marca: fuera de los 22 px, es el mapa
   }
   const tocarMarca = (e, p) => resolverToque(e, () => abrirParadaDe(p));
-  estado.grupoParadas.on('clusterclick', (e) => resolverToque(e, () => abrirPila(ordenarPila(e.layer.getAllChildMarkers().map((m) => paradaDeMarca.get(m)).filter(Boolean)), e.layer.getLatLng())));
+  estado.grupoParadas.on('clusterclick', (e) => resolverToque(e, () => abrirPila(ordenarPila(e.layer.getAllChildMarkers().map((m) => paradaDeMarca.get(m)).filter(Boolean)), e.layer.getLatLng(), e.layer._icon)));
   // Un toque lejano dentro de la caja llega a lo que haya debajo (clúster, estación de bici, mapa): se repite el click
   // sin las marcas de parada por encima. Si debajo está el mapa, sus manejadores cierran el menú, recogen la hoja y la ficha.
   function tocarMapaDeVerdad(o) {
@@ -268,9 +272,10 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
 
   // Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
   const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
-  let abiertaEn = null;
+  let abiertaEn = null, focoAlCerrar = null;      // focoAlCerrar: la marca de pila a la que vuelve el foco con Escape
   // `alMostrar(raiz)`: lo que hace falta una vez pintada la tarjeta (la lista de una pila); `zoomMin`: hasta dónde acerca el mapa en el móvil
-  async function abrirTarjeta(latlng, cargar, parada, { alMostrar, zoomMin = 16 } = {}) {
+  async function abrirTarjeta(latlng, cargar, parada, { alMostrar, zoomMin = 16, foco = null } = {}) {
+    focoAlCerrar = foco;
     alAbrir?.();       // abrir una parada cierra «seguir este bus»: su píldora taparía la ficha entera (z-index igual, más abajo en el DOM)
     abiertaEn = reloj();
     if (!esMovil()) {
@@ -296,12 +301,26 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       activarEnlacesBus(cuerpo);
       tus.ponerEstrella(cuerpo, parada);
       alMostrar?.(cuerpo);
+      if (alMostrar) dejarVisible(latlng);
     } catch { cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`; }
+  }
+  // La hoja de una pila crece al cargar las salidas: si tapa la marca, el mapa se desplaza lo justo para que quede por encima
+  function dejarVisible(latlng) {
+    const hoja = $('#hoja-parada');
+    const limite = mapa.getSize().y - hoja.offsetHeight - MARGEN_MARCA_PX, y = mapa.latLngToContainerPoint(latlng).y;
+    if (y > limite) mapa.panBy([0, Math.round(y - limite)], { animate: false });
   }
   function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
   $('#hoja-parada-cerrar').onclick = cerrarTarjeta;
   mapa.on('click', () => { if (tocarMapaCierra(reloj(), abiertaEn)) cerrarTarjeta(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarTarjeta(); mapa.closePopup?.(); } });   // en pantallas anchas la ficha y la lista de una pila son una ventana (Leaflet no la cierra con Escape en Chrome)
+  // Escape cierra solo lo de más arriba: la hoja y, si no hay, la ventana (en pantallas anchas la ficha y la lista de una pila son una
+  // ventana; Leaflet no la cierra con Escape en Chrome). Si era una pila, el foco vuelve a su marca.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('#hoja-parada').hidden) cerrarTarjeta(); else mapa.closePopup?.();
+    if (focoAlCerrar?.isConnected) focoAlCerrar.focus?.({ preventScroll: true });
+    focoAlCerrar = null;
+  });
 
   function abrirParada(stopId, latlng, parada) {
     return abrirTarjeta(latlng, async () => {
@@ -312,5 +331,5 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     }, parada);
   }
 
-  return { nuevoCluster: cluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
+  return { nuevoCluster: cluster, dejarVisible, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
 }
