@@ -189,7 +189,7 @@ const { pedirUbicacion, avisoCerca, marcarYo, cargarCercanas } = cerca;
 // Favoritas y Tus líneas (favoritas.js), la pestaña Líneas con su ficha (lineas.js) y los horarios (horarios.js)
 const horarios = crearHorarios({ vl });
 const favoritas = crearFavoritas({ estado, L, mapa, vl, lm, fuera: { pintar, pintarTrenes, abrirVista, abrirParadaDe,
-  abrirLinea: (o, l) => lineas.abrirLinea(o, l), repintarFavoritos: () => favoritos.pintar(), hayParadas: () => tus.lista().length > 0 } });
+  abrirLinea: (o, l) => lineas.abrirLinea(o, l), repintarFavoritos: (o) => favoritos.pintar(o), hayParadas: () => tus.lista().length > 0 } });
 const { cargarFavoritas, importarFavoritas } = favoritas;
 const favoritos = crearFavoritos({ vl, tus, favoritas, abrirVista });      // la pestaña Favoritos: paradas y líneas guardadas
 const lineas = crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, fuera: { abrirVista, abrirEstacionBici: bici.abrirEstacionBici,
@@ -243,8 +243,9 @@ function seguirUbicacion() {
   mapa.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { const c = mapa.getCenter();
     localStorage.setItem('plataforma.mapa.vista', JSON.stringify({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), z: mapa.getZoom() })); }, 800); });
 })();
+const importando = new URLSearchParams(location.search).has('favoritas');      // el aviso de importar no pisa el aviso único: este espera al próximo arranque
 importarFavoritas();
-favoritos.avisoUnico();             // quien ya tenía guardados: «ahora están en Favoritos», una sola vez
+favoritos.avisoUnico(importando);             // quien ya tenía guardados: «ahora están en Favoritos», una sola vez
 cargarFavoritas();
 lm.pintarCompletas();               // líneas que dejaste en «recorrido completo»
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);

@@ -159,10 +159,11 @@ const EU = {
   // B2 (10/12/2026): búhos. Euskera pendiente de revisión humana (B6).
   'Búhos': 'Hontzak', 'Sin servicio hoy · horario del {d}': 'Gaur zerbitzurik ez · {d}ko ordutegia', 'Esta línea no tiene servicio en los próximos días.': 'Linea honek ez du zerbitzurik hurrengo egunetan.', 'Estamos preparando la línea: vuelve a intentarlo en un momento.': 'Linea prestatzen ari gara: saiatu berriro une batean.', 'Próximo servicio: {d}': 'Hurrengo zerbitzua: {d}', 'Solo madrugadas de fin de semana y festivos': 'Asteburuetako eta jaiegunetako goizaldeetan bakarrik',
   // F2 (11/12/2026): pestaña Favoritos. Euskera pendiente de revisión humana (B6).
-  'Favoritos': 'Gogokoak', 'Aún no tienes favoritos': 'Oraindik ez duzu gogokorik', 'Toca la ★ en una parada o en una línea para tenerla aquí, también sin ubicación.': 'Ukitu ★ geltoki edo linea batean hemen izateko, kokapenik gabe ere.',
+  'Favoritos': 'Gogokoak', 
   'Toca la ★ en una parada para tenerla aquí.': 'Ukitu ★ geltoki batean hemen izateko.', 'Toca la ★ en la ficha de una línea para tenerla aquí.': 'Ukitu ★ linea baten fitxan hemen izateko.',
   'Viendo en el mapa': 'Mapan ikusten', 'Ver tus favoritos': 'Ikusi zure gogokoak', 'Tus paradas y líneas guardadas están ahora en Favoritos': 'Gorde dituzun geltokiak eta lineak orain Gogokoak atalean daude',
-  'Ver': 'Ikusi', 'Deshacer': 'Desegin', 'Parada quitada': 'Geltokia kendu da', 'Línea quitada': 'Linea kendu da', 'No caben {n} más: máximo {max} líneas.': 'Ez dira {n} gehiago sartzen: gehienez {max} linea.',
+  'Ver': 'Ikusi', 'Deshacer': 'Desegin', 'Parada quitada': 'Geltokia kendu da', 'Línea quitada': 'Linea kendu da', 'No caben {n} más: máximo {max} líneas.': 'Ez dira {n} gehiago sartzen: gehienez {max} linea.', 'No cabe 1 más: máximo {max} líneas.': 'Ez da 1 gehiago sartzen: gehienez {max} linea.',
+  'Aquí estarán tus paradas y tus líneas': 'Hemen egongo dira zure geltokiak eta lineak', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.': 'Ukitu geltoki edo linea baten ★ beti eskura izateko. Mugikor honetan bakarrik gordetzen dira.', 'Ver paradas cerca': 'Ikusi inguruko geltokiak', 'Ver líneas': 'Ikusi lineak',
 };
 
 const EN = {
@@ -300,10 +301,11 @@ const EN = {
   // B2 (10/12/2026): búhos. Euskera pendiente de revisión humana (B6).
   'Búhos': 'Night buses', 'Sin servicio hoy · horario del {d}': 'No service today · timetable for {d}', 'Esta línea no tiene servicio en los próximos días.': 'This line has no service in the coming days.', 'Estamos preparando la línea: vuelve a intentarlo en un momento.': 'We are preparing the line: try again in a moment.', 'Próximo servicio: {d}': 'Next service: {d}', 'Solo madrugadas de fin de semana y festivos': 'Early mornings on weekends and public holidays only',
   // F2 (11/12/2026): pestaña Favoritos
-  'Favoritos': 'Favourites', 'Aún no tienes favoritos': 'No favourites yet', 'Toca la ★ en una parada o en una línea para tenerla aquí, también sin ubicación.': 'Tap ★ on a stop or a line to keep it here, even without location.',
+  'Favoritos': 'Favourites', 
   'Toca la ★ en una parada para tenerla aquí.': 'Tap ★ on a stop to keep it here.', 'Toca la ★ en la ficha de una línea para tenerla aquí.': 'Tap ★ on a line page to keep it here.',
   'Viendo en el mapa': 'Showing on the map', 'Ver tus favoritos': 'See your favourites', 'Tus paradas y líneas guardadas están ahora en Favoritos': 'Your saved stops and lines are now in Favourites',
-  'Ver': 'View', 'Deshacer': 'Undo', 'Parada quitada': 'Stop removed', 'Línea quitada': 'Line removed', 'No caben {n} más: máximo {max} líneas.': '{n} more do not fit: up to {max} lines.',
+  'Ver': 'View', 'Deshacer': 'Undo', 'Parada quitada': 'Stop removed', 'Línea quitada': 'Line removed', 'No caben {n} más: máximo {max} líneas.': '{n} more do not fit: the limit is {max} lines.', 'No cabe 1 más: máximo {max} líneas.': '1 more does not fit: the limit is {max} lines.',
+  'Aquí estarán tus paradas y tus líneas': 'Your stops and lines will be here', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.': 'Tap the ★ on a stop or a line to keep it at hand. They are saved only on this phone.', 'Ver paradas cerca': 'See nearby stops', 'Ver líneas': 'See lines',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

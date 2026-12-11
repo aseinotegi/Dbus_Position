@@ -595,7 +595,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .barra-pestanas { display: flex; justify-content: space-around; height: calc(64px + env(safe-area-inset-bottom));
   padding: 6px 8px env(safe-area-inset-bottom); background: #fff; box-shadow: 0 -1px 0 var(--linea-sep); z-index: 950; }
 .pestana-app { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  border: 0; background: none; color: #8a929c; font-size: min(.74rem, 3.3vw); font-weight: 700; cursor: pointer; border-radius: 12px; }   /* 5 etiquetas: nunca más anchas que su quinto de pantalla (ni con la letra del sistema grande) */
+  border: 0; background: none; color: #8a929c; font-size: max(min(.74rem, 3.3vw), .62rem); font-weight: 700; cursor: pointer; border-radius: 12px; }   /* 5 etiquetas: nunca más anchas que su quinto de pantalla (ni con la letra del sistema grande) */
 .pestana-app svg { width: 24px; height: 24px; fill: currentColor; }
 .pestana-app[aria-current="page"] { color: var(--primario); }
 .pestana-app[aria-current="page"] svg { background: var(--primario-suave); border-radius: 10px; padding: 2px 12px; width: 48px; }
@@ -906,6 +906,7 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="favoritos"] .chip-linea
 .tl-completo, .tl-quitar { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; font-size: .95rem; }
 .tl-completo[aria-pressed="true"] { background: var(--primario); color: #fff; }
 .tl-quitar { color: #c99a00; }
+.tl-quitar.tl-vista { color: var(--tinta); }      /* la × de «Viendo en el mapa» no es una ★: el ámbar es solo de la estrella */
 .tl-sentidos { margin-top: 4px; }
 .tl-sentido { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: baseline;
   padding: 6px 2px; border: 0; border-top: 1px solid var(--linea-sep); background: none; font: inherit; text-align: left; cursor: pointer; }
@@ -1192,7 +1193,9 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .fav-vacio { padding: 56px 18px 24px; text-align: center; }
 .fav-vacio-estrella { width: 56px; height: 56px; fill: none; stroke: var(--suave); stroke-width: 1.5; stroke-linejoin: round; }
 .fav-vacio h2 { margin: 12px 0 6px; font-size: 1.15rem; }
-.fav-vacio p { margin: 0 auto; max-width: 28ch; color: var(--suave); font-size: .95rem; line-height: 1.4; }
+.fav-vacio-botones { display: flex; flex-direction: column; gap: 10px; max-width: 300px; margin: 24px auto 0; }
+.fav-vacio-botones button { min-height: 48px; }
+.fav-vacio p { margin: 0 auto; max-width: 32ch; color: var(--suave); font-size: .95rem; line-height: 1.4; }
 .vista-favoritos .vl-cuerpo { padding-bottom: 32px; }
 .cerca-ver-fav { display: block; min-height: 44px; margin: 8px 2px; padding: 0 16px; border: 1.5px solid var(--primario); border-radius: 12px; background: #fff; color: var(--primario); font-weight: 700; cursor: pointer; }
 .cerca-ver-fav:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }

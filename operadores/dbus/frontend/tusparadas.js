@@ -7,7 +7,7 @@ import { esc, metros, distHaversine } from './util.js';
 import { GRUPOS, GLIFO } from './paradas.js';
 import { htmlSalidasCerca, minutosAPie, ponerSalidas } from './cerca.js';
 import { quitarElemento, restaurarElemento } from './favoritas.js';
-import { htmlNotaVacia } from './favoritos.js';
+import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
 
 export const MAX_PARADAS = 8;
 export const CLAVE_PARADAS = 'plataforma.paradas';
@@ -58,7 +58,7 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
   let orden = [];             // las guardadas como están pintadas: el índice es el de sus ids en pantalla
 
   const esGuardada = (p) => estaGuardada(guardadas, p);
-  const repintar = () => (alCambiar ? alCambiar() : pintar());
+  const repintar = (opciones) => (alCambiar ? alCambiar(opciones) : pintar(opciones?.pedir));
   // Escribe la lista; si el móvil no deja (Safari privado, sin espacio), no cambia nada y las estrellas dicen lo que hay de verdad
   function guardar(nuevas) {
     try { almacen.setItem(CLAVE_PARADAS, JSON.stringify(nuevas)); } catch {
@@ -81,13 +81,12 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
   function quitarConDeshacer(p) {
     const { lista, quitado } = quitarElemento(guardadas, guardadas.findIndex((x) => x.id === p.id));
     if (!quitado || !guardar(lista)) return false;
-    repintar();
+    repintar({ solo: 'paradas', pedir: false });
     sincronizar();
-    const estrellas = [...document.querySelectorAll('#fav-paradas .estrella-parada')];
-    (estrellas[quitado.indice] || estrellas[quitado.indice - 1] || $('#vista-favoritos'))?.focus?.();
+    enfocarTrasQuitar([...document.querySelectorAll('#fav-paradas .estrella-parada')], quitado.indice, 'fav-paradas');
     avisar?.(t('Parada quitada'), { texto: t('Deshacer'), alPulsar: () => {
       const nueva = restaurarElemento(guardadas, quitado, (a, b) => a.id === b.id);
-      if (nueva !== guardadas && guardar(nueva)) { repintar(); sincronizar(); }
+      if (nueva !== guardadas && guardar(nueva)) { repintar({ solo: 'paradas', pedir: false }); sincronizar(); }
     } });
     return true;
   }
@@ -107,7 +106,11 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
     orden.forEach((p, i) => pedirSalidas(p, i, mia));
   }
 
-  function pintar() {
+  // Salidas de las paradas que aún no tienen ninguna (la que vuelve con «Deshacer» conserva las suyas)
+  function cargarFaltan() { orden.forEach((p, i) => { if (!html[p.id]) pedirSalidas(p, i, ronda); }); }
+
+  // `pedir: false`: solo dibuja lo que hay (quitar y deshacer no vuelven a pedir lo de las demás paradas)
+  function pintar(pedir = true) {
     const caja = $('#fav-paradas');
     if (!caja || document.body.dataset.vista !== 'favoritos') return;
     orden = [...guardadas];
@@ -116,7 +119,7 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
     // Tocar el nombre: al mapa, con su ficha (Favoritos cubre el mapa)
     caja.querySelectorAll('.tus-cab').forEach((b) => b.addEventListener('click', () => { abrirVista?.('mapa'); paradas.abrirParadaDe(orden[b.dataset.i]); }));
     caja.querySelectorAll('.estrella-parada').forEach((b) => b.addEventListener('click', () => quitarConDeshacer(guardadas.find((p) => p.id === b.dataset.id))));
-    if (guardadas.length) cargarSalidas();
+    if (guardadas.length) (pedir ? cargarSalidas() : cargarFaltan());
   }
 
   // Solo con Favoritos abierto se refrescan solas; mientras sigues un viaje que empezaste ahí, solo la parada que sigues (la píldora y «ya ha pasado» lo necesitan)

@@ -385,6 +385,9 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
         fallos.append(f"Seguir: la píldora pidió {estado_humo['linea'] - antes} veces /linea (debe ser 1)")
     pag.click('.pestana-app[data-vista="cerca"]')
     pag.wait_for_function("document.body.dataset.vista === 'cerca'", timeout=3000)
+    # Cerca refresca sola: tras dos refrescos, ninguna parada gana filas ni repite un viaje
+    if directo and lengua == 'es':
+        fallos += comprobar_cerca_sin_repetidas(pag, estado_humo)
     # 3) «ya ha pasado»: lo que llega de la parada ya no trae su viaje
     if directo and lengua == 'es':
         pag.click(fila('E1'))
@@ -404,6 +407,24 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
         finally:
             estado_humo['pasado'] = False
         pag.click('#pb-cerrar')
+    return fallos
+
+
+def comprobar_cerca_sin_repetidas(pag, estado_humo):
+    """Cerca abierta con ubicación: dos refrescos de 20 s no hacen crecer las filas de ninguna parada y no hay dos filas con el mismo viaje."""
+    ev = pag.evaluate
+    filas = """(() => [...document.querySelectorAll('#cerca-lista .cerca-tarjeta')].map((t) => [...t.querySelectorAll('li.salida')].map((l) => l.dataset.parada + '/' + l.dataset.linea + '/' + l.dataset.viaje)))()"""
+    antes, peticiones = ev(filas), estado_humo['parada']
+    pag.wait_for_timeout(42000)
+    despues = ev(filas)
+    fallos = []
+    if estado_humo['parada'] == peticiones:
+        fallos.append('Cerca: en 42 s no se refrescaron las salidas (la prueba no comprueba nada)')
+    if [len(x) for x in despues] != [len(x) for x in antes]:
+        fallos.append(f'Cerca: tras refrescar, las filas por parada cambian ({[len(x) for x in antes]} -> {[len(x) for x in despues]})')
+    repetidas = [f for tarjeta in despues for f in tarjeta if tarjeta.count(f) > 1]
+    if repetidas:
+        fallos.append(f'Cerca: filas repetidas del mismo viaje ({sorted(set(repetidas))})')
     return fallos
 
 
@@ -1071,6 +1092,21 @@ def comprobar_vacios_y_aviso(pag, lengua, capturas=None):
         fallos.append('Favoritos vacío: salen las listas vacías además del estado vacío')
     if ev("document.querySelectorAll('#fav-vacio p').length") != 1:
         fallos.append('Favoritos vacío: debe llevar una sola frase')
+    botones = ev("[...document.querySelectorAll('#fav-vacio [data-ir]')].map((b) => [b.dataset.ir, b.offsetHeight, b.offsetWidth, b.textContent.trim()])")
+    if [b[0] for b in botones] != ['cerca', 'lineas'] or any(b[1] < 44 or b[2] < 44 or len(b[3]) < 4 for b in botones):
+        fallos.append(f'Favoritos vacío: faltan los dos botones (Ver paradas cerca, Ver líneas) de 44 px o más ({botones})')
+    elif ev("document.querySelector('#fav-vacio [data-ir=cerca]').classList.contains('boton-verde')") is not True:
+        fallos.append('Favoritos vacío: «Ver paradas cerca» no es el botón principal')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-vacio-botones.png')
+    for destino in ('cerca', 'lineas'):
+        tocar(pag, f'#fav-vacio [data-ir="{destino}"]')
+        try:
+            pag.wait_for_function(f"document.body.dataset.vista === '{destino}'", timeout=3000)
+        except Exception:
+            fallos.append(f'Favoritos vacío: el botón de {destino} no deja la vista en «{destino}» ({ev("document.body.dataset.vista")})')
+        tocar(pag, '.pestana-app[data-vista="favoritos"]')
+        pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
     if capturas:
         pag.screenshot(path=f'{capturas}/{lengua}-favoritos-vacio.png')
     # Solo líneas: «Tus paradas» dice qué tocar
@@ -1116,6 +1152,68 @@ def comprobar_vacios_y_aviso(pag, lengua, capturas=None):
     pag.wait_for_timeout(800)
     if not pag.is_hidden('#toast') or ev("localStorage.getItem('plataforma.favoritos.visto')") != 'si':
         fallos.append('Aviso de una vez: a quien empieza sin nada no se le debe avisar y se anota igual')
+    recargar(paradas, lineas)
+    fallos += comprobar_foco_al_quitar(pag, paradas, lineas, recargar)
+    fallos += comprobar_chip_tus_lineas(pag, paradas, lineas, recargar, lengua, capturas)
+    return fallos
+
+
+def comprobar_foco_al_quitar(pag, paradas, lineas, recargar):
+    """Quitar con la ★ el último elemento de una lista no deja el foco en el body (una sección no lo acepta): pasa al título que
+    ocupa su sitio. Con una parada y una línea: se quita la parada, después la línea (queda el vacío total)."""
+    fallos = []
+    ev = pag.evaluate
+    una_parada, una_linea = json.dumps(json.loads(paradas)[:1]), json.dumps(json.loads(lineas)[:1])
+    recargar(una_parada, una_linea)
+    tocar(pag, '.pestana-app[data-vista="favoritos"]')
+    pag.wait_for_selector('#fav-paradas .estrella-parada', timeout=5000)
+    pag.wait_for_selector('#fav-lineas .tl-quitar', timeout=5000)
+    activo = "document.activeElement.tagName + '|' + (document.activeElement.textContent || '').trim().slice(0, 30)"
+    pag.locator('#fav-paradas .estrella-parada').focus()
+    pag.keyboard.press('Enter')
+    pag.wait_for_function("document.querySelectorAll('#fav-paradas .tus-parada').length === 0", timeout=3000)
+    if ev("document.activeElement === document.body || !document.activeElement.closest('#fav-paradas')"):
+        fallos.append(f'Foco al quitar la única parada: se pierde ({ev(activo)}); debe ir al título que ocupa su sitio')
+    pag.locator('#fav-lineas .tl-quitar').focus()
+    pag.keyboard.press('Enter')
+    pag.wait_for_function("document.querySelector('#fav-vacio').offsetParent !== null", timeout=3000)
+    if ev("document.activeElement === document.body || !document.activeElement.closest('#fav-vacio')"):
+        fallos.append(f'Foco al vaciar Favoritos: se pierde ({ev(activo)}); debe ir al título del vacío')
+    # Solo la línea (con una parada guardada): su lista deja una nota y el foco va a su título
+    recargar(una_parada, una_linea)
+    tocar(pag, '.pestana-app[data-vista="favoritos"]')
+    pag.wait_for_selector('#fav-lineas .tl-quitar', timeout=5000)
+    pag.locator('#fav-lineas .tl-quitar').focus()
+    pag.keyboard.press('Enter')
+    pag.wait_for_function("document.querySelector('#fav-lineas .tl') === null", timeout=3000)
+    if ev("!document.activeElement.closest('#fav-lineas')"):
+        fallos.append(f'Foco al quitar la única línea: se pierde ({ev(activo)}); debe ir al título de su nota')
+    return fallos
+
+
+def comprobar_chip_tus_lineas(pag, paradas, lineas, recargar, lengua, capturas=None):
+    """«Tus líneas ›» del mapa abre Favoritos con 3 paradas y 1 línea: el título de las líneas queda a la vista y recibe el foco."""
+    fallos = []
+    ev = pag.evaluate
+    tres = json.loads(paradas)
+    while len(tres) < 3:
+        tres.append({'id': f'dbus:13{len(tres)}', 'nombre': f'Parada {len(tres)}', 'grupo': 'dbus', 'tipo': 'bus', 'lat': ORIGEN[0] - 0.002, 'lon': ORIGEN[1]})
+    recargar(json.dumps(tres[:3]), json.dumps(json.loads(lineas)[:1]))
+    try:
+        pag.wait_for_selector('#chip-lineas .chip-ir', timeout=5000)
+    except Exception:
+        return ['Chip «Tus líneas ›»: no sale en el mapa con una línea guardada']
+    tocar(pag, '#chip-lineas .chip-cuerpo')
+    pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
+    pag.wait_for_timeout(300)
+    posicion = ev("""(() => { const h = document.querySelector('#fav-lineas h2'); const r = h.getBoundingClientRect();
+      return [document.activeElement === h, Math.round(r.top), Math.round(r.bottom), Math.round(document.querySelector('.barra-pestanas').getBoundingClientRect().top)]; })()""")
+    if not posicion[0]:
+        fallos.append('Chip «Tus líneas ›»: el foco no está en el título «Tus líneas»')
+    if posicion[1] < 40 or posicion[2] > posicion[3]:
+        fallos.append(f'Chip «Tus líneas ›»: el título no queda a la vista ({posicion})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-favoritos-desde-chip.png')
     recargar(paradas, lineas)
     return fallos
 
@@ -1251,6 +1349,8 @@ def main(argv=None) -> int:
                 {'favoritas': [{**modelo, 'operador': x.split(':')[0], 'linea': x.split(':')[1]} for x in pedidas]}))
         elif ruta == '/api/plan/tramo' and 'lat=' not in route.request.url:        # sin posición: el recorrido según horario
             route.fulfill(status=200, content_type='application/json', body=json.dumps({**salidas[ruta], 'aproximado': True, 'programado': True}))
+        elif ruta == '/api/plan/parada' and 'id=euskotren%3A2' in route.request.url:     # el andén 2 de Amara: sin salidas propias (no repite las del 1)
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({**salidas[ruta], 'lineas': []}))
         elif ruta == '/api/plan/parada' and estado_humo['pasado'] and 'id=euskotren' in route.request.url:     # el v1 ya pasó: sale otro
             ficha = json.loads(json.dumps(salidas[ruta]))
             ficha['lineas'][0]['pasos'] = [{'minutos': 9, 'hora': '10:13', 'tiempo_real': True, 'viaje': 'v2', 'posicion': True}]

@@ -120,7 +120,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     if (vista && antes) mapa.setView(antes.centro, antes.zoom);
     if (hoja && document.body.dataset.vista === 'cerca') {
       fuera.alternarHoja(true);
-      const fila = [...($('#panel-cerca')?.querySelectorAll('li.salida') || [])].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);      // solo en Cerca: Favoritos, oculta, repite filas      // solo en Cerca: Favoritos, oculta, repite filas
+      const fila = [...($('#panel-cerca')?.querySelectorAll('li.salida') || [])].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);      // solo en Cerca: Favoritos, oculta, repite filas
       (fila?.querySelector('.salida-fila') || $('#hoja-asa'))?.focus?.();      // a la fila de la que venías; si ya no está, al asa de la hoja
     }
     else if (hoja && vista && vuelta) {

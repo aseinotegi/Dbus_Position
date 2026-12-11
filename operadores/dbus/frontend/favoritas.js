@@ -3,7 +3,7 @@
    Líneas (la línea que miras sin guardarla) y compartirlas con un enlace sin cuentas. Lo que sale de la lista en el enlace y lo que entra al abrirlo son funciones puras. */
 import { esc } from './util.js';
 import { esBuho } from './buhos.js';
-import { htmlNotaVacia } from './favoritos.js';
+import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
 import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea } from './salidas.js';
 
 export const MAX_FAVORITAS = 12;
@@ -90,7 +90,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     vl.favoritas = nuevas;
     estado.ocultas.delete(claveFav(l));
     cambiaronLineasMapa();
-    repintarFavoritos?.();
+    repintarFavoritos?.({ solo: 'lineas', pedir: false });
     if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
   }
   // Guarda o quita una línea. Devuelve si cambió: con 12 guardadas no añade (avisa) y si el móvil no deja escribir, queda lo que había
@@ -109,8 +109,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const { lista, quitado } = quitarElemento(vl.favoritas, vl.favoritas.findIndex((f) => f.clave === claveFav(l)));
     if (!quitado || !guardarLineas(lista)) return false;
     aplicarLineas(lista, l);
-    const estrellas = [...document.querySelectorAll('#fav-lineas .tl-quitar')];
-    (estrellas[quitado.indice] || estrellas[quitado.indice - 1] || $('#vista-favoritos'))?.focus?.();
+    enfocarTrasQuitar([...document.querySelectorAll('#fav-lineas .tl-quitar')], quitado.indice, 'fav-lineas');
     mostrarToast(t('Línea quitada'), { texto: t('Deshacer'), alPulsar: () => {
       const nueva = restaurarElemento(vl.favoritas, quitado, (a, b) => a.clave === b.clave);
       if (nueva !== vl.favoritas && guardarLineas(nueva)) aplicarLineas(nueva, l);
@@ -141,6 +140,14 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     pintarFavoritas();
   }
 
+  // «Tus líneas ›» del mapa: abre Favoritos con el título de las líneas arriba y el foco en él (con paradas guardadas quedaría fuera de vista)
+  function irATusLineas() {
+    abrirVista('favoritos');
+    const titulo = $('#fav-lineas h2');
+    titulo?.scrollIntoView?.({ block: 'start' });
+    titulo?.focus?.({ preventScroll: true });
+  }
+
   // En el mapa ya no hay panel (comía mucho mapa): solo un chip con las líneas que se ven, que lleva a Líneas. Los
   // tiempos van en las marcas de tus paradas, y todo lo demás (sentidos, ver u ocultar, recorrido) en «Tus líneas».
   function pintarFavoritas() {
@@ -160,7 +167,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       : `<button class="chip-cuerpo" aria-label="${t('Viendo en el mapa {lista}. Abrir tus líneas', { lista: vistas.map((l) => esc(l.linea)).join(', ') })}">${placas}<span class="chip-ir">${t('Tus líneas ›')}</span></button>`;
     if (vistas.length) {
       // Con una línea elegida, su ficha; si no, «Tus líneas›» abre Favoritos
-      chip.querySelector('.chip-cuerpo').onclick = () => { if (foco) { abrirVista('lineas'); abrirLinea(foco.operador, foco.linea); } else abrirVista('favoritos'); };
+      chip.querySelector('.chip-cuerpo').onclick = () => { if (foco) { abrirVista('lineas'); abrirLinea(foco.operador, foco.linea); } else irATusLineas(); };
       chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));
     }
     $('#favoritas-mapa').hidden = true;
@@ -189,10 +196,10 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
             ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
         <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}">${enMapa ? t('En el mapa') : t('Oculta')}</button>
         <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" title="${t('Recorrido completo, todas las paradas y autobuses')}">⤢</button>
-        <button class="tl-quitar" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
+        <button class="tl-quitar${esVista(l) ? ' tl-vista' : ''}" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
       <div class="tl-sentidos">${filas}</div></article>`;
   }
-  const htmlTusLineas = (lista) => (!lista.length ? '' : `<div class="vl-titulo-fila"><h2 class="vl-titulo">${t('Tus líneas')}</h2><button class="boton-texto vl-compartir" id="vl-compartir">${t('Compartir')}</button></div>
+  const htmlTusLineas = (lista) => (!lista.length ? '' : `<div class="vl-titulo-fila"><h2 class="vl-titulo" tabindex="-1">${t('Tus líneas')}</h2><button class="boton-texto vl-compartir" id="vl-compartir">${t('Compartir')}</button></div>
     <div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
   const htmlViendo = (lista) => (!lista.length ? '' : `<h2 class="vl-titulo">${t('Viendo en el mapa')}</h2><div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
   const viendo = () => estado.vistas.filter((l) => !esFavorita(l));      // la línea que miras sin guardarla
@@ -318,7 +325,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const anadidas = nuevasFav.length - vl.favoritas.length;
     vl.favoritas = nuevasFav;
     const sobran = nuevas.length - pedidas.length;
-    mostrarToast(tn(anadidas, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.') + (sobran > 0 ? ` ${t('No caben {n} más: máximo {max} líneas.', { n: sobran, max: MAX_FAVORITAS })}` : ''));
+    mostrarToast(tn(anadidas, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.') + (sobran > 0 ? ` ${tn(sobran, 'No cabe 1 más: máximo {max} líneas.', 'No caben {n} más: máximo {max} líneas.', { max: MAX_FAVORITAS })}` : ''));
     cargarFavoritas();
   }
 
