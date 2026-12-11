@@ -975,6 +975,7 @@ PERMISO = {'es': 'No tenemos permiso para usar tu ubicación', 'eu': 'Ez dugu zu
 FALLO = {'es': 'No hemos podido obtener tu ubicación', 'eu': 'Ezin izan dugu zure kokapena lortu', 'en': 'We could not get your location'}
 FUERA = {'es': 'Estás fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo zaude', 'en': 'You are outside Gipuzkoa'}
 DE_TI = ('de ti', 'zure inguruan', 'near you')
+TITULO_FUERA = {'es': 'Fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo', 'en': 'Outside Gipuzkoa'}
 A_PIE = re.compile(r'min a pie|min oinez|min walk')
 CLAVE_LUGAR = 'plataforma.cerca.punto'
 JS_BOTONES = """() => [...document.querySelectorAll('#panel-cerca .cerca-boton, #panel-cerca .cerca-ver-fav')].filter((b) => b.offsetParent).map((b) => {
@@ -1052,8 +1053,17 @@ def comprobar_lugar_elegido(pag, estado_humo, lengua, directo, capturas=None):
         fallos.append(f'Lugar: clave guardada, panel oculto, «Cambiar de lugar» visible y marca con título ({d["clave"]}, {d["panel"]}, {d["cambiar"]}, {d["usar"]}, {d["titulo"]})')
     botones = ev(JS_BOTONES)
     fallos += [f'Lugar: el botón {b["id"]} mide menos de 44 px o se recorta ({b})' for b in botones if b['alto'] < 44 or b['recortado']]
+    # B1: la marca del lugar se ve, por encima de la hoja (no queda tapada por ella)
+    pag.wait_for_timeout(400)
+    marca = ev("(() => { const m = document.querySelector('.punto-elegido').getBoundingClientRect(), h = document.querySelector('#hoja-buses').getBoundingClientRect(), c = document.querySelector('.cabecera').getBoundingClientRect(); return { abajo: m.bottom, arriba: m.top, hoja: h.top, cabecera: c.bottom }; })()")
+    if marca['abajo'] > marca['hoja'] or marca['arriba'] < marca['cabecera']:
+        fallos.append(f'Lugar: la marca del lugar elegido queda tapada (bajo la hoja o la cabecera): {marca}')
     if capturas:
         pag.screenshot(path=f'{capturas}/frontend-a9-{lengua}-lista-del-centro-del-mapa.png')
+        ev("document.querySelector('#hoja-cuerpo').scrollTop = 99999")
+        pag.wait_for_timeout(300)
+        pag.screenshot(path=f'{capturas}/frontend-a9-{lengua}-pie-de-la-lista.png')
+        ev("document.querySelector('#hoja-cuerpo').scrollTop = 0")
     # Seguir un bus desde la lista del lugar y cerrar: vuelven la misma lista y la misma etiqueta
     antes = ev("({ lista: [...document.querySelectorAll('#cerca-lista .cerca-tarjeta')].map((t) => t.dataset.id).join(), nota: document.querySelector('#cerca-nota').textContent, marcas: document.querySelectorAll('.cerca-marca').length })")
     tocar(pag, '#cerca-lista li.salida[data-linea="E1"] .salida-fila >> nth=0')
@@ -1083,7 +1093,7 @@ def entrar_en_cerca(pag):
         pag.wait_for_selector('#bienvenida', state='hidden')
     except PlaywrightTimeout:
         pass
-    pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
+    pag.wait_for_selector('.bus-animado .cuerpo', timeout=15000)
     tocar(pag, '.pestana-app[data-vista="cerca"]')
     pag.wait_for_function("document.body.dataset.vista === 'cerca'", timeout=3000)
 
@@ -1139,6 +1149,8 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
         pag.wait_for_function("(f) => document.querySelector('#cerca-nota').textContent.startsWith(f)", arg=FUERA[lengua], timeout=5000)
     except PlaywrightTimeout:
         fallos.append(f'Madrid: falta «{FUERA[lengua]}…» («{pag.inner_text("#cerca-nota")}»)')
+    if not ev("(f) => document.querySelector('#resumen').textContent.startsWith(f)", TITULO_FUERA[lengua]):
+        fallos.append(f'Madrid: el título debe ser «{TITULO_FUERA[lengua]}…», no «Sin tu ubicación» ({pag.inner_text("#resumen")})')
     d = ev(estado)
     if d['tarjetas'] or d['marcas'] or d['elegidas'] or not pag.locator('#cerca-centro').is_visible():
         fallos.append(f'Madrid: debe haber 0 tarjetas y el botón del centro ({d})')

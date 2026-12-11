@@ -3454,7 +3454,7 @@ const validacion = {
   vacio: valido({ ...lugar, nombre: '  ' }), numero: valido({ ...lugar, nombre: 5 }), origen: valido({ ...lugar, origen: 'otro' }), busqueda: valido({ ...lugar, origen: 'busqueda' }),
   limpia: Object.keys(ce.lugarValido({ ...lugar, extra: 1 })).sort(),
 };
-const titulos = { uno: ce.tituloCerca('lugar', 1, 'ok').resumen, tres: ce.tituloCerca('lugar', 3, 'ok').resumen, tuyo: ce.tituloCerca('ubicacion', 3, 'ok').resumen,
+const titulos = { fuera: ce.tituloCerca('panel', 0, 'ok', MADRID).resumen, uno: ce.tituloCerca('lugar', 1, 'ok').resumen, tres: ce.tituloCerca('lugar', 3, 'ok').resumen, tuyo: ce.tituloCerca('ubicacion', 3, 'ok').resumen,
   panelPendiente: ce.tituloCerca('panel', 0, 'pendiente').resumen, panelSin: ce.tituloCerca('panel', 0, 'denegada').resumen };
 const par = { id: 'dbus:1', nombre: 'Boulevard', grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98 };
 const tarjeta = (m, deLugar) => ce.htmlTarjetaCerca({ ...par, distancia_m: m }, 0, deLugar).replace(/<[^>]+>/g, ' ').replace(/Cargando…/, '').replace(/\s+/g, ' ').trim();
@@ -3463,10 +3463,10 @@ const tarjetas = { lugar240: tarjeta(240, true), lugar10: tarjeta(10, true), lug
 // 2) El recorrido de Cerca con un DOM de mentira: el lugar nunca pasa a ser `estado.yo`
 const mem = (inicial = {}) => { const m = { ...inicial }; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: (k) => { delete m[k]; } }; };
 let enfocados = [];
-const els = {};
+const els = {}, rects = {};
 const el = (s) => (els[s] ||= { hidden: false, textContent: '', innerHTML: '', classes: new Set(), listeners: {}, dataset: {},
   classList: { toggle(c, v) { v ? els[s].classes.add(c) : els[s].classes.delete(c); }, remove(c) { els[s].classes.delete(c); }, add(c) { els[s].classes.add(c); } },
-  addEventListener(e, f) { els[s].listeners[e] = f; }, focus() { enfocados.push(s); }, querySelectorAll: () => [], closest: () => null, contains: () => false });
+  addEventListener(e, f) { els[s].listeners[e] = f; }, getBoundingClientRect: () => rects[s] || { top: 0, bottom: 0, height: 0, width: 0 }, focus() { enfocados.push(s); }, querySelectorAll: () => [], closest: () => null, contains: () => false });
 globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'cerca' } }, activeElement: null };
 globalThis.window = { isSecureContext: true };
 Object.defineProperty(globalThis, 'navigator', { value: { geolocation: {} }, configurable: true });
@@ -3474,12 +3474,13 @@ globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
 const L = { latLng: (a, b) => ({ lat: a, lng: b }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
   marker: (ll, o) => { const m = { ll, o, removed: false, on() { return m; }, addTo(c) { c.layers?.push(m); return m; }, setLatLng() { return m; }, bindTooltip(x) { m.tip = x; return m; }, remove() { m.removed = true; } }; return m; } };
 const botas = [['a', 43.3003], ['b', 43.3006], ['c', 43.3009], ['d', 43.3012]].map(([id, lat]) => ({ id, nombre: 'Parada ' + id, grupo: 'dbus', tipo: 'bus', lat, lon: -1.98 }));
-const montar = (almacen, extra = {}) => {
+const MAPA = { getCenter: () => ({ lat: 43.3, lng: -1.98 }), fitBounds() {}, setView() {}, getZoom: () => 15 };
+const montar = (almacen, extra = {}, mapa = MAPA) => {
   globalThis.localStorage = almacen;
   const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers() { this.layers.length = 0; } }, cerca: null, cercaTimer: null, puntoCerca: null, ubicacion: 'pendiente', cercaTitulo: null,
     todas: botas, datos: null, ...extra };
   const log = { favoritas: 0, vistas: [] };
-  const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa: { getCenter: () => ({ lat: 43.3, lng: -1.98 }), fitBounds() {}, setView() {}, getZoom: () => 15 },
+  const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa,
     paradas: { salidasDe: async () => ({ lineas: [] }), abrirParadaDe() {} }, verGrupo: () => true, avisoBreve() {}, cargarFavoritas: () => { log.favoritas++; },
     pintarLista() {}, visible: () => true, etiquetaSalida: () => '', refrescoMs: 1, alSalidas() {}, abrirVista: (v) => log.vistas.push(v), hayFavoritos: () => true });
   return { estado, cerca, log };
@@ -3557,7 +3558,32 @@ const flujo = {};
   const { estado, cerca, log } = montar(mem());
   cerca.cargarCercanas(true);
   cerca.marcarYo(MADRID.lat, MADRID.lon, false);
-  flujo.madrid = { nota: nota(), cerca: estado.cerca, lista: el('#cerca-lista').innerHTML, marcas: estado.capaCerca.layers.length, panelOculto: el('#cerca-panel').hidden, favoritas: log.favoritas };
+  flujo.madrid = { titulo: estado.cercaTitulo.resumen, nota: nota(), cerca: estado.cerca, lista: el('#cerca-lista').innerHTML, marcas: estado.capaCerca.layers.length, panelOculto: el('#cerca-panel').hidden, favoritas: log.favoritas };
+}
+// Ubicación real fuera de Gipuzkoa con un lugar en pantalla: no es «útil», así que se ve «Cambiar de lugar», no «Usar mi ubicación», y la clave se conserva
+{
+  const { estado, cerca } = montar(mem());
+  cerca.cargarCercanas(true);
+  el('#cerca-centro').listeners.click();
+  const lista = estado.cerca;
+  cerca.marcarYo(MADRID.lat, MADRID.lon, false);
+  flujo.madridConLugar = { misma: estado.cerca === lista, clave: !!globalThis.localStorage.getItem(CLAVE), punto: !!estado.puntoCerca, cambiarOculto: el('#cerca-cambiar').hidden, usarYoOculto: el('#cerca-usar-yo').hidden, origen: estado.cerca.origen };
+}
+// La marca no queda bajo la hoja: el centro es el de la parte visible y, tras pintar, el mapa sube hasta que la marca queda sobre ella (sin cambiar el zoom)
+{
+  window.innerWidth = 390;
+  rects['.cabecera'] = { top: 0, bottom: 56, height: 56 }; rects['#hoja-buses'] = { top: 362, bottom: 800, height: 438 };
+  const prueba = (yMarca) => {
+    const pedidos = [], pans = [], zooms = [];
+    const mapa = { ...MAPA, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, width: 390, height: 800 }) }), containerPointToLatLng: ([x, y]) => { pedidos.push([x, y]); return { lat: 43.3, lng: -1.98 }; },
+      latLngToContainerPoint: () => ({ x: 195, y: yMarca }), panBy: (d, o) => pans.push([d, o]), setZoom: () => zooms.push(1), fitBounds: (b, o) => zooms.push(o.animate) };
+    const { cerca } = montar(mem(), {}, mapa);
+    cerca.cargarCercanas(true);
+    el('#cerca-centro').listeners.click();
+    return { pedidos, pans, animarFit: zooms };
+  };
+  flujo.sobreLaHoja = { tapada: prueba(395), libre: prueba(200) };
+  window.innerWidth = undefined;
 }
 // Lo guardado: se restaura al arrancar solo si es válido
 {
@@ -3583,7 +3609,7 @@ for (const l of ['eu', 'en']) {
   lenguas[l] = { fuera: t(ce.textoPanel({ ubicacion: 'ok', yo: MADRID }).clave), denegada: t(textos.denegada.clave), fallo: t(textos.fallo.clave), noDisp: t(textos.noDisponible.clave),
     centro: t('Usar el centro del mapa'), reintento: t('Volver a buscar mi ubicación'), cambiar: t('Cambiar de lugar'), usar: t('Usar mi ubicación'), nombre: t('Centro del mapa'),
     uno: ce.tituloCerca('lugar', 1, 'ok').resumen, varios: ce.tituloCerca('lugar', 4, 'ok').resumen, lugarElegido: t('Lugar elegido'), aqui: t('Estás aquí'), ubicacionElegida: t('Ubicación elegida'),
-    sin: t('Sin tu ubicación: elige un lugar') };
+    sin: t('Sin tu ubicación: elige un lugar'), tituloFuera: ce.tituloCerca('panel', 0, 'ok', MADRID).resumen };
 }
 console.log(JSON.stringify({ origenes, textos, validacion, titulos, tarjetas, flujo, lenguas }));
 """
@@ -3707,6 +3733,30 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         c = f['codigo1ConPosicion']
         self.assertEqual((c['yo'], c['marcaQuitada'], c['u'], c['cerca'], c['panelOculto']), (None, True, 'denegada', None, False))
         self.assertIn('No tenemos permiso', c['nota'])
+
+    def test_fuera_de_gipuzkoa_tiene_su_propio_titulo_porque_si_hay_ubicacion(self):
+        self.assertEqual(self.s['titulos']['fuera'], 'Fuera de Gipuzkoa: elige un lugar')
+        self.assertEqual(self.s['flujo']['madrid']['titulo'], 'Fuera de Gipuzkoa: elige un lugar')
+        self.assertNotIn('Sin tu ubicación', self.s['flujo']['madrid']['titulo'])
+        self.assertEqual(self.s['lenguas']['eu']['tituloFuera'], 'Gipuzkoatik kanpo: aukeratu leku bat')
+        self.assertEqual(self.s['lenguas']['en']['tituloFuera'], 'Outside Gipuzkoa: choose a place')
+
+    def test_con_ubicacion_real_fuera_de_gipuzkoa_y_un_lugar_se_ve_cambiar_de_lugar_y_se_conserva_la_clave(self):
+        m = self.s['flujo']['madridConLugar']
+        self.assertEqual(m, {'misma': True, 'clave': True, 'punto': True, 'cambiarOculto': False, 'usarYoOculto': True, 'origen': 'lugar'},
+                         'la condición es «ubicación útil» (dentro de Gipuzkoa), no que exista estado.yo')
+
+    def test_la_marca_del_lugar_queda_sobre_la_hoja_sin_cambiar_el_zoom(self):
+        s = self.s['flujo']['sobreLaHoja']
+        self.assertEqual(s['tapada']['pedidos'], [[195, 209]], 'el centro es el de la parte visible: entre la cabecera (56) y la hoja (362)')
+        self.assertEqual(s['tapada']['pans'], [[[0, 73], {'animate': False}]], 'la marca a y=395 sube hasta 40 px sobre la hoja (322)')
+        self.assertEqual(s['libre']['pans'], [], 'si ya está sobre la hoja, el mapa no se mueve')
+        self.assertIn(False, s['tapada']['animarFit'], 'sin animar el encuadre, para que el desplazamiento mida lo que ve')
+
+    def test_los_botones_no_van_dentro_de_la_nota_de_estado(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertRegex(html, r'<p class="nota" id="cerca-nota" role="status" tabindex="-1"></p>', 'la nota es solo el estado: sin botones dentro')
+        self.assertNotRegex((FRONTAL / 'cerca.js').read_text(encoding='utf-8'), r"#cerca-nota'\)\.innerHTML", 'cerca.js solo escribe texto en la nota')
 
     def test_ubicacion_real_en_madrid_es_un_panel_sin_paradas(self):
         m = self.s['flujo']['madrid']

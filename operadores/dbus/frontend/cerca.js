@@ -57,8 +57,12 @@ export function textoPanel({ ubicacion, yo }) {
   return { clave: textos || 'Buscando tu ubicación…', reintento: ubicacion === 'fallo' };
 }
 // Título y subtítulo de la hoja: «n paradas cerca del lugar elegido» nunca dice «de ti»
-export function tituloCerca(tipo, n, ubicacion) {
-  if (tipo === 'panel') return { resumen: t(ubicacion === 'pendiente' ? 'Paradas cerca de ti' : 'Sin tu ubicación: elige un lugar'), sub: '' };
+// Con ubicación real fuera de Gipuzkoa sí hay ubicación: el título no dice «Sin tu ubicación»
+export function tituloCerca(tipo, n, ubicacion, yo = null) {
+  if (tipo === 'panel') {
+    if (yo && !ubicacionUtil(yo)) return { resumen: t('Fuera de Gipuzkoa: elige un lugar'), sub: '' };
+    return { resumen: t(ubicacion === 'pendiente' ? 'Paradas cerca de ti' : 'Sin tu ubicación: elige un lugar'), sub: '' };
+  }
   const [uno, varios] = tipo === 'lugar' ? ['1 parada cerca del lugar elegido', '{n} paradas cerca del lugar elegido'] : ['1 parada cerca de ti', '{n} paradas cerca de ti'];
   return { resumen: t(n === 1 ? uno : varios, { n }), sub: t('Toca para ver lo que falta en cada una') };
 }
@@ -141,7 +145,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     pintarVerFavoritos();
     pintarAcciones();
     $('#cerca-reintentar').hidden = !x.reintento;
-    estado.cercaTitulo = tituloCerca('panel', 0, estado.ubicacion);
+    estado.cercaTitulo = tituloCerca('panel', 0, estado.ubicacion, estado.yo);
     repintarHoja();
   }
   // Un cambio de la ubicación mientras se ve el panel (o Cerca sin lista): se repinta sin mover el foco
@@ -256,7 +260,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   // lo que sigues desde una fila. Si la ubicación se fijó con el botón ⌖, ya hay otro temporizador que repinta todo
   setInterval(() => { if (document.body.dataset.vista === 'cerca' && estado.cerca?.paradas && !estado.cercaTimer) pintarSalidasCerca(estado.cerca.paradas); }, refrescoMs);
 
-  function cargarCercanas(encuadrar) {
+  function cargarCercanas(encuadrar, opciones = {}) {
     const o = origen();
     if (o.tipo === 'panel') return pintarPanel();
     if (encuadrar !== false) cargarFavoritas();
@@ -273,7 +277,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     notaCerca(lista, dentro, o);
     pintarListaCerca(lista, deLugar);
     const lim = pintarMarcasCerca(lista, desde, deLugar);
-    if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17 });
+    if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17, ...opciones });
     repintarHoja();
     pintarSalidasCerca(lista);
   }
@@ -283,11 +287,29 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     const v = lugarValido(l);
     if (!v) return;
     guardarLugar(v);
-    cargarCercanas(true);
+    cargarCercanas(true, { animate: false });
+    subirSobreLaHoja(v);
     enfocarNota();
   }
+  // En el móvil la hoja tapa la parte baja del mapa: el centro del mapa es el de la parte VISIBLE (entre la cabecera y la hoja), y tras pintar
+  // la lista (que hace crecer la hoja) el mapa se desplaza, sin cambiar el zoom, hasta que la marca quede por encima de ella. Solo por acción de la persona.
+  const MARGEN_MARCA = 40;
+  const zonaVisible = () => {
+    if (window.innerWidth >= 900 || !mapa.getContainer) return null;
+    const m = mapa.getContainer().getBoundingClientRect(), cab = document.querySelector('.cabecera')?.getBoundingClientRect(), h = $('#hoja-buses').getBoundingClientRect();
+    if (!h.height) return null;
+    return { m, arriba: Math.max(0, (cab?.bottom ?? m.top) - m.top), abajo: h.top - m.top };
+  };
+  function subirSobreLaHoja(l) {
+    const z = zonaVisible();
+    if (!z) return;
+    const p = mapa.latLngToContainerPoint([l.lat, l.lon]), alto = z.abajo - z.arriba;
+    const objetivo = alto > 120 ? z.abajo - MARGEN_MARCA : z.arriba + alto / 2;
+    if (p.y > objetivo) mapa.panBy([0, p.y - objetivo], { animate: false });
+  }
   $('#cerca-centro').addEventListener('click', () => {
-    const c = mapa.getCenter();
+    const z = zonaVisible();
+    const c = z ? mapa.containerPointToLatLng([z.m.width / 2, (z.arriba + z.abajo) / 2]) : mapa.getCenter();
     elegirLugar({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), nombre: 'Centro del mapa', origen: 'centro' });
   });
   $('#cerca-reintentar').addEventListener('click', () => { pedirUbicacion(false); enfocarNota(); });
