@@ -3272,6 +3272,17 @@ class TestFavoritosRevision(unittest.TestCase):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('font-size: max(min(.74rem, 3.3vw), .62rem);', css, 'no más anchas que su quinto de pantalla, pero con un suelo que crece con la letra del sistema')
 
+    def test_los_iconos_de_tamano_fijo_no_encogen_dentro_de_un_contenedor_flex(self):
+        # a 900 px la barra pasa a fila y «Favoritos» (con min-width: 0) encogía su icono a 0 px: sin flex: none un svg flex cede ancho al texto
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        for selector in ('.pestana-app svg', '.boton-circulo svg', '.control svg', '.estrella svg', '.icono-parada svg', '.vl-estrella svg',
+                         '.bici-chip .seg svg', '.bici-punto svg', '.bici-mini .seg svg', '#btn-ubicacion svg', '.fav-vacio-estrella'):
+            regla = re.search(r'(?m)^' + re.escape(selector) + r' \{([^}]*)\}', css)
+            self.assertIsNotNone(regla, selector)
+            self.assertRegex(regla.group(1), r'flex:\s*none', f'«{selector}» no debe encogerse en un contenedor flex')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_iconos_pestanas(pag, a.lengua, a.capturas)', humo, 'el humo mide el icono de cada pestaña a 360, 390, 900 y 1280 px')
+
 
 
 # F2 (#159, nota de #163): las tandas de /api/plan/favoritas van cada una por su lado; si una falla, sus líneas conservan lo último y las demás se actualizan
