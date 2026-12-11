@@ -11,8 +11,9 @@ Dockerfile, dependencias, `.github/`, los tests de compose, vigilancia y límite
 operación. Compruébalo con `python .claude/equipo/zonas.py dueno <ruta>`.
 
 ## Despliegue (decisión del director, 11/12/2026)
-Despliega el **director** cuando decide, con el guion `plataforma/despliegue/nocturno/mugituz_despliegue.py`
-(instalado como `/usr/local/sbin/mugituz-despliegue`): lo último de main con «Calidad obligatoria» en verde y copia
+Despliega el **director** cuando decide, lanzando `mugituz-despliegue.service` con
+`sudo systemctl start --no-block` (desacoplado de su sesión), que ejecuta el guion
+`plataforma/despliegue/nocturno/mugituz_despliegue.py` (instalado como `/usr/local/sbin/mugituz-despliegue`): lo último de main con «Calidad obligatoria» en verde y copia
 verificada, y vuelta atrás automática si algo no queda sano. El temporizador de las 04:00 (usuario `despliegue`) está
 instalado pero desactivado. Admite un intento por día natural y no repite una revisión revertida. Tú no despliegas.
 Tu trabajo:

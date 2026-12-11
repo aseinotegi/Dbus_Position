@@ -70,8 +70,10 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
 4. **Maestro**: con APROBADO y la CI en verde, añade a la rama su commit de CHANGELOG, versión y diario; si el
    cambio cierra o abre un Qxx, el revisor añade el suyo en `docs/calidad/README.md`. Espera la CI y fusiona
    (`gh pr merge N --merge --delete-branch`).
-5. **Despliegue: lo hace el director cuando decide** (decisión del director, 11/12/2026). Con el guion
-   `mugituz-despliegue` como `as` (`/usr/local/sbin/mugituz-despliegue nocturno`): despliega lo último de main si la
+5. **Despliegue: lo hace el director cuando decide** (decisión del director, 11/12/2026). Lanza el mismo servicio
+   que usaría el temporizador, desacoplado de su sesión (un corte de SSH o un Ctrl-C no lo deja a medias):
+   `ssh as@10.8.0.1 sudo systemctl start --no-block mugituz-despliegue.service`, y lo sigue con
+   `journalctl -u mugituz-despliegue -f` o `estado`. El guion `mugituz-despliegue`: despliega lo último de main si la
    CI está en verde, con copia verificada, y si algún servicio no queda sano vuelve solo a lo de antes y avisa. Si
    cambia la configuración de Docker, antes `aprobar`. Admite **un intento por día natural** (aunque se haya
    revertido) y no vuelve a desplegar una revisión revertida hasta que llegue un arreglo: si no hace nada, lo dice en
