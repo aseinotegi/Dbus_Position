@@ -24,11 +24,14 @@ descríbelo y bloquea.
    garantías que no se han comprobado.
 6. **Lo que la persona usuaria verá**: en PR de frontend, pase visual obligatorio con Chromium (Playwright de un venv
    propio; `playwright-cli` no está en la Raspberry). Saca capturas de **cada pantalla que el PR toca o desplaza**
-   (barra de pestañas y cabecera incluidas) a **360 px, 390 px y 1280 px de ancho** (el escritorio también es la app),
-   con y sin ubicación y en euskera, y **ábrelas y míralas tú** (Read de cada imagen): cada icono se ve entero, ningún
-   texto cortado ni solapado, nada fuera de pantalla. Las capturas del autor no sustituyen a las tuyas. Si no las has
+   (barra de pestañas y cabecera incluidas) a **360, 390, 900 y 1280 px de ancho** (900 es donde empieza el diseño de
+   escritorio y hay menos sitio; el escritorio, sin contexto de móvil, también es la app), con y sin ubicación, la
+   cabecera y la barra en es, eu y en y las pantallas completas en euskera, y **ábrelas y míralas tú** (Read de cada
+   imagen): cada icono se ve entero, ningún texto cortado ni solapado, ningún control tapado por otro, nada fuera de
+   pantalla. Las capturas del autor no sustituyen a las tuyas. Si no las has
    mirado, no hay APROBADO. En PR de modelos, que exista el veredicto FAVORABLE del evaluador.
-   Motivo (11/12/2026): la v0.72.0 salió con la pestaña Favoritos sin icono en pantalla ancha; nadie miró ese ancho.
+   Motivo (11/12/2026): la v0.72.0 salió con la pestaña Favoritos sin icono en pantalla ancha y la v0.73.0 con el
+   botón de idioma tapado entre 900 y 1019 px (Q29); nadie miró esos anchos.
 7. Correcciones: busca el fallo real (casos límite, errores silenciosos, concurrencia), no el estilo.
 
 ## Respuesta
