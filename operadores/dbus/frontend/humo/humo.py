@@ -447,7 +447,7 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
         fallos.append(f"Seguir: al cerrar el foco no vuelve a la fila de la que venías (en {ev('document.activeElement.tagName')}; filas {detalle})")
     maximo = ev("document.querySelector('#hoja-cuerpo').scrollHeight - document.querySelector('#hoja-cuerpo').clientHeight")
     scroll, restos = ev("document.querySelector('#hoja-cuerpo').scrollTop"), ev("document.querySelectorAll('.destino-bus').length")
-    if scroll != min(30, maximo) or restos != previos:
+    if abs(scroll - min(30, maximo)) > 1 or restos != previos:      # con el texto grande (zoom 1,2) el scroll es fraccionario: 29,999998 es 30
         fallos.append(f'Seguir: al cerrar no se conserva el scroll de la lista o queda el vehículo en el mapa (scroll {scroll} de {maximo}, vehículos {restos})')
     # 2) sin posición: recorrido discontinuo, «según horario», nunca un bus
     pag.click(fila('E7'))
