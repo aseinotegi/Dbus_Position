@@ -10,7 +10,7 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 se encogía a 0 px porque «Favoritos» es la etiqueta más larga de la barra en fila. Ni el autor, ni el estratega (que
 revisó capturas solo de móvil), ni el revisor ni el humo miraron ese ancho. Arreglo en curso (frontend, con una
 comprobación general en el humo: todo icono de la barra ≥ 18 px y ninguna etiqueta cortada a 360, 390, 900 y 1280
-px). **Cambio de proceso**: el revisor hace en cada PR de frontend su propio pase visual a 360, 390 y 1280 px de
+px). **Cambio de proceso**: el revisor hace en cada PR de frontend su propio pase visual a 360, 390, 900 y 1280 px de
 cada pantalla tocada, abre y mira cada captura, y sin eso no aprueba (`.claude/agents/revisor.md`). El director pide
 sustituir al revisor si vuelve a pasar.
 
