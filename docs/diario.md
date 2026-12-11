@@ -4,6 +4,21 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.74.1 · Barra de escritorio sin tapar la cabecera (#184, Q30)
+- **Qué**: PR #186 (frontend). `barra.js` mide marca e idioma y pone los huecos; si la barra no cabe, clase `compacta`
+  (solo la activa con etiqueta, las demás con `title` traducido y etiqueta recortada, aún legible para lectores de
+  pantalla). Humo `comprobar_cabecera_ancha` a 900, 960, 1024, 1100 y 1280 px con letra al 100, 130 y 150 %.
+  Pruebas 692 → 696; «falla antes» 48763177418.
+- **Revisión**: el primer intento (huecos fijos de 230/300 px y corte en 1100 px) se bloqueó: con la letra del
+  navegador al 150 % «Info» volvía a tapar el idioma, la excepción del humo eximía cualquier recorte y escondía
+  etiquetas que cabían. La segunda pasó la sonda del revisor (3 lenguas × 9 anchos × 7 variantes de letra y zoom, sin
+  fallos; sin parpadeo del ResizeObserver; 360 y 390 px idénticos a main). Q30 cerrado.
+- **Sin verificar**: Safari, Firefox y una tableta real; la letra grande se emuló con `html { font-size }`.
+- **Lotes**: el director pide trabajar por ciclos con corte (terminar lote, desplegar, validar, seguir). Lote actual:
+  0.73.1, 0.74.0, 0.74.1 y F5 (#180). Issues nuevos para el siguiente: #187 (marcador visto a través de la cabecera),
+  #189 (línea a la vista con su operador desactivado), #190 (icono descentrado en la parada de dos operadores, visto
+  por el director).
+
 ## 11/12/2026 (viernes) · v0.74.0 · Cerca desde un lugar elegido (#176, A9-1)
 - **Qué**: PR #183 (frontend) con el plan del estratega. Sin ubicación útil (denegada, fallo, no disponible o fuera de
   Gipuzkoa), Cerca muestra el motivo y permite usar el centro de la parte visible del mapa. El lugar va en
