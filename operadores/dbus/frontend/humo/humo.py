@@ -1575,6 +1575,57 @@ TOAST_TODO = {'es': 'El mapa vuelve a enseñarlo todo', 'eu': 'Mapak dena erakus
 OCULTAS_VIEJO = json.dumps({'t': 1, 'claves': ['dbus|29']})
 
 
+# Cada línea de F5 con su recorrido, su parada y su vehículo: si no, los tres «En el mapa» dibujarían lo mismo uno encima de otro
+F5_LINEAS = {'29': (0.0, -0.004, 0.0, 0.0), '9': (-0.004, 0.0, 0.0, 0.0), '33': (0.0, 0.004, 0.0, 0.0)}   # (dlat de salida, dlon de salida, ...)
+F5_OTRA = {'linea': '5', 'viaje_id': 'L5', 'lat': ORIGEN[0] + 0.003, 'lon': ORIGEN[1] + 0.003}              # una línea que no se elige nunca
+
+
+def f5_rutas(pag):
+    """Registra respuestas propias para favoritas, tramo y datos; devuelve el manejador para quitarlo."""
+    def paradas(n):
+        i = list(F5_LINEAS).index(n)
+        return (ORIGEN[0] + 0.0012 * i - 0.0012, ORIGEN[1] + 0.0012 * (i - 1))
+
+    def favoritas(route):
+        pedidas = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query).get('l', [])
+        out = []
+        for x in pedidas:
+            op, n = x.split(':')
+            if n not in F5_LINEAS:
+                out.append({**SALIDAS['/api/plan/favoritas']['favoritas'][0], 'operador': op, 'linea': n})
+                continue
+            lat, lon = paradas(n)
+            out.append({'operador': op, 'linea': n, 'grupo': 'dbus', 'color': None, 'modo': 'bus', 'sin_servicio': False, 'sentidos': [
+                {'destino': 'Amara', 'parada': {'id': f'dbus:f5{n}', 'nombre': 'Boulevard', 'lat': lat, 'lon': lon, 'distancia_m': 20},
+                 'proximas': [{'minutos': 3, 'tiempo_real': True, 'viaje': f'L{n}'}]}]})
+        route.fulfill(status=200, content_type='application/json', body=json.dumps({'favoritas': out}))
+
+    def tramo(route):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)
+        v, par = q.get('viaje', [''])[0], q.get('parada', [''])[0]
+        if not v.startswith('L') or v[1:] not in F5_LINEAS:
+            route.fallback()
+            return
+        n = v[1:]
+        lat, lon = paradas(n)
+        dlat, dlon = F5_LINEAS[n][:2]
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(
+            {'puntos': [[lat + dlat, lon + dlon], [lat + dlat / 2, lon + dlon / 2], [lat, lon]], 'aproximado': False}))
+
+    def datos(route):
+        base = SALIDAS['/api/datos']
+        coche = base['vehiculos'][0]
+        buses = [{**coche, 'id': f'f5-{n}', 'viaje_id': f'L{n}', 'linea': n, 'lat': paradas(n)[0] + F5_LINEAS[n][0] / 2, 'lon': paradas(n)[1] + F5_LINEAS[n][1] / 2,
+                  'rumbo': 90, 'destino': 'Amara'} for n in F5_LINEAS]
+        buses.append({**coche, 'id': 'f5-5', 'destino': 'Otra', **F5_OTRA})
+        route.fulfill(status=200, content_type='application/json', body=json.dumps({**base, 'lineas': list(F5_LINEAS) + ['5'], 'vehiculos': buses}))
+
+    pag.route(re.compile(r'/api/plan/favoritas'), favoritas)
+    pag.route(re.compile(r'/api/plan/tramo'), tramo)
+    pag.route(re.compile(r'/api/datos(\?|$)'), datos)
+    return [(re.compile(r'/api/plan/favoritas'), favoritas), (re.compile(r'/api/plan/tramo'), tramo), (re.compile(r'/api/datos(\?|$)'), datos)]
+
+
 def comprobar_en_el_mapa(pag, con_ubicacion, lengua, ancho, capturas=None):
     """F5 (#180), criterios 1 a 8 del humo: con 29, 9 y 33 guardadas y sin elección, el chip está oculto, no hay cajitas y se ven los vehículos de líneas
     no favoritas; en Favoritos los tres «En el mapa» están sin pulsar; pulsar uno lo pone en el mapa (chip con una placa y ✕, y con ubicación, solo sus
@@ -1588,6 +1639,8 @@ def comprobar_en_el_mapa(pag, con_ubicacion, lengua, ancho, capturas=None):
     grande = ev("document.documentElement.classList.contains('grande')")
     medida = f'{ancho}-letra-grande' if grande else str(ancho)
     originales = ev("[localStorage.getItem('plataforma.paradas'), localStorage.getItem('plataforma.favoritas'), localStorage.getItem('plataforma.ocultas'), localStorage.getItem('plataforma.vistas')]")
+    rutas = f5_rutas(pag)
+    buses = lambda: ev("document.querySelectorAll('.bus-animado').length")
 
     def tp(selector):
         # Los refrescos repintan Favoritos: si el botón se desmonta mientras se espera, se vuelve a intentar
@@ -1599,8 +1652,8 @@ def comprobar_en_el_mapa(pag, con_ubicacion, lengua, ancho, capturas=None):
                     raise
                 pag.wait_for_timeout(300)
 
-    def recargar(en_mapa=None, t=None):
-        ev("(() => { localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.favoritas', " + json.dumps(lineas) + "); "
+    def recargar(en_mapa=None, t=None, favs=None):
+        ev("(() => { localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.favoritas', " + json.dumps(favs or lineas) + "); "
            "localStorage.setItem('plataforma.ocultas', " + json.dumps(OCULTAS_VIEJO) + "); localStorage.removeItem('plataforma.vistas'); "
            + ("localStorage.removeItem('plataforma.enMapa');" if en_mapa is None else
               "localStorage.setItem('plataforma.enMapa', JSON.stringify({ t: " + (t or 'Date.now()') + ", claves: " + json.dumps(en_mapa) + " }));") + " })()")
@@ -1656,6 +1709,8 @@ def comprobar_en_el_mapa(pag, con_ubicacion, lengua, ancho, capturas=None):
             fallos.append(f'{prefijo}: las cajitas deben ser solo de la 29 ({titulos})')
     elif cajitas():
         fallos.append(f'{prefijo}: sin ubicación no hay cajitas ({cajitas()})')
+    if buses() != 1:
+        fallos.append(f'{prefijo}: con la 29 elegida solo debe verse su vehículo, no el de la 9, la 33 ni la 5 ({buses()})')
     if capturas:
         pag.screenshot(path=f'{capturas}/frontend-f5-{lengua}-{medida}-{"ub" if con_ubicacion else "sin-ub"}-mapa-1-linea.png')
     # 4) Con la 29 y la 9, la ✕ lo quita todo
@@ -1665,11 +1720,21 @@ def comprobar_en_el_mapa(pag, con_ubicacion, lengua, ancho, capturas=None):
     pag.wait_for_timeout(400)
     if chip()['placas'] != ['29', '9']:
         fallos.append(f'{prefijo}: con la 29 y la 9 elegidas el chip debe enseñar las dos placas ({chip()})')
+    if buses() != 2:
+        fallos.append(f'{prefijo}: con la 29 y la 9 elegidas deben verse dos vehículos ({buses()})')
+    if con_ubicacion:
+        try:
+            pag.wait_for_function("document.querySelectorAll('.destino-bus').length === 2", timeout=6000)
+        except PlaywrightTimeout:
+            llegadas = ev('document.querySelectorAll(".destino-bus").length')
+            fallos.append(f'{prefijo}: con la 29 y la 9 elegidas deben verse los dos recorridos, una llegada por línea ({llegadas})')
     if capturas:
         pag.screenshot(path=f'{capturas}/frontend-f5-{lengua}-{medida}-{"ub" if con_ubicacion else "sin-ub"}-mapa-2-lineas.png')
     tp('#chip-lineas .chip-quitar')
     pag.wait_for_timeout(500)
     d = ev("({ foco: document.activeElement && document.activeElement.classList.contains('leaflet-container'), toast: document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent, favoritas: JSON.parse(localStorage.getItem('plataforma.favoritas')).length })")
+    if buses() != 4:
+        fallos.append(f'{prefijo}: tras la ✕ deben verse los cuatro vehículos, de líneas elegidas y no elegidas ({buses()})')
     if not chip()['oculto'] or cajitas() or not d['foco'] or TOAST_TODO[lengua] not in d['toast'] or d['favoritas'] != 3:
         fallos.append(f'{prefijo}: la ✕ debe ocultar el chip, quitar las cajitas, llevar el foco al mapa y avisar, con las 3 favoritas guardadas ({chip()}, {d})')
     if capturas:
@@ -1723,6 +1788,26 @@ def comprobar_en_el_mapa(pag, con_ubicacion, lengua, ancho, capturas=None):
             fallos.append(f'{prefijo}: la ✕ de la línea vista debe devolverlo todo ({chip()})')
     except PlaywrightTimeout:
         fallos.append(f'{prefijo}: no se pudo abrir «Ver en el mapa» de una línea no guardada')
+    # 9) Muchas líneas, a este tamaño: el chip no se sale de la pantalla ni tapa la barra, y la ✕ tiene nombre propio
+    seis = json.dumps([{'clave': f'dbus|{n}', 'operador': 'dbus', 'linea': str(n), 'grupo': 'dbus', 'color': None, 'destinos': ['Amara']} for n in (29, 9, 33, 11, 12, 13)])
+    recargar(['dbus|29', 'dbus|9', 'dbus|33', 'dbus|11', 'dbus|12', 'dbus|13'], favs=seis)
+    pag.wait_for_selector('#chip-lineas .chip-quitar', timeout=5000)
+    pag.wait_for_timeout(500)
+    g = ev("""(() => { const c = document.querySelector('#chip-lineas').getBoundingClientRect(), q = document.querySelector('#chip-lineas .chip-quitar'), r = q.getBoundingClientRect();
+      const barra = document.querySelector('.pestana-app').getBoundingClientRect();
+      return { izq: c.left, der: c.right, abajo: c.bottom, ancho: window.innerWidth, barra: barra.top, ancha: barra.width > 0, qder: r.right, qtam: [r.width, r.height], aria: q.getAttribute('aria-label'),
+        mas: !!document.querySelector('#chip-lineas .chip-mas'), placas: document.querySelectorAll('#chip-lineas .placa-linea').length }; })()""")
+    nombre = {'es': 'Quitar del mapa', 'eu': 'Kendu mapatik', 'en': 'Remove from the map'}[lengua]
+    if not g['aria'].startswith(nombre):
+        fallos.append(f'{prefijo}: la ✕ debe tener su nombre accesible propio en {lengua} ({g["aria"]})')
+    if g['der'] > g['ancho'] or g['qder'] > g['ancho'] or g['izq'] < 0 or (g['ancha'] and g['barra'] > 0 and g['abajo'] > g['barra'] and ancho < 900):
+        fallos.append(f'{prefijo}: con 6 líneas el chip no puede salirse de la pantalla ni tapar la barra ({g})')
+    if g['placas'] != 4 or not g['mas']:
+        fallos.append(f'{prefijo}: con 6 líneas el chip enseña 4 placas y «+2» ({g})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/frontend-f5-{lengua}-{medida}-{"ub" if con_ubicacion else "sin-ub"}-mapa-6-lineas.png')
+    for r in rutas:
+        pag.unroute(r[0], r[1])
     # Se deja todo como estaba para las pruebas que siguen
     ev("(([p, l, o, v]) => { const poner = (k, x) => (x === null ? localStorage.removeItem(k) : localStorage.setItem(k, x)); poner('plataforma.paradas', p); poner('plataforma.favoritas', l);"
        " poner('plataforma.ocultas', o); poner('plataforma.vistas', v); localStorage.removeItem('plataforma.enMapa'); })", originales)

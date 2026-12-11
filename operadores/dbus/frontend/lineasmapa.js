@@ -11,7 +11,7 @@ const TRAMO_MAX_MIN = 20;          // más lejos, basta con el tiempo: el recorr
 export const EN_MAPA_CLAVE = 'plataforma.enMapa';
 export const EN_MAPA_CADUCA_MS = 3 * 3600 * 1000;
 const enMapaVigente = (crudo, ahora) => !!crudo && typeof crudo === 'object' && typeof crudo.t === 'number' && Number.isFinite(crudo.t)
-  && ahora - crudo.t < EN_MAPA_CADUCA_MS && Array.isArray(crudo.claves) && crudo.claves.every((c) => typeof c === 'string');
+  && ahora - crudo.t >= 0 && ahora - crudo.t < EN_MAPA_CADUCA_MS && Array.isArray(crudo.claves) && crudo.claves.every((c) => typeof c === 'string');
 // Lo guardado puede estar roto o caducado: entonces, nada elegido (el mapa lo enseña todo)
 export const enMapaValido = (crudo, ahora) => (enMapaVigente(crudo, ahora) ? [...crudo.claves] : []);
 const DETALLE_VIGENCIA_MS = 3600 * 1000;
@@ -238,11 +238,14 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
 
   // Desde Favoritos: poner una favorita en el mapa (varias a la vez). Vacía la línea de Líneas. Con `solo`, si la línea no estaba,
   // sustituye a las demás; si ya estaba, las deja como están
+  // Devuelve si cambió algo; si no, no repinta (cada toque de un sentido ya en el mapa llamaba a todo, y pedía de nuevo al servidor)
   function ponerEnMapa(l, { solo = false } = {}) {
+    if (!estado.vistas.length && estado.enMapa.has(claveFav(l))) return false;
     estado.vistas = [];
     if (solo && !estado.enMapa.has(claveFav(l))) estado.enMapa.clear();
     estado.enMapa.add(claveFav(l));
     cambiaronLineasMapa();
+    return true;
   }
   function quitarDelMapa(l) {
     estado.enMapa.delete(claveFav(l));

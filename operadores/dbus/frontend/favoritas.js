@@ -92,6 +92,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     if (!nuevas.some((f) => f.clave === claveFav(l))) estado.enMapa.delete(claveFav(l));
     else if (alMapa) { estado.vistas = []; estado.enMapa.add(claveFav(l)); }
     cambiaronLineasMapa();
+    pintarChip();                      // el chip del mapa, ya
     repintarFavoritos?.({ solo: 'lineas', pedir: false });
     if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
   }
@@ -157,8 +158,18 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const antes = [...estado.viajesCerca].join();
     estado.viajesCerca = new Set(favEnMapa().filter(conUb).flatMap((f) => f.sentidos.map((s) => s.proximas[0]?.viaje).filter(Boolean)));
     if ([...estado.viajesCerca].join() !== antes) { pintar(); pintarTrenes(); }
+    pintarChip();
+    $('#favoritas-mapa').hidden = true;
+    if (document.body.dataset.vista === 'favoritos') pintarTusLineas();
+    else if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
+    pintarMias();
+  }
+
+  // El chip del mapa con las líneas que se ven. Aparte, para repintarlo en el acto cuando cambia lo que se ve (sin esperar al servidor)
+  function pintarChip() {
     const vistas = lineasMostradas();
     const chip = $('#chip-lineas');
+    if (!chip) return;
     chip.hidden = !vistas.length;
     const foco = lineaFoco();
     const placas = vistas.slice(0, 4).map((l) => `<span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>`).join('')
@@ -180,10 +191,6 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
         mostrarToast(t('El mapa vuelve a enseñarlo todo'));
       });
     }
-    $('#favoritas-mapa').hidden = true;
-    if (document.body.dataset.vista === 'favoritos') pintarTusLineas();
-    else if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
-    pintarMias();
   }
 
   // Cada línea con sus dos sentidos, lo que falta y si se ve en el mapa (Favoritos, y «Viendo en el mapa» en Líneas)
@@ -253,7 +260,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     caja.querySelectorAll('.tl-completo').forEach((b) => b.addEventListener('click', () => {
       const c = b.dataset.clave, l = linea(c);
       if (estado.modos[c] === 'completo') { delete estado.modos[c]; cambiaronLineasMapa(); }
-      else { estado.modos[c] = 'completo'; if (l) ponerEnMapa(l); else cambiaronLineasMapa(); }
+      else { estado.modos[c] = 'completo'; if (!(l && ponerEnMapa(l))) cambiaronLineasMapa(); }
       pintarFavoritas();
     }));
     caja.querySelectorAll('.tl-quitar').forEach((b) => b.addEventListener('click', () => {
@@ -266,7 +273,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       const f = estado.fav.find((x) => claveFav(x) === b.dataset.clave), s = f?.sentidos[b.dataset.k];
       if (!s) return;
       const l = linea(b.dataset.clave);
-      if (l) ponerEnMapa(l, { solo: true });
+      if (l) { ponerEnMapa(l, { solo: true }); pintarChip(); }   // el chip cambia ya, sin esperar al servidor
       abrirVista('mapa');
       mapa.flyTo([s.parada.lat, s.parada.lon], Math.max(mapa.getZoom(), 16), { duration: 0.6 });
       abrirParadaDe(paradaDe(f, s));

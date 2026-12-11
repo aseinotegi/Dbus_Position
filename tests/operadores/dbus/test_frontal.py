@@ -3871,7 +3871,7 @@ const validos = {
   ausente: lm.enMapaValido(null, AHORA), indefinido: lm.enMapaValido(undefined, AHORA), cadena: lm.enMapaValido('dbus|29', AHORA), lista: lm.enMapaValido(['dbus|29'], AHORA),
   sinT: lm.enMapaValido({ claves: ['dbus|29'] }, AHORA), tCadena: lm.enMapaValido({ t: 'ahora', claves: ['dbus|29'] }, AHORA), tNaN: lm.enMapaValido({ t: NaN, claves: ['dbus|29'] }, AHORA),
   clavesCadena: lm.enMapaValido({ t: AHORA, claves: 'dbus|29' }, AHORA), clavesMezcla: lm.enMapaValido({ t: AHORA, claves: ['dbus|29', 7] }, AHORA),
-  tresHoras: lm.enMapaValido({ t: AHORA - 3 * H, claves: ['dbus|29'] }, AHORA), casiTresHoras: lm.enMapaValido({ t: AHORA - 3 * H + 1000, claves: ['dbus|29'] }, AHORA),
+  tresHoras: lm.enMapaValido({ t: AHORA - 3 * H, claves: ['dbus|29'] }, AHORA), casiTresHoras: lm.enMapaValido({ t: AHORA - 3 * H + 1000, claves: ['dbus|29'] }, AHORA), futuro: lm.enMapaValido({ t: AHORA + H, claves: ['dbus|29'] }, AHORA),
   vigente: lm.enMapaValido({ t: AHORA - H, claves: ['dbus|29', 'dbus|9'] }, AHORA), caduca: lm.EN_MAPA_CADUCA_MS,
 };
 
@@ -3962,7 +3962,7 @@ const modelo = {};
 }
 
 // 3) Favoritas: la ★ no pone en el mapa, quitar la saca, deshacer la devuelve solo si estaba; las tarjetas; el chip; los botones
-const botones = {};
+const botones = { '.chip-cuerpo': { onclick: null }, '.chip-quitar': { addEventListener() {} } };
 const nodo = (id) => ({ id, hidden: true, innerHTML: '', textContent: '', hijos: [], classList: { toggle() {} }, append(b) { this.hijos.push(b); }, addEventListener(e, f) { this.alPulsar = f; },
   contains: () => false, querySelector(s) { return botones[s] || null; }, querySelectorAll(s) { return botones[s + '[]'] || []; } });
 const nodos = {};
@@ -4026,7 +4026,6 @@ const fvs = {};
   quitar.alPulsar();
   fvs.chip = { oculto, visibleCon5, placas: (html.match(/class="placa-linea"/g) || []).length, mas: /chip-mas">\+1</.test(html), ir: html.includes('chip-ir') || html.includes('Tus líneas ›'),
     aria: html.match(/class="chip-quitar" aria-label="([^"]*)"/)?.[1], enMapaTras: [...x.estado.enMapa], oculto2: chip.hidden, foco: x.cuenta.foco || 0, toast: nodos['#toast'].hijos.map((h) => h.textContent), favoritasGuardadas: x.vl.favoritas.length };
-  delete botones['.chip-cuerpo']; delete botones['.chip-quitar'];
 }
 {
   // Botones de la tarjeta: «En el mapa» pone y quita; ⤢ pone y al desactivar la deja; un sentido deja solo esa línea (con 29 puesta) y abre la parada
@@ -4048,6 +4047,25 @@ const fvs = {};
   const antesSentido = claves(x.m);
   clic('.tl-sentido', 'dbus|33', 1); const e = { antes: antesSentido, mostradas: claves(x.m), paradas: x.cuenta.paradas.slice(), vistas: x.cuenta.vistas.slice(), };
   fvs.botones = { a, b, c, d, e };
+  // El chip cambia al tocar el sentido, sin esperar al servidor; y un segundo toque con la línea ya sola no repinta ni vuelve a pedir
+  const placas = () => (nodos['#chip-lineas'].innerHTML.match(/class="placa-linea"[^>]*>([^<]*)</g) || []).length;
+  fvs.sentidoChip = { placas: placas(), oculto: nodos['#chip-lineas'].hidden };
+  const pedidos = x.cuenta.cambios;
+  clic('.tl-sentido', 'dbus|33', 0);
+  fvs.sentidoRepetido = { pedidos: x.cuenta.cambios - pedidos, mostradas: claves(x.m) };
+}
+{
+  // Quitar una favorita con la ★ (ficha de Líneas) repinta el chip en el acto
+  const x = favoritas(mem(), { favoritas: [lin('29'), lin('9')] });
+  botones['.chip-cuerpo'] = { onclick: null }; botones['.chip-quitar'] = { addEventListener() {} };
+  x.m.ponerEnMapa(lin('29')); x.m.ponerEnMapa(lin('9'));
+  x.fav.pintarFavoritas();
+  const placas = () => (nodos['#chip-lineas'].innerHTML.match(/class="placa-linea"/g) || []).length;
+  const antes = placas();
+  x.fav.alternarFavoritaLinea(lin('9'));
+  fvs.estrellaChip = { antes, despues: placas(), oculto: nodos['#chip-lineas'].hidden };
+  x.fav.alternarFavoritaLinea(lin('29'));
+  fvs.estrellaChip.sinLineas = nodos['#chip-lineas'].hidden;
 }
 // 4) Textos y CSS
 const lenguas = {};
@@ -4161,6 +4179,17 @@ class TestEnElMapaF5(unittest.TestCase):
         self.assertEqual(b['e']['antes'], ['29', '9'])
         self.assertEqual(b['e']['mostradas'], ['33'], 'tocar un sentido con otra línea puesta: solo esa línea')
         self.assertEqual(b['e']['paradas'], ['dbus:331'], 'y abre la parada de ese sentido')
+
+    def test_una_eleccion_con_la_hora_en_el_futuro_no_vale(self):
+        self.assertEqual(self.s['validos']['futuro'], [], 'con t en el futuro no caducaría nunca')
+
+    def test_el_chip_cambia_en_el_acto_al_tocar_un_sentido_o_quitar_la_estrella(self):
+        f = self.s['fvs']
+        self.assertEqual(f['sentidoChip'], {'placas': 1, 'oculto': False}, 'solo la 33, sin esperar al servidor')
+        self.assertEqual(f['estrellaChip'], {'antes': 2, 'despues': 1, 'oculto': False, 'sinLineas': True})
+
+    def test_tocar_un_sentido_de_la_unica_linea_en_el_mapa_no_vuelve_a_pedir(self):
+        self.assertEqual(self.s['fvs']['sentidoRepetido'], {'pedidos': 0, 'mostradas': ['33']})
 
     def test_los_textos_nuevos_en_euskera_e_ingles_y_se_retiran_los_viejos(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
