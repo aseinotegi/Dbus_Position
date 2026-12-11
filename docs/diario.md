@@ -4,6 +4,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.74.0 · Cerca desde un lugar elegido (#176, A9-1)
+- **Qué**: PR #183 (frontend) con el plan del estratega. Sin ubicación útil (denegada, fallo, no disponible o fuera de
+  Gipuzkoa), Cerca muestra el motivo y permite usar el centro de la parte visible del mapa. El lugar va en
+  `estado.puntoCerca`, nunca en `estado.yo` (una prueba lo vigila); se guarda en el móvil y se valida al restaurar.
+- **Revisión**: el estratega pidió cuatro cambios sobre capturas (marca del lugar visible sobre la hoja, título
+  «Fuera de Gipuzkoa», condición de «ubicación útil», botones fuera de la región `status`). El revisor, con su pase
+  visual a 360, 390, 900 y 1280 px, bloqueó una vez: el mapa se recentraba al llegar el GPS con un lugar elegido
+  (la marca caía bajo la hoja) y el foco se perdía al ocultarse el panel. Reproducido y comprobado arreglado con
+  geolocalización simulada. Pruebas 668 → 692; «falla antes» 48745459832.
+- **Para A9-2 (#177)**: acción de lugar arriba de la lista, cruz en el centro, 16 px bajo el estado, capturas que
+  faltan, y que el punto del lugar no tape el número de la parada 1 (capa intermedia).
+- **Pendiente**: euskera nuevo a la revisión humana (B6); la privacidad debe decir que el lugar se guarda solo en el
+  móvil (lanzamiento).
+
 ## 11/12/2026 (viernes) · sin versión · Pase visual obligatorio del revisor
 
 **Problema**: el director vio en producción (v0.73.0, ordenador) la pestaña Favoritos sin icono: a ≥ 900 px el svg
