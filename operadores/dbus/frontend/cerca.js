@@ -56,6 +56,8 @@ export function textoPanel({ ubicacion, yo }) {
   }[ubicacion];
   return { clave: textos || 'Buscando tu ubicación…', reintento: ubicacion === 'fallo' };
 }
+// La primera posición centra el mapa en ti, salvo que ya esté encuadrado un tramo o haya un lugar elegido: moverlo dejaría la marca del lugar bajo la hoja
+export const centrarAlPrimerFix = ({ dentro, tramoEncuadrado, punto }) => !!dentro && !tramoEncuadrado && !punto;
 // Título y subtítulo de la hoja: «n paradas cerca del lugar elegido» nunca dice «de ti»
 // Con ubicación real fuera de Gipuzkoa sí hay ubicación: el título no dice «Sin tu ubicación»
 export function tituloCerca(tipo, n, ubicacion, yo = null) {
@@ -165,7 +167,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
       }
     } else if (!estado.yo) estado.ubicacion = 'fallo';
     else return;
-    if (enCerca()) { if (origen().tipo === 'lugar') pintarAcciones(); else cargarCercanas(false); }
+    conservarFoco(() => { if (enCerca()) { if (origen().tipo === 'lugar') pintarAcciones(); else cargarCercanas(false); } });
   }
 
   function pedirUbicacion(centrar) {
@@ -194,12 +196,20 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     }
     estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));
     // Llega una ubicación útil con un lugar elegido: fuera de Cerca el lugar se descarta; dentro, la lista no cambia y se ofrece «Usar mi ubicación»
-    if (estado.puntoCerca && ubicacionUtil(estado.yo)) {
-      if (!enCerca()) { descartarLugar(); estado.cerca = null; estado.capaCerca.clearLayers(); }
-      else { borrarClave(); pintarAcciones(); }
-    }
-    if (enCerca() && !estado.cerca) cargarCercanas(true);
-    else pintarVerFavoritos();
+    conservarFoco(() => {
+      if (estado.puntoCerca && ubicacionUtil(estado.yo)) {
+        if (!enCerca()) { descartarLugar(); estado.cerca = null; estado.capaCerca.clearLayers(); }
+        else { borrarClave(); pintarAcciones(); }
+      }
+      if (enCerca() && !estado.cerca) cargarCercanas(true);
+      else pintarVerFavoritos();
+    });
+  }
+  // Un cambio automático puede ocultar el botón que tenía el foco (el panel, «Cambiar de lugar»): el foco no se pierde en el body, va a la nota
+  function conservarFoco(cambio) {
+    const a = document.activeElement, dentro = !!a && a !== document.body && !!$('#panel-cerca').contains?.(a);
+    cambio();
+    if (dentro && a.closest?.('[hidden]')) enfocarNota();
   }
   // La clave se borra al llegar la ubicación: el lugar queda solo en esta pantalla, hasta que se cambie
   function borrarClave() { try { localStorage.removeItem(CLAVE_PUNTO); } catch { /* ver guardarLugar */ } }
@@ -232,7 +242,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     estado.capaCerca.clearLayers();
     const lim = L.latLngBounds([[desde.lat, desde.lng]]);
     // El lugar elegido lleva su marca (un punto blanco con borde oscuro): nunca la de «tú» (.yo)
-    if (deLugar) L.marker(desde, { zIndexOffset: 900, keyboard: false, icon: L.divIcon({ className: '', iconSize: [18, 18], html: `<div class="punto-elegido" title="${esc(t('Lugar elegido'))}"></div>` }) }).addTo(estado.capaCerca);
+    if (deLugar) L.marker(desde, { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false, icon: L.divIcon({ className: '', iconSize: [18, 18], html: `<div class="punto-elegido" title="${esc(t('Lugar elegido'))}"></div>` }) }).addTo(estado.capaCerca);
     lista.forEach((p, i) => {
       L.marker([p.lat, p.lon], { pane: 'lineaSel', zIndexOffset: 1500, keyboard: false, title: `${i + 1}. ${p.nombre}`,
         icon: L.divIcon({ className: 'cerca-marca', iconSize: [24, 24], iconAnchor: [12, 12], html: `<span>${i + 1}</span>` }) })

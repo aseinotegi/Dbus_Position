@@ -3465,6 +3465,7 @@ const validacion = {
   vacio: valido({ ...lugar, nombre: '  ' }), numero: valido({ ...lugar, nombre: 5 }), origen: valido({ ...lugar, origen: 'otro' }), busqueda: valido({ ...lugar, origen: 'busqueda' }),
   limpia: Object.keys(ce.lugarValido({ ...lugar, extra: 1 })).sort(),
 };
+const centrar = { normal: ce.centrarAlPrimerFix({ dentro: true }), conLugar: ce.centrarAlPrimerFix({ dentro: true, punto: lugar }), fuera: ce.centrarAlPrimerFix({ dentro: false }), tramo: ce.centrarAlPrimerFix({ dentro: true, tramoEncuadrado: true }) };
 const titulos = { fuera: ce.tituloCerca('panel', 0, 'ok', MADRID).resumen, uno: ce.tituloCerca('lugar', 1, 'ok').resumen, tres: ce.tituloCerca('lugar', 3, 'ok').resumen, tuyo: ce.tituloCerca('ubicacion', 3, 'ok').resumen,
   panelPendiente: ce.tituloCerca('panel', 0, 'pendiente').resumen, panelSin: ce.tituloCerca('panel', 0, 'denegada').resumen };
 const par = { id: 'dbus:1', nombre: 'Boulevard', grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98 };
@@ -3556,6 +3557,19 @@ const flujo = {};
   enfocados = [];
   cerca.marcarYo(DONOSTIA.lat, DONOSTIA.lon, false);
   flujo.panelAUbicacion = { origen: estado.cerca.origen, nota: nota(), foco: [...enfocados], panelOculto: el('#cerca-panel').hidden };
+  // Con el foco en un botón del panel que se oculta, va a la nota (no al body); con el foco fuera del panel, no se toca
+  const foco = (dentro) => {
+    const m = montar(mem()), a = { closest: (q) => (q === '[hidden]' && el('#cerca-panel').hidden ? {} : null) };
+    m.cerca.cargarCercanas(true);
+    el('#panel-cerca').contains = (x) => dentro && x === a;
+    document.activeElement = a;
+    enfocados = [];
+    m.cerca.marcarYo(DONOSTIA.lat, DONOSTIA.lon, false);
+    document.activeElement = null;
+    el('#panel-cerca').contains = () => false;
+    return { foco: [...enfocados], oculto: el('#cerca-panel').hidden };
+  };
+  flujo.focoDelPanel = { dentro: foco(true), fuera: foco(false) };
   // El permiso se retira con posición previa: se borran la posición y su marca, queda «denegada» y Cerca vuelve al panel
   const marca = estado.yoMarker, antes = estado.yo;
   const favoritasAntes = 0;
@@ -3622,7 +3636,7 @@ for (const l of ['eu', 'en']) {
     uno: ce.tituloCerca('lugar', 1, 'ok').resumen, varios: ce.tituloCerca('lugar', 4, 'ok').resumen, lugarElegido: t('Lugar elegido'), aqui: t('Estás aquí'), ubicacionElegida: t('Ubicación elegida'),
     sin: t('Sin tu ubicación: elige un lugar'), tituloFuera: ce.tituloCerca('panel', 0, 'ok', MADRID).resumen };
 }
-console.log(JSON.stringify({ origenes, textos, validacion, titulos, tarjetas, flujo, lenguas }));
+console.log(JSON.stringify({ centrar, origenes, textos, validacion, titulos, tarjetas, flujo, lenguas }));
 """
 
 
@@ -3732,6 +3746,22 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertEqual((f['fueraDeCerca']['punto'], f['fueraDeCerca']['clave'], f['fueraDeCerca']['cerca']), (None, None, None))
         self.assertEqual(f['alVolver']['origen'], 'ubicacion')
         self.assertTrue(f['alVolver']['nota'].startswith('Cerca de ti'))
+
+    def test_si_el_panel_se_oculta_con_el_foco_en_uno_de_sus_botones_el_foco_va_a_la_nota(self):
+        f = self.s['flujo']['focoDelPanel']
+        self.assertEqual(f['dentro'], {'foco': ['#cerca-nota'], 'oculto': True}, 'el foco no se pierde en el body')
+        self.assertEqual(f['fuera']['foco'], [], 'con el foco fuera del panel, no se mueve')
+
+    def test_la_primera_posicion_no_mueve_el_mapa_si_hay_un_lugar_elegido(self):
+        c = self.s['centrar']
+        self.assertEqual(c, {'normal': True, 'conLugar': False, 'fuera': False, 'tramo': False})
+        self.assertIn('centrarAlPrimerFix({ dentro: GIPUZKOA.contains(aqui), tramoEncuadrado: estado.tramoEncuadrado, punto: estado.puntoCerca })',
+                      (FRONTAL / 'app.js').read_text(encoding='utf-8'), 'seguirUbicacion decide con la función probada')
+
+    def test_la_marca_del_lugar_va_en_el_panel_de_arriba_sobre_las_demas(self):
+        js = (FRONTAL / 'cerca.js').read_text(encoding='utf-8')
+        self.assertRegex(js, r"L\.marker\(desde, \{ pane: 'lineaSel', zIndexOffset: 2000")
+        self.assertIn('lineaSel: 640', (FRONTAL / 'mapa.js').read_text(encoding='utf-8'), 'por encima de las estaciones de bici (paradas: 450)')
 
     def test_ubicacion_util_en_el_panel_pasa_a_cerca_de_ti_sin_mover_el_foco(self):
         p = self.s['flujo']['panelAUbicacion']
