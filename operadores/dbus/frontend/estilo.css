@@ -440,8 +440,11 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .t-tren .ip { border-radius: 7px; }
 /* Pila de paradas (PA2): el icono de la de delante con un segundo disco detrás, 6 px arriba y a la derecha; sin número */
 .pila-caja { display: grid; place-items: center; width: 44px; height: 44px; }
-.pila .cara { grid-area: 1 / 1; display: grid; place-items: center; }
-.pila .cara.atras { transform: translate(6px, -6px); }
+.pila .cara { grid-area: 1 / 1; display: grid; place-items: center; position: relative; }
+/* La de detrás lleva transform y por eso se pintaba ENCIMA de la de delante (el icono parecía descentrado o desaparecía, #190):
+   el orden de apilado es explícito, delante z-index 1 y detrás 0 */
+.pila .cara.atras { transform: translate(6px, -6px); z-index: 0; }
+.pila .cara:not(.atras) { z-index: 1; }
 /* El disco de detrás solo asoma como media luna: siempre con el color de su operador, nunca blanco (parecía un globo de diálogo) */
 .pila .g-lurraldebus.atras .ip { background: #3f9a2a; }
 .pila .t-tren .ip { width: 22px; height: 22px; }

@@ -44,6 +44,7 @@ y lo que se crea después se pide con funciones (`fuera.cargarLineas()`), así n
 - **Accesibilidad**: contraste, objetivos táctiles grandes, `aria-*` y texto grande.
 - **Humo antes de cada push** (Chromium sin cabeza, API simulada): `python operadores/dbus/frontend/humo/humo.py --lengua es|eu|en [--con-ubicacion] [--modo todos|directo|simulacion]`
   (instrucciones de instalación en la cabecera del fichero). Si lo que cambias no se ejerce, amplía la fixture en `humo.py`.
+- **Marcas de parada con paradas reales** (#190, en el humo `es` de la CI, a 390 y 1280 px y zooms 13 a 17 en Intxaurrondo, Atotxa y Loiola, con `humo/paradas-intxaurrondo.json`): cada marca tiene su icono centrado en el círculo (±1 px), entero dentro y sin que el disco de detrás de una pila lo tape; ningún círculo sin icono.
 - **Medir solapes de paradas** (manual, sin red, no es de la CI): `python operadores/dbus/frontend/humo/medir_solapes.py` (uso y definiciones en su cabecera;
   `--frontend` apunta a otra copia, p. ej. el main de antes, para comparar). Usa `humo/paradas-donostia.json`.
 - **No tocar contratos de la API** desde aquí: un dato nuevo se pide a backend.

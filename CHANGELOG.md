@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.75.1] · 11/12/2026 · Paradas juntas bien dibujadas en el mapa
+- Con el mapa alejado, cuando dos paradas quedan juntas, muchas salían mal: el icono del bus asomando fuera del
+  círculo, abajo a la izquierda, o un círculo verde liso sin icono. Era la parada de detrás pintándose encima de la de
+  delante. Ahora se ve la de delante entera, con su icono centrado, y la de detrás asomando como media luna.
+
 ## [0.75.0] · 11/12/2026 · Tú eliges qué líneas ves en el mapa
 - Tus líneas favoritas ya no se quedan siempre en el mapa: Favoritos es acceso rápido y el mapa lo enseña todo salvo
   que elijas. Cada línea de Favoritos tiene el botón **«En el mapa»** para ver solo esas.

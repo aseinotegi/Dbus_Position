@@ -35,6 +35,17 @@ class TestEstilo(unittest.TestCase):
         self.assertEqual(profundidad, 0)
         self.assertNotRegex(self.css, r',\s*\n\s*\n', 'lista de selectores sin cuerpo')
 
+    def test_en_una_pila_el_disco_de_delante_se_pinta_encima_del_de_detras(self):
+        # #190 (11/12/2026): la cara de detrás de una pila lleva `transform` y, sin z-index, se pintaba ENCIMA de la de delante: el
+        # círculo de la parada quedaba tapado por un disco liso (verde) y su icono parecía descentrado o sin círculo. La prueba
+        # mide el apilado real (elementFromPoint) en la prueba de humo; aquí, que el CSS lo ordene explícitamente
+        atras = re.search(r'\.pila \.cara\.atras \{([^}]*)\}', self.css).group(1)
+        self.assertIn('transform', atras)
+        delante = re.search(r'\.pila \.cara:not\(\.atras\) \{([^}]*)\}', self.css)
+        self.assertIsNotNone(delante, 'la cara de delante necesita su regla de apilado')
+        z = lambda regla: int(m.group(1)) if (m := re.search(r'z-index:\s*(-?\d+)', regla)) else 0
+        self.assertGreater(z(delante.group(1)), z(atras), 'delante, por encima de detrás')
+
     def test_el_panel_de_tus_lineas_no_tapa_lineas_ni_cerca(self):
         self.assertRegex(self.css, r'body\[data-vista="lineas"\] \.favoritas-mapa, body\[data-vista="favoritos"\] \.favoritas-mapa, body\[data-vista="cerca"\] \.favoritas-mapa\s*\{\s*display: none')
 

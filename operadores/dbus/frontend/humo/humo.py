@@ -1972,6 +1972,87 @@ def comprobar_lineas(pag, con_ubicacion, lengua='es', capturas=None):
     return fallos
 
 
+# Marcas de parada con paradas reales (#190): en todo zoom y ancho, el icono de cada marca está centrado en su círculo (±1 px), entero
+# dentro y a la vista (nada de la misma marca lo tapa), y ningún círculo se queda sin icono. Una pila es una marca con su disco de
+# detrás; los clústeres numerados de autobuses (zoom 13 y 14) llevan su número. Las paradas son una copia fija de producción.
+PARADAS_REALES = Path(__file__).resolve().parent / 'paradas-intxaurrondo.json'
+ZONAS_MARCAS = {'Intxaurrondo': (43.3109, -1.9535), 'Atotxa': (43.3195, -1.9740), 'Loiola': (43.3118, -1.9677)}
+ANCHOS_MARCAS, ZOOMS_MARCAS = (390, 1280), (13, 14, 15, 16, 17)
+JS_MARCAS_PARADA = """() => {
+  const mapa = document.querySelector('#mapa').getBoundingClientRect();
+  const cromo = '.cabecera,.barra-pestanas,.hoja-buses,#hoja-parada,.controles-abajo,.chip-lineas,.leaflet-control,.aviso-zoom,.pildora-bus';
+  const centro = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; };
+  return [...document.querySelectorAll('.leaflet-marker-icon.icono-parada, .leaflet-marker-icon.cluster')].map((ic) => {
+    const [cx, cy] = centro(ic);
+    if (cx < mapa.x + 20 || cx > mapa.right - 20 || cy < mapa.y + 20 || cy > mapa.bottom - 20 || document.elementFromPoint(cx, cy)?.closest(cromo)) return null;
+    const titulo = ic.getAttribute('title') || ic.querySelector('[role=img]')?.getAttribute('aria-label') || ic.textContent.trim();
+    if (ic.classList.contains('cluster')) return { tipo: 'cluster', titulo, texto: ic.textContent.trim() };
+    const delante = ic.classList.contains('pila') ? ic.querySelector('.cara:not(.atras) .ip') : ic.querySelector('.ip');
+    const sv = delante?.querySelector('svg');
+    if (!delante || !sv) return { tipo: 'sin-icono', titulo };
+    const [dx, dy, D] = centro(delante), [sx, sy, S] = centro(sv);
+    // ¿algo de esta misma marca tapa su círculo? (el centro y ocho puntos a 0,8 R: el disco de detrás de una pila no debe pintarse encima)
+    let tapado = 0;
+    for (let k = -1; k < 8; k++) {
+      const r = k < 0 ? 0 : .8 * D / 2, hit = document.elementFromPoint(dx + r * Math.cos(k * Math.PI / 4), dy + r * Math.sin(k * Math.PI / 4));
+      if (hit && ic.contains(hit) && !delante.contains(hit)) tapado++;
+    }
+    return { tipo: ic.classList.contains('pila') ? 'pila' : 'parada', titulo, desv: Math.hypot(sx - dx, sy - dy), D, S, tapado,
+             dentro: S <= D - 4 };
+  }).filter(Boolean);
+}"""
+
+
+def comprobar_marcas_parada(nav, base, cache, lengua, capturas=None):
+    paradas = json.loads(PARADAS_REALES.read_text(encoding='utf-8'))['paradas']
+    salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': paradas}, '/api/datos': {**SALIDAS['/api/datos'], 'vehiculos': []},
+               '/api/plan/vehiculos': {'vehiculos': []}}
+    fallos, vistos = [], 0
+    for ancho in ANCHOS_MARCAS:
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 800 if ancho < 600 else 770}, is_mobile=ancho < 600, has_touch=ancho < 600, locale=lengua)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        pag.wait_for_function('window.__mapa', timeout=15000)
+        pag.click('#bienvenida-todo')
+        pag.wait_for_timeout(1500)
+        for zona, (lat, lon) in ZONAS_MARCAS.items():
+            for z in ZOOMS_MARCAS:
+                pag.evaluate(f"__mapa.setView([{lat}, {lon}], {z}, {{animate: false}}); 0")
+                pag.wait_for_timeout(1200)
+                marcas = pag.evaluate(JS_MARCAS_PARADA)
+                donde = f'Marcas de parada ({zona}, zoom {z}, {ancho} px)'
+                vistos += len(marcas)
+                if not marcas:
+                    fallos.append(f'{donde}: no sale ninguna marca (la prueba no mide nada)')
+                if z >= 15 and not any(m['tipo'] in ('parada', 'pila') for m in marcas):
+                    fallos.append(f'{donde}: no sale ninguna parada')
+                for m in marcas:
+                    if m['tipo'] == 'sin-icono':
+                        fallos.append(f'{donde}: círculo sin icono ({m["titulo"]})')
+                    elif m['tipo'] == 'cluster':
+                        if not re.search(r'\d', m['texto']):
+                            fallos.append(f'{donde}: clúster sin número ({m["texto"]!r})')
+                    elif m['desv'] > 1:
+                        fallos.append(f'{donde}: icono descentrado {m["desv"]:.1f} px ({m["titulo"]})')
+                    elif m['tapado']:
+                        fallos.append(f'{donde}: el disco de detrás tapa el círculo y el icono (se ve descentrado) ({m["titulo"]})')
+                    elif not m['dentro']:
+                        fallos.append(f'{donde}: el icono no cabe entero en el círculo ({m["titulo"]})')
+                if capturas:
+                    Path(capturas).mkdir(parents=True, exist_ok=True)
+                    pag.screenshot(path=f'{capturas}/frontend-190-{zona}-{ancho}-z{z}.png')
+        ctx.close()
+    print(f'marcas de parada: {vistos} marcas medidas, {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
@@ -2185,6 +2266,8 @@ def main(argv=None) -> int:
             fallos += comprobar_lugar_persistente(pag, a.lengua, a.capturas)
         if not a.junto_al_bus:
             fallos += comprobar_idioma_recarga(pag, a.lengua)
+        if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
+            fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
