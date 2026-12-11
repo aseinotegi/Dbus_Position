@@ -301,7 +301,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
   $('#hoja-parada-cerrar').onclick = cerrarTarjeta;
   mapa.on('click', () => { if (tocarMapaCierra(reloj(), abiertaEn)) cerrarTarjeta(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTarjeta(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarTarjeta(); mapa.closePopup?.(); } });   // en pantallas anchas la ficha y la lista de una pila son una ventana (Leaflet no la cierra con Escape en Chrome)
 
   function abrirParada(stopId, latlng, parada) {
     return abrirTarjeta(latlng, async () => {

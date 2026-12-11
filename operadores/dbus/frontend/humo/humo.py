@@ -555,6 +555,7 @@ def comprobar_pila(pag, lengua, capturas=None):
       if (!i) return null; const r = i.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height,
         etiqueta: i.querySelector('[role=img]').getAttribute('aria-label') }; }"""
     ir(PILA, 17)
+    a_ancho = lambda: ev('innerWidth') - 30           # al borde derecho del mapa, sin controles a esa altura
     pila = ev(centro_pila)
     if not pila:
         return ['Pila: dos paradas de operadores distintos en el mismo punto no salen como una pila']
@@ -564,6 +565,8 @@ def comprobar_pila(pag, lengua, capturas=None):
         fallos.append(f'Pila: etiqueta accesible inesperada ({pila["etiqueta"]!r})')
     if ev("document.querySelectorAll('.icono-parada:not(.pila)[title=\"Plaza Pila\"]').length"):
         fallos.append('Pila: además de la pila salen marcas sueltas de sus paradas')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-pila-mapa.png')
     pag.touchscreen.tap(pila['x'], pila['y'])
     try:
         pag.wait_for_selector('#hoja-parada:not([hidden]) .pila-titulo', timeout=3000)
@@ -610,6 +613,17 @@ def comprobar_pila(pag, lengua, capturas=None):
     pag.wait_for_timeout(300)
     if not ev("document.querySelector('#hoja-parada').hidden"):
         fallos.append('Pila: Escape no cierra la lista')
+    # tocar el mapa (pasados los 600 ms) también la cierra
+    cerrar()
+    ir(PILA, 17)
+    pila = ev(centro_pila)
+    pag.touchscreen.tap(pila['x'], pila['y'])
+    pag.wait_for_selector('#hoja-parada:not([hidden]) .pila-titulo', timeout=3000)
+    pag.wait_for_timeout(800)
+    pag.touchscreen.tap(a_ancho(), 250)
+    pag.wait_for_timeout(300)
+    if not ev("document.querySelector('#hoja-parada').hidden"):
+        fallos.append('Pila: tocar el mapa no cierra la lista')
     # un operador oculto no cuenta: sin Lurraldebus, la parada de Dbus sale sola
     cerrar()
     ev("document.querySelector('#btn-operadores').click()")
@@ -646,6 +660,8 @@ def comprobar_pila(pag, lengua, capturas=None):
     sueltas = ev("[...document.querySelectorAll('.icono-parada:not(.pila)')].map((e) => e.title).filter((n) => n.startsWith('Par ')).sort().join()")
     if sueltas != 'Par Dos,Par Uno' or ev("document.querySelectorAll('.icono-parada.pila').length") and ev(centro_par):
         fallos.append(f'Pila: a zoom 18 dos paradas a 20 m deben verse como dos marcas sueltas ({sueltas!r})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-pila-zoom18-dos-marcas.png')
     ir(vista[:2], vista[2])
     cerrar()
     return fallos

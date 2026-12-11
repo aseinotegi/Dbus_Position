@@ -220,6 +220,7 @@ def main(argv=None):
                             acc.real[0] += 1
                             acc.real[1] += (3 - ok) / 3 >= .5
                             acc.real[2] += (3 - ok) / 3 > .25
+                    pag.evaluate("document.querySelector('#hoja-parada').hidden = true; __mapa.closePopup(); 0")     # la hoja abierta tapa lo que se mide después
             print(f'zoom {z}, {a.ancho} px, modo {a.modo}:\n{vista.informe()}', flush=True)
         nav.close()
     print(f'TOTAL zooms {z0}-{z1}, {a.ancho} px, modo {a.modo}:\n{total.informe()}')
