@@ -59,6 +59,44 @@ curl http://localhost:8000/api/v1/servicios
 La comprobación de cobertura usa el índice descargado por el contenedor. Para revisar el índice actual
 de internet, omitir `--indice`.
 
+## Despliegue nocturno
+
+Desde el 11/12/2026 (decisión del director), producción se actualiza **sola cada noche a las 04:00**, después de la
+copia verificada de las 03:30, y **como mucho una vez al día**. Lo hace el guion
+[`plataforma/despliegue/nocturno/mugituz_despliegue.py`](../plataforma/despliegue/nocturno/mugituz_despliegue.py),
+instalado como `/usr/local/sbin/mugituz-despliegue` y lanzado por `mugituz-despliegue.timer` con el usuario de sistema
+`despliegue`, que solo puede ejecutarlo como `as` con órdenes fijas (`/etc/sudoers.d/020_mugituz-despliegue`).
+
+Cada noche, el guion:
+1. No hace nada si producción ya está en lo último de main, si ya hubo un intento ese día o si main sigue en una
+   revisión que se revirtió.
+2. Se niega (y avisa) si la copia de producción tiene cambios sin guardar, si producción no es un antecesor de main,
+   si «Calidad obligatoria» no está en verde en GitHub o si no hay una copia verificada de menos de 20 h (antes
+   intenta `copias ahora`).
+3. Guarda la revisión actual y la imagen exacta de cada servicio en marcha (`transporte-reversion:noche-<commit>-
+   <servicio>`, se conservan las de los 5 últimos despliegues) en `/var/lib/mugituz-despliegue/previo.json`.
+4. `git merge --ff-only`, `docker compose build` (si falla, vuelve git atrás y no toca los contenedores) y
+   `docker compose up -d`.
+5. Verifica durante hasta 10 minutos: todos los servicios que estaban en marcha y los nuevos, en marcha y sanos;
+   `preparar-bd` terminado con código 0; 8001 `/salud`, 8002 `/salud`, 8003 `/` y 8004 `/api/v1/estado` con 2xx;
+   y, 2 minutos después, sin reinicios.
+6. Si algo falla, **vuelve solo** a la revisión y a las imágenes guardadas, comprueba que queda sano y avisa al
+   móvil (`AVISOS_NTFY`). Si la vuelta atrás tampoco queda sana, aviso urgente.
+
+Las migraciones son aditivas (Q07): una reversión deja el esquema nuevo, que el código anterior ignora.
+
+```bash
+sudo -u as /usr/local/sbin/mugituz-despliegue estado     # último resultado y reversión guardada (as, equipo, direccion)
+sudo -u as /usr/local/sbin/mugituz-despliegue revertir   # volver a antes del último despliegue (as, equipo)
+journalctl -u mugituz-despliegue --since today           # registro; también /var/lib/mugituz-despliegue/registro.log
+systemctl list-timers mugituz-despliegue.timer
+```
+
+Instalar o actualizar el guion (como root, desde una copia de main revisada):
+`sudo sh plataforma/despliegue/nocturno/instalar.sh`. Copia el guion en lugar de enlazarlo: ni `as` ni el equipo
+pueden cambiar lo que se ejecuta con sudo sin reinstalar. Para pararlo: `sudo systemctl disable --now
+mugituz-despliegue.timer`.
+
 ## Planificador
 
 Servicio `planificador` (puerto `PLANIFICADOR_PUERTO`, 8004): construye solo la red multimodal de hoy y de mañana en

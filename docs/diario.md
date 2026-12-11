@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · Despliegue nocturno (#91)
+
+**Decisión (director)**: producción se despliega de madrugada, como mucho una vez al día, con un usuario nuevo
+`despliegue`; el equipo sigue trabajando de día y lo fusionado entra esa noche. Una versión que no queda sana se retira
+sola. **Decisión del equipo (IA)**: un guion fijo, sin IA ni consumo de uso, a las **04:00** (detrás de la copia
+verificada de las 03:30, que tarda ~41 s). `despliegue` solo puede ejecutar con sudo, como `as`, `nocturno`,
+`revertir` y `estado`; `equipo`, `revertir` y `estado`; `direccion`, `estado`. Copia del guion en
+`/usr/local/sbin` (de root): cambiarlo exige PR y reinstalar. De día no se despliega; operacion revierte si hace
+falta y por la mañana revisa y etiqueta. Pruebas 634 → 652.
+
 ## 11/12/2026 (viernes) · v0.73.0 · Selector de idioma compacto (#162, L1)
 
 **Hecho**: PR #175 (frontend), petición del director con el plan del estratega: botón «ES ▾» de 44 px con menú

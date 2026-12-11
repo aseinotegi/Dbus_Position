@@ -1,0 +1,12 @@
+[Unit]
+Description=Despliegue nocturno de gipuzkoa mugituz (#91)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=despliegue
+Group=despliegue
+# El usuario despliegue solo puede ejecutar, como as, las órdenes fijas de /etc/sudoers.d/020_mugituz-despliegue
+ExecStart=/usr/bin/sudo -n -u as /usr/local/sbin/mugituz-despliegue nocturno
+TimeoutStartSec=2h
