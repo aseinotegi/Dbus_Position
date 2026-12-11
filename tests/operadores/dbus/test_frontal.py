@@ -3284,6 +3284,20 @@ class TestFavoritosRevision(unittest.TestCase):
         humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
         self.assertIn('comprobar_iconos_pestanas(pag, a.lengua, a.capturas)', humo, 'el humo mide el icono de cada pestaña a 360, 390, 900 y 1280 px')
 
+    def test_la_barra_de_pestanas_de_escritorio_no_tapa_la_cabecera_y_el_humo_lo_mide(self):
+        # Q30 (#184): centrada con 548 px fijos tapaba «ES ▾» entre 900 y 1019 px; ahora ocupa el hueco entre la marca y los controles
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('@media (min-width: 900px) {\n  .app { --hueco-izq', css, 'la cabecera de escritorio define los huecos de la barra')
+        regla = re.search(r'(?m)^  \.barra-pestanas \{([^}]*)\}', css[css.index('@media (min-width: 900px) {\n  .app { --hueco-izq'):])
+        self.assertIsNotNone(regla, 'la barra de escritorio sigue la regla con huecos laterales')
+        self.assertNotIn('translateX(-50%)', regla.group(1), 'sin centrarla en la pantalla: se centra en el hueco libre')
+        self.assertIn('var(--hueco-der)', regla.group(1), 'deja libre el sitio de los controles de la derecha')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_cabecera_ancha(pag, a.lengua, a.capturas)', humo, 'el humo comprueba la cabecera ancha en las tres lenguas')
+        self.assertIn('for ancho in (900, 960, 1024, 1280):', humo)
+        self.assertIn('document.elementFromPoint', humo, 'un control tapado se detecta por el elemento que recibe el toque, no solo por rectángulos')
+        self.assertIn('min(t[\'izq\'], t[\'der\']) < 8', humo, 'cada pestaña deja 8 px de aire a su contenido')
+
 
 
 # F2 (#159, nota de #163): las tandas de /api/plan/favoritas van cada una por su lado; si una falla, sus líneas conservan lo último y las demás se actualizan
