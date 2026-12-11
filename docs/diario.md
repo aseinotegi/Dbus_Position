@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.75.1 · Pilas de paradas bien apiladas (#190, urgente)
+- **Qué**: el director vio en la 0.75.0 (recién desplegada a mano; 8002 responde 0.75.0) muchas paradas con el icono
+  «descentrado» o círculos verdes sin icono con el zoom alejado. Causa (PR #192, frontend): en `.pila .cara`, el
+  `transform` del disco de detrás crea contexto de apilado y lo pinta encima del de delante. Arreglo de 3 líneas de
+  CSS (z-index 1 y 0). Humo `comprobar_marcas_parada` con 345 paradas reales (Intxaurrondo, Atotxa, Loiola; 390 y 1280
+  px; zooms 13–17): 327 marcas mal antes, 0 después. Pruebas 715 → 716; «falla antes» 48816639918.
+- **Revisión**: APROBADO a la primera; el revisor midió 3266 marcas a 360, 390, 900 y 1280 px sin fallos, miró las
+  capturas y probó el arreglo inyectado sobre producción.
+- **Por qué no lo vimos antes**: el humo de paradas usaba la copia de Donostia y medía solapes, no lo que se pinta
+  encima. Pendiente para frontend: que el humo nuevo mida también clústeres de autobuses (en la CI vacía los
+  vehículos) y la etiqueta de dBizi que tapa una parada en Atotxa (z16).
+
 ## 11/12/2026 (viernes) · sin versión · Despliegue de la 0.75.0 revertido en falso; reintento HTTP en el guion
 - **Qué pasó**: el director lanzó a mano `mugituz-despliegue nocturno` (12:45 UTC) para el lote 0.73.1–0.75.0. Todo
   quedó sano salvo la comprobación HTTP de `dbus-simulacion` (`/`), que hacía **un solo intento** nada más quedar
