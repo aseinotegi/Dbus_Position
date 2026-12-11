@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.72.0] · 11/12/2026 · Pestaña Favoritos
+- Nueva pestaña **Favoritos** en la barra de abajo (Mapa, Líneas, Cerca, Favoritos, Info): tus paradas, cada una con
+  sus próximas salidas, y tus líneas, siempre en el mismo sitio y en el orden en que las guardaste.
+- «Tus paradas» y «Tus líneas» se mudan a Favoritos: Cerca queda para lo que tienes cerca (con ★ en las que tienes
+  guardadas) y Líneas para buscar. La línea que estás viendo sin guardar sigue en Líneas, en «Viendo en el mapa».
+- No se pierde nada de lo guardado; la primera vez un aviso te dice dónde está ahora.
+- Quitar con la ★ se puede deshacer. Sin favoritos, la pestaña te explica cómo añadirlos y te lleva a Cerca o a
+  Líneas. Desde Favoritos también puedes seguir un bus, y al cerrar vuelves a Favoritos.
+- El botón «Tus líneas ›» del mapa te lleva a tus líneas en Favoritos.
+
 ## [0.71.0] · 11/12/2026 · Paradas apiladas
 - Cuando dos o más paradas quedarían una encima de otra en el mapa (Dbus y Lurraldebus en el mismo poste, las dos
   aceras de una calle), se pintan como una sola marca con un segundo círculo detrás, del color de su operador.
