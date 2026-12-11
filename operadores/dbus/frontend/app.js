@@ -14,7 +14,7 @@ import { crearTrenes, REFRESCO_TRENES_MS } from './trenes.js';
 import { crearCerca } from './cerca.js';
 import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada } from './salidas.js';
 import { crearLineasMapa } from './lineasmapa.js';
-import { crearFavoritas, REFRESCO_FAV_MS } from './favoritas.js';
+import { crearFavoritas, lineasValidas, REFRESCO_FAV_MS } from './favoritas.js';
 import { crearHorarios } from './horarios.js';
 import { crearLineas, REFRESCO_AVISOS_MS } from './lineas.js';
 import { crearBici } from './bici.js';
@@ -23,6 +23,7 @@ import { crearBienvenida } from './bienvenida.js';
 import { crearHoja } from './hoja.js';
 import { crearTusParadas, htmlSalidasTus } from './tusparadas.js';
 import { crearPilas } from './pilas.js';
+import { crearFavoritos } from './favoritos.js';
 import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
 
@@ -36,7 +37,7 @@ document.body.classList.toggle('diag', params.has('diag'));
 const estado = crearEstado(params, L, localStorage);
 
 /* ------------------------------------------------------------------ mapa */
-const abrirVista = (v) => hoja.abrirVista(v), alternarHoja = (a) => hoja.alternarHoja(a), cambiarTab = (t) => hoja.cambiarTab(t);   // la hoja se crea más abajo
+const abrirVista = (v, o) => hoja.abrirVista(v, o), alternarHoja = (a) => hoja.alternarHoja(a), cambiarTab = (t) => hoja.cambiarTab(t);   // la hoja se crea más abajo
 const mapa = crearMapa(L, params, { abrirVista });
 const capaBuses = L.layerGroup().addTo(mapa);
 const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 15;
@@ -46,7 +47,7 @@ const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 15;
 const vl = {
   listas: {}, detalle: null, sentido: 0, filtro: '',           // listas: {grupo: [líneas]}, de los transportes activos
   horarios: {}, dia: null, dias: null, paradaHorario: null,   // horarios de otro día: caché por línea y fecha (null = hoy)
-  favoritas: leerLS('plataforma.favoritas', [], localStorage) || [],
+  favoritas: lineasValidas(leerLS('plataforma.favoritas', [], localStorage)),
 };
 const lm = crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas: ZOOM_DETALLE_PARADAS, fuera: {
   actualizarParadasPorZoom: () => actualizarParadasPorZoom(), pintarBici: () => bici.pintarBici(), pintar: () => pintar(), pintarTrenes: () => pintarTrenes(),
@@ -104,7 +105,8 @@ const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => operado
   tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) },
   abrirPila: (lista, latlng) => pilas.abrir(lista, latlng),
   alAbrir: () => seguir.cerrar({ hoja: false, vista: false }) });   // «Tus paradas» se crea justo debajo, ya con las paradas
-const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d) });
+const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d),
+  abrirVista, avisar: (...a) => favoritas.mostrarToast(...a), alCambiar: () => favoritos.pintar(), hayLineas: () => vl.favoritas.length > 0 });
 const pilas = crearPilas({ paradas, tus, etiquetaSalida, htmlSalidas: htmlSalidasTus });
 const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
@@ -180,15 +182,16 @@ const { pintar, pintarLista, actualizarEdades } = buses;
 /* ------------------------------------------------------------------ ubicación y paradas cercanas */
 // La pestaña Cerca vive en cerca.js (Cerca: lista, marcas numeradas y salidas por parada)
 const cerca = crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
-  etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d) });
+  etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d), abrirVista, hayFavoritos: () => tus.lista().length + vl.favoritas.length > 0 });
 const { pedirUbicacion, avisoCerca, marcarYo, cargarCercanas } = cerca;
 
 
 // Favoritas y Tus líneas (favoritas.js), la pestaña Líneas con su ficha (lineas.js) y los horarios (horarios.js)
 const horarios = crearHorarios({ vl });
 const favoritas = crearFavoritas({ estado, L, mapa, vl, lm, fuera: { pintar, pintarTrenes, abrirVista, abrirParadaDe,
-  abrirLinea: (o, l) => lineas.abrirLinea(o, l), pintarListaLineas: () => lineas.pintarListaLineas() } });
+  abrirLinea: (o, l) => lineas.abrirLinea(o, l), repintarFavoritos: (o) => favoritos.pintar(o), hayParadas: () => tus.lista().length > 0 } });
 const { cargarFavoritas, importarFavoritas } = favoritas;
+const favoritos = crearFavoritos({ vl, tus, favoritas, abrirVista });      // la pestaña Favoritos: paradas y líneas guardadas
 const lineas = crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, fuera: { abrirVista, abrirEstacionBici: bici.abrirEstacionBici,
   htmlEstacionesBici: bici.htmlEstacionesBici, hayEstacionesBici: bici.hayEstaciones, cargarEstacionesBici: bici.cargarEstacionesBici } });
 const { cargarLineas, cargarAvisos } = lineas;
@@ -208,7 +211,7 @@ mapa.on('resize', limitarAlFondo);
 mapa.on('click', () => cerrarMenuOperadores());
 const trazados = crearTrazados({ estado, L, mapa, params, visible, rutaVisible, avisoBreve, fuera: { pintarParadas, cargarTodasLasParadas } });
 const bienvenida = crearBienvenida({ estado, L, mapa, zona: GIPUZKOA, verGrupo, ajustarVista: trazados.ajustarVista, cambiarOperadores });
-const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, avisoCerca, cargarLineas, pintarTusParadas: () => tus.pintar(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
+const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, avisoCerca, cargarLineas, alAbrirFavoritos: () => favoritos.alAbrir(), pintarVerFavoritos: () => cerca.pintarVerFavoritos(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
 // «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
   alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),
@@ -240,7 +243,9 @@ function seguirUbicacion() {
   mapa.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { const c = mapa.getCenter();
     localStorage.setItem('plataforma.mapa.vista', JSON.stringify({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), z: mapa.getZoom() })); }, 800); });
 })();
+const importando = new URLSearchParams(location.search).has('favoritas');      // el aviso de importar no pisa el aviso único: este espera al próximo arranque
 importarFavoritas();
+favoritos.avisoUnico(importando);             // quien ya tenía guardados: «ahora están en Favoritos», una sola vez
 cargarFavoritas();
 lm.pintarCompletas();               // líneas que dejaste en «recorrido completo»
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);

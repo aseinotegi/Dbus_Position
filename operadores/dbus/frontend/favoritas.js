@@ -1,13 +1,22 @@
-/* Favoritas y «Tus líneas»: las líneas que guardas (con estrella, en este móvil), el chip del mapa que lleva a ellas,
-   «Tus líneas» en la pestaña Líneas (sus dos sentidos, lo que falta y si se ven en el mapa) y compartirlas con un enlace
-   sin cuentas. Lo que sale de la lista en el enlace y lo que entra al abrirlo son funciones puras. */
+/* Favoritas y «Tus líneas»: las líneas que guardas (con estrella, en este móvil), el chip del mapa que lleva a Favoritos,
+   «Tus líneas» en la pestaña Favoritos (sus dos sentidos, lo que falta y si se ven en el mapa), «Viendo en el mapa» en
+   Líneas (la línea que miras sin guardarla) y compartirlas con un enlace sin cuentas. Lo que sale de la lista en el enlace y lo que entra al abrirlo son funciones puras. */
 import { esc } from './util.js';
 import { esBuho } from './buhos.js';
+import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
 import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea } from './salidas.js';
 
 export const MAX_FAVORITAS = 12;
 const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
 export const REFRESCO_FAV_MS = 30000;
+
+// Lo que hay en el móvil puede venir de otra versión o estar roto: solo se aceptan líneas completas, sin repetir y en su orden.
+// Sin tope al leer (el de 12 se aplica al añadir): lo guardado nunca se recorta ni se reescribe hasta que lo edites
+export function lineasValidas(crudo) {
+  if (!Array.isArray(crudo)) return [];
+  const vistas = new Set();
+  return crudo.filter((l) => l && typeof l.clave === 'string' && typeof l.operador === 'string' && typeof l.linea === 'string' && !vistas.has(l.clave) && vistas.add(l.clave));
+}
 
 // Las líneas pedidas en un enlace (`operador:linea,...`) que aún no tienes y son válidas: sin repetir, hasta 12
 export function pedidasDelEnlace(valor, favoritas) {
@@ -65,10 +74,25 @@ export const enlaceDeFavoritas = (base, favoritas) => {
 export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   const $ = (s) => document.querySelector(s);
   const { lineasEnMapa, lineasMostradas, lineaFoco, favEnMapa, modoDe, esVista, esFavorita, cambiaronLineasMapa, quitarVista, pintarMias } = lm;
-  const { pintar, pintarTrenes, abrirVista, abrirLinea, abrirParadaDe, pintarListaLineas } = fuera;
+  const { pintar, pintarTrenes, abrirVista, abrirLinea, abrirParadaDe, repintarFavoritos } = fuera;
   const conUb = (f) => conUbicacion(f, estado.yo);
   const avisosLinea = (op, linea) => avisosDeLinea(estado.avisos, op, linea);
 
+  // Escribe la lista de líneas; si el móvil no deja (Safari privado o sin espacio), no cambia nada y las estrellas dicen lo que hay
+  function guardarLineas(nuevas) {
+    try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevas)); } catch {
+      mostrarToast(t('No se pudo guardar la línea en este móvil'));
+      return false;
+    }
+    return true;
+  }
+  function aplicarLineas(nuevas, l) {
+    vl.favoritas = nuevas;
+    estado.ocultas.delete(claveFav(l));
+    cambiaronLineasMapa();
+    repintarFavoritos?.({ solo: 'lineas', pedir: false });
+    if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
+  }
   // Guarda o quita una línea. Devuelve si cambió: con 12 guardadas no añade (avisa) y si el móvil no deja escribir, queda lo que había
   function alternarFavoritaLinea(l) {
     const quitar = esFavorita(l);
@@ -76,14 +100,20 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       : conLineaNueva(vl.favoritas, { clave: claveFav(l), operador: l.operador, linea: l.linea, grupo: l.grupo, color: l.color,
         destinos: l.destinos || l.sentidos?.map((s) => s.destino) || [] });
     if (nuevas === vl.favoritas) { mostrarToast(t('Máximo {n} líneas guardadas', { n: MAX_FAVORITAS })); return false; }
-    try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevas)); } catch {
-      mostrarToast(t('No se pudo guardar la línea en este móvil'));      // Safari privado o sin espacio: las estrellas dicen lo que hay de verdad
-      return false;
-    }
-    vl.favoritas = nuevas;
-    estado.ocultas.delete(claveFav(l));
-    cambiaronLineasMapa();
-    if (document.body.dataset.vista === 'lineas' && $('#vl-tus')) pintarTusLineas();
+    if (!guardarLineas(nuevas)) return false;
+    aplicarLineas(nuevas, l);
+    return true;
+  }
+  // La ★ de Favoritos quita la línea y deja deshacer (solo la última): vuelve a su posición, y al mapa
+  function quitarFavoritaConDeshacer(l) {
+    const { lista, quitado } = quitarElemento(vl.favoritas, vl.favoritas.findIndex((f) => f.clave === claveFav(l)));
+    if (!quitado || !guardarLineas(lista)) return false;
+    aplicarLineas(lista, l);
+    enfocarTrasQuitar([...document.querySelectorAll('#fav-lineas .tl-quitar')], quitado.indice, 'fav-lineas');
+    mostrarToast(t('Línea quitada'), { texto: t('Deshacer'), alPulsar: () => {
+      const nueva = restaurarElemento(vl.favoritas, quitado, (a, b) => a.clave === b.clave);
+      if (nueva !== vl.favoritas && guardarLineas(nueva)) aplicarLineas(nueva, l);
+    } });
     return true;
   }
 
@@ -91,21 +121,31 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const ls = lineasEnMapa();           // todas: Líneas enseña los tiempos también de las que no están en el mapa
     if (!ls.length) { estado.fav = []; pintarFavoritas(); return; }
     const yoPedido = estado.yo;
-    try {
-      const partes = await Promise.all(tandas(ls).map(async (tanda) => {
-        const q = new URLSearchParams(tanda.map((f) => ['l', `${f.operador}:${f.linea}`]));
-        if (yoPedido) { q.set('lat', yoPedido.lat.toFixed(4)); q.set('lon', yoPedido.lon.toFixed(4)); }
-        const r = await fetch(`/api/plan/favoritas?${q}`);
-        if (!r.ok) throw new Error(r.status);
-        return (await r.json()).favoritas;
-      }));
-      // Si mientras tanto llegó la ubicación o te moviste (>50 m), es de otro sitio: ya hay otra petición en camino.
-      // Con el temblor normal del GPS (pocos metros) se acepta, o no se actualizaría nunca.
-      const otroSitio = estado.yo && (!yoPedido || L.latLng(yoPedido.lat, yoPedido.lon).distanceTo([estado.yo.lat, estado.yo.lon]) > 50);
-      if (otroSitio) return;
-      estado.fav = partes.flat();
-    } catch { /* se queda lo último que llegó */ }
+    // Cada tanda por su lado: si una falla, sus líneas se quedan con lo último que llegó y las demás se actualizan
+    const grupos = tandas(ls);
+    const partes = await Promise.allSettled(grupos.map(async (tanda) => {
+      const q = new URLSearchParams(tanda.map((f) => ['l', `${f.operador}:${f.linea}`]));
+      if (yoPedido) { q.set('lat', yoPedido.lat.toFixed(4)); q.set('lon', yoPedido.lon.toFixed(4)); }
+      const r = await fetch(`/api/plan/favoritas?${q}`);
+      if (!r.ok) throw new Error(r.status);
+      return (await r.json()).favoritas;
+    }));
+    // Si mientras tanto llegó la ubicación o te moviste (>50 m), es de otro sitio: ya hay otra petición en camino.
+    // Con el temblor normal del GPS (pocos metros) se acepta, o no se actualizaría nunca.
+    const otroSitio = estado.yo && (!yoPedido || L.latLng(yoPedido.lat, yoPedido.lon).distanceTo([estado.yo.lat, estado.yo.lon]) > 50);
+    if (otroSitio) return;
+    if (partes.some((p) => p.status === 'fulfilled')) {
+      estado.fav = partes.flatMap((p, i) => (p.status === 'fulfilled' ? p.value : estado.fav.filter((f) => grupos[i].some((l) => claveFav(l) === claveFav(f)))));
+    }
     pintarFavoritas();
+  }
+
+  // «Tus líneas ›» del mapa: abre Favoritos con el título de las líneas arriba y el foco en él (con paradas guardadas quedaría fuera de vista)
+  function irATusLineas() {
+    abrirVista('favoritos');
+    const titulo = $('#fav-lineas h2');
+    titulo?.scrollIntoView?.({ block: 'start' });
+    titulo?.focus?.({ preventScroll: true });
   }
 
   // En el mapa ya no hay panel (comía mucho mapa): solo un chip con las líneas que se ven, que lleva a Líneas. Los
@@ -126,49 +166,72 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
          <button class="chip-quitar" aria-label="${t('Quitar la {l}', { l: esc(foco.linea) })}">✕</button>`
       : `<button class="chip-cuerpo" aria-label="${t('Viendo en el mapa {lista}. Abrir tus líneas', { lista: vistas.map((l) => esc(l.linea)).join(', ') })}">${placas}<span class="chip-ir">${t('Tus líneas ›')}</span></button>`;
     if (vistas.length) {
-      chip.querySelector('.chip-cuerpo').onclick = () => { abrirVista('lineas'); if (foco) abrirLinea(foco.operador, foco.linea); };
+      // Con una línea elegida, su ficha; si no, «Tus líneas›» abre Favoritos
+      chip.querySelector('.chip-cuerpo').onclick = () => { if (foco) { abrirVista('lineas'); abrirLinea(foco.operador, foco.linea); } else irATusLineas(); };
       chip.querySelector('.chip-quitar')?.addEventListener('click', () => quitarVista(foco));
     }
     $('#favoritas-mapa').hidden = true;
-    if (document.body.dataset.vista === 'lineas' && $('#vl-tus')) pintarTusLineas();
+    if (document.body.dataset.vista === 'favoritos') pintarTusLineas();
+    else if (document.body.dataset.vista === 'lineas' && $('#vl-viendo')) pintarViendo();
     pintarMias();
   }
 
-  // «Tus líneas» (pestaña Líneas): cada una con sus dos sentidos, lo que falta y si se ve en el mapa
+  // Cada línea con sus dos sentidos, lo que falta y si se ve en el mapa (Favoritos, y «Viendo en el mapa» en Líneas)
   const textoSinMas = t('sin más hoy');
-  function htmlTusLineas() {
-    const todas = lineasEnMapa();
-    if (!todas.length) return '';
-    return `<div class="vl-titulo-fila"><h2 class="vl-titulo">${t('Tus líneas')}</h2><button class="boton-texto vl-compartir" id="vl-compartir">${t('Compartir')}</button></div>
-      <div class="tus-lineas">${todas.map((l) => {
-        const f = estado.fav.find((x) => claveFav(x) === claveFav(l));
-        const enMapa = !estado.ocultas.has(claveFav(l));
-        const completo = modoDe(l) === 'completo';
-        const filas = !f ? `<p class="tl-nota">${t('Cargando…')}</p>` : f.sin_servicio ? `<p class="tl-nota">${esBuho(l) ? t('Solo madrugadas de fin de semana y festivos') : t('Hoy sin servicio')}</p>`
-          : f.sentidos.map((s, k) => {
-            const x = s.proximas[0];
-            return `<button class="tl-sentido" data-clave="${esc(claveFav(l))}" data-k="${k}">
-              <span class="tl-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(l), k)}"></i>→ ${esc(s.destino)}</span>
-              <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : textoSinMas}${etiquetaSalida(x)}</b>
-              <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${textoDistancia(s.parada.distancia_m)}` : ''}</small></button>`;
-          }).join('');
-        return `<article class="tl${enMapa ? '' : ' fuera'}">
-          <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}${avisosLinea(l.operador, l.linea).length ? `, ${t('con avisos')}` : ''}">
-              <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
-                ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
-            <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}">${enMapa ? t('En el mapa') : t('Oculta')}</button>
-            <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" title="${t('Recorrido completo, todas las paradas y autobuses')}">⤢</button>
-            <button class="tl-quitar" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
-          <div class="tl-sentidos">${filas}</div></article>`;
-      }).join('')}</div>`;
+  function htmlTarjetaLinea(l) {
+    const f = estado.fav.find((x) => claveFav(x) === claveFav(l));
+    const enMapa = !estado.ocultas.has(claveFav(l));
+    const completo = modoDe(l) === 'completo';
+    const filas = !f ? `<p class="tl-nota">${t('Cargando…')}</p>` : f.sin_servicio ? `<p class="tl-nota">${esBuho(l) ? t('Solo madrugadas de fin de semana y festivos') : t('Hoy sin servicio')}</p>`
+      : f.sentidos.map((s, k) => {
+        const x = s.proximas[0];
+        return `<button class="tl-sentido" data-clave="${esc(claveFav(l))}" data-k="${k}">
+          <span class="tl-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(l), k)}"></i>→ ${esc(s.destino)}</span>
+          <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : textoSinMas}${etiquetaSalida(x)}</b>
+          <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${textoDistancia(s.parada.distancia_m)}` : ''}</small></button>`;
+      }).join('');
+    return `<article class="tl${enMapa ? '' : ' fuera'}">
+      <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}${avisosLinea(l.operador, l.linea).length ? `, ${t('con avisos')}` : ''}">
+          <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
+            ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
+        <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}">${enMapa ? t('En el mapa') : t('Oculta')}</button>
+        <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" title="${t('Recorrido completo, todas las paradas y autobuses')}">⤢</button>
+        <button class="tl-quitar${esVista(l) ? ' tl-vista' : ''}" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
+      <div class="tl-sentidos">${filas}</div></article>`;
+  }
+  const htmlTusLineas = (lista) => (!lista.length ? '' : `<div class="vl-titulo-fila"><h2 class="vl-titulo" tabindex="-1">${t('Tus líneas')}</h2><button class="boton-texto vl-compartir" id="vl-compartir">${t('Compartir')}</button></div>
+    <div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
+  const htmlViendo = (lista) => (!lista.length ? '' : `<h2 class="vl-titulo">${t('Viendo en el mapa')}</h2><div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
+  const viendo = () => estado.vistas.filter((l) => !esFavorita(l));      // la línea que miras sin guardarla
+
+  // Repintar (cada refresco, cada cambio) no deja al teclado sin foco: vuelve al mismo botón de la misma línea
+  function conFoco(caja, repintar) {
+    const a = document.activeElement;
+    const sel = a && caja.contains?.(a) ? (a.dataset.clave ? `.${a.classList[0]}[data-clave="${a.dataset.clave}"]${a.dataset.k ? `[data-k="${a.dataset.k}"]` : ''}` : a.dataset.linea ? `.${a.classList[0]}[data-linea="${a.dataset.linea}"]` : null) : null;
+    repintar();
+    if (sel) caja.querySelector(sel)?.focus?.();
   }
 
+  // Favoritos: «Tus líneas» (solo las guardadas; sin ellas, la nota de «aún no tienes líneas» si sí tienes paradas)
   function pintarTusLineas() {
-    const caja = $('#vl-tus');
+    const caja = $('#fav-lineas');
     if (!caja) return;
-    caja.innerHTML = htmlTusLineas();
+    conFoco(caja, () => {
+      caja.innerHTML = vl.favoritas.length ? htmlTusLineas(vl.favoritas) : fuera.hayParadas?.() ? htmlNotaVacia(t('Tus líneas'), t('Toca la ★ en la ficha de una línea para tenerla aquí.')) : '';
+      enlazar(caja);
+      $('#vl-compartir')?.addEventListener('click', compartirFavoritas);
+    });
+  }
+  // Líneas: «Viendo en el mapa», la línea abierta con «Ver en el mapa» si no es favorita (quitarla es dejar de verla)
+  function pintarViendo() {
+    const caja = $('#vl-viendo');
+    if (!caja) return;
+    conFoco(caja, () => { caja.innerHTML = htmlViendo(viendo()); enlazar(caja); });
+  }
+
+  function enlazar(caja) {
     const linea = (clave) => lineasEnMapa().find((l) => claveFav(l) === clave);
-    caja.querySelectorAll('.tl-ficha').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
+    caja.querySelectorAll('.tl-ficha').forEach((b) => b.addEventListener('click', () => { abrirVista('lineas'); abrirLinea(b.dataset.operador, b.dataset.linea); }));
     caja.querySelectorAll('.tl-mapa').forEach((b) => b.addEventListener('click', () => {
       estado.ocultas.has(b.dataset.clave) ? estado.ocultas.delete(b.dataset.clave) : estado.ocultas.add(b.dataset.clave);
       cambiaronLineasMapa();
@@ -181,8 +244,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     caja.querySelectorAll('.tl-quitar').forEach((b) => b.addEventListener('click', () => {
       const l = linea(b.dataset.clave);
       if (!l) return;
-      if (esVista(l)) quitarVista(l); else alternarFavoritaLinea(l);
-      if (!vl.detalle) pintarListaLineas();
+      if (esVista(l)) { quitarVista(l); pintarViendo(); } else quitarFavoritaConDeshacer(l);
     }));
     // Tocar un sentido: al mapa, en tu parada, con la línea a la vista
     caja.querySelectorAll('.tl-sentido').forEach((b) => b.addEventListener('click', () => {
@@ -193,14 +255,26 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       mapa.flyTo([s.parada.lat, s.parada.lon], Math.max(mapa.getZoom(), 16), { duration: 0.6 });
       abrirParadaDe(paradaDe(f, s));
     }));
-    $('#vl-compartir')?.addEventListener('click', compartirFavoritas);
   }
 
   /* ------------------------------------------------------------------ compartir favoritas con un enlace (sin cuentas) */
   // Sin `accion`, el aviso de siempre (arriba, 6 s). Con `accion` ({ texto, alPulsar }, p. ej. «Deshacer»), abajo sobre la
-  // barra de pestañas y 8 s, con un botón; un aviso nuevo sustituye al anterior
+  // barra de pestañas y 8 s, con un botón; un aviso nuevo sustituye al anterior. Con el puntero encima o el foco dentro no se
+  // cierra (WCAG 2.2.1): el plazo vuelve a contar al soltarlo.
+  let duracion = 6000, encima = false;
+  const conPausa = new WeakSet();
+  function armarToast(caja) {
+    clearTimeout(estado.toastTimer);
+    if (!encima) estado.toastTimer = setTimeout(() => { caja.hidden = true; }, duracion);
+  }
   function mostrarToast(texto, accion = null) {
     const caja = $('#toast');
+    if (!conPausa.has(caja)) {
+      conPausa.add(caja);
+      ['pointerenter', 'focusin'].forEach((e) => caja.addEventListener(e, () => { encima = true; clearTimeout(estado.toastTimer); }));
+      ['pointerleave', 'focusout'].forEach((e) => caja.addEventListener(e, () => { encima = false; if (!caja.hidden) armarToast(caja); }));
+    }
+    encima = false;
     caja.classList.toggle('toast-accion', !!accion);
     caja.textContent = '';
     const frase = document.createElement('span');
@@ -215,8 +289,8 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       caja.append(b);
     }
     caja.hidden = false;
-    clearTimeout(estado.toastTimer);
-    estado.toastTimer = setTimeout(() => { caja.hidden = true; }, accion ? TOASTS_MS : 6000);
+    duracion = accion ? TOASTS_MS : 6000;
+    armarToast(caja);
   }
 
   async function compartirFavoritas() {
@@ -236,7 +310,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     history.replaceState(history.state, '', url);
     const nuevas = pedidasDelEnlace(valor, vl.favoritas);
     if (!nuevas.length) { mostrarToast(t('Esas favoritas ya las tenías.')); return; }
-    const pedidas = nuevas.slice(0, huecoDeFavoritas(vl.favoritas));      // solo las que caben
+    const pedidas = nuevas.slice(0, huecoDeFavoritas(vl.favoritas));      // solo las que caben; de las demás se avisa
     if (!pedidas.length) { mostrarToast(t('Máximo {n} líneas guardadas', { n: MAX_FAVORITAS })); return; }
     let datos = [];
     try {
@@ -250,9 +324,10 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     }
     const anadidas = nuevasFav.length - vl.favoritas.length;
     vl.favoritas = nuevasFav;
-    mostrarToast(tn(anadidas, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.'));
+    const sobran = nuevas.length - pedidas.length;
+    mostrarToast(tn(anadidas, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.') + (sobran > 0 ? ` ${tn(sobran, 'No cabe 1 más: máximo {max} líneas.', 'No caben {n} más: máximo {max} líneas.', { max: MAX_FAVORITAS })}` : ''));
     cargarFavoritas();
   }
 
-  return { alternarFavoritaLinea, cargarFavoritas, pintarFavoritas, pintarTusLineas, importarFavoritas, mostrarToast };
+  return { alternarFavoritaLinea, quitarFavoritaConDeshacer, cargarFavoritas, pintarFavoritas, pintarTusLineas, pintarViendo, importarFavoritas, mostrarToast };
 }

@@ -595,13 +595,13 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .barra-pestanas { display: flex; justify-content: space-around; height: calc(64px + env(safe-area-inset-bottom));
   padding: 6px 8px env(safe-area-inset-bottom); background: #fff; box-shadow: 0 -1px 0 var(--linea-sep); z-index: 950; }
 .pestana-app { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  border: 0; background: none; color: #8a929c; font-size: .74rem; font-weight: 700; cursor: pointer; border-radius: 12px; }
+  border: 0; background: none; color: #8a929c; font-size: max(min(.74rem, 3.3vw), .62rem); font-weight: 700; cursor: pointer; border-radius: 12px; }   /* 5 etiquetas: nunca más anchas que su quinto de pantalla (ni con la letra del sistema grande) */
 .pestana-app svg { width: 24px; height: 24px; fill: currentColor; }
 .pestana-app[aria-current="page"] { color: var(--primario); }
 .pestana-app[aria-current="page"] svg { background: var(--primario-suave); border-radius: 10px; padding: 2px 12px; width: 48px; }
 
 /* vista Líneas */
-.vista-lineas { position: absolute; inset: 0; z-index: 1001; display: flex; flex-direction: column; background: var(--fondo); }
+.vista-lineas, .vista-favoritos { position: absolute; inset: 0; z-index: 1001; display: flex; flex-direction: column; background: var(--fondo); }
 .vl-cabeza { padding: 12px 14px 8px; background: #fff; box-shadow: 0 1px 0 var(--linea-sep); }
 .vl-buscar input { width: 100%; height: 44px; border-radius: 12px; border: 0; background: var(--fondo); padding: 0 14px;
   font: inherit; font-size: 1rem; }
@@ -672,7 +672,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   .pestana-app[aria-current="page"] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .pestana-app[aria-current="page"] svg { background: none; padding: 0; width: 22px; }
   .pestana-app svg { width: 22px; height: 22px; }
-  .vista-lineas { right: auto; width: 440px; box-shadow: var(--sombra-fuerte); }
+  .vista-lineas, .vista-favoritos { right: auto; width: 440px; box-shadow: var(--sombra-fuerte); }
 
 }
 
@@ -701,7 +701,7 @@ body[data-vista="cerca"] .interruptor, body[data-vista="cerca"] .fuentes, body[d
 .fav-chip.apagada { opacity: .6; }
 .fav-chip:focus-visible, .cf-sentido:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 /* en Líneas y en Cerca, el panel de tus líneas no tapa nada */
-body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-mapa { display: none !important; }
+body[data-vista="lineas"] .favoritas-mapa, body[data-vista="favoritos"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-mapa { display: none !important; }
 @media (min-width: 900px) { .favoritas-mapa { left: calc(var(--ancho-panel) + 16px); bottom: 24px; } }
 
 
@@ -724,6 +724,8 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
 .toast.toast-accion[hidden] { display: none; }
 .toast-boton { flex: none; min-height: 44px; min-width: 44px; padding: 0 14px; border: 2px solid #fff; border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; }
 @media (min-width: 900px) { .toast.toast-accion { bottom: 24px; } }
+/* en Mapa, por encima del chip «Tus líneas ›» (a 16 px de la barra, 42 de alto) en vez de taparlo */
+@media (max-width: 899px) { body[data-vista="mapa"] .toast.toast-accion { bottom: calc(64px + 70px + env(safe-area-inset-bottom)); } }
 
 .vl-titulo-fila { display: flex; align-items: baseline; justify-content: space-between; }
 .vl-compartir { font-weight: 700; font-size: .85rem; padding: 8px 4px; }
@@ -836,7 +838,7 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="cerca"] .favoritas-m
   box-shadow: 0 0 0 2px rgba(31,157,85,.2); }
 @media (min-width: 900px) {
   .favoritas-mapa { right: auto; width: 380px; }      /* en escritorio no ocupa todo el ancho */
-  body[data-vista="lineas"] .filtro { left: 440px; }   /* la fila de operadores no queda bajo el panel de Líneas */
+  body[data-vista="lineas"] .filtro, body[data-vista="favoritos"] .filtro { left: 440px; }   /* la fila de operadores no queda bajo el panel de Líneas */
 }
 
 
@@ -860,7 +862,7 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 .aviso-zoom { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 640; padding: 5px 12px; border-radius: 999px;
   background: rgba(17, 20, 24, .72); color: #fff; font-size: .78rem; font-weight: 650; pointer-events: none; white-space: nowrap; }
 @media (max-width: 899px) { .aviso-zoom { top: 92px; } }      /* bajo los créditos del mapa */
-body[data-vista="lineas"] .aviso-zoom, body[data-vista="cerca"] .aviso-zoom { display: none; }
+body[data-vista="lineas"] .aviso-zoom, body[data-vista="favoritos"] .aviso-zoom, body[data-vista="cerca"] .aviso-zoom { display: none; }
 
 /* ================================================================== mapa despejado (7/12/2026) */
 /* sin fila de operadores arriba: los controles y los avisos suben */
@@ -889,7 +891,7 @@ body[data-vista="lineas"] .aviso-zoom, body[data-vista="cerca"] .aviso-zoom { di
 .chip-lineas .placa-linea { height: 28px; min-width: 32px; font-size: .82rem; }
 .chip-lineas .chip-mas { font-weight: 800; color: var(--suave); font-size: .8rem; }
 .chip-lineas .chip-ir { margin-left: 4px; color: var(--primario); font-weight: 750; font-size: .82rem; }
-body[data-vista="lineas"] .chip-lineas, body[data-vista="cerca"] .chip-lineas, .hoja-buses[data-abierta="true"] ~ .chip-lineas { display: none; }
+body[data-vista="lineas"] .chip-lineas, body[data-vista="favoritos"] .chip-lineas, body[data-vista="cerca"] .chip-lineas, .hoja-buses[data-abierta="true"] ~ .chip-lineas { display: none; }
 @media (min-width: 900px) { .chip-lineas { left: calc(var(--ancho-panel) + 16px); bottom: 24px; } }
 .favoritas-mapa { display: none !important; }
 /* «Tus líneas» en la pestaña Líneas */
@@ -904,6 +906,7 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="cerca"] .chip-lineas, .
 .tl-completo, .tl-quitar { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; font-size: .95rem; }
 .tl-completo[aria-pressed="true"] { background: var(--primario); color: #fff; }
 .tl-quitar { color: #c99a00; }
+.tl-quitar.tl-vista { color: var(--tinta); }      /* la × de «Viendo en el mapa» no es una ★: el ámbar es solo de la estrella */
 .tl-sentidos { margin-top: 4px; }
 .tl-sentido { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: baseline;
   padding: 6px 2px; border: 0; border-top: 1px solid var(--linea-sep); background: none; font: inherit; text-align: left; cursor: pointer; }
@@ -1079,7 +1082,7 @@ html:not([data-idioma="en"]) .vista-info [lang="en"] { display: none; }
 .texto-grande[aria-pressed="true"] .pastilla::after { transform: translateX(16px); }
 .texto-grande:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 .texto-grande-aa { font-size: 13px; } .texto-grande-aa b { font-size: 19px; }
-html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-cuerpo) { zoom: 1.2; }
+html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-cuerpo) { zoom: 1.2; }   /* Favoritos usa .vl-cuerpo */
 .vista-info { position: absolute; inset: 0; z-index: 1001; overflow-y: auto; background: var(--fondo); padding: 14px 18px 40px; }
 .vista-info h2 { margin: 22px 0 6px; font-size: 1rem; color: var(--primario); }
 .vista-info p, .vista-info li { font-size: .92rem; line-height: 1.5; color: var(--tinta); }
@@ -1144,8 +1147,7 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .estrella-parada[aria-pressed="true"] { color: #d99a00; }
 .estrella-parada:focus-visible { outline: 3px solid var(--primario); }
 .cerca-tarjeta h3 { display: flex; align-items: center; gap: 4px; }
-.cerca-tus { margin-bottom: 6px; }
-.cerca-tus .vl-titulo { margin-top: 4px; }
+#fav-paradas .vl-titulo:first-child { margin-top: 4px; }
 .nota.etiqueta { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 16px 2px 8px; }
 .nota:empty { display: none; }
 
@@ -1182,3 +1184,18 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .parada-seguida .ps-nombre { position: absolute; transform: translate(-50%, -34px); padding: 1px 7px; border-radius: 8px; background: #111; color: #fff;
   font-size: .72rem; font-weight: 800; white-space: nowrap; border: 1.5px solid #fff; }
 @media (prefers-reduced-motion: reduce) { .hoja-buses { transition: none; } }
+
+/* Favoritos (#159): quinta pestaña (estrella de contorno; maciza si es la activa) y su vista */
+.pestana-app { min-width: 0; white-space: nowrap; }
+.pestana-app .est-llena, .pestana-app[aria-current="page"] .est-contorno { display: none; }
+.pestana-app[aria-current="page"] .est-llena { display: inline; }
+@media (max-width: 380px) { .barra-pestanas { padding-left: 2px; padding-right: 2px; } }
+.fav-vacio { padding: 56px 18px 24px; text-align: center; }
+.fav-vacio-estrella { width: 56px; height: 56px; fill: none; stroke: var(--suave); stroke-width: 1.5; stroke-linejoin: round; }
+.fav-vacio h2 { margin: 12px 0 6px; font-size: 1.15rem; }
+.fav-vacio-botones { display: flex; flex-direction: column; gap: 10px; max-width: 300px; margin: 24px auto 0; }
+.fav-vacio-botones button { min-height: 48px; }
+.fav-vacio p { margin: 0 auto; max-width: 32ch; color: var(--suave); font-size: .95rem; line-height: 1.4; }
+.vista-favoritos .vl-cuerpo { padding-bottom: 32px; }
+.cerca-ver-fav { display: block; min-height: 44px; margin: 8px 2px; padding: 0 16px; border: 1.5px solid var(--primario); border-radius: 12px; background: #fff; color: var(--primario); font-weight: 700; cursor: pointer; }
+.cerca-ver-fav:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }

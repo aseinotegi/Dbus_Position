@@ -4,6 +4,21 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.72.0 · Pestaña Favoritos (#159, F2)
+
+**Hecho**: PR #174 (frontend), opción B del director con el plan del estratega: quinta pestaña con «Tus paradas» y
+«Tus líneas» movidas desde Cerca y Líneas, sin duplicar; vacío total (B3) con «Ver paradas cerca» y «Ver líneas» y
+vacíos parciales; Cerca con ★ en las guardadas y «Ver tus favoritos» sin ubicación; «Viendo en el mapa» en Líneas;
+chip «Tus líneas ›» que abre Favoritos con foco en el título; aviso único (`plataforma.favoritos.visto`), que no se
+marca si hay importación; seguir desde Favoritos vuelve a Favoritos; ★ que quita con deshacer y repinta solo su
+lista; salidas solo con Favoritos abierto; `allSettled` por tandas. Claves sin cambio, sin migración ni recorte.
+Estratega, sobre capturas: vacío fiel a B3, singular «No cabe 1 más», × de «Viendo» sin ámbar, chip a «Tus líneas»;
+las filas repetidas de Cerca eran del fixture. Revisor: BLOQUEADO (al vaciar una lista el foco caía en `body` y no se
+alcanzaba «Deshacer») y APROBADO; abre **Q27** (sin Safari ni móvil real, euskera B6, etiquetas de la barra que
+crecen solo en parte con letra grande). «Falla antes»: 48707321813 y 48711842847. Pruebas 608 → 632.
+**Decisión del equipo (IA)**: el modo «Editar» (F3, #160: ordenar y quitar en lote) va detrás del lanzamiento; el
+orden de guardado basta para salir.
+
 ## 11/12/2026 (viernes) · v0.71.0 · Paradas apiladas (#166, PA2)
 
 **Hecho**: PR #173 (frontend), segunda parte del plan del estratega: un único `markerClusterGroup` (radio 24 px, sin

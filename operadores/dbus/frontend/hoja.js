@@ -1,4 +1,4 @@
-/* Hoja de abajo (lista de buses, Cerca, Planifica) y pestañas de la app (Mapa · Líneas · Cerca · Información).
+/* Hoja de abajo (lista de buses, Cerca, Planifica) y pestañas de la app (Mapa · Líneas · Cerca · Favoritos · Información).
    Se enlaza con funciones porque necesita a Cerca, Líneas y las tarjetas, que se crean después. */
 // Qué panel de la hoja se oculta según la pestaña elegida
 export const panelesDe = (tab) => ({ cerca: tab !== 'cerca', planifica: tab !== 'planifica', lista: tab !== 'buses', planificando: tab === 'planifica' });
@@ -61,18 +61,20 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   }
   document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
 
-  function abrirVista(v) {
-    fuera.cerrarSeguir?.();            // el viaje que seguías se cierra al cambiar de pestaña
+  // `conservarSeguimiento`: seguir un viaje desde Favoritos lleva al mapa sin cerrarlo
+  function abrirVista(v, { conservarSeguimiento = false } = {}) {
+    if (!conservarSeguimiento) fuera.cerrarSeguir?.();            // el viaje que seguías se cierra al cambiar de pestaña
     document.body.dataset.vista = v;
     $('#vista-info').hidden = v !== 'info';
+    $('#vista-favoritos').hidden = v !== 'favoritos';
     if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();
     document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     $('#vista-lineas').hidden = v !== 'lineas';
     cerrarTarjeta();
     if (v === 'cerca') {
       cambiarTab('cerca'); alternarHoja(true);
-      fuera.pintarTusParadas();       // tus paradas, también sin ubicación
-      // Sin botón «Usar mi ubicación»: se pidió al empezar; si se denegó, solo una nota
+      // Sin botón «Usar mi ubicación»: se pidió al empezar; si se denegó, solo una nota (y «Ver tus favoritos», que no la necesitan)
+      fuera.pintarVerFavoritos();
       if (estado.yo) fuera.cargarCercanas(true);
       else fuera.avisoCerca('');
     }   // abierta y con la lista, sin pulsar nada
@@ -81,6 +83,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
       alternarHoja(false);
       if (!vl.detalle) fuera.cargarLineas();
     }
+    else if (v === 'favoritos') { alternarHoja(false); fuera.alAbrirFavoritos(); }
   }
   document.querySelectorAll('.pestana-app').forEach((b) => b.addEventListener('click', () => abrirVista(b.dataset.vista)));
   return { alternarHoja, cambiarTab, abrirVista };

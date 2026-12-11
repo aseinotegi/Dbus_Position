@@ -1,5 +1,5 @@
 /* Pestaña Líneas: las líneas de los transportes que tengas activos por secciones (y las estaciones de dBizi), el buscador,
-   «Tus líneas» arriba y la ficha de cada línea: tus paradas más cercanas con lo que falta, avisos, paradas y horarios.
+   «Viendo en el mapa» arriba y la ficha de cada línea: tus paradas más cercanas con lo que falta, avisos, paradas y horarios.
    Los avisos de los operadores se piden cada 10 min y se pintan donde haya una línea a la vista. */
 import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
@@ -19,7 +19,7 @@ const MOSTRAR_ADONDE = false;
 export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, fuera }) {
   const $ = (s) => document.querySelector(s);
   const { esFavorita, verLineaEnMapa } = lm;
-  const { alternarFavoritaLinea, pintarTusLineas } = favoritas;
+  const { alternarFavoritaLinea, pintarViendo } = favoritas;
   const { htmlHorario, pintarHorario, activarHorario } = horarios;
   const { abrirVista, htmlEstacionesBici, hayEstacionesBici, cargarEstacionesBici, abrirEstacionBici } = fuera;
   const avisosLinea = (op, linea) => avisosDeLinea(estado.avisos, op, linea);
@@ -31,7 +31,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
         if (!r.ok) return;
         estado.avisos = (await r.json()).avisos || [];
       } catch { return; }
-      if (document.body.dataset.vista === 'lineas') { if (vl.detalle) pintarDetalle(); else if ($('#vl-tus')) pintarTusLineas(); }
+      if (document.body.dataset.vista === 'lineas') { if (vl.detalle) pintarDetalle(); else if ($('#vl-viendo')) pintarViendo(); }
     }
 
   const gruposEnLineas = () => GRUPOS_LINEAS.filter(verGrupo);
@@ -87,14 +87,14 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
           + (buhos.length ? seccion(buhos, t('Búhos'), '') : ''); }).join('');
     const favs = vl.favoritas.filter(coincide);
     // «¿De dónde a dónde?» retirado (7/12/2026): duplicaba «¿A dónde vas?» (Google Maps), que se queda
-    $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-tus" aria-label="${t('Tus líneas')}"></section>` : '') + (!q && MOSTRAR_ADONDE ? htmlADonde() : '')
+    $('#vl-cuerpo').innerHTML = (!q ? `<section id="vl-viendo" aria-label="${t('Viendo en el mapa')}"></section>` : '') + (!q && MOSTRAR_ADONDE ? htmlADonde() : '')
       + (q && favs.length ? `<h2 class="vl-titulo">${t('Tus líneas')}</h2><ul class="vl-lista">${favs.map(filaLinea).join('')}</ul>` : '')
       + secciones
       + (q && !secciones ? `<p class="vl-nota">${t('Nada coincide.')}</p>` : '')
       + (!grupos.length && !verGrupo('bici') ? `<p class="vl-nota">${t('Elige arriba qué transportes ver.')}</p>` : '');
     $('#vl-cuerpo').querySelectorAll('.vl-linea[data-linea]').forEach((b) => b.addEventListener('click', () => abrirLinea(b.dataset.operador, b.dataset.linea)));
     $('#vl-cuerpo').querySelectorAll('.vl-bici').forEach((b) => b.addEventListener('click', () => { abrirVista('mapa'); abrirEstacionBici(b.dataset.bici); }));
-    if (!q) pintarTusLineas();
+    if (!q) pintarViendo();
     if (!q && MOSTRAR_ADONDE) iniciarADonde();
   }
 
