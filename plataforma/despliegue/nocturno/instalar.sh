@@ -22,7 +22,9 @@ else
     exit 1
 fi
 
-install -o root -g root -m 0644 mugituz-despliegue.service mugituz-despliegue.timer /etc/systemd/system/
+install -o root -g root -m 0644 mugituz-despliegue.service mugituz-despliegue.timer \
+    mugituz-despliegue-arranque.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now mugituz-despliegue.timer
+systemctl enable mugituz-despliegue-arranque.service
 systemctl list-timers mugituz-despliegue.timer --no-pager

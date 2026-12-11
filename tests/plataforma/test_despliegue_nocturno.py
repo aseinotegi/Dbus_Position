@@ -40,6 +40,8 @@ class Mundo(md.Sistema):
         self.cambios = opciones.get('cambios', ['plataforma/api/app.py'])
         self.falla_preparar = opciones.get('falla_preparar', False)
         self.corte = opciones.get('corte')  # 'sigterm' o 'luz' justo después de `up -d`
+        self.sigterm_al_revertir = opciones.get('sigterm_al_revertir', False)
+        self.protegido = False
         self.reloj = AHORA
         self.avisos, self.ordenes = [], []
         self.n = 0
@@ -64,6 +66,9 @@ class Mundo(md.Sistema):
         for s in self.reinicia:  # solo la versión nueva es inestable
             if self.contenedores[s]['imagen'] == 'img-nuevo':
                 self.contenedores[s]['reinicios'] += 1
+
+    def proteger(self):
+        self.protegido = True  # el guion real ignora SIGTERM y SIGINT desde aquí
 
     def avisar(self, texto, urgente=False):
         self.avisos.append((texto, urgente))
@@ -148,8 +153,9 @@ class Mundo(md.Sistema):
             for s in APP:
                 salud = 'unhealthy' if s in self.enfermos_tras_up else 'healthy'
                 self.contenedores[s] = self._nuevo('img-nuevo', salud)
-            if self.falla_preparar:
-                self.contenedores['preparar-bd'] = {**self._nuevo('img-nuevo'), 'estado': 'exited', 'salida': 1}
+            # `up -d` vuelve a ejecutar la migración (preparar-bd) antes de los servicios que dependen de ella
+            self.contenedores['preparar-bd'] = {**self._nuevo('img-nuevo'), 'estado': 'exited',
+                                                'salida': 1 if self.falla_preparar else 0}
             if self.corte == 'sigterm':
                 self.corte = None
                 raise md.Interrumpido('SIGTERM')
@@ -159,6 +165,10 @@ class Mundo(md.Sistema):
             return 0, ''
         if a[0] == 'up':
             servicio = a[-1]
+            if servicio in APP and self.sigterm_al_revertir and servicio == 'dbus':
+                self.sigterm_al_revertir = False
+                if not self.protegido:
+                    raise md.Interrumpido('SIGTERM')
             if servicio in APP:
                 imagen = self.imagenes['transporte-app:local']
                 self.contenedores[servicio] = self._nuevo(imagen, 'unhealthy' if self.reversion_enferma else 'healthy')
@@ -318,6 +328,41 @@ class DespliegueNocturno(unittest.TestCase):
         self.assertEqual(self.ultimo()['resultado'], 'revertido')
         self.assertIn('preparar-bd: terminó con código 1', self.ultimo()['problemas'])
         self.assertFalse(m.avisos[-1][0].startswith('URGENTE'))
+
+    def test_tras_una_migracion_fallida_el_arreglo_se_despliega_la_noche_siguiente(self):
+        m = self.mundo(falla_preparar=True)
+        md.nocturno(m)
+        m.hoy, m.origin, m.falla_preparar = (lambda: '2026-12-13'), 'c' * 40, False
+        self.assertEqual(md.nocturno(m), 0)
+        self.assertEqual(m.head, 'c' * 40)
+        self.assertEqual(self.ultimo()['resultado'], 'desplegado')
+
+    def test_sigterm_durante_la_vuelta_atras_no_la_corta(self):
+        m = self.mundo(enfermos_tras_up={'dbus'}, sigterm_al_revertir=True)
+        self.assertEqual(md.nocturno(m), 1)
+        self.assertTrue(m.protegido)
+        self.assertTrue(all(m.contenedores[s]['imagen'] == 'img-viejo' for s in APP))
+        self.assertEqual(self.ultimo()['resultado'], 'revertido')
+
+    def test_reversion_fallida_se_reintenta_y_avisa_cada_noche(self):
+        m = self.mundo(enfermos_tras_up={'dbus'}, reversion_enferma=True)
+        self.assertEqual(md.nocturno(m), 2)
+        m.hoy, m.reversion_enferma = (lambda: '2026-12-13'), False
+        m.avisos.clear()
+        self.assertEqual(md.nocturno(m), 1)
+        self.assertTrue(all(m.contenedores[s]['salud'] == 'healthy' for s in APP))
+        self.assertEqual(self.ultimo()['resultado'], 'interrumpido, revertido')
+        self.assertTrue(m.avisos and m.avisos[-1][1])
+
+    def test_al_arrancar_recupera_solo_lo_que_quedo_a_medias(self):
+        m = self.mundo()
+        self.assertEqual(md.recuperar_al_arrancar(m), 0)
+        self.assertFalse(m.llamadas('docker', 'compose', 'up'))
+        m = self.mundo(corte='luz', enfermos_tras_up={'dbus'})
+        with self.assertRaises(Corte):
+            md.nocturno(m)
+        self.assertEqual(md.recuperar_al_arrancar(m), 1)
+        self.assertTrue(all(m.contenedores[s]['imagen'] == 'img-viejo' for s in APP))
 
     def test_tras_revertir_la_etiqueta_de_la_imagen_vuelve_a_la_anterior(self):
         m = self.mundo(enfermos_tras_up={'dbus'})

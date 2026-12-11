@@ -1,0 +1,19 @@
+[Unit]
+Description=Recupera un despliegue de gipuzkoa mugituz que un apagado dejó a medias (#91)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=despliegue
+Group=despliegue
+# Deja que Docker levante los contenedores con su política de reinicio antes de mirar
+ExecStartPre=/bin/sleep 120
+# Si no hay nada a medias, no hace nada
+ExecStart=/usr/bin/sudo -n -u as /usr/local/sbin/mugituz-despliegue recuperar
+TimeoutStartSec=2h
+KillMode=mixed
+TimeoutStopSec=30min
+
+[Install]
+WantedBy=multi-user.target

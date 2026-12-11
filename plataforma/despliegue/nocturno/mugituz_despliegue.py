@@ -10,6 +10,7 @@ sudo con órdenes fijas, sin argumentos libres ni variables de entorno:
   revertir  Vuelve a la revisión e imágenes anteriores al último despliegue nocturno, o al de antes de uno
             interrumpido.
   estado    Muestra el último despliegue y la reversión guardada.
+  recuperar Al arrancar la máquina: si un despliegue quedó a medias o su vuelta atrás falló, vuelve a lo de antes.
   aprobar   Solo `as`, sin sudo: autoriza que esta noche se despliegue lo último de main aunque cambie la
             configuración de Docker (Compose o Dockerfile), que se ejecuta con los privilegios de `as`.
 
@@ -101,6 +102,11 @@ class Sistema:
 
     def hoy(self):
         return dt.datetime.now().date().isoformat()
+
+    def proteger(self):
+        """Desde que empieza una vuelta atrás, ni SIGTERM ni Ctrl-C la cortan a medias."""
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
 
     def dormir(self, segundos):
         time.sleep(segundos)
@@ -323,6 +329,7 @@ def verificar(s, esperados, preparar=True):
 
 def revertir_a(s, previo):
     """Vuelve a la revisión y a las imágenes exactas de `previo` y comprueba que queda sano."""
+    s.proteger()
     if git(s, 'rev-parse', 'HEAD') != previo['commit']:
         git(s, 'reset', '--keep', previo['commit'])
     otros = [n for n in previo['en_marcha'] if n not in previo['imagenes']]
@@ -349,14 +356,17 @@ def en_su_sitio(s, previo):
 
 
 def recuperar(s, ultimo):
-    """Un despliegue que quedó «en curso» se interrumpió: vuelve a lo de antes, salvo que ya esté así."""
+    """Un despliegue que quedó «en curso» (interrumpido) o en «reversión fallida»: vuelve a lo de antes, salvo que
+    producción ya esté así y sana. Se repite cada noche y en cada arranque hasta conseguirlo."""
     previo = leer_json(s.cfg.estado / 'previo.json')
     nombre = f'{ultimo.get("version") or ""} ({str(ultimo.get("hasta", ""))[:7]})'
     if previo and en_su_sitio(s, previo) and not problemas_contenedores(s, previo['en_marcha'], lentos(s), False)[0]:
-        ultimo.update(resultado='interrumpido sin cambios', fin=s.ahora().isoformat(timespec='seconds'))
+        fallida = ultimo.get('resultado') == 'reversión fallida'
+        ultimo.update(resultado='revertido' if fallida else 'interrumpido sin cambios',
+                      fin=s.ahora().isoformat(timespec='seconds'))
         escribir_json(s.cfg.estado / 'ultimo.json', ultimo)
-        s.avisar(f'El despliegue de {nombre} se interrumpió antes de tocar los contenedores; producción sigue '
-                 f'en {previo["commit"][:7]} y sana.', urgente=True)
+        s.avisar(f'El despliegue de {nombre} no terminó; producción está en {previo["commit"][:7]} y sana.',
+                 urgente=True)
         return 1
     try:
         tras = revertir_a(s, previo) if previo else ['no hay reversión guardada']
@@ -393,7 +403,7 @@ def nocturno(s):
     c = s.cfg
     hoy = s.hoy()
     ultimo = leer_json(c.estado / 'ultimo.json')
-    if ultimo.get('resultado') == 'en curso':  # con el cerrojo libre: el anterior se cortó a medias
+    if ultimo.get('resultado') in ('en curso', 'reversión fallida'):  # cortado a medias o sin volver atrás
         return recuperar(s, ultimo)
     if ultimo.get('fecha') == hoy:
         s.registrar(f'Ya hubo un intento hoy ({ultimo.get("resultado")}); el siguiente, mañana.')
@@ -407,7 +417,7 @@ def nocturno(s):
     if actual == nuevo:
         s.registrar(f'Sin novedades: producción ya está en {actual[:7]}.')
         return 0
-    if ultimo.get('resultado') in ('revertido', 'reversión fallida') and ultimo.get('hasta') == nuevo:
+    if ultimo.get('resultado') == 'revertido' and ultimo.get('hasta') == nuevo:
         s.registrar(f'main sigue en {nuevo[:7]}, que se revirtió: espero a un arreglo.')
         return 0
     if s.orden('git', 'merge-base', '--is-ancestor', actual, nuevo, comprobar=False).returncode:
@@ -424,7 +434,8 @@ def nocturno(s):
                  f'/usr/local/sbin/mugituz-despliegue aprobar', urgente=True)
         return 0
     en_marcha = sorted(n for n, x in servicios(s).items() if x['estado'] == 'running')
-    antes, _ = problemas_contenedores(s, en_marcha, lentos(s))
+    # preparar-bd no cuenta: tras revertir una migración fallida queda su contenedor con código ≠ 0
+    antes, _ = problemas_contenedores(s, en_marcha, lentos(s), preparar=False)
     if antes:
         s.avisar(f'No despliego {nuevo[:7]}: producción ya no estaba sana ({"; ".join(antes)[:300]}).', urgente=True)
         return 1
@@ -463,6 +474,8 @@ def nocturno(s):
     except Fallo as e:
         try:
             git(s, 'reset', '--keep', actual)
+            if previo.get('etiqueta'):
+                s.orden('docker', 'tag', previo['etiqueta'], c.imagen)
         except Fallo as e2:
             return terminar('fallo de construcción', f'No despliego {nombre}: la imagen no se construye y git no '
                             f'vuelve a {actual[:7]} ({e2}). Contenedores sin tocar.', 2, True)
@@ -496,7 +509,7 @@ def revertir(s):
     if not ultimo or not previo:
         print('No hay ningún despliegue nocturno que revertir.')
         return 1
-    if ultimo.get('resultado') == 'en curso':  # con el cerrojo libre: se cortó a medias
+    if ultimo.get('resultado') in ('en curso', 'reversión fallida'):  # cortado a medias o sin volver atrás
         return recuperar(s, ultimo)
     if ultimo.get('resultado') != 'desplegado':
         print(f'El último despliegue terminó en «{ultimo.get("resultado")}»: no hay nada que revertir.')
@@ -529,6 +542,13 @@ def estado(s):
     return 0
 
 
+def recuperar_al_arrancar(s):
+    ultimo = leer_json(s.cfg.estado / 'ultimo.json')
+    if ultimo.get('resultado') in ('en curso', 'reversión fallida'):
+        return recuperar(s, ultimo)
+    return 0
+
+
 def aprobar(s):
     if pwd.getpwuid(os.getuid()).pw_name != 'as' or os.environ.get('SUDO_USER'):
         print('Solo lo aprueba as directamente (sin sudo).', file=sys.stderr)
@@ -542,7 +562,8 @@ def aprobar(s):
     return 0
 
 
-ORDENES = {'nocturno': nocturno, 'revertir': revertir, 'estado': estado, 'aprobar': aprobar}
+ORDENES = {'nocturno': nocturno, 'revertir': revertir, 'estado': estado, 'aprobar': aprobar,
+           'recuperar': recuperar_al_arrancar}
 
 
 def _sigterm(_senal, _marco):

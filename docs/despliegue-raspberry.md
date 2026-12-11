@@ -85,8 +85,11 @@ Cada noche, el guion:
    (los de salud lenta, como `fondo-mapa`, basta con que estén arrancando); `preparar-bd` terminado con código 0; 8001 `/salud`, 8002 `/salud`, 8003 `/` y 8004 `/api/v1/estado` con 2xx;
    y, 2 minutos después, sin reinicios.
 6. Si algo falla, **vuelve solo** a la revisión y a las imágenes guardadas, comprueba que queda sano y avisa al
-   móvil (`AVISOS_NTFY`). Si la vuelta atrás tampoco queda sana, aviso urgente. Un SIGTERM a mitad (apagado,
-   `systemctl stop`) también provoca la vuelta atrás.
+   móvil (`AVISOS_NTFY`). Si la vuelta atrás tampoco queda sana, aviso urgente y se reintenta cada noche hasta
+   conseguirlo. Un SIGTERM a mitad del despliegue (apagado, `systemctl stop`) también provoca la vuelta atrás, y
+   una vez empezada, ni SIGTERM ni Ctrl-C la cortan.
+7. Tras un corte de luz, `mugituz-despliegue-arranque.service` (2 min después de arrancar) recupera lo que quedara
+   a medias; si no hay nada, no hace nada.
 
 Suele terminar antes de las 04:30, cuando empieza el análisis diario de Dbus (`dbus-analisis`); un despliegue
 largo que lo recree a esa hora puede cortar ese análisis (Q29 e).
