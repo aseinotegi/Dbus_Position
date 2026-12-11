@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.70.4] · 11/12/2026 · Paradas más fáciles de acertar
+- Cada parada y estación se puede tocar en un cuadrado de 44 px, aunque el dibujo siga igual de pequeño. Si hay
+  varias cerca, se abre la más próxima a tu dedo, no la que está pintada encima.
+- Los trenes ya no tapan las paradas de debajo con su caja transparente, como se hizo con los buses en la 0.70.3.
+- Los buses y los trenes siguen respondiendo primero aunque tengan una parada justo al lado.
+- Tocar cerca de una parada pero lejos de su centro funciona como tocar el mapa: cierra la ficha y llega a lo que
+  haya debajo, como una estación de bici.
+
 ## [0.70.3] · 10/12/2026 · Las paradas responden al toque
 - Si estabas siguiendo un autobús, tocar una parada (o un tren o una estación de bici) no hacía nada visible: la
   etiqueta del seguimiento tapaba la ficha. Ahora el seguimiento se cierra y la ficha se ve entera.

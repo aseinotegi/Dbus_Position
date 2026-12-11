@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.70.4 · Paradas: área tocable de 44 px (#165, PA1)
+
+**Hecho**: PR #168 (frontend), primera parte del plan del estratega para las paradas apiladas: caja tocable de 44×44
+en paradas y estaciones (disco igual); `paradaDelToque` abre la más cercana al dedo dentro de 22 px (empate por id
+numérico); un toque más lejano se repite sobre lo de debajo (mapa, clústeres, bicis) sin bucle; el icono de tren solo
+es tocable en imagen, placa y un círculo de 26 px. Revisor: BLOQUEADO (las paradas robaban el toque a un bus con una
+parada 18 px al sur y al E1 parado sobre Amara; el humo usaba `elementsFromPoint`) y APROBADO tras dar
+`zIndexOffset: 5000` a buses y trenes, con humo de toque real (`--junto-al-bus`). «Falla antes»: 48665192820 y
+48675645514. Pruebas 577 → 585. Medición (simulación de la regla, parada×zoom en 390 px): ≥ 50 % tapadas, «Todo»
+34,1 % → 17,4 % y solo Dbus 21,5 % → 7,0 %; > 25 % tapadas no baja (45 → 52 %): lo resuelve PA2 (#166), que debe
+versionar el script de medición.
+
 ## 11/12/2026 (viernes) · sin versión · Pruebas de /linea sin fecha local (#169)
 
 **Hecho**: el revisor del #168 vio que `test_linea_otro_dia*` usaban `date.today()` en UTC mientras la API usa la
