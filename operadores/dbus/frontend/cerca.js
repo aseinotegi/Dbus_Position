@@ -2,7 +2,7 @@
    las lista con lo que falta en cada una y pone sus marcas numeradas en el mapa (el mismo número en la lista y en el
    mapa). La selección y el reparto son funciones puras. Lista, marcas y salidas se pintan por separado para que la
    hoja pueda recogerse al tocar fuera (#119) sin tocar esta lógica. */
-import { esc, color, metros, distHaversine } from './util.js';
+import { esc, color, metros, distHaversine, leerLS } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
@@ -25,9 +25,53 @@ export function conDistancia(paradas, yo, activo, distancia = distHaversine) {
 }
 export const minutosAPie = (m) => Math.max(1, Math.round(m / 80));
 
-export const htmlTarjetaCerca = (p, i) => `<div class="parada-card cerca-tarjeta" data-i="${i}" data-id="${esc(p.id)}">
+/* A9-1 (#176): Cerca desde un lugar elegido. El lugar NUNCA es la ubicación de la persona: va en `estado.puntoCerca`
+   ({lat, lon, nombre, origen}) y no en `estado.yo`, para que ninguna pieza lo trate como «tú» (distancias, «a pie», ★…). */
+export const GIPUZKOA_LIMITES = [[42.9, -2.65], [43.45, -1.7]];      // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
+export const CLAVE_PUNTO = 'plataforma.cerca.punto';
+export const NOMBRE_MAX = 80, ORIGENES_LUGAR = ['centro', 'busqueda'];
+export const enGipuzkoa = (lat, lon) => typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon)
+  && lat >= GIPUZKOA_LIMITES[0][0] && lat <= GIPUZKOA_LIMITES[1][0] && lon >= GIPUZKOA_LIMITES[0][1] && lon <= GIPUZKOA_LIMITES[1][1];
+// Lo guardado en el móvil no se fía: solo vale con lat/lon finitos dentro de Gipuzkoa, nombre de 1 a 80 caracteres y un origen conocido
+export function lugarValido(o) {
+  if (!o || typeof o !== 'object' || !enGipuzkoa(o.lat, o.lon)) return null;
+  if (typeof o.nombre !== 'string' || !o.nombre.trim() || o.nombre.length > NOMBRE_MAX || !ORIGENES_LUGAR.includes(o.origen)) return null;
+  return { lat: o.lat, lon: o.lon, nombre: o.nombre, origen: o.origen };
+}
+// «Ubicación útil»: la real dentro de Gipuzkoa, o la de ?yo= (que hace de ubicación para enseñar la maqueta)
+export const ubicacionUtil = (yo) => !!yo && (!!yo.simulada || enGipuzkoa(yo.lat, yo.lon));
+// De dónde sale Cerca: el lugar elegido, si no una ubicación útil, si no el panel para elegir un lugar
+export function origenCerca({ punto, yo }) {
+  if (punto) return { tipo: 'lugar', lat: punto.lat, lon: punto.lon, nombre: punto.nombre, origen: punto.origen };
+  if (ubicacionUtil(yo)) return { tipo: 'ubicacion', lat: yo.lat, lon: yo.lon, simulada: !!yo.simulada };
+  return { tipo: 'panel' };
+}
+// Qué dice el panel según el estado de la ubicación (`pendiente | ok | denegada | fallo | no-disponible`); el reintento solo tras un error temporal
+export function textoPanel({ ubicacion, yo }) {
+  if (yo && !ubicacionUtil(yo)) return { clave: 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.', reintento: false };
+  const textos = {
+    denegada: 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.',
+    fallo: 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.',
+    'no-disponible': 'Aquí no se puede obtener la ubicación: elige un lugar.',
+  }[ubicacion];
+  return { clave: textos || 'Buscando tu ubicación…', reintento: ubicacion === 'fallo' };
+}
+// Título y subtítulo de la hoja: «n paradas cerca del lugar elegido» nunca dice «de ti»
+export function tituloCerca(tipo, n, ubicacion) {
+  if (tipo === 'panel') return { resumen: t(ubicacion === 'pendiente' ? 'Paradas cerca de ti' : 'Sin tu ubicación: elige un lugar'), sub: '' };
+  const [uno, varios] = tipo === 'lugar' ? ['1 parada cerca del lugar elegido', '{n} paradas cerca del lugar elegido'] : ['1 parada cerca de ti', '{n} paradas cerca de ti'];
+  return { resumen: t(n === 1 ? uno : varios, { n }), sub: t('Toca para ver lo que falta en cada una') };
+}
+// Lo que se enseña del lugar: el centro del mapa sale en el idioma de ahora, aunque se guardara en otro
+export const nombreLugar = (l) => (l.origen === 'centro' ? t('Centro del mapa') : l.nombre);
+// Desde un lugar no hay «min a pie» (no vas a salir de ahí) y a menos de 30 m solo se dice el operador
+export const textoDistanciaCerca = (p, deLugar) => (deLugar
+  ? (p.distancia_m < 30 ? '' : ` · ${metros(p.distancia_m)}`)
+  : ` · ${metros(p.distancia_m)} · ${t('{n} min a pie', { n: minutosAPie(p.distancia_m) })}`);
+
+export const htmlTarjetaCerca = (p, i, deLugar = false) => `<div class="parada-card cerca-tarjeta" data-i="${i}" data-id="${esc(p.id)}">
       <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
-        <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${esc(t(GRUPOS[p.grupo]?.nombre || ''))} · ${metros(p.distancia_m)} · ${t('{n} min a pie', { n: minutosAPie(p.distancia_m) })}</small></span></button></h3>
+        <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${esc(t(GRUPOS[p.grupo]?.nombre || ''))}${textoDistanciaCerca(p, deLugar)}</small></span></button></h3>
       <ul class="llegadas" id="cerca-salidas-${i}"><li class="sin-pasos">${t('Cargando…')}</li></ul></div>`;
 
 // Las 4 primeras salidas de una parada (lo que falta para cada línea, como en su tarjeta). Cada fila es un botón (mínimo
@@ -56,41 +100,105 @@ export function ponerSalidas(ul, nuevo) {
 export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs, alSalidas, abrirVista, hayFavoritos }) {
   const $ = (s) => document.querySelector(s);
   const avisoCerca = (texto) => { $('#cerca-nota').textContent = texto; };
-  // Sin ubicación, Cerca no tiene lista: si hay favoritos (se ven sin ubicación), un botón lleva a ellos
-  function pintarVerFavoritos() { $('#cerca-ver-fav').hidden = !!estado.yo || !hayFavoritos(); }
+  const enCerca = () => document.body.dataset.vista === 'cerca';
+  const enfocarNota = () => $('#cerca-nota').focus?.();        // tras algo que hace la persona: el foco va a lo que cambia (nunca en un cambio automático)
+  const origen = () => origenCerca({ punto: estado.puntoCerca, yo: estado.yo });
+  const repintarHoja = () => pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
+  if (!navigator.geolocation || !window.isSecureContext) estado.ubicacion = 'no-disponible';
+  estado.puntoCerca = lugarValido(leerLS(CLAVE_PUNTO, null, localStorage));      // el lugar elegido sigue ahí al volver
+
+  // Sin lugar ni ubicación útil, Cerca no tiene lista: un panel para elegir un lugar (y, si hay favoritos, «Ver tus favoritos»)
+  function pintarVerFavoritos() {
+    const panel = origen().tipo === 'panel';
+    $('#cerca-panel').hidden = !panel;
+    $('#cerca-ver-fav').hidden = !panel || !hayFavoritos();
+  }
   $('#cerca-ver-fav').addEventListener('click', () => abrirVista('favoritos'));
 
+  function descartarLugar() {
+    estado.puntoCerca = null;
+    borrarClave();
+  }
+  function guardarLugar(l) {
+    estado.puntoCerca = l;
+    try { localStorage.setItem(CLAVE_PUNTO, JSON.stringify(l)); } catch { /* sin almacén: vale mientras no se cierre la app */ }
+  }
+  // Lo que cuelga de la lista del lugar: «Cambiar de lugar» (sin ubicación real) o «Usar mi ubicación» (con ella)
+  function pintarAcciones() {
+    const lugar = origen().tipo === 'lugar', real = !!estado.yo && !estado.yo.simulada && ubicacionUtil(estado.yo);
+    $('#cerca-acciones').hidden = !lugar;
+    $('#cerca-cambiar').hidden = real;
+    $('#cerca-usar-yo').hidden = !real;
+  }
+
+  function pintarPanel() {
+    estado.cerca = null;
+    estado.capaCerca.clearLayers();
+    $('#cerca-lista').innerHTML = '';
+    $('#cerca-nota').classList.remove('etiqueta');
+    const x = textoPanel({ ubicacion: estado.ubicacion, yo: estado.yo });
+    avisoCerca(t(x.clave));
+    pintarVerFavoritos();
+    pintarAcciones();
+    $('#cerca-reintentar').hidden = !x.reintento;
+    estado.cercaTitulo = tituloCerca('panel', 0, estado.ubicacion);
+    repintarHoja();
+  }
+  // Un cambio de la ubicación mientras se ve el panel (o Cerca sin lista): se repinta sin mover el foco
+  const repintarPanel = () => { if (enCerca() && origen().tipo === 'panel') pintarPanel(); };
+
+  // Lo que dice el navegador al fallar: 1 = sin permiso (se va la ubicación que hubiera); 2 y 3 = fallo temporal, solo si no hay posición
+  function errorUbicacion(err) {
+    const real = !!estado.yo && !estado.yo.simulada;
+    if (err.code === 1) {
+      estado.ubicacion = 'denegada';
+      if (real) {
+        estado.yo = null;
+        estado.yoMarker?.remove(); estado.yoMarker = null;
+        clearInterval(estado.cercaTimer); estado.cercaTimer = null;
+        if (!estado.puntoCerca) { estado.cerca = null; estado.capaCerca.clearLayers(); }
+        cargarFavoritas();
+      }
+    } else if (!estado.yo) estado.ubicacion = 'fallo';
+    else return;
+    if (enCerca()) { if (origen().tipo === 'lugar') pintarAcciones(); else cargarCercanas(false); }
+  }
+
   function pedirUbicacion(centrar) {
-    const sinUbicacion = (t) => { avisoCerca(t); if (centrar) avisoBreve(t); };
+    const sinUbicacion = (texto) => { estado.ubicacion = 'no-disponible'; repintarPanel(); if (centrar) avisoBreve(texto); };
     if (!navigator.geolocation) return sinUbicacion(t('Este navegador no permite obtener la ubicación.'));
     if (!window.isSecureContext) return sinUbicacion(t('El navegador solo da la ubicación en páginas seguras (https).'));
-    avisoCerca(t('Buscando tu ubicación…'));
+    if (!estado.yo) { estado.ubicacion = 'pendiente'; repintarPanel(); }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        estado.ubicacionDenegada = false;
         if (centrar) $('#aviso-breve').hidden = true;
         fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false);
         if (centrar) mapa.setView([pos.coords.latitude, pos.coords.longitude], Math.max(mapa.getZoom(), 16));
       },
       (err) => {
-        if (err.code === 1) estado.ubicacionDenegada = true;      // el navegador no volverá a preguntar
-        const texto = err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.')
-          : t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.');
-        avisoCerca(texto);
-        if (centrar) avisoBreve(err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.') : texto);
+        errorUbicacion(err);
+        if (centrar) avisoBreve(err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.') : t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'));
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   }
 
   function marcarYo(lat, lon, simulada) {
     estado.yo = { lat, lon, simulada };
-    pintarVerFavoritos();
+    if (!simulada) estado.ubicacion = 'ok';
     if (!estado.yoMarker) {
       estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
     }
-    estado.yoMarker.setLatLng([lat, lon]).bindTooltip(simulada ? 'Ubicación elegida' : 'Estás aquí');
-    if (!simulada && document.body.dataset.vista === 'cerca' && !estado.cerca) cargarCercanas(true);
+    estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));
+    // Llega una ubicación útil con un lugar elegido: fuera de Cerca el lugar se descarta; dentro, la lista no cambia y se ofrece «Usar mi ubicación»
+    if (estado.puntoCerca && ubicacionUtil(estado.yo)) {
+      if (!enCerca()) { descartarLugar(); estado.cerca = null; estado.capaCerca.clearLayers(); }
+      else { borrarClave(); pintarAcciones(); }
+    }
+    if (enCerca() && !estado.cerca) cargarCercanas(true);
+    else pintarVerFavoritos();
   }
+  // La clave se borra al llegar la ubicación: el lugar queda solo en esta pantalla, hasta que se cambie
+  function borrarClave() { try { localStorage.removeItem(CLAVE_PUNTO); } catch { /* ver guardarLugar */ } }
 
   function fijarUbicacion(lat, lon, simulada) {
     marcarYo(lat, lon, simulada);
@@ -101,23 +209,26 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
 
   // Con paradas dentro del radio, la cabecera es una etiqueta («Cerca de ti · a menos de 1 km»); si no, la frase de siempre
   const textoRadio = (m) => (m < 1000 ? `${m} m` : `${+(m / 1000).toFixed(1)} km`.replace('.', ','));
-  function notaCerca(lista, dentro) {
+  function notaCerca(lista, dentro, o) {
     const nota = $('#cerca-nota');
     nota.classList.toggle('etiqueta', !!lista.length && dentro);
+    const quien = o.tipo === 'lugar' ? nombreLugar(o) : t(o.simulada ? 'Desde el punto elegido' : 'Cerca de ti');
     avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
-      : dentro ? `${t(estado.yo.simulada ? 'Desde el punto elegido' : 'Cerca de ti')} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`
+      : dentro ? `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`
         : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
   }
 
-  function pintarListaCerca(lista) {
-    $('#cerca-lista').innerHTML = lista.map(htmlTarjetaCerca).join('');
+  function pintarListaCerca(lista, deLugar) {
+    $('#cerca-lista').innerHTML = lista.map((p, i) => htmlTarjetaCerca(p, i, deLugar)).join('');
     $('#cerca-lista').querySelectorAll('.cerca-cab').forEach((bt) => bt.addEventListener('click', () => paradas.abrirParadaDe(lista[bt.dataset.i])));
     $('#cerca-lista').querySelectorAll('.cerca-tarjeta').forEach((el) => tus.ponerEstrella(el, lista[el.dataset.i]));      // una guardada sale en su sitio, con la ★ llena
   }
   // Numeradas como en la lista, para saber cuál es cuál en el mapa
-  function pintarMarcasCerca(lista, yo) {
+  function pintarMarcasCerca(lista, desde, deLugar) {
     estado.capaCerca.clearLayers();
-    const lim = L.latLngBounds([[yo.lat, yo.lng]]);
+    const lim = L.latLngBounds([[desde.lat, desde.lng]]);
+    // El lugar elegido lleva su marca (un punto blanco con borde oscuro): nunca la de «tú» (.yo)
+    if (deLugar) L.marker(desde, { zIndexOffset: 900, keyboard: false, icon: L.divIcon({ className: '', iconSize: [18, 18], html: `<div class="punto-elegido" title="${esc(t('Lugar elegido'))}"></div>` }) }).addTo(estado.capaCerca);
     lista.forEach((p, i) => {
       L.marker([p.lat, p.lon], { pane: 'lineaSel', zIndexOffset: 1500, keyboard: false, title: `${i + 1}. ${p.nombre}`,
         icon: L.divIcon({ className: 'cerca-marca', iconSize: [24, 24], iconAnchor: [12, 12], html: `<span>${i + 1}</span>` }) })
@@ -145,22 +256,51 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   // lo que sigues desde una fila. Si la ubicación se fijó con el botón ⌖, ya hay otro temporizador que repinta todo
   setInterval(() => { if (document.body.dataset.vista === 'cerca' && estado.cerca?.paradas && !estado.cercaTimer) pintarSalidasCerca(estado.cerca.paradas); }, refrescoMs);
 
-  async function cargarCercanas(encuadrar) {
-    if (!estado.yo) return;
+  function cargarCercanas(encuadrar) {
+    const o = origen();
+    if (o.tipo === 'panel') return pintarPanel();
     if (encuadrar !== false) cargarFavoritas();
     if (!estado.todas.length) { avisoCerca(t('Cargando las paradas…')); return; }
     estado.estaciones ||= agruparEstaciones(estado.todas);
-    const yo = L.latLng(estado.yo.lat, estado.yo.lon);
-    const todas = conDistancia(estado.estaciones, estado.yo, verGrupo);
+    const desde = L.latLng(o.lat, o.lon), deLugar = o.tipo === 'lugar';
+    const todas = conDistancia(estado.estaciones, o, verGrupo);
     const { lista, dentro } = seleccionarCercanas(todas, CERCA_RADIO_M, CERCA_MAX, CERCA_MIN);
-    estado.cerca = { paradas: lista };
-    notaCerca(lista, dentro);
-    pintarListaCerca(lista);
-    const lim = pintarMarcasCerca(lista, yo);
+    estado.cerca = { paradas: lista, origen: o.tipo };
+    estado.cercaTitulo = tituloCerca(o.tipo, lista.length, estado.ubicacion);
+    $('#cerca-reintentar').hidden = true;
+    pintarVerFavoritos();
+    pintarAcciones();
+    notaCerca(lista, dentro, o);
+    pintarListaCerca(lista, deLugar);
+    const lim = pintarMarcasCerca(lista, desde, deLugar);
     if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17 });
-    pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
+    repintarHoja();
     pintarSalidasCerca(lista);
   }
 
-  return { pedirUbicacion, avisoCerca, marcarYo, fijarUbicacion, cargarCercanas, pintarVerFavoritos };
+  // Las acciones de la persona llevan el foco a la nota, que dice qué ha pasado (los cambios automáticos no lo mueven)
+  function elegirLugar(l) {
+    const v = lugarValido(l);
+    if (!v) return;
+    guardarLugar(v);
+    cargarCercanas(true);
+    enfocarNota();
+  }
+  $('#cerca-centro').addEventListener('click', () => {
+    const c = mapa.getCenter();
+    elegirLugar({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), nombre: 'Centro del mapa', origen: 'centro' });
+  });
+  $('#cerca-reintentar').addEventListener('click', () => { pedirUbicacion(false); enfocarNota(); });
+  const salirDelLugar = () => {
+    descartarLugar();
+    estado.cerca = null;
+    estado.capaCerca.clearLayers();
+    $('#cerca-lista').innerHTML = '';
+    cargarCercanas(true);
+    enfocarNota();
+  };
+  $('#cerca-cambiar').addEventListener('click', salirDelLugar);
+  $('#cerca-usar-yo').addEventListener('click', salirDelLugar);
+
+  return { pedirUbicacion, avisoCerca, marcarYo, fijarUbicacion, cargarCercanas, pintarVerFavoritos, errorUbicacion, elegirLugar };
 }

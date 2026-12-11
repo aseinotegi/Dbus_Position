@@ -1201,6 +1201,12 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .vista-favoritos .vl-cuerpo { padding-bottom: 32px; }
 .cerca-ver-fav { display: block; min-height: 44px; margin: 8px 2px; padding: 0 16px; border: 1.5px solid var(--primario); border-radius: 12px; background: #fff; color: var(--primario); font-weight: 700; cursor: pointer; }
 .cerca-ver-fav:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+/* A9-1 (#176): Cerca desde un lugar elegido. Los botones del panel y los de debajo de la lista, como «Ver tus favoritos» (44 px, texto que baja de línea) */
+.cerca-boton { display: block; width: calc(100% - 4px); min-height: 44px; margin: 8px 2px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+#cerca-panel .cerca-ver-fav { width: calc(100% - 4px); }
+.cerca-boton:focus-visible, #cerca-nota:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+/* El lugar elegido: blanco con borde oscuro, distinto del punto azul de tu ubicación (.yo) */
+.punto-elegido { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 3px solid #1b1d1f; }
 
 /* Idioma: menú de la cabecera (mismo patrón que «Todos ▾») y fila visible en la bienvenida e Información */
 .menu-idioma { width: auto; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }

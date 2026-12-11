@@ -15,5 +15,7 @@ export function crearEstado(params, L, almacen) {
     fantasmas: new Map(),                        // id -> {marker, linea}: posición estimada
     verEstimacion: almacen.getItem('mapa-buses.estimacion') !== 'no',   // por defecto, estimada: el GPS llega con ~2 min
     yo: null, yoMarker: null, capaCerca: L.layerGroup(), cerca: null, cercaTimer: null,
+    // A9-1 (#176): el lugar elegido para Cerca NO es la ubicación de la persona (no va en `yo`); `ubicacion`: pendiente | ok | denegada | fallo | no-disponible
+    puntoCerca: null, ubicacion: 'pendiente', cercaTitulo: null,
   };
 }

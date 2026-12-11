@@ -73,10 +73,8 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     cerrarTarjeta();
     if (v === 'cerca') {
       cambiarTab('cerca'); alternarHoja(true);
-      // Sin botón «Usar mi ubicación»: se pidió al empezar; si se denegó, solo una nota (y «Ver tus favoritos», que no la necesitan)
-      fuera.pintarVerFavoritos();
-      if (estado.yo) fuera.cargarCercanas(true);
-      else fuera.avisoCerca('');
+      // Con lugar o ubicación útil, la lista; si no, el panel para elegir un lugar (y «Ver tus favoritos», que no necesita ubicación)
+      fuera.cargarCercanas(true);
     }   // abierta y con la lista, sin pulsar nada
     else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
     else if (v === 'lineas') {
