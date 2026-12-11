@@ -62,12 +62,20 @@ de internet, omitir `--indice`.
 ## Despliegue nocturno
 
 **Estado actual (decisión del director, 11/12/2026): el temporizador `mugituz-despliegue.timer` está instalado pero
-desactivado.** Por ahora despliega el director a mano, cuando toca, con
-`ssh as@10.8.0.1 /usr/local/sbin/mugituz-despliegue nocturno`: es el mismo guion, con los mismos controles y la misma
-vuelta atrás automática que se describen abajo. Si cambia la configuración de Docker, antes hay que aprobarla como
-`as` con `/usr/local/sbin/mugituz-despliegue aprobar`. El guion admite un intento por día natural (aunque ese intento
-se haya revertido) y no repite una revisión revertida hasta que llegue a main un arreglo; si no hace nada, lo dice en
-pantalla, y lo que hizo se ve con `/usr/local/sbin/mugituz-despliegue estado`. Para pasar al despliegue automático:
+desactivado.** Por ahora despliega el director a mano, cuando toca, lanzando el mismo servicio que usaría el
+temporizador, desacoplado de la sesión:
+`ssh -t as@10.8.0.1 sudo systemctl start --no-block mugituz-despliegue.service` (`-t` solo para que `sudo` pueda
+pedir la contraseña; `--no-block` vuelve enseguida y el despliegue sigue en systemd). Se sigue con
+`ssh as@10.8.0.1 journalctl -u mugituz-despliegue -f` o, al terminar, con
+`ssh as@10.8.0.1 /usr/local/sbin/mugituz-despliegue estado`. Es el mismo guion, con los mismos controles y la misma
+vuelta atrás automática que se describen abajo. **No se ejecuta el guion directamente por SSH**
+(`ssh as@10.8.0.1 /usr/local/sbin/mugituz-despliegue nocturno`): si se corta la conexión o se pulsa Ctrl-C, el
+proceso muere por SIGHUP o SIGINT y solo SIGTERM se convierte en vuelta atrás, así que el despliegue quedaría a
+medias. Si algo lo dejara «en curso», `/usr/local/sbin/mugituz-despliegue revertir` (como `as`) o el siguiente
+`nocturno` vuelven primero a lo de antes. Si cambia la configuración de Docker, antes hay que aprobarla como `as`
+con `/usr/local/sbin/mugituz-despliegue aprobar`. El guion admite un intento por día natural (aunque ese intento se
+haya revertido) y no repite una revisión revertida hasta que llegue a main un arreglo; si no hace nada, lo deja dicho
+en el registro (`journalctl`), y lo que hizo se ve con `estado`. Para pasar al despliegue automático:
 `sudo systemctl enable --now mugituz-despliegue.timer`. La recuperación al arrancar
 (`mugituz-despliegue-arranque.service`) sigue activa: solo actúa si un despliegue quedó a medias.
 
