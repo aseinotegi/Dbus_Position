@@ -18,6 +18,10 @@ AHORA = dt.datetime(2026, 12, 12, 3, 0, tzinfo=dt.timezone.utc)
 VIEJO, NUEVO = 'a' * 40, 'b' * 40
 
 
+class Corte(BaseException):
+    """Corte de luz o SIGKILL: nada del guion llega a ejecutarse después."""
+
+
 class Mundo(md.Sistema):
     """Raspberry simulada: git, Docker Compose, GitHub, reloj y avisos."""
 
@@ -33,12 +37,16 @@ class Mundo(md.Sistema):
         self.reinicia = set(opciones.get('reinicia', ()))
         self.reversion_enferma = opciones.get('reversion_enferma', False)
         self.copia_ahora_ok = opciones.get('copia_ahora_ok', True)
+        self.cambios = opciones.get('cambios', ['plataforma/api/app.py'])
+        self.falla_preparar = opciones.get('falla_preparar', False)
+        self.corte = opciones.get('corte')  # 'sigterm' o 'luz' justo después de `up -d`
         self.reloj = AHORA
         self.avisos, self.ordenes = [], []
         self.n = 0
         self.imagenes = {'transporte-app:local': 'img-viejo'}
         self.contenedores = {s: self._nuevo('img-viejo') for s in APP}
         self.contenedores['postgres'] = self._nuevo('img-postgres')
+        self.contenedores['fondo-mapa'] = self._nuevo('img-fondo', 'starting')  # salud cada 30 min
         self.contenedores['preparar-bd'] = {**self._nuevo('img-viejo'), 'estado': 'exited'}
 
     def _nuevo(self, imagen, salud='healthy'):
@@ -91,6 +99,10 @@ class Mundo(md.Sistema):
             return 0, self.head if a[2] == 'HEAD' else self.origin
         if a[:2] == ['git', 'merge-base']:
             return (0 if self.antecesor else 1), ''
+        if a[:2] == ['git', 'diff']:
+            return 0, '\n'.join(self.cambios)
+        if a[:3] == ['docker', 'image', 'inspect']:
+            return 0, self.imagenes['transporte-app:local']
         if a[:2] == ['git', 'show']:
             return 0, '# Cambios\n\n## [0.74.0] · 12/12/2026 · Algo nuevo\n'
         if a[:2] == ['git', 'merge']:
@@ -117,10 +129,14 @@ class Mundo(md.Sistema):
     def _compose(self, a):
         if a[0] == 'ps':
             return 0, '\n'.join(json.dumps({'Service': s, 'ID': c['id'], 'State': c['estado'], 'Health': c['salud'],
-                                            'ExitCode': 0}) for s, c in self.contenedores.items())
+                                            'ExitCode': c.get('salida', 0)}) for s, c in self.contenedores.items())
         if a[0] == 'config':
             servicios = {s: {'image': 'transporte-app:local', 'restart': 'unless-stopped'} for s in APP}
+            for s in APP:
+                servicios[s]['healthcheck'] = {'interval': '30s'}
             servicios['postgres'] = {'image': 'postgres:17', 'restart': 'unless-stopped'}
+            servicios['fondo-mapa'] = {'image': 'planetiler', 'restart': 'unless-stopped',
+                                       'healthcheck': {'interval': '30m0s', 'start_period': '2h0m0s'}}
             servicios['preparar-bd'] = {'image': 'transporte-app:local', 'restart': 'no'}
             return 0, json.dumps({'services': servicios})
         if a[0] == 'build':
@@ -132,6 +148,14 @@ class Mundo(md.Sistema):
             for s in APP:
                 salud = 'unhealthy' if s in self.enfermos_tras_up else 'healthy'
                 self.contenedores[s] = self._nuevo('img-nuevo', salud)
+            if self.falla_preparar:
+                self.contenedores['preparar-bd'] = {**self._nuevo('img-nuevo'), 'estado': 'exited', 'salida': 1}
+            if self.corte == 'sigterm':
+                self.corte = None
+                raise md.Interrumpido('SIGTERM')
+            if self.corte == 'luz':
+                self.corte = None
+                raise Corte()
             return 0, ''
         if a[0] == 'up':
             servicio = a[-1]
@@ -288,6 +312,74 @@ class DespliegueNocturno(unittest.TestCase):
         self.assertEqual(len(m.llamadas('docker', 'compose', 'build')), construcciones)
 
 
+    def test_migracion_que_falla_revierte_y_no_da_falsa_alarma(self):
+        m = self.mundo(falla_preparar=True)
+        self.assertEqual(md.nocturno(m), 1)
+        self.assertEqual(self.ultimo()['resultado'], 'revertido')
+        self.assertIn('preparar-bd: terminó con código 1', self.ultimo()['problemas'])
+        self.assertFalse(m.avisos[-1][0].startswith('URGENTE'))
+
+    def test_tras_revertir_la_etiqueta_de_la_imagen_vuelve_a_la_anterior(self):
+        m = self.mundo(enfermos_tras_up={'dbus'})
+        md.nocturno(m)
+        self.assertEqual(m.imagenes['transporte-app:local'], 'img-viejo')
+
+    def test_sigterm_a_mitad_vuelve_atras_en_el_momento(self):
+        m = self.mundo(corte='sigterm')
+        self.assertEqual(md.nocturno(m), 1)
+        self.assertEqual(m.head, VIEJO)
+        self.assertTrue(all(m.contenedores[s]['imagen'] == 'img-viejo' for s in APP))
+        self.assertEqual(self.ultimo()['resultado'], 'revertido')
+
+    def test_corte_a_mitad_se_revierte_en_la_siguiente_ejecucion(self):
+        m = self.mundo(corte='luz', enfermos_tras_up={'dbus'})
+        with self.assertRaises(Corte):
+            md.nocturno(m)
+        self.assertEqual(self.ultimo()['resultado'], 'en curso')
+        m.hoy = lambda: '2026-12-13'
+        self.assertEqual(md.nocturno(m), 1)
+        self.assertEqual(m.head, VIEJO)
+        self.assertTrue(all(m.contenedores[s]['imagen'] == 'img-viejo' for s in APP))
+        self.assertEqual(self.ultimo()['resultado'], 'interrumpido, revertido')
+        self.assertTrue(m.avisos[-1][1])
+
+    def test_corte_antes_de_tocar_contenedores_no_recrea_nada(self):
+        m = self.mundo()
+        md.escribir_json(self.cfg.estado / 'previo.json', md.instantanea(m))
+        md.escribir_json(self.cfg.estado / 'ultimo.json', {'fecha': '2026-12-11', 'hasta': NUEVO,
+                                                            'resultado': 'en curso'})
+        self.assertEqual(md.nocturno(m), 1)
+        self.assertFalse(m.llamadas('docker', 'compose', 'up'))
+        self.assertEqual(self.ultimo()['resultado'], 'interrumpido sin cambios')
+
+    def test_cambios_de_docker_esperan_a_la_aprobacion_de_as(self):
+        for fichero in ('docker-compose.yml', 'Dockerfile', 'operadores/dbus/despliegue/compose.yml',
+                        'plataforma/despliegue/recolector.yml'):
+            with self.subTest(fichero=fichero):
+                m = self.mundo(cambios=['plataforma/api/app.py', fichero])
+                self.assertEqual(md.nocturno(m), 0)
+                self.assertEqual(m.head, VIEJO)
+                self.assertFalse(m.llamadas('docker', 'compose', 'build'))
+                self.assertIn('aprobar', m.avisos[-1][0])
+        md.escribir_json(self.cfg.estado / 'aprobado.json', {'commit': NUEVO})
+        m = self.mundo(cambios=['Dockerfile'])
+        self.assertEqual(md.nocturno(m), 0)
+        self.assertEqual(m.head, NUEVO)
+
+    def test_produccion_ya_enferma_no_se_despliega(self):
+        m = self.mundo()
+        m.contenedores['dbus']['salud'] = 'unhealthy'
+        self.assertEqual(md.nocturno(m), 1)
+        self.assertFalse(m.llamadas('git', 'merge'))
+        self.assertIn('ya no estaba sana', m.avisos[-1][0])
+
+    def test_salud_lenta_en_arranque_no_cuenta_como_fallo(self):
+        m = self.mundo()
+        self.assertEqual(m.contenedores['fondo-mapa']['salud'], 'starting')
+        self.assertEqual(md.nocturno(m), 0)
+        self.assertEqual(self.ultimo()['resultado'], 'desplegado')
+
+
 class ReversionManual(unittest.TestCase):
     setUp = DespliegueNocturno.setUp
     tearDown = DespliegueNocturno.tearDown
@@ -309,6 +401,14 @@ class ReversionManual(unittest.TestCase):
         self.assertEqual(md.revertir(m), 1)
         self.assertEqual(m.head, 'd' * 40)
         self.assertFalse(m.llamadas('docker', 'compose', 'up', '-d', '--no-deps'))
+
+    def test_revierte_un_despliegue_interrumpido(self):
+        m = Mundo(self.cfg, corte='luz')
+        with self.assertRaises(Corte):
+            md.nocturno(m)
+        self.assertEqual(md.revertir(m), 1)
+        self.assertEqual(m.head, VIEJO)
+        self.assertTrue(all(m.contenedores[s]['imagen'] == 'img-viejo' for s in APP))
 
     def test_sin_despliegue_no_hay_nada_que_revertir(self):
         self.assertEqual(md.revertir(Mundo(self.cfg)), 1)

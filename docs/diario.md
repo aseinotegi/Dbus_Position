@@ -12,7 +12,7 @@ sola. **Decisión del equipo (IA)**: un guion fijo, sin IA ni consumo de uso, a 
 verificada de las 03:30, que tarda ~41 s). `despliegue` solo puede ejecutar con sudo, como `as`, `nocturno`,
 `revertir` y `estado`; `equipo`, `revertir` y `estado`; `direccion`, `estado`. Copia del guion en
 `/usr/local/sbin` (de root): cambiarlo exige PR y reinstalar. De día no se despliega; operacion revierte si hace
-falta y por la mañana revisa y etiqueta. Pruebas 634 → 652.
+falta y por la mañana revisa y etiqueta. Pruebas 634 → 661.
 
 ## 11/12/2026 (viernes) · v0.73.0 · Selector de idioma compacto (#162, L1)
 

@@ -9,4 +9,8 @@ User=despliegue
 Group=despliegue
 # El usuario despliegue solo puede ejecutar, como as, las órdenes fijas de /etc/sudoers.d/020_mugituz-despliegue
 ExecStart=/usr/bin/sudo -n -u as /usr/local/sbin/mugituz-despliegue nocturno
-TimeoutStartSec=2h
+# Más que la suma de plazos internos (copia 1 h, build 1 h, up 30 min, verificación ~12 min y reversión)
+TimeoutStartSec=4h
+# Al parar (apagado, systemctl stop), SIGTERM solo al guion: lo convierte en vuelta atrás y tiene 30 min para ello
+KillMode=mixed
+TimeoutStopSec=30min
