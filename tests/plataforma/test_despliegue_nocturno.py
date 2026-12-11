@@ -354,6 +354,31 @@ class DespliegueNocturno(unittest.TestCase):
         self.assertEqual(self.ultimo()['resultado'], 'interrumpido, revertido')
         self.assertTrue(m.avisos and m.avisos[-1][1])
 
+    def test_reparacion_a_mano_tras_reversion_fallida_no_se_deshace(self):
+        m = self.mundo(enfermos_tras_up={'dbus'}, reversion_enferma=True)
+        md.nocturno(m)
+        m.head = 'e' * 40  # el director pone otra revisión a mano, sana
+        for s in APP:
+            m.contenedores[s] = m._nuevo('img-arreglo')
+        m.hoy = lambda: '2026-12-13'
+        for orden in (md.recuperar_al_arrancar, md.nocturno):
+            with self.subTest(orden=orden.__name__):
+                orden(m)
+                self.assertEqual(m.head, 'e' * 40)
+                self.assertTrue(all(m.contenedores[s]['imagen'] == 'img-arreglo' for s in APP))
+        self.assertEqual(self.ultimo()['resultado'], 'resuelto a mano')
+
+    def test_reparacion_a_mano_que_sigue_enferma_avisa_y_no_se_toca(self):
+        m = self.mundo(enfermos_tras_up={'dbus'}, reversion_enferma=True)
+        md.nocturno(m)
+        m.head = 'e' * 40
+        m.contenedores['dbus'] = m._nuevo('img-arreglo', 'unhealthy')
+        self.assertEqual(md.recuperar_al_arrancar(m), 2)
+        self.assertEqual(m.head, 'e' * 40)
+        self.assertEqual(m.contenedores['dbus']['imagen'], 'img-arreglo')
+        self.assertEqual(self.ultimo()['resultado'], 'reversión fallida')
+        self.assertTrue(m.avisos[-1][0].startswith('URGENTE'))
+
     def test_al_arrancar_recupera_solo_lo_que_quedo_a_medias(self):
         m = self.mundo()
         self.assertEqual(md.recuperar_al_arrancar(m), 0)

@@ -360,6 +360,20 @@ def recuperar(s, ultimo):
     producción ya esté así y sana. Se repite cada noche y en cada arranque hasta conseguirlo."""
     previo = leer_json(s.cfg.estado / 'previo.json')
     nombre = f'{ultimo.get("version") or ""} ({str(ultimo.get("hasta", ""))[:7]})'
+    cabeza = git(s, 'rev-parse', 'HEAD')
+    if previo and cabeza not in (previo['commit'], ultimo.get('hasta')):
+        # Alguien ha puesto a mano otra revisión: no se deshace su reparación
+        en_marcha = sorted(n for n, x in servicios(s).items() if x['estado'] == 'running')
+        problemas, _ = problemas_contenedores(s, en_marcha, lentos(s), preparar=False)
+        if problemas:
+            s.avisar(f'URGENTE: producción está en {cabeza[:7]}, puesta a mano tras el despliegue de {nombre}, y no '
+                     f'está sana ({"; ".join(problemas)[:300]}). No la toco.', urgente=True)
+            return 2
+        ultimo.update(resultado='resuelto a mano', resuelto_en=cabeza, fin=s.ahora().isoformat(timespec='seconds'))
+        escribir_json(s.cfg.estado / 'ultimo.json', ultimo)
+        s.avisar(f'Producción está en {cabeza[:7]}, puesta a mano tras el despliegue de {nombre}, y sana: doy el '
+                 f'despliegue por resuelto.')
+        return 0
     if previo and en_su_sitio(s, previo) and not problemas_contenedores(s, previo['en_marcha'], lentos(s), False)[0]:
         fallida = ultimo.get('resultado') == 'reversión fallida'
         ultimo.update(resultado='revertido' if fallida else 'interrumpido sin cambios',
@@ -417,7 +431,7 @@ def nocturno(s):
     if actual == nuevo:
         s.registrar(f'Sin novedades: producción ya está en {actual[:7]}.')
         return 0
-    if ultimo.get('resultado') == 'revertido' and ultimo.get('hasta') == nuevo:
+    if ultimo.get('resultado') in ('revertido', 'resuelto a mano') and ultimo.get('hasta') == nuevo:
         s.registrar(f'main sigue en {nuevo[:7]}, que se revirtió: espero a un arreglo.')
         return 0
     if s.orden('git', 'merge-base', '--is-ancestor', actual, nuevo, comprobar=False).returncode:

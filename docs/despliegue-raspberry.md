@@ -103,6 +103,11 @@ journalctl -u mugituz-despliegue --since today           # registro; también /v
 systemctl list-timers mugituz-despliegue.timer
 ```
 
+Tras una **«reversión fallida»** (aviso URGENTE), el guion reintenta volver a lo de antes en cada arranque y cada
+noche. Para arreglarlo a mano, poner como `as` una revisión que funcione (por ejemplo, `git checkout` de una buena y
+`docker compose up -d --build`): en cuanto producción esté en otra revisión y sana, el guion lo da por «resuelto a
+mano» y no deshace la reparación; si sigue enferma, avisa y no la toca.
+
 Instalar o actualizar el guion (como root, **desde la copia de producción de `as`** con main revisada, nunca desde la
 del usuario `equipo`): `cd /home/as/Dbus_Position && sudo sh plataforma/despliegue/nocturno/instalar.sh`. Copia el guion en lugar de enlazarlo: ni `as` ni el equipo
 pueden cambiar lo que se ejecuta con sudo sin reinstalar. Para pararlo: `sudo systemctl disable --now
