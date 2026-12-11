@@ -319,10 +319,42 @@ class TestPagina(unittest.TestCase):
                       'Eskubide guztiak erreserbatuta'):
             self.assertIn(texto, info)
         cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
-        for control in ('class="idioma-mini"', 'data-idioma="eu"', 'data-idioma="es"'):
+        for control in ('id="btn-idioma"', 'aria-haspopup="true"', 'aria-expanded="false"', 'aria-controls="menu-idioma"'):
             self.assertIn(control, cabecera, 'idioma arriba a la derecha, junto al selector')
         barra = html.split('<nav class="barra-pestanas"')[1].split('</nav>')[0]
         self.assertIn('data-vista="info"', barra, 'Información, cuarta pestaña (usuario, 7/12/2026)')
+
+    def test_l1_selector_de_idioma_compacto(self):
+        # L1 (#162): «ES ▾» en la cabecera con menú (Euskara, Castellano, English), fila visible en la bienvenida y en Información
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        js = (FRONTAL / 'informacion.js').read_text(encoding='utf-8')
+        cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
+        self.assertNotIn('idioma-mini', html + css, 'el trío «EU ES EN» de la cabecera desaparece')
+        self.assertLess(cabecera.index('id="btn-idioma"'), cabecera.index('id="btn-operadores"'))
+        self.assertRegex(cabecera, r'<span id="idioma-codigo">ES</span>')
+        orden = [('eu', 'Euskara'), ('es', 'Castellano'), ('en', 'English')]
+        botones = ''.join(f'<button data-idioma="{c}" lang="{c}">{n}</button>' for c, n in orden)
+        menu = html.split('id="menu-idioma"')[1].split('</div>')[0]
+        self.assertEqual(re.findall(r'<button data-idioma="(\w+)" lang="(\w+)">(\w+)</button>', menu),
+                         [(c, c, n) for c, n in orden], 'menú: Euskara, Castellano y English, cada uno con su lang')
+        for donde in (html.split('id="bienvenida-titulo"')[0].split('id="bienvenida"')[1],
+                      html.split('id="vista-info"')[1].split('id="texto-grande"')[0]):
+            self.assertIn(botones, donde.replace('\n', '').replace('  ', ''), 'fila de idiomas arriba, antes del resto')
+            self.assertIn('class="idioma-fila"', donde)
+        self.assertLess(html.index('class="idioma-fila"', html.index('id="vista-info"')), html.index('id="texto-grande"'))
+        for fragmento in ('.selector-idioma { display: inline-flex', '.selector-operadores { display: inline-flex'):
+            regla = css[css.index(fragmento):].split('}')[0]
+            self.assertIn('height: 44px', regla, 'botones de la cabecera de 44 px de alto')
+        self.assertIn('.menu-idioma button, .idioma-fila button { min-height: 44px', css)
+        self.assertIn(':not([data-idioma])', css, 'la regla que oculta los otros idiomas de Información no esconde la fila')
+        # Comportamiento: Escape y tocar fuera cierran (foco al botón), etiqueta con el idioma vigente, y se sigue guardando y recargando
+        for texto in ("`Hizkuntza / Idioma / Language: ${IDIOMAS[idioma]}`", "e.key === 'Escape'", "boton.focus()", "e.preventDefault()",
+                      "cambiarIdioma(b.dataset.idioma)"):
+            self.assertIn(texto, js)
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        self.assertIn("localStorage.setItem('plataforma.idioma', nuevo);\n  location.reload();", i18n, 'elegir guarda y recarga como antes')
+        self.assertIn("localStorage.getItem('plataforma.idioma')", i18n, 'la detección automática no cambia')
 
     def test_cada_hora_dice_de_donde_sale(self):
         # Competencia C1 (8/12/2026): «en directo», «+N min» u «horario» en tarjetas, Cerca, Tus líneas y la ficha
@@ -394,7 +426,7 @@ class TestPagina(unittest.TestCase):
         self.assertIn("if (/^(es|ca|gl)\\b/i.test(l)) return 'es';", i18n, 'castellano, catalán y gallego → castellano')
         self.assertIn("return lista.length ? 'en' : 'es';", i18n, 'cualquier otro idioma del móvil → inglés')
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        self.assertIn('<button data-idioma="en" lang="en">EN</button>', html)
+        self.assertIn('<button data-idioma="en" lang="en">English</button>', html)
         info = html.split('id="vista-info"')[1].split('</section>')[0]
         for idioma in ('es', 'eu', 'en'):
             self.assertIn(f'<div lang="{idioma}">', info)

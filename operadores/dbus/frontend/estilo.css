@@ -964,9 +964,14 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 }
 
 /* Transportes en la cabecera, a la derecha de la marca; ⌖ más pequeño y sin el botón de ver toda la zona */
-.selector-operadores { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 10px 0 8px; margin-left: auto;
+.selector-operadores { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px 0 10px; margin-left: auto;
   border: 1px solid var(--linea-sep); border-radius: 999px; background: rgba(255, 255, 255, .85); color: var(--tinta);
   font-size: .85rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.selector-idioma { display: inline-flex; align-items: center; gap: 6px; height: 44px; min-width: 44px; padding: 0 12px; justify-content: center;
+  border: 1px solid var(--linea-sep); border-radius: 999px; background: rgba(255, 255, 255, .85); color: var(--tinta);
+  font-size: .85rem; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.selector-idioma[aria-expanded="true"] { border-color: var(--primario); color: var(--primario); }
+.selector-idioma:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 .selector-operadores[aria-expanded="true"] { border-color: var(--primario); color: var(--primario); }
 .selector-operadores:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 .op-puntos { display: inline-flex; }
@@ -1068,8 +1073,8 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 @media (min-width: 900px) { .acerca-i { display: none; } }
 
 /* Información: texto en los tres idiomas (se ve el elegido) */
-html:not([data-idioma="es"]) .vista-info [lang="es"], html:not([data-idioma="eu"]) .vista-info [lang="eu"],
-html:not([data-idioma="en"]) .vista-info [lang="en"] { display: none; }
+html:not([data-idioma="es"]) .vista-info [lang="es"]:not([data-idioma]), html:not([data-idioma="eu"]) .vista-info [lang="eu"]:not([data-idioma]),
+html:not([data-idioma="en"]) .vista-info [lang="en"]:not([data-idioma]) { display: none; }
 
 /* Texto grande (Información): agranda lo que se lee (tarjetas, listas, fichas, Información y avisos), no el mapa */
 .texto-grande { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 12px; padding: 10px 14px;
@@ -1095,18 +1100,15 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .info-version { margin-top: 22px !important; text-align: right; font-size: .72rem !important; color: var(--suave, #777) !important; }
 @media (min-width: 900px) { .vista-info { right: auto; width: 520px; box-shadow: var(--sombra-fuerte); } }
 
-/* Cabecera, a la derecha: EU | ES, «i» y el selector de transportes */
-.idioma-mini { display: inline-flex; margin-left: auto; padding: 3px; gap: 2px; border-radius: 999px; border: 1px solid var(--linea-sep);
-  background: rgba(255, 255, 255, .85); }
-.idioma-mini button { min-width: 30px; height: 30px; padding: 0 6px; border: 0; border-radius: 999px; background: none;
-  font-size: .78rem; font-weight: 800; color: var(--suave); cursor: pointer; }
-.idioma-mini button[aria-pressed="true"] { background: var(--primario); color: #fff; }
+/* Cabecera, a la derecha: idioma («ES ▾») y el selector de transportes; los dos, de 44 px de alto */
 .cab-info { flex: none; width: 38px; height: 38px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--linea-sep);
   background: rgba(255, 255, 255, .85); font: 700 italic 17px/1 Georgia, serif; color: var(--primario); cursor: pointer; }
 .cab-info[aria-pressed="true"] { background: var(--primario); color: #fff; border-color: var(--primario); }
 .selector-operadores { margin-left: 6px; }
-.idioma-mini button:focus-visible, .cab-info:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
-@media (max-width: 380px) { .selector-operadores { padding: 0 6px; gap: 4px; } .op-puntos i { width: 10px; height: 10px; } }
+.selector-idioma { margin-left: auto; }
+.selector-idioma + .selector-operadores { margin-left: 6px; }
+.cab-info:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+@media (max-width: 380px) { .selector-operadores, .selector-idioma { padding: 0 8px; gap: 4px; } .op-puntos i { width: 10px; height: 10px; } }
 .marca { margin-right: 8px; }
 
 /* Línea elegida: placa (abre la ficha) y ✕ para volver a verlo todo */
@@ -1199,3 +1201,14 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .vista-favoritos .vl-cuerpo { padding-bottom: 32px; }
 .cerca-ver-fav { display: block; min-height: 44px; margin: 8px 2px; padding: 0 16px; border: 1.5px solid var(--primario); border-radius: 12px; background: #fff; color: var(--primario); font-weight: 700; cursor: pointer; }
 .cerca-ver-fav:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+
+/* Idioma: menú de la cabecera (mismo patrón que «Todos ▾») y fila visible en la bienvenida e Información */
+.menu-idioma { width: auto; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.menu-idioma button, .idioma-fila button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none;
+  font: inherit; font-weight: 650; color: var(--tinta); text-align: left; cursor: pointer; }
+.menu-idioma button[aria-current="true"] { background: var(--primario-suave); }
+.menu-idioma button[aria-current="true"]::after { content: " ✓"; }
+.menu-idioma button:focus-visible, .idioma-fila button:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.idioma-fila { display: flex; gap: 6px; margin: 0 0 12px; }
+.idioma-fila button { flex: 1 1 0; min-width: 0; padding: 0 6px; text-align: center; border: 1px solid var(--linea-sep); background: #fff; font-size: .88rem; }
+.idioma-fila button[aria-current="true"] { background: var(--primario); border-color: var(--primario); color: #fff; }

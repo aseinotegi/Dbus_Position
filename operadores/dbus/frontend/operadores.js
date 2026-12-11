@@ -81,7 +81,7 @@ export function crearOperadores({ estado, mapa, vl, avisoBreve, fuera }) {
     $('#btn-operadores').setAttribute('aria-expanded', String(abrir));
   });
   const cerrarMenuOperadores = () => { $('#menu-operadores').hidden = true; $('#btn-operadores').setAttribute('aria-expanded', 'false'); };
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenuOperadores(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#menu-operadores').hidden) { cerrarMenuOperadores(); $('#btn-operadores').focus(); } });
   // Tocar fuera del recuadro lo cierra. Ese toque solo cierra: no abre por accidente la parada o la línea que hubiera
   // debajo. Arrastrar el mapa sigue funcionando.
   document.addEventListener('click', (e) => {

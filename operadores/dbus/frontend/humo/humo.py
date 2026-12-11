@@ -264,6 +264,100 @@ def credito_libre(pag, donde):
     return [f'Créditos ({donde}): {problema}'] if problema else []
 
 
+def comprobar_fila_idioma(pag, donde, lengua, capturas=None):
+    """L1 (#162): la fila «Euskara · Castellano · English» de la bienvenida o de Información: visible, en orden, con toques de
+    44 px, el idioma vigente marcado y cada botón con su `lang`."""
+    fallos = []
+    filas = pag.evaluate("""(d) => [...document.querySelectorAll(d + ' .idioma-fila button')].map((b) => { const r = b.getBoundingClientRect();
+        return { t: b.textContent.trim(), lang: b.lang, ancho: Math.round(r.width), alto: Math.round(r.height), actual: b.getAttribute('aria-current') === 'true',
+                 visible: r.width > 0 && getComputedStyle(b).visibility !== 'hidden', dentro: r.left >= 0 && r.right <= innerWidth }; })""", donde)
+    if [f['t'] for f in filas] != ['Euskara', 'Castellano', 'English'] or [f['lang'] for f in filas] != ['eu', 'es', 'en']:
+        return [f'Idioma ({donde}): la fila no es «Euskara · Castellano · English» con su lang: {filas}']
+    fallos += [f'Idioma ({donde}): «{f["t"]}» mide {f["ancho"]}x{f["alto"]} (mínimo 44 de alto), no se ve o se sale de la pantalla'
+               for f in filas if f['alto'] < 44 or not f['visible'] or not f['dentro']]
+    if [f['lang'] for f in filas if f['actual']] != [lengua]:
+        fallos.append(f'Idioma ({donde}): el idioma vigente no está marcado: {filas}')
+    if capturas:
+        Path(capturas).mkdir(parents=True, exist_ok=True)
+        pag.screenshot(path=f'{capturas}/{lengua}-idioma-{donde.strip("#")}.png')
+    return fallos
+
+
+def comprobar_idioma_cabecera(pag, lengua, ancho, capturas=None):
+    """L1 (#162): «ES ▾» en la cabecera. Botón y «Todos ▾» de 44 px, sin desbordar ni encoger el logo; el menú abre con un toque,
+    lista Euskara, Castellano y English con el actual marcado, cierra con Escape (foco al botón) y tocando fuera, y nunca
+    está abierto a la vez que el de transportes; elegir guarda el idioma y recarga."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    ev = pag.evaluate
+    caja = """(s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left), Math.round(r.right)]; }"""
+    b, o, logo = ev(caja, '#btn-idioma'), ev(caja, '#btn-operadores'), ev(caja, '.marca-logo')
+    if b[1] != 44 or o[1] != 44 or b[0] < 44:
+        fallos.append(f'Idioma: botón {b[:2]} y transportes {o[:2]} deben medir 44 px de alto')
+    if ev("(() => { const h = document.querySelector('.cabecera'); return h.scrollWidth > h.clientWidth + 1; })()") or b[3] > o[2] or o[3] > ancho:
+        fallos.append(f'Idioma: la cabecera desborda (idioma {b}, transportes {o}, ancho {ancho})')
+    if logo[0] < 90 or logo[3] > b[2]:
+        fallos.append(f'Idioma: el logo se encoge o choca con el botón (logo {logo}, idioma {b})')
+    if ev("document.querySelector('#btn-idioma').textContent.replace(/\\s+/g, '')") != f'{lengua.upper()}▾':
+        fallos.append('Idioma: el botón no muestra «CÓDIGO ▾»')
+    etiqueta = ev("document.querySelector('#btn-idioma').getAttribute('aria-label')")
+    nombre = {'es': 'Castellano', 'eu': 'Euskara', 'en': 'English'}[lengua]
+    if etiqueta != f'Hizkuntza / Idioma / Language: {nombre}' or ev("document.querySelector('#btn-idioma').getAttribute('aria-haspopup')") != 'true':
+        fallos.append(f'Idioma: etiqueta o aria-haspopup incorrectos («{etiqueta}»)')
+    if capturas:
+        Path(capturas).mkdir(parents=True, exist_ok=True)
+        pag.screenshot(path=f'{capturas}/{lengua}-idioma-cabecera-cerrada.png', clip={'x': 0, 'y': 0, 'width': ancho, 'height': 120})
+    tocar(pag, '#btn-idioma')
+    pag.wait_for_timeout(200)
+    if ev("document.querySelector('#menu-idioma').hidden") or ev("document.querySelector('#btn-idioma').getAttribute('aria-expanded')") != 'true':
+        return fallos + ['Idioma: el toque en «ES ▾» no abre el menú']
+    opciones = ev("""[...document.querySelectorAll('#menu-idioma button')].map((x) => { const r = x.getBoundingClientRect();
+        return [x.textContent.trim(), x.lang, Math.round(r.height), x.getAttribute('aria-current') === 'true', r.left >= 0 && r.right <= innerWidth]; })""")
+    if [x[:2] for x in opciones] != [['Euskara', 'eu'], ['Castellano', 'es'], ['English', 'en']] or [x[1] for x in opciones if x[3]] != [lengua]:
+        fallos.append(f'Idioma: opciones u orden o marca del actual incorrectos: {opciones}')
+    if any(x[2] < 44 or not x[4] for x in opciones):
+        fallos.append(f'Idioma: opciones de menos de 44 px o fuera de la pantalla: {opciones}')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/{lengua}-idioma-cabecera-menu.png', clip={'x': 0, 'y': 0, 'width': ancho, 'height': 300})
+    # Nunca a la vez: con el de idioma abierto, el toque en Transportes solo cierra el de idioma
+    tocar(pag, '#btn-operadores')
+    pag.wait_for_timeout(200)
+    if not ev("document.querySelector('#menu-idioma').hidden") or not ev("document.querySelector('#menu-operadores').hidden"):
+        fallos.append('Idioma: con el menú de idioma abierto, Transportes abre el suyo a la vez')
+    tocar(pag, '#btn-operadores')
+    pag.wait_for_timeout(200)
+    tocar(pag, '#btn-idioma')
+    pag.wait_for_timeout(200)
+    if not ev("document.querySelector('#menu-operadores').hidden") or not ev("document.querySelector('#menu-idioma').hidden"):
+        fallos.append('Idioma: con el menú de transportes abierto, el de idioma se abre a la vez')
+    tocar(pag, '#btn-idioma')
+    pag.wait_for_timeout(200)
+    pag.keyboard.press('Escape')
+    if not ev("document.querySelector('#menu-idioma').hidden") or ev("document.activeElement.id") != 'btn-idioma':
+        fallos.append('Idioma: Escape no cierra el menú o el foco no vuelve al botón')
+    tocar(pag, '#btn-idioma')
+    pag.wait_for_timeout(200)
+    pag.touchscreen.tap(ancho / 2, 600)
+    pag.wait_for_timeout(200)
+    if not ev("document.querySelector('#menu-idioma').hidden"):
+        fallos.append('Idioma: tocar fuera no cierra el menú')
+    # Elegir otro idioma lo guarda y recarga (el guion de la prueba vuelve a poner el suyo al cargar: se lee justo antes de descargar)
+    otro = 'eu' if lengua != 'eu' else 'en'
+    tocar(pag, '#btn-idioma')
+    pag.wait_for_timeout(200)
+    ev("window.__antes = 1; addEventListener('beforeunload', () => sessionStorage.setItem('humo.idioma', localStorage.getItem('plataforma.idioma')))")
+    tocar(pag, f'#menu-idioma [data-idioma="{otro}"]')
+    try:
+        pag.wait_for_function('!window.__antes', timeout=5000)
+    except PlaywrightTimeout:
+        return fallos + [f'Idioma: elegir «{otro}» no recarga la página']
+    pag.wait_for_load_state('networkidle')
+    pag.wait_for_timeout(800)
+    if ev("sessionStorage.getItem('humo.idioma')") != otro:
+        fallos.append(f'Idioma: elegir «{otro}» no guarda el idioma antes de recargar')
+    return fallos
+
+
 def comprobar_creditos(pag, lengua):
     """C4 (#147): en Cerca con la hoja recogida y desplegada hay una «i» de créditos visible y libre; la «i» de «Acerca de los datos»
     está a la derecha de su fila (44 px) y el pie dice «Map ©» / «Mapa ©» en cada lengua."""
@@ -1312,6 +1406,7 @@ def main(argv=None) -> int:
     ap.add_argument('--cache', default=str(Path(tempfile.gettempdir()) / 'humo-cdn'))
     ap.add_argument('--junto-al-bus', action='store_true', help='fixture con una parada junto al bus: solo comprueba los toques a vehículos')
     ap.add_argument('--ancho', type=int, default=390, help='ancho del móvil simulado (360 y 390 en la revisión)')
+    ap.add_argument('--texto-grande', action='store_true', help='con «Texto grande» activado (L1, #162)')
     ap.add_argument('--capturas', help='carpeta donde guardar una captura por pestaña')
     a = ap.parse_args(argv)
     if a.modo == 'todos' and a.junto_al_bus:
@@ -1389,6 +1484,8 @@ def main(argv=None) -> int:
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{a.lengua}')")
+        if a.texto_grande:
+            pag.add_init_script("localStorage.setItem('plataforma.textoGrande', 'si')")
         # El aviso de una vez («ahora están en Favoritos») ya visto, salvo cuando se prueba (comprobar_aviso_unico)
         pag.add_init_script("if (localStorage.getItem('plataforma.favoritos.visto') === null && !sessionStorage.getItem('humo.sinvisto')) localStorage.setItem('plataforma.favoritos.visto', 'si')")
         # Una parada ya guardada (Amara, a ~110 m): Tus paradas sale en Cerca aunque no haya ubicación
@@ -1406,6 +1503,7 @@ def main(argv=None) -> int:
         # La bienvenida (primera vez) se cierra con «Ver todo»; si no sale o no se cierra, es un fallo
         try:
             pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            fallos += comprobar_fila_idioma(pag, '#bienvenida', a.lengua, a.capturas)
             pag.click('#bienvenida-todo')
             pag.wait_for_selector('#bienvenida', state='hidden')
         except PlaywrightTimeout:
@@ -1430,6 +1528,8 @@ def main(argv=None) -> int:
             print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {a.ancho} px, solo la pila)')
             return 1 if fallos else 0
         fallos += comprobar_etiquetas_pestanas(pag, a.ancho)
+        fallos += comprobar_idioma_cabecera(pag, a.lengua, a.ancho, a.capturas)
+        pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
         fallos += comprobar_mapa(pag)
         fallos += comprobar_toque_bus(pag)
         fallos += comprobar_toque_tren(pag)
@@ -1474,6 +1574,8 @@ def main(argv=None) -> int:
                 fallos += comprobar_sin_peticiones_de_favoritas(pag, estado_humo, a.con_ubicacion)
                 tocar(pag, '.pestana-app[data-vista="favoritos"]')
                 pag.wait_for_function("document.body.dataset.vista === 'favoritos'", timeout=3000)
+            if vista == 'info':
+                fallos += comprobar_fila_idioma(pag, '#vista-info', a.lengua, a.capturas)
             if vista == 'lineas':
                 fallos += comprobar_lineas(pag, a.con_ubicacion, a.lengua, a.capturas)
             if a.lengua != 'es':
