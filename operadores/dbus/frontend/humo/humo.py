@@ -286,7 +286,7 @@ def comprobar_fila_idioma(pag, donde, lengua, capturas=None):
 def comprobar_idioma_cabecera(pag, lengua, ancho, capturas=None):
     """L1 (#162): «ES ▾» en la cabecera. Botón y «Todos ▾» de 44 px, sin desbordar ni encoger el logo; el menú abre con un toque,
     lista Euskara, Castellano y English con el actual marcado, cierra con Escape (foco al botón) y tocando fuera, y nunca
-    está abierto a la vez que el de transportes; elegir guarda el idioma y recarga."""
+    está abierto a la vez que el de transportes."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     ev = pag.evaluate
@@ -341,6 +341,15 @@ def comprobar_idioma_cabecera(pag, lengua, ancho, capturas=None):
     pag.wait_for_timeout(200)
     if not ev("document.querySelector('#menu-idioma').hidden"):
         fallos.append('Idioma: tocar fuera no cierra el menú')
+    return fallos
+
+
+def comprobar_idioma_recarga(pag, lengua):
+    """L1 (#162): elegir otro idioma en el menú lo guarda y recarga. Va al final de la prueba: la recarga deja la página en otro estado."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    ev = pag.evaluate
+    pag.click('.pestana-app[data-vista="mapa"]')
     # Elegir otro idioma lo guarda y recarga (el guion de la prueba vuelve a poner el suyo al cargar: se lee justo antes de descargar)
     otro = 'eu' if lengua != 'eu' else 'en'
     tocar(pag, '#btn-idioma')
@@ -1590,6 +1599,8 @@ def main(argv=None) -> int:
             fallos += comprobar_seguimiento(pag, f'{a.capturas}/{a.lengua}-mapa-seguimiento.png' if a.capturas else None)
         if not a.junto_al_bus and a.modo == 'directo':
             fallos += comprobar_vacios_y_aviso(pag, a.lengua, a.capturas)
+        if not a.junto_al_bus:
+            fallos += comprobar_idioma_recarga(pag, a.lengua)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
