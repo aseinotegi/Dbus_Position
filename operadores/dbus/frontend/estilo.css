@@ -664,7 +664,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 
 
 @media (min-width: 900px) {
-  .app { --hueco-izq: 230px; --hueco-der: 300px; grid-template-rows: 64px 1fr; }
+  .app { --hueco-izq: 190px; --hueco-der: 280px;   /* de reserva: barra.js los mide */ grid-template-rows: 64px 1fr; }
   .cabecera { height: 64px; }
   /* Q30 (#184): la barra ocupa el hueco entre la marca y los controles (ya no va centrada con 548 px fijos): nunca tapa «ES ▾» ni «Transportes» */
   .barra-pestanas { position: absolute; top: 8px; left: var(--hueco-izq); right: var(--hueco-der); margin: 0 auto; width: max-content; max-width: calc(100% - var(--hueco-izq) - var(--hueco-der));
@@ -675,11 +675,11 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   .pestana-app svg { width: 22px; height: 22px; }
   .vista-lineas, .vista-favoritos { right: auto; width: 440px; box-shadow: var(--sombra-fuerte); }
 }
-/* de 900 a 1099 px no caben las cinco etiquetas: solo se escribe la de la pestaña activa (las demás siguen para los lectores de pantalla) */
-@media (min-width: 900px) and (max-width: 1099px) {
-  .pestana-app:not([aria-current="page"]) { padding: 0 12px; min-width: 44px; justify-content: center; }
-  .pestana-app:not([aria-current="page"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
+/* barra.js pone `compacta` cuando las cinco etiquetas no caben en el hueco entre la marca y los controles: solo se escribe la de la
+   pestaña activa (las demás siguen para los lectores de pantalla y llevan `title`) */
+@media (min-width: 900px) {
+  .barra-pestanas.compacta .pestana-app:not([aria-current="page"]) { padding: 0 12px; min-width: 44px; justify-content: center; }
+  .barra-pestanas.compacta .pestana-app:not([aria-current="page"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 
