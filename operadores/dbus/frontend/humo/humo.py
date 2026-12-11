@@ -895,6 +895,40 @@ JS_ETIQUETAS = """() => {
 }"""
 
 
+JS_ICONOS = """() => [...document.querySelectorAll('.barra-pestanas .pestana-app')].map((b) => {
+  const v = b.querySelector('svg'), s = b.querySelector('span'), r = v.getBoundingClientRect(), c = b.getBoundingClientRect(), t = s.getBoundingClientRect(), e = getComputedStyle(v);
+  return { vista: b.dataset.vista, ancho: r.width, alto: r.height, visible: e.display !== 'none' && e.visibility !== 'hidden' && Number(e.opacity) > 0 && r.width > 0,
+    dentro: r.left >= c.left - 0.5 && r.right <= c.right + 0.5,
+    cortada: s.scrollWidth > s.clientWidth + 1 || t.left < c.left - 0.5 || t.right > c.right + 0.5 || s.getClientRects().length !== 1 || s.textContent.includes('…') };
+})"""
+
+
+def comprobar_iconos_pestanas(pag, lengua, capturas=None):
+    """Cada pestaña de la barra, en móvil y en pantalla ancha: el icono mide 18×18 px o más, se ve, cabe en su botón y la etiqueta
+    no está cortada (a 900 px la barra pasa a fila y el texto largo encogía el icono hasta 0)."""
+    fallos = []
+    original = pag.viewport_size
+    for ancho in (360, 390, 900, 1280):
+        pag.set_viewport_size({'width': ancho, 'height': original['height']})
+        pag.wait_for_timeout(150)
+        iconos = pag.evaluate(JS_ICONOS)
+        if capturas and ancho in (390, 900, 1280):
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.locator('.barra-pestanas').screenshot(path=f'{capturas}/frontend-icono-{lengua}-{ancho}.png')
+        if len(iconos) != 5:
+            fallos.append(f'Iconos de pestañas ({ancho} px): hay {len(iconos)} y deben ser 5')
+        for i in iconos:
+            if i['ancho'] < 18 or i['alto'] < 18:
+                fallos.append(f'Iconos de pestañas ({lengua}, {ancho} px): el de «{i["vista"]}» mide {i["ancho"]:.0f}×{i["alto"]:.0f} (mínimo 18×18)')
+            if not i['visible'] or not i['dentro']:
+                fallos.append(f'Iconos de pestañas ({lengua}, {ancho} px): el de «{i["vista"]}» no se ve o se sale de su botón')
+            if i['cortada']:
+                fallos.append(f'Iconos de pestañas ({lengua}, {ancho} px): la etiqueta de «{i["vista"]}» está cortada')
+    pag.set_viewport_size(original)
+    pag.wait_for_timeout(150)
+    return fallos
+
+
 def comprobar_etiquetas_pestanas(pag, ancho):
     """F2 (#159): las 5 etiquetas de la barra caben enteras (sin «…»), también con el texto grande de la app y con la letra del
     sistema al 130 %, y cada pestaña se puede tocar con el dedo (44 px) y abre su vista."""
@@ -1751,6 +1785,7 @@ def main(argv=None) -> int:
             print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {a.ancho} px, solo la pila)')
             return 1 if fallos else 0
         fallos += comprobar_etiquetas_pestanas(pag, a.ancho)
+        fallos += comprobar_iconos_pestanas(pag, a.lengua, a.capturas)
         fallos += comprobar_idioma_cabecera(pag, a.lengua, a.ancho, a.capturas)
         pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
         fallos += comprobar_mapa(pag)

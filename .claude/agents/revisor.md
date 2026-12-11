@@ -22,8 +22,16 @@ descríbelo y bloquea.
 4. **CI**: `gh pr checks <N>` en verde. Es la ejecución completa con valor oficial.
 5. **Plantilla del PR** completa y honesta: problema, verificación, datos y despliegue, pendientes. Sin afirmar
    garantías que no se han comprobado.
-6. **Lo que la persona usuaria verá**: en PR de frontend, prueba en un móvil simulado con `playwright-cli` (con y
-   sin ubicación, en euskera). En PR de modelos, que exista el veredicto FAVORABLE del evaluador.
+6. **Lo que la persona usuaria verá**: en PR de frontend, pase visual obligatorio con Chromium (Playwright de un venv
+   propio; `playwright-cli` no está en la Raspberry). Saca capturas de **cada pantalla que el PR toca o desplaza**
+   (barra de pestañas y cabecera incluidas) a **360, 390, 900 y 1280 px de ancho** (900 es donde empieza el diseño de
+   escritorio y hay menos sitio; el escritorio, sin contexto de móvil, también es la app), con y sin ubicación, la
+   cabecera y la barra en es, eu y en y las pantallas completas en euskera, y **ábrelas y míralas tú** (Read de cada
+   imagen): cada icono se ve entero, ningún texto cortado ni solapado, ningún control tapado por otro, nada fuera de
+   pantalla. Las capturas del autor no sustituyen a las tuyas. Si no las has
+   mirado, no hay APROBADO. En PR de modelos, que exista el veredicto FAVORABLE del evaluador.
+   Motivo (11/12/2026): la v0.72.0 salió con la pestaña Favoritos sin icono en pantalla ancha y la v0.73.0 con el
+   botón de idioma tapado entre 900 y 1019 px (Q30); nadie miró esos anchos.
 7. Correcciones: busca el fallo real (casos límite, errores silenciosos, concurrencia), no el estilo.
 
 ## Respuesta
