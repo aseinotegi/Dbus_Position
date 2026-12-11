@@ -21,7 +21,8 @@ import { crearBici } from './bici.js';
 import { crearOperadores } from './operadores.js';
 import { crearBienvenida } from './bienvenida.js';
 import { crearHoja } from './hoja.js';
-import { crearTusParadas } from './tusparadas.js';
+import { crearTusParadas, htmlSalidasTus } from './tusparadas.js';
+import { crearPilas } from './pilas.js';
 import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
 
@@ -101,8 +102,10 @@ function cambiarSeleccion(nueva) {
 const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => operadores.verGrupo(g), lineaFoco: () => lineaFoco(), lineasActivas: () => lineasActivas(),
   avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, enfocarBus: (id) => enfocarBus(id),
   tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) },
+  abrirPila: (lista, latlng) => pilas.abrir(lista, latlng),
   alAbrir: () => seguir.cerrar({ hoja: false, vista: false }) });   // «Tus paradas» se crea justo debajo, ya con las paradas
 const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d) });
+const pilas = crearPilas({ paradas, tus, etiquetaSalida, htmlSalidas: htmlSalidasTus });
 const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 // De cerca (zoom ≥ 15) los buses nunca se agrupan: van en una capa normal y se mueven fotograma a fotograma sin que la

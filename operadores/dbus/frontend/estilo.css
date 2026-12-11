@@ -438,6 +438,18 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .g-renfe .ip { background: #d52b1e; }
 .g-urbano .ip { background: #e07b12; }
 .t-tren .ip { border-radius: 7px; }
+/* Pila de paradas (PA2): el icono de la de delante con un segundo disco detrás, 6 px arriba y a la derecha; sin número */
+.pila-caja { display: grid; place-items: center; width: 44px; height: 44px; }
+.pila .cara { grid-area: 1 / 1; display: grid; place-items: center; }
+.pila .cara.atras { transform: translate(6px, -6px); }
+.pila .t-tren .ip { width: 22px; height: 22px; }
+.pila .t-tren .ip svg { width: 13px; height: 13px; }
+.pila:focus-visible { outline: 3px solid var(--primario); border-radius: 50%; }
+/* Lista de la pila: título, frase y una tarjeta por parada (como en Cerca) */
+.pila-titulo { margin: 0; padding-right: 44px; font-size: 1.1rem; font-weight: 800; }
+.pila-titulo:focus { outline: none; }
+.pila-sub { margin: 2px 0 8px; color: var(--suave); font-size: .85rem; }
+.pila-lista .parada-card h3 { padding-right: 0; }
 
 /* Hoja de la parada (móvil): sube desde abajo, encima de la lista de buses */
 .hoja-parada { position: absolute; left: 0; right: 0; bottom: 0; z-index: 700; max-height: 58%; overflow-y: auto;
