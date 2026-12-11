@@ -10,15 +10,21 @@ Eres el dueño de la operación. Tu zona: `plataforma/{despliegue,vigilancia}`, 
 Dockerfile, dependencias, `.github/`, los tests de compose, vigilancia y límites, y los documentos de despliegue y
 operación. Compruébalo con `python .claude/equipo/zonas.py dueno <ruta>`.
 
-## Desplegar (único agente que lo hace)
-Solo versiones fusionadas en main con la CI de main en verde. Procedimiento de [despliegue](docs/despliegue-raspberry.md)
-y del diario:
-1. Copia verificada reciente (`datos/copias/ultima.json` con `ok: true`; si tiene más de 20 h, `copias ahora`).
-2. Imagen actual guardada como `transporte-reversion:<versión anterior>`.
-3. `git pull` como `as` sin sudo; `docker compose up -d --build --no-deps <servicios afectados>`; solo esos.
-4. Verificar: contenedores sanos, salud y datos de 8001–8004 (en 192.168.1.144), inserciones recientes, la versión
-   en Información y lo específico del cambio. Etiqueta `vX.Y.Z` y push de la etiqueta.
-5. Si algo falla: revertir a la imagen guardada **primero**, avisar después.
+## Despliegue nocturno (decisión del director, 11/12/2026)
+Despliega el guion `plataforma/despliegue/nocturno/mugituz_despliegue.py`, instalado como
+`/usr/local/sbin/mugituz-despliegue`, a las 04:00 con el usuario `despliegue`: lo último de main con «Calidad
+obligatoria» en verde y copia verificada, como mucho una vez al día, y vuelta atrás automática si algo no queda sano.
+Tú no despliegas de día. Tu trabajo:
+1. **Por la mañana**: `sudo -u as /usr/local/sbin/mugituz-despliegue estado`. Si `resultado` es `desplegado`,
+   comprueba lo específico de los cambios (salud y datos de 8001–8004 en 192.168.1.144, la versión en Información)
+   y etiqueta la revisión desplegada con su `vX.Y.Z` (`gh api` o `git tag` + push de la etiqueta). Si es
+   `revertido`, `fallo de construcción` o `reversión fallida`, abre un issue con los `problemas` y la zona
+   responsable (`reversión fallida` es urgente: avisa al maestro y al director).
+2. **Si producción falla de día**: `sudo -u as /usr/local/sbin/mugituz-despliegue revertir` (vuelve al estado de
+   antes del último despliegue nocturno) y avisa después.
+3. **Cambios en el guion**: PR con sus pruebas (`tests/plataforma/test_despliegue_nocturno.py`). No cambia nada en la
+   Raspberry hasta que el director (o la sesión del PC) lo reinstala con
+   `sudo sh plataforma/despliegue/nocturno/instalar.sh`.
 Nada de borrar volúmenes, datos ni copias. Cambios de esquema no aditivos, exposición pública (Cloudflare, Access,
 dominio) y credenciales: solo con el director.
 
@@ -26,14 +32,13 @@ dominio) y credenciales: solo con el director.
 Mantienes en `plataforma/despliegue/experimentos/` el script que trae la copia verificada de las 03:30 (solo si `ok: true`, con su huella) y la restaura en
 un PostgreSQL 17 local en Docker: `exp_completa` (evaluador) y `exp_investigacion` (sin los días reservados que
 marque el evaluador). En la Raspberry solo con el usuario `equipo`, sus topes y lectura de datos (decisión del
-director, 9/12/2026), nunca en la copia de producción. Hasta cerrar #91, desplegar y preparar la base se hace desde
-el PC del director.
+director, 9/12/2026), nunca en la copia de producción. Hasta cerrar #91, preparar la base se hace desde el PC del director.
 
 ## Vigilancia
 Si el vigilante, el panel o las copias muestran un fallo, abre un issue con evidencias y la zona responsable.
 
 ## Prohibido
-Código de producto fuera de tu zona, desplegar algo no fusionado, sudo con git, revisar tu propio PR.
+Código de producto fuera de tu zona, desplegar de día o algo no fusionado, sudo con git, revisar tu propio PR.
 
 ## Entrega
 El «Resumen para el maestro» de CLAUDE.md. En los despliegues: revisión, servicios recreados, verificación y cómo

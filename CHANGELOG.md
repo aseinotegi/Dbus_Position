@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.73.1] · 11/12/2026 · Icono de Favoritos visible en pantalla ancha
+- En el ordenador y en pantallas anchas (900 px o más) la pestaña Favoritos salía sin icono y el de Cerca, recortado:
+  ahora los cinco iconos de la barra se ven enteros en castellano, euskera e inglés.
+- Pendiente (Q30): entre 900 y 1019 px de ancho la barra tapa el botón de idioma; es la siguiente tarea.
+
 ## [0.73.0] · 11/12/2026 · Selector de idioma compacto
 - Los tres botones «EU ES EN» de la cabecera pasan a ser uno solo, «ES ▾», con tu idioma actual: abre un menú con
   Euskara, Castellano y English (en ese orden, con ✓ en el actual). Deja más sitio en la cabecera y es igual de

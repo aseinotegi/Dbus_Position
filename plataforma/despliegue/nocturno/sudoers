@@ -1,0 +1,6 @@
+# Despliegue nocturno de gipuzkoa mugituz (#91). Solo estas órdenes exactas, como as, sin argumentos libres.
+# Lo instala plataforma/despliegue/nocturno/instalar.sh en /etc/sudoers.d/020_mugituz-despliegue.
+Defaults!/usr/local/sbin/mugituz-despliegue env_reset, !setenv
+despliegue ALL=(as) NOPASSWD: /usr/local/sbin/mugituz-despliegue nocturno, /usr/local/sbin/mugituz-despliegue revertir, /usr/local/sbin/mugituz-despliegue estado, /usr/local/sbin/mugituz-despliegue recuperar
+equipo ALL=(as) NOPASSWD: /usr/local/sbin/mugituz-despliegue revertir, /usr/local/sbin/mugituz-despliegue estado
+direccion ALL=(as) NOPASSWD: /usr/local/sbin/mugituz-despliegue estado
