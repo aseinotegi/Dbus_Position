@@ -23,10 +23,10 @@
     <!-- Logo propio (7/12/2026): el completo en la cabecera; el símbolo solo, en el icono de la app y espacios pequeños -->
     <div class="marca"><img class="marca-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96"><img class="marca-simbolo" src="marca/simbolo.png" alt="Gipuzkoa mugituz" width="121" height="128"></div>
     <button class="boton-circulo" id="abrir-favoritas" hidden aria-label="Líneas de Dbus"></button>
-    <!-- Arriba a la derecha: idioma (EU | ES | EN) y qué transportes se ven (Información, en la barra de pestañas) -->
-    <div class="idioma-mini" role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
-      <button data-idioma="eu" lang="eu">EU</button><button data-idioma="es" lang="es">ES</button><button data-idioma="en" lang="en">EN</button>
-    </div>
+    <!-- Arriba a la derecha: idioma («ES ▾», menú abajo) y qué transportes se ven -->
+    <button class="selector-idioma" id="btn-idioma" aria-haspopup="true" aria-expanded="false" aria-controls="menu-idioma" data-sin-traducir>
+      <span id="idioma-codigo">ES</span><span class="op-flecha" aria-hidden="true">▾</span>
+    </button>
     <button class="selector-operadores" id="btn-operadores" aria-expanded="false" aria-controls="menu-operadores">
       <span class="op-puntos" id="operadores-puntos" aria-hidden="true"></span><span id="operadores-texto">Transportes</span><span class="op-flecha" aria-hidden="true">▾</span>
     </button>
@@ -52,6 +52,9 @@
     <!-- Al entrar por primera vez: qué sueles coger (se cambia luego en la fila de arriba) -->
     <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" hidden>
       <div class="bienvenida-caja">
+        <div class="idioma-fila" role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
+          <button data-idioma="eu" lang="eu">Euskara</button><button data-idioma="es" lang="es">Castellano</button><button data-idioma="en" lang="en">English</button>
+        </div>
         <h2 id="bienvenida-titulo">¿Qué sueles coger?</h2>
         <div class="opciones" id="bienvenida-opciones" role="group" aria-label="Transportes"></div>
         <button class="boton-principal" id="bienvenida-ver" disabled>Ver el mapa</button>
@@ -74,6 +77,9 @@
     <section class="vista-info" id="vista-info" hidden aria-label="Información" data-sin-traducir>
       <button class="vl-volver" id="info-volver"><span lang="es">‹ Mapa</span><span lang="eu">‹ Mapa</span><span lang="en">‹ Map</span></button>
       <img class="info-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96">
+      <div class="idioma-fila" role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
+        <button data-idioma="eu" lang="eu">Euskara</button><button data-idioma="es" lang="es">Castellano</button><button data-idioma="en" lang="en">English</button>
+      </div>
       <button class="texto-grande" id="texto-grande" aria-pressed="false"><span class="texto-grande-aa" aria-hidden="true">A<b>A</b></span><span lang="es">Texto grande</span><span lang="eu">Testu handia</span><span lang="en">Large text</span><span class="pastilla" aria-hidden="true"></span></button>
       <div lang="es">
         <p class="info-lema">El transporte de Gipuzkoa en un solo mapa: autobús, topo, tren y bici, dónde están y cuándo pasan.</p>
@@ -150,6 +156,11 @@
       </div>
     </section>
     <!-- Favoritas a un toque: cuánto falta en tu parada más cercana -->
+    <div class="menu-operadores menu-idioma" id="menu-idioma" hidden role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
+      <button data-idioma="eu" lang="eu">Euskara</button>
+      <button data-idioma="es" lang="es">Castellano</button>
+      <button data-idioma="en" lang="en">English</button>
+    </div>
     <div class="menu-operadores" id="menu-operadores" hidden role="group" aria-label="Operadores en el mapa">
       <p class="menu-titulo">Qué ver en el mapa</p>
       <div class="chips" id="chips"></div>

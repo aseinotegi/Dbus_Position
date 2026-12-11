@@ -58,6 +58,7 @@ que todos tienen y mantener lo que nadie más tiene (previsión propia de Dbus, 
 | C9 | **Páginas por municipio** para buscadores (Donostia, Zarautz, Irun…) y página de prensa | Así llega la gente desde Google (Rutalo) | Medio | Bajo |
 | C10 | **Planos oficiales** y accesos/ascensores de estaciones (Topo, Renfe) si hay datos abiertos | Euskadi Go | Bajo | Medio |
 | C11 | ➡ **Prioridad 1, ver «Lanzamiento en App Store y Google Play».** **Publicar en App Store y Google Play** (envoltorio de la web, cuentas de desarrollador, revisión de Apple y Google, política de privacidad) | Requisito para los avisos (C4) y para que la gente la encuentre e instale | Alto | Alto |
+| C12 | **Francés** (petición del director, 11/12/2026): muchos visitantes vienen de Francia, a pocos kilómetros | Turistas franceses en Donostia e Irun | Medio | Bajo |
 
 ## Prioridad ahora
 

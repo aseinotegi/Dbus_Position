@@ -4,6 +4,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 11/12/2026 (viernes) · v0.73.0 · Selector de idioma compacto (#162, L1)
+
+**Hecho**: PR #175 (frontend), petición del director con el plan del estratega: botón «ES ▾» de 44 px con menú
+Euskara/Castellano/English (Euskara primero, `lang` por opción, Escape y tocar fuera con foco de vuelta, nunca dos
+menús abiertos); «Todos ▾» a 44 px; fila de idiomas en la bienvenida y en Información. El director vio las capturas
+y dio su OK («me gusta que quede así»); decide mantener «Texto grande». Revisor: APROBADO y abre **Q28**: (a) el
+humo con `--texto-grande` quitaba la clase `grande` a mitad y casi todo corría con letra normal, (b) `<html
+data-idioma>` recibía `aria-current` y clics; ambos resueltos en la rama, con una tolerancia de 1 px en el scroll
+de «Seguir» por el zoom 1,2; (c) abierto: `comprobar_toque_bus` elige un bus que puede quedar bajo la cabecera.
+«Falla antes»: 48715033330 y 48726982279. Pruebas 632 → 634.
+
+**Director, 11/12**: anotar el francés como idea sin prioridad (cercanía a Francia). Cola: A9 en dos entregas (#176
+centro del mapa, #177 buscar un lugar), luego accesibilidad #139 y Capacitor B1. **Decisiones del equipo (IA)** del
+plan de A9: la elección de lugar vuelve solo sin ubicación útil (centro del mapa y búsqueda, no tocar el mapa);
+«fuera de Gipuzkoa» cuenta como sin ubicación; el reintento de ubicación aparece solo tras un error temporal.
+
 ## 11/12/2026 (viernes) · v0.72.0 · Pestaña Favoritos (#159, F2)
 
 **Hecho**: PR #174 (frontend), opción B del director con el plan del estratega: quinta pestaña con «Tus paradas» y

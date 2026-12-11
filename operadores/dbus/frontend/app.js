@@ -275,7 +275,7 @@ lm.ajustarParadasVisibles();
 })();
 
 /* ------------------------------------------------------------------ información e idioma */
-// Información: cuarta pestaña de la barra (también desde los créditos); EU | ES | EN, arriba a la derecha, cambia el idioma
+// Información: cuarta pestaña de la barra (también desde los créditos); «ES ▾» en la cabecera y la fila de idiomas cambian el idioma
 iniciarInformacion({ abrirVista });
 bici.iniciar();
 

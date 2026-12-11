@@ -1,5 +1,5 @@
-/* Información e idioma: cuarta pestaña de la barra (también desde los créditos); EU | ES | EN, arriba a la derecha,
-   cambia el idioma. `traducirPagina`, `cambiarIdioma` e `idioma` los publica i18n.js (script clásico, cargado antes). */
+/* Información e idioma: cuarta pestaña de la barra (también desde los créditos); «ES ▾» en la cabecera, y la fila de idiomas
+   en la bienvenida e Información, cambian el idioma. `traducirPagina`, `cambiarIdioma` e `idioma` los publica i18n.js (script clásico, cargado antes). */
 export function iniciarInformacion({ abrirVista }) {
   const $ = (s) => document.querySelector(s);
   traducirPagina();
@@ -11,8 +11,29 @@ export function iniciarInformacion({ abrirVista }) {
     localStorage.setItem('plataforma.textoGrande', grande ? 'si' : 'no');
     $('#texto-grande').setAttribute('aria-pressed', String(grande));
   });
-  document.querySelectorAll('.idioma-mini button').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.idioma === idioma));
+  // Idioma: «ES ▾» en la cabecera (menú) y una fila visible en la bienvenida e Información. Elegir guarda y recarga.
+  $('#idioma-codigo').textContent = idioma.toUpperCase();
+  const boton = $('#btn-idioma'), menu = $('#menu-idioma');
+  boton.setAttribute('aria-label', `Hizkuntza / Idioma / Language: ${IDIOMAS[idioma]}`);
+  document.querySelectorAll('button[data-idioma]').forEach((b) => {
+    if (b.dataset.idioma === idioma) b.setAttribute('aria-current', 'true');
     b.addEventListener('click', () => cambiarIdioma(b.dataset.idioma));
   });
+  const cerrar = (devolverFoco) => {
+    const dentro = menu.contains(document.activeElement);
+    menu.hidden = true; boton.setAttribute('aria-expanded', 'false');
+    if (devolverFoco || dentro) boton.focus();
+  };
+  boton.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!menu.hidden) return cerrar(true);
+    menu.hidden = false; boton.setAttribute('aria-expanded', 'true');
+    menu.querySelector('[aria-current="true"]')?.focus();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) cerrar(true); });
+  // Tocar fuera solo cierra (como el menú de transportes): no abre lo que haya debajo, y así nunca hay dos menús abiertos
+  document.addEventListener('click', (e) => {
+    if (menu.hidden || e.target.closest('#menu-idioma, #btn-idioma')) return;
+    cerrar(false); e.preventDefault(); e.stopPropagation();
+  }, true);
 }

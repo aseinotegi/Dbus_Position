@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.73.0] · 11/12/2026 · Selector de idioma compacto
+- Los tres botones «EU ES EN» de la cabecera pasan a ser uno solo, «ES ▾», con tu idioma actual: abre un menú con
+  Euskara, Castellano y English (en ese orden, con ✓ en el actual). Deja más sitio en la cabecera y es igual de
+  grande y fácil de tocar que «Todos ▾», que también crece.
+- En la bienvenida y en Información, arriba, la fila «Euskara · Castellano · English» con los nombres completos,
+  para que el euskera se vea desde el primer momento.
+- La app sigue usando el idioma del móvil la primera vez y recuerda el que elijas.
+
 ## [0.72.0] · 11/12/2026 · Pestaña Favoritos
 - Nueva pestaña **Favoritos** en la barra de abajo (Mapa, Líneas, Cerca, Favoritos, Info): tus paradas, cada una con
   sus próximas salidas, y tus líneas, siempre en el mismo sitio y en el orden en que las guardaste.
