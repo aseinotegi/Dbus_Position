@@ -17,8 +17,11 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
 
   const nota = (texto) => { $p('#adv-nota').textContent = texto; };
   const enCerca = () => document.body.dataset.vista === 'cerca';
+  // Coordenadas que salen del móvil hacia el planificador: 5 decimales (~1 m) bastan para el trayecto a pie y no
+  // mandan más precisión de la necesaria (6 decimales son ~10 cm)
+  const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
   // El origen: tu ubicación, si es útil; si no, lo elegido en «Desde»
-  const origen = () => (ubicacionUtil(estado.yo) ? { valor: `${estado.yo.lat.toFixed(6)},${estado.yo.lon.toFixed(6)}`, lat: estado.yo.lat, lon: estado.yo.lon } : v.desde);
+  const origen = () => (ubicacionUtil(estado.yo) ? { valor: coordenadas(estado.yo.lat, estado.yo.lon), lat: estado.yo.lat, lon: estado.yo.lon } : v.desde);
 
   const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'),
     alElegir: (l) => { v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
@@ -77,7 +80,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     // Sin ubicación, el lugar elegido en Cerca sirve de salida hasta que se escriba otro
     if (!conUbicacion && !v.desde && estado.puntoCerca && !$p('#adv-desde').value) {
       const p = estado.puntoCerca;
-      v.desde = { valor: `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`, nombre: nombreLugar(p), lat: p.lat, lon: p.lon };
+      v.desde = { valor: coordenadas(p.lat, p.lon), nombre: nombreLugar(p), lat: p.lat, lon: p.lon };
       desde.poner(v.desde.nombre);
     }
   }
@@ -122,7 +125,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
 
   // ---------------------------------------------------------------- búsqueda
   // `coords`: el planificador no siempre encuentra el id de un lugar en la red de otro día (404): se repite una vez con sus coordenadas
-  const valor = (l, coords) => (coords && Number.isFinite(l.lat) && Number.isFinite(l.lon) ? `${l.lat},${l.lon}` : l.valor);
+  const valor = (l, coords) => (coords && Number.isFinite(l.lat) && Number.isFinite(l.lon) ? coordenadas(l.lat, l.lon) : l.valor);
   async function buscar({ intento = 0, coords = false } = {}) {
     clearTimeout(v.reintento);
     pintarDesde();

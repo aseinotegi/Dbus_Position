@@ -276,6 +276,7 @@ small.dbus { color: #7a8591; }
   .hoja-asa { cursor: default; padding-top: 16px; }
   .agarre { display: none; }
   .hoja-resumen small { display: none; }
+  .hoja-buses.viajando .hoja-resumen small { display: block; }   /* «Hoy · 18:00»: cuándo es el viaje, también en el ordenador */
   .hoja-cuerpo, .hoja-buses[data-abierta] .hoja-cuerpo { display: block; flex: 1; }
   .hoja-buses ~ .controles-abajo, .hoja-buses[data-abierta="true"] ~ .controles-abajo { display: flex; bottom: 24px; }
   .filtro { left: var(--ancho-panel); }
@@ -354,6 +355,9 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .hoja-cuerpo { overflow-x: hidden; }
 @media (max-width: 420px) { .pestanas-hoja button { padding-inline: 6px; font-size: .8rem; } }
 #mapa.planificando .leaflet-overlay-pane, #mapa.planificando .leaflet-paradas-pane { opacity: .25; }
+/* Con un viaje a la vista, los vehículos de todas las líneas también se atenúan (como sus líneas); tu punto, no.
+   !important: Leaflet y el agrupador ponen la opacidad de cada marca en línea */
+#mapa.planificando .leaflet-marker-pane > :not(.yo-marca), #mapa.planificando .leaflet-tooltip.hace { opacity: .25 !important; }
 @media (max-width: 899px) { .hoja-buses.viajando { max-height: 80%; } }
 /* El título del viaje con un destino largo: dos líneas como mucho (el nombre entero está en el campo) */
 .hoja-buses.viajando .hoja-resumen b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

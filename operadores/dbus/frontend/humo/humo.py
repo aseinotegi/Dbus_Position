@@ -2819,6 +2819,107 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
     return fallos
 
 
+def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
+    """#203: los dos reintentos de planifica.js tienen tope. `modo='404'`: el planificador no encuentra el id del destino;
+    se repite UNA vez con coordenadas (lat,lon de 5 decimales como mucho) y, si vuelve a dar 404, «No se pudo calcular el
+    viaje.» sin una tercera petición. `modo='503'`: «se está preparando» sin fin; 1 + MAX_REINTENTOS (8) peticiones y el
+    aviso «El planificador no responde…». El reloj de la página es falso: las esperas entre reintentos se saltan."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'reintentos del viaje ({lengua}, {modo})'
+    pedidas = []
+    coord = re.compile(r'^-?\d+\.\d{1,5},-?\d+\.\d{1,5}$')
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        if ruta == '/api/plan/planificar':
+            pedidas.append({k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()})
+            if modo == '404':
+                return route.fulfill(status=404, content_type='application/json', body='{"detail":"Lugar desconocido"}')
+            return route.fulfill(status=503, headers={'Retry-After': '3'}, content_type='application/json',
+                                 body=json.dumps({'detail': 'La red de ese día aún se está preparando'}))
+        cuerpo = {'lugares': ADV_DESTINOS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.install(time=datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))   # corre solo; fast_forward salta
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]');""")
+    ev = pag.evaluate
+    nota = lambda: ev("document.querySelector('#adv-nota').textContent")
+
+    def esperar(n, paso):
+        for _ in range(80):
+            if len(pedidas) >= n:
+                return True
+            pag.wait_for_timeout(100)
+        fallos.append(f'{donde}: {paso}: se esperaban {n} peticiones a planificar y hay {len(pedidas)} (nota «{nota()}»)')
+        return False
+
+    def sin_mas(n, paso):
+        pag.clock.fast_forward(60_000)        # más que la espera más larga (30 s): si quedara un reintento, ya habría salido
+        pag.wait_for_timeout(400)
+        if len(pedidas) != n:
+            fallos.append(f'{donde}: {paso}: debía quedarse en {n} peticiones y hay {len(pedidas)}')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('.cerca-marca', timeout=5000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        if modo == '404':
+            if esperar(2, 'tras el 404'):
+                p1, p2 = pedidas[0], pedidas[1]
+                if p1.get('hasta') != 'L1':
+                    fallos.append(f'{donde}: la primera petición debía ir con el id del lugar ({p1})')
+                if not (coord.match(p2.get('desde', '')) and coord.match(p2.get('hasta', ''))):
+                    fallos.append(f'{donde}: el reintento debía ir con lat,lon (5 decimales como mucho) en desde y hasta ({p2})')
+                if not coord.match(p1.get('desde', '')):
+                    fallos.append(f'{donde}: tu posición sale con más de 5 decimales ({p1})')
+                no_se = ev("t('No se pudo calcular el viaje.')")
+                try:
+                    pag.wait_for_function("(t) => document.querySelector('#adv-nota').textContent === t", arg=no_se, timeout=5000)
+                except PlaywrightTimeout:
+                    fallos.append(f'{donde}: tras el segundo 404 debía decir «{no_se}» («{nota()}»)')
+                sin_mas(2, 'tras el segundo 404')
+        else:
+            for k in range(1, 9):
+                if not esperar(k, f'reintento {k - 1}'):
+                    break
+                pag.clock.fast_forward(31_000)
+            if esperar(9, 'último reintento'):
+                no_responde = ev("t('El planificador no responde. Inténtalo de nuevo en unos segundos.')")
+                try:
+                    pag.wait_for_function("(t) => document.querySelector('#adv-nota').textContent === t", arg=no_responde, timeout=5000)
+                except PlaywrightTimeout:
+                    fallos.append(f'{donde}: tras 8 reintentos debía decir «{no_responde}» («{nota()}»)')
+                sin_mas(9, 'tras 1 + 8 peticiones')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
@@ -3041,6 +3142,9 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
+            if a.con_ubicacion:
+                fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '404')
+                fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '503')
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)

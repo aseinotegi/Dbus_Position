@@ -1765,8 +1765,8 @@ console.log(JSON.stringify({
   rejilla: [o.htmlRejilla([], [], new Set()), o.htmlRejilla([rutas[1], rutas[0]], ['5'], new Set(['5'])).replace(/\s+/g, ' ')],
   bienvenida: w.htmlOpcionesBienvenida().match(/data-grupo="(\w+)"/g).join(),
   tipos: [...w.htmlOpcionesBienvenida().matchAll(/g-(\w+) t-(\w+)/g)].map((m) => `${m[1]}:${m[2]}`).join(),
-  hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.panelesDe('planifica'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
-  recoge: [h.recogeAlTocarMapa(true, 'cerca'), h.recogeAlTocarMapa(true, 'buses'), h.recogeAlTocarMapa(false, 'cerca'), h.recogeAlTocarMapa(true, 'planifica'), h.recogeAlTocarMapa(undefined, 'cerca')],
+  hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
+  recoge: [h.recogeAlTocarMapa(true), h.recogeAlTocarMapa(false), h.recogeAlTocarMapa(undefined)],
   toque: (() => {
     const cola = []; let n = 0, hechos = 0;
     const plazo = (f, ms) => { cola.push({ id: ++n, f, ms }); return n; };
@@ -1850,14 +1850,13 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertIn('euskotren:tren', s['tipos'])
 
     def test_hoja_paneles_por_pestana_y_gesto_de_arrastre(self):
-        buses, cerca, planifica, subir, bajar, corto, quieto = self.salida()['hoja']
-        self.assertEqual(buses, {'cerca': True, 'planifica': True, 'lista': False, 'planificando': False})
-        self.assertEqual((cerca['cerca'], cerca['lista']), (False, True))
-        self.assertEqual((planifica['planifica'], planifica['planificando']), (False, True))
+        buses, cerca, subir, bajar, corto, quieto = self.salida()['hoja']
+        self.assertEqual(buses, {'cerca': True, 'lista': False})
+        self.assertEqual(cerca, {'cerca': False, 'lista': True})
         self.assertEqual([subir, bajar, corto, quieto], [True, False, None, None], 'solo un arrastre de más de 30 px abre o cierra')
 
-    def test_un_toque_en_el_mapa_recoge_la_hoja_salvo_cerrada_o_en_planifica(self):
-        self.assertEqual(self.salida()['recoge'], [True, True, False, False, False])
+    def test_un_toque_en_el_mapa_recoge_la_hoja_salvo_cerrada(self):
+        self.assertEqual(self.salida()['recoge'], [True, False, False])
 
     def test_un_doble_toque_en_el_mapa_no_recoge_la_hoja_y_uno_simple_si(self):
         simple, doble, hechos, espera, pendientes = self.salida()['toque']

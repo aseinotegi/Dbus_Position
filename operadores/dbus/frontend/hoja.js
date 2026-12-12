@@ -1,12 +1,12 @@
-/* Hoja de abajo (lista de buses, Cerca, Planifica) y pestañas de la app (Mapa · Líneas · Cerca · Favoritos · Información).
+/* Hoja de abajo (lista de buses y Cerca, con «¿A dónde vas?») y pestañas de la app (Mapa · Líneas · Cerca · Favoritos · Información).
    Se enlaza con funciones porque necesita a Cerca, Líneas y las tarjetas, que se crean después. */
 // Qué panel de la hoja se oculta según la pestaña elegida
-export const panelesDe = (tab) => ({ cerca: tab !== 'cerca', planifica: tab !== 'planifica', lista: tab !== 'buses', planificando: tab === 'planifica' });
+export const panelesDe = (tab) => ({ cerca: tab !== 'cerca', lista: tab !== 'buses' });
 // Arrastrar la cabecera: abre al subir y cierra al bajar, solo si se movió de verdad (más de 30 px); si no, null
 export const gestoHoja = (dy, arrastrado) => (arrastrado && Math.abs(dy) > 30 ? dy < 0 : null);
-// Un toque en el mapa recoge la hoja si está desplegada, salvo en Planifica (ahí se escribe). Leaflet no da «click»
-// al arrastrar ni al hacer zoom, y las marcas no lo propagan: abren su parada sin recoger la hoja.
-export const recogeAlTocarMapa = (abierta, tab) => abierta === true && tab !== 'planifica';
+// Un toque en el mapa recoge la hoja si está desplegada (también con un viaje abierto: así se ve su trazado). Leaflet no
+// da «click» al arrastrar ni al hacer zoom, y las marcas no lo propagan: abren su parada sin recoger la hoja.
+export const recogeAlTocarMapa = (abierta) => abierta === true;
 
 // Un doble toque (zoom) no debe recoger la hoja: Leaflet da «click» en el primer toque y «dblclick» después. Se espera
 // un instante (250 ms, no se nota) y, si llega el doble, se anula. `plazo` y `anular` se inyectan para probarlo.
@@ -44,7 +44,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   });
   asa.addEventListener('click', () => { if (!arrastrado) alternarHoja(); arrastrado = false; });
 
-  const recoger = toqueSimple(() => { if (recogeAlTocarMapa($('#hoja-buses').dataset.abierta === 'true', estado.tab)) alternarHoja(false); });
+  const recoger = toqueSimple(() => { if (recogeAlTocarMapa($('#hoja-buses').dataset.abierta === 'true')) alternarHoja(false); });
   mapa.on('click', recoger.toque);
   mapa.on('dblclick zoomstart', recoger.doble);
 
@@ -53,10 +53,8 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     const p = panelesDe(tab);
     document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     $('#panel-cerca').hidden = p.cerca;
-    $('#panel-planifica').hidden = p.planifica;
-    $('#hoja-buses').classList.toggle('planificando', p.planificando);
     $('#lista').hidden = p.lista;
-    if (tab !== 'planifica' && window.limpiarPlan) window.limpiarPlan();
+    window.limpiarPlan?.();      // cambiar de pestaña (o volver a tocar Cerca) cierra el viaje: Cerca vuelve con sus marcas
     if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
   }
   document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
