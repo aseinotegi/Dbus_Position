@@ -3,7 +3,7 @@
    En modo «completo» (⤢): todo su recorrido en los dos sentidos, todos sus vehículos y todas sus paradas. Aquí vive qué
    líneas se ven (lineaFoco, lineasMostradas, vehiculoEnMapa) y se dibujan tus paradas, los tramos y los recorridos. */
 import { esc, leerLS } from './util.js';
-import { claveFav, colorLinea, textoMinutos, conUbicacion, paradaDe, tonoSentido, destinoCorto, placaTono, anteriorDelCoche, apodoLinea } from './salidas.js';
+import { claveFav, colorLinea, textoMinutos, conUbicacion, paradaDe, tonoSentido, destinoCorto, placaTono, anteriorDelCoche, apodoLinea, destinoDelSentido } from './salidas.js';
 import { crearSeguimiento } from './seguimiento.js';
 
 const TRAMO_MAX_MIN = 20;          // más lejos, basta con el tiempo: el recorrido cruzaría media ciudad
@@ -17,9 +17,7 @@ export const enMapaValido = (crudo, ahora) => (enMapaVigente(crudo, ahora) ? [..
 const DETALLE_VIGENCIA_MS = 3600 * 1000;
 const JUNTAS_M = 80;                // tus dos paradas a menos de esto: una sola marca con las dos filas
 
-// #199: el destino de una burbuja o de un halo es el del viaje que llega (la T1 en Lasarte: «7 min → Irun», no «→ Hendaia»,
-// que es el destino principal del sentido y sale a los 22 min). Sin próxima salida, el del sentido
-export const destinoDelSentido = (s) => s?.proximas?.[0]?.destino || s?.destino || '';
+export { destinoDelSentido };                // vive en salidas.js: también lo usan Favoritos y Líneas
 // #199 (decisión 1): con una parada o estación abierta, la hoja es la única que da minutos. De cada línea en modo «cerca»
 // solo quedan los sentidos cuya parada es la abierta (su halo, su recorrido y su vehículo); sin parada abierta, todos.
 // Cada uno con su índice `k` en `f.sentidos` (el tono del sentido depende de él)
@@ -127,7 +125,7 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
     for (const f of (estado.paradaAbierta ? [] : favEnMapa())) {
       if (!conUb(f)) continue;
       const fila = (s, k) => { const x = s.proximas[0];
-        return `<span class="pm-fila" data-k="${k}" data-linea="${esc(f.linea)}">${placaTono(f, k)}<b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : t('sin más hoy')}</b><small>→ ${esc(destinoCorto(destinoDelSentido(s)))}</small></span>`; };
+        return `<span class="pm-fila" data-k="${k}" data-operador="${esc(f.operador)}" data-linea="${esc(f.linea)}">${placaTono(f, k)}<b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : t('sin más hoy')}</b><small>→ ${esc(destinoCorto(destinoDelSentido(s)))}</small></span>`; };
       const [s0, s1] = f.sentidos;
       const juntas = s1 && L.latLng(s0.parada.lat, s0.parada.lon).distanceTo([s1.parada.lat, s1.parada.lon]) < JUNTAS_M;
       // Paradas casi juntas (las dos aceras): una marca con las dos filas, que si no una tapa a la otra

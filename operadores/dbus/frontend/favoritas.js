@@ -4,7 +4,7 @@
 import { esc } from './util.js';
 import { esBuho } from './buhos.js';
 import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea } from './salidas.js';
+import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea, destinoDelSentido } from './salidas.js';
 import { sentidosEnMapa } from './lineasmapa.js';
 
 export const MAX_FAVORITAS = 12;
@@ -209,7 +209,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       : f.sentidos.map((s, k) => {
         const x = s.proximas[0];
         return `<button class="tl-sentido" data-clave="${esc(claveFav(l))}" data-k="${k}">
-          <span class="tl-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(l), k)}"></i>→ ${esc(s.destino)}</span>
+          <span class="tl-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(l), k)}"></i>→ ${esc(destinoDelSentido(s))}</span>
           <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : textoSinMas}${etiquetaSalida(x)}</b>
           <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${textoDistancia(s.parada.distancia_m)}` : ''}</small></button>`;
       }).join('');

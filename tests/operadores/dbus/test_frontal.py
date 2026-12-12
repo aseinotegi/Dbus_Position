@@ -4449,6 +4449,35 @@ const buscar = (lengua) => {
   return { res, apodos: [apodoLinea(LISTA[2]), apodoLinea(LISTA[1]), apodoLinea(LISTA[0]), apodoLinea({ grupo: 'euskotren', operador: 'Euskotren', operador_id: 'euskotren', linea: 'T1' }), apodoLinea(null)] };
 };
 salida.lineas = { es: buscar('es'), eu: buscar('eu'), en: buscar('en') };
+
+// Favoritos y «Cerca de ti» en Líneas dicen lo mismo que la burbuja: los minutos del primer tren, con su destino (la T1 en Lasarte:
+// «→ Irun 7 min», nunca «→ Hendaia 7 min»); en Líneas, una salida que va a otro sitio lo dice a su lado
+poner('es');
+const fa = await import(raiz + '/favoritas.js');
+const llano = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const tres = { ...lasarte, sentidos: [{ ...lasarte.sentidos[0], proximas: [...lasarte.sentidos[0].proximas, { minutos: 37, tiempo_real: false, viaje: 'vIrun2', destino: 'Irun' }] }] };
+{
+  const { m, estado } = montar(tres, []);
+  const caja = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null, contains: () => false };
+  globalThis.document = { querySelector: (q) => (q === '#fav-lineas' ? caja : null), querySelectorAll: () => [], createElement: () => ({ addEventListener() {} }),
+    body: { classList: { toggle() {} }, dataset: { vista: 'favoritos' } }, activeElement: null };
+  const fav = fa.crearFavoritas({ estado, L, mapa: { getContainer: () => ({}) }, vl: { favoritas: [t1] }, lm: m, fuera: { pintar() {}, pintarTrenes() {}, abrirVista() {}, abrirLinea() {}, abrirParadaDe() {}, hayParadas: () => true } });
+  fav.pintarTusLineas();
+  salida.favoritos = [...caja.innerHTML.matchAll(/<button class="tl-sentido"[\s\S]*?<\/button>/g)].map((x) => llano(x[0]));
+}
+{
+  const nodos = {};
+  globalThis.document = { querySelector: (q) => (nodos[q] ||= { innerHTML: '', scrollTop: 0, onclick: null, addEventListener() {} }), querySelectorAll: () => [],
+    body: { classList: { toggle() {} }, dataset: { vista: 'lineas' } } };
+  const ficha = { ...t1, nombre: 'Lasarte/Oria-Hendaia', sentidos: [{ destino: 'Hendaia', paradas: [{ nombre: 'Lasarte-Oria', proximas: [] }, { nombre: 'Hendaia', proximas: [] }] }] };
+  globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => (String(u).includes('/api/plan/linea') ? ficha : { favoritas: [tres] }) });
+  const vl = { listas: {}, favoritas: [], filtro: '' };
+  const lin = li.crearLineas({ estado: { avisos: [], yo: { lat: 43.268, lon: -2.02 } }, L, vl, lm: { esFavorita: () => true, verLineaEnMapa() {} }, favoritas: { alternarFavoritaLinea() {}, pintarViendo() {} },
+    horarios: { htmlHorario: () => '', pintarHorario() {}, activarHorario() {} }, verGrupo: () => true, fuera: { htmlEstacionesBici: () => '', hayEstacionesBici: () => false } });
+  await lin.abrirLinea('euskotren', 'T1');
+  const html = nodos['#vl-cuerpo'].innerHTML;
+  salida.cercaDeTi = [...html.matchAll(/<div class="vl-cerca">[\s\S]*?<\/ul><\/div>/g)].map((x) => [...x[0].matchAll(/<li>[\s\S]*?<\/li>/g)].map((y) => llano(y[0])));
+}
 console.log(JSON.stringify(salida));
 """
 
@@ -4517,6 +4546,23 @@ class TestMapaCoincideHoja199(unittest.TestCase):
             apodo = 'Topoa' if lengua == 'eu' else 'Topo'
             self.assertEqual(r['topo']['pequeno'], [f'{grupo} · {apodo}'], f'{lengua}: al buscar, «Euskotren · {apodo}»')
             self.assertEqual(r['']['pequeno'], [apodo], f'{lengua}: en la lista, el texto pequeño es el apodo')
+
+    def test_favoritos_dice_el_destino_del_tren_de_sus_minutos(self):
+        filas = self.s['favoritos']
+        self.assertEqual(len(filas), 1, filas)
+        self.assertIn('→ Irun', filas[0], 'los 7 min son del tren a Irun, como en la burbuja')
+        self.assertIn('7 min', filas[0])
+        self.assertNotIn('Hendaia', filas[0], 'nunca «→ Hendaia 7 min»: ese tren sale a los 22 min')
+
+    def test_cerca_de_ti_en_lineas_dice_el_destino_de_cada_salida(self):
+        bloques = self.s['cercaDeTi']
+        self.assertEqual(len(bloques), 1, 'la ficha de la T1 lleva «Cerca de ti»')
+        self.assertEqual(len(bloques[0]), 1, bloques)
+        fila = bloques[0][0]
+        self.assertTrue(fila.startswith('→ Irun '), f'el título es el destino del primer tren (7 min): {fila}')
+        self.assertRegex(fila, r'7 min.*· 22 min → Hendaia', 'el tren de 22 min dice que va a Hendaia')
+        self.assertRegex(fila, r'· 37 min$', 'el de 37 min va a Irun, como dice el título: sin repetirlo')
+        self.assertEqual(fila.count('Hendaia'), 1, fila)
 
     def test_apodo_en_los_tres_idiomas_y_solo_para_la_t1(self):
         self.assertEqual(self.s['lineas']['es']['apodos'], ['Topo', '', '', 'Topo', ''])

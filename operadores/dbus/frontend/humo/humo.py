@@ -2172,21 +2172,38 @@ def comprobar_caras_de_pila(nav, base, cache, lengua, capturas=None):
 # #199: el mapa dice lo mismo que la hoja. Invariante para todo el humo (se instala en cada página): con la ficha de una parada
 # cargada (hoja en el móvil o ventana en pantallas anchas; la lista de una pila, un tren o una bici no cuentan) no hay ninguna
 # burbuja de «tus paradas»; y cada fila de burbuja da los minutos y el destino de la primera salida de su sentido, tal como
-# llegó de /api/plan/favoritas (se copia la respuesta al vuelo). Cada incumplimiento se apunta una sola vez.
+# llegó de /api/plan/favoritas (se copia la respuesta al vuelo, por operador y línea). Entre que llega una respuesta y la app
+# la pinta, la burbuja aún enseña la anterior (un minuto más, al cambiar de minuto): por eso una fila vale si es exactamente
+# la respuesta vigente o la inmediatamente anterior, nunca otra cosa. Cada incumplimiento se apunta una sola vez.
 JS_INVARIANTE = r"""(() => {
-  const fav = new Map(), vistos = new Set();
+  const fav = new Map(), previa = new Map(), vistos = new Set();
+  const clave = (op, linea) => `${op}|${linea}`;
   const avisar = (m) => { if (!vistos.has(m)) { vistos.add(m); window.__humoInvariante?.(m); } };
   const orig = window.fetch.bind(window);
   window.fetch = async (...a) => {
     const r = await orig(...a);
     try {
       const u = String(a[0]?.url || a[0]);
-      if (u.includes('/api/plan/favoritas') && r.ok) { const d = await r.clone().json(); (d.favoritas || []).forEach((f) => fav.set(f.linea, f)); }
+      if (u.includes('/api/plan/favoritas') && r.ok) {
+        const d = await r.clone().json();
+        (d.favoritas || []).forEach((f) => { const k = clave(f.operador, f.linea); if (fav.has(k)) previa.set(k, fav.get(k)); fav.set(k, f); });
+      }
     } catch { /* no es JSON: la app lo verá */ }
     return r;
   };
   const corto = (d) => (d || '').split(/\s*-\s*/)[0];
-  const FICHA = '.parada-card:not(.bici-card):not(:has(.tren-datos))';
+  // La lista de una pila también es `.parada-card` (con `.cerca-tarjeta`): abrirla con burbujas a la vista es correcto
+  const FICHA = '.parada-card:not(.bici-card):not(.cerca-tarjeta):not(:has(.tren-datos))';
+  // Lo que no cuadra entre una fila de burbuja y una respuesta de favoritas `f`, o null
+  function fallo(fila, f) {
+    const s = f?.sentidos?.[Number(fila.dataset.k)];
+    if (!s) return `burbuja de la ${fila.dataset.operador} ${fila.dataset.linea} (sentido ${fila.dataset.k}) sin sentido en la respuesta de favoritas`;
+    const x = s.proximas?.[0], min = fila.querySelector('b')?.textContent || '', hacia = fila.querySelector('small')?.textContent || '';
+    const destino = corto(x?.destino || s.destino);
+    if (hacia.trim() !== '→ ' + destino || (x && x.minutos >= 1 && x.minutos < 60 && !new RegExp(`(^|\\D)${x.minutos}(\\D|$)`).test(min)))
+      return `la burbuja «${fila.textContent.trim()}» no es la primera salida de su sentido (${x ? x.minutos + ' min' : 'sin salidas'} → ${destino})`;
+    return null;
+  }
   function revisar() {
     const hoja = document.querySelector('#hoja-parada');
     // (una ventana que se está cerrando se queda 200 ms en el DOM con opacidad 0 mientras se desvanece: ya no cuenta)
@@ -2194,12 +2211,8 @@ JS_INVARIANTE = r"""(() => {
     const mias = document.querySelectorAll('.parada-mia');
     if (ficha && mias.length) avisar(`hay ${mias.length} burbuja(s) de tus paradas con la ficha de «${ficha.querySelector('h3')?.textContent.trim().slice(0, 60)}» abierta`);
     for (const fila of document.querySelectorAll('.pm-fila')) {
-      const f = fav.get(fila.dataset.linea), s = f?.sentidos?.[Number(fila.dataset.k)];
-      if (!s) { avisar(`burbuja de la ${fila.dataset.linea} (sentido ${fila.dataset.k}) sin sentido en la respuesta de favoritas`); continue; }
-      const x = s.proximas?.[0], txt = fila.textContent, min = fila.querySelector('b')?.textContent || '', hacia = fila.querySelector('small')?.textContent || '';
-      const destino = corto(x?.destino || s.destino);
-      if (hacia.trim() !== '→ ' + destino || (x && x.minutos >= 1 && x.minutos < 60 && !new RegExp(`(^|\\D)${x.minutos}(\\D|$)`).test(min)))
-        avisar(`la burbuja «${txt.trim()}» no es la primera salida de su sentido (${x ? x.minutos + ' min' : 'sin salidas'} → ${destino})`);
+      const k = clave(fila.dataset.operador, fila.dataset.linea), m = fallo(fila, fav.get(k));
+      if (m && (!previa.has(k) || fallo(fila, previa.get(k)))) avisar(m);      // ni la vigente ni la anterior (aún sin pintar)
     }
   }
   new MutationObserver(revisar).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class'], characterData: true });
@@ -2266,7 +2279,7 @@ def comprobar_lasarte(nav, base, cache, lengua, ancho=390, capturas=None, varian
     """#199, escenario «lasarte»: 1) con la hoja cerrada, una sola burbuja con los minutos y el destino del próximo tren («7 min → Irun»,
     sin «Hendaia»); 2) con la estación abierta, ninguna burbuja y los destinos de los halos están en la hoja; al cerrar, la burbuja vuelve;
     3) a mitad de línea (dos sentidos), abrir una parada quita la burbuja y el halo del otro; 4) la invariante en todo el escenario;
-    5) en Líneas, «el topo» da la T1. También con una favorita de Dbus en su parada."""
+    5) Favoritos dice «→ Irun 7 min», como la burbuja; 6) en Líneas, «el topo» da la T1. También con una favorita de Dbus en su parada."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     for variante in variantes:
@@ -2386,7 +2399,20 @@ def comprobar_lasarte(nav, base, cache, lengua, ancho=390, capturas=None, varian
             pag.wait_for_function(f"document.querySelectorAll('.parada-mia').length === {len(esperadas)}", timeout=4000)
         except PlaywrightTimeout:
             fallos.append(f'{donde}: al cerrar la ficha no vuelven las burbujas ({mias()})')
-        # 5) Líneas: «el topo» da la T1
+        # 5) Favoritos dice lo mismo que la burbuja: «→ Irun» con los 7 min, nunca «→ Hendaia 7 min» (el probador, 12/12/2026)
+        if variante == 'cabecera' and ancho < 900:
+            tocar(pag, '.pestana-app[data-vista="favoritos"]')
+            try:
+                pag.wait_for_selector('.tl-sentido b', timeout=5000)
+                pag.wait_for_function("!document.querySelector('.tl-sentido b')?.textContent.includes('…')", timeout=3000)
+            except PlaywrightTimeout:
+                pass
+            tarjeta = pag.evaluate("[...document.querySelectorAll('.tl-sentido')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())")
+            if len(tarjeta) != 1 or '→ Irun' not in tarjeta[0] or not re.search(r'(^|\D)7 min', tarjeta[0]) or 'Hendaia' in tarjeta[0]:
+                fallos.append(f'{donde}: Favoritos debe decir «→ Irun 7 min», como la burbuja ({tarjeta})')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/{prefijo}-favoritos-{lengua}-{ancho}.png')
+        # 6) Líneas: «el topo» da la T1
         if variante == 'cabecera' and ancho < 900:
             tocar(pag, '.pestana-app[data-vista="lineas"]')
             pag.wait_for_selector('#vl-buscador', timeout=5000)

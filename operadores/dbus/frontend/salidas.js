@@ -63,6 +63,10 @@ export function buscaApodo(l, q) {
   return [base, apodoLinea(l)].map(sinTildes).some((a) => a.includes(b) || b.includes(a));
 }
 export const destinoCorto = (d) => (d || '').split(/\s*-\s*/)[0];
+// #199: el destino que acompaña a unos minutos es el del viaje que llega (la T1 en Lasarte: «7 min → Irun», no «→ Hendaia»,
+// que es el destino principal del sentido y sale a los 22 min). Sin próxima salida, el del sentido. Lo usan el mapa
+// (burbuja y halo), Favoritos y «Cerca de ti» en Líneas: las tres pantallas dicen lo mismo del mismo tren
+export const destinoDelSentido = (s) => s?.proximas?.[0]?.destino || s?.destino || '';
 export const placaTono = (f, k) => { const c = tonoSentido(colorLinea(f), k); return `<span class="placa-linea" style="--c:${c};color:${tintaSobre(c)}">${esc(f.linea)}</span>`; };
 
 // Dbus codifica el coche en el trip_id (SSSS RRRR CCCC HHMM SS VV: servicio, ruta, coche, hora…). ¿Es «actual» un

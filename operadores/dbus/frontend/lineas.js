@@ -3,7 +3,7 @@
    Los avisos de los operadores se piden cada 10 min y se pintan donde haya una línea a la vista. */
 import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo } from './salidas.js';
+import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto } from './salidas.js';
 import { hhmm } from './horarios.js';
 import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 
@@ -162,10 +162,12 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     if (!f) return `<div class="vl-cerca"><p class="vl-nota">${t('Buscando tus paradas…')}</p></div>`;
     if (f.sin_servicio) return `<div class="vl-cerca"><p class="vl-nota">${t('Hoy no tiene servicio.')}</p></div>`;
     if (!estado.yo) return `<div class="vl-cerca"><p class="vl-nota">${t('Activa la ubicación para ver tus paradas más cercanas y lo que falta.')}</p></div>`;
-    return `<div class="vl-cerca"><h2 class="vl-titulo">${t('Cerca de ti')}</h2><ul>${f.sentidos.map((s) => `<li>
-        <span class="vl-texto"><b>→ ${esc(s.destino)}</b><small>${esc(s.parada.nombre)} · ${textoDistancia(s.parada.distancia_m)}</small></span>
-        <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}${k ? '' : etiquetaSalida(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
-      </li>`).join('')}</ul></div>`;
+    // #199: el título es el destino del primer viaje (el de sus minutos); una salida que va a otro sitio lo dice a su lado
+    // (la T1 en Lasarte: «→ Irun  14 min · 29 min → Hendaia»)
+    return `<div class="vl-cerca"><h2 class="vl-titulo">${t('Cerca de ti')}</h2><ul>${f.sentidos.map((s) => { const hacia = destinoDelSentido(s); return `<li>
+        <span class="vl-texto"><b>→ ${esc(hacia)}</b><small>${esc(s.parada.nombre)} · ${textoDistancia(s.parada.distancia_m)}</small></span>
+        <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}${k ? (x.destino && x.destino !== hacia ? ` <small class="vl-otro">→ ${esc(destinoCorto(x.destino))}</small>` : '') : etiquetaSalida(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
+      </li>`; }).join('')}</ul></div>`;
   }
 
   // Búhos: cuándo circulan y, si hoy no, el próximo día (viene de la lista, que se pidió con `dias`)
