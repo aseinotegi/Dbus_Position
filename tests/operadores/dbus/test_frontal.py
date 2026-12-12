@@ -4942,3 +4942,73 @@ class TestBienvenidaCentraEnLoVisible(unittest.TestCase):
             self.assertLessEqual(abs(v['x'] - int(ancho) / 2), 20, f'{ancho} px: no queda centrado en horizontal ({v})')
             # antes, y = 385: el centro de todo el contenedor, 32 px por encima del centro de lo visible (417)
             self.assertLessEqual(abs(v['y'] - (64 + 770) / 2), 20, f'{ancho} px: no queda en el centro de lo visible ({v})')
+
+
+# #193: el predicado «mapa quieto» del humo, ejecutado en Node contra estados del mapa simulados (sin navegador). Lee la cadena JS de humo.py
+HARNES_MAPA_QUIETO = r"""
+const fuente = process.argv[2];
+const quieto = eval('(' + fuente + ')');
+const anim = (estado) => ({ playState: estado });
+const marca = (...animaciones) => ({ getAnimations: () => animaciones });
+function caso({ zoom = false, pan = false, cluster = false, paradas = [marca()] } = {}) {
+  globalThis.window = { __mapa: { _animatingZoom: zoom, _panAnim: pan ? { _inProgress: true } : { _inProgress: false } } };
+  globalThis.document = { querySelector: (s) => (s === '.leaflet-cluster-anim' && cluster ? {} : null),
+    querySelectorAll: (s) => (s === '.icono-parada.leaflet-marker-icon' ? paradas : []) };
+  return quieto();
+}
+console.log(JSON.stringify({
+  quieto: caso(),
+  terminada: caso({ paradas: [marca(anim('finished')), marca()] }),
+  zoom: caso({ zoom: true }),
+  desplazamiento: caso({ pan: true }),
+  burbujas: caso({ cluster: true }),
+  deslizandose: caso({ paradas: [marca(), marca(anim('running'))] }),
+}));
+"""
+
+
+class TestHumoEstable193(unittest.TestCase):
+    """#193: el humo fallaba de vez en cuando en la CI. (1) El toque a 26 px medía la parada mientras su marca aún se deslizaba tras el zoom animado de
+    comprobar_mapa (la ficha de la bici se abre en mitad de la animación) y la app, que decide con la posición final, la abría. (2) Cerca repinta
+    sus filas cada 20 s y `tocar` sujetaba un nodo que ya no estaba en el documento."""
+
+    HUMO = FRONTAL / 'humo' / 'humo.py'
+
+    def _funcion(self, nombre):
+        humo = self.HUMO.read_text(encoding='utf-8')
+        m = re.search(rf'(?ms)^def {nombre}\(.*?(?=^\S)', humo)
+        self.assertIsNotNone(m, f'humo.py debe tener {nombre}')
+        return m.group(0)
+
+    def test_el_mapa_solo_cuenta_como_quieto_sin_animaciones_ni_marcas_deslizandose(self):
+        humo = self.HUMO.read_text(encoding='utf-8')
+        m = re.search(r'(?s)^JS_MAPA_QUIETO = """(.*?)"""', humo, re.M)
+        self.assertIsNotNone(m, 'humo.py debe definir JS_MAPA_QUIETO: medir marcas solo con el mapa quieto')
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'quieto.mjs'
+            guion.write_text(HARNES_MAPA_QUIETO, encoding='utf-8')
+            r = subprocess.run([node, str(guion), m.group(1)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        s = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertTrue(s['quieto'], 'sin animaciones el mapa está quieto')
+        self.assertTrue(s['terminada'], 'una transición ya terminada no cuenta')
+        for caso in ('zoom', 'desplazamiento', 'burbujas', 'deslizandose'):
+            self.assertFalse(s[caso], f'con {caso} en curso las marcas no están en su sitio: no se puede medir')
+
+    def test_el_toque_a_26_px_mide_las_paradas_con_el_mapa_quieto(self):
+        cuerpo = self._funcion('comprobar_toque_parada')
+        medidas = [m.start() for m in re.finditer(r'= ev\((?:buscar|libre)\)', cuerpo)]
+        self.assertGreaterEqual(len(medidas), 3, 'mide la parada al empezar, tras cerrar la ficha anterior y con la ficha abierta')
+        for i in medidas:
+            antes = cuerpo[:i].rsplit('\n', 2)[-2]
+            self.assertIn('esperar_mapa_quieto(pag)', antes, f'cada medida va justo después de esperar al mapa quieto: «{cuerpo[i - 80:i + 20]}»')
+        self.assertIn('pag.wait_for_function(JS_MAPA_QUIETO', self._funcion('esperar_mapa_quieto'), 'espera al estado, no un tiempo fijo')
+
+    def test_tocar_no_sujeta_un_nodo_que_la_pagina_puede_repintar(self):
+        cuerpo = self._funcion('tocar')
+        for paso in ('scroll_into_view_if_needed', 'bounding_box', 'touchscreen.tap'):
+            self.assertNotIn(paso, cuerpo, f'«{paso}» en un paso aparte: si Cerca repinta en medio, el nodo ya no está en el documento')
+        self.assertRegex(cuerpo, r'pag\.locator\(selector\)\.first\.tap\(timeout=\d+\)',
+                         'un solo toque del localizador: vuelve a buscar el nodo y espera a que esté quieto y sin nada encima')

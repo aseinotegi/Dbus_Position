@@ -605,6 +605,18 @@ def comprobar_toque_tren(pag):
     return [] if not r['esquina'] else ['Toques: la esquina transparente del icono de un tren se traga el toque']
 
 
+# #193: el mapa quieto. Sin animación de zoom ni de desplazamiento, sin la de las burbujas (markercluster pone `.leaflet-cluster-anim` y las
+# marcas se deslizan 0,3 s con una transición CSS) y ninguna marca de parada con una transición en curso. Mientras tanto, getBoundingClientRect
+# da la marca a medio camino y la app (con razón) decide el toque con la posición final (`latLngToContainerPoint`): medir antes da puntos falsos.
+JS_MAPA_QUIETO = """() => { const m = window.__mapa;
+  if (!m || m._animatingZoom || (m._panAnim && m._panAnim._inProgress) || document.querySelector('.leaflet-cluster-anim')) return false;
+  return [...document.querySelectorAll('.icono-parada.leaflet-marker-icon')].every((e) => !e.getAnimations().some((a) => a.playState === 'running')); }"""
+
+
+def esperar_mapa_quieto(pag):
+    pag.wait_for_function(JS_MAPA_QUIETO, timeout=5000)
+
+
 def comprobar_toque_parada(pag, lengua, capturas=None):
     """#165: cada marca tiene una caja tocable de 44×44 (el disco, 28). Una parada aislada: a 18 px del centro, fuera del disco, el toque la abre;
     a ~26 px en diagonal (dentro de la caja, fuera de los 22 px) cuenta como toque al mapa: no abre nada y cierra la ficha."""
@@ -620,6 +632,7 @@ def comprobar_toque_parada(pag, lengua, capturas=None):
         if (!sobre || !(p.i.contains(sobre) || sobre.closest('.leaflet-map-pane'))) continue;
         return { x: p.x, y: p.y, w: p.w, h: p.h, nombre: p.i.title }; }
       return null; })()"""
+    esperar_mapa_quieto(pag)          # #193: tras el zoom animado de comprobar_mapa las marcas aún se deslizaban y se medían a medio camino
     p = ev(buscar)
     if not p:
         return ['Toques: no hay ninguna parada aislada y visible en el mapa (falta fixture)']
@@ -629,6 +642,7 @@ def comprobar_toque_parada(pag, lengua, capturas=None):
     cerrada = "document.querySelector('#hoja-parada').hidden"
     if not ev(cerrada):                                 # una ficha de una comprobación anterior
         pag.click('#hoja-parada-cerrar')
+        esperar_mapa_quieto(pag)
         p = ev(buscar) or p
     ev("window.__clicksMapa = 0; window.__mapa.on('click', () => { window.__clicksMapa++; })")   # un toque lejano es un click del mapa de verdad (cierra menú y hoja)
     pag.touchscreen.tap(p['x'] + 19, p['y'] + 18)       # 26 px del centro, dentro de la caja: es el mapa
@@ -648,6 +662,7 @@ def comprobar_toque_parada(pag, lengua, capturas=None):
     # la ficha se abre tapando parte del mapa: otra parada aislada (o la misma) que quede a la vista, con el punto de 26 px libre de la ficha
     libre = buscar.replace('p.y > innerHeight - 300', 'p.y > innerHeight').replace('p.y < m.y + 120', 'p.y < m.y + 40').replace(
         'return { x: p.x', "if (document.elementFromPoint(p.x + 19, p.y + 18)?.closest('#hoja-parada, #hoja-buses')) continue;\n        return { x: p.x")
+    esperar_mapa_quieto(pag)          # abrir la ficha recentra el mapa
     p = ev(libre)
     if not p:
         return fallos + ['Toques: con la ficha abierta no queda ninguna parada aislada a la vista para tocar a 26 px (falta fixture)']
@@ -876,11 +891,11 @@ def comprobar_vehiculos_junto_a_paradas(pag):
 
 
 def tocar(pag, selector):
-    """Un toque real (pantalla táctil) en el centro del elemento: comprueba que lo recibe él y no algo que lo tape."""
-    el = pag.locator(selector).first
-    el.scroll_into_view_if_needed()
-    caja = el.bounding_box()
-    pag.touchscreen.tap(caja['x'] + caja['width'] / 2, caja['y'] + caja['height'] / 2)
+    """Un toque real (pantalla táctil) en el centro del elemento, cuando está quieto y lo recibe él (no algo que lo tape).
+    #193: antes se tomaban el nodo, su caja y el toque en tres pasos, y Cerca repinta sus filas cada 20 s (`ponerSalidas` cambia los
+    `li`): si el repintado caía en medio, el nodo ya no estaba en el documento («Element is not attached to the DOM»). `tap` vuelve a
+    buscar el selector si el nodo se sustituye y espera a que esté visible, quieto y sin nada encima; si no llega a estarlo, falla."""
+    pag.locator(selector).first.tap(timeout=5000)
 
 
 JS_ETIQUETAS = """() => {
