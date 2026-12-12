@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.75.2] · 12/12/2026 · Paradas juntas, cada una con su icono
+- Cuando coinciden dos paradas (por ejemplo, una de Dbus y otra de Lurraldebus), ahora se ven una al lado de la otra,
+  cada una exactamente con su icono: la de Lurraldebus, blanca con el aro verde, nunca un círculo verde liso. Si son
+  tres, en triángulo; el tren, cuadrado.
+- Las vías del tren y las líneas dibujadas ya no pasan por encima de esos iconos.
+
 ## [0.75.1] · 11/12/2026 · Paradas juntas bien dibujadas en el mapa
 - Con el mapa alejado, cuando dos paradas quedan juntas, muchas salían mal: el icono del bus asomando fuera del
   círculo, abajo a la izquierda, o un círculo verde liso sin icono. Era la parada de detrás pintándose encima de la de

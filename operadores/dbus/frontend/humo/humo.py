@@ -1987,7 +1987,7 @@ JS_MARCAS_PARADA = """() => {
     if (cx < mapa.x + 20 || cx > mapa.right - 20 || cy < mapa.y + 20 || cy > mapa.bottom - 20 || document.elementFromPoint(cx, cy)?.closest(cromo)) return null;
     const titulo = ic.getAttribute('title') || ic.querySelector('[role=img]')?.getAttribute('aria-label') || ic.textContent.trim();
     if (ic.classList.contains('cluster')) return { tipo: 'cluster', titulo, texto: ic.textContent.trim() };
-    const delante = ic.classList.contains('pila') ? ic.querySelector('.cara:not(.atras) .ip') : ic.querySelector('.ip');
+    const delante = ic.classList.contains('pila') ? ic.querySelector('.cara.c1 .ip') : ic.querySelector('.ip');
     const sv = delante?.querySelector('svg');
     if (!delante || !sv) return { tipo: 'sin-icono', titulo };
     const [dx, dy, D] = centro(delante), [sx, sy, S] = centro(sv);
@@ -2050,6 +2050,122 @@ def comprobar_marcas_parada(nav, base, cache, lengua, capturas=None):
                     pag.screenshot(path=f'{capturas}/frontend-190-{zona}-{ancho}-z{z}.png')
         ctx.close()
     print(f'marcas de parada: {vistos} marcas medidas, {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+# Caras de la pila (#195): cada cara es idéntica a la parada suelta de su operador (Lurraldebus blanca con aro verde, también detrás).
+# Paradas de Urbieta 38 (Dbus + Lurraldebus, reales) y una pila sintética de 3 (tren + Dbus + Lurraldebus) y otra de tren + bus
+PARADAS_PILA_REALES = ('dbus:600', 'lurraldebus-tbh:37', 'dbus:2', 'lurraldebus-tbh:144')
+PARADAS_PILA_SINTETICAS = [
+    ['euskotren:t1', 'Tren T', 'Donostia', 43.3300, -1.9800, 'euskotren', 'tren'], ['dbus:t1', 'Dbus T', 'Donostia', 43.3300, -1.9800, 'dbus', 'bus'],
+    ['lurraldebus:t1', 'Lurra T', 'Donostia', 43.3300, -1.9800, 'lurraldebus', 'bus'],
+    ['euskotren:u1', 'Tren U', 'Donostia', 43.3350, -1.9800, 'euskotren', 'tren'], ['dbus:u1', 'Dbus U', 'Donostia', 43.3350, -1.9800, 'dbus', 'bus'],
+    ['euskotren:s1', 'Tren solo', 'Donostia', 43.3400, -1.9800, 'euskotren', 'tren']]
+JS_ESTILO_CARA = """(el) => { const ip = el.querySelector('.ip'), c = getComputedStyle(ip);
+  const r = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.right, b.bottom]; };
+  return { estilo: [c.backgroundColor, c.backgroundImage, c.borderTopColor, c.borderTopWidth, c.borderRadius].join('|'),
+    fill: getComputedStyle(ip.querySelector('svg path')).fill, ip: r(ip), svg: r(ip.querySelector('svg')), grupo: el.className }; }"""
+
+
+def comprobar_caras_de_pila(nav, base, cache, lengua, capturas=None):
+    filas = json.loads((Path(__file__).resolve().parent / 'paradas-donostia.json').read_text(encoding='utf-8'))['paradas']
+    paradas = [f for f in filas if f[0] in PARADAS_PILA_REALES] + PARADAS_PILA_SINTETICAS
+    salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': paradas}, '/api/datos': {**SALIDAS['/api/datos'], 'vehiculos': []},
+               '/api/plan/vehiculos': {'vehiculos': []}}
+    fallos = []
+    ctx = nav.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, locale=lengua)
+    pag = ctx.new_page()
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+              body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+    pag.goto(f'{base}/index.html', wait_until='load')
+    pag.wait_for_function('window.__mapa', timeout=15000)
+    pag.click('#bienvenida-todo')
+    pag.wait_for_timeout(1000)
+    ver = lambda lat, lon, z=17: (pag.evaluate(f"__mapa.setView([{lat}, {lon}], {z}, {{animate: false}}); 0"), pag.wait_for_timeout(1200))
+    por_titulo = lambda t: pag.evaluate_handle(f"[...document.querySelectorAll('.leaflet-marker-icon.icono-parada:not(.pila)')].find((e) => e.getAttribute('title') === {json.dumps(t)})")
+    suelta = {}
+    for grupo, nombre, lat, lon in (('dbus', 'Urbieta 12', 43.31793, -1.983491), ('lurraldebus', 'Urbieta 28', 43.316969, -1.982801),
+                                    ('euskotren', 'Tren solo', 43.3400, -1.9800)):
+        ver(lat, lon)
+        h = por_titulo(nombre).as_element()
+        if h is None:
+            fallos.append(f'Caras de pila: no sale la parada suelta de referencia ({nombre})')
+            continue
+        suelta[grupo] = pag.evaluate(JS_ESTILO_CARA, h)
+    ver(43.316160, -1.982237)
+    # capas: la pila va en la capa de las paradas sueltas (por encima de las vías) y los buses, por encima de las dos
+    z = pag.evaluate("""() => { const zi = (e) => e ? Number(getComputedStyle(e.closest('.leaflet-pane')).zIndex) : null;
+      return { pila: zi(document.querySelector('.leaflet-marker-icon.icono-parada.pila')), suelta: zi(document.querySelector('.leaflet-marker-icon.icono-parada:not(.pila)')),
+               tramos: Number(getComputedStyle(document.querySelector('.leaflet-tramos-pane')).zIndex), lineaSel: Number(getComputedStyle(document.querySelector('.leaflet-lineaSel-pane')).zIndex) }; }""")
+    if z['pila'] is None or z['pila'] != z['suelta'] or z['pila'] <= z['tramos']:
+        fallos.append(f'Caras de pila: la pila debe pintarse en la capa de las paradas sueltas y por encima de las vías (capas {z})')
+    caja = pag.query_selector('.leaflet-marker-icon.icono-parada.pila')
+    if caja is None or not suelta:
+        return fallos + ['Caras de pila: Urbieta 38 no sale como pila']
+    caras = pag.evaluate("(c) => [...c.querySelectorAll('.cara')].map((e) => e.className)", caja)
+    if len(caras) != 2:
+        return fallos + [f'Caras de pila: Urbieta 38 debe tener 2 caras y tiene {len(caras)}']
+    est = [pag.evaluate(JS_ESTILO_CARA, caja.query_selector(f'.cara.c{i}')) for i in (1, 2)]
+    for cara in est:
+        g = re.search(r'g-(\w+)', cara['grupo']).group(1)
+        if g in suelta and (cara['estilo'], cara['fill']) != (suelta[g]['estilo'], suelta[g]['fill']):
+            fallos.append(f'Caras de pila: la cara de {g} no es igual a su parada suelta: {cara["estilo"]} / {cara["fill"]} frente a {suelta[g]["estilo"]} / {suelta[g]["fill"]}')
+        if g == 'lurraldebus' and (cara['estilo'].split('|')[0], cara['estilo'].split('|')[2:4], cara['fill']) != (
+                'rgb(255, 255, 255)', ['rgb(63, 154, 42)', '3px'], 'rgb(63, 154, 42)'):
+            fallos.append(f'Caras de pila: Lurraldebus debe ser blanca con aro verde de 3 px y glifo verde ({cara["estilo"]}, {cara["fill"]})')
+    cx = lambda r: (r[0] + r[2]) / 2
+    cy = lambda r: (r[1] + r[3]) / 2
+    if abs(abs(cx(est[0]['ip']) - cx(est[1]['ip'])) - 20) > 1 or abs(cy(est[0]['ip']) - cy(est[1]['ip'])) > 1:
+        fallos.append('Caras de pila: los centros de las dos caras deben distar 20 px en horizontal y 0 en vertical')
+    c = pag.evaluate("(c) => { const b = c.querySelector('.pila-caja').getBoundingClientRect(); return [b.x, b.y, b.right, b.bottom]; }", caja)
+    if any(e['ip'][0] < c[0] - 1 or e['ip'][1] < c[1] - 1 or e['ip'][2] > c[2] + 1 or e['ip'][3] > c[3] + 1 for e in est):
+        fallos.append('Caras de pila: una cara se sale de la caja de 44×44')
+    sv, ip = est[1]['svg'], est[0]['ip']
+    if min(min(sv[2], ip[2]) - max(sv[0], ip[0]), min(sv[3], ip[3]) - max(sv[1], ip[1])) > 1:
+        fallos.append('Caras de pila: el glifo de la cara de detrás se solapa con la de delante')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/frontend-195-urbieta38-360.png')
+    b = caja.bounding_box()
+    pag.touchscreen.tap(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2)
+    try:
+        pag.wait_for_selector('#hoja-parada:not([hidden]) .pila-titulo', timeout=4000)
+        if not re.search(TITULO_PILA[lengua], pag.inner_text('.pila-titulo')):
+            fallos.append('Caras de pila: tocar el centro abre un título inesperado')
+    except Exception:
+        fallos.append('Caras de pila: tocar el centro de la pila no abre «2 paradas aquí»')
+    pag.evaluate("document.querySelector('#hoja-parada').hidden = true; 0")
+    # pila de 3 (tren, Dbus, Lurraldebus) y pila de tren + bus
+    ver(43.3300, -1.9800)
+    t3 = pag.query_selector('.leaflet-marker-icon.icono-parada.pila')
+    if t3 is None or len(t3.query_selector_all('.cara')) != 3:
+        fallos.append('Caras de pila: la pila de 3 no pinta tres caras')
+    else:
+        sv = [pag.evaluate(JS_ESTILO_CARA, t3.query_selector(f'.cara.c{i}'))['svg'] for i in (1, 2, 3)]
+        for i in range(3):
+            for j in range(i + 1, 3):
+                if min(min(sv[i][2], sv[j][2]) - max(sv[i][0], sv[j][0]), min(sv[i][3], sv[j][3]) - max(sv[i][1], sv[j][1])) > 1:
+                    fallos.append(f'Caras de pila: en la pila de 3 se solapan los glifos {i + 1} y {j + 1}')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-195-pila3-360.png')
+    ver(43.3350, -1.9800)
+    tb = pag.query_selector('.leaflet-marker-icon.icono-parada.pila')
+    if tb is None:
+        fallos.append('Caras de pila: tren + bus no sale como pila')
+    else:
+        e1 = pag.evaluate(JS_ESTILO_CARA, tb.query_selector('.cara.c1'))
+        if e1['estilo'].split('|')[4] != '6px':
+            fallos.append('Caras de pila: la cara del tren es un cuadrado de esquinas redondeadas (6 px)')
+        if pag.evaluate("(c) => getComputedStyle(c.querySelector('.cara.c2 .ip')).borderTopLeftRadius", tb) in ('6px', '0px'):
+            fallos.append('Caras de pila: la cara del bus debe seguir siendo un círculo')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-195-tren-bus-360.png')
+    ctx.close()
+    print(f'caras de pila: {len(fallos)} fallos', flush=True)
     return fallos
 
 
@@ -2268,6 +2384,7 @@ def main(argv=None) -> int:
             fallos += comprobar_idioma_recarga(pag, a.lengua)
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app

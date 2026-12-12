@@ -50,7 +50,7 @@ export const crearCluster = (L, grupo, zoomDetalle, buses) => L.markerClusterGro
 // PA2 (#166): un único grupo para todas las paradas visibles (de cualquier operador). Dos marcas a 24 px o menos del
 // centro se juntan en una «pila»: el icono de la parada de delante con un segundo disco detrás, sin número. Sin zoom
 // al tocarla (se abre su lista) y sin abanico; a zoom 19 las que sigan juntas se quedan en pila.
-export const RADIO_PILA_PX = 24, DESPLAZA_PILA_PX = 6, MARGEN_MARCA_PX = 40;   // MARGEN: hueco entre la marca y el borde de la hoja
+export const RADIO_PILA_PX = 24, DESPLAZA_PILA_PX = 10, MARGEN_MARCA_PX = 40;   // MARGEN: hueco entre la marca y el borde de la hoja
 // Delante, el tren; después, el orden de GRUPOS (de Donostia hacia la provincia), el nombre y el id (numérico: dbus:9 antes que dbus:10)
 export function ordenarPila(lista) {
   const grupos = Object.keys(GRUPOS), rango = (p) => (grupos.includes(p.grupo) ? grupos.indexOf(p.grupo) : grupos.length);
@@ -60,12 +60,17 @@ export function ordenarPila(lista) {
     || String(a.id ?? '').localeCompare(String(b.id ?? ''), 'en', { numeric: true }));
 }
 export const etiquetaPila = (lista) => t('{n} paradas aquí: {lista}', { n: lista.length, lista: lista.map((p) => p.nombre).join(', ') });
-const caraPila = (p, atras) => `<span class="cara${atras ? ' atras' : ''} g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${atras ? '' : GLIFO[p.tipo] || GLIFO.bus}</span></span>`;
-// `lista` ya va ordenada: la primera da el icono, la segunda el disco de detrás
-export const htmlIconoPila = (lista) => `<span class="pila-caja" role="img" aria-label="${esc(etiquetaPila(lista))}">${caraPila(lista[1] || lista[0], true)}${caraPila(lista[0])}</span>`;
+// Cada cara es la parada suelta de su operador (mismo círculo o cuadrado, mismo glifo), a 24 px: nada de color propio de la pila (#195)
+const caraPila = (p, n) => `<span class="cara c${n} g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>`;
+// `lista` ya va ordenada: hasta tres caras, la primera delante. Dos caras se reparten en horizontal (±DESPLAZA_PILA_PX); tres o más, en
+// triángulo (las tres primeras; sin contador, el número lo da el aria-label). En el DOM de atrás hacia delante
+export const htmlIconoPila = (lista) => {
+  const caras = lista.slice(0, 3).map((p, i) => caraPila(p, i + 1)).reverse().join('');
+  return `<span class="pila-caja de${Math.min(lista.length, 3)}" role="img" aria-label="${esc(etiquetaPila(lista))}">${caras}</span>`;
+};
 export const crearGrupoParadas = (L, paradaDe) => L.markerClusterGroup({
   chunkedLoading: true, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
-  maxClusterRadius: RADIO_PILA_PX, clusterPane: 'paradas',
+  maxClusterRadius: RADIO_PILA_PX, clusterPane: 'markerPane',   // como las paradas sueltas: por encima de las vías (tramos, 590); los buses (+5000) siguen encima
   iconCreateFunction: (c) => L.divIcon({ className: 'icono-parada pila', iconSize: [44, 44], iconAnchor: [22, 22],
     html: htmlIconoPila(ordenarPila(c.getAllChildMarkers().map(paradaDe).filter(Boolean))) }),
 });
