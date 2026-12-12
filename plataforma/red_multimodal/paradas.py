@@ -15,6 +15,7 @@ que comparten Cercanías y Media Distancia. Es lo que se busca y se muestra.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import unicodedata
@@ -139,8 +140,11 @@ def anotar(red):
         grupos[clave].append(pid)
     lugares = {}
     for (mun, b, tipo), ids in grupos.items():
-        for cluster in agrupar_cerca(ids, paradas):
-            lid = f'L{len(lugares)}'
+        grupos_cerca = agrupar_cerca(ids, paradas)
+        for cluster in grupos_cerca:
+            lid = id_lugar(mun, b, tipo, min(cluster) if len(grupos_cerca) > 1 else '')
+            if lid in lugares:                                       # colisión de 40 bits: casi imposible
+                lid = id_lugar(mun, b, tipo, min(cluster), largo=40)
             nombres = Counter(paradas[i]['nombre'] for i in cluster)
             # Nombre del lugar: el nombre base con mayúsculas tal y como aparece en las paradas
             nombre = nombre_de_lugar(nombres, tipo)
@@ -162,6 +166,14 @@ def anotar(red):
                                            ' '.join({paradas[p]['nombre'] for p in l['paradas']})]))
     red['lugares'] = lugares
     return red
+
+
+def id_lugar(municipio, base_nombre, tipo, ancla='', largo=10):
+    """Id estable de un lugar: depende de lo que lo identifica (municipio, nombre base, bus o tren y, si hay varios
+    grupos con ese nombre, su parada de id más bajo), no de su posición en la red del día. Así el buscador (red de
+    hoy) y ``planificar`` (red del día pedido) hablan del mismo sitio (#210). «L» + ``largo`` cifras hexadecimales."""
+    clave = '\x1f'.join((municipio, base_nombre, tipo, ancla))
+    return 'L' + hashlib.sha1(clave.encode('utf-8'), usedforsecurity=False).hexdigest()[:largo]
 
 
 def agrupar_cerca(ids, paradas):

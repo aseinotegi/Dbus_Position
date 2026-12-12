@@ -3,7 +3,9 @@
   GET /salud
   GET /api/v1/lugares?q=gros                          buscador de lugares (euskera y castellano)
   GET /api/v1/planificar?desde=Gros&hasta=Tolosa      viajes con horas previstas (hoy) o programadas
-      desde / hasta: id de lugar («L123»), «lat,lon» o texto · hora=HH:MM · fecha=AAAA-MM-DD · opciones=3
+      desde / hasta: id de lugar del buscador («L» + 10 hex), «lat,lon» o texto · hora=HH:MM · fecha=AAAA-MM-DD
+      · opciones=3. El id de lugar vale para cualquier fecha admitida: si ese día el lugar no tiene paradas, se va
+      desde sus coordenadas. Un id que no es de ningún lugar conocido: 404 «Lugar desconocido» (buscarlo otra vez).
       Horas de 24:00 en adelante: madrugada del día siguiente (búhos). Otro día: solo horario programado.
       503 con Retry-After si la red de ese día aún se prepara (se prepara aparte, nunca en la petición).
   GET /api/v1/estado                                  redes cargadas y último refresco del tiempo real
@@ -63,12 +65,25 @@ def punto(red, pid, lat=None, lon=None, texto=None):
             'lat': p['lat'], 'lon': p['lon']}
 
 
+# Id de lugar: «L» + 10 hexadecimales (paradas.id_lugar; 40 si colisiona) o el antiguo «L» + número de orden
+ID_LUGAR = re.compile(r'^L(?:[0-9a-f]{10}|[0-9a-f]{40}|\d+)$')
+
+
 def resolver(servicio, red, valor):
-    """(lat, lon, descripción, paradas del lugar) desde un id de lugar, «lat,lon» o un texto."""
+    """(lat, lon, descripción, paradas del lugar) desde un id de lugar, «lat,lon» o un texto.
+
+    El id viene del buscador (red de hoy) y ``red`` es la del día pedido: si ahí no está, se usa el lugar del
+    buscador con las paradas suyas que existan ese día (ninguna: se sale andando desde sus coordenadas)."""
     valor = (valor or '').strip()
     if valor in red.get('lugares', {}):
         l = red['lugares'][valor]
         return l['lat'], l['lon'], f"{l['nombre']} · {l['municipio']}", l['paradas']
+    if ID_LUGAR.match(valor):
+        l = servicio.lugar(valor) if servicio else None
+        if l is None:
+            raise HTTPException(404, 'Lugar desconocido: búscalo otra vez.')
+        de_ese_dia = [p for p in l['paradas'] if p in red['paradas']]
+        return l['lat'], l['lon'], f"{l['nombre']} · {l['municipio']}", de_ese_dia or None
     try:
         lat, lon = (float(x) for x in valor.split(','))
         if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
