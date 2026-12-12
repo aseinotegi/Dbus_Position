@@ -207,7 +207,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     v.abierta = abrir ? i : -1;
     if (!abrir) { extremos(); return; }
     mediaAltura();
-    $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); setTimeout(encuadrar, 260); });
+    $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
     dibujar(v.datos.itinerarios[i]);
   }
   const punto = (ll, relleno) => L.circleMarker(ll, { pane: 'planPuntos', radius: 8, color: '#1b1d1f', weight: 3, fillColor: relleno, fillOpacity: 1, interactive: false }).addTo(capaPlan);
@@ -258,7 +258,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (caja.height - arriba - abajo < 160) abajo = Math.min(caja.height * 0.3, 160);
     mapa.fitBounds(v.limites, { paddingTopLeft: [m.izq + 30, arriba], paddingBottomRight: [m.der + 30, abajo], maxZoom: 17, animate: false });
   }
-  // La hoja crece con una transición (0,2 s): se encuadra ya y otra vez cuando ha terminado de crecer
-  function encuadrarTrasHoja() { encuadrar(); setTimeout(encuadrar, 260); }
+  // La hoja cambia de altura con una transición (0,2 s) que, con el navegador cargado, puede empezar tarde: se encuadra ya y
+  // otra vez cada vez que la hoja cambia de tamaño de verdad (ResizeObserver, una vez por fotograma) durante los 2 s siguientes.
+  // Pasado ese plazo no se toca el mapa: si después mueves la hoja o el mapa a mano, se respeta lo que estás mirando.
+  let reencuadrarHasta = 0, fotograma = 0;
+  new ResizeObserver(() => {
+    if (performance.now() > reencuadrarHasta || fotograma) return;
+    fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); });
+  }).observe($p('#hoja-buses'));
+  function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; }
   window.vistaPlan = () => { if (v.limites && capaPlan.getLayers().length) { encuadrar(); return true; } return false; };
 })();
