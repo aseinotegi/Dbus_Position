@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · v0.76.2 · Ids de lugar estables en el planificador (#210)
+- **Qué**: al hacer «¿A dónde vas?» (#203), frontend vio que `planificar` daba 404 a ids de `/api/plan/lugares`
+  según la fecha (Tolosa: 200 el 12, 404 el 13, 200 el 14). Causa (backend, PR #211): el id era el orden del lugar
+  en la red de cada día; con paradas distintas se desplazaba y a veces llevaba a otro lugar en silencio. Ahora
+  `L` + 10 hex (SHA-1 de municipio, nombre, tipo), válido de hoy a hoy+7; el proxy del mapa reenvía `Retry-After`.
+- **Revisión**: el revisor bloqueó dos veces. La primera, con razón de fondo: subir `red.VERSION` 3 → 4 no rehacía
+  las redes guardadas de mañana a +6, y tras el despliegue se habrían perdido los búhos de madrugada y las fichas de
+  otros días habrían quedado en 503 durante días. Ahora `version_guardada` lee la versión de los primeros 64 bytes y
+  esas redes se rehacen solas. La segunda, por la ejecución «falla antes» (49010336732). Q26 (d) cerrado; Q33 (#209)
+  se cierra al fusionar #209. Pruebas 760 → 775.
+- **Revisión de la mañana**: la primera vuelta tras el despliegue rehace unas 8 redes (~15 s cada una); comprobar
+  «Red del <mañana>» y los «Horario del …» en el registro del planificador.
+
 ## 12/12/2026 (sábado) · v0.76.1 · ⌖ centra tu punto en lo visible (#205)
 - **Qué**: queja del director y de varios usuarios: tras ⌖ el punto quedaba bajo la hoja y no lo encontraban.
   `setView` centraba en todo el mapa. PR #206 (frontend): `centrarEnVisible` descuenta cabecera, barra y hoja o
