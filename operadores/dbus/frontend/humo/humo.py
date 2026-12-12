@@ -1030,6 +1030,39 @@ def comprobar_etiquetas_pestanas(pag, ancho):
     return fallos
 
 
+def comprobar_ubicacion_centrada(pag, lengua, capturas=None):
+    """#205: con la hoja de Cerca abierta, ⌖ deja tu punto en el centro de lo que se ve (entre la cabecera y la hoja, ±20 px),
+    con zoom 17, grande (22 px) y con el pulso. Después el mapa vuelve donde estaba para no cambiar el resto del humo."""
+    ev = pag.evaluate
+    antes = ev("[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]")
+    ev("__mapa.setView([43.30, -1.95], 18, {animate: false}); 0")          # lejos y con más zoom: ⌖ tiene que traerte y bajar a 17
+    pag.wait_for_timeout(300)
+    tocar(pag, '#btn-ubicacion')
+    pag.wait_for_timeout(1200)                                            # la animación corta del mapa
+    medida = ev("""(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const yo = r('.yo'), hoja = r('#hoja-buses');
+      const abajo = hoja.height ? hoja.top : r('.barra-pestanas').top;
+      return { x: yo.left + yo.width / 2, y: yo.top + yo.height / 2, lado: yo.width, cx: innerWidth / 2, cy: (r('.cabecera').bottom + abajo) / 2,
+               zoom: __mapa.getZoom(), pulso: document.querySelector('.yo').classList.contains('yo-pulso') };
+    })()""")
+    fallos = []
+    if abs(medida['x'] - medida['cx']) > 20 or abs(medida['y'] - medida['cy']) > 20:
+        fallos.append(f'⌖: tu punto no queda en el centro de lo visible ({medida})')
+    if medida['zoom'] != 17:
+        fallos.append(f'⌖: el zoom tras centrar es {medida["zoom"]}, no 17')
+    if medida['lado'] < 22:
+        fallos.append(f'⌖: tu punto mide {medida["lado"]} px (mínimo 22)')
+    if not medida['pulso']:
+        fallos.append('⌖: tu punto no late al centrar')
+    if capturas:
+        Path(capturas).mkdir(parents=True, exist_ok=True)
+        pag.screenshot(path=f'{capturas}/frontend-205-{lengua}-ubicacion-centrada.png')
+    ev(f"__mapa.setView([{antes[0]}, {antes[1]}], {antes[2]}, {{animate: false}}); 0")
+    pag.wait_for_timeout(300)
+    return fallos
+
+
 def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
     """F2 (#159): Cerca ya no trae «Tus paradas» arriba; una guardada que está cerca sale en su posición con la ★ llena (y se quita
     desde ahí sin recargar); sin ubicación, no hay lista y «Ver tus favoritos» lleva a Favoritos."""
@@ -2348,6 +2381,7 @@ def main(argv=None) -> int:
                 if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
                     pag.click('#hoja-asa')
                 if a.con_ubicacion:
+                    fallos += comprobar_ubicacion_centrada(pag, a.lengua, a.capturas)
                     fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
                 fallos += comprobar_cerca_sin_tus(pag, a.con_ubicacion, a.lengua, a.capturas)
                 if not a.con_ubicacion:

@@ -27,6 +27,7 @@ import { crearFavoritos } from './favoritos.js';
 import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
 import { iniciarBarra } from './barra.js';
+import { centrarEnVisible } from './centrar.js';
 
 
 const $ = (s) => document.querySelector(s);
@@ -60,7 +61,7 @@ $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
 // ⌖ solo te centra en el mapa (la ubicación se pide al empezar; si no la hay, se vuelve a pedir una vez)
 $('#btn-ubicacion').onclick = () => {
-  if (estado.yo) mapa.setView([estado.yo.lat, estado.yo.lon], Math.max(mapa.getZoom(), 16));
+  if (estado.yo) cerca.irAMi();
   else if (estado.ubicacion === 'denegada') avisoBreve(t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.'));
   else { avisoBreve(t('Buscando tu ubicación…')); pedirUbicacion(true); }
 };
@@ -228,7 +229,7 @@ function seguirUbicacion() {
     marcarYo(pos.coords.latitude, pos.coords.longitude, false);
     const aqui = L.latLng(estado.yo.lat, estado.yo.lon);
     // con un lugar elegido en Cerca, el mapa no se mueve (la marca no debe quedar bajo la hoja)
-    if (!antes) { if (centrarAlPrimerFix({ dentro: GIPUZKOA.contains(aqui), tramoEncuadrado: estado.tramoEncuadrado, punto: estado.puntoCerca })) mapa.setView(aqui, 15); cargarFavoritas(); }
+    if (!antes) { if (centrarAlPrimerFix({ dentro: GIPUZKOA.contains(aqui), tramoEncuadrado: estado.tramoEncuadrado, punto: estado.puntoCerca })) centrarEnVisible(mapa, aqui, { zoom: 15, animar: false }); cargarFavoritas(); }
     else if (aqui.distanceTo([antes.lat, antes.lon]) > 50) cargarFavoritas();
   }, (err) => cerca.errorUbicacion(err), { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
 }
@@ -273,7 +274,7 @@ lm.ajustarParadasVisibles();
   if (demo) {
     const [la, lo] = demo.split(',').map(Number);
     // Hace de ubicación (para probar sin https, donde el navegador no la da)
-    if (Number.isFinite(la) && Number.isFinite(lo)) { marcarYo(la, lo, true); if (!estado.tramoEncuadrado) mapa.setView([la, lo], 15); cargarFavoritas(); }
+    if (Number.isFinite(la) && Number.isFinite(lo)) { marcarYo(la, lo, true); if (!estado.tramoEncuadrado) centrarEnVisible(mapa, [la, lo], { zoom: 15, animar: false }); cargarFavoritas(); }
   }
 })();
 

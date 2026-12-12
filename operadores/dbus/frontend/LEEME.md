@@ -11,12 +11,13 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 | --- | --- | --- |
 | `util.js`, `estado.js`, `informacion.js`, `hoja.js` | funciones puras; estado inicial; pestaña Información; hoja de abajo y pestañas de la app | nada |
 | `mapa.js`, `datos.js`, `movimiento.js`, `vias.js`, `horarios.js`, `trazados.js` | mapa de Leaflet; carga de /api/datos; movimiento por el recorrido; vías; horarios; recorridos de Dbus | `util.js` |
+| `centrar.js` | centrar un punto en la parte del mapa que se ve (sin cabecera, barra ni hojas) y el pulso de tu punto (#205) | nada |
 | `buses.js` | dibujo de los autobuses | `util.js`, `movimiento.js` |
 | `trenes.js` | trenes de Renfe y Euskotren | `util.js`, `buses.js`, `vias.js` |
 | `paradas.js` | transportes (`GRUPOS`), iconos y tarjetas de parada; un único grupo de marcas que junta en «pilas» las paradas a 24 px | `util.js` |
 | `pilas.js` | la lista de una pila (una tarjeta por parada: estrella y 2 salidas) | `util.js`, `paradas.js` |
 | `salidas.js` | textos y avisos de salidas (puro) | `util.js`, `paradas.js` |
-| `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca (desde tu ubicación o desde un lugar elegido, que nunca va en `estado.yo`); primera pregunta; menú de transportes y selector de líneas | `util.js`, `paradas.js` |
+| `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca (desde tu ubicación o desde un lugar elegido, que nunca va en `estado.yo`); primera pregunta; menú de transportes y selector de líneas | `util.js`, `paradas.js`, `centrar.js` |
 | `tusparadas.js` | «Tus paradas»: estrella en las paradas y, en Favoritos, su próxima salida (guardado en el móvil; la ★ de Favoritos quita con «Deshacer») | `util.js`, `paradas.js`, `cerca.js`, `favoritas.js`, `favoritos.js` |
 | `favoritos.js` | pestaña Favoritos: qué se enseña (vacío total o parcial) y el aviso de una sola vez | `util.js` |
 | `bici.js` | bidegorris y estaciones de dBizi | `util.js`, `paradas.js`, `salidas.js` |

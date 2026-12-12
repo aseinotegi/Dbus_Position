@@ -4329,3 +4329,114 @@ class TestEnElMapaF5(unittest.TestCase):
         css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
         self.assertRegex(css, r'\.chip-lineas \.chip-quitar::after \{[^}]*inset: -6px', 'área tocable de 44×44 sobre un dibujo de 32 px')
         self.assertNotIn('.tl.fuera', css)
+
+
+HARNES_CENTRAR_UBICACION = r"""
+// #205: ⌖ deja tu punto en el centro de lo que se ve (sin cabecera, barra ni hoja) y con zoom 17. Mapa con proyección de
+// Mercator de verdad: dónde cae el punto se calcula desde la vista final, no desde la implementación.
+const ce = await import(process.argv[2] + '/cerca.js');
+const rects = {}, els = {}, temporizadores = [];
+const caja = (top, left, bottom, right) => ({ top, left, bottom, right, width: right - left, height: bottom - top });
+globalThis.t = (x) => x;
+const el = (s) => (els[s] ||= { hidden: false, textContent: '', innerHTML: '', dataset: {}, listeners: {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} },
+  getBoundingClientRect: () => rects[s] || caja(0, 0, 0, 0), focus() {}, querySelectorAll: () => [], closest: () => null, contains: () => false });
+globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'cerca' } }, activeElement: null };
+globalThis.window = { isSecureContext: true };
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+let fix = null;
+Object.defineProperty(globalThis, 'navigator', { value: { geolocation: { getCurrentPosition: (ok) => ok({ coords: fix }) } }, configurable: true });
+globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
+globalThis.setTimeout = (f, ms) => { temporizadores.push(ms); return 1; }; globalThis.clearTimeout = () => {};
+const proj = (ll, z) => { const [lat, lon] = Array.isArray(ll) ? ll : [ll.lat, ll.lng ?? ll.lon]; const s = 256 * 2 ** z, r = lat * Math.PI / 180;
+  return { x: (lon + 180) / 360 * s, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s }; };
+const unproj = (p, z) => { const s = 256 * 2 ** z; return { lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * p.y / s)), lng: p.x / s * 360 - 180 }; };
+let cajaMapa, vista = null;
+const mapa = { getContainer: () => ({ getBoundingClientRect: () => cajaMapa }), project: proj, unproject: unproj, getZoom: () => 18,
+  setView: (c, z, o) => { vista = { c, z, o }; }, fitBounds() {}, getCenter: () => ({ lat: 43.3, lng: -1.98 }) };
+const punto = { classList: { s: new Set(), add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); } }, offsetWidth: 22 };
+const L = { latLng: (a, b) => ({ lat: a, lng: b }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
+  marker: (ll, o) => { const m = { ll, o, on() { return m; }, addTo() { return m; }, setLatLng() { return m; }, bindTooltip() { return m; }, remove() {},
+    getElement: () => ({ querySelector: (q) => (q === '.yo' ? punto : null) }) }; return m; } };
+const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers() {} }, cerca: null, cercaTimer: null, puntoCerca: null,
+  ubicacion: 'pendiente', todas: [], datos: null };
+const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa, paradas: { salidasDe: async () => ({ lineas: [] }), abrirParadaDe() {} },
+  verGrupo: () => true, avisoBreve() {}, cargarFavoritas() {}, pintarLista() {}, visible: () => true, etiquetaSalida: () => '', refrescoMs: 1,
+  alSalidas() {}, abrirVista() {}, hayFavoritos: () => false });
+const YO = { latitude: 43.3183, longitude: -1.9812 };   // Donostia centro
+// Dónde queda tu punto en la pantalla con la vista final del mapa
+const dondeQueda = () => { if (!vista) return null; const a = proj([YO.latitude, YO.longitude], vista.z), b = proj(vista.c, vista.z);
+  return { x: Math.round(a.x - b.x + cajaMapa.width / 2), y: Math.round(a.y - b.y + cajaMapa.height / 2), zoom: vista.z, animar: vista.o?.animate !== false }; };
+const pantalla = (ancho, alto, tapan) => { globalThis.innerWidth = ancho; globalThis.innerHeight = alto; cajaMapa = caja(0, 0, alto, ancho);
+  for (const k of Object.keys(rects)) delete rects[k]; Object.assign(rects, tapan); vista = null; };
+const tocar = () => { vista = null; punto.classList.s.clear(); cerca.irAMi?.(); const d = dondeQueda(); return d && { ...d, pulso: punto.classList.s.has('yo-pulso') }; };
+const llegar = () => { vista = null; estado.yo = null; fix = YO; cerca.pedirUbicacion(true); return dondeQueda(); };
+const MOVIL = { '.cabecera': caja(0, 0, 56, 390), '#hoja-buses': caja(360, 0, 780, 390), '.barra-pestanas': caja(780, 0, 844, 390) };
+const r = {};
+pantalla(390, 844, MOVIL);
+r.movilLlega = llegar();                       // tras «Buscando tu ubicación…»
+r.movilHoja = tocar();                         // ⌖ con la hoja de Cerca abierta (la ubicación ya se conoce)
+pantalla(390, 844, { '.cabecera': caja(0, 0, 56, 390), '.barra-pestanas': caja(780, 0, 844, 390) });
+r.movilSinHoja = tocar();                      // pestaña Mapa: sin hoja
+pantalla(360, 640, { '.cabecera': caja(0, 0, 56, 360), '#hoja-buses': caja(300, 0, 576, 360), '.barra-pestanas': caja(576, 0, 640, 360),
+  '#btn-ubicacion': caja(70, 300, 110, 340) });
+r.movilPequeno = tocar();                      // un botón suelto no cuenta como algo que tape
+pantalla(1280, 800, { '.cabecera': caja(0, 0, 64, 1280), '#hoja-buses': caja(64, 0, 800, 400), '.barra-pestanas': caja(0, 420, 64, 900) });
+r.ordenador = tocar();                         // panel lateral a la izquierda
+r.ordenadorLlega = llegar();
+globalThis.matchMedia = (q) => ({ matches: q.includes('reduce') });
+r.sinMovimiento = tocar();
+r.temporizadores = temporizadores;
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCentrarUbicacion(unittest.TestCase):
+    """#205: al tocar ⌖ tu punto queda en el centro de la parte visible del mapa (±20 px), con zoom de calle 17 y un pulso."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCentrarUbicacion._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar cerca.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'centrar.mjs'
+                guion.write_text(HARNES_CENTRAR_UBICACION, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCentrarUbicacion._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCentrarUbicacion._salida
+
+    def cerca_de(self, caso, x, y, zoom=17):
+        v = self.s[caso]
+        self.assertIsNotNone(v, f'{caso}: el mapa no se movió')
+        self.assertEqual(v['zoom'], zoom, f'{caso}: zoom de calle, aunque antes hubiera más')
+        self.assertLessEqual(abs(v['x'] - x), 20, f'{caso}: el punto no queda centrado en horizontal ({v})')
+        self.assertLessEqual(abs(v['y'] - y), 20, f'{caso}: el punto no queda en el centro de lo visible ({v})')
+
+    def test_movil_con_la_hoja_abierta_queda_en_el_centro_de_lo_visible(self):
+        self.cerca_de('movilHoja', 195, (56 + 360) / 2)
+
+    def test_movil_cuando_llega_la_ubicacion_tras_buscarla(self):
+        self.cerca_de('movilLlega', 195, (56 + 360) / 2)
+
+    def test_movil_sin_hoja_descuenta_cabecera_y_barra(self):
+        self.cerca_de('movilSinHoja', 195, (56 + 780) / 2)
+
+    def test_movil_pequeno_y_los_botones_sueltos_no_cuentan(self):
+        self.cerca_de('movilPequeno', 180, (56 + 300) / 2)
+
+    def test_ordenador_descuenta_el_panel_lateral(self):
+        self.cerca_de('ordenador', (400 + 1280) / 2, (64 + 800) / 2)
+        self.cerca_de('ordenadorLlega', (400 + 1280) / 2, (64 + 800) / 2)
+
+    def test_pulso_breve_y_sin_animacion_si_se_pide_menos_movimiento(self):
+        self.assertIsNotNone(self.s['movilHoja'], 'el mapa no se movió al tocar ⌖')
+        self.assertTrue(self.s['movilHoja']['pulso'], 'al centrar, el punto late para encontrarlo')
+        self.assertTrue(self.s['movilHoja']['animar'], 'con movimiento normal, el mapa se desliza')
+        self.assertFalse(self.s['sinMovimiento']['animar'], 'con «reducir movimiento», el mapa salta sin animación')
+        self.assertTrue(all(ms <= 2000 for ms in self.s['temporizadores']) and self.s['temporizadores'], 'el pulso dura como mucho 2 s')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertRegex(css, r'prefers-reduced-motion: reduce\)\s*\{[^}]*\.yo\.yo-pulso::after\s*\{[^}]*animation: none',
+                         'con «reducir movimiento» el anillo no se anima')
