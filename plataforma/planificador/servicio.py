@@ -1,10 +1,12 @@
 """Servicio del planificador: red del día siempre al día y horas previstas refrescadas cada pocos segundos.
 
 - **Red diaria automática**: al arrancar y cada ``REVISAR_S`` comprueba que existen las redes de hoy y de mañana y
-  que no son más antiguas que el GTFS más reciente de cualquier operador; si no, las construye (≈15 s cada una).
+  que no son más antiguas que el GTFS más reciente de cualquier operador ni de una versión anterior de la red (se
+  lee solo la cabecera del fichero); si no, las construye (≈15 s cada una).
   Las de más de ``CONSERVAR_DIAS`` se borran.
 - **Horarios de otro día**: un hilo aparte prepara el horario compacto de hoy y los ``horarios.DIAS - 1`` siguientes
-  (uno tras otro, sin retrasar el tiempo real) y lo rehace si llega un GTFS más nuevo.
+  (uno tras otro, sin retrasar el tiempo real) y lo rehace si llega un GTFS más nuevo; de +2 en adelante rehace
+  también la red guardada si es de una versión anterior (la ficha de línea de ese día solo sirve la actual).
 - **Horas previstas**: cada ``REFRESCO_S`` lee el tiempo real de PostgreSQL, lo aplica a la red de hoy y prepara el
   planificador. Las consultas usan siempre la última versión preparada (no esperan a PostgreSQL).
 - Si PostgreSQL no responde, se planifica con horario programado y la respuesta lo dice.
@@ -111,7 +113,7 @@ class Servicio:
             feeds, reciente = self.gtfs_mas_reciente()
             if not feeds:
                 raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
-            vieja = not ruta.exists() or ruta.stat().st_mtime < reciente
+            vieja = not ruta.exists() or ruta.stat().st_mtime < reciente or self._version_antigua(ruta)
             if not (forzar or vieja):
                 return False
             inicio = time.monotonic()
@@ -124,6 +126,14 @@ class Servicio:
         log(f"Red del {dia}: {len(red['paradas'])} paradas, "
             f"{sum(len(p['viajes']) for p in red['patrones'])} viajes ({time.monotonic() - inicio:.0f} s)")
         return True
+
+    @staticmethod
+    def _version_antigua(ruta):
+        """True si la red guardada en ``ruta`` es de una versión anterior a ``red.VERSION`` (se lee solo su cabecera).
+        Una red rota no cuenta como antigua: la aparta a cuarentena quien la carga (``_apartar_si_roto``), no se pisa.
+        Una red de versión posterior (tras revertir el código) tampoco: la versión anterior del código la acepta."""
+        v = red_mod.version_guardada(ruta)
+        return v is not None and v < red_mod.VERSION
 
     def red(self, dia):
         with self.lock:
@@ -223,7 +233,7 @@ class Servicio:
         if not feeds:
             raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
         propia = dia <= date.today() + timedelta(days=1)       # hoy y mañana: su red es de asegurar_red
-        red_ok = propia or (self.ruta(dia).exists() and self.ruta(dia).stat().st_mtime >= reciente)
+        red_ok = propia or self._red_al_dia(dia, reciente)
         if red_ok and ruta.exists() and self.ruta_resumen(dia).exists() and ruta.stat().st_mtime >= reciente:
             try:
                 if horarios_mod.cargar(self.ruta_resumen(dia)).get('version') == horarios_mod.VERSION:
@@ -233,7 +243,7 @@ class Servicio:
         inicio = time.monotonic()
         red_dia = self.ruta(dia)
         with self._lock_construir:                      # una construcción a la vez (también las de planificar)
-            if red_dia.exists() and red_dia.stat().st_mtime >= reciente:
+            if self._red_al_dia(dia, reciente):
                 red = red_mod.cargar(red_dia)           # hoy y mañana ya tienen su red
             else:
                 red = red_mod.construir(feeds, dia, avisar=lambda t: None)
@@ -246,6 +256,16 @@ class Servicio:
                               'salidas': horarios_mod.resumen(horario)}, self.ruta_resumen(dia))
         log(f'Horario del {dia}: {len(horario["lineas"])} líneas ({time.monotonic() - inicio:.0f} s)')
         return True
+
+    def _red_al_dia(self, dia, reciente):
+        """La red guardada de ``dia`` existe, no es más antigua que el GTFS y es de la versión actual (por su cabecera).
+        Si no, ``asegurar_horario`` la rehace (días +2…+7) para que la ficha de línea de ese día se pueda servir."""
+        ruta = self.ruta(dia)
+        try:
+            al_dia = ruta.stat().st_mtime >= reciente
+        except OSError:
+            return False
+        return al_dia and not self._version_antigua(ruta)
 
     def revisar_horarios(self, hoy=None):
         hoy = hoy or date.today()
@@ -532,10 +552,13 @@ class Servicio:
 
     def lugar(self, lid):
         """El lugar ``lid`` del buscador (red de hoy, la de ``lugares``) o de otra red en memoria; None si no está.
-        No construye ni carga redes: un id que da el buscador está en la red de hoy, que ya está en memoria."""
+        No construye ni carga redes: un id que da el buscador está en la red de hoy, que ya está en memoria. También
+        mira la prevista: justo tras un GTFS nuevo, ``asegurar_red`` saca hoy de ``redes`` hasta la siguiente carga."""
         hoy = date.today()
         with self.lock:
             redes = [self.redes[hoy]] if hoy in self.redes else []
+            if self.previsto is not None and self.previsto[0] == hoy:
+                redes.append(self.previsto[1])
             redes += [r for d, r in sorted(self.redes.items(), reverse=True) if d != hoy]
         for red in redes:
             l = red.get('lugares', {}).get(lid)

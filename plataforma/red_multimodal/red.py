@@ -17,6 +17,7 @@ import io
 import json
 import math
 import os
+import re
 import tempfile
 from collections import Counter, defaultdict
 from datetime import date
@@ -151,6 +152,26 @@ def guardar(red, ruta):
 def cargar(ruta):
     with gzip.open(ruta, 'rt', encoding='utf-8') as f:
         return json.load(f)
+
+
+_CABECERA_VERSION = re.compile(rb'^\{"version":(\d+)[,}]')
+
+
+def version_guardada(ruta):
+    """Versión de la red guardada en ``ruta`` sin cargarla: ``construir`` pone ``version`` como primera clave y
+    ``guardar`` la escribe sin espacios, así que basta descomprimir el principio del fichero (coste fijo, sin
+    ficheros aparte que puedan desincronizarse si se revierte a otra versión del código). Si no está al principio
+    (redes escritas a mano o antiguas) se lee entera. Sin clave ``version``: 1. None si no se puede leer (roto)."""
+    try:
+        with gzip.open(ruta, 'rb') as f:
+            m = _CABECERA_VERSION.match(f.read(64))
+        if m:
+            return int(m.group(1))
+        with gzip.open(ruta, 'rt', encoding='utf-8') as f:
+            red = json.load(f)
+        return red.get('version', 1) if isinstance(red, dict) else None
+    except Exception:   # noqa: BLE001 - gzip, deflate o JSON roto: lo decide quien la carga (cuarentena)
+        return None
 
 
 # ------------------------------------------------------------------------------------------ validación

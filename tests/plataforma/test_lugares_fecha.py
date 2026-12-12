@@ -123,6 +123,44 @@ class TestCatalogoDelServicio(unittest.TestCase):
             self.assertEqual(r[:2], (43.4, -1.9))
 
 
+    def test_tambien_mira_la_red_prevista_de_hoy(self):
+        """Tras un GTFS nuevo, ``asegurar_red`` saca hoy de ``redes`` hasta la siguiente carga; queda la prevista."""
+        from plataforma.planificador.servicio import Servicio
+        with tempfile.TemporaryDirectory() as tmp:
+            servicio = Servicio(carpeta_gtfs=tmp, carpeta_red=Path(tmp) / 'red', tiempo_real=False)
+            hoy = red_del_dia(date.today().isoformat())
+            servicio.previsto = (date.today(), dict(hoy), None, None, {})
+            lid = hoy['paradas']['tren:D']['lugar']
+            l = servicio.lugar(lid)
+            self.assertIsNotNone(l, 'el id del buscador debe encontrarse en la red prevista')
+            self.assertEqual(l['paradas'], ['tren:D'])
+
+
+class TestVariosGruposConElMismoNombre(unittest.TestCase):
+    """Tres paradas «Plaza» lejos entre sí son tres lugares: el id lleva la parada de id más bajo de cada grupo."""
+
+    PLAZAS = {f'bus:P{i}': {'nombre': 'Plaza', 'lat': 43.1 + i * 0.05, 'lon': -2.1, 'operador': 'bus', 'modos': ['bus']}
+              for i in (1, 2, 3)}
+
+    def lugares(self, *quitar):
+        red = red_del_dia('2026-12-12', anadir={k: dict(v) for k, v in self.PLAZAS.items() if k not in quitar})
+        return {pid: red['paradas'][pid]['lugar'] for pid in self.PLAZAS if pid not in quitar}
+
+    def test_cada_grupo_su_id_y_estable_si_desaparece_otro(self):
+        todos = self.lugares()
+        self.assertEqual(len(set(todos.values())), 3)
+        sin_p3 = self.lugares('bus:P3')
+        self.assertEqual(sin_p3, {k: todos[k] for k in ('bus:P1', 'bus:P2')})
+
+    def test_si_queda_un_solo_grupo_el_id_de_hoy_se_resuelve_por_el_buscador(self):
+        hoy = red_del_dia('2026-12-12', anadir={k: dict(v) for k, v in self.PLAZAS.items()})
+        otro = red_del_dia('2026-12-13', anadir={'bus:P1': dict(self.PLAZAS['bus:P1'])})
+        lid = hoy['paradas']['bus:P1']['lugar']
+        self.assertNotIn(lid, otro['lugares'])                     # un solo grupo: id sin ancla
+        r = resolver_o_error(Catalogo(hoy), otro, lid)
+        self.assertEqual(r[3], ['bus:P1'])
+
+
 class PlanificadorOcupado(BaseHTTPRequestHandler):
     def do_GET(self):
         cuerpo = b'{"detail": "La red de ese d\\u00eda a\\u00fan se est\\u00e1 preparando"}'
