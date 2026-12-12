@@ -139,6 +139,13 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   ejecutar tareas ya bien definidas. Unió el agente de producto (crítica de interfaz, ideas, marketing) al estratega,
   porque el producto también es estrategia; si una crítica necesita capturas, las saca un ejecutor y la analiza Fable.
 
+- **Un probador y más capacidad para los ejecutores** (12/12/2026). Tras varias versiones con fallos visibles que la
+  revisión de código no vio, el autor decidió crear un agente probador (Opus) que use la app como una persona en
+  móvil y ordenador, cuestione el diseño justificando cada objeción y sin cuyo visto bueno no se fusiona nada que se
+  vea; pasó frontend y backend a Opus para que resuelvan mejor los problemas; reactivó el despliegue automático de
+  las 04:00 con todo validado, avisándole antes por si quiere desplegar él; y reabrió el planificador como
+  «programar una salida» en versión mínima, detrás del arreglo de Lasarte.
+
 ### 6. Validación en la calle
 El autor ha usado la aplicación en sus desplazamientos y ha encontrado errores que ninguna prueba automática había
 detectado. Cada uno se convirtió en una prueba de regresión:
@@ -191,6 +198,8 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 9/12/2026 | Criterio para llevar un modelo a producción: bajan mediana y p90 del error, gana en ≥ 5 de 7 días reservados, ninguna línea empeora más de +10 s de mediana o +30 s de p90, y las métricas de experiencia no empeoran más de 1 punto o un 10 % | El autor pidió que el equipo propusiera el umbral; exigir varios días evita confundir una mejora con el ruido de un día |
 | 9/12/2026 | Mientras haya menos de 4 semanas de histórico, se reservan 3 días (laborable, sábado y festivo) en lugar de una semana | Con 13 días de datos, reservar una semana dejaba al investigador solo 6 |
 | 11/12/2026 | Paradas apiladas: se agrupan a 24 px de pantalla y se acepta 1,8 % de paradas aún tapadas a 390 px frente al objetivo del 1 % | La mejora es de 22 % a 1,8 %; un radio de 28 px no la mejoraba, y el toque lo resuelve la regla de la parada más cercana. Lo valida el autor en la calle |
+| 12/12/2026 | Paradas juntas de varios operadores: caras separadas (±10 px, triángulo con 3) en vez de semicírculos | Cada cara queda idéntica a la parada suelta de su operador; el semicírculo cambiaba el icono |
+| 12/12/2026 | Burbujas de «tus paradas»: el destino es el del próximo viaje, no se pone burbuja con la parada abierta, la T1 se llama «Topo» y la parada de cabecera no se ofrece | Caso de Lasarte (#199): el mapa decía «→ Lasarte» en Errekalde mientras la hoja contaba otra cosa |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de
