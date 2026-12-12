@@ -4,6 +4,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · v0.76.0 · Lasarte: el mapa y la ficha cuentan lo mismo (#199)
+- **Qué**: captura del director en Lasarte: burbuja «T1 7 min → Lasarte» en Errekalde, otra de la Recalde a 9 min y
+  sin topo en la estación. El estratega planteó qué debe enseñar el mapa; **decisión del equipo (IA)**: destino real
+  del próximo viaje, nada de burbujas con la ficha abierta, la T1 se llama «Topo» y no se ofrece la parada de cabecera.
+  PR #200 (backend, `favoritas()`) y #201 (frontend), juntos.
+- **Revisión y prueba**: el probador dio CAMBIOS una vez (la 27 «sin más hoy → Antiguo» a 1,2 km; Favoritos y Líneas
+  decían «→ Hendaia» del tren a Irun) y el revisor bloqueó dos veces el #201 (etiqueta de destino sobrante en la 28,
+  solapes a 360 px con destinos largos; luego, CI sin ejecutar por conflicto). La regla quita ahora el sentido entero
+  con sus variantes cortas: sentidos nuevos sin salidas 18 → 0 en 3720 consultas de Dbus y Euskotren. Segunda vuelta
+  del probador: APTO en 45 combinaciones (es/eu/en, 360/390/1280). Pruebas 735 → 752.
+- **Pendiente** (propuestas del probador, al estratega): «Cerca de ti» de la ficha de línea no se refresca mientras
+  el mapa sí; con letra grande «→» queda solo al final de línea y una línea empieza por «·»; la burbuja doble abre un
+  solo andén; «· Topo» en estaciones con varias líneas. Lurraldebus sin recorrer (su GTFS no está en local).
+- **Despliegue**: el director desplegó la 0.75.3 a las 17:08 (`nocturno` a mano, «desplegado» en 3 min); etiquetas
+  v0.73.1 a v0.75.3 subidas.
+
 ## 12/12/2026 (sábado) · v0.75.3 · Planificador: búhos de madrugada, 503 mientras se prepara (#202)
 - **Qué**: el director reabre el planificador como «programar una salida» (versión mínima), en la cola detrás de
   Lasarte (#199). PR 1 de 3 (backend, #204): desde las 20:00 se añade la madrugada siguiente; red sin preparar → 503

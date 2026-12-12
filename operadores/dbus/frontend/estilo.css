@@ -757,7 +757,14 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="favoritos"] .favorit
 .vl-cerca { margin-top: 12px; }
 .vl-cerca .vl-titulo { margin-top: 4px; }
 .vl-cerca ul { list-style: none; margin: 0; padding: 4px 14px; background: #fff; border-radius: var(--radio); border: 2px solid var(--primario-suave); }
-.vl-cerca li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; min-height: 56px; }
+.vl-cerca li { display: flex; gap: 10px; align-items: center; min-height: 56px; padding: 6px 0; }
+/* El título nunca se queda sin sitio (#199): al menos el 45 % de la fila; los tiempos se parten antes que él */
+.vl-cerca li > .vl-texto { flex: 1 1 0; min-width: 45%; overflow-wrap: anywhere; }
+.vl-cerca li > .vl-proximas { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; white-space: normal; column-gap: 6px; row-gap: 2px; }
+.vl-cerca .vl-proximas > span { white-space: nowrap; }
+/* Si una salida va a otro sitio, cada salida en su línea y su destino puede partirse: «29 min → Hendaia» */
+.vl-cerca .vl-proximas.apiladas { flex-direction: column; align-items: flex-end; text-align: right; }
+.vl-cerca .vl-proximas.apiladas > .segunda { white-space: normal; overflow-wrap: anywhere; }
 .vl-cerca li + li { border-top: 1px solid var(--linea-sep); }
 .vl-cerca .vl-proximas .real, .vl-cerca .vl-proximas .prog { font-size: 1.05rem; }
 .vl-dist { font-weight: 500; color: var(--suave); }
