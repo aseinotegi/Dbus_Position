@@ -4,6 +4,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · v0.76.1 · ⌖ centra tu punto en lo visible (#205)
+- **Qué**: queja del director y de varios usuarios: tras ⌖ el punto quedaba bajo la hoja y no lo encontraban.
+  `setView` centraba en todo el mapa. PR #206 (frontend): `centrarEnVisible` descuenta cabecera, barra y hoja o
+  panel; zoom 17; punto de 22 px con halo y pulso de 1,8 s (sin él con reducir movimiento).
+- **Revisión y prueba**: el revisor bloqueó una vez: en ordenador, Cerca → ⌖ dejaba el punto 190 px a la derecha
+  porque Leaflet no se enteraba de que el panel lo estrechaba (ahora `invalidateSize` al cambiar de vista), y la
+  bienvenida deshacía el centrado. Probador: APTO (±1 px del centro libre a 360/390/960/1280; producción lo dejaba
+  bajo la hoja). Pruebas 752 → 760 (fusión con 0.76.0 resuelta por el maestro: solo añadidos).
+- **Despliegue**: 0.76.0 la desplegó el director a mano (el guion ya se había usado hoy para la 0.75.3); etiqueta
+  v0.76.0. La 0.76.1 sale en el despliegue nocturno de las 04:00.
+- **Pendiente** (al estratega): al entrar en Cerca sin tocar ⌖ el punto queda en el borde bajo las marcas
+  numeradas; el aviso «Buscando tu ubicación…» tapa «Usar el centro del mapa»; círculo de precisión; #207 (⌖ en
+  Líneas, Favoritos e Info en ordenador, letra grande en «Cerca de ti») y #208 («Cerca de ti» congelada).
+
 ## 12/12/2026 (sábado) · v0.76.0 · Lasarte: el mapa y la ficha cuentan lo mismo (#199)
 - **Qué**: captura del director en Lasarte: burbuja «T1 7 min → Lasarte» en Errekalde, otra de la Recalde a 9 min y
   sin topo en la estación. El estratega planteó qué debe enseñar el mapa; **decisión del equipo (IA)**: destino real

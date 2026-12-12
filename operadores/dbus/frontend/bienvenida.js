@@ -1,6 +1,7 @@
 /* Bienvenida: una pregunta («¿qué transportes quieres ver?») la primera vez. Los textos salen por t() (global). */
 import { esc } from './util.js';
 import { GRUPOS, GLIFO } from './paradas.js';
+import { centrarEnVisible } from './centrar.js';
 
 const esTren = (g) => g === 'renfe' || g === 'euskotren';
 export const htmlOpcionesBienvenida = () => Object.entries(GRUPOS).map(([g, info]) => `<button class="opcion" data-grupo="${g}" aria-pressed="false">
@@ -28,7 +29,7 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
     const terminar = (lista) => {
       $('#bienvenida').hidden = true;
       cambiarOperadores(lista);
-      if (estado.yo && zona.contains([estado.yo.lat, estado.yo.lon])) mapa.setView([estado.yo.lat, estado.yo.lon], 15);
+      if (estado.yo && zona.contains([estado.yo.lat, estado.yo.lon])) centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon], { zoom: 15, animar: false });   // en lo visible, como el arranque (#205)
       else encuadrarElegidos();
     };
     $('#bienvenida-ver').onclick = () => terminar([...elegidos]);

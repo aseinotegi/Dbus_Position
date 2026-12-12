@@ -4760,3 +4760,186 @@ class TestADondeVas203(unittest.TestCase):
                       'Dentro de 1 hora', 'Elegir hora…', 'Hora', 'Ver el primero del día siguiente', 'Desde', 'Día'):
             self.assertIn(f"'{texto}':", eu, f'euskera: {texto}')
             self.assertIn(f"'{texto}':", en, f'inglés: {texto}')
+
+
+HARNES_CENTRAR_UBICACION = r"""
+// #205: ⌖ deja tu punto en el centro de lo que se ve (sin cabecera, barra ni hoja) y con zoom 17. Mapa con proyección de
+// Mercator de verdad: dónde cae el punto se calcula desde la vista final, no desde la implementación.
+const ce = await import(process.argv[2] + '/cerca.js');
+const rects = {}, els = {}, temporizadores = [];
+const caja = (top, left, bottom, right) => ({ top, left, bottom, right, width: right - left, height: bottom - top });
+globalThis.t = (x) => x;
+const el = (s) => (els[s] ||= { hidden: false, textContent: '', innerHTML: '', dataset: {}, listeners: {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} },
+  getBoundingClientRect: () => rects[s] || caja(0, 0, 0, 0), focus() {}, querySelectorAll: () => [], closest: () => null, contains: () => false });
+globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'cerca' } }, activeElement: null };
+globalThis.window = { isSecureContext: true };
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+let fix = null;
+Object.defineProperty(globalThis, 'navigator', { value: { geolocation: { getCurrentPosition: (ok) => ok({ coords: fix }) } }, configurable: true });
+globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
+globalThis.setTimeout = (f, ms) => { temporizadores.push(ms); return 1; }; globalThis.clearTimeout = () => {};
+const proj = (ll, z) => { const [lat, lon] = Array.isArray(ll) ? ll : [ll.lat, ll.lng ?? ll.lon]; const s = 256 * 2 ** z, r = lat * Math.PI / 180;
+  return { x: (lon + 180) / 360 * s, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s }; };
+const unproj = (p, z) => { const s = 256 * 2 ** z; return { lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * p.y / s)), lng: p.x / s * 360 - 180 }; };
+// `tam` es el tamaño que Leaflet cree que tiene el mapa: centra con él y solo cambia con invalidateSize, como el de verdad
+let cajaMapa, tam, vista = null;
+const mapa = { getContainer: () => ({ getBoundingClientRect: () => cajaMapa }), project: proj, unproject: unproj, getZoom: () => 18,
+  getSize: () => ({ x: tam.x, y: tam.y }), invalidateSize: () => { tam = { x: cajaMapa.width, y: cajaMapa.height }; },
+  setView: (c, z, o) => { vista = { c, z, o }; }, fitBounds() {}, getCenter: () => ({ lat: 43.3, lng: -1.98 }) };
+const punto = { classList: { s: new Set(), add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); } }, offsetWidth: 22 };
+const L = { latLng: (a, b) => ({ lat: a, lng: b }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
+  marker: (ll, o) => { const m = { ll, o, on() { return m; }, addTo() { return m; }, setLatLng() { return m; }, bindTooltip() { return m; }, remove() {},
+    getElement: () => ({ querySelector: (q) => (q === '.yo' ? punto : null) }) }; return m; } };
+const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers() {} }, cerca: null, cercaTimer: null, puntoCerca: null,
+  ubicacion: 'pendiente', todas: [], datos: null };
+const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa, paradas: { salidasDe: async () => ({ lineas: [] }), abrirParadaDe() {} },
+  verGrupo: () => true, avisoBreve() {}, cargarFavoritas() {}, pintarLista() {}, visible: () => true, etiquetaSalida: () => '', refrescoMs: 1,
+  alSalidas() {}, abrirVista() {}, hayFavoritos: () => false });
+const YO = { latitude: 43.3183, longitude: -1.9812 };   // Donostia centro
+// Dónde queda tu punto en la pantalla con la vista final del mapa: Leaflet pone el centro en la mitad de `tam`
+const dondeQueda = () => { if (!vista) return null; const a = proj([YO.latitude, YO.longitude], vista.z), b = proj(vista.c, vista.z);
+  return { x: Math.round(cajaMapa.left + a.x - b.x + tam.x / 2), y: Math.round(cajaMapa.top + a.y - b.y + tam.y / 2), zoom: vista.z, animar: vista.o?.animate !== false }; };
+const pantalla = (ancho, alto, tapan) => { globalThis.innerWidth = ancho; globalThis.innerHeight = alto; cajaMapa = caja(0, 0, alto, ancho);
+  tam = { x: ancho, y: alto };
+  for (const k of Object.keys(rects)) delete rects[k]; Object.assign(rects, tapan); vista = null; };
+const tocar = () => { vista = null; punto.classList.s.clear(); cerca.irAMi?.(); const d = dondeQueda(); return d && { ...d, pulso: punto.classList.s.has('yo-pulso') }; };
+const llegar = () => { vista = null; estado.yo = null; fix = YO; cerca.pedirUbicacion(true); return dondeQueda(); };
+const MOVIL = { '.cabecera': caja(0, 0, 56, 390), '#hoja-buses': caja(360, 0, 780, 390), '.barra-pestanas': caja(780, 0, 844, 390) };
+const r = {};
+pantalla(390, 844, MOVIL);
+r.movilLlega = llegar();                       // tras «Buscando tu ubicación…»
+r.movilHoja = tocar();                         // ⌖ con la hoja de Cerca abierta (la ubicación ya se conoce)
+pantalla(390, 844, { '.cabecera': caja(0, 0, 56, 390), '.barra-pestanas': caja(780, 0, 844, 390) });
+r.movilSinHoja = tocar();                      // pestaña Mapa: sin hoja
+pantalla(360, 640, { '.cabecera': caja(0, 0, 56, 360), '#hoja-buses': caja(300, 0, 576, 360), '.barra-pestanas': caja(576, 0, 640, 360),
+  '#btn-ubicacion': caja(70, 300, 110, 340) });
+r.movilPequeno = tocar();                      // un botón suelto no cuenta como algo que tape
+pantalla(1280, 800, { '.cabecera': caja(0, 0, 64, 1280), '#hoja-buses': caja(64, 0, 800, 400), '.barra-pestanas': caja(0, 420, 64, 900) });
+r.ordenador = tocar();                         // panel lateral a la izquierda
+r.ordenadorLlega = llegar();
+// Ordenador por el recorrido normal: en Mapa, #mapa ocupa todo el ancho (y sube 64 px bajo la cabecera); al pasar a Cerca, el
+// panel lateral lo empuja a la derecha y Leaflet no se entera de que ahora es más estrecho
+for (const [ancho, panel] of [[900, 380], [1280, 380]]) {
+  pantalla(ancho, 770, { '.cabecera': caja(0, 0, 64, ancho), '#hoja-buses': caja(0, 0, 770, panel) });
+  cajaMapa = caja(-64, 0, 770, ancho); tam = { x: ancho, y: 834 };
+  cajaMapa = caja(-64, panel, 770, ancho);
+  r['deMapaACerca' + ancho] = tocar();
+}
+globalThis.matchMedia = (q) => ({ matches: q.includes('reduce') });
+r.sinMovimiento = tocar();
+r.temporizadores = temporizadores;
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCentrarUbicacion(unittest.TestCase):
+    """#205: al tocar ⌖ tu punto queda en el centro de la parte visible del mapa (±20 px), con zoom de calle 17 y un pulso."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCentrarUbicacion._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar cerca.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'centrar.mjs'
+                guion.write_text(HARNES_CENTRAR_UBICACION, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCentrarUbicacion._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCentrarUbicacion._salida
+
+    def cerca_de(self, caso, x, y, zoom=17):
+        v = self.s[caso]
+        self.assertIsNotNone(v, f'{caso}: el mapa no se movió')
+        self.assertEqual(v['zoom'], zoom, f'{caso}: zoom de calle, aunque antes hubiera más')
+        self.assertLessEqual(abs(v['x'] - x), 20, f'{caso}: el punto no queda centrado en horizontal ({v})')
+        self.assertLessEqual(abs(v['y'] - y), 20, f'{caso}: el punto no queda en el centro de lo visible ({v})')
+
+    def test_movil_con_la_hoja_abierta_queda_en_el_centro_de_lo_visible(self):
+        self.cerca_de('movilHoja', 195, (56 + 360) / 2)
+
+    def test_movil_cuando_llega_la_ubicacion_tras_buscarla(self):
+        self.cerca_de('movilLlega', 195, (56 + 360) / 2)
+
+    def test_movil_sin_hoja_descuenta_cabecera_y_barra(self):
+        self.cerca_de('movilSinHoja', 195, (56 + 780) / 2)
+
+    def test_movil_pequeno_y_los_botones_sueltos_no_cuentan(self):
+        self.cerca_de('movilPequeno', 180, (56 + 300) / 2)
+
+    def test_ordenador_descuenta_el_panel_lateral(self):
+        self.cerca_de('ordenador', (400 + 1280) / 2, (64 + 800) / 2)
+        self.cerca_de('ordenadorLlega', (400 + 1280) / 2, (64 + 800) / 2)
+
+    def test_ordenador_de_mapa_a_cerca_aunque_leaflet_no_sepa_que_el_mapa_encogio(self):
+        # Antes, a 900 px, el punto quedaba en x = 830 (media anchura de panel a la derecha): Leaflet centraba con 900 px de ancho
+        self.cerca_de('deMapaACerca900', (380 + 900) / 2, (64 + 770) / 2)
+        self.cerca_de('deMapaACerca1280', (380 + 1280) / 2, (64 + 770) / 2)
+
+    def test_pulso_breve_y_sin_animacion_si_se_pide_menos_movimiento(self):
+        self.assertIsNotNone(self.s['movilHoja'], 'el mapa no se movió al tocar ⌖')
+        self.assertTrue(self.s['movilHoja']['pulso'], 'al centrar, el punto late para encontrarlo')
+        self.assertTrue(self.s['movilHoja']['animar'], 'con movimiento normal, el mapa se desliza')
+        self.assertFalse(self.s['sinMovimiento']['animar'], 'con «reducir movimiento», el mapa salta sin animación')
+        self.assertTrue(all(ms <= 2000 for ms in self.s['temporizadores']) and self.s['temporizadores'], 'el pulso dura como mucho 2 s')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertRegex(css, r'prefers-reduced-motion: reduce\)\s*\{[^}]*\.yo\.yo-pulso::after\s*\{[^}]*animation: none',
+                         'con «reducir movimiento» el anillo no se anima')
+
+
+HARNES_BIENVENIDA_CENTRA = r"""
+// #205: al cerrar la bienvenida con tu ubicación, el mapa te centra en lo que se ve (como el arranque), no en todo el contenedor
+const w = await import(process.argv[2] + '/bienvenida.js');
+const caja = (top, left, bottom, right) => ({ top, left, bottom, right, width: right - left, height: bottom - top });
+globalThis.t = (x) => x;
+const rects = {}, els = {};
+const el = (s) => (els[s] ||= { hidden: true, disabled: false, innerHTML: '', onclick: null, querySelectorAll: () => [], querySelector: () => null,
+  getBoundingClientRect: () => rects[s] || caja(0, 0, 0, 0), focus() {} });
+globalThis.document = { querySelector: el, querySelectorAll: () => [] };
+const proj = (ll, z) => { const [lat, lon] = Array.isArray(ll) ? ll : [ll.lat, ll.lng]; const s = 256 * 2 ** z, r = lat * Math.PI / 180;
+  return { x: (lon + 180) / 360 * s, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s }; };
+const unproj = (p, z) => { const s = 256 * 2 ** z; return { lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * p.y / s)), lng: p.x / s * 360 - 180 }; };
+let cajaMapa, tam, vista = null;
+const mapa = { getContainer: () => ({ getBoundingClientRect: () => cajaMapa }), project: proj, unproject: unproj, getZoom: () => 12,
+  getSize: () => ({ x: tam.x, y: tam.y }), invalidateSize: () => { tam = { x: cajaMapa.width, y: cajaMapa.height }; },
+  setView: (c, z, o) => { vista = { c, z, o }; }, fitBounds() {} };
+const YO = { lat: 43.3183, lon: -1.9812 };
+const estado = { yo: YO, todas: [] };
+const b = w.crearBienvenida({ estado, L: {}, mapa, zona: { contains: () => true }, verGrupo: () => true, ajustarVista() {}, cambiarOperadores() {} });
+const r = {};
+// Ordenador, vista Mapa: #mapa sube 64 px bajo la cabecera (top: -64px) y ocupa todo el ancho
+for (const ancho of [900, 1280]) {
+  globalThis.innerWidth = ancho; globalThis.innerHeight = 770;
+  cajaMapa = caja(-64, 0, 770, ancho); tam = { x: ancho, y: 834 }; vista = null;
+  rects['.cabecera'] = caja(0, 0, 64, ancho);
+  b.abrirBienvenida();
+  els['#bienvenida-todo'].onclick();
+  if (!vista) { r[ancho] = null; continue; }
+  const a = proj([YO.lat, YO.lon], vista.z), c = proj(vista.c, vista.z);
+  r[ancho] = { x: Math.round(cajaMapa.left + a.x - c.x + tam.x / 2), y: Math.round(cajaMapa.top + a.y - c.y + tam.y / 2), zoom: vista.z };
+}
+console.log(JSON.stringify(r));
+"""
+
+
+class TestBienvenidaCentraEnLoVisible(unittest.TestCase):
+    """#205: la bienvenida no deshace el centrado del arranque: tu punto queda en el centro de lo que se ve, con zoom 15."""
+
+    def test_al_cerrar_la_bienvenida_tu_punto_queda_bajo_la_cabecera_y_centrado(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar bienvenida.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'bienvenida.mjs'
+            guion.write_text(HARNES_BIENVENIDA_CENTRA, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        s = json.loads(r.stdout.strip().splitlines()[-1])
+        for ancho in ('900', '1280'):
+            v = s[ancho]
+            self.assertIsNotNone(v, f'{ancho} px: el mapa no se movió al cerrar la bienvenida')
+            self.assertEqual(v['zoom'], 15)
+            self.assertLessEqual(abs(v['x'] - int(ancho) / 2), 20, f'{ancho} px: no queda centrado en horizontal ({v})')
+            # antes, y = 385: el centro de todo el contenedor, 32 px por encima del centro de lo visible (417)
+            self.assertLessEqual(abs(v['y'] - (64 + 770) / 2), 20, f'{ancho} px: no queda en el centro de lo visible ({v})')

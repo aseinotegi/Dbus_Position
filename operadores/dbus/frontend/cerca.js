@@ -4,6 +4,7 @@
    hoja pueda recogerse al tocar fuera (#119) sin tocar esta lógica. */
 import { esc, color, metros, distHaversine, leerLS } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
+import { centrarEnVisible, pulsar } from './centrar.js';
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
 export const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
@@ -179,7 +180,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
       (pos) => {
         if (centrar) $('#aviso-breve').hidden = true;
         fijarUbicacion(pos.coords.latitude, pos.coords.longitude, false);
-        if (centrar) mapa.setView([pos.coords.latitude, pos.coords.longitude], Math.max(mapa.getZoom(), 16));
+        if (centrar) irAMi();
       },
       (err) => {
         errorUbicacion(err);
@@ -188,11 +189,21 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   }
 
+  // ⌖: tu punto en el centro de lo que se ve (sin la hoja ni la cabecera), a zoom de calle y con un pulso para encontrarlo
+  function irAMi() {
+    if (!estado.yo) return;
+    centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon]);
+    pulsar(estado.yoMarker?.getElement?.()?.querySelector('.yo'));
+  }
+
   function marcarYo(lat, lon, simulada) {
     estado.yo = { lat, lon, simulada };
     if (!simulada) estado.ubicacion = 'ok';
     if (!estado.yoMarker) {
-      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [18, 18] }) }).addTo(mapa);
+      // En el pane de las marcas con +1000: encima de las paradas sueltas y las pilas (0 y 600), debajo de los buses y trenes
+      // (+5000), que se mueven y no deben quedar tapados
+      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000,
+        icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [22, 22] }) }).addTo(mapa);
     }
     estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));
     // Llega una ubicación útil con un lugar elegido: fuera de Cerca el lugar se descarta; dentro, la lista no cambia y se ofrece «Usar mi ubicación»
@@ -335,5 +346,5 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   $('#cerca-cambiar').addEventListener('click', salirDelLugar);
   $('#cerca-usar-yo').addEventListener('click', salirDelLugar);
 
-  return { pedirUbicacion, avisoCerca, marcarYo, fijarUbicacion, cargarCercanas, pintarVerFavoritos, errorUbicacion, elegirLugar };
+  return { pedirUbicacion, irAMi, avisoCerca, marcarYo, fijarUbicacion, cargarCercanas, pintarVerFavoritos, errorUbicacion, elegirLugar };
 }
