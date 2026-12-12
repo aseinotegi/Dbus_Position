@@ -213,6 +213,30 @@ class TestReglaCabecera(unittest.TestCase):
                 for px in s['proximas']:
                     self.assertIn(px['destino'], s['destinos'])
 
+    # La 27 en Amerika Plaza (probador, PR #200): el sentido «→ Antiguo» acaba en U, a 665 m, y se subiría en J, a
+    # 1,1 km; su variante corta (1 viaje al día, ya pasado) va de A a R por el mismo tronco y acaba más lejos que su
+    # subida en M. Distancias al usuario (en 43,300): U 665 m, J 1100, M 1170, R 1350 y A 2,7 km
+    U, J, M, R, A27 = (('U', 43.30599, -1.98), ('J', 43.30990, -1.98), ('M', 43.31053, -1.98),
+                       ('R', 43.31215, -1.98), ('A', 43.32430, -1.98))
+
+    def linea_27(self, corto):
+        t = [13 * H + 600, 13 * H + 2400]
+        return red_cabecera([('27', 'Largo', [self.A27, self.M, self.R, self.J, self.U], t),
+                             ('27', 'Vuelta', [self.U, self.J, self.M, self.A27], t),
+                             ('27', 'Corto', corto, [8 * H])])
+
+    def test_f_la_variante_corta_del_sentido_que_cae_cae_con_el(self):
+        f = ln.favoritas(self.linea_27([self.A27, self.M, self.R]), [('dbus', '27')], 43.300, -1.98, 13 * H)[0]
+        # Antes quedaba un segundo sentido «Corto» en M sin ninguna salida («sin más hoy»), con la línea pasando
+        self.assertEqual([s['destinos'] for s in f['sentidos']], [['Vuelta']])
+        self.assertTrue(all(s['proximas'] for s in f['sentidos']))
+
+    def test_g_un_ramal_que_se_aparta_del_sentido_que_cae_se_conserva(self):
+        # Guarda: si la variante deja el tronco (acaba en K, que el largo no toca), no es una parte de ese sentido
+        k = ('K', 43.31215, -1.97)
+        f = ln.favoritas(self.linea_27([self.A27, self.M, k]), [('dbus', '27')], 43.300, -1.98, 13 * H)[0]
+        self.assertEqual(sorted(s['destinos'] for s in f['sentidos']), [['Corto'], ['Vuelta']])
+
 
 class TestSentidoPorOrden(unittest.TestCase):
     def test_el_orden_de_paso_manda_sobre_el_rumbo(self):

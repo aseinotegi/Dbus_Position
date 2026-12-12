@@ -135,6 +135,13 @@ def _mismo_sentido(x, y):
     return abs((x['rumbo'] - y['rumbo'] + 180) % 360 - 180) < 90
 
 
+def _tramo_de(x, y):
+    """``x`` es un tramo de ``y``: sus paradas, de la de subida a la última, están todas en el recorrido de ``y`` y
+    en el mismo orden (por nombre, como ``_mismo_sentido``). Es la variante corta de ese mismo sentido."""
+    resto = iter(y['orden'])
+    return all(nombre in resto for nombre in x['orden'][x['subida']:])
+
+
 def favoritas(red, pedidas, lat, lon, ahora_s):
     """Para cada línea favorita, **sus dos sentidos**: en cada uno, la parada más cercana a (lat, lon) y las próximas
     salidas de todos sus destinos.
@@ -148,7 +155,10 @@ def favoritas(red, pedidas, lat, lon, ahora_s):
     Regla de cabecera (#199): con ubicación, cae el destino cuya última parada está más cerca de ti que la parada
     donde subirías (``dist(final) + MARGEN_CABECERA_M < dist(subida)``): junto a la cabecera, la ida te mandaba a
     subir a la penúltima, a un kilómetro, para volver a donde estás. El margen conserva las circulares (cabecera y
-    final a pocos metros). Si con eso no queda ninguno, se devuelven todos, como antes.
+    final a pocos metros). La regla se aplica al sentido entero: con el destino que cae, caen sus variantes cortas
+    (las que, desde su subida, recorren un tramo del suyo). Si no, la 27 en Amerika Plaza perdía los dos largos hacia
+    Antiguo y la variante de un viaje al día quedaba sola como «→ Antiguo, sin más hoy» a 1,2 km. Si con eso no
+    queda ninguno, se devuelven todos, como antes.
     """
     salida = []
     for operador, linea in pedidas[:MAX_FAVORITAS]:
@@ -169,13 +179,15 @@ def favoritas(red, pedidas, lat, lon, ahora_s):
             p = candidatas[i]
             siguiente = s['paradas'][i + 1] if i + 1 < len(s['paradas']) else p
             destinos.append({'destino': s['destino'], 'viajes': s['viajes'], 'parada': p, 'distancia_m': dist,
-                             'distancia_final_m': final, 'rumbo': rumbo(p, siguiente), 'orden': [q['nombre'].strip().lower() for q in s['paradas']]})
+                             'distancia_final_m': final, 'rumbo': rumbo(p, siguiente), 'subida': i,
+                             'orden': [q['nombre'].strip().lower() for q in s['paradas']]})
         if lat is not None:
             cerca = [x for x in destinos if x['distancia_m'] <= CERCA_FAVORITA_M]
             destinos = cerca or [min(destinos, key=lambda x: x['distancia_m'])]
             # Regla de cabecera: no te manda a subir lejos para acabar donde ya estás (si no queda ninguno, todos)
-            destinos = [x for x in destinos
-                        if not x['distancia_final_m'] + MARGEN_CABECERA_M < x['distancia_m']] or destinos
+            caen = [x for x in destinos if x['distancia_final_m'] + MARGEN_CABECERA_M < x['distancia_m']]
+            # (cada destino es tramo de sí mismo: cae él y caen sus variantes cortas)
+            destinos = [x for x in destinos if not any(_tramo_de(x, c) for c in caen)] or destinos
         grupos = []                         # sentidos físicos, el de más viajes primero
         for x in destinos:                  # (detalle ya los da ordenados por viajes)
             g = next((g for g in grupos if _mismo_sentido(g[0], x)), None)
