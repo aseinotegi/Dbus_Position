@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · sin versión · Humo estable: las dos intermitencias eran del humo (#193)
+- **Qué**: en los últimos 100 runs de Calidad, 12 fallos intermitentes (9 «toque a 26 px», 3 «not attached») que
+  obligaban a relanzar; hoy, cuatro relanzamientos. PR #212 (frontend): (1) se medía la parada con el mapa aún
+  animando (zoom 19→16 y deslizamiento de markercluster) y el toque caía a ≤22 px del centro final → `esperar_mapa_quieto`
+  antes de medir, con tope de 5 s y fallo explícito; (2) Cerca repinta cada 20 s y `tocar` medía y tocaba por pasos →
+  un solo `tap` de Playwright, que además falla si algo tapa el control. La app no cambia.
+- **Pruebas**: ambas causas reproducidas en main (12/12 y 2/3) y 20 pasadas seguidas sin fallo con el arreglo;
+  «falla antes» 49017114011; 775 → 778. Revisor: APROBADO; registra **Q34** (real, de usuario): una ficha abierta
+  durante un zoom animado pierde el recentrado de `abrirTarjeta` y la parada puede quedar bajo la hoja.
+
 ## 12/12/2026 (sábado) · v0.76.2 · Ids de lugar estables en el planificador (#210)
 - **Qué**: al hacer «¿A dónde vas?» (#203), frontend vio que `planificar` daba 404 a ids de `/api/plan/lugares`
   según la fecha (Tolosa: 200 el 12, 404 el 13, 200 el 14). Causa (backend, PR #211): el id era el orden del lugar
