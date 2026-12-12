@@ -10,7 +10,11 @@
 - Si PostgreSQL no responde, se planifica con horario programado y la respuesta lo dice.
 - **Memoria acotada**: en ``redes`` quedan hoy, mañana y como mucho ``REDES_EXTRA`` días más (≈19 s y decenas de MiB
   cada red). ``planificar`` nunca construye una red dentro de la petición: si la del día no está lista responde
-  ``RedEnPreparacion`` (503) y la prepara en segundo plano; las construcciones van de una en una.
+  ``RedEnPreparacion`` (503) y la prepara en segundo plano; las construcciones van de una en una. Las cachés que
+  guardan redes (madrugada, índices) se vacían en cuanto su red sale de ``redes`` o deja de ser la prevista, y la de
+  planificar de madrugada también si lleva ``CACHE_MADRUGADA_S`` sin usarse.
+- **Fichero de red roto**: se aparta a ``cuarentena/`` (no se borra) y se reconstruye aparte; mientras, 503. Si la
+  preparación falla, no se reintenta hasta pasada una espera creciente (``ESPERA_FALLO_S`` a ``ESPERA_FALLO_MAX_S``).
 """
 
 from __future__ import annotations
@@ -35,6 +39,9 @@ CONSERVAR_DIAS = 7
 REDES_EXTRA = 1               # redes en memoria además de las de hoy y mañana
 VENTANA_PLAN_S = 4 * 3600     # planificar desde las 20:00 mira también la madrugada del día siguiente
 MADRUGADA_PLAN_S = 4 * 3600   # viajes del día siguiente que salen antes de las 04:00 (búhos de Dbus: 00:05–04:00)
+CACHE_MADRUGADA_S = 10 * 60   # la red ampliada de planificar de madrugada y su Planificador, si nadie la usa, fuera
+ESPERA_FALLO_S = 30           # tras fallar la preparación de una red, no se reintenta hasta pasada esta espera...
+ESPERA_FALLO_MAX_S = 15 * 60  # ...que se dobla con cada fallo seguido hasta este tope
 
 
 def log(texto):
@@ -84,7 +91,10 @@ class Servicio:
         self._lock_carga = threading.Lock()       # una carga de red desde disco a la vez
         self._preparando = set()                  # días con su red preparándose en segundo plano
         self._cache_plan_madrugada = None         # (red, red del día siguiente, red ampliada, su Planificador)
+        self._uso_plan_madrugada = 0.0            # instante (reloj monótono) del último uso de esa caché
         self._lock_madrugada = threading.Lock()   # una red ampliada a la vez: sin picos de memoria por ráfagas
+        self._lock_plan = threading.Lock()        # un Planificador a la vez por red: sin dobles en ráfagas
+        self._fallos = {}                         # día -> (fallos seguidos, no reintentar antes de este instante)
 
     # ------------------------------------------------------------------ red del día
     def ruta(self, dia):
@@ -110,6 +120,7 @@ class Servicio:
         with self.lock:
             self.redes.pop(dia, None)
             self.planes.pop(dia, None)
+            self._purgar_caches()
         log(f"Red del {dia}: {len(red['paradas'])} paradas, "
             f"{sum(len(p['viajes']) for p in red['patrones'])} viajes ({time.monotonic() - inicio:.0f} s)")
         return True
@@ -121,7 +132,12 @@ class Servicio:
         ruta = self.ruta(dia)
         if not ruta.exists():
             self.asegurar_red(dia)
-        red = red_mod.cargar(ruta)
+        try:
+            red = red_mod.cargar(ruta)
+        except Exception:   # noqa: BLE001 - fichero roto (gzip, JSON): se aparta y se rehace
+            self._apartar_si_roto(dia)
+            self.asegurar_red(dia)
+            red = red_mod.cargar(ruta)
         if red.get('version', 1) < red_mod.VERSION:
             self.asegurar_red(dia, forzar=True)
             red = red_mod.cargar(ruta)
@@ -141,7 +157,37 @@ class Servicio:
         for d in fuera:
             self.redes.pop(d, None)
             self.planes.pop(d, None)
+        self._purgar_caches()
         return red
+
+    def _purgar_caches(self):
+        """Con ``self.lock`` tomado: vacía las cachés que retienen una red que ya no está en ``redes`` ni es la
+        prevista, para que la memoria quede de verdad en las redes de ``redes`` (más la prevista de hoy)."""
+        vigentes = list(self.redes.values())
+        if self.previsto is not None:
+            vigentes.append(self.previsto[1])
+
+        def vigente(r):
+            return any(r is v for v in vigentes)
+
+        c = self._cache_plan_madrugada
+        if c is not None and not (vigente(c[0]) and vigente(c[1])):
+            self._cache_plan_madrugada = None
+        c = self._cache_madrugada
+        if c is not None and not (vigente(c[0]) and vigente(c[1])):
+            self._cache_madrugada = None
+        c = self._cache_indice
+        if c is not None and not vigente(c[0]):
+            self._cache_indice = None
+
+    def limpiar_caches(self):
+        """Vacía las cachés de redes que ya no están en memoria y la de planificar de madrugada si lleva
+        ``CACHE_MADRUGADA_S`` sin usarse. La llama el bucle en cada refresco."""
+        with self.lock:
+            self._purgar_caches()
+            if self._cache_plan_madrugada is not None and \
+                    time.monotonic() - self._uso_plan_madrugada > CACHE_MADRUGADA_S:
+                self._cache_plan_madrugada = None
 
     def planificador(self, dia):
         red = self.red(dia)
@@ -288,6 +334,7 @@ class Servicio:
         with self.lock:
             self.previsto = (hoy, red_prevista, plan, ahora, red_prevista['tiempo_real'])
             self.vehiculos = (ahora, trenes)
+            self._purgar_caches()                   # la prevista anterior ya no debe quedar retenida
 
     def bucle(self):
         siguiente_revision = 0.0
@@ -297,6 +344,7 @@ class Servicio:
                     self.revisar_redes()
                     siguiente_revision = time.monotonic() + REVISAR_S
                 self.refrescar_previsto()
+                self.limpiar_caches()
             except Exception as exc:   # noqa: BLE001 - el servicio sigue con lo último que tenga
                 self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} {type(exc).__name__}: {exc}'])[-10:]
                 log('Error: ' + traceback.format_exc(limit=3))
@@ -356,31 +404,66 @@ class Servicio:
                     return self.redes[dia]
             try:
                 red = red_mod.cargar(ruta)
-            except (OSError, ValueError, EOFError):
-                return None                               # fichero roto: se rehace en segundo plano
-            if red.get('version', 1) < red_mod.VERSION:
+                version = red.get('version', 1)
+            except Exception:   # noqa: BLE001 - roto (gzip, deflate, JSON o no es una red): se aparta y rehace aparte
+                return None
+            if version < red_mod.VERSION:
                 return None
             with self.lock:
                 return self._en_memoria(dia, red)
 
+    def ruta_cuarentena(self, dia):
+        return self.carpeta_red / 'cuarentena' / f'red-{dia:%Y%m%d}-{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}.json.gz'
+
+    def _apartar_si_roto(self, dia):
+        """Si el fichero de la red de ``dia`` no se puede leer, lo mueve a ``cuarentena/`` (no se borra: queda para
+        examinarlo) para que se reconstruya. Bajo ``_lock_construir``: no aparta una red que se está escribiendo.
+        Devuelve True si lo ha apartado."""
+        ruta = self.ruta(dia)
+        with self._lock_construir:
+            if not ruta.exists():
+                return False
+            try:
+                red_mod.cargar(ruta).get('version')
+                return False
+            except Exception as exc:   # noqa: BLE001 - cualquier fallo de lectura es «roto»
+                destino = self.ruta_cuarentena(dia)
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(ruta, destino)
+                log(f'Red del {dia} rota ({type(exc).__name__}: {exc}): apartada en {destino}')
+                return True
+
     def _preparar_aparte(self, dia):
-        """Prepara la red de ``dia`` en un hilo (uno por día a la vez) y la deja cargada para el siguiente intento."""
+        """Prepara la red de ``dia`` en un hilo (uno por día a la vez) y la deja cargada para el siguiente intento.
+
+        Si falla, no se vuelve a lanzar hasta pasada una espera que empieza en ``ESPERA_FALLO_S`` y se dobla con cada
+        fallo seguido hasta ``ESPERA_FALLO_MAX_S`` (cada intento ocupa ``_lock_construir`` ≈19 s)."""
+        ahora = time.monotonic()
         with self.lock:
-            if dia in self._preparando:
+            if dia in self._preparando or ahora < self._fallos.get(dia, (0, 0.0))[1]:
                 return
             self._preparando.add(dia)
 
         def tarea():
             try:
                 if self._red_lista(dia) is None:
+                    self._apartar_si_roto(dia)
                     ruta = self.ruta(dia)
-                    # al día con el GTFS pero no se pudo cargar (versión antigua o roto): se rehace igualmente
+                    # al día con el GTFS pero no se pudo cargar (versión antigua): se rehace igualmente
                     forzar = ruta.exists() and ruta.stat().st_mtime >= self.gtfs_mas_reciente()[1]
                     self.asegurar_red(dia, forzar=forzar)
                     self._red_lista(dia)
-            except Exception as exc:   # noqa: BLE001 - la petición siguiente vuelve a intentarlo
+                with self.lock:
+                    self._fallos.pop(dia, None)
+            except Exception as exc:   # noqa: BLE001 - se reintenta en una petición posterior, tras la espera
+                with self.lock:
+                    n = self._fallos.get(dia, (0, 0.0))[0] + 1
+                    espera = min(ESPERA_FALLO_S * 2 ** (n - 1), ESPERA_FALLO_MAX_S)
+                    self._fallos = {d: f for d, f in self._fallos.items() if d >= date.today()}
+                    self._fallos[dia] = (n, time.monotonic() + espera)
                 self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} red del {dia}: {type(exc).__name__}: {exc}'])[-10:]
-                log(f'Red del {dia} para planificar: ' + traceback.format_exc(limit=3))
+                log(f'Red del {dia} para planificar (fallo {n}, siguiente intento en {espera} s): '
+                    + traceback.format_exc(limit=3))
             finally:
                 with self.lock:
                     self._preparando.discard(dia)
@@ -388,13 +471,19 @@ class Servicio:
         threading.Thread(target=tarea, daemon=True, name=f'red-{dia}').start()
 
     def _plan_de(self, dia, red):
+        """Planificador de ``red`` (la de ``dia``), construido una sola vez aunque lleguen peticiones a la vez."""
         with self.lock:
             plan = self.planes.get(dia)
-        if plan is None or plan.red is not red:
-            plan = Planificador(red)
+        if plan is not None and plan.red is red:
+            return plan
+        with self._lock_plan:                       # no ``self.lock``: el resto de consultas sigue mientras
             with self.lock:
-                if self.redes.get(dia) is red:
-                    self.planes[dia] = plan
+                plan = self.planes.get(dia)
+            if plan is None or plan.red is not red:
+                plan = Planificador(red)
+                with self.lock:
+                    if self.redes.get(dia) is red:
+                        self.planes[dia] = plan
         return plan
 
     def para_planificar(self, dia, salida_s):
@@ -431,7 +520,11 @@ class Servicio:
                 c = self._cache_plan_madrugada
                 if c is None or c[0] is not red or c[1] is not manana:
                     ampliada = paradas_mapa.con_madrugada(red, manana, 86400, MADRUGADA_PLAN_S)
-                    c = self._cache_plan_madrugada = (red, manana, ampliada, Planificador(ampliada))
+                    c = (red, manana, ampliada, Planificador(ampliada))
+                with self.lock:
+                    self._uso_plan_madrugada = time.monotonic()
+                    self._cache_plan_madrugada = c
+                    self._purgar_caches()           # si entretanto ``red`` o ``manana`` salieron, no se guarda
             return c[2], c[3], info
         except Exception as exc:   # noqa: BLE001 - sin la madrugada siguiente, el día sigue planificándose
             log(f'Madrugada del día siguiente para planificar: {type(exc).__name__}: {exc}')

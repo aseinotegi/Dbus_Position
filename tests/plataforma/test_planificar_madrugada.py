@@ -1,8 +1,10 @@
 """Programar una salida (#202): búhos de la madrugada siguiente, red del día sin preparar y días en memoria."""
 
+import gc
 import tempfile
 import threading
 import time
+import types
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
@@ -10,6 +12,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
+from plataforma.planificador import servicio as srv
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
 from plataforma.red_multimodal import red as red_mod
@@ -162,3 +165,159 @@ class TestDiasEnMemoria(Base):
         self.assertLessEqual(set(self.s.redes), {self.hoy, self.hoy + timedelta(days=1), ultimo})
         self.assertIn(ultimo, self.s.redes)
         self.assertLessEqual(set(self.s.planes), set(self.s.redes))
+
+
+def redes_vivas(servicio):
+    """Redes de prueba que retiene el servicio por cualquier camino (atributos, cachés, planificadores...)."""
+    gc.collect()
+    vistos, pendientes, redes = set(), [servicio], []
+    while pendientes:
+        o = pendientes.pop()
+        if id(o) in vistos or isinstance(o, (type, types.ModuleType, types.FunctionType, threading.Thread)):
+            continue
+        vistos.add(id(o))
+        if isinstance(o, dict) and str(o.get('marca', '')).startswith('red-'):
+            redes.append(o)
+        pendientes.extend(gc.get_referents(o))
+    return redes
+
+
+def guardar_marcada(s, dia, patrones):
+    red_mod.guardar(dict(red_dia(dia, patrones), marca=f'red-{dia}'), s.ruta(dia))
+
+
+class TestMemoriaDeVerdad(Base):
+    def test_tras_la_madrugada_y_una_expulsion_no_queda_ninguna_red_fuera(self):
+        """Regresión (#204): la caché de planificar de madrugada retenía la red expulsada de pasado mañana y la
+        ampliada con su Planificador; la prueba anterior solo miraba ``redes``."""
+        dias = [self.hoy + timedelta(days=n) for n in (0, 1, 2, 3, 5)]
+        for d in dias:
+            guardar_marcada(self.s, d, [patron('8', [viaje('d1', 8 * H), viaje('n1', 5 * 60)])])
+        self.assertEqual(self.planificar(dias[0], '10:00').status_code, 200)
+        self.assertEqual(self.planificar(dias[1], '23:30').status_code, 200)   # suma la madrugada de hoy+2
+        for d in dias[3:]:                                                      # hoy+3 y hoy+5 la expulsan
+            self.assertEqual(self.planificar(d, '10:00').status_code, 200)
+        vivas = redes_vivas(self.s)
+        en_redes = list(self.s.redes.values())
+        fuera = [r['marca'] for r in vivas if not any(r is x for x in en_redes)]
+        self.assertEqual(fuera, [])
+        self.assertLessEqual(len(vivas), 3)
+
+    def test_la_prevista_sustituida_no_queda_retenida(self):
+        """Regresión (#204): tras medianoche la caché seguía reteniendo la prevista de ayer hasta las 20:00."""
+        manana = self.hoy + timedelta(days=1)
+        guardar_marcada(self.s, manana, [patron('B1', [viaje('n1', 5 * 60)])])
+        prevista = dict(red_dia(self.hoy, [patron('8', [viaje('d1', 22 * H)])]), marca='red-prevista-1')
+        ahora = srv.datetime.now(srv.timezone.utc)
+        self.s.previsto = (self.hoy, prevista, srv.Planificador(prevista), ahora, {'viajes': {}})
+        self.assertEqual(self.planificar(self.hoy, '23:30').status_code, 200)
+        nueva = dict(red_dia(self.hoy, []), marca='red-prevista-2')
+        with self.s.lock:                                  # lo que hace refrescar_previsto cada 30 s
+            self.s.previsto = (self.hoy, nueva, srv.Planificador(nueva), ahora, {'viajes': {}})
+        del prevista
+        self.s.limpiar_caches()
+        self.assertNotIn('red-prevista-1', [r['marca'] for r in redes_vivas(self.s)])
+
+    def test_la_cache_de_madrugada_sin_uso_se_vacia(self):
+        manana = self.hoy + timedelta(days=1)
+        for d in (self.hoy, manana):
+            guardar_marcada(self.s, d, [patron('8', [viaje('d1', 22 * H), viaje('n1', 5 * 60)])])
+        self.assertEqual(self.planificar(self.hoy, '23:30').status_code, 200)
+        self.assertIsNotNone(self.s._cache_plan_madrugada)
+        self.s.limpiar_caches()
+        self.assertIsNotNone(self.s._cache_plan_madrugada)            # recién usada: se queda
+        reloj = time.monotonic() + srv.CACHE_MADRUGADA_S + 1
+        with mock.patch.object(srv.time, 'monotonic', return_value=reloj):
+            self.s.limpiar_caches()
+        self.assertIsNone(self.s._cache_plan_madrugada)
+
+
+class TestPlanificadorUnaVez(Base):
+    def test_peticiones_a_la_vez_construyen_un_solo_planificador(self):
+        """Regresión (#204): cuatro peticiones simultáneas a un día recién cargado construían cuatro."""
+        dia = self.hoy + timedelta(days=3)
+        red_mod.guardar(red_dia(dia, [patron('8', [viaje('d1', 8 * H)])]), self.s.ruta(dia))
+        construidos = []
+        real = srv.Planificador
+
+        def lento(red):
+            construidos.append(red['fecha'])
+            time.sleep(0.3)
+            return real(red)
+
+        respuestas = []
+        with mock.patch.object(srv, 'Planificador', side_effect=lento):
+            hilos = [threading.Thread(target=lambda: respuestas.append(self.planificar(dia, '07:30').status_code))
+                     for _ in range(4)]
+            for h in hilos:
+                h.start()
+            for h in hilos:
+                h.join()
+        self.assertEqual(respuestas, [200] * 4)
+        self.assertEqual(construidos, [dia.isoformat()])
+
+
+def esperar(condicion, segundos=5):
+    fin = time.monotonic() + segundos
+    while time.monotonic() < fin:
+        if condicion():
+            return True
+        time.sleep(0.01)
+    return condicion()
+
+
+class TestFicheroRoto(Base):
+    def test_gzip_con_deflate_danado_da_503_se_aparta_y_se_rehace(self):
+        """Regresión (#204): un gzip con el contenido dañado (``zlib.error``) daba 500 para siempre."""
+        dia = self.hoy + timedelta(days=3)
+        ruta = self.s.ruta(dia)
+        red_mod.guardar(red_dia(dia, [patron('8', [viaje('d1', 8 * H)])]), ruta)
+        datos = bytearray(ruta.read_bytes())
+        for i in range(30, min(len(datos) - 10, 300)):
+            datos[i] ^= 0xFF                               # cabecera gzip intacta, deflate dañado
+        ruta.write_bytes(bytes(datos))
+        roto = bytes(datos)
+        rehechas = []
+
+        def rehacer(dia_, forzar=False):
+            rehechas.append(dia_)
+            red_mod.guardar(red_dia(dia, [patron('8', [viaje('d1', 8 * H)])]), ruta)
+
+        with mock.patch.object(self.s, 'asegurar_red', side_effect=rehacer):
+            r = self.planificar(dia, '07:30')
+            self.assertEqual(r.status_code, 503, r.text)
+            self.assertEqual(r.headers.get('Retry-After'), '30')
+            self.assertTrue(esperar(lambda: self.planificar(dia, '07:30').status_code == 200))
+        self.assertEqual(rehechas, [dia])
+        apartados = list((self.s.carpeta_red / 'cuarentena').glob(f'red-{dia:%Y%m%d}-*.json.gz'))
+        self.assertEqual([p.read_bytes() for p in apartados], [roto])     # no se borra: queda para examinarlo
+
+    def test_json_que_no_es_una_red_da_503(self):
+        dia = self.hoy + timedelta(days=3)
+        red_mod.guardar(['no', 'es', 'una', 'red'], self.s.ruta(dia))
+        with mock.patch.object(self.s, 'asegurar_red'):
+            self.assertEqual(self.planificar(dia, '07:30').status_code, 503)
+            self.assertTrue(esperar(lambda: not self.s._preparando))
+
+
+class TestEsperaTrasFallo(Base):
+    def test_si_la_preparacion_falla_no_se_relanza_hasta_pasada_la_espera(self):
+        """Regresión (Q31): cada petición relanzaba una construcción de ≈19 s que fallaba otra vez."""
+        dia = self.hoy + timedelta(days=3)
+        intentos = []
+
+        def falla(dia_, forzar=False):
+            intentos.append(dia_)
+            raise RuntimeError('No hay GTFS')
+
+        with mock.patch.object(self.s, 'asegurar_red', side_effect=falla):
+            self.assertEqual(self.planificar(dia, '07:30').status_code, 503)
+            self.assertTrue(esperar(lambda: intentos and not self.s._preparando))
+            for _ in range(3):
+                self.assertEqual(self.planificar(dia, '07:30').status_code, 503)
+            time.sleep(0.2)
+            self.assertEqual(len(intentos), 1)
+            despues = time.monotonic() + srv.ESPERA_FALLO_S + 1
+            with mock.patch.object(srv.time, 'monotonic', return_value=despues):
+                self.assertEqual(self.planificar(dia, '07:30').status_code, 503)
+            self.assertTrue(esperar(lambda: len(intentos) == 2))
