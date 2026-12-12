@@ -65,6 +65,8 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   function abrirVista(v, { conservarSeguimiento = false } = {}) {
     if (!conservarSeguimiento) fuera.cerrarSeguir?.();            // el viaje que seguías se cierra al cambiar de pestaña
     document.body.dataset.vista = v;
+    // En el ordenador el mapa cambia de ancho con la vista (el panel lateral): que Leaflet lo sepa, sin mover lo que se ve
+    mapa.invalidateSize({ pan: false });
     $('#vista-info').hidden = v !== 'info';
     $('#vista-favoritos').hidden = v !== 'favoritos';
     if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();

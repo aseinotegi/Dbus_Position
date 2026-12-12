@@ -237,7 +237,14 @@ small.dbus { color: #7a8591; }
 }
 .bus-etiqueta.antiguo { color: var(--error); }
 .leaflet-tooltip.bus-etiqueta::before { display: none; }
-.yo { width: 18px; height: 18px; border-radius: 50%; background: #1e88e5; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(30,136,229,.35); }
+/* Tu ubicación (#205): punto azul de 22 px con borde blanco, halo y sombra, para que se vea a la primera sobre el mapa claro
+   y sobre el de color. Al tocar ⌖ un anillo se expande dos veces (nada con «reducir movimiento»). */
+.yo { position: relative; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; background: #1565c0; border: 3px solid #fff;
+  box-shadow: 0 0 0 6px rgba(21, 101, 192, .25), 0 1px 4px 6px rgba(0, 0, 0, .18); }
+.yo.yo-pulso::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #1565c0; pointer-events: none;
+  animation: yo-pulso .9s ease-out 2; }
+@keyframes yo-pulso { from { transform: scale(1); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .yo.yo-pulso::after { animation: none; display: none; } }
 .popup b { font-size: 1rem; }
 .popup dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 6px 0 0; font-size: .82rem; }
 .popup dt { color: var(--suave); }

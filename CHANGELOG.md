@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.76.1] · 12/12/2026 · ⌖ te pone en el centro, y el punto se ve
+- Al tocar ⌖ (o cuando llega tu ubicación), el mapa va a ti y deja tu punto en el centro de lo que se ve, sin
+  contar la hoja de abajo en el móvil ni el panel lateral en el ordenador, con zoom de calle. Antes quedaba casi
+  debajo de la hoja.
+- El punto es más grande, con borde blanco y halo, y al centrarte late dos veces para que lo encuentres. Con
+  «reducir movimiento» activado, sin animación. Queda por encima de paradas y bicis y debajo de los buses.
+- En el ordenador el mapa ya sabe su tamaño real al cambiar de pestaña: «Ver en el mapa» encuadra bien.
+
 ## [0.76.0] · 12/12/2026 · El mapa y la ficha cuentan lo mismo
 - Las burbujas de «tus paradas» dicen el destino real del próximo viaje: en Lasarte, «T1 7 min → Irun» (o
   «→ Hendaia»), nunca «→ Lasarte».

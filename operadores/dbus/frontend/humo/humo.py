@@ -1030,6 +1030,87 @@ def comprobar_etiquetas_pestanas(pag, ancho):
     return fallos
 
 
+def comprobar_ubicacion_centrada(pag, lengua, capturas=None):
+    """#205: con la hoja de Cerca abierta, ⌖ deja tu punto en el centro de lo que se ve (entre la cabecera y la hoja, ±20 px),
+    con zoom 17, grande (22 px) y con el pulso. Después el mapa vuelve donde estaba para no cambiar el resto del humo."""
+    ev = pag.evaluate
+    antes = ev("[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]")
+    ev("__mapa.setView([43.30, -1.95], 18, {animate: false}); 0")          # lejos y con más zoom: ⌖ tiene que traerte y bajar a 17
+    pag.wait_for_timeout(300)
+    tocar(pag, '#btn-ubicacion')
+    pag.wait_for_timeout(1200)                                            # la animación corta del mapa
+    medida = ev("""(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const yo = r('.yo'), hoja = r('#hoja-buses');
+      const abajo = hoja.height ? hoja.top : r('.barra-pestanas').top;
+      return { x: yo.left + yo.width / 2, y: yo.top + yo.height / 2, lado: yo.width, cx: innerWidth / 2, cy: (r('.cabecera').bottom + abajo) / 2,
+               zoom: __mapa.getZoom(), pulso: document.querySelector('.yo').classList.contains('yo-pulso') };
+    })()""")
+    fallos = []
+    if abs(medida['x'] - medida['cx']) > 20 or abs(medida['y'] - medida['cy']) > 20:
+        fallos.append(f'⌖: tu punto no queda en el centro de lo visible ({medida})')
+    if medida['zoom'] != 17:
+        fallos.append(f'⌖: el zoom tras centrar es {medida["zoom"]}, no 17')
+    if medida['lado'] < 22:
+        fallos.append(f'⌖: tu punto mide {medida["lado"]} px (mínimo 22)')
+    if not medida['pulso']:
+        fallos.append('⌖: tu punto no late al centrar')
+    if capturas:
+        Path(capturas).mkdir(parents=True, exist_ok=True)
+        pag.screenshot(path=f'{capturas}/frontend-205-{lengua}-ubicacion-centrada.png')
+    ev(f"__mapa.setView([{antes[0]}, {antes[1]}], {antes[2]}, {{animate: false}}); 0")
+    pag.wait_for_timeout(300)
+    return fallos
+
+
+# Dónde está tu punto y el centro de lo que se ve del mapa en el ordenador: desde el borde izquierdo de #mapa (en Cerca, el panel
+# lateral lo empuja) hasta la derecha, y desde la cabecera hasta abajo
+JS_PUNTO_ESCRITORIO = """(() => {
+  const r = (s) => document.querySelector(s).getBoundingClientRect();
+  const yo = r('.yo'), mapa = r('#mapa'), izq = Math.max(0, mapa.left), arriba = r('.cabecera').bottom;
+  return { x: Math.round(yo.left + yo.width / 2), y: Math.round(yo.top + yo.height / 2), cx: Math.round((izq + innerWidth) / 2),
+           cy: Math.round((arriba + innerHeight) / 2), zoom: __mapa.getZoom(), vista: document.body.dataset.vista };
+})()"""
+
+
+def comprobar_ubicacion_escritorio(nav, base, cache, lengua, capturas=None):
+    """#205 en el ordenador (900 y 1280 px), por el recorrido normal: al cerrar la bienvenida, tu punto queda en el centro de lo
+    visible del Mapa; después Mapa → Cerca (el panel lateral estrecha el mapa) → ⌖ y el punto queda en el centro de lo visible
+    a la derecha del panel (±20 px), no media anchura de panel desplazado."""
+    fallos = []
+    for ancho in (900, 1280):
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 770}, locale=lengua,
+                              geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        pag.wait_for_function('window.__mapa && document.querySelector(".yo")', timeout=15000)
+        pag.click('#bienvenida-todo')
+        pag.wait_for_timeout(1000)
+        for paso in ('bienvenida', 'cerca'):
+            if paso == 'cerca':
+                pag.click('.pestana-app[data-vista="cerca"]')
+                pag.wait_for_timeout(800)
+                pag.click('#btn-ubicacion')
+                pag.wait_for_timeout(1500)                                    # la animación corta del mapa
+            m = pag.evaluate(JS_PUNTO_ESCRITORIO)
+            if abs(m['x'] - m['cx']) > 20 or abs(m['y'] - m['cy']) > 20:
+                fallos.append(f'Ubicación ({lengua}, {ancho} px, {paso}): tu punto no queda en el centro de lo visible ({m})')
+            if paso == 'cerca' and m['zoom'] != 17:
+                fallos.append(f'Ubicación ({lengua}, {ancho} px): el zoom tras ⌖ es {m["zoom"]}, no 17')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/frontend-205-{lengua}-{ancho}-{paso}.png')
+        ctx.close()
+    return fallos
+
+
 def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
     """F2 (#159): Cerca ya no trae «Tus paradas» arriba; una guardada que está cerca sale en su posición con la ★ llena (y se quita
     desde ahí sin recargar); sin ubicación, no hay lista y «Ver tus favoritos» lleva a Favoritos."""
@@ -2696,6 +2777,7 @@ def main(argv=None) -> int:
                 if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
                     pag.click('#hoja-asa')
                 if a.con_ubicacion:
+                    fallos += comprobar_ubicacion_centrada(pag, a.lengua, a.capturas)
                     fallos += comprobar_seguir(pag, estado_humo, a.lengua, a.modo == 'directo', a.capturas)
                 fallos += comprobar_cerca_sin_tus(pag, a.con_ubicacion, a.lengua, a.capturas)
                 if not a.con_ubicacion:
@@ -2730,6 +2812,8 @@ def main(argv=None) -> int:
             fallos += comprobar_lugar_persistente(pag, a.lengua, a.capturas)
         if not a.junto_al_bus:
             fallos += comprobar_idioma_recarga(pag, a.lengua)
+        if a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
+            fallos += comprobar_ubicacion_escritorio(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
