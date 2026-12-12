@@ -35,7 +35,7 @@ const EU = {
   'Deja al menos un transporte en el mapa.': 'Utzi gutxienez garraio bat mapan.',
   // Transportes
   'Autobús de Donostia': 'Donostiako autobusa', 'Autobús por Gipuzkoa': 'Autobusa Gipuzkoa osoan',
-  'Topo y tren': 'Topoa eta trena', 'Cercanías': 'Aldiriak', 'Urbanos': 'Hiri-autobusak', 'Bici': 'Bizikleta',
+  'Topo y tren': 'Topoa eta trena', 'Topo': 'Topoa', 'Cercanías': 'Aldiriak', 'Urbanos': 'Hiri-autobusak', 'Bici': 'Bizikleta',
   'dBizi y bidegorris': 'dBizi eta bidegorriak', 'buses': 'bus',
   // Bienvenida
   '¿Qué sueles coger?': 'Zer hartzen duzu normalean?', 'Ver el mapa': 'Mapa ikusi', 'Ver todo': 'Dena ikusi',
@@ -181,7 +181,7 @@ const EN = {
   'Deja al menos un transporte en el mapa.': 'Keep at least one type of transport on the map.',
   // Transportes
   'Autobús de Donostia': 'San Sebastián city bus', 'Autobús por Gipuzkoa': 'Buses across Gipuzkoa',
-  'Topo y tren': 'Topo and train', 'Cercanías': 'Commuter rail', 'Urbanos': 'Town buses', 'Bici': 'Bike',
+  'Topo y tren': 'Topo and train', 'Topo': 'Topo', 'Cercanías': 'Commuter rail', 'Urbanos': 'Town buses', 'Bici': 'Bike',
   'dBizi y bidegorris': 'dBizi and bike lanes', 'buses': 'buses',
   // Bienvenida
   '¿Qué sueles coger?': 'What do you usually take?', 'Ver el mapa': 'Show the map', 'Ver todo': 'Show everything',

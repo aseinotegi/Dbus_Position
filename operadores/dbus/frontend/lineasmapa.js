@@ -3,7 +3,7 @@
    En modo «completo» (⤢): todo su recorrido en los dos sentidos, todos sus vehículos y todas sus paradas. Aquí vive qué
    líneas se ven (lineaFoco, lineasMostradas, vehiculoEnMapa) y se dibujan tus paradas, los tramos y los recorridos. */
 import { esc, leerLS } from './util.js';
-import { claveFav, colorLinea, textoMinutos, conUbicacion, paradaDe, tonoSentido, destinoCorto, placaTono, anteriorDelCoche } from './salidas.js';
+import { claveFav, colorLinea, textoMinutos, conUbicacion, paradaDe, tonoSentido, destinoCorto, placaTono, anteriorDelCoche, apodoLinea } from './salidas.js';
 import { crearSeguimiento } from './seguimiento.js';
 
 const TRAMO_MAX_MIN = 20;          // más lejos, basta con el tiempo: el recorrido cruzaría media ciudad
@@ -16,6 +16,19 @@ const enMapaVigente = (crudo, ahora) => !!crudo && typeof crudo === 'object' && 
 export const enMapaValido = (crudo, ahora) => (enMapaVigente(crudo, ahora) ? [...crudo.claves] : []);
 const DETALLE_VIGENCIA_MS = 3600 * 1000;
 const JUNTAS_M = 80;                // tus dos paradas a menos de esto: una sola marca con las dos filas
+
+// #199: el destino de una burbuja o de un halo es el del viaje que llega (la T1 en Lasarte: «7 min → Irun», no «→ Hendaia»,
+// que es el destino principal del sentido y sale a los 22 min). Sin próxima salida, el del sentido
+export const destinoDelSentido = (s) => s?.proximas?.[0]?.destino || s?.destino || '';
+// #199 (decisión 1): con una parada o estación abierta, la hoja es la única que da minutos. De cada línea en modo «cerca»
+// solo quedan los sentidos cuya parada es la abierta (su halo, su recorrido y su vehículo); sin parada abierta, todos.
+// Cada uno con su índice `k` en `f.sentidos` (el tono del sentido depende de él)
+export function sentidosEnMapa(f, paradaAbierta) {
+  const todos = (f?.sentidos || []).map((s, k) => ({ s, k }));
+  if (!paradaAbierta) return todos;
+  const ids = paradaAbierta.ids || [];
+  return todos.filter(({ s }) => ids.includes(s.parada?.id));
+}
 
 // Tus líneas: favoritas y la abierta desde Líneas, sin repetir. Sin tope al leer: con más de 12 guardadas se ven todas
 export function unirLineas(favoritas, vistas) {
@@ -39,6 +52,7 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   estado.enMapa = new Set(enMapaValido(crudoEnMapa, Date.now()));
   if (!enMapaVigente(crudoEnMapa, Date.now())) estado.vistas = [];
   estado.viajesCerca = new Set();
+  estado.paradaAbierta ??= null;                                    // { ids }: la parada o estación cuya ficha está abierta (paradas.js)
   estado.misAbierto = localStorage.getItem('plataforma.misAbierto') === 'si';
   estado.tramos = {};                                               // viaje|parada -> {r, lat, lon, t, pidiendo}
   estado.detallesFav = {};                                          // clave -> {d, cargado}
@@ -107,21 +121,22 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
 
   const favEnMapa = () => estado.fav.filter((f) => lineasMostradas().some((l) => claveFav(l) === claveFav(f)));
 
-  // Tus paradas (una por sentido), por encima del resto con lo que falta
+  // Tus paradas (una por sentido), por encima del resto con lo que falta. Con una parada abierta, ninguna: la hoja da los minutos
   function pintarMias() {
     capaMias.clearLayers();
-    for (const f of favEnMapa()) {
+    for (const f of (estado.paradaAbierta ? [] : favEnMapa())) {
       if (!conUb(f)) continue;
       const fila = (s, k) => { const x = s.proximas[0];
-        return `<span class="pm-fila" data-k="${k}">${placaTono(f, k)}<b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : t('sin más hoy')}</b><small>→ ${esc(destinoCorto(s.destino))}</small></span>`; };
+        return `<span class="pm-fila" data-k="${k}" data-linea="${esc(f.linea)}">${placaTono(f, k)}<b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : t('sin más hoy')}</b><small>→ ${esc(destinoCorto(destinoDelSentido(s)))}</small></span>`; };
       const [s0, s1] = f.sentidos;
       const juntas = s1 && L.latLng(s0.parada.lat, s0.parada.lon).distanceTo([s1.parada.lat, s1.parada.lon]) < JUNTAS_M;
       // Paradas casi juntas (las dos aceras): una marca con las dos filas, que si no una tapa a la otra
       const grupos = juntas ? [[[s0, 0], [s1, 1]]] : f.sentidos.map((s, k) => [[s, k]]);
+      const apodo = apodoLinea(f);
       for (const g of grupos) {
         const lat = g.reduce((a, [s]) => a + s.parada.lat, 0) / g.length, lon = g.reduce((a, [s]) => a + s.parada.lon, 0) / g.length;
         L.marker([lat, lon], { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false,
-          title: g.map(([s]) => `${f.linea} → ${s.destino}${s.proximas[0] ? `: ${textoMinutos(s.proximas[0])}` : ''} (${s.parada.nombre})`).join(' · '),
+          title: g.map(([s]) => `${f.linea}${apodo ? ` (${apodo})` : ''} → ${destinoDelSentido(s)}${s.proximas[0] ? `: ${textoMinutos(s.proximas[0])}` : ''} (${s.parada.nombre})`).join(' · '),
           icon: L.divIcon({ className: 'parada-mia-icono', iconSize: null, iconAnchor: [14, 34 + (g.length - 1) * 30],
             html: `<span class="parada-mia${g.length > 1 ? ' doble' : ''}">${g.map(([s, k]) => fila(s, k)).join('')}</span>` }) })
           .on('click', (e) => {
@@ -171,12 +186,12 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
     let hay = false;
     for (const f of favEnMapa()) {
       if (!conUb(f)) continue;
-      f.sentidos.forEach((s, k) => {
+      sentidosEnMapa(f, estado.paradaAbierta).forEach(({ s, k }) => {      // con una parada abierta, solo lo que llega a ella
         const c = tonoSentido(colorLinea(f), k);
         encuadre.extend([s.parada.lat, s.parada.lon]);
         const x = s.proximas[0];
         if (!x || x.minutos > TRAMO_MAX_MIN) return;         // queda lejos: basta con el tiempo
-        if (pintarSeguimiento({ viaje: x.viaje, parada: s.parada.id, grupo: f.grupo, linea: f.linea, destino: s.destino, color: c }, encuadre)) hay = true;
+        if (pintarSeguimiento({ viaje: x.viaje, parada: s.parada.id, grupo: f.grupo, linea: f.linea, destino: x.destino || s.destino, color: c }, encuadre)) hay = true;
       });
     }
     if (hay && !estado.tramoEncuadrado && !estado.mapaTocado && document.body.dataset.vista !== 'lineas') {
