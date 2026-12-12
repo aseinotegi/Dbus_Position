@@ -68,8 +68,9 @@ export const htmlIconoPila = (lista) => {
   const caras = lista.slice(0, 3).map((p, i) => caraPila(p, i + 1)).reverse().join('');
   return `<span class="pila-caja de${Math.min(lista.length, 3)}" role="img" aria-label="${esc(etiquetaPila(lista))}">${caras}</span>`;
 };
-export const crearGrupoParadas = (L, paradaDe) => L.markerClusterGroup({
-  chunkedLoading: true, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
+// `alCargar(hechas, total)`: markercluster mete las marcas por trozos (chunkedLoading) y avisa al acabar cada uno
+export const crearGrupoParadas = (L, paradaDe, alCargar = null) => L.markerClusterGroup({
+  chunkedLoading: true, chunkProgress: alCargar, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
   maxClusterRadius: RADIO_PILA_PX, clusterPane: 'markerPane',   // como las paradas sueltas: por encima de las vías (tramos, 590); los buses (+5000) siguen encima
   iconCreateFunction: (c) => L.divIcon({ className: 'icono-parada pila', iconSize: [44, 44], iconAnchor: [22, 22],
     html: htmlIconoPila(ordenarPila(c.getAllChildMarkers().map(paradaDe).filter(Boolean))) }),
@@ -108,7 +109,14 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   }));
   const paradaDeMarca = new Map();                 // marca -> parada (lo que la pila necesita saber de cada una)
   const enGrupo = new Set();                       // marcas que están ahora en el grupo
-  estado.grupoParadas = crearGrupoParadas(L, (m) => paradaDeMarca.get(m));
+  // Mientras el grupo mete marcas por trozos no se saca del mapa: markercluster seguiría con el trozo siguiente sin mapa, lanzaría
+  // un TypeError y las marcas que faltaban se perderían hasta recargar. Se saca (si sigue tocando) cuando acaba.
+  let cargando = false;
+  estado.grupoParadas = crearGrupoParadas(L, (m) => paradaDeMarca.get(m), (hechas, total) => {
+    const antes = cargando;
+    cargando = hechas < total;
+    if (antes && !cargando) actualizarParadasPorZoom();
+  });
   estado.capasEstacion = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, L.layerGroup()]));
 
   // Qué se ve: el grupo (autobuses y, desde el zoom 15, estaciones) solo de cerca y sin línea elegida; las estaciones, de
@@ -128,7 +136,8 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (deCerca) deEstacion((capa, m) => capa.removeLayer(m));
     if (sube.length) estado.grupoParadas.addLayers(sube);
     if (!deCerca) deEstacion((capa, m) => { if (!enGrupo.has(m)) capa.addLayer(m); });
-    (!foco && deCerca) ? estado.grupoParadas.addTo(mapa) : estado.grupoParadas.remove();
+    if (!foco && deCerca) estado.grupoParadas.addTo(mapa);
+    else if (!cargando) estado.grupoParadas.remove();
     for (const g of Object.keys(GRUPOS)) (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
     const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
     $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');

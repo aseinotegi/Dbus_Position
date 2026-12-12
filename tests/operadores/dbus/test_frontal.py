@@ -492,7 +492,7 @@ class TestPagina(unittest.TestCase):
         ver = js.split('function verLineaEnMapa(')[1].split('function quitarVista(')[0]
         self.assertIn('estado.vistas = [{', ver, 'sustituye a la anterior, no se suma')
         self.assertIn("estado.vistas = leerLS('plataforma.vistas', [], localStorage).slice(-1);", js)
-        self.assertIn('(!foco && deCerca) ? estado.grupoParadas.addTo(mapa) : estado.grupoParadas.remove()', js)   # con una línea elegida, sin paradas generales
+        self.assertIn('if (!foco && deCerca) estado.grupoParadas.addTo(mapa);', js)   # con una línea elegida, sin paradas generales
         self.assertIn("const ver = verGrupo('bici') && !lineaFoco();", js)
         self.assertIn("if (foco) { quitarVista(foco); return; }", js, 'con una línea elegida, la ✕ la quita como siempre')
 

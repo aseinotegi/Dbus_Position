@@ -21,9 +21,11 @@ export function crearRejillas(L) {
   L.MarkerClusterGroup?.addInitHook(function () { grupos.add(this); });
   return function rehacerRejillas() {
     for (const g of grupos) {
-      const capas = g.getLayers();
-      g.clearLayers();
-      if (capas.length) g.addLayers(capas);
+      // De una vez (sin chunkedLoading): por trozos, el siguiente encuadre sacaba el grupo del mapa a mitad y las marcas que
+      // faltaban se perdían hasta recargar
+      const capas = g.getLayers(), troceado = g.options.chunkedLoading;
+      g.options.chunkedLoading = false;
+      try { g.clearLayers(); if (capas.length) g.addLayers(capas); } finally { g.options.chunkedLoading = troceado; }
     }
   };
 }

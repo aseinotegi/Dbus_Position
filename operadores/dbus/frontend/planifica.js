@@ -61,10 +61,12 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#hoja-buses').classList.remove('viajando');
     $p('#adv-viaje').hidden = true;
     $p('#hoja-buses').classList.remove('mitad', 'baja');
-    // Al escribir otro destino (conservarTexto) se espera al siguiente viaje; al cerrarlo de verdad, de vuelta a la vista de antes.
-    // Antes de devolver los límites: si no, devolverlos movería el mapa con una animación que se cruza con esta vista
-    if (!conservarTexto && v.vistaAntes) { mapa.setView(v.vistaAntes.centro, v.vistaAntes.zoom, { animate: false }); v.vistaAntes = null; }
-    soltarMapa();
+    // De vuelta a la vista de antes (también al escribir otro destino: el siguiente viaje se encuadra desde ahí)
+    soltarMapa(v.vistaAntes);
+    v.vistaAntes = null;
+    // Cerca vuelve arriba: el buscador y la parada 1. Si el viaje se cierra al cambiar de pestaña, la hoja está oculta y no se
+    // puede desplazar: se hace al volver a Cerca
+    if (!conservarTexto) { $p('#hoja-cuerpo').scrollTop = 0; v.desplazar = false; v.arriba = !enCerca(); }
     $p('#adv-borrar').hidden = true;
     $p('#adv-lista').innerHTML = '';
     $p('#adv-honesta').textContent = '';
@@ -79,7 +81,10 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   $p('#adv-borrar').addEventListener('click', () => { salir(); $p('#adv-hasta').focus(); });
   // Fuera de Cerca el viaje se cierra (hoja.js llama a limpiarPlan al cambiar de pestaña; Líneas y Favoritos no la cambian)
   window.limpiarPlan = () => { if (estado.viaje) salir(); };
-  new MutationObserver(() => { if (!enCerca() && estado.viaje) salir(); }).observe(document.body, { attributes: true, attributeFilter: ['data-vista'] });
+  new MutationObserver(() => {
+    if (!enCerca() && estado.viaje) salir();
+    if (enCerca() && v.arriba) { v.arriba = false; requestAnimationFrame(() => { $p('#hoja-cuerpo').scrollTop = 0; }); }
+  }).observe(document.body, { attributes: true, attributeFilter: ['data-vista'] });
 
   // ---------------------------------------------------------------- «Desde» (sin ubicación) y «Cuándo»
   function pintarDesde() {
@@ -205,7 +210,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);
     nota(its.length ? `${aviso}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
       : `${aviso}${t('No hay viajes ese día a partir de esa hora.')}`);
-    if (its.length) mediaAltura();
+    mediaAltura();                                        // también sin viajes: la salida y el destino se ven igual
     // La hoja se desplaza hasta la primera opción (sin opciones, hasta la nota que lo dice); otra vez cuando baja a media altura
     v.desplazar = its.length > 0;
     if (v.desplazar) aLaPrimera(); else $p('#adv-nota').scrollIntoView?.({ block: 'nearest' });
@@ -223,7 +228,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     });
     v.abierta = abrir ? i : -1;
     if (!abrir) { extremos(); return; }
-    mediaAltura();
+    mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así
     $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
     dibujar(v.datos.itinerarios[i]);
   }
@@ -260,21 +265,30 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     encuadrarTrasHoja();
   }
   // En el móvil, con opciones a la vista, la hoja baja a media altura para que se vea el viaje (hoja.js la quita al mover la hoja)
-  const mediaAltura = () => { if (innerWidth < 900) { $p('#hoja-buses').classList.remove('baja'); $p('#hoja-buses').classList.add('mitad'); } };
+  const mediaAltura = ({ conservarBaja = false } = {}) => {
+    if (innerWidth >= 900) return;
+    if (!conservarBaja) $p('#hoja-buses').classList.remove('baja');      // otro viaje: se vuelve a ver si hace falta
+    $p('#hoja-buses').classList.add('mitad');
+  };
   document.querySelectorAll('#adv-hasta, #adv-desde').forEach((c) => c.addEventListener('focus', () => $p('#hoja-buses').classList.remove('mitad', 'baja')));
   // Lo que el viaje cambia del mapa (más alejamiento y margen fuera de Gipuzkoa) se deshace al cerrarlo
   let limitesFondo = null;
-  function soltarMapa() {
-    if (estado.minZoomViaje == null && !limitesFondo) return;
-    estado.minZoomViaje = null;
-    // Por debajo del mínimo de siempre, setMinZoom acercaría con animación y, al acabar, desharía la vista que se ponga después
-    if (estado.minZoomFondo != null && mapa.getZoom() < estado.minZoomFondo) mapa.setZoom(estado.minZoomFondo, { animate: false });
-    window.limitarAlFondo?.();
+  // En este orden: el zoom mínimo de siempre (y las rejillas de markercluster rehechas), la vista de antes y, al final, los
+  // límites (devolverlos antes movería el mapa con una animación que se cruzaría con la vista)
+  function soltarMapa(vista) {
+    if (estado.minZoomViaje != null) {
+      estado.minZoomViaje = null;
+      // Por debajo del mínimo de siempre, setMinZoom acercaría con animación y, al acabar, desharía la vista que se ponga después
+      if (estado.minZoomFondo != null && mapa.getZoom() < estado.minZoomFondo) mapa.setZoom(estado.minZoomFondo, { animate: false });
+      window.limitarAlFondo?.();
+    }
+    if (vista) mapa.setView(vista.centro, vista.zoom, { animate: false });
     if (limitesFondo) { mapa.setMaxBounds(limitesFondo); limitesFondo = null; }
   }
   // El viaje se encuadra en la parte del mapa que se ve: sin la cabecera, la barra ni la hoja (lo mismo que ⌖, centrar.js).
   // Si la hoja tapa casi todo, en el mapa sin la cabecera, que es lo que se verá al recogerla
   // El zoom con el que `limites` cabe en el mapa menos `margen` (getBoundsZoom de Leaflet no baja del zoom mínimo, que es justo lo que se quiere saber)
+  const BOTONES_SOBRE_MAPA = '.controles .control, .leaflet-control-attribution';
   function zoomQueCabe(limites, margen) {
     const z = mapa.getZoom(), a = mapa.project(limites.getNorthWest(), z), b = mapa.project(limites.getSouthEast(), z);
     const libre = mapa.getSize().subtract(margen);
@@ -290,9 +304,17 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     const arriba = m.arriba + 30;
     let abajo = m.abajo + 30;
     if (caja.height - arriba - abajo < 160) abajo = Math.min(caja.height * 0.3, 160);
+    // Los botones que flotan sobre el mapa (⌖, la «i» de los créditos, + y −) también tapan: la salida no puede quedar debajo
+    let izq = m.izq + 30, der = m.der + 30;
+    for (const b of document.querySelectorAll(BOTONES_SOBRE_MAPA)) {
+      const r = b.getBoundingClientRect();
+      if (!r.width || r.bottom < caja.top + arriba || r.top > caja.bottom - abajo) continue;    // oculto, o fuera de la franja del viaje
+      if (r.left > caja.left + caja.width / 2) der = Math.max(der, caja.right - r.left + 12);
+      else izq = Math.max(izq, r.right - caja.left + 12);
+    }
     // La salida y el destino, siempre a la vista: si no caben con el alejamiento normal, primero un zoom menos; si tampoco, en
     // el móvil la hoja baja más (y se vuelve a encuadrar al cambiar de tamaño); y si aun así no, lo que haga falta (hasta 8)
-    const necesita = zoomQueCabe(v.limites, L.point(m.izq + m.der + 60, arriba + abajo));
+    const necesita = zoomQueCabe(v.limites, L.point(izq + der, arriba + abajo));
     const fondo = estado.minZoomFondo ?? mapa.getMinZoom(), hoja = $p('#hoja-buses');
     if (necesita < fondo - 1 && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
       hoja.classList.add('baja');
@@ -303,7 +325,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     // Gipuzkoa limita el mapa: con la hoja encima, un viaje junto al borde no se podría subir a la parte visible. Mientras
     // dure el viaje no hay límite (soltarMapa lo devuelve al cerrarlo)
     if (!limitesFondo && mapa.options.maxBounds) { limitesFondo = mapa.options.maxBounds; mapa.setMaxBounds(null); }
-    mapa.fitBounds(v.limites, { paddingTopLeft: [m.izq + 30, arriba], paddingBottomRight: [m.der + 30, abajo], maxZoom: 17, animate: false });
+    mapa.fitBounds(v.limites, { paddingTopLeft: [izq, arriba], paddingBottomRight: [der, abajo], maxZoom: 17, animate: false });
   }
   // La hoja cambia de altura con una transición (0,2 s) que, con el navegador cargado, puede empezar tarde: se encuadra ya y
   // otra vez cada vez que la hoja cambia de tamaño de verdad (ResizeObserver, una vez por fotograma) durante los 2 s siguientes.

@@ -2990,13 +2990,15 @@ def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
     return fallos
 
 
-def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, hasta=(43.1352, -2.0782), nombre='Tolosa'):
+def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, hasta=(43.1352, -2.0782), nombre='Tolosa', lento=False):
     """#203: un viaje largo (Donostia → Tolosa, ~20 km de norte a sur) en el móvil. Sin tocar nada, la salida y el destino quedan
     entre la cabecera y la hoja (con un zoom menos o la hoja más baja), también con una opción abierta; al cerrar el viaje vuelven
-    el zoom mínimo y los límites del mapa de siempre. Con `hasta` más lejos (Oñati, ~45 km) la hoja tiene que bajar más."""
+    el zoom mínimo y los límites del mapa de siempre. Con `hasta` más lejos (Oñati, ~45 km) la hoja tiene que bajar más.
+    `lento`: con 6000 paradas más en su grupo y la CPU 8 veces más lenta (un móvil corriente con datos reales), ninguna se pierde
+    al abrir y cerrar el viaje (rehacer la rejilla por trozos las perdía)."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    fallos, donde = [], f'viaje largo a {nombre} ({lengua}, {ancho}×{alto}{", letra grande" if grande else ""})'
+    fallos, donde = [], f'viaje largo a {nombre} ({lengua}, {ancho}×{alto}{", letra grande" if grande else ""}{", CPU lenta" if lento else ""})'
     tolosa = hasta
     destino = {**ADV_DESTINOS[0], 'nombre': f'{nombre} Geltokia', 'lat': tolosa[0], 'lon': tolosa[1]}
 
@@ -3027,7 +3029,8 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
                           geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
     pag = ctx.new_page()
     hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
-    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    if not lento:      # con el reloj fijo, Date.now no avanza y markercluster nunca trocea (justo lo que se quiere probar)
+        pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
     pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
     pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
@@ -3042,14 +3045,19 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
       const cab = r('.cabecera'), hoja = r('#hoja-buses');
       const arriba = cab && cab.height ? cab.bottom : 0, abajo = hoja && hoja.height ? hoja.top : innerHeight;
       const ps = [...document.querySelectorAll('.leaflet-planPuntos-pane path')].map((p) => p.getBoundingClientRect()).filter((b) => b.width);
+      // Que nada de la interfaz lo tape (⌖, la «i», + y −): las marcas del viaje no reciben toques (interactive: false), así que en
+      // su centro elementFromPoint da lo que hay debajo; si es un botón o un control, el punto no se ve
+      const tapa = (b) => { const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return e && (!e.closest('#mapa') || e.closest('.leaflet-control-container')) ? (e.closest('[id], .leaflet-control')?.id || e.closest('.leaflet-control')?.className || e.tagName) : null; };
       return { arriba: Math.round(arriba), abajo: Math.round(abajo), n: ps.length,
-        fuera: ps.filter((b) => b.top < arriba - 1 || b.bottom > abajo + 1 || b.left < -1 || b.right > innerWidth + 1).map((b) => [b.top, b.bottom, b.left, b.right].map(Math.round)) };
+        fuera: ps.filter((b) => b.top < arriba - 1 || b.bottom > abajo + 1 || b.left < -1 || b.right > innerWidth + 1).map((b) => [b.top, b.bottom, b.left, b.right].map(Math.round)),
+        tapados: ps.map(tapa).filter(Boolean) };
     }"""
 
     def a_la_vista(paso, minimo):
         pag.wait_for_timeout(900)        # la hoja baja (0,2 s), puede bajar otra vez si el viaje no cabe, y se reencuadra
         m = ev(js_puntos)
-        if m['n'] < minimo or m['fuera']:
+        if m['n'] < minimo or m['fuera'] or m['tapados']:
             fallos.append(f'{donde}: la salida o el destino no quedan entre la cabecera y la hoja ({paso}): {m}')
 
     pag.goto(f'{base}/index.html', wait_until='load')
@@ -3065,6 +3073,17 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         # golpe al zoom del viaje rompía markercluster (sin rejilla bajo el zoom mínimo con que se creó) y salía «no responde»
         ev("window.mapa.setView([%f, %f], 16, { animate: false })" % ORIGEN)
         pag.wait_for_timeout(300)
+        if lento:       # 6000 paradas más (como los datos reales) y la CPU de un móvil corriente
+            ev("""(() => { const ms = []; for (let i = 0; i < 6000; i++) ms.push(L.marker([43.20 + (i % 80) * 0.002, -2.10 + Math.floor(i / 80) * 0.002]));
+              estado.grupoParadas.addLayers(ms); })()""")
+            pag.wait_for_function("estado.grupoParadas.getLayers().length > 6000", timeout=30000)
+            pag.wait_for_timeout(1500)
+        cuantas = "estado.grupoParadas.getLayers().length"
+        paradas_antes = ev(cuantas)
+        cdp = None
+        if lento:
+            cdp = ctx.new_cdp_session(pag)
+            cdp.send('Emulation.setCPUThrottlingRate', {'rate': 8})
         antes = ev(limites)
         vista_antes = ev("[window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4), window.mapa.getZoom()]")
         marcas = "[...document.querySelectorAll('.leaflet-marker-pane > *')].filter((e) => e.checkVisibility()).length"
@@ -3073,13 +3092,16 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
         pag.wait_for_selector('#adv-lista .adv-fila', timeout=8000)
+        pag.wait_for_function("document.querySelectorAll('.leaflet-planPuntos-pane path').length >= 2", timeout=8000)
         a_la_vista('salida y destino', 2)
         # Con el mapa por debajo del zoom 11, los grupos de markercluster del mapa (paradas, autobuses) siguen admitiendo altas y
         # bajas: llegan autobuses nuevos y se van otros mientras el viaje está abierto
         roto = ev("""(() => { const r = []; window.mapa.eachLayer((g) => { if (!(g instanceof L.MarkerClusterGroup)) return;
           try { const m = L.marker(window.mapa.getCenter()); g.addLayer(m); g.removeLayer(m); } catch (e) { r.push(String(e)); } });
-          if (estado.grupoParadas) try { const m = L.marker(window.mapa.getCenter()); estado.grupoParadas.addTo(window.mapa).addLayer(m);
-            estado.grupoParadas.removeLayer(m); estado.grupoParadas.remove(); } catch (e) { r.push('paradas: ' + e); }
+          // El de paradas está fuera del mapa por debajo de 15: se pone un momento (de una vez, sin trozos, para poder quitarlo enseguida)
+          const g = estado.grupoParadas, ch = g?.options.chunkedLoading;
+          if (g && !g._map) try { g.options.chunkedLoading = false; const m = L.marker(window.mapa.getCenter()); g.addTo(window.mapa).addLayer(m);
+            g.removeLayer(m); g.remove(); } catch (e) { r.push('paradas: ' + e); } finally { g.options.chunkedLoading = ch; }
           return [window.mapa.getZoom(), r]; })()""")
         if roto[1]:
             fallos.append(f'{donde}: a zoom {roto[0]} los grupos de marcas fallan al añadir o quitar: {roto[1]}')
@@ -3094,8 +3116,28 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         tocar(pag, '#adv-fila-0')
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         a_la_vista('opción abierta', 3)
+        # Cerrar cambiando de pestaña y volver: Cerca empieza arriba (la hoja se había desplazado a la primera opción)
+        tocar(pag, '.pestana-app[data-vista="mapa"]')
+        pag.wait_for_timeout(300)
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_timeout(500)
+        desplazada = ev("document.querySelector('#hoja-cuerpo').scrollTop")
+        if desplazada > 1:
+            fallos.append(f'{donde}: al volver a Cerca tras cerrar el viaje, la hoja no empieza arriba ({desplazada} px)')
+        vista_antes = ev("[window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4), window.mapa.getZoom()]")
+        marcas_antes = ev(marcas)
+        pag.fill('#adv-hasta', 'tol')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_selector('#adv-lista .adv-fila', timeout=8000)
         tocar(pag, '#adv-borrar')
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
+        if cdp:
+            pag.wait_for_timeout(3000)
+            cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
+        pag.wait_for_timeout(1500)
+        if ev(cuantas) != paradas_antes:
+            fallos.append(f'{donde}: tras abrir y cerrar el viaje el grupo de paradas ha perdido marcas ({paradas_antes} → {ev(cuantas)})')
         if ev(limites) != antes:
             fallos.append(f'{donde}: al cerrar el viaje no vuelven el zoom mínimo y los límites del mapa ({antes} → {ev(limites)})')
         pag.wait_for_timeout(300)
@@ -3337,6 +3379,7 @@ def main(argv=None) -> int:
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             if a.lengua == 'es':
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
                 for ancho, alto in ((390, 844), (412, 915), (375, 667)):      # móviles comunes: iPhone 14, Android grande, iPhone SE
                     fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, ancho, alto, False, (43.0330, -2.4110), 'Oñati')
             if a.con_ubicacion:
