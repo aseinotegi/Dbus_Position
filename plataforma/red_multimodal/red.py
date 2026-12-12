@@ -28,7 +28,7 @@ RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 3                                      # 3: trazados para dibujar los tramos por la calle
+VERSION = 4                                      # 4: ids de lugar estables entre días (#210); 3: trazados
 
 
 def distancia_m(lat1, lon1, lat2, lon2):

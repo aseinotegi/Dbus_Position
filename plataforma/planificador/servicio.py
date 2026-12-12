@@ -530,6 +530,19 @@ class Servicio:
             log(f'Madrugada del día siguiente para planificar: {type(exc).__name__}: {exc}')
         return red, plan, info
 
+    def lugar(self, lid):
+        """El lugar ``lid`` del buscador (red de hoy, la de ``lugares``) o de otra red en memoria; None si no está.
+        No construye ni carga redes: un id que da el buscador está en la red de hoy, que ya está en memoria."""
+        hoy = date.today()
+        with self.lock:
+            redes = [self.redes[hoy]] if hoy in self.redes else []
+            redes += [r for d, r in sorted(self.redes.items(), reverse=True) if d != hoy]
+        for red in redes:
+            l = red.get('lugares', {}).get(lid)
+            if l:
+                return dict(l, id=lid)
+        return None
+
     def lugares(self, texto, n=8, red=None):
         """Paradas y estaciones (con sus líneas) y, del callejero, calles, barrios, municipios y lugares de interés."""
         red = red or self.red(date.today())
