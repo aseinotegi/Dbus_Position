@@ -163,10 +163,16 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     if (f.sin_servicio) return `<div class="vl-cerca"><p class="vl-nota">${t('Hoy no tiene servicio.')}</p></div>`;
     if (!estado.yo) return `<div class="vl-cerca"><p class="vl-nota">${t('Activa la ubicación para ver tus paradas más cercanas y lo que falta.')}</p></div>`;
     // #199: el título es el destino del primer viaje (el de sus minutos); una salida que va a otro sitio lo dice a su lado
-    // (la T1 en Lasarte: «→ Irun  14 min · 29 min → Hendaia»)
-    return `<div class="vl-cerca"><h2 class="vl-titulo">${t('Cerca de ti')}</h2><ul>${f.sentidos.map((s) => { const hacia = destinoDelSentido(s); return `<li>
+    // (la T1 en Lasarte: «→ Irun  14 min / 29 min → Hendaia»). Se compara el nombre corto, que es el que se pinta: «Amara - Ospitaleak
+    // - Miramon» no es «otro sitio» que «Amara - Ospitaleak». Con otro destino, cada salida va en su línea y el destino puede partirse:
+    // así no le quita el sitio al título (a 360 px, «Rotonda En Jaizubia (irun)» dejaba el título en 0 px)
+    return `<div class="vl-cerca"><h2 class="vl-titulo">${t('Cerca de ti')}</h2><ul>${f.sentidos.map((s) => {
+      const hacia = destinoDelSentido(s);
+      const otro = (x) => (x.destino && destinoCorto(x.destino) !== destinoCorto(hacia) ? destinoCorto(x.destino) : '');
+      const apiladas = s.proximas.some((x, k) => k && otro(x));
+      return `<li>
         <span class="vl-texto"><b>→ ${esc(hacia)}</b><small>${esc(s.parada.nombre)} · ${textoDistancia(s.parada.distancia_m)}</small></span>
-        <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}${k ? (x.destino && x.destino !== hacia ? ` <small class="vl-otro">→ ${esc(destinoCorto(x.destino))}</small>` : '') : etiquetaSalida(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
+        <span class="vl-proximas${apiladas ? ' apiladas' : ''}">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k && !apiladas ? '· ' : ''}${textoMinutos(x)}${k ? (otro(x) ? ` <small class="vl-otro">→ ${esc(otro(x))}</small>` : '') : etiquetaSalida(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
       </li>`; }).join('')}</ul></div>`;
   }
 

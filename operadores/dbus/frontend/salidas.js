@@ -30,7 +30,8 @@ export function etiquetaSalida(x) {
   return `<small class="etq etq-directo" title="${t('Hora prevista con datos en directo')}">${t('en directo')}</small>`;
 }
 
-export const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+// Espacio duro entre número y unidad: «153 m» no se parte en dos líneas
+export const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m}\u00a0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00a0km`);
 // Respuesta calculada con tu ubicación (trae distancias); sin ella, las paradas serían las de cabecera
 export const conUbicacion = (f, yo) => !!yo && !f.sin_servicio && (f.sentidos || []).some((z) => z.parada.distancia_m != null);
 export const paradaDe = (f, s) => ({ id: s.parada.id, nombre: s.parada.nombre, lat: s.parada.lat, lon: s.parada.lon, grupo: f.grupo, tipo: f.modo === 'bus' ? 'bus' : 'tren' });

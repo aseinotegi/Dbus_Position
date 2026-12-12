@@ -2428,6 +2428,94 @@ def comprobar_lasarte(nav, base, cache, lengua, ancho=390, capturas=None, varian
     return fallos
 
 
+
+# «Cerca de ti» en la ficha de una línea con nombres largos de la red (el revisor, 12/12/2026): a 360 px, con «Rotonda En Jaizubia (irun)»
+# (Irunbus L2), «Donostia/San Sebastián» o «Illunbe Centenario» de destino y una parada larga, el «→ destino» de una salida dejaba el título
+# en 0–41 px y los tiempos se salían de la tarjeta. Ahora el título conserva al menos el 40 % de la fila y nada se solapa ni se sale
+LARGOS_PARADA = {'id': 'euskotren:LAS1', 'nombre': 'Mikeletegi-Miramon Ikerketa Parkea', 'lat': LAS[0], 'lon': LAS[1], 'distancia_m': 153}
+LARGOS_FAVORITAS = [{**T1, 'sentidos': [
+    {'destino': 'Donostia/San Sebastián', 'destinos': ['Donostia/San Sebastián', 'Rotonda En Jaizubia (irun)'], 'parada': LARGOS_PARADA,
+     'proximas': [pas(8, 'v1', 'Donostia/San Sebastián'), pas(22, 'v2', 'Rotonda En Jaizubia (irun)')]},
+    {'destino': 'Illunbe Centenario', 'destinos': ['Illunbe Centenario', 'Donostia/San Sebastián'], 'parada': {**LARGOS_PARADA, 'id': 'euskotren:LAS2', 'distancia_m': 1530},
+     'proximas': [pas(3, 'v3', 'Illunbe Centenario', retraso_s=300), pas(15, 'v4', 'Donostia/San Sebastián'), pas(41, 'v5', 'Illunbe Centenario')]},
+    {'destino': 'Lasarte-Oria', 'destinos': ['Lasarte-Oria'], 'parada': {**LARGOS_PARADA, 'id': 'euskotren:ANO1', 'nombre': 'Añorga', 'distancia_m': 640},
+     'proximas': [pas(5, 'v6', 'Lasarte-Oria'), pas(35, 'v7', 'Lasarte-Oria')]}]}]
+LARGOS_FICHA = {**T1, 'operador_nombre': 'Euskotren', 'sentidos': [{'destino': 'Hendaia', 'trazado': [list(LAS), list(ANO)],
+                'paradas': [{'id': 'euskotren:LAS1', 'nombre': 'Lasarte-Oria', 'lat': LAS[0], 'lon': LAS[1], 'proximas': []},
+                            {'id': 'euskotren:ANO1', 'nombre': 'Añorga', 'lat': ANO[0], 'lon': ANO[1], 'proximas': []}]}]}
+JS_CERCA_LARGOS = """() => [...document.querySelectorAll('.vl-cerca li')].map((li) => {
+  const L = li.getBoundingClientRect(), t = li.querySelector('.vl-texto').getBoundingClientRect(), p = li.querySelector('.vl-proximas').getBoundingClientRect();
+  const fuera = [...li.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < L.left - 1 || r.right > L.right + 1); })
+    .map((e) => e.textContent.trim().slice(0, 30));
+  const solapa = t.right > p.left + 1 && t.left < p.right - 1 && t.bottom > p.top + 1 && t.top < p.bottom - 1;
+  return { texto: li.textContent.replace(/\\s+/g, ' ').trim(), titulo: t.width, fila: L.width, solapa, fuera,
+           tarjeta: li.closest('ul').scrollWidth > li.closest('ul').clientWidth + 1 };
+})"""
+
+
+def comprobar_cerca_largos(nav, base, cache, lengua, ancho=360, capturas=None, prefijo='frontend-199-largos'):
+    """«Cerca de ti» de la ficha de una línea con nombres largos: sin solapes entre título y tiempos, el título con al menos el 40 % de la
+    fila (de largo, sin partirse letra a letra) y nada fuera de la tarjeta."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'cerca de ti con nombres largos ({lengua}, {ancho} px)'
+    salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': LASARTE_PARADAS}, '/api/plan/vehiculos': {'vehiculos': []}}
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        cuerpo = ({'favoritas': LARGOS_FAVORITAS} if ruta == '/api/plan/favoritas' else LARGOS_FICHA if ruta == '/api/plan/linea'
+                  else {'lineas': LASARTE_LISTAS.get(q.get('grupo', [''])[0], [])} if ruta == '/api/plan/lineas' else salidas.get(ruta))
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    movil = ancho < 900
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                          geolocation={'latitude': LAS[0] + 0.0008, 'longitude': LAS[1] - 0.001}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""if (!sessionStorage.getItem('humo.largos')) {{ sessionStorage.setItem('humo.largos', '1');
+      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        tocar(pag, '.pestana-app[data-vista="lineas"]') if movil else pag.click('.pestana-app[data-vista="lineas"]')
+        pag.wait_for_selector('.vl-linea[data-linea="T1"]', timeout=5000)
+        pag.click('.vl-linea[data-linea="T1"]')
+        pag.wait_for_selector('.vl-cerca li', timeout=5000)
+        pag.wait_for_timeout(200)
+        filas = pag.evaluate(JS_CERCA_LARGOS)
+        if len(filas) != 3:
+            fallos.append(f'{donde}: se esperaban 3 filas en «Cerca de ti» y hay {len(filas)}')
+        for f in filas:
+            if f['solapa']:
+                fallos.append(f'{donde}: el título y los tiempos se pisan en «{f["texto"]}»')
+            if f['titulo'] < 0.4 * f['fila']:
+                fallos.append(f'{donde}: el título se queda en {f["titulo"]:.0f} de {f["fila"]:.0f} px en «{f["texto"]}»')
+            if f['fuera'] or f['tarjeta']:
+                fallos.append(f'{donde}: se sale de la tarjeta {f["fuera"]} en «{f["texto"]}»')
+        if filas and ('Rotonda En Jaizubia (irun)' not in filas[0]['texto'] or filas[2]['texto'].count('→') != 1):
+            fallos.append(f'{donde}: cada salida con su destino, entero, y sin repetirlo si es el del título ({[f["texto"] for f in filas]})')
+        if capturas:
+            pag.locator('.vl-cerca').scroll_into_view_if_needed()
+            pag.screenshot(path=f'{capturas}/{prefijo}-{lengua}-{ancho}.png')
+    except PlaywrightTimeout:
+        fallos.append(f'{donde}: la ficha de la T1 no abre su «Cerca de ti»')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
@@ -2644,6 +2732,7 @@ def main(argv=None) -> int:
             fallos += comprobar_idioma_recarga(pag, a.lengua)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
+            fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)

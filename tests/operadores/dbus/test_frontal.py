@@ -1684,7 +1684,7 @@ class TestLineasJs(unittest.TestCase):
 
     def test_distancia_y_ubicacion(self):
         s = self.salida()
-        self.assertEqual(s['distancia'], ['', '80 m', '999 m', '1,5 km'])
+        self.assertEqual(s['distancia'], ['', '80\u00a0m', '999\u00a0m', '1,5\u00a0km'], 'espacio duro: «153 m» no se parte en dos líneas')
         self.assertEqual(s['ubicacion'], [False, True, False, False], 'sin tu ubicación, sin servicio o sin distancias: no son «tus paradas»')
         self.assertEqual(s['parada'], ['bus', 'tren'])
 
@@ -4474,9 +4474,24 @@ const tres = { ...lasarte, sentidos: [{ ...lasarte.sentidos[0], proximas: [...la
   const vl = { listas: {}, favoritas: [], filtro: '' };
   const lin = li.crearLineas({ estado: { avisos: [], yo: { lat: 43.268, lon: -2.02 } }, L, vl, lm: { esFavorita: () => true, verLineaEnMapa() {} }, favoritas: { alternarFavoritaLinea() {}, pintarViendo() {} },
     horarios: { htmlHorario: () => '', pintarHorario() {}, activarHorario() {} }, verGrupo: () => true, fuera: { htmlEstacionesBici: () => '', hayEstacionesBici: () => false } });
+  const filas = () => [...nodos['#vl-cuerpo'].innerHTML.matchAll(/<div class="vl-cerca">[\s\S]*?<\/ul><\/div>/g)].map((x) => [...x[0].matchAll(/<li>[\s\S]*?<\/li>/g)].map((y) => llano(y[0])));
   await lin.abrirLinea('euskotren', 'T1');
-  const html = nodos['#vl-cuerpo'].innerHTML;
-  salida.cercaDeTi = [...html.matchAll(/<div class="vl-cerca">[\s\S]*?<\/ul><\/div>/g)].map((x) => [...x[0].matchAll(/<li>[\s\S]*?<\/li>/g)].map((y) => llano(y[0])));
+  salida.cercaDeTi = filas();
+  // Cada salida con su propio texto: [minutos, destino propio] de las salidas de la fila
+  const salidasDe = () => [...nodos['#vl-cuerpo'].innerHTML.matchAll(/<span class="(?:real|prog)[^"]*">([\s\S]*?)<\/span>(?=<span class="(?:real|prog)|<\/span>)/g)]
+    .map((x) => llano(x[1].replace(/<small class="etq[\s\S]*?<\/small>/g, '')));
+  salida.cercaDeTiSalidas = salidasDe();
+  // La Dbus 28 hacia «Amara - Ospitaleak» (sus destinos en producción, 12/12/2026): la segunda va a «Amara - Ospitaleak - Miramon», que en
+  // corto es lo mismo (el revisor), y la tercera a «Errondo Illunbe», que sí es otro sitio
+  const p28 = { operador: 'dbus', grupo: 'dbus', linea: '28', nombre: 'Amara-Benta Berri', color: null, modo: 'bus', sentidos: [{ destino: 'Amara - Ospitaleak',
+    parada: { id: 'dbus:9', nombre: 'Easo 19', lat: 43.31, lon: -1.99, distancia_m: 153 },
+    proximas: [{ minutos: 4, tiempo_real: true, viaje: 'a', destino: 'Amara - Ospitaleak' }, { minutos: 15, tiempo_real: true, viaje: 'b', destino: 'Amara - Ospitaleak - Miramon' },
+      { minutos: 27, tiempo_real: false, viaje: 'c', destino: 'Errondo Illunbe' }] }] };
+  const f28 = { ...p28, sentidos: [{ destino: 'Amara - Ospitaleak', paradas: [{ nombre: 'Easo 19', proximas: [] }, { nombre: 'Amara', proximas: [] }] }] };
+  globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => (String(u).includes('/api/plan/linea') ? f28 : { favoritas: [p28] }) });
+  await lin.abrirLinea('dbus', '28');
+  salida.cercaDeTi28 = filas();
+  salida.cercaDeTi28Salidas = salidasDe();
 }
 console.log(JSON.stringify(salida));
 """
@@ -4560,9 +4575,15 @@ class TestMapaCoincideHoja199(unittest.TestCase):
         self.assertEqual(len(bloques[0]), 1, bloques)
         fila = bloques[0][0]
         self.assertTrue(fila.startswith('→ Irun '), f'el título es el destino del primer tren (7 min): {fila}')
-        self.assertRegex(fila, r'7 min.*· 22 min → Hendaia', 'el tren de 22 min dice que va a Hendaia')
-        self.assertRegex(fila, r'· 37 min$', 'el de 37 min va a Irun, como dice el título: sin repetirlo')
+        self.assertEqual(self.s['cercaDeTiSalidas'], ['7 min', '22 min → Hendaia', '37 min'],
+                         'cada salida con su texto: el tren de 22 min dice que va a Hendaia; el de 37 min va a Irun, como el título')
         self.assertEqual(fila.count('Hendaia'), 1, fila)
+
+    def test_cerca_de_ti_no_avisa_de_otro_destino_si_en_corto_es_el_mismo(self):
+        fila = self.s['cercaDeTi28'][0][0]
+        self.assertTrue(fila.startswith('→ Amara - Ospitaleak '), fila)
+        self.assertEqual(self.s['cercaDeTi28Salidas'], ['4 min', '15 min', '27 min → Errondo Illunbe'],
+                         f'«Amara - Ospitaleak - Miramon» se pinta «Amara»: no es otro destino; «Errondo Illunbe» sí ({fila})')
 
     def test_apodo_en_los_tres_idiomas_y_solo_para_la_t1(self):
         self.assertEqual(self.s['lineas']['es']['apodos'], ['Topo', '', '', 'Topo', ''])
