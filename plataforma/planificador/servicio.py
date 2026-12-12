@@ -130,7 +130,9 @@ class Servicio:
     @staticmethod
     def _version_antigua(ruta):
         """True si la red guardada en ``ruta`` es de una versión anterior a ``red.VERSION`` (se lee solo su cabecera).
-        Una red rota no cuenta como antigua: la aparta a cuarentena quien la carga (``_apartar_si_roto``), no se pisa.
+        Una red ilegible desde el principio (gzip roto) no cuenta como antigua: la aparta a cuarentena quien la carga
+        (``_apartar_si_roto``). Si solo está cortada la cola y la cabecera dice una versión anterior, se rehace encima
+        sin pasar por cuarentena: es un derivado del GTFS y se acepta.
         Una red de versión posterior (tras revertir el código) tampoco: la versión anterior del código la acepta."""
         v = red_mod.version_guardada(ruta)
         return v is not None and v < red_mod.VERSION

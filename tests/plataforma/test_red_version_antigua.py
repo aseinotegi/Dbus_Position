@@ -89,7 +89,8 @@ class TestRedDeVersionAnterior(unittest.TestCase):
         self.assertEqual(self.version(self.manana), red_mod.VERSION + 1)
 
     def test_una_red_rota_no_se_pisa_en_segundo_plano(self):
-        """La rota se aparta a cuarentena al cargarla (``_apartar_si_roto``); comprobar la versión no la sobrescribe."""
+        """Un gzip ilegible se aparta a cuarentena al cargarlo (``_apartar_si_roto``); comprobar la versión no lo
+        sobrescribe. (Una red con solo la cola cortada y cabecera de versión anterior sí se rehace encima.)"""
         self.s.ruta(self.manana).write_bytes(b'no es gzip')
         self.assertFalse(self.s.asegurar_red(self.manana))
         self.assertEqual(self.s.ruta(self.manana).read_bytes(), b'no es gzip')
