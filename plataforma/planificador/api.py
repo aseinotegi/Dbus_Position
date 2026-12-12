@@ -4,6 +4,8 @@
   GET /api/v1/lugares?q=gros                          buscador de lugares (euskera y castellano)
   GET /api/v1/planificar?desde=Gros&hasta=Tolosa      viajes con horas previstas (hoy) o programadas
       desde / hasta: id de lugar («L123»), «lat,lon» o texto · hora=HH:MM · fecha=AAAA-MM-DD · opciones=3
+      Horas de 24:00 en adelante: madrugada del día siguiente (búhos). Otro día: solo horario programado.
+      503 con Retry-After si la red de ese día aún se prepara (se prepara aparte, nunca en la petición).
   GET /api/v1/estado                                  redes cargadas y último refresco del tiempo real
   GET /api/v1/avisos                                  avisos de los operadores (Dbus por RSS, Renfe por GTFS-RT)
   GET /api/v1/bici                                    estaciones de dBizi con bicis y huecos libres (tiempo real)
@@ -32,7 +34,7 @@ from . import horarios as horarios_mod
 from . import lineas as lineas_mod
 from . import vias as vias_mod
 from .raptor import etiquetas
-from .servicio import FichaEnPreparacion, Servicio
+from .servicio import FichaEnPreparacion, RedEnPreparacion, Servicio
 
 MODOS = {'bus': 'Bus', 'tren': 'Tren', 'metro': 'Metro', 'tranvía': 'Tranvía', 'funicular': 'Funicular'}
 
@@ -112,7 +114,8 @@ def trazo_por_calle(red, pat, i_sube, i_baja):
     return [rectas[0], *medio, rectas[-1]]
 
 
-def itinerario_json(red, plan, it, origen, destino):
+def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
+    """Un itinerario para la API. Sin ``con_tiempo_real`` (otro día), ningún tramo lleva horas previstas."""
     tramos = []
     for t in it.tramos:
         desde = punto(red, t.desde, *origen) if t.desde == 'origen' else punto(red, t.desde)
@@ -124,6 +127,7 @@ def itinerario_json(red, plan, it, origen, destino):
         else:
             pat = plan.patrones[t.patron]['datos']
             v = pat['viajes'][t.viaje]
+            tr = v.get('tiempo_real') if con_tiempo_real else None
             ids = pat['paradas'][t.i_sube:t.i_baja + 1]
             base.update(intermedias=[{'nombre': red['paradas'][pid]['nombre'], 'hora': hhmm(v['llegadas'][i])}
                                      for i, pid in enumerate(pat['paradas']) if t.i_sube < i < t.i_baja],
@@ -132,8 +136,8 @@ def itinerario_json(red, plan, it, origen, destino):
                         operador=operador_texto(pat['operador']), destino_linea=pat['destino'],
                         paradas=t.i_baja - t.i_sube,
                         trazo=trazo_por_calle(red, pat, t.i_sube, t.i_baja),
-                        tiempo_real=v.get('tiempo_real'))
-            if v.get('tiempo_real'):
+                        tiempo_real=tr)
+            if tr:
                 sp, lp = v['salidas_prog'][t.i_sube], v['llegadas_prog'][t.i_baja]
                 base.update(salida_programada=hhmm(sp), llegada_programada=hhmm(lp),
                             retraso_salida_min=round((t.salida - sp) / 60), retraso_llegada_min=round((t.llegada - lp) / 60))
@@ -346,7 +350,12 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         if not ahora.date() <= dia <= ahora.date() + timedelta(days=7):
             raise HTTPException(422, 'La fecha debe estar entre hoy y los próximos 7 días')
         h, m = (int(x) for x in (hora or ahora.strftime('%H:%M')).split(':'))
-        red, plan, info_tr = servicio.con_previsiones(dia)
+        try:
+            red, plan, info_tr = servicio.para_planificar(dia, h * 3600 + m * 60)
+        except RedEnPreparacion:
+            raise HTTPException(503, 'La red de ese día aún se está preparando', headers={'Retry-After': '30'}) from None
+        if dia != ahora.date():
+            info_tr = None                       # otro día: nunca horas previstas de hoy
         lat_o, lon_o, txt_o, par_o = resolver(servicio, red, desde)
         lat_d, lon_d, txt_d, par_d = resolver(servicio, red, hasta)
         res = plan.opciones(lat_o, lon_o, lat_d, lon_d, h * 3600 + m * 60, opciones, par_o, par_d)
@@ -355,7 +364,8 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                 'hasta': {'nombre': txt_d, 'lat': lat_d, 'lon': lon_d},
                 'tiempo_real': info_tr and {'instante_utc': info_tr['instante_utc'],
                                             'viajes': {operador_texto(o): n for o, n in info_tr['viajes'].items()}},
-                'itinerarios': [dict(itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d)),
+                'itinerarios': [dict(itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d),
+                                                     con_tiempo_real=dia == ahora.date()),
                                      etiqueta=e) for it, e in zip(res, etiquetas(res))]}
 
     return app

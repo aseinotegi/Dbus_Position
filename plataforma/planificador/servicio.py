@@ -8,6 +8,13 @@
 - **Horas previstas**: cada ``REFRESCO_S`` lee el tiempo real de PostgreSQL, lo aplica a la red de hoy y prepara el
   planificador. Las consultas usan siempre la última versión preparada (no esperan a PostgreSQL).
 - Si PostgreSQL no responde, se planifica con horario programado y la respuesta lo dice.
+- **Memoria acotada**: en ``redes`` quedan hoy, mañana y como mucho ``REDES_EXTRA`` días más (≈19 s y decenas de MiB
+  cada red). ``planificar`` nunca construye una red dentro de la petición: si la del día no está lista responde
+  ``RedEnPreparacion`` (503) y la prepara en segundo plano; las construcciones van de una en una. Las cachés que
+  guardan redes (madrugada, índices) se vacían en cuanto su red sale de ``redes`` o deja de ser la prevista, y la de
+  planificar de madrugada también si lleva ``CACHE_MADRUGADA_S`` sin usarse.
+- **Fichero de red roto**: se aparta a ``cuarentena/`` (no se borra) y se reconstruye aparte; mientras, 503. Si la
+  preparación falla, no se reintenta hasta pasada una espera creciente (``ESPERA_FALLO_S`` a ``ESPERA_FALLO_MAX_S``).
 """
 
 from __future__ import annotations
@@ -29,6 +36,12 @@ from .raptor import Planificador
 REFRESCO_S = 30
 REVISAR_S = 15 * 60
 CONSERVAR_DIAS = 7
+REDES_EXTRA = 1               # redes en memoria además de las de hoy y mañana
+VENTANA_PLAN_S = 4 * 3600     # planificar desde las 20:00 mira también la madrugada del día siguiente
+MADRUGADA_PLAN_S = 4 * 3600   # viajes del día siguiente que salen antes de las 04:00 (búhos de Dbus: 00:05–04:00)
+CACHE_MADRUGADA_S = 10 * 60   # la red ampliada de planificar de madrugada y su Planificador, si nadie la usa, fuera
+ESPERA_FALLO_S = 30           # tras fallar la preparación de una red, no se reintenta hasta pasada esta espera...
+ESPERA_FALLO_MAX_S = 15 * 60  # ...que se dobla con cada fallo seguido hasta este tope
 
 
 def log(texto):
@@ -40,6 +53,10 @@ INCOHERENTES_SEGUIDOS = 3     # tantos refrescos seguidos con viajes incoherente
 
 class FichaEnPreparacion(Exception):
     """La ficha de otro día aún no se puede servir (horarios o red en preparación): 503 con ``Retry-After``."""
+
+
+class RedEnPreparacion(Exception):
+    """La red del día pedido aún no está lista para planificar: 503 con ``Retry-After``; se prepara aparte."""
 
 
 class Servicio:
@@ -70,6 +87,14 @@ class Servicio:
         self._fichas = {}                # (operador, línea, día, mtime de la red) -> ficha de otro día
         self._lock_fichas = threading.Lock()
         self._resumenes = {}             # fecha -> (mtime, {operador:linea: salidas})
+        self._lock_construir = threading.Lock()   # una construcción de red a la vez (memoria acotada)
+        self._lock_carga = threading.Lock()       # una carga de red desde disco a la vez
+        self._preparando = set()                  # días con su red preparándose en segundo plano
+        self._cache_plan_madrugada = None         # (red, red del día siguiente, red ampliada, su Planificador)
+        self._uso_plan_madrugada = 0.0            # instante (reloj monótono) del último uso de esa caché
+        self._lock_madrugada = threading.Lock()   # una red ampliada a la vez: sin picos de memoria por ráfagas
+        self._lock_plan = threading.Lock()        # un Planificador a la vez por red: sin dobles en ráfagas
+        self._fallos = {}                         # día -> (fallos seguidos, no reintentar antes de este instante)
 
     # ------------------------------------------------------------------ red del día
     def ruta(self, dia):
@@ -82,18 +107,20 @@ class Servicio:
     def asegurar_red(self, dia, forzar=False):
         """Construye la red de ``dia`` si falta, es de una versión anterior o hay un GTFS más nuevo que ella."""
         ruta = self.ruta(dia)
-        feeds, reciente = self.gtfs_mas_reciente()
-        if not feeds:
-            raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
-        vieja = not ruta.exists() or ruta.stat().st_mtime < reciente
-        if not (forzar or vieja):
-            return False
-        inicio = time.monotonic()
-        red = red_mod.construir(feeds, dia, avisar=lambda t: None)
-        red_mod.guardar(red, ruta)
+        with self._lock_construir:
+            feeds, reciente = self.gtfs_mas_reciente()
+            if not feeds:
+                raise RuntimeError(f'No hay GTFS en {self.carpeta_gtfs}')
+            vieja = not ruta.exists() or ruta.stat().st_mtime < reciente
+            if not (forzar or vieja):
+                return False
+            inicio = time.monotonic()
+            red = red_mod.construir(feeds, dia, avisar=lambda t: None)
+            red_mod.guardar(red, ruta)
         with self.lock:
             self.redes.pop(dia, None)
             self.planes.pop(dia, None)
+            self._purgar_caches()
         log(f"Red del {dia}: {len(red['paradas'])} paradas, "
             f"{sum(len(p['viajes']) for p in red['patrones'])} viajes ({time.monotonic() - inicio:.0f} s)")
         return True
@@ -105,17 +132,62 @@ class Servicio:
         ruta = self.ruta(dia)
         if not ruta.exists():
             self.asegurar_red(dia)
-        red = red_mod.cargar(ruta)
+        try:
+            red = red_mod.cargar(ruta)
+        except Exception:   # noqa: BLE001 - fichero roto (gzip, JSON): se aparta y se rehace
+            self._apartar_si_roto(dia)
+            self.asegurar_red(dia)
+            red = red_mod.cargar(ruta)
         if red.get('version', 1) < red_mod.VERSION:
             self.asegurar_red(dia, forzar=True)
             red = red_mod.cargar(ruta)
         with self.lock:
-            self.redes[dia] = red
-            # Mismo horizonte acotado que la API; también descarta cachés futuras antiguas.
-            for d in [d for d in self.redes if not date.today() - timedelta(days=1) <= d <= date.today() + timedelta(days=7)]:
-                self.redes.pop(d, None)
-                self.planes.pop(d, None)
+            return self._en_memoria(dia, red)
+
+    def _en_memoria(self, dia, red):
+        """Guarda la red de ``dia`` (con ``self.lock`` tomado) y deja en memoria solo hoy, mañana y los
+        ``REDES_EXTRA`` días más recientes; los días pasados salen. Devuelve la red guardada."""
+        hoy = date.today()
+        if dia in self.redes:
+            red = self.redes.pop(dia)                     # la ya cargada gana; pasa a ser la más reciente
+        self.redes[dia] = red
+        otros = [d for d in self.redes if d not in (hoy, hoy + timedelta(days=1))]
+        futuros = [d for d in otros if d >= hoy]
+        fuera = [d for d in otros if d < hoy] + futuros[:max(0, len(futuros) - REDES_EXTRA)]
+        for d in fuera:
+            self.redes.pop(d, None)
+            self.planes.pop(d, None)
+        self._purgar_caches()
         return red
+
+    def _purgar_caches(self):
+        """Con ``self.lock`` tomado: vacía las cachés que retienen una red que ya no está en ``redes`` ni es la
+        prevista, para que la memoria quede de verdad en las redes de ``redes`` (más la prevista de hoy)."""
+        vigentes = list(self.redes.values())
+        if self.previsto is not None:
+            vigentes.append(self.previsto[1])
+
+        def vigente(r):
+            return any(r is v for v in vigentes)
+
+        c = self._cache_plan_madrugada
+        if c is not None and not (vigente(c[0]) and vigente(c[1])):
+            self._cache_plan_madrugada = None
+        c = self._cache_madrugada
+        if c is not None and not (vigente(c[0]) and vigente(c[1])):
+            self._cache_madrugada = None
+        c = self._cache_indice
+        if c is not None and not vigente(c[0]):
+            self._cache_indice = None
+
+    def limpiar_caches(self):
+        """Vacía las cachés de redes que ya no están en memoria y la de planificar de madrugada si lleva
+        ``CACHE_MADRUGADA_S`` sin usarse. La llama el bucle en cada refresco."""
+        with self.lock:
+            self._purgar_caches()
+            if self._cache_plan_madrugada is not None and \
+                    time.monotonic() - self._uso_plan_madrugada > CACHE_MADRUGADA_S:
+                self._cache_plan_madrugada = None
 
     def planificador(self, dia):
         red = self.red(dia)
@@ -160,12 +232,13 @@ class Servicio:
                 pass                                    # resumen roto: se rehace
         inicio = time.monotonic()
         red_dia = self.ruta(dia)
-        if red_dia.exists() and red_dia.stat().st_mtime >= reciente:
-            red = red_mod.cargar(red_dia)               # hoy y mañana ya tienen su red
-        else:
-            red = red_mod.construir(feeds, dia, avisar=lambda t: None)
-            if dia > date.today() + timedelta(days=1):  # hoy y mañana son de asegurar_red: un solo escritor
-                red_mod.guardar(red, red_dia)           # la ficha de línea de ese día la carga de aquí, sin construir
+        with self._lock_construir:                      # una construcción a la vez (también las de planificar)
+            if red_dia.exists() and red_dia.stat().st_mtime >= reciente:
+                red = red_mod.cargar(red_dia)           # hoy y mañana ya tienen su red
+            else:
+                red = red_mod.construir(feeds, dia, avisar=lambda t: None)
+                if dia > date.today() + timedelta(days=1):  # hoy y mañana son de asegurar_red: un solo escritor
+                    red_mod.guardar(red, red_dia)       # la ficha de línea de ese día la carga de aquí, sin construir
         horario = horarios_mod.extraer(red)
         del red
         horarios_mod.guardar(horario, ruta)
@@ -261,6 +334,7 @@ class Servicio:
         with self.lock:
             self.previsto = (hoy, red_prevista, plan, ahora, red_prevista['tiempo_real'])
             self.vehiculos = (ahora, trenes)
+            self._purgar_caches()                   # la prevista anterior ya no debe quedar retenida
 
     def bucle(self):
         siguiente_revision = 0.0
@@ -270,6 +344,7 @@ class Servicio:
                     self.revisar_redes()
                     siguiente_revision = time.monotonic() + REVISAR_S
                 self.refrescar_previsto()
+                self.limpiar_caches()
             except Exception as exc:   # noqa: BLE001 - el servicio sigue con lo último que tenga
                 self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} {type(exc).__name__}: {exc}'])[-10:]
                 log('Error: ' + traceback.format_exc(limit=3))
@@ -309,6 +384,151 @@ class Servicio:
             return p[1], p[2], {'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]}
         red, plan = self.planificador(dia)
         return red, plan, None
+
+    def _red_lista(self, dia):
+        """Red de ``dia`` desde memoria o desde su fichero si es de la versión actual y no más antigua que el GTFS;
+        None si hay que prepararla. Nunca construye."""
+        with self.lock:
+            if dia in self.redes:
+                return self.redes[dia]
+        ruta = self.ruta(dia)
+        try:
+            mtime = ruta.stat().st_mtime
+        except OSError:
+            return None
+        if mtime < self.gtfs_mas_reciente()[1]:
+            return None
+        with self._lock_carga:
+            with self.lock:
+                if dia in self.redes:
+                    return self.redes[dia]
+            try:
+                red = red_mod.cargar(ruta)
+                version = red.get('version', 1)
+            except Exception:   # noqa: BLE001 - roto (gzip, deflate, JSON o no es una red): se aparta y rehace aparte
+                return None
+            if version < red_mod.VERSION:
+                return None
+            with self.lock:
+                return self._en_memoria(dia, red)
+
+    def ruta_cuarentena(self, dia):
+        return self.carpeta_red / 'cuarentena' / f'red-{dia:%Y%m%d}-{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}.json.gz'
+
+    def _apartar_si_roto(self, dia):
+        """Si el fichero de la red de ``dia`` no se puede leer, lo mueve a ``cuarentena/`` (no se borra: queda para
+        examinarlo) para que se reconstruya. Bajo ``_lock_construir``: no aparta una red que se está escribiendo.
+        Devuelve True si lo ha apartado."""
+        ruta = self.ruta(dia)
+        with self._lock_construir:
+            if not ruta.exists():
+                return False
+            try:
+                red_mod.cargar(ruta).get('version')
+                return False
+            except Exception as exc:   # noqa: BLE001 - cualquier fallo de lectura es «roto»
+                destino = self.ruta_cuarentena(dia)
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(ruta, destino)
+                log(f'Red del {dia} rota ({type(exc).__name__}: {exc}): apartada en {destino}')
+                return True
+
+    def _preparar_aparte(self, dia):
+        """Prepara la red de ``dia`` en un hilo (uno por día a la vez) y la deja cargada para el siguiente intento.
+
+        Si falla, no se vuelve a lanzar hasta pasada una espera que empieza en ``ESPERA_FALLO_S`` y se dobla con cada
+        fallo seguido hasta ``ESPERA_FALLO_MAX_S`` (cada intento ocupa ``_lock_construir`` ≈19 s)."""
+        ahora = time.monotonic()
+        with self.lock:
+            if dia in self._preparando or ahora < self._fallos.get(dia, (0, 0.0))[1]:
+                return
+            self._preparando.add(dia)
+
+        def tarea():
+            try:
+                if self._red_lista(dia) is None:
+                    self._apartar_si_roto(dia)
+                    ruta = self.ruta(dia)
+                    # al día con el GTFS pero no se pudo cargar (versión antigua): se rehace igualmente
+                    forzar = ruta.exists() and ruta.stat().st_mtime >= self.gtfs_mas_reciente()[1]
+                    self.asegurar_red(dia, forzar=forzar)
+                    self._red_lista(dia)
+                with self.lock:
+                    self._fallos.pop(dia, None)
+            except Exception as exc:   # noqa: BLE001 - se reintenta en una petición posterior, tras la espera
+                with self.lock:
+                    n = self._fallos.get(dia, (0, 0.0))[0] + 1
+                    espera = min(ESPERA_FALLO_S * 2 ** (n - 1), ESPERA_FALLO_MAX_S)
+                    self._fallos = {d: f for d, f in self._fallos.items() if d >= date.today()}
+                    self._fallos[dia] = (n, time.monotonic() + espera)
+                self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} red del {dia}: {type(exc).__name__}: {exc}'])[-10:]
+                log(f'Red del {dia} para planificar (fallo {n}, siguiente intento en {espera} s): '
+                    + traceback.format_exc(limit=3))
+            finally:
+                with self.lock:
+                    self._preparando.discard(dia)
+
+        threading.Thread(target=tarea, daemon=True, name=f'red-{dia}').start()
+
+    def _plan_de(self, dia, red):
+        """Planificador de ``red`` (la de ``dia``), construido una sola vez aunque lleguen peticiones a la vez."""
+        with self.lock:
+            plan = self.planes.get(dia)
+        if plan is not None and plan.red is red:
+            return plan
+        with self._lock_plan:                       # no ``self.lock``: el resto de consultas sigue mientras
+            with self.lock:
+                plan = self.planes.get(dia)
+            if plan is None or plan.red is not red:
+                plan = Planificador(red)
+                with self.lock:
+                    if self.redes.get(dia) is red:
+                        self.planes[dia] = plan
+        return plan
+
+    def para_planificar(self, dia, salida_s):
+        """(red, planificador, info_tiempo_real) para planificar ``dia`` desde ``salida_s`` (segundos desde la
+        medianoche de ``dia``).
+
+        - Horas previstas solo si ``dia`` es hoy y están al día; otro día, solo horario programado (``info`` None).
+        - Nunca construye una red: si la de ``dia`` no está lista, ``RedEnPreparacion`` y se prepara aparte.
+        - Desde las 20:00 suma los viajes del día siguiente que salen antes de las 04:00 (los búhos de Dbus son del
+          día de servicio siguiente, 00:05–04:00), con horas a partir de 24:00, igual que las salidas de la parada.
+          La red del día siguiente solo se usa si está en memoria o se puede cargar sin pasar del límite de días."""
+        hoy = date.today()
+        with self.lock:
+            p = self.previsto
+        if dia == hoy and p and p[0] == dia and (datetime.now(timezone.utc) - p[3]).total_seconds() < 5 * REFRESCO_S:
+            red, plan, info = p[1], p[2], {'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]}
+        else:
+            red = self._red_lista(dia)
+            if red is None:
+                self._preparar_aparte(dia)
+                raise RedEnPreparacion(f'Red del {dia} en preparación')
+            plan, info = self._plan_de(dia, red), None
+        if salida_s + VENTANA_PLAN_S <= 86400:
+            return red, plan, info
+        try:
+            siguiente = dia + timedelta(days=1)
+            with self.lock:
+                manana = self.redes.get(siguiente)
+            if manana is None and dia in (hoy, hoy + timedelta(days=1)):   # cabe sin echar la red de ``dia``
+                manana = self._red_lista(siguiente)
+            if manana is None:
+                return red, plan, info
+            with self._lock_madrugada:
+                c = self._cache_plan_madrugada
+                if c is None or c[0] is not red or c[1] is not manana:
+                    ampliada = paradas_mapa.con_madrugada(red, manana, 86400, MADRUGADA_PLAN_S)
+                    c = (red, manana, ampliada, Planificador(ampliada))
+                with self.lock:
+                    self._uso_plan_madrugada = time.monotonic()
+                    self._cache_plan_madrugada = c
+                    self._purgar_caches()           # si entretanto ``red`` o ``manana`` salieron, no se guarda
+            return c[2], c[3], info
+        except Exception as exc:   # noqa: BLE001 - sin la madrugada siguiente, el día sigue planificándose
+            log(f'Madrugada del día siguiente para planificar: {type(exc).__name__}: {exc}')
+        return red, plan, info
 
     def lugares(self, texto, n=8, red=None):
         """Paradas y estaciones (con sus líneas) y, del callejero, calles, barrios, municipios y lugares de interés."""
@@ -380,7 +600,7 @@ class Servicio:
         if red.get('version', 1) < red_mod.VERSION:
             return None
         with self.lock:
-            return self.redes.setdefault(manana, red)
+            return self.redes[manana] if manana in self.redes else self._en_memoria(manana, red)
 
     def _con_madrugada(self, red, ahora_s):
         """(red efectiva, índice o None): ``red`` más los viajes de madrugada de mañana si la ventana de salidas cruza

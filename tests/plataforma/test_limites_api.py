@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from unittest.mock import Mock
 from fastapi.testclient import TestClient
 from plataforma.planificador.api import crear_app
+from plataforma.planificador.servicio import RedEnPreparacion
 from plataforma.tiempo_real.previsto import LOCAL
 
 
@@ -21,10 +22,10 @@ class TestLimitesAPI(unittest.TestCase):
             with self.subTest(extra=extra):
                 r = self.cliente.get('/api/v1/planificar', params={'desde': '43,-2', 'hasta': '43,-1', **extra})
                 self.assertEqual(r.status_code, 422)
-        self.servicio.con_previsiones.assert_not_called()
+        self.servicio.para_planificar.assert_not_called()
 
     def test_coordenadas_no_finitas_o_fuera_de_rango(self):
-        self.servicio.con_previsiones.return_value = ({}, Mock(), None)
+        self.servicio.para_planificar.return_value = ({}, Mock(), None)
         for desde in ('nan,0', 'inf,0', '1000,1000', '-91,0', '0,181'):
             with self.subTest(desde=desde):
                 r = self.cliente.get('/api/v1/planificar', params={'desde': desde, 'hasta': '43,-1'})
@@ -33,9 +34,25 @@ class TestLimitesAPI(unittest.TestCase):
     def test_hoy_y_horizonte_inclusivo(self):
         plan = Mock()
         plan.opciones.return_value = []
-        self.servicio.con_previsiones.return_value = ({}, plan, None)
+        self.servicio.para_planificar.return_value = ({}, plan, None)
         for delta in (0, 7):
             r = self.cliente.get('/api/v1/planificar', params={'desde': '43,-2', 'hasta': '43,-1',
                 'fecha': str(datetime.now(LOCAL).date() + timedelta(days=delta)), 'hora': '7:09'})
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.json()['hora'], '07:09')
+
+    def test_red_en_preparacion_es_503_con_retry_after(self):
+        self.servicio.para_planificar.side_effect = RedEnPreparacion('Red del día en preparación')
+        r = self.cliente.get('/api/v1/planificar', params={'desde': '43,-2', 'hasta': '43,-1'})
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.headers['Retry-After'], '30')
+
+    def test_hora_y_fecha_llegan_al_servicio(self):
+        plan = Mock()
+        plan.opciones.return_value = []
+        self.servicio.para_planificar.return_value = ({}, plan, None)
+        dia = datetime.now(LOCAL).date() + timedelta(days=2)
+        r = self.cliente.get('/api/v1/planificar', params={'desde': '43,-2', 'hasta': '43,-1',
+                                                           'fecha': str(dia), 'hora': '23:30'})
+        self.assertEqual(r.status_code, 200)
+        self.servicio.para_planificar.assert_called_once_with(dia, 23 * 3600 + 30 * 60)
