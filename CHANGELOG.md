@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.75.3] · 12/12/2026 · El planificador, de madrugada y sin atascos
+- Si buscas un viaje a partir de las 20:00, ahora salen también los búhos de esa madrugada (por ejemplo, el sábado a
+  las 23:30, el B1 de las 00:05).
+- Si preguntas por un día que el servidor aún no tiene preparado, responde al momento «inténtalo en unos segundos»
+  mientras lo prepara aparte, en vez de tardar unos 19 s o fallar. Gasta menos memoria en la Raspberry.
+- Primer paso de «programar una salida»; lo que se ve en la app llega en las próximas versiones.
+
 ## [0.75.2] · 12/12/2026 · Paradas juntas, cada una con su icono
 - Cuando coinciden dos paradas (por ejemplo, una de Dbus y otra de Lurraldebus), ahora se ven una al lado de la otra,
   cada una exactamente con su icono: la de Lurraldebus, blanca con el aro verde, nunca un círculo verde liso. Si son

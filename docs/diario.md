@@ -4,6 +4,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · v0.75.3 · Planificador: búhos de madrugada, 503 mientras se prepara (#202)
+- **Qué**: el director reabre el planificador como «programar una salida» (versión mínima), en la cola detrás de
+  Lasarte (#199). PR 1 de 3 (backend, #204): desde las 20:00 se añade la madrugada siguiente; red sin preparar → 503
+  con `Retry-After` y preparación aparte; como mucho 3 redes en memoria; sin tiempo real para otra fecha.
+- **Revisión**: el revisor bloqueó una vez con una sonda: cachés que retenían redes fuera de `redes`, 4 Planificadores
+  con 4 peticiones simultáneas y un gzip dañado que daba 500 para siempre. Arreglado: cachés vaciadas, `_lock_plan`,
+  cuarentena sin borrar (`red_multimodal/cuarentena/`) y reconstrucción, espera de 30 s a 15 min tras un fallo.
+  Q31 (503 sin fin si la preparación falla siempre) mitigado y abierto; Q32 nuevo (nadie limpia la cuarentena).
+  Pruebas 718 → 735; «falla antes» 48980326074 y 48984453759.
+- **Pendiente**: medir de noche la memoria del planificador (`docker stats`); «mañana a las 23:30» solo da el búho si
+  la red de hoy+2 está preparada. Sin probador: no cambia nada visible.
+- **Corrección del maestro**: unas marcas de conflicto que dejé en `docs/calidad/README.md` al fusionar (Q29/Q30) las
+  quitó el revisor en esta rama. Desde ahora compruebo que no quedan marcas antes de cada fusión.
+
 ## 12/12/2026 (sábado) · v0.75.2 · Pilas de paradas con la cara de cada operador (#195)
 - **Qué**: queja del director sobre la 0.75.1 (Urbieta 38: la cara de Lurraldebus salía verde lisa detrás de la de
   Dbus). **Decisión del equipo (IA)**, del estratega: separar las caras (±10 px, 24 px; triángulo con 3 o más) en vez
