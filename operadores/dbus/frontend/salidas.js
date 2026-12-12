@@ -1,6 +1,6 @@
 /* Textos y colores de las salidas, las líneas y los avisos: funciones puras (sin DOM ni Leaflet), usadas por Tus líneas,
    la ficha de línea, las tarjetas de parada y Cerca. Los textos salen por t()/idioma de i18n.js (globales). */
-import { esc, color } from './util.js';
+import { esc, color, sinTildes } from './util.js';
 import { GRUPOS } from './paradas.js';
 
 export const claveFav = (l) => `${l.operador}|${l.linea}`;
@@ -30,7 +30,8 @@ export function etiquetaSalida(x) {
   return `<small class="etq etq-directo" title="${t('Hora prevista con datos en directo')}">${t('en directo')}</small>`;
 }
 
-export const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+// Espacio duro entre número y unidad: «153 m» no se parte en dos líneas
+export const textoDistancia = (m) => (m == null ? '' : m < 1000 ? `${m}\u00a0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00a0km`);
 // Respuesta calculada con tu ubicación (trae distancias); sin ella, las paradas serían las de cabecera
 export const conUbicacion = (f, yo) => !!yo && !f.sin_servicio && (f.sentidos || []).some((z) => z.parada.distancia_m != null);
 export const paradaDe = (f, s) => ({ id: s.parada.id, nombre: s.parada.nombre, lat: s.parada.lat, lon: s.parada.lon, grupo: f.grupo, tipo: f.modo === 'bus' ? 'bus' : 'tren' });
@@ -50,7 +51,23 @@ export function tintaSobre(c) {
   const n = parseInt(m[1], 16);
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 165 ? '#111418' : '#fff';
 }
+// #199: el nombre con que la gente conoce una línea, aparte de su código (la placa sigue diciendo «T1»). Solo las que
+// lo tienen claro: la T0 (Añorga–Pasaia) no va entre Lasarte y Hendaia, así que no es «el Topo»
+// (las salidas de una parada traen en `operador` el nombre, «Euskotren», y el código en `operador_id`)
+const APODOS = { 'euskotren|T1': 'Topo' };
+const apodoBase = (l) => (l ? APODOS[`${l.operador_id || l.operador || l.grupo}|${l.linea}`] || '' : '');
+export const apodoLinea = (l) => { const a = apodoBase(l); return a ? t(a) : ''; };
+// ¿Busca «q» esa línea por su apodo? Sin mayúsculas ni tildes y en los tres idiomas: «topo», «el topo» y «topoa» dan la T1
+export function buscaApodo(l, q) {
+  const b = sinTildes(q), base = apodoBase(l);
+  if (!b || !base) return false;
+  return [base, apodoLinea(l)].map(sinTildes).some((a) => a.includes(b) || b.includes(a));
+}
 export const destinoCorto = (d) => (d || '').split(/\s*-\s*/)[0];
+// #199: el destino que acompaña a unos minutos es el del viaje que llega (la T1 en Lasarte: «7 min → Irun», no «→ Hendaia»,
+// que es el destino principal del sentido y sale a los 22 min). Sin próxima salida, el del sentido. Lo usan el mapa
+// (burbuja y halo), Favoritos y «Cerca de ti» en Líneas: las tres pantallas dicen lo mismo del mismo tren
+export const destinoDelSentido = (s) => s?.proximas?.[0]?.destino || s?.destino || '';
 export const placaTono = (f, k) => { const c = tonoSentido(colorLinea(f), k); return `<span class="placa-linea" style="--c:${c};color:${tintaSobre(c)}">${esc(f.linea)}</span>`; };
 
 // Dbus codifica el coche en el trip_id (SSSS RRRR CCCC HHMM SS VV: servicio, ruta, coche, hora…). ¿Es «actual» un

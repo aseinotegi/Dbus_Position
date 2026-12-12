@@ -1684,7 +1684,7 @@ class TestLineasJs(unittest.TestCase):
 
     def test_distancia_y_ubicacion(self):
         s = self.salida()
-        self.assertEqual(s['distancia'], ['', '80 m', '999 m', '1,5 km'])
+        self.assertEqual(s['distancia'], ['', '80\u00a0m', '999\u00a0m', '1,5\u00a0km'], 'espacio duro: «153 m» no se parte en dos líneas')
         self.assertEqual(s['ubicacion'], [False, True, False, False], 'sin tu ubicación, sin servicio o sin distancias: no son «tus paradas»')
         self.assertEqual(s['parada'], ['bus', 'tren'])
 
@@ -4329,6 +4329,266 @@ class TestEnElMapaF5(unittest.TestCase):
         css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
         self.assertRegex(css, r'\.chip-lineas \.chip-quitar::after \{[^}]*inset: -6px', 'área tocable de 44×44 sobre un dibujo de 32 px')
         self.assertNotIn('.tl.fuera', css)
+
+
+HARNES_199 = r"""
+const fs = await import('fs'), vm = await import('vm');
+const raiz = process.argv[2];
+const poner = (lengua) => {
+  const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  globalThis.t = (k, p) => ctx.t(k, p);
+  globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
+};
+poner('es');
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+globalThis.document = { body: { classList: { toggle() {} }, dataset: { vista: 'mapa' } }, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({}) };
+globalThis.fetch = () => new Promise(() => {});          // nada llega del servidor: los recorridos se siembran a mano
+const lm = await import(raiz + '/lineasmapa.js');
+const sa = await import(raiz + '/salidas.js');
+const li = await import(raiz + '/lineas.js');
+
+// Leaflet de mentira: cada capa guarda lo que se le añade (marcas con su título y su HTML, halos, recorridos)
+const capa = () => ({ items: [], addTo() { return this; }, clearLayers() { this.items = []; }, addLayer(x) { this.items.push(x); } });
+const objeto = (tipo, pos, opts = {}) => ({ tipo, pos, opts, on() { return this; }, bindTooltip() { return this; }, addTo(c) { c.items?.push(this); return this; } });
+const capas = [];
+const L = { layerGroup: () => { const c = capa(); capas.push(c); return c; }, latLngBounds: () => ({ extend() {}, isValid: () => false }),
+  latLng: (a, b) => ({ lat: a, lng: b, distanceTo: () => 999 }), marker: (p, o) => objeto('marker', p, o), divIcon: (o) => o,
+  polyline: (p, o) => objeto('polyline', p, o), circleMarker: (p, o) => objeto('halo', p, o) };
+const LAS = { id: 'euskotren:LAS', nombre: 'Lasarte-Oria', lat: 43.267, lon: -2.019, distancia_m: 150 };
+const ANO = { id: 'euskotren:ANO', nombre: 'Añorga', lat: 43.296, lon: -2.003, distancia_m: 300 };
+const t1 = { operador: 'euskotren', linea: 'T1', grupo: 'euskotren', color: '#bfcf3a', modo: 'tren', clave: 'euskotren|T1' };
+// Lasarte: un solo sentido (destino principal Hendaia), pero el próximo tren va a Irun
+const lasarte = { ...t1, sentidos: [{ destino: 'Hendaia', parada: LAS, proximas: [
+  { minutos: 7, tiempo_real: true, viaje: 'vIrun', destino: 'Irun' }, { minutos: 22, tiempo_real: true, viaje: 'vHend', destino: 'Hendaia' }] }] };
+// A mitad de línea (Añorga): dos sentidos con sus paradas a más de 80 m
+const mitad = { ...t1, sentidos: [
+  { destino: 'Hendaia', parada: ANO, proximas: [{ minutos: 4, tiempo_real: true, viaje: 'vH', destino: 'Hendaia' }] },
+  { destino: 'Lasarte-Oria', parada: { ...ANO, id: 'euskotren:ANO2', lat: 43.297 }, proximas: [{ minutos: 6, tiempo_real: true, viaje: 'vL', destino: 'Lasarte-Oria' }] }] };
+
+const montar = (f, trenes) => {
+  capas.length = 0;
+  const vl = { favoritas: [t1] };
+  const estado = { yo: { lat: 43.268, lon: -2.02 }, todas: [], avisos: [], trenes, datos: { vehiculos: [] }, marcadores: new Map() };
+  const mapa = { on() {}, getZoom: () => 15, fitBounds() {}, getContainer: () => ({}) };
+  const fuera = { actualizarParadasPorZoom() {}, pintarBici() {}, pintar() {}, pintarTrenes() {}, cargarFavoritas() {}, abrirParadaDe() {}, abrirVista() {}, alPintarSeguido() {} };
+  const m = lm.crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas: 16, fuera });
+  estado.enMapa.add('euskotren|T1');
+  estado.fav = [f];
+  // El recorrido de cada tren hasta su parada ya está pedido (no se pide de verdad en la prueba)
+  for (const s of f.sentidos) for (const x of s.proximas) estado.tramos[`${x.viaje}|${s.parada.id}|`] = { r: { puntos: [[43.28, -2.01], [s.parada.lat, s.parada.lon]] }, lat: 43.28, lon: -2.01, t: Date.now() };
+  return { m, estado };
+};
+const [capaMias, capaTramos] = [0, 1];
+const burbujas = () => capas[capaMias].items.filter((x) => x.opts.icon?.className === 'parada-mia-icono').map((x) => ({ html: x.opts.icon.html, title: x.opts.title }));
+const etiquetas = () => capas[capaTramos].items.filter((x) => x.opts.icon?.className === 'destino-bus').map((x) => x.opts.icon.html.replace(/<[^>]+>/g, '').trim());
+const halos = () => capas[capaTramos].items.filter((x) => x.tipo === 'halo').length;
+const tren = (viaje, destino) => ({ grupo: 'euskotren', linea: 'T1', viaje, destino, lat: 43.28, lon: -2.01 });
+
+const salida = {};
+{
+  const { m, estado } = montar(lasarte, [tren('vIrun', 'Irun'), tren('vHend', 'Hendaia')]);
+  m.pintarMias();
+  salida.lasarte = { burbujas: burbujas(), etiquetas: etiquetas(), halos: halos() };
+  estado.paradaAbierta = { ids: ['euskotren:LAS'] };
+  m.pintarMias();
+  salida.lasarteAbierta = { burbujas: burbujas().length, etiquetas: etiquetas(), halos: halos() };
+  estado.paradaAbierta = null;
+  m.pintarMias();
+  salida.lasarteCerrada = { burbujas: burbujas().length };
+  // Sin próxima salida: el destino del sentido
+  estado.fav = [{ ...lasarte, sentidos: [{ ...lasarte.sentidos[0], proximas: [] }] }];
+  m.pintarMias();
+  salida.sinProximas = burbujas().map((b) => b.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+}
+{
+  const { m, estado } = montar(mitad, [tren('vH', 'Hendaia'), tren('vL', 'Lasarte-Oria')]);
+  m.pintarMias();
+  salida.mitad = { burbujas: burbujas().length, etiquetas: etiquetas(), halos: halos() };
+  estado.paradaAbierta = { ids: ['euskotren:ANO'] };
+  m.pintarMias();
+  salida.mitadAbierta = { burbujas: burbujas().length, etiquetas: etiquetas(), halos: halos() };
+  estado.paradaAbierta = { ids: ['dbus:135'] };          // otra parada (de Dbus): nada de la T1
+  m.pintarMias();
+  salida.otraAbierta = { burbujas: burbujas().length, etiquetas: etiquetas(), halos: halos() };
+}
+// Lo que aún no exista (antes del arreglo) no tumba el resto: cada prueba falla por su aserción
+const sentidosEnMapa = lm.sentidosEnMapa || (() => null), destinoDelSentido = lm.destinoDelSentido || (() => null), apodoLinea = sa.apodoLinea || (() => null);
+const ks = (lista) => (lista ? lista.map(({ s, k }) => `${k}:${s.parada.id}`) : null);
+salida.sentidos = {
+  sinAbierta: ks(sentidosEnMapa(mitad, null)),
+  andenUno: ks(sentidosEnMapa(mitad, { ids: ['euskotren:ANO'] })),
+  andenDos: ks(sentidosEnMapa(mitad, { ids: ['euskotren:ANO2'] })),
+  estacion: ks(sentidosEnMapa(mitad, { ids: ['euskotren:ANO', 'euskotren:ANO2'] })),
+  otra: ks(sentidosEnMapa(mitad, { ids: ['dbus:1'] })),
+  sinSentidos: ks(sentidosEnMapa({ sinServicio: true }, null)),
+};
+salida.destino = [destinoDelSentido(lasarte.sentidos[0]), destinoDelSentido({ destino: 'Hendaia', proximas: [] }), destinoDelSentido({ destino: 'Hendaia', proximas: [{ minutos: 3 }] })];
+
+// Apodo y búsqueda en Líneas, en los tres idiomas
+const LISTA = [{ operador: 'euskotren', linea: 'E1', grupo: 'euskotren', nombre: 'Matiko (Bilbao)-Pasaia', destinos: ['Pasaia', 'Ermua'] },
+  { operador: 'euskotren', linea: 'T0', grupo: 'euskotren', nombre: 'Añorga-Pasaia', destinos: ['Pasaia', 'Añorga-Donostia'] },
+  { operador: 'euskotren', linea: 'T1', grupo: 'euskotren', nombre: 'Lasarte/Oria-Hendaia', destinos: ['Lasarte-Oria', 'Hendaia', 'Irun'] },
+  { operador: 'dbus', linea: '5', grupo: 'dbus', nombre: 'Benta Berri', destinos: ['Benta Berri'] }];
+const buscar = (lengua) => {
+  poner(lengua);
+  const nodos = { '#vl-cuerpo': { innerHTML: '', querySelectorAll: () => [] }, '#vl-cabeza': { innerHTML: '' }, '#vl-buscador': { addEventListener() {} } };
+  globalThis.document = { ...globalThis.document, querySelector: (s) => nodos[s] || null, querySelectorAll: () => [] };
+  const vl = { listas: { euskotren: LISTA.slice(0, 3), dbus: LISTA.slice(3) }, favoritas: [], filtro: '' };
+  const lin = li.crearLineas({ estado: { avisos: [] }, L, vl, lm: { esFavorita: () => false, verLineaEnMapa() {} }, favoritas: { alternarFavoritaLinea() {}, pintarViendo() {} },
+    horarios: { htmlHorario() {}, pintarHorario() {}, activarHorario() {} }, verGrupo: (g) => g === 'dbus' || g === 'euskotren', fuera: { htmlEstacionesBici: () => '', hayEstacionesBici: () => true } });
+  const res = {};
+  for (const q of ['topo', 'el topo', 'Topoa', 'TÓPO', 't1', 'pasaia', '']) {
+    vl.filtro = q;
+    lin.pintarListaLineas();
+    const html = nodos['#vl-cuerpo'].innerHTML;
+    res[q] = { lineas: [...html.matchAll(/data-linea="([^"]+)"/g)].map((x) => x[1]),
+      pequeno: [...html.matchAll(/data-linea="T1">[\s\S]*?<small>([^<]*)<\/small>/g)].map((x) => x[1]) };
+  }
+  return { res, apodos: [apodoLinea(LISTA[2]), apodoLinea(LISTA[1]), apodoLinea(LISTA[0]), apodoLinea({ grupo: 'euskotren', operador: 'Euskotren', operador_id: 'euskotren', linea: 'T1' }), apodoLinea(null)] };
+};
+salida.lineas = { es: buscar('es'), eu: buscar('eu'), en: buscar('en') };
+
+// Favoritos y «Cerca de ti» en Líneas dicen lo mismo que la burbuja: los minutos del primer tren, con su destino (la T1 en Lasarte:
+// «→ Irun 7 min», nunca «→ Hendaia 7 min»); en Líneas, una salida que va a otro sitio lo dice a su lado
+poner('es');
+const fa = await import(raiz + '/favoritas.js');
+const llano = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const tres = { ...lasarte, sentidos: [{ ...lasarte.sentidos[0], proximas: [...lasarte.sentidos[0].proximas, { minutos: 37, tiempo_real: false, viaje: 'vIrun2', destino: 'Irun' }] }] };
+{
+  const { m, estado } = montar(tres, []);
+  const caja = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null, contains: () => false };
+  globalThis.document = { querySelector: (q) => (q === '#fav-lineas' ? caja : null), querySelectorAll: () => [], createElement: () => ({ addEventListener() {} }),
+    body: { classList: { toggle() {} }, dataset: { vista: 'favoritos' } }, activeElement: null };
+  const fav = fa.crearFavoritas({ estado, L, mapa: { getContainer: () => ({}) }, vl: { favoritas: [t1] }, lm: m, fuera: { pintar() {}, pintarTrenes() {}, abrirVista() {}, abrirLinea() {}, abrirParadaDe() {}, hayParadas: () => true } });
+  fav.pintarTusLineas();
+  salida.favoritos = [...caja.innerHTML.matchAll(/<button class="tl-sentido"[\s\S]*?<\/button>/g)].map((x) => llano(x[0]));
+}
+{
+  const nodos = {};
+  globalThis.document = { querySelector: (q) => (nodos[q] ||= { innerHTML: '', scrollTop: 0, onclick: null, addEventListener() {} }), querySelectorAll: () => [],
+    body: { classList: { toggle() {} }, dataset: { vista: 'lineas' } } };
+  const ficha = { ...t1, nombre: 'Lasarte/Oria-Hendaia', sentidos: [{ destino: 'Hendaia', paradas: [{ nombre: 'Lasarte-Oria', proximas: [] }, { nombre: 'Hendaia', proximas: [] }] }] };
+  globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => (String(u).includes('/api/plan/linea') ? ficha : { favoritas: [tres] }) });
+  const vl = { listas: {}, favoritas: [], filtro: '' };
+  const lin = li.crearLineas({ estado: { avisos: [], yo: { lat: 43.268, lon: -2.02 } }, L, vl, lm: { esFavorita: () => true, verLineaEnMapa() {} }, favoritas: { alternarFavoritaLinea() {}, pintarViendo() {} },
+    horarios: { htmlHorario: () => '', pintarHorario() {}, activarHorario() {} }, verGrupo: () => true, fuera: { htmlEstacionesBici: () => '', hayEstacionesBici: () => false } });
+  const filas = () => [...nodos['#vl-cuerpo'].innerHTML.matchAll(/<div class="vl-cerca">[\s\S]*?<\/ul><\/div>/g)].map((x) => [...x[0].matchAll(/<li>[\s\S]*?<\/li>/g)].map((y) => llano(y[0])));
+  await lin.abrirLinea('euskotren', 'T1');
+  salida.cercaDeTi = filas();
+  // Cada salida con su propio texto: [minutos, destino propio] de las salidas de la fila
+  const salidasDe = () => [...nodos['#vl-cuerpo'].innerHTML.matchAll(/<span class="(?:real|prog)[^"]*">([\s\S]*?)<\/span>(?=<span class="(?:real|prog)|<\/span>)/g)]
+    .map((x) => llano(x[1].replace(/<small class="etq[\s\S]*?<\/small>/g, '')));
+  salida.cercaDeTiSalidas = salidasDe();
+  // La Dbus 28 hacia «Amara - Ospitaleak» (sus destinos en producción, 12/12/2026): la segunda va a «Amara - Ospitaleak - Miramon», que en
+  // corto es lo mismo (el revisor), y la tercera a «Errondo Illunbe», que sí es otro sitio
+  const p28 = { operador: 'dbus', grupo: 'dbus', linea: '28', nombre: 'Amara-Benta Berri', color: null, modo: 'bus', sentidos: [{ destino: 'Amara - Ospitaleak',
+    parada: { id: 'dbus:9', nombre: 'Easo 19', lat: 43.31, lon: -1.99, distancia_m: 153 },
+    proximas: [{ minutos: 4, tiempo_real: true, viaje: 'a', destino: 'Amara - Ospitaleak' }, { minutos: 15, tiempo_real: true, viaje: 'b', destino: 'Amara - Ospitaleak - Miramon' },
+      { minutos: 27, tiempo_real: false, viaje: 'c', destino: 'Errondo Illunbe' }] }] };
+  const f28 = { ...p28, sentidos: [{ destino: 'Amara - Ospitaleak', paradas: [{ nombre: 'Easo 19', proximas: [] }, { nombre: 'Amara', proximas: [] }] }] };
+  globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => (String(u).includes('/api/plan/linea') ? f28 : { favoritas: [p28] }) });
+  await lin.abrirLinea('dbus', '28');
+  salida.cercaDeTi28 = filas();
+  salida.cercaDeTi28Salidas = salidasDe();
+}
+console.log(JSON.stringify(salida));
+"""
+
+
+class TestMapaCoincideHoja199(unittest.TestCase):
+    """#199: la burbuja y el halo dicen el destino del viaje que llega; con una parada abierta, la hoja es la única que da
+    minutos (sin burbujas, y de tus líneas solo lo que llega a esa parada); «Topo» como apodo de la T1."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestMapaCoincideHoja199._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar lineasmapa.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h199.mjs'
+                guion.write_text(HARNES_199, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestMapaCoincideHoja199._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestMapaCoincideHoja199._salida
+
+    def test_la_burbuja_dice_el_destino_del_tren_que_llega(self):
+        b = self.s['lasarte']['burbujas']
+        self.assertEqual(len(b), 1, 'Lasarte: una sola burbuja')
+        texto = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', b[0]['html'])).strip()
+        self.assertIn('7 min', texto)
+        self.assertIn('→ Irun', texto, 'los 7 min son del tren a Irun')
+        self.assertNotIn('Hendaia', texto, 'nunca «7 min → Hendaia»: ese tren sale a los 22 min')
+        self.assertTrue(b[0]['title'].startswith('T1 (Topo) → Irun: 7 min'), b[0]['title'])
+        self.assertNotIn('Hendaia', b[0]['title'])
+
+    def test_el_halo_dice_el_destino_de_su_viaje(self):
+        self.assertEqual(self.s['lasarte']['etiquetas'], ['→ Irun'])
+        self.assertEqual(self.s['lasarte']['halos'], 1)
+
+    def test_sin_proxima_salida_el_destino_del_sentido(self):
+        self.assertEqual(self.s['destino'], ['Irun', 'Hendaia', 'Hendaia'])
+        self.assertIn('→ Hendaia', self.s['sinProximas'][0])
+
+    def test_sentidos_en_mapa_con_y_sin_parada_abierta(self):
+        s = self.s['sentidos']
+        self.assertEqual(s['sinAbierta'], ['0:euskotren:ANO', '1:euskotren:ANO2'], 'sin parada abierta, todos')
+        self.assertEqual(s['andenUno'], ['0:euskotren:ANO'])
+        self.assertEqual(s['andenDos'], ['1:euskotren:ANO2'], 'conserva el índice del sentido (su tono)')
+        self.assertEqual(s['estacion'], ['0:euskotren:ANO', '1:euskotren:ANO2'], 'una estación con sus dos andenes: los dos sentidos')
+        self.assertEqual(s['otra'], [])
+        self.assertEqual(s['sinSentidos'], [])
+
+    def test_con_la_parada_abierta_no_hay_burbujas_y_solo_se_sigue_lo_que_llega_a_ella(self):
+        self.assertEqual(self.s['lasarteAbierta'], {'burbujas': 0, 'etiquetas': ['→ Irun'], 'halos': 1})
+        self.assertEqual(self.s['lasarteCerrada'], {'burbujas': 1}, 'al cerrar, la burbuja vuelve')
+        self.assertEqual(self.s['mitad'], {'burbujas': 2, 'etiquetas': ['→ Hendaia', '→ Lasarte'], 'halos': 2})
+        self.assertEqual(self.s['mitadAbierta'], {'burbujas': 0, 'etiquetas': ['→ Hendaia'], 'halos': 1},
+                         'abierta la parada de un sentido, el halo del otro se va')
+        self.assertEqual(self.s['otraAbierta'], {'burbujas': 0, 'etiquetas': [], 'halos': 0})
+
+    def test_topo_el_topo_y_topoa_encuentran_la_t1_en_los_tres_idiomas(self):
+        for lengua, grupo in (('es', 'Euskotren'), ('eu', 'Euskotren'), ('en', 'Euskotren')):
+            r = self.s['lineas'][lengua]['res']
+            for q in ('topo', 'el topo', 'Topoa', 'TÓPO'):
+                self.assertEqual(r[q]['lineas'], ['T1'], f'{lengua}: «{q}» da solo la T1')
+            self.assertEqual(r['t1']['lineas'], ['T1'], f'{lengua}: «t1» sigue funcionando')
+            self.assertNotIn('T1', r['pasaia']['lineas'])
+            apodo = 'Topoa' if lengua == 'eu' else 'Topo'
+            self.assertEqual(r['topo']['pequeno'], [f'{grupo} · {apodo}'], f'{lengua}: al buscar, «Euskotren · {apodo}»')
+            self.assertEqual(r['']['pequeno'], [apodo], f'{lengua}: en la lista, el texto pequeño es el apodo')
+
+    def test_favoritos_dice_el_destino_del_tren_de_sus_minutos(self):
+        filas = self.s['favoritos']
+        self.assertEqual(len(filas), 1, filas)
+        self.assertIn('→ Irun', filas[0], 'los 7 min son del tren a Irun, como en la burbuja')
+        self.assertIn('7 min', filas[0])
+        self.assertNotIn('Hendaia', filas[0], 'nunca «→ Hendaia 7 min»: ese tren sale a los 22 min')
+
+    def test_cerca_de_ti_en_lineas_dice_el_destino_de_cada_salida(self):
+        bloques = self.s['cercaDeTi']
+        self.assertEqual(len(bloques), 1, 'la ficha de la T1 lleva «Cerca de ti»')
+        self.assertEqual(len(bloques[0]), 1, bloques)
+        fila = bloques[0][0]
+        self.assertTrue(fila.startswith('→ Irun '), f'el título es el destino del primer tren (7 min): {fila}')
+        self.assertEqual(self.s['cercaDeTiSalidas'], ['7 min', '22 min → Hendaia', '37 min'],
+                         'cada salida con su texto: el tren de 22 min dice que va a Hendaia; el de 37 min va a Irun, como el título')
+        self.assertEqual(fila.count('Hendaia'), 1, fila)
+
+    def test_cerca_de_ti_no_avisa_de_otro_destino_si_en_corto_es_el_mismo(self):
+        fila = self.s['cercaDeTi28'][0][0]
+        self.assertTrue(fila.startswith('→ Amara - Ospitaleak '), fila)
+        self.assertEqual(self.s['cercaDeTi28Salidas'], ['4 min', '15 min', '27 min → Errondo Illunbe'],
+                         f'«Amara - Ospitaleak - Miramon» se pinta «Amara»: no es otro destino; «Errondo Illunbe» sí ({fila})')
+
+    def test_apodo_en_los_tres_idiomas_y_solo_para_la_t1(self):
+        self.assertEqual(self.s['lineas']['es']['apodos'], ['Topo', '', '', 'Topo', ''])
+        self.assertEqual(self.s['lineas']['eu']['apodos'], ['Topoa', '', '', 'Topoa', ''])
+        self.assertEqual(self.s['lineas']['en']['apodos'], ['Topo', '', '', 'Topo', ''])
 
 
 HARNES_CENTRAR_UBICACION = r"""

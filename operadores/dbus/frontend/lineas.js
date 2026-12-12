@@ -3,7 +3,7 @@
    Los avisos de los operadores se piden cada 10 min y se pintan donde haya una línea a la vista. */
 import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea } from './salidas.js';
+import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto } from './salidas.js';
 import { hhmm } from './horarios.js';
 import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 
@@ -61,16 +61,17 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     const destinos = (l.destinos || []).slice(0, 2).join(' ↔ ');
     const plano = (t) => (t || '').toLowerCase().replace(/[^a-z0-9ñ]/g, '');
     const nombre = l.nombre && !plano(destinos).includes(plano(l.nombre)) ? l.nombre : '';
+    const apodo = apodoLinea(l);                    // texto pequeño: búho > apodo («Topo») > nombre; al buscar, «Euskotren · Topo»
     return `<li><button class="vl-linea" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}">
         <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>
-        <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${esBuho(l) && textoProximo(l, fechaMadrid()) ? `<small>${esc(textoProximo(l, fechaMadrid()))}</small>` : vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc(t(GRUPOS[l.grupo].nombre))}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
+        <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${esBuho(l) && textoProximo(l, fechaMadrid()) ? `<small>${esc(textoProximo(l, fechaMadrid()))}</small>` : vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc([t(GRUPOS[l.grupo].nombre), apodo].filter(Boolean).join(' · '))}</small>` : apodo ? `<small>${esc(apodo)}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
         <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
   }
 
   function pintarListaLineas() {
     const q = vl.filtro.trim().toLowerCase();
     const coincide = (l) => !q || l.linea.toLowerCase().startsWith(q) || (l.nombre || '').toLowerCase().includes(q)
-      || (l.destinos || []).some((d) => d.toLowerCase().includes(q));
+      || (l.destinos || []).some((d) => d.toLowerCase().includes(q)) || buscaApodo(l, q);
     const peso = (l) => (l.linea.toLowerCase() === q ? 0 : l.linea.toLowerCase().startsWith(q) ? 1 : 2);
     const grupos = gruposEnLineas();
     // Una sección por transporte activo, en el orden de GRUPOS (la bici, tras Dbus); al buscar, las líneas juntas
@@ -161,10 +162,18 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     if (!f) return `<div class="vl-cerca"><p class="vl-nota">${t('Buscando tus paradas…')}</p></div>`;
     if (f.sin_servicio) return `<div class="vl-cerca"><p class="vl-nota">${t('Hoy no tiene servicio.')}</p></div>`;
     if (!estado.yo) return `<div class="vl-cerca"><p class="vl-nota">${t('Activa la ubicación para ver tus paradas más cercanas y lo que falta.')}</p></div>`;
-    return `<div class="vl-cerca"><h2 class="vl-titulo">${t('Cerca de ti')}</h2><ul>${f.sentidos.map((s) => `<li>
-        <span class="vl-texto"><b>→ ${esc(s.destino)}</b><small>${esc(s.parada.nombre)} · ${textoDistancia(s.parada.distancia_m)}</small></span>
-        <span class="vl-proximas">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}${k ? '' : etiquetaSalida(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
-      </li>`).join('')}</ul></div>`;
+    // #199: el título es el destino del primer viaje (el de sus minutos); una salida que va a otro sitio lo dice a su lado
+    // (la T1 en Lasarte: «→ Irun  14 min / 29 min → Hendaia»). Se compara el nombre corto, que es el que se pinta: «Amara - Ospitaleak
+    // - Miramon» no es «otro sitio» que «Amara - Ospitaleak». Con otro destino, cada salida va en su línea y el destino puede partirse:
+    // así no le quita el sitio al título (a 360 px, «Rotonda En Jaizubia (irun)» dejaba el título en 0 px)
+    return `<div class="vl-cerca"><h2 class="vl-titulo">${t('Cerca de ti')}</h2><ul>${f.sentidos.map((s) => {
+      const hacia = destinoDelSentido(s);
+      const otro = (x) => (x.destino && destinoCorto(x.destino) !== destinoCorto(hacia) ? destinoCorto(x.destino) : '');
+      const apiladas = s.proximas.some((x, k) => k && otro(x));
+      return `<li>
+        <span class="vl-texto"><b>→ ${esc(hacia)}</b><small>${esc(s.parada.nombre)} · ${textoDistancia(s.parada.distancia_m)}</small></span>
+        <span class="vl-proximas${apiladas ? ' apiladas' : ''}">${s.proximas.length ? s.proximas.map((x, k) => `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k && !apiladas ? '· ' : ''}${textoMinutos(x)}${k ? (otro(x) ? ` <small class="vl-otro">→ ${esc(otro(x))}</small>` : '') : etiquetaSalida(x)}</span>`).join('') : `<small>${t('sin más hoy')}</small>`}</span>
+      </li>`; }).join('')}</ul></div>`;
   }
 
   // Búhos: cuándo circulan y, si hoy no, el próximo día (viene de la lista, que se pidió con `dias`)
@@ -187,7 +196,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
       <button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button>
       <div class="vl-ficha">
         <span class="placa-linea grande" style="--c:${colorLinea(d)}">${esc(d.linea)}</span>
-        <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc(d.operador_nombre)}</small></div>
+        <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc([d.operador_nombre, apodoLinea(d)].filter(Boolean).join(' · '))}</small></div>
         <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? t('Quitar de favoritas') : t('Añadir a favoritas')}">${ESTRELLA_LLENA}</button>
       </div>
       ${htmlNotaBuho(d)}

@@ -4,7 +4,8 @@
 import { esc } from './util.js';
 import { esBuho } from './buhos.js';
 import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea } from './salidas.js';
+import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea, destinoDelSentido } from './salidas.js';
+import { sentidosEnMapa } from './lineasmapa.js';
 
 export const MAX_FAVORITAS = 12;
 const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
@@ -154,10 +155,15 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
 
   // En el mapa ya no hay panel (comía mucho mapa): solo un chip con las líneas que se ven, que lleva a Líneas. Los
   // tiempos van en las marcas de tus paradas, y todo lo demás (sentidos, ver u ocultar, recorrido) en «Tus líneas».
-  function pintarFavoritas() {
+  // Los viajes que llegan a tus paradas (sus vehículos son los únicos de la línea en modo «cerca»). Con una parada abierta,
+  // solo los de los sentidos de esa parada (#199). Se vuelve a llamar al abrir o cerrar una parada, sin pedir nada al servidor
+  function recalcularCerca() {
     const antes = [...estado.viajesCerca].join();
-    estado.viajesCerca = new Set(favEnMapa().filter(conUb).flatMap((f) => f.sentidos.map((s) => s.proximas[0]?.viaje).filter(Boolean)));
+    estado.viajesCerca = new Set(favEnMapa().filter(conUb).flatMap((f) => sentidosEnMapa(f, estado.paradaAbierta).map(({ s }) => s.proximas[0]?.viaje).filter(Boolean)));
     if ([...estado.viajesCerca].join() !== antes) { pintar(); pintarTrenes(); }
+  }
+  function pintarFavoritas() {
+    recalcularCerca();
     pintarChip();
     $('#favoritas-mapa').hidden = true;
     if (document.body.dataset.vista === 'favoritos') pintarTusLineas();
@@ -203,7 +209,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       : f.sentidos.map((s, k) => {
         const x = s.proximas[0];
         return `<button class="tl-sentido" data-clave="${esc(claveFav(l))}" data-k="${k}">
-          <span class="tl-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(l), k)}"></i>→ ${esc(s.destino)}</span>
+          <span class="tl-hacia"><i class="fav-tono" style="--t:${tonoSentido(colorLinea(l), k)}"></i>→ ${esc(destinoDelSentido(s))}</span>
           <b class="${x?.tiempo_real ? 'real' : 'prog'}">${x ? textoMinutos(x) : textoSinMas}${etiquetaSalida(x)}</b>
           <small>${esc(s.parada.nombre)}${s.parada.distancia_m != null ? ` · ${textoDistancia(s.parada.distancia_m)}` : ''}</small></button>`;
       }).join('');
@@ -352,5 +358,5 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     cargarFavoritas();
   }
 
-  return { alternarFavoritaLinea, quitarFavoritaConDeshacer, cargarFavoritas, pintarFavoritas, pintarTusLineas, pintarViendo, importarFavoritas, mostrarToast };
+  return { alternarFavoritaLinea, quitarFavoritaConDeshacer, cargarFavoritas, pintarFavoritas, recalcularCerca, pintarTusLineas, pintarViendo, importarFavoritas, mostrarToast };
 }

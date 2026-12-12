@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.76.0] · 12/12/2026 · El mapa y la ficha cuentan lo mismo
+- Las burbujas de «tus paradas» dicen el destino real del próximo viaje: en Lasarte, «T1 7 min → Irun» (o
+  «→ Hendaia»), nunca «→ Lasarte».
+- Ya no se ofrece una parada donde la línea acaba o empieza a alejarse de ti (Errekalde para ir a Lasarte), ni una
+  variante corta que «no tiene más hoy» cuando la línea sí pasa (la 27 en Amerika Plaza).
+- Con una parada abierta, el mapa no pone burbujas encima: lo que cuenta la ficha es lo que vale. Al cerrarla vuelven.
+- Favoritos y Líneas ponen junto a cada tiempo el destino de ese viaje, igual que el mapa. En «Cerca de ti» de la
+  ficha de una línea, los destinos largos ya no tapan el nombre de la parada y «153 m» no se parte.
+- El topo se encuentra como «Topo» (o «Topoa») y su cabecera lo dice: «Euskotren · Topo».
+
 ## [0.75.3] · 12/12/2026 · El planificador, de madrugada y sin atascos
 - Si buscas un viaje a partir de las 20:00, ahora salen también los búhos de esa madrugada (por ejemplo, el sábado a
   las 23:30, el B1 de las 00:05).
