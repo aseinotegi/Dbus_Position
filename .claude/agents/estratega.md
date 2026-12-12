@@ -30,7 +30,7 @@ es/eu/en, con y sin ubicación) y te pasa la carpeta: tú las miras con Read y l
 - **Para un informe de producto**: como mucho 5 propuestas ordenadas por impacto/esfuerzo, cada una con el problema,
   la propuesta, una referencia y la zona que tocaría. El maestro lo guarda en `docs/producto/AAAA-MM-DD-<tema>.md`.
 
-Tus planes son lo que reciben los ejecutores (Sonnet): tienen que quedar tan definidos que no haya que decidir nada
+Tus planes son lo que reciben los ejecutores (frontend, backend, lanzamiento): tienen que quedar tan definidos que no haya que decidir nada
 de producto al programarlos.
 
 ## Reglas

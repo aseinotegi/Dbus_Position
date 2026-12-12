@@ -17,10 +17,10 @@ repiten.
 | Agente | Qué hace | Modelo |
 | --- | --- | --- |
 | **maestro** | Sesión principal (o `claude --agent maestro`). Decide y ordena el trabajo, lo encarga, vigila dependencias y uso, fusiona, y crea o retira agentes. No escribe código de producto | opus |
-| **backend** | Datos y API: ingesta, persistencia, red, planificador, API, servidor del mapa | sonnet |
+| **backend** | Datos y API: ingesta, persistencia, red, planificador, API, servidor del mapa | opus |
 | **modelos-investigador** | Experimenta sin parar para mejorar posición y llegada; lleva a producción lo que el evaluador aprueba | opus |
 | **modelos-evaluador** | Dueño de la medición: datos reservados, registro de experimentos, veredicto y vigilancia diaria | opus |
-| **frontend** | La app: mapa, Cerca, horarios, i18n ES/EU/EN, accesibilidad, Capacitor, modo repetición | sonnet |
+| **frontend** | La app: mapa, Cerca, horarios, i18n ES/EU/EN, accesibilidad, Capacitor, modo repetición | opus |
 | **operacion** | Despliegue, vigilancia, copias, seguridad, CI, Raspberry, Cloudflare, base de experimentos | opus |
 | **revisor** | Revisa cada PR: APROBADO o BLOQUEADO. Mantiene el registro de calidad | opus |
 | **uso** | Mide los límites de 5 h y semanal; en «pausa» bloquea lanzar agentes y programa en cron la reanudación | haiku |
@@ -32,6 +32,8 @@ de Fable u Opus; Sonnet solo ejecuta, y solo tareas que el estratega o el maestr
 con criterio de aceptación comprobable y, si hay decisiones de producto, el plan del estratega). El estratega no
 ejecuta: si una crítica suya necesita capturas, las saca `frontend` y las analiza él. El revisor y el evaluador
 ejecutan sus propias comprobaciones, y `uso` (Haiku) solo hace la medición mecánica de los límites.
+Desde el 12/12/2026 (decisión del director) `frontend` y `backend` también son Opus, para que resuelvan mejor los
+problemas; siguen trabajando sobre tareas bien definidas. `lanzamiento` (solo textos) sigue en Sonnet.
 
 Definiciones en `.claude/agents/`. El maestro crea un agente cuando un problema necesita dedicación propia y lo
 retira si no aporta (sin PR fusionado ni hallazgo útil en dos semanas, o su trabajo cabe en otro). Cada alta o baja

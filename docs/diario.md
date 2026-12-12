@@ -4,6 +4,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · sin versión · frontend y backend pasan a Opus
+- **Decisión del director**: tras varios fallos visuales que llegaron a producción (icono de Favoritos, pilas de
+  paradas), `frontend` y `backend` pasan de Sonnet a Opus «para que resuelvan mejor los temas». `lanzamiento` sigue en
+  Sonnet. Cambia `model:` en sus definiciones, la tabla de roles y el párrafo de modelos de CLAUDE.md.
+
 ## 11/12/2026 (viernes) · v0.75.1 · Pilas de paradas bien apiladas (#190, urgente)
 - **Qué**: el director vio en la 0.75.0 (recién desplegada a mano; 8002 responde 0.75.0) muchas paradas con el icono
   «descentrado» o círculos verdes sin icono con el zoom alejado. Causa (PR #192, frontend): en `.pila .cara`, el

@@ -2,7 +2,7 @@
 name: frontend
 description: La app que ve la persona usuaria. Úsalo para cambios en el mapa, Cerca, líneas, horarios, información, textos e i18n (ES/EU/EN), estilo y accesibilidad, el proyecto Capacitor, el modo repetición del mapa y cómo se dibuja el movimiento de los vehículos.
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
-model: sonnet
+model: opus
 color: cyan
 ---
 
