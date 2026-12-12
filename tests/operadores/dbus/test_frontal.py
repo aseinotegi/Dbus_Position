@@ -4446,7 +4446,7 @@ const buscar = (lengua) => {
     res[q] = { lineas: [...html.matchAll(/data-linea="([^"]+)"/g)].map((x) => x[1]),
       pequeno: [...html.matchAll(/data-linea="T1">[\s\S]*?<small>([^<]*)<\/small>/g)].map((x) => x[1]) };
   }
-  return { res, apodos: [apodoLinea(LISTA[2]), apodoLinea(LISTA[1]), apodoLinea(LISTA[0]), apodoLinea({ grupo: 'euskotren', operador_id: 'euskotren', linea: 'T1' }), apodoLinea(null)] };
+  return { res, apodos: [apodoLinea(LISTA[2]), apodoLinea(LISTA[1]), apodoLinea(LISTA[0]), apodoLinea({ grupo: 'euskotren', operador: 'Euskotren', operador_id: 'euskotren', linea: 'T1' }), apodoLinea(null)] };
 };
 salida.lineas = { es: buscar('es'), eu: buscar('eu'), en: buscar('en') };
 console.log(JSON.stringify(salida));
