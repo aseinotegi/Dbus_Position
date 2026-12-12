@@ -2975,6 +2975,102 @@ def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
     return fallos
 
 
+def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, hasta=(43.1352, -2.0782), nombre='Tolosa'):
+    """#203: un viaje largo (Donostia → Tolosa, ~20 km de norte a sur) en el móvil. Sin tocar nada, la salida y el destino quedan
+    entre la cabecera y la hoja (con un zoom menos o la hoja más baja), también con una opción abierta; al cerrar el viaje vuelven
+    el zoom mínimo y los límites del mapa de siempre. Con `hasta` más lejos (Oñati, ~45 km) la hoja tiene que bajar más."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'viaje largo a {nombre} ({lengua}, {ancho}×{alto}{", letra grande" if grande else ""})'
+    tolosa = hasta
+    destino = {**ADV_DESTINOS[0], 'nombre': f'{nombre} Geltokia', 'lat': tolosa[0], 'lon': tolosa[1]}
+
+    def it():
+        a, b = ORIGEN, tolosa
+        medio = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.02)
+        lugar = lambda n, q: {'id': n, 'nombre': n, 'lat': q[0], 'lon': q[1]}
+        return {'salida': '18:05', 'llegada': '18:50', 'duracion_min': 45, 'transbordos': 0, 'caminando_m': 300, 'con_tiempo_real': 0, 'vehiculos': 1, 'etiqueta': None,
+                'tramos': [{'tipo': 'pie', 'desde': lugar('origen', a), 'hasta': lugar('Boulevard', a), 'salida': '18:05', 'llegada': '18:08', 'minutos': 3, 'metros': 200, 'trazo': [list(a), list(a)]},
+                           {'tipo': 'viaje', 'desde': lugar('Boulevard', a), 'hasta': lugar('Tolosa', b), 'salida': '18:08', 'llegada': '18:48', 'minutos': 40, 'modo': 'bus',
+                            'modo_texto': 'Bus', 'linea': 'TO01', 'color': '#c62828', 'operador': 'Lurraldebus', 'destino_linea': 'Tolosa', 'paradas': 14,
+                            'trazo': [list(a), list(medio), list(b)], 'intermedias': [], 'tiempo_real': None},
+                           {'tipo': 'pie', 'desde': lugar('Tolosa', b), 'hasta': lugar('destino', b), 'salida': '18:48', 'llegada': '18:50', 'minutos': 2, 'metros': 100, 'trazo': [list(b), list(b)]}]}
+
+    def api(route):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        if ruta == '/api/plan/planificar':
+            cuerpo = {'fecha': '2099-01-01', 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': tolosa[0], 'lon': tolosa[1]}, 'tiempo_real': None, 'itinerarios': [it(), it()]}
+        else:
+            cuerpo = {'lugares': [destino]} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
+    ev = pag.evaluate
+    limites = "(() => { const b = window.mapa.options.maxBounds; return [window.mapa.getMinZoom(), b && b.toBBoxString()]; })()"
+    js_puntos = """() => {
+      const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+      const cab = r('.cabecera'), hoja = r('#hoja-buses');
+      const arriba = cab && cab.height ? cab.bottom : 0, abajo = hoja && hoja.height ? hoja.top : innerHeight;
+      const ps = [...document.querySelectorAll('.leaflet-planPuntos-pane path')].map((p) => p.getBoundingClientRect()).filter((b) => b.width);
+      return { arriba: Math.round(arriba), abajo: Math.round(abajo), n: ps.length,
+        fuera: ps.filter((b) => b.top < arriba - 1 || b.bottom > abajo + 1 || b.left < -1 || b.right > innerWidth + 1).map((b) => [b.top, b.bottom, b.left, b.right].map(Math.round)) };
+    }"""
+
+    def a_la_vista(paso, minimo):
+        pag.wait_for_timeout(900)        # la hoja baja (0,2 s), puede bajar otra vez si el viaje no cabe, y se reencuadra
+        m = ev(js_puntos)
+        if m['n'] < minimo or m['fuera']:
+            fallos.append(f'{donde}: la salida o el destino no quedan entre la cabecera y la hoja ({paso}): {m}')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('.cerca-marca', timeout=5000)
+        antes = ev(limites)
+        pag.fill('#adv-hasta', 'tol')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_selector('#adv-lista .adv-fila', timeout=8000)
+        a_la_vista('salida y destino', 2)
+        # La hoja se ha desplazado hasta la primera opción (o hasta donde da de sí)
+        primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), f = document.querySelector('#adv-lista .adv-fila');
+          return { arriba: Math.round(f.getBoundingClientRect().top - c.getBoundingClientRect().top), tope: c.scrollTop >= c.scrollHeight - c.clientHeight - 1 }; })()""")
+        if not (0 <= primera['arriba'] <= 30 or (primera['tope'] and primera['arriba'] >= 0)):
+            fallos.append(f'{donde}: la hoja no se desplaza hasta la primera opción ({primera})')
+        tocar(pag, '#adv-fila-0')
+        pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
+        a_la_vista('opción abierta', 3)
+        tocar(pag, '#adv-borrar')
+        pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
+        if ev(limites) != antes:
+            fallos.append(f'{donde}: al cerrar el viaje no vuelven el zoom mínimo y los límites del mapa ({antes} → {ev(limites)})')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
@@ -3197,11 +3293,15 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
+            if a.lengua == 'es':
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
             if a.con_ubicacion:
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '404')
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '503')
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, 'lejos')
                 fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, True)   # 360 px y letra grande
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True)
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True, (43.0330, -2.4110), 'Oñati')
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)

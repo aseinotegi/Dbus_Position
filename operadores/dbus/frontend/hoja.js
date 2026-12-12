@@ -25,7 +25,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   function alternarHoja(abrir) {
     const h = $('#hoja-buses');
     const nueva = abrir ?? h.dataset.abierta !== 'true';
-    h.classList.remove('mitad');           // la media altura de un viaje (planifica.js) se deja al mover la hoja a mano
+    h.classList.remove('mitad', 'baja');   // la media altura de un viaje (planifica.js) se deja al mover la hoja a mano
     h.dataset.abierta = String(nueva);
     if (nueva) fuera.alSubirHoja?.();      // subir la hoja (asa, arrastre o «Ver lista») cierra el seguimiento de un bus
     $('#hoja-asa').setAttribute('aria-expanded', String(nueva));

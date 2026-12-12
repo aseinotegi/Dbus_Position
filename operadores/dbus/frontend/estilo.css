@@ -354,7 +354,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .pestanas-hoja button { min-width: 0; line-height: 1.1; padding-inline: 8px; }
 .hoja-cuerpo { overflow-x: hidden; }
 @media (max-width: 420px) { .pestanas-hoja button { padding-inline: 6px; font-size: .8rem; } }
-#mapa.planificando .leaflet-overlay-pane, #mapa.planificando .leaflet-paradas-pane { opacity: .25; }
+#mapa.planificando .leaflet-overlay-pane, #mapa.planificando .leaflet-paradas-pane, #mapa.planificando .leaflet-bidegorris-pane { opacity: .25; }
 /* Con un viaje a la vista, los vehículos de todas las líneas también se atenúan (como sus líneas); tu punto, no.
    !important: Leaflet y el agrupador ponen la opacidad de cada marca en línea */
 #mapa.planificando .leaflet-marker-pane > :not(.yo-marca), #mapa.planificando .leaflet-tooltip.hace { opacity: .25 !important; }
@@ -363,6 +363,8 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   /* Con las opciones del viaje, la hoja baja a media altura y el viaje se encuadra en el mapa de arriba (como Google Maps o Citymapper);
      al tocar el asa o un campo del formulario vuelve a crecer */
   .hoja-buses.viajando.mitad[data-abierta="true"] { max-height: 50%; }
+  /* Un viaje largo que no cabe sobre la hoja a media altura: la hoja baja un poco más */
+  .hoja-buses.viajando.mitad.baja[data-abierta="true"] { max-height: 34%; }
 }
 /* El título del viaje con un destino largo: dos líneas como mucho (el nombre entero está en el campo) */
 .hoja-buses.viajando .hoja-resumen b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

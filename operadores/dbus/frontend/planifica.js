@@ -58,7 +58,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#panel-cerca').classList.remove('viajando');
     $p('#hoja-buses').classList.remove('viajando');
     $p('#adv-viaje').hidden = true;
-    $p('#hoja-buses').classList.remove('mitad');
+    $p('#hoja-buses').classList.remove('mitad', 'baja');
+    soltarMapa();
     $p('#adv-borrar').hidden = true;
     $p('#adv-lista').innerHTML = '';
     $p('#adv-honesta').textContent = '';
@@ -174,6 +175,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       pintar(d, aviso);
     } catch { if (n === v.pedida) nota(t('El planificador no responde. Inténtalo de nuevo en unos segundos.')); }
   }
+  function aLaPrimera() {
+    const primera = $p('#adv-lista .adv-fila'), cuerpo = $p('#hoja-cuerpo');
+    if (!primera || !cuerpo) return;
+    const zoom = cuerpo.getBoundingClientRect().height / (cuerpo.clientHeight || 1) || 1;     // «Texto grande» aumenta la hoja con CSS zoom
+    cuerpo.scrollTop += (primera.getBoundingClientRect().top - cuerpo.getBoundingClientRect().top) / zoom - 8;
+  }
+  // Si desplazas la hoja tú, ya no se mueve sola
+  ['touchstart', 'wheel'].forEach((e) => $p('#hoja-cuerpo').addEventListener(e, () => { v.desplazar = false; }, { passive: true }));
   function limpiarResultados() {
     v.datos = null; v.abierta = -1; v.limites = null;
     $p('#adv-lista').innerHTML = '';
@@ -191,7 +200,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     nota(its.length ? `${aviso}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
       : `${aviso}${t('No hay viajes ese día a partir de esa hora.')}`);
     if (its.length) mediaAltura();
-    $p('#adv-nota').scrollIntoView?.({ block: 'nearest' });      // con «Salir a las…» abierto, la respuesta puede quedar debajo
+    // La hoja se desplaza hasta la primera opción (sin opciones, hasta la nota que lo dice); otra vez cuando baja a media altura
+    v.desplazar = its.length > 0;
+    if (v.desplazar) aLaPrimera(); else $p('#adv-nota').scrollIntoView?.({ block: 'nearest' });
     extremos();
   }
 
@@ -243,10 +254,25 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     encuadrarTrasHoja();
   }
   // En el móvil, con opciones a la vista, la hoja baja a media altura para que se vea el viaje (hoja.js la quita al mover la hoja)
-  const mediaAltura = () => { if (innerWidth < 900) $p('#hoja-buses').classList.add('mitad'); };
-  document.querySelectorAll('#adv-hasta, #adv-desde').forEach((c) => c.addEventListener('focus', () => $p('#hoja-buses').classList.remove('mitad')));
+  const mediaAltura = () => { if (innerWidth < 900) { $p('#hoja-buses').classList.remove('baja'); $p('#hoja-buses').classList.add('mitad'); } };
+  document.querySelectorAll('#adv-hasta, #adv-desde').forEach((c) => c.addEventListener('focus', () => $p('#hoja-buses').classList.remove('mitad', 'baja')));
+  // Lo que el viaje cambia del mapa (más alejamiento y margen fuera de Gipuzkoa) se deshace al cerrarlo
+  let limitesFondo = null;
+  function soltarMapa() {
+    if (estado.minZoomViaje == null && !limitesFondo) return;
+    estado.minZoomViaje = null;
+    window.limitarAlFondo?.();
+    if (limitesFondo) { mapa.setMaxBounds(limitesFondo); limitesFondo = null; }
+  }
   // El viaje se encuadra en la parte del mapa que se ve: sin la cabecera, la barra ni la hoja (lo mismo que ⌖, centrar.js).
   // Si la hoja tapa casi todo, en el mapa sin la cabecera, que es lo que se verá al recogerla
+  // El zoom con el que `limites` cabe en el mapa menos `margen` (getBoundsZoom de Leaflet no baja del zoom mínimo, que es justo lo que se quiere saber)
+  function zoomQueCabe(limites, margen) {
+    const z = mapa.getZoom(), a = mapa.project(limites.getNorthWest(), z), b = mapa.project(limites.getSouthEast(), z);
+    const libre = mapa.getSize().subtract(margen);
+    const escala = Math.min(libre.x / Math.max(1, b.x - a.x), libre.y / Math.max(1, b.y - a.y));
+    return escala > 0 ? Math.min(17, Math.floor(mapa.getScaleZoom(escala, z))) : 8;
+  }
   function encuadrar() {
     if (!v.limites) return;
     mapa.invalidateSize({ pan: false });
@@ -256,6 +282,18 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     const arriba = m.arriba + 30;
     let abajo = m.abajo + 30;
     if (caja.height - arriba - abajo < 160) abajo = Math.min(caja.height * 0.3, 160);
+    // La salida y el destino, siempre a la vista: si no caben con el alejamiento normal, primero un zoom menos; si tampoco, en
+    // el móvil la hoja baja más (y se vuelve a encuadrar al cambiar de tamaño); y si aun así no, lo que haga falta (hasta 8)
+    const necesita = zoomQueCabe(v.limites, L.point(m.izq + m.der + 60, arriba + abajo));
+    const fondo = estado.minZoomFondo ?? mapa.getMinZoom(), hoja = $p('#hoja-buses');
+    if (necesita < fondo - 1 && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
+      hoja.classList.add('baja');
+      reencuadrarHasta = performance.now() + 2000;
+    }
+    estado.minZoomViaje = necesita < fondo ? (hoja.classList.contains('baja') || innerWidth >= 900 ? necesita : Math.max(necesita, fondo - 1)) : null;
+    window.limitarAlFondo?.();
+    // Gipuzkoa limita el mapa: con la hoja encima, un viaje junto al borde no se podría subir a la parte visible
+    if (!limitesFondo && mapa.options.maxBounds) { limitesFondo = mapa.options.maxBounds; mapa.setMaxBounds(limitesFondo.pad(0.5)); }
     mapa.fitBounds(v.limites, { paddingTopLeft: [m.izq + 30, arriba], paddingBottomRight: [m.der + 30, abajo], maxZoom: 17, animate: false });
   }
   // La hoja cambia de altura con una transición (0,2 s) que, con el navegador cargado, puede empezar tarde: se encuadra ya y
@@ -264,7 +302,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   let reencuadrarHasta = 0, fotograma = 0;
   new ResizeObserver(() => {
     if (performance.now() > reencuadrarHasta || fotograma) return;
-    fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); });
+    fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); if (v.desplazar) aLaPrimera(); });
   }).observe($p('#hoja-buses'));
   function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; }
   window.vistaPlan = () => { if (v.limites && capaPlan.getLayers().length) { encuadrar(); return true; } return false; };

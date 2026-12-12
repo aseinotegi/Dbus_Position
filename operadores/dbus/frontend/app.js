@@ -204,8 +204,10 @@ const { cargarLineas, cargarAvisos } = lineas;
 const GIPUZKOA = L.latLngBounds([42.9, -2.65], [43.45, -1.7]);   // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
 // Fuera de este recuadro el fondo está en blanco y parecía que el mapa no cargaba: no se puede salir arrastrando ni
 // alejarse tanto que se vea el borde (el zoom mínimo es el que deja la pantalla entera dentro del recuadro)
+// Con un viaje abierto (planifica.js), `estado.minZoomViaje` deja alejar más para que quepan la salida y el destino
 function limitarAlFondo() {
-  mapa.setMinZoom(Math.max(8, mapa.getBoundsZoom(GIPUZKOA, true)));
+  estado.minZoomFondo = Math.max(8, mapa.getBoundsZoom(GIPUZKOA, true));
+  mapa.setMinZoom(estado.minZoomViaje != null ? Math.max(8, Math.min(estado.minZoomFondo, estado.minZoomViaje)) : estado.minZoomFondo);
 }
 mapa.options.maxBoundsViscosity = 1;
 mapa.setMaxBounds(GIPUZKOA);
@@ -286,4 +288,4 @@ iniciarInformacion({ abrirVista });
 bici.iniciar();
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
-Object.assign(window, { mapa, estado, cambiarTab, alternarHoja });
+Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo });
