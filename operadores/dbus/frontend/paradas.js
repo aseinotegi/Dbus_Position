@@ -98,7 +98,7 @@ export function agruparEstaciones(paradas, distancia = distHaversine) {
 }
 
 
-export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, enfocarBus, tus, alAbrir, abrirPila, reloj = Date.now }) {
+export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, apodoLinea = () => '', enfocarBus, tus, alAbrir, abrirPila, alCambiarAbierta, reloj = Date.now }) {
   const $ = (s) => document.querySelector(s);
   const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
   const iconos = {};
@@ -223,7 +223,8 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   // Misma tarjeta sencilla que Dbus, para cualquier operador: línea, destino y lo que falta
   function htmlParadaPlataforma(d, p) {
     const titulo = p.tipo === 'tren' ? t('Estación {n}', { n: d.nombre }) : d.nombre;
-    const sub = [d.municipio, d.operador].filter(Boolean).map(esc).join(' · ');
+    // Con el nombre con que la gente conoce la línea: «Lasarte-Oria · Euskotren · Topo» (#199)
+    const sub = [d.municipio, d.operador, ...new Set(d.lineas.map(apodoLinea).filter(Boolean))].filter(Boolean).map(esc).join(' · ');
     const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`
       // Renfe da sus avisos de línea con la estación solo en el texto («LOIOLA. Ascensores…»): en cada estación, solo los suyos
       + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea])));
@@ -278,28 +279,48 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   // Tarjeta de una parada: en el móvil, hoja desde abajo (no tapa los controles); en pantallas anchas, ventana
   const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
   let abiertaEn = null, focoAlCerrar = null, ventana = null;      // focoAlCerrar: la marca de pila a la que vuelve el foco con Escape
+  // #199: la parada o estación cuya ficha está abierta y ha cargado bien (`estado.paradaAbierta = { ids }`). Mientras está, el mapa
+  // no pinta las burbujas de tus paradas (la hoja da los minutos) y de tus líneas solo deja lo que llega a ella. La lista de una
+  // pila, un tren o una estación de bici no cuentan. `turno` descarta la carga de una ficha que ya se cerró o se sustituyó;
+  // `ventanaAbierta`: en pantallas anchas, la ventana de esa parada (al cerrarla, el mapa vuelve a como estaba)
+  let turno = 0, ventanaAbierta = null;
+  estado.paradaAbierta ??= null;
+  function ponerAbierta(p) {
+    const nueva = p ? { ids: [...(p.ids || [p.id])] } : null;
+    if ((nueva?.ids.join() ?? null) === (estado.paradaAbierta?.ids.join() ?? null)) return;
+    estado.paradaAbierta = nueva;
+    alCambiarAbierta?.();
+  }
   // `alMostrar(raiz)`: lo que hace falta una vez pintada la tarjeta (la lista de una pila); `zoomMin`: hasta dónde acerca el mapa en el móvil
   async function abrirTarjeta(latlng, cargar, parada, { alMostrar, zoomMin = 16, foco = null } = {}) {
     focoAlCerrar = foco;
     alAbrir?.();       // abrir una parada cierra «seguir este bus»: su píldora taparía la ficha entera (z-index igual, más abajo en el DOM)
     abiertaEn = reloj();
+    const mio = ++turno;
+    if (!parada) ponerAbierta(null);      // una pila, un tren o una bici: vuelve lo de tus líneas. Otra parada: lo decide al cargar
     if (!esMovil()) {
       // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
       // La lista de una pila (alMostrar) crece al llegar las salidas: altura máxima del 60 % con desplazamiento dentro
       const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24],
         ...(alMostrar ? { maxHeight: Math.round(mapa.getSize().y * 0.6) } : {}) })
-        .setLatLng(latlng).setContent(t('Cargando…')).openOn(mapa);
-      ventana = pop;
+        .setLatLng(latlng).setContent(t('Cargando…'));
+      ventana = pop;                    // antes de abrirla: al cerrarse la anterior, esta carga sigue siendo la vigente
+      ventanaAbierta = null;            // la anterior se cierra sin devolver las burbujas: esta parada decide al cargar
+      pop.openOn(mapa);
       try {
         // Un nodo, no un texto: ventana.update() (al crecer con las salidas) vuelve a poner el contenido y con un texto borraría lo cargado
         const nodo = document.createElement('div');
         nodo.className = 'popup-parada';
         nodo.innerHTML = await cargar();
         pop.setContent(nodo);
+        if (parada && mio === turno) { ventanaAbierta = pop; ponerAbierta(parada); }
         activarEnlacesBus(pop.getElement());
         tus.ponerEstrella(pop.getElement(), parada);
         alMostrar?.(pop.getElement());
-      } catch { pop.setContent(t('No se pudo cargar la parada.')); }
+      } catch {
+        pop.setContent(t('No se pudo cargar la parada.'));
+        if (mio === turno) ponerAbierta(null);
+      }
       return;
     }
     const hoja = $('#hoja-parada'), cuerpo = $('#hoja-parada-cuerpo');
@@ -309,12 +330,19 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     mapa.setView(latlng, Math.max(mapa.getZoom(), zoomMin), { animate: false });
     mapa.panBy([0, Math.round(hoja.offsetHeight / 2)], { animate: false });
     try {
-      cuerpo.innerHTML = await cargar();
+      const html = await cargar();
+      if (mio !== turno) return;           // se cerró o se abrió otra mientras cargaba
+      cuerpo.innerHTML = html;
+      if (parada) ponerAbierta(parada);
       activarEnlacesBus(cuerpo);
       tus.ponerEstrella(cuerpo, parada);
       alMostrar?.(cuerpo);
       if (alMostrar) dejarVisible(latlng);
-    } catch { cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`; }
+    } catch {
+      if (mio !== turno) return;
+      cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`;
+      ponerAbierta(null);
+    }
   }
   // La hoja de una pila crece al cargar las salidas: si tapa la marca, el mapa se desplaza lo justo para que quede por encima
   // Al llegar las salidas: en el móvil, con la hoja visible, el mapa se desplaza para que la marca quede sobre ella; en pantallas
@@ -325,7 +353,17 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     const limite = hoja.getBoundingClientRect().top - mapa.getContainer().getBoundingClientRect().top - MARGEN_MARCA_PX, y = mapa.latLngToContainerPoint(latlng).y;
     if (y > limite) mapa.panBy([0, Math.round(y - limite)], { animate: false });
   }
-  function cerrarTarjeta() { $('#hoja-parada').hidden = true; }
+  // En el móvil, la hoja; en pantallas anchas, la ventana se cierra con su ✕ o tocando el mapa (popupclose, abajo)
+  function cerrarTarjeta() {
+    $('#hoja-parada').hidden = true;
+    if (!esMovil()) return;
+    turno++;
+    ponerAbierta(null);
+  }
+  mapa.on('popupclose', (e) => {
+    if (e.popup === ventana) turno++;
+    if (e.popup === ventanaAbierta) { ventanaAbierta = null; ponerAbierta(null); }
+  });
   $('#hoja-parada-cerrar').onclick = cerrarTarjeta;
   mapa.on('click', () => { if (tocarMapaCierra(reloj(), abiertaEn)) cerrarTarjeta(); });
   // Escape cierra solo lo de más arriba: la hoja y, si no hay, la ventana (en pantallas anchas la ficha y la lista de una pila son una

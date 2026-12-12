@@ -12,7 +12,7 @@ import { crearBuses } from './buses.js';
 import { GRUPOS, crearParadas } from './paradas.js';
 import { crearTrenes, REFRESCO_TRENES_MS } from './trenes.js';
 import { crearCerca, centrarAlPrimerFix } from './cerca.js';
-import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada } from './salidas.js';
+import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada, apodoLinea } from './salidas.js';
 import { crearLineasMapa } from './lineasmapa.js';
 import { crearFavoritas, lineasValidas, REFRESCO_FAV_MS } from './favoritas.js';
 import { crearHorarios } from './horarios.js';
@@ -102,10 +102,12 @@ function cambiarSeleccion(nueva) {
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
 const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => operadores.verGrupo(g), lineaFoco: () => lineaFoco(), lineasActivas: () => lineasActivas(),
-  avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, enfocarBus: (id) => enfocarBus(id),
+  avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, apodoLinea, enfocarBus: (id) => enfocarBus(id),
   tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) },
   abrirPila: (lista, latlng) => pilas.abrir(lista, latlng),
-  alAbrir: () => seguir.cerrar({ hoja: false, vista: false }) });   // «Tus paradas» se crea justo debajo, ya con las paradas
+  alAbrir: () => seguir.cerrar({ hoja: false, vista: false }),   // «Tus paradas» se crea justo debajo, ya con las paradas
+  // #199: al abrir o cerrar la ficha de una parada, tus líneas se repintan con lo que ya hay (sin pedir nada al servidor)
+  alCambiarAbierta: () => { favoritas.recalcularCerca(); lm.pintarMias(); } });
 const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d),
   abrirVista, avisar: (...a) => favoritas.mostrarToast(...a), alCambiar: () => favoritos.pintar(), hayLineas: () => vl.favoritas.length > 0 });
 const pilas = crearPilas({ paradas, tus, etiquetaSalida, htmlSalidas: htmlSalidasTus });

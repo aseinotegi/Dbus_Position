@@ -2169,6 +2169,239 @@ def comprobar_caras_de_pila(nav, base, cache, lengua, capturas=None):
     return fallos
 
 
+# #199: el mapa dice lo mismo que la hoja. Invariante para todo el humo (se instala en cada página): con la ficha de una parada
+# cargada (hoja en el móvil o ventana en pantallas anchas; la lista de una pila, un tren o una bici no cuentan) no hay ninguna
+# burbuja de «tus paradas»; y cada fila de burbuja da los minutos y el destino de la primera salida de su sentido, tal como
+# llegó de /api/plan/favoritas (se copia la respuesta al vuelo). Cada incumplimiento se apunta una sola vez.
+JS_INVARIANTE = r"""(() => {
+  const fav = new Map(), vistos = new Set();
+  const avisar = (m) => { if (!vistos.has(m)) { vistos.add(m); window.__humoInvariante?.(m); } };
+  const orig = window.fetch.bind(window);
+  window.fetch = async (...a) => {
+    const r = await orig(...a);
+    try {
+      const u = String(a[0]?.url || a[0]);
+      if (u.includes('/api/plan/favoritas') && r.ok) { const d = await r.clone().json(); (d.favoritas || []).forEach((f) => fav.set(f.linea, f)); }
+    } catch { /* no es JSON: la app lo verá */ }
+    return r;
+  };
+  const corto = (d) => (d || '').split(/\s*-\s*/)[0];
+  const FICHA = '.parada-card:not(.bici-card):not(:has(.tren-datos))';
+  function revisar() {
+    const hoja = document.querySelector('#hoja-parada');
+    // (una ventana que se está cerrando se queda 200 ms en el DOM con opacidad 0 mientras se desvanece: ya no cuenta)
+    const ficha = (hoja && !hoja.hidden && hoja.querySelector(FICHA)) || [...document.querySelectorAll('.leaflet-popup ' + FICHA)].find((e) => e.closest('.leaflet-popup').style.opacity !== '0');
+    const mias = document.querySelectorAll('.parada-mia');
+    if (ficha && mias.length) avisar(`hay ${mias.length} burbuja(s) de tus paradas con la ficha de «${ficha.querySelector('h3')?.textContent.trim().slice(0, 60)}» abierta`);
+    for (const fila of document.querySelectorAll('.pm-fila')) {
+      const f = fav.get(fila.dataset.linea), s = f?.sentidos?.[Number(fila.dataset.k)];
+      if (!s) { avisar(`burbuja de la ${fila.dataset.linea} (sentido ${fila.dataset.k}) sin sentido en la respuesta de favoritas`); continue; }
+      const x = s.proximas?.[0], txt = fila.textContent, min = fila.querySelector('b')?.textContent || '', hacia = fila.querySelector('small')?.textContent || '';
+      const destino = corto(x?.destino || s.destino);
+      if (hacia.trim() !== '→ ' + destino || (x && x.minutos >= 1 && x.minutos < 60 && !new RegExp(`(^|\\D)${x.minutos}(\\D|$)`).test(min)))
+        avisar(`la burbuja «${txt.trim()}» no es la primera salida de su sentido (${x ? x.minutos + ' min' : 'sin salidas'} → ${destino})`);
+    }
+  }
+  new MutationObserver(revisar).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class'], characterData: true });
+})();"""
+
+
+def vigilar_invariante(pag, fallos, donde):
+    pag.expose_function('__humoInvariante', lambda m: fallos.append(f'invariante #199 ({donde}): {m}'))
+    pag.add_init_script(JS_INVARIANTE)
+
+
+# Lasarte con la T1 en el mapa (la captura del director, 11/12/2026): estación de cabecera con dos andenes, el próximo tren va
+# a Irun (7 min) y el siguiente a Hendaia (22 min), que es el destino principal del sentido. A mitad de línea (Añorga), dos
+# sentidos. Y una favorita de Dbus en su parada (el id «dbus:500» de la favorita es el de la parada que se abre)
+LAS = (43.2685, -2.0190)
+ANO = (43.2960, -2.0050)
+DB = (43.3100, -1.9900)
+LASARTE_LINEA = {'clave': 'euskotren|T1', 'operador': 'euskotren', 'linea': 'T1', 'grupo': 'euskotren', 'color': '#bfcf3a', 'destinos': ['Lasarte-Oria', 'Hendaia', 'Irun']}
+LASARTE_DBUS = {'clave': 'dbus|28', 'operador': 'dbus', 'linea': '28', 'grupo': 'dbus', 'color': None, 'destinos': ['Amara', 'Benta Berri']}
+T1 = {'operador': 'euskotren', 'grupo': 'euskotren', 'linea': 'T1', 'nombre': 'Lasarte/Oria-Hendaia', 'color': '#bfcf3a', 'modo': 'tren'}
+pas = lambda m, v, d, **k: {'minutos': m, 'hora': '10:%02d' % m, 'tiempo_real': True, 'viaje': v, 'destino': d, **k}
+LASARTE_VARIANTES = {
+    'cabecera': {'yo': (LAS[0] + 0.0008, LAS[1] - 0.0010), 'linea': LASARTE_LINEA, 'favoritas': [{**T1, 'sentidos': [
+        {'destino': 'Hendaia', 'destinos': ['Hendaia', 'Irun'], 'parada': {'id': 'euskotren:LAS1', 'nombre': 'Lasarte-Oria', 'lat': LAS[0], 'lon': LAS[1], 'distancia_m': 130},
+         'proximas': [pas(7, 'vIrun', 'Irun'), pas(22, 'vHend', 'Hendaia')]}]}]},
+    'mitad': {'yo': (ANO[0] + 0.0005, ANO[1]), 'linea': LASARTE_LINEA, 'favoritas': [{**T1, 'sentidos': [
+        {'destino': 'Hendaia', 'destinos': ['Hendaia', 'Irun'], 'parada': {'id': 'euskotren:ANO1', 'nombre': 'Añorga', 'lat': ANO[0], 'lon': ANO[1], 'distancia_m': 60},
+         'proximas': [pas(4, 'vH', 'Hendaia'), pas(12, 'vI', 'Irun')]},
+        {'destino': 'Lasarte-Oria', 'destinos': ['Lasarte-Oria'], 'parada': {'id': 'euskotren:ANO2', 'nombre': 'Añorga', 'lat': ANO[0] + 0.0015, 'lon': ANO[1] + 0.0010, 'distancia_m': 140},
+         'proximas': [pas(6, 'vL', 'Lasarte-Oria')]}]}]},
+    'dbus': {'yo': (DB[0] + 0.0005, DB[1]), 'linea': LASARTE_DBUS, 'favoritas': [{'operador': 'dbus', 'grupo': 'dbus', 'linea': '28', 'nombre': 'Amara-Benta Berri', 'color': None, 'modo': 'bus', 'sentidos': [
+        {'destino': 'Amara', 'destinos': ['Amara'], 'parada': {'id': 'dbus:500', 'nombre': 'Easo', 'lat': DB[0], 'lon': DB[1], 'distancia_m': 55},
+         'proximas': [pas(3, '00010028000100001000', 'Amara')]},
+        {'destino': 'Benta Berri', 'destinos': ['Benta Berri'], 'parada': {'id': 'dbus:501', 'nombre': 'Easo 2', 'lat': DB[0] + 0.0018, 'lon': DB[1] + 0.0012, 'distancia_m': 200},
+         'proximas': [pas(5, '00010028000200001000', 'Benta Berri')]}]}]},
+}
+LASARTE_PARADAS = [['euskotren:LAS1', 'Lasarte-Oria', 'Lasarte-Oria', LAS[0], LAS[1], 'euskotren', 'tren'],
+                   ['euskotren:LAS2', 'Lasarte-Oria', 'Lasarte-Oria', LAS[0] + 0.0003, LAS[1], 'euskotren', 'tren'],
+                   ['euskotren:ANO1', 'Añorga', 'Donostia', ANO[0], ANO[1], 'euskotren', 'tren'],
+                   ['euskotren:ANO2', 'Añorga', 'Donostia', ANO[0] + 0.0015, ANO[1] + 0.0010, 'euskotren', 'tren'],
+                   ['dbus:500', 'Easo', 'Donostia', DB[0], DB[1], 'dbus', 'bus'], ['dbus:501', 'Easo 2', 'Donostia', DB[0] + 0.0018, DB[1] + 0.0012, 'dbus', 'bus']]
+# Lo que da la hoja de cada andén o parada: lo mismo que las favoritas (son la misma previsión). Como el servidor, `operador` es el nombre
+T1H = {**T1, 'operador': 'Euskotren', 'operador_id': 'euskotren'}
+LASARTE_HOJAS = {
+    'euskotren:LAS1': [{**T1H, 'destino': 'Irun', 'pasos': [pas(7, 'vIrun', 'Irun', posicion=True)]},
+                       {**T1H, 'destino': 'Hendaia', 'pasos': [pas(22, 'vHend', 'Hendaia', posicion=True)]}],
+    'euskotren:LAS2': [],
+    'euskotren:ANO1': [{**T1H, 'destino': 'Hendaia', 'pasos': [pas(4, 'vH', 'Hendaia', posicion=True)]},
+                       {**T1H, 'destino': 'Irun', 'pasos': [pas(12, 'vI', 'Irun', posicion=True)]}],
+    'euskotren:ANO2': [{**T1H, 'destino': 'Lasarte-Oria', 'pasos': [pas(6, 'vL', 'Lasarte-Oria', posicion=True)]}],
+}
+LASARTE_TRENES = [{'grupo': 'euskotren', 'linea': 'T1', 'destino': d, 'operador': 'Euskotren', 'lat': lat, 'lon': lon, 'viaje': v, 'proxima': p,
+                   'tiempo_real': True, 'retraso_s': 0, 'fuente': 'estimada', 'hacia_siguiente': [[lat, lon], [lat + 0.0005, lon]]}
+                  for v, d, p, lat, lon in (('vIrun', 'Irun', 'Lasarte-Oria', LAS[0] + 0.006, LAS[1] + 0.008), ('vHend', 'Hendaia', 'Añorga', ANO[0] + 0.01, ANO[1] + 0.01),
+                                            ('vH', 'Hendaia', 'Añorga', ANO[0] - 0.008, ANO[1] - 0.006), ('vL', 'Lasarte-Oria', 'Añorga', ANO[0] + 0.009, ANO[1] + 0.007))]
+LASARTE_LISTAS = {'euskotren': [{'operador': 'euskotren', 'linea': 'E1', 'nombre': 'Matiko (Bilbao)-Pasaia', 'grupo': 'euskotren', 'color': '#1747a6', 'destinos': ['Pasaia', 'Ermua']},
+                                {'operador': 'euskotren', 'linea': 'T0', 'nombre': 'Añorga-Pasaia', 'grupo': 'euskotren', 'color': '#e30613', 'destinos': ['Pasaia', 'Añorga-Donostia']},
+                                {**T1, 'destinos': ['Lasarte-Oria', 'Hendaia', 'Irun']}],
+                  'dbus': [{'operador': 'dbus', 'linea': '28', 'nombre': 'Amara-Benta Berri', 'grupo': 'dbus', 'color': None, 'destinos': ['Amara', 'Benta Berri']}]}
+APODO = {'es': 'Topo', 'eu': 'Topoa', 'en': 'Topo'}
+
+
+def comprobar_lasarte(nav, base, cache, lengua, ancho=390, capturas=None, variantes=('cabecera', 'mitad', 'dbus'), prefijo='frontend-199-humo'):
+    """#199, escenario «lasarte»: 1) con la hoja cerrada, una sola burbuja con los minutos y el destino del próximo tren («7 min → Irun»,
+    sin «Hendaia»); 2) con la estación abierta, ninguna burbuja y los destinos de los halos están en la hoja; al cerrar, la burbuja vuelve;
+    3) a mitad de línea (dos sentidos), abrir una parada quita la burbuja y el halo del otro; 4) la invariante en todo el escenario;
+    5) en Líneas, «el topo» da la T1. También con una favorita de Dbus en su parada."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    for variante in variantes:
+        v = LASARTE_VARIANTES[variante]
+        donde = f'lasarte/{variante}'
+        dbus = variante == 'dbus'
+        vehiculos_dbus = [{'id': f'bus-{i}', 'viaje_id': fp['proximas'][0]['viaje'], 'linea': '28', 'lat': fp['parada']['lat'] - 0.004 * (i + 1), 'lon': fp['parada']['lon'] - 0.003,
+                           'rumbo': 45, 'destino': fp['destino'], 'gps_utc': GPS, 'rastro': []} for i, fp in enumerate(v['favoritas'][0]['sentidos'])] if dbus else []
+        salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': LASARTE_PARADAS}, '/api/plan/vehiculos': {'vehiculos': [] if dbus else LASARTE_TRENES},
+                   '/api/datos': {**SALIDAS['/api/datos'], 'lineas': ['28'] if dbus else ['E5'], 'vehiculos': vehiculos_dbus or SALIDAS['/api/datos']['vehiculos']},
+                   '/api/rutas': [{'linea': '28', 'nombre': 'Amara-Benta Berri', 'gps': True}] if dbus else SALIDAS['/api/rutas']}
+
+        def api(route, *_, salidas=salidas, v=v):
+            url = route.request.url
+            ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+            cuerpo = None
+            if ruta == '/api/plan/favoritas':
+                cuerpo = {'favoritas': v['favoritas']}
+            elif ruta == '/api/plan/parada':
+                pid = q.get('id', [''])[0]
+                nombre = next((p[1] for p in LASARTE_PARADAS if p[0] == pid), 'Parada')
+                cuerpo = {'nombre': nombre, 'municipio': next((p[2] for p in LASARTE_PARADAS if p[0] == pid), ''), 'operador': 'Euskotren', 'lineas': LASARTE_HOJAS.get(pid, [])}
+            elif ruta == '/api/parada':
+                pid = q.get('id', [''])[0]
+                sent = next((s for s in v['favoritas'][0]['sentidos'] if s['parada']['id'] == f'dbus:{pid}'), None)
+                cuerpo = {'id': pid, 'nombre': sent['parada']['nombre'] if sent else 'Parada', 'grupos': [] if not sent else
+                          [{'linea': '28', 'destino': x['destino'], 'pasos': [{'minutos': x['minutos'], 'origen': 'gps'}]} for x in sent['proximas']]}
+            elif ruta == '/api/plan/tramo':
+                pid = q.get('parada', [''])[0]
+                par = next((p for p in LASARTE_PARADAS if p[0] == pid), None)
+                desde = [float(q['lat'][0]), float(q['lon'][0])] if 'lat' in q else [par[3] - 0.004, par[4] - 0.004] if par else [0, 0]
+                cuerpo = {'puntos': [desde, [(desde[0] + par[3]) / 2, desde[1]], [par[3], par[4]]], 'aproximado': False} if par else None
+            elif ruta == '/api/plan/lineas':
+                cuerpo = {'lineas': LASARTE_LISTAS.get(q.get('grupo', [''])[0], [])}
+            elif ruta in salidas:
+                cuerpo = salidas[ruta]
+            if cuerpo is None:
+                fallos.append(f'{donde}: sin dato de prueba para {ruta}')
+                route.fulfill(status=404, content_type='application/json', body='{}')
+            else:
+                route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=ancho < 900, has_touch=ancho < 900, locale=lengua,
+                              geolocation={'latitude': v['yo'][0], 'longitude': v['yo'][1]}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, donde=donde: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        vigilar_invariante(pag, fallos, donde)
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"""if (!sessionStorage.getItem('humo.lasarte')) {{ sessionStorage.setItem('humo.lasarte', '1');
+          localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
+          localStorage.setItem('plataforma.favoritas', {json.dumps(json.dumps([v['linea']]))});
+          localStorage.setItem('plataforma.enMapa', JSON.stringify({{ t: Date.now(), claves: ['{v['linea']['clave']}'] }})); }}""")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        pag.wait_for_function('window.__mapa', timeout=15000)
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        mias = lambda: pag.evaluate("[...document.querySelectorAll('.parada-mia .pm-fila')].map((e) => `${e.querySelector('b').textContent} ${e.querySelector('small').textContent}`)")
+        etiquetas = lambda: pag.evaluate("[...document.querySelectorAll('.destino-bus')].filter((e) => e.checkVisibility()).map((e) => e.textContent.replace('→', '').trim())")
+        hoja_abierta = "(() => { const h = document.querySelector('#hoja-parada'); return (h && !h.hidden && h.querySelector('.parada-card')) || document.querySelector('.leaflet-popup .parada-card'); })()"
+        filas_hoja = lambda: pag.evaluate("[...document.querySelectorAll('#hoja-parada:not([hidden]) .llegadas li .dest, .leaflet-popup .llegadas li .dest')].map((e) => e.textContent.trim().split(/\\s*-\\s*/)[0])")
+        try:
+            pag.wait_for_selector('.parada-mia', timeout=8000)
+            pag.wait_for_selector('.destino-bus', state='attached', timeout=8000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: con la ubicación y la línea en el mapa no sale la burbuja de tu parada o el halo del vehículo que llega ({mias()})')
+            ctx.close()
+            continue
+        pag.wait_for_timeout(600)
+        b = mias()
+        esperadas = {'cabecera': [('7', 'Irun', 'Hendaia')], 'mitad': [('4', 'Hendaia', None), ('6', 'Lasarte', None)], 'dbus': [('3', 'Amara', None), ('5', 'Benta', None)]}[variante]
+        # 1) Hoja cerrada: una burbuja por sentido, con los minutos y el destino del próximo
+        # (las burbujas salen en el DOM en el orden de los sentidos)
+        if len(b) != len(esperadas) or any(not re.search(rf'(^|\D){m} min', t) or f'→ {d}' not in t or (no and no in t) for t, (m, d, no) in zip(b, esperadas)):
+            fallos.append(f'{donde}: hoja cerrada: se esperaban {len(esperadas)} burbuja(s) {esperadas} y hay {b}')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/{prefijo}-{variante}-{lengua}-{ancho}-cerrada.png')
+        etq_antes = etiquetas()
+        # 2) Abrir la parada desde su burbuja (el primer sentido)
+        tocar(pag, '.pm-fila[data-k="0"]') if ancho < 900 else pag.click('.pm-fila[data-k="0"]')
+        try:
+            pag.wait_for_function(hoja_abierta, timeout=5000)
+            pag.wait_for_timeout(400)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: tocar la burbuja no abre la ficha de su parada')
+            ctx.close()
+            continue
+        filas = filas_hoja()
+        etq = etiquetas()
+        if mias():
+            fallos.append(f'{donde}: con la ficha abierta sigue habiendo burbujas ({mias()})')
+        if any(e not in filas for e in etq):
+            fallos.append(f'{donde}: con la ficha abierta, un halo dice un destino que no está en la hoja (halos {etq}, hoja {filas})')
+        if variante != 'cabecera' and len(etq) >= len(etq_antes):
+            fallos.append(f'{donde}: al abrir la parada de un sentido debe irse el halo del otro (antes {etq_antes}, ahora {etq})')
+        if variante == 'cabecera':
+            sub = pag.evaluate("(document.querySelector('#hoja-parada:not([hidden]) .parada-card h3 .nombre') || document.querySelector('.leaflet-popup .parada-card h3 .nombre'))?.textContent || ''")
+            if sub != f'Lasarte-Oria · Euskotren · {APODO[lengua]}':
+                fallos.append(f'{donde}: la hoja de la estación debe decir «Lasarte-Oria · Euskotren · {APODO[lengua]}» y dice «{sub}»')
+            if filas != ['Irun', 'Hendaia']:
+                fallos.append(f'{donde}: la hoja debe dar Irun y Hendaia, por ese orden ({filas})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/{prefijo}-{variante}-{lengua}-{ancho}-abierta.png')
+        # Al cerrar, la burbuja vuelve
+        if ancho < 900:
+            tocar(pag, '#hoja-parada-cerrar')
+        else:
+            pag.keyboard.press('Escape')
+        try:
+            pag.wait_for_function(f"document.querySelectorAll('.parada-mia').length === {len(esperadas)}", timeout=4000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: al cerrar la ficha no vuelven las burbujas ({mias()})')
+        # 5) Líneas: «el topo» da la T1
+        if variante == 'cabecera' and ancho < 900:
+            tocar(pag, '.pestana-app[data-vista="lineas"]')
+            pag.wait_for_selector('#vl-buscador', timeout=5000)
+            pag.fill('#vl-buscador', 'el topo')
+            pag.wait_for_timeout(300)
+            res = pag.evaluate("[...document.querySelectorAll('#vl-cuerpo .vl-linea')].map((b) => [b.dataset.linea, b.querySelector('small')?.textContent || ''])")
+            if not res or {r[0] for r in res} != {'T1'} or res[-1][1] != f'Euskotren · {APODO[lengua]}':     # en «Tus líneas» y en los resultados
+                fallos.append(f'{donde}: en Líneas, «el topo» debe dar solo la T1 con «Euskotren · {APODO[lengua]}» ({res})')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/{prefijo}-lineas-el-topo-{lengua}-{ancho}.png')
+        ctx.close()
+    print(f'lasarte ({lengua}, {ancho} px): {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
@@ -2248,6 +2481,7 @@ def main(argv=None) -> int:
                 fallos.append(f'consola: {m.text} {m.location.get("url", "")}')
         pag.on('console', consola)
         pag.on('pageerror', lambda e: fallos.append(f'excepción: {e.stack or e}'))
+        vigilar_invariante(pag, fallos, f'humo {a.lengua} {a.modo}')
         pag.route(CDN, lambda r: r.fulfill(
             body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
             content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
@@ -2382,6 +2616,8 @@ def main(argv=None) -> int:
             fallos += comprobar_lugar_persistente(pag, a.lengua, a.capturas)
         if not a.junto_al_bus:
             fallos += comprobar_idioma_recarga(pag, a.lengua)
+        if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
+            fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)

@@ -1,6 +1,6 @@
 /* Textos y colores de las salidas, las líneas y los avisos: funciones puras (sin DOM ni Leaflet), usadas por Tus líneas,
    la ficha de línea, las tarjetas de parada y Cerca. Los textos salen por t()/idioma de i18n.js (globales). */
-import { esc, color } from './util.js';
+import { esc, color, sinTildes } from './util.js';
 import { GRUPOS } from './paradas.js';
 
 export const claveFav = (l) => `${l.operador}|${l.linea}`;
@@ -49,6 +49,18 @@ export function tintaSobre(c) {
   if (!m) return '#fff';
   const n = parseInt(m[1], 16);
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 165 ? '#111418' : '#fff';
+}
+// #199: el nombre con que la gente conoce una línea, aparte de su código (la placa sigue diciendo «T1»). Solo las que
+// lo tienen claro: la T0 (Añorga–Pasaia) no va entre Lasarte y Hendaia, así que no es «el Topo»
+// (las salidas de una parada traen en `operador` el nombre, «Euskotren», y el código en `operador_id`)
+const APODOS = { 'euskotren|T1': 'Topo' };
+const apodoBase = (l) => (l ? APODOS[`${l.operador_id || l.operador || l.grupo}|${l.linea}`] || '' : '');
+export const apodoLinea = (l) => { const a = apodoBase(l); return a ? t(a) : ''; };
+// ¿Busca «q» esa línea por su apodo? Sin mayúsculas ni tildes y en los tres idiomas: «topo», «el topo» y «topoa» dan la T1
+export function buscaApodo(l, q) {
+  const b = sinTildes(q), base = apodoBase(l);
+  if (!b || !base) return false;
+  return [base, apodoLinea(l)].map(sinTildes).some((a) => a.includes(b) || b.includes(a));
 }
 export const destinoCorto = (d) => (d || '').split(/\s*-\s*/)[0];
 export const placaTono = (f, k) => { const c = tonoSentido(colorLinea(f), k); return `<span class="placa-linea" style="--c:${c};color:${tintaSobre(c)}">${esc(f.linea)}</span>`; };
