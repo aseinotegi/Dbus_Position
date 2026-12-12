@@ -22,6 +22,7 @@ repiten.
 | **modelos-evaluador** | Dueño de la medición: datos reservados, registro de experimentos, veredicto y vigilancia diaria | opus |
 | **frontend** | La app: mapa, Cerca, horarios, i18n ES/EU/EN, accesibilidad, Capacitor, modo repetición | opus |
 | **operacion** | Despliegue, vigilancia, copias, seguridad, CI, Raspberry, Cloudflare, base de experimentos | opus |
+| **probador** | Prueba cada cambio visible como una persona normal, en móvil y en ordenador, con capturas: APTO o CAMBIOS, justificando cada objeción (otras apps, normas, pruebas). Cuestiona lo que hacemos | opus |
 | **revisor** | Revisa cada PR: APROBADO o BLOQUEADO. Mantiene el registro de calidad | opus |
 | **uso** | Mide los límites de 5 h y semanal; en «pausa» bloquea lanzar agentes y programa en cron la reanudación | haiku |
 | **lanzamiento** | Temporal: fichas de las tiendas, privacidad, formularios, normas de Apple y Google | sonnet |
@@ -69,6 +70,9 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
    y hacer push, `git worktree remove .claude/worktrees/<agente>-<tema>`. El aislamiento automático de Claude Code
    (`isolation: worktree`) no se usa: en Windows rechaza sus propios worktrees al comparar `c:` con `C:`.
 3. **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
+   **Probador** (decisión del director, 12/12/2026): en todo PR que cambie lo que se ve, después del revisor, prueba
+   la app como una persona en móvil y ordenador y responde APTO o CAMBIOS. Sin APTO no se fusiona. Sus propuestas
+   justificadas van al estratega y, si son de producto, al director: ese es el bucle director → equipo → probador.
 4. **Maestro**: con APROBADO y la CI en verde, añade a la rama su commit de CHANGELOG, versión y diario; si el
    cambio cierra o abre un Qxx, el revisor añade el suyo en `docs/calidad/README.md`. Espera la CI y fusiona
    (`gh pr merge N --merge --delete-branch`).

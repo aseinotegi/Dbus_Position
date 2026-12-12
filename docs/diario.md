@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · sin versión · Nuevo agente: probador
+- **Decisión del director**: tras varias versiones con fallos visibles que el revisor no vio (icono de Favoritos en
+  escritorio, pilas de paradas, la cara de Lurraldebus verde lisa en la pila de Urbieta), entra un **probador** (Opus)
+  que usa la app como una persona en móvil y ordenador, con mapa real y datos de producción, compara cada marca con
+  su referencia y cuestiona el diseño justificándolo (otras apps, normas, pruebas). Va tras el revisor en todo PR que
+  cambie lo que se ve; sin APTO no se fusiona.
+- **Por qué no bastaba el revisor**: comprueba criterios medibles (centrado, solapes, textos cortados) y el código;
+  en el PR #192 midió 3266 marcas «centradas», pero nadie preguntó si la cara verde se parecía a una parada de
+  Lurraldebus. El probador hace la pregunta del director: «¿esto está bien y no hay nada raro?».
+
 ## 12/12/2026 (sábado) · sin versión · frontend y backend pasan a Opus
 - **Decisión del director**: tras varios fallos visuales que llegaron a producción (icono de Favoritos, pilas de
   paradas), `frontend` y `backend` pasan de Sonnet a Opus «para que resuelvan mejor los temas». `lanzamiento` sigue en
