@@ -131,7 +131,9 @@ class TestCatalogoDelServicio(unittest.TestCase):
             hoy = red_del_dia(date.today().isoformat())
             servicio.previsto = (date.today(), dict(hoy), None, None, {})
             lid = hoy['paradas']['tren:D']['lugar']
-            l = servicio.lugar(lid)
+            lugar = getattr(servicio, 'lugar', None)
+            self.assertIsNotNone(lugar, 'el servicio debe dar un lugar del buscador por su id')
+            l = lugar(lid)
             self.assertIsNotNone(l, 'el id del buscador debe encontrarse en la red prevista')
             self.assertEqual(l['paradas'], ['tren:D'])
 
