@@ -4756,7 +4756,7 @@ class TestADondeVas203(unittest.TestCase):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         eu, en = (i18n.split(f'const {d} = {{')[1].split('\n};')[0] for d in ('EU', 'EN'))
         for texto in ('¿A dónde vas?', 'Parada, calle, barrio o municipio', 'Borrar el destino', 'Cuándo', 'Ahora', 'Dentro de 30 minutos',
-                      'Dentro de 1 hora', 'Elegir hora…', 'Hora', 'Ver el primero del día siguiente', 'Desde', 'Día'):
+                      'Dentro de 1 hora', 'Salir a las…', 'Hora de salida', 'Ver el primero del día siguiente', 'Desde', 'Día'):
             self.assertIn(f"'{texto}':", eu, f'euskera: {texto}')
             self.assertIn(f"'{texto}':", en, f'inglés: {texto}')
 

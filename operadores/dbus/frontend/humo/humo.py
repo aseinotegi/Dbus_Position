@@ -2637,6 +2637,19 @@ JS_ADV_FILAS = """() => {
 }"""
 
 
+# El viaje dibujado (salida, destino y trazado) cae entero en la parte del mapa que se ve: bajo la cabecera, encima de la hoja
+JS_VIAJE_A_LA_VISTA = """() => {
+  const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+  const cab = r('.cabecera'), hoja = r('#hoja-buses');
+  const arriba = cab && cab.height ? cab.bottom : 0, abajo = hoja && hoja.height ? hoja.top : innerHeight;
+  const cosas = [...document.querySelectorAll('.leaflet-planPuntos-pane path, .leaflet-plan-pane path')].map((p) => p.getBoundingClientRect())
+    .filter((b) => b.width || b.height);
+  return { arriba: Math.round(arriba), abajo: Math.round(abajo), n: cosas.length,
+    fuera: cosas.filter((b) => b.top < arriba - 1 || b.bottom > abajo + 1 || b.left < -1 || b.right > innerWidth + 1)
+      .map((b) => [b.top, b.bottom, b.left, b.right].map(Math.round)) };
+}"""
+
+
 def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None, grande=False):
     """#203: «¿A dónde vas?» en Cerca. Sugerencias de 48 px con recuento; sin ubicación pide «Desde»; la petición lleva fecha y hora;
     la lista y las marcas de Cerca se apartan; «+1 h» da opciones con «horario» y la nota honesta; una opción se despliega y se
@@ -2709,6 +2722,14 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         if lengua != 'es':
             fallos.extend(f'{donde}: sin traducir ({paso}): «{x}»' for x in ev(JS_VISIBLE, CASTELLANO.pattern))
         return m
+    def a_la_vista(paso, minimo):
+        """En el móvil, sin tocar nada más: la hoja baja a media altura y el viaje queda entero en el mapa que se ve."""
+        if not movil:
+            return
+        pag.wait_for_timeout(450)              # la hoja baja con una transición de 0,2 s y se vuelve a encuadrar a los 260 ms
+        m = ev(JS_VIAJE_A_LA_VISTA)
+        if m['n'] < minimo or m['fuera'] or m['abajo'] - m['arriba'] < 160:
+            fallos.append(f'{donde}: el viaje no queda entero a la vista entre la cabecera y la hoja ({paso}): {m}')
     def esperar_filas(paso):
         try:
             pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length > 0", timeout=8000)
@@ -2748,6 +2769,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         visibles = ev("[...document.querySelectorAll('#cerca-lista .cerca-tarjeta, #cerca-panel button, .cerca-marca')].filter((e) => e.checkVisibility()).length")
         if visibles:
             fallos.append(f'{donde}: con un viaje abierto siguen a la vista {visibles} tarjetas, botones o marcas de Cerca')
+        a_la_vista('ahora: salida y destino', 2)
         medir('ahora')
         foto('2-ahora')
         pulsar('#adv [data-cuando="60"]')
@@ -2765,6 +2787,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         if ev("document.querySelector('#adv-fila-0').getAttribute('aria-expanded')") != 'true' or ev("document.querySelectorAll('.leaflet-plan-pane path').length") < 2:
             fallos.append(f'{donde}: al tocar una opción no se despliega o no se dibuja en el mapa')
+        a_la_vista('opción abierta: su trazado', 5)
         medir('desplegada')
         foto('4-desplegada')
         # Una hora que ya pasó hoy (08:00 con el reloj a las 18:00) salta a Mañana, lo dice y espera a que el día esté preparado
@@ -2780,8 +2803,24 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             fallos.append(f'{donde}: una hora pasada no avisa del salto a mañana («{nota()}»)')
         if ev("document.querySelector('#adv-dias [aria-pressed=\"true\"]')?.dataset.fecha") != manana or (pedidas[-1].get('fecha'), pedidas[-1].get('hora')) != (manana, '08:00'):
             fallos.append(f'{donde}: una hora pasada debe pedir mañana a las 08:00 y marcar Mañana ({pedidas[-1]})')
+        # «Salir a las…» no se queda sola en otra fila por el idioma o la letra: va en la de los atajos o a todo lo ancho, en una línea;
+        # con Mañana elegido, la fila de días enseña «Hoy» entero
+        cuando = ev("""(() => { const c = (s) => document.querySelector(s).getBoundingClientRect(), b = c('#adv [data-cuando="elegir"]'),
+          a = c('#adv [data-cuando="ahora"]'), g = c('#adv .adv-cuando'), f = c('#adv-dias'), hoy = c('#adv-dias button');
+          return { alto: b.height, altoAhora: a.height, enSuFila: Math.abs(b.top - a.top) < 2, todoAncho: b.width >= g.width - 2,
+                   hoyIzq: Math.round(hoy.left - f.left), hoyDer: Math.round(f.right - hoy.right) }; })()""")
+        if cuando['alto'] > cuando['altoAhora'] + 2 or not (cuando['enSuFila'] or cuando['todoAncho']) or cuando['hoyIzq'] < -1 or cuando['hoyDer'] < -1:
+            fallos.append(f'{donde}: «Salir a las…» salta sola de línea o la fila de días corta «Hoy» ({cuando})')
         medir('hora pasada')
         foto('5-hora-pasada')
+        # El tercer día (pasado mañana) también cabe sin cortar «Hoy»: la fila se mueve solo si el elegido no se ve entero
+        pulsar('#adv-dias button:nth-child(3)')
+        pag.wait_for_timeout(200)
+        dias = ev("(() => { const f = document.querySelector('#adv-dias').getBoundingClientRect(), h = document.querySelector('#adv-dias button').getBoundingClientRect(),"
+                 " e = document.querySelector('#adv-dias [aria-pressed=\"true\"]').getBoundingClientRect();"
+                 " return { hoyIzq: Math.round(h.left - f.left), elegidoDer: Math.round(f.right - e.right) }; })()")
+        if dias['elegidoDer'] >= 0 and dias['hoyIzq'] < -1:
+            fallos.append(f'{donde}: con el tercer día elegido y a la vista, la fila de días corta «Hoy» ({dias})')
         # Hoy a las 22:00, un búho que llega pasada la medianoche (24:21): hora de reloj y «(+1 día)» una sola vez
         pulsar(f'#adv-dias [data-fecha="{hoy.isoformat()}"]')
         pag.fill('#adv-hora', '22:00')
@@ -2820,7 +2859,8 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
 
 
 def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
-    """#203: los dos reintentos de planifica.js tienen tope. `modo='404'`: el planificador no encuentra el id del destino;
+    """#203: los reintentos de planifica.js tienen tope. `modo='lejos'`: la respuesta habla de otro sitio (a más de 1 km del
+    destino elegido); se repite UNA vez con coordenadas y se pintan sus opciones. `modo='404'`: el planificador no encuentra el id del destino;
     se repite UNA vez con coordenadas (lat,lon de 5 decimales como mucho) y, si vuelve a dar 404, «No se pudo calcular el
     viaje.» sin una tercera petición. `modo='503'`: «se está preparando» sin fin; 1 + MAX_REINTENTOS (8) peticiones y el
     aviso «El planificador no responde…». El reloj de la página es falso: las esperas entre reintentos se saltan."""
@@ -2837,6 +2877,12 @@ def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
             pedidas.append({k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()})
             if modo == '404':
                 return route.fulfill(status=404, content_type='application/json', body='{"detail":"Lugar desconocido"}')
+            if modo == 'lejos':      # el id L1 es otro sitio en la red de ese día (a 11 km); con coordenadas, el bueno
+                d = ADV_DESTINOS[0]
+                hasta = {'nombre': 'Aristegi', 'lat': d['lat'] + 0.1, 'lon': d['lon']} if pedidas[-1].get('hasta') == 'L1' else {'nombre': 'y', 'lat': d['lat'], 'lon': d['lon']}
+                return route.fulfill(status=200, content_type='application/json', body=json.dumps(
+                    {'fecha': pedidas[-1].get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]}, 'hasta': hasta,
+                     'tiempo_real': None, 'itinerarios': [adv_itinerario('18:00', '18:05', '18:20', '28', '#2b8a3e')]}))
             return route.fulfill(status=503, headers={'Retry-After': '3'}, content_type='application/json',
                                  body=json.dumps({'detail': 'La red de ese día aún se está preparando'}))
         cuerpo = {'lugares': ADV_DESTINOS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta)
@@ -2886,7 +2932,16 @@ def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
         pag.fill('#adv-hasta', 'ama')
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
-        if modo == '404':
+        if modo == 'lejos':
+            if esperar(2, 'respuesta de otro sitio'):
+                if not (coord.match(pedidas[1].get('hasta', '')) and pedidas[0].get('hasta') == 'L1'):
+                    fallos.append(f'{donde}: con la respuesta a 11 km debía repetirse con las coordenadas del destino ({pedidas[:2]})')
+                try:
+                    pag.wait_for_selector('#adv-lista .adv-fila', timeout=5000)
+                except PlaywrightTimeout:
+                    fallos.append(f'{donde}: tras repetir con coordenadas no salen opciones («{nota()}»)')
+                sin_mas(2, 'tras repetir con coordenadas')
+        elif modo == '404':
             if esperar(2, 'tras el 404'):
                 p1, p2 = pedidas[0], pedidas[1]
                 if p1.get('hasta') != 'L1':
@@ -3145,6 +3200,8 @@ def main(argv=None) -> int:
             if a.con_ubicacion:
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '404')
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '503')
+                fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, 'lejos')
+                fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, True)   # 360 px y letra grande
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)

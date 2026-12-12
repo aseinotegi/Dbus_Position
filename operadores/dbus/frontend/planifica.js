@@ -4,6 +4,7 @@
    `window` (mapa, estado). Lo puro está en viaje.js y el buscador de lugares en buscalugar.js. */
 import { crearBuscaLugar } from './buscalugar.js';
 import { ubicacionUtil, nombreLugar } from './cerca.js';
+import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo } from './viaje.js';
@@ -57,6 +58,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#panel-cerca').classList.remove('viajando');
     $p('#hoja-buses').classList.remove('viajando');
     $p('#adv-viaje').hidden = true;
+    $p('#hoja-buses').classList.remove('mitad');
     $p('#adv-borrar').hidden = true;
     $p('#adv-lista').innerHTML = '';
     $p('#adv-honesta').textContent = '';
@@ -95,7 +97,13 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       `<button type="button" class="adv-dia-b" data-fecha="${f}" aria-pressed="${f === (v.momento?.fecha ?? v.eleccion.fecha)}">${textoDia(f, i)}</button>`).join('');
     $p('#adv-dias').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { v.eleccion.fecha = b.dataset.fecha; pintarCuando(); buscar(); }));
     const dia = $p('#adv-dias [aria-pressed="true"]');           // el día elegido, siempre a la vista en la fila
-    if (dia) dia.parentElement.scrollLeft = dia.offsetLeft - (dia.parentElement.clientWidth - dia.offsetWidth) / 2;
+    // El día elegido, a la vista, moviendo la fila lo justo: «Hoy» y «Mañana» se ven enteros sin desplazar; si hay que moverla,
+    // asoma parte del siguiente (o del anterior), que indica que se puede deslizar
+    if (dia) {
+      const fila = dia.parentElement, f = fila.getBoundingClientRect(), d = dia.getBoundingClientRect();
+      if (d.right > f.right) fila.scrollLeft += d.right - f.right + 48;
+      else if (d.left < f.left) fila.scrollLeft -= f.left - d.left + 48;
+    }
     if ($p('#adv-hora').value !== v.eleccion.hora) $p('#adv-hora').value = v.eleccion.hora;
   }
   document.querySelectorAll('#adv [data-cuando]').forEach((b) => b.addEventListener('click', () => {
@@ -125,6 +133,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
 
   // ---------------------------------------------------------------- búsqueda
   // `coords`: el planificador no siempre encuentra el id de un lugar en la red de otro día (404): se repite una vez con sus coordenadas
+  // ¿La respuesta habla de otro sitio que el pedido? (más de 1 km: el id de un lugar puede ser otro en la red de otro día, #210)
+  const lejos = (a, b) => [a?.lat, a?.lon, b?.lat, b?.lon].every(Number.isFinite)
+    && Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(b.lat * Math.PI / 180)) * 111_320 > 1000;
   const valor = (l, coords) => (coords && Number.isFinite(l.lat) && Number.isFinite(l.lon) ? coordenadas(l.lat, l.lon) : l.valor);
   async function buscar({ intento = 0, coords = false } = {}) {
     clearTimeout(v.reintento);
@@ -158,6 +169,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       }
       const d = await r.json();
       if (n !== v.pedida) return;
+      // Un viaje a otro sitio con el nombre bueno sería falso: se repite una vez con las coordenadas de lo elegido
+      if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
       pintar(d, aviso);
     } catch { if (n === v.pedida) nota(t('El planificador no responde. Inténtalo de nuevo en unos segundos.')); }
   }
@@ -177,7 +190,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);
     nota(its.length ? `${aviso}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
       : `${aviso}${t('No hay viajes ese día a partir de esa hora.')}`);
-    $p('#adv-nota').scrollIntoView?.({ block: 'nearest' });      // con «Elegir hora» abierto, la respuesta puede quedar debajo
+    if (its.length) mediaAltura();
+    $p('#adv-nota').scrollIntoView?.({ block: 'nearest' });      // con «Salir a las…» abierto, la respuesta puede quedar debajo
     extremos();
   }
 
@@ -192,6 +206,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     });
     v.abierta = abrir ? i : -1;
     if (!abrir) { extremos(); return; }
+    mediaAltura();
     $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); setTimeout(encuadrar, 260); });
     dibujar(v.datos.itinerarios[i]);
   }
@@ -227,16 +242,21 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     v.limites = L.latLngBounds(puntos);
     encuadrarTrasHoja();
   }
-  // El viaje se encuadra en la parte del mapa que se ve (debajo de la cabecera y encima de la hoja); si la hoja tapa casi
-  // todo, en el mapa entero, que es lo que se verá al recogerla
+  // En el móvil, con opciones a la vista, la hoja baja a media altura para que se vea el viaje (hoja.js la quita al mover la hoja)
+  const mediaAltura = () => { if (innerWidth < 900) $p('#hoja-buses').classList.add('mitad'); };
+  document.querySelectorAll('#adv-hasta, #adv-desde').forEach((c) => c.addEventListener('focus', () => $p('#hoja-buses').classList.remove('mitad')));
+  // El viaje se encuadra en la parte del mapa que se ve: sin la cabecera, la barra ni la hoja (lo mismo que ⌖, centrar.js).
+  // Si la hoja tapa casi todo, en el mapa sin la cabecera, que es lo que se verá al recogerla
   function encuadrar() {
     if (!v.limites) return;
     mapa.invalidateSize({ pan: false });
-    const m = contenedor.getBoundingClientRect(), h = $p('#hoja-buses').getBoundingClientRect(), cab = $p('.cabecera')?.getBoundingClientRect();
-    const arriba = Math.max(0, (cab?.bottom ?? m.top) - m.top) + 30;
-    let abajo = innerWidth >= 900 ? 40 : Math.max(40, m.bottom - h.top + 20);
-    if (m.height - arriba - abajo < 160) abajo = Math.min(m.height * 0.3, 160);
-    mapa.fitBounds(v.limites, { paddingTopLeft: [30, arriba], paddingBottomRight: [30, abajo], maxZoom: 17, animate: false });
+    const caja = contenedor.getBoundingClientRect();
+    const m = margenesTapados(caja, TAPAN_MAPA.map((s) => $p(s)?.getBoundingClientRect()).filter(Boolean),
+      { top: 0, left: 0, right: innerWidth, bottom: innerHeight });
+    const arriba = m.arriba + 30;
+    let abajo = m.abajo + 30;
+    if (caja.height - arriba - abajo < 160) abajo = Math.min(caja.height * 0.3, 160);
+    mapa.fitBounds(v.limites, { paddingTopLeft: [m.izq + 30, arriba], paddingBottomRight: [m.der + 30, abajo], maxZoom: 17, animate: false });
   }
   // La hoja crece con una transición (0,2 s): se encuadra ya y otra vez cuando ha terminado de crecer
   function encuadrarTrasHoja() { encuadrar(); setTimeout(encuadrar, 260); }

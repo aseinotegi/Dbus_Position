@@ -170,7 +170,7 @@ const EU = {
   'Línea {l} en el mapa': '{l} linea mapan', 'Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.': 'Aukeratu zein ikusi mapan. Bat ere ez badago, mapak dena erakusten du.', 'Quitar del mapa: {lista}': 'Kendu mapatik: {lista}', 'El mapa vuelve a enseñarlo todo': 'Mapak dena erakusten du berriro',
   // «¿A dónde vas?» (#203). Euskera pendiente de revisión humana (B6).
   '¿A dónde vas?': 'Nora zoaz?', 'Parada, calle, barrio o municipio': 'Geltokia, kalea, auzoa edo udalerria', 'Borrar el destino': 'Helmuga ezabatu',
-  'Cuándo': 'Noiz', 'Ahora': 'Orain', 'Dentro de 30 minutos': '30 minutu barru', 'Dentro de 1 hora': 'Ordubete barru', 'Elegir hora…': 'Ordua aukeratu…', 'Hora': 'Ordua',
+  'Cuándo': 'Noiz', 'Ahora': 'Orain', 'Dentro de 30 minutos': '30 minutu barru', 'Dentro de 1 hora': 'Ordubete barru', 'Salir a las…': 'Irteteko ordua…', 'Hora de salida': 'Irteteko ordua',
   'Ver el primero del día siguiente': 'Hurrengo eguneko lehena ikusi', 'Viaje a {p}': 'Bidaia: {p}', 'Elige desde dónde sales.': 'Aukeratu nondik irtengo zaren.',
   'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'Ordu hori gaur pasatu da: biharkoa erakusten dizugu.', 'Preparando ese día…': 'Egun hori prestatzen…',
   '1 opción': 'Aukera 1', '{n} opciones': '{n} aukera', 'No hay viajes ese día a partir de esa hora.': 'Ez dago bidaiarik egun horretan ordu horretatik aurrera.',
@@ -328,7 +328,7 @@ const EN = {
   'Línea {l} en el mapa': 'Line {l} on the map', 'Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.': 'Choose which ones to show on the map. With none, the map shows everything.', 'Quitar del mapa: {lista}': 'Remove from the map: {lista}', 'El mapa vuelve a enseñarlo todo': 'The map shows everything again',
   // «¿A dónde vas?» (#203)
   '¿A dónde vas?': 'Where are you going?', 'Parada, calle, barrio o municipio': 'Stop, street, neighbourhood or town', 'Borrar el destino': 'Clear the destination',
-  'Cuándo': 'When', 'Ahora': 'Now', 'Dentro de 30 minutos': 'In 30 minutes', 'Dentro de 1 hora': 'In 1 hour', 'Elegir hora…': 'Choose a time…', 'Hora': 'Time',
+  'Cuándo': 'When', 'Ahora': 'Now', 'Dentro de 30 minutos': 'In 30 minutes', 'Dentro de 1 hora': 'In 1 hour', 'Salir a las…': 'Leave at…', 'Hora de salida': 'Departure time',
   'Ver el primero del día siguiente': 'See the first one the next day', 'Viaje a {p}': 'Trip to {p}', 'Elige desde dónde sales.': 'Choose where you are leaving from.',
   'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'That time has already passed today: showing tomorrow.', 'Preparando ese día…': 'Preparing that day…',
   '1 opción': '1 option', '{n} opciones': '{n} options', 'No hay viajes ese día a partir de esa hora.': 'No trips that day from that time.',

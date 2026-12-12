@@ -358,7 +358,12 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 /* Con un viaje a la vista, los vehículos de todas las líneas también se atenúan (como sus líneas); tu punto, no.
    !important: Leaflet y el agrupador ponen la opacidad de cada marca en línea */
 #mapa.planificando .leaflet-marker-pane > :not(.yo-marca), #mapa.planificando .leaflet-tooltip.hace { opacity: .25 !important; }
-@media (max-width: 899px) { .hoja-buses.viajando { max-height: 80%; } }
+@media (max-width: 899px) {
+  .hoja-buses.viajando { max-height: 80%; }
+  /* Con las opciones del viaje, la hoja baja a media altura y el viaje se encuadra en el mapa de arriba (como Google Maps o Citymapper);
+     al tocar el asa o un campo del formulario vuelve a crecer */
+  .hoja-buses.viajando.mitad[data-abierta="true"] { max-height: 50%; }
+}
 /* El título del viaje con un destino largo: dos líneas como mucho (el nombre entero está en el campo) */
 .hoja-buses.viajando .hoja-resumen b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* Con un viaje abierto, la lista de Cerca se aparta (sus marcas también: el mapa enseña lo mismo que la hoja) */
@@ -391,6 +396,9 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 #adv-viaje[hidden], #adv-desde-caja[hidden], .adv-elegir[hidden] { display: none; }
 #adv-desde-caja { display: flex; flex-direction: column; gap: 6px; }
 .adv-cuando, .adv-dias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+/* «Cuándo»: tres atajos a partes iguales y «Salir a las…» en su propia fila, a todo lo ancho (no salta sola según el idioma o la letra) */
+.adv-cuando { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.adv-cuando [data-cuando="elegir"] { grid-column: 1 / -1; }
 .adv-dias { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 4px; margin-inline: -2px; scrollbar-width: thin; }
 .adv-dias button { flex: none; }
 .adv-cuando button, .adv-dias button { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--primario); background: #fff;

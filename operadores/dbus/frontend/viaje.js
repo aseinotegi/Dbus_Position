@@ -29,7 +29,7 @@ export function sumarMin({ fecha, hora }, n) {
 export const diasElegibles = (hoy) => Array.from({ length: DIAS_ELEGIBLES }, (_, i) => sumarDias(hoy, i));
 export const MINUTOS_CUANDO = { ahora: 0, 30: 30, 60: 60 };
 
-// Lo que se pide al planificador. Con «Elegir hora», una hora que ya ha pasado hoy salta a mañana (`salto`, para decirlo)
+// Lo que se pide al planificador. Con «Salir a las…», una hora que ya ha pasado hoy salta a mañana (`salto`, para decirlo)
 // y un día que ya pasó (la app abierta desde ayer) cuenta como hoy
 export function momentoPedido(cuando, ahora, eleccion) {
   if (cuando !== 'elegir' || !eleccion) return { ...sumarMin(ahora, MINUTOS_CUANDO[cuando] ?? 0), salto: false };
