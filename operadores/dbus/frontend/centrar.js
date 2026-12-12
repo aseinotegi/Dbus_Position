@@ -43,6 +43,9 @@ export function centroVisible(caja, m) {
 // Mueve el mapa para que `latlng` quede en el centro de lo visible, con `zoom`. `obstaculos` y `vista` se inyectan en las
 // pruebas; en la app salen del documento. Sin animación si la persona pide menos movimiento.
 export function centrarEnVisible(mapa, latlng, { zoom = ZOOM_UBICACION, obstaculos, vista, animar = true } = {}) {
+  // Leaflet centra con el tamaño que cree que tiene el mapa: si la caja cambió (en el ordenador, el panel lateral) y nadie se lo
+  // dijo, el punto quedaba media anchura de panel desplazado. Primero, que coincidan.
+  mapa.invalidateSize?.({ pan: false });
   const caja = mapa.getContainer().getBoundingClientRect();
   const doc = globalThis.document;
   obstaculos ??= doc ? TAPAN_MAPA.map((s) => doc.querySelector(s)?.getBoundingClientRect()).filter(Boolean) : [];
