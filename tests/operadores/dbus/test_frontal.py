@@ -35,16 +35,29 @@ class TestEstilo(unittest.TestCase):
         self.assertEqual(profundidad, 0)
         self.assertNotRegex(self.css, r',\s*\n\s*\n', 'lista de selectores sin cuerpo')
 
-    def test_en_una_pila_el_disco_de_delante_se_pinta_encima_del_de_detras(self):
-        # #190 (11/12/2026): la cara de detrás de una pila lleva `transform` y, sin z-index, se pintaba ENCIMA de la de delante: el
-        # círculo de la parada quedaba tapado por un disco liso (verde) y su icono parecía descentrado o sin círculo. La prueba
-        # mide el apilado real (elementFromPoint) en la prueba de humo; aquí, que el CSS lo ordene explícitamente
-        atras = re.search(r'\.pila \.cara\.atras \{([^}]*)\}', self.css).group(1)
-        self.assertIn('transform', atras)
-        delante = re.search(r'\.pila \.cara:not\(\.atras\) \{([^}]*)\}', self.css)
-        self.assertIsNotNone(delante, 'la cara de delante necesita su regla de apilado')
-        z = lambda regla: int(m.group(1)) if (m := re.search(r'z-index:\s*(-?\d+)', regla)) else 0
-        self.assertGreater(z(delante.group(1)), z(atras), 'delante, por encima de detrás')
+    def test_en_una_pila_cada_cara_tiene_su_orden_de_apilado_explicito(self):
+        # #190: las caras llevan `transform` y sin z-index la de detrás se pintaba encima. #195: dos caras, delante z 1 y detrás 0;
+        # tres o más, en triángulo, z 2/1/0; desplazamientos de 10 px (horizontal) y 8 px (vertical)
+        def regla(selector):
+            m = re.search(re.escape(selector) + r' \{([^}]*)\}', self.css)
+            self.assertIsNotNone(m, selector)
+            return m.group(1)
+        z = lambda r: int(re.search(r'z-index:\s*(-?\d+)', r).group(1))
+        esperado = {'.pila-caja.de2 .c1': ('-10px, 0', 1), '.pila-caja.de2 .c2': ('10px, 0', 0),
+                    '.pila-caja.de3 .c1': ('-10px, 8px', 2), '.pila-caja.de3 .c2': ('10px, 8px', 1), '.pila-caja.de3 .c3': ('0, -8px', 0)}
+        for sel, (desplazo, capa) in esperado.items():
+            r = regla(sel)
+            self.assertIn(f'translate({desplazo})', r, sel)
+            self.assertEqual(z(r), capa, sel)
+
+    def test_ninguna_regla_de_la_pila_pinta_color_propio(self):
+        # #195 (12/12/2026): la cara de detrás de Lurraldebus salía en verde liso; la parada de verdad es blanca con aro verde. La pila
+        # no declara color: cada cara hereda el estilo de su operador (`.g-lurraldebus .ip`, …)
+        for m in re.finditer(r'([^{}]*)\{([^}]*)\}', self.css):
+            sel, cuerpo = m.group(1), m.group(2)
+            if re.search(r'\.pila(?![-\w])|\.atras\b', sel):
+                self.assertNotRegex(cuerpo, r'background|border-color|fill', f'color propio en la pila: {sel.strip()}')
+                self.assertNotRegex(cuerpo, r'(?<![-\w])border:', f'borde propio en la pila: {sel.strip()}')
 
     def test_el_panel_de_tus_lineas_no_tapa_lineas_ni_cerca(self):
         self.assertRegex(self.css, r'body\[data-vista="lineas"\] \.favoritas-mapa, body\[data-vista="favoritos"\] \.favoritas-mapa, body\[data-vista="cerca"\] \.favoritas-mapa\s*\{\s*display: none')
@@ -1253,7 +1266,8 @@ const T = (id, grupo, nombre, tipo = 'bus') => ({ id, grupo, nombre, tipo });
 console.log(JSON.stringify({
   grupos: nGrupos, opciones: { radio: opcionesGrupo[0].maxClusterRadius, sinZoomDetalle: !('disableClusteringAtZoom' in opcionesGrupo[0]),
     zoomAlTocar: opcionesGrupo[0].zoomToBoundsOnClick, abanico: opcionesGrupo[0].spiderfyOnMaxZoom, panel: opcionesGrupo[0].clusterPane },
-  pilas: todos.g.clusters().map((c) => c.hijas.length), icono,
+  desplaza: p.DESPLAZA_PILA_PX, pilas: todos.g.clusters().map((c) => c.hijas.length), icono,
+  iconos: [1, 3, 4].map((n) => p.htmlIconoPila(['a', 'b', 'c', 'd'].slice(0, n).map((x, i) => T(x + i, ['dbus', 'lurraldebus', 'euskotren', 'renfe'][i], x, i == 2 ? 'tren' : 'bus')))),
   toca_pila: tocar(104, 100), toca_cercana: tocar(118, 100), toca_lejos: tocar(112, 120), sin_mouse: sinMouse,
   oculta: cuenta(ocultaLurra), lejos, cerca,
   orden: [ordenar([T('dbus:2', 'dbus', 'B'), T('lurraldebus:1', 'lurraldebus', 'A'), T('renfe:1', 'renfe', 'Z', 'tren'), T('euskotren:9', 'euskotren', 'Y', 'tren')]),
@@ -1296,9 +1310,23 @@ class TestPilasDeParadasJs(unittest.TestCase):
         self.assertEqual((i['iconSize'], i['iconAnchor']), ([44, 44], [22, 22]), 'caja tocable de 44 px')
         self.assertIn('icono-parada', i['className'])
         html = i['html']
-        self.assertLess(html.index('cara atras g-lurraldebus'), html.index('cara g-dbus'), 'el disco de detrás (2.ª parada) va antes en el DOM que el de delante (1.ª)')
+        self.assertIn('pila-caja de2', html)
+        self.assertLess(html.index('cara c2 g-lurraldebus'), html.index('cara c1 g-dbus'), 'la cara de detrás (2.ª parada) va antes en el DOM que la de delante (1.ª)')
+        self.assertEqual(html.count('<svg'), 2, '#195: cada cara lleva su glifo (la de detrás ya no es un disco liso)')
+        self.assertNotIn('atras', html)
         self.assertIn('aria-label="2 paradas aquí: A, B"', html)
         self.assertNotRegex(re.sub(r'aria-label="[^"]*"', '', html), r'>\s*\d', 'sin número en la marca')
+
+    def test_una_pila_pinta_hasta_tres_caras_sin_contador(self):
+        # #195: con 3 o más, triángulo con las tres primeras (la 4.ª solo cuenta en el aria-label y en la hoja); la cara del tren es la 3.ª
+        uno, tres, cuatro = self.s['iconos']
+        self.assertEqual(self.s['desplaza'], 10, 'el desplazamiento de las caras coincide con el del CSS (translate de 10 px)')
+        self.assertEqual((uno.count('class="cara '), tres.count('class="cara '), cuatro.count('class="cara ')), (1, 3, 3))
+        self.assertIn('pila-caja de3', tres)
+        self.assertIn('pila-caja de3', cuatro)
+        self.assertIn('t-tren', cuatro)
+        self.assertIn('4 paradas aquí', cuatro)
+        self.assertNotRegex(re.sub(r'aria-label="[^"]*"', '', cuatro), r'>\s*\d')
 
     def test_tocar_la_pila_abre_la_lista_y_gana_la_marca_mas_cercana_al_dedo(self):
         self.assertEqual(self.s['toca_pila'][0], [[['dbus:1', 'lurraldebus:1'], [100, 100]]], 'la lista, con la parada de delante primero')

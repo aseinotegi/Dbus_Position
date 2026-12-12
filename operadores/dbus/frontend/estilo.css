@@ -438,17 +438,18 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .g-renfe .ip { background: #d52b1e; }
 .g-urbano .ip { background: #e07b12; }
 .t-tren .ip { border-radius: 7px; }
-/* Pila de paradas (PA2): el icono de la de delante con un segundo disco detrás, 6 px arriba y a la derecha; sin número */
+/* Pila de paradas (PA2, #195): hasta tres caras, cada una idéntica a la parada suelta de su operador (sin color propio de la pila),
+   a 24 px con glifo de 14. Dos: lado a lado (delante a la izquierda, z 1); tres o más: triángulo. Sin número */
 .pila-caja { display: grid; place-items: center; width: 44px; height: 44px; }
 .pila .cara { grid-area: 1 / 1; display: grid; place-items: center; position: relative; }
-/* La de detrás lleva transform y por eso se pintaba ENCIMA de la de delante (el icono parecía descentrado o desaparecía, #190):
-   el orden de apilado es explícito, delante z-index 1 y detrás 0 */
-.pila .cara.atras { transform: translate(6px, -6px); z-index: 0; }
-.pila .cara:not(.atras) { z-index: 1; }
-/* El disco de detrás solo asoma como media luna: siempre con el color de su operador, nunca blanco (parecía un globo de diálogo) */
-.pila .g-lurraldebus.atras .ip { background: #3f9a2a; }
-.pila .t-tren .ip { width: 22px; height: 22px; }
-.pila .t-tren .ip svg { width: 13px; height: 13px; }
+.pila .cara .ip { width: 24px; height: 24px; }
+.pila .cara svg { width: 14px; height: 14px; }
+.pila .t-tren .ip { border-radius: 6px; }
+.pila-caja.de2 .c1 { transform: translate(-10px, 0); z-index: 1; }
+.pila-caja.de2 .c2 { transform: translate(10px, 0); z-index: 0; }
+.pila-caja.de3 .c1 { transform: translate(-10px, 8px); z-index: 2; }
+.pila-caja.de3 .c2 { transform: translate(10px, 8px); z-index: 1; }
+.pila-caja.de3 .c3 { transform: translate(0, -8px); z-index: 0; }
 .pila:focus-visible { outline: 3px solid var(--primario); border-radius: 50%; }
 /* Lista de la pila: título, frase y una tarjeta por parada (como en Cerca) */
 .pila-titulo { margin: 0; padding-right: 44px; font-size: 1.1rem; font-weight: 800; }
