@@ -1428,7 +1428,8 @@ def crear_manejador(motor, limites=None):
                 with urllib.request.urlopen(f'{base}/api/v1/{ruta}?{consulta}', timeout=25) as r:
                     return self._json(r.read(), r.status)
             except urllib.error.HTTPError as e:
-                return self._json(e.read() or b'{}', e.code)
+                espera = (e.headers.get('Retry-After') or '').strip() if e.headers else ''
+                return self._json(e.read() or b'{}', e.code, reintentar=espera if espera.isdigit() else None)
             except OSError:
                 return self._json({'detail': 'El planificador no responde'}, 503)
 

@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.76.2] · 12/12/2026 · El planificador no confunde lugares según el día
+- Al planificar un viaje para otro día, un lugar elegido en el buscador (por ejemplo, la estación de Tolosa) podía no
+  encontrarse o, peor, llevarte desde otro sitio sin avisar, porque su identificador cambiaba si ese día había otras
+  paradas. Ahora cada lugar tiene un identificador fijo que vale de hoy a 7 días; si ese día no tiene paradas, se
+  sale desde sus coordenadas.
+- Tras actualizar, el planificador rehace sus datos en segundo plano: unos minutos puede responder «preparando».
+
 ## [0.76.1] · 12/12/2026 · ⌖ te pone en el centro, y el punto se ve
 - Al tocar ⌖ (o cuando llega tu ubicación), el mapa va a ti y deja tu punto en el centro de lo que se ve, sin
   contar la hoja de abajo en el móvil ni el panel lateral en el ordenador, con zoom de calle. Antes quedaba casi
