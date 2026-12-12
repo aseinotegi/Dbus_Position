@@ -1310,6 +1310,7 @@ class TestPilasDeParadasJs(unittest.TestCase):
         self.assertEqual((i['iconSize'], i['iconAnchor']), ([44, 44], [22, 22]), 'caja tocable de 44 px')
         self.assertIn('icono-parada', i['className'])
         html = i['html']
+        self.assertEqual(self.s['opciones']['panel'], 'markerPane', '#197: la pila en la capa de las paradas sueltas, por encima de las vías (no en `paradas`, 450)')
         self.assertIn('pila-caja de2', html)
         self.assertLess(html.index('cara c2 g-lurraldebus'), html.index('cara c1 g-dbus'), 'la cara de detrás (2.ª parada) va antes en el DOM que la de delante (1.ª)')
         self.assertEqual(html.count('<svg'), 2, '#195: cada cara lleva su glifo (la de detrás ya no es un disco liso)')

@@ -2061,9 +2061,9 @@ PARADAS_PILA_SINTETICAS = [
     ['lurraldebus:t1', 'Lurra T', 'Donostia', 43.3300, -1.9800, 'lurraldebus', 'bus'],
     ['euskotren:u1', 'Tren U', 'Donostia', 43.3350, -1.9800, 'euskotren', 'tren'], ['dbus:u1', 'Dbus U', 'Donostia', 43.3350, -1.9800, 'dbus', 'bus'],
     ['euskotren:s1', 'Tren solo', 'Donostia', 43.3400, -1.9800, 'euskotren', 'tren']]
-JS_ESTILO_CARA = """(el) => { const ip = el.querySelector('.ip'), c = getComputedStyle(ip), tr = el.closest('.t-tren') || el.classList.contains('t-tren');
+JS_ESTILO_CARA = """(el) => { const ip = el.querySelector('.ip'), c = getComputedStyle(ip);
   const r = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.right, b.bottom]; };
-  return { estilo: [c.backgroundColor, c.backgroundImage, c.borderTopColor, c.borderTopWidth, tr ? '6px' : c.borderRadius].join('|'),
+  return { estilo: [c.backgroundColor, c.backgroundImage, c.borderTopColor, c.borderTopWidth, c.borderRadius].join('|'),
     fill: getComputedStyle(ip.querySelector('svg path')).fill, ip: r(ip), svg: r(ip.querySelector('svg')), grupo: el.className }; }"""
 
 
@@ -2098,6 +2098,12 @@ def comprobar_caras_de_pila(nav, base, cache, lengua, capturas=None):
             continue
         suelta[grupo] = pag.evaluate(JS_ESTILO_CARA, h)
     ver(43.316160, -1.982237)
+    # capas: la pila va en la capa de las paradas sueltas (por encima de las vías) y los buses, por encima de las dos
+    z = pag.evaluate("""() => { const zi = (e) => e ? Number(getComputedStyle(e.closest('.leaflet-pane')).zIndex) : null;
+      return { pila: zi(document.querySelector('.leaflet-marker-icon.icono-parada.pila')), suelta: zi(document.querySelector('.leaflet-marker-icon.icono-parada:not(.pila)')),
+               tramos: Number(getComputedStyle(document.querySelector('.leaflet-tramos-pane')).zIndex), lineaSel: Number(getComputedStyle(document.querySelector('.leaflet-lineaSel-pane')).zIndex) }; }""")
+    if z['pila'] is None or z['pila'] != z['suelta'] or z['pila'] <= z['tramos']:
+        fallos.append(f'Caras de pila: la pila debe pintarse en la capa de las paradas sueltas y por encima de las vías (capas {z})')
     caja = pag.query_selector('.leaflet-marker-icon.icono-parada.pila')
     if caja is None or not suelta:
         return fallos + ['Caras de pila: Urbieta 38 no sale como pila']

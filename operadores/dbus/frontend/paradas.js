@@ -70,7 +70,7 @@ export const htmlIconoPila = (lista) => {
 };
 export const crearGrupoParadas = (L, paradaDe) => L.markerClusterGroup({
   chunkedLoading: true, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
-  maxClusterRadius: RADIO_PILA_PX, clusterPane: 'paradas',
+  maxClusterRadius: RADIO_PILA_PX, clusterPane: 'markerPane',   // como las paradas sueltas: por encima de las vías (tramos, 590); los buses (+5000) siguen encima
   iconCreateFunction: (c) => L.divIcon({ className: 'icono-parada pila', iconSize: [44, 44], iconAnchor: [22, 22],
     html: htmlIconoPila(ordenarPila(c.getAllChildMarkers().map(paradaDe).filter(Boolean))) }),
 });
