@@ -146,6 +146,74 @@ class TestFavoritas(unittest.TestCase):
         self.assertEqual(oeste_s['destino'], 'Bilbao')                           # el de la próxima salida
 
 
+def red_cabecera(lineas):
+    """Red sintética: ``lineas`` es [(linea, destino, [(id, lat, lon)], [horas de salida])]. Paradas en una recta
+    norte-sur (0,001° de latitud son unos 111 m)."""
+    r = {'paradas': {}, 'trazados': {}, 'patrones': []}
+    for i, (linea, destino, paradas, salidas) in enumerate(lineas):
+        for pid, lat, lon in paradas:
+            r['paradas'][pid] = {'nombre': pid, 'lat': lat, 'lon': lon, 'operador': 'dbus', 'modos': ['bus']}
+        r['patrones'].append({'id': f'c{i}', 'operador': 'dbus', 'linea': linea, 'nombre': '', 'color': None,
+                              'modo': 'bus', 'destino': destino, 'trazado': None, 'paradas': [p[0] for p in paradas],
+                              'viajes': [{'id': f'{destino}-{t}', 'llegadas': [t + 60 * k for k in range(len(paradas))],
+                                          'salidas': [t + 60 * k for k in range(len(paradas))], 'sube': None,
+                                          'baja': None} for t in salidas]})
+    return r
+
+
+class TestReglaCabecera(unittest.TestCase):
+    """#199: junto a la cabecera, la favorita no te manda a subir a la penúltima parada para volver a donde estás."""
+    # Ida A → P → Z y vuelta Z → P → A; Z (cabecera) en 43,300, P a 900 m y A a 1,8 km al norte
+    Z, P, A = ('Z', 43.300, -1.98), ('P', 43.3081, -1.98), ('A', 43.3162, -1.98)
+
+    def linea(self):
+        return red_cabecera([('7', 'Zubieta', [self.A, self.P, self.Z], [8 * H + 300, 9 * H]),
+                             ('7', 'Altza', [self.Z, self.P, self.A], [8 * H + 600, 9 * H + 600])])
+
+    def test_a_junto_a_la_cabecera_un_solo_sentido_desde_ella(self):
+        # Usuario a 300 m al sur de Z y a 1200 m de P: antes salía también «→ Zubieta» subiendo en P, a 1,2 km
+        f = ln.favoritas(self.linea(), [('dbus', '7')], 43.2973, -1.98, 8 * H)[0]
+        self.assertEqual(len(f['sentidos']), 1)
+        s = f['sentidos'][0]
+        self.assertEqual((s['destino'], s['parada']['id']), ('Altza', 'Z'))
+        self.assertAlmostEqual(s['parada']['distancia_m'], 300, delta=10)
+        self.assertEqual(s['proximas'][0]['destino'], s['destino'])
+        self.assertEqual(s['proximas'][0]['viaje'], f'Altza-{8 * H + 600}')
+
+    def test_b_a_mitad_de_linea_dos_sentidos(self):
+        f = ln.favoritas(self.linea(), [('dbus', '7')], 43.3081, -1.98, 8 * H)[0]
+        self.assertEqual(sorted((s['destino'], s['parada']['id']) for s in f['sentidos']),
+                         [('Altza', 'P'), ('Zubieta', 'P')])
+
+    def test_c_circular_con_cabecera_y_final_juntas_se_conserva(self):
+        # Circular en los dos sentidos: la cabecera C0 y la última parada C3 a 40 m. Desde C0, el sentido contrario
+        # sube en C3 (40 m) y acaba en C0 (0 m): sin el margen caería
+        c0, c1, c2, c3 = ('C0', 43.300, -1.98), ('C1', 43.304, -1.98), ('C2', 43.304, -1.975), ('C3', 43.30036, -1.98)
+        r = red_cabecera([('C', 'Horario', [c0, c1, c2, c3], [8 * H + 300]),
+                          ('C', 'Antihorario', [c3, c2, c1, c0], [8 * H + 600])])
+        f = ln.favoritas(r, [('dbus', 'C')], 43.300, -1.98, 8 * H)[0]
+        self.assertEqual(sorted(s['destino'] for s in f['sentidos']), ['Antihorario', 'Horario'])
+
+    def test_d_viaje_corto_que_acaba_en_tu_parada_cae_y_sigue_el_largo(self):
+        # Mismo sentido A → B → C (→ D): el corto, con más viajes, acaba en C, donde estás; solo queda el largo
+        a, b, c, d = ('A', 43.300, -1.98), ('B', 43.304, -1.98), ('C', 43.308, -1.98), ('D', 43.312, -1.98)
+        r = red_cabecera([('8', 'Corto', [a, b, c], [8 * H + 60, 8 * H + 120, 8 * H + 180]),
+                          ('8', 'Largo', [a, b, c, d], [8 * H + 600])])
+        f = ln.favoritas(r, [('dbus', '8')], 43.308, -1.98, 8 * H)[0]
+        self.assertEqual(len(f['sentidos']), 1)
+        s = f['sentidos'][0]
+        self.assertEqual((s['destino'], s['destinos'], s['parada']['id']), ('Largo', ['Largo'], 'C'))
+
+    def test_e_contrato_cada_proxima_lleva_su_destino(self):
+        for lat in (43.2973, 43.3081, 43.3162, None):
+            f = ln.favoritas(self.linea(), [('dbus', '7')], lat, None if lat is None else -1.98, 8 * H)[0]
+            self.assertTrue(f['sentidos'])
+            for s in f['sentidos']:
+                self.assertTrue(s['proximas'])
+                for px in s['proximas']:
+                    self.assertIn(px['destino'], s['destinos'])
+
+
 class TestSentidoPorOrden(unittest.TestCase):
     def test_el_orden_de_paso_manda_sobre_el_rumbo(self):
         # Regresión 3/12/2026: la E1 en Anoeta juntaba Pasaia con Bilbao porque las dos salen «hacia el norte»
