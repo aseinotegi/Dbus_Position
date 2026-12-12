@@ -38,6 +38,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#subresumen').textContent = estado.viaje.titulo.sub;
   }
   function entrar() {
+    // Al cerrar el viaje, el mapa vuelve a donde estabas (como Google Maps o Citymapper)
+    v.vistaAntes ??= { centro: mapa.getCenter(), zoom: mapa.getZoom() };
     $p('#panel-cerca').classList.add('viajando');
     $p('#hoja-buses').classList.add('viajando');
     $p('#adv-viaje').hidden = false;
@@ -59,6 +61,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#hoja-buses').classList.remove('viajando');
     $p('#adv-viaje').hidden = true;
     $p('#hoja-buses').classList.remove('mitad', 'baja');
+    // Al escribir otro destino (conservarTexto) se espera al siguiente viaje; al cerrarlo de verdad, de vuelta a la vista de antes.
+    // Antes de devolver los límites: si no, devolverlos movería el mapa con una animación que se cruza con esta vista
+    if (!conservarTexto && v.vistaAntes) { mapa.setView(v.vistaAntes.centro, v.vistaAntes.zoom, { animate: false }); v.vistaAntes = null; }
     soltarMapa();
     $p('#adv-borrar').hidden = true;
     $p('#adv-lista').innerHTML = '';
@@ -152,7 +157,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     const aviso = m.salto ? `${t('Esa hora ya ha pasado hoy: te enseñamos mañana.')}\n` : '';     // en su propia línea (pre-line)
     const otra = (cambio) => buscar({ intento, coords, ...cambio });      // la misma búsqueda, otra vez
     nota(aviso + (intento ? t('Preparando ese día…') : t('Buscando…')));
-    try {
+    let d;
+    try {                                                 // solo la petición: un fallo al pintar no es que el planificador no responda
       const r = await fetch(`/api/plan/planificar?${consultaPlan(valor(o, coords), valor(v.hasta, coords), m)}`);
       if (n !== v.pedida) return;
       if (r.status === 404 && !coords) { otra({ coords: true }); return; }
@@ -168,12 +174,12 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
         nota(r.status === 503 ? t('El planificador no responde. Inténtalo de nuevo en unos segundos.') : t('No se pudo calcular el viaje.'));
         return;
       }
-      const d = await r.json();
-      if (n !== v.pedida) return;
-      // Un viaje a otro sitio con el nombre bueno sería falso: se repite una vez con las coordenadas de lo elegido
-      if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
-      pintar(d, aviso);
-    } catch { if (n === v.pedida) nota(t('El planificador no responde. Inténtalo de nuevo en unos segundos.')); }
+      d = await r.json();
+    } catch { if (n === v.pedida) nota(t('El planificador no responde. Inténtalo de nuevo en unos segundos.')); return; }
+    if (n !== v.pedida) return;
+    // Un viaje a otro sitio con el nombre bueno sería falso: se repite una vez con las coordenadas de lo elegido
+    if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
+    pintar(d, aviso);
   }
   function aLaPrimera() {
     const primera = $p('#adv-lista .adv-fila'), cuerpo = $p('#hoja-cuerpo');
@@ -261,6 +267,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   function soltarMapa() {
     if (estado.minZoomViaje == null && !limitesFondo) return;
     estado.minZoomViaje = null;
+    // Por debajo del mínimo de siempre, setMinZoom acercaría con animación y, al acabar, desharía la vista que se ponga después
+    if (estado.minZoomFondo != null && mapa.getZoom() < estado.minZoomFondo) mapa.setZoom(estado.minZoomFondo, { animate: false });
     window.limitarAlFondo?.();
     if (limitesFondo) { mapa.setMaxBounds(limitesFondo); limitesFondo = null; }
   }
@@ -292,8 +300,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     }
     estado.minZoomViaje = necesita < fondo ? (hoja.classList.contains('baja') || innerWidth >= 900 ? necesita : Math.max(necesita, fondo - 1)) : null;
     window.limitarAlFondo?.();
-    // Gipuzkoa limita el mapa: con la hoja encima, un viaje junto al borde no se podría subir a la parte visible
-    if (!limitesFondo && mapa.options.maxBounds) { limitesFondo = mapa.options.maxBounds; mapa.setMaxBounds(limitesFondo.pad(0.5)); }
+    // Gipuzkoa limita el mapa: con la hoja encima, un viaje junto al borde no se podría subir a la parte visible. Mientras
+    // dure el viaje no hay límite (soltarMapa lo devuelve al cerrarlo)
+    if (!limitesFondo && mapa.options.maxBounds) { limitesFondo = mapa.options.maxBounds; mapa.setMaxBounds(null); }
     mapa.fitBounds(v.limites, { paddingTopLeft: [m.izq + 30, arriba], paddingBottomRight: [m.der + 30, abajo], maxZoom: 17, animate: false });
   }
   // La hoja cambia de altura con una transición (0,2 s) que, con el navegador cargado, puede empezar tarde: se encuadra ya y

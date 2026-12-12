@@ -173,7 +173,7 @@ const EU = {
   'Cuándo': 'Noiz', 'Ahora': 'Orain', 'Dentro de 30 minutos': '30 minutu barru', 'Dentro de 1 hora': 'Ordubete barru', 'Salir a las…': 'Irteteko ordua…', 'Hora de salida': 'Irteteko ordua',
   'Ver el primero del día siguiente': 'Hurrengo eguneko lehena ikusi', 'Viaje a {p}': 'Bidaia: {p}', 'Elige desde dónde sales.': 'Aukeratu nondik irtengo zaren.',
   'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'Ordu hori gaur pasatu da: biharkoa erakusten dizugu.', 'Preparando ese día…': 'Egun hori prestatzen…',
-  '1 opción': 'Aukera 1', '{n} opciones': '{n} aukera', 'No hay viajes ese día a partir de esa hora.': 'Ez dago bidaiarik egun horretan ordu horretatik aurrera.',
+  '1 opción': '1 aukera', '{n} opciones': '{n} aukera', 'No hay viajes ese día a partir de esa hora.': 'Ez dago bidaiarik egun horretan ordu horretatik aurrera.',
   '(+1 día)': '(+1 egun)', 'desde {p}': 'hemendik: {p}', 'llegas {h}': 'iritsiera {h}',
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '«{x}» orduek denbora erreala dute; gainerakoak, ordutegiaren araberakoak dira.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Orduak ordutegiaren araberakoak dira. Denbora erreala autobusa martxan dagoenean agertzen da.',

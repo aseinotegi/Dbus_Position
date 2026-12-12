@@ -10,6 +10,23 @@ export const urlEstilo = (fondo) => ESTILOS[fondo] || ESTILOS.color;
 // Sin la capa de comercios y locales: en OpenStreetMap se quedan viejos y despistan
 export const sinComercios = (estilo) => ({ ...estilo, layers: estilo.layers.filter((c) => !String(c['source-layer'] || '').startsWith('poi')) });
 // Panes: z-index de cada capa propia (recorridos < bidegorris < paradas < tramos < vehículos < línea elegida)
+// Lo más que se aleja el mapa: con un viaje largo abierto (planifica.js); sin viaje, el zoom con el que se ve Gipuzkoa entera
+export const ZOOM_MIN_VIAJE = 8;
+// markercluster crea la rejilla de cada grupo para los zooms desde el mínimo del mapa al añadirlo, y la usa con el mínimo
+// de cada momento. Si el mínimo cambia (un viaje largo deja alejar hasta ZOOM_MIN_VIAJE), una alta o una baja de una marca
+// fallaba (TypeError) o las marcas no se pintaban. Al cambiar el mínimo se rehace la rejilla de todos los grupos, con su API
+// pública: clearLayers (que, fuera del mapa, también la olvida) y addLayers. Solo pasa al abrir y cerrar un viaje largo.
+export function crearRejillas(L) {
+  const grupos = new Set();
+  L.MarkerClusterGroup?.addInitHook(function () { grupos.add(this); });
+  return function rehacerRejillas() {
+    for (const g of grupos) {
+      const capas = g.getLayers();
+      g.clearLayers();
+      if (capas.length) g.addLayers(capas);
+    }
+  };
+}
 export const PANES = { bidegorris: 420, paradas: 450, tramos: 590, lineaSel: 640 };
 
 // Fondo propio: OpenStreetMap de Gipuzkoa generado cada semana en la Raspberry (mismo esquema que OpenFreeMap).

@@ -4,7 +4,7 @@
    - «Paradas cerca de ti»: ubicación del móvil → paradas cercanas, próximos pasos y dónde va el bus. */
 import { leerLS } from './util.js';
 import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
-import { crearMapa } from './mapa.js';
+import { crearMapa, crearRejillas, ZOOM_MIN_VIAJE } from './mapa.js';
 import { iniciarInformacion } from './informacion.js';
 import { crearDatos } from './datos.js';
 import { crearMovimiento } from './movimiento.js';
@@ -41,6 +41,7 @@ const estado = crearEstado(params, L, localStorage);
 /* ------------------------------------------------------------------ mapa */
 const abrirVista = (v, o) => hoja.abrirVista(v, o), alternarHoja = (a) => hoja.alternarHoja(a), cambiarTab = (t) => hoja.cambiarTab(t);   // la hoja se crea más abajo
 const mapa = crearMapa(L, params, { abrirVista });
+const rehacerRejillas = crearRejillas(L);      // antes de crear ningún grupo de markercluster
 const capaBuses = L.layerGroup().addTo(mapa);
 const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 15;
 
@@ -206,8 +207,16 @@ const GIPUZKOA = L.latLngBounds([42.9, -2.65], [43.45, -1.7]);   // = FONDO_ZONA
 // alejarse tanto que se vea el borde (el zoom mínimo es el que deja la pantalla entera dentro del recuadro)
 // Con un viaje abierto (planifica.js), `estado.minZoomViaje` deja alejar más para que quepan la salida y el destino
 function limitarAlFondo() {
-  estado.minZoomFondo = Math.max(8, mapa.getBoundsZoom(GIPUZKOA, true));
-  mapa.setMinZoom(estado.minZoomViaje != null ? Math.max(8, Math.min(estado.minZoomFondo, estado.minZoomViaje)) : estado.minZoomFondo);
+  const antes = mapa.options.minZoom;
+  estado.minZoomFondo = Math.max(ZOOM_MIN_VIAJE, mapa.getBoundsZoom(GIPUZKOA, true));
+  if (estado.minZoomViaje == null) mapa.setMinZoom(estado.minZoomFondo);
+  else {
+    // Con un viaje, solo el límite: setMinZoom acercaría con animación si el zoom actual queda por debajo, y al acabar
+    // Leaflet desharía el encuadre del viaje (que planifica.js hace justo después, sin animar)
+    mapa.options.minZoom = Math.max(ZOOM_MIN_VIAJE, Math.min(estado.minZoomFondo, estado.minZoomViaje));
+    mapa.fire('zoomlevelschange');
+  }
+  if (antes != null && mapa.options.minZoom !== antes) rehacerRejillas();
 }
 mapa.options.maxBoundsViscosity = 1;
 mapa.setMaxBounds(GIPUZKOA);

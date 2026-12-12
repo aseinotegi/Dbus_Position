@@ -3061,12 +3061,31 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
             pass
         tocar(pag, '.pestana-app[data-vista="cerca"]')
         pag.wait_for_selector('.cerca-marca', timeout=5000)
+        # Como en el iPhone en el centro de Donostia: Cerca de cerca (zoom 16, con las paradas y estaciones en su grupo). Bajar de
+        # golpe al zoom del viaje rompía markercluster (sin rejilla bajo el zoom mínimo con que se creó) y salía «no responde»
+        ev("window.mapa.setView([%f, %f], 16, { animate: false })" % ORIGEN)
+        pag.wait_for_timeout(300)
         antes = ev(limites)
+        vista_antes = ev("[window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4), window.mapa.getZoom()]")
+        marcas = "[...document.querySelectorAll('.leaflet-marker-pane > *')].filter((e) => e.checkVisibility()).length"
+        marcas_antes = ev(marcas)
         pag.fill('#adv-hasta', 'tol')
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
         pag.wait_for_selector('#adv-lista .adv-fila', timeout=8000)
         a_la_vista('salida y destino', 2)
+        # Con el mapa por debajo del zoom 11, los grupos de markercluster del mapa (paradas, autobuses) siguen admitiendo altas y
+        # bajas: llegan autobuses nuevos y se van otros mientras el viaje está abierto
+        roto = ev("""(() => { const r = []; window.mapa.eachLayer((g) => { if (!(g instanceof L.MarkerClusterGroup)) return;
+          try { const m = L.marker(window.mapa.getCenter()); g.addLayer(m); g.removeLayer(m); } catch (e) { r.push(String(e)); } });
+          if (estado.grupoParadas) try { const m = L.marker(window.mapa.getCenter()); estado.grupoParadas.addTo(window.mapa).addLayer(m);
+            estado.grupoParadas.removeLayer(m); estado.grupoParadas.remove(); } catch (e) { r.push('paradas: ' + e); }
+          return [window.mapa.getZoom(), r]; })()""")
+        if roto[1]:
+            fallos.append(f'{donde}: a zoom {roto[0]} los grupos de marcas fallan al añadir o quitar: {roto[1]}')
+        nota = ev("document.querySelector('#adv-nota').textContent")
+        if nota != ev("t('{n} opciones', { n: 2 })"):
+            fallos.append(f'{donde}: con opciones, la nota debía decir cuántas hay y dice «{nota}»')
         # La hoja se ha desplazado hasta la primera opción (o hasta donde da de sí)
         primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), f = document.querySelector('#adv-lista .adv-fila');
           return { arriba: Math.round(f.getBoundingClientRect().top - c.getBoundingClientRect().top), tope: c.scrollTop >= c.scrollHeight - c.clientHeight - 1 }; })()""")
@@ -3079,6 +3098,14 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
         if ev(limites) != antes:
             fallos.append(f'{donde}: al cerrar el viaje no vuelven el zoom mínimo y los límites del mapa ({antes} → {ev(limites)})')
+        pag.wait_for_timeout(300)
+        vista = ev("[window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4), window.mapa.getZoom()]")
+        if vista != vista_antes:
+            fallos.append(f'{donde}: al cerrar el viaje el mapa no vuelve a donde estabas ({vista_antes} → {vista})')
+        # Y con las mismas marcas (paradas, autobuses y trenes): rehacer las rejillas de markercluster no pierde ninguna
+        pag.wait_for_timeout(500)
+        if ev(marcas) != marcas_antes or not marcas_antes:
+            fallos.append(f'{donde}: al cerrar el viaje no vuelven las mismas marcas al mapa ({marcas_antes} → {ev(marcas)})')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
     ctx.close()
@@ -3310,6 +3337,8 @@ def main(argv=None) -> int:
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             if a.lengua == 'es':
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
+                for ancho, alto in ((390, 844), (412, 915), (375, 667)):      # móviles comunes: iPhone 14, Android grande, iPhone SE
+                    fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, ancho, alto, False, (43.0330, -2.4110), 'Oñati')
             if a.con_ubicacion:
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '404')
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '503')
@@ -3317,6 +3346,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, True)   # 360 px y letra grande
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True, (43.0330, -2.4110), 'Oñati')
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati')
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)
