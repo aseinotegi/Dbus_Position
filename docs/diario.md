@@ -4,6 +4,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 12/12/2026 (sábado) · v0.75.2 · Pilas de paradas con la cara de cada operador (#195)
+- **Qué**: queja del director sobre la 0.75.1 (Urbieta 38: la cara de Lurraldebus salía verde lisa detrás de la de
+  Dbus). **Decisión del equipo (IA)**, del estratega: separar las caras (±10 px, 24 px; triángulo con 3 o más) en vez
+  de semicírculos, cada cara idéntica a la parada suelta de su operador. PR #197 (frontend, ya en Opus).
+- **Revisión**: el revisor bloqueó una vez: las pilas iban en la capa `paradas` (450), bajo las vías (590), y la vía
+  cortaba los glifos; ahora van en `markerPane` (600) con los buses encima, y el humo compara las capas. Pruebas
+  716 → 718; «falla antes» 48956534273.
+- **Probador (primer encargo)**: APTO. Midió 2931 caras en 1229 pilas, todas iguales a la suelta de su operador; vio
+  en el commit anterior la vía de Renfe en Loiola y un toque en Herrera que abría la estación de bicis (arreglados).
+  Propuestas: en pilas de 4 o más se esconde a veces la única de Lurraldebus (24 de 563; Renfe Loiola y Martutene en
+  z17) → elegir primero una por operador; Enter no abre una pila con teclado; la ventana del bus sigue abierta al ir a
+  Cerca; «Toca una parada…» en ordenador.
+- **Despliegue**: el director reactivó el automático de las 04:00 (`instalar.sh`; próximo, domingo 13/12 04:00 CET).
+
 ## 12/12/2026 (sábado) · sin versión · Nuevo agente: probador
 - **Decisión del director**: tras varias versiones con fallos visibles que el revisor no vio (icono de Favoritos en
   escritorio, pilas de paradas, la cara de Lurraldebus verde lisa en la pila de Urbieta), entra un **probador** (Opus)
