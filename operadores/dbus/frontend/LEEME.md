@@ -24,7 +24,9 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 | `seguir.js` | «Seguir este bus»: tocar una fila de salida deja solo ese viaje en el mapa, con una píldora sobre la hoja recogida (Cerca, Favoritos) | `salidas.js`, `seguimiento.js` |
 | `lineasmapa.js`, `favoritas.js` | Tus líneas en el mapa, favoritas, «Tus líneas» (en Favoritos) y «Viendo en el mapa» (en Líneas) | `util.js`, `salidas.js`, `seguimiento.js`, `favoritos.js` |
 | `lineas.js` | pestaña Líneas y ficha | `util.js`, `paradas.js`, `salidas.js`, `horarios.js` |
-| `planifica.js` | Planifica; no importa a `app.js`: usa lo que este publica en `window` | `util.js` |
+| `viaje.js` | lo puro de «¿A dónde vas?» (#203): momento pedido (Ahora, +30 min, +1 h, día y hora; una hora pasada salta a mañana), madrugada (24:21 → 00:21 «(+1 día)»), filas, detalle y nota honesta | `util.js`, `salidas.js`, `horarios.js` |
+| `buscalugar.js` | buscador de lugares (/api/plan/lugares): sugerencias bajo el campo, recuento para el lector; el mismo campo que pide A9-2 (#177) | `util.js`, `paradas.js` |
+| `planifica.js` | «¿A dónde vas?» arriba en Cerca: destino, «Desde» sin ubicación, «Cuándo», opciones y su dibujo; aparta la lista y las marcas de Cerca mientras hay un viaje. No lo importa `app.js`: usa lo que este publica en `window` | `buscalugar.js`, `cerca.js`, `horarios.js`, `viaje.js` |
 | `app.js` | arranque y enlace | todos los anteriores salvo `planifica.js` |
 
 Los módulos no se importan entre sí para hablarse: reciben lo que necesitan por parámetro (`crearX({ estado, L, mapa, fuera })`)

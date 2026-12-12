@@ -324,7 +324,7 @@ class TestPagina(unittest.TestCase):
         # Safari/iOS < 16.4 no entiende los mapas de importación: un `import ... from 'util'` deja la app en blanco
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
-        for nombre in ('app.js', 'planifica.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
+        for nombre in ('app.js', 'planifica.js', 'viaje.js', 'buscalugar.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
                        'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
@@ -666,7 +666,8 @@ class TestCargaResistente(unittest.TestCase):
         # Una respuesta 4xx/5xx con JSON de error no es un dato: tras cada fetch de app.js y planifica.js, antes del
         # siguiente, se mira `.ok`. Es una comprobación textual (no prueba que la rama de error esté bien tratada: eso
         # lo hacen las pruebas de arriba para los recorridos), pero no se le escapa ninguna forma de encadenar .json().
-        for nombre in ('app.js', 'planifica.js'):
+        for nombre in ('app.js', 'planifica.js', 'buscalugar.js'):
+            self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             inicios = [m.start() for m in re.finditer(r'\bfetch\(', js)]
             self.assertTrue(inicios, nombre)
@@ -4589,3 +4590,173 @@ class TestMapaCoincideHoja199(unittest.TestCase):
         self.assertEqual(self.s['lineas']['es']['apodos'], ['Topo', '', '', 'Topo', ''])
         self.assertEqual(self.s['lineas']['eu']['apodos'], ['Topoa', '', '', 'Topoa', ''])
         self.assertEqual(self.s['lineas']['en']['apodos'], ['Topo', '', '', 'Topo', ''])
+
+
+# #203: «¿A dónde vas?» en Cerca. Lo puro (momento pedido, madrugada, filas, nota honesta y buscador de lugares) se prueba en Node.
+HARNES_203 = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const v = await import(process.argv[2] + '/viaje.js');
+const b = await import(process.argv[2] + '/buscalugar.js');
+const pie = (salida, llegada) => ({ tipo: 'pie', salida, llegada, minutos: 5, metros: 400, desde: { nombre: 'origen' }, hasta: { nombre: 'Okendo' }, trazo: [] });
+const bus = (salida, llegada, tr = null, linea = '29', desde = 'Okendo') => ({ tipo: 'viaje', salida, llegada, linea, color: null, operador: 'Dbus', destino_linea: 'Intxaurrondo',
+  paradas: 4, desde: { nombre: desde }, hasta: { nombre: 'Gros' }, tiempo_real: tr, trazo: [] });
+const it = (tramos, salida, llegada) => ({ salida, llegada, duracion_min: 20, vehiculos: tramos.filter((x) => x.tipo !== 'pie').length, tramos });
+const texto = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const etq = (h) => [...h.matchAll(/class="etq (etq-\w+)">([^<]*)</g)].map((m) => [m[1], m[2]]);
+const hoy = { fecha: '2026-12-12', hora: '18:00' };
+const buho = it([pie('23:40', '23:45'), bus('23:50', '24:15'), pie('24:15', '24:21')], '23:40', '24:21');
+const madrugada = it([pie('24:01', '24:05'), bus('24:10', '24:40')], '24:01', '24:40');
+const sinTr = it([pie('18:00', '18:05'), bus('18:06', '18:30')], '18:00', '18:30');
+const conTr = it([bus('18:06', '18:30', 'Dbus')], '18:06', '18:30');
+const mixto = it([bus('18:06', '18:30', 'Dbus'), bus('18:35', '18:50', null, 'E1', 'Gros')], '18:06', '18:50');
+const andando = it([pie('18:00', '18:12')], '18:00', '18:12');
+console.log(JSON.stringify({
+  zona: [v.ahoraEn(new Date('2026-12-12T23:30:00Z')), v.ahoraEn(new Date('2026-07-01T10:00:00Z'))],
+  momento: [v.momentoPedido('ahora', hoy, null), v.momentoPedido('30', { fecha: '2026-12-12', hora: '23:45' }, null), v.momentoPedido('60', hoy, null),
+    v.momentoPedido('elegir', hoy, { fecha: '2026-12-12', hora: '08:00' }), v.momentoPedido('elegir', hoy, { fecha: '2026-12-12', hora: '18:00' }),
+    v.momentoPedido('elegir', hoy, { fecha: '2026-12-13', hora: '07:00' }), v.momentoPedido('elegir', hoy, { fecha: '2026-12-11', hora: '20:00' }),
+    v.momentoPedido('elegir', { fecha: '2026-12-31', hora: '23:59' }, { fecha: '2026-12-31', hora: '00:10' })],
+  dias: v.diasElegibles('2026-12-29'),
+  siguiente: [v.primeroDelDiaSiguiente({ fecha: '2026-12-12' }, '2026-12-12'), v.primeroDelDiaSiguiente({ fecha: '2026-12-17' }, '2026-12-12'),
+    v.primeroDelDiaSiguiente({ fecha: '2026-12-18' }, '2026-12-12')],
+  momentoTexto: [v.textoMomento({ fecha: '2026-12-12', hora: '18:30' }, '2026-12-12'), v.textoMomento({ fecha: '2026-12-13', hora: '08:00' }, '2026-12-12'),
+    v.textoMomento({ fecha: '2026-12-14', hora: '08:00' }, '2026-12-12')],
+  consulta: Object.fromEntries(new URLSearchParams(v.consultaPlan('43.3,-1.9', 'L97', { fecha: '2026-12-13', hora: '00:30' }))),
+  espera: [v.esperaReintento('3'), v.esperaReintento('1'), v.esperaReintento('120'), v.esperaReintento(null), v.esperaReintento('abc')],
+  hora: [v.horaReal('24:21'), v.horaReal('23:59'), v.horaReal('00:05'), v.horaReal('25:03')],
+  filas: { buho: texto(v.htmlFila(buho, 0)), madrugada: texto(v.htmlFila(madrugada, 1)), sinTr: etq(v.htmlFila(sinTr, 0)), conTr: etq(v.htmlFila(conTr, 0)),
+    mixto: etq(v.htmlFila(mixto, 0)), andando: texto(v.htmlFila(andando, 0)), aria: v.htmlFila(sinTr, 3).match(/aria-expanded="false" aria-controls="adv-det-3"/) !== null,
+    esc: v.htmlFila(it([bus('18:00', '18:20', null, '<b>', '<img src=x>')], '18:00', '18:20'), 0).includes('<img') },
+  detalle: { buho: texto(v.htmlDetalle(buho, 'Gros · Donostia')), mixto: etq(v.htmlDetalle(mixto, 'Gros')) },
+  nota: [v.notaHonesta([sinTr, buho]), v.notaHonesta([conTr]), v.notaHonesta([conTr, sinTr]), v.notaHonesta([andando]), v.notaHonesta([])],
+  lugar: [b.nombreDeLugar({ nombre: 'Okendo', municipio: 'Donostia', tipo: 'parada' }), b.nombreDeLugar({ nombre: 'Tolosa', municipio: 'Tolosa', tipo: 'estación' }),
+    b.nombreDeLugar({ nombre: 'Hernani', municipio: 'Hernani', tipo: 'municipio' }), b.nombreDeLugar({ nombre: 'Jaizkibel', tipo: 'lugar' }),
+    b.nombreDeLugar({ nombre: 'Aiete', municipio: 'Donostia', tipo: 'municipio' })],
+  tipo: [b.tipoLugar({ tipo: 'parada' }), b.tipoLugar({ tipo: 'estación' }), b.tipoLugar({ tipo: 'biblioteca' }), b.tipoLugar({})],
+  valor: [b.valorDeLugar({ valor: 'L97', id: 'L97' }), b.valorDeLugar({ id: 'X' }), b.valorDeLugar({ lat: 43.1, lon: -2 })],
+  sug: [b.htmlSugerencia({ nombre: 'Okendo', municipio: 'Donostia', tipo: 'parada' }, 0), b.htmlSugerencia({ nombre: 'Tolosa', municipio: 'Tolosa', tipo: 'estación' }, 1),
+    b.htmlSugerencia({ nombre: 'Okendo kultur etxea', municipio: 'Donostia', tipo: 'biblioteca' }, 2), b.htmlSugerencia({ nombre: '<i>', tipo: 'calle' }, 3)],
+  recuento: [b.textoRecuento(0), b.textoRecuento(1), b.textoRecuento(4)],
+  constantes: [b.ESPERA_BUSQUEDA_MS, b.MIN_LETRAS, b.MAX_LUGARES, v.DIAS_ELEGIBLES],
+}));
+"""
+
+
+class TestADondeVas203(unittest.TestCase):
+    """#203: «¿A dónde vas?» en Cerca con «Cuándo» (programar una salida). Lo puro, en Node; la página, en el humo."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestADondeVas203._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar viaje.js y buscalugar.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h203.mjs'
+                guion.write_text(HARNES_203, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestADondeVas203._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestADondeVas203._salida
+
+    def test_la_hora_es_la_de_gipuzkoa_aunque_el_movil_este_en_otra_zona(self):
+        self.assertEqual(self.s['zona'], [{'fecha': '2026-12-13', 'hora': '00:30'}, {'fecha': '2026-07-01', 'hora': '12:00'}],
+                         'UTC+1 en invierno (la medianoche cambia el día) y UTC+2 en verano')
+
+    def test_ahora_mas_30_y_mas_1_h_cruzan_la_medianoche(self):
+        ahora, mas30, mas60 = self.s['momento'][:3]
+        self.assertEqual(ahora, {'fecha': '2026-12-12', 'hora': '18:00', 'salto': False})
+        self.assertEqual(mas30, {'fecha': '2026-12-13', 'hora': '00:15', 'salto': False}, 'a las 23:45, «+30 min» es mañana a las 00:15')
+        self.assertEqual(mas60, {'fecha': '2026-12-12', 'hora': '19:00', 'salto': False})
+
+    def test_una_hora_ya_pasada_hoy_salta_a_manana_y_lo_dice(self):
+        pasada, ahora_mismo, manana, ayer, fin_de_ano = self.s['momento'][3:]
+        self.assertEqual(pasada, {'fecha': '2026-12-13', 'hora': '08:00', 'salto': True})
+        self.assertEqual(ahora_mismo, {'fecha': '2026-12-12', 'hora': '18:00', 'salto': False}, 'la hora de ahora no ha pasado')
+        self.assertEqual(manana, {'fecha': '2026-12-13', 'hora': '07:00', 'salto': False}, 'mañana a las 07:00 no salta')
+        self.assertEqual(ayer, {'fecha': '2026-12-12', 'hora': '20:00', 'salto': False}, 'un día ya pasado (la app abierta desde ayer) cuenta como hoy')
+        self.assertEqual(fin_de_ano, {'fecha': '2027-01-01', 'hora': '00:10', 'salto': True})
+
+    def test_siete_dias_y_el_primero_del_dia_siguiente_sin_salirse(self):
+        self.assertEqual(self.s['dias'], ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'])
+        self.assertEqual(self.s['siguiente'], [{'fecha': '2026-12-13', 'hora': '00:00'}, {'fecha': '2026-12-18', 'hora': '00:00'}, None],
+                         'el día siguiente desde las 00:00 (sus búhos cuentan); fuera de los 7 días, no se ofrece')
+        self.assertEqual(self.s['momentoTexto'], ['Hoy · 18:30', 'Mañana · 08:00', 'lun 14 · 08:00'])
+
+    def test_la_peticion_lleva_fecha_y_hora(self):
+        self.assertEqual(self.s['consulta'], {'desde': '43.3,-1.9', 'hasta': 'L97', 'fecha': '2026-12-13', 'hora': '00:30'})
+
+    def test_espera_de_reintento_acotada(self):
+        self.assertEqual(self.s['espera'], [3, 3, 30, 10, 10])
+
+    def test_la_madrugada_sale_como_hora_de_reloj_con_mas_un_dia_una_vez(self):
+        self.assertEqual(self.s['hora'], [{'hora': '00:21', 'dias': 1}, {'hora': '23:59', 'dias': 0}, {'hora': '00:05', 'dias': 0}, {'hora': '01:03', 'dias': 1}])
+        buho = self.s['filas']['buho']
+        self.assertEqual(buho, '23:50 29 desde Okendo llegas 00:21 (+1 día) horario ›', 'sube a las 23:50 y llega pasada la medianoche')
+        self.assertNotIn('24:', buho)
+        madrugada = self.s['filas']['madrugada']
+        self.assertEqual(madrugada.count('(+1 día)'), 1, f'«(+1 día)» solo en la primera hora que cruza: {madrugada}')
+        self.assertTrue(madrugada.startswith('00:10 (+1 día)'), madrugada)
+        detalle = self.s['detalle']['buho']
+        self.assertEqual(detalle.count('(+1 día)'), 1, detalle)
+        self.assertNotIn('24:', detalle)
+        self.assertIn('00:15 (+1 día)', detalle, 'en el detalle, la marca va en la llegada del bus, la primera que cruza')
+        self.assertTrue(detalle.endswith('00:21 Gros · Donostia Ver en el mapa'), detalle)
+
+    def test_horario_salvo_que_todos_los_vehiculos_lleven_tiempo_real(self):
+        f = self.s['filas']
+        self.assertEqual(f['sinTr'], [['etq-horario', 'horario']])
+        self.assertEqual(f['conTr'], [['etq-directo', 'en directo']])
+        self.assertEqual(f['mixto'], [['etq-horario', 'horario']], 'con un vehículo sin tiempo real, la opción no se vende «en directo»')
+        self.assertEqual(self.s['detalle']['mixto'], [['etq-directo', 'en directo'], ['etq-horario', 'horario']], 'en el detalle, cada tramo con lo suyo')
+        self.assertEqual(f['andando'], '18:00 20 min a pie llegas 18:12 ›', 'andando no lleva etiqueta de horario')
+        self.assertTrue(f['aria'])
+        self.assertFalse(f['esc'], 'los nombres se escapan')
+
+    def test_la_nota_honesta_sale_de_las_opciones_que_se_ensenan(self):
+        solo, todo, parte, andando, nada = self.s['nota']
+        self.assertEqual(solo, 'Horas según horario. El tiempo real aparece cuando el bus está en marcha.')
+        self.assertEqual(todo, '', 'si todas llevan tiempo real, no hay nada que aclarar')
+        self.assertEqual(parte, 'Las horas «en directo» llevan tiempo real; el resto, según horario.')
+        self.assertEqual((andando, nada), ('', ''))
+
+    def test_nombre_tipo_y_valor_de_cada_lugar(self):
+        self.assertEqual(self.s['lugar'], ['Okendo · Donostia', 'Tolosa', 'Hernani', 'Jaizkibel', 'Aiete'])
+        self.assertEqual(self.s['tipo'], ['parada', 'estación', '', ''], 'el tipo solo si está en la tabla de textos')
+        self.assertEqual(self.s['valor'], ['L97', 'X', '43.1,-2'])
+
+    def test_sugerencias_con_glifo_neutro_solo_en_paradas_y_estaciones_y_sin_emojis(self):
+        parada, estacion, biblioteca, calle = self.s['sug']
+        self.assertIn('<svg', parada)
+        self.assertIn('<svg', estacion)
+        self.assertNotIn('<svg', biblioteca)
+        self.assertNotIn('<svg', calle)
+        self.assertIn('<small>estación · Tolosa</small>', estacion)
+        self.assertIn('<small>Donostia</small>', biblioteca, 'sin tipo conocido, solo el municipio')
+        self.assertIn('&lt;i&gt;', calle)
+        for h in self.s['sug']:
+            self.assertNotRegex(h, '[\U0001F300-\U0001FAFF☀-➿]', 'sin emojis como iconos')
+        self.assertEqual(self.s['recuento'], ['Sin resultados. Prueba con otro nombre.', '1 resultado', '4 resultados'])
+        self.assertEqual(self.s['constantes'], [250, 2, 6, 7])
+
+    def test_a_donde_vas_esta_arriba_en_cerca_y_planifica_ya_no_engancha_la_pestana(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        cerca = html.split('<div id="panel-cerca" hidden>')[1].split('<p class="nota" id="cerca-nota"')[0]
+        for pieza in ('<form class="adv" id="adv"', '<label class="adv-etq" for="adv-hasta">¿A dónde vas?</label>', 'id="adv-desde"',
+                      'data-cuando="ahora"', 'data-cuando="30"', 'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora" type="time"', 'id="adv-siguiente"'):
+            self.assertIn(pieza, cerca, f'«¿A dónde vas?» arriba en Cerca: {pieza}')
+        self.assertNotIn('id="form-plan"', html, 'el panel viejo de Planifica se retira')
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        self.assertNotIn("'Planifica'", js, 'sin el código muerto que enganchaba la pestaña')
+        for nombre in ('planifica.js', 'viaje.js', 'buscalugar.js'):
+            self.assertNotRegex((FRONTAL / nombre).read_text(encoding='utf-8'), '[\U0001F300-\U0001FAFF☀-➿]', f'{nombre}: sin emojis como iconos')
+
+    def test_los_textos_fijos_de_a_donde_vas_estan_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        eu, en = (i18n.split(f'const {d} = {{')[1].split('\n};')[0] for d in ('EU', 'EN'))
+        for texto in ('¿A dónde vas?', 'Parada, calle, barrio o municipio', 'Borrar el destino', 'Cuándo', 'Ahora', 'Dentro de 30 minutos',
+                      'Dentro de 1 hora', 'Elegir hora…', 'Hora', 'Ver el primero del día siguiente', 'Desde', 'Día'):
+            self.assertIn(f"'{texto}':", eu, f'euskera: {texto}')
+            self.assertIn(f"'{texto}':", en, f'inglés: {texto}')

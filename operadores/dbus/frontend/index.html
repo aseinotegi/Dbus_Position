@@ -194,32 +194,42 @@
         <div class="pestanas-hoja" role="tablist">
           <button role="tab" id="tab-buses" aria-selected="true" data-tab="buses">Buses</button>
           <button role="tab" id="tab-cerca" aria-selected="false" data-tab="cerca">Paradas cerca de ti</button>
-          <!-- Planifica: aparcado (2/12/2026). El código sigue en planifica.js -->
         </div>
-        <div id="panel-planifica" hidden>
-          <form id="form-plan" class="plan-form" autocomplete="off">
-            <div class="campo">
-              <label for="plan-desde">Desde</label>
-              <input id="plan-desde" type="search" placeholder="Parada, estación o municipio">
-              <button type="button" class="boton-mini" id="plan-aqui" aria-label="Usar mi ubicación" title="Usar mi ubicación">📍</button>
-              <ul class="sugerencias" id="sug-desde" hidden></ul>
+        <!-- La pestaña Planifica se retiró (#203): el viaje se programa desde Cerca. hoja.js aún oculta este panel vacío -->
+        <div id="panel-planifica" hidden></div>
+        <div id="panel-cerca" hidden>
+          <!-- «¿A dónde vas?» (#203): el destino; el origen es tu ubicación o, sin ella, «Desde» -->
+          <form class="adv" id="adv" role="search" autocomplete="off" novalidate>
+            <label class="adv-etq" for="adv-hasta">¿A dónde vas?</label>
+            <div class="adv-campo">
+              <input id="adv-hasta" type="search" enterkeyhint="search" autocomplete="off" placeholder="Parada, calle, barrio o municipio">
+              <button type="button" class="adv-borrar" id="adv-borrar" aria-label="Borrar el destino" hidden>✕</button>
             </div>
-            <div class="campo">
-              <label for="plan-hasta">Hasta</label>
-              <input id="plan-hasta" type="search" placeholder="Parada, estación o municipio">
-              <button type="button" class="boton-mini" id="plan-invertir" aria-label="Intercambiar origen y destino" title="Intercambiar">⇅</button>
-              <ul class="sugerencias" id="sug-hasta" hidden></ul>
-            </div>
-            <div class="campo fila-hora">
-              <label for="plan-hora">Salida</label>
-              <input id="plan-hora" type="time">
-              <button type="submit" class="boton-verde">Buscar viaje</button>
+            <ul class="lugar-lista" id="adv-sug-hasta" hidden></ul>
+            <p class="sr" id="adv-n-hasta" role="status" aria-live="polite"></p>
+            <div id="adv-viaje" hidden>
+              <div id="adv-desde-caja" hidden>
+                <label class="adv-etq" for="adv-desde">Desde</label>
+                <div class="adv-campo"><input id="adv-desde" type="search" enterkeyhint="search" autocomplete="off" placeholder="Parada, calle, barrio o municipio"></div>
+                <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
+                <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
+              </div>
+              <div class="adv-cuando" role="group" aria-label="Cuándo">
+                <button type="button" data-cuando="ahora" aria-pressed="true">Ahora</button>
+                <button type="button" data-cuando="30" aria-pressed="false" aria-label="Dentro de 30 minutos">+30 min</button>
+                <button type="button" data-cuando="60" aria-pressed="false" aria-label="Dentro de 1 hora">+1 h</button>
+                <button type="button" data-cuando="elegir" aria-pressed="false" aria-expanded="false" aria-controls="adv-elegir">Elegir hora…</button>
+              </div>
+              <div class="adv-elegir" id="adv-elegir" hidden>
+                <div class="adv-dias" id="adv-dias" role="group" aria-label="Día"></div>
+                <label class="adv-hora-campo"><span>Hora</span><input id="adv-hora" type="time"></label>
+              </div>
+              <p class="nota adv-nota" id="adv-nota" role="status" aria-live="polite" tabindex="-1"></p>
+              <ol class="adv-lista" id="adv-lista"></ol>
+              <button type="button" class="boton-borde adv-siguiente" id="adv-siguiente" hidden>Ver el primero del día siguiente</button>
+              <p class="nota adv-honesta" id="adv-honesta"></p>
             </div>
           </form>
-          <p class="nota" id="plan-nota"></p>
-          <div id="plan-resultados"></div>
-        </div>
-        <div id="panel-cerca" hidden>
           <p class="nota" id="cerca-nota" role="status" tabindex="-1"></p>
           <div id="cerca-panel" hidden>
             <button type="button" class="boton-borde cerca-boton" id="cerca-centro">Usar el centro del mapa</button>

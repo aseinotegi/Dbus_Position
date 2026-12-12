@@ -173,9 +173,11 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
     const sel = estado.seleccion.size ? [...estado.seleccion].map((l) => 'L' + l).join(', ')
       : lineasMostradas().length ? t('tus líneas') : t('todas las líneas');
     if (estado.tab === 'cerca') {
-      // cerca.js decide el título (del lugar elegido, de ti o del panel sin ubicación): «cerca de ti» solo si es tu ubicación
-      $('#resumen').textContent = estado.cercaTitulo?.resumen || t('Paradas cerca de ti');
-      $('#subresumen').textContent = estado.cercaTitulo?.sub || '';
+      // cerca.js decide el título (del lugar elegido, de ti o del panel sin ubicación): «cerca de ti» solo si es tu ubicación.
+      // Con un viaje de «¿A dónde vas?» abierto (planifica.js), el del viaje: la hoja dice lo que enseña el mapa
+      const titulo = estado.viaje?.titulo || estado.cercaTitulo;
+      $('#resumen').textContent = titulo?.resumen || t('Paradas cerca de ti');
+      $('#subresumen').textContent = titulo?.sub || '';
     } else {
       const trenes = (estado.trenes || []).filter((t) => verGrupo(t.grupo) && vehiculoEnMapa(t.grupo, t.linea, t.viaje)).length;
       const partes = [n && tn(n, '1 autobús', '{n} autobuses'), trenes && tn(trenes, '1 tren', '{n} trenes')].filter(Boolean);

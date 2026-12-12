@@ -287,7 +287,8 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     notaCerca(lista, dentro, o);
     pintarListaCerca(lista, deLugar);
     const lim = pintarMarcasCerca(lista, desde, deLugar);
-    if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17, ...opciones });
+    // Con un viaje abierto («¿A dónde vas?»), el mapa sigue encuadrando el viaje
+    if (encuadrar && lista.length && !estado.viaje) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17, ...opciones });
     repintarHoja();
     pintarSalidasCerca(lista);
   }
