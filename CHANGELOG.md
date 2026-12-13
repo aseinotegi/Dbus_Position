@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.77.5] · 13/12/2026 · Rutas más sensatas en «¿A dónde vas?»
+- «¿A dónde vas?» proponía cosas absurdas: un bus para una sola parada cuando andando se llegaba igual, o rodeos como
+  ir en Topo hasta Altza para coger allí la 13 por Pasaia. Ahora puede bajarte del tren o del bus y llevarte andando
+  hasta unos 900 m, descarta los rodeos y no repite opciones gemelas (salir antes para llegar a la misma hora). Si
+  andar es lo más rápido, como de Boulevard al Kursaal, te lo dice.
+
 ## [0.77.4] · 13/12/2026 · Los trenes, sobre su vía
 - Algunos trazados de tren daban saltos hacia atrás o dibujaban la línea fuera de la vía, y los Euskotren y el
   Topo podían verse lejos de su recorrido. Ahora los trazados siguen la vía, que llega también hasta Hendaia, Ermua y
