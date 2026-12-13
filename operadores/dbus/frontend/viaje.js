@@ -56,7 +56,7 @@ export function horaReal(h) {
   const m = aMin(h);
   return { hora: `${dos(Math.floor(m / 60) % 24)}:${dos(m % 60)}`, dias: Math.floor(m / 1440) };
 }
-// Las horas de una opción, en orden: «(+1 día)» va en la primera que cruza la medianoche, no en todas
+// Las horas de una opción, en orden de lectura: «(+1 día)» va en la primera que cruza la medianoche, no en todas
 function horas() {
   let marcada = false;
   return (h) => {
@@ -72,16 +72,76 @@ const etiqueta = (directo) => (directo ? `<small class="etq etq-directo">${t('en
 export const colorTramo = (x) => x.color || color(x.linea);
 const placa = (x) => { const c = colorTramo(x); return `<span class="placa-linea" style="--c:${esc(c)};color:${tintaSobre(c)}">${esc(x.linea)}</span>`; };
 
-// Una fila por opción: «18:34 · [29] desde Okendo · llegas 18:52 · horario» (la hora es la de subir al primer vehículo)
-export function htmlFila(it, i) {
+// Minutos andando en total (la suma de los tramos a pie) y si la opción es solo andar
+export const minutosAPie = (it) => (it.tramos || []).filter((x) => x.tipo === 'pie').reduce((s, x) => s + (Number(x.minutos) || 0), 0);
+const soloAndando = (it) => tramosVehiculo(it).length === 0;
+// «19 min», «1 h», «1 h 5 min» (como Google Maps)
+export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{h} h {m} min', { h: Math.floor(n / 60), m: n % 60 }) : t('{h} h', { h: n / 60 }));
+// La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe).
+// «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad
+export function etiquetaOpcion(it, todas = [it]) {
+  if (soloAndando(it)) return '';
+  if (it.etiqueta === 'la más rápida') return todas.some((x) => x !== it && aMin(x.llegada) === aMin(it.llegada)) ? '' : t('Llega antes');
+  if (it.etiqueta !== 'la más directa') return '';
+  const transbordos = it.transbordos ?? Math.max(0, tramosVehiculo(it).length - 1);
+  return transbordos === 0 ? t('Sin transbordo') : t('Menos transbordos');
+}
+// La lista se lee por la hora de llegada: antes la que llega antes; si empatan, andando primero, luego la que deja salir
+// más tarde, luego la que menos se anda y, al final, el orden de la API. Las horas crudas (24:05 va después de 23:50)
+export function ordenarOpciones(its) {
+  return (its || []).map((it, i) => ({ it, i })).sort((a, b) => aMin(a.it.llegada) - aMin(b.it.llegada)
+    || Number(soloAndando(b.it)) - Number(soloAndando(a.it))
+    || aMin(b.it.salida) - aMin(a.it.salida)
+    || minutosAPie(a.it) - minutosAPie(b.it)
+    || a.i - b.i).map((x) => x.it);
+}
+// Un texto con un hueco para lo que se ve: lo de alrededor solo lo oye el lector de pantalla («Sal a las» 11:03)
+const oido = (clave, visible, campo = 'h') => {
+  const [antes, despues = ''] = t(clave, { [campo]: '\u0001' }).split('\u0001');
+  const sr = (x) => (x.trim() ? `<span class="sr">${esc(x)}</span>` : '');
+  return `${sr(antes)}${visible}${sr(despues)}`;
+};
+const punto = '<span class="adv-sep" aria-hidden="true">·</span>';
+
+// Una fila por opción, como Maps o Citymapper:
+//   11:03 – 11:22          19 min ›     salida de casa – llegada · duración
+//   [T1] 11:18 · Kontxa-Zentroa          placas en orden · hora y parada del primer vehículo
+//   (Llega antes) 15 min a pie · horario  etiqueta · total a pie · en directo u horario
+export function htmlFila(it, i, todas = [it]) {
   const v = tramosVehiculo(it), hora = horas();
-  const cuando = v.length ? hora(v[0].salida) : hora(it.salida);
-  const que = v.length ? `<span class="adv-placas">${v.map(placa).join('')}</span> <span class="adv-desde">${esc(t('desde {p}', { p: v[0].desde.nombre }))}</span>`
-    : `<span class="adv-desde">${esc(t('{n} min a pie', { n: it.duracion_min }))}</span>`;
-  return `<button type="button" class="adv-fila" id="adv-fila-${i}" data-i="${i}" aria-expanded="false" aria-controls="adv-det-${i}">
-    <span class="adv-hora">${cuando}</span><span class="adv-que">${que}</span>
-    <span class="adv-llega">${t('llegas {h}', { h: hora(it.llegada) })}${v.length ? ` ${etiqueta(enDirecto(v))}` : ''}</span><span class="chev" aria-hidden="true">›</span></button>
+  const abre = `<button type="button" class="adv-fila" id="adv-fila-${i}" data-i="${i}" aria-expanded="false" aria-controls="adv-det-${i}">`;
+  const cierra = `<span class="chev" aria-hidden="true">›</span></button>
     <div class="adv-det" id="adv-det-${i}" role="region" aria-labelledby="adv-fila-${i}" hidden></div>`;
+  const dura = `<span class="adv-dura">${textoDuracion(it.duracion_min)}</span>`;
+  if (!v.length) {
+    const m = it.caminando_m ?? (it.tramos || []).reduce((s, x) => s + (Number(x.metros) || 0), 0);
+    return `${abre}<span class="adv-hora"><span class="adv-rango">${t('A pie')}</span>${dura}</span>
+      <span class="adv-que">${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span></span>${cierra}`;
+  }
+  const salida = hora(it.salida), llegada = hora(it.llegada);
+  const rango = `<span class="adv-rango">${oido('Sal a las {h}', salida)}<span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
+  // La hora de subir y la parada van en el mismo texto: si el nombre es largo, parte el nombre y no deja un «·» suelto
+  const primero = v[0], subir = primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
+  const placas = v.map(placa).join('<span class="adv-tras" aria-hidden="true">›</span>');
+  const que = `<span class="adv-placas">${placas}</span><span class="adv-desde">${subir}${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
+  const etq = etiquetaOpcion(it, todas), pie = minutosAPie(it);
+  const pies = [etq && `<span class="adv-etiqueta">${esc(etq)}</span>`, pie > 0 && `<span class="adv-pieza">${esc(t('{n} min a pie', { n: pie }))}</span>`,
+    etiqueta(enDirecto(v))].filter(Boolean);
+  return `${abre}<span class="adv-hora">${rango}${dura}</span><span class="adv-que">${que}</span>
+    <span class="adv-llega">${pies.join('')}</span>${cierra}`;
+}
+// Cuánto desplazar la hoja (en px de la hoja; con «Texto grande» hay zoom) para ver la primera opción sin un trozo suelto
+// de la nota encima («3 opciones», a veces con un aviso de varias líneas). Entradas: bordes en px de pantalla.
+//  - Si con la nota entera a la vista la primera fila sigue a FILA_CERCA px del borde o menos, se alinea con la nota.
+//  - Si no (nota larga o letra grande), manda la fila: la nota sale entera por arriba (su borde de abajo en el borde).
+//  - Sin nota, la primera fila con 8 px de aire.
+export const FILA_CERCA = 28;
+export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoom = 1 }) {
+  const z = zoom || 1;
+  if (fila == null) return 0;
+  if (nota == null) return (fila - cuerpo) / z - 8;
+  if (fila - nota + 4 * z <= FILA_CERCA) return (nota - cuerpo) / z - 4;
+  return ((notaFin ?? fila) - cuerpo) / z;
 }
 // El itinerario de una opción, paso a paso, y «Ver en el mapa»
 export function htmlDetalle(it, destino) {

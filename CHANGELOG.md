@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.78.0] · 13/12/2026 · Cada opción dice a qué hora salir y cuánto andas
+- En «¿A dónde vas?» cada opción enseñaba solo la hora del bus o del tren, y a veces había que salir de casa mucho
+  antes. Ahora cada opción dice a qué hora salir y a qué hora llegas («11:03 – 11:22»), cuánto dura, en qué paradas
+  subes y cuántos minutos andas en total. Las opciones van por hora de llegada, con una etiqueta cuando ayuda («Llega
+  antes», «Sin transbordo»), y si ir andando es lo mejor aparece como una opción más («A pie»).
+
 ## [0.77.7] · 13/12/2026 · Los Euskotren, sobre la vía que ves
 - Algunos Euskotren se veían lejos de la vía dibujada, por ejemplo por la carretera en Añorga–Errekalde, y su tramo
   hasta la siguiente estación salía despegado o no salía. Ahora el tren y su tramo van sobre la vía que ves en el
