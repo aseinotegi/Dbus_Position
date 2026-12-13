@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.77.3] · 13/12/2026 · «Cerca de ti» al día en la ficha de una línea
+- En la ficha de una línea, «Cerca de ti» se quedaba con los minutos del momento en que la abriste: la burbuja del mapa
+  decía «2 min» y la ficha seguía en «6 min». Ahora se actualiza a la vez que el mapa, sin parpadear ni mover lo que
+  tengas abierto, y deja de pedir datos cuando no la estás viendo.
+
+## [0.77.2] · 13/12/2026 · Todas las paradas al volver al mapa
+- En el móvil, al volver al mapa desde Cerca (o al saltar a otra zona con más zoom: ⌖, Favoritos, un enlace a una
+  parada) faltaban paradas hasta mover el mapa: en Urbieta salían 6 de 13. Ahora salen todas a la primera. A cambio
+  se pierde la pequeña animación de abrirse las pilas de paradas al acercar.
+
 ## [0.77.1] · 13/12/2026 · El viaje, solo en el mapa
 - Con un viaje buscado en «¿A dónde vas?» ya no se cruzan por el mapa la línea roja de Renfe, los tramos azules de
   Euskotren ni los bidegorris: sin abrir ninguna opción se ven la salida y el destino, y con una abierta solo su

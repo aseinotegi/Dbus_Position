@@ -46,7 +46,8 @@
       "tests/__init__.py",
       "tests/plataforma/**",
       "docs/arquitectura.md",
-      "docs/diagnostico-datos.md"
+      "docs/diagnostico-datos.md",
+      "docs/equipo/cuadernos/backend-*.md"
     ],
     "modelos-investigador": [
       "operadores/dbus/backend/prediccion/**",
@@ -74,7 +75,8 @@
       "operadores/*/frontend/**",
       "tests/operadores/dbus/test_frontal.py",
       "docs/modelos/09-dibujo-del-movimiento.md",
-      "app/**"
+      "app/**",
+      "docs/equipo/cuadernos/frontend-*.md"
     ],
     "operacion": [
       "plataforma/despliegue/**",
