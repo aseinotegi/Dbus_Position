@@ -130,6 +130,9 @@ class Planificador:
         self.ids = list(red['paradas'])
         self.indice = {pid: i for i, pid in enumerate(self.ids)}
         self.coords = [(red['paradas'][p]['lat'], red['paradas'][p]['lon']) for p in self.ids]
+        # andenes y paradas de un mismo lugar a pocos metros: comparten acceso a pie (``pie.hermanas``)
+        self.hermanas = {self.indice[a]: [(self.indice[b], m) for b, m in lista if b in self.indice]
+                         for a, lista in pie_mod.hermanas(red['paradas']).items() if a in self.indice}
         self.patrones = []
         self.por_parada = [[] for _ in self.ids]                  # parada -> [(patrón, posición)]
         for n, pat in enumerate(red['patrones']):
@@ -196,7 +199,10 @@ class Planificador:
         tope = (max(m for _i, _s, m in dist) * RODEO * 2 if lejos else radio * RODEO * DESVIO)
         tope = min(tope, ANDAR_MAX_S * VELOCIDAD_PIE)
         try:
-            res = g.a_paradas(lat, lon, {i: self.coords[i] for i, _s, _m in dist}, tope)
+            pedidas = {x for i, _s, _m in dist for x in [i] + [h for h, _m in self.hermanas.get(i, ())]}
+            res = g.a_paradas(lat, lon, {i: self.coords[i] for i in pedidas}, tope)
+            if res is not None:
+                res = self._con_hermanas(res, [i for i, _s, _m in dist], tope)
             salida = None if res is None else self._por_calle_con(g, lat, lon, dist, res, lejos)
         except Exception as exc:                        # noqa: BLE001 - un grafo roto no deja sin plan: recta
             self._fallo_calles(exc)
@@ -208,6 +214,19 @@ class Planificador:
             if len(self._accesos) > 256:
                 self._accesos.popitem(last=False)
         return salida
+
+    def _con_hermanas(self, res, ids, tope):
+        """Cada parada vale lo que la mejor de sus hermanas (``pie.hermanas``) más lo que las separa."""
+        reales, sin_calle = res
+        nuevos, sin = {}, set()
+        for i in ids:
+            opciones = [(i, 0.0)] + self.hermanas.get(i, [])
+            vale = [reales[x] + sep for x, sep in opciones if x in reales]
+            if vale and min(vale) <= tope:
+                nuevos[i] = min(vale)
+            elif all(x in sin_calle for x, _sep in opciones):
+                sin.add(i)
+        return nuevos, sin
 
     def _fallo_calles(self, exc):
         if self.calles is not None:
@@ -419,13 +438,30 @@ class Planificador:
                 continue
             a = (lat_o, lon_o) if t.desde == 'origen' else self.coords[self.indice[t.desde]]
             b = (lat_d, lon_d) if t.hasta == 'destino' else self.coords[self.indice[t.hasta]]
-            try:
-                res = g.camino(*a, *b, max_m=max(2000, (t.metros or 0) * RODEO * 3))
-            except Exception:                           # noqa: BLE001 - sin trazado el tramo se dibuja recto
-                res = None
-            if res is not None and res[1] is not None:
-                t.trazado = pie_mod.redondear(pie_mod.simplificar(res[1]))
+            # desde la parada o desde una hermana (el otro andén), lo más corto, y acabando en la propia parada
+            de_a = [(a, 0.0)] if t.desde == 'origen' else self._con_suyas(t.desde)
+            a_b = [(b, 0.0)] if t.hasta == 'destino' else self._con_suyas(t.hasta)
+            mejor = None
+            for (pa, sa) in de_a:
+                for (pb, sb) in a_b:
+                    try:
+                        res = g.camino(*pa, *pb, max_m=max(2000, (t.metros or 0) * RODEO * 3))
+                    except Exception:                   # noqa: BLE001 - sin trazado el tramo se dibuja recto
+                        res = None
+                    if res is not None and res[1] is not None and (mejor is None or res[0] + sa + sb < mejor[0]):
+                        mejor = (res[0] + sa + sb, res[1])
+            if mejor is not None:
+                puntos = list(mejor[1])
+                if puntos[0] != a:
+                    puntos.insert(0, a)
+                if puntos[-1] != b:
+                    puntos.append(b)
+                t.trazado = pie_mod.redondear(pie_mod.simplificar(puntos))
         return itinerario
+
+    def _con_suyas(self, pid):
+        i = self.indice[pid]
+        return [(self.coords[i], 0.0)] + [(self.coords[h], sep) for h, sep in self.hermanas.get(i, ())]
 
     def _planificar(self, lat_o, lon_o, lat_d, lon_d, salida, max_rondas=MAX_RONDAS, paradas_o=None, paradas_d=None,
                     andar_poco=True):
