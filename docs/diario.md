@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.4 · Los trenes, sobre su vía (#220)
+- **Qué**: backend-datos-1 (PR #222). Trazados de tren sin saltos atrás y capa de vías ampliada a Hendaia, Ermua y
+  Traña. Estaciones a más de 150 m de su vía: de 31 a 4. 13 pruebas nuevas (829 en total). Afecta al servicio
+  `planificador`, que hay que desplegar con este cambio.
+- **Revisión y prueba**: el revisor pidió quitar maps.mail.ru (un servidor de terceros nuevo es decisión del director)
+  y registró Q36 (capa de vías sin renovar mientras Overpass no responda; saneado por heurística). Probador APTO en el
+  conjunto con #223.
+- **Pendiente**: el túnel nuevo Lugaritz–Kontxa no estará en la capa hasta el extracto semanal de Geofabrik (#226);
+  #219 (iconos de tren pegados a la vía visible) va después.
+
 ## 13/12/2026 (domingo) · v0.77.3 · «Cerca de ti» al día en la ficha de una línea (#208)
 - **Qué**: frontend-fichas-1 (PR #223). La ficha pedía «Cerca de ti» una vez; ahora se refresca con las burbujas (misma
   respuesta si la línea está en el mapa o en favoritas), con contador por llamada para descartar respuestas viejas o

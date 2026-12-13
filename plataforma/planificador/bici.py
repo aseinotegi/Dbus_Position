@@ -155,16 +155,19 @@ class CapaOSM:
     """GeoJSON de OpenStreetMap en disco, regenerado en segundo plano cuando tiene más de ``DIAS_BIDEGORRIS`` días.
 
     ``consulta`` (Overpass), ``convertir`` (respuesta → FeatureCollection) y ``min_rasgos`` (menos es una respuesta
-    rota: no se guarda) dicen qué capa es: bidegorris por omisión, vías de tren en ``vias``."""
+    rota: no se guarda) dicen qué capa es: bidegorris por omisión, vías de tren en ``vias``. ``anterior``: la capa
+    de una consulta anterior, que se sirve mientras aún no existe la nueva (mejor la vieja que un 503)."""
 
-    def __init__(self, archivo, leer=leer_json, reloj=time.time, consulta=CONSULTA, convertir=None, min_rasgos=MIN_TRAMOS):
+    def __init__(self, archivo, leer=leer_json, reloj=time.time, consulta=CONSULTA, convertir=None, min_rasgos=MIN_TRAMOS,
+                 anterior=None):
         self.archivo = Path(archivo)
+        self.anterior = Path(anterior) if anterior else None
         self.leer, self.reloj = leer, reloj
         self.consulta, self.min_rasgos = consulta, min_rasgos
         self.convertir = convertir or geojson_bidegorris
         self.cerrojo = threading.Lock()
         self.generando = False
-        self.cache = None                   # (mtime, bytes)
+        self.cache = None                   # ((fichero, mtime), bytes)
 
     def _viejo(self):
         return not self.archivo.exists() or self.reloj() - self.archivo.stat().st_mtime > DIAS_BIDEGORRIS * 86400
@@ -206,11 +209,14 @@ class CapaOSM:
         """Bytes del GeoJSON (el que haya, aunque esté viejo: se renueva aparte). Sin capa aún: NoDisponible."""
         if self._viejo():
             self._en_segundo_plano()
-        if not self.archivo.exists():
-            raise NoDisponible('Generando la capa; vuelve a intentarlo en un par de minutos')
-        mtime = self.archivo.stat().st_mtime
+        archivo = self.archivo
+        if not archivo.exists():
+            if not (self.anterior and self.anterior.exists()):
+                raise NoDisponible('Generando la capa; vuelve a intentarlo en un par de minutos')
+            archivo = self.anterior
+        mtime = (archivo, archivo.stat().st_mtime)
         if not self.cache or self.cache[0] != mtime:
-            self.cache = (mtime, self.archivo.read_bytes())
+            self.cache = (mtime, archivo.read_bytes())
         return self.cache[1]
 
 

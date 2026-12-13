@@ -1,7 +1,10 @@
 """Vías de tren de OpenStreetMap para la red del mapa (``planificador.vias``) y su API."""
 
 import json
+import re
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
@@ -34,6 +37,33 @@ class TestClasificacion(unittest.TestCase):
         g = vias.geojson_vias(osm)
         self.assertEqual([(f['properties']['grupo'], f['properties']['tunel']) for f in g['features']],
                          [('euskotren', True), ('renfe', False)])
+
+
+class TestCobertura(unittest.TestCase):
+    """#220: los trenes llegan más allá del límite de Gipuzkoa y allí no había vía que dibujar."""
+
+    def test_consulta_cubre_hendaia_ermua_y_trana(self):
+        caja = re.search(r'\]\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\);', vias.CONSULTA)
+        self.assertIsNotNone(caja, 'la consulta no pide un rectángulo')
+        s, o, n, e = map(float, caja.groups())
+        for nombre, lat, lon in (('Hendaia', 43.3525, -1.7823), ('Ermua', 43.1873, -2.5023),
+                                 ('Zaldibar', 43.1700, -2.5460), ('Traña-Abadiño', 43.1651, -2.6121),
+                                 ('Lugaritz', 43.3025, -2.0007)):
+            self.assertTrue(s <= lat <= n and o <= lon <= e, nombre)
+
+    def test_con_la_consulta_nueva_la_capa_vieja_solo_mientras_se_genera(self):
+        # La capa guardada con la consulta anterior no se renovaría hasta pasar sus días: fichero nuevo
+        self.assertNotEqual(vias.ARCHIVO, vias.ANTERIOR)
+        with tempfile.TemporaryDirectory() as d:
+            nuevo, viejo = Path(d) / vias.ARCHIVO, Path(d) / vias.ANTERIOR
+            viejo.write_bytes(b'{"vieja": 1}')
+            capa = bici.CapaOSM(nuevo, anterior=viejo, convertir=vias.geojson_vias, min_rasgos=1,
+                                leer=Mock(return_value={'elements': [via({'railway': 'narrow_gauge'})]}))
+            capa._en_segundo_plano = Mock()
+            self.assertEqual(capa.obtener(), b'{"vieja": 1}')        # mejor la vieja que un 503
+            capa._en_segundo_plano.assert_called_once()
+            self.assertTrue(capa.generar())
+            self.assertEqual(json.loads(capa.obtener())['features'][0]['properties']['grupo'], 'euskotren')
 
 
 class TestAPI(unittest.TestCase):

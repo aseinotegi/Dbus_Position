@@ -22,14 +22,14 @@ import tempfile
 from collections import Counter, defaultdict
 from datetime import date
 
-from . import gtfs, paradas as paradas_mod
+from . import gtfs, paradas as paradas_mod, saneado
 
 ZONA_GIPUZKOA = (42.88, 43.42, -2.62, -1.72)    # lat mín, lat máx, lon mín, lon máx (con margen en los límites)
 RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 4                                      # 4: ids de lugar estables entre días (#210); 3: trazados
+VERSION = 5                                      # 5: trazados saneados (#220); 4: ids de lugar estables (#210)
 
 
 def distancia_m(lat1, lon1, lat2, lon2):
@@ -82,6 +82,7 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
         operadores[carpeta] = servicio
         usados = {p['trazado'].split(':', 1)[1] for p in patrones if p['operador'] == carpeta and p.get('trazado')}
         trazados.update({f'{carpeta}:{k}': v for k, v in gtfs.leer_trazados(ruta, usados).items()})
+    sanear_trazados(trazados, patrones, paradas)
     for p in paradas.values():
         p['modos'] = sorted(p['modos'])
     transbordos = calcular_transbordos(paradas)
@@ -90,6 +91,17 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
                           'margen_transbordo_s': MARGEN_TRANSBORDO_S},
            'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos, 'trazados': trazados}
     return paradas_mod.anotar(red)
+
+
+def sanear_trazados(trazados, patrones, paradas):
+    """Quita de cada trazado los desvíos que acaban en un salto atrás (``saneado``), protegiendo las estaciones de
+    todos los patrones que lo usan."""
+    estaciones = defaultdict(dict)
+    for pat in patrones:
+        if pat.get('trazado') in trazados:
+            estaciones[pat['trazado']].update((s, (paradas[s]['lat'], paradas[s]['lon'])) for s in pat['paradas'])
+    for clave, puntos in trazados.items():
+        trazados[clave] = saneado.sanear(puntos, list(estaciones[clave].values()))
 
 
 def sin_adelantamientos(viajes):

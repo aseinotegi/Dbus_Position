@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.77.4] · 13/12/2026 · Los trenes, sobre su vía
+- Algunos trazados de tren daban saltos hacia atrás o dibujaban la línea fuera de la vía, y los Euskotren y el
+  Topo podían verse lejos de su recorrido. Ahora los trazados siguen la vía, que llega también hasta Hendaia, Ermua y
+  Traña: las estaciones a más de 150 m de su vía han pasado de 31 a 4. Si un día no se puede renovar el mapa de vías,
+  se sigue usando el último bueno en vez de quedarse sin él.
+
 ## [0.77.3] · 13/12/2026 · «Cerca de ti» al día en la ficha de una línea
 - En la ficha de una línea, «Cerca de ti» se quedaba con los minutos del momento en que la abriste: la burbuja del mapa
   decía «2 min» y la ficha seguía en «6 min». Ahora se actualiza a la vez que el mapa, sin parpadear ni mover lo que

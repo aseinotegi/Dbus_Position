@@ -168,8 +168,9 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
     servicio = servicio or Servicio(tiempo_real=os.environ.get('PLANIFICADOR_TIEMPO_REAL', '1') != '0')
     estaciones_bici = estaciones_bici or bici_mod.Estaciones()
     bidegorris = bidegorris or bici_mod.Bidegorris(DATOS / 'bici' / 'bidegorris.geojson')
-    vias = vias or bici_mod.CapaOSM(DATOS / 'vias' / 'vias.geojson', consulta=vias_mod.CONSULTA,
-                                    convertir=vias_mod.geojson_vias, min_rasgos=vias_mod.MIN_VIAS)
+    vias = vias or bici_mod.CapaOSM(DATOS / 'vias' / vias_mod.ARCHIVO, consulta=vias_mod.CONSULTA,
+                                    convertir=vias_mod.geojson_vias, min_rasgos=vias_mod.MIN_VIAS,
+                                    anterior=DATOS / 'vias' / vias_mod.ANTERIOR)
 
     @asynccontextmanager
     async def lifespan(app):
