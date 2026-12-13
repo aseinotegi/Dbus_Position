@@ -24,8 +24,11 @@ día (nunca ``date.today()``) a partir de los ZIP que casan con esas huellas:
 1. El archivo de los recolectores (``datos/operadores/<servicio>/red/gtfs/<carpeta>/<AAAAMMDD>-<sha10>.zip``):
    conserva cada versión de GTFS que ha llegado y no se borra, así que la batería se puede repetir siempre donde
    esté ese archivo (producción, la base de experimentos de #91 o una copia).
-2. ``--descargar``: baja los GTFS de Moveuskadi a una carpeta fuera del repositorio y solo guarda los que casan con
-   la huella. Sirve mientras el operador no publique otra versión; después hay que usar el archivo.
+2. ``--descargar CARPETA``: baja de Moveuskadi los GTFS que no estén ya en las raíces de ``--gtfs`` y solo guarda los
+   que casan con la huella, como ``CARPETA/<carpeta>/<sha256>.zip``. Esa estructura no es la de los recolectores, así
+   que ``gtfs.ultimo_por_carpeta`` (la red de la API) nunca la recoge; además se rechaza una CARPETA dentro de
+   ``DATOS``, de una raíz de ``--gtfs`` o de cualquier ``…/red/gtfs/…``: una descarga mezclada con el archivo
+   congelaría el planificador en esta red. Sirve mientras el operador no publique otra versión; después, el archivo.
 
 Si falta algún GTFS la batería falla diciendo cuál (nunca usa otra versión en silencio, porque cambiaría la red
 y la comparación con Maps dejaría de ser válida).
@@ -115,21 +118,30 @@ def sha256_de(ruta):
     return h.hexdigest()
 
 
-def localizar_gtfs(manifiesto, raices):
-    """{carpeta: (servicio, ruta_zip)} con el ZIP de cada GTFS cuya huella completa coincide.
+def buscar_gtfs(g, raices):
+    """El ZIP del GTFS ``g`` cuya huella completa coincide, o None. En cada raíz, con la estructura de los
+    recolectores (``*/red/gtfs/<carpeta>/*-<sha10>.zip``) o con la de ``descargar`` (``<carpeta>/<sha256>.zip``)."""
+    for raiz in raices:
+        candidatos = [Path(raiz) / g['carpeta'] / f"{g['sha256']}.zip",
+                      *sorted(Path(raiz).glob(f"*/red/gtfs/{g['carpeta']}/*-{g['sha256'][:10]}.zip"))]
+        for z in candidatos:
+            if z.is_file() and sha256_de(z) == g['sha256']:
+                return z
+    return None
 
-    Busca en cada raíz con la estructura de los recolectores (``*/red/gtfs/<carpeta>/*-<sha10>.zip``). Si falta
-    alguno, ``RedNoDisponible`` con la lista: nunca se sustituye por otra versión."""
+
+def pendientes(manifiesto, raices):
+    """Los GTFS del manifiesto que no están (con su huella) en ninguna de las raíces."""
+    return [g for g in manifiesto if buscar_gtfs(g, raices) is None]
+
+
+def localizar_gtfs(manifiesto, raices):
+    """{carpeta: (servicio, ruta_zip)} con el ZIP de cada GTFS cuya huella completa coincide (``buscar_gtfs``).
+
+    Si falta alguno, ``RedNoDisponible`` con la lista: nunca se sustituye por otra versión."""
     encontrados, faltan = {}, []
     for g in manifiesto:
-        ruta = None
-        for raiz in raices:
-            for z in sorted(Path(raiz).glob(f"*/red/gtfs/{g['carpeta']}/*-{g['sha256'][:10]}.zip")):
-                if sha256_de(z) == g['sha256']:
-                    ruta = z
-                    break
-            if ruta:
-                break
+        ruta = buscar_gtfs(g, raices)
         if ruta is None:
             faltan.append(f"{g['carpeta']} ({g['sha256'][:10]})")
         else:
@@ -141,13 +153,28 @@ def localizar_gtfs(manifiesto, raices):
     return encontrados
 
 
-def descargar(manifiesto, destino, abrir=urlopen, avisar=print):
-    """Baja a ``destino`` los GTFS que falten y guarda solo los que casan con su huella. Devuelve los que no."""
+def comprobar_destino(destino, prohibidas):
+    """``ValueError`` si ``destino`` cae dentro de alguna carpeta de ``prohibidas`` o de un ``…/red/gtfs/…``."""
+    real = Path(destino).resolve()
+    partes = real.parts
+    if any(partes[i:i + 2] == ('red', 'gtfs') for i in range(len(partes) - 1)):
+        raise ValueError(f'{destino} está dentro de un archivo de GTFS (…/red/gtfs/…): elige otra carpeta')
+    for p in prohibidas:
+        p = Path(p).resolve()
+        if real == p or p in real.parents:
+            raise ValueError(f'{destino} está dentro de {p} (datos o archivo de GTFS): elige una carpeta aparte')
+
+
+def descargar(manifiesto, destino, abrir=urlopen, avisar=print, prohibidas=(DATOS,)):
+    """Baja a ``destino/<carpeta>/<sha256>.zip`` los GTFS del manifiesto y guarda solo los que casan con su huella.
+    Devuelve los que no casan. Rechaza (``ValueError``) un destino dentro de ``prohibidas`` o de un archivo de GTFS.
+    """
     from ..ingesta.moveuskadi import USER_AGENT
+    comprobar_destino(destino, prohibidas)
     distintos = []
     for g in manifiesto:
-        carpeta = Path(destino) / g['servicio'] / 'red' / 'gtfs' / g['carpeta']
-        fichero = carpeta / f"descarga-{g['sha256'][:10]}.zip"
+        carpeta = Path(destino) / g['carpeta']
+        fichero = carpeta / f"{g['sha256']}.zip"
         if fichero.exists() and sha256_de(fichero) == g['sha256']:
             continue
         with abrir(Request(g['url'], headers={'User-Agent': USER_AGENT}), timeout=120) as r:
@@ -176,10 +203,11 @@ def a_bordo(it):
 
 
 def rodeos(red, itinerarios, lat_d, lon_d):
-    """Por opción: True si tiene un rodeo según la regla de #216 (respecto a la primera opción)."""
+    """Por opción: True si tiene un rodeo según la regla de #216 (respecto a la primera opción en vehículo; si la
+    primera es ir andando, ir a bordo no se compara con 0 s)."""
     if not itinerarios:
         return []
-    bordo_primera = a_bordo(itinerarios[0])
+    bordo_primera = next((a_bordo(it) for it in itinerarios if a_bordo(it)), 0)
     paradas = red['paradas']
 
     def lejos(pid):
@@ -232,9 +260,11 @@ def medir_viaje(red, plan, viaje, n=3):
     justificados = rodeos_justificados(its, marcas)
     dobles = gemelas(its)
     llegada_maps = hm_a_s(viaje['maps']['llegada'])
+    # Maps da horas en minutos enteros: nuestra llegada se compara igual, truncada al minuto como se muestra
+    # (sin esto, hasta 59 s de diferencia decidían si un viaje entraba en el límite de 5 min)
     return {
         'id': viaje['id'], 'ms': round(ms),
-        'retraso_s': its[0].llegada - llegada_maps if its else None,
+        'retraso_s': its[0].llegada // 60 * 60 - llegada_maps if its else None,
         'rodeos': sum(marcas), 'rodeos_sin_justificar': sum(m and not j for m, j in zip(marcas, justificados)),
         'gemelas': sum(dobles),
         'opciones': [{'salida': s_a_hm(it.salida), 'llegada': s_a_hm(it.llegada), 'lineas': describir(red, it),
@@ -294,7 +324,8 @@ def informe(bateria, red, por_planificador):
         aviso = f" (no en la red: {', '.join(faltan)})" if faltan else ''
         l.append(f"| {v['id']}{'' if v['principal'] else ' (extra)'} {v['nombre']} | {v['hora']} | "
                  f"{m['salida']}–{m['llegada']} {' + '.join(m['lineas'])}{aviso} | " + ' | '.join(celdas) + ' |')
-    l += ['', 'Entre paréntesis, minutos de llegada de nuestra primera opción frente a la de Maps (negativo: antes).',
+    l += ['', 'Entre paréntesis, minutos de llegada de nuestra primera opción frente a la de Maps (negativo: antes), '
+              'comparadas en minutos enteros como las da Maps (nuestra hora truncada al minuto, igual que se muestra).',
           '', '| Planificador | Principales ≤ 5 min | > 10 min o sin opción | Rodeos (sin justificar) | Gemelas | '
           'Opciones por viaje | Consulta media | Cumple |', '| --- | --- | --- | --- | --- | --- | --- | --- |']
     for n in nombres:
@@ -330,7 +361,8 @@ def main(argv=None):
                     help='archivo de GTFS con la estructura de los recolectores (repetible; por defecto '
                          'datos/operadores)')
     ap.add_argument('--descargar', type=Path, metavar='CARPETA',
-                    help='baja los GTFS de Moveuskadi a CARPETA (fuera del repositorio) si casan con la huella')
+                    help='baja a CARPETA los GTFS que falten si casan con la huella (nunca dentro de los datos ni del '
+                         'archivo de GTFS)')
     ap.add_argument('--red', type=Path, help='red ya construida (red-AAAAMMDD.json.gz) del día de la batería')
     ap.add_argument('--raptor', action='append', default=[], metavar='NOMBRE=RUTA',
                     help='otro raptor.py a comparar con el actual (repetible)')
@@ -340,7 +372,12 @@ def main(argv=None):
     bateria = cargar_bateria(args.bateria)
     raices = list(args.gtfs or [])
     if args.descargar:
-        distintos = descargar(bateria['gtfs'], args.descargar)
+        try:
+            distintos = descargar(pendientes(bateria['gtfs'], raices), args.descargar,
+                                  prohibidas=(DATOS, *raices))
+        except ValueError as exc:
+            print(f'--descargar: {exc}', file=sys.stderr)
+            return 2
         raices.append(args.descargar)
         if distintos:
             print(f"Moveuskadi ya publica otra versión de: {', '.join(distintos)}", file=sys.stderr)

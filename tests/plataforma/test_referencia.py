@@ -13,6 +13,7 @@ from pathlib import Path
 from plataforma.ingesta import servicios
 from plataforma.planificador import raptor, referencia
 from plataforma.planificador.raptor import Itinerario, Tramo
+from plataforma.red_multimodal import gtfs
 from plataforma.red_multimodal.red import ZONA_GIPUZKOA
 
 
@@ -136,10 +137,49 @@ class TestRedFija(unittest.TestCase):
                 self.assertEqual(referencia.main(['--bateria', str(ruta), '--gtfs', str(vacia)]), 2)
             self.assertIn('op', err.getvalue())
 
+    def test_descargar_en_el_archivo_de_los_recolectores_se_rechaza_sin_escribir(self):
+        # Una descarga dentro del archivo congelaría la red de la API: ultimo_por_carpeta la tomaría por la última
+        with tempfile.TemporaryDirectory() as d:
+            g = archivo(d, 'op')
+            ruta = Path(d) / 'b.json'
+            ruta.write_text(json.dumps(bateria([g])))
+            antes = sorted(Path(d).rglob('*'))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                rc = referencia.main(['--bateria', str(ruta), '--gtfs', d, '--descargar', d])
+            self.assertEqual(rc, 2)
+            self.assertIn('--descargar', err.getvalue())
+            self.assertEqual(sorted(Path(d).rglob('*')), antes)
+            with self.assertRaises(ValueError):
+                referencia.descargar([g], Path(d) / 'serv' / 'red' / 'gtfs', avisar=lambda *_: None)
+            self.assertEqual(sorted(Path(d).rglob('*')), antes)
+
+    def test_lo_descargado_no_lo_recoge_la_red_de_la_api(self):
+        with tempfile.TemporaryDirectory() as origen, tempfile.TemporaryDirectory() as destino:
+            g = archivo(origen, 'op')
+            self.assertEqual(referencia.descargar([g], Path(destino)), [])
+            self.assertEqual(gtfs.ultimo_por_carpeta(destino), {})
+            self.assertEqual(referencia.sha256_de(referencia.localizar_gtfs([g], [Path(destino)])['op'][1]),
+                             g['sha256'])
+
+    def test_no_vuelve_a_descargar_lo_que_ya_esta_en_gtfs(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as destino:
+            otra = Path(d) / 'otra.zip'
+            otra.write_bytes(b'otra version')
+            g = dict(archivo(d, 'op'), url=otra.as_uri())     # Moveuskadi ya publica otra cosa
+            ruta = Path(d) / 'b.json'
+            ruta.write_text(json.dumps(bateria([g])))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                rc = referencia.main(['--bateria', str(ruta), '--gtfs', d, '--descargar', destino])
+            self.assertNotEqual(rc, 2)
+            self.assertNotIn('otra versión', err.getvalue())
+            self.assertEqual(list(Path(destino).iterdir()), [])
 
 class TestMetricas(unittest.TestCase):
     RED = {'paradas': {'P': {'lat': 43.30, 'lon': -1.98}, 'Q': {'lat': 43.31, 'lon': -1.98},
-                       'LEJOS': {'lat': 43.29, 'lon': -1.98}}}
+                       'LEJOS': {'lat': 43.29, 'lon': -1.98}},
+           'patrones': [{'linea': '7'}]}
     DESTINO = (43.32, -1.98)
 
     def test_rodeo_por_alejarse_del_destino_y_por_ir_mucho_a_bordo(self):
@@ -164,6 +204,18 @@ class TestMetricas(unittest.TestCase):
         # Con un transbordo más la que sale después no la convierte en gemela
         transbordo = it(600, 1800, [('P', 'Q', 900, 1200), ('Q', 'P', 1300, 1700)], andar=0)
         self.assertEqual(referencia.gemelas([antes, transbordo]), [False, False])
+
+    def test_la_llegada_se_compara_en_minutos_enteros_como_maps(self):
+        class Plan:
+            def opciones(self, *_a):
+                return [it(0, 8 * 3600 + 25 * 60 + 30, [('P', 'Q', 8 * 3600, 8 * 3600 + 25 * 60 + 30)])]
+        viaje = bateria([])['viajes'][0]                 # Maps llega 08:20; nosotros 08:25:30, que se ve «08:25»
+        self.assertEqual(referencia.medir_viaje(self.RED, Plan(), viaje)['retraso_s'], 300)
+
+    def test_si_la_primera_es_andar_ir_a_bordo_no_es_rodeo_por_comparar_con_cero(self):
+        andando = Itinerario(0, 900, [Tramo('pie', 'origen', 'destino', 0, 900, metros=1100)])
+        bus = it(0, 1000, [('P', 'Q', 0, 900)])
+        self.assertEqual(referencia.rodeos(self.RED, [andando, bus], *self.DESTINO), [False, False])
 
     def test_veredicto_nueve_de_diez_y_nunca_mas_de_diez_minutos(self):
         b = {'objetivo': {'principales_max_retraso_s': 300, 'principales_minimo_dentro': 9, 'nunca_mas_de_s': 600},
