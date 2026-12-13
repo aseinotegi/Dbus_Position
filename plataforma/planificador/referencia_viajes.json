@@ -1,0 +1,555 @@
+{
+ "version": 1,
+ "descripcion": "Viajes de referencia del planificador frente a Google Maps (#227). Consultas de Maps del director para el lunes 14/12/2026 («Salir a las…»), hechas el 13/12/2026. Coordenadas de origen y destino de OpenStreetMap (Nominatim) o de la parada o estación que nombra Maps.",
+ "fecha": "2026-12-14",
+ "objetivo": {
+  "principales_max_retraso_s": 300,
+  "principales_minimo_dentro": 9,
+  "nunca_mas_de_s": 600
+ },
+ "gtfs": [
+  {
+   "carpeta": "arrasate",
+   "servicio": "arrasate",
+   "sha256": "d9aece14d7f6e0ab2f3eb3d6566f4cce51687c213b28a9db1a850b5bd54f975c",
+   "bytes": 84691,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/arrasate/gtfs_arrasate.zip"
+  },
+  {
+   "carpeta": "dbus",
+   "servicio": "dbus",
+   "sha256": "b79e2d4d64354d4714712da2347739edd85634eb35ba32b93325d9b17e1c0cbd",
+   "bytes": 5271568,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/dbus/gtfs_dbus.zip"
+  },
+  {
+   "carpeta": "eibar",
+   "servicio": "eibar",
+   "sha256": "457dc2b82f619934968fe00f2799ad62a43173aa3d2864890d052afface5ff5b",
+   "bytes": 82331,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/eibar/gtfs_udalbus_eibar.zip"
+  },
+  {
+   "carpeta": "errenteria",
+   "servicio": "errenteria",
+   "sha256": "e0f66a919a01f1052ae8e8d957160cbff5fe62d911c42c734902830c63bae04d",
+   "bytes": 122440,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/errenteria/gtfs_errenteriako_urbanoa.zip"
+  },
+  {
+   "carpeta": "euskotren",
+   "servicio": "euskotren",
+   "sha256": "018f9c1e57027d1aa2ff8e5b5711b346b3cf27896d707e88d3465f995ba36af3",
+   "bytes": 1730862,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/euskotren/gtfs_euskotren.zip"
+  },
+  {
+   "carpeta": "hernaniko-hiribusa",
+   "servicio": "hernani",
+   "sha256": "c82bf520136d37cce481381e2413435c3e4bbbec8683da376a970b50115db408",
+   "bytes": 44090,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/hernaniko_hiribusa/gtfs_hernaniko_hiribusa.zip"
+  },
+  {
+   "carpeta": "irunbus",
+   "servicio": "irunbus",
+   "sha256": "1df0e2def69285dc6ffbb8d6a0da6b68e6ddbc56c1379246ab3179ee347faca6",
+   "bytes": 179126,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/irunbus/gtfs_irunbus.zip"
+  },
+  {
+   "carpeta": "muittu-manttangorri-lasarte",
+   "servicio": "lasarte",
+   "sha256": "bd8e7de10e503eb072efe84e26a5400d138f0aff4d35669c4670bac5738c202b",
+   "bytes": 25608,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/muittu_manttangorri_lasarte/gtfs_muittu_manttangorri_lasarte.zip"
+  },
+  {
+   "carpeta": "lurraldebus-ekialdebus",
+   "servicio": "lurraldebus",
+   "sha256": "6a217c557b0f5d4b940fea06cdab8b2fa7f04b0bf2c94fda514eaaa70ac45da0",
+   "bytes": 1455563,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/ekialdebus/gtfs_ekialdebus.zip"
+  },
+  {
+   "carpeta": "lurraldebus-euskotren-bus",
+   "servicio": "lurraldebus",
+   "sha256": "7471fa5f27e6adc9cfcc554fccd6dfe371d8f7524ad13ec419c6945273ec59ca",
+   "bytes": 931047,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/euskotren_bus/gtfs_euskotren_bus.zip"
+  },
+  {
+   "carpeta": "lurraldebus-goierrialdea",
+   "servicio": "lurraldebus",
+   "sha256": "5ab37d1273ecca5f0264289596401f16d11a56b64b99ebde5a4af4dab24afc71",
+   "bytes": 805187,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/goierrialdea/gtfs_goierrialdea.zip"
+  },
+  {
+   "carpeta": "lurraldebus-guipuzkoana",
+   "servicio": "lurraldebus",
+   "sha256": "8f695589d560e438eeafee1c00dbf0678049e1a7e9063696b361a3f07acd18f1",
+   "bytes": 411003,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/guipuzkoana/gtfs_guipuzkoana.zip"
+  },
+  {
+   "carpeta": "lurraldebus-pesa",
+   "servicio": "lurraldebus",
+   "sha256": "f4b60b94b4990eb02b95a331b82bce6d2199c6bbcef42f53e2085cc32d2e9bca",
+   "bytes": 1529088,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/pesa/gtfs_pesa.zip"
+  },
+  {
+   "carpeta": "lurraldebus-tbh",
+   "servicio": "lurraldebus",
+   "sha256": "d2fb63fd37ee254ec738f09575260566a6d6d8f9ad2954cbba8b31a147c2cd69",
+   "bytes": 806672,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/tbh/gtfs_tbh.zip"
+  },
+  {
+   "carpeta": "lurraldebus-tolosa",
+   "servicio": "lurraldebus",
+   "sha256": "e5fd24458ae585f1970810d2c30a8e91e49dbe2f4e4e4ba372f93e7b65398fb0",
+   "bytes": 65030,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/tolosa/gtfs_tolosa.zip"
+  },
+  {
+   "carpeta": "lurraldebus-tolosaldea",
+   "servicio": "lurraldebus",
+   "sha256": "d2869c3e67b07e5429ce3094e6bd640518fa71b7de962a0f79b325be7449aab7",
+   "bytes": 358142,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/tolosaldea/gtfs_tolosaldea.zip"
+  },
+  {
+   "carpeta": "oiartzun",
+   "servicio": "oiartzun",
+   "sha256": "77a58d9c8c9fb81259b82c846210c0461dc6c20d11bbfdee1c5259c496c828da",
+   "bytes": 19905,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/oiartzun/gtfs_xorrola_oiartzun.zip"
+  },
+  {
+   "carpeta": "onati",
+   "servicio": "onati",
+   "sha256": "2fbd61136ac0bedcc5ccb8ea964544b029724cd67eefb20f23e576edf61d4b09",
+   "bytes": 11636,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/onati/gtfs_onati.zip"
+  },
+  {
+   "carpeta": "renfe-cercanias",
+   "servicio": "renfe",
+   "sha256": "3b1fdf2ebbcc0dfed6e2bd6471b0122d5774df703362edf3e1264ddd1cb46883",
+   "bytes": 15727067,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/renfe_cercanias/gtfs_renfe_cercanias.zip"
+  },
+  {
+   "carpeta": "renfe-media",
+   "servicio": "renfe",
+   "sha256": "ae9a471d994fab35f30492e07f10c1b70a84d0b32338d100d2b3f173cd93cfb1",
+   "bytes": 666296,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/renfe_media/gtfs_renfe_media.zip"
+  },
+  {
+   "carpeta": "zarauzko-hiribusa",
+   "servicio": "zarautz",
+   "sha256": "2178d44058c1496c9a137d76221c7a121d098062dfb8d3dea9d3a54cd9063a4b",
+   "bytes": 119761,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/zarauzko_hiribusa/gtfs_zarauzko_hiribusa.zip"
+  }
+ ],
+ "viajes": [
+  {
+   "id": "1",
+   "nombre": "Intxaurrondo → Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Intxaurrondo (Sagastieder)",
+    "lat": 43.31316,
+    "lon": -1.95649
+   },
+   "destino": {
+    "nombre": "Boulevard (Donostia)",
+    "lat": 43.32224,
+    "lon": -1.98372
+   },
+   "hora": "08:20",
+   "maps": {
+    "salida": "08:24",
+    "llegada": "08:46",
+    "lineas": [
+     "33"
+    ],
+    "resumen": "33 desde Txara II",
+    "otras": []
+   }
+  },
+  {
+   "id": "2",
+   "nombre": "Plaza Easo → Hospital Donostia",
+   "principal": true,
+   "origen": {
+    "nombre": "Plaza Easo (Donostia)",
+    "lat": 43.31399,
+    "lon": -1.98228
+   },
+   "destino": {
+    "nombre": "Hospital Universitario Donostia",
+    "lat": 43.29257,
+    "lon": -1.9689
+   },
+   "hora": "08:00",
+   "maps": {
+    "salida": "08:01",
+    "llegada": "08:18",
+    "lineas": [
+     "28"
+    ],
+    "resumen": "28 desde Urbieta 58",
+    "otras": []
+   }
+  },
+  {
+   "id": "3",
+   "nombre": "Benta Berri → Zurriola",
+   "principal": true,
+   "origen": {
+    "nombre": "Benta Berri plaza (Donostia)",
+    "lat": 43.3121,
+    "lon": -2.005
+   },
+   "destino": {
+    "nombre": "Zurriola (Donostia)",
+    "lat": 43.32513,
+    "lon": -1.97535
+   },
+   "hora": "18:00",
+   "maps": {
+    "salida": "18:03",
+    "llegada": "18:19",
+    "lineas": [
+     "40"
+    ],
+    "resumen": "40 desde Zumalakarregi 21",
+    "otras": []
+   }
+  },
+  {
+   "id": "4",
+   "nombre": "Lasarte-Oria → Campus de Ibaeta",
+   "principal": true,
+   "origen": {
+    "nombre": "Lasarte-Oria (Kale Nagusia 5)",
+    "lat": 43.26973,
+    "lon": -2.01995
+   },
+   "destino": {
+    "nombre": "Escuela de Ingeniería de Gipuzkoa (Ibaeta)",
+    "lat": 43.30951,
+    "lon": -2.00925
+   },
+   "hora": "08:00",
+   "maps": {
+    "salida": "08:18",
+    "llegada": "08:44",
+    "lineas": [
+     "BU03"
+    ],
+    "resumen": "BU03 desde Kale Nagusia 5",
+    "otras": []
+   }
+  },
+  {
+   "id": "5",
+   "nombre": "Hernani → Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Hernani (Gudarien plaza)",
+    "lat": 43.26531,
+    "lon": -1.97564
+   },
+   "destino": {
+    "nombre": "Boulevard (Donostia)",
+    "lat": 43.32224,
+    "lon": -1.98372
+   },
+   "hora": "09:00",
+   "maps": {
+    "salida": "09:16",
+    "llegada": "09:42",
+    "lineas": [
+     "BU13"
+    ],
+    "resumen": "BU13 desde Zinkoenea plaza a Okendo 18",
+    "otras": [
+     "09:07–09:35 C1 + a pie",
+     "09:07–09:42 C1 + 29",
+     "09:26–09:51"
+    ]
+   }
+  },
+  {
+   "id": "6",
+   "nombre": "Irun estación → Hondarribia",
+   "principal": true,
+   "origen": {
+    "nombre": "Estación de Irun",
+    "lat": 43.33922,
+    "lon": -1.80087
+   },
+   "destino": {
+    "nombre": "Hondarribia (Arma plaza)",
+    "lat": 43.36358,
+    "lon": -1.79149
+   },
+   "hora": "11:00",
+   "maps": {
+    "salida": "11:04",
+    "llegada": "11:24",
+    "lineas": [
+     "BI05"
+    ],
+    "resumen": "BI05 desde Irun-Hondarribia kalea (sale 11:12)",
+    "otras": [
+     "11:01–11:29 BI04",
+     "11:19–11:42 BI05",
+     "11:01–11:32"
+    ]
+   }
+  },
+  {
+   "id": "7",
+   "nombre": "Errenteria → Hospital Donostia",
+   "principal": true,
+   "origen": {
+    "nombre": "Errenteria (Herriko plaza)",
+    "lat": 43.31265,
+    "lon": -1.89854
+   },
+   "destino": {
+    "nombre": "Hospital Universitario Donostia",
+    "lat": 43.29257,
+    "lon": -1.9689
+   },
+   "hora": "07:30",
+   "maps": {
+    "salida": "07:33",
+    "llegada": "08:06",
+    "lineas": [
+     "OR02",
+     "OR09"
+    ],
+    "resumen": "OR02 (Gamon zumardia 07:37) + OR09 (Kaputxinoak 07:46)",
+    "otras": [
+     "07:35–08:11 T1 + 28",
+     "07:31–08:15 C1 + 17",
+     "07:35–08:18"
+    ]
+   }
+  },
+  {
+   "id": "8",
+   "nombre": "Zarautz → Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Zarautz (centro)",
+    "lat": 43.28349,
+    "lon": -2.17235
+   },
+   "destino": {
+    "nombre": "Boulevard (Donostia)",
+    "lat": 43.32224,
+    "lon": -1.98372
+   },
+   "hora": "08:00",
+   "maps": {
+    "salida": "08:09",
+    "llegada": "08:52",
+    "lineas": [
+     "UK10"
+    ],
+    "resumen": "UK10 desde Nafarroa kalea 20 (08:13) a Askatasunaren etorbidea (08:46)",
+    "otras": [
+     "08:08–08:53 E1 + a pie",
+     "08:09–08:50 UK10 + 25",
+     "08:09–08:51"
+    ]
+   }
+  },
+  {
+   "id": "9",
+   "nombre": "Tolosa estación → Amara Berri",
+   "principal": true,
+   "origen": {
+    "nombre": "Estación de Tolosa",
+    "lat": 43.13545,
+    "lon": -2.07909
+   },
+   "destino": {
+    "nombre": "Amara Berri (Donostia)",
+    "lat": 43.30538,
+    "lon": -1.9769
+   },
+   "hora": "07:45",
+   "maps": {
+    "salida": "07:45",
+    "llegada": "08:38",
+    "lineas": [
+     "C1",
+     "26"
+    ],
+    "resumen": "C1 hasta Loiola (08:14) + 26 desde Txomin Enea (08:24) a Gregorio Ordoñez + 400 m",
+    "otras": [
+     "07:45–08:41 C1 + 17",
+     "07:45–08:39 C1 + a pie + T1",
+     "07:45–08:47"
+    ]
+   }
+  },
+  {
+   "id": "10",
+   "nombre": "Eibar → Mondragon Unibertsitatea (campus principal)",
+   "principal": true,
+   "origen": {
+    "nombre": "Eibar (Untzaga plaza)",
+    "lat": 43.18427,
+    "lon": -2.47327
+   },
+   "destino": {
+    "nombre": "Mondragon Unibertsitatea (Loramendi 4)",
+    "lat": 43.06124,
+    "lon": -2.4978
+   },
+   "hora": "08:00",
+   "maps": {
+    "salida": "08:16",
+    "llegada": "09:16",
+    "lineas": [
+     "DG05"
+    ],
+    "resumen": "DG05 desde Eibar-Untzaga a Arrasate-Araba etorbidea 16 (09:08) + a pie",
+    "otras": [
+     "08:31–09:16 DG05A + DG10",
+     "08:46–09:46 DG11",
+     "09:31–10:16"
+    ]
+   }
+  },
+  {
+   "id": "E1",
+   "nombre": "Eibar → Mondragon Unibertsitatea (Goi Eskola, Garaia)",
+   "principal": false,
+   "origen": {
+    "nombre": "Eibar (Untzaga plaza)",
+    "lat": 43.18427,
+    "lon": -2.47327
+   },
+   "destino": {
+    "nombre": "Mondragon Unibertsitatea (Garaia, Goiru kalea)",
+    "lat": 43.06448,
+    "lon": -2.50684
+   },
+   "hora": "08:00",
+   "maps": {
+    "salida": "08:16",
+    "llegada": "09:36",
+    "lineas": [
+     "DG05",
+     "URBANO ARR"
+    ],
+    "resumen": "DG05 + urbano de Arrasate (Musakola/Zigarrola 09:02–09:09)",
+    "otras": [
+     "08:31–09:36 DG05A + urbano",
+     "08:16–09:32 DG05 + a pie",
+     "08:31–09:33"
+    ]
+   }
+  },
+  {
+   "id": "E2",
+   "nombre": "Beasain → Boulevard",
+   "principal": false,
+   "origen": {
+    "nombre": "Beasain (centro)",
+    "lat": 43.04733,
+    "lon": -2.20329
+   },
+   "destino": {
+    "nombre": "Boulevard (Donostia)",
+    "lat": 43.32224,
+    "lon": -1.98372
+   },
+   "hora": "07:30",
+   "maps": {
+    "salida": "07:58",
+    "llegada": "08:49",
+    "lineas": [
+     "C1"
+    ],
+    "resumen": "C1 hacia Irun + 12 min a pie",
+    "otras": [
+     "07:58–08:57 C1 + 29",
+     "07:58–09:01 C1 + a pie + 13",
+     "08:05–09:08"
+    ]
+   }
+  },
+  {
+   "id": "E3",
+   "nombre": "Azpeitia → Boulevard",
+   "principal": false,
+   "origen": {
+    "nombre": "Azpeitia (Plaza Nagusia)",
+    "lat": 43.18342,
+    "lon": -2.26537
+   },
+   "destino": {
+    "nombre": "Boulevard (Donostia)",
+    "lat": 43.32224,
+    "lon": -1.98372
+   },
+   "hora": "07:30",
+   "maps": {
+    "salida": "07:55",
+    "llegada": "08:58",
+    "lineas": [
+     "UK01"
+    ],
+    "resumen": "UK01 desde Jose Artetxe 4 Anbulategia (07:59) a Askatasunaren etorbidea 3 (08:52)",
+    "otras": [
+     "07:55–08:56 UK01 + 5",
+     "08:25–09:28 UK01",
+     "07:46–09:23"
+    ]
+   }
+  },
+  {
+   "id": "E4",
+   "nombre": "Andoain → Hospital Donostia",
+   "principal": false,
+   "origen": {
+    "nombre": "Andoain (centro)",
+    "lat": 43.21834,
+    "lon": -2.01994
+   },
+   "destino": {
+    "nombre": "Hospital Universitario Donostia",
+    "lat": 43.29257,
+    "lon": -1.9689
+   },
+   "hora": "07:30",
+   "maps": {
+    "salida": "07:30",
+    "llegada": "08:25",
+    "lineas": [
+     "C1",
+     "17"
+    ],
+    "resumen": "C1 + C1 + 17 (con un tramo raro de 2 min de C1 hacia Brinkola)",
+    "otras": [
+     "07:41–08:41 BU06",
+     "08:00–08:45 C1 + 17",
+     "08:00–08:42"
+    ]
+   }
+  }
+ ]
+}
