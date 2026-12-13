@@ -1368,6 +1368,85 @@ class TestPilasDeParadasJs(unittest.TestCase):
         self.assertEqual(self.s['etiqueta'], '2 paradas aquí: Plaza, Atotxa')
 
 
+HARNES_CARAS_OPERADORES = r"""
+globalThis.t = (s, o) => (o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s);
+globalThis.window = { matchMedia: () => ({ matches: true }) };
+globalThis.document = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } };
+const p = await import(process.argv[2] + '/paradas.js');
+const T = (id, grupo, nombre, tipo = 'bus') => ({ id, grupo, nombre, tipo });
+// las caras pintadas, de delante (c1) hacia atrás: [grupo, tipo]
+const caras = (lista) => [...p.htmlIconoPila(p.ordenarPila(lista)).matchAll(/class="cara c(\d) g-(\w+) t-(\w+)"/g)]
+  .sort((a, b) => a[1] - b[1]).map((m) => [m[2], m[3]]);
+// pilas al azar (generador fijo): para cada una, sus operadores y los de sus caras
+let semilla = 198;
+const azar = (n) => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla % n; };
+const grupos = ['dbus', 'lurraldebus', 'euskotren', 'renfe', 'urbano', 'bici'];
+const pilas = Array.from({ length: 400 }, (_, k) => Array.from({ length: 2 + azar(5) }, (_, i) => {
+  const g = grupos[azar(azar(2) ? 2 : grupos.length)];
+  return T(`${g}:${k}-${i}`, g, `N${azar(9)}`, g === 'euskotren' || g === 'renfe' ? 'tren' : 'bus');
+}));
+console.log(JSON.stringify({
+  loiola: caras([T('dbus:12', 'dbus', 'Renfe Loiola'), T('dbus:13', 'dbus', 'Loiola 4'), T('lurraldebus-tbh:87', 'lurraldebus', 'Aintzieta Pasealekua, Loiola Renfe'),
+                 T('renfe-cercanias:11510', 'renfe', 'Loiola', 'tren')]),
+  martutene: caras([T('dbus:1', 'dbus', 'Martutene'), T('dbus:2', 'dbus', 'Martutene II'), T('lurraldebus:5', 'lurraldebus', 'Martutene'),
+                    T('renfe:2', 'renfe', 'Martutene', 'tren')]),
+  tres_dbus: caras([T('dbus:1', 'dbus', 'A'), T('dbus:2', 'dbus', 'B'), T('dbus:3', 'dbus', 'C'), T('lurraldebus:1', 'lurraldebus', 'Z')]),
+  cuatro: caras([T('lurraldebus:1', 'lurraldebus', 'A'), T('dbus:1', 'dbus', 'B'), T('renfe:1', 'renfe', 'C', 'tren'), T('euskotren:1', 'euskotren', 'D', 'tren')]),
+  tres: caras([T('lurraldebus:1', 'lurraldebus', 'A'), T('dbus:1', 'dbus', 'B'), T('renfe:1', 'renfe', 'C', 'tren')]),
+  solo_dbus: caras([T('dbus:1', 'dbus', 'A'), T('dbus:2', 'dbus', 'B'), T('dbus:3', 'dbus', 'C'), T('dbus:4', 'dbus', 'D')]),
+  etiqueta: p.htmlIconoPila(p.ordenarPila([T('dbus:1', 'dbus', 'A'), T('dbus:2', 'dbus', 'B'), T('dbus:3', 'dbus', 'C'), T('lurraldebus:1', 'lurraldebus', 'Z')])),
+  azar: pilas.map((l) => [l.length, [...new Set(l.map((x) => x.grupo))].sort(), caras(l).map((c) => c[0])]),
+}));
+"""
+
+
+class TestCarasDePilaPorOperadorJs(unittest.TestCase):
+    """#198: en una pila de 4 paradas o más, las caras llevan primero una parada por operador (en el orden de la pila) y después el resto,
+    hasta 3. Antes se pintaban las tres primeras de `ordenarPila` y dos de Dbus escondían la única de Lurraldebus (Renfe Loiola, Martutene)."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCarasDePilaPorOperadorJs._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar paradas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'caras.mjs'
+                guion.write_text(HARNES_CARAS_OPERADORES, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCarasDePilaPorOperadorJs._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCarasDePilaPorOperadorJs._salida
+
+    def test_renfe_loiola_y_martutene_pintan_la_cara_de_lurraldebus(self):
+        for sitio in ('loiola', 'martutene'):
+            self.assertEqual(self.s[sitio], [['renfe', 'tren'], ['dbus', 'bus'], ['lurraldebus', 'bus']],
+                             f'{sitio}: el tren delante, después Dbus y Lurraldebus; la segunda de Dbus solo cuenta en el aria-label y en la lista')
+
+    def test_dos_operadores_en_cuatro_paradas_se_ven_los_dos(self):
+        self.assertEqual(self.s['tres_dbus'], [['dbus', 'bus'], ['lurraldebus', 'bus'], ['dbus', 'bus']],
+                         'una por operador primero (Dbus, Lurraldebus) y el hueco que queda, con la siguiente de Dbus')
+        self.assertIn('4 paradas aquí: A, B, C, Z', self.s['etiqueta'], 'la etiqueta accesible sigue nombrando las cuatro')
+        self.assertIn('pila-caja de3', self.s['etiqueta'])
+        # lo que no cambia: hasta tres paradas, sus caras en el orden de la pila; un solo operador, sus tres primeras
+        self.assertEqual([c[0] for c in self.s['tres']], ['renfe', 'dbus', 'lurraldebus'])
+        self.assertEqual(self.s['solo_dbus'], [['dbus', 'bus']] * 3)
+
+    def test_ninguna_pila_de_tres_operadores_o_menos_esconde_uno(self):
+        vistas = 0
+        for n, operadores, caras in self.s['azar']:
+            self.assertEqual(len(caras), min(3, n), f'una pila de {n} pinta {min(3, n)} caras')
+            if len(operadores) <= 3:
+                vistas += 1
+                self.assertEqual(sorted(set(caras)), operadores, f'pila con {operadores}: caras {caras}')
+            else:
+                self.assertEqual(len(set(caras)), 3, f'con {len(operadores)} operadores, tres caras distintas: {caras}')
+        self.assertGreater(vistas, 100, 'el generador debe dar muchas pilas de 2 o 3 operadores')
+        self.assertEqual([c[0] for c in self.s['cuatro']], ['euskotren', 'renfe', 'dbus'],
+                         'con cuatro operadores no caben todos: los tres primeros de la pila (trenes delante, después el orden de GRUPOS)')
+
+
 HARNES_LISTA_PILA = r"""
 globalThis.t = (s, o) => (o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s);
 const m = await import(process.argv[2] + '/pilas.js');

@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.78.1] · 13/12/2026 · Cada operador, a la vista en las paradas juntas
+- Donde se juntan cuatro paradas o más, el mapa solo pintaba tres, y dos de Dbus podían tapar la única de Lurraldebus
+  (en Renfe Loiola se veía Renfe, Dbus y Dbus). Ahora se pinta primero una parada de cada operador: en Loiola, Renfe,
+  Dbus y Lurraldebus.
+
 ## [0.78.0] · 13/12/2026 · Cada opción dice a qué hora salir y cuánto andas
 - En «¿A dónde vas?» cada opción enseñaba solo la hora del bus o del tren, y a veces había que salir de casa mucho
   antes. Ahora cada opción dice a qué hora salir y a qué hora llegas («11:03 – 11:22»), cuánto dura, en qué paradas
