@@ -5126,6 +5126,23 @@ llegaT1(); await refrescoT1;
 s.otraLinea = { trasT1: { cerca: vl.cerca?.linea ?? null, cambios: bloque.cambios.length - cambios28, enteros: cuerpo.enteros - enteros28 } };
 llega28(); await abrir28;
 s.otraLinea.tras28 = { linea: vl.detalle.linea, cerca: vl.cerca?.linea, cuerpo: llano(cuerpo.innerHTML.match(/<div class="vl-cerca">[\s\S]*?<\/ul><\/div>/)?.[0]) };
+// 9) El caso de cada día (el revisor): la línea no está en las burbujas y tu ubicación no cambia. Un refresco sale y tarda (6 min); otro
+// posterior llega antes (2 min). Cuando por fin llega el primero, se descarta: gana la última que salió, no la última que llegó
+lento = false;
+await lin.abrirLinea('euskotren', 'T1');
+lento = true;
+globalThis.fetch = async (u) => {
+  u = String(u);
+  if (u.includes('/api/plan/linea')) return responde(ficha);
+  return lento ? enCola({ favoritas: [fav(6, 13)] }) : responde({ favoritas: [fav(2, 9)] });
+};
+const refrescoLento = lin.refrescarCerca();
+await new Promise((r) => setTimeout(r, 10));
+lento = false;
+await lin.refrescarCerca();
+const trasRapido = ultimo(), cambiosRapido = bloque.cambios.length;
+lentas.splice(0).forEach((f) => f()); await refrescoLento;
+s.turno = { trasRapido, final: ultimo(), cambios: bloque.cambios.length - cambiosRapido, cerca: vl.cerca.sentidos[0].proximas[0].minutos };
 console.log(JSON.stringify(s));
 """
 
@@ -5190,3 +5207,9 @@ class TestCercaDeTiViva208(unittest.TestCase):
         self.assertEqual(o['trasT1'], {'cerca': None, 'cambios': 0, 'enteros': 0}, f'la respuesta de la T1 no entra en la ficha de la 28: {o}')
         self.assertEqual((o['tras28']['linea'], o['tras28']['cerca']), ('28', '28'), o)
         self.assertIn('Easo 19', o['tras28']['cuerpo'])
+
+    def test_un_refresco_lento_que_llega_despues_de_otro_mas_nuevo_se_descarta(self):
+        t = self.s['turno']
+        self.assertIn('2 min', t['trasRapido'], t)
+        self.assertEqual(t['cambios'], 0, f'el refresco viejo (6 min) no pisa al nuevo (2 min): {t}')
+        self.assertEqual(t['cerca'], 2, t)
