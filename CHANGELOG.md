@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.80.1] · 14/12/2026 · El paseo se dibuja por la calle
+- En «Ver en el mapa», los tramos a pie siguen las calles y los puentes por los que vas a pasar, en vez de una línea
+  recta. Si por lo que sea no llega ese recorrido, se dibuja la línea recta de siempre.
+
 ## [0.80.0] · 14/12/2026 · A pie, por la calle
 - «¿A dónde vas?» mide los tramos a pie por las calles de verdad (OpenStreetMap), no en línea recta. Se acaban los
   paseos imposibles: de Pasai San Pedro a Pasai Donibane ya no dice «9 min a pie» cruzando la bahía (son 6 km), sino

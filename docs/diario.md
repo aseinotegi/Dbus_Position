@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.80.1 · El paseo se dibuja por la calle (#255, PR #258)
+- **Qué**: frontend-cerca-3. `trazoPie` en `viaje.js`: dibuja `trazado` si es válido (todo o nada; tope 5000, reducido
+  a 400; extremos a ≤ 300 m del tramo, que caza `[lon, lat]`); si no, la recta. 7 pruebas (955). Hecho en paralelo
+  con #259 sobre un contrato fijado por el maestro de antemano.
+- **Revisión y prueba**: revisor aprobado a la primera, con dos observaciones arregladas en una tanda corta. Probador
+  sobre el conjunto `maestro/conjunto-14-12`. `planifica.js` está en su tope de 400 líneas.
+- **Vuelta a la pausa**: con #255 cerrado, el equipo para hasta nuevo permiso del director.
+
 ## 14/12/2026 (lunes) · v0.80.0 · A pie, por la calle (#255, PR #259)
 - **Qué**: backend-planificador-1. Grafo peatonal propio desde el extracto OSM (`planificador/pie.py`): 148.501
   vértices, ~80 s y ~200 MB al construirlo una vez por semana, 49 MB en `datos/calles/`, +85 MB en el planificador
