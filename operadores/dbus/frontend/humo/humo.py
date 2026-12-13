@@ -3374,6 +3374,65 @@ def comprobar_alejar_cargando(nav, base, cache, lengua):
     return fallos
 
 
+def comprobar_paradas_tras_cerca(nav, base, cache, lengua, capturas=None):
+    """#215: en el móvil (390×844, con ubicación), Mapa en Urbieta a zoom 17 → Cerca → el centro a zoom 16 → Mapa → Urbieta a zoom 17.
+    Con las paradas reales de Donostia, al volver se ven todas las del área visible sin mover el mapa (antes faltaba casi la mitad:
+    markercluster, con animación, al acercar saltando a otra zona no metía las que ya iban sueltas fuera del encuadre de antes)."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    urbieta, centro = (43.3150, -1.9810), (43.3218, -1.9850)
+    filas = json.loads((Path(__file__).resolve().parent / 'paradas-donostia.json').read_text(encoding='utf-8'))['paradas']
+    salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': filas}}
+    fallos, donde = [], f'paradas tras Cerca ({lengua}, 390×844, Urbieta a zoom 17)'
+    ctx = nav.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale=lengua,
+                          geolocation={'latitude': centro[0], 'longitude': centro[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+              body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    # Paradas del grupo dentro del área visible y cuántas tienen su marca (suelta o en una pila) pintada en la página
+    contar = """() => { const g = estado.grupoParadas, b = __mapa.getBounds(), dentro = g.getLayers().filter((m) => b.contains(m.getLatLng()));
+      return { dentro: dentro.length, pintadas: dentro.filter((m) => g.getVisibleParent(m)?._icon?.isConnected).length }; }"""
+    ver = lambda c, z: (pag.evaluate(f"__mapa.setView([{c[0]}, {c[1]}], {z}, {{animate: false}}); 0"), pag.wait_for_timeout(1500))
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        pag.wait_for_function("window.__mapa && window.estado && estado.grupoParadas", timeout=15000)
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_timeout(1000)
+        ver(urbieta, 17)
+        antes = pag.evaluate(contar)
+        if antes['dentro'] < 10 or antes['pintadas'] != antes['dentro']:
+            fallos.append(f'{donde}: al entrar, {antes["pintadas"]} de {antes["dentro"]} paradas pintadas')
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_function("document.body.dataset.vista === 'cerca'", timeout=3000)
+        pag.wait_for_timeout(1500)
+        ver(centro, 16)
+        tocar(pag, '.pestana-app[data-vista="mapa"]')
+        pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
+        pag.wait_for_timeout(800)
+        ver(urbieta, 17)
+        despues = pag.evaluate(contar)
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/{lengua}-urbieta-tras-cerca.png')
+        if despues['pintadas'] != despues['dentro'] or despues['dentro'] != antes['dentro']:
+            fallos.append(f'{donde}: al volver de Cerca, {despues["pintadas"]} de {despues["dentro"]} paradas pintadas '
+                          f'(antes de Cerca, {antes["pintadas"]} de {antes["dentro"]})')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
@@ -3602,6 +3661,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
                 fallos += comprobar_alejar_cargando(nav, base, cache, a.lengua)
+                fallos += comprobar_paradas_tras_cerca(nav, base, cache, a.lengua, a.capturas)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, gesto='zoom')     # acercar mientras baja la hoja
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, ver=True)        # «Ver en el mapa»
                 for ancho, alto in ((390, 844), (412, 915), (375, 667)):      # móviles comunes: iPhone 14, Android grande, iPhone SE
