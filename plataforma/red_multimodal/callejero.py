@@ -30,7 +30,7 @@ from ..planificador import osm
 from .paradas import VACIAS, normalizar, terminos
 from .red import ZONA_GIPUZKOA, distancia_m
 
-VERSION = 1
+VERSION = 2                         # 2: templos (catedral del Buen Pastor, #235); uno anterior se rehace
 AGRUPAR_CALLE_M = 700
 MAX_EDAD_DIAS = 7                   # OSM cambia a diario; se rehace cada semana (70 MB, ~4 min en la Raspberry)
 
@@ -50,10 +50,21 @@ INTERES = {  # (clave, valor) -> qué es, en castellano
     ('leisure', 'swimming_pool'): 'piscina', ('leisure', 'marina'): 'puerto deportivo',
     ('tourism', 'museum'): 'museo', ('tourism', 'attraction'): 'lugar turístico', ('tourism', 'viewpoint'): 'mirador',
     ('tourism', 'hotel'): 'hotel', ('shop', 'mall'): 'centro comercial', ('shop', 'department_store'): 'centro comercial',
-    ('natural', 'beach'): 'playa',
+    ('natural', 'beach'): 'playa', ('amenity', 'place_of_worship'): 'iglesia',
 }
+TEMPLOS = {'cathedral': 'catedral', 'basilica': 'basílica'}   # building=… de un place_of_worship
+# Templos importantes aunque OSM los marque building=church (Arantzazu, Loiola, Dorleta), por el nombre; con
+# wikidata o heritage, «templo» sin la rebaja de las iglesias (#235).
+PALABRAS_TEMPLO = (('katedral', 'catedral'), ('catedral', 'catedral'), ('basilika', 'basílica'),
+                   ('basilica', 'basílica'), ('santutegi', 'santuario'), ('santuario', 'santuario'))
 VIAS_SIN_NOMBRE_UTIL = {'proposed', 'construction', 'abandoned', 'raceway', 'bus_stop', 'platform', 'elevator'}
 BONO_TIPO = {'municipio': 3.0, 'barrio': 2.5, 'interés': 2.0, 'lugar': 1.0, 'calle': 0.8}
+# Templos, en lugar del +2 de los lugares de interés (#235; medido con 23 búsquedas sobre el callejero real):
+# - iglesias y ermitas corrientes (~500, muchas con nombre de santo): −2, por debajo de una calle (+0,8); con el +2,
+#   «San Juan» echaba de la lista al hospital San Juan de Dios;
+# - con wikidata o heritage (~190, casi todas parroquias): 0; con el +2, «Andre Mari» daba 5 iglesias de 8;
+# - catedrales, basílicas y santuarios (Buen Pastor, Loiola, Arantzazu, Dorleta): +2,5, como un barrio.
+BONO_SUBTIPO = {'iglesia': -2.0, 'templo': 0.0, 'catedral': 2.5, 'basílica': 2.5, 'santuario': 2.5}
 
 
 def nombres(tags):
@@ -65,6 +76,18 @@ def nombres(tags):
             if v.strip() and v.strip() != nombre:
                 alias.append(v.strip())
     return nombre, alias
+
+
+def tipo_de_templo(tags):
+    """Subtipo de un place_of_worship: catedral, basílica o santuario, «templo» si es notable (wikidata o heritage)
+    y si no, «iglesia» (las ~500 iglesias y ermitas restantes, que llevan una rebaja)."""
+    if tags.get('building') in TEMPLOS:
+        return TEMPLOS[tags['building']]
+    texto = normalizar(' '.join(tags.get(k) or '' for k in NOMBRES))
+    for palabra, tipo in PALABRAS_TEMPLO:
+        if palabra in texto:
+            return tipo
+    return 'templo' if tags.get('wikidata') or tags.get('heritage') else 'iglesia'
 
 
 def es_municipio(tags):
@@ -112,7 +135,7 @@ def municipio_de(lat, lon, limites):
 
 CLAVES = ('highway', 'place', 'amenity', 'leisure', 'tourism', 'shop', 'natural')
 NOMBRES = ('name', 'name:eu', 'name:es', 'alt_name', 'short_name', 'official_name', 'loc_name')
-UTILES = set(CLAVES + NOMBRES)        # solo se guardan estas etiquetas: hay ~135.000 objetos con nombre
+UTILES = set(CLAVES + NOMBRES + ('building', 'wikidata', 'heritage'))   # solo se guardan estas etiquetas: hay ~135.000 objetos con nombre
 
 
 def _utiles(tags):
@@ -139,8 +162,14 @@ def leer(ruta_pbf):
         refs = [n.ref for n in w.nodes]
         vias.append((tags, refs[len(refs) // 2:len(refs) // 2 + 1] if 'highway' in tags else refs))
     rels = osm.relaciones(ruta_pbf, es_municipio)
-    nodos_via = osm.nodos_de_vias(ruta_pbf, {w for _t, ws in rels for w in ws})
+    # Templos dibujados como relación (la basílica de Loiola): en la media de los nodos de sus vías exteriores (#235)
+    templos = [(tags, [m.ref for m in r.members if m.type == 'w' and m.role in ('outer', '')])
+               for r in osmium.FileProcessor(str(ruta_pbf), osmium.osm.RELATION)
+               .with_filter(osmium.filter.KeyFilter('amenity'))
+               if (tags := _utiles(r.tags)).get('amenity') == 'place_of_worship' and nombres(tags)[0]]
+    nodos_via = osm.nodos_de_vias(ruta_pbf, {w for _t, ws in rels + templos for w in ws})
     sitio = osm.ubicaciones(ruta_pbf, {r for _t, refs in vias for r in refs} | {n for ns in nodos_via.values() for n in ns})
+    vias += [(tags, [n for w in ws for n in nodos_via.get(w, [])]) for tags, ws in templos]
     puntos = []
     for tags, refs in vias:
         ps = [sitio[r] for r in refs if r in sitio]
@@ -171,6 +200,8 @@ def construir(ruta_pbf, zona=ZONA_GIPUZKOA, avisar=print):
             continue
         sub = next((INTERES[(k, tags[k])] for k in ('amenity', 'leisure', 'tourism', 'shop', 'natural')
                     if (k, tags.get(k)) in INTERES), None)
+        if sub == 'iglesia':
+            sub = tipo_de_templo(tags)
         if sub:
             entradas.append({'n': nombre, 'a': alias, 't': 'interés', 's': sub, 'lat': lat, 'lon': lon})
         elif not es_nodo and 'highway' in tags and tags['highway'] not in VIAS_SIN_NOMBRE_UTIL:
@@ -271,7 +302,7 @@ def buscar(callejero, texto, n=8):
             puntos += 4
         elif e['_n'].startswith(frase) or e['_l'].startswith(frase):
             puntos += 1.5
-        puntos += BONO_TIPO.get(e['t'], 0) + (2.5 if con_portal and e['t'] == 'calle' else 0)
+        puntos += BONO_SUBTIPO.get(e['s'], BONO_TIPO.get(e['t'], 0)) + (2.5 if con_portal and e['t'] == 'calle' else 0)
         res.append((puntos, e))
     res.sort(key=lambda x: -x[0])
     vistos, salida = set(), []
