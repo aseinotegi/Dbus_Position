@@ -86,6 +86,9 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   zoom (9/12/2026).
 - **Mapa limpio.** Sin comercios en el fondo, a pantalla completa, sin botones sobrantes en el móvil y sin quedar en
   blanco fuera de Gipuzkoa (2–7/12/2026).
+- **Resultados que caducan.** En «¿A dónde vas?», el botón para repetir la búsqueda va como icono ↻ en la cabecera
+  de la hoja, y la opción cuya hora de salir ya pasó se marca sin mover ni tapar la lista (13/12/2026). El autor eligió
+  esta forma entre las que propuso el estratega, tras dos intentos que movían o tapaban la lista.
 
 ### 4. Modelos y análisis de datos
 - **Medir antes de decidir.** Principio del autor, aplicado en cada cambio de los modelos.
@@ -210,6 +213,9 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 12/12/2026 | Burbujas de «tus paradas»: el destino es el del próximo viaje, no se pone burbuja con la parada abierta, la T1 se llama «Topo» y la parada de cabecera no se ofrece | Caso de Lasarte (#199): el mapa decía «→ Lasarte» en Errekalde mientras la hoja contaba otra cosa |
 | 13/12/2026 | Planificador propio (RAPTOR) en vez de un motor externo; OpenTripPlanner o MOTIS solo como plan B para los tramos a pie | Los fallos eran de parámetros y filtros, no del algoritmo; las condiciones de Google prohíben mostrar sus rutas sobre un mapa que no sea suyo, no conocería nuestras previsiones y recibiría origen y destino de cada persona |
 | 13/12/2026 | Con un viaje buscado se ocultan vías, tramos de tren, bidegorris y marcas de línea, y no solo se atenúan | La línea roja de Renfe se confundía con el viaje (#217) |
+| 13/12/2026 | Cada opción de «¿A dónde vas?» enseña la hora de salir de casa y la de llegada, la duración y los minutos a pie; la lista va por llegada y, con la misma llegada, primero la de menos transbordos | Con el acceso a pie de hasta 900 m la hora del vehículo ya no servía (#234, #236); así lo hacen Google Maps y Citymapper |
+| 13/12/2026 | Buscador: un nombre repetido en varios municipios solo sube por cercanía si está a ≤ 5 km y 3 veces más cerca que el primero; dentro de ese radio sube aunque sea una parada (Arrasate) | Sin umbral, «Hondarribia» desde Zumaia daba una parada de Arrasate a 30 km (#235) |
+| 13/12/2026 | De noche se descartan esperas de transbordo de más de 60 min y se ofrece ir a pie si dura ≤ 30 min o llega antes | A las 00:05 se proponía búho y 4 h 30 min esperando al Topo (#251) |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de
