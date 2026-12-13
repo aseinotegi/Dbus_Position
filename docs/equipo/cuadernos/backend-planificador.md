@@ -32,6 +32,13 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   un paseo largo (por eso existe el rescate de 600 m), y «27 hasta la estación + T1» lo es si gana 5 min (#224).
 - **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar el
   módulo y las pruebas que cambian la constante no lo ven.
+- **Reloj en las pruebas (#214)**: la API decide «hoy» con `datetime.now(LOCAL)` (Madrid) y el servicio con
+  `date.today()` (la zona de la máquina: Madrid en producción por `TZ` del Dockerfile, UTC en la CI). Entre las 22:00
+  y las 00:00 UTC no coinciden y una prueba que pide `date.today()` recibe 422. Toda prueba con fecha usa
+  `tests/plataforma/test_reloj_fijo.fijar(test, instante_con_zona, (servicio,), solo_datetime=(api,))`, que devuelve
+  el día de Madrid. En `api` solo se cambia `datetime`: `date` anota parámetros de FastAPI.
+  `zona=timezone.utc` imita la máquina de la CI. Las horas delicadas (23:37 y 00:37 UTC, cambios de hora) están en
+  `test_reloj_fijo` y `HORAS_DELICADAS` de `test_planificar_madrugada`.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca
   `date.today()`. Domingo y laborable dan resultados muy distintos (el rodeo de Altza solo salía en domingo).
 
@@ -49,6 +56,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   carga y no sirve para comparar versiones (para eso, tiempo de CPU intercalado).
 
 ## Errores que no se repiten
+- Prueba con `date.today()` o `datetime.now()` sin fijar: fallo intermitente a medianoche en la CI (#214). Fijar el
+  reloj con zona y repetir las pruebas de fechas en las horas delicadas.
 - Medir solo la primera opción: las gemelas de #224 solo se vieron mirando todas.
 - Medir la latencia con el reloj de pared en la Raspberry: la carga llega a 12. Mejor tiempo de CPU, intercalando
   antes y después consulta a consulta (#224).

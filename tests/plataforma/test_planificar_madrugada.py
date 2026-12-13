@@ -43,7 +43,11 @@ def viaje(i, t0, **extra):
 
 
 class Base(unittest.TestCase):
+    INSTANTE = reloj_fijo.MEDIODIA          # reloj fijo con zona: nada depende de la hora ni la zona de la máquina
+
     def setUp(self):
+        # Como en producción (TZ=Europe/Madrid): el servicio y la API ven el mismo instante y el mismo día de Madrid
+        self.hoy = reloj_fijo.fijar(self, self.INSTANTE, (srv,), solo_datetime=(api_mod,))
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         raiz = Path(self.tmp.name)
@@ -52,7 +56,6 @@ class Base(unittest.TestCase):
         self.cliente = TestClient(crear_app(self.s, estaciones_bici=mock.Mock(), bidegorris=mock.Mock(),
                                             vias=mock.Mock()), raise_server_exceptions=False)
         self.addCleanup(self.cliente.close)
-        self.hoy = date.today()
 
     def planificar(self, dia, hora):
         return self.cliente.get('/api/v1/planificar', params={'desde': A, 'hasta': C, 'fecha': dia.isoformat(),
@@ -347,3 +350,20 @@ class TestEsperaTrasFallo(Base):
             with mock.patch.object(srv.time, 'monotonic', return_value=despues):
                 self.assertEqual(self.planificar(dia, '07:30').status_code, 503)
             self.assertTrue(esperar(lambda: len(intentos) == 2))
+
+
+# Las pruebas que dependen del día, repetidas con el reloj en las horas delicadas (#214): cerca de la medianoche UTC
+# (ya o aún no es el mismo día en Madrid) y en los dos cambios de hora.
+HORAS_DELICADAS = {
+    'A2337UTC': reloj_fijo.UTC_2337,
+    'A0037UTC': reloj_fijo.UTC_2337 + timedelta(hours=1),
+    'AntesDelHorarioDeVerano': reloj_fijo.VERANO_ANTES,
+    'TrasElHorarioDeVerano': reloj_fijo.VERANO_DESPUES,
+    'AntesDelHorarioDeInvierno': reloj_fijo.INVIERNO_ANTES,
+    'TrasElHorarioDeInvierno': reloj_fijo.INVIERNO_DESPUES,
+}
+for _clase in (TestMadrugada, TestOtroDia, TestDiasEnMemoria, TestMemoriaDeVerdad):
+    for _sufijo, _instante in HORAS_DELICADAS.items():
+        _nombre = f'{_clase.__name__}{_sufijo}'
+        globals()[_nombre] = type(_nombre, (_clase,), {'INSTANTE': _instante, '__qualname__': _nombre})
+del _clase, _sufijo, _instante, _nombre

@@ -1,22 +1,26 @@
 """Validación HTTP antes de cargar redes o consultar el planificador."""
 
 import unittest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from unittest.mock import Mock
 from fastapi.testclient import TestClient
+from plataforma.planificador import api as api_mod
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import RedEnPreparacion
-from plataforma.tiempo_real.previsto import LOCAL
+from tests.plataforma import test_reloj_fijo as reloj_fijo
 
 
 class TestLimitesAPI(unittest.TestCase):
+    INSTANTE = reloj_fijo.MEDIODIA          # reloj fijo con zona (#214): «hoy» es el día de Madrid de ese instante
+
     def setUp(self):
+        self.hoy = reloj_fijo.fijar(self, self.INSTANTE, (), solo_datetime=(api_mod,))
         self.servicio = Mock()
         self.cliente = TestClient(crear_app(self.servicio))
         self.addCleanup(self.cliente.close)
 
     def test_fecha_y_hora_invalidas_no_construyen_red(self):
-        hoy = datetime.now(LOCAL).date()
+        hoy = self.hoy
         for extra in ({'fecha': '2026-02-31'}, {'hora': '99:99'}, {'hora': '12:60'},
                       {'fecha': str(hoy - timedelta(days=1))}, {'fecha': str(hoy + timedelta(days=8))}):
             with self.subTest(extra=extra):
@@ -37,7 +41,7 @@ class TestLimitesAPI(unittest.TestCase):
         self.servicio.para_planificar.return_value = ({}, plan, None)
         for delta in (0, 7):
             r = self.cliente.get('/api/v1/planificar', params={'desde': '43,-2', 'hasta': '43,-1',
-                'fecha': str(datetime.now(LOCAL).date() + timedelta(days=delta)), 'hora': '7:09'})
+                'fecha': str(self.hoy + timedelta(days=delta)), 'hora': '7:09'})
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.json()['hora'], '07:09')
 
@@ -51,8 +55,17 @@ class TestLimitesAPI(unittest.TestCase):
         plan = Mock()
         plan.opciones.return_value = []
         self.servicio.para_planificar.return_value = ({}, plan, None)
-        dia = datetime.now(LOCAL).date() + timedelta(days=2)
+        dia = self.hoy + timedelta(days=2)
         r = self.cliente.get('/api/v1/planificar', params={'desde': '43,-2', 'hasta': '43,-1',
                                                            'fecha': str(dia), 'hora': '23:30'})
         self.assertEqual(r.status_code, 200)
         self.servicio.para_planificar.assert_called_once_with(dia, 23 * 3600 + 30 * 60)
+
+
+class TestLimitesAPIA2337UTC(TestLimitesAPI):
+    """Los mismos límites a las 23:37 UTC, cuando en Madrid ya es el día siguiente (#214)."""
+    INSTANTE = reloj_fijo.UTC_2337
+
+
+class TestLimitesAPITrasElHorarioDeInvierno(TestLimitesAPI):
+    INSTANTE = reloj_fijo.INVIERNO_DESPUES
