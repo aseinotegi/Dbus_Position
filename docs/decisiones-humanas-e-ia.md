@@ -216,6 +216,7 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 13/12/2026 | Cada opción de «¿A dónde vas?» enseña la hora de salir de casa y la de llegada, la duración y los minutos a pie; la lista va por llegada y, con la misma llegada, primero la de menos transbordos | Con el acceso a pie de hasta 900 m la hora del vehículo ya no servía (#234, #236); así lo hacen Google Maps y Citymapper |
 | 13/12/2026 | Buscador: un nombre repetido en varios municipios solo sube por cercanía si está a ≤ 5 km y 3 veces más cerca que el primero; dentro de ese radio sube aunque sea una parada (Arrasate) | Sin umbral, «Hondarribia» desde Zumaia daba una parada de Arrasate a 30 km (#235) |
 | 13/12/2026 | De noche se descartan esperas de transbordo de más de 60 min y se ofrece ir a pie si dura ≤ 30 min o llega antes | A las 00:05 se proponía búho y 4 h 30 min esperando al Topo (#251) |
+| 13/12/2026 | No se ofrece una opción que sale igual o antes, llega igual o después y tiene los mismos transbordos o más que otra (horas comparadas en minutos), salvo que ahorre 5 min a pie por cada transbordo de más | Egia → Lasarte proponía «9 › 40 › T1» junto al T1 directo, con la misma salida y la misma llegada (#252) |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de
