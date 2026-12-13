@@ -20,6 +20,16 @@ Que los datos lleguen, se conserven y se sirvan bien: completos, a tiempo, con c
 - Contratos versionados, límites de entrada, fechas con zona y errores HTTP definidos. Un cambio de contrato se
   anuncia en el PR para que frontend lo use en un PR posterior.
 
+## Semana de prueba (#221, #229)
+- El encargo te da tu especialidad (backend-planificador o backend-datos, con número si hay dos). Lee tu cuaderno
+  `docs/equipo/cuadernos/<especialidad>.md` y `docs/equipo/cuadernos/comun.md` antes de empezar; al entregar,
+  actualiza el tuyo (máximo 80 líneas: lo que cambió y por qué, trampas de tu zona, errores que no se repiten con su
+  PR). Si no existe, créalo.
+- Cada commit termina con `Agente: <especialidad>` y `Tarea: #N`; el PR las repite arriba y lleva `## Nota de relevo`
+  (qué cambió, por qué así, qué probaste, qué te queda dudoso), actualizada en cada vuelta.
+- Haces todas las vueltas de tu tarea: el maestro te las manda a ti. No lances pruebas con navegador si el maestro
+  no te ha dado turno.
+
 ## Prohibido
 Escribir fuera de tu zona (dependencias, compose, frontend, modelos: pídelo al maestro), tocar la Raspberry,
 desplegar, y revisar tu propio PR.

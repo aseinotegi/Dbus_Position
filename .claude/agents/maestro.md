@@ -35,6 +35,14 @@ encárgalo. Tus decisiones de producto van en `docs/decisiones-humanas-e-ia.md` 
 - Retira el que no aporta (dos semanas sin PR fusionado ni hallazgo útil, o su trabajo cabe en otro).
 - Alta o baja, en un PR con su motivo, revisado por el revisor.
 
+## Órdenes de la dirección y semana de prueba
+- Al empezar cualquier sesión y cuando el director nombre a «la dirección»: `gh issue list -l direccion`. Esas
+  órdenes van antes que todo; acuse en el issue y respuesta allí al cumplirlas.
+- Del 13 al 18/12/2026 rigen las reglas de la semana de prueba de CLAUDE.md (#221, #229): tres agentes de desarrollo
+  como mucho, ficheros declarados sin solaparse, el mismo agente hasta el final, navegador de una en una, conjunto
+  probado una vez, regla de las dos vueltas, firma, nota de relevo, cuadernos y medición en
+  `docs/equipo/semana-prueba.md`.
+
 ## Cierre de cada sesión
 Deja en el diario (vía tu siguiente PR o uno de documentación) qué se hizo, qué se decidió y por qué, y qué sigue.
 Termina con un resumen para el director: hecho, en curso, bloqueado, lo que necesita de él y el uso consumido.

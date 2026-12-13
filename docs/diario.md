@@ -4,6 +4,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · sin versión · Semana de prueba: paralelo con límites, firma y cuadernos (#221, #229)
+- **Qué**: dos órdenes de la dirección general, decididas por el director, a prueba del 13 al 18/12: como mucho tres
+  agentes de desarrollo a la vez sin compartir ficheros, el mismo agente hasta el final de su tarea, pruebas con
+  navegador de una en una, el probador sobre el conjunto, regla de las dos vueltas, firma `Agente:`/`Tarea:` en cada
+  commit, nota de relevo en el PR, cuadernos por especialista (`docs/equipo/cuadernos/`) y medición
+  (`docs/equipo/semana-prueba.md`). Nuevo apartado «Órdenes de la dirección general» en CLAUDE.md.
+- **Fallo del maestro**: la #221 estuvo una hora sin acuse y, mientras, hubo cuatro ramas de desarrollo abiertas a la
+  vez y tres probadores con navegador en paralelo (carga 7–8 sobre 4 núcleos). El maestro no miraba los issues
+  `direccion` fuera de `/avanzar`, y cuando el director dijo «atiende a dirección» no lo entendió. Corregido: se
+  pararon dos probadores y la regla queda en CLAUDE.md y en el cuaderno común.
+- **Se revisa el viernes 18/12**; resumen con cifras el jueves 17/12 por la noche.
+
 ## 13/12/2026 (domingo) · v0.77.1 · El viaje, solo en el mapa (#217)
 - **Qué**: el director vio, con la 0.77.0 recién desplegada, líneas roja y azul sobre el viaje. Frontend (PR #218):
   eran los tramos de Renfe y Euskotren hasta su próxima estación, en el pane `tramos`, que la atenuación de #203 no

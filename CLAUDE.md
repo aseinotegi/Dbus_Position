@@ -12,6 +12,13 @@ fusiona, versiona y despliega dentro de los límites de abajo, y argumenta cada 
 diario. Las reglas de calidad son las de AGENTS.md (importado arriba) y [calidad](docs/calidad/README.md); aquí no se
 repiten.
 
+## Órdenes de la dirección general
+
+Las órdenes del director llegan también como issues con la etiqueta `direccion` firmados «— dirección general» (el
+cuerpo del issue; un comentario no es una orden). **Van antes que el trabajo propio.** El maestro las mira al empezar
+cualquier sesión (`gh issue list -l direccion`) y siempre que el director mencione «la dirección»; acusa recibo en el
+issue, dice desde cuándo se aplica y contesta allí cuando la cumple.
+
 ## Roles
 
 | Agente | Qué hace | Modelo |
@@ -56,6 +63,39 @@ La sesión principal no tiene `agent_type`, así que el hook no la limita: el ma
 Únicos escritores de los documentos compartidos: el **maestro** escribe `CHANGELOG.md`, `docs/diario.md`,
 `docs/oportunidades.md`, `docs/decisiones-humanas-e-ia.md`, el plan maestro y AGENTS.md (este último solo con
 decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluador**, el registro de experimentos.
+
+## Semana de prueba: paralelo con límites, firma y cuadernos (#221, #229; del 13/12 al 18/12/2026)
+
+Decisión del director del 13/12/2026, a prueba hasta el viernes 18/12 (ese día se decide si se mantiene). Se aplica
+desde la primera tarea lanzada después del 13/12 a las 10:00.
+
+- **Como mucho tres agentes de desarrollo a la vez** (frontend, backend, operacion, investigador…), varios del mismo
+  oficio si hace falta. Revisor, probador, estratega y uso no cuentan. Con «ahorro», uno; con «pausa», ninguno.
+- **Nunca dos a la vez sobre los mismos ficheros**: el encargo declara los ficheros que tocará; si coinciden con otro
+  en curso, espera.
+- **El mismo agente de principio a fin**: quien empieza una tarea hace todas sus vueltas de revisor y probador, en una
+  tanda por vuelta (se le continúa con SendMessage, no se lanza otro). Solo se sustituye si se agota su contexto o se
+  cae; el nuevo parte de su nota de relevo y de su cuaderno.
+- **Pruebas con navegador de una en una** en la Raspberry (humo local, capturas, probador): nunca dos tandas a la vez.
+- **Integración**: varias tareas aprobadas por el revisor se juntan en una rama `maestro/conjunto-<fecha>` (main más
+  los PR, en orden); el probador prueba ese conjunto una vez y, con APTO, se fusionan los PR en ese orden. Un fallo del
+  conjunto vuelve al PR que lo causó, a su mismo agente.
+- **Regla de las dos vueltas**: si el mismo problema vuelve a fallar en revisión o prueba, se para; el estratega
+  replantea o se recorta el caso raro a otra tarea (si cambia lo que ve el usuario, decide el director).
+- **Especialistas por zona de la app**, con nombre propio y número si hay dos a la vez: `frontend-mapa` (mapa,
+  marcadores, vehículos, trenes), `frontend-cerca` (Cerca, «¿A dónde vas?», viajes), `frontend-fichas` (fichas de
+  parada y línea, horarios, favoritos, Info), `backend-planificador` (red multimodal, planificador, API del plan),
+  `backend-datos` (ingesta, tiempo real, persistencia, capas de OSM). Siguen siendo los tipos `frontend` y `backend`.
+- **Firma**: cada commit de un agente lleva al final las líneas `Agente: <especialista>` y `Tarea: #N`, y el PR las
+  repite arriba. De una línea que falla se llega en un paso: `git blame` → commit → `git log -1 --format=%B` (agente y
+  tarea) → PR del merge. Sin comentarios de autoría en el código.
+- **Nota de relevo** en cada PR (sección `## Nota de relevo`, 5–10 líneas): qué cambió, por qué así, qué se probó y
+  qué queda dudoso. Se actualiza en cada vuelta.
+- **Cuadernos** en `docs/equipo/cuadernos/` (uno por especialista, de su zona; `comun.md`, del maestro, con los
+  errores que no repetimos en proceso, pruebas y despliegue). Se lee antes de empezar y se actualiza al entregar;
+  máximo 80 líneas, lo viejo se borra. El revisor no aprueba el arreglo de un fallo sin su aprendizaje en el cuaderno.
+- **Medición** en `docs/equipo/semana-prueba.md` (inicio y fusión, vueltas, agentes a la vez, choques); resumen en el
+  diario el jueves 17/12 por la noche, comparado con #209 (nueve vueltas, unas diez horas).
 
 ## Ciclo de una tarea
 
