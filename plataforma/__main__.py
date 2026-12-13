@@ -8,6 +8,7 @@
   vigilar      Revisa la recogida y avisa al móvil si algo falla (panel en /panel de la API).
   red-multimodal  Une los horarios de todos los operadores en una red con transbordos (planificador).
   planificar   Viaje de origen a destino con todos los operadores (RAPTOR).
+  referencia   Batería de viajes de referencia del planificador frente a Google Maps.
   callejero    Calles, barrios y lugares de interés de Gipuzkoa desde OpenStreetMap.
   buzon        Cuarentena de capturas: listar y dar por revisadas (con nota, sin borrar).
 
@@ -26,6 +27,7 @@ ORDENES = {
     'vigilar': 'plataforma.vigilancia.vigilante',
     'red-multimodal': 'plataforma.red_multimodal.orden',
     'planificar': 'plataforma.planificador.orden',
+    'referencia': 'plataforma.planificador.referencia',
     'callejero': 'plataforma.red_multimodal.callejero',
     'buzon': 'plataforma.ingesta.buzon',
 }

@@ -37,7 +37,8 @@ MAX_RONDAS = 5                  # hasta 4 transbordos
 # transbordos): llegada + penalización por transbordo y por tramos de una sola parada.
 TRANSBORDO_VALE_S = 300         # un transbordo más solo compensa si se llega al menos 5 min antes
 TRAMO_CORTO_S = 180             # subirse a algo para una sola parada pesa como 3 min más
-# Andar más de 400 m cuesta medio minuto más por minuto andado: el radio de 900 m no debe premiar paseos largos
+# Andar más de 400 m cuesta un cuarto de minuto más por minuto andado: el radio de 900 m no debe premiar paseos
+# largos (con medio minuto se imponía un transbordo para llegar 3 min antes: E3 de la batería, #228)
 ANDAR_LIBRE_M = 400
 ANDAR_PESO = 0.25
 # Qué alternativas merece la pena enseñar además de la más rápida
@@ -415,8 +416,8 @@ def a_bordo(it):
 
 
 def coste(it):
-    """Llegada + 5 min por transbordo + 3 min por tramo de una sola parada + medio minuto por minuto andado más
-    allá de 400 m: el orden en que se proponen."""
+    """Llegada + 5 min por transbordo + 3 min por tramo de una sola parada + un cuarto de minuto por minuto
+    andado más allá de 400 m: el orden en que se proponen."""
     cortos = sum(1 for t in it.tramos if t.tipo == 'viaje' and t.i_baja - t.i_sube <= 1)
     return (it.llegada + TRANSBORDO_VALE_S * it.transbordos + TRAMO_CORTO_S * cortos
             + ANDAR_PESO * a_pie(max(0, it.caminando_m - ANDAR_LIBRE_M)))
