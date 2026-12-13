@@ -11,7 +11,6 @@ import os
 import tempfile
 import threading
 import unittest
-from datetime import date
 from pathlib import Path
 import urllib.error
 import urllib.request
@@ -22,8 +21,9 @@ from unittest.mock import patch
 from fastapi import HTTPException
 
 from plataforma.comun.limites import Limitador, Limites
-from plataforma.planificador import api
+from plataforma.planificador import api, servicio as servicio_mod
 from plataforma.red_multimodal import paradas
+from tests.plataforma import test_reloj_fijo as reloj_fijo
 from tests.plataforma.test_planificador import red_prueba
 
 
@@ -107,12 +107,15 @@ class TestIdEstableEntreDias(unittest.TestCase):
 
 
 class TestCatalogoDelServicio(unittest.TestCase):
+    def setUp(self):
+        self.hoy = reloj_fijo.fijar(self, reloj_fijo.UTC_2337, (servicio_mod,))   # reloj fijo con zona (#214)
+
     def test_el_servicio_encuentra_un_id_del_buscador_aunque_se_pida_otro_dia(self):
         from plataforma.planificador.servicio import Servicio
         with tempfile.TemporaryDirectory() as tmp:
             servicio = Servicio(carpeta_gtfs=tmp, carpeta_red=Path(tmp) / 'red', tiempo_real=False)
-            hoy = red_del_dia(date.today().isoformat())
-            servicio.redes[date.today()] = hoy
+            hoy = red_del_dia(self.hoy.isoformat())
+            servicio.redes[self.hoy] = hoy
             lid = hoy['paradas']['tren:D']['lugar']
             lugar = getattr(servicio, 'lugar', None)
             self.assertIsNotNone(lugar, 'el servicio debe dar un lugar del buscador por su id')
@@ -128,8 +131,8 @@ class TestCatalogoDelServicio(unittest.TestCase):
         from plataforma.planificador.servicio import Servicio
         with tempfile.TemporaryDirectory() as tmp:
             servicio = Servicio(carpeta_gtfs=tmp, carpeta_red=Path(tmp) / 'red', tiempo_real=False)
-            hoy = red_del_dia(date.today().isoformat())
-            servicio.previsto = (date.today(), dict(hoy), None, None, {})
+            hoy = red_del_dia(self.hoy.isoformat())
+            servicio.previsto = (self.hoy, dict(hoy), None, None, {})
             lid = hoy['paradas']['tren:D']['lugar']
             lugar = getattr(servicio, 'lugar', None)
             self.assertIsNotNone(lugar, 'el servicio debe dar un lugar del buscador por su id')

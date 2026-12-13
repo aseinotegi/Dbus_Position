@@ -1,22 +1,24 @@
 """Programar una salida (#202): búhos de la madrugada siguiente, red del día sin preparar y días en memoria."""
 
 import gc
+import sys
 import tempfile
 import threading
 import time
 import types
 import unittest
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
 from fastapi.testclient import TestClient
 
-from plataforma.planificador import servicio as srv
+from plataforma.planificador import api as api_mod, servicio as srv
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
 from plataforma.red_multimodal import red as red_mod
 from plataforma.red_multimodal.red import calcular_transbordos
+from tests.plataforma import test_reloj_fijo as reloj_fijo
 
 H = 3600
 A = '43.3000,-1.9800'          # junto a la parada A
@@ -41,7 +43,11 @@ def viaje(i, t0, **extra):
 
 
 class Base(unittest.TestCase):
+    INSTANTE = reloj_fijo.MEDIODIA          # reloj fijo con zona: nada depende de la hora ni la zona de la máquina
+
     def setUp(self):
+        # Como en producción (TZ=Europe/Madrid): el servicio y la API ven el mismo instante y el mismo día de Madrid
+        self.hoy = reloj_fijo.fijar(self, self.INSTANTE, (srv,), solo_datetime=(api_mod,))
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         raiz = Path(self.tmp.name)
@@ -50,7 +56,6 @@ class Base(unittest.TestCase):
         self.cliente = TestClient(crear_app(self.s, estaciones_bici=mock.Mock(), bidegorris=mock.Mock(),
                                             vias=mock.Mock()), raise_server_exceptions=False)
         self.addCleanup(self.cliente.close)
-        self.hoy = date.today()
 
     def planificar(self, dia, hora):
         return self.cliente.get('/api/v1/planificar', params={'desde': A, 'hasta': C, 'fecha': dia.isoformat(),
@@ -60,6 +65,30 @@ class Base(unittest.TestCase):
     def lineas(respuesta):
         return [[(t['linea'], t['salida']) for t in it['tramos'] if t['tipo'] == 'viaje']
                 for it in respuesta.json()['itinerarios']]
+
+
+class TestRelojMedianocheUTC(Base):
+    """#214: en la CI (máquina en UTC), a las 23:37 UTC la API ya está en el día siguiente de Madrid."""
+    INSTANTE = reloj_fijo.UTC_2337
+
+    def setUp(self):
+        # La máquina de la CI está en UTC: su ``date.today()`` aún da el 14/12, y la API (Madrid) ya el 15/12
+        reloj_fijo.fijar(self, self.INSTANTE, (sys.modules[__name__], srv), solo_datetime=(api_mod,),
+                         zona=timezone.utc)
+        super().setUp()
+
+    def test_a_las_2337_utc_se_planifica_hoy_en_madrid(self):
+        """Regresión (#214): la prueba pedía el día de la máquina (UTC) y la API respondía 422 «entre hoy y los
+        próximos 7 días»."""
+        madrid = date(2026, 12, 15)
+        red_mod.guardar(red_dia(self.hoy, [patron('8', [viaje('d1', 8 * H)])]), self.s.ruta(self.hoy))
+        r = self.planificar(self.hoy, '07:30')
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()['fecha'], madrid.isoformat())
+        self.assertEqual(self.lineas(r), [[('8', '08:00')]])
+        for fuera in (madrid - timedelta(days=1), madrid + timedelta(days=8)):    # el límite no se rebaja
+            with self.subTest(fecha=fuera):
+                self.assertEqual(self.planificar(fuera, '07:30').status_code, 422)
 
 
 class TestMadrugada(Base):
@@ -321,3 +350,19 @@ class TestEsperaTrasFallo(Base):
             with mock.patch.object(srv.time, 'monotonic', return_value=despues):
                 self.assertEqual(self.planificar(dia, '07:30').status_code, 503)
             self.assertTrue(esperar(lambda: len(intentos) == 2))
+
+
+# Las pruebas que piden hoy, repetidas en instantes en que una zona equivocada da otro día de Madrid (#214). Solo las
+# que una mutación del «hoy» hace fallar: el servicio en UTC (23:37 UTC), con +1 fijo (víspera del horario de invierno)
+# o la API o el servicio con +2 fijo (víspera del de verano). Las que piden mañana o más tarde no detectan nada.
+_PREVISTA = ['test_la_prevista_sustituida_no_queda_retenida']
+for _clase, _sufijo, _instante, _pruebas in (
+        (TestMemoriaDeVerdad, 'A2337UTC', reloj_fijo.UTC_2337, _PREVISTA),
+        (TestMemoriaDeVerdad, 'VisperaDelHorarioDeInvierno', reloj_fijo.VISPERA_INVIERNO, _PREVISTA),
+        (TestMemoriaDeVerdad, 'VisperaDelHorarioDeVerano', reloj_fijo.VISPERA_VERANO,
+         [n for n in dir(TestMemoriaDeVerdad) if n.startswith('test')]),
+        (TestDiasEnMemoria, 'VisperaDelHorarioDeVerano', reloj_fijo.VISPERA_VERANO,
+         ['test_como_mucho_hoy_manana_y_un_dia_mas'])):
+    _c = reloj_fijo.repetir(_clase, _sufijo, _instante, _pruebas)
+    globals()[_c.__name__] = _c
+del _clase, _sufijo, _instante, _pruebas, _c
