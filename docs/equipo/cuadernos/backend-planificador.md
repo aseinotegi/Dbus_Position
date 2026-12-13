@@ -34,7 +34,6 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
 - **Gemelas** (`sin_gemelas`): quita la que sale antes sin menos transbordos ni 400 m menos a pie (#224).
 - **El corte `n + 2`** cuenta solo la búsqueda principal; con las de andar poco se perdían salidas (viaje 4, #228).
-- **Referencia a bordo de los rodeos**: solo con vehículo; «ir andando» (0 min a bordo) haría rodeo de todo (#224).
 - **La regla de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» vale si ahorra un paseo (#224).
 - **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar.
 - **Reloj en las pruebas (#214)**: la API decide «hoy» en Madrid y el servicio con `date.today()` (UTC en la CI).
@@ -54,8 +53,9 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   muestra `metros × RODEO` (cuadra con los minutos) y `trazado` solo si lo hay.
 - Paseo corto: recta × 1,3 salvo `desvio()` (×1,25 **y** +150 m); > 15 min, la calle pero nunca menos que la recta:
   acortarlos cambió opciones buenas (Fanderia, viaje 7). Sin el +150 m, a 0 m de la estación se perdía el tren (viaje 9).
-- Pegar a la calle solo al nodo más cercano metía rodeos falsos en avenidas con dos calzadas: se pega también a las
-  calles a menos de `CRUZAR_M` más. Medir con `--calles` en la batería y mirar todas las opciones.
+- Pegar a la calle solo al nodo más cercano metía rodeos falsos en avenidas con dos calzadas (`CRUZAR_M`) y en
+  andenes Q1/Q2 pegados a vías distintas: las paradas de un lugar a ≤ 60 m comparten acceso (`pie.hermanas`; Morlans
+  → Amara salía por 1,4 km, CAMBIOS del probador en #259). Medir con `--calles` y `andenes.py` del probador.
 - **Un fichero derivado que no se carga se aparta (`.corrupto`) y se rehace en la misma pasada, y se valida al
   cargarlo** (longitudes, índices, nada al final). Toda consulta al grafo cae a la recta si falla (bloqueo en #259).
 

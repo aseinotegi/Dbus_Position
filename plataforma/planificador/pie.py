@@ -647,6 +647,32 @@ def redondear(puntos):
     return salida
 
 
+HERMANAS_M = 60            # andenes o paradas de un mismo lugar a menos de esto comparten acceso a pie
+
+
+def hermanas(paradas, sep_max=HERMANAS_M):
+    """{id: [(otra, metros)]} entre paradas del mismo ``lugar`` a menos de ``sep_max`` m (andenes Q1/Q2 de una estación,
+    las dos aceras de una parada). Cada andén puede quedar pegado a una vía distinta de OSM (un ``highway=platform`` al
+    que solo se entra por un extremo): Morlans → Amara sentido Irun salía por 1,4 km y el otro andén, a 290 m, por
+    555 m. Al medir, cada parada vale lo que la mejor de sus hermanas más lo que las separa (como hasta ahora en recta)."""
+    por_lugar = {}
+    for pid, p in paradas.items():
+        if p.get('lugar'):
+            por_lugar.setdefault(p['lugar'], []).append(pid)
+    salida = {}
+    for ids in por_lugar.values():
+        if len(ids) < 2 or len(ids) > 200:
+            continue
+        for a in ids:
+            pa = paradas[a]
+            for b in ids:
+                if a != b:
+                    sep = _metros(pa['lat'], pa['lon'], paradas[b]['lat'], paradas[b]['lon'])
+                    if sep <= sep_max:
+                        salida.setdefault(a, []).append((b, sep))
+    return salida
+
+
 TRANSBORDO_MIN_M = 50       # transbordos más cortos no cruzan agua (el Urumea tiene ~70 m)
 TRANSBORDO_TOPE_M = 800     # 400 m (``red.RADIO_M``) × 1,3 × 1,25 + 150: más es un rodeo que ya no se propone
 
@@ -670,22 +696,31 @@ class Calles:
             return 0
         paradas, nuevos = red['paradas'], 0
         medidos = dict(self.transbordos)
+        hnas = hermanas(paradas)
         for a, lista in red.get('transbordos', {}).items():
             if parar is not None and parar.is_set():
                 break
-            pa = paradas.get(a)
-            faltan = {b: (paradas[b]['lat'], paradas[b]['lon']) for b, _s, m in lista
-                      if m >= TRANSBORDO_MIN_M and b in paradas and (a, b) not in medidos}
-            if pa is None or not faltan:
+            faltan = [b for b, _s, m in lista if m >= TRANSBORDO_MIN_M and b in paradas and (a, b) not in medidos]
+            if a not in paradas or not faltan:
                 continue
-            res = g.a_paradas(pa['lat'], pa['lon'], faltan, TRANSBORDO_TOPE_M)
-            if res is None:
-                continue
-            reales, sin_calle = res
-            for b in faltan:
-                if b not in sin_calle:
-                    medidos[(a, b)] = reales.get(b, math.inf)
-                    nuevos += 1
+            # de la parada o de sus hermanas, a cada parada o a sus hermanas: lo mejor más lo que las separa
+            destinos = {x for b in faltan for x in [b] + [h for h, _m in hnas.get(b, ())]}
+            mejor, juzgadas = {}, set()
+            for origen, sep_o in [(a, 0.0)] + hnas.get(a, []):
+                po = paradas[origen]
+                res = g.a_paradas(po['lat'], po['lon'], {x: (paradas[x]['lat'], paradas[x]['lon']) for x in destinos},
+                                  TRANSBORDO_TOPE_M)
+                if res is None:
+                    continue
+                reales, sin_calle = res
+                for b in faltan:
+                    for x, sep_d in [(b, 0.0)] + hnas.get(b, []):
+                        if x not in sin_calle:
+                            juzgadas.add(b)
+                            mejor[b] = min(mejor.get(b, math.inf), sep_o + reales.get(x, math.inf) + sep_d)
+            for b in juzgadas:
+                medidos[(a, b)] = mejor[b] if mejor[b] <= TRANSBORDO_TOPE_M else math.inf
+                nuevos += 1
         if g is self.grafo:
             self.transbordos = medidos          # de una vez: un Planificador no ve la mitad
         return nuevos

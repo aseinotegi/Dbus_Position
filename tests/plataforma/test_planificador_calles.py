@@ -354,5 +354,46 @@ class TestGrafoQueFallaEnLaConsulta(unittest.TestCase):
         self.assertIn('roto', calles.error)
 
 
+class TestAndenesDeUnaEstacion(unittest.TestCase):
+    """Probador en #259: los andenes Q1 y Q2 de Amara quedan pegados a vías distintas de OSM; a la del andén hacia
+    Irun (un ``highway=platform``) solo se entra por el otro extremo. Morlans → Amara salía por 1,4 km y «T1 › T1»."""
+
+    ANDEN = [[(500, 2080), (1500, 2080)], [(1500, 2080), (1500, 2000)]]       # se entra solo por el este
+    CALLE = [[(0, 2000), (500, 2000), (1500, 2000)], [(0, 2000), (0, 1000)]]
+
+    def red(self):
+        q1, q2 = parada('Amara', *en(500, 2020)), parada('Amara', *en(500, 2075))   # 55 m entre andenes
+        q1['lugar'] = q2['lugar'] = 'amara'
+        paradas = {'tren:Q1': q1, 'tren:Q2': q2, 'tren:Z': parada('Irun', *en(6000, 6000))}
+        return red_de(paradas, [patron('tren:1', 'T1', ['tren:Q2', 'tren:Z'], [[8 * H + 300, 8 * H + 1500]]),
+                                patron('tren:2', 'T1', ['tren:Z', 'tren:Q1'], [[7 * H, 7 * H + 1200]])])
+
+    def test_el_anden_mal_pegado_vale_lo_que_su_hermano(self):
+        red = self.red()
+        plan = Planificador(red, pie.Calles(grafo_bahia(extra=self.CALLE + self.ANDEN)))
+        x = en(500, 1995)
+        por_parada = {plan.ids[i]: (seg, m) for i, seg, m in plan.cercanas(*x)}
+        self.assertIn('tren:Q2', por_parada)
+        self.assertLess(por_parada['tren:Q2'][1] * RODEO, 150)              # no 2 km dando la vuelta al andén
+        z = red['paradas']['tren:Z']
+        res = plan.opciones(*x, z['lat'], z['lon'], 8 * H, 3)
+        primera = res[0]
+        self.assertEqual([plan.patrones[t.patron]['datos']['id'] for t in primera.tramos if t.tipo == 'viaje'],
+                         ['tren:1'])
+        acceso = primera.tramos[0]
+        self.assertLess(acceso.metros * RODEO, 150)
+        self.assertEqual(acceso.trazado[-1], [round(red['paradas']['tren:Q2']['lat'], 5),
+                                              round(red['paradas']['tren:Q2']['lon'], 5)])
+
+    def test_transbordo_al_anden_mal_pegado(self):
+        red = self.red()
+        red['paradas']['bus:B'] = parada('B', *en(500, 1960))
+        red['transbordos'] = calcular_transbordos(red['paradas'])
+        calles = pie.Calles(grafo_bahia(extra=self.CALLE + self.ANDEN))
+        calles.medir_transbordos(red)
+        self.assertLess(calles.transbordos[('bus:B', 'tren:Q2')], 200)
+        self.assertLess(calles.transbordos[('tren:Q2', 'bus:B')], 200)
+
+
 if __name__ == '__main__':
     unittest.main()
