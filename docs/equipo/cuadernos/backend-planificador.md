@@ -14,8 +14,15 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **Poda de rodeos** (`sin_rodeos`): un tramo que acaba más de 500 m más lejos del destino, o ir a bordo más de
   1,5 veces la mejor con vehículo + 10 min. Se salva si llega 5 min antes o anda 600 m menos que toda opción sin
   rodeo (#224).
+- **Espera de transbordo ≤ 60 min y «solo a pie» siempre** (#251). Las de más de una hora se filtran en `opciones`
+  (no en `_buscar`) y no cuentan para el corte `n + 2`; la vuelta siguiente salta lo justo (`salto`) para esperar
+  una hora. A pie se ofrece si dura ≤ 30 min o llega antes que la mejor en transporte (tope 90 min): corto entra en
+  `seleccionar` como referencia; largo solo ocupa el último hueco. Sale siempre a la hora pedida.
 
 ## Trampas
+- **Podar la espera dentro de `_buscar` deja sin opciones** (#251): la etiqueta de cada parada es la llegada más
+  temprana; si con ella la espera pasa de una hora, la llegada posterior que enlazaría no existe, `_buscar` no
+  devuelve nada y el bucle de `opciones` se corta. Pasaba de 40 a 50 consultas sin opción de 400. Filtrar después.
 - **RAPTOR solo optimiza llegada y transbordos.** Lo que anda menos pero llega más tarde no sale nunca de una sola
   búsqueda: por eso existe la búsqueda «andando poco».
 - **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
@@ -30,8 +37,7 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   rodeo de cualquier bus (#224).
 - **La regla geométrica de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» es legítima si ahorra
   un paseo largo (por eso existe el rescate de 600 m), y «27 hasta la estación + T1» lo es si gana 5 min (#224).
-- **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar el
-  módulo y las pruebas que cambian la constante no lo ven.
+- **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar.
 - **Reloj en las pruebas (#214)**: la API decide «hoy» con `datetime.now(LOCAL)` (Madrid) y el servicio con
   `date.today()` (la zona de la máquina: Madrid en producción por `TZ` del Dockerfile, UTC en la CI). Entre las 22:00
   y las 00:00 UTC no coinciden y una prueba que pide `date.today()` recibe 422. Toda prueba con fecha usa
@@ -39,10 +45,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   el día de Madrid. En `api` solo se cambia `datetime`: `date` anota parámetros de FastAPI.
   `zona=timezone.utc` imita la máquina de la CI. `repetir(clase, sufijo, instante, pruebas)` repite solo las
   pruebas que fallan con una zona equivocada en ese instante.
-- **Instante «delicado» = el que cambia de día con la zona equivocada (#214)**: 23:37 UTC (API o servicio en UTC),
-  27/3/2027 22:30 UTC (23:30 CET; con +2 fijo, ya el 28) y 30/10/2027 22:30 UTC (00:30 CEST del 31; con +1 fijo, aún
-  el 30). 00:37 UTC o la hora misma del cambio (00:30–01:30 UTC) son el mismo día en UTC, CET y CEST y no prueban
-  nada. Solo detectan las pruebas que piden **hoy** (o comprueban que ayer da 422); las de mañana en adelante, no.
+- **Instante «delicado» = el que cambia de día con la zona equivocada (#214)**: 23:37 UTC, 27/3/2027 22:30 UTC y
+  30/10/2027 22:30 UTC. 00:37 UTC o la hora del cambio no prueban nada; solo detectan las pruebas que piden **hoy**.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca
   `date.today()`. Domingo y laborable dan resultados muy distintos (el rodeo de Altza solo salía en domingo).
 
@@ -70,5 +74,7 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   antes y después consulta a consulta (#224).
 - Cambiar un umbral sin pasar la batería de referencia (#228) y las 400 consultas de laborable y domingo, con «ningún
   viaje peor que en main».
+- Fijar en una prueba que «andando no compite» por la distancia: con «solo a pie» hasta 90 min, 2,2 km sí compite
+  (`test_planificar_madrugada`, #251). Para que no salga, más de 5,2 km en línea recta.
 - «Falla antes» frente a main no sirve para un fallo que solo existió en la rama (las gemelas de #224): se demuestra
   frente al commit anterior de la rama y se dice así en el PR.
