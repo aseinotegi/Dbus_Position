@@ -146,6 +146,14 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   las 04:00 con todo validado, avisándole antes por si quiere desplegar él; y reabrió el planificador como
   «programar una salida» en versión mínima, detrás del arreglo de Lasarte.
 
+- **Rutas sensatas, con datos abiertos y sin motor externo** (13/12/2026). Tras ver en la calle rutas absurdas
+  (un bus de una parada en vez de andar desde el Topo; un rodeo por Pasaia), el autor descongeló la mejora del
+  planificador y se ofreció a aportar capturas de Google Maps como referencia; aceptó la recomendación del equipo de
+  seguir con el motor propio. Decidió obtener las vías y bidegorris del extracto semanal público de OpenStreetMap
+  (Geofabrik) en lugar de servidores Overpass de terceros, tras un veto a la IP; aprobó «Llegar a las…» para después
+  de la siguiente entrega; mantuvo paradas y vehículos atenuados de fondo con un viaje buscado; y pidió doblar
+  agentes de frontend si hacía falta para terminar antes.
+
 ### 6. Validación en la calle
 El autor ha usado la aplicación en sus desplazamientos y ha encontrado errores que ninguna prueba automática había
 detectado. Cada uno se convirtió en una prueba de regresión:
@@ -200,6 +208,8 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 11/12/2026 | Paradas apiladas: se agrupan a 24 px de pantalla y se acepta 1,8 % de paradas aún tapadas a 390 px frente al objetivo del 1 % | La mejora es de 22 % a 1,8 %; un radio de 28 px no la mejoraba, y el toque lo resuelve la regla de la parada más cercana. Lo valida el autor en la calle |
 | 12/12/2026 | Paradas juntas de varios operadores: caras separadas (±10 px, triángulo con 3) en vez de semicírculos | Cada cara queda idéntica a la parada suelta de su operador; el semicírculo cambiaba el icono |
 | 12/12/2026 | Burbujas de «tus paradas»: el destino es el del próximo viaje, no se pone burbuja con la parada abierta, la T1 se llama «Topo» y la parada de cabecera no se ofrece | Caso de Lasarte (#199): el mapa decía «→ Lasarte» en Errekalde mientras la hoja contaba otra cosa |
+| 13/12/2026 | Planificador propio (RAPTOR) en vez de un motor externo; OpenTripPlanner o MOTIS solo como plan B para los tramos a pie | Los fallos eran de parámetros y filtros, no del algoritmo; las condiciones de Google prohíben mostrar sus rutas sobre un mapa que no sea suyo, no conocería nuestras previsiones y recibiría origen y destino de cada persona |
+| 13/12/2026 | Con un viaje buscado se ocultan vías, tramos de tren, bidegorris y marcas de línea, y no solo se atenúan | La línea roja de Renfe se confundía con el viaje (#217) |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de

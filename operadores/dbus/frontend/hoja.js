@@ -80,7 +80,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     else if (v === 'mapa') { cambiarTab('buses'); alternarHoja(false); }
     else if (v === 'lineas') {
       alternarHoja(false);
-      if (!vl.detalle) fuera.cargarLineas();
+      if (!vl.detalle) fuera.cargarLineas(); else fuera.refrescarCerca();      // #208: la ficha que dejaste, con lo que falta al día
     }
     else if (v === 'favoritos') { alternarHoja(false); fuera.alAbrirFavoritos(); }
   }

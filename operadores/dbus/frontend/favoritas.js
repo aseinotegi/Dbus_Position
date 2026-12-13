@@ -124,7 +124,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
 
   async function cargarFavoritas() {
     const ls = lineasEnMapa();           // todas: Líneas enseña los tiempos también de las que no están en el mapa
-    if (!ls.length) { estado.fav = []; pintarFavoritas(); return; }
+    if (!ls.length) { estado.fav = []; pintarFavoritas(); fuera.alCargar?.(); return; }
     const yoPedido = estado.yo;
     // Cada tanda por su lado: si una falla, sus líneas se quedan con lo último que llegó y las demás se actualizan
     const grupos = tandas(ls);
@@ -143,6 +143,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       estado.fav = partes.flatMap((p, i) => (p.status === 'fulfilled' ? p.value : estado.fav.filter((f) => grupos[i].some((l) => claveFav(l) === claveFav(f)))));
     }
     pintarFavoritas();
+    fuera.alCargar?.();                // #208: la ficha de Líneas, con la misma respuesta que las burbujas
   }
 
   // «Tus líneas ›» del mapa: abre Favoritos con el título de las líneas arriba y el foco en él (con paradas guardadas quedaría fuera de vista)

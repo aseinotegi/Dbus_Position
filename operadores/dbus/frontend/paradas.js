@@ -69,8 +69,9 @@ export const htmlIconoPila = (lista) => {
   return `<span class="pila-caja de${Math.min(lista.length, 3)}" role="img" aria-label="${esc(etiquetaPila(lista))}">${caras}</span>`;
 };
 // `alCargar(hechas, total)`: markercluster mete las marcas por trozos (chunkedLoading) y avisa al acabar cada uno
+// Sin animar (#215): animado, acercar saltando a otra zona no metía las paradas que ya iban sueltas fuera del encuadre de antes
 export const crearGrupoParadas = (L, paradaDe, alCargar = null) => L.markerClusterGroup({
-  chunkedLoading: true, chunkProgress: alCargar, volverSolo: true, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
+  animate: false, chunkedLoading: true, chunkProgress: alCargar, volverSolo: true, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
   maxClusterRadius: RADIO_PILA_PX, clusterPane: 'markerPane',   // como las paradas sueltas: por encima de las vías (tramos, 590); los buses (+5000) siguen encima
   iconCreateFunction: (c) => L.divIcon({ className: 'icono-parada pila', iconSize: [44, 44], iconAnchor: [22, 22],
     html: htmlIconoPila(ordenarPila(c.getAllChildMarkers().map(paradaDe).filter(Boolean))) }),
