@@ -27,15 +27,16 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   `cerca` a 3 decimales (#250): el destino, cerca de tu ubicación útil, si no de lo elegido en «Desde», si no de
   `estado.puntoCerca`; el origen, solo de la ubicación (`puntoCerca`, pura; `cerca()` en las opciones manda sobre ella).
 - **A pie por la calle** (#255): el planificador puede mandar `trazado` ([lat, lon]) en cada tramo a pie; `trazoPie` (pura, en
-  `viaje.js`) lo usa entero o vuelve a la recta (`trazo`) si falta, no es lista, < 2 puntos, uno no numérico o fuera de rango, o
-  más de `MAX_TRAZADO_PIE`; sobre `PUNTOS_PIE` se aclara con los extremos. Encuadre con esos puntos; humo `comprobar_pie_trazado`.
+  `viaje.js`) lo usa entero o vuelve a la recta (`trazo`) si falta, no es lista, < 2 puntos, uno no numérico o fuera de rango,
+  más de `MAX_TRAZADO_PIE` o extremos a > 300 m de los del tramo ([lon, lat] está en rango:
+  solo lo pilla esto); sobre `PUNTOS_PIE` se aclara con los extremos. Encuadre con esos puntos; humo `comprobar_pie_trazado`.
 
 ## Trampas
 - **Reintentos con tope** (#209, #211, Q33): un 404 del id de lugar o una respuesta a más de 1 km de lo elegido se
   repiten **una vez** con `lat,lon`; el 503 «preparando ese día» (con `Retry-After`, que el proxy deja pasar), como
   mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
 - **Respuestas viejas**: cada petición lleva un turno (`v.pedida`). Al cambiar de destino o de hora, la anterior se
-  descarta y su reintento pendiente se cancela (`clearTimeout(v.reintento)`).
+  descarta y su reintento se cancela (`clearTimeout(v.reintento)`). Un fallo al pintar no es de red: el `try`, solo en la petición (#209).
 - **«En directo» solo si todos los vehículos lo son** (#209): una opción con un bus en tiempo real y otro de horario
   dice «horario». La nota honesta sale de las opciones que se enseñan, no del estado general.
 - **Madrugada** (#204, #209): el planificador da 24:21. Se enseña la hora de reloj 00:21 con «(+1 día)» una sola vez.
@@ -51,7 +52,6 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   pane propio debe decidir qué hace con un viaje: `TestViajeSinLineasDeCerca217` falla si un pane con líneas queda
   a la vista. Al ocultar o atenuar algo con un viaje, repasar todos los panes (`PANES` en `mapa.js` y los de
   `planifica.js`).
-- **Un fallo al pintar no es un fallo de red** (#209): el `try` envuelve solo la petición.
 - **Textos largos** (#209): nombres reales («Donostia-San Sebastián Amara Geltokia / Estación de Amara») en eu y a
   360 px. Las filas y botones del humo miden ≥ 48/44 px sin solaparse (`JS_ADV_FILAS`).
 - **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`, y

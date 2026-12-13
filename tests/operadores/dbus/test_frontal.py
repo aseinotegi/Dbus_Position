@@ -5222,18 +5222,27 @@ const calle = [[43.30, -1.98], [43.305, -1.985], [43.31, -1.97]];
 const pie = (trazado) => ({ tipo: 'pie', trazo: recta, ...(trazado === undefined ? {} : { trazado }) });
 const r = (x) => v.trazoPie(x);
 const largo = (n) => Array.from({ length: n }, (_, i) => [43.3 + i / 1e5, -1.98]);
-const muchos = r(pie(largo(3000)));
+// Uno largo cuyos extremos son los del tramo (si no, se descartaría por eso y no por el tamaño)
+const pieLargo = (n) => ({ tipo: 'pie', trazo: [[43.3, -1.98], [43.3 + (n - 1) / 1e5, -1.98]], trazado: largo(n) });
+const muchos = r(pieLargo(3000));
+const girado = calle.map(([a, b]) => [b, a]);
 console.log(JSON.stringify({
   conTrazado: r(pie(calle)), sinTrazado: r(pie()), nulo: r(pie(null)),
   malos: [r(pie('43.3,-1.98')), r(pie({ 0: [43.3, -1.98] })), r(pie([[43.3, -1.98]])), r(pie([])),
     r(pie([[43.3, -1.98], ['43.31', '-1.97']])), r(pie([[43.3, -1.98], [NaN, -1.97]])), r(pie([[43.3, -1.98], [null, null]])),
     r(pie([[43.3, -1.98], [91, -1.97]])), r(pie([[43.3, -1.98], [43.31, 181]])), r(pie([[43.3, -1.98], [43.31]])),
     r(pie([[43.3, -1.98], 'x'])), r(pie([[43.3, -1.98], [43.31, Infinity]]))],
-  enorme: r(pie(largo(v.MAX_TRAZADO_PIE + 1))),
+  enorme: (() => { const x = pieLargo(v.MAX_TRAZADO_PIE + 1); return { d: r(x), recta: v.trazoPie(x) === x.trazo }; })(),
   muchos: { n: muchos.length, primero: muchos[0], ultimo: muchos[muchos.length - 1], tope: v.PUNTOS_PIE,
     enOrden: muchos.every((p, i) => i === 0 || p[0] > muchos[i - 1][0]) },
   copia: (() => { const c = [[43.3, -1.98, 12], [43.31, -1.97, 13]], d = r(pie(c)); return { d, otro: d !== c && d[0] !== c[0] }; })(),
   sinTramo: [r(null), r(undefined)],
+  // Extremos lejos de los del tramo: [lon, lat] (dentro de rango, pero en otro sitio), o que acaba a ~550 m del destino
+  extremos: { girado: r(pie(girado)), lejosFin: r(pie([[43.30, -1.98], [43.305, -1.985], [43.315, -1.97]])),
+    cerca: r(pie([[43.3009, -1.98], [43.31, -1.9712]])), tope: v.EXTREMO_PIE_M,
+    sinRecta: r({ tipo: 'pie', desde: { lat: 43.30, lon: -1.98 }, hasta: { lat: 43.31, lon: -1.97 }, trazado: calle }),
+    sinRectaGirado: r({ tipo: 'pie', desde: { lat: 43.30, lon: -1.98 }, hasta: { lat: 43.31, lon: -1.97 }, trazado: girado }) ?? null,
+    sinNada: r({ tipo: 'pie', trazado: calle }) ?? null },
 }));
 """
 
@@ -5272,12 +5281,22 @@ class TestPieTrazado255(unittest.TestCase):
             self.assertEqual(x, self.RECTA, f'caso malo {i}')
 
     def test_un_trazado_enorme_no_cuelga_el_movil(self):
-        self.assertEqual(self.s['enorme'], self.RECTA, 'por encima del tope ni se recorre: la recta')
+        self.assertTrue(self.s['enorme']['recta'], 'por encima del tope ni se recorre: la recta')
         m = self.s['muchos']
         self.assertEqual(m['n'], m['tope'], 'uno largo se aclara hasta el tope de puntos')
         self.assertEqual(m['primero'], [43.3, -1.98], 'sin perder el principio')
         self.assertEqual(m['ultimo'], [43.3 + 2999 / 1e5, -1.98], 'ni el final del tramo')
         self.assertTrue(m['enOrden'])
+
+    def test_un_trazado_que_no_empieza_y_acaba_en_el_tramo_se_descarta(self):
+        e = self.s['extremos']
+        self.assertEqual(e['tope'], 300)
+        self.assertEqual(e['girado'], self.RECTA, 'en orden [lon, lat] (en rango, pero en otro sitio): la recta')
+        self.assertEqual(e['lejosFin'], self.RECTA, 'acaba a unos 550 m del final del tramo: la recta')
+        self.assertEqual(e['cerca'], [[43.3009, -1.98], [43.31, -1.9712]], 'a unos 100 m de los extremos vale')
+        self.assertEqual(e['sinRecta'], [[43.30, -1.98], [43.305, -1.985], [43.31, -1.97]], 'sin recta, los extremos salen de desde y hasta')
+        self.assertIsNone(e['sinRectaGirado'], 'sin recta y girado: nada que dibujar, sin excepción')
+        self.assertIsNone(e['sinNada'], 'sin extremos con los que comparar, no se dibuja un trazado sin comprobar')
 
     def test_se_dibuja_una_copia_con_lat_y_lon(self):
         self.assertEqual(self.s['copia']['d'], self.RECTA[:1] + [[43.31, -1.97]], 'solo lat y lon (Leaflet leería un tercer valor como altura)')
