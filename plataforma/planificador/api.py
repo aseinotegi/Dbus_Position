@@ -168,7 +168,8 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
 def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
     servicio = servicio or Servicio(tiempo_real=os.environ.get('PLANIFICADOR_TIEMPO_REAL', '1') != '0')
     estaciones_bici = estaciones_bici or bici_mod.Estaciones()
-    extracto = osm_mod.Extracto(DATOS / 'osm')      # uno para las dos capas: una descarga por semana
+    # El del callejero: una descarga por semana para todo (#241)
+    extracto = servicio.extracto if isinstance(servicio, Servicio) else osm_mod.Extracto(DATOS / 'osm')
     bidegorris = bidegorris or bici_mod.Bidegorris(DATOS / 'bici' / 'bidegorris.geojson', extracto)
     vias = vias or bici_mod.CapaOSM(DATOS / 'vias' / vias_mod.ARCHIVO, extracto, extraer=vias_mod.vias_de_pbf,
                                     min_rasgos=vias_mod.MIN_VIAS, anterior=DATOS / 'vias' / vias_mod.ANTERIOR)
@@ -193,7 +194,12 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
 
     @app.get('/api/v1/estado')
     def estado():
-        return servicio.estado()
+        e = servicio.estado()
+        capas = {nombre: c.estado() for nombre, c in (('vias', vias), ('bidegorris', bidegorris))
+                 if isinstance(c, bici_mod.CapaOSM)}
+        if isinstance(e, dict) and capas:
+            e = {**e, 'osm': {**capas, **e.get('osm', {})}}
+        return e
 
     @app.get('/api/v1/lugares')
     def lugares(q: str = Query(..., min_length=2, max_length=80), n: int = Query(8, ge=1, le=20)):
