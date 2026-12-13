@@ -18,13 +18,17 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   (no en `_buscar`) y no cuentan para el corte `n + 2`; la vuelta siguiente salta lo justo (`salto`) para esperar
   una hora. A pie se ofrece si dura ≤ 30 min o llega antes que la mejor en transporte (tope 90 min): corto entra en
   `seleccionar` como referencia; largo solo ocupa el último hueco. Sale siempre a la hora pedida.
+- **Sin peores en todo** (`sin_peores`, #252): fuera A si B sale igual o después, llega igual o antes, sin más
+  transbordos, y A no ahorra 5 min a pie **por transbordo de más** (Egia → Lasarte: 2 más por 7 min). Horas en
+  minutos, como se ven. Antes de recortar a `n`; las de andar poco que se irían se retrasan antes de juzgarlas.
 
 ## Trampas
 - **Podar la espera dentro de `_buscar` deja sin opciones** (#251): la etiqueta de cada parada es la llegada más
   temprana; si con ella la espera pasa de una hora, la llegada posterior que enlazaría no existe, `_buscar` no
   devuelve nada y el bucle de `opciones` se corta. Pasaba de 40 a 50 consultas sin opción de 400. Filtrar después.
-- **RAPTOR solo optimiza llegada y transbordos.** Lo que anda menos pero llega más tarde no sale nunca de una sola
-  búsqueda: por eso existe la búsqueda «andando poco».
+- **Comparar horas al segundo** (#252): «9 › 40 › T1» salía 12 s después del T1 y no era «peor». Y un
+  `str.replace` cambió también la línea igual de `gemela`: comprobar el diff tras cada sustitución.
+- **RAPTOR solo optimiza llegada y transbordos**: lo que anda menos y llega después sale de «andando poco».
 - **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
   a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
 - **Gemelas**: si en un empate gana la que sale antes, salen las dos («sal antes para llegar a la misma hora»: 19 de
@@ -38,13 +42,9 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **La regla geométrica de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» es legítima si ahorra
   un paseo largo (por eso existe el rescate de 600 m), y «27 hasta la estación + T1» lo es si gana 5 min (#224).
 - **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar.
-- **Reloj en las pruebas (#214)**: la API decide «hoy» con `datetime.now(LOCAL)` (Madrid) y el servicio con
-  `date.today()` (la zona de la máquina: Madrid en producción por `TZ` del Dockerfile, UTC en la CI). Entre las 22:00
-  y las 00:00 UTC no coinciden y una prueba que pide `date.today()` recibe 422. Toda prueba con fecha usa
-  `tests/plataforma/test_reloj_fijo.fijar(test, instante_con_zona, (servicio,), solo_datetime=(api,))`, que devuelve
-  el día de Madrid. En `api` solo se cambia `datetime`: `date` anota parámetros de FastAPI.
-  `zona=timezone.utc` imita la máquina de la CI. `repetir(clase, sufijo, instante, pruebas)` repite solo las
-  pruebas que fallan con una zona equivocada en ese instante.
+- **Reloj en las pruebas (#214)**: la API decide «hoy» en Madrid y el servicio con `date.today()` (UTC en la CI).
+  Toda prueba con fecha usa `test_reloj_fijo.fijar(test, instante_con_zona, (servicio,), solo_datetime=(api,))`;
+  en `api` solo se cambia `datetime` (`date` anota parámetros de FastAPI); `zona=timezone.utc` imita la CI.
 - **Instante «delicado» = el que cambia de día con la zona equivocada (#214)**: 23:37 UTC, 27/3/2027 22:30 UTC y
   30/10/2027 22:30 UTC. 00:37 UTC o la hora del cambio no prueban nada; solo detectan las pruebas que piden **hoy**.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca

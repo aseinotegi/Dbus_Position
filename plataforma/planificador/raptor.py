@@ -36,6 +36,9 @@ ANDAR_SIEMPRE_S = 30 * 60
 ANDAR_MAX_S = 90 * 60
 # Una espera de transbordo de más de una hora no se propone (#251: búho a las 00:27 y 4 h 24 min esperando al topo)
 ESPERA_TRANSBORDO_MAX_S = 60 * 60
+# Una opción que sale antes (o igual), llega después (o igual) y tiene más transbordos (o los mismos) que otra solo se
+# propone si ahorra 5 min a pie por cada transbordo de más (#252: «9 › 40 › T1» frente al T1 directo)
+PEOR_ANDA_MENOS_S = 5 * 60
 CAMBIO_MISMA_PARADA_S = 60
 MAX_RONDAS = 5                  # hasta 4 transbordos
 # Coste «humano» para ordenar opciones (comparado con Google Maps el 1/12: la gente prefiere 4 min más a dos
@@ -349,12 +352,26 @@ class Planificador:
             if not any(domina(o, r) for o in utiles):
                 utiles.append(r)
         utiles = sin_gemelas(utiles)
-        candidatas = self.sin_rodeos(utiles, lat_d, lon_d)
-        elegidas = self._elegir(candidatas, self.andando(lat_o, lon_o, lat_d, lon_d, salida), n)
         consulta = (lat_o, lon_o, lat_d, lon_d, paradas_o, paradas_d)
+        retrasadas = set()
+
+        def retrasar(r):
+            if firma(r) in principales or id(r) in retrasadas:
+                return r
+            nueva = self._retrasar(r, consulta, n)
+            retrasadas.add(id(nueva))
+            return nueva
+        # Sin las peores en todo antes de recortar a ``n``: el hueco lo ocupa otra (#252). Una opción de andar poco
+        # se juzga ya retrasada (sale lo antes posible, y retrasada puede ser la mejor: Donostizarra → Kursaal);
+        # solo se retrasan las que se iban a quitar, porque cada una cuesta varias búsquedas
+        candidatas = self.sin_rodeos(utiles, lat_d, lon_d)
+        quedan = sin_peores(candidatas)
+        if any(firma(r) not in principales and all(r is not q for q in quedan) for r in candidatas):
+            candidatas = sin_gemelas([r if any(r is q for q in quedan) else retrasar(r) for r in candidatas])
+        candidatas = sin_peores(candidatas)
+        elegidas = self._elegir(candidatas, self.andando(lat_o, lon_o, lat_d, lon_d, salida), n)
         andando = [r for r in elegidas if not r.vehiculos]
-        elegidas = sin_gemelas([r if firma(r) in principales else self._retrasar(r, consulta, n)
-                                for r in elegidas if r.vehiculos])
+        elegidas = sin_peores(sin_gemelas([retrasar(r) for r in elegidas if r.vehiculos]))
         return sorted(elegidas + andando, key=lambda r: (coste(r), r.llegada))
 
     @staticmethod
@@ -439,6 +456,34 @@ def sin_gemelas(itinerarios):
         if not any(gemela(o, r) for o in quedan):
             quedan.append(r)
     return [r for r in itinerarios if any(r is q for q in quedan)]
+
+
+def peor_en_todo(o, r):
+    """True si ``r`` sobra al lado de ``o``: ``o`` sale igual o más tarde, llega igual o antes, no tiene más
+    transbordos y ``r`` no ahorra al menos ``PEOR_ANDA_MENOS_S`` a pie por cada transbordo de más (5 min si no tiene
+    más). Las horas, en minutos, como se ven: «9 › 40 › T1» sale 12 s después y llega como el T1 directo, con dos
+    transbordos más para andar 7 min menos (#252)."""
+    if not (minuto(o.salida) >= minuto(r.salida) and minuto(o.llegada) <= minuto(r.llegada)
+            and o.transbordos <= r.transbordos):
+        return False
+    ahorro = a_pie(o.caminando_m) - a_pie(r.caminando_m)
+    return ahorro < PEOR_ANDA_MENOS_S * max(1, r.transbordos - o.transbordos)
+
+
+def sin_peores(itinerarios):
+    """Quita las opciones en transporte peores en todo que otra (``peor_en_todo``). Solo las que se quedan quitan a
+    otras, de la preferible a la menos (sale más tarde, llega antes, menos transbordos, anda menos): sin cadenas y,
+    entre dos iguales en todo, se queda una. «Solo a pie» no entra: se ofrece con sus propias reglas (#251)."""
+    quedan = []
+    for r in sorted((r for r in itinerarios if r.vehiculos),
+                    key=lambda r: (-minuto(r.salida), minuto(r.llegada), r.transbordos, r.caminando_m, coste(r))):
+        if not any(peor_en_todo(o, r) for o in quedan):
+            quedan.append(r)
+    return [r for r in itinerarios if not r.vehiculos or any(r is q for q in quedan)]
+
+
+def minuto(s):
+    return s // 60
 
 
 def espera_max(itinerario):
