@@ -175,6 +175,9 @@ const EU = {
   'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'Ordu hori gaur pasatu da: biharkoa erakusten dizugu.', 'Preparando ese día…': 'Egun hori prestatzen…',
   '1 opción': '1 aukera', '{n} opciones': '{n} aukera', 'No hay viajes ese día a partir de esa hora.': 'Ez dago bidaiarik egun horretan ordu horretatik aurrera.',
   '(+1 día)': '(+1 egun)', 'desde {p}': 'hemendik: {p}', 'llegas {h}': 'iritsiera {h}',
+  // La fila de cada opción (#234). Euskera pendiente de revisión humana (B6).
+  'Llega antes': 'Lehenago iristen da', 'Sin transbordo': 'Aldaketarik gabe', 'Menos transbordos': 'Aldaketa gutxiago', 'A pie': 'Oinez',
+  'Sal a las {h}': 'Irteera {h}', '{h} h {m} min': '{h} h {m} min',
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '«{x}» orduek denbora erreala dute; gainerakoak, ordutegiaren araberakoak dira.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Orduak ordutegiaren araberakoak dira. Denbora erreala autobusa martxan dagoenean agertzen da.',
   'parada': 'geltokia', 'estación': 'geltokia (trena)', 'calle': 'kalea', 'barrio': 'auzoa', 'municipio': 'udalerria', 'lugar': 'lekua',
@@ -333,6 +336,9 @@ const EN = {
   'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'That time has already passed today: showing tomorrow.', 'Preparando ese día…': 'Preparing that day…',
   '1 opción': '1 option', '{n} opciones': '{n} options', 'No hay viajes ese día a partir de esa hora.': 'No trips that day from that time.',
   '(+1 día)': '(+1 day)', 'desde {p}': 'from {p}', 'llegas {h}': 'arrive {h}',
+  // La fila de cada opción (#234)
+  'Llega antes': 'Arrives first', 'Sin transbordo': 'No changes', 'Menos transbordos': 'Fewer changes', 'A pie': 'On foot',
+  'Sal a las {h}': 'Leave at {h}', '{h} h {m} min': '{h} h {m} min',
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '“{x}” times use real-time data; the rest follow the timetable.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Times from the timetable. Real-time data appears once the bus is running.',
   'parada': 'stop', 'estación': 'station', 'calle': 'street', 'barrio': 'neighbourhood', 'municipio': 'town', 'lugar': 'place',
