@@ -4,6 +4,18 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.77.7] · 13/12/2026 · Los Euskotren, sobre la vía que ves
+- Algunos Euskotren se veían lejos de la vía dibujada, por ejemplo por la carretera en Añorga–Errekalde, y su tramo
+  hasta la siguiente estación salía despegado o no salía. Ahora el tren y su tramo van sobre la vía que ves en el
+  mapa; si no hay vía cerca, el tren se queda donde está, sin inventar un recorrido. Al seguir un tren, el halo y su
+  destino quedan justo sobre el icono.
+
+## [0.77.6] · 13/12/2026 · Vías de tren al día cada semana
+- El mapa de vías dependía de un servidor de OpenStreetMap que nos dejó de responder, y se había quedado sin
+  actualizar. Ahora se saca cada semana del fichero público de OpenStreetMap del País Vasco: las vías llegan ya hasta
+  Ermua, Zaldibar, Berriz y Hendaia (antes la E1 parecía ir por la autopista) y los bidegorris siguen al día. Si un
+  día no se puede descargar, el mapa sigue con las vías de la semana anterior.
+
 ## [0.77.5] · 13/12/2026 · Rutas más sensatas en «¿A dónde vas?»
 - «¿A dónde vas?» proponía cosas absurdas: un bus para una sola parada cuando andando se llegaba igual, o rodeos como
   ir en Topo hasta Altza para coger allí la 13 por Pasaia. Ahora puede bajarte del tren o del bus y llevarte andando

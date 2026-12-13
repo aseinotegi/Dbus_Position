@@ -4,6 +4,31 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.7 · Los Euskotren, sobre la vía que ves (#219)
+- **Qué**: frontend-mapa-1 (PR #237). El tren y su tramo se proyectan sobre la vía dibujada (≤250 m; si no, sin
+  tramo); el seguimiento usa el mismo punto; `cercanos` corrige el radio en longitud con cos(lat). 4 pruebas (851).
+  Simulación: 371 posiciones de Euskotren a >50 m de la vía quedan encima; coste ~0,1 ms por tren.
+- **Revisión y prueba**: tres vueltas del revisor (regresión del halo al seguir un tren; CI y pase visual pendientes).
+  Probador APTO en el conjunto: Añorga–Errekalde es lo que más se nota.
+- **Pendiente**: el recorrido seguido (`/api/plan/tramo`) a veces corta por el parque en Amara porque engancha un
+  trazado con el túnel viejo (issue nuevo, backend-datos); T0 suelto en Aiete hasta ver #222 en producción; #240.
+
+## 13/12/2026 (domingo) · v0.77.6 · Vías y bidegorris desde Geofabrik (#226)
+- **Qué**: backend-datos-1 (PR #238). Extracto semanal del País Vasco de Geofabrik (md5, ≤300 MB, reintentos, solo
+  download.geofabrik.de), leído en local con pyosmium (ya en la imagen): 1.099 vías y 2.159 bidegorris, ~33 s y
+  100–160 MB por capa. Si falla, la capa anterior y otro intento en 6 h. Fuera Overpass. Cuaderno backend-datos.md (#231).
+  12 pruebas (847). Afecta al servicio `planificador`; la primera visita tras desplegar descarga ~70 MB en segundo plano.
+- **Revisión y prueba**: revisor APROBADO a la primera (Q36: la fuente queda resuelta, falta verlo en producción;
+  el saneado de trazados sigue abierto). Probador APTO en el conjunto con #237 y #239.
+- **Pendiente**: #241 (el callejero descarga su propia copia: riesgo de memoria) y #240 (E1/FCC por el túnel viejo).
+  Operacion comprueba por la mañana `datos_osm_utc` en `/api/v1/vias`.
+
+## 13/12/2026 (domingo) · sin versión · Plantilla del PR con firma y nota de relevo (#232)
+- **Qué**: operacion (PR #242). La plantilla del PR empieza con `Agente:` y `Tarea:` y termina con `## Nota de relevo`,
+  como piden las órdenes #221 y #229. Revisor APROBADO a la primera; sin probador (no se ve en la app).
+- **Cuaderno común**: tres errores de hoy que no repetimos (pgrep que se encuentra a sí mismo, «0 fallos» de un
+  humo propio en vez del de la CI, fichero de pruebas sin dueño).
+
 ## 13/12/2026 (domingo) · v0.77.5 · Rutas más sensatas (#216)
 - **Qué**: backend-planificador-1 (PR #224). Acceso a pie hasta 900 m en línea recta al destino, coste por andar más de
   400 m, una segunda búsqueda «andar poco», dominancia solo entre las opciones que se quedan y poda de rodeos y gemelas.
