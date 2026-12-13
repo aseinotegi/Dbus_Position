@@ -3,7 +3,7 @@
    Los avisos de los operadores se piden cada 10 min y se pintan donde haya una línea a la vista. */
 import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto } from './salidas.js';
+import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto, conUbicacion } from './salidas.js';
 import { hhmm } from './horarios.js';
 import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 
@@ -147,14 +147,42 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     } catch { $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('No se pudo cargar la línea.')}</p>`; return; }
     pintarDetalle();
     // Lo primero de la ficha: tu parada más cercana de esta línea y lo que falta
+    if (await refrescarCerca(true)) $('#vl-cuerpo').scrollTop = 0;
+  }
+
+  // #208: «Cerca de ti» sigue viva. Se llama al abrir la ficha y tras cada vuelta de las favoritas (30 s, las burbujas del mapa).
+  // Si la línea está entre ellas (y con tu ubicación, si la hay), se usa esa misma respuesta: la ficha y la burbuja dicen lo mismo;
+  // si no, se pide la suya. Solo se cambia el bloque y solo si cambia: el resto de la ficha (foco, desplegables, scroll) no se toca.
+  // Con la pestaña en otra vista no se pide nada (al volver a Líneas se refresca en el acto). Puede haber varias peticiones a la vez
+  // (abrir, cada vuelta, llegar el GPS): cada llamada lleva su turno y una respuesta más vieja que la ya pintada se descarta, igual
+  // que una pedida sin ubicación o desde otro sitio (>50 m) si ya la hay, como en las favoritas. Devuelve si repintó la ficha entera
+  let turnoCerca = 0, pintadoCerca = 0;
+  const encaja = (f) => !!f && (f.sin_servicio || !estado.yo || conUbicacion(f, estado.yo));
+  const lejos = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180)) > 50;
+  async function refrescarCerca(alAbrir = false) {
     const d = vl.detalle;
-    const q = new URLSearchParams([['l', `${operador}:${linea}`]]);
-    if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(4)); q.set('lon', estado.yo.lon.toFixed(4)); }
-    try {
-      const r = await fetch(`/api/plan/favoritas?${q}`);
-      if (r.ok && vl.detalle === d) { vl.cerca = (await r.json()).favoritas[0]; pintarDetalle(); }
-    } catch { /* la ficha sigue sin el bloque */ }
-    $('#vl-cuerpo').scrollTop = 0;
+    if (!d || (!alAbrir && (document.hidden || document.body.dataset.vista !== 'lineas'))) return false;
+    const turno = ++turnoCerca;
+    let f = (estado.fav || []).find((x) => claveFav(x) === claveFav(d));
+    if (!encaja(f)) {
+      const yoPedido = estado.yo;
+      const q = new URLSearchParams([['l', `${d.operador}:${d.linea}`]]);
+      if (yoPedido) { q.set('lat', yoPedido.lat.toFixed(4)); q.set('lon', yoPedido.lon.toFixed(4)); }
+      try {
+        const r = await fetch(`/api/plan/favoritas?${q}`);
+        if (!r.ok) return false;                 // se queda lo último que llegó
+        f = (await r.json()).favoritas[0];
+      } catch { return false; }
+      if (estado.yo && (!yoPedido || lejos(yoPedido, estado.yo))) return false;      // de otro sitio: ya hay otra en camino
+    }
+    if (vl.detalle !== d || !f || turno < pintadoCerca) return false;
+    pintadoCerca = turno;
+    const antes = htmlCercaDeTi(d);
+    vl.cerca = f;
+    if (alAbrir) { pintarDetalle(); return true; }      // la primera vez, la ficha entera (como siempre)
+    const bloque = $('#vl-cuerpo .vl-cerca'), nuevo = htmlCercaDeTi(d);
+    if (bloque && nuevo !== antes) bloque.outerHTML = nuevo;
+    return false;
   }
 
   function htmlCercaDeTi(d) {
@@ -230,5 +258,5 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     activarHorario();
   }
 
-  return { cargarLineas, abrirLinea, pintarListaLineas, cargarAvisos };
+  return { cargarLineas, abrirLinea, pintarListaLineas, cargarAvisos, refrescarCerca };
 }

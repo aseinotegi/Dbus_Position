@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.3 · «Cerca de ti» al día en la ficha de una línea (#208)
+- **Qué**: frontend-fichas-1 (PR #223). La ficha pedía «Cerca de ti» una vez; ahora se refresca con las burbujas (misma
+  respuesta si la línea está en el mapa o en favoritas), con contador por llamada para descartar respuestas viejas o
+  sin ubicación. 8 pruebas (816 en total).
+- **Revisión y prueba**: tres bloqueos del revisor (carrera de respuestas; faltaba la prueba del contador; conflicto
+  con main tras #218). Probador APTO en el conjunto con #222 (primera prueba de conjunto de la semana, #221).
+- **Pendiente**: la lista «Todas las paradas» de la ficha tampoco se refresca (issue nuevo); posible salto de 113 px
+  en iPhone cuando llega el GPS con la lista desplazada (confirmar en un iPhone real); la burbuja se corta a 900 px
+  (también en main).
+
 ## 13/12/2026 (domingo) · sin versión · Semana de prueba: paralelo con límites, firma y cuadernos (#221, #229)
 - **Qué**: dos órdenes de la dirección general, decididas por el director, a prueba del 13 al 18/12: como mucho tres
   agentes de desarrollo a la vez sin compartir ficheros, el mismo agente hasta el final de su tarea, pruebas con
