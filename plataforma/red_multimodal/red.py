@@ -29,7 +29,7 @@ RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 5                                      # 5: trazados saneados (#220); 4: ids de lugar estables (#210)
+VERSION = 6                                      # 6: trazados de tren sin quiebros (#240); 5: saneados (#220)
 
 
 def distancia_m(lat1, lon1, lat2, lon2):
@@ -93,15 +93,21 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
     return paradas_mod.anotar(red)
 
 
+FERROCARRIL = {'tren', 'metro'}                   # sus trazados no dan la vuelta (``saneado``, #240)
+
+
 def sanear_trazados(trazados, patrones, paradas):
     """Quita de cada trazado los desvíos que acaban en un salto atrás (``saneado``), protegiendo las estaciones de
-    todos los patrones que lo usan."""
-    estaciones = defaultdict(dict)
+    todos los patrones que lo usan. Si todos esos patrones son de tren o metro, también los vértices donde el trazado
+    da la vuelta."""
+    estaciones, modos = defaultdict(dict), defaultdict(set)
     for pat in patrones:
         if pat.get('trazado') in trazados:
             estaciones[pat['trazado']].update((s, (paradas[s]['lat'], paradas[s]['lon'])) for s in pat['paradas'])
+            modos[pat['trazado']].add(pat.get('modo'))
     for clave, puntos in trazados.items():
-        trazados[clave] = saneado.sanear(puntos, list(estaciones[clave].values()))
+        trazados[clave] = saneado.sanear(puntos, list(estaciones[clave].values()),
+                                         ferrocarril=bool(modos[clave]) and modos[clave] <= FERROCARRIL)
 
 
 def sin_adelantamientos(viajes):
