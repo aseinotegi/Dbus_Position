@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.79.1] · 13/12/2026 · Fuera las opciones que son peores en todo
+- «¿A dónde vas?» ya no ofrece una opción que sale a la misma hora o antes, llega a la misma hora o después y tiene
+  más transbordos que otra (de Egia a Lasarte salía «9 › 40 › T1» al lado del T1 directo, que llega igual). Su
+  hueco lo ocupa otra salida. Solo se mantiene si te ahorra bastante a pie: 5 minutos por cada transbordo de más.
+
 ## [0.79.0] · 13/12/2026 · Las opciones avisan cuando su hora ya ha pasado
 - Si dejas abierto «¿A dónde vas?» y se pasa la hora de salir de una opción, esa hora aparece tachada y la fila dice
   que ya no llegas a cogerla. Las filas no se mueven ni se tapan. El botón ↻ de la cabecera se pone verde y, al
