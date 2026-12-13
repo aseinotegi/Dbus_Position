@@ -186,6 +186,7 @@ class CapaOSM:
         self.no_antes_de = 0.0              # tras un fallo, cuándo se puede volver a intentar
         self.ultimo_error = None
         self.cache = None                   # ((fichero, mtime), bytes)
+        self._meta = (None, {})             # ((fichero, mtime), fechas) para estado()
 
     def _viejo(self):
         return not self.archivo.exists() or self.reloj() - self.archivo.stat().st_mtime > DIAS_BIDEGORRIS * 86400
@@ -212,6 +213,23 @@ class CapaOSM:
             self.ultimo_error = f'{type(e).__name__}: {e}'
             self.no_antes_de = self.reloj() + ESPERA_FALLO_S
             return False
+
+    def estado(self):
+        """Fechas y último error de la capa que se sirve, para vigilar que se renueva (``/api/v1/estado``)."""
+        archivo = self.archivo if self.archivo.exists() else self.anterior
+        meta = {}
+        if archivo and archivo.exists():
+            clave = (archivo, archivo.stat().st_mtime)
+            if self._meta[0] != clave:              # se lee el fichero solo cuando cambia
+                try:
+                    datos = json.loads(archivo.read_bytes())
+                    self._meta = (clave, {k: datos.get(k) for k in ('generado_utc', 'datos_osm_utc')})
+                except (OSError, ValueError):
+                    self._meta = (clave, {})
+            meta = self._meta[1]
+        return {'generado_utc': meta.get('generado_utc'), 'datos_osm_utc': meta.get('datos_osm_utc'),
+                'ultimo_error': self.ultimo_error,
+                'archivo': archivo.name if archivo and archivo.exists() else None}
 
     def _en_segundo_plano(self):
         with self.cerrojo:
