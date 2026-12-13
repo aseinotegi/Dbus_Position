@@ -30,7 +30,7 @@ from ..planificador import osm
 from .paradas import VACIAS, normalizar, terminos
 from .red import ZONA_GIPUZKOA, distancia_m
 
-VERSION = 1
+VERSION = 2                         # 2: templos (catedral del Buen Pastor, #235); uno anterior se rehace
 AGRUPAR_CALLE_M = 700
 MAX_EDAD_DIAS = 7                   # OSM cambia a diario; se rehace cada semana (70 MB, ~4 min en la Raspberry)
 
@@ -50,10 +50,14 @@ INTERES = {  # (clave, valor) -> qué es, en castellano
     ('leisure', 'swimming_pool'): 'piscina', ('leisure', 'marina'): 'puerto deportivo',
     ('tourism', 'museum'): 'museo', ('tourism', 'attraction'): 'lugar turístico', ('tourism', 'viewpoint'): 'mirador',
     ('tourism', 'hotel'): 'hotel', ('shop', 'mall'): 'centro comercial', ('shop', 'department_store'): 'centro comercial',
-    ('natural', 'beach'): 'playa',
+    ('natural', 'beach'): 'playa', ('amenity', 'place_of_worship'): 'iglesia',
 }
+TEMPLOS = {'cathedral': 'catedral', 'basilica': 'basílica'}   # building=… de un place_of_worship
 VIAS_SIN_NOMBRE_UTIL = {'proposed', 'construction', 'abandoned', 'raceway', 'bus_stop', 'platform', 'elevator'}
 BONO_TIPO = {'municipio': 3.0, 'barrio': 2.5, 'interés': 2.0, 'lugar': 1.0, 'calle': 0.8}
+# ~700 iglesias y ermitas con nombre de santo: solo salen si no hay nada mejor (no tapan el hospital San Juan de Dios
+# al buscar «San Juan»); las catedrales y basílicas son lugares de interés como los demás
+BONO_SUBTIPO = {'iglesia': -2.0}
 
 
 def nombres(tags):
@@ -112,7 +116,7 @@ def municipio_de(lat, lon, limites):
 
 CLAVES = ('highway', 'place', 'amenity', 'leisure', 'tourism', 'shop', 'natural')
 NOMBRES = ('name', 'name:eu', 'name:es', 'alt_name', 'short_name', 'official_name', 'loc_name')
-UTILES = set(CLAVES + NOMBRES)        # solo se guardan estas etiquetas: hay ~135.000 objetos con nombre
+UTILES = set(CLAVES + NOMBRES + ('building',))   # solo se guardan estas etiquetas: hay ~135.000 objetos con nombre
 
 
 def _utiles(tags):
@@ -171,6 +175,8 @@ def construir(ruta_pbf, zona=ZONA_GIPUZKOA, avisar=print):
             continue
         sub = next((INTERES[(k, tags[k])] for k in ('amenity', 'leisure', 'tourism', 'shop', 'natural')
                     if (k, tags.get(k)) in INTERES), None)
+        if sub == 'iglesia':
+            sub = TEMPLOS.get(tags.get('building'), sub)
         if sub:
             entradas.append({'n': nombre, 'a': alias, 't': 'interés', 's': sub, 'lat': lat, 'lon': lon})
         elif not es_nodo and 'highway' in tags and tags['highway'] not in VIAS_SIN_NOMBRE_UTIL:
@@ -271,7 +277,7 @@ def buscar(callejero, texto, n=8):
             puntos += 4
         elif e['_n'].startswith(frase) or e['_l'].startswith(frase):
             puntos += 1.5
-        puntos += BONO_TIPO.get(e['t'], 0) + (2.5 if con_portal and e['t'] == 'calle' else 0)
+        puntos += BONO_SUBTIPO.get(e['s'], BONO_TIPO.get(e['t'], 0)) + (2.5 if con_portal and e['t'] == 'calle' else 0)
         res.append((puntos, e))
     res.sort(key=lambda x: -x[0])
     vistos, salida = set(), []

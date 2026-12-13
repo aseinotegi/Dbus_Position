@@ -46,6 +46,16 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca
   `date.today()`. Domingo y laborable dan resultados muy distintos (el rodeo de Altza solo salía en domingo).
 
+## Buscador de lugares (#235)
+- Dos fuentes, cada una con su `buscar` y la misma escala de puntos: `paradas.buscar` (lugares de la red) y
+  `callejero.buscar` (OSM); `Servicio.lugares` las junta y ordena. Lo que no está en `INTERES` del callejero no
+  existe: la catedral del Buen Pastor (`place_of_worship`) no salía. Un cambio en lo que se indexa sube `VERSION`
+  para que el callejero guardado se rehaga sin esperar a la semana.
+- Las ~700 iglesias y ermitas llevan `BONO_SUBTIPO` −2: con el bono normal, «San Juan» echaba al hospital San Juan
+  de Dios de la lista. Comparar antes y después las 8 primeras con el callejero real (unos 4 min de `construir`).
+- `cerca=lat,lon`: solo suben los homónimos exactos del municipio más cercano. Subirlos todos echaba de la lista a
+  lugares con otro nombre («San Juan» tiene 8 homónimos).
+
 ## Batería de referencia (#228; de backend-planificador-2)
 - Red fija: día 2026-12-14 y huellas SHA-256 de los 21 GTFS en `plataforma/planificador/referencia_viajes.json`.
   Se construye con `red.construir(feeds, date(2026, 12, 14))`, nunca con `date.today()`.
@@ -56,15 +66,11 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   producción sin aviso (bloqueo del revisor en #228).
 - Medir una rama sin tocar `raptor.py`: `git show origin/<rama>:plataforma/planificador/raptor.py > /tmp/x.py` y
   después `python -m plataforma referencia --raptor nombre=/tmp/x.py`. Con `--red` se reutiliza la red ya construida.
-- Maps da minutos enteros, así que la comparación va en minutos. El tiempo de consulta en la Raspberry varía con la
-  carga y no sirve para comparar versiones (para eso, tiempo de CPU intercalado).
+- Maps da minutos enteros: la comparación va en minutos.
 
 ## Errores que no se repiten
-- Prueba con `date.today()` o `datetime.now()` sin fijar: fallo intermitente a medianoche en la CI (#214). Fijar el
-  reloj con zona.
-- Repetir pruebas «en los cambios de hora» sin comprobar que detectan algo: 30 de 36 no detectaban nada (bloqueo del
-  revisor en #243). Cada repetición se justifica con una mutación (API o servicio en UTC, +1 y +2 fijos) que la
-  hace fallar.
+- Prueba con el reloj sin fijar (#214), o repetida «en los cambios de hora» sin una mutación que la haga fallar: 30
+  de 36 no detectaban nada (bloqueo del revisor en #243).
 - Medir solo la primera opción: las gemelas de #224 solo se vieron mirando todas.
 - Medir la latencia con el reloj de pared en la Raspberry: la carga llega a 12. Mejor tiempo de CPU, intercalando
   antes y después consulta a consulta (#224).

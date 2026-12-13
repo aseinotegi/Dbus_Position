@@ -52,6 +52,22 @@ def log(texto):
 
 
 INCOHERENTES_SEGUIDOS = 3     # tantos refrescos seguidos con viajes incoherentes y /salud deja de decir «sano»
+CANDIDATOS_CERCA = 30       # con ``cerca``, candidatos de cada fuente: un homónimo cercano puede ir muy abajo
+
+
+def homonimos_por_cercania(res, texto, cerca):
+    """``res`` (ordenados por puntos) con los que se llaman igual que ``texto`` en el municipio más cercano a ``cerca``
+    subidos al sitio del primero que se llama así; dentro de ese municipio, por puntos. Los demás no se mueven: los
+    homónimos lejanos siguen donde estaban y no echan de la lista a otros lugares («San Juan de Dios»)."""
+    frase = paradas_mod.terminos(texto)
+    iguales = [i for i, r in enumerate(res) if paradas_mod.terminos(r['nombre']) == frase]
+    if len({res[i].get('municipio') for i in iguales}) < 2:
+        return res                                    # no hay nombres repetidos en otro municipio
+    lat, lon = cerca
+    cercano = min(iguales, key=lambda i: red_mod.distancia_m(lat, lon, res[i]['lat'], res[i]['lon']))
+    suben = [i for i in iguales if res[i].get('municipio') == res[cercano].get('municipio')]
+    resto = [r for i, r in enumerate(res) if i not in suben]
+    return resto[:iguales[0]] + [res[i] for i in suben] + resto[iguales[0]:]
 
 
 class FichaEnPreparacion(Exception):
@@ -382,7 +398,8 @@ class Servicio:
             if ruta.exists() and self.callejero is None:
                 self.callejero = callejero_mod.cargar(ruta)
                 log(f"Callejero cargado: {len(self.callejero['entradas'])} entradas")
-            viejo = not ruta.exists() or time.time() - ruta.stat().st_mtime > callejero_mod.MAX_EDAD_DIAS * 86400
+            viejo = (not ruta.exists() or time.time() - ruta.stat().st_mtime > callejero_mod.MAX_EDAD_DIAS * 86400
+                     or (self.callejero or {}).get('version', 1) < callejero_mod.VERSION)   # de una versión anterior
             if viejo:
                 with osm_mod.UNA_A_LA_VEZ:            # una lectura del extracto a la vez, también con las capas
                     pbf = self.extracto.asegurar()
@@ -588,16 +605,23 @@ class Servicio:
                 return dict(l, id=lid)
         return None
 
-    def lugares(self, texto, n=8, red=None):
-        """Paradas y estaciones (con sus líneas) y, del callejero, calles, barrios, municipios y lugares de interés."""
+    def lugares(self, texto, n=8, red=None, cerca=None):
+        """Paradas y estaciones (con sus líneas) y, del callejero, calles, barrios, municipios y lugares de interés.
+
+        Con ``cerca`` (lat, lon del usuario o del origen), si lo buscado se llama exactamente igual en varios
+        municipios («Anoeta», el pueblo y el barrio de Donostia), los del municipio más cercano suben al primer puesto
+        de ese nombre (#235). Los demás no cambian de orden."""
         red = red or self.red(date.today())
+        pedidos = n if cerca is None else max(n, CANDIDATOS_CERCA)
         res = [{'valor': l['id'], 'id': l['id'], 'nombre': l['nombre'], 'municipio': l['municipio'], 'tipo': l['tipo'],
                 'lat': round(l['lat'], 6), 'lon': round(l['lon'], 6), 'modos': l['modos'], 'puntos': l['puntos'],
                 'operadores': [paradas_mod.OPERADOR_NOMBRE.get(o, 'Lurraldebus' if o.startswith('lurraldebus') else o)
                                for o in l['operadores']]}
-               for l in paradas_mod.buscar(red, texto, n)]
-        res += [dict(c, operadores=[]) for c in callejero_mod.buscar(self.callejero, texto, n)]
+               for l in paradas_mod.buscar(red, texto, pedidos)]
+        res += [dict(c, operadores=[]) for c in callejero_mod.buscar(self.callejero, texto, pedidos)]
         res.sort(key=lambda x: -x['puntos'])
+        if cerca is not None:
+            res = homonimos_por_cercania(res, texto, cerca)
         return res[:n]
 
     def paradas_mapa(self):
