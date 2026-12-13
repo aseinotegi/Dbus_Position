@@ -103,11 +103,12 @@ que todos tienen y mantener lo que nadie más tiene (previsión propia de Dbus, 
 | 16 | Evaluar el tiempo real de Renfe y Euskotren (aportamos poco, pero hay que confirmarlo) | Bajo | Medio |
 | 17 | Enlace a la recarga de la tarjeta Mugi (vale para Dbus, Lurraldebus, Euskotren y Renfe de cercanías), desde Información y las fichas de pago; confirmar antes la dirección oficial de recarga y para qué operadores sirve (idea del director, 10/12/2026) | Medio | Bajo |
 
-## Congelado (planificador)
+## Planificador (descongelado por el director, 13/12/2026)
 
-Funciona y se mantiene, pero no se invierte más mientras el foco sea el motor de predicción: caminos a pie por
-calles reales, precio del billete, portales exactos, comparaciones sistemáticas con Google Maps, posición estimada de
-los trenes de Euskotren, filtro de alertas de Renfe.
+Se vuelve a invertir en la calidad de las rutas: «¿A dónde vas?» es la entrada de Cerca. En curso: andar el último
+tramo y podar rodeos (#216), batería de viajes de referencia comparada con capturas de Google Maps que aporta el
+director, trenes de Euskotren sobre su vía (#220, #219) y vías desde el extracto semanal de OpenStreetMap (#226).
+Sigue sin prioridad: precio del billete, portales exactos y filtro de alertas de Renfe.
 
 ## Hecho
 

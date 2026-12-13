@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.77.1] · 13/12/2026 · El viaje, solo en el mapa
+- Con un viaje buscado en «¿A dónde vas?» ya no se cruzan por el mapa la línea roja de Renfe, los tramos azules de
+  Euskotren ni los bidegorris: sin abrir ninguna opción se ven la salida y el destino, y con una abierta solo su
+  viaje. Paradas y vehículos siguen atenuados de fondo. Al borrar el destino, el mapa vuelve como estaba.
+
 ## [0.77.0] · 13/12/2026 · «¿A dónde vas?»: programa una salida desde Cerca
 - Arriba en Cerca hay un campo «¿A dónde vas?». Sales desde tu ubicación (o desde el lugar que elijas) y eliges
   cuándo: «Ahora», «+30 min», «+1 h» o «Salir a las…», hasta 7 días vista. Si la hora ya ha pasado hoy, busca
