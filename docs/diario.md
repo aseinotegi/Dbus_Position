@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.1 · El viaje, solo en el mapa (#217)
+- **Qué**: el director vio, con la 0.77.0 recién desplegada, líneas roja y azul sobre el viaje. Frontend (PR #218):
+  eran los tramos de Renfe y Euskotren hasta su próxima estación, en el pane `tramos`, que la atenuación de #203 no
+  cubría; con `#mapa.planificando` se ocultan `overlay`, `tramos`, `bidegorris` y `lineaSel`. Humo
+  `comprobar_viaje_sin_lineas` y 2 pruebas en test_frontal (793). Revisor APROBADO, probador APTO con datos reales.
+- **Decisiones del director** (13/12): vías y bidegorris del extracto semanal de OpenStreetMap, sin Overpass (#226);
+  planificador descongelado, con capturas de Google como referencia; «Llegar a las…» tras la siguiente entrega;
+  paradas y vehículos atenuados con un viaje. Pidió doblar agentes: hoy trabajan tres frontend y dos backend en
+  paralelo (#216, #220/#222, #215/#225, #208/#223).
+- **Pendiente** (al estratega, del probador): resaltar el vehículo del propio viaje en directo; conservar el viaje al
+  cambiar de pestaña; trazado del 13 recto sobre el río entre Gros y Boulevard; «Va 1:15 tarde» junto a «Según Dbus:
+  a su hora» en la ficha de un bus.
+
 ## 13/12/2026 (domingo) · v0.77.0 · «¿A dónde vas?» en Cerca (#203, PR 2 de 3)
 - **Qué**: el director reabrió el planificador como «programar una salida» (12/12). PR #209 (frontend): campo en
   Cerca, «Cuándo» con «Salir a las…», lista de opciones y viaje en el mapa; sustituye a Planifica. Se apoya en
