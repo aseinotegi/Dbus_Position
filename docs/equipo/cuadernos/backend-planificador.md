@@ -32,8 +32,7 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   no reproduce el caso, fijar las búsquedas (`_planificar`) en la prueba y comprobarla con la mutación `if False:`.
 - **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
   a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
-- **Gemelas** (misma llegada, sale antes; 19 de 400 consultas): `sin_gemelas` quita la que sale antes si no tiene
-  menos transbordos ni anda 400 m menos; de la salida más tardía a la más temprana, también tras `_retrasar` (#224).
+- **Gemelas** (`sin_gemelas`): quita la que sale antes sin menos transbordos ni 400 m menos a pie (#224).
 - **El corte `n + 2`** cuenta solo la búsqueda principal; con las de andar poco se perdían salidas (viaje 4, #228).
 - **Referencia a bordo de los rodeos**: solo con vehículo; «ir andando» (0 min a bordo) haría rodeo de todo (#224).
 - **La regla de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» vale si ahorra un paseo (#224).
@@ -57,10 +56,11 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   acortarlos cambió opciones buenas (Fanderia, viaje 7). Sin el +150 m, a 0 m de la estación se perdía el tren (viaje 9).
 - Pegar a la calle solo al nodo más cercano metía rodeos falsos en avenidas con dos calzadas: se pega también a las
   calles a menos de `CRUZAR_M` más. Medir con `--calles` en la batería y mirar todas las opciones.
+- **Un fichero derivado que no se carga se aparta (`.corrupto`) y se rehace en la misma pasada, y se valida al
+  cargarlo** (longitudes, índices, nada al final). Toda consulta al grafo cae a la recta si falla (bloqueo en #259).
 
 ## Batería de referencia (#228; de backend-planificador-2)
-- Red fija (14/12/2026, huellas de los 21 GTFS en `referencia_viajes.json`), con `red.construir(feeds, date(…))`;
-  los ZIP, del archivo de los recolectores por huella o de `--descargar CARPETA`. Maps da minutos enteros.
+- Red fija del 14/12/2026 (huellas en `referencia_viajes.json`), ZIP por huella o `--descargar`; Maps, en minutos.
 - **PELIGRO: nunca escribir ningún ZIP en `…/red/gtfs/<carpeta>/`.** `ultimo_por_carpeta` ordena por nombre: uno
   que ordene después de `AAAAMMDD-…` congela la red de producción sin aviso (bloqueo del revisor en #228).
 - Medir una rama sin tocar `raptor.py`: `git show origin/<rama>:plataforma/planificador/raptor.py > /tmp/x.py` y

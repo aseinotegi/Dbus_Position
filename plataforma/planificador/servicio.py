@@ -429,13 +429,21 @@ class Servicio:
         ruta = self.carpeta_calles / pie_mod.ARCHIVO
         try:
             if ruta.exists() and self.calles.grafo is None:
-                self.calles.grafo = pie_mod.Grafo.cargar(ruta)
-                log(f'Calles cargadas: {self.calles.grafo.vertices} vértices')
+                try:
+                    self.calles.grafo = pie_mod.Grafo.cargar(ruta)
+                    log(f'Calles cargadas: {self.calles.grafo.vertices} vértices')
+                except (OSError, pie_mod.GrafoInvalido) as exc:
+                    # truncado o con basura (corte de luz): se aparta, sin borrarlo, y se rehace en esta misma pasada
+                    self._apartar_calles(ruta, exc)
             if not ruta.exists() or time.time() - ruta.stat().st_mtime > pie_mod.MAX_EDAD_DIAS * 86400:
                 with osm_mod.UNA_A_LA_VEZ:            # una lectura del extracto a la vez, también con las capas
                     pbf = self.extracto.asegurar()
                     pie_mod.construir_y_guardar(pbf, ruta, avisar=log)
-                nuevas = pie_mod.Calles(pie_mod.Grafo.cargar(ruta))   # el construido se suelta: el cargado ocupa menos
+                try:
+                    nuevas = pie_mod.Calles(pie_mod.Grafo.cargar(ruta))   # el construido se suelta: ocupa menos
+                except pie_mod.GrafoInvalido as exc:
+                    self._apartar_calles(ruta, exc)
+                    raise
                 self.calles.transbordos, self.calles.grafo = {}, nuevas.grafo
             self._precalentar_calles()
             self.calles.error = None
@@ -443,6 +451,12 @@ class Servicio:
             self.calles.error = f'{type(exc).__name__}: {exc}'
             self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} calles: {self.calles.error}'])[-10:]
             log('Calles (paseos en línea recta): ' + traceback.format_exc(limit=3))
+
+    @staticmethod
+    def _apartar_calles(ruta, exc):
+        aparte = ruta.with_name(ruta.name + '.corrupto')
+        ruta.replace(aparte)
+        log(f'Calles: {ruta.name} no se puede usar ({type(exc).__name__}: {exc}); apartado en {aparte.name}')
 
     def _precalentar_calles(self):
         """Pega a la calle las paradas de las redes en memoria (la primera consulta no paga ~1 ms por parada) y mide

@@ -57,6 +57,7 @@ CELDA_M = 135                # lado mínimo de una celda en metros
 ESCALA = 10_000_000          # grados en enteros de 32 bits (1 cm)
 M_LAT = 111_195.0            # metros por grado (radio medio 6.371 km, como ``distancia_m``)
 COS = math.cos(math.radians(43.15))
+MAX_CABECERA = 50_000_000   # la cabecera (con las celdas) ocupa ~3 MB
 MAX_PUNTOS = 40              # trazado simplificado: como mucho unas decenas de puntos
 SIN_NODO = -1
 
@@ -522,26 +523,80 @@ class Grafo:
         celdas = [[c, a, b] for c, (a, b) in self.celdas.items()]
         cab = {'version': VERSION, 'info': self.info, 'celdas': celdas,
                'campos': [[c, t, len(getattr(self, c))] for c, t in CAMPOS]}
-        with open(tmp, 'wb') as f:
-            f.write(json.dumps(cab).encode() + b'\n')
-            for c, _t in CAMPOS:
-                getattr(self, c).tofile(f)
-        tmp.replace(ruta)
+        try:
+            with open(tmp, 'wb') as f:
+                f.write(json.dumps(cab).encode() + b'\n')
+                for c, _t in CAMPOS:
+                    getattr(self, c).tofile(f)
+            tmp.replace(ruta)
+        finally:
+            tmp.unlink(missing_ok=True)            # disco lleno o corte: no quedan 49 MB a medias
 
     @classmethod
     def cargar(cls, ruta):
-        with open(ruta, 'rb') as f:
-            cab = json.loads(f.readline())
-            if cab.get('version') != VERSION:
-                raise ValueError(f"Grafo de calles de la versión {cab.get('version')}, se espera {VERSION}")
-            arrays = {}
-            for c, t, n in cab['campos']:
-                a = array(t)
-                a.fromfile(f, n)
-                arrays[c] = a
-        celdas = {c: (a, b) for c, a, b in cab['celdas']}
+        """El grafo guardado, comprobado (``validar``): un fichero truncado, con basura o incoherente da
+        ``GrafoInvalido`` y no llega a usarse (un índice fuera de rango daría un error en cada consulta)."""
+        try:
+            with open(ruta, 'rb') as f:
+                cab = json.loads(f.readline(MAX_CABECERA))
+                if not isinstance(cab, dict) or cab.get('version') != VERSION:
+                    raise GrafoInvalido(f"versión {cab.get('version') if isinstance(cab, dict) else '?'}, "
+                                        f"se espera {VERSION}")
+                campos = [tuple(x[:2]) for x in cab['campos']]
+                if campos != list(CAMPOS):
+                    raise GrafoInvalido(f'campos {campos}')
+                arrays = {}
+                for c, t, n in cab['campos']:
+                    a = array(t)
+                    a.fromfile(f, n)               # EOFError si el fichero está truncado
+                    arrays[c] = a
+                if f.read(1):
+                    raise GrafoInvalido('sobran datos al final')
+            celdas = {int(c): (int(a), int(b)) for c, a, b in cab['celdas']}
+            validar(arrays, celdas)
+        except GrafoInvalido:
+            raise
+        except (ValueError, TypeError, KeyError, IndexError, EOFError, OverflowError) as exc:
+            raise GrafoInvalido(f'{type(exc).__name__}: {exc}') from exc
         celda_pos = arrays.pop('celda_pos')
         return cls(**arrays, celda_pos=celda_pos, celdas=celdas, info=cab.get('info'))
+
+
+class GrafoInvalido(ValueError):
+    """El fichero de calles no se puede usar (truncado, basura o índices incoherentes)."""
+
+
+def validar(a, celdas):
+    """Comprueba longitudes y rangos de índices de los arrays del grafo (``GrafoInvalido`` si algo no cuadra)."""
+    def mal(texto):
+        raise GrafoInvalido(texto)
+
+    def dentro(nombre, limite):
+        x = a[nombre]
+        if x and (min(x) < 0 or max(x) >= limite):
+            mal(f'{nombre} fuera de rango (0..{limite - 1})')
+    n_nodos, nv, ne = len(a['lat']), len(a['vnodo']), len(a['a_u'])
+    if len(a['lon']) != n_nodos:
+        mal('lat y lon de distinto largo')
+    if any(len(a[c]) != ne for c in ('a_v', 'a_a', 'a_b', 'a_m')):
+        mal('aristas de distinto largo')
+    if len(a['cab']) != nv + 1 or len(a['ady']) != 2 * ne:
+        mal('adyacencia de largo incoherente')
+    cab = a['cab']
+    if cab[0] != 0 or cab[-1] != len(a['ady']) or any(cab[i] > cab[i + 1] for i in range(nv)):
+        mal('cabeceras de adyacencia incoherentes')
+    dentro('a_u', nv)
+    dentro('a_v', nv)
+    dentro('ady', ne)
+    dentro('vnodo', n_nodos)
+    dentro('pos', n_nodos)
+    dentro('a_a', len(a['pos']))
+    dentro('a_b', len(a['pos']))
+    dentro('celda_pos', len(a['pos']))
+    if any(x > y for x, y in zip(a['a_a'], a['a_b'])) or any(not m >= 0 for m in a['a_m']):
+        mal('aristas incoherentes')
+    if any(not 0 <= i <= j <= len(a['celda_pos']) for i, j in celdas.values()):
+        mal('celdas fuera de rango')
 
 
 def simplificar(puntos, maximo=MAX_PUNTOS):

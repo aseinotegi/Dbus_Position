@@ -195,7 +195,25 @@ class Planificador:
         lejos = max(m for _i, _s, m in dist) > radio
         tope = (max(m for _i, _s, m in dist) * RODEO * 2 if lejos else radio * RODEO * DESVIO)
         tope = min(tope, ANDAR_MAX_S * VELOCIDAD_PIE)
-        res = g.a_paradas(lat, lon, {i: self.coords[i] for i, _s, _m in dist}, tope)
+        try:
+            res = g.a_paradas(lat, lon, {i: self.coords[i] for i, _s, _m in dist}, tope)
+            salida = None if res is None else self._por_calle_con(g, lat, lon, dist, res, lejos)
+        except Exception as exc:                        # noqa: BLE001 - un grafo roto no deja sin plan: recta
+            self._fallo_calles(exc)
+            return dist
+        if salida is None:
+            salida = dist
+        with self._cerrojo:
+            self._accesos[clave] = salida
+            if len(self._accesos) > 256:
+                self._accesos.popitem(last=False)
+        return salida
+
+    def _fallo_calles(self, exc):
+        if self.calles is not None:
+            self.calles.error = f'consulta: {type(exc).__name__}: {exc}'
+
+    def _por_calle_con(self, g, lat, lon, dist, res, lejos):
         if res is None:
             salida = dist
         else:
@@ -215,10 +233,6 @@ class Planificador:
                 salida = self._por_calle_lejos(g, lat, lon)
             if not salida:
                 salida = dist
-        with self._cerrojo:
-            self._accesos[clave] = salida
-            if len(self._accesos) > 256:
-                self._accesos.popitem(last=False)
         return salida
 
     def _por_calle_lejos(self, g, lat, lon, radio=3000, n=3):
@@ -377,7 +391,11 @@ class Planificador:
         seg, metros, trazado = a_pie(d), round(d), None
         g = self.grafo()
         if g is not None and a_pie(d) <= ANDAR_MAX_S:
-            res = g.camino(lat_o, lon_o, lat_d, lon_d, max_m=ANDAR_MAX_S * VELOCIDAD_PIE)
+            try:
+                res = g.camino(lat_o, lon_o, lat_d, lon_d, max_m=ANDAR_MAX_S * VELOCIDAD_PIE)
+            except Exception as exc:                    # noqa: BLE001 - un grafo roto no da un 500: recta
+                self._fallo_calles(exc)
+                res = None
             if res is not None:
                 calle, puntos = res
                 if puntos is None:

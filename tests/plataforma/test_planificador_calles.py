@@ -9,6 +9,7 @@
 
 import math
 import tempfile
+from array import array
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -244,6 +245,113 @@ class TestServicioSinGrafo(unittest.TestCase):
             self.assertIsNone(s.estado()['osm']['calles']['ultimo_error'])
             plan = Planificador(red_de({}, []), s.calles)
             self.assertGreater(plan.andando(*A, *B, 0).llegada, 2300 / VELOCIDAD_PIE)
+
+
+class TestFicheroDeCalles(unittest.TestCase):
+    """Bloqueo del revisor en #259: un fichero de calles roto no se rehacía en una semana, y uno incoherente se
+    cargaba y daba un error en cada consulta."""
+
+    def servicio(self, tmp):
+        return Servicio(carpeta_gtfs=Path(tmp) / 'gtfs', carpeta_red=Path(tmp) / 'red', tiempo_real=False)
+
+    def pasar(self, s):
+        """Una pasada de ``actualizar_calles``; la reconstrucción guarda la bahía (sin extracto ni red)."""
+        hechas = []
+
+        def construir(_pbf, ruta, avisar=print):
+            hechas.append(ruta)
+            grafo_bahia().guardar(ruta)
+        with mock.patch('plataforma.planificador.servicio.log'), \
+                mock.patch.object(pie, 'construir_y_guardar', side_effect=construir), \
+                mock.patch.object(s.extracto, 'asegurar', return_value=Path('extracto.osm.pbf')):
+            s.actualizar_calles()
+        return hechas
+
+    def roto_se_rehace_en_la_misma_pasada(self, estropear):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = self.servicio(tmp)
+            ruta = s.carpeta_calles / pie.ARCHIVO
+            grafo_bahia().guardar(ruta)
+            estropear(ruta)
+            self.assertEqual(len(self.pasar(s)), 1)
+            self.assertIsNotNone(s.calles.grafo)
+            self.assertIsNone(s.estado()['osm']['calles']['ultimo_error'])
+            self.assertTrue(ruta.with_name(ruta.name + '.corrupto').exists())       # apartado, no borrado
+            self.assertGreater(Planificador(red_de({}, []), s.calles).andando(*A, *B, 0).llegada, 2300 / VELOCIDAD_PIE)
+            self.assertEqual(self.pasar(s), [])                                    # y la siguiente ya no rehace
+
+    def test_fichero_truncado(self):
+        self.roto_se_rehace_en_la_misma_pasada(lambda r: r.write_bytes(r.read_bytes()[:len(r.read_bytes()) // 2]))
+
+    def test_fichero_lleno_de_ceros(self):
+        self.roto_se_rehace_en_la_misma_pasada(lambda r: r.write_bytes(b'\0' * len(r.read_bytes())))
+
+    def test_fichero_con_indices_fuera_de_rango(self):
+        def estropear(ruta):
+            g = grafo_bahia()
+            g.ady = array('i', [10 ** 6] * len(g.ady))
+            g.guardar(ruta)
+        self.roto_se_rehace_en_la_misma_pasada(estropear)
+
+    def test_cargar_rechaza_lo_incoherente(self):
+        def cambia(nombre, valor):
+            def f(g):
+                getattr(g, nombre)[0] = valor
+            return f
+        estropeos = {
+            'arista a un vértice que no existe': cambia('a_u', 10 ** 6),
+            'adyacencia negativa': cambia('ady', -1),
+            'vértice fuera de los nodos': cambia('vnodo', 10 ** 7),
+            'posición fuera de los nodos': cambia('pos', 10 ** 7),
+            'arista fuera de las posiciones': cambia('a_b', 10 ** 7),
+            'rejilla fuera de las posiciones': cambia('celda_pos', 10 ** 7),
+            'largo negativo': cambia('a_m', -5.0),
+            'una arista de menos': lambda g: g.a_v.pop(),
+            'cabecera que no cuadra': cambia('cab', 3),
+            'celda fuera de la rejilla': lambda g: g.celdas.update({1: (0, 10 ** 6)}),
+        }
+        for que, estropear in estropeos.items():
+            with self.subTest(que), tempfile.TemporaryDirectory() as tmp:
+                g = grafo_bahia()
+                estropear(g)
+                ruta = Path(tmp) / pie.ARCHIVO
+                g.guardar(ruta)
+                with self.assertRaises(pie.GrafoInvalido):
+                    pie.Grafo.cargar(ruta)
+        with tempfile.TemporaryDirectory() as tmp:                     # y nada que sobre al final
+            ruta = Path(tmp) / pie.ARCHIVO
+            grafo_bahia().guardar(ruta)
+            ruta.write_bytes(ruta.read_bytes() + b'x')
+            with self.assertRaises(pie.GrafoInvalido):
+                pie.Grafo.cargar(ruta)
+
+    def test_guardar_no_deja_el_temporal_si_falla(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / pie.ARCHIVO
+            g = grafo_bahia()
+            g.pos = mock.Mock(tofile=mock.Mock(side_effect=OSError('disco lleno')), __len__=lambda _s: 3)
+            with self.assertRaises(OSError):
+                g.guardar(ruta)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+
+class TestGrafoQueFallaEnLaConsulta(unittest.TestCase):
+    """Si el grafo falla al consultarlo, el plan sale en línea recta (no un 500) y queda el error."""
+
+    def test_solo_a_pie_y_accesos_en_recta(self):
+        roto = mock.Mock(camino=mock.Mock(side_effect=IndexError('roto')),
+                         a_paradas=mock.Mock(side_effect=IndexError('roto')))
+        calles = pie.Calles(roto)
+        red = red_de({'bus:P': parada('P', *en(0, 50)), 'bus:Q': parada('Q', *en(0, 1950))},
+                     [patron('bus:1', '1', ['bus:P', 'bus:Q'], [[8 * H + 120, 8 * H + 600]])])
+        plan = Planificador(red, calles)
+        it = plan.andando(*A, *B, 8 * H)
+        self.assertEqual(it.llegada - it.salida, a_pie(distancia_m(*A, *B)))
+        recta = Planificador(red).cercanas(*en(0, 0))
+        self.assertEqual(plan.cercanas(*en(0, 0)), recta)
+        res = plan.opciones(*en(0, 0), *en(0, 2000), 8 * H, 3)
+        self.assertTrue(any(r.vehiculos for r in res))
+        self.assertIn('roto', calles.error)
 
 
 if __name__ == '__main__':
