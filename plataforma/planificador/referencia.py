@@ -1,0 +1,378 @@
+"""Batería de viajes de referencia del planificador frente a Google Maps (#227).
+
+  python -m plataforma referencia                                   # GTFS del archivo de los recolectores
+  python -m plataforma referencia --gtfs /ruta/a/datos/operadores   # otro archivo con la misma estructura
+  python -m plataforma referencia --descargar ~/.cache/referencia   # bajarlos de Moveuskadi (si siguen igual)
+  python -m plataforma referencia --raptor pr=/tmp/raptor-pr.py     # comparar otro raptor.py con el actual
+
+Los viajes (``referencia_viajes.json``) son consultas de Google Maps para un **día fijo** (lunes 14/12/2026) con
+la primera opción que propone Maps. La batería planifica cada viaje con nuestra red de ese mismo día y mide:
+
+- **Llegada** de nuestra primera opción frente a la de Maps (minutos de diferencia; negativo = llegamos antes).
+- **Rodeos** en todas las opciones mostradas, con la regla de #216: un tramo en vehículo que acaba más de 500 m
+  más lejos del destino que donde empezó, o ir a bordo más de 1,5 veces lo que la primera opción + 10 min.
+- **Gemelas**: opciones que salen antes que otra mostrada y no llegan antes que ella, sin menos transbordos y sin
+  ahorrar al menos 400 m a pie (lo que #224 exige para enseñar una alternativa por andar menos).
+
+Objetivo (#227): ninguna opción con rodeo ni gemela; en ≥ 9 de los 10 viajes principales nuestra primera opción
+llega como mucho 5 min después que Maps, y en ninguno más de 10.
+
+**Red fija sin ficheros de prueba en el repositorio ni dependencia de la fecha local.** El JSON solo guarda el
+día y, por operador, la huella SHA-256 de su GTFS público. La red se reconstruye con ``red.construir`` para ese
+día (nunca ``date.today()``) a partir de los ZIP que casan con esas huellas:
+
+1. El archivo de los recolectores (``datos/operadores/<servicio>/red/gtfs/<carpeta>/<AAAAMMDD>-<sha10>.zip``):
+   conserva cada versión de GTFS que ha llegado y no se borra, así que la batería se puede repetir siempre donde
+   esté ese archivo (producción, la base de experimentos de #91 o una copia).
+2. ``--descargar``: baja los GTFS de Moveuskadi a una carpeta fuera del repositorio y solo guarda los que casan con
+   la huella. Sirve mientras el operador no publique otra versión; después hay que usar el archivo.
+
+Si falta algún GTFS la batería falla diciendo cuál (nunca usa otra versión en silencio, porque cambiaría la red
+y la comparación con Maps dejaría de ser válida).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import sys
+import time
+from datetime import date
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+from ..comun.config import DATOS
+from ..red_multimodal import red as red_mod
+from ..red_multimodal.red import distancia_m
+
+FICHERO = Path(__file__).with_name('referencia_viajes.json')
+
+# Regla de rodeos de #216, copiada aquí a propósito: la batería mide igual cualquier versión del planificador,
+# también las que no tienen esa regla (main antes de #224).
+RODEO_ALEJA_M = 500
+RODEO_BORDO_FACTOR = 1.5
+RODEO_BORDO_MARGEN_S = 600
+# Excepciones que #224 permite (informativo: el objetivo de #227 es ningún rodeo)
+RODEO_COMPENSA_S = 600
+RODEO_ANDA_MENOS_M = 600
+
+GEMELA_ANDA_MENOS_M = 400         # salir antes para llegar igual solo vale si se anda esto menos
+
+MAX_GTFS_BYTES = 200_000_000        # tope de descarga por fichero (el mayor, Renfe Cercanías, pesa unos 16 MB)
+
+
+class RedNoDisponible(Exception):
+    """Falta algún GTFS con la huella de la batería: la red del día de referencia no se puede reconstruir."""
+
+
+# ------------------------------------------------------------------------------------------ batería
+def hm_a_s(texto):
+    h, m = texto.split(':')
+    h, m = int(h), int(m)
+    if not (0 <= h < 30 and 0 <= m < 60):
+        raise ValueError(f'hora fuera de rango: {texto}')
+    return h * 3600 + m * 60
+
+
+def s_a_hm(s):
+    s = int(s)
+    return f'{s // 3600:02d}:{s % 3600 // 60:02d}'
+
+
+def cargar_bateria(ruta=FICHERO):
+    """La batería validada: fecha, huellas de los GTFS y viajes con coordenadas y horas legibles."""
+    datos = json.loads(Path(ruta).read_text(encoding='utf-8'))
+    date.fromisoformat(datos['fecha'])
+    vistos = set()
+    for g in datos['gtfs']:
+        if len(g['sha256']) != 64 or set(g['sha256']) - set('0123456789abcdef'):
+            raise ValueError(f"huella SHA-256 no válida para {g['carpeta']}")
+        if g['carpeta'] in vistos:
+            raise ValueError(f"GTFS repetido: {g['carpeta']}")
+        vistos.add(g['carpeta'])
+    ids = set()
+    for v in datos['viajes']:
+        if v['id'] in ids:
+            raise ValueError(f"viaje repetido: {v['id']}")
+        ids.add(v['id'])
+        for extremo in (v['origen'], v['destino']):
+            if not (-90 <= extremo['lat'] <= 90 and -180 <= extremo['lon'] <= 180):
+                raise ValueError(f"coordenadas no válidas en el viaje {v['id']}")
+        hm_a_s(v['hora'])
+        if hm_a_s(v['maps']['llegada']) < hm_a_s(v['maps']['salida']):
+            raise ValueError(f"Maps llega antes de salir en el viaje {v['id']}")
+    return datos
+
+
+# ------------------------------------------------------------------------------------------ GTFS por huella
+def sha256_de(ruta):
+    h = hashlib.sha256()
+    with open(ruta, 'rb') as f:
+        for bloque in iter(lambda: f.read(1 << 20), b''):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def localizar_gtfs(manifiesto, raices):
+    """{carpeta: (servicio, ruta_zip)} con el ZIP de cada GTFS cuya huella completa coincide.
+
+    Busca en cada raíz con la estructura de los recolectores (``*/red/gtfs/<carpeta>/*-<sha10>.zip``). Si falta
+    alguno, ``RedNoDisponible`` con la lista: nunca se sustituye por otra versión."""
+    encontrados, faltan = {}, []
+    for g in manifiesto:
+        ruta = None
+        for raiz in raices:
+            for z in sorted(Path(raiz).glob(f"*/red/gtfs/{g['carpeta']}/*-{g['sha256'][:10]}.zip")):
+                if sha256_de(z) == g['sha256']:
+                    ruta = z
+                    break
+            if ruta:
+                break
+        if ruta is None:
+            faltan.append(f"{g['carpeta']} ({g['sha256'][:10]})")
+        else:
+            encontrados[g['carpeta']] = (g['servicio'], ruta)
+    if faltan:
+        raise RedNoDisponible('Faltan GTFS de la red de referencia: ' + ', '.join(faltan) +
+                              '. Usa el archivo de los recolectores (--gtfs) o --descargar si Moveuskadi aún los '
+                              'publica igual.')
+    return encontrados
+
+
+def descargar(manifiesto, destino, abrir=urlopen, avisar=print):
+    """Baja a ``destino`` los GTFS que falten y guarda solo los que casan con su huella. Devuelve los que no."""
+    from ..ingesta.moveuskadi import USER_AGENT
+    distintos = []
+    for g in manifiesto:
+        carpeta = Path(destino) / g['servicio'] / 'red' / 'gtfs' / g['carpeta']
+        fichero = carpeta / f"descarga-{g['sha256'][:10]}.zip"
+        if fichero.exists() and sha256_de(fichero) == g['sha256']:
+            continue
+        with abrir(Request(g['url'], headers={'User-Agent': USER_AGENT}), timeout=120) as r:
+            cuerpo = r.read(MAX_GTFS_BYTES + 1)
+        sha = hashlib.sha256(cuerpo).hexdigest()
+        if len(cuerpo) > MAX_GTFS_BYTES or sha != g['sha256']:
+            avisar(f"  {g['carpeta']}: Moveuskadi publica ahora otra versión ({sha[:10]}); no se guarda")
+            distintos.append(g['carpeta'])
+            continue
+        carpeta.mkdir(parents=True, exist_ok=True)
+        temporal = fichero.with_suffix('.tmp')
+        temporal.write_bytes(cuerpo)
+        temporal.replace(fichero)
+    return distintos
+
+
+def construir_red(bateria, raices):
+    """La red del día de la batería (``bateria['fecha']``), con los GTFS de sus huellas."""
+    feeds = localizar_gtfs(bateria['gtfs'], raices)
+    return red_mod.construir(feeds, date.fromisoformat(bateria['fecha']), avisar=lambda *_: None)
+
+
+# ------------------------------------------------------------------------------------------ métricas
+def a_bordo(it):
+    return sum(t.llegada - t.salida for t in it.tramos if t.tipo == 'viaje')
+
+
+def rodeos(red, itinerarios, lat_d, lon_d):
+    """Por opción: True si tiene un rodeo según la regla de #216 (respecto a la primera opción)."""
+    if not itinerarios:
+        return []
+    bordo_primera = a_bordo(itinerarios[0])
+    paradas = red['paradas']
+
+    def lejos(pid):
+        p = paradas[pid]
+        return distancia_m(p['lat'], p['lon'], lat_d, lon_d)
+
+    def rodeo(it):
+        if a_bordo(it) > RODEO_BORDO_FACTOR * bordo_primera + RODEO_BORDO_MARGEN_S:
+            return True
+        return any(lejos(t.hasta) - lejos(t.desde) > RODEO_ALEJA_M for t in it.tramos if t.tipo == 'viaje')
+    return [rodeo(it) for it in itinerarios]
+
+
+def rodeos_justificados(itinerarios, marcas):
+    """Por opción: True si es un rodeo que llega 10 min antes, o anda 600 m menos, que todas las sin rodeo."""
+    directas = [it for it, m in zip(itinerarios, marcas) if not m]
+    if not directas:
+        return list(marcas)
+    llega = min(it.llegada for it in directas)
+    anda = min(it.caminando_m for it in directas)
+    return [m and (it.llegada <= llega - RODEO_COMPENSA_S or it.caminando_m <= anda - RODEO_ANDA_MENOS_M)
+            for it, m in zip(itinerarios, marcas)]
+
+
+def gemelas(itinerarios):
+    """Por opción: True si otra mostrada sale después y llega igual o antes, sin más transbordos, y esta no anda
+    al menos ``GEMELA_ANDA_MENOS_M`` menos que ella."""
+    return [any(o is not it and o.salida > it.salida and o.llegada <= it.llegada and o.transbordos <= it.transbordos
+                and it.caminando_m > o.caminando_m - GEMELA_ANDA_MENOS_M for o in itinerarios)
+            for it in itinerarios]
+
+
+def describir(red, it):
+    partes = []
+    for t in it.tramos:
+        if t.tipo == 'viaje':
+            partes.append(red['patrones'][t.patron]['linea'])
+        elif (t.metros or 0) >= 100:
+            partes.append(f'{t.metros} m')
+    return ' + '.join(partes) or 'a pie'
+
+
+def medir_viaje(red, plan, viaje, n=3):
+    o, d = viaje['origen'], viaje['destino']
+    salida = hm_a_s(viaje['hora'])
+    t0 = time.perf_counter()
+    its = plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], salida, n)
+    ms = (time.perf_counter() - t0) * 1000
+    marcas = rodeos(red, its, d['lat'], d['lon'])
+    justificados = rodeos_justificados(its, marcas)
+    dobles = gemelas(its)
+    llegada_maps = hm_a_s(viaje['maps']['llegada'])
+    return {
+        'id': viaje['id'], 'ms': round(ms),
+        'retraso_s': its[0].llegada - llegada_maps if its else None,
+        'rodeos': sum(marcas), 'rodeos_sin_justificar': sum(m and not j for m, j in zip(marcas, justificados)),
+        'gemelas': sum(dobles),
+        'opciones': [{'salida': s_a_hm(it.salida), 'llegada': s_a_hm(it.llegada), 'lineas': describir(red, it),
+                      'transbordos': it.transbordos, 'andar_m': it.caminando_m, 'rodeo': m, 'gemela': g}
+                     for it, m, g in zip(its, marcas, dobles)],
+    }
+
+
+def lineas_en_red(red, lineas):
+    """Las líneas de la primera opción de Maps que no están en nuestra red ese día."""
+    hay = {p['linea'] for p in red['patrones']}
+    return [linea for linea in lineas if linea not in hay]
+
+
+def veredicto(bateria, resultados):
+    """Resumen frente al objetivo de #227 para los resultados de un planificador."""
+    obj = bateria['objetivo']
+    principales = {v['id'] for v in bateria['viajes'] if v['principal']}
+    retrasos = [r['retraso_s'] for r in resultados if r['id'] in principales]
+    sin_opcion = sum(1 for x in retrasos if x is None)
+    dentro = sum(1 for x in retrasos if x is not None and x <= obj['principales_max_retraso_s'])
+    muy_tarde = sum(1 for x in retrasos if x is None or x > obj['nunca_mas_de_s'])
+    rodeo = sum(r['rodeos'] for r in resultados)
+    gemela = sum(r['gemelas'] for r in resultados)
+    return {'principales': len(retrasos), 'dentro': dentro, 'mas_de_10': muy_tarde, 'sin_opcion': sin_opcion,
+            'rodeos': rodeo, 'rodeos_sin_justificar': sum(r['rodeos_sin_justificar'] for r in resultados),
+            'gemelas': gemela,
+            'cumple': (dentro >= obj['principales_minimo_dentro'] and muy_tarde == 0 and rodeo == 0 and gemela == 0)}
+
+
+def minutos(s):
+    if s is None:
+        return '—'
+    m = round(s / 60)
+    return f'{m:+d}' if m else '0'
+
+
+def informe(bateria, red, por_planificador):
+    """Tabla Markdown: Maps frente a cada planificador, y el veredicto de cada uno."""
+    nombres = list(por_planificador)
+    l = [f"# Batería de referencia frente a Google Maps · red del {bateria['fecha']}", '',
+         '| Viaje | Hora | Maps | ' + ' | '.join(nombres) + ' |',
+         '| --- | --- | --- | ' + ' | '.join('---' for _ in nombres) + ' |']
+    for i, v in enumerate(bateria['viajes']):
+        m = v['maps']
+        celdas = []
+        for n in nombres:
+            r = por_planificador[n][i]
+            if not r['opciones']:
+                celdas.append('sin opción')
+                continue
+            p = r['opciones'][0]
+            marcas = ''.join(['' if not r['rodeos'] else f" · {r['rodeos']} rodeo(s)",
+                              '' if not r['gemelas'] else f" · {r['gemelas']} gemela(s)"])
+            celdas.append(f"{p['salida']}–{p['llegada']} {p['lineas']} (**{minutos(r['retraso_s'])}**){marcas}")
+        faltan = lineas_en_red(red, m['lineas'])
+        aviso = f" (no en la red: {', '.join(faltan)})" if faltan else ''
+        l.append(f"| {v['id']}{'' if v['principal'] else ' (extra)'} {v['nombre']} | {v['hora']} | "
+                 f"{m['salida']}–{m['llegada']} {' + '.join(m['lineas'])}{aviso} | " + ' | '.join(celdas) + ' |')
+    l += ['', 'Entre paréntesis, minutos de llegada de nuestra primera opción frente a la de Maps (negativo: antes).',
+          '', '| Planificador | Principales ≤ 5 min | > 10 min o sin opción | Rodeos (sin justificar) | Gemelas | '
+          'Opciones por viaje | Consulta media | Cumple |', '| --- | --- | --- | --- | --- | --- | --- | --- |']
+    for n in nombres:
+        ve = veredicto(bateria, por_planificador[n])
+        total = max(1, len(por_planificador[n]))
+        media = sum(r['ms'] for r in por_planificador[n]) / total
+        opciones = sum(len(r['opciones']) for r in por_planificador[n]) / total
+        l.append(f"| {n} | {ve['dentro']} de {ve['principales']} | {ve['mas_de_10']} | {ve['rodeos']} "
+                 f"({ve['rodeos_sin_justificar']}) | {ve['gemelas']} | {opciones:.1f} | {media:.0f} ms | "
+                 f"{'sí' if ve['cumple'] else 'no'} |")
+    return '\n'.join(l)
+
+
+# ------------------------------------------------------------------------------------------ orden
+def cargar_raptor(ruta, nombre):
+    """Carga otro ``raptor.py`` (p. ej. el de una rama, sacado con ``git show``) como módulo del paquete, para
+    que sus imports relativos (``..red_multimodal``) resuelvan contra este árbol."""
+    nombre_modulo = f'plataforma.planificador._raptor_{nombre}'
+    spec = importlib.util.spec_from_file_location(nombre_modulo, ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[nombre_modulo] = modulo          # dataclasses lo busca ahí mientras se ejecuta
+    try:
+        spec.loader.exec_module(modulo)
+    except BaseException:
+        del sys.modules[nombre_modulo]
+        raise
+    return modulo
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--gtfs', type=Path, action='append',
+                    help='archivo de GTFS con la estructura de los recolectores (repetible; por defecto '
+                         'datos/operadores)')
+    ap.add_argument('--descargar', type=Path, metavar='CARPETA',
+                    help='baja los GTFS de Moveuskadi a CARPETA (fuera del repositorio) si casan con la huella')
+    ap.add_argument('--red', type=Path, help='red ya construida (red-AAAAMMDD.json.gz) del día de la batería')
+    ap.add_argument('--raptor', action='append', default=[], metavar='NOMBRE=RUTA',
+                    help='otro raptor.py a comparar con el actual (repetible)')
+    ap.add_argument('--json', type=Path, help='escribe aquí los resultados completos')
+    ap.add_argument('--bateria', type=Path, default=FICHERO)
+    args = ap.parse_args(argv)
+    bateria = cargar_bateria(args.bateria)
+    raices = list(args.gtfs or [])
+    if args.descargar:
+        distintos = descargar(bateria['gtfs'], args.descargar)
+        raices.append(args.descargar)
+        if distintos:
+            print(f"Moveuskadi ya publica otra versión de: {', '.join(distintos)}", file=sys.stderr)
+    if not raices:
+        raices = [DATOS / 'operadores']
+    if args.red:
+        red = red_mod.cargar(args.red)
+        if red.get('fecha') != bateria['fecha']:
+            ap.error(f"la red es del {red.get('fecha')} y la batería del {bateria['fecha']}")
+    else:
+        try:
+            red = construir_red(bateria, raices)
+        except RedNoDisponible as exc:
+            print(exc, file=sys.stderr)
+            return 2
+    from . import raptor
+    modulos = {'actual': raptor}
+    for texto in args.raptor:
+        nombre, _, ruta = texto.partition('=')
+        if not nombre or not ruta:
+            ap.error(f'--raptor espera NOMBRE=RUTA: {texto}')
+        modulos[nombre] = cargar_raptor(Path(ruta), nombre)
+    resultados = {}
+    for nombre, modulo in modulos.items():
+        plan = modulo.Planificador(red)
+        resultados[nombre] = [medir_viaje(red, plan, v) for v in bateria['viajes']]
+    print(informe(bateria, red, resultados))
+    if args.json:
+        args.json.write_text(json.dumps({'fecha': bateria['fecha'], 'resultados': resultados},
+                                        ensure_ascii=False, indent=1), encoding='utf-8')
+    return 0 if all(veredicto(bateria, r)['cumple'] for r in resultados.values()) else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
