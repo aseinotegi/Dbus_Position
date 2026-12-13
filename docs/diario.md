@@ -4,6 +4,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · sin versión · Plantilla del PR con firma y nota de relevo (#232)
+- **Qué**: operacion (PR #242). La plantilla del PR empieza con `Agente:` y `Tarea:` y termina con `## Nota de relevo`,
+  como piden las órdenes #221 y #229. Revisor APROBADO a la primera; sin probador (no se ve en la app).
+- **Cuaderno común**: tres errores de hoy que no repetimos (pgrep que se encuentra a sí mismo, «0 fallos» de un
+  humo propio en vez del de la CI, fichero de pruebas sin dueño).
+
 ## 13/12/2026 (domingo) · v0.77.5 · Rutas más sensatas (#216)
 - **Qué**: backend-planificador-1 (PR #224). Acceso a pie hasta 900 m en línea recta al destino, coste por andar más de
   400 m, una segunda búsqueda «andar poco», dominancia solo entre las opciones que se quedan y poda de rodeos y gemelas.
