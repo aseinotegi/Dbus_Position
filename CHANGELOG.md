@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.79.2] · 13/12/2026 · El buscador propone primero lo que tienes cerca
+- Al escribir un destino en «¿A dónde vas?», las sugerencias se ordenan por cercanía a tu ubicación o, si no la
+  compartes, al punto de salida que hayas elegido. Desde Gros, «Anoeta» propone primero el barrio, la parada y la
+  estación de Donostia. Tu ubicación solo se envía redondeada a unos 100 m y únicamente a nuestro servidor.
+
 ## [0.79.1] · 13/12/2026 · Fuera las opciones que son peores en todo
 - «¿A dónde vas?» ya no ofrece una opción que sale a la misma hora o antes, llega a la misma hora o después y tiene
   más transbordos que otra (de Egia a Lasarte salía «9 › 40 › T1» al lado del T1 directo, que llega igual). Su

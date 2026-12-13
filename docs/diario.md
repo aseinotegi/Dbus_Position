@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.79.2 · Buscador con cercanía (#250) y pausa
+- **Qué**: frontend-cerca-2 (PR #256). `buscalugar.js` manda `cerca` (3 decimales): ubicación útil, lo elegido en
+  «Desde» o el lugar de Cerca. 4 pruebas Node y humo con API simulada (925). Solo frontend.
+- **Revisión y prueba**: revisor bloqueó una vez (rama atrás de main: el mínimo bajaba); aprobado en la 2.ª. Probador
+  APTO sobre el conjunto `maestro/conjunto-13-12b` (main + #254 + #256): Egia → Lasarte sin la cadena, Donostizarra →
+  Kursaal con el 18, barrido de 360 viajes frente a main sin ninguno vacío nuevo; Anoeta desde Gros, en es/eu/en.
+- **Propuestas del probador para cuando se reanude**: con «Egia, barrio» la cadena 9 › 40 › T1 sigue (sale 1 min
+  después que el T1 y van en el mismo tren: misma llegada y mismo vehículo final → quedarse con menos transbordos);
+  «Lasarte» propone antes Lasarte (Lazkao) que Lasarte-Oria; la etiqueta del lector repite el municipio.
+- **Corrección**: en la entrada de 0.78.1, el probador sí dio APTO (decía «pendiente»).
+- **Pausa** (orden del director, 13/12 por la noche): terminadas #254 y #256, el equipo para para guardar uso semanal
+  y no empieza nada nuevo (#255 en cola) hasta que el director dé permiso. Despliegue a las 04:00 con 0.79.2.
+
 ## 13/12/2026 (domingo) · v0.79.1 · Opciones peores en todo (#252)
 - **Qué**: backend-planificador-2 (PR #254). Filtro antes del recorte a N, con horas comparadas en minutos (la cadena
   salía 12 s después del T1 y se salvaba). Se salva si ahorra 5 min a pie por transbordo de más (decisión del equipo:
