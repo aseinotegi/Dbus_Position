@@ -49,6 +49,7 @@ from urllib.request import Request, urlopen
 from ..comun.config import DATOS
 from ..red_multimodal import red as red_mod
 from ..red_multimodal.red import distancia_m
+from .raptor import RODEO_ANDA_MENOS_M, RODEO_COMPENSA_S
 
 FICHERO = Path(__file__).with_name('referencia_viajes.json')
 
@@ -57,9 +58,8 @@ FICHERO = Path(__file__).with_name('referencia_viajes.json')
 RODEO_ALEJA_M = 500
 RODEO_BORDO_FACTOR = 1.5
 RODEO_BORDO_MARGEN_S = 600
-# Excepciones que #224 permite (informativo: el objetivo de #227 es ningún rodeo)
-RODEO_COMPENSA_S = 600
-RODEO_ANDA_MENOS_M = 600
+# Las excepciones que #224 permite (RODEO_COMPENSA_S, RODEO_ANDA_MENOS_M; informativo: el objetivo de #227 es
+# ningún rodeo) se importan del planificador para que no se desincronicen (600 s aquí frente a 300 s allí).
 
 GEMELA_ANDA_MENOS_M = 400         # salir antes para llegar igual solo vale si se anda esto menos
 

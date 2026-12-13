@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.5 · Rutas más sensatas (#216)
+- **Qué**: backend-planificador-1 (PR #224). Acceso a pie hasta 900 m en línea recta al destino, coste por andar más de
+  400 m, una segunda búsqueda «andar poco», dominancia solo entre las opciones que se quedan y poda de rodeos y gemelas.
+  6 pruebas (835 en total). Afecta al servicio `planificador`.
+- **Revisión y prueba**: dos bloqueos del revisor (empates en la dominancia; conflicto y comentarios desfasados).
+  Probador APTO, a solas: Intxaurrondo → Boulevard da T1 hasta Kontxa-Zentroa + 580 m a pie (lunes 08:15) y ya no
+  da Altza + 13 (domingo 08:21). Los 14 viajes de referencia del director cumplen (batería #227).
+- **Abierto a partir de la prueba**: #234 (hora de salida, minutos a pie y etiqueta en cada fila; con 900 m de acceso
+  la hora del vehículo ya no basta) y #235 (buscador de lugares: Buen Pastor, Catedral, Anoeta).
+
 ## 13/12/2026 (domingo) · v0.77.4 · Los trenes, sobre su vía (#220)
 - **Qué**: backend-datos-1 (PR #222). Trazados de tren sin saltos atrás y capa de vías ampliada a Hendaia, Ermua y
   Traña. Estaciones a más de 150 m de su vía: de 31 a 4. 13 pruebas nuevas (829 en total). Afecta al servicio
