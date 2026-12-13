@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · sin versión · Pruebas del planificador a cualquier hora (#214)
+- **Qué**: backend-planificador-1 (PR #243). Las pruebas del planificador fijan el reloj con zona; la de madrugada
+  fallaba entre 22:00 y 00:00 UTC porque pedía el día de la máquina (UTC) y la API usa el de Madrid. Se repiten a las
+  23:37 UTC y en las vísperas de los cambios de hora de 2027. Solo pruebas: 11 nuevas (876).
+- **Revisión**: un bloqueo del revisor con pruebas de mutación: 30 de las 36 repeticiones no detectaban nada (instantes
+  que no cambian el día de Madrid). En la segunda vuelta cada repetición detecta al menos una de seis mutaciones.
+- **Pendiente**: un solo `hoy()` de Madrid en servicio y API (#171).
+
 ## 13/12/2026 (domingo) · v0.78.0 · Cada opción dice a qué hora salir y cuánto andas (#234)
 - **Qué**: frontend-cerca-1 (PR #239), con el plan del estratega. Fila de tres líneas (salida de casa – llegada y
   duración; placas, hora de subir y parada; etiqueta, minutos a pie y directo/horario), orden por llegada, fila «A
