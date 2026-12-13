@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.80.0] · 14/12/2026 · A pie, por la calle
+- «¿A dónde vas?» mide los tramos a pie por las calles de verdad (OpenStreetMap), no en línea recta. Se acaban los
+  paseos imposibles: de Pasai San Pedro a Pasai Donibane ya no dice «9 min a pie» cruzando la bahía (son 6 km), sino
+  que propone el OR01. Las paradas a las que no se llega andando dejan de ofrecerse, y un paseo de más de media hora
+  ya no sale primero si un autobús llega casi a la vez.
+- Los metros a pie que ves ahora son los de la calle, así que suben respecto a antes y cuadran con los minutos.
+- La primera vez tras actualizar, el mapa de calles tarda un par de minutos en prepararse; mientras, los paseos se
+  calculan como antes.
+
 ## [0.79.2] · 13/12/2026 · El buscador propone primero lo que tienes cerca
 - Al escribir un destino en «¿A dónde vas?», las sugerencias se ordenan por cercanía a tu ubicación o, si no la
   compartes, al punto de salida que hayas elegido. Desde Gros, «Anoeta» propone primero el barrio, la parada y la
