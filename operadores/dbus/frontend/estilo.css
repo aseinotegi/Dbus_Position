@@ -438,6 +438,14 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-llega > * { white-space: nowrap; }
 .adv-llega .etq { display: inline; }
 .adv-etiqueta { padding: 1px 8px; border-radius: 999px; background: #e7f0fb; color: #0b4a8b; font-size: .78rem; font-weight: 800; }
+/* #236: la hora de salir ya pasó. Nada cambia de alto: la hora de salir se tacha, la fila pasa a gris (contraste ≥ 4,5:1) y
+   «Hora de salir pasada» se superpone a la L3, que se oculta (visibility) y sigue dando el alto */
+.adv-pasada .adv-rango, .adv-pasada .adv-dura, .adv-pasada .adv-que { color: var(--suave); }
+.adv-pasada .adv-sal time { text-decoration: line-through; }
+.adv-pasada .adv-placas { filter: grayscale(1); }
+.adv-llega { position: relative; }
+.adv-pasada .adv-llega > :not(.adv-caducada) { visibility: hidden; }
+.adv-llega > .adv-caducada { position: absolute; left: 0; top: 0; font-weight: 800; color: #9a5800; white-space: nowrap; }
 .adv-fila .chev { grid-area: chev; width: 14px; color: var(--suave); font-size: 1.6rem; line-height: 1; text-align: center; transition: transform .15s; }
 .adv-fila[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .adv-dia { font-size: .72rem; font-weight: 700; color: #9a5800; white-space: nowrap; }
@@ -1297,3 +1305,20 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .idioma-fila { display: flex; gap: 6px; margin: 0 0 12px; }
 .idioma-fila button { flex: 1 1 0; min-width: 0; padding: 0 6px; text-align: center; border: 1px solid var(--linea-sep); background: #fff; font-size: .88rem; }
 .idioma-fila button[aria-current="true"] { background: var(--primario); border-color: var(--primario); color: #fff; }
+
+/* ↻ de «¿A dónde vas?» (#236): en la cabecera de la hoja, a la izquierda de «Ver mapa», 44×44 px (en px: no crece con la letra
+   y su hueco es fijo). El asa le reserva el sitio; al caducar solo cambia de color, así que el título se parte igual */
+.adv-recargar { position: absolute; z-index: 2; top: calc(var(--alto-asa, 64px) / 2 - 18px); right: calc(22px + var(--ancho-ver, 96px));
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1.5px solid var(--linea-sep); background: var(--papel);
+  color: var(--suave); font: 800 22px/1 system-ui, sans-serif; display: grid; place-items: center; cursor: pointer; }
+.adv-recargar[hidden] { display: none; }
+.adv-recargar.caducada { background: var(--primario); border-color: var(--primario); color: #fff; }
+.adv-recargar:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.adv-recargar[aria-busy="true"] span { animation: adv-girar .8s linear infinite; }
+@keyframes adv-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .adv-recargar[aria-busy="true"] span { animation: none; } }
+.hoja-buses:has(.adv-recargar:not([hidden])) .hoja-asa { padding-right: calc(34px + var(--ancho-ver, 96px) + 44px); }
+@media (min-width: 900px) {
+  .adv-recargar { right: 14px; top: calc(var(--alto-asa, 64px) / 2 - 22px); }
+  .hoja-buses:has(.adv-recargar:not([hidden])) .hoja-asa { padding-right: 70px; }
+}

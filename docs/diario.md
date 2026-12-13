@@ -4,6 +4,26 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.79.0 · Resultados que caducan (#247)
+- **Qué**: frontend-cerca-1 (PR #247). Hora de salir tachada y aviso en la fila cuando caduca; ↻ de 44×44 en la
+  cabecera de la hoja (decisión del director tras replantear el estratega: el botón flotante tapaba una fila). Solo
+  frontend. 3 pruebas (917).
+- **Revisión y prueba**: revisor, una vuelta bloqueada (medianoche, salto de 50 px). Probador: CAMBIOS en la 1.ª y la 2.ª
+  vuelta (el botón tapaba la opción buena; salto con letra grande). Se aplicó la regla de las dos vueltas: replanteó el
+  estratega, eligió el director y salió APTO en la 3.ª (ninguna fila se mueve al décimo de píxel, en es/eu/en, de 360 a
+  1280 px). Mismo agente de principio a fin.
+- **Pendiente** (propuestas del probador): dibujar el ↻ en SVG y subirlo a 48×48; la búsqueda se pide dos veces al
+  elegir «Salir a las…».
+
+## 13/12/2026 (domingo) · v0.78.5 · De noche, sin esperas de horas (#251)
+- **Qué**: backend-planificador-2 (PR #253). Fuera las esperas de transbordo de más de 60 min (con salto de búsqueda
+  para no quedarse sin opciones) y «solo a pie» siempre calculado hasta 90 min, ofrecido si dura ≤ 30 min o llega
+  antes. Batería: los 14 viajes con las mismas opciones que main. 8 pruebas (914). Afecta a `planificador`.
+- **Revisión y prueba**: revisor APROBADO a la primera (abre Q37: paseo en línea recta ×1,3, espera de 61–65 min sin
+  opción, salto de búsqueda, batería sin viaje de noche). Probador APTO, pero encontró paseos imposibles cruzando la
+  bahía de Pasaia (ya pasaba en main en paseos cortos): #255.
+- **Pendiente**: #255 (a pie por la calle); #252 (opciones peores en todo), en curso sobre esta rama.
+
 ## 13/12/2026 (domingo) · v0.78.4 · El buscador encuentra la catedral y los santuarios (#235)
 - **Qué**: backend-planificador-1 (PR #249). El callejero guarda templos (catedral, basílicas y santuarios por nombre,
   también dibujados como relación; iglesias corrientes con menos peso) y `/api/v1/lugares` acepta `cerca=lat,lon`

@@ -22,12 +22,12 @@ from tests.plataforma import test_reloj_fijo as reloj_fijo
 
 H = 3600
 A = '43.3000,-1.9800'          # junto a la parada A
-C = '43.3200,-1.9800'          # junto a la parada C (2,2 km: andando no compite con el bus)
+C = '43.3500,-1.9800'          # junto a la parada C (5,6 km: andando, más de 90 min, no se ofrece; #251)
 
 
 def red_dia(dia, patrones):
     paradas = {f'dbus:{x}': {'nombre': x, 'lat': lat, 'lon': -1.98, 'operador': 'dbus', 'modos': ['bus']}
-               for x, lat in (('A', 43.300), ('B', 43.310), ('C', 43.320))}
+               for x, lat in (('A', 43.300), ('B', 43.325), ('C', 43.350))}
     return {'fecha': dia.isoformat(), 'version': red_mod.VERSION, 'paradas': paradas,
             'transbordos': calcular_transbordos(paradas), 'patrones': patrones}
 
