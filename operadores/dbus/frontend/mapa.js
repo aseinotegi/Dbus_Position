@@ -18,14 +18,30 @@ export const ZOOM_MIN_VIAJE = 8;
 // pública: clearLayers (que, fuera del mapa, también la olvida) y addLayers. Solo pasa al abrir y cerrar un viaje largo.
 export function crearRejillas(L) {
   const grupos = new Set();
-  L.MarkerClusterGroup?.addInitHook(function () { grupos.add(this); });
+  L.MarkerClusterGroup?.addInitHook(function () {
+    grupos.add(this);
+    // `pendientes`: addLayers con mapa que siguen a medias (por trozos). Sacar el grupo del mapa antes de que acaben lanza un
+    // TypeError (getMinZoom de null) y pierde las marcas que faltaban. markercluster avisa del final con chunkProgress(n, n),
+    // pero justo antes de su último paso: quien quiera sacar el grupo al acabar, que lo haga después (setTimeout)
+    this.pendientes = 0;
+    const avisar = this.options.chunkProgress, meter = this.addLayers;
+    this.options.chunkProgress = (hechas, total, ms) => { if (hechas >= total) this.pendientes = Math.max(0, this.pendientes - 1); avisar?.(hechas, total, ms); };
+    this.addLayers = function (capas, ...resto) { if (this._map && L.Util.isArray(capas)) this.pendientes++; return meter.call(this, capas, ...resto); };
+  });
   return function rehacerRejillas() {
     for (const g of grupos) {
+      // Fuera del mapa rehacer cuesta milisegundos; dentro, segundos con el móvil cargado (y el encuadre de después lo sacaba
+      // igual). Con una carga a medias no se puede sacar: se rehace dentro y la carga sigue (sus marcas aún no están)
+      const mapa = g._map, fuera = mapa && !g.pendientes;
+      if (fuera) mapa.removeLayer(g);
       // De una vez (sin chunkedLoading): por trozos, el siguiente encuadre sacaba el grupo del mapa a mitad y las marcas que
       // faltaban se perdían hasta recargar
       const capas = g.getLayers(), troceado = g.options.chunkedLoading;
       g.options.chunkedLoading = false;
       try { g.clearLayers(); if (capas.length) g.addLayers(capas); } finally { g.options.chunkedLoading = troceado; }
+      // El dueño del grupo puede preferir devolverlo él (`volverSolo`), según el zoom que quede tras el encuadre
+      if (fuera && !g.options.volverSolo) g.addTo(mapa);
+      if (fuera) g.fire('rehecho');
     }
   };
 }

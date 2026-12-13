@@ -70,7 +70,7 @@ export const htmlIconoPila = (lista) => {
 };
 // `alCargar(hechas, total)`: markercluster mete las marcas por trozos (chunkedLoading) y avisa al acabar cada uno
 export const crearGrupoParadas = (L, paradaDe, alCargar = null) => L.markerClusterGroup({
-  chunkedLoading: true, chunkProgress: alCargar, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
+  chunkedLoading: true, chunkProgress: alCargar, volverSolo: true, showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
   maxClusterRadius: RADIO_PILA_PX, clusterPane: 'markerPane',   // como las paradas sueltas: por encima de las vías (tramos, 590); los buses (+5000) siguen encima
   iconCreateFunction: (c) => L.divIcon({ className: 'icono-parada pila', iconSize: [44, 44], iconAnchor: [22, 22],
     html: htmlIconoPila(ordenarPila(c.getAllChildMarkers().map(paradaDe).filter(Boolean))) }),
@@ -110,13 +110,12 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   const paradaDeMarca = new Map();                 // marca -> parada (lo que la pila necesita saber de cada una)
   const enGrupo = new Set();                       // marcas que están ahora en el grupo
   // Mientras el grupo mete marcas por trozos no se saca del mapa: markercluster seguiría con el trozo siguiente sin mapa, lanzaría
-  // un TypeError y las marcas que faltaban se perderían hasta recargar. Se saca (si sigue tocando) cuando acaba.
-  let cargando = false;
-  estado.grupoParadas = crearGrupoParadas(L, (m) => paradaDeMarca.get(m), (hechas, total) => {
-    const antes = cargando;
-    cargando = hechas < total;
-    if (antes && !cargando) actualizarParadasPorZoom();
-  });
+  // un TypeError y las marcas que faltaban se perderían hasta recargar. Se saca (si sigue tocando) cuando acaba, y después de
+  // su último paso: el aviso de chunkProgress llega antes, y sacarlo ahí rompía ese paso (crearRejillas, mapa.js)
+  const cargando = () => (estado.grupoParadas.pendientes ?? 0) > 0;
+  estado.grupoParadas = crearGrupoParadas(L, (m) => paradaDeMarca.get(m), (hechas, total) => { if (hechas >= total) setTimeout(actualizarParadasPorZoom); });
+  // Rehechas las rejillas fuera del mapa (cambio de zoom mínimo), vuelve si el zoom que quede tras el encuadre lo pide
+  estado.grupoParadas.on('rehecho', () => setTimeout(actualizarParadasPorZoom));
   estado.capasEstacion = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, L.layerGroup()]));
 
   // Qué se ve: el grupo (autobuses y, desde el zoom 15, estaciones) solo de cerca y sin línea elegida; las estaciones, de
@@ -124,10 +123,13 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   // oculto no cuenta en ninguna pila.
   function actualizarParadasPorZoom() {
     const z = mapa.getZoom(), foco = !!lineaFoco();             // con una línea elegida, sin paradas generales
-    const deCerca = z >= ZOOM_PARADAS_BUS, sube = [], baja = [];
+    const deCerca = z >= ZOOM_PARADAS_BUS, sube = [], baja = [], g = estado.grupoParadas;
+    // En el mapa, lo que el grupo tiene de verdad: a mitad de una carga, quitar una marca que aún no ha entrado no hacía nada (un tren a zoom 12, en el grupo y en su capa)
+    const esta = g._map ? (m) => m.__parent?._group === g : (m) => enGrupo.has(m);
     for (const { m, p } of marcas) {
       const quiere = verGrupo(p.grupo) && (p.tipo !== 'tren' || deCerca);
-      if (quiere !== enGrupo.has(m)) { (quiere ? sube : baja).push(m); (quiere ? enGrupo.add(m) : enGrupo.delete(m)); }
+      if (quiere !== esta(m)) (quiere ? sube : baja).push(m);
+      quiere ? enGrupo.add(m) : enGrupo.delete(m);
     }
     // Una marca nunca está a la vez en el grupo y en la capa de estaciones: se saca de donde estaba antes de meterla en la otra.
     // Si no, la que ya está en el mapa no se «añade» y la otra capa, al quitarla, la borra: la estación desaparecía al cambiar de zoom.
@@ -137,7 +139,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (sube.length) estado.grupoParadas.addLayers(sube);
     if (!deCerca) deEstacion((capa, m) => { if (!enGrupo.has(m)) capa.addLayer(m); });
     if (!foco && deCerca) estado.grupoParadas.addTo(mapa);
-    else if (!cargando) estado.grupoParadas.remove();
+    else if (!cargando()) estado.grupoParadas.remove();
     for (const g of Object.keys(GRUPOS)) (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
     const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
     $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');

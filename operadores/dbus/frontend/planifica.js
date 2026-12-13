@@ -335,6 +335,17 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (performance.now() > reencuadrarHasta || fotograma) return;
     fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); if (v.desplazar) aLaPrimera(); });
   }).observe($p('#hoja-buses'));
-  function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; }
+  // Y una vez más al terminar la transición de la hoja (con el móvil muy cargado puede acabar pasado el plazo), salvo que
+  // antes muevas el mapa o la hoja
+  let alAcabarHoja = 0;
+  $p('#hoja-buses').addEventListener('transitionend', (e) => {
+    if (e.target !== e.currentTarget || e.propertyName !== 'max-height' || performance.now() > alAcabarHoja) return;
+    alAcabarHoja = 0;
+    encuadrar(); if (v.desplazar) aLaPrimera();
+  });
+  const soltarHoja = () => { alAcabarHoja = 0; };
+  mapa.on('dragstart', soltarHoja);
+  $p('#hoja-buses').addEventListener('pointerdown', soltarHoja);
+  function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; alAcabarHoja = performance.now() + 10000; }
   window.vistaPlan = () => { if (v.limites && capaPlan.getLayers().length) { encuadrar(); return true; } return false; };
 })();

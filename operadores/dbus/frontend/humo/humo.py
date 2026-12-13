@@ -3155,6 +3155,68 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
     return fallos
 
 
+def comprobar_alejar_cargando(nav, base, cache, lengua):
+    """#203 (revisión de ae8c35b): acercar a 16 con las paradas sin cargar todavía en el mapa y alejar enseguida, con el reloj real y
+    la CPU 8 veces más lenta (markercluster mete las marcas por trozos). Sin excepción de la página (sacar el grupo en el aviso del
+    último trozo rompía su último paso: getMinZoom de null), al acabar el grupo queda fuera del mapa y no se pierde ninguna marca."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'alejar mientras cargan las paradas ({lengua}, 390×844, CPU lenta)'
+    ctx = nav.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale=lengua)
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+
+    def api(route):
+        cuerpo = SALIDAS.get(re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0])
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo) if cuerpo is not None else '{}')
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    ev = pag.evaluate
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_function("window.mapa && window.estado && estado.grupoParadas", timeout=10000)
+        ev("window.mapa.setView([43.3183, -1.9812], 12, { animate: false })")
+        pag.wait_for_timeout(500)
+        # Fuera del mapa, 6000 marcas más esperan a que el grupo entre (como las 2000 reales con un móvil corriente)
+        ev("""(() => { const ms = []; for (let i = 0; i < 6000; i++) ms.push(L.marker([43.20 + (i % 80) * 0.002, -2.10 + Math.floor(i / 80) * 0.002]));
+          estado.grupoParadas.addLayers(ms); })()""")
+        antes = ev("estado.grupoParadas.getLayers().length")
+        # Trozos pequeños (cada 200 marcas): la carga dura varios trozos aunque esta máquina sea rápida, y alejar cae a mitad
+        ev("estado.grupoParadas.options.chunkInterval = 1")
+        cdp = ctx.new_cdp_session(pag)
+        cdp.send('Emulation.setCPUThrottlingRate', {'rate': 8})
+        ev("window.mapa.setZoom(16, { animate: false })")       # entra el grupo y empieza a meter las marcas por trozos
+        pag.wait_for_timeout(40)
+        a_medias = ev("estado.grupoParadas.getLayers().length")   # con el grupo en el mapa, solo cuenta las ya metidas
+        ev("window.mapa.setZoom(12, { animate: false })")       # y se aleja enseguida, como al pellizcar
+        if a_medias >= antes:
+            fallos.append(f'{donde}: la prueba no ha alejado a mitad de la carga ({a_medias} de {antes} marcas ya metidas)')
+        pag.wait_for_function("!window.mapa.hasLayer(estado.grupoParadas)", timeout=60000)
+        pag.wait_for_timeout(1500)
+        cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
+        pag.wait_for_timeout(300)
+        if ev("window.mapa.hasLayer(estado.grupoParadas)"):
+            fallos.append(f'{donde}: a zoom 12 el grupo de paradas sigue en el mapa')
+        despues = ev("estado.grupoParadas.getLayers().length")
+        if despues != antes:
+            fallos.append(f'{donde}: el grupo de paradas ha perdido marcas ({antes} → {despues})')
+        # De vuelta a 16 están todas (más las estaciones de tren, que de cerca también entran en el grupo)
+        ev("window.mapa.setZoom(16, { animate: false })")
+        pag.wait_for_function(f"window.mapa.hasLayer(estado.grupoParadas) && estado.grupoParadas.getLayers().length >= {antes}", timeout=30000)
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
     ap = argparse.ArgumentParser()
@@ -3380,6 +3442,7 @@ def main(argv=None) -> int:
             if a.lengua == 'es':
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
+                fallos += comprobar_alejar_cargando(nav, base, cache, a.lengua)
                 for ancho, alto in ((390, 844), (412, 915), (375, 667)):      # móviles comunes: iPhone 14, Android grande, iPhone SE
                     fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, ancho, alto, False, (43.0330, -2.4110), 'Oñati')
             if a.con_ubicacion:
