@@ -15,6 +15,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
   `direccion` fuera de `/avanzar`, y cuando el director dijo «atiende a dirección» no lo entendió. Corregido: se
   pararon dos probadores y la regla queda en CLAUDE.md y en el cuaderno común.
 - **Se revisa el viernes 18/12**; resumen con cifras el jueves 17/12 por la noche.
+## 13/12/2026 (domingo) · v0.77.2 · Todas las paradas al volver al mapa (#215)
+- **Qué**: frontend-mapa-1 (PR #225). No era Cerca, era el salto de zoom sin animar a otra zona: markercluster 1.5.3
+  con la animación activa solo abría las pilas del zoom anterior y no metía las paradas sueltas de fuera del encuadre
+  de antes. Una línea: `animate: false` en el grupo de paradas. Humo `comprobar_paradas_tras_cerca` (9/16 → 16/16).
+- **Revisión y prueba**: revisor APROBADO a la primera (abre Q35: las burbujas de buses podrían tener el mismo riesgo,
+  menor); probador APTO con datos reales (producción 45/46 → rama 46/46; 168 pasos de zoom sin parpadeos).
+- **Pendiente** (al estratega): resaltar en el mapa la parada cuya hoja está abierta. El probador vio producción
+  rechazar conexiones unos instantes durante la prueba; lo mira operacion por la mañana.
 
 ## 13/12/2026 (domingo) · v0.77.1 · El viaje, solo en el mapa (#217)
 - **Qué**: el director vio, con la 0.77.0 recién desplegada, líneas roja y azul sobre el viaje. Frontend (PR #218):
