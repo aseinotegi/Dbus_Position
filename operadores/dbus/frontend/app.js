@@ -194,7 +194,7 @@ const { pedirUbicacion, marcarYo, cargarCercanas } = cerca;
 // Favoritas y Tus líneas (favoritas.js), la pestaña Líneas con su ficha (lineas.js) y los horarios (horarios.js)
 const horarios = crearHorarios({ vl });
 const favoritas = crearFavoritas({ estado, L, mapa, vl, lm, fuera: { pintar, pintarTrenes, abrirVista, abrirParadaDe,
-  abrirLinea: (o, l) => lineas.abrirLinea(o, l), repintarFavoritos: (o) => favoritos.pintar(o), hayParadas: () => tus.lista().length > 0 } });
+  abrirLinea: (o, l) => lineas.abrirLinea(o, l), repintarFavoritos: (o) => favoritos.pintar(o), hayParadas: () => tus.lista().length > 0, alCargar: () => lineas.refrescarCerca() } });
 const { cargarFavoritas, importarFavoritas } = favoritas;
 const favoritos = crearFavoritos({ vl, tus, favoritas, abrirVista });      // la pestaña Favoritos: paradas y líneas guardadas
 const lineas = crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, fuera: { abrirVista, abrirEstacionBici: bici.abrirEstacionBici,
@@ -226,7 +226,7 @@ mapa.on('resize', limitarAlFondo);
 mapa.on('click', () => cerrarMenuOperadores());
 const trazados = crearTrazados({ estado, L, mapa, params, visible, rutaVisible, avisoBreve, fuera: { pintarParadas, cargarTodasLasParadas } });
 const bienvenida = crearBienvenida({ estado, L, mapa, zona: GIPUZKOA, verGrupo, ajustarVista: trazados.ajustarVista, cambiarOperadores });
-const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, cargarLineas, alAbrirFavoritos: () => favoritos.alAbrir(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
+const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, cargarLineas, refrescarCerca: () => lineas.refrescarCerca(), alAbrirFavoritos: () => favoritos.alAbrir(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
 // «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
   alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),

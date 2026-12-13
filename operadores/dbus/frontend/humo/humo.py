@@ -2612,6 +2612,100 @@ def comprobar_cerca_largos(nav, base, cache, lengua, ancho=360, capturas=None, p
     return fallos
 
 
+# #208: «Cerca de ti» de la ficha de una línea sigue viva. Con la T1 en el mapa y su burbuja a la vista, la ficha abierta, el foco en la
+# estrella y «Todas las paradas» desplegado, el servidor pasa de «6 min · 13 min» a «2 min · 9 min»; tras el refresco de 30 s, la burbuja
+# y la lista dicen lo mismo, sin repintar la ficha entera (sin parpadeo, foco y desplegable en su sitio). Sin la línea en el mapa (sin
+# burbuja), la ficha se refresca sola igual. Antes, «Cerca de ti» se quedaba en lo que dio al abrirla
+def vivo_favoritas(m1, m2):
+    return [{**T1, 'sentidos': [{'destino': 'Hendaia', 'destinos': ['Hendaia'], 'parada': {'id': 'euskotren:LAS1', 'nombre': 'Lasarte-Oria', 'lat': LAS[0], 'lon': LAS[1], 'distancia_m': 130},
+                                 'proximas': [pas(m1, f'v{m1}', 'Hendaia'), pas(m2, f'v{m2}', 'Hendaia')]}]}]
+
+
+def comprobar_cerca_vivo(nav, base, cache, lengua, ancho=390, capturas=None, prefijo='frontend-208-vivo'):
+    """«Cerca de ti» en la ficha de una línea se refresca al ritmo de las burbujas del mapa y dice lo mismo que ellas."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    from zoneinfo import ZoneInfo
+    fallos = []
+    for en_mapa in (True, False):
+        donde = f'cerca de ti viva ({lengua}, {ancho} px, {"con la línea en el mapa" if en_mapa else "sin la línea en el mapa"})'
+        respuesta = {'favoritas': vivo_favoritas(6, 13)}
+        salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': LASARTE_PARADAS}, '/api/plan/vehiculos': {'vehiculos': []}}
+
+        def api(route, *_, respuesta=respuesta, salidas=salidas):
+            url = route.request.url
+            ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+            cuerpo = (respuesta if ruta == '/api/plan/favoritas' else LARGOS_FICHA if ruta == '/api/plan/linea'
+                      else {'lineas': LASARTE_LISTAS.get(q.get('grupo', [''])[0], [])} if ruta == '/api/plan/lineas' else salidas.get(ruta))
+            if cuerpo is None:
+                route.fulfill(status=404, content_type='application/json', body='{}')
+            else:
+                route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                              geolocation={'latitude': LAS[0] + 0.0008, 'longitude': LAS[1] - 0.001}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+        pag.clock.install(time=datetime(hoy.year, hoy.month, hoy.day, 10, 0, tzinfo=ZoneInfo('Europe/Madrid')))   # corre solo; fast_forward salta
+        pag.on('pageerror', lambda e, donde=donde: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"""if (!sessionStorage.getItem('humo.vivo')) {{ sessionStorage.setItem('humo.vivo', '1');
+          localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
+          if ({'true' if en_mapa else 'false'}) {{ localStorage.setItem('plataforma.favoritas', {json.dumps(json.dumps([LASARTE_LINEA]))});
+            localStorage.setItem('plataforma.enMapa', JSON.stringify({{ t: Date.now(), claves: ['euskotren|T1'] }})); }} }}""")
+        burbuja = lambda: pag.evaluate("document.querySelector('.pm-fila b')?.textContent || ''")
+        lista = lambda: pag.evaluate("[...document.querySelectorAll('.vl-cerca .vl-proximas > span')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' ')")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        try:
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            if en_mapa:
+                pag.wait_for_selector('.pm-fila', state='attached', timeout=8000)
+            tocar(pag, '.pestana-app[data-vista="lineas"]') if movil else pag.click('.pestana-app[data-vista="lineas"]')
+            if en_mapa:          # la T1 ya es favorita: se busca para abrir su ficha
+                pag.fill('#vl-buscador', 'T1')
+            pag.wait_for_selector('.vl-linea[data-linea="T1"]', timeout=5000)
+            pag.click('.vl-linea[data-linea="T1"] >> nth=0')
+            pag.wait_for_selector('.vl-cerca li', timeout=5000)
+            if not re.search(r'(^|\D)6 min', lista()):
+                fallos.append(f'{donde}: al abrir la ficha, «Cerca de ti» debe dar 6 min ({lista()})')
+            pag.click('#vl-paradas summary')
+            pag.evaluate("document.querySelector('.vl-ficha').dataset.humo = 'misma'")
+            pag.focus('#vl-fav')
+            respuesta['favoritas'] = vivo_favoritas(2, 9)
+            pag.clock.fast_forward(31_000)          # más que el refresco de las burbujas (30 s)
+            try:
+                pag.wait_for_function("/(^|\\D)2 min/.test(document.querySelector('.vl-cerca .vl-proximas')?.textContent || '')", timeout=4000)
+            except PlaywrightTimeout:
+                fallos.append(f'{donde}: tras el refresco, «Cerca de ti» sigue en «{lista()}» (el servidor ya da 2 min · 9 min)')
+            pag.wait_for_timeout(300)
+            b, li = burbuja(), lista()
+            if en_mapa and (not re.search(r'(^|\D)2 min', b) or not li.startswith(b)):
+                fallos.append(f'{donde}: la burbuja dice «{b}» y «Cerca de ti» «{li}»: deben decir lo mismo')
+            if not re.search(r'(^|\D)9 min', li):
+                fallos.append(f'{donde}: la segunda salida no se actualiza ({li})')
+            if pag.evaluate("document.querySelector('.vl-ficha')?.dataset.humo") != 'misma':
+                fallos.append(f'{donde}: el refresco repinta la ficha entera (parpadea y pierde el sitio)')
+            if pag.evaluate("document.activeElement?.id") != 'vl-fav':
+                fallos.append(f'{donde}: el refresco quita el foco de la estrella ({pag.evaluate("document.activeElement?.id || document.activeElement?.tagName")})')
+            if not pag.evaluate("document.querySelector('#vl-paradas')?.open"):
+                fallos.append(f'{donde}: el refresco pliega «Todas las paradas»')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/{prefijo}-{"mapa" if en_mapa else "sola"}-{lengua}-{ancho}.png')
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: la ficha de la T1 no abre su «Cerca de ti»')
+        ctx.close()
+    print(f'cerca de ti viva ({lengua}, {ancho} px): {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 # «¿A dónde vas?» (#203): lugares y viajes con nombres largos reales. El reloj de la página se fija a las 18:00 de hoy en Gipuzkoa
 ADV_DESTINOS = [{'valor': 'L1', 'id': 'L1', 'nombre': 'Donostia-San Sebastián Amara Geltokia / Estación de Amara', 'municipio': 'Donostia',
                  'tipo': 'estación', 'lat': ORIGEN[0] - 0.006, 'lon': ORIGEN[1] - 0.004, 'operadores': ['Euskotren']},
@@ -3465,6 +3559,8 @@ def main(argv=None) -> int:
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
+            fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
+            fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             if a.lengua == 'es':

@@ -147,14 +147,33 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     } catch { $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('No se pudo cargar la línea.')}</p>`; return; }
     pintarDetalle();
     // Lo primero de la ficha: tu parada más cercana de esta línea y lo que falta
-    const d = vl.detalle;
-    const q = new URLSearchParams([['l', `${operador}:${linea}`]]);
-    if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(4)); q.set('lon', estado.yo.lon.toFixed(4)); }
-    try {
-      const r = await fetch(`/api/plan/favoritas?${q}`);
-      if (r.ok && vl.detalle === d) { vl.cerca = (await r.json()).favoritas[0]; pintarDetalle(); }
-    } catch { /* la ficha sigue sin el bloque */ }
+    await refrescarCerca(true);
     $('#vl-cuerpo').scrollTop = 0;
+  }
+
+  // #208: «Cerca de ti» sigue viva. Se llama al abrir la ficha y tras cada vuelta de las favoritas (30 s, las burbujas del mapa).
+  // Si la línea está entre ellas, se usa esa misma respuesta: la ficha y la burbuja dicen lo mismo; si no, se pide la suya.
+  // Solo se cambia el bloque y solo si cambia: el resto de la ficha (foco, desplegables, scroll) no se toca. Con la pestaña en otra
+  // vista no se pide nada (al volver a Líneas se refresca en el acto)
+  async function refrescarCerca(alAbrir = false) {
+    const d = vl.detalle;
+    if (!d || (!alAbrir && (document.hidden || document.body.dataset.vista !== 'lineas'))) return;
+    let f = (estado.fav || []).find((x) => claveFav(x) === claveFav(d));
+    if (!f) {
+      const q = new URLSearchParams([['l', `${d.operador}:${d.linea}`]]);
+      if (estado.yo) { q.set('lat', estado.yo.lat.toFixed(4)); q.set('lon', estado.yo.lon.toFixed(4)); }
+      try {
+        const r = await fetch(`/api/plan/favoritas?${q}`);
+        if (!r.ok) return;                       // se queda lo último que llegó
+        f = (await r.json()).favoritas[0];
+      } catch { return; }
+    }
+    if (vl.detalle !== d || !f) return;
+    const antes = htmlCercaDeTi(d);
+    vl.cerca = f;
+    if (alAbrir) { pintarDetalle(); return; }           // la primera vez, la ficha entera (como siempre)
+    const bloque = $('#vl-cuerpo .vl-cerca'), nuevo = htmlCercaDeTi(d);
+    if (bloque && nuevo !== antes) bloque.outerHTML = nuevo;
   }
 
   function htmlCercaDeTi(d) {
@@ -230,5 +249,5 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     activarHorario();
   }
 
-  return { cargarLineas, abrirLinea, pintarListaLineas, cargarAvisos };
+  return { cargarLineas, abrirLinea, pintarListaLineas, cargarAvisos, refrescarCerca };
 }

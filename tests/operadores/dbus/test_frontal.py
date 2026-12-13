@@ -5012,3 +5012,110 @@ class TestHumoEstable193(unittest.TestCase):
             self.assertNotIn(paso, cuerpo, f'«{paso}» en un paso aparte: si Cerca repinta en medio, el nodo ya no está en el documento')
         self.assertRegex(cuerpo, r'pag\.locator\(selector\)\.first\.tap\(timeout=\d+\)',
                          'un solo toque del localizador: vuelve a buscar el nodo y espera a que esté quieto y sin nada encima')
+
+
+# #208: «Cerca de ti» de la ficha de una línea se refresca. Con la línea entre las favoritas que pintan las burbujas, usa esa misma
+# respuesta (la ficha y la burbuja dicen lo mismo); si no, pide la suya. Cambia solo su bloque y solo si cambia (sin parpadeo ni
+# pérdida de foco), y con la pestaña Líneas en otra vista no pide nada
+HARNES_208 = r"""
+const fs = await import('fs'), vm = await import('vm');
+const raiz = process.argv[2];
+const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? 'es' : null) }, navigator: { languages: ['es'] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+globalThis.t = (k, p) => ctx.t(k, p);
+globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+// #vl-cuerpo cuenta sus repintados enteros; el bloque de «Cerca de ti» guarda cada cambio suyo
+const cuerpo = { _h: '', enteros: 0, scrollTop: 0, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = v; this.enteros += 1; } };
+const bloque = { cambios: [], set outerHTML(v) { this.cambios.push(v); } };
+const nodos = { '#vl-cuerpo': cuerpo, '#vl-cuerpo .vl-cerca': bloque };
+globalThis.document = { hidden: false, body: { classList: { toggle() {} }, dataset: { vista: 'lineas' } },
+  querySelector: (q) => (nodos[q] ||= { innerHTML: '', onclick: null, addEventListener() {} }), querySelectorAll: () => [] };
+const li = await import(raiz + '/lineas.js');
+const T1 = { operador: 'euskotren', grupo: 'euskotren', linea: 'T1', nombre: 'Lasarte/Oria-Hendaia', color: '#bfcf3a', modo: 'tren' };
+const fav = (m1, m2) => ({ ...T1, sentidos: [{ destino: 'Hendaia', parada: { id: 'euskotren:LAS1', nombre: 'Lasarte-Oria', lat: 43.2685, lon: -2.019, distancia_m: 130 },
+  proximas: [{ minutos: m1, tiempo_real: true, viaje: 'a', destino: 'Hendaia' }, { minutos: m2, tiempo_real: false, viaje: 'b', destino: 'Hendaia' }] }] });
+const ficha = { ...T1, sentidos: [{ destino: 'Hendaia', paradas: [{ nombre: 'Lasarte-Oria', proximas: [] }, { nombre: 'Hendaia', proximas: [] }] }] };
+let servidor = fav(6, 13), pedidas = 0;
+globalThis.fetch = async (u) => {
+  if (String(u).includes('/api/plan/favoritas')) pedidas += 1;
+  return { ok: true, status: 200, json: async () => (String(u).includes('/api/plan/linea') ? ficha : { favoritas: [servidor] }) };
+};
+const estado = { avisos: [], yo: { lat: 43.269, lon: -2.02 }, fav: [] };
+const vl = { listas: {}, favoritas: [], filtro: '' };
+const lin = li.crearLineas({ estado, L: {}, vl, lm: { esFavorita: () => false, verLineaEnMapa() {} }, favoritas: { alternarFavoritaLinea() {}, pintarViendo() {} },
+  horarios: { htmlHorario: () => '', pintarHorario() {}, activarHorario() {} }, verGrupo: () => true, fuera: { htmlEstacionesBici: () => '', hayEstacionesBici: () => false } });
+const llano = (h) => (h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const ultimo = () => llano(bloque.cambios.at(-1));
+const s = {};
+await lin.abrirLinea('euskotren', 'T1');
+s.alAbrir = llano(cuerpo.innerHTML.match(/<div class="vl-cerca">[\s\S]*?<\/ul><\/div>/)?.[0]);
+const enteros = cuerpo.enteros;
+// 1) La línea está en las burbujas: su misma respuesta, sin pedir otra (el servidor ya diría otra cosa)
+estado.fav = [fav(2, 9)]; servidor = fav(4, 11); pedidas = 0;
+await lin.refrescarCerca();
+s.burbujas = { texto: ultimo(), pedidas };
+// 2) No está: pide la suya
+estado.fav = []; servidor = fav(3, 10); pedidas = 0;
+await lin.refrescarCerca();
+s.propia = { texto: ultimo(), pedidas };
+// 3) Nada cambia: no se toca el bloque
+const cambios = bloque.cambios.length;
+await lin.refrescarCerca();
+s.igual = bloque.cambios.length - cambios;
+s.enteros = cuerpo.enteros - enteros;
+// 4) Con la pestaña en el mapa o la app en segundo plano, nada
+document.body.dataset.vista = 'mapa'; pedidas = 0;
+await lin.refrescarCerca();
+document.body.dataset.vista = 'lineas'; document.hidden = true;
+await lin.refrescarCerca();
+s.fuera = pedidas;
+// 5) Un fallo del servidor deja lo último que llegó
+document.hidden = false; const antes = bloque.cambios.length;
+globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
+await lin.refrescarCerca();
+s.fallo = bloque.cambios.length - antes;
+console.log(JSON.stringify(s));
+"""
+
+
+class TestCercaDeTiViva208(unittest.TestCase):
+    """#208: con la ficha de una línea abierta, «Cerca de ti» se refresca al ritmo de las burbujas y dice lo mismo que ellas."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCercaDeTiViva208._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h208.mjs'
+                guion.write_text(HARNES_208, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCercaDeTiViva208._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCercaDeTiViva208._salida
+
+    def test_con_la_linea_en_las_burbujas_dice_lo_mismo_que_ellas(self):
+        self.assertIn('6 min', self.s['alAbrir'])
+        b = self.s['burbujas']
+        self.assertIn('→ Hendaia', b['texto'])
+        self.assertIn('2 min', b['texto'], 'los minutos de la burbuja, no los de una petición aparte')
+        self.assertIn('9 min', b['texto'])
+        self.assertEqual(b['pedidas'], 0, 'con la respuesta de las burbujas no hace falta pedir otra')
+
+    def test_sin_la_linea_en_las_burbujas_pide_la_suya(self):
+        p = self.s['propia']
+        self.assertEqual(p['pedidas'], 1)
+        self.assertIn('3 min', p['texto'])
+        self.assertIn('10 min', p['texto'])
+
+    def test_solo_cambia_su_bloque_y_solo_si_cambia(self):
+        self.assertEqual(self.s['enteros'], 0, 'el refresco no repinta la ficha entera (perdería el foco y parpadearía)')
+        self.assertEqual(self.s['igual'], 0, 'con los mismos datos no se toca el bloque')
+
+    def test_fuera_de_lineas_o_en_segundo_plano_no_pide_nada_y_un_fallo_no_borra(self):
+        self.assertEqual(self.s['fuera'], 0)
+        self.assertEqual(self.s['fallo'], 0, 'un 503 deja lo último que llegó')
