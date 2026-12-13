@@ -2,7 +2,7 @@
    estación. Las vías (vias.js) son funciones puras; aquí se dibuja. Recibe del resto de la app lo que toca. */
 import { esc, rumboTren } from './util.js';
 import { IMG_VEHICULO, imgVehiculo } from './buses.js';
-import { redDeVias, grafoVias, caminoPorVia, fundirVias } from './vias.js';
+import { redDeVias, grafoVias, fundirVias, trenEnVia } from './vias.js';
 
 export const GRUPOS_TREN = ['euskotren', 'renfe'];
 export const REFRESCO_TRENES_MS = 30000;
@@ -75,14 +75,7 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
     }
     estado.viasCargando = false;
     pintarTrenes();
-  }
-  // El tramo de un tren hasta su próxima estación, por la vía real. Si no se encuentra camino, no se dibuja: los
-  // trazados de Renfe son tan toscos que pintarlos daba rectas por el campo
-  function tramoPorVia(g, tramo) {
-    const grafo = estado.grafosVias?.[g];
-    if (!grafo) return null;
-    const c = caminoPorVia(grafo, tramo[0], tramo[tramo.length - 1]);
-    return c && c.length > 1 ? c : null;
+    alCargar();                       // lo que se dibuja alrededor de un tren (seguimiento) pasa también a la vía
   }
 
   function pintarLineasTren() {
@@ -115,21 +108,20 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
     capaSiguiente.clearLayers();
     pintarLineasTren();
     const siguientes = {};
+    estado.trenesEnVia = trenesEnVia(estado);
     for (const t of estado.trenes || []) {
       if (!verGrupo(t.grupo) || !vehiculoEnMapa(t.grupo, t.linea, t.viaje)) continue;
-      if (estado.grafosVias && t.hacia_siguiente?.length > 1) {          // por la vía real (si no hay camino, nada)
-        const c = tramoPorVia(t.grupo, t.hacia_siguiente);
-        if (c) (siguientes[t.grupo] ||= []).push(c);
-      } else if (!estado.vias && t.hacia_siguiente?.length > 2) (siguientes[t.grupo] ||= []).push(t.hacia_siguiente);   // 2 puntos = recta: no
-      const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;
+      const { punto, tramo } = estado.trenesEnVia.get(t.viaje) || enVia(estado, t);
+      if (tramo) (siguientes[t.grupo] ||= []).push(tramo);
+      const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(tramo ? { hacia_siguiente: tramo } : t) : null;
       const icono = rumbo == null
         ? L.divIcon({ className: `tren-mapa g-${t.grupo}`, iconSize: [44, 24], iconAnchor: [22, 12],
           html: `<span>${esc(t.linea || 'Tren')}</span>` })
         : L.divIcon({ className: `tren-mapa con-imagen g-${t.grupo}`, iconSize: [60, 60], iconAnchor: [30, 30],
           html: `<div class="cuerpo" style="transform:rotate(${rumbo.toFixed(1)}deg)">${imgVehiculo(t.grupo)}</div><span>${esc(t.linea || 'Tren')}</span>` });
-      L.marker([t.lat, t.lon], { icon: icono, zIndexOffset: 5000, keyboard: false,
+      L.marker(punto, { icon: icono, zIndexOffset: 5000, keyboard: false,
         title: `${t.linea || 'Tren'} → ${t.destino || ''}` })
-        .on('click', () => abrirTarjeta(L.latLng(t.lat, t.lon), async () => htmlTren(t)))
+        .on('click', () => abrirTarjeta(L.latLng(punto[0], punto[1]), async () => htmlTren(t)))
         .addTo(clusterTrenes(t.grupo));
     }
     // Varios trenes por la misma vía (en sentidos contrarios, con trazados a pocos metros) daban líneas paralelas:
@@ -140,6 +132,22 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
     }
   }
   return { cargarTrenes, pintarTrenes, pintarLineasTren };
+}
+
+// El tren y su tramo hasta la próxima estación, sobre la vía que se ve (#219). Si no se encuentra camino, no hay
+// tramo: los trazados de Renfe son tan toscos que pintarlos daba rectas por el campo
+export function enVia(estado, t) {
+  const grafo = estado.grafosVias?.[t.grupo];
+  if (grafo) return trenEnVia(grafo, t);
+  const sinCapa = !estado.vias && t.hacia_siguiente?.length > 2;       // sin capa de vías, el trazado (2 puntos = recta: no)
+  return { punto: [t.lat, t.lon], tramo: sinCapa ? t.hacia_siguiente : null };
+}
+// Dónde se dibuja cada tren, por viaje: el icono y todo lo que va alrededor (halo, destino, recorrido seguido) salen de
+// aquí, no de la posición de los datos
+export function trenesEnVia(estado) {
+  const m = new Map();
+  for (const t of estado.trenes || []) if (t.viaje != null) m.set(t.viaje, enVia(estado, t));
+  return m;
 }
 
 export function htmlTren(t) {

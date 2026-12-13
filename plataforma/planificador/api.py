@@ -34,6 +34,7 @@ from ..tiempo_real.previsto import LOCAL
 from . import bici as bici_mod
 from . import horarios as horarios_mod
 from . import lineas as lineas_mod
+from . import osm as osm_mod
 from . import vias as vias_mod
 from .raptor import etiquetas
 from .servicio import FichaEnPreparacion, RedEnPreparacion, Servicio
@@ -167,10 +168,10 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
 def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
     servicio = servicio or Servicio(tiempo_real=os.environ.get('PLANIFICADOR_TIEMPO_REAL', '1') != '0')
     estaciones_bici = estaciones_bici or bici_mod.Estaciones()
-    bidegorris = bidegorris or bici_mod.Bidegorris(DATOS / 'bici' / 'bidegorris.geojson')
-    vias = vias or bici_mod.CapaOSM(DATOS / 'vias' / vias_mod.ARCHIVO, consulta=vias_mod.CONSULTA,
-                                    convertir=vias_mod.geojson_vias, min_rasgos=vias_mod.MIN_VIAS,
-                                    anterior=DATOS / 'vias' / vias_mod.ANTERIOR)
+    extracto = osm_mod.Extracto(DATOS / 'osm')      # uno para las dos capas: una descarga por semana
+    bidegorris = bidegorris or bici_mod.Bidegorris(DATOS / 'bici' / 'bidegorris.geojson', extracto)
+    vias = vias or bici_mod.CapaOSM(DATOS / 'vias' / vias_mod.ARCHIVO, extracto, extraer=vias_mod.vias_de_pbf,
+                                    min_rasgos=vias_mod.MIN_VIAS, anterior=DATOS / 'vias' / vias_mod.ANTERIOR)
 
     @asynccontextmanager
     async def lifespan(app):

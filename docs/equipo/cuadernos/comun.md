@@ -17,6 +17,9 @@ Lista corta y vigente (máximo 80 líneas). Lo de una zona va en el cuaderno de 
 - Medir todas las opciones de una respuesta, no solo la primera: las «gemelas» de #224 solo salían así.
 - Varias tandas de navegador a la vez en la Raspberry dan fallos falsos por carga y frenan producción: de una en una.
 - Pruebas de humo que dependen de la hora (madrugada, medianoche UTC) fallan de vez en cuando (#214): fijar la hora.
+- Para saber si hay otro navegador: `pgrep -f "[c]hrome-headless"`; sin corchetes pgrep se encuentra a sí mismo (#239).
+- «0 fallos» vale si sale de `humo.py` (la CI), no de un guion propio del scratchpad: #239 llegó con la CI en rojo.
+- Ficheros de prueba nuevos: comprobar el dueño antes (`zonas.py dueno`); `tests/operadores/**` es de otra zona.
 
 ## Despliegue
 - El guion nocturno despliega una vez al día: si el director quiere algo antes, comandos manuales con etiqueta de
