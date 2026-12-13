@@ -17,9 +17,11 @@ se sacan en local, con pyosmium (ya lo usa el callejero), las mismas etiquetas q
   la vez (``UNA_A_LA_VEZ``).
 
 **Operación.** El extracto vive en ``datos/osm/`` del planificador (``pais-vasco.osm.pbf``, ~70 MB, y su ``.md5``) y
-se guarda entre semanas para no volver a bajarlo. Lo pide la primera capa que tenga más de ``DIAS`` días al servir
-una petición (en segundo plano: mientras, se sirve la capa que haya). Cada capa lleva ``generado_utc`` y
-``datos_osm_utc`` (fecha de los datos del extracto): si alguna pasa de 9 días, no se está renovando.
+se guarda entre semanas para no volver a bajarlo. Lo comparten las capas y el callejero (``Servicio.extracto``, #241).
+Lo pide la primera capa que tenga más de ``DIAS`` días al servir una petición (en segundo plano: mientras, se sirve
+la capa que haya) o el callejero en su revisión de cada 6 h. Cada capa lleva ``generado_utc`` y
+``datos_osm_utc`` (fecha de los datos del extracto), y ``/api/v1/estado`` las da en ``osm`` con su ``ultimo_error``
+(vías, bidegorris y callejero): si alguna pasa de 9 días, no se está renovando.
 """
 
 from __future__ import annotations
@@ -153,12 +155,18 @@ def fecha_datos(ruta_pbf):
     """Instante de los datos de OSM del extracto (cabecera del PBF), o None si no lo trae (no impide la capa)."""
     import osmium
     try:
-        return osmium.io.Reader(str(ruta_pbf), osmium.osm.NOTHING).header().get('osmosis_replication_timestamp') or None
+        lector = osmium.io.Reader(str(ruta_pbf), osmium.osm.NOTHING)
     except Exception:                       # noqa: BLE001 - sin fecha la capa sigue valiendo
         return None
+    try:
+        return lector.header().get('osmosis_replication_timestamp') or None
+    except Exception:                       # noqa: BLE001
+        return None
+    finally:
+        lector.close()
 
 
-def _ubicaciones(ruta_pbf, ids):
+def ubicaciones(ruta_pbf, ids):
     """{id de nodo: (lat, lon)} solo de los nodos pedidos.
 
     Memoria: solo esos nodos. Ni la caché de ubicaciones de pyosmium (+150 MB de índice y ~120 MB de lectura para los
@@ -177,26 +185,37 @@ def _ubicaciones(ruta_pbf, ids):
     return sitio
 
 
+def relaciones(ruta_pbf, quiere, papeles=('outer', 'inner', '')):
+    """[(etiquetas, [ids de vía])] de las relaciones con ``admin_level`` cuyas etiquetas acepta ``quiere``; solo las
+    vías miembro con uno de esos ``papeles``."""
+    import osmium
+    return [(tags, [m.ref for m in r.members if m.type == 'w' and m.role in papeles])
+            for r in (osmium.FileProcessor(str(ruta_pbf), osmium.osm.RELATION)
+                      .with_filter(osmium.filter.KeyFilter('admin_level')))
+            if quiere(tags := dict(r.tags))]
+
+
+def nodos_de_vias(ruta_pbf, ids):
+    """{id de vía: [ids de nodo]} de las vías pedidas."""
+    import osmium
+    if not ids:
+        return {}
+    # Sin IdFilter: con los 1.828 tramos de los límites municipales su conjunto denso subía el pico a 411 MB (#241).
+    # Recorrer el millón de vías en Python mirando solo el id: ~3 s.
+    ids = set(ids)
+    return {w.id: [n.ref for n in w.nodes] for w in osmium.FileProcessor(str(ruta_pbf), osmium.osm.WAY) if w.id in ids}
+
+
 def _limite(ruta_pbf, quiere):
     """{id de vía: [ids de nodo]} de las vías de las relaciones (límites) cuyas etiquetas acepta ``quiere``."""
-    import osmium
-    miembros = set()
-    for r in (osmium.FileProcessor(str(ruta_pbf), osmium.osm.RELATION)
-              .with_filter(osmium.filter.KeyFilter('admin_level'))):
-        if quiere(dict(r.tags)):
-            miembros |= {m.ref for m in r.members if m.type == 'w' and m.role in ('outer', 'inner', '')}
-    if not miembros:
-        return {}
-    # IdFilter sí vale aquí: unos cientos de vías con ids de hasta ~1.600 millones (medido: sin pico de memoria)
-    return {w.id: [n.ref for n in w.nodes] for w in
-            osmium.FileProcessor(str(ruta_pbf), osmium.osm.WAY).with_filter(osmium.filter.IdFilter(miembros))}
+    return nodos_de_vias(ruta_pbf, {w for _tags, vias in relaciones(ruta_pbf, quiere) for w in vias})
 
 
 def vias_osm(ruta_pbf, etiquetas, quiere, limite=None):
     """{'elements': [...]} con las vías cuyas etiquetas acepta ``quiere(tags)``, como ``out tags geom`` de Overpass.
 
     ``etiquetas``: pares (clave, valor) de los que la vía debe tener alguno; es un filtro previo en C++ para no pasar
-    a Python el millón de vías del extracto. Se leen las vías y luego solo sus nodos (``_ubicaciones``); los que
+    a Python el millón de vías del extracto. Se leen las vías y luego solo sus nodos (``ubicaciones``); los que
     faltan en el extracto (vías que cruzan su borde) se saltan. Con ``limite`` (etiquetas de una relación, p. ej. el
     límite de Gipuzkoa) se añade ``'limite'``: sus anillos [(lat, lon), …], exteriores e interiores, con los nodos
     leídos en la misma pasada (sin el ensamblado de áreas de pyosmium, que guarda la ubicación de todos los nodos)."""
@@ -210,7 +229,7 @@ def vias_osm(ruta_pbf, etiquetas, quiere, limite=None):
             vias.append((w.id, tags, [n.ref for n in w.nodes]))
     bordes = _limite(ruta_pbf, limite) if limite else {}
     ids = {r for _i, _t, refs in vias for r in refs} | {n for refs in bordes.values() for n in refs}
-    sitio = _ubicaciones(ruta_pbf, ids)
+    sitio = ubicaciones(ruta_pbf, ids)
     salida = {'elements': [{'type': 'way', 'id': i, 'tags': tags,
                             'geometry': [{'lat': sitio[r][0], 'lon': sitio[r][1]} for r in refs if r in sitio]}
                            for i, tags, refs in vias]}
@@ -220,23 +239,23 @@ def vias_osm(ruta_pbf, etiquetas, quiere, limite=None):
 
 
 def anillos(tramos):
-    """Une tramos [(lat, lon), …] que comparten extremos en anillos cerrados; descarta lo que no cierra."""
+    """Une tramos [(lat, lon), …] que comparten extremos en anillos cerrados; descarta lo que no cierra.
+
+    Los tramos van en el orden de los miembros de la relación, que en OSM suele ser el del contorno: se sigue con el
+    primero que encaja, pero antes con uno que cierre el anillo. Así dos términos que se tocan en un punto (Ataun y
+    Zaldibia, donde se juntan cuatro tramos) no se mezclan en un anillo que se cruza (#241)."""
     pendientes = [list(t) for t in tramos if len(t) >= 2]
     salida = []
     while pendientes:
-        anillo = pendientes.pop()
+        anillo = pendientes.pop(0)
         while anillo[0] != anillo[-1]:
-            for k, t in enumerate(pendientes):
-                if t[0] == anillo[-1]:
-                    anillo += t[1:]
-                elif t[-1] == anillo[-1]:
-                    anillo += t[-2::-1]
-                else:
-                    continue
-                del pendientes[k]
-                break
-            else:
+            fin, ini = anillo[-1], anillo[0]
+            unen = [(k, t) for k, t in enumerate(pendientes) if fin in (t[0], t[-1])]
+            if not unen:
                 break                         # no cierra: límite recortado por el extracto
+            k, t = next(((k, t) for k, t in unen if ini in (t[0], t[-1])), unen[0])
+            anillo += t[1:] if t[0] == fin else t[-2::-1]
+            del pendientes[k]
         if anillo[0] == anillo[-1] and len(anillo) >= 4:
             salida.append(anillo)
     return salida

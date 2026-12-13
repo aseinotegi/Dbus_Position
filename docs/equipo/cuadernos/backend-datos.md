@@ -6,8 +6,10 @@ o issue.
 ## Qué cambió y por qué
 - **Capas de OSM sin Overpass (#226)**: vías (`/api/v1/vias`) y bidegorris (`/api/v1/bidegorris`) salen del extracto
   semanal del País Vasco de Geofabrik (`planificador/osm.py`), no de Overpass (nos vetó la IP; decisión del director
-  del 13/12/2026). Un solo `osm.Extracto(DATOS / 'osm')` para las dos capas: una descarga por semana. Contrato igual;
-  se añade `datos_osm_utc` (fecha de los datos del extracto) junto a `generado_utc` y `fuente`.
+  del 13/12/2026). Contrato igual; se añade `datos_osm_utc` (fecha de los datos del extracto) junto a `generado_utc`.
+- **Un solo extracto para capas y callejero (#241)**: `Servicio.extracto` (`datos/osm/`) lo usan el callejero y, desde
+  `crear_app`, las dos capas, todo bajo `osm.UNA_A_LA_VEZ`. El callejero ya no baja su copia (ruta antigua, sin md5).
+  `/api/v1/estado` da en `osm` las fechas y el `ultimo_error` de vías, bidegorris y callejero (aditivo).
 - **Capa de vías por el rectángulo de la red (#220, PR #222)**: `vias-2.geojson`; `vias.geojson` (la de Overpass del
   7/12) se sirve solo mientras no existe la nueva (`CapaOSM(anterior=…)`): mejor la vieja que un 503.
 - **Saneado de trazados (#220, PR #222)**: `red_multimodal/saneado.py` quita los desvíos a vía vieja de los trazados GTFS
@@ -16,8 +18,13 @@ o issue.
 ## Trampas de la zona
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
   (`with_locations`, `with_areas`) suma 290–390 MB de pico con el extracto; `osmium.filter.IdFilter` con ids de
-  nodo (hasta ~14.000 millones) reserva un conjunto denso de **1,3 GB**. Para pocos nodos: leer las vías, luego los
-  nodos en Python (`osm._ubicaciones`, ~30 s, ~50 MB). Medir siempre con el extracto real antes de elegir (#226).
+  nodo (hasta ~14.000 millones) reserva un conjunto denso de **1,3 GB**, y con los 1.828 tramos de los límites
+  municipales (ids de vía) subía el callejero a 411 MB. Leer las vías, luego los nodos en Python (`osm.ubicaciones`,
+  ~30 s; 100–150 MB de pico por capa con la capa hecha; callejero 382 → 231 MB) y nunca IdFilter (#226, #241).
+- **Guardar solo las etiquetas útiles** (`callejero._utiles`): ~135.000 objetos con nombre en dicts completos pesan (#241).
+- **Límites con papeles que no cuadran**: Zaldibia tiene como `inner` tramos que son su contorno y Aia un enclave de
+  Zarautz. Usar todos los anillos y contar par/impar; unir tramos siguiendo el orden de miembros y prefiriendo el que
+  cierra (`osm.anillos`); cuatro tramos se juntan en un punto entre Ataun y Zaldibia (#241).
 - **Python dentro del proceso de la API**: un bucle de 30 s en segundo plano comparte el GIL con las peticiones;
   aceptable una vez por semana, no para algo frecuente (#226).
 - **Filtros de pyosmium en C++**: sin `TagFilter` previo, pasar el millón de vías a Python tarda 25 s en vez de 2 (#226).
@@ -41,5 +48,7 @@ o issue.
   el workflow no admite; a la rama `*/prueba-*` van solo las pruebas nuevas (#226).
 
 ## Errores que no se repiten
+- Comparar el resultado nuevo con el de antes entrada a entrada con el extracto real (callejero: 14.327 iguales salvo 2,
+  #241); así salieron los límites mal unidos.
 - Elegir la herramienta por la primera medida: la caché de ubicaciones parecía barata (2 s) hasta medir la memoria
   frente al límite del contenedor (#226).
