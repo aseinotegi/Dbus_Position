@@ -19,8 +19,10 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   otra llega en el mismo minuto. Duración como Google Maps («1 h», «1 h 5 min»).
 - **La lista envejece** (#236): cada 30 s (`crearRevision`, nunca dos intervalos), con opciones de hoy, ayer o mañana
   y la app a la vista, se marcan las que ya no dan tiempo («Hora de salir pasada»; `salidaPasada` con la fecha pedida)
-  y sale «Actualizar», que flota (sticky) sobre la lista: aparecer no mueve filas. El lector lo oye una vez
-  (`#adv-caduca`). La lista nunca se pide sola; «A pie» no caduca. Desempate por llegada: menos transbordos.
+  sin cambiar el alto de nada: hora de salir tachada y «Hora de salir pasada» superpuesto a la L3 (oculta, sigue dando
+  el alto). ↻ (44×44 px) va en la cabecera, hermano de `#hoja-asa` (el asa es un botón), con el hueco reservado; al
+  caducar solo cambia de color (decisión del director, #247). Al pulsarlo, la lista vieja sigue hasta la nueva. El
+  lector oye una vez `#adv-caduca`. La lista nunca se pide sola; «A pie» no caduca. Desempate: menos transbordos.
 - **Desplazar hasta la primera opción** (#234, 2.ª vuelta): `desplazarALista` alinea con «N opciones» solo si la fila
   sigue a ≤ 28 px del borde; si no (aviso de varias líneas, eu con letra grande), la nota sale entera por arriba. El
   humo exige las dos cosas: fila a ≤ 30 px y nota nunca partida (`notaPartida` en `JS_ADV_FILAS`).
@@ -71,6 +73,8 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   Tolosa y Oñati). Lo que vale es `humo.py` (sus funciones, o la CI); lo nuevo se comprueba ahí, no en un guion aparte.
 - Probar algo con horas solo en el mismo día (#247): «Actualizar» tras la medianoche pedía la noche siguiente y, a las
   23:50, «+30 min» (de mañana) no arrancaba la revisión. Cada prueba de horas cruza la medianoche en los dos sentidos.
-- Que algo aparezca y empuje la lista sin que nadie la toque (#247: «Actualizar» la bajaba 50 px). El humo mide que
-  `#adv-fila-0` no se mueve al aparecer el aviso.
+- **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
+  lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
+  buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
+  filas, `elementFromPoint` en cada una y que nada sea `fixed`/`sticky` dentro de `#adv-viaje`, a 360 px y letra grande.
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).

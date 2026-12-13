@@ -121,7 +121,7 @@ export function htmlFila(it, i, todas = [it]) {
       <span class="adv-que">${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span></span>${cierra}`;
   }
   const salida = hora(it.salida), llegada = hora(it.llegada);
-  const rango = `<span class="adv-rango">${oido('Sal a las {h}', salida)}<span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
+  const rango = `<span class="adv-rango"><span class="adv-sal">${oido('Sal a las {h}', salida)}</span><span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
   // La hora de subir y la parada van en el mismo texto: si el nombre es largo, parte el nombre y no deja un «·» suelto
   const primero = v[0], subir = primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
   const placas = v.map(placa).join('<span class="adv-tras" aria-hidden="true">›</span>');
