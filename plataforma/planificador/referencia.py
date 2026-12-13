@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import inspect
 import json
 import sys
 import time
@@ -368,6 +369,9 @@ def main(argv=None):
                     help='otro raptor.py a comparar con el actual (repetible)')
     ap.add_argument('--json', type=Path, help='escribe aquí los resultados completos')
     ap.add_argument('--bateria', type=Path, default=FICHERO)
+    ap.add_argument('--calles', type=Path, metavar='RUTA',
+                    help='grafo de calles (calles-vN.bin de ``python -m plataforma.planificador.pie``) para los '
+                         'planificadores que lo admiten (#255); sin él, los paseos van en línea recta')
     args = ap.parse_args(argv)
     bateria = cargar_bateria(args.bateria)
     raices = list(args.gtfs or [])
@@ -400,9 +404,15 @@ def main(argv=None):
         if not nombre or not ruta:
             ap.error(f'--raptor espera NOMBRE=RUTA: {texto}')
         modulos[nombre] = cargar_raptor(Path(ruta), nombre)
+    calles = None
+    if args.calles:
+        from . import pie
+        calles = pie.Calles(pie.Grafo.cargar(args.calles))
+        calles.medir_transbordos(red)
     resultados = {}
     for nombre, modulo in modulos.items():
-        plan = modulo.Planificador(red)
+        admite = 'calles' in inspect.signature(modulo.Planificador).parameters
+        plan = modulo.Planificador(red, calles=calles) if calles and admite else modulo.Planificador(red)
         resultados[nombre] = [medir_viaje(red, plan, v) for v in bateria['viajes']]
     print(informe(bateria, red, resultados))
     if args.json:

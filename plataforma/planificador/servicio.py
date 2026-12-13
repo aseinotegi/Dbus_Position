@@ -32,7 +32,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
-from . import osm as osm_mod
+from . import osm as osm_mod, pie as pie_mod
 from . import avisos as avisos_mod, directos as directos_mod, horarios as horarios_mod, lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
 from .raptor import Planificador
 
@@ -108,6 +108,8 @@ class Servicio:
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
         self.extracto = osm_mod.Extracto(self.carpeta_red.parent / 'osm')   # el de las capas de vías y bidegorris
         self.error_callejero = None
+        self.carpeta_calles = self.carpeta_red.parent / 'calles'
+        self.calles = pie_mod.Calles()         # red peatonal (#255); sin ella, los paseos van en línea recta
         self.parar = threading.Event()
         self.avisos = avisos_mod.Avisos(originales=self.carpeta_red.parent / 'avisos')   # obras, desvíos, ascensores
         self.carpeta_horarios = self.carpeta_red.parent / 'horarios'
@@ -231,7 +233,7 @@ class Servicio:
         red = self.red(dia)
         with self.lock:
             if dia not in self.planes:
-                self.planes[dia] = Planificador(red)
+                self.planes[dia] = Planificador(red, self.calles)
             return red, self.planes[dia]
 
     def revisar_redes(self):
@@ -364,7 +366,7 @@ class Servicio:
             except Exception as e:  # noqa: BLE001
                 log(f'Avisos de Renfe: {type(e).__name__}: {e}')
         red_prevista = previsto.aplicar(red, prev, ahora)
-        plan = Planificador(red_prevista)
+        plan = Planificador(red_prevista, self.calles)
         if self._geometrias[0] != hoy:
             self._geometrias = (hoy, {})
         local = ahora.astimezone(previsto.LOCAL)
@@ -421,10 +423,57 @@ class Servicio:
             self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} callejero: {self.error_callejero}'])[-10:]
             log('Callejero: ' + traceback.format_exc(limit=3))
 
+    def actualizar_calles(self):
+        """Carga la red peatonal si existe y la rehace si tiene más de una semana (#255). Si falla, los paseos siguen
+        en línea recta con el grafo que hubiera, y queda el error en ``/api/v1/estado``."""
+        ruta = self.carpeta_calles / pie_mod.ARCHIVO
+        try:
+            if ruta.exists() and self.calles.grafo is None:
+                self.calles.grafo = pie_mod.Grafo.cargar(ruta)
+                log(f'Calles cargadas: {self.calles.grafo.vertices} vértices')
+            if not ruta.exists() or time.time() - ruta.stat().st_mtime > pie_mod.MAX_EDAD_DIAS * 86400:
+                with osm_mod.UNA_A_LA_VEZ:            # una lectura del extracto a la vez, también con las capas
+                    pbf = self.extracto.asegurar()
+                    pie_mod.construir_y_guardar(pbf, ruta, avisar=log)
+                nuevas = pie_mod.Calles(pie_mod.Grafo.cargar(ruta))   # el construido se suelta: el cargado ocupa menos
+                self.calles.transbordos, self.calles.grafo = {}, nuevas.grafo
+            self._precalentar_calles()
+            self.calles.error = None
+        except Exception as exc:   # noqa: BLE001 - sin grafo, los paseos van en línea recta
+            self.calles.error = f'{type(exc).__name__}: {exc}'
+            self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} calles: {self.calles.error}'])[-10:]
+            log('Calles (paseos en línea recta): ' + traceback.format_exc(limit=3))
+
+    def _precalentar_calles(self):
+        """Pega a la calle las paradas de las redes en memoria (la primera consulta no paga ~1 ms por parada) y mide
+        por la calle sus transbordos (~3 s de CPU la primera vez; luego solo los nuevos). Los planificadores ya hechos
+        se rehacen para que los usen."""
+        grafo = self.calles.grafo
+        if grafo is None:
+            return
+        with self.lock:
+            redes = list(self.redes.values())
+        nuevos = 0
+        for red in redes:
+            for p in red['paradas'].values():
+                grafo.pegar(p['lat'], p['lon'])
+            nuevos += self.calles.medir_transbordos(red, self.parar)
+        if nuevos:
+            with self.lock:
+                self.planes.clear()
+            log(f'Calles: {nuevos} transbordos medidos por la calle')
+
+    def estado_calles(self):
+        g = self.calles.grafo
+        info = g.info if g is not None else {}
+        return {'generado_utc': info.get('generado_utc'), 'datos_osm_utc': info.get('datos_osm_utc'),
+                'vertices': g.vertices if g is not None else None, 'ultimo_error': self.calles.error}
+
     def bucle_callejero(self):
-        """Callejero de OpenStreetMap: se carga si existe y se rehace cada semana."""
+        """Callejero y red peatonal de OpenStreetMap: se cargan si existen y se rehacen cada semana."""
         while not self.parar.is_set():
             self.actualizar_callejero()
+            self.actualizar_calles()
             self.parar.wait(6 * 3600)
 
     def estado_callejero(self):
@@ -546,7 +595,7 @@ class Servicio:
             with self.lock:
                 plan = self.planes.get(dia)
             if plan is None or plan.red is not red:
-                plan = Planificador(red)
+                plan = Planificador(red, self.calles)
                 with self.lock:
                     if self.redes.get(dia) is red:
                         self.planes[dia] = plan
@@ -586,7 +635,7 @@ class Servicio:
                 c = self._cache_plan_madrugada
                 if c is None or c[0] is not red or c[1] is not manana:
                     ampliada = paradas_mapa.con_madrugada(red, manana, 86400, MADRUGADA_PLAN_S)
-                    c = (red, manana, ampliada, Planificador(ampliada))
+                    c = (red, manana, ampliada, Planificador(ampliada, self.calles))
                 with self.lock:
                     self._uso_plan_madrugada = time.monotonic()
                     self._cache_plan_madrugada = c
@@ -843,7 +892,7 @@ class Servicio:
             redes = sorted(str(d) for d in self.redes)
         return {'ok': bool(redes or p), 'redes_en_memoria': redes,
                 'callejero': len(self.callejero['entradas']) if self.callejero else None,
-                'osm': {'callejero': self.estado_callejero()},
+                'osm': {'callejero': self.estado_callejero(), 'calles': self.estado_calles()},
                 'ultima_revision_utc': self.ultima_revision.isoformat(timespec='seconds') if self.ultima_revision else None,
                 'tiempo_real': ({'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]} if p else None),
                 'viajes_incoherentes': {'ultimo_refresco': self.incoherentes[0], 'refrescos_seguidos': self.incoherentes[1]},
