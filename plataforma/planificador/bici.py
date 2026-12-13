@@ -34,8 +34,7 @@ TIMEOUT_S = 10
 ELECTRICAS = {'EFIT', 'BOOST'}            # si vehicle_types no responde (hoy hay más: se leen del propio GBFS)
 
 OVERPASS = ('https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
-            'https://overpass.kumi.systems/api/interpreter',
-            'https://maps.mail.ru/osm/tools/overpass/api/interpreter')   # 13/12/2026: solo respondía este (#220)
+            'https://overpass.kumi.systems/api/interpreter')
 CONSULTA = ('[out:json][timeout:180];'
             'area["boundary"="administrative"]["admin_level"="6"]["name"~"Gipuzkoa"]->.g;'
             '(way["highway"="cycleway"](area.g);'
