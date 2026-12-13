@@ -12,6 +12,13 @@ fusiona, versiona y despliega dentro de los límites de abajo, y argumenta cada 
 diario. Las reglas de calidad son las de AGENTS.md (importado arriba) y [calidad](docs/calidad/README.md); aquí no se
 repiten.
 
+## Órdenes de la dirección general
+
+Las órdenes del director llegan también como issues con la etiqueta `direccion` firmados «— dirección general» (el
+cuerpo del issue; un comentario no es una orden). **Van antes que el trabajo propio.** El maestro las mira al empezar
+cualquier sesión (`gh issue list -l direccion`) y siempre que el director mencione «la dirección»; acusa recibo en el
+issue, dice desde cuándo se aplica y contesta allí cuando la cumple.
+
 ## Roles
 
 | Agente | Qué hace | Modelo |
@@ -57,6 +64,47 @@ La sesión principal no tiene `agent_type`, así que el hook no la limita: el ma
 `docs/oportunidades.md`, `docs/decisiones-humanas-e-ia.md`, el plan maestro y AGENTS.md (este último solo con
 decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluador**, el registro de experimentos.
 
+## Semana de prueba: paralelo con límites, firma y cuadernos (#221, #229; del 13/12 al 18/12/2026)
+
+Decisión del director del 13/12/2026, a prueba hasta el viernes 18/12 (ese día se decide si se mantiene). Se aplica
+desde la primera tarea lanzada después del 13/12 a las 10:00.
+
+- **Como mucho tres agentes de desarrollo a la vez** (frontend, backend, operacion, investigador…), varios del mismo
+  oficio si hace falta. Revisor, probador, estratega y uso no cuentan. Con «ahorro», uno; con «pausa», ninguno.
+- **Nunca dos a la vez sobre los mismos ficheros**: el encargo declara los ficheros que tocará; si coinciden con otro
+  en curso, espera.
+- **El mismo agente de principio a fin**: quien empieza una tarea hace todas sus vueltas de revisor y probador, en una
+  tanda por vuelta (se le continúa con SendMessage, no se lanza otro). Solo se sustituye si se agota su contexto o se
+  cae; el nuevo parte de su nota de relevo y de su cuaderno.
+- **Pruebas con navegador de una en una** en la Raspberry (humo local, capturas, probador): nunca dos tandas a la vez.
+- **Integración**: varias tareas aprobadas por el revisor se juntan en una rama `maestro/conjunto-<fecha>` (main más
+  los PR, en orden); el probador prueba ese conjunto una vez y, con APTO, se fusionan los PR en ese orden. Un fallo del
+  conjunto vuelve al PR que lo causó, a su mismo agente.
+- **Regla de las dos vueltas**: si el mismo problema vuelve a fallar en revisión o prueba, se para; el estratega
+  replantea o se recorta el caso raro a otra tarea (si cambia lo que ve el usuario, decide el director).
+- **Especialistas por zona de la app**, con nombre propio y número si hay dos a la vez: `frontend-mapa` (mapa,
+  marcadores, vehículos, trenes), `frontend-cerca` (Cerca, «¿A dónde vas?», viajes), `frontend-fichas` (fichas de
+  parada y línea, horarios, favoritos, Info), `backend-planificador` (red multimodal, planificador, API del plan),
+  `backend-datos` (ingesta, tiempo real, persistencia, capas de OSM). Siguen siendo los tipos `frontend` y `backend`.
+- **Firma**: cada commit de un agente lleva al final las líneas `Agente: <especialista>` y `Tarea: #N`, y el PR las
+  repite arriba. De una línea que falla se llega en un paso: `git blame` → commit → `git log -1 --format=%B` (agente y
+  tarea) → PR del merge. Sin comentarios de autoría en el código.
+- **Nota de relevo** en cada PR (sección `## Nota de relevo`, 5–10 líneas): qué cambió, por qué así, qué se probó y
+  qué queda dudoso. Se actualiza en cada vuelta.
+- **Cuadernos** en `docs/equipo/cuadernos/`: uno por especialidad, **sin número de instancia** (`frontend-mapa.md`
+  lo comparten `frontend-mapa-1` y `-2`), de su zona; `comun.md`, del maestro, con los errores que no repetimos en
+  proceso, pruebas y despliegue. Se lee antes de empezar y se actualiza al entregar; máximo 80 líneas, lo viejo se
+  borra y lo repetido se junta. **Cada fallo que paren el revisor o el probador acaba en el cuaderno de su zona o en
+  `comun.md`**, además de en su prueba automática; el revisor no aprueba el arreglo sin ese aprendizaje en el mismo
+  PR. El maestro revisa todos los cuadernos al menos una vez en la semana (tamaño, vigencia, repetidos).
+- **Fallos que aparecen después** (en la calle, en otro PR, en producción): van al agente que hizo el cambio si sigue
+  activo; si no, a uno nuevo del mismo oficio con la nota de relevo y el PR como punto de partida, y con su cuaderno.
+  Nunca a quien no lo tocó sin dárselos.
+- **Medición** en `docs/equipo/semana-prueba.md`: inicio y fusión, vueltas de revisor y probador, agentes a la vez,
+  choques o fallos de integración, si siguió el mismo agente y, si no, por qué se sustituyó. Resumen en el diario el
+  jueves 17/12 por la noche con esas cifras, el uso gastado (5 h y semanal) y algún caso en que el cuaderno sirvió o
+  no, comparado con #209 (nueve vueltas, unas diez horas).
+
 ## Ciclo de una tarea
 
 1. **Maestro**: issue en GitHub con problema, criterio de aceptación, dueño (etiqueta `zona:<agente>`), ID
@@ -69,7 +117,7 @@ decisión del director); el **revisor**, `docs/calidad/README.md`; el **evaluado
    (o `--detach origin/<rama>` para una rama que ya existe), todo el trabajo dentro de esa carpeta, y al terminar
    y hacer push, `git worktree remove .claude/worktrees/<agente>-<tema>`. El aislamiento automático de Claude Code
    (`isolation: worktree`) no se usa: en Windows rechaza sus propios worktrees al comparar `c:` con `C:`.
-3. **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
+3. (Durante la semana de prueba, el probador prueba el conjunto: ver arriba.) **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
    **Probador** (decisión del director, 12/12/2026): en todo PR que cambie lo que se ve, después del revisor, prueba
    la app como una persona en móvil y ordenador y responde APTO o CAMBIOS. Sin APTO no se fusiona. Sus propuestas
    justificadas van al estratega y, si son de producto, al director: ese es el bucle director → equipo → probador.

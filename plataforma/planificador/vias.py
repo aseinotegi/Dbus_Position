@@ -5,15 +5,24 @@ desplazado o simplificado, y en el mapa salían vías paralelas que se cortaban,
 operador solo da las estaciones. OpenStreetMap tiene la vía real (túneles incluidos). Se toman las vías principales
 (sin playas de vías, apartaderos ni el tren turístico) y el operador se deduce del ancho: 1.000 mm Euskotren (ETS),
 1.668 mm Renfe (Adif). El ancho estándar solo (1.435 mm, obras de la Y vasca y el lado francés) no se dibuja.
+
+Hasta #220 se pedían solo las vías dentro del límite de Gipuzkoa, pero los trenes llegan más allá: el Topo a Hendaia y
+la E1 por Ermua y Zaldibar hasta Traña. Ahora se pide el mismo rectángulo que la red (``ZONA_GIPUZKOA``). Cada vez que
+cambia la consulta cambia ``ARCHIVO``: la capa guardada con la consulta anterior no se renovaría hasta pasar sus
+``DIAS_BIDEGORRIS`` días, así que se sirve solo mientras se genera la nueva.
 """
 
 from __future__ import annotations
 
+from ..red_multimodal.red import ZONA_GIPUZKOA
+
+_LA0, _LA1, _LO0, _LO1 = ZONA_GIPUZKOA
 CONSULTA = ('[out:json][timeout:180];'
-            'area["boundary"="administrative"]["admin_level"="6"]["name"~"Gipuzkoa"]->.g;'
-            'way["railway"~"^(rail|narrow_gauge|light_rail)$"](area.g);'
+            f'way["railway"~"^(rail|narrow_gauge|light_rail)$"]({_LA0},{_LO0},{_LA1},{_LO1});'
             'out tags geom;')
-MIN_VIAS = 300                              # Gipuzkoa tiene ~1.000 vías principales: menos es una respuesta rota
+ARCHIVO = 'vias-2.geojson'                  # 2: rectángulo de la red (#220); antes vias.geojson, solo Gipuzkoa
+ANTERIOR = 'vias.geojson'
+MIN_VIAS = 300                              # la zona tiene ~1.200 vías principales: menos es una respuesta rota
 FUERA_DE_SERVICIO = {'tourism', 'industrial', 'military', 'test'}
 
 
