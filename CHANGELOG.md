@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.78.4] · 13/12/2026 · El buscador encuentra la catedral y los santuarios
+- Buscar «Buen Pastor» o «Catedral» no daba nada, y tampoco la basílica de Loiola. Ahora el buscador de lugares
+  encuentra la catedral, las basílicas (Loiola, Arantzazu, Loinaz…) y santuarios como Dorleta, sin que las iglesias de
+  cada pueblo llenen la lista.
+
 ## [0.78.3] · 13/12/2026 · Los trenes ya no retroceden en Amara
 - Al salir de Amara hacia Anoeta (y al llegar), algunos Euskotren daban un paso atrás de unos 50 m entre una
   actualización y la siguiente, y al seguir un tren su recorrido se metía en la playa de vías vieja. Ahora los

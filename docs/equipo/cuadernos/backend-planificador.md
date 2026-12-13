@@ -20,14 +20,11 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   búsqueda: por eso existe la búsqueda «andando poco».
 - **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
   a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
-- **Gemelas**: si en un empate gana la que sale antes, salen las dos («sal antes para llegar a la misma hora»: 19 de
-  400 consultas). `sin_gemelas` quita la que sale antes, llega igual, no tiene menos transbordos y no anda 400 m
-  menos. Va de la salida más tardía a la más temprana porque el margen de 400 m rompe la transitividad. Se aplica
-  también después de `_retrasar` (#224).
+- **Gemelas** (misma llegada, sale antes; 19 de 400 consultas): `sin_gemelas` quita la que sale antes si no tiene
+  menos transbordos ni anda 400 m menos; de la salida más tardía a la más temprana, también tras `_retrasar` (#224).
 - **El corte `n + 2` de `opciones`** cuenta solo la búsqueda principal: las opciones de «andar poco» lo llenaban y se
   perdían salidas siguientes (viaje 4 de la batería, Lasarte → Ibaeta) (#224, #228).
-- **Referencia a bordo de los rodeos**: solo con opciones con vehículo. «Ir andando» tiene 0 min a bordo y haría
-  rodeo de cualquier bus (#224).
+- **Referencia a bordo de los rodeos**: solo con vehículo; «ir andando» (0 min a bordo) haría rodeo de todo (#224).
 - **La regla geométrica de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» es legítima si ahorra
   un paseo largo (por eso existe el rescate de 600 m), y «27 hasta la estación + T1» lo es si gana 5 min (#224).
 - **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar el
@@ -46,6 +43,17 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca
   `date.today()`. Domingo y laborable dan resultados muy distintos (el rodeo de Altza solo salía en domingo).
 
+## Buscador de lugares (#235)
+- Dos fuentes, cada una con su `buscar` y la misma escala de puntos: `paradas.buscar` (lugares de la red) y
+  `callejero.buscar` (OSM); `Servicio.lugares` las junta y ordena. Lo que no está en `INTERES` del callejero no
+  existe: la catedral del Buen Pastor (`place_of_worship`) no salía. Un cambio en lo que se indexa sube `VERSION`
+  para que el callejero guardado se rehaga sin esperar a la semana.
+- Templos (`BONO_SUBTIPO`, en lugar del +2 de interés): iglesias −2, con wikidata 0, catedral/basílica/santuario
+  +2,5 (por `building` o por el nombre: Arantzazu y Dorleta son building=church). Loiola es una **relación**: el
+  callejero solo leía nodos y vías. Comparar las 8 primeras de 23 búsquedas con el callejero real (~1,5 min).
+- `cerca=lat,lon`: suben solo los homónimos exactos del municipio más cercano, y solo si están a ≤ 5 km y 3 veces
+  más cerca que el primero. Subirlos todos echaba otros lugares («San Juan» tiene 8 homónimos).
+
 ## Batería de referencia (#228; de backend-planificador-2)
 - Red fija: día 2026-12-14 y huellas SHA-256 de los 21 GTFS en `plataforma/planificador/referencia_viajes.json`.
   Se construye con `red.construir(feeds, date(2026, 12, 14))`, nunca con `date.today()`.
@@ -56,15 +64,13 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   producción sin aviso (bloqueo del revisor en #228).
 - Medir una rama sin tocar `raptor.py`: `git show origin/<rama>:plataforma/planificador/raptor.py > /tmp/x.py` y
   después `python -m plataforma referencia --raptor nombre=/tmp/x.py`. Con `--red` se reutiliza la red ya construida.
-- Maps da minutos enteros, así que la comparación va en minutos. El tiempo de consulta en la Raspberry varía con la
-  carga y no sirve para comparar versiones (para eso, tiempo de CPU intercalado).
+- Maps da minutos enteros: la comparación va en minutos.
 
 ## Errores que no se repiten
-- Prueba con `date.today()` o `datetime.now()` sin fijar: fallo intermitente a medianoche en la CI (#214). Fijar el
-  reloj con zona.
-- Repetir pruebas «en los cambios de hora» sin comprobar que detectan algo: 30 de 36 no detectaban nada (bloqueo del
-  revisor en #243). Cada repetición se justifica con una mutación (API o servicio en UTC, +1 y +2 fijos) que la
-  hace fallar.
+- Ordenar «por cercanía» sin umbral: desde Zumaia, la parada «Hondarribia» de Arrasate (30 km) adelantaba al
+  municipio (45 km) (bloqueo del revisor en #249). Probar desde puntos lejanos de los dos, no solo desde cerca.
+- Prueba con el reloj sin fijar (#214), o repetida «en los cambios de hora» sin una mutación que la haga fallar: 30
+  de 36 no detectaban nada (bloqueo del revisor en #243).
 - Medir solo la primera opción: las gemelas de #224 solo se vieron mirando todas.
 - Medir la latencia con el reloj de pared en la Raspberry: la carga llega a 12. Mejor tiempo de CPU, intercalando
   antes y después consulta a consulta (#224).
