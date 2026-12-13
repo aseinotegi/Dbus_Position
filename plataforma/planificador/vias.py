@@ -10,16 +10,18 @@ Hasta #220 se pedían solo las vías dentro del límite de Gipuzkoa, pero los tr
 la E1 por Ermua y Zaldibar hasta Traña. Ahora se pide el mismo rectángulo que la red (``ZONA_GIPUZKOA``). Cada vez que
 cambia la consulta cambia ``ARCHIVO``: la capa guardada con la consulta anterior no se renovaría hasta pasar sus
 ``DIAS_BIDEGORRIS`` días, así que se sirve solo mientras se genera la nueva.
+
+Desde #226 no se piden a Overpass: salen del extracto semanal de Geofabrik (``osm``) con el mismo filtro que tenía la
+consulta (``railway`` = rail, narrow_gauge o light_rail; una vía entra si alguno de sus nodos cae en el rectángulo y
+se dibuja entera, como ``way(caja)`` de Overpass). El extracto del País Vasco llega hasta 1,66° O: cubre Hendaia.
 """
 
 from __future__ import annotations
 
 from ..red_multimodal.red import ZONA_GIPUZKOA
+from . import osm
 
-_LA0, _LA1, _LO0, _LO1 = ZONA_GIPUZKOA
-CONSULTA = ('[out:json][timeout:180];'
-            f'way["railway"~"^(rail|narrow_gauge|light_rail)$"]({_LA0},{_LO0},{_LA1},{_LO1});'
-            'out tags geom;')
+FERROCARRIL = {'rail', 'narrow_gauge', 'light_rail'}
 ARCHIVO = 'vias-2.geojson'                  # 2: rectángulo de la red (#220); antes vias.geojson, solo Gipuzkoa
 ANTERIOR = 'vias.geojson'
 MIN_VIAS = 300                              # la zona tiene ~1.200 vías principales: menos es una respuesta rota
@@ -60,3 +62,15 @@ def geojson_vias(osm):
         rasgos.append({'type': 'Feature', 'geometry': {'type': 'LineString', 'coordinates': coords},
                        'properties': {'grupo': g, 'tunel': tags.get('tunnel') in ('yes', 'covered')}})
     return {'type': 'FeatureCollection', 'features': rasgos}
+
+
+def en_zona(elemento, zona=ZONA_GIPUZKOA):
+    la0, la1, lo0, lo1 = zona
+    return any(la0 <= p['lat'] <= la1 and lo0 <= p['lon'] <= lo1 for p in elemento.get('geometry') or [])
+
+
+def vias_de_pbf(ruta_pbf, zona=ZONA_GIPUZKOA):
+    """Capa de vías desde el extracto de OpenStreetMap."""
+    osm_vias = osm.vias_osm(ruta_pbf, [('railway', v) for v in sorted(FERROCARRIL)],
+                            lambda tags: tags.get('railway') in FERROCARRIL)
+    return geojson_vias({'elements': [e for e in osm_vias['elements'] if en_zona(e, zona)]})

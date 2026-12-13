@@ -112,19 +112,19 @@ class TestBidegorris(unittest.TestCase):
         self.assertTrue(g['features'][0]['properties']['segregado'])
 
     def test_genera_y_si_falla_conserva_la_anterior(self):
-        b = bici.Bidegorris(self.archivo, leer=Mock(return_value=osm(bici.MIN_TRAMOS)))
+        b = bici.Bidegorris(self.archivo, Mock(), extraer=lambda _pbf: bici.geojson_bidegorris(osm(bici.MIN_TRAMOS)))
         self.assertTrue(b.generar())
         antes = self.archivo.read_bytes()
         self.assertEqual(json.loads(antes)['fuente'], '© OpenStreetMap (ODbL)')
-        rota = bici.Bidegorris(self.archivo, leer=Mock(return_value=osm(3)))   # respuesta recortada: no se guarda
-        self.assertFalse(rota.generar())
-        caida = bici.Bidegorris(self.archivo, leer=Mock(side_effect=OSError('Overpass caído')))
+        rota = bici.Bidegorris(self.archivo, Mock(), extraer=lambda _pbf: bici.geojson_bidegorris(osm(3)))
+        self.assertFalse(rota.generar())                         # lectura recortada: no se guarda
+        caida = bici.Bidegorris(self.archivo, Mock(asegurar=Mock(side_effect=OSError('Geofabrik caído'))))
         self.assertFalse(caida.generar())
         self.assertEqual(self.archivo.read_bytes(), antes)
         self.assertFalse(self.archivo.with_suffix('.tmp').exists())
 
     def test_sin_capa_aun_no_disponible(self):
-        b = bici.Bidegorris(self.archivo, leer=Mock(side_effect=OSError('sin red')))
+        b = bici.Bidegorris(self.archivo, Mock(asegurar=Mock(side_effect=OSError('sin red'))))
         b._en_segundo_plano = Mock()
         with self.assertRaises(bici.NoDisponible):
             b.obtener()
