@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.79.1 · Opciones peores en todo (#252)
+- **Qué**: backend-planificador-2 (PR #254). Filtro antes del recorte a N, con horas comparadas en minutos (la cadena
+  salía 12 s después del T1 y se salvaba). Se salva si ahorra 5 min a pie por transbordo de más (decisión del equipo:
+  encaja con el coste de transbordo del planificador; con 5 min fijos, el caso del issue seguía saliendo). Las de
+  «andar poco» se juzgan ya retrasadas para no perder el 18 de Donostizarra → Kursaal. Batería igual (10/10, 0 rodeos,
+  0 gemelas); 1.600 consultas: ninguna primera opción llega más tarde. 4 pruebas (921). Afecta a `planificador`.
+- **Revisión**: revisor bloqueó una vez (el retraso no tenía prueba; ahora la tiene y falla con dos mutaciones);
+  aprobado en la 2.ª. Pendiente: viaje de noche en la batería (Q37 d), espera la captura de Maps del director.
+
 ## 13/12/2026 (domingo) · v0.79.0 · Resultados que caducan (#247)
 - **Qué**: frontend-cerca-1 (PR #247). Hora de salir tachada y aviso en la fila cuando caduca; ↻ de 44×44 en la
   cabecera de la hoja (decisión del director tras replantear el estratega: el botón flotante tapaba una fila). Solo
