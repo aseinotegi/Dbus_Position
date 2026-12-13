@@ -62,8 +62,9 @@ export function grafoVias(lineas, enganche = ENGANCHE_M) {
   const nodos = [], linea = [], ady = [], celdas = new Map();
   const cercanos = (p, radio, fuera) => {
     const [ci, cj] = celdaVia(p).split(',').map(Number), salida = [];
-    const r = Math.ceil(radio / 55);
-    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const i of celdas.get(`${ci + a},${cj + b}`) || []) {
+    // celdas de 0,0005°: ~55 m de latitud, pero en longitud se encogen con cos(lat) (~40 m en Gipuzkoa)
+    const celdaM = VIAS_CELDA * 111320, ra = Math.ceil(radio / celdaM), rb = Math.ceil(radio / (celdaM * Math.cos(p[0] * Math.PI / 180)));
+    for (let a = -ra; a <= ra; a++) for (let b = -rb; b <= rb; b++) for (const i of celdas.get(`${ci + a},${cj + b}`) || []) {
       if (linea[i] === fuera) continue;
       const d = distM(p, nodos[i]);
       if (d <= radio) salida.push([d, i]);

@@ -20,12 +20,15 @@ export function vehiculoQueViene(grupo, viaje, datos, trenes) {
   return w ? { veh: w, desde: w.viaje_id } : null;
 }
 
+// Donde se dibuja el vehículo: el bus de Dbus, en su posición estimada (no en el GPS de hace ~2 min); el tren, sobre la
+// vía que se ve (#219, `estado.trenesEnVia` de trenes.js). El halo, el destino y el recorrido salen de ahí
+export function posicionDibujada(estado, grupo, veh) {
+  if (grupo !== 'dbus') return estado.trenesEnVia?.get(veh.viaje)?.punto || [veh.lat, veh.lon];
+  const ll = estado.marcadores?.get(veh.id)?.marker.getLatLng();
+  return ll ? [ll.lat, ll.lng] : [veh.lat, veh.lon];
+}
+
 export function crearSeguimiento({ estado, L, capa, alCambiar }) {
-  // Donde se dibuja (el bus de Dbus va en su posición estimada, no en el GPS de hace ~2 min)
-  function posicionDibujada(grupo, veh) {
-    const ll = grupo === 'dbus' ? estado.marcadores.get(veh.id)?.marker.getLatLng() : null;
-    return ll ? [ll.lat, ll.lng] : [veh.lat, veh.lon];
-  }
 
   // Con `pos`, el recorrido desde el vehículo; sin ella (viaje sin posición), el recorrido según horario (se pide una vez)
   function tramoDe(viaje, parada, pos, desde) {
@@ -77,7 +80,7 @@ export function crearSeguimiento({ estado, L, capa, alCambiar }) {
     if (!viene && !horario) return false;               // aún no ha salido, no da posición o queda lejos
     const c = seg.color;
     const veh = viene?.veh;
-    const pos = veh ? posicionDibujada(seg.grupo, veh) : null;
+    const pos = veh ? posicionDibujada(estado, seg.grupo, veh) : null;
     // Si aún hace su viaje anterior, el recorrido sigue hasta la cabecera y vuelve hasta la parada
     const t = tramoDe(seg.viaje, seg.parada, pos, viene?.desde);
     if (!t) return false;                               // sin recorrido fiable no se dibuja (nunca en línea recta)

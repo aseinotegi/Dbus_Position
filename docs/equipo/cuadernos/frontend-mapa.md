@@ -19,6 +19,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos
   dibujados de su operador si hay vía a ≤ 250 m (`PEGAR_VIA_M`) y su tramo a la próxima estación sale de ese punto.
   Más lejos, en su posición y sin tramo. #222 (0.77.4) ya quitó los saltos de los trazados GTFS en el servidor.
+  El punto de cada viaje queda en `estado.trenesEnVia` y el seguimiento (`posicionDibujada`) lo usa.
 
 ## Trampas
 - **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
@@ -53,6 +54,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   zoom y se pierde el recentrado de `abrirTarjeta`.
 
 ## Errores que no se repiten
+- Mover el icono de un vehículo y olvidar lo que se dibuja a su alrededor: al seguir un tren, el halo, «→ destino» y
+  `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
+  un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
+- Rejillas en grados con el mismo radio en los dos ejes: en longitud una celda mide cos(lat) veces menos (#237).
 - Dar por hecho que lo que pasa «tras Cerca» es culpa de Cerca: hay que reproducir sin el paso sospechoso. #215 era el
   salto de zoom y pasaba igual sin Cerca (#225).
 - Probar el mapa solo a 1280 px: markercluster se comporta distinto en el móvil. El humo del mapa va siempre a 390 px

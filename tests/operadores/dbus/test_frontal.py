@@ -260,7 +260,7 @@ class TestPagina(unittest.TestCase):
         vias = (FRONTAL / 'vias.js').read_text(encoding='utf-8')
         self.assertIn("fetch('/api/plan/vias')", trenes)
         self.assertIn('superficie: redDeVias(de(false)), tuneles: redDeVias(de(true))', vias)
-        self.assertIn('const { punto, tramo } = enVia(t);', trenes)
+        self.assertIn('const { punto, tramo } = estado.trenesEnVia.get(t.viaje) || enVia(estado, t);', trenes)
         self.assertIn('ENGANCHE_M = 120', vias)
 
     def test_lineas_obedece_al_selector_de_arriba(self):
@@ -5318,3 +5318,62 @@ class TestTrenEnLaViaQueSeVe(unittest.TestCase):
         self.assertIsNone(lejos['tramo'], 'y sin tramo: no se inventa una vía que no está')
         self.assertIsNotNone(self.s['medio'], 'hay una vía a menos de 250 m: se pega a ella')
         self.assertGreater(self.s['medio'], 25, 'el enganche entre dos vías no se dibuja: el tren no se pega a él')
+
+
+HARNES_SEGUIR_TREN = r"""
+const v = await import(process.argv[2] + '/vias.js');
+const tr = await import(process.argv[2] + '/trenes.js');
+const sg = await import(process.argv[2] + '/seguimiento.js');
+const u = await import(process.argv[2] + '/util.js');
+const M = 1 / 111320;
+const recta = (lat0, lon0, n, dlon = 0.0003) => Array.from({ length: n }, (_, i) => [lat0, lon0 + i * dlon]);
+const grafo = v.grafoVias([recta(43, -2, 60)]);
+const tren = { viaje: 'v1', grupo: 'euskotren', linea: 'T1', lat: 43 + 80 * M, lon: -2 + 10 * 0.0003,
+  hacia_siguiente: [[43 + 80 * M, -2 + 10 * 0.0003], [43, -2 + 40 * 0.0003]] };
+const estado = { grafosVias: { euskotren: grafo }, vias: {}, trenes: [tren], marcadores: new Map() };
+// Antes de #219 (segunda vuelta) el seguimiento de un tren salía de su posición en los datos
+if (tr.trenesEnVia) estado.trenesEnVia = tr.trenesEnVia(estado);
+const pos = sg.posicionDibujada ? sg.posicionDibujada(estado, 'euskotren', tren) : [tren.lat, tren.lon];
+const icono = estado.trenesEnVia?.get('v1')?.punto || null;
+// Vía de norte a sur y un punto a ~245 m al este: con celdas de 0,0005° (~40 m de longitud a 43° N) quedan 7 celdas
+const ns = Array.from({ length: 40 }, (_, i) => [43 + i * 0.000225, -1.99951]);
+const gNS = v.grafoVias([ns]);
+const este = [43 + 20 * 0.000225, -1.99951 + 0.003014];
+const pegadoEste = v.pegarAVia ? v.pegarAVia(gNS, este) : null;
+console.log(JSON.stringify({
+  seguir: { antes: Math.round(Math.abs(tren.lat - 43) * 111320), pos: Math.abs(pos[0] - 43) * 111320, igualIcono: !!icono && pos[0] === icono[0] && pos[1] === icono[1] },
+  este: { d: Math.round(u.distM(este, [este[0], -1.99951])), pegado: pegadoEste && Math.round(u.distM(este, pegadoEste)) },
+}));
+"""
+
+
+class TestSeguirUnTrenDesdeLaVia(unittest.TestCase):
+    """#219, segunda vuelta: el halo, el destino y el recorrido de un tren seguido salen del punto donde se dibuja su
+    icono (sobre la vía), no de su posición en los datos; y la búsqueda de vía cercana cubre el radio en los dos ejes."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestSeguirUnTrenDesdeLaVia._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar los módulos (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'seguir_tren.mjs'
+                guion.write_text(HARNES_SEGUIR_TREN, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestSeguirUnTrenDesdeLaVia._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestSeguirUnTrenDesdeLaVia._salida
+
+    def test_seguir_un_tren_a_80_m_de_la_via_sale_del_punto_pegado(self):
+        s = self.s['seguir']
+        self.assertGreater(s['antes'], 50, 'el caso: el tren de los datos está a 80 m de la vía')
+        self.assertLess(s['pos'], 15, f'el halo y el recorrido seguido salen a {s["pos"]:.0f} m de la vía')
+        self.assertTrue(s['igualIcono'], 'del mismo punto que el icono del tren')
+
+    def test_la_via_cercana_se_encuentra_tambien_al_este_y_al_oeste(self):
+        e = self.s['este']
+        self.assertTrue(240 <= e['d'] <= 250, e)
+        self.assertIsNotNone(e['pegado'], f'una vía a {e["d"]} m al este (dentro de 250 m) se tiene que encontrar')
+        self.assertLessEqual(e['pegado'], 250)
