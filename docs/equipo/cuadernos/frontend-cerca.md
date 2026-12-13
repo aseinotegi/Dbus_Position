@@ -64,5 +64,5 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 - Dar por hecho qué capa es por el color que «parece»: la «línea del Topo» de #217 eran los tramos de Renfe.
   Reproducir con un fixture y contar las polilíneas por pane en cada estado (`comprobar_viaje_sin_lineas`, #218).
 - Un fichero de pruebas nuevo en `tests/operadores/` es de modelos-investigador (zonas.json): las de frontend van
-  en `test_frontal.py`, en una clase nueva al final para que el conflicto con otra rama sea solo de añadir (#234).
+  en `test_frontal.py`, en una clase propia junto a las de su tema (no al final: ahí añaden las demás ramas) (#234).
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
