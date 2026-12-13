@@ -23,6 +23,10 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   humo exige las dos cosas: fila a ≤ 30 px y nota nunca partida (`notaPartida` en `JS_ADV_FILAS`).
 - **Lo que pide el plan** (#209): `fecha` y `hora` siempre; coordenadas a 5 decimales (~1 m), no más precisión de
   la necesaria.
+- **El buscador manda `cerca`** (#250, v0.78.x): con 3 decimales (~100 m). Destino: tu ubicación útil, si no lo
+  elegido en «Desde», si no `estado.puntoCerca`; origen: solo la ubicación. Lo decide `puntoCerca` (pura) en
+  `buscalugar.js`, que lee `window.estado` y recuerda lo elegido por id de campo (`CAMPO_ORIGEN`), sin tocar
+  `planifica.js`. Si algún día `planifica.js` pasa `cerca: origen`, la opción ya existe y manda sobre lo de por omisión.
 
 ## Trampas
 - **Ids de lugar según el día** (#209 → #211, Q33): el id de un lugar dependía de la red del día. Pedir mañana con el
@@ -59,6 +63,9 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 - **Texto para el lector** (#234): `oido(clave, visible)` parte la traducción por el hueco y deja lo de alrededor en
   `.sr` («Sal a las» 11:03). Así vale en las tres lenguas sin duplicar la hora; guiones y «·» llevan `aria-hidden`.
 - `planifica.js` no lo importa `app.js`: usa lo que `app.js` publica en `window` (mapa, estado, limitarAlFondo).
+- **Lo elegido en un campo se olvida al escribir o con `poner`** (#250): `poner` lo usa `pintarDesde` para el lugar de
+  Cerca, por eso el destino cae a `estado.puntoCerca` y no a «Desde». Ojo: «Desde» vive dentro de `#adv-viaje`, que se
+  oculta al reescribir el destino; lo elegido sigue valiendo (no se mira si se ve).
 
 ## Errores que no se repiten
 - Probar el viaje solo a 1280 px o con un trayecto corto: los fallos de #209 salieron a 360–412 px con Tolosa y
