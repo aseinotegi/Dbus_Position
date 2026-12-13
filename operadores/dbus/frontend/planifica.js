@@ -7,7 +7,7 @@ import { ubicacionUtil, nombreLugar } from './cerca.js';
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
-  htmlFila, htmlDetalle, notaHonesta, colorTramo } from './viaje.js';
+  htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones, desplazarALista } from './viaje.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
@@ -186,11 +186,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
     pintar(d, aviso);
   }
+  // La hoja se desplaza hasta la primera opción, sin dejar un trozo suelto de la nota encima (desplazarALista)
   function aLaPrimera() {
-    const primera = $p('#adv-lista .adv-fila'), cuerpo = $p('#hoja-cuerpo');
+    const primera = $p('#adv-lista .adv-fila'), cuerpo = $p('#hoja-cuerpo'), aviso = $p('#adv-nota');
     if (!primera || !cuerpo) return;
     const zoom = cuerpo.getBoundingClientRect().height / (cuerpo.clientHeight || 1) || 1;     // «Texto grande» aumenta la hoja con CSS zoom
-    cuerpo.scrollTop += (primera.getBoundingClientRect().top - cuerpo.getBoundingClientRect().top) / zoom - 8;
+    const n = aviso?.textContent.trim() ? aviso.getBoundingClientRect() : null;
+    cuerpo.scrollTop += desplazarALista({ cuerpo: cuerpo.getBoundingClientRect().top, fila: primera.getBoundingClientRect().top, zoom,
+      nota: n ? n.top : null, notaFin: n ? n.bottom : null });
   }
   // Si desplazas la hoja tú, ya no se mueve sola
   ['touchstart', 'wheel'].forEach((e) => $p('#hoja-cuerpo').addEventListener(e, () => { v.desplazar = false; }, { passive: true }));
@@ -202,9 +205,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     capaPlan.clearLayers();
   }
   function pintar(d, aviso) {
-    const its = d.itinerarios || [];
-    v.datos = d;
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i)}</li>`).join('');
+    const its = ordenarOpciones(d.itinerarios);          // por llegada; la fila, el detalle y el mapa usan los mismos índices
+    v.datos = { ...d, itinerarios: its };
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
     $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);

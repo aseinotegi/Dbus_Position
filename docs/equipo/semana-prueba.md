@@ -6,6 +6,10 @@ desarrollo activos cuando empezó. «Mismo agente» = sí, o «no:» y el motivo
 
 | Tarea | PR | Especialista | Inicio | Fusión | Vueltas R/P | A la vez | Mismo agente | Choques o fallos de integración |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| #226 vías desde Geofabrik | #238 | backend-datos-1 | 13/12 ~11:50 | 13/12 (0.77.6) | 1/1 (conjunto) | 3 | sí | ninguno (solo `MINIMO_PRUEBAS`) |
+| #219 trenes en la vía | #237 | frontend-mapa-1 | 13/12 ~11:55 | 13/12 (0.77.7) | 3/1 (conjunto) | 3 | sí | ninguno (solo `MINIMO_PRUEBAS`) |
+| #234 filas de «¿A dónde vas?» | #239 | frontend-cerca-1 | 13/12 ~12:10 | 13/12 (0.78.0) | 2/1 (conjunto) | 3 | sí | CI roja en la 1.ª entrega (humo propio ≠ `humo.py`) |
+| #232 plantilla del PR | #242 | operacion | 13/12 ~13:05 | 13/12 13:38 | 1/– | 3 | sí | ninguno |
 
 ## En curso al empezar la prueba (no cuentan para la comparación)
 
@@ -23,5 +27,12 @@ desarrollo activos cuando empezó. «Mismo agente» = sí, o «no:» y el motivo
 | Día | 5 h | Semanal |
 | --- | --- | --- |
 | 13/12 10:06 | 46 % | 33 % |
+| 13/12 13:40 | 4 % (tras reinicio 13:10) | 40 % |
 
 ## Casos de cuaderno (para el resumen del 17/12)
+
+- **Sirvió**: frontend-mapa-1 (#237) leyó en su cuaderno «comprobar quién usa `veh.lat`» después de la 1.ª vuelta y
+  la 2.ª entrega ya cubría todo lo que dibuja un tren seguido. backend-datos-1 (#238) partió de la nota de relevo de
+  #222 y no repitió el error de añadir un servidor de terceros.
+- **No sirvió (aún)**: frontend-cerca-1 (#239) entregó «0 fallos» de un humo propio con la CI en rojo; el aprendizaje
+  ya está en su cuaderno y en `comun.md`. También perdió ~20 min con un `pgrep` que se encontraba a sí mismo.

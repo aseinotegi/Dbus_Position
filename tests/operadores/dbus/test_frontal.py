@@ -198,7 +198,7 @@ class TestPagina(unittest.TestCase):
         self.assertEqual(manejador.guess_type(manejador.__new__(manejador), 'vehiculos/bus.webp'), 'image/webp')
         self.assertIn("<div class=\"cuerpo\" style=\"transform:rotate(${rumbo}deg)\">${imgVehiculo('dbus')}</div>", buses)
         self.assertIn('${imgVehiculo(t.grupo)}', trenes)
-        self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;', trenes)
+        self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(tramo ? { hacia_siguiente: tramo } : t) : null;', trenes)
 
     def test_informacion_ensena_la_version_del_changelog(self):
         # Usuario (9/12/2026): comprobar en Información si la versión desplegada es la última
@@ -260,7 +260,7 @@ class TestPagina(unittest.TestCase):
         vias = (FRONTAL / 'vias.js').read_text(encoding='utf-8')
         self.assertIn("fetch('/api/plan/vias')", trenes)
         self.assertIn('superficie: redDeVias(de(false)), tuneles: redDeVias(de(true))', vias)
-        self.assertIn('const c = tramoPorVia(t.grupo, t.hacia_siguiente);', trenes)
+        self.assertIn('const { punto, tramo } = estado.trenesEnVia.get(t.viaje) || enVia(estado, t);', trenes)
         self.assertIn('ENGANCHE_M = 120', vias)
 
     def test_lineas_obedece_al_selector_de_arriba(self):
@@ -4772,11 +4772,12 @@ class TestADondeVas203(unittest.TestCase):
     def test_la_madrugada_sale_como_hora_de_reloj_con_mas_un_dia_una_vez(self):
         self.assertEqual(self.s['hora'], [{'hora': '00:21', 'dias': 1}, {'hora': '23:59', 'dias': 0}, {'hora': '00:05', 'dias': 0}, {'hora': '01:03', 'dias': 1}])
         buho = self.s['filas']['buho']
-        self.assertEqual(buho, '23:50 29 desde Okendo llegas 00:21 (+1 día) horario ›', 'sube a las 23:50 y llega pasada la medianoche')
+        self.assertEqual(buho, 'Sal a las 23:40 – llegas 00:21 (+1 día) 20 min 29 23:50 · desde Okendo 10 min a pie horario ›',
+                         'sale de casa a las 23:40, sube a las 23:50 y llega pasada la medianoche (#234: salida de casa – llegada)')
         self.assertNotIn('24:', buho)
         madrugada = self.s['filas']['madrugada']
         self.assertEqual(madrugada.count('(+1 día)'), 1, f'«(+1 día)» solo en la primera hora que cruza: {madrugada}')
-        self.assertTrue(madrugada.startswith('00:10 (+1 día)'), madrugada)
+        self.assertTrue(madrugada.startswith('Sal a las 00:01 (+1 día)'), f'la marca va en la salida de casa, la primera que se lee: {madrugada}')
         detalle = self.s['detalle']['buho']
         self.assertEqual(detalle.count('(+1 día)'), 1, detalle)
         self.assertNotIn('24:', detalle)
@@ -4789,7 +4790,7 @@ class TestADondeVas203(unittest.TestCase):
         self.assertEqual(f['conTr'], [['etq-directo', 'en directo']])
         self.assertEqual(f['mixto'], [['etq-horario', 'horario']], 'con un vehículo sin tiempo real, la opción no se vende «en directo»')
         self.assertEqual(self.s['detalle']['mixto'], [['etq-directo', 'en directo'], ['etq-horario', 'horario']], 'en el detalle, cada tramo con lo suyo')
-        self.assertEqual(f['andando'], '18:00 20 min a pie llegas 18:12 ›', 'andando no lleva etiqueta de horario')
+        self.assertEqual(f['andando'], 'A pie 20 min 400 m · llegas 18:12 ›', 'andando: sin rango ni etiqueta de horario (#234)')
         self.assertTrue(f['aria'])
         self.assertFalse(f['esc'], 'los nombres se escapan')
 
@@ -4838,6 +4839,202 @@ class TestADondeVas203(unittest.TestCase):
                       'Dentro de 1 hora', 'Salir a las…', 'Hora de salida', 'Ver el primero del día siguiente', 'Desde', 'Día'):
             self.assertIn(f"'{texto}':", eu, f'euskera: {texto}')
             self.assertIn(f"'{texto}':", en, f'inglés: {texto}')
+
+
+# #234: la fila de cada opción de «¿A dónde vas?» (salida de casa – llegada, duración, minutos a pie y etiqueta) y el orden
+# de la lista por llegada. Lo puro de viaje.js, en Node, con los diccionarios reales de i18n.js.
+HARNES_234 = r"""
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+const dir = process.argv[2];
+// i18n.js es un script clásico: se evalúa con lo mínimo del navegador y se sacan sus diccionarios
+const caja = { localStorage: { getItem: () => null }, navigator: { languages: ['es'] },
+  document: { documentElement: { classList: { add() {} }, dataset: {} } } };
+vm.createContext(caja);
+vm.runInContext(readFileSync(dir + '/i18n.js', 'utf8') + '\n;globalThis.__dic = { eu: EU, en: EN };', caja);
+const DIC = { es: {}, ...caja.__dic };
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => { let s = DIC[globalThis.idioma][k] || k; if (p) s = s.replace(/\{(\w+)\}/g, (_, a) => p[a] ?? ''); return s; };
+const v = await import(dir + '/viaje.js');
+
+const min = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
+const lugar = (nombre) => ({ id: nombre, nombre, lat: 43.3, lon: -1.98 });
+const pie = (salida, llegada, minutos, metros = minutos * 70) => ({ tipo: 'pie', salida, llegada, minutos, metros, desde: lugar('a'), hasta: lugar('b'), trazo: [] });
+const veh = (salida, llegada, linea, desde, tr = null) => ({ tipo: 'viaje', salida, llegada, linea, color: '#7a2a8a', operador: 'Euskotren', destino_linea: 'Hendaia',
+  paradas: 2, desde: lugar(desde), hasta: lugar('Anoeta'), tiempo_real: tr, trazo: [] });
+const it = (tramos, salida, llegada, extra = {}) => ({ salida, llegada, duracion_min: min(llegada) - min(salida), tramos,
+  transbordos: Math.max(0, tramos.filter((x) => x.tipo !== 'pie').length - 1), etiqueta: null, ...extra });
+const visible = (h) => h.replace(/<span class="sr">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const oido = (h) => h.replace(/<span[^>]*aria-hidden="true"[^>]*>[^<]*<\/span>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+// Las tres líneas de la fila (null si no está)
+const lineas = (h) => ['adv-hora', 'adv-que', 'adv-llega'].map((c) => {
+  const m = h.match(new RegExp(`<span class="${c}">([\\s\\S]*?)</span>\\s*(?=<span class="(adv-que|adv-llega|chev)")`));
+  return m ? visible(m[1]) : null; });
+
+// Gros → Anoeta, domingo 11:00: 15 min a pie hasta Kontxa-Zentroa y el Topo de 11:18
+const gros = it([pie('11:03', '11:18', 15, 1050), veh('11:18', '11:22', 'T1', 'Kontxa-Zentroa')], '11:03', '11:22', { etiqueta: 'la más rápida' });
+const directa = it([pie('11:00', '11:05', 5), veh('11:05', '11:26', '28', 'Gros')], '11:00', '11:26', { etiqueta: 'la más directa' });
+const dos = it([pie('10:55', '10:58', 3), veh('10:58', '11:10', '5', 'Gros'), veh('11:14', '11:26', '17', 'Amara')], '10:55', '11:26', { etiqueta: 'la más directa' });
+const larga = it([veh('09:00', '10:05', 'A1', 'Donostia')], '09:00', '10:05');
+const andando = { ...it([pie('08:00', '08:25', 25, 650)], '08:00', '08:25'), caminando_m: 650, etiqueta: 'la más rápida' };
+const buho = it([pie('23:40', '23:45', 5), veh('23:50', '24:15', 'B4', 'Bulebar')], '23:40', '24:15');
+
+const fila = (x, l = 'es') => { globalThis.idioma = l; const h = v.htmlFila(x, 0); globalThis.idioma = 'es'; return h; };
+const etqs = (x) => Object.fromEntries(['es', 'eu', 'en'].map((l) => { globalThis.idioma = l; const e = v.etiquetaOpcion(x); globalThis.idioma = 'es'; return [l, e]; }));
+const orden = (lista) => v.ordenarOpciones(lista).map((x) => x.id);
+const o = (id, salida, llegada, pieMin = 0, soloPie = false) => ({ id, salida, llegada, duracion_min: min(llegada) - min(salida),
+  tramos: soloPie ? [pie(salida, llegada, pieMin)] : [...(pieMin ? [pie(salida, salida, pieMin)] : []), veh(salida, llegada, '5', 'x')] });
+
+console.log(JSON.stringify({
+  gros: { lineas: lineas(fila(gros)), oido: oido(fila(gros)), eu: visible(fila(gros, 'eu')), en: visible(fila(gros, 'en')),
+    euOido: oido(fila(gros, 'eu')), enOido: oido(fila(gros, 'en')) },
+  directa: lineas(fila(directa)), dos: { lineas: lineas(fila(dos)), html: fila(dos) }, larga: lineas(fila(larga)),
+  andando: { visible: visible(fila(andando)), lineas: lineas(fila(andando)), eu: visible(fila(andando, 'eu')), en: visible(fila(andando, 'en')) },
+  buho: visible(fila(buho)),
+  etiquetas: { rapida: etqs(gros), directa: etqs(directa), menos: etqs(dos), rara: etqs({ ...gros, etiqueta: 'la más bonita' }),
+    nula: etqs({ ...gros, etiqueta: null }), andando: etqs(andando) },
+  duracion: [5, 59, 60, 65, 125].map((n) => v.textoDuracion(n)),
+  aPie: [v.minutosAPie(gros), v.minutosAPie(dos), v.minutosAPie(larga)],
+  orden: {
+    llegada: orden([o('a', '11:00', '11:26'), o('b', '11:03', '11:22'), o('c', '11:05', '11:29')]),
+    empateSalida: orden([o('pronto', '10:50', '11:22'), o('tarde', '11:03', '11:22')]),
+    empatePie: orden([o('mucho', '11:03', '11:22', 12), o('poco', '11:03', '11:22', 4)]),
+    empateTotal: orden([o('primera', '11:03', '11:22'), o('segunda', '11:03', '11:22')]),
+    medianoche: orden([o('pasada', '23:55', '24:05'), o('antes', '23:30', '23:50')]),
+    andandoEmpata: orden([o('bus', '11:10', '11:22'), o('pie', '11:00', '11:22', 22, true)]),
+    noMuta: (() => { const l = [o('x', '11:00', '11:30'), o('y', '11:00', '11:10')]; v.ordenarOpciones(l); return l.map((x) => x.id); })(),
+    vacia: [v.ordenarOpciones(undefined), v.ordenarOpciones([])],
+  },
+  // Cada caso: cuánto se desplaza y dónde quedan, después, la primera fila y el borde de arriba de la nota (px de pantalla)
+  desplazar: [{ nota: 300, notaFin: 316, fila: 320 }, { nota: null, fila: 324 }, { nota: 300, notaFin: 318, fila: 322, zoom: 1.2 },
+    { nota: 300, notaFin: 352, fila: 358 }, { nota: 300, notaFin: 324, fila: 331, zoom: 1.25 }].map((c) => {
+    const d = v.desplazarALista({ cuerpo: 100, ...c }), z = c.zoom || 1;
+    return { d: Math.round(d * 100) / 100, fila: Math.round(c.fila - 100 - d * z), nota: c.nota == null ? null : Math.round(c.nota - 100 - d * z),
+      notaFin: c.notaFin == null ? null : Math.round(c.notaFin - 100 - d * z) }; }),
+  empate: (() => { const otra = it([veh('11:10', '11:22', '28', 'Gros')], '11:10', '11:22');
+    return { conEmpate: v.etiquetaOpcion(gros, [gros, otra]), sinEmpate: v.etiquetaOpcion(gros, [gros, directa]), fila: lineas(v.htmlFila(gros, 0, [otra, gros]))[2],
+      directaConEmpate: v.etiquetaOpcion(directa, [directa, { ...otra, llegada: '11:26' }]) }; })(),
+}));
+"""
+
+
+class TestFilasViaje234(unittest.TestCase):
+    """#234: cada opción dice cuándo salir de casa, cuándo llegas, cuánto dura, cuánto se anda y qué la distingue."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestFilasViaje234._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar viaje.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h234.mjs'
+                guion.write_text(HARNES_234, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestFilasViaje234._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestFilasViaje234._salida
+
+    def test_gros_anoeta_dice_cuando_salir_de_casa_y_cuanto_se_anda(self):
+        l1, l2, l3 = self.s['gros']['lineas']
+        self.assertEqual(l1, '11:03 – 11:22 19 min', 'salida de casa – llegada y la duración, no la hora del Topo')
+        self.assertEqual(l2, 'T1 11:18 · Kontxa-Zentroa', 'la placa, la hora de subir y la parada')
+        self.assertEqual(l3, 'Llega antes 15 min a pie horario', 'etiqueta, minutos a pie y horario')
+
+    def test_la_fila_en_euskera_e_ingles(self):
+        g = self.s['gros']
+        self.assertEqual(g['eu'], '11:03 – 11:22 19 min T1 11:18 · Kontxa-Zentroa Lehenago iristen da 15 min oinez ordutegia ›')
+        self.assertEqual(g['en'], '11:03 – 11:22 19 min T1 11:18 · Kontxa-Zentroa Arrives first 15 min walk scheduled ›')
+
+    def test_el_lector_de_pantalla_oye_sal_a_las_llegas_y_desde(self):
+        g = self.s['gros']
+        self.assertTrue(g['oido'].startswith('Sal a las 11:03 llegas 11:22 19 min T1 11:18 desde Kontxa-Zentroa'), g['oido'])
+        self.assertNotIn('–', g['oido'], 'el guion entre horas no se lee')
+        self.assertNotIn('·', g['oido'], 'los separadores no se leen')
+        self.assertTrue(g['euOido'].startswith('Irteera 11:03 iritsiera 11:22'), g['euOido'])
+        self.assertTrue(g['enOido'].startswith('Leave at 11:03 arrive 11:22'), g['enOido'])
+
+    def test_la_hora_del_vehiculo_se_omite_si_es_la_de_salir(self):
+        self.assertEqual(self.s['larga'][1], 'A1 Donostia', 'sin andar al principio, la hora de subir es la de salir: no se repite')
+        self.assertEqual(self.s['larga'][2], 'horario', 'sin minutos a pie ni etiqueta, solo «horario»')
+
+    def test_placas_en_orden_con_separador_que_no_se_lee(self):
+        self.assertEqual(self.s['dos']['lineas'][1], '5 › 17 10:58 · Gros')
+        self.assertIn('<span class="adv-tras" aria-hidden="true">›</span>', self.s['dos']['html'])
+
+    def test_duracion_desde_una_hora_con_horas_y_minutos(self):
+        self.assertEqual(self.s['duracion'], ['5 min', '59 min', '1 h', '1 h 5 min', '2 h 5 min'], 'como Google Maps: «1 h» y «1 h 5 min»')
+        self.assertEqual(self.s['larga'][0], '09:00 – 10:05 1 h 5 min')
+
+    def test_minutos_a_pie_suman_todos_los_tramos_a_pie(self):
+        self.assertEqual(self.s['aPie'], [15, 3, 0])
+
+    def test_etiquetas_en_tres_idiomas_y_una_desconocida_no_se_pinta(self):
+        e = self.s['etiquetas']
+        self.assertEqual(e['rapida'], {'es': 'Llega antes', 'eu': 'Lehenago iristen da', 'en': 'Arrives first'})
+        self.assertEqual(e['directa'], {'es': 'Sin transbordo', 'eu': 'Aldaketarik gabe', 'en': 'No changes'})
+        self.assertEqual(e['menos'], {'es': 'Menos transbordos', 'eu': 'Aldaketa gutxiago', 'en': 'Fewer changes'},
+                         '«la más directa» con un transbordo no es «sin transbordo»')
+        self.assertEqual(e['rara'], {'es': '', 'eu': '', 'en': ''}, 'un valor que no conocemos no se pinta')
+        self.assertEqual(e['nula'], {'es': '', 'eu': '', 'en': ''})
+        self.assertEqual(self.s['directa'][2], 'Sin transbordo 5 min a pie horario')
+
+    def test_andando_dice_a_pie_sin_rango_ni_etiqueta(self):
+        a = self.s['andando']
+        self.assertEqual(a['lineas'], ['A pie 25 min', '650 m · llegas 08:25', None], 'sin L3: ni etiqueta (aunque la API la mande) ni «horario»')
+        self.assertNotIn('–', a['visible'], 'andando no lleva rango')
+        self.assertEqual(self.s['etiquetas']['andando'], {'es': '', 'eu': '', 'en': ''})
+        self.assertEqual(a['eu'], 'Oinez 25 min 650 m · iritsiera 08:25 ›')
+        self.assertEqual(a['en'], 'On foot 25 min 650 m · arrive 08:25 ›')
+
+    def test_mas_un_dia_una_sola_vez_en_orden_de_lectura(self):
+        b = self.s['buho']
+        self.assertEqual(b, '23:40 – 00:15 (+1 día) 35 min B4 23:50 · Bulebar 5 min a pie horario ›')
+        self.assertNotIn('24:', b)
+
+    def test_la_lista_se_ordena_por_llegada(self):
+        o = self.s['orden']
+        self.assertEqual(o['llegada'], ['b', 'a', 'c'], 'llegadas 11:22, 11:26, 11:29')
+        self.assertEqual(o['empateSalida'], ['tarde', 'pronto'], 'si llegan a la vez, primero la que deja salir más tarde')
+        self.assertEqual(o['empatePie'], ['poco', 'mucho'], 'y después la que menos se anda')
+        self.assertEqual(o['empateTotal'], ['primera', 'segunda'], 'empate total: el orden de la API')
+        self.assertEqual(o['medianoche'], ['antes', 'pasada'], '24:05 va después de 23:50')
+        self.assertEqual(o['andandoEmpata'], ['pie', 'bus'], 'andando, si empata en la llegada, va primero')
+        self.assertEqual(o['noMuta'], ['x', 'y'], 'no cambia la lista de la respuesta')
+        self.assertEqual(o['vacia'], [[], []])
+
+    def test_la_hoja_llega_a_la_primera_opcion_sin_un_trozo_suelto_de_la_nota(self):
+        # El punto suelto bajo «Hoy · hh:mm» era el final de «3 opciones», cortado al desplazar hasta la primera fila. Y la
+        # primera opción sigue a 30 px o menos del borde (el humo lo exige: en eu con letra grande la nota no cabe)
+        corta, sin_nota, grande_cabe, aviso, grande_no_cabe = self.s['desplazar']
+        self.assertEqual(corta, {'d': 196, 'fila': 24, 'nota': 4, 'notaFin': 20}, 'una línea: la nota entera a la vista, 4 px de aire')
+        self.assertEqual(sin_nota, {'d': 216, 'fila': 8, 'nota': None, 'notaFin': None}, 'sin nota, la fila con 8 px de aire')
+        self.assertEqual(grande_cabe['nota'], 5, f'con zoom 1,2, si cabe, también la nota entera: {grande_cabe}')
+        self.assertEqual(aviso, {'d': 252, 'fila': 6, 'nota': -52, 'notaFin': 0},
+                         'con un aviso de varias líneas manda la fila: la nota sale entera por arriba, nada suelto')
+        self.assertEqual(grande_no_cabe['notaFin'], 0, grande_no_cabe)
+        self.assertLessEqual(grande_no_cabe['fila'], 30, grande_no_cabe)
+        for caso in self.s['desplazar']:
+            self.assertTrue(0 <= caso['fila'] <= 30, f'la primera opción a 30 px o menos del borde: {caso}')
+            self.assertTrue(caso['nota'] is None or caso['nota'] >= 0 or caso['notaFin'] <= 0, f'la nota, entera o fuera, nunca partida: {caso}')
+
+    def test_llega_antes_no_se_pinta_si_otra_llega_en_el_mismo_minuto(self):
+        e = self.s['empate']
+        self.assertEqual(e['conEmpate'], '', 'con otra opción que llega a las 11:22 también, «Llega antes» no es verdad')
+        self.assertEqual(e['sinEmpate'], 'Llega antes')
+        self.assertEqual(e['fila'], '15 min a pie horario', 'la fila tampoco la pinta')
+        self.assertEqual(e['directaConEmpate'], 'Sin transbordo', 'el empate solo afecta a «Llega antes»')
+
+    def test_la_lista_ordenada_es_la_que_usan_la_fila_el_detalle_y_el_mapa(self):
+        # Tras reordenar, al tocar una fila se abre esa opción: pintar guarda la lista ordenada y alternar(i) la usa
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        cuerpo = re.search(r'function pintar\(d, aviso\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertIn('const its = ordenarOpciones(d.itinerarios);', cuerpo)
+        self.assertIn('v.datos = { ...d, itinerarios: its };', cuerpo)
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', cuerpo)
+        self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
+        self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
 
 HARNES_CENTRAR_UBICACION = r"""
@@ -5331,3 +5528,128 @@ class TestCercaDeTiViva208(unittest.TestCase):
         self.assertIn('2 min', t['trasRapido'], t)
         self.assertEqual(t['cambios'], 0, f'el refresco viejo (6 min) no pisa al nuevo (2 min): {t}')
         self.assertEqual(t['cerca'], 2, t)
+
+
+HARNES_TREN_EN_VIA = r"""
+const v = await import(process.argv[2] + '/vias.js');
+const u = await import(process.argv[2] + '/util.js');
+// Vía recta de oeste a este (un punto cada ~24 m, como la capa fundida) y la distancia de un punto a ella
+const recta = (lat0, lon0, n, dlon = 0.0003) => Array.from({ length: n }, (_, i) => [lat0, lon0 + i * dlon]);
+const via = recta(43, -2, 60);
+const grafo = v.grafoVias([via]);
+const aVia = (p) => Math.abs(p[0] - 43) * 111320;
+const M = 1 / 111320;                                   // un metro de latitud en grados
+// Antes de #219 el tren se dibujaba en su posición estimada (sobre el trazado GTFS, no sobre la vía que se ve)
+const colocar = v.trenEnVia || ((g, t) => ({ punto: [t.lat, t.lon], tramo: null }));
+const estacion = via[40];
+const cerca = { lat: 43 + 80 * M, lon: -2 + 10 * 0.0003, hacia_siguiente: [[43 + 80 * M, -2 + 10 * 0.0003], [43 + 60 * M, -2 + 25 * 0.0003], estacion] };
+const lejos = { lat: 43 + 400 * M, lon: -2 + 10 * 0.0003, hacia_siguiente: [[43 + 400 * M, -2 + 10 * 0.0003], estacion] };
+const r1 = colocar(grafo, cerca), r2 = colocar(grafo, lejos);
+// Dos vías en L con un hueco de ~70 m que salva el enganche (no se dibuja): en medio del hueco no hay vía
+const a = recta(43.01, -2, 10), b = recta(43.01, -2 + 9 * 0.0003 + 0.0009, 10);
+const gL = v.grafoVias([a, b]);
+const medio = [43.01, -2 + 9 * 0.0003 + 0.00045];
+const pegadoMedio = v.pegarAVia ? v.pegarAVia(gL, medio) : null;
+console.log(JSON.stringify({
+  cerca: { antes: Math.round(aVia([cerca.lat, cerca.lon])), punto: aVia(r1.punto),
+    tramo: r1.tramo && { n: r1.tramo.length, empieza: r1.tramo[0], maxVia: Math.max(...r1.tramo.map(aVia)), fin: u.distM(r1.tramo[r1.tramo.length - 1], estacion) } },
+  puntoCerca: r1.punto,
+  lejos: { punto: r2.punto, tramo: r2.tramo, propio: [lejos.lat, lejos.lon] },
+  medio: pegadoMedio && Math.round(u.distM(pegadoMedio, medio)),
+}));
+"""
+
+
+class TestTrenEnLaViaQueSeVe(unittest.TestCase):
+    """#219: el tren estimado va sobre el trazado GTFS y la vía que se dibuja es la de OSM (hasta ~200 m de diferencia).
+    Se dibuja sobre la vía visible y su tramo hasta la próxima estación sale de él; lejos de toda vía, sin inventar."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestTrenEnLaViaQueSeVe._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar vias.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'tren_via.mjs'
+                guion.write_text(HARNES_TREN_EN_VIA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestTrenEnLaViaQueSeVe._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestTrenEnLaViaQueSeVe._salida
+
+    def test_un_tren_a_mas_de_50_m_de_la_via_se_dibuja_sobre_ella_con_su_tramo(self):
+        c = self.s['cerca']
+        self.assertGreater(c['antes'], 50, 'el caso de prueba: el tren estimado está a 80 m de la vía')
+        self.assertLess(c['punto'], 15, f'el tren se dibuja a {c["punto"]:.0f} m de la vía que se ve')
+        self.assertIsNotNone(c['tramo'], 'con vía y camino hasta la estación, hay tramo')
+        self.assertEqual(c['tramo']['empieza'], self.s['puntoCerca'], 'el tramo sale del tren, no de otro sitio')
+        self.assertLess(c['tramo']['maxVia'], 15, 'el tramo va entero por la vía')
+        self.assertLess(c['tramo']['fin'], 15, 'y llega a la próxima estación')
+
+    def test_lejos_de_la_via_no_se_mueve_ni_se_inventa_tramo_ni_vale_un_enganche(self):
+        lejos = self.s['lejos']
+        self.assertEqual(lejos['punto'], lejos['propio'], 'a 400 m de toda vía, el tren va en su posición')
+        self.assertIsNone(lejos['tramo'], 'y sin tramo: no se inventa una vía que no está')
+        self.assertIsNotNone(self.s['medio'], 'hay una vía a menos de 250 m: se pega a ella')
+        self.assertGreater(self.s['medio'], 25, 'el enganche entre dos vías no se dibuja: el tren no se pega a él')
+
+
+HARNES_SEGUIR_TREN = r"""
+const v = await import(process.argv[2] + '/vias.js');
+const tr = await import(process.argv[2] + '/trenes.js');
+const sg = await import(process.argv[2] + '/seguimiento.js');
+const u = await import(process.argv[2] + '/util.js');
+const M = 1 / 111320;
+const recta = (lat0, lon0, n, dlon = 0.0003) => Array.from({ length: n }, (_, i) => [lat0, lon0 + i * dlon]);
+const grafo = v.grafoVias([recta(43, -2, 60)]);
+const tren = { viaje: 'v1', grupo: 'euskotren', linea: 'T1', lat: 43 + 80 * M, lon: -2 + 10 * 0.0003,
+  hacia_siguiente: [[43 + 80 * M, -2 + 10 * 0.0003], [43, -2 + 40 * 0.0003]] };
+const estado = { grafosVias: { euskotren: grafo }, vias: {}, trenes: [tren], marcadores: new Map() };
+// Antes de #219 (segunda vuelta) el seguimiento de un tren salía de su posición en los datos
+if (tr.trenesEnVia) estado.trenesEnVia = tr.trenesEnVia(estado);
+const pos = sg.posicionDibujada ? sg.posicionDibujada(estado, 'euskotren', tren) : [tren.lat, tren.lon];
+const icono = estado.trenesEnVia?.get('v1')?.punto || null;
+// Vía de norte a sur y un punto a ~245 m al este: con celdas de 0,0005° (~40 m de longitud a 43° N) quedan 7 celdas
+const ns = Array.from({ length: 40 }, (_, i) => [43 + i * 0.000225, -1.99951]);
+const gNS = v.grafoVias([ns]);
+const este = [43 + 20 * 0.000225, -1.99951 + 0.003014];
+const pegadoEste = v.pegarAVia ? v.pegarAVia(gNS, este) : null;
+console.log(JSON.stringify({
+  seguir: { antes: Math.round(Math.abs(tren.lat - 43) * 111320), pos: Math.abs(pos[0] - 43) * 111320, igualIcono: !!icono && pos[0] === icono[0] && pos[1] === icono[1] },
+  este: { d: Math.round(u.distM(este, [este[0], -1.99951])), pegado: pegadoEste && Math.round(u.distM(este, pegadoEste)) },
+}));
+"""
+
+
+class TestSeguirUnTrenDesdeLaVia(unittest.TestCase):
+    """#219, segunda vuelta: el halo, el destino y el recorrido de un tren seguido salen del punto donde se dibuja su
+    icono (sobre la vía), no de su posición en los datos; y la búsqueda de vía cercana cubre el radio en los dos ejes."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestSeguirUnTrenDesdeLaVia._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar los módulos (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'seguir_tren.mjs'
+                guion.write_text(HARNES_SEGUIR_TREN, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestSeguirUnTrenDesdeLaVia._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestSeguirUnTrenDesdeLaVia._salida
+
+    def test_seguir_un_tren_a_80_m_de_la_via_sale_del_punto_pegado(self):
+        s = self.s['seguir']
+        self.assertGreater(s['antes'], 50, 'el caso: el tren de los datos está a 80 m de la vía')
+        self.assertLess(s['pos'], 15, f'el halo y el recorrido seguido salen a {s["pos"]:.0f} m de la vía')
+        self.assertTrue(s['igualIcono'], 'del mismo punto que el icono del tren')
+
+    def test_la_via_cercana_se_encuentra_tambien_al_este_y_al_oeste(self):
+        e = self.s['este']
+        self.assertTrue(240 <= e['d'] <= 250, e)
+        self.assertIsNotNone(e['pegado'], f'una vía a {e["d"]} m al este (dentro de 250 m) se tiene que encontrar')
+        self.assertLessEqual(e['pegado'], 250)

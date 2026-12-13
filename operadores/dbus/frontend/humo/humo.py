@@ -2800,13 +2800,26 @@ def adv_itinerario(pie, sube, llega, linea, color=None, tiempo_real=None):
                 {'tipo': 'pie', 'desde': lugar(ADV_BAJA, b), 'hasta': lugar('destino', b), 'salida': llega, 'llegada': hm(llega, 6), 'minutos': 6, 'metros': 300, 'trazo': [list(b), list(b)]}]}
 
 
+def adv_andando(salida, llegada, metros=2100):
+    """Una opción solo andando (#234): sin vehículos; la API puede mandarle etiqueta y no debe pintarse."""
+    a, b = ORIGEN, (ORIGEN[0] - 0.006, ORIGEN[1] - 0.004)
+    lugar = lambda n, p: {'id': n, 'nombre': n, 'lat': p[0], 'lon': p[1]}
+    return {'salida': salida, 'llegada': llegada, 'duracion_min': 30, 'transbordos': 0, 'caminando_m': metros, 'con_tiempo_real': 0, 'vehiculos': 0,
+            'etiqueta': 'la más directa', 'tramos': [{'tipo': 'pie', 'desde': lugar('origen', a), 'hasta': lugar('destino', b), 'salida': salida,
+                                                      'llegada': llegada, 'minutos': 30, 'metros': metros, 'trazo': [list(a), list(b)]}]}
+
+
 JS_ADV_FILAS = """() => {
   const caja = (el) => el && el.getBoundingClientRect();
   const pisa = (a, b) => a && b && a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
   const cuerpo = document.querySelector('#hoja-cuerpo');
-  return { desborda: cuerpo.scrollWidth > cuerpo.clientWidth + 1, filas: [...document.querySelectorAll('#adv-lista .adv-fila')].map((f) => {
+  // «N opciones» (con su aviso) se ve entera o no se ve: nunca un trozo suelto bajo el borde de arriba de la hoja (#234)
+  const nota = document.querySelector('#adv-nota'), n = caja(nota), cb = caja(cuerpo);
+  const notaPartida = !!(nota && nota.textContent.trim() && n.height && n.top < cb.top - 1 && n.bottom > cb.top + 1);
+  return { desborda: cuerpo.scrollWidth > cuerpo.clientWidth + 1, notaPartida, filas: [...document.querySelectorAll('#adv-lista .adv-fila')].map((f) => {
+    // La fila «A pie» (#234) no tiene tercera línea (.adv-llega): se mide lo que hay
     const r = caja(f), h = caja(f.querySelector('.adv-hora')), q = caja(f.querySelector('.adv-que')), l = caja(f.querySelector('.adv-llega')), c = caja(f.querySelector('.chev'));
-    const fuera = [h, q, l, c].some((x) => x.left < r.left - 1 || x.right > r.right + 1);
+    const fuera = [h, q, l, c].filter(Boolean).some((x) => x.left < r.left - 1 || x.right > r.right + 1);
     return { texto: f.innerText.replace(/\\s+/g, ' ').trim(), alto: r.height, solapa: pisa(h, q) || pisa(h, l) || pisa(q, c) || pisa(l, c) || pisa(q, l), fuera };
   }), botones: [...document.querySelectorAll('#adv .adv-cuando button, #adv .adv-dias button, .lugar-sug, #adv-borrar:not([hidden])')]
     .filter((b) => b.checkVisibility()).map((b) => { const r = caja(b); return { t: b.innerText.trim() || b.getAttribute('aria-label'), alto: r.height, ancho: r.width,
@@ -2852,7 +2865,12 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
                 preparadas.add(manana)
                 return route.fulfill(status=503, headers={'Retry-After': '3'}, content_type='application/json',
                                      body=json.dumps({'detail': 'La red de ese día aún se está preparando'}))
+            m = int(hora[:2]) * 60 + int(hora[3:])
+            mas = lambda n: f'{(m + n) // 60:02d}:{(m + n) % 60:02d}'
             its = ([] if hora == '23:30' else [adv_itinerario('23:40', '23:50', '24:15', 'B4', '#1f2a5c')] if hora == '22:00'
+                   # «+1 h» (#234): como las da la API, desordenadas por llegada y con una solo andando; se pintan por llegada
+                   else [adv_andando(hora, mas(40)), adv_itinerario(hora, hora, mas(5), '28', '#2b8a3e'), adv_itinerario(hora, hora, hora, 'BU08')]
+                   if hora == '19:00'
                    else [adv_itinerario(hora, hora, hora, 'BU08', None, 'Lurraldebus' if hora == '18:00' else None),
                          adv_itinerario(hora, hora, hora, '28', '#2b8a3e')])
             cuerpo = {'fecha': fecha, 'hora': hora, 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
@@ -2890,6 +2908,8 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         m = ev(JS_ADV_FILAS)
         if m['desborda']:
             fallos.append(f'{donde}: la hoja se desborda a lo ancho ({paso})')
+        if m['notaPartida']:
+            fallos.append(f'{donde}: «{nota()}» queda partida bajo el borde de arriba de la hoja ({paso})')
         for f in m['filas']:
             if f['solapa'] or f['fuera'] or f['alto'] < 48:
                 fallos.append(f'{donde}: fila con solapes, fuera o de menos de 48 px ({paso}): {f}')
@@ -2958,6 +2978,12 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             fallos.append(f'{donde}: con «+1 h» cada opción lleva «horario» ({etiquetas})')
         if ev("document.querySelector('#adv-honesta').textContent") != ev("t('Horas según horario. El tiempo real aparece cuando el bus está en marcha.')"):
             fallos.append(f'{donde}: falta la nota honesta con opciones solo de horario')
+        orden = ev("[...document.querySelectorAll('#adv-lista .adv-fila')].map((f) => (f.querySelector('.adv-placas') || f.querySelector('.adv-hora')).innerText.replace(/\\s+/g, ' ').trim())")
+        if orden != ['BU08', '28', ev("t('A pie')") + ' ' + ev("t('{n} min', { n: 30 })")]:
+            fallos.append(f'{donde}: con «+1 h» las opciones van por llegada (BU08, 28 y la de solo andar) y la de andar dice «A pie»: {orden}')
+        andando = ev("document.querySelector('#adv-fila-2')?.innerText.replace(/\\s+/g, ' ') || ''")
+        if '–' in andando or ev("t('Sin transbordo')") in andando or ev("t('horario')") in andando:
+            fallos.append(f'{donde}: la opción solo andando no lleva rango, etiqueta ni «horario» («{andando}»)')
         medir('+1 h')
         foto('3-mas-1h')
         pulsar('#adv-fila-0')
@@ -2967,6 +2993,11 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         a_la_vista('opción abierta: su trazado', 5)
         medir('desplegada')
         foto('4-desplegada')
+        # Tras ordenar, la fila que se toca abre su opción (la segunda es la del 28, que la API mandaba en segundo lugar tras la de andar)
+        pulsar('#adv-fila-1')
+        pag.wait_for_selector('#adv-det-1 .adv-pasos', timeout=3000)
+        if '28' not in ev("[...document.querySelectorAll('#adv-det-1 .placa-linea')].map((p) => p.textContent).join(' ')"):
+            fallos.append(f'{donde}: al tocar la segunda fila (28) se abre otra opción')
         # Una hora que ya pasó hoy (08:00 con el reloj a las 18:00) salta a Mañana, lo dice y espera a que el día esté preparado
         pulsar('#adv [data-cuando="elegir"]')
         pag.wait_for_selector('#adv-elegir:not([hidden]) .adv-dias button', timeout=3000)
@@ -2978,6 +3009,12 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         esperar_filas('hora pasada')
         if ev("t('Esa hora ya ha pasado hoy: te enseñamos mañana.')") not in nota():
             fallos.append(f'{donde}: una hora pasada no avisa del salto a mañana («{nota()}»)')
+        # Con un aviso de varias líneas sobre «N opciones», la hoja llega igualmente a la primera opción (#234; medir mira la nota)
+        pag.wait_for_timeout(450)
+        primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), f = document.querySelector('#adv-lista .adv-fila');
+          return { arriba: Math.round(f.getBoundingClientRect().top - c.getBoundingClientRect().top), tope: c.scrollTop >= c.scrollHeight - c.clientHeight - 1 }; })()""")
+        if not (0 <= primera['arriba'] <= 30 or (primera['tope'] and primera['arriba'] >= 0)):
+            fallos.append(f'{donde}: con el aviso de varias líneas, la hoja no llega a la primera opción ({primera})')
         if ev("document.querySelector('#adv-dias [aria-pressed=\"true\"]')?.dataset.fecha") != manana or (pedidas[-1].get('fecha'), pedidas[-1].get('hora')) != (manana, '08:00'):
             fallos.append(f'{donde}: una hora pasada debe pedir mañana a las 08:00 y marcar Mañana ({pedidas[-1]})')
         # «Salir a las…» no se queda sola en otra fila por el idioma o la letra: va en la de los atajos o a todo lo ancho, en una línea;
