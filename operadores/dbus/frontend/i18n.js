@@ -168,6 +168,18 @@ const EU = {
   'Sin tu ubicación: elige un lugar': 'Kokapenik gabe: aukeratu leku bat', 'Fuera de Gipuzkoa: elige un lugar': 'Gipuzkoatik kanpo: aukeratu leku bat', 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.': 'Ez dugu zure kokapena erabiltzeko baimenik. Ezarpenetan eman dezakezu; bitartean, aukeratu leku bat.', 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.': 'Ezin izan dugu zure kokapena lortu. Saiatu berriro edo aukeratu leku bat.', 'Aquí no se puede obtener la ubicación: elige un lugar.': 'Hemen ezin da kokapena lortu: aukeratu leku bat.', 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.': 'Gipuzkoatik kanpo zaude: aukeratu leku bat bertako geltokiak ikusteko.', 'Usar el centro del mapa': 'Erabili maparen erdigunea', 'Volver a buscar mi ubicación': 'Bilatu berriro nire kokapena', 'Cambiar de lugar': 'Aldatu lekua', 'Usar mi ubicación': 'Erabili nire kokapena', 'Centro del mapa': 'Maparen erdigunea', '1 parada cerca del lugar elegido': 'Geltoki 1 aukeratutako lekuaren inguruan', '{n} paradas cerca del lugar elegido': '{n} geltoki aukeratutako lekuaren inguruan', 'Lugar elegido': 'Aukeratutako lekua', 'Estás aquí': 'Hemen zaude', 'Ubicación elegida': 'Aukeratutako kokapena',
   // F5 (#180): el mapa lo enseña todo salvo lo que elijas. Euskera pendiente de revisión humana (B6).
   'Línea {l} en el mapa': '{l} linea mapan', 'Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.': 'Aukeratu zein ikusi mapan. Bat ere ez badago, mapak dena erakusten du.', 'Quitar del mapa: {lista}': 'Kendu mapatik: {lista}', 'El mapa vuelve a enseñarlo todo': 'Mapak dena erakusten du berriro',
+  // «¿A dónde vas?» (#203). Euskera pendiente de revisión humana (B6).
+  '¿A dónde vas?': 'Nora zoaz?', 'Parada, calle, barrio o municipio': 'Geltokia, kalea, auzoa edo udalerria', 'Borrar el destino': 'Helmuga ezabatu',
+  'Cuándo': 'Noiz', 'Ahora': 'Orain', 'Dentro de 30 minutos': '30 minutu barru', 'Dentro de 1 hora': 'Ordubete barru', 'Salir a las…': 'Irteteko ordua…', 'Hora de salida': 'Irteteko ordua',
+  'Ver el primero del día siguiente': 'Hurrengo eguneko lehena ikusi', 'Viaje a {p}': 'Bidaia: {p}', 'Elige desde dónde sales.': 'Aukeratu nondik irtengo zaren.',
+  'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'Ordu hori gaur pasatu da: biharkoa erakusten dizugu.', 'Preparando ese día…': 'Egun hori prestatzen…',
+  '1 opción': '1 aukera', '{n} opciones': '{n} aukera', 'No hay viajes ese día a partir de esa hora.': 'Ez dago bidaiarik egun horretan ordu horretatik aurrera.',
+  '(+1 día)': '(+1 egun)', 'desde {p}': 'hemendik: {p}', 'llegas {h}': 'iritsiera {h}',
+  'Las horas «{x}» llevan tiempo real; el resto, según horario.': '«{x}» orduek denbora erreala dute; gainerakoak, ordutegiaren araberakoak dira.',
+  'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Orduak ordutegiaren araberakoak dira. Denbora erreala autobusa martxan dagoenean agertzen da.',
+  'parada': 'geltokia', 'estación': 'geltokia (trena)', 'calle': 'kalea', 'barrio': 'auzoa', 'municipio': 'udalerria', 'lugar': 'lekua',
+  '1 resultado': 'Emaitza 1', '{n} resultados': '{n} emaitza', 'Sin resultados. Prueba con otro nombre.': 'Ez dago emaitzarik. Saiatu beste izen batekin.',
+  'No se pudo buscar. Inténtalo de nuevo.': 'Ezin izan da bilatu. Saiatu berriro.',
 };
 
 const EN = {
@@ -314,6 +326,18 @@ const EN = {
   'Sin tu ubicación: elige un lugar': 'No location: choose a place', 'Fuera de Gipuzkoa: elige un lugar': 'Outside Gipuzkoa: choose a place', 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.': 'We don\'t have permission to use your location. You can allow it in settings; meanwhile, choose a place.', 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.': 'We could not get your location. Try again or choose a place.', 'Aquí no se puede obtener la ubicación: elige un lugar.': 'Location is not available here: choose a place.', 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.': 'You are outside Gipuzkoa: choose a place to see its stops.', 'Usar el centro del mapa': 'Use the centre of the map', 'Volver a buscar mi ubicación': 'Look for my location again', 'Cambiar de lugar': 'Change place', 'Usar mi ubicación': 'Use my location', 'Centro del mapa': 'Centre of the map', '1 parada cerca del lugar elegido': '1 stop near the chosen place', '{n} paradas cerca del lugar elegido': '{n} stops near the chosen place', 'Lugar elegido': 'Chosen place', 'Estás aquí': 'You are here', 'Ubicación elegida': 'Chosen location',
   // F5 (#180): el mapa lo enseña todo salvo lo que elijas. Euskera pendiente de revisión humana (B6).
   'Línea {l} en el mapa': 'Line {l} on the map', 'Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.': 'Choose which ones to show on the map. With none, the map shows everything.', 'Quitar del mapa: {lista}': 'Remove from the map: {lista}', 'El mapa vuelve a enseñarlo todo': 'The map shows everything again',
+  // «¿A dónde vas?» (#203)
+  '¿A dónde vas?': 'Where are you going?', 'Parada, calle, barrio o municipio': 'Stop, street, neighbourhood or town', 'Borrar el destino': 'Clear the destination',
+  'Cuándo': 'When', 'Ahora': 'Now', 'Dentro de 30 minutos': 'In 30 minutes', 'Dentro de 1 hora': 'In 1 hour', 'Salir a las…': 'Leave at…', 'Hora de salida': 'Departure time',
+  'Ver el primero del día siguiente': 'See the first one the next day', 'Viaje a {p}': 'Trip to {p}', 'Elige desde dónde sales.': 'Choose where you are leaving from.',
+  'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'That time has already passed today: showing tomorrow.', 'Preparando ese día…': 'Preparing that day…',
+  '1 opción': '1 option', '{n} opciones': '{n} options', 'No hay viajes ese día a partir de esa hora.': 'No trips that day from that time.',
+  '(+1 día)': '(+1 day)', 'desde {p}': 'from {p}', 'llegas {h}': 'arrive {h}',
+  'Las horas «{x}» llevan tiempo real; el resto, según horario.': '“{x}” times use real-time data; the rest follow the timetable.',
+  'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Times from the timetable. Real-time data appears once the bus is running.',
+  'parada': 'stop', 'estación': 'station', 'calle': 'street', 'barrio': 'neighbourhood', 'municipio': 'town', 'lugar': 'place',
+  '1 resultado': '1 result', '{n} resultados': '{n} results', 'Sin resultados. Prueba con otro nombre.': 'No results. Try another name.',
+  'No se pudo buscar. Inténtalo de nuevo.': 'The search failed. Try again.',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

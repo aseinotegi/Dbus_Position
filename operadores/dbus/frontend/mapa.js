@@ -10,6 +10,42 @@ export const urlEstilo = (fondo) => ESTILOS[fondo] || ESTILOS.color;
 // Sin la capa de comercios y locales: en OpenStreetMap se quedan viejos y despistan
 export const sinComercios = (estilo) => ({ ...estilo, layers: estilo.layers.filter((c) => !String(c['source-layer'] || '').startsWith('poi')) });
 // Panes: z-index de cada capa propia (recorridos < bidegorris < paradas < tramos < vehículos < línea elegida)
+// Lo más que se aleja el mapa: con un viaje largo abierto (planifica.js); sin viaje, el zoom con el que se ve Gipuzkoa entera
+export const ZOOM_MIN_VIAJE = 8;
+// markercluster crea la rejilla de cada grupo para los zooms desde el mínimo del mapa al añadirlo, y la usa con el mínimo
+// de cada momento. Si el mínimo cambia (un viaje largo deja alejar hasta ZOOM_MIN_VIAJE), una alta o una baja de una marca
+// fallaba (TypeError) o las marcas no se pintaban. Al cambiar el mínimo se rehace la rejilla de todos los grupos, con su API
+// pública: clearLayers (que, fuera del mapa, también la olvida) y addLayers. Solo pasa al abrir y cerrar un viaje largo.
+export function crearRejillas(L) {
+  const grupos = new Set();
+  L.MarkerClusterGroup?.addInitHook(function () {
+    grupos.add(this);
+    // `pendientes`: addLayers con mapa que siguen a medias (por trozos). Sacar el grupo del mapa antes de que acaben lanza un
+    // TypeError (getMinZoom de null) y pierde las marcas que faltaban. markercluster avisa del final con chunkProgress(n, n),
+    // pero justo antes de su último paso: quien quiera sacar el grupo al acabar, que lo haga después (setTimeout)
+    this.pendientes = 0;
+    const avisar = this.options.chunkProgress, meter = this.addLayers;
+    this.options.chunkProgress = (hechas, total, ms) => { if (hechas >= total) this.pendientes = Math.max(0, this.pendientes - 1); avisar?.(hechas, total, ms); };
+    this.addLayers = function (capas, ...resto) { if (this._map && L.Util.isArray(capas)) this.pendientes++; return meter.call(this, capas, ...resto); };
+  });
+  return function rehacerRejillas() {
+    for (const g of grupos) {
+      // Fuera del mapa rehacer cuesta milisegundos; dentro, segundos con el móvil cargado (y el encuadre de después lo sacaba
+      // igual). Con una carga a medias no se puede sacar: se rehace dentro y la carga sigue (sus marcas aún no están)
+      const mapa = g._map, fuera = mapa && !g.pendientes;
+      if (fuera) mapa.removeLayer(g);
+      // Sin repetidas: fuera del mapa, getLayers() da dos veces las que quedaron de antes (clearLayers sin mapa no las borra)
+      // De una vez (sin chunkedLoading): por trozos, el siguiente encuadre sacaba el grupo del mapa a mitad y las marcas que
+      // faltaban se perdían hasta recargar
+      const capas = [...new Set(g.getLayers())], troceado = g.options.chunkedLoading;
+      g.options.chunkedLoading = false;
+      try { g.clearLayers(); if (capas.length) g.addLayers(capas); } finally { g.options.chunkedLoading = troceado; }
+      // El dueño del grupo puede preferir devolverlo él (`volverSolo`), según el zoom que quede tras el encuadre
+      if (fuera && !g.options.volverSolo) g.addTo(mapa);
+      if (fuera) g.fire('rehecho');
+    }
+  };
+}
 export const PANES = { bidegorris: 420, paradas: 450, tramos: 590, lineaSel: 640 };
 
 // Fondo propio: OpenStreetMap de Gipuzkoa generado cada semana en la Raspberry (mismo esquema que OpenFreeMap).

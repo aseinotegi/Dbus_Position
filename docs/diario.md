@@ -4,6 +4,23 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.0 · «¿A dónde vas?» en Cerca (#203, PR 2 de 3)
+- **Qué**: el director reabrió el planificador como «programar una salida» (12/12). PR #209 (frontend): campo en
+  Cerca, «Cuándo» con «Salir a las…», lista de opciones y viaje en el mapa; sustituye a Planifica. Se apoya en
+  0.75.3 (#204, madrugada y 503) y 0.76.2 (#211, ids de lugar estables).
+- **Revisión y prueba**: nueve vueltas. El revisor bloqueó por CI sin ejecutar, reintentos sin prueba y privacidad;
+  por un encuadre con temporizador fijo (falla 3/10 con carga); por el zoom mínimo animado y `maxBounds` corto
+  (Oñati a 390); por paradas perdidas al rehacer las rejillas por trozos (2180 → 385); por un `getMinZoom` en
+  `chunkProgress`; por un reencuadre que deshacía los gestos; y por «Ver en el mapa» con un `setMinZoom` animado.
+  El probador dio CAMBIOS cuatro veces (ids de lugar según el día —llevaba a otro sitio en silencio—, ruta bajo la
+  hoja, viajes largos, markercluster roto por debajo de zoom 11, salida bajo ⌖/«i») y APTO en las dos últimas.
+  Cada fallo tiene su paso de humo. Pruebas 760 → 791. Probador: «Salir a las…» para dejar claro que la hora es de
+  salida; «Llegar a las…» queda a decisión del director.
+- **Pendiente** (al estratega): llegar a una hora; orden del buscador (Lasarte da Lazkao primero); duración y
+  transbordos en la fila; conservar el viaje al cambiar de pestaña; orden sin ubicación; «·» suelto de la nota.
+  Issues: #213 (Q34), #214 (prueba por hora), #215 (Urbieta 6/13 paradas tras Cerca, también en producción).
+- **Despliegue nocturno 13/12**: a las 04:00 salió la 0.76.2 (con la 0.76.1) desde 3ec7952, «desplegado» en 4 min.
+
 ## 12/12/2026 (sábado) · sin versión · Humo estable: las dos intermitencias eran del humo (#193)
 - **Qué**: en los últimos 100 runs de Calidad, 12 fallos intermitentes (9 «toque a 26 px», 3 «not attached») que
   obligaban a relanzar; hoy, cuatro relanzamientos. PR #212 (frontend): (1) se medía la parada con el mapa aún

@@ -203,7 +203,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
       // En el pane de las marcas con +1000: encima de las paradas sueltas y las pilas (0 y 600), debajo de los buses y trenes
       // (+5000), que se mueven y no deben quedar tapados
       estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000,
-        icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [22, 22] }) }).addTo(mapa);
+        icon: L.divIcon({ className: 'yo-marca', html: '<div class="yo"></div>', iconSize: [22, 22] }) }).addTo(mapa);
     }
     estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));
     // Llega una ubicación útil con un lugar elegido: fuera de Cerca el lugar se descarta; dentro, la lista no cambia y se ofrece «Usar mi ubicación»
@@ -298,7 +298,8 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     notaCerca(lista, dentro, o);
     pintarListaCerca(lista, deLugar);
     const lim = pintarMarcasCerca(lista, desde, deLugar);
-    if (encuadrar && lista.length) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17, ...opciones });
+    // Con un viaje abierto («¿A dónde vas?»), el mapa sigue encuadrando el viaje
+    if (encuadrar && lista.length && !estado.viaje) mapa.fitBounds(lim.pad(0.3), { paddingBottomRight: [70, 120], maxZoom: 17, ...opciones });
     repintarHoja();
     pintarSalidasCerca(lista);
   }
