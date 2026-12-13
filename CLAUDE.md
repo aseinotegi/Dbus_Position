@@ -91,11 +91,19 @@ desde la primera tarea lanzada después del 13/12 a las 10:00.
   tarea) → PR del merge. Sin comentarios de autoría en el código.
 - **Nota de relevo** en cada PR (sección `## Nota de relevo`, 5–10 líneas): qué cambió, por qué así, qué se probó y
   qué queda dudoso. Se actualiza en cada vuelta.
-- **Cuadernos** en `docs/equipo/cuadernos/` (uno por especialista, de su zona; `comun.md`, del maestro, con los
-  errores que no repetimos en proceso, pruebas y despliegue). Se lee antes de empezar y se actualiza al entregar;
-  máximo 80 líneas, lo viejo se borra. El revisor no aprueba el arreglo de un fallo sin su aprendizaje en el cuaderno.
-- **Medición** en `docs/equipo/semana-prueba.md` (inicio y fusión, vueltas, agentes a la vez, choques); resumen en el
-  diario el jueves 17/12 por la noche, comparado con #209 (nueve vueltas, unas diez horas).
+- **Cuadernos** en `docs/equipo/cuadernos/`: uno por especialidad, **sin número de instancia** (`frontend-mapa.md`
+  lo comparten `frontend-mapa-1` y `-2`), de su zona; `comun.md`, del maestro, con los errores que no repetimos en
+  proceso, pruebas y despliegue. Se lee antes de empezar y se actualiza al entregar; máximo 80 líneas, lo viejo se
+  borra y lo repetido se junta. **Cada fallo que paren el revisor o el probador acaba en el cuaderno de su zona o en
+  `comun.md`**, además de en su prueba automática; el revisor no aprueba el arreglo sin ese aprendizaje en el mismo
+  PR. El maestro revisa todos los cuadernos al menos una vez en la semana (tamaño, vigencia, repetidos).
+- **Fallos que aparecen después** (en la calle, en otro PR, en producción): van al agente que hizo el cambio si sigue
+  activo; si no, a uno nuevo del mismo oficio con la nota de relevo y el PR como punto de partida, y con su cuaderno.
+  Nunca a quien no lo tocó sin dárselos.
+- **Medición** en `docs/equipo/semana-prueba.md`: inicio y fusión, vueltas de revisor y probador, agentes a la vez,
+  choques o fallos de integración, si siguió el mismo agente y, si no, por qué se sustituyó. Resumen en el diario el
+  jueves 17/12 por la noche con esas cifras, el uso gastado (5 h y semanal) y algún caso en que el cuaderno sirvió o
+  no, comparado con #209 (nueve vueltas, unas diez horas).
 
 ## Ciclo de una tarea
 
@@ -109,7 +117,7 @@ desde la primera tarea lanzada después del 13/12 a las 10:00.
    (o `--detach origin/<rama>` para una rama que ya existe), todo el trabajo dentro de esa carpeta, y al terminar
    y hacer push, `git worktree remove .claude/worktrees/<agente>-<tema>`. El aislamiento automático de Claude Code
    (`isolation: worktree`) no se usa: en Windows rechaza sus propios worktrees al comparar `c:` con `C:`.
-3. **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
+3. (Durante la semana de prueba, el probador prueba el conjunto: ver arriba.) **Revisor**: APROBADO o BLOQUEADO con motivos concretos. Si bloquea, vuelve al dueño en la misma rama.
    **Probador** (decisión del director, 12/12/2026): en todo PR que cambie lo que se ve, después del revisor, prueba
    la app como una persona en móvil y ordenador y responde APTO o CAMBIOS. Sin APTO no se fusiona. Sus propuestas
    justificadas van al estratega y, si son de producto, al director: ese es el bucle director → equipo → probador.

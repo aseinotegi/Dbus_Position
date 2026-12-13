@@ -2,7 +2,7 @@
 
 Una fila por tarea lanzada desde el 13/12 a las 10:00 (lo anterior termina como iba y se anota aparte).
 Hora en Europe/Madrid. «Vueltas R/P» = bloqueos del revisor / CAMBIOS del probador. «A la vez» = agentes de
-desarrollo activos cuando empezó. «Mismo agente» = sí si nadie lo sustituyó.
+desarrollo activos cuando empezó. «Mismo agente» = sí, o «no:» y el motivo de la sustitución (contexto agotado, sesión caída, retirado).
 
 | Tarea | PR | Especialista | Inicio | Fusión | Vueltas R/P | A la vez | Mismo agente | Choques o fallos de integración |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -17,5 +17,11 @@ desarrollo activos cuando empezó. «Mismo agente» = sí si nadie lo sustituyó
 | #215 paradas de Urbieta | #225 | frontend-mapa-1 | 13/12 09:0x | 0/– |
 | #208 «Cerca de ti» vivo | #223 | frontend-fichas-1 | 13/12 09:0x | 3/– (2 de lógica + 1 por conflicto con main) |
 | #227 batería de viajes | #228 | backend-planificador-2 | 13/12 09:5x | 1/– |
+
+## Uso gastado (anotar al empezar cada día y en el resumen)
+
+| Día | 5 h | Semanal |
+| --- | --- | --- |
+| 13/12 10:06 | 46 % | 33 % |
 
 ## Casos de cuaderno (para el resumen del 17/12)

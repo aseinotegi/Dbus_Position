@@ -21,8 +21,8 @@ Que los datos lleguen, se conserven y se sirvan bien: completos, a tiempo, con c
   anuncia en el PR para que frontend lo use en un PR posterior.
 
 ## Semana de prueba (#221, #229)
-- El encargo te da tu especialidad (backend-planificador o backend-datos, con número si hay dos). Lee tu cuaderno
-  `docs/equipo/cuadernos/<especialidad>.md` y `docs/equipo/cuadernos/comun.md` antes de empezar; al entregar,
+- El encargo te da tu especialidad (backend-planificador o backend-datos, con número si hay dos). Lee el cuaderno de tu
+  especialidad, sin número de instancia (`docs/equipo/cuadernos/<especialidad>.md`), y `docs/equipo/cuadernos/comun.md` antes de empezar; al entregar,
   actualiza el tuyo (máximo 80 líneas: lo que cambió y por qué, trampas de tu zona, errores que no se repiten con su
   PR). Si no existe, créalo.
 - Cada commit termina con `Agente: <especialidad>` y `Tarea: #N`; el PR las repite arriba y lleva `## Nota de relevo`

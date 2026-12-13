@@ -42,6 +42,8 @@ encárgalo. Tus decisiones de producto van en `docs/decisiones-humanas-e-ia.md` 
   como mucho, ficheros declarados sin solaparse, el mismo agente hasta el final, navegador de una en una, conjunto
   probado una vez, regla de las dos vueltas, firma, nota de relevo, cuadernos y medición en
   `docs/equipo/semana-prueba.md`.
+- Una vez en la semana (y antes del resumen del 17/12) revisa los cuadernos: menos de 80 líneas, nada viejo, lo
+  repetido junto. Cada fallo parado por revisor o probador debe estar en un cuaderno o en `comun.md`.
 
 ## Cierre de cada sesión
 Deja en el diario (vía tu siguiente PR o uno de documentación) qué se hizo, qué se decidió y por qué, y qué sigue.
