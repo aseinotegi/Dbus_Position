@@ -354,7 +354,11 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .pestanas-hoja button { min-width: 0; line-height: 1.1; padding-inline: 8px; }
 .hoja-cuerpo { overflow-x: hidden; }
 @media (max-width: 420px) { .pestanas-hoja button { padding-inline: 6px; font-size: .8rem; } }
-#mapa.planificando .leaflet-overlay-pane, #mapa.planificando .leaflet-paradas-pane, #mapa.planificando .leaflet-bidegorris-pane { opacity: .25; }
+/* #217: con un viaje, el mapa enseña lo mismo que la hoja. Ninguna línea que no sea del viaje: las vías de tren y los recorridos
+   (overlay), los tramos de cada tren y bus hasta su parada o estación (tramos, opacos: se veían como parte del viaje), los bidegorris
+   y las marcas de tus paradas (lineaSel). Las paradas y los vehículos se quedan atenuados, de contexto (puntos, no compiten con la línea del viaje) */
+#mapa.planificando :is(.leaflet-overlay-pane, .leaflet-tramos-pane, .leaflet-bidegorris-pane, .leaflet-lineaSel-pane) { display: none; }
+#mapa.planificando .leaflet-paradas-pane { opacity: .25; }
 /* Con un viaje a la vista, los vehículos de todas las líneas también se atenúan (como sus líneas); tu punto, no.
    !important: Leaflet y el agrupador ponen la opacidad de cada marca en línea */
 #mapa.planificando .leaflet-marker-pane > :not(.yo-marca), #mapa.planificando .leaflet-tooltip.hace { opacity: .25 !important; }
