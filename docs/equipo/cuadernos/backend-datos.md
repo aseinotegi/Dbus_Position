@@ -14,6 +14,10 @@ o issue.
   7/12) se sirve solo mientras no existe la nueva (`CapaOSM(anterior=…)`): mejor la vieja que un 503.
 - **Saneado de trazados (#220, PR #222)**: `red_multimodal/saneado.py` quita los desvíos a vía vieja de los trazados GTFS
   de Euskotren; `red.VERSION` 5. Si otro PR sube `red.VERSION`, al fusionar el segundo se sube una más.
+- **Trenes sin espuelas ni quiebros (#240)**: en los trazados de tren y metro (solo esos: un bus sí da la vuelta) el
+  saneado quita además las espuelas cortas (Amara: salto de 130–160 m a la playa vieja y vuelta) y los vértices con giro
+  de más de 90°; ninguna estación se aleja más de 15 m. `red.VERSION` 6. El túnel viejo de Lugaritz ya lo quitaba #222:
+  lo que vio el revisor era producción sin #222 desplegado.
 
 ## Trampas de la zona
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
@@ -39,6 +43,17 @@ o issue.
 - **Trazados GTFS**: `red['trazados']` es `shapes.txt` tal cual (redondeo 1e-5), no el aligerado de
   `/api/plan/lineas` (#222).
 
+- **Antes de arreglar, mirar qué código corre en producción**: #240 describía el túnel viejo «en los trazados
+  saneados», pero producción aún no tenía #222 (fusionado de día, se despliega de noche). `/api/v1/linea` de
+  producción (192.168.1.144:8004) da el trazado aligerado a 400 puntos: los índices no son los de `shapes.txt` (#240).
+- **Cortes de trazado**: con dos cortes posibles, «el que más recorrido quita» se llevaba vía buena (Zaldibar) y el
+  umbral de 150 m de las estaciones dejaba quitar el punto de Amara. Para cortes pequeños: el que menos puntos quita
+  y 15 m como mucho para cada estación (#240).
+- **Coste del saneado**: `aceptable` medía la distancia de cada estación a todo el trazado dos veces por corte (6 s
+  en Euskotren); basta con encontrar un segmento a menos de 150 m (`_cerca`) (#240).
+- **Medir retrocesos**: el avance hacia la siguiente estación en línea recta da falsos positivos en curvas reales
+  (Deba–Mendaro, Ermua): si sale igual en los dos sentidos es la vía; los defectos salen en uno (#240).
+
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal (nodos, vías, relación del límite); la descarga con un `abrir`
   falso que sirve el cuerpo y su md5. Nada en el árbol ni en la red (`tests/plataforma/test_osm.py`, #226).
@@ -46,6 +61,10 @@ o issue.
   (solo `osm/`, `vias/`, `bici/`; `red/gtfs/` intacto; cwd vacío) (#226).
 - «Falla antes del arreglo»: cambiar la firma de una clase hace que las pruebas *adaptadas* fallen con `TypeError`, que
   el workflow no admite; a la rama `*/prueba-*` van solo las pruebas nuevas (#226).
+
+- Retroceso de un tren estimado: `vehiculos.Geometria` refrescada cada 30 s desde cualquier instante, sobre una vía
+  sintética recta (x no baja). Las pruebas que solo comprueban lo que no cambia pasan en main: no van a la rama
+  `*/prueba-*` (#240).
 
 ## Errores que no se repiten
 - Comparar el resultado nuevo con el de antes entrada a entrada con el extracto real (callejero: 14.327 iguales salvo 2,
