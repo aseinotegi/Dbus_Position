@@ -141,10 +141,19 @@ export function salidaPasada(it, momento, ahora) {
   const dias = Math.round((Date.parse(`${ahora.fecha}T12:00:00Z`) - Date.parse(`${momento.fecha}T12:00:00Z`)) / 86_400_000);
   return aMin(it.salida) < dias * 1440 + aMin(ahora.hora);
 }
-// Se revisa un viaje de hoy (o de antes: la app abierta desde anoche); uno de otro día aún no puede caducar
-export const hayQueRevisar = (momento, ahora) => !!momento && !!ahora && momento.fecha <= ahora.fecha;
-// «Actualizar» con «Salir a las…» de una hora que ya pasó hoy: pedirla otra vez saltaría a mañana; se pide desde ahora
-export const cuandoAlActualizar = (cuando, ahora, eleccion) => (cuando === 'elegir' && momentoPedido(cuando, ahora, eleccion).salto ? 'ahora' : cuando);
+// Se revisa un viaje de hoy, de antes (la app abierta desde anoche) o de mañana: a las 23:50, «+30 min» ya es de mañana y
+// caduca a las 00:20. Uno de pasado mañana o más tarde no puede caducar mientras se mira
+export const hayQueRevisar = (momento, ahora) => !!momento && !!ahora && momento.fecha <= sumarDias(ahora.fecha, 1);
+// «Actualizar» con «Salir a las…» cuyo momento (día y hora) ya pasó, pide desde ahora. Pedirlo igual saltaría a mañana (hoy) o
+// pediría esta noche lo de anoche (elegido ayer a las 23:30 y actualizado a las 00:05: momentoPedido lleva un día pasado a hoy)
+export const cuandoAlActualizar = (cuando, ahora, eleccion) => (cuando === 'elegir' && eleccion
+  && `${eleccion.fecha} ${eleccion.hora}` < `${ahora.fecha} ${ahora.hora}` ? 'ahora' : cuando);
+// La revisión periódica: como mucho un intervalo vivo; `arrancar(false)` y `parar()` no dejan ninguno
+export function crearRevision(revisar, cada = REVISION_MS, reloj = globalThis) {
+  let id = 0;
+  const parar = () => { if (id) reloj.clearInterval(id); id = 0; };
+  return { parar, arrancar(si) { parar(); if (si) id = reloj.setInterval(revisar, cada); }, get activa() { return id !== 0; } };
+}
 
 // Cuánto desplazar la hoja (en px de la hoja; con «Texto grande» hay zoom) para ver la primera opción sin un trozo suelto
 // de la nota encima («3 opciones», a veces con un aviso de varias líneas). Entradas: bordes en px de pantalla.

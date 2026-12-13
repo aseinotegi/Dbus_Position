@@ -4896,12 +4896,30 @@ console.log(JSON.stringify({
     madrugadaNoPasada: v.salidaPasada({ ...buho, salida: '24:20' }, { fecha: hoy, hora: '23:00' }, { fecha: manana, hora: '00:10' }),
     sinDatos: [v.salidaPasada(null, { fecha: hoy }, { fecha: hoy, hora: '11:00' }), v.salidaPasada(gros, null, { fecha: hoy, hora: '12:00' })],
     revisar: [v.hayQueRevisar({ fecha: hoy }, { fecha: hoy, hora: '11:00' }), v.hayQueRevisar({ fecha: ayer }, { fecha: hoy, hora: '00:10' }),
-      v.hayQueRevisar({ fecha: manana }, { fecha: hoy, hora: '11:00' }), v.hayQueRevisar(null, { fecha: hoy, hora: '11:00' })],
+      v.hayQueRevisar({ fecha: manana }, { fecha: hoy, hora: '23:50' }), v.hayQueRevisar({ fecha: '2026-12-15' }, { fecha: hoy, hora: '23:50' }),
+      v.hayQueRevisar(null, { fecha: hoy, hora: '11:00' })],
+    // Medianoche hacia delante: a las 23:50 se pide «+30 min» (mañana 00:20); la de las 00:30 caduca a las 00:31 de mañana
+    mananaCaduca: [v.salidaPasada({ ...gros, salida: '00:30' }, { fecha: manana, hora: '00:20' }, { fecha: hoy, hora: '23:55' }),
+      v.salidaPasada({ ...gros, salida: '00:30' }, { fecha: manana, hora: '00:20' }, { fecha: manana, hora: '00:31' })],
     cada: v.REVISION_MS,
     alActualizar: [v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '11:05' }, { fecha: hoy, hora: '11:00' }),
       v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '11:05' }, { fecha: hoy, hora: '12:00' }),
       v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '11:05' }, { fecha: manana, hora: '08:00' }),
-      v.cuandoAlActualizar('ahora', { fecha: hoy, hora: '11:05' }, null), v.cuandoAlActualizar('30', { fecha: hoy, hora: '11:05' }, null)],
+      v.cuandoAlActualizar('ahora', { fecha: hoy, hora: '11:05' }, null), v.cuandoAlActualizar('30', { fecha: hoy, hora: '11:05' }, null),
+      // Medianoche hacia atrás: elegido ayer a las 23:30 y actualizado hoy a las 00:05 (pediría esta noche a las 23:30)
+      v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '00:05' }, { fecha: ayer, hora: '23:30' }),
+      v.cuandoAlActualizar('elegir', { fecha: ayer, hora: '23:50' }, { fecha: hoy, hora: '00:30' })],
+    // La revisión con un reloj falso: nunca dos intervalos; parar y arrancar(false) no dejan ninguno
+    revision: (() => { const vivos = new Map(); let n = 0, llamadas = 0;
+      const reloj = { setInterval: (f, ms) => { vivos.set(++n, { f, ms }); return n; }, clearInterval: (id) => { vivos.delete(id); } };
+      const r = v.crearRevision(() => { llamadas++; }, undefined, reloj), paso = [];
+      r.arrancar(true); paso.push([vivos.size, r.activa, [...vivos.values()][0].ms]);
+      r.arrancar(true); paso.push([vivos.size, r.activa]);
+      [...vivos.values()][0].f(); paso.push(llamadas);
+      r.parar(); paso.push([vivos.size, r.activa]);
+      r.arrancar(true); r.arrancar(false); paso.push([vivos.size, r.activa]);
+      r.parar(); paso.push(vivos.size);
+      return paso; })(),
   },
   gros: { lineas: lineas(fila(gros)), oido: oido(fila(gros)), eu: visible(fila(gros, 'eu')), en: visible(fila(gros, 'en')),
     euOido: oido(fila(gros, 'eu')), enOido: oido(fila(gros, 'en')) },
@@ -5065,17 +5083,16 @@ class TestFilasViaje234(unittest.TestCase):
     def test_236_se_revisa_cada_30_s_un_viaje_de_hoy_y_actualizar_no_salta_a_manana(self):
         c = self.s['caduca']
         self.assertEqual(c['cada'], 30000)
-        self.assertEqual(c['revisar'], [True, True, False, False], 'hoy (o ayer) sí; mañana aún no puede caducar')
-        self.assertEqual(c['alActualizar'], ['ahora', 'elegir', 'elegir', 'ahora', '30'],
-                         '«Salir a las 11:00» a las 11:05: pedirlo otra vez saltaría a mañana, así que se pide desde ahora')
+        self.assertEqual(c['revisar'], [True, True, True, False, False],
+                         'hoy, ayer (app abierta desde anoche) y mañana (a las 23:50, «+30 min»); pasado mañana aún no puede caducar')
+        self.assertEqual(c['mananaCaduca'], [False, True], 'pedido a las 23:50 para las 00:20: la de las 00:30 caduca a las 00:31')
+        self.assertEqual(c['alActualizar'], ['ahora', 'elegir', 'elegir', 'ahora', '30', 'ahora', 'elegir'],
+                         '«Salir a las 11:00» a las 11:05 pide desde ahora (si no, saltaría a mañana); lo elegido ayer a las 23:30, '
+                         'a las 00:05, también (si no, pediría esta noche); lo de las 00:30 de hoy, a las 23:50 de ayer, aún no')
 
-    def test_236_el_temporizador_se_para_al_cerrar_el_viaje_o_pedir_otro(self):
-        # El comportamiento lo comprueba el humo (comprobar_salida_pasada: tras ✕ no queda ningún intervalo de 30 s)
-        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
-        for funcion in ('salir', 'limpiarResultados'):
-            cuerpo = re.search(rf'function {funcion}\(.*?\) \{{(.*?)\n  \}}', js, re.S).group(1)
-            self.assertIn('pararRevision();', cuerpo, f'{funcion} para la revisión')
-        self.assertIn('revision = setInterval(marcarPasadas, REVISION_MS)', js)
+    def test_236_la_revision_nunca_deja_dos_intervalos_y_se_para_del_todo(self):
+        # Al cerrar el viaje, al pedir otro y con la app oculta se llama a parar; el humo comprueba en la página que tras ✕ no queda ninguno
+        self.assertEqual(self.s['caduca']['revision'], [[1, True, 30000], [1, True], 1, [0, False], [0, False], 0])
 
     def test_la_lista_ordenada_es_la_que_usan_la_fila_el_detalle_y_el_mapa(self):
         # Tras reordenar, al tocar una fila se abre esa opción: pintar guarda la lista ordenada y alternar(i) la usa

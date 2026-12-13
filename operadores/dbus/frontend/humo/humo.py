@@ -3217,8 +3217,9 @@ JS_ESPIAR_INTERVALOS = """() => {
 
 def comprobar_salida_pasada(nav, base, cache, lengua, ancho=390, grande=False, capturas=None):
     """#236: la lista de «¿A dónde vas?» envejece. Con el reloj adelantado 5 min, la opción cuya hora de salir de casa ya pasó
-    se atenúa y dice «Hora de salir pasada»; la de después y la de andar, no; aparece «Actualizar» y la lista no se vuelve a pedir
-    sola. «Actualizar» pide desde la hora nueva y deja una sola revisión viva; al cerrar el viaje (✕) no queda ninguna."""
+    se atenúa y dice «Hora de salir pasada»; la de después y la de andar, no; aparece «Actualizar» dentro de la hoja sin mover
+    ninguna fila, el lector oye el aviso una sola vez y la lista no se vuelve a pedir sola. «Actualizar» pide desde la hora nueva
+    y deja una sola revisión viva; con la app en segundo plano no hay revisión y al volver se marca en el acto; tras ✕, ninguna."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos, donde = [], f'salida pasada ({lengua}, {ancho} px{", letra grande" if grande else ""})'
@@ -3258,8 +3259,13 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=390, grande=False, c
     estado = lambda: ev("""(() => ({ filas: [...document.querySelectorAll('#adv-lista .adv-fila')].map((f) => ({
         placas: f.querySelector('.adv-placas')?.textContent.trim() || '', pasada: f.classList.contains('adv-pasada'),
         aviso: f.querySelector('.adv-caducada')?.textContent || '' })),
-      boton: (() => { const b = document.querySelector('#adv-actualizar'); return b && b.checkVisibility() ? { t: b.textContent, alto: b.getBoundingClientRect().height } : null; })(),
+      boton: (() => { const b = document.querySelector('#adv-actualizar'), r = b?.getBoundingClientRect(), c = document.querySelector('#hoja-cuerpo').getBoundingClientRect();
+        return b && b.checkVisibility() ? { t: b.textContent.trim(), alto: r.height, dentro: r.top >= c.top - 1 && r.bottom <= c.bottom + 1 } : null; })(),
+      fila0: Math.round(document.querySelector('#adv-fila-0')?.getBoundingClientRect().top ?? -1),
+      oido: document.querySelector('#adv-caduca')?.textContent || '', avisos: window.__avisos ?? -1,
       revisiones: window.__revisiones ? window.__revisiones.size : -1 }))()""")
+    def oculta(si):
+        ev("(si) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => si }); document.dispatchEvent(new Event('visibilitychange')); }", si)
     def foto(nombre):
         if capturas:
             Path(capturas).mkdir(parents=True, exist_ok=True)
@@ -3273,6 +3279,9 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=390, grande=False, c
         except PlaywrightTimeout:
             pass
         ev(JS_ESPIAR_INTERVALOS)
+        # Cuántas veces cambia el aviso para el lector (debe ser una, no una cada 30 s)
+        ev("""() => { window.__avisos = 0; new MutationObserver(() => { if (document.querySelector('#adv-caduca').textContent) window.__avisos++; })
+          .observe(document.querySelector('#adv-caduca'), { childList: true, characterData: true, subtree: true }); }""")
         tocar(pag, '.pestana-app[data-vista="cerca"]')
         pag.wait_for_selector('.cerca-marca', timeout=5000)
         pag.fill('#adv-hasta', 'ama')
@@ -3282,14 +3291,23 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=390, grande=False, c
         e = estado()
         if any(f['pasada'] for f in e['filas']) or e['boton'] or e['revisiones'] != 1:
             fallos.append(f'{donde}: recién pedida, ninguna opción está pasada, no hay «Actualizar» y hay una revisión viva ({e})')
+        pag.wait_for_timeout(600)                 # la hoja ya se ha desplazado a la primera opción
+        fila0 = estado()['fila0']
         # Cinco minutos después (11:05): la del BU08 (sal 11:03) ya no da tiempo; la del 28 (11:10) y la de andar, sí
         pag.clock.fast_forward(5 * 60_000)
         pag.wait_for_timeout(300)
         e, pasada = estado(), ev("t('Hora de salir pasada')")
+        if e['fila0'] != fila0:
+            fallos.append(f'{donde}: al aparecer el aviso, la primera opción se ha movido sola ({fila0} → {e["fila0"]} px)')
         if [(f['placas'], f['pasada'], f['aviso']) for f in e['filas']] != [('BU08', True, pasada), ('28', False, ''), ('', False, '')]:
             fallos.append(f'{donde}: a las 11:05 solo la opción de las 11:03 debe decir «{pasada}» (la de andar no caduca): {e["filas"]}')
-        if not e['boton'] or e['boton']['t'] != ev("t('Actualizar')") or e['boton']['alto'] < 44:
-            fallos.append(f'{donde}: con una opción pasada debe verse «Actualizar» (44 px o más): {e["boton"]}')
+        if not e['boton'] or e['boton']['t'] != ev("t('Actualizar')") or e['boton']['alto'] < 44 or not e['boton']['dentro']:
+            fallos.append(f'{donde}: con una opción pasada debe verse «Actualizar» en la hoja (44 px o más): {e["boton"]}')
+        pag.clock.fast_forward(60_000)            # dos vueltas más de la revisión: el lector no lo vuelve a oír
+        pag.wait_for_timeout(200)
+        e = estado()
+        if e['oido'] != ev("t('Algunas opciones ya no dan tiempo.')") or e['avisos'] != 1:
+            fallos.append(f'{donde}: el lector debe oír una sola vez que hay opciones que ya no dan tiempo ({e["oido"]!r}, {e["avisos"]} avisos)')
         if len(pedidas) != 1:
             fallos.append(f'{donde}: la lista no se vuelve a pedir sola ({len(pedidas)} peticiones)')
         if lengua != 'es':
@@ -3301,6 +3319,19 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=390, grande=False, c
         if len(pedidas) != 2 or pedidas[-1].get('hora') != '11:05' or e['boton'] or e['revisiones'] != 1:
             fallos.append(f'{donde}: «Actualizar» pide desde las 11:05, quita el aviso y deja una sola revisión ({pedidas[-1:]}, {e})')
         foto('2-actualizada')
+        # En segundo plano no hay revisión; al volver (11:12: la del BU08 salía a las 11:08) se marca en el acto
+        oculta(True)
+        if estado()['revisiones'] != 0:
+            fallos.append(f'{donde}: con la app en segundo plano la revisión sigue viva')
+        pag.clock.fast_forward(6 * 60_000)
+        pag.wait_for_timeout(200)
+        if estado()['filas'][0]['pasada']:
+            fallos.append(f'{donde}: en segundo plano no debe revisarse')
+        oculta(False)
+        pag.wait_for_timeout(200)
+        e = estado()
+        if not e['filas'][0]['pasada'] or e['revisiones'] != 1:
+            fallos.append(f'{donde}: al volver a primer plano se marca en el acto y vuelve una sola revisión ({e})')
         tocar(pag, '#adv-borrar')
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
         e = estado()

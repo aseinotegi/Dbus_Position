@@ -8,7 +8,7 @@ import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones, desplazarALista,
-  REVISION_MS, salidaPasada, hayQueRevisar, cuandoAlActualizar } from './viaje.js';
+  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar } from './viaje.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
@@ -226,21 +226,15 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   }
 
   // ---------------------------------------------------------------- la lista envejece (#236)
-  // Cada 30 s, con opciones de hoy a la vista, se marcan las que ya no dan tiempo. La lista no se pide sola (cambiaría bajo el
-  // dedo): lo hace «Actualizar». Se para al cerrar el viaje, al pedir otro y con la app en segundo plano
-  const actualizar = Object.assign(document.createElement('button'), { type: 'button', id: 'adv-actualizar', className: 'boton-borde adv-actualizar',
-    hidden: true, textContent: t('Actualizar') });
-  $p('#adv-lista').before(actualizar);
+  // Cada 30 s, con opciones a la vista, se marcan las que ya no dan tiempo. La lista no se pide sola: lo hace «Actualizar», que
+  // flota sobre la lista sin mover las filas. El lector oye una vez que algo caducó. Se para al cerrar, al pedir otro y en segundo plano
+  const actualizar = $p('#adv-actualizar'), revision = crearRevision(() => marcarPasadas());
   actualizar.addEventListener('click', () => { v.cuando = cuandoAlActualizar(v.cuando, ahoraEn(), v.eleccion); pintarCuando(); buscar(); });
-  let revision = 0;
-  function pararRevision(boton = true) { clearInterval(revision); revision = 0; if (boton) actualizar.hidden = true; }
-  function arrancarRevision() {
-    pararRevision(false);
-    if (v.datos?.itinerarios.length && !document.hidden && hayQueRevisar(v.momento, ahoraEn())) revision = setInterval(marcarPasadas, REVISION_MS);
-  }
+  function pararRevision() { revision.parar(); actualizar.hidden = true; $p('#adv-caduca').textContent = ''; }
+  const arrancarRevision = () => revision.arrancar(v.datos?.itinerarios.length && !document.hidden && hayQueRevisar(v.momento, ahoraEn()));
   function marcarPasadas() {
     if (!v.datos) return;
-    const ahora = ahoraEn();
+    const ahora = ahoraEn(), antes = !actualizar.hidden;
     let alguna = false;
     document.querySelectorAll('#adv-lista .adv-fila').forEach((b) => {
       const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora);
@@ -251,11 +245,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       else b.querySelector('.adv-caducada')?.remove();
     });
     actualizar.hidden = !alguna;
+    if (alguna && !antes) $p('#adv-caduca').textContent = t('Algunas opciones ya no dan tiempo.');
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pararRevision(false);
-    else if (v.datos) { marcarPasadas(); arrancarRevision(); }
-  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) revision.parar(); else if (v.datos) { marcarPasadas(); arrancarRevision(); } });
 
   // ---------------------------------------------------------------- una opción: su itinerario y el mapa
   function alternar(i) {

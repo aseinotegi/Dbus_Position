@@ -442,7 +442,10 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-pasada .adv-rango, .adv-pasada .adv-dura, .adv-pasada .adv-que { color: var(--suave); }
 .adv-pasada .adv-placas { filter: grayscale(1); }
 .adv-caducada { font-weight: 800; color: #9a5800; }
-.adv-actualizar { align-self: flex-start; min-height: 44px; height: auto; padding-block: 8px; }
+/* «Actualizar» flota sobre la lista, pegado abajo de lo que se ve de la hoja: aparecer no mueve ninguna fila (#236) */
+.adv-actualizar { position: sticky; bottom: 10px; z-index: 2; align-self: center; margin-top: 4px; min-height: 44px; padding: 8px 20px;
+  border: 0; border-radius: 999px; background: var(--primario); color: #fff; font: inherit; font-weight: 800; box-shadow: 0 2px 8px rgba(16,24,40,.25); cursor: pointer; }
+.adv-actualizar:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
 .adv-actualizar[hidden] { display: none; }
 .adv-fila .chev { grid-area: chev; width: 14px; color: var(--suave); font-size: 1.6rem; line-height: 1; text-align: center; transition: transform .15s; }
 .adv-fila[aria-expanded="true"] .chev { transform: rotate(90deg); }
