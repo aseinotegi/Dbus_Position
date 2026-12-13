@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.79.0] · 13/12/2026 · Las opciones avisan cuando su hora ya ha pasado
+- Si dejas abierto «¿A dónde vas?» y se pasa la hora de salir de una opción, esa hora aparece tachada y la fila dice
+  que ya no llegas a cogerla. Las filas no se mueven ni se tapan. El botón ↻ de la cabecera se pone verde y, al
+  pulsarlo, busca de nuevo desde la hora actual. También funciona al cruzar la medianoche y al volver a la app
+  después de tenerla en segundo plano.
+
 ## [0.78.5] · 13/12/2026 · De noche, sin esperas de horas
 - De madrugada «¿A dónde vas?» podía proponer un búho y después horas esperando al primer tren (a las 00:05, de
   Boulevard a Intxaurrondo, más de cuatro horas). Ya no se proponen esperas de más de una hora entre dos vehículos, y

@@ -2990,14 +2990,19 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         if ev("document.querySelector('#adv-fila-0').getAttribute('aria-expanded')") != 'true' or ev("document.querySelectorAll('.leaflet-plan-pane path').length") < 2:
             fallos.append(f'{donde}: al tocar una opción no se despliega o no se dibuja en el mapa')
+        # Tras ordenar, la fila que se toca abre su opción. La API manda [andando, 28, BU08] y se pinta [BU08, 28, andando]: con
+        # los índices de la respuesta, la primera fila abriría la de andar (la del medio no lo detectaría, #236)
+        if 'BU08' not in ev("[...document.querySelectorAll('#adv-det-0 .placa-linea')].map((p) => p.textContent).join(' ')"):
+            fallos.append(f'{donde}: al tocar la primera fila (BU08) se abre otra opción')
         a_la_vista('opción abierta: su trazado', 5)
         medir('desplegada')
         foto('4-desplegada')
-        # Tras ordenar, la fila que se toca abre su opción (la segunda es la del 28, que la API mandaba en segundo lugar tras la de andar)
-        pulsar('#adv-fila-1')
-        pag.wait_for_selector('#adv-det-1 .adv-pasos', timeout=3000)
-        if '28' not in ev("[...document.querySelectorAll('#adv-det-1 .placa-linea')].map((p) => p.textContent).join(' ')"):
-            fallos.append(f'{donde}: al tocar la segunda fila (28) se abre otra opción')
+        # La última fila es la de andar (en la respuesta era la primera): abre su itinerario a pie, sin vehículos
+        pulsar('#adv-fila-2')
+        pag.wait_for_selector('#adv-det-2 .adv-pasos', timeout=3000)
+        det = ev("(() => { const d = document.querySelector('#adv-det-2'); return { placas: d.querySelectorAll('.placa-linea').length, pie: d.querySelectorAll('.adv-pie').length }; })()")
+        if det != {'placas': 0, 'pie': 1}:
+            fallos.append(f'{donde}: al tocar la fila «A pie» se abre otra opción ({det})')
         # Una hora que ya pasó hoy (08:00 con el reloj a las 18:00) salta a Mañana, lo dice y espera a que el día esté preparado
         pulsar('#adv [data-cuando="elegir"]')
         pag.wait_for_selector('#adv-elegir:not([hidden]) .adv-dias button', timeout=3000)
@@ -3194,6 +3199,228 @@ def comprobar_viaje_sin_lineas(nav, base, cache, lengua, ancho=390, con_ubicacio
         if despues != antes:
             fallos.append(f'{donde}: al borrar el destino, las líneas de Cerca no vuelven como estaban ({antes} → {despues})')
         foto('3-vuelta')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+# Intervalos de 30 s vivos en la página (los de la revisión de la lista, #236): se espían setInterval y clearInterval
+JS_ESPIAR_INTERVALOS = """() => {
+  const poner = window.setInterval, quitar = window.clearInterval;
+  window.__revisiones = new Set();
+  window.setInterval = (f, ms, ...r) => { const id = poner(f, ms, ...r); if (ms === 30000) window.__revisiones.add(id); return id; };
+  window.clearInterval = (id) => { window.__revisiones.delete(id); return quitar(id); };
+}"""
+
+# #236: todo lo que se mide de la lista y de ↻ para comparar antes y después de que caduquen opciones
+JS_LISTA_QUIETA = """() => {
+  const caja = (el) => { const r = el?.getBoundingClientRect(); return r ? { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height } : null; };
+  const cuerpo = document.querySelector('#hoja-cuerpo'), c = cuerpo.getBoundingClientRect(), barra = document.querySelector('.barra-pestanas')?.getBoundingClientRect();
+  const arriba = Math.max(c.top, 0), abajo = Math.min(c.bottom, barra && barra.height ? barra.top : innerHeight, innerHeight);
+  const filas = [...document.querySelectorAll('#adv-lista > li')].map((li) => {
+    const r = li.getBoundingClientRect(), f = li.querySelector('.adv-fila');
+    // Lo que se ve de la fila: el centro y las cuatro esquinas (4 px hacia dentro) caen en ella, nada la tapa
+    const t = Math.max(r.top, arriba) + 4, b = Math.min(r.bottom, abajo) - 4, l = r.left + 4, d = r.right - 4;
+    const puntos = b - t > 10 ? [[(l + d) / 2, (t + b) / 2], [l, t], [d, t], [l, b], [d, b]] : [];
+    const tapada = puntos.filter(([x, y]) => !(document.elementFromPoint(x, y)?.closest('#adv-lista > li') === li)).map((p) => p.map(Math.round));
+    const l3 = f.querySelector('.adv-llega'), aviso = l3?.querySelector('.adv-caducada'), ra = caja(aviso), rl = caja(l3);
+    return { top: r.top, height: r.height, pasada: f.classList.contains('adv-pasada'), placas: f.querySelector('.adv-placas')?.textContent.trim() || '',
+      tachada: getComputedStyle(f.querySelector('.adv-sal time') || f).textDecorationLine.includes('line-through'),
+      aviso: aviso ? aviso.textContent : '', avisoFuera: !!(ra && rl && (ra.right > rl.right + 1 || ra.bottom > rl.bottom + 1 || ra.left < rl.left - 1)),
+      l3Desborda: !!(l3 && l3.scrollWidth > l3.clientWidth + 1), tapada };
+  });
+  const flotan = [...document.querySelectorAll('#adv-viaje, #adv-viaje *')].filter((e) => ['fixed', 'sticky'].includes(getComputedStyle(e).position)).map((e) => e.id || e.className);
+  const b = document.querySelector('#adv-actualizar');
+  return { filas, flotan, asa: document.querySelector('#hoja-asa').getBoundingClientRect().height, scroll: cuerpo.scrollTop,
+    activo: document.activeElement?.id || document.activeElement?.tagName, boton: b && b.checkVisibility() ? caja(b) : null,
+    caducada: !!b?.classList.contains('caducada'), nombre: b?.getAttribute('aria-label'), ocupado: b?.getAttribute('aria-busy'),
+    ver: caja(document.querySelector('#hoja-boton')), titulo: caja(document.querySelector('#resumen')), sub: caja(document.querySelector('#subresumen')),
+    oido: document.querySelector('#adv-caduca')?.textContent || '', avisos: window.__avisos ?? -1, revisiones: window.__revisiones ? window.__revisiones.size : -1 };
+}"""
+
+
+def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, capturas=None):
+    """#236: la lista de «¿A dónde vas?» envejece sin moverse ni taparse. Cuatro opciones (con etiqueta, con la L3 larga, una más
+    tarde y una a pie), una abierta, la hoja desplazada y el foco en una fila. A los 10 min caducan las dos primeras; a los 20,
+    todas las de vehículo (la de andar nunca). En cada momento, cada fila tiene el mismo sitio y alto, nada la tapa ni flota, el
+    aviso cabe en su L3, la hora de salir se tacha y ↻ (44×44, en la cabecera) tiene la misma caja y solo cambia de color. El lector
+    oye el aviso una vez y la lista no se pide sola. ↻ deja la lista vieja hasta que llega la nueva, que sale sin marcas y con el foco
+    en la nota. En segundo plano no se revisa; tras ✕ no queda ninguna revisión."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'salida pasada ({lengua}, {ancho} px{", letra grande" if grande else ""})'
+    pedidas, retenidas = [], []
+
+    def plan(q):
+        m = int(q['hora'][:2]) * 60 + int(q['hora'][3:])
+        mas = lambda n: f'{(m + n) // 60:02d}:{(m + n) % 60:02d}'
+        its = [adv_itinerario(mas(5), mas(8), mas(22), '28', '#2b8a3e', 'Dbus') | {'etiqueta': 'la más directa'},    # L3 larga (dos líneas con letra grande)
+               adv_andando(q['hora'], mas(45)),
+               adv_itinerario(mas(15), mas(18), mas(35), 'E21'),
+               adv_itinerario(mas(2), mas(6), mas(20), 'BU08') | {'etiqueta': 'la más rápida'}]
+        return json.dumps({'fecha': q.get('fecha'), 'hora': q['hora'], 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                           'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None, 'itinerarios': its})
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        if ruta == '/api/plan/planificar':
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+            pedidas.append(q)
+            if len(pedidas) == 2:              # la de ↻: se retiene para ver que la lista vieja sigue mientras llega
+                retenidas.append((route, q))
+                return None
+            return route.fulfill(status=200, content_type='application/json', body=plan(q))
+        cuerpo = {'lugares': ADV_DESTINOS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta)
+        if cuerpo is None:
+            return route.fulfill(status=404, content_type='application/json', body='{}')
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 740}, is_mobile=True, has_touch=True, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.install(time=datetime(hoy.year, hoy.month, hoy.day, 11, 0, tzinfo=ZoneInfo('Europe/Madrid')))   # corre solo; fast_forward salta
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
+    ev = pag.evaluate
+
+    def oculta(si):
+        ev("(si) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => si }); document.dispatchEvent(new Event('visibilitychange')); }", si)
+
+    def foto(nombre):
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-236-{lengua}-{ancho}{"-grande" if grande else ""}-{nombre}.png')
+
+    def pisa(a, b):
+        return a and b and a['width'] and b['width'] and a['left'] < b['right'] - 1 and b['left'] < a['right'] - 1 and a['top'] < b['bottom'] - 1 and b['top'] < a['bottom'] - 1
+
+    def comparar(paso, antes, ahora, pasadas):
+        """Lo que no puede cambiar al caducar opciones, y cómo debe verse cada fila (`pasadas`: placas de las que ya pasaron)."""
+        for i, (a, b) in enumerate(zip(antes['filas'], ahora['filas'])):
+            if abs(a['top'] - b['top']) > 0.5 or abs(a['height'] - b['height']) > 0.5:
+                fallos.append(f'{donde}: {paso}: la fila {i} se ha movido o ha cambiado de alto (top {a["top"]:.1f} → {b["top"]:.1f}, alto {a["height"]:.1f} → {b["height"]:.1f})')
+        for clave in ('asa', 'scroll', 'activo'):
+            if abs(antes[clave] - ahora[clave]) > 0.5 if isinstance(antes[clave], (int, float)) else antes[clave] != ahora[clave]:
+                fallos.append(f'{donde}: {paso}: ha cambiado {clave} ({antes[clave]} → {ahora[clave]})')
+        if not ahora['boton'] or abs(ahora['boton']['width'] - 44) > 0.5 or abs(ahora['boton']['height'] - 44) > 0.5 \
+                or any(abs(antes['boton'][k] - ahora['boton'][k]) > 0.5 for k in ('top', 'left')):
+            fallos.append(f'{donde}: {paso}: ↻ debe medir 44×44 y no moverse ({antes["boton"]} → {ahora["boton"]})')
+        if pisa(ahora['boton'], ahora['ver']) or pisa(ahora['boton'], ahora['titulo']) or pisa(ahora['boton'], ahora['sub']):
+            fallos.append(f'{donde}: {paso}: ↻ se solapa con «Ver mapa» o con el título ({ahora["boton"]}, {ahora["ver"]}, {ahora["titulo"]})')
+        if any(abs(antes['titulo'][k] - ahora['titulo'][k]) > 0.5 for k in ('width', 'height')):
+            fallos.append(f'{donde}: {paso}: el título se parte distinto ({antes["titulo"]} → {ahora["titulo"]})')
+        if ahora['flotan']:
+            fallos.append(f'{donde}: {paso}: hay algo fijo o pegado (sticky) dentro del viaje: {ahora["flotan"]}')
+        texto = ev("t('Hora de salir pasada')")
+        for f in ahora['filas']:
+            if f['tapada']:
+                fallos.append(f'{donde}: {paso}: algo tapa la fila {f["placas"] or "a pie"} en {f["tapada"]}')
+            debe = f['placas'] in pasadas
+            if f['pasada'] != debe or f['tachada'] != debe or f['aviso'] != (texto if debe else ''):
+                fallos.append(f'{donde}: {paso}: la fila {f["placas"] or "a pie"} debía {"" if debe else "no "}estar pasada, tachada y con «{texto}»: {f}')
+            if f['avisoFuera'] or f['l3Desborda']:
+                fallos.append(f'{donde}: {paso}: «{texto}» no cabe en la L3 de {f["placas"]}: {f}')
+        if ahora['caducada'] != bool(pasadas):
+            fallos.append(f'{donde}: {paso}: ↻ debía estar {"caducado" if pasadas else "fresco"}')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        ev(JS_ESPIAR_INTERVALOS)
+        ev("""() => { window.__avisos = 0; new MutationObserver(() => { if (document.querySelector('#adv-caduca').textContent) window.__avisos++; })
+          .observe(document.querySelector('#adv-caduca'), { childList: true, characterData: true, subtree: true }); }""")
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('.cerca-marca', timeout=5000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 4", timeout=8000)
+        orden = [f['placas'] for f in ev(JS_LISTA_QUIETA)['filas']]
+        if orden != ['BU08', '28', 'E21', '']:
+            fallos.append(f'{donde}: las opciones van por llegada (BU08, 28, E21, a pie): {orden}')
+        # Una fila abierta (la del E21), el foco en ella y la hoja desplazada: nada de eso puede cambiar al caducar
+        tocar(pag, '#adv-fila-2')
+        pag.wait_for_selector('#adv-det-2 .adv-pasos', timeout=3000)
+        pag.wait_for_timeout(700)
+        ev("document.querySelector('#adv-fila-2').focus({ preventScroll: true }); const c = document.querySelector('#hoja-cuerpo'); if (c.scrollTop < 8) c.scrollTop += 8;")
+        pag.wait_for_timeout(200)
+        t0 = ev(JS_LISTA_QUIETA)
+        if t0['scroll'] <= 0:
+            fallos.append(f'{donde}: la prueba necesita la hoja desplazada (scrollTop {t0["scroll"]})')
+        comparar('recién pedida', t0, t0, [])
+        if t0['revisiones'] != 1 or t0['nombre'] != ev("t('Actualizar')"):
+            fallos.append(f'{donde}: recién pedida, una revisión viva y ↻ con su nombre ({t0["revisiones"]}, {t0["nombre"]})')
+        foto('t0')
+        pag.clock.fast_forward(10 * 60_000)        # 11:10: caducan la del BU08 (sal 11:02) y la del 28 (sal 11:05)
+        pag.wait_for_timeout(300)
+        t10 = ev(JS_LISTA_QUIETA)
+        comparar('a los 10 min', t0, t10, ['BU08', '28'])
+        if t10['nombre'] != ev("t('Actualizar: hay opciones con la hora de salir pasada')"):
+            fallos.append(f'{donde}: ↻ caducado debe decir al lector que hay opciones pasadas ({t10["nombre"]})')
+        if lengua != 'es':
+            fallos.extend(f'{donde}: sin traducir: «{x}»' for x in ev(JS_VISIBLE, CASTELLANO.pattern))
+        foto('t10')
+        pag.clock.fast_forward(10 * 60_000)        # 11:20: todas las de vehículo; la de andar nunca
+        pag.wait_for_timeout(300)
+        t20 = ev(JS_LISTA_QUIETA)
+        comparar('a los 20 min', t0, t20, ['BU08', '28', 'E21'])
+        if t20['oido'] != ev("t('Algunas opciones ya no dan tiempo.')") or t20['avisos'] != 1:
+            fallos.append(f'{donde}: el lector debe oír una sola vez que hay opciones que ya no dan tiempo ({t20["oido"]!r}, {t20["avisos"]} avisos)')
+        if len(pedidas) != 1:
+            fallos.append(f'{donde}: la lista no se vuelve a pedir sola ({len(pedidas)} peticiones)')
+        foto('t20')
+        # ↻: mientras llega la nueva, la vieja sigue y ↻ está ocupado; después, sin marcas, ↻ fresco y el foco en la nota
+        tocar(pag, '#adv-actualizar')
+        for _ in range(50):
+            if retenidas:
+                break
+            pag.wait_for_timeout(100)
+        e = ev(JS_LISTA_QUIETA)
+        if not retenidas or len(e['filas']) != 4 or e['ocupado'] != 'true':
+            fallos.append(f'{donde}: mientras se actualiza, la lista vieja sigue y ↻ está ocupado ({len(e["filas"])} filas, aria-busy {e["ocupado"]})')
+        if retenidas:
+            route, q = retenidas.pop()
+            route.fulfill(status=200, content_type='application/json', body=plan(q))
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 4 && !document.querySelector('.adv-pasada') && !document.querySelector('#adv-actualizar').ariaBusy", timeout=8000)
+        e = ev(JS_LISTA_QUIETA)
+        if pedidas[-1].get('hora') != '11:20' or e['caducada'] or e['activo'] != 'adv-nota' or e['revisiones'] != 1:
+            fallos.append(f'{donde}: ↻ pide desde las 11:20 y deja la lista sin marcas, ↻ fresco, el foco en la nota y una revisión ({pedidas[-1:]}, {e["caducada"]}, {e["activo"]}, {e["revisiones"]})')
+        foto('actualizada')
+        # En segundo plano no hay revisión; al volver (11:26: la del BU08 salía a las 11:22) se marca en el acto
+        oculta(True)
+        if ev(JS_LISTA_QUIETA)['revisiones'] != 0:
+            fallos.append(f'{donde}: con la app en segundo plano la revisión sigue viva')
+        pag.clock.fast_forward(6 * 60_000)
+        pag.wait_for_timeout(200)
+        if ev(JS_LISTA_QUIETA)['filas'][0]['pasada']:
+            fallos.append(f'{donde}: en segundo plano no debe revisarse')
+        oculta(False)
+        pag.wait_for_timeout(200)
+        e = ev(JS_LISTA_QUIETA)
+        if not e['filas'][0]['pasada'] or e['revisiones'] != 1:
+            fallos.append(f'{donde}: al volver a primer plano se marca en el acto y vuelve una sola revisión ({e["filas"][0]}, {e["revisiones"]})')
+        tocar(pag, '#adv-borrar')
+        pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
+        e = ev(JS_LISTA_QUIETA)
+        if e['revisiones'] != 0 or e['boton']:
+            fallos.append(f'{donde}: al cerrar el viaje no queda revisión ni ↻ ({e["revisiones"]}, {e["boton"]})')
+        pag.clock.fast_forward(60_000)
+        pag.wait_for_timeout(200)
+        if len(pedidas) != 2:
+            fallos.append(f'{donde}: tras cerrar el viaje no debe pedirse nada ({len(pedidas)} peticiones)')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
     ctx.close()
@@ -3856,6 +4083,8 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
+            fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
+            fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, True, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             if a.lengua == 'es':

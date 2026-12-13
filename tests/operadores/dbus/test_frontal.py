@@ -4885,7 +4885,42 @@ const orden = (lista) => v.ordenarOpciones(lista).map((x) => x.id);
 const o = (id, salida, llegada, pieMin = 0, soloPie = false) => ({ id, salida, llegada, duracion_min: min(llegada) - min(salida),
   tramos: soloPie ? [pie(salida, llegada, pieMin)] : [...(pieMin ? [pie(salida, salida, pieMin)] : []), veh(salida, llegada, '5', 'x')] });
 
+// #236: la lista envejece. Gros (sal 11:03) pedido hoy a las 11:00
+const hoy = '2026-12-13', ayer = '2026-12-12', manana = '2026-12-14';
+const pasada = (x, fecha, ahora, ahoraFecha = hoy) => v.salidaPasada(x, { fecha, hora: '11:00' }, { fecha: ahoraFecha, hora: ahora });
 console.log(JSON.stringify({
+  caduca: {
+    antes: pasada(gros, hoy, '11:02'), justo: pasada(gros, hoy, '11:03'), despues: pasada(gros, hoy, '11:04'), cinco: pasada(gros, hoy, '11:05'),
+    andando: pasada(andando, hoy, '23:59'), manana: pasada(gros, manana, '11:30'), deAyer: pasada(gros, ayer, '00:05'),
+    buhoAntes: pasada(buho, hoy, '23:39'), buhoDespuesDeMedianoche: pasada(buho, hoy, '00:10', manana),
+    madrugadaNoPasada: v.salidaPasada({ ...buho, salida: '24:20' }, { fecha: hoy, hora: '23:00' }, { fecha: manana, hora: '00:10' }),
+    sinDatos: [v.salidaPasada(null, { fecha: hoy }, { fecha: hoy, hora: '11:00' }), v.salidaPasada(gros, null, { fecha: hoy, hora: '12:00' })],
+    revisar: [v.hayQueRevisar({ fecha: hoy }, { fecha: hoy, hora: '11:00' }), v.hayQueRevisar({ fecha: ayer }, { fecha: hoy, hora: '00:10' }),
+      v.hayQueRevisar({ fecha: manana }, { fecha: hoy, hora: '23:50' }), v.hayQueRevisar({ fecha: '2026-12-15' }, { fecha: hoy, hora: '23:50' }),
+      v.hayQueRevisar(null, { fecha: hoy, hora: '11:00' })],
+    // Medianoche hacia delante: a las 23:50 se pide «+30 min» (mañana 00:20); la de las 00:30 caduca a las 00:31 de mañana
+    mananaCaduca: [v.salidaPasada({ ...gros, salida: '00:30' }, { fecha: manana, hora: '00:20' }, { fecha: hoy, hora: '23:55' }),
+      v.salidaPasada({ ...gros, salida: '00:30' }, { fecha: manana, hora: '00:20' }, { fecha: manana, hora: '00:31' })],
+    cada: v.REVISION_MS,
+    alActualizar: [v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '11:05' }, { fecha: hoy, hora: '11:00' }),
+      v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '11:05' }, { fecha: hoy, hora: '12:00' }),
+      v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '11:05' }, { fecha: manana, hora: '08:00' }),
+      v.cuandoAlActualizar('ahora', { fecha: hoy, hora: '11:05' }, null), v.cuandoAlActualizar('30', { fecha: hoy, hora: '11:05' }, null),
+      // Medianoche hacia atrás: elegido ayer a las 23:30 y actualizado hoy a las 00:05 (pediría esta noche a las 23:30)
+      v.cuandoAlActualizar('elegir', { fecha: hoy, hora: '00:05' }, { fecha: ayer, hora: '23:30' }),
+      v.cuandoAlActualizar('elegir', { fecha: ayer, hora: '23:50' }, { fecha: hoy, hora: '00:30' })],
+    // La revisión con un reloj falso: nunca dos intervalos; parar y arrancar(false) no dejan ninguno
+    revision: (() => { const vivos = new Map(); let n = 0, llamadas = 0;
+      const reloj = { setInterval: (f, ms) => { vivos.set(++n, { f, ms }); return n; }, clearInterval: (id) => { vivos.delete(id); } };
+      const r = v.crearRevision(() => { llamadas++; }, undefined, reloj), paso = [];
+      r.arrancar(true); paso.push([vivos.size, r.activa, [...vivos.values()][0].ms]);
+      r.arrancar(true); paso.push([vivos.size, r.activa]);
+      [...vivos.values()][0].f(); paso.push(llamadas);
+      r.parar(); paso.push([vivos.size, r.activa]);
+      r.arrancar(true); r.arrancar(false); paso.push([vivos.size, r.activa]);
+      r.parar(); paso.push(vivos.size);
+      return paso; })(),
+  },
   gros: { lineas: lineas(fila(gros)), oido: oido(fila(gros)), eu: visible(fila(gros, 'eu')), en: visible(fila(gros, 'en')),
     euOido: oido(fila(gros, 'eu')), enOido: oido(fila(gros, 'en')) },
   directa: lineas(fila(directa)), dos: { lineas: lineas(fila(dos)), html: fila(dos) }, larga: lineas(fila(larga)),
@@ -4902,6 +4937,10 @@ console.log(JSON.stringify({
     empateTotal: orden([o('primera', '11:03', '11:22'), o('segunda', '11:03', '11:22')]),
     medianoche: orden([o('pasada', '23:55', '24:05'), o('antes', '23:30', '23:50')]),
     andandoEmpata: orden([o('bus', '11:10', '11:22'), o('pie', '11:00', '11:22', 22, true)]),
+    // #236: con la misma llegada, antes la de menos transbordos aunque deje salir antes o se ande más
+    transbordo: orden([{ ...o('cambia', '11:10', '11:22'), transbordos: 1 }, o('directa', '10:58', '11:22', 9)]),
+    transbordoSinDato: orden([{ id: 'dos', salida: '11:10', llegada: '11:22', tramos: [veh('11:10', '11:15', '5', 'x'), veh('11:16', '11:22', '17', 'y')] },
+      o('una', '11:00', '11:22')]),
     noMuta: (() => { const l = [o('x', '11:00', '11:30'), o('y', '11:00', '11:10')]; v.ordenarOpciones(l); return l.map((x) => x.id); })(),
     vacia: [v.ordenarOpciones(undefined), v.ordenarOpciones([])],
   },
@@ -5001,6 +5040,9 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertEqual(o['empateTotal'], ['primera', 'segunda'], 'empate total: el orden de la API')
         self.assertEqual(o['medianoche'], ['antes', 'pasada'], '24:05 va después de 23:50')
         self.assertEqual(o['andandoEmpata'], ['pie', 'bus'], 'andando, si empata en la llegada, va primero')
+        self.assertEqual(o['transbordo'], ['directa', 'cambia'],
+                         '#236: con la misma llegada, antes la de menos transbordos (Google Maps, Citymapper), aunque salga antes y se ande más')
+        self.assertEqual(o['transbordoSinDato'], ['una', 'dos'], 'sin `transbordos` en la respuesta, se cuentan los vehículos')
         self.assertEqual(o['noMuta'], ['x', 'y'], 'no cambia la lista de la respuesta')
         self.assertEqual(o['vacia'], [[], []])
 
@@ -5025,6 +5067,32 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertEqual(e['sinEmpate'], 'Llega antes')
         self.assertEqual(e['fila'], '15 min a pie horario', 'la fila tampoco la pinta')
         self.assertEqual(e['directaConEmpate'], 'Sin transbordo', 'el empate solo afecta a «Llega antes»')
+
+    def test_236_una_opcion_caduca_cuando_pasa_su_hora_de_salir_de_casa(self):
+        c = self.s['caduca']
+        self.assertEqual([c['antes'], c['justo'], c['despues'], c['cinco']], [False, False, True, True],
+                         'sal 11:03: a las 11:03 aún vale; a las 11:04 ya no')
+        self.assertFalse(c['andando'], '«A pie» no caduca: se sale cuando se quiere')
+        self.assertFalse(c['manana'], 'un viaje de mañana no caduca hoy')
+        self.assertTrue(c['deAyer'], 'la lista pedida ayer (app abierta desde anoche) ya pasó')
+        self.assertFalse(c['buhoAntes'])
+        self.assertTrue(c['buhoDespuesDeMedianoche'], 'sal 23:40 de hoy: pasada la medianoche, ya pasó')
+        self.assertFalse(c['madrugadaNoPasada'], 'sal 24:20 del día pedido: a las 00:10 del día siguiente aún vale')
+        self.assertEqual(c['sinDatos'], [False, False])
+
+    def test_236_se_revisa_cada_30_s_un_viaje_de_hoy_y_actualizar_no_salta_a_manana(self):
+        c = self.s['caduca']
+        self.assertEqual(c['cada'], 30000)
+        self.assertEqual(c['revisar'], [True, True, True, False, False],
+                         'hoy, ayer (app abierta desde anoche) y mañana (a las 23:50, «+30 min»); pasado mañana aún no puede caducar')
+        self.assertEqual(c['mananaCaduca'], [False, True], 'pedido a las 23:50 para las 00:20: la de las 00:30 caduca a las 00:31')
+        self.assertEqual(c['alActualizar'], ['ahora', 'elegir', 'elegir', 'ahora', '30', 'ahora', 'elegir'],
+                         '«Salir a las 11:00» a las 11:05 pide desde ahora (si no, saltaría a mañana); lo elegido ayer a las 23:30, '
+                         'a las 00:05, también (si no, pediría esta noche); lo de las 00:30 de hoy, a las 23:50 de ayer, aún no')
+
+    def test_236_la_revision_nunca_deja_dos_intervalos_y_se_para_del_todo(self):
+        # Al cerrar el viaje, al pedir otro y con la app oculta se llama a parar; el humo comprueba en la página que tras ✕ no queda ninguno
+        self.assertEqual(self.s['caduca']['revision'], [[1, True, 30000], [1, True], 1, [0, False], [0, False], 0])
 
     def test_la_lista_ordenada_es_la_que_usan_la_fila_el_detalle_y_el_mapa(self):
         # Tras reordenar, al tocar una fila se abre esa opción: pintar guarda la lista ordenada y alternar(i) la usa
