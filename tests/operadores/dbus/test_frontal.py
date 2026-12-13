@@ -5211,6 +5211,87 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
 
+# #255: los tramos a pie, por la calle si el planificador manda `trazado`; si no, o si viene mal, la recta de siempre. Lo puro
+# de viaje.js en Node; que la página dibuja esos puntos y los encuadra lo comprueba el humo (comprobar_pie_trazado)
+HARNES_PIE_255 = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? k.replace(/\{(\w+)\}/g, (_, a) => p[a] ?? '') : k);
+const v = await import(process.argv[2] + '/viaje.js');
+const recta = [[43.30, -1.98], [43.31, -1.97]];
+const calle = [[43.30, -1.98], [43.305, -1.985], [43.31, -1.97]];
+const pie = (trazado) => ({ tipo: 'pie', trazo: recta, ...(trazado === undefined ? {} : { trazado }) });
+const r = (x) => v.trazoPie(x);
+const largo = (n) => Array.from({ length: n }, (_, i) => [43.3 + i / 1e5, -1.98]);
+const muchos = r(pie(largo(3000)));
+console.log(JSON.stringify({
+  conTrazado: r(pie(calle)), sinTrazado: r(pie()), nulo: r(pie(null)),
+  malos: [r(pie('43.3,-1.98')), r(pie({ 0: [43.3, -1.98] })), r(pie([[43.3, -1.98]])), r(pie([])),
+    r(pie([[43.3, -1.98], ['43.31', '-1.97']])), r(pie([[43.3, -1.98], [NaN, -1.97]])), r(pie([[43.3, -1.98], [null, null]])),
+    r(pie([[43.3, -1.98], [91, -1.97]])), r(pie([[43.3, -1.98], [43.31, 181]])), r(pie([[43.3, -1.98], [43.31]])),
+    r(pie([[43.3, -1.98], 'x'])), r(pie([[43.3, -1.98], [43.31, Infinity]]))],
+  enorme: r(pie(largo(v.MAX_TRAZADO_PIE + 1))),
+  muchos: { n: muchos.length, primero: muchos[0], ultimo: muchos[muchos.length - 1], tope: v.PUNTOS_PIE,
+    enOrden: muchos.every((p, i) => i === 0 || p[0] > muchos[i - 1][0]) },
+  copia: (() => { const c = [[43.3, -1.98, 12], [43.31, -1.97, 13]], d = r(pie(c)); return { d, otro: d !== c && d[0] !== c[0] }; })(),
+  sinTramo: [r(null), r(undefined)],
+}));
+"""
+
+
+class TestPieTrazado255(unittest.TestCase):
+    """#255: «Ver en el mapa» dibuja los tramos a pie por la calle con el `trazado` del planificador; sin él o malo, la recta."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestPieTrazado255._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar viaje.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h255.mjs'
+                guion.write_text(HARNES_PIE_255, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestPieTrazado255._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestPieTrazado255._salida
+
+    RECTA = [[43.30, -1.98], [43.31, -1.97]]
+
+    def test_con_trazado_sigue_la_calle(self):
+        self.assertEqual(self.s['conTrazado'], [[43.30, -1.98], [43.305, -1.985], [43.31, -1.97]])
+
+    def test_sin_trazado_la_recta_de_siempre(self):
+        self.assertEqual(self.s['sinTrazado'], self.RECTA, 'un planificador antiguo no manda trazado: la recta')
+        self.assertEqual(self.s['nulo'], self.RECTA)
+        self.assertEqual(self.s['sinTramo'], [None, None], 'sin tramo, nada (y sin excepción)')
+
+    def test_un_trazado_malo_se_ignora_entero_y_vuelve_la_recta(self):
+        # No es una lista, menos de 2 puntos, texto, NaN, null, fuera de rango, un punto cojo o no finito: nunca un trozo
+        for i, x in enumerate(self.s['malos']):
+            self.assertEqual(x, self.RECTA, f'caso malo {i}')
+
+    def test_un_trazado_enorme_no_cuelga_el_movil(self):
+        self.assertEqual(self.s['enorme'], self.RECTA, 'por encima del tope ni se recorre: la recta')
+        m = self.s['muchos']
+        self.assertEqual(m['n'], m['tope'], 'uno largo se aclara hasta el tope de puntos')
+        self.assertEqual(m['primero'], [43.3, -1.98], 'sin perder el principio')
+        self.assertEqual(m['ultimo'], [43.3 + 2999 / 1e5, -1.98], 'ni el final del tramo')
+        self.assertTrue(m['enOrden'])
+
+    def test_se_dibuja_una_copia_con_lat_y_lon(self):
+        self.assertEqual(self.s['copia']['d'], self.RECTA[:1] + [[43.31, -1.97]], 'solo lat y lon (Leaflet leería un tercer valor como altura)')
+        self.assertTrue(self.s['copia']['otro'], 'no se toca la respuesta de la API')
+
+    def test_el_mapa_usa_el_trazado_en_el_dibujo_y_en_el_encuadre(self):
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        cuerpo = re.search(r'function dibujar\(it\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertIn("x.tipo === 'pie' ? trazoPie(x) : x.trazo]", cuerpo)
+        self.assertIn('puntos.push(...trazo)', cuerpo, 'el encuadre del viaje incluye los puntos del trazado')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_pie_trazado(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)', humo)
+
+
 HARNES_CENTRAR_UBICACION = r"""
 // #205: ⌖ deja tu punto en el centro de lo que se ve (sin cabecera, barra ni hoja) y con zoom 17. Mapa con proyección de
 // Mercator de verdad: dónde cae el punto se calcula desde la vista final, no desde la implementación.

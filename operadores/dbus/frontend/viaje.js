@@ -73,6 +73,19 @@ export const colorTramo = (x) => x.color || color(x.linea);
 const placa = (x) => { const c = colorTramo(x); return `<span class="placa-linea" style="--c:${esc(c)};color:${tintaSobre(c)}">${esc(x.linea)}</span>`; };
 
 // Minutos andando en total (la suma de los tramos a pie) y si la opción es solo andar
+// El dibujo de un tramo a pie (#255): por la calle si el planificador manda `trazado` ([lat, lon] de origen a destino del tramo);
+// si no lo manda o viene mal (no es una lista, menos de 2 puntos, uno no numérico o fuera de rango, o más de MAX_TRAZADO_PIE),
+// la recta de siempre (`trazo`). Nunca un trozo: o el trazado entero o la recta. Con más de PUNTOS_PIE se aclara (sin perder
+// el primero ni el último) para no cargar el móvil
+export const MAX_TRAZADO_PIE = 5000, PUNTOS_PIE = 400;
+const coordenada = (p) => Array.isArray(p) && p.length >= 2 && typeof p[0] === 'number' && typeof p[1] === 'number'
+  && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+export function trazoPie(x) {
+  const t = x?.trazado;
+  if (!Array.isArray(t) || t.length < 2 || t.length > MAX_TRAZADO_PIE || !t.every(coordenada)) return x?.trazo;
+  const n = t.length, k = Math.min(n, PUNTOS_PIE);
+  return Array.from({ length: k }, (_, i) => { const p = t[Math.round((i * (n - 1)) / (k - 1))]; return [p[0], p[1]]; });
+}
 export const minutosAPie = (it) => (it.tramos || []).filter((x) => x.tipo === 'pie').reduce((s, x) => s + (Number(x.minutos) || 0), 0);
 const soloAndando = (it) => tramosVehiculo(it).length === 0;
 // «19 min», «1 h», «1 h 5 min» (como Google Maps)

@@ -11,7 +11,6 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   ubicación útil. Atajos «Ahora · +30 min · +1 h · Salir a las…» con la hora de Gipuzkoa (`Europe/Madrid`). Una fila
   por opción que se despliega. Con un viaje, la lista y las marcas de Cerca se apartan. Al cerrar (✕, otra pestaña u
   otro destino), Cerca y el mapa vuelven como estaban.
-- **Móvil sin tocar nada** (#209): con opciones, la hoja baja a media altura y el viaje se encuadra en lo visible.
 - **La fila de cada opción** (#234): tres líneas como Maps o Citymapper: «salida de casa – llegada · duración»,
   placas · hora de subir · parada, y etiqueta · minutos a pie · en directo/horario. La lista se ordena por llegada
   (`ordenarOpciones`, pura; empates: andando, sale más tarde, menos a pie, orden de la API) y `pintar` guarda esa
@@ -23,12 +22,13 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   el alto). ↻ (44×44 px) va en la cabecera, hermano de `#hoja-asa` (el asa es un botón), con el hueco reservado; al
   caducar solo cambia de color (decisión del director, #247). Al pulsarlo, la lista vieja sigue hasta la nueva. El
   lector oye una vez `#adv-caduca`. La lista nunca se pide sola; «A pie» no caduca. Desempate: menos transbordos.
-- **Desplazar hasta la primera opción** (#234, 2.ª vuelta): `desplazarALista` alinea con «N opciones» solo si la fila
-  sigue a ≤ 28 px del borde; si no (aviso de varias líneas, eu con letra grande), la nota sale entera por arriba. El
-  humo exige las dos cosas: fila a ≤ 30 px y nota nunca partida (`notaPartida` en `JS_ADV_FILAS`).
+- **Desplazar hasta la primera opción** (#234): `desplazarALista`; el humo exige fila a ≤ 30 px y nota nunca partida.
 - **Lo que sale del móvil**: el plan, `fecha` y `hora` siempre y coordenadas a 5 decimales (~1 m) (#209); el buscador,
   `cerca` a 3 decimales (#250): el destino, cerca de tu ubicación útil, si no de lo elegido en «Desde», si no de
   `estado.puntoCerca`; el origen, solo de la ubicación (`puntoCerca`, pura; `cerca()` en las opciones manda sobre ella).
+- **A pie por la calle** (#255): el planificador puede mandar `trazado` ([lat, lon]) en cada tramo a pie; `trazoPie` (pura, en
+  `viaje.js`) lo usa entero o vuelve a la recta (`trazo`) si falta, no es lista, < 2 puntos, uno no numérico o fuera de rango, o
+  más de `MAX_TRAZADO_PIE`; sobre `PUNTOS_PIE` se aclara con los extremos. Encuadre con esos puntos; humo `comprobar_pie_trazado`.
 
 ## Trampas
 - **Reintentos con tope** (#209, #211, Q33): un 404 del id de lugar o una respuesta a más de 1 km de lo elegido se
@@ -42,7 +42,8 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 - **Hora pasada** (#209): «Salir a las 08:00» a las 18:00 pide mañana y lo dice. `momentoPedido` lleva un día ya
   pasado a hoy: «Actualizar» con lo elegido ayer a las 23:30 pedía esta noche (#247). Por eso pide «Ahora» si el
   momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
-- **La ruta bajo la hoja** (#209, cuatro vueltas): temporizador fijo en `comun.md`; encuadre en `frontend-mapa.md`.
+- **La ruta bajo la hoja** (#209, cuatro vueltas): con opciones, la hoja baja a media altura y el viaje se encuadra en lo
+  visible. Temporizador fijo en `comun.md`; encuadre en `frontend-mapa.md`.
 - **Viajes largos** (#209: Tolosa, Oñati): no cabían con el zoom mínimo (detalle en `frontend-mapa.md`). Probar a 360,
   375, 390 y 412 px, letra grande y CPU frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
 - **Panes que la atenuación no cubría** (#217, #218): `#mapa.planificando` atenuaba `overlay`, `paradas` y
@@ -50,8 +51,7 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   pane propio debe decidir qué hace con un viaje: `TestViajeSinLineasDeCerca217` falla si un pane con líneas queda
   a la vista. Al ocultar o atenuar algo con un viaje, repasar todos los panes (`PANES` en `mapa.js` y los de
   `planifica.js`).
-- **Un fallo al pintar no es un fallo de red** (#209): el `try` envuelve solo la petición. Si no, un error de pintado
-  salía como «El planificador no responde».
+- **Un fallo al pintar no es un fallo de red** (#209): el `try` envuelve solo la petición.
 - **Textos largos** (#209): nombres reales («Donostia-San Sebastián Amara Geltokia / Estación de Amara») en eu y a
   360 px. Las filas y botones del humo miden ≥ 48/44 px sin solaparse (`JS_ADV_FILAS`).
 - **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`, y
