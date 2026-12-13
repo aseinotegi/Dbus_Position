@@ -295,7 +295,13 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     const escala = Math.min(libre.x / Math.max(1, b.x - a.x), libre.y / Math.max(1, b.y - a.y));
     return escala > 0 ? Math.min(17, Math.floor(mapa.getScaleZoom(escala, z))) : 8;
   }
+  // Lo que mueve `encuadrar` no cuenta como gesto (abajo: cualquier otro movimiento del mapa cancela los reencuadres pendientes)
+  let encuadrando = false;
   function encuadrar() {
+    encuadrando = true;
+    try { encuadrarYa(); } finally { encuadrando = false; }
+  }
+  function encuadrarYa() {
     if (!v.limites) return;
     mapa.invalidateSize({ pan: false });
     const caja = contenedor.getBoundingClientRect();
@@ -335,16 +341,16 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (performance.now() > reencuadrarHasta || fotograma) return;
     fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); if (v.desplazar) aLaPrimera(); });
   }).observe($p('#hoja-buses'));
-  // Y una vez más al terminar la transición de la hoja (con el móvil muy cargado puede acabar pasado el plazo), salvo que
-  // antes muevas el mapa o la hoja
+  // Y una vez más al terminar la transición de la hoja (con el móvil muy cargado puede acabar pasado el plazo). Ninguno de los
+  // dos si antes mueves el mapa (arrastrar, pellizcar, la rueda, + y −, ⌖) o tocas la hoja: se respeta tu gesto
   let alAcabarHoja = 0;
   $p('#hoja-buses').addEventListener('transitionend', (e) => {
     if (e.target !== e.currentTarget || e.propertyName !== 'max-height' || performance.now() > alAcabarHoja) return;
     alAcabarHoja = 0;
     encuadrar(); if (v.desplazar) aLaPrimera();
   });
-  const soltarHoja = () => { alAcabarHoja = 0; };
-  mapa.on('dragstart', soltarHoja);
+  const soltarHoja = () => { alAcabarHoja = 0; reencuadrarHasta = 0; };
+  mapa.on('movestart zoomstart', () => { if (!encuadrando) soltarHoja(); });
   $p('#hoja-buses').addEventListener('pointerdown', soltarHoja);
   function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; alAcabarHoja = performance.now() + 10000; }
   window.vistaPlan = () => { if (v.limites && capaPlan.getLayers().length) { encuadrar(); return true; } return false; };

@@ -34,9 +34,10 @@ export function crearRejillas(L) {
       // igual). Con una carga a medias no se puede sacar: se rehace dentro y la carga sigue (sus marcas aún no están)
       const mapa = g._map, fuera = mapa && !g.pendientes;
       if (fuera) mapa.removeLayer(g);
+      // Sin repetidas: fuera del mapa, getLayers() da dos veces las que quedaron de antes (clearLayers sin mapa no las borra)
       // De una vez (sin chunkedLoading): por trozos, el siguiente encuadre sacaba el grupo del mapa a mitad y las marcas que
       // faltaban se perdían hasta recargar
-      const capas = g.getLayers(), troceado = g.options.chunkedLoading;
+      const capas = [...new Set(g.getLayers())], troceado = g.options.chunkedLoading;
       g.options.chunkedLoading = false;
       try { g.clearLayers(); if (capas.length) g.addLayers(capas); } finally { g.options.chunkedLoading = troceado; }
       // El dueño del grupo puede preferir devolverlo él (`volverSolo`), según el zoom que quede tras el encuadre

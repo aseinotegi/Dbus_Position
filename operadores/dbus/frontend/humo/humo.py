@@ -2990,15 +2990,17 @@ def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
     return fallos
 
 
-def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, hasta=(43.1352, -2.0782), nombre='Tolosa', lento=False):
+def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, hasta=(43.1352, -2.0782), nombre='Tolosa', lento=False, gesto=None):
     """#203: un viaje largo (Donostia → Tolosa, ~20 km de norte a sur) en el móvil. Sin tocar nada, la salida y el destino quedan
     entre la cabecera y la hoja (con un zoom menos o la hoja más baja), también con una opción abierta; al cerrar el viaje vuelven
     el zoom mínimo y los límites del mapa de siempre. Con `hasta` más lejos (Oñati, ~45 km) la hoja tiene que bajar más.
     `lento`: con 6000 paradas más en su grupo y la CPU 8 veces más lenta (un móvil corriente con datos reales), ninguna se pierde
-    al abrir y cerrar el viaje (rehacer la rejilla por trozos las perdía)."""
+    al abrir y cerrar el viaje (rehacer la rejilla por trozos las perdía).
+    `gesto` ('zoom' o 'ubicacion'): con la hoja tardando en bajar (un móvil cargado), acercar o pulsar ⌖ antes de que acabe; al
+    acabar, el mapa no vuelve al viaje (los reencuadres pendientes se cancelan con cualquier gesto)."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    fallos, donde = [], f'viaje largo a {nombre} ({lengua}, {ancho}×{alto}{", letra grande" if grande else ""}{", CPU lenta" if lento else ""})'
+    fallos, donde = [], f'viaje largo a {nombre} ({lengua}, {ancho}×{alto}{", letra grande" if grande else ""}{", CPU lenta" if lento else ""}{f", gesto {gesto}" if gesto else ""})'
     tolosa = hasta
     destino = {**ADV_DESTINOS[0], 'nombre': f'{nombre} Geltokia', 'lat': tolosa[0], 'lon': tolosa[1]}
 
@@ -3088,11 +3090,28 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         vista_antes = ev("[window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4), window.mapa.getZoom()]")
         marcas = "[...document.querySelectorAll('.leaflet-marker-pane > *')].filter((e) => e.checkVisibility()).length"
         marcas_antes = ev(marcas)
+        if gesto:       # la hoja empieza a bajar 2,5 s tarde, pasado el plazo de 2 s del reencuadre
+            pag.add_style_tag(content='.hoja-buses { transition-delay: 2.5s !important; }')
         pag.fill('#adv-hasta', 'tol')
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
         pag.wait_for_selector('#adv-lista .adv-fila', timeout=8000)
         pag.wait_for_function("document.querySelectorAll('.leaflet-planPuntos-pane path').length >= 2", timeout=8000)
+        if gesto:
+            pag.wait_for_timeout(700)
+            if gesto == 'zoom':
+                ev("window.mapa.zoomIn(1, { animate: false })")     # lo mismo que + o un pellizco (sin dragstart)
+            else:
+                tocar(pag, '#btn-ubicacion')
+            pag.wait_for_timeout(900)                              # ⌖ centra con animación; la hoja aún no ha bajado (2,7 s)
+            tras = ev("[window.mapa.getZoom(), window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4)]")
+            pag.wait_for_timeout(3500)                             # la hoja termina de bajar (2,5 s + 0,2 s) y algo más
+            fin = ev("[window.mapa.getZoom(), window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4)]")
+            if fin != tras:
+                fallos.append(f'{donde}: al terminar de bajar la hoja el mapa deshace el gesto ({tras} → {fin})')
+            ctx.close()
+            print(f'{donde}: {len(fallos)} fallos', flush=True)
+            return fallos
         a_la_vista('salida y destino', 2)
         # Con el mapa por debajo del zoom 11, los grupos de markercluster del mapa (paradas, autobuses) siguen admitiendo altas y
         # bajas: llegan autobuses nuevos y se van otros mientras el viaje está abierto
@@ -3443,6 +3462,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
                 fallos += comprobar_alejar_cargando(nav, base, cache, a.lengua)
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, gesto='zoom')     # acercar mientras baja la hoja
                 for ancho, alto in ((390, 844), (412, 915), (375, 667)):      # móviles comunes: iPhone 14, Android grande, iPhone SE
                     fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, ancho, alto, False, (43.0330, -2.4110), 'Oñati')
             if a.con_ubicacion:
@@ -3453,6 +3473,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True, (43.0330, -2.4110), 'Oñati')
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati')
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, gesto='ubicacion')   # ⌖ mientras baja la hoja
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)
