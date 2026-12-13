@@ -18,6 +18,24 @@ from plataforma.red_multimodal import callejero, paradas
 
 GROS = (43.3225, -1.9750)
 TOLOSA = (43.1360, -2.0780)
+ZUMAIA = (43.2960, -2.2570)
+BEASAIN = (43.0465, -2.2009)
+ARRASATE = (43.0650, -2.4900)
+
+OSM_LOIOLA = """<?xml version='1.0' encoding='UTF-8'?>
+<osm version="0.6" generator="prueba">
+  <node id="1" version="1" lat="43.1750" lon="-2.2830"/>
+  <node id="2" version="1" lat="43.1750" lon="-2.2820"/>
+  <node id="3" version="1" lat="43.1760" lon="-2.2820"/>
+  <node id="4" version="1" lat="43.1760" lon="-2.2830"/>
+  <way id="10" version="1"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/></way>
+  <relation id="5562813" version="1">
+    <member type="way" ref="10" role="outer"/>
+    <tag k="type" v="multipolygon"/><tag k="amenity" v="place_of_worship"/><tag k="building" v="yes"/>
+    <tag k="historic" v="yes"/><tag k="name" v="Loiolako Basilika"/><tag k="name:es" v="Basílica de Loyola"/>
+  </relation>
+</osm>
+"""
 
 
 def catedral_osm():
@@ -62,6 +80,41 @@ class TestTemplosEnElCallejero(unittest.TestCase):
         self.assertEqual(callejero.buscar(c, 'San Juan', 2)[1]['tipo'], 'iglesia')
         self.assertEqual(callejero.buscar(self.c, 'San Esteban', 1)[0]['tipo'], 'iglesia')
 
+    def test_templos_importantes_sin_rebaja(self):
+        """Revisión de #249: Arantzazu, Dorleta o Loinatz están en OSM como building=church; por el nombre o por
+        wikidata no quedan rebajados como una iglesia más."""
+        arantzazu = {'amenity': 'place_of_worship', 'building': 'church', 'name': 'Arantzazuko Amaren Santutegia',
+                     'name:es': 'Basílica de Nuestra Señora de Aránzazu', 'wikidata': 'Q133296977'}
+        dorleta = {'amenity': 'place_of_worship', 'building': 'church', 'name': 'Dorletako santutegia'}
+        notable = {'amenity': 'place_of_worship', 'building': 'church', 'name': 'San Bizente eliza', 'wikidata': 'Q1'}
+        eliza = {'amenity': 'place_of_worship', 'building': 'church', 'name': 'Arantzazuko Amaren Eliza'}
+        ikastola = {'amenity': 'school', 'name': 'Arantzazuko Ama ikastola'}
+        c = construir_con(([], [(eliza, (43.20, -2.10)), (ikastola, (43.06, -2.49)), (arantzazu, (43.0, -2.40)),
+                                (dorleta, (43.02, -2.45)), (notable, (43.32, -1.98))], ([], {}, {})))
+        r = callejero.buscar(c, 'Arantzazu', 3)
+        self.assertEqual([(x['nombre'], x['tipo']) for x in r],
+                         [('Arantzazuko Amaren Santutegia', 'basílica'), ('Arantzazuko Ama ikastola', 'colegio'),
+                          ('Arantzazuko Amaren Eliza', 'iglesia')])
+        self.assertEqual(callejero.buscar(c, 'Dorleta', 1)[0]['tipo'], 'santuario')
+        self.assertEqual(callejero.buscar(c, 'San Bizente', 1)[0]['tipo'], 'templo')
+
+    def test_la_basilica_de_loiola_dibujada_como_relacion(self):
+        """Revisión de #249: «Loiolako basilika» no daba nada: en OSM es una relación, y no se leían."""
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / 'loiola.osm'
+            ruta.write_text(OSM_LOIOLA, encoding='utf-8')
+            c = callejero.construir(ruta, avisar=lambda *_: None)
+        e = [x for x in c['entradas'] if x['n'] == 'Loiolako Basilika']
+        self.assertEqual(len(e), 1)
+        self.assertEqual((e[0]['t'], e[0]['s']), ('interés', 'basílica'))
+        self.assertAlmostEqual(e[0]['lat'], 43.1754, places=3)          # en la media de sus nodos
+        with tempfile.TemporaryDirectory() as d:
+            callejero.guardar(c, Path(d) / 'c.json.gz')
+            c = callejero.cargar(Path(d) / 'c.json.gz')
+        for q in ('Loiolako basilika', 'Basílica de Loyola'):
+            with self.subTest(q=q):
+                self.assertEqual(callejero.buscar(c, q, 1)[0]['nombre'], 'Loiolako Basilika')
+
     def test_un_callejero_de_la_version_anterior_se_rehace(self):
         """El callejero guardado de antes no tiene los templos: se rehace aunque tenga menos de una semana."""
         with tempfile.TemporaryDirectory() as d:
@@ -96,9 +149,11 @@ def red_anoeta():
         'L6': lugar('Anoeta', 'Donostia', 'estación', 43.3021, -1.9754, 4),
         'L7': lugar('Aita Donostia Plaza, Anoeta', 'Donostia', 'parada', 43.3028, -1.9751),
         'L8': lugar('Anoeta', 'Donostia', 'parada', 43.3028, -1.9752),
+        'L9': lugar('Hondarribia', 'Arrasate', 'parada', 43.0640, -2.4890),
+        'L10': lugar('Sabin Arana Goiri Kalea', 'Hondarribia', 'parada', 43.3640, -1.7930, 3),
     }
     return {'fecha': '2026-12-14', 'paradas': {}, 'patrones': [], 'lugares': lugares,
-            'municipios': ['Anoeta', 'Donostia', 'Tolosa']}
+            'municipios': ['Anoeta', 'Arrasate', 'Donostia', 'Hondarribia', 'Tolosa']}
 
 
 def callejero_anoeta():
@@ -114,6 +169,8 @@ def callejero_anoeta():
          'm': 'Donostia'},
         {'n': 'Tolosa hiribidea', 'a': [], 't': 'calle', 's': 'calle', 'lat': 43.3080, 'lon': -2.0150, 'm': 'Donostia'},
         {'n': 'Tolosa', 'a': [], 't': 'municipio', 's': 'town', 'lat': 43.1360, 'lon': -2.0780, 'm': 'Tolosa'},
+        {'n': 'Hondarribia', 'a': [], 't': 'municipio', 's': 'town', 'lat': 43.3620, 'lon': -1.7910,
+         'm': 'Hondarribia'},
     ]
     with tempfile.TemporaryDirectory() as d:
         ruta = Path(d) / 'c.json.gz'
@@ -166,6 +223,17 @@ class TestNombresRepetidosPorCercania(unittest.TestCase):
 
     def test_kursaal(self):
         self.assertEqual(self.buscar('Kursaal', GROS)[0][0], 'Kursaal Auditorium')
+
+    def test_hondarribia_desde_lejos_es_el_municipio(self):
+        """Revisión de #249: desde Zumaia o Beasain, la parada «Hondarribia» de Arrasate (25–30 km) adelantaba al
+        municipio (45–55 km). Solo cuenta una cercanía real: a 5 km o menos y 3 veces más cerca que el primero."""
+        for desde in (ZUMAIA, BEASAIN, GROS):
+            with self.subTest(desde=desde):
+                self.assertEqual(self.buscar('Hondarribia', desde)[0], ('Hondarribia', 'Hondarribia', 'municipio'))
+
+    def test_hondarribia_en_arrasate_es_la_parada_de_al_lado(self):
+        """Decisión del equipo (#235): en Arrasate, a menos de 5 km, sube la parada «Hondarribia» de su pueblo."""
+        self.assertEqual(self.buscar('Hondarribia', ARRASATE)[0], ('Hondarribia', 'Arrasate', 'parada'))
 
     def test_cerca_invalida_da_422(self):
         for cerca in ('nan,0', 'inf,1', '91,0', '0,181', '43.3', 'a,b', '43.3,-1.9,1', '4' * 30 + ',1'):
