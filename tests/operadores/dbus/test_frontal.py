@@ -198,7 +198,7 @@ class TestPagina(unittest.TestCase):
         self.assertEqual(manejador.guess_type(manejador.__new__(manejador), 'vehiculos/bus.webp'), 'image/webp')
         self.assertIn("<div class=\"cuerpo\" style=\"transform:rotate(${rumbo}deg)\">${imgVehiculo('dbus')}</div>", buses)
         self.assertIn('${imgVehiculo(t.grupo)}', trenes)
-        self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(t) : null;', trenes)
+        self.assertIn('const rumbo = IMG_VEHICULO[t.grupo] ? rumboTren(tramo ? { hacia_siguiente: tramo } : t) : null;', trenes)
 
     def test_informacion_ensena_la_version_del_changelog(self):
         # Usuario (9/12/2026): comprobar en Información si la versión desplegada es la última
@@ -260,7 +260,7 @@ class TestPagina(unittest.TestCase):
         vias = (FRONTAL / 'vias.js').read_text(encoding='utf-8')
         self.assertIn("fetch('/api/plan/vias')", trenes)
         self.assertIn('superficie: redDeVias(de(false)), tuneles: redDeVias(de(true))', vias)
-        self.assertIn('const c = tramoPorVia(t.grupo, t.hacia_siguiente);', trenes)
+        self.assertIn('const { punto, tramo } = enVia(t);', trenes)
         self.assertIn('ENGANCHE_M = 120', vias)
 
     def test_lineas_obedece_al_selector_de_arriba(self):
@@ -5252,3 +5252,69 @@ class TestCercaDeTiViva208(unittest.TestCase):
         self.assertIn('2 min', t['trasRapido'], t)
         self.assertEqual(t['cambios'], 0, f'el refresco viejo (6 min) no pisa al nuevo (2 min): {t}')
         self.assertEqual(t['cerca'], 2, t)
+
+
+HARNES_TREN_EN_VIA = r"""
+const v = await import(process.argv[2] + '/vias.js');
+const u = await import(process.argv[2] + '/util.js');
+// Vía recta de oeste a este (un punto cada ~24 m, como la capa fundida) y la distancia de un punto a ella
+const recta = (lat0, lon0, n, dlon = 0.0003) => Array.from({ length: n }, (_, i) => [lat0, lon0 + i * dlon]);
+const via = recta(43, -2, 60);
+const grafo = v.grafoVias([via]);
+const aVia = (p) => Math.abs(p[0] - 43) * 111320;
+const M = 1 / 111320;                                   // un metro de latitud en grados
+// Antes de #219 el tren se dibujaba en su posición estimada (sobre el trazado GTFS, no sobre la vía que se ve)
+const colocar = v.trenEnVia || ((g, t) => ({ punto: [t.lat, t.lon], tramo: null }));
+const estacion = via[40];
+const cerca = { lat: 43 + 80 * M, lon: -2 + 10 * 0.0003, hacia_siguiente: [[43 + 80 * M, -2 + 10 * 0.0003], [43 + 60 * M, -2 + 25 * 0.0003], estacion] };
+const lejos = { lat: 43 + 400 * M, lon: -2 + 10 * 0.0003, hacia_siguiente: [[43 + 400 * M, -2 + 10 * 0.0003], estacion] };
+const r1 = colocar(grafo, cerca), r2 = colocar(grafo, lejos);
+// Dos vías en L con un hueco de ~70 m que salva el enganche (no se dibuja): en medio del hueco no hay vía
+const a = recta(43.01, -2, 10), b = recta(43.01, -2 + 9 * 0.0003 + 0.0009, 10);
+const gL = v.grafoVias([a, b]);
+const medio = [43.01, -2 + 9 * 0.0003 + 0.00045];
+const pegadoMedio = v.pegarAVia ? v.pegarAVia(gL, medio) : null;
+console.log(JSON.stringify({
+  cerca: { antes: Math.round(aVia([cerca.lat, cerca.lon])), punto: aVia(r1.punto),
+    tramo: r1.tramo && { n: r1.tramo.length, empieza: r1.tramo[0], maxVia: Math.max(...r1.tramo.map(aVia)), fin: u.distM(r1.tramo[r1.tramo.length - 1], estacion) } },
+  puntoCerca: r1.punto,
+  lejos: { punto: r2.punto, tramo: r2.tramo, propio: [lejos.lat, lejos.lon] },
+  medio: pegadoMedio && Math.round(u.distM(pegadoMedio, medio)),
+}));
+"""
+
+
+class TestTrenEnLaViaQueSeVe(unittest.TestCase):
+    """#219: el tren estimado va sobre el trazado GTFS y la vía que se dibuja es la de OSM (hasta ~200 m de diferencia).
+    Se dibuja sobre la vía visible y su tramo hasta la próxima estación sale de él; lejos de toda vía, sin inventar."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestTrenEnLaViaQueSeVe._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar vias.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'tren_via.mjs'
+                guion.write_text(HARNES_TREN_EN_VIA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestTrenEnLaViaQueSeVe._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestTrenEnLaViaQueSeVe._salida
+
+    def test_un_tren_a_mas_de_50_m_de_la_via_se_dibuja_sobre_ella_con_su_tramo(self):
+        c = self.s['cerca']
+        self.assertGreater(c['antes'], 50, 'el caso de prueba: el tren estimado está a 80 m de la vía')
+        self.assertLess(c['punto'], 15, f'el tren se dibuja a {c["punto"]:.0f} m de la vía que se ve')
+        self.assertIsNotNone(c['tramo'], 'con vía y camino hasta la estación, hay tramo')
+        self.assertEqual(c['tramo']['empieza'], self.s['puntoCerca'], 'el tramo sale del tren, no de otro sitio')
+        self.assertLess(c['tramo']['maxVia'], 15, 'el tramo va entero por la vía')
+        self.assertLess(c['tramo']['fin'], 15, 'y llega a la próxima estación')
+
+    def test_lejos_de_la_via_no_se_mueve_ni_se_inventa_tramo_ni_vale_un_enganche(self):
+        lejos = self.s['lejos']
+        self.assertEqual(lejos['punto'], lejos['propio'], 'a 400 m de toda vía, el tren va en su posición')
+        self.assertIsNone(lejos['tramo'], 'y sin tramo: no se inventa una vía que no está')
+        self.assertIsNotNone(self.s['medio'], 'hay una vía a menos de 250 m: se pega a ella')
+        self.assertGreater(self.s['medio'], 25, 'el enganche entre dos vías no se dibuja: el tren no se pega a él')
