@@ -62,10 +62,11 @@ export function ordenarPila(lista) {
 export const etiquetaPila = (lista) => t('{n} paradas aquí: {lista}', { n: lista.length, lista: lista.map((p) => p.nombre).join(', ') });
 // Cada cara es la parada suelta de su operador (mismo círculo o cuadrado, mismo glifo), a 24 px: nada de color propio de la pila (#195)
 const caraPila = (p, n) => `<span class="cara c${n} g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>`;
-// `lista` ya va ordenada: hasta tres caras, la primera delante. Dos caras se reparten en horizontal (±DESPLAZA_PILA_PX); tres o más, en
-// triángulo (las tres primeras; sin contador, el número lo da el aria-label). En el DOM de atrás hacia delante
+// `lista` ya va ordenada. Hasta tres caras: primero una por operador, en ese orden, y luego el resto (#198: dos de Dbus escondían la
+// de Lurraldebus). Dos, en horizontal (±DESPLAZA_PILA_PX); tres o más, en triángulo, sin contador. En el DOM, de atrás adelante
+export const carasPila = (lista, n = 3) => { const una = lista.filter((p, i) => lista.findIndex((q) => q.grupo === p.grupo) === i); return [...una, ...lista.filter((p) => !una.includes(p))].slice(0, n); };
 export const htmlIconoPila = (lista) => {
-  const caras = lista.slice(0, 3).map((p, i) => caraPila(p, i + 1)).reverse().join('');
+  const caras = carasPila(lista).map((p, i) => caraPila(p, i + 1)).reverse().join('');
   return `<span class="pila-caja de${Math.min(lista.length, 3)}" role="img" aria-label="${esc(etiquetaPila(lista))}">${caras}</span>`;
 };
 // `alCargar(hechas, total)`: markercluster mete las marcas por trozos (chunkedLoading) y avisa al acabar cada uno
@@ -98,7 +99,6 @@ export function agruparEstaciones(paradas, distancia = distHaversine) {
   }
   return salida;
 }
-
 
 export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, apodoLinea = () => '', enfocarBus, tus, alAbrir, abrirPila, alCambiarAbierta, reloj = Date.now }) {
   const $ = (s) => document.querySelector(s);
