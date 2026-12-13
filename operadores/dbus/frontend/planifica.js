@@ -7,7 +7,8 @@ import { ubicacionUtil, nombreLugar } from './cerca.js';
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
-  htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones, desplazarALista } from './viaje.js';
+  htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones, desplazarALista,
+  REVISION_MS, salidaPasada, hayQueRevisar, cuandoAlActualizar } from './viaje.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
@@ -53,6 +54,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   }
   function salir({ conservarTexto = false } = {}) {
     clearTimeout(v.reintento);
+    pararRevision();
     v.pedida++;
     Object.assign(v, { hasta: null, datos: null, abierta: -1, limites: null });
     if (!conservarTexto) { hasta.poner(''); Object.assign(v, { cuando: 'ahora', eleccion: null, momento: null }); }   // al borrar el destino, todo de cero
@@ -198,6 +200,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Si desplazas la hoja tú, ya no se mueve sola
   ['touchstart', 'wheel'].forEach((e) => $p('#hoja-cuerpo').addEventListener(e, () => { v.desplazar = false; }, { passive: true }));
   function limpiarResultados() {
+    pararRevision();
     v.datos = null; v.abierta = -1; v.limites = null;
     $p('#adv-lista').innerHTML = '';
     $p('#adv-honesta').textContent = '';
@@ -218,7 +221,41 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     v.desplazar = its.length > 0;
     if (v.desplazar) aLaPrimera(); else $p('#adv-nota').scrollIntoView?.({ block: 'nearest' });
     extremos();
+    marcarPasadas();
+    arrancarRevision();
   }
+
+  // ---------------------------------------------------------------- la lista envejece (#236)
+  // Cada 30 s, con opciones de hoy a la vista, se marcan las que ya no dan tiempo. La lista no se pide sola (cambiaría bajo el
+  // dedo): lo hace «Actualizar». Se para al cerrar el viaje, al pedir otro y con la app en segundo plano
+  const actualizar = Object.assign(document.createElement('button'), { type: 'button', id: 'adv-actualizar', className: 'boton-borde adv-actualizar',
+    hidden: true, textContent: t('Actualizar') });
+  $p('#adv-lista').before(actualizar);
+  actualizar.addEventListener('click', () => { v.cuando = cuandoAlActualizar(v.cuando, ahoraEn(), v.eleccion); pintarCuando(); buscar(); });
+  let revision = 0;
+  function pararRevision(boton = true) { clearInterval(revision); revision = 0; if (boton) actualizar.hidden = true; }
+  function arrancarRevision() {
+    pararRevision(false);
+    if (v.datos?.itinerarios.length && !document.hidden && hayQueRevisar(v.momento, ahoraEn())) revision = setInterval(marcarPasadas, REVISION_MS);
+  }
+  function marcarPasadas() {
+    if (!v.datos) return;
+    const ahora = ahoraEn();
+    let alguna = false;
+    document.querySelectorAll('#adv-lista .adv-fila').forEach((b) => {
+      const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora);
+      alguna ||= pasada;
+      if (b.classList.contains('adv-pasada') === pasada) return;
+      b.classList.toggle('adv-pasada', pasada);
+      if (pasada) b.querySelector('.adv-llega')?.prepend(Object.assign(document.createElement('span'), { className: 'adv-caducada', textContent: t('Hora de salir pasada') }));
+      else b.querySelector('.adv-caducada')?.remove();
+    });
+    actualizar.hidden = !alguna;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pararRevision(false);
+    else if (v.datos) { marcarPasadas(); arrancarRevision(); }
+  });
 
   // ---------------------------------------------------------------- una opción: su itinerario y el mapa
   function alternar(i) {

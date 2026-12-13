@@ -2922,14 +2922,19 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         if ev("document.querySelector('#adv-fila-0').getAttribute('aria-expanded')") != 'true' or ev("document.querySelectorAll('.leaflet-plan-pane path').length") < 2:
             fallos.append(f'{donde}: al tocar una opción no se despliega o no se dibuja en el mapa')
+        # Tras ordenar, la fila que se toca abre su opción. La API manda [andando, 28, BU08] y se pinta [BU08, 28, andando]: con
+        # los índices de la respuesta, la primera fila abriría la de andar (la del medio no lo detectaría, #236)
+        if 'BU08' not in ev("[...document.querySelectorAll('#adv-det-0 .placa-linea')].map((p) => p.textContent).join(' ')"):
+            fallos.append(f'{donde}: al tocar la primera fila (BU08) se abre otra opción')
         a_la_vista('opción abierta: su trazado', 5)
         medir('desplegada')
         foto('4-desplegada')
-        # Tras ordenar, la fila que se toca abre su opción (la segunda es la del 28, que la API mandaba en segundo lugar tras la de andar)
-        pulsar('#adv-fila-1')
-        pag.wait_for_selector('#adv-det-1 .adv-pasos', timeout=3000)
-        if '28' not in ev("[...document.querySelectorAll('#adv-det-1 .placa-linea')].map((p) => p.textContent).join(' ')"):
-            fallos.append(f'{donde}: al tocar la segunda fila (28) se abre otra opción')
+        # La última fila es la de andar (en la respuesta era la primera): abre su itinerario a pie, sin vehículos
+        pulsar('#adv-fila-2')
+        pag.wait_for_selector('#adv-det-2 .adv-pasos', timeout=3000)
+        det = ev("(() => { const d = document.querySelector('#adv-det-2'); return { placas: d.querySelectorAll('.placa-linea').length, pie: d.querySelectorAll('.adv-pie').length }; })()")
+        if det != {'placas': 0, 'pie': 1}:
+            fallos.append(f'{donde}: al tocar la fila «A pie» se abre otra opción ({det})')
         # Una hora que ya pasó hoy (08:00 con el reloj a las 18:00) salta a Mañana, lo dice y espera a que el día esté preparado
         pulsar('#adv [data-cuando="elegir"]')
         pag.wait_for_selector('#adv-elegir:not([hidden]) .adv-dias button', timeout=3000)
@@ -3126,6 +3131,117 @@ def comprobar_viaje_sin_lineas(nav, base, cache, lengua, ancho=390, con_ubicacio
         if despues != antes:
             fallos.append(f'{donde}: al borrar el destino, las líneas de Cerca no vuelven como estaban ({antes} → {despues})')
         foto('3-vuelta')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+# Intervalos de 30 s vivos en la página (los de la revisión de la lista, #236): se espían setInterval y clearInterval
+JS_ESPIAR_INTERVALOS = """() => {
+  const poner = window.setInterval, quitar = window.clearInterval;
+  window.__revisiones = new Set();
+  window.setInterval = (f, ms, ...r) => { const id = poner(f, ms, ...r); if (ms === 30000) window.__revisiones.add(id); return id; };
+  window.clearInterval = (id) => { window.__revisiones.delete(id); return quitar(id); };
+}"""
+
+
+def comprobar_salida_pasada(nav, base, cache, lengua, ancho=390, grande=False, capturas=None):
+    """#236: la lista de «¿A dónde vas?» envejece. Con el reloj adelantado 5 min, la opción cuya hora de salir de casa ya pasó
+    se atenúa y dice «Hora de salir pasada»; la de después y la de andar, no; aparece «Actualizar» y la lista no se vuelve a pedir
+    sola. «Actualizar» pide desde la hora nueva y deja una sola revisión viva; al cerrar el viaje (✕) no queda ninguna."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'salida pasada ({lengua}, {ancho} px{", letra grande" if grande else ""})'
+    pedidas = []
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        if ruta == '/api/plan/planificar':
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+            pedidas.append(q)
+            m = int(q['hora'][:2]) * 60 + int(q['hora'][3:])
+            mas = lambda n: f'{(m + n) // 60:02d}:{(m + n) % 60:02d}'
+            its = [adv_itinerario(mas(3), mas(6), mas(20), 'BU08'), adv_itinerario(mas(10), mas(10), mas(25), '28', '#2b8a3e'), adv_andando(q['hora'], mas(45))]
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(
+                {'fecha': q.get('fecha'), 'hora': q['hora'], 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                 'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None, 'itinerarios': its}))
+        cuerpo = {'lugares': ADV_DESTINOS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=True, has_touch=True, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.install(time=datetime(hoy.year, hoy.month, hoy.day, 11, 0, tzinfo=ZoneInfo('Europe/Madrid')))   # corre solo; fast_forward salta
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
+    ev = pag.evaluate
+    estado = lambda: ev("""(() => ({ filas: [...document.querySelectorAll('#adv-lista .adv-fila')].map((f) => ({
+        placas: f.querySelector('.adv-placas')?.textContent.trim() || '', pasada: f.classList.contains('adv-pasada'),
+        aviso: f.querySelector('.adv-caducada')?.textContent || '' })),
+      boton: (() => { const b = document.querySelector('#adv-actualizar'); return b && b.checkVisibility() ? { t: b.textContent, alto: b.getBoundingClientRect().height } : null; })(),
+      revisiones: window.__revisiones ? window.__revisiones.size : -1 }))()""")
+    def foto(nombre):
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-236-{lengua}-{ancho}{"-grande" if grande else ""}-{nombre}.png')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        ev(JS_ESPIAR_INTERVALOS)
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('.cerca-marca', timeout=5000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 3", timeout=8000)
+        e = estado()
+        if any(f['pasada'] for f in e['filas']) or e['boton'] or e['revisiones'] != 1:
+            fallos.append(f'{donde}: recién pedida, ninguna opción está pasada, no hay «Actualizar» y hay una revisión viva ({e})')
+        # Cinco minutos después (11:05): la del BU08 (sal 11:03) ya no da tiempo; la del 28 (11:10) y la de andar, sí
+        pag.clock.fast_forward(5 * 60_000)
+        pag.wait_for_timeout(300)
+        e, pasada = estado(), ev("t('Hora de salir pasada')")
+        if [(f['placas'], f['pasada'], f['aviso']) for f in e['filas']] != [('BU08', True, pasada), ('28', False, ''), ('', False, '')]:
+            fallos.append(f'{donde}: a las 11:05 solo la opción de las 11:03 debe decir «{pasada}» (la de andar no caduca): {e["filas"]}')
+        if not e['boton'] or e['boton']['t'] != ev("t('Actualizar')") or e['boton']['alto'] < 44:
+            fallos.append(f'{donde}: con una opción pasada debe verse «Actualizar» (44 px o más): {e["boton"]}')
+        if len(pedidas) != 1:
+            fallos.append(f'{donde}: la lista no se vuelve a pedir sola ({len(pedidas)} peticiones)')
+        if lengua != 'es':
+            fallos.extend(f'{donde}: sin traducir: «{x}»' for x in ev(JS_VISIBLE, CASTELLANO.pattern))
+        foto('1-pasada')
+        tocar(pag, '#adv-actualizar')
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 3 && !document.querySelector('.adv-pasada')", arg=3, timeout=8000)
+        e = estado()
+        if len(pedidas) != 2 or pedidas[-1].get('hora') != '11:05' or e['boton'] or e['revisiones'] != 1:
+            fallos.append(f'{donde}: «Actualizar» pide desde las 11:05, quita el aviso y deja una sola revisión ({pedidas[-1:]}, {e})')
+        foto('2-actualizada')
+        tocar(pag, '#adv-borrar')
+        pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
+        e = estado()
+        if e['revisiones'] != 0:
+            fallos.append(f'{donde}: al cerrar el viaje la revisión de 30 s sigue viva ({e["revisiones"]})')
+        pag.clock.fast_forward(60_000)
+        pag.wait_for_timeout(200)
+        if len(pedidas) != 2:
+            fallos.append(f'{donde}: tras cerrar el viaje no debe pedirse nada ({len(pedidas)} peticiones)')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
     ctx.close()
@@ -3788,6 +3904,7 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
+            fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, a.ancho, capturas=a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             if a.lengua == 'es':
@@ -3804,6 +3921,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, '503')
                 fallos += comprobar_reintentos_plan(nav, base, cache, a.lengua, 'lejos')
                 fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, True)   # 360 px y letra grande
+                fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, True, a.capturas)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True, (43.0330, -2.4110), 'Oñati')
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati')

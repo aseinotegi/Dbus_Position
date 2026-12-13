@@ -438,6 +438,12 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-llega > * { white-space: nowrap; }
 .adv-llega .etq { display: inline; }
 .adv-etiqueta { padding: 1px 8px; border-radius: 999px; background: #e7f0fb; color: #0b4a8b; font-size: .78rem; font-weight: 800; }
+/* #236: la hora de salir ya pasó. Se atenúa sin bajar el contraste del texto por debajo de 4,5:1 (gris, no transparencia) */
+.adv-pasada .adv-rango, .adv-pasada .adv-dura, .adv-pasada .adv-que { color: var(--suave); }
+.adv-pasada .adv-placas { filter: grayscale(1); }
+.adv-caducada { font-weight: 800; color: #9a5800; }
+.adv-actualizar { align-self: flex-start; min-height: 44px; height: auto; padding-block: 8px; }
+.adv-actualizar[hidden] { display: none; }
 .adv-fila .chev { grid-area: chev; width: 14px; color: var(--suave); font-size: 1.6rem; line-height: 1; text-align: center; transition: transform .15s; }
 .adv-fila[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .adv-dia { font-size: .72rem; font-weight: 700; color: #9a5800; white-space: nowrap; }

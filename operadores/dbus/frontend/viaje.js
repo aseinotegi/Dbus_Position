@@ -83,13 +83,15 @@ export function etiquetaOpcion(it, todas = [it]) {
   if (soloAndando(it)) return '';
   if (it.etiqueta === 'la más rápida') return todas.some((x) => x !== it && aMin(x.llegada) === aMin(it.llegada)) ? '' : t('Llega antes');
   if (it.etiqueta !== 'la más directa') return '';
-  const transbordos = it.transbordos ?? Math.max(0, tramosVehiculo(it).length - 1);
-  return transbordos === 0 ? t('Sin transbordo') : t('Menos transbordos');
+  return transbordos(it) === 0 ? t('Sin transbordo') : t('Menos transbordos');
 }
-// La lista se lee por la hora de llegada: antes la que llega antes; si empatan, andando primero, luego la que deja salir
-// más tarde, luego la que menos se anda y, al final, el orden de la API. Las horas crudas (24:05 va después de 23:50)
+const transbordos = (it) => it.transbordos ?? Math.max(0, tramosVehiculo(it).length - 1);
+// La lista se lee por la hora de llegada: antes la que llega antes; si empatan, la de menos transbordos (como Google Maps y
+// Citymapper; #236), andando primero, luego la que deja salir más tarde, luego la que menos se anda y, al final, el orden
+// de la API. Las horas crudas (24:05 va después de 23:50)
 export function ordenarOpciones(its) {
   return (its || []).map((it, i) => ({ it, i })).sort((a, b) => aMin(a.it.llegada) - aMin(b.it.llegada)
+    || transbordos(a.it) - transbordos(b.it)
     || Number(soloAndando(b.it)) - Number(soloAndando(a.it))
     || aMin(b.it.salida) - aMin(a.it.salida)
     || minutosAPie(a.it) - minutosAPie(b.it)
@@ -130,6 +132,20 @@ export function htmlFila(it, i, todas = [it]) {
   return `${abre}<span class="adv-hora">${rango}${dura}</span><span class="adv-que">${que}</span>
     <span class="adv-llega">${pies.join('')}</span>${cierra}`;
 }
+// La lista envejece (#236): cada REVISION_MS, mientras se ve, se marca la opción cuya hora de salir de casa ya pasó (con la
+// fecha pedida: a las 00:10, la salida 24:05 del día de servicio anterior ya pasó). Andando no caduca: se sale cuando se quiere.
+// La lista no se vuelve a pedir sola: lo hace «Actualizar»
+export const REVISION_MS = 30_000;
+export function salidaPasada(it, momento, ahora) {
+  if (!it || !momento || !ahora || soloAndando(it)) return false;
+  const dias = Math.round((Date.parse(`${ahora.fecha}T12:00:00Z`) - Date.parse(`${momento.fecha}T12:00:00Z`)) / 86_400_000);
+  return aMin(it.salida) < dias * 1440 + aMin(ahora.hora);
+}
+// Se revisa un viaje de hoy (o de antes: la app abierta desde anoche); uno de otro día aún no puede caducar
+export const hayQueRevisar = (momento, ahora) => !!momento && !!ahora && momento.fecha <= ahora.fecha;
+// «Actualizar» con «Salir a las…» de una hora que ya pasó hoy: pedirla otra vez saltaría a mañana; se pide desde ahora
+export const cuandoAlActualizar = (cuando, ahora, eleccion) => (cuando === 'elegir' && momentoPedido(cuando, ahora, eleccion).salto ? 'ahora' : cuando);
+
 // Cuánto desplazar la hoja (en px de la hoja; con «Texto grande» hay zoom) para ver la primera opción sin un trozo suelto
 // de la nota encima («3 opciones», a veces con un aviso de varias líneas). Entradas: bordes en px de pantalla.
 //  - Si con la nota entera a la vista la primera fila sigue a FILA_CERCA px del borde o menos, se alinea con la nota.

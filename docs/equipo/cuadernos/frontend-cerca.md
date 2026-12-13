@@ -18,6 +18,11 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   (`ordenarOpciones`, pura; empates: andando, sale más tarde, menos a pie, orden de la API) y `pintar` guarda esa
   lista en `v.datos.itinerarios`, para que fila, detalle y mapa usen los mismos índices. «Llega antes» no se pinta si
   otra llega en el mismo minuto. Duración como Google Maps («1 h», «1 h 5 min»).
+- **La lista envejece** (#236): cada 30 s (`REVISION_MS`), mientras hay opciones de hoy y la app está a la vista, se
+  marcan las que ya no dan tiempo («Hora de salir pasada», `salidaPasada` con la fecha pedida: 24:05 cuenta) y sale
+  «Actualizar». La lista nunca se pide sola; «A pie» no caduca. El intervalo se para en `salir`, `limpiarResultados`
+  y con la app oculta; el humo `comprobar_salida_pasada` espía los intervalos de 30 s y exige 0 tras ✕. «Actualizar»
+  con «Salir a las…» ya pasada pide «Ahora» (pedirla igual saltaría a mañana). Desempate por llegada: menos transbordos.
 - **Desplazar hasta la primera opción** (#234, 2.ª vuelta): `desplazarALista` alinea con «N opciones» solo si la fila
   sigue a ≤ 28 px del borde; si no (aviso de varias líneas, eu con letra grande), la nota sale entera por arriba. El
   humo exige las dos cosas: fila a ≤ 30 px y nota nunca partida (`notaPartida` en `JS_ADV_FILAS`).
@@ -68,6 +73,8 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   Reproducir con un fixture y contar las polilíneas por pane en cada estado (`comprobar_viaje_sin_lineas`, #218).
 - Un fichero de pruebas nuevo en `tests/operadores/` es de modelos-investigador (zonas.json): las de frontend van
   en `test_frontal.py`, en una clase propia junto a las de su tema (no al final: ahí añaden las demás ramas) (#234).
+- Comprobar «la fila tocada abre su opción» con la fila del medio: con los índices de la respuesta seguía abriendo la
+  misma. Tocar una fila que cambia de sitio al ordenar (#236, observación del revisor de #239).
 - Dar «0 fallos» con un guion propio del scratchpad: #239 se bloqueó con la CI en rojo (eu, 360×740, letra grande,
   Tolosa y Oñati). Lo que vale es `humo.py` (sus funciones, o la CI); lo nuevo se comprueba ahí, no en un guion aparte.
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
