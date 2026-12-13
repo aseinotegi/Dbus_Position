@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · sin versión · Batería de viajes de referencia frente a Google Maps (#227)
+- **Qué**: backend-planificador-2 (PR #228). `python -m plataforma referencia` planifica los 14 viajes que el director
+  consultó en Google Maps para el lunes 14/12 sobre una red fijada por fecha y huella SHA-256 de 21 GTFS, y mide la
+  llegada frente a Maps, rodeos y opciones gemelas. `--raptor` compara otra versión del planificador sin tocarlo.
+- **Resultado**: el planificador de main cumple (10 de 10 principales a ≤ 5 min de Maps, 0 rodeos, 0 gemelas; Lasarte →
+  Ibaeta 22 min antes, Hernani → Boulevard 6 min antes). #224 aún no: una gemela en Eibar → Garaia y otros dos ajustes.
+  Todas las líneas de Lurraldebus y Renfe de Maps están en nuestra red ese día.
+- **Revisión**: un bloqueo serio y bien visto: `--descargar` podía dejar un ZIP en el archivo de los recolectores que
+  `ultimo_por_carpeta` tomaría para siempre como el más reciente, congelando la red de producción. Arreglado con otra
+  estructura y destinos rechazados; APROBADO en la segunda vuelta. Pendiente: paso de CI propio (operacion).
+
 ## 13/12/2026 (domingo) · v0.77.2 · Todas las paradas al volver al mapa (#215)
 - **Qué**: frontend-mapa-1 (PR #225). No era Cerca, era el salto de zoom sin animar a otra zona: markercluster 1.5.3
   con la animación activa solo abría las pilas del zoom anterior y no metía las paradas sueltas de fuera del encuadre
