@@ -75,5 +75,46 @@ class TestReglaEnMinutos(unittest.TestCase):
         self.assertFalse(peor_en_todo(directo, it(hm(16, 39, 0), hm(17, 10, 0), 2, 731)))
 
 
+class TestAndarPocoSeJuzgaRetrasada(unittest.TestCase):
+    """Donostizarra → Kursaal (#252) con las búsquedas fijadas: así se ve qué hace ``opciones`` con lo que encuentran.
+
+    - A las 16:35 la búsqueda principal da el 27 desde W (sale a las 16:41:30, 600 m a pie, llega a las 17:09:50).
+    - La de andar poco da el 31 desde C (16:40, 350 m, 17:09:40): peor en todo que el 27 (sale un minuto antes, llega
+      el mismo minuto y anda solo 4,3 min menos).
+    - Retrasado, el 31 se convierte en el 18 desde C a las 16:45 (420 m, 17:09:17), que no sale en ninguna otra
+      búsqueda y es la mejor: sale 3,5 min después que el 27 y anda 180 m menos. Sin retrasarlo antes de juzgarlo, el 31
+      cae y queda el 27."""
+
+    def test_la_de_andar_poco_se_retrasa_antes_de_quitarla(self):
+        d = al_oeste(O, 6000)                                            # 6 km: andando no se ofrece
+        paradas = {'bus:C': parada('bus', 'C', LAT, O), 'bus:W': parada('bus', 'W', LAT, al_oeste(O, -600)),
+                   'bus:D': parada('bus', 'D', LAT, d)}
+        red = red_de(paradas, [patron(f'bus:{x}', x, ['bus:C', 'bus:D'], [[0, 1]]) for x in ('27', '31', '18')])
+
+        def opcion(n, sale, sube, baja, metros):
+            tramos = [Tramo('pie', 'origen', 'bus:W' if n == 0 else 'bus:C', sale, sube, metros=metros[0]),
+                      Tramo('viaje', 'bus:W' if n == 0 else 'bus:C', 'bus:D', sube, baja, patron=n, viaje=0,
+                            i_sube=0, i_baja=5),
+                      Tramo('pie', 'bus:D', 'destino', baja, baja, metros=metros[1])]
+            return Itinerario(sale, baja, tramos)
+        q = opcion(0, hm(16, 41, 30), hm(16, 51), hm(17, 9, 50), (600, 0))
+        p = opcion(1, hm(16, 40), hm(16, 40), hm(17, 9, 40), (0, 350))
+        r = opcion(2, hm(16, 45), hm(16, 45), hm(17, 9, 17), (0, 420))
+        retrasar_desde = hm(16, 41)                                      # el primer vehículo del 31 + 1 min
+
+        class Fijado(Planificador):
+            def _planificar(self, *args, andar_poco=True, **kw):
+                desde = args[4]
+                if desde == hm(16, 35):
+                    return [q], [q, p]
+                if desde == retrasar_desde:
+                    return [r], [r]
+                return [], []
+        plan = Fijado(red)
+        res = plan.opciones(LAT, O, LAT, d, hm(16, 35), 3, None, ['bus:D'])
+        self.assertEqual([plan.patrones[t.patron]['datos']['linea'] for x in res for t in x.tramos
+                          if t.tipo == 'viaje'], ['18'])
+
+
 if __name__ == '__main__':
     unittest.main()
