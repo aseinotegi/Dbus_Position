@@ -13,6 +13,7 @@ Lista corta y vigente (máximo 80 líneas). Lo de una zona va en el cuaderno de 
   una orden estuvo una hora sin acuse (#221).
 
 ## Pruebas
+- No buscar casos con la API de producción: un probador provocó errores 429 el 13/12. Planificador local con la red de la batería, o consultas sueltas por el proxy de solo lectura.
 - Un reintento o encuadre «con temporizador fijo» falla con carga: esperar a un evento o a un estado comprobable (#209).
 - Medir todas las opciones de una respuesta, no solo la primera: las «gemelas» de #224 solo salían así.
 - Varias tandas de navegador a la vez en la Raspberry dan fallos falsos por carga y frenan producción: de una en una.

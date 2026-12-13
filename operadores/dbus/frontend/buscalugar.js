@@ -3,6 +3,7 @@
    «Buscar un lugar» en Cerca (A9-2, #177). Paradas y estaciones llevan su glifo en neutro; el resto, ningún icono. */
 import { esc } from './util.js';
 import { GLIFO } from './paradas.js';
+import { ubicacionUtil } from './cerca.js';
 
 export const ESPERA_BUSQUEDA_MS = 250, MIN_LETRAS = 2, MAX_LUGARES = 6;
 const TIPOS = { parada: 'parada', 'estación': 'estación', calle: 'calle', barrio: 'barrio', municipio: 'municipio', lugar: 'lugar' };
@@ -18,10 +19,27 @@ export function htmlSugerencia(l, i) {
   return `<li><button type="button" class="lugar-sug" data-i="${i}" aria-label="${esc(nombreDeLugar(l))}${pie ? `, ${esc(pie)}` : ''}">
     <span class="lugar-glifo" aria-hidden="true">${glifo}</span><span class="lugar-texto"><b>${esc(l.nombre)}</b>${pie ? `<small>${esc(pie)}</small>` : ''}</span></button></li>`;
 }
+// Cerca de dónde se busca (#250): los nombres repetidos («Anoeta») salen primero los del municipio más cercano. El origen,
+// cerca de tu ubicación; el destino, cerca de donde sales: tu ubicación útil (entonces no hay «Desde»), si no lo elegido en «Desde»,
+// si no el lugar elegido en Cerca (planifica.js lo pone de salida). Sin ninguno, no se manda
+export const CAMPO_ORIGEN = 'adv-desde';
+export function puntoCerca(esOrigen, { yo, desde, punto }) {
+  if (ubicacionUtil(yo)) return yo;
+  return esOrigen ? null : desde || punto || null;
+}
+// `q` y `n`, y `cerca` con 3 decimales (~100 m): basta para ordenar, no manda más precisión de la necesaria y la caché la aprovecha
+export function consultaLugares(q, cerca) {
+  const p = { q, n: MAX_LUGARES };
+  if (Number.isFinite(cerca?.lat) && Number.isFinite(cerca?.lon)) p.cerca = `${cerca.lat.toFixed(3)},${cerca.lon.toFixed(3)}`;
+  return new URLSearchParams(p).toString();
+}
+const elegidos = new Map();                            // lo elegido en cada campo, por id; se olvida al escribir
 export const textoRecuento = (n) => (n ? (n === 1 ? t('1 resultado') : t('{n} resultados', { n })) : t('Sin resultados. Prueba con otro nombre.'));
 
-// `alElegir(lugar)` con { valor, nombre, lat, lon }; `alEscribir()` cuando lo escrito ya no es el lugar elegido
-export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir }) {
+// `alElegir(lugar)` con { valor, nombre, lat, lon }; `alEscribir()` cuando lo escrito ya no es el lugar elegido; `cerca()`, el punto
+// de la búsqueda (por omisión, `puntoCerca` con lo que publica app.js en `window.estado`)
+export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, cerca }) {
+  cerca ??= () => puntoCerca(input.id === CAMPO_ORIGEN, { yo: globalThis.estado?.yo, desde: elegidos.get(CAMPO_ORIGEN), punto: globalThis.estado?.puntoCerca });
   let temporizador = null, pedida = 0, lugares = [], enter = false;
   const cerrar = () => { lista.hidden = true; lista.innerHTML = ''; lugares = []; };
   function elegir(i) {
@@ -30,12 +48,13 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir }
     input.value = nombreDeLugar(l);
     cerrar();
     recuento.textContent = '';
+    elegidos.set(input.id, { lat: l.lat, lon: l.lon });
     alElegir({ valor: valorDeLugar(l), nombre: nombreDeLugar(l), lat: l.lat, lon: l.lon });
   }
   async function buscar(q) {
     const n = ++pedida;
     try {
-      const r = await fetch(`/api/plan/lugares?${new URLSearchParams({ q, n: MAX_LUGARES })}`);
+      const r = await fetch(`/api/plan/lugares?${consultaLugares(q, cerca())}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
       if (n !== pedida) return;                       // una respuesta vieja no pisa la de lo último escrito
@@ -54,6 +73,7 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir }
     }
   }
   input.addEventListener('input', () => {
+    elegidos.delete(input.id);
     alEscribir?.();
     clearTimeout(temporizador);
     enter = false;
@@ -74,5 +94,5 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir }
     buscar(q);
   });
   // Al salir del campo no se cierran: están en la página (no flotan) y en el móvil cerrar el teclado no debe borrarlas
-  return { cerrar, poner: (texto) => { input.value = texto || ''; cerrar(); recuento.textContent = ''; } };
+  return { cerrar, poner: (texto) => { elegidos.delete(input.id); input.value = texto || ''; cerrar(); recuento.textContent = ''; } };
 }

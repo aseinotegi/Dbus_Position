@@ -26,7 +26,9 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 - **Desplazar hasta la primera opción** (#234, 2.ª vuelta): `desplazarALista` alinea con «N opciones» solo si la fila
   sigue a ≤ 28 px del borde; si no (aviso de varias líneas, eu con letra grande), la nota sale entera por arriba. El
   humo exige las dos cosas: fila a ≤ 30 px y nota nunca partida (`notaPartida` en `JS_ADV_FILAS`).
-- **Lo que pide el plan** (#209): `fecha` y `hora` siempre; coordenadas a 5 decimales (~1 m).
+- **Lo que sale del móvil**: el plan, `fecha` y `hora` siempre y coordenadas a 5 decimales (~1 m) (#209); el buscador,
+  `cerca` a 3 decimales (#250): el destino, cerca de tu ubicación útil, si no de lo elegido en «Desde», si no de
+  `estado.puntoCerca`; el origen, solo de la ubicación (`puntoCerca`, pura; `cerca()` en las opciones manda sobre ella).
 
 ## Trampas
 - **Reintentos con tope** (#209, #211, Q33): un 404 del id de lugar o una respuesta a más de 1 km de lo elegido se
@@ -40,10 +42,9 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 - **Hora pasada** (#209): «Salir a las 08:00» a las 18:00 pide mañana y lo dice. `momentoPedido` lleva un día ya
   pasado a hoy: «Actualizar» con lo elegido ayer a las 23:30 pedía esta noche (#247). Por eso pide «Ahora» si el
   momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
-- **La ruta bajo la hoja** (#209, cuatro vueltas): ver el temporizador fijo en `comun.md` y el encuadre en
-  `frontend-mapa.md`.
-- **Viajes largos** (#209: Tolosa, Oñati): no cabían con el zoom mínimo ni con los límites de Gipuzkoa (detalle
-  en `frontend-mapa.md`). Probar siempre a 360, 375, 390 y 412 px y con letra grande.
+- **La ruta bajo la hoja** (#209, cuatro vueltas): temporizador fijo en `comun.md`; encuadre en `frontend-mapa.md`.
+- **Viajes largos** (#209: Tolosa, Oñati): no cabían con el zoom mínimo (detalle en `frontend-mapa.md`). Probar a 360,
+  375, 390 y 412 px, letra grande y CPU frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
 - **Panes que la atenuación no cubría** (#217, #218): `#mapa.planificando` atenuaba `overlay`, `paradas` y
   `bidegorris`, pero los tramos de los trenes van en `tramos` (opacos, por encima del viaje). Una capa nueva en un
   pane propio debe decidir qué hace con un viaje: `TestViajeSinLineasDeCerca217` falla si un pane con líneas queda
@@ -58,19 +59,18 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   `.etq`. La fila «A pie» no tiene `.adv-llega` (`JS_ADV_FILAS` filtra los null); «+1 h» del humo la incluye.
 - **Texto para el lector** (#234): `oido(clave, visible)` parte la traducción por el hueco y deja lo de alrededor en
   `.sr` («Sal a las» 11:03). Así vale en las tres lenguas sin duplicar la hora; guiones y «·» llevan `aria-hidden`.
-- `planifica.js` no lo importa `app.js`: usa lo que `app.js` publica en `window` (mapa, estado, limitarAlFondo).
+- `planifica.js` no lo importa `app.js`: usa `window` (mapa, estado, limitarAlFondo). `buscalugar.js` también lee
+  `window.estado` y recuerda lo elegido por id de campo (#250); lo olvida al escribir o con `poner` (el lugar de Cerca que
+  `pintarDesde` pone en «Desde» cuenta como `estado.puntoCerca`). Lo elegido vale aunque `#adv-viaje` esté oculto.
 
 ## Errores que no se repiten
-- Probar el viaje solo a 1280 px o con un trayecto corto: los fallos de #209 salieron a 360–412 px con Tolosa y
-  Oñati y con la CPU frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`).
 - Dar por hecho qué capa es por el color que «parece»: la «línea del Topo» de #217 eran los tramos de Renfe.
   Reproducir con un fixture y contar las polilíneas por pane en cada estado (`comprobar_viaje_sin_lineas`, #218).
-- Un fichero de pruebas nuevo en `tests/operadores/` es de modelos-investigador (zonas.json): las de frontend van
-  en `test_frontal.py`, en una clase propia junto a las de su tema (no al final: ahí añaden las demás ramas) (#234).
+- Pruebas de frontend en `test_frontal.py`, en una clase propia junto a las de su tema (no al final, #234).
+- Un ayudante del humo que devuelve `None` cuando no sale algo: el que lo desempaqueta cae y se pierde el resto del
+  recorrido. Devolver un vacío del mismo tipo (`({}, [])`) y apuntar el fallo (#256, revisor).
 - Comprobar «la fila tocada abre su opción» con la fila del medio: con los índices de la respuesta seguía abriendo la
   misma. Tocar una fila que cambia de sitio al ordenar (#236, observación del revisor de #239).
-- Dar «0 fallos» con un guion propio del scratchpad: #239 se bloqueó con la CI en rojo (eu, 360×740, letra grande,
-  Tolosa y Oñati). Lo que vale es `humo.py` (sus funciones, o la CI); lo nuevo se comprueba ahí, no en un guion aparte.
 - Probar algo con horas solo en el mismo día (#247): «Actualizar» tras la medianoche pedía la noche siguiente y, a las
   23:50, «+30 min» (de mañana) no arrancaba la revisión. Cada prueba de horas cruza la medianoche en los dos sentidos.
 - **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
