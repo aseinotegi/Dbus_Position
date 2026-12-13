@@ -2990,17 +2990,19 @@ def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
     return fallos
 
 
-def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, hasta=(43.1352, -2.0782), nombre='Tolosa', lento=False, gesto=None):
+def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, hasta=(43.1352, -2.0782), nombre='Tolosa', lento=False, gesto=None, ver=False):
     """#203: un viaje largo (Donostia → Tolosa, ~20 km de norte a sur) en el móvil. Sin tocar nada, la salida y el destino quedan
     entre la cabecera y la hoja (con un zoom menos o la hoja más baja), también con una opción abierta; al cerrar el viaje vuelven
     el zoom mínimo y los límites del mapa de siempre. Con `hasta` más lejos (Oñati, ~45 km) la hoja tiene que bajar más.
     `lento`: con 6000 paradas más en su grupo y la CPU 8 veces más lenta (un móvil corriente con datos reales), ninguna se pierde
     al abrir y cerrar el viaje (rehacer la rejilla por trozos las perdía).
     `gesto` ('zoom' o 'ubicacion'): con la hoja tardando en bajar (un móvil cargado), acercar o pulsar ⌖ antes de que acabe; al
-    acabar, el mapa no vuelve al viaje (los reencuadres pendientes se cancelan con cualquier gesto)."""
+    acabar, el mapa no vuelve al viaje (los reencuadres pendientes se cancelan con cualquier gesto).
+    `ver`: con una opción abierta, «Ver en el mapa» pliega la hoja y el viaje sigue entero entre la cabecera y la hoja (con la hoja
+    plegada cabe sin alejar más, y setMinZoom acercaba con animación sobre el centro viejo: la salida quedaba bajo la cabecera)."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    fallos, donde = [], f'viaje largo a {nombre} ({lengua}, {ancho}×{alto}{", letra grande" if grande else ""}{", CPU lenta" if lento else ""}{f", gesto {gesto}" if gesto else ""})'
+    fallos, donde = [], f'viaje largo a {nombre} ({lengua}, {ancho}×{alto}{", letra grande" if grande else ""}{", CPU lenta" if lento else ""}{f", gesto {gesto}" if gesto else ""}{", ver en el mapa" if ver else ""})'
     tolosa = hasta
     destino = {**ADV_DESTINOS[0], 'nombre': f'{nombre} Geltokia', 'lat': tolosa[0], 'lon': tolosa[1]}
 
@@ -3135,6 +3137,13 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         tocar(pag, '#adv-fila-0')
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         a_la_vista('opción abierta', 3)
+        if ver:
+            tocar(pag, '#adv-det-0 .adv-ver')
+            pag.wait_for_timeout(600)                              # la hoja se pliega (0,2 s) y cualquier animación del mapa acaba
+            a_la_vista('ver en el mapa', 3)
+            ctx.close()
+            print(f'{donde}: {len(fallos)} fallos', flush=True)
+            return fallos
         # Cerrar cambiando de pestaña y volver: Cerca empieza arriba (la hoja se había desplazado a la primera opción)
         tocar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_timeout(300)
@@ -3463,6 +3472,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
                 fallos += comprobar_alejar_cargando(nav, base, cache, a.lengua)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, gesto='zoom')     # acercar mientras baja la hoja
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, ver=True)        # «Ver en el mapa»
                 for ancho, alto in ((390, 844), (412, 915), (375, 667)):      # móviles comunes: iPhone 14, Android grande, iPhone SE
                     fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, ancho, alto, False, (43.0330, -2.4110), 'Oñati')
             if a.con_ubicacion:

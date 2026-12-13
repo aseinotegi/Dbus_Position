@@ -205,15 +205,15 @@ const { cargarLineas, cargarAvisos } = lineas;
 const GIPUZKOA = L.latLngBounds([42.9, -2.65], [43.45, -1.7]);   // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
 // Fuera de este recuadro el fondo está en blanco y parecía que el mapa no cargaba: no se puede salir arrastrando ni
 // alejarse tanto que se vea el borde (el zoom mínimo es el que deja la pantalla entera dentro del recuadro)
-// Con un viaje abierto (planifica.js), `estado.minZoomViaje` deja alejar más para que quepan la salida y el destino
+// Con un viaje en el mapa (planifica.js, `estado.viajeEnMapa`), `estado.minZoomViaje` deja alejar más para que quepan la salida y el destino
 function limitarAlFondo() {
   const antes = mapa.options.minZoom;
   estado.minZoomFondo = Math.max(ZOOM_MIN_VIAJE, mapa.getBoundsZoom(GIPUZKOA, true));
-  if (estado.minZoomViaje == null) mapa.setMinZoom(estado.minZoomFondo);
+  if (!estado.viajeEnMapa) mapa.setMinZoom(estado.minZoomFondo);
   else {
-    // Con un viaje, solo el límite: setMinZoom acercaría con animación si el zoom actual queda por debajo, y al acabar
-    // Leaflet desharía el encuadre del viaje (que planifica.js hace justo después, sin animar)
-    mapa.options.minZoom = Math.max(ZOOM_MIN_VIAJE, Math.min(estado.minZoomFondo, estado.minZoomViaje));
+    // Con un viaje, solo el límite (también si cabe sin alejar más): setMinZoom acercaría con animación si el zoom actual queda
+    // por debajo, y al acabar Leaflet desharía el encuadre del viaje (que planifica.js hace justo después, sin animar)
+    mapa.options.minZoom = Math.max(ZOOM_MIN_VIAJE, Math.min(estado.minZoomFondo, estado.minZoomViaje ?? estado.minZoomFondo));
     mapa.fire('zoomlevelschange');
   }
   if (antes != null && mapa.options.minZoom !== antes) rehacerRejillas();

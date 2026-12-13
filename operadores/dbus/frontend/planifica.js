@@ -276,6 +276,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // En este orden: el zoom mínimo de siempre (y las rejillas de markercluster rehechas), la vista de antes y, al final, los
   // límites (devolverlos antes movería el mapa con una animación que se cruzaría con la vista)
   function soltarMapa(vista) {
+    estado.viajeEnMapa = false;
     if (estado.minZoomViaje != null) {
       estado.minZoomViaje = null;
       // Por debajo del mínimo de siempre, setMinZoom acercaría con animación y, al acabar, desharía la vista que se ponga después
@@ -303,6 +304,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   }
   function encuadrarYa() {
     if (!v.limites) return;
+    estado.viajeEnMapa = true;                     // desde aquí, limitarAlFondo (app.js) nunca anima el zoom
     mapa.invalidateSize({ pan: false });
     const caja = contenedor.getBoundingClientRect();
     const m = margenesTapados(caja, TAPAN_MAPA.map((s) => $p(s)?.getBoundingClientRect()).filter(Boolean),
