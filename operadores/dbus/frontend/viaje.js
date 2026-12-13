@@ -75,12 +75,13 @@ const placa = (x) => { const c = colorTramo(x); return `<span class="placa-linea
 // Minutos andando en total (la suma de los tramos a pie) y si la opción es solo andar
 export const minutosAPie = (it) => (it.tramos || []).filter((x) => x.tipo === 'pie').reduce((s, x) => s + (Number(x.minutos) || 0), 0);
 const soloAndando = (it) => tramosVehiculo(it).length === 0;
-// «19 min», «1 h 05 min»
-export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : t('{h} h {m} min', { h: Math.floor(n / 60), m: dos(n % 60) }));
-// La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe)
-export function etiquetaOpcion(it) {
+// «19 min», «1 h», «1 h 5 min» (como Google Maps)
+export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{h} h {m} min', { h: Math.floor(n / 60), m: n % 60 }) : t('{h} h', { h: n / 60 }));
+// La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe).
+// «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad
+export function etiquetaOpcion(it, todas = [it]) {
   if (soloAndando(it)) return '';
-  if (it.etiqueta === 'la más rápida') return t('Llega antes');
+  if (it.etiqueta === 'la más rápida') return todas.some((x) => x !== it && aMin(x.llegada) === aMin(it.llegada)) ? '' : t('Llega antes');
   if (it.etiqueta !== 'la más directa') return '';
   const transbordos = it.transbordos ?? Math.max(0, tramosVehiculo(it).length - 1);
   return transbordos === 0 ? t('Sin transbordo') : t('Menos transbordos');
@@ -106,7 +107,7 @@ const punto = '<span class="adv-sep" aria-hidden="true">·</span>';
 //   11:03 – 11:22          19 min ›     salida de casa – llegada · duración
 //   [T1] 11:18 · Kontxa-Zentroa          placas en orden · hora y parada del primer vehículo
 //   (Llega antes) 15 min a pie · horario  etiqueta · total a pie · en directo u horario
-export function htmlFila(it, i) {
+export function htmlFila(it, i, todas = [it]) {
   const v = tramosVehiculo(it), hora = horas();
   const abre = `<button type="button" class="adv-fila" id="adv-fila-${i}" data-i="${i}" aria-expanded="false" aria-controls="adv-det-${i}">`;
   const cierra = `<span class="chev" aria-hidden="true">›</span></button>
@@ -123,17 +124,24 @@ export function htmlFila(it, i) {
   const primero = v[0], subir = primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
   const placas = v.map(placa).join('<span class="adv-tras" aria-hidden="true">›</span>');
   const que = `<span class="adv-placas">${placas}</span><span class="adv-desde">${subir}${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
-  const etq = etiquetaOpcion(it), pie = minutosAPie(it);
+  const etq = etiquetaOpcion(it, todas), pie = minutosAPie(it);
   const pies = [etq && `<span class="adv-etiqueta">${esc(etq)}</span>`, pie > 0 && `<span class="adv-pieza">${esc(t('{n} min a pie', { n: pie }))}</span>`,
     etiqueta(enDirecto(v))].filter(Boolean);
   return `${abre}<span class="adv-hora">${rango}${dura}</span><span class="adv-que">${que}</span>
     <span class="adv-llega">${pies.join('')}</span>${cierra}`;
 }
-// Cuánto desplazar la hoja para que se lea desde «3 opciones» (la nota sobre la lista) y no quede un trozo suelto de
-// ella arriba: con nota, su borde de arriba; sin ella, la primera fila (8 px de aire). En px de la hoja (con «Texto grande» hay zoom)
-export function desplazarALista({ cuerpo, nota, fila, zoom = 1 }) {
-  const ancla = nota ?? fila;
-  return ancla == null ? 0 : (ancla - cuerpo) / (zoom || 1) - (nota == null ? 8 : 4);
+// Cuánto desplazar la hoja (en px de la hoja; con «Texto grande» hay zoom) para ver la primera opción sin un trozo suelto
+// de la nota encima («3 opciones», a veces con un aviso de varias líneas). Entradas: bordes en px de pantalla.
+//  - Si con la nota entera a la vista la primera fila sigue a FILA_CERCA px del borde o menos, se alinea con la nota.
+//  - Si no (nota larga o letra grande), manda la fila: la nota sale entera por arriba (su borde de abajo en el borde).
+//  - Sin nota, la primera fila con 8 px de aire.
+export const FILA_CERCA = 28;
+export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoom = 1 }) {
+  const z = zoom || 1;
+  if (fila == null) return 0;
+  if (nota == null) return (fila - cuerpo) / z - 8;
+  if (fila - nota + 4 * z <= FILA_CERCA) return (nota - cuerpo) / z - 4;
+  return ((notaFin ?? fila) - cuerpo) / z;
 }
 // El itinerario de una opción, paso a paso, y «Ver en el mapa»
 export function htmlDetalle(it, destino) {

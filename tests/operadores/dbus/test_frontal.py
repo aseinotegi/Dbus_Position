@@ -4826,8 +4826,15 @@ console.log(JSON.stringify({
     noMuta: (() => { const l = [o('x', '11:00', '11:30'), o('y', '11:00', '11:10')]; v.ordenarOpciones(l); return l.map((x) => x.id); })(),
     vacia: [v.ordenarOpciones(undefined), v.ordenarOpciones([])],
   },
-  desplazar: [v.desplazarALista({ cuerpo: 100, nota: 300, fila: 324 }), v.desplazarALista({ cuerpo: 100, nota: null, fila: 324 }),
-    v.desplazarALista({ cuerpo: 100, nota: 340, fila: 370, zoom: 1.2 })],
+  // Cada caso: cuánto se desplaza y dónde quedan, después, la primera fila y el borde de arriba de la nota (px de pantalla)
+  desplazar: [{ nota: 300, notaFin: 316, fila: 320 }, { nota: null, fila: 324 }, { nota: 300, notaFin: 318, fila: 322, zoom: 1.2 },
+    { nota: 300, notaFin: 352, fila: 358 }, { nota: 300, notaFin: 324, fila: 331, zoom: 1.25 }].map((c) => {
+    const d = v.desplazarALista({ cuerpo: 100, ...c }), z = c.zoom || 1;
+    return { d: Math.round(d * 100) / 100, fila: Math.round(c.fila - 100 - d * z), nota: c.nota == null ? null : Math.round(c.nota - 100 - d * z),
+      notaFin: c.notaFin == null ? null : Math.round(c.notaFin - 100 - d * z) }; }),
+  empate: (() => { const otra = it([veh('11:10', '11:22', '28', 'Gros')], '11:10', '11:22');
+    return { conEmpate: v.etiquetaOpcion(gros, [gros, otra]), sinEmpate: v.etiquetaOpcion(gros, [gros, directa]), fila: lineas(v.htmlFila(gros, 0, [otra, gros]))[2],
+      directaConEmpate: v.etiquetaOpcion(directa, [directa, { ...otra, llegada: '11:26' }]) }; })(),
 }));
 """
 
@@ -4878,8 +4885,8 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertIn('<span class="adv-tras" aria-hidden="true">›</span>', self.s['dos']['html'])
 
     def test_duracion_desde_una_hora_con_horas_y_minutos(self):
-        self.assertEqual(self.s['duracion'], ['5 min', '59 min', '1 h 00 min', '1 h 05 min', '2 h 05 min'])
-        self.assertEqual(self.s['larga'][0], '09:00 – 10:05 1 h 05 min')
+        self.assertEqual(self.s['duracion'], ['5 min', '59 min', '1 h', '1 h 5 min', '2 h 5 min'], 'como Google Maps: «1 h» y «1 h 5 min»')
+        self.assertEqual(self.s['larga'][0], '09:00 – 10:05 1 h 5 min')
 
     def test_minutos_a_pie_suman_todos_los_tramos_a_pie(self):
         self.assertEqual(self.s['aPie'], [15, 3, 0])
@@ -4918,12 +4925,27 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertEqual(o['noMuta'], ['x', 'y'], 'no cambia la lista de la respuesta')
         self.assertEqual(o['vacia'], [[], []])
 
-    def test_la_hoja_se_lee_desde_la_nota_entera(self):
-        # El punto suelto bajo «Hoy · hh:mm» era el final de «3 opciones», cortado al desplazar hasta la primera fila
-        con_nota, sin_nota, grande = self.s['desplazar']
-        self.assertEqual(con_nota, 196, 'con nota, la hoja se alinea con su borde de arriba (4 px de aire), no con la primera fila')
-        self.assertEqual(sin_nota, 216, 'sin nota, la primera fila con 8 px de aire')
-        self.assertAlmostEqual(grande, 200 - 4, msg='con «Texto grande» (zoom 1,2), en px de la hoja')
+    def test_la_hoja_llega_a_la_primera_opcion_sin_un_trozo_suelto_de_la_nota(self):
+        # El punto suelto bajo «Hoy · hh:mm» era el final de «3 opciones», cortado al desplazar hasta la primera fila. Y la
+        # primera opción sigue a 30 px o menos del borde (el humo lo exige: en eu con letra grande la nota no cabe)
+        corta, sin_nota, grande_cabe, aviso, grande_no_cabe = self.s['desplazar']
+        self.assertEqual(corta, {'d': 196, 'fila': 24, 'nota': 4, 'notaFin': 20}, 'una línea: la nota entera a la vista, 4 px de aire')
+        self.assertEqual(sin_nota, {'d': 216, 'fila': 8, 'nota': None, 'notaFin': None}, 'sin nota, la fila con 8 px de aire')
+        self.assertEqual(grande_cabe['nota'], 5, f'con zoom 1,2, si cabe, también la nota entera: {grande_cabe}')
+        self.assertEqual(aviso, {'d': 252, 'fila': 6, 'nota': -52, 'notaFin': 0},
+                         'con un aviso de varias líneas manda la fila: la nota sale entera por arriba, nada suelto')
+        self.assertEqual(grande_no_cabe['notaFin'], 0, grande_no_cabe)
+        self.assertLessEqual(grande_no_cabe['fila'], 30, grande_no_cabe)
+        for caso in self.s['desplazar']:
+            self.assertTrue(0 <= caso['fila'] <= 30, f'la primera opción a 30 px o menos del borde: {caso}')
+            self.assertTrue(caso['nota'] is None or caso['nota'] >= 0 or caso['notaFin'] <= 0, f'la nota, entera o fuera, nunca partida: {caso}')
+
+    def test_llega_antes_no_se_pinta_si_otra_llega_en_el_mismo_minuto(self):
+        e = self.s['empate']
+        self.assertEqual(e['conEmpate'], '', 'con otra opción que llega a las 11:22 también, «Llega antes» no es verdad')
+        self.assertEqual(e['sinEmpate'], 'Llega antes')
+        self.assertEqual(e['fila'], '15 min a pie horario', 'la fila tampoco la pinta')
+        self.assertEqual(e['directaConEmpate'], 'Sin transbordo', 'el empate solo afecta a «Llega antes»')
 
     def test_la_lista_ordenada_es_la_que_usan_la_fila_el_detalle_y_el_mapa(self):
         # Tras reordenar, al tocar una fila se abre esa opción: pintar guarda la lista ordenada y alternar(i) la usa
@@ -4931,7 +4953,7 @@ class TestFilasViaje234(unittest.TestCase):
         cuerpo = re.search(r'function pintar\(d, aviso\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = ordenarOpciones(d.itinerarios);', cuerpo)
         self.assertIn('v.datos = { ...d, itinerarios: its };', cuerpo)
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i)}</li>`)', cuerpo)
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', cuerpo)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 

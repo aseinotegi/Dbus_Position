@@ -186,13 +186,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
     pintar(d, aviso);
   }
-  // La hoja se lee desde «3 opciones», entera (no un trozo suelto de la nota sobre la primera fila)
+  // La hoja se desplaza hasta la primera opción, sin dejar un trozo suelto de la nota encima (desplazarALista)
   function aLaPrimera() {
     const primera = $p('#adv-lista .adv-fila'), cuerpo = $p('#hoja-cuerpo'), aviso = $p('#adv-nota');
     if (!primera || !cuerpo) return;
     const zoom = cuerpo.getBoundingClientRect().height / (cuerpo.clientHeight || 1) || 1;     // «Texto grande» aumenta la hoja con CSS zoom
+    const n = aviso?.textContent.trim() ? aviso.getBoundingClientRect() : null;
     cuerpo.scrollTop += desplazarALista({ cuerpo: cuerpo.getBoundingClientRect().top, fila: primera.getBoundingClientRect().top, zoom,
-      nota: aviso?.textContent.trim() ? aviso.getBoundingClientRect().top : null });
+      nota: n ? n.top : null, notaFin: n ? n.bottom : null });
   }
   // Si desplazas la hoja tú, ya no se mueve sola
   ['touchstart', 'wheel'].forEach((e) => $p('#hoja-cuerpo').addEventListener(e, () => { v.desplazar = false; }, { passive: true }));
@@ -206,7 +207,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   function pintar(d, aviso) {
     const its = ordenarOpciones(d.itinerarios);          // por llegada; la fila, el detalle y el mapa usan los mismos índices
     v.datos = { ...d, itinerarios: its };
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i)}</li>`).join('');
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
     $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);

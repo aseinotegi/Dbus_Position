@@ -16,8 +16,11 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 - **La fila de cada opción** (#234): tres líneas como Maps o Citymapper: «salida de casa – llegada · duración»,
   placas · hora de subir · parada, y etiqueta · minutos a pie · en directo/horario. La lista se ordena por llegada
   (`ordenarOpciones`, pura; empates: andando, sale más tarde, menos a pie, orden de la API) y `pintar` guarda esa
-  lista en `v.datos.itinerarios`, para que fila, detalle y mapa usen los mismos índices. La hoja se desplaza hasta
-  el borde de arriba de «N opciones» (`desplazarALista`), no hasta la primera fila: quedaba un trozo suelto.
+  lista en `v.datos.itinerarios`, para que fila, detalle y mapa usen los mismos índices. «Llega antes» no se pinta si
+  otra llega en el mismo minuto. Duración como Google Maps («1 h», «1 h 5 min»).
+- **Desplazar hasta la primera opción** (#234, 2.ª vuelta): `desplazarALista` alinea con «N opciones» solo si la fila
+  sigue a ≤ 28 px del borde; si no (aviso de varias líneas, eu con letra grande), la nota sale entera por arriba. El
+  humo exige las dos cosas: fila a ≤ 30 px y nota nunca partida (`notaPartida` en `JS_ADV_FILAS`).
 - **Lo que pide el plan** (#209): `fecha` y `hora` siempre; coordenadas a 5 decimales (~1 m), no más precisión de
   la necesaria.
 
@@ -52,7 +55,7 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   360 px. Las filas y botones del humo miden ≥ 48/44 px sin solaparse (`JS_ADV_FILAS`).
 - **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`, y
   exige que toda `.etq` de la fila sea «horario» con «+1 h». La etiqueta de la API va en `.adv-etiqueta`, nunca en
-  `.etq`. La fila «A pie» no tiene `.adv-llega`: el humo no tiene esa opción; si se añade, adaptar `JS_ADV_FILAS`.
+  `.etq`. La fila «A pie» no tiene `.adv-llega` (`JS_ADV_FILAS` filtra los null); «+1 h» del humo la incluye.
 - **Texto para el lector** (#234): `oido(clave, visible)` parte la traducción por el hueco y deja lo de alrededor en
   `.sr` («Sal a las» 11:03). Así vale en las tres lenguas sin duplicar la hora; guiones y «·» llevan `aria-hidden`.
 - `planifica.js` no lo importa `app.js`: usa lo que `app.js` publica en `window` (mapa, estado, limitarAlFondo).
@@ -65,4 +68,6 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   Reproducir con un fixture y contar las polilíneas por pane en cada estado (`comprobar_viaje_sin_lineas`, #218).
 - Un fichero de pruebas nuevo en `tests/operadores/` es de modelos-investigador (zonas.json): las de frontend van
   en `test_frontal.py`, en una clase propia junto a las de su tema (no al final: ahí añaden las demás ramas) (#234).
+- Dar «0 fallos» con un guion propio del scratchpad: #239 se bloqueó con la CI en rojo (eu, 360×740, letra grande,
+  Tolosa y Oñati). Lo que vale es `humo.py` (sus funciones, o la CI); lo nuevo se comprueba ahí, no en un guion aparte.
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
