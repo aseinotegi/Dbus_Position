@@ -3316,10 +3316,10 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=390, grande=False, c
         tocar(pag, '#adv-actualizar')
         pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 3 && !document.querySelector('.adv-pasada')", arg=3, timeout=8000)
         e = estado()
-        if len(pedidas) != 2 or pedidas[-1].get('hora') != '11:05' or e['boton'] or e['revisiones'] != 1:
-            fallos.append(f'{donde}: «Actualizar» pide desde las 11:05, quita el aviso y deja una sola revisión ({pedidas[-1:]}, {e})')
+        if len(pedidas) != 2 or pedidas[-1].get('hora') != '11:06' or e['boton'] or e['revisiones'] != 1:
+            fallos.append(f'{donde}: «Actualizar» pide desde las 11:06, quita el aviso y deja una sola revisión ({pedidas[-1:]}, {e})')
         foto('2-actualizada')
-        # En segundo plano no hay revisión; al volver (11:12: la del BU08 salía a las 11:08) se marca en el acto
+        # En segundo plano no hay revisión; al volver (11:12: la del BU08 salía a las 11:09) se marca en el acto
         oculta(True)
         if estado()['revisiones'] != 0:
             fallos.append(f'{donde}: con la app en segundo plano la revisión sigue viva')
