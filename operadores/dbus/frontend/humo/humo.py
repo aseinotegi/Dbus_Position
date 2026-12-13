@@ -3880,12 +3880,121 @@ def main(argv=None) -> int:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_pilas_reales(nav, base, cache, a.lengua, a.capturas)
+        if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
+            fallos += comprobar_buscalugar_cerca(nav, base, cache, a.lengua, a.ancho, a.capturas)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
     fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
     print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {"con" if a.con_ubicacion else "sin"} ubicación, {a.modo})')
     return 1 if fallos else 0
+
+
+# #250: «Anoeta» desde Gros. La API simulada ordena como la de #249: con `cerca` en Donostia, primero la estación de Donostia;
+# sin `cerca`, primero el pueblo
+CERCA_GROS = (43.32456, -1.97349)
+CERCA_ANOETA = [{'valor': 'E1', 'id': 'E1', 'nombre': 'Anoeta', 'municipio': 'Donostia', 'tipo': 'estación', 'lat': 43.3047, 'lon': -1.9737},
+                {'valor': 'M1', 'id': 'M1', 'nombre': 'Anoeta', 'municipio': 'Anoeta', 'tipo': 'municipio', 'lat': 43.1610, 'lon': -2.0710}]
+CERCA_DESDE = [{'valor': 'B1', 'id': 'B1', 'nombre': 'Gros', 'municipio': 'Donostia', 'tipo': 'barrio', 'lat': CERCA_GROS[0], 'lon': CERCA_GROS[1]}]
+
+
+def comprobar_buscalugar_cerca(nav, base, cache, lengua, ancho=390, capturas=None):
+    """#250: el buscador manda `cerca` con 3 decimales. Con ubicación en Gros, «Anoeta» propone primero la estación de Donostia.
+    Sin ubicación ni origen, no se manda (primero el pueblo); el «Desde» tampoco lo lleva; elegido Gros en «Desde», el destino
+    se busca cerca de Gros y vuelve a salir primero Donostia."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    esperado = f'{CERCA_GROS[0]:.3f},{CERCA_GROS[1]:.3f}'
+    for con_ubicacion in (True, False):
+        donde = f'buscador con cercanía ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación)'
+        pedidas = []
+
+        def api(route):
+            url = route.request.url
+            ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+            if ruta == '/api/plan/lugares':
+                pedidas.append(q)
+                if q.get('q', '').lower().startswith('gro'):
+                    cuerpo = {'lugares': CERCA_DESDE}
+                else:
+                    lat, _, lon = q.get('cerca', ',').partition(',')
+                    cerca_donostia = bool(lat) and abs(float(lat) - 43.31) < 0.05 and abs(float(lon) + 1.98) < 0.05
+                    cuerpo = {'lugares': CERCA_ANOETA if cerca_donostia else CERCA_ANOETA[::-1]}
+            elif ruta == '/api/plan/planificar':
+                cuerpo = {'fecha': q.get('fecha'), 'hora': q.get('hora'), 'tiempo_real': None, 'itinerarios': []}
+            else:
+                cuerpo = SALIDAS.get(ruta)
+            route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo or {}))
+
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=True, has_touch=True, locale=lengua,
+                              geolocation={'latitude': CERCA_GROS[0], 'longitude': CERCA_GROS[1]} if con_ubicacion else None,
+                              permissions=['geolocation'] if con_ubicacion else [])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                            "localStorage.setItem('plataforma.paradas', '[]'); localStorage.removeItem('plataforma.cerca.punto');")
+
+        def sugerencias(campo, texto, paso):
+            n = len(pedidas)
+            pag.fill(f'#adv-{campo}', texto)
+            try:
+                pag.wait_for_function(f"document.querySelectorAll('#adv-sug-{campo} .lugar-sug').length > 0", timeout=5000)
+            except PlaywrightTimeout:
+                fallos.append(f'{donde}: no salen sugerencias ({paso})')
+                return None, []
+            pedida = pedidas[-1] if len(pedidas) > n else {}
+            return pedida, pag.evaluate(f"[...document.querySelectorAll('#adv-sug-{campo} .lugar-sug')].map((b) => b.getAttribute('aria-label'))")
+
+        def primera_de_donostia(sug, paso):
+            if not sug or 'Donostia' not in sug[0]:
+                fallos.append(f'{donde}: «Anoeta» desde Gros no propone primero Donostia ({paso}): {sug}')
+
+        pag.goto(f'{base}/index.html', wait_until='load')
+        try:
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+            if con_ubicacion:
+                pag.wait_for_function('!!(window.estado && estado.yo)', timeout=5000)
+                pedida, sug = sugerencias('hasta', 'Anoeta', 'con ubicación')
+                if pedida.get('cerca') != esperado:
+                    fallos.append(f'{donde}: el destino no se busca cerca de ti con 3 decimales: {pedida}')
+                primera_de_donostia(sug, 'con ubicación')
+                if capturas:
+                    Path(capturas).mkdir(parents=True, exist_ok=True)
+                    pag.screenshot(path=f'{capturas}/frontend-250-{lengua}-{ancho}-ubic-anoeta.png')
+            else:
+                pedida, sug = sugerencias('hasta', 'Anoeta', 'sin ubicación ni origen')
+                if 'cerca' in pedida:
+                    fallos.append(f'{donde}: sin ubicación ni origen se ha mandado `cerca`: {pedida}')
+                if sug:
+                    tocar(pag, '#adv-sug-hasta .lugar-sug')
+                pag.wait_for_selector('#adv-desde', state='visible', timeout=3000)
+                pedida, _ = sugerencias('desde', 'Gros', '«Desde» sin ubicación')
+                if 'cerca' in pedida:
+                    fallos.append(f'{donde}: «Desde» sin ubicación ha mandado `cerca`: {pedida}')
+                tocar(pag, '#adv-sug-desde .lugar-sug')
+                pedida, sug = sugerencias('hasta', 'Anoeta', 'con Gros en «Desde»')
+                if pedida.get('cerca') != esperado:
+                    fallos.append(f'{donde}: el destino no se busca cerca del origen elegido: {pedida}')
+                primera_de_donostia(sug, 'con Gros en «Desde»')
+                if capturas:
+                    Path(capturas).mkdir(parents=True, exist_ok=True)
+                    pag.screenshot(path=f'{capturas}/frontend-250-{lengua}-{ancho}-sin-desde-gros-anoeta.png')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        ctx.close()
+        print(f'{donde}: {len([f for f in fallos if f.startswith(donde)])} fallos', flush=True)
+    return fallos
 
 
 if __name__ == '__main__':

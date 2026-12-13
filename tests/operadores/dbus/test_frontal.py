@@ -4841,6 +4841,112 @@ class TestADondeVas203(unittest.TestCase):
             self.assertIn(f"'{texto}':", en, f'inglés: {texto}')
 
 
+# #250: el buscador de lugares manda `cerca=lat,lon` (redondeado a 3 decimales) para que los nombres repetidos salgan primero
+# los más cercanos: el origen, cerca de tu ubicación; el destino, cerca de donde sales. Lo puro y los dos campos, en Node.
+HARNES_250 = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const b = await import(process.argv[2] + '/buscalugar.js');
+const consulta = (q, c) => Object.fromEntries(new URLSearchParams(b.consultaLugares(q, c)));
+const gros = { lat: 43.32456, lon: -1.97349 }, fuera = { lat: 43.263, lon: -2.935 }, okendo = { lat: 43.3201, lon: -1.9812 }, punto = { lat: 43.31, lon: -1.99 };
+// Dos campos como en «¿A dónde vas?» (destino y «Desde») con un fetch falso que apunta lo que se pide
+const pedidas = [];
+globalThis.fetch = async (url) => { pedidas.push(Object.fromEntries(new URLSearchParams(url.split('?')[1])));
+  return { ok: true, json: async () => ({ lugares: [{ id: 'L1', nombre: 'Gros', municipio: 'Donostia', tipo: 'barrio', ...gros }] }) }; };
+const campo = (id) => {
+  const oyentes = {}, input = { id, value: '', addEventListener: (e, f) => { oyentes[e] = f; } };
+  const lista = { hidden: true, innerHTML: '', querySelectorAll: () => [] };
+  const c = b.crearBuscaLugar({ input, lista, recuento: { textContent: '' }, alElegir: () => {} });
+  return { ...c, escribir: (texto) => { input.value = texto; oyentes.input(); },
+    // Intro con lo escrito: busca ya y elige la primera sugerencia
+    elegir: async (texto) => { input.value = texto; oyentes.keydown({ key: 'Enter', preventDefault() {} }); await new Promise((r) => setTimeout(r, 20)); } };
+};
+const espera = () => new Promise((r) => setTimeout(r, b.ESPERA_BUSQUEDA_MS + 50));
+const hasta = campo('adv-hasta'), desde = campo('adv-desde');
+const ultima = () => pedidas[pedidas.length - 1];
+globalThis.estado = { yo: null, puntoCerca: null };
+const recorrido = {};
+hasta.escribir('Anoeta'); await espera(); recorrido.nada = ultima();
+desde.escribir('Gros'); await espera(); recorrido.desdeSinUbicacion = ultima();
+await desde.elegir('Gros');
+hasta.escribir('Anoeta'); await espera(); recorrido.trasElegirDesde = ultima();
+desde.escribir('Gr'); await espera();
+hasta.escribir('Anoeta'); await espera(); recorrido.desdeReescrito = ultima();
+estado.puntoCerca = punto;
+hasta.escribir('Anoeta'); await espera(); recorrido.lugarDeCerca = ultima();
+estado.yo = { ...okendo };
+hasta.escribir('Anoeta'); await espera(); recorrido.conUbicacion = ultima();
+desde.escribir('Gros'); await espera(); recorrido.desdeConUbicacion = ultima();
+estado.yo = { ...fuera }; estado.puntoCerca = null;
+hasta.escribir('Anoeta'); await espera(); recorrido.fueraDeGipuzkoa = ultima();
+console.log(JSON.stringify({
+  consulta: [consulta('Anoeta', gros), consulta('Anoeta', null), consulta('Anoeta', { lat: NaN, lon: 1 }), consulta('Anoeta', { lat: 43.0005, lon: -2 })],
+  punto: {
+    destinoConUbicacion: b.puntoCerca(false, { yo: okendo, desde: gros, punto }),
+    destinoConDesde: b.puntoCerca(false, { yo: null, desde: gros, punto }),
+    destinoFueraConDesde: b.puntoCerca(false, { yo: fuera, desde: gros }),
+    destinoConLugar: b.puntoCerca(false, { yo: null, desde: null, punto }),
+    destinoSinNada: b.puntoCerca(false, { yo: null, desde: null, punto: null }),
+    origenConUbicacion: b.puntoCerca(true, { yo: okendo, desde: gros, punto }),
+    origenSinUbicacion: b.puntoCerca(true, { yo: null, desde: gros, punto }),
+    origenFuera: b.puntoCerca(true, { yo: fuera }),
+  },
+  recorrido,
+}));
+"""
+
+
+class TestBuscaLugarCerca250(unittest.TestCase):
+    """#250: «Anoeta» desde Gros propone primero la estación de Donostia: el buscador manda `cerca` (3 decimales) según el campo."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestBuscaLugarCerca250._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar buscalugar.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h250.mjs'
+                guion.write_text(HARNES_250, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestBuscaLugarCerca250._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestBuscaLugarCerca250._salida
+
+    def test_cerca_va_con_tres_decimales_y_solo_si_hay_punto(self):
+        con, sin, roto, redondo = self.s['consulta']
+        self.assertEqual(con, {'q': 'Anoeta', 'n': '6', 'cerca': '43.325,-1.973'}, '3 decimales (~100 m), no la posición exacta')
+        self.assertEqual(sin, {'q': 'Anoeta', 'n': '6'}, 'sin punto no se manda `cerca`')
+        self.assertEqual(roto, {'q': 'Anoeta', 'n': '6'}, 'una coordenada que no es un número no se manda')
+        self.assertEqual(redondo['cerca'], '43.001,-2.000')
+
+    def test_el_destino_se_busca_cerca_de_donde_sales(self):
+        p = self.s['punto']
+        self.assertEqual(p['destinoConUbicacion'], {'lat': 43.3201, 'lon': -1.9812}, 'con ubicación útil sales de ahí (no hay «Desde»)')
+        self.assertEqual(p['destinoConDesde'], {'lat': 43.32456, 'lon': -1.97349}, 'sin ubicación, lo elegido en «Desde»')
+        self.assertEqual(p['destinoFueraConDesde'], {'lat': 43.32456, 'lon': -1.97349}, 'fuera de Gipuzkoa la ubicación no sirve: «Desde»')
+        self.assertEqual(p['destinoConLugar'], {'lat': 43.31, 'lon': -1.99}, 'sin «Desde», el lugar elegido en Cerca (es la salida)')
+        self.assertIsNone(p['destinoSinNada'])
+
+    def test_el_origen_se_busca_cerca_de_tu_ubicacion(self):
+        p = self.s['punto']
+        self.assertEqual(p['origenConUbicacion'], {'lat': 43.3201, 'lon': -1.9812})
+        self.assertIsNone(p['origenSinUbicacion'], 'el origen no se busca cerca de sí mismo')
+        self.assertIsNone(p['origenFuera'], 'una ubicación fuera de Gipuzkoa no ordena nada')
+
+    def test_los_campos_mandan_cerca_segun_lo_elegido(self):
+        r = self.s['recorrido']
+        self.assertNotIn('cerca', r['nada'], 'sin ubicación ni origen, no se manda')
+        self.assertNotIn('cerca', r['desdeSinUbicacion'])
+        self.assertEqual(r['trasElegirDesde']['cerca'], '43.325,-1.973', 'el destino, cerca del origen elegido (Gros)')
+        self.assertNotIn('cerca', r['desdeReescrito'], 'al reescribir «Desde», lo elegido se olvida')
+        self.assertEqual(r['lugarDeCerca']['cerca'], '43.310,-1.990')
+        self.assertEqual(r['conUbicacion']['cerca'], '43.320,-1.981', 'con ubicación, el destino se busca cerca de ti')
+        self.assertEqual(r['desdeConUbicacion']['cerca'], '43.320,-1.981', 'el origen, cerca de tu ubicación')
+        self.assertNotIn('cerca', r['fueraDeGipuzkoa'])
+
+
 # #234: la fila de cada opción de «¿A dónde vas?» (salida de casa – llegada, duración, minutos a pie y etiqueta) y el orden
 # de la lista por llegada. Lo puro de viaje.js, en Node, con los diccionarios reales de i18n.js.
 HARNES_234 = r"""
