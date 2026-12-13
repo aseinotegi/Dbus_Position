@@ -62,8 +62,9 @@ export function grafoVias(lineas, enganche = ENGANCHE_M) {
   const nodos = [], linea = [], ady = [], celdas = new Map();
   const cercanos = (p, radio, fuera) => {
     const [ci, cj] = celdaVia(p).split(',').map(Number), salida = [];
-    const r = Math.ceil(radio / 55);
-    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const i of celdas.get(`${ci + a},${cj + b}`) || []) {
+    // celdas de 0,0005°: ~55 m de latitud, pero en longitud se encogen con cos(lat) (~40 m en Gipuzkoa)
+    const celdaM = VIAS_CELDA * 111320, ra = Math.ceil(radio / celdaM), rb = Math.ceil(radio / (celdaM * Math.cos(p[0] * Math.PI / 180)));
+    for (let a = -ra; a <= ra; a++) for (let b = -rb; b <= rb; b++) for (const i of celdas.get(`${ci + a},${cj + b}`) || []) {
       if (linea[i] === fuera) continue;
       const d = distM(p, nodos[i]);
       if (d <= radio) salida.push([d, i]);
@@ -85,7 +86,37 @@ export function grafoVias(lineas, enganche = ENGANCHE_M) {
     });
   });
   for (const i of extremos) { const [m] = cercanos(nodos[i], enganche, linea[i]); if (m) unir(i, m[1]); }
-  return { nodos, ady, cercano: (p) => cercanos(p, CERCA_VIA_M, -1)[0]?.[1] };
+  return { nodos, ady, linea, cercanos, cercano: (p) => cercanos(p, CERCA_VIA_M, -1)[0]?.[1] };
+}
+// El punto de la vía dibujada más cercano a `p` (proyección sobre sus tramos de ~25 m; nunca sobre los enganches, que
+// no se dibujan), o null si queda a más de `radio`. #219: la posición estimada va sobre el trazado GTFS y la vía que se
+// ve es la de OpenStreetMap; se separan hasta ~200 m (Añorga–Errekalde, Intxaurrondo–Herrera, túneles nuevos).
+export const PEGAR_VIA_M = 250;
+export function pegarAVia(grafo, p, radio = PEGAR_VIA_M) {
+  const { nodos, linea } = grafo, k = Math.cos(p[0] * Math.PI / 180) * 111320, kl = 111320;
+  let mejor = null;
+  const probar = (a, b) => {
+    const ax = (nodos[a][1] - p[1]) * k, ay = (nodos[a][0] - p[0]) * kl, dx = (nodos[b][1] - nodos[a][1]) * k, dy = (nodos[b][0] - nodos[a][0]) * kl;
+    const l = dx * dx + dy * dy, f = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0;
+    const d = Math.hypot(ax + f * dx, ay + f * dy);
+    if (d <= radio && (!mejor || d < mejor.d)) mejor = { d, punto: [nodos[a][0] + f * (nodos[b][0] - nodos[a][0]), nodos[a][1] + f * (nodos[b][1] - nodos[a][1])] };
+  };
+  for (const [, i] of grafo.cercanos(p, radio + 2 * VIA_PASO_M, -1)) {
+    if (linea[i + 1] === linea[i]) probar(i, i + 1);
+    if (i > 0 && linea[i - 1] === linea[i]) probar(i - 1, i);
+  }
+  return mejor && mejor.punto;
+}
+// Dónde se dibuja un tren y su tramo hasta la próxima estación: sobre la vía que se ve. Lejos de toda vía (más de
+// PEGAR_VIA_M), en su posición y sin tramo: no se inventa una vía que no está. {punto, tramo|null}
+export function trenEnVia(grafo, t) {
+  const propio = [t.lat, t.lon], punto = pegarAVia(grafo, propio);
+  if (!punto) return { punto: propio, tramo: null };
+  const hs = t.hacia_siguiente;
+  const c = hs?.length > 1 ? caminoPorVia(grafo, punto, hs[hs.length - 1]) : null;
+  if (!c || c.length < 2) return { punto, tramo: null };
+  if (distM(punto, c[1]) < distM(c[0], c[1])) c.shift();          // el nodo más cercano quedaba detrás del tren
+  return { punto, tramo: [punto, ...c] };
 }
 // Camino más corto por la vía (Dijkstra con montículo), o null si no hay o se aleja demasiado
 export function caminoPorVia(grafo, desde, hasta) {

@@ -16,8 +16,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Un solo grupo de paradas** (#173, v0.71.0): sustituye a los seis clústeres por operador. Radio de 24 px, sin zoom
   ni abanico al tocar; las estaciones entran en el grupo desde z15. El toque va a la marca más cercana al dedo
   (`paradaDelToque`, ≤ 22 px).
-- **Trenes sobre su vía** (#219 y #222, abiertos; pendiente): quitar los saltos atrás de trazados GTFS de Euskotren y
-  que la capa de vías llegue a Hendaia, Ermua y Traña. Nada de esto está en main todavía.
+- **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos
+  dibujados de su operador si hay vía a ≤ 250 m (`PEGAR_VIA_M`) y su tramo a la próxima estación sale de ese punto.
+  Más lejos, en su posición y sin tramo. #222 (0.77.4) ya quitó los saltos de los trazados GTFS en el servidor.
+  El punto de cada viaje queda en `estado.trenesEnVia` y el seguimiento (`posicionDibujada`) lo usa.
 
 ## Trampas
 - **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
@@ -41,15 +43,21 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   mientras `pendientes > 0`.
 - **Humo con el mapa quieto** (#212): medir una marca mientras el mapa aún anima (zoom, deslizamiento de markercluster)
   da toques a 26 px. Llamar a `esperar_mapa_quieto` antes de medir y tocar con un solo `tap` de Playwright.
-- **Trazado GTFS frente a vía OSM** (#219, #222): el tren estimado y su `hacia_siguiente` van sobre el trazado GTFS
-  del operador. La vía que se dibuja es otra geometría (OSM, discontinua en túneles), y pueden separarse 100–200 m
-  (Herrera–Altza–Pasai Antxo). Algunos trazados GTFS llevan vía vieja pegada y saltan 2 km hacia atrás. Nunca
-  inventar: si no hay vía cerca, el tren va en su posición y sin tramo.
+- **Trazado GTFS frente a vía OSM** (#219): la posición estimada va sobre el trazado GTFS y la vía es OSM fundida
+  (`redDeVias` junta lo que va a < ~60 m). Diferencias medidas el 13/12 con los trazados saneados: Añorga–Errekalde
+  hasta 200 m, Intxaurrondo–Herrera ~100 m, Amara ~90 m, Hendaia 325 m (falta en la capa del 7/12). Diagnóstico:
+  descargar `/api/plan/vias` y `/api/plan/linea` de producción y medir con las funciones de vias.js en Node.
+- **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
+  sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
 - `paradas.js` tiene un tope de 400 líneas (test_frontal): los comentarios largos se resumen.
 - **Ficha abierta durante un zoom animado** (Q34, abierto): `_onZoomTransitionEnd` devuelve el mapa al destino del
   zoom y se pierde el recentrado de `abrirTarjeta`.
 
 ## Errores que no se repiten
+- Mover el icono de un vehículo y olvidar lo que se dibuja a su alrededor: al seguir un tren, el halo, «→ destino» y
+  `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
+  un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
+- Rejillas en grados con el mismo radio en los dos ejes: en longitud una celda mide cos(lat) veces menos (#237).
 - Dar por hecho que lo que pasa «tras Cerca» es culpa de Cerca: hay que reproducir sin el paso sospechoso. #215 era el
   salto de zoom y pasaba igual sin Cerca (#225).
 - Probar el mapa solo a 1280 px: markercluster se comporta distinto en el móvil. El humo del mapa va siempre a 390 px

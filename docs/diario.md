@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.7 · Los Euskotren, sobre la vía que ves (#219)
+- **Qué**: frontend-mapa-1 (PR #237). El tren y su tramo se proyectan sobre la vía dibujada (≤250 m; si no, sin
+  tramo); el seguimiento usa el mismo punto; `cercanos` corrige el radio en longitud con cos(lat). 4 pruebas (851).
+  Simulación: 371 posiciones de Euskotren a >50 m de la vía quedan encima; coste ~0,1 ms por tren.
+- **Revisión y prueba**: tres vueltas del revisor (regresión del halo al seguir un tren; CI y pase visual pendientes).
+  Probador APTO en el conjunto: Añorga–Errekalde es lo que más se nota.
+- **Pendiente**: el recorrido seguido (`/api/plan/tramo`) a veces corta por el parque en Amara porque engancha un
+  trazado con el túnel viejo (issue nuevo, backend-datos); T0 suelto en Aiete hasta ver #222 en producción; #240.
+
 ## 13/12/2026 (domingo) · v0.77.6 · Vías y bidegorris desde Geofabrik (#226)
 - **Qué**: backend-datos-1 (PR #238). Extracto semanal del País Vasco de Geofabrik (md5, ≤300 MB, reintentos, solo
   download.geofabrik.de), leído en local con pyosmium (ya en la imagen): 1.099 vías y 2.159 bidegorris, ~33 s y
