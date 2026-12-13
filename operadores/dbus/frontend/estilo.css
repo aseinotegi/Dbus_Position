@@ -430,6 +430,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-placas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .adv-placas .placa-linea { min-width: 34px; height: 26px; font-size: .82rem; }
 .adv-tras { color: var(--suave); font-size: 1rem; line-height: 1; }
+.adv-desde { flex: 1 1 9em; min-width: 0; }
 .adv-que .adv-pieza { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
 .adv-sep { color: var(--suave); }
 /* L3: etiqueta · total a pie · en directo u horario, cada pieza entera */

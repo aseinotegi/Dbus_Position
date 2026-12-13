@@ -119,9 +119,10 @@ export function htmlFila(it, i) {
   }
   const salida = hora(it.salida), llegada = hora(it.llegada);
   const rango = `<span class="adv-rango">${oido('Sal a las {h}', salida)}<span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
-  const primero = v[0], subir = primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span>${punto}` : '';
+  // La hora de subir y la parada van en el mismo texto: si el nombre es largo, parte el nombre y no deja un «·» suelto
+  const primero = v[0], subir = primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
   const placas = v.map(placa).join('<span class="adv-tras" aria-hidden="true">›</span>');
-  const que = `<span class="adv-placas">${placas}</span>${subir}<span class="adv-desde">${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
+  const que = `<span class="adv-placas">${placas}</span><span class="adv-desde">${subir}${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
   const etq = etiquetaOpcion(it), pie = minutosAPie(it);
   const pies = [etq && `<span class="adv-etiqueta">${esc(etq)}</span>`, pie > 0 && `<span class="adv-pieza">${esc(t('{n} min a pie', { n: pie }))}</span>`,
     etiqueta(enDirecto(v))].filter(Boolean);
