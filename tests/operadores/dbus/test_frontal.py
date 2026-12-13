@@ -5076,6 +5076,56 @@ document.hidden = false; const antes = bloque.cambios.length;
 globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
 await lin.refrescarCerca();
 s.fallo = bloque.cambios.length - antes;
+// 6) Carrera (el revisor): abres la ficha antes del GPS y su petición, sin ubicación, va lenta; llega la ubicación y sale otra, rápida.
+// La vieja llega la última: se descarta (ni pisa el bloque con la parada de cabecera ni repinta la ficha entera)
+const lentas = [];
+const cabecera = { ...fav(40, 50), sentidos: [{ ...fav(40, 50).sentidos[0], parada: { id: 'x', nombre: 'CABECERA', lat: 0, lon: 0, distancia_m: null } }] };
+const responde = (cuerpoR) => ({ ok: true, status: 200, json: async () => cuerpoR });
+globalThis.fetch = async (u) => {
+  u = String(u);
+  if (u.includes('/api/plan/linea')) return responde(ficha);
+  if (!u.includes('lat=')) return new Promise((res) => lentas.push(() => res(responde({ favoritas: [cabecera] }))));
+  return responde({ favoritas: [fav(2, 9)] });
+};
+estado.yo = null; estado.fav = [];
+const abrir = lin.abrirLinea('euskotren', 'T1');
+await new Promise((r) => setTimeout(r, 10));
+estado.yo = { lat: 43.269, lon: -2.02 };
+await lin.refrescarCerca();
+const enterosAntes = cuerpo.enteros, cambiosAntes = bloque.cambios.length, scroll = (cuerpo.scrollTop = 120);
+lentas.splice(0).forEach((f) => f()); await abrir;
+s.carrera = { texto: ultimo(), enteros: cuerpo.enteros - enterosAntes, cambios: bloque.cambios.length - cambiosAntes, scroll: cuerpo.scrollTop === scroll,
+  cuerpo: cuerpo.innerHTML.includes('CABECERA') };
+// 7) Las favoritas guardadas sin ubicación (antes del primer fix) no valen para «Cerca de ti» si ya la hay: se pide la suya
+estado.fav = [cabecera]; pedidas = 0;
+globalThis.fetch = async (u) => { if (String(u).includes('/api/plan/favoritas')) pedidas += 1; return responde({ favoritas: [fav(5, 12)] }); };
+await lin.refrescarCerca();
+s.favSinUbicacion = { texto: ultimo(), pedidas };
+// 8) Otra línea: con la T1 abierta sale un refresco suyo, lento; abres la 28, cuya petición también tarda. La de la T1 llega antes:
+// no se pinta en la ficha de la 28 (aunque sea la más nueva que ha llegado). Luego llega la de la 28 y sí
+const p28 = { operador: 'dbus', grupo: 'dbus', linea: '28', nombre: 'Amara-Benta Berri', color: null, modo: 'bus', sentidos: [{ destino: 'Amara',
+  parada: { id: 'dbus:9', nombre: 'Easo 19', lat: 43.31, lon: -1.99, distancia_m: 153 }, proximas: [{ minutos: 4, tiempo_real: true, viaje: 'c', destino: 'Amara' }] }] };
+const f28 = { ...p28, sentidos: [{ destino: 'Amara', paradas: [{ nombre: 'Easo 19', proximas: [] }, { nombre: 'Amara', proximas: [] }] }] };
+estado.fav = [];
+let lento = false;
+const enCola = (cuerpoR) => new Promise((res) => lentas.push(() => res(responde(cuerpoR))));
+globalThis.fetch = async (u) => {
+  u = String(u);
+  if (u.includes('/api/plan/linea')) return responde(u.includes('linea=28') ? f28 : ficha);
+  const r = { favoritas: [u.includes('euskotren') ? fav(1, 8) : p28] };
+  return lento ? enCola(r) : responde(r);
+};
+await lin.abrirLinea('euskotren', 'T1');
+lento = true;
+const refrescoT1 = lin.refrescarCerca();
+const abrir28 = lin.abrirLinea('dbus', '28');
+await new Promise((r) => setTimeout(r, 10));
+const [llegaT1, llega28] = lentas.splice(0);
+const cambios28 = bloque.cambios.length, enteros28 = cuerpo.enteros;
+llegaT1(); await refrescoT1;
+s.otraLinea = { trasT1: { cerca: vl.cerca?.linea ?? null, cambios: bloque.cambios.length - cambios28, enteros: cuerpo.enteros - enteros28 } };
+llega28(); await abrir28;
+s.otraLinea.tras28 = { linea: vl.detalle.linea, cerca: vl.cerca?.linea, cuerpo: llano(cuerpo.innerHTML.match(/<div class="vl-cerca">[\s\S]*?<\/ul><\/div>/)?.[0]) };
 console.log(JSON.stringify(s));
 """
 
@@ -5119,3 +5169,24 @@ class TestCercaDeTiViva208(unittest.TestCase):
     def test_fuera_de_lineas_o_en_segundo_plano_no_pide_nada_y_un_fallo_no_borra(self):
         self.assertEqual(self.s['fuera'], 0)
         self.assertEqual(self.s['fallo'], 0, 'un 503 deja lo último que llegó')
+
+    def test_una_respuesta_vieja_sin_ubicacion_que_llega_tarde_se_descarta(self):
+        c = self.s['carrera']
+        self.assertIn('Lasarte-Oria', c['texto'], c)
+        self.assertIn('2 min', c['texto'], c)
+        self.assertEqual(c['cambios'], 0, f'la respuesta vieja no pisa el bloque con la parada de cabecera: {c}')
+        self.assertEqual(c['enteros'], 0, 'ni repinta la ficha entera')
+        self.assertFalse(c['cuerpo'], 'la parada de cabecera no sale bajo «Cerca de ti»')
+        self.assertTrue(c['scroll'], 'ni sube la ficha arriba')
+
+    def test_favoritas_sin_ubicacion_no_valen_si_ya_la_hay(self):
+        f = self.s['favSinUbicacion']
+        self.assertEqual(f['pedidas'], 1, 'con la respuesta de las burbujas sin distancias, pide la suya')
+        self.assertIn('5 min', f['texto'])
+        self.assertNotIn('CABECERA', f['texto'])
+
+    def test_la_respuesta_de_otra_linea_no_se_pinta_en_la_ficha_abierta(self):
+        o = self.s['otraLinea']
+        self.assertEqual(o['trasT1'], {'cerca': None, 'cambios': 0, 'enteros': 0}, f'la respuesta de la T1 no entra en la ficha de la 28: {o}')
+        self.assertEqual((o['tras28']['linea'], o['tras28']['cerca']), ('28', '28'), o)
+        self.assertIn('Easo 19', o['tras28']['cuerpo'])
