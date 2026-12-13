@@ -32,10 +32,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   no reproduce el caso, fijar las búsquedas (`_planificar`) en la prueba y comprobarla con la mutación `if False:`.
 - **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
   a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
-- **Gemelas** (misma llegada, sale antes; 19 de 400 consultas): `sin_gemelas` quita la que sale antes si no tiene
-  menos transbordos ni anda 400 m menos; de la salida más tardía a la más temprana, también tras `_retrasar` (#224).
+- **Gemelas** (`sin_gemelas`): quita la que sale antes sin menos transbordos ni 400 m menos a pie (#224).
 - **El corte `n + 2`** cuenta solo la búsqueda principal; con las de andar poco se perdían salidas (viaje 4, #228).
-- **Referencia a bordo de los rodeos**: solo con vehículo; «ir andando» (0 min a bordo) haría rodeo de todo (#224).
 - **La regla de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» vale si ahorra un paseo (#224).
 - **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar.
 - **Reloj en las pruebas (#214)**: la API decide «hoy» en Madrid y el servicio con `date.today()` (UTC en la CI).
@@ -45,26 +43,28 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **Red por fecha** (`red.construir(feeds, dia)`, nunca `date.today()`): domingo y laborable dan resultados distintos.
 
 ## Buscador de lugares (#235)
-- Dos fuentes, cada una con su `buscar` y la misma escala de puntos: `paradas.buscar` (lugares de la red) y
-  `callejero.buscar` (OSM); `Servicio.lugares` las junta y ordena. Lo que no está en `INTERES` del callejero no
-  existe: la catedral del Buen Pastor (`place_of_worship`) no salía. Un cambio en lo que se indexa sube `VERSION`
-  para que el callejero guardado se rehaga sin esperar a la semana.
-- Templos (`BONO_SUBTIPO`, en lugar del +2 de interés): iglesias −2, con wikidata 0, catedral/basílica/santuario
-  +2,5 (por `building` o por el nombre: Arantzazu y Dorleta son building=church). Loiola es una **relación**: el
-  callejero solo leía nodos y vías. Comparar las 8 primeras de 23 búsquedas con el callejero real (~1,5 min).
-- `cerca=lat,lon`: suben solo los homónimos exactos del municipio más cercano, y solo si están a ≤ 5 km y 3 veces
-  más cerca que el primero. Subirlos todos echaba otros lugares («San Juan» tiene 8 homónimos).
+- `paradas.buscar` y `callejero.buscar` con la misma escala; lo que no está en `INTERES` no existe; un cambio en lo
+  indexado sube `VERSION`. Templos con `BONO_SUBTIPO`; Loiola es una relación. `cerca=` sube solo homónimos exactos.
+
+## Paseos por la calle (#255)
+- `pie.py`: grafo peatonal del extracto (arrays, componente mayor, ~49 MB, 80 s y 200 MB de pico al construirlo una
+  vez por semana), en `datos/calles/`; `pie.Calles` lo comparte con todos los `Planificador` (puede llegar después).
+- `Tramo.metros` sigue siendo la **recta equivalente** (`a_pie(metros)` = tiempo): los umbrales no cambian. La API
+  muestra `metros × RODEO` (cuadra con los minutos) y `trazado` solo si lo hay.
+- Paseo corto: recta × 1,3 salvo `desvio()` (×1,25 **y** +150 m); > 15 min, la calle pero nunca menos que la recta:
+  acortarlos cambió opciones buenas (Fanderia, viaje 7). Sin el +150 m, a 0 m de la estación se perdía el tren (viaje 9).
+- Pegar a la calle solo al nodo más cercano metía rodeos falsos en avenidas con dos calzadas (`CRUZAR_M`) y en
+  andenes Q1/Q2 pegados a vías distintas: las paradas de un lugar a ≤ 60 m comparten acceso (`pie.hermanas`; Morlans
+  → Amara salía por 1,4 km, CAMBIOS del probador en #259). Medir con `--calles` y `andenes.py` del probador.
+- **Un fichero derivado que no se carga se aparta (`.corrupto`) y se rehace en la misma pasada, y se valida al
+  cargarlo** (longitudes, índices, nada al final). Toda consulta al grafo cae a la recta si falla (bloqueo en #259).
 
 ## Batería de referencia (#228; de backend-planificador-2)
-- Red fija: día 2026-12-14 y huellas SHA-256 de los 21 GTFS en `plataforma/planificador/referencia_viajes.json`.
-  Se construye con `red.construir(feeds, date(2026, 12, 14))`, nunca con `date.today()`.
-- Los ZIP salen del archivo de los recolectores, buscados por huella, o de `--descargar CARPETA`, que solo guarda
-  lo que casa con la huella.
+- Red fija del 14/12/2026 (huellas en `referencia_viajes.json`), ZIP por huella o `--descargar`; Maps, en minutos.
 - **PELIGRO: nunca escribir ningún ZIP en `…/red/gtfs/<carpeta>/`.** `ultimo_por_carpeta` ordena por nombre: uno
   que ordene después de `AAAAMMDD-…` congela la red de producción sin aviso (bloqueo del revisor en #228).
 - Medir una rama sin tocar `raptor.py`: `git show origin/<rama>:plataforma/planificador/raptor.py > /tmp/x.py` y
   después `python -m plataforma referencia --raptor nombre=/tmp/x.py`. Con `--red` se reutiliza la red ya construida.
-- Maps da minutos enteros: la comparación va en minutos.
 
 ## Errores que no se repiten
 - Ordenar «por cercanía» sin umbral: desde Zumaia, la parada «Hondarribia» de Arrasate (30 km) adelantaba al

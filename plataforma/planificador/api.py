@@ -30,7 +30,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 from ..comun.config import DATOS
 from ..red_multimodal import paradas as paradas_mod
-from ..red_multimodal.red import hora as hhmm
+from ..red_multimodal.red import RODEO, hora as hhmm
 from ..tiempo_real.previsto import LOCAL
 from . import bici as bici_mod
 from . import horarios as horarios_mod
@@ -131,6 +131,11 @@ def trazo_por_calle(red, pat, i_sube, i_baja):
     return [rectas[0], *medio, rectas[-1]]
 
 
+def metros_a_pie(metros):
+    """Metros que se andan de verdad: el planificador guarda la recta equivalente (``a_pie`` la pasa a tiempo)."""
+    return round((metros or 0) * RODEO)
+
+
 def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
     """Un itinerario para la API. Sin ``con_tiempo_real`` (otro día), ningún tramo lleva horas previstas."""
     tramos = []
@@ -140,7 +145,10 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
         base = {'tipo': t.tipo, 'desde': desde, 'hasta': hasta, 'salida': hhmm(t.salida), 'llegada': hhmm(t.llegada),
                 'minutos': round((t.llegada - t.salida) / 60)}
         if t.tipo == 'pie':
-            base.update(metros=t.metros, trazo=[[desde['lat'], desde['lon']], [hasta['lat'], hasta['lon']]])
+            # metros que cuadran con los minutos (#255): los de la calle, o la recta × ``RODEO`` si no hay grafo
+            base.update(metros=metros_a_pie(t.metros), trazo=[[desde['lat'], desde['lon']], [hasta['lat'], hasta['lon']]])
+            if t.trazado:
+                base['trazado'] = t.trazado
         else:
             pat = plan.patrones[t.patron]['datos']
             v = pat['viajes'][t.viaje]
@@ -161,7 +169,7 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
         tramos.append(base)
     vehiculos = [x for x in tramos if x['tipo'] == 'viaje']
     return {'salida': hhmm(it.salida), 'llegada': hhmm(it.llegada), 'duracion_min': round((it.llegada - it.salida) / 60),
-            'transbordos': it.transbordos, 'caminando_m': it.caminando_m,
+            'transbordos': it.transbordos, 'caminando_m': metros_a_pie(it.caminando_m),
             'con_tiempo_real': sum(1 for x in vehiculos if x.get('tiempo_real')), 'vehiculos': len(vehiculos),
             'tramos': tramos}
 

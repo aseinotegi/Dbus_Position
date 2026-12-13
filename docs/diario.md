@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.80.0 · A pie, por la calle (#255, PR #259)
+- **Qué**: backend-planificador-1. Grafo peatonal propio desde el extracto OSM (`planificador/pie.py`): 148.501
+  vértices, ~80 s y ~200 MB al construirlo una vez por semana, 49 MB en `datos/calles/`, +85 MB en el planificador
+  (pico ~800 de 1 GiB). «Solo a pie», accesos, bajadas y transbordos por la calle; `trazado` en los tramos a pie.
+  Batería igual (10/10, 0 rodeos, 0 gemelas; 14 primeras opciones idénticas). 23 pruebas (948).
+- **Revisión**: revisor bloqueó una vez (fichero corrupto no se rehacía en 7 días; grafo incoherente daba 500); el
+  mismo agente lo arregló en 20 min y aprobó en la 2.ª. Cierra Q37 b. Probador sobre el conjunto con #258.
+- Autorizado por el director el 13/12 a las 22:50 como única tarea durante la pausa.
+
 ## 13/12/2026 (domingo) · v0.79.2 · Buscador con cercanía (#250) y pausa
 - **Qué**: frontend-cerca-2 (PR #256). `buscalugar.js` manda `cerca` (3 decimales): ubicación útil, lo elegido en
   «Desde» o el lugar de Cerca. 4 pruebas Node y humo con API simulada (925). Solo frontend.

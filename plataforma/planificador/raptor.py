@@ -21,9 +21,13 @@ from __future__ import annotations
 
 import bisect
 import math
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from ..red_multimodal.red import RODEO, VELOCIDAD_PIE, distancia_m
+from . import pie as pie_mod
+
+from ..red_multimodal.red import MARGEN_TRANSBORDO_S, RODEO, VELOCIDAD_PIE, distancia_m
 
 # Hasta dónde se anda al principio y al final: 900 m en línea recta son unos 1,2 km por la calle (``RODEO``), unos
 # 15 min, el paseo máximo que proponen Google Maps o Moovit. Con 500 m alrededor de un lugar, de Kontxa-Zentroa a
@@ -65,6 +69,18 @@ RODEO_BORDO_MARGEN_S = 600
 RODEO_COMPENSA_S = 300
 RODEO_ANDA_MENOS_M = 600
 INF = float('inf')
+# Paseos por la calle (#255, red peatonal de ``pie``). La línea recta × ``RODEO`` acierta fuera de la bahía de Pasaia
+# (mediana 1,00, p90 1,21), así que un paseo corto se queda con ella salvo que por la calle sea más de ``DESVIO`` veces
+# más largo (cruzar agua: Trintxerpe → Donibane, 1,3 km en recta y 5,4 km por la calle). Los de más de
+# ``PIE_LARGO_S`` (15 min) se miden siempre por la calle, pero nunca por debajo de la recta × ``RODEO``: la calle no
+# cuenta semáforos ni cuestas, y acortarlos cambiaba opciones buenas (Errenteria → Hospital salía 13 min antes para
+# llegar igual por Fanderia). Una parada de acceso a la que por la calle no se llega en ``RADIO_ACCESO_M`` × ``RODEO``
+# × ``DESVIO`` metros no se usa.
+DESVIO = 1.25
+DESVIO_MIN_M = 150           # y al menos 150 m más: a 0 m de la estación, 10 m por la calle hacían perder el tren
+PIE_LARGO_S = 15 * 60
+# Un paseo de más de 30 min no va primero si un vehículo llega como mucho 10 min después (#255)
+ANDAR_NO_PRIMERO_S = 10 * 60
 
 
 def a_pie(metros):
@@ -78,11 +94,12 @@ class Tramo:
     hasta: str                   # id de parada, o 'destino'
     salida: int                  # segundos desde la medianoche del día de la red
     llegada: int
-    metros: int | None = None
+    metros: int | None = None    # a pie: metros en línea recta equivalentes (``a_pie(metros)`` es su tiempo)
     patron: int | None = None
     viaje: int | None = None
     i_sube: int | None = None
     i_baja: int | None = None
+    trazado: list | None = None  # a pie: [[lat, lon], …] por la calle, simplificado (``pie.simplificar``)
 
 
 @dataclass
@@ -105,11 +122,17 @@ class Itinerario:
 
 
 class Planificador:
-    def __init__(self, red):
+    def __init__(self, red, calles=None):
         self.red = red
+        self.calles = calles                                      # ``pie.Calles`` (su grafo puede llegar después)
+        self._accesos = OrderedDict()                             # (lat, lon, radio) -> paradas por la calle
+        self._cerrojo = threading.Lock()
         self.ids = list(red['paradas'])
         self.indice = {pid: i for i, pid in enumerate(self.ids)}
         self.coords = [(red['paradas'][p]['lat'], red['paradas'][p]['lon']) for p in self.ids]
+        # andenes y paradas de un mismo lugar a pocos metros: comparten acceso a pie (``pie.hermanas``)
+        self.hermanas = {self.indice[a]: [(self.indice[b], m) for b, m in lista if b in self.indice]
+                         for a, lista in pie_mod.hermanas(red['paradas']).items() if a in self.indice}
         self.patrones = []
         self.por_parada = [[] for _ in self.ids]                  # parada -> [(patrón, posición)]
         for n, pat in enumerate(red['patrones']):
@@ -120,14 +143,25 @@ class Planificador:
             for pos, s in enumerate(paradas):
                 self.por_parada[s].append((n, pos))
         self.pie = [[] for _ in self.ids]
+        # transbordos medidos por la calle (``pie.Calles.medir_transbordos``): fuera los que cruzan agua sin puente
+        medidos = calles.transbordos if calles is not None and calles.grafo is not None else {}
         for a, lista in red['transbordos'].items():
             ia = self.indice.get(a)
             if ia is None:
                 continue
             for b, segundos, metros in lista:
                 ib = self.indice.get(b)
-                if ib is not None:
-                    self.pie[ia].append((ib, segundos, metros))
+                if ib is None:
+                    continue
+                calle = medidos.get((a, b)) if medidos else None
+                if calle is not None:
+                    if calle == INF:
+                        continue
+                    if desvio(calle, metros):
+                        calle = max(calle, metros * RODEO)
+                        segundos = MARGEN_TRANSBORDO_S + round(calle / VELOCIDAD_PIE)
+                        metros = round(calle / RODEO)
+                self.pie[ia].append((ib, segundos, metros))
 
     # -------------------------------------------------------------------------------------- acceso andando
     def cercanas(self, lat, lon, radio=None):
@@ -145,7 +179,88 @@ class Planificador:
         if not dist:
             todas = sorted((distancia_m(lat, lon, la, lo), i) for i, (la, lo) in enumerate(self.coords))[:3]
             dist = [(i, a_pie(d), round(d)) for d, i in todas]
-        return dist
+        return self._por_calle(lat, lon, dist, radio)
+
+    def grafo(self):
+        return self.calles.grafo if self.calles is not None else None
+
+    def _por_calle(self, lat, lon, dist, radio):
+        """``dist`` con los paseos medidos por la calle donde la recta no vale (``DESVIO``, ``PIE_LARGO_S``) y sin las
+        paradas a las que por la calle no se llega en ``radio`` × ``RODEO`` × ``DESVIO`` (o en el doble de lo que se
+        andaría en recta, si son las más cercanas fuera del radio). Sin grafo, o sin calle cerca del punto, igual."""
+        g = self.grafo()
+        if g is None or not dist:
+            return dist
+        clave = (round(lat, 6), round(lon, 6), radio)
+        with self._cerrojo:
+            if clave in self._accesos:
+                return self._accesos[clave]
+        lejos = max(m for _i, _s, m in dist) > radio
+        tope = (max(m for _i, _s, m in dist) * RODEO * 2 if lejos else radio * RODEO * DESVIO)
+        tope = min(tope, ANDAR_MAX_S * VELOCIDAD_PIE)
+        try:
+            pedidas = {x for i, _s, _m in dist for x in [i] + [h for h, _m in self.hermanas.get(i, ())]}
+            res = g.a_paradas(lat, lon, {i: self.coords[i] for i in pedidas}, tope)
+            if res is not None:
+                res = self._con_hermanas(res, [i for i, _s, _m in dist], tope)
+            salida = None if res is None else self._por_calle_con(g, lat, lon, dist, res, lejos)
+        except Exception as exc:                        # noqa: BLE001 - un grafo roto no deja sin plan: recta
+            self._fallo_calles(exc)
+            return dist
+        if salida is None:
+            salida = dist
+        with self._cerrojo:
+            self._accesos[clave] = salida
+            if len(self._accesos) > 256:
+                self._accesos.popitem(last=False)
+        return salida
+
+    def _con_hermanas(self, res, ids, tope):
+        """Cada parada vale lo que la mejor de sus hermanas (``pie.hermanas``) más lo que las separa."""
+        reales, sin_calle = res
+        nuevos, sin = {}, set()
+        for i in ids:
+            opciones = [(i, 0.0)] + self.hermanas.get(i, [])
+            vale = [reales[x] + sep for x, sep in opciones if x in reales]
+            if vale and min(vale) <= tope:
+                nuevos[i] = min(vale)
+            elif all(x in sin_calle for x, _sep in opciones):
+                sin.add(i)
+        return nuevos, sin
+
+    def _fallo_calles(self, exc):
+        if self.calles is not None:
+            self.calles.error = f'consulta: {type(exc).__name__}: {exc}'
+
+    def _por_calle_con(self, g, lat, lon, dist, res, lejos):
+        if res is None:
+            salida = dist
+        else:
+            reales, sin_calle = res
+            salida = []
+            for i, seg, m in dist:
+                if i in sin_calle:
+                    salida.append((i, seg, m))          # la parada no tiene calle cerca: no se puede juzgar
+                elif i in reales:
+                    calle = reales[i]
+                    if lejos or seg > PIE_LARGO_S or desvio(calle, m):
+                        calle = max(calle, m * RODEO)
+                        salida.append((i, round(calle / VELOCIDAD_PIE), round(calle / RODEO)))
+                    else:
+                        salida.append((i, seg, m))
+            if not salida:                              # todas al otro lado del agua: las 3 más cercanas por la calle
+                salida = self._por_calle_lejos(g, lat, lon)
+            if not salida:
+                salida = dist
+        return salida
+
+    def _por_calle_lejos(self, g, lat, lon, radio=3000, n=3):
+        cerca = {i: (la, lo) for i, (la, lo) in enumerate(self.coords) if distancia_m(lat, lon, la, lo) <= radio}
+        res = g.a_paradas(lat, lon, cerca, min(radio * 2, ANDAR_MAX_S * VELOCIDAD_PIE)) if cerca else None
+        if not res:
+            return []
+        mejores = sorted((m, i) for i, m in res[0].items())[:n]
+        return [(i, round(m / VELOCIDAD_PIE), round(m / RODEO)) for m, i in mejores]
 
     # -------------------------------------------------------------------------------------- RAPTOR
     def _buscar(self, origen, destino, salida, max_rondas=MAX_RONDAS):
@@ -281,17 +396,72 @@ class Planificador:
         ``paradas_o``/``paradas_d``: paradas de un lugar buscado por nombre (se empieza o termina en ellas)."""
         resultados = self._planificar(lat_o, lon_o, lat_d, lon_d, salida, max_rondas, paradas_o, paradas_d)[1]
         andando = self.andando(lat_o, lon_o, lat_d, lon_d, salida)
-        if andando and (not resultados or andando.llegada <= resultados[0].llegada):
+        if andando and (not resultados or andando.llegada <= resultados[0].llegada) \
+                and not andar_detras(andando, resultados):
             resultados.insert(0, andando)
+        elif andando and (not resultados or andando.llegada <= resultados[0].llegada):
+            resultados.insert(1, andando)
         return resultados
 
     def andando(self, lat_o, lon_o, lat_d, lon_d, salida):
-        """«Solo a pie» desde ``salida``, o None si pasa de ``ANDAR_MAX_S``."""
+        """«Solo a pie» desde ``salida``, o None si pasa de ``ANDAR_MAX_S`` (por la calle si hay grafo: de Pasai San
+        Pedro a Donibane no son 9 min sino 82, y con ``ANDAR_MAX_S`` ni se proponen)."""
         d = distancia_m(lat_o, lon_o, lat_d, lon_d)
-        if a_pie(d) > ANDAR_MAX_S:
+        seg, metros, trazado = a_pie(d), round(d), None
+        g = self.grafo()
+        if g is not None and a_pie(d) <= ANDAR_MAX_S:
+            try:
+                res = g.camino(lat_o, lon_o, lat_d, lon_d, max_m=ANDAR_MAX_S * VELOCIDAD_PIE)
+            except Exception as exc:                    # noqa: BLE001 - un grafo roto no da un 500: recta
+                self._fallo_calles(exc)
+                res = None
+            if res is not None:
+                calle, puntos = res
+                if puntos is None:
+                    return None                         # por la calle no se llega en ``ANDAR_MAX_S``
+                if seg > PIE_LARGO_S or desvio(calle, d):
+                    calle = max(calle, d * RODEO)
+                    seg, metros = round(calle / VELOCIDAD_PIE), round(calle / RODEO)
+                trazado = pie_mod.redondear(pie_mod.simplificar(puntos))
+        if seg > ANDAR_MAX_S:
             return None
-        return Itinerario(salida, salida + a_pie(d), [Tramo('pie', 'origen', 'destino', salida, salida + a_pie(d),
-                                                            metros=round(d))])
+        return Itinerario(salida, salida + seg, [Tramo('pie', 'origen', 'destino', salida, salida + seg,
+                                                       metros=metros, trazado=trazado)])
+
+    def trazar(self, itinerario, lat_o, lon_o, lat_d, lon_d):
+        """Pone a cada tramo a pie su ``trazado`` por la calle (si hay grafo y calle cerca de sus dos extremos)."""
+        g = self.grafo()
+        if g is None:
+            return itinerario
+        for t in itinerario.tramos:
+            if t.tipo != 'pie' or t.trazado is not None:
+                continue
+            a = (lat_o, lon_o) if t.desde == 'origen' else self.coords[self.indice[t.desde]]
+            b = (lat_d, lon_d) if t.hasta == 'destino' else self.coords[self.indice[t.hasta]]
+            # desde la parada o desde una hermana (el otro andén), lo más corto, y acabando en la propia parada
+            de_a = [(a, 0.0)] if t.desde == 'origen' else self._con_suyas(t.desde)
+            a_b = [(b, 0.0)] if t.hasta == 'destino' else self._con_suyas(t.hasta)
+            mejor = None
+            for (pa, sa) in de_a:
+                for (pb, sb) in a_b:
+                    try:
+                        res = g.camino(*pa, *pb, max_m=max(2000, (t.metros or 0) * RODEO * 3))
+                    except Exception:                   # noqa: BLE001 - sin trazado el tramo se dibuja recto
+                        res = None
+                    if res is not None and res[1] is not None and (mejor is None or res[0] + sa + sb < mejor[0]):
+                        mejor = (res[0] + sa + sb, res[1])
+            if mejor is not None:
+                puntos = list(mejor[1])
+                if puntos[0] != a:
+                    puntos.insert(0, a)
+                if puntos[-1] != b:
+                    puntos.append(b)
+                t.trazado = pie_mod.redondear(pie_mod.simplificar(puntos))
+        return itinerario
+
+    def _con_suyas(self, pid):
+        i = self.indice[pid]
+        return [(self.coords[i], 0.0)] + [(self.coords[h], sep) for h, sep in self.hermanas.get(i, ())]
 
     def _planificar(self, lat_o, lon_o, lat_d, lon_d, salida, max_rondas=MAX_RONDAS, paradas_o=None, paradas_d=None,
                     andar_poco=True):
@@ -372,7 +542,13 @@ class Planificador:
         elegidas = self._elegir(candidatas, self.andando(lat_o, lon_o, lat_d, lon_d, salida), n)
         andando = [r for r in elegidas if not r.vehiculos]
         elegidas = sin_peores(sin_gemelas([retrasar(r) for r in elegidas if r.vehiculos]))
-        return sorted(elegidas + andando, key=lambda r: (coste(r), r.llegada))
+        orden = sorted(elegidas, key=lambda r: (coste(r), r.llegada))
+        for a in andando:                       # «solo a pie» en su sitio, pero no primero si es largo (#255)
+            k = 0
+            while k < len(orden) and (coste(orden[k]), orden[k].llegada) <= (coste(a), a.llegada):
+                k += 1
+            orden.insert(1 if k == 0 and andar_detras(a, orden) else k, a)
+        return [self.trazar(r, lat_o, lon_o, lat_d, lon_d) for r in orden]
 
     @staticmethod
     def _elegir(candidatas, andando, n):
@@ -434,6 +610,17 @@ class Planificador:
         anda = min(r.caminando_m for r in directas)
         return [r for r, x in zip(itinerarios, rodeos)
                 if not x or r.llegada <= llega - RODEO_COMPENSA_S or r.caminando_m <= anda - RODEO_ANDA_MENOS_M]
+
+
+def desvio(calle, recta):
+    """True si por la calle hay que andar bastante más que la recta × ``RODEO`` (``DESVIO``, ``DESVIO_MIN_M``)."""
+    return calle > recta * RODEO * DESVIO and calle > recta * RODEO + DESVIO_MIN_M
+
+
+def andar_detras(andando, itinerarios):
+    """True si «solo a pie» dura más de 30 min y un vehículo llega como mucho 10 min después: no va primero (#255)."""
+    return (andando.llegada - andando.salida > ANDAR_SIEMPRE_S
+            and any(r.vehiculos and r.llegada <= andando.llegada + ANDAR_NO_PRIMERO_S for r in itinerarios))
 
 
 def gemela(o, r):
