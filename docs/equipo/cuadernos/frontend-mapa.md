@@ -6,6 +6,10 @@ Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una parada de cada operador (en el orden de
+  `ordenarPila`) y rellena hasta 3. Antes, las tres primeras: en Renfe Loiola salía Renfe, Dbus, Dbus y faltaba
+  Lurraldebus. Con 4 operadores o más caben 3 (los primeros de la pila). El humo `comprobar_pilas_reales` recorre el
+  árbol de markercluster (z15–z19) con las paradas reales y no solo lo que hay en pantalla.
 - **Todas las paradas al volver al mapa** (#225, v0.77.2): el grupo de paradas va con `animate: false`. Animado, acercar
   saltando a otra zona dejaba sin pintar casi la mitad de las paradas en el móvil (Urbieta 9/16).
 - **Encuadre del viaje** (#209, v0.77.0): el zoom mínimo baja hasta `ZOOM_MIN_VIAJE` (8) y se quitan los límites de
@@ -50,6 +54,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
   sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
 - `paradas.js` tiene un tope de 400 líneas (test_frontal): los comentarios largos se resumen.
+- **«Operador» de una pila es `grupo`**, no `grupo + tipo`: con Euskotren tren y bus juntos contaría doble y volvería a
+  esconder a otro (#198).
 - **Ficha abierta durante un zoom animado** (Q34, abierto): `_onZoomTransitionEnd` devuelve el mapa al destino del
   zoom y se pierde el recentrado de `abrirTarjeta`.
 
@@ -62,6 +68,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   salto de zoom y pasaba igual sin Cerca (#225).
 - Probar el mapa solo a 1280 px: markercluster se comporta distinto en el móvil. El humo del mapa va siempre a 390 px
   con las paradas reales (`humo/paradas-donostia.json`) (#225).
+- Comprobar las pilas solo con casos inventados: el fallo de #198 solo salía con las paradas reales. Las pilas se miden
+  sobre todo el árbol del grupo (`_topClusterLevel`), con la misma `iconCreateFunction` que pinta el mapa (#198).
 - Las capas de la pila en el pane `paradas` (450), por debajo de las vías: la vía cortaba los glifos. El humo compara
   ahora los z-index de las capas (#197).
 - Reencuadrar después de un gesto de la persona: lo que mueve la app no cuenta como gesto, y cualquier otro movimiento

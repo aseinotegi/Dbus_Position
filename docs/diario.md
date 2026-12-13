@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.78.1 · Cada operador, a la vista en las paradas juntas (#198)
+- **Qué**: frontend-mapa-2 (PR #244). `carasPila` pinta primero una parada por operador y rellena hasta 3. El humo
+  recorre las 383 pilas reales de Donostia de z15 a z19: con main 16 escondían un operador, con la rama ninguna.
+  3 pruebas (879).
+- **Revisión y prueba**: revisor APROBADO a la primera; probador (pendiente al escribir esto).
+- **Pendiente**: una marca suelta medio encima de la pila de Loiola parece una cuarta cara (ya en main); qué hacer con
+  4 operadores distintos lo decide el estratega si llega a pasar (no hay casos en Donostia).
+
 ## 13/12/2026 (domingo) · sin versión · Pruebas del planificador a cualquier hora (#214)
 - **Qué**: backend-planificador-1 (PR #243). Las pruebas del planificador fijan el reloj con zona; la de madrugada
   fallaba entre 22:00 y 00:00 UTC porque pedía el día de la máquina (UTC) y la API usa el de Madrid. Se repiten a las
