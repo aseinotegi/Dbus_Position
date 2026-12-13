@@ -352,18 +352,17 @@ class TestEsperaTrasFallo(Base):
             self.assertTrue(esperar(lambda: len(intentos) == 2))
 
 
-# Las pruebas que dependen del día, repetidas con el reloj en las horas delicadas (#214): cerca de la medianoche UTC
-# (ya o aún no es el mismo día en Madrid) y en los dos cambios de hora.
-HORAS_DELICADAS = {
-    'A2337UTC': reloj_fijo.UTC_2337,
-    'A0037UTC': reloj_fijo.UTC_2337 + timedelta(hours=1),
-    'AntesDelHorarioDeVerano': reloj_fijo.VERANO_ANTES,
-    'TrasElHorarioDeVerano': reloj_fijo.VERANO_DESPUES,
-    'AntesDelHorarioDeInvierno': reloj_fijo.INVIERNO_ANTES,
-    'TrasElHorarioDeInvierno': reloj_fijo.INVIERNO_DESPUES,
-}
-for _clase in (TestMadrugada, TestOtroDia, TestDiasEnMemoria, TestMemoriaDeVerdad):
-    for _sufijo, _instante in HORAS_DELICADAS.items():
-        _nombre = f'{_clase.__name__}{_sufijo}'
-        globals()[_nombre] = type(_nombre, (_clase,), {'INSTANTE': _instante, '__qualname__': _nombre})
-del _clase, _sufijo, _instante, _nombre
+# Las pruebas que piden hoy, repetidas en instantes en que una zona equivocada da otro día de Madrid (#214). Solo las
+# que una mutación del «hoy» hace fallar: el servicio en UTC (23:37 UTC), con +1 fijo (víspera del horario de invierno)
+# o la API o el servicio con +2 fijo (víspera del de verano). Las que piden mañana o más tarde no detectan nada.
+_PREVISTA = ['test_la_prevista_sustituida_no_queda_retenida']
+for _clase, _sufijo, _instante, _pruebas in (
+        (TestMemoriaDeVerdad, 'A2337UTC', reloj_fijo.UTC_2337, _PREVISTA),
+        (TestMemoriaDeVerdad, 'VisperaDelHorarioDeInvierno', reloj_fijo.VISPERA_INVIERNO, _PREVISTA),
+        (TestMemoriaDeVerdad, 'VisperaDelHorarioDeVerano', reloj_fijo.VISPERA_VERANO,
+         [n for n in dir(TestMemoriaDeVerdad) if n.startswith('test')]),
+        (TestDiasEnMemoria, 'VisperaDelHorarioDeVerano', reloj_fijo.VISPERA_VERANO,
+         ['test_como_mucho_hoy_manana_y_un_dia_mas'])):
+    _c = reloj_fijo.repetir(_clase, _sufijo, _instante, _pruebas)
+    globals()[_c.__name__] = _c
+del _clase, _sufijo, _instante, _pruebas, _c

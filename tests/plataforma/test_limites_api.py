@@ -62,10 +62,9 @@ class TestLimitesAPI(unittest.TestCase):
         self.servicio.para_planificar.assert_called_once_with(dia, 23 * 3600 + 30 * 60)
 
 
-class TestLimitesAPIA2337UTC(TestLimitesAPI):
-    """Los mismos límites a las 23:37 UTC, cuando en Madrid ya es el día siguiente (#214)."""
-    INSTANTE = reloj_fijo.UTC_2337
-
-
-class TestLimitesAPITrasElHorarioDeInvierno(TestLimitesAPI):
-    INSTANTE = reloj_fijo.INVIERNO_DESPUES
+# Los límites de fecha, repetidos donde una API con la zona equivocada da otro «hoy» (#214): a las 23:37 UTC (API en
+# UTC) y a las 00:30 CEST del 31/10/2027 (API con +1 fijo, que aún estaría en el 30 y admitiría ayer).
+_LIMITES = ['test_fecha_y_hora_invalidas_no_construyen_red', 'test_hoy_y_horizonte_inclusivo']
+TestLimitesAPIA2337UTC = reloj_fijo.repetir(TestLimitesAPI, 'A2337UTC', reloj_fijo.UTC_2337, _LIMITES)
+TestLimitesAPIVisperaDelHorarioDeInvierno = reloj_fijo.repetir(TestLimitesAPI, 'VisperaDelHorarioDeInvierno',
+                                                               reloj_fijo.VISPERA_INVIERNO, _LIMITES)

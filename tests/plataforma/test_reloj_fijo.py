@@ -50,12 +50,23 @@ def fijar(test, instante_utc, modulos, solo_datetime=(), zona=MADRID):
     return dia
 
 
+def repetir(clase, sufijo, instante, pruebas):
+    """Subclase de ``clase`` con el reloj en ``instante`` y solo las ``pruebas`` nombradas: se repite solo lo que una
+    mutación de la zona hace fallar en ese instante; lo demás no detectaría nada (#214)."""
+    nombre = f'{clase.__name__}{sufijo}'
+    atributos = {n: None for n in dir(clase) if n.startswith('test') and n not in pruebas}   # None: no se ejecuta
+    falta = set(pruebas) - set(dir(clase))
+    if falta:
+        raise AttributeError(f'{clase.__name__} no tiene {sorted(falta)}')
+    return type(nombre, (clase,), {**atributos, 'INSTANTE': instante, '__qualname__': nombre,
+                                   '__module__': clase.__module__})
+
+
 UTC_2330 = datetime(2026, 12, 11, 23, 30, tzinfo=timezone.utc)   # en Madrid ya es el día siguiente
 UTC_0030 = datetime(2026, 12, 12, 0, 30, tzinfo=timezone.utc)
 UTC_2337 = datetime(2026, 12, 14, 23, 37, tzinfo=timezone.utc)   # el fallo de la CI de #209 (#214): 00:37 en Madrid
 MEDIODIA = datetime(2026, 12, 14, 11, 0, tzinfo=timezone.utc)    # lunes, lejos de la medianoche
-# Cambios de hora de 2027: el 28/3 a las 01:00 UTC se pasa de 02:00 a 03:00; el 31/10 a las 01:00 UTC, de 03:00 a 02:00
-VERANO_ANTES = datetime(2027, 3, 28, 0, 30, tzinfo=timezone.utc)   # 01:30 CET
-VERANO_DESPUES = datetime(2027, 3, 28, 1, 30, tzinfo=timezone.utc)  # 03:30 CEST
-INVIERNO_ANTES = datetime(2027, 10, 31, 0, 30, tzinfo=timezone.utc)  # 02:30 CEST
-INVIERNO_DESPUES = datetime(2027, 10, 31, 1, 30, tzinfo=timezone.utc)  # 02:30 CET (otra vez)
+# Instantes que solo sirven si el día de Madrid depende de acertar la zona: con la diferencia equivocada cae en otro
+# día. Cerca de las 01:00 UTC del propio cambio de hora es el mismo día en UTC, CET y CEST, y no detectan nada (#214).
+VISPERA_VERANO = datetime(2027, 3, 27, 22, 30, tzinfo=timezone.utc)     # 23:30 CET del 27; con +2 fijo, ya el 28
+VISPERA_INVIERNO = datetime(2027, 10, 30, 22, 30, tzinfo=timezone.utc)  # 00:30 CEST del 31; con +1 fijo, aún el 30

@@ -37,8 +37,12 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   y las 00:00 UTC no coinciden y una prueba que pide `date.today()` recibe 422. Toda prueba con fecha usa
   `tests/plataforma/test_reloj_fijo.fijar(test, instante_con_zona, (servicio,), solo_datetime=(api,))`, que devuelve
   el día de Madrid. En `api` solo se cambia `datetime`: `date` anota parámetros de FastAPI.
-  `zona=timezone.utc` imita la máquina de la CI. Las horas delicadas (23:37 y 00:37 UTC, cambios de hora) están en
-  `test_reloj_fijo` y `HORAS_DELICADAS` de `test_planificar_madrugada`.
+  `zona=timezone.utc` imita la máquina de la CI. `repetir(clase, sufijo, instante, pruebas)` repite solo las
+  pruebas que fallan con una zona equivocada en ese instante.
+- **Instante «delicado» = el que cambia de día con la zona equivocada (#214)**: 23:37 UTC (API o servicio en UTC),
+  27/3/2027 22:30 UTC (23:30 CET; con +2 fijo, ya el 28) y 30/10/2027 22:30 UTC (00:30 CEST del 31; con +1 fijo, aún
+  el 30). 00:37 UTC o la hora misma del cambio (00:30–01:30 UTC) son el mismo día en UTC, CET y CEST y no prueban
+  nada. Solo detectan las pruebas que piden **hoy** (o comprueban que ayer da 422); las de mañana en adelante, no.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca
   `date.today()`. Domingo y laborable dan resultados muy distintos (el rodeo de Altza solo salía en domingo).
 
@@ -57,7 +61,10 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 
 ## Errores que no se repiten
 - Prueba con `date.today()` o `datetime.now()` sin fijar: fallo intermitente a medianoche en la CI (#214). Fijar el
-  reloj con zona y repetir las pruebas de fechas en las horas delicadas.
+  reloj con zona.
+- Repetir pruebas «en los cambios de hora» sin comprobar que detectan algo: 30 de 36 no detectaban nada (bloqueo del
+  revisor en #243). Cada repetición se justifica con una mutación (API o servicio en UTC, +1 y +2 fijos) que la
+  hace fallar.
 - Medir solo la primera opción: las gemelas de #224 solo se vieron mirando todas.
 - Medir la latencia con el reloj de pared en la Raspberry: la carga llega a 12. Mejor tiempo de CPU, intercalando
   antes y después consulta a consulta (#224).
