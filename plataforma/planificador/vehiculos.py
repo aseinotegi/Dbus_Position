@@ -4,6 +4,8 @@
   estación salen de su viaje en la red con previsiones.
 - **Estimada** (Euskotren): con las horas de paso previstas (horario + retraso real) se sabe entre qué dos estaciones
   va; se interpola por el trazado de la vía (si no hay trazado, en línea recta). Parado en una estación, se dibuja en ella.
+  Los trazados llegan saneados desde la red (``red_multimodal.saneado``, #220): sin los tramos de vía vieja que acaban
+  en un salto atrás, que metían el desvío entero entre dos estaciones seguidas.
 
 Trabaja sobre la red del día (``red_multimodal``) y la red con previsiones de ``Servicio.con_previsiones``.
 """
