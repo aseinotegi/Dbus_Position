@@ -6,6 +6,13 @@ Geofabrik (OpenStreetMap, licencia ODbL: © colaboradores de OpenStreetMap), se 
 Raspberry: las
 búsquedas de los usuarios no salen a ningún servicio externo.
 
+Desde #241 usa el mismo extracto que las capas de vías y bidegorris (``planificador.osm.Extracto``: una descarga a
+la semana, con md5 y el cerrojo común ``osm.UNA_A_LA_VEZ``) y lo lee igual que ellas, sin la caché de ubicaciones de
+pyosmium: los nodos con nombre, las vías con nombre y los límites municipales por separado y luego, en una sola
+pasada, solo los nodos que hacen falta (``leer``). Medido en la Raspberry con el extracto del 12/12/2026: pico
+de 382 MB → 231 MB y el mismo resultado salvo dos entradas de un enclave de Zarautz en Aia, que ahora salen en
+Zarautz (antes no se miraban los anillos interiores de los límites).
+
   python -m plataforma callejero                 # descarga el extracto (si hay uno nuevo) y construye el callejero
 """
 
@@ -14,16 +21,15 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-import math
 import time
-import urllib.request
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
+from ..planificador import osm
 from .paradas import VACIAS, normalizar, terminos
 from .red import ZONA_GIPUZKOA, distancia_m
 
-URL_EXTRACTO = 'https://download.geofabrik.de/europe/spain/pais-vasco-latest.osm.pbf'
 VERSION = 1
 AGRUPAR_CALLE_M = 700
 MAX_EDAD_DIAS = 7                   # OSM cambia a diario; se rehace cada semana (70 MB, ~4 min en la Raspberry)
@@ -61,19 +67,19 @@ def nombres(tags):
     return nombre, alias
 
 
-def limites_municipales(ruta_pbf, zona):
-    """[(nombre, bbox, [anillos exteriores])] de los municipios (admin_level 8) que tocan la zona."""
-    import osmium
+def es_municipio(tags):
+    return tags.get('boundary') == 'administrative' and tags.get('admin_level') == '8' and bool(tags.get('name'))
+
+
+def limites_municipales(relaciones, nodos_via, sitio, zona):
+    """[(nombre, bbox, [anillos])] de los municipios (admin_level 8) que tocan la zona.
+
+    Anillos exteriores e interiores juntos (``municipio_de`` cuenta par/impar): en OSM los papeles no siempre cuadran
+    con la geometría y el ensamblado de pyosmium los recalculaba. ``relaciones``: [(etiquetas, [vías])]; ``nodos_via``: {vía: [nodos]}; ``sitio``: {nodo: (lat, lon)}."""
     la0, la1, lo0, lo1 = zona
     salida = []
-    procesador = osmium.FileProcessor(str(ruta_pbf)).with_areas(osmium.filter.TagFilter(('boundary', 'administrative')))
-    for o in procesador:
-        if not o.is_area():
-            continue
-        tags = {t.k: t.v for t in o.tags}
-        if tags.get('admin_level') != '8' or not tags.get('name'):
-            continue
-        anillos = [[(n.lat, n.lon) for n in anillo] for anillo in o.outer_rings()]
+    for tags, vias in relaciones:
+        anillos = osm.anillos([[sitio[n] for n in nodos_via.get(w, []) if n in sitio] for w in vias])
         puntos = [x for a in anillos for x in a]
         if not puntos:
             continue
@@ -98,14 +104,53 @@ def dentro_de(lat, lon, anillo):
 
 def municipio_de(lat, lon, limites):
     for nombre, (a0, a1, b0, b1), anillos in limites:
-        if a0 <= lat <= a1 and b0 <= lon <= b1 and any(dentro_de(lat, lon, a) for a in anillos):
+        # par/impar sobre todos los anillos: un enclave de otro término (Ataun dentro de Zaldibia) queda fuera
+        if a0 <= lat <= a1 and b0 <= lon <= b1 and sum(dentro_de(lat, lon, a) for a in anillos) % 2:
             return nombre
     return None
 
 
+CLAVES = ('highway', 'place', 'amenity', 'leisure', 'tourism', 'shop', 'natural')
+NOMBRES = ('name', 'name:eu', 'name:es', 'alt_name', 'short_name', 'official_name', 'loc_name')
+UTILES = set(CLAVES + NOMBRES)        # solo se guardan estas etiquetas: hay ~135.000 objetos con nombre
+
+
+def _utiles(tags):
+    return {k: v for k, v in tags if k in UTILES}
+
+
+def leer(ruta_pbf):
+    """(nodos, vías, límites) del extracto con lo que necesita el callejero, sin caché de ubicaciones.
+
+    - nodos con nombre y alguna de ``CLAVES``: [(etiquetas, lat, lon)];
+    - vías con nombre y alguna de ``CLAVES``: [(etiquetas, (lat, lon))], en su nodo central si es una calle (lo que
+      se busca es un punto de la calle) o en la media de sus nodos si no;
+    - límites municipales: los argumentos de ``limites_municipales`` salvo la zona.
+    Todo en el orden del fichero, como lo daba antes ``FileProcessor``: el orden decide los empates de la búsqueda."""
+    import osmium
+    nodos = [(tags, n.location.lat, n.location.lon)
+             for n in osmium.FileProcessor(str(ruta_pbf), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter(*CLAVES))
+             if nombres(tags := _utiles(n.tags))[0] and n.location.valid()]
+    vias = []                                   # (etiquetas, ids de los nodos que hacen falta)
+    for w in osmium.FileProcessor(str(ruta_pbf), osmium.osm.WAY).with_filter(osmium.filter.KeyFilter(*CLAVES)):
+        tags = _utiles(w.tags)
+        if not nombres(tags)[0]:
+            continue
+        refs = [n.ref for n in w.nodes]
+        vias.append((tags, refs[len(refs) // 2:len(refs) // 2 + 1] if 'highway' in tags else refs))
+    rels = osm.relaciones(ruta_pbf, es_municipio)
+    nodos_via = osm.nodos_de_vias(ruta_pbf, {w for _t, ws in rels for w in ws})
+    sitio = osm.ubicaciones(ruta_pbf, {r for _t, refs in vias for r in refs} | {n for ns in nodos_via.values() for n in ns})
+    puntos = []
+    for tags, refs in vias:
+        ps = [sitio[r] for r in refs if r in sitio]
+        if ps:
+            puntos.append((tags, (sum(p[0] for p in ps) / len(ps), sum(p[1] for p in ps) / len(ps))))
+    return nodos, puntos, (rels, nodos_via, sitio)
+
+
 def construir(ruta_pbf, zona=ZONA_GIPUZKOA, avisar=print):
     """Lista de entradas {n, a, t, s, lat, lon, m} (nombre, alias, tipo, subtipo, coordenadas, municipio)."""
-    import osmium
     la0, la1, lo0, lo1 = zona
 
     def dentro(lat, lon):
@@ -113,25 +158,12 @@ def construir(ruta_pbf, zona=ZONA_GIPUZKOA, avisar=print):
 
     calles = defaultdict(list)                  # nombre -> [(lat, lon, alias)]
     entradas, pueblos = [], []
-    filtro = osmium.filter.KeyFilter('highway', 'place', 'amenity', 'leisure', 'tourism', 'shop', 'natural')
-    for o in osmium.FileProcessor(str(ruta_pbf), osmium.osm.NODE | osmium.osm.WAY).with_locations().with_filter(filtro):
-        tags = {t.k: t.v for t in o.tags}
+    nodos, vias, limites = leer(ruta_pbf)
+    for es_nodo, tags, lat, lon in [(True, t, a, b) for t, a, b in nodos] + [(False, t, a, b) for t, (a, b) in vias]:
         nombre, alias = nombres(tags)
-        if not nombre:
-            continue
-        if o.is_node():
-            if not o.location.valid():
-                continue
-            lat, lon = o.location.lat, o.location.lon
-        else:
-            puntos = [(n.lat, n.lon) for n in o.nodes if n.location.valid()]
-            if not puntos:
-                continue
-            lat, lon = puntos[len(puntos) // 2] if 'highway' in tags else (
-                sum(p[0] for p in puntos) / len(puntos), sum(p[1] for p in puntos) / len(puntos))
         if not dentro(lat, lon):
             continue
-        if o.is_node() and tags.get('place') in LUGARES:
+        if es_nodo and tags.get('place') in LUGARES:
             tipo = LUGARES[tags['place']]
             entradas.append({'n': nombre, 'a': alias, 't': tipo, 's': tags['place'], 'lat': lat, 'lon': lon})
             if tipo == 'municipio':
@@ -141,7 +173,7 @@ def construir(ruta_pbf, zona=ZONA_GIPUZKOA, avisar=print):
                     if (k, tags.get(k)) in INTERES), None)
         if sub:
             entradas.append({'n': nombre, 'a': alias, 't': 'interés', 's': sub, 'lat': lat, 'lon': lon})
-        elif o.is_way() and 'highway' in tags and tags['highway'] not in VIAS_SIN_NOMBRE_UTIL:
+        elif not es_nodo and 'highway' in tags and tags['highway'] not in VIAS_SIN_NOMBRE_UTIL:
             calles[nombre].append((lat, lon, alias))
     # Calles: los tramos con el mismo nombre y cercanos forman una sola entrada
     for nombre, tramos in calles.items():
@@ -161,7 +193,7 @@ def construir(ruta_pbf, zona=ZONA_GIPUZKOA, avisar=print):
             lat, lon, alias = min(grupo, key=lambda t: (t[0] - lat) ** 2 + (t[1] - lon) ** 2)
             entradas.append({'n': nombre, 'a': alias, 't': 'calle', 's': 'calle', 'lat': lat, 'lon': lon})
     # Municipio de cada entrada: el término municipal que la contiene (límites de OSM); si no, el núcleo más cercano
-    limites = limites_municipales(ruta_pbf, zona)
+    limites = limites_municipales(*limites, zona)
     for e in entradas:
         if e['t'] == 'municipio':
             e['m'] = e['n'].split(' / ')[0]
@@ -176,7 +208,8 @@ def construir(ruta_pbf, zona=ZONA_GIPUZKOA, avisar=print):
            f"{sum(e['t'] in ('municipio', 'barrio', 'lugar') for e in entradas)} municipios, barrios y lugares, "
            f"{sum(e['t'] == 'interés' for e in entradas)} lugares de interés")
     return {'version': VERSION, 'zona': list(zona), 'fuente': '© colaboradores de OpenStreetMap (ODbL)',
-            'entradas': entradas}
+            'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'datos_osm_utc': osm.fecha_datos(ruta_pbf), 'entradas': entradas}
 
 
 def guardar(callejero, ruta):
@@ -197,25 +230,6 @@ def cargar(ruta):
         e['_k'] = normalizar(' '.join([e['n'], *e['a'], e.get('m') or '', e['s']]))
         e['_c'] = e['_n'].replace(' ', '')
     return c
-
-
-def descargar_extracto(carpeta, url=URL_EXTRACTO, avisar=print):
-    """Descarga el extracto si no existe o tiene más de MAX_EDAD_DIAS. Devuelve su ruta."""
-    ruta = Path(carpeta) / 'pais-vasco.osm.pbf'
-    if ruta.exists() and time.time() - ruta.stat().st_mtime < MAX_EDAD_DIAS * 86400:
-        return ruta
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ruta.with_suffix('.tmp')
-    avisar(f'Descargando {url}…')
-    req = urllib.request.Request(url, headers={'User-Agent': 'transporte-gipuzkoa/1.0 (planificador)'})
-    with urllib.request.urlopen(req, timeout=600) as r, tmp.open('wb') as f:
-        while True:
-            bloque = r.read(1 << 20)
-            if not bloque:
-                break
-            f.write(bloque)
-    tmp.replace(ruta)
-    return ruta
 
 
 # ------------------------------------------------------------------------------------------ búsqueda
@@ -280,7 +294,11 @@ def main():
     ap.add_argument('--carpeta', type=Path, default=DATOS / 'callejero')
     ap.add_argument('--pbf', type=Path, help='extracto ya descargado')
     args = ap.parse_args()
-    pbf = args.pbf or descargar_extracto(args.carpeta)
+    if args.pbf:
+        pbf = args.pbf
+    else:
+        with osm.UNA_A_LA_VEZ:
+            pbf = osm.Extracto(DATOS / 'osm').asegurar()
     inicio = time.monotonic()
     c = construir(pbf)
     guardar(c, args.carpeta / 'callejero.json.gz')

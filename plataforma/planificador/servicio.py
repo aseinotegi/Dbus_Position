@@ -32,6 +32,7 @@ import os
 from ..comun.config import DATOS
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
+from . import osm as osm_mod
 from . import avisos as avisos_mod, directos as directos_mod, horarios as horarios_mod, lineas as lineas_mod, paradas_mapa, tramos as tramos_mod, vehiculos as vehiculos_mod
 from .raptor import Planificador
 
@@ -82,6 +83,8 @@ class Servicio:
         self._cache_madrugada = None          # (red, red de mañana, tramo de 5 min, red ampliada, su índice)
         self._cache_indice = None             # (red, índice parada -> patrones)
         self.carpeta_callejero = self.carpeta_red.parent / 'callejero'
+        self.extracto = osm_mod.Extracto(self.carpeta_red.parent / 'osm')   # el de las capas de vías y bidegorris
+        self.error_callejero = None
         self.parar = threading.Event()
         self.avisos = avisos_mod.Avisos(originales=self.carpeta_red.parent / 'avisos')   # obras, desvíos, ascensores
         self.carpeta_horarios = self.carpeta_red.parent / 'horarios'
@@ -372,25 +375,42 @@ class Servicio:
                 log('Error: ' + traceback.format_exc(limit=3))
             self.parar.wait(REFRESCO_S)
 
-    def bucle_callejero(self):
-        """Callejero de OpenStreetMap: se carga si existe y se rehace cada semana (descarga ~70 MB)."""
+    def actualizar_callejero(self):
+        """Carga el callejero si existe y lo rehace si tiene más de una semana, con el extracto compartido (#241)."""
         ruta = self.carpeta_callejero / 'callejero.json.gz'
+        try:
+            if ruta.exists() and self.callejero is None:
+                self.callejero = callejero_mod.cargar(ruta)
+                log(f"Callejero cargado: {len(self.callejero['entradas'])} entradas")
+            viejo = not ruta.exists() or time.time() - ruta.stat().st_mtime > callejero_mod.MAX_EDAD_DIAS * 86400
+            if viejo:
+                with osm_mod.UNA_A_LA_VEZ:            # una lectura del extracto a la vez, también con las capas
+                    pbf = self.extracto.asegurar()
+                    nuevo = callejero_mod.construir(pbf, avisar=log)
+                callejero_mod.guardar(nuevo, ruta)
+                (self.carpeta_callejero / 'pais-vasco.osm.pbf').unlink(missing_ok=True)   # la copia propia de antes
+                self.callejero = callejero_mod.cargar(ruta)
+                log(f"Callejero construido: {len(self.callejero['entradas'])} entradas")
+            self.error_callejero = None
+        except Exception as exc:   # noqa: BLE001 - sin callejero se buscan solo paradas
+            self.error_callejero = f'{type(exc).__name__}: {exc}'
+            self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} callejero: {self.error_callejero}'])[-10:]
+            log('Callejero: ' + traceback.format_exc(limit=3))
+
+    def bucle_callejero(self):
+        """Callejero de OpenStreetMap: se carga si existe y se rehace cada semana."""
         while not self.parar.is_set():
-            try:
-                if ruta.exists() and self.callejero is None:
-                    self.callejero = callejero_mod.cargar(ruta)
-                    log(f"Callejero cargado: {len(self.callejero['entradas'])} entradas")
-                viejo = not ruta.exists() or time.time() - ruta.stat().st_mtime > callejero_mod.MAX_EDAD_DIAS * 86400
-                if viejo:
-                    pbf = callejero_mod.descargar_extracto(self.carpeta_callejero, avisar=log)
-                    callejero_mod.guardar(callejero_mod.construir(pbf, avisar=log), ruta)
-                    pbf.unlink(missing_ok=True)                   # 70 MB que no hacen falta hasta el mes que viene
-                    self.callejero = callejero_mod.cargar(ruta)
-                    log(f"Callejero construido: {len(self.callejero['entradas'])} entradas")
-            except Exception as exc:   # noqa: BLE001 - sin callejero se buscan solo paradas
-                self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} callejero: {type(exc).__name__}: {exc}'])[-10:]
-                log('Callejero: ' + traceback.format_exc(limit=3))
+            self.actualizar_callejero()
             self.parar.wait(6 * 3600)
+
+    def estado_callejero(self):
+        """Fechas y último error del callejero, para vigilar que se renueva (``/api/v1/estado``)."""
+        ruta = self.carpeta_callejero / 'callejero.json.gz'
+        c = self.callejero or {}
+        generado = c.get('generado_utc')
+        if not generado and ruta.exists():          # los de antes de #241 no lo guardaban
+            generado = datetime.fromtimestamp(ruta.stat().st_mtime, timezone.utc).isoformat(timespec='seconds')
+        return {'generado_utc': generado, 'datos_osm_utc': c.get('datos_osm_utc'), 'ultimo_error': self.error_callejero}
 
     def arrancar(self):
         threading.Thread(target=self.bucle, daemon=True).start()
@@ -792,6 +812,7 @@ class Servicio:
             redes = sorted(str(d) for d in self.redes)
         return {'ok': bool(redes or p), 'redes_en_memoria': redes,
                 'callejero': len(self.callejero['entradas']) if self.callejero else None,
+                'osm': {'callejero': self.estado_callejero()},
                 'ultima_revision_utc': self.ultima_revision.isoformat(timespec='seconds') if self.ultima_revision else None,
                 'tiempo_real': ({'instante_utc': p[3].isoformat(timespec='seconds'), **p[4]} if p else None),
                 'viajes_incoherentes': {'ultimo_refresco': self.incoherentes[0], 'refrescos_seguidos': self.incoherentes[1]},
