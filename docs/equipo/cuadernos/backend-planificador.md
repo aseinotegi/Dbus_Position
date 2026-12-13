@@ -35,6 +35,19 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca
   `date.today()`. Domingo y laborable dan resultados muy distintos (el rodeo de Altza solo salía en domingo).
 
+## Batería de referencia (#228; de backend-planificador-2)
+- Red fija: día 2026-12-14 y huellas SHA-256 de los 21 GTFS en `plataforma/planificador/referencia_viajes.json`.
+  Se construye con `red.construir(feeds, date(2026, 12, 14))`, nunca con `date.today()`.
+- Los ZIP salen del archivo de los recolectores, buscados por huella, o de `--descargar CARPETA`, que solo guarda
+  lo que casa con la huella.
+- **PELIGRO: nunca escribir ningún ZIP en `…/red/gtfs/<carpeta>/` del archivo.** `ultimo_por_carpeta` da por hecho
+  que el orden por nombre es el orden por fecha. Un nombre que ordene después de `AAAAMMDD-…` congela la red de
+  producción sin aviso (bloqueo del revisor en #228).
+- Medir una rama sin tocar `raptor.py`: `git show origin/<rama>:plataforma/planificador/raptor.py > /tmp/x.py` y
+  después `python -m plataforma referencia --raptor nombre=/tmp/x.py`. Con `--red` se reutiliza la red ya construida.
+- Maps da minutos enteros, así que la comparación va en minutos. El tiempo de consulta en la Raspberry varía con la
+  carga y no sirve para comparar versiones (para eso, tiempo de CPU intercalado).
+
 ## Errores que no se repiten
 - Medir solo la primera opción: las gemelas de #224 solo se vieron mirando todas.
 - Medir la latencia con el reloj de pared en la Raspberry: la carga llega a 12. Mejor tiempo de CPU, intercalando
