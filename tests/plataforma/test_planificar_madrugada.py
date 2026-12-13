@@ -269,10 +269,10 @@ class TestPlanificadorUnaVez(Base):
         construidos = []
         real = srv.Planificador
 
-        def lento(red):
+        def lento(red, *resto):
             construidos.append(red['fecha'])
             time.sleep(0.3)
-            return real(red)
+            return real(red, *resto)
 
         respuestas = []
         with mock.patch.object(srv, 'Planificador', side_effect=lento):
