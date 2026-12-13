@@ -177,7 +177,7 @@ const EU = {
   '(+1 día)': '(+1 egun)', 'desde {p}': 'hemendik: {p}', 'llegas {h}': 'iritsiera {h}',
   // La fila de cada opción (#234). Euskera pendiente de revisión humana (B6).
   'Llega antes': 'Lehenago iristen da', 'Sin transbordo': 'Aldaketarik gabe', 'Menos transbordos': 'Aldaketa gutxiago', 'A pie': 'Oinez',
-  'Sal a las {h}': 'Irteera {h}', '{h} h {m} min': '{h} h {m} min', '{h} h': '{h} h',
+  'Sal a las {h}': 'Irteera {h}', 'Hora de salir pasada': 'Irteera-ordua igarota', 'Hora de salir pasada.': 'Irteera-ordua igarota.', 'Actualizar: hay opciones con la hora de salir pasada': 'Eguneratu: irteera-ordua igarota duten aukerak daude', 'Actualizar': 'Eguneratu', 'Algunas opciones ya no dan tiempo.': 'Aukera batzuek ez dute denborarik ematen jada.', '{h} h {m} min': '{h} h {m} min', '{h} h': '{h} h',
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '«{x}» orduek denbora erreala dute; gainerakoak, ordutegiaren araberakoak dira.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Orduak ordutegiaren araberakoak dira. Denbora erreala autobusa martxan dagoenean agertzen da.',
   'parada': 'geltokia', 'estación': 'geltokia (trena)', 'calle': 'kalea', 'barrio': 'auzoa', 'municipio': 'udalerria', 'lugar': 'lekua',
@@ -338,7 +338,7 @@ const EN = {
   '(+1 día)': '(+1 day)', 'desde {p}': 'from {p}', 'llegas {h}': 'arrive {h}',
   // La fila de cada opción (#234)
   'Llega antes': 'Arrives first', 'Sin transbordo': 'No changes', 'Menos transbordos': 'Fewer changes', 'A pie': 'On foot',
-  'Sal a las {h}': 'Leave at {h}', '{h} h {m} min': '{h} h {m} min', '{h} h': '{h} h',
+  'Sal a las {h}': 'Leave at {h}', 'Hora de salir pasada': 'Leave time passed', 'Hora de salir pasada.': 'Leave time passed.', 'Actualizar: hay opciones con la hora de salir pasada': 'Update: some options are past their leave time', 'Actualizar': 'Update', 'Algunas opciones ya no dan tiempo.': 'Some options no longer leave enough time.', '{h} h {m} min': '{h} h {m} min', '{h} h': '{h} h',
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '“{x}” times use real-time data; the rest follow the timetable.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Times from the timetable. Real-time data appears once the bus is running.',
   'parada': 'stop', 'estación': 'station', 'calle': 'street', 'barrio': 'neighbourhood', 'municipio': 'town', 'lugar': 'place',

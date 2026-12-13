@@ -190,6 +190,8 @@
         <span class="hoja-resumen"><b id="resumen">Cargando…</b><small id="subresumen"></small></span>
         <span class="hoja-boton" id="hoja-boton" aria-hidden="true">Ver lista ▴</span>
       </button>
+      <!-- #236: ↻ repite el viaje. Hermano del asa (que es un botón), sobre su hueco reservado; al caducar solo cambia de color -->
+      <button type="button" class="adv-recargar" id="adv-actualizar" aria-label="Actualizar" title="Actualizar" hidden><span aria-hidden="true">↻</span></button>
       <div class="hoja-cuerpo" id="hoja-cuerpo">
         <div class="pestanas-hoja" role="tablist">
           <button role="tab" id="tab-buses" aria-selected="true" data-tab="buses">Buses</button>
@@ -225,6 +227,8 @@
               </div>
               <p class="nota adv-nota" id="adv-nota" role="status" aria-live="polite" tabindex="-1"></p>
               <ol class="adv-lista" id="adv-lista"></ol>
+              <!-- #236: el aviso de que algo caducó, para el lector, una sola vez (↻ está en la cabecera de la hoja) -->
+              <p class="sr" id="adv-caduca" role="status" aria-live="polite"></p>
               <button type="button" class="boton-borde adv-siguiente" id="adv-siguiente" hidden>Ver el primero del día siguiente</button>
               <p class="nota adv-honesta" id="adv-honesta"></p>
             </div>
