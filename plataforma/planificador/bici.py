@@ -5,8 +5,9 @@
   una lista compacta; el estado se guarda en memoria ``TTL_ESTADO_S`` para no consultar a PBSC con cada visita. Si
   PBSC falla, se sirve el último estado bueno mientras tenga menos de ``MAX_VIEJO_S`` (marcado con su hora).
 - **Bidegorris**: OpenStreetMap (vías ciclistas segregadas y sendas con bici señalizada) dentro del límite de
-  Gipuzkoa, por Overpass. El fondo del mapa los trae solo desde el zoom 13; esta capa se ve a cualquier zoom. Se
-  regenera cada ``DIAS_BIDEGORRIS`` días en segundo plano y, si falla, se conserva la anterior. La red de la
+  Gipuzkoa, sacados del extracto semanal de Geofabrik (``osm``; hasta #226, de Overpass). El fondo del mapa los trae
+  solo desde el zoom 13; esta capa se ve a cualquier zoom. Se regenera cada ``DIAS_BIDEGORRIS`` días en segundo plano
+  y, si falla, se conserva la anterior y no se reintenta hasta pasadas ``ESPERA_FALLO_S``. La red de la
   Diputación (Gipuzkoa Irekia) no sirve: 7 rutas interurbanas en GPX de 2021 y sin descarga pública.
 
 Alquilar no se puede desde aquí: la tarjeta de la estación enlaza a la app de dBizi (PBSC).
@@ -21,8 +22,9 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+from . import osm
 
 GBFS = 'https://sansebastian.publicbikesystem.net/customer/gbfs/v2/es/'
 USER_AGENT = 'Gipuzkoa-tiempo-real/1.0'
@@ -33,15 +35,9 @@ MAX_BYTES = 2_000_000
 TIMEOUT_S = 10
 ELECTRICAS = {'EFIT', 'BOOST'}            # si vehicle_types no responde (hoy hay más: se leen del propio GBFS)
 
-OVERPASS = ('https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
-            'https://overpass.kumi.systems/api/interpreter')
-CONSULTA = ('[out:json][timeout:180];'
-            'area["boundary"="administrative"]["admin_level"="6"]["name"~"Gipuzkoa"]->.g;'
-            '(way["highway"="cycleway"](area.g);'
-            'way["highway"~"^(path|footway|track|pedestrian)$"]["bicycle"="designated"](area.g););'
-            'out tags geom;')
+SENDAS = {'path', 'footway', 'track', 'pedestrian'}   # con bicycle=designated cuentan como bidegorri
 DIAS_BIDEGORRIS = 7
-MAX_BYTES_OSM = 30_000_000
+ESPERA_FALLO_S = 6 * 3600                 # tras una generación fallida (sin red, md5 malo…), no antes de esto
 MIN_TRAMOS = 200                          # menos que esto es una respuesta rota (Gipuzkoa tiene ~2.000): no se guarda
 
 
@@ -130,10 +126,30 @@ class Estaciones:
             return self.ultimo[1]
 
 
-def geojson_bidegorris(osm):
-    """FeatureCollection de las vías de la respuesta de Overpass (coordenadas a 5 decimales, ~1 m)."""
+def es_bidegorri(tags):
+    return tags.get('highway') == 'cycleway' or (tags.get('highway') in SENDAS and tags.get('bicycle') == 'designated')
+
+
+def es_gipuzkoa(tags):
+    return (tags.get('boundary') == 'administrative' and tags.get('admin_level') == '6'
+            and 'Gipuzkoa' in (tags.get('name') or ''))
+
+
+def bidegorris_de_pbf(ruta_pbf):
+    """Capa de bidegorris desde el extracto: una vía entra si alguno de sus nodos cae dentro de Gipuzkoa (como
+    ``(area.g)`` en la consulta de Overpass)."""
+    datos = osm.vias_osm(ruta_pbf, [('highway', 'cycleway'), ('bicycle', 'designated')], es_bidegorri, limite=es_gipuzkoa)
+    if not datos['limite']:
+        raise ValueError('El extracto no trae el límite de Gipuzkoa')
+    dentro = osm.Dentro(datos['limite'])
+    return geojson_bidegorris({'elements': [e for e in datos['elements']
+                                            if any(dentro(p['lat'], p['lon']) for p in e['geometry'])]})
+
+
+def geojson_bidegorris(datos):
+    """FeatureCollection de las vías (formato ``out tags geom`` de Overpass; coordenadas a 5 decimales, ~1 m)."""
     rasgos = []
-    for e in osm.get('elements', []):
+    for e in datos.get('elements', []):
         geom = e.get('geometry') or []
         if e.get('type') != 'way' or len(geom) < 2:
             continue
@@ -154,43 +170,48 @@ def geojson_bidegorris(osm):
 class CapaOSM:
     """GeoJSON de OpenStreetMap en disco, regenerado en segundo plano cuando tiene más de ``DIAS_BIDEGORRIS`` días.
 
-    ``consulta`` (Overpass), ``convertir`` (respuesta → FeatureCollection) y ``min_rasgos`` (menos es una respuesta
-    rota: no se guarda) dicen qué capa es: bidegorris por omisión, vías de tren en ``vias``. ``anterior``: la capa
-    de una consulta anterior, que se sirve mientras aún no existe la nueva (mejor la vieja que un 503)."""
+    ``extracto`` (``osm.Extracto``, compartido por las capas) da el fichero de OpenStreetMap; ``extraer`` (ruta del
+    extracto → FeatureCollection) y ``min_rasgos`` (menos es una lectura rota: no se guarda) dicen qué capa es:
+    bidegorris por omisión, vías de tren en ``vias``. ``anterior``: la capa de una consulta anterior, que se sirve
+    mientras aún no existe la nueva (mejor la vieja que un 503). Si generar falla, se sigue sirviendo la que haya y no
+    se vuelve a intentar hasta pasadas ``ESPERA_FALLO_S``."""
 
-    def __init__(self, archivo, leer=leer_json, reloj=time.time, consulta=CONSULTA, convertir=None, min_rasgos=MIN_TRAMOS,
-                 anterior=None):
+    def __init__(self, archivo, extracto, extraer=None, reloj=time.time, min_rasgos=MIN_TRAMOS, anterior=None):
         self.archivo = Path(archivo)
         self.anterior = Path(anterior) if anterior else None
-        self.leer, self.reloj = leer, reloj
-        self.consulta, self.min_rasgos = consulta, min_rasgos
-        self.convertir = convertir or geojson_bidegorris
+        self.extracto, self.reloj = extracto, reloj
+        self.extraer, self.min_rasgos = extraer or bidegorris_de_pbf, min_rasgos
         self.cerrojo = threading.Lock()
         self.generando = False
+        self.no_antes_de = 0.0              # tras un fallo, cuándo se puede volver a intentar
+        self.ultimo_error = None
         self.cache = None                   # ((fichero, mtime), bytes)
 
     def _viejo(self):
         return not self.archivo.exists() or self.reloj() - self.archivo.stat().st_mtime > DIAS_BIDEGORRIS * 86400
 
     def generar(self):
-        """Descarga y guarda (escritura atómica). Devuelve True si hay capa nueva."""
-        for servidor in OVERPASS:
-            try:
-                osm = self.leer(servidor, datos=urlencode({'data': self.consulta}).encode(), timeout=200,
-                                max_bytes=MAX_BYTES_OSM)
-                capa = self.convertir(osm)
+        """Extracto (descargado si hace falta) → capa, guardada con escritura atómica. True si hay capa nueva."""
+        tmp = self.archivo.with_suffix('.tmp')
+        try:
+            with osm.UNA_A_LA_VEZ:
+                pbf = self.extracto.asegurar()
+                capa = self.extraer(pbf)
                 if len(capa['features']) < self.min_rasgos:
                     raise ValueError(f"solo {len(capa['features'])} tramos")
                 capa['fuente'] = '© OpenStreetMap (ODbL)'
                 capa['generado_utc'] = _iso(self.reloj())
-                self.archivo.parent.mkdir(parents=True, exist_ok=True)
-                tmp = self.archivo.with_suffix('.tmp')
-                tmp.write_text(json.dumps(capa, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-                os.replace(tmp, self.archivo)
-                return True
-            except Exception:               # el siguiente servidor; si fallan todos, se conserva la capa anterior
-                continue
-        return False
+                capa['datos_osm_utc'] = osm.fecha_datos(pbf)
+            self.archivo.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps(capa, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            os.replace(tmp, self.archivo)
+            self.ultimo_error = None
+            return True
+        except Exception as e:              # noqa: BLE001 - se conserva la capa anterior y se espera para reintentar
+            tmp.unlink(missing_ok=True)
+            self.ultimo_error = f'{type(e).__name__}: {e}'
+            self.no_antes_de = self.reloj() + ESPERA_FALLO_S
+            return False
 
     def _en_segundo_plano(self):
         with self.cerrojo:
@@ -207,7 +228,7 @@ class CapaOSM:
 
     def obtener(self):
         """Bytes del GeoJSON (el que haya, aunque esté viejo: se renueva aparte). Sin capa aún: NoDisponible."""
-        if self._viejo():
+        if self._viejo() and self.reloj() >= self.no_antes_de:
             self._en_segundo_plano()
         archivo = self.archivo
         if not archivo.exists():
