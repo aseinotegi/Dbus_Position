@@ -185,6 +185,15 @@ probarse después de fusionar, con una rama `*/prueba-*` real que dé verde y ot
 detectan las pruebas que la rama borra dentro de un fichero cambiado (la rama no se fusiona) ni las funciones `test_*`
 de nivel de módulo o de clases anidadas. Un `AssertionError` que lance el propio código de producto cuenta como fallo.
 
+### Aprendizaje en el cuaderno (#221, #229; semana de prueba 13–18/12/2026)
+
+Decisión del director del 13/12/2026. El revisor **no aprueba el arreglo de un fallo** (lo que pararon el revisor, el
+probador o producción) si el aprendizaje no está escrito, en el mismo PR, en el cuaderno de la zona
+(`docs/equipo/cuadernos/<especialidad>.md`, sin número de instancia) o, si vale para todo el equipo, en
+`docs/equipo/cuadernos/comun.md`, con su PR. Es además de la prueba de regresión, no en su lugar. El revisor comprueba
+que la entrada dice qué falló y cómo se evita, que el cuaderno no pasa de 80 líneas y que no contradice lo vigente.
+Se revisa el 18/12/2026 con el resto de la semana de prueba.
+
 ## Aplicabilidad a administraciones públicas
 
 El ENS puede extenderse al proveedor privado según el servicio contratado. Hay que definir alcance,

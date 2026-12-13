@@ -4,6 +4,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · sin versión · Semana de prueba: paralelo con límites, firma y cuadernos (#221, #229)
+- **Qué**: dos órdenes de la dirección general, decididas por el director, a prueba del 13 al 18/12: como mucho tres
+  agentes de desarrollo a la vez sin compartir ficheros, el mismo agente hasta el final de su tarea, pruebas con
+  navegador de una en una, el probador sobre el conjunto, regla de las dos vueltas, firma `Agente:`/`Tarea:` en cada
+  commit, nota de relevo en el PR, cuadernos por especialista (`docs/equipo/cuadernos/`) y medición
+  (`docs/equipo/semana-prueba.md`). Nuevo apartado «Órdenes de la dirección general» en CLAUDE.md.
+- **Fallo del maestro**: la #221 estuvo una hora sin acuse y, mientras, hubo cuatro ramas de desarrollo abiertas a la
+  vez y tres probadores con navegador en paralelo (carga 7–8 sobre 4 núcleos). El maestro no miraba los issues
+  `direccion` fuera de `/avanzar`, y cuando el director dijo «atiende a dirección» no lo entendió. Corregido: se
+  pararon dos probadores y la regla queda en CLAUDE.md y en el cuaderno común.
+- **Se revisa el viernes 18/12**; resumen con cifras el jueves 17/12 por la noche.
 ## 13/12/2026 (domingo) · sin versión · Batería de viajes de referencia frente a Google Maps (#227)
 - **Qué**: backend-planificador-2 (PR #228). `python -m plataforma referencia` planifica los 14 viajes que el director
   consultó en Google Maps para el lunes 14/12 sobre una red fijada por fecha y huella SHA-256 de 21 GTFS, y mide la
