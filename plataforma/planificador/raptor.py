@@ -30,7 +30,12 @@ from ..red_multimodal.red import RODEO, VELOCIDAD_PIE, distancia_m
 # Boulevard (580 m) no se podía ir andando y salía un bus de una parada que llegaba más tarde (#216). Andar mucho no
 # se impone: ``ANDAR_PESO`` lo encarece y las alternativas siguen ofreciendo el bus si anda bastante menos.
 RADIO_ACCESO_M = 900
-ANDAR_DIRECTO_MAX_M = 1600      # «ir andando» como opción entera, solo hasta esta distancia en línea recta
+# «Solo a pie» se calcula siempre (#251): se ofrece si dura 30 min o menos, o si llega antes que la mejor opción en
+# transporte, hasta 90 min. De noche, Boulevard → Intxaurrondo (43 min) no salía y solo quedaba esperar al topo.
+ANDAR_SIEMPRE_S = 30 * 60
+ANDAR_MAX_S = 90 * 60
+# Una espera de transbordo de más de una hora no se propone (#251: búho a las 00:27 y 4 h 24 min esperando al topo)
+ESPERA_TRANSBORDO_MAX_S = 60 * 60
 CAMBIO_MISMA_PARADA_S = 60
 MAX_RONDAS = 5                  # hasta 4 transbordos
 # Coste «humano» para ordenar opciones (comparado con Google Maps el 1/12: la gente prefiere 4 min más a dos
@@ -271,7 +276,19 @@ class Planificador:
         """Itinerarios de Pareto (más rápido / menos transbordos) saliendo a partir de ``salida`` (segundos).
 
         ``paradas_o``/``paradas_d``: paradas de un lugar buscado por nombre (se empieza o termina en ellas)."""
-        return self._planificar(lat_o, lon_o, lat_d, lon_d, salida, max_rondas, paradas_o, paradas_d)[1]
+        resultados = self._planificar(lat_o, lon_o, lat_d, lon_d, salida, max_rondas, paradas_o, paradas_d)[1]
+        andando = self.andando(lat_o, lon_o, lat_d, lon_d, salida)
+        if andando and (not resultados or andando.llegada <= resultados[0].llegada):
+            resultados.insert(0, andando)
+        return resultados
+
+    def andando(self, lat_o, lon_o, lat_d, lon_d, salida):
+        """«Solo a pie» desde ``salida``, o None si pasa de ``ANDAR_MAX_S``."""
+        d = distancia_m(lat_o, lon_o, lat_d, lon_d)
+        if a_pie(d) > ANDAR_MAX_S:
+            return None
+        return Itinerario(salida, salida + a_pie(d), [Tramo('pie', 'origen', 'destino', salida, salida + a_pie(d),
+                                                            metros=round(d))])
 
     def _planificar(self, lat_o, lon_o, lat_d, lon_d, salida, max_rondas=MAX_RONDAS, paradas_o=None, paradas_d=None,
                     andar_poco=True):
@@ -290,13 +307,6 @@ class Planificador:
                 vistas = {firma(r) for r in resultados}
                 resultados = resultados + [r for r in self._buscar(corto_o, corto_d, salida, max_rondas)
                                            if firma(r) not in vistas]
-        d = distancia_m(lat_o, lon_o, lat_d, lon_d)
-        if d <= ANDAR_DIRECTO_MAX_M:
-            andando = Itinerario(salida, salida + a_pie(d), [Tramo('pie', 'origen', 'destino', salida,
-                                                                   salida + a_pie(d), metros=round(d))])
-            if not resultados or andando.llegada <= resultados[0].llegada:
-                resultados.insert(0, andando)
-                principales.insert(0, andando)
         return principales, resultados
 
     def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None):
@@ -309,16 +319,19 @@ class Planificador:
                                           andar_poco=vuelta == 0)
             for r in todos:
                 vistas.setdefault(firma(r), r)
-            principales.update(firma(r) for r in res)
+            # una espera de transbordo de más de una hora no cuenta para el corte, pero sí para buscar la salida
+            # siguiente: con un vehículo posterior la espera suele ser menor (#251)
+            principales.update(firma(r) for r in res if espera_max(r) <= ESPERA_TRANSBORDO_MAX_S)
             con_vehiculo = [r for r in res if r.vehiculos]
             # el corte solo cuenta la búsqueda principal: las de andar poco no deben dejar sin la salida más tardía
             if not con_vehiculo or len(principales) >= n + 2:
                 break
             # siguiente búsqueda: justo después de que salga el primer vehículo de la opción que antes sale
-            r0 = min(con_vehiculo, key=lambda r: primer_vehiculo(r).salida)
-            acceso = r0.tramos[0].llegada - r0.tramos[0].salida if r0.tramos[0].tipo == 'pie' else 0
-            desde = primer_vehiculo(r0).salida - acceso + 60
-        ordenadas = sorted(vistas.values(), key=lambda r: (r.llegada, r.transbordos))
+            # (una espera de más de una hora cuenta como si saliera tan tarde como para esperar solo una hora)
+            r0 = min(con_vehiculo, key=lambda r: primer_vehiculo(r).salida + salto(r))
+            desde = siguiente_salida(r0)
+        ordenadas = sorted((r for r in vistas.values() if espera_max(r) <= ESPERA_TRANSBORDO_MAX_S),
+                           key=lambda r: (r.llegada, r.transbordos))
         # Se descartan las dominadas: llegar más tarde, con más transbordos y saliendo antes (salvo andar mucho menos)
         def domina(o, r):
             if r.caminando_m <= o.caminando_m - ALTERNATIVA_ANDA_MENOS_M:
@@ -336,11 +349,32 @@ class Planificador:
             if not any(domina(o, r) for o in utiles):
                 utiles.append(r)
         utiles = sin_gemelas(utiles)
-        elegidas = seleccionar(self.sin_rodeos(utiles, lat_d, lon_d), n)
+        candidatas = self.sin_rodeos(utiles, lat_d, lon_d)
+        elegidas = self._elegir(candidatas, self.andando(lat_o, lon_o, lat_d, lon_d, salida), n)
         consulta = (lat_o, lon_o, lat_d, lon_d, paradas_o, paradas_d)
-        elegidas = sin_gemelas([r if firma(r) in principales or not r.vehiculos else self._retrasar(r, consulta, n)
-                                for r in elegidas])
-        return sorted(elegidas, key=lambda r: (coste(r), r.llegada))
+        andando = [r for r in elegidas if not r.vehiculos]
+        elegidas = sin_gemelas([r if firma(r) in principales else self._retrasar(r, consulta, n)
+                                for r in elegidas if r.vehiculos])
+        return sorted(elegidas + andando, key=lambda r: (coste(r), r.llegada))
+
+    @staticmethod
+    def _elegir(candidatas, andando, n):
+        """Las ``n`` que se proponen de las ``candidatas`` en transporte y de «solo a pie» (``andando``, o None).
+
+        «Solo a pie» se propone si dura ``ANDAR_SIEMPRE_S`` o menos, o si llega antes que la mejor en transporte.
+        Corto, es la referencia de las alternativas, como un viaje más (un bus 8 h después no es alternativa a 5 min
+        andando); largo, solo ocupa el último hueco y no quita las opciones en transporte (#251)."""
+        mejor = min(candidatas, key=lambda r: (coste(r), r.caminando_m), default=None)
+        corto = andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
+        if andando is None or not (corto or mejor is None or andando.llegada < mejor.llegada):
+            return seleccionar(candidatas, n)
+        if n == 1 or mejor is None:
+            return [min([andando] + ([mejor] if mejor else []), key=lambda r: (coste(r), r.llegada))]
+        if corto:
+            elegidas = seleccionar(candidatas + [andando], n)
+            if any(r is andando for r in elegidas):
+                return elegidas
+        return seleccionar(candidatas, n - 1) + [andando]
 
     def _retrasar(self, r, consulta, n):
         """La salida más tardía con la que se llega igual, con los mismos transbordos y sin andar más (una opción de la
@@ -405,6 +439,25 @@ def sin_gemelas(itinerarios):
         if not any(gemela(o, r) for o in quedan):
             quedan.append(r)
     return [r for r in itinerarios if any(r is q for q in quedan)]
+
+
+def espera_max(itinerario):
+    """La espera de transbordo más larga: de llegar a una parada (en vehículo o andando) a salir el vehículo siguiente."""
+    esperas = [t.salida - antes.llegada for i, (antes, t) in enumerate(zip(itinerario.tramos, itinerario.tramos[1:]))
+               if t.tipo == 'viaje' and any(x.tipo == 'viaje' for x in itinerario.tramos[:i + 1])]
+    return max(esperas, default=0)
+
+
+def salto(r):
+    """Cuánto más tarde habría que salir para no esperar más de una hora en un transbordo (0 si ya no espera tanto)."""
+    return max(0, espera_max(r) - ESPERA_TRANSBORDO_MAX_S - 60)
+
+
+def siguiente_salida(r):
+    """Desde cuándo buscar la salida siguiente a ``r``: justo después de su primer vehículo o, si espera más de una
+    hora en un transbordo, lo bastante tarde para esperar solo una hora (de noche, saltarse los búhos que no enlazan)."""
+    acceso = r.tramos[0].llegada - r.tramos[0].salida if r.tramos[0].tipo == 'pie' else 0
+    return primer_vehiculo(r).salida - acceso + 60 + salto(r)
 
 
 def primer_vehiculo(itinerario):

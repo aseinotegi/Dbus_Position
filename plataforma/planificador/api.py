@@ -1,7 +1,8 @@
 """API del planificador multimodal (servicio ``planificador``).
 
   GET /salud
-  GET /api/v1/lugares?q=gros                          buscador de lugares (euskera y castellano)
+  GET /api/v1/lugares?q=gros                          buscador de lugares (euskera y castellano); cerca=lat,lon
+      (opcional, posición del usuario o del origen): los nombres repetidos en varios municipios, por cercanía
   GET /api/v1/planificar?desde=Gros&hasta=Tolosa      viajes con horas previstas (hoy) o programadas
       desde / hasta: id de lugar del buscador («L» + 10 hex), «lat,lon» o texto · hora=HH:MM · fecha=AAAA-MM-DD
       · opciones=3. El id de lugar vale para cualquier fecha admitida: si ese día el lugar no tiene paradas, se va
@@ -202,8 +203,15 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         return e
 
     @app.get('/api/v1/lugares')
-    def lugares(q: str = Query(..., min_length=2, max_length=80), n: int = Query(8, ge=1, le=20)):
-        return {'lugares': servicio.lugares(q, n)}
+    def lugares(q: str = Query(..., min_length=2, max_length=80), n: int = Query(8, ge=1, le=20),
+                cerca: str | None = Query(None, max_length=40, pattern=r'^-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$')):
+        """``cerca=lat,lon`` (opcional): posición del usuario o del origen; los nombres repetidos van por cercanía."""
+        punto = None
+        if cerca:
+            punto = tuple(float(x) for x in cerca.split(','))
+            if not (-90 <= punto[0] <= 90 and -180 <= punto[1] <= 180):
+                raise HTTPException(422, 'cerca fuera de rango')
+        return {'lugares': servicio.lugares(q, n, cerca=punto) if punto else servicio.lugares(q, n)}
 
     @app.get('/api/v1/paradas')
     def paradas():

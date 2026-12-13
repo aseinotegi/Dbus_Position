@@ -14,24 +14,27 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **Poda de rodeos** (`sin_rodeos`): un tramo que acaba más de 500 m más lejos del destino, o ir a bordo más de
   1,5 veces la mejor con vehículo + 10 min. Se salva si llega 5 min antes o anda 600 m menos que toda opción sin
   rodeo (#224).
+- **Espera de transbordo ≤ 60 min y «solo a pie» siempre** (#251). Las de más de una hora se filtran en `opciones`
+  (no en `_buscar`) y no cuentan para el corte `n + 2`; la vuelta siguiente salta lo justo (`salto`) para esperar
+  una hora. A pie se ofrece si dura ≤ 30 min o llega antes que la mejor en transporte (tope 90 min): corto entra en
+  `seleccionar` como referencia; largo solo ocupa el último hueco. Sale siempre a la hora pedida.
 
 ## Trampas
+- **Podar la espera dentro de `_buscar` deja sin opciones** (#251): la etiqueta de cada parada es la llegada más
+  temprana; si con ella la espera pasa de una hora, la llegada posterior que enlazaría no existe, `_buscar` no
+  devuelve nada y el bucle de `opciones` se corta. Pasaba de 40 a 50 consultas sin opción de 400. Filtrar después.
 - **RAPTOR solo optimiza llegada y transbordos.** Lo que anda menos pero llega más tarde no sale nunca de una sola
   búsqueda: por eso existe la búsqueda «andando poco».
 - **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
   a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
-- **Gemelas**: si en un empate gana la que sale antes, salen las dos («sal antes para llegar a la misma hora»: 19 de
-  400 consultas). `sin_gemelas` quita la que sale antes, llega igual, no tiene menos transbordos y no anda 400 m
-  menos. Va de la salida más tardía a la más temprana porque el margen de 400 m rompe la transitividad. Se aplica
-  también después de `_retrasar` (#224).
+- **Gemelas** (misma llegada, sale antes; 19 de 400 consultas): `sin_gemelas` quita la que sale antes si no tiene
+  menos transbordos ni anda 400 m menos; de la salida más tardía a la más temprana, también tras `_retrasar` (#224).
 - **El corte `n + 2` de `opciones`** cuenta solo la búsqueda principal: las opciones de «andar poco» lo llenaban y se
   perdían salidas siguientes (viaje 4 de la batería, Lasarte → Ibaeta) (#224, #228).
-- **Referencia a bordo de los rodeos**: solo con opciones con vehículo. «Ir andando» tiene 0 min a bordo y haría
-  rodeo de cualquier bus (#224).
+- **Referencia a bordo de los rodeos**: solo con vehículo; «ir andando» (0 min a bordo) haría rodeo de todo (#224).
 - **La regla geométrica de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» es legítima si ahorra
   un paseo largo (por eso existe el rescate de 600 m), y «27 hasta la estación + T1» lo es si gana 5 min (#224).
-- **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar el
-  módulo y las pruebas que cambian la constante no lo ven.
+- **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar.
 - **Reloj en las pruebas (#214)**: la API decide «hoy» con `datetime.now(LOCAL)` (Madrid) y el servicio con
   `date.today()` (la zona de la máquina: Madrid en producción por `TZ` del Dockerfile, UTC en la CI). Entre las 22:00
   y las 00:00 UTC no coinciden y una prueba que pide `date.today()` recibe 422. Toda prueba con fecha usa
@@ -39,12 +42,21 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   el día de Madrid. En `api` solo se cambia `datetime`: `date` anota parámetros de FastAPI.
   `zona=timezone.utc` imita la máquina de la CI. `repetir(clase, sufijo, instante, pruebas)` repite solo las
   pruebas que fallan con una zona equivocada en ese instante.
-- **Instante «delicado» = el que cambia de día con la zona equivocada (#214)**: 23:37 UTC (API o servicio en UTC),
-  27/3/2027 22:30 UTC (23:30 CET; con +2 fijo, ya el 28) y 30/10/2027 22:30 UTC (00:30 CEST del 31; con +1 fijo, aún
-  el 30). 00:37 UTC o la hora misma del cambio (00:30–01:30 UTC) son el mismo día en UTC, CET y CEST y no prueban
-  nada. Solo detectan las pruebas que piden **hoy** (o comprueban que ayer da 422); las de mañana en adelante, no.
+- **Instante «delicado» = el que cambia de día con la zona equivocada (#214)**: 23:37 UTC, 27/3/2027 22:30 UTC y
+  30/10/2027 22:30 UTC. 00:37 UTC o la hora del cambio no prueban nada; solo detectan las pruebas que piden **hoy**.
 - **Red por fecha**: la batería y las comparaciones usan la red del día pedido (`red.construir(feeds, dia)`), nunca
   `date.today()`. Domingo y laborable dan resultados muy distintos (el rodeo de Altza solo salía en domingo).
+
+## Buscador de lugares (#235)
+- Dos fuentes, cada una con su `buscar` y la misma escala de puntos: `paradas.buscar` (lugares de la red) y
+  `callejero.buscar` (OSM); `Servicio.lugares` las junta y ordena. Lo que no está en `INTERES` del callejero no
+  existe: la catedral del Buen Pastor (`place_of_worship`) no salía. Un cambio en lo que se indexa sube `VERSION`
+  para que el callejero guardado se rehaga sin esperar a la semana.
+- Templos (`BONO_SUBTIPO`, en lugar del +2 de interés): iglesias −2, con wikidata 0, catedral/basílica/santuario
+  +2,5 (por `building` o por el nombre: Arantzazu y Dorleta son building=church). Loiola es una **relación**: el
+  callejero solo leía nodos y vías. Comparar las 8 primeras de 23 búsquedas con el callejero real (~1,5 min).
+- `cerca=lat,lon`: suben solo los homónimos exactos del municipio más cercano, y solo si están a ≤ 5 km y 3 veces
+  más cerca que el primero. Subirlos todos echaba otros lugares («San Juan» tiene 8 homónimos).
 
 ## Batería de referencia (#228; de backend-planificador-2)
 - Red fija: día 2026-12-14 y huellas SHA-256 de los 21 GTFS en `plataforma/planificador/referencia_viajes.json`.
@@ -56,19 +68,19 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   producción sin aviso (bloqueo del revisor en #228).
 - Medir una rama sin tocar `raptor.py`: `git show origin/<rama>:plataforma/planificador/raptor.py > /tmp/x.py` y
   después `python -m plataforma referencia --raptor nombre=/tmp/x.py`. Con `--red` se reutiliza la red ya construida.
-- Maps da minutos enteros, así que la comparación va en minutos. El tiempo de consulta en la Raspberry varía con la
-  carga y no sirve para comparar versiones (para eso, tiempo de CPU intercalado).
+- Maps da minutos enteros: la comparación va en minutos.
 
 ## Errores que no se repiten
-- Prueba con `date.today()` o `datetime.now()` sin fijar: fallo intermitente a medianoche en la CI (#214). Fijar el
-  reloj con zona.
-- Repetir pruebas «en los cambios de hora» sin comprobar que detectan algo: 30 de 36 no detectaban nada (bloqueo del
-  revisor en #243). Cada repetición se justifica con una mutación (API o servicio en UTC, +1 y +2 fijos) que la
-  hace fallar.
+- Ordenar «por cercanía» sin umbral: desde Zumaia, la parada «Hondarribia» de Arrasate (30 km) adelantaba al
+  municipio (45 km) (bloqueo del revisor en #249). Probar desde puntos lejanos de los dos, no solo desde cerca.
+- Prueba con el reloj sin fijar (#214), o repetida «en los cambios de hora» sin una mutación que la haga fallar: 30
+  de 36 no detectaban nada (bloqueo del revisor en #243).
 - Medir solo la primera opción: las gemelas de #224 solo se vieron mirando todas.
 - Medir la latencia con el reloj de pared en la Raspberry: la carga llega a 12. Mejor tiempo de CPU, intercalando
   antes y después consulta a consulta (#224).
 - Cambiar un umbral sin pasar la batería de referencia (#228) y las 400 consultas de laborable y domingo, con «ningún
   viaje peor que en main».
+- Fijar en una prueba que «andando no compite» por la distancia: con «solo a pie» hasta 90 min, 2,2 km sí compite
+  (`test_planificar_madrugada`, #251). Para que no salga, más de 5,2 km en línea recta.
 - «Falla antes» frente a main no sirve para un fallo que solo existió en la rama (las gemelas de #224): se demuestra
   frente al commit anterior de la rama y se dice así en el PR.

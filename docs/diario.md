@@ -4,6 +4,27 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.78.5 · De noche, sin esperas de horas (#251)
+- **Qué**: backend-planificador-2 (PR #253). Fuera las esperas de transbordo de más de 60 min (con salto de búsqueda
+  para no quedarse sin opciones) y «solo a pie» siempre calculado hasta 90 min, ofrecido si dura ≤ 30 min o llega
+  antes. Batería: los 14 viajes con las mismas opciones que main. 8 pruebas (914). Afecta a `planificador`.
+- **Revisión y prueba**: revisor APROBADO a la primera (abre Q37: paseo en línea recta ×1,3, espera de 61–65 min sin
+  opción, salto de búsqueda, batería sin viaje de noche). Probador APTO, pero encontró paseos imposibles cruzando la
+  bahía de Pasaia (ya pasaba en main en paseos cortos): #255.
+- **Pendiente**: #255 (a pie por la calle); #252 (opciones peores en todo), en curso sobre esta rama.
+
+## 13/12/2026 (domingo) · v0.78.4 · El buscador encuentra la catedral y los santuarios (#235)
+- **Qué**: backend-planificador-1 (PR #249). El callejero guarda templos (catedral, basílicas y santuarios por nombre,
+  también dibujados como relación; iglesias corrientes con menos peso) y `/api/v1/lugares` acepta `cerca=lat,lon`
+  (umbral de 5 km y 3 veces más cerca). El callejero sube de versión y se rehace solo la primera noche (~65 s, 247 MB).
+  13 pruebas (906). Afecta a `planificador`.
+- **Revisión y prueba**: un bloqueo del revisor (cercanía sin umbral: «Hondarribia» desde Zumaia daba una parada de
+  Arrasate). Probador APTO: «Buen Pastor» y «Catedral» dan la catedral en es/eu/en; el plan hasta ella se calcula.
+- **Decisiones**: del director, el botón ↻ en la cabecera para #247 (anotado en decisiones); del equipo, el umbral de
+  cercanía y los criterios de #234/#236/#251.
+- **Pendiente**: #250 (el frontal manda `cerca`); propuestas del probador: tipo del lugar en la sugerencia, nombre que
+  coincidió en castellano, sinónimos («Loinaz», «Cathedral»).
+
 ## 13/12/2026 (domingo) · v0.78.3 · Los trenes ya no retroceden en Amara (#240)
 - **Qué**: backend-datos-2 (PR #248). El túnel viejo de Lugaritz ya lo quitaba #222; lo que fallaba era Amara
   (espuelas de 130–160 m a la playa de vías vieja) y dos quiebros en Herrera. El saneado quita espuelas y quiebros
