@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.78.2 · Un solo extracto de OSM para todo (#241)
+- **Qué**: backend-datos-1 (PR #246). El callejero usa `osm.Extracto` (una descarga semanal con md5 y cerrojo común
+  con vías y bidegorris); pico del callejero 382 → 231 MB; `/api/v1/estado` añade `osm` con fecha y último error de
+  las tres capas; límites municipales con todos sus anillos (Zaldibia, Ataun). 6 pruebas (885). Afecta a `planificador`.
+- **Revisión**: revisor APROBADO a la primera, con medición propia (381 → 229 MB; 14.327 entradas iguales salvo 2 del
+  enclave de Zarautz). Q36: memoria y vigilancia cerradas. Sin probador: no cambia lo que se ve.
+- **Producción (0.78.1, desplegada por el director a media tarde)**: la capa de vías ya es la del extracto del 12/12
+  (1.099 vías); los bidegorris se renuevan cuando cumplan 7 días (14/12). El probador dio APTO a #244 (0.78.1).
+
 ## 13/12/2026 (domingo) · v0.78.1 · Cada operador, a la vista en las paradas juntas (#198)
 - **Qué**: frontend-mapa-2 (PR #244). `carasPila` pinta primero una parada por operador y rellena hasta 3. El humo
   recorre las 383 pilas reales de Donostia de z15 a z19: con main 16 escondían un operador, con la rama ninguna.

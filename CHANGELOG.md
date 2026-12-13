@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.78.2] · 13/12/2026 · Un solo mapa de OpenStreetMap para todo
+- El buscador de calles descargaba por su cuenta otra copia del mismo mapa de OpenStreetMap que las vías y los
+  bidegorris. Ahora los tres usan una sola descarga semanal, comprobada, y el servidor gasta bastante menos memoria al
+  prepararla. Dos lugares de un enclave de Zarautz dentro de Aia (Elkano y Untzain) salen ya en Zarautz.
+
 ## [0.78.1] · 13/12/2026 · Cada operador, a la vista en las paradas juntas
 - Donde se juntan cuatro paradas o más, el mapa solo pintaba tres, y dos de Dbus podían tapar la única de Lurraldebus
   (en Renfe Loiola se veía Renfe, Dbus y Dbus). Ahora se pinta primero una parada de cada operador: en Loiola, Renfe,
