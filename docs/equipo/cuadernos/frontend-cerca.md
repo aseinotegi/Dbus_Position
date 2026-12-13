@@ -13,6 +13,11 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   otro destino), Cerca y el mapa vuelven como estaban.
 - **Móvil sin tocar nada** (#209): con opciones, la hoja baja a media altura y el viaje se encuadra en el mapa visible
   (`margenesTapados`). Al tocar el asa o un campo, la hoja vuelve a crecer.
+- **La fila de cada opción** (#234): tres líneas como Maps o Citymapper: «salida de casa – llegada · duración»,
+  placas · hora de subir · parada, y etiqueta · minutos a pie · en directo/horario. La lista se ordena por llegada
+  (`ordenarOpciones`, pura; empates: andando, sale más tarde, menos a pie, orden de la API) y `pintar` guarda esa
+  lista en `v.datos.itinerarios`, para que fila, detalle y mapa usen los mismos índices. La hoja se desplaza hasta
+  el borde de arriba de «N opciones» (`desplazarALista`), no hasta la primera fila: quedaba un trozo suelto.
 - **Lo que pide el plan** (#209): `fecha` y `hora` siempre; coordenadas a 5 decimales (~1 m), no más precisión de
   la necesaria.
 
@@ -45,6 +50,11 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   salía como «El planificador no responde».
 - **Textos largos** (#209): nombres reales («Donostia-San Sebastián Amara Geltokia / Estación de Amara») en eu y a
   360 px. Las filas y botones del humo miden ≥ 48/44 px sin solaparse (`JS_ADV_FILAS`).
+- **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`, y
+  exige que toda `.etq` de la fila sea «horario» con «+1 h». La etiqueta de la API va en `.adv-etiqueta`, nunca en
+  `.etq`. La fila «A pie» no tiene `.adv-llega`: el humo no tiene esa opción; si se añade, adaptar `JS_ADV_FILAS`.
+- **Texto para el lector** (#234): `oido(clave, visible)` parte la traducción por el hueco y deja lo de alrededor en
+  `.sr` («Sal a las» 11:03). Así vale en las tres lenguas sin duplicar la hora; guiones y «·» llevan `aria-hidden`.
 - `planifica.js` no lo importa `app.js`: usa lo que `app.js` publica en `window` (mapa, estado, limitarAlFondo).
 
 ## Errores que no se repiten
@@ -53,4 +63,6 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 - Reintentos sin tope probado: el humo cuenta las peticiones exactas con 404, 503 sin fin y «lejos» (#209).
 - Dar por hecho qué capa es por el color que «parece»: la «línea del Topo» de #217 eran los tramos de Renfe.
   Reproducir con un fixture y contar las polilíneas por pane en cada estado (`comprobar_viaje_sin_lineas`, #218).
+- Un fichero de pruebas nuevo en `tests/operadores/` es de modelos-investigador (zonas.json): las de frontend van
+  en `test_frontal.py`, en una clase nueva al final para que el conflicto con otra rama sea solo de añadir (#234).
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
