@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 # Subirlo al añadir pruebas: borrar pruebas no debe dejar la CI en verde.
-MINIMO_PRUEBAS = 901
+MINIMO_PRUEBAS = 914
 
 
 def comprobar_base(dsn):
