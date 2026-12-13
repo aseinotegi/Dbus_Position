@@ -2265,6 +2265,74 @@ def comprobar_caras_de_pila(nav, base, cache, lengua, capturas=None):
     return fallos
 
 
+# #198: sobre las paradas reales de Donostia, todas las pilas de z15 a z19 (el árbol de markercluster, no solo las de la pantalla).
+# Una pila con 3 operadores o menos pinta una cara de cada uno; con 4 o más, 3 caras de operadores distintos. Las caras salen de la
+# misma iconCreateFunction que usa el mapa y los operadores de cada parada, de su marca (clase g-…)
+JS_PILAS_REALES = r"""() => { const g = estado.grupoParadas, max = mapa.getMaxZoom(), pilas = [];
+  const grupo = (m) => /\bg-(\w+)/.exec(m.options.icon.options.className)?.[1];
+  const visitar = (c) => {
+    if (c._zoom >= 15 && c._zoom <= max) {
+      const ops = [...new Set(c.getAllChildMarkers().map(grupo))].sort();
+      const caras = [...g.options.iconCreateFunction(c).options.html.matchAll(/class="cara c\d g-(\w+)/g)].map((x) => x[1]);
+      pilas.push({ z: c._zoom, n: c.getChildCount(), ops, caras, nombre: c.getAllChildMarkers().map((m) => m.options.title).join(' / ') });
+    }
+    (c._childClusters || []).forEach(visitar);
+  };
+  visitar(g._topClusterLevel);
+  return { marcas: g.getLayers().length, pilas }; }"""
+LOIOLA_RENFE = (43.304685, -1.963479)
+
+
+def comprobar_pilas_reales(nav, base, cache, lengua, capturas=None):
+    paradas = json.loads((Path(__file__).resolve().parent / 'paradas-donostia.json').read_text(encoding='utf-8'))['paradas']
+    salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': paradas}, '/api/datos': {**SALIDAS['/api/datos'], 'vehiculos': []},
+               '/api/plan/vehiculos': {'vehiculos': []}}
+    fallos = []
+    ctx = nav.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, locale=lengua)
+    pag = ctx.new_page()
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+              body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+    pag.goto(f'{base}/index.html', wait_until='load')
+    pag.wait_for_function('window.__mapa', timeout=15000)
+    pag.click('#bienvenida-todo')
+    # z17 en Renfe Loiola: con las estaciones dentro del grupo (desde z15) y todas las marcas metidas (chunkedLoading)
+    pag.evaluate(f"__mapa.setView([{LOIOLA_RENFE[0]}, {LOIOLA_RENFE[1]}], 17, {{animate: false}}); 0")
+    pag.wait_for_function("""() => { const n = estado.grupoParadas.getLayers().length, w = window;
+      if (n !== w.__marcasAntes) { w.__marcasAntes = n; w.__marcasDesde = performance.now(); }
+      return n > 300 && performance.now() - w.__marcasDesde > 800; }""", timeout=15000, polling=100)   # el número de marcas ya no cambia
+    esperar_mapa_quieto(pag)
+    r = pag.evaluate(JS_PILAS_REALES)
+    pilas, malas = r['pilas'], []
+    for p in pilas:
+        esperadas = min(3, p['n'])
+        if len(p['caras']) != esperadas or (len(p['ops']) <= 3 and sorted(set(p['caras'])) != p['ops']) or (len(p['ops']) > 3 and len(set(p['caras'])) != 3):
+            malas.append(p)
+    if len(pilas) < 300:
+        fallos.append(f'Pilas reales: solo {len(pilas)} pilas de z15 a z19 con {r["marcas"]} marcas (¿no se cargaron las paradas?)')
+    for p in malas[:5]:
+        fallos.append(f'Pilas reales: z{p["z"]} {p["nombre"]} tiene {p["ops"]} y pinta {p["caras"]}')
+    if len(malas) > 5:
+        fallos.append(f'Pilas reales: y {len(malas) - 5} pilas más esconden un operador')
+    # en pantalla: la pila de Renfe Loiola enseña la cara de Lurraldebus
+    caras = pag.evaluate("""() => { const i = [...document.querySelectorAll('.leaflet-marker-icon.icono-parada.pila')].find((e) => /Loiola/.test(e.querySelector('[role=img]')?.getAttribute('aria-label') || '')
+      && /Aintzieta/.test(e.querySelector('[role=img]').getAttribute('aria-label')));
+      return i ? [...i.querySelectorAll('.cara')].map((c) => /\\bg-(\\w+)/.exec(c.className)[1]) : null; }""")
+    if caras is None:
+        fallos.append('Pilas reales: no sale la pila de Renfe Loiola a z17')
+    elif 'lurraldebus' not in caras:
+        fallos.append(f'Pilas reales: la pila de Renfe Loiola esconde la cara de Lurraldebus ({caras})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/frontend-198-loiola-360-z17.png')
+    ctx.close()
+    print(f'pilas reales: {len(pilas)} pilas, {sum(len(p["ops"]) > 1 for p in pilas)} con varios operadores, {len(malas)} esconden uno; {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 # #199: el mapa dice lo mismo que la hoja. Invariante para todo el humo (se instala en cada página): con la ficha de una parada
 # cargada (hoja en el móvil o ventana en pantallas anchas; la lista de una pila, un tren o una bici no cuentan) no hay ninguna
 # burbuja de «tus paradas»; y cada fila de burbuja da los minutos y el destino de la primera salida de su sentido, tal como
@@ -3929,6 +3997,7 @@ def main(argv=None) -> int:
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_caras_de_pila(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_pilas_reales(nav, base, cache, a.lengua, a.capturas)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
