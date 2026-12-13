@@ -5014,6 +5014,45 @@ class TestHumoEstable193(unittest.TestCase):
                          'un solo toque del localizador: vuelve a buscar el nodo y espera a que esté quieto y sin nada encima')
 
 
+class TestViajeSinLineasDeCerca217(unittest.TestCase):
+    """#217: con «¿A dónde vas?» abierto, el mapa enseñaba las vías de tren y los tramos de cada tren hasta su próxima estación
+    (pane `tramos`, opacos: no los cubría la atenuación de #203) como si fueran parte del viaje. Ninguna capa de líneas de la app,
+    salvo la del viaje, puede verse con `#mapa.planificando`. El recuento real de polilíneas en cada estado lo hace el humo."""
+
+    def setUp(self):
+        self.css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+
+    def panes_con_lineas(self):
+        """Los panes donde algún módulo dibuja líneas (L.polyline o L.geoJSON); sin `pane`, el de Leaflet por defecto."""
+        panes = set()
+        for f in FRONTAL.glob('*.js'):
+            if f.name == 'planifica.js':
+                continue                      # el propio viaje (panes plan y planPuntos)
+            texto = f.read_text(encoding='utf-8')
+            for m in re.finditer(r'L\.(?:polyline|geoJSON)\(', texto):
+                cola = texto[m.end():m.end() + 400].split('\n')[0]
+                p = re.search(r"pane: '(\w+)'", cola)
+                panes.add(p.group(1) if p else 'overlay')
+        return panes
+
+    def ocultos_con_viaje(self):
+        ocultos = set()
+        for selectores, cuerpo in re.findall(r'([^{}]+)\{([^{}]*)\}', self.css):
+            if re.search(r'display:\s*none', cuerpo) and '#mapa.planificando' in selectores:
+                ocultos |= set(re.findall(r'\.leaflet-(\w+)-pane', selectores))
+        return ocultos
+
+    def test_con_un_viaje_no_se_ve_ningun_pane_con_lineas_que_no_sean_del_viaje(self):
+        panes = self.panes_con_lineas()
+        self.assertTrue({'overlay', 'tramos', 'bidegorris'} <= panes, panes)    # las vías de tren, sus tramos y los bidegorris
+        self.assertEqual(panes - self.ocultos_con_viaje(), set(), 'panes con líneas que siguen a la vista bajo el viaje')
+
+    def test_las_marcas_de_tus_paradas_tampoco_y_el_humo_cuenta_las_lineas_en_cada_estado(self):
+        self.assertIn('lineaSel', self.ocultos_con_viaje(), 'las marcas de tus paradas (minutos de otras líneas) no son del viaje')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)', humo)
+
+
 # #208: «Cerca de ti» de la ficha de una línea se refresca. Con la línea entre las favoritas que pintan las burbujas, usa esa misma
 # respuesta (la ficha y la burbuja dicen lo mismo); si no, pide la suya. Cambia solo su bloque y solo si cambia (sin parpadeo ni
 # pérdida de foco), y con la pestaña Líneas en otra vista no pide nada
