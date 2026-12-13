@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 13/12/2026 (domingo) · v0.77.6 · Vías y bidegorris desde Geofabrik (#226)
+- **Qué**: backend-datos-1 (PR #238). Extracto semanal del País Vasco de Geofabrik (md5, ≤300 MB, reintentos, solo
+  download.geofabrik.de), leído en local con pyosmium (ya en la imagen): 1.099 vías y 2.159 bidegorris, ~33 s y
+  100–160 MB por capa. Si falla, la capa anterior y otro intento en 6 h. Fuera Overpass. Cuaderno backend-datos.md (#231).
+  12 pruebas (847). Afecta al servicio `planificador`; la primera visita tras desplegar descarga ~70 MB en segundo plano.
+- **Revisión y prueba**: revisor APROBADO a la primera (Q36: la fuente queda resuelta, falta verlo en producción;
+  el saneado de trazados sigue abierto). Probador APTO en el conjunto con #237 y #239.
+- **Pendiente**: #241 (el callejero descarga su propia copia: riesgo de memoria) y #240 (E1/FCC por el túnel viejo).
+  Operacion comprueba por la mañana `datos_osm_utc` en `/api/v1/vias`.
+
 ## 13/12/2026 (domingo) · sin versión · Plantilla del PR con firma y nota de relevo (#232)
 - **Qué**: operacion (PR #242). La plantilla del PR empieza con `Agente:` y `Tarea:` y termina con `## Nota de relevo`,
   como piden las órdenes #221 y #229. Revisor APROBADO a la primera; sin probador (no se ve en la app).
