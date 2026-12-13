@@ -3206,6 +3206,112 @@ def comprobar_viaje_sin_lineas(nav, base, cache, lengua, ancho=390, con_ubicacio
     return fallos
 
 
+# #255: los tramos a pie dibujados (polilíneas punteadas del pane del viaje), con sus puntos
+JS_PIE_255 = """() => {
+  const pies = [];
+  window.__mapa.eachLayer((l) => {
+    if (l instanceof L.Polyline && l.options.pane === 'plan' && l.options.dashArray) pies.push(l.getLatLngs().map((p) => [p.lat, p.lng]));
+  });
+  return pies;
+}"""
+
+
+def comprobar_pie_trazado(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None):
+    """#255: un tramo a pie con `trazado` se dibuja por esos puntos (punteado) y el viaje se encuadra con ellos a la vista; uno con
+    `trazado` malo (texto en vez de números) se dibuja con la recta de siempre, sin excepción."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'a pie por la calle ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación)'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    a = ORIGEN
+    # Un rodeo hacia el este (unos 900 m): fuera de la caja de la recta, así el encuadre solo lo enseña si cuenta el trazado
+    trazado = [list(a), [a[0], a[1] + 0.011], [a[0] - 0.001, a[1] + 0.011], [a[0] - 0.001, a[1]]]
+    buena = adv_itinerario('18:00', '18:05', '18:20', 'BU08')
+    buena['tramos'][0]['trazado'] = trazado
+    mala = adv_itinerario('18:00', '18:05', '18:30', '28', '#2b8a3e')
+    mala['tramos'][0]['trazado'] = [['43.3', '-1.98'], ['x', None]]
+    recta = mala['tramos'][0]['trazo']
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS if q.get('q', '').lower().startswith('ama') else ADV_ORIGENES}
+        elif ruta == '/api/plan/planificar':
+            cuerpo = {'fecha': q.get('fecha'), 'hora': q.get('hora'), 'desde': {'nombre': 'x', 'lat': a[0], 'lon': a[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [mala, buena]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    movil = ancho < 900
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                          geolocation={'latitude': a[0], 'longitude': a[1]} if con_ubicacion else None,
+                          permissions=['geolocation'] if con_ubicacion else [])
+    pag = ctx.new_page()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""if (!sessionStorage.getItem('humo.255')) {{ sessionStorage.setItem('humo.255', '1');
+      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+    ev = pag.evaluate
+    pulsar = (lambda sel: tocar(pag, sel)) if movil else pag.click
+    cerca = lambda p, q: len(p) == len(q) and all(abs(x[0] - y[0]) < 1e-9 and abs(x[1] - y[1]) < 1e-9 for x, y in zip(p, q))
+
+    def abrir(fila):
+        """Abre la opción de la fila y devuelve sus tramos a pie dibujados."""
+        pulsar(f'#adv-fila-{fila}')
+        pag.wait_for_selector(f'#adv-det-{fila} .adv-pasos', timeout=3000)
+        return ev(JS_PIE_255)
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pulsar('.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        pulsar('#adv-sug-hasta .lugar-sug')
+        if not con_ubicacion:
+            pag.wait_for_selector('#adv-desde', state='visible', timeout=3000)
+            pag.fill('#adv-desde', 'oke')
+            pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
+            pulsar('#adv-sug-desde .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 2", timeout=8000)
+        # La lista va por llegada: la buena (18:26) primero, la del trazado malo (18:36) después
+        pies = abrir(0)
+        if not pies or not cerca(pies[0], trazado):
+            fallos.append(f'{donde}: el tramo a pie con trazado no sigue sus puntos ({pies[:1]} en vez de {trazado})')
+        if movil:
+            try:
+                pag.wait_for_function(f'() => {{ const m = ({JS_VIAJE_A_LA_VISTA})(); return m.n >= 4 && !m.fuera.length; }}', timeout=5000)
+            except PlaywrightTimeout:
+                fallos.append(f'{donde}: el rodeo a pie no queda a la vista entre la cabecera y la hoja: {ev(JS_VIAJE_A_LA_VISTA)}')
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-pie-{lengua}-{ancho}-{"ubic" if con_ubicacion else "sin"}-trazado.png')
+        pies = abrir(1)
+        if not pies or not cerca(pies[0], recta):
+            fallos.append(f'{donde}: con un trazado malo, el tramo a pie no vuelve a la recta ({pies[:1]} en vez de {recta})')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 # Intervalos de 30 s vivos en la página (los de la revisión de la lista, #236): se espían setInterval y clearInterval
 JS_ESPIAR_INTERVALOS = """() => {
   const poner = window.setInterval, quitar = window.clearInterval;
@@ -4087,6 +4193,7 @@ def main(argv=None) -> int:
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, True, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
+            fallos += comprobar_pie_trazado(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             if a.lengua == 'es':
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil

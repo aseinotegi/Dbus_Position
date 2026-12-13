@@ -72,6 +72,25 @@ const etiqueta = (directo) => (directo ? `<small class="etq etq-directo">${t('en
 export const colorTramo = (x) => x.color || color(x.linea);
 const placa = (x) => { const c = colorTramo(x); return `<span class="placa-linea" style="--c:${esc(c)};color:${tintaSobre(c)}">${esc(x.linea)}</span>`; };
 
+// El dibujo de un tramo a pie (#255): por la calle si el planificador manda `trazado` ([lat, lon] de origen a destino del tramo);
+// si no lo manda o viene mal (no es una lista, menos de 2 puntos, uno no numérico o fuera de rango, más de MAX_TRAZADO_PIE, o
+// sus extremos a más de EXTREMO_PIE_M de los del tramo, como con [lon, lat]), la recta de siempre (`trazo`). Nunca un trozo: o el
+// trazado entero o la recta. Con más de PUNTOS_PIE se aclara (sin perder el primero ni el último) para no cargar el móvil
+export const MAX_TRAZADO_PIE = 5000, PUNTOS_PIE = 400, EXTREMO_PIE_M = 300;
+const coordenada = (p) => Array.isArray(p) && p.length >= 2 && typeof p[0] === 'number' && typeof p[1] === 'number'
+  && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+// Metros entre dos [lat, lon] (equirrectangular: de sobra para unos cientos de metros)
+const distM = (a, b) => 6371000 * Math.PI / 180 * Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos((a[0] + b[0]) * Math.PI / 360));
+// Los extremos del tramo: los de la recta y, si no hay, los de desde y hasta
+const extremosTramo = (x) => (x.trazo?.length >= 2 && x.trazo.every(coordenada) ? [x.trazo[0], x.trazo[x.trazo.length - 1]]
+  : [x.desde, x.hasta].every((l) => l && coordenada([l.lat, l.lon])) ? [[x.desde.lat, x.desde.lon], [x.hasta.lat, x.hasta.lon]] : null);
+export function trazoPie(x) {
+  const t = x?.trazado, e = x && extremosTramo(x);
+  if (!Array.isArray(t) || t.length < 2 || t.length > MAX_TRAZADO_PIE || !t.every(coordenada) || !e
+    || distM(t[0], e[0]) > EXTREMO_PIE_M || distM(t[t.length - 1], e[1]) > EXTREMO_PIE_M) return x?.trazo;
+  const n = t.length, k = Math.min(n, PUNTOS_PIE);
+  return Array.from({ length: k }, (_, i) => { const p = t[Math.round((i * (n - 1)) / (k - 1))]; return [p[0], p[1]]; });
+}
 // Minutos andando en total (la suma de los tramos a pie) y si la opción es solo andar
 export const minutosAPie = (it) => (it.tramos || []).filter((x) => x.tipo === 'pie').reduce((s, x) => s + (Number(x.minutos) || 0), 0);
 const soloAndando = (it) => tramosVehiculo(it).length === 0;
