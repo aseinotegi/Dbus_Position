@@ -1,8 +1,21 @@
 # Diario del proyecto
 
+Hasta el 14/12/2026 el proyecto se llamaba «gipuzkoa mugituz»; desde entonces, **Garaiz**
+([gipuzkoa.garaiz.eus](https://gipuzkoa.garaiz.eus)).
+
 Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba. Versiones en
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
+
+## 14/12/2026 (lunes) · sin versión · Nombre antiguo fuera de lo público (orden #276, parte del maestro)
+- Inventario publicado en #276: casi todo «mugituz» es historia (CHANGELOG, diario, plan) o interno (órdenes
+  `mugituz-despliegue`/`mugituz-experimentos`, túnel, repositorio), que se queda. Se cambia el README (presenta
+  Garaiz y su dirección), el título de CLAUDE.md, tres agentes, competencia y una nota al principio del diario y de
+  decisiones. Backend (títulos de la API y un solo User-Agent «Garaiz») y operacion (LICENSE) van en sus PR.
+- Redirección temporal de transporte.andersein.com a gipuzkoa.garaiz.eus puesta por el director y comprobada; órdenes
+  #279 y #275 cerradas (PR #281). Fallos menores de la prueba completa en #282.
+- En marcha: frontend-cerca-1 con #140 y la bienvenida tardía (#282), backend-datos-1 con lo suyo de #276. La
+  propuesta de destinos recientes (#280, solo diseño) va cuando haya hueco, antes del 18/12.
 
 ## 14/12/2026 (lunes) · Una sola dirección: transporte.andersein.com redirige a gipuzkoa.garaiz.eus (#279)
 - Orden #279: sin traspaso de favoritos (#274 cerrada con la decisión del director). Prueba completa del probador en

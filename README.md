@@ -1,4 +1,8 @@
-# Transporte Gipuzkoa · captura independiente y API
+# Garaiz · bus, tren y bici de Gipuzkoa, en tiempo real
+
+**[gipuzkoa.garaiz.eus](https://gipuzkoa.garaiz.eus)** · Mapa, llegadas, «¿A dónde vas?» y horarios de todo el transporte
+público de Gipuzkoa, con predicción propia de la posición y la llegada de los autobuses. Hasta el 14/12/2026 el
+proyecto se llamaba «gipuzkoa mugituz».
 
 Recopilación de datos abiertos de Dbus, Lurraldebus, Renfe, Euskotren y autobuses urbanos.
 Cada servicio captura sus fuentes y conserva los originales; PostgreSQL guarda los datos interpretados.

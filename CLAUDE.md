@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# Equipo de desarrollo de gipuzkoa mugituz
+# Equipo de desarrollo de Garaiz
 
 **Objetivo del director (Ander, 9/12/2026)**: la mejor app de transporte de Gipuzkoa, claramente por encima de la
 competencia ([competencia](docs/competencia.md)). Por orden: la **predicción de posición y llegada de los

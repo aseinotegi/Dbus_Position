@@ -9,7 +9,7 @@ ideas. Las oportunidades que salen de aquí están en [oportunidades.md](oportun
 
 ## Resumen
 
-| | **Euskadi Go** | **Rutalo** | **Bide+** | **gipuzkoa mugituz** (nosotros) |
+| | **Euskadi Go** | **Rutalo** | **Bide+** | **Garaiz** (nosotros) |
 | --- | --- | --- | --- | --- |
 | Quién | Wekele Ltd (estudio, Reino Unido) | Quoders Mobile (David Guerrero) | Yeray Garrido (independiente) | Ander Sein Otegui |
 | Desde / tracción | 2013 · 657.000+ descargas (con Bilbao Go) · 4,8 Play / 4,3 App Store | 2026 · «10+» descargas en Play | 2026 · web, Ko-fi | 2026 · web |
