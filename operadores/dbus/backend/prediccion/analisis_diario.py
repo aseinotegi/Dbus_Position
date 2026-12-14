@@ -250,10 +250,11 @@ def escribir_panel(llegadas, posicion, pasos, dias, fila):
     def nombre(sid):
         p = gtfs.parada(sid)
         return p['nombre'] if p else None
-    reservados, origen = evaluacion_reservados.cargar(datetime.strptime(fila['fecha'], '%Y-%m-%d').date())
-    panel.guardar_panel(PANEL, panel.construir(llegadas, posicion, pasos, dias=dias,
-                                               generado_utc=fila['generado_utc'], nombre_parada=nombre,
-                                               reservados=reservados, origen_reservados=origen))
+    contenido = panel.construir(llegadas, posicion, pasos, dias=dias, generado_utc=fila['generado_utc'],
+                                nombre_parada=nombre)
+    panel.ocultar_fechas(contenido, evaluacion_reservados.ocultas(datetime.strptime(fila['fecha'], '%Y-%m-%d').date()),
+                         evaluacion_reservados.ORIGEN)
+    panel.guardar_panel(PANEL, contenido)
     panel.guardar_serie(SERIE_LINEAS, panel.fila_serie(fila['fecha'], llegadas.get('resumen') or [],
                                                        posicion.get('por_linea')), informes=INFORMES)
 

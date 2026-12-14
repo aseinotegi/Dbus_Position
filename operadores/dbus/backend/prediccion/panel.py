@@ -9,8 +9,8 @@
 La evolución global ya está en ``metricas_diarias.jsonl``. Todo son agregados: ningún dato de viajeros.
 
 El panel dice qué método es el de producción (``metodo_produccion``: lo que ve el usuario) y cuál solo el respaldo,
-publica LL-ANTES y MAPA-DETRÁS (orden #264) y **no** da el desglose por fecha de los días reservados para el
-veredicto del evaluador (``evaluacion_reservados``).
+publica LL-ANTES y MAPA-DETRÁS (orden #264) y **no** da el desglose por fecha de los días recientes que pueden estar
+reservados para el veredicto (``ocultar_fechas`` con la regla de ``evaluacion_reservados``, que no usa ninguna lista).
 """
 
 from __future__ import annotations
@@ -88,8 +88,7 @@ PRODUCCION = {'metodo': 'retraso_actual', 'nombre': 'Horario + retraso medido po
               'respaldo': 'tramos', 'nombre_respaldo': 'Modelo de tramos (solo si no hay horario compatible)'}
 
 
-def construir(llegadas, posicion, pasos, *, dias, generado_utc, nombre_parada=lambda _sid: None,
-              reservados=frozenset(), origen_reservados=None):
+def construir(llegadas, posicion, pasos, *, dias, generado_utc, nombre_parada=lambda _sid: None):
     filas = llegadas.get('resumen') or []
     margen = llegadas.get('margen') or {}
     pos_mapa = (posicion or {}).get('estrategias', {}).get('continuo_sin_retroceso')
@@ -98,10 +97,7 @@ def construir(llegadas, posicion, pasos, *, dias, generado_utc, nombre_parada=la
         'version': VERSION, 'generado_utc': generado_utc, 'ventana_dias': dias, 'fechas': llegadas.get('fechas'),
         'global': {m: llegadas['metodos'].get(m) for m in METODOS},
         'metodo_produccion': PRODUCCION,
-        'desgloses': {d: {v: x for v, x in agrupar(filas, d).items() if not (d == 'fecha' and v in reservados)}
-                      for d in DESGLOSES},
-        'fechas_reservadas_ocultas': {'n': sum(1 for f in (llegadas.get('fechas') or []) if f in reservados),
-                                      'origen': origen_reservados},
+        'desgloses': {d: agrupar(filas, d) for d in DESGLOSES},
         'lineas': resumen_lineas(filas, (posicion or {}).get('por_linea')),
         'paradas': resumen_paradas(filas, nombre_parada),
         'posicion': {'mapa': pos_mapa, 'estrategias': (posicion or {}).get('estrategias'),
@@ -114,6 +110,17 @@ def construir(llegadas, posicion, pasos, *, dias, generado_utc, nombre_parada=la
                     'pasos_medidos': ((pasos or {}).get('letrero') or {}).get('n'),
                     'posiciones_evaluadas': sum(p.get('n', 0) for p in ((posicion or {}).get('por_linea') or {}).values())},
     }
+
+
+def ocultar_fechas(contenido, fechas, regla):
+    """Quita del desglose por fecha las ``fechas`` (AAAAMMDD) y dice cuántas y con qué regla. ``fechas`` debe salir
+    solo de la fecha de la pasada: con una lista de días reservados, lo ocultado revelaría cuáles son."""
+    por_fecha = contenido['desgloses'].get('fecha') or {}
+    quitadas = [f for f in por_fecha if f in fechas]
+    for f in quitadas:
+        del por_fecha[f]
+    contenido['fechas_ocultas'] = {'n': len(quitadas), 'regla': regla}
+    return contenido
 
 
 def fila_serie(fecha, filas, por_linea_posicion=None):

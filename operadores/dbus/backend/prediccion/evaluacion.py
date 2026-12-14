@@ -373,7 +373,7 @@ def seccion_antes(antes):
         return '—' if x is None else f'{100 * x:.1f} %'
     l = ['', '## 8. LL-ANTES: el bus llega antes de lo dicho', '',
          f"Previsiones con {antes['restante_s'][0] // 60}–{antes['restante_s'][1] // 60} min restantes según "
-         f"{NOMBRES[METODO_PRODUCCION].lower()} (lo que ve el usuario): {t['n']:_}. ".replace('_', '.') +
+         f"la previsión de producción, C (lo que ve el usuario): {t['n']:_}. ".replace('_', '.') +
          f"Porcentaje en que el bus pasó más de {antes['umbral_s']} s antes de la hora prevista.", '',
          tabla(['Método', 'LL-ANTES'], [[NOMBRES[m], p(t[m])] for m in METODOS]), '']
     for dim, titulo, orden in (('franja', 'Por franja', [f[2] for f in FRANJAS]), ('dia', 'Por tipo de día', None),
@@ -381,7 +381,8 @@ def seccion_antes(antes):
         filas = [[v, antes[dim][v]['n'], p(antes[dim][v][METODO_PRODUCCION]), p(antes[dim][v][METODO_RESPALDO])]
                  for v in (orden or antes[dim]) if v in antes[dim] and antes[dim][v]['n'] >= 200]
         if filas:
-            l += [f'### {titulo}', '', tabla([dim.capitalize(), 'n', 'Producción (C)', 'Tramos (D)'], filas), '']
+            cab = 'Franja (hora de paso prevista por C)' if dim == 'franja' else dim.capitalize()
+            l += [f'### {titulo}', '', tabla([cab, 'n', 'Producción (C)', 'Tramos (D)'], filas), '']
     return l
 
 
