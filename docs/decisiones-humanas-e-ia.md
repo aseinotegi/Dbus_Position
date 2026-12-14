@@ -70,6 +70,14 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   publicar la app en App Store y Google Play.
 - **Estudio de la competencia** (Bide+, Rutalo, Euskadi Go) para posicionar el proyecto, sin copiar código, textos ni
   datos de otros ([competencia.md](competencia.md)).
+- **Margen de la llegada (14/12/2026).** Nivel «prudente»: el extremo temprano del intervalo se calibra por línea para
+  que el bus llegue antes de él como mucho 1 de cada 20 veces; centro y extremo tardío sin cambios. Se mide en la
+  página semanal; el arreglo de fondo de las peores líneas es H2 (#264).
+- **Reserva nocturna del evaluador (14/12/2026).** Permiso puntual, no regla general: una tarea programada sin modelo
+  reserva cada noche los días ocultos del evaluador hasta el 21/12 y se apaga sola (#264).
+- **Garaiz visible antes que #140, y gipuzkoa.garaiz.eus como dirección oficial en paralelo con la antigua (14/12/2026).**
+  Cabecera con el símbolo y «garaiz» del dibujo y «gipuzkoa» como texto; favicon de 16 px simplificado. Sin redirigir
+  la dirección antigua hasta decidir cómo pasan los favoritos (#272, #274, #275).
 
 ### 3. Diseño e interfaz
 - **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, creados por él con ChatGPT. El completo donde

@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.81.0] · 14/12/2026 · La app pasa a llamarse Garaiz
+- La app se llama ahora **Garaiz**: nombre, logo e icono nuevos en la cabecera, la pestaña del navegador, el icono al
+  instalarla en el móvil, la vista previa al compartir el enlace e Información, con el lema «Bus, tren y bici de
+  Gipuzkoa, en tiempo real». El nombre anterior coincidía con una iniciativa de la Diputación.
+- Nada cambia en lo que ya tienes: tus favoritos, paradas y ajustes siguen ahí. La app se abre también en
+  gipuzkoa.garaiz.eus, su dirección nueva, y la de siempre sigue funcionando igual.
+
 ## [0.80.4] · 14/12/2026 · Números de línea que se leen bien, y la app más clara para lectores de pantalla
 - Los números de línea se leen mejor: cuando el color de una línea no deja leer el número en blanco, se oscurece un
   poco el fondo; si eso no basta, el número va en tinta oscura (las líneas naranjas como la 21, Bici y Urbanos). La
