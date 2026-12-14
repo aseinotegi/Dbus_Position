@@ -98,7 +98,8 @@
       "docs/despliegue-raspberry.md",
       "docs/calidad/operacion.md",
       "LICENSE",
-      "tests/plataforma/test_despliegue_nocturno.py"
+      "tests/plataforma/test_despliegue_nocturno.py",
+      "tests/plataforma/test_base_experimentos.py"
     ],
     "revisor": [
       "docs/calidad/README.md",

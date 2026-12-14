@@ -7,6 +7,10 @@
   rellena con los informes que ya existen (``informes/evaluacion-AAAAMMDD-HHMM/resumen.csv``).
 
 La evolución global ya está en ``metricas_diarias.jsonl``. Todo son agregados: ningún dato de viajeros.
+
+El panel dice qué método es el de producción (``metodo_produccion``: lo que ve el usuario) y cuál solo el respaldo,
+publica LL-ANTES y MAPA-DETRÁS (orden #264) y **no** da el desglose por fecha de los días reservados para el
+veredicto del evaluador (``evaluacion_reservados``).
 """
 
 from __future__ import annotations
@@ -80,7 +84,12 @@ def resumen_paradas(filas, nombre_parada=lambda _sid: None):
     return salida
 
 
-def construir(llegadas, posicion, pasos, *, dias, generado_utc, nombre_parada=lambda _sid: None):
+PRODUCCION = {'metodo': 'retraso_actual', 'nombre': 'Horario + retraso medido por GPS (lo que ve el usuario)',
+              'respaldo': 'tramos', 'nombre_respaldo': 'Modelo de tramos (solo si no hay horario compatible)'}
+
+
+def construir(llegadas, posicion, pasos, *, dias, generado_utc, nombre_parada=lambda _sid: None,
+              reservados=frozenset(), origen_reservados=None):
     filas = llegadas.get('resumen') or []
     margen = llegadas.get('margen') or {}
     pos_mapa = (posicion or {}).get('estrategias', {}).get('continuo_sin_retroceso')
@@ -88,11 +97,16 @@ def construir(llegadas, posicion, pasos, *, dias, generado_utc, nombre_parada=la
     return {
         'version': VERSION, 'generado_utc': generado_utc, 'ventana_dias': dias, 'fechas': llegadas.get('fechas'),
         'global': {m: llegadas['metodos'].get(m) for m in METODOS},
-        'desgloses': {d: agrupar(filas, d) for d in DESGLOSES},
+        'metodo_produccion': PRODUCCION,
+        'desgloses': {d: {v: x for v, x in agrupar(filas, d).items() if not (d == 'fecha' and v in reservados)}
+                      for d in DESGLOSES},
+        'fechas_reservadas_ocultas': {'n': sum(1 for f in (llegadas.get('fechas') or []) if f in reservados),
+                                      'origen': origen_reservados},
         'lineas': resumen_lineas(filas, (posicion or {}).get('por_linea')),
         'paradas': resumen_paradas(filas, nombre_parada),
         'posicion': {'mapa': pos_mapa, 'estrategias': (posicion or {}).get('estrategias'),
-                     'parado': (posicion or {}).get('parado')},
+                     'parado': (posicion or {}).get('parado'), 'detras': (posicion or {}).get('mapa_detras')},
+        'll_antes': llegadas.get('ll_antes'),
         'margen': {k: margen.get(k) for k in ('fecha', 'llegadas', 'cobertura', 'anchura_mediana_s', 'por_tramo')},
         'siguiente': {k: (siguiente.get(k) or {}).get('mae_s') for k in ('horario', 'anterior', 'cabeceras')},
         'pasos': pasos,
