@@ -10,6 +10,12 @@ hipótesis, la métrica y el umbral, y no se reescribe después: el resultado y 
   veredicto sobre los días reservados en `exp_completa`, con todo lo aprendido congelado. Las fechas reservadas no se
   publican hasta el veredicto ([experimentos/reservado/README.md](../../../experimentos/reservado/README.md)).
 - «Día» es siempre el día natural de Madrid, de 00:00 a 24:00 (como `sql_quitar_reservados`, #263).
+- **Cada veredicto se da antes de que el panel vuelva a mostrar el día reservado.** El panel no desglosa por fecha
+  los días desde el lunes de la semana anterior a su pasada (regla de `evaluacion_reservados.py`, que no usa la
+  lista de reservados para no revelarla), pero su ventana es de 14 días: un día vuelve a verse en el desglose por
+  fecha desde el segundo lunes posterior a él. Si un veredicto no puede darse antes, el investigador no usa
+  ninguna instantánea del panel a partir de ese lunes hasta el veredicto (para #260 ya rige no usar ninguna
+  posterior a la del 14/12/2026).
 - Veredicto: criterio para pasar a producción del 9/12/2026 (llegada, por línea, posición, experiencia y vídeo de
   repetición) más las medidas de abajo, FAVORABLE o DESFAVORABLE con la tabla de cifras.
 

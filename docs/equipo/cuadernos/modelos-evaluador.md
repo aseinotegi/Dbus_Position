@@ -12,3 +12,9 @@ línea con su PR o issue.
 
 ## Errores que no se repiten
 - El «74 s» del panel es el método D (respaldo); lo que ve el usuario es C. Presentarlo siempre así (#260).
+- **Nunca ocultar ni filtrar en público justo los días de una lista reservada**: la diferencia con lo visible la
+  revela. Ocultar solo por una regla que dependa de la fecha de la pasada (PR #269, revisor).
+- **Las fechas reservadas no se escriben en el repositorio, el PR, los commits ni los mensajes**: solo en la base
+  (`reservar`) y en `~/.local/state/gipuzkoa-equipo/evaluador/`. Las de la 1.ª vuelta de #262 quedaron quemadas.
+- **Las fichas del investigador se copian literalmente**, en un bloque citado, y las condiciones propias van aparte
+  (#262, revisor).

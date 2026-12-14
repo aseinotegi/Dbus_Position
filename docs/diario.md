@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.80.3 · Medida A de la orden #264 (PR #269) y registro de experimentos (PR #262)
+- **Qué**: modelos-evaluador. LL-ANTES y MAPA-DETRÁS a diario (informe, panel, fila), el método de producción (C)
+  declarado en el panel y la ocultación de días reservados por regla. 13 pruebas (1014). #262: registro de
+  experimentos con H1–H3 literales y las condiciones de #264, H2 primero y sobre C. Días reservados nuevos, solo
+  fuera del repositorio; la base no se podrá preparar hasta que pase el primero.
+- **Revisión**: #262 bloqueado una vez (fichas no literales, fechas a la vista); #269 dos (la ocultación revelaba las
+  fechas; faltaba el cuaderno). Abre Q39. Los cuadernos de modelos y operacion pasan a la zona de su agente.
+- **Accesibilidad (#270)**: bloqueada una vez (placas sin `estiloPlaca` en Cerca y parada, axe-core sin hash, CI sin
+  correr); en arreglo. **Garaiz**: nombre «Garaiz – Gipuzkoa» y subtítulo «Bus, tren y bici, en directo».
+
 ## 14/12/2026 (lunes) · v0.80.2 · Parado en el mapa por causa (#106, PR #261)
 - **Qué**: modelos-evaluador. Desglose del «parado en el mapa» (13 % del tiempo el 9/12) por causa, línea y hora, en
   el informe, el panel y la fila diaria (`parado_mapa`, `terminado_utc`, `duracion_s`). Aditivo en `/api/analitica`;

@@ -25,6 +25,8 @@ Se recorre el histórico como si estuviéramos en directo (`python -m operadores
 | **Cobertura del margen** | % de llegadas dentro de «4–7 min» | Debe rondar el 80 % |
 | **Error de posición** | Metros entre bus dibujado y real | Calidad del mapa |
 | **Retrocesos** | % de veces que el bus vuelve atrás | Calidad percibida del mapa |
+| **LL-ANTES** | Con 2–10 min restantes según la previsión de producción (C), % de veces que el bus pasa más de 60 s antes de lo previsto | El fallo que más duele: el bus se va antes de lo dicho (orden #264) |
+| **MAPA-DETRÁS** | % de instantes con el bus dibujado más de 150 m por detrás de donde está | El usuario cree que tiene más margen del que tiene (orden #264) |
 | **Parado en el mapa** | % de pasos de 10 s con el bus real avanzando > 30 m en que el dibujado se mueve < 5 m, por causa (cabecera, sin GPS nuevo en 4 min, no retroceder, tope de paradas, final del recorrido, tiempos de tramo casi quietos), línea y hora | Lo que el usuario ve como «el bus se ha quedado clavado» |
 
 Todo se desglosa por **antelación**, **cabecera / en ruta**, **franja horaria**, **tipo de día**, **fecha** y
@@ -55,6 +57,7 @@ Todo se desglosa por **antelación**, **cabecera / en ruta**, **franja horaria**
 Una línea por día con: error medio y % a ≤ 2 min de nuestra previsión, el de los tramos, el de Dbus y el del
 horario; cobertura y anchura del margen; error, retrocesos y parado en el mapa de cada estrategia de posición, y el
 desglose del parado por causa (`parado_mapa`; por línea y hora, en el panel); y las carpetas de los informes.
+LL-ANTES (`ll_antes`, por método) y MAPA-DETRÁS (`mapa_detras`, por estrategia) van también en la fila; su desglose por línea, franja y parada, en el panel, que además dice cuál es el método de producción (`metodo_produccion`: C; D es el respaldo) y no da el desglose por fecha de los días reservados. Definiciones exactas en [el registro de experimentos](experimentos/README.md).
 `fecha` es el día local de la pasada y `generado_utc` su inicio (03:30:00 UTC exactas en invierno, porque el bucle
 arranca a las 04:30 en punto); `terminado_utc` y `duracion_s` dicen cuándo acabó. Es la serie que demostrará la evolución del modelo y la que irá en el informe a Dbus.
 
