@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.80.2] · 14/12/2026 · Por qué se quedan quietos los buses en el mapa
+- El análisis diario mide ahora por qué un autobús se queda quieto en el mapa mientras el de verdad avanza: espera en
+  cabecera, falta de GPS reciente, tope de paradas u otras causas, por línea y por hora. No cambia nada de lo que ves
+  todavía: es la medida que dirá qué hay que arreglar primero.
+
 ## [0.80.1] · 14/12/2026 · El paseo se dibuja por la calle
 - En «Ver en el mapa», los tramos a pie siguen las calles y los puentes por los que vas a pasar, en vez de una línea
   recta. Si por lo que sea no llega ese recorrido, se dibuja la línea recta de siempre.

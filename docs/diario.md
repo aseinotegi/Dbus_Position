@@ -4,6 +4,28 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.80.2 · Parado en el mapa por causa (#106, PR #261)
+- **Qué**: modelos-evaluador. Desglose del «parado en el mapa» (13 % del tiempo el 9/12) por causa, línea y hora, en
+  el informe, el panel y la fila diaria (`parado_mapa`, `terminado_utc`, `duracion_s`). Aditivo en `/api/analitica`;
+  memoria del análisis sin cambios. 13 pruebas (1001). Revisor aprobado a la primera; Q21 al día. Las primeras cifras
+  reales saldrán en la pasada de las 04:30 tras desplegar.
+- **Orden #266**: acuse de #257, #264, #265, #266, #267 y #268. Decisiones del director para Garaiz: lema A (con
+  «tiempo real» verificado para bus, tren y bici, y subtítulo de ≤ 30 caracteres por hacer) e identificador
+  `eus.garaiz.app`; logo e iconos de #268. Base de experimentos (#263) fusionada: la instala el director el 15/12.
+- **Uso**: 14/12 a las 09:10, semanal al 56 %.
+
+## 14/12/2026 (lunes) · Base de experimentos (#91, PR #263) y vuelta a la predicción
+- **Contexto**: el director levanta la pausa para la predicción de los autobuses, antes que la cola de «¿A dónde vas?».
+  El investigador (#260) diagnostica la cola de errores (lo que ve el usuario: 76,5 s, p90 168 s; D, el respaldo,
+  gana en ruta) y deja tres hipótesis registradas antes de cualquier resultado. Para probarlas falta el histórico.
+- **Qué**: operacion (PR #263). `mugituz-experimentos` restaura la copia verificada de las 03:30 en un PostgreSQL 17
+  aparte (127.0.0.1:55432): `exp_completa` (evaluador) y `exp_investigacion` (sin los días reservados), de solo
+  lectura, con regla de sudo de órdenes exactas. Lo instala el director con `instalar.sh` tras el despliegue nocturno.
+  Decisiones del director: dentro del slice de `equipo`, siempre encendida, renovación a demanda. 31 pruebas (988).
+- **Revisión**: revisor bloqueó una vez (falla antes sin hacer; los lectores podían escribir con `lo_*`; `legado_dbus`
+  sin filtrar los días reservados); aprobado en la 2.ª. Q38 abierto hasta la primera `preparar`. Cuadernos nuevos de
+  operacion y modelos-investigador. Sin versión: no cambia lo que se despliega en la app.
+
 ## 14/12/2026 (lunes) · v0.80.1 · El paseo se dibuja por la calle (#255, PR #258)
 - **Qué**: frontend-cerca-3. `trazoPie` en `viaje.js`: dibuja `trazado` si es válido (todo o nada; tope 5000, reducido
   a 400; extremos a ≤ 300 m del tramo, que caza `[lon, lat]`); si no, la recta. 7 pruebas (955). Hecho en paralelo
