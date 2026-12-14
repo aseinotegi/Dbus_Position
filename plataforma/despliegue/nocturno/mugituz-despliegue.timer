@@ -1,5 +1,5 @@
 [Unit]
-Description=Despliegue nocturno de gipuzkoa mugituz a las 04:00, tras la copia verificada de las 03:30
+Description=Despliegue nocturno de Garaiz a las 04:00, tras la copia verificada de las 03:30
 
 [Timer]
 OnCalendar=*-*-* 04:00:00

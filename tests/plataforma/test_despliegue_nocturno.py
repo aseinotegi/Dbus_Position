@@ -2,12 +2,14 @@
 
 import datetime as dt
 import importlib.util
+import io
 import json
 import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 RUTA = Path(__file__).resolve().parents[2] / 'plataforma' / 'despliegue' / 'nocturno' / 'mugituz_despliegue.py'
 _spec = importlib.util.spec_from_file_location('mugituz_despliegue', RUTA)
@@ -557,6 +559,45 @@ class CalidadObligatoriaConMargen(unittest.TestCase):
         self.assertGreaterEqual(tope, 1.5 * self.HUMO_TIPICO_MIN)
         # Y sitio para lo que añade #286 (estados de carga) sin volver a rozar el tope
         self.assertGreaterEqual(tope, 25)
+
+
+class NombreHaciaFuera(unittest.TestCase):
+    """#276: lo que se ve desde fuera dice «Garaiz»; los nombres internos (órdenes, servicios, rutas) se quedan."""
+
+    RAIZ = Path(__file__).resolve().parents[2]
+
+    def test_licencia_y_ficheros_de_operacion_no_presentan_el_nombre_antiguo(self):
+        ficheros = [self.RAIZ / 'LICENSE']
+        for carpeta in ('plataforma/despliegue', 'plataforma/vigilancia'):
+            ficheros += [f for f in sorted((self.RAIZ / carpeta).rglob('*')) if f.is_file() and '__pycache__' not in f.parts]
+        for f in ficheros:
+            with self.subTest(f.relative_to(self.RAIZ)):
+                texto = f.read_text(encoding='utf-8').lower()
+                # Solo se admite la mención histórica de la licencia, junto al nombre nuevo
+                texto = texto.replace('«garaiz» (antes «gipuzkoa mugituz»)', '')
+                self.assertNotIn('gipuzkoa mugituz', texto)
+        self.assertIn('«Garaiz» (antes «gipuzkoa mugituz»), es obra y propiedad de Ander Sein Otegui.',
+                      (self.RAIZ / 'LICENSE').read_text(encoding='utf-8'))
+
+    def test_github_ve_el_user_agent_comun(self):
+        """El guion se instala como un único fichero y no importa el paquete: copia la cadena y aquí se compara."""
+        from plataforma.comun import identidad
+        vistas = []
+
+        class Respuesta(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def urlopen(peticion, timeout):
+            vistas.append(peticion.get_header('User-agent'))
+            return Respuesta(b'{}')
+
+        with mock.patch.object(md.urllib.request, 'urlopen', urlopen):
+            self.assertEqual(md.Sistema(md.Config()).json_url('https://api.github.com/repos/x/y'), {})
+        self.assertEqual(vistas, [identidad.USER_AGENT])
 
 
 if __name__ == '__main__':
