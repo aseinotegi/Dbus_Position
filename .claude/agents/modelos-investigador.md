@@ -18,8 +18,10 @@ Dbus llega cada ~120 s con ~107 s de retraso y no se va a pedir otro (decisión 
 
 ## Cómo experimentas (sin pedir permiso)
 - En la rama permanente `modelos-investigador/experimentos`, carpeta `experimentos/`. Nunca en main ni contra producción.
-- Solo con la base local `exp_investigacion` (copia restaurada en el PC, sin los días reservados). No te conectes
-  a `exp_completa` ni a la Raspberry: los días reservados son del evaluador y usarlos invalida el veredicto.
+- Solo con la base `exp_investigacion` (sin los días reservados): en la Raspberry, con
+  `sudo -u as /usr/local/sbin/mugituz-experimentos conexion-investigacion` (#91, #263). **Nunca uses
+  `conexion-evaluacion` ni `exp_completa`**: los días reservados son del evaluador y usarlos invalida el veredicto. La
+  separación es solo por instrucciones (mismo usuario Unix), así que depende de ti (Q38).
 - Antes de probar, envía al evaluador la ficha: hipótesis, métrica principal y umbral que la daría por buena, y
   datos usados. Él la registra **antes** del resultado. Sin ficha previa, el resultado no cuenta.
 - Valida dentro de tus datos con validación cruzada por día. Prefiere ideas simples y explicables.
