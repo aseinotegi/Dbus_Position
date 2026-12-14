@@ -46,5 +46,7 @@ metaetiquetas, iconos) y `manifest.webmanifest`. Máximo 80 líneas. Leer tambi�
 - **Un favicon SVG gana a los PNG** en Chrome y Firefox a cualquier tamaño: si hay versión por tamaños, solo PNG.
 
 ## Errores que no se repiten
+- El lema de Información quedó a 3–4 px de la fila de idiomas (probador, #273): `.vista-info p { margin: 0 }` gana a
+  `.info-lema`. Para dar margen a un `p` de Información, la regla con `.vista-info` delante (arreglado en #278).
 - Escalar un logo con dos líneas de texto a la altura de la cabecera: la segunda queda ilegible. Medir la letra
   resultante en px antes de entregar (#273, vuelta del director).

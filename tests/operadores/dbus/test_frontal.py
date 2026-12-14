@@ -6292,6 +6292,21 @@ class TestMarcaGaraiz(unittest.TestCase):
         self.assertLessEqual(max(ancho, alto), 5, 'y no más: sigue habiendo verde entre el punto y la «g»')
 
 
+class TestLemaDeInformacion(unittest.TestCase):
+    def test_el_lema_deja_hueco_antes_de_la_fila_de_idiomas(self):
+        # Probador del PR #273: el lema quedaba pegado (3–4 px) a «Euskara / Castellano / English». `.vista-info p` pone
+        # margin 0, así que la regla del lema necesita al menos esa especificidad (clase + clase) y 12 px abajo
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertRegex(html, r'<p class="info-lema" id="info-lema">[^<]*</p>\s*<div class="idioma-fila"', 'el lema, justo encima de los idiomas')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        abajo = []
+        for cuerpo in re.findall(r'(?:^|\})\s*\.vista-info \.info-lema\s*\{([^}]*)\}', css):
+            m = re.search(r'margin:\s*\S+\s+\S+\s+(\d+)px', cuerpo) or re.search(r'margin-bottom:\s*(\d+)px', cuerpo)
+            if m:
+                abajo.append(int(m.group(1)))
+        self.assertTrue(abajo and abajo[-1] >= 12, f'margen bajo el lema: {abajo}')
+
+
 class TestDireccionOficial(unittest.TestCase):
     """#275: la app dice de sí misma que está en https://gipuzkoa.garaiz.eus; la dirección anterior sigue sirviéndola igual."""
 
