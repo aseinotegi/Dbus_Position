@@ -4,10 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#02342e">
+  <!-- Marca (#265, #268): nombre, lema y logos salen de marca.js; aquí va lo que se lee antes del JS (pestaña, icono al
+       instalar, vista previa al compartir). test_frontal comprueba que dice lo mismo que marca.js y el manifiesto -->
+  <!-- Favicon en PNG por tamaños, sin SVG (el navegador usaría el SVG en todos): a 16 px la «g» con el punto, sin aguja -->
   <link rel="icon" href="marca/icono-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="marca/icono-16.png" type="image/png" sizes="16x16">
   <link rel="apple-touch-icon" href="marca/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <title>Gipuzkoa mugituz · bus, tren y bici en tiempo real</title>
+  <title>Garaiz · Bus, tren y bici de Gipuzkoa, en tiempo real</title>
+  <meta name="description" content="Bus, tren y bici de Gipuzkoa, en tiempo real">
+  <meta name="application-name" content="Garaiz">
+  <meta name="apple-mobile-web-app-title" content="Garaiz">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Garaiz">
+  <meta property="og:title" content="Garaiz">
+  <meta property="og:description" content="Bus, tren y bici de Gipuzkoa, en tiempo real">
+  <meta property="og:image" content="https://transporte.andersein.com/marca/compartir.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Garaiz">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""
         integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin=""
@@ -20,8 +36,9 @@
 <div class="app">
   <!-- Marca propia (no es una app oficial: el logo institucional solo con permiso) -->
   <header class="cabecera">
-    <!-- Logo propio (7/12/2026): el completo en la cabecera; el símbolo solo, en el icono de la app y espacios pequeños -->
-    <div class="marca"><img class="marca-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96"><img class="marca-simbolo" src="marca/simbolo.png" alt="Gipuzkoa mugituz" width="121" height="128"></div>
+    <!-- Logo de Garaiz (#268): símbolo y «garaiz» del dibujo, y el territorio en texto (lo pone marca.js); el símbolo solo, si no
+         cabe. Un solo nombre accesible para todo. Fondo blanco siempre: versión clara -->
+    <div class="marca" role="img" aria-label="Garaiz – Gipuzkoa" data-sin-traducir><span class="marca-rotulo"><img class="marca-logo" src="marca/garaiz.svg" alt="" width="371" height="116"><span class="marca-territorio" aria-hidden="true"></span></span><img class="marca-simbolo" src="marca/simbolo.svg" alt="" width="120" height="120"></div>
     <button class="boton-circulo" id="abrir-favoritas" hidden aria-label="Líneas de Dbus"></button>
     <!-- Arriba a la derecha: idioma («ES ▾», menú abajo) y qué transportes se ven -->
     <button class="selector-idioma" id="btn-idioma" aria-haspopup="true" aria-expanded="false" aria-controls="menu-idioma" data-sin-traducir>
@@ -76,13 +93,13 @@
     <!-- Información (7/12/2026): qué es, privacidad, fuentes e idioma. Se abre desde el logo y desde «i» -->
     <section class="vista-info" id="vista-info" hidden aria-label="Información" data-sin-traducir>
       <button class="vl-volver" id="info-volver"><span lang="es">‹ Mapa</span><span lang="eu">‹ Mapa</span><span lang="en">‹ Map</span></button>
-      <img class="info-logo" src="marca/logo-completo.png" alt="Gipuzkoa mugituz" width="312" height="96">
+      <img class="info-logo" src="marca/garaiz-gipuzkoa.svg" alt="Garaiz – Gipuzkoa" width="404" height="120">
+      <p class="info-lema" id="info-lema">Bus, tren y bici de Gipuzkoa, en tiempo real</p>
       <div class="idioma-fila" role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
         <button data-idioma="eu" lang="eu">Euskara</button><button data-idioma="es" lang="es">Castellano</button><button data-idioma="en" lang="en">English</button>
       </div>
       <button class="texto-grande" id="texto-grande" aria-pressed="false"><span class="texto-grande-aa" aria-hidden="true">A<b>A</b></span><span lang="es">Texto grande</span><span lang="eu">Testu handia</span><span lang="en">Large text</span><span class="pastilla" aria-hidden="true"></span></button>
       <div lang="es">
-        <p class="info-lema">El transporte de Gipuzkoa en un solo mapa: autobús, topo, tren y bici, dónde están y cuándo pasan.</p>
         <h2>Sobre el proyecto</h2>
         <p>Para moverte en transporte público por Gipuzkoa acabas saltando entre muchas apps y webs: una para el Dbus, otra para Lurraldebus, otra para el topo, otra para Renfe y otra para la bici. Es un lío. Por eso pensé que tenía sentido juntarlo todo en un solo sitio: qué pasa cerca de ti y cuándo, lo lleve quien lo lleve.</p>
         <p>Lo desarrollo yo, Ander Sein Otegui, por mi cuenta. Además de reunir los datos, cada día analizo lo que han hecho los autobuses para que las horas previstas sean cada vez más fiables.</p>
@@ -99,7 +116,6 @@
         <h2>Fuentes y licencias</h2>
       </div>
       <div lang="eu">
-        <p class="info-lema">Gipuzkoako garraioa mapa bakar batean: autobusa, topoa, trena eta bizikleta, non dauden eta noiz pasatzen diren.</p>
         <h2>Proiektuari buruz</h2>
         <p>Gipuzkoan garraio publikoan mugitzeko, aplikazio eta webgune askoren artean ibili behar izaten duzu: bat Dbuserako, beste bat Lurraldebuserako, beste bat toporako, beste bat Renferako eta beste bat bizikletarako. Nahaspila bat da. Horregatik pentsatu nuen zentzuzkoa zela dena leku bakarrean biltzea: zure inguruan zer dabilen eta noiz, nork kudeatzen duen axola gabe.</p>
         <p>Nik garatzen dut, Ander Sein Oteguik, nire kabuz. Datuak biltzeaz gain, egunero aztertzen dut autobusek zer egin duten, aurreikusitako orduak gero eta fidagarriagoak izan daitezen.</p>
@@ -116,7 +132,6 @@
         <h2>Iturriak eta lizentziak</h2>
       </div>
       <div lang="en">
-        <p class="info-lema">Gipuzkoa's public transport on one map: bus, topo, train and bike, where they are and when they come.</p>
         <h2>About the project</h2>
         <p>Getting around Gipuzkoa by public transport means jumping between lots of apps and websites: one for Dbus, another for Lurraldebus, another for the topo, another for Renfe and another for the bikes. It is a mess. So I thought it made sense to bring everything together in one place: what is coming near you and when, whoever runs it.</p>
         <p>I, Ander Sein Otegui, develop it on my own. As well as gathering the data, every day I analyse what the buses did so that the expected times keep getting more reliable.</p>

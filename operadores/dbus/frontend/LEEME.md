@@ -9,7 +9,8 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 
 | Módulo | Qué es | Importa |
 | --- | --- | --- |
-| `util.js`, `estado.js`, `informacion.js`, `hoja.js` | funciones puras; estado inicial; pestaña Información; hoja de abajo y pestañas de la app | nada |
+| `util.js`, `estado.js`, `informacion.js`, `hoja.js` | funciones puras; estado inicial; pestaña Información; hoja de abajo y pestañas de la app | nada (`informacion.js`: `marca.js`) |
+| `marca.js` | nombre, territorio, lema y logos de Garaiz (#265, #268): otro territorio u otro nombre se cambian aquí; título de la pestaña y lema de Información en el idioma elegido | nada |
 | `mapa.js`, `datos.js`, `movimiento.js`, `vias.js`, `horarios.js`, `trazados.js` | mapa de Leaflet; carga de /api/datos; movimiento por el recorrido; vías; horarios; recorridos de Dbus | `util.js` |
 | `centrar.js` | centrar un punto en la parte del mapa que se ve (sin cabecera, barra ni hojas) y el pulso de tu punto (#205) | nada |
 | `buses.js` | dibujo de los autobuses | `util.js`, `movimiento.js` |
@@ -51,6 +52,7 @@ y lo que se crea después se pide con funciones (`fuera.cargarLineas()`), así n
 - **Medir solapes de paradas** (manual, sin red, no es de la CI): `python operadores/dbus/frontend/humo/medir_solapes.py` (uso y definiciones en su cabecera;
   `--frontend` apunta a otra copia, p. ej. el main de antes, para comparar). Usa `humo/paradas-donostia.json`.
 - **No tocar contratos de la API** desde aquí: un dato nuevo se pide a backend.
+- **Marca** (#268): los vectoriales originales del director, sin tocar, están en `marca/originales/` (con los de Bizkaia, aún sin usar); en `marca/`, los retocados (aguja y punto en un solo trazado) y los PNG que salen de ellos con `humo/generar_marca.py`.
 
 ## Añadir un módulo
 

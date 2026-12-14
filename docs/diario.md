@@ -4,6 +4,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.81.0 · Garaiz visible y logo (#268, #272; PR #273)
+- Orden de la dirección #272: el nombre y el logo nuevos van por delante de #140; el director pidió desplegarlo hoy a
+  mano. frontend-marca hizo el PR; tras ver las capturas, el director pidió cuatro cambios (cabecera con «gipuzkoa»
+  como texto ≥ 11 px, logo más grande, maskable un 9 % menor, favicon de 16 px sin aguja), que hizo frontend-marca-2.
+  Aceptó tres desviaciones: sin modo oscuro en la app, pantalla de carga del manifiesto, lema en Información.
+- Hacia las 12:47–12:50 (14/12) se pararon solos el revisor del PR #273 y frontend-marca (ya entregado); nadie los paró y el uso estaba en normal (62 % semanal). Coincide con el reinicio de la ventana de 5 h (12:40). Se relanza frontend-marca-2 con la nota de relevo.
+- Orden #275: gipuzkoa.garaiz.eus responde desde hoy (Cloudflare, del director); la dirección antigua sigue sin
+  redirigir. La app hablará de sí misma con la dirección nueva en un PR aparte, con el punto del favicon de 16 px.
+  Favoritos al cambiar de dominio: #274 (espera-director).
+- Permiso puntual del director (no regla general): tarea nocturna de `equipo` a las 00:05, sin modelo, que reserva
+  los días del evaluador para la base de experimentos (instalada hoy) y se apaga sola a partir del 22/12; registro de
+  una línea por noche sin fechas. Margen «prudente» elegido por el director (#264): PR #271, espera al veredicto.
+
 ## 14/12/2026 (lunes) · v0.80.4 · Accesibilidad para las tiendas (#139, PR #270)
 - frontend-fichas-1 de principio a fin: revisor tres vueltas (bloqueo por placas sin `estiloPlaca` y axe sin huella;
   luego APROBADO dos veces) y probador dos vueltas (CAMBIOS: número del bus del mapa en blanco junto a la placa oscura,

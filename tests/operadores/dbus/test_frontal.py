@@ -2,6 +2,7 @@
 
 import os
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -217,22 +218,6 @@ class TestPagina(unittest.TestCase):
             self.assertEqual(version_publicada(Path(d) / 'no-existe.md'), 'desarrollo')
         self.assertIn('COPY CHANGELOG.md ./', (FRONTAL.parents[2] / 'Dockerfile').read_text(encoding='utf-8'))
 
-    def test_marca_gipuzkoa_mugituz(self):
-        # 7/12/2026: logo propio. El completo en la cabecera; el símbolo, en el icono de la app y la pestaña
-        import json
-        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
-        self.assertIn('src="marca/logo-completo.png" alt="Gipuzkoa mugituz"', cabecera)
-        manifiesto = json.loads((FRONTAL / 'manifest.webmanifest').read_text(encoding='utf-8'))
-        rutas = [i['src'] for i in manifiesto['icons']] + ['marca/icono-32.png', 'marca/apple-touch-icon.png',
-                                                           'marca/logo-completo.png', 'marca/simbolo.png']
-        for ruta in rutas:
-            self.assertTrue((FRONTAL / ruta).is_file(), ruta)
-        self.assertIn('maskable', {i['purpose'] for i in manifiesto['icons']})
-        verde = manifiesto['theme_color']
-        self.assertIn(f'--primario: {verde};', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), 'el mismo verde')
-        self.assertIn(f'<meta name="theme-color" content="{verde}">', html)
-
     def test_los_buses_no_giran_al_moverse(self):
         # Usuario (7/12/2026): al moverse por tandas muchos buses giraban sin parar. La burbuja (markercluster) los
         # quitaba y ponía en cada fotograma y el icono renacía con el rumbo viejo; la transición lo hacía girar
@@ -325,7 +310,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'viaje.js', 'buscalugar.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'marca.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -591,7 +576,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
@@ -717,7 +702,7 @@ const html = mk('html', 'es'), botones = ['eu', 'es', 'en'].map((c) => mk(null, 
 const porId = { 'info-volver': mk('info-volver'), 'texto-grande': mk('texto-grande'), 'idioma-codigo': mk('idioma-codigo'), 'btn-idioma': mk('btn-idioma'), 'menu-idioma': mk('menu-idioma') };
 const llamadas = [];
 globalThis.idioma = 'es'; globalThis.IDIOMAS = { eu: 'Euskara', es: 'Castellano', en: 'English' };
-globalThis.traducirPagina = () => {}; globalThis.cambiarIdioma = (c) => llamadas.push(c); globalThis.localStorage = { setItem() {} };
+globalThis.traducirPagina = () => {}; globalThis.t = (s) => s; globalThis.cambiarIdioma = (c) => llamadas.push(c); globalThis.localStorage = { setItem() {} };
 html.classList = { contains: () => false, toggle: () => false };
 globalThis.document = { documentElement: html, activeElement: null, addEventListener() {},
   querySelector: (sel) => porId[sel.slice(1)],
@@ -6073,3 +6058,218 @@ class TestAccesibilidad139(unittest.TestCase):
         self.assertIn('en el ordenador la cabecera de la lista no se oculta', humo)
         hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
         self.assertRegex(hoja, r"matchMedia\('\(min-width: 900px\)'\)")
+
+
+def leer_png(ruta):
+    """(ancho, alto, filas de píxeles RGB) de un PNG de 8 bits RGB o RGBA sin entrelazar, sin dependencias."""
+    import struct
+    import zlib
+    datos = Path(ruta).read_bytes()
+    assert datos[:8] == b'\x89PNG\r\n\x1a\n', ruta
+    pos, idat, cab = 8, b'', None
+    while pos < len(datos):
+        largo, tipo = struct.unpack('>I4s', datos[pos:pos + 8])
+        cuerpo = datos[pos + 8:pos + 8 + largo]
+        if tipo == b'IHDR':
+            cab = struct.unpack('>IIBBBBB', cuerpo)
+        elif tipo == b'IDAT':
+            idat += cuerpo
+        pos += 12 + largo
+    ancho, alto, bits, color, _, _, entrelazado = cab
+    assert bits == 8 and color in (2, 6) and not entrelazado, (ruta, cab)
+    bpp = 3 if color == 2 else 4
+    crudo, paso, filas, previa = zlib.decompress(idat), ancho * bpp, [], bytearray(ancho * bpp)
+    for y in range(alto):
+        filtro, linea = crudo[y * (paso + 1)], bytearray(crudo[y * (paso + 1) + 1:(y + 1) * (paso + 1)])
+        for i in range(paso):
+            a = linea[i - bpp] if i >= bpp else 0
+            b, c = previa[i], previa[i - bpp] if i >= bpp else 0
+            if filtro == 1:
+                linea[i] = (linea[i] + a) & 255
+            elif filtro == 2:
+                linea[i] = (linea[i] + b) & 255
+            elif filtro == 3:
+                linea[i] = (linea[i] + (a + b) // 2) & 255
+            elif filtro == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                linea[i] = (linea[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        filas.append([tuple(linea[x * bpp:x * bpp + 3]) for x in range(ancho)])
+        previa = linea
+    return ancho, alto, filas
+
+
+class TestMarcaGaraiz(unittest.TestCase):
+    """#268 y lo visible de #265 (orden #272): nombre, lema, logo e iconos de Garaiz en todos los sitios que se ven."""
+    VERDE, BLANCO = (0x00, 0x3F, 0x40), (0xFF, 0xFF, 0xFF)
+
+    def setUp(self):
+        self.html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.manifiesto = json.loads((FRONTAL / 'manifest.webmanifest').read_text(encoding='utf-8'))
+        # Sin marca.js (antes del cambio), cada prueba falla por lo suyo y no por no poder leerlo
+        js = (FRONTAL / 'marca.js').read_text(encoding='utf-8') if (FRONTAL / 'marca.js').is_file() else ''
+        self.marca = dict(re.findall(r"^\s+(\w+): '([^']*)',$", js, re.M))
+
+    def meta(self, atributo, nombre):
+        m = re.search(rf'<meta {atributo}="{re.escape(nombre)}" content="([^"]*)">', self.html)
+        self.assertIsNotNone(m, nombre)
+        return m.group(1)
+
+    def test_no_queda_el_nombre_antiguo_en_nada_de_lo_que_se_sirve(self):
+        for f in sorted(FRONTAL.rglob('*')):
+            if f.is_file() and 'humo' not in f.parts and f.suffix in ('.html', '.js', '.css', '.webmanifest', '.svg', '.json', '.md'):
+                self.assertFalse('mugituz' in f.read_text(encoding='utf-8').lower(), f'{f.relative_to(FRONTAL)} aún dice «Mugituz»')
+
+    def test_nombre_y_lema_salen_de_marca_js_y_dicen_lo_mismo_en_la_pagina_y_el_manifiesto(self):
+        nombre, lema = self.marca.get('nombre'), self.marca.get('lema')
+        self.assertEqual((nombre, self.marca.get('territorio')), ('Garaiz', 'Gipuzkoa'), 'nombre y territorio, en marca.js')
+        self.assertEqual(lema, 'Bus, tren y bici de Gipuzkoa, en tiempo real', 'lema A del director (14/12)')
+        self.assertIn(f'<title>{nombre} · {lema}</title>', self.html)
+        self.assertEqual((self.manifiesto['name'], self.manifiesto['short_name'], self.manifiesto['description']), (nombre, nombre, lema))
+        for atributo, clave, valor in (('name', 'description', lema), ('name', 'application-name', nombre),
+                                       ('name', 'apple-mobile-web-app-title', nombre), ('property', 'og:title', nombre),
+                                       ('property', 'og:site_name', nombre), ('property', 'og:description', lema)):
+            self.assertEqual(self.meta(atributo, clave), valor, clave)
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        self.assertEqual(i18n.count(f"'{lema}': "), 2, 'el lema, traducido al euskera y al inglés')
+
+    def test_logos_e_iconos_existen_con_su_tamano(self):
+        for clave in ('logo', 'logoOscuro', 'simbolo', 'icono', 'compartir'):
+            self.assertTrue((FRONTAL / self.marca.get(clave, '-')).is_file(), f'{clave} en marca.js y en marca/')
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        info = self.html.split('id="vista-info"')[1].split('</section>')[0]
+        self.assertIn(f'src="{self.marca.get("logoCabecera", "-")}" alt=""', cabecera)
+        self.assertIn(f'src="{self.marca["simbolo"]}" alt=""', cabecera)
+        self.assertIn(f'src="{self.marca["logo"]}" alt="Garaiz – Gipuzkoa"', info)
+        tamanos = {f'marca/icono-{n}.png': n for n in (16, 32, 192, 512)} | {'marca/apple-touch-icon.png': 180, 'marca/icono-maskable-512.png': 512}
+        for icono in self.manifiesto['icons']:
+            self.assertEqual(icono['sizes'], f"{tamanos[icono['src']]}x{tamanos[icono['src']]}", icono['src'])
+        self.assertEqual({i['purpose'] for i in self.manifiesto['icons']}, {'any', 'maskable'})
+        enlazados = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+\.png)"', self.html) + [i['src'] for i in self.manifiesto['icons']]
+        self.assertEqual(sorted(enlazados), sorted(tamanos), 'cada icono generado se usa en la página o en el manifiesto')
+        for ruta, lado in tamanos.items():
+            ancho, alto, filas = leer_png(FRONTAL / ruta)
+            self.assertEqual((ancho, alto), (lado, lado), ruta)
+            self.assertEqual(filas[0][0], self.VERDE, f'{ruta}: icono opaco sobre el verde del logo')
+        # Criterio 6: los colores del logo no obligan a cambiar los de la app (barra del navegador y botones, con su verde)
+        verde = self.manifiesto['theme_color']
+        self.assertIn(f'--primario: {verde};', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), 'el mismo verde')
+        self.assertIn(f'<meta name="theme-color" content="{verde}">', self.html)
+
+    def test_la_imagen_al_compartir_es_el_logo_para_fondo_oscuro_sobre_el_verde(self):
+        imagen = self.meta('property', 'og:image')
+        self.assertRegex(imagen, r'^https://[^/]+/' + re.escape(self.marca.get('compartir', '-')) + '$', 'dirección absoluta (WhatsApp, Telegram)')
+        self.assertEqual((self.meta('property', 'og:image:width'), self.meta('property', 'og:image:height')), ('1200', '630'))
+        self.assertEqual(self.meta('name', 'twitter:card'), 'summary_large_image')
+        ancho, alto, filas = leer_png(FRONTAL / self.marca['compartir'])
+        self.assertEqual((ancho, alto), (1200, 630))
+        self.assertEqual(filas[0][0], self.VERDE)
+        blancos = sum(1 for f in filas[::5] for p in f[::5] if p == self.BLANCO)
+        self.assertGreater(blancos, 500, 'el rótulo va en blanco: la versión para fondo oscuro')
+
+    def test_cada_fondo_lleva_su_version_del_logo(self):
+        # La cabecera y la Información son blancas siempre (la app no tiene modo oscuro): versión clara. Si un día la app
+        # cambia de fondo con el modo oscuro del sistema, el logo tiene que cambiar con él a la versión -oscuro.
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertIn('-oscuro', self.marca.get('logoOscuro', ''))
+        self.assertNotIn('-oscuro', self.marca['logo'])
+        if 'prefers-color-scheme: dark' in css or 'prefers-color-scheme:dark' in css:
+            self.assertIn(self.marca['logoOscuro'], self.html + css, 'modo oscuro sin el logo para fondo oscuro')
+        claro = (FRONTAL / self.marca['logo']).read_text(encoding='utf-8')
+        oscuro = (FRONTAL / self.marca['logoOscuro']).read_text(encoding='utf-8')
+        self.assertEqual(claro.replace('#003F40', '#FFFFFF'), oscuro, 'la oscura es la clara con el verde en blanco')
+
+    def test_retoque_a_aguja_y_punto_son_una_sola_forma_y_lo_demas_queda_igual(self):
+        trazos = lambda s: re.findall(r"<path fill='(#[0-9A-F]{6})'[^>]*d='([^']*)'/>", s)
+        for nombre in ('simbolo.svg', 'app.svg', 'garaiz-gipuzkoa.svg', 'garaiz-gipuzkoa-oscuro.svg'):
+            for carpeta in ('marca/originales', 'marca'):
+                self.assertTrue((FRONTAL / carpeta / nombre).is_file(), f'{carpeta}/{nombre}')
+            original = trazos((FRONTAL / 'marca' / 'originales' / nombre).read_text(encoding='utf-8'))
+            retocado = trazos((FRONTAL / 'marca' / nombre).read_text(encoding='utf-8'))
+            azules = [d for c, d in retocado if c == '#009DFF']
+            self.assertEqual(len(azules), 1, f'{nombre}: la aguja y el punto, un solo trazado')
+            self.assertEqual(azules[0].count('M'), 1, f'{nombre}: y un solo contorno (sin el círculo encima, que dejaba la línea fina)')
+            self.assertEqual([x for x in retocado if x[0] != '#009DFF'], [x for x in original if x[0] != '#009DFF'],
+                             f'{nombre}: nada más cambia (ni forma ni color)')
+
+    def test_el_titulo_y_el_lema_de_informacion_en_el_idioma_elegido(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        guion = ("const m = await import(process.argv[2] + '/marca.js');\n"
+                 "const lema = { textContent: '' }, doc = { title: '', querySelector: (s) => (s === '#info-lema' ? lema : null) };\n"
+                 "m.aplicarMarca(doc, (s) => ({ 'Bus, tren y bici de Gipuzkoa, en tiempo real': 'EU' })[s] || s);\n"
+                 "console.log(JSON.stringify([doc.title, lema.textContent]));\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'marca.mjs').write_text(guion, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'marca.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(json.loads(r.stdout), ['Garaiz · EU', 'EU'])
+        self.assertIn('aplicarMarca(document, t)', (FRONTAL / 'informacion.js').read_text(encoding='utf-8'))
+
+    def trazos(self, ruta):
+        return re.findall(r"<path [^>]*/>", (FRONTAL / ruta).read_text(encoding='utf-8'))
+
+    def test_la_cabecera_lleva_el_simbolo_y_garaiz_del_dibujo_sin_el_rotulo_gipuzkoa(self):
+        # Director (14/12): escalar el logo entero dejaba «gipuzkoa» en 5 px de letra. En la cabecera, un SVG derivado sin
+        # los trazados del rótulo «gipuzkoa»; los que quedan, idénticos al logo
+        self.assertTrue((FRONTAL / self.marca.get('logoCabecera', '-')).is_file(), 'logoCabecera en marca.js y en marca/')
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        self.assertIn(f'class="marca-logo" src="{self.marca["logoCabecera"]}"', cabecera)
+        logo, derivado = self.trazos(self.marca['logo']), self.trazos(self.marca['logoCabecera'])
+        rotulo = [t for t in logo if "translate(125 76)" in t]
+        self.assertEqual(len(rotulo), 1, 'el rótulo «gipuzkoa» del dibujo, un trazado')
+        self.assertEqual(derivado, [t for t in logo if t not in rotulo], 'el símbolo y «garaiz», idénticos y sin «gipuzkoa»')
+
+    def test_el_territorio_es_texto_de_marca_js_legible_y_el_logo_se_anuncia_una_vez(self):
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        nombre = f"{self.marca.get('nombre')} – {self.marca.get('territorio')}"   # sin marca.js, falla por aserción
+        self.assertEqual(re.findall(r'aria-label="([^"]*)"', cabecera.split('</div>')[0]), [nombre], 'un solo nombre accesible')
+        self.assertIn(f'<div class="marca" role="img" aria-label="{nombre}"', cabecera)
+        self.assertEqual(re.findall(r'<img [^>]*alt="([^"]*)"', cabecera.split('</div>')[0]), ['', ''], 'las imágenes, sin leerse otra vez')
+        self.assertIn('<span class="marca-territorio" aria-hidden="true"></span>', cabecera, 'el territorio no va escrito en index.html')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        letras = [float(x) for r in re.findall(r'\.marca-territorio\s*\{([^}]*)\}', css) for x in re.findall(r'font-size:\s*([\d.]+)px', r)]
+        self.assertTrue(letras and min(letras) >= 11, f'«gipuzkoa» en texto de 11 px o más ({letras})')
+        # «garaiz» (261 unidades del dibujo) mide al menos lo que medía «gipuzkoa» en el logo anterior: 312 de 96 px de alto,
+        # a 34 px en el móvil desde 360 px (110,5 px) y a 40 px desde 900 px (130 px)
+        movil = re.search(r'(?<![{ ])\.cabecera \.marca\s*\{\s*--u:\s*([\d.]+)px', css)
+        ancha = re.search(r'@media \(min-width: 900px\)\s*\{\s*\.cabecera \.marca\s*\{\s*--u:\s*([\d.]+)px', css)
+        self.assertTrue(movil and ancha, 'la unidad del dibujo, en el móvil y desde 900 px')
+        self.assertGreaterEqual(261 * float(movil.group(1)), 312 * 34 / 96)
+        self.assertGreaterEqual(261 * float(ancha.group(1)), 312 * 40 / 96)
+        self.assertNotRegex(css, r'@media \(max-width: 3[6-9]\dpx\)\s*\{\s*\.cabecera \.marca\s*\{\s*--u', 'desde 360 px, sin encoger')
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        guion = ("const m = await import(process.argv[2] + '/marca.js');\n"
+                 "const t = { textContent: '' }, logo = { a: {}, setAttribute(k, v) { this.a[k] = v; } };\n"
+                 "const doc = { title: '', querySelector: (s) => ({ '.marca-territorio': t, '.cabecera .marca': logo })[s] || null };\n"
+                 "m.aplicarMarca(doc, (s) => s);\n"
+                 "console.log(JSON.stringify([t.textContent, logo.a['aria-label']]));\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'marca.mjs').write_text(guion, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'marca.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(json.loads(r.stdout), [self.marca.get('territorio'), nombre])
+
+    def test_el_icono_adaptable_deja_holgura_dentro_de_la_zona_segura(self):
+        # Director (14/12): la «g» tocaba el círculo seguro (radio 40 % del lado) abajo a la izquierda. Se mide el PNG: el
+        # píxel del dibujo más lejano del centro, como mucho al 92 % de ese radio
+        lado, _, filas = leer_png(FRONTAL / 'marca' / 'icono-maskable-512.png')
+        radio = max(math.hypot(x + .5 - lado / 2, y + .5 - lado / 2) for y, f in enumerate(filas) for x, p in enumerate(f)
+                    if max(abs(a - b) for a, b in zip(p, self.VERDE)) > 24)
+        self.assertLessEqual(radio / (0.4 * lado), 0.92, f'el dibujo llega al {radio / (0.4 * lado):.1%} del radio seguro')
+
+    def test_el_favicon_de_16_px_es_la_g_con_el_punto_sin_aguja(self):
+        self.assertTrue((FRONTAL / self.marca.get('icono16', '-')).is_file(), 'icono16 en marca.js y en marca/')
+        app, a16 = self.trazos(self.marca['icono']), self.trazos(self.marca['icono16'])
+        self.assertEqual([t for t in a16 if '#009DFF' not in t], [t for t in app if '#009DFF' not in t], 'la «g», la misma')
+        azul = [t for t in a16 if '#009DFF' in t]
+        self.assertEqual(len(azul), 1)
+        self.assertIn("d='M67.5 47A7.5 7.5 0 1 1 52.5 47A7.5 7.5 0 1 1 67.5 47Z'", azul[0], 'solo el punto del dibujo, sin aguja')
+        # En el PNG, el azul se queda en el punto (centro 8; 6,27 px): la aguja lo llevaba arriba a la derecha
+        _, _, filas = leer_png(FRONTAL / 'marca' / 'icono-16.png')
+        azules = [(x, y) for y, f in enumerate(filas) for x, p in enumerate(f) if p[2] - p[0] > 90 and p[2] > p[1] + 20]
+        self.assertTrue(azules)
+        self.assertLessEqual(max(math.hypot(x + .5 - 8, y + .5 - 47 * 16 / 120) for x, y in azules), 1.5, azules)
+        # Sin favicon SVG: el navegador lo usaría a todos los tamaños (con la aguja también a 16 px)
+        self.assertNotRegex(self.html, r'<link rel="icon"[^>]*svg')
