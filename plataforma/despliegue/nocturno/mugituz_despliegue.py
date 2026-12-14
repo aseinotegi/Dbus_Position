@@ -35,6 +35,10 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Copia literal de plataforma.comun.identidad.USER_AGENT: el guion se instala como un único fichero y no importa
+# el paquete; tests/plataforma/test_despliegue_nocturno.py comprueba que coinciden (#276).
+USER_AGENT = 'Garaiz (+https://gipuzkoa.garaiz.eus)'
+
 
 @dataclass
 class Config:
@@ -97,7 +101,7 @@ class Sistema:
 
     def json_url(self, url):
         peticion = urllib.request.Request(url, headers={'Accept': 'application/vnd.github+json',
-                                                        'User-Agent': 'mugituz-despliegue'})
+                                                        'User-Agent': USER_AGENT})
         with urllib.request.urlopen(peticion, timeout=30) as r:  # noqa: S310 (API pública de GitHub)
             return json.load(r)
 
