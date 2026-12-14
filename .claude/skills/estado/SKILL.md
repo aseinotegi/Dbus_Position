@@ -5,7 +5,7 @@ description: Resumen para el director de lo que está en curso, bloqueado, pendi
 Solo lectura. Reúne:
 - Issues abiertos por etiqueta (`en-curso`, `bloqueado`, `espera-director`) y PR abiertos con su revisión y CI.
 - Última versión del CHANGELOG, última etiqueta y qué versión corre en producción (Información de la app,
-  `https://transporte.andersein.com/salud` y `/api/analitica`; el diagnóstico por SSH solo si hace falta).
+  `https://gipuzkoa.garaiz.eus/salud` y `/api/analitica`; el diagnóstico por SSH solo si hace falta).
 - Último informe del evaluador y estado de la base de experimentos.
 - Uso consumido por las sesiones programadas (fichero de uso de experimentos, si existe).
 
