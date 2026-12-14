@@ -13,4 +13,6 @@ Experimentos de posición y llegada. Máximo 80 líneas; lo viejo se borra. Cada
 ## Errores que no se repiten
 - **El panel de 14 días incluye los días que reserve el evaluador**: no elegir celdas ni umbrales mirando días que
   luego sirvan de reserva (#260).
+- **El panel no sirve para calibrar percentiles de cola** (p95, p5): guarda resúmenes (mediana, p90, aciertos),
+  no cada error. Para el margen prudente hacen falta los errores individuales: base de experimentos (#264, PR #271).
 - Fichas H1–H3 en `experimentos/cola_llegada/fichas.md` (rama permanente), escritas antes de cualquier resultado.
