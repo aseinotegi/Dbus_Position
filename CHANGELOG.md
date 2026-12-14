@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.80.3] · 14/12/2026 · Medimos lo que más molesta: el bus que llega antes de lo dicho
+- El análisis diario mide ahora cuántas veces el autobús llega más de un minuto antes de lo que decíamos cuando
+  faltaban entre 2 y 10 minutos, y cuántas veces lo dibujamos más de 150 m por detrás de donde está, por línea, franja
+  y parada. Son los dos fallos que más molestan, y a partir de ahora ninguna mejora de la previsión se aprueba si los
+  empeora. No cambia nada de lo que ves todavía.
+
 ## [0.80.2] · 14/12/2026 · Por qué se quedan quietos los buses en el mapa
 - El análisis diario mide ahora por qué un autobús se queda quieto en el mapa mientras el de verdad avanza: espera en
   cabecera, falta de GPS reciente, tope de paradas u otras causas, por línea y por hora. No cambia nada de lo que ves
