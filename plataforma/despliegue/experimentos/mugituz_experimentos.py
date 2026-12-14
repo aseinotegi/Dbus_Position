@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Base de experimentos de gipuzkoa mugituz en la Raspberry (#91).
+"""Base de experimentos de Garaiz en la Raspberry (#91).
 
 Restaura la copia verificada de las 03:30 en un PostgreSQL 17 aparte (contenedor «mugituz-experimentos», con su
 propio volumen y solo en 127.0.0.1), nunca en la base de producción. Deja dos bases de solo lectura:

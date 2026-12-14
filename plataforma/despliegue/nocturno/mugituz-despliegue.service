@@ -1,5 +1,5 @@
 [Unit]
-Description=Despliegue nocturno de gipuzkoa mugituz (#91)
+Description=Despliegue nocturno de Garaiz (#91)
 After=docker.service network-online.target
 Wants=network-online.target
 

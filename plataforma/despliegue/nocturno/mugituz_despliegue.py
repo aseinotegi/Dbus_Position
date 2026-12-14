@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Despliegue nocturno de gipuzkoa mugituz en la Raspberry (#91).
+"""Despliegue nocturno de Garaiz en la Raspberry (#91).
 
 Se instala como /usr/local/sbin/mugituz-despliegue (de root, 0755) y se ejecuta como `as` mediante una regla de
 sudo con órdenes fijas, sin argumentos libres ni variables de entorno:
