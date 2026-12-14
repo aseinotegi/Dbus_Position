@@ -29,7 +29,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     h.dataset.abierta = String(nueva);
     if (nueva) fuera.alSubirHoja?.();      // subir la hoja (asa, arrastre o «Ver lista») cierra el seguimiento de un bus
     $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
-    $('#hoja-boton').textContent = t(nueva ? 'Ver mapa ▾' : 'Ver lista ▴');
+    $('#hoja-boton').textContent = t(nueva ? 'Ocultar lista ▾' : 'Ver lista ▴');
   }
   // Tocar la cabecera abre o cierra; arrastrarla, también. El arrastre no llega al navegador (con «touch-action: none»),
   // que antes lo tomaba por «tirar para recargar» y recargaba la página.

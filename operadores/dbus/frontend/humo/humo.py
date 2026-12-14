@@ -2,6 +2,7 @@
 
 Sin red real: la API se sustituye por datos de prueba (`page.route`) y los teselas se cortan. Las librerías de
 terceros (Leaflet, MapLibre...) vienen del CDN de index.html; se descargan una vez a una carpeta de caché.
+axe-core (#139, accesibilidad) se baja igual a esa caché y se inyecta solo en la prueba: la app no lo carga.
 
 Uso (venv aparte, no es dependencia del proyecto):
     python -m venv .venv-humo && .venv-humo/bin/pip install playwright
@@ -112,7 +113,7 @@ SIMULACION = {
 
 
 # Cadenas castellanas que ya salieron en euskera/inglés (P1, 10/12/2026): no deben volver a verse con la app en otra lengua
-CASTELLANO = re.compile(r'Acerca de los datos|Ver mapa|Ver lista|Ningún vehículo|solo horario, sin posición|'
+CASTELLANO = re.compile(r'Acerca de los datos|Ocultar lista|Ver lista|Ningún vehículo|solo horario, sin posición|'
                         r'Datos: operadores|Bici: dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
 # Texto visible y atributos accesibles; devuelve los que siguen en castellano: o están en la lista de arriba, o son
 # una clave del diccionario (texto fuente) que no se tradujo
@@ -3421,7 +3422,7 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, c
                 or any(abs(antes['boton'][k] - ahora['boton'][k]) > 0.5 for k in ('top', 'left')):
             fallos.append(f'{donde}: {paso}: ↻ debe medir 44×44 y no moverse ({antes["boton"]} → {ahora["boton"]})')
         if pisa(ahora['boton'], ahora['ver']) or pisa(ahora['boton'], ahora['titulo']) or pisa(ahora['boton'], ahora['sub']):
-            fallos.append(f'{donde}: {paso}: ↻ se solapa con «Ver mapa» o con el título ({ahora["boton"]}, {ahora["ver"]}, {ahora["titulo"]})')
+            fallos.append(f'{donde}: {paso}: ↻ se solapa con «Ocultar lista» o con el título ({ahora["boton"]}, {ahora["ver"]}, {ahora["titulo"]})')
         if any(abs(antes['titulo'][k] - ahora['titulo'][k]) > 0.5 for k in ('width', 'height')):
             fallos.append(f'{donde}: {paso}: el título se parte distinto ({antes["titulo"]} → {ahora["titulo"]})')
         if ahora['flotan']:
@@ -3964,6 +3965,179 @@ def comprobar_paradas_tras_cerca(nav, base, cache, lengua, capturas=None):
     print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
+# #139: accesibilidad para salir a las tiendas. axe-core solo en la prueba (de la caché del humo, nunca en la app)
+AXE = 'https://unpkg.com/axe-core@4.10.3/axe.min.js'
+# Lo pulsable que se mide; los enlaces dentro de un párrafo quedan fuera (WCAG 2.5.5 los exime) y las marcas del mapa tienen su prueba (#165)
+JS_TACTILES = """() => {
+  const sel = 'button, a[href], input:not([type=hidden]), select, summary, [role=button], [role=tab], [role=link], [tabindex]:not([tabindex="-1"])';
+  const fuera = '.leaflet-marker-icon, .leaflet-marker-pane *, .leaflet-control-attribution a, .leaflet-control-attribution *';
+  return [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      && !e.closest(fuera) && !e.closest('[inert], [aria-hidden=true]') && !(e.tagName === 'A' && e.closest('p, li.texto, .nota, .acerca-texto')))
+    .map((e) => { const r = e.getBoundingClientRect();
+      return { que: (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' «' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30) + '»',
+        w: Math.round(r.width), h: Math.round(r.height) }; })
+    .filter((m) => m.w > 0 && m.h > 0 && (m.w < 44 || m.h < 44));
+}"""
+# Lo que axe no mide: los bordes de control y los iconos (3:1, WCAG 1.4.11) y el texto de las pestañas sobre la barra translúcida
+# (axe lo deja «incompleto»). El fondo es la mezcla de los fondos de los antepasados sobre blanco
+JS_CONTRASTE = """() => {
+  const rgba = (c) => { const m = c.match(/[\\d.]+/g); return m ? [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]] : null; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+  const razon = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const sobre = (c, f) => [0, 1, 2].map((i) => c[i] * c[3] + f[i] * (1 - c[3]));
+  const fondo = (e) => { const capas = []; for (let x = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c && c[3] > 0) capas.push(c); if (c && c[3] === 1) break; }
+    return capas.reverse().reduce((f, c) => sobre(c, f), [255, 255, 255]); };
+  const nombre = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' «' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30) + '»';
+  const visible = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 0;
+  const mal = [];
+  for (const e of document.querySelectorAll('button, input:not([type=checkbox]):not([type=radio]), select, [role=tab]')) {
+    if (!visible(e) || e.closest('.leaflet-marker-pane')) continue;
+    const st = getComputedStyle(e), w = parseFloat(st.borderTopWidth), c = rgba(st.borderTopColor);
+    if (!(w >= 1 && st.borderTopStyle !== 'none' && c && c[3] > 0)) continue;
+    const f = fondo(e.parentElement), r = razon(sobre(c, f), f), propio = razon(fondo(e), f);
+    if (r < 3 && propio < 3) mal.push(`borde de ${nombre(e)}: ${r.toFixed(2)}:1 (mínimo 3:1)`);
+  }
+  for (const v of document.querySelectorAll('button svg, .control svg')) {
+    if (!visible(v)) continue;
+    const pintado = [...v.querySelectorAll('path, circle, rect')].find((x) => getComputedStyle(x).fill !== 'none') || v, st = getComputedStyle(pintado);
+    const c = rgba(st.fill !== 'none' ? st.fill : st.stroke); if (!c) continue;
+    let degradado = false; for (let x = v.parentElement; x && x !== document.body; x = x.parentElement) { if (getComputedStyle(x).backgroundImage !== 'none') degradado = true; if (x.matches('button')) break; }
+    if (degradado) continue;      // sobre un degradado (el disco de Dbus) no se puede medir así
+    const f = fondo(v.parentElement), r = razon(sobre(c, f), f);
+    if (r < 3) mal.push(`icono de ${nombre(v.closest('button') || v)}: ${r.toFixed(2)}:1 (mínimo 3:1)`);
+  }
+  for (const e of document.querySelectorAll('.pestana-app span')) {
+    if (!visible(e)) continue;
+    const r = razon(rgba(getComputedStyle(e).color), fondo(e));
+    if (r < 4.5) mal.push(`texto de la pestaña «${e.textContent}»: ${r.toFixed(2)}:1 (mínimo 4,5:1)`);
+  }
+  return mal;
+}"""
+JS_AXE = """async () => { const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    resultTypes: ['violations'] });
+  return r.violations.map((v) => ({ id: v.id, impacto: v.impact, n: v.nodes.length, nodos: v.nodes.slice(0, 4).map((n) => n.target.join(' ') + (n.any[0]?.message ? ' — ' + n.any[0].message : '')) })); }"""
+
+
+def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, informe=None):
+    """#139: en Mapa, Cerca, «¿A dónde vas?» con opciones, ficha de parada, ficha de línea, Favoritos e Información, axe-core sin
+    violaciones «serious» ni «critical» (WCAG 2.1 A y AA: contraste, nombres accesibles…) y todo lo pulsable de 44×44 px o más.
+    Las «moderate» y «minor» no fallan: van a `informe` (una lista) para el PR."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde, movil = [], f'accesibilidad ({lengua}, {ancho} px)', ancho < 900
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS if q.get('q', '').lower().startswith('ama') else ADV_ORIGENES}
+        elif ruta == '/api/plan/planificar':
+            h = q.get('hora', '18:00')
+            cuerpo = {'fecha': q.get('fecha'), 'hora': h, 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario(h, h, h, 'BU08'), adv_itinerario(h, h, h, '28', '#2b8a3e'), adv_andando(h, h)]}
+        elif ruta == '/api/plan/favoritas':
+            pedidas = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get('l', [])
+            modelo = SALIDAS[ruta]['favoritas'][0]
+            cuerpo = {'favoritas': [{**modelo, 'operador': x.split(':')[0], 'linea': x.split(':')[1]} for x in pedidas]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify([{{id: 'euskotren:1', nombre: 'Amara',
+        grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}]));""")
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+    ev = pag.evaluate
+    pulsar = (lambda sel: tocar(pag, sel)) if movil else (lambda sel: pag.locator(sel).first.click(timeout=5000))
+
+    def medir(pantalla):
+        pag.wait_for_timeout(400)          # transiciones de la hoja (0,2 s)
+        if not ev('!!window.axe'):
+            pag.add_script_tag(content=desde_cache(cache, AXE).decode())
+        for v in ev(JS_AXE):
+            linea = f'{donde} {pantalla}: axe {v["impacto"]} {v["id"]} ×{v["n"]}: {v["nodos"]}'
+            if v['impacto'] in ('serious', 'critical'):
+                fallos.append(linea)
+            elif informe is not None:
+                informe.append(linea)
+        fallos.extend(f'{donde} {pantalla}: contraste: {x}' for x in ev(JS_CONTRASTE))
+        fallos.extend(f'{donde} {pantalla}: objetivo táctil de {m["w"]}×{m["h"]} px (mínimo 44×44): {m["que"]}' for m in ev(JS_TACTILES))
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-a11y-{lengua}-{ancho}-{pantalla}.png')
+
+    def vista(v):
+        pulsar(f'.pestana-app[data-vista="{v}"]')
+        pag.wait_for_function('v => document.body.dataset.vista === v', arg=v, timeout=3000)
+        pag.wait_for_load_state('networkidle')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_selector('.icono-parada.leaflet-marker-icon', timeout=8000)
+        medir('mapa')
+        esperar_mapa_quieto(pag)
+        punto = ev("""(() => { const m = document.querySelector('#mapa').getBoundingClientRect();
+          for (const i of document.querySelectorAll('.icono-parada.leaflet-marker-icon')) { const r = i.getBoundingClientRect();
+            const x = r.x + r.width / 2, y = r.y + r.height / 2;
+            if (x > 10 && x < innerWidth - 10 && y > m.y + 70 && y < innerHeight - 200 && i.contains(document.elementFromPoint(x, y))) return [x, y]; }
+          return null; })()""")
+        if not punto:
+            raise PlaywrightTimeout('ninguna parada tocable en el mapa')
+        (pag.touchscreen.tap if movil else pag.mouse.click)(*punto)
+        if movil:        # en el móvil, la ficha sale en la hoja; en el ordenador, en una ventana sobre el mapa
+            pag.wait_for_function("!document.querySelector('#hoja-parada').hidden", timeout=5000)
+        else:
+            pag.wait_for_selector('.leaflet-popup .popup-parada', timeout=5000)
+        pag.wait_for_load_state('networkidle')
+        medir('parada')
+        pulsar('#hoja-parada-cerrar' if movil else '.leaflet-popup-close-button')
+        vista('cerca')
+        pag.wait_for_selector('.cerca-marca', timeout=5000)
+        if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+            pulsar('#hoja-asa')
+        medir('cerca')
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        pulsar('#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length > 1", timeout=8000)
+        medir('a-donde-vas')
+        pulsar('#adv-fila-0')
+        pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
+        medir('a-donde-vas-opcion')
+        vista('lineas')
+        pulsar('.vl-linea[data-linea="E5"]')
+        pag.wait_for_selector('#vl-fav', timeout=5000)
+        pag.wait_for_load_state('networkidle')
+        medir('linea')
+        vista('favoritos')
+        pag.wait_for_selector('#fav-paradas li.salida', timeout=5000)
+        medir('favoritos')
+        vista('info')
+        medir('info')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se llega a todas las pantallas: {e}')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-a11y-{lengua}-{ancho}-error.png')
+    ctx.close()
+    return fallos
+
 
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
@@ -3988,7 +4162,7 @@ def main(argv=None) -> int:
     cache.mkdir(parents=True, exist_ok=True)
     srv = servidor_estatico()
     base = f'http://127.0.0.1:{srv.server_port}'
-    fallos, sin_dato = [], set()
+    fallos, sin_dato, avisos_a11y = [], set(), []
     estado_humo = {'pasado': False, 'linea': 0, 'parada': 0, 'tramo': 0}
     if a.junto_al_bus:
         SALIDAS['/api/plan/paradas'] = {'paradas': SALIDAS['/api/plan/paradas']['paradas'] + [PARADA_JUNTO_AL_BUS]}
@@ -4218,10 +4392,13 @@ def main(argv=None) -> int:
             fallos += comprobar_pilas_reales(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_buscalugar_cerca(nav, base, cache, a.lengua, a.ancho, a.capturas)
+            for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
+                fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
     fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
+    print(''.join(f'aviso (no falla): {x}\n' for x in avisos_a11y), end='')        # axe «moderate» y «minor» (#139)
     print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {"con" if a.con_ubicacion else "sin"} ubicación, {a.modo})')
     return 1 if fallos else 0
 

@@ -5927,3 +5927,83 @@ class TestSeguirUnTrenDesdeLaVia(unittest.TestCase):
         self.assertTrue(240 <= e['d'] <= 250, e)
         self.assertIsNotNone(e['pegado'], f'una vía a {e["d"]} m al este (dentro de 250 m) se tiene que encontrar')
         self.assertLessEqual(e['pegado'], 250)
+
+
+# #139: el texto de cada placa de línea, a 4,5:1 sobre su fondo (la 29 de Dbus, #2b8a3e, llevaba blanco a 4,4:1)
+HARNES_139 = r"""
+globalThis.t = (k) => k;
+const s = await import(process.argv[2] + '/salidas.js');
+const u = await import(process.argv[2] + '/util.js');
+const colores = [...u.PALETA, ...Object.values(u.HEX), '#2b8a3e', '#ffcc00', '#f2c500', '#7fb98c', '#0a67b5', '#3aa935', '#e30613', '#808080', '#ffffff', '#000000',
+  s.tonoSentido('#2b8a3e', 1), s.tonoSentido('#00838f', 1)];
+console.log(JSON.stringify({ placas: colores.map((c) => [c, s.estiloPlaca(c)]), noHex: [s.estiloPlaca('#abc'), s.estiloPlaca(undefined)], igual: s.fondoLegible('#1864ab') }));
+"""
+
+
+def _razon(a, b):
+    def lum(h):
+        h = h.lstrip('#')
+        v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+    x, y = lum(a), lum(b)
+    return (max(x, y) + .05) / (min(x, y) + .05)
+
+
+class TestAccesibilidad139(unittest.TestCase):
+    """#139 (lo justo para las tiendas): placas legibles, el asa de la hoja con nombre, «Ocultar lista» en vez de «Ver mapa» y
+    ningún botón dentro de otro. axe, 44 px y contraste en pantalla: `comprobar_accesibilidad` del humo."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestAccesibilidad139._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h139.mjs'
+                guion.write_text(HARNES_139, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestAccesibilidad139._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestAccesibilidad139._salida
+
+    def test_el_texto_de_cada_placa_llega_a_4_5(self):
+        for color, estilo in self.s['placas']:
+            m = re.fullmatch(r'--c:(#[0-9a-f]{6});color:(#[0-9a-f]{6}|#fff)', estilo)
+            self.assertIsNotNone(m, estilo)
+            fondo, tinta = m.group(1), m.group(2).replace('#fff', '#ffffff')
+            self.assertGreaterEqual(_razon(fondo, tinta), 4.5, f'{color} → {estilo}')
+
+    def test_un_color_que_ya_se_lee_no_cambia(self):
+        self.assertEqual(self.s['igual'], '#1864ab')
+        self.assertEqual(dict(self.s['placas'])['#000000'], '--c:#000000;color:#fff')
+
+    def test_un_color_raro_no_rompe(self):
+        self.assertEqual(self.s['noHex'], ['--c:#abc;color:#fff', '--c:undefined;color:#fff'])
+
+    def test_el_asa_de_la_hoja_tiene_nombre_y_su_texto_se_entiende(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        asa = re.search(r'<button[^>]*id="hoja-asa"[^>]*>', html).group(0)
+        self.assertIn('aria-label="Lista"', asa)
+        self.assertIn('aria-describedby="resumen subresumen"', asa, 'el resumen («3 paradas…») se sigue oyendo')
+        hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
+        self.assertNotIn('Ver mapa', hoja, '«Ver mapa ▾» con la lista abierta no decía qué hace: baja la lista')
+        self.assertIn("'Ocultar lista ▾'", hoja)
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ("'Ocultar lista ▾'", "'Lista'"):
+            self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
+
+    def test_ningun_boton_dentro_de_otro_control(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        for summary in re.findall(r'<summary>(.*?)</summary>', html, flags=re.S):
+            self.assertNotIn('<button', summary, 'un botón dentro de <summary> (la «i» de «Acerca de los datos»)')
+        mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
+        self.assertNotIn("creditos.setAttribute('role', 'button')", mapa, 'los créditos abiertos, con enlaces dentro, no son un botón')
+
+    def test_axe_solo_en_la_prueba(self):
+        for f in [FRONTAL / 'index.html', *FRONTAL.glob('*.js')]:
+            self.assertNotRegex(f.read_text(encoding='utf-8'), r'axe-core|axe\.min\.js', f'{f.name}: axe-core no va en la app')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):.*\n.*comprobar_accesibilidad\(', 'el humo mide en el móvil y en el ordenador')

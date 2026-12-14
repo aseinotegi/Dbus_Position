@@ -343,7 +343,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .pestanas-hoja button[aria-selected="true"] { background: var(--amarillo); }
 .cerca-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .boton-verde, .boton-borde {
-  height: 40px; padding: 0 14px; border-radius: 999px; font-weight: 700; cursor: pointer; font-size: .85rem;
+  height: 44px; padding: 0 14px; border-radius: 999px; font-weight: 700; cursor: pointer; font-size: .85rem;
 }
 .boton-verde { background: var(--verde); color: #fff; border: 0; }
 .boton-borde { background: var(--papel); border: 2px solid var(--verde); color: var(--verde-osc); }
@@ -670,7 +670,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .barra-pestanas { display: flex; justify-content: space-around; height: calc(64px + env(safe-area-inset-bottom));
   padding: 6px 8px env(safe-area-inset-bottom); background: #fff; box-shadow: 0 -1px 0 var(--linea-sep); z-index: 950; }
 .pestana-app { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  border: 0; background: none; color: #8a929c; font-size: max(min(.74rem, 3.3vw), .62rem); font-weight: 700; cursor: pointer; border-radius: 12px; }   /* 5 etiquetas: nunca más anchas que su quinto de pantalla (ni con la letra del sistema grande) */
+  border: 0; background: none; color: var(--suave); font-size: max(min(.74rem, 3.3vw), .62rem); font-weight: 700; cursor: pointer; border-radius: 12px; }   /* 5 etiquetas: nunca más anchas que su quinto de pantalla (ni con la letra del sistema grande) */
 .pestana-app svg { width: 24px; height: 24px; flex: none; fill: currentColor; }   /* flex: none: con la fila de 900 px el texto largo («Favoritos») no encoge el icono a 0 */
 .pestana-app[aria-current="page"] { color: var(--primario); }
 .pestana-app[aria-current="page"] svg { background: var(--primario-suave); border-radius: 10px; padding: 2px 12px; width: 48px; }
@@ -696,7 +696,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .vl-texto small { color: var(--suave); font-size: .8rem; margin-top: 2px; }
 .vl-flecha { color: #b0b6be; font-size: 1.6rem; }
 .vl-nota { color: var(--suave); font-size: .85rem; margin: 14px 2px; }
-.vl-volver { border: 0; background: none; color: var(--primario); font-weight: 700; padding: 10px 0; cursor: pointer; font-size: .95rem; }
+.vl-volver { border: 0; background: none; color: var(--primario); font-weight: 700; padding: 10px 0; min-height: 44px; min-width: 44px; cursor: pointer; font-size: .95rem; }
 .vl-ficha { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px; background: #fff;
   border-radius: var(--radio); box-shadow: 0 1px 2px rgba(16,24,40,.06); }
 .vl-estrella { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; display: grid; place-items: center; }
@@ -743,7 +743,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   .cabecera { height: 64px; }
   /* Q30 (#184): la barra ocupa el hueco entre la marca y los controles (ya no va centrada con 548 px fijos): nunca tapa «ES ▾» ni «Transportes» */
   .barra-pestanas { position: absolute; top: 8px; left: var(--hueco-izq); right: var(--hueco-der); margin: 0 auto; width: max-content; max-width: calc(100% - var(--hueco-izq) - var(--hueco-der));
-    height: 48px; gap: 4px; padding: 4px; border-radius: 14px; background: var(--fondo); box-shadow: none; }
+    height: 52px; gap: 4px; padding: 4px; border-radius: 14px; background: var(--fondo); box-shadow: none; }
   .pestana-app { position: relative; flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 0 16px; font-size: .9rem; }
   .pestana-app[aria-current="page"] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .pestana-app[aria-current="page"] svg { background: none; padding: 0; width: 22px; }
@@ -914,7 +914,7 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="favoritos"] .favorit
 
 /* Cerca con todos los operadores */
 .cerca-tarjeta h3 { margin: 0; }
-.cerca-cab { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.cerca-cab { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
 .cerca-cab .muestra .ip { width: 28px; height: 28px; }
 .cerca-cab small.nombre { display: block; }
 .cerca-tarjeta { margin-bottom: 10px; }
@@ -1016,7 +1016,7 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="favoritos"] .chip-linea
 .leaflet-marker-icon.icono-parada.t-tren .ip svg { width: 13px; height: 13px; }
 /* «Acerca de los datos»: lo técnico, plegado */
 .acerca { margin-top: 12px; border-top: 1px solid var(--linea-sep); padding-top: 8px; }
-.acerca > summary { cursor: pointer; color: var(--suave); font-size: .85rem; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+.acerca > summary { cursor: pointer; color: var(--suave); font-size: .85rem; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 
 /* ================================================================== mapa a pantalla completa (7/12/2026) */
 /* En Mapa no hay hoja de vehículos (el recuento es un dato interno; con ?diag=1 sigue) */
@@ -1065,7 +1065,7 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .op-puntos i:first-child { margin-left: 0; }
 .op-flecha { font-size: .7rem; color: var(--suave); }
 .menu-operadores { top: 8px; right: 10px; }
-#btn-ubicacion { width: 40px; height: 40px; }
+#btn-ubicacion { width: 44px; height: 44px; }
 #btn-ubicacion svg { width: 20px; height: 20px; flex: none; }
 @media (min-width: 900px) { .menu-operadores { top: 8px; right: 20px; } }
 
@@ -1141,9 +1141,9 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 /* Móvil: sin + y − (se hace zoom con los dedos; queda ⌖) y los créditos plegados en un botón «i» */
 @media (max-width: 899px) {
   .controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }
-  /* Créditos del mapa: botón «i» de 44 px arriba a la derecha, bajo el de ubicación (12 + 40 + 8 px). Hojas y fichas salen por
+  /* Créditos del mapa: botón «i» de 44 px arriba a la derecha, bajo el de ubicación (12 + 44 + 8 px). Hojas y fichas salen por
      abajo, así que nunca lo tapan, y siempre que se ve el mapa hay un crédito a un toque (ODbL, #147) */
-  .leaflet-control-attribution.compacta { position: relative; width: 44px; height: 44px; margin: 60px 10px 0 0 !important; padding: 0;
+  .leaflet-control-attribution.compacta { position: relative; width: 44px; height: 44px; margin: 64px 10px 0 0 !important; padding: 0;
     overflow: hidden; background: none; box-shadow: none; font-size: 0; line-height: 0; color: transparent; cursor: pointer; }
   .leaflet-control-attribution.compacta::before { content: 'i'; position: absolute; inset: 7px; display: grid; place-items: center;
     border-radius: 50%; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.25);
@@ -1306,7 +1306,7 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .idioma-fila button { flex: 1 1 0; min-width: 0; padding: 0 6px; text-align: center; border: 1px solid var(--linea-sep); background: #fff; font-size: .88rem; }
 .idioma-fila button[aria-current="true"] { background: var(--primario); border-color: var(--primario); color: #fff; }
 
-/* ↻ de «¿A dónde vas?» (#236): en la cabecera de la hoja, a la izquierda de «Ver mapa», 44×44 px (en px: no crece con la letra
+/* ↻ de «¿A dónde vas?» (#236): en la cabecera de la hoja, a la izquierda de «Ocultar lista», 44×44 px (en px: no crece con la letra
    y su hueco es fijo). El asa le reserva el sitio; al caducar solo cambia de color, así que el título se parte igual */
 .adv-recargar { position: absolute; z-index: 2; top: calc(var(--alto-asa, 64px) / 2 - 18px); right: calc(22px + var(--ancho-ver, 96px));
   width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1.5px solid var(--linea-sep); background: var(--papel);
@@ -1321,4 +1321,21 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 @media (min-width: 900px) {
   .adv-recargar { right: 14px; top: calc(var(--alto-asa, 64px) / 2 - 22px); }
   .hoja-buses:has(.adv-recargar:not([hidden])) .hoja-asa { padding-right: 70px; }
+}
+
+/* #139: accesibilidad para las tiendas. Bordes de control a 3:1 sobre blanco (WCAG 1.4.11); los separadores siguen claros */
+:root { --borde-control: #767f8a; }
+.selector-operadores, .selector-idioma, .cab-info, .adv-recargar, .texto-grande, .idioma-fila button, .chip, .vl-dia, .vl-desde select,
+.vl-sentidos.muchos .vl-sentido, .adonde input, .adv-hora-campo input { border-color: var(--borde-control); }
+/* Enlaces de Información de 44 px de alto (también los cortos, como «dBizi») */
+.info-fuentes a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.leaflet-container a.leaflet-popup-close-button { width: 44px; height: 44px; font: 24px/44px Tahoma, Verdana, sans-serif; }
+.popup-parada .parada-card h3 { padding-right: 22px; }        /* la ★ no queda bajo la × de 44 px */
+/* La «i» de «Acerca de los datos», fuera del <summary> (un botón dentro de otro no lo leen bien los lectores) */
+.acerca-caja { position: relative; }
+.acerca-caja > .acerca-i { position: absolute; top: 9px; right: 0; }
+@media (max-width: 899px) { .acerca-caja .acerca > summary { padding-right: 48px; } }
+@media (max-width: 899px) {
+  .leaflet-control-attribution.compacta:not(.abierta) > * { visibility: hidden; }   /* plegados, sus enlaces no reciben el foco */
+  .leaflet-control-attribution.compacta:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; border-radius: 50%; }
 }

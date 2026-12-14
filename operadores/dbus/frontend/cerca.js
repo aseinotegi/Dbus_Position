@@ -202,7 +202,8 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     if (!estado.yoMarker) {
       // En el pane de las marcas con +1000: encima de las paradas sueltas y las pilas (0 y 600), debajo de los buses y trenes
       // (+5000), que se mueven y no deben quedar tapados
-      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000,
+      // (#139: keyboard false, no es un botón que haga algo: sin nombre era un «botón» mudo para el lector)
+      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, keyboard: false,
         icon: L.divIcon({ className: 'yo-marca', html: '<div class="yo"></div>', iconSize: [22, 22] }) }).addTo(mapa);
     }
     estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));

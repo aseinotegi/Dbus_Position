@@ -2,7 +2,7 @@
    hora), las horas de madrugada (el planificador da 24:21, 25:03… del día de servicio), la fila y el detalle de cada
    opción y la nota honesta, calculada con las opciones que se enseñan. Sin DOM ni Leaflet: se prueba en Node. */
 import { esc, color, metros } from './util.js';
-import { tintaSobre } from './salidas.js';
+import { estiloPlaca } from './salidas.js';
 import { textoDia } from './horarios.js';
 
 export const ZONA = 'Europe/Madrid', DIAS_ELEGIBLES = 7, MAX_REINTENTOS = 8;
@@ -70,7 +70,7 @@ export const tramosVehiculo = (it) => (it.tramos || []).filter((x) => x.tipo !==
 export const enDirecto = (lista) => lista.length > 0 && lista.every((x) => x.tiempo_real);
 const etiqueta = (directo) => (directo ? `<small class="etq etq-directo">${t('en directo')}</small>` : `<small class="etq etq-horario">${t('horario')}</small>`);
 export const colorTramo = (x) => x.color || color(x.linea);
-const placa = (x) => { const c = colorTramo(x); return `<span class="placa-linea" style="--c:${esc(c)};color:${tintaSobre(c)}">${esc(x.linea)}</span>`; };
+const placa = (x) => `<span class="placa-linea" style="${esc(estiloPlaca(colorTramo(x)))}">${esc(x.linea)}</span>`;
 
 // El dibujo de un tramo a pie (#255): por la calle si el planificador manda `trazado` ([lat, lon] de origen a destino del tramo);
 // si no lo manda o viene mal (no es una lista, menos de 2 puntos, uno no numérico o fuera de rango, más de MAX_TRAZADO_PIE, o

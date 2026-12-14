@@ -6,6 +6,10 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
+  (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca` (fondo oscurecido lo justo y tinta por
+  contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`; el asa se
+  llama «Lista» (el resumen va en `aria-describedby`) y «Ver mapa ▾» pasa a «Ocultar lista ▾».
 - **#208 abierto**: «Cerca de ti» no se refresca; arreglo en #223.
 - **El mapa y la ficha cuentan lo mismo** (#201, #199, v0.76.0): el destino que acompaña a unos minutos es el del
   viaje que llega (`destinoDelSentido`), no el principal del sentido. «→ Irun 7 min», nunca «→ Hendaia 7 min». Sin
@@ -19,6 +23,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
 ## Trampas
+- **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no
+  mide bordes ni iconos; por eso `JS_CONTRASTE` aparte. Una placa nueva usa `estiloPlaca`, nunca `--c` con blanco fijo.
+- **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos» va fuera del `<summary>`; los créditos del mapa
+  son botón plegados y grupo abiertos (con `visibility: hidden` en sus enlaces plegados). En el ordenador la ficha de parada es
+  un popup de Leaflet (su × ya mide 44 px: la ★ lleva sitio a su derecha).
 - **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). «Amara - Ospitaleak - Miramon» no es
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).

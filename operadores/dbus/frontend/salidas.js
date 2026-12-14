@@ -44,13 +44,33 @@ export function tonoSentido(c, k) {
   const n = parseInt(m[1], 16);
   return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * 0.45).toString(16).padStart(2, '0')).join('');
 }
-// Texto legible sobre ese fondo (los tonos claros llevan texto oscuro)
+// Contraste WCAG entre dos luminancias relativas
+const luminancia = (n) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
+const razon = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+const L_OSCURA = luminancia(0x111418);
+// Texto legible sobre ese fondo: el blanco o el oscuro, el que más contraste dé (#139: antes, por brillo, un verde medio llevaba
+// blanco a 4,4:1)
 export function tintaSobre(c) {
   const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
   if (!m) return '#fff';
-  const n = parseInt(m[1], 16);
-  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 165 ? '#111418' : '#fff';
+  const l = luminancia(parseInt(m[1], 16));
+  return razon(l, L_OSCURA) > razon(l, 1) ? '#111418' : '#fff';
 }
+// #139: el color de la línea, oscurecido lo justo para que su texto (blanco u oscuro) llegue a 4,5:1. Casi siempre, el mismo
+export function fondoLegible(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
+  if (!m) return c;
+  let n = parseInt(m[1], 16);
+  for (let i = 0; i < 40; i++) {
+    const l = luminancia(n);
+    if (Math.max(razon(l, 1), razon(l, L_OSCURA)) >= 4.5) return i ? '#' + n.toString(16).padStart(6, '0') : c;
+    n = [n >> 16, (n >> 8) & 255, n & 255].reduce((a, v) => a * 256 + Math.floor(v * 0.96), 0);
+  }
+  return '#' + n.toString(16).padStart(6, '0');
+}
+// El estilo de una placa de línea: fondo legible y su tinta
+export const estiloPlaca = (c) => { const f = fondoLegible(c); return `--c:${f};color:${tintaSobre(f)}`; };
 // #199: el nombre con que la gente conoce una línea, aparte de su código (la placa sigue diciendo «T1»). Solo las que
 // lo tienen claro: la T0 (Añorga–Pasaia) no va entre Lasarte y Hendaia, así que no es «el Topo»
 // (las salidas de una parada traen en `operador` el nombre, «Euskotren», y el código en `operador_id`)
@@ -68,7 +88,7 @@ export const destinoCorto = (d) => (d || '').split(/\s*-\s*/)[0];
 // que es el destino principal del sentido y sale a los 22 min). Sin próxima salida, el del sentido. Lo usan el mapa
 // (burbuja y halo), Favoritos y «Cerca de ti» en Líneas: las tres pantallas dicen lo mismo del mismo tren
 export const destinoDelSentido = (s) => s?.proximas?.[0]?.destino || s?.destino || '';
-export const placaTono = (f, k) => { const c = tonoSentido(colorLinea(f), k); return `<span class="placa-linea" style="--c:${c};color:${tintaSobre(c)}">${esc(f.linea)}</span>`; };
+export const placaTono = (f, k) => `<span class="placa-linea" style="${estiloPlaca(tonoSentido(colorLinea(f), k))}">${esc(f.linea)}</span>`;
 
 // Dbus codifica el coche en el trip_id (SSSS RRRR CCCC HHMM SS VV: servicio, ruta, coche, hora…). ¿Es «actual» un
 // viaje anterior del mismo coche que «siguiente»? Entonces ese autobús es el que, tras la vuelta, hará «siguiente».
