@@ -1351,3 +1351,23 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
   .leaflet-control-attribution.compacta:not(.abierta) > * { visibility: hidden; }   /* plegados, sus enlaces no reciben el foco */
   .leaflet-control-attribution.compacta:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; border-radius: 50%; }
 }
+
+/* #140: esqueleto mientras carga (no es contenido: aria-hidden; el contenedor lleva aria-busy) y la nota de fallo con «Reintentar» */
+.esqueleto { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; list-style: none; }
+div.esqueleto { background: #fff; border-radius: var(--radio, 12px); margin-bottom: 10px; min-height: 72px; }
+.esq-placa, .esq-texto { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #e6e8ec 25%, #f1f2f4 50%, #e6e8ec 75%);
+  background-size: 200% 100%; animation: esqueleto 1.4s ease-in-out infinite; }
+.esq-placa { width: 34px; height: 24px; border-radius: 6px; flex: none; }
+.esq-texto { flex: 1; max-width: 60%; }
+@keyframes esqueleto { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .esq-placa, .esq-texto { animation: none; } }
+.carga-fallo p { margin: 0; }
+.carga-fallo.activa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; padding: 10px 12px; border-radius: 12px;
+  background: #fff4e5; border: 1px solid #c25e00; color: var(--tinta); font-size: .9rem; }
+.carga-fallo.activa p { flex: 1 1 12em; }
+.carga-fallo .boton-borde { min-height: 44px; min-width: 44px; padding: 0 16px; font-weight: 600; }
+.carga-fallo .boton-borde[aria-disabled="true"] { border-color: var(--borde-control); color: var(--suave); cursor: default; }
+#vl-fallo.activa { margin: 8px 14px 0; }
+/* Lo que sigue a la vista tras un fallo: los minutos en gris (son de antes; la nota dice de cuándo) */
+.cerca-tarjeta.viejo .llegadas .min, .cerca-tarjeta.viejo .llegadas .min * { color: var(--suave); }
+html.grande #vl-fallo { zoom: 1.2; }

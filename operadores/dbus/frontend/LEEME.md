@@ -12,20 +12,21 @@ La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual d
 | `util.js`, `estado.js`, `informacion.js`, `hoja.js` | funciones puras; estado inicial; pestaña Información; hoja de abajo y pestañas de la app | nada (`informacion.js`: `marca.js`) |
 | `marca.js` | nombre, territorio, lema y logos de Garaiz (#265, #268): otro territorio u otro nombre se cambian aquí; título de la pestaña y lema de Información en el idioma elegido | nada |
 | `mapa.js`, `datos.js`, `movimiento.js`, `vias.js`, `horarios.js`, `trazados.js` | mapa de Leaflet; carga de /api/datos; movimiento por el recorrido; vías; horarios; recorridos de Dbus | `util.js` |
+| `carga.js` | estados de carga y de error de Cerca y Líneas (#140): esqueleto, clase de fallo (sin conexión, servidor, 429 con Retry-After), nota con «Reintentar», reintentos con espera creciente y tope, y la carga de las paradas de todos los operadores | nada |
 | `centrar.js` | centrar un punto en la parte del mapa que se ve (sin cabecera, barra ni hojas) y el pulso de tu punto (#205) | nada |
 | `buses.js` | dibujo de los autobuses | `util.js`, `movimiento.js` |
 | `trenes.js` | trenes de Renfe y Euskotren | `util.js`, `buses.js`, `vias.js` |
-| `paradas.js` | transportes (`GRUPOS`), iconos y tarjetas de parada; un único grupo de marcas que junta en «pilas» las paradas a 24 px | `util.js` |
+| `paradas.js` | transportes (`GRUPOS`), iconos y tarjetas de parada; un único grupo de marcas que junta en «pilas» las paradas a 24 px | `util.js`, `carga.js` |
 | `pilas.js` | la lista de una pila (una tarjeta por parada: estrella y 2 salidas) | `util.js`, `paradas.js` |
 | `salidas.js` | textos y avisos de salidas (puro) | `util.js`, `paradas.js` |
-| `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca (desde tu ubicación o desde un lugar elegido, que nunca va en `estado.yo`); primera pregunta; menú de transportes y selector de líneas | `util.js`, `paradas.js`, `centrar.js` |
+| `cerca.js`, `bienvenida.js`, `operadores.js` | pestaña Cerca (desde tu ubicación o desde un lugar elegido, que nunca va en `estado.yo`); primera pregunta (al arrancar, sin esperar a los datos: #282); menú de transportes y selector de líneas | `util.js`, `paradas.js`, `centrar.js` (`cerca.js`, también `carga.js`) |
 | `tusparadas.js` | «Tus paradas»: estrella en las paradas y, en Favoritos, su próxima salida (guardado en el móvil; la ★ de Favoritos quita con «Deshacer») | `util.js`, `paradas.js`, `cerca.js`, `favoritas.js`, `favoritos.js` |
 | `favoritos.js` | pestaña Favoritos: qué se enseña (vacío total o parcial) y el aviso de una sola vez | `util.js` |
 | `bici.js` | bidegorris y estaciones de dBizi | `util.js`, `paradas.js`, `salidas.js` |
 | `seguimiento.js` | «Seguimiento» de un viaje: vehículo, halo y recorrido con flechas hasta una parada (Tus paradas, Cerca) | `util.js`, `salidas.js` |
 | `seguir.js` | «Seguir este bus»: tocar una fila de salida deja solo ese viaje en el mapa, con una píldora sobre la hoja recogida (Cerca, Favoritos) | `salidas.js`, `seguimiento.js` |
 | `lineasmapa.js`, `favoritas.js` | Tus líneas en el mapa, favoritas, «Tus líneas» (en Favoritos) y «Viendo en el mapa» (en Líneas) | `util.js`, `salidas.js`, `seguimiento.js`, `favoritos.js` |
-| `lineas.js` | pestaña Líneas y ficha | `util.js`, `paradas.js`, `salidas.js`, `horarios.js` |
+| `lineas.js` | pestaña Líneas y ficha | `util.js`, `paradas.js`, `salidas.js`, `horarios.js`, `carga.js` |
 | `viaje.js` | lo puro de «¿A dónde vas?» (#203): momento pedido (Ahora, +30 min, +1 h, día y hora; una hora pasada salta a mañana), madrugada (24:21 → 00:21 «(+1 día)»), filas, detalle y nota honesta | `util.js`, `salidas.js`, `horarios.js` |
 | `buscalugar.js` | buscador de lugares (/api/plan/lugares): sugerencias bajo el campo, recuento para el lector; el mismo campo que pide A9-2 (#177) | `util.js`, `paradas.js` |
 | `planifica.js` | «¿A dónde vas?» arriba en Cerca: destino, «Desde» sin ubicación, «Cuándo», opciones y su dibujo; aparta la lista y las marcas de Cerca mientras hay un viaje. No lo importa `app.js`: usa lo que este publica en `window` | `buscalugar.js`, `cerca.js`, `horarios.js`, `viaje.js` |

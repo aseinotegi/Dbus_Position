@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.82.0] · 14/12/2026 · La app dice qué pasa cuando no carga, y la bienvenida sale enseguida
+- La bienvenida aparece en menos de un segundo; antes tardaba 7–8 s y salía encima del mapa ya en uso.
+- Mientras cargan Cerca y Líneas se ven filas grises en lugar de «Cargando…». Si algo falla, un aviso dice si es
+  «Sin conexión», «El servidor no responde» o «Servidor ocupado», con un botón «Reintentar».
+- Si se pierde la conexión, Cerca no se vacía: deja lo último que sabía con su hora de reloj («10:04») y «Datos de
+  hace N min», sin decir «en directo», y quita lo que ya ha pasado.
+
 ## [0.81.3] · 14/12/2026 · Licencia y avisos con el nombre Garaiz
 - La licencia y los guiones de la Raspberry dicen «Garaiz», y los avisos de vigilancia se identifican con el nombre
   nuevo. No cambia nada de lo que ves en la app.
