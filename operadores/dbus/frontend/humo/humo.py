@@ -2809,6 +2809,9 @@ def comprobar_estados_carga(nav, base, cache, lengua, ancho=390, capturas=None):
         n = nota()
         if pag.evaluate("!!document.querySelector('.cerca-tarjeta.viejo :is(.etq-directo, .etq-retraso, .etq-adelanto)')"):
             fallos.append(f'{donde}: una fila vieja sigue diciendo «en directo» (C1)')
+        relativos = pag.evaluate("[...document.querySelectorAll('.cerca-tarjeta.viejo .min')].map((e) => e.textContent).filter((x) => !/^\\d{1,2}:\\d{2}/.test(x.trim()))")
+        if relativos:
+            fallos.append(f'{donde}: una fila vieja dice minutos relativos en vez de la hora de reloj: {relativos}')
         if not n['texto'].startswith(sin_red) or edad not in n['texto'] or n['filas'] < 1 or not n['viejo']:
             fallos.append(f'{donde}: sin conexión la lista se vacía o la nota no lo dice: {n}')
         if n['foco'] or min(n['caja']) < 44 or n['ocupada'] != 'false':

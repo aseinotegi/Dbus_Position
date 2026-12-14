@@ -757,6 +757,8 @@ for (const f of casos) {
   try { r.pedir.push(await c.pedirJson('/api/x')); } catch (e) { r.pedir.push({ clase: e instanceof c.FalloCarga, ...c.falloDe(e) }); }
 }
 r.raro = c.falloDe(new Error('JSON roto'));
+r.vigentes = c.pasosVigentes({ nombre: 'P', lineas: [{ linea: 'A', pasos: [{ minutos: 2 }, { minutos: 20, hora: '10:20' }] }, { linea: 'B', pasos: [{ pasando: true }] },
+  { linea: 'C', pasos: [{ minutos: 10, tiempo_real: true }] }] }, AHORA, AHORA + 5 * 60000);
 console.log(JSON.stringify(r));
 """
 
@@ -816,6 +818,13 @@ class TestCargaPura140(unittest.TestCase):
         self.assertEqual(q('en'), [('No connection', ''), ('The server is not responding', f'Data from less than 1{n}min ago'),
                                    (f'Server busy: try again in 45{n}s', f'Data from 3{n}min ago'), ('Server busy', f'Data from 2{n}h ago')])
 
+    def test_pasos_vigentes_hora_de_reloj_y_sin_lo_que_ya_paso(self):
+        v = self.s['vigentes']
+        self.assertEqual(v['nombre'], 'P')
+        self.assertEqual([(l['linea'], [(x['reloj'], x['minutos'], x['pasando']) for x in l['pasos']]) for l in v['lineas']],
+                         [('C', [('11:10', 5, False)]), ('A', [('10:20', 15, False)])],
+                         'B (pasando) y el paso de A a 2 min ya pasaron; la hora del servidor manda; orden por lo que falta')
+
     def test_pedir_json_clasifica_cada_fallo(self):
         red, s503, s429, bien = self.s['pedir']
         self.assertEqual(red, {'clase': True, 'tipo': 'red', 'espera': None})
@@ -869,6 +878,7 @@ const esperar = async () => { for (let i = 0; i < 20; i++) await new Promise((r)
 const ul = () => el('#cerca-salidas-0').innerHTML;
 const foto = () => ({ filas: (ul().match(/class="salida"/g) || []).length, sinDatos: ul().includes('Sin datos ahora'), esqueleto: ul().includes('esqueleto'),
   listaEsqueleto: el('#cerca-lista').innerHTML.includes('esqueleto'), directo: /etq-(directo|retraso|adelanto)/.test(ul()),
+  relativo: /\d+ min|Pasando|ahora/.test(ul()), reloj: [...new Set(ul().match(/\b\d{2}:\d{2}\b/g) || [])],
   viejo: tarjeta.clases.has('viejo'), texto: el('#cerca-fallo-texto').textContent, boton: !el('#cerca-fallo-boton').hidden, desactivado: el('#cerca-fallo-boton').ariaDisabled,
   activa: el('#cerca-fallo').className.includes('activa'), ocupada: el('#cerca-lista').ariaBusy, pedidas, foco: enfocados.length });
 const r = {};
@@ -897,6 +907,14 @@ const r = {};
   const fallo = montar([], { tipo: 'servidor', espera: null }); fallo.cerca.cargarCercanas(false);
   r.paradasFallo = { lista: el('#cerca-lista').innerHTML, ocupada: el('#cerca-lista').ariaBusy, texto: el('#cerca-fallo-texto').textContent, boton: !el('#cerca-fallo-boton').hidden };
   el('#cerca-fallo-boton').listeners.click(); r.paradasRecarga = fallo.log.recargas;
+}
+{
+  // #286 (probador): una hora sin conexión. El tren de «7 min» ya pasó: no se enseña (antes, «4 min» en gris)
+  tarjeta.clases.clear(); delete els['#cerca-salidas-0']; delete els['#cerca-fallo-boton']; delete els['#cerca-fallo-texto']; delete els['#cerca-fallo']; modo = 'ok';
+  const { cerca } = montar([{ ...PARADA, id: 'dbus:3' }]);
+  cerca.cargarCercanas(false); await esperar();
+  ahora += 60 * 60000; modo = 'red';
+  cerca.cargarCercanas(false); r.unaHoraAlRepintar = foto(); await esperar(); r.unaHora = foto();
 }
 console.log(JSON.stringify(r));
 """
@@ -941,6 +959,17 @@ class TestCercaFallos140(unittest.TestCase):
         for caso in ('alRepintar', 'sinRed', 'saturado', 'refrescoEnEspera'):
             self.assertFalse(self.s[caso]['directo'], f'{caso}: una fila vieja sigue diciendo «en directo»')
         self.assertTrue(self.s['reintento']['directo'], 'al llegar datos nuevos vuelve la etiqueta')
+
+    def test_una_fila_vieja_da_la_hora_de_reloj_y_no_ensena_lo_que_ya_paso(self):
+        # Probador de #286 (C1): sin conexión, una hora después la fila seguía con «Hendaia 4 min» en gris, y ese tren ya había pasado.
+        # En una fila vieja, la hora de reloj (cierta aunque pase el tiempo) en vez de minutos; lo que ya pasó, fuera
+        for caso in ('alRepintar', 'sinRed', 'saturado'):
+            self.assertFalse(self.s[caso]['relativo'], f'{caso}: una fila vieja sigue diciendo minutos relativos')
+            self.assertEqual(self.s[caso]['reloj'], ['11:07'], f'{caso}: 10:00 UTC + 7 min es 11:07 en Gipuzkoa')
+        self.assertTrue(self.s['bien']['relativo'], 'con datos frescos, minutos')
+        for caso in ('unaHoraAlRepintar', 'unaHora'):
+            u = self.s[caso]
+            self.assertEqual((u['filas'], u['reloj'], u['sinDatos']), (0, [], True), f'{caso}: el paso de hace una hora sigue a la vista')
 
     def test_un_429_frena_el_refresco_solo_y_reintentar_espera_lo_pedido(self):
         s = self.s['saturado']

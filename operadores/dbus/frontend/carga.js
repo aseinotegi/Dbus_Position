@@ -57,6 +57,17 @@ export function resumirRonda(resultados, ahoraMs) {
   return { fallo: { ...malas[0].fallo, espera }, haceS: viejas.length ? Math.max(0, Math.round((ahoraMs - Math.min(...viejas)) / 1000)) : null };
 }
 
+// Una lista vieja (#286, decisión del equipo por C1): «4 min» de hace una hora se lee como «faltan 4 min». Cada paso pasa a su hora de
+// reloj («10:04», la que dio el servidor o, si no la dio, recibido + minutos, en hora de Gipuzkoa), que sigue siendo cierta, y se quita el que
+// ya ha pasado; la línea sin pasos se quita. `reloj` es lo que se pinta en vez de los minutos; `minutos`, lo que falta ahora (para seguir el viaje)
+const horaGipuzkoa = (ms) => new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(ms);
+export function pasosVigentes(d, recibido, ahoraMs) {
+  const lineas = (d?.lineas || []).map((l) => ({ ...l, pasos: (l.pasos || []).map((x) => ({ x, en: recibido + (x.pasando ? 0 : Math.max(0, x.minutos || 0)) * 60000 }))
+    .filter(({ en }) => en > ahoraMs).map(({ x, en }) => ({ ...x, pasando: false, reloj: /^\d{1,2}:\d{2}$/.test(x.hora || '') ? x.hora : horaGipuzkoa(en),
+      minutos: Math.max(0, Math.floor((en - ahoraMs) / 60000)) })) })).filter((l) => l.pasos.length);
+  return { ...d, lineas: lineas.sort((a, b) => a.pasos[0].minutos - b.pasos[0].minutos) };
+}
+
 // Filas grises mientras carga: no son contenido (aria-hidden); el contenedor lleva aria-busy
 export const htmlEsqueleto = (n, etiqueta = 'li') => Array.from({ length: n }, () =>
   `<${etiqueta} class="esqueleto" aria-hidden="true"><span class="esq-placa"></span><span class="esq-texto"></span></${etiqueta}>`).join('');

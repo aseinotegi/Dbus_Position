@@ -36,8 +36,7 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   dice «horario». La nota honesta sale de las opciones que se enseñan, no del estado general.
 - **Madrugada y hora pasada** (#204, #209, #247): 24:21 se enseña 00:21 «(+1 día)»; una hora pasada pide mañana y lo dice;
   «Actualizar» pide «Ahora» si el momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
-- **La ruta bajo la hoja** (#209, cuatro vueltas): con opciones, la hoja baja a media altura y el viaje se encuadra en lo
-  visible. Temporizador fijo en `comun.md`; encuadre en `frontend-mapa.md`.
+- **La ruta bajo la hoja** (#209): la hoja baja a media altura y el viaje se encuadra en lo visible (`frontend-mapa.md`).
 - **Viajes largos** (#209: Tolosa, Oñati): no cabían con el zoom mínimo (detalle en `frontend-mapa.md`). Probar a 360,
   375, 390 y 412 px, letra grande y CPU frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
 - **Panes que la atenuación no cubría** (#217, #218): los tramos de los trenes van en `tramos`. Una capa en un pane propio
@@ -74,7 +73,8 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   En código nuevo: propiedades (`ariaBusy`, `ariaDisabled`, `className`), buscar los nodos al usarlos (`crearNotaFallo`) y el arnés de
   app.js junta los módulos en un ámbito (nombres de nivel superior únicos; un módulo nuevo va en su lista).
 - **Una región viva que aparece a la vez que su texto no se anuncia**: el `<p role="status">` de la nota está siempre en el documento.
-- **Conservar un dato viejo sin quitarle lo que afirma** (#286, revisor): las filas de hace 3 min seguían con «● en directo» (C1,
-  `salidas.js`). Lo que se enseña de antes se repinta con `sinEtiqueta`; `TestCercaFallos140` busca `etq-directo` tras el fallo.
-- Cifra y unidad con espacio duro (`\u00a0`, y `\u2011` en «min-ko»): «30 / s» y «3 min- / ko» se partían (#286).
+  Cifra y unidad con espacio duro (`\u00a0`; `\u2011` en «min-ko»): «30 / s» y «3 min- / ko» se partían (#286).
+- **Conservar un dato viejo sin quitarle lo que afirma** (#286, revisor y probador, C1): seguía «● en directo» y, una hora
+  después, «Hendaia 4 min» de un tren ya pasado. Lo viejo va sin etiqueta y con hora de reloj, sin los pasos ya pasados
+  (`pasosVigentes`); `TestCercaFallos140` lo exige. Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).
