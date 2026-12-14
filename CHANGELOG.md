@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.81.3] · 14/12/2026 · Licencia y avisos con el nombre Garaiz
+- La licencia y los guiones de la Raspberry dicen «Garaiz», y los avisos de vigilancia se identifican con el nombre
+  nuevo. No cambia nada de lo que ves en la app.
+
 ## [0.81.2] · 14/12/2026 · Garaiz también al pedir datos a los operadores
 - La app se presenta como «Garaiz» (con su dirección) cuando pide datos a Moveuskadi, Dbus, dBizi y el resto de
   fuentes, y la documentación de su API lleva el nombre nuevo. No cambia nada de lo que ves.

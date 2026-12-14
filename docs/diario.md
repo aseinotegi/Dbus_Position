@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.81.3 · Parte de operacion de la orden #276 (PR #287)
+- LICENSE con «Garaiz (antes «gipuzkoa mugituz»)» (paréntesis pendiente de confirmar por el director), textos de los
+  guiones y unidades sin renombrar nada interno, y User-Agent común en vigilancia y despliegue (copiado en el guion,
+  que no importa el paquete, con prueba de igualdad). Para que producción lo use, el director reinstala el guion
+  nocturno cuando quiera. Revisor APROBADO a la primera.
+- Riesgo visto por el revisor: el humo del frontend tarda ~14,5 min con un tope de 15 y se canceló una vez; va a
+  operacion antes de fusionar #286, que añade comprobaciones al humo.
+
 ## 14/12/2026 (lunes) · v0.81.2 · Un solo User-Agent «Garaiz» y títulos de la API (#276, PR #284)
 - backend-datos-1: `plataforma/comun/identidad.py` con el User-Agent común para las siete peticiones a terceros y
   títulos «Garaiz · API» y «Garaiz · Planificador». Revisor APROBADO a la primera; sin probador (no cambia nada visible
