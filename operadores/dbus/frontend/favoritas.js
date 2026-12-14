@@ -6,7 +6,7 @@ import { esBuho } from './buhos.js';
 import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
 import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea, destinoDelSentido } from './salidas.js';
 import { sentidosEnMapa } from './lineasmapa.js';
-import { MARCA } from './marca.js';
+import { MARCA, baseCompartir } from './marca.js';
 
 export const MAX_FAVORITAS = 12;
 const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
@@ -325,7 +325,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   }
 
   async function compartirFavoritas() {
-    const url = enlaceDeFavoritas(location.origin + location.pathname, vl.favoritas);
+    const url = enlaceDeFavoritas(baseCompartir(location), vl.favoritas);
     const texto = `${t('Mis líneas')}: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
     try {
       if (navigator.share) await navigator.share({ title: MARCA.nombre, text: texto, url: url.href });

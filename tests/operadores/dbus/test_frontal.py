@@ -6265,11 +6265,68 @@ class TestMarcaGaraiz(unittest.TestCase):
         self.assertEqual([t for t in a16 if '#009DFF' not in t], [t for t in app if '#009DFF' not in t], 'la «g», la misma')
         azul = [t for t in a16 if '#009DFF' in t]
         self.assertEqual(len(azul), 1)
-        self.assertIn("d='M67.5 47A7.5 7.5 0 1 1 52.5 47A7.5 7.5 0 1 1 67.5 47Z'", azul[0], 'solo el punto del dibujo, sin aguja')
+        self.assertRegex(azul[0], r"d='M(\S+) 47A(\S+) \2 0 1 1 (\S+) 47A\2 \2 0 1 1 \1 47Z'", 'solo un punto (círculo), sin aguja')
+        radio = float(re.search(r"A(\S+) ", azul[0]).group(1)) * 16 / 120
         # En el PNG, el azul se queda en el punto (centro 8; 6,27 px): la aguja lo llevaba arriba a la derecha
-        _, _, filas = leer_png(FRONTAL / 'marca' / 'icono-16.png')
-        azules = [(x, y) for y, f in enumerate(filas) for x, p in enumerate(f) if p[2] - p[0] > 90 and p[2] > p[1] + 20]
+        azules = self.azules_16()
         self.assertTrue(azules)
-        self.assertLessEqual(max(math.hypot(x + .5 - 8, y + .5 - 47 * 16 / 120) for x, y in azules), 1.5, azules)
+        self.assertLessEqual(max(math.hypot(x + .5 - 8, y + .5 - 47 * 16 / 120) for x, y in azules), radio + 1, azules)
         # Sin favicon SVG: el navegador lo usaría a todos los tamaños (con la aguja también a 16 px)
         self.assertNotRegex(self.html, r'<link rel="icon"[^>]*svg')
+
+    def azules_16(self):
+        _, _, filas = leer_png(FRONTAL / 'marca' / 'icono-16.png')
+        return [(x, y) for y, f in enumerate(filas) for x, p in enumerate(f) if p[2] - p[0] > 90 and p[2] > p[1] + 20]
+
+    def test_el_punto_del_favicon_de_16_px_mide_3_px_o_mas(self):
+        # Director (14/12, #275): con el punto del dibujo (radio 7,5 de 120) eran 2×2 píxeles; se agranda solo a 16 px
+        self.assertTrue((FRONTAL / self.marca.get('icono16', '-')).is_file(), 'icono16 en marca.js y en marca/')
+        azul = ''.join(t for t in self.trazos(self.marca['icono16']) if '#009DFF' in t)
+        radio = re.search(r"A([\d.]+) ", azul)
+        self.assertTrue(radio and float(radio.group(1)) * 2 * 16 / 120 >= 3, f'diámetro del punto a 16 px: {azul}')
+        azules = self.azules_16()
+        ancho = max(x for x, _ in azules) - min(x for x, _ in azules) + 1
+        alto = max(y for _, y in azules) - min(y for _, y in azules) + 1
+        self.assertGreaterEqual(min(ancho, alto), 3, f'el punto azul del PNG mide {ancho}×{alto} px')
+        self.assertGreaterEqual(len(azules), 9, azules)
+        self.assertLessEqual(max(ancho, alto), 5, 'y no más: sigue habiendo verde entre el punto y la «g»')
+
+
+class TestDireccionOficial(unittest.TestCase):
+    """#275: la app dice de sí misma que está en https://gipuzkoa.garaiz.eus; la dirección anterior sigue sirviéndola igual."""
+
+    def setUp(self):
+        self.html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        js = (FRONTAL / 'marca.js').read_text(encoding='utf-8') if (FRONTAL / 'marca.js').is_file() else ''
+        self.marca = dict(re.findall(r"^\s+(\w+): '([^']*)',$", js, re.M))
+
+    def test_no_queda_la_direccion_anterior_en_el_frontal(self):
+        for f in sorted(FRONTAL.rglob('*')):
+            if f.is_file() and f.suffix in ('.html', '.js', '.css', '.webmanifest', '.svg', '.json', '.md', '.py'):
+                self.assertNotIn('andersein', f.read_text(encoding='utf-8'), f'{f.relative_to(FRONTAL)} aún da la dirección anterior')
+
+    def test_og_y_canonical_salen_de_la_direccion_del_territorio_en_marca_js(self):
+        direccion = self.marca.get(self.marca.get('territorio', '-'))
+        self.assertEqual(direccion, 'https://gipuzkoa.garaiz.eus/', 'DIRECCIONES de marca.js, por territorio')
+        self.assertIn(f'<link rel="canonical" href="{direccion}">', self.html)
+        self.assertIn(f'<meta property="og:url" content="{direccion}">', self.html)
+        self.assertIn(f'<meta property="og:image" content="{direccion}{self.marca["compartir"]}">', self.html)
+        # El manifiesto, con rutas relativas: se instala igual en la dirección oficial y en la anterior
+        manifiesto = (FRONTAL / 'manifest.webmanifest').read_text(encoding='utf-8')
+        self.assertNotIn('://', manifiesto)
+
+    def test_el_enlace_de_tus_lineas_lleva_la_direccion_oficial(self):
+        self.assertIn('enlaceDeFavoritas(baseCompartir(location), vl.favoritas)', (FRONTAL / 'favoritas.js').read_text(encoding='utf-8'))
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        guion = ("const m = await import(process.argv[2] + '/marca.js');\n"
+                 "const l = (protocol, origin, pathname) => ({ protocol, origin, pathname });\n"
+                 "console.log(JSON.stringify([m.baseCompartir(l('https:', 'https://transporte.andersein.com', '/')),\n"
+                 "  m.baseCompartir(l('https:', 'https://localhost', '/')), m.baseCompartir(l('capacitor:', 'capacitor://localhost', '/')),\n"
+                 "  m.baseCompartir(l('http:', 'http://127.0.0.1:8080', '/index.html'))]));\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'base.mjs').write_text(guion, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'base.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        oficial = 'https://gipuzkoa.garaiz.eus/'
+        self.assertEqual(json.loads(r.stdout), [oficial, oficial, oficial, 'http://127.0.0.1:8080/index.html'])

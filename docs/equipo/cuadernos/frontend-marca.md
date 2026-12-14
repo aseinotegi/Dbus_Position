@@ -22,15 +22,20 @@ metaetiquetas, iconos) y `manifest.webmanifest`. Máximo 80 líneas. Leer tambi�
   Tamaño con `--u` (px por unidad del dibujo): «garaiz» ≥ lo que medía «gipuzkoa» antes (110,5 px móvil, 130 px a 900+).
   Cabecera con 12 px de margen hasta 400 px; 340–359 px a `--u` .38; menos de 340 px, solo el símbolo.
 - **Maskable** al 89 % del radio seguro (antes 98 %: la «g» rozaba abajo a la izquierda). **Favicon de 16 px**:
-  `app-16.svg`, la «g» con el punto del dibujo (r 7,5) y sin aguja; sin `<link rel="icon">` SVG, que el navegador
+  `app-16.svg`, la «g» sin aguja y con el punto agrandado a r 15 (4×4 px; con r 7,5 eran 2×2 y el director lo pidió
+  mayor; 3×3 no queda centrado porque el centro cae a 6,27 px); sin `<link rel="icon">` SVG, que el navegador
   usaría a todos los tamaños.
 
 ## Trampas
 - **La app no tiene modo oscuro**: cabecera e Información son blancas aunque el sistema esté oscuro. Cambiar el logo
   por `prefers-color-scheme` dejaría letras blancas sobre blanco. La versión `-oscuro` va donde el fondo es oscuro
   (imagen al compartir). Si un día hay modo oscuro, la prueba obliga a usar la versión oscura.
-- **og:image con dirección absoluta** (WhatsApp y Telegram no resuelven relativas): hoy `transporte.andersein.com`.
-  Al cambiar de dominio (#265) hay que cambiarla; está en index.html, no en marca.js.
+- **Dirección oficial** (#275): `https://gipuzkoa.garaiz.eus/`, en `DIRECCIONES` de marca.js (por territorio). index.html
+  la repite en canonical, og:url y og:image (absolutas: WhatsApp y Telegram no resuelven relativas) y la prueba exige
+  que coincidan. La dirección anterior sigue sirviendo la app sin redirigir ni avisar (eso es #274). El manifiesto,
+  siempre con rutas relativas, para instalar en las dos.
+- **Enlaces que se comparten** con `baseCompartir(location)`: la oficial, salvo en http (servidor de desarrollo, humo),
+  donde tiene que abrirse en el mismo sitio. En la app de Capacitor (https://localhost, capacitor://) también la oficial.
 - **Maskable**: la zona segura es un círculo de radio 40 % del lado. «Dentro» no basta: con 0,98 del radio el borde
   suavizado ya tocaba. Se mide el PNG (píxel más lejano distinto del verde) y se deja ≤ 92 % (`HOLGURA` del generador).
 - **PNG**: se generan con `humo/generar_marca.py` (Chromium); los PNG del zip del director, solo como referencia.
