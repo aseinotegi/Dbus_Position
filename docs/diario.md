@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.82.0 · Estados de carga y error, y bienvenida sin esperas (#140, #282; PR #286)
+- frontend-cerca-1 de principio a fin. Revisor: BLOQUEADO en la vuelta 1 (una fila vieja decía «en directo», contra
+  la regla C1), APROBADO en las vueltas 2 y 3. Probador APTO, con una propuesta que el equipo hizo obligatoria antes
+  de fusionar: una fila vieja daba «4 min» una hora después.
+- Decisión del equipo (IA): los datos conservados tras un fallo pasan de minutos a hora de reloj y se quitan los
+  pasos ya pasados; si no queda ninguno, «Sin datos ahora». Responde a la pregunta al director de si ocultar la lista
+  pasado un tope.
+- La bienvenida esperaba a cuatro peticiones en cadena; ahora sale entre 0,5 y 1,2 s. Las paradas se reintentan 3
+  veces (10, 30, 90 s) y paran; con 429 no se pide hasta pasado Retry-After.
+- Pendiente (propuestas del probador): cuenta atrás de «prueba en N s», aviso en el mapa mientras cargan las paradas,
+  repetición de «No se pudieron cargar» en Líneas. Euskera «Duela N min-ko datuak» a B6.
+
 ## 14/12/2026 (lunes) · sin versión · Tope del humo de la CI de 15 a 25 min (Q40, PR #288)
 - El humo del frontend tardaba 14,5 min con un tope de 15 y se canceló en #287; un trabajo cancelado deja «Calidad
   obligatoria» en rojo y la noche sin despliegue. operacion sube el tope con su prueba; el revisor abre Q40 (sigue
