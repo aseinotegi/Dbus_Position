@@ -28,6 +28,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import Response
 from fastapi.middleware.gzip import GZipMiddleware
 
+from ..comun import identidad
 from ..comun.config import DATOS
 from ..red_multimodal import paradas as paradas_mod
 from ..red_multimodal.red import RODEO, hora as hhmm
@@ -189,8 +190,9 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         yield
         servicio.parar.set()
 
-    app = FastAPI(title='Planificador multimodal de Gipuzkoa', version='1.0.0', lifespan=lifespan,
-                  description='Viajes con todos los operadores; horas previstas donde hay tiempo real.')
+    app = FastAPI(title=f'{identidad.NOMBRE} · Planificador', version='1.0.0', lifespan=lifespan,
+                  contact=identidad.CONTACTO,
+                  description=f'Planificador multimodal de {identidad.NOMBRE} ({identidad.WEB}). Viajes con todos los operadores; horas previstas donde hay tiempo real.')
     app.state.servicio = servicio
     app.add_middleware(GZipMiddleware, minimum_size=1000)   # la lista de paradas pesa ~1 MB sin comprimir
 

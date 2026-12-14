@@ -19,6 +19,11 @@ o issue.
   de más de 90°; ninguna estación se aleja más de 15 m. `red.VERSION` 6. El túnel viejo de Lugaritz ya lo quitaba #222:
   lo que vio el revisor era producción sin #222 desplegado.
 
+- **Nombre hacia fuera en un sitio (#276)**: `plataforma/comun/identidad.py` (nombre, web, `USER_AGENT`, contacto de
+  la documentación). Toda petición nueva a terceros lo importa de ahí, no de `ingesta.moveuskadi` (el planificador ya
+  lo hacía y era un acoplamiento). Sin versión: la de la app solo está en el CHANGELOG. Los User-Agent de
+  `despliegue/` y `vigilancia/` son de operacion.
+
 ## Trampas de la zona
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
   (`with_locations`, `with_areas`) suma 290–390 MB de pico con el extracto; `osmium.filter.IdFilter` con ids de

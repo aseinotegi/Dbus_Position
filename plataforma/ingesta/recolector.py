@@ -29,8 +29,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from ..comun.config import DATOS
+from ..comun.identidad import USER_AGENT
 from . import gtfs_rt
-from .moveuskadi import USER_AGENT, iso
+from .moveuskadi import iso
 from . import catalogo, servicios
 from .almacen_red import AlmacenRed
 from .buzon import Buzon, escribir_atomico, origen_del_fallo

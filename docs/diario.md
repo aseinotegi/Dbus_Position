@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.81.2 · Un solo User-Agent «Garaiz» y títulos de la API (#276, PR #284)
+- backend-datos-1: `plataforma/comun/identidad.py` con el User-Agent común para las siete peticiones a terceros y
+  títulos «Garaiz · API» y «Garaiz · Planificador». Revisor APROBADO a la primera; sin probador (no cambia nada visible
+  en la app). Quedan dos User-Agent de operacion (despliegue nocturno y vigilante), en su PR. PR #283 del maestro
+  (README y documentación) fusionado sin versión.
+
 ## 14/12/2026 (lunes) · sin versión · Nombre antiguo fuera de lo público (orden #276, parte del maestro)
 - Inventario publicado en #276: casi todo «mugituz» es historia (CHANGELOG, diario, plan) o interno (órdenes
   `mugituz-despliegue`/`mugituz-experimentos`, túnel, repositorio), que se queda. Se cambia el README (presenta
