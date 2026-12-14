@@ -7,6 +7,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · sin versión · Tope del humo de la CI de 15 a 25 min (Q40, PR #288)
+- El humo del frontend tardaba 14,5 min con un tope de 15 y se canceló en #287; un trabajo cancelado deja «Calidad
+  obligatoria» en rojo y la noche sin despliegue. operacion sube el tope con su prueba; el revisor abre Q40 (sigue
+  abierto hasta la matriz por idioma o un aviso automático). Solo CI: no sube versión.
+
 ## 14/12/2026 (lunes) · v0.81.3 · Parte de operacion de la orden #276 (PR #287)
 - LICENSE con «Garaiz (antes «gipuzkoa mugituz»)» (paréntesis pendiente de confirmar por el director), textos de los
   guiones y unidades sin renombrar nada interno, y User-Agent común en vigilancia y despliegue (copiado en el guion,
