@@ -55,3 +55,32 @@ export const distHaversine = (p, q) => {
 
 // Lee un valor JSON guardado en el móvil; si no hay o está roto, el valor por defecto
 export const leerLS = (k, def, almacen) => { try { return JSON.parse(almacen.getItem(k)) ?? def; } catch { return def; } };
+// Contraste WCAG entre dos luminancias relativas
+const luminancia = (n) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
+const razon = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+const L_OSCURA = luminancia(0x111418);
+// Texto legible sobre ese fondo: el blanco o el oscuro, el que más contraste dé (#139: antes, por brillo, un verde medio llevaba
+// blanco a 4,4:1)
+export function tintaSobre(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
+  if (!m) return '#fff';
+  const l = luminancia(parseInt(m[1], 16));
+  return razon(l, L_OSCURA) > razon(l, 1) ? '#111418' : '#fff';
+}
+// #139: el color de la línea, oscurecido lo justo para que su texto (blanco u oscuro) llegue a 4,5:1. Casi siempre, el mismo
+export function fondoLegible(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
+  if (!m) return c;
+  let n = parseInt(m[1], 16);
+  for (let i = 0; i < 12; i++) {
+    const l = luminancia(n);
+    if (Math.max(razon(l, 1), razon(l, L_OSCURA)) >= 4.5) return i ? '#' + n.toString(16).padStart(6, '0') : c;
+    n = [n >> 16, (n >> 8) & 255, n & 255].reduce((a, v) => a * 256 + Math.floor(v * 0.96), 0);
+  }
+  return '#' + n.toString(16).padStart(6, '0');
+}
+// El estilo de una placa de línea: fondo legible y su tinta
+export const estiloPlaca = (c) => { const f = fondoLegible(c); return `--c:${f};color:${tintaSobre(f)}`; };
+// Lo mismo en variables, para las filas cuyo número (`.num`) pinta el CSS: --c (fondo) y --tc (tinta)
+export const varsPlaca = (c) => { const f = fondoLegible(c); return `--c:${f};--tc:${tintaSobre(f)}`; };

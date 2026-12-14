@@ -3967,6 +3967,19 @@ def comprobar_paradas_tras_cerca(nav, base, cache, lengua, capturas=None):
 
 # #139: accesibilidad para salir a las tiendas. axe-core solo en la prueba (de la caché del humo, nunca en la app)
 AXE = 'https://unpkg.com/axe-core@4.10.3/axe.min.js'
+# SHA-384 de ese fichero (comprobado en unpkg y en jsDelivr el 14/12/2026): un axe cambiado podría dar 0 violaciones
+AXE_SHA384 = '17w4i/EfU4m8vRTTBQs69gAb/fjBpQi0/OOcQTspZXbRlDA0OcGoZX3ZUxQpgTYL'
+
+
+def axe_verificado(cache: Path) -> str:
+    """axe-core de la caché del humo, solo si su SHA-384 es el fijado; si no coincide, la prueba se para."""
+    import base64
+    import hashlib
+    cuerpo = desde_cache(cache, AXE)
+    huella = base64.b64encode(hashlib.sha384(cuerpo).digest()).decode()
+    if huella != AXE_SHA384:
+        raise RuntimeError(f'axe-core no coincide con el fijado (sha384-{huella}): no se usa')
+    return cuerpo.decode()
 # Lo pulsable que se mide; los enlaces dentro de un párrafo quedan fuera (WCAG 2.5.5 los exime) y las marcas del mapa tienen su prueba (#165)
 JS_TACTILES = """() => {
   const sel = 'button, a[href], input:not([type=hidden]), select, summary, [role=button], [role=tab], [role=link], [tabindex]:not([tabindex="-1"])';
@@ -4040,6 +4053,14 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
             pedidas = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get('l', [])
             modelo = SALIDAS[ruta]['favoritas'][0]
             cuerpo = {'favoritas': [{**modelo, 'operador': x.split(':')[0], 'linea': x.split(':')[1]} for x in pedidas]}
+        elif ruta == '/api/plan/parada':       # colores de línea que con blanco no llegan a 4,5:1: la 29 de Dbus y un naranja
+            cuerpo = {**SALIDAS[ruta], 'lineas': SALIDAS[ruta]['lineas'] + [
+                {'grupo': 'dbus', 'linea': '29', 'destino': 'Intxaurrondo', 'color': None, 'operador_id': 'dbus',
+                 'pasos': [{'minutos': 6, 'hora': '10:06', 'tiempo_real': False, 'viaje': 'v29', 'posicion': False}]},
+                {'grupo': 'lurraldebus', 'linea': 'E21', 'destino': 'Hernani', 'color': '#ef6c00', 'operador_id': 'lurraldebus',
+                 'pasos': [{'minutos': 8, 'hora': '10:08', 'tiempo_real': False, 'viaje': 'v21', 'posicion': False}]}]}
+        elif ruta == '/api/parada':
+            cuerpo = {**SALIDAS[ruta], 'grupos': SALIDAS[ruta]['grupos'] + [{'linea': '29', 'destino': 'Intxaurrondo', 'pasos': [{'minutos': 5, 'origen': 'gps'}]}]}
         else:
             cuerpo = SALIDAS.get(ruta)
         if cuerpo is None:
@@ -4065,7 +4086,7 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
     def medir(pantalla):
         pag.wait_for_timeout(400)          # transiciones de la hoja (0,2 s)
         if not ev('!!window.axe'):
-            pag.add_script_tag(content=desde_cache(cache, AXE).decode())
+            pag.add_script_tag(content=axe_verificado(cache))
         for v in ev(JS_AXE):
             linea = f'{donde} {pantalla}: axe {v["impacto"]} {v["id"]} ×{v["n"]}: {v["nodos"]}'
             if v['impacto'] in ('serious', 'critical'):

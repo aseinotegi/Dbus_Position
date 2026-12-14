@@ -131,7 +131,7 @@ const EU = {
   'No se pudieron cargar los recorridos. Reintentando…': 'Ezin izan dira ibilbideak kargatu. Berriro saiatzen…',
   // P1 (10/12/2026): textos que salían en castellano. Euskera pendiente de revisión humana (B6).
   'Acerca de los datos': 'Datuei buruz', 'Diagnóstico de datos': 'Datuen diagnostikoa', 'Acercar': 'Hurbildu', 'Alejar': 'Urrundu',
-  'Ocultar lista ▾': 'Zerrenda itxi ▾', 'Lista': 'Zerrenda', 'Ver lista ▴': 'Zerrenda ikusi ▴', 'Buses': 'Autobusak',
+  'Ocultar lista ▾': 'Zerrenda itxi ▾', 'Ocultar lista': 'Zerrenda itxi', 'Ver lista': 'Zerrenda ikusi', 'Ver lista ▴': 'Zerrenda ikusi ▴', 'Buses': 'Autobusak',
   'Mover el bus según su posición estimada': 'Mugitu autobusa aurreikusitako kokapenaren arabera',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbusen GPSa ~2 minutu berandu iristen da: autobusa orain egongo den lekuan marrazten da, tarte bakoitzaren denboren arabera; puntu txikia azken GPSa da. Ez da inoiz atzera egiten, ezta 5 geltoki baino gehiago aurreratzen ere. Desaktibatuta: autobusa azken GPSan geratzen da.)',
   'Datos:': 'Datuak:', 'Dbus / Open Data Euskadi, vía Moveuskadi': 'Dbus / Open Data Euskadi, Moveuskadi bidez', 'Mapa ©': 'Mapa ©',
@@ -292,7 +292,7 @@ const EN = {
   'No se pudieron cargar los recorridos. Reintentando…': 'Could not load the routes. Retrying…',
   // P1 (10/12/2026): textos que salían en castellano
   'Acerca de los datos': 'About the data', 'Diagnóstico de datos': 'Data diagnostics', 'Acercar': 'Zoom in', 'Alejar': 'Zoom out',
-  'Ocultar lista ▾': 'Hide list ▾', 'Lista': 'List', 'Ver lista ▴': 'Show list ▴', 'Buses': 'Buses',
+  'Ocultar lista ▾': 'Hide list ▾', 'Ocultar lista': 'Hide list', 'Ver lista': 'Show list', 'Ver lista ▴': 'Show list ▴', 'Buses': 'Buses',
   'Mover el bus según su posición estimada': 'Move the bus to its estimated position',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbus GPS arrives about 2 min late: the bus is drawn where it should be now, based on the time of each section; the small dot is the last GPS. It never moves backwards or ahead by more than 5 stops. Off: the bus stays at its last GPS.)',
   'Datos:': 'Data:', 'Dbus / Open Data Euskadi, vía Moveuskadi': 'Dbus / Open Data Euskadi, via Moveuskadi', 'Mapa ©': 'Map ©',

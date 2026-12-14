@@ -142,7 +142,7 @@ small.dbus { color: #7a8591; }
 .lista li.vacio { display: block; color: var(--suave); cursor: default; }
 .lista .num {
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--c); color: #fff; font-weight: 800;
+  background: var(--c); color: var(--tc, #fff); font-weight: 800;
 }
 .lista li.antiguo .num { opacity: .5; }
 .lista .info { min-width: 0; }
@@ -467,7 +467,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .llegada { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; padding: 8px 0 2px; }
 .llegada .num {
   display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%;
-  background: var(--c); color: #fff; font-weight: 800; font-size: .85rem;
+  background: var(--c); color: var(--tc, #fff); font-weight: 800; font-size: .85rem;
 }
 .llegada .dest { font-weight: 700; font-size: .88rem; }
 .llegada .ref { display: block; font-size: .75rem; color: var(--suave); margin-top: 2px; }
@@ -486,7 +486,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .llegadas li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 7px 0; }
 .llegadas li + li { border-top: 1px solid var(--linea-sep); }
 .llegadas .num { display: grid; place-items: center; min-width: 32px; height: 26px; padding: 0 5px; border-radius: 6px;
-  background: var(--c); color: #fff; font-weight: 800; font-size: .85rem; }
+  background: var(--c); color: var(--tc, #fff); font-weight: 800; font-size: .85rem; }
 .llegadas .dest { font-size: .92rem; line-height: 1.2; }
 .llegadas .min { text-align: right; white-space: nowrap; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .llegadas .min small { display: block; font-weight: 600; font-size: .72rem; color: var(--suave); }

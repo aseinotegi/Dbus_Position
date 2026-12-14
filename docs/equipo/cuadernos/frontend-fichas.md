@@ -7,9 +7,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 
 ## Cambios recientes y por qué
 - **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
-  (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca` (fondo oscurecido lo justo y tinta por
-  contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`; el asa se
-  llama «Lista» (el resumen va en `aria-describedby`) y «Ver mapa ▾» pasa a «Ocultar lista ▾».
+  (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
+  justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`; el nombre del asa
+  es su texto visible, «Ver lista» u «Ocultar lista» (WCAG 2.5.3; el resumen va en `aria-describedby`) y «Ver mapa ▾» pasa a «Ocultar lista ▾».
 - **#208 abierto**: «Cerca de ti» no se refresca; arreglo en #223.
 - **El mapa y la ficha cuentan lo mismo** (#201, #199, v0.76.0): el destino que acompaña a unos minutos es el del
   viaje que llega (`destinoDelSentido`), no el principal del sentido. «→ Irun 7 min», nunca «→ Hendaia 7 min». Sin
@@ -39,6 +39,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
+- Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
+  lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
+  junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
+- Bajar código de prueba de un CDN sin huella (#270): axe-core lleva versión y SHA-384 fijos (`axe_verificado`).
 - Pedir un dato una sola vez al abrir una ficha cuando el mapa de al lado lo refresca: las dos pantallas se
   contradicen (#208). Lo que se ve a la vez debe venir de la misma respuesta.
 - Favoritos y Líneas con «→ Hendaia» del tren a Irun mientras la burbuja decía «→ Irun» (#201): un solo cálculo

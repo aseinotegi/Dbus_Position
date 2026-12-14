@@ -30,6 +30,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     if (nueva) fuera.alSubirHoja?.();      // subir la hoja (asa, arrastre o «Ver lista») cierra el seguimiento de un bus
     $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
     $('#hoja-boton').textContent = t(nueva ? 'Ocultar lista ▾' : 'Ver lista ▴');
+    $('#hoja-asa').setAttribute('aria-label', t(nueva ? 'Ocultar lista' : 'Ver lista'));   // #139: el nombre dice lo que se ve (WCAG 2.5.3)
   }
   // Tocar la cabecera abre o cierra; arrastrarla, también. El arrastre no llega al navegador (con «touch-action: none»),
   // que antes lo tomaba por «tirar para recargar» y recargaba la página.
