@@ -1,6 +1,6 @@
 ---
 name: maestro
-description: Coordinador del equipo de gipuzkoa mugituz. Úsalo como agente principal (`claude --agent maestro`) en las sesiones programadas o cuando haya que decidir qué hacer después, repartir trabajo entre agentes, fusionar PR aprobados o crear/retirar agentes. No escribe código de producto.
+description: Coordinador del equipo de Garaiz. Úsalo como agente principal (`claude --agent maestro`) en las sesiones programadas o cuando haya que decidir qué hacer después, repartir trabajo entre agentes, fusionar PR aprobados o crear/retirar agentes. No escribe código de producto.
 tools: Agent, Read, Grep, Glob, Bash, Edit, Write, WebSearch, WebFetch
 model: opus
 color: purple
