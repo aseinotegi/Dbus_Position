@@ -806,13 +806,15 @@ class TestCargaPura140(unittest.TestCase):
         self.assertNotRegex(re.sub(r'<[^>]+>', '', self.s['esqueleto']), r'\S', 'sin texto: el lector no lee filas vacías')
 
     def test_textos_en_las_tres_lenguas(self):
+        # Espacio duro entre la cifra y la unidad y, en euskera, guion que no parte: «30 / s» y «3 min- / ko» se cortaban (revisor de #286)
         q = lambda l: [(x['que'], x['de']) for x in self.s['textos'][l]]
-        self.assertEqual(q('es'), [('Sin conexión', ''), ('El servidor no responde', 'Datos de hace menos de 1 min'),
-                                   ('Servidor ocupado: prueba en 45 s', 'Datos de hace 3 min'), ('Servidor ocupado', 'Datos de hace 2 h')])
+        n, g = '\u00a0', '\u2011'
+        self.assertEqual(q('es'), [('Sin conexión', ''), ('El servidor no responde', f'Datos de hace menos de 1{n}min'),
+                                   (f'Servidor ocupado: prueba en 45{n}s', f'Datos de hace 3{n}min'), ('Servidor ocupado', f'Datos de hace 2{n}h')])
         self.assertEqual(q('eu'), [('Konexiorik gabe', ''), ('Zerbitzariak ez du erantzuten', 'Duela minutu bat baino gutxiagoko datuak'),
-                                   ('Zerbitzaria lanpetuta: saiatu 45 s barru', 'Duela 3 min-ko datuak'), ('Zerbitzaria lanpetuta', 'Duela 2 h-ko datuak')])
-        self.assertEqual(q('en'), [('No connection', ''), ('The server is not responding', 'Data from less than 1 min ago'),
-                                   ('Server busy: try again in 45 s', 'Data from 3 min ago'), ('Server busy', 'Data from 2 h ago')])
+                                   (f'Zerbitzaria lanpetuta: saiatu 45{n}s barru', f'Duela 3{n}min{g}ko datuak'), ('Zerbitzaria lanpetuta', f'Duela 2{n}h{g}ko datuak')])
+        self.assertEqual(q('en'), [('No connection', ''), ('The server is not responding', f'Data from less than 1{n}min ago'),
+                                   (f'Server busy: try again in 45{n}s', f'Data from 3{n}min ago'), ('Server busy', f'Data from 2{n}h ago')])
 
     def test_pedir_json_clasifica_cada_fallo(self):
         red, s503, s429, bien = self.s['pedir']
@@ -858,14 +860,15 @@ const montar = (todas, falloParadas = null) => {
   const log = { recargas: 0 };
   globalThis.localStorage = { getItem: (k) => (k === 'plataforma.cerca.punto' ? JSON.stringify({ lat: 43.318, lon: -1.981, nombre: 'Centro del mapa', origen: 'centro' }) : null), setItem() {}, removeItem() {} };
   const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa: { fitBounds() {} }, paradas: { salidasDe, abrirParadaDe() {} }, verGrupo: () => true, avisoBreve() {},
-    cargarFavoritas() {}, pintarLista() {}, visible: () => true, etiquetaSalida: () => '', refrescoMs: 20000, alSalidas() {}, abrirVista() {}, hayFavoritos: () => false,
+    cargarFavoritas() {}, pintarLista() {}, visible: () => true, refrescoMs: 20000, alSalidas() {}, abrirVista() {}, hayFavoritos: () => false,
+    etiquetaSalida: (x) => (x.tiempo_real ? '<small class="etq etq-directo">en directo</small>' : '<small class="etq etq-horario">horario</small>'),
     recargarParadas: () => { log.recargas++; } });
   return { estado, cerca, log };
 };
 const esperar = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
 const ul = () => el('#cerca-salidas-0').innerHTML;
 const foto = () => ({ filas: (ul().match(/class="salida"/g) || []).length, sinDatos: ul().includes('Sin datos ahora'), esqueleto: ul().includes('esqueleto'),
-  listaEsqueleto: el('#cerca-lista').innerHTML.includes('esqueleto'),
+  listaEsqueleto: el('#cerca-lista').innerHTML.includes('esqueleto'), directo: /etq-(directo|retraso|adelanto)/.test(ul()),
   viejo: tarjeta.clases.has('viejo'), texto: el('#cerca-fallo-texto').textContent, boton: !el('#cerca-fallo-boton').hidden, desactivado: el('#cerca-fallo-boton').ariaDisabled,
   activa: el('#cerca-fallo').className.includes('activa'), ocupada: el('#cerca-lista').ariaBusy, pedidas, foco: enfocados.length });
 const r = {};
@@ -927,14 +930,21 @@ class TestCercaFallos140(unittest.TestCase):
         self.assertEqual((a['filas'], a['esqueleto']), (1, False), 'al repintar, lo que ya se sabía en vez del esqueleto')
         self.assertEqual(s['filas'], 1, 'la fila de antes sigue a la vista')
         self.assertTrue(s['viejo'], 'marcada como vieja')
-        self.assertEqual(s['texto'], 'Sin conexión. Datos de hace 3 min.')
+        self.assertEqual(s['texto'], 'Sin conexión. Datos de hace 3\u00a0min.')
         self.assertTrue(s['boton'] and s['activa'])
         self.assertEqual(s['desactivado'], 'false')
         self.assertEqual(s['foco'], 0, 'el aviso no roba el foco')
 
+    def test_un_dato_viejo_no_dice_en_directo(self):
+        # Revisor de #286: tras 3 min sin conexión la fila seguía con «● en directo» (C1, salidas.js); ni en pantalla ni al lector
+        self.assertTrue(self.s['bien']['directo'], 'con datos frescos sí dice «en directo»')
+        for caso in ('alRepintar', 'sinRed', 'saturado', 'refrescoEnEspera'):
+            self.assertFalse(self.s[caso]['directo'], f'{caso}: una fila vieja sigue diciendo «en directo»')
+        self.assertTrue(self.s['reintento']['directo'], 'al llegar datos nuevos vuelve la etiqueta')
+
     def test_un_429_frena_el_refresco_solo_y_reintentar_espera_lo_pedido(self):
         s = self.s['saturado']
-        self.assertEqual(s['texto'], 'Servidor ocupado: prueba en 30 s. Datos de hace 3 min.')
+        self.assertEqual(s['texto'], 'Servidor ocupado: prueba en 30\u00a0s. Datos de hace 3\u00a0min.')
         self.assertEqual(s['desactivado'], 'true')
         self.assertEqual(self.s['refrescoEnEspera']['pedidas'], s['pedidas'], 'el refresco solo no pide durante la espera')
         self.assertEqual(self.s['refrescoEnEspera']['filas'], 1)
@@ -1026,7 +1036,7 @@ class TestLineasFallos140(unittest.TestCase):
     def test_un_429_desactiva_reintentar_y_solo_se_pide_lo_que_falta(self):
         s = self.s['saturado']
         self.assertEqual(s['pedidas'], ['renfe'], 'Dbus ya estaba: no se vuelve a pedir')
-        self.assertEqual((s['texto'], s['desactivado']), ('Servidor ocupado: prueba en 40 s.', 'true'))
+        self.assertEqual((s['texto'], s['desactivado']), ('Servidor ocupado: prueba en 40\u00a0s.', 'true'))
         self.assertEqual(self.s['pulsarEnEspera']['pedidas'], [], 'desactivado no pide')
 
     def test_reintentar_pide_lo_que_falta_y_la_nota_se_va(self):

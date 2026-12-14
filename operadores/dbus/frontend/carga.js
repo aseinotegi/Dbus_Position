@@ -40,10 +40,10 @@ export async function pedirJson(url, opciones) {
 // Lo que dice la nota: qué pasa y, si lo que se ve es de antes, de cuándo es (`haceS`, segundos, o null)
 export function textosFallo(fallo, haceS, tr) {
   const que = fallo.tipo === 'red' ? tr('Sin conexión')
-    : fallo.tipo === 'saturado' && fallo.espera ? tr('Servidor ocupado: prueba en {n} s', { n: fallo.espera })
+    : fallo.tipo === 'saturado' && fallo.espera ? tr('Servidor ocupado: prueba en {n}\u00a0s', { n: fallo.espera })
       : fallo.tipo === 'saturado' ? tr('Servidor ocupado') : tr('El servidor no responde');
-  const de = haceS == null ? '' : haceS < 60 ? tr('Datos de hace menos de 1 min')
-    : haceS < 3600 ? tr('Datos de hace {n} min', { n: Math.floor(haceS / 60) }) : tr('Datos de hace {n} h', { n: Math.floor(haceS / 3600) });
+  const de = haceS == null ? '' : haceS < 60 ? tr('Datos de hace menos de 1\u00a0min')
+    : haceS < 3600 ? tr('Datos de hace {n}\u00a0min', { n: Math.floor(haceS / 60) }) : tr('Datos de hace {n}\u00a0h', { n: Math.floor(haceS / 3600) });
   return { que, de };
 }
 

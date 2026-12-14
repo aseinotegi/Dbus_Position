@@ -116,6 +116,8 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   estado.puntoCerca = lugarValido(leerLS(CLAVE_PUNTO, null, localStorage));      // el lugar elegido sigue ahí al volver
   // #140: lo último que se supo de cada parada (no se vacía al fallar; con más de VIEJO_MS se pinta como viejo) y hasta cuándo pidió esperar el servidor
   const ultimas = new Map(), VIEJO_MS = 45000;
+  // C1 (salidas.js): un dato viejo no dice «en directo», «con retraso» ni «adelantado»; sin etiqueta (la nota dice de cuándo es)
+  const sinEtiqueta = () => '';
   let esperarHasta = 0;
   const notaFallo = crearNotaFallo('cerca-fallo', () => reintentar(), '#cerca-nota');
   const reintentar = () => (estado.falloParadas && !estado.todas.length ? recargarParadas?.() : estado.cerca?.paradas && pintarSalidasCerca(estado.cerca.paradas, true));
@@ -256,7 +258,10 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     $('#cerca-lista').innerHTML = lista.map((p, i) => htmlTarjetaCerca(p, i, deLugar)).join('');
     $('#cerca-lista').ariaBusy = String(lista.some((p) => !ultimas.has(p.id)));
     lista.forEach((p, i) => { const u = ultimas.get(p.id), ul = $(`#cerca-salidas-${i}`);      // lo que ya se sabía, en vez del esqueleto
-      if (u && ul) { ul.innerHTML = htmlSalidasCerca(u.d, etiquetaSalida, p.id); ul.closest('.cerca-tarjeta')?.classList.toggle('viejo', Date.now() - u.recibido > VIEJO_MS); } });
+      if (!u || !ul) return;
+      const viejo = Date.now() - u.recibido > VIEJO_MS;
+      ul.innerHTML = htmlSalidasCerca(u.d, viejo ? sinEtiqueta : etiquetaSalida, p.id);
+      ul.closest('.cerca-tarjeta')?.classList.toggle('viejo', viejo); });
     $('#cerca-lista').querySelectorAll('.cerca-cab').forEach((bt) => bt.addEventListener('click', () => paradas.abrirParadaDe(lista[bt.dataset.i])));
     $('#cerca-lista').querySelectorAll('.cerca-tarjeta').forEach((el) => tus.ponerEstrella(el, lista[el.dataset.i]));      // una guardada sale en su sitio, con la ★ llena
   }
@@ -289,7 +294,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
       try { d = await paradas.salidasDe(p); } catch (e) {        // el try, solo en la petición: un fallo al pintar no es de red
         if (estado.cerca?.paradas !== lista || !ul) return {};
         if (!antes) ul.innerHTML = sinDatos;
-        else { if (!ul.querySelector('li.salida')) ul.innerHTML = htmlSalidasCerca(antes.d, etiquetaSalida, p.id); ul.closest('.cerca-tarjeta')?.classList.add('viejo'); }
+        else { ponerSalidas(ul, htmlSalidasCerca(antes.d, sinEtiqueta, p.id)); ul.closest('.cerca-tarjeta')?.classList.add('viejo'); }
         return { fallo: falloDe(e), recibido: antes?.recibido ?? null };
       }
       if (estado.cerca?.paradas !== lista || !ul) return {};

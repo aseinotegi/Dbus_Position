@@ -20,7 +20,7 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   rango, `MAX_TRAZADO_PIE`, extremos a > 300 m: [lon, lat] está en rango y solo lo pilla esto). Humo `comprobar_pie_trazado`.
 - **Estados de carga** (#140, `carga.js`): esqueleto con `aria-busy` en Cerca (paradas y salidas) y Líneas; nota `#cerca-fallo` /
   `#vl-fallo` que dice sin conexión, servidor o «ocupado: prueba en N s» (429/503 con Retry-After) y «Datos de hace N min»; lo
-  último de cada parada (`ultimas`) se queda, en gris (`.viejo`). Las paradas de todos (`crearParadasPlan`) se reintentan solas
+  último de cada parada (`ultimas`) se queda, en gris (`.viejo`) y SIN etiqueta (`sinEtiqueta`: C1). Las paradas de todos (`crearParadasPlan`) se reintentan solas
   10/30/90 s y paran; lo demás, solo al pulsar o una vez al volver la conexión (`online`). Humo `comprobar_estados_carga`.
 - **Bienvenida al arrancar** (#282): salía tras /api/rutas → datos → lineas → plan/paradas (7–8 s, con el mapa ya en uso). Ahora sin
   esperar a nada (~0,6 s en la Raspberry); si se cierra sin paradas, el encuadre espera (`alCargarParadas`). Humo
@@ -34,10 +34,8 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   descarta y su reintento se cancela (`clearTimeout(v.reintento)`). Un fallo al pintar no es de red: el `try`, solo en la petición (#209).
 - **«En directo» solo si todos los vehículos lo son** (#209): una opción con un bus en tiempo real y otro de horario
   dice «horario». La nota honesta sale de las opciones que se enseñan, no del estado general.
-- **Madrugada** (#204, #209): el planificador da 24:21. Se enseña la hora de reloj 00:21 con «(+1 día)» una sola vez.
-- **Hora pasada** (#209): «Salir a las 08:00» a las 18:00 pide mañana y lo dice. `momentoPedido` lleva un día ya
-  pasado a hoy: «Actualizar» con lo elegido ayer a las 23:30 pedía esta noche (#247). Por eso pide «Ahora» si el
-  momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
+- **Madrugada y hora pasada** (#204, #209, #247): 24:21 se enseña 00:21 «(+1 día)»; una hora pasada pide mañana y lo dice;
+  «Actualizar» pide «Ahora» si el momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
 - **La ruta bajo la hoja** (#209, cuatro vueltas): con opciones, la hoja baja a media altura y el viaje se encuadra en lo
   visible. Temporizador fijo en `comun.md`; encuadre en `frontend-mapa.md`.
 - **Viajes largos** (#209: Tolosa, Oñati): no cabían con el zoom mínimo (detalle en `frontend-mapa.md`). Probar a 360,
@@ -76,4 +74,7 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   En código nuevo: propiedades (`ariaBusy`, `ariaDisabled`, `className`), buscar los nodos al usarlos (`crearNotaFallo`) y el arnés de
   app.js junta los módulos en un ámbito (nombres de nivel superior únicos; un módulo nuevo va en su lista).
 - **Una región viva que aparece a la vez que su texto no se anuncia**: el `<p role="status">` de la nota está siempre en el documento.
+- **Conservar un dato viejo sin quitarle lo que afirma** (#286, revisor): las filas de hace 3 min seguían con «● en directo» (C1,
+  `salidas.js`). Lo que se enseña de antes se repinta con `sinEtiqueta`; `TestCercaFallos140` busca `etq-directo` tras el fallo.
+- Cifra y unidad con espacio duro (`\u00a0`, y `\u2011` en «min-ko»): «30 / s» y «3 min- / ko» se partían (#286).
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).

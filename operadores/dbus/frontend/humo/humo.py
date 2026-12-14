@@ -2696,9 +2696,9 @@ def vivo_favoritas(m1, m2):
 
 
 # #140: lo que dice la nota de fallo en cada lengua (la primera frase); y #282: el tope para que salga la bienvenida con la API colgada
-TEXTOS_FALLO = {'es': ('Sin conexión', 'Servidor ocupado: prueba en 30 s', 'El servidor no responde', 'Datos de hace'),
-                'eu': ('Konexiorik gabe', 'Zerbitzaria lanpetuta: saiatu 30 s barru', 'Zerbitzariak ez du erantzuten', 'datuak'),
-                'en': ('No connection', 'Server busy: try again in 30 s', 'The server is not responding', 'Data from')}
+TEXTOS_FALLO = {'es': ('Sin conexión', 'Servidor ocupado: prueba en 30\u00a0s', 'El servidor no responde', 'Datos de hace'),
+                'eu': ('Konexiorik gabe', 'Zerbitzaria lanpetuta: saiatu 30\u00a0s barru', 'Zerbitzariak ez du erantzuten', 'datuak'),
+                'en': ('No connection', 'Server busy: try again in 30\u00a0s', 'The server is not responding', 'Data from')}
 BIENVENIDA_MAX_MS = 2500
 
 
@@ -2807,6 +2807,8 @@ def comprobar_estados_carga(nav, base, cache, lengua, ancho=390, capturas=None):
         pag.clock.fast_forward(181_000)          # tres minutos: varios refrescos de 20 s, todos sin conexión
         pag.wait_for_selector('#cerca-fallo-boton:not([hidden])', timeout=4000)
         n = nota()
+        if pag.evaluate("!!document.querySelector('.cerca-tarjeta.viejo :is(.etq-directo, .etq-retraso, .etq-adelanto)')"):
+            fallos.append(f'{donde}: una fila vieja sigue diciendo «en directo» (C1)')
         if not n['texto'].startswith(sin_red) or edad not in n['texto'] or n['filas'] < 1 or not n['viejo']:
             fallos.append(f'{donde}: sin conexión la lista se vacía o la nota no lo dice: {n}')
         if n['foco'] or min(n['caja']) < 44 or n['ocupada'] != 'false':
