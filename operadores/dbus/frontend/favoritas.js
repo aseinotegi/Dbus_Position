@@ -6,6 +6,7 @@ import { esBuho } from './buhos.js';
 import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
 import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea, destinoDelSentido } from './salidas.js';
 import { sentidosEnMapa } from './lineasmapa.js';
+import { MARCA } from './marca.js';
 
 export const MAX_FAVORITAS = 12;
 const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
@@ -327,7 +328,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const url = enlaceDeFavoritas(location.origin + location.pathname, vl.favoritas);
     const texto = `${t('Mis líneas')}: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
     try {
-      if (navigator.share) await navigator.share({ title: t('Gipuzkoa en tiempo real'), text: texto, url: url.href });
+      if (navigator.share) await navigator.share({ title: MARCA.nombre, text: texto, url: url.href });
       else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.')); }
     } catch { prompt(t('Copia este enlace y ábrelo en el otro móvil:'), url.href); }
   }

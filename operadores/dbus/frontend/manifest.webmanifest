@@ -1,7 +1,7 @@
 {
-  "name": "Gipuzkoa mugituz",
-  "short_name": "Gipuzkoa",
-  "description": "Bus, topo, tren y bici de Gipuzkoa en tiempo real",
+  "name": "Garaiz",
+  "short_name": "Garaiz",
+  "description": "Bus, tren y bici de Gipuzkoa, en tiempo real",
   "lang": "es",
   "start_url": "/",
   "display": "standalone",
