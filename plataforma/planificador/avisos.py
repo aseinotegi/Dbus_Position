@@ -26,8 +26,9 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from ..comun.identidad import USER_AGENT
+
 DBUS_RSS = {'es': 'https://dbus.eus/es/category/avisos/feed/', 'eu': 'https://dbus.eus/category/oharrak/feed/'}
-USER_AGENT = 'Gipuzkoa-tiempo-real/1.0 (avisos)'
 TTL_S = 600                  # se consulta a Dbus como mucho cada 10 min
 MAX_VIEJO_S = 6 * 3600       # si Dbus falla, la última copia buena sirve hasta 6 h
 DIAS_DBUS = 120              # sin fecha de fin: los avisos de más de esto se dan por pasados
