@@ -42,6 +42,11 @@ medio en los días de entrenamiento. Como los errores de C y D no son iguales, l
 - Las celdas con menos de 300 llegadas de ajuste usan el valor neutro (w = 0, sin corrección, s = 1), para no
   ajustar ruido; si el investigador usa otro mínimo, lo dice antes de ejecutar.
 
+## Condición de la dirección (#264), añadida el 14/12/2026 sin resultados vistos
+
+No se aprueba si empeora LL-ANTES o MAPA-DETRÁS más allá de los umbrales del [README](README.md), aunque baje el
+error medio. Orden de prueba: H2, H1, H3.
+
 ## Resultado
 
 Pendiente: necesita `exp_investigacion` y `exp_completa` (#91).

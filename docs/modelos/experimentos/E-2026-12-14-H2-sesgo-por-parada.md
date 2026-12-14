@@ -15,10 +15,14 @@ observaciones.
   corrección mejoraría la cifra y no al usuario. Antes de proponerla, revisión en la repetición de una parada de la
   46 y otra de la 31.
 
+## Cambio de planteamiento por el orden H2 → H1 → H3 (#264, antes de resultados)
+
+H2 se prueba primero **sobre C**: la corrección se resta a la previsión de C y los umbrales del investigador
+(error medio a ≤ 10 min −3 s o más, p90 global −3 s o más, mediana global no peor) se miden frente a C. La variante
+sobre H1 se evalúa después de H1, con los mismos umbrales frente a H1.
+
 ## Condición añadida para esta ficha
 
-- El veredicto se da frente a H1 **y** frente a C. Si H1 sale DESFAVORABLE, H2 se evalúa sobre C con la misma
-  corrección (ficha nueva si cambia el ajuste).
 - Además de las dos paradas de la repetición, el evaluador comprueba en los días reservados que la corrección no
   depende de paradas en bucle o repetidas en el recorrido (se informa aparte el efecto sin ellas).
 
@@ -50,6 +54,11 @@ observaciones.
 - Vídeo de repetición (actual y candidato lado a lado) revisado por investigador, frontend y evaluador.
 - Las celdas con menos de 300 llegadas de ajuste usan el valor neutro (w = 0, sin corrección, s = 1), para no
   ajustar ruido; si el investigador usa otro mínimo, lo dice antes de ejecutar.
+
+## Condición de la dirección (#264), añadida el 14/12/2026 sin resultados vistos
+
+No se aprueba si empeora LL-ANTES o MAPA-DETRÁS más allá de los umbrales del [README](README.md), aunque baje el
+error medio. Orden de prueba: H2, H1, H3.
 
 ## Resultado
 

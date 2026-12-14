@@ -14,7 +14,7 @@ entrenamiento, y volver a ajustar los pesos de H1.
 
 ## Condición añadida para esta ficha
 
-- El veredicto se da frente a H1 **y** frente a C, como en H2.
+- El veredicto se da frente a H1 **y** frente a C.
 - Celdas antelación × tipo de día × franja: con 14–18 días de ajuste, muchas quedan por debajo de 300 llegadas en
   sábado y domingo; se aplica el valor neutro de arriba.
 
@@ -46,6 +46,11 @@ entrenamiento, y volver a ajustar los pesos de H1.
 - Vídeo de repetición (actual y candidato lado a lado) revisado por investigador, frontend y evaluador.
 - Las celdas con menos de 300 llegadas de ajuste usan el valor neutro (w = 0, sin corrección, s = 1), para no
   ajustar ruido; si el investigador usa otro mínimo, lo dice antes de ejecutar.
+
+## Condición de la dirección (#264), añadida el 14/12/2026 sin resultados vistos
+
+No se aprueba si empeora LL-ANTES o MAPA-DETRÁS más allá de los umbrales del [README](README.md), aunque baje el
+error medio. Orden de prueba: H2, H1, H3.
 
 ## Resultado
 
