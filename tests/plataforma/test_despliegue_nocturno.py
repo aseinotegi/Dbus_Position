@@ -3,6 +3,7 @@
 import datetime as dt
 import importlib.util
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -532,6 +533,30 @@ class Entrada(unittest.TestCase):
         for argv in (['x'], ['x', 'desplegar'], ['x', 'nocturno', 'extra']):
             with self.subTest(argv=argv):
                 self.assertEqual(md.main(argv), 64)
+
+
+class CalidadObligatoriaConMargen(unittest.TestCase):
+    """El guion nocturno solo despliega con «Calidad obligatoria» en verde: un trabajo cancelado por su tope deja la
+    noche sin despliegue aunque el código esté bien (Q-humo)."""
+
+    CALIDAD = Path(__file__).resolve().parents[2] / '.github' / 'workflows' / 'calidad.yml'
+    # Duración del humo en main el 14/12/2026 (cinco ejecuciones): entre 14 min 26 s y 14 min 37 s
+    HUMO_TIPICO_MIN = 14.5
+
+    def tope(self, trabajo):
+        dentro = False
+        for linea in self.CALIDAD.read_text(encoding='utf-8').splitlines():
+            if re.fullmatch(r'  [\w-]+:', linea):
+                dentro = linea == f'  {trabajo}:'
+            elif dentro and (m := re.fullmatch(r'    timeout-minutes: (\d+)', linea)):
+                return int(m.group(1))
+        self.fail(f'el trabajo {trabajo} no tiene timeout-minutes')
+
+    def test_el_humo_tiene_al_menos_vez_y_media_su_duracion(self):
+        tope = self.tope('humo')
+        self.assertGreaterEqual(tope, 1.5 * self.HUMO_TIPICO_MIN)
+        # Y sitio para lo que añade #286 (estados de carga) sin volver a rozar el tope
+        self.assertGreaterEqual(tope, 25)
 
 
 if __name__ == '__main__':

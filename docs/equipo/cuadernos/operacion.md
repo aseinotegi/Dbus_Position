@@ -8,6 +8,9 @@ línea con su PR o issue.
   PostgreSQL real e incluye las vías que no piden privilegio (las funciones `lo_*` que PUBLIC puede ejecutar).
 - **Pruebas en su propio fichero (#263)**: no se carga por ruta, en un fichero de pruebas ajeno, un módulo que aún no
   existe; un `ModuleNotFoundError` en un fichero propio es lo que acepta «Falla antes del arreglo».
+- **Topes de la CI con margen (Q-humo)**: el humo tardaba 14,5 min con tope de 15 y se canceló en #287; un trabajo
+  cancelado deja «Calidad obligatoria» en rojo y la noche sin despliegue. Tope ≥ 1,5× la duración típica, con prueba
+  en `test_despliegue_nocturno.py`; al añadir pasos lentos, mirar los tiempos por paso (`gh api .../runs/N/jobs`).
 
 ## Pendiente
 - Base de experimentos (Q38): comprobar en la Raspberry `--cgroup-parent user-1002.slice` y el tiempo de `preparar`
