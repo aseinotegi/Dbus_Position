@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#02342e">
   <!-- Marca (#265, #268): nombre, lema y logos salen de marca.js; aquí va lo que se lee antes del JS (pestaña, icono al
        instalar, vista previa al compartir). test_frontal comprueba que dice lo mismo que marca.js y el manifiesto -->
-  <link rel="icon" href="marca/app.svg" type="image/svg+xml">
+  <!-- Favicon en PNG por tamaños, sin SVG (el navegador usaría el SVG en todos): a 16 px la «g» con el punto, sin aguja -->
   <link rel="icon" href="marca/icono-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="marca/icono-16.png" type="image/png" sizes="16x16">
   <link rel="apple-touch-icon" href="marca/apple-touch-icon.png">
@@ -36,8 +36,9 @@
 <div class="app">
   <!-- Marca propia (no es una app oficial: el logo institucional solo con permiso) -->
   <header class="cabecera">
-    <!-- Logo de Garaiz (#268): el rótulo en la cabecera; el símbolo solo, si no cabe. Fondo blanco siempre: versión clara -->
-    <div class="marca"><img class="marca-logo" src="marca/garaiz-gipuzkoa.svg" alt="Garaiz" width="404" height="120"><img class="marca-simbolo" src="marca/simbolo.svg" alt="Garaiz" width="120" height="120"></div>
+    <!-- Logo de Garaiz (#268): símbolo y «garaiz» del dibujo, y el territorio en texto (lo pone marca.js); el símbolo solo, si no
+         cabe. Un solo nombre accesible para todo. Fondo blanco siempre: versión clara -->
+    <div class="marca" role="img" aria-label="Garaiz – Gipuzkoa" data-sin-traducir><span class="marca-rotulo"><img class="marca-logo" src="marca/garaiz.svg" alt="" width="371" height="116"><span class="marca-territorio" aria-hidden="true"></span></span><img class="marca-simbolo" src="marca/simbolo.svg" alt="" width="120" height="120"></div>
     <button class="boton-circulo" id="abrir-favoritas" hidden aria-label="Líneas de Dbus"></button>
     <!-- Arriba a la derecha: idioma («ES ▾», menú abajo) y qué transportes se ven -->
     <button class="selector-idioma" id="btn-idioma" aria-haspopup="true" aria-expanded="false" aria-controls="menu-idioma" data-sin-traducir>
@@ -92,7 +93,7 @@
     <!-- Información (7/12/2026): qué es, privacidad, fuentes e idioma. Se abre desde el logo y desde «i» -->
     <section class="vista-info" id="vista-info" hidden aria-label="Información" data-sin-traducir>
       <button class="vl-volver" id="info-volver"><span lang="es">‹ Mapa</span><span lang="eu">‹ Mapa</span><span lang="en">‹ Map</span></button>
-      <img class="info-logo" src="marca/garaiz-gipuzkoa.svg" alt="Garaiz" width="404" height="120">
+      <img class="info-logo" src="marca/garaiz-gipuzkoa.svg" alt="Garaiz – Gipuzkoa" width="404" height="120">
       <p class="info-lema" id="info-lema">Bus, tren y bici de Gipuzkoa, en tiempo real</p>
       <div class="idioma-fila" role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
         <button data-idioma="eu" lang="eu">Euskara</button><button data-idioma="es" lang="es">Castellano</button><button data-idioma="en" lang="en">English</button>

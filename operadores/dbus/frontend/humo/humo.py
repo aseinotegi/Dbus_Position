@@ -299,6 +299,11 @@ def comprobar_idioma_cabecera(pag, lengua, ancho, capturas=None):
         fallos.append(f'Idioma: la cabecera desborda (idioma {b}, transportes {o}, ancho {ancho})')
     if logo[0] < 90 or logo[3] > b[2]:
         fallos.append(f'Idioma: el logo se encoge o choca con el botón (logo {logo}, idioma {b})')
+    # #268: «gipuzkoa» en texto bajo «garaiz», legible (11 px o más) y sin llegar al botón; el logo se anuncia una vez
+    territorio = ev("""(() => { const t = document.querySelector('.marca-territorio'), r = t.getBoundingClientRect();
+      return [t.textContent, parseFloat(getComputedStyle(t).fontSize), Math.round(r.right), document.querySelector('.marca').getAttribute('aria-label')]; })()""")
+    if territorio[0] != 'Gipuzkoa' or territorio[1] < 11 or territorio[2] > b[2] or territorio[3] != 'Garaiz – Gipuzkoa':
+        fallos.append(f'Marca: el territorio bajo el logo no se lee o choca (texto, letra, borde derecho, nombre: {territorio})')
     if ev("document.querySelector('#btn-idioma').textContent.replace(/\\s+/g, '')") != f'{lengua.upper()}▾':
         fallos.append('Idioma: el botón no muestra «CÓDIGO ▾»')
     etiqueta = ev("document.querySelector('#btn-idioma').getAttribute('aria-label')")

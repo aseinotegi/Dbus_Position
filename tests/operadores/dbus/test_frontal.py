@@ -2,6 +2,7 @@
 
 import os
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -6137,16 +6138,15 @@ class TestMarcaGaraiz(unittest.TestCase):
             self.assertTrue((FRONTAL / self.marca.get(clave, '-')).is_file(), f'{clave} en marca.js y en marca/')
         cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
         info = self.html.split('id="vista-info"')[1].split('</section>')[0]
-        self.assertIn(f'src="{self.marca["logo"]}" alt="Garaiz"', cabecera)
-        self.assertIn(f'src="{self.marca["simbolo"]}" alt="Garaiz"', cabecera)
-        self.assertIn(f'src="{self.marca["logo"]}" alt="Garaiz"', info)
+        self.assertIn(f'src="{self.marca.get("logoCabecera", "-")}" alt=""', cabecera)
+        self.assertIn(f'src="{self.marca["simbolo"]}" alt=""', cabecera)
+        self.assertIn(f'src="{self.marca["logo"]}" alt="Garaiz – Gipuzkoa"', info)
         tamanos = {f'marca/icono-{n}.png': n for n in (16, 32, 192, 512)} | {'marca/apple-touch-icon.png': 180, 'marca/icono-maskable-512.png': 512}
         for icono in self.manifiesto['icons']:
             self.assertEqual(icono['sizes'], f"{tamanos[icono['src']]}x{tamanos[icono['src']]}", icono['src'])
         self.assertEqual({i['purpose'] for i in self.manifiesto['icons']}, {'any', 'maskable'})
         enlazados = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+\.png)"', self.html) + [i['src'] for i in self.manifiesto['icons']]
         self.assertEqual(sorted(enlazados), sorted(tamanos), 'cada icono generado se usa en la página o en el manifiesto')
-        self.assertIn(f'<link rel="icon" href="{self.marca["icono"]}" type="image/svg+xml">', self.html)
         for ruta, lado in tamanos.items():
             ancho, alto, filas = leer_png(FRONTAL / ruta)
             self.assertEqual((ancho, alto), (lado, lado), ruta)
@@ -6205,3 +6205,71 @@ class TestMarcaGaraiz(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         self.assertEqual(json.loads(r.stdout), ['Garaiz · EU', 'EU'])
         self.assertIn('aplicarMarca(document, t)', (FRONTAL / 'informacion.js').read_text(encoding='utf-8'))
+
+    def trazos(self, ruta):
+        return re.findall(r"<path [^>]*/>", (FRONTAL / ruta).read_text(encoding='utf-8'))
+
+    def test_la_cabecera_lleva_el_simbolo_y_garaiz_del_dibujo_sin_el_rotulo_gipuzkoa(self):
+        # Director (14/12): escalar el logo entero dejaba «gipuzkoa» en 5 px de letra. En la cabecera, un SVG derivado sin
+        # los trazados del rótulo «gipuzkoa»; los que quedan, idénticos al logo
+        self.assertTrue((FRONTAL / self.marca.get('logoCabecera', '-')).is_file(), 'logoCabecera en marca.js y en marca/')
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        self.assertIn(f'class="marca-logo" src="{self.marca["logoCabecera"]}"', cabecera)
+        logo, derivado = self.trazos(self.marca['logo']), self.trazos(self.marca['logoCabecera'])
+        rotulo = [t for t in logo if "translate(125 76)" in t]
+        self.assertEqual(len(rotulo), 1, 'el rótulo «gipuzkoa» del dibujo, un trazado')
+        self.assertEqual(derivado, [t for t in logo if t not in rotulo], 'el símbolo y «garaiz», idénticos y sin «gipuzkoa»')
+
+    def test_el_territorio_es_texto_de_marca_js_legible_y_el_logo_se_anuncia_una_vez(self):
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        nombre = f"{self.marca['nombre']} – {self.marca['territorio']}"
+        self.assertEqual(re.findall(r'aria-label="([^"]*)"', cabecera.split('</div>')[0]), [nombre], 'un solo nombre accesible')
+        self.assertIn(f'<div class="marca" role="img" aria-label="{nombre}"', cabecera)
+        self.assertEqual(re.findall(r'<img [^>]*alt="([^"]*)"', cabecera.split('</div>')[0]), ['', ''], 'las imágenes, sin leerse otra vez')
+        self.assertIn('<span class="marca-territorio" aria-hidden="true"></span>', cabecera, 'el territorio no va escrito en index.html')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        letras = [float(x) for r in re.findall(r'\.marca-territorio\s*\{([^}]*)\}', css) for x in re.findall(r'font-size:\s*([\d.]+)px', r)]
+        self.assertTrue(letras and min(letras) >= 11, f'«gipuzkoa» en texto de 11 px o más ({letras})')
+        # «garaiz» (261 unidades del dibujo) mide al menos lo que medía «gipuzkoa» en el logo anterior: 312 de 96 px de alto,
+        # a 34 px en el móvil desde 360 px (110,5 px) y a 40 px desde 900 px (130 px)
+        movil = re.search(r'(?<![{ ])\.cabecera \.marca\s*\{\s*--u:\s*([\d.]+)px', css)
+        ancha = re.search(r'@media \(min-width: 900px\)\s*\{\s*\.cabecera \.marca\s*\{\s*--u:\s*([\d.]+)px', css)
+        self.assertTrue(movil and ancha, 'la unidad del dibujo, en el móvil y desde 900 px')
+        self.assertGreaterEqual(261 * float(movil.group(1)), 312 * 34 / 96)
+        self.assertGreaterEqual(261 * float(ancha.group(1)), 312 * 40 / 96)
+        self.assertNotRegex(css, r'@media \(max-width: 3[6-9]\dpx\)\s*\{\s*\.cabecera \.marca\s*\{\s*--u', 'desde 360 px, sin encoger')
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        guion = ("const m = await import(process.argv[2] + '/marca.js');\n"
+                 "const t = { textContent: '' }, logo = { a: {}, setAttribute(k, v) { this.a[k] = v; } };\n"
+                 "const doc = { title: '', querySelector: (s) => ({ '.marca-territorio': t, '.cabecera .marca': logo })[s] || null };\n"
+                 "m.aplicarMarca(doc, (s) => s);\n"
+                 "console.log(JSON.stringify([t.textContent, logo.a['aria-label']]));\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'marca.mjs').write_text(guion, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'marca.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(json.loads(r.stdout), [self.marca['territorio'], nombre])
+
+    def test_el_icono_adaptable_deja_holgura_dentro_de_la_zona_segura(self):
+        # Director (14/12): la «g» tocaba el círculo seguro (radio 40 % del lado) abajo a la izquierda. Se mide el PNG: el
+        # píxel del dibujo más lejano del centro, como mucho al 92 % de ese radio
+        lado, _, filas = leer_png(FRONTAL / 'marca' / 'icono-maskable-512.png')
+        radio = max(math.hypot(x + .5 - lado / 2, y + .5 - lado / 2) for y, f in enumerate(filas) for x, p in enumerate(f)
+                    if max(abs(a - b) for a, b in zip(p, self.VERDE)) > 24)
+        self.assertLessEqual(radio / (0.4 * lado), 0.92, f'el dibujo llega al {radio / (0.4 * lado):.1%} del radio seguro')
+
+    def test_el_favicon_de_16_px_es_la_g_con_el_punto_sin_aguja(self):
+        self.assertTrue((FRONTAL / self.marca.get('icono16', '-')).is_file(), 'icono16 en marca.js y en marca/')
+        app, a16 = self.trazos(self.marca['icono']), self.trazos(self.marca['icono16'])
+        self.assertEqual([t for t in a16 if '#009DFF' not in t], [t for t in app if '#009DFF' not in t], 'la «g», la misma')
+        azul = [t for t in a16 if '#009DFF' in t]
+        self.assertEqual(len(azul), 1)
+        self.assertIn("d='M67.5 47A7.5 7.5 0 1 1 52.5 47A7.5 7.5 0 1 1 67.5 47Z'", azul[0], 'solo el punto del dibujo, sin aguja')
+        # En el PNG, el azul se queda en el punto (centro 8; 6,27 px): la aguja lo llevaba arriba a la derecha
+        _, _, filas = leer_png(FRONTAL / 'marca' / 'icono-16.png')
+        azules = [(x, y) for y, f in enumerate(filas) for x, p in enumerate(f) if p[2] - p[0] > 90 and p[2] > p[1] + 20]
+        self.assertTrue(azules)
+        self.assertLessEqual(max(math.hypot(x + .5 - 8, y + .5 - 47 * 16 / 120) for x, y in azules), 1.5, azules)
+        # Sin favicon SVG: el navegador lo usaría a todos los tamaños (con la aguja también a 16 px)
+        self.assertNotRegex(self.html, r'<link rel="icon"[^>]*svg')

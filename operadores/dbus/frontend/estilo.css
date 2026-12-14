@@ -1114,11 +1114,21 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .punto-elec { background: var(--bici-elec); }
 .punto-mec { background: var(--bici-mec); margin-left: 2px; }
 
-/* logo propio: el completo en la cabecera; si no cabe (pantallas muy estrechas), solo el símbolo */
-.marca img { display: block; height: 34px; width: auto; }
+/* Logo de Garaiz en la cabecera (#268): símbolo y «garaiz» del dibujo (garaiz.svg, viewBox de 371×116 unidades) y debajo
+   «gipuzkoa» en texto, en el sitio del rótulo del dibujo. --u es lo que mide una unidad del dibujo: «garaiz» (261 unidades)
+   mide al menos lo que medía «gipuzkoa» en el logo anterior (111 px en el móvil, 130 px desde 900 px). El texto, 11 px o más.
+   Entre 340 y 359 px, algo menor para que no se monte con «EU ▾»; por debajo de 340 px, solo el símbolo */
+.cabecera .marca { --u: .43px; }
+.marca-rotulo { position: relative; display: block; }
+.marca img { display: block; width: auto; }
+.marca-logo { height: calc(116 * var(--u)); }
+.marca-territorio { position: absolute; left: calc(110 * var(--u)); top: calc(83 * var(--u)); font-size: 13px; line-height: 1;
+  font-weight: 800; letter-spacing: -.01em; text-transform: lowercase; color: #003F40; white-space: nowrap; }
 .marca .marca-simbolo { display: none; }
-@media (max-width: 340px) { .marca .marca-logo { display: none; } .marca .marca-simbolo { display: block; height: 32px; } }
-@media (min-width: 900px) { .marca img { height: 40px; } }
+@media (max-width: 400px) { .cabecera { padding: 0 12px; } }
+@media (max-width: 359px) { .cabecera .marca { --u: .38px; } }
+@media (max-width: 339px) { .marca .marca-rotulo { display: none; } .marca .marca-simbolo { display: block; height: 32px; } }
+@media (min-width: 900px) { .cabecera .marca { --u: .51px; } .marca-territorio { font-size: 15px; } }
 
 .bici-punto { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
   background: #0e9f8e; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
