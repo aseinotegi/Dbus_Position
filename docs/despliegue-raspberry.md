@@ -210,15 +210,27 @@ y ejecutado como `as` con una regla de sudo de órdenes fijas (`plataforma/despl
 - **Dos bases**: `exp_completa` (la copia entera; solo el evaluador, rol `lector_evaluacion`) y `exp_investigacion`
   (la misma copia sin los días reservados, en hora de Madrid; roles `lector_investigacion` y `lector_evaluacion`).
   En `exp_investigacion` se quita toda fila de `posiciones`, `previsiones`, `consultas` y `alertas` con cualquiera
-  de sus fechas en un día reservado (también una previsión hecha la víspera para llegar ese día) y se vacía el estado
-  operativo (`previsiones_actuales`, `estado_recolector`). Si después quedara alguna fila de esos días, la preparación
+  de sus fechas en un día reservado (también una previsión hecha la víspera para llegar ese día), y toda fila de
+  cualquier tabla con una columna de **texto** `*_utc` en un día reservado (así guarda `legado_dbus` sus fechas ISO en
+  UTC; un texto que no se puede leer como fecha no cuenta). También se vacía el estado operativo
+  (`previsiones_actuales`, `estado_recolector`). Si después quedara alguna fila de esos días, la preparación
   falla y se queda la base anterior. `estado` lista las columnas de fecha de otras tablas, que no se filtran.
-- **Solo lectura**: los roles no tienen ningún privilegio salvo `SELECT`, `default_transaction_read_only = on`,
-  30 min por consulta, 2 GB de ficheros temporales y 6 conexiones; nadie más puede conectarse a esas bases.
+- **Solo lectura**: los roles solo tienen `SELECT` sobre las tablas, `default_transaction_read_only = on`, 30 min por
+  consulta, 2 GB de ficheros temporales y 6 conexiones; nadie más puede conectarse a esas bases ni a `postgres`.
+  Aunque un lector quite el modo de solo lectura, no puede borrar, actualizar, crear tablas (tampoco temporales) ni
+  objetos grandes: a `PUBLIC` se le quita `EXECUTE` sobre `lo_create`, `lo_from_bytea`, `lowrite` y las demás `lo_*`.
+  Eso es lo que comprueban las pruebas; no es una garantía frente a cualquier función de PostgreSQL que escriba fuera
+  de las tablas (por ejemplo `NOTIFY` o los bloqueos consultivos, que no dejan nada en disco).
+- **Decisiones del director** (14/12/2026): la base va dentro del slice de `equipo`, siempre encendida
+  (`--restart unless-stopped`) y se renueva a demanda (`preparar`), sin temporizador. No hace falta fichero de ajustes.
 - **Topes**: el contenedor corre dentro de `user-1002.slice` (el slice de `equipo`: 4 GB y 2 núcleos en total, que
   comparte con los agentes) y además con su propio tope de 1 GB y sin swap. La restauración también corre dentro.
-  Se puede cambiar en `/etc/mugituz-experimentos.json` (de root), solo con estas claves:
-  `{"memoria": "1g", "cpus": "2", "cgroup": "user-1002.slice", "puerto": 55432}` (`cgroup: null` lo saca del slice).
+  Solo si algún día hiciera falta (por ejemplo, si Docker rechazara el slice), `/etc/mugituz-experimentos.json` de root
+  admite únicamente `memoria`, `cpus`, `cgroup` (`null` lo saca del slice) y `puerto`.
+- **Coste**: unos 2–3 GB de disco hoy para las dos bases (producción ocupa 1,6 GB con índices y su copia 75 MB), el
+  doble durante una renovación, y crece con el histórico (la copia sube unos 4 MB al día). Memoria: hasta 1 GB, unos
+  100–150 MB en reposo. `preparar` se niega si con la renovación el disco (el mismo que el de producción) pasaría del
+  85 %, el umbral del vigilante; calcula 25 veces la copia por base, o el tamaño de la anterior si es mayor.
 - **Cambio de copia**: se construyen `exp_*_nueva` y solo si todo cuadra sustituyen a las anteriores (son copias
   derivadas que se rehacen siempre de la copia verificada; las sesiones abiertas en ellas se cortan). Si algo falla,
   se borran las `_nueva` y se queda la base de antes.
@@ -230,13 +242,14 @@ printf '2026-12-10\n2026-12-12\n2026-12-13\n' | sudo -u as /usr/local/sbin/mugit
 sudo -u as /usr/local/sbin/mugituz-experimentos preparar                 # restaura la última copia verificada
 sudo -u as /usr/local/sbin/mugituz-experimentos estado                   # copia, huella, tamaños, contenedor
 sudo -u as /usr/local/sbin/mugituz-experimentos conexion-investigacion   # postgresql://lector_investigacion:…/exp_investigacion
-sudo -u as /usr/local/sbin/mugituz-experimentos conexion-evaluacion      # postgresql://lector_evaluacion:…/exp_completa
+sudo -u as /usr/local/sbin/mugituz-experimentos conexion-evaluacion      # solo el evaluador: …/exp_completa
 sudo -u as /usr/local/sbin/mugituz-experimentos parar                    # libera la memoria; los datos se quedan
 sudo -u as /usr/local/sbin/mugituz-experimentos arrancar
 ```
 
 Los días reservados llegan por la entrada estándar (fechas `AAAA-MM-DD`, no futuras, como mucho 31) y se guardan en
-`/var/lib/mugituz-experimentos/reservados.json` (0600, de `as`): ni `estado` ni el registro los muestran. Son los
+`/var/lib/mugituz-experimentos/reservados.json` (0600, de `as`): ni `estado` ni el registro los muestran. Las claves
+de los lectores las crea la primera `preparar`; antes, `conexion-*` responde que la base aún no está preparada. Son los
 mismos permisos de Unix para el evaluador y el investigador (los dos son `equipo`): la separación entre
 `exp_completa` y `exp_investigacion` la dan los roles de PostgreSQL y las instrucciones de cada agente, no el sistema.
 Para conectarse desde `equipo`, el entorno de `verificar-local.sh` ya tiene psycopg:
@@ -249,7 +262,7 @@ regla con `visudo` antes de activarla; no crea el contenedor (lo crea la primera
 quiere liberar el disco, `docker volume rm mugituz-experimentos` (no contiene nada que no esté en las copias).
 
 La CI ensaya todo con Docker y PostgreSQL de verdad (`ensayo_ci.py`): restauración desde una copia de `copias.sh`,
-días quitados con sus bordes de medianoche, lectores que no pueden escribir ni crear nada, el puerto solo en
+días quitados con sus bordes de medianoche, lectores que no pueden borrar, crear tablas ni objetos grandes, el puerto solo en
 `127.0.0.1`, y la regla de sudo instalada con usuarios `as`, `equipo` y `direccion`: lo permitido llega al guion y
 otra orden, otro argumento, otro usuario de destino o una variable de entorno se deniegan.
 

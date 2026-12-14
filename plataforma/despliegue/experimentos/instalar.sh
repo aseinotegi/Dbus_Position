@@ -10,6 +10,9 @@ cd "$(dirname "$0")"
 id as >/dev/null
 id equipo >/dev/null
 id -nG as | tr ' ' '\n' | grep -qx docker || { echo "as debe poder usar Docker (grupo docker)" >&2; exit 1; }
+# Docker anterior a la 28 dejaba llegar desde la red local a puertos publicados en 127.0.0.1 (la clave protege igual)
+version=$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 0)
+[ "${version%%.*}" -ge 28 ] 2>/dev/null || echo "Aviso: Docker $version; conviene la 28 o posterior" >&2
 
 install -d -o as -g as -m 0700 /var/lib/mugituz-experimentos
 install -o root -g root -m 0755 mugituz_experimentos.py /usr/local/sbin/mugituz-experimentos

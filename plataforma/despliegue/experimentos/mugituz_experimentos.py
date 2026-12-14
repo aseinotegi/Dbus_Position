@@ -49,6 +49,7 @@ COLUMNAS_RESERVADAS = {
     'consultas': ('recepcion_utc', 'hora_feed_utc'),
     'alertas': ('primera_vista_utc', 'ultima_vista_utc'),
 }
+# Además, toda columna de TEXTO cuyo nombre acaba en _utc (legado_dbus guarda así sus fechas ISO en UTC)
 # Estado de funcionamiento (no histórico) que retrata el momento de la copia: se vacía en exp_investigacion
 OPERATIVAS = ('previsiones_actuales', 'estado_recolector')
 FICHERO_COPIA = re.compile(r'transporte-\d{8}-\d{4}\.dump')
@@ -71,6 +72,9 @@ class Config:
     zona: str = 'Europe/Madrid'
     max_reservados: int = 31
     espera_s: int = 120
+    disco: Path = Path('/var/lib')     # mismo sistema de ficheros que /var/lib/docker (y que producción)
+    disco_max: float = 0.85            # el umbral del vigilante
+    bytes_por_byte_de_copia: int = 25  # base restaurada / copia: 1,6 GB / 75 MB el 14/12/2026, con margen
 
 
 # Lo único que se puede cambiar sin reinstalar el guion, con su validación
@@ -162,6 +166,11 @@ class Sistema:
 
     def ahora(self):
         return dt.datetime.now(dt.timezone.utc)
+
+    def disco(self):
+        """(total, libres) en bytes del disco de Docker."""
+        v = os.statvfs(self.cfg.disco)
+        return v.f_blocks * v.f_frsize, v.f_bavail * v.f_frsize
 
     def dormir(self, segundos):
         time.sleep(segundos)
@@ -264,10 +273,13 @@ def huella_reservas(dias):
     return hashlib.sha256(','.join(dias).encode()).hexdigest()
 
 
-def claves(s):
+def claves(s, crear=False):
+    """Claves de los lectores. Solo `preparar` (bajo el cerrojo) las crea; `conexion-*` solo las lee."""
     ruta = s.cfg.estado / 'claves.json'
     actuales = leer_json(ruta)
     if set(actuales) != set(LECTORES):
+        if not crear:
+            raise Rechazo('la base de experimentos aún no está preparada (falta «preparar»)')
         actuales = {rol: s.clave_nueva() for rol in LECTORES}
         escribir_json(ruta, actuales, privado=True)
     for clave in actuales.values():
@@ -315,17 +327,29 @@ def sql_quitar_reservados(dias, zona='Europe/Madrid', esquemas=None):
     filtro = _filtro_esquemas('c.table_schema', esquemas)
     filtro_op = _filtro_esquemas('table_schema', esquemas)
     return f"""
+SET TimeZone = 'UTC';
+CREATE OR REPLACE FUNCTION pg_temp.fecha_utc(texto text) RETURNS timestamptz LANGUAGE plpgsql STABLE AS $f$
+BEGIN
+  IF texto !~ '^\d{{4}}-\d{{2}}-\d{{2}}' THEN RETURN NULL; END IF;
+  RETURN texto::timestamptz;
+EXCEPTION WHEN others THEN
+  RETURN NULL;
+END $f$;
 DO $$
 DECLARE r record; n bigint; total bigint := 0;
 BEGIN
   FOR r IN
     SELECT c.table_schema AS s, c.table_name AS t,
-           string_agg(format('(%I AT TIME ZONE %L)::date = ANY(%L::date[])', c.column_name, '{zona}',
-                             '{_lista_dias(dias)}'), ' OR ' ORDER BY c.column_name) AS cond
+           string_agg(format(CASE WHEN c.data_type = 'text'
+                                  THEN '(pg_temp.fecha_utc(%I) AT TIME ZONE %L)::date = ANY(%L::date[])'
+                                  ELSE '(%I AT TIME ZONE %L)::date = ANY(%L::date[])' END,
+                             c.column_name, '{zona}', '{_lista_dias(dias)}'), ' OR ' ORDER BY c.column_name) AS cond
     FROM information_schema.columns c
     JOIN information_schema.tables tb ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
-    WHERE tb.table_type = 'BASE TABLE' AND c.data_type = 'timestamp with time zone'
-      AND (c.table_name, c.column_name) IN ({pares}) AND {filtro}
+    WHERE tb.table_type = 'BASE TABLE'
+      AND ((c.data_type = 'timestamp with time zone' AND (c.table_name, c.column_name) IN ({pares}))
+           OR (c.data_type = 'text' AND c.column_name LIKE '%\_utc'))
+      AND {filtro}
     GROUP BY 1, 2 ORDER BY 1, 2
   LOOP
     EXECUTE format('DELETE FROM %I.%I WHERE %s', r.s, r.t, r.cond);
@@ -412,6 +436,17 @@ END $$;
 """
 
 
+# lo_create, lo_from_bytea, lowrite… no piden ningún privilegio y cualquiera puede ejecutarlas: un lector
+# escribiría objetos grandes en pg_largeobject. En las copias no hay ninguno, así que se quitan todas.
+SQL_SIN_OBJETOS_GRANDES = """
+DO $$ DECLARE f regprocedure; BEGIN
+  FOR f IN SELECT oid::regprocedure FROM pg_proc WHERE pronamespace = 'pg_catalog'::regnamespace
+           AND (proname LIKE 'lo\\_%' OR proname IN ('lowrite', 'loread')) LOOP
+    EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
+END $$;
+"""
+
 SQL_CERRAR_POSTGRES = 'REVOKE ALL ON DATABASE postgres FROM PUBLIC;\nREVOKE ALL ON DATABASE template1 FROM PUBLIC;\n'
 
 
@@ -485,6 +520,12 @@ def preparar(s):
         print(f'La base de experimentos ya tiene la copia {copia["fichero"]} ({sha[:12]}) y estas reservas.')
         return 0
 
+    # Mientras se renueva conviven las bases anteriores y las dos nuevas
+    una = max(n * s.cfg.bytes_por_byte_de_copia, int((previa.get('bytes_bases') or {}).get(COMPLETA, 0)))
+    total_disco, libres = s.disco()
+    if total_disco - libres + 2 * una > s.cfg.disco_max * total_disco:
+        raise Rechazo(f'preparar necesitaría unos {2 * una / 1e9:.1f} GB y el disco pasaría del '
+                      f'{s.cfg.disco_max:.0%} ({libres / 1e9:.1f} GB libres)')
     nuevas = {COMPLETA: f'{COMPLETA}_nueva', INVESTIGACION: f'{INVESTIGACION}_nueva'}
     s.registrar(f'Preparando con {copia["fichero"]} ({sha[:12]}), pedido por {os.environ.get("SUDO_USER", "?")}.')
     try:
@@ -509,10 +550,10 @@ def preparar(s):
     # Cambio: las sesiones abiertas en las bases anteriores se cortan (son copias derivadas, se rehacen siempre)
     for base, nueva in nuevas.items():
         s.psql('postgres', f'DROP DATABASE IF EXISTS {base} WITH (FORCE);\nALTER DATABASE {nueva} RENAME TO {base};')
-    s.psql('postgres', sql_roles(claves(s)) + SQL_CERRAR_POSTGRES)
+    s.psql('postgres', sql_roles(claves(s, crear=True)) + SQL_CERRAR_POSTGRES)
     for base in (COMPLETA, INVESTIGACION):
         roles = [r for r, permitidas in LECTORES.items() if base in permitidas]
-        s.psql(base, sql_base(base, roles) + sql_esquemas(roles))
+        s.psql(base, sql_base(base, roles) + SQL_SIN_OBJETOS_GRANDES + sql_esquemas(roles))
     tamanos = dict(linea.split('|') for linea in s.psql(
         'postgres', f"SELECT datname, pg_database_size(datname) FROM pg_database "
                     f"WHERE datname IN ('{COMPLETA}', '{INVESTIGACION}');").splitlines())

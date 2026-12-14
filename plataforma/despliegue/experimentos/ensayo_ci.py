@@ -64,7 +64,8 @@ def comprobar(carpeta):
     estado = Path(tempfile.mkdtemp(prefix='experimentos-'))
     cfg = me.Config(copias=Path(carpeta), estado=estado, ajustes=estado / 'no-existe.json',
                     contenedor='mugituz-experimentos-ci', volumen='mugituz-experimentos-ci', puerto=55433,
-                    cgroup=None, memoria='1g', espera_s=180)
+                    cgroup=None, memoria='1g', espera_s=180,
+                    disco_max=0.98)  # el disco del ejecutor de GitHub va lleno; el umbral del 85 % lo prueban las unitarias
     fallos = []
 
     def exigir(condicion, texto):
@@ -99,7 +100,8 @@ def comprobar(carpeta):
             exigir(n == sum(1 for _, r in FILAS if not r), f'exp_investigacion sin el día reservado ({n} filas)')
             con.execute('SET default_transaction_read_only = off')
             for sql in ('DELETE FROM dbus.posiciones', 'CREATE TABLE dbus.intruso(id int)',
-                        'CREATE TABLE public.intruso(id int)', 'CREATE TEMP TABLE intruso(id int)'):
+                        'CREATE TABLE public.intruso(id int)', 'CREATE TEMP TABLE intruso(id int)',
+                        "SELECT lo_from_bytea(0, '\\x00'::bytea)", 'SELECT lo_create(0)', 'SELECT lo_creat(-1)'):
                 try:
                     con.execute(sql)
                     exigir(False, f'lector_investigacion no puede: {sql}')
@@ -108,6 +110,12 @@ def comprobar(carpeta):
         with conectar('lector_evaluacion', me.COMPLETA) as con:
             n = con.execute(consulta, (VEHICULO,)).fetchone()[0]
             exigir(n == len(FILAS), f'exp_completa entera ({n} filas)')
+            con.execute('SET default_transaction_read_only = off')
+            try:
+                con.execute("SELECT lo_from_bytea(0, '\\x00'::bytea)")
+                exigir(False, 'lector_evaluacion no crea objetos grandes en exp_completa')
+            except psycopg.errors.InsufficientPrivilege:
+                exigir(True, 'lector_evaluacion no crea objetos grandes en exp_completa')
         for rol, base_ in (('lector_investigacion', me.COMPLETA), ('lector_investigacion', 'postgres'),
                            ('lector_evaluacion', 'postgres')):
             try:
