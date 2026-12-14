@@ -78,6 +78,11 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
 - **Garaiz visible antes que #140, y gipuzkoa.garaiz.eus como dirección oficial en paralelo con la antigua (14/12/2026).**
   Cabecera con el símbolo y «garaiz» del dibujo y «gipuzkoa» como texto; favicon de 16 px simplificado. Sin redirigir
   la dirección antigua hasta decidir cómo pasan los favoritos (#272, #274, #275).
+- **Sin traspaso de favoritos y una sola dirección (14/12/2026).** No se traspasan favoritos ni ajustes al cambiar de
+  dominio, ni se avisa: hoy la app la usa una sola persona, de confianza, y perder lo guardado no importa. Tras la
+  prueba completa en gipuzkoa.garaiz.eus (APTO), `transporte.andersein.com` redirige allí conservando ruta y
+  parámetros, con una redirección temporal (302) en Cloudflare que pasará a permanente cuando lo diga el director.
+  Motivo: una sola dirección antes de las fichas de las tiendas y la promoción (#274 cerrada, orden #279).
 
 ### 3. Diseño e interfaz
 - **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, creados por él con ChatGPT. El completo donde

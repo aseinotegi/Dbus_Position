@@ -4,6 +4,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · Una sola dirección: transporte.andersein.com redirige a gipuzkoa.garaiz.eus (#279)
+- Orden #279: sin traspaso de favoritos (#274 cerrada con la decisión del director). Prueba completa del probador en
+  la dirección nueva con v0.81.1: APTO, sin fallos serios; los cuatro menores van a una tarea de frontend.
+- Redirección puesta por el director en Cloudflare (regla «transporte → garaiz» en andersein.com): 302, conserva ruta
+  y parámetros; se comprobó con `/?favoritas=dbus%3A5` y `/salud?prueba=1`. Pasará a 301 cuando lo diga el director.
+- Nada propio depende ya de la dirección antigua: sin service worker, sin Capacitor todavía, andersein.com no la
+  enlaza y `/estado` pasa a mirar `https://gipuzkoa.garaiz.eus/salud`. La app instalada desde la antigua se abre
+  como pestaña del navegador: hay que reinstalarla desde la nueva.
+
 ## 14/12/2026 (lunes) · v0.81.1 · La app habla de sí misma con gipuzkoa.garaiz.eus (#275, PR #278)
 - frontend-marca-2: dirección por territorio en `marca.js` (canonical, og:url, og:image y el enlace de compartir de
   Tus líneas; en http de desarrollo, el propio sitio). Sin redirección ni cambios en datos guardados (#274). Punto del
