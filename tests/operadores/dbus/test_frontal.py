@@ -6038,6 +6038,7 @@ class TestAccesibilidad139(unittest.TestCase):
 
     def test_el_humo_mide_placas_problematicas_en_cerca_y_en_la_parada(self):
         humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('def comprobar_accesibilidad', humo)
         cuerpo = humo[humo.index('def comprobar_accesibilidad'):humo.index('def main(')]
         self.assertIn("'linea': '29'", cuerpo, 'la 29 de Dbus (#2b8a3e) en Cerca y en la ficha de parada')
         self.assertIn("'#ef6c00'", cuerpo)
