@@ -35,7 +35,8 @@ try:
 except ImportError:                          # Windows (desarrollo): sin cerrojo
     fcntl = None
 
-from operadores.dbus.backend.prediccion import evaluacion, evaluacion_pasos, evaluacion_posicion, panel
+from operadores.dbus.backend.prediccion import (evaluacion, evaluacion_pasos, evaluacion_posicion,
+                                                evaluacion_reservados, panel)
 from operadores.dbus.backend.prediccion.evaluacion import LOCAL, local, mmss, pct
 from plataforma.comun.config import DATOS, INFORMES
 
@@ -221,6 +222,9 @@ def ejecutar(dias, conservar, ahora=None, reloj=lambda: datetime.now(timezone.ut
             'posicion': posicion['estrategias'],
             'parado_mapa': {k: (posicion.get('parado') or {}).get(k) for k in ('n', 'parado', 'causas')}
             if posicion.get('parado') else None,
+            'll_antes': {k: (llegadas.get('ll_antes') or {}).get('total', {}).get(k)
+                         for k in ('n',) + panel.METODOS} if llegadas.get('ll_antes') else None,
+            'mapa_detras': (posicion.get('mapa_detras') or {}).get('estrategias'),
             'pasos': pasos,
             'informes': [llegadas['carpeta'], posicion['carpeta']]}
     anadir_metrica(METRICAS, fila)
@@ -246,8 +250,11 @@ def escribir_panel(llegadas, posicion, pasos, dias, fila):
     def nombre(sid):
         p = gtfs.parada(sid)
         return p['nombre'] if p else None
-    panel.guardar_panel(PANEL, panel.construir(llegadas, posicion, pasos, dias=dias,
-                                               generado_utc=fila['generado_utc'], nombre_parada=nombre))
+    contenido = panel.construir(llegadas, posicion, pasos, dias=dias, generado_utc=fila['generado_utc'],
+                                nombre_parada=nombre)
+    panel.ocultar_fechas(contenido, evaluacion_reservados.ocultas(datetime.strptime(fila['fecha'], '%Y-%m-%d').date()),
+                         evaluacion_reservados.ORIGEN)
+    panel.guardar_panel(PANEL, contenido)
     panel.guardar_serie(SERIE_LINEAS, panel.fila_serie(fila['fecha'], llegadas.get('resumen') or [],
                                                        posicion.get('por_linea')), informes=INFORMES)
 
