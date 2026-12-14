@@ -6222,7 +6222,7 @@ class TestMarcaGaraiz(unittest.TestCase):
 
     def test_el_territorio_es_texto_de_marca_js_legible_y_el_logo_se_anuncia_una_vez(self):
         cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
-        nombre = f"{self.marca['nombre']} – {self.marca['territorio']}"
+        nombre = f"{self.marca.get('nombre')} – {self.marca.get('territorio')}"   # sin marca.js, falla por aserción
         self.assertEqual(re.findall(r'aria-label="([^"]*)"', cabecera.split('</div>')[0]), [nombre], 'un solo nombre accesible')
         self.assertIn(f'<div class="marca" role="img" aria-label="{nombre}"', cabecera)
         self.assertEqual(re.findall(r'<img [^>]*alt="([^"]*)"', cabecera.split('</div>')[0]), ['', ''], 'las imágenes, sin leerse otra vez')
@@ -6249,7 +6249,7 @@ class TestMarcaGaraiz(unittest.TestCase):
             (Path(d) / 'marca.mjs').write_text(guion, encoding='utf-8')
             r = subprocess.run([node, str(Path(d) / 'marca.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
-        self.assertEqual(json.loads(r.stdout), [self.marca['territorio'], nombre])
+        self.assertEqual(json.loads(r.stdout), [self.marca.get('territorio'), nombre])
 
     def test_el_icono_adaptable_deja_holgura_dentro_de_la_zona_segura(self):
         # Director (14/12): la «g» tocaba el círculo seguro (radio 40 % del lado) abajo a la izquierda. Se mide el PNG: el
