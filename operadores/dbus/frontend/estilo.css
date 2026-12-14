@@ -67,7 +67,7 @@ button { font: inherit; color: inherit; }
 }
 .chip .num {
   display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 999px;
-  background: var(--c, var(--verde)); color: #fff; font-size: .85rem; font-weight: 800;
+  background: var(--c, var(--verde)); color: var(--tc, #fff); font-size: .85rem; font-weight: 800;
 }
 .chip .cuenta { font-size: .8rem; color: var(--suave); font-weight: 600; }
 .chip[aria-pressed="true"] { background: var(--amarillo); }
@@ -209,7 +209,7 @@ small.dbus { color: #7a8591; }
 }
 .rejilla .num {
   display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 50%;
-  background: var(--c, var(--verde)); color: #fff; font-weight: 800; border: 0; cursor: pointer;
+  background: var(--c, var(--verde)); color: var(--tc, #fff); font-weight: 800; border: 0; cursor: pointer;
 }
 .rejilla li.sin-gps .num { background: #c9c9c9; cursor: default; }
 .rejilla li[aria-selected="true"] .num { box-shadow: 0 0 0 3px var(--papel), 0 0 0 6px var(--amarillo); }
@@ -298,7 +298,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .bus2 .num {
   position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% + 12px), calc(-50% - 12px)); min-width: 18px; height: 16px;
   box-sizing: border-box; padding: 0 3px; display: grid; place-items: center; border-radius: 8px; pointer-events: none;
-  background: var(--c); border: 2px solid #fff; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45);
+  background: var(--c); border: 2px solid #fff; color: var(--tc, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.45);
   font: 800 10px/1 -apple-system, "Segoe UI", sans-serif;
 }
 .bus2.antiguo { opacity: .55; }

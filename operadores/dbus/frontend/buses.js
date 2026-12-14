@@ -11,9 +11,9 @@ export const imgVehiculo = (grupo) => `<img class="vehiculo" src="${IMG_VEHICULO
 
 export function htmlBus(v, ant, rumbo = v.rumbo) {
   if (rumbo == null) {
-    return `<div class="bus2 sin-rumbo${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}"><div class="cuerpo"><div class="cuadro"></div></div><div class="num">${esc(v.linea)}</div></div>`;
+    return `<div class="bus2 sin-rumbo${ant ? ' antiguo' : ''}" style="${varsPlaca(color(v.linea))}"><div class="cuerpo"><div class="cuadro"></div></div><div class="num">${esc(v.linea)}</div></div>`;
   }
-  return `<div class="bus2${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}">
+  return `<div class="bus2${ant ? ' antiguo' : ''}" style="${varsPlaca(color(v.linea))}">
     <div class="cuerpo" style="transform:rotate(${rumbo}deg)">${imgVehiculo('dbus')}</div><div class="num">${esc(v.linea)}</div></div>`;
 }
 // El bus se dibuja en su posición estimada (hasta 2 paradas por delante del GPS): su rumbo es el de la calle en ese

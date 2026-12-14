@@ -4059,6 +4059,10 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
                  'pasos': [{'minutos': 6, 'hora': '10:06', 'tiempo_real': False, 'viaje': 'v29', 'posicion': False}]},
                 {'grupo': 'lurraldebus', 'linea': 'E21', 'destino': 'Hernani', 'color': '#ef6c00', 'operador_id': 'lurraldebus',
                  'pasos': [{'minutos': 8, 'hora': '10:08', 'tiempo_real': False, 'viaje': 'v21', 'posicion': False}]}]}
+        elif ruta == '/api/datos':            # un bus de la 21 (naranja, tinta oscura): su número en el mapa, como su placa
+            d = SALIDAS[ruta]
+            cuerpo = {**d, 'lineas': d['lineas'] + ['21'], 'vehiculos': d['vehiculos'] + [{**d['vehiculos'][0], 'id': 'bus-21', 'viaje_id': 'v21b', 'linea': '21',
+                                                                                             'lat': ORIGEN[0] - 0.0015, 'lon': ORIGEN[1] + 0.002, 'destino': 'Intxaurrondo'}]}
         elif ruta == '/api/parada':
             cuerpo = {**SALIDAS[ruta], 'grupos': SALIDAS[ruta]['grupos'] + [{'linea': '29', 'destino': 'Intxaurrondo', 'pasos': [{'minutos': 5, 'origen': 'gps'}]}]}
         else:
@@ -4134,6 +4138,20 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
         if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
             pulsar('#hoja-asa')
         medir('cerca')
+        # El asa (#139, probador del PR #270): en el móvil, su nombre es lo que se ve y su estado, el de la lista; en el ordenador la
+        # lista no se oculta, así que ni nombre propio, ni estado, ni foco con el tabulador, y tocarla no cambia nada
+        asa = "(() => { const a = document.querySelector('#hoja-asa'); return { nombre: a.getAttribute('aria-label'), estado: a.getAttribute('aria-expanded'), " \
+              "tab: a.tabIndex, ver: document.querySelector('#hoja-boton').textContent.replace(/[▴▾]/g, '').trim(), abierta: document.querySelector('#hoja-buses').dataset.abierta }; })()"
+        a1 = ev(asa)
+        if movil and (a1['nombre'] != a1['ver'] or a1['estado'] != a1['abierta']):
+            fallos.append(f'{donde}: el asa se llama «{a1["nombre"]}» (se ve «{a1["ver"]}») con aria-expanded={a1["estado"]} y la lista abierta={a1["abierta"]}')
+        if not movil:
+            pag.click('#hoja-asa')
+            a2 = ev(asa)
+            if any(x['nombre'] is not None or x['estado'] is not None or x['tab'] != -1 for x in (a1, a2)):
+                fallos.append(f'{donde}: en el ordenador la cabecera de la lista no se oculta y no debe anunciar nombre propio, estado ni foco: {a1} → {a2}')
+            if not ev("document.querySelector('#hoja-cuerpo').checkVisibility()"):
+                fallos.append(f'{donde}: en el ordenador, tocar la cabecera oculta la lista')
         pag.fill('#adv-hasta', 'ama')
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         pulsar('#adv-sug-hasta .lugar-sug')

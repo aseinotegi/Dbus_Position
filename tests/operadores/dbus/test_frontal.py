@@ -5937,7 +5937,8 @@ const u = await import(process.argv[2] + '/util.js');
 const colores = [...u.PALETA, ...Object.values(u.HEX), '#2b8a3e', '#ffcc00', '#f2c500', '#7fb98c', '#0a67b5', '#3aa935', '#e30613', '#808080', '#ffffff', '#000000',
   s.tonoSentido('#2b8a3e', 1), s.tonoSentido('#00838f', 1)];
 console.log(JSON.stringify({ placas: colores.map((c) => [c, s.estiloPlaca(c)]), noHex: [s.estiloPlaca('#abc'), s.estiloPlaca(undefined)], igual: s.fondoLegible('#1864ab'),
-  vars: colores.map((c) => [c, u.varsPlaca(c)]) }));
+  vars: colores.map((c) => [c, u.varsPlaca(c)]),
+  regla: ['#558b2f', '#2b8a3e', '#3f8a2b', '#d9480f', '#ef6c00', '#0e9f8e', '#e07b12'].map((c) => [c, u.estiloPlaca(c)]) }));
 """
 
 
@@ -5993,7 +5994,7 @@ class TestAccesibilidad139(unittest.TestCase):
         self.assertNotIn('Ver mapa', hoja, '«Ver mapa ▾» con la lista abierta no decía qué hace: baja la lista')
         self.assertIn("'Ocultar lista ▾'", hoja)
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        self.assertIn("t(nueva ? 'Ocultar lista' : 'Ver lista')", hoja)
+        self.assertIn("t(abierta ? 'Ocultar lista' : 'Ver lista')", hoja)
         for clave in ("'Ocultar lista ▾'", "'Ocultar lista'", "'Ver lista'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
@@ -6042,3 +6043,33 @@ class TestAccesibilidad139(unittest.TestCase):
         cuerpo = humo[humo.index('def comprobar_accesibilidad'):humo.index('def main(')]
         self.assertIn("'linea': '29'", cuerpo, 'la 29 de Dbus (#2b8a3e) en Cerca y en la ficha de parada')
         self.assertIn("'#ef6c00'", cuerpo)
+
+    def test_si_basta_oscurecer_un_10_por_ciento_se_queda_el_blanco(self):
+        # Decisión del equipo con el probador (PR #270): el verde oliva con tinta oscura se veía apagado junto a la 29 y Lurraldebus
+        for color, estilo in self.s['regla']:
+            fondo, tinta = re.fullmatch(r'--c:(#[0-9a-f]{6});color:(#[0-9a-f]{6}|#fff)', estilo).groups()
+            oscuro = color in ('#ef6c00', '#0e9f8e', '#e07b12')
+            self.assertEqual(tinta, '#111418' if oscuro else '#fff', f'{color} → {estilo}')
+            if oscuro:
+                self.assertEqual(fondo, color, 'con tinta oscura, el color de la línea tal cual')
+            else:
+                cambio = max(1 - int(fondo[i:i + 2], 16) / int(color[i:i + 2], 16) for i in (1, 3, 5))
+                self.assertLessEqual(cambio, .11, f'{color} → {fondo}: más de un 10 % más oscuro')
+
+    def test_el_numero_del_bus_y_su_destino_en_el_mapa_con_la_tinta_de_su_placa(self):
+        # Probador del PR #270: la 21 con placa oscura en la barra y número blanco en el mapa
+        buses = (FRONTAL / 'buses.js').read_text(encoding='utf-8')
+        self.assertNotRegex(buses, r'class="bus2[^"]*"[^>]*style="--c:\$\{color', 'el número del bus, con el color en bruto')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        for sel in (r'\.bus2 \.num', r'\.chip \.num', r'\.rejilla \.num'):
+            self.assertIn('var(--tc', re.search(sel + r'\s*\{([^}]*)\}', css).group(1), sel)
+        seg = (FRONTAL / 'seguimiento.js').read_text(encoding='utf-8')
+        self.assertNotIn('<span style="--c:${c};color:${tintaSobre(c)}">', seg, 'el destino del bus seguido, sobre el color en bruto')
+
+    def test_en_el_ordenador_el_asa_no_anuncia_un_estado_que_no_existe(self):
+        # Probador del PR #270: a 1280 px se llamaba «Ocultar lista» y pasaba a aria-expanded=false sin ocultar nada.
+        # El comportamiento lo mide el humo (comprobar_accesibilidad a 1280 px); aquí, que el humo lo mira
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('en el ordenador la cabecera de la lista no se oculta', humo)
+        hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
+        self.assertRegex(hoja, r"matchMedia\('\(min-width: 900px\)'\)")

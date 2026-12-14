@@ -60,25 +60,33 @@ const luminancia = (n) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v
   return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
 const razon = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 const L_OSCURA = luminancia(0x111418);
-// Texto legible sobre ese fondo: el blanco o el oscuro, el que más contraste dé (#139: antes, por brillo, un verde medio llevaba
-// blanco a 4,4:1)
+// Texto legible sobre ese fondo: blanco si llega a 4,5:1; si no, el que más contraste dé (#139: antes, por brillo, un verde medio
+// llevaba blanco a 4,4:1)
 export function tintaSobre(c) {
   const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
   if (!m) return '#fff';
   const l = luminancia(parseInt(m[1], 16));
-  return razon(l, L_OSCURA) > razon(l, 1) ? '#111418' : '#fff';
+  return razon(l, 1) >= 4.5 || razon(l, 1) >= razon(l, L_OSCURA) ? '#fff' : '#111418';
 }
-// #139: el color de la línea, oscurecido lo justo para que su texto (blanco u oscuro) llegue a 4,5:1. Casi siempre, el mismo
+// #139: el fondo de una placa con su texto a 4,5:1. Si oscurecer el color de la línea un 10 % o menos basta para el blanco, se
+// oscurece y se deja blanco (la 29, el verde oliva, Lurraldebus); si no, el color tal cual con tinta oscura (el naranja, Bici,
+// Urbanos). Decisión del equipo con el probador (PR #270): un verde con tinta oscura se veía apagado junto a otros con blanco
 export function fondoLegible(c) {
   const m = /^#?([0-9a-f]{6})$/i.exec(c || '');
   if (!m) return c;
-  let n = parseInt(m[1], 16);
-  for (let i = 0; i < 12; i++) {
-    const l = luminancia(n);
-    if (Math.max(razon(l, 1), razon(l, L_OSCURA)) >= 4.5) return i ? '#' + n.toString(16).padStart(6, '0') : c;
-    n = [n >> 16, (n >> 8) & 255, n & 255].reduce((a, v) => a * 256 + Math.floor(v * 0.96), 0);
+  const n0 = parseInt(m[1], 16);
+  const escala = (f) => [n0 >> 16, (n0 >> 8) & 255, n0 & 255].reduce((a, v) => a * 256 + Math.floor(v * f), 0);
+  const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  for (let p = 0; p <= 10; p++) {
+    const n = escala(1 - p / 100);
+    if (razon(luminancia(n), 1) >= 4.5) return p ? hex(n) : c;
   }
-  return '#' + n.toString(16).padStart(6, '0');
+  if (razon(luminancia(n0), L_OSCURA) >= 4.5) return c;
+  for (let p = 11; p < 100; p++) {
+    const n = escala(1 - p / 100);
+    if (razon(luminancia(n), 1) >= 4.5) return hex(n);
+  }
+  return '#000000';
 }
 // El estilo de una placa de línea: fondo legible y su tinta
 export const estiloPlaca = (c) => { const f = fondoLegible(c); return `--c:${f};color:${tintaSobre(f)}`; };
