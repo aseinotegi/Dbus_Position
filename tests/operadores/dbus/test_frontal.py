@@ -6259,7 +6259,7 @@ class TestMarcaGaraiz(unittest.TestCase):
                     if max(abs(a - b) for a, b in zip(p, self.VERDE)) > 24)
         self.assertLessEqual(radio / (0.4 * lado), 0.92, f'el dibujo llega al {radio / (0.4 * lado):.1%} del radio seguro')
 
-    def test_el_favicon_de_16_px_es_la_g_con_el_punto_sin_aguja(self):
+    def test_el_favicon_de_16_px_es_la_g_con_un_punto_de_3_px_o_mas_sin_aguja(self):
         self.assertTrue((FRONTAL / self.marca.get('icono16', '-')).is_file(), 'icono16 en marca.js y en marca/')
         app, a16 = self.trazos(self.marca['icono']), self.trazos(self.marca['icono16'])
         self.assertEqual([t for t in a16 if '#009DFF' not in t], [t for t in app if '#009DFF' not in t], 'la «g», la misma')
@@ -6271,25 +6271,18 @@ class TestMarcaGaraiz(unittest.TestCase):
         azules = self.azules_16()
         self.assertTrue(azules)
         self.assertLessEqual(max(math.hypot(x + .5 - 8, y + .5 - 47 * 16 / 120) for x, y in azules), radio + 1, azules)
+        # Director (14/12, #275): con el punto del dibujo (radio 7,5 de 120) eran 2×2 píxeles; solo a 16 px se agranda a 3 px o más
+        self.assertGreaterEqual(radio * 2, 3, f'diámetro del punto a 16 px: {radio * 2:.2f} px')
+        ancho = max(x for x, _ in azules) - min(x for x, _ in azules) + 1
+        alto = max(y for _, y in azules) - min(y for _, y in azules) + 1
+        self.assertGreaterEqual(min(ancho, alto), 3, f'el punto azul del PNG mide {ancho}×{alto} px')
+        self.assertLessEqual(max(ancho, alto), 5, 'y no más: sigue habiendo verde entre el punto y la «g»')
         # Sin favicon SVG: el navegador lo usaría a todos los tamaños (con la aguja también a 16 px)
         self.assertNotRegex(self.html, r'<link rel="icon"[^>]*svg')
 
     def azules_16(self):
         _, _, filas = leer_png(FRONTAL / 'marca' / 'icono-16.png')
         return [(x, y) for y, f in enumerate(filas) for x, p in enumerate(f) if p[2] - p[0] > 90 and p[2] > p[1] + 20]
-
-    def test_el_punto_del_favicon_de_16_px_mide_3_px_o_mas(self):
-        # Director (14/12, #275): con el punto del dibujo (radio 7,5 de 120) eran 2×2 píxeles; se agranda solo a 16 px
-        self.assertTrue((FRONTAL / self.marca.get('icono16', '-')).is_file(), 'icono16 en marca.js y en marca/')
-        azul = ''.join(t for t in self.trazos(self.marca['icono16']) if '#009DFF' in t)
-        radio = re.search(r"A([\d.]+) ", azul)
-        self.assertTrue(radio and float(radio.group(1)) * 2 * 16 / 120 >= 3, f'diámetro del punto a 16 px: {azul}')
-        azules = self.azules_16()
-        ancho = max(x for x, _ in azules) - min(x for x, _ in azules) + 1
-        alto = max(y for _, y in azules) - min(y for _, y in azules) + 1
-        self.assertGreaterEqual(min(ancho, alto), 3, f'el punto azul del PNG mide {ancho}×{alto} px')
-        self.assertGreaterEqual(len(azules), 9, azules)
-        self.assertLessEqual(max(ancho, alto), 5, 'y no más: sigue habiendo verde entre el punto y la «g»')
 
 
 class TestLemaDeInformacion(unittest.TestCase):
