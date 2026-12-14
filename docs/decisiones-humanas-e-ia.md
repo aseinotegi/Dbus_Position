@@ -182,6 +182,11 @@ detectado. Cada uno se convirtió en una prueba de regresión:
   máquina. Elige que comparta los límites del equipo (4 GB y 2 núcleos), siempre encendida y renovada a demanda; la
   regla de sudo la instala él (#91, #263).
 
+- **Garaiz** (14/12/2026). El autor cambia el nombre de la app a «Garaiz» (garaiz.eus) porque «Gipuzkoa Mugituz» es
+  una iniciativa de la Diputación y la app parecería oficial (#265). Elige el lema «Bus, tren y bici de Gipuzkoa, en
+  tiempo real» con la condición de que sea verdad para las tres cosas, el identificador `eus.garaiz.app` para las
+  tiendas y entrega él mismo el logotipo y el icono (#268). La IA propuso los lemas, el identificador y el inventario.
+
 ### 8. Responsabilidad, datos y ética
 - **Titular** de la aplicación, del aviso legal y del contacto.
 - **Fuentes y licencias.** Solo datos abiertos de las administraciones vascas (Moveuskadi, Open Data Euskadi), Renfe
