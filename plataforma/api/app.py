@@ -20,6 +20,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import AwareDatetime
 
+from ..comun import identidad
 from ..persistencia.postgres import conexion_config
 from ..ingesta.salud import evaluar
 from ..ingesta.servicios import ESQUEMAS, SERVICIOS
@@ -51,8 +52,8 @@ def crear_app(dsn=None):
             app.state.pool = pool
             yield
 
-    app = FastAPI(title='Transporte Gipuzkoa', version='1.0.0', lifespan=lifespan,
-                  description='API de lectura. Horas UTC; fuentes identificadas por servicio y operador. '
+    app = FastAPI(title=f'{identidad.NOMBRE} · API', version='1.0.0', lifespan=lifespan, contact=identidad.CONTACTO,
+                  description=f'API de lectura de {identidad.NOMBRE}, el transporte de Gipuzkoa ({identidad.WEB}). Horas UTC; fuentes identificadas por servicio y operador. '
                   'Las alertas son versiones históricas, no una afirmación de vigencia actual.')
     origins = [s.strip() for s in os.environ.get('CORS_ORIGINS', '').split(',') if s.strip()]
     if origins:
