@@ -1,4 +1,6 @@
-/* Bienvenida: una pregunta («¿qué transportes quieres ver?») la primera vez. Los textos salen por t() (global). */
+/* Bienvenida: una pregunta («¿qué transportes quieres ver?») la primera vez. Los textos salen por t() (global).
+   Se abre al arrancar, sin esperar a ningún dato (#282: salía a los 7–8 s, encima de un mapa que ya se estaba usando); si se
+   cierra antes de que lleguen las paradas, el encuadre de lo elegido espera a ellas (`alCargarParadas`). */
 import { esc } from './util.js';
 import { GRUPOS, GLIFO } from './paradas.js';
 import { centrarEnVisible } from './centrar.js';
@@ -10,6 +12,7 @@ export const htmlOpcionesBienvenida = () => Object.entries(GRUPOS).map(([g, info
 
 export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista, cambiarOperadores }) {
   const $ = (s) => document.querySelector(s);
+  let encuadrePendiente = false;
   // Con Dbus, Donostia; sin Dbus, la zona de las paradas de lo elegido
   function encuadrarElegidos() {
     if (verGrupo('dbus')) return ajustarVista();
@@ -30,6 +33,7 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
       $('#bienvenida').hidden = true;
       cambiarOperadores(lista);
       if (estado.yo && zona.contains([estado.yo.lat, estado.yo.lon])) centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon], { zoom: 15, animar: false });   // en lo visible, como el arranque (#205)
+      else if (!verGrupo('dbus') && !estado.todas.length) encuadrePendiente = true;     // sin paradas aún no hay qué encuadrar
       else encuadrarElegidos();
     };
     $('#bienvenida-ver').onclick = () => terminar([...elegidos]);
@@ -37,5 +41,11 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
     $('#bienvenida').hidden = false;
     caja.querySelector('.opcion')?.focus();
   }
-  return { abrirBienvenida };
+  // Llegan las paradas: el encuadre pendiente, salvo que la persona ya haya movido el mapa o esté en Gipuzkoa (el mapa ya la centró)
+  function alCargarParadas() {
+    if (!encuadrePendiente) return;
+    encuadrePendiente = false;
+    if (!estado.mapaTocado && !(estado.yo && zona.contains([estado.yo.lat, estado.yo.lon]))) encuadrarElegidos();
+  }
+  return { abrirBienvenida, alCargarParadas };
 }

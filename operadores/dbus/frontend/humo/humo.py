@@ -2695,6 +2695,154 @@ def vivo_favoritas(m1, m2):
                                  'proximas': [pas(m1, f'v{m1}', 'Hendaia'), pas(m2, f'v{m2}', 'Hendaia')]}]}]
 
 
+# #140: lo que dice la nota de fallo en cada lengua (la primera frase); y #282: el tope para que salga la bienvenida con la API colgada
+TEXTOS_FALLO = {'es': ('Sin conexión', 'Servidor ocupado: prueba en 30 s', 'El servidor no responde', 'Datos de hace'),
+                'eu': ('Konexiorik gabe', 'Zerbitzaria lanpetuta: saiatu 30 s barru', 'Zerbitzariak ez du erantzuten', 'datuak'),
+                'en': ('No connection', 'Server busy: try again in 30 s', 'The server is not responding', 'Data from')}
+BIENVENIDA_MAX_MS = 2500
+
+
+def _contexto_carga(nav, base, cache, lengua, ancho, api, geo=True):
+    movil = ancho < 900
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if geo else None, permissions=['geolocation'] if geo else [])
+    pag = ctx.new_page()
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    return ctx, pag
+
+
+def comprobar_bienvenida_pronto(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None):
+    """#282: la bienvenida sale al arrancar, sin esperar a ninguna respuesta de /api/* (antes, tras cuatro peticiones en fila: 7–8 s).
+    Se retienen todas las peticiones a la API y se mide cuándo aparece desde el inicio de la navegación."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, retenidas = [], []
+    donde = f'bienvenida pronto ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación)'
+    ctx, pag = _contexto_carga(nav, base, cache, lengua, ancho, lambda r, *_: retenidas.append(r), geo=con_ubicacion)
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.goto(f'{base}/index.html', wait_until='commit')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=BIENVENIDA_MAX_MS * 4)
+        ms = pag.evaluate("Math.round(performance.now())")
+        print(f'{donde}: la bienvenida sale a los {ms} ms, con {len(retenidas)} peticiones a la API retenidas y ninguna contestada')
+        if ms > BIENVENIDA_MAX_MS:
+            fallos.append(f'{donde}: la bienvenida tarda {ms} ms (tope {BIENVENIDA_MAX_MS})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-bienvenida-{lengua}-{ancho}.png')
+    except PlaywrightTimeout:
+        fallos.append(f'{donde}: con la API sin contestar, la bienvenida no sale (espera a los datos)')
+    for r in retenidas:
+        try:
+            r.abort()
+        except Exception:     # la página ya se cerró: nada que soltar
+            pass
+    ctx.close()
+    return fallos
+
+
+def comprobar_estados_carga(nav, base, cache, lengua, ancho=390, capturas=None):
+    """#140: Cerca y Líneas mientras cargan y cuando falla la API. Cerca: sin conexión la lista de antes se queda con su edad y la nota
+    con «Reintentar» (sin robar el foco, 44 px); un 429 con Retry-After desactiva «Reintentar» y frena el refresco solo; al volver, la nota se va.
+    Líneas: esqueleto con aria-busy mientras carga y, si el servidor falla, la nota."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    from zoneinfo import ZoneInfo
+    fallos, estado = [], {'parada': 'ok', 'pedidas': 0, 'lineas': 'retener', 'retenidas': []}
+    sin_red, ocupado, servidor, edad = TEXTOS_FALLO[lengua]
+    donde = f'estados de carga ({lengua}, {ancho} px)'
+    salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': SALIDAS['/api/plan/paradas']['paradas'][:4]}}
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        if ruta == '/api/plan/parada':
+            estado['pedidas'] += 1
+            if estado['parada'] == 'red':
+                return route.abort('internetdisconnected')
+            if estado['parada'] == '429':
+                return route.fulfill(status=429, content_type='application/json', headers={'Retry-After': '30'}, body='{}')
+        if ruta == '/api/plan/lineas' and estado['lineas'] == 'retener':
+            return estado['retenidas'].append(route)
+        if ruta == '/api/plan/lineas' and estado['lineas'] == '503':
+            return route.fulfill(status=503, content_type='application/json', body='{}')
+        if ruta in salidas:
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(salidas[ruta]))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+
+    ctx, pag = _contexto_carga(nav, base, cache, lengua, ancho, api)
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.install(time=datetime(hoy.year, hoy.month, hoy.day, 10, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    nota = lambda: pag.evaluate("""() => { const b = document.querySelector('#cerca-fallo-boton'), r = b.getBoundingClientRect();
+      return { texto: document.querySelector('#cerca-fallo-texto').textContent, boton: !b.hidden, desactivado: b.getAttribute('aria-disabled'),
+        caja: [Math.round(r.width), Math.round(r.height)], foco: document.activeElement === b, filas: document.querySelectorAll('#cerca-salidas-0 li.salida').length,
+        viejo: !!document.querySelector('.cerca-tarjeta.viejo'), ocupada: document.querySelector('#cerca-lista').getAttribute('aria-busy') }; }""")
+    foto = lambda nombre: capturas and pag.screenshot(path=f'{capturas}/frontend-cerca-{nombre}-{lengua}-{ancho}.png')
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+        pag.click('#bienvenida-todo')
+        movil = ancho < 900
+        ir = (lambda v: tocar(pag, f'.pestana-app[data-vista="{v}"]')) if movil else (lambda v: pag.click(f'.pestana-app[data-vista="{v}"]'))
+        # Líneas: mientras /api/plan/lineas no contesta, esqueleto y aria-busy; después, un 503: la nota
+        ir('lineas')
+        pag.wait_for_selector('#vl-cuerpo[aria-busy="true"] .esqueleto', timeout=4000)
+        foto('lineas-carga')
+        estado['lineas'] = '503'
+        for r in estado['retenidas']:
+            r.fulfill(status=503, content_type='application/json', body='{}')
+        pag.wait_for_selector('#vl-fallo-boton:not([hidden])', timeout=4000)
+        t = pag.inner_text('#vl-fallo-texto')
+        if not t.startswith(servidor) or pag.get_attribute('#vl-cuerpo', 'aria-busy') != 'false':
+            fallos.append(f'{donde}: Líneas con el servidor caído dice «{t}» (aria-busy={pag.get_attribute("#vl-cuerpo", "aria-busy")})')
+        foto('lineas-servidor')
+        estado['lineas'] = 'ok'
+        # Cerca con tu ubicación: primero bien; luego sin conexión
+        ir('cerca')
+        if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+            pag.click('#hoja-asa')
+        pag.wait_for_selector('#cerca-salidas-0 li.salida', timeout=6000)
+        estado['parada'] = 'red'
+        pag.clock.fast_forward(181_000)          # tres minutos: varios refrescos de 20 s, todos sin conexión
+        pag.wait_for_selector('#cerca-fallo-boton:not([hidden])', timeout=4000)
+        n = nota()
+        if not n['texto'].startswith(sin_red) or edad not in n['texto'] or n['filas'] < 1 or not n['viejo']:
+            fallos.append(f'{donde}: sin conexión la lista se vacía o la nota no lo dice: {n}')
+        if n['foco'] or min(n['caja']) < 44 or n['ocupada'] != 'false':
+            fallos.append(f'{donde}: la nota roba el foco, «Reintentar» mide menos de 44 px o la lista sigue ocupada: {n}')
+        foto('sin-conexion')
+        # Un 429 con Retry-After: 30 al pulsar «Reintentar»: se dice, se desactiva y el refresco solo no pide durante la espera
+        estado['parada'] = '429'
+        pag.click('#cerca-fallo-boton')
+        pag.wait_for_function("document.querySelector('#cerca-fallo-boton').getAttribute('aria-disabled') === 'true'", timeout=4000)
+        n = nota()
+        if not n['texto'].startswith(ocupado):
+            fallos.append(f'{donde}: con un 429 la nota dice «{n["texto"]}»')
+        foto('servidor-ocupado')
+        antes = estado['pedidas']
+        pag.clock.fast_forward(21_000)
+        pag.wait_for_timeout(300)
+        if estado['pedidas'] != antes:
+            fallos.append(f'{donde}: durante la espera del 429 el refresco solo pidió {estado["pedidas"] - antes} veces')
+        # Pasada la espera, vuelve el servidor: «Reintentar» se activa, pide y la nota se va
+        estado['parada'] = 'ok'
+        pag.clock.fast_forward(10_000)
+        pag.wait_for_function("document.querySelector('#cerca-fallo-boton').getAttribute('aria-disabled') === 'false'", timeout=4000)
+        pag.click('#cerca-fallo-boton')
+        pag.wait_for_selector('#cerca-fallo-boton', state='hidden', timeout=4000)
+        n = nota()
+        if n['texto'] or n['viejo'] or n['filas'] < 1:
+            fallos.append(f'{donde}: tras reintentar con éxito queda la nota o la lista vieja: {n}')
+        if pag.evaluate("document.activeElement === document.body"):
+            fallos.append(f'{donde}: al irse la nota, el foco se pierde en el body')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: {e}')
+        foto('error')
+    ctx.close()
+    return fallos
+
+
 def comprobar_cerca_vivo(nav, base, cache, lengua, ancho=390, capturas=None, prefijo='frontend-208-vivo'):
     """«Cerca de ti» en la ficha de una línea se refresca al ritmo de las burbujas del mapa y dice lo mismo que ellas."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -4405,6 +4553,9 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
+            fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
+            fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
+            fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)

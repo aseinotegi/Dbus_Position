@@ -184,6 +184,10 @@ const EU = {
   'parada': 'geltokia', 'estación': 'geltokia (trena)', 'calle': 'kalea', 'barrio': 'auzoa', 'municipio': 'udalerria', 'lugar': 'lekua',
   '1 resultado': 'Emaitza 1', '{n} resultados': '{n} emaitza', 'Sin resultados. Prueba con otro nombre.': 'Ez dago emaitzarik. Saiatu beste izen batekin.',
   'No se pudo buscar. Inténtalo de nuevo.': 'Ezin izan da bilatu. Saiatu berriro.',
+  // Estados de carga y de error (#140). Euskera pendiente de revisión humana (B6).
+  'Sin conexión': 'Konexiorik gabe', 'El servidor no responde': 'Zerbitzariak ez du erantzuten', 'Servidor ocupado': 'Zerbitzaria lanpetuta',
+  'Servidor ocupado: prueba en {n} s': 'Zerbitzaria lanpetuta: saiatu {n} s barru', 'Reintentar': 'Berriro saiatu',
+  'Datos de hace menos de 1 min': 'Duela minutu bat baino gutxiagoko datuak', 'Datos de hace {n} min': 'Duela {n} min-ko datuak', 'Datos de hace {n} h': 'Duela {n} h-ko datuak',
 };
 
 const EN = {
@@ -346,6 +350,10 @@ const EN = {
   'parada': 'stop', 'estación': 'station', 'calle': 'street', 'barrio': 'neighbourhood', 'municipio': 'town', 'lugar': 'place',
   '1 resultado': '1 result', '{n} resultados': '{n} results', 'Sin resultados. Prueba con otro nombre.': 'No results. Try another name.',
   'No se pudo buscar. Inténtalo de nuevo.': 'The search failed. Try again.',
+  // Estados de carga y de error (#140)
+  'Sin conexión': 'No connection', 'El servidor no responde': 'The server is not responding', 'Servidor ocupado': 'Server busy',
+  'Servidor ocupado: prueba en {n} s': 'Server busy: try again in {n} s', 'Reintentar': 'Try again',
+  'Datos de hace menos de 1 min': 'Data from less than 1 min ago', 'Datos de hace {n} min': 'Data from {n} min ago', 'Datos de hace {n} h': 'Data from {n} h ago',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

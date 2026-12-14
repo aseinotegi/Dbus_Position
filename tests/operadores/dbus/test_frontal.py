@@ -521,8 +521,12 @@ const crear = () => {
 const stub = crear();
 const llamadas = [], temporizadores = [], avisos = [];
 const aviso = new Proxy({}, { set(o, k, v) { if (k === 'textContent') avisos.push(v); o[k] = v; return true; }, get: (o, k) => (k in o ? o[k] : stub) });
-const respuesta = (ok, status, cuerpo) => ({ ok, status, json: async () => cuerpo });
-let lineasOk = false;
+// #282: la bienvenida (lo único que se mira es si se ve) y cuántas respuestas de /api/* han llegado cuando sale
+const bienvenida = new Proxy({ hidden: true }, { get: (o, k) => (k in o ? o[k] : stub) });
+let respondidas = 0, respondidasAlAbrir = null;
+const espiaBienvenida = new Proxy(bienvenida, { set(o, k, v) { if (k === 'hidden' && !v && respondidasAlAbrir === null) respondidasAlAbrir = respondidas; o[k] = v; return true; } });
+const respuesta = (ok, status, cuerpo, cabeceras = {}) => { respondidas++; return { ok, status, json: async () => cuerpo, headers: { get: (k) => cabeceras[k] ?? null } }; };
+let lineasOk = false, paradasOk = false;
 const activas = new Set(), manejadores = {};
 let encuadres = 0;
 const capa = (datos) => { const suya = (datos?.features || []).some((f) => f?.properties?.destino);   // solo las de /api/lineas
@@ -539,10 +543,10 @@ const buena = { features: [
 const ctx = {
   console: { warn() {}, log() {}, error() {} }, URL, URLSearchParams, JSON, Promise, Math, Date, Number, String, Array, Object, Set, Map, Symbol,
   Error, isFinite, parseInt, parseFloat, encodeURIComponent, decodeURIComponent, Intl, RegExp, Infinity, NaN, WeakMap, Boolean, Proxy, Reflect,
-  location: { search: modo.includes('parcial') ? '?lineas=A,B' : '', origin: 'http://x', href: 'http://x/', hash: '', pathname: '/', toString: () => 'http://x/' },
+  location: { search: modo.includes('parcial') ? '?lineas=A,B' : modo.includes('enlace') ? '?parada=135' : '', origin: 'http://x', href: 'http://x/', hash: '', pathname: '/', toString: () => 'http://x/' },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   navigator: { languages: [modo.endsWith('eu') ? 'eu' : 'es'], language: 'es' },
-  document: { querySelector: (s) => (s === '#aviso-breve' ? aviso : stub), querySelectorAll: () => [],
+  document: { querySelector: (s) => (s === '#aviso-breve' ? aviso : s === '#bienvenida' ? espiaBienvenida : stub), querySelectorAll: () => [],
     documentElement: { dataset: {}, classList: { add() {}, contains: () => false } },
     body: { dataset: {}, querySelectorAll: () => [], classList: { toggle() {}, add() {}, remove() {}, contains: () => false } },
     addEventListener() {}, createElement: () => stub, createTreeWalker: () => ({ nextNode: () => false }), getElementById: () => stub },
@@ -550,6 +554,12 @@ const ctx = {
   setInterval: (fn, ms) => { temporizadores.push({ fn, ms, intervalo: true }); return 0; }, clearInterval() {},
   fetch: async (url) => {
     llamadas.push(url);
+    if (modo.startsWith('colgado')) return new Promise(() => {});        // la red no contesta nunca (#282)
+    if (url === '/api/plan/paradas' && modo.startsWith('paradas') && !paradasOk) {      // #140: las paradas fallan; las líneas, bien
+      if (modo === 'paradasred') throw new TypeError('Failed to fetch');
+      return modo === 'paradas429' ? respuesta(false, 429, {}, { 'Retry-After': '120' }) : respuesta(false, 503, {});
+    }
+    if (url === '/api/lineas' && modo.startsWith('paradas')) return respuesta(true, 200, { features: [] });
     if (url === '/api/lineas') {
       if (lineasOk) return respuesta(true, 200, modo.includes('parcial') ? buena : { features: [] });
       if (modo.includes('parcial')) return respuesta(true, 200, mala);
@@ -576,12 +586,29 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
+  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+    if (!fs.existsSync(`${dir}/${f}`)) continue;
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
   await esperar();
-  const arranque = { llamadas: [...llamadas], avisos: [...avisos], intervalos: temporizadores.filter((t) => t.intervalo).map((t) => t.ms) };
+  const arranque = { llamadas: [...llamadas], avisos: [...avisos], intervalos: temporizadores.filter((t) => t.intervalo).map((t) => t.ms),
+    bienvenida: !bienvenida.hidden, respondidasAlAbrir };
+  if (modo.startsWith('colgado')) { console.log(JSON.stringify({ arranque })); return; }
+  if (modo.startsWith('paradas')) {
+    // #140: se ejecutan los reintentos que la app deja programados, uno tras otro, hasta que no quede ninguno (o 10 vueltas)
+    const hechos = new Set(), esperas = [];
+    for (let vuelta = 0; vuelta < 10; vuelta++) {
+      const t = temporizadores.find((x) => !x.intervalo && x.ms >= 5000 && x.ms <= 300000 && !hechos.has(x));   // los de carga.js, no otros relojes largos
+      if (!t) break;
+      hechos.add(t); esperas.push(t.ms); t.fn(); await esperar();
+    }
+    const pedidas = llamadas.filter((u) => u === '/api/plan/paradas').length;
+    paradasOk = true;
+    console.log(JSON.stringify({ arranque, esperas, pedidas, trenes: llamadas.filter((u) => u === '/api/plan/vehiculos').length }));
+    return;
+  }
   const activasAntes = activas.size, encuadresAntes = encuadres;
   if (modo.includes('tocado')) manejadores.wheel();      // la persona mueve el mapa antes del reintento
   lineasOk = true;                                    // el servidor se recupera y salta el reintento
@@ -659,6 +686,353 @@ class TestCargaResistente(unittest.TestCase):
             for k, a in enumerate(inicios):
                 b = inicios[k + 1] if k + 1 < len(inicios) else len(js)
                 self.assertRegex(js[a:min(b, a + 600)], r'\.ok\b', f'{nombre}:{js[:a].count(chr(10)) + 1}: fetch sin mirar r.ok')
+
+
+class TestBienvenidaSinEsperar282(unittest.TestCase):
+    """#282 (punto 1): la bienvenida salía a los 7–8 s, tras cuatro peticiones en fila (/api/rutas, /api/datos, /api/lineas y
+    /api/plan/paradas), encima de un mapa que ya se podía tocar. Ahora sale al arrancar, sin esperar a ninguna respuesta."""
+
+    def test_sale_aunque_la_red_no_conteste_nada_salvo_con_un_enlace_a_una_parada(self):
+        a = TestCargaResistente.ejecutar(self, 'colgado')['arranque']
+        self.assertTrue(a['bienvenida'], 'con la red colgada la bienvenida no sale: espera a algún dato')
+        self.assertEqual(a['respondidasAlAbrir'], 0, 'sale antes de cualquier respuesta de /api/*')
+        self.assertFalse(TestCargaResistente.ejecutar(self, 'colgadoenlace')['arranque']['bienvenida'], '?parada= abre la parada, no la bienvenida')
+
+
+class TestParadasConReintento140(unittest.TestCase):
+    """#140: si /api/plan/paradas fallaba, Cerca se quedaba en «Cargando las paradas…» para siempre. Ahora se reintenta solo con
+    espera creciente y tope (3), respetando el Retry-After de un 429, y lo demás (trenes) sigue sin esperar."""
+
+    def test_503_reintenta_con_espera_creciente_y_tope(self):
+        s = TestCargaResistente.ejecutar(self, 'paradas503')
+        self.assertEqual(s['esperas'], [10000, 30000, 90000])
+        self.assertEqual(s['pedidas'], 4, 'la primera y tres reintentos; después, solo si la persona pulsa «Reintentar»')
+        self.assertEqual(s['trenes'], 1, 'los trenes no esperan a las paradas ni se piden en cada reintento')
+
+    def test_sin_red_igual(self):
+        s = TestCargaResistente.ejecutar(self, 'paradasred')
+        self.assertEqual((s['esperas'], s['pedidas']), ([10000, 30000, 90000], 4))
+
+    def test_429_espera_lo_que_pide_el_servidor(self):
+        s = TestCargaResistente.ejecutar(self, 'paradas429')
+        self.assertEqual(s['esperas'], [120000, 120000, 120000], 'Retry-After: 120 manda sobre la espera propia, más corta')
+        self.assertEqual(s['pedidas'], 4)
+
+
+# #140: lo puro de carga.js (clase de fallo, Retry-After, esperas y textos en las tres lenguas, con el diccionario de verdad)
+HARNES_CARGA_PURA = r"""
+const vm = await import('node:vm'), fs = await import('node:fs');
+const dir = process.argv[2];
+const c = await import(dir + '/carga.js');
+const tDe = (lengua) => {
+  const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] },
+    document: { documentElement: { dataset: {}, classList: { add() {} } } } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(dir + '/i18n.js', 'utf8') + '\nglobalThis.__t = t;', ctx);
+  return ctx.__t;
+};
+const AHORA = Date.parse('2026-12-14T10:00:00Z');
+const r = {
+  retry: [c.segundosRetry('120', AHORA), c.segundosRetry(' 0 ', AHORA), c.segundosRetry('99999', AHORA), c.segundosRetry('Mon, 14 Dec 2026 10:00:30 GMT', AHORA),
+    c.segundosRetry('Mon, 14 Dec 2026 09:00:00 GMT', AHORA), c.segundosRetry('pronto', AHORA), c.segundosRetry(null, AHORA), c.segundosRetry('', AHORA)],
+  fallo: [c.clasificarFallo({ online: false }), c.clasificarFallo({}), c.clasificarFallo({ status: 500 }), c.clasificarFallo({ status: 503, retryAfter: '20' }),
+    c.clasificarFallo({ status: 429, retryAfter: '45' }), c.clasificarFallo({ status: 429 }), c.clasificarFallo({ status: 502, retryAfter: '20' }), c.clasificarFallo({ status: 500, online: false })],
+  esperas: [0, 1, 2, 3, -1].map(c.esperaAuto),
+  ronda: [c.resumirRonda([{}, {}], AHORA),
+    c.resumirRonda([{}, { fallo: { tipo: 'red', espera: null }, recibido: AHORA - 200000 }, { fallo: { tipo: 'saturado', espera: 30 }, recibido: AHORA - 90000 }], AHORA),
+    c.resumirRonda([{ fallo: { tipo: 'servidor', espera: null }, recibido: null }], AHORA)],
+  esqueleto: c.htmlEsqueleto(2),
+  textos: {},
+};
+for (const l of ['es', 'eu', 'en']) {
+  const t = tDe(l), tx = (f, h) => c.textosFallo(f, h, t);
+  r.textos[l] = [tx({ tipo: 'red' }, null), tx({ tipo: 'servidor' }, 30), tx({ tipo: 'saturado', espera: 45 }, 180), tx({ tipo: 'saturado', espera: null }, 7200)];
+}
+// pedirJson con un fetch de mentira: sin red, 503 y 429 con su espera, y 200
+const respuesta = (status, cab = {}) => ({ ok: status < 300, status, headers: { get: (k) => cab[k] ?? null }, json: async () => ({ bien: true }) });
+const casos = [() => { throw new TypeError('Failed to fetch'); }, () => respuesta(503), () => respuesta(429, { 'Retry-After': '45' }), () => respuesta(200)];
+r.pedir = [];
+for (const f of casos) {
+  globalThis.fetch = async () => f();
+  try { r.pedir.push(await c.pedirJson('/api/x')); } catch (e) { r.pedir.push({ clase: e instanceof c.FalloCarga, ...c.falloDe(e) }); }
+}
+r.raro = c.falloDe(new Error('JSON roto'));
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCargaPura140(unittest.TestCase):
+    """#140: qué ha fallado (sin conexión, servidor o saturado), cuánto esperar y qué se dice, sin navegador."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCargaPura140._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar carga.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'carga.mjs'
+                guion.write_text(HARNES_CARGA_PURA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCargaPura140._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCargaPura140._salida
+
+    def test_retry_after_en_segundos_o_fecha_y_acotado(self):
+        self.assertEqual(self.s['retry'], [120, 1, 600, 30, 1, None, None, None])
+
+    def test_sin_conexion_servidor_o_saturado(self):
+        red, sin_status, s500, s503, s429, s429_sin, s502, s500_sin_red = self.s['fallo']
+        self.assertEqual((red['tipo'], sin_status['tipo']), ('red', 'red'), 'sin respuesta es «sin conexión»')
+        self.assertEqual(s500, {'tipo': 'servidor', 'espera': None})
+        self.assertEqual(s503, {'tipo': 'servidor', 'espera': 20}, 'un 503 con Retry-After también pide esperar')
+        self.assertEqual(s429, {'tipo': 'saturado', 'espera': 45})
+        self.assertEqual(s429_sin, {'tipo': 'saturado', 'espera': None})
+        self.assertEqual(s502, {'tipo': 'servidor', 'espera': None}, 'Retry-After solo cuenta en 429 y 503')
+        self.assertEqual(s500_sin_red['tipo'], 'red', 'el navegador dice que no hay conexión: manda eso')
+
+    def test_esperas_crecientes_con_tope(self):
+        self.assertEqual(self.s['esperas'], [10000, 30000, 90000, None, None])
+
+    def test_la_ronda_dice_el_primer_fallo_la_espera_mayor_y_la_edad_de_lo_mas_viejo(self):
+        nada, mezcla, sin_previo = self.s['ronda']
+        self.assertIsNone(nada)
+        self.assertEqual(mezcla, {'fallo': {'tipo': 'red', 'espera': 30}, 'haceS': 200})
+        self.assertEqual(sin_previo, {'fallo': {'tipo': 'servidor', 'espera': None}, 'haceS': None})
+
+    def test_el_esqueleto_no_es_contenido_para_el_lector(self):
+        self.assertEqual(self.s['esqueleto'].count('class="esqueleto" aria-hidden="true"'), 2)
+        self.assertNotRegex(re.sub(r'<[^>]+>', '', self.s['esqueleto']), r'\S', 'sin texto: el lector no lee filas vacías')
+
+    def test_textos_en_las_tres_lenguas(self):
+        q = lambda l: [(x['que'], x['de']) for x in self.s['textos'][l]]
+        self.assertEqual(q('es'), [('Sin conexión', ''), ('El servidor no responde', 'Datos de hace menos de 1 min'),
+                                   ('Servidor ocupado: prueba en 45 s', 'Datos de hace 3 min'), ('Servidor ocupado', 'Datos de hace 2 h')])
+        self.assertEqual(q('eu'), [('Konexiorik gabe', ''), ('Zerbitzariak ez du erantzuten', 'Duela minutu bat baino gutxiagoko datuak'),
+                                   ('Zerbitzaria lanpetuta: saiatu 45 s barru', 'Duela 3 min-ko datuak'), ('Zerbitzaria lanpetuta', 'Duela 2 h-ko datuak')])
+        self.assertEqual(q('en'), [('No connection', ''), ('The server is not responding', 'Data from less than 1 min ago'),
+                                   ('Server busy: try again in 45 s', 'Data from 3 min ago'), ('Server busy', 'Data from 2 h ago')])
+
+    def test_pedir_json_clasifica_cada_fallo(self):
+        red, s503, s429, bien = self.s['pedir']
+        self.assertEqual(red, {'clase': True, 'tipo': 'red', 'espera': None})
+        self.assertEqual(s503, {'clase': True, 'tipo': 'servidor', 'espera': None})
+        self.assertEqual(s429, {'clase': True, 'tipo': 'saturado', 'espera': 45})
+        self.assertEqual(bien, {'bien': True})
+        self.assertEqual(self.s['raro']['tipo'], 'servidor', 'una respuesta que no se puede leer cuenta como fallo del servidor')
+
+
+# #140: Cerca con un DOM de mentira. Lo que se mira: la lista anterior no se vacía, la nota dice qué pasa y de cuándo es lo que se ve,
+# no se roba el foco, un 429 frena el refresco solo y «Reintentar» pide en el acto; sin paradas, esqueleto o la nota del fallo
+HARNES_CERCA_FALLOS = r"""
+const dir = process.argv[2];
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const enfocados = [], els = {}, tarjeta = { clases: new Set() };
+const el = (s) => (els[s] ||= { hidden: s.endsWith('-boton'), textContent: '', innerHTML: '', className: '', ariaBusy: null, ariaDisabled: null, listeners: {}, dataset: {},
+  classList: { toggle(c, v) { (v ? tarjeta.clases.add(c) : tarjeta.clases.delete(c)); }, remove() {}, add() {} },
+  addEventListener(e, f) { els[s].listeners[e] = f; }, getBoundingClientRect: () => ({ top: 0, bottom: 0, height: 0, width: 0 }), focus() { enfocados.push(s); },
+  querySelectorAll: () => [], querySelector: (q) => (q === 'li.salida' && els[s].innerHTML.includes('class="salida"') ? {} : null),
+  closest: () => ({ classList: { add: (c) => tarjeta.clases.add(c), remove: (c) => tarjeta.clases.delete(c), toggle: (c, v) => (v ? tarjeta.clases.add(c) : tarjeta.clases.delete(c)) } }),
+  contains: () => false });
+globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'cerca' } }, activeElement: null };
+globalThis.window = { isSecureContext: true };
+Object.defineProperty(globalThis, 'navigator', { value: { geolocation: {}, onLine: true }, configurable: true });
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
+const pendientes = []; globalThis.setTimeout = (fn, ms) => { pendientes.push({ fn, ms }); return pendientes.length; }; globalThis.clearTimeout = () => {};
+let ahora = Date.parse('2026-12-14T10:00:00Z'); Date.now = () => ahora;
+const c = await import(dir + '/carga.js');
+const ce = await import(dir + '/cerca.js');
+const L = { latLng: (a, b) => ({ lat: a, lng: b }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
+  marker: () => { const m = { on() { return m; }, addTo() { return m; } }; return m; } };
+const PARADA = { id: 'dbus:1', nombre: 'Boulevard', grupo: 'dbus', tipo: 'bus', lat: 43.3183, lon: -1.9812 };
+const linea = { grupo: 'dbus', linea: '5', destino: 'Amara', pasos: [{ minutos: 7, tiempo_real: true, viaje: 'v1' }] };
+let modo = 'ok', pedidas = 0;
+const salidasDe = async () => { pedidas++;
+  if (modo === 'red') throw new c.FalloCarga({ tipo: 'red', espera: null });
+  if (modo === '429') throw new c.FalloCarga({ tipo: 'saturado', espera: 30 });
+  return { lineas: [linea] }; };
+const montar = (todas, falloParadas = null) => {
+  const estado = { yo: null, yoMarker: null, capaCerca: { clearLayers() {} }, cerca: null, cercaTimer: null, ubicacion: 'denegada', cercaTitulo: null, todas, falloParadas, datos: null };
+  const log = { recargas: 0 };
+  globalThis.localStorage = { getItem: (k) => (k === 'plataforma.cerca.punto' ? JSON.stringify({ lat: 43.318, lon: -1.981, nombre: 'Centro del mapa', origen: 'centro' }) : null), setItem() {}, removeItem() {} };
+  const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa: { fitBounds() {} }, paradas: { salidasDe, abrirParadaDe() {} }, verGrupo: () => true, avisoBreve() {},
+    cargarFavoritas() {}, pintarLista() {}, visible: () => true, etiquetaSalida: () => '', refrescoMs: 20000, alSalidas() {}, abrirVista() {}, hayFavoritos: () => false,
+    recargarParadas: () => { log.recargas++; } });
+  return { estado, cerca, log };
+};
+const esperar = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+const ul = () => el('#cerca-salidas-0').innerHTML;
+const foto = () => ({ filas: (ul().match(/class="salida"/g) || []).length, sinDatos: ul().includes('Sin datos ahora'), esqueleto: ul().includes('esqueleto'),
+  listaEsqueleto: el('#cerca-lista').innerHTML.includes('esqueleto'),
+  viejo: tarjeta.clases.has('viejo'), texto: el('#cerca-fallo-texto').textContent, boton: !el('#cerca-fallo-boton').hidden, desactivado: el('#cerca-fallo-boton').ariaDisabled,
+  activa: el('#cerca-fallo').className.includes('activa'), ocupada: el('#cerca-lista').ariaBusy, pedidas, foco: enfocados.length });
+const r = {};
+{
+  const { cerca } = montar([PARADA]);
+  cerca.cargarCercanas(false); r.cargando = foto(); await esperar(); r.bien = foto();
+  ahora += 3 * 60000; modo = 'red';
+  cerca.cargarCercanas(false); r.alRepintar = foto(); await esperar(); r.sinRed = foto();
+  modo = '429';
+  cerca.cargarCercanas(false); await esperar(); r.saturado = foto();
+  cerca.cargarCercanas(false); await esperar(); r.refrescoEnEspera = foto();
+  el('#cerca-fallo-boton').listeners.click(); await esperar(); r.pulsarEnEspera = foto();
+  ahora += 31000; pendientes.filter((p) => p.ms === 30000).forEach((p) => p.fn()); modo = 'ok';
+  r.trasEspera = foto();
+  el('#cerca-fallo-boton').listeners.click(); await esperar(); r.reintento = foto();
+}
+{
+  tarjeta.clases.clear(); delete els['#cerca-salidas-0']; delete els['#cerca-fallo-boton']; delete els['#cerca-fallo-texto']; delete els['#cerca-fallo']; modo = 'red';
+  const { cerca } = montar([{ ...PARADA, id: 'dbus:2' }]);
+  cerca.cargarCercanas(false); await esperar(); r.sinPrevio = foto();
+}
+{
+  delete els['#cerca-fallo-boton']; delete els['#cerca-fallo-texto']; delete els['#cerca-fallo'];
+  const cargando = montar([]); cargando.cerca.cargarCercanas(false);
+  r.paradasCargando = { lista: el('#cerca-lista').innerHTML, ocupada: el('#cerca-lista').ariaBusy, nota: el('#cerca-nota').textContent, boton: !el('#cerca-fallo-boton').hidden };
+  const fallo = montar([], { tipo: 'servidor', espera: null }); fallo.cerca.cargarCercanas(false);
+  r.paradasFallo = { lista: el('#cerca-lista').innerHTML, ocupada: el('#cerca-lista').ariaBusy, texto: el('#cerca-fallo-texto').textContent, boton: !el('#cerca-fallo-boton').hidden };
+  el('#cerca-fallo-boton').listeners.click(); r.paradasRecarga = fallo.log.recargas;
+}
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCercaFallos140(unittest.TestCase):
+    """#140: Cerca no se vacía al fallar, dice qué pasa sin robar el foco y no pide de más."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCercaFallos140._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar cerca.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'cerca.mjs'
+                guion.write_text(HARNES_CERCA_FALLOS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCercaFallos140._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCercaFallos140._salida
+
+    def test_mientras_carga_esqueleto_y_aria_busy(self):
+        self.assertTrue(self.s['cargando']['listaEsqueleto'], 'filas grises, no «Cargando…»')
+        self.assertEqual(self.s['cargando']['ocupada'], 'true')
+        self.assertEqual((self.s['bien']['filas'], self.s['bien']['ocupada'], self.s['bien']['boton']), (1, 'false', False))
+
+    def test_sin_red_la_lista_anterior_se_queda_con_su_edad(self):
+        a, s = self.s['alRepintar'], self.s['sinRed']
+        self.assertEqual((a['filas'], a['esqueleto']), (1, False), 'al repintar, lo que ya se sabía en vez del esqueleto')
+        self.assertEqual(s['filas'], 1, 'la fila de antes sigue a la vista')
+        self.assertTrue(s['viejo'], 'marcada como vieja')
+        self.assertEqual(s['texto'], 'Sin conexión. Datos de hace 3 min.')
+        self.assertTrue(s['boton'] and s['activa'])
+        self.assertEqual(s['desactivado'], 'false')
+        self.assertEqual(s['foco'], 0, 'el aviso no roba el foco')
+
+    def test_un_429_frena_el_refresco_solo_y_reintentar_espera_lo_pedido(self):
+        s = self.s['saturado']
+        self.assertEqual(s['texto'], 'Servidor ocupado: prueba en 30 s. Datos de hace 3 min.')
+        self.assertEqual(s['desactivado'], 'true')
+        self.assertEqual(self.s['refrescoEnEspera']['pedidas'], s['pedidas'], 'el refresco solo no pide durante la espera')
+        self.assertEqual(self.s['refrescoEnEspera']['filas'], 1)
+        self.assertEqual(self.s['pulsarEnEspera']['pedidas'], s['pedidas'], '«Reintentar» desactivado no pide')
+        self.assertEqual(self.s['trasEspera']['desactivado'], 'false')
+
+    def test_reintentar_pide_en_el_acto_y_la_nota_se_va(self):
+        r, antes = self.s['reintento'], self.s['trasEspera']
+        self.assertEqual(r['pedidas'], antes['pedidas'] + 1)
+        self.assertEqual((r['filas'], r['viejo'], r['texto'], r['boton'], r['activa']), (1, False, '', False, False))
+
+    def test_sin_nada_previo_sin_datos_ahora_y_la_nota_sin_edad(self):
+        s = self.s['sinPrevio']
+        self.assertTrue(s['sinDatos'])
+        self.assertEqual(s['texto'], 'Sin conexión.')
+
+    def test_sin_paradas_esqueleto_y_si_fallan_la_nota_con_reintentar(self):
+        c, f = self.s['paradasCargando'], self.s['paradasFallo']
+        self.assertIn('esqueleto', c['lista'])
+        self.assertEqual((c['ocupada'], c['nota'], c['boton']), ('true', 'Cargando las paradas…', False))
+        self.assertEqual((f['lista'], f['ocupada'], f['texto'], f['boton']), ('', 'false', 'El servidor no responde.', True),
+                         'antes se quedaba en «Cargando las paradas…» para siempre')
+        self.assertEqual(self.s['paradasRecarga'], 1, '«Reintentar» vuelve a pedir las paradas')
+
+
+# #140: Líneas con un DOM de mentira y un fetch que falla por grupos: esqueleto mientras carga, nota con «Reintentar» que solo pide lo que falta
+HARNES_LINEAS_FALLOS = r"""
+const dir = process.argv[2];
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, a, b, p = {}) => t(n === 1 ? a : b, { n, ...p });
+const els = {};
+const el = (s) => (els[s] ||= { hidden: s.endsWith('-boton'), textContent: '', innerHTML: '', className: '', ariaBusy: null, ariaDisabled: null, listeners: {}, value: '',
+  addEventListener(e, f) { els[s].listeners[e] = f; }, querySelectorAll: () => [], focus() {} });
+globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'lineas' } }, activeElement: null };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const l = await import(dir + '/lineas.js');
+let modo = '503', pedidas = [], ocupadaAlPedir = null;
+const respuesta = (status, cuerpo, cab = {}) => ({ ok: status < 300, status, headers: { get: (k) => cab[k] ?? null }, json: async () => cuerpo });
+globalThis.fetch = async (url) => {
+  const g = new URL(url, 'http://x').searchParams.get('grupo'); pedidas.push(g); ocupadaAlPedir ??= { ocupada: el('#vl-cuerpo').ariaBusy, html: el('#vl-cuerpo').innerHTML };
+  if (g === 'renfe' && modo !== 'ok') return modo === 'red' ? Promise.reject(new TypeError('Failed to fetch')) : respuesta(modo === '429' ? 429 : 503, {}, { 'Retry-After': '40' });
+  return respuesta(200, { lineas: [{ operador: g, linea: 'L1', nombre: 'Una', grupo: g, destinos: ['A', 'B'] }] });
+};
+const vl = { listas: {}, detalle: null, filtro: '', favoritas: [], horarios: {} };
+const lineas = l.crearLineas({ estado: { avisos: [] }, L: {}, vl, lm: { esFavorita: () => false, verLineaEnMapa() {} },
+  favoritas: { alternarFavoritaLinea() {}, pintarViendo() {} }, horarios: { htmlHorario() {}, pintarHorario() {}, activarHorario() {} },
+  verGrupo: (g) => g === 'dbus' || g === 'renfe', fuera: { abrirVista() {}, htmlEstacionesBici: () => '', hayEstacionesBici: () => true, cargarEstacionesBici() {} } });
+const nota = () => ({ texto: el('#vl-fallo-texto').textContent, boton: !el('#vl-fallo-boton').hidden, desactivado: el('#vl-fallo-boton').ariaDisabled,
+  ocupada: el('#vl-cuerpo').ariaBusy, dbus: el('#vl-cuerpo').innerHTML.includes('data-operador="dbus"') });
+const r = {};
+await lineas.cargarLineas(); r.carga = ocupadaAlPedir; r.fallo = { ...nota(), pedidas: [...pedidas] };
+modo = '429'; pedidas = []; await lineas.cargarLineas(); r.saturado = { ...nota(), pedidas: [...pedidas] };
+modo = 'ok'; pedidas = []; await el('#vl-fallo-boton').listeners.click(); await new Promise((res) => setTimeout(res, 10));
+r.pulsarEnEspera = { pedidas: [...pedidas] };
+el('#vl-fallo-boton').ariaDisabled = 'false';
+await el('#vl-fallo-boton').listeners.click(); await new Promise((res) => setTimeout(res, 10)); r.reintento = { ...nota(), pedidas: [...pedidas] };
+console.log(JSON.stringify(r));
+process.exit(0);
+"""
+
+
+class TestLineasFallos140(unittest.TestCase):
+    """#140: Líneas enseña un esqueleto mientras carga; si un transporte falla, la nota dice por qué y «Reintentar» pide solo ese."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestLineasFallos140._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar lineas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'lineas.mjs'
+                guion.write_text(HARNES_LINEAS_FALLOS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestLineasFallos140._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestLineasFallos140._salida
+
+    def test_mientras_carga_esqueleto_ocupado(self):
+        self.assertEqual(self.s['carga']['ocupada'], 'true')
+        self.assertIn('class="esqueleto"', self.s['carga']['html'], 'filas grises, no «Cargando líneas…» suelto')
+
+    def test_un_fallo_del_servidor_se_dice_y_lo_que_llego_se_ve(self):
+        f = self.s['fallo']
+        self.assertEqual((f['texto'], f['boton'], f['ocupada'], f['dbus']), ('El servidor no responde.', True, 'false', True))
+        self.assertEqual(sorted(f['pedidas']), ['dbus', 'renfe'])
+
+    def test_un_429_desactiva_reintentar_y_solo_se_pide_lo_que_falta(self):
+        s = self.s['saturado']
+        self.assertEqual(s['pedidas'], ['renfe'], 'Dbus ya estaba: no se vuelve a pedir')
+        self.assertEqual((s['texto'], s['desactivado']), ('Servidor ocupado: prueba en 40 s.', 'true'))
+        self.assertEqual(self.s['pulsarEnEspera']['pedidas'], [], 'desactivado no pide')
+
+    def test_reintentar_pide_lo_que_falta_y_la_nota_se_va(self):
+        r = self.s['reintento']
+        self.assertEqual(r['pedidas'], ['renfe'])
+        self.assertEqual((r['texto'], r['boton']), ('', False))
 
 
 # util.js son funciones puras: se importan desde Node tal cual (sin DOM ni Leaflet) y se comprueba lo que devuelven.
@@ -3267,7 +3641,7 @@ const tusLineasHtml = caja('#fav-lineas').innerHTML;
 
 // 6) Cerca refresca sus salidas con ella abierta sin añadir filas ni repetir viajes, y ofrece «Ver tus favoritos» solo sin ubicación
 const verFav = { hidden: true, addEventListener() {} };
-const ul = { innerHTML: '', contains: () => false, closest: () => ({ classList: { add() {} } }), querySelectorAll() { return []; } };
+const ul = { innerHTML: '', contains: () => false, closest: () => ({ classList: { add() {}, remove() {} } }), querySelectorAll() { return []; } };
 globalThis.document = { querySelector: (s) => (s === '#cerca-ver-fav' ? verFav : s === '#cerca-salidas-0' ? ul : caja(s)), body: { dataset: { vista: 'cerca' } } };
 const estadoC = { yo: null, cerca: { paradas: [{ id: 'euskotren:1', ids: ['euskotren:1', 'euskotren:2'] }] }, cercaTimer: null };
 let hayFav = true; const salidasPedidas = [];
@@ -4022,8 +4396,9 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         cerca = html.split('<div id="panel-cerca"')[1].split('<ul class="lista" id="lista">')[0]
         self.assertRegex(cerca, r'<p class="nota" id="cerca-nota" role="status" tabindex="-1">')
         ids = re.findall(r'id="(cerca-[\w-]+)"', cerca)
-        self.assertEqual(ids, ['cerca-nota', 'cerca-panel', 'cerca-centro', 'cerca-reintentar', 'cerca-ver-fav', 'cerca-lista', 'cerca-acciones', 'cerca-cambiar', 'cerca-usar-yo'],
-                         'la nota, el panel (centro, reintento, favoritos), la lista y, debajo, cambiar de lugar o usar mi ubicación')
+        self.assertEqual(ids, ['cerca-nota', 'cerca-fallo', 'cerca-fallo-texto', 'cerca-fallo-boton', 'cerca-panel', 'cerca-centro', 'cerca-reintentar', 'cerca-ver-fav',
+                               'cerca-lista', 'cerca-acciones', 'cerca-cambiar', 'cerca-usar-yo'],
+                         'la nota, la nota de fallo (#140), el panel (centro, reintento, favoritos), la lista y, debajo, cambiar de lugar o usar mi ubicación')
         self.assertRegex(css, r'\.punto-elegido \{[^}]*width: 18px;[^}]*height: 18px;[^}]*background: #fff;[^}]*border: 3px solid #1b1d1f')
         self.assertRegex(css, r'\.cerca-boton \{[^}]*min-height: 44px')
 

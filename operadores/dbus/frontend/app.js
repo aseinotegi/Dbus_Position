@@ -28,6 +28,7 @@ import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
 import { iniciarBarra } from './barra.js';
 import { centrarEnVisible } from './centrar.js';
+import { crearParadasPlan } from './carga.js';
 
 
 const $ = (s) => document.querySelector(s);
@@ -147,21 +148,13 @@ const trenes = crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, li
   } });
 const { cargarTrenes, pintarTrenes } = trenes;
 
+// Las paradas de todos los operadores (carga.js, #140: si fallan, reintento con espera creciente y tope); al llegar se repinta lo que depende de ellas
+const paradasPlan = crearParadasPlan({ estado, alFallar: () => cerca.alCambiarParadas(),
+  alCargar: () => { pintarParadas(); pintarChips(); abrirParadaDelEnlace(); cerca.alCambiarParadas(); bienvenida.alCargarParadas(); } });
 async function cargarTodasLasParadas() {
-  try {
-    const r = await fetch('/api/plan/paradas');
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const d = await r.json();
-    estado.todas = d.paradas.map(([id, nombre, municipio, lat, lon, grupo, tipo]) => ({ id, nombre, municipio, lat, lon, grupo, tipo }));
-  } catch (e) {
-    console.warn('Sin las paradas de los demás operadores', e);
-  }
-  pintarParadas();
-  pintarChips();
-  abrirParadaDelEnlace();
+  await paradasPlan.cargar();
   cargarTrenes();
   setInterval(cargarTrenes, REFRESCO_TRENES_MS);
-  if (!estado.visibles && !params.get('parada')) bienvenida.abrirBienvenida();
 }
 
 
@@ -187,7 +180,8 @@ const { pintar, pintarLista, actualizarEdades } = buses;
 /* ------------------------------------------------------------------ ubicación y paradas cercanas */
 // La pestaña Cerca vive en cerca.js (Cerca: lista, marcas numeradas y salidas por parada)
 const cerca = crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
-  etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d), abrirVista, hayFavoritos: () => tus.lista().length + vl.favoritas.length > 0 });
+  etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d), abrirVista, hayFavoritos: () => tus.lista().length + vl.favoritas.length > 0,
+  recargarParadas: () => paradasPlan.cargar() });
 const { pedirUbicacion, marcarYo, cargarCercanas } = cerca;
 
 
@@ -226,6 +220,7 @@ mapa.on('resize', limitarAlFondo);
 mapa.on('click', () => cerrarMenuOperadores());
 const trazados = crearTrazados({ estado, L, mapa, params, visible, rutaVisible, avisoBreve, fuera: { pintarParadas, cargarTodasLasParadas } });
 const bienvenida = crearBienvenida({ estado, L, mapa, zona: GIPUZKOA, verGrupo, ajustarVista: trazados.ajustarVista, cambiarOperadores });
+if (!estado.visibles && !params.get('parada')) bienvenida.abrirBienvenida();     // #282: en cuanto hay página, sin esperar a ningún dato
 const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, cargarLineas, refrescarCerca: () => lineas.refrescarCerca(), alAbrirFavoritos: () => favoritos.alAbrir(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
 // «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {

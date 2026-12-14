@@ -7,29 +7,24 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
 
 ## Cambios recientes y por qué
-- **«¿A dónde vas?» con «Cuándo»** (#209, v0.77.0): campo arriba en Cerca, sin pestaña nueva. «Desde» solo sin
-  ubicación útil. Atajos «Ahora · +30 min · +1 h · Salir a las…» con la hora de Gipuzkoa (`Europe/Madrid`). Una fila
-  por opción que se despliega. Con un viaje, la lista y las marcas de Cerca se apartan. Al cerrar (✕, otra pestaña u
-  otro destino), Cerca y el mapa vuelven como estaban.
-- **La fila de cada opción** (#234): tres líneas como Maps o Citymapper: «salida de casa – llegada · duración»,
-  placas · hora de subir · parada, y etiqueta · minutos a pie · en directo/horario. La lista se ordena por llegada
-  (`ordenarOpciones`, pura; empates: andando, sale más tarde, menos a pie, orden de la API) y `pintar` guarda esa
-  lista en `v.datos.itinerarios`, para que fila, detalle y mapa usen los mismos índices. «Llega antes» no se pinta si
-  otra llega en el mismo minuto. Duración como Google Maps («1 h», «1 h 5 min»).
-- **La lista envejece** (#236): cada 30 s (`crearRevision`, nunca dos intervalos), con opciones de hoy, ayer o mañana
-  y la app a la vista, se marcan las que ya no dan tiempo («Hora de salir pasada»; `salidaPasada` con la fecha pedida)
-  sin cambiar el alto de nada: hora de salir tachada y «Hora de salir pasada» superpuesto a la L3 (oculta, sigue dando
-  el alto). ↻ (44×44 px) va en la cabecera, hermano de `#hoja-asa` (el asa es un botón), con el hueco reservado; al
-  caducar solo cambia de color (decisión del director, #247). Al pulsarlo, la lista vieja sigue hasta la nueva. El
-  lector oye una vez `#adv-caduca`. La lista nunca se pide sola; «A pie» no caduca. Desempate: menos transbordos.
-- **Desplazar hasta la primera opción** (#234): `desplazarALista`; el humo exige fila a ≤ 30 px y nota nunca partida.
+- **«¿A dónde vas?» con «Cuándo»** (#209): arriba en Cerca; «Desde» solo sin ubicación útil; atajos con la hora de
+  `Europe/Madrid`. Con un viaje, la lista y las marcas de Cerca se apartan y al cerrarlo vuelven como estaban.
+- **La fila de cada opción** (#234): tres líneas como Maps. Orden por llegada (`ordenarOpciones`); `pintar` guarda esa lista
+  en `v.datos.itinerarios` para que fila, detalle y mapa usen los mismos índices. «Llega antes» no sale si otra empata.
+- **La lista envejece** (#236, #247): cada 30 s (`crearRevision`) se marcan las que ya no dan tiempo sin cambiar el alto
+  de nada; ↻ (44 px) en la cabecera, hermano de `#hoja-asa`, solo cambia de color. La lista nunca se pide sola.
 - **Lo que sale del móvil**: el plan, `fecha` y `hora` siempre y coordenadas a 5 decimales (~1 m) (#209); el buscador,
   `cerca` a 3 decimales (#250): el destino, cerca de tu ubicación útil, si no de lo elegido en «Desde», si no de
   `estado.puntoCerca`; el origen, solo de la ubicación (`puntoCerca`, pura; `cerca()` en las opciones manda sobre ella).
-- **A pie por la calle** (#255): el planificador puede mandar `trazado` ([lat, lon]) en cada tramo a pie; `trazoPie` (pura, en
-  `viaje.js`) lo usa entero o vuelve a la recta (`trazo`) si falta, no es lista, < 2 puntos, uno no numérico o fuera de rango,
-  más de `MAX_TRAZADO_PIE` o extremos a > 300 m de los del tramo ([lon, lat] está en rango:
-  solo lo pilla esto); sobre `PUNTOS_PIE` se aclara con los extremos. Encuadre con esos puntos; humo `comprobar_pie_trazado`.
+- **A pie por la calle** (#255): `trazoPie` (pura, `viaje.js`) usa el `trazado` del tramo o vuelve a la recta si no vale (forma,
+  rango, `MAX_TRAZADO_PIE`, extremos a > 300 m: [lon, lat] está en rango y solo lo pilla esto). Humo `comprobar_pie_trazado`.
+- **Estados de carga** (#140, `carga.js`): esqueleto con `aria-busy` en Cerca (paradas y salidas) y Líneas; nota `#cerca-fallo` /
+  `#vl-fallo` que dice sin conexión, servidor o «ocupado: prueba en N s» (429/503 con Retry-After) y «Datos de hace N min»; lo
+  último de cada parada (`ultimas`) se queda, en gris (`.viejo`). Las paradas de todos (`crearParadasPlan`) se reintentan solas
+  10/30/90 s y paran; lo demás, solo al pulsar o una vez al volver la conexión (`online`). Humo `comprobar_estados_carga`.
+- **Bienvenida al arrancar** (#282): salía tras /api/rutas → datos → lineas → plan/paradas (7–8 s, con el mapa ya en uso). Ahora sin
+  esperar a nada (~0,6 s en la Raspberry); si se cierra sin paradas, el encuadre espera (`alCargarParadas`). Humo
+  `comprobar_bienvenida_pronto` retiene toda la API y exige < 2,5 s.
 
 ## Trampas
 - **Reintentos con tope** (#209, #211, Q33): un 404 del id de lugar o una respuesta a más de 1 km de lo elegido se
@@ -47,11 +42,8 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   visible. Temporizador fijo en `comun.md`; encuadre en `frontend-mapa.md`.
 - **Viajes largos** (#209: Tolosa, Oñati): no cabían con el zoom mínimo (detalle en `frontend-mapa.md`). Probar a 360,
   375, 390 y 412 px, letra grande y CPU frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
-- **Panes que la atenuación no cubría** (#217, #218): `#mapa.planificando` atenuaba `overlay`, `paradas` y
-  `bidegorris`, pero los tramos de los trenes van en `tramos` (opacos, por encima del viaje). Una capa nueva en un
-  pane propio debe decidir qué hace con un viaje: `TestViajeSinLineasDeCerca217` falla si un pane con líneas queda
-  a la vista. Al ocultar o atenuar algo con un viaje, repasar todos los panes (`PANES` en `mapa.js` y los de
-  `planifica.js`).
+- **Panes que la atenuación no cubría** (#217, #218): los tramos de los trenes van en `tramos`. Una capa en un pane propio
+  decide qué hace con un viaje (`TestViajeSinLineasDeCerca217`); repasar `PANES` de `mapa.js` y los de `planifica.js`.
 - **Textos largos** (#209): nombres reales («Donostia-San Sebastián Amara Geltokia / Estación de Amara») en eu y a
   360 px. Las filas y botones del humo miden ≥ 48/44 px sin solaparse (`JS_ADV_FILAS`).
 - **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`, y
@@ -78,3 +70,10 @@ las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
   filas, `elementFromPoint` en cada una y que nada sea `fixed`/`sticky` dentro de `#adv-viaje`, a 360 px y letra grande.
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
+- **Nada que la persona deba ver espera a una cadena de peticiones** (#282): la bienvenida colgaba del final de cuatro. Lo que no
+  necesita datos sale al arrancar; lo que sí, con su esqueleto.
+- **Los dobles del DOM de test_frontal son parciales** (#140): `setAttribute`, `classList.remove` o un `closest` nulo rompían 60 pruebas.
+  En código nuevo: propiedades (`ariaBusy`, `ariaDisabled`, `className`), buscar los nodos al usarlos (`crearNotaFallo`) y el arnés de
+  app.js junta los módulos en un ámbito (nombres de nivel superior únicos; un módulo nuevo va en su lista).
+- **Una región viva que aparece a la vez que su texto no se anuncia**: el `<p role="status">` de la nota está siempre en el documento.
+- «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).

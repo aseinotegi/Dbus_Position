@@ -163,6 +163,7 @@
     <!-- Pestaña «Líneas»: entrar en un operador, sus líneas, una línea con paradas y horario -->
     <section class="vista-lineas" id="vista-lineas" hidden aria-label="Líneas">
       <div class="vl-cabeza" id="vl-cabeza"></div>
+      <div class="carga-fallo" id="vl-fallo"><p id="vl-fallo-texto" role="status"></p><button type="button" class="boton-borde" id="vl-fallo-boton" hidden>Reintentar</button></div>
       <div class="vl-cuerpo" id="vl-cuerpo"></div>
     </section>
     <!-- Pestaña «Favoritos»: lo que guardas con la ★ (paradas con lo que falta, líneas con sus dos sentidos), también sin ubicación -->
@@ -252,6 +253,8 @@
             </div>
           </form>
           <p class="nota" id="cerca-nota" role="status" tabindex="-1"></p>
+          <!-- #140: qué falló (sin conexión o servidor) y de cuándo es lo que se ve; el texto, región viva siempre presente -->
+          <div class="carga-fallo" id="cerca-fallo"><p id="cerca-fallo-texto" role="status"></p><button type="button" class="boton-borde" id="cerca-fallo-boton" hidden>Reintentar</button></div>
           <div id="cerca-panel" hidden>
             <button type="button" class="boton-borde cerca-boton" id="cerca-centro">Usar el centro del mapa</button>
             <button type="button" class="boton-borde cerca-boton" id="cerca-reintentar" hidden>Volver a buscar mi ubicación</button>
