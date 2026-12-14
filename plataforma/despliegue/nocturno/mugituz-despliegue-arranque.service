@@ -1,5 +1,5 @@
 [Unit]
-Description=Recupera un despliegue de gipuzkoa mugituz que un apagado dejó a medias (#91)
+Description=Recupera un despliegue de Garaiz que un apagado dejó a medias (#91)
 After=docker.service network-online.target
 Wants=network-online.target
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala la base de experimentos de gipuzkoa mugituz (#91). Se ejecuta como root desde esta carpeta, en la copia
+# Instala la base de experimentos de Garaiz (#91). Se ejecuta como root desde esta carpeta, en la copia
 # de producción de as con main revisada (nunca desde la del usuario equipo):
 #   cd /home/as/Dbus_Position && sudo sh plataforma/despliegue/experimentos/instalar.sh
 # Copia (no enlaza) el guion: ni as ni el equipo pueden cambiar lo que se ejecuta con sudo sin volver a instalar.

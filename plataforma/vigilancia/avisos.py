@@ -9,6 +9,8 @@ import logging
 import os
 import urllib.request
 
+from plataforma.comun.identidad import USER_AGENT
+
 log = logging.getLogger('vigilante')
 
 
@@ -25,7 +27,7 @@ class Ntfy:
         servidor, _, tema = self.destino.rpartition('/')
         cuerpo = json.dumps({'topic': tema, 'title': titulo, 'message': mensaje, 'priority': prioridad,
                              'tags': list(etiquetas)}, ensure_ascii=False).encode('utf-8')
-        cabeceras = {'Content-Type': 'application/json', 'User-Agent': 'transporte-vigilante'}
+        cabeceras = {'Content-Type': 'application/json', 'User-Agent': USER_AGENT}
         if self.token:
             cabeceras['Authorization'] = 'Bearer ' + self.token
         return urllib.request.Request(servidor, data=cuerpo, headers=cabeceras, method='POST')

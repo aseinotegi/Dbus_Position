@@ -187,6 +187,12 @@ class TestNtfy(unittest.TestCase):
         self.assertEqual(cuerpo, {'topic': 'tema-secreto', 'title': 'Título', 'message': 'Mensaje ñ',
                                   'priority': 5, 'tags': ['warning']})
 
+    def test_se_presenta_con_el_user_agent_comun(self):
+        """#276: el servicio de avisos ve la app con su nombre público, el mismo que el resto de peticiones."""
+        from plataforma.comun import identidad
+        p = Ntfy('https://ntfy.sh/tema-secreto', token='').peticion('t', 'm')
+        self.assertEqual(p.get_header('User-agent'), identidad.USER_AGENT)
+
     def test_sin_destino_solo_registra(self):
         n = Ntfy('', token='')
         self.assertFalse(n.activo)
