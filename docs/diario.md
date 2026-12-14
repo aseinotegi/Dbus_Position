@@ -4,6 +4,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.80.4 · Accesibilidad para las tiendas (#139, PR #270)
+- frontend-fichas-1 de principio a fin: revisor tres vueltas (bloqueo por placas sin `estiloPlaca` y axe sin huella;
+  luego APROBADO dos veces) y probador dos vueltas (CAMBIOS: número del bus del mapa en blanco junto a la placa oscura,
+  y asa que anunciaba un estado en el ordenador). Fallos nuevos cada vez: no aplica la regla de las dos vueltas.
+- Decisión del equipo (IA): regla de tinta del 10 % propuesta por el probador; el verde oliva conserva el blanco.
+- axe-core da 0 fallos a 360, 390, 900 y 1280 px en es, eu y en con los datos del humo. Q27 sigue abierto: Safari,
+  móvil real, VoiceOver y TalkBack; número del bus «fantasma», borde de campos y créditos del mapa. Euskera nuevo a B6.
+- Propuesta de margen de #264 C publicada (espera-director): recomendación «prudente», 1 de cada 20 buses perdidos por
+  unos 30 s de espera; las peores líneas por acierto son 46, 36, 37, 24, 31 y 33, no 5, 19 y 16.
+
 ## 14/12/2026 (lunes) · v0.80.3 · Medida A de la orden #264 (PR #269) y registro de experimentos (PR #262)
 - **Qué**: modelos-evaluador. LL-ANTES y MAPA-DETRÁS a diario (informe, panel, fila), el método de producción (C)
   declarado en el panel y la ocultación de días reservados por regla. 13 pruebas (1014). #262: registro de

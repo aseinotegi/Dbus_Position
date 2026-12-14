@@ -84,14 +84,26 @@ function creditosCompactos(L, mapa, abrirVista) {
   mapa.attributionControl.setPosition('topright');
   const creditos = mapa.attributionControl.getContainer();
   creditos.classList.add('compacta');
-  creditos.setAttribute('role', 'button');
-  creditos.setAttribute('aria-label', 'Créditos del mapa');
+  creditos.setAttribute('aria-label', t('Créditos del mapa'));
   creditos.tabIndex = 0;
+  // #139: plegados son un botón; abiertos, un grupo con sus enlaces (un botón con enlaces dentro no se lee bien). Plegados, los
+  // enlaces no reciben el foco (CSS: `visibility: hidden`)
+  const poner = (abierta) => {
+    creditos.classList.toggle('abierta', abierta);
+    creditos.setAttribute('role', abierta ? 'group' : 'button');
+    creditos.setAttribute('aria-expanded', String(abierta));
+  };
+  poner(false);
   L.DomEvent.on(creditos, 'click', (e) => {
-    if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); creditos.classList.remove('abierta'); abrirVista('info'); return; }
+    if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); poner(false); abrirVista('info'); return; }
     if (e.target.closest('a') && creditos.classList.contains('abierta')) return;   // los enlaces, si está abierta
     L.DomEvent.stop(e);
-    creditos.classList.toggle('abierta');
+    poner(!creditos.classList.contains('abierta'));
+  });
+  L.DomEvent.on(creditos, 'keydown', (e) => {
+    const abierta = creditos.classList.contains('abierta');
+    if (e.target === creditos && (e.key === 'Enter' || e.key === ' ')) { L.DomEvent.stop(e); poner(!abierta); }
+    else if (e.key === 'Escape' && abierta) { L.DomEvent.stop(e); poner(false); creditos.focus(); }
   });
 }
 

@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.80.4] · 14/12/2026 · Números de línea que se leen bien, y la app más clara para lectores de pantalla
+- Los números de línea se leen mejor: cuando el color de una línea no deja leer el número en blanco, se oscurece un
+  poco el fondo; si eso no basta, el número va en tinta oscura (las líneas naranjas como la 21, Bici y Urbanos). La
+  misma línea sale ya igual en el mapa, Cerca, la ficha de parada, Favoritos, Líneas y la barra de «seguir este bus».
+- La lista de abajo se anuncia por lo que pone («Ver lista» u «Ocultar lista») en el móvil; en el ordenador, donde no
+  se oculta, ya no promete hacerlo. Es parte de lo que piden las tiendas para aprobar la app (#139).
+
 ## [0.80.3] · 14/12/2026 · Medimos lo que más molesta: el bus que llega antes de lo dicho
 - El análisis diario mide ahora cuántas veces el autobús llega más de un minuto antes de lo que decíamos cuando
   faltaban entre 2 y 10 minutos, y cuántas veces lo dibujamos más de 150 m por detrás de donde está, por línea, franja

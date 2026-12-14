@@ -2,7 +2,7 @@
    las lista con lo que falta en cada una y pone sus marcas numeradas en el mapa (el mismo número en la lista y en el
    mapa). La selección y el reparto son funciones puras. Lista, marcas y salidas se pintan por separado para que la
    hoja pueda recogerse al tocar fuera (#119) sin tocar esta lógica. */
-import { esc, color, metros, distHaversine, leerLS } from './util.js';
+import { esc, color, metros, distHaversine, leerLS, varsPlaca } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 import { centrarEnVisible, pulsar } from './centrar.js';
 
@@ -90,7 +90,7 @@ export const htmlSalidasCerca = (d, etiquetaSalida, parada = '', max = 4, vacio 
   const c = l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
   const etiqueta = t(x.viaje ? 'Ver en el mapa: {fila}' : 'Abrir la parada: {fila}', { fila: textoFila(l, x) });
   return `<li class="salida" data-parada="${esc(l.parada || parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-operador="${esc(l.operador_id || '')}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}" data-origen="${esc(origen)}"
-          data-hora="${esc(x.hora || '')}" data-minutos="${esc(x.minutos)}" data-pasando="${x.pasando ? 1 : 0}" data-posicion="${x.posicion ? 1 : 0}" data-color="${esc(c)}" style="--c:${esc(c)}">
+          data-hora="${esc(x.hora || '')}" data-minutos="${esc(x.minutos)}" data-pasando="${x.pasando ? 1 : 0}" data-posicion="${x.posicion ? 1 : 0}" data-color="${esc(c)}" style="${esc(varsPlaca(c))}">
           <button type="button" class="salida-fila" aria-label="${esc(etiqueta)}"><span class="num">${esc(l.linea)}</span>
           <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
 }).join('') || `<li class="sin-pasos">${vacio}</li>`;
@@ -202,7 +202,8 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     if (!estado.yoMarker) {
       // En el pane de las marcas con +1000: encima de las paradas sueltas y las pilas (0 y 600), debajo de los buses y trenes
       // (+5000), que se mueven y no deben quedar tapados
-      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000,
+      // (#139: keyboard false, no es un botón que haga algo: sin nombre era un «botón» mudo para el lector)
+      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, keyboard: false,
         icon: L.divIcon({ className: 'yo-marca', html: '<div class="yo"></div>', iconSize: [22, 22] }) }).addTo(mapa);
     }
     estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));

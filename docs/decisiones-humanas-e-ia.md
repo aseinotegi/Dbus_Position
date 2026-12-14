@@ -228,6 +228,7 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 13/12/2026 | De noche se descartan esperas de transbordo de más de 60 min y se ofrece ir a pie si dura ≤ 30 min o llega antes | A las 00:05 se proponía búho y 4 h 30 min esperando al Topo (#251) |
 | 13/12/2026 | No se ofrece una opción que sale igual o antes, llega igual o después y tiene los mismos transbordos o más que otra (horas comparadas en minutos), salvo que ahorre 5 min a pie por cada transbordo de más | Egia → Lasarte proponía «9 › 40 › T1» junto al T1 directo, con la misma salida y la misma llegada (#252) |
 | 13/12/2026 | Los paseos se miden por la red de calles de OpenStreetMap con un cálculo propio en la Raspberry (sin servicios de terceros); un paseo de más de 30 min no va primero si un bus llega como mucho 10 min después; los metros mostrados cuadran con los minutos | «A pie 9 min» de San Pedro a Donibane cruzando la bahía, cuando son 6 km (#255) |
+| 14/12/2026 | Número de línea: si oscurecer el color de la línea un 10 % o menos basta para leer el blanco a 4,5:1, se oscurece y queda blanco; si no, tinta oscura. La misma línea, igual en todas las pantallas | El verde oliva con tinta oscura se veía apagado junto a la 29 y Lurraldebus en blanco (probador, #139) |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de

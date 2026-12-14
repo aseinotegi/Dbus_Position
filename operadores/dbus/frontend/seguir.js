@@ -4,7 +4,7 @@
    de pestaña, y todo vuelve como estaba. Sin posición en directo: recorrido discontinuo y «según horario», nunca un bus
    inventado. Desde Favoritos (que cubre el mapa) lleva al mapa y, al cerrar, vuelve a Favoritos con el foco en la fila. Lo de decidir (qué fila, si sigue o ya pasó, qué textos) son funciones puras. */
 import { horaLocal } from './util.js';
-import { textoMinutos, tintaSobre } from './salidas.js';
+import { textoMinutos, tintaSobre, fondoLegible } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
 
 export const PASADO_CIERRA_MS = 20000;     // «ya ha pasado» se cierra solo si nadie lo toca
@@ -73,8 +73,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const par = estado.todas.find((p) => p.id === sg.parada);
     const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, par?.nombre || '');
     pb.hidden = false;
-    pb.style.setProperty('--c', sg.color);
-    pb.style.setProperty('--tc', tintaSobre(sg.color));
+    pb.style.setProperty('--c', fondoLegible(sg.color));
+    pb.style.setProperty('--tc', tintaSobre(fondoLegible(sg.color)));
     ponerTexto($('#pb-linea'), x.linea);
     ponerTexto($('#pb-destino'), `→ ${x.destino}`);
     ponerTexto($('#pb-cuando'), x.cuando);

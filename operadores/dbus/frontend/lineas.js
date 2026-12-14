@@ -3,7 +3,7 @@
    Los avisos de los operadores se piden cada 10 min y se pintan donde haya una línea a la vista. */
 import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto, conUbicacion } from './salidas.js';
+import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto, conUbicacion } from './salidas.js';
 import { hhmm } from './horarios.js';
 import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 
@@ -63,7 +63,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     const nombre = l.nombre && !plano(destinos).includes(plano(l.nombre)) ? l.nombre : '';
     const apodo = apodoLinea(l);                    // texto pequeño: búho > apodo («Topo») > nombre; al buscar, «Euskotren · Topo»
     return `<li><button class="vl-linea" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}">
-        <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>
+        <span class="placa-linea" style="${esc(estiloPlaca(colorLinea(l)))}">${esc(l.linea)}</span>
         <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${esBuho(l) && textoProximo(l, fechaMadrid()) ? `<small>${esc(textoProximo(l, fechaMadrid()))}</small>` : vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc([t(GRUPOS[l.grupo].nombre), apodo].filter(Boolean).join(' · '))}</small>` : apodo ? `<small>${esc(apodo)}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
         <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
   }
@@ -223,7 +223,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     $('#vl-cuerpo').innerHTML = `
       <button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button>
       <div class="vl-ficha">
-        <span class="placa-linea grande" style="--c:${colorLinea(d)}">${esc(d.linea)}</span>
+        <span class="placa-linea grande" style="${esc(estiloPlaca(colorLinea(d)))}">${esc(d.linea)}</span>
         <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc([d.operador_nombre, apodoLinea(d)].filter(Boolean).join(' · '))}</small></div>
         <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? t('Quitar de favoritas') : t('Añadir a favoritas')}">${ESTRELLA_LLENA}</button>
       </div>

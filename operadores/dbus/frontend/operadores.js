@@ -1,6 +1,6 @@
 /* Transportes en el mapa (menú del botón de capas y chips), selector de líneas de Dbus con buscador y favoritas ★.
    Las funciones puras van arriba; los textos salen por t() de i18n.js (global). */
-import { esc, color, leerLS } from './util.js';
+import { esc, color, leerLS, varsPlaca } from './util.js';
 import { GRUPOS } from './paradas.js';
 
 const CLAVE_FAV = 'mapa-buses.favoritas', CLAVE_OPERADORES = 'mapa.operadores';
@@ -29,7 +29,7 @@ export function htmlRejilla(filas, favoritas, seleccion) {
   return filas.map((r) => {
     const fav = favoritas.includes(r.linea);
     return `<li class="${r.gps ? '' : 'sin-gps'}" aria-selected="${seleccion.has(r.linea)}" data-linea="${esc(r.linea)}">
-      <button class="num" style="--c:${color(r.linea)}" ${r.gps ? '' : 'disabled'} aria-label="Ver línea ${esc(r.linea)}">${esc(r.linea)}</button>
+      <button class="num" style="${varsPlaca(color(r.linea))}" ${r.gps ? '' : 'disabled'} aria-label="Ver línea ${esc(r.linea)}">${esc(r.linea)}</button>
       <span class="nombre">${esc(r.nombre || 'Línea ' + r.linea)}<small>${r.gps ? 'Posición GPS disponible' : 'Sin GPS en este piloto'}</small></span>
       <button class="estrella" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de' : 'Añadir a'} mis líneas" ${r.gps ? '' : 'disabled'}>${ESTRELLA}</button>
     </li>`;

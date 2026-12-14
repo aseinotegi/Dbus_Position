@@ -235,7 +235,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     v.cuando = cuandoAlActualizar(v.cuando, ahoraEn(), v.eleccion); pintarCuando(); actualizar.ariaBusy = 'true';
     try { await buscar({ refresco: true }); } finally { actualizar.ariaBusy = null; }
   });
-  const ro = new ResizeObserver(() => { const h = $p('#hoja-buses').style;     // ↻ a la izquierda de «Ver mapa» (su ancho cambia), a media altura
+  const ro = new ResizeObserver(() => { const h = $p('#hoja-buses').style;     // ↻ a la izquierda de «Ocultar lista» (su ancho cambia), a media altura
     h.setProperty('--ancho-ver', `${$p('#hoja-boton').offsetWidth}px`); h.setProperty('--alto-asa', `${$p('#hoja-asa').offsetHeight}px`); }); ['#hoja-asa', '#hoja-boton'].forEach((x) => ro.observe($p(x)));
   const caducada = (si) => { actualizar.classList.toggle('caducada', si); actualizar.title = actualizar.ariaLabel = t(si ? 'Actualizar: hay opciones con la hora de salir pasada' : 'Actualizar'); };
   function pararRevision() { revision.parar(); caducada(false); $p('#adv-caduca').textContent = ''; }
