@@ -195,6 +195,77 @@ docker compose exec postgres createdb -U transporte transporte_restauracion
 docker compose exec postgres pg_restore -U transporte -d transporte_restauracion --no-owner /tmp/restaurar.dump
 ```
 
+## Base de experimentos (#91)
+
+El equipo (usuario `equipo`, sin Docker ni sudo general) experimenta con el histórico en un **PostgreSQL 17 aparte**,
+nunca en el de producción: contenedor `mugituz-experimentos`, volumen propio `mugituz-experimentos`, publicado solo en
+`127.0.0.1:55432` y fuera del proyecto de Compose. Lo prepara el guion
+`plataforma/despliegue/experimentos/mugituz_experimentos.py`, instalado como `/usr/local/sbin/mugituz-experimentos`
+y ejecutado como `as` con una regla de sudo de órdenes fijas (`plataforma/despliegue/experimentos/sudoers`).
+
+- **De dónde salen los datos**: solo de la copia verificada de las 03:30 (`copias/ultima.json` con `ok: true`, de
+  menos de 26 h y del tamaño anotado). El guion la lee por la entrada de `pg_restore` dentro del contenedor de
+  experimentos, anota su huella sha256 y exige que las filas restauradas coincidan con las que contó la verificación.
+  No abre ninguna conexión con la base de producción ni lee sus credenciales (del `.env` solo toma `DATOS`).
+- **Dos bases**: `exp_completa` (la copia entera; solo el evaluador, rol `lector_evaluacion`) y `exp_investigacion`
+  (la misma copia sin los días reservados, en hora de Madrid; roles `lector_investigacion` y `lector_evaluacion`).
+  En `exp_investigacion` se quita toda fila de `posiciones`, `previsiones`, `consultas` y `alertas` con cualquiera
+  de sus fechas en un día reservado (también una previsión hecha la víspera para llegar ese día), y toda fila de
+  cualquier tabla con una columna de **texto** `*_utc` en un día reservado (así guarda `legado_dbus` sus fechas ISO en
+  UTC; un texto que no se puede leer como fecha no cuenta). También se vacía el estado operativo
+  (`previsiones_actuales`, `estado_recolector`). Si después quedara alguna fila de esos días, la preparación
+  falla y se queda la base anterior. `estado` lista las columnas de fecha de otras tablas, que no se filtran.
+- **Solo lectura**: los roles solo tienen `SELECT` sobre las tablas, `default_transaction_read_only = on`, 30 min por
+  consulta, 2 GB de ficheros temporales y 6 conexiones; nadie más puede conectarse a esas bases ni a `postgres`.
+  Aunque un lector quite el modo de solo lectura, no puede borrar, actualizar, crear tablas (tampoco temporales) ni
+  objetos grandes: a `PUBLIC` se le quita `EXECUTE` sobre `lo_create`, `lo_from_bytea`, `lowrite` y las demás `lo_*`.
+  Eso es lo que comprueban las pruebas; no es una garantía frente a cualquier función de PostgreSQL que escriba fuera
+  de las tablas (por ejemplo `NOTIFY` o los bloqueos consultivos, que no dejan nada en disco).
+- **Decisiones del director** (14/12/2026): la base va dentro del slice de `equipo`, siempre encendida
+  (`--restart unless-stopped`) y se renueva a demanda (`preparar`), sin temporizador. No hace falta fichero de ajustes.
+- **Topes**: el contenedor corre dentro de `user-1002.slice` (el slice de `equipo`: 4 GB y 2 núcleos en total, que
+  comparte con los agentes) y además con su propio tope de 1 GB y sin swap. La restauración también corre dentro.
+  Solo si algún día hiciera falta (por ejemplo, si Docker rechazara el slice), `/etc/mugituz-experimentos.json` de root
+  admite únicamente `memoria`, `cpus`, `cgroup` (`null` lo saca del slice) y `puerto`.
+- **Coste**: unos 2–3 GB de disco hoy para las dos bases (producción ocupa 1,6 GB con índices y su copia 75 MB), el
+  doble durante una renovación, y crece con el histórico (la copia sube unos 4 MB al día). Memoria: hasta 1 GB, unos
+  100–150 MB en reposo. `preparar` se niega si con la renovación el disco (el mismo que el de producción) pasaría del
+  85 %, el umbral del vigilante; calcula 25 veces la copia por base, o el tamaño de la anterior si es mayor.
+- **Cambio de copia**: se construyen `exp_*_nueva` y solo si todo cuadra sustituyen a las anteriores (son copias
+  derivadas que se rehacen siempre de la copia verificada; las sesiones abiertas en ellas se cortan). Si algo falla,
+  se borran las `_nueva` y se queda la base de antes.
+
+Órdenes (como `equipo`; `direccion` solo puede `estado`):
+
+```bash
+printf '2026-12-10\n2026-12-12\n2026-12-13\n' | sudo -u as /usr/local/sbin/mugituz-experimentos reservar  # evaluador
+sudo -u as /usr/local/sbin/mugituz-experimentos preparar                 # restaura la última copia verificada
+sudo -u as /usr/local/sbin/mugituz-experimentos estado                   # copia, huella, tamaños, contenedor
+sudo -u as /usr/local/sbin/mugituz-experimentos conexion-investigacion   # postgresql://lector_investigacion:…/exp_investigacion
+sudo -u as /usr/local/sbin/mugituz-experimentos conexion-evaluacion      # solo el evaluador: …/exp_completa
+sudo -u as /usr/local/sbin/mugituz-experimentos parar                    # libera la memoria; los datos se quedan
+sudo -u as /usr/local/sbin/mugituz-experimentos arrancar
+```
+
+Los días reservados llegan por la entrada estándar (fechas `AAAA-MM-DD`, no futuras, como mucho 31) y se guardan en
+`/var/lib/mugituz-experimentos/reservados.json` (0600, de `as`): ni `estado` ni el registro los muestran. Las claves
+de los lectores las crea la primera `preparar`; antes, `conexion-*` responde que la base aún no está preparada. Son los
+mismos permisos de Unix para el evaluador y el investigador (los dos son `equipo`): la separación entre
+`exp_completa` y `exp_investigacion` la dan los roles de PostgreSQL y las instrucciones de cada agente, no el sistema.
+Para conectarse desde `equipo`, el entorno de `verificar-local.sh` ya tiene psycopg:
+`~/.local/share/gipuzkoa-equipo/venv/bin/python -c "import psycopg; psycopg.connect('<cadena>')"`.
+
+Instalar o actualizar (como root, **desde la copia de producción de `as`** con main revisada):
+`cd /home/as/Dbus_Position && sudo sh plataforma/despliegue/experimentos/instalar.sh`. Copia el guion y valida la
+regla con `visudo` antes de activarla; no crea el contenedor (lo crea la primera `preparar`). Para retirarlo:
+`sudo rm /etc/sudoers.d/030_mugituz-experimentos`, y como `as`, `docker rm -f mugituz-experimentos` y, solo si se
+quiere liberar el disco, `docker volume rm mugituz-experimentos` (no contiene nada que no esté en las copias).
+
+La CI ensaya todo con Docker y PostgreSQL de verdad (`ensayo_ci.py`): restauración desde una copia de `copias.sh`,
+días quitados con sus bordes de medianoche, lectores que no pueden borrar, crear tablas ni objetos grandes, el puerto solo en
+`127.0.0.1`, y la regla de sudo instalada con usuarios `as`, `equipo` y `direccion`: lo permitido llega al guion y
+otra orden, otro argumento, otro usuario de destino o una variable de entorno se deniegan.
+
 ## Respaldo y mapa de pruebas
 
 ```bash

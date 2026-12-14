@@ -177,6 +177,11 @@ detectado. Cada uno se convirtió en una prueba de regresión:
   sola: «No podemos dejar una versión desplegada que no funciona». La IA propone que lo haga un guion fijo, sin IA,
   con una regla de sudo de órdenes exactas, y a las 04:00 en vez de a las 2–3 para ir detrás de la copia verificada.
 
+- **Base de experimentos** (14/12/2026). Para volver a mejorar la predicción, el autor acepta que el equipo tenga
+  en la Raspberry una copia de solo lectura del histórico, en un PostgreSQL aparte que solo escucha en la propia
+  máquina. Elige que comparta los límites del equipo (4 GB y 2 núcleos), siempre encendida y renovada a demanda; la
+  regla de sudo la instala él (#91, #263).
+
 ### 8. Responsabilidad, datos y ética
 - **Titular** de la aplicación, del aviso legal y del contacto.
 - **Fuentes y licencias.** Solo datos abiertos de las administraciones vascas (Moveuskadi, Open Data Euskadi), Renfe
