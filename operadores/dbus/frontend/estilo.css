@@ -1191,6 +1191,8 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .vista-info p + p { margin-top: 8px; }
 .info-logo { display: block; height: 56px; width: auto; margin: 10px 0 14px; }
 .info-lema { font-size: 1rem !important; font-weight: 600; }
+/* Probador del PR #273: el lema quedaba a 3–4 px de la fila de idiomas. Con `.vista-info` delante gana a `.vista-info p { margin: 0 }` */
+.vista-info .info-lema { margin: 0 0 12px; }
 .info-fuentes { margin: 0; padding-left: 18px; }
 .info-fuentes a, .vista-info p a { color: var(--primario); font-weight: 650; }
 .info-version { margin-top: 22px !important; text-align: right; font-size: .72rem !important; color: var(--suave, #777) !important; }

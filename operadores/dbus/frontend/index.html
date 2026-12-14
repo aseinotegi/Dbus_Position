@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#02342e">
   <!-- Marca (#265, #268): nombre, lema y logos salen de marca.js; aquí va lo que se lee antes del JS (pestaña, icono al
-       instalar, vista previa al compartir). test_frontal comprueba que dice lo mismo que marca.js y el manifiesto -->
+       instalar, vista previa al compartir, dirección oficial). test_frontal comprueba que dice lo mismo que marca.js y el
+       manifiesto. El manifiesto, con rutas relativas: se instala bien en la dirección oficial y en la anterior (#275) -->
   <!-- Favicon en PNG por tamaños, sin SVG (el navegador usaría el SVG en todos): a 16 px la «g» con el punto, sin aguja -->
   <link rel="icon" href="marca/icono-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="marca/icono-16.png" type="image/png" sizes="16x16">
@@ -19,7 +20,9 @@
   <meta property="og:site_name" content="Garaiz">
   <meta property="og:title" content="Garaiz">
   <meta property="og:description" content="Bus, tren y bici de Gipuzkoa, en tiempo real">
-  <meta property="og:image" content="https://transporte.andersein.com/marca/compartir.png">
+  <link rel="canonical" href="https://gipuzkoa.garaiz.eus/">
+  <meta property="og:url" content="https://gipuzkoa.garaiz.eus/">
+  <meta property="og:image" content="https://gipuzkoa.garaiz.eus/marca/compartir.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Garaiz">

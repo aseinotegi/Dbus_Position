@@ -3,8 +3,8 @@
 Uso (el mismo venv que el humo):
     .venv-humo/bin/python operadores/dbus/frontend/humo/generar_marca.py [--frontend <carpeta>]
 
-- Iconos (32, 180, 192 y 512 px): `app.svg` tal cual, opaco sobre su verde. El de 16 px, de `app-16.svg`: la «g» con el
-  punto y sin la aguja, que a ese tamaño se queda en una mancha (director, 14/12).
+- Iconos (32, 180, 192 y 512 px): `app.svg` tal cual, opaco sobre su verde. El de 16 px, de `app-16.svg`: la «g» con el punto agrandado (4×4 px)
+  y sin la aguja, que a ese tamaño se queda en una mancha (director, 14/12).
 - Maskable de 512 px: el mismo dibujo, más pequeño sobre el mismo fondo, para que quepa en la zona segura de Android
   (círculo de radio 40 % del lado, W3C «maskable icons»). La escala se calcula midiendo el símbolo: su punto más lejano
   queda en el 89 % del radio seguro (a 0,98 la «g» rozaba el círculo abajo a la izquierda; el director pidió un 8–10 % menos).
