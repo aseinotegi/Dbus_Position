@@ -17,8 +17,9 @@ from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from ..comun.identidad import USER_AGENT
+
 MAX_BYTES = 2_000_000
-USER_AGENT = 'DBus-Piloto-Mapa/2.0 (captura local)'
 
 CAMPOS_REGISTRO = ('linea', 'vehiculo_id', 'viaje_id', 'sentido', 'parada_ref', 'entidad_ref',
                    'gps', 'latitud', 'longitud', 'velocidad', 'ocupacion', 'ocupacion_porcentaje',

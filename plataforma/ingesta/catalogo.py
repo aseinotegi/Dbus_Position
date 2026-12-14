@@ -11,7 +11,7 @@ import re
 import urllib.parse
 from urllib.request import Request, urlopen
 
-from .moveuskadi import USER_AGENT
+from ..comun.identidad import USER_AGENT
 
 URL_INDICE = ('https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/'
               'transport/moveuskadi/data-index.json')

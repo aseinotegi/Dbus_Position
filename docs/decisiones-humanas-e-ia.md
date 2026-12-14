@@ -1,6 +1,6 @@
 # Decisiones humanas y uso de inteligencia artificial
 
-Este documento explica quién ha hecho qué en **gipuzkoa mugituz**. Sirve de base para la sección de uso de IA de la
+Este documento explica quién ha hecho qué en **Garaiz** (hasta el 14/12/2026 se llamaba «gipuzkoa mugituz»). Sirve de base para la sección de uso de IA de la
 memoria de los Premios Open Data Euskadi. Las bases de la sexta edición (2026) piden indicar las herramientas de IA
 utilizadas y las fases en las que intervinieron, y exigen una intervención creativa, técnica o analítica significativa
 de las personas autoras.

@@ -170,7 +170,7 @@ def descargar(manifiesto, destino, abrir=urlopen, avisar=print, prohibidas=(DATO
     """Baja a ``destino/<carpeta>/<sha256>.zip`` los GTFS del manifiesto y guarda solo los que casan con su huella.
     Devuelve los que no casan. Rechaza (``ValueError``) un destino dentro de ``prohibidas`` o de un archivo de GTFS.
     """
-    from ..ingesta.moveuskadi import USER_AGENT
+    from ..comun.identidad import USER_AGENT
     comprobar_destino(destino, prohibidas)
     distintos = []
     for g in manifiesto:

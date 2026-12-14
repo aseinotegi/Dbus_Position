@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.81.2] · 14/12/2026 · Garaiz también al pedir datos a los operadores
+- La app se presenta como «Garaiz» (con su dirección) cuando pide datos a Moveuskadi, Dbus, dBizi y el resto de
+  fuentes, y la documentación de su API lleva el nombre nuevo. No cambia nada de lo que ves.
+
 ## [0.81.1] · 14/12/2026 · Garaiz en su dirección: gipuzkoa.garaiz.eus
 - La dirección oficial de la app es ahora **gipuzkoa.garaiz.eus**: el enlace que compartes desde «Tus líneas», la
   vista previa al compartir y la dirección principal apuntan a ella. La dirección de siempre sigue funcionando igual,
