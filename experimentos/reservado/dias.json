@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "nota": "Días de servicio (hora local) reservados para el veredicto del evaluador. No entran en exp_investigacion ni se usan para ajustar nada. Solo el evaluador los evalúa, en exp_completa.",
+  "periodo": "transitorio: menos de 4 semanas de histórico (empezó el 27/11/2026); un laborable, un sábado y un domingo o festivo",
+  "fijado": "2026-12-14",
+  "reservados": [
+    {"fecha": "2026-12-14", "tipo": "L"},
+    {"fecha": "2026-12-19", "tipo": "S"},
+    {"fecha": "2026-12-20", "tipo": "D"}
+  ],
+  "atipicos": []
+}
