@@ -6300,7 +6300,8 @@ class TestDireccionOficial(unittest.TestCase):
         js = (FRONTAL / 'marca.js').read_text(encoding='utf-8') if (FRONTAL / 'marca.js').is_file() else ''
         self.marca = dict(re.findall(r"^\s+(\w+): '([^']*)',$", js, re.M))
 
-    def test_no_queda_la_direccion_anterior_en_el_frontal(self):
+    def test_el_frontal_solo_da_la_direccion_oficial(self):
+        self.assertIn('https://gipuzkoa.garaiz.eus/', self.html, 'la dirección oficial, en lo que se lee antes del JS')
         for f in sorted(FRONTAL.rglob('*')):
             if f.is_file() and f.suffix in ('.html', '.js', '.css', '.webmanifest', '.svg', '.json', '.md', '.py'):
                 self.assertNotIn('andersein', f.read_text(encoding='utf-8'), f'{f.relative_to(FRONTAL)} aún da la dirección anterior')
