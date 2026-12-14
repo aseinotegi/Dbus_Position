@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.81.1] · 14/12/2026 · Garaiz en su dirección: gipuzkoa.garaiz.eus
+- La dirección oficial de la app es ahora **gipuzkoa.garaiz.eus**: el enlace que compartes desde «Tus líneas», la
+  vista previa al compartir y la dirección principal apuntan a ella. La dirección de siempre sigue funcionando igual,
+  con tus favoritos, sin redirigirte.
+- El icono de la pestaña se entiende mejor en pequeño, y en Información el lema ya no va pegado a los idiomas.
+
 ## [0.81.0] · 14/12/2026 · La app pasa a llamarse Garaiz
 - La app se llama ahora **Garaiz**: nombre, logo e icono nuevos en la cabecera, la pestaña del navegador, el icono al
   instalarla en el móvil, la vista previa al compartir el enlace e Información, con el lema «Bus, tren y bici de

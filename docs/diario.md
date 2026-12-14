@@ -4,6 +4,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 14/12/2026 (lunes) · v0.81.1 · La app habla de sí misma con gipuzkoa.garaiz.eus (#275, PR #278)
+- frontend-marca-2: dirección por territorio en `marca.js` (canonical, og:url, og:image y el enlace de compartir de
+  Tus líneas; en http de desarrollo, el propio sitio). Sin redirección ni cambios en datos guardados (#274). Punto del
+  favicon de 16 px a 4×4 (decisión del director) y margen del lema en Información (propuesta del probador en #273).
+- Revisor APROBADO y probador APTO a la primera. Pendiente: prueba completa en la dirección nueva tras el despliegue
+  (criterio 1 de #275) y el esquema https de Android al empaquetar con Capacitor (observación del revisor).
+- Orden #277 (repositorio privado) retirada por el director; cerrada sin hacer nada.
+
 ## 14/12/2026 (lunes) · v0.81.0 · Garaiz visible y logo (#268, #272; PR #273)
 - Orden de la dirección #272: el nombre y el logo nuevos van por delante de #140; el director pidió desplegarlo hoy a
   mano. frontend-marca hizo el PR; tras ver las capturas, el director pidió cuatro cambios (cabecera con «gipuzkoa»
