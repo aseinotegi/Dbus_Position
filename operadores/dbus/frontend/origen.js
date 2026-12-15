@@ -1,0 +1,222 @@
+/* Origen único (#295): de dónde salen Cerca, las fichas, Tus líneas, «Desde» y el arranque del mapa. `origenActual` da
+   - `gps`: tu posición, solo si es precisa (error ≤ PRECISION_MAX_M) o la de ?yo= (que hace de ubicación en la maqueta);
+   - `lugar`: el elegido a mano o, con una posición imprecisa, la zona aproximada (`aproximada: true`);
+   - `ninguno`: nada útil (`fuera: true` si la posición está fuera de Gipuzkoa).
+   Un lugar nunca es «tú» (A9-1, #176): «cerca de Gros», sin «min a pie». Lo elegido a mano manda sobre el GPS (aunque sea
+   preciso) hasta que la persona toque ⌖ o «Usar mi ubicación» (`modo`). El lugar y el modo se guardan solo en el móvil.
+   Lo puro va arriba; `crearUbicacion` es lo único que escribe `estado.yo`, `estado.aprox`, el lugar y el modo. */
+import { leerLS } from './util.js';
+import { centrarEnVisible, pulsar } from './centrar.js';
+
+export const PRECISION_MAX_M = 250;           // con más error la posición no es «tú»: el radio de Cerca es 1 km (decisión del director, 15/12/2026)
+export const PRECISA_VIGENTE_MS = 120000;     // una posición precisa reciente no la sustituye una imprecisa (el GPS va y viene en interior)
+export const GIPUZKOA_LIMITES = [[42.9, -2.65], [43.45, -1.7]];      // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
+export const CLAVE_PUNTO = 'plataforma.cerca.punto', CLAVE_MODO = 'plataforma.origen.modo';
+export const NOMBRE_MAX = 80, ORIGENES_LUGAR = ['centro', 'busqueda'];
+export const EVENTO_DONDE = 'garaiz:donde';  // «¿Dónde estás?»: abre el selector de lugar (lo escucha quien lo pinta)
+
+export const enGipuzkoa = (lat, lon) => typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon)
+  && lat >= GIPUZKOA_LIMITES[0][0] && lat <= GIPUZKOA_LIMITES[1][0] && lon >= GIPUZKOA_LIMITES[0][1] && lon <= GIPUZKOA_LIMITES[1][1];
+// Lo guardado en el móvil no se fía: solo vale con lat/lon finitos dentro de Gipuzkoa, nombre de 1 a 80 caracteres y un origen conocido
+export function lugarValido(o) {
+  if (!o || typeof o !== 'object' || !enGipuzkoa(o.lat, o.lon)) return null;
+  if (typeof o.nombre !== 'string' || !o.nombre.trim() || o.nombre.length > NOMBRE_MAX || !ORIGENES_LUGAR.includes(o.origen)) return null;
+  return { lat: o.lat, lon: o.lon, nombre: o.nombre, origen: o.origen };
+}
+// «Ubicación útil»: la precisa dentro de Gipuzkoa, o la de ?yo= (simulada). En `estado.yo` nunca entra una imprecisa
+export const ubicacionUtil = (yo) => !!yo && (!!yo.simulada || enGipuzkoa(yo.lat, yo.lon));
+export const esPrecisa = (precision) => typeof precision === 'number' && Number.isFinite(precision) && precision >= 0 && precision <= PRECISION_MAX_M;
+
+// Qué se hace con una lectura del GPS ({lat, lon, precision} en metros): la precisa pasa a `yo` y borra la zona aproximada; la imprecisa
+// queda como zona aproximada (`aprox`) y no toca un `yo` preciso de hace menos de PRECISA_VIGENTE_MS (ni el de ?yo=)
+export function leerPosicion({ yo }, { lat, lon, precision }, ahora) {
+  if (esPrecisa(precision)) return { yo: { lat, lon, simulada: false, precision, t: ahora }, aprox: null };
+  if (yo && (yo.simulada || ahora - (yo.t ?? 0) < PRECISA_VIGENTE_MS)) return { yo, aprox: null };
+  return { yo: null, aprox: { lat, lon, precision: Number.isFinite(precision) ? Math.round(precision) : null } };
+}
+
+// El modo guardado: 'lugar' (lo elegido manda) o 'gps' (tocó ⌖ o «Usar mi ubicación»). Un lugar guardado antes de que existiera el modo se eligió a mano
+export function leerModo(almacen, punto) {
+  let m = null;
+  try { m = almacen?.getItem(CLAVE_MODO); } catch { /* sin almacén */ }
+  return m === 'lugar' || m === 'gps' ? m : (punto ? 'lugar' : null);
+}
+export const lugarManda = ({ punto, modo }) => !!punto && modo !== 'gps';
+// La primera posición centra el mapa, salvo que ya esté encuadrado un tramo o mande un lugar elegido: moverlo dejaría la marca del lugar bajo la hoja
+export const centrarAlPrimerFix = ({ dentro, tramoEncuadrado, punto }) => !!dentro && !tramoEncuadrado && !punto;
+
+export function origenActual({ yo, aprox, punto, modo }) {
+  if (lugarManda({ punto, modo })) return { tipo: 'lugar', lat: punto.lat, lon: punto.lon, nombre: punto.nombre, origen: punto.origen };
+  if (ubicacionUtil(yo)) return { tipo: 'gps', lat: yo.lat, lon: yo.lon, simulada: !!yo.simulada };
+  if (aprox && enGipuzkoa(aprox.lat, aprox.lon)) {
+    return { tipo: 'lugar', aproximada: true, lat: aprox.lat, lon: aprox.lon, precision: aprox.precision, nombre: 'Zona aproximada', origen: 'aprox' };
+  }
+  return { tipo: 'ninguno', fuera: !!(yo || aprox) };
+}
+// El de ahora, con lo que hay en `estado` (lo que usan Cerca, las fichas, Tus líneas y «Desde»)
+export const origenDe = (estado) => origenActual({ yo: estado.yo, aprox: estado.aprox, punto: estado.puntoCerca, modo: estado.modoOrigen });
+// Dos orígenes son «el mismo» para no repintar Cerca en cada lectura del GPS: cambia el tipo, la zona aproximada o el lugar
+export const claveOrigen = (o) => (o.tipo === 'lugar' ? (o.aproximada ? 'aprox' : `lugar:${o.lat},${o.lon}`) : o.tipo === 'ninguno' && o.fuera ? 'fuera' : o.tipo);
+
+// «±300 m», «±5 km» (espacio duro: la cifra no se separa de su unidad)
+export const textoPrecision = (m) => (!Number.isFinite(m) ? '?' : m < 1000 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${Math.round(m / 1000)} km`);
+
+// Pide el selector «¿Dónde estás?» (`motivo`: 'afinar', 'cambiar', 'ficha'…). Quien lo pinta escucha EVENTO_DONDE en `window`
+export function pedirDonde(motivo = '') {
+  const E = globalThis.CustomEvent;
+  if (typeof E === 'function') globalThis.dispatchEvent?.(new E(EVENTO_DONDE, { detail: { motivo } }));
+}
+
+// El permiso de ubicación puede cambiar fuera de la app (ajustes del móvil o del navegador): se escucha `change` y, al volver a la
+// app, se pregunta otra vez (`visibilitychange`; algunos navegadores no avisan con `change`). `alCambiar(estado, anterior)` solo
+// cuando cambia ('granted' | 'denied' | 'prompt'). Sin API de permisos (Safari antiguo) no hace nada.
+export function vigilarPermiso(alCambiar, { nav = globalThis.navigator, doc = globalThis.document } = {}) {
+  let ultimo = null;
+  const avisar = (s) => { if (s && s !== ultimo) { const antes = ultimo; ultimo = s; alCambiar(s, antes); } };
+  const consultar = () => {
+    try { return Promise.resolve(nav?.permissions?.query?.({ name: 'geolocation' })).then((st) => { if (st) avisar(st.state); return st; }, () => null); } catch { return Promise.resolve(null); }
+  };
+  consultar().then((st) => st?.addEventListener?.('change', () => avisar(st.state)));
+  doc?.addEventListener?.('visibilitychange', () => { if (doc.visibilityState === 'visible') consultar(); });
+  return { estado: () => ultimo, consultar };
+}
+
+/* La ubicación de la persona: la escucha del GPS desde el arranque, ⌖, el permiso y el lugar elegido. Avisa con `alCambiar()` cuando el origen
+   puede haber cambiado (Cerca se rehace si hace falta), con `alPedir()` cuando empieza a buscarse y con `recargar()` cada `refrescoMs` tras ⌖ */
+export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar, alPedir, recargar }) {
+  const manda = () => lugarManda({ punto: estado.puntoCerca, modo: estado.modoOrigen });
+  const geo = () => (navigator.geolocation && window.isSecureContext ? navigator.geolocation : null);
+  if (!geo()) estado.ubicacion = 'no-disponible';
+  // El lugar elegido sigue ahí al volver (también como «último lugar» tras tocar ⌖) y, con él, si manda sobre el GPS
+  estado.puntoCerca = lugarValido(leerLS(CLAVE_PUNTO, null, localStorage));
+  estado.modoOrigen = leerModo(localStorage, estado.puntoCerca);
+  estado.aprox ??= null;
+  const guardar = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacén: vale mientras no se cierre la app */ } };
+  const ponerModo = (m) => { estado.modoOrigen = m; guardar(CLAVE_MODO, m); };
+  function guardarLugar(l) {
+    estado.puntoCerca = l;
+    guardar(CLAVE_PUNTO, JSON.stringify(l));
+    ponerModo('lugar');
+  }
+  // ⌖ o «Usar mi ubicación»: vuelve el GPS y el lugar queda guardado como «último lugar». Devuelve si mandaba un lugar
+  function usarGps() {
+    const mandaba = manda();
+    ponerModo('gps');
+    estado.eligiendo = false;
+    if (mandaba) alCambiar();
+    return mandaba;
+  }
+
+  // La única que escribe `estado.yo`: una posición precisa (de recibirPosicion) o la de ?yo= (simulada)
+  function marcarYo(lat, lon, simulada, precision = null) {
+    estado.yo = { lat, lon, simulada, precision, t: Date.now() };
+    if (!simulada) estado.ubicacion = 'ok';
+    // En el pane de las marcas con +1000: encima de las paradas sueltas y las pilas (0 y 600), debajo de los buses y trenes (+5000)
+    // (#139: keyboard false, no es un botón que haga algo: sin nombre era un «botón» mudo para el lector)
+    estado.yoMarker ||= L.marker([lat, lon], { zIndexOffset: 1000, keyboard: false,
+      icon: L.divIcon({ className: 'yo-marca', html: '<div class="yo"></div>', iconSize: [22, 22] }) }).addTo(mapa);
+    estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));
+    alCambiar();          // con un lugar que manda, Cerca no cambia: ofrece «Usar mi ubicación»
+  }
+  function quitarYo() {
+    estado.yo = null;
+    estado.yoMarker?.remove(); estado.yoMarker = null;
+    clearInterval(estado.cercaTimer); estado.cercaTimer = null;
+  }
+  // Una lectura del GPS con su precisión en metros. Solo la precisa es «tú» (`estado.yo`); la imprecisa es la zona aproximada (`estado.aprox`)
+  // y se sigue escuchando hasta que llegue una buena. Devuelve qué cambió, para que el mapa decida si se mueve
+  function recibirPosicion(lat, lon, precision) {
+    const antes = { yo: estado.yo, aprox: estado.aprox, gps: origenDe(estado).tipo === 'gps' };
+    const r = leerPosicion(estado, { lat, lon, precision }, Date.now());
+    estado.aprox = r.aprox;
+    if (r.aprox) estado.ubicacion = 'ok';
+    if (r.yo && r.yo !== estado.yo) marcarYo(lat, lon, false, precision);
+    else { if (!r.yo && estado.yo) quitarYo(); alCambiar(); }
+    if (origenDe(estado).tipo === 'gps' && !antes.gps && estado.avisarGps) { estado.avisarGps = false; avisoBreve(t('Ahora usamos tu ubicación')); }
+    return { precisa: !!r.yo && r.yo !== antes.yo, primeraPrecisa: !!r.yo && !antes.yo, primeraAprox: !!r.aprox && !antes.aprox && !antes.yo };
+  }
+  // Lo que dice el navegador al fallar: 1 = sin permiso (se van la ubicación y la zona aproximada); 2 y 3 = fallo temporal, solo si no hay posición
+  function errorUbicacion(err) {
+    if (err.code === 1) {
+      estado.ubicacion = 'denegada';
+      estado.aprox = null;
+      if (estado.yo && !estado.yo.simulada) { quitarYo(); cargarFavoritas(); }
+    } else if (!estado.yo && !estado.aprox) estado.ubicacion = 'fallo';
+    else return;
+    alCambiar();
+  }
+
+  function pedirUbicacion(centrar) {
+    const sinUbicacion = (texto) => { estado.ubicacion = 'no-disponible'; alPedir(); if (centrar) avisoBreve(texto); };
+    if (!navigator.geolocation) return sinUbicacion(t('Este navegador no permite obtener la ubicación.'));
+    if (!window.isSecureContext) return sinUbicacion(t('El navegador solo da la ubicación en páginas seguras (https).'));
+    if (!estado.yo && !estado.aprox) { estado.ubicacion = 'pendiente'; alPedir(); }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      if (centrar) document.querySelector('#aviso-breve').hidden = true;
+      recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      if (estado.yo && !estado.yo.simulada) {
+        clearInterval(estado.cercaTimer);
+        estado.cercaTimer = setInterval(recargar, refrescoMs);
+        if (centrar) irAMi();
+      } else if (centrar && estado.aprox) {
+        // Imprecisa: el mapa va a la zona (zoom de barrio) y se dice que es aproximada; nunca el punto de «tú»
+        centrarEnVisible(mapa, [estado.aprox.lat, estado.aprox.lon], { zoom: 13 });
+        avisoBreve(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(estado.aprox.precision) }));
+      }
+    }, (err) => {
+      errorUbicacion(err);
+      if (centrar) avisoBreve(err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.') : t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'));
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+  }
+  // Tu punto en el centro de lo que se ve (sin la hoja ni la cabecera), a zoom de calle y con un pulso para encontrarlo
+  // Si el mapa aún está en una animación de zoom (el encuadre de Cerca al llegar la posición), Leaflet ignoraría el centrado: se hace al acabar
+  function irAMi() {
+    if (!estado.yo) return;
+    const ir = () => { centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon]); pulsar(estado.yoMarker?.getElement?.()?.querySelector('.yo')); };
+    if (mapa._animatingZoom) mapa.once('zoomend', ir); else ir();
+  }
+  // ⌖ vuelve al GPS (un lugar deja de mandar y queda como «último lugar») y te centra. Sin posición precisa, la pide SIEMPRE (aunque antes se
+  // denegara: si la persona ya la ha dado en los ajustes, funciona sin recargar; si no, el navegador lo dice al momento)
+  function tocarUbicacion() {
+    const mandaba = usarGps();
+    if (estado.yo?.simulada || (ubicacionUtil(estado.yo))) { irAMi(); if (mandaba && !estado.yo.simulada) avisoBreve(t('Ahora usamos tu ubicación')); return; }
+    estado.avisarGps = mandaba;
+    avisoBreve(t('Buscando tu ubicación…'));
+    if (estado.ubicacion === 'denegada' || estado.ubicacion === 'fallo') reiniciarUbicacion();
+    pedirUbicacion(true);
+  }
+
+  // Desde el arranque (el navegador solo la da en https o localhost). Se sigue escuchando aunque llegue imprecisa: en cuanto llega una precisa,
+  // pasa a «tú» sin tocar nada. Con un lugar que manda, el mapa no se mueve; imprecisa, va a la zona a zoom de barrio
+  let vigilancia = null, permiso = null;
+  function seguirUbicacion() {
+    if (!geo()) return;
+    vigilancia = geo().watchPosition((pos) => {
+      if (estado.yo?.simulada) return;                       // el punto de ?yo= manda
+      const antes = estado.yo, r = recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      const p = r.precisa ? estado.yo : r.primeraAprox ? estado.aprox : null;
+      const centrar = !!p && centrarAlPrimerFix({ dentro: enGipuzkoa(p.lat, p.lon), tramoEncuadrado: estado.tramoEncuadrado, punto: manda() });
+      if (r.primeraAprox && centrar && !estado.mapaTocado) centrarEnVisible(mapa, [p.lat, p.lon], { zoom: 13, animar: false });
+      if (!r.precisa) return;
+      if (r.primeraPrecisa) { if (centrar) centrarEnVisible(mapa, [p.lat, p.lon], { zoom: 15, animar: false }); cargarFavoritas(); }
+      else if (L.latLng(p.lat, p.lon).distanceTo([antes.lat, antes.lon]) > 50) cargarFavoritas();
+    }, errorUbicacion, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+    // El permiso cambia fuera de la app (ajustes): al darlo, se vuelve a escuchar sin recargar y, al llegar, «Ahora usamos tu ubicación»;
+    // al quitarlo, como un «no» del navegador
+    permiso ||= vigilarPermiso((s, antes) => {
+      if (s === 'granted' && (estado.ubicacion === 'denegada' || estado.ubicacion === 'fallo')) {
+        estado.ubicacion = 'pendiente';
+        estado.avisarGps = !manda();
+        reiniciarUbicacion();
+        alPedir();
+      } else if (s === 'denied' && antes && estado.ubicacion !== 'denegada') errorUbicacion({ code: 1 });
+    });
+  }
+  // Tras un «no» del navegador la escucha ya no sirve: se vuelve a empezar (al tocar ⌖ o al conceder el permiso)
+  function reiniciarUbicacion() {
+    if (vigilancia != null) geo()?.clearWatch?.(vigilancia);
+    vigilancia = null;
+    seguirUbicacion();
+  }
+  return { pedirUbicacion, irAMi, marcarYo, recibirPosicion, errorUbicacion, usarGps, guardarLugar, tocarUbicacion, seguirUbicacion };
+}
