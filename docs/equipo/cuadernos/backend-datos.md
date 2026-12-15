@@ -20,8 +20,8 @@ o issue.
   lo hacía y era un acoplamiento). Sin versión: la de la app solo está en el CHANGELOG. Los User-Agent de
   `despliegue/` y `vigilancia/` son de operacion.
 
-- **Moveuskadi con respaldo por la pública (#314)**: toda descarga de la ruta directa del almacén S3
-  (`PREFIJO_DIRECTO`, lleva un identificador interno que puede cambiar) pasa por `catalogo.abrir`: con 404 o error de
+  (`PREFIJO_DIRECTO`) pasa por `catalogo.abrir`: con 403 (S3 da 403, no 404, si no existe), 404 o error de
+  (`PREFIJO_PUBLICO` aparte) pasa por `catalogo.abrir`: con 403 (S3 da 403, no 404, si no existe), 404 o error de
   red reintenta **una vez** por `PREFIJO_PUBLICO` (que redirige) con las mismas cabeceras y lo imprime. La usan el
   índice, `recolector.descargar_condicional` y `moveuskadi.descargar` (fuentes de Dbus, GTFS estático, captura). La
   clave del feed sigue siendo la URL directa (idempotencia del buzón y del almacén). 304 y 5xx no se reintentan.

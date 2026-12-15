@@ -74,8 +74,12 @@ def url_publica(url):
     return None
 
 
+# El almacén S3 contesta 403 (no 404) por un fichero que no existe (comprobado el 15/12/2026): ambos se reintentan
+REINTENTABLES = (403, 404)
+
+
 def abrir(peticion, timeout, abrir_url=None):
-    """Abre la petición por la ruta directa y, si falla con 404 o error de red, una sola vez por la pública.
+    """Abre la petición por la ruta directa y, si falla con 403/404 o error de red, una sola vez por la pública.
 
     La ruta directa lleva el identificador interno del almacén S3, que puede cambiar; la pública
     (``opendata.euskadi.eus``) redirige a la buena. El reintento se registra. Otros códigos HTTP (304, 5xx…)
@@ -85,7 +89,7 @@ def abrir(peticion, timeout, abrir_url=None):
     try:
         return abrir_url(peticion, timeout=timeout)
     except HTTPError as exc:
-        if exc.code != 404 or publica is None:
+        if exc.code not in REINTENTABLES or publica is None:
             raise
         exc.close()
         motivo = f'HTTP {exc.code}'
@@ -95,7 +99,10 @@ def abrir(peticion, timeout, abrir_url=None):
         motivo = f'{type(exc).__name__}: {exc}'[:200]
     print(f'Moveuskadi: la ruta directa falló ({motivo}) en {peticion.full_url}; '
           f'se reintenta una vez por la pública {publica}', flush=True)
-    return abrir_url(Request(publica, headers=dict(peticion.header_items())), timeout=timeout)
+    respuesta = abrir_url(Request(publica, headers=dict(peticion.header_items())), timeout=timeout)
+    final = respuesta.geturl() if hasattr(respuesta, 'geturl') else publica
+    print(f'Moveuskadi: la pública respondió desde {final}', flush=True)
+    return respuesta
 
 
 def slug(url):

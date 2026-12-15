@@ -26,6 +26,9 @@ class _Respuesta:
     def read(self, n=-1):
         return self.cuerpo
 
+    def geturl(self):
+        return self.url
+
     def __enter__(self):
         return self
 
@@ -36,8 +39,9 @@ class _Respuesta:
 class _Servidor:
     """Contesta según la URL: ``fallos`` da la excepción de cada URL; el resto, ``cuerpo``."""
 
-    def __init__(self, fallos, cuerpo=b'datos'):
+    def __init__(self, fallos, cuerpo=b'datos', redirige=None):
         self.fallos, self.cuerpo, self.pedidas, self.cabeceras = fallos, cuerpo, [], []
+        self.redirige = redirige or {}
 
     def __call__(self, peticion, timeout=None):
         url = peticion.full_url
@@ -46,7 +50,9 @@ class _Servidor:
         fallo = self.fallos.get(url)
         if fallo is not None:
             raise fallo(url) if callable(fallo) else fallo
-        return _Respuesta(self.cuerpo, {'ETag': '"e2"'})
+        respuesta = _Respuesta(self.cuerpo, {'ETag': '"e2"'})
+        respuesta.url = self.redirige.get(url, url)
+        return respuesta
 
 
 def _http(codigo):
@@ -72,6 +78,18 @@ class RespaldoPorLaPublica(unittest.TestCase):
         self.assertIn('If-none-match', servidor.cabeceras[1])
         self.assertIn('404', salida.getvalue())
         self.assertIn(PUBLICA, salida.getvalue())
+
+    def test_un_403_de_la_directa_tambien_y_se_registra_adonde_redirigio(self):
+        # el almacén S3 da 403, no 404, por un fichero que no existe
+        nueva = 'https://s3.itbatera.euskadi.eus/03-pro-otro-inet/transport/moveuskadi/dbus/gtfsrt_dbus_vehicle_positions.pb'
+        servidor = _Servidor({DIRECTA: _http(403)}, redirige={PUBLICA: nueva})
+        salida = io.StringIO()
+        with patch.object(moveuskadi, 'urlopen', servidor), contextlib.redirect_stdout(salida):
+            info = self._sin_fallo(moveuskadi.descargar, DIRECTA)
+        self.assertEqual(info['cuerpo'], b'datos')
+        self.assertEqual(servidor.pedidas, [DIRECTA, PUBLICA])
+        self.assertIn('403', salida.getvalue())
+        self.assertIn(nueva, salida.getvalue())
 
     def test_un_error_de_red_en_el_indice_se_reintenta_por_la_publica(self):
         servidor = _Servidor({catalogo.URL_INDICE: URLError('Name or service not known')}, b'{"data": {}}')
@@ -100,7 +118,7 @@ class RespaldoPorLaPublica(unittest.TestCase):
 
 class SinReintentoInnecesario(unittest.TestCase):
     def test_otros_codigos_no_se_reintentan(self):
-        for codigo in (304, 500, 503):
+        for codigo in (304, 401, 500, 503):
             servidor = _Servidor({DIRECTA: _http(codigo)})
             with patch.object(recolector, 'urlopen', servidor):
                 if codigo == 304:
