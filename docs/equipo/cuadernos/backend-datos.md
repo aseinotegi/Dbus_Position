@@ -74,5 +74,5 @@ o issue.
 ## Errores que no se repiten
 - Comparar el resultado nuevo con el de antes entrada a entrada con el extracto real (callejero: 14.327 iguales salvo 2,
   #241); así salieron los límites mal unidos.
-- Elegir la herramienta por la primera medida: la caché de ubicaciones parecía barata (2 s) hasta medir la memoria
-  frente al límite del contenedor (#226).
+- Límite por IP del mapa: pensar en varias personas tras una IP (jurado, oficina). Medir la sesión real (abrir = 52
+  peticiones en 10 s + fondo) y subir la ráfaga, no el ritmo sostenido; `test_limite_misma_ip.py` (#318).
