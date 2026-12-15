@@ -5,7 +5,7 @@
    Un lugar nunca es «tú» (A9-1, #176): «cerca de Gros», sin «min a pie». Lo elegido a mano manda sobre el GPS (aunque sea
    preciso) hasta que la persona toque ⌖ o «Usar mi ubicación» (`modo`). El lugar y el modo se guardan solo en el móvil.
    Lo puro va arriba; `crearUbicacion` es lo único que escribe `estado.yo`, `estado.aprox`, el lugar y el modo. */
-import { leerLS } from './util.js';
+import { leerLS, distHaversine } from './util.js';
 import { centrarEnVisible, pulsar } from './centrar.js';
 
 export const PRECISION_MAX_M = 250;           // con más error la posición no es «tú»: el radio de Cerca es 1 km (decisión del director, 15/12/2026)
@@ -31,7 +31,8 @@ export const esPrecisa = (precision) => typeof precision === 'number' && Number.
 // queda como zona aproximada (`aprox`) y no toca un `yo` preciso de hace menos de PRECISA_VIGENTE_MS (ni el de ?yo=)
 export function leerPosicion({ yo }, { lat, lon, precision }, ahora) {
   if (esPrecisa(precision)) return { yo: { lat, lon, simulada: false, precision, t: ahora }, aprox: null };
-  if (yo && (yo.simulada || ahora - (yo.t ?? 0) < PRECISA_VIGENTE_MS)) return { yo, aprox: null };
+  // La precisa reciente se queda si la nueva no la contradice (cae dentro de su círculo de error); la edad se mide con la hora de cada lectura
+  if (yo && (yo.simulada || (ahora - (yo.t ?? 0) < PRECISA_VIGENTE_MS && !(distHaversine([yo.lat, yo.lon], [lat, lon]) > precision)))) return { yo, aprox: null };
   return { yo: null, aprox: { lat, lon, precision: Number.isFinite(precision) ? Math.round(precision) : null } };
 }
 
@@ -83,6 +84,7 @@ export function vigilarPermiso(alCambiar, { nav = globalThis.navigator, doc = gl
 
 /* La ubicación de la persona: la escucha del GPS desde el arranque, ⌖, el permiso y el lugar elegido. Avisa con `alCambiar()` cuando el origen
    puede haber cambiado (Cerca se rehace si hace falta), con `alPedir()` cuando empieza a buscarse y con `recargar()` cada `refrescoMs` tras ⌖ */
+const hora = (pos) => (Number.isFinite(pos?.timestamp) ? pos.timestamp : Date.now());
 export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar, alPedir, recargar }) {
   const manda = () => lugarManda({ punto: estado.puntoCerca, modo: estado.modoOrigen });
   const geo = () => (navigator.geolocation && window.isSecureContext ? navigator.geolocation : null);
@@ -108,8 +110,8 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
   }
 
   // La única que escribe `estado.yo`: una posición precisa (de recibirPosicion) o la de ?yo= (simulada)
-  function marcarYo(lat, lon, simulada, precision = null) {
-    estado.yo = { lat, lon, simulada, precision, t: Date.now() };
+  function marcarYo(lat, lon, simulada, precision = null, cuando = Date.now()) {
+    estado.yo = { lat, lon, simulada, precision, t: cuando };
     if (!simulada) estado.ubicacion = 'ok';
     // En el pane de las marcas con +1000: encima de las paradas sueltas y las pilas (0 y 600), debajo de los buses y trenes (+5000)
     // (#139: keyboard false, no es un botón que haga algo: sin nombre era un «botón» mudo para el lector)
@@ -125,12 +127,14 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
   }
   // Una lectura del GPS con su precisión en metros. Solo la precisa es «tú» (`estado.yo`); la imprecisa es la zona aproximada (`estado.aprox`)
   // y se sigue escuchando hasta que llegue una buena. Devuelve qué cambió, para que el mapa decida si se mueve
-  function recibirPosicion(lat, lon, precision) {
+  function recibirPosicion(lat, lon, precision, cuando = Date.now()) {
     const antes = { yo: estado.yo, aprox: estado.aprox, gps: origenDe(estado).tipo === 'gps' };
-    const r = leerPosicion(estado, { lat, lon, precision }, Date.now());
+    const r = leerPosicion(estado, { lat, lon, precision }, cuando);
     estado.aprox = r.aprox;
     if (r.aprox) estado.ubicacion = 'ok';
-    if (r.yo && r.yo !== estado.yo) marcarYo(lat, lon, false, precision);
+    // Tras ⌖ con un lugar que manda, el GPS solo gana cuando llega una posición precisa (sin ella, el lugar se queda: #322)
+    if (r.yo && r.yo !== estado.yo && estado.quiereGps) { estado.quiereGps = false; estado.avisarGps = manda(); ponerModo('gps'); }
+    if (r.yo && r.yo !== estado.yo) marcarYo(lat, lon, false, precision, cuando);
     else { if (!r.yo && estado.yo) quitarYo(); alCambiar(); }
     if (origenDe(estado).tipo === 'gps' && !antes.gps && estado.avisarGps) { estado.avisarGps = false; avisoBreve(t('Ahora usamos tu ubicación')); }
     return { precisa: !!r.yo && r.yo !== antes.yo, primeraPrecisa: !!r.yo && !antes.yo, primeraAprox: !!r.aprox && !antes.aprox && !antes.yo };
@@ -139,6 +143,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
   function errorUbicacion(err) {
     if (err.code === 1) {
       estado.ubicacion = 'denegada';
+      estado.quiereGps = false;
       estado.aprox = null;
       if (estado.yo && !estado.yo.simulada) { quitarYo(); cargarFavoritas(); }
     } else if (!estado.yo && !estado.aprox) estado.ubicacion = 'fallo';
@@ -153,7 +158,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     if (!estado.yo && !estado.aprox) { estado.ubicacion = 'pendiente'; alPedir(); }
     navigator.geolocation.getCurrentPosition((pos) => {
       if (centrar) document.querySelector('#aviso-breve').hidden = true;
-      recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, hora(pos));
       if (estado.yo && !estado.yo.simulada) {
         clearInterval(estado.cercaTimer);
         estado.cercaTimer = setInterval(recargar, refrescoMs);
@@ -175,12 +180,19 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     const ir = () => { centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon]); pulsar(estado.yoMarker?.getElement?.()?.querySelector('.yo')); };
     if (mapa._animatingZoom) mapa.once('zoomend', ir); else ir();
   }
-  // ⌖ vuelve al GPS (un lugar deja de mandar y queda como «último lugar») y te centra. Sin posición precisa, la pide SIEMPRE (aunque antes se
-  // denegara: si la persona ya la ha dado en los ajustes, funciona sin recargar; si no, el navegador lo dice al momento)
+  // ⌖ vuelve al GPS y te centra. Con una posición precisa, el lugar deja de mandar al momento (queda como «último lugar»); sin ella, la pide
+  // SIEMPRE (aunque antes se denegara: si la persona ya la ha dado en los ajustes, funciona sin recargar; si no, el navegador lo dice al
+  // momento) y el lugar sigue mandando hasta que llegue una precisa: un «no» o una de ±5 km no dejan Cerca vacía ni cambian el lugar (#322)
   function tocarUbicacion() {
-    const mandaba = usarGps();
-    if (estado.yo?.simulada || (ubicacionUtil(estado.yo))) { irAMi(); if (mandaba && !estado.yo.simulada) avisoBreve(t('Ahora usamos tu ubicación')); return; }
-    estado.avisarGps = mandaba;
+    if (estado.yo?.simulada || (ubicacionUtil(estado.yo))) {
+      const mandaba = usarGps();
+      irAMi(); if (mandaba && !estado.yo.simulada) avisoBreve(t('Ahora usamos tu ubicación'));
+      return;
+    }
+    estado.eligiendo = false;
+    estado.quiereGps = manda();
+    estado.avisarGps = false;
+    if (!estado.quiereGps) ponerModo('gps');
     avisoBreve(t('Buscando tu ubicación…'));
     if (estado.ubicacion === 'denegada' || estado.ubicacion === 'fallo') reiniciarUbicacion();
     pedirUbicacion(true);
@@ -193,7 +205,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     if (!geo()) return;
     vigilancia = geo().watchPosition((pos) => {
       if (estado.yo?.simulada) return;                       // el punto de ?yo= manda
-      const antes = estado.yo, r = recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      const antes = estado.yo, r = recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, hora(pos));
       const p = r.precisa ? estado.yo : r.primeraAprox ? estado.aprox : null;
       const centrar = !!p && centrarAlPrimerFix({ dentro: enGipuzkoa(p.lat, p.lon), tramoEncuadrado: estado.tramoEncuadrado, punto: manda() });
       if (r.primeraAprox && centrar && !estado.mapaTocado) centrarEnVisible(mapa, [p.lat, p.lon], { zoom: 13, animar: false });

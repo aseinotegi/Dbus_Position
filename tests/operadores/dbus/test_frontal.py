@@ -4456,7 +4456,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
     def test_el_lugar_no_se_asigna_a_estado_yo_en_ningun_modulo(self):
         # La regla de honestidad: `estado.yo` solo lo escriben marcarYo (posición precisa o ?yo=) y quitarYo (permiso retirado o posición vieja)
         asignaciones = [(f.name, m.group(0)) for f in FRONTAL.glob('*.js') for m in re.finditer(r'estado\.yo = [^;]+;', f.read_text(encoding='utf-8'))]
-        self.assertEqual(sorted(asignaciones), [('origen.js', 'estado.yo = null;'), ('origen.js', 'estado.yo = { lat, lon, simulada, precision, t: Date.now() };')])
+        self.assertEqual(sorted(asignaciones), [('origen.js', 'estado.yo = null;'), ('origen.js', 'estado.yo = { lat, lon, simulada, precision, t: cuando };')])
 
 
 HARNES_ORIGEN_295 = r"""
@@ -4500,6 +4500,8 @@ puro.lecturas = {
   imprecisaSinYo: og.leerPosicion({ yo: null }, { ...DONOSTIA, precision: 5000 }, T),
   imprecisaConReciente: og.leerPosicion({ yo: yoReciente }, { ...DONOSTIA, precision: 5000 }, T).yo === yoReciente,
   imprecisaConViejo: og.leerPosicion({ yo: yoViejo }, { ...DONOSTIA, precision: 5000 }, T),
+  // Una imprecisa que no contiene a la precisa reciente (±500 m a 3 km de ella) la contradice: ya no es «tú»
+  imprecisaLejos: og.leerPosicion({ yo: yoReciente }, { lat: DONOSTIA.lat + 0.027, lon: DONOSTIA.lon, precision: 500 }, T),
   imprecisaConEnlace: og.leerPosicion({ yo: { ...DONOSTIA, simulada: true, t: 0 } }, { ...DONOSTIA, precision: 5000 }, T).yo?.simulada,
 };
 
@@ -4640,6 +4642,45 @@ const flujo = {};
   cerca.tocarUbicacion();
   flujo.botonImpreciso = { yo: !!estado.yo, marca: !!estado.yoMarker, vista: vistasMapa.at(-1), avisos: [...avisos] };
 }
+// #322: con «Gros» elegido, ⌖ sin permiso deja el lugar (y su lista) y avisa; también al volver a abrir la app
+{
+  const almacen = mem();
+  const { estado, cerca } = montar(almacen);
+  cerca.elegirLugar(lugar);
+  const antes = foto(estado);
+  gps.actual = { code: 1 };
+  avisos = [];
+  cerca.tocarUbicacion();
+  const despues = { ...foto(estado), avisos: [...avisos], modo: almacen.m[og.CLAVE_MODO] };
+  const otra = montar(almacen);
+  flujo.lugarYBotonDenegado = { antes, despues, alVolver: { origen: og.origenDe(otra.estado).tipo, nota: el('#cerca-nota').textContent } };
+}
+// #322: con «Gros» elegido, ⌖ con una de ±5 km deja el lugar (no la zona aproximada); al llegar una precisa por la escucha, manda el GPS y lo dice
+{
+  const almacen = mem();
+  const { estado, cerca } = montar(almacen);
+  cerca.seguirUbicacion();
+  await espera();
+  cerca.elegirLugar(lugar);
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 5000 };
+  cerca.tocarUbicacion();
+  const imprecisa = { ...foto(estado), modo: almacen.m[og.CLAVE_MODO], aproximada: !!og.origenDe(estado).aproximada };
+  avisos = [];
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 30 } });
+  flujo.lugarYBotonImpreciso = { imprecisa, precisa: { ...foto(estado), avisos: [...avisos], modo: almacen.m[og.CLAVE_MODO] } };
+}
+// Un «no» cancela el ⌖: una precisa que llegue después no quita el lugar elegido
+{
+  const almacen = mem();
+  const { estado, cerca } = montar(almacen);
+  cerca.seguirUbicacion();
+  await espera();
+  cerca.elegirLugar(lugar);
+  gps.actual = { code: 1 };
+  cerca.tocarUbicacion();
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 30 } });
+  flujo.denegarYLuegoPrecisa = { origen: estado.cerca?.origen, modo: almacen.m[og.CLAVE_MODO] };
+}
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
@@ -4693,6 +4734,32 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertTrue(lx['imprecisaConReciente'], 'el GPS va y viene en interior: la buena de hace 1 s se queda')
         self.assertIsNone(lx['imprecisaConViejo']['yo'], 'una buena de hace más de 2 min ya no es «tú»')
         self.assertTrue(lx['imprecisaConEnlace'], 'el punto de ?yo= manda')
+
+    def test_una_imprecisa_que_no_contiene_a_la_precisa_la_sustituye(self):
+        lx = self.s['puro']['lecturas']['imprecisaLejos']
+        self.assertIsNone(lx['yo'], 'a 3 km con ±500 m, la precisa de antes ya no vale')
+        self.assertEqual(lx['aprox']['precision'], 500)
+
+    def test_boton_sin_permiso_con_un_lugar_lo_conserva_y_avisa(self):
+        f = self.s['flujo']['lugarYBotonDenegado']
+        self.assertEqual(f['antes']['origen'], 'lugar')
+        d = f['despues']
+        self.assertEqual((d['origen'], d['modo'], d['nota']), ('lugar', 'lugar', f['antes']['nota']), '⌖ denegado no deja Cerca vacía (#322)')
+        self.assertEqual(d['puntos'], 1)
+        self.assertIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', d['avisos'])
+        self.assertEqual(f['alVolver']['origen'], 'lugar', 'y al volver a abrir la app sigue el lugar')
+        self.assertEqual(f['alVolver']['nota'], f['antes']['nota'])
+
+    def test_boton_impreciso_con_un_lugar_lo_conserva_hasta_una_precisa(self):
+        f = self.s['flujo']['lugarYBotonImpreciso']
+        i = f['imprecisa']
+        self.assertEqual((i['origen'], i['aproximada'], i['modo'], i['circulos'], i['puntos']), ('lugar', False, 'lugar', 0, 1),
+                         'con ±5 km manda «Gros», no la zona aproximada (#322)')
+        p = f['precisa']
+        self.assertEqual((p['origen'], p['modo'], p['yo']), ('gps', 'gps', True))
+        self.assertIn('Ahora usamos tu ubicación', p['avisos'])
+        self.assertEqual(self.s['flujo']['denegarYLuegoPrecisa'], {'origen': 'lugar', 'modo': 'lugar'},
+                         'un «no» cancela el ⌖: una precisa posterior no cambia el lugar sin pedirlo')
 
     def test_con_5000_m_cerca_ensena_la_zona_aproximada_con_aviso_y_afinar(self):
         f = self.s['flujo']['imprecisa']

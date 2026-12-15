@@ -1176,6 +1176,7 @@ def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
 
 # A9-1 (#176): el panel de Cerca sin ubicación y Cerca desde un lugar elegido
 CENTRO = {'es': 'Centro del mapa', 'eu': 'Maparen erdigunea', 'en': 'Centre of the map'}
+DESACTIVADA = {'es': 'Ubicación desactivada', 'eu': 'Kokapena desaktibatuta', 'en': 'Location is off'}
 PERMISO = {'es': 'No tenemos permiso para usar tu ubicación', 'eu': 'Ez dugu zure kokapena erabiltzeko baimenik', 'en': "We don't have permission to use your location"}
 FALLO = {'es': 'No hemos podido obtener tu ubicación', 'eu': 'Ezin izan dugu zure kokapena lortu', 'en': 'We could not get your location'}
 FUERA = {'es': 'Estás fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo zaude', 'en': 'You are outside Gipuzkoa'}
@@ -1327,17 +1328,25 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
     d = ev(estado)
     if not d['tarjetas'] or not d['clave'] or d['foco'] != 'cerca-centro' or not pag.locator('#cerca-centro').is_visible():
         fallos.append(f'Lugar: «Cambiar de lugar» debe enseñar «Usar el centro del mapa» con el foco y seguir con el lugar ({d})')
-    # ⌖ vuelve al GPS: sin permiso, el panel; el lugar sigue guardado («último lugar») y ya no manda
+    # ⌖ sin permiso (#322): el lugar sigue mandando, con su lista, y el aviso pasajero dice que la ubicación está desactivada; también al recargar
     tocar(pag, '#btn-ubicacion')
     try:
-        pag.wait_for_function("(f) => document.querySelector('#cerca-nota').textContent.startsWith(f)", arg=PERMISO[lengua], timeout=4000)
+        pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)",
+                              arg=DESACTIVADA[lengua], timeout=4000)
     except PlaywrightTimeout:
-        fallos.append(f'Lugar: tras ⌖ sin permiso, Cerca debe volver al panel («{pag.inner_text("#cerca-nota")}»)')
+        fallos.append(f'Lugar: tras ⌖ sin permiso falta el aviso «{DESACTIVADA[lengua]}…» («{pag.inner_text("#aviso-breve")}»)')
+    pag.wait_for_timeout(500)
     d = ev(estado)
-    if d['tarjetas'] or d['elegidas'] or not d['clave'] or ev("localStorage.getItem('plataforma.origen.modo')") != 'gps':
-        fallos.append(f'Lugar: tras ⌖ el lugar queda guardado pero no manda ({d})')
-    # Un fallo temporal de la ubicación (código 3): texto de fallo y botón de reintento
-    ev("sessionStorage.setItem('humo.fallo', '1')")
+    if not d['tarjetas'] or d['elegidas'] != 1 or not d['nota'].startswith(CENTRO[lengua]) or ev("localStorage.getItem('plataforma.origen.modo')") != 'lugar':
+        fallos.append(f'Lugar: tras ⌖ sin permiso Cerca debe seguir con el lugar elegido, no vacía (#322) ({d})')
+    pag.reload(wait_until='load')
+    entrar_en_cerca(pag)
+    try:
+        pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=5000)
+    except PlaywrightTimeout:
+        fallos.append('Lugar: tras ⌖ sin permiso y recargar, Cerca se queda sin el lugar (#322)')
+    # Un fallo temporal de la ubicación (código 3), ya sin lugar: texto de fallo y botón de reintento
+    ev("localStorage.removeItem('plataforma.cerca.punto'); localStorage.removeItem('plataforma.origen.modo'); sessionStorage.setItem('humo.fallo', '1')")
     pag.reload(wait_until='load')
     entrar_en_cerca(pag)
     try:
@@ -1492,6 +1501,27 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
             d = pag.evaluate(leer)
             if AHORA_GPS[lengua] not in d['aviso'] or not d['punto'] or d['modo'] != 'gps':
                 fallos.append(f'origen único ({lengua}): tras ⌖, «{AHORA_GPS[lengua]}» y el lugar guardado como último ({d})')
+    ctx.close()
+
+    # (2b) Lugar elegido y ⌖ con una posición de ±5 km (#322): sigue mandando el lugar, sin la zona aproximada; el aviso no tapa la lista
+    ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, True,
+                     f"localStorage.setItem('plataforma.cerca.punto', {json.dumps(json.dumps(gros))}); localStorage.setItem('plataforma.origen.modo', 'lugar');")
+    if nota_empieza(pag, 'Gros', 'lugar elegido e imprecisa'):
+        tocar(pag, '#btn-ubicacion')
+        try:
+            pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)", arg=APROX[lengua], timeout=6000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): tras ⌖ con ±5 km falta el aviso de ubicación aproximada ({pag.evaluate(leer)})')
+        d = pag.evaluate(leer)
+        if not d['nota'].startswith('Gros') or d['zonas'] or d['modo'] != 'lugar' or not d['tarjetas']:
+            fallos.append(f'origen único ({lengua}): con un lugar y ⌖ con ±5 km debe seguir mandando el lugar, sin la zona aproximada (#322) ({d})')
+        tapa = pag.evaluate("""() => { const a = document.querySelector('#aviso-breve').getBoundingClientRect();
+          return [...document.querySelectorAll('#cerca-nota, #cerca-panel button, #cerca-acciones button')].filter((e) => e.checkVisibility()).some((e) => {
+            const r = e.getBoundingClientRect(); return r.left < a.right && a.left < r.right && r.top < a.bottom && a.top < r.bottom; }); }""")
+        if tapa:
+            fallos.append(f'origen único ({lengua}): el aviso pasajero tapa la nota o los botones de Cerca')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-lugar-imprecisa-{lengua}-{ancho}.png')
     ctx.close()
 
     # (3) Denegar y conceder: ⌖ centra sin recargar

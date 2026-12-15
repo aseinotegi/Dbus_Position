@@ -9,8 +9,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
 ## Cambios recientes y por qué
 - **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250, una
   constante), `lugar` (elegido, o la zona aproximada: `aproximada: true`, círculo `.zona-aprox`, aviso y «Afinar») o `ninguno`
-  (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» (`plataforma.origen.modo`); el lugar ya no se borra
-  («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
+  (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa** (`plataforma.origen.modo`; tras ⌖
+  sin ella, `estado.quiereGps` espera a la precisa y un «no» lo cancela); el lugar ya no se borra («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
   «Afinar» y «Cambiar de lugar» lanzan `garaiz:donde` (`pedirDonde`); hasta #296 lo atiende Cerca enseñando `#cerca-centro`.
   Pendiente de otras tareas: `planifica.js`, fichas y Tus líneas siguen mirando `estado.yo` (#298, #299).
 - **«¿A dónde vas?» con «Cuándo»** (#209): arriba en Cerca; «Desde» solo sin ubicación útil; atajos con la hora de
@@ -25,7 +25,6 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Estados de carga** (#140, `carga.js`): esqueleto `aria-busy`; nota `#cerca-fallo`/`#vl-fallo` (sin conexión, servidor, «ocupado:
   prueba en N s», «Datos de hace N min»); lo último de cada parada se queda en gris y SIN etiqueta (C1). Las paradas de todos se
   reintentan 10/30/90 s y paran; lo demás, al pulsar o al volver la conexión. Humo `comprobar_estados_carga`.
-- **Bienvenida al arrancar** (#282): sin esperar a ningún dato (~0,6 s); humo `comprobar_bienvenida_pronto` (< 2,5 s).
 
 ## Trampas
 - **Reintentos con tope** (#209, #211, Q33): un 404 del id de lugar o una respuesta a más de 1 km de lo elegido se
@@ -37,11 +36,9 @@ rejillas de markercluster, en `frontend-mapa.md`.
   «Actualizar» pide «Ahora» si el momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
 - **Viajes largos y la ruta bajo la hoja** (#209): ver `frontend-mapa.md`. Probar a 360, 375, 390 y 412 px, letra grande y CPU
   frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
-- **Leaflet ignora un `setView` durante una animación de zoom** (#295): ⌖ justo tras el encuadre de Cerca no centraba. `irAMi`
-  espera a `zoomend` si `mapa._animatingZoom`. Humo `comprobar_origen_unico` (denegar → conceder → ⌖).
+- **Leaflet ignora un `setView` durante una animación de zoom** (#295): `irAMi` espera a `zoomend` si `mapa._animatingZoom`.
 - **Posición sin `accuracy` = imprecisa** (#295): los dobles de GPS de las pruebas llevan `accuracy`; Playwright da 0 por omisión.
-- **Panes que la atenuación no cubría** (#217, #218): los tramos de los trenes van en `tramos`. Una capa en un pane propio
-  decide qué hace con un viaje (`TestViajeSinLineasDeCerca217`); repasar `PANES` de `mapa.js` y los de `planifica.js`.
+- **Panes que la atenuación no cubría** (#217, #218): cada capa en un pane propio decide qué hace con un viaje (`PANES`, mapa.js).
 - **Textos largos** (#209): nombres reales («Donostia-San Sebastián Amara Geltokia / Estación de Amara») en eu y a
   360 px. Las filas y botones del humo miden ≥ 48/44 px sin solaparse (`JS_ADV_FILAS`).
 - **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`, y
@@ -66,8 +63,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
   filas, `elementFromPoint` en cada una y que nada sea `fixed`/`sticky` dentro de `#adv-viaje`, a 360 px y letra grande.
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
-- **Nada que la persona deba ver espera a una cadena de peticiones** (#282): la bienvenida colgaba del final de cuatro. Lo que no
-  necesita datos sale al arrancar; lo que sí, con su esqueleto.
+- **Nada que la persona deba ver espera a una cadena de peticiones** (#282): la bienvenida colgaba del final de cuatro (humo
+  `comprobar_bienvenida_pronto`, < 2,5 s). Lo que no necesita datos sale al arrancar; lo que sí, con su esqueleto.
 - **Los dobles del DOM de test_frontal son parciales** (#140): `setAttribute`, `classList.remove` o un `closest` nulo rompían 60 pruebas.
   En código nuevo: propiedades (`ariaBusy`, `ariaDisabled`, `className`), buscar los nodos al usarlos (`crearNotaFallo`) y el arnés de
   app.js junta los módulos en un ámbito (nombres de nivel superior únicos; un módulo nuevo va en su lista; quita `export {…} from`).
@@ -77,4 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Conservar un dato viejo sin quitarle lo que afirma** (#286, revisor y probador, C1): seguía «● en directo» y, una hora
   después, «Hendaia 4 min» de un tren ya pasado. Lo viejo va sin etiqueta y con hora de reloj, sin los pasos ya pasados
   (`pasosVigentes`); `TestCercaFallos140` lo exige. Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
+- **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
+  denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
+  cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).
