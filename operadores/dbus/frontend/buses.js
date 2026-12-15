@@ -2,7 +2,7 @@
    movimiento.js), último GPS («fantasma»), edades y lista de la hoja. Recibe del resto de la app lo que toca
    (capas, visibilidad, datos) para no depender de app.js. */
 import { esc, color, horaLocal, metros, puntoEn, tramoEntre, mmss, varsPlaca } from './util.js';
-import { objetivoNuevo } from './movimiento.js';
+import { objetivoNuevo, pideRecorrido, RECORRIDO_MARGEN } from './movimiento.js';
 
 // Vehículos vistos desde arriba, con el frente hacia el norte (se rotan con el rumbo). Usuario (9/12/2026): imágenes
 // propias de autobús de Dbus, Renfe y Euskotren en vez de recuadros; la línea va en una placa de su color encima.
@@ -50,12 +50,31 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       <dl>${filas.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
   }
 
+  // Sin trazado (aún no pedido o pidiéndose), el bus va en su posición estimada, que es el punto de `via.m` (#303);
+  // con la estimación apagada o sin ella, en su último GPS
+  const sinTrazado = (v) => (estado.verEstimacion && v.estimado ? { lat: v.estimado.lat, lon: v.estimado.lon, rumbo: v.estimado.rumbo } : v);
+  // Zona de carga de trazados (#303): la pantalla con margen. Al mover el mapa se piden los de los buses que entran
+  let mapaOido = null;
+  function zonaCarga() {
+    const mapa = capaBusesSueltos._map;
+    if (mapa && mapaOido !== mapa) { mapaOido = mapa; mapa.on('moveend', precargar); }
+    return mapa ? mapa.getBounds().pad(RECORRIDO_MARGEN) : null;
+  }
+  const visiblesDe = (d) => d.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id));
+  const quiereTrazado = (v, zona) => { const p = sinTrazado(v); return pideRecorrido(estado.busesSueltos, zona, p.lat, p.lon); };
+  function precargar() {
+    if (!estado.datos) return;
+    const zona = zonaCarga();
+    for (const v of visiblesDe(estado.datos)) if (v.via && quiereTrazado(v, zona)) recorridoDe(v.via.shape);
+  }
+
   function pintar() {
     const d = estado.datos;
     datos.pintarModo();
     if (!d) return;
 
-    const visibles = d.vehiculos.filter((v) => visible(v.linea) && vehiculoEnMapa('dbus', v.linea, v.viaje_id));
+    const visibles = visiblesDe(d);
+    const zona = zonaCarga();
     const ids = new Set(visibles.map((v) => v.id));
     for (const [id, m] of estado.marcadores) {
       if (!ids.has(id)) { clusterBuses.removeLayer(m.marker); capaBusesSueltos.removeLayer(m.marker); capaBuses.removeLayer(m.rastro); estado.marcadores.delete(id); }
@@ -63,7 +82,7 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
     for (const v of visibles) {
       const ant = esAntiguo(edadS(v.gps_utc));
       // El bus se mueve a lo largo de su recorrido: hacia la posición estimada (o el último GPS si se desactiva)
-      const r = v.via ? recorridoDe(v.via.shape) : null;
+      const r = v.via ? recorridoDe(v.via.shape, quiereTrazado(v, zona)) : null;
       const objetivo = v.via ? (estado.verEstimacion ? v.via.m : v.via.m_gps) : null;
       let m = estado.marcadores.get(v.id);
       if (!m) {
@@ -89,13 +108,14 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
           if (estado.alVolver) { a.m = a.t; colocar(m); }
         }
       } else {
-        m.anim = null;                        // sin recorrido (aún cargando o fuera de él): último GPS tal cual
-        m.marker.setLatLng([v.lat, v.lon]);
-        if (m.rumbo !== v.rumbo) {
+        m.anim = null;                        // sin recorrido (sin pedir, cargando o fuera de él): estimada o último GPS
+        const p = sinTrazado(v);
+        m.marker.setLatLng([p.lat, p.lon]);
+        if (m.rumbo !== p.rumbo) {
           const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
-          if (cuerpo && v.rumbo != null && m.rumbo != null) cuerpo.style.transform = `rotate(${v.rumbo}deg)`;
-          else m.marker.setIcon(icono(v, ant));
-          m.rumbo = v.rumbo;
+          if (cuerpo && p.rumbo != null && m.rumbo != null) cuerpo.style.transform = `rotate(${p.rumbo}deg)`;
+          else m.marker.setIcon(icono(v, ant, p.rumbo));
+          m.rumbo = p.rumbo;
         }
       }
       m.rastro.setLatLngs(v.rastro);
@@ -127,7 +147,7 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
           capaBuses.addLayer(marker);
           estado.fantasmas.set(v.id, f);
         }
-        const r = v.via ? recorridoDe(v.via.shape) : null;
+        const r = v.via ? recorridoDe(v.via.shape, false) : null;    // el que ya haya: este punto no pide trazados
         f.marker.setLatLng(r ? puntoEn(r, v.via.m_gps) : [v.lat, v.lon]);
         const notas = [
           e.espera_cabecera ? 'ha esperado en cabecera hasta su hora de salida' : '',

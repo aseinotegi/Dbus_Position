@@ -6753,3 +6753,94 @@ class TestDireccionOficial(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         oficial = 'https://gipuzkoa.garaiz.eus/'
         self.assertEqual(json.loads(r.stdout), [oficial, oficial, oficial, 'http://127.0.0.1:8080/index.html'])
+
+
+# #303: los trazados (/api/recorrido) con un fetch de mentira y el reloj en la mano: cuántas veces se pide cada uno
+HARNES_RECORRIDOS = r"""
+const dir = process.argv[2];
+let ahora = Date.parse('2026-12-15T10:00:00Z');
+Date.now = () => ahora;
+globalThis.document = { addEventListener() {}, body: { classList: { add() {}, remove() {} } } };
+globalThis.requestAnimationFrame = () => 0;
+const m = await import(dir + '/movimiento.js');
+const pausa = async () => { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); };
+let pedidas = [], enVuelo = 0, maxEnVuelo = 0, respuesta = () => ({ status: 200 });
+globalThis.fetch = async (url) => {
+  pedidas.push(url); enVuelo += 1; maxEnVuelo = Math.max(maxEnVuelo, enVuelo);
+  await new Promise((r) => setImmediate(r));
+  enVuelo -= 1;
+  const { status, cab = {} } = respuesta(url);
+  if (status === 0) throw new TypeError('Failed to fetch');
+  return { ok: status < 300, status, headers: { get: (k) => cab[k] ?? null },
+    json: async () => ({ shape: 'x', puntos: [[43.3, -1.98], [43.31, -1.98]], acum: [0, 1100] }) };
+};
+const nuevo = () => m.crearMovimiento({ estado: { datos: {}, marcadores: new Map() }, alCargarRecorrido() {}, alVolver() {} });
+// La app llama a recorridoDe en cada pintado: al llegar cada trazado (decenas al abrir) y en cada refresco
+const pintados = async (mov, shape, n, pedir = true) => { for (let i = 0; i < n; i++) { mov.recorridoDe(shape, pedir); await pausa(); } };
+const r = {};
+const caso = async (nombre, status, cab, pasos) => {
+  pedidas = []; respuesta = () => ({ status, cab });
+  const mov = nuevo(), cuentas = [];
+  await pintados(mov, 'S', 20);
+  cuentas.push(pedidas.length);
+  for (const ms of pasos) { ahora += ms; await pintados(mov, 'S', 5); cuentas.push(pedidas.length); }
+  r[nombre] = cuentas;
+};
+await caso('bien', 200, {}, [3600000]);
+await caso('desconocido', 404, {}, [9 * 60000, 2 * 60000]);
+await caso('saturado', 429, { 'Retry-After': '30' }, [29000, 2000]);
+await caso('sin_red', 0, {}, [59000, 2000]);
+// Al abrir el mapa: 55 trazados distintos en el mismo pintado
+pedidas = []; maxEnVuelo = 0; respuesta = () => ({ status: 200 });
+{ const mov = nuevo(); for (let i = 0; i < 55; i++) mov.recorridoDe('S' + i); await pausa(); await pausa();
+  r.abrir = { pedidas: pedidas.length, distintas: new Set(pedidas).size, maxEnVuelo }; }
+// Sin pedir: el bus en la burbuja o lejos de la pantalla no pide su trazado
+pedidas = [];
+{ const mov = nuevo(); await pintados(mov, 'L', 5, false); r.sinPedir = pedidas.length; }
+const zona = { contains: ([la, lo]) => la > 43.30 && la < 43.33 && lo > -2.0 && lo < -1.95 };
+r.pide = typeof m.pideRecorrido === 'function'
+  ? [m.pideRecorrido(true, zona, 43.31, -1.98), m.pideRecorrido(false, zona, 43.31, -1.98), m.pideRecorrido(true, zona, 43.25, -1.98), m.pideRecorrido(true, null, 43.25, -1.98)]
+  : null;
+console.log(JSON.stringify(r));
+"""
+
+
+class TestMenosRecorridos303(unittest.TestCase):
+    """#303: un móvil hizo 59 peticiones a /api/recorrido en 2 min. Cada trazado se pide una vez; tras un fallo, se
+    espera; al abrir, unos pocos a la vez; y solo los de los buses que se ven sueltos cerca de la pantalla."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestMenosRecorridos303._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar movimiento.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'recorridos.mjs'
+                guion.write_text(HARNES_RECORRIDOS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestMenosRecorridos303._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestMenosRecorridos303._salida
+
+    def test_una_peticion_respondida_no_se_repite_en_cada_pintado(self):
+        self.assertEqual(self.s['bien'], [1, 1], 'respondido bien: ni en 20 pintados ni una hora después')
+        self.assertEqual(self.s['desconocido'], [1, 1, 2], '404: una vez, y otra pasados 10 min (por si cambia el GTFS)')
+
+    def test_saturado_espera_lo_que_pide_el_servidor(self):
+        self.assertEqual(self.s['saturado'], [1, 1, 2], '429 con Retry-After: 30 → nada antes de 30 s')
+
+    def test_sin_conexion_espera_un_minuto(self):
+        self.assertEqual(self.s['sin_red'], [1, 1, 2])
+
+    def test_al_abrir_unos_pocos_a_la_vez_y_cada_uno_una_vez(self):
+        a = self.s['abrir']
+        self.assertEqual((a['pedidas'], a['distintas']), (55, 55))
+        self.assertLessEqual(a['maxEnVuelo'], 4, 'los 55 de golpe ocupaban los hilos del servidor, que son de todos')
+
+    def test_sin_pedir_no_hay_peticion(self):
+        self.assertEqual(self.s['sinPedir'], 0)
+
+    def test_solo_los_buses_sueltos_dentro_de_la_zona_de_carga(self):
+        self.assertEqual(self.s['pide'], [True, False, False, True])

@@ -17,13 +17,17 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   Cualquier gesto cancela los reencuadres pendientes.
 - **Pilas con la cara de cada operador** (#197, v0.75.2): caras de 24 px separadas ±10 px (en triángulo si son 3 o
   más). Van en `markerPane` (600), por encima de las vías (590) y por debajo de los buses.
-- **Un solo grupo de paradas** (#173, v0.71.0): sustituye a los seis clústeres por operador. Radio de 24 px, sin zoom
-  ni abanico al tocar; las estaciones entran en el grupo desde z15. El toque va a la marca más cercana al dedo
-  (`paradaDelToque`, ≤ 22 px).
 - **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos
   dibujados de su operador si hay vía a ≤ 250 m (`PEGAR_VIA_M`) y su tramo a la próxima estación sale de ese punto.
   Más lejos, en su posición y sin tramo. #222 (0.77.4) ya quitó los saltos de los trazados GTFS en el servidor.
   El punto de cada viaje queda en `estado.trenesEnVia` y el seguimiento (`posicionDibujada`) lo usa.
+
+## Relevo de #303 (WIP en `frontend/menos-recorridos`, sin PR)
+- Medido (Chromium 390 px, `/api/datos` real de 95 buses y 55 trazados, guiones en el scratchpad `frontend-mapa-medir/`):
+  antes 55 peticiones en 0,3 s (todas a la vez); un trazado con 404 se repetía en cada refresco (10 veces en 2 min).
+  Después: 47 con ubicación (4 a la vez), 0 sin ubicación a z11, fallos con espera. Prueba roja en main: run 49521973065.
+- Falta: las capturas antes/después con trazados falsos coherentes difieren en píxeles; mirar si es solo el punto del
+  último GPS (ahora GPS crudo sin trazado) o la posición de los buses. Luego PR. Pedir a backend `Cache-Control`.
 
 ## Trampas
 - **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
