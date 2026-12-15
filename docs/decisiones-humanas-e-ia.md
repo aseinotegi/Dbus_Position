@@ -83,6 +83,13 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   prueba completa en gipuzkoa.garaiz.eus (APTO), `transporte.andersein.com` redirige allí conservando ruta y
   parámetros, con una redirección temporal (302) en Cloudflare que pasará a permanente cuando lo diga el director.
   Motivo: una sola dirección antes de las fichas de las tiendas y la promoción (#274 cerrada, orden #279).
+- **La app sin ubicación (15/12/2026, orden #294).** Sobre el diseño del equipo («¿Dónde estás?» una vez, recordado y
+  cambiable con un toque), el director aprobó tres cambios con condiciones: 1) el permiso ya no se pide al abrir, pero
+  si ya estaba concedido se usa sin pedir nada, y la primera pantalla ofrece «Usar mi ubicación» y «Elegir un sitio»
+  igual de visibles; 2) una posición con más de 250 m de error no se pinta como «tú» pero no se descarta: se usa como
+  zona aproximada, se dice que lo es, se ofrece afinar y se sigue intentando mejorar, y el umbral se ajusta con datos;
+  3) cambia la regla de #176: lo elegido a mano manda sobre el GPS hasta que la persona toque ⌖, y se guarda solo en
+  el móvil (#295, #296, #297).
 
 ### 3. Diseño e interfaz
 - **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, creados por él con ChatGPT. El completo donde
