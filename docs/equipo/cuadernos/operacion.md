@@ -16,7 +16,11 @@ línea con su PR o issue.
   prueba que la compara con la del paquete. Lo cambiado no llega a producción hasta que el director reinstala.
 - **Nombre público (#276)**: «Garaiz» en textos y descripciones; `mugituz-despliegue`, `mugituz-experimentos`, sus
   unidades, sudoers y rutas son internos y no se renombran (obligaría a reinstalar con sudo).
+- **«Vuelve sola tras reiniciar» se demuestra (#313)**: `restart: unless-stopped` viene heredado de `recolector.yml`,
+  no se ve en cada servicio; mirar `docker compose config` resuelto (lo exige `tests/compose.py`). `equipo` puede leer
+  `systemctl is-enabled`, `uptime -s` y `last -x reboot` sin sudo; el diario del sistema y `docker inspect`, no.
 
 ## Pendiente
+- Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
 - Base de experimentos (Q38): comprobar en la Raspberry `--cgroup-parent user-1002.slice` y el tiempo de `preparar`
   tras `instalar.sh`; corregir las barras del f-string de `mugituz_experimentos.py:371-375` (`rf"""`).
