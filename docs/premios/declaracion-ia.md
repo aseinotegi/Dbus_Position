@@ -10,7 +10,9 @@ Es la sección «Uso de inteligencia artificial» de la memoria (unas 170 palabr
 
 ### 1. Resumen
 
-Garaiz lo ha concebido, lo dirige y lo valida una persona, Ander Sein Otegui. La mayor parte del código, las pruebas, la documentación y las traducciones las ha escrito una herramienta de IA. Desde el 9/12/2026 esa IA trabaja como un equipo de agentes que se organiza solo dentro de las reglas del autor: elige las tareas, revisa, fusiona y despliega sin que el autor apruebe cada cambio. El autor fija los objetivos, da órdenes escritas, decide el producto y el diseño y prueba la aplicación en la calle.
+Garaiz se ha desarrollado con inteligencia artificial, y todo el desarrollo ha estado dirigido y controlado por una sola persona, su autor, Ander Sein Otegui: él lo concibió, fija los objetivos, las reglas y los límites, da las órdenes, decide el producto y el diseño y valida el resultado en la calle. La mayor parte del código, las pruebas, la documentación y las traducciones las ha escrito una herramienta de IA.
+
+Ese control ha tenido dos formas. Hasta el 9/12/2026, cada cambio nacía de una petición del autor o de una propuesta que él aceptaba. Desde el 9/12/2026, la IA trabaja como un equipo de agentes que, dentro de las reglas del autor, elige las tareas, revisa, fusiona y despliega sin que él apruebe cada cambio. El autor controla los objetivos, las reglas, lo que el equipo tiene prohibido sin su permiso y el resultado, y puede revocar cualquier decisión.
 
 ### 2. Herramientas y fases
 
@@ -29,7 +31,7 @@ Garaiz lo ha concebido, lo dirige y lo valida una persona, Ander Sein Otegui. La
 ### 3. Proporción comprobable
 
 - Hasta el 9/12/2026: de 190 commits, 107 llevan la marca «Co-Authored-By: Claude». Los demás son del autor o de la fase inicial.
-- Desde el 9/12/2026 hasta el 15/12/2026 (main, sin contar fusiones): 380 commits; 377 llevan la marca «Co-Authored-By: Claude» (104 de ellos, además, `Agente:`), y 2 no llevan ninguna marca. [PENDIENTE: recontar el día de presentar.] Todos los commits aparecen con el usuario de git del autor, porque los agentes trabajan con su sesión; la autoría real se distingue por las marcas del mensaje, no por el autor de git.
+- Desde el 9/12/2026 hasta el 15/12/2026 (main, sin contar fusiones): 378 commits; 376 llevan marca de IA (375 «Co-Authored-By: Claude» y uno solo `Agente:`; 104 llevan `Agente:`), y 2 no llevan ninguna marca. [PENDIENTE: recontar el día de presentar.] Todos los commits aparecen con el usuario de git del autor, porque los agentes trabajan con su sesión; la autoría real se distingue por las marcas del mensaje, no por el autor de git.
 - Desde el 13/12/2026 cada commit de un agente lleva las líneas `Agente:` y `Tarea:`.
 - El despliegue a producción lo hace cada noche un guion fijo, sin IA.
 
@@ -47,9 +49,9 @@ Garaiz lo ha concebido, lo dirige y lo valida una persona, Ander Sein Otegui. La
 | Propuestas de la IA rechazadas o cambiadas | Nueve registradas, del 1/12 al 9/12 | Tabla «Propuestas de la IA que el autor cambió o descartó» |
 | Infraestructura | Raspberry Pi propia, dominio, Cloudflare, avisos, instalación de las reglas de sudo | Sección 7 |
 
-### 5. Lo que decide la IA sin consultar
+### 5. Cómo se ejerce el control y qué decide la IA dentro de él
 
-Para no rebajar la declaración: desde el 9/12/2026 el equipo de agentes toma decisiones de producto y de método dentro de los objetivos del autor, sin consulta previa. Están anotadas una a una como «decisión del equipo (IA)», separadas de las del autor, en `docs/decisiones-humanas-e-ia.md` (catorce hasta el 14/12/2026: criterio para llevar un modelo a producción, agrupación de paradas, planificador propio, orden de las opciones de viaje, reglas de contraste, entre otras). El autor puede revocarlas. La revisión de código, la prueba de interfaz y el veredicto sobre los modelos también los hacen agentes de IA. Las traducciones a euskera e inglés son de la IA y están pendientes de revisión humana.
+El control del autor es por objetivos, reglas, límites y validación, no por aprobación de cada cambio. Lo fijó él mismo el 9/12/2026, y descartó expresamente aprobar cada fusión («el control está en las decisiones y la validación, no en un clic»; tabla de propuestas descartadas). Siguen necesitando su permiso: gastar dinero, crear cuentas, la exposición pública, la comunicación con terceros, los textos legales y cualquier borrado de datos (`CLAUDE.md`). Dentro de ese marco, el equipo de agentes toma decisiones de producto y de método sin consulta previa. Están anotadas una a una como «decisión del equipo (IA)», separadas de las del autor, en `docs/decisiones-humanas-e-ia.md` (catorce hasta el 14/12/2026: criterio para llevar un modelo a producción, agrupación de paradas, planificador propio, orden de las opciones de viaje, reglas de contraste, entre otras). El autor puede revocarlas. La revisión de código, la prueba de interfaz y el veredicto sobre los modelos también los hacen agentes de IA. Las traducciones a euskera e inglés son de la IA y están pendientes de revisión humana.
 
 ### 6. Verificación
 
@@ -71,4 +73,4 @@ El equipo no puede afirmar lo siguiente por sí mismo. Sin respuesta, cada punto
 10. Infraestructura: ¿configuraste tú a mano la Raspberry, Cloudflare, el dominio y los avisos, o con ayuda de la IA?
 11. ¿Quién va a revisar el euskera y cuándo? ¿Lo revisas tú también?
 12. Tu formación y experiencia (para sostener «intervención técnica»): ¿quieres que conste algo?
-13. ¿Confirmas que quieres declarar con esta claridad que desde el 9/12 el equipo fusiona y despliega sin tu aprobación cambio a cambio? Es lo que consta en `CLAUDE.md` y es lo que la organización podría comprobar.
+13. ¿Aceptas esta redacción, que dice "dirigido y controlado" y a la vez que desde el 9/12 no apruebas cada cambio? Es lo que consta en `CLAUDE.md` y en la tabla de propuestas descartadas.
