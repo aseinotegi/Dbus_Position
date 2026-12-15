@@ -162,9 +162,11 @@ redirección a `*.cloudflareaccess.com` ni cookie `CF_Authorization`; la página
 `/salud` da 200 JSON. Access, el dominio y el túnel solo los cambia el director; si algún día se pusiera Access,
 el jurado no podría entrar.
 
-**Qué vuelve solo al encender la Raspberry** (repositorio y `systemctl` el 15/12/2026; diagnóstico de `as@10.8.0.1`):
+**Qué está configurado para volver solo al encender la Raspberry** (repositorio y `systemctl` el 15/12/2026;
+diagnóstico de `as@10.8.0.1`). Es la configuración, no una vuelta comprobada: eso lo dará la prueba de reinicio de
+abajo.
 
-| Pieza | Cómo vuelve | Comprobado |
+| Pieza | Cómo debería volver | Configuración comprobada |
 | --- | --- | --- |
 | Docker y containerd | `docker.service` y `docker.socket` habilitados (`multi-user.target`) | `systemctl is-enabled`: enabled |
 | Postgres, API, recolectores, mapa, simulación, planificador, análisis, vigilante, copias, fondo, túnel | `restart: unless-stopped` (los de la imagen de la app lo heredan de `recolector.yml`) | `docker compose config`; `tests/compose.py` lo exige a todo servicio permanente |
@@ -176,17 +178,19 @@ el jurado no podría entrar.
 Último reinicio real: 6/12/2026 (`uptime -s`), para los límites de memoria. Volvieron los 38 contenedores, también
 los de otros proyectos (diario de la v0.39.0). El servicio de arranque se instaló después, así que aún no ha pasado
 por un reinicio real. La recreación que se hizo entonces solo hacía falta para aplicar los `mem_limit` recién
-activados; en un reinicio normal no hay que tocar nada.
+activados; en un reinicio normal no debería hacer falta tocar nada, pero está **sin comprobar** hasta la prueba
+de reinicio.
 
 Lo que puede impedir que vuelva sola:
 - `unless-stopped` no levanta un contenedor **parado a mano** (`docker compose stop`) antes del reinicio. Antes de
   apagar, `docker compose ps` debe mostrar todo `Up`. El guion nocturno solo para lo que antes no estaba en marcha.
 - Al arrancar, Docker levanta los contenedores a la vez, sin respetar `depends_on`. Los que no encuentran PostgreSQL
-  todavía fallan y Docker los reintenta hasta que quedan sanos (el tiempo real lo dará la prueba de abajo).
+  todavía fallan y se espera que Docker los reintente hasta que queden sanos; **sin comprobar** hasta la prueba de
+  reinicio, que dará también el tiempo real.
   `dbus-analisis` tarda hasta 30 min en darse por sano (`start_period`), y `fondo-mapa` también es lento.
-- Si se apaga con el botón o con `shutdown -h`, se queda apagada hasta pulsar el botón. Un corte de luz sí arranca
-  sola al volver la corriente: es lo que hace la Pi 5 por defecto; el director puede confirmarlo con
-  `sudo rpi-eeprom-config`. La conexión a internet de casa no depende de nosotros.
+- Si se apaga con el botón o con `shutdown -h`, se queda apagada hasta pulsar el botón. Tras un corte de luz debería arrancar
+  sola al volver la corriente: es lo que hace la Pi 5 por defecto, pero en esta está **sin comprobar** hasta que el
+  director lo mire con `sudo rpi-eeprom-config` o en una prueba real. La conexión a internet de casa no depende de nosotros.
 
 **Prueba de reinicio (la hace el director, con sudo, en una hora tranquila; fuera de 03:15–05:30: copia, despliegue
 y análisis)**. La captura se corta unos minutos y ese hueco queda en el histórico.

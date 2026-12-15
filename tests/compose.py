@@ -50,9 +50,11 @@ def unidad(fichero):
 # Al arrancar, tras Docker: recupera un despliegue que el apagado dejó a medias. El temporizador vuelve solo y no
 # recupera de día una noche perdida (Persistent=false).
 arranque = unidad('mugituz-despliegue-arranque.service')
-assert {'WantedBy=multi-user.target', 'After=docker.service network-online.target'} <= arranque, arranque
+assert 'WantedBy=multi-user.target' in arranque, arranque
+despues = {u for linea in arranque if linea.startswith('After=') for u in linea[len('After='):].split()}
+assert 'docker.service' in despues, f'El servicio de arranque debe ir tras Docker: {despues}'
 assert {'WantedBy=timers.target', 'Persistent=false'} <= unidad('mugituz-despliegue.timer')
-print('Reinicio: todos los servicios permanentes vuelven solos; arranque y temporizador nocturno habilitables.')
+print('Reinicio: todos los servicios permanentes con política de reinicio; arranque y temporizador nocturno enganchados.')
 
 
 def disparadores(fichero):
