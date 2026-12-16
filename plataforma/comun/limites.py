@@ -12,8 +12,11 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-# Abrir el mapa son ~30–60 peticiones (fondo por trozos incluido); moverlo, unas pocas más por segundo
-GENERAL_POR_MINUTO, GENERAL_RAFAGA = 600, 300
+# Por IP, y tras una IP puede haber varias personas (un jurado en una oficina, #318). Medido el 15/12/2026: abrir la
+# app son 52 peticiones en 10 s (más ~30 del fondo) y después 15–26/min, más hasta 30/min de recorridos (#303) y el
+# fondo al mover el mapa. Cinco personas que abren a la vez son ~410 en 10 s: la ráfaga las cubre con margen. El
+# ritmo sostenido no sube (5 personas en el peor caso, ~550/min), así que quien abusa sigue en 10 por segundo.
+GENERAL_POR_MINUTO, GENERAL_RAFAGA = 600, 600
 # El planificador (aparcado) es lo único caro: una búsqueda de viaje puede costar segundos
 CARAS_POR_MINUTO, CARAS_RAFAGA = 20, 10
 SIMULTANEAS = 48            # hilos atendiendo a la vez; más allá, 503 en vez de agotar la memoria
