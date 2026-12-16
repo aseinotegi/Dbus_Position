@@ -8,7 +8,8 @@ SELECCION = 'dbus'
 # Líneas del piloto (mapa, captura y análisis)
 LINEAS = ('8', '9', '29')
 
-# Ficheros de Dbus en el almacenamiento de Moveuskadi (URL final, sin la redirección de opendata.euskadi.eus)
+# Ficheros de Dbus en el almacenamiento de Moveuskadi (URL final, sin la redirección de opendata.euskadi.eus;
+# si la directa da 404 o error de red, moveuskadi.descargar reintenta una vez por la pública: #314)
 BASE = ('https://s3.itbatera.euskadi.eus/'
         '02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/dbus/')
 FUENTES = {

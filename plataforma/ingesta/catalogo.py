@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.parse
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from ..comun.identidad import USER_AGENT
@@ -66,6 +67,44 @@ def url_directa(url):
     return urllib.parse.urlunsplit(partes._replace(path=urllib.parse.quote(urllib.parse.unquote(partes.path))))
 
 
+def url_publica(url):
+    """La misma ruta por la URL pública (``None`` si no es de la ruta directa del almacén)."""
+    if url.startswith(PREFIJO_DIRECTO):
+        return PREFIJO_PUBLICO + url[len(PREFIJO_DIRECTO):]
+    return None
+
+
+# El almacén S3 contesta 403 (no 404) por un fichero que no existe (comprobado el 15/12/2026): ambos se reintentan
+REINTENTABLES = (403, 404)
+
+
+def abrir(peticion, timeout, abrir_url=None):
+    """Abre la petición por la ruta directa y, si falla con 403/404 o error de red, una sola vez por la pública.
+
+    La ruta directa lleva el identificador interno del almacén S3, que puede cambiar; la pública
+    (``opendata.euskadi.eus``) redirige a la buena. El reintento se registra. Otros códigos HTTP (304, 5xx…)
+    no se reintentan: los trata quien llama. ``abrir_url`` es el ``urlopen`` del módulo que llama."""
+    abrir_url = abrir_url or urlopen
+    publica = url_publica(peticion.full_url)
+    try:
+        return abrir_url(peticion, timeout=timeout)
+    except HTTPError as exc:
+        if exc.code not in REINTENTABLES or publica is None:
+            raise
+        exc.close()
+        motivo = f'HTTP {exc.code}'
+    except (URLError, TimeoutError, ConnectionError) as exc:
+        if publica is None:
+            raise
+        motivo = f'{type(exc).__name__}: {exc}'[:200]
+    print(f'Moveuskadi: la ruta directa falló ({motivo}) en {peticion.full_url}; '
+          f'se reintenta una vez por la pública {publica}', flush=True)
+    respuesta = abrir_url(Request(publica, headers=dict(peticion.header_items())), timeout=timeout)
+    final = respuesta.geturl() if hasattr(respuesta, 'geturl') else publica
+    print(f'Moveuskadi: la pública respondió desde {final}', flush=True)
+    return respuesta
+
+
 def slug(url):
     ruta = url.split('/transport/moveuskadi/', 1)[-1]
     carpeta = ruta.rsplit('/', 1)[0]
@@ -73,7 +112,7 @@ def slug(url):
 
 
 def descargar_indice(timeout=30):
-    with urlopen(Request(URL_INDICE, headers={'User-Agent': USER_AGENT}), timeout=timeout) as r:
+    with abrir(Request(URL_INDICE, headers={'User-Agent': USER_AGENT}), timeout, urlopen) as r:
         return json.loads(r.read().decode('utf-8'))
 
 
