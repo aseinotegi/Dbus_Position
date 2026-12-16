@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 16/12/2026 (miércoles) · v0.82.1 · Moveuskadi por la URL pública si falla la directa (#314, PR #321)
+- backend-datos de principio a fin. Revisor: APROBADO en la vuelta 1 con tres retoques no bloqueantes, hechos en la
+  vuelta 2 (403 reintentable, comprobado con una petición real; `geturl()` en el registro; descripción). Sin probador:
+  no cambia lo que se ve.
+- Un solo reintento, solo con 403/404 o error de red; la clave del feed sigue siendo la URL directa (idempotencia).
+- Pendiente (revisor): contar los reintentos en el estado o avisar con el vigilante si la directa cae para siempre.
+
 ## 15–16/12/2026 · sin versión · Órdenes #285, #294, #305 y #324; prioridades nuevas (#326)
 - #285: análisis de modern-web-guidance por frontend; el director eligió la opción (a), adoptarlo tras el
   lanzamiento como consulta voluntaria, versión fijada y telemetría apagada (#311). Arreglos a la lista: #306
