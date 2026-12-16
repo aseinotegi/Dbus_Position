@@ -90,6 +90,9 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   zona aproximada, se dice que lo es, se ofrece afinar y se sigue intentando mejorar, y el umbral se ajusta con datos;
   3) cambia la regla de #176: lo elegido a mano manda sobre el GPS hasta que la persona toque ⌖, y se guarda solo en
   el móvil (#295, #296, #297).
+- **Prioridades desde el 18/12/2026 (16/12/2026).** Primero la posición entre GPS con pausas en paradas y semáforos,
+  nunca en mitad de una rotonda (#326, idea del director a partir de un audio de un usuario); en paralelo, cerrar el
+  uso sin ubicación (#295 → #300); después lo imprescindible del premio (#312, #306) y el empaquetado detrás.
 
 ### 3. Diseño e interfaz
 - **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, creados por él con ChatGPT. El completo donde
