@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.82.2] · 16/12/2026 · Varias personas desde la misma red ya no topan con el límite al abrir la app
+- Cinco personas que abren la app a la vez desde la misma conexión (una oficina, una sala de reuniones) ya no
+  reciben «servidor ocupado» en el primer momento. El margen de arranque por conexión pasa de 300 a 600 peticiones;
+  el ritmo sostenido y los límites del planificador no cambian. No cambia nada de lo que ves.
+
 ## [0.82.1] · 16/12/2026 · Los datos de Moveuskadi siguen llegando aunque cambie su dirección interna
 - Si la dirección directa del almacén de Open Data Euskadi deja de responder (no encontrado o prohibido) o hay un
   fallo de red, la app vuelve a pedir el mismo fichero por la dirección pública de Moveuskadi, una sola vez. Así no

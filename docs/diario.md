@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 16/12/2026 (miércoles) · v0.82.2 · Límite por IP con varias personas tras la misma red (#318, PR #323)
+- backend-datos de principio a fin (firmado «Agente: backend»). Revisor: APROBADO en la vuelta 1. Sin probador: no
+  cambia lo que se ve.
+- Medido en local: una apertura hace 52 peticiones en 10 s; cinco a la vez, 410, y con la ráfaga de 300 se
+  rechazaban 11. Ráfaga a 600; ritmo de 600/min por IP, cubo del planificador y tope de 48 simultáneas, igual.
+- Pendiente (revisor): el margen sostenido estimado es fino (550 frente a 600/min); medir en producción antes de las
+  fechas del jurado. #303 (menos peticiones de recorridos) lo ampliará.
+
 ## 16/12/2026 (miércoles) · v0.82.1 · Moveuskadi por la URL pública si falla la directa (#314, PR #321)
 - backend-datos de principio a fin. Revisor: APROBADO en la vuelta 1 con tres retoques no bloqueantes, hechos en la
   vuelta 2 (403 reintentable, comprobado con una petición real; `geturl()` en el registro; descripción). Sin probador:
