@@ -92,7 +92,7 @@ def descargar_condicional(url, etag=None, last_modified=None, timeout=30, max_by
     if last_modified:
         cab['If-Modified-Since'] = last_modified
     try:
-        with urlopen(Request(url, headers=cab), timeout=timeout) as r:
+        with catalogo.abrir(Request(url, headers=cab), timeout, urlopen) as r:
             cuerpo = r.read(max_bytes + 1)
             if len(cuerpo) > max_bytes:
                 raise ValueError(f'fichero mayor de {max_bytes} bytes')
