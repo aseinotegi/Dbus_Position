@@ -43,3 +43,7 @@ línea con su PR o issue.
   del servidor; el navegador lo hereda) y con un valor que reproduce las cifras de antes (`--retraso-consulta 0`).
 - Antes de medir, comparar en número y huella las listas que usan medida y candidato (semáforos: 840 en la medida,
   653 en #337); la posición «real» sale de `situar`, con la pista de la parada de Dbus (#344).
+- **Una frontera de umbral no se compara con `>` sobre una resta de coma flotante** (PR #348): a 50 km/h justos,
+  `m1 − m0` con metros de miles daba 50,00000000x y lo contaba como alto. Redondear antes de clasificar y probar el
+  valor exacto del tope, lejos del origen.
+

@@ -51,7 +51,7 @@ VEL_MAX_PLAN_MS = 50 / 3.6
 EN_MARCHA_M = 0.5               # en 1 s: menos es pausa
 RADIO_ZONA = 30
 CIUDAD_M = 800
-VEL_BAJA_KMH, VEL_ALTA_KMH = 30, 50
+VEL_BAJA_KMH, VEL_ALTA_KMH = 30, 50       # VEL-30-50 es [30, 50]: baja < 30, alta > 50 (km/h redondeados a 1e-6)
 MUESTRA = 4                     # un viaje de cada 4 (crc32 de la clave)
 MAX_ERROR_HIST_M = 5000
 
@@ -173,7 +173,10 @@ class MedidaNavegador:
             self.c[clave] += 1
             dia[clave] += 1
             return
-        kmh = avance * 3.6
+        # Redondeo a la micra de km/h: ``avance`` es una resta de metros de miles y un segundo justo en el tope de
+        # 50 km/h (el del navegador con plan) salía a 50,00000000x y contaba como VEL-ALTA (PR #348, revisor). Vale
+        # para las fronteras de 30 y 50 y para el tramo del histograma, que es [a, a + 5)
+        kmh = round(avance * 3.6, 6)
         i = bisect.bisect_right(paradas_m, m) - 1
         ciudad = 0 <= i < len(paradas_m) - 1 and paradas_m[i + 1] - paradas_m[i] <= CIUDAD_M
         donde = 'ciudad' if ciudad else 'largo'

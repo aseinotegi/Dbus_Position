@@ -279,26 +279,47 @@ maneras**: con las posiciones de parada corregidas y con las antiguas.
 
 Se publican las dos medidas en cualquier caso.
 
-## Adenda 3 (17/12/2026): recolocaciones del navegador en las medidas de velocidad y pausa, antes de medir con los días reservados
+## Adenda 3 (17/12/2026): fronteras de velocidad y recolocaciones del navegador, antes de medir con los días reservados
 
 Registrada antes de cualquier medida con los días reservados y sin que el evaluador haya medido el candidato de P2.
-Responde a una observación del revisor al PR #347. No cambia el código de la medida (`evaluacion_navegador.py` de
-#345) ni ningún umbral: deja escrito cómo se cuentan las recolocaciones.
+Responde a dos observaciones del revisor (PR #347 y PR #348). No cambia ningún umbral.
 
-- **Cómo se cuentan.** Las recolocaciones del navegador son el bus puesto de golpe en el objetivo, sin animar, cuando
-  este queda más de 150 m atrás o más de 3 km adelante. Se cuentan como hace el código de #345:
-  - **hacia delante**, como un segundo en marcha. Ese segundo cae en el tramo de velocidad de su salto (3 km en
-    1 s son más de 10 800 km/h) y en VEL-ALTA si es en ciudad;
-  - **hacia atrás**, como un segundo de pausa, que puede caer en QUIETO-FUERA-NAV.
-- **Por qué no se corrige.** Su efecto en VEL-ALTA y QUIETO-FUERA-NAV está acotado por la guarda de recolocaciones
-  (≤ referencia + 0,5 pp de las peticiones). Con una petición cada 15 s, son como mucho unos 0,04 pp de los
-  segundos, frente a umbrales de ≤ 5 % y ≤ 1 %. En la referencia remedida
-  ([E-2026-12-17-P2-referencia](E-2026-12-17-P2-referencia.md)) son tres segundos en ciudad, un 0,0 %.
-- **Qué se sabe del navegador.** En el navegador `actual`, `paso_m` limita el avance a 22 m/s (79,2 km/h), así que
-  todo segundo de más de 80 km/h es una recolocación. En el navegador `plan` (el del candidato), el plan está
-  limitado a 50 km/h, así que **su VEL-ALTA solo puede salir de recolocaciones hacia delante**.
-- **Qué publica el veredicto**, aparte y para la referencia y el candidato: las recolocaciones (porcentaje de
-  peticiones) y los segundos de más de 80 km/h.
+**1. Cambio de código: fronteras de 30 y 50 km/h** (`evaluacion_navegador.anotar`, PR #348).
+
+La velocidad de cada segundo es una resta de metros de recorrido de varios miles. Un segundo justo en 50 km/h salía
+a 50,00000000x km/h la mitad de las veces por el redondeo de coma flotante, y contaba como VEL-ALTA. Lo mismo pasaba
+en 30 km/h y en los tramos del histograma. Es justo el caso del candidato: el navegador con plan está limitado a
+50 km/h y alcanza el plan a ese tope. Con el código anterior, un bus a 50 km/h constantes desde el metro 20 000 daba
+más de la mitad de sus segundos en VEL-ALTA.
+
+Desde este cambio, la velocidad se redondea a la millonésima de km/h antes de clasificarla. VEL-30-50 es
+[30, 50] km/h, baja es < 30 y alta es > 50. El histograma sigue en tramos [a, a + 5), así que 50 km/h exactos caen en
+«50–55» aunque cuenten como VEL-30-50. La referencia se vuelve a medir con este código antes de cualquier medida con
+los días reservados ([E-2026-12-17-P2-referencia](E-2026-12-17-P2-referencia.md)).
+
+**2. Recolocaciones del navegador: cómo se cuentan** (sin cambio de código).
+
+Las recolocaciones del navegador son el bus puesto de golpe en el objetivo, sin animar, cuando este queda más de
+150 m atrás o más de 3 km adelante. Se cuentan como hace el código de #345:
+
+- **hacia delante**, como un segundo en marcha. Ese segundo cae en el tramo de velocidad de su salto (3 km en 1 s son
+  más de 10 800 km/h) y en VEL-ALTA si es en ciudad;
+- **hacia atrás**, como un segundo de pausa, que puede caer en QUIETO-FUERA-NAV.
+
+No se corrige, porque su efecto está acotado por la guarda de recolocaciones (≤ referencia + 0,5 pp de las
+peticiones). Cada recolocación afecta a un solo segundo y hay una petición cada 15 s, así que son como mucho unos
+0,033 pp **de todos los segundos**. Eso es lo que pesa en QUIETO-FUERA-NAV (umbral ≤ 1 %). VEL-ALTA se calcula sobre
+los segundos **en marcha en ciudad**, así que allí la cota es 0,033 pp dividido entre la fracción de segundos que lo
+son; sigue siendo pequeña frente al umbral del 5 %. En la referencia publicada con #347 aparecen **tres tramos del
+histograma por encima de 80 km/h, cada uno con un 0,0 %**.
+
+En el navegador `actual`, `paso_m` limita el avance a 22 m/s (79,2 km/h), así que todo segundo de más de 80 km/h es
+una recolocación. En el navegador `plan`, el tope es 50 km/h y, con el punto 1, un segundo en el tope cuenta como
+VEL-30-50. Su VEL-ALTA sale de las recolocaciones hacia delante y de lo que pase de 50 km/h por cualquier otra causa
+que la simulación no prevé.
+
+**Qué publica el veredicto**, aparte y para la referencia y el candidato: las recolocaciones (porcentaje de
+peticiones) y los segundos de más de 80 km/h.
 
 ## Resultado
 
