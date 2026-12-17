@@ -279,6 +279,27 @@ maneras**: con las posiciones de parada corregidas y con las antiguas.
 
 Se publican las dos medidas en cualquier caso.
 
+## Adenda 3 (17/12/2026): recolocaciones del navegador en las medidas de velocidad y pausa, antes de medir con los días reservados
+
+Registrada antes de cualquier medida con los días reservados y sin que el evaluador haya medido el candidato de P2.
+Responde a una observación del revisor al PR #347. No cambia el código de la medida (`evaluacion_navegador.py` de
+#345) ni ningún umbral: deja escrito cómo se cuentan las recolocaciones.
+
+- **Cómo se cuentan.** Las recolocaciones del navegador son el bus puesto de golpe en el objetivo, sin animar, cuando
+  este queda más de 150 m atrás o más de 3 km adelante. Se cuentan como hace el código de #345:
+  - **hacia delante**, como un segundo en marcha. Ese segundo cae en el tramo de velocidad de su salto (3 km en
+    1 s son más de 10 800 km/h) y en VEL-ALTA si es en ciudad;
+  - **hacia atrás**, como un segundo de pausa, que puede caer en QUIETO-FUERA-NAV.
+- **Por qué no se corrige.** Su efecto en VEL-ALTA y QUIETO-FUERA-NAV está acotado por la guarda de recolocaciones
+  (≤ referencia + 0,5 pp de las peticiones). Con una petición cada 15 s, son como mucho unos 0,04 pp de los
+  segundos, frente a umbrales de ≤ 5 % y ≤ 1 %. En la referencia remedida
+  ([E-2026-12-17-P2-referencia](E-2026-12-17-P2-referencia.md)) son tres segundos en ciudad, un 0,0 %.
+- **Qué se sabe del navegador.** En el navegador `actual`, `paso_m` limita el avance a 22 m/s (79,2 km/h), así que
+  todo segundo de más de 80 km/h es una recolocación. En el navegador `plan` (el del candidato), el plan está
+  limitado a 50 km/h, así que **su VEL-ALTA solo puede salir de recolocaciones hacia delante**.
+- **Qué publica el veredicto**, aparte y para la referencia y el candidato: las recolocaciones (porcentaje de
+  peticiones) y los segundos de más de 80 km/h.
+
 ## Resultado
 
 Pendiente.
