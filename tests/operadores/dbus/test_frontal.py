@@ -4534,14 +4534,14 @@ const L = { latLng: (a, b) => ({ lat: a, lng: b, distanceTo: () => 0 }), latLngB
   circle: (ll, o) => { const c = { ll, o, circulo: true, addTo(x) { c.en = x; x.layers?.push(c); return c; }, remove() { c.quitado = true; } }; return c; },
   marker: (ll, o) => { const m = { ll, o, on() { return m; }, addTo(c) { c.layers?.push(m); return m; }, setLatLng() { return m; }, bindTooltip() { return m; }, remove() {}, getElement: () => null }; return m; } };
 let vistasMapa = [];
-let centroVista = { lat: 43.3, lng: -1.98 };
-const MAPA = { getCenter: () => ({ ...centroVista }), fitBounds() {}, getZoom: () => 15, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 800 }) }),
+let centroVista = { lat: 43.3, lng: -1.98 }, mapaOyentes = {};
+const MAPA = { on: (ev, f) => (mapaOyentes[ev] ||= []).push(f), getCenter: () => ({ ...centroVista }), fitBounds() {}, getZoom: () => 15, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 800 }) }),
   project: (ll) => ({ x: Array.isArray(ll) ? ll[1] : ll.lng, y: Array.isArray(ll) ? ll[0] : ll.lat }), unproject: (p) => ({ lat: p.y, lng: p.x }),
   setView: (c, z) => vistasMapa.push({ lat: c.lat, lon: c.lng, z }) };
 const paradas = [['a', 43.3003], ['b', 43.3006], ['c', 43.3009], ['d', 43.3012]].map(([id, lat]) => ({ id, nombre: 'Parada ' + id, grupo: 'dbus', tipo: 'bus', lat, lon: -1.98 }));
 const montar = (almacen) => {
   globalThis.localStorage = almacen;
-  els = {}; oyentes = {}; enfocados = []; avisos = []; vistas = []; vistasMapa = [];
+  els = {}; oyentes = {}; enfocados = []; mapaOyentes = {}; avisos = []; vistas = []; vistasMapa = [];
   gps.vigilancias = []; gps.borradas = []; gps.pedidas = 0; gps.permiso.oyentes = []; gps.permiso.state = 'prompt';
   document.body.dataset.vista = 'cerca';
   const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers() { this.layers.length = 0; } }, cerca: null, cercaTimer: null, ubicacion: 'pendiente', cercaTitulo: null,
@@ -4656,7 +4656,22 @@ const flujo = {};
   cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 40);
   flujo.afinarEnLaZona = { tras, despues: foto(estado) };
 }
-// Con el mapa fuera de la zona (a 11 km), «Usar el centro del mapa» sí sale y elige de verdad otro sitio, que manda
+// La persona arrastra el mapa a su calle, a 1,1 km del punto aproximado (dentro del círculo de ±5 km): el centro vale y manda
+{
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  el('#cerca-afinar').listeners.click();
+  const antes = !el('#cerca-centro').hidden;
+  (mapaOyentes.dragstart || []).forEach((f) => f());
+  centroVista = { lat: 43.31, lng: -1.98 };
+  (mapaOyentes.moveend || []).forEach((f) => f());
+  const visible = { centro: !el('#cerca-centro').hidden, ayuda: !el('#cerca-afinar-ayuda').hidden };
+  el('#cerca-centro').listeners.click();
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 40);
+  flujo.afinarArrastrando = { antes, visible, origen: og.origenDe(estado).tipo, nombre: og.origenDe(estado).nombre, lat: og.origenDe(estado).lat };
+  centroVista = { lat: 43.3, lng: -1.98 };
+}
+// Sin arrastrar, aunque la app haya puesto el mapa en otro sitio (a 11 km), el centro no es un sitio elegido: no se ofrece
 {
   centroVista = { lat: 43.4, lng: -1.98 };
   const { estado, cerca } = montar(mem());
@@ -5024,10 +5039,16 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual(d['origen'], 'gps', 'con ±5 km, «Afinar» y luego ±40 m: «Cerca de ti» (B2 del probador)')
         self.assertTrue(d['nota'].startswith('Cerca de ti'), d['nota'])
 
-    def test_afinar_fuera_de_la_zona_elige_el_centro_y_manda(self):
+    def test_afinar_tras_arrastrar_el_mapa_dentro_de_la_zona_el_centro_manda(self):
+        f = self.s['flujo']['afinarArrastrando']
+        self.assertFalse(f['antes'], 'sin mover el mapa no se ofrece el centro (es la posición mala)')
+        self.assertEqual(f['visible'], {'centro': True, 'ayuda': False}, 'arrastrado a su calle, aunque caiga dentro del círculo, sí')
+        self.assertEqual((f['origen'], f['nombre'], f['lat']), ('lugar', 'Centro del mapa', 43.31))
+
+    def test_afinar_sin_mover_el_mapa_a_mano_nunca_ofrece_el_centro(self):
         f = self.s['flujo']['afinarFuera']
-        self.assertEqual(f['visible'], {'centro': True, 'ayuda': False})
-        self.assertEqual((f['origen'], f['nombre']), ('lugar', 'Centro del mapa'))
+        self.assertEqual(f['visible'], {'centro': False, 'ayuda': True}, 'lo que no movió la persona no es un sitio elegido')
+        self.assertEqual(f['origen'], 'gps', 'y al llegar la precisa, «tú»')
 
     def test_textos_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']

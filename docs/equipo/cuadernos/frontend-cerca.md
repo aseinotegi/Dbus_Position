@@ -48,8 +48,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 
 ## Errores que no se repiten
 - Dar por hecho qué capa es por su color (#217 eran los tramos de Renfe): contar polilíneas por pane con un fixture (#218).
-- Un ayudante del humo que devuelve `None` cuando no sale algo: el que lo desempaqueta cae y se pierde el resto del
-  recorrido. Devolver un vacío del mismo tipo (`({}, [])`) y apuntar el fallo (#256, revisor).
+- Un ayudante del humo que devuelve `None`: quien lo desempaqueta cae. Devolver un vacío del mismo tipo y apuntar el fallo (#256).
 - Comprobar «la fila tocada abre su opción» con la fila del medio: con los índices de la respuesta seguía abriendo la
   misma. Tocar una fila que cambia de sitio al ordenar (#236, observación del revisor de #239).
 - **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
@@ -74,7 +73,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Probar ⌖ y «Afinar» también en Mapa, y un aviso nunca pide algo sin dar la forma de hacerlo** (#322, probador): ⌖ con ±5 km
   llevaba el mapa a una zona vacía sin círculo (solo se dibujaba en la capa de Cerca) y el aviso decía «Dinos dónde estás» sin botón;
   «Afinar» ofrecía «Usar el centro del mapa» con el mapa en la propia zona y convertía la posición mala en un lugar que mandaba.
-  La zona la dibuja `origen.js` en todas las pestañas; con el centro dentro del círculo, «Afinar» explica cómo afinar.
+  La zona la dibuja `origen.js` en todas las pestañas. **No bloquear por «dentro del círculo»**: ±5 km es casi todo Donostia y dejaba
+  sin botón a quien arrastra el mapa a su calle. Se bloquea solo lo no elegido: el mapa sin mover a mano (la distancia no sirve: Cerca encuadra).
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).
