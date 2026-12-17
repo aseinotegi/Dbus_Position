@@ -192,8 +192,10 @@ director la use desde el móvil o el navegador sin el PC encendido. La copia que
   (estado y memoria de los contenedores, registro del análisis, métricas y OOM del kernel; decisión del director,
   10/12/2026). No da consola ni permite cambiar nada.
 - **Producción**: la despliega el guion nocturno (paso 5 del ciclo); `equipo` solo puede pedir con sudo `estado` y
-  `revertir`, nada más. Leer la base de producción sigue **sin ser posible desde la Raspberry** hasta tener el
-  script de la base de experimentos (#91): el maestro lo anota como pendiente y avisa al director.
+  `revertir`, nada más. La base de producción no se lee directamente: se trabaja sobre la **base de experimentos**,
+  que prepara `sudo -n -u as /usr/local/sbin/mugituz-experimentos` con sus órdenes fijas (`preparar`, `reservar`,
+  `estado`, `conexion-investigacion`, `conexion-evaluacion`, `arrancar`, `parar`), a partir de la copia verificada
+  (#91; aclaración del director, 17/12/2026).
 - **Experimentos**: permitidos en la Raspberry con esos topes y solo con lectura de datos (decisión del director,
   9/12/2026), nunca en la copia de producción.
 - **GitHub**: `gh` con la sesión del director. Nunca la credencial de git a mano.
