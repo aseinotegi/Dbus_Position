@@ -15,6 +15,9 @@ línea con su PR o issue.
   `evaluar-posicion --pausas semaforos.json [--candidato c.py:fabrica]`; sin candidato reproduce la referencia
   del registro, y la prueba compara con `evaluar_viaje` (los dos bucles deben seguir iguales).
 
+- **Navegador (#334, PR de `evaluacion_navegador.py`)**: `--navegador actual|plan`; la prueba lee las constantes de
+  `movimiento.js` y `estado.js`: si frontend las cambia, falla y hay que alinear la simulación antes del veredicto.
+
 ## Errores que no se repiten
 - El «74 s» del panel es el método D (respaldo); lo que ve el usuario es C. Presentarlo siempre así (#260).
 - **Nunca ocultar ni filtrar en público justo los días de una lista reservada**: la diferencia con lo visible la
