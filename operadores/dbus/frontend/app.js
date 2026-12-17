@@ -11,7 +11,7 @@ import { crearMovimiento } from './movimiento.js';
 import { crearBuses } from './buses.js';
 import { GRUPOS, crearParadas } from './paradas.js';
 import { crearTrenes, REFRESCO_TRENES_MS } from './trenes.js';
-import { crearCerca, centrarAlPrimerFix } from './cerca.js';
+import { crearCerca } from './cerca.js';
 import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada, apodoLinea } from './salidas.js';
 import { crearLineasMapa } from './lineasmapa.js';
 import { crearFavoritas, lineasValidas, REFRESCO_FAV_MS } from './favoritas.js';
@@ -61,12 +61,8 @@ const { lineaFoco, lineasMostradas, vehiculoVisible, vehiculoEnMapa, pintarTramo
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
-// ⌖ solo te centra en el mapa (la ubicación se pide al empezar; si no la hay, se vuelve a pedir una vez)
-$('#btn-ubicacion').onclick = () => {
-  if (estado.yo) cerca.irAMi();
-  else if (estado.ubicacion === 'denegada') avisoBreve(t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.'));
-  else { avisoBreve(t('Buscando tu ubicación…')); pedirUbicacion(true); }
-};
+// ⌖ vuelve al GPS y te centra; sin posición precisa la pide siempre (origen.js)
+$('#btn-ubicacion').onclick = () => cerca.tocarUbicacion();
 // Aviso que desaparece solo (sin botones: no tapa el mapa)
 function avisoBreve(t) {
   const el = $('#aviso-breve');
@@ -100,7 +96,7 @@ function cambiarSeleccion(nueva) {
   operadores.pintarChips();
   pintar();
   trazados.ajustarVista();
-  if (estado.yo || estado.puntoCerca) cargarCercanas();
+  if (estado.yo || estado.puntoCerca || estado.aprox) cargarCercanas();
 }
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
@@ -182,7 +178,7 @@ const { pintar, pintarLista, actualizarEdades } = buses;
 const cerca = crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
   etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d), abrirVista, hayFavoritos: () => tus.lista().length + vl.favoritas.length > 0,
   recargarParadas: () => paradasPlan.cargar() });
-const { pedirUbicacion, marcarYo, cargarCercanas } = cerca;
+const { marcarYo, cargarCercanas } = cerca;
 
 
 // Favoritas y Tus líneas (favoritas.js), la pestaña Líneas con su ficha (lineas.js) y los horarios (horarios.js)
@@ -228,20 +224,6 @@ const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias
   repintar: () => { pintar(); pintarTrenes(); pintarTramos(); }, reloj: () => datos.relojAhora() } });
 seguir.iniciar();
 
-// Ubicación desde el arranque (se da por concedida); el navegador solo la da en https o localhost
-function seguirUbicacion() {
-  if (!navigator.geolocation || !window.isSecureContext) return;
-  navigator.geolocation.watchPosition((pos) => {
-    if (estado.yo?.simulada) return;                       // un punto elegido a mano manda
-    const antes = estado.yo;
-    marcarYo(pos.coords.latitude, pos.coords.longitude, false);
-    const aqui = L.latLng(estado.yo.lat, estado.yo.lon);
-    // con un lugar elegido en Cerca, el mapa no se mueve (la marca no debe quedar bajo la hoja)
-    if (!antes) { if (centrarAlPrimerFix({ dentro: GIPUZKOA.contains(aqui), tramoEncuadrado: estado.tramoEncuadrado, punto: estado.puntoCerca })) centrarEnVisible(mapa, aqui, { zoom: 15, animar: false }); cargarFavoritas(); }
-    else if (aqui.distanceTo([antes.lat, antes.lon]) > 50) cargarFavoritas();
-  }, (err) => cerca.errorUbicacion(err), { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
-}
-
 
 /* ------------------------------------------------------------------ arranque */
 // La última vista del mapa se recuerda (al volver, el mapa está donde lo dejaste)
@@ -263,7 +245,7 @@ lm.pintarCompletas();               // líneas que dejaste en «recorrido comple
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);
 cargarAvisos();
 setInterval(cargarAvisos, REFRESCO_AVISOS_MS);
-seguirUbicacion();
+cerca.seguirUbicacion();            // desde el arranque (origen.js): imprecisa, zona aproximada; precisa, «tú»
 lm.ajustarParadasVisibles();
 (async function iniciar() {
   try {
