@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — La conexión a la base de experimentos ya no muestra la clave (#364)
+
+- **Qué pasaba:** `mugituz-experimentos conexion-investigacion` y `conexion-evaluacion` mostraban la cadena de conexión con la clave en claro. El filtro solo tapaba la forma `password=` y la orden la escribe como URL. Se vio en el borrador del investigador para #358.
+- **Qué cambia:** las dos órdenes la muestran tapada (`usuario:***@`) y dejan la completa en `/var/lib/mugituz-experimentos-conexion/<rol>.url` (0640, `as:equipo`, carpeta 2750). Esa ruta no da más acceso del que ya había. La definición del investigador lo recoge.
+- **Revisión:** el revisor bloqueó la primera versión (#363) porque GitGuardian marcaba la clave inventada de una prueba. operacion la sustituyó por #364, de un solo commit: el empuje forzado para limpiar el historial lo denegaron los permisos. #363 se cerró sin fusionar y #364 se aprobó a la primera.
+- **Pendiente del director:** instalarlo como root con `sudo sh plataforma/despliegue/experimentos/instalar.sh` y decidir si cambia la clave de `lector_investigacion` (solo lectura, solo desde 127.0.0.1). Mientras no la cambie, queda como riesgo abierto.
+- **Versión:** es interno y no sube versión.
+
 ## 17/12/2026 — Ficha P3 registrada antes de medir (#362, #358)
 
 - **Qué:** el evaluador registra la ficha de P3 (semáforos seguidos, tope de espera por semáforo y arranque encadenado al cambiar de viaje) antes de que exista ninguna cifra del candidato. Es solo texto y no sube versión.
