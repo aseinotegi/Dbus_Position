@@ -13,9 +13,9 @@ GPS y mide, segundo a segundo:
 Dos navegadores:
 
 - ``actual``: el de ``operadores/dbus/frontend/movimiento.js`` (``pasoM``, ``objetivoNuevo``). En cada petición el
-  objetivo es la posición del servidor en ese instante, fija hasta la siguiente; el bus lo persigue (30 % por
-  segundo, entre 3 y 22 m/s), nunca va atrás y se recoloca si el objetivo queda más de 150 m atrás o 3 km adelante.
-  Se simula a pasos de ``PASO_ACTUAL_S``.
+  objetivo es la posición del servidor en ese instante, fija hasta la siguiente; el bus lo persigue (cada segundo
+  recorre un 28 % de lo que le falta, 1 − e^(−1/3), entre 3 y 22 m/s), nunca va atrás y se recoloca si el objetivo
+  queda más de 150 m atrás o 3 km adelante. Se simula a pasos de ``PASO_ACTUAL_S``.
 - ``plan``: la regla de la ficha P2. La petición trae el plan (el dibujo del servidor desde ese instante hasta
   ``HORIZONTE_PLAN_S`` después); en cada instante el bus va al punto del plan como mucho a ``VEL_MAX_PLAN_MS``,
   nunca atrás (si el plan queda detrás, espera), con la misma recolocación; al acabar el plan, se queda.

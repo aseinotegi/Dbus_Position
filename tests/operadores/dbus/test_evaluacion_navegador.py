@@ -170,6 +170,22 @@ class TestIntegracion(unittest.TestCase):
         self.assertAlmostEqual(real(T0 + 30), 10.0 + 105, places=6)
         self.assertIsNone(real(T0 - 10))
 
+    def test_la_medida_del_servidor_no_cambia_con_el_navegador(self):
+        # Pasar ``segmentos`` solo añade listas: el resumen del servidor sale idéntico con y sin la medida nueva
+        situados = [(datetime.fromtimestamp(T0, timezone.utc) + timedelta(seconds=60 * i), 10.0 + 150 * i,
+                     (None,) * 4 + (datetime.fromtimestamp(T0 + 60 * i + 5, timezone.utc),)) for i in range(10)]
+
+        class Pred:
+            def tiempo_tramo(self, shape, rec, k, t):
+                return (rec.paradas[k + 1][1] - (rec.paradas[k][1] if k >= 0 else 0.0)) / 5.0, 'prueba'
+        resumenes = []
+        for segmentos in (None, []):
+            M = ep.MedidaPausas()
+            ep.medir_viaje_pausas(M, ep.dibujo_mapa, Pred(), 'S', REC, None, situados, [PARADAS_M[2] + 100], '13',
+                                  '20261209', segmentos=segmentos)
+            resumenes.append(ep.resumen_pausas(M, por_dia=True))
+        self.assertEqual(resumenes[0], resumenes[1])
+
 
 if __name__ == '__main__':
     unittest.main()
