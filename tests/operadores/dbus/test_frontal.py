@@ -7086,6 +7086,7 @@ class TestChincheta349(unittest.TestCase):
 
     def test_historial_una_entrada_que_se_reutiliza_y_nunca_vuelve_atras(self):
         # Decisión del director tras #355: sin back() propio (en Chromium se aplicaba después del pushState siguiente y sacaba de la app)
+        self.assertTrue((FRONTAL / 'chincheta.js').exists(), 'falta chincheta.js')
         js = re.sub(r'/\*.*?\*/|//[^\n]*', '', (FRONTAL / 'chincheta.js').read_text(encoding='utf-8'), flags=re.S)
         self.assertNotIn('.back(', js, 'la chincheta no vuelve atrás en el historial')
         self.assertLessEqual(self.s['abrirHist']['len'], 1, 'abrir pone una entrada o reutiliza la libre de antes')
