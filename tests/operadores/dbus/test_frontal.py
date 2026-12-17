@@ -6055,6 +6055,8 @@ class TestADondeVas203(unittest.TestCase):
                       'Dentro de 1 hora', 'Salir a las…', 'Hora de salida', 'Ver el primero del día siguiente', 'Desde', 'Día'):
             self.assertIn(f"'{texto}':", eu, f'euskera: {texto}')
             self.assertIn(f"'{texto}':", en, f'inglés: {texto}')
+        # #349 C: el campo «Desde» se fue y, con él, su texto de ayuda (i18n.js está en su tope de líneas)
+        self.assertNotIn("'Parada, calle, barrio o municipio':", eu + en)
 
 
 # #250: el buscador de lugares manda `cerca=lat,lon` (redondeado a 3 decimales) para que los nombres repetidos salgan primero
@@ -8110,7 +8112,9 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertEqual((c['scroll'], c['abierto']), (0, False), 'el origen cambió: la lista rehecha, desde arriba')
 
     def test_los_recientes_no_salen_del_movil_y_desde_ya_no_existe(self):
-        js = (FRONTAL / 'origendestino.js').read_text(encoding='utf-8')
+        ruta = FRONTAL / 'origendestino.js'
+        self.assertTrue(ruta.exists(), 'el panel de Origen y Destino vive en origendestino.js')
+        js = ruta.read_text(encoding='utf-8')
         self.assertNotIn('fetch(', js, 'el panel no hace peticiones: el historial no viaja')
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('>Desde</label>', html)
