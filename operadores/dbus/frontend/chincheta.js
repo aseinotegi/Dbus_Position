@@ -15,11 +15,12 @@ const FLECHAS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], Arrow
 
 // Cinco decimales (~1 m): lo que se dibuja es exactamente lo que se entrega
 export const aCincoDecimales = (lat, lon) => ({ lat: +lat.toFixed(5), lon: +lon.toFixed(5) });
-// El punto con su nombre: la parada tocada si la hay; si no, la más cercana a menos de JUNTO_A_M; si no, ninguna ('mapa'). Fuera de Gipuzkoa no vale
+// El punto con su nombre: la parada tocada si la hay; si no, la más cercana; ninguna ('mapa') si está a JUNTO_A_M o más (una pila de lejos
+// se toca a 22 px de su centro: a zoom 12 son casi 1 km). Fuera de Gipuzkoa no vale
 export function puntoDelMapa(lat, lon, paradas = [], tocada = null, distancia = distHaversine) {
   const p = { ...aCincoDecimales(lat, lon), dentro: enGipuzkoa(lat, lon) };
-  let mejor = tocada, dm = tocada ? 0 : Infinity;
-  if (!mejor) for (const x of paradas) { const d = distancia([lat, lon], [x.lat, x.lon]); if (d < dm) { dm = d; mejor = x; } }
+  let mejor = tocada, dm = tocada ? distancia([lat, lon], [tocada.lat, tocada.lon]) : Infinity;
+  if (!(dm < JUNTO_A_M)) for (const x of paradas) { const d = distancia([lat, lon], [x.lat, x.lon]); if (d < dm) { dm = d; mejor = x; } }
   const nombre = mejor && dm < JUNTO_A_M && typeof mejor.nombre === 'string' && mejor.nombre.trim() ? mejor.nombre.slice(0, NOMBRE_MAX) : null;
   return { ...p, parada: nombre, origen: nombre ? 'parada' : 'mapa' };
 }

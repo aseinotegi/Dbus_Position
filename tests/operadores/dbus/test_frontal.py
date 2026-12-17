@@ -6832,7 +6832,8 @@ confirmar();
 out.parada = { ...leer(r), parado: e11.parado, esperado: t11 };
 
 // Lo puro: nombre con la parada más cercana (< 300 m) y fuera
-out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])) };
+out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])),
+  pilaLejana: puntoDelMapa(43.34, -1.95, estado.todas, estado.todas[1]) };
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -7006,6 +7007,7 @@ class TestChincheta349(unittest.TestCase):
     def test_nombre_por_la_parada_mas_cercana_a_menos_de_300_m(self):
         self.assertEqual(self.s['puro']['cerca']['parada'], 'Boulevard')
         self.assertEqual((self.s['puro']['lejos']['parada'], self.s['puro']['lejos']['origen']), (None, 'mapa'))
+        self.assertIsNone(self.s['puro']['pilaLejana']['parada'], 'una pila tocada de lejos (a 22 px, de lejos casi 1 km) no da nombre')
 
     def test_barra_y_region_viva_en_la_pagina(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
