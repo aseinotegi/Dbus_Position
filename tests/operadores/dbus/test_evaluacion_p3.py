@@ -170,6 +170,12 @@ class TestCambioDeViaje(unittest.TestCase):
         self.assertIsNone(ep.cambio_de_viaje(previo, tarde, vt, REC))         # hueco de más de 15 min
         self.assertIsNone(ep.cambio_de_viaje(None, tarde, vt, REC))
 
+    def test_sin_semaforos_el_candidato_con_plan_no_se_mide(self):
+        with self.assertRaises(RuntimeError):
+            ep.comprobar_semaforos_del_candidato(ep.dibujo_plan, cargar=lambda **k: [])
+        ep.comprobar_semaforos_del_candidato(ep.dibujo_plan, cargar=lambda **k: [(43.3, -1.9)])
+        ep.comprobar_semaforos_del_candidato(ep.dibujo_mapa, cargar=lambda **k: [])     # la referencia no los usa
+
     def test_comparar_con_la_poblacion_de_la_referencia(self):
         def fila(i, dist, salto, hay_p=True, fecha='d1'):
             return {'par': [f'a{i}', f'b{i}'], 'fecha': fecha, 'linea': '13', 'hay_p': hay_p, 'dist_m': dist,

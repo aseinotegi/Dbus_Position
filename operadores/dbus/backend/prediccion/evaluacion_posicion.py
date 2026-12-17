@@ -822,6 +822,17 @@ def comparar_cambios(referencia, candidato, por_dia=False):
     return r
 
 
+def comprobar_semaforos_del_candidato(fabrica, cargar=None):
+    """Un candidato con plan (``fabrica.anclaje``) espera en los semáforos de ``<DBUS_DATOS>/semaforos.json``; sin ese
+    fichero solo esperaría en las paradas y no sería el que corre en producción. Mejor parar que medir otra cosa."""
+    if not getattr(fabrica, 'anclaje', False):
+        return
+    if cargar is None:
+        from operadores.dbus.backend.prediccion.semaforos import cargar
+    if not cargar(avisar=lambda *a, **k: None):
+        raise RuntimeError('el candidato con plan no tiene semáforos (<DBUS_DATOS>/semaforos.json): no se mide')
+
+
 def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None, por_dia=False, mostrar=print,
                     navegador=None, retraso_max_s=None, cambios=None):
     """Mide la ficha de #326 con los viajes de los ``dias`` anteriores a ``hasta`` (por defecto, hoy a las 00:00 de
@@ -833,6 +844,7 @@ def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None
     from operadores.dbus.backend.prediccion import evaluacion_navegador as nav
     if retraso_max_s is None:
         retraso_max_s = nav.RETRASO_CONSULTA_MAX_S
+    comprobar_semaforos_del_candidato(fabrica)
     N = nav.MedidaNavegador(navegador) if navegador else None
     if hasta is None:
         hasta = datetime.now(ev.LOCAL).replace(hour=0, minute=0, second=0, microsecond=0)
