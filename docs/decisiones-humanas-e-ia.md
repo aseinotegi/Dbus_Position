@@ -93,6 +93,16 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
 - **Prioridades desde el 18/12/2026 (16/12/2026).** Primero la posición entre GPS con pausas en paradas y semáforos,
   nunca en mitad de una rotonda (#326, idea del director a partir de un audio de un usuario); en paralelo, cerrar el
   uso sin ubicación (#295 → #300); después lo imprescindible del premio (#312, #306) y el empaquetado detrás.
+- **Cómo debe verse moverse el bus (17/12/2026, orden #334).** Mientras va en marcha, siempre se mueve, a un ritmo
+  creíble de ciudad (30–50 km/h), y solo para en paradas y semáforos. El tiempo que sobra se gasta esperando allí, no
+  yendo más despacio. Sin empeorar la honestidad de la posición. El arreglo cubre servidor y navegador.
+- **Coste de error aceptado (17/12/2026, #334, opción 1).** El candidato cumple todo lo que se ve, pero el error frente
+  a la recta entre GPS sube (+4,6 m de mediana, +14 m de p90, con datos de investigación). El director acepta el coste
+  y los límites pasan a +5 m, +15 m y +25 m por línea, registrados antes del veredicto. Después, sin bloquear: medir
+  contra una posición real que también pare en las paradas y revisar las líneas B8 y 41 (#339). La recomendación fue
+  del maestro (IA); la decisión, del director.
+- **Terminar y parar (17/12/2026, orden #333).** Se acaba lo que está en marcha y el equipo para hasta nuevo aviso,
+  para dejar la Raspberry al otro equipo del director (Flow).
 
 ### 3. Diseño e interfaz
 - **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, creados por él con ChatGPT. El completo donde
