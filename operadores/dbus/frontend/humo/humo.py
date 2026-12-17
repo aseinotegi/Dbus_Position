@@ -113,7 +113,7 @@ SIMULACION = {
 
 
 # Cadenas castellanas que ya salieron en euskera/inglés (P1, 10/12/2026): no deben volver a verse con la app en otra lengua
-CASTELLANO = re.compile(r'Acerca de los datos|Ocultar lista|Ver lista|Ningún vehículo|solo horario, sin posición|'
+CASTELLANO = re.compile(r'Acerca de los datos|Mostrar la lista|Ampliar la lista|Recoger la lista|Ningún vehículo|solo horario, sin posición|'
                         r'Datos: operadores|Bici: dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
 # Texto visible y atributos accesibles; devuelve los que siguen en castellano: o están en la lista de arriba, o son
 # una clave del diccionario (texto fuente) que no se tradujo
@@ -380,9 +380,12 @@ def comprobar_creditos(pag, lengua):
     abierta = "document.querySelector('#hoja-buses').dataset.abierta"
     fallos = []
     for quiero in ('true', 'false'):
-        if ev(abierta) != quiero:
+        for _ in range(3):              # #349: el asa da tres pasos (barra, reposo y entera)
+            if ev(abierta) == quiero:
+                break
             pag.click('#hoja-asa')
-            pag.wait_for_function(abierta + f" === '{quiero}'", timeout=3000)
+            pag.wait_for_timeout(250)
+        pag.wait_for_function(abierta + f" === '{quiero}'", timeout=3000)
         pag.wait_for_timeout(400)           # termina la transición de la hoja
         fallos += credito_libre(pag, 'Cerca, hoja ' + ('abierta' if quiero == 'true' else 'recogida'))
     if ev(abierta) != 'true':
@@ -1182,7 +1185,7 @@ FALLO = {'es': 'No hemos podido obtener tu ubicación', 'eu': 'Ezin izan dugu zu
 FUERA = {'es': 'Estás fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo zaude', 'en': 'You are outside Gipuzkoa'}
 DE_TI = ('de ti', 'zure inguruan', 'near you')
 TITULO_FUERA = {'es': 'Fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo', 'en': 'Outside Gipuzkoa'}
-A_PIE = re.compile(r'min a pie|min oinez|min walk')
+A_PIE = re.compile(r'min\s+(a pie|oinez|walk)')   # #349: «a pie» va aparte, para el lector (innerText lo separa)
 CLAVE_LUGAR = 'plataforma.cerca.punto'
 JS_BOTONES = """() => [...document.querySelectorAll('#panel-cerca .cerca-boton, #panel-cerca .cerca-ver-fav')].filter((b) => b.offsetParent).map((b) => {
   const c = b.getBoundingClientRect();
@@ -2832,6 +2835,106 @@ JS_CERCA_LARGOS = """() => [...document.querySelectorAll('.vl-cerca li')].map((l
 })"""
 
 
+# ==== #349 Cerca en reposo (frontend-cerca)
+# A 360×640, con la letra normal y la grande: el reposo deja ver enteros el nombre de la primera parada y su primera salida (dentro de la hoja,
+# sobre la barra de pestañas) sin pasar de media pantalla; no quedan los textos retirados ni una etiqueta sobre el campo; nada se corta ni
+# sale por el lado (la ★ asoma a propósito: su toque es de 44 px); el operador va para el lector y el icono lleva su letra; el asa da los tres pasos y lo dice; con «menos movimiento», sin animar
+RETIRADOS_349 = re.compile(r'Ocultar lista|Ver lista|Toca para ver lo que falta|Zerrenda (itxi|ikusi)|Ukitu bakoitzean|Hide list|Show list|'
+                           r'Tap to see what|a menos de 1\s?km|1\s?km baino gutxiago|within 1\s?km', re.I)
+JS_REPOSO_349 = """() => {
+  const r = (e) => e && e.getBoundingClientRect(), h = r(document.querySelector('#hoja-buses')), cuerpo = r(document.querySelector('#hoja-cuerpo'));
+  const barra = r(document.querySelector('.barra-pestanas')), vh = visualViewport.height;
+  const nombre = r(document.querySelector('#cerca-lista .cerca-tarjeta .cerca-nombre')), fila = r(document.querySelector('#cerca-salidas-0 > li'));
+  const arriba = Math.max(h.top, cuerpo.top), abajo = Math.min(h.bottom, cuerpo.bottom, barra && barra.height ? barra.top : vh, vh);
+  const dentro = (x) => !!x && x.height > 0 && x.top >= arriba - 0.5 && x.bottom <= abajo + 0.5;
+  const panel = document.querySelector('#panel-cerca'), etq = document.querySelector('label[for="adv-hasta"]');
+  const cortes = [...panel.querySelectorAll('.cerca-nombre > span, .cerca-dist, .salida-fila, .salida-fila > span')].filter((e) => e.checkVisibility() && !e.classList.contains('sr') && e.scrollWidth > e.clientWidth + 1).map((e) => e.className + ': ' + e.textContent.trim().slice(0, 40));
+  const tarjeta = document.querySelector('#cerca-lista .cerca-tarjeta');
+  return { pos: document.querySelector('#hoja-buses').dataset.pos, alto: h.height, vh, nombre: dentro(nombre), fila: dentro(fila),
+    medidas: [nombre && [nombre.top, nombre.bottom], fila && [fila.top, fila.bottom], arriba, abajo].map((x) => JSON.stringify(x)).join(' '),
+    texto: panel.innerText + ' ' + document.querySelector('.hoja-asa').innerText, cortes, ancho: document.documentElement.scrollWidth > innerWidth + 1,
+    etiqueta: etq ? r(etq).width > 2 : null, placeholder: document.querySelector('#adv-hasta').placeholder, quiere: t('¿A dónde vas?'),
+    operador: tarjeta ? [...tarjeta.querySelectorAll('.sr')].map((e) => e.textContent).join('|') : '', letra: tarjeta?.querySelector('.icono-parada')?.dataset.letra || '',
+    lista: document.querySelector('#cerca-lista').getAttribute('aria-label') || '', nota: document.querySelector('#cerca-nota').checkVisibility() && document.querySelector('#cerca-nota').getBoundingClientRect().width > 2,
+    transicion: getComputedStyle(document.querySelector('#hoja-buses')).transitionDuration };
+}"""
+
+
+def comprobar_cerca_reposo(nav, base, cache, lengua, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        if ruta in SALIDAS:
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(SALIDAS[ruta]))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+
+    for grande in (False, True):
+        donde = f'Cerca en reposo ({lengua}, 360×640{", letra grande" if grande else ""})'
+        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce' if grande else 'no-preference',
+                              geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+          localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        try:
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_selector('#cerca-salidas-0 li.salida', timeout=8000)
+            pag.wait_for_timeout(500)
+            m = pag.evaluate(JS_REPOSO_349)
+            if capturas:
+                pag.screenshot(path=f'{capturas}/frontend-349-reposo-{lengua}{"-grande" if grande else ""}.png')
+            if m['pos'] != 'reposo':
+                fallos.append(f'{donde}: al abrir Cerca la hoja debe quedar en reposo y está en «{m["pos"]}»')
+            if not (m['nombre'] and m['fila']):
+                fallos.append(f'{donde}: el nombre de la primera parada ({m["nombre"]}) y su primera salida ({m["fila"]}) deben verse enteros ({m["medidas"]})')
+            if m['alto'] > max(256, m['vh'] * 0.5) + 1:
+                fallos.append(f'{donde}: el reposo mide {m["alto"]:.0f} px: pasa de media pantalla ({m["vh"]:.0f} px)')
+            if RETIRADOS_349.search(m['texto']):
+                fallos.append(f'{donde}: queda un texto retirado: «{RETIRADOS_349.search(m["texto"]).group(0)}»')
+            if m['etiqueta'] or m['placeholder'] != m['quiere']:
+                fallos.append(f'{donde}: el campo sin etiqueta encima y con «{m["quiere"]}» dentro (etiqueta visible {m["etiqueta"]}, dentro «{m["placeholder"]}»)')
+            if m['cortes'] or m['ancho']:
+                fallos.append(f'{donde}: algo se corta o se sale por el lado: {m["cortes"]} (página más ancha: {m["ancho"]})')
+            if not m['letra'] or not re.search(r'Dbus|Lurraldebus|Euskotren|Renfe|Urban|Hiri', m['operador']):
+                fallos.append(f'{donde}: la primera parada debe llevar la letra del operador en el icono («{m["letra"]}») y su nombre para el lector («{m["operador"]}»)')
+            if not m['lista'] or m['nota']:
+                fallos.append(f'{donde}: la lista se llama por el título («{m["lista"]}») y la nota de tu ubicación no se ve ({m["nota"]})')
+            if grande and m['transicion'] not in ('0s', ''):
+                fallos.append(f'{donde}: con «menos movimiento» la hoja no se anima (transición {m["transicion"]})')
+            pasos = []
+            for _ in range(3):
+                tocar(pag, '#hoja-asa')
+                pag.wait_for_timeout(300)
+                if not pasos:            # entera: ⌖ y la «i» de los créditos siguen a la vista y libres
+                    fallos += [f'{donde}: {x}' for x in credito_libre(pag, 'hoja entera')]
+                pasos.append(pag.evaluate("[document.querySelector('#hoja-buses').dataset.pos, document.querySelector('#hoja-asa').getAttribute('aria-expanded'), "
+                                          "document.querySelector('#hoja-accion').textContent.trim()]"))
+            quiere = [[pos, exp, pag.evaluate(f"t('{acc}')")] for pos, exp, acc in (('entera', 'true', 'Recoger la lista'), ('barra', 'false', 'Mostrar la lista'), ('reposo', 'true', 'Ampliar la lista'))]
+            if pasos != quiere:
+                fallos.append(f'{donde}: el asa debe dar los pasos {quiere} y da {pasos}')
+            alto = pag.evaluate("document.querySelector('#hoja-asa').getBoundingClientRect().height")
+            if alto < 44:
+                fallos.append(f'{donde}: el asa mide {alto:.0f} px de alto (al menos 44)')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: Cerca no llega a pintar su lista: {e}')
+        ctx.close()
+        print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+# ==== fin #349
+
+
 def comprobar_cerca_largos(nav, base, cache, lengua, ancho=360, capturas=None, prefijo='frontend-199-largos'):
     """«Cerca de ti» de la ficha de una línea con nombres largos: sin solapes entre título y tiempos, el título con al menos el 40 % de la
     fila (de largo, sin partirse letra a letra) y nada fuera de la tarjeta."""
@@ -3710,7 +3813,7 @@ JS_LISTA_QUIETA = """() => {
   return { filas, flotan, asa: document.querySelector('#hoja-asa').getBoundingClientRect().height, scroll: cuerpo.scrollTop,
     activo: document.activeElement?.id || document.activeElement?.tagName, boton: b && b.checkVisibility() ? caja(b) : null,
     caducada: !!b?.classList.contains('caducada'), nombre: b?.getAttribute('aria-label'), ocupado: b?.getAttribute('aria-busy'),
-    ver: caja(document.querySelector('#hoja-boton')), titulo: caja(document.querySelector('#resumen')), sub: caja(document.querySelector('#subresumen')),
+    titulo: caja(document.querySelector('#resumen')), sub: caja(document.querySelector('#subresumen')),
     oido: document.querySelector('#adv-caduca')?.textContent || '', avisos: window.__avisos ?? -1, revisiones: window.__revisiones ? window.__revisiones.size : -1 };
 }"""
 
@@ -3788,8 +3891,8 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, c
         if not ahora['boton'] or abs(ahora['boton']['width'] - 44) > 0.5 or abs(ahora['boton']['height'] - 44) > 0.5 \
                 or any(abs(antes['boton'][k] - ahora['boton'][k]) > 0.5 for k in ('top', 'left')):
             fallos.append(f'{donde}: {paso}: ↻ debe medir 44×44 y no moverse ({antes["boton"]} → {ahora["boton"]})')
-        if pisa(ahora['boton'], ahora['ver']) or pisa(ahora['boton'], ahora['titulo']) or pisa(ahora['boton'], ahora['sub']):
-            fallos.append(f'{donde}: {paso}: ↻ se solapa con «Ocultar lista» o con el título ({ahora["boton"]}, {ahora["ver"]}, {ahora["titulo"]})')
+        if pisa(ahora['boton'], ahora['titulo']) or pisa(ahora['boton'], ahora['sub']):
+            fallos.append(f'{donde}: {paso}: ↻ se solapa con el título ({ahora["boton"]}, {ahora["titulo"]}, {ahora["sub"]})')
         if any(abs(antes['titulo'][k] - ahora['titulo'][k]) > 0.5 for k in ('width', 'height')):
             fallos.append(f'{donde}: {paso}: el título se parte distinto ({antes["titulo"]} → {ahora["titulo"]})')
         if ahora['flotan']:
@@ -4505,17 +4608,19 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
         if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
             pulsar('#hoja-asa')
         medir('cerca')
-        # El asa (#139, probador del PR #270): en el móvil, su nombre es lo que se ve y su estado, el de la lista; en el ordenador la
-        # lista no se oculta, así que ni nombre propio, ni estado, ni foco con el tabulador, y tocarla no cambia nada
+        # El asa (#139, probador del PR #270; #349): en el móvil no tiene nombre propio (aria-label): se llama por lo que se ve más lo que
+        # hará al tocarla (#hoja-accion, para el lector), y su estado es el de la lista; en el ordenador la lista no se oculta, así que ni
+        # acción, ni estado, ni foco con el tabulador, y tocarla no cambia nada
         asa = "(() => { const a = document.querySelector('#hoja-asa'); return { nombre: a.getAttribute('aria-label'), estado: a.getAttribute('aria-expanded'), " \
-              "tab: a.tabIndex, ver: document.querySelector('#hoja-boton').textContent.replace(/[▴▾]/g, '').trim(), abierta: document.querySelector('#hoja-buses').dataset.abierta }; })()"
+              "tab: a.tabIndex, accion: document.querySelector('#hoja-accion').textContent.trim(), abierta: document.querySelector('#hoja-buses').dataset.abierta, " \
+              "esperada: t({ barra: 'Mostrar la lista', reposo: 'Ampliar la lista', entera: 'Recoger la lista' }[document.querySelector('#hoja-buses').dataset.pos]) }; })()"
         a1 = ev(asa)
-        if movil and (a1['nombre'] != a1['ver'] or a1['estado'] != a1['abierta']):
-            fallos.append(f'{donde}: el asa se llama «{a1["nombre"]}» (se ve «{a1["ver"]}») con aria-expanded={a1["estado"]} y la lista abierta={a1["abierta"]}')
+        if movil and (a1['nombre'] is not None or a1['accion'] != a1['esperada'] or a1['estado'] != a1['abierta']):
+            fallos.append(f'{donde}: el asa: nombre propio «{a1["nombre"]}», dice «{a1["accion"]}» (debe decir «{a1["esperada"]}») con aria-expanded={a1["estado"]} y la lista abierta={a1["abierta"]}')
         if not movil:
             pag.click('#hoja-asa')
             a2 = ev(asa)
-            if any(x['nombre'] is not None or x['estado'] is not None or x['tab'] != -1 for x in (a1, a2)):
+            if any(x['nombre'] is not None or x['estado'] is not None or x['tab'] != -1 or x['accion'] for x in (a1, a2)):
                 fallos.append(f'{donde}: en el ordenador la cabecera de la lista no se oculta y no debe anunciar nombre propio, estado ni foco: {a1} → {a2}')
             if not ev("document.querySelector('#hoja-cuerpo').checkVisibility()"):
                 fallos.append(f'{donde}: en el ordenador, tocar la cabecera oculta la lista')
@@ -4766,6 +4871,7 @@ def main(argv=None) -> int:
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
+            fallos += comprobar_cerca_reposo(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
