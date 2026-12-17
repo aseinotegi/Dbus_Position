@@ -30,7 +30,12 @@ realmente parado, bus lento y bus en marcha.
 bus se dibuja más de 150 m por detrás de donde está; para cada estrategia en total y, para la del mapa, por línea,
 franja y parada (la siguiente por delante de la posición real), con contadores de tamaño fijo.
 
+**Pausas en paradas y semáforos (#326)**: ``--pausas semaforos.json`` mide solo la estrategia del mapa, o un
+candidato (``--candidato modulo.py:fabrica``), con PARADO-FUERA, LENTO-FUERA y las guardas de la ficha
+E-2026-12-17-P1 (ver el bloque «Pausas del bus dibujado» abajo).
+
 Uso:  python -m operadores.dbus evaluar-posicion --dias 7
+      python -m operadores.dbus evaluar-posicion --dias 7 --pausas semaforos.json [--candidato c.py:fabrica]
 """
 
 from __future__ import annotations
@@ -418,12 +423,257 @@ def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
             'parado': desglose_parado(acc), 'mapa_detras': resumen_detras(acc)}
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Pausas del bus dibujado en paradas y semáforos (#326, ficha docs/modelos/experimentos/E-2026-12-17-P1)
+#
+# Solo la estrategia del mapa, con el dibujo intercambiable: ``dibujo_mapa`` es la referencia (da las mismas cifras
+# que ``evaluar_viaje``) y un candidato es una función ``fabrica(ctx) -> dibujo`` con ``dibujo(tau) -> metros``.
+# ``ctx`` no lleva nada del futuro (ni el GPS siguiente ni su hora de recepción).
+# PARADO-FUERA: paso de 10 s con el dibujado avanzando < PARADO_M fuera de una zona de parada o semáforo.
+# LENTO-FUERA: paso con el dibujado avanzando entre PARADO_M y MOVIENDOSE_M fuera de zona (guarda contra el arrastre).
+# Zona: a ≤ radio metros, a lo largo del recorrido, de una parada del viaje o de un semáforo de OSM proyectado (a ≤
+# LATERAL_SEMAFORO_M del trazado). Los semáforos llegan como JSON [[lat, lon], …] (nodos highway=traffic_signals).
+# ---------------------------------------------------------------------------------------------------------------
+
+RADIOS_ZONA = (15, 30, 50)
+RADIO_ZONA = 30                 # radio de la métrica y las guardas (los otros se publican sin umbral)
+LATERAL_SEMAFORO_M = 20
+MIN_PASOS_LINEA_PAUSAS = 3000    # PARADO-FUERA y LENTO-FUERA por línea
+MIN_INSTANTES_LINEA_PAUSAS = 300  # error y MAPA-DETRÁS por línea (criterio del 9/12 y #264)
+LINEAS_PRIORITARIAS = ('33', '13', '31', '24', '36', '46')   # orden #264
+ZONAS = ('parada', 'semaforo', 'fuera')
+
+
+def dibujo_mapa(ctx):
+    """Lo que dibuja hoy el mapa (``continuo_sin_retroceso``) en el intervalo de ``ctx``."""
+    def dibujo(tau):
+        ref = ctx['recibido'] + timedelta(seconds=min((tau - ctx['recibido']).total_seconds(), ctx['retener_s']))
+        m = max(ctx['m0'], min(ctx['tope'], en(ctx['curva'], ref)))
+        return m if ctx['base'] is None else max(ctx['base'], m)
+    return dibujo
+
+
+def semaforos_en_recorrido(rec, puntos, lateral=LATERAL_SEMAFORO_M):
+    """Metros a lo largo de ``rec`` de los semáforos ``[(lat, lon)]`` a ≤ ``lateral`` m del trazado (ordenados)."""
+    xs, ys = [x for x, _ in rec.xy], [y for _, y in rec.xy]
+    x0, x1, y0, y1 = min(xs) - 50, max(xs) + 50, min(ys) - 50, max(ys) + 50
+    metros = []
+    for lat, lon in puntos:
+        x, y = rec.proy.xy(lat, lon)
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            metros += [c[0] for c in rec.candidatos(lat, lon, max_dist=lateral) if c[2] <= lateral]
+    return sorted(metros)
+
+
+def distancia_a_lo_largo(lista, metros):
+    """Distancia de ``metros`` al elemento más cercano de ``lista`` (ordenada); infinito si está vacía."""
+    i = bisect.bisect_left(lista, metros)
+    d = lista[i] - metros if i < len(lista) else float('inf')
+    return min(d, metros - lista[i - 1]) if i > 0 else d
+
+
+def zona(paradas_m, semaforos_m, metros, radio=RADIO_ZONA):
+    if distancia_a_lo_largo(paradas_m, metros) <= radio:
+        return 'parada'
+    if distancia_a_lo_largo(semaforos_m, metros) <= radio:
+        return 'semaforo'
+    return 'fuera'
+
+
+class MedidaPausas:
+    def __init__(self):
+        self.errores, self.saltos = [], []
+        self.c = defaultdict(int)                       # (radio, grupo, zona) -> pasos
+        self.dia = defaultdict(lambda: [0, 0, 0])       # fecha -> [pasos, quieto fuera, lento fuera] (RADIO_ZONA)
+        self.linea = defaultdict(lambda: [0, 0, 0])     # línea -> lo mismo
+        self.error_linea = defaultdict(list)
+        self.detras = [0, 0]
+        # MAPA-DETRÁS por día, línea y franja; saltos > 300 m por día: [instantes o saltos, casos]
+        self.detras_por = defaultdict(lambda: [0, 0])     # ('dia' | 'linea' | 'franja', valor) -> …
+        self.saltos_dia = defaultdict(lambda: [0, 0])
+
+
+def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforos_m, linea, fecha):
+    """Mismo bucle que ``evaluar_viaje`` para la estrategia del mapa, con el dibujo de ``fabrica``."""
+    puntos = [(t, m, p[4] if len(p) > 4 and p[4] else t) for t, m, p in situados]
+    tiempos = [t for t, _m, _r in puntos]
+    paradas_m = [d for _, d in rec.paradas]
+    anterior = None
+    for i, (t_gps, m0, recibido) in enumerate(puntos[:-1]):
+        siguiente_recibido = puntos[i + 1][2]
+        if siguiente_recibido <= recibido or (siguiente_recibido - recibido).total_seconds() > MAX_ESPERA_S:
+            anterior = None
+            continue
+        salida = t_gps
+        if horario and m0 <= rec.paradas[0][1] + ev.CABECERA_M:
+            salida = max(t_gps, horario[0])
+        curva = curva_avance(pred, shape, rec, m0, salida)
+        if salida > t_gps:
+            curva.insert(0, (t_gps, m0))
+        base = anterior(recibido - timedelta(seconds=1)) if anterior else None
+        ctx = {'rec': rec, 'pred': pred, 'shape': shape, 'm0': m0, 't_gps': t_gps, 'recibido': recibido,
+               'salida': salida, 'curva': curva, 'tope': paradas_delante(rec, m0, MAX_PARADAS_ADELANTE),
+               'base': base, 'semaforos': semaforos_m, 'retener_s': RETENER_S}
+        dibujo = fabrica(ctx)
+        if anterior:
+            salto = dibujo(recibido) - base
+            M.saltos.append(salto)
+            M.saltos_dia[fecha][0] += 1
+            M.saltos_dia[fecha][1] += abs(salto) > 300
+        tau = recibido
+        previo_real = previo_dib = None
+        while tau < siguiente_recibido:
+            j = bisect.bisect_right(tiempos, tau) - 1
+            if 0 <= j < len(puntos) - 1 and (puntos[j + 1][0] - puntos[j][0]).total_seconds() <= 330:
+                (ta, ma, _), (tb, mb, _) = puntos[j], puntos[j + 1]
+                real = ma + (mb - ma) * (tau - ta).total_seconds() / max(1.0, (tb - ta).total_seconds())
+                dib = dibujo(tau)
+                err = abs(dib - real)
+                M.errores.append(err)
+                M.error_linea[linea].append(err)
+                detras = dib < real - DETRAS_M
+                M.detras[0] += 1
+                M.detras[1] += detras
+                for clave in (('dia', fecha), ('linea', linea), ('franja', ev.franja(ev.local(tau)))):
+                    M.detras_por[clave][0] += 1
+                    M.detras_por[clave][1] += detras
+                if previo_real is not None:
+                    _anotar_paso(M, dib, dib - previo_dib, real - previo_real, paradas_m, semaforos_m, linea, fecha)
+                previo_dib = dib
+                previo_real = real
+            else:
+                previo_real = None
+            tau += timedelta(seconds=PASO_S)
+        anterior = dibujo
+
+
+def _anotar_paso(M, dib, avance, avance_real, paradas_m, semaforos_m, linea, fecha):
+    quieto = abs(avance) < PARADO_M
+    lento = not quieto and avance < MOVIENDOSE_M
+    mov = avance_real > MOVIENDOSE_M
+    for r in RADIOS_ZONA:
+        z = zona(paradas_m, semaforos_m, dib, r)
+        M.c[(r, 'pasos', 'total')] += 1
+        M.c[(r, 'pasos', z)] += 1
+        if quieto:
+            M.c[(r, 'quieto', z)] += 1
+        if lento:
+            M.c[(r, 'lento', z)] += 1
+        if mov:
+            M.c[(r, 'mov', 'total')] += 1
+            if quieto:
+                M.c[(r, 'mov_quieto', z)] += 1
+        if r == RADIO_ZONA:
+            for g in (M.dia[fecha], M.linea[linea]):
+                g[0] += 1
+                g[1] += quieto and z == 'fuera'
+                g[2] += lento and z == 'fuera'
+
+
+def resumen_pausas(M, por_dia=False):
+    """Cifras de la ficha. Sin número de viajes, instantes ni días; ``por_dia`` solo para el veredicto."""
+    c, sal, err = M.c, M.saltos, M.errores
+    if not err or not sal:
+        return None
+    r = {'error_mediano_m': round(q(err, .5), 1), 'error_p90_m': round(q(err, .9), 1),
+         'saltos_300_pc': round(100 * sum(abs(x) > 300 for x in sal) / len(sal), 2),
+         'retrocesos_10_pc': round(100 * sum(x < -10 for x in sal) / len(sal), 2),
+         'salto_p50_m': round(q([abs(x) for x in sal], .5), 1), 'salto_p90_m': round(q([abs(x) for x in sal], .9), 1),
+         'mapa_detras_pc': round(100 * M.detras[1] / M.detras[0], 2)}
+
+    def pc(k, n):
+        return round(100 * k / n, 2) if n else None
+    for rad in RADIOS_ZONA:
+        tot, mov = c[(rad, 'pasos', 'total')], c[(rad, 'mov', 'total')]
+        r[f'r{rad}'] = {
+            'PARADO_FUERA_pc': pc(c[(rad, 'quieto', 'fuera')], tot),
+            'LENTO_FUERA_pc': pc(c[(rad, 'lento', 'fuera')], tot),
+            'lento_pc': {z: pc(c[(rad, 'lento', z)], tot) for z in ZONAS},
+            'cobertura_pc': {z: round(100 * c[(rad, 'pasos', z)] / tot, 1) if tot else None for z in ZONAS},
+            'quieto_pc': {z: pc(c[(rad, 'quieto', z)], tot) for z in ZONAS},
+            'parado_mapa_pc': pc(sum(c[(rad, 'mov_quieto', z)] for z in ZONAS), mov),
+            'parado_mapa_por_zona_pc': {z: pc(c[(rad, 'mov_quieto', z)], mov) for z in ZONAS}}
+    def detras(dim, valor):
+        n, k = M.detras_por.get((dim, valor), (0, 0))
+        return pc(k, n)
+    r['por_linea'] = {}
+    for l, errores in M.error_linea.items():
+        if len(errores) < MIN_INSTANTES_LINEA_PAUSAS:
+            continue
+        n, f, g = M.linea.get(l, (0, 0, 0))
+        fila = {'error_mediano_m': round(q(errores, .5), 1),
+                'mapa_detras_pc': detras('linea', l), 'prioritaria': l in LINEAS_PRIORITARIAS}
+        if n >= MIN_PASOS_LINEA_PAUSAS:
+            fila.update(PARADO_FUERA_pc=pc(f, n), LENTO_FUERA_pc=pc(g, n))
+        r['por_linea'][l] = fila
+    r['por_franja'] = {v: detras('franja', v) for (dim, v) in sorted(M.detras_por) if dim == 'franja'}
+    if por_dia:
+        r['por_dia'] = {d: {'PARADO_FUERA_pc': pc(f, n), 'LENTO_FUERA_pc': pc(g, n),
+                            'saltos_300_pc': pc(M.saltos_dia[d][1], M.saltos_dia[d][0]),
+                            'mapa_detras_pc': detras('dia', d)}
+                        for d, (n, f, g) in sorted(M.dia.items())}
+    return r
+
+
+def cargar_candidato(texto):
+    """``ruta/al/modulo.py:funcion`` -> la función ``fabrica`` del candidato."""
+    import importlib.util
+    ruta, funcion = texto.rsplit(':', 1)
+    spec = importlib.util.spec_from_file_location('candidato_pausas', ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return getattr(mod, funcion)
+
+
+def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None, por_dia=False, mostrar=print):
+    """Mide la ficha de #326 con los viajes de los ``dias`` anteriores a ``hasta`` (por defecto, hoy a las 00:00 de
+    Madrid). ``semaforos``: [(lat, lon)]."""
+    if hasta is None:
+        hasta = datetime.now(ev.LOCAL).replace(hour=0, minute=0, second=0, microsecond=0)
+    desde = hasta - timedelta(days=dias)
+    mostrar('Cargando GTFS y posiciones…')
+    gtfs = cargar_gtfs(DATOS)
+    with pg.conectar(dsn) as con:
+        viajes = pg.cargar_viajes(con, desde, hasta)
+    pasos = hist.calcular_pasos(gtfs, viajes)
+    modelos = {f: Predictor(gtfs, m) for f, m in ev.modelos_validacion_cruzada(gtfs, viajes, pasos).items()}
+    nombre_linea = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
+    semaforos_rec = {}                  # id(rec) -> (rec, metros); rec se guarda para que su id no se reutilice
+    M = MedidaPausas()
+    for clave in pasos:
+        v = viajes[clave]
+        info = gtfs.viaje(v['trip'])
+        rec = gtfs.recorrido_de_viaje(v['trip'])
+        _p, situados = hist.pasos_de_viaje(gtfs, v['trip'], v['puntos'])
+        if len(situados) < 2:
+            continue
+        if id(rec) not in semaforos_rec:
+            semaforos_rec[id(rec)] = (rec, semaforos_en_recorrido(rec, semaforos))
+        horario = ev.horario_del_viaje(gtfs, v['trip'], v['fecha'], rec)
+        medir_viaje_pausas(M, fabrica, modelos[v['fecha']], info['shape'], rec, horario, situados,
+                           semaforos_rec[id(rec)][1], nombre_linea.get(info['ruta'], info['ruta']), v['fecha'])
+    return resumen_pausas(M, por_dia=por_dia)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--dias', type=int, default=7)
     ap.add_argument('--salida', type=Path, default=INFORMES)
     ap.add_argument('--dsn')
+    ap.add_argument('--pausas', type=Path, metavar='SEMAFOROS_JSON',
+                    help='medida de #326 (PARADO-FUERA, LENTO-FUERA y guardas) con estos semáforos [[lat, lon], …]')
+    ap.add_argument('--candidato', help='con --pausas: dibujo candidato, ruta/modulo.py:fabrica (sin él, el mapa actual)')
+    ap.add_argument('--hasta', help='con --pausas: día (AAAA-MM-DD, Madrid) en cuyas 00:00 acaba la ventana; por defecto hoy')
+    ap.add_argument('--por-dia', action='store_true', help='con --pausas: cifras por día (solo el evaluador)')
     args = ap.parse_args()
+    if args.pausas:
+        import json
+        hasta = (datetime.strptime(args.hasta, '%Y-%m-%d').replace(tzinfo=ev.LOCAL) if args.hasta else None)
+        fabrica = cargar_candidato(args.candidato) if args.candidato else dibujo_mapa
+        r = ejecutar_pausas(json.loads(args.pausas.read_text(encoding='utf-8')), args.dias, args.dsn, fabrica,
+                            hasta=hasta, por_dia=args.por_dia, mostrar=lambda t: print(t, flush=True))
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        return 0
     r = ejecutar(args.dias, args.salida, args.dsn, mostrar=lambda t: print(t, flush=True))
     print(r['texto'])
     print(f"\nInforme en {r['carpeta']}")

@@ -7,6 +7,40 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · La medida de pausas, en `evaluacion_posicion.py` (#326, PR #332)
+- El evaluador integra en `evaluar-posicion --pausas` la medida del registro E-2026-12-17-P1: PARADO-FUERA,
+  LENTO-FUERA, cobertura de zonas y guardas. Así el veredicto de #326 se da con código revisado.
+- Con la misma copia y la misma ventana da cifras idénticas a las del guion del registro. Sin `--pausas`, nada cambia
+  (tampoco el análisis diario). 11 pruebas nuevas; «Falla antes del arreglo» en verde. Revisor: APROBADO, y otra vuelta corta para un commit subido tras la aprobación (desgloses por día, línea y franja; sin cambio de cifras).
+- El candidato del investigador (cdb1930) cumple todas las guardas con los datos de investigación: PARADO-FUERA de
+  5,33 % a 2,34 %, error mediano de 103,0 a 103,2 m, saltos de más de 300 m de 5,2 a 5,6 % (límite +0,5). El
+  veredicto con los días reservados es del evaluador.
+
+## 17/12/2026 (jueves) · sin versión · Registro del experimento de pausas en paradas y semáforos (#326, PR #328)
+- Reanudamos el trabajo (#324 levantada). Dos carriles: #326 (investigador y evaluador) y la app sin ubicación (#295 →
+  #296, frontend-cerca-1).
+- El evaluador registra E-2026-12-17-P1 con la referencia del modelo actual:
+  - error mediano 103 m y p90 312 m; saltos de más de 300 m, 5,2 %;
+  - parado en el mapa, 13,12 %, del que el 85 % es la espera de «nunca hacia atrás»;
+  - parado lejos de paradas y semáforos (PARADO-FUERA), 5,33 %.
+- Revisor: BLOQUEADO en la vuelta 1, APROBADO en la 2. Bloqueó por tres motivos:
+  - la ficha llegó 2,5 min después del primer commit del candidato;
+  - la métrica se podía ganar con un bus que se arrastra despacio en vez de esperar en paradas, y el investigador ya
+    tenía ese cambio (fe628fb);
+  - el sha del guion no era el que midió.
+- Arreglo:
+  - el orden real, con horas;
+  - guardas LENTO-FUERA y quieto-o-lento-fuera, fijadas sin ver cifras del candidato;
+  - la referencia, medida de nuevo con el guion publicado: mismas cifras;
+  - el investigador revirtió fe628fb.
+
+  Su medida exploratoria sobre datos de investigación no cuenta. La reserva no se ha tocado.
+- Lección (en los cuadernos del evaluador): el registro va antes de la primera línea del candidato, y una métrica
+  tiene que ser difícil de ganar sin el comportamiento buscado.
+- Pendiente para el veredicto: candidato congelado, vídeo de repetición e integrar el guion en
+  `evaluacion_posicion.py`. Hallazgo aparte, sin medir: el navegador podría dejar el bus quieto unos 6 s de cada 15 a
+  media calle por el ritmo de peticiones. Tarea después del veredicto.
+
 ## 16/12/2026 (miércoles) · v0.82.2 · Límite por IP con varias personas tras la misma red (#318, PR #323)
 - backend-datos de principio a fin (firmado «Agente: backend»). Revisor: APROBADO en la vuelta 1. Sin probador: no
   cambia lo que se ve.
