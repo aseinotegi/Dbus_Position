@@ -2,7 +2,7 @@
    movimiento.js), último GPS («fantasma»), edades y lista de la hoja. Recibe del resto de la app lo que toca
    (capas, visibilidad, datos) para no depender de app.js. */
 import { esc, color, horaLocal, metros, puntoEn, tramoEntre, mmss, varsPlaca } from './util.js';
-import { objetivoNuevo } from './movimiento.js';
+import { actualizarAnim } from './movimiento.js';
 
 // Vehículos vistos desde arriba, con el frente hacia el norte (se rotan con el rumbo). Usuario (9/12/2026): imágenes
 // propias de autobús de Dbus, Renfe y Euskotren en vez de recuadros; la línea va en una placa de su color encima.
@@ -80,14 +80,12 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       m.gps = v.gps_utc;
       if (m.ant !== ant) { m.marker.setIcon(icono(v, ant, rumboDibujado(m, v))); m.ant = ant; m.rumbo = v.rumbo; if (m.anim) colocar(m); }
       if (r && objetivo != null) {
-        const a = m.anim;
-        if (objetivoNuevo(a, v.via.shape, objetivo) === 'reiniciar') {
-          m.anim = { shape: v.via.shape, r, m: objetivo, t: objetivo, rot: a ? a.rot : null };   // otro viaje: sin animar
-          colocar(m);
-        } else {
-          a.t = Math.max(a.m, objetivo);      // nunca hacia atrás: si el objetivo queda detrás, el bus espera
-          if (estado.alVolver) { a.m = a.t; colocar(m); }
-        }
+        // Con plan (solo con la estimación), el bus lo sigue por tiempo desde que llegó la respuesta (movimiento.js)
+        const u = actualizarAnim(m.anim, { shape: v.via.shape, r, objetivo, plan: estado.verEstimacion ? v.via.plan : null,
+          t0: estado.recibido, ritmo: d.ritmo, edad: d.plan?.edad_s, ahora: performance.now() });
+        m.anim = u.anim;
+        if (u.colocar) colocar(m);            // otro viaje o salto grande: sin animar
+        else if (estado.alVolver) { m.anim.m = m.anim.t; colocar(m); }
       } else {
         m.anim = null;                        // sin recorrido (aún cargando o fuera de él): último GPS tal cual
         m.marker.setLatLng([v.lat, v.lon]);
