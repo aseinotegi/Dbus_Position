@@ -1392,7 +1392,9 @@ html.grande #vl-fallo { zoom: 1.2; }
 /* La píldora: arriba a la izquierda, en Mapa y Cerca, sin tapar ⌖ */
 .pildora-donde { position: absolute; top: 12px; left: 12px; z-index: 600; max-width: calc(100% - 92px); min-height: 44px; padding: 0 16px;
   border: 0; border-radius: 999px; background: #fff; box-shadow: var(--sombra); color: var(--tinta); font: inherit; font-weight: 700;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer; }
+.pildora-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pildora-accion { flex: none; white-space: pre; }
 .pildora-donde:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 @media (min-width: 900px) { body[data-vista="cerca"] .pildora-donde { left: calc(var(--ancho-panel) + 16px); } }
 /* Elegir en el mapa: la cruz en el centro de lo que se ve y, debajo, «Estoy aquí» (las coloca dondeestas.js) */

@@ -5029,7 +5029,8 @@ Object.assign(MAPA, { off() {}, containerPointToLatLng: () => centroMapa });
 const pedidos = [];
 const oir = () => globalThis.addEventListener(og.EVENTO_DONDE, (e) => pedidos.push(e.detail.motivo));
 const ver = () => ({ donde: !el('#donde').hidden, no: !el('#donde-no').hidden, elegir: !el('#donde-elegir').hidden, ultimo: el('#donde-ultimo').hidden ? null : el('#donde-ultimo').textContent,
-  pildora: el('#pildora-donde').hidden ? null : [el('#pildora-donde').textContent, el('#pildora-donde').ariaLabel] });
+  pildora: el('#pildora-donde').hidden ? null : [el('#pildora-donde').innerHTML.replace(/<[^>]+>/g, ''), el('#pildora-donde').ariaLabel],
+  partes: el('#pildora-donde').hidden ? null : [...el('#pildora-donde').innerHTML.matchAll(/<span class="(pildora-\w+)">([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]) });
 
 const puroD = {
   junto: de.puntoDelMapa(43.3004, -1.98, paradas),
@@ -5051,6 +5052,12 @@ for (const l of ['es', 'eu', 'en']) {
   puroD.pildora[l] = { gps: de.textoPildora({ tipo: 'gps' }, ''), nada: de.textoPildora({ tipo: 'ninguno' }, ''), lugar: de.textoPildora({ tipo: 'lugar' }, 'Gros'),
     parada: de.textoPildora({ tipo: 'lugar', origen: 'parada', nombre: 'Boulevard' }, t('Junto a {parada}', { parada: 'Boulevard' })),
     junto: ce.nombreLugar({ origen: 'parada', nombre: 'Parada a' }), punto: ce.nombreLugar({ origen: 'mapa', nombre: 'Punto del mapa' }) };
+}
+puroD.partes = {};
+for (const [l, nombre] of [['eu', 'Gutxi gorabeherako eremua'], ['es', 'Junto a Estación Donostia-Amara']]) {
+  poner(l);
+  const x = de.textoPildora({ tipo: 'lugar' }, nombre);
+  puroD.partes[l] = [x.antes + x.nombre, x.despues];
 }
 poner('es');
 
@@ -5142,6 +5149,44 @@ const flujo = {};
   flujo.mapaAprox = { sinMover, movido, origen: og.origenDe(estado).tipo, aproximada: !!og.origenDe(estado).aproximada, lat: og.origenDe(estado).lat };
   centroMapa = { lat: 43.3004, lng: -1.98 };
 }
+// Revisor de #329 (B1): solo cuenta lo desplazado DENTRO de «Elegir en el mapa» y que la app no haya movido después. Secuencia del revisor:
+// ±5 km → arrastrar en Mapa → la app reencuadra (abrir Cerca) → píldora → «Elegir en el mapa» → desactivado. Las flechas sí cuentan; un
+// movimiento de la app o ⌖ la ponen a cero. Y abrir el selector no desplaza la app entera (B3: sin scrollIntoView)
+{
+  const relojAntes = Date.now;
+  let ahora = 1e6;
+  Date.now = () => ahora;
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  el('#donde-cruz').style = {}; el('#donde-barra').style = {};
+  let saltos = 0;
+  el('#donde').scrollIntoView = () => { saltos += 1; };
+  const disparar = (ev, e) => (contOyentes[ev] || []).forEach((f) => f(e));
+  const mover = () => (mapaOyentes.move || []).forEach((f) => f());
+  const arrastrar = (c) => { disparar('pointerdown', {}); (mapaOyentes.movestart || []).forEach((f) => f()); (mapaOyentes.dragstart || []).forEach((f) => f()); centroMapa = c; mover(); };
+  const movidaDeLaApp = (c) => { ahora += 5000; (mapaOyentes.movestart || []).forEach((f) => f()); centroMapa = c; mover(); };
+  const aqui = () => !el('#donde-aqui').disabled;
+  arrastrar({ lat: 43.365, lng: -1.98 });                  // en Mapa
+  movidaDeLaApp({ lat: 43.3184, lng: -1.98 });              // Cerca vuelve a encuadrar la zona
+  el('#pildora-donde').listeners.click();
+  el('#donde-mapa-b').listeners.click();
+  const secuenciaRevisor = aqui();
+  ahora += 5000;
+  disparar('keydown', { key: 'ArrowUp' }); (mapaOyentes.movestart || []).forEach((f) => f()); centroMapa = { lat: 43.31, lng: -1.98 }; mover();
+  const flechas = aqui();
+  movidaDeLaApp({ lat: 43.3, lng: -1.98 });
+  const trasLaApp = aqui();
+  arrastrar({ lat: 43.31, lng: -1.98 });
+  const otraVez = aqui();
+  ahora += 500;                                             // ⌖ justo después de arrastrar: aun así cuenta como de la app
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 5000 };
+  cerca.tocarUbicacion();
+  const trasBoton = aqui();
+  el('#donde-aqui').listeners.click();
+  flujo.mapaApp = { secuenciaRevisor, flechas, trasLaApp, otraVez, trasBoton, saltos, punto: estado.puntoCerca || null };
+  Date.now = relojAntes;
+  centroMapa = { lat: 43.3004, lng: -1.98 };
+}
 // Tras volver al GPS y recargar sin posición: el lugar guardado sale como «Último lugar» y se recupera en un toque
 {
   const almacen = mem({ [og.CLAVE_PUNTO]: JSON.stringify(lugar), [og.CLAVE_MODO]: 'gps' });
@@ -5187,9 +5232,9 @@ class TestDondeEstas296(unittest.TestCase):
         p = self.s['puro']['pildora']
         for l in ('es', 'eu', 'en'):
             self.assertIsNone(p[l]['gps'], 'con GPS preciso no hay píldora')
-        self.assertEqual(p['es']['lugar'], {'visible': 'Gros · Cambiar', 'etiqueta': 'Estás en Gros. Cambiar'})
+        self.assertEqual({k: p['es']['lugar'][k] for k in ('visible', 'etiqueta')}, {'visible': 'Gros · Cambiar', 'etiqueta': 'Estás en Gros. Cambiar'})
         self.assertEqual(p['es']['nada'], {'visible': '¿Dónde estás?', 'etiqueta': '¿Dónde estás?'})
-        self.assertEqual(p['es']['parada'], {'visible': 'Junto a Boulevard · Cambiar', 'etiqueta': 'Estás junto a Boulevard. Cambiar'})
+        self.assertEqual({k: p['es']['parada'][k] for k in ('visible', 'etiqueta')}, {'visible': 'Junto a Boulevard · Cambiar', 'etiqueta': 'Estás junto a Boulevard. Cambiar'})
         self.assertEqual(p['eu']['parada']['etiqueta'], 'Boulevard ondoan zaude. Aldatu')
         self.assertEqual(p['en']['parada']['etiqueta'], 'You are next to Boulevard. Change')
         self.assertEqual((p['es']['junto'], p['es']['punto']), ('Junto a Parada a', 'Punto del mapa'))
@@ -5229,6 +5274,22 @@ class TestDondeEstas296(unittest.TestCase):
         self.assertFalse(f['movido']['desactivado'], 'tras arrastrar el mapa, cualquier punto vale (también dentro del círculo)')
         self.assertEqual(f['movido']['texto'], 'Punto del mapa')
         self.assertEqual((f['origen'], f['aproximada'], f['lat']), ('lugar', False, 43.31), 'el punto elegido manda sobre la zona')
+
+    def test_un_centro_que_movio_la_app_nunca_vale_en_elegir_en_el_mapa(self):
+        f = self.s['flujo']['mapaApp']
+        self.assertFalse(f['secuenciaRevisor'], 'arrastrar en Mapa y que Cerca reencuadre la zona: «Estoy aquí» no vale (revisor de #329, B1)')
+        self.assertTrue(f['flechas'], 'las flechas desplazan el mapa: cuentan')
+        self.assertFalse(f['trasLaApp'], 'si después la app mueve el mapa, el centro vuelve a ser suyo')
+        self.assertTrue(f['otraVez'])
+        self.assertFalse(f['trasBoton'], '⌖ pone la marca a cero')
+        self.assertIsNone(f['punto'], 'y nada de eso elige un lugar')
+        self.assertEqual(f['saltos'], 0, 'abrir el selector no usa scrollIntoView: desplazaba la app entera (B3)')
+
+    def test_la_pildora_recorta_el_nombre_y_nunca_la_accion(self):
+        p = self.s['puro']['partes']
+        self.assertEqual(p['eu'], ['Gutxi gorabeherako eremua', ' · Aldatu'])
+        self.assertEqual(p['es'], ['Junto a Estación Donostia-Amara', ' · Cambiar'])
+        self.assertEqual(self.s['flujo']['pildora']['conLugar']['partes'], [['pildora-nombre', 'Gros'], ['pildora-accion', ' · Cambiar']])
 
     def test_la_pildora_cambia_el_lugar_en_un_toque_y_escape_devuelve_el_foco(self):
         f = self.s['flujo']['pildora']

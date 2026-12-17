@@ -1492,6 +1492,10 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
         tocar(pag, '#cerca-afinar')
         if not pag.locator('#donde-titulo').is_visible() or pag.evaluate("document.activeElement && document.activeElement.id") != 'donde-titulo':
             fallos.append(f'origen único ({lengua}): «Afinar» debe abrir «¿Dónde estás?», con el foco en su título (#296)')
+        # Solo se desplaza la hoja: la app entera no sube ni la cabecera sale de la pantalla (revisor de #329, B3)
+        sube = pag.evaluate("[document.querySelector('#app')?.scrollTop || 0, document.scrollingElement.scrollTop, Math.round(document.querySelector('.cabecera, header')?.getBoundingClientRect().top ?? 0)]")
+        if any(sube):
+            fallos.append(f'origen único ({lengua}, {ancho} px): «Afinar» desplazó la app (#app, documento, cabecera: {sube}); solo debe moverse la hoja')
         if capturas:
             pag.screenshot(path=f'{capturas}/frontend-cerca-296-afinar-{lengua}-{ancho}.png')
         # «Elegir en el mapa» con la zona aproximada: sin mover el mapa, «Estoy aquí» no da por bueno el punto aproximado; tras arrastrarlo, sí
@@ -1517,6 +1521,29 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
             pag.wait_for_function("!document.querySelector('#donde-aqui').disabled", timeout=3000)
         except PlaywrightTimeout:
             fallos.append(f'origen único ({lengua}): tras arrastrar el mapa (aunque siga en la zona), «Estoy aquí» debe valer')
+        # Si después la app mueve el mapa (encuadre, ⌖), el centro vuelve a ser suyo: «Estoy aquí» deja de valer (revisor de #329)
+        pag.wait_for_timeout(1200)
+        pag.evaluate("(() => { const c = __mapa.getCenter(); __mapa.setView([c.lat - 0.01, c.lng], __mapa.getZoom(), { animate: false }); return 0; })()")
+        try:
+            pag.wait_for_function("document.querySelector('#donde-aqui').disabled", timeout=3000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): tras un movimiento de la app, «Estoy aquí» no debe valer')
+        tocar(pag, '#donde-cancelar')
+        # Secuencia del revisor de #329 (B1): arrastrar en Mapa → píldora (Cerca vuelve a encuadrar la zona) → «Elegir en el mapa»: no vale
+        tocar(pag, '.pestana-app[data-vista="mapa"]')
+        pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
+        pag.evaluate("__mapa.fire('dragstart'); __mapa.panBy([0, -300], {animate: false}); 0")
+        pag.wait_for_timeout(1200)
+        p = pag.evaluate(JS_PILDORA)
+        if not (p['ve'] and p['dentro'] and p['accionEntera']):
+            fallos.append(f'origen único ({lengua}, {ancho} px): con la zona aproximada, la acción de la píldora debe verse entera ({p})')
+        tocar(pag, '#pildora-donde')
+        if not pag.locator('#donde-mapa-b').is_visible():
+            tocar(pag, '#donde-sitio')
+        tocar(pag, '#donde-mapa-b')
+        pag.wait_for_timeout(500)
+        if not pag.evaluate("document.querySelector('#donde-aqui').disabled"):
+            fallos.append(f'origen único ({lengua}): lo arrastrado en Mapa antes de «Elegir en el mapa» no es elegir: «Estoy aquí» no debe valer')
         tocar(pag, '#donde-cancelar')
         # B1 del probador: en Mapa, ⌖ con ±5 km va a la zona y dibuja su círculo; el aviso no pide nada que no se pueda hacer ahí
         tocar(pag, '.pestana-app[data-vista="mapa"]')
@@ -4843,6 +4870,13 @@ CERCA_DESDE = [{'valor': 'B1', 'id': 'B1', 'nombre': 'Gros', 'municipio': 'Donos
 
 
 # #296: la píldora con «Gros» elegido (texto visible y nombre para el lector)
+# La píldora: el nombre se puede recortar, la acción («· Cambiar») nunca (revisor de #329, B2)
+JS_PILDORA = """(() => { const b = document.querySelector('#pildora-donde'), r = b.getBoundingClientRect();
+  const acc = [...b.querySelectorAll('.pildora-accion')], nom = b.querySelector('.pildora-nombre');
+  return { texto: b.textContent, ve: b.checkVisibility(), dentro: r.right <= innerWidth && r.left >= 0,
+    accionEntera: acc.length > 0 && acc.every((a) => { const q = a.getBoundingClientRect(); return a.scrollWidth <= a.clientWidth + 1 && q.right <= r.right && q.left >= r.left; }),
+    nombreRecortado: !!nom && nom.scrollWidth > nom.clientWidth + 1 }; })()"""
+NOMBRE_LARGO = 'Estación Donostia-Amara'
 PILDORA_GROS = {'es': ('Gros · Cambiar', 'Estás en Gros. Cambiar'), 'eu': ('Gros · Aldatu', 'Hemen zaude: Gros. Aldatu'), 'en': ('Gros · Change', 'You are in Gros. Change')}
 NO_GIPUZKOA = {'es': 'Garaiz solo cubre Gipuzkoa', 'eu': 'Garaizek Gipuzkoa', 'en': 'Garaiz only covers Gipuzkoa'}
 
@@ -4982,6 +5016,15 @@ def comprobar_selector(nav, base, cache, lengua, ancho=390, capturas=None):
         ev("window.__mapa.setMaxBounds([[42.9, -2.65], [43.45, -1.7]]); 0")
         if not pag.locator('#donde-barra').is_hidden() or foco(pag) != 'donde-mapa-b':
             fallos.append(f'{donde}: ✕ cierra la elección en el mapa y devuelve el foco a «Elegir en el mapa» ({foco(pag)})')
+        # 8) Un nombre largo («Junto a Estación Donostia-Amara»): se recorta el nombre y «· Cambiar» sigue entera
+        ev(f"localStorage.setItem('plataforma.cerca.punto', JSON.stringify({{ lat: 43.3069, lon: -1.9776, nombre: '{NOMBRE_LARGO}', origen: 'parada' }})); 0")
+        pag.reload(wait_until='load')
+        pag.wait_for_selector('#pildora-donde:not([hidden])', timeout=6000)
+        p = ev(JS_PILDORA)
+        if not (p['ve'] and p['dentro'] and p['accionEntera']):
+            fallos.append(f'{donde}: con un nombre largo, la acción de la píldora debe verse entera ({p})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-296-{lengua}-{ancho}-pildora-larga.png')
     except PlaywrightTimeout as x:
         fallos.append(f'{donde}: no se pudo recorrer ({str(x).splitlines()[0]})')
     ctx.close()

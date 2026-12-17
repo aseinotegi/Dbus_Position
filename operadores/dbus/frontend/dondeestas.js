@@ -2,9 +2,9 @@
    calle/barrio/parada, elegir en el mapa (cruz fija y «Estoy aquí») y el último lugar. Es el contenido de Cerca sin origen y se abre con
    EVENTO_DONDE («Afinar», «Cambiar de lugar», la píldora, ⌖ sin permiso, las fichas) y una sola vez al cerrar la bienvenida.
    Un lugar nunca es «tú» (A9-1, #176). Lo puro va arriba. */
-import { EVENTO_DONDE, enGipuzkoa, origenDe, pedirDonde, NOMBRE_MAX } from './origen.js';
+import { EVENTO_DONDE, enGipuzkoa, origenDe, pedirDonde, NOMBRE_MAX, crearMarcaAMano } from './origen.js';
 import { crearBuscaLugar } from './buscalugar.js';
-import { distHaversine } from './util.js';
+import { distHaversine, esc } from './util.js';
 import { margenesTapados, centroVisible, TAPAN_MAPA } from './centrar.js';
 
 export const CLAVE_DONDE_VISTO = 'plataforma.donde.visto';
@@ -29,14 +29,22 @@ export function textoPildora(o, nombre) {
   if (o.tipo === 'ninguno') return { visible: t('¿Dónde estás?'), etiqueta: t('¿Dónde estás?') };
   // Un punto junto a una parada se lee «Estás junto a Boulevard», no «Estás en Junto a Boulevard» (decisión del equipo)
   const etiqueta = o.origen === 'parada' ? t('Estás junto a {parada}. Cambiar', { parada: o.nombre }) : t('Estás en {lugar}. Cambiar', { lugar: nombre });
-  return { visible: t('{lugar} · Cambiar', { lugar: nombre }), etiqueta };
+  // El nombre se recorta (elipsis) y la acción va siempre entera: «Gutxi gorabeherako ere… · Aldatu», nunca «… · Al…» (revisor de #329)
+  const [antes, despues = ''] = t('{lugar} · Cambiar', { lugar: '\u0000' }).split('\u0000');
+  return { visible: t('{lugar} · Cambiar', { lugar: nombre }), etiqueta, antes, nombre, despues };
 }
+const htmlPildora = (x) => (x.nombre === undefined ? `<span class="pildora-nombre">${esc(x.visible)}</span>`
+  : `${x.antes ? `<span class="pildora-accion">${esc(x.antes)}</span>` : ''}<span class="pildora-nombre">${esc(x.nombre)}</span>`
+    + `<span class="pildora-accion">${esc(x.despues)}</span>`);
 
-export function crearDondeEstas({ estado, mapa, nombreLugar, elegirLugar, ubicacion, abrirVista, alternarHoja, movidoAMano = () => true }) {
+export function crearDondeEstas({ estado, mapa, nombreLugar, elegirLugar, ubicacion, abrirVista, alternarHoja }) {
   const $ = (s) => document.querySelector(s);
   const enCerca = () => document.body.dataset.vista === 'cerca';
   const ls = () => globalThis.localStorage;
   let auto = false, opener = null, eligiendoMapa = false;
+  // Con la zona aproximada, solo vale el centro que la persona desplaza DENTRO de «Elegir en el mapa» y que la app no ha movido después
+  // (regla del cuaderno, crearMarcaAMano): la marca se pone a cero al abrirlo, con ⌖ y con cada movimiento del mapa que hace la app
+  const marca = crearMarcaAMano(mapa);
 
   // El buscador es el de «¿A dónde vas?» (buscalugar.js): sugerencias en la página, botones de 48 px y recuento para el lector
   crearBuscaLugar({ input: $('#donde-buscar'), lista: $('#donde-sug'), recuento: $('#donde-n'),
@@ -72,7 +80,7 @@ export function crearDondeEstas({ estado, mapa, nombreLugar, elegirLugar, ubicac
     const x = textoPildora(o, o.tipo === 'lugar' ? nombreLugar(o).split(' · ')[0] : '');     // «Gros», no «Gros · Donostia»: cabe y se lee
     b.hidden = !x || eligiendoMapa || !(v === 'mapa' || v === 'cerca');
     if (!x) return;
-    b.textContent = x.visible;
+    b.innerHTML = htmlPildora(x);
     b.ariaLabel = x.etiqueta;
   }
 
@@ -87,7 +95,9 @@ export function crearDondeEstas({ estado, mapa, nombreLugar, elegirLugar, ubicac
     if (!enCerca()) abrirVista('cerca'); else alternarHoja?.(true);
     $('#donde').hidden = true;              // para que pintar() decida de nuevo si la vía de elegir sale abierta
     pintar();
-    $('#donde').scrollIntoView?.({ block: 'start' });
+    // Solo se desplaza la hoja: scrollIntoView movía también #app (overflow: hidden) y la cabecera salía de la pantalla (revisor de #329)
+    const cuerpo = $('#hoja-cuerpo'), caja = $('#donde').getBoundingClientRect?.(), arriba = cuerpo?.getBoundingClientRect?.();
+    if (cuerpo && caja && arriba) cuerpo.scrollTop += caja.top - arriba.top;
     $('#donde-titulo').focus?.();
   }
   globalThis.addEventListener?.(EVENTO_DONDE, (e) => abrir(e.detail || {}));
@@ -124,13 +134,13 @@ export function crearDondeEstas({ estado, mapa, nombreLugar, elegirLugar, ubicac
     Object.assign($('#donde-cruz').style, { left: `${c.x - zona.left}px`, top: `${c.y - zona.top}px` });
     Object.assign($('#donde-barra').style, { left: `${c.x - zona.left}px`, top: `${c.y - zona.top + 34}px` });
     punto = puntoDelMapa(c.ll.lat, c.ll.lng, estado.todas);
-    // Con la zona aproximada, el centro sin mover el mapa a mano es esa zona, no una elección (mismo criterio que «Afinar», #322)
-    punto.sinMover = !!origenDe(estado).aproximada && !movidoAMano();
+    punto.sinMover = !!origenDe(estado).aproximada && !marca.movido();
     $('#donde-aqui').disabled = !punto.dentro || punto.sinMover;
     $('#donde-barra-texto').textContent = !punto.dentro ? t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.')
       : punto.sinMover ? t('Para afinar, mueve el mapa hasta tu sitio o activa la ubicación precisa del móvil.') : nombreLugar(punto);
   }
   function abrirMapa() {
+    marca.aCero();
     eligiendoMapa = true;
     document.body.classList.add('eligiendo-mapa');
     alternarHoja?.(false);
@@ -176,5 +186,7 @@ export function crearDondeEstas({ estado, mapa, nombreLugar, elegirLugar, ubicac
   }
   // La píldora sigue a la pestaña (solo en Mapa y Cerca)
   if (globalThis.MutationObserver) new MutationObserver(() => pintarPildora()).observe(document.body, { attributes: true, attributeFilter: ['data-vista'] });
-  return { pintar, abrir, cerrar };
+  // ⌖: el mapa vuelve a donde lo pone la app, así que lo movido antes ya no cuenta
+  const aCero = () => { marca.aCero(); if (eligiendoMapa) alMover(); };
+  return { pintar, abrir, cerrar, aCero };
 }

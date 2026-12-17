@@ -31,11 +31,10 @@ rejillas de markercluster, en `frontend-mapa.md`.
   mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
 - **Respuestas viejas** (#209): turno `v.pedida`, la anterior se descarta. «En directo» solo si todos los vehículos lo son.
 - **Madrugada y hora pasada** (#204, #247): 24:21 es 00:21 «(+1 día)»; una hora pasada pide mañana; ver `cuandoAlActualizar`.
-- **Viajes largos y la ruta bajo la hoja** (#209): ver `frontend-mapa.md`. Probar a 360, 375, 390 y 412 px, letra grande y CPU
-  frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
+- **Viajes y textos largos** (#209, ver `frontend-mapa.md`): 360, 375, 390 y 412 px, letra grande, CPU frenada y nombres reales en eu;
+  botones ≥ 48/44 px sin solaparse (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
 - **GPS de prueba sin `accuracy` = imprecisa** (Playwright da 0); **Leaflet ignora `setView` durante un zoom animado**: `irAMi` espera a `zoomend` (#295).
 - **Panes que la atenuación no cubría** (#217, #218): cada capa en un pane propio decide qué hace con un viaje (`PANES`, mapa.js).
-- **Textos largos** (#209): nombres reales en eu y a 360 px; filas y botones ≥ 48/44 px sin solaparse.
 - **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`; la etiqueta de la API
   va en `.adv-etiqueta`, nunca en `.etq`.
 - **Texto para el lector** (#234): `oido(clave, visible)` parte la traducción por el hueco y deja lo de alrededor en
@@ -55,26 +54,27 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Nada que la persona deba ver espera a una cadena de peticiones** (#282): lo que no necesita datos sale al arrancar.
 - **Los dobles del DOM de test_frontal son parciales** (#140): en código nuevo, propiedades (`ariaBusy`, `className`), nodos buscados al
   usarlos y, en el arnés de app.js, nombres de nivel superior únicos (un módulo nuevo va en su lista; quita `export {…} from`).
-- Buscar «de ti» en inglés con `near you` a secas: «near your approximate area» lo contiene. Con `\b` (`HABLA_DE_TI`, #295).
-- **Una región viva que aparece a la vez que su texto no se anuncia**: el `<p role="status">` de la nota está siempre en el documento.
-  Cifra y unidad con espacio duro (`\u00a0`; `\u2011` en «min-ko»): «30 / s» y «3 min- / ko» se partían (#286).
+- **Una región viva que aparece a la vez que su texto no se anuncia** (el `role="status"` siempre en el documento). Cifra y unidad con
+  espacio duro (`\u00a0`, `\u2011`, #286). «de ti» en inglés con `\b` («near your approximate area» contiene `near you`, #295).
 - **Conservar un dato viejo sin quitarle lo que afirma** (#286, revisor y probador, C1): seguía «● en directo» y, una hora
   después, «Hendaia 4 min» de un tren ya pasado. Lo viejo va sin etiqueta y con hora de reloj, sin los pasos ya pasados
   (`pasosVigentes`); `TestCercaFallos140` lo exige. Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
 - **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
   denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
   cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
-- **Probar ⌖ y «Afinar» también en Mapa, y un aviso nunca pide algo sin dar la forma de hacerlo** (#322, probador): ⌖ con ±5 km
-  llevaba el mapa a una zona vacía sin círculo (solo se dibujaba en la capa de Cerca) y el aviso decía «Dinos dónde estás» sin botón;
-  «Afinar» ofrecía «Usar el centro del mapa» con el mapa en la propia zona y convertía la posición mala en un lugar que mandaba.
-  La zona la dibuja `origen.js` en todas las pestañas. **No bloquear por «dentro del círculo»**: ±5 km es casi todo Donostia y dejaba
-  sin botón a quien arrastra el mapa a su calle. Se bloquea solo lo no elegido: el mapa sin desplazar a mano (la distancia no sirve: Cerca encuadra).
-  «A mano» es solo lo que desplaza el centro (arrastrar, flechas), no acercar ni Tab; y si se oculta lo que tenía el foco, pásalo al botón (revisor).
+- **Probar ⌖ y «Afinar» también en Mapa; un aviso nunca pide algo sin dar la forma de hacerlo** (#322, probador): la zona la dibuja
+  `origen.js` en todas las pestañas y el aviso pasajero solo informa.
+- **REGLA (tres vueltas, #322 B2 → revisor #322 → revisor #329): un centro del mapa solo es una elección si la persona lo desplazó
+  DESPUÉS de empezar a elegir y la app no lo ha movido desde entonces.** Una sola marca, `crearMarcaAMano` (origen.js): arrastrar o
+  flechas la ponen; acercar o Tab no; todo `movestart` sin gesto reciente sobre el mapa (encuadre de Cerca, ⌖, flyTo) y el inicio de
+  elegir la ponen a cero. Nada de «dentro del círculo» ni distancias. Cada prueba nueva de esto encadena: arrastrar → la app mueve →
+  elegir → no vale. Si se oculta lo que tenía el foco, pásalo al botón.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - **Dos tandas de Chromium a la vez** (#322): esperar SIEMPRE a que `pgrep -f "[c]hrome-headless"` no devuelva nada.
 - **Lo nuevo arriba del mapa pisa a lo que ya estaba** (#296): bajar los avisos con `body:has(#pildora-donde:not([hidden]))`; el humo mide solapes.
-- **«Elegir en el mapa» con la zona aproximada** (#296): el mismo criterio; `movidoAMano` lo lleva `cerca.js` y se lo pasa a `dondeestas.js`.
+- **«Elegir en el mapa»** (#296): la REGLA con su propia marca (a cero en `abrirMapa`). Píldora: se recorta el nombre, nunca «· Cambiar».
+  `scrollIntoView` mueve también `#app` (overflow: hidden): desplazar solo `#hoja-cuerpo` (revisor de #329).
 - **El mapa no sale de Gipuzkoa** (`maxBounds`, #296): «Estoy aquí» desactivado fuera solo se prueba quitando los límites en el humo.
 - «Falla antes» exige que fallen TODAS las pruebas nuevas y por aserción: una que ya pasa en main va dentro de otra que falla (#140);
   `re.search(...).group()` sobre main da error, no fallo: `assertIsNotNone` antes (#296).

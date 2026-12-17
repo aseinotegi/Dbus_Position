@@ -63,6 +63,24 @@ export const claveOrigen = (o) => (o.tipo === 'lugar' ? (o.aproximada ? 'aprox' 
 // «±300 m», «±5 km» (espacio duro: la cifra no se separa de su unidad)
 export const textoPrecision = (m) => (!Number.isFinite(m) ? '?' : m < 1000 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${Math.round(m / 1000)} km`);
 
+// ¿Ha desplazado la persona el mapa ella misma desde la última vez que lo movió la app? (#322 y #296, dos vueltas: un centro que puso la
+// app no es un sitio elegido). Solo cuenta lo que desplaza el centro: arrastrar o las flechas (acercar, pellizcar o un Tab, no). Cualquier
+// movimiento que empieza sin un gesto reciente sobre el mapa es de la app (encuadre de Cerca, ⌖, flyTo) y pone la marca a cero; quien
+// pregunta la pone a cero también al empezar a elegir (`aCero`)
+export const GESTO_RECIENTE_MS = 1000;
+export function crearMarcaAMano(mapa, ahora = () => Date.now()) {
+  let movido = false, gesto = -Infinity;
+  const c = mapa.getContainer?.();
+  const persona = () => { gesto = ahora(); };
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'touchend', 'wheel']) c?.addEventListener?.(ev, persona, { passive: true });
+  mapa.on?.('drag', persona);
+  mapa.on?.('dragend', persona);          // la inercia de un arrastre largo es un panBy (movestart) justo después: sigue siendo de la persona
+  c?.addEventListener?.('keydown', (e) => { persona(); if (/^Arrow/.test(e?.key || '')) movido = true; }, { passive: true });
+  mapa.on?.('dragstart', () => { gesto = ahora(); movido = true; });
+  mapa.on?.('movestart', () => { if (ahora() - gesto > GESTO_RECIENTE_MS) movido = false; });
+  return { movido: () => movido, aCero: () => { movido = false; } };
+}
+
 // Pide el selector «¿Dónde estás?» (`motivo`: 'afinar', 'cambiar', 'ficha'…). Quien lo pinta escucha EVENTO_DONDE en `window`
 export function pedirDonde(motivo = '') {
   const E = globalThis.CustomEvent;
