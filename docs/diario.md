@@ -7,6 +7,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · El servidor sabe servir el plan del bus, apagado (#326, PR #337)
+- backend-datos, de principio a fin. Con `--plan-dibujo`, cada bus lleva `via.plan`: dónde estará en los próximos
+  30 s, generado con el dibujo en marcha de #338. Sin la opción, la respuesta es idéntica byte a byte.
+- Revisor: vuelta 1 APROBADO, con dos condiciones para encender la opción.
+  - Un GPS que el servidor ve hasta 20 s tarde podía dejar el plan detrás del navegador. Ahora se ancla en «visto»: un
+    segundo revisor lo simuló con dos navegadores y pasó de 483 casos a 0.
+  - El coste por petición: la respuesta se guarda 1 s, con `plan.edad_s`, y pasa de unas 20 peticiones/s a más de 100.
+
+  Vuelta 2 APROBADO.
+- Entra con squash: la rama arrastraba los commits de #338 con `semaforos.json`, y el árbol final ya no lo trae.
+- Para encenderla en producción falta el veredicto, que el director genere `semaforos.json` en el volumen del mapa y
+  que operacion confirme el coste con tráfico real.
+
 ## 17/12/2026 (jueves) · sin versión · Medida final de P2 y adenda 2 (#326, PR #342 y #345)
 - **Adenda 2 de P2 (PR #342)**, aprobada en la vuelta 2. Registra antes de cualquier medida reservada:
   - el retraso de consulta simulado (0–20 s, por GPS y sin desordenarlos);
