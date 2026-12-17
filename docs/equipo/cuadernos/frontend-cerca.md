@@ -12,7 +12,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   dónde estás»). Escape/«Cerrar» devuelven el foco al campo y la lista (mismo scroll si el origen no cambió). ✕ solo borra el destino.
   Recientes: 5 destinos en `plataforma.destinos`, nunca en una petición. Sin conexión, Origen ofrece recientes y paradas guardadas.
   Al arrancar solo se escucha el GPS con el permiso ya concedido (`arrancar`, estado `sin-pedir`). «Toca el mapa» = chincheta de
-  frontend-mapa (#355, `window.Chincheta`, con `inicial` para el teclado). Cerca avisa de cada cambio de origen con `garaiz:origen`.
+  frontend-mapa (#355, `window.Chincheta`, sin `inicial`). Cerca avisa de cada cambio de origen con `garaiz:origen`.
   Humo `comprobar_de_donde_a_donde` (denegado, ±5 km, denegado siempre). Tras seguir un bus, la hoja vuelve a su posición (`seguir.js`).
 - **Cerca en reposo** (#349 B): hoja de tres posiciones en el móvil (`data-pos` barra/reposo/entera; `alternarHoja(true)` sube a reposo,
   `false` a la barra, sin nada el paso siguiente; con un viaje, barra↔entera). Reposo = `altoReposo` (40 % de `visualViewport`, ≥ 256 px,
@@ -24,8 +24,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en Gipuzkoa** (`plataforma.origen.modo`;
   tras ⌖ sin ella, `estado.gpsPendienteHasta`, 30 s, ver la tabla del estratega en #322); el lugar ya no se borra («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
   `pedirDonde` devuelve si alguien marcó `detail.atendido`; sin panel, «Afinar» explica cómo afinar. El centro del mapa ya no se elige (#322).
-- **«Cuándo»** (#209): atajos con la hora de `Europe/Madrid`. Con un viaje, la lista y las marcas de Cerca se apartan y vuelven al cerrar.
-- **Filas del viaje** (#234, #236, #247): orden por llegada (`ordenarOpciones`, índices en `v.datos.itinerarios`); cada 30 s
+- **Filas del viaje** (#234, #236, #247; «Cuándo» con la hora de `Europe/Madrid`, #209): orden por llegada (`ordenarOpciones`, índices en `v.datos.itinerarios`); cada 30 s
   (`crearRevision`) se marcan las que ya no dan tiempo sin cambiar altos; ↻ junto a `#hoja-asa`. La lista nunca se pide sola.
 - **Lo que sale del móvil**: el plan, `fecha` y `hora` siempre y coordenadas a 5 decimales (~1 m) (#209); el buscador,
   `cerca` a 3 decimales (#250), del origen de `origenDe` (`cerca()` en las opciones manda).
@@ -35,8 +34,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
   (`Retry-After`), como mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
-- **Respuestas viejas** (#209): turno `v.pedida`. «En directo» solo si todos lo son. Cada capa en su pane (`PANES`, #217).
-  A pie (#255): `trazoPie` usa el `trazado` o la recta si no vale.
+- **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son; cada capa en su pane (#217); `trazoPie` (#255).
 - **Madrugada y hora pasada** (#204, #247): 24:21 es 00:21 «(+1 día)»; hora pasada → mañana; «Actualizar» con el momento pasado → «Ahora».
 - **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes. En C, la
   distancia de «Estación Amara» a 360 px pasa a la segunda línea: no cabe sin cortar nombres (queda para el probador).
@@ -76,5 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
   «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
+- **Un control que aún no vale dice qué hacer; con dos campos, una sola lista y lo escrito no se borra** (#361, probador): la chincheta con
+  `inicial` salía clavada y «Estoy aquí» muerto (ahora sin `inicial`: «Toca el mapa donde estás»); `escrito` guarda lo tecleado en Origen.
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).

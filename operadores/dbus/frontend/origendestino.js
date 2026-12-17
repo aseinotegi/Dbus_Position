@@ -46,11 +46,13 @@ const htmlReciente = (d, i) => `<li><button type="button" class="adv-reciente" d
 
 // `cerca`: elegirLugar, usarGps/tocarUbicacion y nombreLugar; `irADestino(d)` abre el viaje (planifica.js); `replanificar()` lo repite
 // con el origen nuevo; `chincheta`: el módulo de frontend-mapa (o null si no está: entonces no se ofrece «Toca el mapa»)
-export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestino, replanificar, hayViaje, cerrarViaje, ponerHoja, chincheta = null, paradasGuardadas = () => [] }) {
+export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestino, replanificar, hayViaje, cerrarViaje, ponerHoja, chincheta = null, paradasGuardadas = () => [],
+  cerrarSugDestino = () => {} }) {
   const $ = (s) => document.querySelector(s);
   const APARTADOS = ['#cerca-nota', '#cerca-fallo', '#cerca-panel', '#cerca-donde', '#cerca-dinos', '#cerca-lista', '#cerca-acciones'];
   const panel = $('#panel-cerca'), hasta = $('#adv-hasta'), desde = $('#adv-desde');
-  let abierto = false, callar = false, antes = null, eligiendo = null;
+  // `escrito`: lo tecleado en Origen sin elegir aún una sugerencia; se queda en el campo hasta que cambie el origen (probador de #361)
+  let abierto = false, callar = false, antes = null, eligiendo = null, escrito = null;
   const pin = () => chincheta || globalThis.Chincheta || null;
   const abiertoAhora = () => abierto;
 
@@ -61,13 +63,15 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   // El origen elegido es el lugar de Cerca (se guarda en el móvil); la lista se rehace detrás, sin mover el foco. Si hay viaje, se repite
   // con el origen nuevo; si no, el siguiente paso es Destino
   function elegirOrigen(l) {
+    escrito = null;
     cerca.elegirLugar(l, { foco: false });
     pintarOrigen();
     if (hayViaje()) replanificar(); else enfocar(hasta);
   }
   function pintarOrigen() {
     const o = origenDe(estado);
-    busca.poner(textoOrigen(o, nombreLugar));
+    if (escrito && escrito.clave === claveOrigen(o)) desde.value = escrito.texto;      // lo escrito no se borra sin avisar
+    else { escrito = null; busca.poner(textoOrigen(o, nombreLugar)); }
     $('#adv-usar-yo').hidden = o.tipo === 'gps';
     $('#adv-mapa').hidden = !pin();
   }
@@ -123,7 +127,10 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     antes = null;
     enfocar(hasta);
   }
-  hasta.addEventListener('focus', () => { if (!callar && !abierto) abrir(); });
+  // Una sola lista de sugerencias, la del campo activo (probador de #361). Al volver a un Destino vacío (también tras ✕), los recientes
+  hasta.addEventListener('focus', () => { busca.cerrar(); if (!callar && !abierto) abrir(); else pintarRecientes(); });
+  desde.addEventListener('focus', () => cerrarSugDestino());
+  desde.addEventListener('input', () => { escrito = desde.value.trim() ? { texto: desde.value, clave: claveOrigen(origenDe(estado)) } : null; });
   hasta.addEventListener('click', () => { if (!abierto) abrir(); });
   hasta.addEventListener('input', pintarRecientes);
   $('#adv-cerrar').addEventListener('click', cerrar);
@@ -135,7 +142,12 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     cerrar();
   });
   // Sin conexión, al entrar en Origen ya se ofrecen los sitios que hay en el móvil
-  desde.addEventListener('focus', () => { if (globalThis.navigator?.onLine === false) busca.sinRed(); else desde.select?.(); });
+  // Con algo escrito sin elegir, vuelven sus sugerencias
+  desde.addEventListener('focus', () => {
+    if (globalThis.navigator?.onLine === false) busca.sinRed();
+    else if (escrito && typeof globalThis.Event === 'function') desde.dispatchEvent?.(new globalThis.Event('input'));
+    else desde.select?.();
+  });
   $('#adv-borrar-recientes').addEventListener('click', () => {
     try { globalThis.localStorage.removeItem(CLAVE_DESTINOS); } catch { /* sin almacén */ }
     pintarRecientes();
@@ -144,15 +156,10 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   $('#adv-usar-yo').addEventListener('click', () => { cerca.tocarUbicacion(); pintarOrigen(); });
   // «Toca el mapa»: la chincheta de frontend-mapa (#355) oculta la hoja mientras se elige y devuelve el foco a quien la abrió. Trae el nombre:
   // la parada a menos de 300 m (origen 'parada') o «Punto del mapa» ('mapa'); fuera de Gipuzkoa no deja confirmar, pero se comprueba igual
-  // `inicial` (para poder moverla con el teclado): el origen de ahora o, sin él, el centro del mapa si está en Gipuzkoa. Solo se ve: «Estoy
-  // aquí» no vale hasta que la persona la pone o la mueve (#355)
-  const inicialChincheta = () => {
-    const o = origenDe(estado), c = mapa?.getCenter?.();
-    if (o.tipo !== 'ninguno') return { lat: o.lat, lon: o.lon };
-    return c && enGipuzkoa(c.lat, c.lng) ? { lat: c.lat, lon: c.lng } : null;
-  };
+  // Sin `inicial` (probador de #361): hasta el primer gesto la barra dice «Toca el mapa donde estás» y no hay chincheta que parezca valer
+  // sin poder confirmarse. Con el teclado, el camino es escribir el sitio en Origen
   $('#adv-mapa').addEventListener('click', () => {
-    eligiendo = pin()?.elegir({ inicial: inicialChincheta(),
+    eligiendo = pin()?.elegir({ inicial: null,
       alConfirmar: ({ lat, lon, parada, origen }) => {
         eligiendo = null;
         if (!enGipuzkoa(lat, lon)) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); enfocar($('#adv-mapa')); return; }
@@ -162,6 +169,20 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
       alCancelar: () => { eligiendo = null; enfocar($('#adv-mapa')); },
       alUsarUbicacion: () => { eligiendo = null; pintarOrigen(); enfocar(hasta); } }) || null;
   });
+  // Las sugerencias, enteras a la vista: si la lista pasa del fondo de la hoja (detrás está la barra de pestañas), la hoja sube lo que falte,
+  // sin que el campo salga por arriba (probador de #361: a 390 px solo asomaba una)
+  const aLaVista = (lista, campo) => {
+    const cuerpo = $('#hoja-cuerpo');
+    if (!abierto || lista.hidden || !lista.children?.length || !cuerpo?.getBoundingClientRect) return;
+    const c = cuerpo.getBoundingClientRect(), falta = lista.getBoundingClientRect().bottom - c.bottom;
+    if (falta > 0) cuerpo.scrollTop += Math.max(0, Math.min(falta, campo.getBoundingClientRect().top - c.top - 8));
+  };
+  if (typeof globalThis.MutationObserver === 'function') {
+    [['#adv-sug-desde', desde], ['#adv-sug-hasta', hasta]].forEach(([sel, campo]) => {
+      const lista = $(sel);
+      if (lista) new globalThis.MutationObserver(() => aLaVista(lista, campo)).observe(lista, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+    });
+  }
   // «¿Dónde estás?» (Afinar, «Cerca de…», «Dinos dónde estás», las fichas): el panel abierto en Origen
   globalThis.addEventListener?.(EVENTO_DONDE, (e) => {
     if (document.body.dataset.vista !== 'cerca') return;      // solo se pide desde Cerca; fuera, quien pide da otra salida
