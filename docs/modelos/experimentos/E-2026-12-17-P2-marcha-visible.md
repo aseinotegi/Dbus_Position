@@ -196,7 +196,9 @@ Recoge las notas del revisor al PR #340 y dos decisiones del maestro.
 - Es el **simulado** de 0 a 20 s de la adenda 1, no el real, aunque producción llegue a registrarlo. Decisión del
   maestro, tomada antes de medir.
 - `r` se calcula como `crc32('retraso|<clave del viaje>|<recibido en segundos UNIX enteros>') mod 20001`, en
-  milésimas de segundo (de 0 a 20,000 s).
+  milésimas de segundo (de 0 a 20,000 s). La clave del viaje es la misma que usan `en_muestra` y `fase` en
+  `evaluacion_navegador.py`: la clave de `pasos` en `evaluacion_posicion.ejecutar_pausas`. Se usa el instante de
+  recepción y no la hora del GPS que decía la adenda 1.
 - Orden: `visto_n = máx(visto_{n−1}, recibido_n + r_n)`. Un GPS posterior nunca se ve antes que el anterior (en el
   servidor, lo recibido entre dos consultas aparece a la vez) y nunca se vuelve a uno anterior.
 - **El retraso se aplica a la referencia y al candidato, en el servidor (A y C) y en el navegador (B)**: hasta
@@ -218,9 +220,11 @@ su propia regla de no retroceder. Para cada GPS nuevo del mismo viaje:
 El navegador simulado recibe el plan de la petición tal como sale de ahí. Las dos diferencias que anota frontend-mapa
 en el PR #341 no cambian la medida:
 
-- **El segundo 0 es la llegada de la respuesta, no la petición.** Con una respuesta guardada 1 s (`plan.edad_s`) y
-  una red normal, el desfase es de 1–2 s. El plan se sigue por la hora absoluta, así que solo retrasa ese tiempo el
-  cambio de plan.
+- **El segundo 0 es la llegada de la respuesta, no la petición.** En el #341 (`a010aae`), la app hace coincidir el
+  segundo `plan.edad_s` del plan (lo que la respuesta lleva guardada en el servidor) con el instante en que le llega
+  la respuesta. Así descuenta la caché del servidor, pero no el tiempo de red, que no conoce. Todo el plan va, por
+  tanto, retrasado ese tiempo de red, unas décimas de segundo. No cambia dónde espera el bus ni las medidas de B, y
+  la simulación lo ignora.
 - **La app dibuja de forma continua, no por 31 puntos.** Interpolar entre puntos de 1 s da lo mismo que evaluar el
   dibujo en segundos enteros.
 
@@ -231,9 +235,10 @@ más de 30 m. La zona de la medida se desplaza igual que el bus, así que la med
 bus espera antes de la parada. Backend lo corrige en un PR aparte. Desde entonces:
 
 - la medida (zonas, ciudad, tramos), la referencia y el candidato usan las **posiciones corregidas** del commit de
-  backend fusionado, que el veredicto nombrará;
+  backend fusionado. Ese commit y el del código de la medida **quedan fijados antes de cualquier medida con los días
+  reservados**, y el veredicto los nombra;
 - **la referencia se vuelve a medir** en `exp_investigacion` con esas posiciones y con el retraso del punto 1, y se
-  publica antes del veredicto. **Las cifras anteriores (P1 y la cabecera de P2: 103/312 m, 5,2 %, 5,33 %…) dejan de
+  publica antes de cualquier medida con los días reservados. **Las cifras anteriores (P1 y la cabecera de P2: 103/312 m, 5,2 %, 5,33 %…) dejan de
   ser comparables**: todos los umbrales relativos («referencia + …») se aplican contra la referencia nueva, medida en
   los mismos días reservados.
 
@@ -241,8 +246,18 @@ bus espera antes de la parada. Backend lo corrige en un PR aparte. Desde entonce
 
 Las posiciones de parada cambian también la llegada para todo el mundo, no solo el dibujo: la proyección de los GPS,
 los tiempos de tramo y la detección del paso. LL-ANTES ya vigila llegar antes de lo dicho, pero no el error de los
-minutos. Por eso, con la llegada de producción (C) calculada con las posiciones antiguas frente a las corregidas, en
-los días reservados (modelos de tramos entrenados sin ellos), con la población de `evaluacion.evaluar`:
+minutos. Por eso se compara la llegada de producción (C) calculada con las posiciones antiguas frente a la calculada
+con las corregidas, en los días reservados, con los modelos de tramos de cada versión entrenados sin esos días.
+
+- **La misma verdad.** Las dos versiones se puntúan contra los **mismos pasos observados**: los que salen de
+  proyectar los GPS sobre el recorrido con las **posiciones corregidas**, que son las de la marca real de la parada.
+- **La misma población.** Son las previsiones de `evaluacion.evaluar` (las que se hacen en cada GPS recibido, a cada
+  parada por delante con paso real entre 0 y 60 min después y con retraso de Dbus vigente). Solo cuentan los pares
+  (GPS, parada) para los que **las dos versiones** dan previsión y hay paso observado con las posiciones corregidas.
+- **Sin el retraso de 0–20 s.** La llegada de producción se calcula al recibir cada GPS y no depende del dibujo. El
+  retraso con que el servidor del mapa ve el GPS sería el mismo en los dos lados, y no ayudaría a separar el efecto
+  de las posiciones.
+- **Por línea**: las «≥ 300 llegadas» se cuentan en esa población común, con los pasos de las posiciones corregidas.
 
 | Medida (llegada C, posiciones corregidas frente a antiguas) | Umbral |
 | --- | --- |
@@ -251,8 +266,18 @@ los días reservados (modelos de tramos entrenados sin ellos), con la población
 | Cada línea con ≥ 300 llegadas | mediana ≤ +10 s, p90 ≤ +30 s (criterio del 9/12) |
 | LL-ANTES (#264) | umbrales del README (conjunto +0,2 pp, día +0,5 pp, línea +2 pp, 16–20 h +1 pp, prioritarias +1 pp) |
 
-Si falla, el arreglo de posiciones no se despliega tal cual, aunque el candidato de P2 cumpla. Esta guarda va en el
-mismo PR del código de la medida, con su prueba.
+Esta guarda va en el mismo PR del código de la medida, con su prueba.
+
+**5. Qué pasa con P2 según la guarda de llegada** (decisión del maestro, antes de medir).
+
+En la misma tanda del veredicto, P2 (referencia y candidato, con el retraso y el anclaje) se mide **de las dos
+maneras**: con las posiciones de parada corregidas y con las antiguas.
+
+- **Si la guarda de llegada pasa**: cuenta la medida con las posiciones corregidas, que se despliegan.
+- **Si falla**: las posiciones corregidas no se despliegan y el veredicto de P2 es el de la medida con las posiciones
+  antiguas, con su propia referencia.
+
+Se publican las dos medidas en cualquier caso.
 
 ## Resultado
 
