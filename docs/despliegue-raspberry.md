@@ -381,7 +381,7 @@ y ejecutado como `as` con una regla de sudo de órdenes fijas (`plataforma/despl
 printf '2026-12-10\n2026-12-12\n2026-12-13\n' | sudo -u as /usr/local/sbin/mugituz-experimentos reservar  # evaluador
 sudo -u as /usr/local/sbin/mugituz-experimentos preparar                 # restaura la última copia verificada
 sudo -u as /usr/local/sbin/mugituz-experimentos estado                   # copia, huella, tamaños, contenedor
-sudo -u as /usr/local/sbin/mugituz-experimentos conexion-investigacion   # postgresql://lector_investigacion:…/exp_investigacion
+sudo -u as /usr/local/sbin/mugituz-experimentos conexion-investigacion   # postgresql://lector_investigacion:***@…/exp_investigacion
 sudo -u as /usr/local/sbin/mugituz-experimentos conexion-evaluacion      # solo el evaluador: …/exp_completa
 sudo -u as /usr/local/sbin/mugituz-experimentos parar                    # libera la memoria; los datos se quedan
 sudo -u as /usr/local/sbin/mugituz-experimentos arrancar
@@ -392,8 +392,15 @@ Los días reservados llegan por la entrada estándar (fechas `AAAA-MM-DD`, no fu
 de los lectores las crea la primera `preparar`; antes, `conexion-*` responde que la base aún no está preparada. Son los
 mismos permisos de Unix para el evaluador y el investigador (los dos son `equipo`): la separación entre
 `exp_completa` y `exp_investigacion` la dan los roles de PostgreSQL y las instrucciones de cada agente, no el sistema.
-Para conectarse desde `equipo`, el entorno de `verificar-local.sh` ya tiene psycopg:
-`~/.local/share/gipuzkoa-equipo/venv/bin/python -c "import psycopg; psycopg.connect('<cadena>')"`.
+`conexion-*` muestra la cadena con la clave tapada (`postgresql://lector_investigacion:***@127.0.0.1:55432/…`) y
+deja la completa, sin mostrarla, en `/var/lib/mugituz-experimentos-conexion/<rol>.url` (de `as`, grupo `equipo`,
+0640; la carpeta la crea `instalar.sh`). La clave no se copia en la terminal, en un PR ni en un registro: se lee desde el
+programa. El entorno de `verificar-local.sh` ya tiene psycopg:
+
+```bash
+sudo -u as /usr/local/sbin/mugituz-experimentos conexion-investigacion     # renueva el fichero; muestra :***@
+~/.local/share/gipuzkoa-equipo/venv/bin/python -c "import psycopg; psycopg.connect(open('/var/lib/mugituz-experimentos-conexion/lector_investigacion.url').read().strip())"
+```
 
 Instalar o actualizar (como root, **desde la copia de producción de `as`** con main revisada):
 `cd /home/as/Dbus_Position && sudo sh plataforma/despliegue/experimentos/instalar.sh`. Copia el guion y valida la

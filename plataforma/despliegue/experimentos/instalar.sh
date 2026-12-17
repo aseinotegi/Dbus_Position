@@ -15,6 +15,8 @@ version=$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 0)
 [ "${version%%.*}" -ge 28 ] 2>/dev/null || echo "Aviso: Docker $version; conviene la 28 o posterior" >&2
 
 install -d -o as -g as -m 0700 /var/lib/mugituz-experimentos
+# Cadenas de conexión completas para el programa de equipo, sin que pasen por la pantalla (setgid: grupo equipo)
+install -d -o as -g equipo -m 2750 /var/lib/mugituz-experimentos-conexion
 install -o root -g root -m 0755 mugituz_experimentos.py /usr/local/sbin/mugituz-experimentos
 
 install -o root -g root -m 0440 sudoers /etc/sudoers.d/.030_mugituz-experimentos.nuevo
