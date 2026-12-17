@@ -32,8 +32,14 @@ Frente a M, con el mismo retraso y el mismo anclaje:
 Todo va detrás de un ajuste apagado por defecto, sobre el dibujo en marcha de M (`Predictor.dibujo(...,
 marcha=True)` y el plan del servidor).
 
-- **a) Semáforos agrupados en 70 m.** Las anclas que encadenan huecos de menos de 70 m forman un grupo. El bus para
-  una sola vez en cada grupo: en la parada si el grupo tiene una y, si no, en el primer semáforo.
+- **a) Semáforos agrupados en 70 m, con un largo máximo de grupo de 150 m.** Un grupo encadena anclas (paradas y
+  semáforos) mientras se cumplan las dos condiciones: el hueco con la anterior es de menos de 70 m y el ancla está a
+  ≤ 150 m de la primera del grupo. La que pasaría de 150 m empieza el grupo siguiente. El bus para una sola vez en
+  cada grupo: en la parada si el grupo tiene una y, si no, en el primer semáforo.
+  - Ejemplo: 15 semáforos cada 50 m (700 m), en los metros 1000 a 1700. Salen cuatro grupos y cuatro esperas
+    posibles, en 1000, 1200, 1400 y 1600.
+  - Motivo del investigador: 150 m es más o menos un cruce doble, unos 17 s a 9 m/s, lo que un bus cruza de un tirón
+    con semáforos coordinados. Sin tope, una racha de 700 m tendría una sola espera.
 - **b) Tope de 45 s en un semáforo.** Vale en el perfil y en la espera por un GPS que llega por detrás. Lo que sobra
   pasa al siguiente semáforo y, al final, a la parada, que no tiene tope. Con un GPS por detrás, el bus no pasa de la
   siguiente parada.
@@ -85,6 +91,25 @@ A la hora de este registro no hay en el repositorio ningún commit del candidato
 | **PARADAS-RACHA** | conjunto **≤ 8 por km**; cada día ≤ 10 por km |
 
 Se publican también las paradas por cruce y la referencia.
+
+**Cómo encaja el largo máximo de 150 m.** Ninguna métrica ni guarda cambia de sentido:
+
+- **PARADAS-RACHA.** Partir los grupos sube las paradas en las rachas largas frente a un grupo sin tope, pero va en
+  el sentido que la medida ya admite: una parada por grupo. Un grupo de 150 m seguido de un hueco de 50 m da como
+  mucho una parada cada 200 m, unas 5 por km. El ejemplo de 700 m da 4 paradas en un tramo de 760 m, 5,3 por km;
+  queda por debajo de 8.
+  - Lo que más pesa en la cifra son las rachas cortas: dos semáforos a 50 m dan un tramo de 110 m, y una sola parada
+    son 9 por km.
+  - También pesan las rachas con huecos de 70 a 80 m: entran en la racha de la medida (< 80 m), pero el candidato no
+    las agrupa (< 70 m).
+
+  Las dos cosas ya estaban así antes del largo máximo, que no las cambia. El umbral de 8 por km es el registrado.
+- **ESPERA-SEM-45.** Con más grupos hay más esperas posibles, pero cada una sigue con el tope de 45 s. La espera se
+  mide por zona de 30 m de cada semáforo, así que dos grupos seguidos son dos esperas distintas, cada una con su
+  tope. Partir un grupo no puede alargar ninguna.
+- **Espera en parada.** Si un grupo largo se parte y la parada queda en el grupo siguiente, el bus puede esperar
+  también en el primer semáforo del grupo anterior. Eso reparte tiempo fuera de la parada, no se lo añade. La guarda
+  del p90 de la espera en parada no cambia de sentido.
 
 **Por qué 8.** Un tramo de racha mide de media unos 175 m (18,8 por km son 3,3 por racha). Con 8 por km queda en
 1,4 paradas por racha: una parada por grupo y algún grupo de más en las rachas largas. Exigir 0 no tendría sentido,
@@ -236,6 +261,9 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
 
   En ese momento, el investigador tenía código del candidato **sin commit** y no había medido el candidato (lo
   comprobó el revisor). Ningún umbral se ha fijado viendo cifras del candidato.
+- **Largo máximo de grupo de 150 m** (a): lo fijó el investigador en su código, todavía sin commit, y se añade a esta
+  ficha antes de fusionarla. El valor se fijó **sin cifras del candidato**, por el razonamiento del cruce doble
+  (17 s a 9 m/s). Los umbrales no cambian.
 
 ## Resultado
 
