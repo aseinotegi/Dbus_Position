@@ -24,6 +24,12 @@ assert tunel['profiles'] == ['tunel'], 'El túnel público no debe arrancar sin 
 assert not tunel.get('ports'), 'El túnel no abre puertos'
 assert '@sha256:' in tunel['image'], 'Imagen del túnel sin fijar'
 assert config['services']['dbus-mapa']['environment']['MAPA_CABECERA_IP'] == 'CF-Connecting-IP'
+# #350: el plan de movimiento se enciende en el mapa en vivo y nunca en la simulación a ×10, que no está medida con él
+assert config['services']['dbus-mapa']['environment']['MAPA_PLAN_DIBUJO'] == '1', 'El mapa debe llevar el plan'
+assert config['services']['dbus-simulacion']['environment']['MAPA_PLAN_DIBUJO'] == '0', 'La simulación, sin plan'
+# #354: el mapa con plan tiene 1,5 GiB; la simulación, que hereda de él y va sin plan, se queda en 1 GiB
+assert int(config['services']['dbus-mapa']['mem_limit']) == 1536 << 20, config['services']['dbus-mapa']['mem_limit']
+assert int(config['services']['dbus-simulacion']['mem_limit']) == 1 << 30, config['services']['dbus-simulacion']['mem_limit']
 # #106: con 2g el análisis diario moría por memoria; el vigilante lee sus métricas sin poder escribirlas
 assert int(config['services']['dbus-analisis']['mem_limit']) >= 4 << 30, 'dbus-analisis necesita al menos 4g'
 vigilante = config['services']['vigilante']
