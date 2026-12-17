@@ -136,6 +136,36 @@ anclaje del dibujo de backend y **posiciones de parada corregidas**, con la refe
 arriba son de investigación con el método anterior y **no dicen si se cumplen los límites nuevos**: eso lo dice el
 veredicto del evaluador con los días reservados.
 
+### Plan v2: semáforos seguidos, tope de espera y arranque encadenado (#358, experimento P3; apagado)
+
+Con el plan encendido (#350) el probador vio tres cosas; la causa de cada una, medida en `exp_investigacion` (1 día,
+dibujo M, retraso y anclaje de la adenda 2):
+
+- **Tirones en semáforos seguidos** (Herrera): cada semáforo era un ancla y la espera se reparte por distancia, así
+  que con semáforos cada 40–60 m para en todos (18,8 esperas por km en las rachas de semáforos a < 80 m; el 55 % de
+  los huecos entre semáforos del GTFS miden < 80 m).
+- **Esperas de 90 s en un semáforo** (Gros): sin tope. El 62 % de las de más de 45 s son de un GPS nuevo que deja al
+  bus por detrás de lo dibujado (espera en el ancla hasta que la estimación lo alcanza); el 38 %, del propio perfil
+  en tramos lentos.
+- **Salto al empezar viaje** (Larratxo): la continuidad (`base`) solo vale dentro de un viaje; el primer GPS del
+  siguiente arranca ya adelantado (~107 s de retraso del GPS) y el navegador recoloca porque cambia el trazado.
+  Salto p50 de 218 m y el 40 % de más de 300 m en los cambios de viaje del mismo vehículo.
+
+Con `Predictor.dibujo(..., marcha=True, ajustes=perfil_movimiento.PLAN_V2)` (sin `ajustes`, idéntico a M):
+semáforos encadenados a < 70 m, en grupos de hasta 150 m, son una sola espera (en la parada si el grupo tiene una, si no en su primer
+semáforo); en un semáforo espera como mucho 45 s y el resto pasa a la parada siguiente (en el perfil y con el GPS
+por detrás; `espera_desde` = `Dibujo.quieto_desde` del dibujo anterior para que el tope siga contando con el GPS
+siguiente); y al cambiar de viaje con el punto dibujado a ≤ 150 m del trazado nuevo (`arranque_encadenado`) sale de
+allí y alcanza la estimación a 45 km/h. Pruebas: `tests/operadores/dbus/test_plan_v2.py`. Sin veredicto; el
+servidor aún no lo pide (lo hará un ajuste apagado de backend).
+
+En investigación (1 día) a+b+c resolvía lo que vio el probador, pero fallaba el error, la espera en parada,
+PARADO-FUERA y quedaban 22 esperas largas. La adenda 1 de P3 registra tres variantes acumuladas, también apagadas
+(`perfil_movimiento.VARIANTES_P3`): **V1** (el arranque solo se encadena si la estimación va por delante; la
+retención se queda en la última parada), **V2** (V1 y la parada solo absorbe los semáforos a ≤ 30 m) y **V3** (V2 y
+lo que pasa del tope se gasta primero yendo hasta la siguiente ancla a máx(8,5, d/(d/9 + S)) m/s). Va al veredicto
+la primera que cumpla en investigación todas las condiciones. Pruebas: `tests/operadores/dbus/test_plan_v2_variantes.py`.
+
 ## Mejoras previstas
 
 - Ajustar la constante de persecución y el tope de paradas con los datos diarios.

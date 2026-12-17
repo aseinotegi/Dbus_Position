@@ -7,6 +7,99 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Código del candidato P3 con V1–V3, apagado (#365, #358)
+
+- **Qué:** el investigador añade a `perfil_movimiento` y `tiempos_de_tramo` el plan v2 (a+b+c) y las variantes V1–V3 de la adenda 1, todo detrás de `AjustesMarcha` apagados.
+- **Efecto:** sin ajustes no cambia nada. El revisor lo comprobó con 640 respuestas reales de `Motor.datos()` (mismo hash que main, con y sin plan) y 864 dibujos de `PLAN_V2` iguales a la versión medida.
+- **Revisión:** la vuelta 1 se bloqueó solo por el mínimo de pruebas al ponerse al día con main. Se aprobó en 57e86a2 con `MINIMO_PRUEBAS` 1221.
+- **Siguiente:** medir V1–V3 en `exp_investigacion` con el código del evaluador (#369, #370). Antes hace falta que el director instale #364 y que la máquina esté libre.
+- **Para el PR 2 de backend:** con V3, `_llega_estimacion` hace hasta 901 llamadas por ancla. Hay que medir su coste en el servidor antes de encenderlo.
+- **Versión:** no sube, porque no cambia nada visible.
+
+## 17/12/2026 — Notas del revisor a la medida de P3 (#370, #358)
+
+- **Conexión:** el evaluador deja de pasar la cadena de conexión por `--dsn`, donde se veía en `/proc`. La lee del fichero de #364 y la pasa en `DATABASE_URL`, que ya admitía el código.
+- **Permisos:** el fichero `--cambios` del veredicto se escribe con 0600 y va a su estado privado.
+- **ESPERA-SEM-45:** si no se mide ninguna espera, «ninguna de más de 46 s» sale desconocido y no verdadero.
+- **Ficha:** las aclaraciones van en una sección aparte y no cambian umbrales, guardas ni poblaciones.
+- **Enlaces:** la referencia M queda enlazada desde el índice y la ficha.
+- **Revisión:** APROBADO a la primera. No sube versión.
+
+## 17/12/2026 — Medida de P3 y referencia M (#369, #358)
+
+- **Qué:** el evaluador incorpora al código todas las medidas de la ficha P3 y su adenda: PARADAS-RACHA, ESPERA-SEM-45 sin trocear, espera en parada, espera total por km (sin umbral), y SALTO-CAMBIO y SALTO-CAMBIO-TODOS con los viajes encadenados por vehículo.
+- **Guarda nueva:** la medida no arranca si un candidato con plan no tiene semáforos. La primera tanda de la referencia no valía porque faltaba `semaforos.json`.
+- **Referencia M:** publicada antes de medir ninguna variante, sobre 7 días de `exp_investigacion`. Dos tandas dieron lo mismo.
+  - error 111,0 / 334,7 m;
+  - 15,7 paradas por km en rachas;
+  - 6,2 % de esperas en semáforo de más de 46 s;
+  - espera en parada p90 de 57 s;
+  - SALTO-CAMBIO del 30,4 %.
+  - M ya incumple dos de las condiciones que P3 quiere arreglar.
+- **Revisión:** APROBADO a la primera. El revisor comprobó que la referencia se midió en `exp_investigacion` y no en días reservados. Las notas que no bloquean van en un PR pequeño del evaluador:
+  - la cadena de conexión iba por `--dsn` y se veía en `/proc`; pasa a leerse del fichero de #364;
+  - el fichero de cambios del veredicto va a su estado privado;
+  - `None` cuando no se mide ninguna espera;
+  - aclaraciones en la ficha.
+- **Pendiente antes del veredicto:** comparar el fichero de semáforos de producción con los 840 de la medida. Desde la Raspberry no se puede leer.
+- **Versión:** es código de medida, sin efecto en la app, así que no sube versión.
+
+## 17/12/2026 — P3 no pasa en investigación: adenda con tres variantes (#367, #358)
+
+- **Qué pasó:** con un día de `exp_investigacion`, el candidato de P3 (a+b+c, PR #365) arregla lo que vio el probador. Las paradas en rachas de semáforos bajan de 16,6 a 7,2 por km y los saltos al cambiar de viaje, del 37 % al 0,3 %. Pero no cumple cuatro condiciones de la ficha: el error (+12/+38 m), la espera en parada p90 (+27 s), PARADO-FUERA (+0,23 pp) y 22 esperas de más de 46 s.
+- **Decisión del equipo:** no se lleva al veredicto así. El investigador propone tres variantes que se acumulan (V1 a V3) y el evaluador las registra en la adenda 1 antes de medir ninguna.
+- **Reglas de la adenda:**
+  - Orden fijo: va al veredicto la primera que lo cumpla todo, y no hay V4.
+  - Hay un único intento en días reservados, que son la defensa frente a la comparación múltiple.
+  - No se relaja ningún umbral, aunque el investigador veía discutibles justo dos de los que fallan.
+- **Revisión:** el revisor bloqueó la vuelta 1 por cuatro puntos: los semáforos de la medida, la puerta abierta a cambiar el error, reglas ambiguas y la ventana. Lo aprobó en bb4d163.
+- **Pregunta abierta al director:** ¿los límites de error van frente a M o son un presupuesto total frente al mapa anterior al plan? Mientras no conteste, rigen los actuales frente a M.
+- **Choque de máquina:** la tanda de 7 días del investigador se cortó con la carga en 15, que coincidió con una tanda colgada del probador (77 min). Desde entonces el probador pone tope de tiempo a cada tanda.
+
+## 17/12/2026 — La conexión a la base de experimentos ya no muestra la clave (#364)
+
+- **Qué pasaba:** `mugituz-experimentos conexion-investigacion` y `conexion-evaluacion` mostraban la cadena de conexión con la clave en claro. El filtro solo tapaba la forma `password=` y la orden la escribe como URL. Se vio en el borrador del investigador para #358.
+- **Qué cambia:** las dos órdenes la muestran tapada (`usuario:***@`) y dejan la completa en `/var/lib/mugituz-experimentos-conexion/<rol>.url` (0640, `as:equipo`, carpeta 2750). Esa ruta no da más acceso del que ya había. La definición del investigador lo recoge.
+- **Revisión:** el revisor bloqueó la primera versión (#363) porque GitGuardian marcaba la clave inventada de una prueba. operacion la sustituyó por #364, de un solo commit: el empuje forzado para limpiar el historial lo denegaron los permisos. #363 se cerró sin fusionar y #364 se aprobó a la primera.
+- **Pendiente del director:** instalarlo como root con `sudo sh plataforma/despliegue/experimentos/instalar.sh` y decidir si cambia la clave de `lector_investigacion` (solo lectura, solo desde 127.0.0.1). Mientras no la cambie, queda como riesgo abierto.
+- **Versión:** es interno y no sube versión.
+
+## 17/12/2026 — Ficha P3 registrada antes de medir (#362, #358)
+
+- **Qué:** el evaluador registra la ficha de P3 (semáforos seguidos, tope de espera por semáforo y arranque encadenado al cambiar de viaje) antes de que exista ninguna cifra del candidato. Es solo texto y no sube versión.
+- **Vueltas:** el revisor bloqueó la primera por dos motivos. Una espera de semáforo se podía trocear, y la población de SALTO-CAMBIO dependía del candidato. Las dos cosas se corrigieron en 1ff3f55.
+- **Largo máximo de grupo:** en cff6fea entró el largo máximo de un grupo de semáforos, 150 m, que fija el investigador con este motivo: un cruce doble, unos 17 s a 9 m/s. Una racha de 700 m deja así cuatro esperas posibles, no una.
+- **Aprobación:** APROBADO en la vuelta 2. El revisor comprobó que ninguna rama tenía commits del candidato y que las dos salidas de medida eran de M.
+- **Siguiente:** el investigador hace commit de PR1 y mide solo en `exp_investigacion`. El evaluador publica su PR de métricas y la referencia M antes de cualquier medida reservada.
+- **Seguridad:** el borrador del investigador reveló que `mugituz-experimentos conexion-investigacion` muestra la clave en la URL. operacion lo corrige en #363 (`espera-director`), y cambiar la clave lo decide el director.
+
+## 17/12/2026 — Repaso de los issues abiertos y alta del archivero
+
+- A petición del director, repaso de los 62 issues abiertos. **Cerrados por hechos o superados**: #91 (despliegue y base de experimentos), #231 (cuadernos), #106 (análisis diario; lo de los buses parados pasó a #326/#334), #265, #267, #272 y #276 (nombre y logo de Garaiz) y #280 (el historial se construye en la #349). **Cerrados por sustituidos por la #349**: #296 (y su PR #329), #177, #299, #297 y #300; sus criterios útiles se suman a la #349. **Recortados**: #203 (solo queda «Cuándo»), #207 (solo ⌖ en ordenador) y #282 (quedan tres fallos); en #257 queda el empaquetado. Quedan 49 abiertos; #221, #229 y #266 se cierran con la decisión del viernes 18/12.
+- **Alta del agente `archivero`** (decisión del director, 17/12/2026): revisa cada issue nuevo (forma, repetidos, enlaces, etiquetas) y repasa los abiertos al empezar la jornada (hechos sin cerrar, sustituidos, parcialmente obsoletos, parados, mal etiquetados). Cierra y retoca lo del equipo con evidencia; las órdenes del director y los `espera-director` solo los propone. Opus, porque decide si algo está hecho o sustituido. No cuenta en el límite de agentes de desarrollo. Guía en `docs/equipo/issues.md` (zona del maestro; el archivero no escribe ficheros, solo trabaja en GitHub).
+
+## 17/12/2026 — Adenda 3 de P2: fronteras de velocidad del navegador y recolocaciones (#348)
+
+- El revisor encontró en la vuelta 1 que `anotar` contaba como VEL-ALTA un segundo justo a 50 km/h por el redondeo de una resta de metros de miles (en una prueba sintética a 50 km/h, 55,63 % «altos»): justo el candidato, limitado a 50 km/h, habría salido perjudicado. El evaluador redondea la velocidad a la millonésima antes de clasificarla (fronteras de 30 y 50 e histograma), con prueba que falla antes; la referencia de #347 sale idéntica. La adenda registra además cómo cuentan las recolocaciones del navegador (acotadas por su guarda) y que el veredicto publicará aparte recolocaciones y segundos de más de 80 km/h.
+- Todo registrado antes de cualquier medida reservada. Revisor: APROBADO en cce8b91. MINIMO_PRUEBAS 1180 al juntarse con #352. Sin versión.
+
+## 17/12/2026 — Plan de movimiento encendido por defecto, tope del mapa a 1,5 GB (#353, órdenes #350 y #354) · 0.83.0
+
+- operacion: `MAPA_PLAN_DIBUJO` a 1 en `dbus-mapa` (0 fijo en `dbus-simulacion`), `mem_limit` del mapa a 1536m con la simulación en 1g explícito, instrucciones del despliegue manual con imagen de reversión propia (`transporte-reversion:manual-4fecd2c`), apagado por `.env` y vuelta entera a 4fecd2c. Margen medido: topes 17 664 → 18 176 MiB, 8,9 GiB disponibles, peor caso a la vez unos 6,1 GiB; swap lleno, vigilado. Umbral: apagar si el mapa pasa del 85 % del tope subiendo, se reinicia solo o hay OOM.
+- Revisor: APROBADO en 332ffab (y lo habría aprobado en aa87b68). Recomendaciones que pasan a las instrucciones: confirmar que `transporte-app:local` es la imagen en marcha antes de etiquetarla; si el despliegue manual no se hiciera hoy, el nocturno pediría `aprobar` y el plan se encendería sin semáforos (#351).
+- Encender antes del veredicto es **decisión del director** (#350); el veredicto sigue con sus reglas y, si no cumple, se apaga. #343 (paradas en su sitio) no entra: el plan no depende de él (efecto estético, unos 18 m antes de la marca) y cambia `situar()`, pendiente de la guarda de llegada.
+- Sube a 0.83.0 con lo que ya estaba en main sin desplegar (#337, #338, #341, #352). La 0.83.0 prevista para #322 pasa a la siguiente.
+## 17/12/2026 — Interruptor del plan de movimiento (#352, orden #350)
+
+- backend-datos: `--plan-dibujo` toma su valor de `MAPA_PLAN_DIBUJO` (1/si/sí/true encienden; sin ella o con cualquier otro valor, apagado e idéntico a hoy). Así el director lo apaga en un minuto desde `.env`. Solo no cambia nada en producción: la variable llega al contenedor con el compose de #353.
+- Revisor: APROBADO en e1d9ee2 a la primera (parser idéntico en las otras 20 opciones; valores raros, apagado). Sin versión: la versión va con #353, que es el que enciende.
+
+## 17/12/2026 — Referencia de P2 remedida (#347)
+
+- El evaluador remide la referencia de P2 (#334) con el método de la adenda 2 (retraso de consulta 0–20 s y las dos posiciones de parada) y la publica antes de cualquier medida reservada. Error mediana/p90: 106,1/320,6 m con las paradas antiguas y 107,3/321,7 m con las corregidas (103,0/311,8 m sin retraso). La experiencia visible apenas cambia: PARADO-FUERA 5,3–5,5 %, VEL-30-50 14,8–14,9 %.
+- Revisor: BLOQUEADO en la vuelta 1, porque los JSON no se subieron (la regla `datos/` de `.gitignore` también cubre `docs/modelos/experimentos/datos/`). APROBADO en la vuelta 2 (3162167): los JSON solo llevan porcentajes y metros y no dejan deducir días reservados. Pico de memoria de cada medida: unos 605 MB.
+- Queda por mirar antes del veredicto: en el navegador simulado aparecen tramos sueltos de velocidad imposible (unos 0,0 %) que cuentan en VEL-ALTA. Sin versión: solo documentación y datos.
+
 ## 17/12/2026 (jueves) · sin versión · El servidor sabe servir el plan del bus, apagado (#326, PR #337)
 - backend-datos, de principio a fin. Con `--plan-dibujo`, cada bus lleva `via.plan`: dónde estará en los próximos
   30 s, generado con el dibujo en marcha de #338. Sin la opción, la respuesta es idéntica byte a byte.

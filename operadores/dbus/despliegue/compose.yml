@@ -50,13 +50,17 @@ services:
     environment:
       PLANIFICADOR_URL: http://planificador:8000              # la pestaña «Planifica» del mapa
       MAPA_CABECERA_IP: CF-Connecting-IP                       # IP real tras el túnel: límites por persona
+      # Plan de movimiento del bus (#326, #350): 1 encendido (por defecto), 0 apagado. Se apaga en un minuto con
+      # MAPA_PLAN_DIBUJO=0 en .env y `docker compose up -d dbus-mapa`; sin plan, el bus se ve como antes.
+      MAPA_PLAN_DIBUJO: "${MAPA_PLAN_DIBUJO:-1}"
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--intervalo=15", "--calibracion=/app/analisis/calibracion_llegadas.json"]
     volumes:
       - ${DATOS:-./datos}/operadores/dbus-mapa:/app/datos
       - ${DATOS:-./datos}/operadores/dbus-analisis:/app/analisis:ro     # margen de confianza (análisis diario)
       - ${DATOS:-./datos}/fondo:/app/fondo:ro                         # fondo de mapa propio (servicio fondo-mapa)
-    mem_limit: 1g
+    # 1,5 GiB (decisión del director, #354): sin el plan ya usaba el 71 % de 1 GiB y el plan guarda hasta 2000 dibujos
+    mem_limit: 1536m
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud.py"]
       interval: 60s
@@ -71,6 +75,9 @@ services:
       service: dbus-mapa
     ports: !override
       - "${API_HOST:-127.0.0.1}:${SIMULACION_PUERTO:-8003}:8080"
+    environment:
+      MAPA_PLAN_DIBUJO: "0"                                    # la repetición a ×10 no está medida con el plan (#350)
+    mem_limit: 1g                                              # sin plan no necesita el margen del mapa (#354)
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--simular=${SIMULACION_INICIO:-auto}", "--duracion=${SIMULACION_MINUTOS:-180}",
               "--ritmo=${SIMULACION_RITMO:-10}", "--calibracion=/app/analisis/calibracion_llegadas.json"]
