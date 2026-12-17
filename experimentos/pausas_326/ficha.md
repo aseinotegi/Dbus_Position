@@ -34,16 +34,22 @@ fusionada aquí) y el adaptador `experimentos/pausas_326/candidato.py` para `med
 - **PARADO-FUERA** de `medir_pausas.py` con radio 30 m: porcentaje de pasos de 10 s con el bus dibujado quieto
   (< 5 m) a más de 30 m de toda parada y semáforo. Umbral: **baja a la mitad o menos** de la referencia (el mapa
   actual), en el conjunto y en al menos el 80 % de los días.
-- Guardas (candidato − referencia, conjunto de días): error mediano ≤ +3 m; error p90 ≤ +10 m; saltos > 300 m al
-  llegar el GPS ≤ +0,5 pp; retrocesos > 10 m sin aumento; MAPA-DETRÁS ≤ +0,2 pp en el conjunto (umbrales de #264
-  por día, línea y franja como en el registro).
+- Guardas: las de la ficha del evaluador E-2026-12-17-P1 (rama `modelos-evaluador/pausas-326`), que mandan:
+  error mediano ≤ ref + 1 m, p90 ≤ ref + 3 m, por línea ≤ +15 m de mediana, saltos > 300 m ≤ +0,5 pp, retrocesos
+  > 10 m ≤ +0,1 pp, salto p90 ≤ +10 %, salto p50 ≤ ref + 10 m, MAPA-DETRÁS con los umbrales de #264 y, por línea con
+  ≥ 3.000 pasos, PARADO-FUERA no sube más de +1 pp. (Añadido el 17/12 antes de medir, al leer la nota del evaluador;
+  sustituye a unas guardas más laxas de la primera versión de esta ficha.)
+- Qué se ajusta y con qué días: **nada**. Todas las constantes están fijadas arriba sin mirar datos reales; los
+  tiempos de tramo son los del pliegue que da la medida (sin el día evaluado). La espera es la constante de 15 s, no
+  la medida por parada.
 - Elección, fijada ahora: si A cumple el umbral y todas las guardas, A (es lo que pide el director: pausas en las
   paradas). Si A falla alguna guarda y B las cumple, B. Si ninguno, descarte medido.
 
 ## Datos
 
-`exp_investigacion` (sin los días reservados), todos sus días de servicio, con el procedimiento del evaluador
-(`medir_pausas.py`, misma población que `evaluar-posicion`), validación cruzada por día. Nada de `exp_completa`.
+`exp_investigacion` (sin los días reservados), los 7 días anteriores a hoy (`--dias 7`, como la referencia de la
+nota del evaluador), con su arnés `medir_pausas.py` (misma población que `evaluar-posicion`) y validación cruzada por
+día. Nada de `exp_completa`.
 
 ## Sesgo conocido de la medida (no se cambia; se declara)
 
