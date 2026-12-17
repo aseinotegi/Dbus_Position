@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Plan de movimiento encendido por defecto, tope del mapa a 1,5 GB (#353, órdenes #350 y #354) · 0.83.0
+
+- operacion: `MAPA_PLAN_DIBUJO` a 1 en `dbus-mapa` (0 fijo en `dbus-simulacion`), `mem_limit` del mapa a 1536m con la simulación en 1g explícito, instrucciones del despliegue manual con imagen de reversión propia (`transporte-reversion:manual-4fecd2c`), apagado por `.env` y vuelta entera a 4fecd2c. Margen medido: topes 17 664 → 18 176 MiB, 8,9 GiB disponibles, peor caso a la vez unos 6,1 GiB; swap lleno, vigilado. Umbral: apagar si el mapa pasa del 85 % del tope subiendo, se reinicia solo o hay OOM.
+- Revisor: APROBADO en 332ffab (y lo habría aprobado en aa87b68). Recomendaciones que pasan a las instrucciones: confirmar que `transporte-app:local` es la imagen en marcha antes de etiquetarla; si el despliegue manual no se hiciera hoy, el nocturno pediría `aprobar` y el plan se encendería sin semáforos (#351).
+- Encender antes del veredicto es **decisión del director** (#350); el veredicto sigue con sus reglas y, si no cumple, se apaga. #343 (paradas en su sitio) no entra: el plan no depende de él (efecto estético, unos 18 m antes de la marca) y cambia `situar()`, pendiente de la guarda de llegada.
+- Sube a 0.83.0 con lo que ya estaba en main sin desplegar (#337, #338, #341, #352). La 0.83.0 prevista para #322 pasa a la siguiente.
 ## 17/12/2026 — Interruptor del plan de movimiento (#352, orden #350)
 
 - backend-datos: `--plan-dibujo` toma su valor de `MAPA_PLAN_DIBUJO` (1/si/sí/true encienden; sin ella o con cualquier otro valor, apagado e idéntico a hoy). Así el director lo apaga en un minuto desde `.env`. Solo no cambia nada en producción: la variable llega al contenedor con el compose de #353.
