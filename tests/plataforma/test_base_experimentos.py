@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -102,6 +103,8 @@ class BaseExperimentos(unittest.TestCase):
         (raiz / 'estado').mkdir()
         (raiz / 'copias').mkdir()
         self.cfg = me.Config(copias=raiz / 'copias', estado=raiz / 'estado', ajustes=raiz / 'ajustes.json')
+        self.cfg.conexiones = raiz / 'conexion'
+        self.cfg.conexiones.mkdir()
         self.contenido = b'PGDMP' + bytes(range(256)) * 40
         self.copia()
         self.reservar_dias('2026-12-10\n2026-12-12')
@@ -315,6 +318,66 @@ class OtrasOrdenes(BaseExperimentos):
                 self.assertIn('@127.0.0.1:55432/', uri)
         self.assertTrue(uri.endswith('/exp_completa'))
         self.assertEqual(os.stat(self.cfg.estado / 'claves.json').st_mode & 0o777, 0o600)
+
+    def test_conexion_tapa_la_clave_y_la_deja_solo_en_su_fichero(self):
+        # La cadena se mostraba entera y quedaba en la pantalla y en los registros de las sesiones
+        self.correr('preparar')
+        claves = me.leer_json(self.cfg.estado / 'claves.json')
+        for orden, rol in (('conexion-investigacion', 'lector_investigacion'),
+                           ('conexion-evaluacion', 'lector_evaluacion')):
+            with self.subTest(orden), unittest.mock.patch('sys.stdout', new_callable=io.StringIO) as salida, \
+                    unittest.mock.patch('sys.stderr', new_callable=io.StringIO) as errores:
+                self.assertEqual(self.correr(orden), 0)
+                visto = salida.getvalue() + errores.getvalue()
+                self.assertNotIn(claves[rol], visto)
+                self.assertEqual(salida.getvalue().strip(),
+                                 f'postgresql://{rol}:***@127.0.0.1:55432/{me.LECTORES[rol][0]}')
+                fichero = self.cfg.conexiones / f'{rol}.url'
+                self.assertEqual(fichero.read_text().strip(),
+                                 f'postgresql://{rol}:{claves[rol]}@127.0.0.1:55432/{me.LECTORES[rol][0]}')
+                self.assertEqual(os.stat(fichero).st_mode & 0o777, 0o640)
+        self.assertNotIn(claves['lector_investigacion'], (self.cfg.estado / 'registro.log').read_text())
+
+    def test_conexion_sin_su_carpeta_no_muestra_nada(self):
+        self.correr('preparar')
+        shutil.rmtree(self.cfg.conexiones)
+        with unittest.mock.patch('sys.stdout', new_callable=io.StringIO) as salida:
+            self.assertEqual(self.correr('conexion-investigacion'), 1)
+        self.assertNotIn('postgresql://', salida.getvalue())
+        self.assertIn('instalar.sh', salida.getvalue())
+
+    def test_instalar_crea_la_carpeta_de_conexiones_solo_para_equipo(self):
+        instalar = (RUTA_EXP.parent / 'instalar.sh').read_text(encoding='utf-8')
+        self.assertIn('install -d -o as -g equipo -m 2750 /var/lib/mugituz-experimentos-conexion', instalar)
+        self.assertEqual(me.Config().conexiones, Path('/var/lib/mugituz-experimentos-conexion'))
+
+    def test_ocultar_clave_en_url_y_en_clave_valor(self):
+        ocultar = getattr(me, 'ocultar_clave', None)
+        self.assertIsNotNone(ocultar, 'falta la función que tapa la clave')
+        # Claves inventadas y montadas al ejecutar: en el fichero no queda ninguna cadena con clave literal
+        clave = 'pass' + 'word'
+        normal = secrets.token_urlsafe(18)
+        rara = secrets.token_urlsafe(6) + "@:/%23!'#"
+        con_espacios = secrets.token_urlsafe(6) + ' con espacio @ y: /'
+        entre_comillas = secrets.token_urlsafe(6) + " con espacio \\' y comilla"
+        sitio, sitio_ev = '@127.0.0.1:55432/exp_investigacion', '@127.0.0.1:55432/exp_completa'
+        casos = [
+            ('postgresql://lector_investigacion:' + normal + sitio, 'postgresql://lector_investigacion:***' + sitio),
+            ('postgresql://lector_evaluacion:' + rara + sitio_ev, 'postgresql://lector_evaluacion:***' + sitio_ev),
+            ('postgresql://lector_evaluacion:' + con_espacios + sitio_ev,
+             'postgresql://lector_evaluacion:***' + sitio_ev),
+            (f'host=127.0.0.1 user=lector_evaluacion {clave}={rara} dbname=exp_completa',
+             f'host=127.0.0.1 user=lector_evaluacion {clave}=*** dbname=exp_completa'),
+            (f"host=127.0.0.1 {clave}='{entre_comillas}' dbname=exp_completa",
+             f'host=127.0.0.1 {clave}=*** dbname=exp_completa'),
+            ('postgresql://127.0.0.1:55432/exp_completa', 'postgresql://127.0.0.1:55432/exp_completa'),
+        ]
+        for n, (entrada, esperado) in enumerate(casos):
+            with self.subTest(caso=n):
+                tapada = ocultar(entrada)
+                self.assertEqual(tapada, esperado)
+                for secreto in (normal, rara, con_espacios, entre_comillas):
+                    self.assertNotIn(secreto, tapada)
 
     def test_parar_conserva_el_volumen(self):
         self.assertEqual(self.correr('parar', contenedor='running'), 0)
