@@ -1597,7 +1597,15 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
     ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, True,
                      f"localStorage.setItem('plataforma.cerca.punto', {json.dumps(json.dumps(gros))}); localStorage.setItem('plataforma.origen.modo', 'lugar');")
     if nota_empieza(pag, 'Gros', 'lugar elegido e imprecisa'):
-        antes = pag.evaluate("[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]")
+        # Medir con el mapa quieto: el encuadre de Cerca puede seguir animándose al salir la nota (en la CI se midió a zoom 19 → 16)
+        vista = "[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]"
+        antes = pag.evaluate(vista)
+        for _ in range(20):
+            pag.wait_for_timeout(300)
+            ahora = pag.evaluate(vista)
+            if ahora == antes and not pag.evaluate("!!__mapa._animatingZoom"):
+                break
+            antes = ahora
         tocar(pag, '#btn-ubicacion')
         try:
             pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)", arg=APROX[lengua], timeout=6000)
