@@ -39,3 +39,7 @@ línea con su PR o issue.
 - El sha256 publicado es el del guion que midió las cifras: tras cambiar el guion, volver a medir (PR #328).
 - No subir nada a una rama ya APROBADA (PR #332, `85a9ff4`): lo nuevo, en otra rama y avisando (el force push está
   vetado).
+- Un cambio de método que afecta a dos medidas se aplica en un solo sitio (el retraso de consulta, en los intervalos
+  del servidor; el navegador lo hereda) y con un valor que reproduce las cifras de antes (`--retraso-consulta 0`).
+- Antes de medir, comparar en número y huella las listas que usan medida y candidato (semáforos: 840 en la medida,
+  653 en #337); la posición «real» sale de `situar`, con la pista de la parada de Dbus (#344).
