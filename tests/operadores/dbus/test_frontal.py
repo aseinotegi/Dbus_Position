@@ -6938,6 +6938,7 @@ class TestChincheta349(unittest.TestCase):
         return v
 
     def test_el_modulo_no_lee_nunca_el_centro_del_mapa(self):
+        self.assertTrue((FRONTAL / 'chincheta.js').exists(), 'falta chincheta.js')
         js = re.sub(r'/\*.*?\*/|//[^\n]*', '', (FRONTAL / 'chincheta.js').read_text(encoding='utf-8'), flags=re.S)
         self.assertNotIn('getCenter', js, 'la chincheta no puede usar el centro del mapa (lo mueven la app, ⌖ y los encuadres)')
         self.assertNotIn('getBounds', js)

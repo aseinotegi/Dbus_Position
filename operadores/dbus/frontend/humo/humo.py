@@ -4972,8 +4972,25 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');")
         pag.goto(f'{base}/index.html', wait_until='load')
-        entrar_en_cerca(pag)
+        if ancho < 900:
+            entrar_en_cerca(pag)
+        else:                                   # en el ordenador no hay pantalla táctil: clics
+            pag.wait_for_load_state('networkidle')
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=1500)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            pag.wait_for_selector('.bus-animado .cuerpo', timeout=15000)
+            pag.click('.pestana-app[data-vista="cerca"]')
+            pag.wait_for_function("document.body.dataset.vista === 'cerca'", timeout=3000)
         return ctx, pag
+
+    def pulsar(pag, selector):
+        if ancho < 900:
+            tocar(pag, selector)
+        else:
+            pag.click(selector)
 
     def leer(pag):
         return pag.evaluate(JS_CHINCHETA)
@@ -5044,7 +5061,7 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
             if not d['pin'] or d['texto'] not in (tx['punto'], tx['junto'].format(p='Par Uno'), tx['junto'].format(p='Par Dos')):
                 fallos.append(f'{donde}: tras arrastrar la chincheta la barra debe nombrar el punto ({d})')
             # ⌖ con la aproximada: el modo sigue
-            tocar(pag, '#btn-ubicacion')
+            pulsar(pag, '#btn-ubicacion')
             pag.wait_for_timeout(1500)
             if not leer(pag)['barra']:
                 fallos.append(f'{donde}: ⌖ con una posición aproximada ha cerrado la chincheta')
@@ -5064,9 +5081,9 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         # Cambiar de pestaña cierra como «Cancelar», sin chincheta ni barra al volver
         pag.evaluate(ABRIR_CHINCHETA)
         toque(pag, x - 60, y - 40)
-        tocar(pag, '.pestana-app[data-vista="mapa"]')
+        pulsar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_timeout(300)
-        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pulsar(pag, '.pestana-app[data-vista="cerca"]')
         pag.wait_for_timeout(300)
         d = leer(pag)
         if d['barra'] or d['pin'] or (d['res'] or {}).get('cancelado') != 1 or (d['res'] or {}).get('confirmado'):
@@ -5083,7 +5100,7 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         if b['alto'] < 44 or b['texto'] != tx['activar'] or b['etiqueta'] != tx['activar'] or not b['dentro'] or b['recortado']:
             fallos.append(f'{donde}: sin permiso, ⌖ es «{tx["activar"]}» de 44 px y cabe ({b})')
         captura(pag, 'activar')
-        tocar(pag, '#btn-ubicacion')
+        pulsar(pag, '#btn-ubicacion')
         pag.wait_for_selector('#nota-ubicacion:not([hidden])', timeout=5000)
         n = pag.evaluate("() => ({ pasos: document.querySelector('#nota-ubicacion-pasos').textContent, foco: document.activeElement.id, aviso: !document.querySelector('#aviso-breve').hidden })")
         if '›' not in n['pasos'] or n['foco'] != 'nota-ubicacion' or n['aviso']:
@@ -5106,7 +5123,7 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         if pag.evaluate("() => document.querySelector('#btn-ubicacion').classList.contains('pildora')"):
             fallos.append(f'{donde}: con ubicación, ⌖ de siempre (no la píldora)')
         pag.evaluate(ABRIR_CHINCHETA)
-        tocar(pag, '#btn-ubicacion')
+        pulsar(pag, '#btn-ubicacion')
         pag.wait_for_timeout(1000)
         d = leer(pag)
         if d['barra'] or (d['res'] or {}).get('ubicacion') != 1:
