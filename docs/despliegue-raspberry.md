@@ -115,6 +115,68 @@ del usuario `equipo`): `cd /home/as/Dbus_Position && sudo sh plataforma/desplieg
 pueden cambiar lo que se ejecuta con sudo sin reinstalar. Para pararlo: `sudo systemctl disable --now
 mugituz-despliegue.timer`.
 
+### Despliegue manual de día (solo con el director)
+
+De día no se despliega; un despliegue urgente lo decide el director y lo hace él como `as` (#350, diario de la
+0.76.0). El guion no sirve para eso: `nocturno` se niega si ya hubo un intento ese día, y `revertir` solo vuelve a
+lo de antes del **último despliegue nocturno**, no de uno manual. Por eso se guarda antes una imagen de reversión
+propia. Con `<antes>` = la revisión en producción (`git rev-parse HEAD`):
+
+```bash
+cd /home/as/Dbus_Position
+git status --porcelain --untracked-files=no        # debe salir vacío; si no, parar
+git fetch origin main && git log --oneline HEAD..origin/main | head   # lo que entra
+docker tag transporte-app:local transporte-reversion:manual-<antes>    # reversión propia
+git merge --ff-only origin/main
+docker compose build
+docker compose up -d
+docker compose ps                                   # todos «healthy» (dbus-mapa tarda hasta 2-3 min)
+for u in 8001/salud 8002/salud 8003/ 8004/api/v1/estado; do curl -s -o /dev/null -w "$u %{http_code}\n" http://192.168.1.144:$u; done
+```
+
+No hace falta `docker compose run --rm copias ahora` si la copia de las 03:30 está verificada
+(`cat datos/copias/ultima.json`: `"ok": true`) y el despliegue no trae migraciones (`git diff --stat
+<antes> origin/main -- plataforma/persistencia`); si trae, hacerla antes.
+
+Esa noche el guion ve producción en la revisión puesta a mano: si main no ha avanzado, «Sin novedades»; si ha
+avanzado, despliega lo nuevo desde ahí (y solo pide `aprobar` si lo nuevo vuelve a cambiar Compose o Dockerfile).
+Tras un despliegue manual, `revertir` contesta «Revertir a mano» y no toca nada.
+
+Volver entero a `<antes>` (lo mismo que haría `revertir_a` del guion):
+
+```bash
+cd /home/as/Dbus_Position
+git reset --keep <antes>
+docker tag transporte-reversion:manual-<antes> transporte-app:local
+docker compose up -d --no-build --no-deps --force-recreate \
+  $(docker compose config --format json | python3 -c 'import json,sys; print(" ".join(n for n,s in json.load(sys.stdin)["services"].items() if s.get("image")=="transporte-app:local" and s.get("restart") not in (None,"no")))')
+```
+
+Después de volver así, si `<antes>` era la revisión del último despliegue nocturno, **no usar `revertir`**: volvería a
+la de la noche anterior. Si main cambió Compose desde `<antes>`, el guion no desplegará hasta `aprobar`.
+
+### Plan de movimiento del bus (#350)
+
+`dbus-mapa` sirve el plan de movimiento (el bus avanza seguido y solo para en paradas y semáforos) con
+`MAPA_PLAN_DIBUJO=1`, el valor por defecto de Compose; la simulación (8003) va siempre sin plan. Necesita una vez
+la lista de semáforos de OpenStreetMap en el volumen del mapa (sin ella, el bus solo espera en paradas):
+
+```bash
+docker compose run --rm --no-deps dbus-mapa python -m operadores.dbus.backend.prediccion.semaforos --descargar
+```
+
+**Apagarlo en un minuto** (el bus vuelve a verse como antes del plan; el mapa se reinicia, 1-2 min sin datos):
+
+```bash
+cd /home/as/Dbus_Position
+grep -q '^MAPA_PLAN_DIBUJO=' .env && sed -i 's/^MAPA_PLAN_DIBUJO=.*/MAPA_PLAN_DIBUJO=0/' .env || echo 'MAPA_PLAN_DIBUJO=0' >> .env
+docker compose up -d --no-deps dbus-mapa
+curl -s http://192.168.1.144:8002/api/datos | python3 -c 'import json,sys; print("plan" in json.load(sys.stdin))'   # False
+```
+
+`.env` no está en Git: el guion nocturno no lo ve como cambio sin guardar y lo respeta en los siguientes
+despliegues. Para encenderlo otra vez, `MAPA_PLAN_DIBUJO=1` y la misma orden.
+
 ## Planificador
 
 Servicio `planificador` (puerto `PLANIFICADOR_PUERTO`, 8004): construye solo la red multimodal de hoy y de mañana en
