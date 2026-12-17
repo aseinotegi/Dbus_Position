@@ -1492,6 +1492,13 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
                 fallos.append(f'origen único ({lengua}): tras arrastrar, el foco de la explicación debe pasar a «Usar el centro del mapa»')
         except PlaywrightTimeout:
             fallos.append(f'origen único ({lengua}): tras arrastrar el mapa dentro de la zona, «Afinar» debe ofrecer el centro del mapa')
+        # Si después la app mueve el mapa (encuadre, ⌖), el centro vuelve a ser suyo: no se ofrece (revisor de #329)
+        pag.wait_for_timeout(1200)
+        pag.evaluate("(() => { const c = __mapa.getCenter(); __mapa.setView([c.lat - 0.01, c.lng], __mapa.getZoom(), { animate: false }); return 0; })()")
+        try:
+            pag.wait_for_selector('#cerca-centro', state='hidden', timeout=3000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): tras un movimiento de la app, «Afinar» no debe ofrecer el centro del mapa')
         # B1 del probador: en Mapa, ⌖ con ±5 km va a la zona y dibuja su círculo; el aviso no pide nada que no se pueda hacer ahí
         tocar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)

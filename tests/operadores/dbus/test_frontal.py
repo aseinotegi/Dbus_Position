@@ -4695,6 +4695,35 @@ const flujo = {};
   flujo.afinarConZoom = { zoom, flechas: { centro: !el('#cerca-centro').hidden, ayuda: !el('#cerca-afinar-ayuda').hidden }, origen: og.origenDe(estado).tipo };
   centroVista = { lat: 43.3, lng: -1.98 };
 }
+// Revisor de #329: lo que la persona arrastró ANTES de pedir «Afinar», y que la app volvió a encuadrar (abrir Cerca: fitBounds), no cuenta;
+// tampoco lo arrastrado si después la app mueve el mapa (movestart sin gesto reciente) ni tras ⌖
+{
+  const relojAntes = Date.now;
+  let ahora = 1e6;
+  Date.now = () => ahora;
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  const centro = () => !el('#cerca-centro').hidden;
+  const fin = () => (mapaOyentes.moveend || []).forEach((f) => f());
+  const gestoYArrastre = () => { (contOyentes.pointerdown || []).forEach((f) => f({})); (mapaOyentes.movestart || []).forEach((f) => f()); (mapaOyentes.dragstart || []).forEach((f) => f()); };
+  const movidaDeLaApp = () => { ahora += 5000; (mapaOyentes.movestart || []).forEach((f) => f()); fin(); };
+  gestoYArrastre(); centroVista = { lat: 43.365, lng: -1.98 }; fin();          // en Mapa, arrastra
+  movidaDeLaApp(); centroVista = { lat: 43.3184, lng: -1.98 };                  // Cerca vuelve a encuadrar la zona
+  el('#cerca-afinar').listeners.click();
+  const antesDeAfinar = centro();
+  gestoYArrastre(); centroVista = { lat: 43.31, lng: -1.98 }; fin();
+  const arrastrando = centro();
+  movidaDeLaApp();
+  const appTrasArrastrar = centro();
+  gestoYArrastre(); fin();
+  const otraVez = centro();
+  ahora += 5000;
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 4000 };
+  cerca.tocarUbicacion(); fin();
+  flujo.afinarCentroDeLaApp = { antesDeAfinar, arrastrando, appTrasArrastrar, otraVez, trasBoton: centro(), origen: og.origenDe(estado).tipo };
+  Date.now = relojAntes;
+  centroVista = { lat: 43.3, lng: -1.98 };
+}
 // Sin arrastrar, aunque la app haya puesto el mapa en otro sitio (a 11 km), el centro no es un sitio elegido: no se ofrece
 {
   centroVista = { lat: 43.4, lng: -1.98 };
@@ -5075,6 +5104,15 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual(f['zoom'], {'centro': False, 'ayuda': True}, 'rueda, «+», Tab o pellizco no desplazan el centro: sigue siendo la zona')
         self.assertEqual(f['flechas'], {'centro': True, 'ayuda': False}, 'con las flechas la persona desplaza el mapa: el centro vale')
         self.assertEqual(f['origen'], 'lugar')
+
+    def test_un_centro_que_puso_la_app_nunca_cuenta_como_elegido(self):
+        f = self.s['flujo']['afinarCentroDeLaApp']
+        self.assertFalse(f['antesDeAfinar'], 'arrastrar en Mapa y que Cerca vuelva a encuadrar la zona no es elegir (revisor de #329)')
+        self.assertTrue(f['arrastrando'], 'lo que arrastra tras «Afinar» sí vale')
+        self.assertFalse(f['appTrasArrastrar'], 'si después la app mueve el mapa, el centro vuelve a ser suyo')
+        self.assertTrue(f['otraVez'])
+        self.assertFalse(f['trasBoton'], '⌖ pone la marca a cero')
+        self.assertEqual(f['origen'], 'lugar', 'y nada de eso eligió un lugar')
 
     def test_afinar_sin_mover_el_mapa_a_mano_nunca_ofrece_el_centro(self):
         f = self.s['flujo']['afinarFuera']

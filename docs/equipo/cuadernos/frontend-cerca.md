@@ -33,11 +33,10 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Respuestas viejas** (#209): turno `v.pedida`, la anterior se descarta. «En directo» solo si todos los vehículos lo son.
 - **Madrugada y hora pasada** (#204, #209, #247): 24:21 se enseña 00:21 «(+1 día)»; una hora pasada pide mañana y lo dice;
   «Actualizar» pide «Ahora» si el momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
-- **Viajes largos y la ruta bajo la hoja** (#209): ver `frontend-mapa.md`. Probar a 360, 375, 390 y 412 px, letra grande y CPU
-  frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
+- **Viajes y textos largos** (#209, ver `frontend-mapa.md`): 360, 375, 390 y 412 px, letra grande, CPU frenada y nombres reales en eu;
+  botones ≥ 48/44 px sin solaparse (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
 - **Posición sin `accuracy` = imprecisa** (#295): los dobles de GPS de las pruebas llevan `accuracy`; Playwright da 0 por omisión.
 - **Panes que la atenuación no cubría** (#217, #218): cada capa en un pane propio decide qué hace con un viaje (`PANES`, mapa.js).
-- **Textos largos** (#209): nombres reales en eu y a 360 px; filas y botones ≥ 48/44 px sin solaparse.
 - **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`; la etiqueta de la API
   va en `.adv-etiqueta`, nunca en `.etq`.
 - **Texto para el lector** (#234): `oido(clave, visible)` parte la traducción por el hueco y deja lo de alrededor en
@@ -69,12 +68,13 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
   denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
   cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
-- **Probar ⌖ y «Afinar» también en Mapa, y un aviso nunca pide algo sin dar la forma de hacerlo** (#322, probador): ⌖ con ±5 km
-  llevaba el mapa a una zona vacía sin círculo (solo se dibujaba en la capa de Cerca) y el aviso decía «Dinos dónde estás» sin botón;
-  «Afinar» ofrecía «Usar el centro del mapa» con el mapa en la propia zona y convertía la posición mala en un lugar que mandaba.
-  La zona la dibuja `origen.js` en todas las pestañas. **No bloquear por «dentro del círculo»**: ±5 km es casi todo Donostia y dejaba
-  sin botón a quien arrastra el mapa a su calle. Se bloquea solo lo no elegido: el mapa sin desplazar a mano (la distancia no sirve: Cerca encuadra).
-  «A mano» es solo lo que desplaza el centro (arrastrar, flechas), no acercar ni Tab; y si se oculta lo que tenía el foco, pásalo al botón (revisor).
+- **Probar ⌖ y «Afinar» también en Mapa; un aviso nunca pide algo sin dar la forma de hacerlo** (#322, probador): la zona la dibuja
+  `origen.js` en todas las pestañas y el aviso pasajero solo informa.
+- **REGLA (tres vueltas, #322 B2 → revisor #322 → revisor #329): un centro del mapa solo es una elección si la persona lo desplazó
+  DESPUÉS de empezar a elegir y la app no lo ha movido desde entonces.** Una sola marca, `crearMarcaAMano` (origen.js): arrastrar o
+  flechas la ponen; acercar o Tab no; todo `movestart` sin gesto reciente sobre el mapa (encuadre de Cerca, ⌖, flyTo) y el inicio de
+  elegir la ponen a cero. Nada de «dentro del círculo» ni distancias. Cada prueba nueva de esto encadena: arrastrar → la app mueve →
+  elegir → no vale. Si se oculta lo que tenía el foco, pásalo al botón.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).

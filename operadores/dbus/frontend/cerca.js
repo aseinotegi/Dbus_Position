@@ -5,7 +5,7 @@
 import { esc, color, metros, distHaversine, varsPlaca } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes } from './carga.js';
-import { EVENTO_DONDE, lugarValido, ubicacionUtil, origenDe, claveOrigen, textoPrecision, pedirDonde, crearUbicacion } from './origen.js';
+import { EVENTO_DONDE, lugarValido, ubicacionUtil, origenDe, claveOrigen, textoPrecision, pedirDonde, crearUbicacion, crearMarcaAMano } from './origen.js';
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
 export const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
@@ -94,7 +94,6 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const $ = (s) => document.querySelector(s);
   const avisoCerca = (texto) => { $('#cerca-nota').textContent = texto; };
   const enCerca = () => document.body.dataset.vista === 'cerca';
-  let movidoAMano = false;           // «Afinar»: si la persona ha movido el mapa a mano desde que apareció la zona aproximada
   const enfocarNota = () => $('#cerca-nota').focus?.();        // tras algo que hace la persona: el foco va a lo que cambia (nunca en un cambio automático)
   const origen = () => origenDe(estado);
   const repintarHoja = () => pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
@@ -131,11 +130,9 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     return p;
   })();
   ayudaAfinar.textContent = t('Para afinar, mueve el mapa hasta tu sitio o activa la ubicación precisa del móvil.');
-  const aMano = () => { movidoAMano = true; };
-  // Solo cuenta lo que desplaza el centro: arrastrar (dedo o ratón) y las flechas. Acercar (rueda, «+», pellizco) o un Tab no lo mueven
-  mapa.on?.('dragstart', aMano);
-  mapa.getContainer?.().addEventListener?.('keydown', (e) => { if (/^Arrow/.test(e?.key || '')) aMano(); }, { passive: true });
-  const centroEsLaZona = () => !!origen().aproximada && !movidoAMano;
+  // Solo cuenta lo que la persona desplaza después de pedir «Afinar»; lo que mueve la app (encuadre, ⌖) lo pone a cero (crearMarcaAMano)
+  const marca = crearMarcaAMano(mapa);
+  const centroEsLaZona = () => !!origen().aproximada && !marca.movido();
   mapa.on?.('moveend', () => { if (estado.eligiendo && origen().aproximada) pintarVerFavoritos(); });
 
   // Sin origen, Cerca no tiene lista: un panel para elegir un lugar (y, si hay favoritos, «Ver tus favoritos»). Con la zona aproximada, el panel
@@ -183,7 +180,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     conservarFoco(() => {
       const o = origen(), otro = !estado.cerca || estado.cerca.clave !== claveOrigen(o);
       if (otro && o.tipo === 'gps') estado.eligiendo = false;        // ya eres «tú»: no hace falta elegir
-      if (otro && o.aproximada) movidoAMano = false;                  // una zona nueva: el mapa vuelve a estar donde lo deja la app
+      if (otro && o.aproximada) marca.aCero();                        // una zona nueva: el mapa vuelve a estar donde lo deja la app
       if (enCerca() && otro) cargarCercanas(true);
       else if (!enCerca() && estado.cerca && otro) { estado.cerca = null; estado.capaCerca.clearLayers(); }
       else { pintarVerFavoritos(); pintarAcciones(); }
@@ -344,6 +341,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   $('#cerca-usar-yo').addEventListener('click', () => { ub.usarGps(); enfocarNota(); });
   // «¿Dónde estás?» (EVENTO_DONDE): mientras no exista el selector (#296), Cerca enseña su forma de elegir un lugar y le da el foco
   globalThis.addEventListener?.(EVENTO_DONDE, () => {
+    marca.aCero();                         // lo movido antes de pedir «Afinar» (y luego reencuadrado por la app) no es una elección
     estado.eligiendo = true;
     if (!enCerca()) abrirVista('cerca');
     pintarVerFavoritos();
@@ -353,6 +351,6 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   // Llegan (o fallan) las paradas de todos los operadores: Cerca deja el esqueleto sin esperar a otro cambio (#140)
   const alCambiarParadas = () => { if (enCerca() && origen().tipo !== 'ninguno' && !estado.cerca) cargarCercanas(!estado.mapaTocado); };
   // ⌖ vuelve a centrar el mapa: lo que se movió a mano antes ya no cuenta para «Afinar»
-  const tocarUbicacion = () => { movidoAMano = false; ub.tocarUbicacion(); };
+  const tocarUbicacion = () => { marca.aCero(); ub.tocarUbicacion(); };
   return { ...ub, tocarUbicacion, avisoCerca, cargarCercanas, pintarVerFavoritos, elegirLugar, alCambiarParadas, origen };
 }
