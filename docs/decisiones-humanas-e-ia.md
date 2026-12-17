@@ -107,6 +107,11 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   sus reglas; si no cumple, se apaga. También del director: el tope de memoria del mapa a 1,5 GB antes de encender y
   despliegues manuales para esto y para «Cerca» (#349). Decisiones del equipo (IA): no incluir #343 hasta la guarda
   de llegada y entregar #349 en un solo despliegue.
+- **Chincheta y botón Atrás (17/12/2026, órdenes #296 y #349).** El director eligió la chincheta para elegir un sitio
+  del mapa y, cuando falló dos veces el cierre con el botón Atrás, el arreglo de raíz que propuso el estratega (IA):
+  la chincheta no vuelve atrás en el historial y, tras cerrarla con un botón, el primer Atrás no hace nada visible.
+  Decisiones del equipo (IA): el centro del mapa no vale como origen hasta el primer gesto, y lo que dice el campo
+  Origen es de donde sale el viaje (si se cambia sin elegir, no se calcula nada).
 - **Terminar y parar (17/12/2026, orden #333).** Se acaba lo que está en marcha y el equipo para hasta nuevo aviso,
   para dejar la Raspberry al otro equipo del director (Flow).
 

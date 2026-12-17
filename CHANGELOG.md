@@ -4,6 +4,20 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.84.0] · 17/12/2026 · Cerca en dos estados: tus paradas al abrir y «de dónde a dónde» con chincheta
+- Al abrir Cerca, el panel ocupa unos dos quintos de la pantalla y enseña tus paradas más próximas con su primera
+  salida, con menos textos. Arriba, una fila «Cerca de …» dice desde dónde se calcula; al tocarla se abre
+  «de dónde a dónde», con Origen y Destino.
+- Origen y Destino tienen sugerencias, recientes guardados solo en el móvil (con «Borrar recientes») y, sin
+  conexión, lo guardado. Se ve una sola lista, la del campo en el que escribes.
+- La chincheta: «Toca el mapa» deja elegir un sitio del mapa como origen o destino. Hasta el primer toque dice
+  «Toca el mapa donde estás»; el centro del mapa nunca cuenta como tu posición sin que lo elijas. El botón Atrás del
+  móvil cancela la chincheta sin salir de la app.
+- Lo que dice el campo Origen es de donde sale el viaje: si lo cambias sin elegir, no se calcula nada y la app te
+  pide que elijas, en vez de usar en silencio el origen anterior.
+- Al arrancar no se pide permiso de ubicación salvo que ya lo hubieras dado; con el permiso denegado o una posición
+  imprecisa, la app lo dice y ofrece alternativas (#297, #299, #300).
+
 ## [0.83.0] · 17/12/2026 · El bus avanza seguido y para solo en paradas y semáforos
 - En el mapa, cada bus avanza a ritmo de ciudad (entre 30 y 50 km/h) y solo se detiene en las paradas y en los
   semáforos; el tiempo que le sobra lo pasa esperando allí, no parado a media calle. Antes, el bus dibujado se
