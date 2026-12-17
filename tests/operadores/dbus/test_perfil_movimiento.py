@@ -219,33 +219,67 @@ class TestSemaforos(unittest.TestCase):
         m = pm.semaforos_en_recorrido(REC, pts, PARADAS_M)
         self.assertEqual([round(x) for x in m], [500, 900])
 
-    def test_fichero_ilegible_no_hay_semaforos(self):
+    def test_sin_fichero_no_hay_semaforos_y_se_avisa_una_vez(self):
+        avisos = []
         with tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp) / 'semaforos.json'
+            self.assertEqual(semaforos.cargar(ruta, avisar=lambda *a, **k: avisos.append(a[0])), [])
+            self.assertEqual(semaforos.cargar(ruta, avisar=lambda *a, **k: avisos.append(a[0])), [])
             ruta.write_text('{roto', encoding='utf-8')
-            self.assertEqual(semaforos.cargar(ruta), [])
-        self.assertEqual(semaforos.cargar(Path('/no/existe.json')), [])
+            self.assertEqual(semaforos.cargar(ruta, avisar=lambda *a, **k: None), [])
+        self.assertEqual(len(avisos), 1)
+        self.assertIn('solo esperará en las paradas', avisos[0])
 
-    def test_el_fichero_del_repositorio_tiene_semaforos_de_donostia(self):
-        lista = semaforos.cargar()
-        self.assertGreater(len(lista), 300)
-        self.assertTrue(all(semaforos.en_zona(a, b) for a, b in lista))
+    def test_se_guardan_fuera_del_arbol_con_atribucion_y_se_leen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / 'datos' / 'semaforos.json'
+            semaforos.guardar([(43.31, -1.98), (43.32, -1.97)], ruta)
+            self.assertEqual(semaforos.cargar(ruta), [(43.31, -1.98), (43.32, -1.97)])
+            texto = ruta.read_text(encoding='utf-8')
+        self.assertIn('OpenStreetMap contributors', texto)
+        self.assertIn('odbl', texto)
+
+    def test_por_defecto_se_leen_de_la_carpeta_de_datos_y_solo_si_hacen_falta(self):
+        from plataforma.comun.config import DATOS
+        self.assertEqual(semaforos.RUTA, DATOS / 'semaforos.json')
+        pred = Predictor(GtfsFalso(), None)
+        self.assertIsNone(pred._semaforos, 'construir el Predictor no lee ningún fichero')
 
 
 class TestPorDefectoNoCambia(unittest.TestCase):
-    def test_el_avance_del_mapa_no_cambia_con_semaforos_ni_esperas(self):
-        # El dibujo con pausas solo se usa si el servidor lo pide (--plan-dibujo, #337): Predictor.avanzar, el que usa
-        # hoy estimacion, da lo mismo con o sin semáforos y con o sin esperas medidas en el modelo
+    def test_el_avance_del_mapa_da_lo_mismo_que_en_main(self):
+        # El dibujo en marcha solo se usa si el servidor lo pide (--plan-dibujo, #337). Predictor.avanzar, el que usa
+        # estimacion, debe dar exactamente lo de main (valores sacados de main, 230028a, con el mismo escenario)
         from operadores.dbus.backend.historico.pasos_por_parada import VERSION_MODELO
+        gtfs = GtfsFalso(tiempos=[0, 100, 250, 400])
+        rec = gtfs.recorrido('S1')
+        modelo = {'version': VERSION_MODELO,
+                  'tramos': {'S1': {'P0>P1': {'L|09': [80.0, 70.0, 90.0, 6], '*': [85.0, 70, 95, 20]}}}}
+        pred = Predictor(gtfs, modelo, semaforos=[rec.punto_en(250), rec.punto_en(750)])
+        de_main = {(0.0, 10): (62.504, 'histórico'), (0.0, 75): (468.781, 'histórico'),
+                   (0.0, 240): (1033.421, 'histórico'), (120.0, 10): (182.504, 'histórico'),
+                   (120.0, 75): (547.375, 'histórico'), (120.0, 240): (1097.421, 'histórico'),
+                   (600.0, 10): (633.336, 'horario'), (600.0, 75): (850.016, 'horario'),
+                   (600.0, 240): (1400, 'horario'), (990.0, 10): (1023.346, 'horario'),
+                   (990.0, 75): (1240.026, 'horario'), (990.0, 240): (1400, 'horario')}
+        for (metros, segundos), (esperado, fuente) in de_main.items():
+            m, f = pred.avanzar('S1', rec, metros, T0, segundos, limite_m=1400)
+            self.assertAlmostEqual(m, esperado, delta=0.001, msg=(metros, segundos))
+            self.assertEqual(f, fuente)
+
+    def test_el_modelo_de_tramos_no_mide_esperas_salvo_que_se_pida(self):
+        import inspect
+        self.assertIs(inspect.signature(hist.construir).parameters['con_esperas'].default, False)
+
+    def test_un_fallo_al_medir_esperas_no_tira_el_modelo(self):
+        class Rota:
+            def anadir(self, *a):
+                raise ValueError('prueba')
         gtfs = GtfsFalso()
         rec = gtfs.recorrido('S1')
-        sin = Predictor(gtfs, None, semaforos=[])
-        modelo = {'version': VERSION_MODELO, 'tramos': {}, 'esperas': {'P1': {'*': [40.0, 500]}}}
-        con = Predictor(gtfs, modelo, semaforos=[rec.punto_en(250), rec.punto_en(750)])
-        for metros in (0.0, 120.0, rec.paradas[1][1], 990.0):
-            for segundos in (10, 75, 240):
-                self.assertEqual(sin.avanzar('S1', rec, metros, T0, segundos, limite_m=1400),
-                                 con.avanzar('S1', rec, metros, T0, segundos, limite_m=1400))
+        puntos = [(T0 + timedelta(seconds=120 * k), *rec.punto_en(min(rec.largo, 500 * k)), None) for k in range(4)]
+        pasos = hist.calcular_pasos(gtfs, {'T0': {'puntos': puntos}}, Rota())
+        self.assertIn('T0', pasos)
 
 
 class TestEsperas(unittest.TestCase):

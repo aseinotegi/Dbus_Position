@@ -493,8 +493,11 @@ class MedidaPausas:
         self.saltos_dia = defaultdict(lambda: [0, 0])
 
 
-def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforos_m, linea, fecha):
-    """Mismo bucle que ``evaluar_viaje`` para la estrategia del mapa, con el dibujo de ``fabrica``."""
+def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforos_m, linea, fecha, segmentos=None):
+    """Mismo bucle que ``evaluar_viaje`` para la estrategia del mapa, con el dibujo de ``fabrica``.
+
+    Si se da ``segmentos`` (lista), se le añaden los intervalos seguidos entre GPS como listas de
+    ``(recibido_s, siguiente_s, dibujo_s)`` en segundos UNIX, para ``evaluacion_navegador``."""
     puntos = [(t, m, p[4] if len(p) > 4 and p[4] else t) for t, m, p in situados]
     tiempos = [t for t, _m, _r in puntos]
     paradas_m = [d for _, d in rec.paradas]
@@ -515,6 +518,11 @@ def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforo
                'salida': salida, 'curva': curva, 'tope': paradas_delante(rec, m0, MAX_PARADAS_ADELANTE),
                'base': base, 'semaforos': semaforos_m, 'retener_s': RETENER_S}
         dibujo = fabrica(ctx)
+        if segmentos is not None:
+            if not anterior or not segmentos:
+                segmentos.append([])
+            segmentos[-1].append((recibido.timestamp(), siguiente_recibido.timestamp(),
+                                  lambda t, d=dibujo: d(datetime.fromtimestamp(t, timezone.utc))))
         if anterior:
             salto = dibujo(recibido) - base
             M.saltos.append(salto)
@@ -625,9 +633,26 @@ def cargar_candidato(texto):
     return getattr(mod, funcion)
 
 
-def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None, por_dia=False, mostrar=print):
+def real_en(situados):
+    """Metros reales en ``t`` (segundos UNIX): interpolación entre los GPS que lo rodean si distan ≤ 330 s."""
+    tiempos = [t.timestamp() for t, _m, _p in situados]
+    metros = [m for _t, m, _p in situados]
+
+    def en_t(t):
+        j = bisect.bisect_right(tiempos, t) - 1
+        if 0 <= j < len(tiempos) - 1 and tiempos[j + 1] - tiempos[j] <= 330:
+            return metros[j] + (metros[j + 1] - metros[j]) * (t - tiempos[j]) / max(1.0, tiempos[j + 1] - tiempos[j])
+        return None
+    return en_t
+
+
+def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None, por_dia=False, mostrar=print,
+                    navegador=None):
     """Mide la ficha de #326 con los viajes de los ``dias`` anteriores a ``hasta`` (por defecto, hoy a las 00:00 de
-    Madrid). ``semaforos``: [(lat, lon)]."""
+    Madrid). ``semaforos``: [(lat, lon)]. ``navegador`` ('actual' | 'plan'): añade la medida del navegador de la
+    ficha P2 (#334) sobre la muestra fija de viajes."""
+    from operadores.dbus.backend.prediccion import evaluacion_navegador as nav
+    N = nav.MedidaNavegador(navegador) if navegador else None
     if hasta is None:
         hasta = datetime.now(ev.LOCAL).replace(hour=0, minute=0, second=0, microsecond=0)
     desde = hasta - timedelta(days=dias)
@@ -650,9 +675,17 @@ def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None
         if id(rec) not in semaforos_rec:
             semaforos_rec[id(rec)] = (rec, semaforos_en_recorrido(rec, semaforos))
         horario = ev.horario_del_viaje(gtfs, v['trip'], v['fecha'], rec)
+        segmentos = [] if N and nav.en_muestra(clave) else None
         medir_viaje_pausas(M, fabrica, modelos[v['fecha']], info['shape'], rec, horario, situados,
-                           semaforos_rec[id(rec)][1], nombre_linea.get(info['ruta'], info['ruta']), v['fecha'])
-    return resumen_pausas(M, por_dia=por_dia)
+                           semaforos_rec[id(rec)][1], nombre_linea.get(info['ruta'], info['ruta']), v['fecha'],
+                           segmentos=segmentos)
+        if segmentos:
+            N.viaje(segmentos, real_en(situados), [d for _, d in rec.paradas], semaforos_rec[id(rec)][1],
+                    v['fecha'], clave)
+    r = resumen_pausas(M, por_dia=por_dia)
+    if N and r is not None:
+        r['navegador'] = nav.resumen(N, por_dia=por_dia)
+    return r
 
 
 def main():
@@ -665,13 +698,16 @@ def main():
     ap.add_argument('--candidato', help='con --pausas: dibujo candidato, ruta/modulo.py:fabrica (sin él, el mapa actual)')
     ap.add_argument('--hasta', help='con --pausas: día (AAAA-MM-DD, Madrid) en cuyas 00:00 acaba la ventana; por defecto hoy')
     ap.add_argument('--por-dia', action='store_true', help='con --pausas: cifras por día (solo el evaluador)')
+    ap.add_argument('--navegador', choices=('actual', 'plan'),
+                    help='con --pausas: simula el navegador (movimiento.js actual o el que sigue el plan; ficha P2)')
     args = ap.parse_args()
     if args.pausas:
         import json
         hasta = (datetime.strptime(args.hasta, '%Y-%m-%d').replace(tzinfo=ev.LOCAL) if args.hasta else None)
         fabrica = cargar_candidato(args.candidato) if args.candidato else dibujo_mapa
         r = ejecutar_pausas(json.loads(args.pausas.read_text(encoding='utf-8')), args.dias, args.dsn, fabrica,
-                            hasta=hasta, por_dia=args.por_dia, mostrar=lambda t: print(t, flush=True))
+                            hasta=hasta, por_dia=args.por_dia, mostrar=lambda t: print(t, flush=True),
+                            navegador=args.navegador)
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     r = ejecutar(args.dias, args.salida, args.dsn, mostrar=lambda t: print(t, flush=True))

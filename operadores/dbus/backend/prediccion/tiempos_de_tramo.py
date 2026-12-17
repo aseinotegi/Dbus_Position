@@ -26,7 +26,7 @@ MAX_PARADAS_ADELANTE = 5
 MIN_MUESTRAS_FRANJA = 3
 MIN_MUESTRAS_TOTAL = 5
 MIN_PASOS_ESPERA = 30      # pasos por una parada para fiarse de su espera estimada (``pasos_por_parada.esperas``)
-_SEMAFOROS = None          # semáforos de OpenStreetMap, leídos una vez (``semaforos.json``)
+_SEMAFOROS = None          # semáforos de OpenStreetMap, leídos una vez y solo si se dibuja en marcha (``semaforos``)
 
 
 def _semaforos():
@@ -55,8 +55,14 @@ class Predictor:
         self.modelo = modelo if modelo and modelo.get('version') == VERSION_MODELO else {}
         self.tramos = self.modelo.get('tramos', {})
         self.esperas = self.modelo.get('esperas', {})
-        self.semaforos = _semaforos() if semaforos is None else semaforos
+        self._semaforos = semaforos         # None: se leen de <DBUS_DATOS>/semaforos.json la primera vez que hagan falta
         self._semaforos_por_shape = {}
+
+    @property
+    def semaforos(self):
+        if self._semaforos is None:
+            self._semaforos = _semaforos()
+        return self._semaforos
 
     @classmethod
     def cargar(cls, gtfs, ruta_modelo):

@@ -7,6 +7,26 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · Órdenes #333 y #334; ficha P2 y medida del navegador (#326, PR #335 y #336)
+- **#333:** el director pide terminar lo que está en marcha y parar hasta nuevo aviso. La Raspberry pasa al otro equipo
+  (Flow). Aplicamos ya las reglas de máquina de #330: carga ≤ 4 antes de lo pesado, `nice`, un navegador cada vez y
+  ningún proceso al parar.
+- **#334:** el director precisa cómo debe verse el bus: siempre en marcha a 30–50 km/h y parado solo en paradas y
+  semáforos. #326 se termina del todo antes de parar.
+- **Ficha E-2026-12-17-P2 (PR #335)**, aprobada en la vuelta 1:
+  - umbrales: PARADO-FUERA ≤ 0,5 %; QUIETO-FUERA-NAV ≤ 1 %; VEL-30-50 ≥ 80 % de la marcha en ciudad; VEL-ALTA ≤ 5 %;
+  - las guardas de error, saltos y arrastre siguen; se quita la de cobertura, que contradecía el punto 4 de la orden.
+- **Medida del navegador (PR #336)**, aprobada, con una pasada corta tras la fusión de main. Simula `movimiento.js` y
+  el navegador que sigue el plan. Hoy en pantalla el bus está quieto a media calle el 20,9 % del tiempo, y solo el
+  14,9 % de la marcha va entre 30 y 50 km/h.
+- **Candidato M del investigador**, con datos de investigación:
+  - cumple todo lo que se ve: quieto en pantalla del 20,9 al 1,0 %; 30–50 km/h el 85,6 % del tiempo;
+  - rompe las guardas de error: mediana +4,6 m (límite +1) y p90 +14,1 m (límite +3).
+
+  La decisión está en manos del director en #334; el maestro recomienda aceptar el coste. Lo previó la ficha.
+- Lección: el error se mide contra una recta entre GPS sin paradas, así que cualquier bus que pare donde para uno de
+  verdad sale penalizado. La medida de la posición real queda como mejora pendiente.
+
 ## 17/12/2026 (jueves) · sin versión · La medida de pausas, en `evaluacion_posicion.py` (#326, PR #332)
 - El evaluador integra en `evaluar-posicion --pausas` la medida del registro E-2026-12-17-P1: PARADO-FUERA,
   LENTO-FUERA, cobertura de zonas y guardas. Así el veredicto de #326 se da con código revisado.
