@@ -159,6 +159,13 @@ siguiente); y al cambiar de viaje con el punto dibujado a ≤ 150 m del trazado 
 allí y alcanza la estimación a 45 km/h. Pruebas: `tests/operadores/dbus/test_plan_v2.py`. Sin veredicto; el
 servidor aún no lo pide (lo hará un ajuste apagado de backend).
 
+En investigación (1 día) a+b+c resolvía lo que vio el probador, pero fallaba el error, la espera en parada,
+PARADO-FUERA y quedaban 22 esperas largas. La adenda 1 de P3 registra tres variantes acumuladas, también apagadas
+(`perfil_movimiento.VARIANTES_P3`): **V1** (el arranque solo se encadena si la estimación va por delante; la
+retención se queda en la última parada), **V2** (V1 y la parada solo absorbe los semáforos a ≤ 30 m) y **V3** (V2 y
+lo que pasa del tope se gasta primero yendo hasta la siguiente ancla a máx(8,5, d/(d/9 + S)) m/s). Va al veredicto
+la primera que cumpla en investigación todas las condiciones. Pruebas: `tests/operadores/dbus/test_plan_v2_variantes.py`.
+
 ## Mejoras previstas
 
 - Ajustar la constante de persecución y el tope de paradas con los datos diarios.

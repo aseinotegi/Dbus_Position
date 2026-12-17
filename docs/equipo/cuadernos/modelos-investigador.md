@@ -22,6 +22,10 @@ Experimentos de posición y llegada. Máximo 80 líneas; lo viejo se borra. Cada
   rachas, 62 % de esperas largas por GPS detrás, 40 % de saltos > 300 m al cambiar de viaje).
 - La medida es por viaje: lo que pasa entre viajes (el salto en cabecera) no lo ve nadie hasta que se encadena por
   vehículo. Mirar siempre los bordes del viaje.
+- El tiempo se conserva: un tope o menos anclas no quitan espera, la mueven (a la parada, o al error). Antes de
+  proponer un tope, decir adónde va el tiempo que quita (#365, P3: +27 s de p90 en parada, +12 m de error).
+- Un arranque o una espera en un punto que no es ancla (el punto de arranque) también es PARADO-FUERA: revisar todos
+  los sitios donde `posicion` puede quedarse quieta, no solo el perfil (#358, cambio 1).
 - `sudo … conexion-investigacion` imprime la URL con la contraseña: guardarla directo en un fichero 600, nunca por
   pantalla (un `sed 's/password=…'` no la tapa en formato URL).
 

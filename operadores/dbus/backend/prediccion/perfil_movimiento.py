@@ -41,6 +41,9 @@ GRUPO_MAX_M = 150.0           # largo máximo de un grupo (~un cruce doble, ~17 
 TOPE_SEMAFORO_S = 45.0        # espera más larga en un semáforo; lo que sobra pasa a la parada siguiente
 V_ALCANCE_MS = 12.5           # 45 km/h: al empezar viaje, el bus sale de donde estaba y alcanza la estimación
 ARRANQUE_MAX_M = 150.0        # el punto dibujado del viaje anterior está a ≤ esto del trazado nuevo: se encadena
+# Variantes de la adenda 1 de P3 (V1 = 1 + 2, V2 = V1 + 3, V3 = V2 + 4), fijadas antes de medirlas:
+ABSORBER_PARADA_M = 30.0      # cambio 3: la parada solo absorbe los semáforos a ≤ esto (la zona de la medida)
+V_MARCHA_MIN_MS = 8.5         # cambio 4: 30,6 km/h, lo más despacio que va el bus para gastar lo que pasa del tope
 
 
 @dataclass(frozen=True)
@@ -50,9 +53,18 @@ class AjustesMarcha:
     grupo_max_m: float = GRUPO_MAX_M
     tope_semaforo_s: float = TOPE_SEMAFORO_S
     v_alcance: float = V_ALCANCE_MS
+    arranque_solo_delante: bool = False      # cambio 1: solo se encadena si la estimación va por delante
+    retencion_en_parada: bool = False        # cambio 2: la retención se queda en la última parada
+    absorber_parada_m: float | None = None   # cambio 3: None = el grupo con parada no deja semáforo (a+b+c)
+    marcha_sobrante: bool = False            # cambio 4: lo que pasa del tope, primero a la marcha
 
 
-PLAN_V2 = AjustesMarcha()
+PLAN_V2 = AjustesMarcha()                                            # a+b+c (ficha P3)
+PLAN_V2_V1 = AjustesMarcha(arranque_solo_delante=True, retencion_en_parada=True)
+PLAN_V2_V2 = AjustesMarcha(arranque_solo_delante=True, retencion_en_parada=True, absorber_parada_m=ABSORBER_PARADA_M)
+PLAN_V2_V3 = AjustesMarcha(arranque_solo_delante=True, retencion_en_parada=True, absorber_parada_m=ABSORBER_PARADA_M,
+                           marcha_sobrante=True)
+VARIANTES_P3 = {'abc': PLAN_V2, 'V1': PLAN_V2_V1, 'V2': PLAN_V2_V2, 'V3': PLAN_V2_V3}
 
 
 def semaforos_en_recorrido(rec, semaforos, paradas_m=(), max_dist=DIST_SEMAFORO_M):
@@ -87,11 +99,18 @@ def limpiar_semaforos(metros, paradas_m):
     return salida
 
 
-def agrupar_semaforos(paradas_m, semaforos_m, umbral=AGRUPAR_ANCLAS_M, largo_max=GRUPO_MAX_M):
+def agrupar_semaforos(paradas_m, semaforos_m, umbral=AGRUPAR_ANCLAS_M, largo_max=GRUPO_MAX_M, absorber_m=None):
     """Semáforos que quedan como espera posible (#358): las anclas (paradas y semáforos) encadenadas a menos de
     ``umbral`` forman un grupo y el bus para una sola vez en él: en la parada si el grupo tiene una (no queda ningún
     semáforo) y si no en su primer semáforo. Un grupo no pasa de ``largo_max`` desde su primera ancla: la que
-    quedaría más lejos empieza el grupo siguiente."""
+    quedaría más lejos empieza el grupo siguiente.
+
+    Con ``absorber_m`` (cambio 3 de la adenda 1 de P3): cada semáforo a ≤ ``absorber_m`` de una parada deja de ser
+    ancla, uno por uno, y los demás se agrupan solo entre ellos (la parada ya no entra en los grupos y un semáforo
+    absorbido no une a sus vecinos)."""
+    if absorber_m is not None:
+        semaforos_m = [x for x in semaforos_m if all(abs(x - p) > absorber_m for p in paradas_m)]
+        paradas_m = ()
     marcas = sorted([(m, True) for m in paradas_m] + [(m, False) for m in semaforos_m])
     salida, grupo = [], []
     for m, es_parada in marcas + [(float('inf'), True)]:
@@ -132,7 +151,7 @@ def perfil_tramo(a, b, duracion, espera, semaforos):
     return puntos
 
 
-def perfil_tramo_marcha(a, b, duracion, anclas_internas, v=V_MARCHA_MS, tope_s=None):
+def perfil_tramo_marcha(a, b, duracion, anclas_internas, v=V_MARCHA_MS, tope_s=None, marcha_sobrante=False):
     """[(segundo, metros)] del tramo de ``a`` a ``b`` en ``duracion`` s yendo a ``v`` entre anclas (paradas y
     semáforos) y esperando en ellas (#334). De cada ancla sale cuando la recta del modelo (ritmo uniforme) le deja a la
     par a mitad del segmento siguiente; si un segmento no cabe a ``v``, sale en cuanto llega y va lo bastante rápido
@@ -140,7 +159,9 @@ def perfil_tramo_marcha(a, b, duracion, anclas_internas, v=V_MARCHA_MS, tope_s=N
     entero no cabe a ``v`` (tramo rápido), va a ritmo uniforme, sin esperas. Acaba en (duracion, b).
 
     Con ``tope_s`` (#358), en un ancla interna (un semáforo) no espera más de eso: sale antes, llega antes a la
-    siguiente y la espera que sobra se suma allí, hasta la parada de llegada, que no tiene tope."""
+    siguiente y la espera que sobra se suma allí, hasta la parada de llegada, que no tiene tope. Con
+    ``marcha_sobrante`` (cambio 4), ese sobrante S se gasta primero yendo más despacio hasta la siguiente ancla
+    (a ``velocidad_con_sobrante``) y solo el resto se suma a la espera siguiente."""
     largo = b - a
     dur = max(1e-3, float(duracion))
     if largo <= 0 or largo / dur >= v:
@@ -154,8 +175,10 @@ def perfil_tramo_marcha(a, b, duracion, anclas_internas, v=V_MARCHA_MS, tope_s=N
     for x1, x2 in zip(xs, xs[1:]):
         tau = (x2 - x1) / v
         salida = max(t, (recta(x1) + recta(x2)) / 2 - tau / 2)
-        if tope_s is not None and x1 != a:
-            salida = min(salida, t + tope_s)
+        if tope_s is not None and x1 != a and salida > t + tope_s:
+            if marcha_sobrante:
+                tau = (x2 - x1) / velocidad_con_sobrante(x2 - x1, salida - (t + tope_s), v)
+            salida = t + tope_s
         if salida > t:
             puntos.append((salida, x1))
         llegada = salida + tau
@@ -167,6 +190,14 @@ def perfil_tramo_marcha(a, b, duracion, anclas_internas, v=V_MARCHA_MS, tope_s=N
     if t < dur:
         puntos.append((dur, b))                 # espera en la parada de llegada hasta la hora del modelo
     return puntos
+
+
+def velocidad_con_sobrante(d, sobrante, v=V_MARCHA_MS, v_min=V_MARCHA_MIN_MS):
+    """Cambio 4 de la adenda 1 de P3: velocidad para ir ``d`` metros gastando hasta ``sobrante`` segundos de más,
+    máx(v_min, d / (d/v + S)). Lo que no cabe, máx(0, S − (d/v_min − d/v)), queda para la espera siguiente."""
+    if d <= 0 or sobrante <= 0:
+        return v
+    return max(v_min, d / (d / v + sobrante))
 
 
 @dataclass
@@ -211,7 +242,7 @@ class Curva:
 
 
 def construir_curva(rec, metros, tiempo_tramo, espera_parada, semaforos_m, t_local, horizonte_s, tope=None,
-                    marcha=False, tope_semaforo_s=None):
+                    marcha=False, tope_semaforo_s=None, marcha_sobrante=False):
     """Curva desde el inicio del tramo que contiene ``metros`` hasta ``tope`` o hasta ``horizonte_s`` segundos más
     allá de ``metros``.
 
@@ -233,7 +264,8 @@ def construir_curva(rec, metros, tiempo_tramo, espera_parada, semaforos_m, t_loc
         dur, fuente = tiempo_tramo(k, hora)
         curva.fuentes.append(fuente)
         if marcha:
-            perfil = (perfil_tramo_marcha(a, b, dur, sems, tope_s=tope_semaforo_s) if 0 <= k < n - 1
+            perfil = (perfil_tramo_marcha(a, b, dur, sems, tope_s=tope_semaforo_s, marcha_sobrante=marcha_sobrante)
+                      if 0 <= k < n - 1
                       else [(0.0, a), (dur, b)])
         else:
             con_pausas = 1 <= k < n - 1
@@ -320,6 +352,9 @@ class Dibujo:
     espera_desde: object = None
     arranque: tuple | None = None
     v_alcance: float = V_ALCANCE_MS
+    arranque_solo_delante: bool = False
+    retencion_en_parada: bool = False
+    marcha_sobrante: bool = False
     cap: float = field(init=False)
     espera_hacia: float | None = field(init=False)
     guia: list | None = field(init=False)
@@ -329,6 +364,13 @@ class Dibujo:
         parada = ancla_anterior(self.lista_anclas, fin)
         # Al retenerse, el bus se queda en la última parada o semáforo antes del punto, nunca detrás del GPS
         self.cap = parada if parada is not None and parada >= self.m0 else fin
+        if self.retencion_en_parada and self.tope_semaforo_s is not None:     # cambio 2: en la última parada
+            solo = ancla_anterior(sorted(self.paradas_m), fin)
+            if solo is not None and solo >= self.m0:
+                self.cap = solo
+        if (self.arranque is not None and self.arranque_solo_delante
+                and not self.crudo(self.arranque[1]) > self.arranque[0]):
+            self.arranque = None                     # cambio 1: va por detrás o igual: empieza en la estimación
         self.espera_hacia = None
         if self.base is not None and self.base > self.crudo(self.recibido) + 0.5:   # el GPS nuevo lo deja detrás
             anterior = ancla_anterior(self.lista_anclas, self.base)
@@ -368,9 +410,19 @@ class Dibujo:
             siguiente = ancla_siguiente(lista, pos)
             if siguiente is None or siguiente > self.tope:
                 break
-            puntos.append((puntos[-1][0] + (siguiente - pos) / v, siguiente))
+            vel = v
+            if self.marcha_sobrante:                 # cambio 4: lo que aún esperaría, primero a la marcha
+                vel = velocidad_con_sobrante(siguiente - pos, self._llega_estimacion(pos) - puntos[-1][0], v)
+            puntos.append((puntos[-1][0] + (siguiente - pos) / vel, siguiente))
             llegada, x, pos = puntos[-1][0], siguiente, siguiente
         return puntos
+
+    def _llega_estimacion(self, m, max_s=900):
+        """Segundos desde ``recibido`` en que la estimación (``crudo``) llega a ``m``; infinito si no llega."""
+        for s in range(int(max_s) + 1):
+            if self.crudo(self.recibido + timedelta(seconds=s)) >= m - 0.5:
+                return float(s)
+        return float('inf')
 
     def _en_guia(self, s):
         p = self.guia
