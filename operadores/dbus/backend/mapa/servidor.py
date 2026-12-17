@@ -71,6 +71,7 @@ PLAN_VERSION = 1
 PLAN_HORIZONTE_S = 30
 PLAN_PASO_S = 1
 MAX_DIBUJOS = 2000            # dibujos guardados como mucho (uno por vehículo); se van los menos usados
+GUARDAR_RESPUESTA_S = 1.0     # con --plan-dibujo, /api/datos se reutiliza durante este tiempo (coste por petición)
 
 
 class Marcador:
@@ -209,6 +210,7 @@ class Motor:
         self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
         self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
         self.dibujos = OrderedDict()          # vehículo -> dibujo de su último GPS y plan servido (--plan-dibujo)
+        self.respuestas = {}                  # línea (o None) -> (monotónico, reloj, ronda, respuesta) de datos()
         self.inicio_viaje = {}                # trip_id -> 'AAAAMMDD HH:MM:SS' (fecha y hora de salida del viaje)
         self.feed_cache = (0.0, None)         # (instante, (timestamp, entidades)) del feed GTFS-RT
         self.feed_cobertura = None            # buses en ruta, cuántos publica el feed y por qué faltan los demás
@@ -259,6 +261,7 @@ class Motor:
         self.puntuados.clear()
         self.mostrado.clear()
         self.dibujos.clear()
+        self.respuestas.clear()
         self.marcador.reiniciar()
         self.indice_sim = 0
         self.reloj = self.sim.inicio
@@ -668,6 +671,7 @@ class Motor:
         if indice == 0:
             self.fusion = Fusion()
             self.dibujos.clear()              # el reloj vuelve atrás: los dibujos de la vuelta anterior no valen
+            self.respuestas.clear()
             self.fuentes = {f: EstadoFuente(f) for f in FUENTES}
         for fuente, q in ciclo['consultas'].items():
             est = self.fuentes.setdefault(fuente, EstadoFuente(fuente))
@@ -1055,7 +1059,7 @@ class Motor:
         desde = v['gps'] if self.args.estimacion_desde == 'gps' else recibido
         if (reloj - v['gps']).total_seconds() > MAX_ESTIMACION_S:
             self.mostrado.pop(vid, None)
-            if hasattr(self, 'dibujos'):
+            if getattr(self.args, 'plan_dibujo', False):
                 self.dibujos.pop(vid, None)
             return None
         retenida = (reloj - recibido).total_seconds() > RETENER_TRAS_S
@@ -1079,7 +1083,7 @@ class Motor:
         if con_plan:
             # Dibujo en marcha (#326): una curva por GPS que el navegador sigue por tiempo con ``via.plan``
             dibujo = self._dibujo(vid, v['viaje_id'], viaje['shape'], rec, metros, inicio, recibido,
-                                  limite, v['gps'])
+                                  limite, v['gps'], reloj)
             est = dibujo.posicion(reloj)
             fuente = dibujo.curva.fuentes[0] if dibujo.curva.fuentes else None
         elif transcurrido > 0:
@@ -1102,21 +1106,34 @@ class Motor:
                 'tramo': [[round(a, 6), round(b, 6)] for a, b in
                           (rec.punto_en(metros + k * (est - metros) / 6) for k in range(7))]}
 
-    def _dibujo(self, vid, viaje_id, shape, rec, metros, salida, recibido, limite, gps):
+    def _dibujo(self, vid, viaje_id, shape, rec, metros, salida, recibido, limite, gps, reloj):
         """Dibujo del bus desde su último GPS (``Predictor.dibujo`` en marcha). Se hace una vez por GPS y se guarda:
         las peticiones siguientes con el mismo GPS lo reutilizan, así el plan de cada una continúa el de la anterior.
-        Con un GPS nuevo del mismo viaje, el dibujo nuevo parte de lo que dibujaba el anterior justo antes de recibirlo
-        (``base``, como la medida del evaluador)."""
+
+        Un GPS nuevo del mismo viaje arranca **cuando el servidor lo ve** (``visto``: la primera petición que lo
+        encuentra, hasta ``--intervalo`` s después de recibirlo), no cuando se recibió: entre medias el navegador ha
+        seguido el plan anterior. ``base`` = lo que se dibujaba en ``visto`` (el dibujo anterior en ese instante, y
+        nunca menos que lo ya servido), y el dibujo nuevo se hace como si el GPS se hubiera recibido en ``visto``,
+        con la retención contada aún desde la recepción real (``RETENER_TRAS_S − (visto − recibido)``). Así el plan
+        nuevo empieza en ``max(estimación, base)`` y no queda por detrás de lo que el navegador ya ha avanzado."""
         clave = (viaje_id, gps, round(metros, 1), salida, recibido, limite)
         previo = self.dibujos.get(vid)
         if previo and previo['clave'] == clave:
             self.dibujos.move_to_end(vid)
             return previo['dibujo']
-        base = None
+        bases = []
         if previo and previo['clave'][0] == viaje_id and previo['clave'][4] < recibido:
-            base = previo['dibujo'].posicion(recibido - timedelta(seconds=1))
-        dibujo = self.predictor.dibujo(shape, rec, metros, salida, recibido, RETENER_TRAS_S, limite, base,
-                                       marcha=True)
+            bases.append(previo['dibujo'].posicion(max(recibido, reloj)))
+        servido = self.mostrado.get(vid)
+        if servido and servido['viaje'] == viaje_id and bases:
+            bases.append(servido['metros'])
+        if bases:
+            visto = max(recibido, reloj)
+            retener = max(0.0, RETENER_TRAS_S - (visto - recibido).total_seconds())
+            dibujo = self.predictor.dibujo(shape, rec, metros, salida, visto, retener, limite, max(bases), marcha=True)
+        else:
+            dibujo = self.predictor.dibujo(shape, rec, metros, salida, recibido, RETENER_TRAS_S, limite, None,
+                                           marcha=True)
         self.dibujos[vid] = {'clave': clave, 'dibujo': dibujo, 'plan': None}
         self.dibujos.move_to_end(vid)
         while len(self.dibujos) > MAX_DIBUJOS:
@@ -1141,6 +1158,9 @@ class Motor:
             reloj = self.reloj_actual()
             con_plan = getattr(self.args, 'plan_dibujo', False)
             if con_plan:
+                guardada = self._respuesta_guardada(linea, reloj)
+                if guardada is not None:
+                    return guardada
                 self._olvidar_dibujos()
             vehiculos = []
             for v in self.fusion.vehiculos.values():
@@ -1192,8 +1212,25 @@ class Motor:
                                    'vuelta': self.vuelta, 'marcador': self.marcador.json()} if self.sim else None,
                     'vehiculos': vehiculos}
             if con_plan:
-                respuesta['plan'] = {'version': PLAN_VERSION, 'paso_s': PLAN_PASO_S, 'horizonte_s': PLAN_HORIZONTE_S}
+                respuesta['plan'] = {'version': PLAN_VERSION, 'paso_s': PLAN_PASO_S, 'horizonte_s': PLAN_HORIZONTE_S,
+                                     'edad_s': 0.0}
+                self.respuestas[linea] = (time.monotonic(), reloj, self.ronda, respuesta)
             return respuesta
+
+    def _respuesta_guardada(self, linea, reloj):
+        """La respuesta de ``datos()`` calculada hace menos de GUARDAR_RESPUESTA_S (reloj de la máquina), de la misma
+        ronda y sin que el reloj haya vuelto atrás, con ``plan.edad_s`` = segundos de reloj desde que se calculó: el
+        navegador pone el segundo ``edad_s`` del plan en el instante en que la recibe. Cuesta una copia de la raíz;
+        sin esto cada petición recalcula 31 posiciones por bus dentro del candado. La respuesta guardada no se
+        modifica nunca (se sirve a la vez a varios hilos)."""
+        guardada = self.respuestas.get(linea)
+        if not guardada:
+            return None
+        instante, reloj_calculo, ronda, respuesta = guardada
+        edad = (reloj - reloj_calculo).total_seconds()
+        if time.monotonic() - instante >= GUARDAR_RESPUESTA_S or ronda != self.ronda or edad < 0:
+            return None
+        return dict(respuesta, plan=dict(respuesta['plan'], edad_s=round(edad, 2)))
 
     def _via(self, v, viaje, metros, con_plan):
         """Posición sobre el recorrido: el navegador mueve el bus a lo largo de su trazado (sin cortar curvas)."""

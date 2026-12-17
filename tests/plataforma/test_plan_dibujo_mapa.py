@@ -68,7 +68,7 @@ def motor(plan_dibujo=None):
     m.predictor = PredictorContado(m.gtfs)
     m.fusion = types.SimpleNamespace(vehiculos={}, contadores={}, discrepancias=deque())
     m.reloj, m.ritmo, m.reloj_marca = RELOJ, 0.0, 0.0            # ritmo 0: el reloj solo cambia a mano
-    m.retrasos, m.ritmos, m.mostrado, m.dibujos = {}, {}, {}, OrderedDict()
+    m.retrasos, m.ritmos, m.mostrado, m.dibujos, m.respuestas = {}, {}, {}, OrderedDict(), {}
     m.fuentes, m.modo, m.etiqueta, m.ronda, m.rondas_total = {}, 'vivo', 'prueba', 1, None
     m.previsiones = servidor.EstadoFuente('Previsiones')
     m.lineas, m.sim = ('99',), None
@@ -82,9 +82,13 @@ def poner(m, *vehiculos):
     m.fusion.vehiculos = {v['vehiculo_id']: v for v in vehiculos}
 
 
-def via(m, vid='c1', reloj=None):
+def via(m, vid='c1', reloj=None, guardada=False):
+    """``via`` del vehículo; sin ``guardada``, sin la respuesta guardada de la petición anterior (las pruebas cambian
+    la fusión a mano sin pasar de ronda)."""
     if reloj is not None:
         m.reloj = reloj
+    if not guardada:
+        m.respuestas.clear()
     datos = m.datos()
     return datos, next(v for v in datos['vehiculos'] if v['id'] == vid)['via']
 
@@ -106,7 +110,8 @@ class TestContrato(unittest.TestCase):
         self.assertEqual(plan['metros'][0], v['m'])
         self.assertTrue(all(b >= a for a, b in zip(plan['metros'], plan['metros'][1:])), plan['metros'])
         self.assertGreater(v['m'], v['m_gps'], 'el dibujo avanza desde el GPS')
-        self.assertEqual(datos['plan'], {'version': PLAN_VERSION, 'paso_s': 1, 'horizonte_s': PLAN_HORIZONTE_S})
+        self.assertEqual(datos['plan'], {'version': PLAN_VERSION, 'paso_s': 1, 'horizonte_s': PLAN_HORIZONTE_S,
+                                         'edad_s': 0.0})
 
     def test_via_m_sale_del_dibujo_en_marcha_a_32_kmh_o_quieto_en_una_parada(self):
         # Tramos de 500 m en 100 s (5 m/s de media): en marcha va a 9 m/s y el tiempo que sobra lo espera en la
@@ -166,6 +171,26 @@ class TestEncadenado(unittest.TestCase):
         self.assertTrue(all(b >= a for a, b in zip(v2['plan']['metros'], v2['plan']['metros'][1:])))
         self.assertEqual(v2['plan']['metros'][0], v2['m'])
 
+    def test_un_gps_visto_20_s_tarde_no_deja_el_plan_por_detras_ni_al_bus_quieto_a_media_calle(self):
+        # El servidor ve el GPS en la primera petición después de recibirlo (hasta --intervalo s). Entre medias el
+        # navegador ha seguido el plan anterior: el nuevo tiene que empezar donde iba, no donde iba al recibirlo
+        m = motor(True)
+        poner(m, vehiculo('c1', A_250_M, GPS, RECIBIDO))
+        dibujado = {}
+        for s in (0, 15, 30, 45):
+            _d, v = via(m, reloj=RELOJ + timedelta(seconds=s))
+            dibujado.update({s + i: x for i, x in enumerate(v['plan']['metros'])})
+        recibido = RELOJ + timedelta(seconds=50)
+        poner(m, vehiculo('c1', A_250_M, recibido - timedelta(seconds=60), recibido))     # sigue detrás
+        _d, v = via(m, reloj=recibido + timedelta(seconds=20))
+        plan = v['plan']['metros']
+        self.assertGreaterEqual(plan[0], dibujado[70] - 0.1, f'el navegador ya iba en {dibujado[70]}: {plan}')
+        paradas = [d for _, d in m.gtfs._rec.paradas]
+        for x, y in zip(plan, plan[1:]):
+            self.assertGreaterEqual(y, x)
+            if y - x < 0.05:
+                self.assertLessEqual(min(abs(x - d) for d in paradas), 25, f'quieto fuera de una parada: {plan}')
+
     def test_otro_viaje_no_hereda_el_dibujo(self):
         m = motor(True)
         poner(m, vehiculo('c1', 0.006, GPS, RECIBIDO))                      # al final del recorrido
@@ -203,6 +228,42 @@ class TestMemoria(unittest.TestCase):
         self.assertTrue(all('m' in v['via'] for v in datos['vehiculos']))
 
 
+class TestRespuestaGuardada(unittest.TestCase):
+    """Con la opción, /api/datos se reutiliza durante GUARDAR_RESPUESTA_S: 31 posiciones por bus dentro del candado
+    en cada petición saturaban el servidor con la mitad de peticiones por segundo."""
+
+    def test_dentro_del_segundo_se_reutiliza_con_su_edad_y_luego_se_recalcula(self):
+        m = motor(True)
+        poner(m, vehiculo('c1', A_250_M, GPS, RECIBIDO))
+        reloj_maquina = [1000.0]
+        with mock.patch.object(servidor.time, 'monotonic', lambda: reloj_maquina[0]):
+            d1, v1 = via(m, reloj=RELOJ)
+            poner(m, vehiculo('c1', A_250_M, GPS, RECIBIDO), vehiculo('c2', A_250_M, GPS, RECIBIDO))
+            reloj_maquina[0] += servidor.GUARDAR_RESPUESTA_S * 0.6
+            d2, v2 = via(m, reloj=RELOJ + timedelta(seconds=0.6), guardada=True)
+            self.assertEqual([v['id'] for v in d2['vehiculos']], ['c1'], 'la respuesta guardada, sin recalcular')
+            self.assertEqual(d2['plan']['edad_s'], 0.6, 'el plan se calculó 0,6 s antes')
+            self.assertEqual(d2['reloj_utc'], d1['reloj_utc'])
+            self.assertEqual(d1['plan']['edad_s'], 0.0, 'la guardada no se modifica')
+            reloj_maquina[0] += servidor.GUARDAR_RESPUESTA_S * 0.6
+            d3, _v = via(m, reloj=RELOJ + timedelta(seconds=1.2), guardada=True)
+            self.assertEqual([v['id'] for v in d3['vehiculos']], ['c1', 'c2'], 'pasado el segundo, se recalcula')
+            self.assertEqual(d3['plan']['edad_s'], 0.0)
+
+    def test_una_ronda_nueva_o_el_reloj_hacia_atras_no_usan_la_guardada(self):
+        m = motor(True)
+        poner(m, vehiculo('c1', A_250_M, GPS, RECIBIDO))
+        with mock.patch.object(servidor.time, 'monotonic', lambda: 1000.0):
+            via(m, reloj=RELOJ)
+            poner(m, vehiculo('c1', A_250_M, GPS, RECIBIDO), vehiculo('c2', A_250_M, GPS, RECIBIDO))
+            m.ronda += 1                                               # han llegado posiciones nuevas
+            d, _v = via(m, reloj=RELOJ, guardada=True)
+            self.assertEqual(len(d['vehiculos']), 2)
+            poner(m, vehiculo('c1', A_250_M, GPS, RECIBIDO))
+            d, _v = via(m, reloj=RELOJ - timedelta(seconds=1), guardada=True)  # simulación que vuelve a empezar
+            self.assertEqual(len(d['vehiculos']), 1)
+
+
 class TestSinOpcion(unittest.TestCase):
     def test_sin_la_opcion_la_respuesta_es_la_de_siempre(self):
         # Sin la opción (o sin el argumento: arranques antiguos y pruebas) no hay plan ni dibujos y via.m es la
@@ -216,6 +277,7 @@ class TestSinOpcion(unittest.TestCase):
             self.assertEqual(list(v), ['shape', 'm_gps', 'm'])
             self.assertEqual(m.predictor.dibujos_hechos, 0)
             self.assertEqual(len(m.dibujos), 0)
+            self.assertEqual(m.respuestas, {}, 'sin la opción no se guarda la respuesta')
             esperado, _f = m.predictor.avanzar('S1', m.gtfs._rec, v['m_gps'], GPS.astimezone(), 60, 1.0,
                                                m.gtfs._rec.largo)
             self.assertAlmostEqual(v['m'], esperado, delta=0.06)

@@ -23,8 +23,8 @@ o issue.
   Una descarga nueva de Moveuskadi va por `catalogo.abrir` con el `urlopen` de su módulo (las pruebas lo parchean).
 - **Plan del navegador en `/api/datos` (#326, orden #334)**: con `--plan-dibujo` (apagado por defecto) `via.m` sale
   de `Predictor.dibujo(..., marcha=True)` (zona del investigador: no se copia) y `via.plan` lleva 31 metros a 1 s.
-  Un dibujo por vehículo y GPS en `Motor.dibujos` (LRU, `MAX_DIBUJOS`, se olvidan con la fusión); `base` = lo que
-  dibujaba el anterior 1 s antes de recibir el GPS nuevo, como la medida del evaluador. Contrato en el README de Dbus.
+  Un dibujo por vehículo y GPS en `Motor.dibujos` (LRU, `MAX_DIBUJOS`, se olvidan con la fusión); respuesta
+  guardada 1 s con `plan.edad_s` (de ~20 a ~106 peticiones/s con 150 buses). Contrato en el README de Dbus.
 
 ## Trampas de la zona
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
@@ -35,8 +35,9 @@ o issue.
 - **Límites con papeles que no cuadran**: Zaldibia tiene como `inner` tramos que son su contorno y Aia un enclave de
   Zarautz. Usar todos los anillos y contar par/impar; unir tramos siguiendo el orden de miembros y prefiriendo el que
   cierra (`osm.anillos`); cuatro tramos se juntan en un punto entre Ataun y Zaldibia (#241).
-- **Python en el proceso de la API** comparte el GIL: un bucle de 30 s vale una vez por semana, no a menudo. Sin
-  `TagFilter` previo, pasar el millón de vías a Python tarda 25 s en vez de 2 (#226).
+- **Python en el proceso de la API** comparte el GIL (bucles largos solo semanales); sin `TagFilter` previo, el millón
+  de vías a Python tarda 25 s en vez de 2 (#226). Lo que se calcula por petición dentro de `Motor.lock` limita las
+  peticiones/s de todo el mapa: medirlo con hilos (#337).
 - **Geofabrik**: la ruta del País Vasco es `europe/spain/pais-vasco/pais-vasco-latest.osm.pbf` (la antigua sin
   subcarpeta da 301) y «latest» redirige (307) al fichero del día: aceptar redirecciones **solo** dentro de
   `download.geofabrik.de`. El md5 de «latest» puede cambiar entre bajar el md5 y el fichero: se reintenta (#226).
@@ -45,14 +46,10 @@ o issue.
 - **Cambiar la consulta de una capa** cambia su fichero (`ARCHIVO`): si no, la guardada no se renueva hasta pasar sus
   7 días (#222). Cambiar solo la fuente sin cambiar el contenido (#226) no lo necesita.
 
-- **Antes de arreglar, mirar qué código corre en producción**: #240 describía el túnel viejo «en los trazados
-  saneados», pero producción aún no tenía #222 (fusionado de día, se despliega de noche). `/api/v1/linea` de
-  producción (192.168.1.144:8004) da el trazado aligerado a 400 puntos: los índices no son los de `shapes.txt` (#240).
-- **Cortes de trazado**: con dos cortes posibles, «el que más recorrido quita» se llevaba vía buena (Zaldibar) y el
-  umbral de 150 m de las estaciones dejaba quitar el punto de Amara. Para cortes pequeños: el que menos puntos quita
-  y 15 m como mucho para cada estación (#240).
-- **Medir retrocesos**: el avance hacia la siguiente estación en línea recta da falsos positivos en curvas reales
-  (Deba–Mendaro, Ermua): si sale igual en los dos sentidos es la vía; los defectos salen en uno (#240).
+- **Antes de arreglar, mirar qué código corre en producción** (producción aún no tenía #222; su `/api/v1/linea` da
+  el trazado aligerado a 400 puntos, no los índices de `shapes.txt`, #240).
+- **Cortes de trazado**: el que menos puntos quita y 15 m como mucho por estación; «el que más quita» se llevaba vía
+  buena (Zaldibar, Amara). Retrocesos: si salen en los dos sentidos es la curva real, no un defecto (#240).
 
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal (nodos, vías, relación del límite); la descarga con un `abrir`
@@ -74,6 +71,9 @@ o issue.
   `object.__new__(Motor)` con lo justo y la fusión a mano (`test_plan_dibujo_mapa.py`).
 
 ## Errores que no se repiten
+- **El servidor ve un GPS hasta `--intervalo` s después de recibirlo** (revisor de #337): anclar el dibujo nuevo a
+  `recibido` lo dejaba por detrás de lo que el navegador ya había seguido y el bus esperaba a media calle con cada
+  GPS. Se ancla a `visto` (primera petición que lo ve). Prueba: GPS visto 20 s tarde (`test_plan_dibujo_mapa`).
 - Comparar el resultado nuevo con el de antes entrada a entrada con el extracto real (callejero: 14.327 iguales salvo 2,
   #241); así salieron los límites mal unidos.
 - Límite por IP del mapa: pensar en varias personas tras una IP (jurado, oficina). Medir la sesión real (abrir = 52

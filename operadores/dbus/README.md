@@ -52,7 +52,8 @@ dentro del mismo viaje.
 Con la opción `--plan-dibujo` (desactivada por defecto hasta el veredicto del evaluador, #326 y orden #334), `m` sale
 del dibujo en marcha de cada GPS (`Predictor.dibujo(..., marcha=True)`: a velocidad de marcha entre paradas y
 semáforos y esperas solo en ellos) y `via` añade `plan`, versión 1 (la respuesta lleva
-`"plan": {"version": 1, "paso_s": 1, "horizonte_s": 30}` en la raíz para que el navegador sepa qué contrato sigue):
+`"plan": {"version": 1, "paso_s": 1, "horizonte_s": 30, "edad_s": 0.4}` en la raíz para que el navegador sepa qué
+contrato sigue):
 
 ```json
 "via": {"shape": "…", "m_gps": 1234.5, "m": 1300.0, "plan": {"paso_s": 1, "metros": [1300.0, 1309.0, …]}}
@@ -62,13 +63,23 @@ semáforos y esperas solo en ellos) y `via` añade `plan`, versión 1 (la respue
   con `ritmo` ×10, segundos de la simulación). Siempre 31 valores con un decimal (unos 300 bytes por vehículo);
   entre dos, interpolación lineal; iguales seguidos = espera.
 - `metros[0] = m` y la lista nunca baja.
+- `edad_s`: segundos de reloj entre `reloj_utc` (cuando se calculó la respuesta) y su envío. La respuesta se
+  reutiliza durante `GUARDAR_RESPUESTA_S` (1 s de la máquina, misma ronda), así que el navegador pone el segundo
+  `edad_s` del plan (interpolado) en el instante en que la recibe. Ignorarlo cuesta como mucho 1 s de retraso.
 - Con el mismo GPS, el plan de cada petición continúa el de la anterior (el dibujo se hace una vez por GPS y se
-  guarda). Con un GPS nuevo del mismo viaje, el dibujo nuevo parte de lo que dibujaba el anterior justo antes de
-  recibirlo, y el plan no baja de lo ya servido.
-- Coste acotado: un dibujo por vehículo y GPS, 31 posiciones por vehículo y petición (unos 25 ms más con 150 buses
-  en la Raspberry); como mucho `MAX_DIBUJOS` dibujos guardados, y se borran los de vehículos que la fusión olvida,
-  los de GPS de más de `MAX_ESTIMACION_S` y todos al reiniciar una simulación o reproducción.
-- Sin la opción la respuesta es exactamente la de antes (ni `plan` ni dibujos). Un navegador sin soporte ignora
+  guarda).
+- **GPS nuevo del mismo viaje**: arranca en `visto`, la primera petición que lo encuentra (hasta `--intervalo` s
+  después de recibirlo; entre medias el navegador ha seguido el plan anterior). `base` = máx(dibujo anterior en
+  `visto`, `m` ya servido); el dibujo nuevo se hace como si el GPS se hubiera recibido en `visto`, con la retención
+  contada desde la recepción real (`RETENER_TRAS_S − (visto − recibido)`). El plan nuevo empieza en
+  máx(estimación, `base`): nunca por detrás de lo que el navegador ya ha avanzado, y si el GPS lo deja detrás sigue
+  en marcha hasta la parada o semáforo siguiente y espera allí (regla del candidato M).
+- Coste acotado: un dibujo por vehículo y GPS y, como mucho una vez por segundo, 31 posiciones por vehículo (unos
+  25 ms más con 150 buses en la Raspberry). Con 150 buses y 8 hilos, ~106 peticiones/s guardando la respuesta
+  frente a ~20/s sin guardarla (sin la opción, ~40/s). Como mucho `MAX_DIBUJOS` dibujos guardados; se borran los de
+  vehículos que la fusión olvida, los de GPS de más de `MAX_ESTIMACION_S` y todos (con las respuestas guardadas) al
+  reiniciar una simulación o reproducción.
+- Sin la opción la respuesta es exactamente la de antes (ni `plan`, ni dibujos, ni respuesta guardada). Un navegador sin soporte ignora
   `plan`; uno con soporte, ante una respuesta sin `plan`, se comporta como antes.
 
 En local, contra cualquier PostgreSQL con el esquema `dbus`:
