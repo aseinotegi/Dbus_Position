@@ -44,10 +44,10 @@ o issue.
   `download.geofabrik.de`. El md5 de «latest» puede cambiar entre bajar el md5 y el fichero: se reintenta (#226).
 - **Reintentos**: `ESPERA_FALLO_S` (6 h) entre generaciones fallidas, 60 y 300 s entre intentos (#226, Q36).
 - **Cambiar la consulta de una capa** cambia su `ARCHIVO`, o la guardada no se renueva en 7 días (#222).
-- **Paradas sobre el trazado (`Recorrido.__init__`, #326)**: la pasada se elige como siempre (menos metros a ≤ 40 m
-  y por delante de la anterior − 30 m, con la posición sin ajustar) y luego se sigue el trazado mientras se acerca a
-  la parada. Antes quedaba el final de un tramo anterior (mediana 18 m antes, 26 % a > 30 m). Medir con el GTFS
-  público de Dbus antes y después (pasadas, orden de 215 combinaciones, 3 desordenadas en el propio GTFS).
+- **Paradas sobre el trazado (`Recorrido.__init__`, #326)**: la pasada como siempre (con la posición sin ajustar) y
+  luego se sigue el trazado mientras se acerca a la parada. Antes quedaba el final de un tramo anterior (mediana 18 m antes, 26 % a > 30 m). Medir con el GTFS
+  público de Dbus antes y después. **`situar(…, parada_ref)` usa la parada como pista** (y producción siempre la
+  pasa): todo efecto sobre buses se mide con ella, no sin ella (revisor, PR #343).
 
 - **Antes de arreglar, mirar qué código corre en producción**: #240 describía el túnel viejo «en los trazados
   saneados», pero producción aún no tenía #222 (fusionado de día, se despliega de noche). `/api/v1/linea` de

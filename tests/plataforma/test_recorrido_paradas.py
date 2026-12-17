@@ -66,6 +66,26 @@ class TestDosPasadas(unittest.TestCase):
         self.assertAlmostEqual(rec.posicion_parada('A'), 150, delta=1)
 
 
+class TestSituarConParadaDeReferencia(unittest.TestCase):
+    """``situar`` usa la parada de referencia del GPS como pista (así lo llaman el mapa, el tiempo real y los pasos
+    por parada): entre las proyecciones a ≤ 60 m elige la más cercana a esa parada. Si la parada estaba 30 m antes
+    de su sitio, el bus parado en ella también se situaba 30 m antes (revisor del PR #343)."""
+
+    def setUp(self):
+        puntos = [punto(x) for x in range(0, 1001, 20)]
+        self.rec = Recorrido(puntos, [('A', parada(250)), ('B', parada(500)), ('C', parada(750))])
+
+    def test_un_gps_en_la_parada_de_referencia_queda_en_la_parada(self):
+        la, lo = punto(250)
+        self.assertAlmostEqual(self.rec.situar(la, lo, 'A')[0], 250, delta=1, msg='no 220 m')
+        la, lo = punto(495)
+        self.assertAlmostEqual(self.rec.situar(la, lo, 'B')[0], 500, delta=1, msg='no 480 m')
+
+    def test_sin_parada_de_referencia_el_gps_se_proyecta_donde_esta(self):
+        la, lo = punto(300)
+        self.assertAlmostEqual(self.rec.situar(la, lo)[0], 300, delta=1)
+
+
 class TestOrden(unittest.TestCase):
     def test_el_ajuste_no_desordena_paradas_que_estaban_en_orden(self):
         # Horario y trazado que no cuadran (como 50 y 46 del trazado 350202 de Dbus): P va antes en el horario pero
