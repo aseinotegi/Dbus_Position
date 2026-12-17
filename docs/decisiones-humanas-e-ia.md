@@ -101,6 +101,12 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   y los límites pasan a +5 m, +15 m y +25 m por línea, registrados antes del veredicto. Después, sin bloquear: medir
   contra una posición real que también pare en las paradas y revisar las líneas B8 y 41 (#339). La recomendación fue
   del maestro (IA); la decisión, del director.
+- **Encender el plan antes del veredicto (17/12/2026, órdenes #350 y #354).** Decisión del director: el bus que
+  para solo en paradas y semáforos se enciende hoy en producción sin esperar al veredicto con los días reservados,
+  porque lo visible ya está medido con datos de investigación y el coste de error estaba aceptado. El veredicto sigue
+  sus reglas; si no cumple, se apaga. También del director: el tope de memoria del mapa a 1,5 GB antes de encender y
+  despliegues manuales para esto y para «Cerca» (#349). Decisiones del equipo (IA): no incluir #343 hasta la guarda
+  de llegada y entregar #349 en un solo despliegue.
 - **Terminar y parar (17/12/2026, orden #333).** Se acaba lo que está en marcha y el equipo para hasta nuevo aviso,
   para dejar la Raspberry al otro equipo del director (Flow).
 

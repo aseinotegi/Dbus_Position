@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Plan de movimiento encendido por defecto, tope del mapa a 1,5 GB (#353, órdenes #350 y #354) · 0.83.0
+
+- operacion: `MAPA_PLAN_DIBUJO` a 1 en `dbus-mapa` (0 fijo en `dbus-simulacion`), `mem_limit` del mapa a 1536m con la simulación en 1g explícito, instrucciones del despliegue manual con imagen de reversión propia (`transporte-reversion:manual-4fecd2c`), apagado por `.env` y vuelta entera a 4fecd2c. Margen medido: topes 17 664 → 18 176 MiB, 8,9 GiB disponibles, peor caso a la vez unos 6,1 GiB; swap lleno, vigilado. Umbral: apagar si el mapa pasa del 85 % del tope subiendo, se reinicia solo o hay OOM.
+- Revisor: APROBADO en 332ffab (y lo habría aprobado en aa87b68). Recomendaciones que pasan a las instrucciones: confirmar que `transporte-app:local` es la imagen en marcha antes de etiquetarla; si el despliegue manual no se hiciera hoy, el nocturno pediría `aprobar` y el plan se encendería sin semáforos (#351).
+- Encender antes del veredicto es **decisión del director** (#350); el veredicto sigue con sus reglas y, si no cumple, se apaga. #343 (paradas en su sitio) no entra: el plan no depende de él (efecto estético, unos 18 m antes de la marca) y cambia `situar()`, pendiente de la guarda de llegada.
+- Sube a 0.83.0 con lo que ya estaba en main sin desplegar (#337, #338, #341, #352). La 0.83.0 prevista para #322 pasa a la siguiente.
+
 ## 17/12/2026 — Referencia de P2 remedida (#347)
 
 - El evaluador remide la referencia de P2 (#334) con el método de la adenda 2 (retraso de consulta 0–20 s y las dos posiciones de parada) y la publica antes de cualquier medida reservada. Error mediana/p90: 106,1/320,6 m con las paradas antiguas y 107,3/321,7 m con las corregidas (103,0/311,8 m sin retraso). La experiencia visible apenas cambia: PARADO-FUERA 5,3–5,5 %, VEL-30-50 14,8–14,9 %.

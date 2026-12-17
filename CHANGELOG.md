@@ -4,6 +4,19 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.83.0] · 17/12/2026 · El bus avanza seguido y para solo en paradas y semáforos
+- En el mapa, cada bus avanza a ritmo de ciudad (entre 30 y 50 km/h) y solo se detiene en las paradas y en los
+  semáforos; el tiempo que le sobra lo pasa esperando allí, no parado a media calle. Antes, el bus dibujado se
+  quedaba quieto fuera de una parada un 5 % del tiempo y solo iba a ritmo de ciudad un 15 %; con el cambio, en la
+  medida con datos de investigación, quieto fuera un 0,01 % y a ritmo de ciudad un 86 %.
+- El servidor manda a la app dónde estará cada bus los próximos 30 segundos y la app lo sigue por tiempo, sin
+  adelantarse a lo que sabe ni ir hacia atrás. La posición sigue siendo honesta: el error medio frente al GPS sube
+  unos 5 m (de 103 a 108 m), un coste que el director aceptó (#334, opción 1).
+- Se enciende por decisión del director antes del veredicto con los días reservados (#350); si el veredicto no
+  cumple los límites registrados, se apaga. Se puede apagar en un minuto y el bus vuelve a verse como antes.
+- Por dentro: el servidor del mapa tiene 1,5 GB de memoria en lugar de 1 GB (#354) y los semáforos salen de
+  OpenStreetMap (© colaboradores de OpenStreetMap, ODbL).
+
 ## [0.82.2] · 16/12/2026 · Varias personas desde la misma red ya no topan con el límite al abrir la app
 - Cinco personas que abren la app a la vez desde la misma conexión (una oficina, una sala de reuniones) ya no
   reciben «servidor ocupado» en el primer momento. El margen de arranque por conexión pasa de 300 a 600 peticiones;
