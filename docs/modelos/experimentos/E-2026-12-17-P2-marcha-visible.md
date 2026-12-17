@@ -88,8 +88,11 @@ es una interpolación lineal entre GPS a ritmo constante, aunque el bus de verda
   recta hasta s·(1 − v̄/v) y luego espera.
 - **Espaciado medido**: las zonas (paradas y semáforos juntados a 30 m, en el GTFS) están a 77 m de mediana y a 333 m
   en el p90.
-- **Estimación** (no medida), con v = 30 km/h y v̄ del orden de 13 km/h: separación media de unos 10 m en la mediana
-  y de unos 50 m en los tramos largos. Eso puede romper la guarda de +1 m, y quizá la de +3 m del p90.
+- **Estimación** (no medida), con v = 30 km/h y v̄ del orden de 13 km/h: con la fórmula de arriba, el bus se adelanta
+  hasta 77 × (1 − 13/30) ≈ 44 m entre zonas a la distancia mediana, y como crece y vuelve a cero, la separación media
+  es de unos **22 m**. En el p90 (333 m), de unos **95 m**. Es muy probable que se rompan las dos guardas de error
+  (+1 m en la mediana y +3 m en el p90). *Corregido el 17/12/2026, en la revisión del PR #335 y antes de cualquier
+  medida de un candidato: la primera versión decía 10 y 50 m. Solo cambia la estimación; los umbrales no cambian.*
 
 Las guardas no se aflojan: es lo que ordena el director («no empeora»). Si el candidato cumple A y B y falla **solo**
 por el error o MAPA-DETRÁS, el veredicto es DESFAVORABLE con las cifras, y el maestro lo lleva a #334 para que
