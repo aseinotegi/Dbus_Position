@@ -219,6 +219,7 @@ class Dibujo:
     tope: float
     lista_anclas: list
     base: float | None = None
+    hasta_ancla: float = HASTA_ANCLA_M
     cap: float = field(init=False)
     espera_hacia: float | None = field(init=False)
 
@@ -233,7 +234,7 @@ class Dibujo:
             siguiente = ancla_siguiente(self.lista_anclas, self.base)
             if anterior is not None and self.base - anterior <= RADIO_ANCLA_M:
                 self.espera_hacia = self.base               # ya está en una parada o semáforo: espera ahí
-            elif siguiente is not None and siguiente - self.base <= HASTA_ANCLA_M and siguiente <= self.tope:
+            elif siguiente is not None and siguiente - self.base <= self.hasta_ancla and siguiente <= self.tope:
                 self.espera_hacia = siguiente
             else:
                 self.espera_hacia = self.base
