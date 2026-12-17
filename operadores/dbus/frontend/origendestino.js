@@ -138,7 +138,16 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     if (escrito && !antes && hayViaje()) replanificar();          // el viaje de antes ya no vale: «Elige desde dónde sales.»
   });
   const soltarEscrito = () => { escrito = null; };
-  $('#btn-ubicacion')?.addEventListener?.('click', soltarEscrito);
+  // LA GUARDA (vuelta 5 de #361, decisión del equipo): la única que protege el viaje. Se llama justo antes de pedirlo y solo deja pasar el
+  // origen cuyo nombre es el texto de Origen; si no, lo anula (como lo escrito sin elegir) y devuelve null. Vale para todos los caminos
+  // (⌖ sin permiso, `garaiz:origen`, blur, Enter, recarga…): lo que se hace por camino ayuda a pintar, pero no es lo que protege
+  function origenParaPedir() {
+    if (!abierto) pintarOrigen();                    // con el panel cerrado el campo no se ve: se pinta (y lo escrito se queda)
+    const o = origenDe(estado);
+    if (o.tipo !== 'ninguno' && desde.value === textoOrigen(o, nombreLugar)) return o;
+    escrito = { texto: desde.value, clave: claveOrigen(o) };
+    return null;
+  }
   hasta.addEventListener('click', () => { if (!abierto) abrir(); });
   hasta.addEventListener('input', pintarRecientes);
   $('#adv-cerrar').addEventListener('click', cerrar);
@@ -197,6 +206,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     if (e.detail) e.detail.atendido = true;
     abrir({ motivo: e.detail?.motivo || 'donde' });
   });
-  globalThis.addEventListener?.(EVENTO_ORIGEN, () => { if (abierto && globalThis.document?.activeElement !== desde) pintarOrigen(); });
-  return { abrir, cerrar, abierto: abiertoAhora, origenAnulado: () => !!escrito, ponerChincheta: (c) => { chincheta = c; if (abierto) pintarOrigen(); } };
+  // Llega otro origen (una ubicación nueva tras ⌖, por ejemplo): Origen dice su nombre; lo escrito solo se pierde si el origen cambió de verdad
+  globalThis.addEventListener?.(EVENTO_ORIGEN, () => { if (abierto) pintarOrigen(); });
+  return { abrir, cerrar, abierto: abiertoAhora, origenAnulado: () => !!escrito, origenParaPedir, ponerChincheta: (c) => { chincheta = c; if (abierto) pintarOrigen(); } };
 }

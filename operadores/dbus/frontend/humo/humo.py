@@ -3065,12 +3065,18 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         m = ev(JS_DDAD)
         if 'Gros' not in m['donde']:
             fallos.append(f'{donde}: al recargar se pierde Gros ({m})')
-        # 5b) Vuelta 4 de #361: con Gros de origen, escribir «Amara» en Origen sin elegir y elegir el destino: el viaje NO sale de Gros (ninguna
+        # 5b) Vuelta 4 y 5 de #361: con Gros de origen, escribir «Amara» en Origen sin elegir (y tocar ⌖) y elegir el destino: el viaje NO sale de Gros (ninguna
         # petición con su `desde`); «Elige desde dónde sales.», «Amara» sigue escrito y el foco vuelve a Origen con sus sugerencias
         tocar(pag, '#adv-hasta')
         tocar(pag, '#adv-desde')
         pag.fill('#adv-desde', 'Amara')
         pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
+        # Vuelta 5 (revisor): ⌖ entre medias. Sin una ubicación nueva no suelta lo escrito (con ±5 km tampoco: Gros sigue mandando)
+        tocar(pag, '#btn-ubicacion')
+        pag.wait_for_timeout(800)
+        if ev("!!document.querySelector('#nota-ubicacion') && !document.querySelector('#nota-ubicacion').hidden"):
+            pag.click('#nota-ubicacion-cerrar')
+            pag.wait_for_timeout(300)
         tocar(pag, '#adv-hasta')
         pag.fill('#adv-hasta', 'Gros')
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)

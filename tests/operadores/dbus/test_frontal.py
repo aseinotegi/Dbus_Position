@@ -8088,6 +8088,19 @@ const mismoNombre = anulado();
 escribir('Amara');
 disparar('adv-usar-yo', 'click');
 r.anulado = { nombreValido, inicio, conEscrito, rehecho, vacio, mismoNombre, trasUsarYo: anulado() };
+// 10) Vuelta 5 de #361 (revisor): ⌖ sin permiso (no llega ninguna ubicación) no suelta lo escrito; y la guarda misma, justo antes de pedir
+const pedir = () => { const o = panel.origenParaPedir?.(); return o === undefined ? 'sin guarda' : o && o.nombre; };
+estado.puntoCerca = { lat: 43.3245, lon: -1.9735, nombre: 'Gros', origen: 'busqueda' }; estado.modoOrigen = 'lugar';
+globalThis.dispatchEvent({ type: og.EVENTO_ORIGEN });
+escribir('Amara');
+disparar('btn-ubicacion', 'click');
+r.gpsSinPermiso = { anulado: anulado(), pide: pedir(), campo: nodo('adv-desde').value };
+// La guarda: el estado dice Boulevard pero el campo dice Gros (sin escrito ni evento): no sale; con el campo pintado, sí
+llamada = null; disparar('adv-mapa', 'click');
+llamada.alConfirmar({ lat: 43.3245, lon: -1.9735, nombre: 'Gros', parada: null, origen: 'mapa' });
+const campoAntes = nodo('adv-desde').value, conCampo = pedir();
+estado.puntoCerca = { lat: 43.3215, lon: -1.985, nombre: 'Boulevard', origen: 'parada' };
+r.guarda = { campoAntes, conCampo, distinto: pedir(), anuladoTras: anulado() };
 console.log(JSON.stringify(r));
 """
 
@@ -8190,6 +8203,16 @@ class TestDeDondeADonde349(unittest.TestCase):
         # Probador de #361 (vuelta 4): con «Amara» escrito, el viaje salía de Boulevard en silencio
         self.assertEqual(self.s['anulado'], {'nombreValido': 'Junto a Boulevard', 'inicio': False, 'conEscrito': True, 'rehecho': ['otra vez'],
                                              'vacio': True, 'mismoNombre': False, 'trasUsarYo': False})
+
+    def test_el_boton_de_ubicacion_sin_permiso_no_suelta_lo_escrito(self):
+        # Revisor de #361 (vuelta 5): ⌖ tachado, sin ubicación, y el viaje salía de Gros con «Amara» en el campo
+        self.assertEqual(self.s['gpsSinPermiso'], {'anulado': True, 'pide': None, 'campo': 'Amara'})
+
+    def test_la_guarda_no_deja_pedir_un_origen_que_el_campo_no_dice(self):
+        g = self.s['guarda']
+        self.assertEqual((g['campoAntes'], g['conCampo']), ('Punto del mapa', 'Punto del mapa'), 'con el campo y el origen iguales, sale')
+        self.assertIsNone(g['distinto'], 'el estado dice Boulevard y el campo «Punto del mapa»: no se pide nada')
+        self.assertTrue(g['anuladoTras'], 'y el origen queda anulado, como lo escrito sin elegir')
 
     def test_tras_borrar_el_destino_salen_ya_los_recientes(self):
         self.assertEqual(self.s['trasBorrar'], {'conViaje': True, 'visibles': True, 'html': True})
