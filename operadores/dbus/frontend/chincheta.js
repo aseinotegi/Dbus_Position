@@ -35,12 +35,24 @@ export const esToque = (abajo, arriba, mapaMovido) => !!abajo && !abajo.enMovimi
 
 // Un solo modo a la vez: el estado vive aquí dentro (la app lo junta todo en un ámbito en las pruebas: nombres de arriba únicos)
 export const Chincheta = (() => {
-  let dep = null, s = null;
+  let dep = null, s = null, sesiones = 0;
+  const LIBRE = 'libre';
   const $ = (id) => dep.doc.getElementById(id);
 
   // La app da el mapa, el estado (paradas en `estado.todas`) y las marcas que compiten por el toque (las de paradas.js)
   function iniciar({ estado, L, mapa, candidatos = () => [], doc = globalThis.document, reloj = () => Date.now() }) {
     dep = { estado, L, mapa, candidatos, doc, reloj };
+    /* Atrás (decisión del director tras #355). La chincheta nunca vuelve atrás en el historial: en Chromium un back() se aplica tarde, después
+       de un pushState posterior, y sacaba de la app. Al abrir pone una entrada con su id (o reutiliza la que ya lleva la marca) y al cerrar
+       por otra vía la deja «libre». Un popstate con la chincheta abierta y otra entrada debajo es «Cancelar»; un solo oyente, en captura,
+       para que no siga hasta seguir.js. Sin chincheta abierta no hace nada. Precio aceptado: tras cerrar con un botón, el primer Atrás
+       gasta la entrada libre sin hacer nada visible (una sola, no se acumulan) */
+    globalThis.addEventListener?.('popstate', (e) => {
+      if (!s?.historial || globalThis.history?.state?.chincheta === s.id) return;
+      s.historial = false;
+      e.stopImmediatePropagation?.();
+      cancelar();
+    }, true);
     $('chincheta-cancelar').onclick = () => cancelar();
     $('chincheta-confirmar').onclick = () => confirmar();
   }
@@ -120,10 +132,11 @@ export const Chincheta = (() => {
 
   // ⌖ durante el modo: con una posición precisa (ya o en ESPERA_PRECISA_MS) se cierra y se usa la ubicación; con una aproximada, el modo sigue
   function alUbicacion() {
-    const { estado, reloj } = dep, hasta = reloj() + ESPERA_PRECISA_MS;
+    if (!s) return;
+    const { estado, reloj } = dep, hasta = reloj() + ESPERA_PRECISA_MS, sesion = s;
     clearInterval(s.espera);
     const mirar = () => {
-      if (!s) return;
+      if (s !== sesion) return;
       if (ubicacionUtil(estado.yo)) { const f = s.alUsarUbicacion || s.alCancelar; cerrar(); f?.(); return; }   // en `estado.yo` solo entra una precisa
       if (reloj() > hasta) clearInterval(s.espera);
     };
@@ -150,7 +163,7 @@ export const Chincheta = (() => {
     escuchar(cont, 'click', clic, true);
     escuchar(cont, 'dblclick', (e) => { if (e.target?.closest?.('.leaflet-pane')) e.stopPropagation(); }, true);   // doble toque: ni zoom ni chincheta extra
     escuchar(doc, 'pointermove', moverPuntero, true);
-    escuchar(doc, 'keydown', (e) => { if (e.key === 'Escape') cancelar(); });
+    escuchar(doc, 'keydown', (e) => { if (e.key === 'Escape' && doc.activeElement?.closest?.('#chincheta-barra, .chincheta-marca')) cancelar(); });
     escuchar(btn, 'click', alUbicacion);
     const empieza = () => { s.arrastrando = true; }, acaba = () => { s.arrastrando = false; };
     mapa.on('dragstart', empieza); mapa.on('moveend', acaba);
@@ -162,11 +175,12 @@ export const Chincheta = (() => {
       mo.observe(doc.body, { attributes: true, attributeFilter: ['data-vista'] });
       s.quitar.push(() => mo.disconnect());
     }
-    // Atrás (el botón del móvil o del navegador) es «Cancelar»: una entrada propia en el historial, que se quita al cerrar por otra vía
-    if (h?.pushState) {
-      h.pushState({ ...(h.state || {}), chincheta: true }, '');
+    // Atrás es «Cancelar»: una entrada con el id de la sesión; si la de ahora ya es de la chincheta (activa o libre), se reutiliza
+    if (h?.pushState && h.replaceState) {
+      sesion.id = `c${++sesiones}`;
+      const marca = { ...(h.state || {}), chincheta: sesion.id };
+      if (h.state?.chincheta) h.replaceState(marca, ''); else h.pushState(marca, '');
       sesion.historial = true;
-      escuchar(globalThis, 'popstate', () => { sesion.historial = false; cancelar(); });
     }
     if (inicial && Number.isFinite(inicial.lat) && Number.isFinite(inicial.lon)) colocar(inicial.lat, inicial.lon, null, false);
     doc.body.classList.add('con-chincheta');
@@ -185,7 +199,8 @@ export const Chincheta = (() => {
     v.quitar.forEach((f) => f());
     clearInterval(v.espera); clearTimeout(v.anuncio);
     v.pin?.remove();
-    if (v.historial && globalThis.history?.state?.chincheta) globalThis.history.back();
+    const h = globalThis.history;                // cerrar sin Atrás: la entrada queda libre para la próxima, nunca back()
+    if (v.historial && h?.state?.chincheta === v.id) h.replaceState({ ...h.state, chincheta: LIBRE }, '');
     const { doc } = dep;
     doc.body.classList.remove('con-chincheta');
     $('chincheta-barra').hidden = true;

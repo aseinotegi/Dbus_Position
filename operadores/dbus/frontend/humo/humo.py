@@ -5125,6 +5125,7 @@ def main(argv=None) -> int:
             fallos += comprobar_buscalugar_cerca(nav, base, cache, a.lengua, a.ancho, a.capturas)
             for ancho in (a.ancho, 1280):        # #349: chincheta y ⌖ sin permiso, en el móvil y en el ordenador
                 fallos += comprobar_chincheta(nav, base, cache, a.lengua, ancho, a.capturas)
+            fallos += comprobar_historial_chincheta(nav, base, cache, a.lengua, a.ancho)
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -5404,6 +5405,15 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         d = leer(pag)
         if d['barra'] or d['pin'] or (d['res'] or {}).get('cancelado') != 1 or (d['res'] or {}).get('confirmado'):
             fallos.append(f'{donde}: cambiar de pestaña debe cerrar la chincheta como «Cancelar» ({d})')
+        # Revisor de #355: abrir justo después de cerrar (Cancelar) no se cierra sola por el history.back() del cierre
+        pag.evaluate(ABRIR_CHINCHETA)
+        pag.click('#chincheta-cancelar')
+        pag.evaluate(ABRIR_CHINCHETA)
+        pag.wait_for_timeout(600)
+        d = leer(pag)
+        if not d['barra'] or (d['res'] or {}).get('cancelado'):
+            fallos.append(f'{donde}: abrir la chincheta justo después de cancelarla la cierra sola ({d})')
+        pag.click('#chincheta-cancelar')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: zona aproximada: {e}')
     ctx.close()
@@ -5446,6 +5456,87 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
             fallos.append(f'{donde}: ⌖ con una posición precisa debe cerrar la chincheta y usar la ubicación ({d})')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: precisa: {e}')
+    ctx.close()
+    return fallos
+
+
+def comprobar_historial_chincheta(nav, base, cache, lengua, ancho=390):
+    """#355 (decisión del director): la chincheta no vuelve nunca atrás en el historial. Se entra en la app desde otra página para ver si
+    algo «saca» de ella (una variable de `window` sobrevive mientras sigue el mismo documento). Cada secuencia en un solo `evaluate`:
+    a) elegir; elegir; cerrar. b) elegir; elegir + Atrás. c) cancelar() + elegir(). d) 20 ciclos. e) Atrás, Adelante y otra vez."""
+    fallos, donde = [], f'historial de la chincheta ({lengua}, {ancho} px)'
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=ancho < 900, has_touch=ancho < 900, locale=lengua)
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0] in SALIDAS else 404,
+              content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    pag.goto(f'{base}/LEEME.md', wait_until='load')            # la página de antes: volver a ella es salir de la app
+    pag.goto(f'{base}/index.html', wait_until='load')
+    pag.wait_for_function('() => !!window.Chincheta && !!window.estado', timeout=15000)
+    pag.evaluate("""() => { window.__vivo = 1; window.__c = []; window.__h0 = history.length;
+      window.__abrir = (k) => { window.__c[k] = 0; return Chincheta.elegir({ alConfirmar() {}, alCancelar: () => { window.__c[k]++; } }); }; }""")
+    leer = "() => ({ vivo: window.__vivo === 1, abierta: !!(window.Chincheta && Chincheta.abierta()), c: window.__c, h: history.length - window.__h0 })"
+
+    def atras(paso=700):
+        pag.evaluate('() => history.back()')
+        pag.wait_for_timeout(paso)
+
+    def paso(nombre, cond, d):
+        if not cond:
+            fallos.append(f'{donde}: {nombre} ({d})')
+
+    def vivo():
+        try:
+            return pag.evaluate(leer)
+        except Exception as e:  # noqa: BLE001 — fuera de la app no hay `window.__vivo` (o ni siquiera la página)
+            return {'vivo': False, 'error': str(e)}
+
+    # a)
+    pag.evaluate("() => { __abrir(0); __abrir(1); Chincheta.cerrar(); }")
+    pag.wait_for_timeout(700)
+    d = vivo()
+    paso('a) elegir; elegir; cerrar debe seguir en la app y cerrada', d.get('vivo') and not d['abierta'], d)
+    atras()
+    d = vivo()
+    paso('a) un Atrás posterior no puede sacar de la app', d.get('vivo'), d)
+    # b)
+    if d.get('vivo'):
+        pag.evaluate("() => { __abrir(2); __abrir(3); }")
+        atras()
+        d = vivo()
+        paso('b) elegir; elegir + Atrás: la segunda cancelada una vez, la primera ninguna, en la app',
+             d.get('vivo') and not d['abierta'] and d['c'][2] == 0 and d['c'][3] == 1, d)
+    # c)
+    if d.get('vivo'):
+        pag.evaluate("() => { __abrir(4).cancelar(); __abrir(5); }")
+        pag.wait_for_timeout(700)
+        d = vivo()
+        paso('c) cancelar() + elegir(): la segunda sigue abierta a los 700 ms', d.get('vivo') and d['abierta'] and d['c'][5] == 0, d)
+        atras()
+        d = vivo()
+        paso('c) y Atrás la cancela, sin salir', d.get('vivo') and not d['abierta'] and d['c'][5] == 1, d)
+    # d)
+    if d.get('vivo'):
+        pag.evaluate("() => { window.__h1 = history.length; for (let k = 0; k < 20; k++) { __abrir(6); Chincheta.cerrar(); } }")
+        pag.wait_for_timeout(300)
+        h = pag.evaluate('() => history.length - window.__h1')
+        paso('d) 20 ciclos de abrir y cerrar: como mucho una entrada de más', h <= 1, h)
+    # e)
+    if d.get('vivo'):
+        pag.evaluate("() => { __abrir(7); }")
+        atras()
+        pag.evaluate('() => history.forward()')
+        pag.wait_for_timeout(700)
+        d = vivo()
+        paso('e) Atrás y Adelante: no reabre', d.get('vivo') and not d['abierta'] and d['c'][7] == 1, d)
+        pag.evaluate("() => { __abrir(8); }")
+        atras()
+        d = vivo()
+        paso('e) un elegir() posterior funciona y Atrás lo cancela', d.get('vivo') and not d['abierta'] and d['c'][8] == 1, d)
     ctx.close()
     return fallos
 # ---------------------------------------------------------------------------------------------- #349 (chincheta y ⌖): fin

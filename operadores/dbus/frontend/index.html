@@ -53,6 +53,14 @@
   </header>
 
   <main class="zona-mapa">
+    <!-- #349 (chincheta.js): la barra de la chincheta, antes del mapa para que el tabulador llegue a ella antes que a la chincheta -->
+    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-texto" tabindex="-1" hidden>
+      <p class="chincheta-texto" id="chincheta-texto"></p>
+      <button type="button" class="boton-borde" id="chincheta-cancelar">Cancelar</button>
+      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Estoy aquí</button>
+    </div>
+    <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
+    <!-- #349: fin de la barra -->
     <div id="mapa" aria-label="Mapa con los autobuses"></div>
 
     <!-- Filtro compacto: una sola fila deslizable -->
@@ -76,13 +84,6 @@
       <p id="nota-ubicacion-pasos"></p>
       <button type="button" class="boton-borde" id="nota-ubicacion-cerrar">Cerrar</button>
     </div>
-    <!-- Chincheta: elegir un punto tocando el mapa (nunca su centro) -->
-    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-texto" tabindex="-1" hidden>
-      <p class="chincheta-texto" id="chincheta-texto"></p>
-      <button type="button" class="boton-borde" id="chincheta-cancelar">Cancelar</button>
-      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Estoy aquí</button>
-    </div>
-    <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
     <!-- #349 (chincheta.js y centrar.js): fin -->
     <!-- Al entrar por primera vez: qué sueles coger (se cambia luego en la fila de arriba) -->
     <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" hidden>
