@@ -94,7 +94,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     clearTimeout(avisoTimer);
     if (nuevo) {
       if (vistaDeVuelta(seg.origen)) fuera.abrirVista('mapa', { conservarSeguimiento: true });      // la vista que cubría el mapa, fuera, sin cerrar lo que empieza
-      antes = { centro: mapa.getCenter(), zoom: mapa.getZoom() };
+      antes = { centro: mapa.getCenter(), zoom: mapa.getZoom(), pos: document.querySelector('#hoja-buses')?.dataset.pos };      // #349: la hoja vuelve a su altura
       foco = { parada: seg.parada, viaje: seg.viaje };       // la fila a la que volver (teclado y lectores de pantalla)
       capas.forEach((c) => mapa.removeLayer(c));
       if (!empujado) { history.pushState({ seguir: true }, ''); empujado = true; }
@@ -119,7 +119,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     $('#pildora-bus').hidden = true;
     if (vista && antes) mapa.setView(antes.centro, antes.zoom);
     if (hoja && document.body.dataset.vista === 'cerca') {
-      fuera.alternarHoja(true);
+      if (['reposo', 'entera'].includes(antes?.pos) && globalThis.ponerHoja) globalThis.ponerHoja(antes.pos); else fuera.alternarHoja(true);
       const fila = [...($('#panel-cerca')?.querySelectorAll('li.salida') || [])].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);      // solo en Cerca: Favoritos, oculta, repite filas
       (fila?.querySelector('.salida-fila') || $('#hoja-asa'))?.focus?.();      // a la fila de la que venías; si ya no está, al asa de la hoja
     }

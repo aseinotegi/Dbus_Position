@@ -1,9 +1,13 @@
-/* «¿A dónde vas?» en Cerca (#203, programar una salida): destino, origen (tu ubicación o «Desde»), «Cuándo» y una fila
+/* «¿A dónde vas?» en Cerca (#203, programar una salida): destino, origen (el de Cerca, en el panel de origendestino.js), «Cuándo» y una fila
    por opción; al tocar una fila se despliega su itinerario y se dibuja en el mapa. Mientras se ve un viaje, la lista y las
    marcas de Cerca se apartan: el mapa enseña lo mismo que la hoja. No lo importa app.js: usa lo que este publica en
    `window` (mapa, estado). Lo puro está en viaje.js y el buscador de lugares en buscalugar.js. */
 import { crearBuscaLugar } from './buscalugar.js';
-import { ubicacionUtil, nombreLugar } from './cerca.js';
+import { nombreLugar } from './cerca.js';
+import { origenDe } from './origen.js';
+import { crearOrigenDestino, recordarDestino } from './origendestino.js';
+import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
+import { leerLS } from './util.js';
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
@@ -15,19 +19,20 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   mapa.createPane('planPuntos').style.zIndex = 640;      // salida, destino y dónde subes: por encima también de los vehículos
   const capaPlan = L.layerGroup().addTo(mapa);
   const contenedor = document.getElementById('mapa');
-  const v = { hasta: null, desde: null, cuando: 'ahora', eleccion: null, momento: null, datos: null, abierta: -1, pedida: 0, reintento: null, limites: null };
+  const v = { hasta: null, cuando: 'ahora', eleccion: null, momento: null, datos: null, abierta: -1, pedida: 0, reintento: null, limites: null };
 
   const nota = (texto) => { $p('#adv-nota').textContent = texto; };
   const enCerca = () => document.body.dataset.vista === 'cerca';
   // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
   const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
-  // El origen: tu ubicación, si es útil; si no, lo elegido en «Desde»
-  const origen = () => (ubicacionUtil(estado.yo) ? { valor: coordenadas(estado.yo.lat, estado.yo.lon), lat: estado.yo.lat, lon: estado.yo.lon } : v.desde);
+  // El origen es el de Cerca (#349): tu ubicación, el lugar elegido en Origen o la zona aproximada; sin ninguno, falta
+  const origen = () => { const o = origenDe(estado); return o.tipo === 'ninguno' ? null : { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon }; };
 
   const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'),
-    alElegir: (l) => { v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
-  const desde = crearBuscaLugar({ input: $p('#adv-desde'), lista: $p('#adv-sug-desde'), recuento: $p('#adv-n-desde'),
-    alElegir: (l) => { v.desde = l; buscar(); }, alEscribir: () => { v.desde = null; } });
+    alElegir: (l) => { recordarDestino(l); v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
+  const od = crearOrigenDestino({ estado, mapa, cerca: window.cerca, nombreLugar, ponerHoja: window.ponerHoja, hayViaje: () => !!v.hasta,
+    irADestino: (d) => { recordarDestino(d); v.hasta = d; entrar(); }, replanificar: () => buscar(), cerrarViaje: () => salir(),
+    paradasGuardadas: () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage)) });
   $p('#adv').addEventListener('submit', (e) => e.preventDefault());
 
   // ---------------------------------------------------------------- entrar y salir del viaje
@@ -49,7 +54,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     titulo();
     pintarCuando();
     buscar();
-    if (!origen()) $p('#adv-desde').focus();              // sin ubicación ni lugar elegido, falta de dónde sales
+    if (!origen()) od.abrir({ motivo: 'origen' });        // sin ubicación ni lugar elegido, falta de dónde sales: el foco a Origen
   }
   function salir({ conservarTexto = false } = {}) {
     clearTimeout(v.reintento);
@@ -87,17 +92,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (enCerca() && v.arriba) { v.arriba = false; requestAnimationFrame(() => { $p('#hoja-cuerpo').scrollTop = 0; }); }
   }).observe(document.body, { attributes: true, attributeFilter: ['data-vista'] });
 
-  // ---------------------------------------------------------------- «Desde» (sin ubicación) y «Cuándo»
-  function pintarDesde() {
-    const conUbicacion = ubicacionUtil(estado.yo);
-    $p('#adv-desde-caja').hidden = conUbicacion;
-    // Sin ubicación, el lugar elegido en Cerca sirve de salida hasta que se escriba otro
-    if (!conUbicacion && !v.desde && estado.puntoCerca && !$p('#adv-desde').value) {
-      const p = estado.puntoCerca;
-      v.desde = { valor: coordenadas(p.lat, p.lon), nombre: nombreLugar(p), lat: p.lat, lon: p.lon };
-      desde.poner(v.desde.nombre);
-    }
-  }
+  // ---------------------------------------------------------------- «Cuándo»
   function pintarCuando() {
     document.querySelectorAll('#adv [data-cuando]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cuando === v.cuando)));
     const elegir = v.cuando === 'elegir';
@@ -151,7 +146,6 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // `refresco` («Actualizar»): la lista de antes sigue a la vista hasta que llega la nueva; si falla, se queda y la nota lo dice
   async function buscar({ intento = 0, coords = false, refresco = false } = {}) {
     clearTimeout(v.reintento);
-    pintarDesde();
     if (!v.hasta) return;
     const o = origen(), n = ++v.pedida;
     const m = momentoPedido(v.cuando, ahoraEn(), v.eleccion);
