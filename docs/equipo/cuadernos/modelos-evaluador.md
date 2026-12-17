@@ -11,9 +11,9 @@ línea con su PR o issue.
   (> ~150 m). Ninguna mejora se aprueba si las empeora.
 
 - **Realismo del dibujo (#326, PR #328)**: PARADO-FUERA, quieto a > 30 m de parada o semáforo, sobre todo el
-  tiempo (el «real» interpolado no sabe dónde para el bus), con guarda LENTO-FUERA contra el arrastre. Arnés
-  `medir_pausas.py` con dibujo intercambiable, fuera del repositorio (sha256 en la ficha); integrarlo en
-  `evaluacion_posicion.py` antes del veredicto.
+  tiempo (el «real» interpolado no sabe dónde para el bus), con guarda LENTO-FUERA contra el arrastre. Medida en
+  `evaluar-posicion --pausas semaforos.json [--candidato c.py:fabrica]`; sin candidato reproduce la referencia
+  del registro, y la prueba compara con `evaluar_viaje` (los dos bucles deben seguir iguales).
 
 ## Errores que no se repiten
 - El «74 s» del panel es el método D (respaldo); lo que ve el usuario es C. Presentarlo siempre así (#260).

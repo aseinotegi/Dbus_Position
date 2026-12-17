@@ -224,6 +224,10 @@ Orden real, 17/12/2026 (hora de Madrid, de los commits y del reflog):
    versiones del guion y el denominador de la segunda tabla. Ninguno de estos cambios es posterior a un resultado del
    candidato que haya visto el evaluador.
 
+9. Integración del guion en `evaluacion_posicion.py` (rama `modelos-evaluador/medida-pausas`): `evaluar-posicion
+   --pausas semaforos.json`, con la misma copia de `exp_investigacion` y la misma ventana, da **las mismas cifras**
+   que el guion `61edb18bed3c…`, línea a línea. El veredicto se mide con esa versión. Ningún candidato medido.
+
 **Declaración del evaluador**: no ha visto ninguna medida del candidato, ni de `fe628fb` ni de ninguna otra versión,
 ni ha leído su código. De la rama del investigador solo ha leído la ficha (abajo) y la lista de commits.
 
