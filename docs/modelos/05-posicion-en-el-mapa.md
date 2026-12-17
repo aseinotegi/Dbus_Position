@@ -85,6 +85,57 @@ Se elige 5: a partir de ahí apenas mejora y el tope sigue protegiendo de una es
 tiempo parado en el mapa que no se ha desglosado (candidatos: retención tras 4 min sin GPS y espera tras un GPS que
 queda por detrás de lo dibujado). La prueba es `tests/operadores/dbus/test_posicion_mapa.py`.
 
+## Dibujo en marcha: pausas solo en paradas y semáforos (#326, #334; 17/12/2026, sin veredicto)
+
+**Problema (director)**: entre GPS el bus avanzaba a ritmo uniforme y, cuando tenía que esperar, se quedaba quieto
+donde estuviera, a veces en una rotonda; en el navegador, además, llegaba pronto al objetivo de cada petición (cada
+15 s) y se paraba a media calle. Orden #334: en marcha, siempre a 30–50 km/h; solo para en paradas y semáforos; el
+tiempo que sobra, esperando en ellos; sin empeorar el error ni ir hacia atrás.
+
+**Qué hace** (`prediccion/perfil_movimiento.py`, `Predictor.dibujo(..., marcha=True)`; candidato M, ficha en
+`experimentos/pausas_326/ficha-p2.md` de la rama de experimentos):
+
+- **Anclas**: las paradas del viaje y los semáforos de OpenStreetMap a ≤ 20 m del trazado, uno por cruce. Los
+  semáforos (`highway=traffic_signals` de Gipuzkoa, la misma lista que la medida del evaluador: 840 nodos) **no se
+  versionan** (ODbL): se leen de `<DBUS_DATOS>/semaforos.json`, que genera `python -m
+  operadores.dbus.backend.prediccion.semaforos --descargar` desde el extracto de Geofabrik. Sin ese fichero, el bus
+  solo espera en las paradas y el registro lo avisa.
+- **En marcha a 32,4 km/h** entre anclas. De cada ancla sale cuando la recta del modelo de tramos (lo que dibuja
+  hoy el mapa) le deja a la par a mitad del segmento; llega antes que la recta y la espera en el ancla siguiente. La
+  llegada a cada parada es a la misma hora que hoy. En los tramos más rápidos que eso, ritmo uniforme.
+- **Esperas**: si el GPS nuevo lo deja por detrás de lo dibujado, sigue hasta el ancla siguiente y espera allí (nunca
+  a media calle, nunca hacia atrás, nunca más allá del tope de 5 paradas); al retenerse, en la última ancla antes
+  del punto.
+- **Plan para el navegador** (`Dibujo.plan`): `{"paso_s": 1, "metros": [31 valores]}`, dónde debe estar el bus cada
+  segundo de los 30 siguientes a la respuesta; el navegador lo sigue por tiempo (regla de la ficha P2). Contrato en
+  la ficha del candidato M.
+- **Por defecto no cambia nada**: `estimacion` sigue usando `Predictor.avanzar`; el dibujo en marcha solo entra si
+  el servidor lo pide (`--plan-dibujo`, PR #337 de backend). La prueba es
+  `tests/operadores/dbus/test_perfil_movimiento.py`.
+
+**Cifras de investigación** (`exp_investigacion`, 7 días hasta el 17/12, `evaluar-posicion --pausas --navegador`;
+**no son el veredicto**, que da el evaluador con los días reservados):
+
+| Medida | Hoy | Dibujo en marcha | Umbral P2 |
+| --- | --- | --- | --- |
+| Quieto fuera de parada o semáforo (servidor) | 5,33 % | 0,01 % | ≤ 0,5 % |
+| Quieto fuera de zona en el navegador | 20,9 % | 1,0 % | ≤ 1 % |
+| Velocidad en marcha en ciudad en 30–50 km/h | 14,9 % | 85,6 % | ≥ 80 % |
+| Error mediano / p90 | 103,0 / 311,8 m | 107,6 / 325,9 m | ≤ +1 / +3 m: **no cumple** |
+| Saltos > 300 m al llegar el GPS | 5,2 % | 5,7 % | ≤ +0,5 pp |
+| Dibujado > 150 m por detrás (MAPA-DETRÁS) | 14,7 % | 12,8 % | ≤ +0,2 pp |
+
+El error sube sobre todo en tramos de ciudad (≤ 800 m: mediana 99,0 → 104,4 m) porque la posición «real» de la
+medida es una recta entre GPS, sin paradas, y el bus en marcha va por delante de ella entre esperas (por eso baja
+MAPA-DETRÁS). Por línea, B8 sube 21,8 m y la 41, 19,5 m (dato de investigación).
+
+**Decisión del director (#334, opción 1)**: acepta un coste de error a cambio de lo que se ve; los límites para este
+experimento son error mediano ≤ referencia + 5 m, p90 ≤ + 15 m y cada línea ≤ + 25 m (adenda 1 de
+E-2026-12-17-P2). La adenda 2 cambia el método antes del veredicto: retraso de consulta del servidor simulado,
+anclaje del dibujo de backend y **posiciones de parada corregidas**, con la referencia medida de nuevo. Las cifras de
+arriba son de investigación con el método anterior y **no dicen si se cumplen los límites nuevos**: eso lo dice el
+veredicto del evaluador con los días reservados.
+
 ## Mejoras previstas
 
 - Ajustar la constante de persecución y el tope de paradas con los datos diarios.
