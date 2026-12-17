@@ -189,7 +189,7 @@ class TestIntegracion(unittest.TestCase):
                               segmentos=segmentos)
         self.assertEqual(len(segmentos), 1)
         self.assertEqual(len(segmentos[0]), 5)
-        recibido, siguiente, dibujo = segmentos[0][1]
+        recibido, siguiente, dibujo, _recibido = segmentos[0][1]
         self.assertEqual(siguiente - recibido, 60)
         self.assertGreaterEqual(dibujo(recibido + 30), dibujo(recibido))
         real = ep.real_en(situados)

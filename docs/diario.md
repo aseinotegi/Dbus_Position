@@ -7,6 +7,34 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Notas del revisor a la medida de P3 (#370, #358)
+
+- **Conexión:** el evaluador deja de pasar la cadena de conexión por `--dsn`, donde se veía en `/proc`. La lee del fichero de #364 y la pasa en `DATABASE_URL`, que ya admitía el código.
+- **Permisos:** el fichero `--cambios` del veredicto se escribe con 0600 y va a su estado privado.
+- **ESPERA-SEM-45:** si no se mide ninguna espera, «ninguna de más de 46 s» sale desconocido y no verdadero.
+- **Ficha:** las aclaraciones van en una sección aparte y no cambian umbrales, guardas ni poblaciones.
+- **Enlaces:** la referencia M queda enlazada desde el índice y la ficha.
+- **Revisión:** APROBADO a la primera. No sube versión.
+
+## 17/12/2026 — Medida de P3 y referencia M (#369, #358)
+
+- **Qué:** el evaluador incorpora al código todas las medidas de la ficha P3 y su adenda: PARADAS-RACHA, ESPERA-SEM-45 sin trocear, espera en parada, espera total por km (sin umbral), y SALTO-CAMBIO y SALTO-CAMBIO-TODOS con los viajes encadenados por vehículo.
+- **Guarda nueva:** la medida no arranca si un candidato con plan no tiene semáforos. La primera tanda de la referencia no valía porque faltaba `semaforos.json`.
+- **Referencia M:** publicada antes de medir ninguna variante, sobre 7 días de `exp_investigacion`. Dos tandas dieron lo mismo.
+  - error 111,0 / 334,7 m;
+  - 15,7 paradas por km en rachas;
+  - 6,2 % de esperas en semáforo de más de 46 s;
+  - espera en parada p90 de 57 s;
+  - SALTO-CAMBIO del 30,4 %.
+  - M ya incumple dos de las condiciones que P3 quiere arreglar.
+- **Revisión:** APROBADO a la primera. El revisor comprobó que la referencia se midió en `exp_investigacion` y no en días reservados. Las notas que no bloquean van en un PR pequeño del evaluador:
+  - la cadena de conexión iba por `--dsn` y se veía en `/proc`; pasa a leerse del fichero de #364;
+  - el fichero de cambios del veredicto va a su estado privado;
+  - `None` cuando no se mide ninguna espera;
+  - aclaraciones en la ficha.
+- **Pendiente antes del veredicto:** comparar el fichero de semáforos de producción con los 840 de la medida. Desde la Raspberry no se puede leer.
+- **Versión:** es código de medida, sin efecto en la app, así que no sube versión.
+
 ## 17/12/2026 — P3 no pasa en investigación: adenda con tres variantes (#367, #358)
 
 - **Qué pasó:** con un día de `exp_investigacion`, el candidato de P3 (a+b+c, PR #365) arregla lo que vio el probador. Las paradas en rachas de semáforos bajan de 16,6 a 7,2 por km y los saltos al cambiar de viaje, del 37 % al 0,3 %. Pero no cumple cuatro condiciones de la ficha: el error (+12/+38 m), la espera en parada p90 (+27 s), PARADO-FUERA (+0,23 pp) y 22 esperas de más de 46 s.
