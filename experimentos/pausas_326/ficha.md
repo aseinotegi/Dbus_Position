@@ -72,3 +72,20 @@ mediano 81,3 → 80,5 (A) y 81,7 m (B); MAPA-DETRÁS 15,3 → 16,0 (A) y 14,9 % 
 - El navegador persigue un objetivo que cambia cada 15 s (`movimiento.js`, constante de 3 s): el bus llega en
   ~8–10 s y se queda quieto el resto, en mitad de la calle. La medida a 10 s del servidor no lo ve. Propuesta aparte:
   el servidor manda un plan de los próximos 30 s (`Dibujo.plan`) y el navegador lo sigue por tiempo.
+
+## Adenda 1 (17/12/2026, antes de medir con el guion vigente `61edb18bed3c…`)
+
+- **Retirado** el avance lento de la regla 2 de B (commit `fe628fb`, revertido en `c34548d`): bajaba PARADO-FUERA
+  sin que el bus esperase en una parada. El tercer caso de la regla 2 («si está más lejos… avanza despacio») ya no
+  existe: si la parada o semáforo siguiente está a más de la distancia fijada, el bus espera donde está, como hoy.
+  La exploración del 17/12 por la mañana con `fe628fb` (guion `da4d7103941d…`) no cuenta.
+- Guardas: además de las de la ficha, LENTO-FUERA y QUIETO-O-LENTO-FUERA de E-2026-12-17-P1 y cobertura ≤ +20 pp.
+- Código congelado para esta medida: `perfil_movimiento.py` de `cdb1930` (rama `modelos-investigador/pausas-paradas`;
+  igual que `c34548d` salvo que la distancia de la regla 2 pasa a ser un parámetro, con el mismo valor por defecto).
+- Candidatos: A (`fabrica`) y B (`fabrica_b`) como en la ficha, y uno nuevo, fijado ahora sin datos:
+  **C** (`fabrica_c`) = A con la distancia de la regla 2 en **250 m** en vez de 100 m, para el caso «siguiente parada
+  a más de 100 m». Riesgo esperado: más error y saltos (el bus sigue por delante del GPS nuevo hasta la parada).
+- Elección: el que cumpla el umbral y todas las guardas; entre varios, por este orden de preferencia: A, C, B (A y C
+  dibujan las pausas en las paradas, que es lo que pide el director; entre A y C, la distancia menor). Si ninguno,
+  descarte medido y ficha nueva.
+- Datos: `exp_investigacion`, `--dias 7`, referencia medida con el mismo guion y en la misma tanda.

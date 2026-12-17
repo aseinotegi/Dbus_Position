@@ -34,7 +34,7 @@ def _semaforos(ctx):
     return _CACHE[clave][1]
 
 
-def _fabrica(ctx, con_pausas):
+def _fabrica(ctx, con_pausas, hasta_ancla=None):
     rec, pred, shape, m0 = ctx['rec'], ctx['pred'], ctx['shape'], ctx['m0']
     sems = _semaforos(ctx)
     salida, recibido, retener = ctx['salida'], ctx['recibido'], ctx['retener_s']
@@ -45,7 +45,8 @@ def _fabrica(ctx, con_pausas):
                                ctx['tope'])
     origen = salida - timedelta(seconds=curva.tiempo_de(m0))
     lista = pm.anclas([d for _, d in rec.paradas], sems)
-    dibujo = pm.Dibujo(curva, origen, m0, salida, recibido, retener, ctx['tope'], lista, ctx['base'])
+    dibujo = pm.Dibujo(curva, origen, m0, salida, recibido, retener, ctx['tope'], lista, ctx['base'],
+                       pm.HASTA_ANCLA_M if hasta_ancla is None else hasta_ancla)
     return dibujo.posicion
 
 
@@ -57,3 +58,9 @@ def fabrica(ctx):
 def fabrica_b(ctx):
     """Candidato B: solo las reglas de espera (dónde espera el bus); dentro del tramo, ritmo uniforme como hoy."""
     return _fabrica(ctx, False)
+
+
+def fabrica_c(ctx):
+    """Candidato C (adenda 1): A, pero si el GPS nuevo lo deja detrás sigue hasta la parada o semáforo siguiente si
+    está a ≤ 250 m (en vez de 100 m) y espera allí."""
+    return _fabrica(ctx, True, 250.0)
