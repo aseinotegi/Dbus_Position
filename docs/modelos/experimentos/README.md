@@ -65,3 +65,9 @@ H2 → H1 → H3. Como H2 va primero, se prueba **sobre C**: ver su ficha.
 | [E-2026-12-14-H2](E-2026-12-14-H2-sesgo-por-parada.md) | Cola de llegada: sesgo por parada, sobre C (#260, orden #264) | 14/12/2026 | Registrada, sin datos (#91); la primera |
 | [E-2026-12-14-H1](E-2026-12-14-H1-mezcla-gps-tramos.md) | Cola de llegada: mezcla de C y D por celda (#260) | 14/12/2026 | Registrada, sin datos (#91) |
 | [E-2026-12-14-H3](E-2026-12-14-H3-factor-tramos.md) | Cola de llegada: sesgo de los tramos por antelación (#260) | 14/12/2026 | Registrada, sin datos (#91) |
+
+## Posición en el mapa
+
+| Ficha | Experimento | Registrada | Estado |
+| --- | --- | --- | --- |
+| [E-2026-12-17-P1](E-2026-12-17-P1-pausas-paradas.md) | Pausas del bus dibujado en paradas y semáforos (#326) | 17/12/2026 | Registrada con la referencia medida; sin candidato |
