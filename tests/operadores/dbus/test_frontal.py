@@ -1373,6 +1373,12 @@ const burbuja = pelicula([{ t: 0, plan: p1 }, { t: 15, plan: plan(1100, v9) }], 
 const soltarse = pelicula([{ t: 0, plan: plan(1000, v9) }], 20, (s) => s >= 7);
 const soltarseEn8 = (() => { const p = plan(1000, v9); return p.metros[8]; })();
 const a0 = { m: 1050, t: 1050, plan: m.crearPlan(p1, 0, 1) };
+// Respuesta guardada 0,8 s en el servidor (plan.edad_s): al llegar, el bus empieza en el punto del plan de 0,8 s
+const conEdad = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, edad: 0.8, ahora: 5000 }).anim;
+const conEdadX10 = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 10, edad: 0.8, ahora: 5000 }).anim;
+const sinEdad = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, ahora: 5000 }).anim;
+const edadRota = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, edad: -3, ahora: 5000 }).anim;
+const repintaEdad = m.actualizarAnim(conEdad, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, edad: 0.8, ahora: 6000 });
 console.log(JSON.stringify({
   enMarcha: { vel: enMarcha.vel, plan: p1.metros.slice(1).map((x, i) => Math.round((x - p1.metros[i]) * 100) / 100), maxPaso: enMarcha.maxPaso, minPaso: enMarcha.minPaso },
   fin: [fin.fin, p1.metros[30]],
@@ -1384,6 +1390,8 @@ console.log(JSON.stringify({
   sinPlan: [sinPlan.fin, Math.round(ref * 10) / 10, roto.plan],
   burbuja: { colocaciones: burbuja.colocaciones, vel: burbuja.vel },
   soltarse: { vel: soltarse.vel, minPaso: soltarse.minPaso, en8: soltarse.porSeg[8], plan8: soltarseEn8 },
+  edad: [Math.round(conEdad.m * 10) / 10, Math.round(conEdadX10.m * 10) / 10, sinEdad.m, edadRota.m, repintaEdad.anim === conEdad && repintaEdad.anim.plan === conEdad.plan,
+    Math.round(m.metrosDelPlan(conEdad.plan, 6000) * 10) / 10],
   objetivoAhora: [m.objetivoAhora(a0, 2000), m.objetivoAhora(a0, 12000), m.objetivoAhora({ m: 5, t: 9, plan: null }, 0)],
 }));
 """
@@ -1463,6 +1471,16 @@ class TestPlanPorTiempo(unittest.TestCase):
         self.assertTrue(all(v == 0 for v in e['vel'][:6]), f'en la burbuja, quieto: {e["vel"]}')
         self.assertAlmostEqual(e['en8'], e['plan8'], delta=0.5, msg='al soltarse, en el punto del plan de ese instante')
         self.assertTrue(all(abs(v - 9) <= 0.3 for v in e['vel'][8:]), f'y desde ahí lo sigue a su velocidad: {e["vel"]}')
+
+    def test_la_edad_de_la_respuesta_adelanta_el_inicio_del_plan(self):
+        # Backend guarda la respuesta 1 s (plan.edad_s): el segundo edad_s del plan es el instante en que llega
+        con_edad, x10, sin_edad, edad_rota, repintado, un_segundo_despues = self.s['edad']
+        self.assertEqual(con_edad, 1007.2, 'con edad_s = 0,8, el bus empieza en el punto del plan de 0,8 s (9 m/s)')
+        self.assertEqual(x10, 1007.2, 'edad_s es de reloj, como los segundos del plan: vale igual a ×10')
+        self.assertEqual(sin_edad, 1000, 'si no viene, vale 0')
+        self.assertEqual(edad_rota, 1000, 'una edad negativa o no numérica se ignora')
+        self.assertTrue(repintado, 'un repintado con la misma respuesta no rehace el plan')
+        self.assertEqual(un_segundo_despues, 1016.2, 'y sigue por tiempo desde ahí')
 
     def test_hasta_donde_puede_llegar_ahora(self):
         self.assertEqual(self.s['objetivoAhora'], [1050, 1090, 9], 'el punto del plan de ese instante, nunca detrás de lo dibujado')

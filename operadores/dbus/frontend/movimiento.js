@@ -1,8 +1,8 @@
 /* Movimiento de los autobuses a lo largo del recorrido. El navegador conoce el trazado de cada viaje (puntos y metros
    acumulados) y desplaza el bus por él: en las curvas sigue la calle y gira con ella. Dos modos (docs/modelos/09):
    - Con plan (`via.plan`, servidor con --plan-dibujo, #334): los metros de los próximos 30 s, uno por `paso_s`. El
-     segundo 0 es el instante en que llega la respuesta (en la repetición, segundos de reloj simulado: se dividen por
-     el ritmo). El bus va por tiempo al punto del plan, a 50 km/h como mucho: avanza seguido a la velocidad del plan y
+     segundo `plan.edad_s` (0 si no viene) es el instante en que llega la respuesta (en la repetición, segundos de reloj
+     simulado: se dividen por el ritmo). El bus va por tiempo al punto del plan, a 50 km/h como mucho: avanza seguido a la velocidad del plan y
      se para solo donde el plan se para. Cada respuesta sustituye al plan anterior desde la posición dibujada, sin
      saltos; sin respuesta nueva, se queda en el último punto del plan.
    - Sin plan, como antes: persigue el objetivo (un 30 % por segundo, mínimo 3 m/s, como mucho VEL_MAX_MS), así que
@@ -30,9 +30,13 @@ export const giroSinVueltas = (rot, rumbo) => (rot == null ? rumbo : rot + ((((r
 export const objetivoNuevo = (a, shape, objetivo) =>
   (!a || a.shape !== shape || objetivo < a.m - 150 || objetivo - a.m > 3000 ? 'reiniciar' : 'seguir');
 
-// Plan del servidor: {paso_s, metros[]} desde `t0` (performance.now() de la respuesta), en segundos de reloj simulado
+// Plan del servidor: {paso_s, metros[]} en segundos de reloj simulado. `resp`: performance.now() de la respuesta, que
+// corresponde al segundo `edad` del plan (plan.edad_s de la raíz: lo que lleva guardada en el servidor; si no, 0)
 export const planValido = (p) => !!p && p.paso_s > 0 && Array.isArray(p.metros) && p.metros.length >= 2 && p.metros.every(Number.isFinite);
-export const crearPlan = (p, t0, ritmo) => ({ t0, ritmo: ritmo > 0 ? ritmo : 1, pasoMs: (p.paso_s * 1000) / (ritmo > 0 ? ritmo : 1), metros: p.metros });
+export function crearPlan(p, resp, ritmo, edad) {
+  const r = ritmo > 0 ? ritmo : 1, e = Number.isFinite(edad) && edad > 0 ? edad : 0;
+  return { resp, t0: resp - (e * 1000) / r, ritmo: r, pasoMs: (p.paso_s * 1000) / r, metros: p.metros };
+}
 // Metros del plan en el instante `ahora` (interpolación lineal; antes del principio, el primero; después, el último)
 export function metrosDelPlan(p, ahora) {
   const x = (ahora - p.t0) / p.pasoMs, n = p.metros.length - 1;
@@ -45,9 +49,9 @@ export function metrosDelPlan(p, ahora) {
 export const objetivoAhora = (a, ahora) => (a.plan ? Math.max(a.m, metrosDelPlan(a.plan, ahora)) : a.t);
 // Datos nuevos para un bus (`a`: su animación o null). Devuelve la animación y si hay que colocarlo ya (recolocado).
 // Un repintado con la misma respuesta (mismo `t0`) no toca el plan en curso.
-export function actualizarAnim(a, { shape, r, objetivo, plan, t0, ritmo, ahora }) {
-  const p = planValido(plan) ? crearPlan(plan, t0, ritmo) : null;
-  if (p && a?.plan && a.shape === shape && a.plan.t0 === t0) return { anim: a, colocar: false };
+export function actualizarAnim(a, { shape, r, objetivo, plan, t0, ritmo, edad, ahora }) {
+  const p = planValido(plan) ? crearPlan(plan, t0, ritmo, edad) : null;
+  if (p && a?.plan && a.shape === shape && a.plan.resp === t0) return { anim: a, colocar: false };
   const obj = p ? metrosDelPlan(p, ahora) : objetivo;
   if (objetivoNuevo(a, shape, obj) === 'reiniciar') return { anim: { shape, r, m: obj, t: obj, rot: a ? a.rot : null, plan: p, enBurbuja: p?.t0 }, colocar: true };
   a.plan = p;

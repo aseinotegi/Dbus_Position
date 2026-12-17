@@ -20,7 +20,8 @@ El servidor manda, por bus, los metros sobre el trazado de los próximos 30 s (`
 contrato en `operadores/dbus/README.md`). La regla del navegador es la que simula el evaluador en la ficha
 [E-2026-12-17-P2](experimentos/E-2026-12-17-P2-marcha-visible.md); si cambia aquí, cambia allí antes del veredicto.
 
-- El segundo 0 del plan es el instante en que llega la respuesta (`estado.recibido`). En la repetición los segundos del
+- El segundo `plan.edad_s` del plan (raíz de la respuesta: lo que la respuesta lleva guardada en el servidor, hasta
+  1 s; 0 si no viene) es el instante en que llega la respuesta (`estado.recibido`). En la repetición los segundos del
   plan son de reloj simulado: se dividen por el `ritmo` (a ×10, el plan de 30 s dura 3 s).
 - En cada fotograma el punto del plan para ese instante se obtiene por interpolación lineal; el bus va hacia él a
   13,9 m/s (50 km/h) como mucho, también multiplicado por el `ritmo`. Así avanza seguido a la velocidad del plan y se
@@ -30,8 +31,9 @@ contrato en `operadores/dbus/README.md`). La regla del navegador es la que simul
 - Sin respuesta nueva, el bus se queda en el último punto del plan.
 - Un repintado con la misma respuesta (cambiar de líneas, cargar un recorrido) no reinicia el plan.
 - Un plan mal formado se ignora (se usa la persecución de abajo).
-- Diferencias conocidas con la simulación del evaluador (`evaluacion_navegador.py`), pequeñas: el segundo 0 es la
-  llegada de la respuesta y no la petición (la app va la latencia de red por detrás del plan); la app interpola entre
+- Diferencias conocidas con la simulación del evaluador (`evaluacion_navegador.py`), pequeñas: el instante de
+  referencia es la llegada de la respuesta (corregida con `edad_s`) y no la petición (la app va la latencia de red por
+  detrás del plan); la app interpola entre
   los 31 puntos del plan y la simulación usa el dibujo continuo; la simulación no tiene burbuja ni `colocarYa`, y la
   app solo sigue el plan con la estimación activada.
 

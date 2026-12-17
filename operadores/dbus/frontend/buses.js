@@ -82,7 +82,7 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       if (r && objetivo != null) {
         // Con plan (solo con la estimación), el bus lo sigue por tiempo desde que llegó la respuesta (movimiento.js)
         const u = actualizarAnim(m.anim, { shape: v.via.shape, r, objetivo, plan: estado.verEstimacion ? v.via.plan : null,
-          t0: estado.recibido, ritmo: d.ritmo, ahora: performance.now() });
+          t0: estado.recibido, ritmo: d.ritmo, edad: d.plan?.edad_s, ahora: performance.now() });
         m.anim = u.anim;
         if (u.colocar) colocar(m);            // otro viaje o salto grande: sin animar
         else if (estado.alVolver) { m.anim.m = m.anim.t; colocar(m); }
