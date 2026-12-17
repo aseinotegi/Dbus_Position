@@ -76,7 +76,7 @@ const EU = {
   'Cargando las paradas…': 'Geltokiak kargatzen…', 'No hay paradas de los operadores activos.': 'Ez dago aktibatutako garraioen geltokirik.',
   'No hay muchas paradas a menos de 1 km: estas son las más cercanas.': 'Ez dago geltoki askorik 1 km baino gutxiagora: hauek dira hurbilenak.',
   'Paradas cerca de ti': 'Inguruko geltokiak', '{n} paradas cerca de ti': '{n} geltoki zure inguruan',
-  '1 parada cerca de ti': 'Geltoki 1 zure inguruan', 'Toca para ver lo que falta en cada una': 'Ukitu bakoitzean zenbat falta den ikusteko',
+  '1 parada cerca de ti': 'Geltoki 1 zure inguruan',
   'Activa la ubicación para verlas': 'Aktibatu kokapena ikusteko',
   // Líneas
   'Busca una línea o un destino': 'Bilatu linea edo helmuga bat', 'Buscar línea': 'Bilatu linea',
@@ -131,7 +131,8 @@ const EU = {
   'No se pudieron cargar los recorridos. Reintentando…': 'Ezin izan dira ibilbideak kargatu. Berriro saiatzen…',
   // P1 (10/12/2026): textos que salían en castellano. Euskera pendiente de revisión humana (B6).
   'Acerca de los datos': 'Datuei buruz', 'Diagnóstico de datos': 'Datuen diagnostikoa', 'Acercar': 'Hurbildu', 'Alejar': 'Urrundu',
-  'Ocultar lista ▾': 'Zerrenda itxi ▾', 'Ocultar lista': 'Zerrenda itxi', 'Ver lista': 'Zerrenda ikusi', 'Ver lista ▴': 'Zerrenda ikusi ▴', 'Buses': 'Autobusak',
+  // #349 frontend-cerca: asa de la hoja y distancia de cada parada
+  'Mostrar la lista': 'Erakutsi zerrenda', 'Ampliar la lista': 'Handitu zerrenda', 'Recoger la lista': 'Bildu zerrenda', 'a {h}': '{h} urrun', '{h} a pie': '{h} oinez', 'Buses': 'Autobusak',
   'Mover el bus según su posición estimada': 'Mugitu autobusa aurreikusitako kokapenaren arabera',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbusen GPSa ~2 minutu berandu iristen da: autobusa orain egongo den lekuan marrazten da, tarte bakoitzaren denboren arabera; puntu txikia azken GPSa da. Ez da inoiz atzera egiten, ezta 5 geltoki baino gehiago aurreratzen ere. Desaktibatuta: autobusa azken GPSan geratzen da.)',
   'Datos:': 'Datuak:', 'Dbus / Open Data Euskadi, vía Moveuskadi': 'Dbus / Open Data Euskadi, Moveuskadi bidez', 'Mapa ©': 'Mapa ©',
@@ -246,7 +247,7 @@ const EN = {
   'Cargando las paradas…': 'Loading stops…', 'No hay paradas de los operadores activos.': 'No stops for the selected transport.',
   'No hay muchas paradas a menos de 1 km: estas son las más cercanas.': 'There are few stops within 1 km: these are the closest.',
   'Paradas cerca de ti': 'Stops near you', '{n} paradas cerca de ti': '{n} stops near you',
-  '1 parada cerca de ti': '1 stop near you', 'Toca para ver lo que falta en cada una': 'Tap to see what is coming at each one',
+  '1 parada cerca de ti': '1 stop near you',
   'Activa la ubicación para verlas': 'Turn on location to see them',
   // Líneas
   'Busca una línea o un destino': 'Search line or destination', 'Buscar línea': 'Search line',
@@ -301,7 +302,8 @@ const EN = {
   'No se pudieron cargar los recorridos. Reintentando…': 'Could not load the routes. Retrying…',
   // P1 (10/12/2026): textos que salían en castellano
   'Acerca de los datos': 'About the data', 'Diagnóstico de datos': 'Data diagnostics', 'Acercar': 'Zoom in', 'Alejar': 'Zoom out',
-  'Ocultar lista ▾': 'Hide list ▾', 'Ocultar lista': 'Hide list', 'Ver lista': 'Show list', 'Ver lista ▴': 'Show list ▴', 'Buses': 'Buses',
+  // #349 frontend-cerca: asa de la hoja y distancia de cada parada
+  'Mostrar la lista': 'Show the list', 'Ampliar la lista': 'Expand the list', 'Recoger la lista': 'Collapse the list', 'a {h}': '{h} away', '{h} a pie': '{h} walk', 'Buses': 'Buses',
   'Mover el bus según su posición estimada': 'Move the bus to its estimated position',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbus GPS arrives about 2 min late: the bus is drawn where it should be now, based on the time of each section; the small dot is the last GPS. It never moves backwards or ahead by more than 5 stops. Off: the bus stays at its last GPS.)',
   'Datos:': 'Data:', 'Dbus / Open Data Euskadi, vía Moveuskadi': 'Dbus / Open Data Euskadi, via Moveuskadi', 'Mapa ©': 'Map ©',

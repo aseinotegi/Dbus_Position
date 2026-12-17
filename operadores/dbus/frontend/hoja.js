@@ -2,11 +2,28 @@
    Se enlaza con funciones porque necesita a Cerca, Líneas y las tarjetas, que se crean después. */
 // Qué panel de la hoja se oculta según la pestaña elegida
 export const panelesDe = (tab) => ({ cerca: tab !== 'cerca', lista: tab !== 'buses' });
-// Arrastrar la cabecera: abre al subir y cierra al bajar, solo si se movió de verdad (más de 30 px); si no, null
+// Arrastrar la cabecera: true al subir y false al bajar, solo si se movió de verdad (más de 30 px); si no, null
 export const gestoHoja = (dy, arrastrado) => (arrastrado && Math.abs(dy) > 30 ? dy < 0 : null);
 // Un toque en el mapa recoge la hoja si está desplegada (también con un viaje abierto: así se ve su trazado). Leaflet no
 // da «click» al arrastrar ni al hacer zoom, y las marcas no lo propagan: abren su parada sin recoger la hoja.
 export const recogeAlTocarMapa = (abierta) => abierta === true;
+
+// #349: tres posiciones en el móvil: la barra (solo el asa), el reposo (la primera parada entera, sin tapar el mapa) y entera. Con un
+// viaje la hoja tiene sus propias alturas (planifica.js): de la barra pasa a entera y vuelve
+export const POSICIONES = ['barra', 'reposo', 'entera'];
+const pasos = (viaje) => (viaje ? ['barra', 'entera'] : POSICIONES);
+export const siguientePos = (pos, viaje = false) => { const p = pasos(viaje); return p[(p.indexOf(pos) + 1) % p.length]; };
+export const pasoArrastre = (pos, sube, viaje = false) => {
+  const p = pasos(viaje), i = Math.max(0, p.indexOf(pos));
+  return p[Math.min(p.length - 1, Math.max(0, i + (sube ? 1 : -1)))];
+};
+// Lo que hará el asa al tocarla, según adónde va
+export const ACCION_ASA = { reposo: 'Mostrar la lista', entera: 'Ampliar la lista', barra: 'Recoger la lista' };
+// Alto del reposo: el 40 % de lo visible y al menos 256 px; si la primera parada no cabe (letra grande), crece hasta la mitad
+export const altoReposo = (alto, necesario = 0) => {
+  const base = Math.max(Math.round(alto * 0.4), 256);
+  return Math.round(Math.min(Math.max(base, necesario), Math.max(base, alto * 0.5)));
+};
 
 // Un doble toque (zoom) no debe recoger la hoja: Leaflet da «click» en el primer toque y «dblclick» después. Se espera
 // un instante (250 ms, no se nota) y, si llega el doble, se anula. `plazo` y `anular` se inyectan para probarlo.
@@ -22,33 +39,49 @@ export function toqueSimple(accion, { plazo = setTimeout, anular = clearTimeout,
 
 export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera }) {
   const $ = (s) => document.querySelector(s);
+  const posDe = () => $('#hoja-buses').dataset.pos || 'barra';
+  // `abrir`: true sube a reposo (si estaba en la barra), false baja a la barra y sin nada da el paso siguiente (el asa)
   function alternarHoja(abrir) {
-    const h = $('#hoja-buses');
-    const nueva = abrir ?? h.dataset.abierta !== 'true';
+    const h = $('#hoja-buses'), antes = posDe(), dos = h.classList.contains('viajando');
+    ponerPos(abrir === true ? (antes === 'barra' ? (dos ? 'entera' : 'reposo') : antes) : abrir === false ? 'barra' : siguientePos(antes, dos));
+  }
+  function ponerPos(pos) {
+    const h = $('#hoja-buses'), nueva = pos !== 'barra';
     h.classList.remove('mitad', 'baja');   // la media altura de un viaje (planifica.js) se deja al mover la hoja a mano
+    h.dataset.pos = pos;
     h.dataset.abierta = String(nueva);
-    if (nueva) fuera.alSubirHoja?.();      // subir la hoja (asa, arrastre o «Ver lista») cierra el seguimiento de un bus
-    $('#hoja-boton').textContent = t(nueva ? 'Ocultar lista ▾' : 'Ver lista ▴');
+    if (nueva) { fuera.alSubirHoja?.(); ajustarReposo(); }      // subir la hoja (asa o arrastre) cierra el seguimiento de un bus
     ponerAsa();
   }
-  // #139: en el móvil el nombre del asa es lo que se ve («Ver lista» / «Ocultar lista», WCAG 2.5.3) y dice si está abierta. En el
-  // ordenador la lista no se oculta: la cabecera no anuncia estado ni otro nombre que su texto, y no está en el orden del tabulador
+  // #349: en el móvil el asa no lleva texto propio (antes una pastilla): su nombre es lo que se ve (el resumen, si se ve)
+  // más lo que hará al tocarla, para el lector (WCAG 2.5.3 y 2.5.7: arrastrar no es la única forma). En el ordenador la lista no se
+  // oculta: la cabecera no anuncia estado ni acción, y no está en el orden del tabulador
   const ancho = matchMedia('(min-width: 900px)');
   function ponerAsa() {
-    const asa = $('#hoja-asa'), abierta = $('#hoja-buses').dataset.abierta === 'true';
+    const asa = $('#hoja-asa'), pos = posDe();
     if (ancho.matches) {
-      ['aria-label', 'aria-expanded', 'aria-controls'].forEach((a) => asa.removeAttribute(a));
+      ['aria-expanded', 'aria-controls'].forEach((a) => asa.removeAttribute(a));
+      $('#hoja-accion').textContent = '';
       asa.tabIndex = -1;
       return;
     }
     asa.removeAttribute('tabindex');
     asa.setAttribute('aria-controls', 'hoja-cuerpo');
-    asa.setAttribute('aria-expanded', String(abierta));
-    asa.setAttribute('aria-label', t(abierta ? 'Ocultar lista' : 'Ver lista'));
+    asa.setAttribute('aria-expanded', String(pos !== 'barra'));
+    $('#hoja-accion').textContent = ` ${t(ACCION_ASA[siguientePos(pos, $('#hoja-buses').classList.contains('viajando'))])}`;
+  }
+  // El reposo deja ver entera la primera parada de Cerca con su primera salida (también con la letra grande), sin pasar de media pantalla
+  function ajustarReposo() {
+    const cuerpo = $('#hoja-cuerpo'), fila = !$('#panel-cerca').hidden && $('#cerca-lista .cerca-tarjeta .llegadas > li');
+    if (ancho.matches || !cuerpo.offsetHeight) return;
+    const necesario = fila ? fila.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop + $('#hoja-asa').offsetHeight + 16 : 0;
+    $('#hoja-buses').style.setProperty('--alto-reposo', `${altoReposo(globalThis.visualViewport?.height || innerHeight, necesario)}px`);
   }
   ponerAsa();
   ancho.addEventListener('change', ponerAsa);
-  // Tocar la cabecera abre o cierra; arrastrarla, también. El arrastre no llega al navegador (con «touch-action: none»),
+  globalThis.visualViewport?.addEventListener('resize', ajustarReposo);
+  if (globalThis.ResizeObserver) new ResizeObserver(ajustarReposo).observe($('#cerca-lista'));
+  // Tocar la cabecera da el paso siguiente; arrastrarla sube o baja un paso. El arrastre no llega al navegador (con «touch-action: none»),
   // que antes lo tomaba por «tirar para recargar» y recargaba la página.
   const asa = $('#hoja-asa');
   let y0 = null, arrastrado = false;
@@ -56,9 +89,9 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   asa.addEventListener('pointermove', (e) => { if (y0 != null && Math.abs(e.clientY - y0) > 12) arrastrado = true; });
   asa.addEventListener('pointerup', (e) => {
     if (y0 == null) return;
-    const abrir = gestoHoja(e.clientY - y0, arrastrado);
+    const sube = gestoHoja(e.clientY - y0, arrastrado);
     y0 = null;
-    if (abrir != null) alternarHoja(abrir);
+    if (sube != null) ponerPos(pasoArrastre(posDe(), sube, $('#hoja-buses').classList.contains('viajando')));
   });
   asa.addEventListener('click', () => { if (!arrastrado) alternarHoja(); arrastrado = false; });
 

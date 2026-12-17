@@ -2,7 +2,7 @@
    las lista con lo que falta en cada una y pone sus marcas numeradas en el mapa (el mismo número en la lista y en el
    mapa). La selección y el reparto son funciones puras. Lista, marcas y salidas se pintan por separado para que la
    hoja pueda recogerse al tocar fuera (#119) sin tocar esta lógica. */
-import { esc, color, metros, distHaversine, varsPlaca } from './util.js';
+import { esc, color, metros, distHaversine, varsPlaca, oido } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes } from './carga.js';
 import { lugarValido, ubicacionUtil, origenDe, claveOrigen, textoPrecision, pedirDonde, crearUbicacion } from './origen.js';
@@ -42,7 +42,7 @@ export function textoPanel({ ubicacion, fuera }) {
   }[ubicacion];
   return { clave: textos || 'Buscando tu ubicación…', reintento: ubicacion === 'fallo' };
 }
-// Título y subtítulo de la hoja según el origen (`origenActual`): un lugar o la zona aproximada nunca dicen «de ti»
+// Título de la hoja según el origen (#349: en el móvil no se ve; es el nombre de la lista para el lector) (`origenActual`): un lugar o la zona aproximada nunca dicen «de ti»
 // Con ubicación real fuera de Gipuzkoa sí hay ubicación: el título no dice «Sin tu ubicación»
 export function tituloCerca(o, n, ubicacion) {
   if (o.tipo === 'ninguno') {
@@ -51,18 +51,25 @@ export function tituloCerca(o, n, ubicacion) {
   }
   const [uno, varios] = o.aproximada ? ['1 parada cerca de tu zona aproximada', '{n} paradas cerca de tu zona aproximada']
     : o.tipo === 'lugar' ? ['1 parada cerca del lugar elegido', '{n} paradas cerca del lugar elegido'] : ['1 parada cerca de ti', '{n} paradas cerca de ti'];
-  return { resumen: t(n === 1 ? uno : varios, { n }), sub: t('Toca para ver lo que falta en cada una') };
+  return { resumen: t(n === 1 ? uno : varios, { n }), sub: '' };
 }
 // Lo que se enseña del lugar: el centro del mapa y la zona aproximada salen en el idioma de ahora, aunque se guardaran en otro
 export const nombreLugar = (l) => (l.origen === 'centro' ? t('Centro del mapa') : l.origen === 'aprox' ? t('Zona aproximada') : l.nombre);
-// Desde un lugar no hay «min a pie» (no vas a salir de ahí) y a menos de 30 m solo se dice el operador
-export const textoDistanciaCerca = (p, deLugar) => (deLugar
-  ? (p.distancia_m < 30 ? '' : ` · ${metros(p.distancia_m)}`)
-  : ` · ${metros(p.distancia_m)} · ${t('{n} min a pie', { n: minutosAPie(p.distancia_m) })}`);
+// #349: a cuánto está, compacto en la línea del nombre («240 m · 🚶 3 min» con un icono, no un emoji) y entero para el lector («a 240 m, 3 min
+// a pie»). Desde un lugar no hay «a pie» (no vas a salir de ahí) y a menos de 30 m no se dice nada
+const PIE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="4" r="2.2"/><path d="M12.5 8 10 15l3.5 3v4M10.5 15l-2.5 7M12.5 8l4 4M12.5 8 8.5 10.5V14"/></svg>';
+export const htmlDistanciaCerca = (p, deLugar) => {
+  if (deLugar && p.distancia_m < 30) return '';
+  const lejos = oido('a {h}', esc(metros(p.distancia_m)));
+  return `<span class="cerca-dist"><span class="sr">, </span>${lejos}${deLugar ? ''
+    : `<span aria-hidden="true"> · </span>${PIE}${oido('{h} a pie', esc(t('{n} min', { n: minutosAPie(p.distancia_m) })))}`}</span>`;
+};
+// Una letra por operador sobre el icono: dos trenes (Euskotren y Renfe) no se distinguen solo por el color
+export const LETRA = { dbus: 'D', lurraldebus: 'L', euskotren: 'E', renfe: 'R', urbano: 'U' };
 
 export const htmlTarjetaCerca = (p, i, deLugar = false) => `<div class="parada-card cerca-tarjeta" data-i="${i}" data-id="${esc(p.id)}">
-      <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
-        <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${esc(t(GRUPOS[p.grupo]?.nombre || ''))}${textoDistanciaCerca(p, deLugar)}</small></span></button></h3>
+      <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"${LETRA[p.grupo] ? ` data-letra="${LETRA[p.grupo]}"` : ''}><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
+        <span class="cerca-nombre"><span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}</span><span class="sr">, ${esc(t(GRUPOS[p.grupo]?.nombre || ''))}</span>${htmlDistanciaCerca(p, deLugar)}</span></button></h3>
       <ul class="llegadas" id="cerca-salidas-${i}">${htmlEsqueleto(2)}</ul></div>`;
 
 // Las 4 primeras salidas de una parada (lo que falta para cada línea, como en su tarjeta). Cada fila es un botón (mínimo
@@ -157,7 +164,8 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     notaFallo.ocultar();
     estado.capaCerca.clearLayers();
     $('#cerca-lista').innerHTML = '';
-    $('#cerca-nota').classList.remove('etiqueta');
+    $('#cerca-nota').classList.remove('etiqueta', 'sr');
+    $('#cerca-lista').ariaLabel = null;
     const o = origen(), x = textoPanel({ ubicacion: estado.ubicacion, fuera: o.fuera });
     avisoCerca(t(x.clave));
     pintarVerFavoritos();
@@ -187,21 +195,25 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     if (dentro && a.closest?.('[hidden]')) enfocarNota();
   }
 
-  // Con paradas dentro del radio, la cabecera es una etiqueta («Cerca de ti · a menos de 1 km»); si no, la frase de siempre
+  // Con paradas dentro del radio, la cabecera es una etiqueta («Gros · a menos de 1 km»); si no, la frase de siempre. Desde tu ubicación
+  // no se enseña nada (#349: la lista ya es lo tuyo); la nota dice «Cerca de ti» solo al lector, y sigue siendo adonde va el foco
   const textoRadio = (m) => (m < 1000 ? `${m} m` : `${+(m / 1000).toFixed(1)} km`.replace('.', ','));
   function notaCerca(lista, dentro, o) {
     const nota = $('#cerca-nota');
     nota.classList.toggle('etiqueta', !!lista.length && dentro);
+    const callada = !!lista.length && dentro && o.tipo === 'gps' && !o.simulada;
+    nota.classList.toggle('sr', callada);
     const quien = o.tipo === 'lugar' ? nombreLugar(o) : t(o.simulada ? 'Desde el punto elegido' : 'Cerca de ti');
     // La zona aproximada lo dice siempre (con su error) y pide afinar: nunca parece «tú»
-    if (o.aproximada) { nota.classList.remove('etiqueta'); return avisoCerca(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(o.precision) })); }
+    if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(o.precision) })); }
     avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
-      : dentro ? `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`
+      : dentro ? (callada ? quien : `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`)
         : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
   }
 
   function pintarListaCerca(lista, deLugar) {
     $('#cerca-lista').innerHTML = lista.map((p, i) => htmlTarjetaCerca(p, i, deLugar)).join('');
+    $('#cerca-lista').ariaLabel = estado.cercaTitulo?.resumen || null;      // #349: el título de la hoja, que en el móvil no se ve
     $('#cerca-lista').ariaBusy = String(lista.some((p) => !ultimas.has(p.id)));
     lista.forEach((p, i) => { const u = ultimas.get(p.id), ul = $(`#cerca-salidas-${i}`);      // lo que ya se sabía, en vez del esqueleto
       if (!u || !ul) return;

@@ -203,11 +203,12 @@
       <button type="button" class="pb-aviso pb-siguiente" id="pb-siguiente" hidden></button>
     </div>
 
-    <section class="hoja-buses" id="hoja-buses" data-abierta="false">
-      <button class="hoja-asa" id="hoja-asa" aria-expanded="false" aria-controls="hoja-cuerpo" aria-label="Ver lista" aria-describedby="resumen subresumen">
+    <!-- #349: tres posiciones en el móvil (barra, reposo y entera); el asa da el paso siguiente y dice cuál al lector (#hoja-accion) -->
+    <section class="hoja-buses" id="hoja-buses" data-abierta="false" data-pos="barra">
+      <button class="hoja-asa" id="hoja-asa" aria-expanded="false" aria-controls="hoja-cuerpo">
         <span class="agarre" aria-hidden="true"></span>
         <span class="hoja-resumen"><b id="resumen">Cargando…</b><small id="subresumen"></small></span>
-        <span class="hoja-boton" id="hoja-boton" aria-hidden="true">Ver lista ▴</span>
+        <span class="sr" id="hoja-accion"> Mostrar la lista</span>
       </button>
       <!-- #236: ↻ repite el viaje. Hermano del asa (que es un botón), sobre su hueco reservado; al caducar solo cambia de color -->
       <button type="button" class="adv-recargar" id="adv-actualizar" aria-label="Actualizar" title="Actualizar" hidden><span aria-hidden="true">↻</span></button>
@@ -220,9 +221,9 @@
         <div id="panel-cerca" hidden>
           <!-- «¿A dónde vas?» (#203): el destino; el origen es tu ubicación o, sin ella, «Desde» -->
           <form class="adv" id="adv" role="search" autocomplete="off" novalidate>
-            <label class="adv-etq" for="adv-hasta">¿A dónde vas?</label>
+            <label class="adv-etq sr" for="adv-hasta">¿A dónde vas?</label>
             <div class="adv-campo">
-              <input id="adv-hasta" type="search" enterkeyhint="search" autocomplete="off" placeholder="Parada, calle, barrio o municipio">
+              <input id="adv-hasta" type="search" enterkeyhint="search" autocomplete="off" placeholder="¿A dónde vas?">
               <button type="button" class="adv-borrar" id="adv-borrar" aria-label="Borrar el destino" hidden>✕</button>
             </div>
             <ul class="lugar-lista" id="adv-sug-hasta" hidden></ul>
@@ -259,7 +260,7 @@
             <button type="button" class="boton-borde cerca-boton" id="cerca-reintentar" hidden>Volver a buscar mi ubicación</button>
             <button type="button" class="boton-borde cerca-ver-fav" id="cerca-ver-fav" hidden>Ver tus favoritos</button>
           </div>
-          <div id="cerca-lista"></div>
+          <div id="cerca-lista" role="group"></div>
           <div id="cerca-acciones" hidden>
             <button type="button" class="boton-borde cerca-boton" id="cerca-cambiar">Cambiar de lugar</button>
             <button type="button" class="boton-borde cerca-boton" id="cerca-usar-yo" hidden>Usar mi ubicación</button>
