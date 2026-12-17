@@ -9,9 +9,8 @@ o issue.
   del 13/12/2026). Contrato igual; se añade `datos_osm_utc` (fecha de los datos del extracto) junto a `generado_utc`.
 - **Un solo extracto (#241)**: `Servicio.extracto` (`datos/osm/`) para callejero y capas, bajo `osm.UNA_A_LA_VEZ`;
   `/api/v1/estado` da en `osm` fechas y `ultimo_error` de cada uno.
-- **Saneado de trazados (#220, PR #222)**: `red_multimodal/saneado.py` quita los desvíos a vía vieja de los trazados GTFS
-  de Euskotren; `red.VERSION` 5. Si otro PR sube `red.VERSION`, al fusionar el segundo se sube una más.
-- **Trenes sin espuelas ni quiebros (#240)**: espuelas cortas y giros > 90° fuera; estación a ≤ 15 m. `red.VERSION` 6.
+- **Trazados de tren (#220, #240)**: `red_multimodal/saneado.py` quita desvíos a vía vieja, espuelas y giros > 90°;
+  `red.VERSION` 6. Si dos PR suben `red.VERSION`, al fusionar el segundo se sube una más.
 - **Nombre hacia fuera en un sitio (#276)**: `plataforma/comun/identidad.py` (nombre, web, `USER_AGENT`, contacto).
   Toda petición nueva a terceros lo importa de ahí; los User-Agent de `despliegue/` y `vigilancia/` son de operacion.
 - **Moveuskadi con respaldo por la pública (#314)**: toda descarga de la ruta directa del almacén S3
@@ -29,6 +28,10 @@ o issue.
   `docker compose up -d dbus-mapa`. `dbus-simulacion` hereda el `environment` de `dbus-mapa` (`extends`): el compose
   la apaga a propósito. Los semáforos se leen **una vez** por proceso (`tiempos_de_tramo._SEMAFOROS`, también la
   lista vacía si falta el fichero): tras generar `semaforos.json`, reiniciar el mapa.
+- **Plan v2 (#358, orden #371)**: `MAPA_PLAN_V2` = `abc`/`V1`/`V2`/`V3` (`VARIANTES_P3`), solo con el plan encendido;
+  vacía, «0» u otro valor = byte a byte lo de antes. `_dibujo_v2`: `espera_desde` en el mismo viaje y `arranque`
+  encadenado en otro viaje (hueco ≤ 900 s desde el último uso del dibujo; `rec` guardado con él). Banco con
+  `Motor.datos()` real y una mañana de `exp_investigacion` (guion en el scratchpad, `DATABASE_URL` sin imprimirla).
 
 ## Trampas de la zona
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
@@ -36,19 +39,16 @@ o issue.
   nodo (hasta ~14.000 millones) reserva un conjunto denso de **1,3 GB**, y con los 1.828 tramos de los límites
   municipales (ids de vía) subía el callejero a 411 MB. Leer las vías, luego los nodos en Python (`osm.ubicaciones`,
   ~30 s; 100–150 MB de pico por capa con la capa hecha; callejero 382 → 231 MB) y nunca IdFilter (#226, #241).
-- **Límites con papeles que no cuadran**: Zaldibia tiene como `inner` tramos que son su contorno y Aia un enclave de
-  Zarautz. Usar todos los anillos y contar par/impar; unir tramos siguiendo el orden de miembros y prefiriendo el que
-  cierra (`osm.anillos`); cuatro tramos se juntan en un punto entre Ataun y Zaldibia (#241).
+- **Límites municipales**: `inner` que son contorno (Zaldibia), enclaves (Aia): todos los anillos, par/impar, y unir
+  tramos en el orden de miembros prefiriendo el que cierra (`osm.anillos`, #241).
 - **Python en el proceso de la API** comparte el GIL (bucles largos solo semanales); sin `TagFilter` previo, el millón
   de vías a Python tarda 25 s en vez de 2 (#226). Lo que se calcula por petición dentro de `Motor.lock` limita las
   peticiones/s de todo el mapa: medirlo con hilos (#337).
 - **Geofabrik**: la ruta del País Vasco es `europe/spain/pais-vasco/pais-vasco-latest.osm.pbf` (la antigua sin
   subcarpeta da 301) y «latest» redirige (307) al fichero del día: aceptar redirecciones **solo** dentro de
   `download.geofabrik.de`. El md5 de «latest» puede cambiar entre bajar el md5 y el fichero: se reintenta (#226).
-- **Reintentos sin espera**: una capa que falla relanzaba la generación con cada petición. Ahora `ESPERA_FALLO_S`
-  (6 h) entre generaciones fallidas y esperas de 60 s y 300 s entre intentos de una descarga (#226, Q36).
-- **Cambiar la consulta de una capa** cambia su fichero (`ARCHIVO`): si no, la guardada no se renueva hasta pasar sus
-  7 días (#222). Cambiar solo la fuente sin cambiar el contenido (#226) no lo necesita.
+- **Reintentos con espera**: `ESPERA_FALLO_S` (6 h) entre capas fallidas; 60 y 300 s entre descargas (#226, Q36).
+- **Cambiar la consulta de una capa** cambia su `ARCHIVO` (si no, la guardada dura 7 días; #222); la fuente sola no.
 - **Antes de arreglar o encender, mirar qué código corre en producción**: no tenía #222 (#240); #337/#338 se fusionaron
   tras el despliegue de las 04:00 y encender hoy pide despliegue manual (#350).
 - **Cortes de trazado**: el que menos puntos quita y 15 m como mucho por estación; «el que más quita» se llevaba vía
@@ -61,9 +61,9 @@ o issue.
   (solo `osm/`, `vias/`, `bici/`; `red/gtfs/` intacto; cwd vacío) (#226).
 - «Falla antes del arreglo»: cambiar la firma de una clase hace que las pruebas *adaptadas* fallen con `TypeError`, que
   el workflow no admite; a la rama `*/prueba-*` van solo las pruebas nuevas (#226).
-- Retroceso de un tren estimado: `vehiculos.Geometria` refrescada cada 30 s desde cualquier instante, sobre una vía
-  sintética recta (x no baja). Las pruebas que solo comprueban lo que no cambia pasan en main: no van a la rama
-  `*/prueba-*` (#240).
+- Las pruebas que solo comprueban lo que no cambia pasan en main: no van a la rama `*/prueba-*` (#240).
+- Encadenar viajes en una prueba: dos recorridos (el segundo sale de donde acaba el primero). En una recta compartida
+  `arranque_encadenado` toma el vértice más temprano a ≤ 150 m, hasta 150 m por detrás (#358).
 - «Falla antes del arreglo» no admite un `HTTPError`/`URLError` sin capturar como fallo: envolver la llamada y
   convertirlo en `self.fail` (`_sin_fallo` en `test_moveuskadi_publica.py`, #314).
 - «Sin la opción, igual que hoy»: además de la prueba, comparar byte a byte el JSON de `datos()` de main y de la rama

@@ -83,6 +83,12 @@ contrato sigue):
   reiniciar una simulación o reproducción.
 - Sin la opción la respuesta es exactamente la de antes (ni `plan`, ni dibujos, ni respuesta guardada). Un navegador sin soporte ignora
   `plan`; uno con soporte, ante una respuesta sin `plan`, se comporta como antes.
+- **Retoques del plan (#358)**: con el plan encendido, `MAPA_PLAN_V2` (`abc`, `V1`, `V2` o `V3`; también
+  `--plan-v2`) dibuja con esa variante de `perfil_movimiento.VARIANTES_P3`: semáforos agrupados, tope de espera en
+  semáforo contando desde que el bus ya estaba quieto (`espera_desde`) y, en el primer GPS de otro viaje del mismo
+  vehículo dibujado hace ≤ 900 s, salida desde donde se dibujaba si está a ≤ 150 m del trazado nuevo. El contrato
+  no cambia (`plan.version` 1). Vacía, `0` u otro valor: apagada, respuesta idéntica. El registro dice al arrancar
+  «Plan v2: apagado» o la variante.
 
 En local, contra cualquier PostgreSQL con el esquema `dbus`:
 
