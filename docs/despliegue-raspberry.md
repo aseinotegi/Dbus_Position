@@ -165,6 +165,14 @@ la lista de semáforos de OpenStreetMap en el volumen del mapa (sin ella, el bus
 docker compose run --rm --no-deps dbus-mapa python -m operadores.dbus.backend.prediccion.semaforos --descargar
 ```
 
+Tope de memoria (#354): `dbus-mapa` tiene 1,5 GiB (`1536m`) y `dbus-simulacion`, que hereda de él, se queda en
+1 GiB. Comprobarlo con `docker stats --no-stream dbus_position-dbus-mapa-1` (columna `LIMIT`: `1.5GiB`). Margen
+medido el 17/12 a las 13:28: unos 3,5 GiB en uso entre todos los contenedores de Garaiz y 8,9 GiB disponibles de
+15,8. Si a la vez llegaran a su pico el análisis diario (4 GiB), el fondo de mapa (1,56 GiB medido), el
+planificador (1 GiB) y el mapa (1,5 GiB), harían falta unos 6,1 GiB más.
+Vigilancia: se apaga el plan si `dbus-mapa` pasa del 85 % del tope (unos 1,3 GiB) y sigue subiendo, o en cuanto se
+reinicie solo o el kernel lo mate por memoria.
+
 **Apagarlo en un minuto** (el bus vuelve a verse como antes del plan; el mapa se reinicia, 1-2 min sin datos):
 
 ```bash

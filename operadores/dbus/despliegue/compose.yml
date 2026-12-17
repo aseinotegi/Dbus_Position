@@ -59,7 +59,8 @@ services:
       - ${DATOS:-./datos}/operadores/dbus-mapa:/app/datos
       - ${DATOS:-./datos}/operadores/dbus-analisis:/app/analisis:ro     # margen de confianza (análisis diario)
       - ${DATOS:-./datos}/fondo:/app/fondo:ro                         # fondo de mapa propio (servicio fondo-mapa)
-    mem_limit: 1g
+    # 1,5 GiB (decisión del director, #354): sin el plan ya usaba el 71 % de 1 GiB y el plan guarda hasta 2000 dibujos
+    mem_limit: 1536m
     healthcheck:
       test: ["CMD", "python", "plataforma/despliegue/docker/salud.py"]
       interval: 60s
@@ -76,6 +77,7 @@ services:
       - "${API_HOST:-127.0.0.1}:${SIMULACION_PUERTO:-8003}:8080"
     environment:
       MAPA_PLAN_DIBUJO: "0"                                    # la repetición a ×10 no está medida con el plan (#350)
+    mem_limit: 1g                                              # sin plan no necesita el margen del mapa (#354)
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--simular=${SIMULACION_INICIO:-auto}", "--duracion=${SIMULACION_MINUTOS:-180}",
               "--ritmo=${SIMULACION_RITMO:-10}", "--calibracion=/app/analisis/calibracion_llegadas.json"]
