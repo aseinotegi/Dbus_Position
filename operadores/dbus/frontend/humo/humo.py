@@ -2951,6 +2951,7 @@ def comprobar_cerca_reposo(nav, base, cache, lengua, capturas=None):
 # escribir «Gros» y elegirlo, Cerca es «Cerca de Gros» y sigue así al recargar. El campo abre el panel (lista oculta e inert), Escape devuelve el
 # foco; los destinos recientes (48 px, «Borrar recientes») no viajan en ninguna petición; sin conexión, Origen ofrece lo del móvil; sin animación
 DDAD_GROS = [{'valor': 'B1', 'id': 'B1', 'nombre': 'Gros', 'municipio': 'Donostia', 'tipo': 'barrio', 'lat': 43.32456, 'lon': -1.97349}]
+DDAD_SEIS = [{**DDAD_GROS[0], 'valor': f'A{i}', 'id': f'A{i}', 'nombre': f'Amara {i}'} for i in range(6)]
 DDAD_RECIENTE = {'valor': 'Q9', 'nombre': 'Zuloagatarren plaza', 'lat': 43.3101, 'lon': -1.9802}
 JS_DDAD = """() => { const $ = (s) => document.querySelector(s);
   return { abierto: $('#panel-cerca').classList.contains('od-abierto'), foco: document.activeElement?.id || '', origen: $('#adv-desde').value,
@@ -2969,7 +2970,8 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
     def api(route, *_):
         urls.append(route.request.url)
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
-        cuerpo = {'lugares': DDAD_GROS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta)
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query).get('q', [''])[0]
+        cuerpo = ({'lugares': DDAD_GROS if q.lower().startswith('gr') else DDAD_SEIS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta))
         if cuerpo is None:
             return route.fulfill(status=404, content_type='application/json', body='{}')
         route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
@@ -3027,10 +3029,21 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         m = ev(JS_DDAD)
         if DDAD_RECIENTE['nombre'] not in m['sug'] or not ev("document.querySelector('#adv-sug-desde .lugar-vacio')?.textContent === t('Sin conexión: no se puede buscar. Elige uno de estos.')"):
             fallos.append(f'{donde}: sin conexión, Origen ofrece los recientes y dice que no puede buscar («{m["sug"]}»)')
+        tocar(pag, '#adv-hasta')                     # también sin conexión, una sola lista
+        pag.wait_for_timeout(300)
+        if ev("document.querySelector('#adv-sug-desde').checkVisibility()"):
+            fallos.append(f'{donde}: sin conexión, al pasar a Destino siguen abiertas las sugerencias de Origen')
         ctx.set_offline(False)
-        # 3) Escribir «Gros» y elegirlo: el foco pasa a Destino, con los recientes debajo (48 px) y «Borrar recientes»
+        # 3) Escribir «Gros» sin elegir y pasar a Destino: solo una lista (la del campo activo) y «Gros» se queda en Origen (probador de #361).
+        # Al volver a Origen vuelven sus sugerencias; se elige y el foco pasa a Destino, con los recientes (48 px) y «Borrar recientes»
         pag.fill('#adv-desde', '')
         pag.fill('#adv-desde', 'Gros')
+        pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-hasta')
+        pag.wait_for_timeout(300)
+        if ev("document.querySelector('#adv-sug-desde').checkVisibility() || document.querySelector('#adv-desde').value !== 'Gros'"):
+            fallos.append(f'{donde}: al pasar a Destino se cierran las sugerencias de Origen y «Gros» sigue escrito')
+        tocar(pag, '#adv-desde')
         pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
         tocar(pag, '#adv-sug-desde .lugar-sug')
         pag.wait_for_function("document.activeElement && document.activeElement.id === 'adv-hasta'", timeout=3000)
@@ -3058,6 +3071,14 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         tocar(pag, '#adv-borrar-recientes')
         if ev(JS_DDAD)['recientes'] or ev("localStorage.getItem('plataforma.destinos')"):
             fallos.append(f'{donde}: «Borrar recientes» no los borra')
+        pag.fill('#adv-hasta', 'Amara')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug >> nth=5', timeout=5000)
+        pag.wait_for_timeout(300)
+        abajo = ev("[document.querySelector('#adv-sug-hasta li:last-child').getBoundingClientRect().bottom, document.querySelector('.barra-pestanas').getBoundingClientRect().top, document.querySelector('#adv-hasta').getBoundingClientRect().top, document.querySelector('#hoja-cuerpo').getBoundingClientRect().top]")
+        if abajo[0] > abajo[1] + 1 or abajo[2] < abajo[3]:
+            fallos.append(f'{donde}: las sugerencias de Destino, enteras sobre la barra de pestañas y con el campo a la vista ({abajo})')
+        foto('5-sugerencias')
+        pag.fill('#adv-hasta', '')
         clave = DDAD_RECIENTE['nombre'].split()[0]
         if any(clave in urllib.parse.unquote(u) or 'Q9' in u for u in urls):
             fallos.append(f'{donde}: un destino reciente ha viajado en una petición')
@@ -3066,15 +3087,23 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
             pag.focus('#adv-desde')
             tocar(pag, '#adv-mapa')
             pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
+            pag.wait_for_timeout(300)
+            antes = ev("({ texto: document.querySelector('#chincheta-texto').textContent, pin: !!document.querySelector('.chincheta-marca'), apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
+            if antes != {'texto': TEXTOS_CHINCHETA[lengua]['toca'], 'pin': False, 'apagado': 'true'}:
+                fallos.append(f'{donde}: «Toca el mapa» abre con la instrucción y sin chincheta hasta el primer toque ({antes})')
+            foto('4-instruccion')
             caja = ev("(() => { const r = document.querySelector('#mapa').getBoundingClientRect(), b = document.querySelector('#chincheta-barra').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(r.top + 120, Math.min(r.top + r.height / 2, b.top - 120)) }; })()")
             pag.touchscreen.tap(caja['x'], caja['y'])
             pag.wait_for_timeout(400)
+            tras = ev("({ texto: document.querySelector('#chincheta-texto').textContent, apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
+            if tras['texto'] == TEXTOS_CHINCHETA[lengua]['toca'] or tras['apagado'] == 'true':
+                fallos.append(f'{donde}: tras el toque, la barra nombra el sitio y «Estoy aquí» vale ({tras})')
             pag.click('#chincheta-confirmar')
             pag.wait_for_timeout(400)
             m = ev(JS_DDAD)
             if not m['abierto'] or m['foco'] != 'adv-hasta' or not (m['origen'] == ev("t('Punto del mapa')") or m['origen'].startswith(ev("t('Junto a {parada}', { parada: '' })").strip() or '§')):
                 fallos.append(f'{donde}: tras «Estoy aquí», Origen es el punto del mapa y el foco vuelve a Destino ({m})')
-            foto('4-chincheta')
+            foto('6-chincheta')
             pag.keyboard.press('Escape')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se llega al final: {e}')

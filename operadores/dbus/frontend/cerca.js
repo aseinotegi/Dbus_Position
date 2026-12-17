@@ -70,11 +70,19 @@ export const htmlDistanciaCerca = (p, deLugar) => {
   return `<span class="cerca-dist"><span class="sr">, </span>${lejos}${deLugar ? ''
     : `<span aria-hidden="true"> · </span>${PIE}${oido('{h} a pie', esc(t('{n} min', { n: minutosAPie(p.distancia_m) })))}`}</span>`;
 };
+// Lo que oye el lector en la cabecera de una parada (probador de #361: oía «D Boulevard 19 , Dbus , a 100 m1 min a pie»): una sola frase,
+// sin la letra del icono, con una coma entre cada parte
+export const etiquetaCabCerca = (p, deLugar) => {
+  const nombre = p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre;
+  const lejos = p.distancia_m == null || (deLugar && p.distancia_m < 30) ? '' : t('a {h}', { h: metros(p.distancia_m) });
+  const pie = !lejos || deLugar ? '' : t('{h} a pie', { h: t('{n} min', { n: minutosAPie(p.distancia_m) }) });
+  return [nombre, t(GRUPOS[p.grupo]?.nombre || ''), lejos, pie].filter(Boolean).join(', ');
+};
 // Una letra por operador sobre el icono: dos trenes (Euskotren y Renfe) no se distinguen solo por el color
 export const LETRA = { dbus: 'D', lurraldebus: 'L', euskotren: 'E', renfe: 'R', urbano: 'U' };
 
 export const htmlTarjetaCerca = (p, i, deLugar = false) => `<div class="parada-card cerca-tarjeta" data-i="${i}" data-id="${esc(p.id)}">
-      <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"${LETRA[p.grupo] ? ` data-letra="${LETRA[p.grupo]}"` : ''}><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
+      <h3><button class="cerca-cab" data-i="${i}" aria-label="${esc(etiquetaCabCerca(p, deLugar))}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"${LETRA[p.grupo] ? ` data-letra="${LETRA[p.grupo]}"` : ''} aria-hidden="true"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
         <span class="cerca-nombre"><span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}</span><span class="sr">, ${esc(t(GRUPOS[p.grupo]?.nombre || ''))}</span>${htmlDistanciaCerca(p, deLugar)}</span></button></h3>
       <ul class="llegadas" id="cerca-salidas-${i}">${htmlEsqueleto(2)}</ul></div>`;
 

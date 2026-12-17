@@ -4423,7 +4423,8 @@ for (const l of ['es', 'eu', 'en']) {
   cerca.elegirLugar({ lat: 43.3216, lon: -1.9851, nombre: 'Par Uno', origen: 'parada' });
   const parada = { fila: el('#cerca-donde').textContent, nota: nota() };
   cerca.elegirLugar({ lat: 43.31, lon: -1.96, nombre: 'Punto del mapa', origen: 'mapa' });
-  cercaDe[l] = { parada, mapa: { fila: el('#cerca-donde').textContent, nota: nota() }, origen: estado.puntoCerca.origen };
+  cercaDe[l] = { parada, mapa: { fila: el('#cerca-donde').textContent, nota: nota() }, origen: estado.puntoCerca.origen,
+    cab: ce.htmlTarjetaCerca({ id: 'dbus:1', nombre: 'Boulevard 19', grupo: 'dbus', tipo: 'bus', distancia_m: 100 }, 0, false) };
 }
 console.log(JSON.stringify({ centrar, origenes, textos, validacion, titulos, tarjetas, flujo, lenguas, cercaDe }));
 """
@@ -4614,6 +4615,17 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
             self.assertEqual(c['mapa']['fila'], mapa, lengua)
             for texto in (c['parada']['nota'], c['mapa']['nota']):
                 self.assertNotIn({'es': 'Junto a', 'eu': 'ondoan', 'en': 'Next to'}[lengua], texto, f'{lengua}: la nota tampoco lo repite')
+
+    def test_el_lector_oye_la_parada_en_una_frase_sin_la_letra_del_icono(self):
+        # Probador de #361: oía «D Boulevard 19 , Dbus , a 100 m1 min a pie»
+        esperado = {'es': 'Boulevard 19, Dbus, a 100 m, 1 min a pie', 'eu': 'Boulevard 19, Dbus, 100 m urrun, 1 min oinez',
+                    'en': 'Boulevard 19, Dbus, 100 m away, 1 min walk'}
+        for lengua, frase in esperado.items():
+            cab = self.s['cercaDe'][lengua]['cab']
+            m = re.search(r'<button class="cerca-cab"[^>]*aria-label="([^"]*)"', cab)
+            self.assertIsNotNone(m, f'{lengua}: la cabecera lleva su frase')
+            self.assertEqual(m.group(1), frase, lengua)
+            self.assertRegex(cab, r'<span class="muestra icono-parada[^>]*data-letra="D" aria-hidden="true">', f'{lengua}: la letra no se lee')
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
@@ -7987,7 +7999,8 @@ const estado = { yo: null, aprox: null, puntoCerca: null, modoOrigen: null, toda
 const elegidos = [], viajes = [], hojas = [];
 let viaje = false;
 const cerca = { elegirLugar: (l, o) => { elegidos.push([l, o]); estado.puntoCerca = l; estado.modoOrigen = 'lugar'; }, tocarUbicacion: () => { hojas.push('gps'); } };
-const panel = od.crearOrigenDestino({ estado, mapa: {}, cerca, nombreLugar, ponerHoja: (p) => hojas.push(p),
+let sugDestinoCerradas = 0;
+const panel = od.crearOrigenDestino({ estado, mapa: {}, cerca, nombreLugar, ponerHoja: (p) => hojas.push(p), cerrarSugDestino: () => { sugDestinoCerradas++; },
   hayViaje: () => viaje, irADestino: (x) => viajes.push(x.nombre), replanificar: () => viajes.push('otra vez'), cerrarViaje: () => { viaje = false; viajes.push('cerrado'); } });
 const APART = ['cerca-nota', 'cerca-fallo', 'cerca-panel', 'cerca-donde', 'cerca-dinos', 'cerca-lista', 'cerca-acciones'];
 const foto = () => ({ abierto: panel.abierto(), clase: nodo('panel-cerca').classList.contains('od-abierto'), inert: APART.map((x) => nodo(x).inert), origenVisible: !nodo('adv-desde-caja').hidden,
@@ -8038,6 +8051,26 @@ nodo('hoja-cuerpo').scrollTop = 300;
 disparar('adv-cerrar', 'click');
 r.conViaje = { viajes: viajes.slice(), scroll: nodo('hoja-cuerpo').scrollTop, abierto: panel.abierto() };
 r.peticiones = typeof globalThis.fetch;
+// 7) Probador de #361: una sola lista (la del campo activo) y lo escrito en Origen no se borra al pasar a Destino ni al volver al panel
+estado.puntoCerca = null; estado.modoOrigen = null; viaje = false;
+panel.abrir({ motivo: 'origen' });
+nodo('adv-desde').value = 'Amara';
+disparar('adv-desde', 'input');
+nodo('adv-sug-desde').hidden = false;                 // sus sugerencias, a la vista
+nodo('adv-hasta').focus();
+r.unaLista = { origenCerrada: nodo('adv-sug-desde').hidden, destinoAntes: sugDestinoCerradas };
+nodo('adv-desde').focus();
+r.unaLista.destinoCerrada = sugDestinoCerradas > r.unaLista.destinoAntes;
+panel.abrir({ motivo: 'origen' });                    // lo que hace planifica.js al elegir destino sin origen
+globalThis.dispatchEvent({ type: og.EVENTO_ORIGEN });
+r.escrito = { valor: nodo('adv-desde').value, foco: document.activeElement?.id };
+// 8) Tras ✕ (sin viaje y Destino vacío), al volver a Destino salen ya los recientes, también el recién guardado
+globalThis.localStorage.setItem(od.CLAVE_DESTINOS, JSON.stringify([d('Anoeta', 7)]));
+viaje = true; nodo('adv-hasta').value = 'Anoeta'; disparar('adv-hasta', 'input');
+const ocultosConViaje = nodo('adv-recientes').hidden;
+viaje = false; nodo('adv-hasta').value = '';
+nodo('adv-borrar').focus(); nodo('adv-hasta').focus();
+r.trasBorrar = { conViaje: ocultosConViaje, visibles: !nodo('adv-recientes').hidden, html: nodo('adv-recientes').innerHTML.includes('Anoeta') };
 console.log(JSON.stringify(r));
 """
 
@@ -8120,13 +8153,24 @@ class TestDeDondeADonde349(unittest.TestCase):
         s = self.s
         self.assertTrue(s['conChincheta'], 'con la chincheta, «Toca el mapa»')
         self.assertEqual(s['firma'], ['alCancelar', 'alConfirmar', 'alUsarUbicacion', 'inicial'], 'Chincheta.elegir({ inicial, alConfirmar, alCancelar, alUsarUbicacion }) (#355)')
-        self.assertIsNotNone(s['inicial'], 'con `inicial` la chincheta se puede mover con el teclado (revisor de #355)')
+        # Probador de #361: con `inicial` la chincheta salía clavada en el centro, con «Estoy aquí» apagado y sin la instrucción. Sin ella,
+        # la barra dice «Toca el mapa donde estás» hasta el primer gesto; con el teclado, se escribe el sitio en Origen
+        self.assertIsNone(s['inicial'], 'sin chincheta inicial: primero la instrucción')
         self.assertEqual(s['fueraDeGipuzkoa']['elegidos'], 0)
         self.assertEqual(s['fueraDeGipuzkoa']['aviso'], 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.')
         lugar, opciones = s['elegidoEnMapa']['lugar']
         self.assertEqual((lugar['nombre'], lugar['origen'], opciones), ('Boulevard', 'parada', {'foco': False}))
         self.assertEqual((s['elegidoEnMapa']['foco'], s['elegidoEnMapa']['origen']), ('adv-hasta', 'Junto a Boulevard'), 'el paso siguiente es Destino')
         self.assertEqual(s['cancelado'], {'elegidos': 2, 'foco': 'adv-mapa'})
+
+    def test_solo_se_ve_la_lista_del_campo_activo_y_lo_escrito_en_origen_se_queda(self):
+        u = self.s['unaLista']
+        self.assertTrue(u['origenCerrada'], 'al pasar a Destino se cierran las sugerencias de Origen')
+        self.assertTrue(u['destinoCerrada'], 'al pasar a Origen se cierran las de Destino')
+        self.assertEqual(self.s['escrito'], {'valor': 'Amara', 'foco': 'adv-desde'}, 'lo escrito sin elegir no se borra sin avisar')
+
+    def test_tras_borrar_el_destino_salen_ya_los_recientes(self):
+        self.assertEqual(self.s['trasBorrar'], {'conViaje': True, 'visibles': True, 'html': True})
 
     def test_con_viaje_otro_origen_lo_repite_y_al_cerrar_la_lista_vuelve_arriba(self):
         c = self.s['conViaje']
