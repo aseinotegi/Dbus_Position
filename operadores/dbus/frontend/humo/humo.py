@@ -3116,14 +3116,14 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
             pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
             pag.wait_for_timeout(300)
             antes = ev("({ texto: document.querySelector('#chincheta-texto').textContent, pin: !!document.querySelector('.chincheta-marca'), apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
-            if antes != {'texto': TEXTOS_CHINCHETA[lengua]['toca'], 'pin': False, 'apagado': 'true'}:
+            if antes != {'texto': texto_sin_chincheta(pag, lengua), 'pin': False, 'apagado': 'true'}:
                 fallos.append(f'{donde}: «Toca el mapa» abre con la instrucción y sin chincheta hasta el primer toque ({antes})')
             foto('4-instruccion')
             caja = ev("(() => { const r = document.querySelector('#mapa').getBoundingClientRect(), b = document.querySelector('#chincheta-barra').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(r.top + 120, Math.min(r.top + r.height / 2, b.top - 120)) }; })()")
             pag.touchscreen.tap(caja['x'], caja['y'])
             pag.wait_for_timeout(400)
             tras = ev("({ texto: document.querySelector('#chincheta-texto').textContent, apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
-            if tras['texto'] == TEXTOS_CHINCHETA[lengua]['toca'] or tras['apagado'] == 'true':
+            if tras['texto'] == texto_sin_chincheta(pag, lengua) or tras['apagado'] == 'true':
                 fallos.append(f'{donde}: tras el toque, la barra nombra el sitio y «Estoy aquí» vale ({tras})')
             pag.click('#chincheta-confirmar')
             pag.wait_for_timeout(400)
@@ -5247,10 +5247,15 @@ def comprobar_buscalugar_cerca(nav, base, cache, lengua, ancho=390, capturas=Non
 
 # ---------------------------------------------------------------------------------------------- #349 (chincheta y ⌖): inicio
 TEXTOS_CHINCHETA = {
-    'es': {'toca': 'Toca el mapa donde estás', 'activar': 'Activar ubicación', 'junto': 'Junto a {p}', 'punto': 'Punto del mapa'},
-    'eu': {'toca': 'Ukitu mapa zauden lekuan', 'activar': 'Aktibatu kokapena', 'junto': '{p} ondoan', 'punto': 'Mapako puntua'},
-    'en': {'toca': 'Tap the map where you are', 'activar': 'Turn on location', 'junto': 'Next to {p}', 'punto': 'Point on the map'},
+    'es': {'toca': 'Toca el mapa donde estás', 'clic': 'Haz clic en el mapa donde estás', 'activar': 'Activar ubicación', 'junto': 'Junto a {p}', 'punto': 'Punto del mapa'},
+    'eu': {'toca': 'Ukitu mapa zauden lekuan', 'clic': 'Egin klik mapan zauden lekuan', 'activar': 'Aktibatu kokapena', 'junto': '{p} ondoan', 'punto': 'Mapako puntua'},
+    'en': {'toca': 'Tap the map where you are', 'clic': 'Click the map where you are', 'activar': 'Turn on location', 'junto': 'Next to {p}', 'punto': 'Point on the map'},
 }
+
+
+def texto_sin_chincheta(pag, lengua):
+    """#368: la indicación sin chincheta, «Toca…» en pantallas táctiles y «Haz clic…» con ratón (lo que diga `pointer: fine` en esa página)."""
+    return TEXTOS_CHINCHETA[lengua]['clic' if pag.evaluate("matchMedia('(pointer: fine)').matches") else 'toca']
 JS_CHINCHETA = """() => { const b = document.querySelector('#chincheta-barra'), c = document.querySelector('#chincheta-confirmar');
   const pin = document.querySelector('.chincheta-marca'), r = pin && pin.getBoundingClientRect(), m = __mapa.getContainer().getBoundingClientRect();
   const ancla = pin ? __mapa.containerPointToLatLng([r.left + r.width / 2 - m.left, r.top + 43 - m.top]) : null;
@@ -5343,8 +5348,8 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         pag.evaluate(ABRIR_CHINCHETA)
         pag.wait_for_timeout(300)
         d = leer(pag)
-        if not d['barra'] or d['texto'] != tx['toca'] or not d['desactivado'] or d['pin']:
-            fallos.append(f'{donde}: al abrir, «{tx["toca"]}» con «Estoy aquí» desactivado y sin chincheta ({d})')
+        if not d['barra'] or d['texto'] != texto_sin_chincheta(pag, lengua) or not d['desactivado'] or d['pin']:
+            fallos.append(f'{donde}: al abrir, «{texto_sin_chincheta(pag, lengua)}» con «Estoy aquí» desactivado y sin chincheta ({d})')
         if ancho < 900 and d['hoja']:
             fallos.append(f'{donde}: en el móvil la hoja se aparta mientras se elige')
         if any(b['alto'] < 44 or b['recortado'] for b in d['botones']) or d['textoRecortado']:
