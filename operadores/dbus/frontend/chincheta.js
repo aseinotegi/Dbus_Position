@@ -35,18 +35,23 @@ export const esToque = (abajo, arriba, mapaMovido) => !!abajo && !abajo.enMovimi
 
 // Un solo modo a la vez: el estado vive aquí dentro (la app lo junta todo en un ámbito en las pruebas: nombres de arriba únicos)
 export const Chincheta = (() => {
-  let dep = null, s = null, backsPropios = 0;
+  let dep = null, s = null, sesiones = 0;
+  const LIBRE = 'libre';
   const $ = (id) => dep.doc.getElementById(id);
 
   // La app da el mapa, el estado (paradas en `estado.todas`) y las marcas que compiten por el toque (las de paradas.js)
   function iniciar({ estado, L, mapa, candidatos = () => [], doc = globalThis.document, reloj = () => Date.now() }) {
     dep = { estado, L, mapa, candidatos, doc, reloj };
-    /* Atrás. Un solo oyente para siempre, en captura (va antes que el de seguir.js): el popstate del history.back() con que se cierra llega
-       tarde, quizá con otra chincheta ya abierta, y no es de nadie: se descuenta y no sigue. Un Atrás de la persona con la chincheta abierta
-       es «Cancelar» y tampoco sigue (la entrada de debajo es la de antes de abrir: el seguimiento de un bus no se toca) */
+    /* Atrás (decisión del director tras #355). La chincheta nunca vuelve atrás en el historial: en Chromium un back() se aplica tarde, después
+       de un pushState posterior, y sacaba de la app. Al abrir pone una entrada con su id (o reutiliza la que ya lleva la marca) y al cerrar
+       por otra vía la deja «libre». Un popstate con la chincheta abierta y otra entrada debajo es «Cancelar»; un solo oyente, en captura,
+       para que no siga hasta seguir.js. Sin chincheta abierta no hace nada. Precio aceptado: tras cerrar con un botón, el primer Atrás
+       gasta la entrada libre sin hacer nada visible (una sola, no se acumulan) */
     globalThis.addEventListener?.('popstate', (e) => {
-      if (backsPropios > 0) { backsPropios--; e.stopImmediatePropagation?.(); return; }
-      if (s?.historial) { s.historial = false; e.stopImmediatePropagation?.(); cancelar(); }
+      if (!s?.historial || globalThis.history?.state?.chincheta === s.id) return;
+      s.historial = false;
+      e.stopImmediatePropagation?.();
+      cancelar();
     }, true);
     $('chincheta-cancelar').onclick = () => cancelar();
     $('chincheta-confirmar').onclick = () => confirmar();
@@ -170,9 +175,11 @@ export const Chincheta = (() => {
       mo.observe(doc.body, { attributes: true, attributeFilter: ['data-vista'] });
       s.quitar.push(() => mo.disconnect());
     }
-    // Atrás (el botón del móvil o del navegador) es «Cancelar»: una entrada propia en el historial, que se quita al cerrar por otra vía
-    if (h?.pushState) {
-      h.pushState({ ...(h.state || {}), chincheta: true }, '');
+    // Atrás es «Cancelar»: una entrada con el id de la sesión; si la de ahora ya es de la chincheta (activa o libre), se reutiliza
+    if (h?.pushState && h.replaceState) {
+      sesion.id = `c${++sesiones}`;
+      const marca = { ...(h.state || {}), chincheta: sesion.id };
+      if (h.state?.chincheta) h.replaceState(marca, ''); else h.pushState(marca, '');
       sesion.historial = true;
     }
     if (inicial && Number.isFinite(inicial.lat) && Number.isFinite(inicial.lon)) colocar(inicial.lat, inicial.lon, null, false);
@@ -192,7 +199,8 @@ export const Chincheta = (() => {
     v.quitar.forEach((f) => f());
     clearInterval(v.espera); clearTimeout(v.anuncio);
     v.pin?.remove();
-    if (v.historial) { backsPropios++; globalThis.history.back(); }     // su popstate lo descuenta el oyente de iniciar()
+    const h = globalThis.history;                // cerrar sin Atrás: la entrada queda libre para la próxima, nunca back()
+    if (v.historial && h?.state?.chincheta === v.id) h.replaceState({ ...h.state, chincheta: LIBRE }, '');
     const { doc } = dep;
     doc.body.classList.remove('con-chincheta');
     $('chincheta-barra').hidden = true;

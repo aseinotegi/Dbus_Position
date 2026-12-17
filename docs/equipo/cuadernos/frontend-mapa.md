@@ -14,9 +14,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   60 fps en `TestPlanPorTiempo`; un repintado con el mismo `t0` no reinicia el plan.
 - **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una de cada operador y rellena hasta 3. El humo
   `comprobar_pilas_reales` recorre el árbol de markercluster (z15–z19) con las paradas reales.
-- **Encuadre del viaje** (#209, v0.77.0): el zoom mínimo baja hasta `ZOOM_MIN_VIAJE` (8) y se quitan los límites de
-  Gipuzkoa mientras dura el viaje. El encuadre se repite con cada cambio real de tamaño de la hoja durante 2 s.
-  Cualquier gesto cancela los reencuadres pendientes.
+- **Encuadre del viaje** (#209): zoom mínimo `ZOOM_MIN_VIAJE` (8) y sin límites durante el viaje; se reencuadra con cada
+  cambio de tamaño de la hoja durante 2 s y cualquier gesto cancela lo pendiente.
 - **Chincheta y ⌖ sin permiso** (#349): `chincheta.js` elige un punto solo con un toque de la persona, el arrastre de la chincheta o
   sus flechas; nunca `getCenter()` (prueba estática). Los gestos se leen en captura sobre el contenedor: un click en los panes no llega a
   Leaflet ni a las marcas (sin fichas, pilas ni popups); el nombre sale de `paradas.candidatosToque` (el mismo toque de 22 px).
@@ -68,8 +67,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
 - Culpar a Cerca de lo que pasa «tras Cerca» sin reproducir sin ese paso: #215 era el salto de zoom (#225).
-- Cerrar un modo con `history.back()` sin contar que es asíncrono: su `popstate` llegaba a la chincheta siguiente como «Atrás» y
-  a seguir.js (revisor, #355). Un oyente único en captura descuenta los back propios y corta el evento; el arnés hace back() asíncrono.
+- `history.back()` para cerrar un modo (#355, dos vueltas): en Chromium se aplica tarde, después del `pushState` siguiente, y sacaba de la
+  app. Regla (director): nunca `back()`; abrir pone o reutiliza una entrada con id, cerrar la deja «libre» (`replaceState`). El arnés de
+  Node modela el historial de Chromium (lista + posición, back asíncrono); la prueba de verdad es `comprobar_historial_chincheta`.
 - Probar el mapa solo a 1280 px (markercluster cambia en el móvil: humo a 390 px con `humo/paradas-donostia.json`, #225).
 - Probar una función del humo con un guion propio que la importa: estaba tras `if __name__` y la CI cayó (#355). Antes del push,
   `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
