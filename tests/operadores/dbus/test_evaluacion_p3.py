@@ -2,8 +2,13 @@
 un avance mínimo las parta), esperas en parada y saltos al cambiar de viaje con los viajes encadenados por vehículo.
 """
 
+import json
+import os
+import stat
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from operadores.dbus.backend.prediccion import evaluacion_navegador as nav
 from operadores.dbus.backend.prediccion import evaluacion_posicion as ep
@@ -122,6 +127,19 @@ class TestEsperas(unittest.TestCase):
         self.assertEqual(nav.resumen(N)['P3']['espera_total_s_por_km'], round(sum(N.esperas_s['semaforo']) / (metros / 1000), 1))
         self.assertEqual(nav.resumen(nav.MedidaNavegador('plan'))['P3']['espera_total_s_por_km'], None)
 
+    def test_sin_esperas_en_semaforo_no_se_sabe_si_hay_ninguna_larga(self):
+        # PR #369, revisor: sin esperas medidas, «ninguna de más de 46 s» no es verdadero sino desconocido
+        self.assertIsNone(nav.resumen(nav.MedidaNavegador('plan'))['P3']['ESPERA_SEM_46_ninguna'])
+        solo_parada = recorrido([(100, 10)])[:101] + [1000.0] * 70 + [1000.0 + 10 * i for i in range(1, 50)]
+        r = nav.resumen(self.medir(solo_parada), por_dia=True)
+        self.assertEqual(r['P3']['esperas_s']['parada']['max'], 70)
+        self.assertIsNone(r['P3']['ESPERA_SEM_46_ninguna'])
+        self.assertIsNone(r['por_dia']['d']['ESPERA_SEM_46_ninguna'])
+        corta = recorrido([(150, 10)])[:151] + [1500.0] * 20 + [1510.0, 1530.0]
+        r = nav.resumen(self.medir(corta), por_dia=True)
+        self.assertIs(r['P3']['ESPERA_SEM_46_ninguna'], True)
+        self.assertIs(r['por_dia']['d']['ESPERA_SEM_46_ninguna'], True)
+
     def test_cabecera_y_final_no_cuentan(self):
         anclas = nav.anclas_de_espera(PARADAS, [20.0, 1500.0, 2990.0])
         self.assertEqual(anclas, [(1000.0, 'parada'), (1500.0, 'semaforo'), (2000.0, 'parada')])
@@ -197,6 +215,17 @@ class TestCambioDeViaje(unittest.TestCase):
         tarde, vt = ep.vistos_del_viaje(viaje(3, t0=T + timedelta(minutes=16)), 'v2|x', 0)
         self.assertIsNone(ep.cambio_de_viaje(previo, tarde, vt, REC))         # hueco de más de 15 min
         self.assertIsNone(ep.cambio_de_viaje(None, tarde, vt, REC))
+
+    def test_el_fichero_de_cambios_solo_lo_lee_quien_mide(self):
+        # llevan claves y fechas (PR #369, revisor): 0600, también si el fichero ya existía abierto a otros
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / 'cambios.jsonl'
+            ruta.write_text('viejo\n', encoding='utf-8')
+            os.chmod(ruta, 0o644)
+            ep.escribir_cambios(ruta, [{'clave': 'v|x', 'fecha': '20261209', 'salto_m': 12.5}])
+            self.assertEqual(stat.S_IMODE(os.stat(ruta).st_mode), 0o600)
+            self.assertEqual([json.loads(x) for x in ruta.read_text(encoding='utf-8').splitlines()],
+                             [{'clave': 'v|x', 'fecha': '20261209', 'salto_m': 12.5}])
 
     def test_sin_semaforos_el_candidato_con_plan_no_se_mide(self):
         with self.assertRaises(RuntimeError):
