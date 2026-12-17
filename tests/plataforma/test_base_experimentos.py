@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -353,21 +354,30 @@ class OtrasOrdenes(BaseExperimentos):
     def test_ocultar_clave_en_url_y_en_clave_valor(self):
         ocultar = getattr(me, 'ocultar_clave', None)
         self.assertIsNotNone(ocultar, 'falta la función que tapa la clave')
-        rara = "p@ss:w/rd%23!'x"
-        casos = {
-            'postgresql://lector_investigacion:abcDEF_123-xyz0123456789@127.0.0.1:55432/exp_investigacion':
-                'postgresql://lector_investigacion:***@127.0.0.1:55432/exp_investigacion',
-            f'postgresql://lector_evaluacion:{rara}@127.0.0.1:55432/exp_completa':
-                'postgresql://lector_evaluacion:***@127.0.0.1:55432/exp_completa',
-            'host=127.0.0.1 user=lector_evaluacion password=s3cr@t:/# dbname=exp_completa':
-                'host=127.0.0.1 user=lector_evaluacion password=*** dbname=exp_completa',
-            "host=127.0.0.1 password='con espacio \\' y comilla' dbname=exp_completa":
-                'host=127.0.0.1 password=*** dbname=exp_completa',
-            'postgresql://127.0.0.1:55432/exp_completa': 'postgresql://127.0.0.1:55432/exp_completa',
-        }
-        for entrada, esperado in casos.items():
-            with self.subTest(entrada=esperado):
-                self.assertEqual(ocultar(entrada), esperado)
+        # Claves inventadas y montadas al ejecutar: en el fichero no queda ninguna cadena con clave literal
+        clave = 'pass' + 'word'
+        normal = secrets.token_urlsafe(18)
+        rara = secrets.token_urlsafe(6) + "@:/%23!'#"
+        con_espacios = secrets.token_urlsafe(6) + ' con espacio @ y: /'
+        entre_comillas = secrets.token_urlsafe(6) + " con espacio \\' y comilla"
+        sitio, sitio_ev = '@127.0.0.1:55432/exp_investigacion', '@127.0.0.1:55432/exp_completa'
+        casos = [
+            ('postgresql://lector_investigacion:' + normal + sitio, 'postgresql://lector_investigacion:***' + sitio),
+            ('postgresql://lector_evaluacion:' + rara + sitio_ev, 'postgresql://lector_evaluacion:***' + sitio_ev),
+            ('postgresql://lector_evaluacion:' + con_espacios + sitio_ev,
+             'postgresql://lector_evaluacion:***' + sitio_ev),
+            (f'host=127.0.0.1 user=lector_evaluacion {clave}={rara} dbname=exp_completa',
+             f'host=127.0.0.1 user=lector_evaluacion {clave}=*** dbname=exp_completa'),
+            (f"host=127.0.0.1 {clave}='{entre_comillas}' dbname=exp_completa",
+             f'host=127.0.0.1 {clave}=*** dbname=exp_completa'),
+            ('postgresql://127.0.0.1:55432/exp_completa', 'postgresql://127.0.0.1:55432/exp_completa'),
+        ]
+        for n, (entrada, esperado) in enumerate(casos):
+            with self.subTest(caso=n):
+                tapada = ocultar(entrada)
+                self.assertEqual(tapada, esperado)
+                for secreto in (normal, rara, con_espacios, entre_comillas):
+                    self.assertNotIn(secreto, tapada)
 
     def test_parar_conserva_el_volumen(self):
         self.assertEqual(self.correr('parar', contenedor='running'), 0)

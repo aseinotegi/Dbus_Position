@@ -598,8 +598,9 @@ def estado(s):
 
 def ocultar_clave(texto):
     """Tapa la clave en las dos formas de conexión de libpq: URL (`postgresql://usuario:clave@host`, hasta la última
-    arroba, por si la clave lleva `@`, `:` o `/`) y clave-valor (`password=clave` o `password='cla ve'`)."""
-    texto = re.sub(r'(postgres(?:ql)?://[^:/@\s]*:)\S*@', r'\1***@', texto)
+    arroba de la línea, por si la clave lleva `@`, `:`, `/` o espacios sin codificar; si sobra, tapa de más) y
+    clave-valor (`password=clave` o `password='cla ve'`)."""
+    texto = re.sub(r'(postgres(?:ql)?://[^:/@\s]*:).*@', r'\1***@', texto)
     return re.sub(r"(password\s*=\s*)(?:'(?:[^'\\]|\\.)*'|\S+)", r'\1***', texto)
 
 
