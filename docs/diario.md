@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Código del candidato P3 con V1–V3, apagado (#365, #358)
+
+- **Qué:** el investigador añade a `perfil_movimiento` y `tiempos_de_tramo` el plan v2 (a+b+c) y las variantes V1–V3 de la adenda 1, todo detrás de `AjustesMarcha` apagados.
+- **Efecto:** sin ajustes no cambia nada. El revisor lo comprobó con 640 respuestas reales de `Motor.datos()` (mismo hash que main, con y sin plan) y 864 dibujos de `PLAN_V2` iguales a la versión medida.
+- **Revisión:** la vuelta 1 se bloqueó solo por el mínimo de pruebas al ponerse al día con main. Se aprobó en 57e86a2 con `MINIMO_PRUEBAS` 1221.
+- **Siguiente:** medir V1–V3 en `exp_investigacion` con el código del evaluador (#369, #370). Antes hace falta que el director instale #364 y que la máquina esté libre.
+- **Para el PR 2 de backend:** con V3, `_llega_estimacion` hace hasta 901 llamadas por ancla. Hay que medir su coste en el servidor antes de encenderlo.
+- **Versión:** no sube, porque no cambia nada visible.
+
 ## 17/12/2026 — Notas del revisor a la medida de P3 (#370, #358)
 
 - **Conexión:** el evaluador deja de pasar la cadena de conexión por `--dsn`, donde se veía en `/proc`. La lee del fichero de #364 y la pasa en `DATABASE_URL`, que ya admitía el código.
