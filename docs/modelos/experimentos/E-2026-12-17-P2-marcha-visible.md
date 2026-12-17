@@ -94,7 +94,8 @@ es una interpolación lineal entre GPS a ritmo constante, aunque el bus de verda
   (+1 m en la mediana y +3 m en el p90). *Corregido el 17/12/2026, en la revisión del PR #335 y antes de cualquier
   medida de un candidato: la primera versión decía 10 y 50 m. Solo cambia la estimación; los umbrales no cambian.*
 
-Las guardas no se aflojan: es lo que ordena el director («no empeora»). Si el candidato cumple A y B y falla **solo**
+*(Nota: los límites de error de este experimento los cambió después el director; ver la adenda 1. Lo que sigue
+era lo registrado antes de esa decisión.)* Las guardas no se aflojan: es lo que ordena el director («no empeora»). Si el candidato cumple A y B y falla **solo**
 por el error o MAPA-DETRÁS, el veredicto es DESFAVORABLE con las cifras, y el maestro lo lleva a #334 para que
 decida el director. Como en P1, una posición «real» mejor para medirlo sería una ficha nueva.
 
@@ -184,6 +185,74 @@ Antes del veredicto se cambia así, igual para la referencia y para el candidato
   mismo para la referencia y para el candidato, y es el de todas las cifras registradas.
 
 Ese código va en un PR propio del evaluador, con su prueba, antes de cualquier medida con los días reservados.
+
+## Adenda 2 (17/12/2026): cómo se aplican el retraso y el anclaje, y posiciones de parada corregidas, antes de medir con los días reservados
+
+Registrada antes de cualquier medida con los días reservados y sin que el evaluador haya medido el candidato de P2.
+Recoge las notas del revisor al PR #340 y dos decisiones del maestro.
+
+**1. Retraso de consulta: detalles fijados** (notas del revisor).
+
+- Es el **simulado** de 0 a 20 s de la adenda 1, no el real, aunque producción llegue a registrarlo. Decisión del
+  maestro, tomada antes de medir.
+- `r` se calcula como `crc32('retraso|<clave del viaje>|<recibido en segundos UNIX enteros>') mod 20001`, en
+  milésimas de segundo (de 0 a 20,000 s).
+- Orden: `visto_n = máx(visto_{n−1}, recibido_n + r_n)`. Un GPS posterior nunca se ve antes que el anterior (en el
+  servidor, lo recibido entre dos consultas aparece a la vez) y nunca se vuelve a uno anterior.
+- **El retraso se aplica a la referencia y al candidato, en el servidor (A y C) y en el navegador (B)**: hasta
+  `visto_n` el servidor sigue dando el dibujo del GPS anterior. Así cambian también las cifras del servidor de la
+  referencia (ver el punto 3).
+
+**2. Anclaje del dibujo: la regla de backend** (PR #337, `f217ee5`; el veredicto nombrará el commit fusionado).
+
+Solo se aplica **al candidato**: la referencia no tiene plan y su dibujo sigue siendo `continuo_sin_retroceso`, con
+su propia regla de no retroceder. Para cada GPS nuevo del mismo viaje:
+
+- el dibujo arranca en `visto`, con el contexto del candidato `recibido = visto` y
+  `retener_s = 240 − (visto − recibido)`;
+- `base = máx(dibujo anterior en visto, lo ya servido)`; en la medida, lo ya servido es el dibujo anterior en
+  `visto`, porque nunca va hacia atrás;
+- el plan empieza en `máx(estimación, base)`. Si eso deja al bus detrás, sigue a 9 m/s hasta la siguiente parada o
+  semáforo y espera allí. Esto es parte del candidato (`marcha=True`), no de la medida.
+
+El navegador simulado recibe el plan de la petición tal como sale de ahí. Las dos diferencias que anota frontend-mapa
+en el PR #341 no cambian la medida:
+
+- **El segundo 0 es la llegada de la respuesta, no la petición.** Con una respuesta guardada 1 s (`plan.edad_s`) y
+  una red normal, el desfase es de 1–2 s. El plan se sigue por la hora absoluta, así que solo retrasa ese tiempo el
+  cambio de plan.
+- **La app dibuja de forma continua, no por 31 puntos.** Interpolar entre puntos de 1 s da lo mismo que evaluar el
+  dibujo en segundos enteros.
+
+**3. Posiciones de parada corregidas: cambio de método** (decisión del maestro).
+
+Backend ha medido que `Recorrido` sitúa las paradas antes de su marca: 18 m de mediana, 37 m en el p90 y el 26 % a
+más de 30 m. La zona de la medida se desplaza igual que el bus, así que la medida no lo veía, pero en pantalla el
+bus espera antes de la parada. Backend lo corrige en un PR aparte. Desde entonces:
+
+- la medida (zonas, ciudad, tramos), la referencia y el candidato usan las **posiciones corregidas** del commit de
+  backend fusionado, que el veredicto nombrará;
+- **la referencia se vuelve a medir** en `exp_investigacion` con esas posiciones y con el retraso del punto 1, y se
+  publica antes del veredicto. **Las cifras anteriores (P1 y la cabecera de P2: 103/312 m, 5,2 %, 5,33 %…) dejan de
+  ser comparables**: todos los umbrales relativos («referencia + …») se aplican contra la referencia nueva, medida en
+  los mismos días reservados.
+
+**4. Guarda nueva de llegada: los minutos que ve el usuario no empeoran.**
+
+Las posiciones de parada cambian también la llegada para todo el mundo, no solo el dibujo: la proyección de los GPS,
+los tiempos de tramo y la detección del paso. LL-ANTES ya vigila llegar antes de lo dicho, pero no el error de los
+minutos. Por eso, con la llegada de producción (C) calculada con las posiciones antiguas frente a las corregidas, en
+los días reservados (modelos de tramos entrenados sin ellos), con la población de `evaluacion.evaluar`:
+
+| Medida (llegada C, posiciones corregidas frente a antiguas) | Umbral |
+| --- | --- |
+| Error absoluto mediano | ≤ +2 s |
+| Error absoluto p90 | ≤ +5 s |
+| Cada línea con ≥ 300 llegadas | mediana ≤ +10 s, p90 ≤ +30 s (criterio del 9/12) |
+| LL-ANTES (#264) | umbrales del README (conjunto +0,2 pp, día +0,5 pp, línea +2 pp, 16–20 h +1 pp, prioritarias +1 pp) |
+
+Si falla, el arreglo de posiciones no se despliega tal cual, aunque el candidato de P2 cumpla. Esta guarda va en el
+mismo PR del código de la medida, con su prueba.
 
 ## Resultado
 
