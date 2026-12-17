@@ -235,8 +235,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     v.cuando = cuandoAlActualizar(v.cuando, ahoraEn(), v.eleccion); pintarCuando(); actualizar.ariaBusy = 'true';
     try { await buscar({ refresco: true }); } finally { actualizar.ariaBusy = null; }
   });
-  const ro = new ResizeObserver(() => { const h = $p('#hoja-buses').style;     // ↻ a la izquierda de «Ocultar lista» (su ancho cambia), a media altura
-    h.setProperty('--ancho-ver', `${$p('#hoja-boton').offsetWidth}px`); h.setProperty('--alto-asa', `${$p('#hoja-asa').offsetHeight}px`); }); ['#hoja-asa', '#hoja-boton'].forEach((x) => ro.observe($p(x)));
+  const ro = new ResizeObserver(() => {     // ↻ a la derecha de la cabecera, a media altura (el título puede ocupar dos líneas)
+    $p('#hoja-buses').style.setProperty('--alto-asa', `${$p('#hoja-asa').offsetHeight}px`); }); ro.observe($p('#hoja-asa'));
   const caducada = (si) => { actualizar.classList.toggle('caducada', si); actualizar.title = actualizar.ariaLabel = t(si ? 'Actualizar: hay opciones con la hora de salir pasada' : 'Actualizar'); };
   function pararRevision() { revision.parar(); caducada(false); $p('#adv-caduca').textContent = ''; }
   const arrancarRevision = () => revision.arrancar(v.datos?.itinerarios.length && !document.hidden && hayQueRevisar(v.momento, ahoraEn()));

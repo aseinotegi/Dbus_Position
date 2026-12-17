@@ -1,7 +1,7 @@
 /* «¿A dónde vas?» (#203): lo puro de programar una salida. El momento que se pide (Ahora, +30 min, +1 h o un día y una
    hora), las horas de madrugada (el planificador da 24:21, 25:03… del día de servicio), la fila y el detalle de cada
    opción y la nota honesta, calculada con las opciones que se enseñan. Sin DOM ni Leaflet: se prueba en Node. */
-import { esc, color, metros } from './util.js';
+import { esc, color, metros, oido } from './util.js';
 import { estiloPlaca } from './salidas.js';
 import { textoDia } from './horarios.js';
 
@@ -116,12 +116,6 @@ export function ordenarOpciones(its) {
     || minutosAPie(a.it) - minutosAPie(b.it)
     || a.i - b.i).map((x) => x.it);
 }
-// Un texto con un hueco para lo que se ve: lo de alrededor solo lo oye el lector de pantalla («Sal a las» 11:03)
-const oido = (clave, visible, campo = 'h') => {
-  const [antes, despues = ''] = t(clave, { [campo]: '\u0001' }).split('\u0001');
-  const sr = (x) => (x.trim() ? `<span class="sr">${esc(x)}</span>` : '');
-  return `${sr(antes)}${visible}${sr(despues)}`;
-};
 const punto = '<span class="adv-sep" aria-hidden="true">·</span>';
 
 // Una fila por opción, como Maps o Citymapper:

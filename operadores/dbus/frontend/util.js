@@ -3,6 +3,12 @@
 export const HEX = { '8': '#d9480f', '9': '#1864ab', '29': '#2b8a3e' };
 export const PALETA = ['#c2185b', '#6a1b9a', '#00838f', '#ef6c00', '#5d4037', '#283593', '#558b2f', '#ad1457'];
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Un texto con un hueco para lo que se ve: lo de alrededor solo lo oye el lector de pantalla («Sal a las» 11:03, «a» 240 m). `t` es global (i18n.js)
+export const oido = (clave, visible, campo = 'h') => {
+  const [antes, despues = ''] = t(clave, { [campo]: '\u0001' }).split('\u0001');
+  const sr = (x) => (x.trim() ? `<span class="sr">${esc(x)}</span>` : '');
+  return `${sr(antes)}${visible}${sr(despues)}`;
+};
 export const color = (l) => HEX[l] || PALETA[[...String(l)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETA.length];
 export const horaLocal = (utc) => new Date(utc).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 export const metros = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);

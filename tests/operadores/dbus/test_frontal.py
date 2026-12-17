@@ -4468,11 +4468,12 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
 
     def test_las_tarjetas_de_un_lugar_no_dicen_min_a_pie_y_a_menos_de_30_m_solo_el_operador(self):
         t = self.s['tarjetas']
-        self.assertTrue(t['lugar240'].endswith('Dbus · 240 m'), t['lugar240'])
+        # #349: el operador y el «a» van para el lector (en .sr); se ve «240 m» en la línea del nombre
+        self.assertTrue(t['lugar240'].endswith('Dbus , a 240 m'), t['lugar240'])
         self.assertNotIn('min a pie', t['lugar240'])
         for corto in ('lugar10', 'lugar29'):
             self.assertTrue(t[corto].endswith('Dbus'), t[corto])
-        self.assertTrue(t['lugar30'].endswith('Dbus · 30 m'), t['lugar30'])
+        self.assertTrue(t['lugar30'].endswith('Dbus , a 30 m'), t['lugar30'])
         self.assertIn('min a pie', t['tuya240'], 'la lista de tu ubicación sigue como siempre')
 
     def test_elegir_el_centro_nunca_toca_estado_yo_y_pinta_la_lista_con_sus_marcas(self):
@@ -4512,7 +4513,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         u = f['usarMiUbicacion']
         self.assertEqual((u['origen'], u['foco'], u['modo']), ('gps', ['#cerca-nota'], 'gps'))
         self.assertTrue(u['punto'] and u['clave'], 'el lugar queda como «último lugar»')
-        self.assertTrue(u['nota'].startswith('Cerca de ti · '), u['nota'])
+        self.assertEqual(u['nota'], 'Cerca de ti', '#349: sin «· a menos de 1 km»; la nota solo la oye el lector')
         self.assertTrue(u['accionesOcultas'])
 
     def test_cambiar_de_lugar_pide_donde_estas_sin_perder_el_lugar(self):
@@ -6038,7 +6039,7 @@ class TestADondeVas203(unittest.TestCase):
     def test_a_donde_vas_esta_arriba_en_cerca_y_planifica_ya_no_engancha_la_pestana(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         cerca = html.split('<div id="panel-cerca" hidden>')[1].split('<p class="nota" id="cerca-nota"')[0]
-        for pieza in ('<form class="adv" id="adv"', '<label class="adv-etq" for="adv-hasta">¿A dónde vas?</label>', 'id="adv-desde"',
+        for pieza in ('<form class="adv" id="adv"', '<label class="adv-etq sr" for="adv-hasta">¿A dónde vas?</label>', 'placeholder="¿A dónde vas?"', 'id="adv-desde"',
                       'data-cuando="ahora"', 'data-cuando="30"', 'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora" type="time"', 'id="adv-siguiente"'):
             self.assertIn(pieza, cerca, f'«¿A dónde vas?» arriba en Cerca: {pieza}')
         self.assertNotIn('id="form-plan"', html, 'el panel viejo de Planifica se retira')
@@ -7201,17 +7202,15 @@ class TestAccesibilidad139(unittest.TestCase):
         self.assertEqual(self.s['noHex'], ['--c:#abc;color:#fff', '--c:undefined;color:#fff'])
 
     def test_el_asa_de_la_hoja_tiene_nombre_y_su_texto_se_entiende(self):
+        # #349: sin pastilla («Ver lista»/«Ocultar lista»): el asa se llama por lo que se ve más lo que hará (#hoja-accion, para el lector);
+        # un aria-label taparía el resumen que se ve (WCAG 2.5.3). Su comportamiento, en TestCercaReposo349
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        asa = re.search(r'<button[^>]*id="hoja-asa"[^>]*>', html).group(0)
-        self.assertIn('aria-label="Ver lista"', asa, 'el nombre contiene el texto visible (WCAG 2.5.3)')
-        self.assertIn('aria-describedby="resumen subresumen"', asa, 'el resumen («3 paradas…») se sigue oyendo')
+        asa = re.search(r'<button[^>]*id="hoja-asa"[^>]*>(.*?)</button>', html, flags=re.S)
+        self.assertNotIn('aria-label', asa.group(0).split('>')[0])
+        self.assertIn('<span class="sr" id="hoja-accion">', asa.group(1))
+        self.assertIn('id="resumen"', asa.group(1), 'el resumen («3 buses…») forma parte del nombre')
         hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
         self.assertNotIn('Ver mapa', hoja, '«Ver mapa ▾» con la lista abierta no decía qué hace: baja la lista')
-        self.assertIn("'Ocultar lista ▾'", hoja)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        self.assertIn("t(abierta ? 'Ocultar lista' : 'Ver lista')", hoja)
-        for clave in ("'Ocultar lista ▾'", "'Ocultar lista'", "'Ver lista'"):
-            self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
     def test_ningun_boton_dentro_de_otro_control(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
@@ -7288,6 +7287,180 @@ class TestAccesibilidad139(unittest.TestCase):
         self.assertIn('en el ordenador la cabecera de la lista no se oculta', humo)
         hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
         self.assertRegex(hoja, r"matchMedia\('\(min-width: 900px\)'\)")
+
+
+HARNES_349 = r"""
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, uno, varios, datos) => t(n === 1 ? uno : varios, { n, ...datos });
+const dir = process.argv[2];
+// Un DOM de mentira con lo que usa la hoja: atributos, clases, estilo, oyentes y medidas
+const els = {}, rects = {};
+let fila = false, ancho = false;
+const clases = () => { const c = new Set(); return { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x) }; };
+const nodo = (id) => (els[id] ||= { id, dataset: {}, attrs: {}, oyentes: {}, hidden: false, textContent: '', tabIndex: 0, offsetHeight: 0, scrollTop: 0, classList: clases(),
+  style: { props: {}, setProperty(k, v) { this.props[k] = v; } },
+  setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; }, getAttribute(k) { return this.attrs[k] ?? null; },
+  addEventListener(e, f) { (this.oyentes[e] ||= []).push(f); }, getBoundingClientRect: () => rects[id] || { top: 0, bottom: 0 } });
+globalThis.document = { body: { dataset: {} }, querySelectorAll: () => [],
+  querySelector: (s) => (s === '#cerca-lista .cerca-tarjeta .llegadas > li' ? (fila ? nodo('fila') : null) : nodo(s.replace('#', ''))) };
+globalThis.matchMedia = () => ({ get matches() { return ancho; }, addEventListener() {} });
+globalThis.visualViewport = { height: 640, addEventListener() {} };
+globalThis.innerHeight = 640;
+const mapaOy = {};
+const mapa = { on: (ev, f) => ev.split(' ').forEach((e) => (mapaOy[e] ||= []).push(f)), invalidateSize() {} };
+const h = await import(dir + '/hoja.js');
+const ce = await import(dir + '/cerca.js');
+let subidas = 0;
+const hoja = h.crearHoja({ estado: { capaCerca: { addTo() {}, remove() {} } }, mapa, vl: {}, visible: () => true, pintarLista() {}, cerrarTarjeta() {}, fuera: { alSubirHoja: () => { subidas++; } } });
+nodo('hoja-cuerpo').offsetHeight = 300;
+nodo('hoja-asa').offsetHeight = 44;
+const hb = nodo('hoja-buses'), asa = nodo('hoja-asa');
+const foto = () => [hb.dataset.pos, hb.dataset.abierta, asa.attrs['aria-expanded'] ?? null, nodo('hoja-accion').textContent.trim()];
+const tocar = () => asa.oyentes.click.forEach((f) => f());
+const arrastrar = (dy) => { asa.oyentes.pointerdown[0]({ clientY: 500 }); asa.oyentes.pointermove[0]({ clientY: 500 + dy }); asa.oyentes.pointerup[0]({ clientY: 500 + dy }); tocar(); };
+const r = {};
+r.inicio = foto();
+r.ciclo = [1, 2, 3].map(() => { tocar(); return foto(); });
+r.altoSinFila = hb.style.props['--alto-reposo'];
+hoja.alternarHoja(true); r.abrirDesdeBarra = foto()[0];
+hoja.alternarHoja(true); r.abrirEnReposo = foto()[0];
+tocar(); hoja.alternarHoja(true); r.abrirEntera = foto()[0];
+hoja.alternarHoja(false); r.cerrar = foto()[0];
+// Letra grande: la primera salida acaba a 330 px y luego a 600 (el cuerpo empieza en 100, el asa mide 44)
+fila = true; rects['hoja-cuerpo'] = { top: 100, bottom: 400 };
+rects.fila = { top: 280, bottom: 330 }; hoja.alternarHoja(true); r.altoGrande = hb.style.props['--alto-reposo'];
+rects.fila = { top: 540, bottom: 600 }; hoja.alternarHoja(false); hoja.alternarHoja(true); r.altoTope = hb.style.props['--alto-reposo'];
+nodo('panel-cerca').hidden = true; hoja.alternarHoja(false); hoja.alternarHoja(true); r.altoFueraDeCerca = hb.style.props['--alto-reposo'];
+nodo('panel-cerca').hidden = false; fila = false;
+// Arrastre: un paso cada vez, y no cuenta como toque
+hoja.alternarHoja(false);
+r.arrastre = [arrastrar(-60), foto()[0], arrastrar(-60), foto()[0], arrastrar(-60), foto()[0], arrastrar(60), foto()[0], arrastrar(-10), foto()[0]].filter(Boolean);
+// Con un viaje, la hoja tiene sus alturas: de la barra a entera y vuelta
+hoja.alternarHoja(false); hb.classList.add('viajando');
+r.viaje = [1, 2].map(() => { tocar(); return foto(); });
+hoja.alternarHoja(true); r.viajeAbrir = foto()[0];
+hb.classList.remove('viajando');
+// Un toque en el mapa la recoge del todo
+hoja.alternarHoja(true); mapaOy.click.forEach((f) => f()); await new Promise((ok) => setTimeout(ok, 320)); r.toqueMapa = foto()[0];
+// En el ordenador la cabecera no anuncia estado ni acción y no se tabula
+ancho = true; hoja.alternarHoja(true);
+r.ordenador = [asa.attrs['aria-expanded'] ?? null, asa.attrs['aria-controls'] ?? null, nodo('hoja-accion').textContent, asa.tabIndex];
+r.subidas = subidas;
+r.puras = { sig: [h.siguientePos('barra'), h.siguientePos('reposo'), h.siguientePos('entera'), h.siguientePos('barra', true), h.siguientePos('entera', true)],
+  arrastre: [h.pasoArrastre('barra', false), h.pasoArrastre('entera', true), h.pasoArrastre('reposo', true, true)],
+  alto: [h.altoReposo(640), h.altoReposo(800), h.altoReposo(500), h.altoReposo(500, 300), h.altoReposo(640, 290), h.altoReposo(640, 400), h.altoReposo(900, 100)] };
+// La tarjeta de cada parada
+const par = (grupo, tipo, m) => ({ id: `${grupo}:1`, nombre: 'Amara', grupo, tipo, lat: 43.3, lon: -1.98, distancia_m: m });
+const visible = (html) => html.replace(/<span class="sr">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const oido = (html) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const nombreDe = (html) => html.match(/<span class="cerca-nombre">([\s\S]*?)<\/button>/)[1];
+const tarjetas = { tuya: ce.htmlTarjetaCerca(par('dbus', 'bus', 240), 0), lugar: ce.htmlTarjetaCerca(par('lurraldebus', 'bus', 240), 1, true),
+  euskotren: ce.htmlTarjetaCerca(par('euskotren', 'tren', 100), 2), renfe: ce.htmlTarjetaCerca(par('renfe', 'tren', 100), 3), urbano: ce.htmlTarjetaCerca(par('urbano', 'bus', 100), 4) };
+r.tarjetas = Object.fromEntries(Object.entries(tarjetas).map(([k, v]) => [k, { visible: visible(nombreDe(v)), oido: oido(nombreDe(v)), letra: (v.match(/data-letra="(\w)"/) || [])[1] || null,
+  operadorOculto: /<span class="sr">, (Dbus|Lurraldebus|Euskotren|Renfe|Urbanos)<\/span>/.test(v), distEnElNombre: /class="cerca-dist"/.test(nombreDe(v)),
+  small: /<small/.test(v), emoji: /[\u{1F300}-\u{1FAFF}]/u.test(v) }]));
+r.sub = [ce.tituloCerca({ tipo: 'gps' }, 3, 'ok'), ce.tituloCerca({ tipo: 'lugar' }, 1, 'ok')];
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCercaReposo349(unittest.TestCase):
+    """#349: Cerca en reposo, limpio y bajo. Tres posiciones de la hoja en el móvil, con el asa como botón que da el paso siguiente (y lo
+    dice al lector) en vez de «Ver lista»/«Ocultar lista»; el reposo deja ver la primera parada entera también con la letra grande, sin pasar
+    de media pantalla; cada parada en una línea, con el operador para el lector y una letra en el icono. En pantalla: comprobar_cerca_reposo del humo."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCercaReposo349._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h349.mjs'
+                guion.write_text(HARNES_349, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCercaReposo349._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCercaReposo349._salida
+
+    def test_el_asa_da_tres_pasos_y_dice_al_lector_lo_que_hara(self):
+        s = self.s
+        self.assertEqual(s['inicio'], [None, None, 'false', 'Mostrar la lista'], 'recogida al arrancar, y el lector oye qué hará el asa')
+        self.assertEqual(s['ciclo'], [['reposo', 'true', 'true', 'Ampliar la lista'], ['entera', 'true', 'true', 'Recoger la lista'],
+                                      ['barra', 'false', 'false', 'Mostrar la lista']])
+
+    def test_abrir_desde_fuera_lleva_al_reposo_y_no_baja_una_hoja_entera(self):
+        s = self.s
+        self.assertEqual((s['abrirDesdeBarra'], s['abrirEnReposo'], s['abrirEntera'], s['cerrar']), ('reposo', 'reposo', 'entera', 'barra'))
+        self.assertEqual(s['toqueMapa'], 'barra', 'un toque en el mapa la recoge del todo')
+
+    def test_arrastrar_sube_o_baja_un_paso_y_no_cuenta_como_toque(self):
+        # tres arrastres hacia arriba (el tercero ya no sube más), uno hacia abajo y un movimiento de 10 px, que es un toque: paso siguiente
+        self.assertEqual(self.s['arrastre'], ['reposo', 'entera', 'entera', 'reposo', 'entera'])
+
+    def test_con_un_viaje_mandan_sus_alturas(self):
+        self.assertEqual([x[0] for x in self.s['viaje']], ['entera', 'barra'])
+        self.assertEqual(self.s['viajeAbrir'], 'entera')
+
+    def test_el_reposo_es_el_40_por_ciento_y_crece_hasta_la_mitad_si_la_primera_parada_no_cabe(self):
+        s = self.s
+        self.assertEqual(s['altoSinFila'], '256px', '40 % de 640')
+        self.assertEqual(s['altoGrande'], '290px', 'la primera salida acaba a 230 px del cuerpo, más el asa y un margen')
+        self.assertEqual(s['altoTope'], '320px', 'nunca más de media pantalla')
+        self.assertEqual(s['altoFueraDeCerca'], '256px', 'fuera de Cerca no hay primera parada que medir')
+        self.assertEqual(s['puras']['alto'], [256, 320, 256, 256, 290, 320, 360])
+        self.assertEqual(s['puras']['sig'], ['reposo', 'entera', 'barra', 'entera', 'barra'])
+        self.assertEqual(s['puras']['arrastre'], ['barra', 'entera', 'entera'])
+
+    def test_en_el_ordenador_la_cabecera_no_anuncia_estado_ni_accion(self):
+        self.assertEqual(self.s['ordenador'], [None, None, '', -1])
+
+    def test_cada_parada_en_una_linea_con_el_operador_para_el_lector(self):
+        t = self.s['tarjetas']
+        self.assertEqual(t['tuya']['visible'], 'Amara 240 m · 3 min')
+        self.assertEqual(t['tuya']['oido'], 'Amara, Dbus, a 240 m · 3 min a pie')
+        self.assertEqual(t['lugar']['visible'], 'Amara 240 m', 'desde un lugar no hay «a pie»')
+        for k, v in t.items():
+            self.assertTrue(v['operadorOculto'], f'{k}: el nombre del operador va en .sr')
+            self.assertFalse(v['small'], f'{k}: sin segunda línea bajo el nombre')
+            self.assertFalse(v['emoji'], f'{k}: el icono de ir a pie es un SVG, no un emoji')
+        self.assertTrue(t['tuya']['distEnElNombre'], 'la distancia, en la línea del nombre')
+
+    def test_los_iconos_se_distinguen_por_una_letra_y_no_solo_por_el_color(self):
+        letras = {k: v['letra'] for k, v in self.s['tarjetas'].items()}
+        self.assertEqual(letras, {'tuya': 'D', 'lugar': 'L', 'euskotren': 'E', 'renfe': 'R', 'urbano': 'U'})
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('content: attr(data-letra)', css)
+
+    def test_el_titulo_ya_no_lleva_subtitulo(self):
+        self.assertEqual(self.s['sub'], [{'resumen': '3 paradas cerca de ti', 'sub': ''}, {'resumen': '1 parada cerca del lugar elegido', 'sub': ''}])
+
+    def test_los_textos_retirados_no_existen(self):
+        textos = {f.name: f.read_text(encoding='utf-8') for f in [FRONTAL / 'index.html', *FRONTAL.glob('*.js')]}
+        for retirado in ('Ocultar lista', 'Ver lista', 'Toca para ver lo que falta', 'hoja-boton', '--ancho-ver'):
+            for nombre, texto in textos.items():
+                self.assertNotIn(retirado, texto, f'{nombre}: «{retirado}»')
+        self.assertNotIn('--ancho-ver', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
+        html = textos['index.html']
+        self.assertIn('<label class="adv-etq sr" for="adv-hasta">¿A dónde vas?</label>', html, 'sin etiqueta a la vista sobre el campo')
+        self.assertIn('placeholder="¿A dónde vas?"', html)
+        self.assertIn('<div id="cerca-lista" role="group">', html, 'la lista se llama por el título de la hoja')
+        cerca = textos['cerca.js']
+        self.assertIn("nota.classList.toggle('sr', callada)", cerca, 'desde tu ubicación la nota («Cerca de ti») solo la oye el lector')
+
+    def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ('Mostrar la lista', 'Ampliar la lista', 'Recoger la lista', 'a {h}', '{h} a pie'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
+
+    def test_en_el_movil_el_reposo_y_entera_tienen_su_alto_y_sin_animacion_si_se_pide(self):
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertIn('.hoja-buses[data-pos="reposo"]:not(.viajando) { max-height: var(--alto-reposo, 40%); }', css)
+        self.assertIn('.hoja-buses[data-pos="entera"]:not(.viajando)', css)
+        self.assertRegex(css, r'prefers-reduced-motion: reduce\) \{ \.hoja-buses \{ transition: none; \} \}')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('fallos += comprobar_cerca_reposo(nav, base, cache, a.lengua, a.capturas)', humo, 'el humo lo mide en pantalla')
 
 
 def leer_png(ruta):
