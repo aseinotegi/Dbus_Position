@@ -109,7 +109,9 @@ class TestEsperas(unittest.TestCase):
     def test_resumen_sin_recuentos_de_viajes(self):
         N = self.medir(recorrido([(150, 10)])[:151] + [1500.0] * 50 + [1510.0, 1530.0])
         r = nav.resumen(N)['P3']
-        self.assertEqual(r['ESPERA_SEM_46'], 1)
+        self.assertFalse(r['ESPERA_SEM_46_ninguna'])
+        self.assertEqual(r['esperas_sem_mas_46_pc'], 100.0)
+        self.assertFalse([k for k, v in r.items() if isinstance(v, int) and not isinstance(v, bool)])
         self.assertEqual(r['esperas_s']['semaforo']['max'], 50)
 
 
@@ -125,7 +127,7 @@ class TestDesdeLaMedidaDelServidor(unittest.TestCase):
         sems = [PARADAS_REC[3] + 100]
         N.viaje(segmentos, ep.real_en(situados), PARADAS_REC, sems, '20261209', 'v|x')
         r = nav.resumen(N)['P3']
-        self.assertIn('ESPERA_SEM_46', r)
+        self.assertIn('ESPERA_SEM_46_ninguna', r)
         self.assertIsNotNone(r['esperas_s'])
 
 T = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)

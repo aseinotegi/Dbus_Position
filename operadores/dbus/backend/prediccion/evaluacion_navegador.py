@@ -362,18 +362,22 @@ def resumen(N, por_dia=False):
         total = sum(k for (d, _b), k in N.vel.items() if d == donde)
         r[f'velocidad_{donde}_pc'] = {f'{5 * b}–{5 * b + 5}': _pc(k, total)
                                       for (d, b), k in sorted(N.vel.items()) if d == donde}
+    n_sem = len(N.esperas_s['semaforo'])
     r['P3'] = {'PARADAS_RACHA_km': _por_km(c), 'paradas_por_cruce': _por_cruce(c),
                'cruces_por_salto_pc': _pc(c['racha_cruces_salto'], c['racha_cruces']),
-               'ESPERA_SEM_46': c['espera_sem_tope'], 'esperas_sem_mas_45': c['espera_sem_45'],
-               'esperas_sem_mas_45_gps_detras': c['espera_sem_45_gps_detras'],
-               'esperas_sem_gps_detras_pc': _pc(c['espera_sem_gps_detras'], len(N.esperas_s['semaforo'])),
-               'esperas_sem_mas_45_por_retencion': c['espera_sem_45_retencion'],
+               # sin recuentos (dejarían deducir el volumen de datos): «ninguna» como sí/no y el resto en %
+               'ESPERA_SEM_46_ninguna': c['espera_sem_tope'] == 0,
+               'esperas_sem_mas_46_pc': _pc(c['espera_sem_tope'], n_sem),
+               'esperas_sem_mas_45_pc': _pc(c['espera_sem_45'], n_sem),
+               'esperas_sem_mas_45_con_gps_detras_pc': _pc(c['espera_sem_45_gps_detras'], c['espera_sem_45']),
+               'esperas_sem_gps_detras_pc': _pc(c['espera_sem_gps_detras'], n_sem),
+               'esperas_sem_mas_45_por_retencion_pc': _pc(c['espera_sem_45_retencion'], n_sem),
                'esperas_s': {t: {'p50': _q(N.esperas_s[t], .5), 'p90': _q(N.esperas_s[t], .9),
                                  'max': max(N.esperas_s[t]) if N.esperas_s[t] else None}
                              for t in ('semaforo', 'parada', 'semaforo_junto_parada')}}
     if por_dia:
         r['por_dia'] = {f: {'QUIETO_FUERA_NAV_pc': _pc(d['pausa_fuera'], d['segundos']), **_vel(d),
-                            'PARADAS_RACHA_km': _por_km(d), 'ESPERA_SEM_46': d['espera_sem_tope']}
+                            'PARADAS_RACHA_km': _por_km(d), 'ESPERA_SEM_46_ninguna': d['espera_sem_tope'] == 0}
                         for f, d in sorted(N.dia.items())}
     return r
 
