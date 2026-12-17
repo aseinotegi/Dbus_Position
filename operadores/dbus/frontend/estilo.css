@@ -959,6 +959,26 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 .cerca-cab .icono-parada { position: relative; }
 .cerca-cab .icono-parada[data-letra]::after { content: attr(data-letra); position: absolute; right: -5px; bottom: -5px; min-width: 15px; height: 15px;
   box-sizing: border-box; padding: 0 2px; border-radius: 8px; background: #fff; color: #111418; border: 1px solid #111418; font: 800 10px/13px system-ui, sans-serif; text-align: center; }
+/* De dónde a dónde (#349 C): con el panel abierto, la lista y lo que cuelga de ella se apartan (además, `inert` desde origendestino.js) */
+#panel-cerca.od-abierto :is(#cerca-nota, #cerca-fallo, #cerca-panel, #cerca-donde, #cerca-dinos, #cerca-lista, #cerca-acciones) { display: none; }
+.adv { position: relative; }
+.adv-cerrar { align-self: flex-end; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--primario); font: inherit; font-weight: 750; cursor: pointer; }
+.adv-cerrar[hidden], .adv-origen[hidden] { display: none; }
+.adv-origen { display: flex; flex-direction: column; gap: 6px; }
+.adv-op-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.adv-op { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--primario); border-radius: 12px; background: #fff; color: var(--primario); font: inherit; font-weight: 700; cursor: pointer; }
+.adv-op[hidden] { display: none; }
+.adv-recientes { list-style: none; margin: 0; padding: 0; }
+.adv-reciente { display: block; width: 100%; min-height: 48px; padding: 0 4px; border: 0; border-top: 1px solid var(--linea-sep); background: none; font: inherit;
+  text-align: left; color: var(--tinta); cursor: pointer; overflow-wrap: anywhere; }
+.adv-borrar-recientes { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--suave); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+.adv-borrar-recientes[hidden], .adv-recientes[hidden] { display: none; }
+.cerca-donde, .cerca-dinos { display: block; width: 100%; min-height: 48px; margin: 4px 0 8px; padding: 0 14px; border: 1.5px solid var(--linea-sep); border-radius: 12px; background: #fff;
+  color: var(--tinta); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.cerca-donde::after, .cerca-dinos::after { content: " ›"; color: var(--suave); }
+.cerca-dinos { border-color: var(--primario); color: var(--primario); }
+.cerca-donde[hidden], .cerca-dinos[hidden] { display: none; }
+:is(.adv-cerrar, .adv-op, .adv-reciente, .adv-borrar-recientes, .cerca-donde, .cerca-dinos):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 /* ==== fin #349 frontend-cerca */
 
 /* aviso discreto cuando las paradas de autobús aún no se ven (zoom < 15) */
@@ -1301,7 +1321,7 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .parada-seguida .ps-punto { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: #111; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .parada-seguida .ps-nombre { position: absolute; transform: translate(-50%, -34px); padding: 1px 7px; border-radius: 8px; background: #111; color: #fff;
   font-size: .72rem; font-weight: 800; white-space: nowrap; border: 1.5px solid #fff; }
-@media (prefers-reduced-motion: reduce) { .hoja-buses { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hoja-buses, .icono-parada .ip { transition: none; } }
 
 /* Favoritos (#159): quinta pestaña (estrella de contorno; maciza si es la activa) y su vista */
 .pestana-app { min-width: 0; white-space: nowrap; }

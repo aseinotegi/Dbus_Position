@@ -35,6 +35,7 @@ export { GIPUZKOA_LIMITES, enGipuzkoa, ubicacionUtil } from './origen.js';
 // `fuera`: hay posición, pero fuera de Gipuzkoa
 export function textoPanel({ ubicacion, fuera }) {
   if (fuera) return { clave: 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.', reintento: false };
+  if (ubicacion === 'sin-pedir') return { clave: '', reintento: false };      // #349: nadie ha preguntado aún; lo dice «Dinos dónde estás»
   const textos = {
     denegada: 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.',
     fallo: 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.',
@@ -54,7 +55,8 @@ export function tituloCerca(o, n, ubicacion) {
   return { resumen: t(n === 1 ? uno : varios, { n }), sub: '' };
 }
 // Lo que se enseña del lugar: el centro del mapa y la zona aproximada salen en el idioma de ahora, aunque se guardaran en otro
-export const nombreLugar = (l) => (l.origen === 'centro' ? t('Centro del mapa') : l.origen === 'aprox' ? t('Zona aproximada') : l.nombre);
+export const nombreLugar = (l) => (l.origen === 'centro' ? t('Centro del mapa') : l.origen === 'aprox' ? t('Zona aproximada')
+  : l.origen === 'mapa' ? t('Punto del mapa') : l.origen === 'parada' ? t('Junto a {parada}', { parada: l.nombre }) : l.nombre);
 // #349: a cuánto está, compacto en la línea del nombre («240 m · 🚶 3 min» con un icono, no un emoji) y entero para el lector («a 240 m, 3 min
 // a pie»). Desde un lugar no hay «a pie» (no vas a salir de ahí) y a menos de 30 m no se dice nada
 const PIE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="4" r="2.2"/><path d="M12.5 8 10 15l3.5 3v4M10.5 15l-2.5 7M12.5 8l4 4M12.5 8 8.5 10.5V14"/></svg>';
@@ -148,14 +150,20 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     afinar.hidden = !o.aproximada;
     if (!o.aproximada) ayudaAfinar.hidden = true;
     $('#cerca-ver-fav').hidden = !panel || !hayFavoritos();
+    // #349: en reposo, sin origen, «Dinos dónde estás para ver paradas»; con un lugar elegido, «Cerca de Gros». Los dos abren Origen
+    $('#cerca-dinos').hidden = !panel;
+    const lugar = o.tipo === 'lugar' && !o.aproximada;
+    $('#cerca-donde').hidden = !lugar;
+    if (lugar) $('#cerca-donde').textContent = t('Cerca de {sitio}', { sitio: nombreLugar(o) });
   }
+  $('#cerca-dinos').addEventListener('click', () => pedirDonde('dinos'));
+  $('#cerca-donde').addEventListener('click', () => pedirDonde('cambiar'));
   $('#cerca-ver-fav').addEventListener('click', () => abrirVista('favoritos'));
 
-  // Lo que cuelga de la lista del lugar: «Cambiar de lugar» (sin ubicación real) o «Usar mi ubicación» (con ella). La zona aproximada no lleva ninguno
+  // Lo que cuelga de la lista del lugar: «Usar mi ubicación» si ha llegado una real (cambiar de lugar es «Cerca de Gros», arriba, #349)
   function pintarAcciones() {
     const o = origen(), lugar = o.tipo === 'lugar' && !o.aproximada, real = !!estado.yo && !estado.yo.simulada && ubicacionUtil(estado.yo);
-    $('#cerca-acciones').hidden = !lugar;
-    $('#cerca-cambiar').hidden = real;
+    $('#cerca-acciones').hidden = !lugar || !real;
     $('#cerca-usar-yo').hidden = !real;
   }
 
@@ -179,7 +187,9 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
 
   // El origen puede haber cambiado (llega o se va una posición, se elige un lugar, se toca ⌖): Cerca se rehace solo si es otro; si no, sus botones.
   // Fuera de Cerca, una lista de otro origen se tira (al volver se rehace)
+  const avisarOrigen = () => { const E = globalThis.CustomEvent; if (typeof E === 'function') globalThis.dispatchEvent?.(new E('garaiz:origen')); };
   function alCambiarOrigen() {
+    avisarOrigen();
     conservarFoco(() => {
       const o = origen(), otro = !estado.cerca || estado.cerca.clave !== claveOrigen(o);
       if (otro && o.tipo === 'gps') estado.eligiendo = false;        // ya eres «tú»: no hace falta elegir
@@ -188,26 +198,26 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
       else { pintarVerFavoritos(); pintarAcciones(); }
     });
   }
-  // Un cambio automático puede ocultar el botón que tenía el foco (el panel, «Cambiar de lugar»): el foco no se pierde en el body, va a la nota
+  // Un cambio automático puede ocultar el botón que tenía el foco (el panel, «Usar mi ubicación»): el foco no se pierde en el body, va a la nota
   function conservarFoco(cambio) {
     const a = document.activeElement, dentro = !!a && a !== document.body && !!$('#panel-cerca').contains?.(a);
     cambio();
     if (dentro && a.closest?.('[hidden]')) enfocarNota();
   }
 
-  // Con paradas dentro del radio, la cabecera es una etiqueta («Gros · a menos de 1 km»); si no, la frase de siempre. Desde tu ubicación
-  // no se enseña nada (#349: la lista ya es lo tuyo); la nota dice «Cerca de ti» solo al lector, y sigue siendo adonde va el foco
+  // Con paradas dentro del radio, desde tu ubicación o un lugar elegido la nota no se ve (#349): lo tuyo ya es la lista y el lugar lo dice
+  // el botón «Cerca de Gros»; la nota lo repite solo al lector («Cerca de ti», «Cerca de Gros») y sigue siendo adonde va el foco. Si no, la frase de siempre
   const textoRadio = (m) => (m < 1000 ? `${m} m` : `${+(m / 1000).toFixed(1)} km`.replace('.', ','));
   function notaCerca(lista, dentro, o) {
     const nota = $('#cerca-nota');
     nota.classList.toggle('etiqueta', !!lista.length && dentro);
-    const callada = !!lista.length && dentro && o.tipo === 'gps' && !o.simulada;
+    const callada = !!lista.length && dentro && ((o.tipo === 'gps' && !o.simulada) || (o.tipo === 'lugar' && !o.aproximada));
     nota.classList.toggle('sr', callada);
     const quien = o.tipo === 'lugar' ? nombreLugar(o) : t(o.simulada ? 'Desde el punto elegido' : 'Cerca de ti');
     // La zona aproximada lo dice siempre (con su error) y pide afinar: nunca parece «tú»
     if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(o.precision) })); }
     avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
-      : dentro ? (callada ? quien : `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`)
+      : dentro ? (callada ? (o.tipo === 'lugar' ? t('Cerca de {sitio}', { sitio: quien }) : quien) : `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`)
         : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
   }
 
@@ -307,14 +317,16 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   }
 
   // Las acciones de la persona llevan el foco a la nota, que dice qué ha pasado (los cambios automáticos no lo mueven)
-  function elegirLugar(l) {
+  // `foco: false`: desde el panel de Origen (#349), donde el foco sigue en el panel y la lista se rehace detrás
+  function elegirLugar(l, { foco = true } = {}) {
     const v = lugarValido(l);
     if (!v) return;
     ub.guardarLugar(v);
     estado.eligiendo = false;
     cargarCercanas(true, { animate: false });
     subirSobreLaHoja(v);
-    enfocarNota();
+    avisarOrigen();
+    if (foco) enfocarNota();
   }
   // En el móvil la hoja tapa la parte baja del mapa: el centro del mapa es el de la parte VISIBLE (entre la cabecera y la hoja), y tras pintar
   // la lista (que hace crecer la hoja) el mapa se desplaza, sin cambiar el zoom, hasta que la marca quede por encima de ella. Solo por acción de la persona.
@@ -333,7 +345,6 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     if (p.y > objetivo) mapa.panBy([0, p.y - objetivo], { animate: false });
   }
   $('#cerca-reintentar').addEventListener('click', () => { ub.pedirUbicacion(false); enfocarNota(); });
-  $('#cerca-cambiar').addEventListener('click', () => pedirDonde('cambiar'));
   $('#cerca-usar-yo').addEventListener('click', () => { ub.usarGps(); enfocarNota(); });
   // Llegan (o fallan) las paradas de todos los operadores: Cerca deja el esqueleto sin esperar a otro cambio (#140)
   const alCambiarParadas = () => { if (enCerca() && origen().tipo !== 'ninguno' && !estado.cerca) cargarCercanas(!estado.mapaTocado); };

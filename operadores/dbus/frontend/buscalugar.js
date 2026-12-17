@@ -38,7 +38,8 @@ export const textoRecuento = (n) => (n ? (n === 1 ? t('1 resultado') : t('{n} re
 
 // `alElegir(lugar)` con { valor, nombre, lat, lon }; `alEscribir()` cuando lo escrito ya no es el lugar elegido; `cerca()`, el punto
 // de la búsqueda (por omisión, `puntoCerca` con lo que publica app.js en `window.estado`)
-export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, cerca }) {
+// `sinConexion()`: los sitios que hay en el móvil ({nombre, lat, lon}) para ofrecer cuando no se puede buscar (#349: Origen sin red)
+export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, cerca, sinConexion }) {
   cerca ??= () => puntoCerca(input.id === CAMPO_ORIGEN, { yo: globalThis.estado?.yo, desde: elegidos.get(CAMPO_ORIGEN), punto: globalThis.estado?.puntoCerca });
   let temporizador = null, pedida = 0, lugares = [], enter = false;
   const cerrar = () => { lista.hidden = true; lista.innerHTML = ''; lugares = []; };
@@ -51,7 +52,18 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, 
     elegidos.set(input.id, { lat: l.lat, lon: l.lon });
     alElegir({ valor: valorDeLugar(l), nombre: nombreDeLugar(l), lat: l.lat, lon: l.lon });
   }
+  // Sin red: lo dice y, si hay, ofrece lo guardado en el móvil (que no necesita al servidor)
+  function sinRed() {
+    pedida++;
+    lugares = (sinConexion?.() || []).map((x) => ({ ...x, valor: `${x.lat},${x.lon}` }));
+    const aviso = t(lugares.length ? 'Sin conexión: no se puede buscar. Elige uno de estos.' : 'Sin conexión: no se puede buscar.');
+    lista.innerHTML = `<li class="lugar-vacio">${aviso}</li>${lugares.map(htmlSugerencia).join('')}`;
+    lista.hidden = false;
+    recuento.textContent = aviso;
+    lista.querySelectorAll('.lugar-sug').forEach((b) => b.addEventListener('click', () => elegir(Number(b.dataset.i))));
+  }
   async function buscar(q) {
+    if (sinConexion && globalThis.navigator?.onLine === false) { sinRed(); return; }
     const n = ++pedida;
     try {
       const r = await fetch(`/api/plan/lugares?${consultaLugares(q, cerca())}`);
@@ -66,6 +78,7 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, 
       if (enter) { enter = false; elegir(0); }
     } catch {
       if (n !== pedida) return;
+      if (sinConexion && globalThis.navigator?.onLine === false) { sinRed(); return; }
       lugares = [];
       lista.innerHTML = `<li class="lugar-vacio">${t('No se pudo buscar. Inténtalo de nuevo.')}</li>`;
       lista.hidden = false;
@@ -94,5 +107,5 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, 
     buscar(q);
   });
   // Al salir del campo no se cierran: están en la página (no flotan) y en el móvil cerrar el teclado no debe borrarlas
-  return { cerrar, poner: (texto) => { elegidos.delete(input.id); input.value = texto || ''; cerrar(); recuento.textContent = ''; } };
+  return { cerrar, sinRed, poner: (texto) => { elegidos.delete(input.id); input.value = texto || ''; cerrar(); recuento.textContent = ''; } };
 }

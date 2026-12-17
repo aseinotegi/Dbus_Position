@@ -13,7 +13,7 @@ export const ESPERA_GPS_MS = 30000;          // ⌖ con un lugar que manda: plaz
 export const PRECISA_VIGENTE_MS = 120000;     // una posición precisa reciente no la sustituye una imprecisa (el GPS va y viene en interior)
 export const GIPUZKOA_LIMITES = [[42.9, -2.65], [43.45, -1.7]];      // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
 export const CLAVE_PUNTO = 'plataforma.cerca.punto', CLAVE_MODO = 'plataforma.origen.modo';
-export const NOMBRE_MAX = 80, ORIGENES_LUGAR = ['centro', 'busqueda'];
+export const NOMBRE_MAX = 80, ORIGENES_LUGAR = ['centro', 'busqueda', 'mapa', 'parada'];     // 'mapa' y 'parada': la chincheta (#349)
 export const EVENTO_DONDE = 'garaiz:donde';  // «¿Dónde estás?»: abre el selector de lugar (lo escucha quien lo pinta)
 
 export const enGipuzkoa = (lat, lon) => typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon)
@@ -45,6 +45,9 @@ export function leerModo(almacen, punto) {
 }
 export const lugarManda = ({ punto, modo }) => !!punto && modo !== 'gps';
 // La primera posición centra el mapa, salvo que ya esté encuadrado un tramo o mande un lugar elegido: moverlo dejaría la marca del lugar bajo la hoja
+// #349: al arrancar solo se escucha el GPS si el permiso ya está concedido; si no, nadie pregunta hasta que la persona lo pida (⌖ o
+// «Usar mi ubicación»). Sin API de permisos no se sabe: tampoco se pregunta
+export const pedirAlArrancar = (permiso) => permiso === 'granted';
 export const centrarAlPrimerFix = ({ dentro, tramoEncuadrado, punto }) => !!dentro && !tramoEncuadrado && !punto;
 
 export function origenActual({ yo, aprox, punto, modo }) {
@@ -229,7 +232,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     if (manda()) estado.gpsPendienteHasta = Date.now() + ESPERA_GPS_MS;     // otro ⌖ reinicia el plazo
     else ponerModo('gps');                                                  // sin lugar que proteger, sin pregunta
     avisoBreve(t('Buscando tu ubicación…'));
-    if (estado.ubicacion === 'denegada' || estado.ubicacion === 'fallo') reiniciarUbicacion();
+    if (['denegada', 'fallo', 'sin-pedir'].includes(estado.ubicacion) || vigilancia == null) reiniciarUbicacion();
     pedirUbicacion(true);
   }
 
@@ -250,8 +253,11 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     }, errorUbicacion, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
     // El permiso cambia fuera de la app (ajustes): al darlo, se vuelve a escuchar sin recargar y, al llegar, «Ahora usamos tu ubicación»;
     // al quitarlo, como un «no» del navegador
+    vigilar();
+  }
+  function vigilar() {
     permiso ||= vigilarPermiso((s, antes) => {
-      if (s === 'granted' && (estado.ubicacion === 'denegada' || estado.ubicacion === 'fallo')) {
+      if (s === 'granted' && ['denegada', 'fallo', 'sin-pedir'].includes(estado.ubicacion)) {
         estado.ubicacion = 'pendiente';
         estado.avisarGps = !manda();
         reiniciarUbicacion();
@@ -259,11 +265,23 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
       } else if (s === 'denied' && antes && estado.ubicacion !== 'denegada') errorUbicacion({ code: 1 });
     });
   }
+  // Al arrancar: con el permiso concedido, la escucha de siempre; si no, «sin pedir» (o «denegada», si ya lo está) y se vigila el permiso
+  async function arrancar() {
+    if (!geo()) return;
+    let p = null;
+    try { p = (await navigator.permissions?.query?.({ name: 'geolocation' }))?.state ?? null; } catch { /* sin API de permisos */ }
+    if (pedirAlArrancar(p)) { seguirUbicacion(); return; }
+    if (estado.yo || estado.aprox) return;                 // ?yo= ya puso el punto
+    estado.ubicacion = p === 'denied' ? 'denegada' : 'sin-pedir';
+    vigilar();
+    alCambiar();
+    alPedir();
+  }
   // Tras un «no» del navegador la escucha ya no sirve: se vuelve a empezar (al tocar ⌖ o al conceder el permiso)
   function reiniciarUbicacion() {
     if (vigilancia != null) geo()?.clearWatch?.(vigilancia);
     vigilancia = null;
     seguirUbicacion();
   }
-  return { pedirUbicacion, irAMi, marcarYo, recibirPosicion, errorUbicacion, usarGps, guardarLugar, tocarUbicacion, seguirUbicacion };
+  return { pedirUbicacion, irAMi, marcarYo, recibirPosicion, errorUbicacion, usarGps, guardarLugar, tocarUbicacion, seguirUbicacion, arrancar };
 }

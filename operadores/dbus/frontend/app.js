@@ -245,7 +245,7 @@ lm.pintarCompletas();               // líneas que dejaste en «recorrido comple
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);
 cargarAvisos();
 setInterval(cargarAvisos, REFRESCO_AVISOS_MS);
-cerca.seguirUbicacion();            // desde el arranque (origen.js): imprecisa, zona aproximada; precisa, «tú»
+cerca.arrancar();                   // origen.js: escucha el GPS solo si el permiso ya está concedido (#349)
 lm.ajustarParadasVisibles();
 (async function iniciar() {
   try {
@@ -274,4 +274,4 @@ iniciarInformacion({ abrirVista });
 bici.iniciar();
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
-Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo });
+Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, cerca, ponerHoja: (pos) => hoja.ponerPos(pos) });

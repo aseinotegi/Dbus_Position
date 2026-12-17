@@ -219,8 +219,16 @@
         </div>
         <!-- La pestaña Planifica se retiró (#203): el viaje se programa desde Cerca. hoja.js aún oculta este panel vacío -->
         <div id="panel-cerca" hidden>
-          <!-- «¿A dónde vas?» (#203): el destino; el origen es tu ubicación o, sin ella, «Desde» -->
+          <!-- «De dónde a dónde» (#349 C): en reposo, solo el campo de destino; al tocarlo se abren Origen y Destino (origendestino.js) -->
           <form class="adv" id="adv" role="search" autocomplete="off" novalidate>
+            <button type="button" class="adv-cerrar" id="adv-cerrar" hidden>Cerrar</button>
+            <div class="adv-origen" id="adv-desde-caja" hidden>
+              <label class="adv-etq sr" for="adv-desde">Origen</label>
+              <div class="adv-campo"><input id="adv-desde" type="search" enterkeyhint="search" autocomplete="off" placeholder="¿Desde dónde? Escribe o toca el mapa"></div>
+              <div class="adv-op-fila"><button type="button" class="adv-op" id="adv-usar-yo">Usar mi ubicación</button><button type="button" class="adv-op" id="adv-mapa" hidden>Toca el mapa</button></div>
+              <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
+              <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
+            </div>
             <label class="adv-etq sr" for="adv-hasta">¿A dónde vas?</label>
             <div class="adv-campo">
               <input id="adv-hasta" type="search" enterkeyhint="search" autocomplete="off" placeholder="¿A dónde vas?">
@@ -228,13 +236,9 @@
             </div>
             <ul class="lugar-lista" id="adv-sug-hasta" hidden></ul>
             <p class="sr" id="adv-n-hasta" role="status" aria-live="polite"></p>
+            <ul class="adv-recientes" id="adv-recientes" aria-label="Destinos recientes" hidden></ul>
+            <button type="button" class="adv-borrar-recientes" id="adv-borrar-recientes" hidden>Borrar recientes</button>
             <div id="adv-viaje" hidden>
-              <div id="adv-desde-caja" hidden>
-                <label class="adv-etq" for="adv-desde">Desde</label>
-                <div class="adv-campo"><input id="adv-desde" type="search" enterkeyhint="search" autocomplete="off" placeholder="Parada, calle, barrio o municipio"></div>
-                <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
-                <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
-              </div>
               <div class="adv-cuando" role="group" aria-label="Cuándo">
                 <button type="button" data-cuando="ahora" aria-pressed="true">Ahora</button>
                 <button type="button" data-cuando="30" aria-pressed="false" aria-label="Dentro de 30 minutos">+30 min</button>
@@ -254,6 +258,8 @@
             </div>
           </form>
           <p class="nota" id="cerca-nota" role="status" tabindex="-1"></p>
+          <button type="button" class="cerca-donde" id="cerca-donde" hidden></button>
+          <button type="button" class="cerca-dinos" id="cerca-dinos" hidden>Dinos dónde estás para ver paradas</button>
           <!-- #140: qué falló (sin conexión o servidor) y de cuándo es lo que se ve; el texto, región viva siempre presente -->
           <div class="carga-fallo" id="cerca-fallo"><p id="cerca-fallo-texto" role="status"></p><button type="button" class="boton-borde" id="cerca-fallo-boton" hidden>Reintentar</button></div>
           <div id="cerca-panel" hidden>
@@ -262,7 +268,6 @@
           </div>
           <div id="cerca-lista" role="group"></div>
           <div id="cerca-acciones" hidden>
-            <button type="button" class="boton-borde cerca-boton" id="cerca-cambiar">Cambiar de lugar</button>
             <button type="button" class="boton-borde cerca-boton" id="cerca-usar-yo" hidden>Usar mi ubicación</button>
           </div>
         </div>
