@@ -24,7 +24,7 @@ import threading
 import time
 import traceback
 import webbrowser
-from collections import Counter, defaultdict, deque
+from collections import Counter, OrderedDict, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -65,6 +65,12 @@ ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 mi
 METODOS_MARCADOR = ('gps', 'dbus', 'horario')
 DUPLICADO = 'otro bus más reciente en el mismo viaje'
 HORIZONTE_SIGUIENTE_S = 3600  # viajes sin salir: solo los que empiezan en la próxima hora (lo evaluado)
+# Plan del navegador (#326, contrato de la ficha del candidato M): con --plan-dibujo, cada vehículo lleva en
+# ``via.plan`` dónde estará los próximos PLAN_HORIZONTE_S segundos, uno por PLAN_PASO_S
+PLAN_VERSION = 1
+PLAN_HORIZONTE_S = 30
+PLAN_PASO_S = 1
+MAX_DIBUJOS = 2000            # dibujos guardados como mucho (uno por vehículo); se van los menos usados
 
 
 class Marcador:
@@ -202,6 +208,7 @@ class Motor:
         self.marcador = Marcador()
         self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
         self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
+        self.dibujos = OrderedDict()          # vehículo -> dibujo de su último GPS y plan servido (--plan-dibujo)
         self.inicio_viaje = {}                # trip_id -> 'AAAAMMDD HH:MM:SS' (fecha y hora de salida del viaje)
         self.feed_cache = (0.0, None)         # (instante, (timestamp, entidades)) del feed GTFS-RT
         self.feed_cobertura = None            # buses en ruta, cuántos publica el feed y por qué faltan los demás
@@ -251,6 +258,7 @@ class Motor:
         self.ritmos.clear()
         self.puntuados.clear()
         self.mostrado.clear()
+        self.dibujos.clear()
         self.marcador.reiniciar()
         self.indice_sim = 0
         self.reloj = self.sim.inicio
@@ -659,6 +667,7 @@ class Motor:
         ciclo = self.ciclos[self.orden_ciclos[indice]]
         if indice == 0:
             self.fusion = Fusion()
+            self.dibujos.clear()              # el reloj vuelve atrás: los dibujos de la vuelta anterior no valen
             self.fuentes = {f: EstadoFuente(f) for f in FUENTES}
         for fuente, q in ciclo['consultas'].items():
             est = self.fuentes.setdefault(fuente, EstadoFuente(fuente))
@@ -1036,6 +1045,8 @@ class Motor:
           desde que se recibió; en cabecera espera a su hora de salida.
         - Nunca retrocede: si el GPS nuevo queda por detrás de lo ya dibujado, el bus espera ahí hasta que la
           estimación lo alcanza.
+        - Con ``--plan-dibujo`` (#326), la posición sale del dibujo en marcha de cada GPS (``_dibujo``) y se guarda
+          el plan de los próximos segundos que sirve ``via.plan``.
         """
         if not (rec and metros is not None and viaje):
             return None
@@ -1044,6 +1055,8 @@ class Motor:
         desde = v['gps'] if self.args.estimacion_desde == 'gps' else recibido
         if (reloj - v['gps']).total_seconds() > MAX_ESTIMACION_S:
             self.mostrado.pop(vid, None)
+            if hasattr(self, 'dibujos'):
+                self.dibujos.pop(vid, None)
             return None
         retenida = (reloj - recibido).total_seconds() > RETENER_TRAS_S
         hasta = min(reloj, recibido + timedelta(seconds=RETENER_TRAS_S))
@@ -1062,13 +1075,22 @@ class Motor:
         # error mediano frente a 135 m). El ritmo sigue en las llegadas (eta_bus)
         factor = 1.0 if not AJUSTAR_POSICION_POR_RITMO else self.factor(vid, v['viaje_id'])
         est, fuente = metros, None
-        if transcurrido > 0:
+        con_plan = getattr(self.args, 'plan_dibujo', False)
+        if con_plan:
+            # Dibujo en marcha (#326): una curva por GPS que el navegador sigue por tiempo con ``via.plan``
+            dibujo = self._dibujo(vid, v['viaje_id'], viaje['shape'], rec, metros, inicio, recibido,
+                                  limite, v['gps'])
+            est = dibujo.posicion(reloj)
+            fuente = dibujo.curva.fuentes[0] if dibujo.curva.fuentes else None
+        elif transcurrido > 0:
             est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, inicio, transcurrido, factor, limite)
         previo = self.mostrado.get(vid)
         esperando = False
         if previo and previo['viaje'] == v['viaje_id'] and previo['metros'] > est:
             est, esperando = previo['metros'], True          # nunca hacia atrás
         self.mostrado[vid] = {'viaje': v['viaje_id'], 'metros': est}
+        if con_plan:
+            self.dibujos[vid]['plan'] = (v['viaje_id'], self._plan(dibujo, reloj, est))
         if est - metros <= 15:
             return None
         la, lo = rec.punto_en(est)
@@ -1080,9 +1102,46 @@ class Motor:
                 'tramo': [[round(a, 6), round(b, 6)] for a, b in
                           (rec.punto_en(metros + k * (est - metros) / 6) for k in range(7))]}
 
+    def _dibujo(self, vid, viaje_id, shape, rec, metros, salida, recibido, limite, gps):
+        """Dibujo del bus desde su último GPS (``Predictor.dibujo`` en marcha). Se hace una vez por GPS y se guarda:
+        las peticiones siguientes con el mismo GPS lo reutilizan, así el plan de cada una continúa el de la anterior.
+        Con un GPS nuevo del mismo viaje, el dibujo nuevo parte de lo que dibujaba el anterior justo antes de recibirlo
+        (``base``, como la medida del evaluador)."""
+        clave = (viaje_id, gps, round(metros, 1), salida, recibido, limite)
+        previo = self.dibujos.get(vid)
+        if previo and previo['clave'] == clave:
+            self.dibujos.move_to_end(vid)
+            return previo['dibujo']
+        base = None
+        if previo and previo['clave'][0] == viaje_id and previo['clave'][4] < recibido:
+            base = previo['dibujo'].posicion(recibido - timedelta(seconds=1))
+        dibujo = self.predictor.dibujo(shape, rec, metros, salida, recibido, RETENER_TRAS_S, limite, base,
+                                       marcha=True)
+        self.dibujos[vid] = {'clave': clave, 'dibujo': dibujo, 'plan': None}
+        self.dibujos.move_to_end(vid)
+        while len(self.dibujos) > MAX_DIBUJOS:
+            self.dibujos.popitem(last=False)
+        return dibujo
+
+    @staticmethod
+    def _plan(dibujo, reloj, m):
+        """``via.plan``: metros cada PLAN_PASO_S segundos desde ``reloj`` hasta PLAN_HORIZONTE_S, empezando en ``m``
+        (lo que se sirve como ``via.m``) y sin bajar nunca de él."""
+        plan = dibujo.plan(reloj, PLAN_HORIZONTE_S, PLAN_PASO_S)
+        primero = round(m, 1)
+        return {'paso_s': plan['paso_s'], 'metros': [primero] + [max(primero, x) for x in plan['metros'][1:]]}
+
+    def _olvidar_dibujos(self):
+        """Quita los dibujos de los vehículos que ya no están (la fusión los olvida a los OLVIDAR_S)."""
+        for vid in [k for k in self.dibujos if k not in self.fusion.vehiculos]:
+            del self.dibujos[vid]
+
     def datos(self, linea=None):
         with self.lock:
             reloj = self.reloj_actual()
+            con_plan = getattr(self.args, 'plan_dibujo', False)
+            if con_plan:
+                self._olvidar_dibujos()
             vehiculos = []
             for v in self.fusion.vehiculos.values():
                 if linea and v['linea'] != linea:
@@ -1108,10 +1167,7 @@ class Motor:
                     'rumbo': rumbo, 'rumbo_origen': rumbo_origen, 'retraso_s': retraso, 'estimado': estimado,
                     'retraso_gps_s': retraso_gps,
                     # Posición sobre el recorrido: el navegador mueve el bus a lo largo de su trazado (sin cortar curvas)
-                    'via': {'shape': viaje['shape'], 'm_gps': round(metros, 1),
-                            'm': round(self.mostrado[v['vehiculo_id']]['metros']
-                                       if self.mostrado.get(v['vehiculo_id'], {}).get('viaje') == v['viaje_id']
-                                       else metros, 1)} if viaje and rec and metros is not None else None,
+                    'via': self._via(v, viaje, metros, con_plan) if viaje and rec and metros is not None else None,
                     'ritmo': round(self.factor(v['vehiculo_id'], v['viaje_id']), 2),
                     'parada': {'id': v['parada_ref'], 'nombre': parada['nombre'] if parada else None}
                     if v['parada_ref'] else None,
@@ -1123,7 +1179,7 @@ class Motor:
             fuentes = {f: e.json() for f, e in self.fuentes.items()}
             if self.modo == 'vivo':
                 fuentes['Previsiones'] = self.previsiones.json()
-            return {'reloj_utc': iso(reloj), 'ritmo': self.ritmo, 'modo': self.modo, 'etiqueta': self.etiqueta,
+            respuesta = {'reloj_utc': iso(reloj), 'ritmo': self.ritmo, 'modo': self.modo, 'etiqueta': self.etiqueta,
                     'ronda': self.ronda, 'rondas_total': self.rondas_total, 'umbral_antiguo_s': self.args.umbral,
                     'intervalo_s': self.args.intervalo, 'lineas': list(self.lineas),
                     'fuentes': fuentes,
@@ -1135,6 +1191,21 @@ class Motor:
                     'simulacion': {'inicio_utc': iso(self.sim.inicio), 'fin_utc': iso(self.sim.fin),
                                    'vuelta': self.vuelta, 'marcador': self.marcador.json()} if self.sim else None,
                     'vehiculos': vehiculos}
+            if con_plan:
+                respuesta['plan'] = {'version': PLAN_VERSION, 'paso_s': PLAN_PASO_S, 'horizonte_s': PLAN_HORIZONTE_S}
+            return respuesta
+
+    def _via(self, v, viaje, metros, con_plan):
+        """Posición sobre el recorrido: el navegador mueve el bus a lo largo de su trazado (sin cortar curvas)."""
+        vid = v['vehiculo_id']
+        mostrado = self.mostrado.get(vid, {})
+        via = {'shape': viaje['shape'], 'm_gps': round(metros, 1),
+               'm': round(mostrado['metros'] if mostrado.get('viaje') == v['viaje_id'] else metros, 1)}
+        if con_plan:
+            viaje_plan, plan = (self.dibujos.get(vid) or {}).get('plan') or (None, None)
+            if plan and viaje_plan == v['viaje_id'] and mostrado.get('viaje') == v['viaje_id']:
+                via['plan'] = plan
+        return via
 
     # ------------------------------------------------------------------ paradas
     def _lineas_validas(self, lineas):
@@ -1658,6 +1729,10 @@ def main():
     parser.add_argument('--estimacion-desde', choices=('recepcion', 'gps'), default='gps',
                         help='la posición estimada avanza desde la hora del GPS (por defecto: recupera los ~1:46 de '
                              'retraso de publicación) o solo desde que se recibe')
+    parser.add_argument('--plan-dibujo', action='store_true',
+                        help='dibujo en marcha (#326): via.m sale del dibujo de cada GPS y via.plan lleva dónde estará '
+                             'el bus los próximos 30 s para que el navegador lo siga por tiempo (desactivado por '
+                             'defecto hasta el veredicto del evaluador)')
     parser.add_argument('--https', action='store_true',
                         help='servir por HTTPS con certificado autofirmado (necesario para la ubicación en el móvil)')
     args = parser.parse_args()

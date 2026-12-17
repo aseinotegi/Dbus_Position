@@ -43,6 +43,34 @@ Detalles comprobados con el histórico:
   compara cada previsión hecha al recibir un GPS con la hora a la que el bus pasó de verdad.
 - `/movil.html` muestra la vista de teléfono; `?yo=43.3215,-1.9785` fija una ubicación de ejemplo.
 
+### Posición sobre el trazado en `/api/datos` (`via`, y `via.plan` con `--plan-dibujo`)
+
+Cada vehículo situado sobre su recorrido lleva `via = {"shape", "m_gps", "m"}`: metros a lo largo del trazado
+`shape` (la escala de `/api/recorrido`) del último GPS y de donde se dibuja el bus en `reloj_utc`; `m` nunca baja
+dentro del mismo viaje.
+
+Con la opción `--plan-dibujo` (desactivada por defecto hasta el veredicto del evaluador, #326 y orden #334), `m` sale
+del dibujo en marcha de cada GPS (`Predictor.dibujo(..., marcha=True)`: a velocidad de marcha entre paradas y
+semáforos y esperas solo en ellos) y `via` añade `plan`, versión 1 (la respuesta lleva
+`"plan": {"version": 1, "paso_s": 1, "horizonte_s": 30}` en la raíz para que el navegador sepa qué contrato sigue):
+
+```json
+"via": {"shape": "…", "m_gps": 1234.5, "m": 1300.0, "plan": {"paso_s": 1, "metros": [1300.0, 1309.0, …]}}
+```
+
+- `metros[i]`: metros donde estará el bus `i · paso_s` segundos de reloj después de `reloj_utc` (en una simulación
+  con `ritmo` ×10, segundos de la simulación). Siempre 31 valores con un decimal (unos 300 bytes por vehículo);
+  entre dos, interpolación lineal; iguales seguidos = espera.
+- `metros[0] = m` y la lista nunca baja.
+- Con el mismo GPS, el plan de cada petición continúa el de la anterior (el dibujo se hace una vez por GPS y se
+  guarda). Con un GPS nuevo del mismo viaje, el dibujo nuevo parte de lo que dibujaba el anterior justo antes de
+  recibirlo, y el plan no baja de lo ya servido.
+- Coste acotado: un dibujo por vehículo y GPS, 31 posiciones por vehículo y petición (unos 25 ms más con 150 buses
+  en la Raspberry); como mucho `MAX_DIBUJOS` dibujos guardados, y se borran los de vehículos que la fusión olvida,
+  los de GPS de más de `MAX_ESTIMACION_S` y todos al reiniciar una simulación o reproducción.
+- Sin la opción la respuesta es exactamente la de antes (ni `plan` ni dibujos). Un navegador sin soporte ignora
+  `plan`; uno con soporte, ante una respuesta sin `plan`, se comporta como antes.
+
 En local, contra cualquier PostgreSQL con el esquema `dbus`:
 
 ```bash
