@@ -257,8 +257,10 @@ class TestVariantesDeP3(unittest.TestCase):
 
     def test_plan_con_variante_lleva_sus_ajustes_y_el_anclaje(self):
         from operadores.dbus.backend.prediccion.perfil_movimiento import VARIANTES_P3
+        clase = ep.DibujoPlanV2
         for nombre, ajustes in VARIANTES_P3.items():
             fab = ep.cargar_candidato(f'plan:{nombre}')
+            self.assertIsInstance(fab, clase)
             self.assertIs(fab.ajustes, ajustes)
             self.assertTrue(fab.anclaje)
         self.assertIsNot(ep.cargar_candidato('plan:V1'), ep.cargar_candidato('plan:V1'))     # una por medida
@@ -289,7 +291,7 @@ class TestVariantesDeP3(unittest.TestCase):
                 self.llamadas.append((args, kw))
                 return Dib(len(self.llamadas))
         pred = PredV2()
-        fab = ep.cargar_candidato('plan:V3')
+        fab = ep.DibujoPlanV2(VARIANTES_P3['V3'])
         v1, v2, v3 = (T + timedelta(seconds=s) for s in (5, 65, 125))
         comun = {'pred': pred, 'shape': 'S', 'rec': REC, 'm0': 10.0, 'salida': T, 'recibido': T, 'retener_s': 240,
                  'tope': None}
