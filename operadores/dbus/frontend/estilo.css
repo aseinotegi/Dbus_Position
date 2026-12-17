@@ -1074,6 +1074,8 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
   padding: 10px 14px; border-radius: 12px; background: rgba(17, 20, 24, .88); color: #fff; font-size: .88rem; font-weight: 600;
   text-align: center; box-shadow: var(--sombra-fuerte); }
 @media (min-width: 900px) { .aviso-breve { bottom: 32px; } }
+/* En el móvil, con la hoja de Cerca subida, abajo tapaba «Afinar» y el aviso de la lista (#322): arriba, sobre el mapa */
+@media (max-width: 899px) { body[data-vista="cerca"] .aviso-breve { bottom: auto; top: 12px; } }
 
 /* ================================================================== bici (dBizi y bidegorris) */
 .g-bici .ip { background: #0e9f8e; }

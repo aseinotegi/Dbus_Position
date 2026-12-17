@@ -1176,6 +1176,7 @@ def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
 
 # A9-1 (#176): el panel de Cerca sin ubicación y Cerca desde un lugar elegido
 CENTRO = {'es': 'Centro del mapa', 'eu': 'Maparen erdigunea', 'en': 'Centre of the map'}
+DESACTIVADA = {'es': 'Ubicación desactivada', 'eu': 'Kokapena desaktibatuta', 'en': 'Location is off'}
 PERMISO = {'es': 'No tenemos permiso para usar tu ubicación', 'eu': 'Ez dugu zure kokapena erabiltzeko baimenik', 'en': "We don't have permission to use your location"}
 FALLO = {'es': 'No hemos podido obtener tu ubicación', 'eu': 'Ezin izan dugu zure kokapena lortu', 'en': 'We could not get your location'}
 FUERA = {'es': 'Estás fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo zaude', 'en': 'You are outside Gipuzkoa'}
@@ -1190,8 +1191,8 @@ JS_BOTONES = """() => [...document.querySelectorAll('#panel-cerca .cerca-boton, 
 
 
 def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
-    """A9-1 (#176), criterio 1: sin ubicación no hay tarjetas, se ve «Usar el centro del mapa» (44 px o más) y el texto de permiso denegado
-    (el Chromium del humo, sin permiso, da el código 1), sin botón de reintento; los botones no se recortan."""
+    """A9-1 (#176), criterio 1: sin ubicación no hay tarjetas y se ve el texto de permiso denegado (el Chromium del humo, sin permiso, da el
+    código 1), sin botón de reintento; los botones no se recortan. Desde #322 el centro del mapa ya no se ofrece como lugar."""
     fallos = []
     ev = pag.evaluate
     if ev("document.querySelectorAll('#cerca-lista .cerca-tarjeta').length"):
@@ -1201,8 +1202,8 @@ def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
     except Exception:
         fallos.append(f'Cerca sin ubicación: falta el texto de permiso denegado («{pag.inner_text("#cerca-nota")}»)')
     botones = {b['id']: b for b in ev(JS_BOTONES)}
-    if 'cerca-centro' not in botones or botones['cerca-centro']['alto'] < 44:
-        fallos.append(f'Cerca sin ubicación: falta «Usar el centro del mapa» de 44 px o más ({botones.get("cerca-centro")})')
+    if ev("!!document.querySelector('#cerca-centro')"):
+        fallos.append('Cerca sin ubicación: el centro del mapa no se ofrece como lugar (#322)')
     if 'cerca-reintentar' in botones:
         fallos.append('Cerca sin ubicación: tras un permiso denegado no hay reintento')
     if 'cerca-cambiar' in botones or 'cerca-usar-yo' in botones:
@@ -1218,20 +1219,24 @@ def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
 
 
 def comprobar_lugar_elegido(pag, estado_humo, lengua, directo, capturas=None):
-    """A9-1 (#176), criterios 2 y 6: «Usar el centro del mapa» (toque real) da la lista del lugar en menos de 5 s, con su etiqueta, sus marcas
+    """A9-1 (#176), criterios 2 y 6: un lugar guardado (desde #322 ya no se elige el centro del mapa; aquí, uno guardado de antes, con origen
+    «centro») da la lista del lugar en menos de 5 s tras recargar, con su etiqueta, sus marcas
     numeradas, la marca `.punto-elegido` y nunca `.yo`; `estado.yo` sigue vacío; ninguna tarjeta habla de «min a pie» y el título nunca dice «de ti».
     Seguir un bus desde esa lista y cerrar devuelve la misma lista y la misma etiqueta."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     ev = pag.evaluate
-    ev(f"window.__mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16, {{animate: false}}); 0")
-    pag.wait_for_timeout(500)
-    tocar(pag, '#cerca-centro')
+    lugar = {'lat': ORIGEN[0], 'lon': ORIGEN[1], 'nombre': 'Centro del mapa', 'origen': 'centro'}
+    ev(f"localStorage.setItem('plataforma.cerca.punto', {json.dumps(json.dumps(lugar))}); localStorage.setItem('plataforma.origen.modo', 'lugar'); 0")
+    pag.reload(wait_until='load')
+    entrar_en_cerca(pag)
+    if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+        pag.click('#hoja-asa')
     try:
         pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=5000)
         pag.wait_for_selector('#cerca-lista li.salida .salida-fila', timeout=5000)
     except PlaywrightTimeout:
-        return fallos + ['Lugar: tras pulsar «Usar el centro del mapa» no sale la lista en 5 s']
+        return fallos + ['Lugar: con un lugar guardado no sale la lista en 5 s']
     d = ev("""() => ({ tarjetas: document.querySelectorAll('#cerca-lista .cerca-tarjeta').length,
       numeradas: [...document.querySelectorAll('.cerca-marca')].map((e) => e.textContent).join(),
       numeros: [...document.querySelectorAll('#cerca-lista .cerca-num')].map((e) => e.textContent).join(),
@@ -1252,17 +1257,12 @@ def comprobar_lugar_elegido(pag, estado_humo, lengua, directo, capturas=None):
         fallos.append('Lugar: una tarjeta dice «min a pie» (no hay a pie desde un lugar)')
     if any(x in d['resumen'] for x in DE_TI):
         fallos.append(f'Lugar: el título habla de ti ({d["resumen"]})')
-    if d['foco'] != 'cerca-nota':
-        fallos.append(f'Lugar: tras la acción el foco debe estar en #cerca-nota ({d["foco"]})')
     if not d['clave'] or not d['panel'] or not d['cambiar'] or d['usar'] or not d['titulo']:
         fallos.append(f'Lugar: clave guardada, panel oculto, «Cambiar de lugar» visible y marca con título ({d["clave"]}, {d["panel"]}, {d["cambiar"]}, {d["usar"]}, {d["titulo"]})')
     botones = ev(JS_BOTONES)
     fallos += [f'Lugar: el botón {b["id"]} mide menos de 44 px o se recorta ({b})' for b in botones if b['alto'] < 44 or b['recortado']]
-    # B1: la marca del lugar se ve, por encima de la hoja (no queda tapada por ella)
-    pag.wait_for_timeout(400)
-    marca = ev("(() => { const m = document.querySelector('.punto-elegido').getBoundingClientRect(), h = document.querySelector('#hoja-buses').getBoundingClientRect(), c = document.querySelector('.cabecera').getBoundingClientRect(); return { abajo: m.bottom, arriba: m.top, hoja: h.top, cabecera: c.bottom }; })()")
-    if marca['abajo'] > marca['hoja'] or marca['arriba'] < marca['cabecera']:
-        fallos.append(f'Lugar: la marca del lugar elegido queda tapada (bajo la hoja o la cabecera): {marca}')
+    # B1 (la marca sobre la hoja) es de la acción de elegir (`subirSobreLaHoja`); desde #322 aquí el lugar llega guardado, sin esa acción.
+    # Lo prueba `TestCercaDesdeUnLugar` (sobreLaHoja) y, con el selector, el humo de #296
     if capturas:
         pag.screenshot(path=f'{capturas}/frontend-a9-{lengua}-lista-del-centro-del-mapa.png')
         ev("document.querySelector('#hoja-cuerpo').scrollTop = 99999")
@@ -1305,8 +1305,9 @@ def entrar_en_cerca(pag):
 
 def comprobar_lugar_persistente(pag, lengua, capturas=None):
     """A9-1 (#176), criterios 4, 5 y 8 y el estado de fallo (va al final: recarga la página). Al recargar se ve la lista del lugar; «Cambiar de lugar»
-    vuelve al panel sin tarjetas, marcas ni clave y con el foco en la nota; un fallo temporal (código 3) ofrece el reintento; y con la ubicación real en
-    Madrid el panel dice «fuera de Gipuzkoa» y no hay paradas."""
+    pide «¿Dónde estás?» sin perder el lugar; ⌖ vuelve al GPS y, sin permiso, al panel, con el
+    lugar guardado como «último lugar»; un fallo temporal (código 3) ofrece el reintento; y con la ubicación real en Madrid el panel dice «fuera de
+    Gipuzkoa» y no hay paradas."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     ev = pag.evaluate
@@ -1321,13 +1322,30 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
     d = ev(estado)
     if not d['nota'].startswith(CENTRO[lengua]) or d['elegidas'] != 1 or ev('!!window.estado.yo'):
         fallos.append(f'Lugar: al recargar no vuelve el lugar ({d})')
-    # 5) Cambiar de lugar: vuelve el panel
+    # 5) Cambiar de lugar: la forma de elegir, con el foco, sin perder el lugar
     tocar(pag, '#cerca-cambiar')
     d = ev(estado)
-    if (d['tarjetas'], d['marcas'], d['elegidas'], d['clave']) != (0, 0, 0, None) or d['foco'] != 'cerca-nota' or not pag.locator('#cerca-centro').is_visible():
-        fallos.append(f'Lugar: «Cambiar de lugar» no vuelve al panel limpio y con el foco en la nota ({d})')
-    # Un fallo temporal de la ubicación (código 3): texto de fallo y botón de reintento
-    ev("sessionStorage.setItem('humo.fallo', '1')")
+    if not d['tarjetas'] or not d['clave'] or d['elegidas'] != 1:
+        fallos.append(f'Lugar: «Cambiar de lugar» no debe perder el lugar ({d})')
+    # ⌖ sin permiso (#322): el lugar sigue mandando, con su lista, y el aviso pasajero dice que la ubicación está desactivada; también al recargar
+    tocar(pag, '#btn-ubicacion')
+    try:
+        pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)",
+                              arg=DESACTIVADA[lengua], timeout=4000)
+    except PlaywrightTimeout:
+        fallos.append(f'Lugar: tras ⌖ sin permiso falta el aviso «{DESACTIVADA[lengua]}…» («{pag.inner_text("#aviso-breve")}»)')
+    pag.wait_for_timeout(500)
+    d = ev(estado)
+    if not d['tarjetas'] or d['elegidas'] != 1 or not d['nota'].startswith(CENTRO[lengua]) or ev("localStorage.getItem('plataforma.origen.modo')") != 'lugar':
+        fallos.append(f'Lugar: tras ⌖ sin permiso Cerca debe seguir con el lugar elegido, no vacía (#322) ({d})')
+    pag.reload(wait_until='load')
+    entrar_en_cerca(pag)
+    try:
+        pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=5000)
+    except PlaywrightTimeout:
+        fallos.append('Lugar: tras ⌖ sin permiso y recargar, Cerca se queda sin el lugar (#322)')
+    # Un fallo temporal de la ubicación (código 3), ya sin lugar: texto de fallo y botón de reintento
+    ev("localStorage.removeItem('plataforma.cerca.punto'); localStorage.removeItem('plataforma.origen.modo'); sessionStorage.setItem('humo.fallo', '1')")
     pag.reload(wait_until='load')
     entrar_en_cerca(pag)
     try:
@@ -1357,8 +1375,8 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
     if not ev("(f) => document.querySelector('#resumen').textContent.startsWith(f)", TITULO_FUERA[lengua]):
         fallos.append(f'Madrid: el título debe ser «{TITULO_FUERA[lengua]}…», no «Sin tu ubicación» ({pag.inner_text("#resumen")})')
     d = ev(estado)
-    if d['tarjetas'] or d['marcas'] or d['elegidas'] or not pag.locator('#cerca-centro').is_visible():
-        fallos.append(f'Madrid: debe haber 0 tarjetas y el botón del centro ({d})')
+    if d['tarjetas'] or d['marcas'] or d['elegidas']:
+        fallos.append(f'Madrid: debe haber 0 tarjetas ({d})')
     if capturas:
         pag.screenshot(path=f'{capturas}/frontend-a9-{lengua}-fuera-de-gipuzkoa.png')
     ctx.clear_permissions()
@@ -1366,11 +1384,11 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
 
 
 def comprobar_ubicacion_con_lugar_sembrado(pag, lengua):
-    """A9-1 (#176), criterio 7: con ubicación no hay panel; la clave del lugar sembrada al arrancar se borró con el primer fix y se ve «Cerca de ti»."""
+    """A9-1 (#176), criterio 7, con #295: con ubicación no hay panel; el «último lugar» sembrado (modo gps) no manda ni se borra y se ve «Cerca de ti»."""
     fallos = []
-    if pag.evaluate("localStorage.getItem('plataforma.cerca.punto')") is not None:
-        fallos.append('Lugar: con ubicación, la clave del lugar sembrada debería haberse borrado tras el primer fix')
-    if not pag.evaluate("document.querySelector('#cerca-panel').hidden") or pag.locator('#cerca-centro').is_visible():
+    if pag.evaluate("localStorage.getItem('plataforma.cerca.punto')") is None:
+        fallos.append('Lugar: el «último lugar» guardado no se borra al llegar la ubicación (#295)')
+    if not pag.evaluate("document.querySelector('#cerca-panel').hidden"):
         fallos.append('Lugar: con ubicación no debe haber panel')
     cerca_de_ti = {'es': 'Cerca de ti', 'eu': 'Zure inguruan', 'en': 'Near you'}[lengua]
     if not pag.evaluate('(f) => document.querySelector("#cerca-nota").textContent.startsWith(f)', cerca_de_ti):
@@ -1379,6 +1397,197 @@ def comprobar_ubicacion_con_lugar_sembrado(pag, lengua):
         fallos.append('Lugar: con ubicación no debe quedar la marca del lugar elegido')
     return fallos
 
+
+
+# #295: textos de la zona aproximada, de «tú» y del aviso al volver al GPS
+APROX = {'es': 'Tu ubicación es aproximada (±5', 'eu': 'Zure kokapena gutxi gorabeherakoa da (±5', 'en': 'Your location is approximate (±5'}
+CERCA_DE_TI = {'es': 'Cerca de ti', 'eu': 'Zure inguruan', 'en': 'Near you'}
+AHORA_GPS = {'es': 'Ahora usamos tu ubicación', 'eu': 'Orain zure kokapena erabiltzen dugu', 'en': 'Now using your location'}
+AFINAR_AYUDA = {'es': 'Para afinar, activa la ubicación precisa del móvil.', 'eu': 'Zehazteko, aktibatu mugikorraren kokapen zehatza.',
+                'en': 'To refine, turn on precise location on your phone.'}
+HABLA_DE_TI = re.compile(r'\bde ti\b|zure inguruan|near you\b', re.I)
+
+
+def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
+    """#295: un solo origen. (1) Con ±5 km Cerca enseña la zona aproximada con su aviso y «Afinar» (44 px), sin «tú», sin «min a pie» y sin la
+    marca .yo; «Afinar» lleva a elegir; al llegar una de ±100 m pasa a «Cerca de ti» sin tocar nada. (2) Con un lugar elegido manda el lugar
+    aunque llegue un GPS preciso, hasta tocar ⌖ («Ahora usamos tu ubicación»; el lugar queda guardado). (3) Tras denegar y conceder, ⌖ centra sin
+    recargar."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        if ruta in SALIDAS:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(SALIDAS[ruta]))
+        else:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+
+    def abrir(geo, permiso, semilla=''):
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                              geolocation=geo, permissions=['geolocation'] if permiso else [])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e: fallos.append(f'origen único ({lengua}): excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"if (!sessionStorage.getItem('humo.origen')) {{ sessionStorage.setItem('humo.origen', '1'); localStorage.setItem('plataforma.idioma', '{lengua}'); "
+                            f"localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); {semilla} }}")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        entrar_en_cerca(pag)
+        return ctx, pag
+
+    def nota_empieza(pag, texto, donde, ms=8000):
+        try:
+            pag.wait_for_function("(f) => document.querySelector('#cerca-nota').textContent.startsWith(f)", arg=texto, timeout=ms)
+            return True
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}, {donde}): la nota debe empezar por «{texto}» («{pag.inner_text("#cerca-nota")}»)')
+            return False
+    leer = """() => ({ yo: !!window.estado.yo, yos: document.querySelectorAll('.leaflet-marker-pane .yo').length, zonas: document.querySelectorAll('path.zona-aprox').length,
+      resumen: document.querySelector('#resumen').textContent, lista: document.querySelector('#cerca-lista').innerText, nota: document.querySelector('#cerca-nota').textContent,
+      tarjetas: document.querySelectorAll('#cerca-lista .cerca-tarjeta').length, aviso: document.querySelector('#aviso-breve').hidden ? '' : document.querySelector('#aviso-breve').textContent,
+      punto: localStorage.getItem('plataforma.cerca.punto'), modo: localStorage.getItem('plataforma.origen.modo'), foco: document.activeElement && document.activeElement.id,
+      centro: [__mapa.getCenter().lat, __mapa.getCenter().lng] })"""
+
+    # (1) Imprecisa (±5 km) y después precisa (±100 m)
+    ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, True)
+    if nota_empieza(pag, APROX[lengua], 'imprecisa'):
+        pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=5000)
+        d = pag.evaluate(leer)
+        if d['yo'] or d['yos']:
+            fallos.append(f'origen único ({lengua}): con ±5 km no puede haber «tú» (estado.yo ni marca .yo): {d}')
+        if HABLA_DE_TI.search(d['resumen'] + ' ' + d['nota']) or A_PIE.search(d['lista']):
+            fallos.append(f'origen único ({lengua}): la zona aproximada habla de ti o de «min a pie» ({d["resumen"]} · {d["nota"]})')
+        if d['zonas'] != 1:
+            fallos.append(f'origen único ({lengua}): falta el círculo de la zona aproximada ({d["zonas"]})')
+        b = {x['id']: x for x in pag.evaluate(JS_BOTONES)}.get('cerca-afinar')
+        if not b or b['alto'] < 44 or b['recortado']:
+            fallos.append(f'origen único ({lengua}): falta «Afinar» de 44 px sin recortar ({b})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-imprecisa-{lengua}-{ancho}.png')
+        # B2 del probador y tres vueltas de revisión: «Afinar» nunca convierte la posición aproximada en un lugar. Sin el selector (#296), dice
+        # cómo afinar y le da el foco; arrastrar, acercar, cambiar de pestaña o un movimiento de la app, en cualquier orden, no ofrecen el centro
+        tocar(pag, '#cerca-afinar')
+        if not pag.locator('#cerca-afinar-ayuda').is_visible() or pag.inner_text('#cerca-afinar-ayuda') != AFINAR_AYUDA[lengua] \
+                or pag.evaluate("document.activeElement && document.activeElement.id") != 'cerca-afinar-ayuda':
+            fallos.append(f'origen único ({lengua}): «Afinar» sin selector debe decir «{AFINAR_AYUDA[lengua]}», con el foco')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-afinar-{lengua}-{ancho}.png')
+        gestos = [
+            "__mapa.fire('dragstart'); __mapa.panBy([0, -120], {animate: false}); 0",
+            "(() => { const c = __mapa.getCenter(); __mapa.setView([c.lat - 0.01, c.lng], __mapa.getZoom(), { animate: false }); return 0; })()",
+            "__mapa.fire('dragstart'); __mapa.panBy([60, 0], {animate: false}); __mapa.zoomIn(1, { animate: false }); 0",
+        ]
+        for i, g in enumerate(gestos):
+            pag.evaluate(g)
+            if i == 1:
+                tocar(pag, '.pestana-app[data-vista="mapa"]')
+                tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_timeout(300)
+            c = pag.evaluate("""() => ({ botones: [...document.querySelectorAll('#panel-cerca button')].filter((b) => b.checkVisibility()).map((b) => b.id),
+              punto: localStorage.getItem('plataforma.cerca.punto'), centro: !!document.querySelector('#cerca-centro') })""")
+            if c['centro'] or c['punto'] or 'cerca-cambiar' in c['botones']:
+                fallos.append(f'origen único ({lengua}): tras mover el mapa ({i}), ningún control acepta el centro ni hay un lugar elegido ({c})')
+        # B1 del probador: en Mapa, ⌖ con ±5 km va a la zona y dibuja su círculo; el aviso no pide nada que no se pueda hacer ahí
+        tocar(pag, '.pestana-app[data-vista="mapa"]')
+        pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
+        tocar(pag, '#btn-ubicacion')
+        try:
+            pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)", arg=APROX[lengua], timeout=6000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): en Mapa, ⌖ con ±5 km debe avisar de que la ubicación es aproximada')
+        pag.wait_for_timeout(800)
+        m = pag.evaluate("""() => { const z = [...document.querySelectorAll('path.zona-aprox')].filter((e) => e.checkVisibility()), r = z[0]?.getBoundingClientRect();
+          return { zonas: z.length, aviso: document.querySelector('#aviso-breve').textContent, cabe: !!r && r.width <= innerWidth + 2 && r.height <= innerHeight + 2 }; }""")
+        if m['zonas'] != 1 or not m['cabe'] or re.search(r'Dinos|Esan non|Tell us', m['aviso']):
+            fallos.append(f'origen único ({lengua}): en Mapa, ⌖ con ±5 km dibuja el círculo entero de la zona y el aviso no pide «dinos dónde estás» ({m})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-boton-mapa-{lengua}-{ancho}.png')
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        ctx.set_geolocation({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 100})
+        if nota_empieza(pag, CERCA_DE_TI[lengua], 'llega una precisa sin tocar nada'):
+            d = pag.evaluate(leer)
+            if not d['yo'] or not d['yos'] or d['zonas'] or not A_PIE.search(d['lista']):
+                fallos.append(f'origen único ({lengua}): con ±100 m debe ser «tú», con «min a pie» y sin la zona ({d})')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/frontend-cerca-295-precisa-{lengua}-{ancho}.png')
+    ctx.close()
+
+    # (2) Lugar elegido con GPS preciso: manda el lugar hasta tocar ⌖
+    gros = {'lat': ORIGEN[0] + 0.002, 'lon': ORIGEN[1], 'nombre': 'Gros', 'origen': 'busqueda'}
+    ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 20}, True,
+                     f"localStorage.setItem('plataforma.cerca.punto', {json.dumps(json.dumps(gros))}); localStorage.setItem('plataforma.origen.modo', 'lugar');")
+    if nota_empieza(pag, 'Gros', 'lugar elegido'):
+        try:
+            pag.wait_for_function('!!window.estado.yo', timeout=5000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): con un lugar elegido, el GPS preciso también se guarda')
+        ctx.set_geolocation({'latitude': ORIGEN[0] + 0.001, 'longitude': ORIGEN[1] + 0.001, 'accuracy': 15})
+        pag.wait_for_timeout(1500)
+        d = pag.evaluate(leer)
+        if not d['nota'].startswith('Gros') or HABLA_DE_TI.search(d['resumen']) or A_PIE.search(d['lista']) or not pag.locator('#cerca-usar-yo').is_visible():
+            fallos.append(f'origen único ({lengua}): con un lugar elegido y un GPS preciso nuevo debe seguir mandando el lugar, con «Usar mi ubicación» ({d})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-lugar-{lengua}-{ancho}.png')
+        tocar(pag, '#btn-ubicacion')
+        if nota_empieza(pag, CERCA_DE_TI[lengua], 'tras tocar ⌖ con un lugar'):
+            d = pag.evaluate(leer)
+            if AHORA_GPS[lengua] not in d['aviso'] or not d['punto'] or d['modo'] != 'gps':
+                fallos.append(f'origen único ({lengua}): tras ⌖, «{AHORA_GPS[lengua]}» y el lugar guardado como último ({d})')
+    ctx.close()
+
+    # (2b) Lugar elegido y ⌖ con una posición de ±5 km (#322): sigue mandando el lugar, sin la zona aproximada; el aviso no tapa la lista
+    ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, True,
+                     f"localStorage.setItem('plataforma.cerca.punto', {json.dumps(json.dumps(gros))}); localStorage.setItem('plataforma.origen.modo', 'lugar');")
+    if nota_empieza(pag, 'Gros', 'lugar elegido e imprecisa'):
+        # Medir con el mapa quieto: el encuadre de Cerca puede seguir animándose al salir la nota (en la CI se midió a zoom 19 → 16)
+        vista = "[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]"
+        antes = pag.evaluate(vista)
+        for _ in range(20):
+            pag.wait_for_timeout(300)
+            ahora = pag.evaluate(vista)
+            if ahora == antes and not pag.evaluate("!!__mapa._animatingZoom"):
+                break
+            antes = ahora
+        tocar(pag, '#btn-ubicacion')
+        try:
+            pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)", arg=APROX[lengua], timeout=6000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): tras ⌖ con ±5 km falta el aviso de ubicación aproximada ({pag.evaluate(leer)})')
+        d = pag.evaluate(leer)
+        despues = pag.evaluate("[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]")
+        if abs(despues[0] - antes[0]) > 0.002 or abs(despues[1] - antes[1]) > 0.002 or despues[2] != antes[2]:
+            fallos.append(f'origen único ({lengua}): con un lugar, ⌖ con ±5 km no debe mover el mapa a la zona ({antes} → {despues})')
+        if not d['nota'].startswith('Gros') or d['zonas'] or d['modo'] != 'lugar' or not d['tarjetas']:
+            fallos.append(f'origen único ({lengua}): con un lugar y ⌖ con ±5 km debe seguir mandando el lugar, sin la zona aproximada (#322) ({d})')
+        tapa = pag.evaluate("""() => { const a = document.querySelector('#aviso-breve').getBoundingClientRect();
+          return [...document.querySelectorAll('#cerca-nota, #cerca-panel button, #cerca-acciones button')].filter((e) => e.checkVisibility()).some((e) => {
+            const r = e.getBoundingClientRect(); return r.left < a.right && a.left < r.right && r.top < a.bottom && a.top < r.bottom; }); }""")
+        if tapa:
+            fallos.append(f'origen único ({lengua}): el aviso pasajero tapa la nota o los botones de Cerca')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-lugar-imprecisa-{lengua}-{ancho}.png')
+    ctx.close()
+
+    # (3) Denegar y conceder: ⌖ centra sin recargar
+    ctx, pag = abrir(None, False)
+    nota_empieza(pag, PERMISO[lengua], 'denegada')
+    ctx.grant_permissions(['geolocation'])
+    ctx.set_geolocation({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 25})
+    pag.evaluate("__mapa.setView([43.25, -2.05], 12, {animate: false}); 0")
+    tocar(pag, '#btn-ubicacion')
+    try:
+        pag.wait_for_function(f"window.estado.yo && Math.abs(__mapa.getCenter().lng - ({ORIGEN[1]})) < 0.01 && __mapa.getZoom() === 17", timeout=6000)
+    except PlaywrightTimeout:
+        fallos.append(f'origen único ({lengua}): tras denegar y conceder, ⌖ no centra sin recargar ({pag.evaluate(leer)})')
+    nota_empieza(pag, CERCA_DE_TI[lengua], 'tras conceder')
+    ctx.close()
+    print(f'origen único ({lengua}, {ancho} px): {len(fallos)} fallos', flush=True)
+    return fallos
 
 
 def comprobar_favoritos(pag, con_ubicacion, lengua, capturas=None):
@@ -3226,7 +3435,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             fallos.append(f'{donde}: al borrar el destino el viaje sigue dibujado')
         if con_ubicacion and not ev("[...document.querySelectorAll('.cerca-marca')].some((e) => e.checkVisibility())"):
             fallos.append(f'{donde}: al borrar el destino no vuelven las marcas de Cerca')
-        if not con_ubicacion and not ev("document.querySelector('#cerca-centro').checkVisibility()"):
+        if not con_ubicacion and not ev("document.querySelector('#cerca-nota').checkVisibility()"):
             fallos.append(f'{donde}: al borrar el destino no vuelve el panel de Cerca')
         foto('8-vuelta')
     except PlaywrightTimeout as e:
@@ -4426,12 +4635,13 @@ def main(argv=None) -> int:
         pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{a.lengua}')")
         if a.texto_grande:
             pag.add_init_script("localStorage.setItem('plataforma.textoGrande', 'si')")
-        # A9-1 (#176): con `humo.fallo` en la sesión, la ubicación falla con el código 3 (fallo temporal); con ubicación, se siembra un lugar elegido
-        # que el primer fix debe borrar
+        # A9-1 (#176): con `humo.fallo` en la sesión, la ubicación falla con el código 3 (fallo temporal); con ubicación, se siembra un «último lugar»
+        # (tras tocar ⌖, #295) que no manda sobre el GPS ni se borra
         pag.add_init_script("if (sessionStorage.getItem('humo.fallo')) { const g = navigator.geolocation; g.watchPosition = (ok, err) => { setTimeout(() => err({ code: 3, message: 'humo' }), 200); return 1; }; "
                             "g.getCurrentPosition = (ok, err) => { setTimeout(() => err({ code: 3, message: 'humo' }), 200); }; }")
         if a.con_ubicacion:
-            pag.add_init_script("if (!sessionStorage.getItem('humo.lugar')) { sessionStorage.setItem('humo.lugar', '1'); localStorage.setItem('plataforma.cerca.punto', JSON.stringify("
+            pag.add_init_script("if (!sessionStorage.getItem('humo.lugar')) { sessionStorage.setItem('humo.lugar', '1'); localStorage.setItem('plataforma.origen.modo', 'gps'); "
+                                "localStorage.setItem('plataforma.cerca.punto', JSON.stringify("
                                 f"{{lat: {ORIGEN[0] + 0.002}, lon: {ORIGEN[1]}, nombre: 'Centro del mapa', origen: 'centro'}})); }}")
         # El aviso de una vez («ahora están en Favoritos») ya visto, salvo cuando se prueba (comprobar_aviso_unico)
         pag.add_init_script("if (localStorage.getItem('plataforma.favoritos.visto') === null && !sessionStorage.getItem('humo.sinvisto')) localStorage.setItem('plataforma.favoritos.visto', 'si')")
@@ -4561,6 +4771,7 @@ def main(argv=None) -> int:
             fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
+            fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
