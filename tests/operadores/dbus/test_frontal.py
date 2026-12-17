@@ -589,7 +589,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
   // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
-  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     if (!fs.existsSync(`${dir}/${f}`)) continue;
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{[^}]*\} from .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
@@ -6652,6 +6652,538 @@ class TestCentrarUbicacion(unittest.TestCase):
         css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
         self.assertRegex(css, r'prefers-reduced-motion: reduce\)\s*\{[^}]*\.yo\.yo-pulso::after\s*\{[^}]*animation: none',
                          'con «reducir movimiento» el anillo no se anima')
+
+
+HARNES_CHINCHETA = r"""
+// #349: la chincheta. Un mapa de mentira con proyección de Mercator, el contenedor que recibe los gestos y una marca arrastrable.
+// getCenter lanza: si el módulo lo leyera, la prueba caería
+const dir = process.argv[2];
+globalThis.t = (x, d) => (d ? x.replace(/\{(\w+)\}/g, (_, k) => d[k] ?? '') : x);
+const els = {};
+const el = (id) => (els[id] ||= { id, hidden: true, textContent: '', ariaDisabled: null, onclick: null, classList: { toggle() {}, add() {}, remove() {} },
+  focus() { doc.activeElement = this; }, addEventListener(tipo, fn) { (this.l ||= {})[tipo] = fn; }, removeEventListener() {}, closest: () => null });
+const observadores = [];
+let vista = 'cerca';
+const doc = { activeElement: null, getElementById: el, l: {}, addEventListener(tipo, fn) { (this.l[tipo] ||= []).push(fn); },
+  removeEventListener(tipo, fn) { this.l[tipo] = (this.l[tipo] || []).filter((f) => f !== fn); },
+  body: { classList: { add(c) { doc.clases.add(c); }, remove(c) { doc.clases.delete(c); } }, dataset: {
+    get vista() { return vista; }, set vista(v) { vista = v; observadores.forEach((f) => f()); } } }, clases: new Set() };
+globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; } observe() { observadores.push(this.fn); } disconnect() { observadores.splice(observadores.indexOf(this.fn), 1); } };
+// El historial como el de Chromium: una lista con su posición; pushState corta lo que había delante; back()/forward() son asíncronos y se
+// aplican sobre la posición de ESE momento (no la de cuando se llamaron); avisan con popstate, con los oyentes en captura antes (como en
+// window). La entrada 0 es la página de antes de la app: llegar a ella es «salir de la app» (`salio`)
+const guardados = [], pops = [];
+globalThis.addEventListener = (tipo, fn, cap) => { if (tipo === 'popstate') pops.push({ fn, cap: !!cap }); };
+globalThis.removeEventListener = (tipo, fn) => { const i = pops.findIndex((x) => x.fn === fn); if (i >= 0) pops.splice(i, 1); };
+const hist = { entradas: [{ pagina: 'previa' }, {}], i: 1 };
+let seguirCerrado = 0, salio = 0;
+globalThis.addEventListener('popstate', () => { seguirCerrado++; });     // como seguir.js: cualquier popstate cerraría el seguimiento
+function popstate() {
+  const e = { parado: false, stopImmediatePropagation() { this.parado = true; }, stopPropagation() { this.parado = true; } };
+  for (const l of [...pops.filter((x) => x.cap), ...pops.filter((x) => !x.cap)]) { if (e.parado) break; l.fn(e); }
+}
+globalThis.history = { get state() { return hist.entradas[hist.i]; }, get length() { return hist.entradas.length; },
+  pushState(x) { hist.entradas.splice(hist.i + 1); hist.entradas.push(x); hist.i++; }, replaceState(x) { hist.entradas[hist.i] = x; },
+  back() { setTimeout(() => { if (hist.i > 0) { hist.i--; if (hist.i === 0) salio++; else popstate(); } }, 0); },
+  forward() { setTimeout(() => { if (hist.i < hist.entradas.length - 1) { hist.i++; popstate(); } }, 0); } };
+globalThis.localStorage = { getItem: () => null, setItem: (k) => guardados.push(k), removeItem: (k) => guardados.push(k) };
+const { Chincheta, puntoDelMapa, textoChincheta } = await import(dir + '/chincheta.js');
+
+const TAM = { x: 390, y: 700 };
+const proj = (lat, lon, z) => { const s = 256 * 2 ** z, r = lat * Math.PI / 180; return { x: (lon + 180) / 360 * s, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s }; };
+const unproj = (x, y, z) => { const s = 256 * 2 ** z; return { lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * y / s)), lng: x / s * 360 - 180 }; };
+const ev = {};
+let centro = { lat: 43.3183, lng: -1.9812 }, zoom = 16, movido = false;
+const escuchas = [];
+const contenedor = { addEventListener: (tipo, fn, cap) => escuchas.push({ tipo, fn, cap }), removeEventListener: (tipo, fn) => { const i = escuchas.findIndex((x) => x.tipo === tipo && x.fn === fn); if (i >= 0) escuchas.splice(i, 1); } };
+const mapa = {
+  getContainer: () => contenedor, getCenter() { throw new Error('la chincheta ha leído el centro del mapa'); },
+  latLngToContainerPoint(ll) { const lat = ll.lat ?? ll[0], lon = ll.lng ?? ll[1], c = proj(centro.lat, centro.lng, zoom), p = proj(lat, lon, zoom);
+    return { x: p.x - c.x + TAM.x / 2, y: p.y - c.y + TAM.y / 2 }; },
+  containerPointToLatLng(p) { const c = proj(centro.lat, centro.lng, zoom); return unproj(c.x + p.x - TAM.x / 2, c.y + p.y - TAM.y / 2, zoom); },
+  mouseEventToContainerPoint: (e) => ({ x: e.clientX, y: e.clientY }),       // el contenedor empieza en (0, 0)
+  setView(c, z) { centro = { lat: c[0] ?? c.lat, lng: c[1] ?? c.lng }; if (z) zoom = z; this.fire('moveend'); },
+  on(n, f) { (ev[n] ||= []).push(f); }, off(n, f) { ev[n] = (ev[n] || []).filter((x) => x !== f); }, fire(n) { (ev[n] || []).forEach((f) => f({})); },
+  dragging: { moved: () => movido },
+};
+let pin = null;
+const L = { divIcon: (o) => o, marker(ll, o) {
+  const elPin = { setAttribute(k, v) { this[k] = v; }, closest: (s) => (s.includes('chincheta-marca') || s.includes('leaflet-pane') ? elPin : null), l: {},
+    addEventListener(tipo, fn) { this.l[tipo] = fn; }, focus() { doc.activeElement = this; } };
+  pin = { ll: { lat: ll[0], lng: ll[1] }, o, el: elPin, h: {}, quitado: false, setLatLng(x) { this.ll = { lat: x[0], lng: x[1] }; return this; },
+    getLatLng() { return this.ll; }, on(n, f) { this.h[n] = f; return this; }, getElement() { return elPin; }, addTo() { return this; }, remove() { this.quitado = true; } };
+  return pin;
+} };
+const enMapa = { closest: (s) => (s.includes('leaflet-pane') ? {} : null) }, enControl = { closest: () => null };
+function lanzar(tipo, x, y, target = enMapa, extra = {}) {
+  const e = { type: tipo, clientX: x, clientY: y, target, isPrimary: true, parado: false, stopPropagation() { this.parado = true; }, preventDefault() {}, ...extra };
+  for (const l of [...escuchas]) if (l.tipo === tipo) l.fn(e);
+  if (tipo === 'pointermove') (doc.l.pointermove || []).forEach((f) => f(e));
+  return e;
+}
+const tocar = (x, y, target) => { movido = false; lanzar('pointerdown', x, y, target); return lanzar('click', x, y, target); };
+const llDe = (x, y) => { const ll = mapa.containerPointToLatLng({ x, y }); return { lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5) }; };
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+let candidatos = [];
+const estado = { todas: [{ nombre: 'Boulevard', lat: 43.3215, lon: -1.9848 }, { nombre: 'Lejana', lat: 43.25, lon: -1.9 }], yo: null, aprox: null };
+Chincheta.iniciar({ estado, L, mapa, candidatos: () => candidatos, doc });
+function abrir(inicial = null) {
+  const r = { confirmado: null, cancelado: 0, ubicacion: 0 };
+  centro = { lat: 43.3183, lng: -1.9812 }; zoom = 16; movido = false; pin = null; candidatos = []; guardados.length = 0; vista = 'cerca';
+  r.control = Chincheta.elegir({ inicial, alConfirmar: (p) => { r.confirmado = { p, n: p.nombre }; }, alCancelar: () => { r.cancelado++; }, alUsarUbicacion: () => { r.ubicacion++; } });
+  return r;
+}
+const leer = (r) => ({ abierta: Chincheta.abierta(), barra: !el('chincheta-barra').hidden, texto: el('chincheta-texto').textContent,
+  desactivado: el('chincheta-confirmar').ariaDisabled === 'true', pin: !!pin && !pin.quitado, confirmado: r.confirmado, cancelado: r.cancelado,
+  ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta') });
+const confirmar = () => el('chincheta-confirmar').onclick();
+const out = {};
+
+// 1. Abrir y esperar: desactivado, «Toca el mapa…», nada que confirmar
+let r = abrir();
+await espera(150);
+confirmar();
+out.abrir = { ...leer(r), oido: el('chincheta-oido').textContent };
+Chincheta.cerrar();
+out.cerrada = { ...leer(r) };
+
+// 2. Arrastrar el mapa: ni el click final ni otro con Leaflet diciendo «arrastre» eligen nada
+r = abrir();
+lanzar('pointerdown', 100, 300); mapa.fire('dragstart'); movido = true; centro = { lat: 43.319, lng: -1.982 }; mapa.fire('moveend');
+lanzar('click', 160, 340);
+lanzar('pointerdown', 100, 300); movido = true; lanzar('click', 100, 300);
+confirmar();
+out.arrastre = leer(r);
+
+// 3. Arrastrar y cambiar de pestaña antes de 1 s y a los 1,5 s
+for (const ms of [900, 1500]) {
+  r = abrir();
+  lanzar('pointerdown', 100, 300); mapa.fire('dragstart'); movido = true;
+  await espera(ms);
+  doc.body.dataset.vista = 'mapa';
+  await espera(200);
+  lanzar('click', 150, 300);
+  out['pestana' + ms] = leer(r);
+}
+
+// 4. Toque y, a los 300 ms, la app mueve el mapa: se entrega el punto del toque
+r = abrir();
+const t4 = llDe(200, 250);
+out.toqueParado = tocar(200, 250).parado;
+await espera(300);
+mapa.setView([43.30, -1.99], 14);
+confirmar();
+out.toqueSetView = { ...leer(r), esperado: t4 };
+
+// 5. Reencuadre a mitad de un arrastre del mapa: el dedo vuelve al mismo píxel, pero fue un arrastre
+r = abrir();
+lanzar('pointerdown', 120, 200); mapa.fire('dragstart'); movido = true; mapa.setView([43.31, -1.97]); lanzar('click', 120, 200);
+confirmar();
+out.reencuadreMapa = leer(r);
+
+// 6. Reencuadre a mitad de un arrastre de la chincheta: el punto donde se soltó (dedo + desfase con el que se cogió)
+r = abrir();
+tocar(200, 400);
+const cp = mapa.latLngToContainerPoint(pin.getLatLng());
+lanzar('pointerdown', cp.x + 2, cp.y - 20, pin.el);
+lanzar('pointermove', cp.x + 52, cp.y + 10, pin.el);
+mapa.setView([43.315, -1.975]);                       // la app reencuadra mientras se arrastra
+pin.ll = { lat: 43.0, lng: -2.5 };                    // Leaflet, desorientado, deja la marca donde no está el dedo
+pin.h.dragend({});
+lanzar('click', cp.x + 52, cp.y + 10, pin.el);        // el click que sigue al arrastre no mueve nada
+const t6 = llDe(cp.x + 50, cp.y + 30);
+confirmar();
+out.arrastrePin = { ...leer(r), esperado: t6 };
+
+// 7. Rueda y flechas sin chincheta: nada. Con la chincheta enfocada, las flechas la mueven 10 px (50 con Mayúsculas)
+r = abrir();
+lanzar('wheel', 200, 300);
+(doc.l.keydown || []).forEach((f) => f({ key: 'ArrowRight', preventDefault() {}, stopPropagation() {} }));
+out.teclasSinPin = leer(r);
+tocar(150, 300);
+let c7 = mapa.latLngToContainerPoint(pin.getLatLng());
+pin.el.l.keydown({ key: 'ArrowRight', shiftKey: false, preventDefault() {}, stopPropagation() {} });
+pin.el.l.keydown({ key: 'ArrowDown', shiftKey: true, preventDefault() {}, stopPropagation() {} });
+const t7 = llDe(c7.x + 10, c7.y + 50);
+confirmar();
+out.flechas = { ...leer(r), esperado: t7 };
+
+// 8. Inercia: tras un arrastre rápido el mapa sigue moviéndose; el toque que lo para no crea chincheta
+r = abrir();
+lanzar('pointerdown', 100, 300); mapa.fire('dragstart'); movido = true; lanzar('click', 200, 300);
+movido = false; lanzar('pointerdown', 220, 320); lanzar('click', 220, 320);       // aún sin moveend: inercia
+mapa.fire('moveend');
+confirmar();
+out.inercia = leer(r);
+
+// 9. ⌖ a los 2 s (aquí, 200 ms): precisa, cierra y avisa; aproximada, el modo sigue
+r = abrir();
+tocar(150, 300);
+await espera(200);
+el('btn-ubicacion').l.click();
+estado.aprox = { lat: 43.31, lon: -1.98, precision: 3000 };
+await espera(600);
+out.ubicacionAprox = leer(r);
+estado.aprox = null;
+estado.yo = { lat: 43.318, lon: -1.981, precision: 12, simulada: false, t: Date.now() };
+await espera(600);
+out.ubicacionPrecisa = leer(r);
+estado.yo = null;
+
+// 10. Toque fuera de Gipuzkoa
+r = abrir();
+centro = { lat: 43.6, lng: -1.5 };
+tocar(195, 350);
+confirmar();
+out.fuera = leer(r);
+Chincheta.cerrar();
+
+// 11. Toque sobre una parada (marca a 6 px del dedo): no llega a la ficha y lleva su nombre; un toque a un control no se toca
+r = abrir();
+const pb = mapa.latLngToContainerPoint([43.3215, -1.9848]);
+candidatos = [{ x: pb.x, y: pb.y, id: 'dbus:1', parada: estado.todas[0] }];
+const e11 = tocar(pb.x + 4, pb.y + 4);
+out.control = tocar(30, 30, enControl).parado;
+const t11 = llDe(pb.x + 4, pb.y + 4);
+confirmar();
+out.parada = { ...leer(r), parado: e11.parado, esperado: t11 };
+
+// `inicial`: se ve la chincheta, pero «Estoy aquí» no vale hasta que la persona la ponga o la mueva
+r = abrir({ lat: 43.3215, lon: -1.9848 });
+confirmar();
+out.inicial = leer(r);
+const cpi = mapa.latLngToContainerPoint(pin.getLatLng());
+pin.el.l.keydown({ key: 'ArrowLeft', shiftKey: false, preventDefault() {}, stopPropagation() {} });
+const ti = llDe(cpi.x - 10, cpi.y);
+confirmar();
+out.inicialMovida = { ...leer(r), esperado: ti };
+// Historial (decisión del director tras #355): abrir pone o reutiliza una entrada con el id de la sesión; cerrar sin Atrás la deja «libre»
+await espera(20);
+const len0 = history.length;
+r = abrir();
+out.abrirHist = { len: history.length - len0, marca: history.state.chincheta };
+r.control.cancelar();
+await espera(30);
+out.cancelarFuera = { ...leer(r), len: history.length - len0, marca: history.state.chincheta };
+for (let k = 0; k < 20; k++) { abrir(); Chincheta.cerrar(); }
+await espera(30);
+out.ciclos = history.length - len0;
+// Atrás con la chincheta abierta: «Cancelar», sin llegar a seguir.js
+r = abrir(); seguirCerrado = 0;
+history.back(); await espera(30);
+out.atras = { ...leer(r), seguir: seguirCerrado, salio };
+// a) elegir(); elegir(); cerrar(): no sale de la app, ni con un Atrás posterior
+let r1 = abrir(), r2 = abrir();
+Chincheta.cerrar(); await espera(30);
+out.a = { abierta: Chincheta.abierta(), salio, c1: r1.cancelado, c2: r2.cancelado };
+history.back(); await espera(30);
+out.aAtras = { abierta: Chincheta.abierta(), salio };
+// b) elegir(); elegir() + Atrás: cancela la segunda una vez, la primera nunca
+r1 = abrir(); r2 = abrir(); seguirCerrado = 0;
+history.back(); await espera(30);
+out.b = { abierta: Chincheta.abierta(), salio, c1: r1.cancelado, c2: r2.cancelado, seguir: seguirCerrado };
+// c) cancelar() + elegir() en el mismo manejador: la segunda sigue abierta y Atrás la cancela
+r1 = abrir(); r1.control.cancelar(); r2 = abrir();
+await espera(30);
+out.c = { abierta: Chincheta.abierta(), c1: r1.cancelado, c2: r2.cancelado };
+history.back(); await espera(30);
+out.cAtras = { abierta: Chincheta.abierta(), c2: r2.cancelado, salio };
+// e) cerrar con Atrás y luego Adelante: no reabre; un elegir() posterior funciona y Atrás lo cancela
+r1 = abrir(); history.back(); await espera(30);
+history.forward(); await espera(30);
+out.e = { abierta: Chincheta.abierta(), c1: r1.cancelado };
+r2 = abrir();
+out.eAbre = Chincheta.abierta();
+history.back(); await espera(30);
+out.eAtras = { abierta: Chincheta.abierta(), c2: r2.cancelado, salio };
+// Escape solo desde la barra o la chincheta
+r = abrir();
+doc.activeElement = { closest: () => null };
+(doc.l.keydown || []).forEach((f) => f({ key: 'Escape' }));
+out.escapeFuera = leer(r);
+doc.activeElement = el('chincheta-barra'); el('chincheta-barra').closest = (q) => (q.includes('chincheta-barra') ? el('chincheta-barra') : null);
+(doc.l.keydown || []).forEach((f) => f({ key: 'Escape' }));
+out.escapeBarra = leer(r);
+
+// Lo puro: nombre con la parada más cercana (< 300 m) y fuera
+out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])),
+  pilaLejana: puntoDelMapa(43.34, -1.95, estado.todas, estado.todas[1]) };
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
+
+
+HARNES_BOTON_UBICACION = r"""
+// #349: ⌖ sin ubicación. Un documento de mentira con el botón, su texto y la nota
+const dir = process.argv[2];
+globalThis.t = (x) => x;
+const { formaBoton, crearBotonUbicacion, pasosAjustes } = await import(dir + '/centrar.js');
+function montar({ permiso, estado, plataforma = null }) {
+  const els = {}, almacen = {};
+  const el = (id) => (els[id] ||= { id, hidden: id === 'nota-ubicacion', textContent: '', ariaLabel: '', clases: new Set(), onclick: null, l: {},
+    classList: { toggle(c, si) { si ? els[id].clases.add(c) : els[id].clases.delete(c); } }, addEventListener(tp, fn) { this.l[tp] = fn; },
+    querySelector: () => el('texto'), focus() { doc.activeElement = this; } });
+  const doc = { getElementById: el, activeElement: null };
+  globalThis.Capacitor = plataforma ? { isNativePlatform: () => true, getPlatform: () => plataforma } : undefined;
+  const tocados = [];
+  const b = crearBotonUbicacion({ estado, tocar: () => tocados.push(1), permiso: { estado: () => permiso.v }, doc,
+    almacen: { getItem: (k) => almacen[k] ?? null, setItem: (k, v) => { almacen[k] = v; } } });
+  const leer = () => ({ forma: b.forma(), texto: el('texto').textContent, etiqueta: el('btn-ubicacion').ariaLabel, nota: !el('nota-ubicacion').hidden,
+    pasos: el('nota-ubicacion-pasos').textContent, tocados: tocados.length, pildora: el('btn-ubicacion').clases.has('pildora'), tachada: el('btn-ubicacion').clases.has('tachada') });
+  return { b, el, leer, estado, permiso };
+}
+const out = {};
+// Por preguntar: píldora; tocarla pide la ubicación (no abre la nota)
+let m = montar({ permiso: { v: 'prompt' }, estado: { yo: null, aprox: null, ubicacion: 'pendiente' } });
+out.preguntar = m.leer();
+m.el('btn-ubicacion').onclick();
+out.preguntarTocado = m.leer();
+// …y el navegador contesta que no (PERMISSION_DENIED): la petición pasa por «pendiente» y acaba en «denegada»: la nota
+m.estado.ubicacion = 'denegada'; m.permiso.v = 'denied';
+m.b.pintar();
+out.denegadoTrasTocar = m.leer();
+m.el('nota-ubicacion-cerrar').onclick();
+m.b.pintar();
+out.trasNota = m.leer();
+m.el('btn-ubicacion').onclick();
+out.tachadaTocada = m.leer();
+// Ya denegado al abrir: tocar abre la nota sin volver a pedir
+m = montar({ permiso: { v: 'denied' }, estado: { yo: null, aprox: null, ubicacion: 'denegada' } });
+out.denegado = m.leer();
+m.el('btn-ubicacion').onclick();
+out.denegadoTocado = m.leer();
+// Con la zona aproximada o con ubicación: ⌖ de siempre
+m = montar({ permiso: { v: 'granted' }, estado: { yo: null, aprox: { lat: 43.3, lon: -1.98, precision: 3000 }, ubicacion: 'ok' } });
+out.aprox = m.leer();
+m.el('btn-ubicacion').onclick();
+out.aproxTocado = m.leer();
+// En la app de Android y de iOS, sus pasos
+m = montar({ permiso: { v: 'denied' }, estado: { yo: null, aprox: null, ubicacion: 'denegada' }, plataforma: 'android' });
+m.el('btn-ubicacion').onclick();
+out.android = m.leer().pasos;
+out.ios = pasosAjustes('ios');
+out.tabla = {
+  yo: formaBoton({ yo: {}, aprox: null, ubicacion: 'ok', permiso: 'granted', notaVista: false }),
+  arrancando: formaBoton({ yo: null, aprox: null, ubicacion: 'pendiente', permiso: 'granted', notaVista: false }),
+  sinApiFallo: formaBoton({ yo: null, aprox: null, ubicacion: 'fallo', permiso: null, notaVista: false }),
+  sinApiDenegada: formaBoton({ yo: null, aprox: null, ubicacion: 'denegada', permiso: null, notaVista: true }),
+  http: formaBoton({ yo: null, aprox: null, ubicacion: 'no-disponible', permiso: null, notaVista: false }),
+};
+console.log(JSON.stringify(out));
+process.exit(0);         // el botón repinta cada medio segundo: sin esto Node no acaba
+"""
+
+
+def _ejecutar_node(harnes, nombre):
+    node = shutil.which('node')
+    assert node, 'hace falta Node (la CI de GitHub lo trae)'
+    with tempfile.TemporaryDirectory() as d:
+        guion = Path(d) / nombre
+        guion.write_text(harnes, encoding='utf-8')
+        r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+    if r.returncode != 0:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+class TestChincheta349(unittest.TestCase):
+    """#349: elegir un punto tocando el mapa. Solo cuenta el toque de la persona, el arrastre de la chincheta o sus flechas; nunca el
+    centro del mapa. Lo entregado es, a 5 decimales, el último sitio donde la persona puso la chincheta. Las secuencias del estratega."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestChincheta349._salida is None:
+            TestChincheta349._salida = _ejecutar_node(HARNES_CHINCHETA, 'chincheta.mjs')
+        return TestChincheta349._salida
+
+    def desactivado(self, caso):
+        v = self.s[caso]
+        self.assertFalse(v['pin'], f'{caso}: no debe haber chincheta ({v})')
+        self.assertTrue(v['desactivado'], f'{caso}: «Estoy aquí» debe seguir desactivado ({v})')
+        self.assertIsNone(v['confirmado'], f'{caso}: no se entrega nada ({v})')
+
+    def entrega(self, caso):
+        v = self.s[caso]
+        self.assertIsNotNone(v['confirmado'], f'{caso}: «Estoy aquí» debía entregar el punto ({v})')
+        p = v['confirmado']['p']
+        self.assertEqual((p['lat'], p['lon']), (v['esperado']['lat'], v['esperado']['lon']), f'{caso}: lo entregado no es donde la persona la puso')
+        self.assertFalse(v['abierta'] or v['barra'] or v['pin'] or v['clase'], f'{caso}: al confirmar se cierra el modo ({v})')
+        return v
+
+    def test_el_modulo_no_lee_nunca_el_centro_del_mapa(self):
+        self.assertTrue((FRONTAL / 'chincheta.js').exists(), 'falta chincheta.js')
+        js = re.sub(r'/\*.*?\*/|//[^\n]*', '', (FRONTAL / 'chincheta.js').read_text(encoding='utf-8'), flags=re.S)
+        self.assertNotIn('getCenter', js, 'la chincheta no puede usar el centro del mapa (lo mueven la app, ⌖ y los encuadres)')
+        self.assertNotIn('getBounds', js)
+
+    def test_1_abrir_y_esperar_no_elige_nada(self):
+        self.desactivado('abrir')
+        v = self.s['abrir']
+        self.assertTrue(v['abierta'] and v['barra'] and v['clase'], v)
+        self.assertEqual(v['texto'], 'Toca el mapa donde estás')
+        self.assertEqual(v['oido'], 'Toca el mapa donde estás', 'la región viva lo anuncia al abrir')
+        self.assertFalse(self.s['cerrada']['barra'] or self.s['cerrada']['clase'], 'cerrar quita la barra')
+        self.assertEqual(self.s['cerrada']['cancelado'], 0, 'Chincheta.cerrar() no avisa (lo llama quien abrió)')
+
+    def test_2_arrastrar_el_mapa_no_elige_nada(self):
+        self.desactivado('arrastre')
+
+    def test_3_cambiar_de_pestana_cierra_como_cancelar_y_no_guarda_nada(self):
+        for ms in (900, 1500):
+            v = self.s[f'pestana{ms}']
+            self.assertFalse(v['abierta'] or v['barra'] or v['pin'] or v['clase'], f'a los {ms} ms: el modo sigue abierto ({v})')
+            self.assertEqual(v['cancelado'], 1, f'a los {ms} ms: cambiar de pestaña es «Cancelar»')
+            self.assertIsNone(v['confirmado'])
+            self.assertEqual(v['guardados'], 0, f'a los {ms} ms: no se guarda nada en el móvil')
+
+    def test_4_toque_y_la_app_mueve_el_mapa_se_entrega_el_toque(self):
+        self.assertTrue(self.s['toqueParado'], 'el toque no llega a Leaflet ni a las marcas')
+        self.entrega('toqueSetView')
+
+    def test_5_reencuadre_a_mitad_de_arrastre_del_mapa(self):
+        self.desactivado('reencuadreMapa')
+
+    def test_6_reencuadre_a_mitad_de_arrastre_de_la_chincheta_queda_donde_se_solto(self):
+        self.entrega('arrastrePin')
+
+    def test_7_rueda_y_flechas(self):
+        self.desactivado('teclasSinPin')
+        self.entrega('flechas')
+
+    def test_8_la_inercia_no_crea_chincheta(self):
+        self.desactivado('inercia')
+
+    def test_9_ubicacion_precisa_cierra_y_aproximada_sigue(self):
+        a = self.s['ubicacionAprox']
+        self.assertTrue(a['abierta'] and a['pin'], f'con una aproximada el modo sigue ({a})')
+        self.assertFalse(a['desactivado'])
+        p = self.s['ubicacionPrecisa']
+        self.assertFalse(p['abierta'] or p['barra'] or p['pin'], f'con una precisa se cierra ({p})')
+        self.assertEqual((p['ubicacion'], p['cancelado']), (1, 0), 'y se usa la ubicación (alUsarUbicacion)')
+        self.assertIsNone(p['confirmado'])
+
+    def test_10_toque_fuera_de_gipuzkoa(self):
+        v = self.s['fuera']
+        self.assertTrue(v['pin'] and v['desactivado'], v)
+        self.assertEqual(v['texto'], 'Fuera de Gipuzkoa')
+        self.assertIsNone(v['confirmado'])
+        self.assertEqual(self.s['puro']['fuera'], 'Fuera de Gipuzkoa')
+
+    def test_11_toque_sobre_una_parada_no_abre_ficha_y_lleva_su_nombre(self):
+        v = self.entrega('parada')
+        self.assertTrue(v['parado'], 'el click no sigue hasta la marca (no abre la ficha ni la pila)')
+        self.assertEqual(v['confirmado']['n'], 'Junto a Boulevard')
+        self.assertEqual((v['confirmado']['p']['parada'], v['confirmado']['p']['origen']), ('Boulevard', 'parada'))
+        self.assertFalse(self.s['control'], 'un toque a un control del mapa (fuera de los panes) sigue su camino')
+
+    def test_inicial_se_ve_pero_solo_vale_lo_que_pone_la_persona(self):
+        v = self.s['inicial']
+        self.assertTrue(v['pin'] and v['abierta'], v)
+        self.assertTrue(v['desactivado'], f'con solo la posición inicial, «Estoy aquí» no vale ({v})')
+        self.assertIsNone(v['confirmado'])
+        self.assertEqual(self.entrega('inicialMovida')['confirmado']['p']['nombre'], 'Junto a Boulevard')
+
+    def test_historial_una_entrada_que_se_reutiliza_y_nunca_vuelve_atras(self):
+        # Decisión del director tras #355: sin back() propio (en Chromium se aplicaba después del pushState siguiente y sacaba de la app)
+        self.assertTrue((FRONTAL / 'chincheta.js').exists(), 'falta chincheta.js')
+        js = re.sub(r'/\*.*?\*/|//[^\n]*', '', (FRONTAL / 'chincheta.js').read_text(encoding='utf-8'), flags=re.S)
+        self.assertNotIn('.back(', js, 'la chincheta no vuelve atrás en el historial')
+        self.assertLessEqual(self.s['abrirHist']['len'], 1, 'abrir pone una entrada o reutiliza la libre de antes')
+        self.assertNotIn(self.s['abrirHist']['marca'], (None, 'libre'), 'con el id de la sesión')
+        v = self.s['cancelarFuera']
+        self.assertFalse(v['abierta'] or v['barra'] or v['pin'], v)
+        self.assertEqual(v['cancelado'], 0, 'cancelar() lo llama quien abrió: no vuelve a avisar')
+        self.assertEqual((v['len'], v['marca']), (self.s['abrirHist']['len'], 'libre'), 'cerrar deja la entrada libre, sin volver atrás')
+        self.assertLessEqual(self.s['ciclos'], 1, '20 ciclos de abrir y cerrar: como mucho una entrada de más')
+
+    def test_secuencias_del_revisor_sin_salir_de_la_app(self):
+        v = self.s['atras']
+        self.assertFalse(v['abierta'] or v['barra'], v)
+        self.assertEqual((v['cancelado'], v['seguir'], v['salio']), (1, 0, 0), f'Atrás con la chincheta abierta es «Cancelar» y no llega a seguir.js ({v})')
+        self.assertEqual(self.s['a'], {'abierta': False, 'salio': 0, 'c1': 0, 'c2': 0}, 'a) elegir; elegir; cerrar')
+        self.assertEqual(self.s['aAtras']['salio'], 0, 'a) un Atrás posterior gasta la entrada libre y no sale')
+        self.assertEqual(self.s['b'], {'abierta': False, 'salio': 0, 'c1': 0, 'c2': 1, 'seguir': 0}, 'b) elegir; elegir; Atrás')
+        self.assertEqual(self.s['c'], {'abierta': True, 'c1': 0, 'c2': 0}, 'c) cancelar() y elegir() seguidos: la segunda sigue')
+        self.assertEqual(self.s['cAtras'], {'abierta': False, 'c2': 1, 'salio': 0}, 'c) y Atrás la cancela')
+        self.assertEqual(self.s['e'], {'abierta': False, 'c1': 1}, 'e) Atrás y Adelante no reabre')
+        self.assertTrue(self.s['eAbre'])
+        self.assertEqual(self.s['eAtras'], {'abierta': False, 'c2': 1, 'salio': 0}, 'e) un elegir() posterior se cancela con Atrás')
+
+    def test_escape_solo_desde_la_chincheta_o_su_barra(self):
+        self.assertTrue(self.s['escapeFuera']['abierta'], 'Escape con el foco en otra parte no cancela')
+        self.assertFalse(self.s['escapeBarra']['abierta'], 'Escape en la barra cancela')
+        self.assertEqual(self.s['escapeBarra']['cancelado'], 1)
+
+    def test_la_barra_va_antes_que_la_chincheta_al_tabular(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('id="chincheta-barra"', html, 'falta la barra de la chincheta')
+        self.assertLess(html.index('id="chincheta-barra"'), html.index('id="mapa"'), 'la barra, antes del mapa en el orden del tabulador')
+
+    def test_nombre_por_la_parada_mas_cercana_a_menos_de_300_m(self):
+        self.assertEqual(self.s['puro']['cerca']['parada'], 'Boulevard')
+        self.assertEqual((self.s['puro']['lejos']['parada'], self.s['puro']['lejos']['origen']), (None, 'mapa'))
+        self.assertIsNone(self.s['puro']['pilaLejana']['parada'], 'una pila tocada de lejos (a 22 px, de lejos casi 1 km) no da nombre')
+
+    def test_barra_y_region_viva_en_la_pagina(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertRegex(html, r'id="chincheta-oido" role="status" aria-live="polite"', 'la región viva está siempre en la página')
+        self.assertRegex(html, r'id="chincheta-confirmar" aria-disabled="true"', '«Estoy aquí» empieza desactivado (y enfocable)')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'\.chincheta-barra button \{[^}]*min-height: 48px', 'botones de la barra de 48 px')
+
+
+class TestBotonUbicacion349(unittest.TestCase):
+    """#349: ⌖ sin ubicación es «Activar ubicación»; por preguntar lo pide; denegado, abre los pasos de los ajustes; tras verlos, ⌖ tachado."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestBotonUbicacion349._salida is None:
+            TestBotonUbicacion349._salida = _ejecutar_node(HARNES_BOTON_UBICACION, 'boton.mjs')
+        return TestBotonUbicacion349._salida
+
+    def test_por_preguntar_es_pildora_y_el_toque_lo_pide(self):
+        self.assertEqual((self.s['preguntar']['forma'], self.s['preguntar']['texto']), ('pildora', 'Activar ubicación'))
+        self.assertTrue(self.s['preguntar']['pildora'])
+        self.assertEqual(self.s['preguntar']['etiqueta'], 'Activar ubicación', 'el nombre accesible es el texto visible')
+        self.assertEqual((self.s['preguntarTocado']['tocados'], self.s['preguntarTocado']['nota']), (1, False))
+
+    def test_un_no_del_navegador_tras_tocar_abre_la_nota_con_los_pasos(self):
+        v = self.s['denegadoTrasTocar']
+        self.assertTrue(v['nota'], v)
+        self.assertEqual(v['pasos'], 'Candado de la barra de direcciones › Ubicación › Permitir')
+
+    def test_denegado_abre_la_nota_sin_volver_a_pedir(self):
+        self.assertEqual(self.s['denegado']['forma'], 'pildora')
+        v = self.s['denegadoTocado']
+        self.assertEqual((v['nota'], v['tocados']), (True, 0), v)
+
+    def test_tras_ver_la_nota_queda_tachado_con_forma_no_solo_color(self):
+        v = self.s['trasNota']
+        self.assertEqual((v['forma'], v['texto'], v['tachada'], v['pildora']), ('tachada', '', True, False), v)
+        self.assertEqual(v['etiqueta'], 'Ubicación desactivada')
+        self.assertTrue(self.s['tachadaTocada']['nota'], 'el ⌖ tachado vuelve a enseñar los pasos')
+        svg = re.search(r'id="btn-ubicacion".*?</button>', (FRONTAL / 'index.html').read_text(encoding='utf-8'), re.S).group(0)
+        self.assertIn('class="tacha"', svg, 'la raya del ⌖ tachado es un trazo del dibujo')
+
+    def test_con_zona_aproximada_es_el_boton_de_siempre(self):
+        self.assertEqual((self.s['aprox']['forma'], self.s['aprox']['texto']), ('normal', ''))
+        self.assertEqual(self.s['aprox']['etiqueta'], 'Mi ubicación')
+        self.assertEqual((self.s['aproxTocado']['tocados'], self.s['aproxTocado']['nota']), (1, False))
+
+    def test_pasos_en_android_e_ios(self):
+        self.assertEqual(self.s['android'], 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación')
+        self.assertEqual(self.s['ios'], 'Ajustes › Privacidad y seguridad › Localización › Garaiz')
+
+    def test_tabla_de_formas(self):
+        self.assertEqual(self.s['tabla'], {'yo': 'normal', 'arrancando': 'normal', 'sinApiFallo': 'pildora', 'sinApiDenegada': 'tachada', 'http': 'normal'})
+
+    def test_pildora_de_44_px(self):
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'#btn-ubicacion\.pildora \{[^}]*min-height: 44px')
 
 
 HARNES_BIENVENIDA_CENTRA = r"""

@@ -53,6 +53,14 @@
   </header>
 
   <main class="zona-mapa">
+    <!-- #349 (chincheta.js): la barra de la chincheta, antes del mapa para que el tabulador llegue a ella antes que a la chincheta -->
+    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-texto" tabindex="-1" hidden>
+      <p class="chincheta-texto" id="chincheta-texto"></p>
+      <button type="button" class="boton-borde" id="chincheta-cancelar">Cancelar</button>
+      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Estoy aquí</button>
+    </div>
+    <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
+    <!-- #349: fin de la barra -->
     <div id="mapa" aria-label="Mapa con los autobuses"></div>
 
     <!-- Filtro compacto: una sola fila deslizable -->
@@ -66,9 +74,17 @@
     <!-- Controles cuadrados como en la app -->
     <div class="controles controles-arriba">
       <button class="control" id="btn-ubicacion" aria-label="Mi ubicación">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/><path class="tacha" d="M3 3l18 18" stroke-width="2.6" stroke-linecap="round"/></svg><span class="control-texto"></span>
       </button>
     </div>
+    <!-- #349 (chincheta.js y centrar.js): inicio -->
+    <!-- ⌖ sin permiso: cómo activarlo en los ajustes -->
+    <div class="nota-ubicacion" id="nota-ubicacion" role="dialog" aria-labelledby="nota-ubicacion-titulo" aria-describedby="nota-ubicacion-pasos" tabindex="-1" hidden>
+      <p class="nota-ubicacion-titulo" id="nota-ubicacion-titulo">Ubicación desactivada</p>
+      <p id="nota-ubicacion-pasos"></p>
+      <button type="button" class="boton-borde" id="nota-ubicacion-cerrar">Cerrar</button>
+    </div>
+    <!-- #349 (chincheta.js y centrar.js): fin -->
     <!-- Al entrar por primera vez: qué sueles coger (se cambia luego en la fila de arriba) -->
     <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" hidden>
       <div class="bienvenida-caja">
