@@ -1,7 +1,7 @@
 # Cómo llevamos los issues
 
 Los issues de GitHub son el libro de instrucciones del proyecto: ahí quedan las órdenes del director, las tareas del
-equipo, las decisiones y cómo se cumplieron. Esta guía la mantiene el **archivero** (`.claude/agents/archivero.md`).
+equipo, las decisiones y cómo se cumplieron. Esta guía la mantiene el maestro; el **archivero** (`.claude/agents/archivero.md`) la aplica y propone cambios.
 
 ## Tipos
 - **Orden de la dirección**: etiqueta `direccion`, cuerpo firmado «— dirección general». La escribe el director; el
