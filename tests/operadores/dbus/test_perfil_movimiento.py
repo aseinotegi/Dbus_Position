@@ -104,28 +104,11 @@ class TestDondeEspera(unittest.TestCase):
         self.assertTrue(all(en_ancla(m, lista) for m in quieto),
                         f'parado fuera de parada o semáforo: {[round(m) for m in quieto if not en_ancla(m, lista)]}')
 
-    def test_lejos_de_toda_parada_avanza_despacio_en_vez_de_quedarse_quieto(self):
+    def test_sin_parada_cerca_espera_donde_esta_como_antes(self):
         base = PARADAS_M[4] + 40          # recién dejada atrás S4 y la siguiente, S5, lejos (160 m)
         d = self.dibujo(PARADAS_M[2] + 30, base=base, retraso_s=0)
         self.assertGreater(pm.ancla_siguiente(d.lista_anclas, base) - base, pm.HASTA_ANCLA_M)
-        llegada = None
-        for s in range(0, 200, 10):
-            t = d.recibido + timedelta(seconds=s)
-            m, sig = d.posicion(t), d.posicion(t + timedelta(seconds=10))
-            self.assertGreaterEqual(m, d.crudo(t) - 1e-6, 'nunca por detrás de la estimación')
-            if m < PARADAS_M[5] - 1:
-                self.assertGreater(sig - m, pm.RADIO_ANCLA_M / 10, f'quieto en mitad del tramo en {m:.0f} m')
-            elif llegada is None:
-                llegada = s
-        self.assertIsNotNone(llegada)
-        self.assertLess(abs(d.crudo(d.recibido + timedelta(seconds=llegada)) - PARADAS_M[5]), 60,
-                        'llega a la parada siguiente cuando llega la estimación')
-
-    def test_si_la_estimacion_no_lo_alcanza_antes_de_retenerse_espera_donde_esta(self):
-        base = PARADAS_M[8] - 150                       # más allá de todo lo que alcanzará la estimación
-        d = self.dibujo(PARADAS_M[1] + 10, base=base, retraso_s=0)
-        self.assertLess(d.cap, pm.ancla_siguiente(d.lista_anclas, base))
-        self.assertEqual(d.posicion(d.recibido + timedelta(seconds=30)), base)
+        self.assertEqual(d.posicion(d.recibido + timedelta(seconds=10)), base)
 
     def test_al_retenerse_se_queda_en_la_ultima_parada_o_semaforo_antes_del_punto(self):
         sem = PARADAS_M[3] + 70
