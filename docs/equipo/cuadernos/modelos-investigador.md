@@ -16,6 +16,19 @@ Experimentos de posición y llegada. Máximo 80 líneas; lo viejo se borra. Cada
   error 103,2 m (103,0) y p90 312,0 (311,8). Ir hasta 250 m (C) rompe el p90 (+3,1 m). Línea 41: +14,7 m de mediana.
 - El 87 % del parado-fuera era «nunca hacia atrás»: el GPS nuevo deja la estimación por detrás de lo dibujado.
 
+## Plan v2 (#358, 17/12/2026)
+- Diagnosticar en el bucle del evaluador (`medir_viaje_pausas` con `segmentos`) da la causa por segundo: lo que el
+  probador vio en la calle (Herrera, Gros, Larratxo) salió en 1 día de investigación con cifras (18,8 esperas/km en
+  rachas, 62 % de esperas largas por GPS detrás, 40 % de saltos > 300 m al cambiar de viaje).
+- La medida es por viaje: lo que pasa entre viajes (el salto en cabecera) no lo ve nadie hasta que se encadena por
+  vehículo. Mirar siempre los bordes del viaje.
+- El tiempo se conserva: un tope o menos anclas no quitan espera, la mueven (a la parada, o al error). Antes de
+  proponer un tope, decir adónde va el tiempo que quita (#365, P3: +27 s de p90 en parada, +12 m de error).
+- Un arranque o una espera en un punto que no es ancla (el punto de arranque) también es PARADO-FUERA: revisar todos
+  los sitios donde `posicion` puede quedarse quieta, no solo el perfil (#358, cambio 1).
+- `sudo … conexion-investigacion` imprime la URL con la contraseña: guardarla directo en un fichero 600, nunca por
+  pantalla (un `sed 's/password=…'` no la tapa en formato URL).
+
 ## Errores que no se repiten
 - **No arreglar la métrica en vez del problema**: el avance lento fuera de zona (fe628fb, revertido) bajaba
   PARADO-FUERA sin que el bus esperase en una parada. Preguntarse qué vería el director, no qué cuenta la medida (#328).

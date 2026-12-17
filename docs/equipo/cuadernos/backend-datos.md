@@ -14,7 +14,6 @@ o issue.
 - **Trenes sin espuelas ni quiebros (#240)**: espuelas cortas y giros > 90° fuera; estación a ≤ 15 m. `red.VERSION` 6.
 - **Nombre hacia fuera en un sitio (#276)**: `plataforma/comun/identidad.py` (nombre, web, `USER_AGENT`, contacto).
   Toda petición nueva a terceros lo importa de ahí; los User-Agent de `despliegue/` y `vigilancia/` son de operacion.
-
 - **Moveuskadi con respaldo por la pública (#314)**: toda descarga de la ruta directa del almacén S3
   (`PREFIJO_DIRECTO`) pasa por `catalogo.abrir`: con 403 (S3 da 403, no 404, si no existe), 404 o error de red
   reintenta **una vez** por `PREFIJO_PUBLICO` (que redirige) con las mismas cabeceras e imprime el fallo y la URL
@@ -25,6 +24,11 @@ o issue.
   de `Predictor.dibujo(..., marcha=True)` (zona del investigador: no se copia) y `via.plan` lleva 31 metros a 1 s.
   Un dibujo por vehículo y GPS en `Motor.dibujos` (LRU, `MAX_DIBUJOS`, se olvidan con la fusión); respuesta
   guardada 1 s con `plan.edad_s` (de ~20 a ~106 peticiones/s con 150 buses). Contrato en el README de Dbus.
+- **Interruptor por entorno (orden #350)**: `--plan-dibujo` toma su valor por defecto de `MAPA_PLAN_DIBUJO` (solo
+  «1», «si», «sí», «true» encienden; un valor raro deja apagado y avisa). Apagar = variable a 0 y
+  `docker compose up -d dbus-mapa`. `dbus-simulacion` hereda el `environment` de `dbus-mapa` (`extends`): el compose
+  la apaga a propósito. Los semáforos se leen **una vez** por proceso (`tiempos_de_tramo._SEMAFOROS`, también la
+  lista vacía si falta el fichero): tras generar `semaforos.json`, reiniciar el mapa.
 
 ## Trampas de la zona
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
@@ -45,9 +49,8 @@ o issue.
   (6 h) entre generaciones fallidas y esperas de 60 s y 300 s entre intentos de una descarga (#226, Q36).
 - **Cambiar la consulta de una capa** cambia su fichero (`ARCHIVO`): si no, la guardada no se renueva hasta pasar sus
   7 días (#222). Cambiar solo la fuente sin cambiar el contenido (#226) no lo necesita.
-
-- **Antes de arreglar, mirar qué código corre en producción** (producción aún no tenía #222; su `/api/v1/linea` da
-  el trazado aligerado a 400 puntos, no los índices de `shapes.txt`, #240).
+- **Antes de arreglar o encender, mirar qué código corre en producción**: no tenía #222 (#240); #337/#338 se fusionaron
+  tras el despliegue de las 04:00 y encender hoy pide despliegue manual (#350).
 - **Cortes de trazado**: el que menos puntos quita y 15 m como mucho por estación; «el que más quita» se llevaba vía
   buena (Zaldibar, Amara). Retrocesos: si salen en los dos sentidos es la curva real, no un defecto (#240).
 
@@ -58,14 +61,11 @@ o issue.
   (solo `osm/`, `vias/`, `bici/`; `red/gtfs/` intacto; cwd vacío) (#226).
 - «Falla antes del arreglo»: cambiar la firma de una clase hace que las pruebas *adaptadas* fallen con `TypeError`, que
   el workflow no admite; a la rama `*/prueba-*` van solo las pruebas nuevas (#226).
-
 - Retroceso de un tren estimado: `vehiculos.Geometria` refrescada cada 30 s desde cualquier instante, sobre una vía
   sintética recta (x no baja). Las pruebas que solo comprueban lo que no cambia pasan en main: no van a la rama
   `*/prueba-*` (#240).
-
 - «Falla antes del arreglo» no admite un `HTTPError`/`URLError` sin capturar como fallo: envolver la llamada y
   convertirlo en `self.fail` (`_sin_fallo` en `test_moveuskadi_publica.py`, #314).
-
 - «Sin la opción, igual que hoy»: además de la prueba, comparar byte a byte el JSON de `datos()` de main y de la rama
   con el mismo escenario (guion en el scratchpad, 27 peticiones, #326). Pruebas del Motor sin construirlo:
   `object.__new__(Motor)` con lo justo y la fusión a mano (`test_plan_dibujo_mapa.py`).

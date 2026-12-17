@@ -170,27 +170,48 @@ class Predictor:
                     return float(fila[0])
         return ESPERA_PARADA_S
 
-    def curva(self, shape, rec, metros, t_local, horizonte_s, factor=1.0, limite_m=None, marcha=False):
-        """``Curva`` (segundo, metros) con las pausas, desde el inicio del tramo que contiene ``metros``."""
+    def curva(self, shape, rec, metros, t_local, horizonte_s, factor=1.0, limite_m=None, marcha=False,
+              semaforos_m=None, tope_semaforo_s=None, marcha_sobrante=False):
+        """``Curva`` (segundo, metros) con las pausas, desde el inicio del tramo que contiene ``metros``.
+        ``semaforos_m``: los del trazado si es None."""
         from .perfil_movimiento import construir_curva
 
         def tiempo(i, t):
             dur, fuente = self.tiempo_tramo(shape, rec, i, t)
             return dur * factor, fuente
         return construir_curva(rec, metros, tiempo, lambda i, t: self.espera_parada(rec, i, t),
-                               self.semaforos_de(shape, rec), t_local, horizonte_s, limite_m, marcha)
+                               self.semaforos_de(shape, rec) if semaforos_m is None else semaforos_m, t_local,
+                               horizonte_s, limite_m, marcha, tope_semaforo_s, marcha_sobrante)
 
     def dibujo(self, shape, rec, metros, salida_utc, recibido_utc, retener_s, limite_m=None, base=None, factor=1.0,
-               marcha=False):
+               marcha=False, ajustes=None, espera_desde=None, arranque=None):
         """``Dibujo`` del bus desde un GPS en ``metros`` que puede avanzar desde ``salida_utc`` (hora del GPS, o de
-        salida en cabecera) y se recibió en ``recibido_utc``."""
-        from .perfil_movimiento import Dibujo, anclas
+        salida en cabecera) y se recibió en ``recibido_utc``.
+
+        Plan v2 (#358), solo con ``marcha`` y ``ajustes`` (``perfil_movimiento.AjustesMarcha``; sin ellos, todo
+        igual que antes y ``espera_desde`` y ``arranque`` no se usan): semáforos agrupados, tope de espera en
+        semáforo, ``espera_desde`` (``Dibujo.quieto_desde`` del dibujo anterior del mismo viaje en el instante de
+        este) y ``arranque`` = (metros, instante) al encadenar con el viaje anterior (``arranque_encadenado``)."""
+        from .perfil_movimiento import Dibujo, agrupar_semaforos, anclas
         tope = rec.largo if limite_m is None else min(rec.largo, limite_m)
         horizonte = (recibido_utc - salida_utc).total_seconds() + retener_s + 60
-        curva = self.curva(shape, rec, metros, salida_utc.astimezone(), max(60.0, horizonte), factor, tope, marcha)
+        paradas = [d for _, d in rec.paradas]
+        sems = self.semaforos_de(shape, rec)
+        v2 = marcha and ajustes is not None
+        if v2:
+            sems = agrupar_semaforos(paradas, sems, ajustes.agrupar_m, ajustes.grupo_max_m, ajustes.absorber_parada_m)
+        curva = self.curva(shape, rec, metros, salida_utc.astimezone(), max(60.0, horizonte), factor, tope, marcha,
+                           sems if v2 else None, ajustes.tope_semaforo_s if v2 else None,
+                           v2 and ajustes.marcha_sobrante)
         origen = salida_utc - timedelta(seconds=curva.tiempo_de(metros))
-        lista = anclas([d for _, d in rec.paradas], self.semaforos_de(shape, rec))
-        return Dibujo(curva, origen, metros, salida_utc, recibido_utc, retener_s, tope, lista, base, marcha=marcha)
+        lista = anclas(paradas, sems)
+        if not v2:
+            return Dibujo(curva, origen, metros, salida_utc, recibido_utc, retener_s, tope, lista, base, marcha=marcha)
+        return Dibujo(curva, origen, metros, salida_utc, recibido_utc, retener_s, tope, lista, base, marcha=marcha,
+                      paradas_m=tuple(paradas), tope_semaforo_s=ajustes.tope_semaforo_s, espera_desde=espera_desde,
+                      arranque=arranque if base is None else None, v_alcance=ajustes.v_alcance,
+                      arranque_solo_delante=ajustes.arranque_solo_delante,
+                      retencion_en_parada=ajustes.retencion_en_parada, marcha_sobrante=ajustes.marcha_sobrante)
 
     def eta(self, shape, rec, metros, t_local, metros_destino, factor=1.0):
         """Segundos estimados para ir de ``metros`` a ``metros_destino``. Devuelve (segundos, fuente)."""

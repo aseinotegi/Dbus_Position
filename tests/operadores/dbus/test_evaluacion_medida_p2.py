@@ -75,7 +75,7 @@ class TestRetrasoDeConsulta(unittest.TestCase):
         vistos = nav.vistos(CLAVE, recibidos, 20)
         tramos = [s for seg in segmentos for s in seg]
         self.assertEqual([s[0] for s in tramos], [v for v, w in zip(vistos, vistos[1:]) if w > v])
-        self.assertTrue(all(a < b for a, b, _d in tramos))
+        self.assertTrue(all(s[0] < s[1] for s in tramos))
         self.assertTrue(any(v > r for v, r in zip(vistos, recibidos)))
 
     def test_hasta_verlo_el_servidor_sigue_con_el_dibujo_anterior(self):
@@ -101,7 +101,8 @@ class TestRetrasoDeConsulta(unittest.TestCase):
                                                             recibidos[3], recibidos[4], recibidos[5]]):
             medir(fabrica, situados, 20)
         self.assertNotIn(situados[1][1], llamadas)
-        self.assertEqual(llamadas, [situados[i][1] for i in (0, 2, 3, 4)])
+        # el último GPS también se dibuja (el servidor lo muestra hasta MAX_ESTIMACION_S; ficha P3), sin medirse
+        self.assertEqual(llamadas, [situados[i][1] for i in (0, 2, 3, 4, 5)])
 
 
 class TestAnclaje(unittest.TestCase):
