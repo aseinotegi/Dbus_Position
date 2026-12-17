@@ -37,17 +37,17 @@ o issue.
 - **Límites con papeles que no cuadran**: Zaldibia tiene como `inner` tramos que son su contorno y Aia un enclave de
   Zarautz. Usar todos los anillos y contar par/impar; unir tramos siguiendo el orden de miembros y prefiriendo el que
   cierra (`osm.anillos`); cuatro tramos se juntan en un punto entre Ataun y Zaldibia (#241).
-- **Python dentro del proceso de la API**: un bucle de 30 s en segundo plano comparte el GIL con las peticiones;
-  aceptable una vez por semana, no para algo frecuente (#226).
+- **Python en el proceso de la API** comparte el GIL: un bucle de 30 s, solo semanal (#226).
 - **Filtros de pyosmium en C++**: sin `TagFilter` previo, pasar el millón de vías a Python tarda 25 s en vez de 2 (#226).
 - **Geofabrik**: la ruta del País Vasco es `europe/spain/pais-vasco/pais-vasco-latest.osm.pbf` (la antigua sin
   subcarpeta da 301) y «latest» redirige (307) al fichero del día: aceptar redirecciones **solo** dentro de
   `download.geofabrik.de`. El md5 de «latest» puede cambiar entre bajar el md5 y el fichero: se reintenta (#226).
-- **El extracto llega hasta 1,66° O**: cubre Hendaia. Fuera de él (Bizkaia más allá de Traña, Navarra) no hay datos (#226).
-- **Reintentos sin espera**: una capa que falla relanzaba la generación con cada petición. Ahora `ESPERA_FALLO_S`
-  (6 h) entre generaciones fallidas y esperas de 60 s y 300 s entre intentos de una descarga (#226, Q36).
-- **Cambiar la consulta de una capa** cambia su fichero (`ARCHIVO`): si no, la guardada no se renueva hasta pasar sus
-  7 días (#222). Cambiar solo la fuente sin cambiar el contenido (#226) no lo necesita.
+- **Reintentos**: `ESPERA_FALLO_S` (6 h) entre generaciones fallidas, 60 y 300 s entre intentos (#226, Q36).
+- **Cambiar la consulta de una capa** cambia su `ARCHIVO`, o la guardada no se renueva en 7 días (#222).
+- **Paradas sobre el trazado (`Recorrido.__init__`, #326)**: la pasada se elige como siempre (menos metros a ≤ 40 m
+  y por delante de la anterior − 30 m, con la posición sin ajustar) y luego se sigue el trazado mientras se acerca a
+  la parada. Antes quedaba el final de un tramo anterior (mediana 18 m antes, 26 % a > 30 m). Medir con el GTFS
+  público de Dbus antes y después (pasadas, orden de 215 combinaciones, 3 desordenadas en el propio GTFS).
 
 - **Antes de arreglar, mirar qué código corre en producción**: #240 describía el túnel viejo «en los trazados
   saneados», pero producción aún no tenía #222 (fusionado de día, se despliega de noche). `/api/v1/linea` de
