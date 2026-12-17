@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Referencia de P2 remedida (#347)
+
+- El evaluador remide la referencia de P2 (#334) con el método de la adenda 2 (retraso de consulta 0–20 s y las dos posiciones de parada) y la publica antes de cualquier medida reservada. Error mediana/p90: 106,1/320,6 m con las paradas antiguas y 107,3/321,7 m con las corregidas (103,0/311,8 m sin retraso). La experiencia visible apenas cambia: PARADO-FUERA 5,3–5,5 %, VEL-30-50 14,8–14,9 %.
+- Revisor: BLOQUEADO en la vuelta 1, porque los JSON no se subieron (la regla `datos/` de `.gitignore` también cubre `docs/modelos/experimentos/datos/`). APROBADO en la vuelta 2 (3162167): los JSON solo llevan porcentajes y metros y no dejan deducir días reservados. Pico de memoria de cada medida: unos 605 MB.
+- Queda por mirar antes del veredicto: en el navegador simulado aparecen tramos sueltos de velocidad imposible (unos 0,0 %) que cuentan en VEL-ALTA. Sin versión: solo documentación y datos.
+
 ## 17/12/2026 (jueves) · sin versión · El servidor sabe servir el plan del bus, apagado (#326, PR #337)
 - backend-datos, de principio a fin. Con `--plan-dibujo`, cada bus lleva `via.plan`: dónde estará en los próximos
   30 s, generado con el dibujo en marcha de #338. Sin la opción, la respuesta es idéntica byte a byte.
