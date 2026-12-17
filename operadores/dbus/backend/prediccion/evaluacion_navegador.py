@@ -226,8 +226,13 @@ class MedidaNavegador:
         """ESPERA-SEM-45 y esperas en parada (ficha P3, B). Una espera empieza en el primer segundo en pausa a
         ≤ ESPERA_ZONA_M de un ancla y acaba al salir de su zona o al avanzar en total más de ESPERA_AVANCE_M; dura los
         segundos en pausa de ese intervalo con el GPS vigente de ≤ RETENER_S desde su recepción. «GPS por detrás»
-        (solo se publica): al empezar, el bus real va más de ESPERA_ZONA_M por detrás del dibujado."""
-        if not anclas or len(muestras) < 2:
+        (solo se publica): al empezar, el bus real va más de ESPERA_ZONA_M por detrás del dibujado.
+        Para la espera total por km (adenda 1 de P3, solo se publica) suma también lo que avanza el bus dibujado en
+        estos mismos segmentos, haya o no anclas: los metros hacia delante de cada segundo."""
+        if len(muestras) < 2:
+            return
+        self.c['espera_metros'] += sum(max(0, m1 - m0) for (_t0, m0), (_t1, m1) in zip(muestras, muestras[1:]))
+        if not anclas:
             return
         pos = [a for a, _tipo in anclas]
         inicios = [s[0] for s in seg]
@@ -256,6 +261,7 @@ class MedidaNavegador:
     def _espera(self, e, fecha):
         _a, tipo, _m, seg, ret, detras = e
         self.esperas_s[tipo].append(seg)
+        self.c['espera_total_s'] += seg
         if tipo == 'semaforo':
             for c in (self.c, self.dia[fecha]):
                 c['espera_sem_tope'] += seg > ESPERA_TOPE_S
@@ -374,7 +380,10 @@ def resumen(N, por_dia=False):
                'esperas_sem_mas_45_por_retencion_pc': _pc(c['espera_sem_45_retencion'], n_sem),
                'esperas_s': {t: {'p50': _q(N.esperas_s[t], .5), 'p90': _q(N.esperas_s[t], .9),
                                  'max': max(N.esperas_s[t]) if N.esperas_s[t] else None}
-                             for t in ('semaforo', 'parada', 'semaforo_junto_parada')}}
+                             for t in ('semaforo', 'parada', 'semaforo_junto_parada')},
+               # adenda 1 de P3: se publica sin umbral, para ver adónde va el tiempo
+               'espera_total_s_por_km': (round(c['espera_total_s'] / (c['espera_metros'] / 1000), 1)
+                                         if c['espera_metros'] else None)}
     if por_dia:
         r['por_dia'] = {f: {'QUIETO_FUERA_NAV_pc': _pc(d['pausa_fuera'], d['segundos']), **_vel(d),
                             'PARADAS_RACHA_km': _por_km(d), 'ESPERA_SEM_46_ninguna': d['espera_sem_tope'] == 0}

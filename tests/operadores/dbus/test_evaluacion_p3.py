@@ -102,6 +102,24 @@ class TestEsperas(unittest.TestCase):
         self.assertEqual(N.esperas_s['semaforo_junto_parada'], [20])
         self.assertEqual(N.c['espera_sem_tope'], 0)                 # la parada no tiene tope
 
+    def test_espera_total_por_km_suma_paradas_y_semaforos(self):
+        # adenda 1: 70 s en parada + 20 s en el semáforo junto a ella, sobre los metros hacia delante del dibujo
+        perfil = recorrido([(100, 10)])[:101] + [1000.0] * 70 + [1000.0 + 10 * i for i in range(1, 100)]
+        perfil += [1990.0] * 20 + [2000.0 + 10 * i for i in range(1, 5)]
+        r = nav.resumen(self.medir(perfil, sems=(1990.0,)))['P3']
+        self.assertEqual(r['espera_total_s_por_km'], round(90 / ((2040.0 - perfil[0]) / 1000), 1))
+
+    def test_espera_total_por_km_cuenta_los_metros_sin_anclas_y_no_los_retrocesos(self):
+        N = nav.MedidaNavegador('plan')
+        sin_anclas = [500.0 + 10 * i for i in range(51)]
+        N.esperas(muestras_de(sin_anclas), [(T0, T0 + 51, None, T0)], [], 'd', lambda t: None)
+        perfil = recorrido([(150, 10)])[:151] + [1500.0] * 30 + [1490.0] + [1490.0 + 10 * i for i in range(1, 6)]
+        N.esperas(muestras_de(perfil), [(T0, T0 + len(perfil), None, T0 + 100)],
+                  nav.anclas_de_espera(PARADAS, [1500.0]), 'd', lambda t: None)
+        metros = 500.0 + (1500.0 - perfil[0]) + 50.0
+        self.assertEqual(nav.resumen(N)['P3']['espera_total_s_por_km'], round(sum(N.esperas_s['semaforo']) / (metros / 1000), 1))
+        self.assertEqual(nav.resumen(nav.MedidaNavegador('plan'))['P3']['espera_total_s_por_km'], None)
+
     def test_cabecera_y_final_no_cuentan(self):
         anclas = nav.anclas_de_espera(PARADAS, [20.0, 1500.0, 2990.0])
         self.assertEqual(anclas, [(1000.0, 'parada'), (1500.0, 'semaforo'), (2000.0, 'parada')])
