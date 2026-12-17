@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · La medida de pausas, en `evaluacion_posicion.py` (#326, PR #332)
+- El evaluador integra en `evaluar-posicion --pausas` la medida del registro E-2026-12-17-P1: PARADO-FUERA,
+  LENTO-FUERA, cobertura de zonas y guardas. Así el veredicto de #326 se da con código revisado.
+- Con la misma copia y la misma ventana da cifras idénticas a las del guion del registro. Sin `--pausas`, nada cambia
+  (tampoco el análisis diario). 11 pruebas nuevas; «Falla antes del arreglo» en verde. Revisor: APROBADO, y otra vuelta corta para un commit subido tras la aprobación (desgloses por día, línea y franja; sin cambio de cifras).
+- El candidato del investigador (cdb1930) cumple todas las guardas con los datos de investigación: PARADO-FUERA de
+  5,33 % a 2,34 %, error mediano de 103,0 a 103,2 m, saltos de más de 300 m de 5,2 a 5,6 % (límite +0,5). El
+  veredicto con los días reservados es del evaluador.
+
 ## 17/12/2026 (jueves) · sin versión · Registro del experimento de pausas en paradas y semáforos (#326, PR #328)
 - Reanudamos el trabajo (#324 levantada). Dos carriles: #326 (investigador y evaluador) y la app sin ubicación (#295 →
   #296, frontend-cerca-1).
