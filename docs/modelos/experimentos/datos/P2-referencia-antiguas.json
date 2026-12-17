@@ -1,0 +1,398 @@
+{
+ "error_mediano_m": 106.1,
+ "error_p90_m": 320.6,
+ "saltos_300_pc": 5.42,
+ "retrocesos_10_pc": 0.0,
+ "salto_p50_m": 0.9,
+ "salto_p90_m": 222.4,
+ "mapa_detras_pc": 15.3,
+ "r15": {
+  "PARADO_FUERA_pc": 6.97,
+  "LENTO_FUERA_pc": 11.7,
+  "lento_pc": {
+   "parada": 1.65,
+   "semaforo": 5.49,
+   "fuera": 11.7
+  },
+  "cobertura_pc": {
+   "parada": 14.5,
+   "semaforo": 22.2,
+   "fuera": 63.3
+  },
+  "quieto_pc": {
+   "parada": 7.8,
+   "semaforo": 2.94,
+   "fuera": 6.97
+  },
+  "parado_mapa_pc": 13.1,
+  "parado_mapa_por_zona_pc": {
+   "parada": 2.73,
+   "semaforo": 2.76,
+   "fuera": 7.61
+  }
+ },
+ "r30": {
+  "PARADO_FUERA_pc": 5.28,
+  "LENTO_FUERA_pc": 8.48,
+  "lento_pc": {
+   "parada": 3.26,
+   "semaforo": 7.1,
+   "fuera": 8.48
+  },
+  "cobertura_pc": {
+   "parada": 21.8,
+   "semaforo": 28.7,
+   "fuera": 49.5
+  },
+  "quieto_pc": {
+   "parada": 8.67,
+   "semaforo": 3.76,
+   "fuera": 5.28
+  },
+  "parado_mapa_pc": 13.1,
+  "parado_mapa_por_zona_pc": {
+   "parada": 3.56,
+   "semaforo": 3.59,
+   "fuera": 5.95
+  }
+ },
+ "r50": {
+  "PARADO_FUERA_pc": 3.98,
+  "LENTO_FUERA_pc": 6.0,
+  "lento_pc": {
+   "parada": 5.37,
+   "semaforo": 7.46,
+   "fuera": 6.0
+  },
+  "cobertura_pc": {
+   "parada": 31.4,
+   "semaforo": 30.9,
+   "fuera": 37.7
+  },
+  "quieto_pc": {
+   "parada": 9.77,
+   "semaforo": 3.97,
+   "fuera": 3.98
+  },
+  "parado_mapa_pc": 13.1,
+  "parado_mapa_por_zona_pc": {
+   "parada": 4.65,
+   "semaforo": 3.87,
+   "fuera": 4.58
+  }
+ },
+ "por_linea": {
+  "5": {
+   "error_mediano_m": 98.8,
+   "mapa_detras_pc": 13.26,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 6.08,
+   "LENTO_FUERA_pc": 12.53
+  },
+  "8": {
+   "error_mediano_m": 86.8,
+   "mapa_detras_pc": 11.55,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.51,
+   "LENTO_FUERA_pc": 14.75
+  },
+  "9": {
+   "error_mediano_m": 89.9,
+   "mapa_detras_pc": 11.84,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.97,
+   "LENTO_FUERA_pc": 12.46
+  },
+  "13": {
+   "error_mediano_m": 107.6,
+   "mapa_detras_pc": 15.26,
+   "prioritaria": true,
+   "PARADO_FUERA_pc": 3.85,
+   "LENTO_FUERA_pc": 3.49
+  },
+  "14": {
+   "error_mediano_m": 110.2,
+   "mapa_detras_pc": 16.17,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.24,
+   "LENTO_FUERA_pc": 5.9
+  },
+  "16": {
+   "error_mediano_m": 85.0,
+   "mapa_detras_pc": 12.68,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.87,
+   "LENTO_FUERA_pc": 7.08
+  },
+  "17": {
+   "error_mediano_m": 103.7,
+   "mapa_detras_pc": 17.75,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.95,
+   "LENTO_FUERA_pc": 14.98
+  },
+  "18": {
+   "error_mediano_m": 103.8,
+   "mapa_detras_pc": 17.15,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.14,
+   "LENTO_FUERA_pc": 14.73
+  },
+  "19": {
+   "error_mediano_m": 81.4,
+   "mapa_detras_pc": 9.93,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.59,
+   "LENTO_FUERA_pc": 12.58
+  },
+  "21": {
+   "error_mediano_m": 79.2,
+   "mapa_detras_pc": 11.93,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 2.5,
+   "LENTO_FUERA_pc": 13.36
+  },
+  "23": {
+   "error_mediano_m": 98.6,
+   "mapa_detras_pc": 20.2,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.64,
+   "LENTO_FUERA_pc": 6.48
+  },
+  "24": {
+   "error_mediano_m": 116.2,
+   "mapa_detras_pc": 16.4,
+   "prioritaria": true,
+   "PARADO_FUERA_pc": 6.37,
+   "LENTO_FUERA_pc": 3.78
+  },
+  "25": {
+   "error_mediano_m": 132.0,
+   "mapa_detras_pc": 19.1,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 6.36,
+   "LENTO_FUERA_pc": 5.78
+  },
+  "26": {
+   "error_mediano_m": 93.7,
+   "mapa_detras_pc": 12.43,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.91,
+   "LENTO_FUERA_pc": 10.35
+  },
+  "27": {
+   "error_mediano_m": 130.4,
+   "mapa_detras_pc": 17.74,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 8.73,
+   "LENTO_FUERA_pc": 5.59
+  },
+  "28": {
+   "error_mediano_m": 97.5,
+   "mapa_detras_pc": 12.96,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.16,
+   "LENTO_FUERA_pc": 9.3
+  },
+  "29": {
+   "error_mediano_m": 95.4,
+   "mapa_detras_pc": 11.88,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.83,
+   "LENTO_FUERA_pc": 6.49
+  },
+  "31": {
+   "error_mediano_m": 143.0,
+   "mapa_detras_pc": 19.22,
+   "prioritaria": true,
+   "PARADO_FUERA_pc": 7.3,
+   "LENTO_FUERA_pc": 6.58
+  },
+  "32": {
+   "error_mediano_m": 84.2,
+   "mapa_detras_pc": 15.43,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 2.9,
+   "LENTO_FUERA_pc": 3.74
+  },
+  "33": {
+   "error_mediano_m": 117.8,
+   "mapa_detras_pc": 17.09,
+   "prioritaria": true,
+   "PARADO_FUERA_pc": 6.61,
+   "LENTO_FUERA_pc": 7.03
+  },
+  "35": {
+   "error_mediano_m": 121.3,
+   "mapa_detras_pc": 17.1,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.26,
+   "LENTO_FUERA_pc": 3.38
+  },
+  "36": {
+   "error_mediano_m": 110.4,
+   "mapa_detras_pc": 18.14,
+   "prioritaria": true,
+   "PARADO_FUERA_pc": 2.41,
+   "LENTO_FUERA_pc": 9.47
+  },
+  "37": {
+   "error_mediano_m": 132.2,
+   "mapa_detras_pc": 21.71,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.56,
+   "LENTO_FUERA_pc": 7.24
+  },
+  "38": {
+   "error_mediano_m": 115.9,
+   "mapa_detras_pc": 16.9,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.29,
+   "LENTO_FUERA_pc": 2.86
+  },
+  "40": {
+   "error_mediano_m": 111.2,
+   "mapa_detras_pc": 13.08,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 6.58,
+   "LENTO_FUERA_pc": 8.19
+  },
+  "41": {
+   "error_mediano_m": 104.6,
+   "mapa_detras_pc": 15.87,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.24,
+   "LENTO_FUERA_pc": 5.49
+  },
+  "42": {
+   "error_mediano_m": 104.1,
+   "mapa_detras_pc": 14.14,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.51,
+   "LENTO_FUERA_pc": 17.21
+  },
+  "43": {
+   "error_mediano_m": 116.2,
+   "mapa_detras_pc": 19.6,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.17,
+   "LENTO_FUERA_pc": 2.57
+  },
+  "45": {
+   "error_mediano_m": 110.2,
+   "mapa_detras_pc": 15.99,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 5.61,
+   "LENTO_FUERA_pc": 8.76
+  },
+  "46": {
+   "error_mediano_m": 154.0,
+   "mapa_detras_pc": 18.48,
+   "prioritaria": true,
+   "PARADO_FUERA_pc": 5.37,
+   "LENTO_FUERA_pc": 8.12
+  },
+  "B1": {
+   "error_mediano_m": 167.6,
+   "mapa_detras_pc": 24.31,
+   "prioritaria": false
+  },
+  "B2": {
+   "error_mediano_m": 149.1,
+   "mapa_detras_pc": 27.94,
+   "prioritaria": false
+  },
+  "B3": {
+   "error_mediano_m": 158.7,
+   "mapa_detras_pc": 18.81,
+   "prioritaria": false
+  },
+  "B4": {
+   "error_mediano_m": 137.6,
+   "mapa_detras_pc": 19.89,
+   "prioritaria": false
+  },
+  "B6": {
+   "error_mediano_m": 136.1,
+   "mapa_detras_pc": 20.47,
+   "prioritaria": false,
+   "PARADO_FUERA_pc": 4.52,
+   "LENTO_FUERA_pc": 1.85
+  },
+  "B8": {
+   "error_mediano_m": 211.9,
+   "mapa_detras_pc": 19.93,
+   "prioritaria": false
+  },
+  "B9": {
+   "error_mediano_m": 185.0,
+   "mapa_detras_pc": 27.96,
+   "prioritaria": false
+  },
+  "B10": {
+   "error_mediano_m": 179.0,
+   "mapa_detras_pc": 25.58,
+   "prioritaria": false
+  }
+ },
+ "por_franja": {
+  "00–05": 22.38,
+  "05–07": 20.56,
+  "07–10": 15.91,
+  "10–13": 14.13,
+  "13–16": 14.43,
+  "16–20": 13.8,
+  "20–24": 19.23
+ },
+ "retraso_consulta_max_s": 20,
+ "navegador": {
+  "modo": "actual",
+  "QUIETO_FUERA_NAV_pc": 20.88,
+  "pausa_en_zona_pc": 28.47,
+  "VEL_30_50_pc": 14.87,
+  "VEL_ALTA_pc": 16.34,
+  "VEL_BAJA_pc": 68.79,
+  "recolocaciones_pc": 0.0,
+  "error_mediano_m": 108,
+  "error_p90_m": 332,
+  "velocidad_ciudad_pc": {
+   "0–5": 3.39,
+   "5–10": 4.78,
+   "10–15": 38.64,
+   "15–20": 9.26,
+   "20–25": 6.85,
+   "25–30": 5.86,
+   "30–35": 4.63,
+   "35–40": 4.25,
+   "40–45": 3.25,
+   "45–50": 2.75,
+   "50–55": 2.58,
+   "55–60": 1.89,
+   "60–65": 1.59,
+   "65–70": 1.34,
+   "70–75": 1.64,
+   "75–80": 7.3,
+   "11800–11805": 0.0,
+   "14990–14995": 0.0,
+   "16675–16680": 0.0
+  },
+  "velocidad_largo_pc": {
+   "0–5": 2.58,
+   "5–10": 4.49,
+   "10–15": 31.35,
+   "15–20": 7.65,
+   "20–25": 6.07,
+   "25–30": 4.66,
+   "30–35": 4.28,
+   "35–40": 3.32,
+   "40–45": 3.34,
+   "45–50": 2.59,
+   "50–55": 2.45,
+   "55–60": 2.15,
+   "60–65": 2.44,
+   "65–70": 1.58,
+   "70–75": 2.09,
+   "75–80": 18.97
+  }
+ }
+}

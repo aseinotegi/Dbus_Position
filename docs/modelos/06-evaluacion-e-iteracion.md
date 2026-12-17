@@ -82,3 +82,21 @@ docker compose run --rm --no-deps dbus python -m operadores.dbus evaluar-posicio
 docker compose exec dbus-analisis python -m operadores.dbus analisis-diario --ahora
 tail -n 5 datos/operadores/dbus-analisis/metricas_diarias.jsonl
 ```
+
+### En la base de experimentos (Raspberry, usuario `equipo`)
+
+- **La cadena de conexión no va nunca en la línea de órdenes.** Con `--dsn`, la clave se ve en `/proc/<pid>/cmdline`,
+  y desde #364 `conexion-*` ya no la muestra. Se lee del fichero que deja el guion,
+  `/var/lib/mugituz-experimentos-conexion/<rol>.url` (`lector_investigacion` o `lector_evaluacion`; 0640, grupo
+  `equipo`). Se pasa en `DATABASE_URL`, que la medida usa cuando no hay `--dsn`:
+
+  ```bash
+  DATABASE_URL="$(cat /var/lib/mugituz-experimentos-conexion/lector_investigacion.url)" DBUS_DATOS=<datos> \
+    nice -n 15 python -m operadores.dbus evaluar-posicion --pausas <semáforos de P1> --candidato plan \
+    --navegador plan --cambios ~/.local/state/gipuzkoa-equipo/evaluador/<tarea>/cambios.jsonl
+  ```
+
+  Mientras ese fichero no esté instalado, no se lanza nada que lleve la clave en la línea de órdenes.
+- **`--cambios` va al estado privado del evaluador** (`~/.local/state/gipuzkoa-equipo/evaluador/`), nunca al
+  scratchpad compartido: lleva claves de viaje y fechas. El fichero se escribe con permisos 0600.
+- `nice`, una medida cada vez y esperando a que la carga baje de 4.
