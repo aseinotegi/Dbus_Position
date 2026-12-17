@@ -70,4 +70,4 @@ H2 → H1 → H3. Como H2 va primero, se prueba **sobre C**: ver su ficha.
 
 | Ficha | Experimento | Registrada | Estado |
 | --- | --- | --- | --- |
-| [E-2026-12-17-P1](E-2026-12-17-P1-pausas-paradas.md) | Pausas del bus dibujado en paradas y semáforos (#326) | 17/12/2026 | Registrada con la referencia medida; sin candidato |
+| [E-2026-12-17-P1](E-2026-12-17-P1-pausas-paradas.md) | Pausas del bus dibujado en paradas y semáforos (#326) | 17/12/2026 | Registrada con la referencia medida; el candidato ya tenía una primera versión (ver «Registro»); sin resultado |

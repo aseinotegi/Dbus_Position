@@ -11,8 +11,9 @@ línea con su PR o issue.
   (> ~150 m). Ninguna mejora se aprueba si las empeora.
 
 - **Realismo del dibujo (#326, PR #328)**: PARADO-FUERA, quieto a > 30 m de parada o semáforo, sobre todo el
-  tiempo (el «real» interpolado no sabe dónde para el bus). Arnés `medir_pausas.py` con dibujo intercambiable, fuera
-  del repositorio (sha256 en la ficha); integrarlo en `evaluacion_posicion.py` antes del veredicto.
+  tiempo (el «real» interpolado no sabe dónde para el bus), con guarda LENTO-FUERA contra el arrastre. Arnés
+  `medir_pausas.py` con dibujo intercambiable, fuera del repositorio (sha256 en la ficha); integrarlo en
+  `evaluacion_posicion.py` antes del veredicto.
 
 ## Errores que no se repiten
 - El «74 s» del panel es el método D (respaldo); lo que ve el usuario es C. Presentarlo siempre así (#260).
@@ -25,3 +26,8 @@ línea con su PR o issue.
 - **No publicar número de viajes ni de días medidos en `exp_investigacion`**: con la regla de la reserva dejan
   deducir si un día reservado cae en la ventana (#326). Tampoco dar `por_dia` al investigador.
 - Al investigador, un `ctx` sin nada del futuro (el GPS siguiente fuera), no una advertencia de no usarlo (#326).
+- **La ficha va antes que la primera línea del candidato** (PR #328, BLOQUEADO): mirar el reflog y los commits de la
+  rama del investigador antes de escribir «antes de que exista»; si ya hay código, contarlo con horas.
+- **Una métrica tiene que ser difícil de ganar sin el comportamiento buscado** (PR #328): «quieto fuera» se ganaba
+  avanzando despacio. Por cada métrica, preguntar qué dibujo absurdo la baja y poner una guarda con umbral.
+- El sha256 publicado es el del guion que midió las cifras: tras cambiar el guion, volver a medir (PR #328).
