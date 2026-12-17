@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Ficha P3 registrada antes de medir (#362, #358)
+
+- **Qué:** el evaluador registra la ficha de P3 (semáforos seguidos, tope de espera por semáforo y arranque encadenado al cambiar de viaje) antes de que exista ninguna cifra del candidato. Es solo texto y no sube versión.
+- **Vueltas:** el revisor bloqueó la primera por dos motivos. Una espera de semáforo se podía trocear, y la población de SALTO-CAMBIO dependía del candidato. Las dos cosas se corrigieron en 1ff3f55.
+- **Largo máximo de grupo:** en cff6fea entró el largo máximo de un grupo de semáforos, 150 m, que fija el investigador con este motivo: un cruce doble, unos 17 s a 9 m/s. Una racha de 700 m deja así cuatro esperas posibles, no una.
+- **Aprobación:** APROBADO en la vuelta 2. El revisor comprobó que ninguna rama tenía commits del candidato y que las dos salidas de medida eran de M.
+- **Siguiente:** el investigador hace commit de PR1 y mide solo en `exp_investigacion`. El evaluador publica su PR de métricas y la referencia M antes de cualquier medida reservada.
+- **Seguridad:** el borrador del investigador reveló que `mugituz-experimentos conexion-investigacion` muestra la clave en la URL. operacion lo corrige en #363 (`espera-director`), y cambiar la clave lo decide el director.
+
 ## 17/12/2026 — Repaso de los issues abiertos y alta del archivero
 
 - A petición del director, repaso de los 62 issues abiertos. **Cerrados por hechos o superados**: #91 (despliegue y base de experimentos), #231 (cuadernos), #106 (análisis diario; lo de los buses parados pasó a #326/#334), #265, #267, #272 y #276 (nombre y logo de Garaiz) y #280 (el historial se construye en la #349). **Cerrados por sustituidos por la #349**: #296 (y su PR #329), #177, #299, #297 y #300; sus criterios útiles se suman a la #349. **Recortados**: #203 (solo queda «Cuándo»), #207 (solo ⌖ en ordenador) y #282 (quedan tres fallos); en #257 queda el empaquetado. Quedan 49 abiertos; #221, #229 y #266 se cierran con la decisión del viernes 18/12.
