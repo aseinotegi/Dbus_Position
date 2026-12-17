@@ -198,9 +198,10 @@ HORIZONTE_PARADA_S = 600
 
 def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=None, calibrador=None,
             tablas_cabeceras=None, registro=None):
-    """Previsiones de llegada en cada GPS recibido. ``registro`` (función, opcional): se llama con cada previsión
-    comparada, ``registro(clave, emitida, idx, stop_id, linea, fecha, prevista_C, real)``, para la guarda de llegada
-    de la adenda 2 de P2 (``evaluacion_llegada_paradas``)."""
+    """Previsiones de llegada en cada GPS recibido. ``registro`` (función, opcional), para la guarda de llegada de la
+    adenda 2 de P2 (``evaluacion_llegada_paradas``): se llama, en cada GPS con retraso de Dbus vigente, con la
+    previsión de C de **cada parada por delante** que tiene previsión de tramos, tenga o no paso observado:
+    ``registro(clave, emitida, idx, stop_id, linea, fecha, prevista_C, real o None)``. No cambia lo que se puntúa."""
     res = Resultados()
     nombre_linea = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
     predictores = {f: Predictor(gtfs, m) for f, m in modelos_por_fecha.items()}
@@ -232,6 +233,13 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
             dbus = retrasos.vigente(clave, emitida)
             tramos = llegadas_tramos(pred, info['shape'], rec, max(metros, rec.paradas[0][1]), salida_tramos)                 if pred else {}
             t_loc = local(emitida)
+            if registro is not None and dbus is not None:
+                # Guarda de llegada: cada parada por delante con previsión, tenga o no paso propio (la verdad y la
+                # ventana de 0–60 min las pone el árbol de las posiciones corregidas)
+                for idx, (sid, d) in enumerate(rec.paradas):
+                    if d > metros and tramos.get(idx) is not None:
+                        registro(clave, emitida, idx, sid, linea, v['fecha'],
+                                 horario[idx] + timedelta(seconds=delta_gps), observado.get(idx))
             for idx, t_real in observado.items():
                 if rec.paradas[idx][1] <= metros:
                     continue
@@ -256,9 +264,6 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
                 if horizonte <= HORIZONTE_PARADA_S:
                     dims['parada'] = f'{linea}|{rec.paradas[idx][0]}'
                 errores = {m: (t_prev - t_real).total_seconds() for m, t_prev in previstas.items()}
-                if registro is not None:
-                    registro(clave, emitida, idx, rec.paradas[idx][0], linea, v['fecha'],
-                             previstas[METODO_PRODUCCION], t_real)
                 for metodo, error in errores.items():
                     res.anotar(metodo, error, **dims)
                 restante = (previstas[METODO_PRODUCCION] - emitida).total_seconds()

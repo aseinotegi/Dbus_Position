@@ -4,14 +4,16 @@ Las posiciones de parada cambian la llegada de producción (C): la proyección, 
 paso. Esta guarda compara la llegada calculada con las posiciones **antiguas** frente a la calculada con las
 **corregidas**, en dos pasos, porque cada versión vive en su propio árbol (con y sin el PR de backend):
 
-1. ``exportar``, una vez en cada árbol: las previsiones de C de ``evaluacion.evaluar`` (las mismas que puntúa el
-   informe de llegadas, con los modelos de tramos y las esperas de cabecera de cada día entrenados con los demás) a
-   un CSV comprimido, una fila por par (GPS, parada) con su paso observado.
+1. ``exportar``, una vez en cada árbol: las previsiones de C de ``evaluacion.evaluar`` (con los modelos de tramos
+   y las esperas de cabecera de cada día entrenados con los demás) a un CSV comprimido, una fila por par (GPS,
+   parada por delante con previsión y retraso de Dbus vigente), **tenga o no paso observado** en ese árbol (vacío si
+   no). Así un par cuyo paso solo detectan las corregidas no sale de la población por las antiguas.
 2. ``comparar`` (antiguas, corregidas):
 
-   - **la misma verdad**: las dos versiones se puntúan contra el paso observado del fichero de las corregidas;
-   - **la misma población**: solo los pares (viaje, instante de recepción, parada del viaje) que están en los dos
-     ficheros, es decir, con previsión de las dos versiones y paso observado con las corregidas;
+   - **la misma verdad y la misma ventana**: el paso observado y la ventana de 0–60 min (``MAX_HORIZONTE_S``) salen
+     solo del fichero de las corregidas; el paso de las antiguas no se usa;
+   - **la misma población**: los pares (viaje, instante de recepción, parada del viaje) con paso de las corregidas en
+     esa ventana y previsión de las dos versiones;
    - **sin el retraso de consulta** de 0–20 s: la llegada se calcula al recibir cada GPS;
    - por línea, las «≥ 300 llegadas» se cuentan en esa población común;
    - LL-ANTES con la definición del README: población pareada por el tiempo restante de la referencia (las
@@ -47,6 +49,7 @@ UMBRALES_ANTES_PP = {'total': 0.2, 'fecha': 0.5, 'linea': 2.0, 'franja': 1.0, 'p
 ANTES_UMBRAL_S = 60
 ANTES_RESTANTE_S = (120, 600)
 FRANJA_TARDE = '16–20'
+MAX_HORIZONTE_S = 3600          # como ``evaluacion.MAX_HORIZONTE_S``
 
 
 def exportar(dias, hasta, dsn, salida, mostrar=print):
@@ -65,19 +68,38 @@ def exportar(dias, hasta, dsn, salida, mostrar=print):
             nonlocal n
             n += 1
             w.writerow((clave, round(emitida.timestamp() * 1000), idx, parada, linea, fecha,
-                        round(prevista.timestamp() * 1000), round(real.timestamp() * 1000)))
+                        round(prevista.timestamp() * 1000), '' if real is None else round(real.timestamp() * 1000)))
 
         ev.evaluar(gtfs, viajes, pasos, retrasos, modelos, tablas_cabeceras=tablas, registro=registro)
     return n
 
 
-def leer(ruta):
-    """{(clave, emitida_ms, idx, parada): (linea, fecha, prevista_ms, real_ms)}."""
+def filas(ruta):
+    """Filas del fichero de ``exportar``: ((clave, emitida_ms, idx, parada), (linea, fecha, prevista_ms, real_ms o
+    None))."""
     with gzip.open(ruta, 'rt', newline='', encoding='utf-8') as f:
         r = csv.reader(f)
         if tuple(next(r)) != CAMPOS:
             raise ValueError(f'{ruta}: cabecera inesperada')
-        return {(c, int(e), int(i), p): (lin, fe, int(pr), int(re)) for c, e, i, p, lin, fe, pr, re in r}
+        for c, e, i, p, lin, fe, pr, re in r:
+            yield (c, int(e), int(i), p), (lin, fe, int(pr), int(re) if re else None)
+
+
+def en_ventana(clave, valor):
+    """Paso observado entre 0 y ``MAX_HORIZONTE_S`` después de recibir el GPS (la población de ``evaluar``)."""
+    real = valor[3]
+    return real is not None and 0 < real - clave[1] <= MAX_HORIZONTE_S * 1000
+
+
+def leer(ruta, solo=None):
+    """{clave: valor} del fichero; con ``solo`` (conjunto de claves), solo esas (para no cargar el de las antiguas
+    entero, que trae todas las paradas por delante)."""
+    return {k: v for k, v in filas(ruta) if solo is None or k in solo}
+
+
+def comparar_ficheros(ruta_antiguas, ruta_corregidas):
+    corregidas = {k: v for k, v in filas(ruta_corregidas) if en_ventana(k, v)}
+    return comparar(leer(ruta_antiguas, solo=corregidas.keys()), corregidas)
 
 
 def _q(ordenados, p):
@@ -99,6 +121,7 @@ def _errores(pares):
 def comparar(antiguas, corregidas):
     """Guarda de llegada con los dos diccionarios de ``leer``. Devuelve las cifras, los fallos y ``pasa``."""
     from operadores.dbus.backend.prediccion.evaluacion import franja, local
+    corregidas = {k: v for k, v in corregidas.items() if en_ventana(k, v)}   # verdad y ventana: las corregidas
     comunes = antiguas.keys() & corregidas.keys()
     if not comunes:
         raise ValueError('sin pares comunes')
@@ -121,8 +144,7 @@ def comparar(antiguas, corregidas):
                 c[0] += 1
                 c[1] += par[0] > ANTES_UMBRAL_S
                 c[2] += par[1] > ANTES_UMBRAL_S
-    r = {'pares_comunes': len(comunes), 'solo_antiguas': len(antiguas) - len(comunes),
-         'solo_corregidas': len(corregidas) - len(comunes), 'error': _errores(total), 'lineas': {}, 'll_antes': {}}
+    r = {'pares_comunes': len(comunes), 'solo_corregidas': len(corregidas) - len(comunes), 'error': _errores(total), 'lineas': {}, 'll_antes': {}}
     fallos = []
     if r['error']['dif_mediana_s'] > UMBRAL_MEDIANA_S:
         fallos.append(f"error mediano {r['error']['dif_mediana_s']:+} s (umbral +{UMBRAL_MEDIANA_S} s)")
@@ -166,7 +188,7 @@ def main():
         n = exportar(args.dias, hasta, args.dsn, args.salida, mostrar=lambda t: print(t, flush=True))
         print(f'{n} previsiones en {args.salida}')
         return 0
-    r = comparar(leer(args.antiguas), leer(args.corregidas))
+    r = comparar_ficheros(args.antiguas, args.corregidas)
     print(json.dumps(r, ensure_ascii=False, indent=1))
     return 0 if r['pasa'] else 1
 

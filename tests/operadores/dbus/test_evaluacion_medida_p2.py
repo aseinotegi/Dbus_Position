@@ -158,7 +158,8 @@ class TestAnclaje(unittest.TestCase):
 
 def fila(clave, emitida_s, idx, prevista_s, real_s, linea='13', fecha='20261209'):
     e = round((T0.timestamp() + emitida_s) * 1000)
-    return (clave, e, idx, f'P{idx}'), (linea, fecha, e + prevista_s * 1000, e + real_s * 1000)
+    return (clave, e, idx, f'P{idx}'), (linea, fecha, e + prevista_s * 1000,
+                                        None if real_s is None else e + real_s * 1000)
 
 
 def datos(filas):
@@ -176,12 +177,25 @@ class TestGuardaDeLlegada(unittest.TestCase):
         self.assertEqual(r['error']['corregidas']['mediana_abs_s'], 0)
         self.assertTrue(r['pasa'])
 
-    def test_solo_cuentan_los_pares_con_prevision_de_las_dos(self):
-        a = datos([fila('v', 0, 3, 300, 300), fila('v', 0, 4, 400, 400)])
-        c = datos([fila('v', 0, 3, 300, 300), fila('v', 0, 5, 500, 900)])
+    def test_solo_cuentan_los_pares_con_prevision_de_las_dos_y_paso_de_las_corregidas(self):
+        a = datos([fila('v', 0, 3, 300, 300), fila('v', 0, 4, 400, 400), fila('v', 0, 6, 600, 600),
+                   fila('v', 0, 7, 700, 700)])
+        c = datos([fila('v', 0, 3, 300, 300), fila('v', 0, 5, 500, 900),
+                   fila('v', 0, 6, 600, None),          # sin paso con las corregidas: fuera
+                   fila('v', 0, 7, 700, 3700)])         # paso de las corregidas a más de 60 min: fuera
         r = ll.comparar(a, c)
-        self.assertEqual((r['pares_comunes'], r['solo_antiguas'], r['solo_corregidas']), (1, 1, 1))
+        self.assertEqual((r['pares_comunes'], r['solo_corregidas']), (1, 1))
         self.assertEqual(r['error']['corregidas']['p90_abs_s'], 0)
+
+    def test_entra_un_par_que_solo_tiene_paso_con_las_corregidas(self):
+        # Las posiciones antiguas no detectan el paso (real vacío), pero dieron previsión: el par cuenta, con la
+        # verdad de las corregidas
+        a = datos([fila('v', 0, 3, 300, None)])
+        c = datos([fila('v', 0, 3, 320, 330)])
+        r = ll.comparar(a, c)
+        self.assertEqual((r['pares_comunes'], r['solo_corregidas']), (1, 0))
+        self.assertEqual(r['error']['antiguas']['mediana_abs_s'], 30)
+        self.assertEqual(r['error']['corregidas']['mediana_abs_s'], 10)
 
     def test_falla_si_empeora_el_conjunto(self):
         a = datos([fila(f'v{i}', i, 3, 300, 300) for i in range(50)])
@@ -225,20 +239,48 @@ class TestGuardaDeLlegada(unittest.TestCase):
         def evaluar(gtfs, viajes, pasos, retrasos, modelos, tablas_cabeceras=None, registro=None):
             registro('v|20261209', T0, 3, 'P3', '13', '20261209', T0 + timedelta(seconds=300),
                      T0 + timedelta(seconds=310))
+            registro('v|20261209', T0, 4, 'P4', '13', '20261209', T0 + timedelta(seconds=400), None)
             filas.append(1)
         from operadores.dbus.backend.prediccion import evaluacion as ev
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(ev, 'preparar', return_value=(None,) * 8), \
                 mock.patch.object(ev, 'evaluar', side_effect=evaluar):
             ruta = os.path.join(d, 'x.csv.gz')
-            self.assertEqual(ll.exportar(3, T0, None, ruta, mostrar=lambda t: None), 1)
+            self.assertEqual(ll.exportar(3, T0, None, ruta, mostrar=lambda t: None), 2)
             leido = ll.leer(ruta)
             e = round(T0.timestamp() * 1000)
-            self.assertEqual(leido, {('v|20261209', e, 3, 'P3'): ('13', '20261209', e + 300000, e + 310000)})
+            self.assertEqual(leido, {('v|20261209', e, 3, 'P3'): ('13', '20261209', e + 300000, e + 310000),
+                                     ('v|20261209', e, 4, 'P4'): ('13', '20261209', e + 400000, None)})
+            r = ll.comparar_ficheros(ruta, ruta)
+            self.assertEqual((r['pares_comunes'], r['solo_corregidas']), (1, 0))
             with gzip.open(ruta, 'wt') as f:
                 f.write('otra,cabecera\n')
             with self.assertRaises(ValueError):
                 ll.leer(ruta)
+
+
+
+class TestRegistroDeEvaluar(unittest.TestCase):
+    def test_registra_las_paradas_por_delante_aunque_no_tengan_paso(self):
+        from operadores.dbus.backend.historico import pasos_por_parada as hist
+        from operadores.dbus.backend.historico.postgres import Retrasos
+        from operadores.dbus.backend.prediccion import evaluacion as ev
+        from tests.operadores.dbus.test_evaluacion import FECHA, SALIDA, Gtfs, puntos_viaje
+        g = Gtfs()
+        clave = f'T|{FECHA}'
+        viajes = {clave: {'trip': 'T', 'fecha': FECHA, 'linea': '99', 'puntos': puntos_viaje(g._rec, 180)}}
+        pasos = hist.calcular_pasos(g, viajes)
+        modelo = hist.modelo_desde_pasos(g, viajes, pasos)
+        retrasos = Retrasos([('T', FECHA, SALIDA - timedelta(minutes=5), 0)])
+        pasos[clave] = [p for p in pasos[clave] if p[0] != 2]     # el árbol no detecta el paso por P2
+        filas = []
+        con = ev.evaluar(g, viajes, pasos, retrasos, {FECHA: modelo}, registro=lambda *a: filas.append(a))
+        sin = ev.evaluar(g, viajes, pasos, retrasos, {FECHA: modelo})
+        self.assertEqual(con.contadores, sin.contadores)           # registrar no cambia lo que se puntúa
+        sin_paso = [f for f in filas if f[2] == 2]
+        self.assertTrue(sin_paso)
+        self.assertTrue(all(f[7] is None and f[3] == 'P2' for f in sin_paso))
+        self.assertTrue(any(f[7] is not None for f in filas))
 
 
 if __name__ == '__main__':
