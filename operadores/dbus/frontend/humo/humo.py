@@ -3065,6 +3065,33 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         m = ev(JS_DDAD)
         if 'Gros' not in m['donde']:
             fallos.append(f'{donde}: al recargar se pierde Gros ({m})')
+        # 5b) Vuelta 4 y 5 de #361: con Gros de origen, escribir «Amara» en Origen sin elegir (y tocar ⌖) y elegir el destino: el viaje NO sale de Gros (ninguna
+        # petición con su `desde`); «Elige desde dónde sales.», «Amara» sigue escrito y el foco vuelve a Origen con sus sugerencias
+        tocar(pag, '#adv-hasta')
+        tocar(pag, '#adv-desde')
+        pag.fill('#adv-desde', 'Amara')
+        pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
+        # Vuelta 5 (revisor): ⌖ entre medias. Sin una ubicación nueva no suelta lo escrito (con ±5 km tampoco: Gros sigue mandando)
+        tocar(pag, '#btn-ubicacion')
+        pag.wait_for_timeout(800)
+        if ev("!!document.querySelector('#nota-ubicacion') && !document.querySelector('#nota-ubicacion').hidden"):
+            pag.click('#nota-ubicacion-cerrar')
+            pag.wait_for_timeout(300)
+        tocar(pag, '#adv-hasta')
+        pag.fill('#adv-hasta', 'Gros')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        n_antes = len(urls)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_timeout(800)
+        viejo = f"desde={DDAD_GROS[0]['lat']:.5f}%2C{DDAD_GROS[0]['lon']:.5f}"
+        planes = [u for u in urls[n_antes:] if '/api/plan/planificar' in u]
+        estado_od = ev("({ nota: document.querySelector('#adv-nota').textContent, origen: document.querySelector('#adv-desde').value, foco: document.activeElement?.id })")
+        if any(viejo in u for u in planes) or planes:
+            fallos.append(f'{donde}: con «Amara» escrito sin elegir, el viaje sale del origen anterior ({planes})')
+        if estado_od != {'nota': ev("t('Elige desde dónde sales.')"), 'origen': 'Amara', 'foco': 'adv-desde'}:
+            fallos.append(f'{donde}: con «Amara» escrito sin elegir, pide elegir el origen y no borra lo escrito ({estado_od})')
+        foto('5b-origen-sin-elegir')
+        tocar(pag, '#adv-borrar')
         # 6) «Borrar recientes» y el historial no viaja en ninguna petición
         tocar(pag, '#adv-hasta')
         pag.wait_for_selector('#adv-borrar-recientes', state='visible', timeout=3000)

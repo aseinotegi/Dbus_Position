@@ -8149,6 +8149,36 @@ const ocultosConViaje = nodo('adv-recientes').hidden;
 viaje = false; nodo('adv-hasta').value = '';
 nodo('adv-borrar').focus(); nodo('adv-hasta').focus();
 r.trasBorrar = { conViaje: ocultosConViaje, visibles: !nodo('adv-recientes').hidden, html: nodo('adv-recientes').innerHTML.includes('Anoeta') };
+// 9) Vuelta 4 de #361: con un origen válido (Boulevard, de la chincheta), escribir «Amara» sin elegir lo anula (el viaje se rehace sin él);
+// borrar lo escrito no lo recupera; escribir su mismo nombre o «Usar mi ubicación», sí
+estado.puntoCerca = { lat: 43.3215, lon: -1.985, nombre: 'Boulevard', origen: 'parada' }; estado.modoOrigen = 'lugar';
+globalThis.dispatchEvent({ type: og.EVENTO_ORIGEN });
+panel.abrir({}); viaje = true; viajes.length = 0;
+const nombreValido = nodo('adv-desde').value, anulado = () => panel.origenAnulado?.() ?? null;
+const escribir = (x) => { nodo('adv-desde').value = x; disparar('adv-desde', 'input'); };
+const inicio = anulado();
+escribir('Amara');
+const conEscrito = anulado(), rehecho = viajes.slice();
+escribir('');
+const vacio = anulado();
+escribir(nombreValido);
+const mismoNombre = anulado();
+escribir('Amara');
+disparar('adv-usar-yo', 'click');
+r.anulado = { nombreValido, inicio, conEscrito, rehecho, vacio, mismoNombre, trasUsarYo: anulado() };
+// 10) Vuelta 5 de #361 (revisor): ⌖ sin permiso (no llega ninguna ubicación) no suelta lo escrito; y la guarda misma, justo antes de pedir
+const pedir = () => { const o = panel.origenParaPedir?.(); return o === undefined ? 'sin guarda' : o && o.nombre; };
+estado.puntoCerca = { lat: 43.3245, lon: -1.9735, nombre: 'Gros', origen: 'busqueda' }; estado.modoOrigen = 'lugar';
+globalThis.dispatchEvent({ type: og.EVENTO_ORIGEN });
+escribir('Amara');
+disparar('btn-ubicacion', 'click');
+r.gpsSinPermiso = { anulado: anulado(), pide: pedir(), campo: nodo('adv-desde').value };
+// La guarda: el estado dice Boulevard pero el campo dice Gros (sin escrito ni evento): no sale; con el campo pintado, sí
+llamada = null; disparar('adv-mapa', 'click');
+llamada.alConfirmar({ lat: 43.3245, lon: -1.9735, nombre: 'Gros', parada: null, origen: 'mapa' });
+const campoAntes = nodo('adv-desde').value, conCampo = pedir();
+estado.puntoCerca = { lat: 43.3215, lon: -1.985, nombre: 'Boulevard', origen: 'parada' };
+r.guarda = { campoAntes, conCampo, distinto: pedir(), anuladoTras: anulado() };
 console.log(JSON.stringify(r));
 """
 
@@ -8246,6 +8276,21 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertTrue(u['origenCerrada'], 'al pasar a Destino se cierran las sugerencias de Origen')
         self.assertTrue(u['destinoCerrada'], 'al pasar a Origen se cierran las de Destino')
         self.assertEqual(self.s['escrito'], {'valor': 'Amara', 'foco': 'adv-desde'}, 'lo escrito sin elegir no se borra sin avisar')
+
+    def test_lo_escrito_en_origen_sin_elegir_anula_el_origen_anterior(self):
+        # Probador de #361 (vuelta 4): con «Amara» escrito, el viaje salía de Boulevard en silencio
+        self.assertEqual(self.s['anulado'], {'nombreValido': 'Junto a Boulevard', 'inicio': False, 'conEscrito': True, 'rehecho': ['otra vez'],
+                                             'vacio': True, 'mismoNombre': False, 'trasUsarYo': False})
+
+    def test_el_boton_de_ubicacion_sin_permiso_no_suelta_lo_escrito(self):
+        # Revisor de #361 (vuelta 5): ⌖ tachado, sin ubicación, y el viaje salía de Gros con «Amara» en el campo
+        self.assertEqual(self.s['gpsSinPermiso'], {'anulado': True, 'pide': None, 'campo': 'Amara'})
+
+    def test_la_guarda_no_deja_pedir_un_origen_que_el_campo_no_dice(self):
+        g = self.s['guarda']
+        self.assertEqual((g['campoAntes'], g['conCampo']), ('Punto del mapa', 'Punto del mapa'), 'con el campo y el origen iguales, sale')
+        self.assertIsNone(g['distinto'], 'el estado dice Boulevard y el campo «Punto del mapa»: no se pide nada')
+        self.assertTrue(g['anuladoTras'], 'y el origen queda anulado, como lo escrito sin elegir')
 
     def test_tras_borrar_el_destino_salen_ya_los_recientes(self):
         self.assertEqual(self.s['trasBorrar'], {'conViaje': True, 'visibles': True, 'html': True})

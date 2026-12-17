@@ -4,8 +4,7 @@
    `window` (mapa, estado). Lo puro está en viaje.js y el buscador de lugares en buscalugar.js. */
 import { crearBuscaLugar } from './buscalugar.js';
 import { nombreLugar } from './cerca.js';
-import { origenDe } from './origen.js';
-import { crearOrigenDestino, recordarDestino } from './origendestino.js';
+import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
 import { leerLS } from './util.js';
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
@@ -26,13 +25,15 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
   const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
   // El origen es el de Cerca (#349): tu ubicación, el lugar elegido en Origen o la zona aproximada; sin ninguno, falta
-  const origen = () => { const o = origenDe(estado); return o.tipo === 'ninguno' ? null : { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon }; };
+  // El origen solo sale si Origen dice su nombre: la guarda de origendestino.js (#361, vuelta 5), justo antes de cada petición
+  const origen = () => { const o = od.origenParaPedir(); return o ? { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon } : null; };
 
-  const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'),
+  const guardadas = () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage));
+  const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'), sinConexion: () => sitiosSinConexion(leerDestinos(), guardadas()),
     alElegir: (l) => { recordarDestino(l); v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
   const od = crearOrigenDestino({ estado, mapa, cerca: window.cerca, nombreLugar, ponerHoja: window.ponerHoja, hayViaje: () => !!v.hasta,
     irADestino: (d) => { recordarDestino(d); v.hasta = d; entrar(); }, replanificar: () => buscar(), cerrarViaje: () => salir(),
-    paradasGuardadas: () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage)), cerrarSugDestino: () => hasta.cerrar() });
+    paradasGuardadas: guardadas, cerrarSugDestino: () => hasta.cerrar() });
   $p('#adv').addEventListener('submit', (e) => e.preventDefault());
 
   // ---------------------------------------------------------------- entrar y salir del viaje
@@ -53,8 +54,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     contenedor.classList.add('planificando');            // el resto de líneas se atenúa
     titulo();
     pintarCuando();
-    buscar();
-    if (!origen()) od.abrir({ motivo: 'origen' });        // sin ubicación ni lugar elegido, falta de dónde sales: el foco a Origen
+    buscar();                                            // sin origen que valga, buscar() lo dice y lleva el foco a Origen
   }
   function salir({ conservarTexto = false } = {}) {
     clearTimeout(v.reintento);
@@ -153,7 +153,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (v.cuando === 'elegir') pintarCuando();
     titulo();
     if (!refresco) limpiarResultados();
-    if (!o) { nota(t('Elige desde dónde sales.')); return; }
+    if (!o) { nota(t('Elige desde dónde sales.')); od.abrir({ motivo: 'origen' }); return; }
     const aviso = m.salto ? `${t('Esa hora ya ha pasado hoy: te enseñamos mañana.')}\n` : '';     // en su propia línea (pre-line)
     const otra = (cambio) => buscar({ intento, coords, refresco, ...cambio });      // la misma búsqueda, otra vez
     if (!refresco) nota(aviso + (intento ? t('Preparando ese día…') : t('Buscando…')));
