@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · Decisión del director sobre el error (#334) y adenda 1 de P2 (PR #340)
+- El candidato M (dibujo en marcha) cumple lo que se ve con datos de investigación, pero sube el error frente a la recta
+  entre GPS (+4,6 m de mediana, +14 m de p90). El maestro llevó las opciones a #334 y el director eligió aceptar el
+  coste. La adenda 1 fija los límites +5 m, +15 m y +25 m por línea antes de medir con los días reservados. También
+  registra el retraso de consulta del servidor (0–20 s) en la simulación del navegador. Revisor: APROBADO en la vuelta 1.
+- Abierto #339 (posición «real» con paradas y líneas B8 y 41), para después.
+- En curso para #326: código del candidato (#338), servidor con plan (#337, con las condiciones del revisor) y navegador
+  que sigue el plan (#341, bloqueado por la burbuja y en arreglo).
+- Hallazgo de frontend-mapa: `Recorrido` puede situar una parada hasta 40 m antes de donde está. Backend lo mide.
+- Semana de prueba: un rato con cuatro agentes de desarrollo a la vez (el investigador, un encargo corto), por encima del
+  tope de tres. Queda anotado.
+
 ## 17/12/2026 (jueves) · sin versión · Órdenes #333 y #334; ficha P2 y medida del navegador (#326, PR #335 y #336)
 - **#333:** el director pide terminar lo que está en marcha y parar hasta nuevo aviso. La Raspberry pasa al otro equipo
   (Flow). Aplicamos ya las reglas de máquina de #330: carga ≤ 4 antes de lo pesado, `nice`, un navegador cada vez y
