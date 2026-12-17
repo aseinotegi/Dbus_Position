@@ -13,6 +13,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 - Revisor: APROBADO en 332ffab (y lo habría aprobado en aa87b68). Recomendaciones que pasan a las instrucciones: confirmar que `transporte-app:local` es la imagen en marcha antes de etiquetarla; si el despliegue manual no se hiciera hoy, el nocturno pediría `aprobar` y el plan se encendería sin semáforos (#351).
 - Encender antes del veredicto es **decisión del director** (#350); el veredicto sigue con sus reglas y, si no cumple, se apaga. #343 (paradas en su sitio) no entra: el plan no depende de él (efecto estético, unos 18 m antes de la marca) y cambia `situar()`, pendiente de la guarda de llegada.
 - Sube a 0.83.0 con lo que ya estaba en main sin desplegar (#337, #338, #341, #352). La 0.83.0 prevista para #322 pasa a la siguiente.
+## 17/12/2026 — Interruptor del plan de movimiento (#352, orden #350)
+
+- backend-datos: `--plan-dibujo` toma su valor de `MAPA_PLAN_DIBUJO` (1/si/sí/true encienden; sin ella o con cualquier otro valor, apagado e idéntico a hoy). Así el director lo apaga en un minuto desde `.env`. Solo no cambia nada en producción: la variable llega al contenedor con el compose de #353.
+- Revisor: APROBADO en e1d9ee2 a la primera (parser idéntico en las otras 20 opciones; valores raros, apagado). Sin versión: la versión va con #353, que es el que enciende.
 
 ## 17/12/2026 — Referencia de P2 remedida (#347)
 
