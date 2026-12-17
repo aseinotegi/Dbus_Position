@@ -6668,7 +6668,11 @@ const doc = { activeElement: null, getElementById: el, l: {}, addEventListener(t
   body: { classList: { add(c) { doc.clases.add(c); }, remove(c) { doc.clases.delete(c); } }, dataset: {
     get vista() { return vista; }, set vista(v) { vista = v; observadores.forEach((f) => f()); } } }, clases: new Set() };
 globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; } observe() { observadores.push(this.fn); } disconnect() { observadores.splice(observadores.indexOf(this.fn), 1); } };
-const guardados = [];
+const guardados = [], pops = [];
+globalThis.addEventListener = (tipo, fn) => { if (tipo === 'popstate') pops.push(fn); };
+globalThis.removeEventListener = (tipo, fn) => { const i = pops.indexOf(fn); if (i >= 0) pops.splice(i, 1); };
+const pila = [{}];
+globalThis.history = { get state() { return pila[pila.length - 1]; }, pushState(x) { pila.push(x); }, back() { pila.pop(); } };
 globalThis.localStorage = { getItem: () => null, setItem: (k) => guardados.push(k), removeItem: (k) => guardados.push(k) };
 const { Chincheta, puntoDelMapa, textoChincheta } = await import(dir + '/chincheta.js');
 
@@ -6710,10 +6714,10 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let candidatos = [];
 const estado = { todas: [{ nombre: 'Boulevard', lat: 43.3215, lon: -1.9848 }, { nombre: 'Lejana', lat: 43.25, lon: -1.9 }], yo: null, aprox: null };
 Chincheta.iniciar({ estado, L, mapa, candidatos: () => candidatos, doc });
-function abrir() {
+function abrir(inicial = null) {
   const r = { confirmado: null, cancelado: 0, ubicacion: 0 };
   centro = { lat: 43.3183, lng: -1.9812 }; zoom = 16; movido = false; pin = null; candidatos = []; guardados.length = 0; vista = 'cerca';
-  Chincheta.elegir({ alConfirmar: (p, n) => { r.confirmado = { p, n }; }, alCancelar: () => { r.cancelado++; }, alUsarUbicacion: () => { r.ubicacion++; } });
+  r.control = Chincheta.elegir({ inicial, alConfirmar: (p) => { r.confirmado = { p, n: p.nombre }; }, alCancelar: () => { r.cancelado++; }, alUsarUbicacion: () => { r.ubicacion++; } });
   return r;
 }
 const leer = (r) => ({ abierta: Chincheta.abierta(), barra: !el('chincheta-barra').hidden, texto: el('chincheta-texto').textContent,
@@ -6830,6 +6834,24 @@ out.control = tocar(30, 30, enControl).parado;
 const t11 = llDe(pb.x + 4, pb.y + 4);
 confirmar();
 out.parada = { ...leer(r), parado: e11.parado, esperado: t11 };
+
+// `inicial`: se ve la chincheta, pero «Estoy aquí» no vale hasta que la persona la ponga o la mueva
+r = abrir({ lat: 43.3215, lon: -1.9848 });
+confirmar();
+out.inicial = leer(r);
+const cpi = mapa.latLngToContainerPoint(pin.getLatLng());
+pin.el.l.keydown({ key: 'ArrowLeft', shiftKey: false, preventDefault() {}, stopPropagation() {} });
+const ti = llDe(cpi.x - 10, cpi.y);
+confirmar();
+out.inicialMovida = { ...leer(r), esperado: ti };
+// `cancelar()` desde fuera cierra sin avisar y quita su entrada del historial; Atrás es «Cancelar»
+r = abrir();
+const enHistorial = pila.length;
+r.control.cancelar();
+out.cancelarFuera = { ...leer(r), historial: [enHistorial, pila.length] };
+r = abrir();
+pila.pop(); [...pops].forEach((f) => f({}));
+out.atras = { ...leer(r), escuchas: pops.length };
 
 // Lo puro: nombre con la parada más cercana (< 300 m) y fuera
 out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])),
@@ -7003,6 +7025,22 @@ class TestChincheta349(unittest.TestCase):
         self.assertEqual(v['confirmado']['n'], 'Junto a Boulevard')
         self.assertEqual((v['confirmado']['p']['parada'], v['confirmado']['p']['origen']), ('Boulevard', 'parada'))
         self.assertFalse(self.s['control'], 'un toque a un control del mapa (fuera de los panes) sigue su camino')
+
+    def test_inicial_se_ve_pero_solo_vale_lo_que_pone_la_persona(self):
+        v = self.s['inicial']
+        self.assertTrue(v['pin'] and v['abierta'], v)
+        self.assertTrue(v['desactivado'], f'con solo la posición inicial, «Estoy aquí» no vale ({v})')
+        self.assertIsNone(v['confirmado'])
+        self.assertEqual(self.entrega('inicialMovida')['confirmado']['p']['nombre'], 'Junto a Boulevard')
+
+    def test_cancelar_desde_fuera_y_atras(self):
+        v = self.s['cancelarFuera']
+        self.assertFalse(v['abierta'] or v['barra'] or v['pin'], v)
+        self.assertEqual(v['cancelado'], 0, 'cancelar() lo llama quien abrió: no vuelve a avisar')
+        self.assertEqual(v['historial'][1], v['historial'][0] - 1, 'quita su entrada del historial')
+        a = self.s['atras']
+        self.assertFalse(a['abierta'] or a['barra'], a)
+        self.assertEqual((a['cancelado'], a['escuchas']), (1, 0), 'Atrás es «Cancelar»')
 
     def test_nombre_por_la_parada_mas_cercana_a_menos_de_300_m(self):
         self.assertEqual(self.s['puro']['cerca']['parada'], 'Boulevard')

@@ -1176,7 +1176,6 @@ def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
 
 # A9-1 (#176): el panel de Cerca sin ubicación y Cerca desde un lugar elegido
 CENTRO = {'es': 'Centro del mapa', 'eu': 'Maparen erdigunea', 'en': 'Centre of the map'}
-DESACTIVADA = {'es': 'Ubicación desactivada', 'eu': 'Kokapena desaktibatuta', 'en': 'Location is off'}
 PERMISO = {'es': 'No tenemos permiso para usar tu ubicación', 'eu': 'Ez dugu zure kokapena erabiltzeko baimenik', 'en': "We don't have permission to use your location"}
 FALLO = {'es': 'No hemos podido obtener tu ubicación', 'eu': 'Ezin izan dugu zure kokapena lortu', 'en': 'We could not get your location'}
 FUERA = {'es': 'Estás fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo zaude', 'en': 'You are outside Gipuzkoa'}
@@ -1327,13 +1326,14 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
     d = ev(estado)
     if not d['tarjetas'] or not d['clave'] or d['elegidas'] != 1:
         fallos.append(f'Lugar: «Cambiar de lugar» no debe perder el lugar ({d})')
-    # ⌖ sin permiso (#322): el lugar sigue mandando, con su lista, y el aviso pasajero dice que la ubicación está desactivada; también al recargar
+    # ⌖ sin permiso (#322): el lugar sigue mandando, con su lista; desde #349 lo dice la nota con los pasos de los ajustes (antes, el aviso
+    # pasajero «Ubicación desactivada…»); también al recargar
     tocar(pag, '#btn-ubicacion')
     try:
-        pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)",
-                              arg=DESACTIVADA[lengua], timeout=4000)
+        pag.wait_for_selector('#nota-ubicacion:not([hidden])', timeout=4000)
+        pag.click('#nota-ubicacion-cerrar')
     except PlaywrightTimeout:
-        fallos.append(f'Lugar: tras ⌖ sin permiso falta el aviso «{DESACTIVADA[lengua]}…» («{pag.inner_text("#aviso-breve")}»)')
+        fallos.append(f'Lugar: tras ⌖ sin permiso falta la nota con los pasos de los ajustes («{pag.inner_text("#aviso-breve")}»)')
     pag.wait_for_timeout(500)
     d = ev(estado)
     if not d['tarjetas'] or d['elegidas'] != 1 or not d['nota'].startswith(CENTRO[lengua]) or ev("localStorage.getItem('plataforma.origen.modo')") != 'lugar':
@@ -4938,7 +4938,7 @@ JS_CHINCHETA = """() => { const b = document.querySelector('#chincheta-barra'), 
     pila: !!document.querySelector('.pila-lista, #hoja-parada .pila'), botones, textoRecortado: document.querySelector('#chincheta-texto').scrollWidth > b.clientWidth,
     res: window.__ch }; }"""
 ABRIR_CHINCHETA = """() => { window.__ch = { confirmado: null, cancelado: 0, ubicacion: 0 };
-  return window.Chincheta.elegir({ alConfirmar: (p, n) => { window.__ch.confirmado = { p, n }; }, alCancelar: () => { window.__ch.cancelado++; },
+  return window.Chincheta.elegir({ alConfirmar: (p) => { window.__ch.confirmado = { p, n: p.nombre }; }, alCancelar: () => { window.__ch.cancelado++; },
     alUsarUbicacion: () => { window.__ch.ubicacion++; } }); }"""
 
 

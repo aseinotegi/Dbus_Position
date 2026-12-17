@@ -1,7 +1,9 @@
 /* Chincheta (#349): elegir un punto del mapa tocándolo. El centro del mapa no se usa NUNCA (lo mueven la persona, la app, ⌖ y los encuadres:
    un dato que escriben a la vez la app y la persona no sirve como elección). Solo cuenta un toque de la persona en el mapa, el arrastre de la
    propia chincheta o las flechas con ella enfocada. Arrastrar, acercar, la rueda o la inercia no eligen nada.
-   `Chincheta.elegir({ alConfirmar(punto, nombre), alCancelar, alUsarUbicacion })` abre el modo; `Chincheta.cerrar()` lo cierra sin avisar.
+   `Chincheta.elegir({ inicial, alConfirmar({ lat, lon, nombre, parada, origen }), alCancelar, alUsarUbicacion })` abre el modo y devuelve
+   `{ cancelar() }`, que lo cierra desde fuera sin avisar (igual que `Chincheta.cerrar()`). `inicial` ({lat, lon}) enseña la chincheta, pero
+   «Estoy aquí» no vale hasta que la persona la ponga o la mueva. «Cancelar», Escape, Atrás y cambiar de pestaña llaman a `alCancelar`.
    Mientras dura, los marcadores no abren fichas: tocar una parada pone la chincheta allí y lleva su nombre. Lo puro va arriba. */
 import { enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
 import { paradaDelToque } from './paradas.js';
@@ -44,7 +46,7 @@ export const Chincheta = (() => {
   }
 
   function pintarBarra() {
-    const vale = !!s.punto?.dentro;
+    const vale = !!s.punto?.dentro && s.puesta;
     $('chincheta-texto').textContent = textoChincheta(s.punto);
     const b = $('chincheta-confirmar');
     b.ariaDisabled = vale ? 'false' : 'true';
@@ -53,8 +55,9 @@ export const Chincheta = (() => {
   // La región viva siempre está en la página; el texto cambia después de abrir para que se anuncie
   function anunciar() { const o = $('chincheta-oido'); if (o) o.textContent = textoChincheta(s.punto); }
 
-  function colocar(lat, lon, tocada = null) {
+  function colocar(lat, lon, tocada = null, dePersona = true) {
     const { L, mapa, estado } = dep;
+    if (dePersona) s.puesta = true;
     s.punto = puntoDelMapa(lat, lon, estado.todas || [], tocada);
     const ll = [s.punto.lat, s.punto.lon];
     if (s.pin) s.pin.setLatLng(ll);
@@ -129,19 +132,20 @@ export const Chincheta = (() => {
   }
 
   function confirmar() {
-    if (!s?.punto?.dentro) return;
-    const f = s.alConfirmar, p = { lat: s.punto.lat, lon: s.punto.lon, parada: s.punto.parada, origen: s.punto.origen }, nombre = textoChincheta(s.punto);
+    if (!s?.punto?.dentro || !s.puesta) return;
+    const f = s.alConfirmar, p = { lat: s.punto.lat, lon: s.punto.lon, nombre: textoChincheta(s.punto), parada: s.punto.parada, origen: s.punto.origen };
     cerrar();
-    f?.(p, nombre);
+    f?.(p);
   }
   function cancelar() { if (!s) return; const f = s.alCancelar; cerrar(); f?.(); }
 
-  function elegir({ alConfirmar, alCancelar, alUsarUbicacion } = {}) {
-    if (!dep) return false;
+  function elegir({ inicial = null, alConfirmar, alCancelar, alUsarUbicacion } = {}) {
+    if (!dep) return null;
     cerrar();
-    const { mapa, doc } = dep, cont = mapa.getContainer(), btn = doc.getElementById('btn-ubicacion');
-    s = { alConfirmar, alCancelar, alUsarUbicacion, pin: null, punto: null, abajo: null, arrastrando: false, abridor: doc.activeElement, quitar: [] };
-    const escuchar = (el, ev, fn, opc) => { if (!el) return; el.addEventListener(ev, fn, opc); s.quitar.push(() => el.removeEventListener(ev, fn, opc)); };
+    const { mapa, doc } = dep, cont = mapa.getContainer(), btn = doc.getElementById('btn-ubicacion'), h = globalThis.history;
+    s = { alConfirmar, alCancelar, alUsarUbicacion, pin: null, punto: null, puesta: false, abajo: null, arrastrando: false, abridor: doc.activeElement, quitar: [] };
+    const sesion = s;
+    const escuchar = (el, ev, fn, opc) => { if (!el?.addEventListener) return; el.addEventListener(ev, fn, opc); s.quitar.push(() => el.removeEventListener(ev, fn, opc)); };
     escuchar(cont, 'pointerdown', apoyar, true);
     escuchar(cont, 'click', clic, true);
     escuchar(cont, 'dblclick', (e) => { if (e.target?.closest?.('.leaflet-pane')) e.stopPropagation(); }, true);   // doble toque: ni zoom ni chincheta extra
@@ -158,13 +162,20 @@ export const Chincheta = (() => {
       mo.observe(doc.body, { attributes: true, attributeFilter: ['data-vista'] });
       s.quitar.push(() => mo.disconnect());
     }
+    // Atrás (el botón del móvil o del navegador) es «Cancelar»: una entrada propia en el historial, que se quita al cerrar por otra vía
+    if (h?.pushState) {
+      h.pushState({ ...(h.state || {}), chincheta: true }, '');
+      sesion.historial = true;
+      escuchar(globalThis, 'popstate', () => { sesion.historial = false; cancelar(); });
+    }
+    if (inicial && Number.isFinite(inicial.lat) && Number.isFinite(inicial.lon)) colocar(inicial.lat, inicial.lon, null, false);
     doc.body.classList.add('con-chincheta');
     const barra = $('chincheta-barra');
     barra.hidden = false;
     pintarBarra();
     barra.focus?.();
     s.anuncio = setTimeout(() => s && anunciar(), 100);
-    return true;
+    return { cancelar: () => { if (s === sesion) cerrar(); } };
   }
 
   function cerrar() {
@@ -174,6 +185,7 @@ export const Chincheta = (() => {
     v.quitar.forEach((f) => f());
     clearInterval(v.espera); clearTimeout(v.anuncio);
     v.pin?.remove();
+    if (v.historial && globalThis.history?.state?.chincheta) globalThis.history.back();
     const { doc } = dep;
     doc.body.classList.remove('con-chincheta');
     $('chincheta-barra').hidden = true;
