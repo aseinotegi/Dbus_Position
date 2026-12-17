@@ -4534,14 +4534,15 @@ const L = { latLng: (a, b) => ({ lat: a, lng: b, distanceTo: () => 0 }), latLngB
   circle: (ll, o) => { const c = { ll, o, circulo: true, addTo(x) { c.en = x; x.layers?.push(c); return c; }, remove() { c.quitado = true; } }; return c; },
   marker: (ll, o) => { const m = { ll, o, on() { return m; }, addTo(c) { c.layers?.push(m); return m; }, setLatLng() { return m; }, bindTooltip() { return m; }, remove() {}, getElement: () => null }; return m; } };
 let vistasMapa = [];
-let centroVista = { lat: 43.3, lng: -1.98 }, mapaOyentes = {};
-const MAPA = { on: (ev, f) => (mapaOyentes[ev] ||= []).push(f), getCenter: () => ({ ...centroVista }), fitBounds() {}, getZoom: () => 15, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 800 }) }),
+let centroVista = { lat: 43.3, lng: -1.98 }, mapaOyentes = {}, contOyentes = {};
+const MAPA = { on: (ev, f) => (mapaOyentes[ev] ||= []).push(f), getCenter: () => ({ ...centroVista }), fitBounds() {}, getZoom: () => 15,
+  getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 800 }), addEventListener: (ev, f) => (contOyentes[ev] ||= []).push(f) }),
   project: (ll) => ({ x: Array.isArray(ll) ? ll[1] : ll.lng, y: Array.isArray(ll) ? ll[0] : ll.lat }), unproject: (p) => ({ lat: p.y, lng: p.x }),
   setView: (c, z) => vistasMapa.push({ lat: c.lat, lon: c.lng, z }) };
 const paradas = [['a', 43.3003], ['b', 43.3006], ['c', 43.3009], ['d', 43.3012]].map(([id, lat]) => ({ id, nombre: 'Parada ' + id, grupo: 'dbus', tipo: 'bus', lat, lon: -1.98 }));
 const montar = (almacen) => {
   globalThis.localStorage = almacen;
-  els = {}; oyentes = {}; enfocados = []; mapaOyentes = {}; avisos = []; vistas = []; vistasMapa = [];
+  els = {}; oyentes = {}; enfocados = []; mapaOyentes = {}; contOyentes = {}; avisos = []; vistas = []; vistasMapa = [];
   gps.vigilancias = []; gps.borradas = []; gps.pedidas = 0; gps.permiso.oyentes = []; gps.permiso.state = 'prompt';
   document.body.dataset.vista = 'cerca';
   const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers() { this.layers.length = 0; } }, cerca: null, cercaTimer: null, ubicacion: 'pendiente', cercaTitulo: null,
@@ -4662,13 +4663,36 @@ const flujo = {};
   cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
   el('#cerca-afinar').listeners.click();
   const antes = !el('#cerca-centro').hidden;
+  document.activeElement = el('#cerca-afinar-ayuda');     // la explicación tenía el foco: al ocultarse, pasa a «Usar el centro del mapa»
+  enfocados = [];
   (mapaOyentes.dragstart || []).forEach((f) => f());
   centroVista = { lat: 43.31, lng: -1.98 };
   (mapaOyentes.moveend || []).forEach((f) => f());
-  const visible = { centro: !el('#cerca-centro').hidden, ayuda: !el('#cerca-afinar-ayuda').hidden };
+  const visible = { centro: !el('#cerca-centro').hidden, ayuda: !el('#cerca-afinar-ayuda').hidden, foco: [...enfocados] };
+  document.activeElement = null;
   el('#cerca-centro').listeners.click();
   cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 40);
   flujo.afinarArrastrando = { antes, visible, origen: og.origenDe(estado).tipo, nombre: og.origenDe(estado).nombre, lat: og.origenDe(estado).lat };
+  centroVista = { lat: 43.3, lng: -1.98 };
+}
+// Acercar (rueda, «+») o pasar con Tab por el mapa no desplaza el centro: sigue sin ofrecerse (observación del revisor); las flechas sí lo desplazan
+{
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  el('#cerca-afinar').listeners.click();
+  const disparar = (ev, e) => (contOyentes[ev] || []).forEach((f) => f(e));
+  disparar('wheel', { deltaY: -100 });
+  disparar('keydown', { key: '+' });
+  disparar('keydown', { key: 'Tab' });
+  disparar('touchmove', { touches: [{}, {}] });
+  (mapaOyentes.zoomstart || []).forEach((f) => f());
+  centroVista = { lat: 43.3003, lng: -1.98 };
+  (mapaOyentes.moveend || []).forEach((f) => f());
+  const zoom = { centro: !el('#cerca-centro').hidden, ayuda: !el('#cerca-afinar-ayuda').hidden };
+  disparar('keydown', { key: 'ArrowUp' });
+  centroVista = { lat: 43.31, lng: -1.98 };
+  (mapaOyentes.moveend || []).forEach((f) => f());
+  flujo.afinarConZoom = { zoom, flechas: { centro: !el('#cerca-centro').hidden, ayuda: !el('#cerca-afinar-ayuda').hidden }, origen: og.origenDe(estado).tipo };
   centroVista = { lat: 43.3, lng: -1.98 };
 }
 // Sin arrastrar, aunque la app haya puesto el mapa en otro sitio (a 11 km), el centro no es un sitio elegido: no se ofrece
@@ -5042,8 +5066,15 @@ class TestOrigenUnico295(unittest.TestCase):
     def test_afinar_tras_arrastrar_el_mapa_dentro_de_la_zona_el_centro_manda(self):
         f = self.s['flujo']['afinarArrastrando']
         self.assertFalse(f['antes'], 'sin mover el mapa no se ofrece el centro (es la posición mala)')
-        self.assertEqual(f['visible'], {'centro': True, 'ayuda': False}, 'arrastrado a su calle, aunque caiga dentro del círculo, sí')
+        self.assertEqual(f['visible'], {'centro': True, 'ayuda': False, 'foco': ['#cerca-centro']},
+                         'arrastrado a su calle, aunque caiga dentro del círculo, sí; el foco de la explicación pasa al botón, no al body')
         self.assertEqual((f['origen'], f['nombre'], f['lat']), ('lugar', 'Centro del mapa', 43.31))
+
+    def test_acercar_o_tab_en_el_mapa_no_ofrece_el_centro_y_las_flechas_si(self):
+        f = self.s['flujo']['afinarConZoom']
+        self.assertEqual(f['zoom'], {'centro': False, 'ayuda': True}, 'rueda, «+», Tab o pellizco no desplazan el centro: sigue siendo la zona')
+        self.assertEqual(f['flechas'], {'centro': True, 'ayuda': False}, 'con las flechas la persona desplaza el mapa: el centro vale')
+        self.assertEqual(f['origen'], 'lugar')
 
     def test_afinar_sin_mover_el_mapa_a_mano_nunca_ofrece_el_centro(self):
         f = self.s['flujo']['afinarFuera']

@@ -1475,10 +1475,21 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
             fallos.append(f'origen único ({lengua}): con el mapa en la zona, «Afinar» explica cómo afinar (con el foco) y no ofrece el centro del mapa')
         if capturas:
             pag.screenshot(path=f'{capturas}/frontend-cerca-295-afinar-{lengua}-{ancho}.png')
-        # Si la persona arrastra el mapa a su calle (aunque siga dentro del círculo), el centro ya vale
+        # Acercar (rueda, «+») o pasar con Tab por el mapa no desplaza el centro: sigue sin ofrecerse (observación del revisor de #322)
+        pag.evaluate("""(() => { const c = __mapa.getContainer();
+            c.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+            for (const key of ['+', 'Tab']) c.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+            __mapa.zoomIn(1, { animate: false }); return 0; })()""")
+        pag.wait_for_timeout(400)
+        if pag.locator('#cerca-centro').is_visible():
+            fallos.append(f'origen único ({lengua}): acercar o un Tab en el mapa no lo desplaza: «Afinar» no debe ofrecer el centro')
+        pag.evaluate("document.querySelector('#cerca-afinar-ayuda').focus(); 0")
+        # Si la persona arrastra el mapa a su calle (aunque siga dentro del círculo), el centro ya vale y el foco pasa a él (no al body)
         pag.evaluate("__mapa.fire('dragstart'); __mapa.panBy([0, -120], {animate: false}); 0")
         try:
             pag.wait_for_selector('#cerca-centro', state='visible', timeout=3000)
+            if pag.evaluate("document.activeElement && document.activeElement.id") != 'cerca-centro':
+                fallos.append(f'origen único ({lengua}): tras arrastrar, el foco de la explicación debe pasar a «Usar el centro del mapa»')
         except PlaywrightTimeout:
             fallos.append(f'origen único ({lengua}): tras arrastrar el mapa dentro de la zona, «Afinar» debe ofrecer el centro del mapa')
         # B1 del probador: en Mapa, ⌖ con ±5 km va a la zona y dibuja su círculo; el aviso no pide nada que no se pueda hacer ahí

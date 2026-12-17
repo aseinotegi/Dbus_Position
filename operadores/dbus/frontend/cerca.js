@@ -132,8 +132,9 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   })();
   ayudaAfinar.textContent = t('Para afinar, mueve el mapa hasta tu sitio o activa la ubicación precisa del móvil.');
   const aMano = () => { movidoAMano = true; };
+  // Solo cuenta lo que desplaza el centro: arrastrar (dedo o ratón) y las flechas. Acercar (rueda, «+», pellizco) o un Tab no lo mueven
   mapa.on?.('dragstart', aMano);
-  for (const ev of ['wheel', 'touchmove', 'keydown']) mapa.getContainer?.().addEventListener?.(ev, aMano, { passive: true });
+  mapa.getContainer?.().addEventListener?.('keydown', (e) => { if (/^Arrow/.test(e?.key || '')) aMano(); }, { passive: true });
   const centroEsLaZona = () => !!origen().aproximada && !movidoAMano;
   mapa.on?.('moveend', () => { if (estado.eligiendo && origen().aproximada) pintarVerFavoritos(); });
 
@@ -143,9 +144,10 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     const o = origen(), panel = o.tipo === 'ninguno';
     $('#cerca-panel').hidden = !panel && !o.aproximada && !estado.eligiendo;
     afinar.hidden = !o.aproximada;
-    const enZona = !!estado.eligiendo && centroEsLaZona();
+    const enZona = !!estado.eligiendo && centroEsLaZona(), focoEnAyuda = document.activeElement === ayudaAfinar;
     $('#cerca-centro').hidden = (!panel && !estado.eligiendo) || enZona;
     ayudaAfinar.hidden = !enZona;
+    if (focoEnAyuda && ayudaAfinar.hidden && !$('#cerca-centro').hidden) $('#cerca-centro').focus?.();   // no lo dejes caer al body
     $('#cerca-ver-fav').hidden = !panel || !hayFavoritos();
   }
   $('#cerca-ver-fav').addEventListener('click', () => abrirVista('favoritos'));

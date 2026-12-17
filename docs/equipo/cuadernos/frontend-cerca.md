@@ -58,9 +58,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
 - **Nada que la persona deba ver espera a una cadena de peticiones** (#282): la bienvenida colgaba del final de cuatro (humo
   `comprobar_bienvenida_pronto`, < 2,5 s). Lo que no necesita datos sale al arrancar; lo que sí, con su esqueleto.
-- **Los dobles del DOM de test_frontal son parciales** (#140): `setAttribute`, `classList.remove` o un `closest` nulo rompían 60 pruebas.
-  En código nuevo: propiedades (`ariaBusy`, `ariaDisabled`, `className`), buscar los nodos al usarlos (`crearNotaFallo`) y el arnés de
-  app.js junta los módulos en un ámbito (nombres de nivel superior únicos; un módulo nuevo va en su lista; quita `export {…} from`).
+- **Los dobles del DOM de test_frontal son parciales** (#140): en código nuevo, propiedades (`ariaBusy`, `className`), nodos buscados al
+  usarlos y, en el arnés de app.js, nombres de nivel superior únicos (un módulo nuevo va en su lista; quita `export {…} from`).
 - Buscar «de ti» en inglés con `near you` a secas: «near your approximate area» lo contiene. Con `\b` (`HABLA_DE_TI`, #295).
 - **Una región viva que aparece a la vez que su texto no se anuncia**: el `<p role="status">` de la nota está siempre en el documento.
   Cifra y unidad con espacio duro (`\u00a0`; `\u2011` en «min-ko»): «30 / s» y «3 min- / ko» se partían (#286).
@@ -74,7 +73,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
   llevaba el mapa a una zona vacía sin círculo (solo se dibujaba en la capa de Cerca) y el aviso decía «Dinos dónde estás» sin botón;
   «Afinar» ofrecía «Usar el centro del mapa» con el mapa en la propia zona y convertía la posición mala en un lugar que mandaba.
   La zona la dibuja `origen.js` en todas las pestañas. **No bloquear por «dentro del círculo»**: ±5 km es casi todo Donostia y dejaba
-  sin botón a quien arrastra el mapa a su calle. Se bloquea solo lo no elegido: el mapa sin mover a mano (la distancia no sirve: Cerca encuadra).
+  sin botón a quien arrastra el mapa a su calle. Se bloquea solo lo no elegido: el mapa sin desplazar a mano (la distancia no sirve: Cerca encuadra).
+  «A mano» es solo lo que desplaza el centro (arrastrar, flechas), no acercar ni Tab; y si se oculta lo que tenía el foco, pásalo al botón (revisor).
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).
