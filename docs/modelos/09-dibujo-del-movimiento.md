@@ -9,7 +9,10 @@ Regla común a los dos modos: **el suavizado puede quitar tirones, pero no inven
 nunca pasa de lo que da el servidor en ese instante y nunca va hacia atrás: si lo nuevo queda detrás, espera. Si queda
 más de 150 m atrás o más de 3 km adelante (u otro viaje), se recoloca sin animar. Tras una pausa del navegador (pestaña
 en segundo plano, más de 2 s sin fotogramas) se coloca directamente en su sitio. Dentro de una burbuja de buses
-(markercluster) no se anima: va de una vez al punto que toca.
+(markercluster) no se anima: va de una vez al punto que toca, **como mucho una vez por respuesta** (cada `setLatLng` de
+un marcador del grupo rehace las burbujas y lo recrea con el rumbo viejo). Con plan, es el punto del plan en el primer
+fotograma tras la respuesta; al soltarse por el zoom, va de una vez al punto del plan de ese instante (hacia delante)
+y lo sigue desde ahí.
 
 ## Con plan (`via.plan`, servidor con `--plan-dibujo`; #326, orden #334)
 
@@ -27,6 +30,10 @@ contrato en `operadores/dbus/README.md`). La regla del navegador es la que simul
 - Sin respuesta nueva, el bus se queda en el último punto del plan.
 - Un repintado con la misma respuesta (cambiar de líneas, cargar un recorrido) no reinicia el plan.
 - Un plan mal formado se ignora (se usa la persecución de abajo).
+- Diferencias conocidas con la simulación del evaluador (`evaluacion_navegador.py`), pequeñas: el segundo 0 es la
+  llegada de la respuesta y no la petición (la app va la latencia de red por detrás del plan); la app interpola entre
+  los 31 puntos del plan y la simulación usa el dibujo continuo; la simulación no tiene burbuja ni `colocarYa`, y la
+  app solo sigue el plan con la estimación activada.
 
 ## Sin plan (como hasta ahora)
 

@@ -227,7 +227,7 @@ class TestPagina(unittest.TestCase):
         self.assertTrue((FRONTAL / 'buses.js').exists() and (FRONTAL / 'movimiento.js').exists())
         self.assertIn('grupoBuses().addLayer(marker);', (FRONTAL / 'buses.js').read_text(encoding='utf-8'))
         mov = (FRONTAL / 'movimiento.js').read_text(encoding='utf-8')
-        self.assertIn('if (!sueltos) { a.m = a.t; return true; }', mov)          # en la burbuja: de una vez, sin animar
+        self.assertIn('if (!sueltos && a.plan && a.enBurbuja === a.plan.t0) return false;', mov)   # en la burbuja: una vez por respuesta
         self.assertIn('avanzar(m.anim, ahora, dt, estado.busesSueltos)', mov)
         self.assertNotIn('transition: transform .4s', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
 
@@ -1325,23 +1325,26 @@ const S = 'S', FPS = 60;
 const plan = (m0, vel) => { const x = [m0]; for (let i = 0; i < 30; i++) x.push(Math.round((x[i] + vel(i)) * 10) / 10); return { paso_s: 1, metros: x }; };
 const v9 = () => 9, conPausa = (i) => (i >= 10 && i < 15 ? 0 : 9);
 // Película: respuestas [{t (s), plan?, objetivo?, ritmo?}] y fotogramas a 60 por segundo, como pintar() y animar()
+// `sueltos`: verdadero/falso, o una función del segundo (cambio de zoom). `colocaciones`: veces que se llama a colocar()
+// (recolocado al llegar la respuesta o avanzar() que se mueve), contadas entre una respuesta y la siguiente
 function pelicula(resp, T, sueltos = true) {
-  let a = null, colocados = 0; const pos = [], porSeg = [];
+  let a = null, colocados = 0; const pos = [], porSeg = [], colocaciones = [];
   const pend = resp.slice();
   for (let k = 0; k <= T * FPS; k++) {
     const ahora = (k * 1000) / FPS;
     while (pend.length && pend[0].t * 1000 <= ahora + 1e-6) {
       const r = pend.shift(), t0 = r.t * 1000;
       const u = m.actualizarAnim(a, { shape: S, r: {}, objetivo: r.objetivo ?? r.plan?.metros[0], plan: r.plan, t0, ritmo: r.ritmo, ahora });
-      a = u.anim; if (u.colocar) colocados++;
+      a = u.anim; colocaciones.push(0); if (u.colocar) { colocados++; colocaciones[colocaciones.length - 1]++; }
     }
-    if (a && k > 0) m.avanzar(a, ahora, 1 / FPS, sueltos);
+    const suelto = typeof sueltos === 'function' ? sueltos(ahora / 1000) : sueltos;
+    if (a && k > 0 && m.avanzar(a, ahora, 1 / FPS, suelto)) colocaciones[colocaciones.length - 1]++;
     pos.push(a ? a.m : null);
     if (k % FPS === 0) porSeg.push(a ? a.m : null);
   }
   const vel = porSeg.slice(1).map((x, i) => Math.round((x - porSeg[i]) * 100) / 100);
   const pasos = pos.slice(1).map((x, i) => x - pos[i]);
-  return { vel, fin: Math.round(pos[pos.length - 1] * 10) / 10, maxPaso: Math.max(...pasos) * FPS, minPaso: Math.min(...pasos), colocados };
+  return { vel, porSeg, fin: Math.round(pos[pos.length - 1] * 10) / 10, maxPaso: Math.max(...pasos) * FPS, minPaso: Math.min(...pasos), colocados, colocaciones };
 }
 const p1 = plan(1000, conPausa);
 const enMarcha = pelicula([{ t: 0, plan: p1 }], 30);
@@ -1365,7 +1368,10 @@ const r1 = m.actualizarAnim(r0, { shape: S, r: {}, objetivo: 1000, plan: p1, t0:
 const sinPlan = pelicula([{ t: 0, objetivo: 1000 }, { t: 1, objetivo: 1300 }], 4);
 let ref = 1000; for (let k = 0; k <= 3 * FPS; k++) ref += m.pasoM(1300 - ref, 1 / FPS);
 const roto = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: { paso_s: 1, metros: [1000, null] }, t0: 0, ritmo: 1, ahora: 0 }).anim;
-const burbuja = pelicula([{ t: 0, plan: p1 }], 3, false);
+// Burbuja con dos respuestas (a los 0 y 15 s), y una que se suelta (zoom) a los 7 s, a mitad del plan
+const burbuja = pelicula([{ t: 0, plan: p1 }, { t: 15, plan: plan(1100, v9) }], 30, false);
+const soltarse = pelicula([{ t: 0, plan: plan(1000, v9) }], 20, (s) => s >= 7);
+const soltarseEn8 = (() => { const p = plan(1000, v9); return p.metros[8]; })();
 const a0 = { m: 1050, t: 1050, plan: m.crearPlan(p1, 0, 1) };
 console.log(JSON.stringify({
   enMarcha: { vel: enMarcha.vel, plan: p1.metros.slice(1).map((x, i) => Math.round((x - p1.metros[i]) * 100) / 100), maxPaso: enMarcha.maxPaso, minPaso: enMarcha.minPaso },
@@ -1376,7 +1382,8 @@ console.log(JSON.stringify({
   recoloca: [recolocaAtras.colocados, recolocaLejos.colocados],
   repintado: [r1.anim === r0, r1.anim.plan === antes.plan, r1.anim.m === antes.m, r1.colocar],
   sinPlan: [sinPlan.fin, Math.round(ref * 10) / 10, roto.plan],
-  burbuja: [burbuja.vel[0], burbuja.vel[1]],
+  burbuja: { colocaciones: burbuja.colocaciones, vel: burbuja.vel },
+  soltarse: { vel: soltarse.vel, minPaso: soltarse.minPaso, en8: soltarse.porSeg[8], plan8: soltarseEn8 },
   objetivoAhora: [m.objetivoAhora(a0, 2000), m.objetivoAhora(a0, 12000), m.objetivoAhora({ m: 5, t: 9, plan: null }, 0)],
 }));
 """
@@ -1443,8 +1450,19 @@ class TestPlanPorTiempo(unittest.TestCase):
         self.assertEqual(dibujado, persecucion, 'sin via.plan, la persecución de siempre (pasoM)')
         self.assertIsNone(roto, 'un plan mal formado se ignora')
 
-    def test_en_la_burbuja_va_de_una_vez_al_punto_del_plan(self):
-        self.assertEqual(self.s['burbuja'], [9, 9])
+    def test_en_la_burbuja_se_coloca_como_mucho_una_vez_por_respuesta(self):
+        # Revisor (#341): con plan, la burbuja recolocaba el bus en cada fotograma (markercluster lo recreaba)
+        b = self.s['burbuja']
+        self.assertEqual(len(b['colocaciones']), 2)
+        self.assertTrue(all(n <= 1 for n in b['colocaciones']), f'colocar() entre dos respuestas: {b["colocaciones"]}')
+        self.assertTrue(all(v == 0 for v in b['vel'][:14] + b['vel'][15:]), f'quieto entre respuestas: {b["vel"]}')
+
+    def test_al_soltarse_de_la_burbuja_sigue_el_plan_sin_saltar_atras(self):
+        e = self.s['soltarse']
+        self.assertGreaterEqual(e['minPaso'], 0, 'nunca hacia atrás al cambiar de zoom')
+        self.assertTrue(all(v == 0 for v in e['vel'][:6]), f'en la burbuja, quieto: {e["vel"]}')
+        self.assertAlmostEqual(e['en8'], e['plan8'], delta=0.5, msg='al soltarse, en el punto del plan de ese instante')
+        self.assertTrue(all(abs(v - 9) <= 0.3 for v in e['vel'][8:]), f'y desde ahí lo sigue a su velocidad: {e["vel"]}')
 
     def test_hasta_donde_puede_llegar_ahora(self):
         self.assertEqual(self.s['objetivoAhora'], [1050, 1090, 9], 'el punto del plan de ese instante, nunca detrás de lo dibujado')

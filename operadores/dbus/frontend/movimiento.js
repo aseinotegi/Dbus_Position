@@ -49,17 +49,23 @@ export function actualizarAnim(a, { shape, r, objetivo, plan, t0, ritmo, ahora }
   const p = planValido(plan) ? crearPlan(plan, t0, ritmo) : null;
   if (p && a?.plan && a.shape === shape && a.plan.t0 === t0) return { anim: a, colocar: false };
   const obj = p ? metrosDelPlan(p, ahora) : objetivo;
-  if (objetivoNuevo(a, shape, obj) === 'reiniciar') return { anim: { shape, r, m: obj, t: obj, rot: a ? a.rot : null, plan: p }, colocar: true };
+  if (objetivoNuevo(a, shape, obj) === 'reiniciar') return { anim: { shape, r, m: obj, t: obj, rot: a ? a.rot : null, plan: p, enBurbuja: p?.t0 }, colocar: true };
   a.plan = p;
   a.t = Math.max(a.m, obj);           // nunca hacia atrás: si el objetivo queda detrás, el bus espera
   return { anim: a, colocar: false };
 }
-// Avanza la animación `dt` s en el instante `ahora`. Devuelve si se ha movido. En la burbuja (`sueltos` falso), de una vez.
+// Avanza la animación `dt` s en el instante `ahora`. Devuelve si se ha movido (hay que llamar a `colocar`).
+// En la burbuja (`sueltos` falso) va de una vez y como mucho una por respuesta: cada setLatLng de un marcador del grupo
+// rehace las burbujas y lo recrea con el rumbo viejo (app.js). Con plan, al punto del plan del primer fotograma tras la
+// respuesta. Al soltarse (zoom), va de una vez al punto del plan de ese instante, hacia delante, y lo sigue desde ahí.
 export function avanzar(a, ahora, dt, sueltos) {
+  if (!sueltos && a.plan && a.enBurbuja === a.plan.t0) return false;
   a.t = objetivoAhora(a, ahora);
+  const soltado = sueltos && a.enBurbuja != null;
+  if (sueltos) a.enBurbuja = null;
   const falta = a.t - a.m;
   if (falta <= 0 || (!a.plan && falta < 0.3)) return false;
-  if (!sueltos) { a.m = a.t; return true; }
+  if (!sueltos || soltado) { a.m = a.t; a.enBurbuja = sueltos ? null : a.plan?.t0; return true; }
   a.m += a.plan ? Math.min(falta, VEL_PLAN_MS * a.plan.ritmo * dt) : pasoM(falta, dt);
   return true;
 }
