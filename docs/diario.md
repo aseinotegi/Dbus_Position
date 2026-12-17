@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — P3 no pasa en investigación: adenda con tres variantes (#367, #358)
+
+- **Qué pasó:** con un día de `exp_investigacion`, el candidato de P3 (a+b+c, PR #365) arregla lo que vio el probador. Las paradas en rachas de semáforos bajan de 16,6 a 7,2 por km y los saltos al cambiar de viaje, del 37 % al 0,3 %. Pero no cumple cuatro condiciones de la ficha: el error (+12/+38 m), la espera en parada p90 (+27 s), PARADO-FUERA (+0,23 pp) y 22 esperas de más de 46 s.
+- **Decisión del equipo:** no se lleva al veredicto así. El investigador propone tres variantes que se acumulan (V1 a V3) y el evaluador las registra en la adenda 1 antes de medir ninguna.
+- **Reglas de la adenda:**
+  - Orden fijo: va al veredicto la primera que lo cumpla todo, y no hay V4.
+  - Hay un único intento en días reservados, que son la defensa frente a la comparación múltiple.
+  - No se relaja ningún umbral, aunque el investigador veía discutibles justo dos de los que fallan.
+- **Revisión:** el revisor bloqueó la vuelta 1 por cuatro puntos: los semáforos de la medida, la puerta abierta a cambiar el error, reglas ambiguas y la ventana. Lo aprobó en bb4d163.
+- **Pregunta abierta al director:** ¿los límites de error van frente a M o son un presupuesto total frente al mapa anterior al plan? Mientras no conteste, rigen los actuales frente a M.
+- **Choque de máquina:** la tanda de 7 días del investigador se cortó con la carga en 15, que coincidió con una tanda colgada del probador (77 min). Desde entonces el probador pone tope de tiempo a cada tanda.
+
 ## 17/12/2026 — La conexión a la base de experimentos ya no muestra la clave (#364)
 
 - **Qué pasaba:** `mugituz-experimentos conexion-investigacion` y `conexion-evaluacion` mostraban la cadena de conexión con la clave en claro. El filtro solo tapaba la forma `password=` y la orden la escribe como URL. Se vio en el borrador del investigador para #358.
