@@ -9,6 +9,7 @@ nada del futuro ni la salida dice cuántos viajes o días hay (regla de la reser
 import os
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 from operadores.dbus.backend.prediccion import evaluacion_posicion as ep
@@ -141,6 +142,40 @@ class TestCandidato(unittest.TestCase):
             fabrica = cargar_candidato(f'{ruta}:fabrica')
         r = resumen_pausas(medir(fabrica, viaje(3.5, 60, 5, 6)))
         self.assertGreater(r['salto_p50_m'], 0, 'quieto en cada GPS: salta al llegar el siguiente')
+
+
+
+class TestGuardasDesglosadas(unittest.TestCase):
+    """Las guardas de la ficha piden MAPA-DETRÁS por día, línea y franja y saltos > 300 m por día (#264)."""
+
+    @mock.patch.object(ep, 'MIN_INSTANTES_LINEA_PAUSAS', 10)
+    @mock.patch.object(ep, 'MIN_PASOS_LINEA_PAUSAS', 10)
+    def test_por_dia_linea_y_franja(self):
+        M = MedidaPausas()
+        lento = lambda ctx: (lambda tau: ctx['m0'])      # noqa: E731 - quieto en el GPS: se queda atrás y salta
+        for linea, fecha in (('13', '20261209'), ('5', '20261210')):
+            medir_viaje_pausas(M, lento, Pred(3.5), 'S', REC, None, viaje(3.5, 60, 5, 8), [], linea, fecha)
+        r = resumen_pausas(M, por_dia=True)
+        self.assertEqual(set(r['por_dia']), {'20261209', '20261210'})
+        for d in r['por_dia'].values():
+            self.assertEqual(d['saltos_300_pc'], 0.0)
+            self.assertGreater(d['mapa_detras_pc'], 20)
+        self.assertEqual(set(r['por_linea']), {'13', '5'})
+        self.assertTrue(r['por_linea']['13']['prioritaria'])
+        self.assertFalse(r['por_linea']['5']['prioritaria'])
+        self.assertEqual(r['por_linea']['13']['mapa_detras_pc'], r['mapa_detras_pc'], 'los dos viajes son iguales')
+        self.assertEqual(list(r['por_franja']), ['10–13'], '9:00 UTC son las 10:00 en Madrid')
+        self.assertNotIn('instantes', r['por_linea']['13'])
+        self.assertNotIn('pasos', r['por_linea']['13'])
+
+    def test_saltos_grandes_por_dia(self):
+        M = MedidaPausas()
+        # dibujo 800 m por delante entre GPS: cada GPS nuevo lo devuelve atrás de golpe (salto > 300 m)
+        medir_viaje_pausas(M, lambda ctx: (lambda tau: ctx['m0'] if tau == ctx['recibido'] else ctx['m0'] + 800),
+                           Pred(3.5), 'S', REC, None, viaje(3.5, 60, 5, 6), [], '13', '20261209')
+        r = resumen_pausas(M, por_dia=True)
+        self.assertEqual(r['por_dia']['20261209']['saltos_300_pc'], r['saltos_300_pc'])
+        self.assertEqual(r['saltos_300_pc'], 100.0)
 
 
 if __name__ == '__main__':

@@ -438,7 +438,9 @@ def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
 RADIOS_ZONA = (15, 30, 50)
 RADIO_ZONA = 30                 # radio de la métrica y las guardas (los otros se publican sin umbral)
 LATERAL_SEMAFORO_M = 20
-MIN_PASOS_LINEA_PAUSAS = 3000
+MIN_PASOS_LINEA_PAUSAS = 3000    # PARADO-FUERA y LENTO-FUERA por línea
+MIN_INSTANTES_LINEA_PAUSAS = 300  # error y MAPA-DETRÁS por línea (criterio del 9/12 y #264)
+LINEAS_PRIORITARIAS = ('33', '13', '31', '24', '36', '46')   # orden #264
 ZONAS = ('parada', 'semaforo', 'fuera')
 
 
@@ -486,6 +488,9 @@ class MedidaPausas:
         self.linea = defaultdict(lambda: [0, 0, 0])     # línea -> lo mismo
         self.error_linea = defaultdict(list)
         self.detras = [0, 0]
+        # MAPA-DETRÁS por día, línea y franja; saltos > 300 m por día: [instantes o saltos, casos]
+        self.detras_por = defaultdict(lambda: [0, 0])     # ('dia' | 'linea' | 'franja', valor) -> …
+        self.saltos_dia = defaultdict(lambda: [0, 0])
 
 
 def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforos_m, linea, fecha):
@@ -511,7 +516,10 @@ def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforo
                'base': base, 'semaforos': semaforos_m, 'retener_s': RETENER_S}
         dibujo = fabrica(ctx)
         if anterior:
-            M.saltos.append(dibujo(recibido) - base)
+            salto = dibujo(recibido) - base
+            M.saltos.append(salto)
+            M.saltos_dia[fecha][0] += 1
+            M.saltos_dia[fecha][1] += abs(salto) > 300
         tau = recibido
         previo_real = previo_dib = None
         while tau < siguiente_recibido:
@@ -523,8 +531,12 @@ def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforo
                 err = abs(dib - real)
                 M.errores.append(err)
                 M.error_linea[linea].append(err)
+                detras = dib < real - DETRAS_M
                 M.detras[0] += 1
-                M.detras[1] += dib < real - DETRAS_M
+                M.detras[1] += detras
+                for clave in (('dia', fecha), ('linea', linea), ('franja', ev.franja(ev.local(tau)))):
+                    M.detras_por[clave][0] += 1
+                    M.detras_por[clave][1] += detras
                 if previo_real is not None:
                     _anotar_paso(M, dib, dib - previo_dib, real - previo_real, paradas_m, semaforos_m, linea, fecha)
                 previo_dib = dib
@@ -581,11 +593,24 @@ def resumen_pausas(M, por_dia=False):
             'quieto_pc': {z: pc(c[(rad, 'quieto', z)], tot) for z in ZONAS},
             'parado_mapa_pc': pc(sum(c[(rad, 'mov_quieto', z)] for z in ZONAS), mov),
             'parado_mapa_por_zona_pc': {z: pc(c[(rad, 'mov_quieto', z)], mov) for z in ZONAS}}
-    r['por_linea'] = {l: {'pasos': n, 'PARADO_FUERA_pc': pc(f, n), 'LENTO_FUERA_pc': pc(g, n),
-                          'error_mediano_m': round(q(M.error_linea[l], .5), 1)}
-                      for l, (n, f, g) in M.linea.items() if n >= MIN_PASOS_LINEA_PAUSAS}
+    def detras(dim, valor):
+        n, k = M.detras_por.get((dim, valor), (0, 0))
+        return pc(k, n)
+    r['por_linea'] = {}
+    for l, errores in M.error_linea.items():
+        if len(errores) < MIN_INSTANTES_LINEA_PAUSAS:
+            continue
+        n, f, g = M.linea.get(l, (0, 0, 0))
+        fila = {'error_mediano_m': round(q(errores, .5), 1),
+                'mapa_detras_pc': detras('linea', l), 'prioritaria': l in LINEAS_PRIORITARIAS}
+        if n >= MIN_PASOS_LINEA_PAUSAS:
+            fila.update(PARADO_FUERA_pc=pc(f, n), LENTO_FUERA_pc=pc(g, n))
+        r['por_linea'][l] = fila
+    r['por_franja'] = {v: detras('franja', v) for (dim, v) in sorted(M.detras_por) if dim == 'franja'}
     if por_dia:
-        r['por_dia'] = {d: {'PARADO_FUERA_pc': pc(f, n), 'LENTO_FUERA_pc': pc(g, n)}
+        r['por_dia'] = {d: {'PARADO_FUERA_pc': pc(f, n), 'LENTO_FUERA_pc': pc(g, n),
+                            'saltos_300_pc': pc(M.saltos_dia[d][1], M.saltos_dia[d][0]),
+                            'mapa_detras_pc': detras('dia', d)}
                         for d, (n, f, g) in sorted(M.dia.items())}
     return r
 
