@@ -7,6 +7,21 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · Medida final de P2 y adenda 2 (#326, PR #342 y #345)
+- **Adenda 2 de P2 (PR #342)**, aprobada en la vuelta 2. Registra antes de cualquier medida reservada:
+  - el retraso de consulta simulado (0–20 s, por GPS y sin desordenarlos);
+  - el anclaje del servidor (#337);
+  - las posiciones de parada corregidas (#343), con la referencia vuelta a medir;
+  - una guarda de llegada: mediana +2 s, p90 +5 s, por línea +10/+30 s. La llegada se compara contra los mismos pasos (los de las posiciones corregidas) y sobre la misma población.
+
+  Decisión del maestro: P2 se mide con las dos posiciones de parada. Si la guarda falla, las corregidas no se despliegan y vale la medida con las antiguas.
+- **Código de la medida (PR #345)**, aprobado en la vuelta 2. El revisor bloqueó la vuelta 1 porque la población de la
+  guarda dejaba fuera los casos en que peor funcionan las posiciones antiguas. El análisis diario no cambia.
+- **#338 entró con squash** (ver la entrada anterior). Al borrar después su rama, el permiso automático lo denegó. La rama
+  queda en GitHub sin uso.
+- Para el veredicto falta que terminen los días reservados y fusionar #337 y #343. Antes de medir, el evaluador vuelve a
+  medir la referencia con datos de investigación.
+
 ## 17/12/2026 (jueves) · sin versión · El dibujo en marcha entra apagado (#326, PR #338)
 - El investigador, de principio a fin. Candidato M de la ficha P2: en marcha a 32,4 km/h, para solo en paradas y
   semáforos, sigue hasta la siguiente parada aunque esté lejos y genera el plan de 30 s para el navegador. Solo actúa
