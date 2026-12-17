@@ -68,10 +68,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
 - Rejillas en grados con el mismo radio en los dos ejes: en longitud una celda mide cos(lat) veces menos (#237).
-- Dar por hecho que lo que pasa «tras Cerca» es culpa de Cerca: hay que reproducir sin el paso sospechoso. #215 era el
-  salto de zoom y pasaba igual sin Cerca (#225).
-- Probar el mapa solo a 1280 px: markercluster se comporta distinto en el móvil. El humo del mapa va siempre a 390 px
-  con las paradas reales (`humo/paradas-donostia.json`) (#225).
+- Culpar a Cerca de lo que pasa «tras Cerca» sin reproducir sin ese paso: #215 era el salto de zoom (#225).
+- Probar el mapa solo a 1280 px (markercluster cambia en el móvil: humo a 390 px con `humo/paradas-donostia.json`, #225).
+- Probar una función del humo con un guion propio que la importa: estaba tras `if __name__` y la CI cayó (#355). Antes del push,
+  `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
 - Comprobar las pilas solo con casos inventados: el fallo de #198 solo salía con las paradas reales. Las pilas se miden
   sobre todo el árbol del grupo (`_topClusterLevel`), con la misma `iconCreateFunction` que pinta el mapa (#198).
 - Las capas de la pila en el pane `paradas` (450), por debajo de las vías: la vía cortaba los glifos. El humo compara

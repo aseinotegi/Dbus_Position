@@ -4923,10 +4923,6 @@ def comprobar_buscalugar_cerca(nav, base, cache, lengua, ancho=390, capturas=Non
     return fallos
 
 
-if __name__ == '__main__':
-    sys.exit(main())
-
-
 # ---------------------------------------------------------------------------------------------- #349 (chincheta y ⌖): inicio
 TEXTOS_CHINCHETA = {
     'es': {'toca': 'Toca el mapa donde estás', 'activar': 'Activar ubicación', 'junto': 'Junto a {p}', 'punto': 'Punto del mapa'},
@@ -5133,3 +5129,7 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
     ctx.close()
     return fallos
 # ---------------------------------------------------------------------------------------------- #349 (chincheta y ⌖): fin
+
+
+if __name__ == '__main__':
+    sys.exit(main())
