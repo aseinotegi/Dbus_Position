@@ -95,8 +95,11 @@ tiempo que sobra, esperando en ellos; sin empeorar el error ni ir hacia atrás.
 **Qué hace** (`prediccion/perfil_movimiento.py`, `Predictor.dibujo(..., marcha=True)`; candidato M, ficha en
 `experimentos/pausas_326/ficha-p2.md` de la rama de experimentos):
 
-- **Anclas**: las paradas del viaje y los semáforos de OpenStreetMap (`prediccion/semaforos.json`, 653
-  `highway=traffic_signals` de la zona de Dbus, del extracto de Geofabrik) a ≤ 20 m del trazado, uno por cruce.
+- **Anclas**: las paradas del viaje y los semáforos de OpenStreetMap a ≤ 20 m del trazado, uno por cruce. Los
+  semáforos (`highway=traffic_signals` de Gipuzkoa, la misma lista que la medida del evaluador: 840 nodos) **no se
+  versionan** (ODbL): se leen de `<DBUS_DATOS>/semaforos.json`, que genera `python -m
+  operadores.dbus.backend.prediccion.semaforos --descargar` desde el extracto de Geofabrik. Sin ese fichero, el bus
+  solo espera en las paradas y el registro lo avisa.
 - **En marcha a 32,4 km/h** entre anclas. De cada ancla sale cuando la recta del modelo de tramos (lo que dibuja
   hoy el mapa) le deja a la par a mitad del segmento; llega antes que la recta y la espera en el ancla siguiente. La
   llegada a cada parada es a la misma hora que hoy. En los tramos más rápidos que eso, ritmo uniforme.
@@ -124,7 +127,14 @@ tiempo que sobra, esperando en ellos; sin empeorar el error ni ir hacia atrás.
 
 El error sube sobre todo en tramos de ciudad (≤ 800 m: mediana 99,0 → 104,4 m) porque la posición «real» de la
 medida es una recta entre GPS, sin paradas, y el bus en marcha va por delante de ella entre esperas (por eso baja
-MAPA-DETRÁS). Líneas B8 (+21,8 m) y 41 (+19,5 m) pasan del +15 m. Lo decide el director en #334.
+MAPA-DETRÁS). Por línea, B8 sube 21,8 m y la 41, 19,5 m (dato de investigación).
+
+**Decisión del director (#334, opción 1)**: acepta un coste de error a cambio de lo que se ve; los límites para este
+experimento son error mediano ≤ referencia + 5 m, p90 ≤ + 15 m y cada línea ≤ + 25 m (adenda 1 de
+E-2026-12-17-P2). La adenda 2 cambia el método antes del veredicto: retraso de consulta del servidor simulado,
+anclaje del dibujo de backend y **posiciones de parada corregidas**, con la referencia medida de nuevo. Las cifras de
+arriba son de investigación con el método anterior y **no dicen si se cumplen los límites nuevos**: eso lo dice el
+veredicto del evaluador con los días reservados.
 
 ## Mejoras previstas
 

@@ -94,11 +94,12 @@ def pasos_de_viaje(gtfs, viaje_id, puntos):
     return pasos, situados
 
 
-def construir(con, gtfs, dias=28, lineas=None, ahora=None):
-    """Devuelve (modelo, pasos_por_viaje). ``pasos_por_viaje``: {viaje: [(idx, stop, t)]}."""
+def construir(con, gtfs, dias=28, lineas=None, ahora=None, con_esperas=False):
+    """Devuelve (modelo, pasos_por_viaje). ``pasos_por_viaje``: {viaje: [(idx, stop, t)]}. ``con_esperas``: mide
+    también la espera por parada (``Esperas``, apagado por defecto: aún sin medir con datos reales)."""
     ahora = ahora or datetime.now(timezone.utc)
     viajes = cargar_viajes(con, ahora - timedelta(days=dias), lineas)
-    esperas = Esperas()
+    esperas = Esperas() if con_esperas else None
     pasos_por_viaje = calcular_pasos(gtfs, viajes, esperas)
     return modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora, dias, esperas), pasos_por_viaje
 
@@ -114,7 +115,10 @@ def calcular_pasos(gtfs, viajes, esperas=None):
         if pasos:
             salida[clave] = pasos
             if esperas is not None:
-                esperas.anadir(gtfs.recorrido_de_viaje(trip), situados)
+                try:
+                    esperas.anadir(gtfs.recorrido_de_viaje(trip), situados)
+                except Exception as exc:   # noqa: BLE001 - una medida auxiliar no tira el modelo de tramos
+                    print(f'Esperas: se omite el viaje {trip} ({type(exc).__name__}: {exc})', flush=True)
     return salida
 
 

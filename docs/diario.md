@@ -7,6 +7,65 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · El dibujo en marcha entra apagado (#326, PR #338)
+- El investigador, de principio a fin. Candidato M de la ficha P2: en marcha a 32,4 km/h, para solo en paradas y
+  semáforos, sigue hasta la siguiente parada aunque esté lejos y genera el plan de 30 s para el navegador. Solo actúa
+  cuando el servidor lo pide (`--plan-dibujo`, #337). Por defecto, `Predictor.avanzar` da los mismos valores que antes;
+  hay una prueba con valores fijos de main.
+- Revisor: vuelta 1 BLOQUEADO (`semaforos.json` de OpenStreetMap versionado sin atribución en un repositorio con todos
+  los derechos reservados; la doc 05 no recogía la decisión de #334); vuelta 2 APROBADO con condición. Los semáforos se
+  generan ahora fuera del árbol, en `<DBUS_DATOS>`, con atribución y licencia ODbL. Si falta el fichero, el bus espera
+  solo en paradas.
+- **Excepción: fusión con squash.** El fichero quedaba en commits intermedios del PR, y con `--merge` habría entrado en
+  el historial de main. El #337, construido sobre esta rama, también entrará con squash. Los commits del PR siguen
+  existiendo en GitHub; purgarlos solo lo puede pedir el director.
+- Pendiente para producción: generar una vez `semaforos.json` en el volumen del mapa. Lo tiene que hacer el director,
+  porque ni equipo ni operacion pueden ejecutar órdenes en el contenedor. Sin él, encender el plan no da el candidato
+  medido.
+
+## 17/12/2026 (jueves) · sin versión · El navegador sabe seguir el plan del servidor (#326, PR #341)
+- frontend-mapa, de principio a fin. Si llega `via.plan`, el bus va en cada fotograma al punto del plan de ese
+  instante: como mucho 50 km/h, nunca hacia atrás, recolocándose a 150 m atrás o 3 km adelante, y empalmando sin salto.
+  Usa `plan.edad_s`. Sin plan, la app hace exactamente lo de hoy, así que no cambia nada hasta que el servidor encienda
+  `--plan-dibujo`, después del veredicto.
+- Revisor: vuelta 1 BLOQUEADO (los buses en burbuja se colocaban en cada fotograma y markercluster rehacía las
+  burbujas), vuelta 2 APROBADO, con pase visual local a 390 y 1280 px. El maestro juntó main (MINIMO 1120).
+- Humo local con un recorrido inventado: parado fuera de paradas y semáforos 38 s → 0 s en 150 s; velocidad mediana en
+  marcha 15 → 32 km/h. No es la medida oficial.
+- Lección (cuaderno de frontend-mapa): antes de mover algo en cada fotograma, mirar quién consume `colocar()`.
+
+## 17/12/2026 (jueves) · sin versión · Decisión del director sobre el error (#334) y adenda 1 de P2 (PR #340)
+- El candidato M (dibujo en marcha) cumple lo que se ve con datos de investigación, pero sube el error frente a la recta
+  entre GPS (+4,6 m de mediana, +14 m de p90). El maestro llevó las opciones a #334 y el director eligió aceptar el
+  coste. La adenda 1 fija los límites +5 m, +15 m y +25 m por línea antes de medir con los días reservados. También
+  registra el retraso de consulta del servidor (0–20 s) en la simulación del navegador. Revisor: APROBADO en la vuelta 1.
+- Abierto #339 (posición «real» con paradas y líneas B8 y 41), para después.
+- En curso para #326: código del candidato (#338), servidor con plan (#337, con las condiciones del revisor) y navegador
+  que sigue el plan (#341, bloqueado por la burbuja y en arreglo).
+- Hallazgo de frontend-mapa: `Recorrido` puede situar una parada hasta 40 m antes de donde está. Backend lo mide.
+- Semana de prueba: un rato con cuatro agentes de desarrollo a la vez (el investigador, un encargo corto), por encima del
+  tope de tres. Queda anotado.
+
+## 17/12/2026 (jueves) · sin versión · Órdenes #333 y #334; ficha P2 y medida del navegador (#326, PR #335 y #336)
+- **#333:** el director pide terminar lo que está en marcha y parar hasta nuevo aviso. La Raspberry pasa al otro equipo
+  (Flow). Aplicamos ya las reglas de máquina de #330: carga ≤ 4 antes de lo pesado, `nice`, un navegador cada vez y
+  ningún proceso al parar.
+- **#334:** el director precisa cómo debe verse el bus: siempre en marcha a 30–50 km/h y parado solo en paradas y
+  semáforos. #326 se termina del todo antes de parar.
+- **Ficha E-2026-12-17-P2 (PR #335)**, aprobada en la vuelta 1:
+  - umbrales: PARADO-FUERA ≤ 0,5 %; QUIETO-FUERA-NAV ≤ 1 %; VEL-30-50 ≥ 80 % de la marcha en ciudad; VEL-ALTA ≤ 5 %;
+  - las guardas de error, saltos y arrastre siguen; se quita la de cobertura, que contradecía el punto 4 de la orden.
+- **Medida del navegador (PR #336)**, aprobada, con una pasada corta tras la fusión de main. Simula `movimiento.js` y
+  el navegador que sigue el plan. Hoy en pantalla el bus está quieto a media calle el 20,9 % del tiempo, y solo el
+  14,9 % de la marcha va entre 30 y 50 km/h.
+- **Candidato M del investigador**, con datos de investigación:
+  - cumple todo lo que se ve: quieto en pantalla del 20,9 al 1,0 %; 30–50 km/h el 85,6 % del tiempo;
+  - rompe las guardas de error: mediana +4,6 m (límite +1) y p90 +14,1 m (límite +3).
+
+  La decisión está en manos del director en #334; el maestro recomienda aceptar el coste. Lo previó la ficha.
+- Lección: el error se mide contra una recta entre GPS sin paradas, así que cualquier bus que pare donde para uno de
+  verdad sale penalizado. La medida de la posición real queda como mejora pendiente.
+
 ## 17/12/2026 (jueves) · sin versión · La medida de pausas, en `evaluacion_posicion.py` (#326, PR #332)
 - El evaluador integra en `evaluar-posicion --pausas` la medida del registro E-2026-12-17-P1: PARADO-FUERA,
   LENTO-FUERA, cobertura de zonas y guardas. Así el veredicto de #326 se da con código revisado.
