@@ -235,7 +235,7 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
   - C, D (las medidas del servidor) y E, sobre todos los viajes.
 - **Encadenado por vehículo** para C, y el punto anterior en el contexto del candidato. Lo demás del bucle no cambia.
 - **Referencia publicada antes de medir con los días reservados.** La de M en `exp_investigacion`, con este código,
-  incluyendo PARADAS-RACHA, ESPERA-SEM-45 y SALTO-CAMBIO.
+  incluyendo PARADAS-RACHA, ESPERA-SEM-45 y SALTO-CAMBIO: [referencia M](E-2026-12-17-P3-referencia.md) (PR #369).
 - **Posiciones de parada:** las que tenga `main` en el commit del veredicto, las mismas para M y el candidato. Si #343
   sigue sin fusionar, las antiguas.
 - **Máquina:** `nice`, una medida cada vez y esperando si la carga pasa de 4 (#333).
@@ -264,6 +264,145 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
 - **Largo máximo de grupo de 150 m** (a): lo fijó el investigador en su código, todavía sin commit, y se añade a esta
   ficha antes de fusionarla. El valor se fijó **sin cifras del candidato**, por el razonamiento del cruce doble
   (17 s a 9 m/s). Los umbrales no cambian.
+- **Adenda 1** (17/12/2026, 19:24, sobre `main` en `28e6103`): registrada **después de ver cifras del candidato**
+  a+b+c (PR #365, un día de `exp_investigacion`) y **antes de medir ninguna variante**. Registra V1, V2 y V3, la regla
+  de elección y el control de la comparación múltiple. No cambia ningún umbral ni ninguna guarda; solo añade una
+  métrica que se publica sin umbral (la espera total por km). Corregida tras la revisión de #367, también antes de
+  medir ninguna variante. Estas son las correcciones:
+  - la lista de semáforos de la medida;
+  - qué rige mientras el director no conteste sobre el error;
+  - las reglas exactas de los cambios 1, 3 y 4;
+  - el nombre de la ventana.
+- **Aclaraciones del método** (17/12/2026, tras la revisión de #369, antes de medir ninguna variante): explican cómo
+  calcula el código lo que ya estaba escrito. No cambian umbrales ni poblaciones.
+
+## Aclaraciones del método (17/12/2026, tras la revisión de #369, antes de medir ninguna variante)
+
+**Son aclaraciones de cómo calcula el código lo que ya estaba escrito. No cambian ningún umbral, ninguna guarda ni
+ninguna población.**
+
+- **Pausa cerca de un semáforo y de una parada a la vez.** Una pausa que empieza a 30 m o menos de varias anclas
+  cuenta como espera de la más cercana, medida en metros sobre el trazado. Si es una parada, va a la espera en
+  parada. Si es un semáforo, va a la suya: «semáforo», o «semáforo junto a parada» si ese semáforo está a 30 m o
+  menos de una parada. Cada pausa cuenta una sola vez.
+- **El número de esperas de ESPERA-SEM-45 se publica en porcentaje** de las esperas en semáforo, no en recuentos,
+  para no dar el volumen de datos. La condición «ninguna de más de 46 s» se publica como sí o no.
+- **Sin ninguna espera en semáforo medida, «ninguna» no se da por cumplida.** Sale como desconocida (`None`), en el
+  conjunto y en cada día.
+- **El SALTO-CAMBIO oficial del candidato es el de `--comparar-cambios`**, sobre la población de M (los cambios en
+  los que M queda a 150 m o menos del trazado nuevo), con M y el candidato medidos en los mismos días. El
+  SALTO-CAMBIO que da la medida del candidato por sí sola usa su propia población y solo se publica como apoyo.
+
+## Adenda 1 (17/12/2026): variantes V1, V2 y V3, regla de elección y comparación múltiple, antes de medir ninguna variante
+
+**Registrada después de ver cifras del candidato** y antes de medir ninguna de las variantes. Las cifras son las del
+PR #365: un día de `exp_investigacion`, con el arnés del investigador. La tanda de 7 días se cortó por la carga de la
+máquina (salió con código 124) y **las cifras que hay son de un solo día**. Con ellas, el candidato registrado (a+b+c)
+falla cuatro condiciones:
+
+- el error (+12 m en la mediana y +38 m en el p90);
+- el p90 de la espera en parada (+27 s);
+- PARADO-FUERA (+0,23 pp);
+- quedan 22 esperas de más de 46 s.
+
+**No cambia ningún umbral ni ninguna guarda** (ver el punto 4).
+
+**1. Las variantes** (propuesta del investigador, con las constantes fijadas antes de medirlas). Se acumulan sobre
+a+b+c:
+
+- **Cambio 1. Arranque sin espera adelantada.** El arranque encadenado (c) solo se aplica si la estimación del viaje
+  nuevo en `visto` va **por delante** del punto de arranque. «Por delante» se mide en metros a lo largo del trazado
+  del viaje nuevo (k + 1): los metros de la estimación son estrictamente mayores que los del punto de arranque
+  proyectado sobre ese trazado. Entonces el bus sale de ese punto y la alcanza a 12,5 m/s. Si va por detrás o igual
+  (el bus espera en cabecera su hora de salida), el dibujo empieza en la estimación, como en M.
+- **Cambio 2. Retención en parada.** El tope de la retención (`cap`) es la última **parada**, no un semáforo, entre el
+  GPS y el punto de los 240 s. Si no hay ninguna parada en medio, el último semáforo, como en a+b+c.
+- **Cambio 3. La parada solo absorbe semáforos a ≤ 30 m de ella.** Los 30 m se miden **en metros a lo largo del
+  trazado del viaje**, como la zona de la medida (B). Cada semáforo se mira por separado:
+  - el que está a 30 m o menos de una parada deja de ser ancla;
+  - los demás siguen siendo anclas, aunque estuvieran en el mismo grupo que uno absorbido.
+
+  Después se rehacen los grupos solo con los semáforos que quedan, con las reglas registradas: huecos de menos de
+  70 m y grupos de hasta 150 m. Un semáforo absorbido no une a dos que queden a sus lados: el hueco entre ellos se
+  mide directamente.
+
+  *Motivo.* La intención de la propuesta es tener más anclas y segmentos más cortos, para que el adelanto entre
+  paradas baje. La parada solo se queda con lo que la medida ya cuenta como suyo (los semáforos junto a parada de
+  B). Absorber el grupo entero devolvería el caso de a+b+c, y no absorber ninguno dejaría dos anclas en la zona
+  de la parada.
+- **Cambio 4. Lo que pasa del tope, primero a la marcha.** Al salir de un semáforo por el tope de 45 s, queda un
+  sobrante de S segundos y la siguiente ancla está a d metros, medidos a lo largo del trazado del viaje.
+  - El bus va hasta esa ancla a v = máx(8,5, d / (d/9 + S)) m/s, en vez de a 9 m/s.
+  - A la espera siguiente se suma lo que no cabe en la marcha: máx(0, S − (d/8,5 − d/9)) segundos.
+  - Con S = 0 va a 9 m/s, como en a+b+c.
+  - Vale igual en la guía con un GPS por detrás.
+
+  *Motivo.* La propuesta dice que solo se suma a la espera lo que sobre después de ir más despacio. Con 8,5 m/s
+  fijos, si el sobrante es menor que lo que se pierde a esa velocidad, el bus llegaría tarde a la siguiente ancla.
+  La fórmula no pierde nunca más tiempo del que sobra, y el suelo de 8,5 m/s (30,6 km/h) lo mantiene dentro de
+  VEL-30-50.
+
+| Variante | Cambios sobre a+b+c |
+| --- | --- |
+| **V1** | 1 + 2 |
+| **V2** | V1 + 3 |
+| **V3** | V2 + 4 |
+
+Cada variante va detrás del mismo ajuste apagado por defecto y se identifica por su commit, que el veredicto nombra.
+
+**2. Regla de elección, fijada antes de medir.**
+
+- Las tres se miden en `exp_investigacion`, frente a M. La ventana es **la misma que la de la referencia de P2
+  (#347)**: mismos 7 días, la misma última fecha, la que se use para la referencia M de P3. No se elige otra.
+- Se mide con **el código de medida del evaluador** (`evaluar-posicion --pausas`, con las medidas de P3 en el
+  navegador simulado y los viajes encadenados por vehículo), una vez fusionado.
+- **Semáforos, como en la ficha:**
+  - cada variante se ejecuta con su `semaforos.json`, el de su commit;
+  - la medida (A, B y las zonas) sigue usando los 840 de P1 (sha256 `9d9426c30941…`), igual que P2.
+
+  Ninguna parte de esta adenda cambia la población de A ni la de B.
+- El arnés del investigador vale para orientarse, no para elegir.
+- **Va al veredicto la primera, en el orden V1, V2, V3, que cumpla en investigación todas las condiciones de la
+  ficha**: A, B (con la guarda de la espera en parada), C, D y E.
+- Si ninguna las cumple, no hay veredicto: vuelve al maestro con las cifras de las tres.
+- No se pueden añadir variantes (V4…) a esta tanda. Otra variante sería otra adenda, registrada antes de medirla.
+
+**3. Comparación múltiple.** Probar tres variantes sobre los mismos 7 días sube la probabilidad de que una pase por
+azar en esos días. Se controla así:
+
+- **La elección no es el veredicto.** Los 7 días de investigación solo sirven para elegir **una** variante. El
+  veredicto se da después, en los días reservados, que ninguna variante ha visto. Allí hay **un solo intento**: la
+  variante elegida frente a M.
+- **Ni segunda oportunidad ni elección con los días reservados.**
+  - Si la elegida sale DESFAVORABLE, no se mide otra variante con esos mismos días reservados.
+  - Un intento nuevo necesita una adenda y otros días reservados, los de la rotación siguiente, que ningún intento
+    anterior de P3 haya usado.
+  - Nunca se miden varias variantes en los días reservados para quedarse con la mejor.
+- **Las cifras de investigación no cuentan.** El veredicto sale solo de los días reservados. Que una variante cumpla
+  en investigación es condición para ir al veredicto, no una prueba a su favor.
+
+**4. Umbrales: no cambian.**
+
+- **Espera en parada (p90 ≤ M + 20 s) y PARADO-FUERA (≤ M + 0,2 pp): se mantienen.** El investigador las ve
+  discutibles, pero el candidato ya ha fallado justo ahí, y cualquier cambio ahora estaría elegido viendo el resultado.
+  Los argumentos de entonces siguen valiendo:
+  - el tope de 45 s no puede limitarse a llevar las esperas largas a la parada;
+  - M deja PARADO-FUERA casi en 0 (0,01 %) y es lo que ve hoy la gente: subir 0,2 pp ya es multiplicarlo por 20.
+- **El error contra M**, con los límites de la adenda 1 de P2 (mediana ≤ +5 m, p90 ≤ +15 m, cada línea ≤ +25 m),
+  se mantiene.
+  - El investigador avisa de que esos límites se pensaron frente al mapa anterior al plan. Medidos contra M, se
+    suman a lo que M ya gastó.
+  - La pregunta va al director, tal cual: «¿Los límites de error (+5 m mediana, +15 m p90, +25 m por línea) se miden
+    frente a M o son un presupuesto total frente al mapa anterior al plan? ¿O quiere más margen frente a M?».
+  - **Mientras el director no conteste, rigen los límites actuales frente a M**, tanto para elegir la variante como
+    para el veredicto.
+  - Si el director cambia los límites después de que se hayan visto cifras de alguna variante, hará falta una adenda
+    nueva que lo diga. Se repite la elección con los límites nuevos, sobre la misma ventana y antes de cualquier
+    medida en los días reservados.
+- **Métrica nueva que solo se publica: la espera total por km.** Es la suma de las esperas en parada y en semáforo
+  (definición de B, incluidos los semáforos junto a una parada), dividida entre los km que recorre el bus del
+  navegador en los mismos segmentos, para M y para cada variante. Sirve para ver adónde va el tiempo (el punto 4 de
+  #334), **sin umbral y sin sustituir a ninguna guarda**.
 
 ## Resultado
 

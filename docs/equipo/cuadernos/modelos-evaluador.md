@@ -47,3 +47,13 @@ línea con su PR o issue.
   `m1 − m0` con metros de miles daba 50,00000000x y lo contaba como alto. Redondear antes de clasificar y probar el
   valor exacto del tope, lejos del origen.
 
+- **Sin `semaforos.json` en `DBUS_DATOS`, M (`dibujo_plan`) solo para en paradas y la medida sale «buena»** (P3,
+  primera tanda tirada). La medida ya falla si un candidato con plan no tiene semáforos; aun así, mirar la huella del
+  fichero antes de cada tanda, también la del veredicto de P2.
+- **«Falla antes»: un `AttributeError` sobre una instancia no cuenta** (solo módulo o clase). En la prueba, llamar
+  primero a la función nueva del módulo y después al método.
+- En una adenda escrita después de ver cifras, nada se deja para decidir después: la regla por defecto mientras no
+  conteste el director, reglas que se programen sin interpretar y la ventana nombrada (PR #367, revisor).
+- **La clave de la base, nunca en la línea de órdenes** (`--dsn` sale en `/proc/<pid>/cmdline`): `DATABASE_URL` leída
+  del `.url` del guion. Lo que lleva claves y fechas (`--cambios`), al estado privado, no al scratchpad (PR #369).
+- Una condición «ninguna» sin nada medido es desconocida (`None`), no cumplida (PR #369, revisor).
