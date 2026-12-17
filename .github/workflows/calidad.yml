@@ -74,6 +74,28 @@ jobs:
             -v "$PWD/.secretos/postgres:/roles:ro" \
             -v "$PWD/plataforma/despliegue/copias:/scripts:ro" \
             -v "$RUNNER_TEMP/copias:/copias" postgres:17-bookworm /scripts/copias.sh ahora
+      - name: Base de experimentos con Docker, solo lectura y regla de sudo (#91)
+        env:
+          PGHOST: localhost
+          PGDATABASE: test_transporte
+          PGUSER: transporte
+          PGPASSWORD: pruebas-ci
+        run: |
+          python plataforma/despliegue/experimentos/ensayo_ci.py sembrar
+          mkdir -p "$RUNNER_TEMP/copias-experimentos"
+          docker run --rm --network host --entrypoint sh \
+            -e PGHOST=localhost -e PGDATABASE=test_transporte -e PGUSER=copias \
+            -e PGPASSWORD_FILE=/roles/copias \
+            -v "$PWD/.secretos/postgres:/roles:ro" \
+            -v "$PWD/plataforma/despliegue/copias:/scripts:ro" \
+            -v "$RUNNER_TEMP/copias-experimentos:/copias" postgres:17-bookworm /scripts/copias.sh ahora
+          sudo chmod -R a+rX "$RUNNER_TEMP/copias-experimentos"
+          python plataforma/despliegue/experimentos/ensayo_ci.py comprobar "$RUNNER_TEMP/copias-experimentos"
+          for usuario in as equipo direccion; do sudo useradd --no-create-home --shell /usr/sbin/nologin "$usuario"; done
+          sudo install -o root -g root -m 0755 plataforma/despliegue/experimentos/mugituz_experimentos.py /usr/local/sbin/mugituz-experimentos
+          sudo install -o root -g root -m 0440 plataforma/despliegue/experimentos/sudoers /etc/sudoers.d/030_mugituz-experimentos
+          sudo visudo -c
+          python plataforma/despliegue/experimentos/ensayo_ci.py sudo
       - name: Pipeline de copias externas en repositorio local desechable
         run: |
           docker run --rm --network none --entrypoint sh \
@@ -128,7 +150,7 @@ jobs:
   humo:
     name: Humo del frontend en Chromium
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       # Versión fijada aquí y no en requirements: es herramienta de la CI, no va en la imagen (#117)
       PLAYWRIGHT: '1.65.3'

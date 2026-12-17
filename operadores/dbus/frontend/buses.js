@@ -1,7 +1,7 @@
 /* Autobuses de Dbus en el mapa: icono, popup, pintado de los marcadores (con su movimiento por el recorrido, que da
    movimiento.js), último GPS («fantasma»), edades y lista de la hoja. Recibe del resto de la app lo que toca
    (capas, visibilidad, datos) para no depender de app.js. */
-import { esc, color, horaLocal, metros, puntoEn, tramoEntre, mmss } from './util.js';
+import { esc, color, horaLocal, metros, puntoEn, tramoEntre, mmss, varsPlaca } from './util.js';
 import { objetivoNuevo } from './movimiento.js';
 
 // Vehículos vistos desde arriba, con el frente hacia el norte (se rotan con el rumbo). Usuario (9/12/2026): imágenes
@@ -11,9 +11,9 @@ export const imgVehiculo = (grupo) => `<img class="vehiculo" src="${IMG_VEHICULO
 
 export function htmlBus(v, ant, rumbo = v.rumbo) {
   if (rumbo == null) {
-    return `<div class="bus2 sin-rumbo${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}"><div class="cuerpo"><div class="cuadro"></div></div><div class="num">${esc(v.linea)}</div></div>`;
+    return `<div class="bus2 sin-rumbo${ant ? ' antiguo' : ''}" style="${varsPlaca(color(v.linea))}"><div class="cuerpo"><div class="cuadro"></div></div><div class="num">${esc(v.linea)}</div></div>`;
   }
-  return `<div class="bus2${ant ? ' antiguo' : ''}" style="--c:${color(v.linea)}">
+  return `<div class="bus2${ant ? ' antiguo' : ''}" style="${varsPlaca(color(v.linea))}">
     <div class="cuerpo" style="transform:rotate(${rumbo}deg)">${imgVehiculo('dbus')}</div><div class="num">${esc(v.linea)}</div></div>`;
 }
 // El bus se dibuja en su posición estimada (hasta 2 paradas por delante del GPS): su rumbo es el de la calle en ese
@@ -194,7 +194,7 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       return;
     }
     ul.innerHTML = visibles.map((v) => `
-      <li data-id="${esc(v.id)}" style="--c:${color(v.linea)}">
+      <li data-id="${esc(v.id)}" style="${varsPlaca(color(v.linea))}">
         <span class="num">${esc(v.linea)}</span>
         <span class="info"><b>${flechaMini(v.rumbo, color(v.linea))}${v.destino ? esc(v.destino) : t('Línea {l}', { l: esc(v.linea) })}</b>
           <span>${v.parada?.nombre ? t('Cerca de {p}', { p: esc(v.parada.nombre) }) : t('Bus {id}', { id: esc(v.id) })}</span></span>

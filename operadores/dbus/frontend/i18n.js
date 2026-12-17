@@ -131,7 +131,7 @@ const EU = {
   'No se pudieron cargar los recorridos. Reintentando…': 'Ezin izan dira ibilbideak kargatu. Berriro saiatzen…',
   // P1 (10/12/2026): textos que salían en castellano. Euskera pendiente de revisión humana (B6).
   'Acerca de los datos': 'Datuei buruz', 'Diagnóstico de datos': 'Datuen diagnostikoa', 'Acercar': 'Hurbildu', 'Alejar': 'Urrundu',
-  'Ver mapa ▾': 'Mapa ikusi ▾', 'Ver lista ▴': 'Zerrenda ikusi ▴', 'Buses': 'Autobusak',
+  'Ocultar lista ▾': 'Zerrenda itxi ▾', 'Ocultar lista': 'Zerrenda itxi', 'Ver lista': 'Zerrenda ikusi', 'Ver lista ▴': 'Zerrenda ikusi ▴', 'Buses': 'Autobusak',
   'Mover el bus según su posición estimada': 'Mugitu autobusa aurreikusitako kokapenaren arabera',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbusen GPSa ~2 minutu berandu iristen da: autobusa orain egongo den lekuan marrazten da, tarte bakoitzaren denboren arabera; puntu txikia azken GPSa da. Ez da inoiz atzera egiten, ezta 5 geltoki baino gehiago aurreratzen ere. Desaktibatuta: autobusa azken GPSan geratzen da.)',
   'Datos:': 'Datuak:', 'Dbus / Open Data Euskadi, vía Moveuskadi': 'Dbus / Open Data Euskadi, Moveuskadi bidez', 'Mapa ©': 'Mapa ©',
@@ -142,7 +142,8 @@ const EU = {
   '{n} con posición antigua': '{n} kokapen zaharrarekin', 'Toca para ver la lista': 'Ukitu zerrenda ikusteko',
   '{x}: solo horario, sin posición en vivo': '{x}: ordutegia bakarrik, zuzeneko kokapenik gabe',
   'Consultando…': 'Kontsultatzen…', 'No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).': 'Ez dago autobusik argitaratuta une honetan hautapen honetarako (ordutegitik kanpo edo iturriaren akatsa).',
-  'Cerca de {p}': '{p} ondoan', 'Bus {id}': 'Autobusa {id}', 'Mis líneas': 'Nire lineak', 'Gipuzkoa en tiempo real': 'Gipuzkoa denbora errealean',
+  'Cerca de {p}': '{p} ondoan', 'Bus {id}': 'Autobusa {id}', 'Mis líneas': 'Nire lineak',
+  'Bus, tren y bici de Gipuzkoa, en tiempo real': 'Gipuzkoako autobusa, trena eta bizikleta, denbora errealean',
   'Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.': 'Esteka kopiatu da: ireki beste mugikorrean zure gogokoak gehitzeko.',
   'Copia este enlace y ábrelo en el otro móvil:': 'Kopiatu esteka hau eta ireki beste mugikorrean:', 'Esas favoritas ya las tenías.': 'Gogoko horiek bazenituen jada.',
   'Añadida 1 favorita.': 'Gogoko 1 gehitu da.', 'Añadidas {n} favoritas.': '{n} gogoko gehitu dira.',
@@ -183,6 +184,10 @@ const EU = {
   'parada': 'geltokia', 'estación': 'geltokia (trena)', 'calle': 'kalea', 'barrio': 'auzoa', 'municipio': 'udalerria', 'lugar': 'lekua',
   '1 resultado': 'Emaitza 1', '{n} resultados': '{n} emaitza', 'Sin resultados. Prueba con otro nombre.': 'Ez dago emaitzarik. Saiatu beste izen batekin.',
   'No se pudo buscar. Inténtalo de nuevo.': 'Ezin izan da bilatu. Saiatu berriro.',
+  // Estados de carga y de error (#140). Euskera pendiente de revisión humana (B6): «{n} min-ko» va con espacio duro (\u00a0) y guion que no parte (\u2011) para no cortarse; revisar la forma.
+  'Sin conexión': 'Konexiorik gabe', 'El servidor no responde': 'Zerbitzariak ez du erantzuten', 'Servidor ocupado': 'Zerbitzaria lanpetuta',
+  'Servidor ocupado: prueba en {n}\u00a0s': 'Zerbitzaria lanpetuta: saiatu {n}\u00a0s barru', 'Reintentar': 'Berriro saiatu',
+  'Datos de hace menos de 1\u00a0min': 'Duela minutu bat baino gutxiagoko datuak', 'Datos de hace {n}\u00a0min': 'Duela {n}\u00a0min\u2011ko datuak', 'Datos de hace {n}\u00a0h': 'Duela {n}\u00a0h\u2011ko datuak',
 };
 
 const EN = {
@@ -292,7 +297,7 @@ const EN = {
   'No se pudieron cargar los recorridos. Reintentando…': 'Could not load the routes. Retrying…',
   // P1 (10/12/2026): textos que salían en castellano
   'Acerca de los datos': 'About the data', 'Diagnóstico de datos': 'Data diagnostics', 'Acercar': 'Zoom in', 'Alejar': 'Zoom out',
-  'Ver mapa ▾': 'Show map ▾', 'Ver lista ▴': 'Show list ▴', 'Buses': 'Buses',
+  'Ocultar lista ▾': 'Hide list ▾', 'Ocultar lista': 'Hide list', 'Ver lista': 'Show list', 'Ver lista ▴': 'Show list ▴', 'Buses': 'Buses',
   'Mover el bus según su posición estimada': 'Move the bus to its estimated position',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbus GPS arrives about 2 min late: the bus is drawn where it should be now, based on the time of each section; the small dot is the last GPS. It never moves backwards or ahead by more than 5 stops. Off: the bus stays at its last GPS.)',
   'Datos:': 'Data:', 'Dbus / Open Data Euskadi, vía Moveuskadi': 'Dbus / Open Data Euskadi, via Moveuskadi', 'Mapa ©': 'Map ©',
@@ -303,7 +308,8 @@ const EN = {
   '{n} con posición antigua': '{n} with an old position', 'Toca para ver la lista': 'Tap to see the list',
   '{x}: solo horario, sin posición en vivo': '{x}: timetable only, no live position',
   'Consultando…': 'Checking…', 'No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).': 'No buses are published right now for this selection (outside service hours or a source failure).',
-  'Cerca de {p}': 'Near {p}', 'Bus {id}': 'Bus {id}', 'Mis líneas': 'My lines', 'Gipuzkoa en tiempo real': 'Gipuzkoa in real time',
+  'Cerca de {p}': 'Near {p}', 'Bus {id}': 'Bus {id}', 'Mis líneas': 'My lines',
+  'Bus, tren y bici de Gipuzkoa, en tiempo real': 'Bus, train and bike in Gipuzkoa, in real time',
   'Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.': 'Link copied: open it on the other phone to add your favourites.',
   'Copia este enlace y ábrelo en el otro móvil:': 'Copy this link and open it on the other phone:', 'Esas favoritas ya las tenías.': 'You already had those favourites.',
   'Añadida 1 favorita.': 'Added 1 favourite.', 'Añadidas {n} favoritas.': 'Added {n} favourites.',
@@ -344,6 +350,10 @@ const EN = {
   'parada': 'stop', 'estación': 'station', 'calle': 'street', 'barrio': 'neighbourhood', 'municipio': 'town', 'lugar': 'place',
   '1 resultado': '1 result', '{n} resultados': '{n} results', 'Sin resultados. Prueba con otro nombre.': 'No results. Try another name.',
   'No se pudo buscar. Inténtalo de nuevo.': 'The search failed. Try again.',
+  // Estados de carga y de error (#140): espacio duro entre la cifra y la unidad («30 s» no se parte)
+  'Sin conexión': 'No connection', 'El servidor no responde': 'The server is not responding', 'Servidor ocupado': 'Server busy',
+  'Servidor ocupado: prueba en {n}\u00a0s': 'Server busy: try again in {n}\u00a0s', 'Reintentar': 'Try again',
+  'Datos de hace menos de 1\u00a0min': 'Data from less than 1\u00a0min ago', 'Datos de hace {n}\u00a0min': 'Data from {n}\u00a0min ago', 'Datos de hace {n}\u00a0h': 'Data from {n}\u00a0h ago',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };

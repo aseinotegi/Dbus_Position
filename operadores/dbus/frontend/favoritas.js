@@ -4,8 +4,9 @@
 import { esc } from './util.js';
 import { esBuho } from './buhos.js';
 import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea, destinoDelSentido } from './salidas.js';
+import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoDistancia, conUbicacion, paradaDe, tonoSentido, avisosDeLinea, destinoDelSentido } from './salidas.js';
 import { sentidosEnMapa } from './lineasmapa.js';
+import { MARCA, baseCompartir } from './marca.js';
 
 export const MAX_FAVORITAS = 12;
 const PATRON_FAV = /^[\w.\-]+:[\w.\- ]+$/;
@@ -179,7 +180,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     if (!chip) return;
     chip.hidden = !vistas.length;
     const foco = lineaFoco();
-    const placas = vistas.slice(0, 4).map((l) => `<span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>`).join('')
+    const placas = vistas.slice(0, 4).map((l) => `<span class="placa-linea" style="${esc(estiloPlaca(colorLinea(l)))}">${esc(l.linea)}</span>`).join('')
       + (vistas.length > 4 ? `<span class="chip-mas">+${vistas.length - 4}</span>` : '');
     // Con una línea elegida: su placa (abre la ficha) y ✕ para quitarla. Con favoritas a la vista: sus placas (abren Favoritos) y ✕ para quitarlas todas
     const lista = vistas.map((l) => esc(l.linea)).join(', ');
@@ -216,7 +217,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       }).join('');
     return `<article class="tl">
       <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}${avisosLinea(l.operador, l.linea).length ? `, ${t('con avisos')}` : ''}">
-          <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
+          <span class="placa-linea" style="${esc(estiloPlaca(colorLinea(l)))}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
             ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
         <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}" aria-label="${t('Línea {l} en el mapa', { l: esc(l.linea) })}">${enMapa ? '<span aria-hidden="true">✓ </span>' : ''}${t('En el mapa')}</button>
         <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" title="${t('Recorrido completo, todas las paradas y autobuses')}">⤢</button>
@@ -324,10 +325,10 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   }
 
   async function compartirFavoritas() {
-    const url = enlaceDeFavoritas(location.origin + location.pathname, vl.favoritas);
+    const url = enlaceDeFavoritas(baseCompartir(location), vl.favoritas);
     const texto = `${t('Mis líneas')}: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
     try {
-      if (navigator.share) await navigator.share({ title: t('Gipuzkoa en tiempo real'), text: texto, url: url.href });
+      if (navigator.share) await navigator.share({ title: MARCA.nombre, text: texto, url: url.href });
       else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.')); }
     } catch { prompt(t('Copia este enlace y ábrelo en el otro móvil:'), url.href); }
   }

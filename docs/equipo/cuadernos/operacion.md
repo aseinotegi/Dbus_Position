@@ -1,0 +1,28 @@
+# Cuaderno de operacion
+
+Despliegue, vigilancia, copias, seguridad, CI y la base de experimentos. Máximo 80 líneas; lo viejo se borra. Cada
+línea con su PR o issue.
+
+## Errores que no se repiten
+- **Afirmaciones de seguridad comprobadas de verdad (#263)**: «los lectores no pueden escribir» se prueba en
+  PostgreSQL real e incluye las vías que no piden privilegio (las funciones `lo_*` que PUBLIC puede ejecutar).
+- **Pruebas en su propio fichero (#263)**: no se carga por ruta, en un fichero de pruebas ajeno, un módulo que aún no
+  existe; un `ModuleNotFoundError` en un fichero propio es lo que acepta «Falla antes del arreglo».
+- **Topes de la CI con margen (Q-humo)**: el humo tardaba 14,5 min con tope de 15 y se canceló en #287; un trabajo
+  cancelado deja «Calidad obligatoria» en rojo y la noche sin despliegue. Tope ≥ 1,5× la duración típica, con prueba
+  en `test_despliegue_nocturno.py`; al añadir pasos lentos, mirar los tiempos por paso (`gh api .../runs/N/jobs`).
+- **Guiones instalados en `/usr/local/sbin` (#276)**: corren como un único fichero con `python3 -I` y no pueden
+  importar `plataforma.*`. Si necesitan algo común (p. ej. `identidad.USER_AGENT`), cadena literal copiada y una
+  prueba que la compara con la del paquete. Lo cambiado no llega a producción hasta que el director reinstala.
+- **Nombre público (#276)**: «Garaiz» en textos y descripciones; `mugituz-despliegue`, `mugituz-experimentos`, sus
+  unidades, sudoers y rutas son internos y no se renombran (obligaría a reinstalar con sudo).
+- **No escribir como verificado lo que solo está configurado (#313)**: el revisor bloqueó #319 por dar por hecha una
+  vuelta tras reiniciar que nadie había probado. Configuración comprobada ≠ recuperación comprobada: lo no probado
+  lleva «sin comprobar» y quién y cómo lo comprobará. `restart: unless-stopped` viene heredado de `recolector.yml`:
+  mirar `docker compose config` resuelto (lo exige `tests/compose.py`). `equipo` lee sin sudo `systemctl
+  is-enabled`, `uptime -s` y `last -x reboot`; el diario del sistema y `docker inspect`, no.
+
+## Pendiente
+- Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
+- Base de experimentos (Q38): comprobar en la Raspberry `--cgroup-parent user-1002.slice` y el tiempo de `preparar`
+  tras `instalar.sh`; corregir las barras del f-string de `mugituz_experimentos.py:371-375` (`rf"""`).

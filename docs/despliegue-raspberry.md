@@ -151,6 +151,76 @@ docker compose exec vigilante python -m plataforma vigilar --una-vez   # revisi�
 docker compose logs --tail 50 vigilante
 ```
 
+## Disponibilidad pública y reinicios (#313)
+
+La app debe seguir pública y en marcha durante la valoración de los Premios de Datos Abiertos (hasta mayo de 2027),
+alojada en esta Raspberry (Pi 5, `as`, 192.168.1.144).
+
+**Pública, sin Cloudflare Access** (comprobado el 15/12/2026 desde la propia Raspberry, sin credenciales):
+`curl -sI https://gipuzkoa.garaiz.eus/` da `HTTP/2 200`, `server: cloudflare`, `cf-cache-status: DYNAMIC`, sin
+redirección a `*.cloudflareaccess.com` ni cookie `CF_Authorization`; la página es la app (`<title>Garaiz · …`) y
+`/salud` da 200 JSON. Access, el dominio y el túnel solo los cambia el director; si algún día se pusiera Access,
+el jurado no podría entrar.
+
+**Qué está configurado para volver solo al encender la Raspberry** (repositorio y `systemctl` el 15/12/2026;
+diagnóstico de `as@10.8.0.1`). Es la configuración, no una vuelta comprobada: eso lo dará la prueba de reinicio de
+abajo.
+
+| Pieza | Cómo debería volver | Configuración comprobada |
+| --- | --- | --- |
+| Docker y containerd | `docker.service` y `docker.socket` habilitados (`multi-user.target`) | `systemctl is-enabled`: enabled |
+| Postgres, API, recolectores, mapa, simulación, planificador, análisis, vigilante, copias, fondo, túnel | `restart: unless-stopped` (los de la imagen de la app lo heredan de `recolector.yml`) | `docker compose config`; `tests/compose.py` lo exige a todo servicio permanente |
+| `preparar-bd`, `migrar` | `restart: "no"`: tareas de una vez; el esquema ya está en el volumen | ídem |
+| Despliegue nocturno | `mugituz-despliegue.timer` habilitado (`timers.target`), `Persistent=false`: si estaba apagada a las 04:00 no despliega de día | enabled, próxima 04:00 |
+| Despliegue a medias | `mugituz-despliegue-arranque.service` (`multi-user.target`, tras Docker, espera 2 min) recupera solo lo que un apagado dejó a medias | enabled; probado en `test_despliegue_nocturno.py` |
+| Acceso del equipo | `wg-quick@wg0` habilitado; la sesión remota es un servicio de usuario de `equipo` con `Linger=yes` | enabled / active |
+
+Último reinicio real: 6/12/2026 (`uptime -s`), para los límites de memoria. Volvieron los 38 contenedores, también
+los de otros proyectos (diario de la v0.39.0). El servicio de arranque se instaló después, así que aún no ha pasado
+por un reinicio real. La recreación que se hizo entonces solo hacía falta para aplicar los `mem_limit` recién
+activados; en un reinicio normal no debería hacer falta tocar nada, pero está **sin comprobar** hasta la prueba
+de reinicio.
+
+Lo que puede impedir que vuelva sola:
+- `unless-stopped` no levanta un contenedor **parado a mano** (`docker compose stop`) antes del reinicio. Antes de
+  apagar, `docker compose ps` debe mostrar todo `Up`. El guion nocturno solo para lo que antes no estaba en marcha.
+- Al arrancar, Docker levanta los contenedores a la vez, sin respetar `depends_on`. Los que no encuentran PostgreSQL
+  todavía fallan y se espera que Docker los reintente hasta que queden sanos; **sin comprobar** hasta la prueba de
+  reinicio, que dará también el tiempo real.
+  `dbus-analisis` tarda hasta 30 min en darse por sano (`start_period`), y `fondo-mapa` también es lento.
+- Si se apaga con el botón o con `shutdown -h`, se queda apagada hasta pulsar el botón. Tras un corte de luz debería arrancar
+  sola al volver la corriente: es lo que hace la Pi 5 por defecto, pero en esta está **sin comprobar** hasta que el
+  director lo mire con `sudo rpi-eeprom-config` o en una prueba real. La conexión a internet de casa no depende de nosotros.
+
+**Prueba de reinicio (la hace el director, con sudo, en una hora tranquila; fuera de 03:15–05:30: copia, despliegue
+y análisis)**. La captura se corta unos minutos y ese hueco queda en el histórico.
+1. Antes: `cd /home/as/Dbus_Position && docker compose ps` (todo `Up`; `preparar-bd` en `Exited (0)`),
+   `systemctl is-enabled docker mugituz-despliegue.timer mugituz-despliegue-arranque.service wg-quick@wg0` y
+   `sudo -u as /usr/local/sbin/mugituz-despliegue estado` (sin un despliegue en curso). Apuntar la hora.
+2. `sudo reboot`.
+3. A los 5 minutos: abrir `https://gipuzkoa.garaiz.eus` con los datos del móvil (desde fuera de casa) y ver buses
+   en el mapa; `docker compose ps` (todo `Up`, `healthy` salvo `dbus-analisis` y `fondo-mapa`, que pueden seguir
+   en `starting`); `systemctl status mugituz-despliegue-arranque` (terminado con 0, «nada a medias») y
+   `systemctl list-timers mugituz-despliegue.timer` (próxima 04:00); en el panel (8001), datos nuevos de todos los
+   operadores.
+4. Apuntar en #313 o en el diario cuánto tardó la página en volver y la salida de esos comandos: es la evidencia.
+
+**Vigía externo y cifra de disponibilidad.** El vigilante corre dentro de la Raspberry, así que si se cae la
+Raspberry, la conexión de casa o el túnel, no avisa. Hace falta alguien que mire la página desde fuera:
+
+| Opción (gratis) | Avisa al móvil | Cifra para la memoria | Qué necesita |
+| --- | --- | --- | --- |
+| **UptimeRobot** (recomendada) | App propia (push) y correo; comprueba cada 5 min | % de disponibilidad por periodo y página de estado pública | Una cuenta (director). Monitor de palabra clave sobre `https://gipuzkoa.garaiz.eus/` buscando `Garaiz`; comprobar la retención de registros del plan gratuito y exportar cada mes |
+| Better Stack (Uptime) | App y correo; cada 3 min | % y página de estado | Una cuenta (director); plan gratuito con pocos monitores |
+| GitHub Actions + ntfy | ntfy, al mismo tema que ya usa el vigilante | Un CSV propio con cada comprobación (en una rama aparte) | Sin cuenta nueva: el repositorio es público y sus minutos son gratis. El director pone el tema de ntfy como secreto del repositorio. El cron de GitHub no es puntual (a veces se retrasa o se salta una ejecución), así que da una muestra, no una medición fina |
+| Upptime (plantilla sobre GitHub Actions) | Issues y notificaciones de GitHub; ntfy por webhook | % por día, semana y mes y página de estado en GitHub Pages | Un repositorio público nuevo (director); mismas limitaciones del cron |
+
+Propuesta: UptimeRobot para avisar (5 min, app en el móvil del director), y su porcentaje como cifra oficial. La
+regla: comprobaciones con 200 y la palabra `Garaiz`, divididas entre todas las del periodo (por ejemplo, del 1/1 al
+30/4/2027), con la fecha de inicio y los cortes conocidos (reinicios planificados, cortes de luz) explicados en la
+memoria. Si el director no quiere cuentas nuevas, la alternativa es GitHub Actions + ntfy: operacion lo prepara en
+un PR (workflow en `.github/`) cuando el director dé de alta el secreto.
+
 ## Copias y restauración
 
 La base está en el volumen Docker `postgres-datos`, independiente de `DATOS`.
@@ -194,6 +264,77 @@ docker compose cp ./transporte.dump postgres:/tmp/restaurar.dump
 docker compose exec postgres createdb -U transporte transporte_restauracion
 docker compose exec postgres pg_restore -U transporte -d transporte_restauracion --no-owner /tmp/restaurar.dump
 ```
+
+## Base de experimentos (#91)
+
+El equipo (usuario `equipo`, sin Docker ni sudo general) experimenta con el histórico en un **PostgreSQL 17 aparte**,
+nunca en el de producción: contenedor `mugituz-experimentos`, volumen propio `mugituz-experimentos`, publicado solo en
+`127.0.0.1:55432` y fuera del proyecto de Compose. Lo prepara el guion
+`plataforma/despliegue/experimentos/mugituz_experimentos.py`, instalado como `/usr/local/sbin/mugituz-experimentos`
+y ejecutado como `as` con una regla de sudo de órdenes fijas (`plataforma/despliegue/experimentos/sudoers`).
+
+- **De dónde salen los datos**: solo de la copia verificada de las 03:30 (`copias/ultima.json` con `ok: true`, de
+  menos de 26 h y del tamaño anotado). El guion la lee por la entrada de `pg_restore` dentro del contenedor de
+  experimentos, anota su huella sha256 y exige que las filas restauradas coincidan con las que contó la verificación.
+  No abre ninguna conexión con la base de producción ni lee sus credenciales (del `.env` solo toma `DATOS`).
+- **Dos bases**: `exp_completa` (la copia entera; solo el evaluador, rol `lector_evaluacion`) y `exp_investigacion`
+  (la misma copia sin los días reservados, en hora de Madrid; roles `lector_investigacion` y `lector_evaluacion`).
+  En `exp_investigacion` se quita toda fila de `posiciones`, `previsiones`, `consultas` y `alertas` con cualquiera
+  de sus fechas en un día reservado (también una previsión hecha la víspera para llegar ese día), y toda fila de
+  cualquier tabla con una columna de **texto** `*_utc` en un día reservado (así guarda `legado_dbus` sus fechas ISO en
+  UTC; un texto que no se puede leer como fecha no cuenta). También se vacía el estado operativo
+  (`previsiones_actuales`, `estado_recolector`). Si después quedara alguna fila de esos días, la preparación
+  falla y se queda la base anterior. `estado` lista las columnas de fecha de otras tablas, que no se filtran.
+- **Solo lectura**: los roles solo tienen `SELECT` sobre las tablas, `default_transaction_read_only = on`, 30 min por
+  consulta, 2 GB de ficheros temporales y 6 conexiones; nadie más puede conectarse a esas bases ni a `postgres`.
+  Aunque un lector quite el modo de solo lectura, no puede borrar, actualizar, crear tablas (tampoco temporales) ni
+  objetos grandes: a `PUBLIC` se le quita `EXECUTE` sobre `lo_create`, `lo_from_bytea`, `lowrite` y las demás `lo_*`.
+  Eso es lo que comprueban las pruebas; no es una garantía frente a cualquier función de PostgreSQL que escriba fuera
+  de las tablas (por ejemplo `NOTIFY` o los bloqueos consultivos, que no dejan nada en disco).
+- **Decisiones del director** (14/12/2026): la base va dentro del slice de `equipo`, siempre encendida
+  (`--restart unless-stopped`) y se renueva a demanda (`preparar`), sin temporizador. No hace falta fichero de ajustes.
+- **Topes**: el contenedor corre dentro de `user-1002.slice` (el slice de `equipo`: 4 GB y 2 núcleos en total, que
+  comparte con los agentes) y además con su propio tope de 1 GB y sin swap. La restauración también corre dentro.
+  Solo si algún día hiciera falta (por ejemplo, si Docker rechazara el slice), `/etc/mugituz-experimentos.json` de root
+  admite únicamente `memoria`, `cpus`, `cgroup` (`null` lo saca del slice) y `puerto`.
+- **Coste**: unos 2–3 GB de disco hoy para las dos bases (producción ocupa 1,6 GB con índices y su copia 75 MB), el
+  doble durante una renovación, y crece con el histórico (la copia sube unos 4 MB al día). Memoria: hasta 1 GB, unos
+  100–150 MB en reposo. `preparar` se niega si con la renovación el disco (el mismo que el de producción) pasaría del
+  85 %, el umbral del vigilante; calcula 25 veces la copia por base, o el tamaño de la anterior si es mayor.
+- **Cambio de copia**: se construyen `exp_*_nueva` y solo si todo cuadra sustituyen a las anteriores (son copias
+  derivadas que se rehacen siempre de la copia verificada; las sesiones abiertas en ellas se cortan). Si algo falla,
+  se borran las `_nueva` y se queda la base de antes.
+
+Órdenes (como `equipo`; `direccion` solo puede `estado`):
+
+```bash
+printf '2026-12-10\n2026-12-12\n2026-12-13\n' | sudo -u as /usr/local/sbin/mugituz-experimentos reservar  # evaluador
+sudo -u as /usr/local/sbin/mugituz-experimentos preparar                 # restaura la última copia verificada
+sudo -u as /usr/local/sbin/mugituz-experimentos estado                   # copia, huella, tamaños, contenedor
+sudo -u as /usr/local/sbin/mugituz-experimentos conexion-investigacion   # postgresql://lector_investigacion:…/exp_investigacion
+sudo -u as /usr/local/sbin/mugituz-experimentos conexion-evaluacion      # solo el evaluador: …/exp_completa
+sudo -u as /usr/local/sbin/mugituz-experimentos parar                    # libera la memoria; los datos se quedan
+sudo -u as /usr/local/sbin/mugituz-experimentos arrancar
+```
+
+Los días reservados llegan por la entrada estándar (fechas `AAAA-MM-DD`, no futuras, como mucho 31) y se guardan en
+`/var/lib/mugituz-experimentos/reservados.json` (0600, de `as`): ni `estado` ni el registro los muestran. Las claves
+de los lectores las crea la primera `preparar`; antes, `conexion-*` responde que la base aún no está preparada. Son los
+mismos permisos de Unix para el evaluador y el investigador (los dos son `equipo`): la separación entre
+`exp_completa` y `exp_investigacion` la dan los roles de PostgreSQL y las instrucciones de cada agente, no el sistema.
+Para conectarse desde `equipo`, el entorno de `verificar-local.sh` ya tiene psycopg:
+`~/.local/share/gipuzkoa-equipo/venv/bin/python -c "import psycopg; psycopg.connect('<cadena>')"`.
+
+Instalar o actualizar (como root, **desde la copia de producción de `as`** con main revisada):
+`cd /home/as/Dbus_Position && sudo sh plataforma/despliegue/experimentos/instalar.sh`. Copia el guion y valida la
+regla con `visudo` antes de activarla; no crea el contenedor (lo crea la primera `preparar`). Para retirarlo:
+`sudo rm /etc/sudoers.d/030_mugituz-experimentos`, y como `as`, `docker rm -f mugituz-experimentos` y, solo si se
+quiere liberar el disco, `docker volume rm mugituz-experimentos` (no contiene nada que no esté en las copias).
+
+La CI ensaya todo con Docker y PostgreSQL de verdad (`ensayo_ci.py`): restauración desde una copia de `copias.sh`,
+días quitados con sus bordes de medianoche, lectores que no pueden borrar, crear tablas ni objetos grandes, el puerto solo en
+`127.0.0.1`, y la regla de sudo instalada con usuarios `as`, `equipo` y `direccion`: lo permitido llega al guion y
+otra orden, otro argumento, otro usuario de destino o una variable de entorno se deniegan.
 
 ## Respaldo y mapa de pruebas
 

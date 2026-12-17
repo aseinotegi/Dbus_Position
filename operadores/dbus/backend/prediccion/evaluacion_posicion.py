@@ -22,6 +22,14 @@ El salto se mide con lo que cada estrategia dibujaría al llegar el GPS siguient
 Métricas: error en metros frente a la posición real; al llegar el GPS siguiente, tamaño del salto y porcentaje de
 retrocesos (el bus «vuelve atrás» más de 25 m), que es lo que el usuario percibe como fallo.
 
+«Parado en el mapa» (lo que ve el director en la calle) se desglosa, para la estrategia del mapa, por causa
+(``causa_parado``), por línea y por hora local; y el tiempo total con el bus dibujado quieto se reparte entre bus
+realmente parado, bus lento y bus en marcha.
+
+**MAPA-DETRÁS** (orden #264, definida en ``docs/modelos/experimentos/README.md``): parte de los instantes en que el
+bus se dibuja más de 150 m por detrás de donde está; para cada estrategia en total y, para la del mapa, por línea,
+franja y parada (la siguiente por delante de la posición real), con contadores de tamaño fijo.
+
 Uso:  python -m operadores.dbus evaluar-posicion --dias 7
 """
 
@@ -64,6 +72,19 @@ RETROCESO_M = 25
 PARADO_M = 5                # en 10 s el bus dibujado se mueve menos que esto…
 MOVIENDOSE_M = 30           # …mientras el real avanza más que esto: «parado en el mapa»
 PARADAS_CURVA = MAX_PARADAS_ADELANTE + 2   # la curva prevista llega más allá del tope
+# Por qué el mapa deja quieto un bus que de verdad avanza; se aplica la primera que se cumple
+CAUSAS_PARADO = ('cabecera', 'sin_gps_reciente', 'sin_retroceso', 'tope_paradas', 'final_recorrido',
+                 'estimacion_lenta')
+NOMBRES_CAUSA = {'cabecera': 'Espera en cabecera a su hora de salida',
+                 'sin_gps_reciente': f'Sin GPS nuevo desde hace más de {RETENER_S // 60} min (estimación detenida)',
+                 'sin_retroceso': 'Esperando a que la estimación alcance lo ya dibujado (no retrocede)',
+                 'tope_paradas': f'Tope de {MAX_PARADAS_ADELANTE} paradas por delante del GPS',
+                 'final_recorrido': 'Fin del recorrido o de la curva prevista',
+                 'estimacion_lenta': 'Los tiempos de tramo prevén el bus casi quieto (parada o tramo lento)'}
+DETRAS_M = 150             # MAPA-DETRÁS: dibujado más de esto por detrás del real
+MIN_DETRAS_PARADA = 100    # instantes mínimos para publicar una parada
+MAX_DETRAS_PARADAS = 200   # paradas publicadas (las de más MAPA-DETRÁS)
+MIN_PARADO_LINEA = 100      # pasos en movimiento mínimos para dar el desglose de una línea
 
 
 def curva_avance(pred, shape, rec, metros, t_inicio):
@@ -106,11 +127,41 @@ class Acumulador:
         self.saltos = defaultdict(list)           # estrategia -> [salto_m al llegar el GPS siguiente]
         self.por_linea = defaultdict(lambda: array('f'))   # línea -> [error_m] de la estrategia del mapa (panel)
         self.parado = defaultdict(lambda: [0, 0])  # estrategia -> [pasos parado en el mapa, pasos con el real moviéndose]
+        # Estrategia del mapa: pasos con el real moviéndose y causas del parado, en total, por línea y por hora local
+        self.movimiento = defaultdict(int)        # ('total' | ('linea', l) | ('hora', h)) -> pasos
+        self.causas = defaultdict(int)            # (grupo, causa) -> pasos parado en el mapa
+        self.quieto = defaultdict(int)            # 'realmente_parado' | 'lento' | 'en_marcha' -> pasos dibujado quieto
+        self.detras = defaultdict(lambda: [0, 0])  # (estrategia, dimensión, valor) -> [instantes, por detrás > 150 m]
+
+    def anotar_detras(self, estrategia, detras, **dimensiones):
+        for dim, valor in (('total', ''),) + tuple(dimensiones.items()):
+            c = self.detras[(estrategia, dim, valor)]
+            c[0] += 1
+            c[1] += detras
+
+
+def causa_parado(*, tau, recibido, salida, t_gps, base, crudo, estimado, tope, final):
+    """Por qué la estrategia del mapa no mueve el bus en el paso que acaba en ``tau`` (instantes en UTC).
+
+    ``base``: lo dibujado antes de llegar el GPS (None si no hay); ``crudo``: lo que daría la estimación sin la regla
+    de no retroceder; ``estimado``: metros de la curva prevista, sin tope; ``tope``: metros del tope de paradas;
+    ``final``: metros donde acaba la curva prevista. Se devuelve la primera causa de ``CAUSAS_PARADO`` que se cumple."""
+    espera = (tau - recibido).total_seconds()
+    if salida > t_gps and recibido + timedelta(seconds=min(espera, RETENER_S)) <= salida:
+        return 'cabecera'
+    if espera > RETENER_S:
+        return 'sin_gps_reciente'
+    if base is not None and base > crudo:
+        return 'sin_retroceso'
+    if estimado >= min(tope, final):         # cerca del final, el tope y la curva acaban en el mismo sitio
+        return 'final_recorrido' if final <= tope else 'tope_paradas'
+    return 'estimacion_lenta'
 
 
 def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
     puntos = [(t, m, p[4] if len(p) > 4 and p[4] else t) for t, m, p in situados]
     tiempos = [t for t, _m, _r in puntos]
+    dist_paradas = [d for _, d in rec.paradas]
     anterior = None                     # {estrategia: función de dibujo} del intervalo anterior (mismo viaje)
     for i, (t_gps, m0, recibido) in enumerate(puntos[:-1]):
         siguiente_recibido = puntos[i + 1][2]
@@ -166,8 +217,15 @@ def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
                 real = ma + (mb - ma) * (tau - ta).total_seconds() / max(1.0, (tb - ta).total_seconds())
                 espera = (tau - recibido).total_seconds()
                 cubo = '0–60 s' if espera < 60 else '60–120 s' if espera < 120 else '120–300 s'
+                if linea:
+                    i_real = bisect.bisect_right(dist_paradas, real) - 1      # = rec.tramo_de(real), sin recorrerlo
+                    sig = rec.paradas[min(len(rec.paradas) - 1, i_real + 1)][0]
+                    dims_mapa = {'linea': linea, 'franja': ev.franja(ev.local(tau)), 'parada': f'{linea}|{sig}'}
+                else:
+                    dims_mapa = {}
                 for e in ESTRATEGIAS:
                     dib = dibujo[e](tau)
+                    acc.anotar_detras(e, dib < real - DETRAS_M, **(dims_mapa if e == ESTRATEGIA_MAPA else {}))
                     err = abs(dib - real)
                     acc.errores[e].append(err)
                     acc.por_espera[(e, cubo)].append(err)
@@ -176,12 +234,114 @@ def evaluar_viaje(acc, pred, shape, rec, horario, situados, linea=None):
                     if previo_real is not None and real - previo_real > MOVIENDOSE_M:
                         acc.parado[e][1] += 1
                         acc.parado[e][0] += abs(dib - previo_dibujo[e]) < PARADO_M
+                    if previo_real is not None and e == ESTRATEGIA_MAPA:
+                        anotar_mapa(acc, e, dib - previo_dibujo[e], real - previo_real, tau, linea, base, crudo,
+                                    recibido, salida, t_gps, curva, topes[e])
                     previo_dibujo[e] = dib
                 previo_real = real
             else:
                 previo_real = None
             tau += timedelta(seconds=PASO_S)
         anterior = dibujo
+
+
+def anotar_mapa(acc, e, avance_dibujo, avance_real, tau, linea, base, crudo, recibido, salida, t_gps, curva, tope):
+    """Cuenta un paso de la estrategia del mapa: tiempo con el bus dibujado quieto y, si el real avanza, su causa."""
+    quieto = abs(avance_dibujo) < PARADO_M
+    if quieto:
+        acc.quieto['realmente_parado' if avance_real < PARADO_M else
+                   'lento' if avance_real <= MOVIENDOSE_M else 'en_marcha'] += 1
+    if avance_real <= MOVIENDOSE_M:
+        return
+    grupos = ('total', ('hora', ev.local(tau).hour)) + ((('linea', linea),) if linea else ())
+    for g in grupos:
+        acc.movimiento[g] += 1
+    if not quieto:
+        return
+    ref = recibido + timedelta(seconds=min((tau - recibido).total_seconds(), RETENER_S))
+    causa = causa_parado(tau=tau, recibido=recibido, salida=salida, t_gps=t_gps, base=base.get(e),
+                         crudo=crudo(e, tau), estimado=en(curva, ref), tope=tope, final=curva[-1][1])
+    for g in grupos:
+        acc.causas[(g, causa)] += 1
+
+
+def desglose_parado(acc):
+    """Parado en el mapa de la estrategia del mapa: fracción de los pasos con el bus real en marcha, por causa, por
+    línea (con al menos ``MIN_PARADO_LINEA`` pasos) y por hora local; y reparto del tiempo dibujado quieto."""
+    def bloque(g):
+        n = acc.movimiento.get(g, 0)
+        causas = {c: acc.causas.get((g, c), 0) for c in CAUSAS_PARADO}
+        parados = sum(causas.values())
+        return {'n': n, 'parado': round(parados / n, 4) if n else None,
+                'causas': {c: round(k / n, 4) if n else None for c, k in causas.items()}}
+    lineas = sorted({g[1] for g in acc.movimiento if isinstance(g, tuple) and g[0] == 'linea'}, key=str)
+    horas = sorted({g[1] for g in acc.movimiento if isinstance(g, tuple) and g[0] == 'hora'})
+    total_quieto = sum(acc.quieto.values())
+    return {'paso_s': PASO_S, **bloque('total'),
+            'por_linea': {l: bloque(('linea', l)) for l in lineas
+                          if acc.movimiento[('linea', l)] >= MIN_PARADO_LINEA},
+            'por_hora': {f'{h:02d}': bloque(('hora', h)) for h in horas},
+            'dibujado_quieto': {'n': total_quieto,
+                                **{k: round(acc.quieto.get(k, 0) / total_quieto, 4) if total_quieto else None
+                                   for k in ('realmente_parado', 'lento', 'en_marcha')}}}
+
+
+def resumen_detras(acc):
+    """MAPA-DETRÁS: fracción de instantes con el bus dibujado más de ``DETRAS_M`` por detrás, por estrategia y, la
+    del mapa, por línea, franja y parada (las ``MAX_DETRAS_PARADAS`` peores con al menos ``MIN_DETRAS_PARADA``)."""
+    def bloque(e, dim, valor):
+        n, k = acc.detras.get((e, dim, valor), (0, 0))
+        return {'n': n, 'frac': round(k / n, 4) if n else None}
+    salida = {'umbral_m': DETRAS_M, 'estrategias': {e: bloque(e, 'total', '') for e in ESTRATEGIAS},
+              'mapa': bloque(ESTRATEGIA_MAPA, 'total', '')}
+    for dim in ('linea', 'franja', 'parada'):
+        valores = sorted({v for (e, d, v) in acc.detras if e == ESTRATEGIA_MAPA and d == dim}, key=str)
+        salida[dim] = {v: bloque(ESTRATEGIA_MAPA, dim, v) for v in valores}
+    paradas = [(v, b) for v, b in salida['parada'].items() if b['n'] >= MIN_DETRAS_PARADA]
+    paradas.sort(key=lambda vb: -(vb[1]['frac'] or 0))
+    salida['parada'] = dict(paradas[:MAX_DETRAS_PARADAS])
+    return salida
+
+
+def resumen_detras_total(acc, e):
+    n, k = acc.detras.get((e, 'total', ''), (0, 0))
+    return round(k / n, 4) if n else None
+
+
+def informe_detras(d):
+    def pc(x):
+        return '—' if x is None else f'{100 * x:.1f} %'
+    l = ['', f"## MAPA-DETRÁS: el bus dibujado más de {d['umbral_m']} m por detrás del real", '',
+         '| Estrategia | Instantes | MAPA-DETRÁS |', '| --- | --- | --- |']
+    l += [f"| {NOMBRES[e]} | {b['n']} | {pc(b['frac'])} |" for e, b in d['estrategias'].items()]
+    for dim, titulo in (('franja', 'Por franja (mapa)'), ('linea', 'Por línea (mapa, mínimo 100)')):
+        filas = [f"| {v} | {b['n']} | {pc(b['frac'])} |" for v, b in d[dim].items() if b['n'] >= 100]
+        if filas:
+            l += ['', f'### {titulo}', '', f'| {dim.capitalize()} | Instantes | MAPA-DETRÁS |', '| --- | --- | --- |']
+            l += filas
+    return l
+
+
+def informe_parado(d):
+    """Tablas en Markdown del desglose de ``desglose_parado``."""
+    def pc(x):
+        return '—' if x is None else f'{100 * x:.1f} %'
+    q_ = d['dibujado_quieto']
+    l = ['', '## Parado en el mapa: por qué (estrategia del mapa)', '',
+         f"Pasos de {d['paso_s']} s con el bus real avanzando más de {MOVIENDOSE_M} m: {d['n']:,}".replace(',', '.') +
+         f" · parado en el mapa: {pc(d['parado'])}. Tiempo con el bus dibujado quieto: {pc(q_['realmente_parado'])} "
+         f"con el bus realmente parado, {pc(q_['lento'])} lento ({PARADO_M}–{MOVIENDOSE_M} m) y "
+         f"{pc(q_['en_marcha'])} en marcha.", '',
+         '| Causa | Del tiempo en marcha |', '| --- | --- |']
+    l += [f'| {NOMBRES_CAUSA[c]} | {pc(d["causas"][c])} |' for c in CAUSAS_PARADO]
+    cab = '| {} | Pasos | Parado | ' + ' | '.join(CAUSAS_PARADO) + ' |'
+    sep = '| --- ' * (3 + len(CAUSAS_PARADO)) + '|'
+    for titulo, clave, nombre in (('Por línea', 'por_linea', 'Línea'), ('Por hora local', 'por_hora', 'Hora')):
+        l += ['', f'### {titulo}', '', cab.format(nombre), sep]
+        for k, b in d[clave].items():
+            l.append(f"| {k} | {b['n']} | {pc(b['parado'])} | " +
+                     ' | '.join(pc(b['causas'][c]) for c in CAUSAS_PARADO) + ' |')
+    return l
 
 
 def q(valores, p):
@@ -211,6 +371,8 @@ def informe(acc, contexto):
     for e in ESTRATEGIAS:
         celdas = [q(acc.por_espera[(e, c)], .5) for c in ('0–60 s', '60–120 s', '120–300 s')]
         l.append(f"| {NOMBRES[e]} | " + ' | '.join(f'{c:.0f} m' if c is not None else '—' for c in celdas) + ' |')
+    l += informe_parado(desglose_parado(acc))
+    l += informe_detras(resumen_detras(acc))
     return '\n'.join(l)
 
 
@@ -247,10 +409,13 @@ def ejecutar(dias=7, salida=INFORMES, dsn=None, mostrar=print):
         err, sal = acc.errores[e], acc.saltos[e]
         if err:
             metricas[e] = {'error_mediano_m': round(q(err, .5)), 'error_p90_m': round(q(err, .9)),
-                           'retrocesos': round(sum(x < -RETROCESO_M for x in sal) / len(sal), 3) if sal else None}
+                           'retrocesos': round(sum(x < -RETROCESO_M for x in sal) / len(sal), 3) if sal else None,
+                           'parado': round(acc.parado[e][0] / acc.parado[e][1], 3) if acc.parado[e][1] else None,
+                           'detras': resumen_detras_total(acc, e)}
     por_linea = {l: {'n': len(err), 'error_mediano_m': round(q(err, .5)), 'error_p90_m': round(q(err, .9))}
                  for l, err in acc.por_linea.items() if len(err) >= 100}
-    return {'carpeta': str(carpeta), 'texto': texto, 'estrategias': metricas, 'por_linea': por_linea}
+    return {'carpeta': str(carpeta), 'texto': texto, 'estrategias': metricas, 'por_linea': por_linea,
+            'parado': desglose_parado(acc), 'mapa_detras': resumen_detras(acc)}
 
 
 def main():

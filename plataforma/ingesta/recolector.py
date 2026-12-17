@@ -29,8 +29,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from ..comun.config import DATOS
+from ..comun.identidad import USER_AGENT
 from . import gtfs_rt
-from .moveuskadi import USER_AGENT, iso
+from .moveuskadi import iso
 from . import catalogo, servicios
 from .almacen_red import AlmacenRed
 from .buzon import Buzon, escribir_atomico, origen_del_fallo
@@ -91,7 +92,7 @@ def descargar_condicional(url, etag=None, last_modified=None, timeout=30, max_by
     if last_modified:
         cab['If-Modified-Since'] = last_modified
     try:
-        with urlopen(Request(url, headers=cab), timeout=timeout) as r:
+        with catalogo.abrir(Request(url, headers=cab), timeout, urlopen) as r:
             cuerpo = r.read(max_bytes + 1)
             if len(cuerpo) > max_bytes:
                 raise ValueError(f'fichero mayor de {max_bytes} bytes')

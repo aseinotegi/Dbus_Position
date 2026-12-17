@@ -4,6 +4,62 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.82.2] · 16/12/2026 · Varias personas desde la misma red ya no topan con el límite al abrir la app
+- Cinco personas que abren la app a la vez desde la misma conexión (una oficina, una sala de reuniones) ya no
+  reciben «servidor ocupado» en el primer momento. El margen de arranque por conexión pasa de 300 a 600 peticiones;
+  el ritmo sostenido y los límites del planificador no cambian. No cambia nada de lo que ves.
+
+## [0.82.1] · 16/12/2026 · Los datos de Moveuskadi siguen llegando aunque cambie su dirección interna
+- Si la dirección directa del almacén de Open Data Euskadi deja de responder (no encontrado o prohibido) o hay un
+  fallo de red, la app vuelve a pedir el mismo fichero por la dirección pública de Moveuskadi, una sola vez. Así no
+  se queda sin horarios ni tiempo real si un día cambian esa dirección. No cambia nada de lo que ves.
+
+## [0.82.0] · 14/12/2026 · La app dice qué pasa cuando no carga, y la bienvenida sale enseguida
+- La bienvenida aparece en menos de un segundo; antes tardaba 7–8 s y salía encima del mapa ya en uso.
+- Mientras cargan Cerca y Líneas se ven filas grises en lugar de «Cargando…». Si algo falla, un aviso dice si es
+  «Sin conexión», «El servidor no responde» o «Servidor ocupado», con un botón «Reintentar».
+- Si se pierde la conexión, Cerca no se vacía: deja lo último que sabía con su hora de reloj («10:04») y «Datos de
+  hace N min», sin decir «en directo», y quita lo que ya ha pasado.
+
+## [0.81.3] · 14/12/2026 · Licencia y avisos con el nombre Garaiz
+- La licencia y los guiones de la Raspberry dicen «Garaiz», y los avisos de vigilancia se identifican con el nombre
+  nuevo. No cambia nada de lo que ves en la app.
+
+## [0.81.2] · 14/12/2026 · Garaiz también al pedir datos a los operadores
+- La app se presenta como «Garaiz» (con su dirección) cuando pide datos a Moveuskadi, Dbus, dBizi y el resto de
+  fuentes, y la documentación de su API lleva el nombre nuevo. No cambia nada de lo que ves.
+
+## [0.81.1] · 14/12/2026 · Garaiz en su dirección: gipuzkoa.garaiz.eus
+- La dirección oficial de la app es ahora **gipuzkoa.garaiz.eus**: el enlace que compartes desde «Tus líneas», la
+  vista previa al compartir y la dirección principal apuntan a ella. La dirección de siempre sigue funcionando igual,
+  con tus favoritos, sin redirigirte.
+- El icono de la pestaña se entiende mejor en pequeño, y en Información el lema ya no va pegado a los idiomas.
+
+## [0.81.0] · 14/12/2026 · La app pasa a llamarse Garaiz
+- La app se llama ahora **Garaiz**: nombre, logo e icono nuevos en la cabecera, la pestaña del navegador, el icono al
+  instalarla en el móvil, la vista previa al compartir el enlace e Información, con el lema «Bus, tren y bici de
+  Gipuzkoa, en tiempo real». El nombre anterior coincidía con una iniciativa de la Diputación.
+- Nada cambia en lo que ya tienes: tus favoritos, paradas y ajustes siguen ahí. La app se abre también en
+  gipuzkoa.garaiz.eus, su dirección nueva, y la de siempre sigue funcionando igual.
+
+## [0.80.4] · 14/12/2026 · Números de línea que se leen bien, y la app más clara para lectores de pantalla
+- Los números de línea se leen mejor: cuando el color de una línea no deja leer el número en blanco, se oscurece un
+  poco el fondo; si eso no basta, el número va en tinta oscura (las líneas naranjas como la 21, Bici y Urbanos). La
+  misma línea sale ya igual en el mapa, Cerca, la ficha de parada, Favoritos, Líneas y la barra de «seguir este bus».
+- La lista de abajo se anuncia por lo que pone («Ver lista» u «Ocultar lista») en el móvil; en el ordenador, donde no
+  se oculta, ya no promete hacerlo. Es parte de lo que piden las tiendas para aprobar la app (#139).
+
+## [0.80.3] · 14/12/2026 · Medimos lo que más molesta: el bus que llega antes de lo dicho
+- El análisis diario mide ahora cuántas veces el autobús llega más de un minuto antes de lo que decíamos cuando
+  faltaban entre 2 y 10 minutos, y cuántas veces lo dibujamos más de 150 m por detrás de donde está, por línea, franja
+  y parada. Son los dos fallos que más molestan, y a partir de ahora ninguna mejora de la previsión se aprueba si los
+  empeora. No cambia nada de lo que ves todavía.
+
+## [0.80.2] · 14/12/2026 · Por qué se quedan quietos los buses en el mapa
+- El análisis diario mide ahora por qué un autobús se queda quieto en el mapa mientras el de verdad avanza: espera en
+  cabecera, falta de GPS reciente, tope de paradas u otras causas, por línea y por hora. No cambia nada de lo que ves
+  todavía: es la medida que dirá qué hay que arreglar primero.
+
 ## [0.80.1] · 14/12/2026 · El paseo se dibuja por la calle
 - En «Ver en el mapa», los tramos a pie siguen las calles y los puentes por los que vas a pasar, en vez de una línea
   recta. Si por lo que sea no llega ese recorrido, se dibuja la línea recta de siempre.

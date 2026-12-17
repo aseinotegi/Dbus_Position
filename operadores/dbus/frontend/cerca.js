@@ -2,9 +2,10 @@
    las lista con lo que falta en cada una y pone sus marcas numeradas en el mapa (el mismo número en la lista y en el
    mapa). La selección y el reparto son funciones puras. Lista, marcas y salidas se pintan por separado para que la
    hoja pueda recogerse al tocar fuera (#119) sin tocar esta lógica. */
-import { esc, color, metros, distHaversine, leerLS } from './util.js';
+import { esc, color, metros, distHaversine, leerLS, varsPlaca } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 import { centrarEnVisible, pulsar } from './centrar.js';
+import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes } from './carga.js';
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
 export const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
@@ -79,20 +80,22 @@ export const textoDistanciaCerca = (p, deLugar) => (deLugar
 export const htmlTarjetaCerca = (p, i, deLugar = false) => `<div class="parada-card cerca-tarjeta" data-i="${i}" data-id="${esc(p.id)}">
       <h3><button class="cerca-cab" data-i="${i}"><span class="cerca-num" aria-hidden="true">${i + 1}</span><span class="muestra icono-parada g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>
         <span>${esc(p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre)}<small class="nombre">${esc(t(GRUPOS[p.grupo]?.nombre || ''))}${textoDistanciaCerca(p, deLugar)}</small></span></button></h3>
-      <ul class="llegadas" id="cerca-salidas-${i}"><li class="sin-pasos">${t('Cargando…')}</li></ul></div>`;
+      <ul class="llegadas" id="cerca-salidas-${i}">${htmlEsqueleto(2)}</ul></div>`;
 
 // Las 4 primeras salidas de una parada (lo que falta para cada línea, como en su tarjeta). Cada fila es un botón (mínimo
 // 48 px, con «›»): al tocarla, seguir.js enseña ese viaje en el mapa. Lleva los datos del viaje (`data-*`), igual en Cerca y en Tus paradas.
-export const textoFila = (l, x) => `${l.linea} → ${l.destino}, ${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}`;
+// Cuándo pasa: los minutos que faltan o, en una fila vieja (`reloj`, de pasosVigentes), la hora de reloj
+const cuandoFila = (x) => x.reloj || (x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos }));
+export const textoFila = (l, x) => `${l.linea} → ${l.destino}, ${cuandoFila(x)}`;
 // `origen`: la vista a la que vuelve «seguir este bus» al cerrarse (vacío en Cerca, que ya vuelve con su hoja)
 export const htmlSalidasCerca = (d, etiquetaSalida, parada = '', max = 4, vacio = t('Nada en las próximas 2 horas'), origen = '') => d.lineas.slice(0, max).map((l) => {
   const x = l.pasos[0];
   const c = l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
   const etiqueta = t(x.viaje ? 'Ver en el mapa: {fila}' : 'Abrir la parada: {fila}', { fila: textoFila(l, x) });
   return `<li class="salida" data-parada="${esc(l.parada || parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-operador="${esc(l.operador_id || '')}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}" data-origen="${esc(origen)}"
-          data-hora="${esc(x.hora || '')}" data-minutos="${esc(x.minutos)}" data-pasando="${x.pasando ? 1 : 0}" data-posicion="${x.posicion ? 1 : 0}" data-color="${esc(c)}" style="--c:${esc(c)}">
+          data-hora="${esc(x.hora || '')}" data-minutos="${esc(x.minutos)}" data-pasando="${x.pasando ? 1 : 0}" data-posicion="${x.posicion ? 1 : 0}" data-color="${esc(c)}" style="${esc(varsPlaca(c))}">
           <button type="button" class="salida-fila" aria-label="${esc(etiqueta)}"><span class="num">${esc(l.linea)}</span>
-          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos })}${etiquetaSalida(x)}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
+          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${cuandoFila(x)}${etiquetaSalida(x)}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
 }).join('') || `<li class="sin-pasos">${vacio}</li>`;
 
 // Cambia las filas de una parada por las nuevas sin dejar al teclado sin foco: vuelve a la misma fila (refrescar cada 20 s, o volver
@@ -104,7 +107,7 @@ export function ponerSalidas(ul, nuevo) {
   if (d) [...ul.querySelectorAll('li.salida')].find((x) => x.dataset.parada === d.parada && x.dataset.linea === d.linea && x.dataset.destino === d.destino)?.querySelector('.salida-fila')?.focus?.();
 }
 
-export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs, alSalidas, abrirVista, hayFavoritos }) {
+export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas, pintarLista, visible, etiquetaSalida, refrescoMs, alSalidas, abrirVista, hayFavoritos, recargarParadas }) {
   const $ = (s) => document.querySelector(s);
   const avisoCerca = (texto) => { $('#cerca-nota').textContent = texto; };
   const enCerca = () => document.body.dataset.vista === 'cerca';
@@ -113,6 +116,15 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const repintarHoja = () => pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
   if (!navigator.geolocation || !window.isSecureContext) estado.ubicacion = 'no-disponible';
   estado.puntoCerca = lugarValido(leerLS(CLAVE_PUNTO, null, localStorage));      // el lugar elegido sigue ahí al volver
+  // #140: lo último que se supo de cada parada (no se vacía al fallar; con más de VIEJO_MS se pinta como viejo) y hasta cuándo pidió esperar el servidor
+  const ultimas = new Map(), VIEJO_MS = 45000;
+  // C1 (salidas.js): un dato viejo no dice «en directo», «con retraso» ni «adelantado»; sin etiqueta (la nota dice de cuándo es)
+  const sinEtiqueta = () => '';
+  const htmlViejas = (u, p) => htmlSalidasCerca(pasosVigentes(u.d, u.recibido, Date.now()), sinEtiqueta, p.id, 4, t('Sin datos ahora'));
+  let esperarHasta = 0;
+  const notaFallo = crearNotaFallo('cerca-fallo', () => reintentar(), '#cerca-nota');
+  const reintentar = () => (estado.falloParadas && !estado.todas.length ? recargarParadas?.() : estado.cerca?.paradas && pintarSalidasCerca(estado.cerca.paradas, true));
+  globalThis.addEventListener?.('online', () => { if (notaFallo.visible()) reintentar(); });     // vuelve la conexión: una sola petición
 
   // Sin lugar ni ubicación útil, Cerca no tiene lista: un panel para elegir un lugar (y, si hay favoritos, «Ver tus favoritos»)
   function pintarVerFavoritos() {
@@ -140,6 +152,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
 
   function pintarPanel() {
     estado.cerca = null;
+    notaFallo.ocultar();
     estado.capaCerca.clearLayers();
     $('#cerca-lista').innerHTML = '';
     $('#cerca-nota').classList.remove('etiqueta');
@@ -202,7 +215,8 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     if (!estado.yoMarker) {
       // En el pane de las marcas con +1000: encima de las paradas sueltas y las pilas (0 y 600), debajo de los buses y trenes
       // (+5000), que se mueven y no deben quedar tapados
-      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000,
+      // (#139: keyboard false, no es un botón que haga algo: sin nombre era un «botón» mudo para el lector)
+      estado.yoMarker = L.marker([lat, lon], { zIndexOffset: 1000, keyboard: false,
         icon: L.divIcon({ className: 'yo-marca', html: '<div class="yo"></div>', iconSize: [22, 22] }) }).addTo(mapa);
     }
     estado.yoMarker.setLatLng([lat, lon]).bindTooltip(t(simulada ? 'Ubicación elegida' : 'Estás aquí'));
@@ -245,6 +259,12 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
 
   function pintarListaCerca(lista, deLugar) {
     $('#cerca-lista').innerHTML = lista.map((p, i) => htmlTarjetaCerca(p, i, deLugar)).join('');
+    $('#cerca-lista').ariaBusy = String(lista.some((p) => !ultimas.has(p.id)));
+    lista.forEach((p, i) => { const u = ultimas.get(p.id), ul = $(`#cerca-salidas-${i}`);      // lo que ya se sabía, en vez del esqueleto
+      if (!u || !ul) return;
+      const viejo = Date.now() - u.recibido > VIEJO_MS;
+      ul.innerHTML = viejo ? htmlViejas(u, p) : htmlSalidasCerca(u.d, etiquetaSalida, p.id);
+      ul.closest('.cerca-tarjeta')?.classList.toggle('viejo', viejo); });
     $('#cerca-lista').querySelectorAll('.cerca-cab').forEach((bt) => bt.addEventListener('click', () => paradas.abrirParadaDe(lista[bt.dataset.i])));
     $('#cerca-lista').querySelectorAll('.cerca-tarjeta').forEach((el) => tus.ponerEstrella(el, lista[el.dataset.i]));      // una guardada sale en su sitio, con la ★ llena
   }
@@ -262,19 +282,39 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     });
     return lim;
   }
-  // Las salidas de cada una, en paralelo
-  function pintarSalidasCerca(lista) {
-    lista.forEach(async (p, i) => {
-      const ul = $(`#cerca-salidas-${i}`);
-      try {
-        const d = await paradas.salidasDe(p);
-        if (estado.cerca?.paradas !== lista || !ul) return;
-        ponerSalidas(ul, htmlSalidasCerca(d, etiquetaSalida, p.id));
-        alSalidas?.(p.id, d);
-        // Sin servicio: se queda en su sitio (el orden es siempre por distancia y el número coincide con el del mapa), atenuada
-        if (!d.lineas.length) ul.closest('.cerca-tarjeta').classList.add('sin-servicio');
-      } catch { if (ul) ul.innerHTML = `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
-    });
+  // Las salidas de cada una, en paralelo. Si una falla, se queda lo último que se supo (marcado como viejo) y la nota dice qué pasa y
+  // de cuándo es; con un 429 o un 503 con Retry-After, el refresco solo espera lo pedido (`manual`: «Reintentar» no espera)
+  async function pintarSalidasCerca(lista, manual = false) {
+    const sinDatos = `<li class="sin-pasos">${t('Sin datos ahora')}</li>`;
+    if (!manual && Date.now() < esperarHasta) {       // sin pedir: lo que no se sabía, «Sin datos ahora» (no un esqueleto que no acaba)
+      lista.forEach((p, i) => { if (!ultimas.has(p.id) && $(`#cerca-salidas-${i}`)) $(`#cerca-salidas-${i}`).innerHTML = sinDatos; });
+      $('#cerca-lista').ariaBusy = 'false';
+      return;
+    }
+    const resultados = await Promise.all(lista.map(async (p, i) => {
+      const ul = $(`#cerca-salidas-${i}`), antes = ultimas.get(p.id);
+      let d;
+      try { d = await paradas.salidasDe(p); } catch (e) {        // el try, solo en la petición: un fallo al pintar no es de red
+        if (estado.cerca?.paradas !== lista || !ul) return {};
+        if (!antes) ul.innerHTML = sinDatos;
+        else { ponerSalidas(ul, htmlViejas(antes, p)); ul.closest('.cerca-tarjeta')?.classList.add('viejo'); }
+        return { fallo: falloDe(e), recibido: antes?.recibido ?? null };
+      }
+      if (estado.cerca?.paradas !== lista || !ul) return {};
+      ultimas.set(p.id, { d, recibido: Date.now() });
+      ponerSalidas(ul, htmlSalidasCerca(d, etiquetaSalida, p.id));
+      alSalidas?.(p.id, d);
+      // Sin servicio: se queda en su sitio (el orden es siempre por distancia y el número coincide con el del mapa), atenuada
+      const tarjeta = ul.closest('.cerca-tarjeta');
+      tarjeta?.classList.remove('viejo');
+      if (!d.lineas.length) tarjeta?.classList.add('sin-servicio');
+      return {};
+    }));
+    if (estado.cerca?.paradas !== lista) return;
+    $('#cerca-lista').ariaBusy = 'false';
+    const r = resumirRonda(resultados, Date.now());
+    esperarHasta = r?.fallo.espera ? Date.now() + r.fallo.espera * 1000 : 0;
+    if (r) notaFallo.mostrar(r.fallo, r.haceS); else notaFallo.ocultar();
   }
 
   // Con Cerca abierta, lo que falta en cada parada se refresca solo (antes lo hacía «Tus paradas», que ya no está aquí): también
@@ -285,7 +325,13 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     const o = origen();
     if (o.tipo === 'panel') return pintarPanel();
     if (encuadrar !== false) cargarFavoritas();
-    if (!estado.todas.length) { avisoCerca(t('Cargando las paradas…')); return; }
+    if (!estado.todas.length) {       // #140: esqueleto mientras llegan las paradas; si fallan, la nota con «Reintentar»
+      avisoCerca(estado.falloParadas ? '' : t('Cargando las paradas…'));
+      $('#cerca-lista').innerHTML = estado.falloParadas ? '' : htmlEsqueleto(3, 'div');
+      $('#cerca-lista').ariaBusy = String(!estado.falloParadas);
+      if (estado.falloParadas) notaFallo.mostrar(estado.falloParadas); else notaFallo.ocultar();
+      return;
+    }
     estado.estaciones ||= agruparEstaciones(estado.todas);
     const desde = L.latLng(o.lat, o.lon), deLugar = o.tipo === 'lugar';
     const todas = conDistancia(estado.estaciones, o, verGrupo);
@@ -346,5 +392,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   $('#cerca-cambiar').addEventListener('click', salirDelLugar);
   $('#cerca-usar-yo').addEventListener('click', salirDelLugar);
 
-  return { pedirUbicacion, irAMi, avisoCerca, marcarYo, fijarUbicacion, cargarCercanas, pintarVerFavoritos, errorUbicacion, elegirLugar };
+  // Llegan (o fallan) las paradas de todos los operadores: Cerca deja el esqueleto sin esperar a otro cambio (#140)
+  const alCambiarParadas = () => { if (enCerca() && origen().tipo !== 'panel' && !estado.cerca) cargarCercanas(!estado.mapaTocado); };
+  return { pedirUbicacion, irAMi, avisoCerca, marcarYo, fijarUbicacion, cargarCercanas, pintarVerFavoritos, errorUbicacion, elegirLugar, alCambiarParadas };
 }

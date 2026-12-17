@@ -17,8 +17,10 @@ from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from ..comun.identidad import USER_AGENT
+from . import catalogo
+
 MAX_BYTES = 2_000_000
-USER_AGENT = 'DBus-Piloto-Mapa/2.0 (captura local)'
 
 CAMPOS_REGISTRO = ('linea', 'vehiculo_id', 'viaje_id', 'sentido', 'parada_ref', 'entidad_ref',
                    'gps', 'latitud', 'longitud', 'velocidad', 'ocupacion', 'ocupacion_porcentaje',
@@ -270,7 +272,7 @@ def descargar(url, timeout=10, max_bytes=MAX_BYTES):
             'etag': None}
     try:
         request = Request(url, headers={'User-Agent': USER_AGENT, 'Accept-Encoding': 'identity'})
-        with urlopen(request, timeout=timeout) as response:
+        with catalogo.abrir(request, timeout, urlopen) as response:
             info.update(http=response.status, fecha_http=response.headers.get('Date'),
                         last_modified=response.headers.get('Last-Modified'),
                         etag=response.headers.get('ETag'))

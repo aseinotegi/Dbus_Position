@@ -21,6 +21,11 @@ Uso:  python -m operadores.dbus evaluar                       # últimos 7 días
       python -m operadores.dbus evaluar --guardar-modelo      # además guarda el modelo con todos los días
       python -m operadores.dbus evaluar --calibracion datos/calibracion_llegadas.json   # margen de confianza
 
+**LL-ANTES** (orden #264 de la dirección, definida en ``docs/modelos/experimentos/README.md``): de las previsiones
+con 120–600 s restantes según la previsión de producción (``retraso_actual``, C), qué parte llega más de 60 s antes
+de lo previsto. Se calcula para cada método sobre esa misma población, en total, por línea, franja, tipo de día y
+parada (la franja, por la hora de paso prevista por C), con contadores de tamaño fijo.
+
 El margen de confianza («4–7 min») se calibra con los errores de la previsión por GPS (ver ``margen.py``) y se
 comprueba en el último día sin haberlo usado para calibrar.
 
@@ -58,6 +63,13 @@ HORIZONTES = ((0, 3), (3, 6), (6, 10), (10, 20), (20, 40), (40, 60))
 FRANJAS = ((5, 7, '05–07'), (7, 10, '07–10'), (10, 13, '10–13'), (13, 16, '13–16'), (16, 20, '16–20'),
            (20, 24, '20–24'), (0, 5, '00–05'))
 MAX_HORIZONTE_S = 3600
+METODO_PRODUCCION = 'retraso_actual'      # lo que ve el usuario (C); ``tramos`` (D) es solo el respaldo del mapa
+METODO_RESPALDO = 'tramos'
+ANTES_UMBRAL_S = 60                       # LL-ANTES: el bus pasa más de esto antes de la hora prevista…
+ANTES_RESTANTE_S = (120, 600)             # …cuando la previsión de producción decía que faltaban 2–10 min
+ANTES_DIMENSIONES = ('linea', 'franja', 'dia', 'parada')
+MIN_ANTES_PARADA = 100                    # previsiones mínimas para publicar una parada
+MAX_ANTES_PARADAS = 200                   # paradas publicadas (las de más LL-ANTES)
 CABECERA_M = 40          # a menos de esto de la primera parada, el bus está esperando para salir
 
 
@@ -129,6 +141,33 @@ class Resultados:
     def __init__(self):
         self.grupos = defaultdict(lambda: array('f'))
         self.contadores = defaultdict(int)
+        self.antes = defaultdict(lambda: [0, 0])     # (dimensión, valor, método) -> [previsiones, llegó antes]
+
+    def anotar_antes(self, errores, **dimensiones):
+        """LL-ANTES: ``errores`` {método: previsto − real (s)} de una previsión de la población (2–10 min según C)."""
+        for dim, valor in (('total', ''),) + tuple(dimensiones.items()):
+            for metodo, error in errores.items():
+                c = self.antes[(dim, valor, metodo)]
+                c[0] += 1
+                c[1] += error > ANTES_UMBRAL_S
+
+    def resumen_antes(self):
+        """LL-ANTES en total por método y, del método de producción y del respaldo, por línea, franja, día y parada."""
+        def frac(dim, valor, metodo):
+            n, k = self.antes.get((dim, valor, metodo), (0, 0))
+            return round(k / n, 4) if n else None
+        def bloque(dim, valor):
+            return {'n': self.antes.get((dim, valor, METODO_PRODUCCION), (0, 0))[0],
+                    **{m: frac(dim, valor, m) for m in METODOS}}
+        salida = {'umbral_s': ANTES_UMBRAL_S, 'restante_s': list(ANTES_RESTANTE_S), 'poblacion': METODO_PRODUCCION,
+                  'total': bloque('total', '')}
+        for dim in ANTES_DIMENSIONES:
+            valores = sorted({v for (d, v, m) in self.antes if d == dim and m == METODO_PRODUCCION}, key=str)
+            salida[dim] = {v: bloque(dim, v) for v in valores}
+        paradas = [(v, b) for v, b in salida['parada'].items() if b['n'] >= MIN_ANTES_PARADA]
+        paradas.sort(key=lambda vb: -(vb[1][METODO_PRODUCCION] or 0))
+        salida['parada'] = dict(paradas[:MAX_ANTES_PARADAS])
+        return salida
 
     def anotar(self, metodo, error, **dimensiones):
         for dim, valor in dimensiones.items():
@@ -213,8 +252,14 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
                 # error es el del tramo que llega a esa parada y no lo acumulado desde lejos
                 if horizonte <= HORIZONTE_PARADA_S:
                     dims['parada'] = f'{linea}|{rec.paradas[idx][0]}'
-                for metodo, t_prev in previstas.items():
-                    res.anotar(metodo, (t_prev - t_real).total_seconds(), **dims)
+                errores = {m: (t_prev - t_real).total_seconds() for m, t_prev in previstas.items()}
+                for metodo, error in errores.items():
+                    res.anotar(metodo, error, **dims)
+                restante = (previstas[METODO_PRODUCCION] - emitida).total_seconds()
+                if ANTES_RESTANTE_S[0] <= restante <= ANTES_RESTANTE_S[1]:
+                    res.anotar_antes(errores, linea=linea, franja=franja(local(previstas[METODO_PRODUCCION])),
+                                     dia=dims['dia'],
+                                     parada=f'{linea}|{rec.paradas[idx][0]}')
                 if calibrador is not None:
                     calibrador.anotar(v['fecha'], dims['situacion'], linea,
                                       (previstas['retraso_actual'] - emitida).total_seconds() / 60,
@@ -315,7 +360,30 @@ def construir_informe(res, contexto):
           '- **tramos** aprende cuánto tarda cada tramo según la hora; con pocos días todavía se apoya mucho en el '
           'horario y mejorará al acumular semanas. Es el que mejor debería capturar atascos habituales.',
           '- La «hora real» es interpolada entre GPS cada ~2 min: errores por debajo de ~30 s no son significativos.']
+    l += seccion_antes(res.resumen_antes())
     return '\n'.join(l)
+
+
+def seccion_antes(antes):
+    """Informe de LL-ANTES (orden #264): el fallo que más duele, el bus que se va antes de lo dicho."""
+    t = antes['total']
+    if not t['n']:
+        return []
+    def p(x):
+        return '—' if x is None else f'{100 * x:.1f} %'
+    l = ['', '## 8. LL-ANTES: el bus llega antes de lo dicho', '',
+         f"Previsiones con {antes['restante_s'][0] // 60}–{antes['restante_s'][1] // 60} min restantes según "
+         f"la previsión de producción, C (lo que ve el usuario): {t['n']:_}. ".replace('_', '.') +
+         f"Porcentaje en que el bus pasó más de {antes['umbral_s']} s antes de la hora prevista.", '',
+         tabla(['Método', 'LL-ANTES'], [[NOMBRES[m], p(t[m])] for m in METODOS]), '']
+    for dim, titulo, orden in (('franja', 'Por franja', [f[2] for f in FRANJAS]), ('dia', 'Por tipo de día', None),
+                               ('linea', 'Por línea (mínimo 200)', None)):
+        filas = [[v, antes[dim][v]['n'], p(antes[dim][v][METODO_PRODUCCION]), p(antes[dim][v][METODO_RESPALDO])]
+                 for v in (orden or antes[dim]) if v in antes[dim] and antes[dim][v]['n'] >= 200]
+        if filas:
+            cab = 'Franja (hora de paso prevista por C)' if dim == 'franja' else dim.capitalize()
+            l += [f'### {titulo}', '', tabla([cab, 'n', 'Producción (C)', 'Tramos (D)'], filas), '']
+    return l
 
 
 def filas_resumen(res):
@@ -437,7 +505,8 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
         mostrar(f"Modelo de tramos guardado en {MODELO_TRAMOS}: {modelo['viajes']} viajes, {modelo['pasos']} pasos")
     metricas = {m: res.metricas('total', '', m) for m in METODOS}
     return {'carpeta': str(carpeta), 'texto': texto, 'fechas': fechas, 'comparadas': res.contadores['comparadas'],
-            'metodos': metricas, 'margen': comprobacion, 'siguiente': siguiente, 'resumen': resumen}
+            'metodos': metricas, 'margen': comprobacion, 'siguiente': siguiente, 'resumen': resumen,
+            'll_antes': res.resumen_antes()}
 
 
 def main():

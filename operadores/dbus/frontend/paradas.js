@@ -1,8 +1,8 @@
 /* Paradas y estaciones en el mapa (marcas, burbujas por operador y zoom, estaciones con varios andenes juntos) y la
    tarjeta con lo que falta para cada línea (hoja en el móvil, ventana en pantallas anchas). Recibe del resto de la app
    lo que toca (visibilidad, avisos) para no depender de app.js. */
-import { esc, color, metros, distHaversine, sinTildes } from './util.js';
-
+import { esc, color, metros, distHaversine, sinTildes, varsPlaca } from './util.js';
+import { pedirJson } from './carga.js';
 // De lejos, burbujas con cuántas paradas (o buses) hay; al acercarse se abren y se ve el detalle. Una burbuja por
 // operador, con su color, para que se distinga qué hay en cada zona. Solo los operadores elegidos.
 // En este orden en todas partes (menú, bienvenida, Líneas): de Donostia hacia la provincia (decisión del 7/12/2026)
@@ -221,10 +221,10 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   // Una estación puede ser varios andenes: se piden todos y sus salidas se juntan (los dos sentidos en una tarjeta)
   async function salidasDe(p) {
     const ids = p.ids || [p.id];
-    const res = await Promise.all(ids.map((id) => fetch(`/api/plan/parada?id=${encodeURIComponent(id)}`)
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
-    const ok = res.map((d, i) => d && { ...d, lineas: d.lineas.map((l) => ({ ...l, parada: ids[i] })) }).filter(Boolean);   // cada línea, con el andén del que sale (para seguir su viaje)
-    if (!ok.length) throw new Error('sin datos');
+    // #140: si fallan todos los andenes, el error dice de qué clase es (sin conexión, servidor o saturado) para la nota de Cerca
+    const res = await Promise.all(ids.map((id) => pedirJson(`/api/plan/parada?id=${encodeURIComponent(id)}`).catch((e) => e)));
+    const ok = res.map((d, i) => !(d instanceof Error) && d && { ...d, lineas: d.lineas.map((l) => ({ ...l, parada: ids[i] })) }).filter(Boolean);   // cada línea, con el andén del que sale (para seguir su viaje)
+    if (!ok.length) throw res.find((e) => e instanceof Error) || new Error('sin datos');
     return { ...ok[0], lineas: ok.flatMap((d) => d.lineas).sort((a, b) => (a.pasos[0]?.minutos ?? 999) - (b.pasos[0]?.minutos ?? 999)) };
   }
 
@@ -244,7 +244,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     const filas = d.lineas.map((l) => {
       const x = l.pasos[0];
       const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos });
-      return `<li style="--c:${l.color || GRUPOS[l.grupo]?.color || '#555'}"><span class="num">${esc(l.linea)}</span>
+      return `<li style="${esc(varsPlaca(l.color || GRUPOS[l.grupo]?.color || '#555'))}"><span class="num">${esc(l.linea)}</span>
         <span class="dest">${esc(l.destino)}</span>
         <span class="min${x.tiempo_real ? '' : ' prog'}">${falta}${etiquetaSalida(x)}</span></li>`;
     }).join('');
@@ -262,7 +262,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       const x = g.pasos[0];
       const falta = x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: Math.round(x.minutos) });
       // Sin previsión (solo horario): mismo dato, en gris y sin explicaciones
-      return `<li style="--c:${color(g.linea)}"><span class="num">${esc(g.linea)}</span>
+      return `<li style="${varsPlaca(color(g.linea))}"><span class="num">${esc(g.linea)}</span>
         <span class="dest">${esc(g.destino)}</span>
         <span class="min${x.origen === 'horario' ? ' prog' : ''}">${falta}${etiquetaSalida(x)}</span></li>`;
     }).join('');

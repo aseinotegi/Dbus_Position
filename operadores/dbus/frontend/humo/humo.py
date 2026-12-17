@@ -2,6 +2,7 @@
 
 Sin red real: la API se sustituye por datos de prueba (`page.route`) y los teselas se cortan. Las librerías de
 terceros (Leaflet, MapLibre...) vienen del CDN de index.html; se descargan una vez a una carpeta de caché.
+axe-core (#139, accesibilidad) se baja igual a esa caché y se inyecta solo en la prueba: la app no lo carga.
 
 Uso (venv aparte, no es dependencia del proyecto):
     python -m venv .venv-humo && .venv-humo/bin/pip install playwright
@@ -112,7 +113,7 @@ SIMULACION = {
 
 
 # Cadenas castellanas que ya salieron en euskera/inglés (P1, 10/12/2026): no deben volver a verse con la app en otra lengua
-CASTELLANO = re.compile(r'Acerca de los datos|Ver mapa|Ver lista|Ningún vehículo|solo horario, sin posición|'
+CASTELLANO = re.compile(r'Acerca de los datos|Ocultar lista|Ver lista|Ningún vehículo|solo horario, sin posición|'
                         r'Datos: operadores|Bici: dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
 # Texto visible y atributos accesibles; devuelve los que siguen en castellano: o están en la lista de arriba, o son
 # una clave del diccionario (texto fuente) que no se tradujo
@@ -298,6 +299,11 @@ def comprobar_idioma_cabecera(pag, lengua, ancho, capturas=None):
         fallos.append(f'Idioma: la cabecera desborda (idioma {b}, transportes {o}, ancho {ancho})')
     if logo[0] < 90 or logo[3] > b[2]:
         fallos.append(f'Idioma: el logo se encoge o choca con el botón (logo {logo}, idioma {b})')
+    # #268: «gipuzkoa» en texto bajo «garaiz», legible (11 px o más) y sin llegar al botón; el logo se anuncia una vez
+    territorio = ev("""(() => { const t = document.querySelector('.marca-territorio'), r = t.getBoundingClientRect();
+      return [t.textContent, parseFloat(getComputedStyle(t).fontSize), Math.round(r.right), document.querySelector('.marca').getAttribute('aria-label')]; })()""")
+    if territorio[0] != 'Gipuzkoa' or territorio[1] < 11 or territorio[2] > b[2] or territorio[3] != 'Garaiz – Gipuzkoa':
+        fallos.append(f'Marca: el territorio bajo el logo no se lee o choca (texto, letra, borde derecho, nombre: {territorio})')
     if ev("document.querySelector('#btn-idioma').textContent.replace(/\\s+/g, '')") != f'{lengua.upper()}▾':
         fallos.append('Idioma: el botón no muestra «CÓDIGO ▾»')
     etiqueta = ev("document.querySelector('#btn-idioma').getAttribute('aria-label')")
@@ -2689,6 +2695,159 @@ def vivo_favoritas(m1, m2):
                                  'proximas': [pas(m1, f'v{m1}', 'Hendaia'), pas(m2, f'v{m2}', 'Hendaia')]}]}]
 
 
+# #140: lo que dice la nota de fallo en cada lengua (la primera frase); y #282: el tope para que salga la bienvenida con la API colgada
+TEXTOS_FALLO = {'es': ('Sin conexión', 'Servidor ocupado: prueba en 30\u00a0s', 'El servidor no responde', 'Datos de hace'),
+                'eu': ('Konexiorik gabe', 'Zerbitzaria lanpetuta: saiatu 30\u00a0s barru', 'Zerbitzariak ez du erantzuten', 'datuak'),
+                'en': ('No connection', 'Server busy: try again in 30\u00a0s', 'The server is not responding', 'Data from')}
+BIENVENIDA_MAX_MS = 2500
+
+
+def _contexto_carga(nav, base, cache, lengua, ancho, api, geo=True):
+    movil = ancho < 900
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if geo else None, permissions=['geolocation'] if geo else [])
+    pag = ctx.new_page()
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    return ctx, pag
+
+
+def comprobar_bienvenida_pronto(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None):
+    """#282: la bienvenida sale al arrancar, sin esperar a ninguna respuesta de /api/* (antes, tras cuatro peticiones en fila: 7–8 s).
+    Se retienen todas las peticiones a la API y se mide cuándo aparece desde el inicio de la navegación."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, retenidas = [], []
+    donde = f'bienvenida pronto ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación)'
+    ctx, pag = _contexto_carga(nav, base, cache, lengua, ancho, lambda r, *_: retenidas.append(r), geo=con_ubicacion)
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.goto(f'{base}/index.html', wait_until='commit')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=BIENVENIDA_MAX_MS * 4)
+        ms = pag.evaluate("Math.round(performance.now())")
+        print(f'{donde}: la bienvenida sale a los {ms} ms, con {len(retenidas)} peticiones a la API retenidas y ninguna contestada')
+        if ms > BIENVENIDA_MAX_MS:
+            fallos.append(f'{donde}: la bienvenida tarda {ms} ms (tope {BIENVENIDA_MAX_MS})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-bienvenida-{lengua}-{ancho}.png')
+    except PlaywrightTimeout:
+        fallos.append(f'{donde}: con la API sin contestar, la bienvenida no sale (espera a los datos)')
+    for r in retenidas:
+        try:
+            r.abort()
+        except Exception:     # la página ya se cerró: nada que soltar
+            pass
+    ctx.close()
+    return fallos
+
+
+def comprobar_estados_carga(nav, base, cache, lengua, ancho=390, capturas=None):
+    """#140: Cerca y Líneas mientras cargan y cuando falla la API. Cerca: sin conexión la lista de antes se queda con su edad y la nota
+    con «Reintentar» (sin robar el foco, 44 px); un 429 con Retry-After desactiva «Reintentar» y frena el refresco solo; al volver, la nota se va.
+    Líneas: esqueleto con aria-busy mientras carga y, si el servidor falla, la nota."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    from zoneinfo import ZoneInfo
+    fallos, estado = [], {'parada': 'ok', 'pedidas': 0, 'lineas': 'retener', 'retenidas': []}
+    sin_red, ocupado, servidor, edad = TEXTOS_FALLO[lengua]
+    donde = f'estados de carga ({lengua}, {ancho} px)'
+    salidas = {**SALIDAS, '/api/plan/paradas': {'paradas': SALIDAS['/api/plan/paradas']['paradas'][:4]}}
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        if ruta == '/api/plan/parada':
+            estado['pedidas'] += 1
+            if estado['parada'] == 'red':
+                return route.abort('internetdisconnected')
+            if estado['parada'] == '429':
+                return route.fulfill(status=429, content_type='application/json', headers={'Retry-After': '30'}, body='{}')
+        if ruta == '/api/plan/lineas' and estado['lineas'] == 'retener':
+            return estado['retenidas'].append(route)
+        if ruta == '/api/plan/lineas' and estado['lineas'] == '503':
+            return route.fulfill(status=503, content_type='application/json', body='{}')
+        if ruta in salidas:
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(salidas[ruta]))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+
+    ctx, pag = _contexto_carga(nav, base, cache, lengua, ancho, api)
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.install(time=datetime(hoy.year, hoy.month, hoy.day, 10, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    nota = lambda: pag.evaluate("""() => { const b = document.querySelector('#cerca-fallo-boton'), r = b.getBoundingClientRect();
+      return { texto: document.querySelector('#cerca-fallo-texto').textContent, boton: !b.hidden, desactivado: b.getAttribute('aria-disabled'),
+        caja: [Math.round(r.width), Math.round(r.height)], foco: document.activeElement === b, filas: document.querySelectorAll('#cerca-salidas-0 li.salida').length,
+        viejo: !!document.querySelector('.cerca-tarjeta.viejo'), ocupada: document.querySelector('#cerca-lista').getAttribute('aria-busy') }; }""")
+    foto = lambda nombre: capturas and pag.screenshot(path=f'{capturas}/frontend-cerca-{nombre}-{lengua}-{ancho}.png')
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+        pag.click('#bienvenida-todo')
+        movil = ancho < 900
+        ir = (lambda v: tocar(pag, f'.pestana-app[data-vista="{v}"]')) if movil else (lambda v: pag.click(f'.pestana-app[data-vista="{v}"]'))
+        # Líneas: mientras /api/plan/lineas no contesta, esqueleto y aria-busy; después, un 503: la nota
+        ir('lineas')
+        pag.wait_for_selector('#vl-cuerpo[aria-busy="true"] .esqueleto', timeout=4000)
+        foto('lineas-carga')
+        estado['lineas'] = '503'
+        for r in estado['retenidas']:
+            r.fulfill(status=503, content_type='application/json', body='{}')
+        pag.wait_for_selector('#vl-fallo-boton:not([hidden])', timeout=4000)
+        t = pag.inner_text('#vl-fallo-texto')
+        if not t.startswith(servidor) or pag.get_attribute('#vl-cuerpo', 'aria-busy') != 'false':
+            fallos.append(f'{donde}: Líneas con el servidor caído dice «{t}» (aria-busy={pag.get_attribute("#vl-cuerpo", "aria-busy")})')
+        foto('lineas-servidor')
+        estado['lineas'] = 'ok'
+        # Cerca con tu ubicación: primero bien; luego sin conexión
+        ir('cerca')
+        if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+            pag.click('#hoja-asa')
+        pag.wait_for_selector('#cerca-salidas-0 li.salida', timeout=6000)
+        estado['parada'] = 'red'
+        pag.clock.fast_forward(181_000)          # tres minutos: varios refrescos de 20 s, todos sin conexión
+        pag.wait_for_selector('#cerca-fallo-boton:not([hidden])', timeout=4000)
+        n = nota()
+        if pag.evaluate("!!document.querySelector('.cerca-tarjeta.viejo :is(.etq-directo, .etq-retraso, .etq-adelanto)')"):
+            fallos.append(f'{donde}: una fila vieja sigue diciendo «en directo» (C1)')
+        relativos = pag.evaluate("[...document.querySelectorAll('.cerca-tarjeta.viejo .min')].map((e) => e.textContent).filter((x) => !/^\\d{1,2}:\\d{2}/.test(x.trim()))")
+        if relativos:
+            fallos.append(f'{donde}: una fila vieja dice minutos relativos en vez de la hora de reloj: {relativos}')
+        if not n['texto'].startswith(sin_red) or edad not in n['texto'] or n['filas'] < 1 or not n['viejo']:
+            fallos.append(f'{donde}: sin conexión la lista se vacía o la nota no lo dice: {n}')
+        if n['foco'] or min(n['caja']) < 44 or n['ocupada'] != 'false':
+            fallos.append(f'{donde}: la nota roba el foco, «Reintentar» mide menos de 44 px o la lista sigue ocupada: {n}')
+        foto('sin-conexion')
+        # Un 429 con Retry-After: 30 al pulsar «Reintentar»: se dice, se desactiva y el refresco solo no pide durante la espera
+        estado['parada'] = '429'
+        pag.click('#cerca-fallo-boton')
+        pag.wait_for_function("document.querySelector('#cerca-fallo-boton').getAttribute('aria-disabled') === 'true'", timeout=4000)
+        n = nota()
+        if not n['texto'].startswith(ocupado):
+            fallos.append(f'{donde}: con un 429 la nota dice «{n["texto"]}»')
+        foto('servidor-ocupado')
+        antes = estado['pedidas']
+        pag.clock.fast_forward(21_000)
+        pag.wait_for_timeout(300)
+        if estado['pedidas'] != antes:
+            fallos.append(f'{donde}: durante la espera del 429 el refresco solo pidió {estado["pedidas"] - antes} veces')
+        # Pasada la espera, vuelve el servidor: «Reintentar» se activa, pide y la nota se va
+        estado['parada'] = 'ok'
+        pag.clock.fast_forward(10_000)
+        pag.wait_for_function("document.querySelector('#cerca-fallo-boton').getAttribute('aria-disabled') === 'false'", timeout=4000)
+        pag.click('#cerca-fallo-boton')
+        pag.wait_for_selector('#cerca-fallo-boton', state='hidden', timeout=4000)
+        n = nota()
+        if n['texto'] or n['viejo'] or n['filas'] < 1:
+            fallos.append(f'{donde}: tras reintentar con éxito queda la nota o la lista vieja: {n}')
+        if pag.evaluate("document.activeElement === document.body"):
+            fallos.append(f'{donde}: al irse la nota, el foco se pierde en el body')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: {e}')
+        foto('error')
+    ctx.close()
+    return fallos
+
+
 def comprobar_cerca_vivo(nav, base, cache, lengua, ancho=390, capturas=None, prefijo='frontend-208-vivo'):
     """«Cerca de ti» en la ficha de una línea se refresca al ritmo de las burbujas del mapa y dice lo mismo que ellas."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -3421,7 +3580,7 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, c
                 or any(abs(antes['boton'][k] - ahora['boton'][k]) > 0.5 for k in ('top', 'left')):
             fallos.append(f'{donde}: {paso}: ↻ debe medir 44×44 y no moverse ({antes["boton"]} → {ahora["boton"]})')
         if pisa(ahora['boton'], ahora['ver']) or pisa(ahora['boton'], ahora['titulo']) or pisa(ahora['boton'], ahora['sub']):
-            fallos.append(f'{donde}: {paso}: ↻ se solapa con «Ver mapa» o con el título ({ahora["boton"]}, {ahora["ver"]}, {ahora["titulo"]})')
+            fallos.append(f'{donde}: {paso}: ↻ se solapa con «Ocultar lista» o con el título ({ahora["boton"]}, {ahora["ver"]}, {ahora["titulo"]})')
         if any(abs(antes['titulo'][k] - ahora['titulo'][k]) > 0.5 for k in ('width', 'height')):
             fallos.append(f'{donde}: {paso}: el título se parte distinto ({antes["titulo"]} → {ahora["titulo"]})')
         if ahora['flotan']:
@@ -3964,6 +4123,218 @@ def comprobar_paradas_tras_cerca(nav, base, cache, lengua, capturas=None):
     print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
+# #139: accesibilidad para salir a las tiendas. axe-core solo en la prueba (de la caché del humo, nunca en la app)
+AXE = 'https://unpkg.com/axe-core@4.10.3/axe.min.js'
+# SHA-384 de ese fichero (comprobado en unpkg y en jsDelivr el 14/12/2026): un axe cambiado podría dar 0 violaciones
+AXE_SHA384 = '17w4i/EfU4m8vRTTBQs69gAb/fjBpQi0/OOcQTspZXbRlDA0OcGoZX3ZUxQpgTYL'
+
+
+def axe_verificado(cache: Path) -> str:
+    """axe-core de la caché del humo, solo si su SHA-384 es el fijado; si no coincide, la prueba se para."""
+    import base64
+    import hashlib
+    cuerpo = desde_cache(cache, AXE)
+    huella = base64.b64encode(hashlib.sha384(cuerpo).digest()).decode()
+    if huella != AXE_SHA384:
+        raise RuntimeError(f'axe-core no coincide con el fijado (sha384-{huella}): no se usa')
+    return cuerpo.decode()
+# Lo pulsable que se mide; los enlaces dentro de un párrafo quedan fuera (WCAG 2.5.5 los exime) y las marcas del mapa tienen su prueba (#165)
+JS_TACTILES = """() => {
+  const sel = 'button, a[href], input:not([type=hidden]), select, summary, [role=button], [role=tab], [role=link], [tabindex]:not([tabindex="-1"])';
+  const fuera = '.leaflet-marker-icon, .leaflet-marker-pane *, .leaflet-control-attribution a, .leaflet-control-attribution *';
+  return [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      && !e.closest(fuera) && !e.closest('[inert], [aria-hidden=true]') && !(e.tagName === 'A' && e.closest('p, li.texto, .nota, .acerca-texto')))
+    .map((e) => { const r = e.getBoundingClientRect();
+      return { que: (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' «' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30) + '»',
+        w: Math.round(r.width), h: Math.round(r.height) }; })
+    .filter((m) => m.w > 0 && m.h > 0 && (m.w < 44 || m.h < 44));
+}"""
+# Lo que axe no mide: los bordes de control y los iconos (3:1, WCAG 1.4.11) y el texto de las pestañas sobre la barra translúcida
+# (axe lo deja «incompleto»). El fondo es la mezcla de los fondos de los antepasados sobre blanco
+JS_CONTRASTE = """() => {
+  const rgba = (c) => { const m = c.match(/[\\d.]+/g); return m ? [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]] : null; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+  const razon = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const sobre = (c, f) => [0, 1, 2].map((i) => c[i] * c[3] + f[i] * (1 - c[3]));
+  const fondo = (e) => { const capas = []; for (let x = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c && c[3] > 0) capas.push(c); if (c && c[3] === 1) break; }
+    return capas.reverse().reduce((f, c) => sobre(c, f), [255, 255, 255]); };
+  const nombre = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' «' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30) + '»';
+  const visible = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 0;
+  const mal = [];
+  for (const e of document.querySelectorAll('button, input:not([type=checkbox]):not([type=radio]), select, [role=tab]')) {
+    if (!visible(e) || e.closest('.leaflet-marker-pane')) continue;
+    const st = getComputedStyle(e), w = parseFloat(st.borderTopWidth), c = rgba(st.borderTopColor);
+    if (!(w >= 1 && st.borderTopStyle !== 'none' && c && c[3] > 0)) continue;
+    const f = fondo(e.parentElement), r = razon(sobre(c, f), f), propio = razon(fondo(e), f);
+    if (r < 3 && propio < 3) mal.push(`borde de ${nombre(e)}: ${r.toFixed(2)}:1 (mínimo 3:1)`);
+  }
+  for (const v of document.querySelectorAll('button svg, .control svg')) {
+    if (!visible(v)) continue;
+    const pintado = [...v.querySelectorAll('path, circle, rect')].find((x) => getComputedStyle(x).fill !== 'none') || v, st = getComputedStyle(pintado);
+    const c = rgba(st.fill !== 'none' ? st.fill : st.stroke); if (!c) continue;
+    let degradado = false; for (let x = v.parentElement; x && x !== document.body; x = x.parentElement) { if (getComputedStyle(x).backgroundImage !== 'none') degradado = true; if (x.matches('button')) break; }
+    if (degradado) continue;      // sobre un degradado (el disco de Dbus) no se puede medir así
+    const f = fondo(v.parentElement), r = razon(sobre(c, f), f);
+    if (r < 3) mal.push(`icono de ${nombre(v.closest('button') || v)}: ${r.toFixed(2)}:1 (mínimo 3:1)`);
+  }
+  for (const e of document.querySelectorAll('.pestana-app span')) {
+    if (!visible(e)) continue;
+    const r = razon(rgba(getComputedStyle(e).color), fondo(e));
+    if (r < 4.5) mal.push(`texto de la pestaña «${e.textContent}»: ${r.toFixed(2)}:1 (mínimo 4,5:1)`);
+  }
+  return mal;
+}"""
+JS_AXE = """async () => { const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    resultTypes: ['violations'] });
+  return r.violations.map((v) => ({ id: v.id, impacto: v.impact, n: v.nodes.length, nodos: v.nodes.slice(0, 4).map((n) => n.target.join(' ') + (n.any[0]?.message ? ' — ' + n.any[0].message : '')) })); }"""
+
+
+def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, informe=None):
+    """#139: en Mapa, Cerca, «¿A dónde vas?» con opciones, ficha de parada, ficha de línea, Favoritos e Información, axe-core sin
+    violaciones «serious» ni «critical» (WCAG 2.1 A y AA: contraste, nombres accesibles…) y todo lo pulsable de 44×44 px o más.
+    Las «moderate» y «minor» no fallan: van a `informe` (una lista) para el PR."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde, movil = [], f'accesibilidad ({lengua}, {ancho} px)', ancho < 900
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS if q.get('q', '').lower().startswith('ama') else ADV_ORIGENES}
+        elif ruta == '/api/plan/planificar':
+            h = q.get('hora', '18:00')
+            cuerpo = {'fecha': q.get('fecha'), 'hora': h, 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario(h, h, h, 'BU08'), adv_itinerario(h, h, h, '28', '#2b8a3e'), adv_andando(h, h)]}
+        elif ruta == '/api/plan/favoritas':
+            pedidas = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get('l', [])
+            modelo = SALIDAS[ruta]['favoritas'][0]
+            cuerpo = {'favoritas': [{**modelo, 'operador': x.split(':')[0], 'linea': x.split(':')[1]} for x in pedidas]}
+        elif ruta == '/api/plan/parada':       # colores de línea que con blanco no llegan a 4,5:1: la 29 de Dbus y un naranja
+            cuerpo = {**SALIDAS[ruta], 'lineas': SALIDAS[ruta]['lineas'] + [
+                {'grupo': 'dbus', 'linea': '29', 'destino': 'Intxaurrondo', 'color': None, 'operador_id': 'dbus',
+                 'pasos': [{'minutos': 6, 'hora': '10:06', 'tiempo_real': False, 'viaje': 'v29', 'posicion': False}]},
+                {'grupo': 'lurraldebus', 'linea': 'E21', 'destino': 'Hernani', 'color': '#ef6c00', 'operador_id': 'lurraldebus',
+                 'pasos': [{'minutos': 8, 'hora': '10:08', 'tiempo_real': False, 'viaje': 'v21', 'posicion': False}]}]}
+        elif ruta == '/api/datos':            # un bus de la 21 (naranja, tinta oscura): su número en el mapa, como su placa
+            d = SALIDAS[ruta]
+            cuerpo = {**d, 'lineas': d['lineas'] + ['21'], 'vehiculos': d['vehiculos'] + [{**d['vehiculos'][0], 'id': 'bus-21', 'viaje_id': 'v21b', 'linea': '21',
+                                                                                             'lat': ORIGEN[0] - 0.0015, 'lon': ORIGEN[1] + 0.002, 'destino': 'Intxaurrondo'}]}
+        elif ruta == '/api/parada':
+            cuerpo = {**SALIDAS[ruta], 'grupos': SALIDAS[ruta]['grupos'] + [{'linea': '29', 'destino': 'Intxaurrondo', 'pasos': [{'minutos': 5, 'origen': 'gps'}]}]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify([{{id: 'euskotren:1', nombre: 'Amara',
+        grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}]));""")
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+    ev = pag.evaluate
+    pulsar = (lambda sel: tocar(pag, sel)) if movil else (lambda sel: pag.locator(sel).first.click(timeout=5000))
+
+    def medir(pantalla):
+        pag.wait_for_timeout(400)          # transiciones de la hoja (0,2 s)
+        if not ev('!!window.axe'):
+            pag.add_script_tag(content=axe_verificado(cache))
+        for v in ev(JS_AXE):
+            linea = f'{donde} {pantalla}: axe {v["impacto"]} {v["id"]} ×{v["n"]}: {v["nodos"]}'
+            if v['impacto'] in ('serious', 'critical'):
+                fallos.append(linea)
+            elif informe is not None:
+                informe.append(linea)
+        fallos.extend(f'{donde} {pantalla}: contraste: {x}' for x in ev(JS_CONTRASTE))
+        fallos.extend(f'{donde} {pantalla}: objetivo táctil de {m["w"]}×{m["h"]} px (mínimo 44×44): {m["que"]}' for m in ev(JS_TACTILES))
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-a11y-{lengua}-{ancho}-{pantalla}.png')
+
+    def vista(v):
+        pulsar(f'.pestana-app[data-vista="{v}"]')
+        pag.wait_for_function('v => document.body.dataset.vista === v', arg=v, timeout=3000)
+        pag.wait_for_load_state('networkidle')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_selector('.icono-parada.leaflet-marker-icon', timeout=8000)
+        medir('mapa')
+        esperar_mapa_quieto(pag)
+        punto = ev("""(() => { const m = document.querySelector('#mapa').getBoundingClientRect();
+          for (const i of document.querySelectorAll('.icono-parada.leaflet-marker-icon')) { const r = i.getBoundingClientRect();
+            const x = r.x + r.width / 2, y = r.y + r.height / 2;
+            if (x > 10 && x < innerWidth - 10 && y > m.y + 70 && y < innerHeight - 200 && i.contains(document.elementFromPoint(x, y))) return [x, y]; }
+          return null; })()""")
+        if not punto:
+            raise PlaywrightTimeout('ninguna parada tocable en el mapa')
+        (pag.touchscreen.tap if movil else pag.mouse.click)(*punto)
+        if movil:        # en el móvil, la ficha sale en la hoja; en el ordenador, en una ventana sobre el mapa
+            pag.wait_for_function("!document.querySelector('#hoja-parada').hidden", timeout=5000)
+        else:
+            pag.wait_for_selector('.leaflet-popup .popup-parada', timeout=5000)
+        pag.wait_for_load_state('networkidle')
+        medir('parada')
+        pulsar('#hoja-parada-cerrar' if movil else '.leaflet-popup-close-button')
+        vista('cerca')
+        pag.wait_for_selector('.cerca-marca', timeout=5000)
+        if ev("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+            pulsar('#hoja-asa')
+        medir('cerca')
+        # El asa (#139, probador del PR #270): en el móvil, su nombre es lo que se ve y su estado, el de la lista; en el ordenador la
+        # lista no se oculta, así que ni nombre propio, ni estado, ni foco con el tabulador, y tocarla no cambia nada
+        asa = "(() => { const a = document.querySelector('#hoja-asa'); return { nombre: a.getAttribute('aria-label'), estado: a.getAttribute('aria-expanded'), " \
+              "tab: a.tabIndex, ver: document.querySelector('#hoja-boton').textContent.replace(/[▴▾]/g, '').trim(), abierta: document.querySelector('#hoja-buses').dataset.abierta }; })()"
+        a1 = ev(asa)
+        if movil and (a1['nombre'] != a1['ver'] or a1['estado'] != a1['abierta']):
+            fallos.append(f'{donde}: el asa se llama «{a1["nombre"]}» (se ve «{a1["ver"]}») con aria-expanded={a1["estado"]} y la lista abierta={a1["abierta"]}')
+        if not movil:
+            pag.click('#hoja-asa')
+            a2 = ev(asa)
+            if any(x['nombre'] is not None or x['estado'] is not None or x['tab'] != -1 for x in (a1, a2)):
+                fallos.append(f'{donde}: en el ordenador la cabecera de la lista no se oculta y no debe anunciar nombre propio, estado ni foco: {a1} → {a2}')
+            if not ev("document.querySelector('#hoja-cuerpo').checkVisibility()"):
+                fallos.append(f'{donde}: en el ordenador, tocar la cabecera oculta la lista')
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        pulsar('#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length > 1", timeout=8000)
+        medir('a-donde-vas')
+        pulsar('#adv-fila-0')
+        pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
+        medir('a-donde-vas-opcion')
+        vista('lineas')
+        pulsar('.vl-linea[data-linea="E5"]')
+        pag.wait_for_selector('#vl-fav', timeout=5000)
+        pag.wait_for_load_state('networkidle')
+        medir('linea')
+        vista('favoritos')
+        pag.wait_for_selector('#fav-paradas li.salida', timeout=5000)
+        medir('favoritos')
+        vista('info')
+        medir('info')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se llega a todas las pantallas: {e}')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-a11y-{lengua}-{ancho}-error.png')
+    ctx.close()
+    return fallos
+
 
 def main(argv=None) -> int:
     from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
@@ -3988,7 +4359,7 @@ def main(argv=None) -> int:
     cache.mkdir(parents=True, exist_ok=True)
     srv = servidor_estatico()
     base = f'http://127.0.0.1:{srv.server_port}'
-    fallos, sin_dato = [], set()
+    fallos, sin_dato, avisos_a11y = [], set(), []
     estado_humo = {'pasado': False, 'linea': 0, 'parada': 0, 'tramo': 0}
     if a.junto_al_bus:
         SALIDAS['/api/plan/paradas'] = {'paradas': SALIDAS['/api/plan/paradas']['paradas'] + [PARADA_JUNTO_AL_BUS]}
@@ -4187,6 +4558,9 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
+            fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
+            fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
+            fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
@@ -4218,10 +4592,13 @@ def main(argv=None) -> int:
             fallos += comprobar_pilas_reales(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_buscalugar_cerca(nav, base, cache, a.lengua, a.ancho, a.capturas)
+            for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
+                fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
     fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
+    print(''.join(f'aviso (no falla): {x}\n' for x in avisos_a11y), end='')        # axe «moderate» y «minor» (#139)
     print('\n'.join(fallos) if fallos else f'humo OK ({a.lengua}, {"con" if a.con_ubicacion else "sin"} ubicación, {a.modo})')
     return 1 if fallos else 0
 

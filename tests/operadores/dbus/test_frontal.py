@@ -2,6 +2,7 @@
 
 import os
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -217,22 +218,6 @@ class TestPagina(unittest.TestCase):
             self.assertEqual(version_publicada(Path(d) / 'no-existe.md'), 'desarrollo')
         self.assertIn('COPY CHANGELOG.md ./', (FRONTAL.parents[2] / 'Dockerfile').read_text(encoding='utf-8'))
 
-    def test_marca_gipuzkoa_mugituz(self):
-        # 7/12/2026: logo propio. El completo en la cabecera; el símbolo, en el icono de la app y la pestaña
-        import json
-        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        cabecera = html.split('<header class="cabecera">')[1].split('</header>')[0]
-        self.assertIn('src="marca/logo-completo.png" alt="Gipuzkoa mugituz"', cabecera)
-        manifiesto = json.loads((FRONTAL / 'manifest.webmanifest').read_text(encoding='utf-8'))
-        rutas = [i['src'] for i in manifiesto['icons']] + ['marca/icono-32.png', 'marca/apple-touch-icon.png',
-                                                           'marca/logo-completo.png', 'marca/simbolo.png']
-        for ruta in rutas:
-            self.assertTrue((FRONTAL / ruta).is_file(), ruta)
-        self.assertIn('maskable', {i['purpose'] for i in manifiesto['icons']})
-        verde = manifiesto['theme_color']
-        self.assertIn(f'--primario: {verde};', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), 'el mismo verde')
-        self.assertIn(f'<meta name="theme-color" content="{verde}">', html)
-
     def test_los_buses_no_giran_al_moverse(self):
         # Usuario (7/12/2026): al moverse por tandas muchos buses giraban sin parar. La burbuja (markercluster) los
         # quitaba y ponía en cada fotograma y el icono renacía con el rumbo viejo; la transición lo hacía girar
@@ -325,7 +310,7 @@ class TestPagina(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('importmap', html)
         for nombre in ('app.js', 'planifica.js', 'viaje.js', 'buscalugar.js', 'util.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js',
-                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js'):
+                       'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'marca.js'):
             self.assertTrue((FRONTAL / nombre).exists(), nombre)
             js = (FRONTAL / nombre).read_text(encoding='utf-8')
             for m in re.finditer(r"""^\s*(?:import|export)\b[^;'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", js, re.M):
@@ -536,8 +521,12 @@ const crear = () => {
 const stub = crear();
 const llamadas = [], temporizadores = [], avisos = [];
 const aviso = new Proxy({}, { set(o, k, v) { if (k === 'textContent') avisos.push(v); o[k] = v; return true; }, get: (o, k) => (k in o ? o[k] : stub) });
-const respuesta = (ok, status, cuerpo) => ({ ok, status, json: async () => cuerpo });
-let lineasOk = false;
+// #282: la bienvenida (lo único que se mira es si se ve) y cuántas respuestas de /api/* han llegado cuando sale
+const bienvenida = new Proxy({ hidden: true }, { get: (o, k) => (k in o ? o[k] : stub) });
+let respondidas = 0, respondidasAlAbrir = null;
+const espiaBienvenida = new Proxy(bienvenida, { set(o, k, v) { if (k === 'hidden' && !v && respondidasAlAbrir === null) respondidasAlAbrir = respondidas; o[k] = v; return true; } });
+const respuesta = (ok, status, cuerpo, cabeceras = {}) => { respondidas++; return { ok, status, json: async () => cuerpo, headers: { get: (k) => cabeceras[k] ?? null } }; };
+let lineasOk = false, paradasOk = false;
 const activas = new Set(), manejadores = {};
 let encuadres = 0;
 const capa = (datos) => { const suya = (datos?.features || []).some((f) => f?.properties?.destino);   // solo las de /api/lineas
@@ -554,10 +543,10 @@ const buena = { features: [
 const ctx = {
   console: { warn() {}, log() {}, error() {} }, URL, URLSearchParams, JSON, Promise, Math, Date, Number, String, Array, Object, Set, Map, Symbol,
   Error, isFinite, parseInt, parseFloat, encodeURIComponent, decodeURIComponent, Intl, RegExp, Infinity, NaN, WeakMap, Boolean, Proxy, Reflect,
-  location: { search: modo.includes('parcial') ? '?lineas=A,B' : '', origin: 'http://x', href: 'http://x/', hash: '', pathname: '/', toString: () => 'http://x/' },
+  location: { search: modo.includes('parcial') ? '?lineas=A,B' : modo.includes('enlace') ? '?parada=135' : '', origin: 'http://x', href: 'http://x/', hash: '', pathname: '/', toString: () => 'http://x/' },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   navigator: { languages: [modo.endsWith('eu') ? 'eu' : 'es'], language: 'es' },
-  document: { querySelector: (s) => (s === '#aviso-breve' ? aviso : stub), querySelectorAll: () => [],
+  document: { querySelector: (s) => (s === '#aviso-breve' ? aviso : s === '#bienvenida' ? espiaBienvenida : stub), querySelectorAll: () => [],
     documentElement: { dataset: {}, classList: { add() {}, contains: () => false } },
     body: { dataset: {}, querySelectorAll: () => [], classList: { toggle() {}, add() {}, remove() {}, contains: () => false } },
     addEventListener() {}, createElement: () => stub, createTreeWalker: () => ({ nextNode: () => false }), getElementById: () => stub },
@@ -565,6 +554,12 @@ const ctx = {
   setInterval: (fn, ms) => { temporizadores.push({ fn, ms, intervalo: true }); return 0; }, clearInterval() {},
   fetch: async (url) => {
     llamadas.push(url);
+    if (modo.startsWith('colgado')) return new Promise(() => {});        // la red no contesta nunca (#282)
+    if (url === '/api/plan/paradas' && modo.startsWith('paradas') && !paradasOk) {      // #140: las paradas fallan; las líneas, bien
+      if (modo === 'paradasred') throw new TypeError('Failed to fetch');
+      return modo === 'paradas429' ? respuesta(false, 429, {}, { 'Retry-After': '120' }) : respuesta(false, 503, {});
+    }
+    if (url === '/api/lineas' && modo.startsWith('paradas')) return respuesta(true, 200, { features: [] });
     if (url === '/api/lineas') {
       if (lineasOk) return respuesta(true, 200, modo.includes('parcial') ? buena : { features: [] });
       if (modo.includes('parcial')) return respuesta(true, 200, mala);
@@ -591,12 +586,29 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   // informacion.js, mapa.js, datos.js, movimiento.js y buses.js, que usan los globales del doble, como guiones previos sin `export`)
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
-  for (const f of ['i18n.js', 'estado.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
+  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+    if (!fs.existsSync(`${dir}/${f}`)) continue;
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
   await esperar();
-  const arranque = { llamadas: [...llamadas], avisos: [...avisos], intervalos: temporizadores.filter((t) => t.intervalo).map((t) => t.ms) };
+  const arranque = { llamadas: [...llamadas], avisos: [...avisos], intervalos: temporizadores.filter((t) => t.intervalo).map((t) => t.ms),
+    bienvenida: !bienvenida.hidden, respondidasAlAbrir };
+  if (modo.startsWith('colgado')) { console.log(JSON.stringify({ arranque })); return; }
+  if (modo.startsWith('paradas')) {
+    // #140: se ejecutan los reintentos que la app deja programados, uno tras otro, hasta que no quede ninguno (o 10 vueltas)
+    const hechos = new Set(), esperas = [];
+    for (let vuelta = 0; vuelta < 10; vuelta++) {
+      const t = temporizadores.find((x) => !x.intervalo && x.ms >= 5000 && x.ms <= 300000 && !hechos.has(x));   // los de carga.js, no otros relojes largos
+      if (!t) break;
+      hechos.add(t); esperas.push(t.ms); t.fn(); await esperar();
+    }
+    const pedidas = llamadas.filter((u) => u === '/api/plan/paradas').length;
+    paradasOk = true;
+    console.log(JSON.stringify({ arranque, esperas, pedidas, trenes: llamadas.filter((u) => u === '/api/plan/vehiculos').length }));
+    return;
+  }
   const activasAntes = activas.size, encuadresAntes = encuadres;
   if (modo.includes('tocado')) manejadores.wheel();      // la persona mueve el mapa antes del reintento
   lineasOk = true;                                    // el servidor se recupera y salta el reintento
@@ -676,6 +688,392 @@ class TestCargaResistente(unittest.TestCase):
                 self.assertRegex(js[a:min(b, a + 600)], r'\.ok\b', f'{nombre}:{js[:a].count(chr(10)) + 1}: fetch sin mirar r.ok')
 
 
+class TestBienvenidaSinEsperar282(unittest.TestCase):
+    """#282 (punto 1): la bienvenida salía a los 7–8 s, tras cuatro peticiones en fila (/api/rutas, /api/datos, /api/lineas y
+    /api/plan/paradas), encima de un mapa que ya se podía tocar. Ahora sale al arrancar, sin esperar a ninguna respuesta."""
+
+    def test_sale_aunque_la_red_no_conteste_nada_salvo_con_un_enlace_a_una_parada(self):
+        a = TestCargaResistente.ejecutar(self, 'colgado')['arranque']
+        self.assertTrue(a['bienvenida'], 'con la red colgada la bienvenida no sale: espera a algún dato')
+        self.assertEqual(a['respondidasAlAbrir'], 0, 'sale antes de cualquier respuesta de /api/*')
+        self.assertFalse(TestCargaResistente.ejecutar(self, 'colgadoenlace')['arranque']['bienvenida'], '?parada= abre la parada, no la bienvenida')
+
+
+class TestParadasConReintento140(unittest.TestCase):
+    """#140: si /api/plan/paradas fallaba, Cerca se quedaba en «Cargando las paradas…» para siempre. Ahora se reintenta solo con
+    espera creciente y tope (3), respetando el Retry-After de un 429, y lo demás (trenes) sigue sin esperar."""
+
+    def test_503_reintenta_con_espera_creciente_y_tope(self):
+        s = TestCargaResistente.ejecutar(self, 'paradas503')
+        self.assertEqual(s['esperas'], [10000, 30000, 90000])
+        self.assertEqual(s['pedidas'], 4, 'la primera y tres reintentos; después, solo si la persona pulsa «Reintentar»')
+        self.assertEqual(s['trenes'], 1, 'los trenes no esperan a las paradas ni se piden en cada reintento')
+
+    def test_sin_red_igual(self):
+        s = TestCargaResistente.ejecutar(self, 'paradasred')
+        self.assertEqual((s['esperas'], s['pedidas']), ([10000, 30000, 90000], 4))
+
+    def test_429_espera_lo_que_pide_el_servidor(self):
+        s = TestCargaResistente.ejecutar(self, 'paradas429')
+        self.assertEqual(s['esperas'], [120000, 120000, 120000], 'Retry-After: 120 manda sobre la espera propia, más corta')
+        self.assertEqual(s['pedidas'], 4)
+
+
+# #140: lo puro de carga.js (clase de fallo, Retry-After, esperas y textos en las tres lenguas, con el diccionario de verdad)
+HARNES_CARGA_PURA = r"""
+const vm = await import('node:vm'), fs = await import('node:fs');
+const dir = process.argv[2];
+const c = await import(dir + '/carga.js');
+const tDe = (lengua) => {
+  const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] },
+    document: { documentElement: { dataset: {}, classList: { add() {} } } } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(dir + '/i18n.js', 'utf8') + '\nglobalThis.__t = t;', ctx);
+  return ctx.__t;
+};
+const AHORA = Date.parse('2026-12-14T10:00:00Z');
+const r = {
+  retry: [c.segundosRetry('120', AHORA), c.segundosRetry(' 0 ', AHORA), c.segundosRetry('99999', AHORA), c.segundosRetry('Mon, 14 Dec 2026 10:00:30 GMT', AHORA),
+    c.segundosRetry('Mon, 14 Dec 2026 09:00:00 GMT', AHORA), c.segundosRetry('pronto', AHORA), c.segundosRetry(null, AHORA), c.segundosRetry('', AHORA)],
+  fallo: [c.clasificarFallo({ online: false }), c.clasificarFallo({}), c.clasificarFallo({ status: 500 }), c.clasificarFallo({ status: 503, retryAfter: '20' }),
+    c.clasificarFallo({ status: 429, retryAfter: '45' }), c.clasificarFallo({ status: 429 }), c.clasificarFallo({ status: 502, retryAfter: '20' }), c.clasificarFallo({ status: 500, online: false })],
+  esperas: [0, 1, 2, 3, -1].map(c.esperaAuto),
+  ronda: [c.resumirRonda([{}, {}], AHORA),
+    c.resumirRonda([{}, { fallo: { tipo: 'red', espera: null }, recibido: AHORA - 200000 }, { fallo: { tipo: 'saturado', espera: 30 }, recibido: AHORA - 90000 }], AHORA),
+    c.resumirRonda([{ fallo: { tipo: 'servidor', espera: null }, recibido: null }], AHORA)],
+  esqueleto: c.htmlEsqueleto(2),
+  textos: {},
+};
+for (const l of ['es', 'eu', 'en']) {
+  const t = tDe(l), tx = (f, h) => c.textosFallo(f, h, t);
+  r.textos[l] = [tx({ tipo: 'red' }, null), tx({ tipo: 'servidor' }, 30), tx({ tipo: 'saturado', espera: 45 }, 180), tx({ tipo: 'saturado', espera: null }, 7200)];
+}
+// pedirJson con un fetch de mentira: sin red, 503 y 429 con su espera, y 200
+const respuesta = (status, cab = {}) => ({ ok: status < 300, status, headers: { get: (k) => cab[k] ?? null }, json: async () => ({ bien: true }) });
+const casos = [() => { throw new TypeError('Failed to fetch'); }, () => respuesta(503), () => respuesta(429, { 'Retry-After': '45' }), () => respuesta(200)];
+r.pedir = [];
+for (const f of casos) {
+  globalThis.fetch = async () => f();
+  try { r.pedir.push(await c.pedirJson('/api/x')); } catch (e) { r.pedir.push({ clase: e instanceof c.FalloCarga, ...c.falloDe(e) }); }
+}
+r.raro = c.falloDe(new Error('JSON roto'));
+r.vigentes = c.pasosVigentes({ nombre: 'P', lineas: [{ linea: 'A', pasos: [{ minutos: 2 }, { minutos: 20, hora: '10:20' }] }, { linea: 'B', pasos: [{ pasando: true }] },
+  { linea: 'C', pasos: [{ minutos: 10, tiempo_real: true }] }] }, AHORA, AHORA + 5 * 60000);
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCargaPura140(unittest.TestCase):
+    """#140: qué ha fallado (sin conexión, servidor o saturado), cuánto esperar y qué se dice, sin navegador."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCargaPura140._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar carga.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'carga.mjs'
+                guion.write_text(HARNES_CARGA_PURA, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCargaPura140._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCargaPura140._salida
+
+    def test_retry_after_en_segundos_o_fecha_y_acotado(self):
+        self.assertEqual(self.s['retry'], [120, 1, 600, 30, 1, None, None, None])
+
+    def test_sin_conexion_servidor_o_saturado(self):
+        red, sin_status, s500, s503, s429, s429_sin, s502, s500_sin_red = self.s['fallo']
+        self.assertEqual((red['tipo'], sin_status['tipo']), ('red', 'red'), 'sin respuesta es «sin conexión»')
+        self.assertEqual(s500, {'tipo': 'servidor', 'espera': None})
+        self.assertEqual(s503, {'tipo': 'servidor', 'espera': 20}, 'un 503 con Retry-After también pide esperar')
+        self.assertEqual(s429, {'tipo': 'saturado', 'espera': 45})
+        self.assertEqual(s429_sin, {'tipo': 'saturado', 'espera': None})
+        self.assertEqual(s502, {'tipo': 'servidor', 'espera': None}, 'Retry-After solo cuenta en 429 y 503')
+        self.assertEqual(s500_sin_red['tipo'], 'red', 'el navegador dice que no hay conexión: manda eso')
+
+    def test_esperas_crecientes_con_tope(self):
+        self.assertEqual(self.s['esperas'], [10000, 30000, 90000, None, None])
+
+    def test_la_ronda_dice_el_primer_fallo_la_espera_mayor_y_la_edad_de_lo_mas_viejo(self):
+        nada, mezcla, sin_previo = self.s['ronda']
+        self.assertIsNone(nada)
+        self.assertEqual(mezcla, {'fallo': {'tipo': 'red', 'espera': 30}, 'haceS': 200})
+        self.assertEqual(sin_previo, {'fallo': {'tipo': 'servidor', 'espera': None}, 'haceS': None})
+
+    def test_el_esqueleto_no_es_contenido_para_el_lector(self):
+        self.assertEqual(self.s['esqueleto'].count('class="esqueleto" aria-hidden="true"'), 2)
+        self.assertNotRegex(re.sub(r'<[^>]+>', '', self.s['esqueleto']), r'\S', 'sin texto: el lector no lee filas vacías')
+
+    def test_textos_en_las_tres_lenguas(self):
+        # Espacio duro entre la cifra y la unidad y, en euskera, guion que no parte: «30 / s» y «3 min- / ko» se cortaban (revisor de #286)
+        q = lambda l: [(x['que'], x['de']) for x in self.s['textos'][l]]
+        n, g = '\u00a0', '\u2011'
+        self.assertEqual(q('es'), [('Sin conexión', ''), ('El servidor no responde', f'Datos de hace menos de 1{n}min'),
+                                   (f'Servidor ocupado: prueba en 45{n}s', f'Datos de hace 3{n}min'), ('Servidor ocupado', f'Datos de hace 2{n}h')])
+        self.assertEqual(q('eu'), [('Konexiorik gabe', ''), ('Zerbitzariak ez du erantzuten', 'Duela minutu bat baino gutxiagoko datuak'),
+                                   (f'Zerbitzaria lanpetuta: saiatu 45{n}s barru', f'Duela 3{n}min{g}ko datuak'), ('Zerbitzaria lanpetuta', f'Duela 2{n}h{g}ko datuak')])
+        self.assertEqual(q('en'), [('No connection', ''), ('The server is not responding', f'Data from less than 1{n}min ago'),
+                                   (f'Server busy: try again in 45{n}s', f'Data from 3{n}min ago'), ('Server busy', f'Data from 2{n}h ago')])
+
+    def test_pasos_vigentes_hora_de_reloj_y_sin_lo_que_ya_paso(self):
+        v = self.s['vigentes']
+        self.assertEqual(v['nombre'], 'P')
+        self.assertEqual([(l['linea'], [(x['reloj'], x['minutos'], x['pasando']) for x in l['pasos']]) for l in v['lineas']],
+                         [('C', [('11:10', 5, False)]), ('A', [('10:20', 15, False)])],
+                         'B (pasando) y el paso de A a 2 min ya pasaron; la hora del servidor manda; orden por lo que falta')
+
+    def test_pedir_json_clasifica_cada_fallo(self):
+        red, s503, s429, bien = self.s['pedir']
+        self.assertEqual(red, {'clase': True, 'tipo': 'red', 'espera': None})
+        self.assertEqual(s503, {'clase': True, 'tipo': 'servidor', 'espera': None})
+        self.assertEqual(s429, {'clase': True, 'tipo': 'saturado', 'espera': 45})
+        self.assertEqual(bien, {'bien': True})
+        self.assertEqual(self.s['raro']['tipo'], 'servidor', 'una respuesta que no se puede leer cuenta como fallo del servidor')
+
+
+# #140: Cerca con un DOM de mentira. Lo que se mira: la lista anterior no se vacía, la nota dice qué pasa y de cuándo es lo que se ve,
+# no se roba el foco, un 429 frena el refresco solo y «Reintentar» pide en el acto; sin paradas, esqueleto o la nota del fallo
+HARNES_CERCA_FALLOS = r"""
+const dir = process.argv[2];
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const enfocados = [], els = {}, tarjeta = { clases: new Set() };
+const el = (s) => (els[s] ||= { hidden: s.endsWith('-boton'), textContent: '', innerHTML: '', className: '', ariaBusy: null, ariaDisabled: null, listeners: {}, dataset: {},
+  classList: { toggle(c, v) { (v ? tarjeta.clases.add(c) : tarjeta.clases.delete(c)); }, remove() {}, add() {} },
+  addEventListener(e, f) { els[s].listeners[e] = f; }, getBoundingClientRect: () => ({ top: 0, bottom: 0, height: 0, width: 0 }), focus() { enfocados.push(s); },
+  querySelectorAll: () => [], querySelector: (q) => (q === 'li.salida' && els[s].innerHTML.includes('class="salida"') ? {} : null),
+  closest: () => ({ classList: { add: (c) => tarjeta.clases.add(c), remove: (c) => tarjeta.clases.delete(c), toggle: (c, v) => (v ? tarjeta.clases.add(c) : tarjeta.clases.delete(c)) } }),
+  contains: () => false });
+globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'cerca' } }, activeElement: null };
+globalThis.window = { isSecureContext: true };
+Object.defineProperty(globalThis, 'navigator', { value: { geolocation: {}, onLine: true }, configurable: true });
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
+const pendientes = []; globalThis.setTimeout = (fn, ms) => { pendientes.push({ fn, ms }); return pendientes.length; }; globalThis.clearTimeout = () => {};
+let ahora = Date.parse('2026-12-14T10:00:00Z'); Date.now = () => ahora;
+const c = await import(dir + '/carga.js');
+const ce = await import(dir + '/cerca.js');
+const L = { latLng: (a, b) => ({ lat: a, lng: b }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
+  marker: () => { const m = { on() { return m; }, addTo() { return m; } }; return m; } };
+const PARADA = { id: 'dbus:1', nombre: 'Boulevard', grupo: 'dbus', tipo: 'bus', lat: 43.3183, lon: -1.9812 };
+const linea = { grupo: 'dbus', linea: '5', destino: 'Amara', pasos: [{ minutos: 7, tiempo_real: true, viaje: 'v1' }] };
+let modo = 'ok', pedidas = 0;
+const salidasDe = async () => { pedidas++;
+  if (modo === 'red') throw new c.FalloCarga({ tipo: 'red', espera: null });
+  if (modo === '429') throw new c.FalloCarga({ tipo: 'saturado', espera: 30 });
+  return { lineas: [linea] }; };
+const montar = (todas, falloParadas = null) => {
+  const estado = { yo: null, yoMarker: null, capaCerca: { clearLayers() {} }, cerca: null, cercaTimer: null, ubicacion: 'denegada', cercaTitulo: null, todas, falloParadas, datos: null };
+  const log = { recargas: 0 };
+  globalThis.localStorage = { getItem: (k) => (k === 'plataforma.cerca.punto' ? JSON.stringify({ lat: 43.318, lon: -1.981, nombre: 'Centro del mapa', origen: 'centro' }) : null), setItem() {}, removeItem() {} };
+  const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa: { fitBounds() {} }, paradas: { salidasDe, abrirParadaDe() {} }, verGrupo: () => true, avisoBreve() {},
+    cargarFavoritas() {}, pintarLista() {}, visible: () => true, refrescoMs: 20000, alSalidas() {}, abrirVista() {}, hayFavoritos: () => false,
+    etiquetaSalida: (x) => (x.tiempo_real ? '<small class="etq etq-directo">en directo</small>' : '<small class="etq etq-horario">horario</small>'),
+    recargarParadas: () => { log.recargas++; } });
+  return { estado, cerca, log };
+};
+const esperar = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+const ul = () => el('#cerca-salidas-0').innerHTML;
+const foto = () => ({ filas: (ul().match(/class="salida"/g) || []).length, sinDatos: ul().includes('Sin datos ahora'), esqueleto: ul().includes('esqueleto'),
+  listaEsqueleto: el('#cerca-lista').innerHTML.includes('esqueleto'), directo: /etq-(directo|retraso|adelanto)/.test(ul()),
+  relativo: /\d+ min|Pasando|ahora/.test(ul()), reloj: [...new Set(ul().match(/\b\d{2}:\d{2}\b/g) || [])],
+  viejo: tarjeta.clases.has('viejo'), texto: el('#cerca-fallo-texto').textContent, boton: !el('#cerca-fallo-boton').hidden, desactivado: el('#cerca-fallo-boton').ariaDisabled,
+  activa: el('#cerca-fallo').className.includes('activa'), ocupada: el('#cerca-lista').ariaBusy, pedidas, foco: enfocados.length });
+const r = {};
+{
+  const { cerca } = montar([PARADA]);
+  cerca.cargarCercanas(false); r.cargando = foto(); await esperar(); r.bien = foto();
+  ahora += 3 * 60000; modo = 'red';
+  cerca.cargarCercanas(false); r.alRepintar = foto(); await esperar(); r.sinRed = foto();
+  modo = '429';
+  cerca.cargarCercanas(false); await esperar(); r.saturado = foto();
+  cerca.cargarCercanas(false); await esperar(); r.refrescoEnEspera = foto();
+  el('#cerca-fallo-boton').listeners.click(); await esperar(); r.pulsarEnEspera = foto();
+  ahora += 31000; pendientes.filter((p) => p.ms === 30000).forEach((p) => p.fn()); modo = 'ok';
+  r.trasEspera = foto();
+  el('#cerca-fallo-boton').listeners.click(); await esperar(); r.reintento = foto();
+}
+{
+  tarjeta.clases.clear(); delete els['#cerca-salidas-0']; delete els['#cerca-fallo-boton']; delete els['#cerca-fallo-texto']; delete els['#cerca-fallo']; modo = 'red';
+  const { cerca } = montar([{ ...PARADA, id: 'dbus:2' }]);
+  cerca.cargarCercanas(false); await esperar(); r.sinPrevio = foto();
+}
+{
+  delete els['#cerca-fallo-boton']; delete els['#cerca-fallo-texto']; delete els['#cerca-fallo'];
+  const cargando = montar([]); cargando.cerca.cargarCercanas(false);
+  r.paradasCargando = { lista: el('#cerca-lista').innerHTML, ocupada: el('#cerca-lista').ariaBusy, nota: el('#cerca-nota').textContent, boton: !el('#cerca-fallo-boton').hidden };
+  const fallo = montar([], { tipo: 'servidor', espera: null }); fallo.cerca.cargarCercanas(false);
+  r.paradasFallo = { lista: el('#cerca-lista').innerHTML, ocupada: el('#cerca-lista').ariaBusy, texto: el('#cerca-fallo-texto').textContent, boton: !el('#cerca-fallo-boton').hidden };
+  el('#cerca-fallo-boton').listeners.click(); r.paradasRecarga = fallo.log.recargas;
+}
+{
+  // #286 (probador): una hora sin conexión. El tren de «7 min» ya pasó: no se enseña (antes, «4 min» en gris)
+  tarjeta.clases.clear(); delete els['#cerca-salidas-0']; delete els['#cerca-fallo-boton']; delete els['#cerca-fallo-texto']; delete els['#cerca-fallo']; modo = 'ok';
+  const { cerca } = montar([{ ...PARADA, id: 'dbus:3' }]);
+  cerca.cargarCercanas(false); await esperar();
+  ahora += 60 * 60000; modo = 'red';
+  cerca.cargarCercanas(false); r.unaHoraAlRepintar = foto(); await esperar(); r.unaHora = foto();
+}
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCercaFallos140(unittest.TestCase):
+    """#140: Cerca no se vacía al fallar, dice qué pasa sin robar el foco y no pide de más."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCercaFallos140._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar cerca.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'cerca.mjs'
+                guion.write_text(HARNES_CERCA_FALLOS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCercaFallos140._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCercaFallos140._salida
+
+    def test_mientras_carga_esqueleto_y_aria_busy(self):
+        self.assertTrue(self.s['cargando']['listaEsqueleto'], 'filas grises, no «Cargando…»')
+        self.assertEqual(self.s['cargando']['ocupada'], 'true')
+        self.assertEqual((self.s['bien']['filas'], self.s['bien']['ocupada'], self.s['bien']['boton']), (1, 'false', False))
+
+    def test_sin_red_la_lista_anterior_se_queda_con_su_edad(self):
+        a, s = self.s['alRepintar'], self.s['sinRed']
+        self.assertEqual((a['filas'], a['esqueleto']), (1, False), 'al repintar, lo que ya se sabía en vez del esqueleto')
+        self.assertEqual(s['filas'], 1, 'la fila de antes sigue a la vista')
+        self.assertTrue(s['viejo'], 'marcada como vieja')
+        self.assertEqual(s['texto'], 'Sin conexión. Datos de hace 3\u00a0min.')
+        self.assertTrue(s['boton'] and s['activa'])
+        self.assertEqual(s['desactivado'], 'false')
+        self.assertEqual(s['foco'], 0, 'el aviso no roba el foco')
+
+    def test_un_dato_viejo_no_dice_en_directo(self):
+        # Revisor de #286: tras 3 min sin conexión la fila seguía con «● en directo» (C1, salidas.js); ni en pantalla ni al lector
+        self.assertTrue(self.s['bien']['directo'], 'con datos frescos sí dice «en directo»')
+        for caso in ('alRepintar', 'sinRed', 'saturado', 'refrescoEnEspera'):
+            self.assertFalse(self.s[caso]['directo'], f'{caso}: una fila vieja sigue diciendo «en directo»')
+        self.assertTrue(self.s['reintento']['directo'], 'al llegar datos nuevos vuelve la etiqueta')
+
+    def test_una_fila_vieja_da_la_hora_de_reloj_y_no_ensena_lo_que_ya_paso(self):
+        # Probador de #286 (C1): sin conexión, una hora después la fila seguía con «Hendaia 4 min» en gris, y ese tren ya había pasado.
+        # En una fila vieja, la hora de reloj (cierta aunque pase el tiempo) en vez de minutos; lo que ya pasó, fuera
+        for caso in ('alRepintar', 'sinRed', 'saturado'):
+            self.assertFalse(self.s[caso]['relativo'], f'{caso}: una fila vieja sigue diciendo minutos relativos')
+            self.assertEqual(self.s[caso]['reloj'], ['11:07'], f'{caso}: 10:00 UTC + 7 min es 11:07 en Gipuzkoa')
+        self.assertTrue(self.s['bien']['relativo'], 'con datos frescos, minutos')
+        for caso in ('unaHoraAlRepintar', 'unaHora'):
+            u = self.s[caso]
+            self.assertEqual((u['filas'], u['reloj'], u['sinDatos']), (0, [], True), f'{caso}: el paso de hace una hora sigue a la vista')
+
+    def test_un_429_frena_el_refresco_solo_y_reintentar_espera_lo_pedido(self):
+        s = self.s['saturado']
+        self.assertEqual(s['texto'], 'Servidor ocupado: prueba en 30\u00a0s. Datos de hace 3\u00a0min.')
+        self.assertEqual(s['desactivado'], 'true')
+        self.assertEqual(self.s['refrescoEnEspera']['pedidas'], s['pedidas'], 'el refresco solo no pide durante la espera')
+        self.assertEqual(self.s['refrescoEnEspera']['filas'], 1)
+        self.assertEqual(self.s['pulsarEnEspera']['pedidas'], s['pedidas'], '«Reintentar» desactivado no pide')
+        self.assertEqual(self.s['trasEspera']['desactivado'], 'false')
+
+    def test_reintentar_pide_en_el_acto_y_la_nota_se_va(self):
+        r, antes = self.s['reintento'], self.s['trasEspera']
+        self.assertEqual(r['pedidas'], antes['pedidas'] + 1)
+        self.assertEqual((r['filas'], r['viejo'], r['texto'], r['boton'], r['activa']), (1, False, '', False, False))
+
+    def test_sin_nada_previo_sin_datos_ahora_y_la_nota_sin_edad(self):
+        s = self.s['sinPrevio']
+        self.assertTrue(s['sinDatos'])
+        self.assertEqual(s['texto'], 'Sin conexión.')
+
+    def test_sin_paradas_esqueleto_y_si_fallan_la_nota_con_reintentar(self):
+        c, f = self.s['paradasCargando'], self.s['paradasFallo']
+        self.assertIn('esqueleto', c['lista'])
+        self.assertEqual((c['ocupada'], c['nota'], c['boton']), ('true', 'Cargando las paradas…', False))
+        self.assertEqual((f['lista'], f['ocupada'], f['texto'], f['boton']), ('', 'false', 'El servidor no responde.', True),
+                         'antes se quedaba en «Cargando las paradas…» para siempre')
+        self.assertEqual(self.s['paradasRecarga'], 1, '«Reintentar» vuelve a pedir las paradas')
+
+
+# #140: Líneas con un DOM de mentira y un fetch que falla por grupos: esqueleto mientras carga, nota con «Reintentar» que solo pide lo que falta
+HARNES_LINEAS_FALLOS = r"""
+const dir = process.argv[2];
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, a, b, p = {}) => t(n === 1 ? a : b, { n, ...p });
+const els = {};
+const el = (s) => (els[s] ||= { hidden: s.endsWith('-boton'), textContent: '', innerHTML: '', className: '', ariaBusy: null, ariaDisabled: null, listeners: {}, value: '',
+  addEventListener(e, f) { els[s].listeners[e] = f; }, querySelectorAll: () => [], focus() {} });
+globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'lineas' } }, activeElement: null };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const l = await import(dir + '/lineas.js');
+let modo = '503', pedidas = [], ocupadaAlPedir = null;
+const respuesta = (status, cuerpo, cab = {}) => ({ ok: status < 300, status, headers: { get: (k) => cab[k] ?? null }, json: async () => cuerpo });
+globalThis.fetch = async (url) => {
+  const g = new URL(url, 'http://x').searchParams.get('grupo'); pedidas.push(g); ocupadaAlPedir ??= { ocupada: el('#vl-cuerpo').ariaBusy, html: el('#vl-cuerpo').innerHTML };
+  if (g === 'renfe' && modo !== 'ok') return modo === 'red' ? Promise.reject(new TypeError('Failed to fetch')) : respuesta(modo === '429' ? 429 : 503, {}, { 'Retry-After': '40' });
+  return respuesta(200, { lineas: [{ operador: g, linea: 'L1', nombre: 'Una', grupo: g, destinos: ['A', 'B'] }] });
+};
+const vl = { listas: {}, detalle: null, filtro: '', favoritas: [], horarios: {} };
+const lineas = l.crearLineas({ estado: { avisos: [] }, L: {}, vl, lm: { esFavorita: () => false, verLineaEnMapa() {} },
+  favoritas: { alternarFavoritaLinea() {}, pintarViendo() {} }, horarios: { htmlHorario() {}, pintarHorario() {}, activarHorario() {} },
+  verGrupo: (g) => g === 'dbus' || g === 'renfe', fuera: { abrirVista() {}, htmlEstacionesBici: () => '', hayEstacionesBici: () => true, cargarEstacionesBici() {} } });
+const nota = () => ({ texto: el('#vl-fallo-texto').textContent, boton: !el('#vl-fallo-boton').hidden, desactivado: el('#vl-fallo-boton').ariaDisabled,
+  ocupada: el('#vl-cuerpo').ariaBusy, dbus: el('#vl-cuerpo').innerHTML.includes('data-operador="dbus"') });
+const r = {};
+await lineas.cargarLineas(); r.carga = ocupadaAlPedir; r.fallo = { ...nota(), pedidas: [...pedidas] };
+modo = '429'; pedidas = []; await lineas.cargarLineas(); r.saturado = { ...nota(), pedidas: [...pedidas] };
+modo = 'ok'; pedidas = []; await el('#vl-fallo-boton').listeners.click(); await new Promise((res) => setTimeout(res, 10));
+r.pulsarEnEspera = { pedidas: [...pedidas] };
+el('#vl-fallo-boton').ariaDisabled = 'false';
+await el('#vl-fallo-boton').listeners.click(); await new Promise((res) => setTimeout(res, 10)); r.reintento = { ...nota(), pedidas: [...pedidas] };
+console.log(JSON.stringify(r));
+process.exit(0);
+"""
+
+
+class TestLineasFallos140(unittest.TestCase):
+    """#140: Líneas enseña un esqueleto mientras carga; si un transporte falla, la nota dice por qué y «Reintentar» pide solo ese."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestLineasFallos140._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar lineas.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'lineas.mjs'
+                guion.write_text(HARNES_LINEAS_FALLOS, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestLineasFallos140._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestLineasFallos140._salida
+
+    def test_mientras_carga_esqueleto_ocupado(self):
+        self.assertEqual(self.s['carga']['ocupada'], 'true')
+        self.assertIn('class="esqueleto"', self.s['carga']['html'], 'filas grises, no «Cargando líneas…» suelto')
+
+    def test_un_fallo_del_servidor_se_dice_y_lo_que_llego_se_ve(self):
+        f = self.s['fallo']
+        self.assertEqual((f['texto'], f['boton'], f['ocupada'], f['dbus']), ('El servidor no responde.', True, 'false', True))
+        self.assertEqual(sorted(f['pedidas']), ['dbus', 'renfe'])
+
+    def test_un_429_desactiva_reintentar_y_solo_se_pide_lo_que_falta(self):
+        s = self.s['saturado']
+        self.assertEqual(s['pedidas'], ['renfe'], 'Dbus ya estaba: no se vuelve a pedir')
+        self.assertEqual((s['texto'], s['desactivado']), ('Servidor ocupado: prueba en 40\u00a0s.', 'true'))
+        self.assertEqual(self.s['pulsarEnEspera']['pedidas'], [], 'desactivado no pide')
+
+    def test_reintentar_pide_lo_que_falta_y_la_nota_se_va(self):
+        r = self.s['reintento']
+        self.assertEqual(r['pedidas'], ['renfe'])
+        self.assertEqual((r['texto'], r['boton']), ('', False))
+
+
 # util.js son funciones puras: se importan desde Node tal cual (sin DOM ni Leaflet) y se comprueba lo que devuelven.
 HARNES_UTIL = r"""
 const u = await import(process.argv[2] + '/util.js');
@@ -717,7 +1115,7 @@ const html = mk('html', 'es'), botones = ['eu', 'es', 'en'].map((c) => mk(null, 
 const porId = { 'info-volver': mk('info-volver'), 'texto-grande': mk('texto-grande'), 'idioma-codigo': mk('idioma-codigo'), 'btn-idioma': mk('btn-idioma'), 'menu-idioma': mk('menu-idioma') };
 const llamadas = [];
 globalThis.idioma = 'es'; globalThis.IDIOMAS = { eu: 'Euskara', es: 'Castellano', en: 'English' };
-globalThis.traducirPagina = () => {}; globalThis.cambiarIdioma = (c) => llamadas.push(c); globalThis.localStorage = { setItem() {} };
+globalThis.traducirPagina = () => {}; globalThis.t = (s) => s; globalThis.cambiarIdioma = (c) => llamadas.push(c); globalThis.localStorage = { setItem() {} };
 html.classList = { contains: () => false, toggle: () => false };
 globalThis.document = { documentElement: html, activeElement: null, addEventListener() {},
   querySelector: (sel) => porId[sel.slice(1)],
@@ -3282,7 +3680,7 @@ const tusLineasHtml = caja('#fav-lineas').innerHTML;
 
 // 6) Cerca refresca sus salidas con ella abierta sin añadir filas ni repetir viajes, y ofrece «Ver tus favoritos» solo sin ubicación
 const verFav = { hidden: true, addEventListener() {} };
-const ul = { innerHTML: '', contains: () => false, closest: () => ({ classList: { add() {} } }), querySelectorAll() { return []; } };
+const ul = { innerHTML: '', contains: () => false, closest: () => ({ classList: { add() {}, remove() {} } }), querySelectorAll() { return []; } };
 globalThis.document = { querySelector: (s) => (s === '#cerca-ver-fav' ? verFav : s === '#cerca-salidas-0' ? ul : caja(s)), body: { dataset: { vista: 'cerca' } } };
 const estadoC = { yo: null, cerca: { paradas: [{ id: 'euskotren:1', ids: ['euskotren:1', 'euskotren:2'] }] }, cercaTimer: null };
 let hayFav = true; const salidasPedidas = [];
@@ -4037,8 +4435,9 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         cerca = html.split('<div id="panel-cerca"')[1].split('<ul class="lista" id="lista">')[0]
         self.assertRegex(cerca, r'<p class="nota" id="cerca-nota" role="status" tabindex="-1">')
         ids = re.findall(r'id="(cerca-[\w-]+)"', cerca)
-        self.assertEqual(ids, ['cerca-nota', 'cerca-panel', 'cerca-centro', 'cerca-reintentar', 'cerca-ver-fav', 'cerca-lista', 'cerca-acciones', 'cerca-cambiar', 'cerca-usar-yo'],
-                         'la nota, el panel (centro, reintento, favoritos), la lista y, debajo, cambiar de lugar o usar mi ubicación')
+        self.assertEqual(ids, ['cerca-nota', 'cerca-fallo', 'cerca-fallo-texto', 'cerca-fallo-boton', 'cerca-panel', 'cerca-centro', 'cerca-reintentar', 'cerca-ver-fav',
+                               'cerca-lista', 'cerca-acciones', 'cerca-cambiar', 'cerca-usar-yo'],
+                         'la nota, la nota de fallo (#140), el panel (centro, reintento, favoritos), la lista y, debajo, cambiar de lugar o usar mi ubicación')
         self.assertRegex(css, r'\.punto-elegido \{[^}]*width: 18px;[^}]*height: 18px;[^}]*background: #fff;[^}]*border: 3px solid #1b1d1f')
         self.assertRegex(css, r'\.cerca-boton \{[^}]*min-height: 44px')
 
@@ -5927,3 +6326,430 @@ class TestSeguirUnTrenDesdeLaVia(unittest.TestCase):
         self.assertTrue(240 <= e['d'] <= 250, e)
         self.assertIsNotNone(e['pegado'], f'una vía a {e["d"]} m al este (dentro de 250 m) se tiene que encontrar')
         self.assertLessEqual(e['pegado'], 250)
+
+
+# #139: el texto de cada placa de línea, a 4,5:1 sobre su fondo (la 29 de Dbus, #2b8a3e, llevaba blanco a 4,4:1)
+HARNES_139 = r"""
+globalThis.t = (k) => k;
+const s = await import(process.argv[2] + '/salidas.js');
+const u = await import(process.argv[2] + '/util.js');
+const colores = [...u.PALETA, ...Object.values(u.HEX), '#2b8a3e', '#ffcc00', '#f2c500', '#7fb98c', '#0a67b5', '#3aa935', '#e30613', '#808080', '#ffffff', '#000000',
+  s.tonoSentido('#2b8a3e', 1), s.tonoSentido('#00838f', 1)];
+console.log(JSON.stringify({ placas: colores.map((c) => [c, s.estiloPlaca(c)]), noHex: [s.estiloPlaca('#abc'), s.estiloPlaca(undefined)], igual: s.fondoLegible('#1864ab'),
+  vars: colores.map((c) => [c, u.varsPlaca(c)]),
+  regla: ['#558b2f', '#2b8a3e', '#3f8a2b', '#d9480f', '#ef6c00', '#0e9f8e', '#e07b12'].map((c) => [c, u.estiloPlaca(c)]) }));
+"""
+
+
+def _razon(a, b):
+    def lum(h):
+        h = h.lstrip('#')
+        v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+    x, y = lum(a), lum(b)
+    return (max(x, y) + .05) / (min(x, y) + .05)
+
+
+class TestAccesibilidad139(unittest.TestCase):
+    """#139 (lo justo para las tiendas): placas legibles, el asa de la hoja con nombre, «Ocultar lista» en vez de «Ver mapa» y
+    ningún botón dentro de otro. axe, 44 px y contraste en pantalla: `comprobar_accesibilidad` del humo."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestAccesibilidad139._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h139.mjs'
+                guion.write_text(HARNES_139, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestAccesibilidad139._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestAccesibilidad139._salida
+
+    def test_el_texto_de_cada_placa_llega_a_4_5(self):
+        for color, estilo in self.s['placas']:
+            m = re.fullmatch(r'--c:(#[0-9a-f]{6});color:(#[0-9a-f]{6}|#fff)', estilo)
+            self.assertIsNotNone(m, estilo)
+            fondo, tinta = m.group(1), m.group(2).replace('#fff', '#ffffff')
+            self.assertGreaterEqual(_razon(fondo, tinta), 4.5, f'{color} → {estilo}')
+
+    def test_un_color_que_ya_se_lee_no_cambia(self):
+        self.assertEqual(self.s['igual'], '#1864ab')
+        self.assertEqual(dict(self.s['placas'])['#000000'], '--c:#000000;color:#fff')
+
+    def test_un_color_raro_no_rompe(self):
+        self.assertEqual(self.s['noHex'], ['--c:#abc;color:#fff', '--c:undefined;color:#fff'])
+
+    def test_el_asa_de_la_hoja_tiene_nombre_y_su_texto_se_entiende(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        asa = re.search(r'<button[^>]*id="hoja-asa"[^>]*>', html).group(0)
+        self.assertIn('aria-label="Ver lista"', asa, 'el nombre contiene el texto visible (WCAG 2.5.3)')
+        self.assertIn('aria-describedby="resumen subresumen"', asa, 'el resumen («3 paradas…») se sigue oyendo')
+        hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
+        self.assertNotIn('Ver mapa', hoja, '«Ver mapa ▾» con la lista abierta no decía qué hace: baja la lista')
+        self.assertIn("'Ocultar lista ▾'", hoja)
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        self.assertIn("t(abierta ? 'Ocultar lista' : 'Ver lista')", hoja)
+        for clave in ("'Ocultar lista ▾'", "'Ocultar lista'", "'Ver lista'"):
+            self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
+
+    def test_ningun_boton_dentro_de_otro_control(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        for summary in re.findall(r'<summary>(.*?)</summary>', html, flags=re.S):
+            self.assertNotIn('<button', summary, 'un botón dentro de <summary> (la «i» de «Acerca de los datos»)')
+        mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
+        self.assertNotIn("creditos.setAttribute('role', 'button')", mapa, 'los créditos abiertos, con enlaces dentro, no son un botón')
+
+    def test_axe_solo_en_la_prueba(self):
+        for f in [FRONTAL / 'index.html', *FRONTAL.glob('*.js')]:
+            self.assertNotRegex(f.read_text(encoding='utf-8'), r'axe-core|axe\.min\.js', f'{f.name}: axe-core no va en la app')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):.*\n.*comprobar_accesibilidad\(', 'el humo mide en el móvil y en el ordenador')
+
+    def test_los_numeros_de_cerca_parada_y_buses_tambien_llegan_a_4_5(self):
+        # Vuelta 1 del revisor: Cerca, la ficha de parada y la lista de buses pintaban `.num` en blanco fijo sobre --c en bruto
+        for color, estilo in self.s['vars']:
+            m = re.fullmatch(r'--c:(#[0-9a-f]{6});--tc:(#[0-9a-f]{6}|#fff)', estilo)
+            self.assertIsNotNone(m, estilo)
+            self.assertGreaterEqual(_razon(m.group(1), m.group(2).replace('#fff', '#ffffff')), 4.5, f'{color} → {estilo}')
+        for f in ('cerca.js', 'paradas.js', 'buses.js'):
+            js = (FRONTAL / f).read_text(encoding='utf-8')
+            self.assertNotRegex(js, r'<li[^>]*style="--c:\$\{', f'{f}: una fila con número y el color de la línea en bruto')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        for sel in (r'\.lista \.num', r'\.llegada \.num', r'\.llegadas \.num'):
+            regla = re.search(sel + r'\s*\{([^}]*)\}', css).group(1)
+            self.assertIn('var(--tc', regla, f'{sel}: tinta fija sobre el color de la línea')
+
+    def test_axe_con_otra_huella_no_se_usa(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('humo139', FRONTAL / 'humo' / 'humo.py')
+        humo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(humo)
+        self.assertTrue(hasattr(humo, 'axe_verificado'), 'el humo comprueba la huella de axe-core')
+        self.assertRegex(humo.AXE, r'axe-core@\d+\.\d+\.\d+/', 'versión fija')
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / re.sub(r'\W', '_', humo.AXE)).write_text('window.axe = { run: async () => ({ violations: [] }) };', encoding='utf-8')
+            with self.assertRaises(RuntimeError):
+                humo.axe_verificado(Path(d))
+
+    def test_el_humo_mide_placas_problematicas_en_cerca_y_en_la_parada(self):
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('def comprobar_accesibilidad', humo)
+        cuerpo = humo[humo.index('def comprobar_accesibilidad'):humo.index('def main(')]
+        self.assertIn("'linea': '29'", cuerpo, 'la 29 de Dbus (#2b8a3e) en Cerca y en la ficha de parada')
+        self.assertIn("'#ef6c00'", cuerpo)
+
+    def test_si_basta_oscurecer_un_10_por_ciento_se_queda_el_blanco(self):
+        # Decisión del equipo con el probador (PR #270): el verde oliva con tinta oscura se veía apagado junto a la 29 y Lurraldebus
+        for color, estilo in self.s['regla']:
+            fondo, tinta = re.fullmatch(r'--c:(#[0-9a-f]{6});color:(#[0-9a-f]{6}|#fff)', estilo).groups()
+            oscuro = color in ('#ef6c00', '#0e9f8e', '#e07b12')
+            self.assertEqual(tinta, '#111418' if oscuro else '#fff', f'{color} → {estilo}')
+            if oscuro:
+                self.assertEqual(fondo, color, 'con tinta oscura, el color de la línea tal cual')
+            else:
+                cambio = max(1 - int(fondo[i:i + 2], 16) / int(color[i:i + 2], 16) for i in (1, 3, 5))
+                self.assertLessEqual(cambio, .11, f'{color} → {fondo}: más de un 10 % más oscuro')
+
+    def test_el_numero_del_bus_y_su_destino_en_el_mapa_con_la_tinta_de_su_placa(self):
+        # Probador del PR #270: la 21 con placa oscura en la barra y número blanco en el mapa
+        buses = (FRONTAL / 'buses.js').read_text(encoding='utf-8')
+        self.assertNotRegex(buses, r'class="bus2[^"]*"[^>]*style="--c:\$\{color', 'el número del bus, con el color en bruto')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        for sel in (r'\.bus2 \.num', r'\.chip \.num', r'\.rejilla \.num'):
+            self.assertIn('var(--tc', re.search(sel + r'\s*\{([^}]*)\}', css).group(1), sel)
+        seg = (FRONTAL / 'seguimiento.js').read_text(encoding='utf-8')
+        self.assertNotIn('<span style="--c:${c};color:${tintaSobre(c)}">', seg, 'el destino del bus seguido, sobre el color en bruto')
+
+    def test_en_el_ordenador_el_asa_no_anuncia_un_estado_que_no_existe(self):
+        # Probador del PR #270: a 1280 px se llamaba «Ocultar lista» y pasaba a aria-expanded=false sin ocultar nada.
+        # El comportamiento lo mide el humo (comprobar_accesibilidad a 1280 px); aquí, que el humo lo mira
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('en el ordenador la cabecera de la lista no se oculta', humo)
+        hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
+        self.assertRegex(hoja, r"matchMedia\('\(min-width: 900px\)'\)")
+
+
+def leer_png(ruta):
+    """(ancho, alto, filas de píxeles RGB) de un PNG de 8 bits RGB o RGBA sin entrelazar, sin dependencias."""
+    import struct
+    import zlib
+    datos = Path(ruta).read_bytes()
+    assert datos[:8] == b'\x89PNG\r\n\x1a\n', ruta
+    pos, idat, cab = 8, b'', None
+    while pos < len(datos):
+        largo, tipo = struct.unpack('>I4s', datos[pos:pos + 8])
+        cuerpo = datos[pos + 8:pos + 8 + largo]
+        if tipo == b'IHDR':
+            cab = struct.unpack('>IIBBBBB', cuerpo)
+        elif tipo == b'IDAT':
+            idat += cuerpo
+        pos += 12 + largo
+    ancho, alto, bits, color, _, _, entrelazado = cab
+    assert bits == 8 and color in (2, 6) and not entrelazado, (ruta, cab)
+    bpp = 3 if color == 2 else 4
+    crudo, paso, filas, previa = zlib.decompress(idat), ancho * bpp, [], bytearray(ancho * bpp)
+    for y in range(alto):
+        filtro, linea = crudo[y * (paso + 1)], bytearray(crudo[y * (paso + 1) + 1:(y + 1) * (paso + 1)])
+        for i in range(paso):
+            a = linea[i - bpp] if i >= bpp else 0
+            b, c = previa[i], previa[i - bpp] if i >= bpp else 0
+            if filtro == 1:
+                linea[i] = (linea[i] + a) & 255
+            elif filtro == 2:
+                linea[i] = (linea[i] + b) & 255
+            elif filtro == 3:
+                linea[i] = (linea[i] + (a + b) // 2) & 255
+            elif filtro == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                linea[i] = (linea[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        filas.append([tuple(linea[x * bpp:x * bpp + 3]) for x in range(ancho)])
+        previa = linea
+    return ancho, alto, filas
+
+
+class TestMarcaGaraiz(unittest.TestCase):
+    """#268 y lo visible de #265 (orden #272): nombre, lema, logo e iconos de Garaiz en todos los sitios que se ven."""
+    VERDE, BLANCO = (0x00, 0x3F, 0x40), (0xFF, 0xFF, 0xFF)
+
+    def setUp(self):
+        self.html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.manifiesto = json.loads((FRONTAL / 'manifest.webmanifest').read_text(encoding='utf-8'))
+        # Sin marca.js (antes del cambio), cada prueba falla por lo suyo y no por no poder leerlo
+        js = (FRONTAL / 'marca.js').read_text(encoding='utf-8') if (FRONTAL / 'marca.js').is_file() else ''
+        self.marca = dict(re.findall(r"^\s+(\w+): '([^']*)',$", js, re.M))
+
+    def meta(self, atributo, nombre):
+        m = re.search(rf'<meta {atributo}="{re.escape(nombre)}" content="([^"]*)">', self.html)
+        self.assertIsNotNone(m, nombre)
+        return m.group(1)
+
+    def test_no_queda_el_nombre_antiguo_en_nada_de_lo_que_se_sirve(self):
+        for f in sorted(FRONTAL.rglob('*')):
+            if f.is_file() and 'humo' not in f.parts and f.suffix in ('.html', '.js', '.css', '.webmanifest', '.svg', '.json', '.md'):
+                self.assertFalse('mugituz' in f.read_text(encoding='utf-8').lower(), f'{f.relative_to(FRONTAL)} aún dice «Mugituz»')
+
+    def test_nombre_y_lema_salen_de_marca_js_y_dicen_lo_mismo_en_la_pagina_y_el_manifiesto(self):
+        nombre, lema = self.marca.get('nombre'), self.marca.get('lema')
+        self.assertEqual((nombre, self.marca.get('territorio')), ('Garaiz', 'Gipuzkoa'), 'nombre y territorio, en marca.js')
+        self.assertEqual(lema, 'Bus, tren y bici de Gipuzkoa, en tiempo real', 'lema A del director (14/12)')
+        self.assertIn(f'<title>{nombre} · {lema}</title>', self.html)
+        self.assertEqual((self.manifiesto['name'], self.manifiesto['short_name'], self.manifiesto['description']), (nombre, nombre, lema))
+        for atributo, clave, valor in (('name', 'description', lema), ('name', 'application-name', nombre),
+                                       ('name', 'apple-mobile-web-app-title', nombre), ('property', 'og:title', nombre),
+                                       ('property', 'og:site_name', nombre), ('property', 'og:description', lema)):
+            self.assertEqual(self.meta(atributo, clave), valor, clave)
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        self.assertEqual(i18n.count(f"'{lema}': "), 2, 'el lema, traducido al euskera y al inglés')
+
+    def test_logos_e_iconos_existen_con_su_tamano(self):
+        for clave in ('logo', 'logoOscuro', 'simbolo', 'icono', 'compartir'):
+            self.assertTrue((FRONTAL / self.marca.get(clave, '-')).is_file(), f'{clave} en marca.js y en marca/')
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        info = self.html.split('id="vista-info"')[1].split('</section>')[0]
+        self.assertIn(f'src="{self.marca.get("logoCabecera", "-")}" alt=""', cabecera)
+        self.assertIn(f'src="{self.marca["simbolo"]}" alt=""', cabecera)
+        self.assertIn(f'src="{self.marca["logo"]}" alt="Garaiz – Gipuzkoa"', info)
+        tamanos = {f'marca/icono-{n}.png': n for n in (16, 32, 192, 512)} | {'marca/apple-touch-icon.png': 180, 'marca/icono-maskable-512.png': 512}
+        for icono in self.manifiesto['icons']:
+            self.assertEqual(icono['sizes'], f"{tamanos[icono['src']]}x{tamanos[icono['src']]}", icono['src'])
+        self.assertEqual({i['purpose'] for i in self.manifiesto['icons']}, {'any', 'maskable'})
+        enlazados = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+\.png)"', self.html) + [i['src'] for i in self.manifiesto['icons']]
+        self.assertEqual(sorted(enlazados), sorted(tamanos), 'cada icono generado se usa en la página o en el manifiesto')
+        for ruta, lado in tamanos.items():
+            ancho, alto, filas = leer_png(FRONTAL / ruta)
+            self.assertEqual((ancho, alto), (lado, lado), ruta)
+            self.assertEqual(filas[0][0], self.VERDE, f'{ruta}: icono opaco sobre el verde del logo')
+        # Criterio 6: los colores del logo no obligan a cambiar los de la app (barra del navegador y botones, con su verde)
+        verde = self.manifiesto['theme_color']
+        self.assertIn(f'--primario: {verde};', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), 'el mismo verde')
+        self.assertIn(f'<meta name="theme-color" content="{verde}">', self.html)
+
+    def test_la_imagen_al_compartir_es_el_logo_para_fondo_oscuro_sobre_el_verde(self):
+        imagen = self.meta('property', 'og:image')
+        self.assertRegex(imagen, r'^https://[^/]+/' + re.escape(self.marca.get('compartir', '-')) + '$', 'dirección absoluta (WhatsApp, Telegram)')
+        self.assertEqual((self.meta('property', 'og:image:width'), self.meta('property', 'og:image:height')), ('1200', '630'))
+        self.assertEqual(self.meta('name', 'twitter:card'), 'summary_large_image')
+        ancho, alto, filas = leer_png(FRONTAL / self.marca['compartir'])
+        self.assertEqual((ancho, alto), (1200, 630))
+        self.assertEqual(filas[0][0], self.VERDE)
+        blancos = sum(1 for f in filas[::5] for p in f[::5] if p == self.BLANCO)
+        self.assertGreater(blancos, 500, 'el rótulo va en blanco: la versión para fondo oscuro')
+
+    def test_cada_fondo_lleva_su_version_del_logo(self):
+        # La cabecera y la Información son blancas siempre (la app no tiene modo oscuro): versión clara. Si un día la app
+        # cambia de fondo con el modo oscuro del sistema, el logo tiene que cambiar con él a la versión -oscuro.
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertIn('-oscuro', self.marca.get('logoOscuro', ''))
+        self.assertNotIn('-oscuro', self.marca['logo'])
+        if 'prefers-color-scheme: dark' in css or 'prefers-color-scheme:dark' in css:
+            self.assertIn(self.marca['logoOscuro'], self.html + css, 'modo oscuro sin el logo para fondo oscuro')
+        claro = (FRONTAL / self.marca['logo']).read_text(encoding='utf-8')
+        oscuro = (FRONTAL / self.marca['logoOscuro']).read_text(encoding='utf-8')
+        self.assertEqual(claro.replace('#003F40', '#FFFFFF'), oscuro, 'la oscura es la clara con el verde en blanco')
+
+    def test_retoque_a_aguja_y_punto_son_una_sola_forma_y_lo_demas_queda_igual(self):
+        trazos = lambda s: re.findall(r"<path fill='(#[0-9A-F]{6})'[^>]*d='([^']*)'/>", s)
+        for nombre in ('simbolo.svg', 'app.svg', 'garaiz-gipuzkoa.svg', 'garaiz-gipuzkoa-oscuro.svg'):
+            for carpeta in ('marca/originales', 'marca'):
+                self.assertTrue((FRONTAL / carpeta / nombre).is_file(), f'{carpeta}/{nombre}')
+            original = trazos((FRONTAL / 'marca' / 'originales' / nombre).read_text(encoding='utf-8'))
+            retocado = trazos((FRONTAL / 'marca' / nombre).read_text(encoding='utf-8'))
+            azules = [d for c, d in retocado if c == '#009DFF']
+            self.assertEqual(len(azules), 1, f'{nombre}: la aguja y el punto, un solo trazado')
+            self.assertEqual(azules[0].count('M'), 1, f'{nombre}: y un solo contorno (sin el círculo encima, que dejaba la línea fina)')
+            self.assertEqual([x for x in retocado if x[0] != '#009DFF'], [x for x in original if x[0] != '#009DFF'],
+                             f'{nombre}: nada más cambia (ni forma ni color)')
+
+    def test_el_titulo_y_el_lema_de_informacion_en_el_idioma_elegido(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        guion = ("const m = await import(process.argv[2] + '/marca.js');\n"
+                 "const lema = { textContent: '' }, doc = { title: '', querySelector: (s) => (s === '#info-lema' ? lema : null) };\n"
+                 "m.aplicarMarca(doc, (s) => ({ 'Bus, tren y bici de Gipuzkoa, en tiempo real': 'EU' })[s] || s);\n"
+                 "console.log(JSON.stringify([doc.title, lema.textContent]));\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'marca.mjs').write_text(guion, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'marca.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(json.loads(r.stdout), ['Garaiz · EU', 'EU'])
+        self.assertIn('aplicarMarca(document, t)', (FRONTAL / 'informacion.js').read_text(encoding='utf-8'))
+
+    def trazos(self, ruta):
+        return re.findall(r"<path [^>]*/>", (FRONTAL / ruta).read_text(encoding='utf-8'))
+
+    def test_la_cabecera_lleva_el_simbolo_y_garaiz_del_dibujo_sin_el_rotulo_gipuzkoa(self):
+        # Director (14/12): escalar el logo entero dejaba «gipuzkoa» en 5 px de letra. En la cabecera, un SVG derivado sin
+        # los trazados del rótulo «gipuzkoa»; los que quedan, idénticos al logo
+        self.assertTrue((FRONTAL / self.marca.get('logoCabecera', '-')).is_file(), 'logoCabecera en marca.js y en marca/')
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        self.assertIn(f'class="marca-logo" src="{self.marca["logoCabecera"]}"', cabecera)
+        logo, derivado = self.trazos(self.marca['logo']), self.trazos(self.marca['logoCabecera'])
+        rotulo = [t for t in logo if "translate(125 76)" in t]
+        self.assertEqual(len(rotulo), 1, 'el rótulo «gipuzkoa» del dibujo, un trazado')
+        self.assertEqual(derivado, [t for t in logo if t not in rotulo], 'el símbolo y «garaiz», idénticos y sin «gipuzkoa»')
+
+    def test_el_territorio_es_texto_de_marca_js_legible_y_el_logo_se_anuncia_una_vez(self):
+        cabecera = self.html.split('<header class="cabecera">')[1].split('</header>')[0]
+        nombre = f"{self.marca.get('nombre')} – {self.marca.get('territorio')}"   # sin marca.js, falla por aserción
+        self.assertEqual(re.findall(r'aria-label="([^"]*)"', cabecera.split('</div>')[0]), [nombre], 'un solo nombre accesible')
+        self.assertIn(f'<div class="marca" role="img" aria-label="{nombre}"', cabecera)
+        self.assertEqual(re.findall(r'<img [^>]*alt="([^"]*)"', cabecera.split('</div>')[0]), ['', ''], 'las imágenes, sin leerse otra vez')
+        self.assertIn('<span class="marca-territorio" aria-hidden="true"></span>', cabecera, 'el territorio no va escrito en index.html')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        letras = [float(x) for r in re.findall(r'\.marca-territorio\s*\{([^}]*)\}', css) for x in re.findall(r'font-size:\s*([\d.]+)px', r)]
+        self.assertTrue(letras and min(letras) >= 11, f'«gipuzkoa» en texto de 11 px o más ({letras})')
+        # «garaiz» (261 unidades del dibujo) mide al menos lo que medía «gipuzkoa» en el logo anterior: 312 de 96 px de alto,
+        # a 34 px en el móvil desde 360 px (110,5 px) y a 40 px desde 900 px (130 px)
+        movil = re.search(r'(?<![{ ])\.cabecera \.marca\s*\{\s*--u:\s*([\d.]+)px', css)
+        ancha = re.search(r'@media \(min-width: 900px\)\s*\{\s*\.cabecera \.marca\s*\{\s*--u:\s*([\d.]+)px', css)
+        self.assertTrue(movil and ancha, 'la unidad del dibujo, en el móvil y desde 900 px')
+        self.assertGreaterEqual(261 * float(movil.group(1)), 312 * 34 / 96)
+        self.assertGreaterEqual(261 * float(ancha.group(1)), 312 * 40 / 96)
+        self.assertNotRegex(css, r'@media \(max-width: 3[6-9]\dpx\)\s*\{\s*\.cabecera \.marca\s*\{\s*--u', 'desde 360 px, sin encoger')
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        guion = ("const m = await import(process.argv[2] + '/marca.js');\n"
+                 "const t = { textContent: '' }, logo = { a: {}, setAttribute(k, v) { this.a[k] = v; } };\n"
+                 "const doc = { title: '', querySelector: (s) => ({ '.marca-territorio': t, '.cabecera .marca': logo })[s] || null };\n"
+                 "m.aplicarMarca(doc, (s) => s);\n"
+                 "console.log(JSON.stringify([t.textContent, logo.a['aria-label']]));\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'marca.mjs').write_text(guion, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'marca.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(json.loads(r.stdout), [self.marca.get('territorio'), nombre])
+
+    def test_el_icono_adaptable_deja_holgura_dentro_de_la_zona_segura(self):
+        # Director (14/12): la «g» tocaba el círculo seguro (radio 40 % del lado) abajo a la izquierda. Se mide el PNG: el
+        # píxel del dibujo más lejano del centro, como mucho al 92 % de ese radio
+        lado, _, filas = leer_png(FRONTAL / 'marca' / 'icono-maskable-512.png')
+        radio = max(math.hypot(x + .5 - lado / 2, y + .5 - lado / 2) for y, f in enumerate(filas) for x, p in enumerate(f)
+                    if max(abs(a - b) for a, b in zip(p, self.VERDE)) > 24)
+        self.assertLessEqual(radio / (0.4 * lado), 0.92, f'el dibujo llega al {radio / (0.4 * lado):.1%} del radio seguro')
+
+    def test_el_favicon_de_16_px_es_la_g_con_un_punto_de_3_px_o_mas_sin_aguja(self):
+        self.assertTrue((FRONTAL / self.marca.get('icono16', '-')).is_file(), 'icono16 en marca.js y en marca/')
+        app, a16 = self.trazos(self.marca['icono']), self.trazos(self.marca['icono16'])
+        self.assertEqual([t for t in a16 if '#009DFF' not in t], [t for t in app if '#009DFF' not in t], 'la «g», la misma')
+        azul = [t for t in a16 if '#009DFF' in t]
+        self.assertEqual(len(azul), 1)
+        self.assertRegex(azul[0], r"d='M(\S+) 47A(\S+) \2 0 1 1 (\S+) 47A\2 \2 0 1 1 \1 47Z'", 'solo un punto (círculo), sin aguja')
+        radio = float(re.search(r"A(\S+) ", azul[0]).group(1)) * 16 / 120
+        # En el PNG, el azul se queda en el punto (centro 8; 6,27 px): la aguja lo llevaba arriba a la derecha
+        azules = self.azules_16()
+        self.assertTrue(azules)
+        self.assertLessEqual(max(math.hypot(x + .5 - 8, y + .5 - 47 * 16 / 120) for x, y in azules), radio + 1, azules)
+        # Director (14/12, #275): con el punto del dibujo (radio 7,5 de 120) eran 2×2 píxeles; solo a 16 px se agranda a 3 px o más
+        self.assertGreaterEqual(radio * 2, 3, f'diámetro del punto a 16 px: {radio * 2:.2f} px')
+        ancho = max(x for x, _ in azules) - min(x for x, _ in azules) + 1
+        alto = max(y for _, y in azules) - min(y for _, y in azules) + 1
+        self.assertGreaterEqual(min(ancho, alto), 3, f'el punto azul del PNG mide {ancho}×{alto} px')
+        self.assertLessEqual(max(ancho, alto), 5, 'y no más: sigue habiendo verde entre el punto y la «g»')
+        # Sin favicon SVG: el navegador lo usaría a todos los tamaños (con la aguja también a 16 px)
+        self.assertNotRegex(self.html, r'<link rel="icon"[^>]*svg')
+
+    def azules_16(self):
+        _, _, filas = leer_png(FRONTAL / 'marca' / 'icono-16.png')
+        return [(x, y) for y, f in enumerate(filas) for x, p in enumerate(f) if p[2] - p[0] > 90 and p[2] > p[1] + 20]
+
+
+class TestLemaDeInformacion(unittest.TestCase):
+    def test_el_lema_deja_hueco_antes_de_la_fila_de_idiomas(self):
+        # Probador del PR #273: el lema quedaba pegado (3–4 px) a «Euskara / Castellano / English». `.vista-info p` pone
+        # margin 0, así que la regla del lema necesita al menos esa especificidad (clase + clase) y 12 px abajo
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertRegex(html, r'<p class="info-lema" id="info-lema">[^<]*</p>\s*<div class="idioma-fila"', 'el lema, justo encima de los idiomas')
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        abajo = []
+        for cuerpo in re.findall(r'(?:^|\})\s*\.vista-info \.info-lema\s*\{([^}]*)\}', css):
+            m = re.search(r'margin:\s*\S+\s+\S+\s+(\d+)px', cuerpo) or re.search(r'margin-bottom:\s*(\d+)px', cuerpo)
+            if m:
+                abajo.append(int(m.group(1)))
+        self.assertTrue(abajo and abajo[-1] >= 12, f'margen bajo el lema: {abajo}')
+
+
+class TestDireccionOficial(unittest.TestCase):
+    """#275: la app dice de sí misma que está en https://gipuzkoa.garaiz.eus; la dirección anterior sigue sirviéndola igual."""
+
+    def setUp(self):
+        self.html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        js = (FRONTAL / 'marca.js').read_text(encoding='utf-8') if (FRONTAL / 'marca.js').is_file() else ''
+        self.marca = dict(re.findall(r"^\s+(\w+): '([^']*)',$", js, re.M))
+
+    def test_el_frontal_solo_da_la_direccion_oficial(self):
+        self.assertIn('https://gipuzkoa.garaiz.eus/', self.html, 'la dirección oficial, en lo que se lee antes del JS')
+        for f in sorted(FRONTAL.rglob('*')):
+            if f.is_file() and f.suffix in ('.html', '.js', '.css', '.webmanifest', '.svg', '.json', '.md', '.py'):
+                self.assertNotIn('andersein', f.read_text(encoding='utf-8'), f'{f.relative_to(FRONTAL)} aún da la dirección anterior')
+
+    def test_og_y_canonical_salen_de_la_direccion_del_territorio_en_marca_js(self):
+        direccion = self.marca.get(self.marca.get('territorio', '-'))
+        self.assertEqual(direccion, 'https://gipuzkoa.garaiz.eus/', 'DIRECCIONES de marca.js, por territorio')
+        self.assertIn(f'<link rel="canonical" href="{direccion}">', self.html)
+        self.assertIn(f'<meta property="og:url" content="{direccion}">', self.html)
+        self.assertIn(f'<meta property="og:image" content="{direccion}{self.marca["compartir"]}">', self.html)
+        # El manifiesto, con rutas relativas: se instala igual en la dirección oficial y en la anterior
+        manifiesto = (FRONTAL / 'manifest.webmanifest').read_text(encoding='utf-8')
+        self.assertNotIn('://', manifiesto)
+
+    def test_el_enlace_de_tus_lineas_lleva_la_direccion_oficial(self):
+        self.assertIn('enlaceDeFavoritas(baseCompartir(location), vl.favoritas)', (FRONTAL / 'favoritas.js').read_text(encoding='utf-8'))
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        guion = ("const m = await import(process.argv[2] + '/marca.js');\n"
+                 "const l = (protocol, origin, pathname) => ({ protocol, origin, pathname });\n"
+                 "console.log(JSON.stringify([m.baseCompartir(l('https:', 'https://transporte.andersein.com', '/')),\n"
+                 "  m.baseCompartir(l('https:', 'https://localhost', '/')), m.baseCompartir(l('capacitor:', 'capacitor://localhost', '/')),\n"
+                 "  m.baseCompartir(l('http:', 'http://127.0.0.1:8080', '/index.html'))]));\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'base.mjs').write_text(guion, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'base.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        oficial = 'https://gipuzkoa.garaiz.eus/'
+        self.assertEqual(json.loads(r.stdout), [oficial, oficial, oficial, 'http://127.0.0.1:8080/index.html'])

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala el despliegue nocturno de gipuzkoa mugituz (#91). Se ejecuta como root desde esta carpeta:
+# Instala el despliegue nocturno de Garaiz (#91). Se ejecuta como root desde esta carpeta:
 #   sudo sh plataforma/despliegue/nocturno/instalar.sh
 # Copia (no enlaza) el guion: ni as ni el equipo pueden cambiar lo que se ejecuta con sudo sin volver a instalar.
 set -eu

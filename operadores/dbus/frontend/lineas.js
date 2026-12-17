@@ -3,9 +3,10 @@
    Los avisos de los operadores se piden cada 10 min y se pintan donde haya una línea a la vista. */
 import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
-import { claveFav, colorLinea, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto, conUbicacion } from './salidas.js';
+import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto, conUbicacion } from './salidas.js';
 import { hhmm } from './horarios.js';
 import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
+import { pedirJson, falloDe, htmlEsqueleto, crearNotaFallo } from './carga.js';
 
 export const REFRESCO_AVISOS_MS = 600000;
 // Los que tienen líneas (pestaña Líneas): la bici no
@@ -35,18 +36,24 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     }
 
   const gruposEnLineas = () => GRUPOS_LINEAS.filter(verGrupo);
+  // #140: mientras carga, un esqueleto; si una sección falla, la nota dice si es la conexión o el servidor y ofrece «Reintentar»
+  // (solo pide lo que falta: lo ya cargado se queda). Sin reintentos solos, salvo uno al volver la conexión
+  let falloLineas = null;
+  const notaFallo = crearNotaFallo('vl-fallo', () => cargarLineas(), '#vl-buscador');
+  globalThis.addEventListener?.('online', () => { if (notaFallo.visible()) cargarLineas(); });
   async function cargarLineas() {
     vl.detalle = null;
     pintarCabezaLineas();
-    const faltan = gruposEnLineas().filter((g) => !vl.listas[g]);
-    if (faltan.length) $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('Cargando líneas…')}</p>`;
+    const faltan = gruposEnLineas().filter((g) => !vl.listas[g]), cuerpo = $('#vl-cuerpo');
+    if (faltan.length && !falloLineas) cuerpo.innerHTML = `<p class="sr">${t('Cargando líneas…')}</p><ul class="vl-lista">${htmlEsqueleto(6)}</ul>`;
+    cuerpo.ariaBusy = String(faltan.length > 0);
+    const fallos = [];
     await Promise.all(faltan.map(async (g) => {
-      try {
-        const r = await fetch(`/api/plan/lineas?grupo=${encodeURIComponent(g)}&dias=${DIAS_VENTANA}`);
-        if (r.ok) vl.listas[g] = (await r.json()).lineas;
-      } catch { /* esa sección sale vacía */ }
+      try { vl.listas[g] = (await pedirJson(`/api/plan/lineas?grupo=${encodeURIComponent(g)}&dias=${DIAS_VENTANA}`)).lineas; } catch (e) { fallos.push(falloDe(e)); }
     }));
     if (verGrupo('bici') && !hayEstacionesBici()) await cargarEstacionesBici();
+    cuerpo.ariaBusy = 'false';
+    falloLineas = fallos.length ? { ...fallos[0], espera: Math.max(0, ...fallos.map((f) => f.espera || 0)) || null } : null;
     if (document.body.dataset.vista === 'lineas' && !vl.detalle) pintarListaLineas();
   }
 
@@ -63,12 +70,13 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     const nombre = l.nombre && !plano(destinos).includes(plano(l.nombre)) ? l.nombre : '';
     const apodo = apodoLinea(l);                    // texto pequeño: búho > apodo («Topo») > nombre; al buscar, «Euskotren · Topo»
     return `<li><button class="vl-linea" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}">
-        <span class="placa-linea" style="--c:${colorLinea(l)}">${esc(l.linea)}</span>
+        <span class="placa-linea" style="${esc(estiloPlaca(colorLinea(l)))}">${esc(l.linea)}</span>
         <span class="vl-texto"><b>${esc(destinos || l.nombre || t('Línea {l}', { l: l.linea }))}</b>${esBuho(l) && textoProximo(l, fechaMadrid()) ? `<small>${esc(textoProximo(l, fechaMadrid()))}</small>` : vl.filtro.trim() && GRUPOS[l.grupo] ? `<small>${esc([t(GRUPOS[l.grupo].nombre), apodo].filter(Boolean).join(' · '))}</small>` : apodo ? `<small>${esc(apodo)}</small>` : nombre && destinos ? `<small>${esc(nombre)}</small>` : ''}</span>
         <span class="vl-flecha" aria-hidden="true">›</span></button></li>`;
   }
 
   function pintarListaLineas() {
+    if (falloLineas) notaFallo.mostrar(falloLineas); else notaFallo.ocultar();
     const q = vl.filtro.trim().toLowerCase();
     const coincide = (l) => !q || l.linea.toLowerCase().startsWith(q) || (l.nombre || '').toLowerCase().includes(q)
       || (l.destinos || []).some((d) => d.toLowerCase().includes(q)) || buscaApodo(l, q);
@@ -82,7 +90,8 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
       : Object.keys(GRUPOS).filter(verGrupo).map((g) => {
         if (g === 'bici') return htmlEstacionesBici('');
         const { normales, buhos } = repartirBuhos(vl.listas[g] || []);
-        const seccion = (l, nombre, vacio) => `<h2 class="vl-titulo">${esc(tn(l.length, '{g} · 1 línea', '{g} · {n} líneas', { g: nombre }))}</h2>`
+        // Sin respuesta no se sabe cuántas hay: el título, sin número (#140)
+        const seccion = (l, nombre, vacio) => `<h2 class="vl-titulo">${esc(vl.listas[g] ? tn(l.length, '{g} · 1 línea', '{g} · {n} líneas', { g: nombre }) : nombre)}</h2>`
           + (l.length ? `<ul class="vl-lista">${l.map(filaLinea).join('')}</ul>` : vacio);
         return seccion(normales, t(GRUPOS[g].nombre), `<p class="vl-nota">${t('No se pudieron cargar.')}</p>`)
           + (buhos.length ? seccion(buhos, t('Búhos'), '') : ''); }).join('');
@@ -125,6 +134,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
   }
 
   async function abrirLinea(operador, linea) {
+    notaFallo.ocultar();
     $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('Cargando la línea…')}</p>`;
     try {
       const r = await fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`);
@@ -223,7 +233,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     $('#vl-cuerpo').innerHTML = `
       <button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button>
       <div class="vl-ficha">
-        <span class="placa-linea grande" style="--c:${colorLinea(d)}">${esc(d.linea)}</span>
+        <span class="placa-linea grande" style="${esc(estiloPlaca(colorLinea(d)))}">${esc(d.linea)}</span>
         <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc([d.operador_nombre, apodoLinea(d)].filter(Boolean).join(' · '))}</small></div>
         <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? t('Quitar de favoritas') : t('Añadir a favoritas')}">${ESTRELLA_LLENA}</button>
       </div>

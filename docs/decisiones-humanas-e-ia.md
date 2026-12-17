@@ -1,6 +1,6 @@
 # Decisiones humanas y uso de inteligencia artificial
 
-Este documento explica quién ha hecho qué en **gipuzkoa mugituz**. Sirve de base para la sección de uso de IA de la
+Este documento explica quién ha hecho qué en **Garaiz** (hasta el 14/12/2026 se llamaba «gipuzkoa mugituz»). Sirve de base para la sección de uso de IA de la
 memoria de los Premios Open Data Euskadi. Las bases de la sexta edición (2026) piden indicar las herramientas de IA
 utilizadas y las fases en las que intervinieron, y exigen una intervención creativa, técnica o analítica significativa
 de las personas autoras.
@@ -70,6 +70,29 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   publicar la app en App Store y Google Play.
 - **Estudio de la competencia** (Bide+, Rutalo, Euskadi Go) para posicionar el proyecto, sin copiar código, textos ni
   datos de otros ([competencia.md](competencia.md)).
+- **Margen de la llegada (14/12/2026).** Nivel «prudente»: el extremo temprano del intervalo se calibra por línea para
+  que el bus llegue antes de él como mucho 1 de cada 20 veces; centro y extremo tardío sin cambios. Se mide en la
+  página semanal; el arreglo de fondo de las peores líneas es H2 (#264).
+- **Reserva nocturna del evaluador (14/12/2026).** Permiso puntual, no regla general: una tarea programada sin modelo
+  reserva cada noche los días ocultos del evaluador hasta el 21/12 y se apaga sola (#264).
+- **Garaiz visible antes que #140, y gipuzkoa.garaiz.eus como dirección oficial en paralelo con la antigua (14/12/2026).**
+  Cabecera con el símbolo y «garaiz» del dibujo y «gipuzkoa» como texto; favicon de 16 px simplificado. Sin redirigir
+  la dirección antigua hasta decidir cómo pasan los favoritos (#272, #274, #275).
+- **Sin traspaso de favoritos y una sola dirección (14/12/2026).** No se traspasan favoritos ni ajustes al cambiar de
+  dominio, ni se avisa: hoy la app la usa una sola persona, de confianza, y perder lo guardado no importa. Tras la
+  prueba completa en gipuzkoa.garaiz.eus (APTO), `transporte.andersein.com` redirige allí conservando ruta y
+  parámetros, con una redirección temporal (302) en Cloudflare que pasará a permanente cuando lo diga el director.
+  Motivo: una sola dirección antes de las fichas de las tiendas y la promoción (#274 cerrada, orden #279).
+- **La app sin ubicación (15/12/2026, orden #294).** Sobre el diseño del equipo («¿Dónde estás?» una vez, recordado y
+  cambiable con un toque), el director aprobó tres cambios con condiciones: 1) el permiso ya no se pide al abrir, pero
+  si ya estaba concedido se usa sin pedir nada, y la primera pantalla ofrece «Usar mi ubicación» y «Elegir un sitio»
+  igual de visibles; 2) una posición con más de 250 m de error no se pinta como «tú» pero no se descarta: se usa como
+  zona aproximada, se dice que lo es, se ofrece afinar y se sigue intentando mejorar, y el umbral se ajusta con datos;
+  3) cambia la regla de #176: lo elegido a mano manda sobre el GPS hasta que la persona toque ⌖, y se guarda solo en
+  el móvil (#295, #296, #297).
+- **Prioridades desde el 18/12/2026 (16/12/2026).** Primero la posición entre GPS con pausas en paradas y semáforos,
+  nunca en mitad de una rotonda (#326, idea del director a partir de un audio de un usuario); en paralelo, cerrar el
+  uso sin ubicación (#295 → #300); después lo imprescindible del premio (#312, #306) y el empaquetado detrás.
 
 ### 3. Diseño e interfaz
 - **Identidad propia.** Marca y logotipos «gipuzkoa mugituz» del autor, creados por él con ChatGPT. El completo donde
@@ -177,6 +200,16 @@ detectado. Cada uno se convirtió en una prueba de regresión:
   sola: «No podemos dejar una versión desplegada que no funciona». La IA propone que lo haga un guion fijo, sin IA,
   con una regla de sudo de órdenes exactas, y a las 04:00 en vez de a las 2–3 para ir detrás de la copia verificada.
 
+- **Base de experimentos** (14/12/2026). Para volver a mejorar la predicción, el autor acepta que el equipo tenga
+  en la Raspberry una copia de solo lectura del histórico, en un PostgreSQL aparte que solo escucha en la propia
+  máquina. Elige que comparta los límites del equipo (4 GB y 2 núcleos), siempre encendida y renovada a demanda; la
+  regla de sudo la instala él (#91, #263).
+
+- **Garaiz** (14/12/2026). El autor cambia el nombre de la app a «Garaiz» (garaiz.eus) porque «Gipuzkoa Mugituz» es
+  una iniciativa de la Diputación y la app parecería oficial (#265). Elige el lema «Bus, tren y bici de Gipuzkoa, en
+  tiempo real» con la condición de que sea verdad para las tres cosas, el identificador `eus.garaiz.app` para las
+  tiendas y entrega él mismo el logotipo y el icono (#268). La IA propuso los lemas, el identificador y el inventario.
+
 ### 8. Responsabilidad, datos y ética
 - **Titular** de la aplicación, del aviso legal y del contacto.
 - **Fuentes y licencias.** Solo datos abiertos de las administraciones vascas (Moveuskadi, Open Data Euskadi), Renfe
@@ -218,6 +251,8 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 13/12/2026 | De noche se descartan esperas de transbordo de más de 60 min y se ofrece ir a pie si dura ≤ 30 min o llega antes | A las 00:05 se proponía búho y 4 h 30 min esperando al Topo (#251) |
 | 13/12/2026 | No se ofrece una opción que sale igual o antes, llega igual o después y tiene los mismos transbordos o más que otra (horas comparadas en minutos), salvo que ahorre 5 min a pie por cada transbordo de más | Egia → Lasarte proponía «9 › 40 › T1» junto al T1 directo, con la misma salida y la misma llegada (#252) |
 | 13/12/2026 | Los paseos se miden por la red de calles de OpenStreetMap con un cálculo propio en la Raspberry (sin servicios de terceros); un paseo de más de 30 min no va primero si un bus llega como mucho 10 min después; los metros mostrados cuadran con los minutos | «A pie 9 min» de San Pedro a Donibane cruzando la bahía, cuando son 6 km (#255) |
+| 14/12/2026 | Número de línea: si oscurecer el color de la línea un 10 % o menos basta para leer el blanco a 4,5:1, se oscurece y queda blanco; si no, tinta oscura. La misma línea, igual en todas las pantallas | El verde oliva con tinta oscura se veía apagado junto a la 29 y Lurraldebus en blanco (probador, #139) |
+| 14/12/2026 | Si Cerca conserva datos tras perder la conexión, cada paso da su hora de reloj y no minutos, sin «en directo», y se quitan los ya pasados; sin pasos, «Sin datos ahora» | Una fila vieja decía «Hendaia 4 min» una hora después, con el tren ya pasado (probador, #140) |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de

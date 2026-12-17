@@ -1,8 +1,11 @@
 /* Información e idioma: cuarta pestaña de la barra (también desde los créditos); «ES ▾» en la cabecera, y la fila de idiomas
    en la bienvenida e Información, cambian el idioma. `traducirPagina`, `cambiarIdioma` e `idioma` los publica i18n.js (script clásico, cargado antes). */
+import { aplicarMarca } from './marca.js';
+
 export function iniciarInformacion({ abrirVista }) {
   const $ = (s) => document.querySelector(s);
   traducirPagina();
+  aplicarMarca(document, t);
   $('#info-volver').onclick = () => abrirVista('mapa');
   // Texto grande: se guarda en el móvil y se aplica antes de pintar (la clase va en <html> y la pone i18n.js al cargar)
   $('#texto-grande').setAttribute('aria-pressed', String(document.documentElement.classList.contains('grande')));

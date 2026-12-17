@@ -7,7 +7,9 @@ Cada día a ANALISIS_HORA (04:30, después de la copia de las 03:30), con los ú
 2. Evalúa cómo dibujar el bus entre dos GPS (``evaluar-posicion``) y cuántas veces cada criterio diría «ha
    pasado» antes de tiempo (``evaluar-pasos``; el letrero tiene que estar a 0).
 3. Añade una línea a ``metricas_diarias.jsonl`` (la evolución día a día; escritura atómica y lectura que salta
-   líneas rotas sin borrarlas), deja un resumen en
+   líneas rotas sin borrarlas). ``fecha`` es el día local de la pasada y ``generado_utc`` su **inicio** (las 04:30
+   locales en punto si la lanza el bucle: 03:30:00 UTC en invierno); ``terminado_utc`` y ``duracion_s``, cuándo
+   acabó la evaluación. Deja un resumen en
    ``resumen/dbus.json`` y escribe la instantánea del panel de métricas (``panel/``, ver ``panel.py``).
 4. Borra los informes de más de ANALISIS_CONSERVAR días.
 
@@ -33,7 +35,8 @@ try:
 except ImportError:                          # Windows (desarrollo): sin cerrojo
     fcntl = None
 
-from operadores.dbus.backend.prediccion import evaluacion, evaluacion_pasos, evaluacion_posicion, panel
+from operadores.dbus.backend.prediccion import (evaluacion, evaluacion_pasos, evaluacion_posicion,
+                                                evaluacion_reservados, panel)
 from operadores.dbus.backend.prediccion.evaluacion import LOCAL, local, mmss, pct
 from plataforma.comun.config import DATOS, INFORMES
 
@@ -187,9 +190,9 @@ def _anadir_metrica(ruta, fila):
         os.close(descriptor)
 
 
-def ejecutar(dias, conservar, ahora=None):
+def ejecutar(dias, conservar, ahora=None, reloj=lambda: datetime.now(timezone.utc)):
     inicio = time.monotonic()
-    ahora = ahora or datetime.now(timezone.utc)
+    ahora = ahora or reloj()
     hoy = local(ahora).strftime('%Y-%m-%d')
     mostrar(f'Análisis diario: últimos {dias} días')
     llegadas = evaluacion.ejecutar(dias=dias, salida=INFORMES, calibracion=CALIBRACION, mostrar=mostrar,
@@ -202,8 +205,11 @@ def ejecutar(dias, conservar, ahora=None):
         pasos = None
     anterior = fila_anterior(leer_metricas(METRICAS), hoy)
     g = llegadas['metodos']
+    terminado = reloj()
     fila = {'fecha': hoy,
             'generado_utc': ahora.isoformat(timespec='seconds'),
+            'terminado_utc': terminado.isoformat(timespec='seconds'),
+            'duracion_s': round((terminado - ahora).total_seconds()),
             'dias': dias, 'fechas_servicio': llegadas['fechas'], 'llegadas_comparadas': llegadas['comparadas'],
             'llegadas_gps_mae_s': g['retraso_actual']['mae_s'], 'llegadas_gps_2min': g['retraso_actual']['dentro_2min'],
             'llegadas_tramos_mae_s': g['tramos']['mae_s'], 'llegadas_dbus_mae_s': g['dbus']['mae_s'],
@@ -214,6 +220,11 @@ def ejecutar(dias, conservar, ahora=None):
             'margen_cobertura': (llegadas['margen'] or {}).get('cobertura'),
             'margen_anchura_s': (llegadas['margen'] or {}).get('anchura_mediana_s'),
             'posicion': posicion['estrategias'],
+            'parado_mapa': {k: (posicion.get('parado') or {}).get(k) for k in ('n', 'parado', 'causas')}
+            if posicion.get('parado') else None,
+            'll_antes': {k: (llegadas.get('ll_antes') or {}).get('total', {}).get(k)
+                         for k in ('n',) + panel.METODOS} if llegadas.get('ll_antes') else None,
+            'mapa_detras': (posicion.get('mapa_detras') or {}).get('estrategias'),
             'pasos': pasos,
             'informes': [llegadas['carpeta'], posicion['carpeta']]}
     anadir_metrica(METRICAS, fila)
@@ -239,8 +250,11 @@ def escribir_panel(llegadas, posicion, pasos, dias, fila):
     def nombre(sid):
         p = gtfs.parada(sid)
         return p['nombre'] if p else None
-    panel.guardar_panel(PANEL, panel.construir(llegadas, posicion, pasos, dias=dias,
-                                               generado_utc=fila['generado_utc'], nombre_parada=nombre))
+    contenido = panel.construir(llegadas, posicion, pasos, dias=dias, generado_utc=fila['generado_utc'],
+                                nombre_parada=nombre)
+    panel.ocultar_fechas(contenido, evaluacion_reservados.ocultas(datetime.strptime(fila['fecha'], '%Y-%m-%d').date()),
+                         evaluacion_reservados.ORIGEN)
+    panel.guardar_panel(PANEL, contenido)
     panel.guardar_serie(SERIE_LINEAS, panel.fila_serie(fila['fecha'], llegadas.get('resumen') or [],
                                                        posicion.get('por_linea')), informes=INFORMES)
 

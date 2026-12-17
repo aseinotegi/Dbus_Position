@@ -67,7 +67,7 @@ button { font: inherit; color: inherit; }
 }
 .chip .num {
   display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 999px;
-  background: var(--c, var(--verde)); color: #fff; font-size: .85rem; font-weight: 800;
+  background: var(--c, var(--verde)); color: var(--tc, #fff); font-size: .85rem; font-weight: 800;
 }
 .chip .cuenta { font-size: .8rem; color: var(--suave); font-weight: 600; }
 .chip[aria-pressed="true"] { background: var(--amarillo); }
@@ -142,7 +142,7 @@ small.dbus { color: #7a8591; }
 .lista li.vacio { display: block; color: var(--suave); cursor: default; }
 .lista .num {
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--c); color: #fff; font-weight: 800;
+  background: var(--c); color: var(--tc, #fff); font-weight: 800;
 }
 .lista li.antiguo .num { opacity: .5; }
 .lista .info { min-width: 0; }
@@ -209,7 +209,7 @@ small.dbus { color: #7a8591; }
 }
 .rejilla .num {
   display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 50%;
-  background: var(--c, var(--verde)); color: #fff; font-weight: 800; border: 0; cursor: pointer;
+  background: var(--c, var(--verde)); color: var(--tc, #fff); font-weight: 800; border: 0; cursor: pointer;
 }
 .rejilla li.sin-gps .num { background: #c9c9c9; cursor: default; }
 .rejilla li[aria-selected="true"] .num { box-shadow: 0 0 0 3px var(--papel), 0 0 0 6px var(--amarillo); }
@@ -298,7 +298,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .bus2 .num {
   position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% + 12px), calc(-50% - 12px)); min-width: 18px; height: 16px;
   box-sizing: border-box; padding: 0 3px; display: grid; place-items: center; border-radius: 8px; pointer-events: none;
-  background: var(--c); border: 2px solid #fff; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45);
+  background: var(--c); border: 2px solid #fff; color: var(--tc, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.45);
   font: 800 10px/1 -apple-system, "Segoe UI", sans-serif;
 }
 .bus2.antiguo { opacity: .55; }
@@ -343,7 +343,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .pestanas-hoja button[aria-selected="true"] { background: var(--amarillo); }
 .cerca-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .boton-verde, .boton-borde {
-  height: 40px; padding: 0 14px; border-radius: 999px; font-weight: 700; cursor: pointer; font-size: .85rem;
+  height: 44px; padding: 0 14px; border-radius: 999px; font-weight: 700; cursor: pointer; font-size: .85rem;
 }
 .boton-verde { background: var(--verde); color: #fff; border: 0; }
 .boton-borde { background: var(--papel); border: 2px solid var(--verde); color: var(--verde-osc); }
@@ -467,7 +467,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .llegada { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; padding: 8px 0 2px; }
 .llegada .num {
   display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%;
-  background: var(--c); color: #fff; font-weight: 800; font-size: .85rem;
+  background: var(--c); color: var(--tc, #fff); font-weight: 800; font-size: .85rem;
 }
 .llegada .dest { font-weight: 700; font-size: .88rem; }
 .llegada .ref { display: block; font-size: .75rem; color: var(--suave); margin-top: 2px; }
@@ -486,7 +486,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .llegadas li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 7px 0; }
 .llegadas li + li { border-top: 1px solid var(--linea-sep); }
 .llegadas .num { display: grid; place-items: center; min-width: 32px; height: 26px; padding: 0 5px; border-radius: 6px;
-  background: var(--c); color: #fff; font-weight: 800; font-size: .85rem; }
+  background: var(--c); color: var(--tc, #fff); font-weight: 800; font-size: .85rem; }
 .llegadas .dest { font-size: .92rem; line-height: 1.2; }
 .llegadas .min { text-align: right; white-space: nowrap; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .llegadas .min small { display: block; font-weight: 600; font-size: .72rem; color: var(--suave); }
@@ -630,7 +630,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
    Verde del logo propio (#02342e, desde el 7/12/2026; antes el azul #004a91) con estética de app moderna: mapa a pantalla
    completa, tarjetas blancas redondeadas, controles circulares con sombra y una barra de pestañas abajo. */
 :root {
-  --primario: #02342e; --primario-osc: #01231f; --primario-suave: #e2eeeb;   /* el verde del logo «gipuzkoa mugituz» (7/12/2026) */
+  --primario: #02342e; --primario-osc: #01231f; --primario-suave: #e2eeeb;   /* el verde del primer logo propio (7/12/2026); el de Garaiz no obliga a cambiarlo (#268) */
   --tinta: #111418; --suave: #5b6470; --linea-sep: #e6e8ec; --fondo: #f4f5f7;
   --radio: 16px; --sombra: 0 2px 12px rgba(16, 24, 40, .14); --sombra-fuerte: 0 8px 28px rgba(16, 24, 40, .22);
   --verde: #2b7a14; --verde-osc: #1f5c0e;
@@ -670,7 +670,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .barra-pestanas { display: flex; justify-content: space-around; height: calc(64px + env(safe-area-inset-bottom));
   padding: 6px 8px env(safe-area-inset-bottom); background: #fff; box-shadow: 0 -1px 0 var(--linea-sep); z-index: 950; }
 .pestana-app { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  border: 0; background: none; color: #8a929c; font-size: max(min(.74rem, 3.3vw), .62rem); font-weight: 700; cursor: pointer; border-radius: 12px; }   /* 5 etiquetas: nunca más anchas que su quinto de pantalla (ni con la letra del sistema grande) */
+  border: 0; background: none; color: var(--suave); font-size: max(min(.74rem, 3.3vw), .62rem); font-weight: 700; cursor: pointer; border-radius: 12px; }   /* 5 etiquetas: nunca más anchas que su quinto de pantalla (ni con la letra del sistema grande) */
 .pestana-app svg { width: 24px; height: 24px; flex: none; fill: currentColor; }   /* flex: none: con la fila de 900 px el texto largo («Favoritos») no encoge el icono a 0 */
 .pestana-app[aria-current="page"] { color: var(--primario); }
 .pestana-app[aria-current="page"] svg { background: var(--primario-suave); border-radius: 10px; padding: 2px 12px; width: 48px; }
@@ -696,7 +696,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .vl-texto small { color: var(--suave); font-size: .8rem; margin-top: 2px; }
 .vl-flecha { color: #b0b6be; font-size: 1.6rem; }
 .vl-nota { color: var(--suave); font-size: .85rem; margin: 14px 2px; }
-.vl-volver { border: 0; background: none; color: var(--primario); font-weight: 700; padding: 10px 0; cursor: pointer; font-size: .95rem; }
+.vl-volver { border: 0; background: none; color: var(--primario); font-weight: 700; padding: 10px 0; min-height: 44px; min-width: 44px; cursor: pointer; font-size: .95rem; }
 .vl-ficha { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px; background: #fff;
   border-radius: var(--radio); box-shadow: 0 1px 2px rgba(16,24,40,.06); }
 .vl-estrella { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; display: grid; place-items: center; }
@@ -743,7 +743,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   .cabecera { height: 64px; }
   /* Q30 (#184): la barra ocupa el hueco entre la marca y los controles (ya no va centrada con 548 px fijos): nunca tapa «ES ▾» ni «Transportes» */
   .barra-pestanas { position: absolute; top: 8px; left: var(--hueco-izq); right: var(--hueco-der); margin: 0 auto; width: max-content; max-width: calc(100% - var(--hueco-izq) - var(--hueco-der));
-    height: 48px; gap: 4px; padding: 4px; border-radius: 14px; background: var(--fondo); box-shadow: none; }
+    height: 52px; gap: 4px; padding: 4px; border-radius: 14px; background: var(--fondo); box-shadow: none; }
   .pestana-app { position: relative; flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 0 16px; font-size: .9rem; }
   .pestana-app[aria-current="page"] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .pestana-app[aria-current="page"] svg { background: none; padding: 0; width: 22px; }
@@ -914,7 +914,7 @@ body[data-vista="lineas"] .favoritas-mapa, body[data-vista="favoritos"] .favorit
 
 /* Cerca con todos los operadores */
 .cerca-tarjeta h3 { margin: 0; }
-.cerca-cab { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.cerca-cab { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
 .cerca-cab .muestra .ip { width: 28px; height: 28px; }
 .cerca-cab small.nombre { display: block; }
 .cerca-tarjeta { margin-bottom: 10px; }
@@ -1016,7 +1016,7 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="favoritos"] .chip-linea
 .leaflet-marker-icon.icono-parada.t-tren .ip svg { width: 13px; height: 13px; }
 /* «Acerca de los datos»: lo técnico, plegado */
 .acerca { margin-top: 12px; border-top: 1px solid var(--linea-sep); padding-top: 8px; }
-.acerca > summary { cursor: pointer; color: var(--suave); font-size: .85rem; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+.acerca > summary { cursor: pointer; color: var(--suave); font-size: .85rem; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 
 /* ================================================================== mapa a pantalla completa (7/12/2026) */
 /* En Mapa no hay hoja de vehículos (el recuento es un dato interno; con ?diag=1 sigue) */
@@ -1065,7 +1065,7 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .op-puntos i:first-child { margin-left: 0; }
 .op-flecha { font-size: .7rem; color: var(--suave); }
 .menu-operadores { top: 8px; right: 10px; }
-#btn-ubicacion { width: 40px; height: 40px; }
+#btn-ubicacion { width: 44px; height: 44px; }
 #btn-ubicacion svg { width: 20px; height: 20px; flex: none; }
 @media (min-width: 900px) { .menu-operadores { top: 8px; right: 20px; } }
 
@@ -1114,11 +1114,21 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .punto-elec { background: var(--bici-elec); }
 .punto-mec { background: var(--bici-mec); margin-left: 2px; }
 
-/* logo propio: el completo en la cabecera; si no cabe (pantallas muy estrechas), solo el símbolo */
-.marca img { display: block; height: 34px; width: auto; }
+/* Logo de Garaiz en la cabecera (#268): símbolo y «garaiz» del dibujo (garaiz.svg, viewBox de 371×116 unidades) y debajo
+   «gipuzkoa» en texto, en el sitio del rótulo del dibujo. --u es lo que mide una unidad del dibujo: «garaiz» (261 unidades)
+   mide al menos lo que medía «gipuzkoa» en el logo anterior (111 px en el móvil, 130 px desde 900 px). El texto, 11 px o más.
+   Entre 340 y 359 px, algo menor para que no se monte con «EU ▾»; por debajo de 340 px, solo el símbolo */
+.cabecera .marca { --u: .43px; }
+.marca-rotulo { position: relative; display: block; }
+.marca img { display: block; width: auto; }
+.marca-logo { height: calc(116 * var(--u)); }
+.marca-territorio { position: absolute; left: calc(110 * var(--u)); top: calc(83 * var(--u)); font-size: 13px; line-height: 1;
+  font-weight: 800; letter-spacing: -.01em; text-transform: lowercase; color: #003F40; white-space: nowrap; }
 .marca .marca-simbolo { display: none; }
-@media (max-width: 340px) { .marca .marca-logo { display: none; } .marca .marca-simbolo { display: block; height: 32px; } }
-@media (min-width: 900px) { .marca img { height: 40px; } }
+@media (max-width: 400px) { .cabecera { padding: 0 12px; } }
+@media (max-width: 359px) { .cabecera .marca { --u: .38px; } }
+@media (max-width: 339px) { .marca .marca-rotulo { display: none; } .marca .marca-simbolo { display: block; height: 32px; } }
+@media (min-width: 900px) { .cabecera .marca { --u: .51px; } .marca-territorio { font-size: 15px; } }
 
 .bici-punto { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
   background: #0e9f8e; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
@@ -1141,9 +1151,9 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 /* Móvil: sin + y − (se hace zoom con los dedos; queda ⌖) y los créditos plegados en un botón «i» */
 @media (max-width: 899px) {
   .controles-abajo, body[data-vista="mapa"]:not(.diag) .controles-abajo { display: none !important; }
-  /* Créditos del mapa: botón «i» de 44 px arriba a la derecha, bajo el de ubicación (12 + 40 + 8 px). Hojas y fichas salen por
+  /* Créditos del mapa: botón «i» de 44 px arriba a la derecha, bajo el de ubicación (12 + 44 + 8 px). Hojas y fichas salen por
      abajo, así que nunca lo tapan, y siempre que se ve el mapa hay un crédito a un toque (ODbL, #147) */
-  .leaflet-control-attribution.compacta { position: relative; width: 44px; height: 44px; margin: 60px 10px 0 0 !important; padding: 0;
+  .leaflet-control-attribution.compacta { position: relative; width: 44px; height: 44px; margin: 64px 10px 0 0 !important; padding: 0;
     overflow: hidden; background: none; box-shadow: none; font-size: 0; line-height: 0; color: transparent; cursor: pointer; }
   .leaflet-control-attribution.compacta::before { content: 'i'; position: absolute; inset: 7px; display: grid; place-items: center;
     border-radius: 50%; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.25);
@@ -1181,6 +1191,8 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .vista-info p + p { margin-top: 8px; }
 .info-logo { display: block; height: 56px; width: auto; margin: 10px 0 14px; }
 .info-lema { font-size: 1rem !important; font-weight: 600; }
+/* Probador del PR #273: el lema quedaba a 3–4 px de la fila de idiomas. Con `.vista-info` delante gana a `.vista-info p { margin: 0 }` */
+.vista-info .info-lema { margin: 0 0 12px; }
 .info-fuentes { margin: 0; padding-left: 18px; }
 .info-fuentes a, .vista-info p a { color: var(--primario); font-weight: 650; }
 .info-version { margin-top: 22px !important; text-align: right; font-size: .72rem !important; color: var(--suave, #777) !important; }
@@ -1306,7 +1318,7 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .idioma-fila button { flex: 1 1 0; min-width: 0; padding: 0 6px; text-align: center; border: 1px solid var(--linea-sep); background: #fff; font-size: .88rem; }
 .idioma-fila button[aria-current="true"] { background: var(--primario); border-color: var(--primario); color: #fff; }
 
-/* ↻ de «¿A dónde vas?» (#236): en la cabecera de la hoja, a la izquierda de «Ver mapa», 44×44 px (en px: no crece con la letra
+/* ↻ de «¿A dónde vas?» (#236): en la cabecera de la hoja, a la izquierda de «Ocultar lista», 44×44 px (en px: no crece con la letra
    y su hueco es fijo). El asa le reserva el sitio; al caducar solo cambia de color, así que el título se parte igual */
 .adv-recargar { position: absolute; z-index: 2; top: calc(var(--alto-asa, 64px) / 2 - 18px); right: calc(22px + var(--ancho-ver, 96px));
   width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1.5px solid var(--linea-sep); background: var(--papel);
@@ -1322,3 +1334,40 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
   .adv-recargar { right: 14px; top: calc(var(--alto-asa, 64px) / 2 - 22px); }
   .hoja-buses:has(.adv-recargar:not([hidden])) .hoja-asa { padding-right: 70px; }
 }
+
+/* #139: accesibilidad para las tiendas. Bordes de control a 3:1 sobre blanco (WCAG 1.4.11); los separadores siguen claros */
+:root { --borde-control: #767f8a; }
+.selector-operadores, .selector-idioma, .cab-info, .adv-recargar, .texto-grande, .idioma-fila button, .chip, .vl-dia, .vl-desde select,
+.vl-sentidos.muchos .vl-sentido, .adonde input, .adv-hora-campo input { border-color: var(--borde-control); }
+/* Enlaces de Información de 44 px de alto (también los cortos, como «dBizi») */
+.info-fuentes a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.leaflet-container a.leaflet-popup-close-button { width: 44px; height: 44px; font: 24px/44px Tahoma, Verdana, sans-serif; }
+.popup-parada .parada-card h3 { padding-right: 22px; }        /* la ★ no queda bajo la × de 44 px */
+/* La «i» de «Acerca de los datos», fuera del <summary> (un botón dentro de otro no lo leen bien los lectores) */
+.acerca-caja { position: relative; }
+.acerca-caja > .acerca-i { position: absolute; top: 9px; right: 0; }
+@media (max-width: 899px) { .acerca-caja .acerca > summary { padding-right: 48px; } }
+@media (max-width: 899px) {
+  .leaflet-control-attribution.compacta:not(.abierta) > * { visibility: hidden; }   /* plegados, sus enlaces no reciben el foco */
+  .leaflet-control-attribution.compacta:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; border-radius: 50%; }
+}
+
+/* #140: esqueleto mientras carga (no es contenido: aria-hidden; el contenedor lleva aria-busy) y la nota de fallo con «Reintentar» */
+.esqueleto { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; list-style: none; }
+div.esqueleto { background: #fff; border-radius: var(--radio, 12px); margin-bottom: 10px; min-height: 72px; }
+.esq-placa, .esq-texto { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #e6e8ec 25%, #f1f2f4 50%, #e6e8ec 75%);
+  background-size: 200% 100%; animation: esqueleto 1.4s ease-in-out infinite; }
+.esq-placa { width: 34px; height: 24px; border-radius: 6px; flex: none; }
+.esq-texto { flex: 1; max-width: 60%; }
+@keyframes esqueleto { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .esq-placa, .esq-texto { animation: none; } }
+.carga-fallo p { margin: 0; }
+.carga-fallo.activa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; padding: 10px 12px; border-radius: 12px;
+  background: #fff4e5; border: 1px solid #c25e00; color: var(--tinta); font-size: .9rem; }
+.carga-fallo.activa p { flex: 1 1 12em; }
+.carga-fallo .boton-borde { min-height: 44px; min-width: 44px; padding: 0 16px; font-weight: 600; }
+.carga-fallo .boton-borde[aria-disabled="true"] { border-color: var(--borde-control); color: var(--suave); cursor: default; }
+#vl-fallo.activa { margin: 8px 14px 0; }
+/* Lo que sigue a la vista tras un fallo: los minutos en gris (son de antes; la nota dice de cuándo) */
+.cerca-tarjeta.viejo .llegadas .min, .cerca-tarjeta.viejo .llegadas .min * { color: var(--suave); }
+html.grande #vl-fallo { zoom: 1.2; }

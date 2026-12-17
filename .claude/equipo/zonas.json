@@ -25,7 +25,8 @@
       "docs/equipo/**",
       "tests/test_uso.py",
       "tests/test_nucleo.py",
-      "docs/producto/**"
+      "docs/producto/**",
+      "docs/premios/**"
     ],
     "backend": [
       "plataforma/__init__.py",
@@ -56,7 +57,8 @@
       "operadores/dbus/backend/tiempo_real.py",
       "tests/operadores/**",
       "docs/modelos/**",
-      "experimentos/**"
+      "experimentos/**",
+      "docs/equipo/cuadernos/modelos-investigador.md"
     ],
     "modelos-evaluador": [
       "operadores/dbus/backend/prediccion/evaluacion*.py",
@@ -69,7 +71,8 @@
       "tests/operadores/dbus/generar_muestra.py",
       "docs/modelos/06-evaluacion-e-iteracion.md",
       "docs/modelos/experimentos/**",
-      "experimentos/reservado/**"
+      "experimentos/reservado/**",
+      "docs/equipo/cuadernos/modelos-evaluador.md"
     ],
     "frontend": [
       "operadores/*/frontend/**",
@@ -98,7 +101,9 @@
       "docs/despliegue-raspberry.md",
       "docs/calidad/operacion.md",
       "LICENSE",
-      "tests/plataforma/test_despliegue_nocturno.py"
+      "tests/plataforma/test_despliegue_nocturno.py",
+      "tests/plataforma/test_base_experimentos.py",
+      "docs/equipo/cuadernos/operacion.md"
     ],
     "revisor": [
       "docs/calidad/README.md",

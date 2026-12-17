@@ -28,9 +28,26 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     h.classList.remove('mitad', 'baja');   // la media altura de un viaje (planifica.js) se deja al mover la hoja a mano
     h.dataset.abierta = String(nueva);
     if (nueva) fuera.alSubirHoja?.();      // subir la hoja (asa, arrastre o «Ver lista») cierra el seguimiento de un bus
-    $('#hoja-asa').setAttribute('aria-expanded', String(nueva));
-    $('#hoja-boton').textContent = t(nueva ? 'Ver mapa ▾' : 'Ver lista ▴');
+    $('#hoja-boton').textContent = t(nueva ? 'Ocultar lista ▾' : 'Ver lista ▴');
+    ponerAsa();
   }
+  // #139: en el móvil el nombre del asa es lo que se ve («Ver lista» / «Ocultar lista», WCAG 2.5.3) y dice si está abierta. En el
+  // ordenador la lista no se oculta: la cabecera no anuncia estado ni otro nombre que su texto, y no está en el orden del tabulador
+  const ancho = matchMedia('(min-width: 900px)');
+  function ponerAsa() {
+    const asa = $('#hoja-asa'), abierta = $('#hoja-buses').dataset.abierta === 'true';
+    if (ancho.matches) {
+      ['aria-label', 'aria-expanded', 'aria-controls'].forEach((a) => asa.removeAttribute(a));
+      asa.tabIndex = -1;
+      return;
+    }
+    asa.removeAttribute('tabindex');
+    asa.setAttribute('aria-controls', 'hoja-cuerpo');
+    asa.setAttribute('aria-expanded', String(abierta));
+    asa.setAttribute('aria-label', t(abierta ? 'Ocultar lista' : 'Ver lista'));
+  }
+  ponerAsa();
+  ancho.addEventListener('change', ponerAsa);
   // Tocar la cabecera abre o cierra; arrastrarla, también. El arrastre no llega al navegador (con «touch-action: none»),
   // que antes lo tomaba por «tirar para recargar» y recargaba la página.
   const asa = $('#hoja-asa');

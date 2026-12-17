@@ -35,9 +35,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ..comun.identidad import USER_AGENT
+
 URL_EXTRACTO = 'https://download.geofabrik.de/europe/spain/pais-vasco/pais-vasco-latest.osm.pbf'
 SERVIDOR = 'download.geofabrik.de'
-USER_AGENT = 'Gipuzkoa-tiempo-real/1.0'
 ARCHIVO = 'pais-vasco.osm.pbf'
 DIAS = 7                                  # Geofabrik lo rehace a diario; las capas, cada semana
 MAX_BYTES = 300_000_000                   # hoy ~70 MB: más es una respuesta que no es el extracto

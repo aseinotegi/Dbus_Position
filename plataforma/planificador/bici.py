@@ -24,10 +24,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from ..comun.identidad import USER_AGENT
 from . import osm
 
 GBFS = 'https://sansebastian.publicbikesystem.net/customer/gbfs/v2/es/'
-USER_AGENT = 'Gipuzkoa-tiempo-real/1.0'
 TTL_ESTADO_S = 30
 TTL_INFO_S = 3600
 MAX_VIEJO_S = 600

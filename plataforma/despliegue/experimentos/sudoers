@@ -1,0 +1,6 @@
+# Base de experimentos de Garaiz (#91). Solo estas órdenes exactas, como as, sin argumentos libres:
+# los días reservados llegan por la entrada estándar y el guion los valida.
+# Lo instala plataforma/despliegue/experimentos/instalar.sh en /etc/sudoers.d/030_mugituz-experimentos.
+Defaults!/usr/local/sbin/mugituz-experimentos env_reset, !setenv
+equipo ALL=(as) NOPASSWD: /usr/local/sbin/mugituz-experimentos preparar, /usr/local/sbin/mugituz-experimentos reservar, /usr/local/sbin/mugituz-experimentos estado, /usr/local/sbin/mugituz-experimentos conexion-investigacion, /usr/local/sbin/mugituz-experimentos conexion-evaluacion, /usr/local/sbin/mugituz-experimentos arrancar, /usr/local/sbin/mugituz-experimentos parar
+direccion ALL=(as) NOPASSWD: /usr/local/sbin/mugituz-experimentos estado

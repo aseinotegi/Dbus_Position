@@ -1,7 +1,7 @@
 /* «Seguimiento»: el vehículo que llega a una parada, con halo, destino y recorrido con flechas hasta ella. Un solo
    patrón para Tus paradas, Cerca y la ficha de parada: se le da {viaje, parada, grupo, linea, destino} (más el color
    con que se dibuja) y pinta en la capa que se le pasa. Nunca dibuja un vehículo que no existe ni un recorrido en línea recta. */
-import { esc } from './util.js';
+import { esc, varsPlaca } from './util.js';
 import { tintaSobre, destinoCorto, anteriorDelCoche } from './salidas.js';
 
 // El vehículo de ese viaje: Dbus por su viaje_id; trenes por el viaje que da el planificador
@@ -94,7 +94,7 @@ export function crearSeguimiento({ estado, L, capa, alCambiar }) {
     const halo = L.circleMarker(pos, { pane: 'tramos', radius: 22, color: c, weight: 3, fillColor: c, fillOpacity: 0.15, interactive: false }).addTo(capa);
     const destino = L.marker(pos, { pane: 'lineaSel', interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'destino-bus', iconSize: null, iconAnchor: [0, 0],
-        html: `<span style="--c:${c};color:${tintaSobre(c)}">→ ${esc(destinoCorto(seg.destino))}</span>` }) }).addTo(capa);
+        html: `<span style="${esc(varsPlaca(c))};color:var(--tc)">→ ${esc(destinoCorto(seg.destino))}</span>` }) }).addTo(capa);
     estado.siguen.set(clave, [halo, destino]);
     return 'vivo';
   }

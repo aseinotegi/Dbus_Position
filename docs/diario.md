@@ -1,8 +1,160 @@
 # Diario del proyecto
 
+Hasta el 14/12/2026 el proyecto se llamaba «gipuzkoa mugituz»; desde entonces, **Garaiz**
+([gipuzkoa.garaiz.eus](https://gipuzkoa.garaiz.eus)).
+
 Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba. Versiones en
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
+
+## 16/12/2026 (miércoles) · v0.82.2 · Límite por IP con varias personas tras la misma red (#318, PR #323)
+- backend-datos de principio a fin (firmado «Agente: backend»). Revisor: APROBADO en la vuelta 1. Sin probador: no
+  cambia lo que se ve.
+- Medido en local: una apertura hace 52 peticiones en 10 s; cinco a la vez, 410, y con la ráfaga de 300 se
+  rechazaban 11. Ráfaga a 600; ritmo de 600/min por IP, cubo del planificador y tope de 48 simultáneas, igual.
+- Pendiente (revisor): el margen sostenido estimado es fino (550 frente a 600/min); medir en producción antes de las
+  fechas del jurado. #303 (menos peticiones de recorridos) lo ampliará.
+
+## 16/12/2026 (miércoles) · v0.82.1 · Moveuskadi por la URL pública si falla la directa (#314, PR #321)
+- backend-datos de principio a fin. Revisor: APROBADO en la vuelta 1 con tres retoques no bloqueantes, hechos en la
+  vuelta 2 (403 reintentable, comprobado con una petición real; `geturl()` en el registro; descripción). Sin probador:
+  no cambia lo que se ve.
+- Un solo reintento, solo con 403/404 o error de red; la clave del feed sigue siendo la URL directa (idempotencia).
+- Pendiente (revisor): contar los reintentos en el estado o avisar con el vigilante si la directa cae para siempre.
+
+## 15–16/12/2026 · sin versión · Órdenes #285, #294, #305 y #324; prioridades nuevas (#326)
+- #285: análisis de modern-web-guidance por frontend; el director eligió la opción (a), adoptarlo tras el
+  lanzamiento como consulta voluntaria, versión fijada y telemetría apagada (#311). Arreglos a la lista: #306
+  (imprescindible) y #307–#310.
+- #294: el probador recorrió la app sin ubicación (tres modos, cambio de idea, sin conexión) y el estratega diseñó
+  «¿Dónde estás?»; pila #295–#303. El director aprobó con condiciones tres cambios (permiso no al abrir, umbral de
+  250 m como zona aproximada, lo elegido a mano manda hasta ⌖); van en decisiones.
+- #295 (PR #322): BLOQUEADO dos veces por el mismo asunto (⌖ frente al lugar elegido). Regla de las dos vueltas:
+  el estratega escribió la regla completa (copiada en el PR) para la vuelta 3. #296 y #303, a medias en sus ramas.
+- #305 (Premios de Datos Abiertos de Euskadi): Parte A («cumplimos si…», categoría General, ≈ 9,75/20 hoy), Parte C
+  (#312–#318) y Parte B (borradores en `docs/premios/`, PR #320), con la memoria reescrita según el enfoque del
+  director y la declaración de IA con su control humano y sin ocultar que los agentes fusionan sin aprobar cada cambio.
+- Aprobados: #319 (disponibilidad, «sin comprobar» hasta la prueba de reinicio del director), #321 (Moveuskadi por la
+  URL pública si la directa da 403/404), #323 (ráfaga por IP de 300 a 600).
+- #324: desarrollos parados el 15/12 por la tarde con el uso semanal en el 79 %; todo en punto limpio. Solo
+  incidencias y peticiones del director hasta el viernes 18/12 a las 18:00.
+- 16/12: despliegue nocturno de la v0.82.0 correcto (tras el `aprobar` del director); etiqueta v0.82.0. Reserva
+  nocturna del evaluador: ok.
+- Incidencias de proceso: dos tandas de navegador coincidieron una vez (frontend-cerca-1 y frontend-mapa-1); anotado
+  en sus cuadernos.
+
+## 14/12/2026 (lunes) · v0.82.0 · Estados de carga y error, y bienvenida sin esperas (#140, #282; PR #286)
+- frontend-cerca-1 de principio a fin. Revisor: BLOQUEADO en la vuelta 1 (una fila vieja decía «en directo», contra
+  la regla C1), APROBADO en las vueltas 2 y 3. Probador APTO, con una propuesta que el equipo hizo obligatoria antes
+  de fusionar: una fila vieja daba «4 min» una hora después.
+- Decisión del equipo (IA): los datos conservados tras un fallo pasan de minutos a hora de reloj y se quitan los
+  pasos ya pasados; si no queda ninguno, «Sin datos ahora». Responde a la pregunta al director de si ocultar la lista
+  pasado un tope.
+- La bienvenida esperaba a cuatro peticiones en cadena; ahora sale entre 0,5 y 1,2 s. Las paradas se reintentan 3
+  veces (10, 30, 90 s) y paran; con 429 no se pide hasta pasado Retry-After.
+- Pendiente (propuestas del probador): cuenta atrás de «prueba en N s», aviso en el mapa mientras cargan las paradas,
+  repetición de «No se pudieron cargar» en Líneas. Euskera «Duela N min-ko datuak» a B6.
+
+## 14/12/2026 (lunes) · sin versión · Tope del humo de la CI de 15 a 25 min (Q40, PR #288)
+- El humo del frontend tardaba 14,5 min con un tope de 15 y se canceló en #287; un trabajo cancelado deja «Calidad
+  obligatoria» en rojo y la noche sin despliegue. operacion sube el tope con su prueba; el revisor abre Q40 (sigue
+  abierto hasta la matriz por idioma o un aviso automático). Solo CI: no sube versión.
+
+## 14/12/2026 (lunes) · v0.81.3 · Parte de operacion de la orden #276 (PR #287)
+- LICENSE con «Garaiz (antes «gipuzkoa mugituz»)» (paréntesis pendiente de confirmar por el director), textos de los
+  guiones y unidades sin renombrar nada interno, y User-Agent común en vigilancia y despliegue (copiado en el guion,
+  que no importa el paquete, con prueba de igualdad). Para que producción lo use, el director reinstala el guion
+  nocturno cuando quiera. Revisor APROBADO a la primera.
+- Riesgo visto por el revisor: el humo del frontend tarda ~14,5 min con un tope de 15 y se canceló una vez; va a
+  operacion antes de fusionar #286, que añade comprobaciones al humo.
+
+## 14/12/2026 (lunes) · v0.81.2 · Un solo User-Agent «Garaiz» y títulos de la API (#276, PR #284)
+- backend-datos-1: `plataforma/comun/identidad.py` con el User-Agent común para las siete peticiones a terceros y
+  títulos «Garaiz · API» y «Garaiz · Planificador». Revisor APROBADO a la primera; sin probador (no cambia nada visible
+  en la app). Quedan dos User-Agent de operacion (despliegue nocturno y vigilante), en su PR. PR #283 del maestro
+  (README y documentación) fusionado sin versión.
+
+## 14/12/2026 (lunes) · sin versión · Nombre antiguo fuera de lo público (orden #276, parte del maestro)
+- Inventario publicado en #276: casi todo «mugituz» es historia (CHANGELOG, diario, plan) o interno (órdenes
+  `mugituz-despliegue`/`mugituz-experimentos`, túnel, repositorio), que se queda. Se cambia el README (presenta
+  Garaiz y su dirección), el título de CLAUDE.md, tres agentes, competencia y una nota al principio del diario y de
+  decisiones. Backend (títulos de la API y un solo User-Agent «Garaiz») y operacion (LICENSE) van en sus PR.
+- Redirección temporal de transporte.andersein.com a gipuzkoa.garaiz.eus puesta por el director y comprobada; órdenes
+  #279 y #275 cerradas (PR #281). Fallos menores de la prueba completa en #282.
+- En marcha: frontend-cerca-1 con #140 y la bienvenida tardía (#282), backend-datos-1 con lo suyo de #276. La
+  propuesta de destinos recientes (#280, solo diseño) va cuando haya hueco, antes del 18/12.
+
+## 14/12/2026 (lunes) · Una sola dirección: transporte.andersein.com redirige a gipuzkoa.garaiz.eus (#279)
+- Orden #279: sin traspaso de favoritos (#274 cerrada con la decisión del director). Prueba completa del probador en
+  la dirección nueva con v0.81.1: APTO, sin fallos serios; los cuatro menores van a una tarea de frontend.
+- Redirección puesta por el director en Cloudflare (regla «transporte → garaiz» en andersein.com): 302, conserva ruta
+  y parámetros; se comprobó con `/?favoritas=dbus%3A5` y `/salud?prueba=1`. Pasará a 301 cuando lo diga el director.
+- Nada propio depende ya de la dirección antigua: sin service worker, sin Capacitor todavía, andersein.com no la
+  enlaza y `/estado` pasa a mirar `https://gipuzkoa.garaiz.eus/salud`. La app instalada desde la antigua se abre
+  como pestaña del navegador: hay que reinstalarla desde la nueva.
+
+## 14/12/2026 (lunes) · v0.81.1 · La app habla de sí misma con gipuzkoa.garaiz.eus (#275, PR #278)
+- frontend-marca-2: dirección por territorio en `marca.js` (canonical, og:url, og:image y el enlace de compartir de
+  Tus líneas; en http de desarrollo, el propio sitio). Sin redirección ni cambios en datos guardados (#274). Punto del
+  favicon de 16 px a 4×4 (decisión del director) y margen del lema en Información (propuesta del probador en #273).
+- Revisor APROBADO y probador APTO a la primera. Pendiente: prueba completa en la dirección nueva tras el despliegue
+  (criterio 1 de #275) y el esquema https de Android al empaquetar con Capacitor (observación del revisor).
+- Orden #277 (repositorio privado) retirada por el director; cerrada sin hacer nada.
+
+## 14/12/2026 (lunes) · v0.81.0 · Garaiz visible y logo (#268, #272; PR #273)
+- Orden de la dirección #272: el nombre y el logo nuevos van por delante de #140; el director pidió desplegarlo hoy a
+  mano. frontend-marca hizo el PR; tras ver las capturas, el director pidió cuatro cambios (cabecera con «gipuzkoa»
+  como texto ≥ 11 px, logo más grande, maskable un 9 % menor, favicon de 16 px sin aguja), que hizo frontend-marca-2.
+  Aceptó tres desviaciones: sin modo oscuro en la app, pantalla de carga del manifiesto, lema en Información.
+- Hacia las 12:47–12:50 (14/12) se pararon solos el revisor del PR #273 y frontend-marca (ya entregado); nadie los paró y el uso estaba en normal (62 % semanal). Coincide con el reinicio de la ventana de 5 h (12:40). Se relanza frontend-marca-2 con la nota de relevo.
+- Orden #275: gipuzkoa.garaiz.eus responde desde hoy (Cloudflare, del director); la dirección antigua sigue sin
+  redirigir. La app hablará de sí misma con la dirección nueva en un PR aparte, con el punto del favicon de 16 px.
+  Favoritos al cambiar de dominio: #274 (espera-director).
+- Permiso puntual del director (no regla general): tarea nocturna de `equipo` a las 00:05, sin modelo, que reserva
+  los días del evaluador para la base de experimentos (instalada hoy) y se apaga sola a partir del 22/12; registro de
+  una línea por noche sin fechas. Margen «prudente» elegido por el director (#264): PR #271, espera al veredicto.
+
+## 14/12/2026 (lunes) · v0.80.4 · Accesibilidad para las tiendas (#139, PR #270)
+- frontend-fichas-1 de principio a fin: revisor tres vueltas (bloqueo por placas sin `estiloPlaca` y axe sin huella;
+  luego APROBADO dos veces) y probador dos vueltas (CAMBIOS: número del bus del mapa en blanco junto a la placa oscura,
+  y asa que anunciaba un estado en el ordenador). Fallos nuevos cada vez: no aplica la regla de las dos vueltas.
+- Decisión del equipo (IA): regla de tinta del 10 % propuesta por el probador; el verde oliva conserva el blanco.
+- axe-core da 0 fallos a 360, 390, 900 y 1280 px en es, eu y en con los datos del humo. Q27 sigue abierto: Safari,
+  móvil real, VoiceOver y TalkBack; número del bus «fantasma», borde de campos y créditos del mapa. Euskera nuevo a B6.
+- Propuesta de margen de #264 C publicada (espera-director): recomendación «prudente», 1 de cada 20 buses perdidos por
+  unos 30 s de espera; las peores líneas por acierto son 46, 36, 37, 24, 31 y 33, no 5, 19 y 16.
+
+## 14/12/2026 (lunes) · v0.80.3 · Medida A de la orden #264 (PR #269) y registro de experimentos (PR #262)
+- **Qué**: modelos-evaluador. LL-ANTES y MAPA-DETRÁS a diario (informe, panel, fila), el método de producción (C)
+  declarado en el panel y la ocultación de días reservados por regla. 13 pruebas (1014). #262: registro de
+  experimentos con H1–H3 literales y las condiciones de #264, H2 primero y sobre C. Días reservados nuevos, solo
+  fuera del repositorio; la base no se podrá preparar hasta que pase el primero.
+- **Revisión**: #262 bloqueado una vez (fichas no literales, fechas a la vista); #269 dos (la ocultación revelaba las
+  fechas; faltaba el cuaderno). Abre Q39. Los cuadernos de modelos y operacion pasan a la zona de su agente.
+- **Accesibilidad (#270)**: bloqueada una vez (placas sin `estiloPlaca` en Cerca y parada, axe-core sin hash, CI sin
+  correr); en arreglo. **Garaiz**: nombre «Garaiz – Gipuzkoa» y subtítulo «Bus, tren y bici, en directo».
+
+## 14/12/2026 (lunes) · v0.80.2 · Parado en el mapa por causa (#106, PR #261)
+- **Qué**: modelos-evaluador. Desglose del «parado en el mapa» (13 % del tiempo el 9/12) por causa, línea y hora, en
+  el informe, el panel y la fila diaria (`parado_mapa`, `terminado_utc`, `duracion_s`). Aditivo en `/api/analitica`;
+  memoria del análisis sin cambios. 13 pruebas (1001). Revisor aprobado a la primera; Q21 al día. Las primeras cifras
+  reales saldrán en la pasada de las 04:30 tras desplegar.
+- **Orden #266**: acuse de #257, #264, #265, #266, #267 y #268. Decisiones del director para Garaiz: lema A (con
+  «tiempo real» verificado para bus, tren y bici, y subtítulo de ≤ 30 caracteres por hacer) e identificador
+  `eus.garaiz.app`; logo e iconos de #268. Base de experimentos (#263) fusionada: la instala el director el 15/12.
+- **Uso**: 14/12 a las 09:10, semanal al 56 %.
+
+## 14/12/2026 (lunes) · Base de experimentos (#91, PR #263) y vuelta a la predicción
+- **Contexto**: el director levanta la pausa para la predicción de los autobuses, antes que la cola de «¿A dónde vas?».
+  El investigador (#260) diagnostica la cola de errores (lo que ve el usuario: 76,5 s, p90 168 s; D, el respaldo,
+  gana en ruta) y deja tres hipótesis registradas antes de cualquier resultado. Para probarlas falta el histórico.
+- **Qué**: operacion (PR #263). `mugituz-experimentos` restaura la copia verificada de las 03:30 en un PostgreSQL 17
+  aparte (127.0.0.1:55432): `exp_completa` (evaluador) y `exp_investigacion` (sin los días reservados), de solo
+  lectura, con regla de sudo de órdenes exactas. Lo instala el director con `instalar.sh` tras el despliegue nocturno.
+  Decisiones del director: dentro del slice de `equipo`, siempre encendida, renovación a demanda. 31 pruebas (988).
+- **Revisión**: revisor bloqueó una vez (falla antes sin hacer; los lectores podían escribir con `lo_*`; `legado_dbus`
+  sin filtrar los días reservados); aprobado en la 2.ª. Q38 abierto hasta la primera `preparar`. Cuadernos nuevos de
+  operacion y modelos-investigador. Sin versión: no cambia lo que se despliega en la app.
 
 ## 14/12/2026 (lunes) · v0.80.1 · El paseo se dibuja por la calle (#255, PR #258)
 - **Qué**: frontend-cerca-3. `trazoPie` en `viaje.js`: dibuja `trazado` si es válido (todo o nada; tope 5000, reducido

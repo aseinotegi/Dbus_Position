@@ -25,6 +25,16 @@ VELOCIDAD_DEFECTO_MS = 4.0       # ~14 km/h: media urbana de bus con paradas
 MAX_PARADAS_ADELANTE = 5
 MIN_MUESTRAS_FRANJA = 3
 MIN_MUESTRAS_TOTAL = 5
+MIN_PASOS_ESPERA = 30      # pasos por una parada para fiarse de su espera estimada (``pasos_por_parada.esperas``)
+_SEMAFOROS = None          # semáforos de OpenStreetMap, leídos una vez (``semaforos.json``)
+
+
+def _semaforos():
+    global _SEMAFOROS
+    if _SEMAFOROS is None:
+        from operadores.dbus.backend.prediccion import semaforos
+        _SEMAFOROS = semaforos.cargar()
+    return _SEMAFOROS
 
 
 def tipo_dia(t_local):
@@ -38,12 +48,15 @@ def clave_franja(t_local):
 
 
 class Predictor:
-    def __init__(self, gtfs, modelo=None):
+    def __init__(self, gtfs, modelo=None, semaforos=None):
         from operadores.dbus.backend.historico.pasos_por_parada import VERSION_MODELO
         self.gtfs = gtfs
         # Un modelo de otra versión (claves de tramo distintas) no se usa: mejor el horario que un dato mal leído
         self.modelo = modelo if modelo and modelo.get('version') == VERSION_MODELO else {}
         self.tramos = self.modelo.get('tramos', {})
+        self.esperas = self.modelo.get('esperas', {})
+        self.semaforos = _semaforos() if semaforos is None else semaforos
+        self._semaforos_por_shape = {}
 
     @classmethod
     def cargar(cls, gtfs, ruta_modelo):
@@ -130,6 +143,47 @@ class Predictor:
             t = t + timedelta(seconds=hasta_fin)
             metros = b + 0.01
         return min(metros, tope), (fuentes[0] if fuentes else None)
+
+    # ------------------------------------------------------------------ pausas en paradas y semáforos (#326)
+    def semaforos_de(self, shape, rec):
+        """Metros de los semáforos en el camino de ese trazado (calculado una vez por trazado)."""
+        if shape not in self._semaforos_por_shape:
+            from .perfil_movimiento import semaforos_en_recorrido
+            self._semaforos_por_shape[shape] = semaforos_en_recorrido(rec, self.semaforos, [d for _, d in rec.paradas])
+        return self._semaforos_por_shape[shape]
+
+    def espera_parada(self, rec, i, t_local):
+        """Segundos que se dibuja el bus parado en la parada i: los de esa franja si hay pasos suficientes, si no los
+        de todo el día, y si no ``ESPERA_PARADA_S``."""
+        from .perfil_movimiento import ESPERA_PARADA_S
+        datos = self.esperas.get(rec.paradas[i][0]) if 0 <= i < len(rec.paradas) else None
+        if datos:
+            for clave in (clave_franja(t_local), '*'):
+                fila = datos.get(clave)
+                if fila and fila[1] >= MIN_PASOS_ESPERA:
+                    return float(fila[0])
+        return ESPERA_PARADA_S
+
+    def curva(self, shape, rec, metros, t_local, horizonte_s, factor=1.0, limite_m=None):
+        """``Curva`` (segundo, metros) con las pausas, desde el inicio del tramo que contiene ``metros``."""
+        from .perfil_movimiento import construir_curva
+
+        def tiempo(i, t):
+            dur, fuente = self.tiempo_tramo(shape, rec, i, t)
+            return dur * factor, fuente
+        return construir_curva(rec, metros, tiempo, lambda i, t: self.espera_parada(rec, i, t),
+                               self.semaforos_de(shape, rec), t_local, horizonte_s, limite_m)
+
+    def dibujo(self, shape, rec, metros, salida_utc, recibido_utc, retener_s, limite_m=None, base=None, factor=1.0):
+        """``Dibujo`` del bus desde un GPS en ``metros`` que puede avanzar desde ``salida_utc`` (hora del GPS, o de
+        salida en cabecera) y se recibió en ``recibido_utc``."""
+        from .perfil_movimiento import Dibujo, anclas
+        tope = rec.largo if limite_m is None else min(rec.largo, limite_m)
+        horizonte = (recibido_utc - salida_utc).total_seconds() + retener_s + 60
+        curva = self.curva(shape, rec, metros, salida_utc.astimezone(), max(60.0, horizonte), factor, tope)
+        origen = salida_utc - timedelta(seconds=curva.tiempo_de(metros))
+        lista = anclas([d for _, d in rec.paradas], self.semaforos_de(shape, rec))
+        return Dibujo(curva, origen, metros, salida_utc, recibido_utc, retener_s, tope, lista, base)
 
     def eta(self, shape, rec, metros, t_local, metros_destino, factor=1.0):
         """Segundos estimados para ir de ``metros`` a ``metros_destino``. Devuelve (segundos, fuente)."""
