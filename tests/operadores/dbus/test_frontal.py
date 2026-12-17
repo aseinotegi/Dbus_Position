@@ -226,7 +226,9 @@ class TestPagina(unittest.TestCase):
         self.assertIn('const grupoBuses = () => (busesSueltos() ? capaBusesSueltos : clusterBuses);', js)
         self.assertTrue((FRONTAL / 'buses.js').exists() and (FRONTAL / 'movimiento.js').exists())
         self.assertIn('grupoBuses().addLayer(marker);', (FRONTAL / 'buses.js').read_text(encoding='utf-8'))
-        self.assertIn("if (!estado.busesSueltos) { a.m = a.t; colocar(m); continue; }", (FRONTAL / 'movimiento.js').read_text(encoding='utf-8'))
+        mov = (FRONTAL / 'movimiento.js').read_text(encoding='utf-8')
+        self.assertIn('if (!sueltos && a.plan && a.enBurbuja === a.plan.t0) return false;', mov)   # en la burbuja: una vez por respuesta
+        self.assertIn('avanzar(m.anim, ahora, dt, estado.busesSueltos)', mov)
         self.assertNotIn('transition: transform .4s', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
 
     def test_sin_textos_de_relleno(self):
@@ -1314,6 +1316,174 @@ class TestBusesJs(unittest.TestCase):
         self.assertEqual(self.s['rumbo'], [0, 45, 90], 'el de la calle si se anima; si no, el estimado; si no, el del GPS')
         sin_rumbo, escapado, antiguo, flecha, imagen = self.s['html']
         self.assertEqual((sin_rumbo, escapado, antiguo, flecha, imagen), (True, True, True, '', True))
+
+
+HARNES_PLAN = r"""
+const m = await import(process.argv[2] + '/movimiento.js');
+const S = 'S', FPS = 60;
+// Plan de 31 metros (paso 1 s) a partir de una lista de velocidades por segundo (m/s)
+const plan = (m0, vel) => { const x = [m0]; for (let i = 0; i < 30; i++) x.push(Math.round((x[i] + vel(i)) * 10) / 10); return { paso_s: 1, metros: x }; };
+const v9 = () => 9, conPausa = (i) => (i >= 10 && i < 15 ? 0 : 9);
+// Película: respuestas [{t (s), plan?, objetivo?, ritmo?}] y fotogramas a 60 por segundo, como pintar() y animar()
+// `sueltos`: verdadero/falso, o una función del segundo (cambio de zoom). `colocaciones`: veces que se llama a colocar()
+// (recolocado al llegar la respuesta o avanzar() que se mueve), contadas entre una respuesta y la siguiente
+function pelicula(resp, T, sueltos = true) {
+  let a = null, colocados = 0; const pos = [], porSeg = [], colocaciones = [];
+  const pend = resp.slice();
+  for (let k = 0; k <= T * FPS; k++) {
+    const ahora = (k * 1000) / FPS;
+    while (pend.length && pend[0].t * 1000 <= ahora + 1e-6) {
+      const r = pend.shift(), t0 = r.t * 1000;
+      const u = m.actualizarAnim(a, { shape: S, r: {}, objetivo: r.objetivo ?? r.plan?.metros[0], plan: r.plan, t0, ritmo: r.ritmo, ahora });
+      a = u.anim; colocaciones.push(0); if (u.colocar) { colocados++; colocaciones[colocaciones.length - 1]++; }
+    }
+    const suelto = typeof sueltos === 'function' ? sueltos(ahora / 1000) : sueltos;
+    if (a && k > 0 && m.avanzar(a, ahora, 1 / FPS, suelto)) colocaciones[colocaciones.length - 1]++;
+    pos.push(a ? a.m : null);
+    if (k % FPS === 0) porSeg.push(a ? a.m : null);
+  }
+  const vel = porSeg.slice(1).map((x, i) => Math.round((x - porSeg[i]) * 100) / 100);
+  const pasos = pos.slice(1).map((x, i) => x - pos[i]);
+  return { vel, porSeg, fin: Math.round(pos[pos.length - 1] * 10) / 10, maxPaso: Math.max(...pasos) * FPS, minPaso: Math.min(...pasos), colocados, colocaciones };
+}
+const p1 = plan(1000, conPausa);
+const enMarcha = pelicula([{ t: 0, plan: p1 }], 30);
+const fin = pelicula([{ t: 0, plan: p1 }], 40);
+// Plan nuevo a los 12,3 s: 15 m por delante de lo dibujado, o 40 m por detrás
+const dibujadoA = (t) => { let a = null; const u = m.actualizarAnim(a, { shape: S, r: {}, objetivo: 1000, plan: p1, t0: 0, ritmo: 1, ahora: 0 }); a = u.anim;
+  for (let k = 1; k <= t * FPS; k++) m.avanzar(a, (k * 1000) / FPS, 1 / FPS, true); return a.m; };
+const mE = dibujadoA(12.3);
+const delante = pelicula([{ t: 0, plan: p1 }, { t: 12.3, plan: plan(mE + 15, v9) }], 30);
+const detras = pelicula([{ t: 0, plan: p1 }, { t: 12.3, plan: plan(mE - 40, v9) }], 30);
+const x10 = pelicula([{ t: 0, plan: plan(1000, v9), ritmo: 10 }], 4);
+const x10a1s = pelicula([{ t: 0, plan: plan(1000, v9), ritmo: 10 }], 1);
+const recolocaAtras = pelicula([{ t: 0, plan: p1 }, { t: 5, plan: plan(800, v9) }], 6);
+const recolocaLejos = pelicula([{ t: 0, plan: p1 }, { t: 5, plan: plan(5000, v9) }], 6);
+// Repintado con la misma respuesta (mismo t0): el plan en curso sigue igual
+const r0 = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: p1, t0: 0, ritmo: 1, ahora: 0 }).anim;
+for (let k = 1; k <= 5 * FPS; k++) m.avanzar(r0, (k * 1000) / FPS, 1 / FPS, true);
+const antes = { m: r0.m, plan: r0.plan };
+const r1 = m.actualizarAnim(r0, { shape: S, r: {}, objetivo: 1000, plan: p1, t0: 0, ritmo: 1, ahora: 5000 });
+// Sin plan: la persecución de siempre (pasoM), y un plan roto cuenta como sin plan
+const sinPlan = pelicula([{ t: 0, objetivo: 1000 }, { t: 1, objetivo: 1300 }], 4);
+let ref = 1000; for (let k = 0; k <= 3 * FPS; k++) ref += m.pasoM(1300 - ref, 1 / FPS);
+const roto = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: { paso_s: 1, metros: [1000, null] }, t0: 0, ritmo: 1, ahora: 0 }).anim;
+// Burbuja con dos respuestas (a los 0 y 15 s), y una que se suelta (zoom) a los 7 s, a mitad del plan
+const burbuja = pelicula([{ t: 0, plan: p1 }, { t: 15, plan: plan(1100, v9) }], 30, false);
+const soltarse = pelicula([{ t: 0, plan: plan(1000, v9) }], 20, (s) => s >= 7);
+const soltarseEn8 = (() => { const p = plan(1000, v9); return p.metros[8]; })();
+const a0 = { m: 1050, t: 1050, plan: m.crearPlan(p1, 0, 1) };
+// Respuesta guardada 0,8 s en el servidor (plan.edad_s): al llegar, el bus empieza en el punto del plan de 0,8 s
+const conEdad = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, edad: 0.8, ahora: 5000 }).anim;
+const conEdadX10 = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 10, edad: 0.8, ahora: 5000 }).anim;
+const sinEdad = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, ahora: 5000 }).anim;
+const edadRota = m.actualizarAnim(null, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, edad: -3, ahora: 5000 }).anim;
+const repintaEdad = m.actualizarAnim(conEdad, { shape: S, r: {}, objetivo: 1000, plan: plan(1000, v9), t0: 5000, ritmo: 1, edad: 0.8, ahora: 6000 });
+console.log(JSON.stringify({
+  enMarcha: { vel: enMarcha.vel, plan: p1.metros.slice(1).map((x, i) => Math.round((x - p1.metros[i]) * 100) / 100), maxPaso: enMarcha.maxPaso, minPaso: enMarcha.minPaso },
+  fin: [fin.fin, p1.metros[30]],
+  delante: { vel: delante.vel, maxPaso: delante.maxPaso, minPaso: delante.minPaso, colocados: delante.colocados },
+  detras: { vel: detras.vel, minPaso: detras.minPaso, colocados: detras.colocados },
+  x10: [x10.fin, plan(1000, v9).metros[30], x10a1s.fin, plan(1000, v9).metros[10]],
+  recoloca: [recolocaAtras.colocados, recolocaLejos.colocados],
+  repintado: [r1.anim === r0, r1.anim.plan === antes.plan, r1.anim.m === antes.m, r1.colocar],
+  sinPlan: [sinPlan.fin, Math.round(ref * 10) / 10, roto.plan],
+  burbuja: { colocaciones: burbuja.colocaciones, vel: burbuja.vel },
+  soltarse: { vel: soltarse.vel, minPaso: soltarse.minPaso, en8: soltarse.porSeg[8], plan8: soltarseEn8 },
+  edad: [Math.round(conEdad.m * 10) / 10, Math.round(conEdadX10.m * 10) / 10, sinEdad.m, edadRota.m, repintaEdad.anim === conEdad && repintaEdad.anim.plan === conEdad.plan,
+    Math.round(m.metrosDelPlan(conEdad.plan, 6000) * 10) / 10],
+  objetivoAhora: [m.objetivoAhora(a0, 2000), m.objetivoAhora(a0, 12000), m.objetivoAhora({ m: 5, t: 9, plan: null }, 0)],
+}));
+"""
+
+
+class TestPlanPorTiempo(unittest.TestCase):
+    """#326 y orden #334: con `via.plan` el bus sigue por tiempo el plan del servidor (ficha E-2026-12-17-P2)."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestPlanPorTiempo._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar movimiento.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'plan.mjs'
+                guion.write_text(HARNES_PLAN, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestPlanPorTiempo._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestPlanPorTiempo._salida
+
+    def test_con_plan_avanza_seguido_a_su_velocidad_y_para_solo_donde_para_el_plan(self):
+        e = self.s['enMarcha']
+        for seg, (v, vp) in enumerate(zip(e['vel'], e['plan'])):
+            self.assertAlmostEqual(v, vp, delta=0.3, msg=f'segundo {seg}: dibujado {v} m/s, plan {vp} m/s')
+            if v < 0.5:
+                self.assertEqual(vp, 0, f'segundo {seg}: parado donde el plan va en marcha')
+        self.assertLessEqual(e['maxPaso'], 13.9 + 1e-6, 'nunca más de 50 km/h')
+        self.assertGreaterEqual(e['minPaso'], 0, 'nunca hacia atrás')
+
+    def test_sin_respuesta_nueva_se_queda_en_el_ultimo_punto_del_plan(self):
+        dibujado, ultimo = self.s['fin']
+        self.assertEqual(dibujado, ultimo)
+
+    def test_plan_nuevo_por_delante_empalma_sin_salto(self):
+        e = self.s['delante']
+        self.assertEqual(e['colocados'], 1, 'solo la primera respuesta coloca el bus; la segunda empalma')
+        self.assertLessEqual(e['maxPaso'], 13.9 + 1e-6, 'alcanza el plan nuevo a 50 km/h como mucho, sin saltar')
+        self.assertGreaterEqual(e['minPaso'], 0)
+        self.assertTrue(all(abs(v - 9) <= 0.3 for v in e['vel'][16:]), f'después sigue el plan nuevo: {e["vel"]}')
+
+    def test_plan_nuevo_por_detras_el_bus_espera_y_no_retrocede(self):
+        e = self.s['detras']
+        self.assertEqual(e['colocados'], 1)
+        self.assertGreaterEqual(e['minPaso'], 0, 'nunca hacia atrás')
+        self.assertTrue(all(v <= 0.05 for v in e['vel'][13:16]), f'espera a que el plan lo alcance: {e["vel"]}')
+        self.assertTrue(all(abs(v - 9) <= 0.3 for v in e['vel'][18:]), f'luego sigue el plan: {e["vel"]}')
+
+    def test_recoloca_si_el_plan_queda_muy_atras_o_muy_adelante(self):
+        self.assertEqual(self.s['recoloca'], [2, 2], 'más de 150 m atrás o más de 3 km adelante: sin animar')
+
+    def test_en_la_repeticion_los_segundos_del_plan_son_de_reloj_simulado(self):
+        fin, ultimo, al_segundo, a_los_10 = self.s['x10']
+        self.assertEqual(fin, ultimo, 'a ×10 el plan de 30 s se recorre en 3 s')
+        self.assertAlmostEqual(al_segundo, a_los_10, delta=1, msg='al segundo real, el punto de los 10 s simulados')
+
+    def test_un_repintado_con_la_misma_respuesta_no_reinicia_el_plan(self):
+        self.assertEqual(self.s['repintado'], [True, True, True, False])
+
+    def test_sin_plan_igual_que_antes(self):
+        dibujado, persecucion, roto = self.s['sinPlan']
+        self.assertEqual(dibujado, persecucion, 'sin via.plan, la persecución de siempre (pasoM)')
+        self.assertIsNone(roto, 'un plan mal formado se ignora')
+
+    def test_en_la_burbuja_se_coloca_como_mucho_una_vez_por_respuesta(self):
+        # Revisor (#341): con plan, la burbuja recolocaba el bus en cada fotograma (markercluster lo recreaba)
+        b = self.s['burbuja']
+        self.assertEqual(len(b['colocaciones']), 2)
+        self.assertTrue(all(n <= 1 for n in b['colocaciones']), f'colocar() entre dos respuestas: {b["colocaciones"]}')
+        self.assertTrue(all(v == 0 for v in b['vel'][:14] + b['vel'][15:]), f'quieto entre respuestas: {b["vel"]}')
+
+    def test_al_soltarse_de_la_burbuja_sigue_el_plan_sin_saltar_atras(self):
+        e = self.s['soltarse']
+        self.assertGreaterEqual(e['minPaso'], 0, 'nunca hacia atrás al cambiar de zoom')
+        self.assertTrue(all(v == 0 for v in e['vel'][:6]), f'en la burbuja, quieto: {e["vel"]}')
+        self.assertAlmostEqual(e['en8'], e['plan8'], delta=0.5, msg='al soltarse, en el punto del plan de ese instante')
+        self.assertTrue(all(abs(v - 9) <= 0.3 for v in e['vel'][8:]), f'y desde ahí lo sigue a su velocidad: {e["vel"]}')
+
+    def test_la_edad_de_la_respuesta_adelanta_el_inicio_del_plan(self):
+        # Backend guarda la respuesta 1 s (plan.edad_s): el segundo edad_s del plan es el instante en que llega
+        con_edad, x10, sin_edad, edad_rota, repintado, un_segundo_despues = self.s['edad']
+        self.assertEqual(con_edad, 1007.2, 'con edad_s = 0,8, el bus empieza en el punto del plan de 0,8 s (9 m/s)')
+        self.assertEqual(x10, 1007.2, 'edad_s es de reloj, como los segundos del plan: vale igual a ×10')
+        self.assertEqual(sin_edad, 1000, 'si no viene, vale 0')
+        self.assertEqual(edad_rota, 1000, 'una edad negativa o no numérica se ignora')
+        self.assertTrue(repintado, 'un repintado con la misma respuesta no rehace el plan')
+        self.assertEqual(un_segundo_despues, 1016.2, 'y sigue por tiempo desde ahí')
+
+    def test_hasta_donde_puede_llegar_ahora(self):
+        self.assertEqual(self.s['objetivoAhora'], [1050, 1090, 9], 'el punto del plan de ese instante, nunca detrás de lo dibujado')
 
 
 class TestUtilJs(unittest.TestCase):

@@ -7,6 +7,33 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · El dibujo en marcha entra apagado (#326, PR #338)
+- El investigador, de principio a fin. Candidato M de la ficha P2: en marcha a 32,4 km/h, para solo en paradas y
+  semáforos, sigue hasta la siguiente parada aunque esté lejos y genera el plan de 30 s para el navegador. Solo actúa
+  cuando el servidor lo pide (`--plan-dibujo`, #337). Por defecto, `Predictor.avanzar` da los mismos valores que antes;
+  hay una prueba con valores fijos de main.
+- Revisor: vuelta 1 BLOQUEADO (`semaforos.json` de OpenStreetMap versionado sin atribución en un repositorio con todos
+  los derechos reservados; la doc 05 no recogía la decisión de #334); vuelta 2 APROBADO con condición. Los semáforos se
+  generan ahora fuera del árbol, en `<DBUS_DATOS>`, con atribución y licencia ODbL. Si falta el fichero, el bus espera
+  solo en paradas.
+- **Excepción: fusión con squash.** El fichero quedaba en commits intermedios del PR, y con `--merge` habría entrado en
+  el historial de main. El #337, construido sobre esta rama, también entrará con squash. Los commits del PR siguen
+  existiendo en GitHub; purgarlos solo lo puede pedir el director.
+- Pendiente para producción: generar una vez `semaforos.json` en el volumen del mapa. Lo tiene que hacer el director,
+  porque ni equipo ni operacion pueden ejecutar órdenes en el contenedor. Sin él, encender el plan no da el candidato
+  medido.
+
+## 17/12/2026 (jueves) · sin versión · El navegador sabe seguir el plan del servidor (#326, PR #341)
+- frontend-mapa, de principio a fin. Si llega `via.plan`, el bus va en cada fotograma al punto del plan de ese
+  instante: como mucho 50 km/h, nunca hacia atrás, recolocándose a 150 m atrás o 3 km adelante, y empalmando sin salto.
+  Usa `plan.edad_s`. Sin plan, la app hace exactamente lo de hoy, así que no cambia nada hasta que el servidor encienda
+  `--plan-dibujo`, después del veredicto.
+- Revisor: vuelta 1 BLOQUEADO (los buses en burbuja se colocaban en cada fotograma y markercluster rehacía las
+  burbujas), vuelta 2 APROBADO, con pase visual local a 390 y 1280 px. El maestro juntó main (MINIMO 1120).
+- Humo local con un recorrido inventado: parado fuera de paradas y semáforos 38 s → 0 s en 150 s; velocidad mediana en
+  marcha 15 → 32 km/h. No es la medida oficial.
+- Lección (cuaderno de frontend-mapa): antes de mover algo en cada fotograma, mirar quién consume `colocar()`.
+
 ## 17/12/2026 (jueves) · sin versión · Decisión del director sobre el error (#334) y adenda 1 de P2 (PR #340)
 - El candidato M (dibujo en marcha) cumple lo que se ve con datos de investigación, pero sube el error frente a la recta
   entre GPS (+4,6 m de mediana, +14 m de p90). El maestro llevó las opciones a #334 y el director eligió aceptar el

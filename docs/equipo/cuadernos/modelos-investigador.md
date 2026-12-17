@@ -10,7 +10,16 @@ Experimentos de posición y llegada. Máximo 80 líneas; lo viejo se borra. Cada
 - **102 paradas** (líneas 36, 31, 46, 37) suman el 13 % del error con el 5 % de las llegadas: prevemos tarde un bus
   que llega antes; probable reparto del horario de Dbus.
 
+## Pausas en paradas y semáforos (#326, 17/12/2026)
+- Con `exp_investigacion` (7 días, guion del evaluador 61edb18bed3c): A (15 s en parada, semáforos si sobra tiempo,
+  esperas en parada/semáforo a ≤ 100 m) deja PARADO-FUERA en 2,34 % (ref 5,33) y LENTO-FUERA en 3,59 % (8,48), con
+  error 103,2 m (103,0) y p90 312,0 (311,8). Ir hasta 250 m (C) rompe el p90 (+3,1 m). Línea 41: +14,7 m de mediana.
+- El 87 % del parado-fuera era «nunca hacia atrás»: el GPS nuevo deja la estimación por detrás de lo dibujado.
+
 ## Errores que no se repiten
+- **No arreglar la métrica en vez del problema**: el avance lento fuera de zona (fe628fb, revertido) bajaba
+  PARADO-FUERA sin que el bus esperase en una parada. Preguntarse qué vería el director, no qué cuenta la medida (#328).
+- **Ficha y adenda subidas antes de cada medida**, con el código congelado por hash; nada medido con un guion viejo.
 - **El panel de 14 días incluye los días que reserve el evaluador**: no elegir celdas ni umbrales mirando días que
   luego sirvan de reserva (#260).
 - Fichas H1–H3 en `experimentos/cola_llegada/fichas.md` (rama permanente), escritas antes de cualquier resultado.
