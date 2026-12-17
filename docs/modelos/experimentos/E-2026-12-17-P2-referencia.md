@@ -51,6 +51,17 @@ Todo el detalle está en `datos/P2-referencia-antiguas.json` y `datos/P2-referen
 15, 30 y 50 m, cobertura y quieto por zona, por línea, por franja y velocidades del navegador. No incluye número de
 viajes, de instantes ni de días.
 
+## Vuelta a medir con las fronteras de velocidad corregidas (PR #348)
+
+Se repitieron las dos medidas con el código del PR #348 (`3d25686`). Ese código redondea la velocidad del navegador
+antes de clasificarla en las fronteras de 30 y 50 km/h (adenda 3, punto 1). Mismo método, `nice -n 15`, una medida
+detrás de otra y con la carga por debajo de 4. Pico de memoria de 601 y 603 MB.
+
+**El resultado sale idéntico, con las antiguas y con las corregidas**: todas las cifras del servidor y del navegador,
+el histograma de velocidades incluido. El navegador `actual` persigue el objetivo con una curva exponencial y casi
+nunca da un segundo clavado en 30 o 50 km/h. Los JSON de `datos/` siguen valiendo. El arreglo importa para el
+navegador `plan` del candidato, que sí va clavado en su tope.
+
 ## Limitaciones
 
 - La posición «real» sale de `Recorrido.situar`, que usa como pista la parada de referencia de Dbus (#344). Eso la
