@@ -40,8 +40,9 @@ class TestRachas(unittest.TestCase):
         self.assertEqual(nav.rachas_de_semaforos([500.0, 580.0]), [])           # 80 m justos: no es racha
 
     def medir(self, perfil, sems):
+        rachas = nav.rachas_de_semaforos(sems)
         N = nav.MedidaNavegador('plan')
-        N.rachas(muestras_de(perfil), nav.rachas_de_semaforos(sems), 'd')
+        N.rachas(muestras_de(perfil), rachas, 'd')
         return N.c
 
     def test_cuenta_cada_pausa_en_el_tramo_una_vez(self):
@@ -68,9 +69,10 @@ class TestRachas(unittest.TestCase):
 
 class TestEsperas(unittest.TestCase):
     def medir(self, perfil, recibido=T0 + 100, sems=(1500.0,), paradas=PARADAS):
+        anclas = nav.anclas_de_espera(paradas, list(sems))
         N = nav.MedidaNavegador('plan')
         seg = [(T0, T0 + len(perfil), None, recibido)]
-        N.esperas(muestras_de(perfil), seg, nav.anclas_de_espera(paradas, list(sems)), 'd', lambda t: None)
+        N.esperas(muestras_de(perfil), seg, anclas, 'd', lambda t: None)
         return N
 
     def test_un_avance_minimo_no_parte_la_espera(self):
@@ -110,12 +112,12 @@ class TestEsperas(unittest.TestCase):
         self.assertEqual(r['espera_total_s_por_km'], round(90 / ((2040.0 - perfil[0]) / 1000), 1))
 
     def test_espera_total_por_km_cuenta_los_metros_sin_anclas_y_no_los_retrocesos(self):
+        anclas = nav.anclas_de_espera(PARADAS, [1500.0])
         N = nav.MedidaNavegador('plan')
         sin_anclas = [500.0 + 10 * i for i in range(51)]
         N.esperas(muestras_de(sin_anclas), [(T0, T0 + 51, None, T0)], [], 'd', lambda t: None)
         perfil = recorrido([(150, 10)])[:151] + [1500.0] * 30 + [1490.0] + [1490.0 + 10 * i for i in range(1, 6)]
-        N.esperas(muestras_de(perfil), [(T0, T0 + len(perfil), None, T0 + 100)],
-                  nav.anclas_de_espera(PARADAS, [1500.0]), 'd', lambda t: None)
+        N.esperas(muestras_de(perfil), [(T0, T0 + len(perfil), None, T0 + 100)], anclas, 'd', lambda t: None)
         metros = 500.0 + (1500.0 - perfil[0]) + 50.0
         self.assertEqual(nav.resumen(N)['P3']['espera_total_s_por_km'], round(sum(N.esperas_s['semaforo']) / (metros / 1000), 1))
         self.assertEqual(nav.resumen(nav.MedidaNavegador('plan'))['P3']['espera_total_s_por_km'], None)
@@ -140,6 +142,7 @@ class TestDesdeLaMedidaDelServidor(unittest.TestCase):
         M = ep.MedidaPausas()
         ep.medir_viaje_pausas(M, ep.dibujo_mapa, Pred(), 'S', REC, None, situados, [], '13', '20261209',
                               segmentos=segmentos, clave='v|x')
+        self.assertEqual(len(segmentos[0][0]), 4)                    # (visto, siguiente, dibujo, recibido)
         self.assertEqual(segmentos[0][0][3], situados[0][2][4].timestamp())
         N = nav.MedidaNavegador('plan')
         sems = [PARADAS_REC[3] + 100]
@@ -168,6 +171,11 @@ class TestCambioDeViaje(unittest.TestCase):
         def fabrica(ctx):
             ctxs.append(ctx)
             return ep.dibujo_mapa(ctx)
+        res = ep.medir_viaje_pausas(ep.MedidaPausas(), fabrica, Pred(), 'S', REC, None, viaje(5), [], '13',
+                                    '20261209', clave='v|x')
+        self.assertIsInstance(res, dict)                             # sin punto anterior también devuelve los extremos
+        self.assertEqual(len(ctxs), 5)
+        ctxs.clear()
         M = ep.MedidaPausas()
         res = ep.medir_viaje_pausas(M, fabrica, Pred(), 'S', REC, None, viaje(5), [], '13', '20261209',
                                     clave='v|x', punto_anterior=(LAT, LON0))
