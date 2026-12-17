@@ -15,6 +15,9 @@ línea con su PR o issue.
   `evaluar-posicion --pausas semaforos.json [--candidato c.py:fabrica]`; sin candidato reproduce la referencia
   del registro, y la prueba compara con `evaluar_viaje` (los dos bucles deben seguir iguales).
 
+- **Lo que se ve (#334, ficha P2)**: umbrales absolutos (PARADO-FUERA ≤ 0,5 %, navegador quieto fuera ≤ 1 %,
+  30–50 km/h ≥ 80 % en tramos ≤ 800 m). La medida del navegador simula `movimiento.js` o el plan; si frontend
+  implementa otra regla, ajustar la simulación a su commit antes del veredicto.
 - **Navegador (#334, PR de `evaluacion_navegador.py`)**: `--navegador actual|plan`; la prueba lee las constantes de
   `movimiento.js` y `estado.js`: si frontend las cambia, falla y hay que alinear la simulación antes del veredicto.
 
@@ -34,3 +37,5 @@ línea con su PR o issue.
 - **Una métrica tiene que ser difícil de ganar sin el comportamiento buscado** (PR #328): «quieto fuera» se ganaba
   avanzando despacio. Por cada métrica, preguntar qué dibujo absurdo la baja y poner una guarda con umbral.
 - El sha256 publicado es el del guion que midió las cifras: tras cambiar el guion, volver a medir (PR #328).
+- No subir nada a una rama ya APROBADA (PR #332, `85a9ff4`): lo nuevo, en otra rama y avisando (el force push está
+  vetado).

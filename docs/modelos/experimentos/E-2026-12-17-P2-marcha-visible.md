@@ -1,0 +1,146 @@
+# E-2026-12-17-P2 · Cómo se ve moverse el bus: marcha a 30–50 km/h y pausas solo en paradas y semáforos (#334, #326)
+
+Orden #334 de la dirección (17/12/2026). Ficha del evaluador, registrada **antes de que exista ningún candidato nuevo**.
+El último candidato con código es la A de P1 (`cdb1930`). Es ficha nueva y no adenda de
+[E-2026-12-17-P1](E-2026-12-17-P1-pausas-paradas.md) porque cambia el planteamiento, como pide el
+[README](README.md): el umbral de la métrica principal pasa de «la mitad» a un número absoluto, y se añaden una medida
+de velocidad y otra de lo que se ve en el navegador. Las definiciones de P1 (zona de 30 m, quieto < 5 m en 10 s,
+semáforos, población de instantes) valen aquí salvo que se diga otra cosa. P1 sigue registrada y se cierra con su
+propio resultado.
+
+## Hipótesis (los cuatro puntos del director)
+
+1. Mientras va en marcha, el bus dibujado se mueve siempre, sin tirones ni parones a media calle.
+2. Va a ritmo constante, a 30–50 km/h medidos sobre el trazado.
+3. Solo para en un semáforo o en una parada; nunca en una rotonda ni a mitad de tramo.
+4. El tiempo que sobra por ir a velocidad de marcha se gasta esperando en paradas y semáforos, no yendo más despacio.
+
+Todo ello **en el navegador**, no solo en el servidor, sin empeorar la posición.
+
+## Candidato
+
+El que registre el investigador después de esta ficha: un dibujo del servidor (la misma interfaz `fabrica(ctx) ->
+dibujo` de `evaluar-posicion --pausas`) más el **plan** que el servidor manda al navegador. Sus parámetros se fijan
+sin los días reservados. Referencia: el mapa actual (`continuo_sin_retroceso`) con el navegador actual
+(`movimiento.js`).
+
+## Medidas y umbrales (fijados el 17/12/2026, sin ningún candidato nuevo)
+
+### A. Servidor (`evaluar-posicion --pausas`, pasos de 10 s; la medida de P1, `main` en `1c879b6`)
+
+| Medida | Referencia (17/12, `exp_investigacion`) | Umbral en los días reservados |
+| --- | --- | --- |
+| **PARADO-FUERA** (30 m) | 5,33 % | conjunto **≤ 0,5 %**; cada día ≤ 1 %; cada línea con ≥ 3.000 pasos ≤ 1,5 % |
+
+**Por qué 0,5 %.** Es una décima parte de lo de hoy: unos 18 s por hora de servicio con el bus quieto fuera de
+zona. No se pide 0 % por tres motivos:
+
+- algunas cabeceras y finales de recorrido quedan a más de 30 m de la parada en el GTFS (hoy suman unos 0,1 puntos);
+- un atasco real deja al bus quieto de verdad;
+- en una curva cerrada la proyección puede sacar de la zona a un bus que está parado en ella.
+
+«Casi nada» sin número no se puede comprobar. Con el 1 % de la A de P1, la mitad de lo de hoy, seguiría viéndose un
+bus parado a media calle cada pocos minutos.
+
+### B. Navegador (medida nueva, segundo a segundo; ver «Cómo se mide el navegador»)
+
+- **En marcha**: en ese segundo el bus del navegador avanza **≥ 0,5 m** (1,8 km/h). Por debajo está **en pausa**:
+  si la pausa cae en una zona (parada o semáforo, 30 m) es correcta; fuera de zona es un parón. Las pausas no
+  entran en la velocidad.
+- **Ciudad**: el bus está en un tramo, entre dos paradas consecutivas del viaje, de **≤ 800 m**. Los tramos más
+  largos (variantes, accesos a polígonos, GI-20, N-1) se publican aparte y sin umbral. En ellos 30–50 km/h puede no
+  ser creíble y lo decide el director con el dato. Hoy, en 2.121 tramos del GTFS, el 85 % de la longitud está en
+  tramos de ≤ 800 m.
+- **La mayor parte**: al menos el **80 %** del tiempo en marcha en ciudad.
+
+| Medida (navegador) | Umbral en los días reservados |
+| --- | --- |
+| **QUIETO-FUERA-NAV**: % de todos los segundos dibujados con el bus en pausa fuera de zona | conjunto **≤ 1 %**; cada día ≤ 2 % |
+| **VEL-30-50**: de los segundos en marcha en ciudad, % con la velocidad dibujada en [30, 50] km/h | conjunto **≥ 80 %**; cada día ≥ 75 % |
+| **VEL-ALTA**: de los segundos en marcha en ciudad, % por encima de 50 km/h (incluye los saltos del navegador) | ≤ 5 % |
+| Saltos del navegador (se recoloca sin animar: más de 150 m atrás o más de 3 km adelante) | ≤ referencia + 0,5 pp de las peticiones |
+
+QUIETO-FUERA-NAV permite el doble que PARADO-FUERA porque, segundo a segundo, cuentan también las pausas cortas al
+cambiar de plan, que en pasos de 10 s no se ven.
+
+Se publican sin umbral: la distribución de la velocidad en marcha (en ciudad y en tramos largos), el tiempo en pausa
+dentro de zona, el error del navegador frente al real y las mismas medidas con el navegador actual (el «antes»).
+
+### C. Guardas de siempre (sin cambios; las de P1)
+
+Error mediano ≤ referencia + 1 m (hoy 103 m) y p90 ≤ + 3 m (312 m); ninguna línea con ≥ 300 instantes empeora más de
++15 m; saltos > 300 m ≤ +0,5 pp en conjunto y +1 pp por día (5,2 %); retrocesos > 10 m ≤ +0,1 pp; salto p90 ≤ +10 %,
+p50 ≤ referencia + 10 m; MAPA-DETRÁS con los umbrales de #264; LL-ANTES idéntica; LENTO-FUERA ≤ +0,5 pp, +1 pp por
+día y +2 pp por línea, y QUIETO-O-LENTO-FUERA ≤ referencia − la mitad de PARADO-FUERA de la referencia. Como dato,
+retrocesos > 10 m entre GPS (observación del revisor en P1).
+
+**Se quita la guarda de cobertura de P1 (≤ +20 pp)**, porque contradice el punto 4 del director. Si el bus va a
+30–50 km/h y la media real es mucho menor, debe pasar más tiempo esperando en zonas; esa subida es justo lo pedido.
+Lo que impedía esa guarda, un bus que se queda en zonas sin moverse, lo impiden ahora VEL-30-50, VEL-ALTA (no puede
+recolocarse a saltos) y las guardas de error y MAPA-DETRÁS.
+
+### D. Choque previsible con el error (se avisa antes de medir)
+
+Con la velocidad de marcha y las pausas en zonas, el bus dibujado se separa de la posición «real» de la medida, que
+es una interpolación lineal entre GPS a ritmo constante, aunque el bus de verdad sí pare.
+
+- **Cuánto se separa**: si la media es v̄ y se dibuja a v, entre dos zonas separadas s metros el bus se adelanta a la
+  recta hasta s·(1 − v̄/v) y luego espera.
+- **Espaciado medido**: las zonas (paradas y semáforos juntados a 30 m, en el GTFS) están a 77 m de mediana y a 333 m
+  en el p90.
+- **Estimación** (no medida), con v = 30 km/h y v̄ del orden de 13 km/h: separación media de unos 10 m en la mediana
+  y de unos 50 m en los tramos largos. Eso puede romper la guarda de +1 m, y quizá la de +3 m del p90.
+
+Las guardas no se aflojan: es lo que ordena el director («no empeora»). Si el candidato cumple A y B y falla **solo**
+por el error o MAPA-DETRÁS, el veredicto es DESFAVORABLE con las cifras, y el maestro lo lleva a #334 para que
+decida el director. Como en P1, una posición «real» mejor para medirlo sería una ficha nueva.
+
+## Cómo se mide el navegador (código nuevo del evaluador, con su PR y revisor, antes del veredicto)
+
+- **Ficheros**:
+  - `operadores/dbus/backend/prediccion/evaluacion_navegador.py`, nuevo;
+  - la opción `--navegador` en `evaluar-posicion --pausas` (`evaluacion_posicion.py`);
+  - `tests/operadores/dbus/test_evaluacion_navegador.py`.
+
+  Todo en la zona del evaluador; no toca `movimiento.js` ni el servidor.
+- **Peticiones**: cada 15 s (`REFRESCO_MS`), con un desfase fijo por viaje (crc32 del viaje módulo 15, reproducible).
+  Cada petición recibe lo que el servidor tendría en ese instante: el dibujo construido con el último GPS recibido.
+- **Referencia, navegador actual**: el objetivo es la posición del servidor en el instante de la petición, fija hasta
+  la siguiente. El bus lo persigue con las reglas de `movimiento.js` de `main` (`pasoM`: 30 % por segundo, mínimo
+  3 m/s, máximo 22 m/s; nunca atrás; se recoloca si el objetivo queda más de 150 m atrás o más de 3 km adelante),
+  simulado a pasos de 0,25 s.
+- **Candidato, navegador con plan**: la petición trae el plan, que es el dibujo del candidato de ese instante a los
+  30 s siguientes. Regla, que frontend-mapa debe implementar igual:
+  - **Seguir el plan**: en cada instante el bus va al punto del plan para ese instante, a 50 km/h como mucho (13,9 m/s).
+  - **Nunca atrás**: si el plan nuevo queda por detrás de lo dibujado, el bus espera.
+  - **Recolocación**: la misma de `movimiento.js` (más de 150 m atrás o más de 3 km adelante).
+  - **Sin petición nueva**: al acabar el plan, el bus se queda en su último punto.
+
+  Si frontend-mapa implementa otra regla, antes del veredicto el evaluador ajusta la simulación al commit de
+  frontend y lo nombra en el veredicto.
+- **Muestra**: los viajes con crc32 del viaje módulo 4 = 0 (un cuarto, fijo y reproducible), por el coste en la
+  Raspberry (#333). La medida del servidor (A y C) usa todos los viajes. Sale lo mismo para la referencia y el
+  candidato, en los mismos días.
+- La medida se valida con la referencia: el navegador actual simulado tiene que mostrar los parones que vio el
+  maestro (el bus llega pronto al objetivo y espera entre peticiones). Esa cifra «antes» se publica en el PR del
+  código, sobre `exp_investigacion`.
+
+## Datos
+
+Los de P1: el investigador ajusta y mide solo en `exp_investigacion`. El veredicto se da en `exp_completa`, sobre los
+días reservados vigentes (cuyas fechas no se publican), cuando la regla de la reserva lo permita. Día = día natural
+de Madrid.
+
+## Registro
+
+- Registrada por el evaluador el 17/12/2026 (commit que añade este fichero), después de la orden #334 y antes de
+  cualquier candidato nuevo. No se ha medido nada nuevo para escribirla. Las únicas cifras nuevas son del GTFS: el
+  espaciado de las zonas y la longitud de los tramos.
+
+## Resultado
+
+Pendiente.
+
+## Decisión
+
+Pendiente.
