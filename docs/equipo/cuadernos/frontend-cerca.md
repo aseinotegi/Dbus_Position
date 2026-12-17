@@ -9,8 +9,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
 ## Cambios recientes y por qué
 - **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250, una
   constante), `lugar` (elegido, o la zona aproximada: `aproximada: true`, círculo `.zona-aprox`, aviso y «Afinar») o `ninguno`
-  (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa** (`plataforma.origen.modo`; tras ⌖
-  sin ella, `estado.quiereGps` espera a la precisa y un «no» lo cancela); el lugar ya no se borra («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
+  (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en Gipuzkoa** (`plataforma.origen.modo`;
+  tras ⌖ sin ella, `estado.gpsPendienteHasta`, 30 s, ver la tabla del estratega en #322); el lugar ya no se borra («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
   «Afinar» y «Cambiar de lugar» lanzan `garaiz:donde` (`pedirDonde`); hasta #296 lo atiende Cerca enseñando `#cerca-centro`.
   Pendiente de otras tareas: `planifica.js`, fichas y Tus líneas siguen mirando `estado.yo` (#298, #299).
 - **«¿A dónde vas?» con «Cuándo»** (#209): arriba en Cerca; «Desde» solo sin ubicación útil; atajos con la hora de
@@ -30,8 +30,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Reintentos con tope** (#209, #211, Q33): un 404 del id de lugar o una respuesta a más de 1 km de lo elegido se
   repiten **una vez** con `lat,lon`; el 503 «preparando ese día» (con `Retry-After`, que el proxy deja pasar), como
   mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
-- **Respuestas viejas** (#209): turno `v.pedida`; la anterior se descarta y su reintento se cancela. El `try`, solo en la petición.
-- **«En directo» solo si todos los vehículos lo son** (#209); la nota honesta sale de las opciones que se enseñan.
+- **Respuestas viejas** (#209): turno `v.pedida`, la anterior se descarta. «En directo» solo si todos los vehículos lo son.
 - **Madrugada y hora pasada** (#204, #209, #247): 24:21 se enseña 00:21 «(+1 día)»; una hora pasada pide mañana y lo dice;
   «Actualizar» pide «Ahora» si el momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
 - **Viajes largos y la ruta bajo la hoja** (#209): ver `frontend-mapa.md`. Probar a 360, 375, 390 y 412 px, letra grande y CPU
@@ -57,7 +56,6 @@ rejillas de markercluster, en `frontend-mapa.md`.
   recorrido. Devolver un vacío del mismo tipo (`({}, [])`) y apuntar el fallo (#256, revisor).
 - Comprobar «la fila tocada abre su opción» con la fila del medio: con los índices de la respuesta seguía abriendo la
   misma. Tocar una fila que cambia de sitio al ordenar (#236, observación del revisor de #239).
-- Probar algo con horas solo en el mismo día (#247): cada prueba de horas cruza la medianoche en los dos sentidos.
 - **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
   lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
@@ -77,4 +75,6 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
   denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
   cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
+- **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
+  vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).

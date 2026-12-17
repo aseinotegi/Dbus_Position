@@ -9,6 +9,7 @@ import { leerLS, distHaversine } from './util.js';
 import { centrarEnVisible, pulsar } from './centrar.js';
 
 export const PRECISION_MAX_M = 250;           // con más error la posición no es «tú»: el radio de Cerca es 1 km (decisión del director, 15/12/2026)
+export const ESPERA_GPS_MS = 30000;          // ⌖ con un lugar que manda: plazo para que llegue una posición precisa (regla del estratega, #322)
 export const PRECISA_VIGENTE_MS = 120000;     // una posición precisa reciente no la sustituye una imprecisa (el GPS va y viene en interior)
 export const GIPUZKOA_LIMITES = [[42.9, -2.65], [43.45, -1.7]];      // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
 export const CLAVE_PUNTO = 'plataforma.cerca.punto', CLAVE_MODO = 'plataforma.origen.modo';
@@ -95,13 +96,22 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
   estado.aprox ??= null;
   const guardar = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacén: vale mientras no se cierre la app */ } };
   const ponerModo = (m) => { estado.modoOrigen = m; guardar(CLAVE_MODO, m); };
+  /* ⌖ con un lugar que manda y sin posición precisa en Gipuzkoa es una pregunta con plazo: `estado.gpsPendienteHasta` (instante, medido con
+     el reloj de recepción, no con `pos.timestamp`: `maximumAge` da lecturas de hasta 30 s). Se cumple con una posición precisa dentro de
+     Gipuzkoa antes del plazo; muere con lo primero que pase de esto: elegir un lugar, abrir «¿Dónde estás?», «Usar mi ubicación», un «no»
+     del navegador, un error de la propia petición de ⌖, el plazo o una recarga (no se guarda). Una sola función la apaga */
+  estado.gpsPendienteHasta = null;
+  function cancelarPendiente() { estado.gpsPendienteHasta = null; estado.avisarGps = false; }
+  globalThis.addEventListener?.(EVENTO_DONDE, cancelarPendiente);
   function guardarLugar(l) {
+    cancelarPendiente();
     estado.puntoCerca = l;
     guardar(CLAVE_PUNTO, JSON.stringify(l));
     ponerModo('lugar');
   }
   // ⌖ o «Usar mi ubicación»: vuelve el GPS y el lugar queda guardado como «último lugar». Devuelve si mandaba un lugar
   function usarGps() {
+    cancelarPendiente();
     const mandaba = manda();
     ponerModo('gps');
     estado.eligiendo = false;
@@ -132,8 +142,13 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     const r = leerPosicion(estado, { lat, lon, precision }, cuando);
     estado.aprox = r.aprox;
     if (r.aprox) estado.ubicacion = 'ok';
-    // Tras ⌖ con un lugar que manda, el GPS solo gana cuando llega una posición precisa (sin ella, el lugar se queda: #322)
-    if (r.yo && r.yo !== estado.yo && estado.quiereGps) { estado.quiereGps = false; estado.avisarGps = manda(); ponerModo('gps'); }
+    // ⌖ pendiente: una precisa nueva lo cumple si llega a tiempo y dentro de Gipuzkoa; si no (vencido o fuera), el lugar sigue y muere.
+    // Una imprecisa no lo toca: sigue hasta su plazo
+    if (r.yo && r.yo !== estado.yo && estado.gpsPendienteHasta != null) {
+      const cumple = Date.now() <= estado.gpsPendienteHasta && ubicacionUtil(r.yo);
+      cancelarPendiente();
+      if (cumple) { estado.avisarGps = true; ponerModo('gps'); }
+    }
     if (r.yo && r.yo !== estado.yo) marcarYo(lat, lon, false, precision, cuando);
     else { if (!r.yo && estado.yo) quitarYo(); alCambiar(); }
     if (origenDe(estado).tipo === 'gps' && !antes.gps && estado.avisarGps) { estado.avisarGps = false; avisoBreve(t('Ahora usamos tu ubicación')); }
@@ -143,7 +158,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
   function errorUbicacion(err) {
     if (err.code === 1) {
       estado.ubicacion = 'denegada';
-      estado.quiereGps = false;
+      cancelarPendiente();
       estado.aprox = null;
       if (estado.yo && !estado.yo.simulada) { quitarYo(); cargarFavoritas(); }
     } else if (!estado.yo && !estado.aprox) estado.ubicacion = 'fallo';
@@ -169,6 +184,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
         avisoBreve(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(estado.aprox.precision) }));
       }
     }, (err) => {
+      if (centrar) cancelarPendiente();          // el error de la petición de ⌖ cierra la pregunta (los de la escucha de fondo, no)
       errorUbicacion(err);
       if (centrar) avisoBreve(err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.') : t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'));
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
@@ -180,9 +196,9 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     const ir = () => { centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon]); pulsar(estado.yoMarker?.getElement?.()?.querySelector('.yo')); };
     if (mapa._animatingZoom) mapa.once('zoomend', ir); else ir();
   }
-  // ⌖ vuelve al GPS y te centra. Con una posición precisa, el lugar deja de mandar al momento (queda como «último lugar»); sin ella, la pide
-  // SIEMPRE (aunque antes se denegara: si la persona ya la ha dado en los ajustes, funciona sin recargar; si no, el navegador lo dice al
-  // momento) y el lugar sigue mandando hasta que llegue una precisa: un «no» o una de ±5 km no dejan Cerca vacía ni cambian el lugar (#322)
+  // ⌖ vuelve al GPS y te centra. Con una posición precisa en Gipuzkoa, el lugar deja de mandar al momento (queda como «último lugar»); sin
+  // ella, la pide SIEMPRE (aunque antes se denegara: si ya se ha dado en los ajustes, funciona sin recargar) y, si manda un lugar, este sigue
+  // mandando mientras la pregunta está pendiente (ESPERA_GPS_MS): un «no», un error o una de ±5 km no dejan Cerca vacía ni cambian el lugar
   function tocarUbicacion() {
     if (estado.yo?.simulada || (ubicacionUtil(estado.yo))) {
       const mandaba = usarGps();
@@ -190,9 +206,9 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
       return;
     }
     estado.eligiendo = false;
-    estado.quiereGps = manda();
-    estado.avisarGps = false;
-    if (!estado.quiereGps) ponerModo('gps');
+    cancelarPendiente();
+    if (manda()) estado.gpsPendienteHasta = Date.now() + ESPERA_GPS_MS;     // otro ⌖ reinicia el plazo
+    else ponerModo('gps');                                                  // sin lugar que proteger, sin pregunta
     avisoBreve(t('Buscando tu ubicación…'));
     if (estado.ubicacion === 'denegada' || estado.ubicacion === 'fallo') reiniciarUbicacion();
     pedirUbicacion(true);

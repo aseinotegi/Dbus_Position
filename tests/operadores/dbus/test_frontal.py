@@ -4478,6 +4478,7 @@ const tipo = (x) => { const o = og.origenActual(x); return o.aproximada ? 'aprox
 // 1) Lo puro: el umbral, las lecturas y quién gana
 const puro = {
   umbral: og.PRECISION_MAX_M,
+  espera: og.ESPERA_GPS_MS,
   precisa: [250, 251, 0, 5000, NaN, undefined, null, '100'].map((x) => og.esPrecisa(x)),
   origenes: {
     gps: tipo({ yo: { ...DONOSTIA, precision: 20 } }),
@@ -4526,7 +4527,7 @@ const gps = { actual: null, vigilancias: [], borradas: [], pedidas: 0, permiso: 
 const geolocation = {
   watchPosition: (ok, err) => { gps.vigilancias.push({ ok, err }); return gps.vigilancias.length; },
   clearWatch: (id) => gps.borradas.push(id),
-  getCurrentPosition: (ok, err) => { gps.pedidas++; const a = gps.actual; if (a.code) err(a); else ok({ coords: a }); },
+  getCurrentPosition: (ok, err) => { gps.pedidas++; const a = gps.actual; if (!a) return; if (a.code) err(a); else ok({ coords: a }); },   // null: aún no contesta
 };
 Object.defineProperty(globalThis, 'navigator', { value: { geolocation, permissions: { query: async () => gps.permiso } }, configurable: true });
 const L = { latLng: (a, b) => ({ lat: a, lng: b, distanceTo: () => 0 }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
@@ -4681,6 +4682,80 @@ const flujo = {};
   gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 30 } });
   flujo.denegarYLuegoPrecisa = { origen: estado.cerca?.origen, modo: almacen.m[og.CLAVE_MODO] };
 }
+// La regla de ⌖ frente al lugar (estratega, vuelta 3 de #322): un reloj falso de recepción y 13 casos. Cada uno da el modo, el origen,
+// la pregunta pendiente, los avisos y las claves guardadas
+const relojReal = Date.now;
+let reloj = 0;
+Date.now = () => reloj;
+const EGIA = { lat: 43.315, lon: -1.97, nombre: 'Egia', origen: 'busqueda' };
+const lee = (m, lat, lon, accuracy) => gps.vigilancias.at(-1).ok({ coords: { latitude: lat, longitude: lon, accuracy } });
+const regla = {};
+async function caso(nombre, pasos, { conLugar = true } = {}) {
+  reloj = 1_000_000_000_000;
+  const almacen = mem();
+  const m = montar(almacen);
+  m.almacen = almacen;
+  m.cerca.seguirUbicacion();
+  await espera();
+  if (conLugar) m.cerca.elegirLugar(lugar);
+  avisos = [];
+  gps.actual = null;
+  const pasar = (ms) => { reloj += ms; };
+  await pasos({ ...m, pasar, precisa: () => lee(m, DONOSTIA.lat, DONOSTIA.lon, 100), imprecisa: () => lee(m, DONOSTIA.lat, DONOSTIA.lon, 5000) });
+  const o = og.origenDe(m.estado);
+  regla[nombre] = { modo: m.estado.modoOrigen, origen: o.tipo, aproximada: !!o.aproximada, nombre: o.tipo === 'lugar' ? o.nombre : null,
+    pendiente: m.estado.gpsPendienteHasta ?? null, ahora: avisos.filter((x) => x === 'Ahora usamos tu ubicación').length, avisos: [...avisos],
+    claves: Object.keys(almacen.m).sort() };
+}
+// 1) La del revisor: lugar A → ⌖ → ±5 km → elegir B → ±100 m ⇒ manda B
+await caso('elegirOtro', async ({ cerca, imprecisa, precisa, pasar }) => {
+  cerca.tocarUbicacion(); imprecisa(); pasar(2000); cerca.elegirLugar(EGIA); pasar(2000); precisa(); });
+// 2) Igual, pero solo abriendo «¿Dónde estás?» ⇒ sigue A
+await caso('abrirSelector', async ({ cerca, imprecisa, precisa, pasar }) => {
+  cerca.tocarUbicacion(); imprecisa(); pasar(2000);
+  globalThis.dispatchEvent(new CustomEvent(og.EVENTO_DONDE, { detail: { motivo: 'afinar' } })); pasar(2000); precisa(); });
+// 3) ±5 km y a los 5 s ±100 m ⇒ GPS, con «Ahora usamos tu ubicación» una sola vez
+await caso('cumple', async ({ cerca, imprecisa, precisa, pasar }) => { cerca.tocarUbicacion(); imprecisa(); pasar(5000); precisa(); pasar(1000); precisa(); });
+// 4) ±100 m a los 31 s ⇒ sigue el lugar
+await caso('vencido', async ({ cerca, precisa, pasar }) => { cerca.tocarUbicacion(); pasar(31000); precisa(); });
+// 5) Error 3 de la petición de ⌖ y ±100 m a los 12 s ⇒ sigue el lugar
+await caso('errorPeticion', async ({ cerca, precisa, pasar }) => { gps.actual = { code: 3 }; cerca.tocarUbicacion(); pasar(12000); precisa(); });
+// 6) Error 2 de la escucha de fondo y ±100 m a los 5 s ⇒ GPS
+await caso('errorEscucha', async ({ cerca, precisa, pasar }) => { cerca.tocarUbicacion(); gps.vigilancias.at(-1).err({ code: 2 }); pasar(5000); precisa(); });
+// 7) «No» del navegador, después se concede el permiso y llega ±100 m ⇒ sigue el lugar
+await caso('denegarConceder', async ({ cerca, precisa, pasar }) => {
+  gps.actual = { code: 1 }; cerca.tocarUbicacion(); gps.permiso.state = 'granted'; gps.permiso.oyentes.forEach((f) => f()); pasar(3000); precisa(); });
+// 8) ⌖ a 0 s y otra vez a 25 s; ±100 m a 40 s ⇒ GPS (el plazo se reinicia)
+await caso('reinicia', async ({ cerca, precisa, pasar }) => { cerca.tocarUbicacion(); pasar(25000); cerca.tocarUbicacion(); pasar(15000); precisa(); });
+// 9) Precisa fuera de Gipuzkoa ⇒ sigue el lugar (nunca «ninguno») y la pregunta muere
+await caso('fuera', async ({ cerca, pasar }) => { cerca.tocarUbicacion(); pasar(3000); lee(null, MADRID.lat, MADRID.lon, 20); });
+// 10) Con una precisa ya conocida, ⌖ ⇒ GPS al momento, sin pregunta
+await caso('yaPrecisa', async ({ cerca, precisa }) => { precisa(); avisos = []; cerca.tocarUbicacion(); });
+// 11) Sin lugar: ⌖ con ±5 km ⇒ zona aproximada, modo gps, sin pregunta; al elegir un lugar ⇒ modo lugar
+await caso('sinLugar', async ({ cerca, estado }) => {
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 5000 }; cerca.tocarUbicacion();
+  regla.sinLugarAntes = { modo: estado.modoOrigen, aproximada: !!og.origenDe(estado).aproximada, pendiente: estado.gpsPendienteHasta ?? null };
+  cerca.elegirLugar(EGIA); }, { conLugar: false });
+// 12) ⌖ y se vuelve a abrir la app con el mismo almacén: ±100 m ⇒ sigue el lugar; nada de la pregunta se guarda
+{
+  reloj = 1_000_000_000_000;
+  const almacen = mem();
+  const m = montar(almacen);
+  m.cerca.elegirLugar(lugar);
+  gps.actual = null;
+  m.cerca.tocarUbicacion();
+  const claves = Object.keys(almacen.m).sort();
+  const otra = montar(almacen);
+  otra.cerca.seguirUbicacion();
+  await espera();
+  reloj += 2000;
+  lee(null, DONOSTIA.lat, DONOSTIA.lon, 100);
+  regla.recarga = { claves, modo: otra.estado.modoOrigen, origen: og.origenDe(otra.estado).tipo, pendiente: otra.estado.gpsPendienteHasta ?? null };
+}
+// 13) Lugar sin tocar ⌖ y llega ±100 m ⇒ sigue el lugar (condición del director)
+await caso('sinBoton', async ({ precisa }) => { precisa(); });
+Date.now = relojReal;
+flujo.regla = regla;
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
@@ -4689,6 +4764,74 @@ for (const l of ['eu', 'en']) {
 }
 console.log(JSON.stringify({ puro, flujo, lenguas }));
 """
+
+
+class TestReglaBotonFrenteAlLugar322(unittest.TestCase):
+    """Vuelta 3 de #322 (regla del estratega, regla de las dos vueltas): ⌖ con un lugar que manda es una pregunta con plazo
+    (`ESPERA_GPS_MS`, 30 s, reloj de recepción). Se cumple con una posición precisa en Gipuzkoa a tiempo; muere con cualquier elección,
+    al abrir el selector, con un «no», con un error de la propia petición, al vencer o al recargar. Nunca se guarda."""
+
+    @property
+    def r(self):
+        return TestOrigenUnico295().s['flujo']['regla']
+
+    def sigue(self, nombre, lugar='Gros'):
+        x = self.r[nombre]
+        self.assertEqual((x['modo'], x['origen'], x['nombre'], x['pendiente']), ('lugar', 'lugar', lugar, None), f'{nombre}: {x}')
+        self.assertEqual(x['ahora'], 0, f'{nombre}: sin «Ahora usamos tu ubicación»')
+
+    def gps(self, nombre):
+        x = self.r[nombre]
+        self.assertEqual((x['modo'], x['origen'], x['pendiente']), ('gps', 'gps', None), f'{nombre}: {x}')
+        self.assertEqual(x['ahora'], 1, f'{nombre}: «Ahora usamos tu ubicación» una sola vez ({x["avisos"]})')
+
+    def test_el_plazo_es_una_constante_de_30_s(self):
+        self.assertEqual(TestOrigenUnico295().s['puro']['espera'], 30000)
+
+    def test_01_elegir_otro_lugar_cancela_la_pregunta(self):
+        self.sigue('elegirOtro', 'Egia')
+
+    def test_02_abrir_el_selector_cancela_la_pregunta(self):
+        self.sigue('abrirSelector')
+
+    def test_03_una_precisa_a_tiempo_la_cumple_y_avisa_una_vez(self):
+        self.gps('cumple')
+
+    def test_04_una_precisa_a_los_31_s_ya_no_cambia_el_lugar(self):
+        self.sigue('vencido')
+
+    def test_05_un_error_de_la_peticion_cancela_la_pregunta(self):
+        self.sigue('errorPeticion')
+        self.assertIn('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.', self.r['errorPeticion']['avisos'])
+
+    def test_06_un_error_de_la_escucha_de_fondo_no_la_cancela(self):
+        self.gps('errorEscucha')
+
+    def test_07_un_no_la_cancela_aunque_despues_se_conceda(self):
+        self.sigue('denegarConceder')
+        self.assertIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', self.r['denegarConceder']['avisos'])
+
+    def test_08_otro_toque_reinicia_el_plazo(self):
+        self.gps('reinicia')
+
+    def test_09_una_precisa_fuera_de_gipuzkoa_no_quita_el_lugar(self):
+        self.sigue('fuera')
+
+    def test_10_con_una_precisa_conocida_el_cambio_es_inmediato(self):
+        self.gps('yaPrecisa')
+
+    def test_11_sin_lugar_no_hay_pregunta(self):
+        self.assertEqual(self.r['sinLugarAntes'], {'modo': 'gps', 'aproximada': True, 'pendiente': None})
+        x = self.r['sinLugar']
+        self.assertEqual((x['modo'], x['origen'], x['nombre']), ('lugar', 'lugar', 'Egia'))
+
+    def test_12_al_volver_a_abrir_la_pregunta_no_sigue_ni_se_guarda(self):
+        x = self.r['recarga']
+        self.assertEqual(x['claves'], ['plataforma.cerca.punto', 'plataforma.origen.modo'], 'solo el lugar y el modo se guardan')
+        self.assertEqual((x['modo'], x['origen'], x['pendiente']), ('lugar', 'lugar', None))
+
+    def test_13_sin_tocar_el_boton_una_precisa_no_quita_el_lugar(self):
+        self.sigue('sinBoton')
 
 
 class TestOrigenUnico295(unittest.TestCase):
