@@ -54,6 +54,17 @@ CIUDAD_M = 800
 VEL_BAJA_KMH, VEL_ALTA_KMH = 30, 50       # VEL-30-50 es [30, 50]: baja < 30, alta > 50 (km/h redondeados a 1e-6)
 MUESTRA = 4                     # un viaje de cada 4 (crc32 de la clave)
 MAX_ERROR_HIST_M = 5000
+# --- ficha P3 (#358) ---
+RACHA_HUECO_M = 80              # semáforos encadenados a menos de esto forman una racha
+RACHA_MARGEN_M = 30             # el tramo de la racha va de 30 m antes del primero a 30 m después del último
+JUNTAR_SEMAFOROS_M = 1
+ESPERA_ZONA_M = 30
+ESPERA_AVANCE_M = 5             # la espera acaba si el bus avanza en total más de esto (no se trocea)
+ESPERA_TOPE_S = 46              # ESPERA-SEM-45: 45 s del tope más 1 s de muestreo
+ESPERA_PUBLICAR_S = 45
+RETENER_S = 240                 # retener_s del servidor: más allá, el bus está retenido por falta de datos
+CABECERA_M = 40
+SALTO_RECOLOCACION_M = 30       # en 1 s ningún navegador avanza tanto (22 m/s como mucho) sin recolocarse
 
 
 def paso_m(falta, dt):
@@ -146,21 +157,112 @@ class MedidaNavegador:
         self.dia = defaultdict(lambda: defaultdict(int))
         self.vel = defaultdict(int)                    # ('ciudad' | 'largo', km/h // 5) -> segundos en marcha
         self.error = [0] * (MAX_ERROR_HIST_M + 1)
+        self.esperas_s = defaultdict(list)             # 'semaforo' | 'parada' | 'semaforo_junto_parada' -> segundos
 
     def viaje(self, segmentos, real_en, paradas_m, semaforos_m, fecha, clave):
-        """``segmentos``: listas de intervalos seguidos (ver ``simular``); ``real_en(t)``: metros reales o None."""
+        """``segmentos``: listas de intervalos seguidos (ver ``simular``); ``real_en(t)``: metros reales o None.
+        Si cada intervalo trae también ``recibido_s`` tras el dibujo, se miden las esperas de P3."""
         desfase = fase(clave)
+        rachas = rachas_de_semaforos(semaforos_m)
+        anclas = anclas_de_espera(paradas_m, semaforos_m)
         for seg in segmentos:
             if not seg:
                 continue
             muestras, pet, rec = simular(seg, self.modo, desfase)
             self.c['peticiones'] += pet
             self.c['recolocaciones'] += rec
+            self.rachas(muestras, rachas, fecha)
+            if len(seg[0]) >= 4:
+                self.esperas(muestras, seg, anclas, fecha, real_en)
             for (t0, m0), (t1, m1) in zip(muestras, muestras[1:]):
                 self.anotar(m1 - m0, m1, paradas_m, semaforos_m, fecha)
                 real = real_en(t1)
                 if real is not None:
                     self.error[min(MAX_ERROR_HIST_M, int(abs(m1 - real)))] += 1
+
+    def rachas(self, muestras, rachas, fecha):
+        """PARADAS-RACHA (ficha P3, A): en cada cruce entero de un tramo de racha, las paradas (rachas de segundos en
+        pausa que empiezan dentro del tramo). Un salto que atraviesa el tramo es un cruce con 0 paradas."""
+        if not rachas or len(muestras) < 2:
+            return
+        los = [lo for lo, _hi in rachas]
+        dia = self.dia[fecha]
+        abierto = None                                 # [índice de racha, paradas, hubo salto] del cruce en curso
+        en_pausa = False
+        for (_t0, m0), (_t1, m1) in zip(muestras, muestras[1:]):
+            avance = m1 - m0
+            pausa = avance < EN_MARCHA_M
+            if abierto is not None:
+                lo, hi = rachas[abierto[0]]
+                abierto[2] = abierto[2] or avance > SALTO_RECOLOCACION_M
+                if m1 < lo:
+                    abierto = None                     # volvió atrás: el cruce no es entero
+                elif m1 > hi:
+                    self._cruce(hi - lo, abierto[1], abierto[2], dia)
+                    abierto = None
+                elif pausa and not en_pausa:
+                    abierto[1] += 1
+            if abierto is None and m1 > m0:
+                # tramos de racha que empiezan después de m0: atravesados enteros o en los que acaba de entrar
+                k = bisect.bisect_right(los, m0)
+                while k < len(rachas) and rachas[k][0] <= m1:
+                    lo, hi = rachas[k]
+                    if m1 > hi:
+                        self._cruce(hi - lo, 0, avance > SALTO_RECOLOCACION_M, dia)
+                    else:
+                        abierto = [k, 1 if pausa else 0, False]
+                        break
+                    k += 1
+            en_pausa = pausa
+
+    def _cruce(self, largo, paradas, salto, dia):
+        for c in (self.c, dia):
+            c['racha_cruces'] += 1
+            c['racha_paradas'] += paradas
+            c['racha_metros'] += largo
+            c['racha_cruces_salto'] += salto
+
+    def esperas(self, muestras, seg, anclas, fecha, real_en):
+        """ESPERA-SEM-45 y esperas en parada (ficha P3, B). Una espera empieza en el primer segundo en pausa a
+        ≤ ESPERA_ZONA_M de un ancla y acaba al salir de su zona o al avanzar en total más de ESPERA_AVANCE_M; dura los
+        segundos en pausa de ese intervalo con el GPS vigente de ≤ RETENER_S desde su recepción. «GPS por detrás»
+        (solo se publica): al empezar, el bus real va más de ESPERA_ZONA_M por detrás del dibujado."""
+        if not anclas or len(muestras) < 2:
+            return
+        pos = [a for a, _tipo in anclas]
+        inicios = [s[0] for s in seg]
+        abierta = None                         # [ancla, tipo, m inicial, segundos, segundos retenido, real detrás]
+        for (_t0, m0), (t1, m1) in zip(muestras, muestras[1:]):
+            pausa = m1 - m0 < EN_MARCHA_M
+            if abierta is not None:
+                a, _tipo, inicio = abierta[0], abierta[1], abierta[2]
+                if abs(m1 - a) > ESPERA_ZONA_M or m1 - inicio > ESPERA_AVANCE_M:
+                    self._espera(abierta, fecha)
+                    abierta = None
+            j = max(0, bisect.bisect_right(inicios, t1) - 1)
+            retenido = t1 - seg[j][3] > RETENER_S
+            if abierta is None and pausa:
+                k = bisect.bisect_left(pos, m1)
+                cerca = [i for i in (k - 1, k) if 0 <= i < len(pos) and abs(pos[i] - m1) <= ESPERA_ZONA_M]
+                if cerca:
+                    i = min(cerca, key=lambda i: abs(pos[i] - m1))
+                    real = real_en(t1)
+                    abierta = [pos[i], anclas[i][1], m1, 0, 0, real is not None and real < m1 - ESPERA_ZONA_M]
+            if abierta is not None and pausa:
+                abierta[4 if retenido else 3] += 1
+        if abierta is not None:
+            self._espera(abierta, fecha)
+
+    def _espera(self, e, fecha):
+        _a, tipo, _m, seg, ret, detras = e
+        self.esperas_s[tipo].append(seg)
+        if tipo == 'semaforo':
+            for c in (self.c, self.dia[fecha]):
+                c['espera_sem_tope'] += seg > ESPERA_TOPE_S
+                c['espera_sem_45'] += seg > ESPERA_PUBLICAR_S
+                c['espera_sem_45_retencion'] += seg <= ESPERA_PUBLICAR_S < seg + ret
+                c['espera_sem_45_gps_detras'] += seg > ESPERA_PUBLICAR_S and detras
+                c['espera_sem_gps_detras'] += detras
 
     def anotar(self, avance, m, paradas_m, semaforos_m, fecha):
         from operadores.dbus.backend.prediccion.evaluacion_posicion import zona
@@ -185,6 +287,50 @@ class MedidaNavegador:
             banda = 'baja' if kmh < VEL_BAJA_KMH else 'alta' if kmh > VEL_ALTA_KMH else 'buena'
             self.c[f'marcha_ciudad_{banda}'] += 1
             dia[f'marcha_ciudad_{banda}'] += 1
+
+
+def rachas_de_semaforos(semaforos_m):
+    """Tramos ``(lo, hi)`` de las rachas de la ficha P3: semáforos juntados a menos de 1 m, sucesiones de dos o más
+    a menos de RACHA_HUECO_M del anterior, de RACHA_MARGEN_M antes del primero a RACHA_MARGEN_M después del último."""
+    sems = []
+    for m in sorted(semaforos_m):
+        if not sems or m - sems[-1] >= JUNTAR_SEMAFOROS_M:
+            sems.append(m)
+    rachas, grupo = [], sems[:1]
+    for m in sems[1:]:
+        if m - grupo[-1] < RACHA_HUECO_M:
+            grupo.append(m)
+        else:
+            if len(grupo) >= 2:
+                rachas.append((grupo[0] - RACHA_MARGEN_M, grupo[-1] + RACHA_MARGEN_M))
+            grupo = [m]
+    if len(grupo) >= 2:
+        rachas.append((grupo[0] - RACHA_MARGEN_M, grupo[-1] + RACHA_MARGEN_M))
+    return rachas
+
+
+def anclas_de_espera(paradas_m, semaforos_m):
+    """[(metros, tipo)] ordenadas para las esperas de la ficha P3, sin la cabecera (hasta CABECERA_M después de la
+    primera parada) ni el final (desde ESPERA_ZONA_M antes de la última): las paradas intermedias ('parada'), los
+    semáforos a más de ESPERA_ZONA_M de toda parada ('semaforo') y los demás ('semaforo_junto_parada')."""
+    from operadores.dbus.backend.prediccion.evaluacion_posicion import distancia_a_lo_largo
+    if len(paradas_m) < 2:
+        return []
+    desde, hasta = paradas_m[0] + CABECERA_M, paradas_m[-1] - ESPERA_ZONA_M
+    paradas = sorted(paradas_m)
+    anclas = [(p, 'parada') for p in paradas_m[1:-1] if desde < p < hasta]
+    for m in semaforos_m:
+        if desde < m < hasta:
+            junto = distancia_a_lo_largo(paradas, m) <= ESPERA_ZONA_M
+            anclas.append((m, 'semaforo_junto_parada' if junto else 'semaforo'))
+    return sorted(anclas)
+
+
+def _q(lista, p):
+    if not lista:
+        return None
+    o = sorted(lista)
+    return o[min(len(o) - 1, int(round(p * (len(o) - 1))))]
 
 
 def _pc(k, n):
@@ -216,7 +362,25 @@ def resumen(N, por_dia=False):
         total = sum(k for (d, _b), k in N.vel.items() if d == donde)
         r[f'velocidad_{donde}_pc'] = {f'{5 * b}–{5 * b + 5}': _pc(k, total)
                                       for (d, b), k in sorted(N.vel.items()) if d == donde}
+    r['P3'] = {'PARADAS_RACHA_km': _por_km(c), 'paradas_por_cruce': _por_cruce(c),
+               'cruces_por_salto_pc': _pc(c['racha_cruces_salto'], c['racha_cruces']),
+               'ESPERA_SEM_46': c['espera_sem_tope'], 'esperas_sem_mas_45': c['espera_sem_45'],
+               'esperas_sem_mas_45_gps_detras': c['espera_sem_45_gps_detras'],
+               'esperas_sem_gps_detras_pc': _pc(c['espera_sem_gps_detras'], len(N.esperas_s['semaforo'])),
+               'esperas_sem_mas_45_por_retencion': c['espera_sem_45_retencion'],
+               'esperas_s': {t: {'p50': _q(N.esperas_s[t], .5), 'p90': _q(N.esperas_s[t], .9),
+                                 'max': max(N.esperas_s[t]) if N.esperas_s[t] else None}
+                             for t in ('semaforo', 'parada', 'semaforo_junto_parada')}}
     if por_dia:
-        r['por_dia'] = {f: {'QUIETO_FUERA_NAV_pc': _pc(d['pausa_fuera'], d['segundos']), **_vel(d)}
+        r['por_dia'] = {f: {'QUIETO_FUERA_NAV_pc': _pc(d['pausa_fuera'], d['segundos']), **_vel(d),
+                            'PARADAS_RACHA_km': _por_km(d), 'ESPERA_SEM_46': d['espera_sem_tope']}
                         for f, d in sorted(N.dia.items())}
     return r
+
+
+def _por_km(c):
+    return round(c['racha_paradas'] / (c['racha_metros'] / 1000), 2) if c['racha_metros'] else None
+
+
+def _por_cruce(c):
+    return round(c['racha_paradas'] / c['racha_cruces'], 2) if c['racha_cruces'] else None
