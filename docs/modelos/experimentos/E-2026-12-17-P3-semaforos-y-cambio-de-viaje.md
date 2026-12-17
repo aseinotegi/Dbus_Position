@@ -75,6 +75,10 @@ A la hora de este registro no hay en el repositorio ningún commit del candidato
 - **Parada.** Una racha máxima de segundos seguidos en pausa (avance < 0,5 m) cuya posición cae dentro del tramo. Se
   cuenta una vez, dure lo que dure, también si es en una parada del viaje que esté dentro del tramo.
 - **PARADAS-RACHA** = paradas en los cruces enteros ÷ km de esos cruces, sumando la longitud del tramo en cada cruce.
+- **Un salto hacia delante que atraviesa el tramo** (una recolocación del navegador) cuenta como cruce entero con 0
+  paradas. No se excluye: el navegador con plan va como mucho a 50 km/h y solo así puede cruzar sin pararse, y las
+  recolocaciones están acotadas por su guarda (≤ M + 0,5 pp de las peticiones). Se publican aparte los cruces por
+  recolocación.
 
 | Medida | Umbral en los días reservados |
 | --- | --- |
@@ -88,22 +92,39 @@ porque una racha puede tener una parada del viaje o un semáforo real en rojo.
 
 ### B. Esperas largas en semáforo: ESPERA-SEM-45 (navegador)
 
-- **Espera en semáforo.** Una racha máxima de segundos en pausa cuya posición está:
-  - a ≤ 30 m de un semáforo de la lista;
-  - a más de 30 m de cualquier parada del viaje;
-  - fuera de la cabecera (hasta 40 m después de la primera parada) y del final (desde 30 m antes de la última).
-- **Duración.** Solo los segundos en que el GPS vigente tiene ≤ 240 s desde su recepción. Más allá, el bus está
-  retenido por falta de datos (`retener_s`), y eso no es una espera de semáforo que el candidato pueda gobernar.
+- **Semáforos que cuentan.** Los de la lista que están a más de 30 m de cualquier parada del viaje y fuera de la
+  cabecera (hasta 40 m después de la primera parada) y del final (desde 30 m antes de la última).
+- **Espera.** Empieza en el primer segundo en pausa (avance < 0,5 m) con el bus a ≤ 30 m de uno de esos semáforos.
+  Acaba cuando el bus sale de esa zona de 30 m o cuando ha avanzado en total **más de 5 m** desde que empezó, lo
+  primero que ocurra.
+- **Duración.** La suma de los segundos en pausa dentro de ese intervalo. Así, un avance de pocos metros (por ejemplo,
+  al rehacerse el plan con un GPS nuevo) no parte una espera en dos: la persona sigue viendo el bus parado.
+- **Retención.** No cuentan los segundos en que el GPS vigente tiene más de 240 s desde su recepción: entonces el bus
+  está retenido por falta de datos (`retener_s`), y eso no es una espera de semáforo que el candidato pueda gobernar.
 
 | Medida | Umbral en los días reservados |
 | --- | --- |
 | **ESPERA-SEM-45**: esperas en semáforo de **más de 46 s** (45 s del tope más 1 s de muestreo) | **ninguna** en el conjunto |
 
+**Esperas en parada.** Se definen igual, con las paradas del viaje (fuera de la cabecera y del final). b pasa a la
+parada lo que sobra en los semáforos, y la parada no tiene tope.
+
+| Guarda (candidato frente a M) | Umbral |
+| --- | --- |
+| p90 de la espera en parada | ≤ M + 20 s |
+
+**Por qué hay guarda en las paradas y por qué es de 20 s.** Que el tiempo sobrante acabe en las paradas es lo que pide
+el punto 4 de #334, así que una subida es esperable. Lo que no puede pasar es que el tope de 45 s solo traslade las
+esperas largas a la parada siguiente. El diagnóstico da un p90 de 38 s en semáforo: si todo eso pasara a las paradas,
+subiría su p90 en ese orden. Con 20 s cabe una parte, pero no todo.
+
 Se publican, para la referencia y el candidato:
 
 - el número de esperas de más de 45 s;
-- la mediana, el p90 y el máximo de las esperas en semáforo;
-- cuántas empiezan con un GPS por detrás.
+- la mediana, el p90 y el máximo de las esperas en semáforo y de las esperas en parada;
+- cuántas empiezan con un GPS por detrás;
+- **las esperas de más de 45 s que la regla de los 240 s deja fuera**, contadas con los segundos de retención;
+- **las esperas en semáforos a 30 m o menos de una parada**, sin umbral: allí manda la parada.
 
 ### C. Cambio de viaje: SALTO-CAMBIO (servidor)
 
@@ -112,24 +133,40 @@ La medida actual va viaje por viaje y no ve este salto, así que **se encadenan 
 - **Pares.** Para cada vehículo y día de servicio, los viajes se ordenan por su primera recepción. Un par son dos
   viajes seguidos (k, k + 1) con un **hueco** de más de 0 y como mucho **15 min** entre la última recepción de k y la
   primera de k + 1.
-- **Punto anterior P.** Es lo que el servidor dibujaba del viaje k justo antes de ver el primer GPS de k + 1: su
-  dibujo en `visto` − 1 s, con el retraso de consulta.
-  - Solo hay P si el servidor aún lo dibujaba, es decir, si desde la hora del último GPS de k han pasado
-    ≤ `MAX_ESTIMACION_S` = 600 s.
-  - P va en el contexto de los dos lados: M no lo usa; el candidato, sí (c).
-- **Población.** Los pares con P y con **P a ≤ 150 m del trazado de k + 1**, medido en el plano.
-- **Salto.** La distancia en el plano entre P y el primer punto que dibuja el servidor para k + 1 en su `visto`.
+- **Punto anterior de cada lado.** Es lo que el servidor de ese lado (M o el candidato) dibujaba del viaje k justo
+  antes de ver el primer GPS de k + 1: su dibujo en `visto` − 1 s, con el retraso de consulta. Va en el contexto de
+  los dos lados: M no lo usa; el candidato, sí (c).
+- **Pares con P.** Aquellos en que el servidor aún dibujaba el viaje k, es decir, en que desde la hora del último GPS
+  de k han pasado ≤ `MAX_ESTIMACION_S` = 600 s. Esta regla no depende del dibujo, así que los pares son los mismos en
+  los dos lados.
+- **Población de la medida.** Los pares con P cuyo **P de M** (el dibujo de la referencia, no el del candidato) está a
+  ≤ 150 m del trazado de k + 1, medido en el plano. Es la misma población para M y para el candidato.
+- **Salto de cada lado.** La distancia en el plano entre su punto anterior y el primer punto que dibuja su servidor
+  para k + 1 en su `visto`.
 
 | Medida | Umbral en los días reservados |
 | --- | --- |
 | **SALTO-CAMBIO**: % de la población con salto **> 300 m** | conjunto **≤ 1 %**; cada día ≤ 2 % |
+| **SALTO-CAMBIO-TODOS** (guarda): % de **todos los pares con P**, sin el filtro de 150 m, con salto > 300 m | ≤ M en conjunto (no empeora); cada día ≤ M + 1 pp |
 
-Se publican también la mediana y el p90 del salto, el tamaño relativo de la población frente a todos los pares, y los
-pares sin P o con P a más de 150 m.
+Se publican también:
 
-**Por qué 1 % y no el 2 % propuesto.** Con c, dentro de esta población el primer punto es la proyección de P, que
-está a ≤ 150 m. Un salto de más de 300 m solo puede salir de un caso que el candidato no prevé. El issue pide
-«ningún salto»; el 1 % deja margen para un trazado raro sin aceptar un fallo sistemático.
+- la mediana y el p90 del salto en la población y en todos los pares con P;
+- la parte de los pares con P que entra en la población;
+- los pares sin P.
+
+**El caso visto entra en la población.** En Larratxo, el bus llevaba 215 s esperando en la cabecera, que es el final
+del viaje k y el comienzo de k + 1. Así:
+
+- el hueco es menor de 15 min;
+- desde su último GPS no han pasado 600 s;
+- P está en la cabecera, sobre el comienzo del trazado de k + 1, a menos de 150 m.
+
+**Por qué 1 % y no el 2 % propuesto.** Con c, el candidato empieza en su punto anterior si está a ≤ 150 m del trazado
+nuevo. Un salto de más de 300 m en esta población solo puede salir de un caso que el candidato no prevé. El issue pide
+«ningún salto»; el 1 % deja margen para un trazado raro sin aceptar un fallo sistemático. La cifra se acerca a la
+que el candidato garantiza por construcción, y por eso va con la guarda sobre todos los pares: fuera de los 150 m, el
+candidato no puede saltar más que M.
 
 **Qué no cubre.** El navegador simulado va viaje por viaje y no simula el cambio. El salto que ve el usuario lo cubre
 el vídeo del probador.
@@ -192,6 +229,13 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
   Es después de la decisión del director y antes de que el investigador mida el candidato.
 - No se ha medido nada para escribirla. Las cifras de «Diagnóstico previo» son del investigador, en
   `exp_investigacion`.
+- **Revisión del PR #362** (bloqueado en `8964f7c`), aplicada en este mismo PR antes de fusionarlo. Cambia:
+  - la definición de la espera (B), con la guarda de las esperas en parada;
+  - la población de SALTO-CAMBIO, que ya no depende del candidato, con la guarda sobre todos los pares (C);
+  - el caso de las recolocaciones en las rachas (A).
+
+  En ese momento, el investigador tenía código del candidato **sin commit** y no había medido el candidato (lo
+  comprobó el revisor). Ningún umbral se ha fijado viendo cifras del candidato.
 
 ## Resultado
 
