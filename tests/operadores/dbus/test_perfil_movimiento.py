@@ -232,6 +232,22 @@ class TestSemaforos(unittest.TestCase):
         self.assertTrue(all(semaforos.en_zona(a, b) for a, b in lista))
 
 
+class TestPorDefectoNoCambia(unittest.TestCase):
+    def test_el_avance_del_mapa_no_cambia_con_semaforos_ni_esperas(self):
+        # El dibujo con pausas solo se usa si el servidor lo pide (--plan-dibujo, #337): Predictor.avanzar, el que usa
+        # hoy estimacion, da lo mismo con o sin semáforos y con o sin esperas medidas en el modelo
+        from operadores.dbus.backend.historico.pasos_por_parada import VERSION_MODELO
+        gtfs = GtfsFalso()
+        rec = gtfs.recorrido('S1')
+        sin = Predictor(gtfs, None, semaforos=[])
+        modelo = {'version': VERSION_MODELO, 'tramos': {}, 'esperas': {'P1': {'*': [40.0, 500]}}}
+        con = Predictor(gtfs, modelo, semaforos=[rec.punto_en(250), rec.punto_en(750)])
+        for metros in (0.0, 120.0, rec.paradas[1][1], 990.0):
+            for segundos in (10, 75, 240):
+                self.assertEqual(sin.avanzar('S1', rec, metros, T0, segundos, limite_m=1400),
+                                 con.avanzar('S1', rec, metros, T0, segundos, limite_m=1400))
+
+
 class TestEsperas(unittest.TestCase):
     def test_estima_la_espera_en_parada_con_un_gps_cada_dos_minutos(self):
         # Bus a 6 m/s que espera 20 s en cada parada intermedia; GPS cada 120 s con fase al azar. Como en la calle,
