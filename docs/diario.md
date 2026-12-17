@@ -7,6 +7,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Cerca en dos estados con chincheta (0.84.0, orden #349)
+
+- **Qué entra:** las cuatro piezas de la orden #349, fusionadas en orden: A #322 (origen único), B #356 (reposo) y, juntas, D #355 (chincheta) y C #361 (de dónde a dónde). D y C entran juntas porque D sola deja `i18n.js` en 402 líneas, por encima de su tope de 400, y C lo recorta. Sube a 0.84.0 y se entrega en un solo despliegue (#354).
+- **Vueltas de revisión:**
+  - **D, 3 vueltas:** `history.back()` asíncrono. A la segunda se aplicó la regla de las dos vueltas: replanteo del estratega y decisión del director por el arreglo de raíz (`replaceState`, sin ningún `back()` propio). Coste aceptado: tras cerrar con un botón, el primer Atrás no hace nada visible.
+  - **C, 5 vueltas:**
+    1. «Cerca de Junto a…»;
+    2. la chincheta sin instrucción y dos listas a la vez, del probador;
+    3. lo escrito en Origen sin elegir hacía salir el viaje del origen anterior, del probador;
+    4. lo mismo por ⌖, del revisor. Por la regla de las dos vueltas se sustituyó la serie de arreglos camino a camino por una sola guarda antes de pedir el viaje: el nombre del origen tiene que ser el texto del campo.
+- **Probador:** APTO en la vuelta 3 del conjunto (`maestro/conjunto-20261217`). Comprobó en cada viaje que las coordenadas enviadas coinciden con lo que dice el campo.
+- **Choques de máquina:** hubo varios solapes de navegadores. Una tanda del probador estuvo colgada 77 minutos con la carga en 15, que además cortó la medida del investigador. Desde entonces cada tanda lleva tope de tiempo y empieza con `pgrep` a 0 y carga por debajo de 4.
+- **Queda fuera:** #366 (seguir un bus con el mismo patrón de historial) y #368 (zona aproximada sin distancias falsas, «Haz clic» en el ordenador y otros pulidos).
+
 ## 17/12/2026 — Código del candidato P3 con V1–V3, apagado (#365, #358)
 
 - **Qué:** el investigador añade a `perfil_movimiento` y `tiempos_de_tramo` el plan v2 (a+b+c) y las variantes V1–V3 de la adenda 1, todo detrás de `AjustesMarcha` apagados.

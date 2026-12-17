@@ -959,6 +959,26 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 .cerca-cab .icono-parada { position: relative; }
 .cerca-cab .icono-parada[data-letra]::after { content: attr(data-letra); position: absolute; right: -5px; bottom: -5px; min-width: 15px; height: 15px;
   box-sizing: border-box; padding: 0 2px; border-radius: 8px; background: #fff; color: #111418; border: 1px solid #111418; font: 800 10px/13px system-ui, sans-serif; text-align: center; }
+/* De dónde a dónde (#349 C): con el panel abierto, la lista y lo que cuelga de ella se apartan (además, `inert` desde origendestino.js) */
+#panel-cerca.od-abierto :is(#cerca-nota, #cerca-fallo, #cerca-panel, #cerca-donde, #cerca-dinos, #cerca-lista, #cerca-acciones) { display: none; }
+.adv { position: relative; }
+.adv-cerrar { align-self: flex-end; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--primario); font: inherit; font-weight: 750; cursor: pointer; }
+.adv-cerrar[hidden], .adv-origen[hidden] { display: none; }
+.adv-origen { display: flex; flex-direction: column; gap: 6px; }
+.adv-op-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.adv-op { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--primario); border-radius: 12px; background: #fff; color: var(--primario); font: inherit; font-weight: 700; cursor: pointer; }
+.adv-op[hidden] { display: none; }
+.adv-recientes { list-style: none; margin: 0; padding: 0; }
+.adv-reciente { display: block; width: 100%; min-height: 48px; padding: 0 4px; border: 0; border-top: 1px solid var(--linea-sep); background: none; font: inherit;
+  text-align: left; color: var(--tinta); cursor: pointer; overflow-wrap: anywhere; }
+.adv-borrar-recientes { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--suave); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+.adv-borrar-recientes[hidden], .adv-recientes[hidden] { display: none; }
+.cerca-donde, .cerca-dinos { display: block; width: 100%; min-height: 48px; margin: 4px 0 8px; padding: 0 14px; border: 1.5px solid var(--linea-sep); border-radius: 12px; background: #fff;
+  color: var(--tinta); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.cerca-donde::after, .cerca-dinos::after { content: " ›"; color: var(--suave); }
+.cerca-dinos { border-color: var(--primario); color: var(--primario); }
+.cerca-donde[hidden], .cerca-dinos[hidden] { display: none; }
+:is(.adv-cerrar, .adv-op, .adv-reciente, .adv-borrar-recientes, .cerca-donde, .cerca-dinos):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 /* ==== fin #349 frontend-cerca */
 
 /* aviso discreto cuando las paradas de autobús aún no se ven (zoom < 15) */
@@ -1301,7 +1321,7 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .parada-seguida .ps-punto { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: #111; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .parada-seguida .ps-nombre { position: absolute; transform: translate(-50%, -34px); padding: 1px 7px; border-radius: 8px; background: #111; color: #fff;
   font-size: .72rem; font-weight: 800; white-space: nowrap; border: 1.5px solid #fff; }
-@media (prefers-reduced-motion: reduce) { .hoja-buses { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hoja-buses, .icono-parada .ip { transition: none; } }
 
 /* Favoritos (#159): quinta pestaña (estrella de contorno; maciza si es la activa) y su vista */
 .pestana-app { min-width: 0; white-space: nowrap; }
@@ -1388,3 +1408,41 @@ div.esqueleto { background: #fff; border-radius: var(--radio, 12px); margin-bott
 /* Lo que sigue a la vista tras un fallo: los minutos en gris (son de antes; la nota dice de cuándo) */
 .cerca-tarjeta.viejo .llegadas .min, .cerca-tarjeta.viejo .llegadas .min * { color: var(--suave); }
 html.grande #vl-fallo { zoom: 1.2; }
+
+/* ================================================================== #349 (chincheta.js y centrar.js): inicio */
+/* ⌖ sin ubicación: píldora de 44 px con texto; tras ver la nota, ⌖ tachado (la raya dice «desactivada», no solo el color) */
+#btn-ubicacion .tacha { display: none; fill: none; }
+#btn-ubicacion .control-texto:empty { display: none; }
+#btn-ubicacion.pildora { width: auto; min-height: 44px; height: 44px; padding: 0 14px 0 10px; border-radius: 999px; display: flex; gap: 6px;
+  align-items: center; font-size: .9rem; font-weight: 750; white-space: nowrap; color: var(--primario); }
+#btn-ubicacion.pildora svg { fill: var(--primario); stroke: var(--primario); }
+#btn-ubicacion.tachada .tacha { display: inline; stroke: var(--error); }
+#btn-ubicacion.tachada svg { fill: var(--suave); stroke: var(--suave); }
+.controles-arriba { align-items: flex-end; }
+.nota-ubicacion { position: absolute; top: 66px; right: 10px; z-index: 1150; width: min(320px, calc(100% - 20px)); padding: 12px 14px;
+  border-radius: 14px; background: #fff; box-shadow: var(--sombra-fuerte); }
+.nota-ubicacion p { margin: 0 0 10px; line-height: 1.35; }
+.nota-ubicacion-titulo { font-weight: 750; }
+.nota-ubicacion .boton-borde { min-height: 44px; width: 100%; font-weight: 700; }
+/* Chincheta: la barra sustituye a la hoja mientras se elige (en el móvil la hoja tapaba el mapa) */
+.chincheta-barra { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1150; display: flex; flex-wrap: wrap;
+  gap: 8px; padding: 12px; border-radius: 16px; background: #fff; box-shadow: var(--sombra-fuerte); }
+.chincheta-texto { flex: 1 1 100%; margin: 0; font-weight: 750; font-size: 1rem; overflow-wrap: anywhere; }
+.chincheta-barra button { flex: 1 1 0; min-width: 0; min-height: 48px; width: auto; font-size: 1rem; font-weight: 750; }
+.chincheta-barra .boton-principal.desactivado { background: #b8c4d1; cursor: not-allowed; }
+.chincheta-barra:focus { outline: none; }
+.chincheta-barra:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.chincheta-marca { background: none; border: 0; cursor: grab; }
+.chincheta-marca svg { width: 32px; height: 44px; display: block; margin: 0 auto; fill: var(--error); stroke: #fff; stroke-width: 2;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
+.chincheta-marca svg circle { fill: #fff; stroke: none; }
+.chincheta-marca:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; border-radius: 8px; }
+@media (max-width: 899px) {
+  body.con-chincheta #hoja-buses, body.con-chincheta #hoja-parada, body.con-chincheta #pildora-bus, body.con-chincheta .controles-abajo,
+  body.con-chincheta .chip-lineas, body.con-chincheta .favoritas-mapa { display: none !important; }
+}
+@media (min-width: 900px) {
+  .chincheta-barra { left: calc(var(--ancho-panel) + 16px); right: auto; bottom: 24px; width: min(440px, calc(100% - var(--ancho-panel) - 32px)); }
+  body.con-chincheta .aviso-breve { bottom: 150px; }      /* el aviso de ⌖ tapaba la barra */
+}
+/* ================================================================== #349 (chincheta.js y centrar.js): fin */

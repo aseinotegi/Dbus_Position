@@ -135,5 +135,5 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     else if (v === 'favoritos') { alternarHoja(false); fuera.alAbrirFavoritos(); }
   }
   document.querySelectorAll('.pestana-app').forEach((b) => b.addEventListener('click', () => abrirVista(b.dataset.vista)));
-  return { alternarHoja, cambiarTab, abrirVista };
+  return { alternarHoja, ponerPos, cambiarTab, abrirVista };
 }

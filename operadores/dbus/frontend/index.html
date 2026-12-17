@@ -53,6 +53,14 @@
   </header>
 
   <main class="zona-mapa">
+    <!-- #349 (chincheta.js): la barra de la chincheta, antes del mapa para que el tabulador llegue a ella antes que a la chincheta -->
+    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-texto" tabindex="-1" hidden>
+      <p class="chincheta-texto" id="chincheta-texto"></p>
+      <button type="button" class="boton-borde" id="chincheta-cancelar">Cancelar</button>
+      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Estoy aquí</button>
+    </div>
+    <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
+    <!-- #349: fin de la barra -->
     <div id="mapa" aria-label="Mapa con los autobuses"></div>
 
     <!-- Filtro compacto: una sola fila deslizable -->
@@ -66,9 +74,17 @@
     <!-- Controles cuadrados como en la app -->
     <div class="controles controles-arriba">
       <button class="control" id="btn-ubicacion" aria-label="Mi ubicación">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke-width="2"/><path class="tacha" d="M3 3l18 18" stroke-width="2.6" stroke-linecap="round"/></svg><span class="control-texto"></span>
       </button>
     </div>
+    <!-- #349 (chincheta.js y centrar.js): inicio -->
+    <!-- ⌖ sin permiso: cómo activarlo en los ajustes -->
+    <div class="nota-ubicacion" id="nota-ubicacion" role="dialog" aria-labelledby="nota-ubicacion-titulo" aria-describedby="nota-ubicacion-pasos" tabindex="-1" hidden>
+      <p class="nota-ubicacion-titulo" id="nota-ubicacion-titulo">Ubicación desactivada</p>
+      <p id="nota-ubicacion-pasos"></p>
+      <button type="button" class="boton-borde" id="nota-ubicacion-cerrar">Cerrar</button>
+    </div>
+    <!-- #349 (chincheta.js y centrar.js): fin -->
     <!-- Al entrar por primera vez: qué sueles coger (se cambia luego en la fila de arriba) -->
     <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" hidden>
       <div class="bienvenida-caja">
@@ -219,8 +235,16 @@
         </div>
         <!-- La pestaña Planifica se retiró (#203): el viaje se programa desde Cerca. hoja.js aún oculta este panel vacío -->
         <div id="panel-cerca" hidden>
-          <!-- «¿A dónde vas?» (#203): el destino; el origen es tu ubicación o, sin ella, «Desde» -->
+          <!-- «De dónde a dónde» (#349 C): en reposo, solo el campo de destino; al tocarlo se abren Origen y Destino (origendestino.js) -->
           <form class="adv" id="adv" role="search" autocomplete="off" novalidate>
+            <button type="button" class="adv-cerrar" id="adv-cerrar" hidden>Cerrar</button>
+            <div class="adv-origen" id="adv-desde-caja" hidden>
+              <label class="adv-etq sr" for="adv-desde">Origen</label>
+              <div class="adv-campo"><input id="adv-desde" type="search" enterkeyhint="search" autocomplete="off" placeholder="¿Desde dónde? Escribe o toca el mapa"></div>
+              <div class="adv-op-fila"><button type="button" class="adv-op" id="adv-usar-yo">Usar mi ubicación</button><button type="button" class="adv-op" id="adv-mapa" hidden>Toca el mapa</button></div>
+              <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
+              <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
+            </div>
             <label class="adv-etq sr" for="adv-hasta">¿A dónde vas?</label>
             <div class="adv-campo">
               <input id="adv-hasta" type="search" enterkeyhint="search" autocomplete="off" placeholder="¿A dónde vas?">
@@ -228,13 +252,9 @@
             </div>
             <ul class="lugar-lista" id="adv-sug-hasta" hidden></ul>
             <p class="sr" id="adv-n-hasta" role="status" aria-live="polite"></p>
+            <ul class="adv-recientes" id="adv-recientes" aria-label="Destinos recientes" hidden></ul>
+            <button type="button" class="adv-borrar-recientes" id="adv-borrar-recientes" hidden>Borrar recientes</button>
             <div id="adv-viaje" hidden>
-              <div id="adv-desde-caja" hidden>
-                <label class="adv-etq" for="adv-desde">Desde</label>
-                <div class="adv-campo"><input id="adv-desde" type="search" enterkeyhint="search" autocomplete="off" placeholder="Parada, calle, barrio o municipio"></div>
-                <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
-                <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
-              </div>
               <div class="adv-cuando" role="group" aria-label="Cuándo">
                 <button type="button" data-cuando="ahora" aria-pressed="true">Ahora</button>
                 <button type="button" data-cuando="30" aria-pressed="false" aria-label="Dentro de 30 minutos">+30 min</button>
@@ -254,6 +274,8 @@
             </div>
           </form>
           <p class="nota" id="cerca-nota" role="status" tabindex="-1"></p>
+          <button type="button" class="cerca-donde" id="cerca-donde" hidden></button>
+          <button type="button" class="cerca-dinos" id="cerca-dinos" hidden>Dinos dónde estás para ver paradas</button>
           <!-- #140: qué falló (sin conexión o servidor) y de cuándo es lo que se ve; el texto, región viva siempre presente -->
           <div class="carga-fallo" id="cerca-fallo"><p id="cerca-fallo-texto" role="status"></p><button type="button" class="boton-borde" id="cerca-fallo-boton" hidden>Reintentar</button></div>
           <div id="cerca-panel" hidden>
@@ -262,7 +284,6 @@
           </div>
           <div id="cerca-lista" role="group"></div>
           <div id="cerca-acciones" hidden>
-            <button type="button" class="boton-borde cerca-boton" id="cerca-cambiar">Cambiar de lugar</button>
             <button type="button" class="boton-borde cerca-boton" id="cerca-usar-yo" hidden>Usar mi ubicación</button>
           </div>
         </div>
