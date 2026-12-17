@@ -9,6 +9,7 @@ fichero), que el navegador con plan sigue el plan sin pararse ni pasar de 50 km/
 import math
 import re
 import unittest
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -146,6 +147,43 @@ class TestMedidas(unittest.TestCase):
         self.assertTrue(0 <= nav.fase('abc|20261209') < nav.REFRESCO_S)
         claves = [f'v{i}|20261209' for i in range(400)]
         self.assertAlmostEqual(sum(map(nav.en_muestra, claves)) / 400, 1 / nav.MUESTRA, delta=0.06)
+
+
+class TestRetrasoDeConsulta(unittest.TestCase):
+    """Adenda 1 de P2: el servidor ve cada GPS 0–20 s tarde (consulta cada 20 s), sin desordenarlos."""
+
+    def test_retraso_fijo_en_milesimas_y_con_su_clave(self):
+        r = nav.retraso_consulta('v|20261209', T0 + 0.7)
+        esperado = (zlib.crc32(f'retraso|v|20261209|{int(T0)}'.encode()) % 20001) / 1000
+        self.assertEqual(r, esperado)
+        self.assertEqual(r, nav.retraso_consulta('v|20261209', T0 + 0.7))
+        valores = [nav.retraso_consulta(f'v{i}|x', T0 + i) for i in range(2000)]
+        self.assertGreaterEqual(min(valores), 0)
+        self.assertLessEqual(max(valores), 20)
+        self.assertAlmostEqual(sum(valores) / len(valores), 10, delta=0.6)
+
+    def test_un_gps_posterior_nunca_se_ve_antes(self):
+        # Buscar dos GPS a 5 s cuyo retraso los invertiría y comprobar que se ven en orden
+        clave = 'orden|20261209'
+        for k in range(500):
+            t1 = T0 + 1000 * k
+            if t1 + 5 + nav.retraso_consulta(clave, t1 + 5) < t1 + nav.retraso_consulta(clave, t1):
+                break
+        else:
+            self.fail('sin caso de inversión')
+        seg = [(t1, t1 + 5, None), (t1 + 5, t1 + 125, None)]
+        v1, v2 = nav.visibles(seg, clave)
+        self.assertEqual(v1, t1 + nav.retraso_consulta(clave, t1))
+        self.assertEqual(v2, v1, 'el posterior se ve a la vez que el anterior, no antes')
+
+    def test_la_peticion_recibe_el_dibujo_del_ultimo_gps_visto(self):
+        viejo, nuevo = (lambda t: 100.0), (lambda t: 900.0)
+        seg = [(T0, T0 + 60, viejo), (T0 + 60, T0 + 180, nuevo)]
+        # GPS nuevo recibido a los 60 s pero visto a los 75 s: la petición de los 60 s aún da el dibujo viejo
+        muestras, _p, _r = simular(seg, 'plan', 0, vistos=[T0, T0 + 75])
+        en = dict(muestras)
+        self.assertEqual(en[T0 + 70], 100.0)
+        self.assertGreater(en[T0 + 80], 100.0)
 
 
 class TestIntegracion(unittest.TestCase):

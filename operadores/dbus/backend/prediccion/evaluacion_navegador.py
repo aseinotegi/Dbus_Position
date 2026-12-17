@@ -20,7 +20,8 @@ Dos navegadores:
   ``HORIZONTE_PLAN_S`` después); en cada instante el bus va al punto del plan como mucho a ``VEL_MAX_PLAN_MS``,
   nunca atrás (si el plan queda detrás, espera), con la misma recolocación; al acabar el plan, se queda.
 
-Peticiones cada 15 s con un desfase fijo por viaje (crc32 de su clave). La medida usa una muestra fija de viajes
+Peticiones cada 15 s con un desfase fijo por viaje (crc32 de su clave). El servidor ve cada GPS con un retraso de
+consulta de 0 a 20 s, fijo por GPS y sin desordenarlos (``visibles``; adenda 1 de P2, simulado y no el real). La medida usa una muestra fija de viajes
 (``en_muestra``) por el coste en la Raspberry. No se publican número de viajes, segundos ni días.
 """
 
@@ -38,6 +39,7 @@ VEL_MAX_MS = 22
 REINICIAR_ATRAS_M = 150
 REINICIAR_ADELANTE_M = 3000
 REFRESCO_S = 15                 # estado.js, REFRESCO_MS
+RETRASO_CONSULTA_MAX_S = 20     # el servidor consulta Dbus cada 20 s (--intervalo): ve cada GPS 0–20 s tarde
 PASO_ACTUAL_S = 0.25
 # --- regla del navegador con plan (ficha P2) ---
 HORIZONTE_PLAN_S = 30
@@ -72,16 +74,37 @@ def fase(clave):
     return zlib.crc32(('fase|' + clave).encode()) % REFRESCO_S
 
 
-def simular(segmento, modo, desfase):
+def retraso_consulta(clave, recibido_s, maximo_s=RETRASO_CONSULTA_MAX_S):
+    """Retraso con que el servidor ve un GPS (adenda 1 de P2): uniforme entre 0 y ``maximo_s``, en milésimas de
+    segundo, fijo por GPS. Clave del crc32: ``'retraso|<clave del viaje>|<recibido en segundos UNIX enteros>'``."""
+    milesimas = round(maximo_s * 1000)
+    return (zlib.crc32(f'retraso|{clave}|{int(recibido_s)}'.encode()) % (milesimas + 1)) / 1000
+
+
+def visibles(segmento, clave, maximo_s=RETRASO_CONSULTA_MAX_S):
+    """Instante en que el servidor ve cada GPS del segmento: ``visible_n = max(visible_{n-1}, recibido_n + r_n)``.
+
+    Así un GPS posterior nunca se ve antes que el anterior (en el servidor, lo recibido entre dos consultas aparece
+    a la vez) y nunca se vuelve a uno anterior."""
+    salida, previo = [], -math.inf
+    for recibido, _sig, _dib in segmento:
+        previo = max(previo, recibido + retraso_consulta(clave, recibido, maximo_s))
+        salida.append(previo)
+    return salida
+
+
+def simular(segmento, modo, desfase, vistos=None):
     """Posición del bus en el navegador cada segundo entero (en segundos UNIX) dentro de ``segmento``.
 
     ``segmento``: [(recibido_s, siguiente_s, dibujo_s)] intervalos seguidos entre GPS, con ``dibujo_s(t)`` en
-    metros para t en segundos UNIX. Devuelve ([(t, metros)], peticiones, recolocaciones)."""
-    inicio, fin = segmento[0][0], segmento[-1][1]
+    metros para t en segundos UNIX. ``vistos``: instante en que el servidor ve cada GPS (``visibles``); sin él, el
+    de recepción. Una petición recibe el dibujo del último GPS visto. Devuelve ([(t, metros)], peticiones,
+    recolocaciones)."""
+    inicios = list(vistos) if vistos is not None else [s[0] for s in segmento]
+    inicio, fin = inicios[0], segmento[-1][1]
     r = inicio + ((desfase - inicio) % REFRESCO_S)
     if r >= fin:
         return [], 0, 0
-    inicios = [s[0] for s in segmento]
 
     def vigente(t):
         return segmento[bisect.bisect_right(inicios, t) - 1][2]
@@ -114,9 +137,10 @@ def simular(segmento, modo, desfase):
 
 
 class MedidaNavegador:
-    def __init__(self, modo):
+    def __init__(self, modo, retraso_max_s=RETRASO_CONSULTA_MAX_S):
         assert modo in ('actual', 'plan')
         self.modo = modo
+        self.retraso_max_s = retraso_max_s
         self.c = defaultdict(int)
         self.dia = defaultdict(lambda: defaultdict(int))
         self.vel = defaultdict(int)                    # ('ciudad' | 'largo', km/h // 5) -> segundos en marcha
@@ -128,7 +152,7 @@ class MedidaNavegador:
         for seg in segmentos:
             if not seg:
                 continue
-            muestras, pet, rec = simular(seg, self.modo, desfase)
+            muestras, pet, rec = simular(seg, self.modo, desfase, visibles(seg, clave, self.retraso_max_s))
             self.c['peticiones'] += pet
             self.c['recolocaciones'] += rec
             for (t0, m0), (t1, m1) in zip(muestras, muestras[1:]):
