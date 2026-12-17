@@ -151,6 +151,76 @@ docker compose exec vigilante python -m plataforma vigilar --una-vez   # revisi�
 docker compose logs --tail 50 vigilante
 ```
 
+## Disponibilidad pública y reinicios (#313)
+
+La app debe seguir pública y en marcha durante la valoración de los Premios de Datos Abiertos (hasta mayo de 2027),
+alojada en esta Raspberry (Pi 5, `as`, 192.168.1.144).
+
+**Pública, sin Cloudflare Access** (comprobado el 15/12/2026 desde la propia Raspberry, sin credenciales):
+`curl -sI https://gipuzkoa.garaiz.eus/` da `HTTP/2 200`, `server: cloudflare`, `cf-cache-status: DYNAMIC`, sin
+redirección a `*.cloudflareaccess.com` ni cookie `CF_Authorization`; la página es la app (`<title>Garaiz · …`) y
+`/salud` da 200 JSON. Access, el dominio y el túnel solo los cambia el director; si algún día se pusiera Access,
+el jurado no podría entrar.
+
+**Qué está configurado para volver solo al encender la Raspberry** (repositorio y `systemctl` el 15/12/2026;
+diagnóstico de `as@10.8.0.1`). Es la configuración, no una vuelta comprobada: eso lo dará la prueba de reinicio de
+abajo.
+
+| Pieza | Cómo debería volver | Configuración comprobada |
+| --- | --- | --- |
+| Docker y containerd | `docker.service` y `docker.socket` habilitados (`multi-user.target`) | `systemctl is-enabled`: enabled |
+| Postgres, API, recolectores, mapa, simulación, planificador, análisis, vigilante, copias, fondo, túnel | `restart: unless-stopped` (los de la imagen de la app lo heredan de `recolector.yml`) | `docker compose config`; `tests/compose.py` lo exige a todo servicio permanente |
+| `preparar-bd`, `migrar` | `restart: "no"`: tareas de una vez; el esquema ya está en el volumen | ídem |
+| Despliegue nocturno | `mugituz-despliegue.timer` habilitado (`timers.target`), `Persistent=false`: si estaba apagada a las 04:00 no despliega de día | enabled, próxima 04:00 |
+| Despliegue a medias | `mugituz-despliegue-arranque.service` (`multi-user.target`, tras Docker, espera 2 min) recupera solo lo que un apagado dejó a medias | enabled; probado en `test_despliegue_nocturno.py` |
+| Acceso del equipo | `wg-quick@wg0` habilitado; la sesión remota es un servicio de usuario de `equipo` con `Linger=yes` | enabled / active |
+
+Último reinicio real: 6/12/2026 (`uptime -s`), para los límites de memoria. Volvieron los 38 contenedores, también
+los de otros proyectos (diario de la v0.39.0). El servicio de arranque se instaló después, así que aún no ha pasado
+por un reinicio real. La recreación que se hizo entonces solo hacía falta para aplicar los `mem_limit` recién
+activados; en un reinicio normal no debería hacer falta tocar nada, pero está **sin comprobar** hasta la prueba
+de reinicio.
+
+Lo que puede impedir que vuelva sola:
+- `unless-stopped` no levanta un contenedor **parado a mano** (`docker compose stop`) antes del reinicio. Antes de
+  apagar, `docker compose ps` debe mostrar todo `Up`. El guion nocturno solo para lo que antes no estaba en marcha.
+- Al arrancar, Docker levanta los contenedores a la vez, sin respetar `depends_on`. Los que no encuentran PostgreSQL
+  todavía fallan y se espera que Docker los reintente hasta que queden sanos; **sin comprobar** hasta la prueba de
+  reinicio, que dará también el tiempo real.
+  `dbus-analisis` tarda hasta 30 min en darse por sano (`start_period`), y `fondo-mapa` también es lento.
+- Si se apaga con el botón o con `shutdown -h`, se queda apagada hasta pulsar el botón. Tras un corte de luz debería arrancar
+  sola al volver la corriente: es lo que hace la Pi 5 por defecto, pero en esta está **sin comprobar** hasta que el
+  director lo mire con `sudo rpi-eeprom-config` o en una prueba real. La conexión a internet de casa no depende de nosotros.
+
+**Prueba de reinicio (la hace el director, con sudo, en una hora tranquila; fuera de 03:15–05:30: copia, despliegue
+y análisis)**. La captura se corta unos minutos y ese hueco queda en el histórico.
+1. Antes: `cd /home/as/Dbus_Position && docker compose ps` (todo `Up`; `preparar-bd` en `Exited (0)`),
+   `systemctl is-enabled docker mugituz-despliegue.timer mugituz-despliegue-arranque.service wg-quick@wg0` y
+   `sudo -u as /usr/local/sbin/mugituz-despliegue estado` (sin un despliegue en curso). Apuntar la hora.
+2. `sudo reboot`.
+3. A los 5 minutos: abrir `https://gipuzkoa.garaiz.eus` con los datos del móvil (desde fuera de casa) y ver buses
+   en el mapa; `docker compose ps` (todo `Up`, `healthy` salvo `dbus-analisis` y `fondo-mapa`, que pueden seguir
+   en `starting`); `systemctl status mugituz-despliegue-arranque` (terminado con 0, «nada a medias») y
+   `systemctl list-timers mugituz-despliegue.timer` (próxima 04:00); en el panel (8001), datos nuevos de todos los
+   operadores.
+4. Apuntar en #313 o en el diario cuánto tardó la página en volver y la salida de esos comandos: es la evidencia.
+
+**Vigía externo y cifra de disponibilidad.** El vigilante corre dentro de la Raspberry, así que si se cae la
+Raspberry, la conexión de casa o el túnel, no avisa. Hace falta alguien que mire la página desde fuera:
+
+| Opción (gratis) | Avisa al móvil | Cifra para la memoria | Qué necesita |
+| --- | --- | --- | --- |
+| **UptimeRobot** (recomendada) | App propia (push) y correo; comprueba cada 5 min | % de disponibilidad por periodo y página de estado pública | Una cuenta (director). Monitor de palabra clave sobre `https://gipuzkoa.garaiz.eus/` buscando `Garaiz`; comprobar la retención de registros del plan gratuito y exportar cada mes |
+| Better Stack (Uptime) | App y correo; cada 3 min | % y página de estado | Una cuenta (director); plan gratuito con pocos monitores |
+| GitHub Actions + ntfy | ntfy, al mismo tema que ya usa el vigilante | Un CSV propio con cada comprobación (en una rama aparte) | Sin cuenta nueva: el repositorio es público y sus minutos son gratis. El director pone el tema de ntfy como secreto del repositorio. El cron de GitHub no es puntual (a veces se retrasa o se salta una ejecución), así que da una muestra, no una medición fina |
+| Upptime (plantilla sobre GitHub Actions) | Issues y notificaciones de GitHub; ntfy por webhook | % por día, semana y mes y página de estado en GitHub Pages | Un repositorio público nuevo (director); mismas limitaciones del cron |
+
+Propuesta: UptimeRobot para avisar (5 min, app en el móvil del director), y su porcentaje como cifra oficial. La
+regla: comprobaciones con 200 y la palabra `Garaiz`, divididas entre todas las del periodo (por ejemplo, del 1/1 al
+30/4/2027), con la fecha de inicio y los cortes conocidos (reinicios planificados, cortes de luz) explicados en la
+memoria. Si el director no quiere cuentas nuevas, la alternativa es GitHub Actions + ntfy: operacion lo prepara en
+un PR (workflow en `.github/`) cuando el director dé de alta el secreto.
+
 ## Copias y restauración
 
 La base está en el volumen Docker `postgres-datos`, independiente de `DATOS`.

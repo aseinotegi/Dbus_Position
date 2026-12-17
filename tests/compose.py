@@ -31,6 +31,30 @@ ruta_metricas = vigilante['environment']['ANALISIS_DIARIOS'].partition('=')[2]
 montaje = [v for v in vigilante['volumes'] if v['target'] == '/app/analisis/dbus']
 assert montaje and montaje[0].get('read_only'), 'El vigilante debe montar el análisis de Dbus en solo lectura'
 assert ruta_metricas == '/app/analisis/dbus/metricas_diarias.jsonl', ruta_metricas
+# #313: la app sigue en pie tras un reinicio o un corte de luz sin que nadie la levante. Docker (systemd, enabled)
+# vuelve a arrancar al encenderse todo contenedor con `unless-stopped` que no se hubiera parado a mano; solo las
+# tareas de una vez (preparar-bd, migrar) terminan y no deben repetirse en bucle.
+UNA_VEZ = {'preparar-bd', 'migrar'}
+sin_reinicio = sorted(n for n, s in config['services'].items()
+                      if n not in UNA_VEZ and s.get('restart') not in ('unless-stopped', 'always'))
+assert not sin_reinicio, f'Servicios que no volverían solos tras reiniciar la Raspberry: {sin_reinicio}'
+assert all(config['services'][n].get('restart') == 'no' for n in UNA_VEZ), 'Una tarea de una vez se repetiría'
+
+
+def unidad(fichero):
+    """Líneas `clave=valor` de una unidad systemd del despliegue nocturno (sin comentarios)."""
+    texto = (Path(__file__).resolve().parents[1] / 'plataforma/despliegue/nocturno' / fichero).read_text(encoding='utf-8')
+    return {linea.strip() for linea in texto.splitlines() if '=' in linea and not linea.lstrip().startswith('#')}
+
+
+# Al arrancar, tras Docker: recupera un despliegue que el apagado dejó a medias. El temporizador vuelve solo y no
+# recupera de día una noche perdida (Persistent=false).
+arranque = unidad('mugituz-despliegue-arranque.service')
+assert 'WantedBy=multi-user.target' in arranque, arranque
+despues = {u for linea in arranque if linea.startswith('After=') for u in linea[len('After='):].split()}
+assert 'docker.service' in despues, f'El servicio de arranque debe ir tras Docker: {despues}'
+assert {'WantedBy=timers.target', 'Persistent=false'} <= unidad('mugituz-despliegue.timer')
+print('Reinicio: todos los servicios permanentes con política de reinicio; arranque y temporizador nocturno enganchados.')
 
 
 def disparadores(fichero):

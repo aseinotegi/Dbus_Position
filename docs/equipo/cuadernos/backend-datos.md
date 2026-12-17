@@ -10,19 +10,23 @@ o issue.
 - **Un solo extracto para capas y callejero (#241)**: `Servicio.extracto` (`datos/osm/`) lo usan el callejero y, desde
   `crear_app`, las dos capas, todo bajo `osm.UNA_A_LA_VEZ`. El callejero ya no baja su copia (ruta antigua, sin md5).
   `/api/v1/estado` da en `osm` las fechas y el `ultimo_error` de vías, bidegorris y callejero (aditivo).
-- **Capa de vías por el rectángulo de la red (#220, PR #222)**: `vias-2.geojson`; `vias.geojson` (la de Overpass del
-  7/12) se sirve solo mientras no existe la nueva (`CapaOSM(anterior=…)`): mejor la vieja que un 503.
 - **Saneado de trazados (#220, PR #222)**: `red_multimodal/saneado.py` quita los desvíos a vía vieja de los trazados GTFS
   de Euskotren; `red.VERSION` 5. Si otro PR sube `red.VERSION`, al fusionar el segundo se sube una más.
-- **Trenes sin espuelas ni quiebros (#240)**: en los trazados de tren y metro (solo esos: un bus sí da la vuelta) el
-  saneado quita además las espuelas cortas (Amara: salto de 130–160 m a la playa vieja y vuelta) y los vértices con giro
-  de más de 90°; ninguna estación se aleja más de 15 m. `red.VERSION` 6. El túnel viejo de Lugaritz ya lo quitaba #222:
-  lo que vio el revisor era producción sin #222 desplegado.
+- **Trenes sin espuelas ni quiebros (#240)**: en tren y metro el saneado quita espuelas cortas y giros de más de 90°;
+  ninguna estación se aleja más de 15 m. `red.VERSION` 6.
 
 - **Nombre hacia fuera en un sitio (#276)**: `plataforma/comun/identidad.py` (nombre, web, `USER_AGENT`, contacto de
   la documentación). Toda petición nueva a terceros lo importa de ahí, no de `ingesta.moveuskadi` (el planificador ya
   lo hacía y era un acoplamiento). Sin versión: la de la app solo está en el CHANGELOG. Los User-Agent de
   `despliegue/` y `vigilancia/` son de operacion.
+
+- **Moveuskadi con respaldo por la pública (#314)**: toda descarga de la ruta directa del almacén S3
+  (`PREFIJO_DIRECTO`) pasa por `catalogo.abrir`: con 403 (S3 da 403, no 404, si no existe), 404 o error de red
+  reintenta **una vez** por `PREFIJO_PUBLICO` (que redirige) con las mismas cabeceras e imprime el fallo y la URL
+  final (`geturl`). La usan el índice, `recolector.descargar_condicional` y `moveuskadi.descargar` (fuentes de
+  Dbus, GTFS estático, captura). La clave del feed sigue siendo la URL directa (idempotencia). 304 y 5xx no.
+  Una descarga nueva de Moveuskadi debe ir por `catalogo.abrir`, pasando el `urlopen` de su módulo (las pruebas lo
+  parchean por módulo).
 
 ## Trampas de la zona
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
@@ -30,7 +34,6 @@ o issue.
   nodo (hasta ~14.000 millones) reserva un conjunto denso de **1,3 GB**, y con los 1.828 tramos de los límites
   municipales (ids de vía) subía el callejero a 411 MB. Leer las vías, luego los nodos en Python (`osm.ubicaciones`,
   ~30 s; 100–150 MB de pico por capa con la capa hecha; callejero 382 → 231 MB) y nunca IdFilter (#226, #241).
-- **Guardar solo las etiquetas útiles** (`callejero._utiles`): ~135.000 objetos con nombre en dicts completos pesan (#241).
 - **Límites con papeles que no cuadran**: Zaldibia tiene como `inner` tramos que son su contorno y Aia un enclave de
   Zarautz. Usar todos los anillos y contar par/impar; unir tramos siguiendo el orden de miembros y prefiriendo el que
   cierra (`osm.anillos`); cuatro tramos se juntan en un punto entre Ataun y Zaldibia (#241).
@@ -45,8 +48,6 @@ o issue.
   (6 h) entre generaciones fallidas y esperas de 60 s y 300 s entre intentos de una descarga (#226, Q36).
 - **Cambiar la consulta de una capa** cambia su fichero (`ARCHIVO`): si no, la guardada no se renueva hasta pasar sus
   7 días (#222). Cambiar solo la fuente sin cambiar el contenido (#226) no lo necesita.
-- **Trazados GTFS**: `red['trazados']` es `shapes.txt` tal cual (redondeo 1e-5), no el aligerado de
-  `/api/plan/lineas` (#222).
 
 - **Antes de arreglar, mirar qué código corre en producción**: #240 describía el túnel viejo «en los trazados
   saneados», pero producción aún no tenía #222 (fusionado de día, se despliega de noche). `/api/v1/linea` de
@@ -54,8 +55,6 @@ o issue.
 - **Cortes de trazado**: con dos cortes posibles, «el que más recorrido quita» se llevaba vía buena (Zaldibar) y el
   umbral de 150 m de las estaciones dejaba quitar el punto de Amara. Para cortes pequeños: el que menos puntos quita
   y 15 m como mucho para cada estación (#240).
-- **Coste del saneado**: `aceptable` medía la distancia de cada estación a todo el trazado dos veces por corte (6 s
-  en Euskotren); basta con encontrar un segmento a menos de 150 m (`_cerca`) (#240).
 - **Medir retrocesos**: el avance hacia la siguiente estación en línea recta da falsos positivos en curvas reales
   (Deba–Mendaro, Ermua): si sale igual en los dos sentidos es la vía; los defectos salen en uno (#240).
 
@@ -71,8 +70,11 @@ o issue.
   sintética recta (x no baja). Las pruebas que solo comprueban lo que no cambia pasan en main: no van a la rama
   `*/prueba-*` (#240).
 
+- «Falla antes del arreglo» no admite un `HTTPError`/`URLError` sin capturar como fallo: envolver la llamada y
+  convertirlo en `self.fail` (`_sin_fallo` en `test_moveuskadi_publica.py`, #314).
+
 ## Errores que no se repiten
 - Comparar el resultado nuevo con el de antes entrada a entrada con el extracto real (callejero: 14.327 iguales salvo 2,
   #241); así salieron los límites mal unidos.
-- Elegir la herramienta por la primera medida: la caché de ubicaciones parecía barata (2 s) hasta medir la memoria
-  frente al límite del contenedor (#226).
+- Límite por IP del mapa: pensar en varias personas tras una IP (jurado, oficina). Medir la sesión real (abrir = 52
+  peticiones en 10 s + fondo) y subir la ráfaga, no el ritmo sostenido; `test_limite_misma_ip.py` (#318).

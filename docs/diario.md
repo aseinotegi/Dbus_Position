@@ -7,6 +7,42 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 16/12/2026 (miércoles) · v0.82.2 · Límite por IP con varias personas tras la misma red (#318, PR #323)
+- backend-datos de principio a fin (firmado «Agente: backend»). Revisor: APROBADO en la vuelta 1. Sin probador: no
+  cambia lo que se ve.
+- Medido en local: una apertura hace 52 peticiones en 10 s; cinco a la vez, 410, y con la ráfaga de 300 se
+  rechazaban 11. Ráfaga a 600; ritmo de 600/min por IP, cubo del planificador y tope de 48 simultáneas, igual.
+- Pendiente (revisor): el margen sostenido estimado es fino (550 frente a 600/min); medir en producción antes de las
+  fechas del jurado. #303 (menos peticiones de recorridos) lo ampliará.
+
+## 16/12/2026 (miércoles) · v0.82.1 · Moveuskadi por la URL pública si falla la directa (#314, PR #321)
+- backend-datos de principio a fin. Revisor: APROBADO en la vuelta 1 con tres retoques no bloqueantes, hechos en la
+  vuelta 2 (403 reintentable, comprobado con una petición real; `geturl()` en el registro; descripción). Sin probador:
+  no cambia lo que se ve.
+- Un solo reintento, solo con 403/404 o error de red; la clave del feed sigue siendo la URL directa (idempotencia).
+- Pendiente (revisor): contar los reintentos en el estado o avisar con el vigilante si la directa cae para siempre.
+
+## 15–16/12/2026 · sin versión · Órdenes #285, #294, #305 y #324; prioridades nuevas (#326)
+- #285: análisis de modern-web-guidance por frontend; el director eligió la opción (a), adoptarlo tras el
+  lanzamiento como consulta voluntaria, versión fijada y telemetría apagada (#311). Arreglos a la lista: #306
+  (imprescindible) y #307–#310.
+- #294: el probador recorrió la app sin ubicación (tres modos, cambio de idea, sin conexión) y el estratega diseñó
+  «¿Dónde estás?»; pila #295–#303. El director aprobó con condiciones tres cambios (permiso no al abrir, umbral de
+  250 m como zona aproximada, lo elegido a mano manda hasta ⌖); van en decisiones.
+- #295 (PR #322): BLOQUEADO dos veces por el mismo asunto (⌖ frente al lugar elegido). Regla de las dos vueltas:
+  el estratega escribió la regla completa (copiada en el PR) para la vuelta 3. #296 y #303, a medias en sus ramas.
+- #305 (Premios de Datos Abiertos de Euskadi): Parte A («cumplimos si…», categoría General, ≈ 9,75/20 hoy), Parte C
+  (#312–#318) y Parte B (borradores en `docs/premios/`, PR #320), con la memoria reescrita según el enfoque del
+  director y la declaración de IA con su control humano y sin ocultar que los agentes fusionan sin aprobar cada cambio.
+- Aprobados: #319 (disponibilidad, «sin comprobar» hasta la prueba de reinicio del director), #321 (Moveuskadi por la
+  URL pública si la directa da 403/404), #323 (ráfaga por IP de 300 a 600).
+- #324: desarrollos parados el 15/12 por la tarde con el uso semanal en el 79 %; todo en punto limpio. Solo
+  incidencias y peticiones del director hasta el viernes 18/12 a las 18:00.
+- 16/12: despliegue nocturno de la v0.82.0 correcto (tras el `aprobar` del director); etiqueta v0.82.0. Reserva
+  nocturna del evaluador: ok.
+- Incidencias de proceso: dos tandas de navegador coincidieron una vez (frontend-cerca-1 y frontend-mapa-1); anotado
+  en sus cuadernos.
+
 ## 14/12/2026 (lunes) · v0.82.0 · Estados de carga y error, y bienvenida sin esperas (#140, #282; PR #286)
 - frontend-cerca-1 de principio a fin. Revisor: BLOQUEADO en la vuelta 1 (una fila vieja decía «en directo», contra
   la regla C1), APROBADO en las vueltas 2 y 3. Probador APTO, con una propuesta que el equipo hizo obligatoria antes
