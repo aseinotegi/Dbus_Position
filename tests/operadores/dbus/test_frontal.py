@@ -8071,6 +8071,23 @@ const ocultosConViaje = nodo('adv-recientes').hidden;
 viaje = false; nodo('adv-hasta').value = '';
 nodo('adv-borrar').focus(); nodo('adv-hasta').focus();
 r.trasBorrar = { conViaje: ocultosConViaje, visibles: !nodo('adv-recientes').hidden, html: nodo('adv-recientes').innerHTML.includes('Anoeta') };
+// 9) Vuelta 4 de #361: con un origen válido (Boulevard, de la chincheta), escribir «Amara» sin elegir lo anula (el viaje se rehace sin él);
+// borrar lo escrito no lo recupera; escribir su mismo nombre o «Usar mi ubicación», sí
+estado.puntoCerca = { lat: 43.3215, lon: -1.985, nombre: 'Boulevard', origen: 'parada' }; estado.modoOrigen = 'lugar';
+globalThis.dispatchEvent({ type: og.EVENTO_ORIGEN });
+panel.abrir({}); viaje = true; viajes.length = 0;
+const nombreValido = nodo('adv-desde').value, anulado = () => panel.origenAnulado?.() ?? null;
+const escribir = (x) => { nodo('adv-desde').value = x; disparar('adv-desde', 'input'); };
+const inicio = anulado();
+escribir('Amara');
+const conEscrito = anulado(), rehecho = viajes.slice();
+escribir('');
+const vacio = anulado();
+escribir(nombreValido);
+const mismoNombre = anulado();
+escribir('Amara');
+disparar('adv-usar-yo', 'click');
+r.anulado = { nombreValido, inicio, conEscrito, rehecho, vacio, mismoNombre, trasUsarYo: anulado() };
 console.log(JSON.stringify(r));
 """
 
@@ -8168,6 +8185,11 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertTrue(u['origenCerrada'], 'al pasar a Destino se cierran las sugerencias de Origen')
         self.assertTrue(u['destinoCerrada'], 'al pasar a Origen se cierran las de Destino')
         self.assertEqual(self.s['escrito'], {'valor': 'Amara', 'foco': 'adv-desde'}, 'lo escrito sin elegir no se borra sin avisar')
+
+    def test_lo_escrito_en_origen_sin_elegir_anula_el_origen_anterior(self):
+        # Probador de #361 (vuelta 4): con «Amara» escrito, el viaje salía de Boulevard en silencio
+        self.assertEqual(self.s['anulado'], {'nombreValido': 'Junto a Boulevard', 'inicio': False, 'conEscrito': True, 'rehecho': ['otra vez'],
+                                             'vacio': True, 'mismoNombre': False, 'trasUsarYo': False})
 
     def test_tras_borrar_el_destino_salen_ya_los_recientes(self):
         self.assertEqual(self.s['trasBorrar'], {'conViaje': True, 'visibles': True, 'html': True})

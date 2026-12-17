@@ -5,7 +5,7 @@
 import { crearBuscaLugar } from './buscalugar.js';
 import { nombreLugar } from './cerca.js';
 import { origenDe } from './origen.js';
-import { crearOrigenDestino, recordarDestino } from './origendestino.js';
+import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
 import { leerLS } from './util.js';
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
@@ -26,13 +26,15 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
   const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
   // El origen es el de Cerca (#349): tu ubicación, el lugar elegido en Origen o la zona aproximada; sin ninguno, falta
-  const origen = () => { const o = origenDe(estado); return o.tipo === 'ninguno' ? null : { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon }; };
+  // Con algo escrito en Origen sin elegir, el origen de antes no vale (od.origenAnulado, #361)
+  const origen = () => { const o = origenDe(estado); return o.tipo === 'ninguno' || od.origenAnulado() ? null : { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon }; };
 
-  const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'),
+  const guardadas = () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage));
+  const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'), sinConexion: () => sitiosSinConexion(leerDestinos(), guardadas()),
     alElegir: (l) => { recordarDestino(l); v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
   const od = crearOrigenDestino({ estado, mapa, cerca: window.cerca, nombreLugar, ponerHoja: window.ponerHoja, hayViaje: () => !!v.hasta,
     irADestino: (d) => { recordarDestino(d); v.hasta = d; entrar(); }, replanificar: () => buscar(), cerrarViaje: () => salir(),
-    paradasGuardadas: () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage)), cerrarSugDestino: () => hasta.cerrar() });
+    paradasGuardadas: guardadas, cerrarSugDestino: () => hasta.cerrar() });
   $p('#adv').addEventListener('submit', (e) => e.preventDefault());
 
   // ---------------------------------------------------------------- entrar y salir del viaje

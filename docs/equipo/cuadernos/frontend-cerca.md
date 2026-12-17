@@ -48,7 +48,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **`i18n.js` en el tope de 400 líneas**: al retirar una pieza, quita sus textos (C quitó los del selector viejo: 10 claves sin uso).
 
 ## Errores que no se repiten
-- Capas: por pane, no por color (#217). Un ayudante del humo nunca da `None` (#256). Tocar filas que cambian de sitio al ordenar (#236).
+- Capas por pane (#217); un ayudante del humo nunca da `None` (#256); tocar filas que cambian de sitio al ordenar (#236).
 - **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
   lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
@@ -57,8 +57,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   `comprobar_bienvenida_pronto`, < 2,5 s). Lo que no necesita datos sale al arrancar; lo que sí, con su esqueleto.
 - **Los dobles del DOM de test_frontal son parciales** (#140): en código nuevo, propiedades (`ariaBusy`, `className`), nodos buscados al
   usarlos y, en el arnés de app.js, nombres de nivel superior únicos (un módulo nuevo va en su lista; quita `export {…} from`).
-- **Una región viva que aparece a la vez que su texto no se anuncia**: el `<p role="status">` de la nota está siempre en el documento.
-  Cifra y unidad con espacio duro (`\u00a0`; `\u2011` en «min-ko»): «30 / s» y «3 min- / ko» se partían (#286).
+- **Región viva siempre en el documento** (si aparece con su texto, no se anuncia). Cifra y unidad con `\u00a0` (`\u2011` en «min-ko», #286).
 - **Conservar un dato viejo sin quitarle lo que afirma** (#286, revisor y probador, C1): seguía «● en directo» y, una hora
   después, «Hendaia 4 min» de un tren ya pasado. Lo viejo va sin etiqueta y con hora de reloj, sin los pasos ya pasados
   (`pasosVigentes`); `TestCercaFallos140` lo exige. Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
@@ -75,6 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
   «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
 - **Un control que aún no vale dice qué hacer; con dos campos, una sola lista y lo escrito no se borra** (#361, probador): la chincheta con
-  `inicial` salía clavada y «Estoy aquí» muerto (ahora sin `inicial`: «Toca el mapa donde estás»); `escrito` guarda lo tecleado en Origen.
+  `inicial` salía clavada y «Estoy aquí» muerto (ahora sin `inicial`). **Lo que dice el campo es el origen** (vuelta 4, dos vueltas): con
+  «Amara» escrito el viaje salía de Boulevard; ahora `escrito` anula el origen (`origenAnulado`) hasta elegir, ⌖ o «Usar mi ubicación».
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).
