@@ -119,6 +119,22 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   })();
   afinar.textContent = t('Afinar');
   afinar.addEventListener('click', () => pedirDonde('afinar'));
+  // «Afinar» nunca convierte la zona aproximada en un lugar elegido (#322, probador): con el centro del mapa dentro del círculo no se ofrece
+  // «Usar el centro del mapa», sino cómo afinar. Fuera de la zona, sí: eso es elegir de verdad otro sitio
+  const ayudaAfinar = $('#cerca-afinar-ayuda') || (() => {
+    const p = document.createElement('p');
+    Object.assign(p, { id: 'cerca-afinar-ayuda', className: 'nota-ayuda', tabIndex: -1, hidden: true });
+    $('#cerca-panel').append(p);
+    return p;
+  })();
+  ayudaAfinar.textContent = t('Para afinar, mueve el mapa hasta tu sitio o activa la ubicación precisa del móvil.');
+  const centroEnLaZona = () => {
+    const o = origen();
+    if (!o.aproximada) return false;
+    const c = centroElegible();
+    return distHaversine([c.lat, c.lon], [o.lat, o.lon]) <= (o.precision || 0);
+  };
+  mapa.on?.('moveend', () => { if (estado.eligiendo && origen().aproximada) pintarVerFavoritos(); });
 
   // Sin origen, Cerca no tiene lista: un panel para elegir un lugar (y, si hay favoritos, «Ver tus favoritos»). Con la zona aproximada, el panel
   // solo trae «Afinar»; al pedir el selector (`estado.eligiendo`), también «Usar el centro del mapa»
@@ -126,7 +142,9 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     const o = origen(), panel = o.tipo === 'ninguno';
     $('#cerca-panel').hidden = !panel && !o.aproximada && !estado.eligiendo;
     afinar.hidden = !o.aproximada;
-    $('#cerca-centro').hidden = !panel && !estado.eligiendo;
+    const enZona = !!estado.eligiendo && centroEnLaZona();
+    $('#cerca-centro').hidden = (!panel && !estado.eligiendo) || enZona;
+    ayudaAfinar.hidden = !enZona;
     $('#cerca-ver-fav').hidden = !panel || !hayFavoritos();
   }
   $('#cerca-ver-fav').addEventListener('click', () => abrirVista('favoritos'));
@@ -202,10 +220,9 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   function pintarMarcasCerca(lista, desde, o) {
     estado.capaCerca.clearLayers();
     const lim = L.latLngBounds([[desde.lat, desde.lng]]);
-    // La zona aproximada es un círculo discontinuo del tamaño del error (no un punto: no se sabe dónde estás dentro de él)
-    if (o.aproximada) L.circle(desde, { radius: o.precision || 0, pane: 'lineaSel', interactive: false, className: 'zona-aprox', color: '#1b1d1f', weight: 2, dashArray: '6 6', fillOpacity: 0.06 }).addTo(estado.capaCerca);
+    // La zona aproximada (el círculo del error) la dibuja origen.js en todas las pestañas, no esta capa
     // El lugar elegido lleva su marca (un punto blanco con borde oscuro): nunca la de «tú» (.yo)
-    else if (o.tipo === 'lugar') L.marker(desde, { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false, icon: L.divIcon({ className: '', iconSize: [18, 18], html: `<div class="punto-elegido" title="${esc(t('Lugar elegido'))}"></div>` }) }).addTo(estado.capaCerca);
+    if (o.tipo === 'lugar' && !o.aproximada) L.marker(desde, { pane: 'lineaSel', zIndexOffset: 2000, keyboard: false, icon: L.divIcon({ className: '', iconSize: [18, 18], html: `<div class="punto-elegido" title="${esc(t('Lugar elegido'))}"></div>` }) }).addTo(estado.capaCerca);
     lista.forEach((p, i) => {
       L.marker([p.lat, p.lon], { pane: 'lineaSel', zIndexOffset: 1500, keyboard: false, title: `${i + 1}. ${p.nombre}`,
         icon: L.divIcon({ className: 'cerca-marca', iconSize: [24, 24], iconAnchor: [12, 12], html: `<span>${i + 1}</span>` }) })
@@ -308,10 +325,15 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     const objetivo = alto > 120 ? z.abajo - MARGEN_MARCA : z.arriba + alto / 2;
     if (p.y > objetivo) mapa.panBy([0, p.y - objetivo], { animate: false });
   }
-  $('#cerca-centro').addEventListener('click', () => {
+  // El centro de lo que se ve (sin la cabecera ni la hoja)
+  function centroElegible() {
     const z = zonaVisible();
     const c = z ? mapa.containerPointToLatLng([z.m.width / 2, (z.arriba + z.abajo) / 2]) : mapa.getCenter();
-    elegirLugar({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), nombre: 'Centro del mapa', origen: 'centro' });
+    return { lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5) };
+  }
+  $('#cerca-centro').addEventListener('click', () => {
+    if (centroEnLaZona()) return pintarVerFavoritos();
+    elegirLugar({ ...centroElegible(), nombre: 'Centro del mapa', origen: 'centro' });
   });
   $('#cerca-reintentar').addEventListener('click', () => { ub.pedirUbicacion(false); enfocarNota(); });
   $('#cerca-cambiar').addEventListener('click', () => pedirDonde('cambiar'));
@@ -321,7 +343,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     estado.eligiendo = true;
     if (!enCerca()) abrirVista('cerca');
     pintarVerFavoritos();
-    $('#cerca-centro').focus?.();
+    (ayudaAfinar.hidden ? $('#cerca-centro') : ayudaAfinar).focus?.();
   });
 
   // Llegan (o fallan) las paradas de todos los operadores: Cerca deja el esqueleto sin esperar a otro cambio (#140)

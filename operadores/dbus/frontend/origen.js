@@ -86,7 +86,16 @@ export function vigilarPermiso(alCambiar, { nav = globalThis.navigator, doc = gl
 /* La ubicación de la persona: la escucha del GPS desde el arranque, ⌖, el permiso y el lugar elegido. Avisa con `alCambiar()` cuando el origen
    puede haber cambiado (Cerca se rehace si hace falta), con `alPedir()` cuando empieza a buscarse y con `recargar()` cada `refrescoMs` tras ⌖ */
 const hora = (pos) => (Number.isFinite(pos?.timestamp) ? pos.timestamp : Date.now());
-export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar, alPedir, recargar }) {
+export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar: avisarCambio, alPedir, recargar }) {
+  // La zona aproximada se dibuja en el mapa en todas las pestañas (como tu punto), no solo en Cerca: si ⌖ lleva el mapa a la zona, se ve el
+  // círculo del error (#322, probador). Se repinta cada vez que el origen puede haber cambiado
+  function pintarZona() {
+    const o = origenDe(estado);
+    estado.zonaAprox?.remove();
+    estado.zonaAprox = o.aproximada ? L.circle([o.lat, o.lon], { radius: o.precision || 0, pane: 'lineaSel', interactive: false, className: 'zona-aprox',
+      color: '#1b1d1f', weight: 2, dashArray: '6 6', fillOpacity: 0.06 }).addTo(mapa) : null;
+  }
+  const alCambiar = () => { pintarZona(); avisarCambio(); };
   const manda = () => lugarManda({ punto: estado.puntoCerca, modo: estado.modoOrigen });
   const geo = () => (navigator.geolocation && window.isSecureContext ? navigator.geolocation : null);
   if (!geo()) estado.ubicacion = 'no-disponible';
@@ -179,9 +188,15 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
         estado.cercaTimer = setInterval(recargar, refrescoMs);
         if (centrar) irAMi();
       } else if (centrar && estado.aprox) {
-        // Imprecisa: el mapa va a la zona (zoom de barrio) y se dice que es aproximada; nunca el punto de «tú»
-        centrarEnVisible(mapa, [estado.aprox.lat, estado.aprox.lon], { zoom: 13 });
-        avisoBreve(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(estado.aprox.precision) }));
+        // Imprecisa: sin un lugar que mande, el mapa va a la zona (zoom de barrio, con su círculo); con un lugar, el mapa no se mueve de él.
+        // El aviso solo informa: pedir «dinos dónde estás» sin dar la forma de hacerlo no vale (eso lo hace Cerca, con «Afinar»)
+        if (!manda()) {
+          // Que el círculo entero quepa (con ±5 km, zoom 13 solo enseñaba su borde); como mucho zoom 13, de barrio
+          const zona = L.latLng(estado.aprox.lat, estado.aprox.lon).toBounds?.(2 * (estado.aprox.precision || 0));
+          const z = zona && mapa.getBoundsZoom ? Math.min(13, mapa.getBoundsZoom(zona)) : 13;
+          centrarEnVisible(mapa, [estado.aprox.lat, estado.aprox.lon], { zoom: z });
+        }
+        avisoBreve(t('Tu ubicación es aproximada (±{d}).', { d: textoPrecision(estado.aprox.precision) }));
       }
     }, (err) => {
       if (centrar) cancelarPendiente();          // el error de la petición de ⌖ cierra la pregunta (los de la escucha de fondo, no)

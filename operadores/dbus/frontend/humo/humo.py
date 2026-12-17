@@ -1468,9 +1468,29 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
             fallos.append(f'origen único ({lengua}): falta «Afinar» de 44 px sin recortar ({b})')
         if capturas:
             pag.screenshot(path=f'{capturas}/frontend-cerca-295-imprecisa-{lengua}-{ancho}.png')
+        # B2 del probador: con el mapa en la propia zona, «Afinar» no ofrece el centro (sería la misma posición mala): dice cómo afinar
         tocar(pag, '#cerca-afinar')
-        if not pag.locator('#cerca-centro').is_visible() or pag.evaluate("document.activeElement && document.activeElement.id") != 'cerca-centro':
-            fallos.append(f'origen único ({lengua}): «Afinar» debe llevar a elegir el lugar, con el foco')
+        if pag.locator('#cerca-centro').is_visible() or not pag.locator('#cerca-afinar-ayuda').is_visible() \
+                or pag.evaluate("document.activeElement && document.activeElement.id") != 'cerca-afinar-ayuda':
+            fallos.append(f'origen único ({lengua}): con el mapa en la zona, «Afinar» explica cómo afinar (con el foco) y no ofrece el centro del mapa')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-afinar-{lengua}-{ancho}.png')
+        # B1 del probador: en Mapa, ⌖ con ±5 km va a la zona y dibuja su círculo; el aviso no pide nada que no se pueda hacer ahí
+        tocar(pag, '.pestana-app[data-vista="mapa"]')
+        pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
+        tocar(pag, '#btn-ubicacion')
+        try:
+            pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)", arg=APROX[lengua], timeout=6000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): en Mapa, ⌖ con ±5 km debe avisar de que la ubicación es aproximada')
+        pag.wait_for_timeout(800)
+        m = pag.evaluate("""() => { const z = [...document.querySelectorAll('path.zona-aprox')].filter((e) => e.checkVisibility()), r = z[0]?.getBoundingClientRect();
+          return { zonas: z.length, aviso: document.querySelector('#aviso-breve').textContent, cabe: !!r && r.width <= innerWidth + 2 && r.height <= innerHeight + 2 }; }""")
+        if m['zonas'] != 1 or not m['cabe'] or re.search(r'Dinos|Esan non|Tell us', m['aviso']):
+            fallos.append(f'origen único ({lengua}): en Mapa, ⌖ con ±5 km dibuja el círculo entero de la zona y el aviso no pide «dinos dónde estás» ({m})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-295-boton-mapa-{lengua}-{ancho}.png')
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
         ctx.set_geolocation({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 100})
         if nota_empieza(pag, CERCA_DE_TI[lengua], 'llega una precisa sin tocar nada'):
             d = pag.evaluate(leer)
@@ -1507,12 +1527,16 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
     ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, True,
                      f"localStorage.setItem('plataforma.cerca.punto', {json.dumps(json.dumps(gros))}); localStorage.setItem('plataforma.origen.modo', 'lugar');")
     if nota_empieza(pag, 'Gros', 'lugar elegido e imprecisa'):
+        antes = pag.evaluate("[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]")
         tocar(pag, '#btn-ubicacion')
         try:
             pag.wait_for_function("(f) => !document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.startsWith(f)", arg=APROX[lengua], timeout=6000)
         except PlaywrightTimeout:
             fallos.append(f'origen único ({lengua}): tras ⌖ con ±5 km falta el aviso de ubicación aproximada ({pag.evaluate(leer)})')
         d = pag.evaluate(leer)
+        despues = pag.evaluate("[__mapa.getCenter().lat, __mapa.getCenter().lng, __mapa.getZoom()]")
+        if abs(despues[0] - antes[0]) > 0.002 or abs(despues[1] - antes[1]) > 0.002 or despues[2] != antes[2]:
+            fallos.append(f'origen único ({lengua}): con un lugar, ⌖ con ±5 km no debe mover el mapa a la zona ({antes} → {despues})')
         if not d['nota'].startswith('Gros') or d['zonas'] or d['modo'] != 'lugar' or not d['tarjetas']:
             fallos.append(f'origen único ({lengua}): con un lugar y ⌖ con ±5 km debe seguir mandando el lugar, sin la zona aproximada (#322) ({d})')
         tapa = pag.evaluate("""() => { const a = document.querySelector('#aviso-breve').getBoundingClientRect();

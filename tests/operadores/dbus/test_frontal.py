@@ -4531,10 +4531,11 @@ const geolocation = {
 };
 Object.defineProperty(globalThis, 'navigator', { value: { geolocation, permissions: { query: async () => gps.permiso } }, configurable: true });
 const L = { latLng: (a, b) => ({ lat: a, lng: b, distanceTo: () => 0 }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
-  circle: (ll, o) => { const c = { ll, o, circulo: true, addTo(x) { x.layers?.push(c); return c; } }; return c; },
+  circle: (ll, o) => { const c = { ll, o, circulo: true, addTo(x) { c.en = x; x.layers?.push(c); return c; }, remove() { c.quitado = true; } }; return c; },
   marker: (ll, o) => { const m = { ll, o, on() { return m; }, addTo(c) { c.layers?.push(m); return m; }, setLatLng() { return m; }, bindTooltip() { return m; }, remove() {}, getElement: () => null }; return m; } };
 let vistasMapa = [];
-const MAPA = { getCenter: () => ({ lat: 43.3, lng: -1.98 }), fitBounds() {}, getZoom: () => 15, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 800 }) }),
+let centroVista = { lat: 43.3, lng: -1.98 };
+const MAPA = { getCenter: () => ({ ...centroVista }), fitBounds() {}, getZoom: () => 15, getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 800 }) }),
   project: (ll) => ({ x: Array.isArray(ll) ? ll[1] : ll.lng, y: Array.isArray(ll) ? ll[0] : ll.lat }), unproject: (p) => ({ lat: p.y, lng: p.x }),
   setView: (c, z) => vistasMapa.push({ lat: c.lat, lon: c.lng, z }) };
 const paradas = [['a', 43.3003], ['b', 43.3006], ['c', 43.3009], ['d', 43.3012]].map(([id, lat]) => ({ id, nombre: 'Parada ' + id, grupo: 'dbus', tipo: 'bus', lat, lon: -1.98 }));
@@ -4554,7 +4555,8 @@ const montar = (almacen) => {
 const foto = (estado) => ({ yo: !!estado.yo, aprox: estado.aprox, origen: estado.cerca?.origen ?? null, nota: el('#cerca-nota').textContent, titulo: estado.cercaTitulo?.resumen,
   lista: el('#cerca-lista').innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), afinar: !el('#cerca-afinar').hidden, panel: !el('#cerca-panel').hidden,
   acciones: !el('#cerca-acciones').hidden, usarYo: !el('#cerca-usar-yo').hidden,
-  circulos: estado.capaCerca.layers.filter((m) => m.circulo).length, puntos: estado.capaCerca.layers.filter((m) => m.o?.icon?.html?.includes('punto-elegido')).length });
+  circulos: estado.capaCerca.layers.filter((m) => m.circulo).length + (estado.zonaAprox && !estado.zonaAprox.quitado ? 1 : 0),
+  zonaEnMapa: estado.zonaAprox?.en === MAPA ? estado.zonaAprox.o.radius : null, puntos: estado.capaCerca.layers.filter((m) => m.o?.icon?.html?.includes('punto-elegido')).length });
 const espera = () => new Promise((r) => setTimeout === globalThis.setTimeout ? setImmediate(r) : setImmediate(r));
 const flujo = {};
 
@@ -4567,7 +4569,7 @@ const flujo = {};
   const pedidos = [];
   globalThis.addEventListener(og.EVENTO_DONDE, (e) => pedidos.push(e.detail.motivo));
   el('#cerca-afinar').listeners.click();
-  flujo.afinar = { pedidos, centro: !el('#cerca-centro').hidden, foco: [...enfocados] };
+  flujo.afinar = { pedidos, centro: !el('#cerca-centro').hidden, ayuda: el('#cerca-afinar-ayuda').hidden ? null : el('#cerca-afinar-ayuda').textContent, foco: [...enfocados] };
   const r2 = cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 100);
   flujo.mejora = { ...foto(estado), r: r2 };
   // Y si después vuelve a llegar imprecisa (interior), «tú» se mantiene mientras la buena sea reciente
@@ -4638,10 +4640,33 @@ const flujo = {};
 // ⌖ con una posición imprecisa: el mapa va a la zona a zoom 13 y lo dice; sin punto de «tú»
 {
   const { estado, cerca } = montar(mem());
+  document.body.dataset.vista = 'mapa';
   gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 4000 };
   avisos = [];
   cerca.tocarUbicacion();
-  flujo.botonImpreciso = { yo: !!estado.yo, marca: !!estado.yoMarker, vista: vistasMapa.at(-1), avisos: [...avisos] };
+  flujo.botonImpreciso = { yo: !!estado.yo, marca: !!estado.yoMarker, vista: vistasMapa.at(-1), avisos: [...avisos], zonaEnMapa: foto(estado).zonaEnMapa };
+}
+// B2 del probador: con ±5 km y el mapa en la zona, «Afinar» no ofrece el centro (sería la misma posición mala); llega una de ±40 m y es «tú»
+{
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  el('#cerca-afinar').listeners.click();
+  el('#cerca-centro').listeners.click();               // aunque se pulse (por teclado, antes de repintar), no elige nada
+  const tras = { origen: og.origenDe(estado).tipo, aproximada: !!og.origenDe(estado).aproximada, punto: estado.puntoCerca };
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 40);
+  flujo.afinarEnLaZona = { tras, despues: foto(estado) };
+}
+// Con el mapa fuera de la zona (a 11 km), «Usar el centro del mapa» sí sale y elige de verdad otro sitio, que manda
+{
+  centroVista = { lat: 43.4, lng: -1.98 };
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  el('#cerca-afinar').listeners.click();
+  const visible = { centro: !el('#cerca-centro').hidden, ayuda: !el('#cerca-afinar-ayuda').hidden };
+  el('#cerca-centro').listeners.click();
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 40);
+  flujo.afinarFuera = { visible, origen: og.origenDe(estado).tipo, nombre: og.origenDe(estado).nombre };
+  centroVista = { lat: 43.3, lng: -1.98 };
 }
 // #322: con «Gros» elegido, ⌖ sin permiso deja el lugar (y su lista) y avisa; también al volver a abrir la app
 {
@@ -4664,8 +4689,10 @@ const flujo = {};
   await espera();
   cerca.elegirLugar(lugar);
   gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 5000 };
+  vistasMapa = [];
+  avisos = [];
   cerca.tocarUbicacion();
-  const imprecisa = { ...foto(estado), modo: almacen.m[og.CLAVE_MODO], aproximada: !!og.origenDe(estado).aproximada };
+  const imprecisa = { ...foto(estado), modo: almacen.m[og.CLAVE_MODO], aproximada: !!og.origenDe(estado).aproximada, mueve: vistasMapa.length, avisos: [...avisos] };
   avisos = [];
   gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 30 } });
   flujo.lugarYBotonImpreciso = { imprecisa, precisa: { ...foto(estado), avisos: [...avisos], modo: almacen.m[og.CLAVE_MODO] } };
@@ -4918,8 +4945,9 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual((f['circulos'], f['puntos']), (1, 0), 'la zona es un círculo del tamaño del error, no un punto')
         a = self.s['flujo']['afinar']
         self.assertEqual(a['pedidos'], ['afinar'], '«Afinar» abre «¿Dónde estás?» (garaiz:donde)')
-        self.assertTrue(a['centro'])
-        self.assertEqual(a['foco'], ['#cerca-centro'])
+        self.assertFalse(a['centro'], 'con el mapa en la propia zona, «Afinar» no ofrece el centro (B2 del probador)')
+        self.assertEqual(a['ayuda'], 'Para afinar, mueve el mapa hasta tu sitio o activa la ubicación precisa del móvil.')
+        self.assertEqual(a['foco'], ['#cerca-afinar-ayuda'], 'el foco va a la explicación de cómo afinar')
 
     def test_al_llegar_una_de_100_m_pasa_a_tu_sin_tocar_nada(self):
         f = self.s['flujo']['mejora']
@@ -4977,7 +5005,29 @@ class TestOrigenUnico295(unittest.TestCase):
         b = self.s['flujo']['botonImpreciso']
         self.assertFalse(b['yo'] or b['marca'])
         self.assertEqual(b['vista']['z'], 13)
-        self.assertIn('Tu ubicación es aproximada (±4 km). Dinos dónde estás.', b['avisos'])
+
+    def test_boton_impreciso_en_mapa_dibuja_la_zona_y_el_aviso_no_pide_sin_dar_la_forma(self):
+        b = self.s['flujo']['botonImpreciso']
+        self.assertEqual(b['zonaEnMapa'], 4000, 'en Mapa, el círculo de ±4 km está en el mapa, no solo en la capa de Cerca (B1 del probador)')
+        self.assertIn('Tu ubicación es aproximada (±4 km).', b['avisos'])
+        self.assertFalse([x for x in b['avisos'] if 'Dinos' in x], 'un aviso sin botón no pide «dinos dónde estás»')
+
+    def test_boton_impreciso_con_un_lugar_no_mueve_el_mapa(self):
+        i = self.s['flujo']['lugarYBotonImpreciso']['imprecisa']
+        self.assertEqual(i['mueve'], 0, 'con un lugar que manda, ⌖ con ±5 km no lleva el mapa a la zona vacía (B1 del probador)')
+        self.assertIn('Tu ubicación es aproximada (±5 km).', i['avisos'])
+
+    def test_afinar_en_la_zona_no_elige_la_posicion_mala_y_una_precisa_pasa_a_tu(self):
+        f = self.s['flujo']['afinarEnLaZona']
+        self.assertEqual((f['tras']['origen'], f['tras']['aproximada'], f['tras']['punto']), ('lugar', True, None), 'sigue la zona aproximada, sin lugar elegido')
+        d = f['despues']
+        self.assertEqual(d['origen'], 'gps', 'con ±5 km, «Afinar» y luego ±40 m: «Cerca de ti» (B2 del probador)')
+        self.assertTrue(d['nota'].startswith('Cerca de ti'), d['nota'])
+
+    def test_afinar_fuera_de_la_zona_elige_el_centro_y_manda(self):
+        f = self.s['flujo']['afinarFuera']
+        self.assertEqual(f['visible'], {'centro': True, 'ayuda': False})
+        self.assertEqual((f['origen'], f['nombre']), ('lugar', 'Centro del mapa'))
 
     def test_textos_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
