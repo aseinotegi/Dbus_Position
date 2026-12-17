@@ -914,11 +914,20 @@ def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None
     if r is not None:
         r['cambio_viaje'] = resumen_cambios(M.cambios, por_dia=por_dia)
     if cambios:
-        import json
-        with open(cambios, 'w', encoding='utf-8') as f:
-            for c in M.cambios:
-                f.write(json.dumps(c, ensure_ascii=False) + '\n')
+        escribir_cambios(cambios, M.cambios)
     return r
+
+
+def escribir_cambios(ruta, cambios):
+    """Los pares de ``--cambios``, uno por línea. Llevan claves de viaje y fechas: el fichero queda solo para el
+    usuario que mide (0600, también si ya existía) y va a su estado privado, nunca al scratchpad compartido."""
+    import json
+    import os
+    fd = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with open(fd, 'w', encoding='utf-8') as f:
+        for c in cambios:
+            f.write(json.dumps(c, ensure_ascii=False) + '\n')
 
 
 def main():

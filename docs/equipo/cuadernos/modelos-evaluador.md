@@ -54,3 +54,6 @@ línea con su PR o issue.
   primero a la función nueva del módulo y después al método.
 - En una adenda escrita después de ver cifras, nada se deja para decidir después: la regla por defecto mientras no
   conteste el director, reglas que se programen sin interpretar y la ventana nombrada (PR #367, revisor).
+- **La clave de la base, nunca en la línea de órdenes** (`--dsn` sale en `/proc/<pid>/cmdline`): `DATABASE_URL` leída
+  del `.url` del guion. Lo que lleva claves y fechas (`--cambios`), al estado privado, no al scratchpad (PR #369).
+- Una condición «ninguna» sin nada medido es desconocida (`None`), no cumplida (PR #369, revisor).

@@ -262,8 +262,10 @@ class MedidaNavegador:
         _a, tipo, _m, seg, ret, detras = e
         self.esperas_s[tipo].append(seg)
         self.c['espera_total_s'] += seg
+        self.dia[fecha]['esperas'] += 1                # el día sale en por_dia aunque solo tenga esperas en parada
         if tipo == 'semaforo':
             for c in (self.c, self.dia[fecha]):
+                c['esperas_sem'] += 1
                 c['espera_sem_tope'] += seg > ESPERA_TOPE_S
                 c['espera_sem_45'] += seg > ESPERA_PUBLICAR_S
                 c['espera_sem_45_retencion'] += seg <= ESPERA_PUBLICAR_S < seg + ret
@@ -372,7 +374,7 @@ def resumen(N, por_dia=False):
     r['P3'] = {'PARADAS_RACHA_km': _por_km(c), 'paradas_por_cruce': _por_cruce(c),
                'cruces_por_salto_pc': _pc(c['racha_cruces_salto'], c['racha_cruces']),
                # sin recuentos (dejarían deducir el volumen de datos): «ninguna» como sí/no y el resto en %
-               'ESPERA_SEM_46_ninguna': c['espera_sem_tope'] == 0,
+               'ESPERA_SEM_46_ninguna': _ninguna(c),
                'esperas_sem_mas_46_pc': _pc(c['espera_sem_tope'], n_sem),
                'esperas_sem_mas_45_pc': _pc(c['espera_sem_45'], n_sem),
                'esperas_sem_mas_45_con_gps_detras_pc': _pc(c['espera_sem_45_gps_detras'], c['espera_sem_45']),
@@ -386,9 +388,15 @@ def resumen(N, por_dia=False):
                                          if c['espera_metros'] else None)}
     if por_dia:
         r['por_dia'] = {f: {'QUIETO_FUERA_NAV_pc': _pc(d['pausa_fuera'], d['segundos']), **_vel(d),
-                            'PARADAS_RACHA_km': _por_km(d), 'ESPERA_SEM_46_ninguna': d['espera_sem_tope'] == 0}
+                            'PARADAS_RACHA_km': _por_km(d), 'ESPERA_SEM_46_ninguna': _ninguna(d)}
                         for f, d in sorted(N.dia.items())}
     return r
+
+
+def _ninguna(c):
+    """ESPERA-SEM-45: «ninguna de más de ESPERA_TOPE_S» es sí o no; sin ninguna espera en semáforo medida no se sabe
+    (None), no se cumple por no haber medido (PR #369, revisor)."""
+    return c['espera_sem_tope'] == 0 if c['esperas_sem'] else None
 
 
 def _por_km(c):

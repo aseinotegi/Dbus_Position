@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Notas del revisor a la medida de P3 (#370, #358)
+
+- **Conexión:** el evaluador deja de pasar la cadena de conexión por `--dsn`, donde se veía en `/proc`. La lee del fichero de #364 y la pasa en `DATABASE_URL`, que ya admitía el código.
+- **Permisos:** el fichero `--cambios` del veredicto se escribe con 0600 y va a su estado privado.
+- **ESPERA-SEM-45:** si no se mide ninguna espera, «ninguna de más de 46 s» sale desconocido y no verdadero.
+- **Ficha:** las aclaraciones van en una sección aparte y no cambian umbrales, guardas ni poblaciones.
+- **Enlaces:** la referencia M queda enlazada desde el índice y la ficha.
+- **Revisión:** APROBADO a la primera. No sube versión.
+
 ## 17/12/2026 — Medida de P3 y referencia M (#369, #358)
 
 - **Qué:** el evaluador incorpora al código todas las medidas de la ficha P3 y su adenda: PARADAS-RACHA, ESPERA-SEM-45 sin trocear, espera en parada, espera total por km (sin umbral), y SALTO-CAMBIO y SALTO-CAMBIO-TODOS con los viajes encadenados por vehículo.

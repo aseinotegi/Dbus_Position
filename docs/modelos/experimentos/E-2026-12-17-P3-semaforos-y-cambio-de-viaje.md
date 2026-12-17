@@ -235,7 +235,7 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
   - C, D (las medidas del servidor) y E, sobre todos los viajes.
 - **Encadenado por vehículo** para C, y el punto anterior en el contexto del candidato. Lo demás del bucle no cambia.
 - **Referencia publicada antes de medir con los días reservados.** La de M en `exp_investigacion`, con este código,
-  incluyendo PARADAS-RACHA, ESPERA-SEM-45 y SALTO-CAMBIO.
+  incluyendo PARADAS-RACHA, ESPERA-SEM-45 y SALTO-CAMBIO: [referencia M](E-2026-12-17-P3-referencia.md) (PR #369).
 - **Posiciones de parada:** las que tenga `main` en el commit del veredicto, las mismas para M y el candidato. Si #343
   sigue sin fusionar, las antiguas.
 - **Máquina:** `nice`, una medida cada vez y esperando si la carga pasa de 4 (#333).
@@ -273,6 +273,25 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
   - qué rige mientras el director no conteste sobre el error;
   - las reglas exactas de los cambios 1, 3 y 4;
   - el nombre de la ventana.
+- **Aclaraciones del método** (17/12/2026, tras la revisión de #369, antes de medir ninguna variante): explican cómo
+  calcula el código lo que ya estaba escrito. No cambian umbrales ni poblaciones.
+
+## Aclaraciones del método (17/12/2026, tras la revisión de #369, antes de medir ninguna variante)
+
+**Son aclaraciones de cómo calcula el código lo que ya estaba escrito. No cambian ningún umbral, ninguna guarda ni
+ninguna población.**
+
+- **Pausa cerca de un semáforo y de una parada a la vez.** Una pausa que empieza a 30 m o menos de varias anclas
+  cuenta como espera de la más cercana, medida en metros sobre el trazado. Si es una parada, va a la espera en
+  parada. Si es un semáforo, va a la suya: «semáforo», o «semáforo junto a parada» si ese semáforo está a 30 m o
+  menos de una parada. Cada pausa cuenta una sola vez.
+- **El número de esperas de ESPERA-SEM-45 se publica en porcentaje** de las esperas en semáforo, no en recuentos,
+  para no dar el volumen de datos. La condición «ninguna de más de 46 s» se publica como sí o no.
+- **Sin ninguna espera en semáforo medida, «ninguna» no se da por cumplida.** Sale como desconocida (`None`), en el
+  conjunto y en cada día.
+- **El SALTO-CAMBIO oficial del candidato es el de `--comparar-cambios`**, sobre la población de M (los cambios en
+  los que M queda a 150 m o menos del trazado nuevo), con M y el candidato medidos en los mismos días. El
+  SALTO-CAMBIO que da la medida del candidato por sí sola usa su propia población y solo se publica como apoyo.
 
 ## Adenda 1 (17/12/2026): variantes V1, V2 y V3, regla de elección y comparación múltiple, antes de medir ninguna variante
 
