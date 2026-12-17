@@ -1,38 +1,39 @@
 # Cuaderno de frontend-mapa
 
 Zona: marcas y pilas de paradas, markercluster, burbujas de vehículos, trenes y vías, encuadre y zoom, ⌖.
-Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`, `movimiento.js`, `trenes.js`,
+Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`, `movimiento.js` (regla en
+`docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`,
 `vias.js`, `centrar.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan` (servidor con `--plan-dibujo`)
+  va al punto del plan de cada instante a 50 km/h como mucho, desde que llega la respuesta (`estado.recibido`; en la
+  repetición, segundos /ritmo). Sin plan, la persecución de antes. La regla es la que simula el evaluador (ficha P2):
+  cambiarla aquí obliga a cambiarla allí. Lógica pura en `actualizarAnim`/`avanzar`, probada con una «película» a
+  60 fps en `TestPlanPorTiempo`; un repintado con el mismo `t0` no reinicia el plan.
 - **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una parada de cada operador (en el orden de
   `ordenarPila`) y rellena hasta 3. Antes, las tres primeras: en Renfe Loiola salía Renfe, Dbus, Dbus y faltaba
   Lurraldebus. Con 4 operadores o más caben 3 (los primeros de la pila). El humo `comprobar_pilas_reales` recorre el
   árbol de markercluster (z15–z19) con las paradas reales y no solo lo que hay en pantalla.
-- **Todas las paradas al volver al mapa** (#225, v0.77.2): el grupo de paradas va con `animate: false`. Animado, acercar
-  saltando a otra zona dejaba sin pintar casi la mitad de las paradas en el móvil (Urbieta 9/16).
 - **Encuadre del viaje** (#209, v0.77.0): el zoom mínimo baja hasta `ZOOM_MIN_VIAJE` (8) y se quitan los límites de
   Gipuzkoa mientras dura el viaje. El encuadre se repite con cada cambio real de tamaño de la hoja durante 2 s.
   Cualquier gesto cancela los reencuadres pendientes.
-- **Pilas con la cara de cada operador** (#197, v0.75.2): caras de 24 px separadas ±10 px (en triángulo si son 3 o
-  más). Van en `markerPane` (600), por encima de las vías (590) y por debajo de los buses.
-- **Un solo grupo de paradas** (#173, v0.71.0): sustituye a los seis clústeres por operador. Radio de 24 px, sin zoom
-  ni abanico al tocar; las estaciones entran en el grupo desde z15. El toque va a la marca más cercana al dedo
-  (`paradaDelToque`, ≤ 22 px).
+- **Un solo grupo de paradas** (#173): radio de 24 px, sin zoom ni abanico; el toque va a la marca más cercana (≤ 22 px).
 - **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos
   dibujados de su operador si hay vía a ≤ 250 m (`PEGAR_VIA_M`) y su tramo a la próxima estación sale de ese punto.
   Más lejos, en su posición y sin tramo. #222 (0.77.4) ya quitó los saltos de los trazados GTFS en el servidor.
   El punto de cada viaje queda en `estado.trenesEnVia` y el seguimiento (`posicionDibujada`) lo usa.
 
 ## Trampas
+- **`recordVideo` de Playwright graba en píxeles CSS** e ignora `deviceScaleFactor`: con DSF 2 el vídeo sale en un
+  cuarto del fotograma. Para un vídeo nítido, viewport al doble con `zoom: 2` en el documento y lienzos medidos con
+  `clientWidth` (`getBoundingClientRect` ya trae el zoom) (#326).
 - **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
   `_animationZoomIn` solo abre las burbujas del zoom anterior. No mete las marcas que ya iban sueltas fuera del encuadre
   de antes, y el `moveend` se ignora porque `_inZoomAnimation` sigue activo. En el móvil (`L.Browser.mobile`) no hay
   margen fuera de la pantalla que lo tape: en el ordenador no se ve. Las paradas ya van sin animar. Las burbujas de
   vehículos (`crearCluster`) siguen animadas: Q35 está abierto hasta tener un humo con buses parados.
-- **Encuadre con temporizador fijo** (#209): ver `comun.md`. Cifras del mismo fallo: 3 de cada 10 en la revisión;
-  16 de 24 con tres navegadores a la vez (humo de #203 a 360 y 390 px).
 - **Zoom mínimo animado** (#209): `setMinZoom` por debajo del zoom actual acerca con animación y, al terminar, deshace
   la vista que se haya puesto después. Orden al cerrar un viaje: primero el zoom mínimo (y las rejillas), luego la
   vista y por último los límites.
@@ -53,13 +54,16 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   descargar `/api/plan/vias` y `/api/plan/linea` de producción y medir con las funciones de vias.js en Node.
 - **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
   sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
-- `paradas.js` tiene un tope de 400 líneas (test_frontal): los comentarios largos se resumen.
+- Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.
 - **«Operador» de una pila es `grupo`**, no `grupo + tipo`: con Euskotren tren y bus juntos contaría doble y volvería a
   esconder a otro (#198).
 - **Ficha abierta durante un zoom animado** (Q34, abierto): `_onZoomTransitionEnd` devuelve el mapa al destino del
   zoom y se pierde el recentrado de `abrirTarjeta`.
 
 ## Errores que no se repiten
+- Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, la burbuja recolocaba el bus 60 veces por
+  segundo y markercluster rehacía las burbujas y recreaba los buses con el rumbo viejo (revisor, #341). En la burbuja,
+  como mucho una colocación por respuesta; la prueba cuenta las colocaciones entre respuestas.
 - Mover el icono de un vehículo y olvidar lo que se dibuja a su alrededor: al seguir un tren, el halo, «→ destino» y
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
