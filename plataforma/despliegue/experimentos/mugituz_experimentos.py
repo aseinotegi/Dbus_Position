@@ -18,6 +18,8 @@ mediante una regla de sudo con órdenes fijas, sin argumentos libres ni variable
   estado                  Copia restaurada, huella, tamaños y estado del contenedor (sin los días reservados).
   conexion-investigacion  Cadena de conexión de solo lectura a exp_investigacion.
   conexion-evaluacion     Cadena de conexión de solo lectura a exp_completa (y exp_investigacion).
+                          Muestra la cadena con la clave tapada (`usuario:***@`) y deja la completa, sin mostrarla,
+                          en <conexiones>/<rol>.url (0640, grupo equipo) para leerla desde el programa.
   arrancar / parar        Arranca o para el contenedor (parar libera la memoria; los datos se quedan).
 
 El PostgreSQL de experimentos corre dentro del slice del usuario `equipo` (user-1002.slice: 4 GB y 2 núcleos en
@@ -60,6 +62,7 @@ class Config:
     repo: Path = Path('/home/as/Dbus_Position')
     copias: Path | None = None          # None: ${DATOS}/copias según el .env de producción
     estado: Path = Path('/var/lib/mugituz-experimentos')
+    conexiones: Path = Path('/var/lib/mugituz-experimentos-conexion')   # de as, grupo equipo, 2750 (instalar.sh)
     ajustes: Path = Path('/etc/mugituz-experimentos.json')
     contenedor: str = 'mugituz-experimentos'
     volumen: str = 'mugituz-experimentos'
@@ -593,10 +596,34 @@ def estado(s):
     return 0
 
 
+def ocultar_clave(texto):
+    """Tapa la clave en las dos formas de conexión de libpq: URL (`postgresql://usuario:clave@host`, hasta la última
+    arroba, por si la clave lleva `@`, `:` o `/`) y clave-valor (`password=clave` o `password='cla ve'`)."""
+    texto = re.sub(r'(postgres(?:ql)?://[^:/@\s]*:)\S*@', r'\1***@', texto)
+    return re.sub(r"(password\s*=\s*)(?:'(?:[^'\\]|\\.)*'|\S+)", r'\1***', texto)
+
+
+def guardar_conexion(s, rol, cadena):
+    """Escribe la cadena completa para que la lea el programa de `equipo` sin que pase por la pantalla ni el registro.
+    La carpeta es setgid del grupo equipo: el fichero hereda el grupo y se deja en 0640."""
+    carpeta = Path(s.cfg.conexiones)
+    if not carpeta.is_dir():
+        raise Rechazo(f'falta {carpeta}: volver a instalar con plataforma/despliegue/experimentos/instalar.sh')
+    ruta, tmp = carpeta / f'{rol}.url', carpeta / f'.{rol}.url.tmp'
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(cadena + '\n')
+    os.chmod(tmp, 0o640)
+    os.replace(tmp, ruta)
+    return ruta
+
+
 def conexion(rol):
     def orden(s):
-        clave = claves(s)[rol]
-        print(f'postgresql://{rol}:{clave}@127.0.0.1:{s.cfg.puerto}/{LECTORES[rol][0]}')
+        cadena = f'postgresql://{rol}:{claves(s)[rol]}@127.0.0.1:{s.cfg.puerto}/{LECTORES[rol][0]}'
+        ruta = guardar_conexion(s, rol, cadena)
+        print(ocultar_clave(cadena))
+        print(f'Cadena completa (no se muestra) en {ruta}', file=sys.stderr)
         return 0
     return orden
 
