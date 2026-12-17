@@ -7,6 +7,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Interruptor del plan de movimiento (#352, orden #350)
+
+- backend-datos: `--plan-dibujo` toma su valor de `MAPA_PLAN_DIBUJO` (1/si/sí/true encienden; sin ella o con cualquier otro valor, apagado e idéntico a hoy). Así el director lo apaga en un minuto desde `.env`. Solo no cambia nada en producción: la variable llega al contenedor con el compose de #353.
+- Revisor: APROBADO en e1d9ee2 a la primera (parser idéntico en las otras 20 opciones; valores raros, apagado). Sin versión: la versión va con #353, que es el que enciende.
+
 ## 17/12/2026 — Referencia de P2 remedida (#347)
 
 - El evaluador remide la referencia de P2 (#334) con el método de la adenda 2 (retraso de consulta 0–20 s y las dos posiciones de parada) y la publica antes de cualquier medida reservada. Error mediana/p90: 106,1/320,6 m con las paradas antiguas y 107,3/321,7 m con las corregidas (103,0/311,8 m sin retraso). La experiencia visible apenas cambia: PARADO-FUERA 5,3–5,5 %, VEL-30-50 14,8–14,9 %.
