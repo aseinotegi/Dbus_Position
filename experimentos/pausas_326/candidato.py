@@ -64,3 +64,18 @@ def fabrica_c(ctx):
     """Candidato C (adenda 1): A, pero si el GPS nuevo lo deja detrás sigue hasta la parada o semáforo siguiente si
     está a ≤ 250 m (en vez de 100 m) y espera allí."""
     return _fabrica(ctx, True, 250.0)
+
+
+def fabrica_m(ctx):
+    """Candidato M (#334, ficha-p2.md): marcha a V_MARCHA entre paradas y semáforos, esperas solo en ellos, y con el
+    GPS nuevo por detrás sigue hasta el ancla siguiente esté donde esté."""
+    rec, pred, shape, m0 = ctx['rec'], ctx['pred'], ctx['shape'], ctx['m0']
+    sems = _semaforos(ctx)
+    salida, recibido, retener = ctx['salida'], ctx['recibido'], ctx['retener_s']
+    horizonte = max(60.0, (recibido - salida).total_seconds() + retener + 60)
+    curva = pm.construir_curva(rec, m0, lambda i, t: pred.tiempo_tramo(shape, rec, i, t), lambda i, t: 0.0, sems,
+                               salida.astimezone(), horizonte, ctx['tope'], marcha=True)
+    origen = salida - timedelta(seconds=curva.tiempo_de(m0))
+    lista = pm.anclas([d for _, d in rec.paradas], sems)
+    return pm.Dibujo(curva, origen, m0, salida, recibido, retener, ctx['tope'], lista, ctx['base'],
+                     marcha=True).posicion
