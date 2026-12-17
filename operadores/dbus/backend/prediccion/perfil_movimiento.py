@@ -14,7 +14,9 @@ no cambia cuánto tarda cada tramo (eso sigue siendo el modelo de tramos, [04]);
 3. **Dónde espera** (``Dibujo``): si el bus va a quedarse sin GPS nuevo (retención a los 4 min), se detiene en la
    última parada o semáforo antes de donde lo dejaría la estimación; si el GPS nuevo lo deja por detrás de lo ya
    dibujado (nunca va hacia atrás), sigue hasta la parada o el semáforo siguiente si está a menos de
-   ``HASTA_ANCLA_M`` y espera allí. Si no hay ninguno a mano, espera donde está, como antes.
+   ``HASTA_ANCLA_M`` y espera allí; si está más lejos, avanza despacio hacia ella y llega cuando llega la
+   estimación, sin quedarse quieto en mitad de la calle. Si la estimación no llega antes de retenerse, espera donde
+   está, como antes.
 
 Las constantes se fijan antes de medir (ficha de #326), no se ajustan mirando los resultados.
 """
@@ -228,15 +230,30 @@ class Dibujo:
         # Al retenerse, el bus se queda en la última parada o semáforo antes del punto, nunca detrás del GPS
         self.cap = parada if parada is not None and parada >= self.m0 else fin
         self.espera_hacia = None
+        self.velocidad_espera = V_CRUCERO_MS
         if self.base is not None and self.base > self.crudo(self.recibido) + 0.5:   # el GPS nuevo lo deja detrás
             anterior = ancla_anterior(self.lista_anclas, self.base)
             siguiente = ancla_siguiente(self.lista_anclas, self.base)
+            alcanza = self._cuando_alcanza(siguiente) if siguiente is not None and siguiente <= self.tope else None
             if anterior is not None and self.base - anterior <= RADIO_ANCLA_M:
                 self.espera_hacia = self.base               # ya está en una parada o semáforo: espera ahí
             elif siguiente is not None and siguiente - self.base <= HASTA_ANCLA_M and siguiente <= self.tope:
+                self.espera_hacia = siguiente               # sigue hasta la parada o semáforo y espera allí
+            elif alcanza is not None:
+                # Lejos de toda parada o semáforo: en vez de quedarse quieto en mitad de la calle, avanza despacio y
+                # llega a la siguiente cuando llega la estimación (nunca va por delante de ella más que ahora)
                 self.espera_hacia = siguiente
+                self.velocidad_espera = (siguiente - self.base) / max(1.0, (alcanza - self.recibido).total_seconds())
             else:
                 self.espera_hacia = self.base
+
+    def _cuando_alcanza(self, m):
+        """Instante en que la estimación llega a ``m`` (None si no llega antes de retenerse)."""
+        if m > self.cap + 1e-6:
+            return None
+        instante = self.origen + timedelta(seconds=self.curva.tiempo_de(m))
+        instante = max(instante, self.salida)
+        return instante if instante <= self.recibido + timedelta(seconds=self.retener_s) else None
 
     def _estimado(self, instante):
         if instante <= self.salida:
@@ -257,7 +274,7 @@ class Dibujo:
         if self.espera_hacia is None or self.espera_hacia <= self.base:
             return max(m, self.base)
         s = max(0.0, (instante - self.recibido).total_seconds())
-        return max(m, min(self.espera_hacia, self.base + V_CRUCERO_MS * s))
+        return max(m, min(self.espera_hacia, self.base + self.velocidad_espera * s))
 
     def en_pausa(self, instante):
         """True si en ``instante`` el bus está detenido en una parada o semáforo."""
