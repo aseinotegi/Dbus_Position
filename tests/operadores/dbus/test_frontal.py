@@ -7098,6 +7098,7 @@ class TestChincheta349(unittest.TestCase):
 
     def test_la_barra_va_antes_que_la_chincheta_al_tabular(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('id="chincheta-barra"', html, 'falta la barra de la chincheta')
         self.assertLess(html.index('id="chincheta-barra"'), html.index('id="mapa"'), 'la barra, antes del mapa en el orden del tabulador')
 
     def test_nombre_por_la_parada_mas_cercana_a_menos_de_300_m(self):
