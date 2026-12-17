@@ -20,7 +20,7 @@ servidor segundo a segundo (la medida oficial es la del evaluador, en el navegad
 
 Uso (desde cualquier carpeta; ``<repo>`` = copia con el código del candidato):
   DBUS_DATOS=<carpeta con gtfs_dbus.zip> python -I medir_p3.py <repo> <fichero_dsn> <dias> <semaforos.json> \\
-      <salida.json>
+      <salida.json> [variantes separadas por comas, de VARIANTES_P3; por defecto abc]
 """
 import json
 import sys
@@ -172,7 +172,8 @@ def main():
     modelos = {f: Predictor(gtfs, m, semaforos=sem) for f, m in
                ev.modelos_validacion_cruzada(gtfs, viajes, pasos).items()}
     nombre = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
-    lados = [Lado('M', None), Lado('v2', pm.PLAN_V2)]
+    nombres = (sys.argv[6] if len(sys.argv) > 6 else 'abc').split(',')
+    lados = [Lado('M', None)] + [Lado(n, pm.VARIANTES_P3[n]) for n in nombres]
     semrec, info_viaje = {}, {}
     orden = sorted((c for c in pasos if viajes[c]['puntos']),
                    key=lambda c: (str(viajes[c]['vehiculo']), viajes[c]['fecha'],
@@ -222,7 +223,7 @@ def main():
             L.dibujos[clave] = lista
             a0, _b0, d0 = lista[0]
             L.primero[clave] = (a0, d0.posicion(datetime.fromtimestamp(a0, timezone.utc)))
-            if L.nombre == 'v2':
+            if L.nombre != 'M':
                 L.fab.ultimo[v['vehiculo']] = (lista[-1][2], rec, lista[-1][1])
     # SALTO-CAMBIO (ficha P3, C)
     porveh = defaultdict(list)
