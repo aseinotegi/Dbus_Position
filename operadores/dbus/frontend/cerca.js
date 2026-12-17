@@ -5,7 +5,8 @@
 import { esc, color, metros, distHaversine, varsPlaca } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes } from './carga.js';
-import { EVENTO_DONDE, lugarValido, ubicacionUtil, origenDe, claveOrigen, textoPrecision, pedirDonde, crearUbicacion } from './origen.js';
+import { lugarValido, ubicacionUtil, origenDe, claveOrigen, textoPrecision, pedirDonde, crearUbicacion } from './origen.js';
+import { crearDondeEstas } from './dondeestas.js';
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
 export const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
@@ -54,7 +55,8 @@ export function tituloCerca(o, n, ubicacion) {
   return { resumen: t(n === 1 ? uno : varios, { n }), sub: t('Toca para ver lo que falta en cada una') };
 }
 // Lo que se enseña del lugar: el centro del mapa y la zona aproximada salen en el idioma de ahora, aunque se guardaran en otro
-export const nombreLugar = (l) => (l.origen === 'centro' ? t('Centro del mapa') : l.origen === 'aprox' ? t('Zona aproximada') : l.nombre);
+export const nombreLugar = (l) => ({ centro: () => t('Centro del mapa'), aprox: () => t('Zona aproximada'), mapa: () => t('Punto del mapa'),
+  parada: () => t('Junto a {parada}', { parada: l.nombre }) }[l.origen]?.() ?? l.nombre);
 // Desde un lugar no hay «min a pie» (no vas a salir de ahí) y a menos de 30 m solo se dice el operador
 export const textoDistanciaCerca = (p, deLugar) => (deLugar
   ? (p.distancia_m < 30 ? '' : ` · ${metros(p.distancia_m)}`)
@@ -94,7 +96,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const $ = (s) => document.querySelector(s);
   const avisoCerca = (texto) => { $('#cerca-nota').textContent = texto; };
   const enCerca = () => document.body.dataset.vista === 'cerca';
-  let movidoAMano = false;           // «Afinar»: si la persona ha movido el mapa a mano desde que apareció la zona aproximada
+  let movidoAMano = false;           // si la persona ha movido el mapa a mano desde que apareció la zona aproximada (o desde ⌖)
   const enfocarNota = () => $('#cerca-nota').focus?.();        // tras algo que hace la persona: el foco va a lo que cambia (nunca en un cambio automático)
   const origen = () => origenDe(estado);
   const repintarHoja = () => pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
@@ -111,44 +113,23 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const reintentar = () => (estado.falloParadas && !estado.todas.length ? recargarParadas?.() : estado.cerca?.paradas && pintarSalidasCerca(estado.cerca.paradas, true));
   globalThis.addEventListener?.('online', () => { if (notaFallo.visible()) reintentar(); });     // vuelve la conexión: una sola petición
 
-  // «Afinar» (zona aproximada): pide el selector «¿Dónde estás?». Lo crea este módulo porque el panel de la página aún no lo trae (#296 lo coloca)
-  const afinar = $('#cerca-afinar') || (() => {
-    const b = document.createElement('button');
-    Object.assign(b, { type: 'button', id: 'cerca-afinar', className: 'boton-borde cerca-boton', hidden: true });
-    $('#cerca-panel').prepend(b);
-    return b;
-  })();
-  afinar.textContent = t('Afinar');
-  afinar.addEventListener('click', () => pedirDonde('afinar'));
-  // «Afinar» nunca convierte la posición aproximada en un lugar elegido (#322, probador): mientras el mapa siga donde lo dejó la app (sin moverlo
-  // a mano desde que apareció la zona o desde ⌖) no se ofrece «Usar el centro del mapa», sino cómo afinar. En cuanto la persona arrastra el
-  // mapa a su calle, el centro vale aunque caiga dentro del círculo. (No se mira la distancia al punto aproximado: el encuadre de Cerca ya
-  // mueve el centro de la app unos cientos de metros, y seguiría sin ser un sitio elegido)
-  const ayudaAfinar = $('#cerca-afinar-ayuda') || (() => {
-    const p = document.createElement('p');
-    Object.assign(p, { id: 'cerca-afinar-ayuda', className: 'nota-ayuda', tabIndex: -1, hidden: true });
-    $('#cerca-panel').append(p);
-    return p;
-  })();
-  ayudaAfinar.textContent = t('Para afinar, mueve el mapa hasta tu sitio o activa la ubicación precisa del móvil.');
+  let donde = null;          // el selector «¿Dónde estás?», al final (necesita elegirLugar)
+  // «Afinar» (zona aproximada) abre «¿Dónde estás?» (dondeestas.js, #296)
+  $('#cerca-afinar').addEventListener('click', () => pedirDonde('afinar'));
+  // «Elegir en el mapa» no da por bueno el punto aproximado sin que la persona haya movido el mapa (#322, #296): se apunta si lo ha movido a
+  // mano (arrastre, rueda, pellizco o teclado) desde que apareció la zona o desde ⌖
   const aMano = () => { movidoAMano = true; };
   // Solo cuenta lo que desplaza el centro: arrastrar (dedo o ratón) y las flechas. Acercar (rueda, «+», pellizco) o un Tab no lo mueven
   mapa.on?.('dragstart', aMano);
   mapa.getContainer?.().addEventListener?.('keydown', (e) => { if (/^Arrow/.test(e?.key || '')) aMano(); }, { passive: true });
-  const centroEsLaZona = () => !!origen().aproximada && !movidoAMano;
-  mapa.on?.('moveend', () => { if (estado.eligiendo && origen().aproximada) pintarVerFavoritos(); });
 
-  // Sin origen, Cerca no tiene lista: un panel para elegir un lugar (y, si hay favoritos, «Ver tus favoritos»). Con la zona aproximada, el panel
-  // solo trae «Afinar»; al pedir el selector (`estado.eligiendo`), también «Usar el centro del mapa»
+  // Sin origen, Cerca no tiene lista: el selector «¿Dónde estás?» (y, si hay favoritos, «Ver tus favoritos»). Con la zona aproximada, «Afinar»
   function pintarVerFavoritos() {
     const o = origen(), panel = o.tipo === 'ninguno';
-    $('#cerca-panel').hidden = !panel && !o.aproximada && !estado.eligiendo;
-    afinar.hidden = !o.aproximada;
-    const enZona = !!estado.eligiendo && centroEsLaZona(), focoEnAyuda = document.activeElement === ayudaAfinar;
-    $('#cerca-centro').hidden = (!panel && !estado.eligiendo) || enZona;
-    ayudaAfinar.hidden = !enZona;
-    if (focoEnAyuda && ayudaAfinar.hidden && !$('#cerca-centro').hidden) $('#cerca-centro').focus?.();   // no lo dejes caer al body
+    $('#cerca-panel').hidden = !panel && !o.aproximada;
+    $('#cerca-afinar').hidden = !o.aproximada;
     $('#cerca-ver-fav').hidden = !panel || !hayFavoritos();
+    donde?.pintar();
   }
   $('#cerca-ver-fav').addEventListener('click', () => abrirVista('favoritos'));
 
@@ -329,30 +310,16 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     const objetivo = alto > 120 ? z.abajo - MARGEN_MARCA : z.arriba + alto / 2;
     if (p.y > objetivo) mapa.panBy([0, p.y - objetivo], { animate: false });
   }
-  // El centro de lo que se ve (sin la cabecera ni la hoja)
-  function centroElegible() {
-    const z = zonaVisible();
-    const c = z ? mapa.containerPointToLatLng([z.m.width / 2, (z.arriba + z.abajo) / 2]) : mapa.getCenter();
-    return { lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5) };
-  }
-  $('#cerca-centro').addEventListener('click', () => {
-    if (centroEsLaZona()) return pintarVerFavoritos();
-    elegirLugar({ ...centroElegible(), nombre: 'Centro del mapa', origen: 'centro' });
-  });
   $('#cerca-reintentar').addEventListener('click', () => { ub.pedirUbicacion(false); enfocarNota(); });
   $('#cerca-cambiar').addEventListener('click', () => pedirDonde('cambiar'));
   $('#cerca-usar-yo').addEventListener('click', () => { ub.usarGps(); enfocarNota(); });
-  // «¿Dónde estás?» (EVENTO_DONDE): mientras no exista el selector (#296), Cerca enseña su forma de elegir un lugar y le da el foco
-  globalThis.addEventListener?.(EVENTO_DONDE, () => {
-    estado.eligiendo = true;
-    if (!enCerca()) abrirVista('cerca');
-    pintarVerFavoritos();
-    (ayudaAfinar.hidden ? $('#cerca-centro') : ayudaAfinar).focus?.();
-  });
+  // ⌖ vuelve a centrar el mapa: lo que se movió a mano antes ya no cuenta
+  const tocarUbicacion = () => { movidoAMano = false; ub.tocarUbicacion(); };
+  // «¿Dónde estás?»: el selector y la píldora (dondeestas.js). Escucha EVENTO_DONDE
+  donde = crearDondeEstas({ estado, mapa, nombreLugar, elegirLugar, ubicacion: { ...ub, tocarUbicacion }, abrirVista,
+    alternarHoja: (a) => globalThis.alternarHoja?.(a), movidoAMano: () => movidoAMano });
 
   // Llegan (o fallan) las paradas de todos los operadores: Cerca deja el esqueleto sin esperar a otro cambio (#140)
   const alCambiarParadas = () => { if (enCerca() && origen().tipo !== 'ninguno' && !estado.cerca) cargarCercanas(!estado.mapaTocado); };
-  // ⌖ vuelve a centrar el mapa: lo que se movió a mano antes ya no cuenta para «Afinar»
-  const tocarUbicacion = () => { movidoAMano = false; ub.tocarUbicacion(); };
   return { ...ub, tocarUbicacion, avisoCerca, cargarCercanas, pintarVerFavoritos, elegirLugar, alCambiarParadas, origen };
 }

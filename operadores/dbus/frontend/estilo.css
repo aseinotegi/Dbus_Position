@@ -1074,8 +1074,8 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
   padding: 10px 14px; border-radius: 12px; background: rgba(17, 20, 24, .88); color: #fff; font-size: .88rem; font-weight: 600;
   text-align: center; box-shadow: var(--sombra-fuerte); }
 @media (min-width: 900px) { .aviso-breve { bottom: 32px; } }
-/* En el móvil, con la hoja de Cerca subida, abajo tapaba «Afinar» y el aviso de la lista (#322): arriba, sobre el mapa */
-@media (max-width: 899px) { body[data-vista="cerca"] .aviso-breve { bottom: auto; top: 12px; } }
+/* En el móvil, con la hoja de Cerca subida, abajo tapaba «Afinar» (#322): arriba, sobre el mapa y bajo la píldora (#296) */
+@media (max-width: 899px) { body[data-vista="cerca"] .aviso-breve { bottom: auto; top: 64px; } }
 
 /* ================================================================== bici (dBizi y bidegorris) */
 .g-bici .ip { background: #0e9f8e; }
@@ -1373,3 +1373,40 @@ div.esqueleto { background: #fff; border-radius: var(--radio, 12px); margin-bott
 /* Lo que sigue a la vista tras un fallo: los minutos en gris (son de antes; la nota dice de cuándo) */
 .cerca-tarjeta.viejo .llegadas .min, .cerca-tarjeta.viejo .llegadas .min * { color: var(--suave); }
 html.grande #vl-fallo { zoom: 1.2; }
+
+/* ================================================================== «¿Dónde estás?» (#296, dondeestas.js) */
+.donde { margin: 4px 2px 12px; }
+.donde-titulo { margin: 8px 0 4px; font-size: 1.15rem; font-weight: 800; color: var(--tinta); }
+.donde-titulo:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; border-radius: 4px; }
+.donde-para { margin: 0 0 10px; color: var(--suave); font-size: .92rem; }
+/* Las dos vías, iguales: mismo tamaño, mismo peso, una al lado de la otra (se parten en dos líneas si no caben, nunca se cortan) */
+.donde-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.donde-op { min-height: 52px; padding: 8px 10px; border: 2px solid var(--primario); border-radius: 12px; background: var(--primario); color: #fff;
+  font: inherit; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; cursor: pointer; }
+.donde-op:focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
+.donde-elegir { margin-top: 10px; }
+.donde-elegir .lugar-lista { margin-top: 6px; }
+.donde-no { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: var(--primario);
+  font: inherit; font-weight: 700; cursor: pointer; }
+.donde-no:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+/* La píldora: arriba a la izquierda, en Mapa y Cerca, sin tapar ⌖ */
+.pildora-donde { position: absolute; top: 12px; left: 12px; z-index: 600; max-width: calc(100% - 92px); min-height: 44px; padding: 0 16px;
+  border: 0; border-radius: 999px; background: #fff; box-shadow: var(--sombra); color: var(--tinta); font: inherit; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.pildora-donde:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+@media (min-width: 900px) { body[data-vista="cerca"] .pildora-donde { left: calc(var(--ancho-panel) + 16px); } }
+/* Elegir en el mapa: la cruz en el centro de lo que se ve y, debajo, «Estoy aquí» (las coloca dondeestas.js) */
+.donde-cruz { position: absolute; z-index: 720; width: 36px; height: 36px; margin: -18px 0 0 -18px; pointer-events: none; }
+.donde-cruz::before, .donde-cruz::after { content: ''; position: absolute; background: var(--tinta); box-shadow: 0 0 0 2px #fff; }
+.donde-cruz::before { left: 17px; top: 0; width: 3px; height: 36px; }
+.donde-cruz::after { top: 17px; left: 0; width: 36px; height: 3px; }
+.donde-barra { position: absolute; z-index: 730; width: min(320px, calc(100vw - 24px)); transform: translateX(-50%); padding: 10px;
+  border-radius: 16px; background: #fff; box-shadow: var(--sombra-fuerte); }
+.donde-barra p { margin: 0 0 8px; font-weight: 700; color: var(--tinta); }
+.donde-barra-botones { display: flex; gap: 8px; }
+.donde-barra .boton-principal { flex: 1; min-height: 48px; }
+.donde-cancelar { width: 48px; min-height: 48px; border: 2px solid var(--linea-sep); border-radius: 14px; background: #fff; font-size: 1.1rem; cursor: pointer; }
+.donde-cancelar:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+body.eligiendo-mapa .chip-lineas, body.eligiendo-mapa .pildora-bus { display: none; }
+/* Con la píldora arriba a la izquierda, los avisos del centro del mapa bajan para no taparla */
+body:has(#pildora-donde:not([hidden])) .aviso-zoom, body:has(#pildora-donde:not([hidden])) .estado-modo { top: 64px; }

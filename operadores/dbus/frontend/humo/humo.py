@@ -1109,7 +1109,7 @@ def comprobar_ubicacion_escritorio(nav, base, cache, lengua, capturas=None):
                   body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
-        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.donde.visto', 'si')")
         pag.goto(f'{base}/index.html', wait_until='load')
         pag.wait_for_function('window.__mapa && document.querySelector(".yo")', timeout=15000)
         pag.click('#bienvenida-todo')
@@ -1176,6 +1176,8 @@ def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
 
 # A9-1 (#176): el panel de Cerca sin ubicación y Cerca desde un lugar elegido
 CENTRO = {'es': 'Centro del mapa', 'eu': 'Maparen erdigunea', 'en': 'Centre of the map'}
+# #296: un punto elegido en el mapa se llama «Junto a {parada}» (parada a < 300 m) o «Punto del mapa»
+LUGAR_MAPA = re.compile(r'^(Junto a .+|.+ ondoan|Next to .+|Punto del mapa|Mapako puntua|Point on the map) · ')
 DESACTIVADA = {'es': 'Ubicación desactivada', 'eu': 'Kokapena desaktibatuta', 'en': 'Location is off'}
 PERMISO = {'es': 'No tenemos permiso para usar tu ubicación', 'eu': 'Ez dugu zure kokapena erabiltzeko baimenik', 'en': "We don't have permission to use your location"}
 FALLO = {'es': 'No hemos podido obtener tu ubicación', 'eu': 'Ezin izan dugu zure kokapena lortu', 'en': 'We could not get your location'}
@@ -1184,15 +1186,16 @@ DE_TI = ('de ti', 'zure inguruan', 'near you')
 TITULO_FUERA = {'es': 'Fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo', 'en': 'Outside Gipuzkoa'}
 A_PIE = re.compile(r'min a pie|min oinez|min walk')
 CLAVE_LUGAR = 'plataforma.cerca.punto'
-JS_BOTONES = """() => [...document.querySelectorAll('#panel-cerca .cerca-boton, #panel-cerca .cerca-ver-fav')].filter((b) => b.offsetParent).map((b) => {
+JS_BOTONES = """() => [...document.querySelectorAll('#panel-cerca .cerca-boton, #panel-cerca .cerca-ver-fav, #panel-cerca .donde-op, #panel-cerca .donde-no')].filter((b) => b.offsetParent).map((b) => {
   const c = b.getBoundingClientRect();
   return { id: b.id, alto: Math.round(c.height), ancho: Math.round(c.width), recortado: b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 || c.right > innerWidth || c.left < 0 };
 })"""
 
 
 def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
-    """A9-1 (#176), criterio 1: sin ubicación no hay tarjetas, se ve «Usar el centro del mapa» (44 px o más) y el texto de permiso denegado
-    (el Chromium del humo, sin permiso, da el código 1), sin botón de reintento; los botones no se recortan."""
+    """A9-1 (#176), criterio 1, con #296: sin ubicación no hay tarjetas, se ve «¿Dónde estás?» con «Usar mi ubicación» y «Elegir un sitio»
+    del mismo tamaño (44 px o más), la búsqueda ya abierta y sin «Ahora no», y el texto de permiso denegado (el Chromium del humo, sin
+    permiso, da el código 1), sin botón de reintento; los botones no se recortan."""
     fallos = []
     ev = pag.evaluate
     if ev("document.querySelectorAll('#cerca-lista .cerca-tarjeta').length"):
@@ -1202,8 +1205,11 @@ def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
     except Exception:
         fallos.append(f'Cerca sin ubicación: falta el texto de permiso denegado («{pag.inner_text("#cerca-nota")}»)')
     botones = {b['id']: b for b in ev(JS_BOTONES)}
-    if 'cerca-centro' not in botones or botones['cerca-centro']['alto'] < 44:
-        fallos.append(f'Cerca sin ubicación: falta «Usar el centro del mapa» de 44 px o más ({botones.get("cerca-centro")})')
+    g, e = botones.get('donde-gps'), botones.get('donde-sitio')
+    if not g or not e or min(g['alto'], e['alto']) < 44 or abs(g['alto'] - e['alto']) > 1 or abs(g['ancho'] - e['ancho']) > 1:
+        fallos.append(f'Cerca sin ubicación: «Usar mi ubicación» y «Elegir un sitio» deben verse iguales, de 44 px o más ({g}, {e})')
+    if not pag.locator('#donde-buscar').is_visible() or not pag.locator('#donde-mapa-b').is_visible() or 'donde-no' in botones:
+        fallos.append('Cerca sin ubicación: sin permiso la búsqueda y «Elegir en el mapa» salen ya abiertas, sin «Ahora no» (#296)')
     if 'cerca-reintentar' in botones:
         fallos.append('Cerca sin ubicación: tras un permiso denegado no hay reintento')
     if 'cerca-cambiar' in botones or 'cerca-usar-yo' in botones:
@@ -1219,7 +1225,7 @@ def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
 
 
 def comprobar_lugar_elegido(pag, estado_humo, lengua, directo, capturas=None):
-    """A9-1 (#176), criterios 2 y 6: «Usar el centro del mapa» (toque real) da la lista del lugar en menos de 5 s, con su etiqueta, sus marcas
+    """A9-1 (#176), criterios 2 y 6, con #296: «Elegir en el mapa» y «Estoy aquí» (toques reales) dan la lista del lugar en menos de 5 s, con su etiqueta, sus marcas
     numeradas, la marca `.punto-elegido` y nunca `.yo`; `estado.yo` sigue vacío; ninguna tarjeta habla de «min a pie» y el título nunca dice «de ti».
     Seguir un bus desde esa lista y cerrar devuelve la misma lista y la misma etiqueta."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -1227,12 +1233,22 @@ def comprobar_lugar_elegido(pag, estado_humo, lengua, directo, capturas=None):
     ev = pag.evaluate
     ev(f"window.__mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16, {{animate: false}}); 0")
     pag.wait_for_timeout(500)
-    tocar(pag, '#cerca-centro')
+    tocar(pag, '#donde-mapa-b')
+    try:
+        pag.wait_for_function("!document.querySelector('#donde-barra').hidden && !document.querySelector('#donde-aqui').disabled && document.activeElement.id === 'donde-aqui'", timeout=3000)
+    except PlaywrightTimeout:
+        return fallos + ['Lugar: «Elegir en el mapa» no enseña «Estoy aquí» (activo y con el foco)']
+    nombre = pag.inner_text('#donde-barra-texto').strip()
+    if not LUGAR_MAPA.match(nombre + ' · '):
+        fallos.append(f'Lugar: el punto del mapa debe llamarse «Junto a …» o «Punto del mapa» ({nombre})')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/frontend-cerca-296-{lengua}-elegir-en-el-mapa.png')
+    tocar(pag, '#donde-aqui')
     try:
         pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=5000)
         pag.wait_for_selector('#cerca-lista li.salida .salida-fila', timeout=5000)
     except PlaywrightTimeout:
-        return fallos + ['Lugar: tras pulsar «Usar el centro del mapa» no sale la lista en 5 s']
+        return fallos + ['Lugar: tras pulsar «Estoy aquí» no sale la lista en 5 s']
     d = ev("""() => ({ tarjetas: document.querySelectorAll('#cerca-lista .cerca-tarjeta').length,
       numeradas: [...document.querySelectorAll('.cerca-marca')].map((e) => e.textContent).join(),
       numeros: [...document.querySelectorAll('#cerca-lista .cerca-num')].map((e) => e.textContent).join(),
@@ -1243,8 +1259,8 @@ def comprobar_lugar_elegido(pag, estado_humo, lengua, directo, capturas=None):
       titulo: document.querySelector('.punto-elegido').title })""")
     if d['tarjetas'] < 1 or d['numeradas'] != d['numeros'] or not d['numeros']:
         fallos.append(f'Lugar: las tarjetas ({d["numeros"]}) y las marcas numeradas ({d["numeradas"]}) no coinciden')
-    if not d['nota'].startswith(CENTRO[lengua]) or ' · ' not in d['nota']:
-        fallos.append(f'Lugar: la etiqueta debe decir «{CENTRO[lengua]} · …» ({d["nota"]})')
+    if not d['nota'].startswith(nombre + ' · '):
+        fallos.append(f'Lugar: la etiqueta debe decir «{nombre} · …» ({d["nota"]})')
     if d['elegidas'] != 1 or d['yos']:
         fallos.append(f'Lugar: debe haber una marca .punto-elegido y ninguna .yo ({d["elegidas"]}, {d["yos"]})')
     if d['yo']:
@@ -1321,13 +1337,17 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
     except PlaywrightTimeout:
         return fallos + ['Lugar: al recargar no se ve la lista del lugar']
     d = ev(estado)
-    if not d['nota'].startswith(CENTRO[lengua]) or d['elegidas'] != 1 or ev('!!window.estado.yo'):
+    if not LUGAR_MAPA.match(d['nota']) or d['elegidas'] != 1 or ev('!!window.estado.yo'):
         fallos.append(f'Lugar: al recargar no vuelve el lugar ({d})')
+    nombre = d['nota'].split(' · ')[0]
     # 5) Cambiar de lugar: la forma de elegir, con el foco, sin perder el lugar
     tocar(pag, '#cerca-cambiar')
     d = ev(estado)
-    if not d['tarjetas'] or not d['clave'] or d['foco'] != 'cerca-centro' or not pag.locator('#cerca-centro').is_visible():
-        fallos.append(f'Lugar: «Cambiar de lugar» debe enseñar «Usar el centro del mapa» con el foco y seguir con el lugar ({d})')
+    if not d['tarjetas'] or not d['clave'] or d['foco'] != 'donde-titulo' or not pag.locator('#donde-no').is_visible():
+        fallos.append(f'Lugar: «Cambiar de lugar» debe abrir «¿Dónde estás?» con el foco y «Ahora no», y seguir con el lugar ({d})')
+    tocar(pag, '#donde-no')
+    if not pag.locator('#donde').is_hidden() or ev("document.activeElement && document.activeElement.id") != 'cerca-cambiar':
+        fallos.append('Lugar: «Ahora no» cierra el selector y devuelve el foco a «Cambiar de lugar»')
     # ⌖ sin permiso (#322): el lugar sigue mandando, con su lista, y el aviso pasajero dice que la ubicación está desactivada; también al recargar
     tocar(pag, '#btn-ubicacion')
     try:
@@ -1337,7 +1357,7 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
         fallos.append(f'Lugar: tras ⌖ sin permiso falta el aviso «{DESACTIVADA[lengua]}…» («{pag.inner_text("#aviso-breve")}»)')
     pag.wait_for_timeout(500)
     d = ev(estado)
-    if not d['tarjetas'] or d['elegidas'] != 1 or not d['nota'].startswith(CENTRO[lengua]) or ev("localStorage.getItem('plataforma.origen.modo')") != 'lugar':
+    if not d['tarjetas'] or d['elegidas'] != 1 or not d['nota'].startswith(nombre) or ev("localStorage.getItem('plataforma.origen.modo')") != 'lugar':
         fallos.append(f'Lugar: tras ⌖ sin permiso Cerca debe seguir con el lugar elegido, no vacía (#322) ({d})')
     pag.reload(wait_until='load')
     entrar_en_cerca(pag)
@@ -1376,8 +1396,8 @@ def comprobar_lugar_persistente(pag, lengua, capturas=None):
     if not ev("(f) => document.querySelector('#resumen').textContent.startsWith(f)", TITULO_FUERA[lengua]):
         fallos.append(f'Madrid: el título debe ser «{TITULO_FUERA[lengua]}…», no «Sin tu ubicación» ({pag.inner_text("#resumen")})')
     d = ev(estado)
-    if d['tarjetas'] or d['marcas'] or d['elegidas'] or not pag.locator('#cerca-centro').is_visible():
-        fallos.append(f'Madrid: debe haber 0 tarjetas y el botón del centro ({d})')
+    if d['tarjetas'] or d['marcas'] or d['elegidas'] or not pag.locator('#donde-titulo').is_visible():
+        fallos.append(f'Madrid: debe haber 0 tarjetas y «¿Dónde estás?» ({d})')
     if capturas:
         pag.screenshot(path=f'{capturas}/frontend-a9-{lengua}-fuera-de-gipuzkoa.png')
     ctx.clear_permissions()
@@ -1389,7 +1409,7 @@ def comprobar_ubicacion_con_lugar_sembrado(pag, lengua):
     fallos = []
     if pag.evaluate("localStorage.getItem('plataforma.cerca.punto')") is None:
         fallos.append('Lugar: el «último lugar» guardado no se borra al llegar la ubicación (#295)')
-    if not pag.evaluate("document.querySelector('#cerca-panel').hidden") or pag.locator('#cerca-centro').is_visible():
+    if not pag.evaluate("document.querySelector('#cerca-panel').hidden") or pag.locator('#donde').is_visible():
         fallos.append('Lugar: con ubicación no debe haber panel')
     cerca_de_ti = {'es': 'Cerca de ti', 'eu': 'Zure inguruan', 'en': 'Near you'}[lengua]
     if not pag.evaluate('(f) => document.querySelector("#cerca-nota").textContent.startsWith(f)', cerca_de_ti):
@@ -1434,7 +1454,7 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
         pag.add_init_script(f"if (!sessionStorage.getItem('humo.origen')) {{ sessionStorage.setItem('humo.origen', '1'); localStorage.setItem('plataforma.idioma', '{lengua}'); "
-                            f"localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); {semilla} }}")
+                            f"localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); {semilla} }}")
         pag.goto(f'{base}/index.html', wait_until='load')
         entrar_en_cerca(pag)
         return ctx, pag
@@ -1470,28 +1490,34 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
             pag.screenshot(path=f'{capturas}/frontend-cerca-295-imprecisa-{lengua}-{ancho}.png')
         # B2 del probador: con el mapa en la propia zona, «Afinar» no ofrece el centro (sería la misma posición mala): dice cómo afinar
         tocar(pag, '#cerca-afinar')
-        if pag.locator('#cerca-centro').is_visible() or not pag.locator('#cerca-afinar-ayuda').is_visible() \
-                or pag.evaluate("document.activeElement && document.activeElement.id") != 'cerca-afinar-ayuda':
-            fallos.append(f'origen único ({lengua}): con el mapa en la zona, «Afinar» explica cómo afinar (con el foco) y no ofrece el centro del mapa')
+        if not pag.locator('#donde-titulo').is_visible() or pag.evaluate("document.activeElement && document.activeElement.id") != 'donde-titulo':
+            fallos.append(f'origen único ({lengua}): «Afinar» debe abrir «¿Dónde estás?», con el foco en su título (#296)')
         if capturas:
-            pag.screenshot(path=f'{capturas}/frontend-cerca-295-afinar-{lengua}-{ancho}.png')
-        # Acercar (rueda, «+») o pasar con Tab por el mapa no desplaza el centro: sigue sin ofrecerse (observación del revisor de #322)
+            pag.screenshot(path=f'{capturas}/frontend-cerca-296-afinar-{lengua}-{ancho}.png')
+        # «Elegir en el mapa» con la zona aproximada: sin mover el mapa, «Estoy aquí» no da por bueno el punto aproximado; tras arrastrarlo, sí
+        if not pag.locator('#donde-mapa-b').is_visible():
+            tocar(pag, '#donde-sitio')
+        tocar(pag, '#donde-mapa-b')
+        try:
+            pag.wait_for_function("document.querySelector('#donde-aqui').disabled", timeout=3000)
+        except PlaywrightTimeout:
+            fallos.append(f'origen único ({lengua}): sin mover el mapa, «Estoy aquí» no debe aceptar el punto aproximado ({pag.inner_text("#donde-barra-texto")})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-296-mapa-sin-mover-{lengua}-{ancho}.png')
+        # Acercar (rueda, «+») o pasar con Tab por el mapa no lo desplaza: «Estoy aquí» sigue sin valer (observación del revisor de #322)
         pag.evaluate("""(() => { const c = __mapa.getContainer();
             c.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
             for (const key of ['+', 'Tab']) c.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
             __mapa.zoomIn(1, { animate: false }); return 0; })()""")
         pag.wait_for_timeout(400)
-        if pag.locator('#cerca-centro').is_visible():
-            fallos.append(f'origen único ({lengua}): acercar o un Tab en el mapa no lo desplaza: «Afinar» no debe ofrecer el centro')
-        pag.evaluate("document.querySelector('#cerca-afinar-ayuda').focus(); 0")
-        # Si la persona arrastra el mapa a su calle (aunque siga dentro del círculo), el centro ya vale y el foco pasa a él (no al body)
+        if not pag.evaluate("document.querySelector('#donde-aqui').disabled"):
+            fallos.append(f'origen único ({lengua}): acercar o un Tab en el mapa no lo desplaza: «Estoy aquí» no debe valer aún')
         pag.evaluate("__mapa.fire('dragstart'); __mapa.panBy([0, -120], {animate: false}); 0")
         try:
-            pag.wait_for_selector('#cerca-centro', state='visible', timeout=3000)
-            if pag.evaluate("document.activeElement && document.activeElement.id") != 'cerca-centro':
-                fallos.append(f'origen único ({lengua}): tras arrastrar, el foco de la explicación debe pasar a «Usar el centro del mapa»')
+            pag.wait_for_function("!document.querySelector('#donde-aqui').disabled", timeout=3000)
         except PlaywrightTimeout:
-            fallos.append(f'origen único ({lengua}): tras arrastrar el mapa dentro de la zona, «Afinar» debe ofrecer el centro del mapa')
+            fallos.append(f'origen único ({lengua}): tras arrastrar el mapa (aunque siga en la zona), «Estoy aquí» debe valer')
+        tocar(pag, '#donde-cancelar')
         # B1 del probador: en Mapa, ⌖ con ±5 km va a la zona y dibuja su círculo; el aviso no pide nada que no se pueda hacer ahí
         tocar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
@@ -2320,7 +2346,7 @@ def comprobar_marcas_parada(nav, base, cache, lengua, capturas=None):
                   body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
-        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.donde.visto', 'si')")
         pag.goto(f'{base}/index.html', wait_until='load')
         pag.wait_for_function('window.__mapa', timeout=15000)
         pag.click('#bienvenida-todo')
@@ -2384,7 +2410,7 @@ def comprobar_caras_de_pila(nav, base, cache, lengua, capturas=None):
               body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
-    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.donde.visto', 'si')")
     pag.goto(f'{base}/index.html', wait_until='load')
     pag.wait_for_function('window.__mapa', timeout=15000)
     pag.click('#bienvenida-todo')
@@ -2503,7 +2529,7 @@ def comprobar_pilas_reales(nav, base, cache, lengua, capturas=None):
               body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
-    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}')")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.donde.visto', 'si')")
     pag.goto(f'{base}/index.html', wait_until='load')
     pag.wait_for_function('window.__mapa', timeout=15000)
     pag.click('#bienvenida-todo')
@@ -2705,7 +2731,7 @@ def comprobar_lasarte(nav, base, cache, lengua, ancho=390, capturas=None, varian
         vigilar_invariante(pag, fallos, donde)
         pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
         pag.add_init_script(f"""if (!sessionStorage.getItem('humo.lasarte')) {{ sessionStorage.setItem('humo.lasarte', '1');
-          localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
+          localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
           localStorage.setItem('plataforma.favoritas', {json.dumps(json.dumps([v['linea']]))});
           localStorage.setItem('plataforma.enMapa', JSON.stringify({{ t: Date.now(), claves: ['{v['linea']['clave']}'] }})); }}""")
         pag.goto(f'{base}/index.html', wait_until='load')
@@ -2852,7 +2878,7 @@ def comprobar_cerca_largos(nav, base, cache, lengua, ancho=360, capturas=None, p
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"""if (!sessionStorage.getItem('humo.largos')) {{ sessionStorage.setItem('humo.largos', '1');
-      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
+      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
     pag.goto(f'{base}/index.html', wait_until='load')
     try:
         try:
@@ -2912,7 +2938,7 @@ def _contexto_carga(nav, base, cache, lengua, ancho, api, geo=True):
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si');")
     return ctx, pag
 
 
@@ -3082,7 +3108,7 @@ def comprobar_cerca_vivo(nav, base, cache, lengua, ancho=390, capturas=None, pre
         pag.route(re.compile(r'/api/'), api)
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script(f"""if (!sessionStorage.getItem('humo.vivo')) {{ sessionStorage.setItem('humo.vivo', '1');
-          localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
+          localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
           if ({'true' if en_mapa else 'false'}) {{ localStorage.setItem('plataforma.favoritas', {json.dumps(json.dumps([LASARTE_LINEA]))});
             localStorage.setItem('plataforma.enMapa', JSON.stringify({{ t: Date.now(), claves: ['euskotren|T1'] }})); }} }}""")
         burbuja = lambda: pag.evaluate("document.querySelector('.pm-fila b')?.textContent || ''")
@@ -3254,7 +3280,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"""if (!sessionStorage.getItem('humo.adv')) {{ sessionStorage.setItem('humo.adv', '1');
-      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
+      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
       localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}'); }}""")
     pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
     ev = pag.evaluate
@@ -3427,7 +3453,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             fallos.append(f'{donde}: al borrar el destino el viaje sigue dibujado')
         if con_ubicacion and not ev("[...document.querySelectorAll('.cerca-marca')].some((e) => e.checkVisibility())"):
             fallos.append(f'{donde}: al borrar el destino no vuelven las marcas de Cerca')
-        if not con_ubicacion and not ev("document.querySelector('#cerca-centro').checkVisibility()"):
+        if not con_ubicacion and not ev("document.querySelector('#donde-titulo').checkVisibility()"):
             fallos.append(f'{donde}: al borrar el destino no vuelve el panel de Cerca')
         foto('8-vuelta')
     except PlaywrightTimeout as e:
@@ -3499,7 +3525,7 @@ def comprobar_viaje_sin_lineas(nav, base, cache, lengua, ancho=390, con_ubicacio
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"""if (!sessionStorage.getItem('humo.217')) {{ sessionStorage.setItem('humo.217', '1');
-      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
+      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
     pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
     ev = pag.evaluate
     pulsar = (lambda sel: tocar(pag, sel)) if movil else pag.click
@@ -3621,7 +3647,7 @@ def comprobar_pie_trazado(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"""if (!sessionStorage.getItem('humo.255')) {{ sessionStorage.setItem('humo.255', '1');
-      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
+      localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
     pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
     ev = pag.evaluate
     pulsar = (lambda sel: tocar(pag, sel)) if movil else pag.click
@@ -3754,7 +3780,7 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, c
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si');
       localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
     ev = pag.evaluate
 
@@ -3937,7 +3963,7 @@ def comprobar_reintentos_plan(nav, base, cache, lengua, modo):
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si');
       localStorage.setItem('plataforma.paradas', '[]');""")
     ev = pag.evaluate
     nota = lambda: ev("document.querySelector('#adv-nota').textContent")
@@ -4061,7 +4087,7 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si');
       localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
     ev = pag.evaluate
     limites = "(() => { const b = window.mapa.options.maxBounds; return [window.mapa.getMinZoom(), b && b.toBBoxString()]; })()"
@@ -4221,7 +4247,7 @@ def comprobar_alejar_cargando(nav, base, cache, lengua):
         route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo) if cuerpo is not None else '{}')
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si');")
     ev = pag.evaluate
     pag.goto(f'{base}/index.html', wait_until='load')
     try:
@@ -4285,7 +4311,7 @@ def comprobar_paradas_tras_cerca(nav, base, cache, lengua, capturas=None):
               body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
-    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si');")
     # Paradas del grupo dentro del área visible y cuántas tienen su marca (suelta o en una pila) pintada en la página
     contar = """() => { const g = estado.grupoParadas, b = __mapa.getBounds(), dentro = g.getLayers().filter((m) => b.contains(m.getLatLng()));
       return { dentro: dentro.length, pintadas: dentro.filter((m) => g.getVisibleParent(m)?._icon?.isConnected).length }; }"""
@@ -4439,7 +4465,7 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si');
       if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify([{{id: 'euskotren:1', nombre: 'Amara',
         grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}]));""")
     pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
@@ -4636,7 +4662,7 @@ def main(argv=None) -> int:
                                 "localStorage.setItem('plataforma.cerca.punto', JSON.stringify("
                                 f"{{lat: {ORIGEN[0] + 0.002}, lon: {ORIGEN[1]}, nombre: 'Centro del mapa', origen: 'centro'}})); }}")
         # El aviso de una vez («ahora están en Favoritos») ya visto, salvo cuando se prueba (comprobar_aviso_unico)
-        pag.add_init_script("if (localStorage.getItem('plataforma.favoritos.visto') === null && !sessionStorage.getItem('humo.sinvisto')) localStorage.setItem('plataforma.favoritos.visto', 'si')")
+        pag.add_init_script("if (localStorage.getItem('plataforma.favoritos.visto') === null && !sessionStorage.getItem('humo.sinvisto')) localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si')")
         # Una parada ya guardada (Amara, a ~110 m): Tus paradas sale en Cerca aunque no haya ubicación
         pag.add_init_script("if (localStorage.getItem('plataforma.paradas') === null) localStorage.setItem('plataforma.paradas', JSON.stringify("
                             f"[{{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}, "
@@ -4764,6 +4790,8 @@ def main(argv=None) -> int:
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
+            if not a.con_ubicacion:
+                fallos += comprobar_selector(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
@@ -4814,6 +4842,164 @@ CERCA_ANOETA = [{'valor': 'E1', 'id': 'E1', 'nombre': 'Anoeta', 'municipio': 'Do
 CERCA_DESDE = [{'valor': 'B1', 'id': 'B1', 'nombre': 'Gros', 'municipio': 'Donostia', 'tipo': 'barrio', 'lat': CERCA_GROS[0], 'lon': CERCA_GROS[1]}]
 
 
+# #296: la píldora con «Gros» elegido (texto visible y nombre para el lector)
+PILDORA_GROS = {'es': ('Gros · Cambiar', 'Estás en Gros. Cambiar'), 'eu': ('Gros · Aldatu', 'Hemen zaude: Gros. Aldatu'), 'en': ('Gros · Change', 'You are in Gros. Change')}
+NO_GIPUZKOA = {'es': 'Garaiz solo cubre Gipuzkoa', 'eu': 'Garaizek Gipuzkoa', 'en': 'Garaiz only covers Gipuzkoa'}
+
+
+def comprobar_selector(nav, base, cache, lengua, ancho=390, capturas=None):
+    """#296: «¿Dónde estás?». Sin permiso ni lugar se abre solo al cerrar la bienvenida (nunca encima de ella), con el foco en su título, una
+    sola vez; «Usar mi ubicación» y «Elegir un sitio» miden lo mismo (≥ 44 px) y nada se recorta; «Gros» en tres toques como mucho (bienvenida
+    aparte) y sigue al recargar; la píldora «Gros · Cambiar» en Mapa lo abre en un toque y «Ahora no» devuelve el foco; «Elegir en el mapa»
+    no deja elegir fuera de Gipuzkoa y ✕ vuelve; con ?parada= no se abre solo."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    donde = f'¿dónde estás? ({lengua}, {ancho} px)'
+    toques = []
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        cuerpo = {'lugares': CERCA_DESDE} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta)
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo or {}))
+
+    def abrir(pagina='index.html'):
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=True, has_touch=True, locale=lengua, permissions=[])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"if (!sessionStorage.getItem('humo.selector')) {{ sessionStorage.setItem('humo.selector', '1'); localStorage.setItem('plataforma.idioma', '{lengua}'); "
+                            "localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }")
+        pag.goto(f'{base}/{pagina}', wait_until='load')
+        return ctx, pag
+
+    def toque(pag, selector):
+        toques.append(selector)
+        tocar(pag, selector)
+
+    def foco(pag):
+        return pag.evaluate("document.activeElement && document.activeElement.id")
+
+    ctx, pag = abrir()
+    ev = pag.evaluate
+    try:
+        # 1) Se abre solo al cerrar la bienvenida, no encima
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=4000)
+        pag.wait_for_timeout(800)
+        if ev("!document.querySelector('#donde').hidden && document.body.dataset.vista === 'cerca'") or (foco(pag) or '').startswith('donde'):
+            fallos.append(f'{donde}: el selector no debe abrirse ni coger el foco con la bienvenida delante')
+        pag.click('#bienvenida-todo')
+        try:
+            pag.wait_for_function("document.body.dataset.vista === 'cerca' && document.activeElement && document.activeElement.id === 'donde-titulo'", timeout=4000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: al cerrar la bienvenida no se abre «¿Dónde estás?» con el foco en el título ({ev("document.body.dataset.vista")}, {foco(pag)})')
+        if ev("localStorage.getItem('plataforma.donde.visto')") != 'si' or not pag.locator('#donde-no').is_visible():
+            fallos.append(f'{donde}: abierto al empezar debe quedar «visto» y ofrecer «Ahora no»')
+        # 2) Las dos vías pesan igual y nada se recorta
+        pag.wait_for_timeout(600)
+        b = {x['id']: x for x in ev(JS_BOTONES)}
+        g, e = b.get('donde-gps'), b.get('donde-sitio')
+        if not g or not e or min(g['alto'], e['alto']) < 44 or abs(g['alto'] - e['alto']) > 1 or abs(g['ancho'] - e['ancho']) > 1:
+            fallos.append(f'{donde}: «Usar mi ubicación» y «Elegir un sitio» deben medir lo mismo y 44 px o más ({g}, {e})')
+        fallos += [f'{donde}: el botón {x["id"]} se recorta o se sale ({x})' for x in b.values() if x['recortado'] or x['alto'] < 44]
+        estilo = ev("[getComputedStyle(document.querySelector('#donde-gps')), getComputedStyle(document.querySelector('#donde-sitio'))].map((c) => [c.backgroundColor, c.color, c.fontWeight, c.fontSize].join())")
+        if estilo[0] != estilo[1]:
+            fallos.append(f'{donde}: las dos vías deben verse igual (color, peso y tamaño): {estilo}')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-296-{lengua}-{ancho}-selector.png')
+        # 3) «Gros» en tres toques como mucho
+        if not pag.locator('#donde-buscar').is_visible():
+            toque(pag, '#donde-sitio')
+        pag.fill('#donde-buscar', 'Gros')
+        pag.wait_for_selector('#donde-sug .lugar-sug', timeout=5000)
+        toque(pag, '#donde-sug .lugar-sug >> nth=0')
+        try:
+            pag.wait_for_function("document.querySelector('#cerca-nota').textContent.startsWith('Gros') && document.querySelectorAll('#cerca-lista .cerca-tarjeta').length > 0", timeout=6000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: tras elegir «Gros» no sale su lista («{pag.inner_text("#cerca-nota")}»)')
+        if len(toques) > 3:
+            fallos.append(f'{donde}: «Gros» necesita {len(toques)} toques ({toques})')
+        if not pag.locator('#donde').is_hidden() or foco(pag) != 'cerca-nota':
+            fallos.append(f'{donde}: elegido «Gros», el selector se cierra y el foco va a la nota ({foco(pag)})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-296-{lengua}-{ancho}-gros.png')
+        # 4) Sigue al recargar y no se vuelve a abrir solo
+        pag.reload(wait_until='load')
+        entrar_en_cerca(pag)
+        try:
+            pag.wait_for_function("document.querySelector('#cerca-nota').textContent.startsWith('Gros')", timeout=6000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: al recargar no sigue «Gros» («{pag.inner_text("#cerca-nota")}»)')
+        if not pag.locator('#donde').is_hidden():
+            fallos.append(f'{donde}: al recargar con un lugar, el selector no debe abrirse')
+        # 5) La píldora en Mapa: «Gros · Cambiar», lo abre en un toque; «Ahora no» devuelve el foco a la píldora
+        tocar(pag, '.pestana-app[data-vista="mapa"]')
+        pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
+        visible, etiqueta = PILDORA_GROS[lengua]
+        p = ev("""(() => { const b = document.querySelector('#pildora-donde'), r = b.getBoundingClientRect();
+          const tapada = [...document.querySelectorAll('.aviso-zoom, .estado-modo, #aviso-breve, .controles-arriba')].filter((e) => e.checkVisibility()).some((e) => {
+            const q = e.getBoundingClientRect(); return q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom; });
+          return { texto: b.textContent, etiqueta: b.getAttribute('aria-label'), alto: r.height, ve: b.checkVisibility(), tapada,
+                   recortado: b.scrollWidth > b.clientWidth + 1 || r.right > innerWidth }; })()""")
+        if (p['texto'], p['etiqueta']) != (visible, etiqueta) or not p['ve'] or p['alto'] < 44 or p['recortado'] or p['tapada']:
+            fallos.append(f'{donde}: la píldora debe decir «{visible}» («{etiqueta}» para el lector), 44 px, sin recortar ni tapar ({p})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-296-{lengua}-{ancho}-pildora.png')
+        tocar(pag, '#pildora-donde')
+        try:
+            pag.wait_for_function("document.body.dataset.vista === 'cerca' && document.activeElement && document.activeElement.id === 'donde-titulo'", timeout=4000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: la píldora debe abrir «¿Dónde estás?» en un toque, con el foco ({foco(pag)})')
+        if not pag.locator('#donde-ultimo').is_hidden():
+            fallos.append(f'{donde}: el lugar actual no se ofrece como «último lugar»')
+        tocar(pag, '#donde-no')
+        pag.wait_for_timeout(300)
+        if not pag.locator('#donde').is_hidden() or foco(pag) != 'pildora-donde' or not ev("document.querySelector('#cerca-nota').textContent.startsWith('Gros')"):
+            fallos.append(f'{donde}: «Ahora no» cierra, sigue «Gros» y el foco vuelve a la píldora ({foco(pag)})')
+        # 6) Elegir en el mapa fuera de Gipuzkoa: «Estoy aquí» desactivado y el aviso; ✕ vuelve al selector
+        tocar(pag, '#pildora-donde')
+        pag.wait_for_selector('#donde-titulo', state='visible', timeout=3000)
+        if not pag.locator('#donde-mapa-b').is_visible():
+            tocar(pag, '#donde-sitio')
+        tocar(pag, '#donde-mapa-b')
+        pag.wait_for_selector('#donde-barra', state='visible', timeout=3000)
+        # El mapa no deja salir de Gipuzkoa (maxBounds): para probar el caso, se quitan los límites un momento
+        ev("window.__mapa.setMaxBounds(null); window.__mapa.setView([40.4168, -3.7038], 12, {animate: false}); 0")
+        try:
+            pag.wait_for_function("(f) => document.querySelector('#donde-aqui').disabled && document.querySelector('#donde-barra-texto').textContent.startsWith(f)", arg=NO_GIPUZKOA[lengua], timeout=3000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: fuera de Gipuzkoa «Estoy aquí» debe desactivarse y decirlo («{pag.inner_text("#donde-barra-texto")}»)')
+        if not pag.locator('#pildora-donde').is_hidden():
+            fallos.append(f'{donde}: eligiendo en el mapa, la píldora no debe verse')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-296-{lengua}-{ancho}-fuera.png')
+        tocar(pag, '#donde-cancelar')
+        pag.wait_for_timeout(400)
+        ev("window.__mapa.setMaxBounds([[42.9, -2.65], [43.45, -1.7]]); 0")
+        if not pag.locator('#donde-barra').is_hidden() or foco(pag) != 'donde-mapa-b':
+            fallos.append(f'{donde}: ✕ cierra la elección en el mapa y devuelve el foco a «Elegir en el mapa» ({foco(pag)})')
+    except PlaywrightTimeout as x:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(x).splitlines()[0]})')
+    ctx.close()
+    # 7) Con un enlace a una parada no se abre solo
+    ctx, pag = abrir('index.html?parada=dbus:135')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=2500)
+        pag.click('#bienvenida-todo')
+    except PlaywrightTimeout:
+        pass
+    pag.wait_for_timeout(1200)
+    if pag.evaluate("localStorage.getItem('plataforma.donde.visto')") or (foco(pag) or '').startswith('donde'):
+        fallos.append(f'{donde}: con ?parada= el selector no se abre solo')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def comprobar_buscalugar_cerca(nav, base, cache, lengua, ancho=390, capturas=None):
     """#250: el buscador manda `cerca` con 3 decimales. Con ubicación en Gros, «Anoeta» propone primero la estación de Donostia.
     Sin ubicación ni origen, no se manda (primero el pueblo); el «Desde» tampoco lo lleva; elegido Gros en «Desde», el destino
@@ -4852,7 +5038,7 @@ def comprobar_buscalugar_cerca(nav, base, cache, lengua, ancho=390, capturas=Non
                                             content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
         pag.route(re.compile(r'/api/'), api)
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.donde.visto', 'si'); "
                             "localStorage.setItem('plataforma.paradas', '[]'); localStorage.removeItem('plataforma.cerca.punto');")
 
         def sugerencias(campo, texto, paso):

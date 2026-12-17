@@ -3,7 +3,7 @@
    «Buscar un lugar» en Cerca (A9-2, #177). Paradas y estaciones llevan su glifo en neutro; el resto, ningún icono. */
 import { esc } from './util.js';
 import { GLIFO } from './paradas.js';
-import { ubicacionUtil } from './cerca.js';
+import { ubicacionUtil } from './origen.js';
 
 export const ESPERA_BUSQUEDA_MS = 250, MIN_LETRAS = 2, MAX_LUGARES = 6;
 const TIPOS = { parada: 'parada', 'estación': 'estación', calle: 'calle', barrio: 'barrio', municipio: 'municipio', lugar: 'lugar' };

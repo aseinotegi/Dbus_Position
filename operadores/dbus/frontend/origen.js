@@ -13,7 +13,7 @@ export const ESPERA_GPS_MS = 30000;          // ⌖ con un lugar que manda: plaz
 export const PRECISA_VIGENTE_MS = 120000;     // una posición precisa reciente no la sustituye una imprecisa (el GPS va y viene en interior)
 export const GIPUZKOA_LIMITES = [[42.9, -2.65], [43.45, -1.7]];      // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
 export const CLAVE_PUNTO = 'plataforma.cerca.punto', CLAVE_MODO = 'plataforma.origen.modo';
-export const NOMBRE_MAX = 80, ORIGENES_LUGAR = ['centro', 'busqueda'];
+export const NOMBRE_MAX = 80, ORIGENES_LUGAR = ['centro', 'busqueda', 'parada', 'mapa'];     // parada y mapa: «Elegir en el mapa» (#296)
 export const EVENTO_DONDE = 'garaiz:donde';  // «¿Dónde estás?»: abre el selector de lugar (lo escucha quien lo pinta)
 
 export const enGipuzkoa = (lat, lon) => typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon)
@@ -201,6 +201,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     }, (err) => {
       if (centrar) cancelarPendiente();          // el error de la petición de ⌖ cierra la pregunta (los de la escucha de fondo, no)
       errorUbicacion(err);
+      if (centrar && err.code === 1 && !manda()) pedirDonde('ubicacion');     // ⌖ sin permiso ni lugar: «¿Dónde estás?» (#296)
       if (centrar) avisoBreve(err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.') : t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'));
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   }

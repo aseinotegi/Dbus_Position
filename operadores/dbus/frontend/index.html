@@ -190,6 +190,13 @@
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     <div class="aviso-zoom" id="aviso-zoom" hidden>Acerca el mapa para ver las paradas</div>
     <div class="aviso-breve" id="aviso-breve" role="status" aria-live="polite" hidden></div>
+    <!-- #296: dónde estás (sin GPS preciso) y, al elegir en el mapa, la cruz fija y «Estoy aquí» -->
+    <button type="button" class="pildora-donde" id="pildora-donde" hidden></button>
+    <div class="donde-cruz" id="donde-cruz" aria-hidden="true" hidden></div>
+    <div class="donde-barra" id="donde-barra" hidden>
+      <p id="donde-barra-texto" role="status" aria-live="polite"></p>
+      <div class="donde-barra-botones"><button type="button" class="boton-principal" id="donde-aqui">Estoy aquí</button><button type="button" class="donde-cancelar" id="donde-cancelar" aria-label="Cerrar">✕</button></div>
+    </div>
 
     <div class="pildora-bus" id="pildora-bus" hidden>
       <div class="pb-fila">
@@ -256,10 +263,29 @@
           <!-- #140: qué falló (sin conexión o servidor) y de cuándo es lo que se ve; el texto, región viva siempre presente -->
           <div class="carga-fallo" id="cerca-fallo"><p id="cerca-fallo-texto" role="status"></p><button type="button" class="boton-borde" id="cerca-fallo-boton" hidden>Reintentar</button></div>
           <div id="cerca-panel" hidden>
-            <button type="button" class="boton-borde cerca-boton" id="cerca-centro">Usar el centro del mapa</button>
+            <button type="button" class="boton-borde cerca-boton" id="cerca-afinar" hidden>Afinar</button>
             <button type="button" class="boton-borde cerca-boton" id="cerca-reintentar" hidden>Volver a buscar mi ubicación</button>
-            <button type="button" class="boton-borde cerca-ver-fav" id="cerca-ver-fav" hidden>Ver tus favoritos</button>
           </div>
+          <!-- #296: «¿Dónde estás?» (dondeestas.js). Sin origen es lo que enseña Cerca; si no, se abre con la píldora, «Afinar» o «Cambiar de lugar».
+               Las dos vías, al mismo nivel (condición del director) -->
+          <section class="donde" id="donde" aria-labelledby="donde-titulo" hidden>
+            <h2 class="donde-titulo" id="donde-titulo" tabindex="-1">¿Dónde estás?</h2>
+            <p class="donde-para">Con tu ubicación ves las paradas cercanas y los viajes desde donde estás.</p>
+            <div class="donde-opciones">
+              <button type="button" class="donde-op" id="donde-gps">Usar mi ubicación</button>
+              <button type="button" class="donde-op" id="donde-sitio" aria-expanded="false" aria-controls="donde-elegir">Elegir un sitio</button>
+            </div>
+            <div class="donde-elegir" id="donde-elegir" hidden>
+              <label class="adv-etq" for="donde-buscar">Calle, barrio o parada</label>
+              <div class="adv-campo"><input id="donde-buscar" type="search" enterkeyhint="search" autocomplete="off"></div>
+              <ul class="lugar-lista" id="donde-sug" hidden></ul>
+              <p class="sr" id="donde-n" role="status" aria-live="polite"></p>
+              <button type="button" class="boton-borde cerca-boton" id="donde-mapa-b">Elegir en el mapa</button>
+              <button type="button" class="boton-borde cerca-boton" id="donde-ultimo" hidden></button>
+            </div>
+            <button type="button" class="donde-no" id="donde-no" hidden>Ahora no</button>
+          </section>
+          <button type="button" class="boton-borde cerca-ver-fav" id="cerca-ver-fav" hidden>Ver tus favoritos</button>
           <div id="cerca-lista"></div>
           <div id="cerca-acciones" hidden>
             <button type="button" class="boton-borde cerca-boton" id="cerca-cambiar">Cambiar de lugar</button>
