@@ -11,7 +11,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
   constante), `lugar` (elegido, o la zona aproximada: `aproximada: true`, círculo `.zona-aprox`, aviso y «Afinar») o `ninguno`
   (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en Gipuzkoa** (`plataforma.origen.modo`;
   tras ⌖ sin ella, `estado.gpsPendienteHasta`, 30 s, ver la tabla del estratega en #322); el lugar ya no se borra («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
-  «Afinar» y «Cambiar de lugar» lanzan `garaiz:donde` (`pedirDonde`); hasta #296 lo atiende Cerca enseñando `#cerca-centro`.
+  «Afinar» y «Cambiar de lugar» lanzan `garaiz:donde` (`pedirDonde`, devuelve si alguien marcó `detail.atendido`); sin selector, «Afinar»
+  dice «Para afinar, activa la ubicación precisa del móvil.». El centro del mapa ya no se elige (retirado en #322).
   Pendiente de otras tareas: `planifica.js`, fichas y Tus líneas siguen mirando `estado.yo` (#298, #299).
 - **«¿A dónde vas?» con «Cuándo»** (#209): arriba en Cerca; «Desde» solo sin ubicación útil; atajos con la hora de
   `Europe/Madrid`. Con un viaje, la lista y las marcas de Cerca se apartan y al cerrarlo vuelven como estaban.
@@ -70,11 +71,10 @@ rejillas de markercluster, en `frontend-mapa.md`.
   cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
 - **Probar ⌖ y «Afinar» también en Mapa; un aviso nunca pide algo sin dar la forma de hacerlo** (#322, probador): la zona la dibuja
   `origen.js` en todas las pestañas y el aviso pasajero solo informa.
-- **REGLA (tres vueltas, #322 B2 → revisor #322 → revisor #329): un centro del mapa solo es una elección si la persona lo desplazó
-  DESPUÉS de empezar a elegir y la app no lo ha movido desde entonces.** Una sola marca, `crearMarcaAMano` (origen.js): arrastrar o
-  flechas la ponen; acercar o Tab no; todo `movestart` sin gesto reciente sobre el mapa (encuadre de Cerca, ⌖, flyTo) y el inicio de
-  elegir la ponen a cero. Nada de «dentro del círculo» ni distancias. Cada prueba nueva de esto encadena: arrastrar → la app mueve →
-  elegir → no vale. Si se oculta lo que tenía el foco, pásalo al botón.
+- **REGLA (tres vueltas: #322 B2, revisor de #322 y de #329): un dato que escriben la app y la persona no sirve como elección; la
+  elección va en un objeto que solo crea la persona.** El centro del mapa lo mueven el encuadre, ⌖, `flyTo` y la persona: ninguna
+  detección (marca «a mano», ventana de 1 s) los separó. Se retiró «elegir el centro»; si vuelve a hacer falta, un objeto propio (p. ej. una
+  chincheta que solo pone la persona), nunca el centro. Prueba: arrastrar, `setView` y pestañas en cualquier orden → nada elige.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).
