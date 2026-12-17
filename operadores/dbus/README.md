@@ -49,7 +49,9 @@ Cada vehículo situado sobre su recorrido lleva `via = {"shape", "m_gps", "m"}`:
 `shape` (la escala de `/api/recorrido`) del último GPS y de donde se dibuja el bus en `reloj_utc`; `m` nunca baja
 dentro del mismo viaje.
 
-Con la opción `--plan-dibujo` (desactivada por defecto hasta el veredicto del evaluador, #326 y orden #334), `m` sale
+Con la opción `--plan-dibujo` (#326 y orden #334; apagada por defecto salvo con la variable de entorno
+`MAPA_PLAN_DIBUJO` a `1`, `si` o `true`, orden #350; con `0`, sin ella o con otro valor, la respuesta es la de
+siempre y el registro dice al arrancar «Plan de movimiento (--plan-dibujo): encendido/apagado»), `m` sale
 del dibujo en marcha de cada GPS (`Predictor.dibujo(..., marcha=True)`: a velocidad de marcha entre paradas y
 semáforos y esperas solo en ellos) y `via` añade `plan`, versión 1 (la respuesta lleva
 `"plan": {"version": 1, "paso_s": 1, "horizonte_s": 30, "edad_s": 0.4}` en la raíz para que el navegador sepa qué

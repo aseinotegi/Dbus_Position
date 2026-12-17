@@ -19,6 +19,7 @@ import heapq
 import itertools
 import json
 import math
+import os
 import re
 import threading
 import time
@@ -72,6 +73,10 @@ PLAN_HORIZONTE_S = 30
 PLAN_PASO_S = 1
 MAX_DIBUJOS = 2000            # dibujos guardados como mucho (uno por vehículo); se van los menos usados
 GUARDAR_RESPUESTA_S = 1.0     # con --plan-dibujo, /api/datos se reutiliza durante este tiempo (coste por petición)
+# Interruptor del plan en producción (orden #350): --plan-dibujo toma su valor por defecto de esta variable. Solo
+# estos valores lo encienden; sin ella, vacía, «0» o cualquier otro valor queda apagado (se apaga sin tocar el código)
+PLAN_DIBUJO_ENTORNO = 'MAPA_PLAN_DIBUJO'
+PLAN_DIBUJO_ENCENDIDO = ('1', 'si', 'sí', 'true')
 
 
 class Marcador:
@@ -1741,7 +1746,13 @@ def certificado_local(carpeta, ip):
     return cert, clave
 
 
-def main():
+def plan_dibujo_por_defecto(entorno=None):
+    """(encendido, valor leído) de ``MAPA_PLAN_DIBUJO``: solo «1», «si», «sí» o «true» (sin mayúsculas) lo encienden."""
+    valor = (os.environ if entorno is None else entorno).get(PLAN_DIBUJO_ENTORNO, '')
+    return valor.strip().lower() in PLAN_DIBUJO_ENCENDIDO, valor
+
+
+def crear_parser(entorno=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--puerto', type=int, default=8080)
@@ -1766,13 +1777,22 @@ def main():
     parser.add_argument('--estimacion-desde', choices=('recepcion', 'gps'), default='gps',
                         help='la posición estimada avanza desde la hora del GPS (por defecto: recupera los ~1:46 de '
                              'retraso de publicación) o solo desde que se recibe')
-    parser.add_argument('--plan-dibujo', action='store_true',
+    parser.add_argument('--plan-dibujo', action='store_true', default=plan_dibujo_por_defecto(entorno)[0],
                         help='dibujo en marcha (#326): via.m sale del dibujo de cada GPS y via.plan lleva dónde estará '
-                             'el bus los próximos 30 s para que el navegador lo siga por tiempo (desactivado por '
-                             'defecto hasta el veredicto del evaluador)')
+                             'el bus los próximos 30 s para que el navegador lo siga por tiempo (por defecto, '
+                             f'apagado salvo con {PLAN_DIBUJO_ENTORNO}=1, si o true)')
     parser.add_argument('--https', action='store_true',
                         help='servir por HTTPS con certificado autofirmado (necesario para la ubicación en el móvil)')
+    return parser
+
+
+def main():
+    parser = crear_parser()
     args = parser.parse_args()
+    encendido, valor = plan_dibujo_por_defecto()
+    if valor.strip() and not encendido and valor.strip().lower() not in ('0', 'no', 'false'):
+        print(f'Aviso: {PLAN_DIBUJO_ENTORNO}={valor!r} no es 1, si ni true: el plan queda apagado', flush=True)
+    print(f'Plan de movimiento (--plan-dibujo): {"encendido" if args.plan_dibujo else "apagado"}', flush=True)
     todas = args.lineas.strip() == 'todas'
     args.lineas = () if todas else tuple(l.strip() for l in args.lineas.split(',') if l.strip())
     if args.simular and args.origen != 'postgres':
