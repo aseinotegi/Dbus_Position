@@ -3,7 +3,7 @@
 Zona: marcas y pilas de paradas, markercluster, burbujas de vehículos, trenes y vías, encuadre y zoom, ⌖.
 Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`, `movimiento.js` (regla en
 `docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`,
-`vias.js`, `centrar.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
+`vias.js`, `centrar.js`, `chincheta.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
@@ -12,18 +12,17 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   repetición, segundos /ritmo). Sin plan, la persecución de antes. La regla es la que simula el evaluador (ficha P2):
   cambiarla aquí obliga a cambiarla allí. Lógica pura en `actualizarAnim`/`avanzar`, probada con una «película» a
   60 fps en `TestPlanPorTiempo`; un repintado con el mismo `t0` no reinicia el plan.
-- **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una parada de cada operador (en el orden de
-  `ordenarPila`) y rellena hasta 3. Antes, las tres primeras: en Renfe Loiola salía Renfe, Dbus, Dbus y faltaba
-  Lurraldebus. Con 4 operadores o más caben 3 (los primeros de la pila). El humo `comprobar_pilas_reales` recorre el
-  árbol de markercluster (z15–z19) con las paradas reales y no solo lo que hay en pantalla.
+- **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una de cada operador y rellena hasta 3. El humo
+  `comprobar_pilas_reales` recorre el árbol de markercluster (z15–z19) con las paradas reales.
 - **Encuadre del viaje** (#209, v0.77.0): el zoom mínimo baja hasta `ZOOM_MIN_VIAJE` (8) y se quitan los límites de
   Gipuzkoa mientras dura el viaje. El encuadre se repite con cada cambio real de tamaño de la hoja durante 2 s.
   Cualquier gesto cancela los reencuadres pendientes.
-- **Un solo grupo de paradas** (#173): radio de 24 px, sin zoom ni abanico; el toque va a la marca más cercana (≤ 22 px).
-- **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos
-  dibujados de su operador si hay vía a ≤ 250 m (`PEGAR_VIA_M`) y su tramo a la próxima estación sale de ese punto.
-  Más lejos, en su posición y sin tramo. #222 (0.77.4) ya quitó los saltos de los trazados GTFS en el servidor.
-  El punto de cada viaje queda en `estado.trenesEnVia` y el seguimiento (`posicionDibujada`) lo usa.
+- **Chincheta y ⌖ sin permiso** (#349): `chincheta.js` elige un punto solo con un toque de la persona, el arrastre de la chincheta o
+  sus flechas; nunca `getCenter()` (prueba estática). Los gestos se leen en captura sobre el contenedor: un click en los panes no llega a
+  Leaflet ni a las marcas (sin fichas, pilas ni popups); el nombre sale de `paradas.candidatosToque` (el mismo toque de 22 px).
+  ⌖ (`crearBotonUbicacion`, centrar.js) lee `estado` cada 500 ms: píldora «Activar ubicación», nota con los pasos y ⌖ tachado.
+- **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos dibujados de su operador
+  si hay vía a ≤ 250 m (`PEGAR_VIA_M`); más lejos, en su posición y sin tramo. El seguimiento usa `estado.trenesEnVia`.
 
 ## Trampas
 - **`recordVideo` de Playwright graba en píxeles CSS** e ignora `deviceScaleFactor`: con DSF 2 el vídeo sale en un
@@ -48,10 +47,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   mientras `pendientes > 0`.
 - **Humo con el mapa quieto** (#212): medir una marca mientras el mapa aún anima (zoom, deslizamiento de markercluster)
   da toques a 26 px. Llamar a `esperar_mapa_quieto` antes de medir y tocar con un solo `tap` de Playwright.
-- **Trazado GTFS frente a vía OSM** (#219): la posición estimada va sobre el trazado GTFS y la vía es OSM fundida
-  (`redDeVias` junta lo que va a < ~60 m). Diferencias medidas el 13/12 con los trazados saneados: Añorga–Errekalde
-  hasta 200 m, Intxaurrondo–Herrera ~100 m, Amara ~90 m, Hendaia 325 m (falta en la capa del 7/12). Diagnóstico:
-  descargar `/api/plan/vias` y `/api/plan/linea` de producción y medir con las funciones de vias.js en Node.
+- **Trazado GTFS frente a vía OSM** (#219): la posición va sobre el GTFS y la vía es OSM fundida; difieren hasta 200 m (Añorga)
+  y 325 m en Hendaia. Diagnóstico: `/api/plan/vias` y `/api/plan/linea` de producción medidos con vias.js en Node.
+- **Un toque no es un click cualquiera** (#349): tras arrastrar con el ratón llega un click (Leaflet lo filtra con `dragging.moved()`),
+  y el toque que para la inercia no se mueve. La chincheta exige apoyar sin arrastre en curso, < 8 px y `moved()` falso; el pin
+  arrastrado se suelta donde está el dedo más el desfase con que se cogió (un `setView` a mitad deja a Leaflet desorientado).
 - **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
   sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
 - Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.

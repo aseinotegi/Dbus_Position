@@ -396,5 +396,5 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     }, parada);
   }
 
-  return { nuevoCluster: cluster, dejarVisible, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
+  return { nuevoCluster: cluster, dejarVisible, candidatosToque, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
 }
