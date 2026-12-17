@@ -30,7 +30,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
 
   const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'),
     alElegir: (l) => { recordarDestino(l); v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
-  const od = crearOrigenDestino({ estado, mapa, cerca: window.cerca, nombreLugar, alternarHoja: window.alternarHoja, ponerHoja: window.ponerHoja, hayViaje: () => !!v.hasta,
+  const od = crearOrigenDestino({ estado, mapa, cerca: window.cerca, nombreLugar, ponerHoja: window.ponerHoja, hayViaje: () => !!v.hasta,
     irADestino: (d) => { recordarDestino(d); v.hasta = d; entrar(); }, replanificar: () => buscar(), cerrarViaje: () => salir(),
     paradasGuardadas: () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage)) });
   $p('#adv').addEventListener('submit', (e) => e.preventDefault());

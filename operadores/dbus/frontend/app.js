@@ -27,7 +27,9 @@ import { crearFavoritos } from './favoritos.js';
 import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
 import { iniciarBarra } from './barra.js';
-import { centrarEnVisible } from './centrar.js';
+import { centrarEnVisible, crearBotonUbicacion } from './centrar.js';
+import { vigilarPermiso } from './origen.js';
+import { Chincheta } from './chincheta.js';
 import { crearParadasPlan } from './carga.js';
 
 
@@ -61,8 +63,8 @@ const { lineaFoco, lineasMostradas, vehiculoVisible, vehiculoEnMapa, pintarTramo
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
-// ⌖ vuelve al GPS y te centra; sin posición precisa la pide siempre (origen.js)
-$('#btn-ubicacion').onclick = () => cerca.tocarUbicacion();
+// ⌖ vuelve al GPS y te centra; sin posición precisa la pide siempre (origen.js). Sin ubicación es «Activar ubicación» (centrar.js, #349)
+crearBotonUbicacion({ estado, tocar: () => cerca.tocarUbicacion(), permiso: vigilarPermiso(() => {}) });
 // Aviso que desaparece solo (sin botones: no tapa el mapa)
 function avisoBreve(t) {
   const el = $('#aviso-breve');
@@ -111,6 +113,7 @@ const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refre
   abrirVista, avisar: (...a) => favoritas.mostrarToast(...a), alCambiar: () => favoritos.pintar(), hayLineas: () => vl.favoritas.length > 0 });
 const pilas = crearPilas({ paradas, tus, etiquetaSalida, htmlSalidas: htmlSalidasTus });
 const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
+Chincheta.iniciar({ estado, L, mapa, candidatos: paradas.candidatosToque });     // elegir un punto tocando el mapa (#349): las paradas compiten por el toque
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 // De cerca (zoom ≥ 15) los buses nunca se agrupan: van en una capa normal y se mueven fotograma a fotograma sin que la
 // burbuja los quite y los vuelva a poner (renacían con el rumbo viejo y giraban sin control). De lejos, en la burbuja,
@@ -274,4 +277,4 @@ iniciarInformacion({ abrirVista });
 bici.iniciar();
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
-Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, cerca, ponerHoja: (pos) => hoja.ponerPos(pos) });
+Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, Chincheta, cerca, ponerHoja: (pos) => hoja.ponerPos(pos) });

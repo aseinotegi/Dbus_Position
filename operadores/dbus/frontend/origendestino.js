@@ -4,7 +4,7 @@
    (origen.js), así que se queda al recargar. Bajo Destino, los 5 últimos destinos distintos, guardados solo en el móvil
    (`plataforma.destinos`) y nunca enviados; los orígenes no se guardan. «Toca el mapa» usa la chincheta de frontend-mapa
    (`Chincheta.elegir`, en `window.Chincheta` o con `ponerChincheta`), que solo da un punto si lo pone la persona. Lo puro va arriba. */
-import { esc, leerLS, distHaversine } from './util.js';
+import { esc, leerLS } from './util.js';
 import { EVENTO_DONDE, origenDe, claveOrigen, textoPrecision, enGipuzkoa, NOMBRE_MAX } from './origen.js';
 import { crearBuscaLugar } from './buscalugar.js';
 
@@ -42,24 +42,11 @@ export function sitiosSinConexion(destinos, paradas) {
   return [...destinos.map((d) => ({ nombre: d.nombre, lat: d.lat, lon: d.lon })), ...paradas.map((p) => ({ nombre: p.nombre, lat: p.lat, lon: p.lon, tipo: 'parada' }))]
     .filter((s) => enGipuzkoa(s.lat, s.lon) && !vistos.has(s.nombre) && vistos.add(s.nombre)).slice(0, 8);
 }
-export const JUNTO_A_M = 300;              // un punto del mapa se llama como la parada más cercana si está a menos de esto
-// Un punto del mapa: «Junto a {parada}» (origen 'parada') con una parada a < JUNTO_A_M; si no, «Punto del mapa» (origen 'mapa'). Fuera de
-// Gipuzkoa no vale (`dentro: false`)
-export function puntoDelMapa(lat, lon, paradas = [], distancia = distHaversine) {
-  const p = { lat: +lat.toFixed(5), lon: +lon.toFixed(5), dentro: enGipuzkoa(lat, lon) };
-  let mejor = null, dm = Infinity;
-  for (const x of paradas) {
-    const d = distancia([lat, lon], [x.lat, x.lon]);
-    if (d < dm) { dm = d; mejor = x; }
-  }
-  const nombre = mejor && dm < JUNTO_A_M && typeof mejor.nombre === 'string' && mejor.nombre.trim() ? mejor.nombre.slice(0, NOMBRE_MAX) : null;
-  return nombre ? { ...p, nombre, origen: 'parada' } : { ...p, nombre: 'Punto del mapa', origen: 'mapa' };
-}
 const htmlReciente = (d, i) => `<li><button type="button" class="adv-reciente" data-i="${i}">${esc(d.nombre)}</button></li>`;
 
 // `cerca`: elegirLugar, usarGps/tocarUbicacion y nombreLugar; `irADestino(d)` abre el viaje (planifica.js); `replanificar()` lo repite
 // con el origen nuevo; `chincheta`: el módulo de frontend-mapa (o null si no está: entonces no se ofrece «Toca el mapa»)
-export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestino, replanificar, hayViaje, cerrarViaje, alternarHoja, ponerHoja, chincheta = null, paradasGuardadas = () => [] }) {
+export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestino, replanificar, hayViaje, cerrarViaje, ponerHoja, chincheta = null, paradasGuardadas = () => [] }) {
   const $ = (s) => document.querySelector(s);
   const APARTADOS = ['#cerca-nota', '#cerca-fallo', '#cerca-panel', '#cerca-donde', '#cerca-dinos', '#cerca-lista', '#cerca-acciones'];
   const panel = $('#panel-cerca'), hasta = $('#adv-hasta'), desde = $('#adv-desde');
@@ -155,18 +142,25 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     enfocar(hasta);
   });
   $('#adv-usar-yo').addEventListener('click', () => { cerca.tocarUbicacion(); pintarOrigen(); });
+  // «Toca el mapa»: la chincheta de frontend-mapa (#355) oculta la hoja mientras se elige y devuelve el foco a quien la abrió. Trae el nombre:
+  // la parada a menos de 300 m (origen 'parada') o «Punto del mapa» ('mapa'); fuera de Gipuzkoa no deja confirmar, pero se comprueba igual
+  // `inicial` (para poder moverla con el teclado): el origen de ahora o, sin él, el centro del mapa si está en Gipuzkoa. Solo se ve: «Estoy
+  // aquí» no vale hasta que la persona la pone o la mueve (#355)
+  const inicialChincheta = () => {
+    const o = origenDe(estado), c = mapa?.getCenter?.();
+    if (o.tipo !== 'ninguno') return { lat: o.lat, lon: o.lon };
+    return c && enGipuzkoa(c.lat, c.lng) ? { lat: c.lat, lon: c.lng } : null;
+  };
   $('#adv-mapa').addEventListener('click', () => {
-    if (!pin()) return;
-    alternarHoja?.(false);
-    eligiendo = pin().elegir({ mapa, inicial: null,
-      alConfirmar: ({ lat, lon }) => {
+    eligiendo = pin()?.elegir({ inicial: inicialChincheta(),
+      alConfirmar: ({ lat, lon, parada, origen }) => {
         eligiendo = null;
-        alternarHoja?.(true);
-        const p = puntoDelMapa(lat, lon, estado.todas || []);
-        if (!p.dentro) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); enfocar($('#adv-mapa')); return; }
-        elegirOrigen({ lat: p.lat, lon: p.lon, nombre: p.nombre, origen: p.origen });
+        if (!enGipuzkoa(lat, lon)) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); enfocar($('#adv-mapa')); return; }
+        const nombre = origen === 'parada' && parada ? String(parada).slice(0, NOMBRE_MAX) : 'Punto del mapa';
+        elegirOrigen({ lat, lon, nombre, origen: origen === 'parada' && parada ? 'parada' : 'mapa' });
       },
-      alCancelar: () => { eligiendo = null; alternarHoja?.(true); enfocar($('#adv-mapa')); } });
+      alCancelar: () => { eligiendo = null; enfocar($('#adv-mapa')); },
+      alUsarUbicacion: () => { eligiendo = null; pintarOrigen(); enfocar(hasta); } }) || null;
   });
   // «¿Dónde estás?» (Afinar, «Cerca de…», «Dinos dónde estás», las fichas): el panel abierto en Origen
   globalThis.addEventListener?.(EVENTO_DONDE, (e) => {

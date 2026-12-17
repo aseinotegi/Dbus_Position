@@ -1408,3 +1408,41 @@ div.esqueleto { background: #fff; border-radius: var(--radio, 12px); margin-bott
 /* Lo que sigue a la vista tras un fallo: los minutos en gris (son de antes; la nota dice de cuándo) */
 .cerca-tarjeta.viejo .llegadas .min, .cerca-tarjeta.viejo .llegadas .min * { color: var(--suave); }
 html.grande #vl-fallo { zoom: 1.2; }
+
+/* ================================================================== #349 (chincheta.js y centrar.js): inicio */
+/* ⌖ sin ubicación: píldora de 44 px con texto; tras ver la nota, ⌖ tachado (la raya dice «desactivada», no solo el color) */
+#btn-ubicacion .tacha { display: none; fill: none; }
+#btn-ubicacion .control-texto:empty { display: none; }
+#btn-ubicacion.pildora { width: auto; min-height: 44px; height: 44px; padding: 0 14px 0 10px; border-radius: 999px; display: flex; gap: 6px;
+  align-items: center; font-size: .9rem; font-weight: 750; white-space: nowrap; color: var(--primario); }
+#btn-ubicacion.pildora svg { fill: var(--primario); stroke: var(--primario); }
+#btn-ubicacion.tachada .tacha { display: inline; stroke: var(--error); }
+#btn-ubicacion.tachada svg { fill: var(--suave); stroke: var(--suave); }
+.controles-arriba { align-items: flex-end; }
+.nota-ubicacion { position: absolute; top: 66px; right: 10px; z-index: 1150; width: min(320px, calc(100% - 20px)); padding: 12px 14px;
+  border-radius: 14px; background: #fff; box-shadow: var(--sombra-fuerte); }
+.nota-ubicacion p { margin: 0 0 10px; line-height: 1.35; }
+.nota-ubicacion-titulo { font-weight: 750; }
+.nota-ubicacion .boton-borde { min-height: 44px; width: 100%; font-weight: 700; }
+/* Chincheta: la barra sustituye a la hoja mientras se elige (en el móvil la hoja tapaba el mapa) */
+.chincheta-barra { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1150; display: flex; flex-wrap: wrap;
+  gap: 8px; padding: 12px; border-radius: 16px; background: #fff; box-shadow: var(--sombra-fuerte); }
+.chincheta-texto { flex: 1 1 100%; margin: 0; font-weight: 750; font-size: 1rem; overflow-wrap: anywhere; }
+.chincheta-barra button { flex: 1 1 0; min-width: 0; min-height: 48px; width: auto; font-size: 1rem; font-weight: 750; }
+.chincheta-barra .boton-principal.desactivado { background: #b8c4d1; cursor: not-allowed; }
+.chincheta-barra:focus { outline: none; }
+.chincheta-barra:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.chincheta-marca { background: none; border: 0; cursor: grab; }
+.chincheta-marca svg { width: 32px; height: 44px; display: block; margin: 0 auto; fill: var(--error); stroke: #fff; stroke-width: 2;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
+.chincheta-marca svg circle { fill: #fff; stroke: none; }
+.chincheta-marca:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; border-radius: 8px; }
+@media (max-width: 899px) {
+  body.con-chincheta #hoja-buses, body.con-chincheta #hoja-parada, body.con-chincheta #pildora-bus, body.con-chincheta .controles-abajo,
+  body.con-chincheta .chip-lineas, body.con-chincheta .favoritas-mapa { display: none !important; }
+}
+@media (min-width: 900px) {
+  .chincheta-barra { left: calc(var(--ancho-panel) + 16px); right: auto; bottom: 24px; width: min(440px, calc(100% - var(--ancho-panel) - 32px)); }
+  body.con-chincheta .aviso-breve { bottom: 150px; }      /* el aviso de ⌖ tapaba la barra */
+}
+/* ================================================================== #349 (chincheta.js y centrar.js): fin */

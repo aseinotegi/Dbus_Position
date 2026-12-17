@@ -67,3 +67,65 @@ export function pulsar(elemento, ms = 1800) {
   clearTimeout(elemento._pulso);
   elemento._pulso = setTimeout(() => elemento.classList.remove('yo-pulso'), ms);
 }
+
+/* ⌖ sin ubicación (#349): el mismo botón. Sin ubicación es una píldora «Activar ubicación» (44 px); si el permiso está por preguntar, tocarla lo
+   pide; si está denegado (o el navegador dice PERMISSION_DENIED), abre una nota con los pasos de los ajustes. Vista la nota una vez, la píldora
+   se encoge a un ⌖ tachado (con una raya, no solo con el color). Con ubicación, o con la zona aproximada, ⌖ de siempre */
+export const CLAVE_NOTA_UBICACION = 'plataforma.ubicacion.nota';
+export const ESPERA_RESPUESTA_MS = 15000;     // tras tocar, plazo para que un «no» del navegador abra la nota
+// 'normal' | 'pildora' | 'tachada'. Sin la API de permisos (`permiso` null) se decide por lo que pasó: «denegada» o «fallo»
+export function formaBoton({ yo, aprox, ubicacion, permiso, notaVista }) {
+  if (yo || aprox || ubicacion === 'no-disponible') return 'normal';      // sin geolocalización (http) la píldora no ayudaría: ⌖ explica
+  if (permiso === 'denied' || ubicacion === 'denegada') return notaVista ? 'tachada' : 'pildora';
+  return permiso === 'prompt' || ubicacion === 'fallo' ? 'pildora' : 'normal';
+}
+// Los pasos según dónde corre: la app de Android o de iOS (Capacitor) o el navegador
+export function pasosAjustes(plataforma) {
+  if (plataforma === 'android') return t('Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación');
+  if (plataforma === 'ios') return t('Ajustes › Privacidad y seguridad › Localización › Garaiz');
+  return t('Candado de la barra de direcciones › Ubicación › Permitir');
+}
+const plataformaActual = () => { const c = globalThis.Capacitor; return c?.isNativePlatform?.() ? c.getPlatform?.() : 'web'; };
+
+// `estado` (yo, aprox, ubicacion) lo escribe origen.js; aquí solo se lee, cada medio segundo (sin enganches en el origen). `permiso` es vigilarPermiso
+export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.document, almacen = globalThis.localStorage, reloj = () => Date.now() }) {
+  const boton = doc.getElementById('btn-ubicacion'), nota = doc.getElementById('nota-ubicacion');
+  const leerVista = () => { try { return almacen?.getItem(CLAVE_NOTA_UBICACION) === 'si'; } catch { return false; } };
+  let forma = null, esperaHasta = 0, ubicacionAntes = null;
+  const actual = () => formaBoton({ ...estado, permiso: permiso?.estado?.() ?? null, notaVista: leerVista() });
+  function pintar() {
+    // Un «no» después de tocar (la petición acaba de pasar por «pendiente»): la nota, en vez del aviso breve
+    if (esperaHasta && estado.ubicacion === 'denegada' && ubicacionAntes !== 'denegada' && reloj() <= esperaHasta) { esperaHasta = 0; abrirNota(); }
+    ubicacionAntes = estado.ubicacion;
+    const f = actual();
+    if (f === forma) return;
+    forma = f;
+    boton.classList.toggle('pildora', f === 'pildora');
+    boton.classList.toggle('tachada', f === 'tachada');
+    boton.querySelector('.control-texto').textContent = f === 'pildora' ? t('Activar ubicación') : '';
+    boton.ariaLabel = f === 'pildora' ? t('Activar ubicación') : f === 'tachada' ? t('Ubicación desactivada') : t('Mi ubicación');
+  }
+  function abrirNota() {
+    const aviso = doc.getElementById('aviso-breve');
+    if (aviso) aviso.hidden = true;
+    doc.getElementById('nota-ubicacion-pasos').textContent = pasosAjustes(plataformaActual());
+    nota.hidden = false;
+    nota.focus?.();
+    try { almacen?.setItem(CLAVE_NOTA_UBICACION, 'si'); } catch { /* sin almacén: se verá otra vez */ }
+    pintar();
+  }
+  function cerrarNota() { nota.hidden = true; boton.focus?.(); }
+  boton.onclick = () => {
+    if (!nota.hidden) return cerrarNota();
+    if (permiso?.estado?.() === 'denied') return abrirNota();      // el navegador ya no deja preguntar: los pasos
+    esperaHasta = reloj() + ESPERA_RESPUESTA_MS;
+    ubicacionAntes = estado.ubicacion;
+    tocar();
+    pintar();
+  };
+  doc.getElementById('nota-ubicacion-cerrar').onclick = cerrarNota;
+  nota.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarNota(); });
+  pintar();
+  setInterval(pintar, 500);
+  return { pintar, abrirNota, cerrarNota, forma: () => forma };
+}
