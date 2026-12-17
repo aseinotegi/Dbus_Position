@@ -7,6 +7,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 (jueves) · sin versión · El dibujo en marcha entra apagado (#326, PR #338)
+- El investigador, de principio a fin. Candidato M de la ficha P2: en marcha a 32,4 km/h, para solo en paradas y
+  semáforos, sigue hasta la siguiente parada aunque esté lejos y genera el plan de 30 s para el navegador. Solo actúa
+  cuando el servidor lo pide (`--plan-dibujo`, #337). Por defecto, `Predictor.avanzar` da los mismos valores que antes;
+  hay una prueba con valores fijos de main.
+- Revisor: vuelta 1 BLOQUEADO (`semaforos.json` de OpenStreetMap versionado sin atribución en un repositorio con todos
+  los derechos reservados; la doc 05 no recogía la decisión de #334); vuelta 2 APROBADO con condición. Los semáforos se
+  generan ahora fuera del árbol, en `<DBUS_DATOS>`, con atribución y licencia ODbL. Si falta el fichero, el bus espera
+  solo en paradas.
+- **Excepción: fusión con squash.** El fichero quedaba en commits intermedios del PR, y con `--merge` habría entrado en
+  el historial de main. El #337, construido sobre esta rama, también entrará con squash. Los commits del PR siguen
+  existiendo en GitHub; purgarlos solo lo puede pedir el director.
+- Pendiente para producción: generar una vez `semaforos.json` en el volumen del mapa. Lo tiene que hacer el director,
+  porque ni equipo ni operacion pueden ejecutar órdenes en el contenedor. Sin él, encender el plan no da el candidato
+  medido.
+
 ## 17/12/2026 (jueves) · sin versión · El navegador sabe seguir el plan del servidor (#326, PR #341)
 - frontend-mapa, de principio a fin. Si llega `via.plan`, el bus va en cada fotograma al punto del plan de ese
   instante: como mucho 50 km/h, nunca hacia atrás, recolocándose a 150 m atrás o 3 km adelante, y empalmando sin salto.
