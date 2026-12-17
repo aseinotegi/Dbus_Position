@@ -1408,5 +1408,6 @@ html.grande #vl-fallo { zoom: 1.2; }
 }
 @media (min-width: 900px) {
   .chincheta-barra { left: calc(var(--ancho-panel) + 16px); right: auto; bottom: 24px; width: min(440px, calc(100% - var(--ancho-panel) - 32px)); }
+  body.con-chincheta .aviso-breve { bottom: 150px; }      /* el aviso de ⌖ tapaba la barra */
 }
 /* ================================================================== #349 (chincheta.js y centrar.js): fin */
