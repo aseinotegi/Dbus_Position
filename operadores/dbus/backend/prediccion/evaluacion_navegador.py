@@ -20,6 +20,10 @@ Dos navegadores:
   ``HORIZONTE_PLAN_S`` después); en cada instante el bus va al punto del plan como mucho a ``VEL_MAX_PLAN_MS``,
   nunca atrás (si el plan queda detrás, espera), con la misma recolocación; al acabar el plan, se queda.
 
+El servidor ve cada GPS con un retraso de consulta de 0 a 20 s, fijo por GPS y sin desordenarlos (``vistos``;
+adendas 1 y 2 de P2, simulado y no el real). Lo aplica ``evaluacion_posicion.medir_viaje_pausas``: los intervalos
+que llegan aquí ya empiezan cuando el servidor ve cada GPS, así que el navegador lo hereda sin aplicarlo dos veces.
+
 Peticiones cada 15 s con un desfase fijo por viaje (crc32 de su clave). La medida usa una muestra fija de viajes
 (``en_muestra``) por el coste en la Raspberry. No se publican número de viajes, segundos ni días.
 """
@@ -39,6 +43,7 @@ REINICIAR_ATRAS_M = 150
 REINICIAR_ADELANTE_M = 3000
 REFRESCO_S = 15                 # estado.js, REFRESCO_MS
 PASO_ACTUAL_S = 0.25
+RETRASO_CONSULTA_MAX_S = 20     # el servidor consulta Dbus cada 20 s (--intervalo): ve cada GPS 0–20 s tarde
 # --- regla del navegador con plan (ficha P2) ---
 HORIZONTE_PLAN_S = 30
 VEL_MAX_PLAN_MS = 50 / 3.6
@@ -72,10 +77,30 @@ def fase(clave):
     return zlib.crc32(('fase|' + clave).encode()) % REFRESCO_S
 
 
+def retraso_consulta(clave, recibido_s, maximo_s=RETRASO_CONSULTA_MAX_S):
+    """Retraso con que el servidor ve un GPS (adenda 2 de P2, punto 1): uniforme entre 0 y ``maximo_s``, en milésimas
+    de segundo y fijo por GPS. Clave del crc32: ``'retraso|<clave del viaje>|<recibido en segundos UNIX enteros>'``,
+    con la misma clave del viaje que ``en_muestra`` y ``fase``."""
+    milesimas = round(maximo_s * 1000)
+    return (zlib.crc32(f'retraso|{clave}|{int(recibido_s)}'.encode()) % (milesimas + 1)) / 1000
+
+
+def vistos(clave, recibidos_s, maximo_s=RETRASO_CONSULTA_MAX_S):
+    """Instante (segundos UNIX) en que el servidor ve cada GPS: ``visto_n = máx(visto_{n−1}, recibido_n + r_n)``.
+
+    Un GPS posterior nunca se ve antes que el anterior (lo recibido entre dos consultas aparece a la vez) y nunca se
+    vuelve a uno anterior. Con ``maximo_s`` = 0, ``visto`` = ``recibido``."""
+    salida, previo = [], -math.inf
+    for recibido in recibidos_s:
+        previo = max(previo, recibido + retraso_consulta(clave, recibido, maximo_s))
+        salida.append(previo)
+    return salida
+
+
 def simular(segmento, modo, desfase):
     """Posición del bus en el navegador cada segundo entero (en segundos UNIX) dentro de ``segmento``.
 
-    ``segmento``: [(recibido_s, siguiente_s, dibujo_s)] intervalos seguidos entre GPS, con ``dibujo_s(t)`` en
+    ``segmento``: [(visto_s, siguiente_visto_s, dibujo_s)] intervalos seguidos entre GPS, con ``dibujo_s(t)`` en
     metros para t en segundos UNIX. Devuelve ([(t, metros)], peticiones, recolocaciones)."""
     inicio, fin = segmento[0][0], segmento[-1][1]
     r = inicio + ((desfase - inicio) % REFRESCO_S)
