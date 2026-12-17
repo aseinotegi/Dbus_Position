@@ -7,6 +7,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 17/12/2026 — Adenda 3 de P2: fronteras de velocidad del navegador y recolocaciones (#348)
+
+- El revisor encontró en la vuelta 1 que `anotar` contaba como VEL-ALTA un segundo justo a 50 km/h por el redondeo de una resta de metros de miles (en una prueba sintética a 50 km/h, 55,63 % «altos»): justo el candidato, limitado a 50 km/h, habría salido perjudicado. El evaluador redondea la velocidad a la millonésima antes de clasificarla (fronteras de 30 y 50 e histograma), con prueba que falla antes; la referencia de #347 sale idéntica. La adenda registra además cómo cuentan las recolocaciones del navegador (acotadas por su guarda) y que el veredicto publicará aparte recolocaciones y segundos de más de 80 km/h.
+- Todo registrado antes de cualquier medida reservada. Revisor: APROBADO en cce8b91. MINIMO_PRUEBAS 1180 al juntarse con #352. Sin versión.
+
 ## 17/12/2026 — Plan de movimiento encendido por defecto, tope del mapa a 1,5 GB (#353, órdenes #350 y #354) · 0.83.0
 
 - operacion: `MAPA_PLAN_DIBUJO` a 1 en `dbus-mapa` (0 fijo en `dbus-simulacion`), `mem_limit` del mapa a 1536m con la simulación en 1g explícito, instrucciones del despliegue manual con imagen de reversión propia (`transporte-reversion:manual-4fecd2c`), apagado por `.env` y vuelta entera a 4fecd2c. Margen medido: topes 17 664 → 18 176 MiB, 8,9 GiB disponibles, peor caso a la vez unos 6,1 GiB; swap lleno, vigilado. Umbral: apagar si el mapa pasa del 85 % del tope subiendo, se reinicia solo o hay OOM.

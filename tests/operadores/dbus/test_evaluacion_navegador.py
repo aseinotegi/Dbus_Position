@@ -148,6 +148,32 @@ class TestMedidas(unittest.TestCase):
         self.assertAlmostEqual(sum(map(nav.en_muestra, claves)) / 400, 1 / nav.MUESTRA, delta=0.06)
 
 
+
+class TestFronterasDeVelocidad(unittest.TestCase):
+    """Un segundo justo en 50 km/h (el tope del navegador con plan) o en 30 km/h, lejos del origen del recorrido,
+    no cambia de banda por el redondeo de la resta de metros (PR #348, revisor)."""
+    PARADAS = [20000.0 + 400 * k for k in range(60)]      # tramos de 400 m: ciudad
+
+    def medir(self, kmh, modo='plan'):
+        dibujo = recto(kmh / 3.6, m0=20000.0)
+        N = MedidaNavegador(modo)
+        N.viaje([segmento(dibujo, n=5)], dibujo, self.PARADAS, [], '20261209', 'v|x')
+        return resumen(N), N
+
+    def test_a_50_km_h_no_hay_vel_alta(self):
+        r, N = self.medir(50)
+        self.assertEqual(r['recolocaciones_pc'], 0.0)
+        self.assertEqual(r['VEL_ALTA_pc'], 0.0)
+        self.assertEqual(r['VEL_30_50_pc'], 100.0)
+        self.assertEqual({b for (_d, b) in N.vel}, {10}, 'todos los segundos en el mismo tramo del histograma')
+
+    def test_a_30_km_h_no_hay_vel_baja(self):
+        r, N = self.medir(30)
+        self.assertEqual(r['VEL_BAJA_pc'], 0.0)
+        self.assertEqual(r['VEL_30_50_pc'], 100.0)
+        self.assertEqual({b for (_d, b) in N.vel}, {6})
+
+
 class TestIntegracion(unittest.TestCase):
     def test_segmentos_desde_la_medida_del_servidor(self):
         # Los intervalos entre GPS llegan a la medida del navegador tal y como los dibuja el servidor
