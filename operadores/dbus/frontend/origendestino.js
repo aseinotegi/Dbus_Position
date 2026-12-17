@@ -39,7 +39,7 @@ export const focoAlAbrir = (o, motivo = '') => (motivo || o.tipo === 'ninguno' ?
 // Sin conexión no se puede buscar: Origen ofrece los destinos recientes y las paradas guardadas que estén en Gipuzkoa, sin repetir
 export function sitiosSinConexion(destinos, paradas) {
   const vistos = new Set();
-  return [...destinos.map((d) => ({ nombre: d.nombre, lat: d.lat, lon: d.lon })), ...paradas.map((p) => ({ nombre: p.nombre, lat: p.lat, lon: p.lon, tipo: 'parada' }))]
+  return [...destinos.map((d) => ({ nombre: d.nombre, lat: d.lat, lon: d.lon, tipo: 'reciente' })), ...paradas.map((p) => ({ nombre: p.nombre, lat: p.lat, lon: p.lon, tipo: 'parada' }))]
     .filter((s) => enGipuzkoa(s.lat, s.lon) && !vistos.has(s.nombre) && vistos.add(s.nombre)).slice(0, 8);
 }
 const htmlReciente = (d, i) => `<li><button type="button" class="adv-reciente" data-i="${i}">${esc(d.nombre)}</button></li>`;

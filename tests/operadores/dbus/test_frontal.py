@@ -4414,7 +4414,18 @@ for (const l of ['eu', 'en']) {
     uno: ce.tituloCerca(LUGAR, 1, 'ok').resumen, varios: ce.tituloCerca(LUGAR, 4, 'ok').resumen, lugarElegido: t('Lugar elegido'), aqui: t('Estás aquí'), ubicacionElegida: t('Ubicación elegida'),
     sin: t('Sin tu ubicación: elige un lugar'), tituloFuera: ce.tituloCerca(FUERA, 0, 'ok').resumen };
 }
-console.log(JSON.stringify({ centrar, origenes, textos, validacion, titulos, tarjetas, flujo, lenguas }));
+// #349 C (revisor de #361): la fila «Cerca de …» con lo que nombra la chincheta, en las tres lenguas: la parada sin «Junto a» y el punto del mapa
+const cercaDe = {};
+for (const l of ['es', 'eu', 'en']) {
+  poner(l);
+  const { estado, cerca } = montar(mem());
+  cerca.cargarCercanas(true);
+  cerca.elegirLugar({ lat: 43.3216, lon: -1.9851, nombre: 'Par Uno', origen: 'parada' });
+  const parada = { fila: el('#cerca-donde').textContent, nota: nota() };
+  cerca.elegirLugar({ lat: 43.31, lon: -1.96, nombre: 'Punto del mapa', origen: 'mapa' });
+  cercaDe[l] = { parada, mapa: { fila: el('#cerca-donde').textContent, nota: nota() }, origen: estado.puntoCerca.origen };
+}
+console.log(JSON.stringify({ centrar, origenes, textos, validacion, titulos, tarjetas, flujo, lenguas, cercaDe }));
 """
 
 
@@ -4592,6 +4603,17 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertIsNone(f['restaurar']['roto'])
         self.assertEqual((f['restaurado']['origen'], f['restaurado']['yo']), ('lugar', None))
         self.assertEqual(f['restaurado']['nota'], 'Cerca de Centro del mapa')
+
+    def test_cerca_de_una_parada_o_un_punto_de_la_chincheta_no_repite_junto_a(self):
+        # Revisor de #361: salía «Cerca de Junto a Par Uno», «Par Uno ondoan inguruan» y «Near Next to Par Uno»
+        esperado = {'es': ('Cerca de Par Uno', 'Cerca del punto del mapa'), 'eu': ('Par Uno inguruan', 'Mapako puntuaren inguruan'),
+                    'en': ('Near Par Uno', 'Near the point on the map')}
+        for lengua, (parada, mapa) in esperado.items():
+            c = self.s['cercaDe'][lengua]
+            self.assertEqual(c['parada']['fila'], parada, lengua)
+            self.assertEqual(c['mapa']['fila'], mapa, lengua)
+            for texto in (c['parada']['nota'], c['mapa']['nota']):
+                self.assertNotIn({'es': 'Junto a', 'eu': 'ondoan', 'en': 'Next to'}[lengua], texto, f'{lengua}: la nota tampoco lo repite')
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']

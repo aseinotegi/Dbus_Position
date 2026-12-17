@@ -57,6 +57,10 @@ export function tituloCerca(o, n, ubicacion) {
 // Lo que se enseña del lugar: el centro del mapa y la zona aproximada salen en el idioma de ahora, aunque se guardaran en otro
 export const nombreLugar = (l) => (l.origen === 'centro' ? t('Centro del mapa') : l.origen === 'aprox' ? t('Zona aproximada')
   : l.origen === 'mapa' ? t('Punto del mapa') : l.origen === 'parada' ? t('Junto a {parada}', { parada: l.nombre }) : l.nombre);
+// «Cerca de …» de un lugar elegido (#349 C): la parada de la chincheta va sin «Junto a» («Cerca de Par Uno», nunca «Cerca de Junto a Par
+// Uno»); el punto del mapa, con su frase propia (revisor de #361)
+export const textoCercaDe = (l) => (l.origen === 'parada' ? t('Cerca de {sitio}', { sitio: l.nombre })
+  : l.origen === 'mapa' ? t('Cerca del punto del mapa') : t('Cerca de {sitio}', { sitio: nombreLugar(l) }));
 // #349: a cuánto está, compacto en la línea del nombre («240 m · 🚶 3 min» con un icono, no un emoji) y entero para el lector («a 240 m, 3 min
 // a pie»). Desde un lugar no hay «a pie» (no vas a salir de ahí) y a menos de 30 m no se dice nada
 const PIE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="4" r="2.2"/><path d="M12.5 8 10 15l3.5 3v4M10.5 15l-2.5 7M12.5 8l4 4M12.5 8 8.5 10.5V14"/></svg>';
@@ -154,7 +158,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     $('#cerca-dinos').hidden = !panel;
     const lugar = o.tipo === 'lugar' && !o.aproximada;
     $('#cerca-donde').hidden = !lugar;
-    if (lugar) $('#cerca-donde').textContent = t('Cerca de {sitio}', { sitio: nombreLugar(o) });
+    if (lugar) $('#cerca-donde').textContent = textoCercaDe(o);
   }
   $('#cerca-dinos').addEventListener('click', () => pedirDonde('dinos'));
   $('#cerca-donde').addEventListener('click', () => pedirDonde('cambiar'));
@@ -217,7 +221,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     // La zona aproximada lo dice siempre (con su error) y pide afinar: nunca parece «tú»
     if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(o.precision) })); }
     avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
-      : dentro ? (callada ? (o.tipo === 'lugar' ? t('Cerca de {sitio}', { sitio: quien }) : quien) : `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`)
+      : dentro ? (callada ? (o.tipo === 'lugar' ? textoCercaDe(o) : quien) : `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`)
         : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
   }
 

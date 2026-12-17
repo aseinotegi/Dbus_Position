@@ -40,8 +40,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Madrugada y hora pasada** (#204, #247): 24:21 es 00:21 «(+1 día)»; hora pasada → mañana; «Actualizar» con el momento pasado → «Ahora».
 - **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes. En C, la
   distancia de «Estación Amara» a 360 px pasa a la segunda línea: no cabe sin cortar nombres (queda para el probador).
-- **Posición sin `accuracy` = imprecisa** (#295): los dobles de GPS llevan `accuracy`. Clases que mide el humo (#234): `.adv-hora`,
-  `.adv-que`, `.adv-llega`, `.chev`; la etiqueta de la API, en `.adv-etiqueta`, nunca en `.etq`.
+- **Sin `accuracy` = imprecisa** (#295). El humo mide `.adv-hora/.adv-que/.adv-llega/.chev`; la etiqueta, en `.adv-etiqueta` (#234).
 - **Texto para el lector** (#234, #349): `oido(clave, visible)` (util.js) deja lo de alrededor en `.sr` («Sal a las» 11:03, «a» 240 m);
   guiones y «·» con `aria-hidden`. `innerText` parte los `.sr` en líneas: el humo busca con `\s+` («min\s+a pie»).
 - **`min-height` en un hijo de flex le quita su mínimo automático** (#349): la hoja (columna con `max-height`) encogía el asa a 44 px y el
@@ -51,8 +50,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **`i18n.js` en el tope de 400 líneas**: al retirar una pieza, quita sus textos (C quitó los del selector viejo: 10 claves sin uso).
 
 ## Errores que no se repiten
-- Capas: contar polilíneas por pane, no por color (#217). Un ayudante del humo nunca devuelve `None` (#256). «La fila tocada abre su
-  opción» se prueba con una fila que cambia de sitio al ordenar (#236).
+- Capas: por pane, no por color (#217). Un ayudante del humo nunca da `None` (#256). Tocar filas que cambian de sitio al ordenar (#236).
 - **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
   lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
@@ -76,5 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   chincheta que solo pone la persona), nunca el centro. Prueba: arrastrar, `setView` y pestañas en cualquier orden → nada elige.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
-- **Navegador de uno en uno** (dos choques el 17/12): antes de cada tanda `pgrep -f "[c]hrome-headless"` y esperar; `nice`, nada abierto.
-- «Falla antes»: fallan TODAS las nuevas; una que ya pasa en main va dentro de otra que falla (#140). Textos en tres idiomas (#209).
+- **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
+  «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
+- **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
+- «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).

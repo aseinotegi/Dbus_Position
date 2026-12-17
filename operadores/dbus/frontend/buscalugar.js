@@ -13,8 +13,10 @@ export const tipoLugar = (l) => (TIPOS[l.tipo] ? t(TIPOS[l.tipo]) : '');
 const mismo = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 export const nombreDeLugar = (l) => (l.tipo === 'municipio' || !l.municipio || mismo(l.nombre, l.municipio) ? l.nombre : `${l.nombre} · ${l.municipio}`);
 export const valorDeLugar = (l) => l.valor || l.id || `${l.lat},${l.lon}`;
+// Un destino reciente (sin conexión, #349 C): un reloj en el hueco del icono
+const RELOJ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm1 3v4.6l3.2 1.9-1 1.7L11 12.7V7z"/></svg>';
 export function htmlSugerencia(l, i) {
-  const glifo = l.tipo === 'parada' ? GLIFO.bus : l.tipo === 'estación' ? GLIFO.tren : '';
+  const glifo = l.tipo === 'parada' ? GLIFO.bus : l.tipo === 'estación' ? GLIFO.tren : l.tipo === 'reciente' ? RELOJ : '';
   const pie = [tipoLugar(l), l.tipo === 'municipio' ? '' : l.municipio].filter(Boolean).join(' · ');
   return `<li><button type="button" class="lugar-sug" data-i="${i}" aria-label="${esc(nombreDeLugar(l))}${pie ? `, ${esc(pie)}` : ''}">
     <span class="lugar-glifo" aria-hidden="true">${glifo}</span><span class="lugar-texto"><b>${esc(l.nombre)}</b>${pie ? `<small>${esc(pie)}</small>` : ''}</span></button></li>`;
