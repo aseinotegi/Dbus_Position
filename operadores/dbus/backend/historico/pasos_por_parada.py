@@ -12,6 +12,7 @@ El modelo guarda, por trazado y tramo, la mediana, p25, p75 y número de muestra
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 from collections import defaultdict
@@ -97,22 +98,87 @@ def construir(con, gtfs, dias=28, lineas=None, ahora=None):
     """Devuelve (modelo, pasos_por_viaje). ``pasos_por_viaje``: {viaje: [(idx, stop, t)]}."""
     ahora = ahora or datetime.now(timezone.utc)
     viajes = cargar_viajes(con, ahora - timedelta(days=dias), lineas)
-    pasos_por_viaje = calcular_pasos(gtfs, viajes)
-    return modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora, dias), pasos_por_viaje
+    esperas = Esperas()
+    pasos_por_viaje = calcular_pasos(gtfs, viajes, esperas)
+    return modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora, dias, esperas), pasos_por_viaje
 
 
-def calcular_pasos(gtfs, viajes):
+def calcular_pasos(gtfs, viajes, esperas=None):
     """{clave: [(idx, stop, t)]} de los viajes con algún paso. ``v['trip']`` (si existe) es el trip_id del GTFS;
-    si no, la propia clave (el histórico SQLite usa el trip_id como clave)."""
+    si no, la propia clave (el histórico SQLite usa el trip_id como clave). Con ``esperas`` (``Esperas``), aprovecha
+    los puntos ya situados para medir la espera típica en cada parada."""
     salida = {}
     for clave, v in viajes.items():
-        pasos, _ = pasos_de_viaje(gtfs, v.get('trip', clave), v['puntos'])
+        trip = v.get('trip', clave)
+        pasos, situados = pasos_de_viaje(gtfs, trip, v['puntos'])
         if pasos:
             salida[clave] = pasos
+            if esperas is not None:
+                esperas.anadir(gtfs.recorrido_de_viaje(trip), situados)
     return salida
 
 
-def modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora=None, dias=None):
+class Esperas:
+    """Espera típica en cada parada (subir y bajar), por franja, a partir del GPS (#326).
+
+    Con un GPS cada ~2 min no se ve cada parada, pero sí cuánto tiempo pasan los buses junto a ella: cada punto vale
+    el tiempo que representa (la mitad del hueco con el anterior más la mitad con el siguiente) y, como la hora del
+    GPS no depende de dónde está el bus, la suma de lo que cae a menos de ``RADIO_M`` de una parada, dividida entre
+    los pasos, es el tiempo medio que el bus pasa en esos ``2·RADIO_M`` metros. La espera es lo que sobra frente a lo
+    que tardaría en recorrerlos a la velocidad del mismo viaje lejos de las paradas. Se guarda la **media** (cada paso
+    da 0 o un hueco entero: la mediana no sirve) y el número de pasos."""
+
+    RADIO_M = 25.0
+    MAX_ESPERA_S = 90.0
+
+    def __init__(self):
+        self.suma = defaultdict(lambda: defaultdict(float))   # stop -> franja -> segundos de espera sumados
+        self.n = defaultdict(lambda: defaultdict(int))
+
+    def anadir(self, rec, situados):
+        if not rec or len(rec.paradas) < 3 or len(situados) < 3:
+            return
+        tramo = [situados[0]]
+        for p in situados[1:]:
+            if (p[0] - tramo[-1][0]).total_seconds() > MAX_HUECO_S:
+                self._tramo(rec, tramo)
+                tramo = []
+            tramo.append(p)
+        self._tramo(rec, tramo)
+
+    def _tramo(self, rec, puntos):
+        if len(puntos) < 3:
+            return
+        ts = [p[0] for p in puntos]
+        ms = [p[1] for p in puntos]
+        peso = [((ts[min(i + 1, len(ts) - 1)] - ts[max(i - 1, 0)]).total_seconds()) / 2 for i in range(len(ts))]
+        r = self.RADIO_M
+        intermedias = [(sid, d) for sid, d in rec.paradas[1:-1] if ms[0] <= d - r and d + r <= ms[-1]]
+        if not intermedias:
+            return
+        # Velocidad lejos de las paradas: segundos por metro fuera de sus zonas
+        libre_t = sum(w for w, m in zip(peso, ms) if all(abs(m - d) > r for _s, d in rec.paradas))
+        libre_m = (ms[-1] - ms[0]) - 2 * r * len(intermedias)
+        if libre_t <= 0 or libre_m <= 4 * r:
+            return
+        ritmo = libre_t / libre_m
+        for sid, d in intermedias:
+            dentro = [(w, t) for w, t, m in zip(peso, ts, ms) if abs(m - d) <= r]
+            espera = sum(w for w, _t in dentro) - 2 * r * ritmo
+            espera = max(0.0, min(self.MAX_ESPERA_S, espera))
+            k = bisect.bisect_left(ms, d)
+            hora = ts[min(k, len(ts) - 1)].astimezone()
+            for clave in (clave_franja(hora), '*'):
+                self.suma[sid][clave] += espera
+                self.n[sid][clave] += 1
+
+    def resultado(self):
+        """{stop_id: {franja: [segundos medios, pasos]}} (con la fila '*' de todas las franjas)."""
+        return {sid: {k: [round(self.suma[sid][k] / n, 1), n] for k, n in por.items()}
+                for sid, por in self.n.items()}
+
+
+def modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora=None, dias=None, esperas=None):
     """Medianas por trazado, tramo, tipo de día y hora a partir de los pasos ya calculados."""
     ahora = ahora or datetime.now(timezone.utc)
     muestras = defaultdict(lambda: defaultdict(list))   # shape -> 'parada>parada' -> [(clave_franja, segundos)]
@@ -143,6 +209,8 @@ def modelo_desde_pasos(gtfs, viajes, pasos_por_viaje, ahora=None, dias=None):
     modelo = {'version': VERSION_MODELO, 'generado_utc': iso(ahora), 'dias': dias,
               'desde': iso(desde), 'hasta': iso(hasta), 'viajes': len(pasos_por_viaje), 'pasos': total_pasos,
               'tramos': tramos}
+    if esperas is not None:
+        modelo['esperas'] = esperas.resultado()
     return modelo
 
 
