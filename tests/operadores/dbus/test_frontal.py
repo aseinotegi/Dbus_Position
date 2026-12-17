@@ -6668,11 +6668,19 @@ const doc = { activeElement: null, getElementById: el, l: {}, addEventListener(t
   body: { classList: { add(c) { doc.clases.add(c); }, remove(c) { doc.clases.delete(c); } }, dataset: {
     get vista() { return vista; }, set vista(v) { vista = v; observadores.forEach((f) => f()); } } }, clases: new Set() };
 globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; } observe() { observadores.push(this.fn); } disconnect() { observadores.splice(observadores.indexOf(this.fn), 1); } };
+// El historial como el del navegador: back() es asíncrono y avisa con popstate; los oyentes en captura van antes (como en window)
 const guardados = [], pops = [];
-globalThis.addEventListener = (tipo, fn) => { if (tipo === 'popstate') pops.push(fn); };
-globalThis.removeEventListener = (tipo, fn) => { const i = pops.indexOf(fn); if (i >= 0) pops.splice(i, 1); };
+globalThis.addEventListener = (tipo, fn, cap) => { if (tipo === 'popstate') pops.push({ fn, cap: !!cap }); };
+globalThis.removeEventListener = (tipo, fn) => { const i = pops.findIndex((x) => x.fn === fn); if (i >= 0) pops.splice(i, 1); };
 const pila = [{}];
-globalThis.history = { get state() { return pila[pila.length - 1]; }, pushState(x) { pila.push(x); }, back() { pila.pop(); } };
+let seguirCerrado = 0;
+globalThis.addEventListener('popstate', () => { seguirCerrado++; });     // como seguir.js: cualquier popstate cerraría el seguimiento
+function popstate() {
+  const e = { parado: false, stopImmediatePropagation() { this.parado = true; }, stopPropagation() { this.parado = true; } };
+  for (const l of [...pops.filter((x) => x.cap), ...pops.filter((x) => !x.cap)]) { if (e.parado) break; l.fn(e); }
+}
+globalThis.history = { get state() { return pila[pila.length - 1]; }, pushState(x) { pila.push(x); },
+  back() { setTimeout(() => { if (pila.length > 1) pila.pop(); popstate(); }, 0); } };
 globalThis.localStorage = { getItem: () => null, setItem: (k) => guardados.push(k), removeItem: (k) => guardados.push(k) };
 const { Chincheta, puntoDelMapa, textoChincheta } = await import(dir + '/chincheta.js');
 
@@ -6845,13 +6853,43 @@ const ti = llDe(cpi.x - 10, cpi.y);
 confirmar();
 out.inicialMovida = { ...leer(r), esperado: ti };
 // `cancelar()` desde fuera cierra sin avisar y quita su entrada del historial; Atrás es «Cancelar»
+await espera(20);                                     // back() es asíncrono: que acaben los de los cierres de antes
+const antesDeAbrir = pila.length;
 r = abrir();
-const enHistorial = pila.length;
+const abierta = pila.length;
 r.control.cancelar();
-out.cancelarFuera = { ...leer(r), historial: [enHistorial, pila.length] };
+await espera(20);
+out.cancelarFuera = { ...leer(r), historial: [antesDeAbrir, abierta, pila.length] };
 r = abrir();
-pila.pop(); [...pops].forEach((f) => f({}));
-out.atras = { ...leer(r), escuchas: pops.length };
+seguirCerrado = 0;
+pila.pop(); popstate();
+out.atras = { ...leer(r), seguir: seguirCerrado };
+await espera(20);
+
+// El back() de un cierre llega tarde: abrir otra vez enseguida no puede cerrarse sola, ni tocar el seguimiento de un bus
+seguirCerrado = 0;
+r = abrir(); r.control.cancelar();
+r = abrir();
+await espera(30);
+out.dosVeces = { ...leer(r), seguir: seguirCerrado };
+Chincheta.cerrar();
+await espera(30);
+seguirCerrado = 0;
+r = abrir(); el('chincheta-cancelar').onclick();
+const r2 = abrir();
+await espera(30);
+out.cancelarYAbrir = { ...leer(r2), primero: r.cancelado, seguir: seguirCerrado };
+r2.control.cancelar();
+await espera(30);
+out.seguirTrasCerrar = seguirCerrado;
+// Escape solo desde la barra o la chincheta
+r = abrir();
+doc.activeElement = { closest: () => null };
+(doc.l.keydown || []).forEach((f) => f({ key: 'Escape' }));
+out.escapeFuera = leer(r);
+doc.activeElement = el('chincheta-barra'); el('chincheta-barra').closest = (q) => (q.includes('chincheta-barra') ? el('chincheta-barra') : null);
+(doc.l.keydown || []).forEach((f) => f({ key: 'Escape' }));
+out.escapeBarra = leer(r);
 
 // Lo puro: nombre con la parada más cercana (< 300 m) y fuera
 out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])),
@@ -7037,10 +7075,30 @@ class TestChincheta349(unittest.TestCase):
         v = self.s['cancelarFuera']
         self.assertFalse(v['abierta'] or v['barra'] or v['pin'], v)
         self.assertEqual(v['cancelado'], 0, 'cancelar() lo llama quien abrió: no vuelve a avisar')
-        self.assertEqual(v['historial'][1], v['historial'][0] - 1, 'quita su entrada del historial')
+        self.assertEqual(v['historial'], [v['historial'][0], v['historial'][0] + 1, v['historial'][0]], 'pone una entrada en el historial y la quita')
         a = self.s['atras']
         self.assertFalse(a['abierta'] or a['barra'], a)
-        self.assertEqual((a['cancelado'], a['escuchas']), (1, 0), 'Atrás es «Cancelar»')
+        self.assertEqual(a['cancelado'], 1, 'Atrás es «Cancelar»')
+        self.assertEqual(a['seguir'], 0, 'el Atrás que cierra la chincheta no llega al seguimiento de un bus')
+
+    def test_abrir_justo_despues_de_cerrar_no_se_cierra_sola(self):
+        # Revisor de #355: el history.back() asíncrono del cierre llegaba a la sesión siguiente como «Atrás» y a seguir.js
+        for caso in ('dosVeces', 'cancelarYAbrir'):
+            v = self.s[caso]
+            self.assertTrue(v['abierta'] and v['barra'], f'{caso}: la segunda chincheta se ha cerrado sola ({v})')
+            self.assertEqual(v['cancelado'], 0, f'{caso}: la segunda no debe recibir alCancelar ({v})')
+            self.assertEqual(v['seguir'], 0, f'{caso}: el back() del cierre no puede llegar a seguir.js ({v})')
+        self.assertEqual(self.s['cancelarYAbrir']['primero'], 1)
+        self.assertEqual(self.s['seguirTrasCerrar'], 0, 'cerrar desde fuera tampoco avisa a seguir.js')
+
+    def test_escape_solo_desde_la_chincheta_o_su_barra(self):
+        self.assertTrue(self.s['escapeFuera']['abierta'], 'Escape con el foco en otra parte no cancela')
+        self.assertFalse(self.s['escapeBarra']['abierta'], 'Escape en la barra cancela')
+        self.assertEqual(self.s['escapeBarra']['cancelado'], 1)
+
+    def test_la_barra_va_antes_que_la_chincheta_al_tabular(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertLess(html.index('id="chincheta-barra"'), html.index('id="mapa"'), 'la barra, antes del mapa en el orden del tabulador')
 
     def test_nombre_por_la_parada_mas_cercana_a_menos_de_300_m(self):
         self.assertEqual(self.s['puro']['cerca']['parada'], 'Boulevard')

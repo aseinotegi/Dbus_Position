@@ -35,12 +35,19 @@ export const esToque = (abajo, arriba, mapaMovido) => !!abajo && !abajo.enMovimi
 
 // Un solo modo a la vez: el estado vive aquí dentro (la app lo junta todo en un ámbito en las pruebas: nombres de arriba únicos)
 export const Chincheta = (() => {
-  let dep = null, s = null;
+  let dep = null, s = null, backsPropios = 0;
   const $ = (id) => dep.doc.getElementById(id);
 
   // La app da el mapa, el estado (paradas en `estado.todas`) y las marcas que compiten por el toque (las de paradas.js)
   function iniciar({ estado, L, mapa, candidatos = () => [], doc = globalThis.document, reloj = () => Date.now() }) {
     dep = { estado, L, mapa, candidatos, doc, reloj };
+    /* Atrás. Un solo oyente para siempre, en captura (va antes que el de seguir.js): el popstate del history.back() con que se cierra llega
+       tarde, quizá con otra chincheta ya abierta, y no es de nadie: se descuenta y no sigue. Un Atrás de la persona con la chincheta abierta
+       es «Cancelar» y tampoco sigue (la entrada de debajo es la de antes de abrir: el seguimiento de un bus no se toca) */
+    globalThis.addEventListener?.('popstate', (e) => {
+      if (backsPropios > 0) { backsPropios--; e.stopImmediatePropagation?.(); return; }
+      if (s?.historial) { s.historial = false; e.stopImmediatePropagation?.(); cancelar(); }
+    }, true);
     $('chincheta-cancelar').onclick = () => cancelar();
     $('chincheta-confirmar').onclick = () => confirmar();
   }
@@ -120,10 +127,11 @@ export const Chincheta = (() => {
 
   // ⌖ durante el modo: con una posición precisa (ya o en ESPERA_PRECISA_MS) se cierra y se usa la ubicación; con una aproximada, el modo sigue
   function alUbicacion() {
-    const { estado, reloj } = dep, hasta = reloj() + ESPERA_PRECISA_MS;
+    if (!s) return;
+    const { estado, reloj } = dep, hasta = reloj() + ESPERA_PRECISA_MS, sesion = s;
     clearInterval(s.espera);
     const mirar = () => {
-      if (!s) return;
+      if (s !== sesion) return;
       if (ubicacionUtil(estado.yo)) { const f = s.alUsarUbicacion || s.alCancelar; cerrar(); f?.(); return; }   // en `estado.yo` solo entra una precisa
       if (reloj() > hasta) clearInterval(s.espera);
     };
@@ -150,7 +158,7 @@ export const Chincheta = (() => {
     escuchar(cont, 'click', clic, true);
     escuchar(cont, 'dblclick', (e) => { if (e.target?.closest?.('.leaflet-pane')) e.stopPropagation(); }, true);   // doble toque: ni zoom ni chincheta extra
     escuchar(doc, 'pointermove', moverPuntero, true);
-    escuchar(doc, 'keydown', (e) => { if (e.key === 'Escape') cancelar(); });
+    escuchar(doc, 'keydown', (e) => { if (e.key === 'Escape' && doc.activeElement?.closest?.('#chincheta-barra, .chincheta-marca')) cancelar(); });
     escuchar(btn, 'click', alUbicacion);
     const empieza = () => { s.arrastrando = true; }, acaba = () => { s.arrastrando = false; };
     mapa.on('dragstart', empieza); mapa.on('moveend', acaba);
@@ -166,7 +174,6 @@ export const Chincheta = (() => {
     if (h?.pushState) {
       h.pushState({ ...(h.state || {}), chincheta: true }, '');
       sesion.historial = true;
-      escuchar(globalThis, 'popstate', () => { sesion.historial = false; cancelar(); });
     }
     if (inicial && Number.isFinite(inicial.lat) && Number.isFinite(inicial.lon)) colocar(inicial.lat, inicial.lon, null, false);
     doc.body.classList.add('con-chincheta');
@@ -185,7 +192,7 @@ export const Chincheta = (() => {
     v.quitar.forEach((f) => f());
     clearInterval(v.espera); clearTimeout(v.anuncio);
     v.pin?.remove();
-    if (v.historial && globalThis.history?.state?.chincheta) globalThis.history.back();
+    if (v.historial) { backsPropios++; globalThis.history.back(); }     // su popstate lo descuenta el oyente de iniciar()
     const { doc } = dep;
     doc.body.classList.remove('con-chincheta');
     $('chincheta-barra').hidden = true;

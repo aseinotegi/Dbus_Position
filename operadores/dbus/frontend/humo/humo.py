@@ -5084,6 +5084,15 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         d = leer(pag)
         if d['barra'] or d['pin'] or (d['res'] or {}).get('cancelado') != 1 or (d['res'] or {}).get('confirmado'):
             fallos.append(f'{donde}: cambiar de pestaña debe cerrar la chincheta como «Cancelar» ({d})')
+        # Revisor de #355: abrir justo después de cerrar (Cancelar) no se cierra sola por el history.back() del cierre
+        pag.evaluate(ABRIR_CHINCHETA)
+        pag.click('#chincheta-cancelar')
+        pag.evaluate(ABRIR_CHINCHETA)
+        pag.wait_for_timeout(600)
+        d = leer(pag)
+        if not d['barra'] or (d['res'] or {}).get('cancelado'):
+            fallos.append(f'{donde}: abrir la chincheta justo después de cancelarla la cierra sola ({d})')
+        pag.click('#chincheta-cancelar')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: zona aproximada: {e}')
     ctx.close()
