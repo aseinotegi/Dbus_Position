@@ -33,6 +33,8 @@ RADIO_ANCLA_M = 25.0          # a menos de esto de una parada o semáforo, el bu
 DIST_SEMAFORO_M = 20.0        # semáforo a menos de esto del trazado: está en el camino del bus
 JUNTAR_SEMAFOROS_M = 30.0     # varios nodos de un mismo cruce cuentan como un semáforo
 HASTA_ANCLA_M = 100.0         # si el bus tiene que esperar, avanza como mucho esto hasta una parada o semáforo
+# Marcha visible (#334, candidato M): en marcha siempre a esta velocidad; el tiempo que sobra, esperando en las anclas
+V_MARCHA_MS = 9.0             # 32,4 km/h, dentro de los 30–50 km/h que pide el director
 
 
 def semaforos_en_recorrido(rec, semaforos, paradas_m=(), max_dist=DIST_SEMAFORO_M):
@@ -96,6 +98,38 @@ def perfil_tramo(a, b, duracion, espera, semaforos):
     return puntos
 
 
+def perfil_tramo_marcha(a, b, duracion, anclas_internas, v=V_MARCHA_MS):
+    """[(segundo, metros)] del tramo de ``a`` a ``b`` en ``duracion`` s yendo a ``v`` entre anclas (paradas y
+    semáforos) y esperando en ellas (#334). De cada ancla sale cuando la recta del modelo (ritmo uniforme) le deja a la
+    par a mitad del segmento siguiente; si un segmento no cabe a ``v``, sale en cuanto llega y va lo bastante rápido
+    para llegar a la hora de la recta (o, si ya va tarde, a ``v``, y lo absorben las esperas siguientes). Si el tramo
+    entero no cabe a ``v`` (tramo rápido), va a ritmo uniforme, sin esperas. Acaba en (duracion, b)."""
+    largo = b - a
+    dur = max(1e-3, float(duracion))
+    if largo <= 0 or largo / dur >= v:
+        return [(0.0, a), (dur, b)]
+    xs = [a] + [x for x in sorted(anclas_internas) if a + 1.0 < x < b - 1.0] + [b]
+
+    def recta(x):
+        return dur * (x - a) / largo
+    puntos = [(0.0, a)]
+    t = 0.0
+    for x1, x2 in zip(xs, xs[1:]):
+        tau = (x2 - x1) / v
+        salida = max(t, (recta(x1) + recta(x2)) / 2 - tau / 2)
+        if salida > t:
+            puntos.append((salida, x1))
+        llegada = salida + tau
+        objetivo = dur if x2 == b else recta(x2)
+        if llegada > objetivo > salida:
+            llegada = objetivo                  # el segmento no cabe a v: más rápido, para llegar a su hora
+        puntos.append((llegada, x2))
+        t = llegada
+    if t < dur:
+        puntos.append((dur, b))                 # espera en la parada de llegada hasta la hora del modelo
+    return puntos
+
+
 @dataclass
 class Curva:
     """Posición prevista (metros) frente al tiempo (segundos desde el origen de la curva), por tramos lineales."""
@@ -137,13 +171,15 @@ class Curva:
         return t2 if m2 <= m1 else t1 + (t2 - t1) * (m - m1) / (m2 - m1)
 
 
-def construir_curva(rec, metros, tiempo_tramo, espera_parada, semaforos_m, t_local, horizonte_s, tope=None):
+def construir_curva(rec, metros, tiempo_tramo, espera_parada, semaforos_m, t_local, horizonte_s, tope=None,
+                    marcha=False):
     """Curva desde el inicio del tramo que contiene ``metros`` hasta ``tope`` o hasta ``horizonte_s`` segundos más
     allá de ``metros``.
 
     ``tiempo_tramo(i, t_local) -> (segundos, fuente)``: duración del tramo i (de la parada i a la i+1).
     ``espera_parada(i, t_local) -> segundos``: espera típica en la parada i. ``t_local``: hora del bus en ``metros``.
-    Se pasa a la franja siguiente con la hora de llegada a cada tramo, como ``Predictor.avanzar``."""
+    Se pasa a la franja siguiente con la hora de llegada a cada tramo, como ``Predictor.avanzar``. Con ``marcha``
+    (#334), el perfil es el de ``perfil_tramo_marcha`` (``espera_parada`` no se usa)."""
     tope = rec.largo if tope is None else min(rec.largo, tope)
     n = len(rec.paradas)
     curva = Curva()
@@ -157,9 +193,12 @@ def construir_curva(rec, metros, tiempo_tramo, espera_parada, semaforos_m, t_loc
         hora = t_local if t_en_metros is None else t_local + timedelta(seconds=t - t_en_metros)
         dur, fuente = tiempo_tramo(k, hora)
         curva.fuentes.append(fuente)
-        con_pausas = 1 <= k < n - 1
-        espera = espera_parada(k, hora) if con_pausas else 0.0
-        perfil = perfil_tramo(a, b, dur, espera, sems if con_pausas else ())
+        if marcha:
+            perfil = perfil_tramo_marcha(a, b, dur, sems) if 0 <= k < n - 1 else [(0.0, a), (dur, b)]
+        else:
+            con_pausas = 1 <= k < n - 1
+            espera = espera_parada(k, hora) if con_pausas else 0.0
+            perfil = perfil_tramo(a, b, dur, espera, sems if con_pausas else ())
         for (t1, m1), (t2, m2) in zip(perfil, perfil[1:]):
             if m2 == m1 and t2 > t1 and m1 < tope:
                 curva.pausas.append((t + t1, t + t2, m1))
@@ -220,6 +259,7 @@ class Dibujo:
     lista_anclas: list
     base: float | None = None
     hasta_ancla: float = HASTA_ANCLA_M
+    marcha: bool = False
     cap: float = field(init=False)
     espera_hacia: float | None = field(init=False)
 
@@ -234,7 +274,9 @@ class Dibujo:
             siguiente = ancla_siguiente(self.lista_anclas, self.base)
             if anterior is not None and self.base - anterior <= RADIO_ANCLA_M:
                 self.espera_hacia = self.base               # ya está en una parada o semáforo: espera ahí
-            elif siguiente is not None and siguiente - self.base <= self.hasta_ancla and siguiente <= self.tope:
+            elif (siguiente is not None and siguiente <= self.tope
+                  and (self.marcha or siguiente - self.base <= self.hasta_ancla)):
+                # sigue hasta la parada o semáforo y espera allí (con ``marcha``, esté a la distancia que esté)
                 self.espera_hacia = siguiente
             else:
                 self.espera_hacia = self.base
@@ -258,7 +300,8 @@ class Dibujo:
         if self.espera_hacia is None or self.espera_hacia <= self.base:
             return max(m, self.base)
         s = max(0.0, (instante - self.recibido).total_seconds())
-        return max(m, min(self.espera_hacia, self.base + V_CRUCERO_MS * s))
+        v = V_MARCHA_MS if self.marcha else V_CRUCERO_MS
+        return max(m, min(self.espera_hacia, self.base + v * s))
 
     def en_pausa(self, instante):
         """True si en ``instante`` el bus está detenido en una parada o semáforo."""
@@ -266,8 +309,13 @@ class Dibujo:
         return m == self.posicion(instante + timedelta(seconds=1)) and any(
             abs(a - m) <= RADIO_ANCLA_M for a in self.lista_anclas)
 
-    def plan(self, instante, horizonte_s=30, paso_s=2):
-        """[(segundos desde ``instante``, metros)] de los próximos ``horizonte_s`` s, para que el navegador mueva el
-        bus por tiempo (con sus pausas) en vez de perseguir un objetivo que cambia cada 15 s."""
-        return [(s, round(self.posicion(instante + timedelta(seconds=s)), 1))
-                for s in range(0, int(horizonte_s) + 1, paso_s)]
+    def plan(self, instante, horizonte_s=30, paso_s=1):
+        """Plan para el navegador (contrato de la ficha del candidato M, #334): ``{'paso_s', 'metros'}``, con
+        ``metros[i]`` = dónde debe estar el bus ``i · paso_s`` s después de ``instante``, hasta ``horizonte_s``.
+        Monótono; valores iguales seguidos = espera; entre dos valores, interpolación lineal."""
+        metros, anterior = [], None
+        for i in range(int(horizonte_s // paso_s) + 1):
+            m = round(self.posicion(instante + timedelta(seconds=i * paso_s)), 1)
+            anterior = m if anterior is None else max(anterior, m)
+            metros.append(anterior)
+        return {'paso_s': paso_s, 'metros': metros}

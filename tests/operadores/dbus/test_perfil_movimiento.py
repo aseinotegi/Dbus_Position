@@ -140,10 +140,75 @@ class TestDondeEspera(unittest.TestCase):
             anterior = m
 
     def test_plan_para_el_navegador(self):
+        # Contrato de la ficha del candidato M (#334): 31 valores, uno por segundo, monótonos; el primero es lo dibujado
         d = self.dibujo(PARADAS_M[1] + 10)
-        plan = d.plan(d.recibido, horizonte_s=30, paso_s=5)
-        self.assertEqual([s for s, _m in plan], [0, 5, 10, 15, 20, 25, 30])
-        self.assertEqual([m for _s, m in plan], sorted(m for _s, m in plan))
+        plan = d.plan(d.recibido)
+        self.assertEqual(plan['paso_s'], 1)
+        self.assertEqual(len(plan['metros']), 31)
+        self.assertEqual(plan['metros'], sorted(plan['metros']))
+        self.assertAlmostEqual(plan['metros'][0], d.posicion(d.recibido), delta=0.05)
+        self.assertAlmostEqual(plan['metros'][30], d.posicion(d.recibido + timedelta(seconds=30)), delta=0.05)
+
+
+class TestMarcha(unittest.TestCase):
+    """Orden #334: en marcha siempre a la misma velocidad (30–50 km/h); solo para en paradas y semáforos."""
+
+    def tramos(self, puntos):
+        return [((t2 - t1), (m2 - m1)) for (t1, m1), (t2, m2) in zip(puntos, puntos[1:]) if t2 > t1]
+
+    def test_va_a_velocidad_de_marcha_y_espera_solo_en_las_anclas(self):
+        p = pm.perfil_tramo_marcha(0.0, 300.0, 90.0, [80.0, 190.0])
+        self.assertEqual(p[0], (0.0, 0.0))
+        self.assertEqual(p[-1], (90.0, 300.0), 'llega a la parada siguiente a la hora del modelo')
+        for (t1, m1), (t2, m2) in zip(p, p[1:]):
+            if m2 > m1:
+                self.assertAlmostEqual((m2 - m1) / (t2 - t1), pm.V_MARCHA_MS, delta=1e-6)
+            else:
+                self.assertIn(m1, (0.0, 80.0, 190.0, 300.0), 'solo espera en una parada o semáforo')
+
+    def test_sale_a_la_par_de_la_recta_a_mitad_de_camino(self):
+        dur, largo = 90.0, 300.0
+        p = pm.perfil_tramo_marcha(0.0, largo, dur, [80.0, 190.0])
+        curva = pm.Curva(ts=[t for t, _ in p], ms=[m for _, m in p])
+        for x1, x2 in ((0.0, 80.0), (80.0, 190.0), (190.0, 300.0)):
+            mitad = (dur * x1 / largo + dur * x2 / largo) / 2
+            self.assertAlmostEqual(curva.posicion(mitad), (x1 + x2) / 2, delta=0.5)
+
+    def test_tramo_rapido_a_ritmo_uniforme(self):
+        self.assertEqual(pm.perfil_tramo_marcha(0.0, 300.0, 20.0, [150.0]), [(0.0, 0.0), (20.0, 300.0)])
+
+    def test_gps_nuevo_por_detras_sigue_a_la_siguiente_parada_aunque_este_lejos(self):
+        pred = PredictorFijo()
+        pred.tiempo_tramo = lambda *a: (60.0, 'prueba')
+        base = PARADAS_M[4] + 40                     # en marcha, con S5 a 160 m (más que los 100 m de A)
+        d = pred.dibujo('S', REC, PARADAS_M[2] + 30, T0, T0, 240, limite_m=PARADAS_M[7], base=base, marcha=True)
+        self.assertEqual(d.espera_hacia, PARADAS_M[5])
+        anterior = d.posicion(d.recibido)
+        for s in range(1, 200):
+            m = d.posicion(d.recibido + timedelta(seconds=s))
+            v = m - anterior
+            if v < 0.5:
+                self.assertTrue(en_ancla(m, d.lista_anclas), f'quieto a media calle en {m:.0f} m (s={s})')
+            elif v < pm.V_MARCHA_MS - 0.5:                # solo en el segundo en que llega o sale de un ancla
+                self.assertTrue(en_ancla(m, d.lista_anclas) or en_ancla(anterior, d.lista_anclas),
+                                f'se arrastra a {v:.1f} m/s en {m:.0f} m')
+            anterior = m
+
+    def test_entre_dos_gps_en_marcha_o_en_un_ancla(self):
+        sem = [PARADAS_M[2] + 90, PARADAS_M[4] + 120]
+        pred = PredictorFijo(sem)
+        pred.tiempo_tramo = lambda *a: (70.0, 'prueba')            # ~10 km/h de media: sobra tiempo
+        d = pred.dibujo('S', REC, PARADAS_M[1] + 60, T0, T0 + timedelta(seconds=100), 240,
+                        limite_m=PARADAS_M[7], marcha=True)
+        anterior = d.posicion(d.recibido)
+        for s in range(1, 120):
+            m = d.posicion(d.recibido + timedelta(seconds=s))
+            if m - anterior < 0.5:
+                self.assertTrue(en_ancla(m, d.lista_anclas) or abs(m - d.m0) < 1e-6, f'quieto en {m:.0f} m')
+            elif m - anterior < pm.V_MARCHA_MS - 0.5:     # solo en el segundo en que llega o sale de un ancla
+                self.assertTrue(en_ancla(m, d.lista_anclas) or en_ancla(anterior, d.lista_anclas)
+                                or abs(anterior - d.m0) < 1e-6, f'se arrastra en {m:.0f} m')
+            anterior = m
 
 
 class TestSemaforos(unittest.TestCase):
