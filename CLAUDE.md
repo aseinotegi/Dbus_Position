@@ -34,6 +34,7 @@ issue, dice desde cuándo se aplica y contesta allí cuando la cumple.
 | **uso** | Mide los límites de 5 h y semanal; en «pausa» bloquea lanzar agentes y programa en cron la reanudación | haiku |
 | **lanzamiento** | Temporal: fichas de las tiendas, privacidad, formularios, normas de Apple y Google | sonnet |
 | **estratega** | Mano derecha del director y departamento de producto: piensa cada idea y decisión (interacción, casos difíciles, plan de entrega por zonas, lugar en la cola), critica la interfaz sobre capturas, mira competencia, tecnologías y skills y cómo vender la app. Solo propone; no ejecuta | fable |
+| **archivero** | Cuida los issues, el libro de instrucciones del proyecto: revisa cada issue nuevo (forma, duplicados, enlaces) y repasa los abiertos para cerrar lo hecho o sustituido y recortar lo obsoleto. Las órdenes del director solo las propone | opus |
 
 **Modelos** (decisión del director, 10/12/2026): pensar, decidir y revisar, y medir la calidad de los modelos, es
 de Fable u Opus; Sonnet solo ejecuta, y solo tareas que el estratega o el maestro han dejado bien definidas (issue
@@ -70,7 +71,7 @@ Decisión del director del 13/12/2026, a prueba hasta el viernes 18/12 (ese día
 desde la primera tarea lanzada después del 13/12 a las 10:00.
 
 - **Como mucho tres agentes de desarrollo a la vez** (frontend, backend, operacion, investigador…), varios del mismo
-  oficio si hace falta. Revisor, probador, estratega y uso no cuentan. Con «ahorro», uno; con «pausa», ninguno.
+  oficio si hace falta. Revisor, probador, estratega, archivero y uso no cuentan. Con «ahorro», uno; con «pausa», ninguno.
 - **Nunca dos a la vez sobre los mismos ficheros**: el encargo declara los ficheros que tocará; si coinciden con otro
   en curso, espera.
 - **El mismo agente de principio a fin**: quien empieza una tarea hace todas sus vueltas de revisor y probador, en una
@@ -109,6 +110,7 @@ desde la primera tarea lanzada después del 13/12 a las 10:00.
 
 1. **Maestro**: issue en GitHub con problema, criterio de aceptación, dueño (etiqueta `zona:<agente>`), ID
    (Qxx, Ax, 1h…) y dependencias. Etiqueta de estado: `en-curso`, `bloqueado`, `espera-director`.
+   El **archivero** revisa cada issue nuevo y repasa los abiertos al empezar la jornada (guía: [issues](docs/equipo/issues.md)).
 2. **Dueño**: rama `<agente>/<tema>` desde main (la rama permanente de experimentos es
    `modelos-investigador/experimentos`), cambio con su prueba de regresión, PR con la plantilla completa y
    `Closes #N`. Devuelve al maestro el resumen de entrega (abajo).

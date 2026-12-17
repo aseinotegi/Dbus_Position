@@ -113,6 +113,9 @@
     "lanzamiento": [
       "docs/lanzamiento/**",
       "operadores/dbus/frontend/legal/**"
+    ],
+    "archivero": [
+      "docs/equipo/issues.md"
     ]
   }
 }
