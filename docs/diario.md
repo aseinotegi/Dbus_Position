@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — «Para qué sirve» en Información (0.86.0, #382; premios #331, punto 2 de la lista B)
+
+- **Qué:** frontend-fichas-1 añade la sección con hechos comprobables en el repositorio y enlaza las metas 11.2 y 16.10 de los ODS. Entran también las dos propuestas del probador en #380: Open Data Euskadi arriba y el interlineado de la lista de fuentes. «Privacidad» queda fuera hasta que decida el director, porque puede leerse como un texto legal.
+- **Revisor:** tres vueltas. La segunda la paró una coma en euskera. En la tercera la rama chocaba con main y la CI no había corrido.
+- **Probador:** CAMBIOS en la primera vuelta: en el ordenador quedaba una línea en blanco tras las fuentes de una sola línea, por un `min-height` en `li`. Pidió cambiar «responde a» por «contribuye a», porque las metas son compromisos de los Estados. En la segunda vuelta, APTO en 24 combinaciones.
+- **Propuestas abiertas:** «texto grande y botones grandes» repite «grande». Y el «Escríbenos» del aviso legal no casa con «lo desarrollo yo»; es un texto legal, así que lo decide el director.
+
 ## 18/12/2026 — La medida de P3 comprueba que B y el candidato usan los mismos semáforos (#384, #358)
 
 - **Qué:** el evaluador guarda en la salida las huellas de las dos listas de semáforos: la del fichero y la de los puntos normalizados. Si los puntos no coinciden, las variantes de P3 no se miden. Lo pedía la adenda 2 antes del único intento de W.
