@@ -286,6 +286,9 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
   Precisada en la vuelta 3, también antes de que hubiera código o medida de W:
   - en el cambio 3′, ningún suelto, absorbido o ancla, une a una pareja de anclas (con un ejemplo);
   - la medida comprueba con huellas que B y el candidato usan la misma lista de semáforos.
+- **Único intento de W** (18/12/2026, investigación): W no cumple. Falla A, B (esperas de más de 46 s), el error
+  mediano y el p90 y MAPA-DETRÁS por línea. No hay veredicto ni más variantes con estos límites. Cifras en
+  [el intento de W](E-2026-12-17-P3-W-investigacion.md).
 
 ## Aclaraciones del método (17/12/2026, tras la revisión de #369, antes de medir ninguna variante)
 
