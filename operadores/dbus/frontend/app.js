@@ -274,6 +274,16 @@ lm.ajustarParadasVisibles();
 })();
 
 /* ------------------------------------------------------------------ información e idioma */
+// #400: cambiar de idioma ya no recarga (i18n.js): cada vista vuelve a pintar lo suyo con lo que ya tiene. La ubicación, la pestaña,
+// lo abierto y el encuadre siguen como estaban; la ficha de parada se vuelve a abrir sin mover el mapa
+globalThis.addEventListener('garaiz:idioma', () => {
+  pintarChips(); pintar(); pintarTrenes(); lm.pintarMias(); seguir.pintar(); botonUbicacion.repintar(); lineas.repintar(); favoritos.pintar({ pedir: false });
+  if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
+  if (document.body.dataset.vista === 'cerca') cargarCercanas(false);
+  const ids = estado.paradaAbierta?.ids.join(), c = mapa.getCenter(), z = mapa.getZoom();       // una estación son varios andenes
+  const p = ids && ((estado.estaciones || []).find((x) => (x.ids || [x.id]).join() === ids) || estado.todas.find((x) => x.id === ids));
+  if (p) { abrirParadaDe(p); mapa.setView(c, z, { animate: false }); }
+});
 // Información: cuarta pestaña de la barra (también desde los créditos); «ES ▾» en la cabecera y la fila de idiomas cambian el idioma
 iniciarInformacion({ abrirVista });
 bici.iniciar();

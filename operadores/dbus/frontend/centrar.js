@@ -40,9 +40,9 @@ export function centroVisible(caja, m) {
   };
 }
 
-// Mueve el mapa para que `latlng` quede en el centro de lo visible, con `zoom`. `obstaculos` y `vista` se inyectan en las
-// pruebas; en la app salen del documento. Sin animación si la persona pide menos movimiento.
-export function centrarEnVisible(mapa, latlng, { zoom = ZOOM_UBICACION, obstaculos, vista, animar = true } = {}) {
+// El rectángulo del mapa que se ve de verdad (#391): la caja del mapa y lo que tapa cada lado (cabecera, barra, hojas, píldora). El
+// único sitio que lo mide, para centrar y para encuadrar. `obstaculos` y `vista` se inyectan en las pruebas; en la app salen del documento.
+export function rectVisible(mapa, { obstaculos, vista } = {}) {
   // Leaflet centra con el tamaño que cree que tiene el mapa: si la caja cambió (en el ordenador, el panel lateral) y nadie se lo
   // dijo, el punto quedaba media anchura de panel desplazado. Primero, que coincidan.
   mapa.invalidateSize?.({ pan: false });
@@ -50,7 +50,54 @@ export function centrarEnVisible(mapa, latlng, { zoom = ZOOM_UBICACION, obstacul
   const doc = globalThis.document;
   obstaculos ??= doc ? TAPAN_MAPA.map((s) => doc.querySelector(s)?.getBoundingClientRect()).filter(Boolean) : [];
   vista ??= globalThis.innerWidth ? { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight } : caja;
-  const c = centroVisible(caja, margenesTapados(caja, obstaculos, vista));
+  return { caja, m: margenesTapados(caja, obstaculos, vista) };
+}
+
+// ¿Se ve `latlng`, a `margen` px o más de los bordes de lo visible?
+// `extra`: lo que tapa además cada lado ({izq, der, arriba, abajo}, en px), como la ventana de la parada en el ordenador
+// La píldora «Activar ubicación» (arriba, de 44 px) es pequeña para contar como banda, pero tapaba el bus o la parada al encuadrar (#391)
+function bajoPildora(caja, m) {
+  const r = globalThis.document?.querySelector?.('#btn-ubicacion.pildora')?.getBoundingClientRect?.();
+  return r && r.height && r.top < caja.top + caja.height / 2 ? Math.max(0, r.bottom - caja.top - m.arriba) : 0;
+}
+const conExtra = ({ caja, m }, extra = {}) => ({ caja, m: { izq: m.izq + (extra.izq || 0), der: m.der + (extra.der || 0),
+  arriba: m.arriba + Math.max(extra.arriba || 0, bajoPildora(caja, m)), abajo: m.abajo + (extra.abajo || 0) } });
+export function dentroDeVisible(mapa, latlng, { margen = 8, extra, ...o } = {}) {
+  const { caja, m } = conExtra(rectVisible(mapa, o), extra), p = mapa.latLngToContainerPoint(latlng);
+  return p.x >= m.izq + margen && p.x <= caja.width - m.der - margen && p.y >= m.arriba + margen && p.y <= caja.height - m.abajo - margen;
+}
+
+// Encuadra `puntos` ([lat, lon]) dentro de lo visible, con `margen` px de aire en cada lado (sin animar, como el resto de encuadres)
+// `zoomMin` (#398, en el móvil): si no cabe todo a ese zoom, mandan `ancla` (la parada) y el final de `ruta` (el tramo más cercano a
+// ella), lo que quepa. Devuelve true si se ha recortado
+export function encuadrarEnVisible(mapa, puntos, { margen = 32, maxZoom = 17, extra, zoomMin, ancla, ruta = [], ...o } = {}) {
+  if (!puntos.length) return false;
+  const { caja, m } = conExtra(rectVisible(mapa, o), extra);
+  const ancho = caja.width - m.izq - m.der - 2 * margen, alto = caja.height - m.arriba - m.abajo - 2 * margen;
+  const cabe = (pts) => { const p = pts.map((q) => mapa.project(q, zoomMin)), x = p.map((a) => a.x), y = p.map((a) => a.y);
+    return Math.max(...x) - Math.min(...x) <= ancho && Math.max(...y) - Math.min(...y) <= alto; };
+  const recorta = !!(zoomMin && ancla && mapa.project && !cabe(puntos));
+  if (recorta) {          // desde la parada hacia atrás, vértice a vértice; del primero que no cabe, el trozo de su tramo que sí
+    puntos = [ancla];
+    for (let i = ruta.length - 1; i >= 0; i--) {
+      if (cabe([...puntos, ruta[i]])) { puntos.push(ruta[i]); continue; }
+      const a = puntos.at(-1), b = ruta[i], en = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      let si = 0, no = 1;
+      for (let k = 0; k < 12; k++) { const f = (si + no) / 2; if (cabe([...puntos, en(f)])) si = f; else no = f; }
+      if (si > 0) puntos.push(en(si));
+      break;
+    }
+  }
+  const lat = puntos.map((q) => q[0]), lon = puntos.map((q) => q[1]);
+  mapa.fitBounds([[Math.min(...lat), Math.min(...lon)], [Math.max(...lat), Math.max(...lon)]],
+    { paddingTopLeft: [m.izq + margen, m.arriba + margen], paddingBottomRight: [m.der + margen, m.abajo + margen], maxZoom, animate: false });
+  return recorta;
+}
+
+// Mueve el mapa para que `latlng` quede en el centro de lo visible, con `zoom`. Sin animación si la persona pide menos movimiento.
+export function centrarEnVisible(mapa, latlng, { zoom = ZOOM_UBICACION, obstaculos, vista, animar = true } = {}) {
+  const { caja, m } = rectVisible(mapa, { obstaculos, vista });
+  const c = centroVisible(caja, m);
   const p = mapa.project(latlng, zoom);
   const centro = mapa.unproject({ x: p.x - (c.x - caja.width / 2), y: p.y - (c.y - caja.height / 2) }, zoom);
   mapa.setView(centro, zoom, { animate: animar && !menosMovimiento() });
@@ -137,5 +184,7 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
   nota.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarNota(); });
   pintar();
   setInterval(pintar, 500);
-  return { pintar, abrirNota, cerrarNota, pedir, forma: () => forma };
+  // #400: al cambiar de idioma, sus textos de nuevo aunque la forma no cambie
+  const repintar = () => { forma = null; pintar(); };
+  return { pintar, repintar, abrirNota, cerrarNota, pedir, forma: () => forma };
 }

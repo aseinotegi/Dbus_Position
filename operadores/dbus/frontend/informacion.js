@@ -16,13 +16,16 @@ export function iniciarInformacion({ abrirVista }) {
     $('#texto-grande').setAttribute('aria-pressed', String(grande));
   });
   // Idioma: «ES ▾» en la cabecera (menú) y una fila visible en la bienvenida e Información. Elegir guarda y recarga.
-  $('#idioma-codigo').textContent = idioma.toUpperCase();
   const boton = $('#btn-idioma'), menu = $('#menu-idioma');
-  boton.setAttribute('aria-label', `Hizkuntza / Idioma / Language: ${IDIOMAS[idioma]}`);
-  document.querySelectorAll('button[data-idioma]').forEach((b) => {
-    if (b.dataset.idioma === idioma) b.setAttribute('aria-current', 'true');
-    b.addEventListener('click', () => cambiarIdioma(b.dataset.idioma));
-  });
+  // El idioma vigente: al arrancar y al cambiarlo, que ya no recarga (#400)
+  const marcarIdioma = () => {
+    $('#idioma-codigo').textContent = idioma.toUpperCase();
+    boton.setAttribute('aria-label', `Hizkuntza / Idioma / Language: ${IDIOMAS[idioma]}`);
+    document.querySelectorAll('button[data-idioma]').forEach((b) => (b.dataset.idioma === idioma ? b.setAttribute('aria-current', 'true') : b.removeAttribute?.('aria-current')));
+  };
+  marcarIdioma();
+  document.querySelectorAll('button[data-idioma]').forEach((b) => b.addEventListener('click', () => { cambiarIdioma(b.dataset.idioma); if (!menu.hidden) cerrar(true); }));
+  globalThis.addEventListener?.('garaiz:idioma', () => { marcarIdioma(); aplicarMarca(document, t); });
   const cerrar = (devolverFoco) => {
     const dentro = menu.contains(document.activeElement);
     menu.hidden = true; boton.setAttribute('aria-expanded', 'false');

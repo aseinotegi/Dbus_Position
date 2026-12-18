@@ -6,6 +6,10 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Idioma sin recarga** (#400): `cambiarIdioma` cambia `idioma`/`DICCIONARIO` (`let`), vuelve a traducir lo fijo (`fijos`, con la
+  clave de cada texto y atributo) y lanza `garaiz:idioma`; cada vista repinta lo suyo (app.js, hoja, Información, bienvenida). La
+  recarga perdía la ubicación (Safari vuelve a pedir el permiso), lo abierto y el origen y destino. Texto nuevo que se ponga una vez
+  al arrancar: o lo recoge `traducirPagina` (si es una clave entera) o su módulo escucha `garaiz:idioma`.
 - **Líneas, #391**: «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` y el refresco compara con
   `cercaPintado` (PR A). Desde la parte E va **debajo de Horarios**: al llegar tarde bajaba 103 px los botones bajo el dedo.
   Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
@@ -16,21 +20,14 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
-  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
-  #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
-- **#306 aplazado** (rediseño de Cerca, #386/#387): rama `frontend/foco-tapado` sin PR con `comprobar_foco_tapado`. En main no hay
-  ningún foco tapado a 360/390 px; medir con `elementFromPoint` (la geometría sola da falsos positivos: la hoja queda detrás de Líneas).
+  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
+- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
 - **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
   (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
   justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`.
-- **Pestaña Favoritos** (#174, #159, v0.72.0): «Tus paradas» y «Tus líneas» salen de Cerca y Líneas. La ★ quita con
-  «Deshacer» y el foco pasa a la fila siguiente o al título (`h2 tabindex=-1`). Las salidas de paradas guardadas solo
-  se piden con Favoritos abierto.
-- **Horarios de otro día y búhos** (C5 v0.64.0, #144, #111): la ficha de un búho que hoy no circula es la del próximo
-  día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
 ## Trampas
 - **Pruebas en fichero propio**: `tests/operadores/dbus/test_frontal_*.py` (patrón de #391). El hook de zonas lee el `zonas.json`
@@ -68,6 +65,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   ▸ del navegador desaparece y se pone a mano (`::before`); y una tabla medida solo sin Texto grande (#404, probador): en eu con
   Texto grande movía de lado toda Info. Toda tabla va en caja con `overflow-x: auto`, cabeceras que parten, y se mide en es/eu/en
   a 360 y 390 con y sin Texto grande (`comprobar_precision_ancho`). Mirar el humo de accesibilidad antes de dar un PR por listo.
+- Dar por traducido el pie del mapa con el idioma en caliente (#403, revisor): Leaflet rehace su atribución y no pasa por
+  `data-i18n` ni por `fijos`; se quedaba en castellano. Lo que pinta Leaflet (o un innerHTML que se rehace) escucha `garaiz:idioma`
+  (`removeAttribution`/`addAttribution`). El castellano se vigila también **después** del cambio: `castellano_tras_cambio` del humo.
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.

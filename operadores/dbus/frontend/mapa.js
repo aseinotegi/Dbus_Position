@@ -93,6 +93,7 @@ function creditosCompactos(L, mapa, abrirVista) {
   const creditos = mapa.attributionControl.getContainer();
   creditos.classList.add('compacta');
   creditos.setAttribute('aria-label', t('Créditos del mapa'));
+  globalThis.addEventListener?.('garaiz:idioma', () => creditos.setAttribute('aria-label', t('Créditos del mapa')));
   creditos.tabIndex = 0;
   // #139: plegados son un botón; abiertos, un grupo con sus enlaces (un botón con enlaces dentro no se lee bien). Plegados, los
   // enlaces no reciben el foco (CSS: `visibility: hidden`)
@@ -118,7 +119,11 @@ function creditosCompactos(L, mapa, abrirVista) {
 export function crearMapa(L, params, { abrirVista }) {
   const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([43.3155, -1.975], 14);   // maxZoom: lo necesita el clustering
   ponerFondo(L, mapa, params);
-  mapa.attributionControl.addAttribution(`<a href="#" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`);
+  // Leaflet rehace el pie con el texto que se le dio: al cambiar de idioma sin recargar (#400) se quita y se pone el de la lengua nueva
+  const pie = () => `<a href="#" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`;
+  let credito = pie();
+  mapa.attributionControl.addAttribution(credito);
+  globalThis.addEventListener?.('garaiz:idioma', () => mapa.attributionControl.removeAttribution(credito).addAttribution(credito = pie()));
   if (matchMedia('(max-width: 899px)').matches) creditosCompactos(L, mapa, abrirVista);
   else L.DomEvent.on(mapa.attributionControl.getContainer(), 'click', (e) => { if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); irAFuentes(abrirVista); } });
   // La «i» de la fila «Acerca de los datos» (Cerca): lleva a Información, donde están los créditos completos
