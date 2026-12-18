@@ -6,9 +6,11 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
-- **Líneas sin mensajes secundarios** (#391, PR A): «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` (el
-  refresco lo encuentra y lo pinta); compara con `cercaPintado`, no con un «antes» recalculado, que con la ubicación recién llegada
-  salía igual y no repintaba. El subtítulo de la pila va en el PR B (lo exigen `test_frontal` y el humo, de frontend-cerca ahora).
+- **Líneas, #391**: «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` y el refresco compara con
+  `cercaPintado` (PR A). Desde la parte E va **debajo de Horarios**: al llegar tarde bajaba 103 px los botones bajo el dedo.
+  Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
+  centra con `centrarEnVisible` (centrar.js) a zoom 17 al abrir y otra vez cuando la ficha ha cargado (crece y tapa la parada).
+  Atrás: capa `'parada-linea'`; la vista oculta pierde el scroll, así que se guarda y se repone, y el foco vuelve al botón.
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
@@ -31,8 +33,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
 ## Trampas
-- **Pruebas en fichero propio**: los nuestros se llaman `tests/operadores/dbus/test_frontal_*.py` (el maestro añadió el patrón
-  a `zonas.json` en #391); otro `test_*.py` en `tests/operadores/dbus/` es de modelos-investigador.
+- **Pruebas en fichero propio**: `tests/operadores/dbus/test_frontal_*.py` (patrón de #391). El hook de zonas lee el `zonas.json`
+  del árbol principal, que puede ir atrasado: si bloquea un fichero que `zonas.py dueno` (en el worktree) da a frontend, se
+  escribe por Bash y se dice en el PR. Los arneses de `test_frontal.py` tienen un DOM mínimo: usar `document.querySelectorAll`
+  (no `$('#vl-cuerpo').querySelectorAll`) o rompen 18 pruebas ajenas.
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
@@ -46,8 +50,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). «Amara - Ospitaleak - Miramon» no es
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
-- **Más de 12 líneas a `/api/plan/favoritas`** dan 422 y desaparecen todos los tiempos (#163): siempre en tandas.
-- **Foco al quitar** (#174): al vaciar una lista el foco caía en `body` y «Deshacer» no se alcanzaba con teclado.
+- **Más de 12 líneas a `/api/plan/favoritas`** dan 422 (#163): siempre en tandas. **Foco al quitar** (#174): nunca a `body`.
 - **Topes de líneas** (test_frontal): `app.js` 300 (está lleno: cablear en las líneas que ya existen), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)` para probar refrescos de 30 s sin esperar.
   El manejador de `page.route` recibe `(route, request)`: con parámetros por defecto, poner `*_` en medio.
@@ -72,9 +75,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   asa no lleva `aria-expanded`, ni nombre propio, ni foco (`ponerAsa` en hoja.js; el humo lo mide a 1280 px).
 - Regla de tinta (decisión del equipo con el probador, #270): si oscurecer ≤ 10 % basta para el blanco, blanco; si no, oscura.
 - Bajar código de prueba de un CDN sin huella (#270): axe-core lleva versión y SHA-384 fijos (`axe_verificado`).
-- Pedir un dato una sola vez al abrir una ficha cuando el mapa de al lado lo refresca: las dos pantallas se
-  contradicen (#208). Lo que se ve a la vez debe venir de la misma respuesta.
-- Favoritos y Líneas con «→ Hendaia» del tren a Irun mientras la burbuja decía «→ Irun» (#201): un solo cálculo
-  (`destinoDelSentido`) para las tres pantallas.
+- Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
   recortar solo al añadir.

@@ -191,6 +191,7 @@ const EU = {
   'Servidor ocupado: prueba en {n}\u00a0s': 'Zerbitzaria lanpetuta: saiatu {n}\u00a0s barru', 'Reintentar': 'Berriro saiatu',
   'Datos de hace menos de 1\u00a0min': 'Duela minutu bat baino gutxiagoko datuak', 'Datos de hace {n}\u00a0min': 'Duela {n}\u00a0min\u2011ko datuak', 'Datos de hace {n}\u00a0h': 'Duela {n}\u00a0h\u2011ko datuak',
   /* #349, chincheta y ⌖ sin permiso */ 'Fuera de Gipuzkoa': 'Gipuzkoatik kanpo', 'Cancelar': 'Utzi', 'Activar ubicación': 'Aktibatu kokapena', 'Ubicación desactivada': 'Kokapena desaktibatuta', 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación': 'Ezarpenak › Aplikazioak › Garaiz › Baimenak › Kokapena', 'Ajustes › Privacidad y seguridad › Localización › Garaiz': 'Ezarpenak › Pribatutasuna eta segurtasuna › Kokapen-zerbitzuak › Garaiz', 'Candado de la barra de direcciones › Ubicación › Permitir': 'Helbide-barrako giltzarrapoa › Kokapena › Baimendu',
+  /* #391 E */ 'Ver {p} en el mapa': '{p} mapan ikusi',
 };
 
 const EN = {
@@ -360,6 +361,7 @@ const EN = {
   'Servidor ocupado: prueba en {n}\u00a0s': 'Server busy: try again in {n}\u00a0s', 'Reintentar': 'Try again',
   'Datos de hace menos de 1\u00a0min': 'Data from less than 1\u00a0min ago', 'Datos de hace {n}\u00a0min': 'Data from {n}\u00a0min ago', 'Datos de hace {n}\u00a0h': 'Data from {n}\u00a0h ago',
   /* #349, chincheta y ⌖ sin permiso */ 'Fuera de Gipuzkoa': 'Outside Gipuzkoa', 'Cancelar': 'Cancel', 'Activar ubicación': 'Turn on location', 'Ubicación desactivada': 'Location off', 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación': 'Settings › Apps › Garaiz › Permissions › Location', 'Ajustes › Privacidad y seguridad › Localización › Garaiz': 'Settings › Privacy & Security › Location Services › Garaiz', 'Candado de la barra de direcciones › Ubicación › Permitir': 'Padlock in the address bar › Location › Allow',
+  /* #391 E */ 'Ver {p} en el mapa': 'Show {p} on the map',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };
