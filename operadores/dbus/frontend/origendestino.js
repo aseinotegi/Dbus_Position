@@ -204,10 +204,10 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   desde.addEventListener('click', () => { if (!abierto) abrir({ campo: 'desde' }); });
   hasta.addEventListener('input', pintarRecientes);
   $('#adv-cerrar').addEventListener('click', cerrar);
-  // Escape cierra el panel; con sugerencias abiertas, primero las sugerencias (las cierra buscalugar.js)
+  // Escape cierra el panel; con sugerencias abiertas, primero las sugerencias (las cierra buscalugar.js). Las filas fijas no son sugerencias
   $('#adv').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !abierto) return;
-    if ([...document.querySelectorAll('#adv .lugar-lista')].some((l) => !l.hidden)) return;
+    if ([...document.querySelectorAll('#adv .lugar-lista:not(.adv-fijas)')].some((l) => !l.hidden)) return;
     e.preventDefault();
     cerrar();
   });

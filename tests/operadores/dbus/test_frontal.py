@@ -8357,7 +8357,7 @@ const mem = (inicial = {}) => { const m = { ...inicial }; return { getItem: (k) 
 globalThis.localStorage = mem();
 const els = {}, enfocados = [];
 const clases = () => { const c = new Set(); return { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x), toggle: (x, f) => (f ? c.add(x) : c.delete(x)) }; };
-const OCULTOS = ['adv-cerrar', 'adv-fijas', 'adv-yo', 'od-mapa'];
+const OCULTOS = ['adv-cerrar', 'adv-fijas', 'adv-yo', 'od-mapa', 'adv-sug-desde', 'adv-sug-hasta'];
 // Los botones del historial salen de su HTML (data-i), con sus oyentes
 const botonesDe = (n) => (n.botones = [...n.innerHTML.matchAll(/data-i="(\d+)"/g)].map((m) => ({ dataset: { i: m[1] }, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; } })));
 const nodo = (id) => (els[id] ||= { id, dataset: {}, oyentes: {}, hidden: OCULTOS.includes(id), inert: false, value: '', textContent: '', innerHTML: '', scrollTop: 0, classList: clases(),
@@ -8365,7 +8365,11 @@ const nodo = (id) => (els[id] ||= { id, dataset: {}, oyentes: {}, hidden: OCULTO
   focus() { if (this.hidden) return; document.activeElement = this; enfocados.push(id); (this.oyentes.focus || []).forEach((f) => f()); },     // oculto, no recibe el foco
   select() {}, getBoundingClientRect: () => ({ top: 0, bottom: 0 }), closest: () => null });
 const disparar = (id, ev, e = {}) => (nodo(id).oyentes[ev] || []).forEach((f) => f({ preventDefault() {}, ...e }));
-globalThis.document = { body: { dataset: { vista: 'cerca' } }, activeElement: null, querySelector: (s) => nodo(s.replace('#', '')), querySelectorAll: () => [] };
+// Las listas del panel (Escape las mira): las fijas de Origen también llevan la clase `lugar-lista`
+const LISTAS = { 'adv-fijas': 'lugar-lista adv-fijas', 'adv-sug-desde': 'lugar-lista', 'adv-sug-hasta': 'lugar-lista' };
+const conClase = (sel) => { const [, cls, no] = sel.match(/^#adv \.([\w-]+)(?::not\(\.([\w-]+)\))?$/) || [];
+  return cls ? Object.entries(LISTAS).filter(([, c]) => c.split(' ').includes(cls) && !(no && c.split(' ').includes(no))).map(([id]) => nodo(id)) : []; };
+globalThis.document = { body: { dataset: { vista: 'cerca' } }, activeElement: null, querySelector: (s) => nodo(s.replace('#', '')), querySelectorAll: conClase };
 const oyentes = {};
 globalThis.addEventListener = (e, f) => { (oyentes[e] ||= []).push(f); };
 globalThis.dispatchEvent = (ev) => { (oyentes[ev.type] || []).forEach((f) => f(ev)); return true; };
@@ -8523,6 +8527,9 @@ disparar('adv-cerrar', 'click');
 const fijas = () => ({ fijas: !nodo('adv-fijas').hidden, yo: !nodo('adv-yo').hidden, mapa: !nodo('adv-mapa').hidden, recientes: !nodo('adv-recientes').hidden });
 nodo('adv-desde').focus();                       // tocar «Desde dónde» en reposo abre el panel con el foco ahí
 r.fijas = { abierto: panel.abierto(), foco: document.activeElement?.id, diceUbicacion: fijas() };
+disparar('adv', 'keydown', { key: 'Escape' });      // las filas fijas no son sugerencias: Escape cierra el panel igual (humo de #386)
+r.fijas.escape = { abierto: panel.abierto(), foco: document.activeElement?.id };
+nodo('adv-desde').focus();
 escribir('Amara');
 r.fijas.conEscrito = fijas();
 disparar('adv-yo', 'click');
@@ -8674,6 +8681,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertEqual(x['origen'], '')
         self.assertFalse(x['fijas'], 'con el foco en Destino, sin las filas de Origen')
         self.assertEqual((self.s['fijas']['abierto'], self.s['fijas']['foco']), (True, 'adv-desde'), 'tocar «Desde dónde» en reposo también abre, con el foco ahí')
+        self.assertEqual(self.s['fijas']['escape'], {'abierto': False, 'foco': 'adv-hasta'}, 'con las filas fijas a la vista, Escape cierra el panel')
 
     def test_escape_devuelve_el_foco_al_campo_y_la_lista_donde_estaba(self):
         x = self.s['trasEscape']
