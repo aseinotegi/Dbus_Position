@@ -471,6 +471,37 @@ def dibujo_plan(ctx):
 dibujo_plan.anclaje = True
 
 
+class DibujoPlanV2:
+    """Candidato de P3 (#358): ``dibujo_plan`` con unos ``AjustesMarcha`` (``perfil_movimiento.VARIANTES_P3``) y la
+    interfaz que fijó el investigador para el servidor (PR #365):
+
+    - mismo viaje con dibujo anterior (``ctx['base']``): ``espera_desde`` = ``quieto_desde(visto)`` de ese dibujo;
+    - primer dibujo de un viaje con ``punto_anterior`` (lo que se dibujaba del viaje anterior del vehículo; ficha P3,
+      C): ``arranque`` = (``arranque_encadenado`` de ese punto en el trazado nuevo, ``visto``), si está a ≤ 150 m.
+
+    Una instancia por medida: guarda el último dibujo para el ``espera_desde`` del siguiente."""
+    anclaje = True
+
+    def __init__(self, ajustes):
+        self.ajustes = ajustes
+        self.previo = None
+
+    def __call__(self, ctx):
+        from operadores.dbus.backend.prediccion.perfil_movimiento import arranque_encadenado
+        espera = arranque = None
+        if ctx['base'] is not None and self.previo is not None:
+            espera = self.previo.quieto_desde(ctx['visto'])
+        elif ctx['base'] is None and ctx.get('punto_anterior') is not None:
+            m = arranque_encadenado(ctx['rec'], *ctx['punto_anterior'])
+            if m is not None:
+                arranque = (m, ctx['visto'])
+        d = ctx['pred'].dibujo(ctx['shape'], ctx['rec'], ctx['m0'], ctx['salida'], ctx['recibido'], ctx['retener_s'],
+                               ctx['tope'], ctx['base'], marcha=True, ajustes=self.ajustes, espera_desde=espera,
+                               arranque=arranque)
+        self.previo = d
+        return d.posicion
+
+
 def semaforos_en_recorrido(rec, puntos, lateral=LATERAL_SEMAFORO_M):
     """Metros a lo largo de ``rec`` de los semáforos ``[(lat, lon)]`` a ≤ ``lateral`` m del trazado (ordenados)."""
     xs, ys = [x for x, _ in rec.xy], [y for _, y in rec.xy]
@@ -713,9 +744,16 @@ def resumen_pausas(M, por_dia=False):
 
 
 def cargar_candidato(texto):
-    """``ruta/al/modulo.py:funcion`` -> la función ``fabrica`` del candidato; ``plan``: ``dibujo_plan`` (P2)."""
+    """``ruta/al/modulo.py:funcion`` -> la función ``fabrica`` del candidato; ``plan``: ``dibujo_plan`` (P2);
+    ``plan:<variante>`` (``abc``, ``V1``, ``V2``, ``V3``): el plan v2 de P3 con esos ajustes (``DibujoPlanV2``)."""
     if texto == 'plan':
         return dibujo_plan
+    if texto.startswith('plan:'):
+        from operadores.dbus.backend.prediccion.perfil_movimiento import VARIANTES_P3
+        variante = texto.split(':', 1)[1]
+        if variante not in VARIANTES_P3:
+            raise ValueError(f'variante desconocida: {variante} (hay {", ".join(VARIANTES_P3)})')
+        return DibujoPlanV2(VARIANTES_P3[variante])
     import importlib.util
     ruta, funcion = texto.rsplit(':', 1)
     spec = importlib.util.spec_from_file_location('candidato_pausas', ruta)
@@ -937,8 +975,8 @@ def main():
     ap.add_argument('--dsn')
     ap.add_argument('--pausas', type=Path, metavar='SEMAFOROS_JSON',
                     help='medida de #326 (PARADO-FUERA, LENTO-FUERA y guardas) con estos semáforos [[lat, lon], …]')
-    ap.add_argument('--candidato', help='con --pausas: dibujo candidato, ruta/modulo.py:fabrica o «plan» (P2, #337); '
-                                        'sin él, el mapa actual')
+    ap.add_argument('--candidato', help='con --pausas: dibujo candidato, ruta/modulo.py:fabrica, «plan» (P2, #337) o '
+                                        '«plan:V1» (variantes de P3: abc, V1, V2, V3); sin él, el mapa actual')
     ap.add_argument('--hasta', help='con --pausas: día (AAAA-MM-DD, Madrid) en cuyas 00:00 acaba la ventana; por defecto hoy')
     ap.add_argument('--por-dia', action='store_true', help='con --pausas: cifras por día (solo el evaluador)')
     ap.add_argument('--cambios', type=Path, metavar='FICHERO',
