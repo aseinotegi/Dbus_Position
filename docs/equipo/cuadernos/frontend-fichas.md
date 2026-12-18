@@ -15,11 +15,13 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
   centra con `centrarEnVisible` (centrar.js) a zoom 17 al abrir y otra vez cuando la ficha ha cargado (crece y tapa la parada).
   Atrás: capa `'parada-linea'`; la vista oculta pierde el scroll, así que se guarda y se repone, y el foco vuelve al botón.
+- **«Cómo de bien acertamos»** (#316): `precision-publica.json` del frontal es copia byte a byte del del evaluador (docs/ no se
+  sirve; una prueba exige que sean idénticos). Valores en bruto, formato aquí; sin datos válidos la sección queda oculta. Se pide al
+  abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
-  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
-  #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
-- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría sola.
+  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
+- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
@@ -27,11 +29,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   Placas con `estiloPlaca`/`varsPlaca` (tinta por contraste WCAG, no por brillo). Bordes de control con `--borde-control`.
 - **Cómo instalarla** (#331, e2): pasos de Safari y Chrome en Info, sin prometer lo que no hay (sin conexión, avisos, tiendas);
   `TestComoInstalar331` exige el manifiesto `standalone`, sus iconos y el `apple-touch-icon`. A 1280 no hay nada que se salga.
-- **Pestaña Favoritos** (#174, #159, v0.72.0): «Tus paradas» y «Tus líneas» salen de Cerca y Líneas. La ★ quita con
-  «Deshacer» y el foco pasa a la fila siguiente o al título (`h2 tabindex=-1`). Las salidas de paradas guardadas solo
-  se piden con Favoritos abierto.
-- **Horarios de otro día y búhos** (C5 v0.64.0, #144, #111): la ficha de un búho que hoy no circula es la del próximo
-  día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
 ## Trampas
 - **Pruebas en fichero propio**: `tests/operadores/dbus/test_frontal_*.py` (patrón de #391). El hook de zonas lee el `zonas.json`
@@ -41,8 +38,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
-- **Información no usa i18n.js**: es HTML con `<span lang>` por idioma (`data-sin-traducir`); i18n.js está a 399/400 líneas,
-  así que un texto nuevo de Información va ahí, y uno de JS sustituye una clave que se retira en vez de añadir líneas.
+- **Información no usa i18n.js** (HTML con `<span lang>`; i18n.js a 399/400): frases con ranuras `data-precision` por lengua. Nada de
+  `<section>` dentro de `#vista-info` (test_frontal corta Información en el primer `</section>`), y en informacion.js solo
+  `document.querySelector` y `globalThis.location?.` (su arnés no tiene más). Chromium no trae Intl para «eu»: fechas y números a mano.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no
   mide bordes ni iconos; por eso `JS_CONTRASTE` aparte. Una placa nueva usa `estiloPlaca`, nunca `--c` con blanco fijo.
 - **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos» va fuera del `<summary>`; los créditos del mapa
@@ -52,8 +50,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
-- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)` para probar refrescos de 30 s sin esperar.
-  El manejador de `page.route` recibe `(route, request)`: con parámetros por defecto, poner `*_` en medio.
+- **El humo con reloj**: `pag.clock.install` + `fast_forward`. `page.route` llama con `(route, request)`: `*_` antes de los opcionales.
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
@@ -64,6 +61,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
   quedaba con una línea en blanco debajo. Separar con un margen igual; el humo mide el hueco entre el **texto** de cada `li`
   (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
+- Un `summary` con `padding: 11px 0` mide 40 px (#404, CI en rojo): todo desplegable lleva `min-height: 44px` y flex; con flex el
+  ▸ del navegador desaparece y se pone a mano (`::before`); y una tabla medida solo sin Texto grande (#404, probador): en eu con
+  Texto grande movía de lado toda Info. Toda tabla va en caja con `overflow-x: auto`, cabeceras que parten, y se mide en es/eu/en
+  a 360 y 390 con y sin Texto grande (`comprobar_precision_ancho`). Mirar el humo de accesibilidad antes de dar un PR por listo.
 - Dar por traducido el pie del mapa con el idioma en caliente (#403, revisor): Leaflet rehace su atribución y no pasa por
   `data-i18n` ni por `fijos`; se quedaba en castellano. Lo que pinta Leaflet (o un innerHTML que se rehace) escucha `garaiz:idioma`
   (`removeAttribution`/`addAttribution`). El castellano se vigila también **después** del cambio: `castellano_tras_cambio` del humo.
@@ -73,8 +74,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): el número del bus en el mapa seguía blanco con la placa
   de la misma línea oscura. Si una pantalla cambia la tinta, todas las que pintan esa línea a la vez (`.bus2 .num`, destino del
   seguido, barra de seguir) cambian en el mismo PR.
-- Un nombre o estado accesible que vale en el móvil y no en el ordenador (#270): a ≥ 900 px la lista no se oculta, así que el
-  asa no lleva `aria-expanded`, ni nombre propio, ni foco (`ponerAsa` en hoja.js; el humo lo mide a 1280 px).
+- Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
   recortar solo al añadir.
