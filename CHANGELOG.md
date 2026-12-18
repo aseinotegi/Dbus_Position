@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.92.0] · 18/12/2026 · Desde la parada, dónde está tu bus
+- Al tocar una línea en la ficha de una parada, el mapa enseña su bus más cercano y una línea de estado dice a cuántas paradas está y si es en directo («A 14 paradas · en directo»). Si no hay posición, dice «Sin posición en directo» (#391).
+- Los trenes y las estaciones se llaman así, «tren» y «estación», no bus y parada.
+- Puedes bajar por la lista de líneas tranquilamente: ya no vuelve sola a la línea elegida cuando llega un dato nuevo.
+
 ## [0.91.0] · 18/12/2026 · En Cerca, los resultados primero
 - «¿A dónde vas?» ocupa una sola línea y deja ver las opciones de viaje sin tener que bajar (#387).
 - La hora de salida se elige en un desplegable, «Salir a las…», en vez de ocupar la pantalla.
