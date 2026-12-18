@@ -279,6 +279,15 @@ const conDato = lista.scrollTop;
 dibujar({ estado: 'ninguno', r: null, pos: null });       // y aunque cambie la línea de estado
 out.listaQuieta = { puesta, conDato, conEstado: lista.scrollTop, texto: estadoEl.textContent };
 tocar(0);
+// (f) Revisor de #426: con la cabecera fija (nombre y ★, `sticky`) arriba de la lista, la fila elegida no se coloca debajo de ella
+const cabeza = { getBoundingClientRect: () => caja(0, 352, ANCHO, 410) };
+lista.querySelector = (q) => (q === '.ficha-estado' ? estadoEl : q === '.parada-card > h3' ? cabeza : null);
+filas.forEach((f, k) => { f.getBoundingClientRect = () => caja(0, 470 + 60 * k - lista.scrollTop, ANCHO, 470 + 60 * k + 56 - lista.scrollTop); });
+lista.scrollTop = 200;                              // la segunda fila, de 330 a 386: bajo la cabecera (352–410)
+tocar(1);
+dibujar({ estado: 'ok', r: recorrido(CERCA), pos: CERCA, desde: null });      // con su línea de estado: se coloca
+out.bajoCabecera = { scroll: lista.scrollTop, fila: filas[1].getBoundingClientRect(), cabeza: 410, texto: estadoEl.textContent };
+tocar(1);
 filas.forEach((f) => { delete f.closest; delete f.getBoundingClientRect; });
 delete estadoEl.getBoundingClientRect;
 // Lo puro: lo visible, medido en un solo sitio
@@ -461,6 +470,12 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertGreater(v['scroll'], 0, v)
         self.assertLessEqual(v['fila']['bottom'], v['pie'], f'la fila elegida, entera encima de la línea de estado: {v}')
         self.assertGreaterEqual(v['fila']['top'], 352, 'y sin salirse por arriba')
+
+    def test_la_fila_elegida_no_queda_bajo_la_cabecera_fija(self):
+        # Revisor de #426: filaEntera la ponía contra el borde de arriba de la lista, debajo del nombre y la ★ fijos
+        v = self.s['bajoCabecera']
+        self.assertTrue(v['texto'], v)
+        self.assertGreaterEqual(v['fila']['top'], v['cabeza'], f'la fila elegida, entera bajo la cabecera fija: {v}')
 
     def test_los_datos_nuevos_no_mueven_la_lista_que_la_persona_ha_desplazado(self):
         v = self.s['listaQuieta']
