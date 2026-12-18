@@ -960,6 +960,8 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 .cerca-cab .icono-parada[data-letra]::after { content: attr(data-letra); position: absolute; right: -5px; bottom: -5px; min-width: 15px; height: 15px;
   box-sizing: border-box; padding: 0 2px; border-radius: 8px; background: #fff; color: #111418; border: 1px solid #111418; font: 800 10px/13px system-ui, sans-serif; text-align: center; }
 /* De dónde a dónde (#349 C): con el panel abierto, la lista y lo que cuelga de ella se apartan (además, `inert` desde origendestino.js) */
+/* #386: con el teclado la hoja sube hasta arriba (hoja.js): lo que flota sobre el mapa (⌖, la «i») no tapa el campo mientras se escribe */
+.zona-mapa:has(.hoja-buses.teclado) :is(.leaflet-control-container, .controles) { visibility: hidden; }
 #panel-cerca.od-abierto :is(#cerca-nota, #cerca-fallo, #cerca-panel, #cerca-donde, #cerca-dinos, #cerca-lista, #cerca-acciones) { display: none; }
 .adv { position: relative; }
 .adv-cerrar { align-self: flex-end; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--primario); font: inherit; font-weight: 750; cursor: pointer; }

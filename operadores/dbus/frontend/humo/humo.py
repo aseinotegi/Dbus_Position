@@ -5207,6 +5207,7 @@ def main(argv=None) -> int:
             fallos += comprobar_historial_chincheta(nav, base, cache, a.lengua, a.ancho)
             fallos += comprobar_capas_atras(nav, base, cache, a.lengua, a.ancho)       # #366: seguir y la chincheta, con Atrás
             fallos += comprobar_aviso_no_tapa_activar(nav, base, cache, a.lengua, a.capturas)    # #368 (3)
+            fallos += comprobar_teclado(nav, base, cache, a.lengua, a.capturas)    # #386 (1)
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -5828,6 +5829,98 @@ def comprobar_aviso_no_tapa_activar(nav, base, cache, lengua, capturas=None):
     print(f'aviso y «Activar ubicación» ({lengua}): {len(fallos)} fallos', flush=True)
     return fallos
 # ==== fin #368 (3)
+
+
+# #386 (1): en iOS el teclado no encoge la página, solo `visualViewport`; Chromium sí la encoge, así que se simula con uno falso que
+# pierde `tec` px por abajo. Con el teclado, el campo activo y su primera sugerencia quedan dentro de lo visible y sin nada encima
+TECLADO_FALSO = """(() => { let tec = 0; const vv = new EventTarget();
+  Object.defineProperties(vv, { offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, scale: { get: () => 1 },
+    width: { get: () => innerWidth }, height: { get: () => innerHeight - tec } });
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
+  window.__teclado = (px) => { tec = px; vv.dispatchEvent(new Event('resize')); }; })();"""
+JS_TECLADO = """(vis) => {
+  const a = document.activeElement, li = document.querySelector(a?.closest('.adv-origen') ? '#adv-sug-desde li' : '#adv-sug-hasta li');
+  const caja = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
+  const libre = (e) => { if (!e) return false; const r = e.getBoundingClientRect(), y = Math.min(r.top + r.height / 2, vis - 1);   // a la izquierda,
+    return [r.left + 8, r.left + r.width / 2, r.right - 8].every((x) => { const d = document.elementFromPoint(x, y); return !!d && e.contains(d); }); };   // centro y derecha
+  return { id: a?.id, campo: caja(a), sug: caja(li), libres: [libre(a?.closest('.adv-campo') || a), libre(li)], hoja: document.querySelector('#hoja-buses').style.bottom };
+}"""
+
+
+def comprobar_teclado(nav, base, cache, lengua, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query).get('q', [''])[0]
+        cuerpo = ({'lugares': DDAD_GROS if q.lower().startswith('gr') else DDAD_SEIS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta))
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo or {}))
+
+    # Con «Texto grande» (probador de #389): al elegir el origen, lo de encima de Destino cambia de alto después de que `aLaVista` desplace
+    for ancho, alto, tecla, grande in ((360, 640, 300, False), (360, 640, 300, True), (390, 844, 336, True)):
+        vis = alto - tecla
+        donde = f'teclado sobre «¿A dónde vas?» ({lengua}, {ancho}×{alto}, teclado de {tecla} px{", texto grande" if grande else ""})'
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(TECLADO_FALSO)
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                            f"localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        medida = f'{ancho}{"-grande" if grande else ""}'
+
+        def mirar(campo):
+            m = pag.evaluate(JS_TECLADO, vis)
+            if capturas:
+                pag.screenshot(path=f'{capturas}/frontend-386-teclado-{lengua}-{medida}-{campo[1:]}.png')
+            if m['id'] != campo[1:]:
+                fallos.append(f'{donde}: el foco sigue en {campo} ({m["id"]})')
+            if not m['campo'] or m['campo'][0] < 0 or m['campo'][1] > vis or not m['libres'][0]:
+                fallos.append(f'{donde}: {campo} queda a la vista sobre el teclado (lo visible acaba en {vis}; {m})')
+            # Solo Origen, con «Texto grande» a 360: «Usar mi ubicación» y «Toca el mapa» van en dos filas y de la sugerencia basta que asome
+            # (la caja de #386, PR2, quita esos botones y vuelve a la comprobación estricta). Destino y 390 px, siempre estrictos
+            relajada = grande and campo == '#adv-desde' and ancho == 360
+            fondo = vis + (m['sug'][1] - m['sug'][0] - 24 if m['sug'] and relajada else 0)
+            if not m['sug'] or m['sug'][0] < 0 or m['sug'][1] > fondo or not m['libres'][1]:
+                fallos.append(f'{donde}: la primera sugerencia de {campo} queda a la vista sobre el teclado (lo visible acaba en {vis}; {m})')
+        antes = len(fallos)
+        try:
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            tocar(pag, '#adv-hasta')
+            # Como la persona: Origen «gr», toca la sugerencia (el foco pasa a Destino) y escribe «am», con el teclado abierto todo el rato
+            pag.focus('#adv-desde')
+            pag.evaluate(f'window.__teclado({tecla})')
+            pag.keyboard.type('gr')
+            pag.wait_for_selector('#adv-sug-desde li', state='attached', timeout=5000)
+            pag.wait_for_timeout(350)                  # el rAF de hoja.js y la transición de la hoja
+            mirar('#adv-desde')
+            pag.tap('#adv-sug-desde li button')
+            pag.wait_for_function("document.activeElement?.id === 'adv-hasta'", timeout=3000)
+            pag.keyboard.type('am')
+            pag.wait_for_selector('#adv-sug-hasta li', state='attached', timeout=5000)
+            pag.wait_for_timeout(500)
+            mirar('#adv-hasta')
+            pag.evaluate('window.__teclado(0)')
+            pag.evaluate("document.activeElement.blur()")
+            pag.wait_for_timeout(100)
+            if pag.evaluate("document.querySelector('#hoja-buses').style.bottom"):
+                fallos.append(f'{donde}: sin teclado ni campo activo, la hoja vuelve a su sitio')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: {e}')
+        finally:
+            ctx.close()
+        print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    return fallos
 
 
 if __name__ == '__main__':

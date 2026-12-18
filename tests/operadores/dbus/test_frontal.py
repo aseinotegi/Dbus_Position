@@ -2563,6 +2563,12 @@ console.log(JSON.stringify({
   tipos: [...w.htmlOpcionesBienvenida().matchAll(/g-(\w+) t-(\w+)/g)].map((m) => `${m[1]}:${m[2]}`).join(),
   hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
   recoge: [h.recogeAlTocarMapa(true), h.recogeAlTocarMapa(false), h.recogeAlTocarMapa(undefined)],
+  teclado: [
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 0, height: 844 }),      // sin teclado: nada que mover
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 0, height: 508 }),      // teclado de 336 px en un iPhone de 844
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 120, height: 400 }),    // iOS desplazó lo visible para enseñar el campo
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, null),                                // navegador sin visualViewport
+  ],
   toque: (() => {
     const cola = []; let n = 0, hechos = 0;
     const plazo = (f, ms) => { cola.push({ id: ++n, f, ms }); return n; };
@@ -2637,6 +2643,12 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertIn('No hay líneas que coincidan', s['rejilla'][0])
         self.assertIn('aria-selected="true"', s['rejilla'][1])
         self.assertEqual(s['rejilla'][1].count('disabled'), 2, 'sin GPS: ni se abre ni se marca')
+
+    def test_con_el_teclado_abierto_la_hoja_sube_hasta_su_borde_y_cabe_en_lo_visible(self):
+        sin, teclado, desplazado, sin_api = self.salida()['teclado']
+        self.assertEqual(teclado, {'abajo': 272, 'alto': 424}, '#386: el borde de abajo, sobre el teclado; el alto, lo que queda a la vista')
+        self.assertEqual(desplazado, {'abajo': 260, 'alto': 392}, 'con lo visible desplazado, la hoja no sube por encima de su borde de arriba')
+        self.assertEqual((sin, sin_api), (None, None), 'sin teclado (o sin la API) la hoja no se mueve')
 
     def test_bienvenida_ofrece_cada_transporte_con_su_icono(self):
         s = self.salida()
@@ -8154,21 +8166,26 @@ const dir = process.argv[2];
 // Un DOM de mentira con lo que usa la hoja: atributos, clases, estilo, oyentes y medidas
 const els = {}, rects = {};
 let fila = false, ancho = false;
-const clases = () => { const c = new Set(); return { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x) }; };
+const clases = () => { const c = new Set(); return { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x),
+  toggle: (x, si) => (si ? c.add(x) : c.delete(x)) }; };
 const nodo = (id) => (els[id] ||= { id, dataset: {}, attrs: {}, oyentes: {}, hidden: false, textContent: '', tabIndex: 0, offsetHeight: 0, scrollTop: 0, classList: clases(),
   style: { props: {}, setProperty(k, v) { this.props[k] = v; } },
   setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; }, getAttribute(k) { return this.attrs[k] ?? null; },
   addEventListener(e, f) { (this.oyentes[e] ||= []).push(f); }, getBoundingClientRect: () => rects[id] || { top: 0, bottom: 0 } });
-globalThis.document = { body: { dataset: {} }, querySelectorAll: () => [],
+const docOy = {}, vigias = [];
+globalThis.document = { body: { dataset: {} }, querySelectorAll: () => [], activeElement: null, addEventListener: (e, f) => (docOy[e] ||= []).push(f),
   querySelector: (s) => (s === '#cerca-lista .cerca-tarjeta .llegadas > li' ? (fila ? nodo('fila') : null) : nodo(s.replace('#', ''))) };
 globalThis.matchMedia = () => ({ get matches() { return ancho; }, addEventListener() {} });
 globalThis.visualViewport = { height: 640, addEventListener() {} };
 globalThis.innerHeight = 640;
+globalThis.requestAnimationFrame = (f) => f();
+globalThis.ResizeObserver = class { constructor(f) { this.f = f; this.vistos = []; vigias.push(this); } observe(e) { this.vistos.push(e.id); } };
 const mapaOy = {};
 const mapa = { on: (ev, f) => ev.split(' ').forEach((e) => (mapaOy[e] ||= []).push(f)), invalidateSize() {} };
 const h = await import(dir + '/hoja.js');
 const ce = await import(dir + '/cerca.js');
 let subidas = 0;
+nodo('hoja-cuerpo').children = [nodo('panel-cerca')];
 const hoja = h.crearHoja({ estado: { capaCerca: { addTo() {}, remove() {} } }, mapa, vl: {}, visible: () => true, pintarLista() {}, cerrarTarjeta() {}, fuera: { alSubirHoja: () => { subidas++; } } });
 nodo('hoja-cuerpo').offsetHeight = 300;
 nodo('hoja-asa').offsetHeight = 44;
@@ -8200,6 +8217,19 @@ hoja.alternarHoja(true); r.viajeAbrir = foto()[0];
 hb.classList.remove('viajando');
 // Un toque en el mapa la recoge del todo
 hoja.alternarHoja(true); mapaOy.click.forEach((f) => f()); await new Promise((ok) => setTimeout(ok, 320)); r.toqueMapa = foto()[0];
+// #389 (probador): con el teclado abierto, lo de encima del campo cambia de alto después de desplazar la hoja (Texto grande al elegir el
+// origen) y el campo queda por encima del cuerpo: la hoja vuelve a ponerlo a la vista sin esperar a otro resize ni focusin
+const campo = nodo('campo'); campo.matches = () => true; hb.contains = (e) => e === campo;
+document.activeElement = campo; globalThis.visualViewport = { offsetTop: 0, height: 340, addEventListener() {} };
+rects['.zona-mapa'] = { top: 76, bottom: 640 }; rects.campo = { top: 150, bottom: 200 }; nodo('hoja-cuerpo').scrollTop = 200;
+(docOy.focusin || []).forEach((f) => f());
+r.tecladoAbierto = [hb.classList.contains('teclado'), nodo('hoja-cuerpo').scrollTop];
+rects.campo = { top: 52, bottom: 102 };
+vigias.forEach((v) => v.f([]));
+r.tecladoReajuste = { vigila: vigias.flatMap((v) => v.vistos), scrollTop: nodo('hoja-cuerpo').scrollTop };
+document.activeElement = null; (docOy.focusout || []).forEach((f) => f()); nodo('hoja-cuerpo').scrollTop = 200;
+vigias.forEach((v) => v.f([])); r.sinTeclado = [hb.classList.contains('teclado'), nodo('hoja-cuerpo').scrollTop];
+globalThis.visualViewport = { height: 640, addEventListener() {} };
 // En el ordenador la cabecera no anuncia estado ni acción y no se tabula
 ancho = true; hoja.alternarHoja(true);
 r.ordenador = [asa.attrs['aria-expanded'] ?? null, asa.attrs['aria-controls'] ?? null, nodo('hoja-accion').textContent, asa.tabIndex];
@@ -8242,6 +8272,13 @@ class TestCercaReposo349(unittest.TestCase):
             TestCercaReposo349._salida = json.loads(r.stdout.strip().splitlines()[-1])
         return TestCercaReposo349._salida
 
+
+    def test_con_el_teclado_si_lo_de_encima_cambia_de_alto_el_campo_vuelve_a_la_vista(self):
+        # Probador de #389: con «Texto grande» a 390 px, Destino quedaba por encima del cuerpo (68–125 con el cuerpo en 108) tras elegir el origen
+        self.assertEqual(self.s['tecladoAbierto'], [True, 200], 'con el campo a la vista, la hoja sube sobre el teclado sin desplazar nada')
+        self.assertIn('panel-cerca', self.s['tecladoReajuste']['vigila'])
+        self.assertEqual(self.s['tecladoReajuste']['scrollTop'], 200 - (100 - 52 + 8), 'el campo, otra vez entero bajo el borde del cuerpo')
+        self.assertEqual(self.s['sinTeclado'], [False, 200], 'sin teclado, un cambio de alto no mueve la hoja')
     def test_el_asa_da_tres_pasos_y_dice_al_lector_lo_que_hara(self):
         s = self.s
         self.assertEqual(s['inicio'], [None, None, 'false', 'Mostrar la lista'], 'recogida al arrancar, y el lector oye qué hará el asa')
