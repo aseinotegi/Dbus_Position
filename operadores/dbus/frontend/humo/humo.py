@@ -1360,6 +1360,22 @@ def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
               return { arriba: Math.round(r.top), abajo: Math.round(r.bottom), nombre: Math.round(n.top), cabecera: Math.round(c.bottom), alto: innerHeight }; }""")
             if m['arriba'] < m['cabecera'] - 1 or m['nombre'] < m['cabecera'] or m['abajo'] > m['alto'] + 1:
                 fallos.append(f'{donde}: la ficha de 12 líneas no cabe entera con su nombre a la vista ({m})')
+            if not movil:
+                # Probador de #412: al bajar, el nombre salía por arriba y la ✕ quedaba sobre las filas, tapando la flecha de la última.
+                # La cabecera (nombre y ★) se queda fija arriba y la ✕ solo cae sobre ella
+                f = pag.evaluate("""() => { const v = document.querySelector('.leaflet-popup.popup-parada'), c = v.querySelector('.leaflet-popup-content');
+                  c.scrollTop = c.scrollHeight; const cr = c.getBoundingClientRect(), h = v.querySelector('.parada-card h3').getBoundingClientRect();
+                  const x = v.querySelector('.leaflet-popup-close-button').getBoundingClientRect();
+                  const tapadas = [...v.querySelectorAll('.salida')].filter((li) => { const r = li.getBoundingClientRect();
+                    const top = Math.max(r.top, cr.top, h.bottom), bottom = Math.min(r.bottom, cr.bottom);
+                    return bottom > top && x.left < r.right && r.left < x.right && x.top < bottom && top < x.bottom; }).length;
+                  return { baja: c.scrollTop > 0, nombre: Math.round(h.top - cr.top), cabeza: Math.round(h.bottom), cierre: Math.round(x.bottom), tapadas }; }""")
+                pag.wait_for_timeout(200)
+                if not f['baja'] or abs(f['nombre']) > 1 or f['cierre'] > f['cabeza'] + 1 or f['tapadas']:
+                    fallos.append(f'{donde}: al bajar por la ficha, el nombre no se queda arriba o la ✕ tapa filas ({f})')
+                if capturas:
+                    Path(capturas).mkdir(parents=True, exist_ok=True)
+                    pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta-abajo.png')
             if capturas:
                 Path(capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta.png')

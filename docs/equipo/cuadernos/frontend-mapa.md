@@ -14,7 +14,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
   con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
 - **Tren con GPS o estimado** (#331, pieza 6): por `fuente` de /api/plan/vehiculos; el estimado con «≈», placa discontinua e imagen tenue.
-  Leyenda abajo a la izquierda (arriba chocaba con «Activar ubicación» a 360), solo con trenes a la vista y «GPS» solo si alguno lo trae.
+  Leyenda abajo a la izquierda, solo con trenes a la vista y «GPS» solo si alguno lo trae; muestras en placas grises (lisa y discontinua).
+- **Cabecera fija en la ventana de una parada** (probador de #412): el `h3` va `sticky` y la ✕ solo cae sobre él; el humo baja hasta el final.
 - **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
   regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
   cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
@@ -30,9 +31,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 ## Trampas
 - **`recordVideo` graba en píxeles CSS** e ignora `deviceScaleFactor`: para un vídeo nítido, viewport al doble con `zoom: 2` en el
   documento y lienzos medidos con `clientWidth` (#326).
-- **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
-  `_animationZoomIn` no mete las marcas sueltas fuera del encuadre de antes y el `moveend` se ignora (`_inZoomAnimation`). Solo se
-  ve en el móvil. Las paradas van sin animar; las burbujas de vehículos siguen animadas (Q35 abierto hasta un humo con buses parados).
+- **markercluster 1.5.3 y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona, `_animationZoomIn` no mete las
+  marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
 - **Zoom mínimo animado** (#209): `setMinZoom` bajo el zoom actual acerca animando y deshace la vista puesta después. Al cerrar un
   viaje: primero el zoom mínimo (y las rejillas), luego la vista y por último los límites.
 - **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde no subía a lo visible; durante el viaje, sin límite.

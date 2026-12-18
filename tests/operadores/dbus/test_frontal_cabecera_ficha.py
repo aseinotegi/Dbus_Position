@@ -1,0 +1,40 @@
+"""Propuestas del probador de #412 y de #418.
+
+- La ventana de una parada en el ordenador: al bajar por sus filas, el nombre salía por arriba y la ✕ (44 px) quedaba sobre las filas,
+  tapando la flecha de la última. La cabecera (nombre y ★) se queda fija arriba. Lo comprueba de verdad el humo
+  (`comprobar_ficha_suelta_cabe`, a 1280×720, 1280×800 y 900×700); aquí, que la regla existe y es la de la parada suelta.
+- La leyenda de los trenes: las muestras eran un rectángulo negro relleno (GPS) y uno blanco (estimada). Ahora son placas pequeñas en
+  gris neutro, lisa y discontinua, como las del mapa.
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+CSS = (Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend' / 'estilo.css').read_text(encoding='utf-8')
+
+
+def reglas(selector_contiene):
+    """Cuerpos de las reglas de estilo.css cuyo selector contiene todos los trozos dados (sin comentarios)."""
+    css = re.sub(r'/\*.*?\*/', '', CSS, flags=re.S)
+    return [cuerpo for sel, cuerpo in re.findall(r'([^{}]+)\{([^{}]*)\}', css) if all(t in sel for t in selector_contiene)]
+
+
+class TestCabeceraFijaYMuestras(unittest.TestCase):
+    def test_la_cabecera_de_la_ventana_de_una_parada_se_queda_arriba_al_bajar(self):
+        fijas = [c for c in reglas(['.popup-parada', '.parada-card', 'h3']) if re.search(r'position:\s*sticky', c)]
+        self.assertTrue(fijas, 'la cabecera (nombre y ★) de la ventana de una parada, fija al desplazar')
+        self.assertTrue(any(re.search(r'top:\s*0', c) and 'background' in c for c in fijas),
+                        'arriba del todo y con fondo: las filas pasan por debajo, no se ven a través')
+
+    def test_las_muestras_de_la_leyenda_son_placas_grises_lisa_y_discontinua(self):
+        base = ' '.join(reglas(['.ley-muestra'])).lower()
+        self.assertNotIn('#1b1d1f', base, 'sin el rectángulo negro relleno')
+        self.assertIn('#6b7280', base, 'gris neutro')
+        estimada = ' '.join(c for c in reglas(['.ley-muestra.estimada'])).lower()
+        self.assertIn('dashed', estimada, 'la estimada, discontinua')
+        self.assertNotIn('background: #fff', estimada, 'la estimada también es una placa gris, no un hueco blanco')
+
+
+if __name__ == '__main__':
+    unittest.main()
