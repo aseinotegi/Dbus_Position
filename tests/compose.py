@@ -27,6 +27,9 @@ assert config['services']['dbus-mapa']['environment']['MAPA_CABECERA_IP'] == 'CF
 # #350: el plan de movimiento se enciende en el mapa en vivo y nunca en la simulación a ×10, que no está medida con él
 assert config['services']['dbus-mapa']['environment']['MAPA_PLAN_DIBUJO'] == '1', 'El mapa debe llevar el plan'
 assert config['services']['dbus-simulacion']['environment']['MAPA_PLAN_DIBUJO'] == '0', 'La simulación, sin plan'
+# #358: la variante W del dibujo, en el mapa en vivo; la simulación la fija apagada
+assert config['services']['dbus-mapa']['environment']['MAPA_PLAN_V2'] == 'W', 'El mapa debe llevar la variante W'
+assert config['services']['dbus-simulacion']['environment']['MAPA_PLAN_V2'] == '0', 'La simulación, sin variante'
 # #354: el mapa con plan tiene 1,5 GiB; la simulación, que hereda de él y va sin plan, se queda en 1 GiB
 assert int(config['services']['dbus-mapa']['mem_limit']) == 1536 << 20, config['services']['dbus-mapa']['mem_limit']
 assert int(config['services']['dbus-simulacion']['mem_limit']) == 1 << 30, config['services']['dbus-simulacion']['mem_limit']

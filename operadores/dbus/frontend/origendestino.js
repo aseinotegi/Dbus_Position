@@ -76,6 +76,21 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   const pin = () => chincheta || globalThis.Chincheta || null;
   const abiertoAhora = () => abierto;
   const capa = crearCapaAtras('od', () => cerrar());          // Atrás hace lo mismo que «‹»
+  // Con un viaje (#387) la caja va en una línea; tocar un campo la abre a dos para cambiarlo (`editando`, con su propia capa encima de la
+  // del panel). Atrás y Escape vuelven a los resultados sin pedir nada; con lo escrito en Origen sin elegir, se repite y lo dice
+  const capaEditar = crearCapaAtras('od-editar', () => dejarDeEditar({ cancelar: true }));
+  let editando = false;
+  function editar() {
+    if (editando || !abierto || !hayViaje()) return;
+    editando = true; panel.classList.add('editando'); capaEditar.abrir();
+  }
+  function dejarDeEditar({ cancelar = false, foco = true } = {}) {
+    if (!editando) return;
+    editando = false; panel.classList.remove('editando'); capaEditar.cerrar();
+    busca.cerrar(); cerrarSugDestino(); campo = null; pintarFijas();
+    if (cancelar && escrito && hayViaje()) replanificar();          // «Elige desde dónde sales.»: vuelve a Origen
+    else if (foco) $('#adv-nota')?.focus?.({ preventScroll: true });
+  }
   const pildora = $('#od-mapa');
 
   const busca = crearBuscaLugar({ input: desde, lista: $('#adv-sug-desde'), recuento: $('#adv-n-desde'),
@@ -88,7 +103,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     escrito = null;
     cerca.elegirLugar(l, { foco: false });
     pintarOrigen();
-    if (hayViaje()) replanificar(); else enfocar(hasta);
+    if (hayViaje()) { dejarDeEditar(); replanificar(); } else enfocar(hasta);
   }
   function pintarOrigen() {
     const o = origenDe(estado);
@@ -143,7 +158,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
       ponerHoja?.('entera');                     // sitio para las sugerencias, también con el teclado abierto
     }
     const id = tocado ? `adv-${tocado}` : focoAlAbrir(o, motivo);
-    if (foco) campo = id === 'adv-desde' ? 'desde' : 'hasta';
+    if (foco) { campo = id === 'adv-desde' ? 'desde' : 'hasta'; editar(); }
     pintarOrigen();
     pintarRecientes();
     if (foco) enfocar($(`#${id}`));
@@ -151,6 +166,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   // Al cerrar vuelve la lista: la misma y en el mismo sitio si el origen no cambió; si cambió, ya está rehecha (y arriba). El foco, al campo
   function cerrar() {
     if (!abierto) return;
+    dejarDeEditar({ foco: false });
     if (eligiendo) eligiendo.cancelar?.();
     if (hayViaje()) cerrarViaje();
     abierto = false;
@@ -161,6 +177,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     $('#adv-cerrar').hidden = true;
     busca.cerrar();
     cerrarSugDestino();
+    if (escrito && !escrito.texto.trim()) escrito = null;    // Origen vaciado y panel cerrado: vuelve tu origen (probador de #393, como Google Maps)
     pintarOrigen();
     pintarRecientes();
     if (document.body.dataset.vista === 'cerca') estado.capaCerca?.addTo(mapa);
@@ -175,12 +192,14 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     busca.cerrar();
     if (!callar && !abierto) return abrir({ campo: 'hasta' });
     if (abierto) campo = 'hasta';
+    if (!callar) editar();
     pintarFijas(); pintarRecientes();
   });
   desde.addEventListener('focus', () => {
     cerrarSugDestino();
     if (!callar && !abierto) return abrir({ campo: 'desde' });
     if (abierto) campo = 'desde';
+    if (!callar) editar();
     pintarFijas(); pintarRecientes();
   });
   desde.addEventListener('input', () => {
@@ -203,13 +222,13 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   hasta.addEventListener('click', () => { if (!abierto) abrir({ campo: 'hasta' }); });
   desde.addEventListener('click', () => { if (!abierto) abrir({ campo: 'desde' }); });
   hasta.addEventListener('input', pintarRecientes);
-  $('#adv-cerrar').addEventListener('click', cerrar);
+  $('#adv-cerrar').addEventListener('click', () => (editando ? dejarDeEditar({ cancelar: true }) : cerrar()));     // «‹» es Atrás
   // Escape cierra el panel; con sugerencias abiertas, primero las sugerencias (las cierra buscalugar.js). Las filas fijas no son sugerencias
   $('#adv').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !abierto) return;
     if ([...document.querySelectorAll('#adv .lugar-lista:not(.adv-fijas)')].some((l) => !l.hidden)) return;
     e.preventDefault();
-    cerrar();
+    if (editando) dejarDeEditar({ cancelar: true }); else cerrar();
   });
   // Sin conexión, al entrar en Origen ya se ofrecen los sitios que hay en el móvil
   // Con algo escrito sin elegir, vuelven sus sugerencias
@@ -288,5 +307,5 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   }
   pintarOrigen();
   pintarRecientes();
-  return { abrir, cerrar, abierto: abiertoAhora, origenAnulado: () => !!escrito, origenParaPedir, ponerChincheta: (c) => { chincheta = c; if (abierto) pintarOrigen(); } };
+  return { abrir, cerrar, dejarDeEditar, editando: () => editando, abierto: abiertoAhora, origenAnulado: () => !!escrito, origenParaPedir, ponerChincheta: (c) => { chincheta = c; if (abierto) pintarOrigen(); } };
 }
