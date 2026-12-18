@@ -53,6 +53,9 @@ services:
       # Plan de movimiento del bus (#326, #350): 1 encendido (por defecto), 0 apagado. Se apaga en un minuto con
       # MAPA_PLAN_DIBUJO=0 en .env y `docker compose up -d dbus-mapa`; sin plan, el bus se ve como antes.
       MAPA_PLAN_DIBUJO: "${MAPA_PLAN_DIBUJO:-1}"
+      # Variante W del dibujo (#358, decisión del director del 18/12, opción a): solo con el plan encendido. Se apaga
+      # con MAPA_PLAN_V2=0 en .env y `docker compose up -d --no-deps dbus-mapa`; el plan vuelve a ser el de #337.
+      MAPA_PLAN_V2: "${MAPA_PLAN_V2:-W}"
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--intervalo=15", "--calibracion=/app/analisis/calibracion_llegadas.json"]
     volumes:
@@ -77,6 +80,7 @@ services:
       - "${API_HOST:-127.0.0.1}:${SIMULACION_PUERTO:-8003}:8080"
     environment:
       MAPA_PLAN_DIBUJO: "0"                                    # la repetición a ×10 no está medida con el plan (#350)
+      MAPA_PLAN_V2: "0"                                        # ni con la variante W (#358)
     mem_limit: 1g                                              # sin plan no necesita el margen del mapa (#354)
     command: ["python", "-m", "operadores.dbus", "mapa", "--origen=postgres", "--lineas=todas", "--host=0.0.0.0",
               "--no-abrir", "--simular=${SIMULACION_INICIO:-auto}", "--duracion=${SIMULACION_MINUTOS:-180}",

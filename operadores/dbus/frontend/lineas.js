@@ -7,6 +7,7 @@ import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoD
 import { hhmm } from './horarios.js';
 import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 import { pedirJson, falloDe, htmlEsqueleto, crearNotaFallo } from './carga.js';
+import { crearCapaAtras } from './capa.js';
 
 export const REFRESCO_AVISOS_MS = 600000;
 // Los que tienen líneas (pestaña Líneas): la bici no
@@ -242,22 +243,22 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
       </div>
       ${htmlNotaBuho(d)}
       ${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}
-      ${(cercaPintado = htmlCercaDeTi(d))}
       <button class="boton-principal vl-mapa" id="vl-ver-mapa">${t('Ver en el mapa')}</button>
       <details class="vl-plegable" id="vl-paradas"${vl.abierto === 'paradas' ? ' open' : ''}><summary>${t('Todas las paradas y recorrido')}</summary>
         <button class="boton-borde vl-completo" id="vl-ver-completo">${t('Ver recorrido completo en el mapa')}</button>
         ${sentidos}
         <ol class="vl-paradas" style="--c:${colorLinea(d)}">${s.paradas.map((p, i) => `<li>
-          <span class="vl-punto" aria-hidden="true"></span>
-          <span class="vl-parada">${esc(p.nombre)}</span>
+          <button class="vl-parada-ir" data-i="${i}" aria-label="${esc(t('Ver {p} en el mapa', { p: p.nombre }))}"><span class="vl-punto" aria-hidden="true"></span><span class="vl-parada">${esc(p.nombre)}</span></button>
           <span class="vl-proximas">${i === s.paradas.length - 1 ? `<small>${t('Final')}</small>` : p.proximas.length ? p.proximas.map((x, k) =>
             `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}</span>`).join('') : '<small>—</small>'}</span>
+          <span class="vl-parada-flecha" aria-hidden="true">›</span>
         </li>`).join('')}</ol>
       </details>
       <details class="vl-plegable" id="vl-horarios"${vl.abierto === 'horarios' ? ' open' : ''}><summary>${t('Horarios')}</summary>
         ${sentidos}
         <div id="vl-horario-cuerpo">${htmlHorario(d, s, hhmmAhora)}</div>
       </details>
+      ${(cercaPintado = htmlCercaDeTi(d))}
   `;
     $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
     $('#vl-fav').onclick = () => { alternarFavoritaLinea(d); pintarDetalle(); };
@@ -267,8 +268,38 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
       if (e.target.open) vl.abierto = k; else if (vl.abierto === k) vl.abierto = null;
       if (k === 'horarios' && e.target.open) pintarHorario();          // el horario se pide al abrirlo, no antes
     }));
+    document.querySelectorAll('.vl-parada-ir').forEach((b) => b.addEventListener('click', () => verParadaEnMapa(d, Number(b.dataset.i))));
     document.querySelectorAll('.vl-sentido').forEach((b) => b.addEventListener('click', () => { vl.sentido = Number(b.dataset.i); vl.paradaHorario = null; pintarDetalle(); }));
     activarHorario();
+  }
+
+  // #391 E: una parada de «Todas las paradas» lleva al mapa con su ficha. Atrás (capa 'parada-linea', nunca history.back()) vuelve a
+  // la ficha como estaba: desplegable, sentido, scroll y foco en ese botón. Cambiar de pestaña a mano descarta la vuelta
+  let vuelta = null;
+  const capaParada = crearCapaAtras('parada-linea', () => volverDeParada());
+  document.querySelectorAll('.pestana-app').forEach((b) => b.addEventListener('click', () => { vuelta = null; capaParada.cerrar(); }));
+  function verParadaEnMapa(d, i) {
+    const p = d.sentidos[vl.sentido]?.paradas[i];
+    if (!p) return;
+    vuelta = { d, sentido: vl.sentido, i, scroll: $('#vl-cuerpo').scrollTop };
+    capaParada.abrir();
+    verLineaEnMapa(d, 'completo', { parada: p });
+  }
+  function volverDeParada() {
+    const v = vuelta;
+    vuelta = null;
+    if (!v) return;
+    abrirVista('lineas');
+    const cuerpo = $('#vl-cuerpo');
+    let b = cuerpo.querySelector(`.vl-parada-ir[data-i="${v.i}"]`);
+    // La ficha se rehízo mientras tanto (otra línea, otro sentido, la lista): la de antes, con el desplegable abierto
+    if (vl.detalle !== v.d || vl.sentido !== v.sentido || !b) {
+      vl.detalle = v.d; vl.sentido = v.sentido; vl.abierto = 'paradas';
+      pintarDetalle();
+      b = cuerpo.querySelector(`.vl-parada-ir[data-i="${v.i}"]`);
+    }
+    cuerpo.scrollTop = v.scroll;
+    b?.focus({ preventScroll: true });
   }
 
   return { cargarLineas, abrirLinea, pintarListaLineas, cargarAvisos, refrescarCerca };

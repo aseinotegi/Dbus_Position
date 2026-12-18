@@ -149,8 +149,6 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!foco && deCerca) estado.grupoParadas.addTo(mapa);
     else if (!cargando()) estado.grupoParadas.remove();
     for (const g of Object.keys(GRUPOS)) (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
-    const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
-    $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
   }
   mapa.on('zoomend', actualizarParadasPorZoom);
   // Dbus filtrado por líneas: sus paradas solo si son de alguna línea elegida

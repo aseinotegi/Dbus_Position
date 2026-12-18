@@ -31,7 +31,6 @@ const EU = {
   'Transportes en el mapa: {lista}': 'Mapako garraioak: {lista}', 'ninguno': 'bat ere ez',
   'Operadores en el mapa': 'Mapako garraioak', 'Mapa con los autobuses': 'Garraioen mapa',
   'Mi ubicación': 'Nire kokapena', 'Cerrar': 'Itxi', 'Parada': 'Geltokia', 'Créditos del mapa': 'Maparen kredituak',
-  'Acerca el mapa para ver las paradas': 'Hurbildu mapa geltokiak ikusteko',
   'Deja al menos un transporte en el mapa.': 'Utzi gutxienez garraio bat mapan.',
   // Transportes
   'Autobús de Donostia': 'Donostiako autobusa', 'Autobús por Gipuzkoa': 'Autobusa Gipuzkoa osoan',
@@ -173,8 +172,8 @@ const EU = {
   /* #294 (#295–#299), origen único; euskera B6 */ 'Junto a {parada}': '{parada} ondoan', 'Punto del mapa': 'Mapako puntua', 'Tu ubicación es aproximada (±{d}). Dinos dónde estás.': 'Zure kokapena gutxi gorabeherakoa da (±{d}). Esan non zauden.', 'Afinar': 'Zehaztu', 'Tu ubicación es aproximada (±{d}).': 'Zure kokapena gutxi gorabeherakoa da (±{d}).', 'Para afinar, activa la ubicación precisa del móvil.': 'Zehazteko, aktibatu mugikorraren kokapen zehatza.',
   'Zona aproximada': 'Gutxi gorabeherako eremua', '1 parada cerca de tu zona aproximada': 'Geltoki 1 zure gutxi gorabeherako eremuaren inguruan', '{n} paradas cerca de tu zona aproximada': '{n} geltoki zure gutxi gorabeherako eremuaren inguruan', 'La ubicación está desactivada. Puedes activarla en los ajustes o elegir un lugar.': 'Kokapena desaktibatuta dago. Ezarpenetan aktiba dezakezu, edo aukeratu leku bat.', 'Ahora usamos tu ubicación': 'Orain zure kokapena erabiltzen dugu', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.': 'Garaizek Gipuzkoa bakarrik hartzen du. Aukeratu barruko puntu bat.',
   '¿A dónde vas?': 'Nora zoaz?', 'Borrar el destino': 'Helmuga ezabatu',
-  'Cuándo': 'Noiz', 'Ahora': 'Orain', 'Dentro de 30 minutos': '30 minutu barru', 'Dentro de 1 hora': 'Ordubete barru', 'Salir a las…': 'Irteteko ordua…', 'Hora de salida': 'Irteteko ordua',
-  'Ver el primero del día siguiente': 'Hurrengo eguneko lehena ikusi', 'Viaje a {p}': 'Bidaia: {p}', 'Elige desde dónde sales.': 'Aukeratu nondik irtengo zaren.',
+  'Cuándo': 'Noiz', 'Salir ahora': 'Orain irten', 'Listo': 'Eginda', /* #387, euskera B6 */ 'Dentro de 30 minutos': '30 minutu barru', 'Dentro de 1 hora': 'Ordubete barru', 'Salir a las…': 'Irteteko ordua…', 'Hora de salida': 'Irteteko ordua',
+  'Ver el primero del día siguiente': 'Hurrengo eguneko lehena ikusi', 'Elige desde dónde sales.': 'Aukeratu nondik irtengo zaren.',
   'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'Ordu hori gaur pasatu da: biharkoa erakusten dizugu.', 'Preparando ese día…': 'Egun hori prestatzen…',
   '1 opción': '1 aukera', '{n} opciones': '{n} aukera', 'No hay viajes ese día a partir de esa hora.': 'Ez dago bidaiarik egun horretan ordu horretatik aurrera.',
   '(+1 día)': '(+1 egun)', 'desde {p}': 'hemendik: {p}', 'llegas {h}': 'iritsiera {h}',
@@ -191,7 +190,7 @@ const EU = {
   'Servidor ocupado: prueba en {n}\u00a0s': 'Zerbitzaria lanpetuta: saiatu {n}\u00a0s barru', 'Reintentar': 'Berriro saiatu',
   'Datos de hace menos de 1\u00a0min': 'Duela minutu bat baino gutxiagoko datuak', 'Datos de hace {n}\u00a0min': 'Duela {n}\u00a0min\u2011ko datuak', 'Datos de hace {n}\u00a0h': 'Duela {n}\u00a0h\u2011ko datuak',
   /* #349, chincheta y ⌖ sin permiso */ 'Fuera de Gipuzkoa': 'Gipuzkoatik kanpo', 'Cancelar': 'Utzi', 'Activar ubicación': 'Aktibatu kokapena', 'Ubicación desactivada': 'Kokapena desaktibatuta', 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación': 'Ezarpenak › Aplikazioak › Garaiz › Baimenak › Kokapena', 'Ajustes › Privacidad y seguridad › Localización › Garaiz': 'Ezarpenak › Pribatutasuna eta segurtasuna › Kokapen-zerbitzuak › Garaiz', 'Candado de la barra de direcciones › Ubicación › Permitir': 'Helbide-barrako giltzarrapoa › Kokapena › Baimendu',
-  /* #391 (C2), el bus de una línea en la ficha de parada; euskera B6 */ 'A {n} paradas · en directo': '{n} geltokira · zuzenean', 'A 1 parada · en directo': 'Geltoki batera · zuzenean', 'Llegando': 'Iristen', 'Antes termina su viaje anterior': 'Lehenik aurreko bidaia amaitzen du', 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.': 'Orain ez dago {l} lineako autobusik geltoki honetara bidean.', 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.': 'Orain ez dago {l} lineako trenik geltoki honetara bidean.', 'Sin posición en directo': 'Zuzeneko kokapenik ez',
+  /* #391 (C2), el bus de una línea en la ficha de parada; euskera B6 */ 'A {n} paradas · en directo': '{n} geltokira · zuzenean', 'A 1 parada · en directo': 'Geltoki batera · zuzenean', 'Llegando': 'Iristen', 'Antes termina su viaje anterior': 'Lehenik aurreko bidaia amaitzen du', 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.': 'Orain ez dago {l} lineako autobusik geltoki honetara bidean.', 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.': 'Orain ez dago {l} lineako trenik geltoki honetara bidean.', 'Sin posición en directo': 'Zuzeneko kokapenik ez', /* #391 E */ 'Ver {p} en el mapa': '{p} mapan ikusi',
 };
 
 const EN = {
@@ -201,7 +200,6 @@ const EN = {
   'Transportes en el mapa: {lista}': 'Transport on the map: {lista}', 'ninguno': 'none',
   'Operadores en el mapa': 'Transport on the map', 'Mapa con los autobuses': 'Transport map',
   'Mi ubicación': 'My location', 'Cerrar': 'Close', 'Parada': 'Stop', 'Créditos del mapa': 'Map credits',
-  'Acerca el mapa para ver las paradas': 'Zoom in to see the stops',
   'Deja al menos un transporte en el mapa.': 'Keep at least one type of transport on the map.',
   // Transportes
   'Autobús de Donostia': 'San Sebastián city bus', 'Autobús por Gipuzkoa': 'Buses across Gipuzkoa',
@@ -343,8 +341,8 @@ const EN = {
   /* #294 (#295–#299), origen único; euskera B6 */ 'Junto a {parada}': 'Next to {parada}', 'Punto del mapa': 'Point on the map', 'Tu ubicación es aproximada (±{d}). Dinos dónde estás.': 'Your location is approximate (±{d}). Tell us where you are.', 'Afinar': 'Refine', 'Tu ubicación es aproximada (±{d}).': 'Your location is approximate (±{d}).', 'Para afinar, activa la ubicación precisa del móvil.': 'To refine, turn on precise location on your phone.',
   'Zona aproximada': 'Approximate area', '1 parada cerca de tu zona aproximada': '1 stop near your approximate area', '{n} paradas cerca de tu zona aproximada': '{n} stops near your approximate area', 'La ubicación está desactivada. Puedes activarla en los ajustes o elegir un lugar.': 'Location is off. Turn it on in settings, or choose a place.', 'Ahora usamos tu ubicación': 'Now using your location', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.': 'Garaiz only covers Gipuzkoa. Choose a point inside.',
   '¿A dónde vas?': 'Where are you going?', 'Borrar el destino': 'Clear the destination',
-  'Cuándo': 'When', 'Ahora': 'Now', 'Dentro de 30 minutos': 'In 30 minutes', 'Dentro de 1 hora': 'In 1 hour', 'Salir a las…': 'Leave at…', 'Hora de salida': 'Departure time',
-  'Ver el primero del día siguiente': 'See the first one the next day', 'Viaje a {p}': 'Trip to {p}', 'Elige desde dónde sales.': 'Choose where you are leaving from.',
+  'Cuándo': 'When', 'Salir ahora': 'Leave now', 'Listo': 'Done', 'Dentro de 30 minutos': 'In 30 minutes', 'Dentro de 1 hora': 'In 1 hour', 'Salir a las…': 'Leave at…', 'Hora de salida': 'Departure time',
+  'Ver el primero del día siguiente': 'See the first one the next day', 'Elige desde dónde sales.': 'Choose where you are leaving from.',
   'Esa hora ya ha pasado hoy: te enseñamos mañana.': 'That time has already passed today: showing tomorrow.', 'Preparando ese día…': 'Preparing that day…',
   '1 opción': '1 option', '{n} opciones': '{n} options', 'No hay viajes ese día a partir de esa hora.': 'No trips that day from that time.',
   '(+1 día)': '(+1 day)', 'desde {p}': 'from {p}', 'llegas {h}': 'arrive {h}',
@@ -361,7 +359,7 @@ const EN = {
   'Servidor ocupado: prueba en {n}\u00a0s': 'Server busy: try again in {n}\u00a0s', 'Reintentar': 'Try again',
   'Datos de hace menos de 1\u00a0min': 'Data from less than 1\u00a0min ago', 'Datos de hace {n}\u00a0min': 'Data from {n}\u00a0min ago', 'Datos de hace {n}\u00a0h': 'Data from {n}\u00a0h ago',
   /* #349, chincheta y ⌖ sin permiso */ 'Fuera de Gipuzkoa': 'Outside Gipuzkoa', 'Cancelar': 'Cancel', 'Activar ubicación': 'Turn on location', 'Ubicación desactivada': 'Location off', 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación': 'Settings › Apps › Garaiz › Permissions › Location', 'Ajustes › Privacidad y seguridad › Localización › Garaiz': 'Settings › Privacy & Security › Location Services › Garaiz', 'Candado de la barra de direcciones › Ubicación › Permitir': 'Padlock in the address bar › Location › Allow',
-  /* #391 (C2), el bus de una línea en la ficha de parada */ 'A {n} paradas · en directo': '{n} stops away · live', 'A 1 parada · en directo': '1 stop away · live', 'Llegando': 'Arriving', 'Antes termina su viaje anterior': 'Finishing its previous trip first', 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.': 'No {l} bus is on its way to this stop right now.', 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.': 'No {l} train is on its way to this station right now.', 'Sin posición en directo': 'No live position',
+  /* #391 (C2), el bus de una línea en la ficha de parada */ 'A {n} paradas · en directo': '{n} stops away · live', 'A 1 parada · en directo': '1 stop away · live', 'Llegando': 'Arriving', 'Antes termina su viaje anterior': 'Finishing its previous trip first', 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.': 'No {l} bus is on its way to this stop right now.', 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.': 'No {l} train is on its way to this station right now.', 'Sin posición en directo': 'No live position', /* #391 E */ 'Ver {p} en el mapa': 'Show {p} on the map',
 };
 
 const DICCIONARIOS = { eu: EU, en: EN };
