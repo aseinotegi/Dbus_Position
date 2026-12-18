@@ -171,7 +171,16 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     return { precisa: !!r.yo && r.yo !== antes.yo, primeraPrecisa: !!r.yo && !antes.yo, primeraAprox: !!r.aprox && !antes.aprox && !antes.yo };
   }
   // Lo que dice el navegador al fallar: 1 = sin permiso (se van la ubicación y la zona aproximada); 2 y 3 = fallo temporal, solo si no hay posición
+  // ⌖ mientras se busca tu posición (#391): ocupado y con un pulso, sin aviso de texto. Se suelta al llegar una posición o un error, o a los 20 s
+  let soltarOcupado = null;
+  const ocupado = (si) => {
+    const b = globalThis.document?.querySelector?.('#btn-ubicacion');
+    clearTimeout(soltarOcupado);
+    if (b) b.ariaBusy = si ? 'true' : null;
+    if (si) soltarOcupado = setTimeout(() => ocupado(false), 20000);
+  };
   function errorUbicacion(err) {
+    ocupado(false);
     if (err.code === 1) {
       estado.ubicacion = 'denegada';
       cancelarPendiente();
@@ -232,7 +241,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     cancelarPendiente();
     if (manda()) estado.gpsPendienteHasta = Date.now() + ESPERA_GPS_MS;     // otro ⌖ reinicia el plazo
     else ponerModo('gps');                                                  // sin lugar que proteger, sin pregunta
-    avisoBreve(t('Buscando tu ubicación…'));
+    ocupado(true);
     if (['denegada', 'fallo', 'sin-pedir'].includes(estado.ubicacion) || vigilancia == null) reiniciarUbicacion();
     pedirUbicacion(true);
   }
@@ -244,6 +253,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     if (!geo()) return;
     vigilancia = geo().watchPosition((pos) => {
       if (estado.yo?.simulada) return;                       // el punto de ?yo= manda
+      ocupado(false);
       const antes = estado.yo, r = recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, hora(pos));
       const p = r.precisa ? estado.yo : r.primeraAprox ? estado.aprox : null;
       const centrar = !!p && centrarAlPrimerFix({ dentro: enGipuzkoa(p.lat, p.lon), tramoEncuadrado: estado.tramoEncuadrado, punto: manda() });

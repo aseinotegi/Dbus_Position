@@ -65,7 +65,7 @@ const htmlReciente = (d, i) => `<li><button type="button" class="adv-reciente${d
 export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestino, replanificar, hayViaje, cerrarViaje, ponerHoja, chincheta = null, paradasGuardadas = () => [],
   cerrarSugDestino = () => {} }) {
   const $ = (s) => document.querySelector(s);
-  const APARTADOS = ['#cerca-nota', '#cerca-fallo', '#cerca-panel', '#cerca-dinos', '#cerca-lista', '#cerca-acerca'];
+  const APARTADOS = ['#cerca-nota', '#cerca-fallo', '#cerca-panel', '#cerca-lista', '#cerca-acerca'];
   const panel = $('#panel-cerca'), hasta = $('#adv-hasta'), desde = $('#adv-desde');
   // `escrito`: lo tecleado en Origen sin elegir aún una sugerencia; se queda en el campo hasta que cambie el origen (probador de #361).
   // Mientras está, el origen anterior NO vale (decisión del equipo, vuelta 4 de #361): ningún viaje sale en silencio de un sitio que el campo
