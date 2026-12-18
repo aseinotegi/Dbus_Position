@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.92.1] · 18/12/2026 · Cambiar de idioma ya no recarga la app
+- Al cambiar entre castellano, euskera e inglés, la app cambia los textos al momento, sin recargar. No vuelve a pedir la ubicación, y se conservan el mapa donde estaba, la pestaña, la ficha abierta y el destino escrito (#400).
+- También cambian de idioma los créditos del mapa y el aviso «Sin resultados» de la búsqueda.
+
 ## [0.92.0] · 18/12/2026 · Desde la parada, dónde está tu bus
 - Al tocar una línea en la ficha de una parada, el mapa enseña su bus más cercano y una línea de estado dice a cuántas paradas está y si es en directo («A 14 paradas · en directo»). Si no hay posición, dice «Sin posición en directo» (#391).
 - Los trenes y las estaciones se llaman así, «tren» y «estación», no bus y parada.

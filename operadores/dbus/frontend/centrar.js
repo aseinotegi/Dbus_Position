@@ -184,5 +184,7 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
   nota.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarNota(); });
   pintar();
   setInterval(pintar, 500);
-  return { pintar, abrirNota, cerrarNota, pedir, forma: () => forma };
+  // #400: al cambiar de idioma, sus textos de nuevo aunque la forma no cambie
+  const repintar = () => { forma = null; pintar(); };
+  return { pintar, repintar, abrirNota, cerrarNota, pedir, forma: () => forma };
 }

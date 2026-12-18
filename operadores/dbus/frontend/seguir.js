@@ -1,8 +1,6 @@
-/* «Seguir este bus» (#150): tocar una fila de salida (Cerca, Tus paradas) recoge la hoja y el mapa enseña solo ese viaje
-   (lineasmapa.js lo dibuja con seguimiento.js); una píldora sobre la hoja recogida dice línea, destino, minutos y si es en
-   directo o según horario, y la ✕ lo cierra. Se cierra también con Atrás, al subir la hoja, al tocar otra fila o al cambiar
-   de pestaña, y todo vuelve como estaba. Sin posición en directo: recorrido discontinuo y «según horario», nunca un bus
-   inventado. Desde Favoritos (que cubre el mapa) lleva al mapa y, al cerrar, vuelve a Favoritos con el foco en la fila. Lo de decidir (qué fila, si sigue o ya pasó, qué textos) son funciones puras. */
+/* «Seguir este bus» (#150): una fila de salida (Cerca, Tus paradas) recoge la hoja y el mapa enseña solo ese viaje (lineasmapa.js con
+   seguimiento.js); la píldora dice línea, destino, minutos y si es en directo, y la ✕, Atrás, subir la hoja, otra fila u otra pestaña lo
+   cierran y todo vuelve como estaba. Sin posición: recorrido discontinuo, nunca un bus inventado. Lo de decidir son funciones puras. */
 import { horaLocal } from './util.js';
 import { textoMinutos, tintaSobre, fondoLegible } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
@@ -16,6 +14,14 @@ export function seguimientoDeFila(ds) {
   if (!ds || !ds.viaje || !ds.parada) return null;
   return { viaje: ds.viaje, parada: ds.parada, grupo: ds.grupo, linea: ds.linea, operador: ds.operador || '', destino: ds.destino, color: ds.color || '#555',
     hora: ds.hora || '', minutos: Number(ds.minutos) || 0, pasando: ds.pasando === '1', posicion: ds.posicion === '1', origen: ds.origen || '' };
+}
+// Lo mismo desde la fila del DOM (ficha de parada y Cerca), con `sinPosicion`: minutos en directo sin posición del vehículo. La fila es en
+// directo si no lleva `.min.prog` (o `data-directo="1"`); una sola función para las dos, que la píldora se quedaba sin ello (revisor, #407)
+export function seguimientoDeLi(li) {
+  const seg = seguimientoDeFila(li?.dataset);
+  if (!seg) return null;
+  const directo = li.dataset.directo ? li.dataset.directo === '1' : !!li.querySelector?.('.min') && !li.querySelector('.min.prog');
+  return { ...seg, sinPosicion: directo && !seg.posicion };
 }
 // La vista a la que volver al cerrar (`origen`, p. ej. «favoritos»): Cerca ya vuelve con su hoja y sin origen no hay vuelta
 export const vistaDeVuelta = (origen) => (typeof origen === 'string' && origen && origen !== 'cerca' ? origen : null);
@@ -33,9 +39,8 @@ export function reubicar(d, seg, parada = '') {
   return { sigue: false, siguiente: s ? { viaje: s.viaje, minutos: s.minutos, hora: s.hora, pasando: !!s.pasando, posicion: !!s.posicion } : null };
 }
 
-// Lo que dice la píldora. `enVivo`: hay un vehículo dibujado en el mapa. `repeticion`: modo repetición, donde el reloj de
-// los viajes no es el del servidor (se da la hora, no una cuenta atrás que no cuadraría con el mapa).
-// En repetición, la hora es la del reloj simulado más los minutos de la fila (la hora del servidor no cuadraría con él)
+// Lo que dice la píldora. `enVivo`: hay un vehículo dibujado. `repeticion`: el reloj no es el del servidor; se da la hora simulada
+// (la del reloj más los minutos de la fila), no una cuenta atrás que no cuadraría con el mapa
 export const horaSimulada = (relojMs, minutos) => horaLocal(new Date(relojMs + minutos * 60000).toISOString());
 export function textosPildora(seg, { enVivo, repeticion = false, relojMs = null }, parada = '') {
   const hora = repeticion && relojMs != null ? horaSimulada(relojMs, seg.minutos) : seg.hora;
@@ -51,10 +56,8 @@ export function textosPildora(seg, { enVivo, repeticion = false, relojMs = null 
   return { ...base, aviso: null };
 }
 
-/* #391 (C2): la ficha de parada del mapa. Cada línea es una fila con «›», como en Cerca (`data-origen="parada"`). Al tocarla, la ficha
-   sigue abierta, la fila queda pulsada y el mapa deja solo ese bus con su recorrido hasta la parada (el mismo `estado.seguido`, sin píldora);
-   debajo de la lista, una línea de estado. Otra fila sustituye a la anterior; la misma, la suelta. Atrás: el primero suelta la fila, el
-   segundo cierra la ficha y devuelve el mapa a como estaba. `f`: lo de la fila (en Dbus, `viaje` es el `viaje_id` de /api/parada) */
+/* #391 (C2): en la ficha de parada, cada línea es una fila con «›»: al tocarla, la ficha sigue abierta, la fila queda pulsada y el mapa
+   deja solo ese bus y su recorrido (el mismo `estado.seguido`, sin píldora), con una línea de estado. Atrás suelta la fila y luego cierra */
 // La línea de estado de la fila elegida: {clave, …} para t(), o null mientras no se sabe. `info`: lo que guardó seguimiento.js del recorrido;
 // `tipo`: el de la parada ('tren' en las estaciones: «tren» y «estación», nunca «bus» — probador, #398)
 export function estadoFicha(sel, info, tipo = 'bus') {
@@ -70,8 +73,7 @@ export function estadoFicha(sel, info, tipo = 'bus') {
   return n > 1 ? { clave: 'A {n} paradas · en directo', n } : n === 1 ? { clave: 'A 1 parada · en directo' } : { clave: 'Llegando' };
 }
 
-// #391 (C1): cuántas paradas le faltan al bus que sigues (el K del recorrido de /api/plan/tramo), o null si no se sabe de verdad:
-// sin posición en directo, antes de su viaje anterior, pasando ya o sin recorrido
+// #391 (C1): las paradas que le faltan al bus (K de /api/plan/tramo); null sin posición, con viaje anterior, pasando o sin recorrido
 export function paradasQueFaltan(sg, info) {
   if (sg.pasado || sg.pasando || info?.estado !== 'ok' || !info.pos || info.r.encadenado || info.desde) return null;
   return info.r.paradas >= 1 ? info.r.paradas : null;
@@ -109,7 +111,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const vivo = enVivo();
     const par = estado.todas.find((p) => p.id === sg.parada), info = sg.tramoInfo, k = paradasQueFaltan(sg, info);
     const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, k ? textoFaltan(k) : par?.nombre || '');
-    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: 'horario', aviso: estadoFicha(sg, info, par?.tipo) });      // sin recorrido: lo mismo que en la ficha (tren en una estación)
+    // Sin recorrido: lo mismo que en la ficha (tren en una estación; con minutos en directo, «Sin posición en directo» y la etiqueta en directo)
+    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: sg.sinPosicion ? 'en directo' : 'horario', aviso: estadoFicha(sg, info, par?.tipo) });
     pb.hidden = false;
     pb.style.setProperty('--c', fondoLegible(sg.color));
     pb.style.setProperty('--tc', tintaSobre(fondoLegible(sg.color)));
@@ -128,10 +131,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     encuadrarSeguido(sg, info);              // después de ubicar: la píldora ya está en su sitio y cuenta como lo que tapa
   }
 
-  /* #391: el bus (donde se dibuja), su recorrido y la parada, dentro de lo visible (rectVisible: bajo la cabecera, sobre la hoja, la
-     píldora o la ficha). Al llegar el recorrido y, después, con cada dato nuevo, solo si el bus o la parada se salen y la persona no ha
-     tocado el mapa. Desde Cerca, mientras llega el recorrido (o si no hay), una vez la parada, tu punto y el bus. Lo que se ve,
-     nunca más: si ya pasó, no se mueve el mapa */
+  /* #391: el bus, su recorrido y la parada dentro de lo visible (rectVisible). Al llegar el recorrido y luego solo si se salen y la persona
+     no ha tocado el mapa; desde Cerca, mientras llega, la parada, tu punto y el bus. Si ya pasó, no se mueve el mapa */
   function encuadrarSeguido(sg, info) {
     if (!info || sg.pasado) return;      // `info`: seguimiento.js ya ha dibujado (y sabe dónde está el bus)
     const libre = !sg.tocado;            // la persona no ha movido el mapa (en la ficha, el recorrido se encuadra al llegar igualmente)
@@ -262,9 +263,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     encuadrarSeguido(sg, info);
     if (sg.pasado) devolverVentana();               // sin bus en camino no hay recorrido que despejar: la ventana, a su sitio
   }
-  /* En el ordenador la ficha es una ventana de Leaflet encima de la parada: tapaba el bus que llega desde arriba y el final de su
-     recorrido (revisor, #398). Con una fila elegida se aparta al lado de la parada contrario al recorrido, centrada en ella en vertical
-     sin salirse de lo visible, y ese lado cuenta como tapado al encuadrar. Al soltar la fila vuelve encima de la parada */
+  /* En el ordenador, la ventana encima de la parada tapaba el bus que llega (revisor, #398): con una fila elegida se aparta al lado contrario
+     al recorrido, centrada en la parada sin salirse de lo visible, y ese lado cuenta como tapado. Al soltar la fila vuelve encima */
   const HUECO_VENTANA = 64;            // px entre la parada y la ventana: deja leer el nombre de la parada
   function ventanaFicha() {
     let v = null;
@@ -305,8 +305,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const d = li.dataset;
     if (esLaFila(enFicha() ? estado.seguido : fichaSin, d)) { soltarFicha(); return; }
     if (!capaFicha.abierta()) { vistaFicha = { centro: mapa.getCenter(), zoom: mapa.getZoom() }; capaFicha.abrir(); }
-    const seg = seguimientoDeFila(d);
-    if (seg) { fichaSin = null; empezar({ ...seg, sinPosicion: d.directo === '1' && !seg.posicion }); return; }      // minutos en directo, sin dónde
+    const seg = seguimientoDeLi(li);
+    if (seg) { fichaSin = null; empezar(seg); return; }
     if (enFicha()) cerrar({ vista: false });             // sin viaje: se dice en la línea de estado y no se dibuja nada
     fichaSin = { parada: d.parada, linea: d.linea, destino: d.destino, viaje: '' };
     marcarFicha();
@@ -367,7 +367,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
   }
 
   function alTocarFila(li) {
-    const seg = seguimientoDeFila(li.dataset);
+    const seg = seguimientoDeLi(li);
     if (seg) { empezar(seg); return; }
     const p = estado.todas.find((x) => x.id === li.dataset.parada);       // sin viaje que seguir: al menos, su parada
     if (!p) return;
