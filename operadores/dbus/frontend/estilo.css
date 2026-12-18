@@ -76,9 +76,8 @@ button { font: inherit; color: inherit; }
 .chip:focus-visible, .control:focus-visible, .pestana:focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
 
 .estado-modo {
-  position: absolute; top: 60px; left: 10px; z-index: 500; max-width: calc(100% - 90px);
-  background: #fff4c2; border: 1.5px solid #e2b93b; color: #5c4300; font-size: .75rem; font-weight: 700;
-  padding: 5px 10px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.15);
+  position: relative; z-index: 801; flex: none; padding: 5px 12px; text-align: center;
+  background: #fff4c2; border-bottom: 1.5px solid #e2b93b; color: #5c4300; font-size: .75rem; font-weight: 700;
 }
 .estado-modo.error { background: #ffe5e5; border-color: #e57373; color: #8e1b1b; }
 .estado-modo.simulacion { background: #e8f1fb; border-color: #6a9fd4; color: #17406b; }
@@ -279,7 +278,6 @@ small.dbus { color: #7a8591; }
   .hoja-cuerpo, .hoja-buses[data-abierta] .hoja-cuerpo { display: block; flex: 1; }
   .hoja-buses ~ .controles-abajo, .hoja-buses[data-abierta="true"] ~ .controles-abajo { display: flex; bottom: 24px; }
   .filtro { left: var(--ancho-panel); }
-  .estado-modo { left: calc(var(--ancho-panel) + 12px); }
   .marcador { left: calc(var(--ancho-panel) + 12px); }
   .control { width: 44px; height: 44px; font-size: 1.4rem; }
   .control svg { width: 24px; height: 24px; }
@@ -1046,7 +1044,6 @@ body[data-vista="lineas"] .aviso-zoom, body[data-vista="favoritos"] .aviso-zoom,
 /* ================================================================== mapa despejado (7/12/2026) */
 /* sin fila de operadores arriba: los controles y los avisos suben */
 .controles-arriba { top: 12px; }
-.estado-modo { top: 12px; }
 .aviso-zoom { top: 12px; }
 @media (max-width: 899px) {             /* después de la regla general: si no, esta la pisaba */
   /* #368 (3): en el móvil, bajo la fila de ⌖ (12 + 46 de alto + 10 de hueco): en la misma fila tapaba «Activar ubicación» */
@@ -1117,8 +1114,9 @@ body[data-vista="mapa"]:not(.diag) .controles-abajo { display: flex; bottom: 16p
 body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 /* Cabecera y menú translúcidos encima del mapa: el mapa sigue debajo y gana alto */
 .zona-mapa { overflow: visible; }
-#mapa { top: -56px; bottom: calc(-64px - env(safe-area-inset-bottom)); }
-.leaflet-top { top: 56px; }
+/* #317: el mapa sigue también bajo la banda del modo (--alto-modo, datos.js): no cambia de tamaño ni de sitio al salir la banda */
+#mapa { top: calc(-56px - var(--alto-modo, 0px)); bottom: calc(-64px - env(safe-area-inset-bottom)); }
+.leaflet-top { top: calc(56px + var(--alto-modo, 0px)); }
 .leaflet-bottom { bottom: calc(64px + env(safe-area-inset-bottom)); }
 .cabecera, .barra-pestanas { background: rgba(255, 255, 255, .62); -webkit-backdrop-filter: saturate(1.6) blur(14px);
   backdrop-filter: saturate(1.6) blur(14px); }
@@ -1131,14 +1129,14 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
   .hoja-buses[data-abierta="true"] ~ .chip-lineas, body:has(.hoja-buses[data-abierta="true"]) .controles-abajo { display: none; }
 }
 @media (min-width: 900px) {
-  #mapa { top: -64px; bottom: 0; }
-  .leaflet-top { top: 64px; }
+  #mapa { top: calc(-64px - var(--alto-modo, 0px)); bottom: 0; }
+  .leaflet-top { top: calc(64px + var(--alto-modo, 0px)); }
   .leaflet-bottom { bottom: 0; }
   .barra-pestanas { position: absolute; background: rgba(244, 245, 247, .7); }
   body[data-vista="mapa"]:not(.diag) #mapa { left: 0; }
   body[data-vista="mapa"]:not(.diag) .chip-lineas { left: 16px; bottom: 24px; }
   body[data-vista="mapa"]:not(.diag) .controles-abajo { bottom: 24px; }
-  body[data-vista="mapa"]:not(.diag) .estado-modo, body[data-vista="mapa"]:not(.diag) .marcador { left: 12px; }
+  body[data-vista="mapa"]:not(.diag) .marcador { left: 12px; }
 }
 
 /* Transportes en la cabecera, a la derecha de la marca; ⌖ más pequeño y sin el botón de ver toda la zona */
@@ -1551,7 +1549,11 @@ body.ficha-con-bus .aviso-zoom { display: none; }
 .info-precision a { display: inline-block; padding: 11px 0; margin: -11px 0; }   /* 44 px de toque sin separar las líneas */
 /* ================================================================== #316: fin */
 /* ================================================================== #317 (datos.js): la grabación, siempre legible */
-/* En el móvil la franja del modo («Grabación, no es en directo · …») quedaba bajo «Activar ubicación»: va debajo de la fila de ⌖, a lo ancho */
-/* A la derecha deja libre el botón «i» de los créditos (44 px y su margen); el marcador lo coloca datos.js debajo */
-@media (max-width: 899px) { .estado-modo { top: calc(12px + 46px + 10px); right: 62px; max-width: none; } }
+/* Flotando sobre el mapa la tapaban, según la pestaña y el ancho, «Activar ubicación», «Seleccionar en el mapa», la «i» y los paneles:
+   es una banda bajo la cabecera (index.html), en el móvil en la columna y en el ordenador en su propia fila de la rejilla */
+@media (min-width: 900px) {
+  .app:has(> .estado-modo:not([hidden])) { grid-template-rows: 64px auto 1fr; }
+  .app > .estado-modo { grid-column: 1 / -1; grid-row: 2; }
+  .app:has(> .estado-modo:not([hidden])) > .zona-mapa { grid-row: 3; }
+}
 /* ================================================================== #317: fin */

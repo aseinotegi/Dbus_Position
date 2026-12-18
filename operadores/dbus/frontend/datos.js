@@ -11,13 +11,17 @@ export const haceTexto = (s, tr) => (s < 60 ? tr('hace <1 min') : s < 3600 ? tr(
 
 // #317: la repetición es una grabación y lo dice siempre, en su idioma: que no es en directo, el día y la franja grabados (del servidor,
 // `simulacion.inicio_utc`/`fin_utc`), el ritmo y la hora de entonces. Sin la franja, el día de la etiqueta del servidor
-// El día de la semana, con i18n: el ICU de Chromium no trae los nombres en euskera (salía «Mon»)
+// El día de la semana, con i18n: el ICU de Chromium no trae los nombres en euskera (salía «Mon»). Día y horas, en la hora de Madrid
+// (la de la grabación), aunque el navegador esté en otra zona
 const DIAS_GRABACION = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIAS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const enMadrid = (iso, o) => new Date(iso).toLocaleString(o.weekday ? 'en-US' : 'es-ES', { timeZone: 'Europe/Madrid', ...o });
+const horaMadrid = (iso) => enMadrid(iso, { hour: '2-digit', minute: '2-digit' });
 export function textoGrabacion(d, relojMs, tr) {
   const s = d.simulacion || {};
-  const dia = (iso) => { const f = new Date(iso); return `${tr(DIAS_GRABACION[f.getDay()])} ${f.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}`; };
-  const cuando = s.inicio_utc && s.fin_utc ? `${dia(s.inicio_utc)}, ${horaLocal(s.inicio_utc)}–${horaLocal(s.fin_utc)}` : (d.etiqueta || '').replace('Simulación con ', '');
-  return [tr('Grabación, no es en directo'), cuando, `×${d.ritmo}`, `${tr('ahora')} ${horaLocal(new Date(relojMs).toISOString())}`].filter(Boolean).join(' · ');
+  const dia = (iso) => `${tr(DIAS_GRABACION[DIAS_EN.indexOf(enMadrid(iso, { weekday: 'short' }))])} ${enMadrid(iso, { day: '2-digit', month: '2-digit' })}`;
+  const cuando = s.inicio_utc && s.fin_utc ? `${dia(s.inicio_utc)}, ${horaMadrid(s.inicio_utc)}–${horaMadrid(s.fin_utc)}` : (d.etiqueta || '').replace('Simulación con ', '');
+  return [tr('Grabación, no es en directo'), cuando, `×${d.ritmo}`, `${tr('ahora')} ${horaMadrid(relojMs)}`].filter(Boolean).join(' · ');
 }
 
 // Avisos de la franja de arriba según el modo y las fuentes; `grave` la pone en rojo
@@ -120,10 +124,15 @@ export function crearDatos({ estado, alRefrescar }) {
     modo.className = 'estado-modo' + (grave ? ' error' : d?.modo === 'simulacion' ? ' simulacion' : '');
     pintarMarcador(d);
     modo.textContent = avisos.join(' · ');
-    // En el móvil la franja ocupa dos o tres líneas según el idioma y el tamaño de letra: el marcador va justo debajo
-    const caja = $('#marcador');
-    const movil = matchMedia('(max-width: 899px)').matches && !modo.hidden && !caja.hidden;
-    caja.style.top = movil ? `${modo.offsetTop + modo.offsetHeight + 8}px` : '';
+    medirModo();
+  }
+  // La banda del modo va bajo la cabecera, fuera del mapa (#317); el mapa sigue por debajo de ella con --alto-modo (estilo.css). Su
+  // alto cambia con el idioma, el ancho y el tamaño de letra: se vuelve a medir si cambia
+  let vigiaModo = null;
+  function medirModo() {
+    const modo = $('#modo');
+    document.documentElement?.style?.setProperty?.('--alto-modo', `${modo.hidden ? 0 : modo.offsetHeight}px`);
+    if (!vigiaModo && globalThis.ResizeObserver) (vigiaModo = new ResizeObserver(medirModo)).observe(modo);
   }
   function pintarMarcador(d) {
     const caja = $('#marcador');

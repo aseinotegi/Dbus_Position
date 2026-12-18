@@ -26,21 +26,34 @@ console.log(JSON.stringify(out));
 
 
 class TestGrabacionRotulada317(unittest.TestCase):
-    _salida = None
+    _salidas = {}
 
-    @property
-    def s(self):
-        if TestGrabacionRotulada317._salida is None:
+    def salida(self, zona):
+        if zona not in TestGrabacionRotulada317._salidas:
             node = shutil.which('node')
             self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
             with tempfile.TemporaryDirectory() as d:
                 guion = Path(d) / 'grabacion.mjs'
                 guion.write_text(HARNES, encoding='utf-8')
                 r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False,
-                                   env={**os.environ, 'TZ': 'Europe/Madrid'})
+                                   env={**os.environ, 'TZ': zona})
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
-            TestGrabacionRotulada317._salida = json.loads(r.stdout.strip().splitlines()[-1])
-        return TestGrabacionRotulada317._salida
+            TestGrabacionRotulada317._salidas[zona] = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestGrabacionRotulada317._salidas[zona]
+
+    @property
+    def s(self):
+        return self.salida('Europe/Madrid')
+
+    def test_el_dia_y_las_horas_son_los_de_madrid_desde_cualquier_zona(self):
+        # Revisor (#419): con la zona del navegador, desde California salía «domingo 13/12, 22:30–01:30»
+        self.assertEqual(self.salida('America/Los_Angeles')['es'], self.s['es'])
+
+    def test_la_franja_es_una_banda_bajo_la_cabecera_y_no_flota_sobre_el_mapa(self):
+        # Revisor (#419): flotando en el mapa la tapaban «Seleccionar en el mapa», «Activar ubicación» y los paneles según la pestaña
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        cabecera, modo, mapa = html.index('</header>'), html.index('id="modo"'), html.index('<main class="zona-mapa"')
+        self.assertTrue(cabecera < modo < mapa, 'la franja del modo va entre la cabecera y la zona del mapa')
 
     def test_la_repeticion_dice_que_es_una_grabacion_con_su_dia_y_su_franja(self):
         self.assertEqual(self.s['es'], 'Grabación, no es en directo · lunes 14/12, 07:30–10:30 · ×10 · ahora 08:12')

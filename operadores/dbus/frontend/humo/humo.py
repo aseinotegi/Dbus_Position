@@ -674,10 +674,16 @@ def comprobar_toques(pag, lengua, capturas=None):
 
 def comprobar_toque_bus(pag):
     """#164: la caja transparente de 46×46 del icono de un bus deja pasar el toque; la imagen, el número y un círculo central lo reciben."""
+    # #317: el bus de la repetición se mueve y podía quedar justo bajo la cabecera (en main, a 2 px) o la banda del modo; esto mide su
+    # zona tocable, no si se ve: primero se lleva al centro de la pantalla
+    pag.evaluate("""(() => { const b = document.querySelector('.bus-animado'); if (!b || !window.__mapa) return;
+      const c = b.getBoundingClientRect(); window.__panBus = [c.x + c.width / 2 - innerWidth / 2, c.y + c.height / 2 - innerHeight / 2]; __mapa.panBy(window.__panBus, { animate: false }); })()""")
+    pag.wait_for_timeout(300)
     r = pag.evaluate("""(() => { const b = document.querySelector('.bus-animado'); if (!b) return null; const c = b.getBoundingClientRect();
       const dentro = (x, y) => !!document.elementFromPoint(x, y)?.closest('.bus-animado');
       const cuerpo = b.querySelector('.num').getBoundingClientRect();
       return { esquina: dentro(c.left + 2, c.top + 2), cuerpo: dentro(cuerpo.x + cuerpo.width / 2, cuerpo.y + cuerpo.height / 2) }; })()""")
+    pag.evaluate("window.__panBus && __mapa.panBy(window.__panBus.map((v) => -v), { animate: false }); window.__panBus = null")   # y vuelve
     if r is None:
         return ['Toques: no hay ningún bus en el mapa para comprobar su área tocable']
     return ([] if not r['esquina'] else ['Toques: la esquina transparente del icono de un bus se traga el toque']) \
@@ -2440,6 +2446,54 @@ JS_MARCAS_PARADA = """() => {
              dentro: S <= D - 4 };
   }).filter(Boolean);
 }"""
+
+
+# #317 (revisor, #419): la franja de la grabación, entera y sin tapar en las cinco pestañas, en el móvil y en el ordenador. Flotando
+# sobre el mapa la tapaban «Seleccionar en el mapa» (Cerca), «Activar ubicación» (900 px) y los paneles. Se mira qué hay de verdad
+# encima de cada punto de la franja (elementFromPoint), no una lista de botones que se queda corta con cada pestaña nueva
+JS_TAPA_FRANJA = """() => { const m = document.querySelector('#modo'), r = m.getBoundingClientRect(), tapan = new Set();
+  if (m.hidden || r.width < 50 || r.height < 10) return ['(la franja no se ve)'];
+  if (r.left < 0 || r.right > innerWidth + 1) return ['(la franja se sale por un lado)'];
+  for (let y = r.top + 2; y < r.bottom - 1; y += 5) for (let x = r.left + 2; x < r.right - 1; x += 6) {
+    const e = document.elementFromPoint(x, y);
+    if (e && e !== m && !m.contains(e)) tapan.add(e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className?.baseVal ?? e.className).split(' ')[0]); }
+  if (m.scrollWidth > m.clientWidth + 1) tapan.add('(el texto no cabe)');
+  return [...tapan]; }"""
+
+
+def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **SIMULACION}}
+    fallos = []
+    for ancho in (360, 900, 1280):
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 760}, is_mobile=movil, has_touch=movil, locale=lengua,
+                              geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
+                              permissions=['geolocation'] if con_ubicacion else [])
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            pag.wait_for_selector('#modo:not([hidden])', timeout=15000)
+            if pag.locator('#bienvenida-todo').is_visible():
+                pag.click('#bienvenida-todo')
+            for vista in ('mapa', 'cerca', 'lineas', 'favoritos', 'info'):
+                pag.click(f'.pestana-app[data-vista="{vista}"]')
+                pag.wait_for_timeout(700)
+                tapan = pag.evaluate(JS_TAPA_FRANJA)
+                if tapan:
+                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): tapada o cortada por {tapan}')
+                if capturas:
+                    pag.screenshot(path=str(Path(capturas) / f'franja-{lengua}-{ancho}-{vista}.png'))
+        except PlaywrightTimeout:
+            fallos.append(f'franja de la grabación ({ancho} px, {lengua}): no sale')
+        ctx.close()
+    return fallos
 
 
 def comprobar_marcas_parada(nav, base, cache, lengua, capturas=None):
@@ -5152,13 +5206,7 @@ def main(argv=None) -> int:
                     fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día y la franja grabados ({aviso!r})')
                 if pag.is_hidden('#marcador'):
                     fallos.append('modo simulación: el marcador no se muestra')
-                # #317: en el móvil la franja quedaba bajo «Activar ubicación», el botón «i» y el marcador: entera y sin tapar
-                tapan = pag.evaluate("""() => { const m = document.querySelector('#modo').getBoundingClientRect();
-                  return ['#btn-ubicacion', '.leaflet-control-attribution', '#marcador'].filter((s) => { const e = document.querySelector(s);
-                    const o = e && e.offsetParent && e.getBoundingClientRect();
-                    return o && o.left < m.right && m.left < o.right && o.top < m.bottom && m.top < o.bottom; }); }""")
-                if tapan:
-                    fallos.append(f'modo simulación: la franja de la grabación queda tapada por {tapan}')
+                fallos += comprobar_franja_grabacion(nav, base, cache, a.lengua, a.con_ubicacion, a.capturas)
         except PlaywrightTimeout:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
         if a.ancho >= 900:         # pantalla ancha: solo lo de la ventana de la pila (el resto del humo es del móvil)

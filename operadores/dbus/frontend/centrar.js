@@ -5,7 +5,7 @@
 // Zoom de calle al tocar ⌖: siempre el mismo, para que el punto se encuentre a la primera (luego cada uno aleja)
 export const ZOOM_UBICACION = 17;
 // Lo que puede tapar el mapa. Lo oculto (display: none o [hidden]) mide 0 y no cuenta.
-export const TAPAN_MAPA = ['.cabecera', '.barra-pestanas', '#hoja-buses', '#hoja-parada', '#pildora-bus'];
+export const TAPAN_MAPA = ['.cabecera', '#modo', '.barra-pestanas', '#hoja-buses', '#hoja-parada', '#pildora-bus'];
 
 // Cuánto tapa cada lado de `caja` (el mapa), en px, dentro de `vista` (la ventana). Una banda ancha (al menos el 60 % del
 // mapa: cabecera, barra, hoja de abajo) cuenta arriba o abajo según el borde al que esté más cerca; un panel alto (al menos
