@@ -31,8 +31,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
 ## Trampas
-- **Pruebas en fichero propio**: en `zonas.json` frontend solo tiene `tests/operadores/dbus/test_frontal.py`; un `test_*.py` nuevo
-  en `tests/operadores/dbus/` es de modelos-investigador (#391). Pedir la zona al maestro antes de crearlo.
+- **Pruebas en fichero propio**: los nuestros se llaman `tests/operadores/dbus/test_frontal_*.py` (el maestro añadió el patrón
+  a `zonas.json` en #391); otro `test_*.py` en `tests/operadores/dbus/` es de modelos-investigador.
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
