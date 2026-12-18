@@ -6,6 +6,9 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **«Para qué sirve» en Información** (#331, ODS 11.2 y 16.10): solo hechos que el repo demuestra (transportes de `GRUPOS`,
+  sin cuenta, sin ubicación, tres lenguas, axe WCAG 2.1 A/AA y 44 px del humo). `TestParaQueSirve331` rechaza cualquier cifra
+  que no sea 11.2, 16.10, 2.1 o 44. La «Privacidad» no se toca: puede leerse como texto legal (es del director).
 - **«Datos y fuentes» en Información** (#312, Premios Open Data Euskadi): cada fuente con qué aporta, licencia y enlace;
   ancla `#info-datos`. El pie del mapa es un solo enlace «Datos: Open Data Euskadi · Moveuskadi» que lleva ahí (`irAFuentes`
   en mapa.js), también en el ordenador, donde el antiguo «Información» del pie no tenía manejador y no hacía nada.
@@ -47,6 +50,12 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
+- `min-height: 44px` en enlaces dentro del texto separaba cada línea con enlace (probador de #312): relleno con margen negativo
+  (`padding: 11px 6px; margin: -11px -6px`, inline-block) y `li + li { margin-top: 22px }` para que dos toques no se monten.
+- `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
+  quedaba con una línea en blanco debajo. Separar con un margen igual; el humo mide el hueco entre el **texto** de cada `li`
+  (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
+- Verbos con las metas de los ODS: «contribuye a», no «responde a» (son compromisos de los Estados; #382).
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
