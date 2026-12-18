@@ -42,13 +42,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde no subía a lo visible; durante el viaje, sin límite.
 - **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra al mapa; si cambia, se
   rehacen (`rehacerRejillas`) fuera del mapa y de una vez (por trozos se perdían paradas; sin rehacer, TypeError bajo z11).
-- **`getMinZoom` en `chunkProgress`** (#209): el aviso de fin de `chunkProgress` llega antes del último paso del trozo.
-  Sacar el grupo del mapa ahí lanza un TypeError y pierde marcas. Hay que sacarlo después, con `setTimeout`, y nunca
-  mientras `pendientes > 0`.
-- **Trenes sobre la vía** (#219): `trenEnVia` proyecta sobre lo dibujado del operador a ≤ 250 m. El GTFS y la vía OSM difieren
-  hasta 200 m (Añorga) y 325 m (Hendaia); diagnóstico con `/api/plan/vias` y `/api/plan/linea` medidos con vias.js en Node.
-- **Dos capas en una entrada** (#366): reutilizar la entrada «libre» aunque sea la de otra capa abierta juntaba seguimiento y chincheta,
-  y el Atrás que cancela la chincheta cerraba también el seguimiento. Solo se reutiliza si ninguna otra capa abierta la ocupa.
+- **`getMinZoom` en `chunkProgress`** (#209): el fin llega antes del último paso; sacar el grupo con `setTimeout` y sin `pendientes`.
+- **Trenes sobre la vía** (#219): `trenEnVia` a ≤ 250 m de lo dibujado; GTFS y vía OSM difieren hasta 325 m (Hendaia).
+- **Dos capas en una entrada** (#366): la entrada «libre» solo se reutiliza si ninguna otra capa abierta la ocupa.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): con el límite la punta casi nunca sale de Gipuzkoa. Para probar «Fuera de
   Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
@@ -78,3 +74,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Medir antes de escribir el texto que hace crecer** (revisor, #398 vuelta 2): la línea de estado (~44 px) se escribía después de encuadrar
   y de apartar la ventana; la hoja tapaba la parada a 390 px y la ventana, anclada por abajo, se metía bajo la cabecera. Primero
   `marcarFicha`, luego `update()` y medir; y la ventana de Leaflet lleva 20 px de `margin-bottom` (leaflet.css). La DOM falsa debe crecer.
+- **Un texto que nombra el vehículo, sin mirar el modo** (probador, #398): «ningún bus» en las estaciones de Euskotren y Renfe. El modo
+  sale del `tipo` de la parada (`tren` → «tren» y «estación»); y probar siempre con una parada de tren. Tampoco decir «ninguno» si
+  el operador da minutos en directo sin posición («Sin posición en directo»): la fila y el estado no pueden contradecirse.

@@ -1486,5 +1486,7 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .ficha-estado { position: sticky; bottom: -16px; margin-bottom: -16px; padding: 8px 0 16px; background: var(--papel); box-shadow: 0 -1px 0 var(--linea-sep); }
 .leaflet-popup-content .ficha-estado { bottom: 0; margin-bottom: 0; padding-bottom: 4px; }
 .leaflet-popup.popup-parada.al-lado .leaflet-popup-tip-container { display: none; }
+/* Con una fila elegida, sin «Acerca el mapa para ver las paradas» (probador, #398; el director lo quita del todo en la parte B de #391) */
+body.ficha-con-bus .aviso-zoom { display: none; }
 /* La parada de la ficha abierta (propuesta del probador de #399): un halo discreto bajo su marca, como la parada seguida en Cerca */
 .parada-elegida { border-radius: 50%; border: 3px solid var(--primario); background: rgba(2, 52, 46, .14); box-shadow: 0 0 0 2px #fff; pointer-events: none; }
