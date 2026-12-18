@@ -140,6 +140,10 @@ de Madrid.
 - Registrada por el evaluador el 17/12/2026 (commit que añade este fichero), después de la orden #334 y antes de
   cualquier candidato nuevo. No se ha medido nada nuevo para escribirla. Las únicas cifras nuevas son del GTFS: el
   espaciado de las zonas y la longitud de los tramos.
+- **Guarda de llegada en investigación** (18/12/2026, sin días reservados, no es el veredicto): con #343, el error
+  de la llegada queda igual, pero LL-ANTES sube +0,83 pp y no pasa. Cifras en
+  [la guarda en investigación](E-2026-12-18-guarda-llegada-343-investigacion.md). La que decide es la de los días
+  reservados, en el veredicto.
 
 ## Adenda 1 (17/12/2026): decisión del director y retraso del servidor, antes de medir con los días reservados
 
