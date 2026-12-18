@@ -7,13 +7,11 @@ Desde #295 también `origen.js` (ubicación, lugar y modo). Máximo 80 líneas; 
 rejillas de markercluster, en `frontend-mapa.md`.
 
 ## Cambios recientes y por qué
-- **De dónde a dónde** (#349 C, `origendestino.js`): tocar «¿A dónde vas?» abre Origen y Destino (`#panel-cerca.od-abierto`: lista, nota y
-  marcas fuera e `inert`; hoja entera); foco a Destino, o a Origen si falta o se pidió con `garaiz:donde` (Afinar, «Cerca de…», «Dinos
-  dónde estás»). Escape/«Cerrar» devuelven el foco al campo y la lista (mismo scroll si el origen no cambió). ✕ solo borra el destino.
-  Recientes: 5 destinos en `plataforma.destinos`, nunca en una petición. Sin conexión, Origen ofrece recientes y paradas guardadas.
-  Al arrancar solo se escucha el GPS con el permiso ya concedido (`arrancar`, estado `sin-pedir`). «Toca el mapa» = chincheta de
-  frontend-mapa (#355, `window.Chincheta`, sin `inicial`). Cerca avisa de cada cambio de origen con `garaiz:origen`.
-  Humo `comprobar_de_donde_a_donde` (denegado, ±5 km, denegado siempre). Tras seguir un bus, la hoja vuelve a su posición (`seguir.js`).
+- **Caja de origen y destino** (#349 C, #386 PR2, `origendestino.js`): una caja, dos líneas de 44 px «Desde dónde» / «A dónde», sin botones
+  entre ellas; debajo el historial (recientes + paradas guardadas, filas enteras) y luego las paradas; «Acerca de los datos» es una línea al final.
+  «Seleccionar en el mapa»: píldora arriba solo sin posición precisa ni lugar; si no, fila al enfocar «Desde dónde» junto a «Ubicación actual».
+  Abre la chincheta centrada de frontend-mapa (#390) con el origen actual de `inicial`. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
+  ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
 - **Cerca en reposo** (#349 B): hoja de tres posiciones en el móvil (`data-pos` barra/reposo/entera; `alternarHoja(true)` sube a reposo,
   `false` a la barra, sin nada el paso siguiente; con un viaje, barra↔entera). Reposo = `altoReposo` (40 % de `visualViewport`, ≥ 256 px,
   hasta el 50 % si la primera salida no cabe), en `--alto-reposo`. El asa sin `aria-label`: su nombre es el resumen visible más `#hoja-accion`
@@ -76,5 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   escribía a ciegas. `huecoTeclado` (hoja.js) la sube al borde del teclado; Chromium sí encoge: el humo `comprobar_teclado` usa un `visualViewport` falso.
 - **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError` en la CI). Se prueba ejecutando `humo.py` como guion
   (`python humo.py --lengua eu --con-ubicacion`); importarlo como módulo esconde el fallo.
+- **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN` en vez de `od.`, #386): la prueba pasaba sin probar.
+  Comprobar que el arnés falla con el código roto (la guarda de #361 rota da 290 violaciones en `guardaTodos`; sana, 0).
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).
