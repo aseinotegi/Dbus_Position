@@ -7090,7 +7090,8 @@ function abrir(inicial = null, z = 16, para = undefined) {
 }
 const leer = (r) => { const p = pinEl(); return { abierta: Chincheta.abierta(), barra: !el('chincheta-barra').hidden, texto: el('chincheta-texto').textContent,
   desactivado: el('chincheta-confirmar').ariaDisabled === 'true', pin: !!p, punta: p ? { x: parseFloat(p.style.left), y: parseFloat(p.style.top) } : null,
-  confirmado: r.confirmado, cancelado: r.cancelado, ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta'), zoom }; };
+  confirmado: r.confirmado, cancelado: r.cancelado, ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta'), zoom,
+  para: el('chincheta-para').textContent, boton: el('chincheta-confirmar').textContent, forma: p ? `${p.className}|${p.lastChild?.innerHTML}` : null }; };
 const confirmar = () => el('chincheta-confirmar').onclick();
 const out = {};
 
@@ -7190,6 +7191,13 @@ estado.yo = { lat: 43.318, lon: -1.981, precision: 12, simulada: false, t: Date.
 await espera(600);
 out.ubicacionDestino = leer(r);
 estado.yo = null;
+Chincheta.cerrar();
+// 7c. #410: elegir la salida y elegir el destino se distinguen en la barra, el botón y la forma de la chincheta
+r = abrir();
+out.paraOrigen = leer(r);
+Chincheta.cerrar();
+r = abrir(null, 16, 'destino');
+out.paraDestino = leer(r);
 Chincheta.cerrar();
 // 8. Cambiar de pestaña cierra como «Cancelar», sin guardar nada
 r = abrir();
@@ -7509,6 +7517,19 @@ class TestChinchetaCentrada386(unittest.TestCase):
         d = self.s['ubicacionDestino']
         self.assertTrue(d['abierta'] and d['pin'], f'eligiendo el destino, ⌖ con ubicación precisa no cierra la chincheta ({d})')
         self.assertEqual((d['ubicacion'], d['confirmado']), (0, None), 'ni usa la ubicación como destino')
+
+    def test_origen_y_destino_se_distinguen_en_barra_boton_y_forma(self):
+        o, d = self.s['paraOrigen'], self.s['paraDestino']
+        self.assertEqual((o['para'], o['boton']), ('Desde dónde', 'Salgo de aquí'), f'eligiendo la salida ({o})')
+        self.assertEqual((d['para'], d['boton']), ('A dónde', 'Voy aquí'), f'eligiendo el destino ({d})')
+        self.assertTrue(o['forma'] and d['forma'], 'las dos chinchetas se dibujan')
+        self.assertIn('chincheta-origen', o['forma'])
+        self.assertIn('chincheta-destino', d['forma'])
+        # forma, no solo color: la marca blanca es un círculo en la salida y un cuadrado en el destino
+        self.assertIn('<circle', o['forma'])
+        self.assertNotIn('<rect', o['forma'])
+        self.assertIn('<rect', d['forma'])
+        self.assertNotIn('<circle', d['forma'])
 
     def test_cambiar_de_pestana_cierra_como_cancelar_sin_guardar(self):
         v = self.s['pestana']

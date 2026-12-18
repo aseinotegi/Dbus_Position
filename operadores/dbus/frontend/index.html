@@ -54,11 +54,12 @@
 
   <main class="zona-mapa">
     <!-- #349 (chincheta.js): la barra de la chincheta, antes del mapa para que el tabulador llegue a ella antes que a la chincheta -->
-    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-texto" aria-describedby="chincheta-ayuda" tabindex="-1" hidden>
+    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-para chincheta-texto" aria-describedby="chincheta-ayuda" tabindex="-1" hidden>
+      <p class="chincheta-para" id="chincheta-para"></p>
       <p class="chincheta-texto" id="chincheta-texto"></p>
       <p class="sr" id="chincheta-ayuda">Mueve el mapa para elegir el punto</p>
       <button type="button" class="boton-borde" id="chincheta-cancelar">Cancelar</button>
-      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Confirmar</button>
+      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Salgo de aquí</button>
     </div>
     <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
     <!-- #349: fin de la barra -->

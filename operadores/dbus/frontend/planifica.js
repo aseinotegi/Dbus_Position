@@ -4,7 +4,7 @@ import { crearBuscaLugar } from './buscalugar.js';
 import { nombreLugar } from './cerca.js';
 import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
-import { leerLS } from './util.js';
+import { leerLS, svgExtremo } from './util.js';
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
@@ -269,14 +269,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así
     dibujar(v.datos.itinerarios[i]);
   }
-  const punto = (ll, relleno) => L.circleMarker(ll, { pane: 'planPuntos', radius: 8, color: '#1b1d1f', weight: 3, fillColor: relleno, fillOpacity: 1, interactive: false }).addTo(capaPlan);
-  // Sin opción abierta, el mapa enseña de dónde sales y a dónde vas
-  function extremos() {
+  const punto = (ll, para) => L.marker(ll, { pane: 'planPuntos', interactive: false, keyboard: false,      // ● salida, ■ destino (#410)
+    icon: L.divIcon({ className: `plan-extremo plan-${para}`, html: svgExtremo(para), iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(capaPlan);
+  function extremos() {                                  // sin opción abierta, el mapa enseña de dónde sales y a dónde vas
     capaPlan.clearLayers();
     const o = v.datos?.desde, h = v.datos?.hasta;
     if (!o || !h) { v.limites = null; return; }
-    punto([o.lat, o.lon], '#66b32e');
-    punto([h.lat, h.lon], '#c62828');
+    punto([o.lat, o.lon], 'origen');
+    punto([h.lat, h.lon], 'destino');
     v.limites = L.latLngBounds([[o.lat, o.lon], [h.lat, h.lon]]);
     encuadrarTrasHoja();
   }
@@ -296,8 +296,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       }
     }
     if (!puntos.length) { extremos(); return; }
-    punto(puntos[0], '#66b32e');
-    punto(puntos[puntos.length - 1], '#c62828');
+    punto(puntos[0], 'origen');
+    punto(puntos[puntos.length - 1], 'destino');
     v.limites = L.latLngBounds(puntos);
     encuadrarTrasHoja();
   }
