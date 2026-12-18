@@ -7,6 +7,40 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — El aviso de zoom deja libre «Activar ubicación» (0.84.2, #377, #368 paso 3)
+
+- **Qué:** frontend-cerca-1 baja en el móvil `#aviso-zoom` bajo la fila de ⌖, a 68 px. Humo nuevo `comprobar_aviso_no_tapa_activar`.
+- **Revisor:** dos vueltas. El humo solo medía contra los controles, pero el aviso pasaba a quedar a 13 px de la «i» de créditos. Ahora mide contra todo lo que flota sobre el mapa, y con el mutante falla.
+- **Probador:** APTO sobre el conjunto `maestro/conjunto-20261218` (main + #377 + #379), con 36 casos en móvil y ordenador.
+- **Fusión:** después de la franja de las 03:30–04:30, como pide la orden #371.
+
+## 18/12/2026 — Adenda 2 de P3: una sola variante, W, con un único intento (#376, #358)
+
+- **Qué:** el evaluador registra W = a+b+c + cambio 1 + 3′ + 5 + 6, sin los cambios 2 y 4, antes de que exista su código. Se mide una sola vez en la ventana de investigación con los mismos umbrales. Si cumple, pasa al veredicto en días reservados; si no, decide el director entre las opciones 2 y 3 de #358.
+- **Tres vueltas, todas antes de que hubiera código o medida de W:**
+  - el cambio 6 estaba mal escrito en el diagnóstico y pasa a mín(e, p + 200 m), para que el salto que se ve quede acotado;
+  - el revisor pidió precisar 3′: ningún semáforo suelto une dos paradas;
+  - la medida comprobará con una huella que B y W usan la misma lista de semáforos.
+- **Siguiente:** el investigador programa W apagada; después el evaluador añade la huella y mide.
+
+## 18/12/2026 — El servidor del mapa ya sabe dibujar las variantes de P3, apagadas (#378, #358)
+
+- **Qué:** backend-datos añade `MAPA_PLAN_V2` a `servidor.py` (abc, V1, V2, V3 y, cuando exista, W, porque lee `VARIANTES_P3`). Solo actúa con `MAPA_PLAN_DIBUJO` encendido. Vacía, `0` o cualquier otro valor la dejan apagada, con las respuestas iguales byte a byte: 1.800 respuestas reales dan el mismo hash que main. No sube versión: en producción no cambia nada y Compose no se toca.
+- **Coste:** con V3, un 13 % más de CPU por `datos()` (61 ms de media frente a 54). La memoria no cambia. Antes de encenderlo hay que medirlo con el modelo entrenado y unos 150 buses.
+- **Revisor:** dos vueltas. Faltaba una prueba de `espera_desde` en el mismo viaje: sin ella, quitar el argumento dejaba la CI en verde y la espera subía a 63 s. Ya está, y falla con el mutante.
+- **Para encenderlo** (#371, solo con el veredicto de P3 y el director): operacion añade `MAPA_PLAN_V2` a Compose en `dbus-mapa` y `"0"` en `dbus-simulacion`.
+
+## 18/12/2026 — La guarda de llegada de #343 no pasa en investigación (#375)
+
+- **Qué:** el evaluador aplica la guarda registrada (punto 4 de la adenda 2 de P2). LL-ANTES empeora +0,83 pp, frente a un límite de 0,2. Por día, de +0,70 a +1,09 pp, frente a 0,5. En la peor línea, +2,95 pp, frente a 2. El error medio no cambia. #343 no se fusiona tal cual. Una posible compensación es el margen prudente de #271, que queda para cuando se cierre la reserva actual.
+- **Revisor:** APROBADO. Las cifras coinciden con las salidas privadas, y estas no están en el repositorio.
+
+## 18/12/2026 — Elección de P3 en investigación: ninguna variante cumple (#374, #358)
+
+- **Qué:** queda registrada la medida de V1–V3 en la ventana de investigación. V1 falla B y E; V2 y V3 fallan A, B y E. Por eso no se elige ninguna, y el plan sigue apagado.
+- **Revisor:** APROBADO. Un retoque aclaró de qué población es cada cifra de SALTO-CAMBIO.
+- **Después:** el investigador encontró las causas. El cambio 2 provoca saltos, la espera se reiniciaba con movimientos de menos de 5 m y el cambio 3 sube las paradas por km. Con eso propuso una sola variante, W, que va a la adenda 2 (#376) con un único intento. Si W no cumple, decide el director con las opciones de #358.
+
 ## 18/12/2026 — Las variantes de P3 entran en la medida del evaluador (#373, #358)
 
 - **Qué:** el evaluador añade `--candidato plan:V1|V2|V3` a su medida. Reproduce la interfaz de #365 y deja M sin tocar. No cambia nada de la app ni sube versión.

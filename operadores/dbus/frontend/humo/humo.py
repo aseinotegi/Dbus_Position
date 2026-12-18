@@ -5171,6 +5171,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_chincheta(nav, base, cache, a.lengua, ancho, a.capturas)
             fallos += comprobar_historial_chincheta(nav, base, cache, a.lengua, a.ancho)
             fallos += comprobar_capas_atras(nav, base, cache, a.lengua, a.ancho)       # #366: seguir y la chincheta, con Atrás
+            fallos += comprobar_aviso_no_tapa_activar(nav, base, cache, a.lengua, a.capturas)    # #368 (3)
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -5681,6 +5682,70 @@ def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     ctx.close()
     return fallos
 # ---------------------------------------------------------------------------------------------- #366 (capa con Atrás): fin
+
+
+# ==== #368 (3) (frontend-cerca): el aviso «Acerca el mapa para ver las paradas» no tapa «Activar ubicación» ni los controles de arriba. En
+# Mapa, a zoom 13 (el aviso se ve), en el móvil a 360 y 390 px, con y sin ubicación: nada de lo que flota sobre el mapa (los controles y la
+# «i» de los créditos, el selector de planifica.js) se cruza con su caja
+JS_AVISO_ACTIVAR = """() => { const c = (e) => { const r = e.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, id: e.id || e.className }; };
+  const a = document.querySelector('#aviso-zoom');
+  return { aviso: a.checkVisibility() ? c(a) : null, controles: [...document.querySelectorAll('.controles .control, .leaflet-control-attribution')].filter((e) => e.checkVisibility()).map(c),
+    pildora: document.querySelector('#btn-ubicacion').classList.contains('pildora') }; }"""
+
+
+def comprobar_aviso_no_tapa_activar(nav, base, cache, lengua, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        route.fulfill(status=200 if ruta in SALIDAS else 404, content_type='application/json', body=json.dumps(SALIDAS.get(ruta, {})))
+
+    for ancho in (360, 390):
+        for con_ubicacion in (False, True):
+            donde = f'aviso y «Activar ubicación» ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación)'
+            ctx = nav.new_context(viewport={'width': ancho, 'height': 760}, is_mobile=True, has_touch=True, locale=lengua,
+                                  geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 20} if con_ubicacion else None,
+                                  permissions=['geolocation'] if con_ubicacion else [])
+            pag = ctx.new_page()
+            pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+            pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                                content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+            pag.route(re.compile(r'/api/'), api)
+            pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+            pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+            pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+            pag.goto(f'{base}/index.html', wait_until='load')
+            try:
+                try:
+                    pag.wait_for_selector('#bienvenida:not([hidden])', timeout=2000)
+                    pag.click('#bienvenida-todo')
+                except PlaywrightTimeout:
+                    pass
+                pag.wait_for_selector('.bus-animado .cuerpo', timeout=15000)
+                if con_ubicacion:
+                    pag.wait_for_function('() => !!window.estado.yo', timeout=8000)
+                pag.wait_for_timeout(600)
+                pag.evaluate('() => __mapa.setZoom(13, { animate: false })')
+                esperar_mapa_quieto(pag)
+                pag.wait_for_selector('#aviso-zoom', state='visible', timeout=5000)
+                d = pag.evaluate(JS_AVISO_ACTIVAR)
+                a = d['aviso']
+                cruzan = [c['id'] for c in d['controles'] if a['x0'] < c['x1'] and c['x0'] < a['x1'] and a['y0'] < c['y1'] and c['y0'] < a['y1']]
+                if cruzan:
+                    fallos.append(f'{donde}: el aviso tapa {cruzan} ({d})')
+                if not con_ubicacion and not d['pildora']:
+                    fallos.append(f'{donde}: sin ubicación, ⌖ es la píldora «Activar ubicación» ({d})')
+                if a['x0'] < 0 or a['x1'] > ancho:
+                    fallos.append(f'{donde}: el aviso se sale de la pantalla ({a})')
+                if capturas:
+                    pag.screenshot(path=f'{capturas}/frontend-368-aviso-{lengua}-{ancho}-{"con" if con_ubicacion else "sin"}.png', clip={'x': 0, 'y': 0, 'width': ancho, 'height': 200})
+            except PlaywrightTimeout as e:
+                fallos.append(f'{donde}: no se llega a ver el aviso: {e}')
+            ctx.close()
+    print(f'aviso y «Activar ubicación» ({lengua}): {len(fallos)} fallos', flush=True)
+    return fallos
+# ==== fin #368 (3)
 
 
 if __name__ == '__main__':
