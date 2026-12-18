@@ -561,6 +561,39 @@ class CalidadObligatoriaConMargen(unittest.TestCase):
         self.assertGreaterEqual(tope, 25)
 
 
+class VarianteWEnProduccion(unittest.TestCase):
+    """#358 (decisión del director del 18/12, opción a): el despliegue nocturno enciende la variante W del dibujo en el
+    mapa en vivo y nunca en la simulación a ×10. Se lee el Compose versionado y su valor pasa por el mismo lector que
+    usa el servidor del mapa al arrancar (la CI comprueba además el Compose resuelto en ``tests/compose.py``)."""
+
+    COMPOSE = Path(__file__).resolve().parents[2] / 'operadores' / 'dbus' / 'despliegue' / 'compose.yml'
+
+    def valor(self, servicio, variable):
+        """Valor de ``variable`` en ``environment`` de ``servicio``, con ``${X:-defecto}`` resuelto sin ``.env``."""
+        dentro = entorno = False
+        for linea in self.COMPOSE.read_text(encoding='utf-8').splitlines():
+            if re.fullmatch(r'  [\w-]+:', linea):
+                dentro, entorno = linea == f'  {servicio}:', False
+            elif dentro and re.fullmatch(r'    \w+:.*', linea):
+                entorno = linea.startswith('    environment:')
+            elif dentro and entorno and (m := re.fullmatch(rf'      {variable}: "([^"]*)".*', linea)):
+                return re.sub(r'\$\{\w+:-([^}]*)\}', r'\1', m.group(1))
+        self.fail(f'{servicio} no declara {variable} en environment')
+
+    def test_el_mapa_en_vivo_dibuja_con_la_variante_w_y_con_el_plan_encendido(self):
+        from operadores.dbus.backend.mapa.servidor import plan_dibujo_por_defecto, plan_v2_por_defecto
+        valor = self.valor('dbus-mapa', 'MAPA_PLAN_V2')
+        self.assertEqual(plan_v2_por_defecto({'MAPA_PLAN_V2': valor})[0], 'W')
+        # W solo actúa con el plan encendido: sin él, la variable no tendría efecto
+        self.assertIs(plan_dibujo_por_defecto({'MAPA_PLAN_DIBUJO': self.valor('dbus-mapa', 'MAPA_PLAN_DIBUJO')})[0], True)
+
+    def test_la_simulacion_la_fija_apagada_aunque_herede_del_mapa(self):
+        from operadores.dbus.backend.mapa.servidor import plan_v2_por_defecto
+        valor = self.valor('dbus-simulacion', 'MAPA_PLAN_V2')
+        self.assertEqual(valor, '0')
+        self.assertIsNone(plan_v2_por_defecto({'MAPA_PLAN_V2': valor})[0])
+
+
 class NombreHaciaFuera(unittest.TestCase):
     """#276: lo que se ve desde fuera dice «Garaiz»; los nombres internos (órdenes, servicios, rutas) se quedan."""
 

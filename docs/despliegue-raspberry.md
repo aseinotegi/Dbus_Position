@@ -185,6 +185,30 @@ curl -s http://192.168.1.144:8002/api/datos | python3 -c 'import json,sys; print
 `.env` no está en Git: el guion nocturno no lo ve como cambio sin guardar y lo respeta en los siguientes
 despliegues. Para encenderlo otra vez, `MAPA_PLAN_DIBUJO=1` y la misma orden.
 
+**Variante W del dibujo (#358).** Con el plan encendido, `dbus-mapa` dibuja con la variante W
+(`MAPA_PLAN_V2=W`, el valor por defecto de Compose): casi sin saltos al empezar otro viaje, a cambio de unos 5 m más
+de error mediano (decisión del director del 18/12, opción a, con su coste medido con la flota real: unos 73 ms por
+`datos()` con 114 buses, como el plan sin W). La simulación (8003) la lleva siempre apagada (`"0"`). Al arrancar,
+el registro del mapa dice «Plan v2: W» o «Plan v2: apagado». Es un cambio de Compose: el guion nocturno no lo
+despliega sin `aprobar` (paso 2 de arriba).
+
+Qué mirar la mañana siguiente: `docker stats --no-stream dbus_position-dbus-mapa-1` (CPU y memoria, frente a la
+medida del día anterior a la misma hora; vigilancia como la del plan: 85 % del tope y subiendo, reinicio u OOM) y
+que no haya reinicios (`docker ps`, columna `STATUS`).
+
+**Apagar solo W** (queda el plan de #337; el mapa se reinicia, 1-2 min sin datos):
+
+```bash
+cd /home/as/Dbus_Position
+grep -q '^MAPA_PLAN_V2=' .env && sed -i 's/^MAPA_PLAN_V2=.*/MAPA_PLAN_V2=0/' .env || echo 'MAPA_PLAN_V2=0' >> .env
+docker compose up -d --no-deps dbus-mapa
+docker compose logs --since 5m dbus-mapa | grep 'Plan v2'   # «Plan v2: apagado»
+```
+
+Para volver a encenderla, `MAPA_PLAN_V2=W` (o quitar la línea de `.env`) y la misma orden. Si lo que falla es el
+despliegue entero de esa noche, `sudo -u as /usr/local/sbin/mugituz-despliegue revertir` vuelve a la revisión y a las
+imágenes anteriores.
+
 ## Planificador
 
 Servicio `planificador` (puerto `PLANIFICADOR_PUERTO`, 8004): construye solo la red multimodal de hoy y de mañana en
