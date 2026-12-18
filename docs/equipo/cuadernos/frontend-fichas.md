@@ -23,9 +23,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
-- **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
-  (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
-  justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`.
+- **Accesibilidad** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), 44×44 y contraste (`comprobar_accesibilidad`, 390 y 1280 px).
+  Placas con `estiloPlaca`/`varsPlaca` (tinta por contraste WCAG, no por brillo). Bordes de control con `--borde-control`.
+- **Cómo instalarla** (#331, e2): pasos de Safari y Chrome en Info, sin prometer lo que no hay (sin conexión, avisos, tiendas);
+  `TestComoInstalar331` exige el manifiesto `standalone`, sus iconos y el `apple-touch-icon`. A 1280 no hay nada que se salga.
 - **Pestaña Favoritos** (#174, #159, v0.72.0): «Tus paradas» y «Tus líneas» salen de Cerca y Líneas. La ★ quita con
   «Deshacer» y el foco pasa a la fila siguiente o al título (`h2 tabindex=-1`). Las salidas de paradas guardadas solo
   se piden con Favoritos abierto.
@@ -50,8 +51,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). «Amara - Ospitaleak - Miramon» no es
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
-- **Más de 12 líneas a `/api/plan/favoritas`** dan 422 (#163): siempre en tandas. **Foco al quitar** (#174): nunca a `body`.
-- **Topes de líneas** (test_frontal): `app.js` 300 (va por 293), el resto 400 (i18n.js, 399).
+- **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)` para probar refrescos de 30 s sin esperar.
   El manejador de `page.route` recibe `(route, request)`: con parámetros por defecto, poner `*_` en medio.
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.

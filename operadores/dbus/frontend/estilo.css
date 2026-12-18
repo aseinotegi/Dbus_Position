@@ -1525,3 +1525,7 @@ body.ficha-con-bus .aviso-zoom { display: none; }
 .vl-parada-ir::after { content: ''; position: absolute; inset: 0; }
 .vl-parada-flecha { color: #6b7480; font-size: 1.15rem; line-height: 1; text-align: right; }
 /* ================================================================== #391 E: fin */
+
+/* «Cómo instalarla» en Información (#331, e2): los pasos de iPhone y de Android, uno por línea */
+.info-instalar { margin: 6px 0 8px; padding-left: 18px; }
+.info-instalar li + li { margin-top: 6px; }
