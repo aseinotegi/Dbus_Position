@@ -122,6 +122,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   }
   ponerAsa();
   ancho.addEventListener('change', ponerAsa);
+  globalThis.addEventListener?.('garaiz:idioma', ponerAsa);       // #400: el idioma cambia sin recargar
   globalThis.visualViewport?.addEventListener('resize', ajustarReposo);
   if (globalThis.ResizeObserver) { const ro = new ResizeObserver(ajustarReposo); ro.observe($('#cerca-lista')); ro.observe($('#adv-recientes')); ro.observe($('#adv')); }
   // Tocar la cabecera da el paso siguiente; arrastrarla sube o baja un paso. El arrastre no llega al navegador (con «touch-action: none»),
