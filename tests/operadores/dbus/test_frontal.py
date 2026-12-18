@@ -6269,7 +6269,8 @@ class TestADondeVas203(unittest.TestCase):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         cerca = html.split('<div id="panel-cerca" hidden>')[1].split('<p class="nota" id="cerca-nota"')[0]
         for pieza in ('<form class="adv" id="adv"', '<label class="sr" for="adv-hasta">A dónde</label>', 'placeholder="A dónde"', 'id="adv-desde"',
-                      'data-cuando="ahora"', 'data-cuando="30"', 'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora" type="time"', 'id="adv-siguiente"'):
+                      'data-cuando="ahora"', 'data-cuando="30"', 'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora" type="time"', 'id="adv-siguiente"',
+                      '<details class="adv-hora-menu" id="adv-hora-menu">', 'id="adv-hora-listo"'):
             self.assertIn(pieza, cerca, f'«¿A dónde vas?» arriba en Cerca: {pieza}')
         self.assertNotIn('id="form-plan"', html, 'el panel viejo de Planifica se retira')
         js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
@@ -6277,13 +6278,30 @@ class TestADondeVas203(unittest.TestCase):
         for nombre in ('planifica.js', 'viaje.js', 'buscalugar.js'):
             self.assertNotRegex((FRONTAL / nombre).read_text(encoding='utf-8'), '[\U0001F300-\U0001FAFF☀-➿]', f'{nombre}: sin emojis como iconos')
 
+    def test_la_hora_es_un_desplegable_nativo_y_sin_titulo_viaje_a(self):
+        # #387: un <details> (teclado y lector sin menú hecho a mano) con las cuatro opciones y «Listo»; sin el título «Viaje a…» ni ↻ junto al asa
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<details class="adv-hora-menu" id="adv-hora-menu">', html, 'la hora, en un desplegable nativo')
+        menu = html.split('<details class="adv-hora-menu" id="adv-hora-menu">')[1].split('</details>')[0]
+        for pieza in ('<summary class="adv-hora-chip">', 'id="adv-hora-texto">Salir ahora<', 'data-cuando="ahora"', 'data-cuando="30"',
+                      'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora-listo"'):
+            self.assertIn(pieza, menu, f'el desplegable de la hora: {pieza}')
+        self.assertNotIn('role="menu', html)
+        self.assertIn('id="adv-actualizar"', html.split('<div class="adv-fila-viaje">')[1].split('id="adv-lista"')[0], '↻ va en la fila de la hora, no junto al asa')
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        self.assertNotIn("'Viaje a {p}'", js)
+        self.assertIn("t('Salir ahora')", js)
+
     def test_los_textos_fijos_de_a_donde_vas_estan_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         eu, en = (i18n.split(f'const {d} = {{')[1].split('\n};')[0] for d in ('EU', 'EN'))
-        for texto in ('¿A dónde vas?', 'Borrar el destino', 'Cuándo', 'Ahora', 'Dentro de 30 minutos',
+        for texto in ('¿A dónde vas?', 'Borrar el destino', 'Cuándo', 'Salir ahora', 'Listo', 'Dentro de 30 minutos',
                       'Dentro de 1 hora', 'Salir a las…', 'Hora de salida', 'Ver el primero del día siguiente', 'Desde', 'Día'):
             self.assertIn(f"'{texto}':", eu, f'euskera: {texto}')
             self.assertIn(f"'{texto}':", en, f'inglés: {texto}')
+        # #387: sin título «Viaje a…» (lo dice la caja) ni el «Ahora» suelto (la hora es «Salir ahora ▾»)
+        for muerta in ("'Viaje a {p}':", "'Ahora':"):
+            self.assertNotIn(muerta, eu + en)
         # #349 C: el campo «Desde» se fue y, con él, su texto de ayuda (i18n.js está en su tope de líneas)
         self.assertNotIn("'Parada, calle, barrio o municipio':", eu + en)
 
@@ -7169,6 +7187,19 @@ if (capaMod) {
   const largo = history.length;
   for (let k = 0; k < 20; k++) { seguir.abrir(); seguir.cerrar(); }
   out.capasCiclos = history.length - largo;
+  seguir.cerrar();
+  // #387: una capa encima de otra abierta (editar la caja con el panel abierto). Cerrarla con un botón y reabrirla 20 veces deja una sola
+  // entrada de más; pero si sobre su entrada «libre» se abrió otra capa que sigue abierta, se apila: un Atrás no cierra las dos
+  let arribaAtras = 0, otraAtras = 0;
+  const fondo = capaMod.crearCapaAtras('fondo', () => {}), arriba = capaMod.crearCapaAtras('arriba', () => { arribaAtras++; }),
+    otra = capaMod.crearCapaAtras('otra', () => { otraAtras++; });
+  fondo.abrir(); await espera(30);
+  const l0 = history.length;
+  for (let k = 0; k < 20; k++) { arriba.abrir(); arriba.cerrar(); }
+  out.capasEncima = history.length - l0;
+  arriba.abrir(); otra.abrir(); arriba.cerrar(); arriba.abrir();
+  history.back(); await espera(30);
+  out.capasOtra = { arriba: arribaAtras, otra: otraAtras, otraAbierta: otra.abierta(), fondo: fondo.abierta(), salio };
 }
 // Lo puro: nombre con la parada más cercana (< 300 m) y fuera
 out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])),
@@ -7438,6 +7469,9 @@ class TestChinchetaCentrada386(unittest.TestCase):
                          '3) Atrás con la chincheta abierta encima del seguimiento: cancela solo la chincheta')
         self.assertEqual(self.s.get('capas3Atras'), {'siguiendo': False, 'seguir': 1, 'salio': 0})
         self.assertLessEqual(self.s.get('capasCiclos', 99), 1, '20 ciclos de seguir y dejar de seguir: como mucho una entrada de más')
+        self.assertEqual(self.s.get('capasEncima'), 1, '#387: 20 ciclos de una capa encima de otra abierta, cerrada con un botón: una sola entrada de más')
+        self.assertEqual(self.s.get('capasOtra'), {'arriba': 1, 'otra': 0, 'otraAbierta': True, 'fondo': True, 'salio': 0},
+                         '#387: con otra capa abierta después sobre su entrada libre, se apila y Atrás cierra solo la de arriba')
 
     def test_la_barra_va_antes_que_el_mapa_al_tabular(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
@@ -8246,7 +8280,8 @@ r.ordenador = [asa.attrs['aria-expanded'] ?? null, asa.attrs['aria-controls'] ??
 r.subidas = subidas;
 r.puras = { sig: [h.siguientePos('barra'), h.siguientePos('reposo'), h.siguientePos('entera'), h.siguientePos('barra', true), h.siguientePos('entera', true)],
   arrastre: [h.pasoArrastre('barra', false), h.pasoArrastre('entera', true), h.pasoArrastre('reposo', true, true)],
-  alto: [h.altoReposo(640), h.altoReposo(800), h.altoReposo(500), h.altoReposo(500, 300), h.altoReposo(640, 290), h.altoReposo(640, 400), h.altoReposo(900, 100)] };
+  alto: [h.altoReposo(640), h.altoReposo(800), h.altoReposo(500), h.altoReposo(500, 300), h.altoReposo(640, 290), h.altoReposo(640, 400), h.altoReposo(900, 100)],
+  viaje: [640, 800].flatMap((a) => [0, 300, 330, 600].map((n) => h.altoViaje?.(a, n) ?? null)) };
 // La tarjeta de cada parada
 const par = (grupo, tipo, m) => ({ id: `${grupo}:1`, nombre: 'Amara', grupo, tipo, lat: 43.3, lon: -1.98, distancia_m: m });
 const visible = (html) => html.replace(/<span class="sr">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -8316,6 +8351,8 @@ class TestCercaReposo349(unittest.TestCase):
         self.assertEqual(s['altoFueraDeCerca'], '256px', 'fuera de Cerca no hay primera parada que medir')
         self.assertEqual((s['altoHistorial'], s['altoUnaFila']), ('260px', '256px'), '#386: la caja y dos filas del historial enteras, no la primera parada')
         self.assertEqual(s['puras']['alto'], [256, 320, 256, 256, 290, 320, 360])
+        # #387: con opciones, la hoja llega a la tercera (lo que mide hoja.js), entre el 35 % y el 55 % de lo visible
+        self.assertEqual(s['puras']['viaje'], [224, 300, 330, 352, 280, 300, 330, 440])
         self.assertEqual(s['puras']['sig'], ['reposo', 'entera', 'barra', 'entera', 'barra'])
         self.assertEqual(s['puras']['arrastre'], ['barra', 'entera', 'entera'])
 
@@ -8637,6 +8674,34 @@ for (const [yo, modo] of [[PRECISA, 'lugar'], [null, 'lugar'], [PRECISA, 'gps']]
   }
 }
 r.guardaTodos = { violaciones: violaciones.slice(0, 5), n: violaciones.length, salen, anulados, caminos: Object.keys(caminos).length };
+// 17) Con un viaje (#387) la caja va plegada en una línea; tocar un campo la abre (`editando`, capa `od-editar` encima de `od`). Atrás,
+// Escape y «‹» la pliegan otra vez sin pedir de nuevo y sin cerrar el viaje; con lo escrito en Origen sin elegir, se vuelve a pedir (la guarda
+// dirá que falta el origen: el viaje de antes ya no es el del campo). Sin editar, «‹» cierra el panel como siempre.
+for (let i = 0; i < 3 && panel.abierto(); i++) disparar('adv-cerrar', 'click');
+viaje = false; estado.yo = PRECISA; estado.modoOrigen = 'gps'; estado.puntoCerca = null; globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+nodo('adv-hasta').focus();
+viaje = true; panel.dejarDeEditar();                                      // como planifica.entrar al pintar las opciones
+const ed = () => ({ editando: panel.editando(), clase: nodo('panel-cerca').classList.contains('editando'), abierto: panel.abierto(), viaje,
+  entradas: pila.length, pedidas: viajes.length, editar: !!globalThis.history.state?.['od-editar'] });
+r.editar = { plegado: ed() };
+const base17 = pila.length;
+nodo('adv-hasta').focus(); r.editar.tocar = ed();
+atras(); r.editar.atras = ed();
+nodo('adv-desde').focus(); disparar('adv', 'keydown', { key: 'Escape' }); r.editar.escape = ed();
+nodo('adv-hasta').focus(); disparar('adv-cerrar', 'click'); r.editar.flecha = ed();
+for (let k = 0; k < 10; k++) { nodo(k % 2 ? 'adv-desde' : 'adv-hasta').focus(); if (k % 2) disparar('adv', 'keydown', { key: 'Escape' }); else disparar('adv-cerrar', 'click'); }
+r.editar.ciclos = ed();
+nodo('adv-desde').focus(); escribir('Amara'); const antes17 = viajes.length; atras();
+r.editar.escrito = { ...ed(), repide: viajes.slice(antes17) };
+escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
+r.editar.base = base17;
+disparar('adv-cerrar', 'click'); r.editar.cerrar = ed();
+viaje = false;
+// 18) Con ubicación, vaciar Origen y cerrar el panel devuelve «Ubicación actual» (probador de #393); lo escrito sin elegir se queda (#361)
+const vaciar = (texto) => { nodo('adv-desde').focus(); escribir(texto); disparar('adv-cerrar', 'click');
+  return { campo: nodo('adv-desde').value, vale: !!panel.origenParaPedir(), abierto: panel.abierto() }; };
+r.vaciar = { vacio: vaciar(''), espacios: vaciar('  '), escrito: vaciar('Amara') };
+escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
 console.log(JSON.stringify(r));
 """
 
@@ -8825,6 +8890,28 @@ class TestDeDondeADonde349(unittest.TestCase):
     def test_seleccionar_en_el_mapa_arriba_solo_sin_ubicacion_precisa_ni_lugar(self):
         self.assertEqual(self.s['pildoraPura'], [True, True, False, False, False, False, False, False])
         self.assertEqual(self.s['pildora'], {'sinOrigen': True, 'abreChincheta': True, 'focoAlCancelar': 'od-mapa', 'conGps': False})
+
+    def test_con_viaje_la_caja_se_pliega_y_atras_escape_y_la_flecha_la_vuelven_a_plegar_sin_pedir(self):
+        e = self.s['editar']
+        self.assertEqual({k: e['plegado'][k] for k in ('editando', 'clase', 'abierto', 'viaje', 'editar')},
+                         {'editando': False, 'clase': False, 'abierto': True, 'viaje': True, 'editar': False}, 'con opciones, la caja plegada')
+        b, n = e['base'], e['plegado']['pedidas']
+        self.assertEqual((e['tocar']['editando'], e['tocar']['clase'], e['tocar']['editar'], e['tocar']['entradas']), (True, True, True, b + 1),
+                         'tocar un campo la abre con su propia entrada de Atrás')
+        # Atrás gasta la entrada; Escape y «‹» la dejan «libre» (capa.js) y la siguiente edición la reutiliza: editar no apila historial
+        for gesto, entradas in (('atras', b), ('escape', b + 1), ('flecha', b + 1), ('ciclos', b + 1)):
+            self.assertEqual((e[gesto]['editando'], e[gesto]['clase'], e[gesto]['abierto'], e[gesto]['viaje'], e[gesto]['entradas'], e[gesto]['pedidas']),
+                             (False, False, True, True, entradas, n), f'{gesto}: vuelve a las opciones sin cerrarlas, sin pedir otra vez ni apilar historial')
+        self.assertEqual((e['escrito']['editando'], e['escrito']['repide']), (False, ['otra vez']),
+                         'con lo escrito en Origen sin elegir, Atrás pliega y vuelve a pedir (la guarda dirá que falta elegirlo)')
+        self.assertEqual((e['cerrar']['abierto'], e['cerrar']['editando'], e['cerrar']['entradas']), (False, False, b),
+                         'sin editar, «‹» cierra el panel y su entrada')
+
+    def test_con_ubicacion_vaciar_origen_y_cerrar_devuelve_ubicacion_actual(self):
+        v = self.s['vaciar']
+        for caso in ('vacio', 'espacios'):
+            self.assertEqual(v[caso], {'campo': 'Ubicación actual', 'vale': True, 'abierto': False}, f'{caso}: al cerrar vuelve tu origen')
+        self.assertEqual(v['escrito'], {'campo': 'Amara', 'vale': False, 'abierto': False}, 'lo escrito sin elegir no se borra (#361)')
 
     def test_atras_cierra_el_panel_como_el_boton_y_no_apila_entradas(self):
         a = self.s['atras']

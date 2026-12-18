@@ -282,8 +282,6 @@
         <span class="hoja-resumen"><b id="resumen">Cargando…</b><small id="subresumen"></small></span>
         <span class="sr" id="hoja-accion"> Mostrar la lista</span>
       </button>
-      <!-- #236: ↻ repite el viaje. Hermano del asa (que es un botón), sobre su hueco reservado; al caducar solo cambia de color -->
-      <button type="button" class="adv-recargar" id="adv-actualizar" aria-label="Actualizar" title="Actualizar" hidden><span aria-hidden="true">↻</span></button>
       <div class="hoja-cuerpo" id="hoja-cuerpo">
         <div class="pestanas-hoja" role="tablist">
           <button role="tab" id="tab-buses" aria-selected="true" data-tab="buses">Buses</button>
@@ -322,17 +320,28 @@
             <ul class="adv-recientes" id="adv-recientes" aria-label="Destinos recientes" hidden></ul>
             <button type="button" class="adv-borrar-recientes" id="adv-borrar-recientes" hidden>Borrar recientes</button>
             <div id="adv-viaje" hidden>
-              <div class="adv-cuando" role="group" aria-label="Cuándo">
-                <button type="button" data-cuando="ahora" aria-pressed="true">Ahora</button>
-                <button type="button" data-cuando="30" aria-pressed="false" aria-label="Dentro de 30 minutos">+30 min</button>
-                <button type="button" data-cuando="60" aria-pressed="false" aria-label="Dentro de 1 hora">+1 h</button>
-                <button type="button" data-cuando="elegir" aria-pressed="false" aria-expanded="false" aria-controls="adv-elegir">Salir a las…</button>
+              <!-- #387: con un viaje, las opciones primero. Encima, una fila: la hora en un solo desplegable («Salir ahora ▾», como Google Maps),
+                   cuántas opciones y ↻ (#236: al caducar solo cambia de color). El desplegable solo se abre al tocarlo y cerrado no tapa nada -->
+              <div class="adv-fila-viaje">
+                <details class="adv-hora-menu" id="adv-hora-menu">
+                  <summary class="adv-hora-chip"><span class="sr">Cuándo </span><span class="adv-hora-pildora"><span id="adv-hora-texto">Salir ahora</span><span class="adv-hora-flecha" aria-hidden="true">▾</span></span></summary>
+                  <div class="adv-hora-panel">
+                    <div class="adv-cuando" role="group" aria-label="Cuándo">
+                      <button type="button" data-cuando="ahora" aria-pressed="true">Salir ahora</button>
+                      <button type="button" data-cuando="30" aria-pressed="false" aria-label="Dentro de 30 minutos">+30 min</button>
+                      <button type="button" data-cuando="60" aria-pressed="false" aria-label="Dentro de 1 hora">+1 h</button>
+                      <button type="button" data-cuando="elegir" aria-pressed="false" aria-expanded="false" aria-controls="adv-elegir">Salir a las…</button>
+                    </div>
+                    <div class="adv-elegir" id="adv-elegir" hidden>
+                      <div class="adv-dias" id="adv-dias" role="group" aria-label="Día"></div>
+                      <label class="adv-hora-campo"><span>Hora de salida</span><input id="adv-hora" type="time"></label>
+                      <button type="button" class="boton-principal adv-hora-listo" id="adv-hora-listo">Listo</button>
+                    </div>
+                  </div>
+                </details>
+                <p class="nota adv-nota" id="adv-nota" role="status" aria-live="polite" tabindex="-1"></p>
+                <button type="button" class="adv-recargar" id="adv-actualizar" aria-label="Actualizar" title="Actualizar" hidden><span aria-hidden="true">↻</span></button>
               </div>
-              <div class="adv-elegir" id="adv-elegir" hidden>
-                <div class="adv-dias" id="adv-dias" role="group" aria-label="Día"></div>
-                <label class="adv-hora-campo"><span>Hora de salida</span><input id="adv-hora" type="time"></label>
-              </div>
-              <p class="nota adv-nota" id="adv-nota" role="status" aria-live="polite" tabindex="-1"></p>
               <ol class="adv-lista" id="adv-lista"></ol>
               <!-- #236: el aviso de que algo caducó, para el lector, una sola vez (↻ está en la cabecera de la hoja) -->
               <p class="sr" id="adv-caduca" role="status" aria-live="polite"></p>
