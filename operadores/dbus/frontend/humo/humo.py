@@ -5655,8 +5655,12 @@ def comprobar_historial_chincheta(nav, base, cache, lengua, ancho=390):
     pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
     pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
-    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0] in SALIDAS else 404,
-              content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    respuestas = {**SALIDAS, '/api/plan/lugares': {'lugares': ADV_DESTINOS}}     # «¿A dónde vas?» con sugerencias que tabular
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in respuestas else 404, content_type='application/json', body=json.dumps(respuestas.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
     pag.goto(f'{base}/LEEME.md', wait_until='load')            # la página de antes: volver a ella es salir de la app
@@ -5759,8 +5763,12 @@ def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, gr
     pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
     pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
-    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0] in SALIDAS else 404,
-              content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    respuestas = {**SALIDAS, '/api/plan/lugares': {'lugares': ADV_DESTINOS}}     # «¿A dónde vas?» con sugerencias que tabular
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in respuestas else 404, content_type='application/json', body=json.dumps(respuestas.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');"
                         "localStorage.setItem('plataforma.paradas', JSON.stringify([{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: 43.3125, lon: -1.9783}]));")
@@ -5809,6 +5817,7 @@ def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, gr
         tabular(f'Cerca (hoja {objetivo})', '#hoja-buses', '#hoja-asa')
     pag.click('#adv-hasta')
     pag.fill('#adv-hasta', 'Amara')
+    pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=6000)
     tabular('¿A dónde vas?', '#hoja-buses', '#adv-hasta')
     pag.click('.pestana-app[data-vista="lineas"]')
     tabular('Líneas', '#vista-lineas', '.vl-linea[data-linea]')
@@ -5850,8 +5859,12 @@ def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
     pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
-    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0] in SALIDAS else 404,
-              content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    respuestas = {**SALIDAS, '/api/plan/lugares': {'lugares': ADV_DESTINOS}}     # «¿A dónde vas?» con sugerencias que tabular
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in respuestas else 404, content_type='application/json', body=json.dumps(respuestas.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
     pag.goto(f'{base}/LEEME.md', wait_until='load')            # la página de antes: volver a ella es salir de la app

@@ -19,7 +19,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
   #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
-- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría sola.
+- **Foco tapado** (#306): `comprobar_foco_tapado` del humo tabula 8 pantallas con `elementFromPoint` (la geometría sola engaña).
+  Hoy nada lo tapa: la barra va en el flujo (flex). Si un día flota encima, falla (probado con `margin-bottom` negativo en las vistas).
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
@@ -50,8 +51,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). «Amara - Ospitaleak - Miramon» no es
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
-- **Más de 12 líneas a `/api/plan/favoritas`** dan 422 (#163): siempre en tandas. **Foco al quitar** (#174): nunca a `body`.
-- **Topes de líneas** (test_frontal): `app.js` 300 (va por 293), el resto 400 (i18n.js, 399).
+- **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)` para probar refrescos de 30 s sin esperar.
   El manejador de `page.route` recibe `(route, request)`: con parámetros por defecto, poner `*_` en medio.
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
