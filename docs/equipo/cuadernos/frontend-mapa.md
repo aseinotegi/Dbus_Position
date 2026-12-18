@@ -38,9 +38,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   vista y por último los límites.
 - **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde de Gipuzkoa (Oñati a 390 px) no se podía
   subir a la parte visible. Mientras dura el viaje no hay límite.
-- **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra al mapa; si cambia, se
-  rehacen (`rehacerRejillas`) fuera del mapa y de una vez (por trozos se perdían paradas; sin rehacer, TypeError bajo z11).
-- **`getMinZoom` en `chunkProgress`** (#209): el fin llega antes del último paso; sacar el grupo con `setTimeout` y sin `pendientes`.
+- **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra; si cambia, se rehacen
+  (`rehacerRejillas`) fuera del mapa y de una vez. El fin de `chunkProgress` llega antes del último paso: sacar el grupo con `setTimeout`.
 - **Trenes sobre la vía** (#219): `trenEnVia` a ≤ 250 m de lo dibujado; GTFS y vía OSM difieren hasta 325 m (Hendaia).
 - **Dos capas en una entrada** (#366): reutilizar la entrada «libre» aunque sea la de otra capa abierta juntaba seguimiento y chincheta,
   y el Atrás que cancela la chincheta cerraba también el seguimiento. Solo se reutiliza si ninguna otra capa abierta la ocupa.
@@ -77,3 +76,5 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   el operador da minutos en directo sin posición («Sin posición en directo»): la fila y el estado no pueden contradecirse.
 - **Recolocar lo que la persona mueve en cada dato nuevo** (revisor, #398 vuelta 4): `filaEntera` en cada `marcarFicha` devolvía la lista a la
   fila elegida mientras la persona bajaba. Se coloca al elegir o si cambia el estado, y nunca tras un desplazamiento suyo (`colocar`).
+- **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un
+  solo `seguimientoDeLi` para las dos filas; cada arreglo de la ficha se comprueba también en la píldora de Cerca, y al revés.

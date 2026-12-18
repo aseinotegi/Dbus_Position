@@ -109,6 +109,19 @@ PARADA.tipo = 'tren';
 dibujar({ estado: 'ninguno', r: null, pos: null, desde: null });
 out.ningunoTren = pildora();
 delete PARADA.tipo;
+// Revisor de #407: una fila de Cerca con minutos en directo y sin posición (E4: tiempo_real sí, posicion no) y el recorrido en 404. La fila
+// de cerca.js no lleva `data-directo`: en directo es la que no tiene `.min.prog`
+const filaCerca = (prog) => ({ dataset: { viaje: 'e4', parada: PARADA.id, grupo: 'euskotren', linea: 'E4', operador: 'euskotren', destino: 'Zumaia', color: '#1747a6',
+  hora: '14:44', minutos: '18', pasando: '0', posicion: '0', origen: '' }, querySelector: (q) => (q === '.min' ? {} : q === '.min.prog' ? (prog ? {} : null) : null) });
+const deLi = m.seguimientoDeLi || ((li) => m.seguimientoDeFila(li.dataset));      // antes, Cerca seguía solo con los data-*
+PARADA.tipo = 'tren';
+s.empezar(deLi(filaCerca(false)));
+dibujar({ estado: 'ninguno', r: null, pos: null, desde: null });
+out.directoSinPosicion = pildora();
+s.empezar(deLi(filaCerca(true)));
+dibujar({ estado: 'ninguno', r: null, pos: null, desde: null });
+out.programadaSinRecorrido = pildora();
+delete PARADA.tipo;
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -179,6 +192,16 @@ class TestCercaBus391(unittest.TestCase):
     def test_en_una_estacion_de_tren_dice_tren_y_no_bus(self):
         v = self.s['ningunoTren']
         self.assertEqual(v['aviso'], 'Ahora no hay ningún tren de la 28 en camino hacia esta estación.', v)
+
+    def test_minutos_en_directo_sin_posicion_no_dicen_que_no_viene_ninguno(self):
+        v = self.s['directoSinPosicion']
+        self.assertEqual(v['aviso'], 'Sin posición en directo', v)
+        self.assertEqual(v['etiqueta'], 'en directo', f'los minutos son en directo, como en la lista: {v}')
+        p = self.s['programadaSinRecorrido']
+        self.assertEqual(p['aviso'], 'Ahora no hay ningún tren de la E4 en camino hacia esta estación.', p)
+        self.assertEqual(p['etiqueta'], 'horario', p)
+        cerca = (FRONTAL / 'cerca.js').read_text(encoding='utf-8')
+        self.assertIn("class=\"min${x.tiempo_real ? '' : ' prog'}\"", cerca, 'la fila de Cerca marca con .prog lo que no es en directo')
 
 
 if __name__ == '__main__':
