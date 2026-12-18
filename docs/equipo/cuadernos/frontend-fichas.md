@@ -49,8 +49,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
-- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)`: con parámetros por
-  defecto, `*_` en medio (en #316 me volvió a pasar en un guion de capturas).
+- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)` (#316).
+- **Lo que llega después** (#416, CI en rojo): tabular Favoritos antes de que lleguen las salidas daba 2 enfocables en la CI
+  (más lenta) y no aquí. Antes de medir algo que se carga por la red, `wait_for_function` hasta que esté pintado.
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
@@ -76,5 +77,4 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   seguido, barra de seguir) cambian en el mismo PR.
 - Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
-- Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
-  recortar solo al añadir.
+- Recortar al leer lo guardado o al importar un enlace perdía líneas sin aviso (#163): leer sin tocar; recortar al añadir.

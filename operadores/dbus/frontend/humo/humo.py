@@ -5995,6 +5995,10 @@ def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, gr
     pag.click('.vl-linea[data-linea="E5"]')
     tabular('Ficha de línea', '#vista-lineas', '#vl-volver')
     pag.click('.pestana-app[data-vista="favoritos"]')
+    try:     # las salidas de la favorita llegan después (en la CI, más tarde): se tabula con ellas ya pintadas
+        pag.wait_for_function("document.querySelectorAll('#fav-cuerpo a, #fav-cuerpo button').length >= 3", timeout=8000)
+    except PlaywrightTimeout:
+        pass     # lo dirá la cuenta de tabular
     tabular('Favoritos', '#vista-favoritos', '#fav-cuerpo a, #fav-cuerpo button')
     pag.click('.pestana-app[data-vista="info"]')
     tabular('Información', '#vista-info', '#info-volver')
