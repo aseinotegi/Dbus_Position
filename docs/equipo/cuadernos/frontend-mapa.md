@@ -56,9 +56,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): con el límite la punta casi nunca sale de Gipuzkoa. Para probar «Fuera de
   Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
   para ver que no hace nada, `click()` desde `evaluate`.
-- **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo no se dibujan; `pegarAVia` usa pares de una línea.
 - Tope de 400 líneas por módulo (`paradas.js` va justo). Arneses viejos de seguir.js sin `getContainer`: encuadrar solo con `tramoInfo`.
-- **Ficha abierta durante un zoom animado** (Q34): `_onZoomTransitionEnd` devuelve el mapa al destino del zoom.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, la burbuja recolocaba el bus 60 veces por
@@ -76,5 +74,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
 - Pilas solo con casos inventados: #198 solo salía con las paradas reales, en todo el árbol (`_topClusterLevel`). Y sus capas
   bajo las vías (pane 450) cortaban los glifos: el humo compara los z-index (#197).
-- Reencuadrar después de un gesto de la persona: lo que mueve la app no cuenta como gesto, y cualquier otro movimiento
-  cancela los reencuadres pendientes (#209).
+- Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente.
+- Encuadrar «en lo visible» olvidando lo que no es banda (revisor y pase visual, #398): en el ordenador la ventana de la parada va encima
+  de ella y tapaba al bus que llega desde arriba (se aparta al lado, `apartarVentana`); la píldora «Activar ubicación» tapaba la parada
+  (`bajoPildora`); y con 4 filas y el tope del 45 % la línea de estado quedaba bajo el pliegue (`sticky`). Pase visual a 360, 900 y 1280.

@@ -7,7 +7,7 @@ import { horaLocal } from './util.js';
 import { textoMinutos, tintaSobre, fondoLegible } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
 import { crearCapaAtras } from './capa.js';
-import { dentroDeVisible, encuadrarEnVisible } from './centrar.js';
+import { dentroDeVisible, encuadrarEnVisible, rectVisible } from './centrar.js';
 
 export const PASADO_CIERRA_MS = 20000;     // «ya ha pasado» se cierra solo si nadie lo toca
 
@@ -132,9 +132,12 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     if (!info || sg.pasado || sg.tocado) return;      // `info`: seguimiento.js ya ha dibujado (y sabe dónde está el bus)
     const par = estado.todas.find((p) => p.id === sg.parada), claves = [par && [par.lat, par.lon], info?.pos].filter(Boolean);
     if (info.estado === 'ok') {
-      if (sg.enRuta && claves.every((q) => dentroDeVisible(mapa, q))) return;
-      sg.enRuta = sg.enVista = true;
-      encuadrarEnVisible(mapa, [...info.r.puntos, ...claves]);
+      const v = enFicha() ? ventanaFicha() : null, lado = v && par ? ladoDeVentana(v, par, info.r.puntos) : null, extra = lado?.extra;
+      if (!sg.enRuta || claves.some((q) => !dentroDeVisible(mapa, q, { extra }))) {
+        sg.enRuta = sg.enVista = true;
+        encuadrarEnVisible(mapa, [...info.r.puntos, ...claves], { extra });
+      }
+      if (lado) apartarVentana(v, par, lado);
     } else if (!sg.enVista && !enFicha()) {
       const pts = [...claves, estado.yo && [estado.yo.lat, estado.yo.lon]].filter(Boolean);
       if (!pts.length) return;
@@ -176,6 +179,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     clearTimeout(avisoTimer);
     if (enFicha()) {                         // suelta la fila: vuelven las capas; el mapa y la ficha se quedan
       estado.seguido = null;
+      devolverVentana();
       capas.forEach((c) => c.addTo(mapa));
       fuera.repintar();
       marcarFicha();
@@ -223,6 +227,37 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     }
     encuadrarSeguido(sg, info);
     marcarFicha();
+  }
+  /* En el ordenador la ficha es una ventana de Leaflet encima de la parada: tapaba el bus que llega desde arriba y el final de su
+     recorrido (revisor, #398). Con una fila elegida se aparta al lado de la parada contrario al recorrido, centrada en ella en vertical
+     sin salirse de lo visible, y ese lado cuenta como tapado al encuadrar. Al soltar la fila vuelve encima de la parada */
+  const HUECO_VENTANA = 64;            // px entre la parada y la ventana: deja leer el nombre de la parada
+  function ventanaFicha() {
+    let v = null;
+    mapa.eachLayer?.((l) => { if (l.options?.className === 'popup-parada' && l.getElement?.()) v = l; });
+    return v;
+  }
+  function ladoDeVentana(v, par, puntos) {
+    const el = v.getElement();
+    el.classList.add('al-lado');                     // sin el pico: ya no apunta a la parada desde arriba
+    const { width: w, height: h } = el.getBoundingClientRect();
+    const este = puntos.filter((q) => q[1] > par.lon).length * 2 > puntos.length;
+    return { dx: este ? -1 : 1, w, h, extra: este ? { izq: w + HUECO_VENTANA } : { der: w + HUECO_VENTANA } };
+  }
+  function apartarVentana(v, par, { dx, w, h }) {
+    v.__antes ??= { offset: v.options.offset, autoPan: v.options.autoPan };
+    const { caja, m } = rectVisible(mapa), sy = mapa.latLngToContainerPoint([par.lat, par.lon]).y;
+    const abajo = Math.min(Math.max(h / 2, m.arriba + 8 + h - sy), caja.height - m.abajo - 8 - sy);     // el borde de abajo, desde la parada
+    Object.assign(v.options, { offset: [dx * (w / 2 + HUECO_VENTANA), Math.round(abajo)], autoPan: false });
+    v.update();
+  }
+  function devolverVentana() {
+    const v = ventanaFicha();
+    if (!v?.__antes) return;
+    Object.assign(v.options, v.__antes);
+    delete v.__antes;
+    v.getElement().classList.remove('al-lado');
+    v.update();
   }
   function soltarFicha() {
     fichaSin = null;

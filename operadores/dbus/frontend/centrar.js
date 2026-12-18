@@ -54,15 +54,23 @@ export function rectVisible(mapa, { obstaculos, vista } = {}) {
 }
 
 // ¿Se ve `latlng`, a `margen` px o más de los bordes de lo visible?
-export function dentroDeVisible(mapa, latlng, { margen = 8, ...o } = {}) {
-  const { caja, m } = rectVisible(mapa, o), p = mapa.latLngToContainerPoint(latlng);
+// `extra`: lo que tapa además cada lado ({izq, der, arriba, abajo}, en px), como la ventana de la parada en el ordenador
+// La píldora «Activar ubicación» (arriba, de 44 px) es pequeña para contar como banda, pero tapaba el bus o la parada al encuadrar (#391)
+function bajoPildora(caja, m) {
+  const r = globalThis.document?.querySelector?.('#btn-ubicacion.pildora')?.getBoundingClientRect?.();
+  return r && r.height && r.top < caja.top + caja.height / 2 ? Math.max(0, r.bottom - caja.top - m.arriba) : 0;
+}
+const conExtra = ({ caja, m }, extra = {}) => ({ caja, m: { izq: m.izq + (extra.izq || 0), der: m.der + (extra.der || 0),
+  arriba: m.arriba + Math.max(extra.arriba || 0, bajoPildora(caja, m)), abajo: m.abajo + (extra.abajo || 0) } });
+export function dentroDeVisible(mapa, latlng, { margen = 8, extra, ...o } = {}) {
+  const { caja, m } = conExtra(rectVisible(mapa, o), extra), p = mapa.latLngToContainerPoint(latlng);
   return p.x >= m.izq + margen && p.x <= caja.width - m.der - margen && p.y >= m.arriba + margen && p.y <= caja.height - m.abajo - margen;
 }
 
 // Encuadra `puntos` ([lat, lon]) dentro de lo visible, con `margen` px de aire en cada lado (sin animar, como el resto de encuadres)
-export function encuadrarEnVisible(mapa, puntos, { margen = 32, maxZoom = 17, ...o } = {}) {
+export function encuadrarEnVisible(mapa, puntos, { margen = 32, maxZoom = 17, extra, ...o } = {}) {
   if (!puntos.length) return;
-  const { m } = rectVisible(mapa, o);
+  const { m } = conExtra(rectVisible(mapa, o), extra);
   const lat = puntos.map((q) => q[0]), lon = puntos.map((q) => q[1]);
   mapa.fitBounds([[Math.min(...lat), Math.min(...lon)], [Math.max(...lat), Math.max(...lon)]],
     { paddingTopLeft: [m.izq + margen, m.arriba + margen], paddingBottomRight: [m.der + margen, m.abajo + margen], maxZoom, animate: false });
