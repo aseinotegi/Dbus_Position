@@ -24,7 +24,7 @@ const capa = () => ({ addTo() { return this; }, remove() {}, clearLayers() {}, a
 const oyentes = {}, abiertas = new Set();
 let encajes = 0;
 const L = { markerClusterGroup: capa, layerGroup: capa, divIcon: (o) => o, latLng: (a, b) => [a, b], marker: () => ({ on() { return this; } }),
-  popup: (o) => ({ o, setLatLng() { return this; }, setContent() { return this; }, openOn() { abiertas.add(this); return this; }, getElement: () => el(), update() { encajes++; } }) };
+  popup: (o) => ({ o, options: o, setLatLng() { return this; }, setContent() { return this; }, openOn() { abiertas.add(this); return this; }, getElement: () => el(), update() { encajes++; } }) };
 const mapa = { on: (ev, f) => { (oyentes[ev] ||= []).push(f); }, getZoom: () => 17, setView() {}, getSize: () => ({ x: 520, y: 800 }), hasLayer: (x) => abiertas.has(x),
   getContainer: () => ({ getBoundingClientRect: () => ({ top: 0 }) }), panBy() {}, closePopup() {} };
 const emitir = (ev, e = {}) => (oyentes[ev] || []).forEach((f) => f(e));

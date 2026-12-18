@@ -297,6 +297,9 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   // Llega otro origen (una ubicación nueva tras ⌖, por ejemplo): Origen dice su nombre; lo escrito solo se pierde si el origen cambió de verdad
   // También en reposo: la línea «Desde dónde» siempre se ve (#386)
   globalThis.addEventListener?.(EVENTO_ORIGEN, () => pintarOrigen());
+  // #400: otro idioma sin recargar. Origen dice su nombre en la lengua nueva («Ubicación actual» → «Uneko kokapena»; si no, la guarda de
+  // #361 lo tomaría por algo escrito y anularía el origen); lo escrito se queda tal cual y el historial se rehace
+  globalThis.addEventListener?.('garaiz:idioma', () => { pintarOrigen(); pintarRecientes(); });
   // La píldora sigue a la pestaña, a la chincheta y al viaje; al dejar Cerca escribiendo, Atrás ya no es de este panel (y vuelve al volver)
   if (typeof globalThis.MutationObserver === 'function') {
     new globalThis.MutationObserver(() => {
