@@ -7,6 +7,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Halo de la parada y fuera el aviso de zoom (0.94.3, #409)
+
+- **Qué:** frontend-mapa (#391). El aviso «Acerca el mapa» se quita por decisión del director.
+  - Se retira `TestAvisoZoomNoTapaActivar368`, porque solo medía el CSS del aviso; la sustituye `comprobar_sin_aviso_zoom`.
+- **Revisor (segunda instancia):** APROBADO en las vueltas 1 y 2.
+- **Probador:**
+  - CAMBIOS: con `?parada=` a 360, el zoom animado deshacía `dejarVisible`.
+  - APTO en la vuelta 2.
+- **Proceso:** al fusionar #407 con el borrado de rama, GitHub cerró #408, que estaba apilado encima. Lo reabrió frontend-mapa. Regla: antes de fusionar, la base del PR de encima pasa a main.
+
 ## 18/12/2026 — Idioma en Cerca con el viaje a la vista (0.94.2, #411, orden #400)
 
 - **Qué:** frontend-cerca repinta en `garaiz:idioma` lo que pintan `origendestino.js` y `planifica.js`.

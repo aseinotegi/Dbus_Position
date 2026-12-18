@@ -22,7 +22,6 @@ const EU = {
   'Transportes en el mapa: {lista}': 'Mapako garraioak: {lista}', 'ninguno': 'bat ere ez',
   'Operadores en el mapa': 'Mapako garraioak', 'Mapa con los autobuses': 'Garraioen mapa',
   'Mi ubicación': 'Nire kokapena', 'Cerrar': 'Itxi', 'Parada': 'Geltokia', 'Créditos del mapa': 'Maparen kredituak',
-  'Acerca el mapa para ver las paradas': 'Hurbildu mapa geltokiak ikusteko',
   'Deja al menos un transporte en el mapa.': 'Utzi gutxienez garraio bat mapan.',
   // Transportes
   'Autobús de Donostia': 'Donostiako autobusa', 'Autobús por Gipuzkoa': 'Autobusa Gipuzkoa osoan',
@@ -189,7 +188,6 @@ const EN = {
   'Transportes en el mapa: {lista}': 'Transport on the map: {lista}', 'ninguno': 'none',
   'Operadores en el mapa': 'Transport on the map', 'Mapa con los autobuses': 'Transport map',
   'Mi ubicación': 'My location', 'Cerrar': 'Close', 'Parada': 'Stop', 'Créditos del mapa': 'Map credits',
-  'Acerca el mapa para ver las paradas': 'Zoom in to see the stops',
   'Deja al menos un transporte en el mapa.': 'Keep at least one type of transport on the map.',
   // Transportes
   'Autobús de Donostia': 'San Sebastián city bus', 'Autobús por Gipuzkoa': 'Buses across Gipuzkoa',
