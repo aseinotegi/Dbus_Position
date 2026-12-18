@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.86.0] · 18/12/2026 · «Para qué sirve»: qué aporta la app, con dos metas de la ONU
+- En Información hay una sección nueva, «Para qué sirve», en castellano, euskera e inglés. Cuenta qué transporte reúne,
+  que es gratis y sin cuenta, que funciona sin ubicación, que está en tres lenguas y qué hace por la accesibilidad. También
+  cómo contribuye a dos metas de los Objetivos de Desarrollo Sostenible (11.2 y 16.10), con enlace a la ONU (#331).
+- «Sobre el proyecto» nombra Open Data Euskadi (Moveuskadi), de donde salen los datos de los autobuses.
+- La lista «Datos y fuentes» se lee seguida: las líneas ya no quedan separadas ni con huecos, y los enlaces siguen siendo
+  fáciles de tocar.
+
 ## [0.85.1] · 18/12/2026 · «Usar mi ubicación» con la ubicación denegada te dice cómo activarla
 - En «¿A dónde vas?», si tenías la ubicación denegada, «Usar mi ubicación» solo mostraba un aviso breve. Ahora abre la
   misma nota que el botón ⌖, con los pasos para activarla en los ajustes, y al cerrarla vuelves al botón (#368).
