@@ -91,7 +91,9 @@ const plataformaActual = () => { const c = globalThis.Capacitor; return c?.isNat
 export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.document, almacen = globalThis.localStorage, reloj = () => Date.now() }) {
   const boton = doc.getElementById('btn-ubicacion'), nota = doc.getElementById('nota-ubicacion');
   const leerVista = () => { try { return almacen?.getItem(CLAVE_NOTA_UBICACION) === 'si'; } catch { return false; } };
-  let forma = null, esperaHasta = 0, ubicacionAntes = null;
+  let forma = null, esperaHasta = 0, ubicacionAntes = null, abridor = null;
+  // ¿Denegado? Lo dice la API de permisos; sin ella (WebView, Safari viejo: `null`), lo dice el último «no» del navegador (error 1) (#368, 6)
+  const denegado = () => { const p = permiso?.estado?.() ?? null; return p === 'denied' || (p === null && estado.ubicacion === 'denegada'); };
   const actual = () => formaBoton({ ...estado, permiso: permiso?.estado?.() ?? null, notaVista: leerVista() });
   function pintar() {
     // Un «no» después de tocar (la petición acaba de pasar por «pendiente»): la nota, en vez del aviso breve
@@ -114,18 +116,22 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
     try { almacen?.setItem(CLAVE_NOTA_UBICACION, 'si'); } catch { /* sin almacén: se verá otra vez */ }
     pintar();
   }
-  function cerrarNota() { nota.hidden = true; boton.focus?.(); }
-  boton.onclick = () => {
-    if (!nota.hidden) return cerrarNota();
-    if (permiso?.estado?.() === 'denied') return abrirNota();      // el navegador ya no deja preguntar: los pasos
+  // Al cerrar, el foco vuelve a quien la pidió (⌖ o «Usar mi ubicación»), si sigue en la página
+  function cerrarNota() { nota.hidden = true; (abridor && abridor.isConnected !== false ? abridor : boton).focus?.(); abridor = null; }
+  // Pedir la ubicación de la persona: lo mismo desde ⌖ que desde «Usar mi ubicación» (#368, 2). Denegado: los pasos; si no, se pregunta y,
+  // si el navegador dice que no, la nota (pintar)
+  function pedir() {
+    abridor = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : boton;
+    if (denegado()) return abrirNota();                            // el navegador ya no deja preguntar: los pasos
     esperaHasta = reloj() + ESPERA_RESPUESTA_MS;
     ubicacionAntes = estado.ubicacion;
     tocar();
     pintar();
-  };
+  }
+  boton.onclick = () => (nota.hidden ? pedir() : cerrarNota());
   doc.getElementById('nota-ubicacion-cerrar').onclick = cerrarNota;
   nota.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarNota(); });
   pintar();
   setInterval(pintar, 500);
-  return { pintar, abrirNota, cerrarNota, forma: () => forma };
+  return { pintar, abrirNota, cerrarNota, pedir, forma: () => forma };
 }

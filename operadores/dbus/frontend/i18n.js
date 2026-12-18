@@ -41,7 +41,6 @@ const EU = {
   '¿Qué sueles coger?': 'Zer hartzen duzu normalean?', 'Ver el mapa': 'Mapa ikusi', 'Ver todo': 'Dena ikusi',
   // Ubicación y avisos
   'Buscando tu ubicación…': 'Zure kokapena bilatzen…',
-  'Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.': 'Kokapena desaktibatuta dago: aktibatu nabigatzailean mapa zure inguruan zentratzeko.',
   'Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.': 'Kokapena desaktibatuta dago: aktibatu nabigatzailean inguruko geltokiak ikusteko.',
   'No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.': 'Ezin izan da kokapena lortu. Saiatu berriro segundo batzuk barru.',
   'Este navegador no permite obtener la ubicación.': 'Nabigatzaile honek ez du kokapena lortzen uzten.',
@@ -211,7 +210,6 @@ const EN = {
   '¿Qué sueles coger?': 'What do you usually take?', 'Ver el mapa': 'Show the map', 'Ver todo': 'Show everything',
   // Ubicación y avisos
   'Buscando tu ubicación…': 'Finding your location…',
-  'Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.': 'Location is off: turn it on in your browser to centre the map on you.',
   'Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.': 'Location is off: turn it on in your browser to see nearby stops.',
   'No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.': 'Could not get your location. Try again in a few seconds.',
   'Este navegador no permite obtener la ubicación.': 'This browser cannot share your location.',

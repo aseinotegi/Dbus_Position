@@ -170,7 +170,8 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     pintarRecientes();
     enfocar(hasta);
   });
-  $('#adv-usar-yo').addEventListener('click', () => { soltarEscrito(); cerca.tocarUbicacion(); pintarOrigen(); });
+  // «Usar mi ubicación» pide como ⌖ (app.js publica `pedirUbicacion`): con el permiso denegado, la misma nota con los pasos (#368, 2)
+  $('#adv-usar-yo').addEventListener('click', () => { soltarEscrito(); (globalThis.pedirUbicacion ?? cerca.tocarUbicacion)(); pintarOrigen(); });
   // «Toca el mapa»: la chincheta de frontend-mapa (#355) oculta la hoja mientras se elige y devuelve el foco a quien la abrió. Trae el nombre:
   // la parada a menos de 300 m (origen 'parada') o «Punto del mapa» ('mapa'); fuera de Gipuzkoa no deja confirmar, pero se comprueba igual
   // Sin `inicial` (probador de #361): hasta el primer gesto la barra dice «Toca el mapa donde estás» y no hay chincheta que parezca valer

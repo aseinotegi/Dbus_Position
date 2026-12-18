@@ -5074,7 +5074,8 @@ class TestReglaBotonFrenteAlLugar322(unittest.TestCase):
 
     def test_07_un_no_la_cancela_aunque_despues_se_conceda(self):
         self.sigue('denegarConceder')
-        self.assertIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', self.r['denegarConceder']['avisos'])
+        # #368 (2): el «no» lo explica la nota con los pasos (centrar.js), no un aviso breve aparte
+        self.assertNotIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', self.r['denegarConceder']['avisos'])
 
     def test_08_otro_toque_reinicia_el_plazo(self):
         self.gps('reinicia')
@@ -5154,7 +5155,7 @@ class TestOrigenUnico295(unittest.TestCase):
         d = f['despues']
         self.assertEqual((d['origen'], d['modo'], d['nota']), ('lugar', 'lugar', f['antes']['nota']), '⌖ denegado no deja Cerca vacía (#322)')
         self.assertEqual(d['puntos'], 1)
-        self.assertIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', d['avisos'])
+        self.assertNotIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', d['avisos'], '#368 (2): el «no» lo explica la nota con los pasos')
         self.assertEqual(f['alVolver']['origen'], 'lugar', 'y al volver a abrir la app sigue el lugar')
         self.assertEqual(f['alVolver']['nota'], f['antes']['nota'])
 
@@ -5228,7 +5229,7 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual(c['denegada']['u'], 'denegada')
         self.assertIn('No tenemos permiso', c['denegada']['nota'])
         self.assertEqual(c['tocarDenegada']['pedidas'], 1, '⌖ vuelve a pedir la ubicación aunque se denegara')
-        self.assertIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', c['tocarDenegada']['avisos'])
+        self.assertNotIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', c['tocarDenegada']['avisos'], '#368 (2): el «no» lo explica la nota con los pasos')
         self.assertEqual(c['trasConceder']['u'], 'pendiente')
         self.assertGreater(c['trasConceder']['vigilancias'], c['tocarDenegada']['vigilancias'], 'al conceder, la escucha vuelve a empezar')
         self.assertTrue(c['llega']['yo'])
@@ -7014,7 +7015,7 @@ function montar({ permiso, estado, plataforma = null }) {
     almacen: { getItem: (k) => almacen[k] ?? null, setItem: (k, v) => { almacen[k] = v; } } });
   const leer = () => ({ forma: b.forma(), texto: el('texto').textContent, etiqueta: el('btn-ubicacion').ariaLabel, nota: !el('nota-ubicacion').hidden,
     pasos: el('nota-ubicacion-pasos').textContent, tocados: tocados.length, pildora: el('btn-ubicacion').clases.has('pildora'), tachada: el('btn-ubicacion').clases.has('tachada') });
-  return { b, el, leer, estado, permiso };
+  return { b, el, leer, estado, permiso, doc };
 }
 const out = {};
 // Por preguntar: píldora; tocarla pide la ubicación (no abre la nota)
@@ -7046,6 +7047,22 @@ m = montar({ permiso: { v: 'denied' }, estado: { yo: null, aprox: null, ubicacio
 m.el('btn-ubicacion').onclick();
 out.android = m.leer().pasos;
 out.ios = pasosAjustes('ios');
+// #368 (6): sin API de permisos (WebView), un «no» del navegador (error 1 → «denegada») cuenta como denegado: el segundo toque abre los pasos
+m = montar({ permiso: { v: null }, estado: { yo: null, aprox: null, ubicacion: 'sin-pedir' } });
+m.el('btn-ubicacion').onclick();
+const sinApiPrimero = m.leer();
+m.estado.ubicacion = 'denegada'; m.b.pintar();
+const sinApiNo = m.leer();
+m.el('nota-ubicacion-cerrar').onclick();
+m.el('btn-ubicacion').onclick();
+out.sinApi = { primero: sinApiPrimero, no: sinApiNo, otraVez: m.leer() };
+// #368 (2): «Usar mi ubicación» pide igual que ⌖: con el permiso denegado, la misma nota; al cerrarla, el foco vuelve a «Usar mi ubicación»
+m = montar({ permiso: { v: 'denied' }, estado: { yo: null, aprox: null, ubicacion: 'denegada' } });
+m.el('adv-usar-yo').focus();
+m.b.pedir?.();
+const usarYo = m.leer();
+m.el('nota-ubicacion-cerrar').onclick();
+out.usarYo = { ...usarYo, focoAlCerrar: m.doc.activeElement?.id };
 out.tabla = {
   yo: formaBoton({ yo: {}, aprox: null, ubicacion: 'ok', permiso: 'granted', notaVista: false }),
   arrancando: formaBoton({ yo: null, aprox: null, ubicacion: 'pendiente', permiso: 'granted', notaVista: false }),
@@ -7292,6 +7309,17 @@ class TestBotonUbicacion349(unittest.TestCase):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertRegex(css, r'#btn-ubicacion\.pildora \{[^}]*min-height: 44px')
 
+    def test_sin_api_de_permisos_un_no_del_navegador_cuenta_como_denegado(self):
+        # #368 (6): en una WebView sin `navigator.permissions`, el segundo toque volvía a pedir en vez de dar los pasos
+        a = self.s['sinApi']
+        self.assertEqual((a['primero']['tocados'], a['primero']['nota']), (1, False), 'sin saber nada, se pregunta')
+        self.assertTrue(a['no']['nota'], 'el «no» abre los pasos')
+        self.assertEqual((a['otraVez']['tocados'], a['otraVez']['nota']), (1, True), 'otro toque: los pasos, sin volver a pedir')
+
+    def test_usar_mi_ubicacion_con_el_permiso_denegado_abre_la_misma_nota(self):
+        # #368 (2): «Usar mi ubicación» enseñaba el aviso breve viejo («… centrar el mapa en ti») en vez de la nota de ⌖
+        u = self.s['usarYo']
+        self.assertEqual((u['nota'], u['tocados'], u['focoAlCerrar']), (True, 0, 'adv-usar-yo'))
 
 HARNES_BIENVENIDA_CENTRA = r"""
 // #205: al cerrar la bienvenida con tu ubicación, el mapa te centra en lo que se ve (como el arranque), no en todo el contenedor
@@ -7326,6 +7354,8 @@ for (const ancho of [900, 1280]) {
 }
 console.log(JSON.stringify(r));
 """
+
+
 
 
 class TestBienvenidaCentraEnLoVisible(unittest.TestCase):
