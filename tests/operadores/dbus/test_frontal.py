@@ -1236,6 +1236,46 @@ class TestParaQueSirve331(unittest.TestCase):
         self.assertIn('.info-fuentes li + li { margin-top: 22px; }', css)
 
 
+class TestDeclaracionAccesibilidad315(unittest.TestCase):
+    """#315 (Premios, e3): Información dice el nivel WCAG que se busca, qué se comprueba (axe-core en el humo, 44 px, el probador,
+    que es un agente de IA) y lo que falta, en las tres lenguas, sin afirmar certificación ni conformidad."""
+
+    TEXTOS = {
+        'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
+                                 '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'alto contraste', 'se pisan',
+                                 'letra del sistema muy grande', 'tapen el elemento enfocado (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
+        'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
+                                   '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'kontraste handiko', 'elkarren gainean',
+                                   'letra oso handia', 'ez estaltzea (egiteke)', 'azken GPSaren', 'kontraste nahikoko ertzik gabe')),
+        'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
+                                 '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'high-contrast', 'talk over each other',
+                                 'very large system text', 'hide the focused element (pending)', 'last GPS fix', 'without a border of enough contrast')),
+    }
+    # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
+    PROHIBIDO = re.compile(r'\b(cumple|conforme|conformidad|certificad|certifica |accesible al 100|betetzen|ziurtatu|complies|compliant|'
+                           r'conformance|certified|EN 301 549|Real Decreto|RD 1112|Directiva)', re.I)
+
+    def test_declaracion_en_tres_lenguas_con_nivel_comprobaciones_y_limites(self):
+        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+        for idioma, (titulo, frases) in self.TEXTOS.items():
+            div = info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
+            self.assertIn(f'<h2>{titulo}</h2>', div, idioma)
+            seccion = div.split(f'<h2>{titulo}</h2>')[1].split('<h2>')[0]
+            for frase in frases:
+                self.assertIn(frase, seccion, f'{idioma}: falta «{frase}»')
+            self.assertGreaterEqual(seccion.count('<li>'), 7, f'{idioma}: las limitaciones conocidas, una por una')
+            self.assertIsNone(self.PROHIBIDO.search(re.sub(r'<[^>]+>', ' ', seccion)), f'{idioma}: no se afirma conformidad')
+            self.assertNotIn('mailto:', seccion, f'{idioma}: sin datos de contacto nuevos (remite al de abajo)')
+            self.assertLess(div.index(f'<h2>{titulo}</h2>'), div.index('mailto:'), f'{idioma}: el contacto al que remite está debajo')
+        # Lo que dice que se comprueba lo comprueba el humo: si deja de pasar axe con WCAG 2.1 A/AA o de medir los 44 px, la
+        # declaración mentiría
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn("values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']", humo)
+        self.assertIn('(mínimo 44×44)', humo)
+        self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
+        self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
+
+
 class TestInformacionJs(unittest.TestCase):
     """L1 (#162, Q28 b): el idioma se marca y se cambia solo desde los botones, no desde <html data-idioma>."""
 

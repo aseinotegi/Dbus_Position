@@ -6,6 +6,12 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
+  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
+  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
+  #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
+- **#306 aplazado** (rediseño de Cerca, #386/#387): rama `frontend/foco-tapado` sin PR con `comprobar_foco_tapado`. En main no hay
+  ningún foco tapado a 360/390 px; medir con `elementFromPoint` (la geometría sola da falsos positivos: la hoja queda detrás de Líneas).
 - **«Para qué sirve» en Información** (#331, ODS 11.2 y 16.10): solo hechos que el repo demuestra (transportes de `GRUPOS`,
   sin cuenta, sin ubicación, tres lenguas, axe WCAG 2.1 A/AA y 44 px del humo). `TestParaQueSirve331` rechaza cualquier cifra
   que no sea 11.2, 16.10, 2.1 o 44. La «Privacidad» no se toca: puede leerse como texto legal (es del director).
