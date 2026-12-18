@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — La medida de P3 comprueba que B y el candidato usan los mismos semáforos (#384, #358)
+
+- **Qué:** el evaluador guarda en la salida las huellas de las dos listas de semáforos: la del fichero y la de los puntos normalizados. Si los puntos no coinciden, las variantes de P3 no se miden. Lo pedía la adenda 2 antes del único intento de W.
+- **Revisor:** APROBADO. Redondear a 7 decimales es alrededor de 1 cm, así que no esconde ninguna diferencia real. Una nota que no bloquea: un `semaforos.json` corrupto también pararía la medida de M.
+- **Siguiente:** con #383 y #384 en main, el evaluador mide W una sola vez, con la misma ventana y el mismo método que V1–V3.
+
 ## 18/12/2026 — W programada y apagada (#383, #358)
 
 - **Qué:** el investigador programa W, la variante única de la adenda 2: a+b+c, más el cambio 1, más 3′ (absorción en cadena), más 5 (continuidad de la espera), más 6 (arranque en mín(e, p + 200 m)). Va en `VARIANTES_P3['W']`, sin argumentos nuevos en `dibujo`, así que `MAPA_PLAN_V2=W` y `--candidato plan:W` funcionan sin tocar ni el servidor ni la medida. No sube versión: no cambia nada si no se pide.

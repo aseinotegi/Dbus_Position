@@ -479,8 +479,10 @@ class DibujoPlanV2:
     - primer dibujo de un viaje con ``punto_anterior`` (lo que se dibujaba del viaje anterior del vehículo; ficha P3,
       C): ``arranque`` = (``arranque_encadenado`` de ese punto en el trazado nuevo, ``visto``), si está a ≤ 150 m.
 
-    Una instancia por medida: guarda el último dibujo para el ``espera_desde`` del siguiente."""
+    Una instancia por medida: guarda el último dibujo para el ``espera_desde`` del siguiente. Solo se mide con la
+    misma lista de semáforos en la medida y en el candidato (``exige_misma_lista``; adenda 2 de P3)."""
     anclaje = True
+    exige_misma_lista = True
 
     def __init__(self, ajustes):
         self.ajustes = ajustes
@@ -860,6 +862,49 @@ def comparar_cambios(referencia, candidato, por_dia=False):
     return r
 
 
+def puntos_de_semaforos(datos):
+    """[(lat, lon)] de una lista de semáforos en cualquiera de sus dos formatos: la de la medida (``[[lat, lon], …]``)
+    o la del predictor (``{'semaforos': [[lat, lon], …], …}``, ``semaforos.guardar``)."""
+    lista = datos['semaforos'] if isinstance(datos, dict) else datos
+    return [(float(a), float(b)) for a, b in lista]
+
+
+def huella_de_puntos(puntos):
+    """sha256 de los puntos normalizados (lat y lon redondeados a 7 decimales, ordenados): la misma para la misma
+    lista aunque el fichero tenga otro formato, otro orden u otra cabecera (adenda 2 de P3)."""
+    import hashlib
+    import json
+    normal = sorted([round(a, 7), round(b, 7)] for a, b in puntos)
+    return hashlib.sha256(json.dumps(normal, separators=(',', ':')).encode()).hexdigest()
+
+
+def huellas_de_semaforos(ruta_medida, ruta_candidato):
+    """Huellas de la lista de la medida (``--pausas``) y de la del candidato (``<DBUS_DATOS>/semaforos.json``): sha256
+    de cada fichero y de sus puntos normalizados, e ``iguales`` si los puntos coinciden. Sin fichero del candidato,
+    sus huellas son None y no son iguales."""
+    import hashlib
+    import json
+
+    def huella(ruta):
+        try:
+            crudo = Path(ruta).read_bytes()
+        except OSError:
+            return {'sha256_fichero': None, 'sha256_puntos': None}
+        return {'sha256_fichero': hashlib.sha256(crudo).hexdigest(),
+                'sha256_puntos': huella_de_puntos(puntos_de_semaforos(json.loads(crudo)))}
+    medida, candidato = huella(ruta_medida), huella(ruta_candidato)
+    return {'medida': medida, 'candidato': candidato,
+            'iguales': medida['sha256_puntos'] is not None and medida['sha256_puntos'] == candidato['sha256_puntos']}
+
+
+def comprobar_misma_lista(fabrica, huellas):
+    """Adenda 2 de P3: un candidato que lo exige (``exige_misma_lista``, las variantes de P3) solo se mide si la
+    medida B y su tope usan la misma lista de semáforos; si no, un semáforo de B sin ancla no tendría tope."""
+    if getattr(fabrica, 'exige_misma_lista', False) and not huellas['iguales']:
+        raise RuntimeError('la medida y el candidato usan listas de semáforos distintas (huellas de los puntos): '
+                           'no se mide')
+
+
 def comprobar_semaforos_del_candidato(fabrica, cargar=None):
     """Un candidato con plan (``fabrica.anclaje``) espera en los semáforos de ``<DBUS_DATOS>/semaforos.json``; sin ese
     fichero solo esperaría en las paradas y no sería el que corre en producción. Mejor parar que medir otra cosa."""
@@ -1000,9 +1045,14 @@ def main():
         import json
         hasta = (datetime.strptime(args.hasta, '%Y-%m-%d').replace(tzinfo=ev.LOCAL) if args.hasta else None)
         fabrica = cargar_candidato(args.candidato) if args.candidato else dibujo_mapa
+        from operadores.dbus.backend.prediccion import semaforos as sem
+        huellas = huellas_de_semaforos(args.pausas, sem.RUTA)
+        comprobar_misma_lista(fabrica, huellas)
         r = ejecutar_pausas(json.loads(args.pausas.read_text(encoding='utf-8')), args.dias, args.dsn, fabrica,
                             hasta=hasta, por_dia=args.por_dia, mostrar=lambda t: print(t, flush=True),
                             navegador=args.navegador, retraso_max_s=args.retraso_consulta, cambios=args.cambios)
+        if r is not None:
+            r['semaforos'] = huellas
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     r = ejecutar(args.dias, args.salida, args.dsn, mostrar=lambda t: print(t, flush=True))
