@@ -149,7 +149,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     $('#panel-cerca').hidden = p.cerca;
     $('#lista').hidden = p.lista;
-    window.limpiarPlan?.();      // cambiar de pestaña (o volver a tocar Cerca) cierra el viaje: Cerca vuelve con sus marcas
+    window.limpiarPlan?.(tab);   // fuera de Cerca el viaje se aparta y al volver sigue igual (planifica.js, #413)
     if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
   }
   document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
