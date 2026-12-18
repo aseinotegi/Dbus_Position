@@ -3,7 +3,7 @@
 Zona: marcas y pilas de paradas, markercluster, burbujas de vehículos, trenes y vías, encuadre y zoom, ⌖.
 Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`, `movimiento.js` (regla en
 `docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`,
-`vias.js`, `centrar.js`, `chincheta.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
+`vias.js`, `centrar.js`, `chincheta.js`, `capa.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
@@ -20,8 +20,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   sus flechas; nunca `getCenter()` (prueba estática). Los gestos se leen en captura sobre el contenedor: un click en los panes no llega a
   Leaflet ni a las marcas (sin fichas, pilas ni popups); el nombre sale de `paradas.candidatosToque` (el mismo toque de 22 px).
   ⌖ (`crearBotonUbicacion`, centrar.js) lee `estado` cada 500 ms: píldora «Activar ubicación», nota con los pasos y ⌖ tachado.
-- **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos dibujados de su operador
-  si hay vía a ≤ 250 m (`PEGAR_VIA_M`); más lejos, en su posición y sin tramo. El seguimiento usa `estado.trenesEnVia`.
+- **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
+  regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
+  cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
 
 ## Trampas
 - **`recordVideo` de Playwright graba en píxeles CSS** e ignora `deviceScaleFactor`: con DSF 2 el vídeo sale en un
@@ -44,18 +45,18 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **`getMinZoom` en `chunkProgress`** (#209): el aviso de fin de `chunkProgress` llega antes del último paso del trozo.
   Sacar el grupo del mapa ahí lanza un TypeError y pierde marcas. Hay que sacarlo después, con `setTimeout`, y nunca
   mientras `pendientes > 0`.
-- **Humo con el mapa quieto** (#212): medir una marca mientras el mapa aún anima (zoom, deslizamiento de markercluster)
-  da toques a 26 px. Llamar a `esperar_mapa_quieto` antes de medir y tocar con un solo `tap` de Playwright.
-- **Trazado GTFS frente a vía OSM** (#219): la posición va sobre el GTFS y la vía es OSM fundida; difieren hasta 200 m (Añorga)
-  y 325 m en Hendaia. Diagnóstico: `/api/plan/vias` y `/api/plan/linea` de producción medidos con vias.js en Node.
+- **Humo con el mapa quieto** (#212): medir mientras anima da toques a 26 px; `esperar_mapa_quieto` y un solo `tap`.
+- **Trenes sobre la vía** (#219): `trenEnVia` proyecta sobre lo dibujado del operador a ≤ 250 m. El GTFS y la vía OSM difieren
+  hasta 200 m (Añorga) y 325 m (Hendaia); diagnóstico con `/api/plan/vias` y `/api/plan/linea` medidos con vias.js en Node.
+- **Dos capas en una entrada** (#366): reutilizar la entrada «libre» aunque sea la de otra capa abierta juntaba seguimiento y chincheta,
+  y el Atrás que cancela la chincheta cerraba también el seguimiento. Solo se reutiliza si ninguna otra capa abierta la ocupa.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar con el ratón llega un click (Leaflet lo filtra con `dragging.moved()`),
   y el toque que para la inercia no se mueve. La chincheta exige apoyar sin arrastre en curso, < 8 px y `moved()` falso; el pin
   arrastrado se suelta donde está el dedo más el desfase con que se cogió (un `setView` a mitad deja a Leaflet desorientado).
 - **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
   sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
 - Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.
-- **«Operador» de una pila es `grupo`**, no `grupo + tipo`: con Euskotren tren y bus juntos contaría doble y volvería a
-  esconder a otro (#198).
+- **«Operador» de una pila es `grupo`**, no `grupo + tipo`: Euskotren tren y bus contarían doble (#198).
 - **Ficha abierta durante un zoom animado** (Q34, abierto): `_onZoomTransitionEnd` devuelve el mapa al destino del
   zoom y se pierde el recentrado de `abrirTarjeta`.
 
@@ -67,14 +68,13 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
 - Culpar a Cerca de lo que pasa «tras Cerca» sin reproducir sin ese paso: #215 era el salto de zoom (#225).
-- `history.back()` para cerrar un modo (#355, dos vueltas): en Chromium se aplica tarde, después del `pushState` siguiente, y sacaba de la
-  app. Regla (director): nunca `back()`; abrir pone o reutiliza una entrada con id, cerrar la deja «libre» (`replaceState`). El arnés de
-  Node modela el historial de Chromium (lista + posición, back asíncrono); la prueba de verdad es `comprobar_historial_chincheta`.
+- `history.back()` para cerrar un modo (#355, dos vueltas; seguir.js igual hasta #366): en Chromium se aplica tarde, después del
+  `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
+  la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
 - Probar el mapa solo a 1280 px (markercluster cambia en el móvil: humo a 390 px con `humo/paradas-donostia.json`, #225).
 - Probar una función del humo con un guion propio que la importa: estaba tras `if __name__` y la CI cayó (#355). Antes del push,
   `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
-- Pilas solo con casos inventados: #198 solo salía con las paradas reales, en todo el árbol (`_topClusterLevel`).
-- Las capas de la pila en el pane `paradas` (450), por debajo de las vías: la vía cortaba los glifos. El humo compara
-  ahora los z-index de las capas (#197).
+- Pilas solo con casos inventados: #198 solo salía con las paradas reales, en todo el árbol (`_topClusterLevel`). Y sus capas
+  bajo las vías (pane 450) cortaban los glifos: el humo compara los z-index (#197).
 - Reencuadrar después de un gesto de la persona: lo que mueve la app no cuenta como gesto, y cualquier otro movimiento
   cancela los reencuadres pendientes (#209).
