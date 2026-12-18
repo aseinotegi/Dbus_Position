@@ -3191,15 +3191,15 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
             tocar(pag, '#adv-mapa')
             pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
             pag.wait_for_timeout(300)
-            antes = ev("({ texto: document.querySelector('#chincheta-texto').textContent, pin: !!document.querySelector('.chincheta-marca'), apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
-            if antes != {'texto': texto_sin_chincheta(pag, lengua), 'pin': False, 'apagado': 'true'}:
-                fallos.append(f'{donde}: «Toca el mapa» abre con la instrucción y sin chincheta hasta el primer toque ({antes})')
+            antes = ev("({ texto: document.querySelector('#chincheta-texto').textContent, pin: !!document.querySelector('.chincheta-centro'), apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
+            if not antes['pin'] or not antes['texto'] or antes['apagado'] != 'false':
+                fallos.append(f'{donde}: «Toca el mapa» abre con la chincheta ya en el centro, su nombre y el botón activo (#386) ({antes})')
             foto('4-instruccion')
             caja = ev("(() => { const r = document.querySelector('#mapa').getBoundingClientRect(), b = document.querySelector('#chincheta-barra').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(r.top + 120, Math.min(r.top + r.height / 2, b.top - 120)) }; })()")
             pag.touchscreen.tap(caja['x'], caja['y'])
             pag.wait_for_timeout(400)
             tras = ev("({ texto: document.querySelector('#chincheta-texto').textContent, apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
-            if tras['texto'] == texto_sin_chincheta(pag, lengua) or tras['apagado'] == 'true':
+            if not tras['texto'] or tras['apagado'] == 'true':
                 fallos.append(f'{donde}: tras el toque, la barra nombra el sitio y «Estoy aquí» vale ({tras})')
             pag.click('#chincheta-confirmar')
             pag.wait_for_timeout(400)
@@ -5202,7 +5202,7 @@ def main(argv=None) -> int:
             fallos += comprobar_pilas_reales(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_buscalugar_cerca(nav, base, cache, a.lengua, a.ancho, a.capturas)
-            for ancho in (a.ancho, 1280):        # #349: chincheta y ⌖ sin permiso, en el móvil y en el ordenador
+            for ancho in sorted({360, a.ancho, 1280}):        # #349 y #386: chincheta y ⌖ sin permiso, en el móvil y en el ordenador
                 fallos += comprobar_chincheta(nav, base, cache, a.lengua, ancho, a.capturas)
             fallos += comprobar_historial_chincheta(nav, base, cache, a.lengua, a.ancho)
             fallos += comprobar_capas_atras(nav, base, cache, a.lengua, a.ancho)       # #366: seguir y la chincheta, con Atrás
@@ -5328,33 +5328,42 @@ def comprobar_buscalugar_cerca(nav, base, cache, lengua, ancho=390, capturas=Non
 
 # ---------------------------------------------------------------------------------------------- #349 (chincheta y ⌖): inicio
 TEXTOS_CHINCHETA = {
-    'es': {'toca': 'Toca el mapa donde estás', 'clic': 'Haz clic en el mapa donde estás', 'activar': 'Activar ubicación', 'junto': 'Junto a {p}', 'punto': 'Punto del mapa'},
-    'eu': {'toca': 'Ukitu mapa zauden lekuan', 'clic': 'Egin klik mapan zauden lekuan', 'activar': 'Aktibatu kokapena', 'junto': '{p} ondoan', 'punto': 'Mapako puntua'},
-    'en': {'toca': 'Tap the map where you are', 'clic': 'Click the map where you are', 'activar': 'Turn on location', 'junto': 'Next to {p}', 'punto': 'Point on the map'},
+    'es': {'activar': 'Activar ubicación', 'junto': 'Junto a {p}', 'punto': 'Punto del mapa', 'fuera': 'Fuera de Gipuzkoa'},
+    'eu': {'activar': 'Aktibatu kokapena', 'junto': '{p} ondoan', 'punto': 'Mapako puntua', 'fuera': 'Gipuzkoatik kanpo'},
+    'en': {'activar': 'Turn on location', 'junto': 'Next to {p}', 'punto': 'Point on the map', 'fuera': 'Outside Gipuzkoa'},
 }
-
-
-def texto_sin_chincheta(pag, lengua):
-    """#368: la indicación sin chincheta, «Toca…» en pantallas táctiles y «Haz clic…» con ratón (lo que diga `pointer: fine` en esa página)."""
-    return TEXTOS_CHINCHETA[lengua]['clic' if pag.evaluate("matchMedia('(pointer: fine)').matches") else 'toca']
+# #386: la punta de la chincheta (el div `.chincheta-centro`, de 0×0) y el centro de lo que se ve, medido aparte: entre la cabecera y la
+# barra de la chincheta (y la barra de pestañas si se ve) y, en el ordenador, a la derecha del panel. `sitio`: el punto bajo la punta
 JS_CHINCHETA = """() => { const b = document.querySelector('#chincheta-barra'), c = document.querySelector('#chincheta-confirmar');
-  const pin = document.querySelector('.chincheta-marca'), r = pin && pin.getBoundingClientRect(), m = __mapa.getContainer().getBoundingClientRect();
-  const ancla = pin ? __mapa.containerPointToLatLng([r.left + r.width / 2 - m.left, r.top + 43 - m.top]) : null;
+  const caja = (q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };
+  const pin = document.querySelector('.chincheta-centro'), m = __mapa.getContainer().getBoundingClientRect(), p = pin && pin.getBoundingClientRect();
+  const bandas = ['.cabecera', '.barra-pestanas', '#chincheta-barra'].map(caja).filter((r) => r && r.width >= m.width * 0.6 && r.bottom > m.top && r.top < m.bottom);
+  const arriba = Math.max(m.top, ...bandas.filter((r) => r.top - m.top <= m.bottom - r.bottom).map((r) => r.bottom));
+  const abajo = Math.min(m.bottom, ...bandas.filter((r) => r.top - m.top > m.bottom - r.bottom).map((r) => r.top));
+  const panel = caja('#hoja-buses'), izq = panel && panel.width < m.width * 0.6 && panel.height >= m.height * 0.5 ? Math.max(m.left, panel.right) : m.left;
+  const sitio = pin ? __mapa.containerPointToLatLng([p.left - m.left, p.top - m.top]) : null;
   const botones = [...b.querySelectorAll('button')].map((x) => { const q = x.getBoundingClientRect(); return { alto: q.height, recortado: x.scrollWidth > x.clientWidth + 1 || q.right > innerWidth + 1 || q.left < -1 }; });
   return { barra: !b.hidden, texto: document.querySelector('#chincheta-texto').textContent, desactivado: c.getAttribute('aria-disabled') === 'true',
-    pin: !!pin, ancla: ancla && [ancla.lat, ancla.lng], hoja: !!document.querySelector('#hoja-buses').offsetParent, ficha: !document.querySelector('#hoja-parada').hidden,
-    pila: !!document.querySelector('.pila-lista, #hoja-parada .pila'), botones, textoRecortado: document.querySelector('#chincheta-texto').scrollWidth > b.clientWidth,
-    res: window.__ch }; }"""
-ABRIR_CHINCHETA = """() => { window.__ch = { confirmado: null, cancelado: 0, ubicacion: 0 };
-  return window.Chincheta.elegir({ alConfirmar: (p) => { window.__ch.confirmado = { p, n: p.nombre }; }, alCancelar: () => { window.__ch.cancelado++; },
-    alUsarUbicacion: () => { window.__ch.ubicacion++; } }); }"""
+    pin: !!pin, punta: p && [p.left, p.top], centro: [(izq + m.right) / 2, (arriba + abajo) / 2], sitio: sitio && [sitio.lat, sitio.lng],
+    centroMapa: [__mapa.getCenter().lat, __mapa.getCenter().lng], zoom: __mapa.getZoom(), hoja: !!document.querySelector('#hoja-buses').offsetParent && innerWidth < 900,
+    ficha: !document.querySelector('#hoja-parada').hidden, pila: !!document.querySelector('.pila-lista, #hoja-parada .pila'), botones,
+    textoRecortado: document.querySelector('#chincheta-texto').scrollWidth > b.clientWidth, foco: document.activeElement && document.activeElement.id,
+    oido: document.querySelector('#chincheta-oido').textContent, res: window.__ch }; }"""
+ABRIR_CHINCHETA = """(inicial) => { window.__ch = { confirmado: null, cancelado: 0, ubicacion: 0 };
+  const t0 = performance.now();
+  window.Chincheta.elegir({ inicial, alConfirmar: (p) => { window.__ch.confirmado = { p, n: p.nombre }; }, alCancelar: () => { window.__ch.cancelado++; },
+    alUsarUbicacion: () => { window.__ch.ubicacion++; } });
+  const pin = document.querySelector('.chincheta-centro');
+  return { ms: performance.now() - t0, pin: !!pin && !!pin.isConnected }; }"""
 
 
 def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
-    """#349: la chincheta y ⌖ sin permiso en el navegador, a 390 y 1280 px. (1) Con la zona aproximada: abrir no elige; arrastrar el mapa
-    no elige; tocar pone la chincheta; tocar una parada no abre su ficha y lleva su nombre; arrastrar la chincheta la mueve y lo entregado es
-    donde se ve (±2 px); ⌖ con la aproximada no cierra; cambiar de pestaña cierra como «Cancelar». (2) Sin permiso: «Activar ubicación» de
-    44 px; el «no» del navegador abre los pasos; tras verlos, ⌖ tachado. (3) Con una precisa, ⌖ cierra el modo y usa la ubicación."""
+    """#349 y #386: la chincheta como en Uber y ⌖ sin permiso en el navegador, a 360, 390 y 1280 px. (1) Con la zona aproximada: al abrir,
+    la chincheta ya está (en menos de 100 ms) en el centro de lo visible (±2 px), con el nombre del sitio y «Confirmar» activo; la app no
+    mueve el mapa; arrastrar el mapa 200 px cambia el nombre antes de soltar y lo confirmado es el punto de la punta a 5 decimales; tocar una
+    parada la lleva a la punta sin abrir su ficha; ⌖ con la aproximada no cierra; fuera de Gipuzkoa «Confirmar» desactivado; cambiar de
+    pestaña cierra como «Cancelar». (2) Sin permiso: «Activar ubicación» de 44 px; el «no» del navegador abre los pasos; tras verlos, ⌖
+    tachado. (3) Con una precisa, ⌖ cierra el modo y usa la ubicación."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos, tx = [], TEXTOS_CHINCHETA[lengua]
     donde = f'chincheta ({lengua}, {ancho} px)'
@@ -5406,85 +5415,123 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
             pag.mouse.click(x, y)
         pag.wait_for_timeout(250)
 
-    def arrastrar(pag, x0, y0, x1, y1):
-        pag.mouse.move(x0, y0)
-        pag.mouse.down()
-        for i in range(1, 9):
-            pag.mouse.move(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8)
-            pag.wait_for_timeout(30)
-        pag.mouse.up()
-        pag.wait_for_timeout(500)
-
     def captura(pag, nombre):
         if capturas:
             Path(capturas).mkdir(parents=True, exist_ok=True)
             pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-chincheta-{nombre}.png')
 
+    def fijar_vista(pag, lat, lon, z):
+        # Cerca encuadra sus paradas cuando llegan (y la zona aproximada al llegar la posición): se repite hasta que la vista se queda
+        for _ in range(5):
+            pag.evaluate(f'() => __mapa.setView([{lat}, {lon}], {z}, {{ animate: false }})')
+            pag.wait_for_timeout(700)
+            esperar_mapa_quieto(pag)
+            if pag.evaluate(f'() => __mapa.getZoom() === {z} && Math.abs(__mapa.getCenter().lat - {lat}) < 1e-6 && Math.abs(__mapa.getCenter().lng - {lon}) < 1e-6'):
+                return
+        fallos.append(f'{donde}: la vista de la prueba no se queda quieta')
+
+    def en_la_punta(d, que):
+        if not d['punta'] or abs(d['punta'][0] - d['centro'][0]) > 2 or abs(d['punta'][1] - d['centro'][1]) > 2:
+            fallos.append(f'{donde}: {que}: la punta de la chincheta en el centro de lo visible, ±2 px ({d["punta"]} frente a {d["centro"]})')
+
     # (1) Zona aproximada (±5 km), con permiso
     ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, True)
     try:
         pag.wait_for_function('() => !!window.estado.aprox', timeout=8000)
-        pag.evaluate(f'() => __mapa.setView([{PAR[0]}, {PAR[1] - 0.002}], 18, {{ animate: false }})')
-        esperar_mapa_quieto(pag)
-        pag.evaluate(ABRIR_CHINCHETA)
-        pag.wait_for_timeout(300)
+        pag.wait_for_load_state('networkidle')
+        fijar_vista(pag, PAR[0], PAR[1] - 0.004, 17)
+        a = pag.evaluate(ABRIR_CHINCHETA, None)
+        if not a['pin'] or a['ms'] >= 100:
+            fallos.append(f'{donde}: la chincheta, en la página en menos de 100 ms al abrir ({a})')
         d = leer(pag)
-        if not d['barra'] or d['texto'] != texto_sin_chincheta(pag, lengua) or not d['desactivado'] or d['pin']:
-            fallos.append(f'{donde}: al abrir, «{texto_sin_chincheta(pag, lengua)}» con «Estoy aquí» desactivado y sin chincheta ({d})')
-        if ancho < 900 and d['hoja']:
+        en_la_punta(d, 'al abrir')
+        if not d['barra'] or d['texto'] in ('', tx['fuera']) or d['desactivado'] or d['zoom'] != 17:
+            fallos.append(f'{donde}: al abrir, el nombre del sitio y «Confirmar» activo, sin cambiar el zoom ({d})')
+        if d['foco'] != 'chincheta-barra' or d['oido']:
+            fallos.append(f'{donde}: al abrir, el foco en la barra y la región viva callada ({d["foco"]}, «{d["oido"]}»)')
+        if d['hoja']:
             fallos.append(f'{donde}: en el móvil la hoja se aparta mientras se elige')
         if any(b['alto'] < 44 or b['recortado'] for b in d['botones']) or d['textoRecortado']:
             fallos.append(f'{donde}: botones de la barra de 44 px sin recortar ({d["botones"]})')
         captura(pag, 'abrir')
-        caja = pag.evaluate("() => { const r = __mapa.getContainer().getBoundingClientRect(); const b = document.querySelector('#chincheta-barra').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.min(r.top + r.height / 2, b.top - 120), top: r.top }; }")
-        x, y = caja['x'], max(caja['y'], caja['top'] + 200)
-        arrastrar(pag, x, y, x + 90, y + 60)
-        pag.wait_for_timeout(1200)          # inercia incluida
-        d = leer(pag)
-        if d['pin'] or not d['desactivado']:
-            fallos.append(f'{donde}: arrastrar el mapa ha elegido un punto ({d})')
-        # Tocar una parada: no abre su ficha y la chincheta lleva su nombre
-        pag.evaluate(f'() => __mapa.setView([{PAR[0]}, {PAR[1]}], 18, {{ animate: false }})')
+        # La app no mueve el mapa mientras dura (un encuadre, el GPS…)
+        pag.evaluate('() => { __mapa.setView([43.30, -2.00], 13); __mapa.fitBounds([[43.2, -2.1], [43.25, -2.0]]); }')
+        pag.wait_for_timeout(400)
+        q = leer(pag)
+        if q['centroMapa'] != d['centroMapa'] or q['zoom'] != d['zoom']:
+            fallos.append(f'{donde}: la app ha movido el mapa con la chincheta abierta ({d["centroMapa"]} → {q["centroMapa"]})')
+        # Arrastrar 200 px desde Par Uno (a zoom 16, unos 340 m): el nombre cambia antes de soltar; lo confirmado es el punto de la punta
+        # a 5 decimales
+        pag.click('#chincheta-cancelar')
+        pag.evaluate('() => __mapa.setZoom(16, { animate: false })')
         esperar_mapa_quieto(pag)
+        pag.evaluate(ABRIR_CHINCHETA, {'lat': PAR[0], 'lon': PAR[1]})
+        esperar_mapa_quieto(pag)
+        d = leer(pag)
+        en_la_punta(d, 'con `inicial`')
+        if d['texto'] != tx['junto'].format(p='Par Uno') or not d['sitio'] or abs(d['sitio'][0] - PAR[0]) > 2e-5 or abs(d['sitio'][1] - PAR[1]) > 2e-5:
+            fallos.append(f'{donde}: con `inicial` en Par Uno, la punta en Par Uno y su nombre ({d})')
+        x, y = d['centro']
+        pag.mouse.move(x, y)
+        pag.mouse.down()
+        for i in range(1, 11):
+            pag.mouse.move(x - 20 * i, y)
+            pag.wait_for_timeout(30)
+        medio = leer(pag)
+        pag.mouse.up()
+        pag.wait_for_timeout(1200)          # inercia incluida
+        esperar_mapa_quieto(pag)
+        d = leer(pag)
+        if medio['texto'] == tx['junto'].format(p='Par Uno'):
+            fallos.append(f'{donde}: el nombre debe cambiar mientras se arrastra, antes de soltar ({medio["texto"]})')
+        if d['texto'] != tx['punto'] or d['desactivado'] or d['oido'] != tx['punto']:
+            fallos.append(f'{donde}: tras arrastrar 200 px, «{tx["punto"]}», «Confirmar» activo y la región viva lo dice al parar ({d})')
+        captura(pag, 'arrastrada')
+        pag.click('#chincheta-confirmar')
+        pag.wait_for_timeout(300)
+        c = (leer(pag)['res'] or {}).get('confirmado')
+        if not c or [c['p']['lat'], c['p']['lon']] != [round(d['sitio'][0], 5), round(d['sitio'][1], 5)]:
+            fallos.append(f'{donde}: lo confirmado ({c}) es el punto de la punta a 5 decimales ({d["sitio"]})')
+        elif leer(pag)['pin'] or leer(pag)['barra']:
+            fallos.append(f'{donde}: al confirmar se quita la chincheta y la barra')
+        # Tocar una parada: no abre su ficha, la lleva a la punta y da su nombre
+        fijar_vista(pag, PAR[0] - 0.0002, PAR[1] - 0.0003, 18)
+        pag.evaluate(ABRIR_CHINCHETA, None)
         m = pag.evaluate("() => { const e = [...document.querySelectorAll('.icono-parada.leaflet-marker-icon')].find((x) => x.title === 'Par Uno'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }")
         if not m:
             fallos.append(f'{donde}: no se ve la marca de «Par Uno» para tocarla')
         else:
             toque(pag, m['x'] + 3, m['y'] + 2)
-            pag.wait_for_timeout(500)
+            pag.wait_for_timeout(600)
+            esperar_mapa_quieto(pag)
             d = leer(pag)
             if d['ficha'] or d['pila']:
                 fallos.append(f'{donde}: tocar una parada con la chincheta abre su ficha ({d})')
-            if not d['pin'] or d['texto'] != tx['junto'].format(p='Par Uno') or d['desactivado']:
-                fallos.append(f'{donde}: tocar «Par Uno» debe poner la chincheta con su nombre ({d})')
+            if d['texto'] != tx['junto'].format(p='Par Uno') or not d['sitio'] or abs(d['sitio'][0] - PAR[0]) > 2e-5 or abs(d['sitio'][1] - PAR[1]) > 2e-5:
+                fallos.append(f'{donde}: tocar «Par Uno» la lleva a la punta con su nombre ({d})')
             captura(pag, 'parada')
-            # Arrastrar la chincheta (por la cabeza, 30 px por encima de la punta) 120 px a la izquierda y 40 abajo
-            p = pag.evaluate("() => { const r = document.querySelector('.chincheta-marca').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 14 }; }")
-            arrastrar(pag, p['x'], p['y'], p['x'] - 120, p['y'] + 40)
-            d = leer(pag)
-            if not d['pin'] or d['texto'] not in (tx['punto'], tx['junto'].format(p='Par Uno'), tx['junto'].format(p='Par Dos')):
-                fallos.append(f'{donde}: tras arrastrar la chincheta la barra debe nombrar el punto ({d})')
-            # ⌖ con la aproximada: el modo sigue
-            pulsar(pag, '#btn-ubicacion')
-            pag.wait_for_timeout(1500)
-            if not leer(pag)['barra']:
-                fallos.append(f'{donde}: ⌖ con una posición aproximada ha cerrado la chincheta')
-            antes = leer(pag)
-            captura(pag, 'arrastrada')
-            pag.click('#chincheta-confirmar')
-            pag.wait_for_timeout(300)
-            d = leer(pag)
-            c = (d['res'] or {}).get('confirmado')
-            if not c or d['barra'] or d['pin']:
-                fallos.append(f'{donde}: «Estoy aquí» debe entregar el punto y cerrar ({d})')
-            elif antes['ancla']:
-                z = pag.evaluate('() => __mapa.getZoom()')
-                tolerancia = 2 * 360 / (256 * 2 ** z)         # ±2 px en grados de longitud a ese zoom
-                if abs(c['p']['lat'] - antes['ancla'][0]) > tolerancia or abs(c['p']['lon'] - antes['ancla'][1]) > tolerancia:
-                    fallos.append(f'{donde}: lo entregado ({c["p"]}) no es donde se ve la chincheta ({antes["ancla"]})')
+        # ⌖ con la aproximada: el modo sigue
+        pulsar(pag, '#btn-ubicacion')
+        pag.wait_for_timeout(1500)
+        if not leer(pag)['barra']:
+            fallos.append(f'{donde}: ⌖ con una posición aproximada ha cerrado la chincheta')
+        pag.click('#chincheta-cancelar')
+        # Fuera de Gipuzkoa (sin el límite del mapa, como durante un viaje): «Confirmar» desactivado y no entrega nada
+        pag.evaluate('() => { window.__limites = __mapa.options.maxBounds; __mapa.setMaxBounds(null); }')
+        pag.evaluate(ABRIR_CHINCHETA, {'lat': 43.40, 'lon': -1.60})
+        d = leer(pag)
+        if d['texto'] != tx['fuera'] or not d['desactivado']:
+            fallos.append(f'{donde}: fuera de Gipuzkoa, «{tx["fuera"]}» y «Confirmar» desactivado ({d})')
+        captura(pag, 'fuera')
+        pag.evaluate("() => document.querySelector('#chincheta-confirmar').click()")     # Playwright no pulsa lo que tiene aria-disabled
+        pag.wait_for_timeout(200)
+        d = leer(pag)
+        if not d['barra'] or (d['res'] or {}).get('confirmado'):
+            fallos.append(f'{donde}: fuera de Gipuzkoa, «Confirmar» no entrega nada ({d})')
+        pag.click('#chincheta-cancelar')
+        pag.evaluate('() => __mapa.setMaxBounds(window.__limites)')
         # Cambiar de pestaña cierra como «Cancelar», sin chincheta ni barra al volver
-        pag.evaluate(ABRIR_CHINCHETA)
-        toque(pag, x - 60, y - 40)
+        pag.evaluate(ABRIR_CHINCHETA, None)
         pulsar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_timeout(300)
         pulsar(pag, '.pestana-app[data-vista="cerca"]')
@@ -5492,10 +5539,10 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         d = leer(pag)
         if d['barra'] or d['pin'] or (d['res'] or {}).get('cancelado') != 1 or (d['res'] or {}).get('confirmado'):
             fallos.append(f'{donde}: cambiar de pestaña debe cerrar la chincheta como «Cancelar» ({d})')
-        # Revisor de #355: abrir justo después de cerrar (Cancelar) no se cierra sola por el history.back() del cierre
-        pag.evaluate(ABRIR_CHINCHETA)
+        # Revisor de #355: abrir justo después de cerrar (Cancelar) no se cierra sola
+        pag.evaluate(ABRIR_CHINCHETA, None)
         pag.click('#chincheta-cancelar')
-        pag.evaluate(ABRIR_CHINCHETA)
+        pag.evaluate(ABRIR_CHINCHETA, None)
         pag.wait_for_timeout(600)
         d = leer(pag)
         if not d['barra'] or (d['res'] or {}).get('cancelado'):
@@ -5535,7 +5582,7 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         pag.wait_for_function('() => !!window.estado.yo', timeout=8000)
         if pag.evaluate("() => document.querySelector('#btn-ubicacion').classList.contains('pildora')"):
             fallos.append(f'{donde}: con ubicación, ⌖ de siempre (no la píldora)')
-        pag.evaluate(ABRIR_CHINCHETA)
+        pag.evaluate(ABRIR_CHINCHETA, None)
         pulsar(pag, '#btn-ubicacion')
         pag.wait_for_timeout(1000)
         d = leer(pag)

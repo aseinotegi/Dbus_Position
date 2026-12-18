@@ -7,41 +7,37 @@ Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
-- **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan` (servidor con `--plan-dibujo`)
-  va al punto del plan de cada instante a 50 km/h como mucho, desde que llega la respuesta (`estado.recibido`; en la
-  repetición, segundos /ritmo). Sin plan, la persecución de antes. La regla es la que simula el evaluador (ficha P2):
-  cambiarla aquí obliga a cambiarla allí. Lógica pura en `actualizarAnim`/`avanzar`, probada con una «película» a
-  60 fps en `TestPlanPorTiempo`; un repintado con el mismo `t0` no reinicia el plan.
+- **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan`, el punto del plan de cada instante a
+  50 km/h como mucho desde `estado.recibido`; sin plan, la persecución. Es la regla que simula el evaluador (ficha P2): cambiarla
+  aquí obliga a cambiarla allí. Probada con una «película» a 60 fps en `TestPlanPorTiempo`.
 - **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una de cada operador y rellena hasta 3. El humo
   `comprobar_pilas_reales` recorre el árbol de markercluster (z15–z19) con las paradas reales.
 - **Encuadre del viaje** (#209): zoom mínimo `ZOOM_MIN_VIAJE` (8) y sin límites durante el viaje; se reencuadra con cada
   cambio de tamaño de la hoja durante 2 s y cualquier gesto cancela lo pendiente.
-- **Chincheta y ⌖ sin permiso** (#349): `chincheta.js` elige un punto solo con un toque de la persona, el arrastre de la chincheta o
-  sus flechas; nunca `getCenter()` (prueba estática). Los gestos se leen en captura sobre el contenedor: un click en los panes no llega a
-  Leaflet ni a las marcas (sin fichas, pilas ni popups); el nombre sale de `paradas.candidatosToque` (el mismo toque de 22 px).
+- **Chincheta como en Uber** (#386, sustituye al «toca y cae» de #349): un `div` fijo en el centro de lo visible (`centroVisible`,
+  contando su barra), con estilos en línea desde `chincheta.js` (index.html y estilo.css eran de otro PR). Nombre recalculado en un
+  fotograma por `move`; la región viva solo habla en `moveend` y si cambió. Un click en los panes no llega a Leaflet ni a las marcas:
+  lleva ese punto (o la parada de `candidatosToque`) a la punta con `panBy`. Mientras dura, `setView`, `panBy`, `fitBounds`… se
+  envuelven en la instancia: solo pasan con el dedo puesto, 1 s después (inercia, rueda, teclas) o tras ⌖ hasta que la persona coge
+  el mapa; al cerrar se restauran. `panInsideBounds` (el `maxBounds`) pasa siempre.
   ⌖ (`crearBotonUbicacion`, centrar.js) lee `estado` cada 500 ms: píldora «Activar ubicación», nota con los pasos y ⌖ tachado.
 - **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
   regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
   cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
 
 ## Trampas
-- **`recordVideo` de Playwright graba en píxeles CSS** e ignora `deviceScaleFactor`: con DSF 2 el vídeo sale en un
-  cuarto del fotograma. Para un vídeo nítido, viewport al doble con `zoom: 2` en el documento y lienzos medidos con
-  `clientWidth` (`getBoundingClientRect` ya trae el zoom) (#326).
+- **`recordVideo` graba en píxeles CSS** e ignora `deviceScaleFactor`: para un vídeo nítido, viewport al doble con `zoom: 2` en el
+  documento y lienzos medidos con `clientWidth` (#326).
 - **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
-  `_animationZoomIn` solo abre las burbujas del zoom anterior. No mete las marcas que ya iban sueltas fuera del encuadre
-  de antes, y el `moveend` se ignora porque `_inZoomAnimation` sigue activo. En el móvil (`L.Browser.mobile`) no hay
-  margen fuera de la pantalla que lo tape: en el ordenador no se ve. Las paradas ya van sin animar. Las burbujas de
-  vehículos (`crearCluster`) siguen animadas: Q35 está abierto hasta tener un humo con buses parados.
+  `_animationZoomIn` no mete las marcas sueltas fuera del encuadre de antes y el `moveend` se ignora (`_inZoomAnimation`). Solo se
+  ve en el móvil. Las paradas van sin animar; las burbujas de vehículos siguen animadas (Q35 abierto hasta un humo con buses parados).
 - **Zoom mínimo animado** (#209): `setMinZoom` por debajo del zoom actual acerca con animación y, al terminar, deshace
   la vista que se haya puesto después. Orden al cerrar un viaje: primero el zoom mínimo (y las rejillas), luego la
   vista y por último los límites.
 - **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde de Gipuzkoa (Oñati a 390 px) no se podía
   subir a la parte visible. Mientras dura el viaje no hay límite.
-- **Rejillas de markercluster y zoom mínimo** (#209): las rejillas se crean para los zooms desde el mínimo del momento
-  en que el grupo entra al mapa. Si el mínimo cambia, hay que rehacerlas (`rehacerRejillas`, `mapa.js`): fuera del
-  mapa y de una vez, sin `chunkedLoading`. Por trozos se perdían paradas (2180 → 385). Sin rehacerlas, alejar por
-  debajo de z11 (viajes largos) rompía el grupo con un TypeError.
+- **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra al mapa; si cambia, se
+  rehacen (`rehacerRejillas`) fuera del mapa y de una vez (por trozos se perdían paradas; sin rehacer, TypeError bajo z11).
 - **`getMinZoom` en `chunkProgress`** (#209): el aviso de fin de `chunkProgress` llega antes del último paso del trozo.
   Sacar el grupo del mapa ahí lanza un TypeError y pierde marcas. Hay que sacarlo después, con `setTimeout`, y nunca
   mientras `pendientes > 0`.
@@ -51,8 +47,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Dos capas en una entrada** (#366): reutilizar la entrada «libre» aunque sea la de otra capa abierta juntaba seguimiento y chincheta,
   y el Atrás que cancela la chincheta cerraba también el seguimiento. Solo se reutiliza si ninguna otra capa abierta la ocupa.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar con el ratón llega un click (Leaflet lo filtra con `dragging.moved()`),
-  y el toque que para la inercia no se mueve. La chincheta exige apoyar sin arrastre en curso, < 8 px y `moved()` falso; el pin
-  arrastrado se suelta donde está el dedo más el desfase con que se cogió (un `setView` a mitad deja a Leaflet desorientado).
+  y el toque que para la inercia no se mueve: apoyar sin movimiento en curso, < 8 px y `moved()` falso.
+- **`maxBounds` = caja de `enGipuzkoa`** (#386): con el límite la punta casi nunca sale de Gipuzkoa. Para probar «Fuera de
+  Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
+  para ver que no hace nada, `click()` desde `evaluate`.
 - **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
   sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
 - Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.
@@ -68,6 +66,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
 - Culpar a Cerca de lo que pasa «tras Cerca» sin reproducir sin ese paso: #215 era el salto de zoom (#225).
+- Medir en el humo «el centro visible» dando por hecho que las bandas anchas van abajo: en el ordenador la barra de pestañas va
+  arriba y la prueba arrastraba sobre la cabecera (#386). Arriba o abajo según el borde más cercano, como `centrar.js`.
 - `history.back()` para cerrar un modo (#355, dos vueltas; seguir.js igual hasta #366): en Chromium se aplica tarde, después del
   `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
