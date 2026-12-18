@@ -9,6 +9,17 @@ export const relojDe = (d, recibido, perfAhora, dateAhora) =>
 export const esAntiguoPor = (s, d) => s > (d?.umbral_antiguo_s ?? 300);
 export const haceTexto = (s, tr) => (s < 60 ? tr('hace <1 min') : s < 3600 ? tr('hace {n} min', { n: Math.floor(s / 60) }) : tr('hace {n} h', { n: Math.floor(s / 3600) }));
 
+// #317: la repetición es una grabación y lo dice siempre, en su idioma: que no es en directo, el día y la franja grabados (del servidor,
+// `simulacion.inicio_utc`/`fin_utc`), el ritmo y la hora de entonces. Sin la franja, el día de la etiqueta del servidor
+// El día de la semana, con i18n: el ICU de Chromium no trae los nombres en euskera (salía «Mon»)
+const DIAS_GRABACION = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+export function textoGrabacion(d, relojMs, tr) {
+  const s = d.simulacion || {};
+  const dia = (iso) => { const f = new Date(iso); return `${tr(DIAS_GRABACION[f.getDay()])} ${f.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}`; };
+  const cuando = s.inicio_utc && s.fin_utc ? `${dia(s.inicio_utc)}, ${horaLocal(s.inicio_utc)}–${horaLocal(s.fin_utc)}` : (d.etiqueta || '').replace('Simulación con ', '');
+  return [tr('Grabación, no es en directo'), cuando, `×${d.ritmo}`, `${tr('ahora')} ${horaLocal(new Date(relojMs).toISOString())}`].filter(Boolean).join(' · ');
+}
+
 // Avisos de la franja de arriba según el modo y las fuentes; `grave` la pone en rojo
 export function avisosModo(d, errorServidor, relojMs, tr) {
   const avisos = [];
@@ -16,7 +27,7 @@ export function avisosModo(d, errorServidor, relojMs, tr) {
   if (errorServidor) { avisos.push(errorServidor); grave = true; }
   if (d) {
     if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
-    else if (d.modo === 'simulacion') avisos.push(`SIMULACIÓN · ${d.etiqueta.replace('Simulación con ', '')} · ×${d.ritmo} · ahora ${horaLocal(new Date(relojMs).toISOString())}`);
+    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr));
     else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
     const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
     if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(tr('Sin datos nuevos: el servicio de posiciones no responde')); grave = true; }
@@ -109,6 +120,10 @@ export function crearDatos({ estado, alRefrescar }) {
     modo.className = 'estado-modo' + (grave ? ' error' : d?.modo === 'simulacion' ? ' simulacion' : '');
     pintarMarcador(d);
     modo.textContent = avisos.join(' · ');
+    // En el móvil la franja ocupa dos o tres líneas según el idioma y el tamaño de letra: el marcador va justo debajo
+    const caja = $('#marcador');
+    const movil = matchMedia('(max-width: 899px)').matches && !modo.hidden && !caja.hidden;
+    caja.style.top = movil ? `${modo.offsetTop + modo.offsetHeight + 8}px` : '';
   }
   function pintarMarcador(d) {
     const caja = $('#marcador');

@@ -1,0 +1,57 @@
+"""#317 (premios): la repetición de una hora punta es una grabación y lo dice siempre, en su idioma, con el día y la franja grabados que da
+el servidor (`simulacion.inicio_utc` y `fin_utc` de /api/datos), para que nadie la confunda con el directo. Antes decía «SIMULACIÓN · …»
+solo en castellano y con el día sacado de la etiqueta del servidor. Se ejecuta datos.js de verdad en Node (con la hora de Madrid).
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
+
+HARNES = r"""
+const d = await import(process.argv[2] + '/datos.js');
+const TR = { eu: { 'Grabación, no es en directo': 'Grabazioa, ez da zuzenekoa', ahora: 'orain', lunes: 'astelehena' }, en: { 'Grabación, no es en directo': 'Recording, not live', ahora: 'now', lunes: 'Monday' } };
+const sim = { modo: 'simulacion', etiqueta: 'Simulación con datos reales del lunes 14/12, 07:30–10:30', ritmo: 10, reloj_utc: '2026-12-14T07:12:00Z', fuentes: {},
+  gtfs: { disponible: true }, simulacion: { inicio_utc: '2026-12-14T06:30:00Z', fin_utc: '2026-12-14T09:30:00Z', vuelta: 1 } };
+const reloj = Date.parse('2026-12-14T07:12:00Z');
+const out = {};
+for (const l of ['es', 'eu', 'en']) out[l] = d.avisosModo(sim, null, reloj, (s) => TR[l]?.[s] ?? s).avisos[0];
+console.log(JSON.stringify(out));
+"""
+
+
+class TestGrabacionRotulada317(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestGrabacionRotulada317._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'grabacion.mjs'
+                guion.write_text(HARNES, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False,
+                                   env={**os.environ, 'TZ': 'Europe/Madrid'})
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestGrabacionRotulada317._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestGrabacionRotulada317._salida
+
+    def test_la_repeticion_dice_que_es_una_grabacion_con_su_dia_y_su_franja(self):
+        self.assertEqual(self.s['es'], 'Grabación, no es en directo · lunes 14/12, 07:30–10:30 · ×10 · ahora 08:12')
+
+    def test_en_euskera_y_en_ingles_tambien(self):
+        self.assertEqual(self.s['eu'], 'Grabazioa, ez da zuzenekoa · astelehena 14/12, 07:30–10:30 · ×10 · orain 08:12')
+        self.assertEqual(self.s['en'], 'Recording, not live · Monday 14/12, 07:30–10:30 · ×10 · now 08:12')
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ('Grabación, no es en directo', 'lunes', 'domingo'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés (el ICU de Chromium no trae el euskera)')
+
+
+if __name__ == '__main__':
+    unittest.main()

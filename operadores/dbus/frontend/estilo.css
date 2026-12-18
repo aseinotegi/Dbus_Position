@@ -1550,3 +1550,8 @@ body.ficha-con-bus .aviso-zoom { display: none; }
 .precision-eu { font-size: .8rem; font-style: italic; }
 .info-precision a { display: inline-block; padding: 11px 0; margin: -11px 0; }   /* 44 px de toque sin separar las líneas */
 /* ================================================================== #316: fin */
+/* ================================================================== #317 (datos.js): la grabación, siempre legible */
+/* En el móvil la franja del modo («Grabación, no es en directo · …») quedaba bajo «Activar ubicación»: va debajo de la fila de ⌖, a lo ancho */
+/* A la derecha deja libre el botón «i» de los créditos (44 px y su margen); el marcador lo coloca datos.js debajo */
+@media (max-width: 899px) { .estado-modo { top: calc(12px + 46px + 10px); right: 62px; max-width: none; } }
+/* ================================================================== #317: fin */

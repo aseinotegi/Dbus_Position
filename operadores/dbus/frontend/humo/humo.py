@@ -100,9 +100,10 @@ SALIDAS = {
 
 # Modo repetición (simulación): el bus va por un recorrido (se mueve a lo largo de él) y hay marcador de aciertos
 _ERR = {'n': 12, 'error_medio_s': 40, 'dentro_2min': 0.8}
+GRABACION = {'es': 'Grabación, no es en directo', 'eu': 'Grabazioa, ez da zuzenekoa', 'en': 'Recording, not live'}
 SIMULACION = {
     'modo': 'simulacion', 'etiqueta': 'Simulación con prueba', 'ritmo': 10, 'reloj_utc': GPS, 'rondas_total': 5,
-    'simulacion': {'vuelta': 2, 'marcador': {
+    'simulacion': {'inicio_utc': '2026-12-14T06:30:00Z', 'fin_utc': '2026-12-14T09:30:00Z', 'vuelta': 2, 'marcador': {
         'pendientes': 3, 'total': {'gps': _ERR, 'dbus': {**_ERR, 'error_medio_s': 70}, 'horario': {**_ERR, 'error_medio_s': 200}},
         'antelacion': {'5': {'gps': _ERR, 'dbus': {**_ERR, 'error_medio_s': 60}}},
         'ultimos': [{'linea': 'E5', 'parada': 'Prueba', 'real': GPS, 'antelacion_min': 5, 'errores': {'gps': 10, 'dbus': -70, 'horario': 200}}]}},
@@ -5145,10 +5146,19 @@ def main(argv=None) -> int:
             pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
             if a.modo == 'simulacion':
                 pag.wait_for_function("document.querySelector('.bus-animado .cuerpo')?.style.transform === 'rotate(0deg)'", timeout=5000)
-                if 'SIMULACIÓN' not in pag.inner_text('#modo'):
-                    fallos.append('modo simulación: falta el aviso «SIMULACIÓN»')
+                # #317: siempre rotulada como grabación, en su idioma, con el día grabado (lunes 14/12) y la franja
+                aviso, rotulo = pag.inner_text('#modo'), GRABACION[a.lengua]
+                if not aviso.startswith(rotulo) or '14/12' not in aviso or '–' not in aviso or '×10' not in aviso:
+                    fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día y la franja grabados ({aviso!r})')
                 if pag.is_hidden('#marcador'):
                     fallos.append('modo simulación: el marcador no se muestra')
+                # #317: en el móvil la franja quedaba bajo «Activar ubicación», el botón «i» y el marcador: entera y sin tapar
+                tapan = pag.evaluate("""() => { const m = document.querySelector('#modo').getBoundingClientRect();
+                  return ['#btn-ubicacion', '.leaflet-control-attribution', '#marcador'].filter((s) => { const e = document.querySelector(s);
+                    const o = e && e.offsetParent && e.getBoundingClientRect();
+                    return o && o.left < m.right && m.left < o.right && o.top < m.bottom && m.top < o.bottom; }); }""")
+                if tapan:
+                    fallos.append(f'modo simulación: la franja de la grabación queda tapada por {tapan}')
         except PlaywrightTimeout:
             fallos.append('el autobús no se pinta (o, en simulación, no se coloca sobre su recorrido)')
         if a.ancho >= 900:         # pantalla ancha: solo lo de la ventana de la pila (el resto del humo es del móvil)
