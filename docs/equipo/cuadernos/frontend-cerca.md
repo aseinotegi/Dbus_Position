@@ -10,9 +10,7 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   «Seleccionar en el mapa»: píldora arriba solo sin posición precisa ni lugar; si no, fila al enfocar «Desde dónde» junto a «Ubicación actual».
   Abre la chincheta centrada de frontend-mapa (#390) con el origen actual de `inicial`. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
-- **Cerca en reposo** (#349 B): hoja de tres posiciones en el móvil (`data-pos` barra/reposo/entera; con un viaje, barra↔entera). Reposo =
-  `altoReposo` (40 % de `visualViewport`, ≥ 256 px, hasta el 50 %), en `--alto-reposo`. El asa: nombre = resumen visible + `#hoja-accion` (.sr).
-  En Cerca (móvil) el título es el `aria-label` de `#cerca-lista`. Humo `comprobar_cerca_reposo` (360×640, letra grande, es/eu/en).
+- **Cerca en reposo** (#349 B): hoja barra/reposo/entera (`data-pos`); reposo = `altoReposo` (40–50 %, ≥ 256 px). Humo `comprobar_cerca_reposo`.
 - **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250), `lugar` (elegido,
   o la zona aproximada con «Afinar») o `ninguno`. Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en
   Gipuzkoa** (tabla del estratega en #322); `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace si cambia `claveOrigen`.
@@ -20,14 +18,14 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   `od-editar` (Atrás/Escape/«‹» pliegan sin pedir). Hora = `<details id="adv-hora-menu">` (nativo, sin menú ARIA a mano) y ↻ en su fila. Hoja
   hasta la 3.ª opción (`altoViaje`, 35–55 %, `--alto-viaje`; `ResizeObserver` sobre `#adv` entero, no la lista: la nota también cuenta).
   Filas ≤ 75 px con la parada en una línea (…); entera al abrir la opción. Humo `comprobar_resultados_387`.
-- **Filas del viaje** (#234, #236, #247; «Cuándo» en `Europe/Madrid`, #209): orden por llegada (`ordenarOpciones`); cada 30 s (`crearRevision`)
-  se marcan las que ya no dan tiempo. Plan con `fecha`, `hora` y 5 decimales; buscador, 3 (#250).
+- **Mensajes** (#391 B, «ante la duda, se quita»): en Mapa y Cerca solo errores, vacíos y acciones imprescindibles. Títulos, radio y
+  «Cargando…» siguen solo para el lector (`.sr` en `#cerca-nota`); «Buscando tu ubicación» es ⌖ con `aria-busy` y pulso más `#ubicacion-oido`.
+  Humo `comprobar_mensajes_391`: texto visible sin lo retirado (con y sin ubicación, denegada, cargando) y lo que queda, provocado y a la vista.
+- **Filas del viaje** (#234, #236, #247; «Cuándo» en `Europe/Madrid`): orden por llegada; cada 30 s se marcan las que ya no dan tiempo (`crearRevision`).
 
 ## Trampas
-- **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
-  (`Retry-After`), como mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
-- **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son; cada capa en su pane (#217); el humo nunca da `None` (#256).
-- **Madrugada y hora pasada** (#204, #247): 24:21 es 00:21 «(+1 día)»; hora pasada → mañana; «Actualizar» con el momento pasado → «Ahora».
+- **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. **Respuestas viejas**: turno `v.pedida` (#217, #256).
+- **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **`planifica.js` está en su tope de 400 líneas** (#400): al añadir, condensa.
 - **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes.
 - **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px
   sobre el borde** (margen negativo, #387): un marcador o botón justo encima de la hoja no se puede tocar en esa franja (la píldora del bus, z 700, sí).
@@ -72,8 +70,11 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   a 360 y 390** (probador de #389: Destino salía por arriba; `ResizeObserver`). Una relajación del humo, acotada al caso justo (revisor de #389).
 - **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError`). Probar `humo.py` como guion; importarlo lo esconde.
   **Quitar una comprobación por obsoleta obliga a cubrir su riesgo de otra forma** (revisor de #397: la de #234, aviso largo sobre la primera opción).
-- **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN` en vez de `od.`, #386): la prueba pasaba sin probar.
-  Comprobar que el arnés falla con el código roto (guarda de #361 rota: 290 violaciones en `guardaTodos`). El DOM falso no enfoca lo oculto.
-- **Reutilizar una clase arrastra sus reglas** (#386, humo completo): las filas fijas con `lugar-lista` paraban Escape como si fueran sugerencias.
-- **Navegador de uno en uno** (choques el 17/12 y 18/12): `[ $(pgrep -f "[c]hrome-headless" | wc -l) -eq 0 ] || exit` en la misma orden; un `pgrep` suelto no para.
-- «Falla antes»: fallan TODAS las nuevas (también las adaptadas; #361), y por aserción: un `split()[1]` sin `assertIn` antes da IndexError (#387). Tres idiomas (#209).
+- **Un estado «ocupado» se suelta en TODAS las respuestas, y `aria-busy` no se anuncia** (revisor de #406): solo lo soltaba `watchPosition`; con
+  la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
+- **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
+  #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
+- **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN`, #386): comprobar que el arnés falla con el código roto.
+- **Un fallo suelto del humo se compara con main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s (1 de cada 7).
+- **Navegador con turno** (choques el 17/12 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden.
+- «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).
