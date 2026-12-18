@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — El servidor del mapa ya sabe dibujar las variantes de P3, apagadas (#378, #358)
+
+- **Qué:** backend-datos añade `MAPA_PLAN_V2` a `servidor.py` (abc, V1, V2, V3 y, cuando exista, W, porque lee `VARIANTES_P3`). Solo actúa con `MAPA_PLAN_DIBUJO` encendido. Vacía, `0` o cualquier otro valor la dejan apagada, con las respuestas iguales byte a byte: 1.800 respuestas reales dan el mismo hash que main. No sube versión: en producción no cambia nada y Compose no se toca.
+- **Coste:** con V3, un 13 % más de CPU por `datos()` (61 ms de media frente a 54). La memoria no cambia. Antes de encenderlo hay que medirlo con el modelo entrenado y unos 150 buses.
+- **Revisor:** dos vueltas. Faltaba una prueba de `espera_desde` en el mismo viaje: sin ella, quitar el argumento dejaba la CI en verde y la espera subía a 63 s. Ya está, y falla con el mutante.
+- **Para encenderlo** (#371, solo con el veredicto de P3 y el director): operacion añade `MAPA_PLAN_V2` a Compose en `dbus-mapa` y `"0"` en `dbus-simulacion`.
+
 ## 18/12/2026 — La guarda de llegada de #343 no pasa en investigación (#375)
 
 - **Qué:** el evaluador aplica la guarda registrada (punto 4 de la adenda 2 de P2). LL-ANTES empeora +0,83 pp, frente a un límite de 0,2. Por día, de +0,70 a +1,09 pp, frente a 0,5. En la peor línea, +2,95 pp, frente a 2. El error medio no cambia. #343 no se fusiona tal cual. Una posible compensación es el margen prudente de #271, que queda para cuando se cierre la reserva actual.
