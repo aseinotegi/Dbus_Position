@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Ubicación recordada al abrir (0.96.1, #423, orden #422)
+
+- **Causa:** desde #361 (17/12), al abrir solo se pedía la posición si `navigator.permissions` decía `granted`, y Safari de iOS contesta `prompt` en cada visita. No era lo guardado (#327).
+- **Arreglo:** frontend-cerca guarda una marca con la primera posición real y siembra la marca a quien ya tenía el modo «gps». Con `denied` o el error 1 se olvida.
+- **Revisor (segunda instancia):**
+  - Vuelta 1, BLOQUEADO: choques con main.
+  - Siembra añadida por decisión del maestro, porque era el caso del director.
+  - Vuelta 2, APROBADO.
+- **Probador:** APTO, simulando Safari de iOS.
+- **Siguiente:** los pasos para la ubicación denegada dicen «candado», que Safari de iOS no tiene. Va en un issue aparte.
+- **Pendiente:** lo valida el director en su iPhone.
+
 ## 18/12/2026 — Tren con GPS o estimado, a la vista (0.96.0, #418)
 
 - **Qué:** frontend-mapa, pieza 6 del plan de premios (#331): sostiene a1 (transparencia) y d3 (adecuación de los datos). Se decide solo por `fuente === 'gps'`.
