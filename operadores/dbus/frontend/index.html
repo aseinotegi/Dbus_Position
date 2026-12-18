@@ -309,13 +309,14 @@
                 </div>
               </div>
             </div>
-            <!-- Con el foco en «Desde dónde»: «Ubicación actual» (con posición precisa) y «Seleccionar en el mapa», con aspecto de sugerencia -->
+            <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
+            <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
+            <!-- Con el foco en «Desde dónde»: «Ubicación actual» (con posición precisa) y «Seleccionar en el mapa», con aspecto de sugerencia; debajo de
+                 las sugerencias, para que la primera quepa sobre el teclado también con «Texto grande» (como Uber y Google Maps) -->
             <ul class="lugar-lista adv-fijas" id="adv-fijas" hidden>
               <li><button type="button" class="lugar-sug" id="adv-yo" hidden><span class="lugar-glifo" aria-hidden="true">◎</span><span class="lugar-texto"><b>Ubicación actual</b></span></button></li>
               <li><button type="button" class="lugar-sug" id="adv-mapa"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Seleccionar en el mapa</b></span></button></li>
             </ul>
-            <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
-            <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
             <ul class="lugar-lista" id="adv-sug-hasta" hidden></ul>
             <p class="sr" id="adv-n-hasta" role="status" aria-live="polite"></p>
             <ul class="adv-recientes" id="adv-recientes" aria-label="Destinos recientes" hidden></ul>
