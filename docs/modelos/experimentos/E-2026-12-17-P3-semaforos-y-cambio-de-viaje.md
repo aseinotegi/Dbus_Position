@@ -278,6 +278,14 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
 - **Elección en investigación** (18/12/2026): V1, V2 y V3 medidas con la regla de la adenda 1. Ninguna cumple todas
   las condiciones, así que no hay veredicto. Cifras en
   [la elección en investigación](E-2026-12-17-P3-variantes-investigacion.md).
+- **Adenda 2** (18/12/2026, 01:20, sobre `main` en `7f4d031` y la rama de #374): registrada **después de ver las
+  cifras de V1–V3 y el diagnóstico del investigador**, y antes de que exista código de W o de medirla. Registra una
+  sola variante, W, con sus reglas exactas, y un único intento. No cambia ningún umbral.
+  Corregida en el mismo PR (cambio 6: mín(e, p + 200 m) en vez de máx(p, e − 200 m), la fórmula que quería el
+  investigador), también antes de que hubiera código o medida de W.
+  Precisada en la vuelta 3, también antes de que hubiera código o medida de W:
+  - en el cambio 3′, ningún suelto, absorbido o ancla, une a una pareja de anclas (con un ejemplo);
+  - la medida comprueba con huellas que B y el candidato usan la misma lista de semáforos.
 
 ## Aclaraciones del método (17/12/2026, tras la revisión de #369, antes de medir ninguna variante)
 
@@ -406,6 +414,126 @@ azar en esos días. Se controla así:
   (definición de B, incluidos los semáforos junto a una parada), dividida entre los km que recorre el bus del
   navegador en los mismos segmentos, para M y para cada variante. Sirve para ver adónde va el tiempo (el punto 4 de
   #334), **sin umbral y sin sustituir a ninguna guarda**.
+
+## Adenda 2 (18/12/2026): una sola variante, W, y un único intento, antes de medirla
+
+**Registrada después de ver las cifras de V1–V3** ([elección en investigación](E-2026-12-17-P3-variantes-investigacion.md))
+**y el diagnóstico del investigador**, y antes de que exista código de W o de medirla. El diagnóstico es de un día de
+`exp_investigacion`, con su arnés, y repartió por causas el error, los saltos y las esperas de V1–V3. Es la opción 1
+de #358 (seguir con P3), decisión del equipo mientras el director no diga otra cosa.
+
+**W se ha diseñado viendo cifras de investigación.** Precisamente por eso, lo que decide es el veredicto en días
+reservados, que W no ha visto, con un único intento (punto 3).
+
+**1. W = a+b+c + cambio 1 + cambio 3′ + cambio 5 + cambio 6**, sin los cambios 2 y 4 de la adenda 1.
+
+- **Fuera el cambio 2** (retención en parada). Según el diagnóstico, explica la subida de los saltos de más de 300 m
+  y parte de MAPA-DETRÁS. Ninguna de las esperas de más de 46 s que quedaban era de retención.
+- **Fuera el cambio 4** (marcha con el sobrante). No tiene efecto medible.
+- **Sigue el cambio 1** (arranque solo si la estimación va por delante), con su regla de la adenda 1: «por delante»
+  es, en metros a lo largo del trazado del viaje nuevo, estrictamente mayor que el punto de arranque proyectado.
+
+Los cambios nuevos tienen estas reglas exactas. Todas las distancias se miden en metros a lo largo del trazado del
+viaje.
+
+- **Cambio 3′. Absorción en cadena.** Sustituye a la absorción de a+b+c solo para los semáforos sueltos.
+  - Un semáforo está **encadenado** si hay otro semáforo de la lista a menos de 70 m de él (estrictamente). Si no
+    lo hay, está **suelto**.
+  - Los encadenados se agrupan con las paradas exactamente como en a+b+c (huecos de menos de 70 m, grupos de hasta
+    150 m): un grupo con parada no deja ningún semáforo como ancla.
+  - Un semáforo suelto a 30 m o menos de una parada deja de ser ancla.
+  - Un semáforo suelto a más de 30 m de toda parada **sigue siendo ancla**, aunque esté a menos de 70 m de una
+    parada. No entra en el grupo de esa parada, ni une la parada con otras anclas.
+  - Así quedan dos casos claros: un suelto a menos de 70 m de una parada pero a más de 30 m, que es el que cambia
+    frente a a+b+c, y un suelto a más de 70 m de toda parada, que ya era ancla en a+b+c.
+  - **Ningún suelto une a una pareja de anclas, ni el absorbido ni el que sigue siendo ancla.** La secuencia que se
+    agrupa son solo las paradas y los semáforos encadenados, como en a+b+c, y el hueco entre dos anclas se mide
+    directamente, sin pasar por el suelto. Un suelto absorbido desaparece como ancla: no crea paradas ni las funde.
+    - *Ejemplo:* parada en 0 m, suelto en 20 m y parada en 80 m. El suelto se absorbe (está a 20 m de la primera
+      parada) y no une: el hueco entre las paradas es de 80 m, que no es menos de 70 m. Salen **dos grupos**, y el
+      bus puede parar en las dos paradas.
+
+  *Motivo de los bordes.* «Encadenado» usa el mismo umbral que la agrupación (menos de 70 m), para que una racha sea
+  lo mismo en las dos reglas. Los 30 m son la zona de la medida (B) y del cambio 3: lo que la medida cuenta como
+  «semáforo junto a parada» se queda en la parada. Se miden sobre el trazado porque las anclas, la agrupación y la
+  medida ya están en esos metros. A una cadena no se le cambia nada, porque es lo que hacía cumplir A (V1, 6,84 por
+  km); lo que hizo subir A en V2 fue partir las cadenas con parada.
+
+- **Cambio 5. Continuidad de la espera en semáforo.** El reloj del tope de 45 s cuenta desde el inicio de la espera,
+  y la espera sigue la misma regla que B:
+  - **Empieza** en el primer segundo en que el bus dibujado está parado (avance < 0,5 m en ese segundo) a 30 m o
+    menos del semáforo ancla del plan. Si hay varios, cuenta el más cercano.
+  - **Sigue** mientras el bus no salga de esos 30 m ni avance en total más de 5 m desde que empezó, también a
+    través de los GPS nuevos. Si la espera empezó con un dibujo anterior, el dibujo nuevo hereda ese inicio
+    (`espera_desde`) con las mismas condiciones.
+  - **El inicio se redondea hacia abajo al segundo entero.** Así, el bus sale como muy tarde a inicio + 45 s, y la
+    medida B, que cuenta en segundos enteros, no puede pasar de 46 s, que es su umbral (45 s más el segundo de
+    muestreo).
+  - La implementación lleva una prueba con esa garantía: una espera continua en la que llega un GPS nuevo que adelanta
+    el plan entre 0,4 y 3,5 m dentro de la zona da 46 s o menos en `MedidaNavegador.esperas`. Ese era el caso que el
+    investigador vio salir con 47 s por redondeo.
+  - En las paradas no cambia nada: no tienen tope.
+
+  *Motivo.* Las esperas de más de 46 s que quedaban se reiniciaban al llegar un GPS que movía el plan unos metros.
+  El reloj del candidato y la medida tienen que contar lo mismo; si no, el candidato da a la persona una espera más
+  larga que el tope que dice tener.
+
+- **Cambio 6. Arranque acotado.** Al encadenar un viaje (con el cambio 1, solo si la estimación va por delante):
+  - sea `e` la estimación del viaje nuevo en `visto` (la posición que dibujaría M, sin arranque) y `p` el punto de
+    arranque, los dos en metros del trazado nuevo;
+  - el dibujo empieza en **mín(e, p + 200 m)** y persigue el resto de la estimación a 12,5 m/s, como en a+b+c. Los
+    200 m cuentan como incluidos.
+
+  *Motivo.* El issue pide que no haya ningún salto de más de 300 m. Con esta regla, el salto visible queda acotado
+  por construcción a 200 m o menos sobre el trazado, desde el punto de arranque. En el plano, el salto puede ser
+  como mucho esos 200 m más lo que el punto del viaje anterior diste del trazado nuevo, que el arranque ya limita a
+  150 m y que en la cabecera suele ser casi nada. El coste es que la persecución no se acorta tanto: con la estimación
+  a 460 m del punto de arranque (la mediana del diagnóstico), quedan unos 260 m por perseguir, unos 15 s por detrás
+  frente a los 40 s de a+b+c. La mejora esperada en error y MAPA-DETRÁS será menor de la que estimó el diagnóstico.
+
+  *Corrección antes de medir.* La primera redacción de esta adenda (`3647e29`) decía máx(p, e − 200 m), como lo
+  escribió el investigador. Esa regla acotaba la persecución pero no el salto. El investigador confirmó que su
+  fórmula estaba mal escrita y que quería esta. Se corrigió en el mismo PR, antes de fusionarlo, sin código de W en
+  ninguna rama y sin ninguna medida de W.
+
+**2. Interfaz y medida.**
+
+- W va detrás de un ajuste apagado, como las demás variantes, en `perfil_movimiento.VARIANTES_P3['W']`. Se mide con
+  el código de medida del evaluador: `--candidato plan:W` (PR #373) y las medidas de P3.
+- La interfaz es la de #365: `espera_desde` = `quieto_desde(visto)` del dibujo anterior y `arranque` = (punto,
+  `visto`). Si el cambio 5 o el 6 la cambian, el evaluador adapta la medida en un PR, con su prueba, antes de medir.
+- Se usan los mismos semáforos que en la adenda 1: la medida, con los 840 de P1; el candidato y M, con el
+  `semaforos.json` de `DBUS_DATOS`, la misma lista para los dos.
+- **Las dos listas tienen que ser la misma, y se comprueba.** Si un semáforo estuviera en la lista de B pero no fuera
+  ancla del candidato, allí no habría tope y la garantía de 46 s del cambio 5 no se cumpliría.
+  - La salida de la medida lleva la huella de las dos listas: el sha256 de cada fichero y el sha256 de su lista de
+    puntos normalizada (pares lat/lon redondeados a 7 decimales y ordenados). Los ficheros tienen formatos
+    distintos, así que lo que tiene que coincidir es la huella de los puntos.
+  - W solo se mide si coinciden.
+  - Lo programa el evaluador en un PR, con su prueba, antes de medir W.
+
+**3. Un único intento.**
+
+- W se mide **una vez** en `exp_investigacion`, en la misma ventana que la referencia de P2 (#347), la referencia M
+  de P3 y V1–V3, y frente a M.
+- **Si cumple todas las condiciones** de la ficha (A, B con la guarda de la espera en parada, C, D y E), va al
+  veredicto en días reservados, con **un único intento**, con las mismas reglas de la adenda 1, punto 3.
+- **Si no cumple**, no se miden más variantes de P3 con estos límites.
+- Las cifras de investigación de W no cuentan para el veredicto.
+- **Comparación múltiple.** Ya se han mirado cuatro variantes en esta ventana (V1, V2, V3 y W) y un diagnóstico de
+  muchos lados. La única defensa es el veredicto en días reservados que ninguna ha visto, y por eso se usa una sola
+  vez.
+
+**4. Umbrales: no cambian.**
+
+Son los mismos de la ficha y de la adenda 1, también los de error frente a M mientras el director no conteste a la
+pregunta de #367. La espera total por km se sigue publicando sin umbral.
+
+**5. Contexto, sin peso en la regla.** El investigador concluye que, si W falla solo por el error p90 o por el p90 de
+la espera en parada, con estos límites no hay una regla razonable que cumpla A, B y E a la vez. El tiempo de cada
+tramo está fijado y solo se puede repartir entre esperas, marcha y separación de la recta. Entonces la decisión pasa
+al director: la opción 2 de #358 (límites cambiados y anotados) o la 3 (P3 apagado). Esta adenda no decide eso ni lo
+anticipa: la regla es la del punto 3.
 
 ## Resultado
 

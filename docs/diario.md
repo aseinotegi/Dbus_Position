@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Adenda 2 de P3: una sola variante, W, con un único intento (#376, #358)
+
+- **Qué:** el evaluador registra W = a+b+c + cambio 1 + 3′ + 5 + 6, sin los cambios 2 y 4, antes de que exista su código. Se mide una sola vez en la ventana de investigación con los mismos umbrales. Si cumple, pasa al veredicto en días reservados; si no, decide el director entre las opciones 2 y 3 de #358.
+- **Tres vueltas, todas antes de que hubiera código o medida de W:**
+  - el cambio 6 estaba mal escrito en el diagnóstico y pasa a mín(e, p + 200 m), para que el salto que se ve quede acotado;
+  - el revisor pidió precisar 3′: ningún semáforo suelto une dos paradas;
+  - la medida comprobará con una huella que B y W usan la misma lista de semáforos.
+- **Siguiente:** el investigador programa W apagada; después el evaluador añade la huella y mide.
+
 ## 18/12/2026 — El servidor del mapa ya sabe dibujar las variantes de P3, apagadas (#378, #358)
 
 - **Qué:** backend-datos añade `MAPA_PLAN_V2` a `servidor.py` (abc, V1, V2, V3 y, cuando exista, W, porque lee `VARIANTES_P3`). Solo actúa con `MAPA_PLAN_DIBUJO` encendido. Vacía, `0` o cualquier otro valor la dejan apagada, con las respuestas iguales byte a byte: 1.800 respuestas reales dan el mismo hash que main. No sube versión: en producción no cambia nada y Compose no se toca.
