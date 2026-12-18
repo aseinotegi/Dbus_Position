@@ -283,6 +283,9 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
   sola variante, W, con sus reglas exactas, y un único intento. No cambia ningún umbral.
   Corregida en el mismo PR (cambio 6: mín(e, p + 200 m) en vez de máx(p, e − 200 m), la fórmula que quería el
   investigador), también antes de que hubiera código o medida de W.
+  Precisada en la vuelta 3, también antes de que hubiera código o medida de W:
+  - en el cambio 3′, ningún suelto, absorbido o ancla, une a una pareja de anclas (con un ejemplo);
+  - la medida comprueba con huellas que B y el candidato usan la misma lista de semáforos.
 
 ## Aclaraciones del método (17/12/2026, tras la revisión de #369, antes de medir ninguna variante)
 
@@ -443,6 +446,12 @@ viaje.
     parada. No entra en el grupo de esa parada, ni une la parada con otras anclas.
   - Así quedan dos casos claros: un suelto a menos de 70 m de una parada pero a más de 30 m, que es el que cambia
     frente a a+b+c, y un suelto a más de 70 m de toda parada, que ya era ancla en a+b+c.
+  - **Ningún suelto une a una pareja de anclas, ni el absorbido ni el que sigue siendo ancla.** La secuencia que se
+    agrupa son solo las paradas y los semáforos encadenados, como en a+b+c, y el hueco entre dos anclas se mide
+    directamente, sin pasar por el suelto. Un suelto absorbido desaparece como ancla: no crea paradas ni las funde.
+    - *Ejemplo:* parada en 0 m, suelto en 20 m y parada en 80 m. El suelto se absorbe (está a 20 m de la primera
+      parada) y no une: el hueco entre las paradas es de 80 m, que no es menos de 70 m. Salen **dos grupos**, y el
+      bus puede parar en las dos paradas.
 
   *Motivo de los bordes.* «Encadenado» usa el mismo umbral que la agrupación (menos de 70 m), para que una racha sea
   lo mismo en las dos reglas. Los 30 m son la zona de la medida (B) y del cambio 3: lo que la medida cuenta como
@@ -495,6 +504,13 @@ viaje.
   `visto`). Si el cambio 5 o el 6 la cambian, el evaluador adapta la medida en un PR, con su prueba, antes de medir.
 - Se usan los mismos semáforos que en la adenda 1: la medida, con los 840 de P1; el candidato y M, con el
   `semaforos.json` de `DBUS_DATOS`, la misma lista para los dos.
+- **Las dos listas tienen que ser la misma, y se comprueba.** Si un semáforo estuviera en la lista de B pero no fuera
+  ancla del candidato, allí no habría tope y la garantía de 46 s del cambio 5 no se cumpliría.
+  - La salida de la medida lleva la huella de las dos listas: el sha256 de cada fichero y el sha256 de su lista de
+    puntos normalizada (pares lat/lon redondeados a 7 decimales y ordenados). Los ficheros tienen formatos
+    distintos, así que lo que tiene que coincidir es la huella de los puntos.
+  - W solo se mide si coinciden.
+  - Lo programa el evaluador en un PR, con su prueba, antes de medir W.
 
 **3. Un único intento.**
 
