@@ -301,5 +301,15 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     b?.focus({ preventScroll: true });
   }
 
-  return { cargarLineas, abrirLinea, pintarListaLineas, cargarAvisos, refrescarCerca };
+  // #400: al cambiar de idioma, la ficha o la lista en el idioma nuevo, con el mismo scroll (sin pedir nada). Mientras carga, nada:
+  // la carga pinta con el idioma nuevo
+  function repintar() {
+    const cuerpo = $('#vl-cuerpo'), scroll = cuerpo.scrollTop;
+    if ($('#vl-cabeza').innerHTML.trim()) pintarCabezaLineas();
+    if (vl.detalle) pintarDetalle();
+    else if (cuerpo.innerHTML.trim() && cuerpo.ariaBusy !== 'true') pintarListaLineas();
+    cuerpo.scrollTop = scroll;
+  }
+
+  return { cargarLineas, abrirLinea, pintarListaLineas, cargarAvisos, refrescarCerca, repintar };
 }

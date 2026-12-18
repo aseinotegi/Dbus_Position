@@ -351,25 +351,31 @@ def comprobar_idioma_cabecera(pag, lengua, ancho, capturas=None):
 
 
 def comprobar_idioma_recarga(pag, lengua):
-    """L1 (#162): elegir otro idioma en el menú lo guarda y recarga. Va al final de la prueba: la recarga deja la página en otro estado."""
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    """L1 (#162) y #400: elegir otro idioma en el menú lo guarda y cambia la página **sin recargar** (la recarga perdía la ubicación en
+    uso, lo abierto y el origen y destino; en Safari de iOS volvía a pedir el permiso). Después vuelve al idioma de la prueba."""
     fallos = []
     ev = pag.evaluate
     pag.click('.pestana-app[data-vista="mapa"]')
-    # Elegir otro idioma lo guarda y recarga (el guion de la prueba vuelve a poner el suyo al cargar: se lee justo antes de descargar)
     otro = 'eu' if lengua != 'eu' else 'en'
     tocar(pag, '#btn-idioma')
     pag.wait_for_timeout(200)
-    ev("window.__antes = 1; addEventListener('beforeunload', () => sessionStorage.setItem('humo.idioma', localStorage.getItem('plataforma.idioma')))")
+    ev("window.__antes = 1")
     tocar(pag, f'#menu-idioma [data-idioma="{otro}"]')
-    try:
-        pag.wait_for_function('!window.__antes', timeout=5000)
-    except PlaywrightTimeout:
-        return fallos + [f'Idioma: elegir «{otro}» no recarga la página']
-    pag.wait_for_load_state('networkidle')
-    pag.wait_for_timeout(800)
-    if ev("sessionStorage.getItem('humo.idioma')") != otro:
-        fallos.append(f'Idioma: elegir «{otro}» no guarda el idioma antes de recargar')
+    pag.wait_for_timeout(600)
+    if ev("window.__antes") != 1:
+        return fallos + [f'Idioma: elegir «{otro}» recarga la página (#400: pierde la ubicación y lo abierto)']
+    if ev("localStorage.getItem('plataforma.idioma')") != otro:
+        fallos.append(f'Idioma: elegir «{otro}» no guarda el idioma')
+    if ev("[document.documentElement.lang, document.querySelector('#idioma-codigo').textContent]") != [otro, otro.upper()]:
+        fallos.append(f'Idioma: elegir «{otro}» no cambia el idioma de la página ni el del botón')
+    if not ev("document.querySelector('#menu-idioma').hidden"):
+        fallos.append('Idioma: elegir un idioma no cierra el menú')
+    tocar(pag, '#btn-idioma')
+    pag.wait_for_timeout(200)
+    tocar(pag, f'#menu-idioma [data-idioma="{lengua}"]')
+    pag.wait_for_timeout(600)
+    if ev("[window.__antes, document.documentElement.lang]") != [1, lengua]:
+        fallos.append(f'Idioma: volver a «{lengua}» recarga o no cambia la página')
     return fallos
 
 
