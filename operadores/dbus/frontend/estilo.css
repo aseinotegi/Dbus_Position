@@ -993,7 +993,8 @@ body[data-vista="lineas"] .aviso-zoom, body[data-vista="favoritos"] .aviso-zoom,
 .estado-modo { top: 12px; }
 .aviso-zoom { top: 12px; }
 @media (max-width: 899px) {             /* después de la regla general: si no, esta la pisaba */
-  .aviso-zoom { top: 12px; }
+  /* #368 (3): en el móvil, bajo la fila de ⌖ (12 + 46 de alto + 10 de hueco): en la misma fila tapaba «Activar ubicación» */
+  .aviso-zoom { top: calc(12px + 46px + 10px); }
 }
 .control { position: relative; }
 /* menú de operadores */

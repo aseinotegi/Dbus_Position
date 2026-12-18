@@ -6,6 +6,9 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **«Datos y fuentes» en Información** (#312, Premios Open Data Euskadi): cada fuente con qué aporta, licencia y enlace;
+  ancla `#info-datos`. El pie del mapa es un solo enlace «Datos: Open Data Euskadi · Moveuskadi» que lleva ahí (`irAFuentes`
+  en mapa.js), también en el ordenador, donde el antiguo «Información» del pie no tenía manejador y no hacía nada.
 - **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
   (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
   justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`; el nombre del asa
@@ -23,6 +26,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
 ## Trampas
+- **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
+  (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
+  dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
+- **Información no usa i18n.js**: es HTML con `<span lang>` por idioma (`data-sin-traducir`); i18n.js está a 399/400 líneas,
+  así que un texto nuevo de Información va ahí, y uno de JS sustituye una clave que se retira en vez de añadir líneas.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no
   mide bordes ni iconos; por eso `JS_CONTRASTE` aparte. Una placa nueva usa `estiloPlaca`, nunca `--c` con blanco fijo.
 - **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos» va fuera del `<summary>`; los créditos del mapa
