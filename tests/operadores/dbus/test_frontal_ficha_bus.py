@@ -169,6 +169,32 @@ e['#hoja-parada'].hidden = false;
 tocar(0);
 document.dispatchEvent(new CustomEvent('garaiz:ficha', { detail: { ids: ['dbus:999'] } }));
 out.otraParada = { seguido: estado.seguido, marca: history.state.ficha, pulsadas: pulsadas() };
+// 11. En el ordenador la ficha es una ventana de Leaflet encima de la parada (280×330 px): con una fila elegida y el bus llegando desde
+// arriba, la ventana se aparta al lado contrario al recorrido y no tapa ni el bus, ni la parada, ni el recorrido. Al soltar, vuelve encima
+e['#hoja-parada'].hidden = true;
+const ventana = { options: { className: 'popup-parada', offset: [0, 7], autoPan: true }, actualizada: 0, update() { this.actualizada++; },
+  clases: new Set(), getElement() { const v = this; return { classList: { add: (c) => v.clases.add(c), remove: (c) => v.clases.delete(c) }, getBoundingClientRect: () => caja(0, 0, 280, 330) }; } };
+mapa.eachLayer = (f) => f(ventana);
+const ARRIBA = [PARADA.lat + 0.004, PARADA.lon + 0.0004];       // el bus, encima de la parada (un poco al este)
+tocar(0);
+dibujar({ estado: 'ok', r: recorrido(ARRIBA), pos: ARRIBA, desde: null });
+const sp = enPantalla([PARADA.lat, PARADA.lon]), [ox, oy] = ventana.options.offset;
+// Leaflet: la ventana, centrada en x + offset.x, con su borde de abajo en y + offset.y
+const rectVentana = { left: sp.x + ox - 140, right: sp.x + ox + 140, top: sp.y + oy - 330, bottom: sp.y + oy };
+const tapa = (q) => { const p = enPantalla(q); return p.x >= rectVentana.left && p.x <= rectVentana.right && p.y >= rectVentana.top && p.y <= rectVentana.bottom; };
+out.ventana = { rect: rectVentana, ancho: ANCHO, alto: ALTO, sinPico: ventana.clases.has('al-lado'), autoPan: ventana.options.autoPan, actualizada: ventana.actualizada,
+  tapados: [ARRIBA, ...recorrido(ARRIBA).puntos].filter(tapa).length, bus: enPantalla(ARRIBA), parada: sp, ajuste: ajustes.at(-1) };
+tocar(0);
+out.ventanaSuelta = { offset: ventana.options.offset, autoPan: ventana.options.autoPan, sinPico: ventana.clases.has('al-lado') };
+delete mapa.eachLayer;
+e["#hoja-parada"].hidden = false;
+// 12. Sin ubicación, la píldora «Activar ubicación» (de 72 a 116 px) también tapa: el encuadre deja el bus y la parada por debajo
+e['#btn-ubicacion.pildora'] = elem({ getBoundingClientRect: () => caja(180, 72, 350, 116) });
+tocar(0);
+dibujar({ estado: 'ok', r: recorrido(BUS), pos: BUS, desde: null });
+out.pildora = { ajuste: ajustes.at(-1), bus: enPantalla(BUS), parada: enPantalla([PARADA.lat, PARADA.lon]) };
+tocar(0);
+delete e['#btn-ubicacion.pildora'];
 // Lo puro: lo visible, medido en un solo sitio
 out.puro = { rect: centrar.rectVisible(mapa).m };
 console.log(JSON.stringify(out));
@@ -283,6 +309,21 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertEqual((m['arriba'], m['abajo'], m['izq'], m['der']), (56, 640 - 352, 0, 0), m)
         js = (FRONTAL / 'centrar.js').read_text(encoding='utf-8')
         self.assertEqual(len(re.findall(r'(?<!function )margenesTapados\(caja', js)), 1, 'un solo sitio mide lo visible (rectVisible)')
+
+    def test_en_el_ordenador_la_ventana_de_la_parada_no_tapa_el_bus_que_llega_desde_arriba(self):
+        v = self.s['ventana']
+        self.assertEqual(v['tapados'], 0, f'ni el bus ni el recorrido bajo la ventana: {v}')
+        self.assertFalse(v['rect']['left'] <= v['parada']['x'] <= v['rect']['right'] and v['rect']['top'] <= v['parada']['y'] <= v['rect']['bottom'], 'ni la parada')
+        self.assertTrue(v['rect']['top'] >= 56 and v['rect']['bottom'] <= v['alto'], f'la ventana, entera bajo la cabecera: {v["rect"]}')
+        self.assertTrue(v['sinPico'] and v['autoPan'] is False and v['actualizada'] >= 1, v)
+        self.assertGreaterEqual(v['ajuste']['paddingTopLeft'][0] + v['ajuste']['paddingBottomRight'][0], 280, 'el lado de la ventana cuenta como tapado')
+        self.assertEqual(self.s['ventanaSuelta'], {'offset': [0, 7], 'autoPan': True, 'sinPico': False}, 'al soltar la fila, la ventana vuelve encima de la parada')
+
+    def test_sin_ubicacion_la_pildora_tampoco_tapa_el_bus_ni_la_parada(self):
+        v = self.s['pildora']
+        self.assertGreaterEqual(v['ajuste']['paddingTopLeft'][1], 116, f'el margen de arriba llega bajo la píldora: {v["ajuste"]}')
+        for k in ('bus', 'parada'):
+            self.assertTrue(116 + 8 <= v[k]['y'] <= 352 - 8, f'{k}: {v[k]}')
 
     def test_la_ficha_de_dbus_pide_el_recorrido_con_su_viaje_id(self):
         js = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')

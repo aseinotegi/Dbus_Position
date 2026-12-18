@@ -1481,3 +1481,8 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .ficha-estado { margin: 8px 0 0; font-weight: 700; font-size: .95rem; line-height: 1.3; }
 .ficha-estado:empty { display: none; }
 /* ================================================================== #391 C2 (seguir.js y paradas.js): fin */
+/* #391: la línea de estado siempre a la vista, al pie de la ficha (la lista se desplaza por debajo); en el ordenador, la ventana
+   apartada al lado de la parada va sin pico */
+.ficha-estado { position: sticky; bottom: -16px; margin-bottom: -16px; padding: 8px 0 16px; background: var(--papel); box-shadow: 0 -1px 0 var(--linea-sep); }
+.leaflet-popup-content .ficha-estado { bottom: 0; margin-bottom: 0; padding-bottom: 4px; }
+.leaflet-popup.popup-parada.al-lado .leaflet-popup-tip-container { display: none; }
