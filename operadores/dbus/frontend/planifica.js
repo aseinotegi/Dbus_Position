@@ -161,7 +161,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     titulo();
     if (!refresco) limpiarResultados();
     if (!o) { nota(t('Elige desde dónde sales.')); od.abrir({ motivo: 'origen' }); return; }
-    const aviso = m.salto ? `${t('Esa hora ya ha pasado hoy: te enseñamos mañana.')}\n` : '';     // en su propia línea (pre-line)
+    const aviso = m.salto ? `${t('Esa hora ya ha pasado hoy: te enseñamos mañana.')} ` : '';     // seguido del recuento: una línea menos (#387)
     const otra = (cambio) => buscar({ intento, coords, refresco, ...cambio });      // la misma búsqueda, otra vez
     if (!refresco) nota(aviso + (intento ? t('Preparando ese día…') : t('Buscando…')));
     let d;
