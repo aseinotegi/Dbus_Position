@@ -251,5 +251,69 @@ class TestCambioDeViaje(unittest.TestCase):
         self.assertIn('d1', ep.resumen_cambios(cand, por_dia=True)['por_dia'])
 
 
+
+class TestVariantesDeP3(unittest.TestCase):
+    """El candidato de P3 en la medida: los ajustes de cada variante y la interfaz del servidor (PR #365)."""
+
+    def test_plan_con_variante_lleva_sus_ajustes_y_el_anclaje(self):
+        from operadores.dbus.backend.prediccion.perfil_movimiento import VARIANTES_P3
+        clase = ep.DibujoPlanV2
+        for nombre, ajustes in VARIANTES_P3.items():
+            fab = ep.cargar_candidato(f'plan:{nombre}')
+            self.assertIsInstance(fab, clase)
+            self.assertIs(fab.ajustes, ajustes)
+            self.assertTrue(fab.anclaje)
+        self.assertIsNot(ep.cargar_candidato('plan:V1'), ep.cargar_candidato('plan:V1'))     # una por medida
+        self.assertIs(ep.cargar_candidato('plan'), ep.dibujo_plan)                            # M no cambia
+        with self.assertRaises(ValueError):
+            ep.cargar_candidato('plan:V4')                                                    # no hay V4
+        with self.assertRaises(RuntimeError):                                                 # sin semáforos, no
+            ep.comprobar_semaforos_del_candidato(ep.cargar_candidato('plan:V2'), cargar=lambda **k: [])
+
+    def test_arranque_al_empezar_el_viaje_y_espera_desde_dentro_del_viaje(self):
+        from operadores.dbus.backend.prediccion.perfil_movimiento import VARIANTES_P3
+
+        class Dib:
+            def __init__(self, n):
+                self.n = n
+
+            def posicion(self, t):
+                return 0.0
+
+            def quieto_desde(self, t):
+                return ('quieto', self.n, t)
+
+        class PredV2:
+            def __init__(self):
+                self.llamadas = []
+
+            def dibujo(self, *args, **kw):
+                self.llamadas.append((args, kw))
+                return Dib(len(self.llamadas))
+        pred = PredV2()
+        fab = ep.DibujoPlanV2(VARIANTES_P3['V3'])
+        v1, v2, v3 = (T + timedelta(seconds=s) for s in (5, 65, 125))
+        comun = {'pred': pred, 'shape': 'S', 'rec': REC, 'm0': 10.0, 'salida': T, 'recibido': T, 'retener_s': 240,
+                 'tope': None}
+        # primer GPS del viaje, con el punto del viaje anterior sobre el trazado: arranque encadenado
+        fab({**comun, 'base': None, 'visto': v1, 'punto_anterior': (LAT, LON0 + PASO_LON)})
+        kw = pred.llamadas[-1][1]
+        self.assertIs(kw['ajustes'], VARIANTES_P3['V3'])
+        self.assertTrue(kw['marcha'])
+        self.assertAlmostEqual(kw['arranque'][0], 50.0, delta=2)
+        self.assertEqual(kw['arranque'][1], v1)
+        self.assertIsNone(kw['espera_desde'])
+        # siguiente GPS del mismo viaje: espera_desde del dibujo anterior en su visto, sin arranque
+        fab({**comun, 'base': 120.0, 'visto': v2, 'punto_anterior': None})
+        kw = pred.llamadas[-1][1]
+        self.assertEqual(kw['espera_desde'], ('quieto', 1, v2))
+        self.assertIsNone(kw['arranque'])
+        # viaje nuevo con el punto anterior lejos del trazado (> 150 m): ni arranque ni espera
+        fab({**comun, 'base': None, 'visto': v3, 'punto_anterior': (LAT + 0.01, LON0)})
+        kw = pred.llamadas[-1][1]
+        self.assertIsNone(kw['arranque'])
+        self.assertIsNone(kw['espera_desde'])
+
+
 if __name__ == '__main__':
     unittest.main()
