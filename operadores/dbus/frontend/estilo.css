@@ -361,6 +361,9 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 /* Con un viaje a la vista, los vehículos de todas las líneas también se atenúan (como sus líneas); tu punto, no.
    !important: Leaflet y el agrupador ponen la opacidad de cada marca en línea */
 #mapa.planificando .leaflet-marker-pane > :not(.yo-marca), #mapa.planificando .leaflet-tooltip.hace { opacity: .25 !important; }
+/* #410: los vehículos atenuados son puntos de contexto, sin texto (su nombre sigue en el title): un número al 25 % no se lee y no cumple el contraste (WCAG 1.4.3, axe) */
+#mapa.planificando .leaflet-marker-pane > :not(.yo-marca) .num, #mapa.planificando .leaflet-marker-pane > .tren-mapa > span,
+#mapa.planificando .leaflet-tooltip.hace { visibility: hidden; }
 @media (max-width: 899px) {
   .hoja-buses.viajando { max-height: 80%; }
   /* Con las opciones del viaje, la hoja baja a media altura y el viaje se encuadra en el mapa de arriba (como Google Maps o Citymapper);

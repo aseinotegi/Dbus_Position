@@ -70,11 +70,11 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
 - **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
   #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
-- **Arneses**: comprobar que fallan con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391).
-- **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410, humo): tras un viaje, `dejarDeEditar` ponía `campo = null` y la fila
-  del mapa de Destino desaparecía al escribir; con el viaje plegado quedaba encima de las opciones. Probar escribir con viaje abierto y plegado.
+- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410): `campo = null` tras un viaje quitaba la fila del mapa; probar con viaje abierto y plegado.
 - **Al juntar ramas a mano, `ast.parse` no basta**: una unión de conflictos en humo.py dejó una función sin `return fallos` (`+= None`). Correr el humo.
+  **Al cambiar marcas o capas del mapa, `comprobar_accesibilidad` en local a 390 y 1280 antes de subir** (revisor de #421: los extremos del viaje en
+  `divIcon` quitaron el SVG que tapaba los vehículos atenuados y axe midió sus números al 25 %, 1,2:1). Atenuado = sin texto, nombre en el `title`.
 - **Lo que la persona construye no se tira al cambiar de pestaña** (#413, probador de #411: cambiar el idioma en Info borraba el viaje). Al salir
   se aparta lo que afecta a otras vistas (dibujo, encuadre, límites) y una respuesta tardía no mueve el mapa de otra pestaña (`apartado()`).
   **El humo compara con el estado de antes, no con un valor fijo** (revisor de #414: «la hoja arriba» fallaba a 375×667, ya bajada 14 px; a 390 no se ve).
-- **Navegador con turno** (choques 17 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden. «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).
+- **Navegador con turno** (choques 17 y 18/12): `pgrep -fc '[c]hrome-headless-shell --disable-field'` a 0 antes de lanzar. «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).
