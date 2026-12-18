@@ -1376,6 +1376,23 @@ def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
                 if capturas:
                     Path(capturas).mkdir(parents=True, exist_ok=True)
                     pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta-abajo.png')
+                # Revisor de #426 (WCAG 2.4.11): con la cabecera fija, al subir con Shift+Tab la fila con el foco quedaba entera bajo ella.
+                # Se baja con Tab hasta la última fila y se sube con Shift+Tab hasta la primera: la fila enfocada, siempre entera a la vista
+                foco = """() => { const v = document.querySelector('.leaflet-popup.popup-parada'), c = v.querySelector('.leaflet-popup-content');
+                  const a = document.activeElement; if (!a || !v.contains(a) || !a.closest('.salida')) return null;
+                  const r = a.getBoundingClientRect(), h = v.querySelector('.parada-card h3').getBoundingClientRect(), cr = c.getBoundingClientRect();
+                  return { fila: a.closest('.salida').querySelector('.num')?.textContent, arriba: Math.round(r.top), cabeza: Math.round(h.bottom),
+                           abajo: Math.round(r.bottom), fin: Math.round(cr.bottom) }; }"""
+                pag.evaluate("() => { const c = document.querySelector('.leaflet-popup.popup-parada .leaflet-popup-content'); c.scrollTop = 0; c.querySelector('.salida-fila').focus(); }")
+                tapadas = []
+                for tecla in ['Tab'] * 11 + ['Shift+Tab'] * 11:
+                    pag.keyboard.press(tecla)
+                    pag.wait_for_timeout(60)
+                    f = pag.evaluate(foco)
+                    if f and (f['arriba'] < f['cabeza'] - 1 or f['abajo'] > f['fin'] + 1):
+                        tapadas.append({'tecla': tecla, **f})
+                if tapadas:
+                    fallos.append(f'{donde}: con el teclado, la fila con el foco queda tapada por la cabecera o fuera de la ventana ({tapadas[:3]})')
             if capturas:
                 Path(capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta.png')

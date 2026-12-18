@@ -1560,4 +1560,7 @@ body:not([data-vista="mapa"]) .leyenda-trenes { display: none; }
    antes el nombre salía por arriba y la ✕ tapaba la flecha de la última fila. Solo la parada suelta: en la pila, cada parada tiene la suya */
 .leaflet-popup-content > .popup-parada > .parada-card > h3 { position: sticky; top: 0; z-index: 2; min-height: 32px; padding-bottom: 6px;
   background: #fff; box-shadow: 0 1px 0 var(--linea-sep); }
+/* Y su hueco al desplazar (revisor, #426): al subir con Shift+Tab, el navegador dejaba la fila con el foco bajo la cabecera (WCAG 2.4.11).
+   Un nombre de dos líneas, la de debajo y el margen miden unos 67 px */
+.leaflet-popup.popup-parada .leaflet-popup-content { scroll-padding-top: 4.5rem; }
 /* ================================================================== probador de #412: fin */

@@ -27,6 +27,12 @@ class TestCabeceraFijaYMuestras(unittest.TestCase):
         self.assertTrue(any(re.search(r'top:\s*0', c) and 'background' in c for c in fijas),
                         'arriba del todo y con fondo: las filas pasan por debajo, no se ven a través')
 
+    def test_la_fila_con_el_foco_no_queda_bajo_la_cabecera_fija(self):
+        # Revisor de #426 (WCAG 2.4.11): al subir con Shift+Tab, el navegador dejaba la fila enfocada entera bajo el nombre y la ★.
+        # Un `sticky` lleva su `scroll-padding` en el contenedor que desplaza; el humo lo recorre con el teclado
+        huecos = [c for c in reglas(['.popup-parada', '.leaflet-popup-content']) if re.search(r'scroll-padding-top:\s*[1-9]', c)]
+        self.assertTrue(huecos, 'el contenido de la ventana reserva arriba el alto de la cabecera fija al desplazar')
+
     def test_las_muestras_de_la_leyenda_son_placas_grises_lisa_y_discontinua(self):
         base = ' '.join(reglas(['.ley-muestra'])).lower()
         self.assertNotIn('#1b1d1f', base, 'sin el rectángulo negro relleno')
