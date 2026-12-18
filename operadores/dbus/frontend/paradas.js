@@ -356,9 +356,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       ponerAbierta(null);
     }
   }
-  // La hoja de una pila crece al cargar las salidas: si tapa la marca, el mapa se desplaza lo justo para que quede por encima
-  // Al llegar las salidas: en el móvil, con la hoja visible, el mapa se desplaza para que la marca quede sobre ella; en pantallas
-  // anchas (o con la hoja ya cerrada) no se mueve el mapa, y la ventana se vuelve a encajar (autoPan) porque ha crecido.
+  // Al llegar las salidas: en el móvil, el mapa deja la marca sobre la hoja; en pantallas anchas la ventana, que ha crecido, se reencaja
   function dejarVisible(latlng) {
     const hoja = $('#hoja-parada');
     if (!esMovil() || hoja.hidden) { if (ventana && mapa.hasLayer(ventana)) ventana.update(); return; }
@@ -372,6 +370,8 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     turno++;
     ponerAbierta(null);
   }
+  // Q42: el mapa cambia de ancho con un panel (Líneas, a 900 px) y la ventana abierta se salía por la derecha: se vuelve a encajar (autoPan)
+  mapa.on('resize', () => { if (ventana && mapa.hasLayer(ventana)) ventana.update(); });
   mapa.on('popupclose', (e) => {
     if (e.popup === ventana) turno++;
     if (e.popup === ventanaAbierta) { ventanaAbierta = null; ponerAbierta(null); }

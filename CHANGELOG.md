@@ -4,6 +4,25 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.94.2] · 18/12/2026 · Cambiar de idioma con un viaje a la vista
+- Si cambias de idioma con un viaje calculado en «¿A dónde vas?», el origen («Ubicación actual»), la hora, las opciones y la opción abierta pasan a la lengua nueva al momento. No se pierde el destino (#400).
+- Arreglado: tras cambiar de idioma, ↻ ya vuelve a calcular el viaje desde tu ubicación.
+
+## [0.94.1] · 18/12/2026 · La ficha de parada cabe con el panel de Líneas abierto
+- En pantallas de unos 900 px, si se abre el panel de Líneas con la ficha de una parada a la vista, la ficha vuelve a caber entera y ya no se corta por la derecha (Q42, #391).
+
+## [0.94.0] · 18/12/2026 · Cómo de bien acertamos, a la vista
+- En Información hay una sección nueva, «Cómo de bien acertamos», con la medición del evaluador:
+  - el error típico de nuestras previsiones de llegada;
+  - cuántas aciertan con un margen de un minuto y de dos;
+  - cómo cambia según la antelación (#316).
+- Un desplegable explica qué significa cada cifra. La tabla cabe en el móvil también con Texto grande.
+
+## [0.93.0] · 18/12/2026 · En Cerca, dónde está tu bus
+- Al elegir una línea en Cerca, la píldora dice cuánto falta y a cuántas paradas está («3 min · a 2 paradas»), y el mapa encuadra el bus, el recorrido y tu parada (#391).
+- Si los minutos llegan en directo pero no hay posición del bus, lo dice: «Sin posición en directo».
+- En las estaciones de tren se habla de «tren» y «estación».
+
 ## [0.92.2] · 18/12/2026 · Mapa y Cerca más limpios
 - El mapa y Cerca solo enseñan lo que hace falta: errores, resultados vacíos y acciones imprescindibles (#391).
 - Los títulos y avisos de carga que no ayudaban siguen ahí solo para quien usa lector de pantalla.
