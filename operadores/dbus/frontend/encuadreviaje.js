@@ -2,6 +2,26 @@
    y deshacer al cerrarlo lo que el viaje cambia del mapa. Usa `mapa`, `L` y `estado` de la app (planifica.js se los da). */
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 
+// Los márgenes del encuadre (px desde cada borde de `caja`) con los botones flotantes `botones` (rectángulos) fuera. Cada uno se salva por
+// el lado que cuesta menos: de lado (su centro dice cuál) o, si está arriba o abajo, por encima o por debajo. La píldora «Aktibatu
+// kokapena» (178 px a 360) empezaba en la mitad izquierda: contaba como botón de la izquierda y el margen pasaba del ancho (PR4 de #391)
+export function apartarBotones(caja, margenes, botones) {
+  let { arriba, abajo, izq, der } = margenes;
+  for (const r of botones) {
+    if (!r.width || r.bottom < caja.top + arriba || r.top > caja.bottom - abajo) continue;    // oculto, o fuera de la franja del viaje
+    const aLaDer = (r.left + r.right) / 2 > caja.left + caja.width / 2;
+    const deLado = aLaDer ? caja.right - r.left + 12 : r.right - caja.left + 12;
+    const deArriba = r.top + r.bottom < caja.top * 2 + caja.height;
+    const salto = deArriba ? r.bottom - caja.top + 12 - arriba : caja.bottom - r.top + 12 - abajo;
+    const alto = Math.max(1, caja.height - arriba - abajo), ancho = Math.max(1, caja.width - izq - der);
+    if (salto / alto < (deLado - (aLaDer ? der : izq)) / ancho && alto - salto >= 160) {
+      if (deArriba) arriba += salto; else abajo += salto;
+    } else if (aLaDer) der = Math.max(der, deLado);
+    else izq = Math.max(izq, deLado);
+  }
+  return { arriba, abajo, izq, der };
+}
+
 // `limites()`: los del viaje; `apartado()`: el viaje está fuera de Cerca (no mueve el mapa de otra pestaña); `alAcomodar()`: tras la hoja
 export function crearEncuadreViaje({ mapa, L, estado, contenedor, limites, apartado = () => false, alAcomodar = () => {} }) {
   const $ = (s) => document.querySelector(s);
@@ -41,17 +61,13 @@ export function crearEncuadreViaje({ mapa, L, estado, contenedor, limites, apart
     const caja = contenedor.getBoundingClientRect();
     const m = margenesTapados(caja, TAPAN_MAPA.map((s) => $(s)?.getBoundingClientRect()).filter(Boolean),
       { top: 0, left: 0, right: innerWidth, bottom: innerHeight });
-    const arriba = m.arriba + 30;
+    let arriba = m.arriba + 30;
     let abajo = m.abajo + 30;
     if (caja.height - arriba - abajo < 160) abajo = Math.min(caja.height * 0.3, 160);
     // Los botones que flotan sobre el mapa (⌖, la «i» de los créditos, + y −) también tapan: la salida no puede quedar debajo
     let izq = m.izq + 30, der = m.der + 30;
-    for (const b of document.querySelectorAll(BOTONES_SOBRE_MAPA)) {
-      const r = b.getBoundingClientRect();
-      if (!r.width || r.bottom < caja.top + arriba || r.top > caja.bottom - abajo) continue;    // oculto, o fuera de la franja del viaje
-      if (r.left > caja.left + caja.width / 2) der = Math.max(der, caja.right - r.left + 12);
-      else izq = Math.max(izq, r.right - caja.left + 12);
-    }
+    ({ arriba, abajo, izq, der } = apartarBotones(caja, { arriba, abajo, izq, der },
+      [...document.querySelectorAll(BOTONES_SOBRE_MAPA)].map((b) => b.getBoundingClientRect())));
     // La salida y el destino, siempre a la vista: si no caben, un zoom menos; si tampoco, en el móvil la hoja baja más; si no, hasta 8
     const necesita = zoomQueCabe(limites(), L.point(izq + der, arriba + abajo));
     const fondo = estado.minZoomFondo ?? mapa.getMinZoom(), hoja = $('#hoja-buses');
