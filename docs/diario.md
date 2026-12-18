@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Mapa y Cerca sin mensajes secundarios (0.92.2, #406)
+
+- **Qué:** frontend-cerca, #391 parte B. El PR lleva la tabla de lo que se quita y lo que queda.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: ⌖ seguía ocupado unos 20 s después de que el navegador contestara, y `aria-busy` no se anuncia.
+  - Vuelta 2, APROBADO: hay una región viva solo para el lector.
+  - Mismo agente de principio a fin.
+- **Probador:** APTO. Propone, sin bloquear, que la píldora diga «Buscando…» mientras busca y quitar la franja de 45 px del ordenador; las dos van al estratega.
+
 ## 18/12/2026 — Cambio de idioma sin recarga (0.92.1, #403, orden #400)
 
 - **Qué:** frontend-fichas sustituye el `location.reload()` de `cambiarIdioma` por un cambio en caliente con el evento `garaiz:idioma`.
