@@ -1192,6 +1192,42 @@ def comprobar_ubicacion_escritorio(nav, base, cache, lengua, capturas=None):
     return fallos
 
 
+def comprobar_ficha_con_panel(nav, base, cache, lengua, capturas=None):
+    """Q42 a 900 px: con la ventana de una parada abierta en el Mapa, la pestaña Líneas abre un panel a la izquierda y estrecha el mapa. La
+    ventana se vuelve a encajar: entera a la derecha del panel y dentro de la pantalla (antes se cortaba por la derecha)."""
+    ctx = nav.new_context(viewport={'width': 900, 'height': 770}, locale=lengua)
+    pag = ctx.new_page()
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+              body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+    pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+    fallos = []
+    try:
+        if pag.locator('#bienvenida-todo').is_visible():
+            pag.click('#bienvenida-todo')
+        pag.wait_for_selector('.leaflet-popup.popup-parada .salida', timeout=10000)
+        pag.wait_for_timeout(600)
+        pag.click('.pestana-app[data-vista="lineas"]')
+        pag.wait_for_timeout(1200)
+        m = pag.evaluate("""() => { const r = (s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b && b.width ? b : null; };
+          const p = r('.leaflet-popup.popup-parada'), h = r('#hoja-buses');
+          return p && { izq: Math.round(p.left), der: Math.round(p.right), panel: h ? Math.round(h.right) : 0, ancho: innerWidth }; }""")
+        if not m:
+            fallos.append(f'Ficha con panel ({lengua}, 900 px): al abrir Líneas desaparece la ventana de la parada')
+        elif m['der'] > m['ancho'] + 1 or m['izq'] < m['panel'] - 1:
+            fallos.append(f'Ficha con panel ({lengua}, 900 px): la ventana de la parada queda cortada al abrir Líneas ({m})')
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/{lengua}-900-ficha-con-lineas.png')
+    except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+        fallos.append(f'Ficha con panel ({lengua}, 900 px): {type(e).__name__}: {str(e).splitlines()[0]}')
+    ctx.close()
+    return fallos
+
+
 def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
     """F2 (#159): Cerca ya no trae «Tus paradas» arriba; una guardada que está cerca sale en su posición con la ★ llena (y se quita
     desde ahí sin recargar); sin ubicación, no hay lista y «Ver tus favoritos» lleva a Favoritos."""
@@ -5177,6 +5213,8 @@ def main(argv=None) -> int:
             fallos += comprobar_idioma_recarga(pag, a.lengua)
         if a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_ubicacion_escritorio(nav, base, cache, a.lengua, a.capturas)
+        if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
+            fallos += comprobar_ficha_con_panel(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
