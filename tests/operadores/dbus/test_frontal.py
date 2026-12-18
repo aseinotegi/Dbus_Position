@@ -8673,8 +8673,16 @@ class TestDeDondeADonde349(unittest.TestCase):
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Seleccionar en el mapa', 'Confirmar', 'Destinos recientes',
-                      'Borrar recientes', 'Cerca de {sitio}', 'Dinos dónde estás para ver paradas', 'Sin conexión: no se puede buscar. Elige uno de estos.'):
+                      'Borrar recientes', 'Cerca de {sitio}', 'Dinos dónde estás para ver paradas', 'Sin conexión: no se puede buscar. Elige uno de estos.',
+                      'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
+
+    def test_la_barra_de_la_chincheta_explica_al_lector_que_se_mueve_el_mapa(self):
+        # #390: la chincheta se queda en el centro y se mueve el mapa; quien no ve la pantalla lo oye al llegar a la barra
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        barra = re.search(r'<div class="chincheta-barra"[^>]*>(.*?)</div>', html, re.S)
+        self.assertIn('aria-describedby="chincheta-ayuda"', barra.group(0))
+        self.assertIn('<p class="sr" id="chincheta-ayuda">Mueve el mapa para elegir el punto</p>', barra.group(1))
 
     def test_la_guarda_no_deja_salir_un_origen_distinto_del_campo_por_ningun_camino(self):
         # #386 (plan del estratega): sin «Usar mi ubicación» cambian los caminos que sueltan lo escrito; la guarda de #361 no se toca. Tras cada
