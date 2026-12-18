@@ -4607,7 +4607,9 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
             ctx.close()
             print(f'{donde}: {len(fallos)} fallos', flush=True)
             return fallos
-        # Ir al mapa y volver (#413): el viaje sigue y la hoja empieza arriba; luego se cierra con ✕ y se sigue desde Cerca sin viaje
+        # Ir al mapa y volver (#413): el viaje sigue tal como estaba, también el desplazamiento de la hoja (±2 px; a 375×667 la hoja en
+        # «mitad baja» ya baja 14 px al abrir la opción: no es 0). Luego se cierra con ✕ y se sigue desde Cerca sin viaje
+        desplazada_antes = ev("document.querySelector('#hoja-cuerpo').scrollTop")
         tocar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_timeout(300)
         tocar(pag, '.pestana-app[data-vista="cerca"]')
@@ -4615,8 +4617,8 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         if not ev("document.querySelector('#panel-cerca').classList.contains('viajando') && document.querySelectorAll('#adv-lista .adv-fila').length > 0"):
             fallos.append(f'{donde}: al volver a Cerca desde el mapa, el viaje se ha perdido')
         desplazada = ev("document.querySelector('#hoja-cuerpo').scrollTop")
-        if desplazada > 1:
-            fallos.append(f'{donde}: al volver a Cerca con el viaje, la hoja no empieza arriba ({desplazada} px)')
+        if abs(desplazada - desplazada_antes) > 2:
+            fallos.append(f'{donde}: al volver a Cerca, la hoja no está donde la dejaste ({desplazada_antes} → {desplazada} px)')
         tocar(pag, '#adv-hasta')
         tocar(pag, '#adv-borrar')
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)

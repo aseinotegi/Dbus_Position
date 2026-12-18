@@ -9,10 +9,9 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   «Seleccionar en el mapa»: píldora arriba solo sin posición precisa ni lugar; si no, fila al enfocar «Desde dónde» junto a «Ubicación actual».
   Abre la chincheta centrada de frontend-mapa (#390) con el origen actual de `inicial`. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
-- **Cerca en reposo** (#349 B): hoja barra/reposo/entera (`data-pos`); reposo = `altoReposo` (40–50 %, ≥ 256 px). Humo `comprobar_cerca_reposo`.
-- **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250), `lugar` (elegido,
-  o la zona aproximada con «Afinar») o `ninguno`. Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en
-  Gipuzkoa** (tabla del estratega en #322); `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace si cambia `claveOrigen`.
+- **Cerca en reposo** (#349 B): barra/reposo/entera (`data-pos`); reposo = `altoReposo` (40–50 %, ≥ 256 px). `comprobar_cerca_reposo`.
+- **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
+  elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
 - **Resultados** (#387, estado D): caja plegada en una línea (`#panel-cerca.viajando:not(.editando)`); tocar un campo → `editando`, capa
   `od-editar` (Atrás/Escape/«‹» pliegan sin pedir). Hora = `<details id="adv-hora-menu">` (nativo, sin menú ARIA a mano) y ↻ en su fila. Hoja
   hasta la 3.ª opción (`altoViaje`, 35–55 %, `--alto-viaje`; `ResizeObserver` sobre `#adv` entero, no la lista: la nota también cuenta).
@@ -77,4 +76,5 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **Un fallo suelto del humo se compara con main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s (1 de cada 7).
 - **Lo que la persona construye no se tira al cambiar de pestaña** (#413, probador de #411: cambiar el idioma en Info borraba el viaje). Al salir
   se aparta lo que afecta a otras vistas (dibujo, encuadre, límites) y una respuesta tardía no mueve el mapa de otra pestaña (`apartado()`).
+  **El humo compara con el estado de antes, no con un valor fijo** (revisor de #414: «la hoja arriba» fallaba a 375×667, ya bajada 14 px; a 390 no se ve).
 - **Navegador con turno** (choques 17 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden. «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).

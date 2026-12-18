@@ -235,12 +235,12 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);
     nota(() => (its.length ? `${aviso()}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
       : `${aviso()}${t('No hay viajes ese día a partir de esa hora.')}`));
-    mediaAltura();                                        // también sin viajes: la salida y el destino se ven igual
+    if (!v.aparcado) mediaAltura();                       // también sin viajes; con el viaje fuera de Cerca, al volver (retomar)
     v.desplazar = true;                                   // arriba, también cuando la hoja baja a media altura
     aLaPrimera();
     extremos();
     marcarPasadas();
-    arrancarRevision();
+    if (!v.aparcado) arrancarRevision();
   }
 
   // La lista envejece (#236): cada 30 s se marcan las que ya no dan tiempo sin cambiar el alto de ninguna fila (la L3 se oculta); ↻ cambia de color
