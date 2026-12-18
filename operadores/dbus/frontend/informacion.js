@@ -129,8 +129,16 @@ async function cargarPrecision() {
     const r = await fetch(PRECISION_URL, { cache: 'no-cache' });
     if (r.ok) d = validarPrecision(await r.json());
   } catch { d = null; }
+  return pintarPrecision(d);
+}
+
+// Al cambiar de idioma sin recargar (#400), la sección se vuelve a pintar con la cifra ya cargada
+let precisionVigente = null;
+globalThis.addEventListener?.('garaiz:idioma', () => { if (precisionVigente) pintarPrecision(precisionVigente); });
+function pintarPrecision(d) {
   const seccion = document.querySelector('#info-precision');
   if (d && seccion) {
+    precisionVigente = d;
     const x = textosPrecision(d, idioma);
     const el = (tag, texto, clase) => { const e = document.createElement(tag); if (texto != null) e.textContent = texto; if (clase) e.className = clase; return e; };
     document.querySelector('#precision-cifras').replaceChildren(...x.principales.map((c) => { const li = el('li'); li.append(el('b', c.valor), el('span', c.etiqueta)); return li; }));
