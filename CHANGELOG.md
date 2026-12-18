@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.88.0] · 18/12/2026 · Cerca más sencilla: una sola caja «Desde dónde / A dónde»
+- Cerca empieza con una sola caja de dos líneas, «Desde dónde» y «A dónde», sin botones entre los campos. Debajo están
+  tus viajes recientes y, al bajar, las paradas cercanas. «Acerca de los datos» queda en una línea al final.
+- Desaparecen «Usar mi ubicación», «Toca el mapa» y «Cerca de …». Para volver a tu posición está el botón de ubicación
+  del mapa. Atrás cierra el panel sin salir de Cerca.
+- «Seleccionar en el mapa» sale arriba, sobre el mapa, solo cuando la app no sabe dónde estás. Si lo sabe, aparece como
+  una fila al escribir el origen, debajo de las sugerencias.
+- Con el teclado abierto, la primera sugerencia se ve entera, también en pantallas pequeñas con «Texto grande» (#386).
+
 ## [0.87.2] · 18/12/2026 · La ficha de una línea, sin avisos que estorban
 - Al abrir una línea en «Líneas» ya no salen «Activa la ubicación para ver tus paradas más cercanas…» ni «Buscando tus
   paradas…». Sin ubicación, la ficha va directa a lo útil: «Ver en el mapa», «Todas las paradas y recorrido» y
