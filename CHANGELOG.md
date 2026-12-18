@@ -4,6 +4,150 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.94.2] · 18/12/2026 · Cambiar de idioma con un viaje a la vista
+- Si cambias de idioma con un viaje calculado en «¿A dónde vas?», el origen («Ubicación actual»), la hora, las opciones y la opción abierta pasan a la lengua nueva al momento. No se pierde el destino (#400).
+- Arreglado: tras cambiar de idioma, ↻ ya vuelve a calcular el viaje desde tu ubicación.
+
+## [0.94.1] · 18/12/2026 · La ficha de parada cabe con el panel de Líneas abierto
+- En pantallas de unos 900 px, si se abre el panel de Líneas con la ficha de una parada a la vista, la ficha vuelve a caber entera y ya no se corta por la derecha (Q42, #391).
+
+## [0.94.0] · 18/12/2026 · Cómo de bien acertamos, a la vista
+- En Información hay una sección nueva, «Cómo de bien acertamos», con la medición del evaluador:
+  - el error típico de nuestras previsiones de llegada;
+  - cuántas aciertan con un margen de un minuto y de dos;
+  - cómo cambia según la antelación (#316).
+- Un desplegable explica qué significa cada cifra. La tabla cabe en el móvil también con Texto grande.
+
+## [0.93.0] · 18/12/2026 · En Cerca, dónde está tu bus
+- Al elegir una línea en Cerca, la píldora dice cuánto falta y a cuántas paradas está («3 min · a 2 paradas»), y el mapa encuadra el bus, el recorrido y tu parada (#391).
+- Si los minutos llegan en directo pero no hay posición del bus, lo dice: «Sin posición en directo».
+- En las estaciones de tren se habla de «tren» y «estación».
+
+## [0.92.2] · 18/12/2026 · Mapa y Cerca más limpios
+- El mapa y Cerca solo enseñan lo que hace falta: errores, resultados vacíos y acciones imprescindibles (#391).
+- Los títulos y avisos de carga que no ayudaban siguen ahí solo para quien usa lector de pantalla.
+- Mientras se busca tu ubicación, el botón ⌖ late en lugar de enseñar un aviso de texto.
+
+## [0.92.1] · 18/12/2026 · Cambiar de idioma ya no recarga la app
+- Al cambiar entre castellano, euskera e inglés, la app cambia los textos al momento, sin recargar. No vuelve a pedir la ubicación, y se conservan el mapa donde estaba, la pestaña, la ficha abierta y el destino escrito (#400).
+- También cambian de idioma los créditos del mapa y el aviso «Sin resultados» de la búsqueda.
+
+## [0.92.0] · 18/12/2026 · Desde la parada, dónde está tu bus
+- Al tocar una línea en la ficha de una parada, el mapa enseña su bus más cercano y una línea de estado dice a cuántas paradas está y si es en directo («A 14 paradas · en directo»). Si no hay posición, dice «Sin posición en directo» (#391).
+- Los trenes y las estaciones se llaman así, «tren» y «estación», no bus y parada.
+- Puedes bajar por la lista de líneas tranquilamente: ya no vuelve sola a la línea elegida cuando llega un dato nuevo.
+
+## [0.91.0] · 18/12/2026 · En Cerca, los resultados primero
+- «¿A dónde vas?» ocupa una sola línea y deja ver las opciones de viaje sin tener que bajar (#387).
+- La hora de salida se elige en un desplegable, «Salir a las…», en vez de ocupar la pantalla.
+- Desde la edición del viaje, «Atrás» te devuelve a los resultados.
+- Si hay un aviso largo, va en su propia línea y no tapa las opciones. Al tocar «Listo» con la hoja bajada, la primera opción siempre asoma.
+
+## [0.90.1] · 18/12/2026 · Las paradas de una línea se ven tocables
+- En «Todas las paradas y recorrido», cada parada lleva un «›» al final y responde en toda la fila (nombre, minutos o
+  flecha): se ve que se puede tocar para abrirla en el mapa (#391).
+
+## [0.90.0] · 18/12/2026 · De la lista de paradas de una línea, directo al mapa
+- En «Líneas», dentro de una línea, «Todas las paradas y recorrido»: tocar cualquier parada abre el mapa con esa parada
+  en el centro y su ficha abierta, sobre el recorrido de la línea. Atrás te devuelve a la lista tal como estaba (#391).
+- «Cerca de ti» pasa debajo de Horarios: si la ubicación llega tarde, ya no mueve los botones mientras los tocas.
+
+## [0.89.0] · 18/12/2026 · Los buses de Dbus se mueven más natural en el mapa
+- En los tramos con muchos semáforos seguidos, como la bajada de Herrera, el bus ya no da tirones parando en cada uno:
+  espera en la parada, sigue de un tirón y hace una sola espera antes del cruce grande. Tampoco salta de sitio cuando
+  empieza otro viaje. A cambio, la posición dibujada puede ir unos metros más lejos de la real (unos 5 m de mediana).
+- Se enciende en el mapa en vivo y no en la simulación. Si algo va mal, se apaga sin tocar el código (#358).
+
+## [0.88.0] · 18/12/2026 · Cerca más sencilla: una sola caja «Desde dónde / A dónde»
+- Cerca empieza con una sola caja de dos líneas, «Desde dónde» y «A dónde», sin botones entre los campos. Debajo están
+  tus viajes recientes y, al bajar, las paradas cercanas. «Acerca de los datos» queda en una línea al final.
+- Desaparecen «Usar mi ubicación», «Toca el mapa» y «Cerca de …». Para volver a tu posición está el botón de ubicación
+  del mapa. Atrás cierra el panel sin salir de Cerca.
+- «Seleccionar en el mapa» sale arriba, sobre el mapa, solo cuando la app no sabe dónde estás. Si lo sabe, aparece como
+  una fila al escribir el origen, debajo de las sugerencias.
+- Con el teclado abierto, la primera sugerencia se ve entera, también en pantallas pequeñas con «Texto grande» (#386).
+
+## [0.87.2] · 18/12/2026 · La ficha de una línea, sin avisos que estorban
+- Al abrir una línea en «Líneas» ya no salen «Activa la ubicación para ver tus paradas más cercanas…» ni «Buscando tus
+  paradas…». Sin ubicación, la ficha va directa a lo útil: «Ver en el mapa», «Todas las paradas y recorrido» y
+  «Horarios». Mientras carga se ve el hueco de la ficha en vez de un texto.
+- Con ubicación, «Cerca de ti» sigue saliendo. Si la ubicación llega cuando ya estás mirando la ficha, ahora aparece;
+  antes se quedaba oculta (#391).
+
+## [0.87.1] · 18/12/2026 · En el iPhone, el teclado ya no tapa lo que escribes
+- En «¿A dónde vas?», al escribir el origen o el destino en el iPhone, el teclado tapaba el campo y las sugerencias y se
+  escribía a ciegas. Ahora el panel sube hasta el borde del teclado: ves lo que escribes y puedes tocar las sugerencias,
+  también con «Texto grande». Al cerrar el teclado, todo vuelve a su sitio. En el ordenador no cambia nada (#386).
+
+## [0.87.0] · 18/12/2026 · Elegir en el mapa como en Uber: la chincheta sale ya en el centro
+- Al elegir tu sitio en el mapa, la chincheta aparece al instante, fija en el centro. Mueves el mapa por debajo, el
+  nombre del sitio cambia mientras lo mueves y confirmas con el botón. Antes había que tocar el mapa para que cayera.
+- Mientras eliges, la app no mueve el mapa por su cuenta. Atrás cancela y fuera de Gipuzkoa no deja confirmar (#386).
+
+## [0.86.1] · 18/12/2026 · Accesibilidad: qué buscamos, qué comprobamos y qué falta
+- En Información hay una sección nueva, «Accesibilidad», en castellano, euskera e inglés. Dice que buscamos el nivel
+  WCAG 2.1 AA, que no es una certificación, qué se comprueba en cada cambio y qué limitaciones conocemos. Entre ellas:
+  no se ha probado con lectores de pantalla reales y el alto contraste del sistema está pendiente (#315).
+
+## [0.86.0] · 18/12/2026 · «Para qué sirve»: qué aporta la app, con dos metas de la ONU
+- En Información hay una sección nueva, «Para qué sirve», en castellano, euskera e inglés. Cuenta qué transporte reúne,
+  que es gratis y sin cuenta, que funciona sin ubicación, que está en tres lenguas y qué hace por la accesibilidad. También
+  cómo contribuye a dos metas de los Objetivos de Desarrollo Sostenible (11.2 y 16.10), con enlace a la ONU (#331).
+- «Sobre el proyecto» nombra Open Data Euskadi (Moveuskadi), de donde salen los datos de los autobuses.
+- La lista «Datos y fuentes» se lee seguida: las líneas ya no quedan separadas ni con huecos, y los enlaces siguen siendo
+  fáciles de tocar.
+
+## [0.85.1] · 18/12/2026 · «Usar mi ubicación» con la ubicación denegada te dice cómo activarla
+- En «¿A dónde vas?», si tenías la ubicación denegada, «Usar mi ubicación» solo mostraba un aviso breve. Ahora abre la
+  misma nota que el botón ⌖, con los pasos para activarla en los ajustes, y al cerrarla vuelves al botón (#368).
+- En los navegadores que no dicen si el permiso está denegado, después de un «no» el siguiente toque da los pasos sin
+  volver a preguntar. Al volver a la app, ese «no» se olvida, por si lo has cambiado en los ajustes.
+
+## [0.85.0] · 18/12/2026 · «Datos y fuentes»: de dónde salen los datos de la app, con su licencia
+- En Información hay una sección nueva, «Datos y fuentes», en castellano, euskera e inglés. Dice qué aporta cada fuente
+  (Moveuskadi en Open Data Euskadi, Renfe, dBizi, los avisos de dbus.eus, OpenStreetMap y OpenFreeMap), con su licencia y
+  su enlace. Cuando una licencia no está confirmada, lo dice.
+- El pie del mapa dice «Datos: Open Data Euskadi · Moveuskadi» y lleva a esa sección (#312).
+- En el ordenador, el enlace «Información» del pie no hacía nada; ahora abre Información.
+
+## [0.84.2] · 18/12/2026 · El aviso de acercar el mapa ya no tapa «Activar ubicación»
+- En el móvil, el aviso «Acerca el mapa para ver las paradas» salía en la misma fila que el botón de ubicación y, sin
+  ubicación, tapaba la píldora «Activar ubicación». Ahora baja justo debajo de esa fila, sin tocar tampoco la «i» de
+  créditos. En el ordenador no cambia (#368).
+
+## [0.84.1] · 18/12/2026 · Seguir un bus y la chincheta ya no te sacan de la app con Atrás
+- Si dejabas de seguir un bus y abrías enseguida la chincheta, la chincheta podía cerrarse sola y el siguiente Atrás
+  te sacaba de la app. Ahora seguir un bus y la chincheta usan la misma regla con el botón Atrás: nunca vuelven atrás
+  en el historial por su cuenta, y Atrás cierra solo lo que está abierto encima (#366).
+- En el ordenador, con ratón, la chincheta dice «Haz clic en el mapa donde estás» en vez de «Toca…» (#368).
+
+## [0.84.0] · 17/12/2026 · Cerca en dos estados: tus paradas al abrir y «de dónde a dónde» con chincheta
+- Al abrir Cerca, el panel ocupa unos dos quintos de la pantalla y enseña tus paradas más próximas con su primera
+  salida, con menos textos. Arriba, una fila «Cerca de …» dice desde dónde se calcula; al tocarla se abre
+  «de dónde a dónde», con Origen y Destino.
+- Origen y Destino tienen sugerencias, recientes guardados solo en el móvil (con «Borrar recientes») y, sin
+  conexión, lo guardado. Se ve una sola lista, la del campo en el que escribes.
+- La chincheta: «Toca el mapa» deja elegir un sitio del mapa como origen o destino. Hasta el primer toque dice
+  «Toca el mapa donde estás»; el centro del mapa nunca cuenta como tu posición sin que lo elijas. El botón Atrás del
+  móvil cancela la chincheta sin salir de la app.
+- Lo que dice el campo Origen es de donde sale el viaje: si lo cambias sin elegir, no se calcula nada y la app te
+  pide que elijas, en vez de usar en silencio el origen anterior.
+- Al arrancar no se pide permiso de ubicación salvo que ya lo hubieras dado; con el permiso denegado o una posición
+  imprecisa, la app lo dice y ofrece alternativas (#297, #299, #300).
+
+## [0.83.0] · 17/12/2026 · El bus avanza seguido y para solo en paradas y semáforos
+- En el mapa, cada bus avanza a ritmo de ciudad (entre 30 y 50 km/h) y solo se detiene en las paradas y en los
+  semáforos; el tiempo que le sobra lo pasa esperando allí, no parado a media calle. Antes, el bus dibujado se
+  quedaba quieto fuera de una parada un 5 % del tiempo y solo iba a ritmo de ciudad un 15 %; con el cambio, en la
+  medida con datos de investigación, quieto fuera un 0,01 % y a ritmo de ciudad un 86 %.
+- El servidor manda a la app dónde estará cada bus los próximos 30 segundos y la app lo sigue por tiempo, sin
+  adelantarse a lo que sabe ni ir hacia atrás. La posición sigue siendo honesta: el error medio frente al GPS sube
+  unos 5 m (de 103 a 108 m), un coste que el director aceptó (#334, opción 1).
+- Se enciende por decisión del director antes del veredicto con los días reservados (#350); si el veredicto no
+  cumple los límites registrados, se apaga. Se puede apagar en un minuto y el bus vuelve a verse como antes.
+- Por dentro: el servidor del mapa tiene 1,5 GB de memoria en lugar de 1 GB (#354) y los semáforos salen de
+  OpenStreetMap (© colaboradores de OpenStreetMap, ODbL).
+
 ## [0.82.2] · 16/12/2026 · Varias personas desde la misma red ya no topan con el límite al abrir la app
 - Cinco personas que abren la app a la vez desde la misma conexión (una oficina, una sala de reuniones) ya no
   reciben «servidor ocupado» en el primer momento. El margen de arranque por conexión pasa de 300 a 600 peticiones;

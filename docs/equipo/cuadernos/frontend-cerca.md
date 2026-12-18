@@ -1,80 +1,80 @@
 # Cuaderno de frontend-cerca
 
-Zona: Cerca (lista, marcas numeradas, lugar elegido), «¿A dónde vas?» (destino, «Desde», «Cuándo»), la lista de
-opciones con su detalle, el viaje en el mapa y los estados de carga y error del plan. Ficheros principales:
-`planifica.js`, `viaje.js` (lo puro), `buscalugar.js`, `cerca.js` y, en lo que toca al viaje, `hoja.js` y `estilo.css`.
-Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`. El encuadre, el zoom mínimo y
-las rejillas de markercluster están en `frontend-mapa.md`: aquí no se repiten.
+Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los estados del plan. Ficheros: `planifica.js`, `origendestino.js`,
+`viaje.js` (lo puro), `buscalugar.js`, `cerca.js`, `origen.js`, `hoja.js`, `capa.js` y `estilo.css`. Máximo 80 líneas; leer también `comun.md`.
+Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
 
 ## Cambios recientes y por qué
-- **«¿A dónde vas?» con «Cuándo»** (#209): arriba en Cerca; «Desde» solo sin ubicación útil; atajos con la hora de
-  `Europe/Madrid`. Con un viaje, la lista y las marcas de Cerca se apartan y al cerrarlo vuelven como estaban.
-- **La fila de cada opción** (#234): tres líneas como Maps. Orden por llegada (`ordenarOpciones`); `pintar` guarda esa lista
-  en `v.datos.itinerarios` para que fila, detalle y mapa usen los mismos índices. «Llega antes» no sale si otra empata.
-- **La lista envejece** (#236, #247): cada 30 s (`crearRevision`) se marcan las que ya no dan tiempo sin cambiar el alto
-  de nada; ↻ (44 px) en la cabecera, hermano de `#hoja-asa`, solo cambia de color. La lista nunca se pide sola.
-- **Lo que sale del móvil**: el plan, `fecha` y `hora` siempre y coordenadas a 5 decimales (~1 m) (#209); el buscador,
-  `cerca` a 3 decimales (#250): el destino, cerca de tu ubicación útil, si no de lo elegido en «Desde», si no de
-  `estado.puntoCerca`; el origen, solo de la ubicación (`puntoCerca`, pura; `cerca()` en las opciones manda sobre ella).
-- **A pie por la calle** (#255): `trazoPie` (pura, `viaje.js`) usa el `trazado` del tramo o vuelve a la recta si no vale (forma,
-  rango, `MAX_TRAZADO_PIE`, extremos a > 300 m: [lon, lat] está en rango y solo lo pilla esto). Humo `comprobar_pie_trazado`.
-- **Estados de carga** (#140, `carga.js`): esqueleto con `aria-busy` en Cerca (paradas y salidas) y Líneas; nota `#cerca-fallo` /
-  `#vl-fallo` que dice sin conexión, servidor o «ocupado: prueba en N s» (429/503 con Retry-After) y «Datos de hace N min»; lo
-  último de cada parada (`ultimas`) se queda, en gris (`.viejo`) y SIN etiqueta (`sinEtiqueta`: C1). Las paradas de todos (`crearParadasPlan`) se reintentan solas
-  10/30/90 s y paran; lo demás, solo al pulsar o una vez al volver la conexión (`online`). Humo `comprobar_estados_carga`.
-- **Bienvenida al arrancar** (#282): salía tras /api/rutas → datos → lineas → plan/paradas (7–8 s, con el mapa ya en uso). Ahora sin
-  esperar a nada (~0,6 s en la Raspberry); si se cierra sin paradas, el encuadre espera (`alCargarParadas`). Humo
-  `comprobar_bienvenida_pronto` retiene toda la API y exige < 2,5 s.
+- **Caja de origen y destino** (#349 C, #386 PR2, `origendestino.js`): una caja, dos líneas de 44 px «Desde dónde» / «A dónde», sin botones
+  entre ellas; debajo el historial (recientes + paradas guardadas, filas enteras) y luego las paradas; «Acerca de los datos» es una línea al final.
+  «Seleccionar en el mapa»: píldora arriba solo sin posición precisa ni lugar; si no, fila al enfocar «Desde dónde» junto a «Ubicación actual».
+  Abre la chincheta centrada de frontend-mapa (#390) con el origen actual de `inicial`. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
+  ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
+- **Cerca en reposo** (#349 B): hoja barra/reposo/entera (`data-pos`); reposo = `altoReposo` (40–50 %, ≥ 256 px). Humo `comprobar_cerca_reposo`.
+- **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250), `lugar` (elegido,
+  o la zona aproximada con «Afinar») o `ninguno`. Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en
+  Gipuzkoa** (tabla del estratega en #322); `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace si cambia `claveOrigen`.
+- **Resultados** (#387, estado D): caja plegada en una línea (`#panel-cerca.viajando:not(.editando)`); tocar un campo → `editando`, capa
+  `od-editar` (Atrás/Escape/«‹» pliegan sin pedir). Hora = `<details id="adv-hora-menu">` (nativo, sin menú ARIA a mano) y ↻ en su fila. Hoja
+  hasta la 3.ª opción (`altoViaje`, 35–55 %, `--alto-viaje`; `ResizeObserver` sobre `#adv` entero, no la lista: la nota también cuenta).
+  Filas ≤ 75 px con la parada en una línea (…); entera al abrir la opción. Humo `comprobar_resultados_387`.
+- **Mensajes** (#391 B, «ante la duda, se quita»): en Mapa y Cerca solo errores, vacíos y acciones imprescindibles. Títulos, radio y
+  «Cargando…» siguen solo para el lector (`.sr` en `#cerca-nota`); «Buscando tu ubicación» es ⌖ con `aria-busy` y pulso más `#ubicacion-oido`.
+  Humo `comprobar_mensajes_391`: texto visible sin lo retirado (con y sin ubicación, denegada, cargando) y lo que queda, provocado y a la vista.
+- **Filas del viaje** (#234, #236, #247; «Cuándo» en `Europe/Madrid`): orden por llegada; cada 30 s se marcan las que ya no dan tiempo (`crearRevision`).
 
 ## Trampas
-- **Reintentos con tope** (#209, #211, Q33): un 404 del id de lugar o una respuesta a más de 1 km de lo elegido se
-  repiten **una vez** con `lat,lon`; el 503 «preparando ese día» (con `Retry-After`, que el proxy deja pasar), como
-  mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
-- **Respuestas viejas**: cada petición lleva un turno (`v.pedida`). Al cambiar de destino o de hora, la anterior se
-  descarta y su reintento se cancela (`clearTimeout(v.reintento)`). Un fallo al pintar no es de red: el `try`, solo en la petición (#209).
-- **«En directo» solo si todos los vehículos lo son** (#209): una opción con un bus en tiempo real y otro de horario
-  dice «horario». La nota honesta sale de las opciones que se enseñan, no del estado general.
-- **Madrugada y hora pasada** (#204, #209, #247): 24:21 se enseña 00:21 «(+1 día)»; una hora pasada pide mañana y lo dice;
-  «Actualizar» pide «Ahora» si el momento elegido (día y hora) ya pasó (`cuandoAlActualizar`).
-- **La ruta bajo la hoja** (#209): la hoja baja a media altura y el viaje se encuadra en lo visible (`frontend-mapa.md`).
-- **Viajes largos** (#209: Tolosa, Oñati): no cabían con el zoom mínimo (detalle en `frontend-mapa.md`). Probar a 360,
-  375, 390 y 412 px, letra grande y CPU frenada (`comprobar_viaje_largo`, `comprobar_alejar_cargando`), no solo a 1280.
-- **Panes que la atenuación no cubría** (#217, #218): los tramos de los trenes van en `tramos`. Una capa en un pane propio
-  decide qué hace con un viaje (`TestViajeSinLineasDeCerca217`); repasar `PANES` de `mapa.js` y los de `planifica.js`.
-- **Textos largos** (#209): nombres reales («Donostia-San Sebastián Amara Geltokia / Estación de Amara») en eu y a
-  360 px. Las filas y botones del humo miden ≥ 48/44 px sin solaparse (`JS_ADV_FILAS`).
-- **Clases que lee el humo** (#234): `JS_ADV_FILAS` mide `.adv-hora`, `.adv-que`, `.adv-llega` y `.chev`, y
-  exige que toda `.etq` de la fila sea «horario» con «+1 h». La etiqueta de la API va en `.adv-etiqueta`, nunca en
-  `.etq`. La fila «A pie» no tiene `.adv-llega` (`JS_ADV_FILAS` filtra los null); «+1 h» del humo la incluye.
-- **Texto para el lector** (#234): `oido(clave, visible)` parte la traducción por el hueco y deja lo de alrededor en
-  `.sr` («Sal a las» 11:03). Así vale en las tres lenguas sin duplicar la hora; guiones y «·» llevan `aria-hidden`.
-- `planifica.js` no lo importa `app.js`: usa `window` (mapa, estado, limitarAlFondo). `buscalugar.js` también lee
-  `window.estado` y recuerda lo elegido por id de campo (#250); lo olvida al escribir o con `poner` (el lugar de Cerca que
-  `pintarDesde` pone en «Desde» cuenta como `estado.puntoCerca`). Lo elegido vale aunque `#adv-viaje` esté oculto.
+- **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. **Respuestas viejas**: turno `v.pedida` (#217, #256).
+- **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **`planifica.js` está en su tope de 400 líneas** (#400): al añadir, condensa.
+- **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes.
+- **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px
+  sobre el borde** (margen negativo, #387): un marcador o botón justo encima de la hoja no se puede tocar en esa franja (la píldora del bus, z 700, sí).
+- `planifica.js` no lo importa `app.js`: usa `window` (mapa, estado, cerca, ponerHoja, Chincheta). `buscalugar.js` lee `window.estado` y
+  recuerda lo elegido por id de campo (#250). Sin `import()` dinámico de un módulo que quizá no existe: el 404 es un fallo del humo.
+- **`i18n.js` en el tope de 400 líneas**: al retirar una pieza, quita sus textos. **Sin `accuracy` = imprecisa** (#295). Lector: `oido()` (util.js), «·» `aria-hidden`.
 
 ## Errores que no se repiten
-- Dar por hecho qué capa es por el color que «parece»: la «línea del Topo» de #217 eran los tramos de Renfe.
-  Reproducir con un fixture y contar las polilíneas por pane en cada estado (`comprobar_viaje_sin_lineas`, #218).
-- Pruebas de frontend en `test_frontal.py`, en una clase propia junto a las de su tema (no al final, #234).
-- Un ayudante del humo que devuelve `None` cuando no sale algo: el que lo desempaqueta cae y se pierde el resto del
-  recorrido. Devolver un vacío del mismo tipo (`({}, [])`) y apuntar el fallo (#256, revisor).
-- Comprobar «la fila tocada abre su opción» con la fila del medio: con los índices de la respuesta seguía abriendo la
-  misma. Tocar una fila que cambia de sitio al ordenar (#236, observación del revisor de #239).
-- Probar algo con horas solo en el mismo día (#247): «Actualizar» tras la medianoche pedía la noche siguiente y, a las
-  23:50, «+30 min» (de mañana) no arrancaba la revisión. Cada prueba de horas cruza la medianoche en los dos sentidos.
 - **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
   lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
   filas, `elementFromPoint` en cada una y que nada sea `fixed`/`sticky` dentro de `#adv-viaje`, a 360 px y letra grande.
-- Un texto nuevo sin sus tres idiomas o un recuento en euskera mal ordenado («Aukera 1» → «1 aukera», #209).
-- **Nada que la persona deba ver espera a una cadena de peticiones** (#282): la bienvenida colgaba del final de cuatro. Lo que no
-  necesita datos sale al arrancar; lo que sí, con su esqueleto.
-- **Los dobles del DOM de test_frontal son parciales** (#140): `setAttribute`, `classList.remove` o un `closest` nulo rompían 60 pruebas.
-  En código nuevo: propiedades (`ariaBusy`, `ariaDisabled`, `className`), buscar los nodos al usarlos (`crearNotaFallo`) y el arnés de
-  app.js junta los módulos en un ámbito (nombres de nivel superior únicos; un módulo nuevo va en su lista).
-- **Una región viva que aparece a la vez que su texto no se anuncia**: el `<p role="status">` de la nota está siempre en el documento.
-  Cifra y unidad con espacio duro (`\u00a0`; `\u2011` en «min-ko»): «30 / s» y «3 min- / ko» se partían (#286).
-- **Conservar un dato viejo sin quitarle lo que afirma** (#286, revisor y probador, C1): seguía «● en directo» y, una hora
-  después, «Hendaia 4 min» de un tren ya pasado. Lo viejo va sin etiqueta y con hora de reloj, sin los pasos ya pasados
-  (`pasosVigentes`); `TestCercaFallos140` lo exige. Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
-- «Falla antes» exige que fallen TODAS las pruebas nuevas: una que ya pasa en main (el caso `?parada=`) va dentro de otra que falla (#140).
+- **Los dobles del DOM de test_frontal son parciales** (#140): en código nuevo, propiedades (`ariaBusy`, `className`), nodos buscados al
+  usarlos y, en el arnés de app.js, nombres de nivel superior únicos (un módulo nuevo va en su lista; quita `export {…} from`).
+- **Región viva siempre en el documento** (si aparece con su texto, no se anuncia). Cifra y unidad con `\u00a0` (`\u2011` en «min-ko», #286).
+  Nada visible espera a una cadena de peticiones (#282, `comprobar_bienvenida_pronto` < 2,5 s; con la Raspberry cargada falla sola).
+- **Una capa cerrada con un botón deja su entrada «libre»; al reabrirla se reutiliza** (#387, la prueba de editar apilaba una por edición):
+  `capa.js` solo apila si otra capa abierta se abrió después. **Playwright, al tocar algo medio oculto, lo centra**: para medir el scroll de la app, `dispatch_event('click')`.
+- **Lo viejo no afirma** (#286, C1): «● en directo» y «Hendaia 4 min» de un tren pasado. Sin etiqueta, hora de reloj, sin pasos pasados
+  (`pasosVigentes`, `TestCercaFallos140`). Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
+- **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
+  denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
+  cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
+- **REGLA (tres vueltas: #322 B2, revisor de #322 y de #329): un dato que escriben la app y la persona no sirve como elección; la
+  elección va en un objeto que solo crea la persona.** El centro del mapa lo mueven el encuadre, ⌖, `flyTo` y la persona: ninguna
+  detección (marca «a mano», ventana de 1 s) los separó: se retiró «elegir el centro». Prueba: arrastrar, `setView` y pestañas → nada elige.
+- **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
+  vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
+- **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
+  «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
+- **Un control que aún no vale dice qué hacer; con dos campos, una sola lista y lo escrito no se borra** (#361, probador): la chincheta con
+  `inicial` salía clavada y «Estoy aquí» muerto. Un aviso nunca pide algo sin hacerlo posible; probar ⌖ y «Afinar» también en Mapa (#322).
+- **REGLA: la invariante va donde se gasta, no en cada camino** (#361, vueltas 4 y 5: con «Amara» escrito el viaje salía de Gros, primero
+  sin más y luego tras ⌖ sin permiso). Una sola guarda, `od.origenParaPedir()`, justo antes de `/api/plan/planificar`: el origen solo sale
+  si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
+- **Un mismo gesto, un mismo camino** (#368, 2+6): «Usar mi ubicación» daba el «no» en un aviso viejo; ahora `window.pedirUbicacion(quien)`
+  (WebKit no da foco al tocar). Sin API de permisos, **un «no» deducido caduca**: se olvida al volver a la app (revisor de #379).
+- **Lo que flota en el mapa se mide contra los controles de cada estado, a 360 y 390, en es/eu/en y con Texto grande** (#368: el aviso de zoom
+  tapaba «Activar ubicación»; revisor de #393: «Seleccionar en el mapa», con `left` y ancho libre, la pisaba a 360 en es). Cajas que se cortan en `comprobar_caja_386`.
+- **El teclado de iOS no encoge la página, solo `visualViewport`** (#386, el director en su iPhone): la hoja pegada al fondo quedaba debajo y se
+  escribía a ciegas. `huecoTeclado` (hoja.js) la sube; Chromium sí encoge: `comprobar_teclado` usa un `visualViewport` falso y **cubre Texto grande
+  a 360 y 390** (probador de #389: Destino salía por arriba; `ResizeObserver`). Una relajación del humo, acotada al caso justo (revisor de #389).
+- **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError`). Probar `humo.py` como guion; importarlo lo esconde.
+  **Quitar una comprobación por obsoleta obliga a cubrir su riesgo de otra forma** (revisor de #397: la de #234, aviso largo sobre la primera opción).
+- **Un estado «ocupado» se suelta en TODAS las respuestas, y `aria-busy` no se anuncia** (revisor de #406): solo lo soltaba `watchPosition`; con
+  la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
+- **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
+  #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
+- **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN`, #386): comprobar que el arnés falla con el código roto.
+- **Un fallo suelto del humo se compara con main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s (1 de cada 7).
+- **Navegador con turno** (choques el 17/12 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden.
+- «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).

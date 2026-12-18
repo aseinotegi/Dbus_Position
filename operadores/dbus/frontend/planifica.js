@@ -1,13 +1,14 @@
-/* «¿A dónde vas?» en Cerca (#203, programar una salida): destino, origen (tu ubicación o «Desde»), «Cuándo» y una fila
-   por opción; al tocar una fila se despliega su itinerario y se dibuja en el mapa. Mientras se ve un viaje, la lista y las
-   marcas de Cerca se apartan: el mapa enseña lo mismo que la hoja. No lo importa app.js: usa lo que este publica en
-   `window` (mapa, estado). Lo puro está en viaje.js y el buscador de lugares en buscalugar.js. */
+/* El viaje en Cerca (#203, #387): destino, origen (origendestino.js), «Cuándo» y una fila por opción, que se despliega y se dibuja. Con un
+   viaje, la lista y las marcas de Cerca se apartan. Usa lo que app.js publica en `window`; lo puro, en viaje.js y buscalugar.js. */
 import { crearBuscaLugar } from './buscalugar.js';
-import { ubicacionUtil, nombreLugar } from './cerca.js';
+import { nombreLugar } from './cerca.js';
+import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
+import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
+import { leerLS } from './util.js';
 import { margenesTapados, TAPAN_MAPA } from './centrar.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
-  htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones, desplazarALista,
+  htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
   crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie } from './viaje.js';
 (function () {
   const $p = (s) => document.querySelector(s);
@@ -15,41 +16,44 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   mapa.createPane('planPuntos').style.zIndex = 640;      // salida, destino y dónde subes: por encima también de los vehículos
   const capaPlan = L.layerGroup().addTo(mapa);
   const contenedor = document.getElementById('mapa');
-  const v = { hasta: null, desde: null, cuando: 'ahora', eleccion: null, momento: null, datos: null, abierta: -1, pedida: 0, reintento: null, limites: null };
+  const v = { hasta: null, cuando: 'ahora', eleccion: null, momento: null, datos: null, abierta: -1, pedida: 0, reintento: null, limites: null };
 
-  const nota = (texto) => { $p('#adv-nota').textContent = texto; };
+  // Un aviso largo va en su línea, bajo la hora y ↻, a todo lo ancho (#387). La nota se da como función: se reescribe al cambiar de idioma (#400)
+  const nota = (decir) => { const n = $p('#adv-nota'), x = (v.nota = decir)(); n.textContent = x; n.closest?.('.adv-fila-viaje')?.classList.toggle('nota-larga', /\n/.test(x) || x.length > 22); };
   const enCerca = () => document.body.dataset.vista === 'cerca';
   // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
   const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
-  // El origen: tu ubicación, si es útil; si no, lo elegido en «Desde»
-  const origen = () => (ubicacionUtil(estado.yo) ? { valor: coordenadas(estado.yo.lat, estado.yo.lon), lat: estado.yo.lat, lon: estado.yo.lon } : v.desde);
+  // El origen de Cerca (#349) solo sale si Origen dice su nombre: la guarda de origendestino.js (#361, vuelta 5), antes de cada petición
+  const origen = () => { const o = od.origenParaPedir(); return o ? { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon } : null; };
 
-  const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'),
-    alElegir: (l) => { v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
-  const desde = crearBuscaLugar({ input: $p('#adv-desde'), lista: $p('#adv-sug-desde'), recuento: $p('#adv-n-desde'),
-    alElegir: (l) => { v.desde = l; buscar(); }, alEscribir: () => { v.desde = null; } });
+  const guardadas = () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage));
+  const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'), sinConexion: () => sitiosSinConexion(leerDestinos(), guardadas()),
+    alElegir: (l) => { recordarDestino(l); v.hasta = l; entrar(); }, alEscribir: () => { if (v.hasta) salir({ conservarTexto: true }); } });
+  const od = crearOrigenDestino({ estado, mapa, cerca: window.cerca, nombreLugar, ponerHoja: window.ponerHoja, hayViaje: () => !!v.hasta,
+    irADestino: (d) => { recordarDestino(d); v.hasta = d; entrar(); }, replanificar: () => buscar(), cerrarViaje: () => salir(),
+    paradasGuardadas: guardadas, cerrarSugDestino: () => hasta.cerrar() });
   $p('#adv').addEventListener('submit', (e) => e.preventDefault());
 
-  // ---------------------------------------------------------------- entrar y salir del viaje
+  // Con un viaje no hay título (#387): origen y destino los dice la caja en una línea, y cuándo, el desplegable de la hora
   function titulo() {
-    const m = v.momento && textoMomento(v.momento, ahoraEn().fecha);
-    estado.viaje = { titulo: { resumen: t('Viaje a {p}', { p: v.hasta.nombre }), sub: m || '' } };
-    $p('#resumen').textContent = estado.viaje.titulo.resumen;
-    $p('#subresumen').textContent = estado.viaje.titulo.sub;
+    estado.viaje = { titulo: { resumen: v.hasta.nombre, sub: '' } };
+    $p('#resumen').textContent = v.hasta.nombre; $p('#subresumen').textContent = '';
+    $p('#adv-hora-texto').textContent = v.cuando === 'elegir' && v.momento ? textoMomento(v.momento, ahoraEn().fecha)
+      : { ahora: t('Salir ahora'), 30: '+30 min', 60: '+1 h' }[v.cuando];
   }
   function entrar() {
-    // Al cerrar el viaje, el mapa vuelve a donde estabas (como Google Maps o Citymapper)
-    v.vistaAntes ??= { centro: mapa.getCenter(), zoom: mapa.getZoom() };
+    v.vistaAntes ??= { centro: mapa.getCenter(), zoom: mapa.getZoom() };     // al cerrar el viaje, el mapa vuelve a donde estabas
     $p('#panel-cerca').classList.add('viajando');
     $p('#hoja-buses').classList.add('viajando');
     $p('#adv-viaje').hidden = false;
     $p('#adv-borrar').hidden = false;
     estado.capaCerca?.remove();                          // las marcas numeradas de Cerca no son de este viaje
     contenedor.classList.add('planificando');            // el resto de líneas se atenúa
+    od.dejarDeEditar();                                  // la caja, en una línea; el foco, a la nota (se cierra el teclado)
     titulo();
     pintarCuando();
-    buscar();
-    if (!origen()) $p('#adv-desde').focus();              // sin ubicación ni lugar elegido, falta de dónde sales
+    $p('#adv-nota').focus({ preventScroll: true });
+    buscar();                                            // sin origen que valga, buscar() lo dice y lleva el foco a Origen
   }
   function salir({ conservarTexto = false } = {}) {
     clearTimeout(v.reintento);
@@ -58,21 +62,20 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     Object.assign(v, { hasta: null, datos: null, abierta: -1, limites: null });
     if (!conservarTexto) { hasta.poner(''); Object.assign(v, { cuando: 'ahora', eleccion: null, momento: null }); }   // al borrar el destino, todo de cero
     estado.viaje = null;
+    od.dejarDeEditar({ foco: false }); menu.open = false;
     $p('#panel-cerca').classList.remove('viajando');
     $p('#hoja-buses').classList.remove('viajando');
     $p('#adv-viaje').hidden = true;
     $p('#hoja-buses').classList.remove('mitad', 'baja');
-    // De vuelta a la vista de antes (también al escribir otro destino: el siguiente viaje se encuadra desde ahí)
-    soltarMapa(v.vistaAntes);
+    soltarMapa(v.vistaAntes);                            // la vista de antes (también al escribir otro destino)
     v.vistaAntes = null;
-    // Cerca vuelve arriba: el buscador y la parada 1. Si el viaje se cierra al cambiar de pestaña, la hoja está oculta y no se
-    // puede desplazar: se hace al volver a Cerca
+    // Cerca vuelve arriba (si se cierra al cambiar de pestaña, la hoja está oculta: al volver a Cerca)
     if (!conservarTexto) { $p('#hoja-cuerpo').scrollTop = 0; v.desplazar = false; v.arriba = !enCerca(); }
     $p('#adv-borrar').hidden = true;
     $p('#adv-lista').innerHTML = '';
     $p('#adv-honesta').textContent = '';
     $p('#adv-siguiente').hidden = true;
-    nota('');
+    nota(() => '');
     capaPlan.clearLayers();
     contenedor.classList.remove('planificando');
     if (enCerca()) estado.capaCerca?.addTo(mapa);
@@ -87,17 +90,6 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (enCerca() && v.arriba) { v.arriba = false; requestAnimationFrame(() => { $p('#hoja-cuerpo').scrollTop = 0; }); }
   }).observe(document.body, { attributes: true, attributeFilter: ['data-vista'] });
 
-  // ---------------------------------------------------------------- «Desde» (sin ubicación) y «Cuándo»
-  function pintarDesde() {
-    const conUbicacion = ubicacionUtil(estado.yo);
-    $p('#adv-desde-caja').hidden = conUbicacion;
-    // Sin ubicación, el lugar elegido en Cerca sirve de salida hasta que se escriba otro
-    if (!conUbicacion && !v.desde && estado.puntoCerca && !$p('#adv-desde').value) {
-      const p = estado.puntoCerca;
-      v.desde = { valor: coordenadas(p.lat, p.lon), nombre: nombreLugar(p), lat: p.lat, lon: p.lon };
-      desde.poner(v.desde.nombre);
-    }
-  }
   function pintarCuando() {
     document.querySelectorAll('#adv [data-cuando]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cuando === v.cuando)));
     const elegir = v.cuando === 'elegir';
@@ -108,9 +100,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-dias').innerHTML = diasElegibles(hoy).map((f, i) =>
       `<button type="button" class="adv-dia-b" data-fecha="${f}" aria-pressed="${f === (v.momento?.fecha ?? v.eleccion.fecha)}">${textoDia(f, i)}</button>`).join('');
     $p('#adv-dias').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { v.eleccion.fecha = b.dataset.fecha; pintarCuando(); buscar(); }));
-    const dia = $p('#adv-dias [aria-pressed="true"]');           // el día elegido, siempre a la vista en la fila
-    // El día elegido, a la vista, moviendo la fila lo justo: «Hoy» y «Mañana» se ven enteros sin desplazar; si hay que moverla,
-    // asoma parte del siguiente (o del anterior), que indica que se puede deslizar
+    // El día elegido, a la vista moviendo la fila lo justo; si hay que moverla, asoma el siguiente (se puede deslizar)
+    const dia = $p('#adv-dias [aria-pressed="true"]');
     if (dia) {
       const fila = dia.parentElement, f = fila.getBoundingClientRect(), d = dia.getBoundingClientRect();
       if (d.right > f.right) fila.scrollLeft += d.right - f.right + 48;
@@ -118,12 +109,23 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     }
     if ($p('#adv-hora').value !== v.eleccion.hora) $p('#adv-hora').value = v.eleccion.hora;
   }
+  // El desplegable (un <details>: teclado y lector sin menú a mano) se cierra al elegir, con «Listo», con Escape o tocando fuera
+  const menu = $p('#adv-hora-menu');
+  const cerrarMenu = (foco = true) => {                    // al cerrar, vuelve arriba: la hora, la nota y las opciones desde la primera
+    if (!menu.open) return;
+    menu.open = false; $p('#hoja-cuerpo').scrollTop = 0;
+    if (foco) menu.querySelector('summary').focus({ preventScroll: true });
+  };
   document.querySelectorAll('#adv [data-cuando]').forEach((b) => b.addEventListener('click', () => {
     v.cuando = b.dataset.cuando;
     if (v.cuando === 'elegir' && !v.eleccion) v.eleccion = ahoraEn();
     pintarCuando();
+    if (v.cuando !== 'elegir') cerrarMenu();
     buscar();
   }));
+  $p('#adv-hora-listo').addEventListener('click', () => cerrarMenu());
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { e.stopPropagation(); e.preventDefault(); cerrarMenu(); } });
+  document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) cerrarMenu(false); });
   let tempHora = null;
   const cambiarHora = (inmediato) => {
     const h = $p('#adv-hora').value;
@@ -143,7 +145,6 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-nota').focus?.();
   });
 
-  // ---------------------------------------------------------------- búsqueda
   // `coords`: con un 404 o una respuesta a más de 1 km de lo pedido (el id puede ser otro en la red de otro día, #210), una vez con coordenadas
   const lejos = (a, b) => [a?.lat, a?.lon, b?.lat, b?.lon].every(Number.isFinite)
     && Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(b.lat * Math.PI / 180)) * 111_320 > 1000;
@@ -151,7 +152,6 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // `refresco` («Actualizar»): la lista de antes sigue a la vista hasta que llega la nueva; si falla, se queda y la nota lo dice
   async function buscar({ intento = 0, coords = false, refresco = false } = {}) {
     clearTimeout(v.reintento);
-    pintarDesde();
     if (!v.hasta) return;
     const o = origen(), n = ++v.pedida;
     const m = momentoPedido(v.cuando, ahoraEn(), v.eleccion);
@@ -159,10 +159,10 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (v.cuando === 'elegir') pintarCuando();
     titulo();
     if (!refresco) limpiarResultados();
-    if (!o) { nota(t('Elige desde dónde sales.')); return; }
-    const aviso = m.salto ? `${t('Esa hora ya ha pasado hoy: te enseñamos mañana.')}\n` : '';     // en su propia línea (pre-line)
+    if (!o) { nota(() => t('Elige desde dónde sales.')); od.abrir({ motivo: 'origen' }); return; }
+    const aviso = () => (m.salto ? `${t('Esa hora ya ha pasado hoy: te enseñamos mañana.')} ` : '');     // seguido del recuento: una línea menos (#387)
     const otra = (cambio) => buscar({ intento, coords, refresco, ...cambio });      // la misma búsqueda, otra vez
-    if (!refresco) nota(aviso + (intento ? t('Preparando ese día…') : t('Buscando…')));
+    if (!refresco) nota(() => aviso() + (intento ? t('Preparando ese día…') : t('Buscando…')));
     let d;
     try {                                                 // solo la petición: un fallo al pintar no es que el planificador no responda
       const r = await fetch(`/api/plan/planificar?${consultaPlan(valor(o, coords), valor(v.hasta, coords), m)}`);
@@ -173,31 +173,23 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
         if (n !== v.pedida) return;
         // 503 «preparando ese día»: se dice y se vuelve a pedir; otro 503 es que el planificador no responde
         if (r.status === 503 && (r.headers.get('Retry-After') || /prepar/i.test(d.detail || '')) && intento < MAX_REINTENTOS) {
-          nota(aviso + t('Preparando ese día…'));
+          nota(() => aviso() + t('Preparando ese día…'));
           v.reintento = setTimeout(() => otra({ intento: intento + 1 }), esperaReintento(r.headers.get('Retry-After')) * 1000);
           return;
         }
-        nota(r.status === 503 ? t('El planificador no responde. Inténtalo de nuevo en unos segundos.') : t('No se pudo calcular el viaje.'));
+        nota(() => (r.status === 503 ? t('El planificador no responde. Inténtalo de nuevo en unos segundos.') : t('No se pudo calcular el viaje.')));
         return;
       }
       d = await r.json();
-    } catch { if (n === v.pedida) nota(t('El planificador no responde. Inténtalo de nuevo en unos segundos.')); return; }
+    } catch { if (n === v.pedida) nota(() => t('El planificador no responde. Inténtalo de nuevo en unos segundos.')); return; }
     if (n !== v.pedida) return;
     // Un viaje a otro sitio con el nombre bueno sería falso: se repite una vez con las coordenadas de lo elegido
     if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
     pintar(d, aviso);
     if (refresco) $p('#adv-nota').focus({ preventScroll: true });
   }
-  // La hoja se desplaza hasta la primera opción, sin dejar un trozo suelto de la nota encima (desplazarALista)
-  function aLaPrimera() {
-    const primera = $p('#adv-lista .adv-fila'), cuerpo = $p('#hoja-cuerpo'), aviso = $p('#adv-nota');
-    if (!primera || !cuerpo) return;
-    const zoom = cuerpo.getBoundingClientRect().height / (cuerpo.clientHeight || 1) || 1;     // «Texto grande» aumenta la hoja con CSS zoom
-    const n = aviso?.textContent.trim() ? aviso.getBoundingClientRect() : null;
-    cuerpo.scrollTop += desplazarALista({ cuerpo: cuerpo.getBoundingClientRect().top, fila: primera.getBoundingClientRect().top, zoom,
-      nota: n ? n.top : null, notaFin: n ? n.bottom : null });
-  }
-  // Si desplazas la hoja tú, ya no se mueve sola
+  // Con un viaje, la hoja enseña desde arriba la caja, la fila de la hora y las opciones (#387); si la desplazas tú, ya no se mueve sola
+  const aLaPrimera = () => { $p('#hoja-cuerpo').scrollTop = 0; };
   ['touchstart', 'wheel'].forEach((e) => $p('#hoja-cuerpo').addEventListener(e, () => { v.desplazar = false; }, { passive: true }));
   function limpiarResultados() {
     pararRevision();
@@ -207,36 +199,36 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-siguiente').hidden = true;
     capaPlan.clearLayers();
   }
+  // Las filas de las opciones y la nota honesta (al llegar el plan y al cambiar de idioma)
+  function pintarFilas() {
+    const its = v.datos.itinerarios;
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`).join('');
+    $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
+    $p('#adv-honesta').textContent = notaHonesta(its);
+  }
   function pintar(d, aviso) {
     const its = ordenarOpciones(d.itinerarios);          // por llegada; la fila, el detalle y el mapa usan los mismos índices
     pararRevision(); actualizar.hidden = false;
     v.datos = { ...d, itinerarios: its }; v.abierta = -1;
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`).join('');
-    $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
-    $p('#adv-honesta').textContent = notaHonesta(its);
+    pintarFilas();
     $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);
-    nota(its.length ? `${aviso}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
-      : `${aviso}${t('No hay viajes ese día a partir de esa hora.')}`);
+    nota(() => (its.length ? `${aviso()}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
+      : `${aviso()}${t('No hay viajes ese día a partir de esa hora.')}`));
     mediaAltura();                                        // también sin viajes: la salida y el destino se ven igual
-    // La hoja se desplaza hasta la primera opción (sin opciones, hasta la nota que lo dice); otra vez cuando baja a media altura
-    v.desplazar = its.length > 0;
-    if (v.desplazar) aLaPrimera(); else $p('#adv-nota').scrollIntoView?.({ block: 'nearest' });
+    v.desplazar = true;                                   // arriba, también cuando la hoja baja a media altura
+    aLaPrimera();
     extremos();
     marcarPasadas();
     arrancarRevision();
   }
 
-  // ---------------------------------------------------------------- la lista envejece (#236)
-  // Cada 30 s se marcan las opciones que ya no dan tiempo sin cambiar el alto de ninguna fila («Hora de salir pasada» tapa la L3,
-  // que se oculta y sigue dando el alto). La lista no se pide sola: ↻ en la cabecera, que al caducar solo cambia de color
+  // La lista envejece (#236): cada 30 s se marcan las que ya no dan tiempo sin cambiar el alto de ninguna fila (la L3 se oculta); ↻ cambia de color
   const actualizar = $p('#adv-actualizar'), revision = crearRevision(() => marcarPasadas());
   actualizar.addEventListener('click', async () => {
     if (actualizar.ariaBusy) return;
     v.cuando = cuandoAlActualizar(v.cuando, ahoraEn(), v.eleccion); pintarCuando(); actualizar.ariaBusy = 'true';
     try { await buscar({ refresco: true }); } finally { actualizar.ariaBusy = null; }
   });
-  const ro = new ResizeObserver(() => { const h = $p('#hoja-buses').style;     // ↻ a la izquierda de «Ocultar lista» (su ancho cambia), a media altura
-    h.setProperty('--ancho-ver', `${$p('#hoja-boton').offsetWidth}px`); h.setProperty('--alto-asa', `${$p('#hoja-asa').offsetHeight}px`); }); ['#hoja-asa', '#hoja-boton'].forEach((x) => ro.observe($p(x)));
   const caducada = (si) => { actualizar.classList.toggle('caducada', si); actualizar.title = actualizar.ariaLabel = t(si ? 'Actualizar: hay opciones con la hora de salir pasada' : 'Actualizar'); };
   function pararRevision() { revision.parar(); caducada(false); $p('#adv-caduca').textContent = ''; }
   const arrancarRevision = () => revision.arrancar(v.datos?.itinerarios.length && !document.hidden && hayQueRevisar(v.momento, ahoraEn()));
@@ -259,19 +251,22 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) revision.parar(); else if (v.datos) { marcarPasadas(); arrancarRevision(); } });
 
-  // ---------------------------------------------------------------- una opción: su itinerario y el mapa
-  function alternar(i) {
-    const abrir = v.abierta !== i;
+  // ---------------------------------------------------------------- una opción: su itinerario y el mapa. Solo la abierta lleva su detalle
+  function pintarDetalle(i) {
     document.querySelectorAll('#adv-lista .adv-fila').forEach((b) => {
-      const esta = abrir && Number(b.dataset.i) === i, det = $p(`#adv-det-${b.dataset.i}`);
+      const esta = Number(b.dataset.i) === i, det = $p(`#adv-det-${b.dataset.i}`);
       b.setAttribute('aria-expanded', String(esta));
       det.hidden = !esta;
       det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre) : '';
     });
-    v.abierta = abrir ? i : -1;
+    v.abierta = i;
+    if (i >= 0) $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
+  }
+  function alternar(i) {
+    const abrir = v.abierta !== i;
+    pintarDetalle(abrir ? i : -1);
     if (!abrir) { extremos(); return; }
     mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así
-    $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
     dibujar(v.datos.itinerarios[i]);
   }
   const punto = (ll, relleno) => L.circleMarker(ll, { pane: 'planPuntos', radius: 8, color: '#1b1d1f', weight: 3, fillColor: relleno, fillOpacity: 1, interactive: false }).addTo(capaPlan);
@@ -315,8 +310,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   document.querySelectorAll('#adv-hasta, #adv-desde').forEach((c) => c.addEventListener('focus', () => $p('#hoja-buses').classList.remove('mitad', 'baja')));
   // Lo que el viaje cambia del mapa (más alejamiento y margen fuera de Gipuzkoa) se deshace al cerrarlo
   let limitesFondo = null;
-  // En este orden: el zoom mínimo de siempre (y las rejillas de markercluster rehechas), la vista de antes y, al final, los
-  // límites (devolverlos antes movería el mapa con una animación que se cruzaría con la vista)
+  // En este orden: el zoom mínimo de siempre (rejillas de markercluster rehechas), la vista de antes y los límites (antes, se cruzarían)
   function soltarMapa(vista) {
     estado.viajeEnMapa = false;
     if (estado.minZoomViaje != null) {
@@ -361,8 +355,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       if (r.left > caja.left + caja.width / 2) der = Math.max(der, caja.right - r.left + 12);
       else izq = Math.max(izq, r.right - caja.left + 12);
     }
-    // La salida y el destino, siempre a la vista: si no caben con el alejamiento normal, primero un zoom menos; si tampoco, en
-    // el móvil la hoja baja más (y se vuelve a encuadrar al cambiar de tamaño); y si aun así no, lo que haga falta (hasta 8)
+    // La salida y el destino, siempre a la vista: si no caben, un zoom menos; si tampoco, en el móvil la hoja baja más; si no, hasta 8
     const necesita = zoomQueCabe(v.limites, L.point(izq + der, arriba + abajo));
     const fondo = estado.minZoomFondo ?? mapa.getMinZoom(), hoja = $p('#hoja-buses');
     if (necesita < fondo - 1 && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
@@ -371,21 +364,18 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     }
     estado.minZoomViaje = necesita < fondo ? (hoja.classList.contains('baja') || innerWidth >= 900 ? necesita : Math.max(necesita, fondo - 1)) : null;
     window.limitarAlFondo?.();
-    // Gipuzkoa limita el mapa: con la hoja encima, un viaje junto al borde no se podría subir a la parte visible. Mientras
-    // dure el viaje no hay límite (soltarMapa lo devuelve al cerrarlo)
+    // Gipuzkoa limita el mapa: con la hoja encima, un viaje junto al borde no se vería. Mientras dure el viaje no hay límite (soltarMapa)
     if (!limitesFondo && mapa.options.maxBounds) { limitesFondo = mapa.options.maxBounds; mapa.setMaxBounds(null); }
     mapa.fitBounds(v.limites, { paddingTopLeft: [izq, arriba], paddingBottomRight: [der, abajo], maxZoom: 17, animate: false });
   }
-  // La hoja cambia de altura con una transición (0,2 s) que, con el navegador cargado, puede empezar tarde: se encuadra ya y
-  // otra vez cada vez que la hoja cambia de tamaño de verdad (ResizeObserver, una vez por fotograma) durante los 2 s siguientes.
-  // Pasado ese plazo no se toca el mapa: si después mueves la hoja o el mapa a mano, se respeta lo que estás mirando.
+  // La transición de la hoja (0,2 s) puede empezar tarde: se encuadra ya y cada vez que cambia de tamaño (ResizeObserver, por fotograma)
+  // durante 2 s. Pasado ese plazo no se toca el mapa: si mueves la hoja o el mapa a mano, se respeta lo que estás mirando.
   let reencuadrarHasta = 0, fotograma = 0;
   new ResizeObserver(() => {
     if (performance.now() > reencuadrarHasta || fotograma) return;
     fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); if (v.desplazar) aLaPrimera(); });
   }).observe($p('#hoja-buses'));
-  // Y una vez más al terminar la transición de la hoja (con el móvil muy cargado puede acabar pasado el plazo). Ninguno de los
-  // dos si antes mueves el mapa (arrastrar, pellizcar, la rueda, + y −, ⌖) o tocas la hoja: se respeta tu gesto
+  // Y otra al terminar la transición (con el móvil cargado, pasado el plazo); ninguno si antes mueves el mapa o tocas la hoja
   let alAcabarHoja = 0;
   $p('#hoja-buses').addEventListener('transitionend', (e) => {
     if (e.target !== e.currentTarget || e.propertyName !== 'max-height' || performance.now() > alAcabarHoja) return;
@@ -397,4 +387,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   $p('#hoja-buses').addEventListener('pointerdown', soltarHoja);
   function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; alAcabarHoja = performance.now() + 10000; }
   window.vistaPlan = () => { if (v.limites && capaPlan.getLayers().length) { encuadrar(); return true; } return false; };
+
+  // #400: otro idioma sin recargar: hora, días, nota, filas y la opción abierta, con lo que ya se tenía (sin pedir el plan ni mover nada)
+  globalThis.addEventListener?.('garaiz:idioma', () => {
+    if (!v.hasta) return;
+    titulo(); pintarCuando(); if (v.nota) nota(v.nota); caducada(actualizar.classList.contains('caducada'));
+    if (!v.datos) return;
+    pintarFilas(); pintarDetalle(v.abierta);
+    marcarPasadas();
+    if ($p('#adv-caduca').textContent) $p('#adv-caduca').textContent = t('Algunas opciones ya no dan tiempo.');
+  });
 })();

@@ -3,62 +3,51 @@
 Zona: marcas y pilas de paradas, markercluster, burbujas de vehículos, trenes y vías, encuadre y zoom, ⌖.
 Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`, `movimiento.js` (regla en
 `docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`,
-`vias.js`, `centrar.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
+`vias.js`, `centrar.js`, `chincheta.js`, `capa.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
-- **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan` (servidor con `--plan-dibujo`)
-  va al punto del plan de cada instante a 50 km/h como mucho, desde que llega la respuesta (`estado.recibido`; en la
-  repetición, segundos /ritmo). Sin plan, la persecución de antes. La regla es la que simula el evaluador (ficha P2):
-  cambiarla aquí obliga a cambiarla allí. Lógica pura en `actualizarAnim`/`avanzar`, probada con una «película» a
-  60 fps en `TestPlanPorTiempo`; un repintado con el mismo `t0` no reinicia el plan.
-- **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una parada de cada operador (en el orden de
-  `ordenarPila`) y rellena hasta 3. Antes, las tres primeras: en Renfe Loiola salía Renfe, Dbus, Dbus y faltaba
-  Lurraldebus. Con 4 operadores o más caben 3 (los primeros de la pila). El humo `comprobar_pilas_reales` recorre el
-  árbol de markercluster (z15–z19) con las paradas reales y no solo lo que hay en pantalla.
-- **Encuadre del viaje** (#209, v0.77.0): el zoom mínimo baja hasta `ZOOM_MIN_VIAJE` (8) y se quitan los límites de
-  Gipuzkoa mientras dura el viaje. El encuadre se repite con cada cambio real de tamaño de la hoja durante 2 s.
-  Cualquier gesto cancela los reencuadres pendientes.
-- **Un solo grupo de paradas** (#173): radio de 24 px, sin zoom ni abanico; el toque va a la marca más cercana (≤ 22 px).
-- **Trenes sobre la vía que se ve** (#219): `trenEnVia` (vias.js) proyecta el tren sobre los tramos
-  dibujados de su operador si hay vía a ≤ 250 m (`PEGAR_VIA_M`) y su tramo a la próxima estación sale de ese punto.
-  Más lejos, en su posición y sin tramo. #222 (0.77.4) ya quitó los saltos de los trazados GTFS en el servidor.
-  El punto de cada viaje queda en `estado.trenesEnVia` y el seguimiento (`posicionDibujada`) lo usa.
+- **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan`, el punto del plan de cada instante a
+  50 km/h como mucho desde `estado.recibido`; sin plan, la persecución. Es la regla que simula el evaluador (ficha P2): cambiarla
+  aquí obliga a cambiarla allí. Probada con una «película» a 60 fps en `TestPlanPorTiempo`.
+- **Encuadre del viaje** (#209): zoom mínimo 8, sin límites; reencuadre 2 s con la hoja salvo gesto.
+- **Chincheta como en Uber** (#386, sustituye al «toca y cae» de #349): un `div` fijo en el centro de lo visible (`centroVisible`,
+  contando su barra), estilos en línea desde `chincheta.js`; nombre por fotograma en `move`, la región viva solo en `moveend`. Un click
+  en los panes lleva ese punto (o la parada de `candidatosToque`) a la punta con `panBy`. Mientras dura, `setView`, `panBy`, `fitBounds`… se
+  envuelven en la instancia: solo pasan con el dedo puesto, 1 s después (inercia, rueda, teclas) o tras ⌖ hasta que la persona coge
+  el mapa; al cerrar se restauran. `panInsideBounds` (el `maxBounds`) pasa siempre.
+  ⌖ (`crearBotonUbicacion`, centrar.js) lee `estado` cada 500 ms: píldora «Activar ubicación», nota con los pasos y ⌖ tachado.
+- **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
+  regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
+  cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
+- **Fila de la ficha de parada = un bus en el mapa** (#391 C2): `li.salida[data-ficha]` (`htmlFilaFicha`, paradas.js) y `seguir.js`
+  en modo `origen:'parada'`: reutiliza `estado.seguido` (lineasmapa y seguimiento lo dibujan), sin píldora ni hoja, una sola capa
+  `'ficha'` (reabierta dentro de su Atrás: cambiar de fila no crece el historial). Encuadre propio con `rectVisible`/`encuadrarEnVisible`
+  (único sitio que mide lo visible, centrar.js). Estado en `seg.tramoInfo` (seguimiento.js); texto con `estadoFicha`. paradas.js avisa
+  de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js). En Cerca (C1), la píldora
+  «4 min · a K paradas» (`paradasQueFaltan`, solo en directo) y el mismo `encuadrarSeguido`: lineasmapa ya no encuadra un seguimiento.
 
 ## Trampas
-- **`recordVideo` de Playwright graba en píxeles CSS** e ignora `deviceScaleFactor`: con DSF 2 el vídeo sale en un
-  cuarto del fotograma. Para un vídeo nítido, viewport al doble con `zoom: 2` en el documento y lienzos medidos con
-  `clientWidth` (`getBoundingClientRect` ya trae el zoom) (#326).
+- **`recordVideo` graba en píxeles CSS** e ignora `deviceScaleFactor`: para un vídeo nítido, viewport al doble con `zoom: 2` en el
+  documento y lienzos medidos con `clientWidth` (#326).
 - **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
-  `_animationZoomIn` solo abre las burbujas del zoom anterior. No mete las marcas que ya iban sueltas fuera del encuadre
-  de antes, y el `moveend` se ignora porque `_inZoomAnimation` sigue activo. En el móvil (`L.Browser.mobile`) no hay
-  margen fuera de la pantalla que lo tape: en el ordenador no se ve. Las paradas ya van sin animar. Las burbujas de
-  vehículos (`crearCluster`) siguen animadas: Q35 está abierto hasta tener un humo con buses parados.
-- **Zoom mínimo animado** (#209): `setMinZoom` por debajo del zoom actual acerca con animación y, al terminar, deshace
-  la vista que se haya puesto después. Orden al cerrar un viaje: primero el zoom mínimo (y las rejillas), luego la
-  vista y por último los límites.
-- **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde de Gipuzkoa (Oñati a 390 px) no se podía
-  subir a la parte visible. Mientras dura el viaje no hay límite.
-- **Rejillas de markercluster y zoom mínimo** (#209): las rejillas se crean para los zooms desde el mínimo del momento
-  en que el grupo entra al mapa. Si el mínimo cambia, hay que rehacerlas (`rehacerRejillas`, `mapa.js`): fuera del
-  mapa y de una vez, sin `chunkedLoading`. Por trozos se perdían paradas (2180 → 385). Sin rehacerlas, alejar por
-  debajo de z11 (viajes largos) rompía el grupo con un TypeError.
-- **`getMinZoom` en `chunkProgress`** (#209): el aviso de fin de `chunkProgress` llega antes del último paso del trozo.
-  Sacar el grupo del mapa ahí lanza un TypeError y pierde marcas. Hay que sacarlo después, con `setTimeout`, y nunca
-  mientras `pendientes > 0`.
-- **Humo con el mapa quieto** (#212): medir una marca mientras el mapa aún anima (zoom, deslizamiento de markercluster)
-  da toques a 26 px. Llamar a `esperar_mapa_quieto` antes de medir y tocar con un solo `tap` de Playwright.
-- **Trazado GTFS frente a vía OSM** (#219): la posición estimada va sobre el trazado GTFS y la vía es OSM fundida
-  (`redDeVias` junta lo que va a < ~60 m). Diferencias medidas el 13/12 con los trazados saneados: Añorga–Errekalde
-  hasta 200 m, Intxaurrondo–Herrera ~100 m, Amara ~90 m, Hendaia 325 m (falta en la capa del 7/12). Diagnóstico:
-  descargar `/api/plan/vias` y `/api/plan/linea` de producción y medir con las funciones de vias.js en Node.
-- **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
-  sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
-- Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.
-- **«Operador» de una pila es `grupo`**, no `grupo + tipo`: con Euskotren tren y bus juntos contaría doble y volvería a
-  esconder a otro (#198).
-- **Ficha abierta durante un zoom animado** (Q34, abierto): `_onZoomTransitionEnd` devuelve el mapa al destino del
-  zoom y se pierde el recentrado de `abrirTarjeta`.
+  `_animationZoomIn` no mete las marcas sueltas fuera del encuadre de antes y el `moveend` se ignora (`_inZoomAnimation`). Solo se
+  ve en el móvil. Las paradas van sin animar; las burbujas de vehículos siguen animadas (Q35 abierto hasta un humo con buses parados).
+- **Zoom mínimo animado** (#209): `setMinZoom` bajo el zoom actual acerca animando y deshace la vista puesta después. Al cerrar un
+  viaje: primero el zoom mínimo (y las rejillas), luego la vista y por último los límites.
+- **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde no subía a lo visible; durante el viaje, sin límite.
+- **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra; si cambia, se rehacen
+  (`rehacerRejillas`) fuera del mapa y de una vez. El fin de `chunkProgress` llega antes del último paso: sacar el grupo con `setTimeout`.
+- **Trenes sobre la vía** (#219): `trenEnVia` a ≤ 250 m de lo dibujado; GTFS y vía OSM difieren hasta 325 m (Hendaia).
+- **Dos capas en una entrada** (#366): reutilizar la entrada «libre» aunque sea la de otra capa abierta juntaba seguimiento y chincheta,
+  y el Atrás que cancela la chincheta cerraba también el seguimiento. Solo se reutiliza si ninguna otra capa abierta la ocupa.
+- **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
+- **`maxBounds` = caja de `enGipuzkoa`** (#386): con el límite la punta casi nunca sale de Gipuzkoa. Para probar «Fuera de
+  Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
+  para ver que no hace nada, `click()` desde `evaluate`.
+- Tope de 400 líneas por módulo (`paradas.js` va justo). Arneses viejos de seguir.js sin `getContainer`: encuadrar solo con `tramoInfo`.
+- **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize({pan:false})` avisa con `resize`; la ventana abierta no se movía
+  y se salía por la derecha a 900 px: `ventana.update()` (autoPan) en `resize`.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, la burbuja recolocaba el bus 60 veces por
@@ -67,14 +56,25 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Mover el icono de un vehículo y olvidar lo que se dibuja a su alrededor: al seguir un tren, el halo, «→ destino» y
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
-- Rejillas en grados con el mismo radio en los dos ejes: en longitud una celda mide cos(lat) veces menos (#237).
-- Dar por hecho que lo que pasa «tras Cerca» es culpa de Cerca: hay que reproducir sin el paso sospechoso. #215 era el
-  salto de zoom y pasaba igual sin Cerca (#225).
-- Probar el mapa solo a 1280 px: markercluster se comporta distinto en el móvil. El humo del mapa va siempre a 390 px
-  con las paradas reales (`humo/paradas-donostia.json`) (#225).
-- Comprobar las pilas solo con casos inventados: el fallo de #198 solo salía con las paradas reales. Las pilas se miden
-  sobre todo el árbol del grupo (`_topClusterLevel`), con la misma `iconCreateFunction` que pinta el mapa (#198).
-- Las capas de la pila en el pane `paradas` (450), por debajo de las vías: la vía cortaba los glifos. El humo compara
-  ahora los z-index de las capas (#197).
-- Reencuadrar después de un gesto de la persona: lo que mueve la app no cuenta como gesto, y cualquier otro movimiento
-  cancela los reencuadres pendientes (#209).
+- Medir en el humo «el centro visible» dando por hecho que las bandas anchas van abajo: en el ordenador la barra de pestañas va
+  arriba y la prueba arrastraba sobre la cabecera (#386). Arriba o abajo según el borde más cercano, como `centrar.js`.
+- `history.back()` para cerrar un modo (#355, dos vueltas; seguir.js igual hasta #366): en Chromium se aplica tarde, después del
+  `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
+  la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
+- Probar una función del humo con un guion propio que la importa: estaba tras `if __name__` y la CI cayó (#355). Antes del push,
+  `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
+- Pilas solo con casos inventados: #198 (`carasPila`) solo salía con las paradas reales (`_topClusterLevel`); el humo compara z-index.
+- Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente.
+- Encuadrar «en lo visible» olvidando lo que no es banda (revisor y pase visual, #398): en el ordenador la ventana de la parada va encima
+  de ella y tapaba al bus que llega desde arriba (se aparta al lado, `apartarVentana`); la píldora «Activar ubicación» tapaba la parada
+  (`bajoPildora`); y con 4 filas y el tope del 45 % la línea de estado quedaba bajo el pliegue (`sticky`). Pase visual a 360, 900 y 1280.
+- **Medir antes de escribir el texto que hace crecer** (revisor, #398 vuelta 2): la línea de estado (~44 px) se escribía después de encuadrar
+  y de apartar la ventana; la hoja tapaba la parada a 390 px y la ventana, anclada por abajo, se metía bajo la cabecera. Primero
+  `marcarFicha`, luego `update()` y medir; y la ventana de Leaflet lleva 20 px de `margin-bottom` (leaflet.css). La DOM falsa debe crecer.
+- **Un texto que nombra el vehículo, sin mirar el modo** (probador, #398): «ningún bus» en las estaciones de Euskotren y Renfe. El modo
+  sale del `tipo` de la parada (`tren` → «tren» y «estación») en **cada** llamada a `estadoFicha` (Cerca lo olvidó, #391 C1); probar con tren. Tampoco decir «ninguno» si
+  el operador da minutos en directo sin posición («Sin posición en directo»): la fila y el estado no pueden contradecirse.
+- **Recolocar lo que la persona mueve en cada dato nuevo** (revisor, #398 vuelta 4): `filaEntera` en cada `marcarFicha` devolvía la lista a la
+  fila elegida mientras la persona bajaba. Se coloca al elegir o si cambia el estado, y nunca tras un desplazamiento suyo (`colocar`).
+- **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un
+  solo `seguimientoDeLi` para las dos filas; cada arreglo de la ficha se comprueba también en la píldora de Cerca, y al revés.

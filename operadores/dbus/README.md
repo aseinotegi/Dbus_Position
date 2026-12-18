@@ -43,6 +43,53 @@ Detalles comprobados con el histórico:
   compara cada previsión hecha al recibir un GPS con la hora a la que el bus pasó de verdad.
 - `/movil.html` muestra la vista de teléfono; `?yo=43.3215,-1.9785` fija una ubicación de ejemplo.
 
+### Posición sobre el trazado en `/api/datos` (`via`, y `via.plan` con `--plan-dibujo`)
+
+Cada vehículo situado sobre su recorrido lleva `via = {"shape", "m_gps", "m"}`: metros a lo largo del trazado
+`shape` (la escala de `/api/recorrido`) del último GPS y de donde se dibuja el bus en `reloj_utc`; `m` nunca baja
+dentro del mismo viaje.
+
+Con la opción `--plan-dibujo` (#326 y orden #334; apagada por defecto salvo con la variable de entorno
+`MAPA_PLAN_DIBUJO` a `1`, `si` o `true`, orden #350; con `0`, sin ella o con otro valor, la respuesta es la de
+siempre y el registro dice al arrancar «Plan de movimiento (--plan-dibujo): encendido/apagado»), `m` sale
+del dibujo en marcha de cada GPS (`Predictor.dibujo(..., marcha=True)`: a velocidad de marcha entre paradas y
+semáforos y esperas solo en ellos) y `via` añade `plan`, versión 1 (la respuesta lleva
+`"plan": {"version": 1, "paso_s": 1, "horizonte_s": 30, "edad_s": 0.4}` en la raíz para que el navegador sepa qué
+contrato sigue):
+
+```json
+"via": {"shape": "…", "m_gps": 1234.5, "m": 1300.0, "plan": {"paso_s": 1, "metros": [1300.0, 1309.0, …]}}
+```
+
+- `metros[i]`: metros donde estará el bus `i · paso_s` segundos de reloj después de `reloj_utc` (en una simulación
+  con `ritmo` ×10, segundos de la simulación). Siempre 31 valores con un decimal (unos 300 bytes por vehículo);
+  entre dos, interpolación lineal; iguales seguidos = espera.
+- `metros[0] = m` y la lista nunca baja.
+- `edad_s`: segundos de reloj entre `reloj_utc` (cuando se calculó la respuesta) y su envío. La respuesta se
+  reutiliza durante `GUARDAR_RESPUESTA_S` (1 s de la máquina, misma ronda), así que el navegador pone el segundo
+  `edad_s` del plan (interpolado) en el instante en que la recibe. Ignorarlo cuesta como mucho 1 s de retraso.
+- Con el mismo GPS, el plan de cada petición continúa el de la anterior (el dibujo se hace una vez por GPS y se
+  guarda).
+- **GPS nuevo del mismo viaje**: arranca en `visto`, la primera petición que lo encuentra (hasta `--intervalo` s
+  después de recibirlo; entre medias el navegador ha seguido el plan anterior). `base` = máx(dibujo anterior en
+  `visto`, `m` ya servido); el dibujo nuevo se hace como si el GPS se hubiera recibido en `visto`, con la retención
+  contada desde la recepción real (`RETENER_TRAS_S − (visto − recibido)`). El plan nuevo empieza en
+  máx(estimación, `base`): nunca por detrás de lo que el navegador ya ha avanzado, y si el GPS lo deja detrás sigue
+  en marcha hasta la parada o semáforo siguiente y espera allí (regla del candidato M).
+- Coste acotado: un dibujo por vehículo y GPS y, como mucho una vez por segundo, 31 posiciones por vehículo (unos
+  25 ms más con 150 buses en la Raspberry). Con 150 buses y 8 hilos, ~106 peticiones/s guardando la respuesta
+  frente a ~20/s sin guardarla (sin la opción, ~40/s). Como mucho `MAX_DIBUJOS` dibujos guardados; se borran los de
+  vehículos que la fusión olvida, los de GPS de más de `MAX_ESTIMACION_S` y todos (con las respuestas guardadas) al
+  reiniciar una simulación o reproducción.
+- Sin la opción la respuesta es exactamente la de antes (ni `plan`, ni dibujos, ni respuesta guardada). Un navegador sin soporte ignora
+  `plan`; uno con soporte, ante una respuesta sin `plan`, se comporta como antes.
+- **Retoques del plan (#358)**: con el plan encendido, `MAPA_PLAN_V2` (`abc`, `V1`, `V2` o `V3`; también
+  `--plan-v2`) dibuja con esa variante de `perfil_movimiento.VARIANTES_P3`: semáforos agrupados, tope de espera en
+  semáforo contando desde que el bus ya estaba quieto (`espera_desde`) y, en el primer GPS de otro viaje del mismo
+  vehículo dibujado hace ≤ 900 s, salida desde donde se dibujaba si está a ≤ 150 m del trazado nuevo. El contrato
+  no cambia (`plan.version` 1). Vacía, `0` u otro valor: apagada, respuesta idéntica. El registro dice al arrancar
+  «Plan v2: apagado» o la variante.
+
 En local, contra cualquier PostgreSQL con el esquema `dbus`:
 
 ```bash

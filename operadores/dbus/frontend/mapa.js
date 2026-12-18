@@ -80,11 +80,20 @@ async function ponerFondo(L, mapa, params) {
 
 // En el móvil, los créditos plegados en un botón «i» arriba a la derecha, bajo el de ubicación: el texto entero ocupaba una franja del mapa.
 // Se despliegan al tocarlo (OpenStreetMap y los operadores siguen acreditados, a un toque)
+// #312: el pie «Datos: Open Data Euskadi · Moveuskadi» lleva a «Datos y fuentes» de Información (cada fuente, su licencia y su enlace)
+function irAFuentes(abrirVista) {
+  abrirVista('info');
+  const h = document.getElementById('info-datos');
+  h?.scrollIntoView({ block: 'start' });
+  h?.focus({ preventScroll: true });
+}
+
 function creditosCompactos(L, mapa, abrirVista) {
   mapa.attributionControl.setPosition('topright');
   const creditos = mapa.attributionControl.getContainer();
   creditos.classList.add('compacta');
   creditos.setAttribute('aria-label', t('Créditos del mapa'));
+  globalThis.addEventListener?.('garaiz:idioma', () => creditos.setAttribute('aria-label', t('Créditos del mapa')));
   creditos.tabIndex = 0;
   // #139: plegados son un botón; abiertos, un grupo con sus enlaces (un botón con enlaces dentro no se lee bien). Plegados, los
   // enlaces no reciben el foco (CSS: `visibility: hidden`)
@@ -95,7 +104,7 @@ function creditosCompactos(L, mapa, abrirVista) {
   };
   poner(false);
   L.DomEvent.on(creditos, 'click', (e) => {
-    if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); poner(false); abrirVista('info'); return; }
+    if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); poner(false); irAFuentes(abrirVista); return; }
     if (e.target.closest('a') && creditos.classList.contains('abierta')) return;   // los enlaces, si está abierta
     L.DomEvent.stop(e);
     poner(!creditos.classList.contains('abierta'));
@@ -110,9 +119,13 @@ function creditosCompactos(L, mapa, abrirVista) {
 export function crearMapa(L, params, { abrirVista }) {
   const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([43.3155, -1.975], 14);   // maxZoom: lo necesita el clustering
   ponerFondo(L, mapa, params);
-  mapa.attributionControl.addAttribution(t('Datos: operadores vía Moveuskadi y Open Data Euskadi'));
-  mapa.attributionControl.addAttribution(`<a href="#" data-info>${t('Información')}</a>`);
+  // Leaflet rehace el pie con el texto que se le dio: al cambiar de idioma sin recargar (#400) se quita y se pone el de la lengua nueva
+  const pie = () => `<a href="#" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`;
+  let credito = pie();
+  mapa.attributionControl.addAttribution(credito);
+  globalThis.addEventListener?.('garaiz:idioma', () => mapa.attributionControl.removeAttribution(credito).addAttribution(credito = pie()));
   if (matchMedia('(max-width: 899px)').matches) creditosCompactos(L, mapa, abrirVista);
+  else L.DomEvent.on(mapa.attributionControl.getContainer(), 'click', (e) => { if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); irAFuentes(abrirVista); } });
   // La «i» de la fila «Acerca de los datos» (Cerca): lleva a Información, donde están los créditos completos
   document.getElementById('acerca-i')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); abrirVista('info'); });
   for (const [nombre, z] of Object.entries(PANES)) mapa.createPane(nombre).style.zIndex = z;

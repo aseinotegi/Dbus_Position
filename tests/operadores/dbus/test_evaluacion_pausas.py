@@ -125,8 +125,9 @@ class TestCandidato(unittest.TestCase):
         self.assertTrue(vistos)
         for ctx in vistos:
             self.assertEqual(set(ctx), {'rec', 'pred', 'shape', 'm0', 't_gps', 'recibido', 'salida', 'curva', 'tope',
-                                        'base', 'semaforos', 'retener_s'})
+                                        'base', 'semaforos', 'retener_s', 'visto', 'punto_anterior'})
             self.assertLessEqual(ctx['t_gps'], ctx['recibido'])
+            self.assertLessEqual(ctx['recibido'], ctx['visto'])      # cuándo lo ve el servidor: nunca el futuro
 
     def test_salida_sin_viajes_ni_dias(self):
         r = resumen_pausas(medir(dibujo_mapa, viaje(3.5, 60, 5, 6)))

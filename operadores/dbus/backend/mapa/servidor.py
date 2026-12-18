@@ -19,12 +19,13 @@ import heapq
 import itertools
 import json
 import math
+import os
 import re
 import threading
 import time
 import traceback
 import webbrowser
-from collections import Counter, defaultdict, deque
+from collections import Counter, OrderedDict, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -42,6 +43,7 @@ from operadores.dbus.backend.historico import pasos_por_parada as hist
 from operadores.dbus.backend.historico.almacen import Almacen
 from operadores.dbus.backend.prediccion import evaluacion as ev
 from operadores.dbus.backend.prediccion import margen
+from operadores.dbus.backend.prediccion import perfil_movimiento as pm
 from operadores.dbus.backend.prediccion import viaje_anterior as va
 from operadores.dbus.backend.prediccion.tiempos_de_tramo import MAX_PARADAS_ADELANTE, Predictor
 from operadores.dbus.backend.seguimiento_flota.fusion import Fusion
@@ -65,6 +67,21 @@ ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 mi
 METODOS_MARCADOR = ('gps', 'dbus', 'horario')
 DUPLICADO = 'otro bus más reciente en el mismo viaje'
 HORIZONTE_SIGUIENTE_S = 3600  # viajes sin salir: solo los que empiezan en la próxima hora (lo evaluado)
+# Plan del navegador (#326, contrato de la ficha del candidato M): con --plan-dibujo, cada vehículo lleva en
+# ``via.plan`` dónde estará los próximos PLAN_HORIZONTE_S segundos, uno por PLAN_PASO_S
+PLAN_VERSION = 1
+PLAN_HORIZONTE_S = 30
+PLAN_PASO_S = 1
+MAX_DIBUJOS = 2000            # dibujos guardados como mucho (uno por vehículo); se van los menos usados
+GUARDAR_RESPUESTA_S = 1.0     # con --plan-dibujo, /api/datos se reutiliza durante este tiempo (coste por petición)
+# Interruptor del plan en producción (orden #350): --plan-dibujo toma su valor por defecto de esta variable. Solo
+# estos valores lo encienden; sin ella, vacía, «0» o cualquier otro valor queda apagado (se apaga sin tocar el código)
+PLAN_DIBUJO_ENTORNO = 'MAPA_PLAN_DIBUJO'
+PLAN_DIBUJO_ENCENDIDO = ('1', 'si', 'sí', 'true')
+# Retoques del plan (#358, orden #371): variante de ``perfil_movimiento.VARIANTES_P3`` que se aplica al dibujo, solo con
+# el plan encendido. Vacía, «0» o un valor desconocido: apagada (el plan de #337, idéntico byte a byte)
+PLAN_V2_ENTORNO = 'MAPA_PLAN_V2'
+HUECO_ENCADENAR_S = 900       # otro viaje del mismo vehículo dibujado hace como mucho esto: arranca donde iba (#358)
 
 
 class Marcador:
@@ -202,6 +219,8 @@ class Motor:
         self.marcador = Marcador()
         self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
         self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
+        self.dibujos = OrderedDict()          # vehículo -> dibujo de su último GPS y plan servido (--plan-dibujo)
+        self.respuestas = {}                  # línea (o None) -> (monotónico, reloj, ronda, respuesta) de datos()
         self.inicio_viaje = {}                # trip_id -> 'AAAAMMDD HH:MM:SS' (fecha y hora de salida del viaje)
         self.feed_cache = (0.0, None)         # (instante, (timestamp, entidades)) del feed GTFS-RT
         self.feed_cobertura = None            # buses en ruta, cuántos publica el feed y por qué faltan los demás
@@ -251,6 +270,8 @@ class Motor:
         self.ritmos.clear()
         self.puntuados.clear()
         self.mostrado.clear()
+        self.dibujos.clear()
+        self.respuestas.clear()
         self.marcador.reiniciar()
         self.indice_sim = 0
         self.reloj = self.sim.inicio
@@ -659,6 +680,8 @@ class Motor:
         ciclo = self.ciclos[self.orden_ciclos[indice]]
         if indice == 0:
             self.fusion = Fusion()
+            self.dibujos.clear()              # el reloj vuelve atrás: los dibujos de la vuelta anterior no valen
+            self.respuestas.clear()
             self.fuentes = {f: EstadoFuente(f) for f in FUENTES}
         for fuente, q in ciclo['consultas'].items():
             est = self.fuentes.setdefault(fuente, EstadoFuente(fuente))
@@ -1036,6 +1059,8 @@ class Motor:
           desde que se recibió; en cabecera espera a su hora de salida.
         - Nunca retrocede: si el GPS nuevo queda por detrás de lo ya dibujado, el bus espera ahí hasta que la
           estimación lo alcanza.
+        - Con ``--plan-dibujo`` (#326), la posición sale del dibujo en marcha de cada GPS (``_dibujo``) y se guarda
+          el plan de los próximos segundos que sirve ``via.plan``.
         """
         if not (rec and metros is not None and viaje):
             return None
@@ -1044,6 +1069,8 @@ class Motor:
         desde = v['gps'] if self.args.estimacion_desde == 'gps' else recibido
         if (reloj - v['gps']).total_seconds() > MAX_ESTIMACION_S:
             self.mostrado.pop(vid, None)
+            if getattr(self.args, 'plan_dibujo', False):
+                self.dibujos.pop(vid, None)
             return None
         retenida = (reloj - recibido).total_seconds() > RETENER_TRAS_S
         hasta = min(reloj, recibido + timedelta(seconds=RETENER_TRAS_S))
@@ -1062,13 +1089,22 @@ class Motor:
         # error mediano frente a 135 m). El ritmo sigue en las llegadas (eta_bus)
         factor = 1.0 if not AJUSTAR_POSICION_POR_RITMO else self.factor(vid, v['viaje_id'])
         est, fuente = metros, None
-        if transcurrido > 0:
+        con_plan = getattr(self.args, 'plan_dibujo', False)
+        if con_plan:
+            # Dibujo en marcha (#326): una curva por GPS que el navegador sigue por tiempo con ``via.plan``
+            dibujo = self._dibujo(vid, v['viaje_id'], viaje['shape'], rec, metros, inicio, recibido,
+                                  limite, v['gps'], reloj)
+            est = dibujo.posicion(reloj)
+            fuente = dibujo.curva.fuentes[0] if dibujo.curva.fuentes else None
+        elif transcurrido > 0:
             est, fuente = self.predictor.avanzar(viaje['shape'], rec, metros, inicio, transcurrido, factor, limite)
         previo = self.mostrado.get(vid)
         esperando = False
         if previo and previo['viaje'] == v['viaje_id'] and previo['metros'] > est:
             est, esperando = previo['metros'], True          # nunca hacia atrás
         self.mostrado[vid] = {'viaje': v['viaje_id'], 'metros': est}
+        if con_plan:
+            self.dibujos[vid]['plan'] = (v['viaje_id'], self._plan(dibujo, reloj, est))
         if est - metros <= 15:
             return None
         la, lo = rec.punto_en(est)
@@ -1080,9 +1116,108 @@ class Motor:
                 'tramo': [[round(a, 6), round(b, 6)] for a, b in
                           (rec.punto_en(metros + k * (est - metros) / 6) for k in range(7))]}
 
+    def _dibujo(self, vid, viaje_id, shape, rec, metros, salida, recibido, limite, gps, reloj):
+        """Dibujo del bus desde su último GPS (``Predictor.dibujo`` en marcha). Se hace una vez por GPS y se guarda:
+        las peticiones siguientes con el mismo GPS lo reutilizan, así el plan de cada una continúa el de la anterior.
+
+        Un GPS nuevo del mismo viaje arranca **cuando el servidor lo ve** (``visto``: la primera petición que lo
+        encuentra, hasta ``--intervalo`` s después de recibirlo), no cuando se recibió: entre medias el navegador ha
+        seguido el plan anterior. ``base`` = lo que se dibujaba en ``visto`` (el dibujo anterior en ese instante, y
+        nunca menos que lo ya servido), y el dibujo nuevo se hace como si el GPS se hubiera recibido en ``visto``,
+        con la retención contada aún desde la recepción real (``RETENER_TRAS_S − (visto − recibido)``). Así el plan
+        nuevo empieza en ``max(estimación, base)`` y no queda por detrás de lo que el navegador ya ha avanzado."""
+        clave = (viaje_id, gps, round(metros, 1), salida, recibido, limite)
+        previo = self.dibujos.get(vid)
+        if previo and previo['clave'] == clave:
+            self.dibujos.move_to_end(vid)
+            previo['ultimo'] = reloj
+            return previo['dibujo']
+        ajustes = self._ajustes_v2()
+        if ajustes is not None:
+            dibujo = self._dibujo_v2(ajustes, vid, previo, viaje_id, shape, rec, metros, salida, recibido, limite, reloj)
+            return self._guardar_dibujo(vid, clave, dibujo, rec, reloj)
+        bases = []
+        if previo and previo['clave'][0] == viaje_id and previo['clave'][4] < recibido:
+            bases.append(previo['dibujo'].posicion(max(recibido, reloj)))
+        servido = self.mostrado.get(vid)
+        if servido and servido['viaje'] == viaje_id and bases:
+            bases.append(servido['metros'])
+        if bases:
+            visto = max(recibido, reloj)
+            retener = max(0.0, RETENER_TRAS_S - (visto - recibido).total_seconds())
+            dibujo = self.predictor.dibujo(shape, rec, metros, salida, visto, retener, limite, max(bases), marcha=True)
+        else:
+            dibujo = self.predictor.dibujo(shape, rec, metros, salida, recibido, RETENER_TRAS_S, limite, None,
+                                           marcha=True)
+        return self._guardar_dibujo(vid, clave, dibujo, rec, reloj)
+
+    def _guardar_dibujo(self, vid, clave, dibujo, rec, reloj):
+        """Guarda el dibujo del vehículo con su recorrido (para encadenar el viaje siguiente, #358) y la última vez
+        que se usó; como mucho MAX_DIBUJOS (se van los menos usados)."""
+        self.dibujos[vid] = {'clave': clave, 'dibujo': dibujo, 'plan': None, 'rec': rec, 'ultimo': reloj}
+        self.dibujos.move_to_end(vid)
+        while len(self.dibujos) > MAX_DIBUJOS:
+            self.dibujos.popitem(last=False)
+        return dibujo
+
+    def _ajustes_v2(self):
+        """``AjustesMarcha`` de la variante de ``MAPA_PLAN_V2`` (#358), o None (apagada o sin plan)."""
+        nombre = getattr(self.args, 'plan_v2', None)
+        if not nombre or not getattr(self.args, 'plan_dibujo', False):
+            return None
+        return pm.VARIANTES_P3[nombre]
+
+    def _dibujo_v2(self, ajustes, vid, previo, viaje_id, shape, rec, metros, salida, recibido, limite, reloj):
+        """Dibujo con los retoques de #358 (interfaz de la nota de relevo de #365):
+
+        - GPS nuevo del mismo viaje: como siempre (anclado a ``visto``), y además ``espera_desde`` = desde cuándo el
+          dibujo anterior tenía al bus quieto en ``visto``, para que el tope de espera en semáforo cuente desde ahí.
+        - Primer GPS de otro viaje del mismo vehículo dibujado hace ≤ HUECO_ENCADENAR_S: si el punto donde se
+          dibujaba está a ≤ 150 m del trazado nuevo (``arranque_encadenado``), el bus sale de allí en ``visto``.
+        - Si no, el dibujo de cada GPS con los ajustes y nada más."""
+        visto = max(recibido, reloj)
+        mismo = previo is not None and previo['clave'][0] == viaje_id
+        if mismo and previo['clave'][4] < recibido:
+            bases = [previo['dibujo'].posicion(visto)]
+            servido = self.mostrado.get(vid)
+            if servido and servido['viaje'] == viaje_id:
+                bases.append(servido['metros'])
+            retener = max(0.0, RETENER_TRAS_S - (visto - recibido).total_seconds())
+            espera = previo['dibujo'].quieto_desde(visto)
+            return self.predictor.dibujo(shape, rec, metros, salida, visto, retener, limite, max(bases), marcha=True,
+                                         ajustes=ajustes, espera_desde=espera)
+        arranque = None
+        if (previo is not None and not mismo and previo.get('rec') is not None
+                and 0 <= (visto - previo['ultimo']).total_seconds() <= HUECO_ENCADENAR_S):
+            la, lo = previo['rec'].punto_en(previo['dibujo'].posicion(visto))
+            m = pm.arranque_encadenado(rec, la, lo)
+            if m is not None:
+                arranque = (m, visto)
+        return self.predictor.dibujo(shape, rec, metros, salida, recibido, RETENER_TRAS_S, limite, None, marcha=True,
+                                     ajustes=ajustes, arranque=arranque)
+
+    @staticmethod
+    def _plan(dibujo, reloj, m):
+        """``via.plan``: metros cada PLAN_PASO_S segundos desde ``reloj`` hasta PLAN_HORIZONTE_S, empezando en ``m``
+        (lo que se sirve como ``via.m``) y sin bajar nunca de él."""
+        plan = dibujo.plan(reloj, PLAN_HORIZONTE_S, PLAN_PASO_S)
+        primero = round(m, 1)
+        return {'paso_s': plan['paso_s'], 'metros': [primero] + [max(primero, x) for x in plan['metros'][1:]]}
+
+    def _olvidar_dibujos(self):
+        """Quita los dibujos de los vehículos que ya no están (la fusión los olvida a los OLVIDAR_S)."""
+        for vid in [k for k in self.dibujos if k not in self.fusion.vehiculos]:
+            del self.dibujos[vid]
+
     def datos(self, linea=None):
         with self.lock:
             reloj = self.reloj_actual()
+            con_plan = getattr(self.args, 'plan_dibujo', False)
+            if con_plan:
+                guardada = self._respuesta_guardada(linea, reloj)
+                if guardada is not None:
+                    return guardada
+                self._olvidar_dibujos()
             vehiculos = []
             for v in self.fusion.vehiculos.values():
                 if linea and v['linea'] != linea:
@@ -1108,10 +1243,7 @@ class Motor:
                     'rumbo': rumbo, 'rumbo_origen': rumbo_origen, 'retraso_s': retraso, 'estimado': estimado,
                     'retraso_gps_s': retraso_gps,
                     # Posición sobre el recorrido: el navegador mueve el bus a lo largo de su trazado (sin cortar curvas)
-                    'via': {'shape': viaje['shape'], 'm_gps': round(metros, 1),
-                            'm': round(self.mostrado[v['vehiculo_id']]['metros']
-                                       if self.mostrado.get(v['vehiculo_id'], {}).get('viaje') == v['viaje_id']
-                                       else metros, 1)} if viaje and rec and metros is not None else None,
+                    'via': self._via(v, viaje, metros, con_plan) if viaje and rec and metros is not None else None,
                     'ritmo': round(self.factor(v['vehiculo_id'], v['viaje_id']), 2),
                     'parada': {'id': v['parada_ref'], 'nombre': parada['nombre'] if parada else None}
                     if v['parada_ref'] else None,
@@ -1123,7 +1255,7 @@ class Motor:
             fuentes = {f: e.json() for f, e in self.fuentes.items()}
             if self.modo == 'vivo':
                 fuentes['Previsiones'] = self.previsiones.json()
-            return {'reloj_utc': iso(reloj), 'ritmo': self.ritmo, 'modo': self.modo, 'etiqueta': self.etiqueta,
+            respuesta = {'reloj_utc': iso(reloj), 'ritmo': self.ritmo, 'modo': self.modo, 'etiqueta': self.etiqueta,
                     'ronda': self.ronda, 'rondas_total': self.rondas_total, 'umbral_antiguo_s': self.args.umbral,
                     'intervalo_s': self.args.intervalo, 'lineas': list(self.lineas),
                     'fuentes': fuentes,
@@ -1135,6 +1267,38 @@ class Motor:
                     'simulacion': {'inicio_utc': iso(self.sim.inicio), 'fin_utc': iso(self.sim.fin),
                                    'vuelta': self.vuelta, 'marcador': self.marcador.json()} if self.sim else None,
                     'vehiculos': vehiculos}
+            if con_plan:
+                respuesta['plan'] = {'version': PLAN_VERSION, 'paso_s': PLAN_PASO_S, 'horizonte_s': PLAN_HORIZONTE_S,
+                                     'edad_s': 0.0}
+                self.respuestas[linea] = (time.monotonic(), reloj, self.ronda, respuesta)
+            return respuesta
+
+    def _respuesta_guardada(self, linea, reloj):
+        """La respuesta de ``datos()`` calculada hace menos de GUARDAR_RESPUESTA_S (reloj de la máquina), de la misma
+        ronda y sin que el reloj haya vuelto atrás, con ``plan.edad_s`` = segundos de reloj desde que se calculó: el
+        navegador pone el segundo ``edad_s`` del plan en el instante en que la recibe. Cuesta una copia de la raíz;
+        sin esto cada petición recalcula 31 posiciones por bus dentro del candado. La respuesta guardada no se
+        modifica nunca (se sirve a la vez a varios hilos)."""
+        guardada = self.respuestas.get(linea)
+        if not guardada:
+            return None
+        instante, reloj_calculo, ronda, respuesta = guardada
+        edad = (reloj - reloj_calculo).total_seconds()
+        if time.monotonic() - instante >= GUARDAR_RESPUESTA_S or ronda != self.ronda or edad < 0:
+            return None
+        return dict(respuesta, plan=dict(respuesta['plan'], edad_s=round(edad, 2)))
+
+    def _via(self, v, viaje, metros, con_plan):
+        """Posición sobre el recorrido: el navegador mueve el bus a lo largo de su trazado (sin cortar curvas)."""
+        vid = v['vehiculo_id']
+        mostrado = self.mostrado.get(vid, {})
+        via = {'shape': viaje['shape'], 'm_gps': round(metros, 1),
+               'm': round(mostrado['metros'] if mostrado.get('viaje') == v['viaje_id'] else metros, 1)}
+        if con_plan:
+            viaje_plan, plan = (self.dibujos.get(vid) or {}).get('plan') or (None, None)
+            if plan and viaje_plan == v['viaje_id'] and mostrado.get('viaje') == v['viaje_id']:
+                via['plan'] = plan
+        return via
 
     # ------------------------------------------------------------------ paradas
     def _lineas_validas(self, lineas):
@@ -1633,7 +1797,21 @@ def certificado_local(carpeta, ip):
     return cert, clave
 
 
-def main():
+def plan_dibujo_por_defecto(entorno=None):
+    """(encendido, valor leído) de ``MAPA_PLAN_DIBUJO``: solo «1», «si», «sí» o «true» (sin mayúsculas) lo encienden."""
+    valor = (os.environ if entorno is None else entorno).get(PLAN_DIBUJO_ENTORNO, '')
+    return valor.strip().lower() in PLAN_DIBUJO_ENCENDIDO, valor
+
+
+def plan_v2_por_defecto(entorno=None):
+    """(variante, valor leído) de ``MAPA_PLAN_V2``: «abc», «V1», «V2» o «V3» (sin mayúsculas) eligen la de
+    ``perfil_movimiento.VARIANTES_P3``; vacía, «0» o cualquier otro valor, None (apagada)."""
+    valor = (os.environ if entorno is None else entorno).get(PLAN_V2_ENTORNO, '')
+    nombres = {k.lower(): k for k in pm.VARIANTES_P3}
+    return nombres.get(valor.strip().lower()), valor
+
+
+def crear_parser(entorno=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--puerto', type=int, default=8080)
@@ -1658,9 +1836,31 @@ def main():
     parser.add_argument('--estimacion-desde', choices=('recepcion', 'gps'), default='gps',
                         help='la posición estimada avanza desde la hora del GPS (por defecto: recupera los ~1:46 de '
                              'retraso de publicación) o solo desde que se recibe')
+    parser.add_argument('--plan-dibujo', action='store_true', default=plan_dibujo_por_defecto(entorno)[0],
+                        help='dibujo en marcha (#326): via.m sale del dibujo de cada GPS y via.plan lleva dónde estará '
+                             'el bus los próximos 30 s para que el navegador lo siga por tiempo (por defecto, '
+                             f'apagado salvo con {PLAN_DIBUJO_ENTORNO}=1, si o true)')
+    parser.add_argument('--plan-v2', choices=tuple(pm.VARIANTES_P3), default=plan_v2_por_defecto(entorno)[0],
+                        help='retoques del plan (#358): variante de perfil_movimiento.VARIANTES_P3; solo con el plan '
+                             f'encendido (por defecto, apagada salvo con {PLAN_V2_ENTORNO})')
     parser.add_argument('--https', action='store_true',
                         help='servir por HTTPS con certificado autofirmado (necesario para la ubicación en el móvil)')
+    return parser
+
+
+def main():
+    parser = crear_parser()
     args = parser.parse_args()
+    encendido, valor = plan_dibujo_por_defecto()
+    if valor.strip() and not encendido and valor.strip().lower() not in ('0', 'no', 'false'):
+        print(f'Aviso: {PLAN_DIBUJO_ENTORNO}={valor!r} no es 1, si ni true: el plan queda apagado', flush=True)
+    print(f'Plan de movimiento (--plan-dibujo): {"encendido" if args.plan_dibujo else "apagado"}', flush=True)
+    variante, valor = plan_v2_por_defecto()
+    if valor.strip() not in ('', '0') and variante is None:
+        print(f'Aviso: {PLAN_V2_ENTORNO}={valor!r} no es abc, V1, V2 ni V3: plan v2 apagado', flush=True)
+    if args.plan_v2 and not args.plan_dibujo:
+        print(f'Aviso: plan v2 {args.plan_v2} pedido con el plan apagado: no se aplica', flush=True)
+    print(f'Plan v2: {args.plan_v2 if args.plan_v2 and args.plan_dibujo else "apagado"}', flush=True)
     todas = args.lineas.strip() == 'todas'
     args.lineas = () if todas else tuple(l.strip() for l in args.lineas.split(',') if l.strip())
     if args.simular and args.origen != 'postgres':

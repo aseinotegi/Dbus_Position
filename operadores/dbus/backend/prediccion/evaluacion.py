@@ -197,7 +197,11 @@ HORIZONTE_PARADA_S = 600
 
 
 def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=None, calibrador=None,
-            tablas_cabeceras=None):
+            tablas_cabeceras=None, registro=None):
+    """Previsiones de llegada en cada GPS recibido. ``registro`` (función, opcional), para la guarda de llegada de la
+    adenda 2 de P2 (``evaluacion_llegada_paradas``): se llama, en cada GPS con retraso de Dbus vigente, con la
+    previsión de C de **cada parada por delante** que tiene previsión de tramos, tenga o no paso observado:
+    ``registro(clave, emitida, idx, stop_id, linea, fecha, prevista_C, real o None)``. No cambia lo que se puntúa."""
     res = Resultados()
     nombre_linea = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
     predictores = {f: Predictor(gtfs, m) for f, m in modelos_por_fecha.items()}
@@ -229,6 +233,13 @@ def evaluar(gtfs, viajes, pasos_por_viaje, retrasos, modelos_por_fecha, lineas=N
             dbus = retrasos.vigente(clave, emitida)
             tramos = llegadas_tramos(pred, info['shape'], rec, max(metros, rec.paradas[0][1]), salida_tramos)                 if pred else {}
             t_loc = local(emitida)
+            if registro is not None and dbus is not None:
+                # Guarda de llegada: cada parada por delante con previsión, tenga o no paso propio (la verdad y la
+                # ventana de 0–60 min las pone el árbol de las posiciones corregidas)
+                for idx, (sid, d) in enumerate(rec.paradas):
+                    if d > metros and tramos.get(idx) is not None:
+                        registro(clave, emitida, idx, sid, linea, v['fecha'],
+                                 horario[idx] + timedelta(seconds=delta_gps), observado.get(idx))
             for idx, t_real in observado.items():
                 if rec.paradas[idx][1] <= metros:
                     continue
@@ -434,11 +445,10 @@ def seccion_margen(comprobacion, tabla):
     return '\n'.join(l)
 
 
-def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar_modelo=False, calibracion=None,
-             mostrar=print, cabeceras=None):
-    """Evalúa, escribe el informe y devuelve un resumen con las métricas principales."""
-    hasta = hasta or datetime.now(timezone.utc)
-    desde = hasta - timedelta(days=dias)
+def preparar(desde, hasta, dsn, mostrar=print):
+    """Lo que necesita ``evaluar`` para la ventana [desde, hasta): GTFS, viajes, retrasos de Dbus, pasos, modelos de
+    tramos por validación cruzada por día, cadena de viajes, observaciones de cabecera y tablas de cabecera de los
+    demás días."""
     mostrar('Cargando GTFS…')
     gtfs = cargar_gtfs(DATOS)
     if not gtfs.disponible:
@@ -451,8 +461,6 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     pasos = hist.calcular_pasos(gtfs, viajes)
     mostrar(f'{len(pasos)} viajes con pasos. Entrenando modelos (validación cruzada por día)…')
     modelos = modelos_validacion_cruzada(gtfs, viajes, pasos)
-    mostrar('Evaluando…')
-    calibrador = margen.Calibrador()
     from operadores.dbus.backend.prediccion import cabeceras as cab           # importan este módulo: aquí
     from operadores.dbus.backend.prediccion import viaje_anterior as va
     cadena = va.Cadena(gtfs)
@@ -460,6 +468,19 @@ def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar
     fechas_obs = sorted({o['fecha'] for o in obs})
     # Cada día se evalúa con la espera ajustada en los DEMÁS días; la tabla publicada usa todos
     tablas = {f: cab.ajustar(obs, excluir_fecha=f) for f in fechas_obs} if len(fechas_obs) >= 2 else None
+    return gtfs, viajes, retrasos, pasos, modelos, cadena, obs, tablas
+
+
+def ejecutar(dias=7, hasta=None, lineas=None, salida=INFORMES, dsn=None, guardar_modelo=False, calibracion=None,
+             mostrar=print, cabeceras=None):
+    """Evalúa, escribe el informe y devuelve un resumen con las métricas principales."""
+    hasta = hasta or datetime.now(timezone.utc)
+    desde = hasta - timedelta(days=dias)
+    gtfs, viajes, retrasos, pasos, modelos, cadena, obs, tablas = preparar(desde, hasta, dsn, mostrar)
+    mostrar('Evaluando…')
+    calibrador = margen.Calibrador()
+    from operadores.dbus.backend.prediccion import cabeceras as cab           # importan este módulo: aquí
+    from operadores.dbus.backend.prediccion import viaje_anterior as va
     res = evaluar(gtfs, viajes, pasos, retrasos, modelos, lineas, calibrador, tablas_cabeceras=tablas)
     mostrar('Evaluando los viajes que aún no han salido (retraso del viaje anterior y espera en cabecera)…')
     res_sig = va.evaluar(gtfs, viajes, pasos, retrasos, cadena, vueltas=(va.VUELTA_MIN_S,),

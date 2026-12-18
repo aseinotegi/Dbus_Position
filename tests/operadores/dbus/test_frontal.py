@@ -364,7 +364,8 @@ class TestPagina(unittest.TestCase):
                       "cambiarIdioma(b.dataset.idioma)"):
             self.assertIn(texto, js)
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        self.assertIn("localStorage.setItem('plataforma.idioma', nuevo);\n  location.reload();", i18n, 'elegir guarda y recarga como antes')
+        self.assertIn("localStorage.setItem('plataforma.idioma', nuevo);", i18n, 'elegir guarda el idioma')
+        self.assertNotIn('location.reload()', i18n, '#400: cambiar de idioma no recarga (perdía la ubicación en uso y lo abierto)')
         self.assertIn("localStorage.getItem('plataforma.idioma')", i18n, 'la detección automática no cambia')
 
     def test_cada_hora_dice_de_donde_sale(self):
@@ -589,9 +590,9 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
   // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
-  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     if (!fs.existsSync(`${dir}/${f}`)) continue;
-    const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+    const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{[^}]*\} from .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
   }
   await esperar();
@@ -1128,6 +1129,156 @@ html.click();
 botones[0].click();
 console.log(JSON.stringify({ htmlMarca: html.attrs['aria-current'] ?? null, marcados: botones.map((b) => b.attrs['aria-current'] ?? null), llamadas }));
 """
+
+
+class TestDatosYFuentes312(unittest.TestCase):
+    """#312 (Premios Open Data Euskadi, a1 y f2): Información dice de dónde sale cada dato, con qué licencia y su enlace, en las
+    tres lenguas; el pie del mapa nombra Open Data Euskadi y Moveuskadi (no solo Dbus) y lleva a esa sección."""
+
+    MOVEUSKADI = ('https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-'
+                  'horarios-paradas-calendario-tarifas-etc/')
+
+    def fuentes(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        info = html.split('id="vista-info"')[1].split('</section>')[0]
+        return info, {re.search(r'href="([^"]+)"', li).group(1): li
+                      for li in re.findall(r'<li>(.*?)</li>', info.split('<ul class="info-fuentes">')[1].split('</ul>')[0])}
+
+    def test_cada_fuente_con_lo_que_aporta_su_licencia_y_su_enlace_en_tres_lenguas(self):
+        info, fuentes = self.fuentes()
+        titulo = re.search(r'<h2 id="info-datos" tabindex="-1">(.*?)</h2>', info)
+        self.assertIsNotNone(titulo, 'la sección «Datos y fuentes» tiene un ancla para el pie del mapa')
+        for idioma, texto in (('es', 'Datos y fuentes'), ('eu', 'Datuak eta iturriak'), ('en', 'Data and sources')):
+            self.assertIn(f'<span lang="{idioma}">{texto}</span>', titulo.group(1))
+        licencia = {'es': 'Licencia CC BY 4.0', 'eu': 'CC BY 4.0 lizentzia', 'en': 'Licence: CC BY 4.0'}
+        esperado = {
+            self.MOVEUSKADI: licencia,                    # comprobada en su ficha de Open Data Euskadi
+            'https://data.renfe.com/': licencia,          # conjuntos de gtfsrt.renfe.com en Renfe Data: CC-BY-4.0
+            'https://www.dbizi.eus/': {'es': 'Licencia sin confirmar', 'eu': 'Lizentzia baieztatu gabe', 'en': 'Licence not confirmed'},
+            'https://dbus.eus/es/category/avisos/': {'es': 'No son datos abiertos', 'eu': 'Ez dira datu irekiak', 'en': 'Not open data'},
+            'https://www.openstreetmap.org/copyright': {'es': 'Licencia ODbL', 'eu': 'ODbL lizentzia', 'en': 'Licence: ODbL'},
+            'https://openfreemap.org': {'es': 'OpenStreetMap (ODbL)', 'eu': 'OpenStreetMap-eko datuekin (ODbL)', 'en': 'OpenStreetMap data (ODbL)'},
+        }
+        for url, textos in esperado.items():
+            self.assertIn(url, fuentes, f'falta la fuente {url}')
+            li = fuentes[url]
+            for idioma, texto in textos.items():
+                trozo = re.search(f'<span lang="{idioma}">— ([^<]+)</span>', li)
+                self.assertIsNotNone(trozo, f'{url}: sin texto en {idioma}')
+                self.assertIn(texto, trozo.group(1), f'{url} ({idioma})')
+                self.assertGreater(len(trozo.group(1).split('.')[0]), 15, f'{url} ({idioma}): dice qué aporta')
+        for li in fuentes.values():
+            for a in re.findall(r'<a [^>]*>', li):
+                self.assertRegex(a, r'href="https://[^"]+" target="_blank" rel="noopener"', 'enlaces externos en pestaña nueva')
+        self.assertNotIn('Fuentes y licencias', info, 'un solo título para las fuentes')
+
+    def test_el_pie_del_mapa_nombra_el_catalogo_y_lleva_a_datos_y_fuentes(self):
+        mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn("`<a href=\"#\" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`", mapa)
+        self.assertIn('addAttribution(credito', mapa)
+        self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Datuak: Open Data Euskadi · Moveuskadi'", i18n)
+        self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Data: Open Data Euskadi · Moveuskadi'", i18n)
+        self.assertIn("getElementById('info-datos')", mapa, 'el enlace lleva a la sección, no al principio de Información')
+        self.assertIn('>Open Data Euskadi · Moveuskadi</a>', html.split('class="atribucion"')[1].split('</p>')[0])
+        for viejo in ('Datos: operadores', 'Dbus / Open Data Euskadi'):
+            for nombre, texto in (('mapa.js', mapa), ('i18n.js', i18n), ('index.html', html)):
+                self.assertNotIn(viejo, texto, f'{nombre}: queda el pie antiguo «{viejo}»')
+
+
+class TestParaQueSirve331(unittest.TestCase):
+    """#331 (Premios, a3 y a2): «Para qué sirve» en Información, en las tres lenguas, enlaza con las metas 11.2 y 16.10 de los ODS
+    y solo dice hechos comprobables: qué transporte cubre, gratis y sin cuenta, sin ubicación, datos abiertos, tres lenguas y la
+    accesibilidad que comprueba el humo. Sin cifras inventadas."""
+
+    TITULO = {'es': 'Para qué sirve', 'eu': 'Zertarako balio du', 'en': 'What it is for'}
+    HECHOS = {
+        'es': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'urbanos', 'dBizi', 'gratis', 'no pide cuenta', 'sin compartir tu ubicación',
+               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'sin errores graves', '«Accesibilidad», abajo', 'fáciles de tocar', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
+        'eu': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'hiri-autobusak', 'dBizi', 'Doakoa', 'ez du konturik', 'kokapena partekatu gabe',
+               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'akats larririk gabe', '«Irisgarritasuna», behean', 'botoi handiak ditu, ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
+        'en': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'town buses', 'dBizi', 'free', 'no account', 'without sharing your location',
+               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'no serious errors', '“Accessibility”, below', 'easy to tap', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
+    }
+
+    def bloque(self, idioma):
+        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+        return info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
+
+    def test_para_que_sirve_en_tres_lenguas_con_hechos_y_las_metas_de_los_ods(self):
+        for idioma in ('es', 'eu', 'en'):
+            div = self.bloque(idioma)
+            self.assertIn(f'<h2>{self.TITULO[idioma]}</h2>', div, idioma)
+            seccion = div.split(f'<h2>{self.TITULO[idioma]}</h2>')[1].split('<h2>')[0]
+            for hecho in self.HECHOS[idioma]:
+                self.assertIn(hecho, seccion, f'{idioma}: falta «{hecho}»')
+            base = 'https://www.un.org/sustainabledevelopment/' + ('' if idioma == 'en' else 'es/')
+            self.assertIn(f'<a href="{base}cities/" target="_blank" rel="noopener">11.2</a>', seccion, idioma)
+            self.assertIn(f'<a href="{base}peace-justice/" target="_blank" rel="noopener">16.10</a>', seccion, idioma)
+            texto = re.sub(r'<[^>]+>', ' ', seccion).replace('un.org', '')
+            self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10', '2.1', '44'}, set(),
+                             f'{idioma}: ninguna cifra que no se pueda comprobar')
+            # Sobre el proyecto nombra el catálogo, arriba (probador de #312)
+            sobre = div.split('<h2>')[1]
+            for nombre in ('Open Data Euskadi', 'Moveuskadi'):
+                self.assertIn(nombre, sobre, idioma)
+            self.assertLess(div.index('Open Data Euskadi'), div.index(f'<h2>{self.TITULO[idioma]}</h2>'))
+
+    def test_enlaces_de_datos_y_fuentes_sin_separar_las_lineas(self):
+        # Probador de #312: con `min-height: 44px` en los enlaces cada línea con enlace se separaba de las demás. El toque sigue
+        # midiendo 44 px (relleno que el margen negativo devuelve; lo mide el humo). Probador de #382: `li { min-height: 44px }`
+        # dejaba una línea en blanco bajo las fuentes de una sola línea; la separación entre fuentes es un margen igual (el humo
+        # mide que todos los huecos sean iguales)
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        reglas = ' '.join(re.findall(r'\.info-fuentes a \{([^}]*)\}', css))
+        self.assertNotIn('min-height', reglas)
+        self.assertIn('padding: 11px 6px; margin: -11px -6px;', reglas)
+        self.assertNotRegex(css, r'\.info-fuentes li[^{]*\{[^}]*min-height', 'una altura mínima deja huecos según las líneas')
+        self.assertIn('.info-fuentes li + li { margin-top: 22px; }', css)
+
+
+class TestDeclaracionAccesibilidad315(unittest.TestCase):
+    """#315 (Premios, e3): Información dice el nivel WCAG que se busca, qué se comprueba (axe-core en el humo, 44 px, el probador,
+    que es un agente de IA) y lo que falta, en las tres lenguas, sin afirmar certificación ni conformidad."""
+
+    TEXTOS = {
+        'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
+                                 '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'usan Chromium', 'solo la ha probado el autor, a mano', 'alto contraste', 'se pisan',
+                                 'letra del sistema muy grande', 'tapen el elemento enfocado (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
+        'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
+                                   '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'Chromium erabiltzen', 'egileak bakarrik probatu du, eskuz', 'kontraste handiko', 'elkarren gainean',
+                                   'letra oso handia', 'ez estaltzea (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
+        'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
+                                 '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'use Chromium', 'only the author has tried it, by hand', 'high-contrast', 'talk over each other',
+                                 'very large system text', 'hide the focused element (pending)', 'last GPS fix', 'without a border of enough contrast')),
+    }
+    # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
+    PROHIBIDO = re.compile(r'\b(cumple|conforme|conformidad|certificad|certifica |accesible al 100|betetzen|ziurtatu|complies|compliant|'
+                           r'conformance|certified|EN 301 549|Real Decreto|RD 1112|Directiva)', re.I)
+
+    def test_declaracion_en_tres_lenguas_con_nivel_comprobaciones_y_limites(self):
+        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+        for idioma, (titulo, frases) in self.TEXTOS.items():
+            div = info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
+            self.assertIn(f'<h2>{titulo}</h2>', div, idioma)
+            seccion = div.split(f'<h2>{titulo}</h2>')[1].split('<h2>')[0]
+            for frase in frases:
+                self.assertIn(frase, seccion, f'{idioma}: falta «{frase}»')
+            self.assertGreaterEqual(seccion.count('<li>'), 7, f'{idioma}: las limitaciones conocidas, una por una')
+            self.assertIsNone(self.PROHIBIDO.search(re.sub(r'<[^>]+>', ' ', seccion)), f'{idioma}: no se afirma conformidad')
+            self.assertNotIn('mailto:', seccion, f'{idioma}: sin datos de contacto nuevos (remite al de abajo)')
+            # Probador de #388: el director la ha probado en su iPhone (diario, v0.67.13), y sin jerga del equipo
+            self.assertIsNone(re.search(r'móvil de verdad|benetako mugikor|real phone|barra inferior|beheko barra|bottom bar|'
+                                        r'filas de carga|kargatzeko errenkadak|loading rows|la hoja\b|the sheet', seccion), idioma)
+            self.assertLess(div.index(f'<h2>{titulo}</h2>'), div.index('mailto:'), f'{idioma}: el contacto al que remite está debajo')
+        # Lo que dice que se comprueba lo comprueba el humo: si deja de pasar axe con WCAG 2.1 A/AA o de medir los 44 px, la
+        # declaración mentiría
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn("values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']", humo)
+        self.assertIn('(mínimo 44×44)', humo)
+        self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
+        self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
 
 
 class TestInformacionJs(unittest.TestCase):
@@ -2068,7 +2219,8 @@ class TestListaDePilaJs(unittest.TestCase):
 
     def test_titulo_y_subtitulo_con_el_numero_de_paradas(self):
         self.assertIn('<h3 class="pila-titulo" tabindex="-1">3 paradas aquí</h3>', self.s['html'])
-        self.assertIn('Toca una parada para ver todas sus salidas', self.s['html'])
+        self.assertNotIn('Toca una parada para ver todas sus salidas', self.s['html'], '#391: sin subtítulo: el título y las tarjetas bastan')
+        self.assertNotIn('pila-sub', self.s['html'])
         self.assertNotIn('lo que falta', self.s['html'])
 
     def test_se_abre_como_una_parada_sin_acercar_el_mapa_y_con_el_foco_en_el_titulo(self):
@@ -2094,12 +2246,12 @@ class TestListaDePilaJs(unittest.TestCase):
     def test_la_cadena_nueva_esta_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         for clave, eu, en in (('{n} paradas aquí', '{n} geltoki hemen', '{n} stops here'),
-                              ('{n} paradas aquí: {lista}', '{n} geltoki hemen: {lista}', '{n} stops here: {lista}'),
-                              ('Toca una parada para ver todas sus salidas', 'Ukitu geltoki bat bere irteera guztiak ikusteko', 'Tap a stop to see all its departures')):
+                              ('{n} paradas aquí: {lista}', '{n} geltoki hemen: {lista}', '{n} stops here: {lista}')):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
             for traduccion in (eu, en):
                 if traduccion:
                     self.assertIn(f"'{clave}': '{traduccion}'", i18n)
+        self.assertNotIn("'Toca una parada para ver todas sus salidas':", i18n, '#391: el subtítulo se fue y su texto con él')
 
     def test_tocar_la_cabecera_de_una_tarjeta_abre_la_ficha_de_esa_parada(self):
         self.assertEqual(self.s['abiertas'], ['dbus:12'], 'la 2.ª tarjeta (data-i=1) es la parada dbus:12')
@@ -2414,6 +2566,12 @@ console.log(JSON.stringify({
   tipos: [...w.htmlOpcionesBienvenida().matchAll(/g-(\w+) t-(\w+)/g)].map((m) => `${m[1]}:${m[2]}`).join(),
   hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
   recoge: [h.recogeAlTocarMapa(true), h.recogeAlTocarMapa(false), h.recogeAlTocarMapa(undefined)],
+  teclado: [
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 0, height: 844 }),      // sin teclado: nada que mover
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 0, height: 508 }),      // teclado de 336 px en un iPhone de 844
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 120, height: 400 }),    // iOS desplazó lo visible para enseñar el campo
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, null),                                // navegador sin visualViewport
+  ],
   toque: (() => {
     const cola = []; let n = 0, hechos = 0;
     const plazo = (f, ms) => { cola.push({ id: ++n, f, ms }); return n; };
@@ -2488,6 +2646,12 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertIn('No hay líneas que coincidan', s['rejilla'][0])
         self.assertIn('aria-selected="true"', s['rejilla'][1])
         self.assertEqual(s['rejilla'][1].count('disabled'), 2, 'sin GPS: ni se abre ni se marca')
+
+    def test_con_el_teclado_abierto_la_hoja_sube_hasta_su_borde_y_cabe_en_lo_visible(self):
+        sin, teclado, desplazado, sin_api = self.salida()['teclado']
+        self.assertEqual(teclado, {'abajo': 272, 'alto': 424}, '#386: el borde de abajo, sobre el teclado; el alto, lo que queda a la vista')
+        self.assertEqual(desplazado, {'abajo': 260, 'alto': 392}, 'con lo visible desplazado, la hoja no sube por encima de su borde de arriba')
+        self.assertEqual((sin, sin_api), (None, None), 'sin teclado (o sin la API) la hoja no se mueve')
 
     def test_bienvenida_ofrece_cada_transporte_con_su_icono(self):
         s = self.salida()
@@ -2780,9 +2944,10 @@ class TestTusParadasJs(unittest.TestCase):
 
     def test_tus_paradas_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas', 'a menos de {r}',
+        for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas',
                       'No se pudo guardar la parada en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
+        self.assertNotIn("'a menos de {r}':", i18n, '#391: sin «Cerca de ti · a menos de 1 km» visible, la clave sobra')
 
 
 # #150 S2: «seguimiento» (seguimiento.js). Qué vehículo se elige y qué se dibuja, con un Leaflet de mentira que anota las capas.
@@ -2934,7 +3099,10 @@ const nombreFoco = () => (document.activeElement === e['#pb-cerrar'] ? 'cerrar' 
 
 const registro = [];
 const ventana = {}; globalThis.window = { innerWidth: 390, addEventListener: (ev, f) => { ventana[ev] = f; } };
-const historial = { state: null, pushState(s) { this.state = s; registro.push('push'); }, back() { this.state = null; registro.push('back'); setImmediate(() => ventana.popstate?.()); } };
+globalThis.addEventListener = (ev, f) => { ventana[ev] = f; };      // capa.js (#366) escucha Atrás en la ventana
+// replaceState anota si deja la entrada libre (cierre con ✕); back() no debe llamarse nunca (#366)
+const historial = { state: null, pushState(s) { this.state = s; registro.push('push'); }, replaceState(s) { this.state = s; registro.push(s.seguir === 'libre' ? 'libre' : 'reusa'); },
+  back() { registro.push('back'); } };
 globalThis.history = historial;
 const temporizadores = [];
 globalThis.setTimeout = (f, ms) => { temporizadores.push({ f, ms }); return temporizadores.length; }; globalThis.clearTimeout = () => {};
@@ -2997,8 +3165,8 @@ toca({ ...ds, operador: '' });
 const sinOperador = e['#pb-abrir'].disabled;
 // Atrás y subir la hoja
 toca(ds); registro.splice(0);
-historial.state = { seguir: true };
-ventana.popstate();
+historial.state = {};      // Atrás: la entrada anterior, sin la marca del seguimiento
+ventana.popstate({});
 const atras = { seguido: estado.seguido, oculta: e['#pildora-bus'].hidden, registro: registro.splice(0) };
 toca(ds); registro.splice(0);
 s.cerrar({ hoja: false });
@@ -3036,7 +3204,12 @@ document.body.dataset.vista = 'cerca'; registro.splice(0); filasEnPantalla.lengt
 toca(ds); e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
 const cercaFocoPropio = nombreFoco();      // Favoritos (oculta) tiene una fila con el mismo viaje: no roba el foco
 const cercaSigueIgual = registro.splice(0).filter((x) => x.startsWith('vista ') && x !== 'vista 43.3 15');
+// #366: 20 veces seguir y cerrar con ✕ en el mismo turno: reutiliza su entrada y nunca vuelve atrás desde el código
+for (let k = 0; k < 20; k++) { toca(ds); e['#pb-cerrar'].oyentes.click(); }
+const veinte = { push: registro.filter((x) => x === 'push').length, back: registro.filter((x) => x === 'back').length, abierto: !!estado.seguido };
+registro.splice(0);
 console.log(JSON.stringify({
+  veinte,
   favoritos: { favAbre, favCierra, favSinFila, favSinViaje, favFocoPropio, cercaFocoPropio, cercaSigueIgual },
   fila: [seg, m.seguimientoDeFila({ ...ds, viaje: '' }), m.seguimientoDeFila(null), m.seguimientoDeFila({ ...ds, posicion: '0' }).posicion],
   reubicar: {
@@ -3154,13 +3327,16 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual(c['otraParada'], 'v2')
         self.assertNotEqual(c['enRepeticion'], 'pasado', 'en repetición los viajes no se comparan con el reloj del servidor')
 
+    def test_veinte_ciclos_de_seguir_sin_back_y_sin_apilar_366(self):
+        self.assertEqual(self.s['veinte'], {'push': 0, 'back': 0, 'abierto': False}, 'reutiliza la entrada libre del seguimiento anterior, sin back()')
+
     def test_cerrar_devuelve_la_vista_la_hoja_y_las_capas_y_atras_hace_lo_mismo(self):
         c = self.s['ciclo']
         self.assertTrue(c['cerrado']['oculta'])
         self.assertIsNone(c['cerrado']['seguido'])
-        self.assertEqual(c['cerrado']['registro'], ['back', '+1', '+2', 'repintar', 'vista 43.3 15', 'hoja true'])
+        self.assertEqual(c['cerrado']['registro'], ['libre', '+1', '+2', 'repintar', 'vista 43.3 15', 'hoja true'], 'el ✕ deja libre la entrada, sin back() (#366)')
         self.assertIsNone(c['atras']['seguido'])
-        self.assertNotIn('back', c['atras']['registro'], 'si el cierre viene de Atrás, no se vuelve a retroceder')
+        self.assertFalse({'back', 'libre'} & set(c['atras']['registro']), 'si el cierre viene de Atrás, no se toca el historial')
         self.assertIn('hoja true', c['atras']['registro'])
         self.assertNotIn('hoja true', c['alSubir'], 'al subir la hoja ya está abierta: no se vuelve a abrir')
         self.assertIn('vista 43.3 15', c['alSubir'])
@@ -4194,6 +4370,25 @@ class TestToquesParadasJs(unittest.TestCase):
             self.assertEqual(ultimo(visible), 'auto', f'{visible}: lo que se ve del bus sigue abriendo el bus')
 
 
+class TestAvisoZoomNoTapaActivar368(unittest.TestCase):
+    """#368 (3), probador de #349: en el móvil, «Acerca el mapa para ver las paradas» salía en la fila de ⌖ y tapaba «Activar ubicación».
+    Se arregla con la posición (no con el tiempo): en el móvil, el aviso va bajo la fila de los controles de arriba. Las cajas reales, en el
+    humo `comprobar_aviso_no_tapa_activar` (360 y 390 px, es y eu, con y sin ubicación)."""
+
+    @staticmethod
+    def _px(valor):
+        return sum(float(x) for x in re.findall(r'(-?\d+(?:\.\d+)?)px', valor))
+
+    def test_en_el_movil_el_aviso_va_bajo_la_fila_de_los_controles(self):
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        movil = ''.join(re.findall(r'@media \(max-width: 899px\) \{((?:[^{}]|\{[^{}]*\})*)\}', css))
+        tops = re.findall(r'\.aviso-zoom \{ top: ([^;]+);', movil)
+        self.assertTrue(tops, 'hay una posición del aviso para el móvil')
+        arriba = self._px(re.findall(r'\.controles-arriba \{ top: ([^;]+);', css)[-1])
+        alto = self._px(re.findall(r'\.control \{ width: \d+px; height: (\d+px);', css)[-1])
+        self.assertGreaterEqual(self._px(tops[-1]), arriba + alto + 8, 'el aviso empieza por debajo de ⌖ («Activar ubicación»)')
+
+
 if __name__ == '__main__':
     unittest.main()
 
@@ -4208,32 +4403,33 @@ const poner = (lengua) => {
   globalThis.t = (k, p) => ctx.t(k, p);
 };
 poner('es');
-const ce = await import(raiz + '/cerca.js');
-const CLAVE = ce.CLAVE_PUNTO;
+const ce = await import(raiz + '/cerca.js'), og = await import(raiz + '/origen.js');
+const CLAVE = og.CLAVE_PUNTO;
 const MADRID = { lat: 40.4168, lon: -3.7038 }, DONOSTIA = { lat: 43.3, lon: -1.98 };
 
 // 1) Lo puro
 const lugar = { lat: 43.3, lon: -1.98, nombre: 'Centro del mapa', origen: 'centro' };
 const origenes = {
-  lugarYUbicacion: ce.origenCerca({ punto: lugar, yo: DONOSTIA }).tipo,
-  ubicacion: ce.origenCerca({ punto: null, yo: DONOSTIA }).tipo,
-  madrid: ce.origenCerca({ punto: null, yo: MADRID }).tipo,
-  soloYoDelEnlace: ce.origenCerca({ punto: null, yo: { lat: 1, lon: 1, simulada: true } }).tipo,
-  nada: ce.origenCerca({ punto: null, yo: null }).tipo,
-  lugarSinUbicacion: ce.origenCerca({ punto: lugar, yo: null }).tipo,
+  lugarYUbicacion: og.origenActual({ punto: lugar, modo: 'lugar', yo: DONOSTIA }).tipo,
+  ubicacion: og.origenActual({ punto: null, yo: DONOSTIA }).tipo,
+  madrid: og.origenActual({ punto: null, yo: MADRID }).tipo,
+  soloYoDelEnlace: og.origenActual({ punto: null, yo: { lat: 1, lon: 1, simulada: true } }).tipo,
+  nada: og.origenActual({ punto: null, yo: null }).tipo,
+  lugarSinUbicacion: og.origenActual({ punto: lugar, modo: 'lugar', yo: null }).tipo,
 };
-const panel = (ubicacion, yo = null) => ce.textoPanel({ ubicacion, yo });
-const textos = { pendiente: panel('pendiente'), ok: panel('ok'), denegada: panel('denegada'), fallo: panel('fallo'), noDisponible: panel('no-disponible'), fuera: panel('ok', MADRID) };
-const valido = (o) => ce.lugarValido(o) !== null;
+const panel = (ubicacion, fuera = false) => ce.textoPanel({ ubicacion, fuera });
+const textos = { pendiente: panel('pendiente'), ok: panel('ok'), denegada: panel('denegada'), fallo: panel('fallo'), noDisponible: panel('no-disponible'), fuera: panel('ok', true) };
+const valido = (o) => og.lugarValido(o) !== null;
 const validacion = {
   bueno: valido(lugar), nulo: valido(null), cadena: valido({ ...lugar, lat: '43.3' }), nan: valido({ ...lugar, lat: NaN }), infinito: valido({ ...lugar, lon: Infinity }),
   madrid: valido({ ...lugar, ...MADRID }), nombre80: valido({ ...lugar, nombre: 'x'.repeat(80) }), nombre81: valido({ ...lugar, nombre: 'x'.repeat(81) }),
   vacio: valido({ ...lugar, nombre: '  ' }), numero: valido({ ...lugar, nombre: 5 }), origen: valido({ ...lugar, origen: 'otro' }), busqueda: valido({ ...lugar, origen: 'busqueda' }),
-  limpia: Object.keys(ce.lugarValido({ ...lugar, extra: 1 })).sort(),
+  limpia: Object.keys(og.lugarValido({ ...lugar, extra: 1 })).sort(),
 };
-const centrar = { normal: ce.centrarAlPrimerFix({ dentro: true }), conLugar: ce.centrarAlPrimerFix({ dentro: true, punto: lugar }), fuera: ce.centrarAlPrimerFix({ dentro: false }), tramo: ce.centrarAlPrimerFix({ dentro: true, tramoEncuadrado: true }) };
-const titulos = { fuera: ce.tituloCerca('panel', 0, 'ok', MADRID).resumen, uno: ce.tituloCerca('lugar', 1, 'ok').resumen, tres: ce.tituloCerca('lugar', 3, 'ok').resumen, tuyo: ce.tituloCerca('ubicacion', 3, 'ok').resumen,
-  panelPendiente: ce.tituloCerca('panel', 0, 'pendiente').resumen, panelSin: ce.tituloCerca('panel', 0, 'denegada').resumen };
+const centrar = { normal: og.centrarAlPrimerFix({ dentro: true }), conLugar: og.centrarAlPrimerFix({ dentro: true, punto: true }), fuera: og.centrarAlPrimerFix({ dentro: false }), tramo: og.centrarAlPrimerFix({ dentro: true, tramoEncuadrado: true }) };
+const LUGAR = { tipo: 'lugar' }, GPS = { tipo: 'gps' }, NINGUNO = { tipo: 'ninguno' }, FUERA = { tipo: 'ninguno', fuera: true };
+const titulos = { fuera: ce.tituloCerca(FUERA, 0, 'ok').resumen, uno: ce.tituloCerca(LUGAR, 1, 'ok').resumen, tres: ce.tituloCerca(LUGAR, 3, 'ok').resumen, tuyo: ce.tituloCerca(GPS, 3, 'ok').resumen,
+  panelPendiente: ce.tituloCerca(NINGUNO, 0, 'pendiente').resumen, panelSin: ce.tituloCerca(NINGUNO, 0, 'denegada').resumen };
 const par = { id: 'dbus:1', nombre: 'Boulevard', grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98 };
 const tarjeta = (m, deLugar) => ce.htmlTarjetaCerca({ ...par, distancia_m: m }, 0, deLugar).replace(/<[^>]+>/g, ' ').replace(/Cargando…/, '').replace(/\s+/g, ' ').trim();
 const tarjetas = { lugar240: tarjeta(240, true), lugar10: tarjeta(10, true), lugar29: tarjeta(29, true), lugar30: tarjeta(30, true), tuya240: tarjeta(240, false) };
@@ -4247,6 +4443,11 @@ const el = (s) => (els[s] ||= { hidden: false, textContent: '', innerHTML: '', c
   addEventListener(e, f) { els[s].listeners[e] = f; }, getBoundingClientRect: () => rects[s] || { top: 0, bottom: 0, height: 0, width: 0 }, focus() { enfocados.push(s); }, querySelectorAll: () => [], closest: () => null, contains: () => false });
 globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'cerca' } }, activeElement: null };
 globalThis.window = { isSecureContext: true };
+// Eventos de `window` (EVENTO_DONDE): cada montaje empieza sin oyentes
+let oyentes = {};
+globalThis.addEventListener = (e, f) => (oyentes[e] ||= []).push(f);
+globalThis.dispatchEvent = (ev) => (oyentes[ev.type] || []).forEach((f) => f(ev));
+globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o?.detail; } };
 Object.defineProperty(globalThis, 'navigator', { value: { geolocation: {} }, configurable: true });
 globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
 const L = { latLng: (a, b) => ({ lat: a, lng: b }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
@@ -4255,6 +4456,7 @@ const botas = [['a', 43.3003], ['b', 43.3006], ['c', 43.3009], ['d', 43.3012]].m
 const MAPA = { getCenter: () => ({ lat: 43.3, lng: -1.98 }), fitBounds() {}, setView() {}, getZoom: () => 15 };
 const montar = (almacen, extra = {}, mapa = MAPA) => {
   globalThis.localStorage = almacen;
+  oyentes = {};
   const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers() { this.layers.length = 0; } }, cerca: null, cercaTimer: null, puntoCerca: null, ubicacion: 'pendiente', cercaTitulo: null,
     todas: botas, datos: null, ...extra };
   const log = { favoritas: 0, vistas: [] };
@@ -4267,51 +4469,50 @@ const vista = (v) => { document.body.dataset.vista = v; };
 const nota = () => el('#cerca-nota').textContent;
 const marcas = (estado) => ({ elegido: estado.capaCerca.layers.filter((m) => m.o.icon.html.includes('punto-elegido')).length,
   numeradas: estado.capaCerca.layers.filter((m) => m.o.icon.className === 'cerca-marca').length, yo: estado.capaCerca.layers.filter((m) => /class="yo"/.test(m.o.icon.html)).length });
+// Desde #322 el centro del mapa no se elige con ningún control: estas pruebas eligen un lugar como lo hará el selector (#296)
+const elegirCentro = (cerca) => cerca.elegirLugar({ lat: 43.3, lon: -1.98, nombre: 'Centro del mapa', origen: 'centro' });
 const flujo = {};
 
 // Arranque: panel utilizable, «Buscando…», con el botón del centro y sin reintento
 {
   const { estado, cerca } = montar(mem());
   cerca.cargarCercanas(true);
-  flujo.arranque = { nota: nota(), panelOculto: el('#cerca-panel').hidden, reintentoOculto: el('#cerca-reintentar').hidden, titulo: estado.cercaTitulo.resumen };
+  flujo.arranque = { nota: nota(), panelOculto: el('#cerca-panel').hidden, titulo: estado.cercaTitulo.resumen };
   cerca.errorUbicacion({ code: 1 });
-  flujo.denegada = { u: estado.ubicacion, nota: nota(), reintentoOculto: el('#cerca-reintentar').hidden };
+  flujo.denegada = { u: estado.ubicacion, nota: nota() };
   cerca.errorUbicacion({ code: 3 });
-  flujo.falloSinPosicion = { u: estado.ubicacion, nota: nota(), reintentoOculto: el('#cerca-reintentar').hidden };
-  // Elegir el centro del mapa
+  flujo.falloSinPosicion = { u: estado.ubicacion, nota: nota() };
+  // Elegir un lugar
   enfocados = [];
-  el('#cerca-centro').listeners.click();
+  elegirCentro(cerca);
   const guardado = JSON.parse(globalThis.localStorage.getItem(CLAVE));
   flujo.elegido = { yo: estado.yo, punto: estado.puntoCerca, guardado, origen: estado.cerca.origen, n: estado.cerca.paradas.length, nota: nota(), foco: [...enfocados],
-    marcas: marcas(estado), lista: el('#cerca-lista').innerHTML, resumen: estado.cercaTitulo.resumen, cambiarOculto: el('#cerca-cambiar').hidden, usarYoOculto: el('#cerca-usar-yo').hidden,
-    panelOculto: el('#cerca-panel').hidden, accionesOcultas: el('#cerca-acciones').hidden };
-  // Llega la ubicación con la lista del lugar en pantalla: la lista no cambia, se ofrece «Usar mi ubicación» y se borra la clave
+    marcas: marcas(estado), lista: el('#cerca-lista').innerHTML, resumen: estado.cercaTitulo.resumen, panelOculto: el('#cerca-panel').hidden };
+  flujo.elegido.modo = globalThis.localStorage.getItem(og.CLAVE_MODO);
+  // Llega la ubicación con la lista del lugar en pantalla: el lugar manda (#295) y la lista no cambia; tu posición, con el botón de ubicación
+  // del mapa o la fila «Ubicación actual» de «Desde dónde» (#386), que acaban en usarGps
   const lista = estado.cerca;
   cerca.marcarYo(DONOSTIA.lat, DONOSTIA.lon, false);
-  flujo.llegaUbicacionConLista = { misma: estado.cerca === lista, origen: estado.cerca.origen, clave: globalThis.localStorage.getItem(CLAVE), punto: !!estado.puntoCerca,
-    usarYoOculto: el('#cerca-usar-yo').hidden, cambiarOculto: el('#cerca-cambiar').hidden, u: estado.ubicacion };
+  flujo.llegaUbicacionConLista = { misma: estado.cerca === lista, origen: estado.cerca.origen, clave: !!globalThis.localStorage.getItem(CLAVE), punto: !!estado.puntoCerca, u: estado.ubicacion };
   enfocados = [];
-  el('#cerca-usar-yo').listeners.click();
-  flujo.usarMiUbicacion = { punto: estado.puntoCerca, origen: estado.cerca.origen, nota: nota(), foco: [...enfocados], accionesOcultas: el('#cerca-acciones').hidden };
+  cerca.usarGps();
+  flujo.usarMiUbicacion = { punto: !!estado.puntoCerca, clave: !!globalThis.localStorage.getItem(CLAVE), modo: globalThis.localStorage.getItem(og.CLAVE_MODO), origen: estado.cerca.origen, nota: nota() };
 }
-// Cambiar de lugar: vuelve el panel, sin lista, sin marcas y sin clave, con el foco en la nota
+// #391: sin origen ya no hay «Dinos dónde estás para ver paradas» (la caja y la píldora lo piden): cerca.js no le pone oyente
+{
+  const { cerca } = montar(mem());
+  cerca.cargarCercanas(true);
+  flujo.dinos = { oyente: typeof el('#cerca-dinos').listeners.click === 'function' };
+  el('#cerca-acerca').listeners.click?.();
+}
+// Llega la ubicación fuera de la vista Cerca: el lugar elegido sigue mandando (#295: hasta tocar ⌖)
 {
   const { estado, cerca } = montar(mem());
   cerca.cargarCercanas(true);
-  el('#cerca-centro').listeners.click();
-  enfocados = [];
-  el('#cerca-cambiar').listeners.click();
-  flujo.cambiar = { punto: estado.puntoCerca, clave: globalThis.localStorage.getItem(CLAVE), cerca: estado.cerca, lista: el('#cerca-lista').innerHTML, marcas: estado.capaCerca.layers.length,
-    panelOculto: el('#cerca-panel').hidden, foco: [...enfocados], nota: nota() };
-}
-// Llega la ubicación fuera de la vista Cerca: el lugar se descarta (memoria y clave)
-{
-  const { estado, cerca } = montar(mem());
-  cerca.cargarCercanas(true);
-  el('#cerca-centro').listeners.click();
+  elegirCentro(cerca);
   vista('mapa');
   cerca.marcarYo(DONOSTIA.lat, DONOSTIA.lon, false);
-  flujo.fueraDeCerca = { punto: estado.puntoCerca, clave: globalThis.localStorage.getItem(CLAVE), cerca: estado.cerca };
+  flujo.fueraDeCerca = { punto: !!estado.puntoCerca, clave: !!globalThis.localStorage.getItem(CLAVE), origen: estado.cerca?.origen };
   vista('cerca');
   cerca.cargarCercanas(true);
   flujo.alVolver = { origen: estado.cerca.origen, nota: nota() };
@@ -4351,14 +4552,14 @@ const flujo = {};
   cerca.marcarYo(MADRID.lat, MADRID.lon, false);
   flujo.madrid = { titulo: estado.cercaTitulo.resumen, nota: nota(), cerca: estado.cerca, lista: el('#cerca-lista').innerHTML, marcas: estado.capaCerca.layers.length, panelOculto: el('#cerca-panel').hidden, favoritas: log.favoritas };
 }
-// Ubicación real fuera de Gipuzkoa con un lugar en pantalla: no es «útil», así que se ve «Cambiar de lugar», no «Usar mi ubicación», y la clave se conserva
+// Ubicación real fuera de Gipuzkoa con un lugar en pantalla: no es «útil», así que el lugar sigue mandando y la clave se conserva
 {
   const { estado, cerca } = montar(mem());
   cerca.cargarCercanas(true);
-  el('#cerca-centro').listeners.click();
+  elegirCentro(cerca);
   const lista = estado.cerca;
   cerca.marcarYo(MADRID.lat, MADRID.lon, false);
-  flujo.madridConLugar = { misma: estado.cerca === lista, clave: !!globalThis.localStorage.getItem(CLAVE), punto: !!estado.puntoCerca, cambiarOculto: el('#cerca-cambiar').hidden, usarYoOculto: el('#cerca-usar-yo').hidden, origen: estado.cerca.origen };
+  flujo.madridConLugar = { misma: estado.cerca === lista, clave: !!globalThis.localStorage.getItem(CLAVE), punto: !!estado.puntoCerca, origen: estado.cerca.origen };
 }
 // La marca no queda bajo la hoja: el centro es el de la parte visible y, tras pintar, el mapa sube hasta que la marca queda sobre ella (sin cambiar el zoom)
 {
@@ -4370,7 +4571,7 @@ const flujo = {};
       latLngToContainerPoint: () => ({ x: 195, y: yMarca }), panBy: (d, o) => pans.push([d, o]), setZoom: () => zooms.push(1), fitBounds: (b, o) => zooms.push(o.animate) };
     const { cerca } = montar(mem(), {}, mapa);
     cerca.cargarCercanas(true);
-    el('#cerca-centro').listeners.click();
+    elegirCentro(cerca);
     return { pedidos, pans, animarFit: zooms };
   };
   flujo.sobreLaHoja = { tapada: prueba(395), libre: prueba(200) };
@@ -4397,13 +4598,36 @@ const flujo = {};
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
-  lenguas[l] = { fuera: t(ce.textoPanel({ ubicacion: 'ok', yo: MADRID }).clave), denegada: t(textos.denegada.clave), fallo: t(textos.fallo.clave), noDisp: t(textos.noDisponible.clave),
-    centro: t('Usar el centro del mapa'), reintento: t('Volver a buscar mi ubicación'), cambiar: t('Cambiar de lugar'), usar: t('Usar mi ubicación'), nombre: t('Centro del mapa'),
-    uno: ce.tituloCerca('lugar', 1, 'ok').resumen, varios: ce.tituloCerca('lugar', 4, 'ok').resumen, lugarElegido: t('Lugar elegido'), aqui: t('Estás aquí'), ubicacionElegida: t('Ubicación elegida'),
-    sin: t('Sin tu ubicación: elige un lugar'), tituloFuera: ce.tituloCerca('panel', 0, 'ok', MADRID).resumen };
+  lenguas[l] = { fuera: t(ce.textoPanel({ ubicacion: 'ok', fuera: true }).clave), denegada: t(textos.denegada.clave), fallo: t(textos.fallo.clave), noDisp: t(textos.noDisponible.clave),
+    cambiar: t('Cerca de {sitio}', { sitio: 'Gros' }), nombre: t('Centro del mapa'),
+    uno: ce.tituloCerca(LUGAR, 1, 'ok').resumen, varios: ce.tituloCerca(LUGAR, 4, 'ok').resumen, lugarElegido: t('Lugar elegido'), aqui: t('Estás aquí'), ubicacionElegida: t('Ubicación elegida'),
+    sin: t('Sin tu ubicación: elige un lugar'), tituloFuera: ce.tituloCerca(FUERA, 0, 'ok').resumen };
 }
-console.log(JSON.stringify({ centrar, origenes, textos, validacion, titulos, tarjetas, flujo, lenguas }));
+// #349 C (revisor de #361): la fila «Cerca de …» con lo que nombra la chincheta, en las tres lenguas: la parada sin «Junto a» y el punto del mapa
+const cercaDe = {};
+for (const l of ['es', 'eu', 'en']) {
+  poner(l);
+  const { estado, cerca } = montar(mem());
+  cerca.cargarCercanas(true);
+  cerca.elegirLugar({ lat: 43.3216, lon: -1.9851, nombre: 'Par Uno', origen: 'parada' });
+  const parada = { fila: ce.textoCercaDe(estado.puntoCerca), nota: nota() };
+  cerca.elegirLugar({ lat: 43.31, lon: -1.96, nombre: 'Punto del mapa', origen: 'mapa' });
+  cercaDe[l] = { parada, mapa: { fila: ce.textoCercaDe(estado.puntoCerca), nota: nota() }, origen: estado.puntoCerca.origen,
+    cab: ce.htmlTarjetaCerca({ id: 'dbus:1', nombre: 'Boulevard 19', grupo: 'dbus', tipo: 'bus', distancia_m: 100 }, 0, false) };
+}
+console.log(JSON.stringify({ centrar, origenes, textos, validacion, titulos, tarjetas, flujo, lenguas, cercaDe }));
 """
+
+
+# #386: lo que se retiró de Cerca con la caja «Desde dónde / A dónde» (y sus textos)
+RETIRADOS_386 = ('cerca-donde', 'cerca-usar-yo', 'cerca-reintentar', 'cerca-acciones', 'adv-usar-yo')
+
+
+def sin_retirados_386(prueba, motivo):
+    html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+    prueba.assertEqual([x for x in RETIRADOS_386 if f'id="{x}"' in html], [], motivo)
+    i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+    prueba.assertEqual([x for x in ('Usar mi ubicación', 'Volver a buscar mi ubicación') if f"'{x}':" in i18n], [], motivo)
 
 
 class TestCercaDesdeUnLugar(unittest.TestCase):
@@ -4426,12 +4650,12 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
 
     def test_origen_de_cerca_lugar_antes_que_ubicacion_antes_que_panel(self):
         o = self.s['origenes']
-        self.assertEqual(o, {'lugarYUbicacion': 'lugar', 'ubicacion': 'ubicacion', 'madrid': 'panel', 'soloYoDelEnlace': 'ubicacion', 'nada': 'panel', 'lugarSinUbicacion': 'lugar'},
+        self.assertEqual(o, {'lugarYUbicacion': 'lugar', 'ubicacion': 'gps', 'madrid': 'ninguno', 'soloYoDelEnlace': 'gps', 'nada': 'ninguno', 'lugarSinUbicacion': 'lugar'},
                          'fuera de Gipuzkoa cuenta como sin ubicación; ?yo= (simulada) sí es una ubicación útil')
 
     def test_el_panel_dice_cada_estado_y_solo_ofrece_reintento_tras_un_fallo_temporal(self):
         t = self.s['textos']
-        self.assertEqual(t['pendiente'], {'clave': 'Buscando tu ubicación…', 'reintento': False})
+        self.assertEqual(t['pendiente'], {'clave': 'Buscando tu ubicación…', 'reintento': False, 'sr': True}, '#391: buscando, solo para el lector')
         self.assertEqual(t['ok']['clave'], 'Buscando tu ubicación…')
         self.assertIn('No tenemos permiso', t['denegada']['clave'])
         self.assertFalse(t['denegada']['reintento'], 'sin permiso el navegador no vuelve a preguntar: sin reintento')
@@ -4456,11 +4680,12 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
 
     def test_las_tarjetas_de_un_lugar_no_dicen_min_a_pie_y_a_menos_de_30_m_solo_el_operador(self):
         t = self.s['tarjetas']
-        self.assertTrue(t['lugar240'].endswith('Dbus · 240 m'), t['lugar240'])
+        # #349: el operador y el «a» van para el lector (en .sr); se ve «240 m» en la línea del nombre
+        self.assertTrue(t['lugar240'].endswith('Dbus , a 240 m'), t['lugar240'])
         self.assertNotIn('min a pie', t['lugar240'])
         for corto in ('lugar10', 'lugar29'):
             self.assertTrue(t[corto].endswith('Dbus'), t[corto])
-        self.assertTrue(t['lugar30'].endswith('Dbus · 30 m'), t['lugar30'])
+        self.assertTrue(t['lugar30'].endswith('Dbus , a 30 m'), t['lugar30'])
         self.assertIn('min a pie', t['tuya240'], 'la lista de tu ubicación sigue como siempre')
 
     def test_elegir_el_centro_nunca_toca_estado_yo_y_pinta_la_lista_con_sus_marcas(self):
@@ -4468,50 +4693,50 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertIsNone(e['yo'], 'el lugar no es tu ubicación')
         self.assertEqual(e['punto'], {'lat': 43.3, 'lon': -1.98, 'nombre': 'Centro del mapa', 'origen': 'centro'})
         self.assertEqual(e['guardado'], e['punto'], 'se guarda en el móvil')
+        self.assertEqual(e['modo'], 'lugar', 'lo elegido a mano manda (#295), también guardado en el móvil')
         self.assertEqual((e['origen'], e['n']), ('lugar', 4))
-        self.assertEqual(e['nota'], 'Centro del mapa · a menos de 1 km')
+        self.assertEqual(e['nota'], 'Cerca de Centro del mapa', '#349: «Cerca de …», sin «a menos de 1 km»')
         self.assertEqual(e['marcas'], {'elegido': 1, 'numeradas': 4, 'yo': 0})
         self.assertNotIn('min a pie', e['lista'])
         self.assertEqual(e['resumen'], '4 paradas cerca del lugar elegido')
         self.assertEqual(e['foco'], ['#cerca-nota'], 'tras la acción, el foco va a la nota')
-        self.assertEqual((e['panelOculto'], e['accionesOcultas'], e['cambiarOculto'], e['usarYoOculto']), (True, False, False, True))
+        # #386: el lugar lo dice la línea «Desde dónde» de la caja: ni «Cerca de …» ni «Usar mi ubicación» bajo la lista
+        self.assertTrue(e['panelOculto'])
+        self.assertNotIn('cerca-dinos', (FRONTAL / 'index.html').read_text(encoding='utf-8'), '#391: tampoco «Dinos dónde estás»')
+        sin_retirados_386(self, 'con un lugar elegido no queda ningún botón para cambiarlo fuera de la caja')
 
     def test_el_arranque_es_un_panel_utilizable_y_cada_error_dice_lo_suyo(self):
         f = self.s['flujo']
-        self.assertEqual(f['arranque'], {'nota': 'Buscando tu ubicación…', 'panelOculto': False, 'reintentoOculto': True, 'titulo': 'Paradas cerca de ti'})
+        self.assertEqual(f['arranque'], {'nota': 'Buscando tu ubicación…', 'panelOculto': False, 'titulo': 'Paradas cerca de ti'})
         self.assertEqual(f['denegada']['u'], 'denegada')
         self.assertIn('No tenemos permiso', f['denegada']['nota'])
-        self.assertTrue(f['denegada']['reintentoOculto'])
         self.assertEqual(f['falloSinPosicion']['u'], 'fallo')
         self.assertIn('No hemos podido obtener', f['falloSinPosicion']['nota'])
-        self.assertFalse(f['falloSinPosicion']['reintentoOculto'], 'el reintento solo tras un error temporal')
         self.assertEqual(self.s['flujo']['noDisponible']['u'], 'no-disponible')
         self.assertIn('Aquí no se puede', self.s['flujo']['noDisponible']['nota'])
+        sin_retirados_386(self, 'sin «Volver a buscar mi ubicación»: tras un error, el botón de ubicación del mapa (#386)')
 
     def test_si_llega_la_ubicacion_con_la_lista_del_lugar_no_cambia_y_se_ofrece_usarla(self):
         f = self.s['flujo']
         a = f['llegaUbicacionConLista']
         self.assertTrue(a['misma'], 'la lista no cambia sola')
         self.assertEqual(a['origen'], 'lugar')
-        self.assertIsNone(a['clave'], 'se borra la clave guardada')
-        self.assertFalse(a['usarYoOculto'])
-        self.assertTrue(a['cambiarOculto'])
+        self.assertTrue(a['clave'] and a['punto'], '#295: el lugar elegido manda sobre el GPS y se queda guardado')
         u = f['usarMiUbicacion']
-        self.assertEqual((u['punto'], u['origen'], u['foco']), (None, 'ubicacion', ['#cerca-nota']))
-        self.assertTrue(u['nota'].startswith('Cerca de ti · '), u['nota'])
-        self.assertTrue(u['accionesOcultas'])
+        self.assertEqual((u['origen'], u['modo']), ('gps', 'gps'))
+        self.assertTrue(u['punto'] and u['clave'], 'el lugar queda como «último lugar»')
+        self.assertEqual(u['nota'], 'Cerca de ti', '#349: sin «· a menos de 1 km»; la nota solo la oye el lector')
+        sin_retirados_386(self, 'con la ubicación llegada, la lista no ofrece «Usar mi ubicación»: es el botón del mapa (#386)')
 
-    def test_cambiar_de_lugar_borra_todo_y_vuelve_el_panel_con_el_foco_en_la_nota(self):
-        c = self.s['flujo']['cambiar']
-        self.assertEqual((c['punto'], c['clave'], c['cerca'], c['lista'], c['marcas']), (None, None, None, '', 0))
-        self.assertFalse(c['panelOculto'])
-        self.assertEqual(c['foco'], ['#cerca-nota'])
+    def test_sin_origen_no_hay_enlace_dinos_donde_estas(self):
+        self.assertEqual(self.s['flujo']['dinos'], {'oyente': False}, '#391: sin «Dinos dónde estás»; la caja y la píldora ya lo piden')
+        sin_retirados_386(self, 'sin origen, «Dinos dónde estás» es el único botón de Cerca')
 
-    def test_si_la_ubicacion_llega_fuera_de_cerca_el_lugar_se_descarta(self):
+    def test_si_la_ubicacion_llega_fuera_de_cerca_el_lugar_sigue_mandando(self):
         f = self.s['flujo']
-        self.assertEqual((f['fueraDeCerca']['punto'], f['fueraDeCerca']['clave'], f['fueraDeCerca']['cerca']), (None, None, None))
-        self.assertEqual(f['alVolver']['origen'], 'ubicacion')
-        self.assertTrue(f['alVolver']['nota'].startswith('Cerca de ti'))
+        self.assertEqual((f['fueraDeCerca']['punto'], f['fueraDeCerca']['clave'], f['fueraDeCerca']['origen']), (True, True, 'lugar'))
+        self.assertEqual(f['alVolver']['origen'], 'lugar', '#295: lo elegido manda sobre el GPS hasta tocar ⌖')
+        self.assertEqual(f['alVolver']['nota'], 'Cerca de Centro del mapa')
 
     def test_si_el_panel_se_oculta_con_el_foco_en_uno_de_sus_botones_el_foco_va_a_la_nota(self):
         f = self.s['flujo']['focoDelPanel']
@@ -4521,8 +4746,8 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
     def test_la_primera_posicion_no_mueve_el_mapa_si_hay_un_lugar_elegido(self):
         c = self.s['centrar']
         self.assertEqual(c, {'normal': True, 'conLugar': False, 'fuera': False, 'tramo': False})
-        self.assertIn('centrarAlPrimerFix({ dentro: GIPUZKOA.contains(aqui), tramoEncuadrado: estado.tramoEncuadrado, punto: estado.puntoCerca })',
-                      (FRONTAL / 'app.js').read_text(encoding='utf-8'), 'seguirUbicacion decide con la función probada')
+        self.assertIn('centrarAlPrimerFix({ dentro: enGipuzkoa(p.lat, p.lon), tramoEncuadrado: estado.tramoEncuadrado, punto: manda() })',
+                      (FRONTAL / 'origen.js').read_text(encoding='utf-8'), 'seguirUbicacion decide con la función probada')
 
     def test_la_marca_del_lugar_va_en_el_panel_de_arriba_sobre_las_demas(self):
         js = (FRONTAL / 'cerca.js').read_text(encoding='utf-8')
@@ -4531,7 +4756,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
 
     def test_ubicacion_util_en_el_panel_pasa_a_cerca_de_ti_sin_mover_el_foco(self):
         p = self.s['flujo']['panelAUbicacion']
-        self.assertEqual((p['origen'], p['foco'], p['panelOculto']), ('ubicacion', [], True))
+        self.assertEqual((p['origen'], p['foco'], p['panelOculto']), ('gps', [], True))
         self.assertTrue(p['nota'].startswith('Cerca de ti'))
 
     def test_codigo_1_con_posicion_la_borra_y_codigos_2_y_3_la_conservan(self):
@@ -4550,12 +4775,12 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
 
     def test_con_ubicacion_real_fuera_de_gipuzkoa_y_un_lugar_se_ve_cambiar_de_lugar_y_se_conserva_la_clave(self):
         m = self.s['flujo']['madridConLugar']
-        self.assertEqual(m, {'misma': True, 'clave': True, 'punto': True, 'cambiarOculto': False, 'usarYoOculto': True, 'origen': 'lugar'},
+        self.assertEqual(m, {'misma': True, 'clave': True, 'punto': True, 'origen': 'lugar'},
                          'la condición es «ubicación útil» (dentro de Gipuzkoa), no que exista estado.yo')
+        sin_retirados_386(self, 'el lugar se cambia en la caja, no con «Cerca de …» bajo la lista')
 
     def test_la_marca_del_lugar_queda_sobre_la_hoja_sin_cambiar_el_zoom(self):
         s = self.s['flujo']['sobreLaHoja']
-        self.assertEqual(s['tapada']['pedidos'], [[195, 209]], 'el centro es el de la parte visible: entre la cabecera (56) y la hoja (362)')
         self.assertEqual(s['tapada']['pans'], [[[0, 73], {'animate': False}]], 'la marca a y=395 sube hasta 40 px sobre la hoja (322)')
         self.assertEqual(s['libre']['pans'], [], 'si ya está sobre la hoja, el mapa no se mueve')
         self.assertIn(False, s['tapada']['animarFit'], 'sin animar el encuadre, para que el desplazamiento mida lo que ve')
@@ -4576,16 +4801,36 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertIsNone(f['restaurar']['malo'], 'una clave con coordenadas de Madrid se ignora')
         self.assertIsNone(f['restaurar']['roto'])
         self.assertEqual((f['restaurado']['origen'], f['restaurado']['yo']), ('lugar', None))
-        self.assertTrue(f['restaurado']['nota'].startswith('Centro del mapa'))
+        self.assertEqual(f['restaurado']['nota'], 'Cerca de Centro del mapa')
+
+    def test_cerca_de_una_parada_o_un_punto_de_la_chincheta_no_repite_junto_a(self):
+        # Revisor de #361: salía «Cerca de Junto a Par Uno», «Par Uno ondoan inguruan» y «Near Next to Par Uno»
+        esperado = {'es': ('Cerca de Par Uno', 'Cerca del punto del mapa'), 'eu': ('Par Uno inguruan', 'Mapako puntuaren inguruan'),
+                    'en': ('Near Par Uno', 'Near the point on the map')}
+        for lengua, (parada, mapa) in esperado.items():
+            c = self.s['cercaDe'][lengua]
+            self.assertEqual((c['parada']['fila'], c['mapa']['fila']), (parada, mapa), f'{lengua}: «Cerca de …» de la nota del lugar')
+            sin_retirados_386(self, '«Cerca de …» ya no es un botón (#cerca-donde): lo dice la nota')
+            for texto in (c['parada']['nota'], c['mapa']['nota']):
+                self.assertNotIn({'es': 'Junto a', 'eu': 'ondoan', 'en': 'Next to'}[lengua], texto, f'{lengua}: la nota tampoco lo repite')
+
+    def test_el_lector_oye_la_parada_en_una_frase_sin_la_letra_del_icono(self):
+        # Probador de #361: oía «D Boulevard 19 , Dbus , a 100 m1 min a pie»
+        esperado = {'es': 'Boulevard 19, Dbus, a 100 m, 1 min a pie', 'eu': 'Boulevard 19, Dbus, 100 m urrun, 1 min oinez',
+                    'en': 'Boulevard 19, Dbus, 100 m away, 1 min walk'}
+        for lengua, frase in esperado.items():
+            cab = self.s['cercaDe'][lengua]['cab']
+            m = re.search(r'<button class="cerca-cab"[^>]*aria-label="([^"]*)"', cab)
+            self.assertIsNotNone(m, f'{lengua}: la cabecera lleva su frase')
+            self.assertEqual(m.group(1), frase, lengua)
+            self.assertRegex(cab, r'<span class="muestra icono-parada[^>]*data-letra="D" aria-hidden="true">', f'{lengua}: la letra no se lee')
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
         self.assertEqual(eu['fuera'], 'Gipuzkoatik kanpo zaude: aukeratu leku bat bertako geltokiak ikusteko.')
         self.assertEqual(en['fuera'], 'You are outside Gipuzkoa: choose a place to see its stops.')
-        self.assertEqual((eu['centro'], en['centro']), ('Erabili maparen erdigunea', 'Use the centre of the map'))
-        self.assertEqual((eu['reintento'], en['reintento']), ('Bilatu berriro nire kokapena', 'Look for my location again'))
-        self.assertEqual((eu['cambiar'], en['cambiar']), ('Aldatu lekua', 'Change place'))
-        self.assertEqual((eu['usar'], en['usar']), ('Erabili nire kokapena', 'Use my location'))
+        self.assertEqual((eu['cambiar'], en['cambiar']), ('Gros inguruan', 'Near Gros'), '#349: la nota del lugar es «Cerca de …»')
+        sin_retirados_386(self, 'los textos de los botones retirados se fueron con ellos')
         self.assertEqual((eu['nombre'], en['nombre']), ('Maparen erdigunea', 'Centre of the map'))
         self.assertEqual((eu['uno'], eu['varios']), ('Geltoki 1 aukeratutako lekuaren inguruan', '4 geltoki aukeratutako lekuaren inguruan'))
         self.assertEqual((en['uno'], en['varios']), ('1 stop near the chosen place', '4 stops near the chosen place'))
@@ -4605,16 +4850,719 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         cerca = html.split('<div id="panel-cerca"')[1].split('<ul class="lista" id="lista">')[0]
         self.assertRegex(cerca, r'<p class="nota" id="cerca-nota" role="status" tabindex="-1">')
         ids = re.findall(r'id="(cerca-[\w-]+)"', cerca)
-        self.assertEqual(ids, ['cerca-nota', 'cerca-fallo', 'cerca-fallo-texto', 'cerca-fallo-boton', 'cerca-panel', 'cerca-centro', 'cerca-reintentar', 'cerca-ver-fav',
-                               'cerca-lista', 'cerca-acciones', 'cerca-cambiar', 'cerca-usar-yo'],
-                         'la nota, la nota de fallo (#140), el panel (centro, reintento, favoritos), la lista y, debajo, cambiar de lugar o usar mi ubicación')
+        self.assertEqual(ids, ['cerca-nota', 'cerca-fallo', 'cerca-fallo-texto', 'cerca-fallo-boton', 'cerca-panel', 'cerca-ver-fav', 'cerca-lista', 'cerca-acerca'],
+                         'la nota, la nota de fallo (#140), el panel (favoritos), la lista y, al final, «Acerca de los datos» (#386); sin «Dinos dónde estás» (#391)')
         self.assertRegex(css, r'\.punto-elegido \{[^}]*width: 18px;[^}]*height: 18px;[^}]*background: #fff;[^}]*border: 3px solid #1b1d1f')
         self.assertRegex(css, r'\.cerca-boton \{[^}]*min-height: 44px')
 
     def test_el_lugar_no_se_asigna_a_estado_yo_en_ningun_modulo(self):
-        # La regla de honestidad: `estado.yo` solo lo escriben marcarYo (ubicación real o ?yo=) y el borrado por permiso retirado
+        # La regla de honestidad: `estado.yo` solo lo escriben marcarYo (posición precisa o ?yo=) y quitarYo (permiso retirado o posición vieja)
         asignaciones = [(f.name, m.group(0)) for f in FRONTAL.glob('*.js') for m in re.finditer(r'estado\.yo = [^;]+;', f.read_text(encoding='utf-8'))]
-        self.assertEqual(sorted(asignaciones), [('cerca.js', 'estado.yo = null;'), ('cerca.js', 'estado.yo = { lat, lon, simulada };')])
+        self.assertEqual(sorted(asignaciones), [('origen.js', 'estado.yo = null;'), ('origen.js', 'estado.yo = { lat, lon, simulada, precision, t: cuando };')])
+
+
+HARNES_ORIGEN_295 = r"""
+const fs = await import('fs'), vm = await import('vm');
+const raiz = process.argv[2];
+const poner = (lengua) => {
+  const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8'), ctx);
+  globalThis.t = (k, p) => ctx.t(k, p);
+};
+poner('es');
+const og = await import(raiz + '/origen.js');
+const ce = await import(raiz + '/cerca.js');
+const DONOSTIA = { lat: 43.3, lon: -1.98 }, MADRID = { lat: 40.4168, lon: -3.7038 };
+const lugar = { lat: 43.301, lon: -1.98, nombre: 'Gros', origen: 'busqueda' };
+const tipo = (x) => { const o = og.origenActual(x); return o.aproximada ? 'aprox' : o.fuera ? 'fuera' : o.tipo; };
+
+// 1) Lo puro: el umbral, las lecturas y quién gana
+const puro = {
+  umbral: og.PRECISION_MAX_M,
+  espera: og.ESPERA_GPS_MS,
+  precisa: [250, 251, 0, 5000, NaN, undefined, null, '100'].map((x) => og.esPrecisa(x)),
+  origenes: {
+    gps: tipo({ yo: { ...DONOSTIA, precision: 20 } }),
+    impreciso: tipo({ yo: null, aprox: { ...DONOSTIA, precision: 5000 } }),
+    lugar: tipo({ yo: { ...DONOSTIA }, punto: lugar, modo: 'lugar' }),
+    lugarTrasGps: tipo({ yo: { ...DONOSTIA }, punto: lugar, modo: 'gps' }),
+    lugarYAprox: tipo({ aprox: { ...DONOSTIA, precision: 5000 }, punto: lugar, modo: 'lugar' }),
+    nada: tipo({}),
+    fuera: tipo({ yo: MADRID }),
+    aproxFuera: tipo({ aprox: { ...MADRID, precision: 900 } }),
+  },
+  zona: og.origenActual({ aprox: { ...DONOSTIA, precision: 5000 } }),
+  modo: { viejo: og.leerModo({ getItem: () => null }, lugar), nada: og.leerModo({ getItem: () => null }, null), gps: og.leerModo({ getItem: () => 'gps' }, lugar), raro: og.leerModo({ getItem: () => 'x' }, null) },
+  textos: [300, 1240, 5000, 249.6, NaN].map(og.textoPrecision),
+};
+const T = 1_000_000;
+const yoViejo = { ...DONOSTIA, simulada: false, t: T - og.PRECISA_VIGENTE_MS - 1 }, yoReciente = { ...DONOSTIA, simulada: false, t: T - 1000 };
+puro.lecturas = {
+  precisa: og.leerPosicion({ yo: null }, { ...DONOSTIA, precision: 100 }, T),
+  imprecisaSinYo: og.leerPosicion({ yo: null }, { ...DONOSTIA, precision: 5000 }, T),
+  imprecisaConReciente: og.leerPosicion({ yo: yoReciente }, { ...DONOSTIA, precision: 5000 }, T).yo === yoReciente,
+  imprecisaConViejo: og.leerPosicion({ yo: yoViejo }, { ...DONOSTIA, precision: 5000 }, T),
+  // Una imprecisa que no contiene a la precisa reciente (±500 m a 3 km de ella) la contradice: ya no es «tú»
+  imprecisaLejos: og.leerPosicion({ yo: yoReciente }, { lat: DONOSTIA.lat + 0.027, lon: DONOSTIA.lon, precision: 500 }, T),
+  imprecisaConEnlace: og.leerPosicion({ yo: { ...DONOSTIA, simulada: true, t: 0 } }, { ...DONOSTIA, precision: 5000 }, T).yo?.simulada,
+};
+
+// 2) Cerca con un DOM de mentira y un GPS de mentira
+const mem = (inicial = {}) => { const m = { ...inicial }; return { m, getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: (k) => { delete m[k]; } }; };
+let els = {}, enfocados = [], avisos = [], vistas = [];
+const el = (s) => (els[s] ||= { hidden: false, textContent: '', innerHTML: '', classes: new Set(), listeners: {}, dataset: {},
+  classList: { toggle(c, v) { v ? els[s].classes.add(c) : els[s].classes.delete(c); }, remove(c) { els[s].classes.delete(c); }, add(c) { els[s].classes.add(c); } },
+  addEventListener(e, f) { els[s].listeners[e] = f; }, getBoundingClientRect: () => ({ top: 0, bottom: 0, height: 0, width: 0 }), focus() { enfocados.push(s); },
+  querySelectorAll: () => [], closest: () => null, contains: () => false });
+let oyentes = {};
+globalThis.addEventListener = (e, f) => (oyentes[e] ||= []).push(f);
+globalThis.dispatchEvent = (ev) => (oyentes[ev.type] || []).forEach((f) => f(ev));
+globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o?.detail; } };
+const docOyentes = {};
+globalThis.document = { querySelector: el, querySelectorAll: () => [], body: { dataset: { vista: 'cerca' } }, activeElement: null, visibilityState: 'visible',
+  addEventListener: (e, f) => (docOyentes[e] ||= []).push(f) };
+globalThis.window = { isSecureContext: true };
+globalThis.setInterval = () => 1; globalThis.clearInterval = () => {}; globalThis.setTimeout = () => 1; globalThis.clearTimeout = () => {};
+// El GPS: `vigilancias` guarda las escuchas activas; `actual` decide qué da getCurrentPosition; el permiso avisa con `change`
+const gps = { actual: null, vigilancias: [], borradas: [], pedidas: 0, permiso: { state: 'prompt', oyentes: [], addEventListener(e, f) { this.oyentes.push(f); } } };
+const geolocation = {
+  watchPosition: (ok, err) => { gps.vigilancias.push({ ok, err }); return gps.vigilancias.length; },
+  clearWatch: (id) => gps.borradas.push(id),
+  getCurrentPosition: (ok, err) => { gps.pedidas++; const a = gps.actual; if (!a) return; if (a.code) err(a); else ok({ coords: a }); },   // null: aún no contesta
+};
+Object.defineProperty(globalThis, 'navigator', { value: { geolocation, permissions: { query: async () => gps.permiso } }, configurable: true });
+const L = { latLng: (a, b) => ({ lat: a, lng: b, distanceTo: () => 0 }), latLngBounds: () => ({ extend() { return this; }, pad() { return this; } }), divIcon: (o) => o,
+  circle: (ll, o) => { const c = { ll, o, circulo: true, addTo(x) { c.en = x; x.layers?.push(c); return c; }, remove() { c.quitado = true; } }; return c; },
+  marker: (ll, o) => { const m = { ll, o, on() { return m; }, addTo(c) { c.layers?.push(m); return m; }, setLatLng() { return m; }, bindTooltip() { return m; }, remove() {}, getElement: () => null }; return m; } };
+let vistasMapa = [];
+let centroVista = { lat: 43.3, lng: -1.98 }, mapaOyentes = {}, contOyentes = {};
+const MAPA = { on: (ev, f) => (mapaOyentes[ev] ||= []).push(f), getCenter: () => ({ ...centroVista }), fitBounds() {}, getZoom: () => 15,
+  getContainer: () => ({ getBoundingClientRect: () => ({ top: 0, left: 0, width: 390, height: 800 }), addEventListener: (ev, f) => (contOyentes[ev] ||= []).push(f) }),
+  project: (ll) => ({ x: Array.isArray(ll) ? ll[1] : ll.lng, y: Array.isArray(ll) ? ll[0] : ll.lat }), unproject: (p) => ({ lat: p.y, lng: p.x }),
+  setView: (c, z) => vistasMapa.push({ lat: c.lat, lon: c.lng, z }) };
+const paradas = [['a', 43.3003], ['b', 43.3006], ['c', 43.3009], ['d', 43.3012]].map(([id, lat]) => ({ id, nombre: 'Parada ' + id, grupo: 'dbus', tipo: 'bus', lat, lon: -1.98 }));
+const montar = (almacen) => {
+  globalThis.localStorage = almacen;
+  els = {}; oyentes = {}; enfocados = []; mapaOyentes = {}; contOyentes = {}; avisos = []; vistas = []; vistasMapa = [];
+  gps.vigilancias = []; gps.borradas = []; gps.pedidas = 0; gps.permiso.oyentes = []; gps.permiso.state = 'prompt';
+  document.body.dataset.vista = 'cerca';
+  const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers() { this.layers.length = 0; } }, cerca: null, cercaTimer: null, ubicacion: 'pendiente', cercaTitulo: null,
+    todas: paradas, datos: null };
+  const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa: MAPA, paradas: { salidasDe: async () => ({ lineas: [] }), abrirParadaDe() {} }, verGrupo: () => true,
+    avisoBreve: (x) => avisos.push(x), cargarFavoritas() {}, pintarLista() {}, visible: () => true, etiquetaSalida: () => '', refrescoMs: 1, alSalidas() {},
+    abrirVista: (v) => vistas.push(v), hayFavoritos: () => false });
+  cerca.cargarCercanas(true);
+  return { estado, cerca };
+};
+const foto = (estado) => ({ yo: !!estado.yo, aprox: estado.aprox, origen: estado.cerca?.origen ?? null, nota: el('#cerca-nota').textContent, titulo: estado.cercaTitulo?.resumen,
+  lista: el('#cerca-lista').innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), afinar: !el('#cerca-afinar').hidden, panel: !el('#cerca-panel').hidden,
+  circulos: estado.capaCerca.layers.filter((m) => m.circulo).length + (estado.zonaAprox && !estado.zonaAprox.quitado ? 1 : 0),
+  zonaEnMapa: estado.zonaAprox?.en === MAPA ? estado.zonaAprox.o.radius : null, puntos: estado.capaCerca.layers.filter((m) => m.o?.icon?.html?.includes('punto-elegido')).length });
+const espera = () => new Promise((r) => setTimeout === globalThis.setTimeout ? setImmediate(r) : setImmediate(r));
+const flujo = {};
+
+// Imprecisa (5000 m): zona aproximada con su aviso y «Afinar»; llega una de 100 m y pasa a «tú» sin tocar nada
+{
+  const { estado, cerca } = montar(mem());
+  const r1 = cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  flujo.imprecisa = { ...foto(estado), r: r1 };
+  enfocados = [];
+  const pedidos = [];
+  globalThis.addEventListener(og.EVENTO_DONDE, (e) => pedidos.push(e.detail.motivo));
+  el('#cerca-afinar').listeners.click();
+  flujo.afinar = { pedidos, ayuda: el('#cerca-afinar-ayuda').hidden ? null : el('#cerca-afinar-ayuda').textContent, foco: [...enfocados], punto: estado.puntoCerca || null };
+  const r2 = cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 100);
+  flujo.mejora = { ...foto(estado), r: r2 };
+  // Y si después vuelve a llegar imprecisa (interior), «tú» se mantiene mientras la buena sea reciente
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 3000);
+  flujo.vuelveImprecisa = foto(estado);
+}
+// Imprecisa fuera de Gipuzkoa: ni zona ni «tú»; el panel dice que está fuera
+{
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(MADRID.lat, MADRID.lon, 900);
+  flujo.imprecisaFuera = foto(estado);
+}
+// Lugar elegido y llega un GPS preciso: sigue mandando el lugar (también con otra lectura) hasta tocar ⌖
+{
+  const almacen = mem();
+  const { estado, cerca } = montar(almacen);
+  cerca.elegirLugar(lugar);
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 20);
+  const a = foto(estado);
+  cerca.recibirPosicion(DONOSTIA.lat + 0.001, DONOSTIA.lon, 15);
+  flujo.lugarConGps = { antes: a, despues: foto(estado), modo: almacen.m[og.CLAVE_MODO] };
+  avisos = [];
+  cerca.tocarUbicacion();
+  flujo.trasBoton = { ...foto(estado), avisos: [...avisos], modo: almacen.m[og.CLAVE_MODO], lugarGuardado: JSON.parse(almacen.m[og.CLAVE_PUNTO]).nombre, vista: vistasMapa.at(-1) };
+  // Al volver a abrir la app: el lugar es «último lugar» y no manda
+  const otra = montar(almacen);
+  flujo.alVolver = { punto: otra.estado.puntoCerca?.nombre, modo: otra.estado.modoOrigen, origen: og.origenDe(otra.estado).tipo };
+}
+// Un lugar guardado por una versión anterior (sin modo) manda: se eligió a mano
+{
+  const { estado } = montar(mem({ [og.CLAVE_PUNTO]: JSON.stringify(lugar) }));
+  flujo.lugarViejo = { origen: estado.cerca?.origen, nota: el('#cerca-nota').textContent };
+}
+// #391: ⌖ sin posición no dice «Buscando tu ubicación…»: el botón queda ocupado (aria-busy) hasta que llega una posición o un error
+{
+  const { cerca } = montar(mem());
+  cerca.seguirUbicacion();
+  await espera();
+  avisos = [];
+  el('#btn-ubicacion').ariaBusy = null;
+  cerca.tocarUbicacion();
+  const buscando = { ocupado: el('#btn-ubicacion').ariaBusy, avisos: [...avisos] };
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 20 }, timestamp: Date.now() });
+  const llega = el('#btn-ubicacion').ariaBusy;
+  cerca.tocarUbicacion();             // con posición: va a ella, sin buscar
+  const conPosicion = el('#btn-ubicacion').ariaBusy;
+  flujo.ocupado = { buscando, llega, conPosicion };
+}
+{
+  const { cerca } = montar(mem());
+  cerca.seguirUbicacion();
+  await espera();
+  cerca.tocarUbicacion();
+  gps.vigilancias.at(-1).err({ code: 1 });
+  flujo.ocupadoError = el('#btn-ubicacion').ariaBusy;
+}
+// #391 (revisor): cualquier respuesta del navegador suelta ⌖ al momento, también la de getCurrentPosition con la escucha ya activa (la
+// posición no cambia y watchPosition no vuelve a llamar) y sin geolocalización; mientras busca, el lector oye «Buscando tu ubicación…»
+{
+  const estadoBoton = () => ({ ocupado: el('#btn-ubicacion').ariaBusy ?? null, oido: el('#ubicacion-oido').textContent });
+  const { cerca } = montar(mem());
+  cerca.seguirUbicacion();
+  await espera();
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 3000 }, timestamp: Date.now() });
+  gps.actual = null;                  // el navegador aún no contesta
+  cerca.tocarUbicacion();
+  const buscando = estadoBoton();
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 3000 };
+  cerca.tocarUbicacion();             // aproximada, con la escucha activa: solo contesta getCurrentPosition
+  const aproximada = estadoBoton();
+  gps.actual = { code: 2 };
+  cerca.tocarUbicacion();
+  const error = estadoBoton();
+  globalThis.window.isSecureContext = false;
+  cerca.tocarUbicacion();
+  const sinGeo = estadoBoton();
+  globalThis.window.isSecureContext = true;
+  gps.actual = null;
+  flujo.respuestas = { buscando, aproximada, error, sinGeo };
+}
+// Denegar y conceder sin recargar: ⌖ vuelve a pedir; al conceder, la escucha vuelve a empezar y la posición precisa centra y avisa
+{
+  const { estado, cerca } = montar(mem());
+  cerca.seguirUbicacion();
+  await espera();
+  gps.vigilancias[0].err({ code: 1 });
+  const denegada = { u: estado.ubicacion, nota: el('#cerca-nota').textContent };
+  gps.actual = { code: 1 };
+  avisos = [];
+  cerca.tocarUbicacion();
+  const tocarDenegada = { pedidas: gps.pedidas, avisos: [...avisos], vigilancias: gps.vigilancias.length };
+  // La persona da el permiso en los ajustes: llega `change` y la app vuelve a escuchar (sin recargar)
+  gps.permiso.state = 'granted';
+  gps.permiso.oyentes.forEach((f) => f());
+  const trasConceder = { u: estado.ubicacion, vigilancias: gps.vigilancias.length, borradas: gps.borradas.length };
+  avisos = [];
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 30 } });
+  const llega = { ...foto(estado), avisos: [...avisos] };
+  // Y ⌖ ya centra
+  vistasMapa = [];
+  cerca.tocarUbicacion();
+  flujo.conceder = { denegada, tocarDenegada, trasConceder, llega, centra: vistasMapa.at(-1) };
+}
+// Sin evento `change` (algunos navegadores): ⌖ tras conceder pide otra vez y centra
+{
+  const { estado, cerca } = montar(mem());
+  cerca.seguirUbicacion();
+  await espera();
+  gps.vigilancias[0].err({ code: 1 });
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 40 };
+  vistasMapa = [];
+  cerca.tocarUbicacion();
+  flujo.botonTrasConceder = { yo: !!estado.yo, u: estado.ubicacion, vista: vistasMapa.at(-1), origen: estado.cerca?.origen };
+}
+// ⌖ con una posición imprecisa: el mapa va a la zona a zoom 13 y lo dice; sin punto de «tú»
+{
+  const { estado, cerca } = montar(mem());
+  document.body.dataset.vista = 'mapa';
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 4000 };
+  avisos = [];
+  cerca.tocarUbicacion();
+  flujo.botonImpreciso = { yo: !!estado.yo, marca: !!estado.yoMarker, vista: vistasMapa.at(-1), avisos: [...avisos], zonaEnMapa: foto(estado).zonaEnMapa };
+}
+// Tres vueltas de revisión (#322, #329): el centro del mapa no es una elección. Con ±5 km, tras «Afinar», arrastrar, acercar, flechas, cambiar de
+// pestaña o un setView de la app, en cualquier orden y con cualquier tiempo, no aparece ningún control que acepte el centro ni un lugar elegido;
+// y si alguien atiende «¿Dónde estás?» (el selector de #296), «Afinar» no enseña la ayuda. Una posición precisa después sustituye a la zona
+{
+  const relojAntes = Date.now;
+  let ahora = 1e6;
+  Date.now = () => ahora;
+  const { estado, cerca } = montar(mem());
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 5000);
+  const disparar = (ev, e) => (contOyentes[ev] || []).forEach((f) => f(e));
+  const mapaEv = (ev) => (mapaOyentes[ev] || []).forEach((f) => f());
+  const gestos = {
+    arrastrar: () => { disparar('pointerdown', {}); mapaEv('movestart'); mapaEv('dragstart'); centroVista = { lat: 43.31, lng: -1.98 }; mapaEv('moveend'); },
+    flechas: () => { disparar('keydown', { key: 'ArrowUp' }); mapaEv('movestart'); centroVista = { lat: 43.305, lng: -1.98 }; mapaEv('moveend'); },
+    acercar: () => { disparar('wheel', { deltaY: -100 }); mapaEv('zoomstart'); mapaEv('moveend'); },
+    pestana: () => { document.body.dataset.vista = 'mapa'; document.body.dataset.vista = 'cerca'; cerca.cargarCercanas(true); },
+    app: () => { MAPA.setView({ lat: 43.3184, lng: -1.98 }, 13); mapaEv('movestart'); centroVista = { lat: 43.3184, lng: -1.98 }; mapaEv('moveend'); },
+    esperar: () => { ahora += 5000; },
+  };
+  const ordenes = [['arrastrar', 'app', 'pestana'], ['app', 'arrastrar'], ['pestana', 'esperar', 'flechas', 'arrastrar'], ['acercar', 'arrastrar', 'esperar', 'app']];
+  const caja = { '#cerca-afinar': '#cerca-panel', '#cerca-ver-fav': '#cerca-panel' };
+  const visibles = () => Object.keys(caja).filter((id) => !el(id).hidden && !el(caja[id]).hidden);
+  const tras = [];
+  for (const orden of ordenes) {
+    el('#cerca-afinar').listeners.click();
+    for (const g of orden) {
+      gestos[g]();
+      tras.push({ orden: orden.join('>'), tras: g, punto: estado.puntoCerca || null, aproximada: !!og.origenDe(estado).aproximada, visibles: visibles() });
+    }
+  }
+  const atendido = [];
+  const atender = (e) => { e.detail.atendido = true; atendido.push(e.detail.motivo); };
+  globalThis.addEventListener(og.EVENTO_DONDE, atender);
+  el('#cerca-afinar-ayuda').hidden = true;
+  el('#cerca-afinar').listeners.click();
+  const conSelector = { atendido: [...atendido], ayuda: !el('#cerca-afinar-ayuda').hidden };
+  oyentes[og.EVENTO_DONDE] = (oyentes[og.EVENTO_DONDE] || []).filter((f) => f !== atender);
+  cerca.recibirPosicion(DONOSTIA.lat, DONOSTIA.lon, 40);
+  flujo.centroNuncaElige = { tras, conSelector, despues: foto(estado) };
+  Date.now = relojAntes;
+  centroVista = { lat: 43.3, lng: -1.98 };
+}
+// #322: con «Gros» elegido, ⌖ sin permiso deja el lugar (y su lista) y avisa; también al volver a abrir la app
+{
+  const almacen = mem();
+  const { estado, cerca } = montar(almacen);
+  cerca.elegirLugar(lugar);
+  const antes = foto(estado);
+  gps.actual = { code: 1 };
+  avisos = [];
+  cerca.tocarUbicacion();
+  const despues = { ...foto(estado), avisos: [...avisos], modo: almacen.m[og.CLAVE_MODO] };
+  const otra = montar(almacen);
+  flujo.lugarYBotonDenegado = { antes, despues, alVolver: { origen: og.origenDe(otra.estado).tipo, nota: el('#cerca-nota').textContent } };
+}
+// #322: con «Gros» elegido, ⌖ con una de ±5 km deja el lugar (no la zona aproximada); al llegar una precisa por la escucha, manda el GPS y lo dice
+{
+  const almacen = mem();
+  const { estado, cerca } = montar(almacen);
+  cerca.seguirUbicacion();
+  await espera();
+  cerca.elegirLugar(lugar);
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 5000 };
+  vistasMapa = [];
+  avisos = [];
+  cerca.tocarUbicacion();
+  const imprecisa = { ...foto(estado), modo: almacen.m[og.CLAVE_MODO], aproximada: !!og.origenDe(estado).aproximada, mueve: vistasMapa.length, avisos: [...avisos] };
+  avisos = [];
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 30 } });
+  flujo.lugarYBotonImpreciso = { imprecisa, precisa: { ...foto(estado), avisos: [...avisos], modo: almacen.m[og.CLAVE_MODO] } };
+}
+// Un «no» cancela el ⌖: una precisa que llegue después no quita el lugar elegido
+{
+  const almacen = mem();
+  const { estado, cerca } = montar(almacen);
+  cerca.seguirUbicacion();
+  await espera();
+  cerca.elegirLugar(lugar);
+  gps.actual = { code: 1 };
+  cerca.tocarUbicacion();
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 30 } });
+  flujo.denegarYLuegoPrecisa = { origen: estado.cerca?.origen, modo: almacen.m[og.CLAVE_MODO] };
+}
+// La regla de ⌖ frente al lugar (estratega, vuelta 3 de #322): un reloj falso de recepción y 13 casos. Cada uno da el modo, el origen,
+// la pregunta pendiente, los avisos y las claves guardadas
+const relojReal = Date.now;
+let reloj = 0;
+Date.now = () => reloj;
+const EGIA = { lat: 43.315, lon: -1.97, nombre: 'Egia', origen: 'busqueda' };
+const lee = (m, lat, lon, accuracy) => gps.vigilancias.at(-1).ok({ coords: { latitude: lat, longitude: lon, accuracy } });
+const regla = {};
+async function caso(nombre, pasos, { conLugar = true } = {}) {
+  reloj = 1_000_000_000_000;
+  const almacen = mem();
+  const m = montar(almacen);
+  m.almacen = almacen;
+  m.cerca.seguirUbicacion();
+  await espera();
+  if (conLugar) m.cerca.elegirLugar(lugar);
+  avisos = [];
+  gps.actual = null;
+  const pasar = (ms) => { reloj += ms; };
+  await pasos({ ...m, pasar, precisa: () => lee(m, DONOSTIA.lat, DONOSTIA.lon, 100), imprecisa: () => lee(m, DONOSTIA.lat, DONOSTIA.lon, 5000) });
+  const o = og.origenDe(m.estado);
+  regla[nombre] = { modo: m.estado.modoOrigen, origen: o.tipo, aproximada: !!o.aproximada, nombre: o.tipo === 'lugar' ? o.nombre : null,
+    pendiente: m.estado.gpsPendienteHasta ?? null, ahora: avisos.filter((x) => x === 'Ahora usamos tu ubicación').length, avisos: [...avisos],
+    claves: Object.keys(almacen.m).sort() };
+}
+// 1) La del revisor: lugar A → ⌖ → ±5 km → elegir B → ±100 m ⇒ manda B
+await caso('elegirOtro', async ({ cerca, imprecisa, precisa, pasar }) => {
+  cerca.tocarUbicacion(); imprecisa(); pasar(2000); cerca.elegirLugar(EGIA); pasar(2000); precisa(); });
+// 2) Igual, pero solo abriendo «¿Dónde estás?» ⇒ sigue A
+await caso('abrirSelector', async ({ cerca, imprecisa, precisa, pasar }) => {
+  cerca.tocarUbicacion(); imprecisa(); pasar(2000);
+  globalThis.dispatchEvent(new CustomEvent(og.EVENTO_DONDE, { detail: { motivo: 'afinar' } })); pasar(2000); precisa(); });
+// 3) ±5 km y a los 5 s ±100 m ⇒ GPS, con «Ahora usamos tu ubicación» una sola vez
+await caso('cumple', async ({ cerca, imprecisa, precisa, pasar }) => { cerca.tocarUbicacion(); imprecisa(); pasar(5000); precisa(); pasar(1000); precisa(); });
+// 4) ±100 m a los 31 s ⇒ sigue el lugar
+await caso('vencido', async ({ cerca, precisa, pasar }) => { cerca.tocarUbicacion(); pasar(31000); precisa(); });
+// 5) Error 3 de la petición de ⌖ y ±100 m a los 12 s ⇒ sigue el lugar
+await caso('errorPeticion', async ({ cerca, precisa, pasar }) => { gps.actual = { code: 3 }; cerca.tocarUbicacion(); pasar(12000); precisa(); });
+// 6) Error 2 de la escucha de fondo y ±100 m a los 5 s ⇒ GPS
+await caso('errorEscucha', async ({ cerca, precisa, pasar }) => { cerca.tocarUbicacion(); gps.vigilancias.at(-1).err({ code: 2 }); pasar(5000); precisa(); });
+// 7) «No» del navegador, después se concede el permiso y llega ±100 m ⇒ sigue el lugar
+await caso('denegarConceder', async ({ cerca, precisa, pasar }) => {
+  gps.actual = { code: 1 }; cerca.tocarUbicacion(); gps.permiso.state = 'granted'; gps.permiso.oyentes.forEach((f) => f()); pasar(3000); precisa(); });
+// 8) ⌖ a 0 s y otra vez a 25 s; ±100 m a 40 s ⇒ GPS (el plazo se reinicia)
+await caso('reinicia', async ({ cerca, precisa, pasar }) => { cerca.tocarUbicacion(); pasar(25000); cerca.tocarUbicacion(); pasar(15000); precisa(); });
+// 9) Precisa fuera de Gipuzkoa ⇒ sigue el lugar (nunca «ninguno») y la pregunta muere
+await caso('fuera', async ({ cerca, pasar }) => { cerca.tocarUbicacion(); pasar(3000); lee(null, MADRID.lat, MADRID.lon, 20); });
+// 10) Con una precisa ya conocida, ⌖ ⇒ GPS al momento, sin pregunta
+await caso('yaPrecisa', async ({ cerca, precisa }) => { precisa(); avisos = []; cerca.tocarUbicacion(); });
+// 11) Sin lugar: ⌖ con ±5 km ⇒ zona aproximada, modo gps, sin pregunta; al elegir un lugar ⇒ modo lugar
+await caso('sinLugar', async ({ cerca, estado }) => {
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 5000 }; cerca.tocarUbicacion();
+  regla.sinLugarAntes = { modo: estado.modoOrigen, aproximada: !!og.origenDe(estado).aproximada, pendiente: estado.gpsPendienteHasta ?? null };
+  cerca.elegirLugar(EGIA); }, { conLugar: false });
+// 12) ⌖ y se vuelve a abrir la app con el mismo almacén: ±100 m ⇒ sigue el lugar; nada de la pregunta se guarda
+{
+  reloj = 1_000_000_000_000;
+  const almacen = mem();
+  const m = montar(almacen);
+  m.cerca.elegirLugar(lugar);
+  gps.actual = null;
+  m.cerca.tocarUbicacion();
+  const claves = Object.keys(almacen.m).sort();
+  const otra = montar(almacen);
+  otra.cerca.seguirUbicacion();
+  await espera();
+  reloj += 2000;
+  lee(null, DONOSTIA.lat, DONOSTIA.lon, 100);
+  regla.recarga = { claves, modo: otra.estado.modoOrigen, origen: og.origenDe(otra.estado).tipo, pendiente: otra.estado.gpsPendienteHasta ?? null };
+}
+// 13) Lugar sin tocar ⌖ y llega ±100 m ⇒ sigue el lugar (condición del director)
+await caso('sinBoton', async ({ precisa }) => { precisa(); });
+Date.now = relojReal;
+flujo.regla = regla;
+const lenguas = {};
+for (const l of ['eu', 'en']) {
+  poner(l);
+  lenguas[l] = { aviso: t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: og.textoPrecision(5000) }), afinar: t('Afinar'), ayuda: t('Para afinar, activa la ubicación precisa del móvil.'), ahora: t('Ahora usamos tu ubicación'),
+    titulo: ce.tituloCerca(og.origenActual({ aprox: { ...DONOSTIA, precision: 5000 } }), 3, 'ok').resumen, zona: ce.nombreLugar({ origen: 'aprox', nombre: 'Zona aproximada' }) };
+}
+console.log(JSON.stringify({ puro, flujo, lenguas }));
+"""
+
+
+class TestReglaBotonFrenteAlLugar322(unittest.TestCase):
+    """Vuelta 3 de #322 (regla del estratega, regla de las dos vueltas): ⌖ con un lugar que manda es una pregunta con plazo
+    (`ESPERA_GPS_MS`, 30 s, reloj de recepción). Se cumple con una posición precisa en Gipuzkoa a tiempo; muere con cualquier elección,
+    al abrir el selector, con un «no», con un error de la propia petición, al vencer o al recargar. Nunca se guarda."""
+
+    @property
+    def r(self):
+        return TestOrigenUnico295().s['flujo']['regla']
+
+    def sigue(self, nombre, lugar='Gros'):
+        x = self.r[nombre]
+        self.assertEqual((x['modo'], x['origen'], x['nombre'], x['pendiente']), ('lugar', 'lugar', lugar, None), f'{nombre}: {x}')
+        self.assertEqual(x['ahora'], 0, f'{nombre}: sin «Ahora usamos tu ubicación»')
+
+    def gps(self, nombre):
+        x = self.r[nombre]
+        self.assertEqual((x['modo'], x['origen'], x['pendiente']), ('gps', 'gps', None), f'{nombre}: {x}')
+        self.assertEqual(x['ahora'], 1, f'{nombre}: «Ahora usamos tu ubicación» una sola vez ({x["avisos"]})')
+
+    def test_el_plazo_es_una_constante_de_30_s(self):
+        self.assertEqual(TestOrigenUnico295().s['puro']['espera'], 30000)
+
+    def test_01_elegir_otro_lugar_cancela_la_pregunta(self):
+        self.sigue('elegirOtro', 'Egia')
+
+    def test_02_abrir_el_selector_cancela_la_pregunta(self):
+        self.sigue('abrirSelector')
+
+    def test_03_una_precisa_a_tiempo_la_cumple_y_avisa_una_vez(self):
+        self.gps('cumple')
+
+    def test_04_una_precisa_a_los_31_s_ya_no_cambia_el_lugar(self):
+        self.sigue('vencido')
+
+    def test_05_un_error_de_la_peticion_cancela_la_pregunta(self):
+        self.sigue('errorPeticion')
+        self.assertIn('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.', self.r['errorPeticion']['avisos'])
+
+    def test_06_un_error_de_la_escucha_de_fondo_no_la_cancela(self):
+        self.gps('errorEscucha')
+
+    def test_07_un_no_la_cancela_aunque_despues_se_conceda(self):
+        self.sigue('denegarConceder')
+        # #368 (2): el «no» lo explica la nota con los pasos (centrar.js), no un aviso breve aparte
+        self.assertNotIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', self.r['denegarConceder']['avisos'])
+
+    def test_08_otro_toque_reinicia_el_plazo(self):
+        self.gps('reinicia')
+
+    def test_09_una_precisa_fuera_de_gipuzkoa_no_quita_el_lugar(self):
+        self.sigue('fuera')
+
+    def test_10_con_una_precisa_conocida_el_cambio_es_inmediato(self):
+        self.gps('yaPrecisa')
+
+    def test_11_sin_lugar_no_hay_pregunta(self):
+        self.assertEqual(self.r['sinLugarAntes'], {'modo': 'gps', 'aproximada': True, 'pendiente': None})
+        x = self.r['sinLugar']
+        self.assertEqual((x['modo'], x['origen'], x['nombre']), ('lugar', 'lugar', 'Egia'))
+
+    def test_12_al_volver_a_abrir_la_pregunta_no_sigue_ni_se_guarda(self):
+        x = self.r['recarga']
+        self.assertEqual(x['claves'], ['plataforma.cerca.punto', 'plataforma.origen.modo'], 'solo el lugar y el modo se guardan')
+        self.assertEqual((x['modo'], x['origen'], x['pendiente']), ('lugar', 'lugar', None))
+
+    def test_13_sin_tocar_el_boton_una_precisa_no_quita_el_lugar(self):
+        self.sigue('sinBoton')
+
+
+class TestOrigenUnico295(unittest.TestCase):
+    """#295 (A1): un solo origen para toda la app. Una posición con más de 250 m de error no es «tú»: es la zona aproximada, con aviso
+    y «Afinar», y se sigue escuchando; lo elegido a mano manda sobre el GPS hasta tocar ⌖; ⌖ siempre vuelve a pedir y la app reacciona
+    al permiso concedido sin recargar."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestOrigenUnico295._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar origen.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'origen.mjs'
+                guion.write_text(HARNES_ORIGEN_295, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestOrigenUnico295._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestOrigenUnico295._salida
+
+    def test_el_boton_de_ubicacion_queda_ocupado_mientras_busca_sin_aviso_de_texto(self):
+        o = self.s['flujo']['ocupado']
+        self.assertEqual(o['buscando'], {'ocupado': 'true', 'avisos': []}, '#391: sin «Buscando tu ubicación…»; el botón, ocupado')
+        self.assertIsNone(o['llega'], 'al llegar la posición deja de estar ocupado')
+        self.assertIsNone(o['conPosicion'], 'con posición, ⌖ va a ella sin buscar')
+        self.assertIsNone(self.s['flujo']['ocupadoError'], 'un error también lo suelta')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('#btn-ubicacion[aria-busy="true"] svg { animation:', css, 'un pulso mientras busca')
+        self.assertRegex(css, r'prefers-reduced-motion: reduce\) \{ #btn-ubicacion\[aria-busy="true"\] svg \{ animation: none')
+
+    def test_cualquier_respuesta_del_navegador_suelta_el_boton_al_momento(self):
+        r = self.s['flujo']['respuestas']
+        self.assertEqual(r['buscando']['ocupado'], 'true')
+        self.assertIsNone(r['aproximada']['ocupado'], 'la respuesta de getCurrentPosition (aproximada, escucha activa) lo suelta sin esperar 20 s')
+        self.assertIsNone(r['error']['ocupado'], 'un error de getCurrentPosition lo suelta')
+        self.assertIsNone(r['sinGeo']['ocupado'], 'sin geolocalización (página no segura) lo suelta al decirlo')
+
+    def test_mientras_busca_el_lector_oye_buscando_tu_ubicacion(self):
+        r = self.s['flujo']['respuestas']
+        self.assertEqual(r['buscando']['oido'], 'Buscando tu ubicación…', 'aria-busy en un botón no se anuncia: región viva, solo para el lector')
+        self.assertEqual([r[k]['oido'] for k in ('aproximada', 'error', 'sinGeo')], ['', '', ''], 'con la respuesta, se calla')
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<p class="sr" id="ubicacion-oido" role="status" aria-live="polite"></p>', html, 'la región viva está siempre en el documento')
+
+    def test_el_umbral_es_una_sola_constante_de_250_m(self):
+        self.assertEqual(self.s['puro']['umbral'], 250)
+        self.assertEqual(self.s['puro']['precisa'], [True, False, True, False, False, False, False, False],
+                         '250 vale, 251 no; sin precisión conocida no se afirma que eres tú')
+        js = '\n'.join(f.read_text(encoding='utf-8') for f in FRONTAL.glob('*.js'))
+        self.assertEqual(len(re.findall(r'\b250\b', (FRONTAL / 'origen.js').read_text(encoding='utf-8'))), 1, 'el umbral se escribe una sola vez')
+        self.assertNotRegex(js.replace((FRONTAL / 'origen.js').read_text(encoding='utf-8'), ''), r'accuracy\s*[<>]=?\s*\d', 'nadie compara la precisión por su cuenta')
+
+    def test_origen_actual_en_cada_caso(self):
+        self.assertEqual(self.s['puro']['origenes'], {'gps': 'gps', 'impreciso': 'aprox', 'lugar': 'lugar', 'lugarTrasGps': 'gps', 'lugarYAprox': 'lugar',
+                                                      'nada': 'ninguno', 'fuera': 'fuera', 'aproxFuera': 'fuera'})
+        z = self.s['puro']['zona']
+        self.assertEqual((z['tipo'], z['aproximada'], z['precision'], z['origen']), ('lugar', True, 5000, 'aprox'), 'la zona aproximada es un lugar: nunca «tú»')
+        self.assertEqual(self.s['puro']['modo'], {'viejo': 'lugar', 'nada': None, 'gps': 'gps', 'raro': None}, 'un lugar guardado sin modo se eligió a mano: manda')
+        self.assertEqual(self.s['puro']['textos'], ['300 m', '1 km', '5 km', '250 m', '?'])
+
+    def test_una_lectura_imprecisa_no_es_tu_ni_borra_una_precisa_reciente(self):
+        lx = self.s['puro']['lecturas']
+        self.assertEqual((lx['precisa']['yo']['precision'], lx['precisa']['aprox']), (100, None))
+        self.assertEqual((lx['imprecisaSinYo']['yo'], lx['imprecisaSinYo']['aprox']['precision']), (None, 5000))
+        self.assertTrue(lx['imprecisaConReciente'], 'el GPS va y viene en interior: la buena de hace 1 s se queda')
+        self.assertIsNone(lx['imprecisaConViejo']['yo'], 'una buena de hace más de 2 min ya no es «tú»')
+        self.assertTrue(lx['imprecisaConEnlace'], 'el punto de ?yo= manda')
+
+    def test_una_imprecisa_que_no_contiene_a_la_precisa_la_sustituye(self):
+        lx = self.s['puro']['lecturas']['imprecisaLejos']
+        self.assertIsNone(lx['yo'], 'a 3 km con ±500 m, la precisa de antes ya no vale')
+        self.assertEqual(lx['aprox']['precision'], 500)
+
+    def test_boton_sin_permiso_con_un_lugar_lo_conserva_y_avisa(self):
+        f = self.s['flujo']['lugarYBotonDenegado']
+        self.assertEqual(f['antes']['origen'], 'lugar')
+        d = f['despues']
+        self.assertEqual((d['origen'], d['modo'], d['nota']), ('lugar', 'lugar', f['antes']['nota']), '⌖ denegado no deja Cerca vacía (#322)')
+        self.assertEqual(d['puntos'], 1)
+        self.assertNotIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', d['avisos'], '#368 (2): el «no» lo explica la nota con los pasos')
+        self.assertEqual(f['alVolver']['origen'], 'lugar', 'y al volver a abrir la app sigue el lugar')
+        self.assertEqual(f['alVolver']['nota'], f['antes']['nota'])
+
+    def test_boton_impreciso_con_un_lugar_lo_conserva_hasta_una_precisa(self):
+        f = self.s['flujo']['lugarYBotonImpreciso']
+        i = f['imprecisa']
+        self.assertEqual((i['origen'], i['aproximada'], i['modo'], i['circulos'], i['puntos']), ('lugar', False, 'lugar', 0, 1),
+                         'con ±5 km manda «Gros», no la zona aproximada (#322)')
+        p = f['precisa']
+        self.assertEqual((p['origen'], p['modo'], p['yo']), ('gps', 'gps', True))
+        self.assertIn('Ahora usamos tu ubicación', p['avisos'])
+        self.assertEqual(self.s['flujo']['denegarYLuegoPrecisa'], {'origen': 'lugar', 'modo': 'lugar'},
+                         'un «no» cancela el ⌖: una precisa posterior no cambia el lugar sin pedirlo')
+
+    def test_con_5000_m_cerca_ensena_la_zona_aproximada_con_aviso_y_afinar(self):
+        f = self.s['flujo']['imprecisa']
+        self.assertFalse(f['yo'], 'una posición de ±5 km nunca pasa a estado.yo')
+        self.assertEqual(f['origen'], 'lugar')
+        self.assertEqual(f['nota'], 'Tu ubicación es aproximada (±5 km). Dinos dónde estás.')
+        self.assertEqual(f['titulo'], '4 paradas cerca de tu zona aproximada')
+        for texto in (f['nota'], f['titulo'], f['lista']):
+            self.assertNotIn('de ti', texto)
+            self.assertNotIn('min a pie', texto)
+        self.assertTrue(f['afinar'] and f['panel'])
+        self.assertEqual((f['circulos'], f['puntos']), (1, 0), 'la zona es un círculo del tamaño del error, no un punto')
+        sin_retirados_386(self, 'con la zona aproximada, «Afinar» y la píldora «Seleccionar en el mapa»; ningún botón de cambiar de lugar')
+        a = self.s['flujo']['afinar']
+        self.assertEqual(a['pedidos'], ['afinar'], '«Afinar» abre «¿Dónde estás?» (garaiz:donde)')
+        self.assertEqual(a['ayuda'], 'Para afinar, activa la ubicación precisa del móvil.', 'sin selector que lo atienda, dice cómo afinar')
+        self.assertEqual(a['foco'], ['#cerca-afinar-ayuda'], 'el foco va a la explicación de cómo afinar')
+
+    def test_al_llegar_una_de_100_m_pasa_a_tu_sin_tocar_nada(self):
+        f = self.s['flujo']['mejora']
+        self.assertTrue(f['yo'])
+        self.assertIsNone(f['aprox'])
+        self.assertEqual(f['origen'], 'gps')
+        self.assertTrue(f['nota'].startswith('Cerca de ti'), f['nota'])
+        self.assertIn('min a pie', f['lista'])
+        self.assertFalse(f['afinar'] or f['panel'])
+        self.assertEqual(f['circulos'], 0)
+        self.assertTrue(f['r']['primeraPrecisa'])
+        self.assertEqual(self.s['flujo']['vuelveImprecisa']['origen'], 'gps')
+
+    def test_imprecisa_fuera_de_gipuzkoa_es_fuera(self):
+        f = self.s['flujo']['imprecisaFuera']
+        self.assertFalse(f['yo'])
+        self.assertIsNone(f['origen'])
+        self.assertTrue(f['nota'].startswith('Estás fuera de Gipuzkoa'), f['nota'])
+
+    def test_con_lugar_elegido_y_gps_preciso_manda_el_lugar_hasta_tocar_el_boton(self):
+        f = self.s['flujo']['lugarConGps']
+        for x in (f['antes'], f['despues']):
+            self.assertTrue(x['yo'], 'el GPS preciso sí se guarda (y se ve en el mapa)')
+            self.assertEqual(x['origen'], 'lugar')
+            self.assertEqual(x['nota'], 'Cerca de Gros', '#349: sin «· a menos de 1 km»; la nota solo la oye el lector')
+        self.assertEqual(f['modo'], 'lugar')
+        sin_retirados_386(self, 'con el lugar mandando, volver a tu posición es el botón de ubicación del mapa, no «Usar mi ubicación» (#386)')
+        b = self.s['flujo']['trasBoton']
+        self.assertEqual(b['origen'], 'gps')
+        self.assertTrue(b['nota'].startswith('Cerca de ti'))
+        self.assertIn('Ahora usamos tu ubicación', b['avisos'])
+        self.assertEqual((b['modo'], b['lugarGuardado']), ('gps', 'Gros'), 'el lugar queda como «último lugar», solo en el móvil')
+        self.assertEqual(b['vista']['z'], 17, '⌖ te centra a zoom de calle')
+        self.assertEqual(self.s['flujo']['alVolver'], {'punto': 'Gros', 'modo': 'gps', 'origen': 'ninguno'})
+
+    def test_un_lugar_guardado_por_una_version_anterior_manda(self):
+        self.assertEqual(self.s['flujo']['lugarViejo']['origen'], 'lugar')
+
+    def test_tras_denegar_y_conceder_el_boton_centra_sin_recargar(self):
+        c = self.s['flujo']['conceder']
+        self.assertEqual(c['denegada']['u'], 'denegada')
+        self.assertIn('No tenemos permiso', c['denegada']['nota'])
+        self.assertEqual(c['tocarDenegada']['pedidas'], 1, '⌖ vuelve a pedir la ubicación aunque se denegara')
+        self.assertNotIn('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.', c['tocarDenegada']['avisos'], '#368 (2): el «no» lo explica la nota con los pasos')
+        self.assertEqual(c['trasConceder']['u'], 'pendiente')
+        self.assertGreater(c['trasConceder']['vigilancias'], c['tocarDenegada']['vigilancias'], 'al conceder, la escucha vuelve a empezar')
+        self.assertTrue(c['llega']['yo'])
+        self.assertEqual(c['llega']['origen'], 'gps')
+        self.assertIn('Ahora usamos tu ubicación', c['llega']['avisos'])
+        self.assertEqual((round(c['centra']['lat'], 2), c['centra']['z']), (43.3, 17))
+        b = self.s['flujo']['botonTrasConceder']
+        self.assertEqual((b['yo'], b['u'], b['origen'], b['vista']['z']), (True, 'ok', 'gps', 17), 'sin evento change, ⌖ basta')
+
+    def test_el_boton_con_posicion_imprecisa_va_a_la_zona_sin_tu_punto(self):
+        b = self.s['flujo']['botonImpreciso']
+        self.assertFalse(b['yo'] or b['marca'])
+        self.assertEqual(b['vista']['z'], 13)
+
+    def test_boton_impreciso_en_mapa_dibuja_la_zona_y_el_aviso_no_pide_sin_dar_la_forma(self):
+        b = self.s['flujo']['botonImpreciso']
+        self.assertEqual(b['zonaEnMapa'], 4000, 'en Mapa, el círculo de ±4 km está en el mapa, no solo en la capa de Cerca (B1 del probador)')
+        self.assertIn('Tu ubicación es aproximada (±4 km).', b['avisos'])
+        self.assertFalse([x for x in b['avisos'] if 'Dinos' in x], 'un aviso sin botón no pide «dinos dónde estás»')
+
+    def test_boton_impreciso_con_un_lugar_no_mueve_el_mapa(self):
+        i = self.s['flujo']['lugarYBotonImpreciso']['imprecisa']
+        self.assertEqual(i['mueve'], 0, 'con un lugar que manda, ⌖ con ±5 km no lleva el mapa a la zona vacía (B1 del probador)')
+        self.assertIn('Tu ubicación es aproximada (±5 km).', i['avisos'])
+
+    def test_con_la_zona_aproximada_ningun_control_acepta_el_centro_del_mapa(self):
+        f = self.s['flujo']['centroNuncaElige']
+        self.assertGreaterEqual(len(f['tras']), 10)
+        for paso in f['tras']:
+            with self.subTest(orden=paso['orden'], tras=paso['tras']):
+                self.assertIsNone(paso['punto'], 'mover el mapa (la persona o la app, en cualquier orden) nunca elige un lugar')
+                self.assertTrue(paso['aproximada'], 'sigue la zona aproximada')
+                self.assertEqual(paso['visibles'], ['#cerca-afinar'], 'el único control es «Afinar»: nada acepta el centro')
+
+    def test_afinar_con_5000_m_nunca_crea_un_lugar_elegido(self):
+        self.assertIsNone(self.s['flujo']['afinar']['punto'], '«Afinar» con la zona aproximada no crea un lugar')
+        self.assertTrue(all(p['punto'] is None for p in self.s['flujo']['centroNuncaElige']['tras']))
+
+    def test_si_alguien_atiende_donde_estas_afinar_no_ensena_la_ayuda(self):
+        c = self.s['flujo']['centroNuncaElige']['conSelector']
+        self.assertEqual(c, {'atendido': ['afinar'], 'ayuda': False}, 'con el selector (#296), «Afinar» lo abre a él')
+
+    def test_tras_afinar_una_posicion_precisa_sustituye_a_la_zona(self):
+        d = self.s['flujo']['centroNuncaElige']['despues']
+        self.assertEqual(d['origen'], 'gps')
+        self.assertTrue(d['nota'].startswith('Cerca de ti'), d['nota'])
+
+    def test_no_queda_la_eleccion_del_centro_del_mapa_en_el_repositorio(self):
+        # Historia (CHANGELOG y diario) aparte: ni el botón ni la marca que intentaba distinguir a la persona de la app (tres vueltas, #322 y #329)
+        prohibidas = ['Usar el centro ' + 'del mapa', 'crearMarca' + 'AMano', 'GESTO_' + 'RECIENTE_MS', 'centroEs' + 'LaZona', 'id="cerca-' + 'centro"']
+        raiz = Path(__file__).resolve().parents[3]
+        historia = {raiz / 'CHANGELOG.md', raiz / 'docs' / 'diario.md'}
+        encontradas = []
+        for p in [*raiz.glob('operadores/**/*'), *raiz.glob('app/**/*'), *raiz.glob('tests/**/*'), *raiz.glob('docs/**/*')]:
+            if not p.is_file() or p in historia or p.suffix not in {'.js', '.html', '.css', '.py', '.md', '.json'} or 'node_modules' in p.parts:
+                continue
+            texto = p.read_text(encoding='utf-8', errors='ignore')
+            encontradas += [(str(p.relative_to(raiz)), x) for x in prohibidas if x in texto]
+        self.assertEqual(encontradas, [])
+
+    def test_textos_en_euskera_e_ingles(self):
+        eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
+        self.assertEqual(eu['aviso'], 'Zure kokapena gutxi gorabeherakoa da (±5 km). Esan non zauden.')
+        self.assertEqual(en['aviso'], 'Your location is approximate (±5 km). Tell us where you are.')
+        self.assertEqual((eu['afinar'], en['afinar']), ('Zehaztu', 'Refine'))
+        self.assertEqual((eu['ayuda'], en['ayuda']), ('Zehazteko, aktibatu mugikorraren kokapen zehatza.', 'To refine, turn on precise location on your phone.'))
+        self.assertEqual((eu['ahora'], en['ahora']), ('Orain zure kokapena erabiltzen dugu', 'Now using your location'))
+        self.assertEqual(en['titulo'], '3 stops near your approximate area')
+        self.assertEqual(eu['titulo'], '3 geltoki zure gutxi gorabeherako eremuaren inguruan')
+        self.assertEqual((eu['zona'], en['zona']), ('Gutxi gorabeherako eremua', 'Approximate area'))
+
+    def test_los_textos_de_la_pila_294_estan_en_las_tres_lenguas(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        # #349 C: el selector viejo se fue (sus textos, también); quedan los de la chincheta y la zona aproximada
+        for clave in ('Confirmar', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
+            for nombre in ('EU', 'EN'):
+                cuerpo = i18n.split(f'const {nombre} = {{')[1].split('\n};')[0]
+                self.assertIn(f"'{clave}':", cuerpo, f'{clave} en {nombre}')
 
 
 HARNES_F5 = r"""
@@ -5392,8 +6340,9 @@ class TestADondeVas203(unittest.TestCase):
     def test_a_donde_vas_esta_arriba_en_cerca_y_planifica_ya_no_engancha_la_pestana(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         cerca = html.split('<div id="panel-cerca" hidden>')[1].split('<p class="nota" id="cerca-nota"')[0]
-        for pieza in ('<form class="adv" id="adv"', '<label class="adv-etq" for="adv-hasta">¿A dónde vas?</label>', 'id="adv-desde"',
-                      'data-cuando="ahora"', 'data-cuando="30"', 'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora" type="time"', 'id="adv-siguiente"'):
+        for pieza in ('<form class="adv" id="adv"', '<label class="sr" for="adv-hasta">A dónde</label>', 'placeholder="A dónde"', 'id="adv-desde"',
+                      'data-cuando="ahora"', 'data-cuando="30"', 'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora" type="time"', 'id="adv-siguiente"',
+                      '<details class="adv-hora-menu" id="adv-hora-menu">', 'id="adv-hora-listo"'):
             self.assertIn(pieza, cerca, f'«¿A dónde vas?» arriba en Cerca: {pieza}')
         self.assertNotIn('id="form-plan"', html, 'el panel viejo de Planifica se retira')
         js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
@@ -5401,13 +6350,32 @@ class TestADondeVas203(unittest.TestCase):
         for nombre in ('planifica.js', 'viaje.js', 'buscalugar.js'):
             self.assertNotRegex((FRONTAL / nombre).read_text(encoding='utf-8'), '[\U0001F300-\U0001FAFF☀-➿]', f'{nombre}: sin emojis como iconos')
 
+    def test_la_hora_es_un_desplegable_nativo_y_sin_titulo_viaje_a(self):
+        # #387: un <details> (teclado y lector sin menú hecho a mano) con las cuatro opciones y «Listo»; sin el título «Viaje a…» ni ↻ junto al asa
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<details class="adv-hora-menu" id="adv-hora-menu">', html, 'la hora, en un desplegable nativo')
+        menu = html.split('<details class="adv-hora-menu" id="adv-hora-menu">')[1].split('</details>')[0]
+        for pieza in ('<summary class="adv-hora-chip">', 'id="adv-hora-texto">Salir ahora<', 'data-cuando="ahora"', 'data-cuando="30"',
+                      'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora-listo"'):
+            self.assertIn(pieza, menu, f'el desplegable de la hora: {pieza}')
+        self.assertNotIn('role="menu', html)
+        self.assertIn('id="adv-actualizar"', html.split('<div class="adv-fila-viaje">')[1].split('id="adv-lista"')[0], '↻ va en la fila de la hora, no junto al asa')
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        self.assertNotIn("'Viaje a {p}'", js)
+        self.assertIn("t('Salir ahora')", js)
+
     def test_los_textos_fijos_de_a_donde_vas_estan_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         eu, en = (i18n.split(f'const {d} = {{')[1].split('\n};')[0] for d in ('EU', 'EN'))
-        for texto in ('¿A dónde vas?', 'Parada, calle, barrio o municipio', 'Borrar el destino', 'Cuándo', 'Ahora', 'Dentro de 30 minutos',
+        for texto in ('¿A dónde vas?', 'Borrar el destino', 'Cuándo', 'Salir ahora', 'Listo', 'Dentro de 30 minutos',
                       'Dentro de 1 hora', 'Salir a las…', 'Hora de salida', 'Ver el primero del día siguiente', 'Desde', 'Día'):
             self.assertIn(f"'{texto}':", eu, f'euskera: {texto}')
             self.assertIn(f"'{texto}':", en, f'inglés: {texto}')
+        # #387: sin título «Viaje a…» (lo dice la caja) ni el «Ahora» suelto (la hora es «Salir ahora ▾»)
+        for muerta in ("'Viaje a {p}':", "'Ahora':"):
+            self.assertNotIn(muerta, eu + en)
+        # #349 C: el campo «Desde» se fue y, con él, su texto de ayuda (i18n.js está en su tope de líneas)
+        self.assertNotIn("'Parada, calle, barrio o municipio':", eu + en)
 
 
 # #250: el buscador de lugares manda `cerca=lat,lon` (redondeado a 3 decimales) para que los nombres repetidos salgan primero
@@ -5775,7 +6743,10 @@ class TestFilasViaje234(unittest.TestCase):
         cuerpo = re.search(r'function pintar\(d, aviso\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = ordenarOpciones(d.itinerarios);', cuerpo)
         self.assertIn('v.datos = { ...d, itinerarios: its };', cuerpo)
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', cuerpo)
+        self.assertIn('pintarFilas();', cuerpo, '#400: las filas, en una función que también usa el cambio de idioma')
+        filas = re.search(r'function pintarFilas\(\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertIn('const its = v.datos.itinerarios;', filas, 'las filas salen de la lista ordenada que guarda pintar')
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', filas)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
@@ -5913,7 +6884,7 @@ const estado = { yo: null, yoMarker: null, capaCerca: { layers: [], clearLayers(
 const cerca = ce.crearCerca({ estado, tus: { ponerEstrella() {} }, L, mapa, paradas: { salidasDe: async () => ({ lineas: [] }), abrirParadaDe() {} },
   verGrupo: () => true, avisoBreve() {}, cargarFavoritas() {}, pintarLista() {}, visible: () => true, etiquetaSalida: () => '', refrescoMs: 1,
   alSalidas() {}, abrirVista() {}, hayFavoritos: () => false });
-const YO = { latitude: 43.3183, longitude: -1.9812 };   // Donostia centro
+const YO = { latitude: 43.3183, longitude: -1.9812, accuracy: 20 };   // Donostia centro, posición precisa (#295)
 // Dónde queda tu punto en la pantalla con la vista final del mapa: Leaflet pone el centro en la mitad de `tam`
 const dondeQueda = () => { if (!vista) return null; const a = proj([YO.latitude, YO.longitude], vista.z), b = proj(vista.c, vista.z);
   return { x: Math.round(cajaMapa.left + a.x - b.x + tam.x / 2), y: Math.round(cajaMapa.top + a.y - b.y + tam.y / 2), zoom: vista.z, animar: vista.o?.animate !== false }; };
@@ -6007,6 +6978,662 @@ class TestCentrarUbicacion(unittest.TestCase):
                          'con «reducir movimiento» el anillo no se anima')
 
 
+HARNES_CHINCHETA = r"""
+// #349 y #386: la chincheta fija en el centro de lo visible. Un mapa de mentira con proyección de Mercator (contenedor de 390×700 en
+// (0, 0)), la cabecera (56 px) y la barra de la chincheta (de 580 a 692) que tapan. getCenter lanza: el centro del mapa no es el de lo visible
+const dir = process.argv[2];
+globalThis.t = (x, d) => (d ? x.replace(/\{(\w+)\}/g, (_, k) => d[k] ?? '') : x);
+const CERO = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+const caja = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+function nuevo(id = null) {
+  return { id, hidden: id !== null, textContent: '', ariaDisabled: null, onclick: null, style: {}, hijos: [], atributos: {}, rect: null, quitado: false,
+    classList: { toggle() {}, add() {}, remove() {} }, setAttribute(k, v) { this.atributos[k] = v; }, append(...h) { this.hijos.push(...h); },
+    get lastChild() { return this.hijos[this.hijos.length - 1]; }, remove() { this.quitado = true; }, getBoundingClientRect() { return this.hidden || !this.rect ? CERO : this.rect; },
+    focus() { doc.activeElement = this; }, addEventListener(tipo, fn) { (this.l ||= {})[tipo] = fn; }, removeEventListener() {}, closest: () => null };
+}
+const els = {};
+const el = (id) => (els[id] ||= nuevo(id));
+el('chincheta-barra').rect = caja(8, 580, 382, 692);
+let escriturasOido = 0, oido = '';
+Object.defineProperty(el('chincheta-oido'), 'textContent', { get: () => oido, set(v) { oido = v; if (v) escriturasOido++; } });
+const cabecera = { getBoundingClientRect: () => caja(0, 0, 390, 56) };
+const observadores = [];
+let vista = 'cerca';
+const doc = { activeElement: null, getElementById: el, l: {}, addEventListener(tipo, fn, cap) { (this.l[tipo] ||= []).push(fn); },
+  removeEventListener(tipo, fn) { this.l[tipo] = (this.l[tipo] || []).filter((f) => f !== fn); }, createElement: () => nuevo(),
+  querySelector: (q) => (q === '.cabecera' ? cabecera : q === '#chincheta-barra' ? el('chincheta-barra') : null),
+  body: { classList: { add(c) { doc.clases.add(c); }, remove(c) { doc.clases.delete(c); } }, dataset: {
+    get vista() { return vista; }, set vista(v) { vista = v; observadores.forEach((f) => f()); } } }, clases: new Set() };
+globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; } observe() { observadores.push(this.fn); } disconnect() { observadores.splice(observadores.indexOf(this.fn), 1); } };
+// El historial como el de Chromium: una lista con su posición; pushState corta lo que había delante; back()/forward() son asíncronos y se
+// aplican sobre la posición de ESE momento; avisan con popstate, con los oyentes en captura antes. La entrada 0 es la página de antes de
+// la app: llegar a ella es «salir de la app» (`salio`)
+const pops = [];
+globalThis.addEventListener = (tipo, fn, cap) => { if (tipo === 'popstate') pops.push({ fn, cap: !!cap }); };
+globalThis.removeEventListener = (tipo, fn) => { const i = pops.findIndex((x) => x.fn === fn); if (i >= 0) pops.splice(i, 1); };
+const hist = { entradas: [{ pagina: 'previa' }, {}], i: 1 };
+let seguirCerrado = 0, salio = 0;
+globalThis.addEventListener('popstate', () => { seguirCerrado++; });     // como seguir.js: cualquier popstate cerraría el seguimiento
+function popstate() {
+  const e = { parado: false, stopImmediatePropagation() { this.parado = true; }, stopPropagation() { this.parado = true; } };
+  for (const l of [...pops.filter((x) => x.cap), ...pops.filter((x) => !x.cap)]) { if (e.parado) break; l.fn(e); }
+}
+globalThis.history = { get state() { return hist.entradas[hist.i]; }, get length() { return hist.entradas.length; },
+  pushState(x) { hist.entradas.splice(hist.i + 1); hist.entradas.push(x); hist.i++; }, replaceState(x) { hist.entradas[hist.i] = x; },
+  back() { setTimeout(() => { if (hist.i > 0) { hist.i--; if (hist.i === 0) salio++; else popstate(); } }, 0); },
+  forward() { setTimeout(() => { if (hist.i < hist.entradas.length - 1) { hist.i++; popstate(); } }, 0); } };
+const guardados = [];
+globalThis.localStorage = { getItem: () => null, setItem: (k) => guardados.push(k), removeItem: (k) => guardados.push(k) };
+const { Chincheta, puntoDelMapa, textoChincheta } = await import(dir + '/chincheta.js');
+
+const TAM = { x: 390, y: 700 };
+const proj = (lat, lon, z) => { const s = 256 * 2 ** z, r = lat * Math.PI / 180; return { x: (lon + 180) / 360 * s, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s }; };
+const unproj = (x, y, z) => { const s = 256 * 2 ** z; return { lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * y / s)), lng: x / s * 360 - 180 }; };
+const ev = {};
+let centro = { lat: 43.3183, lng: -1.9812 }, zoom = 16, movido = false, ahora = 1e6;
+const vistas = [];                                    // cada setView: [zoom, animar]
+const escuchas = [];
+const contenedor = { addEventListener: (tipo, fn, cap) => escuchas.push({ tipo, fn, cap }), getBoundingClientRect: () => caja(0, 0, TAM.x, TAM.y),
+  removeEventListener: (tipo, fn) => { const i = escuchas.findIndex((x) => x.tipo === tipo && x.fn === fn); if (i >= 0) escuchas.splice(i, 1); },
+  hijos: [], appendChild(h) { this.hijos.push(h); } };
+const mover = (c, z) => { mapa.fire('movestart'); centro = c; if (z) zoom = z; mapa.fire('move'); mapa.fire('moveend'); };
+const mapa = {
+  getContainer: () => contenedor, getCenter() { throw new Error('la chincheta ha leído el centro del mapa'); }, getZoom: () => zoom,
+  project: (ll, z) => proj(ll.lat ?? ll[0], ll.lng ?? ll[1], z), unproject: (p, z) => unproj(p.x, p.y, z),
+  latLngToContainerPoint(ll) { const lat = ll.lat ?? ll[0], lon = ll.lng ?? ll[1], c = proj(centro.lat, centro.lng, zoom), p = proj(lat, lon, zoom);
+    return { x: p.x - c.x + TAM.x / 2, y: p.y - c.y + TAM.y / 2 }; },
+  containerPointToLatLng(p) { const c = proj(centro.lat, centro.lng, zoom); return unproj(c.x + p.x - TAM.x / 2, c.y + p.y - TAM.y / 2, zoom); },
+  mouseEventToContainerPoint: (e) => ({ x: e.clientX, y: e.clientY }),       // el contenedor empieza en (0, 0)
+  setView(c, z, o = {}) { vistas.push([z ?? zoom, o.animate !== false]); mover({ lat: c[0] ?? c.lat, lng: c[1] ?? c.lng }, z); return this; },
+  panBy(d) { const c = proj(centro.lat, centro.lng, zoom); mover(unproj(c.x + (d[0] ?? d.x), c.y + (d[1] ?? d.y), zoom)); return this; },
+  setZoom(z) { return this.setView([centro.lat, centro.lng], z); },
+  fitBounds() { return this.setView([43.2, -2.1], 12); },
+  invalidateSize() { return this; },
+  on(n, f) { (ev[n] ||= []).push(f); }, off(n, f) { ev[n] = (ev[n] || []).filter((x) => x !== f); }, fire(n) { (ev[n] || []).forEach((f) => f({})); },
+  dragging: { moved: () => movido },
+};
+const setViewOriginal = mapa.setView;
+const enMapa = { closest: (s) => (s.includes('leaflet-pane') ? {} : null) }, enControl = { closest: () => null };
+function lanzar(tipo, x, y, target = enMapa, extra = {}) {
+  const e = { type: tipo, clientX: x, clientY: y, target, isPrimary: true, parado: false, stopPropagation() { this.parado = true; }, preventDefault() {}, ...extra };
+  for (const l of [...escuchas]) if (l.tipo === tipo) l.fn(e);
+  (doc.l[tipo] || []).forEach((f) => f(e));
+  return e;
+}
+const tocar = (x, y, target) => { movido = false; lanzar('pointerdown', x, y, target); lanzar('pointerup', x, y, target); return lanzar('click', x, y, target); };
+// Arrastrar el mapa con el dedo (dx, dy) en `pasos` movimientos; `soltar` deja el dedo arriba y acaba con moveend
+function arrastrar(dx, dy, pasos = 8, soltar = true) {
+  lanzar('pointerdown', 200, 300); movido = true; mapa.fire('movestart');
+  const c0 = proj(centro.lat, centro.lng, zoom);
+  for (let i = 1; i <= pasos; i++) { centro = unproj(c0.x - dx * i / pasos, c0.y - dy * i / pasos, zoom); mapa.fire('move'); }
+  if (soltar) { lanzar('pointerup', 200 + dx, 300 + dy); mapa.fire('moveend'); }
+}
+const pinEl = () => contenedor.hijos.filter((h) => !h.quitado).pop() || null;
+const PUNTA = { x: 195, y: 56 + (580 - 56) / 2 };        // el centro de lo que se ve: entre la cabecera y la barra
+const llDe = (x, y) => { const ll = mapa.containerPointToLatLng({ x, y }); return { lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5) }; };
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+let candidatos = [];
+const estado = { todas: [{ nombre: 'Boulevard', lat: 43.3215, lon: -1.9848 }, { nombre: 'Lejana', lat: 43.25, lon: -1.9 }], yo: null, aprox: null };
+// Marcadores de mentira por si el módulo aún los usara (la chincheta arrastrable de #349): la prueba cae por lo que comprueba, no por el arnés
+const L = { divIcon: (o) => o, marker: (ll) => ({ setLatLng() { return this; }, getLatLng: () => ({ lat: ll[0], lng: ll[1] }), on() { return this; },
+  addTo() { return this; }, getElement: () => null, remove() {} }) };
+Chincheta.iniciar({ estado, L, mapa, candidatos: () => candidatos, doc, reloj: () => ahora });
+const abridor = nuevo('adv-mapa');
+function abrir(inicial = null, z = 16) {
+  const r = { confirmado: null, cancelado: 0, ubicacion: 0 };
+  centro = { lat: 43.3183, lng: -1.9812 }; zoom = z; movido = false; candidatos = []; guardados.length = 0; vista = 'cerca'; vistas.length = 0;
+  doc.activeElement = abridor;
+  const t0 = performance.now();
+  r.control = Chincheta.elegir({ inicial, alConfirmar: (p) => { r.confirmado = { p, n: p.nombre }; }, alCancelar: () => { r.cancelado++; }, alUsarUbicacion: () => { r.ubicacion++; } });
+  r.ms = performance.now() - t0;
+  return r;
+}
+const leer = (r) => { const p = pinEl(); return { abierta: Chincheta.abierta(), barra: !el('chincheta-barra').hidden, texto: el('chincheta-texto').textContent,
+  desactivado: el('chincheta-confirmar').ariaDisabled === 'true', pin: !!p, punta: p ? { x: parseFloat(p.style.left), y: parseFloat(p.style.top) } : null,
+  confirmado: r.confirmado, cancelado: r.cancelado, ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta'), zoom }; };
+const confirmar = () => el('chincheta-confirmar').onclick();
+const out = {};
+
+// 1. Abrir: la chincheta, al momento, en el centro de lo visible; el nombre del sitio y «Confirmar» activo; el foco en la barra; la región
+// viva calla (el lector lee la barra al enfocarla)
+let r = abrir();
+out.abrir = { ...leer(r), ms: r.ms, foco: doc.activeElement?.id, oido: oido, esperado: llDe(PUNTA.x, PUNTA.y), vistas: [...vistas] };
+await espera(150);
+out.abrir.oidoTras = oido;
+confirmar();
+out.abrirConfirmado = { ...leer(r), esperado: out.abrir.esperado };
+// 2. Desde Boulevard, arrastrar el mapa 200 px (unos 350 m): la barra cambia en el fotograma, sin esperar al final; la región viva, solo
+// al parar y si cambió
+r = abrir({ lat: 43.3215, lon: -1.9848 });
+escriturasOido = 0;
+const textoAntes = el('chincheta-texto').textContent;
+arrastrar(-200, 0, 8, false);
+const textoInstante = el('chincheta-texto').textContent;
+await espera(40);
+out.arrastre = { antes: textoAntes, instante: textoInstante, fotograma: el('chincheta-texto').textContent, oidoDurante: escriturasOido };
+lanzar('pointerup', 0, 300); mapa.fire('moveend');
+out.arrastre.oidoAlParar = escriturasOido; out.arrastre.oido = oido;
+mapa.fire('movestart'); mapa.fire('move'); mapa.fire('moveend');
+out.arrastre.oidoMismoTexto = escriturasOido;
+const t2 = llDe(PUNTA.x, PUNTA.y);
+confirmar();
+out.arrastreConfirmado = { ...leer(r), esperado: t2 };
+// 3. Zoom de barrio (12): pasa a 16 sin animar y sin mover el punto de la punta; con `inicial`, la punta en `inicial`
+centro = { lat: 43.3183, lng: -1.9812 }; zoom = 12;
+const t3 = llDe(PUNTA.x, PUNTA.y);
+r = abrir(null, 12);
+out.zoomBajo = { ...leer(r), vistas: [...vistas], punto: llDe(PUNTA.x, PUNTA.y), esperado: t3 };
+Chincheta.cerrar();
+r = abrir({ lat: 43.3215, lon: -1.9848 }, 17);
+out.inicial = { ...leer(r), punto: llDe(PUNTA.x, PUNTA.y), vistas: [...vistas] };
+Chincheta.cerrar();
+// 4. Mientras dura, la app no mueve el mapa: ni setView, ni fitBounds, ni panBy, ni setZoom. Con el dedo puesto, y hasta 1 s después de
+// soltarlo (inercia), sí. Al cerrar, los de siempre
+r = abrir();
+const c4 = { ...centro };
+mapa.setView([43.30, -1.99], 14); mapa.fitBounds(); mapa.panBy([50, 0]); mapa.setZoom(12);
+out.appQuieta = { movido: centro.lat !== c4.lat || centro.lng !== c4.lng || zoom !== 16 };
+arrastrar(30, 0);                                     // suelta el dedo: la inercia llega enseguida
+const c4b = { ...centro };
+mapa.panBy([40, 0]);
+out.inercia = { movido: centro.lng !== c4b.lng };
+ahora += 1500;
+const c4c = { ...centro };
+mapa.panBy([40, 0]);
+out.trasGesto = { movido: centro.lng !== c4c.lng };
+Chincheta.cerrar();
+mapa.setView([43.30, -1.99], 14);
+out.cerrada = { movido: centro.lat === 43.30, original: mapa.setView === setViewOriginal, propio: Object.prototype.hasOwnProperty.call(mapa, 'setView') };
+// 5. Un toque en el mapa lleva ese punto a la punta (sin llegar a las marcas); en una parada, la parada exacta y su nombre
+r = abrir();
+const t5 = llDe(120, 200);
+const e5 = tocar(120, 200);
+out.toque = { parado: e5.parado, punto: llDe(PUNTA.x, PUNTA.y), esperado: t5 };
+const pb = mapa.latLngToContainerPoint([43.3215, -1.9848]);
+candidatos = [{ x: pb.x, y: pb.y, id: 'dbus:1', parada: estado.todas[0] }];
+tocar(pb.x + 5, pb.y + 4);
+out.control = tocar(30, 30, enControl).parado;
+confirmar();
+out.parada = { ...leer(r), esperado: { lat: 43.3215, lon: -1.9848 } };
+// Un arrastre con ratón (acaba en click lejos de donde se apoyó) no es un toque
+r = abrir();
+const c5 = { ...centro };
+lanzar('pointerdown', 100, 300); movido = true; lanzar('pointerup', 160, 340); lanzar('click', 160, 340);
+out.arrastreRaton = { movido: centro.lng !== c5.lng };
+Chincheta.cerrar();
+// 6. Fuera de Gipuzkoa: «Fuera de Gipuzkoa» y «Confirmar» desactivado (no entrega nada)
+r = abrir({ lat: 43.6, lon: -1.5 });
+confirmar();
+out.fuera = leer(r);
+Chincheta.cerrar();
+// 7. ⌖: aproximada, el modo sigue y ⌖ puede centrar el mapa (hasta que la persona lo coja); precisa, se cierra y se usa la ubicación
+r = abrir();
+lanzar('click', 0, 0, { closest: (q) => (q.includes('btn-ubicacion') ? {} : null) });
+estado.aprox = { lat: 43.31, lon: -1.98, precision: 3000 };
+mapa.setView([43.31, -1.98], 13);
+out.ubicacionCentra = centro.lat === 43.31;
+lanzar('pointerdown', 100, 100); lanzar('pointerup', 100, 100); ahora += 1500;
+const c7 = { ...centro };
+mapa.setView([43.32, -1.97], 13);
+out.ubicacionCogida = centro.lat !== c7.lat;
+await espera(600);
+out.ubicacionAprox = leer(r);
+estado.aprox = null;
+estado.yo = { lat: 43.318, lon: -1.981, precision: 12, simulada: false, t: Date.now() };
+await espera(600);
+out.ubicacionPrecisa = leer(r);
+estado.yo = null;
+// 8. Cambiar de pestaña cierra como «Cancelar», sin guardar nada
+r = abrir();
+doc.body.dataset.vista = 'mapa';
+out.pestana = leer(r);
+// 9. Escape solo desde la barra o el mapa
+r = abrir();
+doc.activeElement = { closest: () => null };
+(doc.l.keydown || []).forEach((f) => f({ key: 'Escape' }));
+out.escapeFuera = leer(r);
+doc.activeElement = el('chincheta-barra'); el('chincheta-barra').closest = (q) => (q.includes('chincheta-barra') ? el('chincheta-barra') : null);
+(doc.l.keydown || []).forEach((f) => f({ key: 'Escape' }));
+out.escapeBarra = { ...leer(r), foco: doc.activeElement?.id };
+// Historial (decisión del director tras #355): abrir pone o reutiliza una entrada con el id de la sesión; cerrar sin Atrás la deja «libre»
+await espera(20);
+const len0 = history.length;
+r = abrir();
+out.abrirHist = { len: history.length - len0, marca: history.state.chincheta };
+r.control.cancelar();
+await espera(30);
+out.cancelarFuera = { ...leer(r), len: history.length - len0, marca: history.state.chincheta };
+for (let k = 0; k < 20; k++) { abrir(); Chincheta.cerrar(); }
+await espera(30);
+out.ciclos = history.length - len0;
+// Atrás con la chincheta abierta: «Cancelar», sin llegar a seguir.js, y el foco vuelve a quien la abrió
+r = abrir(); seguirCerrado = 0;
+doc.activeElement = el('chincheta-barra');
+history.back(); await espera(30);
+out.atras = { ...leer(r), seguir: seguirCerrado, salio, foco: doc.activeElement?.id };
+// a) elegir(); elegir(); cerrar(): no sale de la app, ni con un Atrás posterior
+let r1 = abrir(), r2 = abrir();
+Chincheta.cerrar(); await espera(30);
+out.a = { abierta: Chincheta.abierta(), salio, c1: r1.cancelado, c2: r2.cancelado, pines: contenedor.hijos.filter((h) => !h.quitado).length };
+history.back(); await espera(30);
+out.aAtras = { abierta: Chincheta.abierta(), salio };
+// b) elegir(); elegir() + Atrás: cancela la segunda una vez, la primera nunca
+r1 = abrir(); r2 = abrir(); seguirCerrado = 0;
+history.back(); await espera(30);
+out.b = { abierta: Chincheta.abierta(), salio, c1: r1.cancelado, c2: r2.cancelado, seguir: seguirCerrado };
+// c) cancelar() + elegir() en el mismo manejador: la segunda sigue abierta y Atrás la cancela
+r1 = abrir(); r1.control.cancelar(); r2 = abrir();
+await espera(30);
+out.c = { abierta: Chincheta.abierta(), c1: r1.cancelado, c2: r2.cancelado };
+history.back(); await espera(30);
+out.cAtras = { abierta: Chincheta.abierta(), c2: r2.cancelado, salio };
+// e) cerrar con Atrás y luego Adelante: no reabre; un elegir() posterior funciona y Atrás lo cancela
+r1 = abrir(); history.back(); await espera(30);
+history.forward(); await espera(30);
+out.e = { abierta: Chincheta.abierta(), c1: r1.cancelado };
+r2 = abrir();
+out.eAbre = Chincheta.abierta();
+history.back(); await espera(30);
+out.eAtras = { abierta: Chincheta.abierta(), c2: r2.cancelado, salio };
+
+// #366: el seguimiento con su propia capa (la de seguir.js) y la chincheta encima
+const capaMod = await import(dir + '/capa.js').catch(() => null);
+let seguirCapa = 0;
+if (capaMod) {
+  const seguir = capaMod.crearCapaAtras('seguir', () => { seguirCapa++; });
+  await espera(30);
+  seguir.abrir(); await espera(30);
+  seguirCapa = 0; salio = 0;
+  seguir.cerrar(); r1 = abrir(); await espera(30);
+  out.capas1 = { abierta: Chincheta.abierta(), c1: r1.cancelado };
+  history.back(); await espera(30);
+  out.capas1Atras = { abierta: Chincheta.abierta(), c1: r1.cancelado, seguir: seguirCapa, salio };
+  seguir.abrir(); r1 = abrir(); el('chincheta-cancelar').onclick(); await espera(30);
+  out.capas2 = { abierta: Chincheta.abierta(), c1: r1.cancelado, siguiendo: seguir.abierta() };
+  history.back(); await espera(30);
+  out.capas2Atras1 = { siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  history.back(); await espera(30);
+  out.capas2Atras2 = { siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  seguirCapa = 0; seguir.abrir(); r1 = abrir();
+  history.back(); await espera(30);
+  out.capas3 = { abierta: Chincheta.abierta(), c1: r1.cancelado, siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  history.back(); await espera(30);
+  out.capas3Atras = { siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  const largo = history.length;
+  for (let k = 0; k < 20; k++) { seguir.abrir(); seguir.cerrar(); }
+  out.capasCiclos = history.length - largo;
+  seguir.cerrar();
+  // #387: una capa encima de otra abierta (editar la caja con el panel abierto). Cerrarla con un botón y reabrirla 20 veces deja una sola
+  // entrada de más; pero si sobre su entrada «libre» se abrió otra capa que sigue abierta, se apila: un Atrás no cierra las dos
+  let arribaAtras = 0, otraAtras = 0;
+  const fondo = capaMod.crearCapaAtras('fondo', () => {}), arriba = capaMod.crearCapaAtras('arriba', () => { arribaAtras++; }),
+    otra = capaMod.crearCapaAtras('otra', () => { otraAtras++; });
+  fondo.abrir(); await espera(30);
+  const l0 = history.length;
+  for (let k = 0; k < 20; k++) { arriba.abrir(); arriba.cerrar(); }
+  out.capasEncima = history.length - l0;
+  arriba.abrir(); otra.abrir(); arriba.cerrar(); arriba.abrir();
+  history.back(); await espera(30);
+  out.capasOtra = { arriba: arribaAtras, otra: otraAtras, otraAbierta: otra.abierta(), fondo: fondo.abierta(), salio };
+}
+// Lo puro: nombre con la parada más cercana (< 300 m) y fuera
+out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])),
+  pilaLejana: puntoDelMapa(43.34, -1.95, estado.todas, estado.todas[1]) };
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
+
+
+HARNES_BOTON_UBICACION = r"""
+// #349: ⌖ sin ubicación. Un documento de mentira con el botón, su texto y la nota
+const dir = process.argv[2];
+globalThis.t = (x) => x;
+const { formaBoton, crearBotonUbicacion, pasosAjustes } = await import(dir + '/centrar.js');
+function montar({ permiso, estado, plataforma = null }) {
+  const els = {}, almacen = {};
+  const el = (id) => (els[id] ||= { id, hidden: id === 'nota-ubicacion', textContent: '', ariaLabel: '', clases: new Set(), onclick: null, l: {},
+    classList: { toggle(c, si) { si ? els[id].clases.add(c) : els[id].clases.delete(c); } }, addEventListener(tp, fn) { this.l[tp] = fn; },
+    querySelector: () => el('texto'), focus() { doc.activeElement = this; } });
+  const doc = { getElementById: el, activeElement: null, visibilityState: 'visible', l: {}, addEventListener(tp, fn) { this.l[tp] = fn; } };
+  globalThis.Capacitor = plataforma ? { isNativePlatform: () => true, getPlatform: () => plataforma } : undefined;
+  const tocados = [];
+  const b = crearBotonUbicacion({ estado, tocar: () => tocados.push(1), permiso: { estado: () => permiso.v }, doc,
+    almacen: { getItem: (k) => almacen[k] ?? null, setItem: (k, v) => { almacen[k] = v; } } });
+  const leer = () => ({ forma: b.forma(), texto: el('texto').textContent, etiqueta: el('btn-ubicacion').ariaLabel, nota: !el('nota-ubicacion').hidden,
+    pasos: el('nota-ubicacion-pasos').textContent, tocados: tocados.length, pildora: el('btn-ubicacion').clases.has('pildora'), tachada: el('btn-ubicacion').clases.has('tachada') });
+  return { b, el, leer, estado, permiso, doc };
+}
+const out = {};
+// Por preguntar: píldora; tocarla pide la ubicación (no abre la nota)
+let m = montar({ permiso: { v: 'prompt' }, estado: { yo: null, aprox: null, ubicacion: 'pendiente' } });
+out.preguntar = m.leer();
+m.el('btn-ubicacion').onclick();
+out.preguntarTocado = m.leer();
+// …y el navegador contesta que no (PERMISSION_DENIED): la petición pasa por «pendiente» y acaba en «denegada»: la nota
+m.estado.ubicacion = 'denegada'; m.permiso.v = 'denied';
+m.b.pintar();
+out.denegadoTrasTocar = m.leer();
+m.el('nota-ubicacion-cerrar').onclick();
+m.b.pintar();
+out.trasNota = m.leer();
+m.el('btn-ubicacion').onclick();
+out.tachadaTocada = m.leer();
+// Ya denegado al abrir: tocar abre la nota sin volver a pedir
+m = montar({ permiso: { v: 'denied' }, estado: { yo: null, aprox: null, ubicacion: 'denegada' } });
+out.denegado = m.leer();
+m.el('btn-ubicacion').onclick();
+out.denegadoTocado = m.leer();
+// Con la zona aproximada o con ubicación: ⌖ de siempre
+m = montar({ permiso: { v: 'granted' }, estado: { yo: null, aprox: { lat: 43.3, lon: -1.98, precision: 3000 }, ubicacion: 'ok' } });
+out.aprox = m.leer();
+m.el('btn-ubicacion').onclick();
+out.aproxTocado = m.leer();
+// En la app de Android y de iOS, sus pasos
+m = montar({ permiso: { v: 'denied' }, estado: { yo: null, aprox: null, ubicacion: 'denegada' }, plataforma: 'android' });
+m.el('btn-ubicacion').onclick();
+out.android = m.leer().pasos;
+out.ios = pasosAjustes('ios');
+// #368 (6): sin API de permisos (WebView), un «no» del navegador (error 1 → «denegada») cuenta como denegado: el segundo toque abre los pasos
+m = montar({ permiso: { v: null }, estado: { yo: null, aprox: null, ubicacion: 'sin-pedir' } });
+m.el('btn-ubicacion').onclick();
+const sinApiPrimero = m.leer();
+m.estado.ubicacion = 'denegada'; m.b.pintar();
+const sinApiNo = m.leer();
+m.el('nota-ubicacion-cerrar').onclick();
+m.el('btn-ubicacion').onclick();
+out.sinApi = { primero: sinApiPrimero, no: sinApiNo, otraVez: m.leer() };
+// …quien sigue los pasos, da el permiso en los ajustes y vuelve a la app: ese «no» se olvida y ⌖ vuelve a preguntar (revisor de #379)
+m.el('nota-ubicacion-cerrar').onclick();
+m.doc.l.visibilitychange?.();
+m.el('btn-ubicacion').onclick();
+out.sinApiAlVolver = m.leer();
+// …y si el navegador vuelve a decir que no (pasa por «pendiente»), otra vez la nota
+m.estado.ubicacion = 'pendiente'; m.b.pintar(); m.estado.ubicacion = 'denegada'; m.b.pintar();
+out.sinApiOtroNo = m.leer();
+// #368 (2): «Usar mi ubicación» pide igual que ⌖: con el permiso denegado, la misma nota; al cerrarla, el foco vuelve a «Usar mi ubicación»
+m = montar({ permiso: { v: 'denied' }, estado: { yo: null, aprox: null, ubicacion: 'denegada' } });
+m.b.pedir?.(m.el('adv-usar-yo'));            // en WebKit tocar no da el foco: quien pide se pasa explícitamente
+const usarYo = m.leer();
+m.el('nota-ubicacion-cerrar').onclick();
+out.usarYo = { ...usarYo, focoAlCerrar: m.doc.activeElement?.id };
+out.tabla = {
+  yo: formaBoton({ yo: {}, aprox: null, ubicacion: 'ok', permiso: 'granted', notaVista: false }),
+  arrancando: formaBoton({ yo: null, aprox: null, ubicacion: 'pendiente', permiso: 'granted', notaVista: false }),
+  sinApiFallo: formaBoton({ yo: null, aprox: null, ubicacion: 'fallo', permiso: null, notaVista: false }),
+  sinApiDenegada: formaBoton({ yo: null, aprox: null, ubicacion: 'denegada', permiso: null, notaVista: true }),
+  http: formaBoton({ yo: null, aprox: null, ubicacion: 'no-disponible', permiso: null, notaVista: false }),
+};
+console.log(JSON.stringify(out));
+process.exit(0);         // el botón repinta cada medio segundo: sin esto Node no acaba
+"""
+
+
+def _ejecutar_node(harnes, nombre):
+    node = shutil.which('node')
+    assert node, 'hace falta Node (la CI de GitHub lo trae)'
+    with tempfile.TemporaryDirectory() as d:
+        guion = Path(d) / nombre
+        guion.write_text(harnes, encoding='utf-8')
+        r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+    if r.returncode != 0:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+class TestChinchetaCentrada386(unittest.TestCase):
+    """#349 y #386: la chincheta como en Uber. Aparece al momento fija en el centro de lo visible; la persona mueve el mapa por debajo, el
+    nombre cambia en cada fotograma y se confirma con un botón. Mientras dura, la app no mueve el mapa. Atrás cancela (capa.js)."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestChinchetaCentrada386._salida is None:
+            TestChinchetaCentrada386._salida = _ejecutar_node(HARNES_CHINCHETA, 'chincheta.mjs')
+        return TestChinchetaCentrada386._salida
+
+    def cerca(self, a, b, msg):
+        self.assertAlmostEqual(a['lat'], b['lat'], delta=1.1e-5, msg=msg)
+        self.assertAlmostEqual(a['lon'], b['lon'], delta=1.1e-5, msg=msg)
+
+    def test_codigo_sin_arrastre_del_pin_ni_toca_y_cae_ni_centro_del_mapa(self):
+        js = re.sub(r'/\*.*?\*/|//[^\n]*', '', (FRONTAL / 'chincheta.js').read_text(encoding='utf-8'), flags=re.S)
+        for viejo in ('draggable', 'teclaPin', 'esToque', 'puesta', 'L.marker', 'getCenter', 'getBounds', '.back('):
+            self.assertNotIn(viejo, js, f'#386: fuera {viejo}')
+        self.assertIn('centroVisible(', js, 'la punta va al centro de lo visible (centrar.js)')
+        self.assertIn('crearCapaAtras(', js, 'Atrás con la capa común (capa.js)')
+
+    def test_al_abrir_la_chincheta_esta_ya_en_el_centro_visible(self):
+        v = self.s['abrir']
+        self.assertTrue(v['pin'] and v['barra'] and v['abierta'] and v['clase'], v)
+        self.assertLess(v['ms'], 100, 'aparece al momento')
+        self.assertAlmostEqual(v['punta']['x'], 195, delta=2, msg=f'centro de lo visible en x ({v})')
+        self.assertAlmostEqual(v['punta']['y'], 318, delta=2, msg=f'entre la cabecera (56) y la barra (580) ({v})')
+
+    def test_al_abrir_nombra_el_sitio_y_confirmar_vale_sin_mover_el_mapa(self):
+        v = self.s['abrir']
+        self.assertEqual(v['texto'], 'Punto del mapa')
+        self.assertFalse(v['desactivado'], 'dentro de Gipuzkoa, «Confirmar» vale desde el principio')
+        self.assertEqual(v['vistas'], [], 'a zoom 16 y sin `inicial`, el mapa no se mueve')
+
+    def test_al_abrir_el_foco_va_a_la_barra_y_la_region_viva_calla(self):
+        v = self.s['abrir']
+        self.assertEqual(v['foco'], 'chincheta-barra', 'el foco va a la barra')
+        self.assertEqual((v['oido'], v['oidoTras']), ('', ''), 'la región viva no habla al abrir: el lector lee la barra al enfocarla')
+
+    def test_confirmar_sin_mover_entrega_la_punta_y_cierra(self):
+        c = self.s['abrirConfirmado']
+        self.assertIsNotNone(c['confirmado'], f'«Confirmar» entrega el punto sin tener que tocar antes ({c})')
+        self.assertEqual((c['confirmado']['p']['lat'], c['confirmado']['p']['lon']), (c['esperado']['lat'], c['esperado']['lon']), 'se entrega el punto de la punta')
+        self.assertFalse(c['abierta'] or c['barra'] or c['pin'] or c['clase'], f'al confirmar se cierra y se quita la chincheta ({c})')
+
+    def test_arrastrar_200_px_cambia_el_nombre_en_el_fotograma(self):
+        a = self.s['arrastre']
+        self.assertEqual(a['antes'], 'Junto a Boulevard')
+        self.assertEqual(a['fotograma'], 'Punto del mapa', f'el nombre cambia mientras se mueve, sin esperar a soltar ({a})')
+
+    def test_la_region_viva_habla_solo_al_parar_y_si_cambio_el_nombre(self):
+        a = self.s['arrastre']
+        self.assertEqual(a['oidoDurante'], 0, 'la región viva no habla durante el movimiento')
+        self.assertEqual((a['oidoAlParar'], a['oido']), (1, 'Punto del mapa'), 'al parar, una vez, con el nombre nuevo')
+        self.assertEqual(a['oidoMismoTexto'], 1, 'si el nombre no cambia, no repite')
+
+    def test_tras_arrastrar_lo_confirmado_es_el_centro_a_5_decimales(self):
+        v = self.s['arrastreConfirmado']
+        self.assertIsNotNone(v['confirmado'], f'«Confirmar» entrega el punto ({v})')
+        p = v['confirmado']['p']
+        self.assertEqual((p['lat'], p['lon']), (v['esperado']['lat'], v['esperado']['lon']), 'lo confirmado es el centro, a 5 decimales')
+        self.assertEqual((p['origen'], p['parada'], v['confirmado']['n']), ('mapa', None, 'Punto del mapa'))
+
+    def test_zoom_menor_de_15_pasa_a_16_sin_animar(self):
+        z = self.s['zoomBajo']
+        self.assertEqual((z['zoom'], z['vistas']), (16, [[16, False]]), z)
+        self.cerca(z['punto'], z['esperado'], 'al acercar, el sitio de la punta no cambia')
+
+    def test_con_inicial_queda_en_la_punta_sin_cambiar_el_zoom(self):
+        i = self.s['inicial']
+        self.assertEqual((i['zoom'], i['vistas']), (17, [[17, False]]), 'a 15 o más se queda el zoom; centra en `inicial` sin animar')
+        self.cerca(i['punto'], {'lat': 43.3215, 'lon': -1.9848}, '`inicial` queda bajo la punta')
+        self.assertEqual(i['texto'], 'Junto a Boulevard')
+
+    def test_mientras_dura_la_app_no_mueve_el_mapa(self):
+        self.assertFalse(self.s['appQuieta']['movido'], 'ni setView, ni fitBounds, ni panBy, ni setZoom de la app')
+
+    def test_la_inercia_tras_soltar_si_mueve_el_mapa_y_despues_no(self):
+        self.assertTrue(self.s['inercia']['movido'], 'la inercia justo después de soltar el dedo sí mueve el mapa')
+        self.assertFalse(self.s['trasGesto']['movido'], 'pasado el gesto, la app vuelve a no poder moverlo')
+
+    def test_al_cerrar_el_mapa_vuelve_a_sus_metodos(self):
+        self.assertEqual(self.s['cerrada'], {'movido': True, 'original': True, 'propio': True}, 'al cerrar, el mapa vuelve a sus métodos de siempre')
+
+    def test_un_toque_lleva_ese_punto_a_la_punta(self):
+        v = self.s['toque']
+        self.assertTrue(v['parado'], 'el toque no llega a Leaflet ni a las marcas (no abre fichas)')
+        self.cerca(v['punto'], v['esperado'], 'el punto tocado acaba bajo la punta')
+        self.assertFalse(self.s['control'], 'un toque a un control del mapa sigue su camino')
+
+    def test_un_toque_en_una_parada_la_lleva_a_la_punta_con_su_nombre(self):
+        p = self.s['parada']
+        self.cerca(p['confirmado']['p'], p['esperado'], 'tocar una parada la lleva entera a la punta')
+        self.assertEqual((p['confirmado']['n'], p['confirmado']['p']['parada'], p['confirmado']['p']['origen']), ('Junto a Boulevard', 'Boulevard', 'parada'))
+
+    def test_un_arrastre_con_raton_no_es_un_toque(self):
+        self.assertFalse(self.s['arrastreRaton']['movido'], 'un arrastre con ratón (acaba en click) no es un toque')
+
+    def test_fuera_de_gipuzkoa_confirmar_desactivado(self):
+        v = self.s['fuera']
+        self.assertEqual(v['texto'], 'Fuera de Gipuzkoa')
+        self.assertTrue(v['desactivado'] and v['abierta'], v)
+        self.assertIsNone(v['confirmado'])
+        self.assertEqual(self.s['puro']['fuera'], 'Fuera de Gipuzkoa')
+
+    def test_ubicacion_aproximada_sigue_y_puede_centrar_precisa_cierra(self):
+        self.assertTrue(self.s['ubicacionCentra'], 'tras ⌖, la app puede llevar el mapa a la zona aproximada')
+        self.assertFalse(self.s['ubicacionCogida'], 'cuando la persona coge el mapa, ⌖ ya no lo mueve')
+        a = self.s['ubicacionAprox']
+        self.assertTrue(a['abierta'] and a['pin'], f'con una aproximada el modo sigue ({a})')
+        p = self.s['ubicacionPrecisa']
+        self.assertFalse(p['abierta'] or p['barra'] or p['pin'], f'con una precisa se cierra ({p})')
+        self.assertEqual((p['ubicacion'], p['cancelado']), (1, 0), 'y se usa la ubicación (alUsarUbicacion)')
+        self.assertIsNone(p['confirmado'])
+
+    def test_cambiar_de_pestana_cierra_como_cancelar_sin_guardar(self):
+        v = self.s['pestana']
+        self.assertFalse(v['abierta'] or v['barra'] or v['pin'] or v['clase'], v)
+        self.assertEqual((v['cancelado'], v['guardados']), (1, 0))
+        self.assertIsNone(v['confirmado'])
+
+    def test_escape_solo_desde_la_barra_o_el_mapa(self):
+        self.assertTrue(self.s['escapeFuera']['abierta'], 'Escape con el foco en otra parte no cancela')
+        v = self.s['escapeBarra']
+        self.assertEqual((v['abierta'], v['cancelado'], v['foco']), (False, 1, 'adv-mapa'), 'Escape en la barra cancela y el foco vuelve a quien la abrió')
+
+    def test_historial_una_entrada_que_se_reutiliza_y_nunca_vuelve_atras(self):
+        self.assertLessEqual(self.s['abrirHist']['len'], 1, 'abrir pone una entrada o reutiliza la libre de antes')
+        self.assertNotIn(self.s['abrirHist']['marca'], (None, 'libre'), 'con el id de la sesión')
+        v = self.s['cancelarFuera']
+        self.assertFalse(v['abierta'] or v['barra'] or v['pin'], v)
+        self.assertEqual(v['cancelado'], 0, 'cancelar() lo llama quien abrió: no vuelve a avisar')
+        self.assertEqual((v['len'], v['marca']), (self.s['abrirHist']['len'], 'libre'), 'cerrar deja la entrada libre, sin volver atrás')
+        self.assertLessEqual(self.s['ciclos'], 1, '20 ciclos de abrir y cerrar: como mucho una entrada de más')
+
+    def test_atras_cancela_y_el_foco_vuelve_sin_salir_de_la_app(self):
+        v = self.s['atras']
+        self.assertFalse(v['abierta'] or v['barra'] or v['pin'], v)
+        self.assertEqual((v['cancelado'], v['seguir'], v['salio'], v['foco']), (1, 0, 0, 'adv-mapa'),
+                         f'Atrás es «Cancelar», no llega a seguir.js y el foco vuelve a quien la abrió ({v})')
+        self.assertEqual(self.s['a'], {'abierta': False, 'salio': 0, 'c1': 0, 'c2': 0, 'pines': 0}, 'a) elegir; elegir; cerrar: sin chinchetas sueltas')
+        self.assertEqual(self.s['aAtras']['salio'], 0, 'a) un Atrás posterior gasta la entrada libre y no sale')
+        self.assertEqual(self.s['b'], {'abierta': False, 'salio': 0, 'c1': 0, 'c2': 1, 'seguir': 0}, 'b) elegir; elegir; Atrás')
+        self.assertEqual(self.s['c'], {'abierta': True, 'c1': 0, 'c2': 0}, 'c) cancelar() y elegir() seguidos: la segunda sigue')
+        self.assertEqual(self.s['cAtras'], {'abierta': False, 'c2': 1, 'salio': 0}, 'c) y Atrás la cancela')
+        self.assertEqual(self.s['e'], {'abierta': False, 'c1': 1}, 'e) Atrás y Adelante no reabre')
+        self.assertTrue(self.s['eAbre'])
+        self.assertEqual(self.s['eAtras'], {'abierta': False, 'c2': 1, 'salio': 0}, 'e) un elegir() posterior se cancela con Atrás')
+
+    def test_capa_atras_366_seguimiento_y_chincheta_con_su_propia_marca(self):
+        js = re.sub(r'/\*.*?\*/|//[^\n]*', '', (FRONTAL / 'seguir.js').read_text(encoding='utf-8'), flags=re.S)
+        self.assertNotIn('history.back(', js)
+        self.assertEqual(self.s.get('capas1'), {'abierta': True, 'c1': 0}, '1) dejar de seguir y abrir la chincheta a la vez: sigue abierta')
+        self.assertEqual(self.s.get('capas1Atras'), {'abierta': False, 'c1': 1, 'seguir': 0, 'salio': 0}, '1) y Atrás la cancela')
+        self.assertEqual(self.s.get('capas2'), {'abierta': False, 'c1': 1, 'siguiendo': True})
+        self.assertEqual(self.s.get('capas2Atras1'), {'siguiendo': True, 'seguir': 0, 'salio': 0},
+                         '2) cerrada la chincheta con su botón, el primer Atrás no cierra el seguimiento')
+        self.assertEqual(self.s.get('capas2Atras2'), {'siguiendo': False, 'seguir': 1, 'salio': 0}, '2) el segundo Atrás sí, sin salir de la app')
+        self.assertEqual(self.s.get('capas3'), {'abierta': False, 'c1': 1, 'siguiendo': True, 'seguir': 0, 'salio': 0},
+                         '3) Atrás con la chincheta abierta encima del seguimiento: cancela solo la chincheta')
+        self.assertEqual(self.s.get('capas3Atras'), {'siguiendo': False, 'seguir': 1, 'salio': 0})
+        self.assertLessEqual(self.s.get('capasCiclos', 99), 1, '20 ciclos de seguir y dejar de seguir: como mucho una entrada de más')
+        self.assertEqual(self.s.get('capasEncima'), 1, '#387: 20 ciclos de una capa encima de otra abierta, cerrada con un botón: una sola entrada de más')
+        self.assertEqual(self.s.get('capasOtra'), {'arriba': 1, 'otra': 0, 'otraAbierta': True, 'fondo': True, 'salio': 0},
+                         '#387: con otra capa abierta después sobre su entrada libre, se apila y Atrás cierra solo la de arriba')
+
+    def test_la_barra_va_antes_que_el_mapa_al_tabular(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('id="chincheta-barra"', html, 'falta la barra de la chincheta')
+        self.assertLess(html.index('id="chincheta-barra"'), html.index('id="mapa"'), 'la barra, antes del mapa en el orden del tabulador')
+
+    def test_nombre_por_la_parada_mas_cercana_a_menos_de_300_m(self):
+        self.assertEqual(self.s['puro']['cerca']['parada'], 'Boulevard')
+        self.assertEqual((self.s['puro']['lejos']['parada'], self.s['puro']['lejos']['origen']), (None, 'mapa'))
+        self.assertIsNone(self.s['puro']['pilaLejana']['parada'], 'una pila tocada de lejos no da nombre')
+
+    def test_barra_y_region_viva_en_la_pagina(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertRegex(html, r'id="chincheta-oido" role="status" aria-live="polite"', 'la región viva está siempre en la página')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'\.chincheta-barra button \{[^}]*min-height: 48px', 'botones de la barra de 48 px')
+
+
+class TestBotonUbicacion349(unittest.TestCase):
+    """#349: ⌖ sin ubicación es «Activar ubicación»; por preguntar lo pide; denegado, abre los pasos de los ajustes; tras verlos, ⌖ tachado."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestBotonUbicacion349._salida is None:
+            TestBotonUbicacion349._salida = _ejecutar_node(HARNES_BOTON_UBICACION, 'boton.mjs')
+        return TestBotonUbicacion349._salida
+
+    def test_por_preguntar_es_pildora_y_el_toque_lo_pide(self):
+        self.assertEqual((self.s['preguntar']['forma'], self.s['preguntar']['texto']), ('pildora', 'Activar ubicación'))
+        self.assertTrue(self.s['preguntar']['pildora'])
+        self.assertEqual(self.s['preguntar']['etiqueta'], 'Activar ubicación', 'el nombre accesible es el texto visible')
+        self.assertEqual((self.s['preguntarTocado']['tocados'], self.s['preguntarTocado']['nota']), (1, False))
+
+    def test_un_no_del_navegador_tras_tocar_abre_la_nota_con_los_pasos(self):
+        v = self.s['denegadoTrasTocar']
+        self.assertTrue(v['nota'], v)
+        self.assertEqual(v['pasos'], 'Candado de la barra de direcciones › Ubicación › Permitir')
+
+    def test_denegado_abre_la_nota_sin_volver_a_pedir(self):
+        self.assertEqual(self.s['denegado']['forma'], 'pildora')
+        v = self.s['denegadoTocado']
+        self.assertEqual((v['nota'], v['tocados']), (True, 0), v)
+
+    def test_tras_ver_la_nota_queda_tachado_con_forma_no_solo_color(self):
+        v = self.s['trasNota']
+        self.assertEqual((v['forma'], v['texto'], v['tachada'], v['pildora']), ('tachada', '', True, False), v)
+        self.assertEqual(v['etiqueta'], 'Ubicación desactivada')
+        self.assertTrue(self.s['tachadaTocada']['nota'], 'el ⌖ tachado vuelve a enseñar los pasos')
+        svg = re.search(r'id="btn-ubicacion".*?</button>', (FRONTAL / 'index.html').read_text(encoding='utf-8'), re.S).group(0)
+        self.assertIn('class="tacha"', svg, 'la raya del ⌖ tachado es un trazo del dibujo')
+
+    def test_con_zona_aproximada_es_el_boton_de_siempre(self):
+        self.assertEqual((self.s['aprox']['forma'], self.s['aprox']['texto']), ('normal', ''))
+        self.assertEqual(self.s['aprox']['etiqueta'], 'Mi ubicación')
+        self.assertEqual((self.s['aproxTocado']['tocados'], self.s['aproxTocado']['nota']), (1, False))
+
+    def test_pasos_en_android_e_ios(self):
+        self.assertEqual(self.s['android'], 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación')
+        self.assertEqual(self.s['ios'], 'Ajustes › Privacidad y seguridad › Localización › Garaiz')
+
+    def test_tabla_de_formas(self):
+        self.assertEqual(self.s['tabla'], {'yo': 'normal', 'arrancando': 'normal', 'sinApiFallo': 'pildora', 'sinApiDenegada': 'tachada', 'http': 'normal'})
+
+    def test_pildora_de_44_px(self):
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'#btn-ubicacion\.pildora \{[^}]*min-height: 44px')
+
+    def test_sin_api_de_permisos_un_no_del_navegador_cuenta_como_denegado(self):
+        # #368 (6): en una WebView sin `navigator.permissions`, el segundo toque volvía a pedir en vez de dar los pasos
+        a = self.s['sinApi']
+        self.assertEqual((a['primero']['tocados'], a['primero']['nota']), (1, False), 'sin saber nada, se pregunta')
+        self.assertTrue(a['no']['nota'], 'el «no» abre los pasos')
+        self.assertEqual((a['otraVez']['tocados'], a['otraVez']['nota']), (1, True), 'otro toque: los pasos, sin volver a pedir')
+
+    def test_sin_api_de_permisos_el_no_se_olvida_al_volver_a_la_app(self):
+        # Revisor de #379: sin API, el «no» quedaba atascado toda la sesión: quien daba el permiso en los ajustes seguía viendo la nota
+        v, otro = self.s['sinApiAlVolver'], self.s['sinApiOtroNo']
+        self.assertEqual((v['tocados'], v['nota']), (2, False), 'al volver, ⌖ vuelve a preguntar en vez de dar los pasos')
+        self.assertTrue(otro['nota'], 'un «no» nuevo vuelve a abrir los pasos')
+
+    def test_usar_mi_ubicacion_con_el_permiso_denegado_abre_la_misma_nota(self):
+        # #368 (2): «Usar mi ubicación» enseñaba el aviso breve viejo («… centrar el mapa en ti») en vez de la nota de ⌖
+        u = self.s['usarYo']
+        self.assertEqual((u['nota'], u['tocados'], u['focoAlCerrar']), (True, 0, 'adv-usar-yo'))
+
 HARNES_BIENVENIDA_CENTRA = r"""
 // #205: al cerrar la bienvenida con tu ubicación, el mapa te centra en lo que se ve (como el arranque), no en todo el contenedor
 const w = await import(process.argv[2] + '/bienvenida.js');
@@ -6040,6 +7667,8 @@ for (const ancho of [900, 1280]) {
 }
 console.log(JSON.stringify(r));
 """
+
+
 
 
 class TestBienvenidaCentraEnLoVisible(unittest.TestCase):
@@ -6555,17 +8184,15 @@ class TestAccesibilidad139(unittest.TestCase):
         self.assertEqual(self.s['noHex'], ['--c:#abc;color:#fff', '--c:undefined;color:#fff'])
 
     def test_el_asa_de_la_hoja_tiene_nombre_y_su_texto_se_entiende(self):
+        # #349: sin pastilla («Ver lista»/«Ocultar lista»): el asa se llama por lo que se ve más lo que hará (#hoja-accion, para el lector);
+        # un aria-label taparía el resumen que se ve (WCAG 2.5.3). Su comportamiento, en TestCercaReposo349
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        asa = re.search(r'<button[^>]*id="hoja-asa"[^>]*>', html).group(0)
-        self.assertIn('aria-label="Ver lista"', asa, 'el nombre contiene el texto visible (WCAG 2.5.3)')
-        self.assertIn('aria-describedby="resumen subresumen"', asa, 'el resumen («3 paradas…») se sigue oyendo')
+        asa = re.search(r'<button[^>]*id="hoja-asa"[^>]*>(.*?)</button>', html, flags=re.S)
+        self.assertNotIn('aria-label', asa.group(0).split('>')[0])
+        self.assertIn('<span class="sr" id="hoja-accion">', asa.group(1))
+        self.assertIn('id="resumen"', asa.group(1), 'el resumen («3 buses…») forma parte del nombre')
         hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
         self.assertNotIn('Ver mapa', hoja, '«Ver mapa ▾» con la lista abierta no decía qué hace: baja la lista')
-        self.assertIn("'Ocultar lista ▾'", hoja)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        self.assertIn("t(abierta ? 'Ocultar lista' : 'Ver lista')", hoja)
-        for clave in ("'Ocultar lista ▾'", "'Ocultar lista'", "'Ver lista'"):
-            self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
     def test_ningun_boton_dentro_de_otro_control(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
@@ -6642,6 +8269,772 @@ class TestAccesibilidad139(unittest.TestCase):
         self.assertIn('en el ordenador la cabecera de la lista no se oculta', humo)
         hoja = (FRONTAL / 'hoja.js').read_text(encoding='utf-8')
         self.assertRegex(hoja, r"matchMedia\('\(min-width: 900px\)'\)")
+
+
+HARNES_349 = r"""
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, uno, varios, datos) => t(n === 1 ? uno : varios, { n, ...datos });
+const dir = process.argv[2];
+// Un DOM de mentira con lo que usa la hoja: atributos, clases, estilo, oyentes y medidas
+const els = {}, rects = {};
+let fila = false, ancho = false, historial = 0;
+const clases = () => { const c = new Set(); return { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x),
+  toggle: (x, si) => (si ? c.add(x) : c.delete(x)) }; };
+// #386: las filas del historial bajo la caja (la segunda, si hay dos; si no, la primera)
+const delHistorial = (s) => (s.includes('nth-child(2)') ? (historial >= 2 ? nodo('hist2') : null) : (historial >= 1 ? nodo('hist1') : null));
+const nodo = (id) => (els[id] ||= { id, dataset: {}, attrs: {}, oyentes: {}, hidden: false, textContent: '', tabIndex: 0, offsetHeight: 0, scrollTop: 0, classList: clases(),
+  style: { props: {}, setProperty(k, v) { this.props[k] = v; } },
+  setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; }, getAttribute(k) { return this.attrs[k] ?? null; },
+  addEventListener(e, f) { (this.oyentes[e] ||= []).push(f); }, getBoundingClientRect: () => rects[id] || { top: 0, bottom: 0 } });
+const docOy = {}, vigias = [];
+globalThis.document = { body: { dataset: {} }, querySelectorAll: () => [], activeElement: null, addEventListener: (e, f) => (docOy[e] ||= []).push(f),
+  querySelector: (s) => (s === '#cerca-lista .cerca-tarjeta .llegadas > li' ? (fila ? nodo('fila') : null) : s.startsWith('#adv-recientes:') ? delHistorial(s)
+    : nodo(s.replace('#', ''))) };
+globalThis.matchMedia = () => ({ get matches() { return ancho; }, addEventListener() {} });
+globalThis.visualViewport = { height: 640, addEventListener() {} };
+globalThis.innerHeight = 640;
+globalThis.requestAnimationFrame = (f) => f();
+globalThis.ResizeObserver = class { constructor(f) { this.f = f; this.vistos = []; vigias.push(this); } observe(e) { this.vistos.push(e.id); } };
+const mapaOy = {};
+const mapa = { on: (ev, f) => ev.split(' ').forEach((e) => (mapaOy[e] ||= []).push(f)), invalidateSize() {} };
+const h = await import(dir + '/hoja.js');
+const ce = await import(dir + '/cerca.js');
+let subidas = 0;
+nodo('hoja-cuerpo').children = [nodo('panel-cerca')];
+const hoja = h.crearHoja({ estado: { capaCerca: { addTo() {}, remove() {} } }, mapa, vl: {}, visible: () => true, pintarLista() {}, cerrarTarjeta() {}, fuera: { alSubirHoja: () => { subidas++; } } });
+nodo('hoja-cuerpo').offsetHeight = 300;
+nodo('hoja-asa').offsetHeight = 44;
+const hb = nodo('hoja-buses'), asa = nodo('hoja-asa');
+const foto = () => [hb.dataset.pos, hb.dataset.abierta, asa.attrs['aria-expanded'] ?? null, nodo('hoja-accion').textContent.trim()];
+const tocar = () => asa.oyentes.click.forEach((f) => f());
+const arrastrar = (dy) => { asa.oyentes.pointerdown[0]({ clientY: 500 }); asa.oyentes.pointermove[0]({ clientY: 500 + dy }); asa.oyentes.pointerup[0]({ clientY: 500 + dy }); tocar(); };
+const r = {};
+r.inicio = foto();
+r.ciclo = [1, 2, 3].map(() => { tocar(); return foto(); });
+r.altoSinFila = hb.style.props['--alto-reposo'];
+hoja.alternarHoja(true); r.abrirDesdeBarra = foto()[0];
+hoja.alternarHoja(true); r.abrirEnReposo = foto()[0];
+tocar(); hoja.alternarHoja(true); r.abrirEntera = foto()[0];
+hoja.alternarHoja(false); r.cerrar = foto()[0];
+// Letra grande: la primera salida acaba a 330 px y luego a 600 (el cuerpo empieza en 100, el asa mide 44)
+fila = true; rects['hoja-cuerpo'] = { top: 100, bottom: 400 };
+rects.fila = { top: 280, bottom: 330 }; hoja.alternarHoja(true); r.altoGrande = hb.style.props['--alto-reposo'];
+rects.fila = { top: 540, bottom: 600 }; hoja.alternarHoja(false); hoja.alternarHoja(true); r.altoTope = hb.style.props['--alto-reposo'];
+nodo('panel-cerca').hidden = true; hoja.alternarHoja(false); hoja.alternarHoja(true); r.altoFueraDeCerca = hb.style.props['--alto-reposo'];
+nodo('panel-cerca').hidden = false;
+// #386: con historial manda la caja más dos filas (la segunda acaba a 300 px), aunque la primera parada quede más abajo; con una sola fila, esa
+historial = 2; rects.hist2 = { top: 256, bottom: 300 }; hoja.alternarHoja(false); hoja.alternarHoja(true); r.altoHistorial = hb.style.props['--alto-reposo'];
+historial = 1; rects.hist1 = { top: 230, bottom: 274 }; hoja.alternarHoja(false); hoja.alternarHoja(true); r.altoUnaFila = hb.style.props['--alto-reposo'];
+historial = 0; fila = false;
+// Arrastre: un paso cada vez, y no cuenta como toque
+hoja.alternarHoja(false);
+r.arrastre = [arrastrar(-60), foto()[0], arrastrar(-60), foto()[0], arrastrar(-60), foto()[0], arrastrar(60), foto()[0], arrastrar(-10), foto()[0]].filter(Boolean);
+// Con un viaje, la hoja tiene sus alturas: de la barra a entera y vuelta
+hoja.alternarHoja(false); hb.classList.add('viajando');
+r.viaje = [1, 2].map(() => { tocar(); return foto(); });
+hoja.alternarHoja(true); r.viajeAbrir = foto()[0];
+hb.classList.remove('viajando');
+// Un toque en el mapa la recoge del todo
+hoja.alternarHoja(true); mapaOy.click.forEach((f) => f()); await new Promise((ok) => setTimeout(ok, 320)); r.toqueMapa = foto()[0];
+// #389 (probador): con el teclado abierto, lo de encima del campo cambia de alto después de desplazar la hoja (Texto grande al elegir el
+// origen) y el campo queda por encima del cuerpo: la hoja vuelve a ponerlo a la vista sin esperar a otro resize ni focusin
+const campo = nodo('campo'); campo.matches = () => true; hb.contains = (e) => e === campo;
+document.activeElement = campo; globalThis.visualViewport = { offsetTop: 0, height: 340, addEventListener() {} };
+rects['.zona-mapa'] = { top: 76, bottom: 640 }; rects.campo = { top: 150, bottom: 200 }; nodo('hoja-cuerpo').scrollTop = 200;
+(docOy.focusin || []).forEach((f) => f());
+r.tecladoAbierto = [hb.classList.contains('teclado'), nodo('hoja-cuerpo').scrollTop];
+rects.campo = { top: 52, bottom: 102 };
+vigias.forEach((v) => v.f([]));
+r.tecladoReajuste = { vigila: vigias.flatMap((v) => v.vistos), scrollTop: nodo('hoja-cuerpo').scrollTop };
+document.activeElement = null; (docOy.focusout || []).forEach((f) => f()); nodo('hoja-cuerpo').scrollTop = 200;
+vigias.forEach((v) => v.f([])); r.sinTeclado = [hb.classList.contains('teclado'), nodo('hoja-cuerpo').scrollTop];
+globalThis.visualViewport = { height: 640, addEventListener() {} };
+// En el ordenador la cabecera no anuncia estado ni acción y no se tabula
+ancho = true; hoja.alternarHoja(true);
+r.ordenador = [asa.attrs['aria-expanded'] ?? null, asa.attrs['aria-controls'] ?? null, nodo('hoja-accion').textContent, asa.tabIndex];
+r.subidas = subidas;
+r.puras = { sig: [h.siguientePos('barra'), h.siguientePos('reposo'), h.siguientePos('entera'), h.siguientePos('barra', true), h.siguientePos('entera', true)],
+  arrastre: [h.pasoArrastre('barra', false), h.pasoArrastre('entera', true), h.pasoArrastre('reposo', true, true)],
+  alto: [h.altoReposo(640), h.altoReposo(800), h.altoReposo(500), h.altoReposo(500, 300), h.altoReposo(640, 290), h.altoReposo(640, 400), h.altoReposo(900, 100)],
+  viaje: [640, 800].flatMap((a) => [0, 300, 330, 600].map((n) => h.altoViaje?.(a, n) ?? null)) };
+// La tarjeta de cada parada
+const par = (grupo, tipo, m) => ({ id: `${grupo}:1`, nombre: 'Amara', grupo, tipo, lat: 43.3, lon: -1.98, distancia_m: m });
+const visible = (html) => html.replace(/<span class="sr">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const oido = (html) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const nombreDe = (html) => html.match(/<span class="cerca-nombre">([\s\S]*?)<\/button>/)[1];
+const tarjetas = { tuya: ce.htmlTarjetaCerca(par('dbus', 'bus', 240), 0), lugar: ce.htmlTarjetaCerca(par('lurraldebus', 'bus', 240), 1, true),
+  euskotren: ce.htmlTarjetaCerca(par('euskotren', 'tren', 100), 2), renfe: ce.htmlTarjetaCerca(par('renfe', 'tren', 100), 3), urbano: ce.htmlTarjetaCerca(par('urbano', 'bus', 100), 4) };
+r.tarjetas = Object.fromEntries(Object.entries(tarjetas).map(([k, v]) => [k, { visible: visible(nombreDe(v)), oido: oido(nombreDe(v)), letra: (v.match(/data-letra="(\w)"/) || [])[1] || null,
+  operadorOculto: /<span class="sr">, (Dbus|Lurraldebus|Euskotren|Renfe|Urbanos)<\/span>/.test(v), distEnElNombre: /class="cerca-dist"/.test(nombreDe(v)),
+  small: /<small/.test(v), emoji: /[\u{1F300}-\u{1FAFF}]/u.test(v) }]));
+r.sub = [ce.tituloCerca({ tipo: 'gps' }, 3, 'ok'), ce.tituloCerca({ tipo: 'lugar' }, 1, 'ok')];
+console.log(JSON.stringify(r));
+"""
+
+
+class TestCercaReposo349(unittest.TestCase):
+    """#349: Cerca en reposo, limpio y bajo. Tres posiciones de la hoja en el móvil, con el asa como botón que da el paso siguiente (y lo
+    dice al lector) en vez de «Ver lista»/«Ocultar lista»; el reposo deja ver la primera parada entera también con la letra grande, sin pasar
+    de media pantalla; cada parada en una línea, con el operador para el lector y una letra en el icono. En pantalla: comprobar_cerca_reposo del humo."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestCercaReposo349._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h349.mjs'
+                guion.write_text(HARNES_349, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestCercaReposo349._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestCercaReposo349._salida
+
+
+    def test_con_el_teclado_si_lo_de_encima_cambia_de_alto_el_campo_vuelve_a_la_vista(self):
+        # Probador de #389: con «Texto grande» a 390 px, Destino quedaba por encima del cuerpo (68–125 con el cuerpo en 108) tras elegir el origen
+        self.assertEqual(self.s['tecladoAbierto'], [True, 200], 'con el campo a la vista, la hoja sube sobre el teclado sin desplazar nada')
+        self.assertIn('panel-cerca', self.s['tecladoReajuste']['vigila'])
+        self.assertEqual(self.s['tecladoReajuste']['scrollTop'], 200 - (100 - 52 + 8), 'el campo, otra vez entero bajo el borde del cuerpo')
+        self.assertEqual(self.s['sinTeclado'], [False, 200], 'sin teclado, un cambio de alto no mueve la hoja')
+    def test_el_asa_da_tres_pasos_y_dice_al_lector_lo_que_hara(self):
+        s = self.s
+        self.assertEqual(s['inicio'], [None, None, 'false', 'Mostrar la lista'], 'recogida al arrancar, y el lector oye qué hará el asa')
+        self.assertEqual(s['ciclo'], [['reposo', 'true', 'true', 'Ampliar la lista'], ['entera', 'true', 'true', 'Recoger la lista'],
+                                      ['barra', 'false', 'false', 'Mostrar la lista']])
+
+    def test_abrir_desde_fuera_lleva_al_reposo_y_no_baja_una_hoja_entera(self):
+        s = self.s
+        self.assertEqual((s['abrirDesdeBarra'], s['abrirEnReposo'], s['abrirEntera'], s['cerrar']), ('reposo', 'reposo', 'entera', 'barra'))
+        self.assertEqual(s['toqueMapa'], 'barra', 'un toque en el mapa la recoge del todo')
+
+    def test_arrastrar_sube_o_baja_un_paso_y_no_cuenta_como_toque(self):
+        # tres arrastres hacia arriba (el tercero ya no sube más), uno hacia abajo y un movimiento de 10 px, que es un toque: paso siguiente
+        self.assertEqual(self.s['arrastre'], ['reposo', 'entera', 'entera', 'reposo', 'entera'])
+
+    def test_con_un_viaje_mandan_sus_alturas(self):
+        self.assertEqual([x[0] for x in self.s['viaje']], ['entera', 'barra'])
+        self.assertEqual(self.s['viajeAbrir'], 'entera')
+
+    def test_el_reposo_es_el_40_por_ciento_y_crece_hasta_la_mitad_si_la_primera_parada_no_cabe(self):
+        s = self.s
+        self.assertEqual(s['altoSinFila'], '256px', '40 % de 640')
+        self.assertEqual(s['altoGrande'], '290px', 'la primera salida acaba a 230 px del cuerpo, más el asa y un margen')
+        self.assertEqual(s['altoTope'], '320px', 'nunca más de media pantalla')
+        self.assertEqual(s['altoFueraDeCerca'], '256px', 'fuera de Cerca no hay primera parada que medir')
+        self.assertEqual((s['altoHistorial'], s['altoUnaFila']), ('260px', '256px'), '#386: la caja y dos filas del historial enteras, no la primera parada')
+        self.assertEqual(s['puras']['alto'], [256, 320, 256, 256, 290, 320, 360])
+        # #387: con opciones, la hoja llega a la tercera (lo que mide hoja.js), entre el 35 % y el 55 % de lo visible
+        self.assertEqual(s['puras']['viaje'], [224, 300, 330, 352, 280, 300, 330, 440])
+        self.assertEqual(s['puras']['sig'], ['reposo', 'entera', 'barra', 'entera', 'barra'])
+        self.assertEqual(s['puras']['arrastre'], ['barra', 'entera', 'entera'])
+
+    def test_en_el_ordenador_la_cabecera_no_anuncia_estado_ni_accion(self):
+        self.assertEqual(self.s['ordenador'], [None, None, '', -1])
+
+    def test_cada_parada_en_una_linea_con_el_operador_para_el_lector(self):
+        t = self.s['tarjetas']
+        self.assertEqual(t['tuya']['visible'], 'Amara 240 m · 3 min')
+        self.assertEqual(t['tuya']['oido'], 'Amara, Dbus, a 240 m · 3 min a pie')
+        self.assertEqual(t['lugar']['visible'], 'Amara 240 m', 'desde un lugar no hay «a pie»')
+        for k, v in t.items():
+            self.assertTrue(v['operadorOculto'], f'{k}: el nombre del operador va en .sr')
+            self.assertFalse(v['small'], f'{k}: sin segunda línea bajo el nombre')
+            self.assertFalse(v['emoji'], f'{k}: el icono de ir a pie es un SVG, no un emoji')
+        self.assertTrue(t['tuya']['distEnElNombre'], 'la distancia, en la línea del nombre')
+
+    def test_los_iconos_se_distinguen_por_una_letra_y_no_solo_por_el_color(self):
+        letras = {k: v['letra'] for k, v in self.s['tarjetas'].items()}
+        self.assertEqual(letras, {'tuya': 'D', 'lugar': 'L', 'euskotren': 'E', 'renfe': 'R', 'urbano': 'U'})
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('content: attr(data-letra)', css)
+
+    def test_el_titulo_ya_no_lleva_subtitulo(self):
+        self.assertEqual(self.s['sub'], [{'resumen': '3 paradas cerca de ti', 'sub': ''}, {'resumen': '1 parada cerca del lugar elegido', 'sub': ''}])
+
+    def test_los_textos_retirados_no_existen(self):
+        textos = {f.name: f.read_text(encoding='utf-8') for f in [FRONTAL / 'index.html', *FRONTAL.glob('*.js')]}
+        for retirado in ('Ocultar lista', 'Ver lista', 'Toca para ver lo que falta', 'hoja-boton', '--ancho-ver'):
+            for nombre, texto in textos.items():
+                self.assertNotIn(retirado, texto, f'{nombre}: «{retirado}»')
+        self.assertNotIn('--ancho-ver', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
+        html = textos['index.html']
+        self.assertIn('<label class="sr" for="adv-hasta">A dónde</label>', html, 'sin etiqueta a la vista sobre el campo (#386: «A dónde»)')
+        self.assertIn('placeholder="A dónde"', html)
+        self.assertIn('<div id="cerca-lista" role="group">', html, 'la lista se llama por el título de la hoja')
+        cerca = textos['cerca.js']
+        self.assertIn("nota.classList.toggle('sr', callada)", cerca, 'desde tu ubicación la nota («Cerca de ti») solo la oye el lector')
+
+    def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ('Mostrar la lista', 'Ampliar la lista', 'Recoger la lista', 'a {h}', '{h} a pie'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
+
+    def test_en_el_movil_el_reposo_y_entera_tienen_su_alto_y_sin_animacion_si_se_pide(self):
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertIn('.hoja-buses[data-pos="reposo"]:not(.viajando) { max-height: var(--alto-reposo, 40%); }', css)
+        self.assertIn('.hoja-buses[data-pos="entera"]:not(.viajando)', css)
+        self.assertRegex(css, r'prefers-reduced-motion: reduce\) \{ \.hoja-buses, \.icono-parada \.ip \{ transition: none; \} \}')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('fallos += comprobar_cerca_reposo(nav, base, cache, a.lengua, a.capturas)', humo, 'el humo lo mide en pantalla')
+
+
+HARNES_349C = r"""
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+globalThis.tn = (n, uno, varios, datos) => t(n === 1 ? uno : varios, { n, ...datos });
+const dir = process.argv[2];
+const mem = (inicial = {}) => { const m = { ...inicial }; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, m }; };
+globalThis.localStorage = mem();
+const els = {}, enfocados = [];
+const clases = () => { const c = new Set(); return { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x), toggle: (x, f) => (f ? c.add(x) : c.delete(x)) }; };
+const OCULTOS = ['adv-cerrar', 'adv-fijas', 'adv-yo', 'od-mapa', 'adv-sug-desde', 'adv-sug-hasta'];
+// Los botones del historial salen de su HTML (data-i), con sus oyentes
+const botonesDe = (n) => (n.botones = [...n.innerHTML.matchAll(/data-i="(\d+)"/g)].map((m) => ({ dataset: { i: m[1] }, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; } })));
+const nodo = (id) => (els[id] ||= { id, dataset: {}, oyentes: {}, hidden: OCULTOS.includes(id), inert: false, value: '', textContent: '', innerHTML: '', scrollTop: 0, classList: clases(),
+  addEventListener(e, f) { (this.oyentes[e] ||= []).push(f); }, querySelectorAll() { return id === 'adv-recientes' ? botonesDe(this) : []; },
+  focus() { if (this.hidden) return; document.activeElement = this; enfocados.push(id); (this.oyentes.focus || []).forEach((f) => f()); },     // oculto, no recibe el foco
+  select() {}, getBoundingClientRect: () => ({ top: 0, bottom: 0 }), closest: () => null });
+const disparar = (id, ev, e = {}) => (nodo(id).oyentes[ev] || []).forEach((f) => f({ preventDefault() {}, ...e }));
+// Las listas del panel (Escape las mira): las fijas de Origen también llevan la clase `lugar-lista`
+const LISTAS = { 'adv-fijas': 'lugar-lista adv-fijas', 'adv-sug-desde': 'lugar-lista', 'adv-sug-hasta': 'lugar-lista' };
+const conClase = (sel) => { const [, cls, no] = sel.match(/^#adv \.([\w-]+)(?::not\(\.([\w-]+)\))?$/) || [];
+  return cls ? Object.entries(LISTAS).filter(([, c]) => c.split(' ').includes(cls) && !(no && c.split(' ').includes(no))).map(([id]) => nodo(id)) : []; };
+globalThis.document = { body: { dataset: { vista: 'cerca' } }, activeElement: null, querySelector: (s) => nodo(s.replace('#', '')), querySelectorAll: conClase };
+const oyentes = {};
+globalThis.addEventListener = (e, f) => { (oyentes[e] ||= []).push(f); };
+globalThis.dispatchEvent = (ev) => { (oyentes[ev.type] || []).forEach((f) => f(ev)); return true; };
+// El historial del navegador, para la capa con Atrás (capa.js): cada entrada es su estado
+const pila = [null];
+globalThis.history = { get state() { return pila.at(-1); }, pushState(st) { pila.push(st); }, replaceState(st) { pila[pila.length - 1] = st; } };
+const atras = () => { pila.pop(); globalThis.dispatchEvent({ type: 'popstate', stopImmediatePropagation() {} }); };
+const od = await import(dir + '/origendestino.js');
+const og = await import(dir + '/origen.js');
+const ce = await import(dir + '/cerca.js');
+const r = {};
+// Lo puro
+const d = (n, i) => ({ valor: `v${i}`, nombre: n, lat: 43.3, lon: -1.98 });
+let lista = [];
+['Amara', 'Gros', 'Egia', 'Antiguo', 'Loiola', 'Intxaurrondo'].forEach((n, i) => { lista = od.anadirDestino(lista, d(n, i)); });
+r.seis = lista.map((x) => x.nombre);
+r.repetido = od.anadirDestino(lista, d('Egia', 2)).map((x) => x.nombre);
+r.malos = od.destinosValidos([null, 'x', { nombre: 'Sin coords', valor: 'v' }, { ...d('Bien', 9), extra: 1 }, d('Bien', 9)]);
+const almacen = mem();
+od.recordarDestino(d('Amara', 1), almacen); od.recordarDestino(d('Gros', 2), almacen); od.recordarDestino({ nombre: 'roto' }, almacen);
+r.guardados = od.leerDestinos(almacen).map((x) => x.nombre);
+r.rotoEnAlmacen = od.leerDestinos(mem({ [od.CLAVE_DESTINOS]: '{no es json' }));
+const nombreLugar = ce.nombreLugar;
+r.textos = [od.textoOrigen({ tipo: 'gps' }, nombreLugar), od.textoOrigen({ tipo: 'lugar', aproximada: true, precision: 5000 }, nombreLugar),
+  od.textoOrigen({ tipo: 'lugar', nombre: 'Gros', origen: 'busqueda' }, nombreLugar), od.textoOrigen({ tipo: 'lugar', nombre: 'Boulevard', origen: 'parada' }, nombreLugar),
+  od.textoOrigen({ tipo: 'lugar', nombre: 'Punto del mapa', origen: 'mapa' }, nombreLugar), od.textoOrigen({ tipo: 'ninguno' }, nombreLugar)];
+r.foco = [od.focoAlAbrir({ tipo: 'gps' }), od.focoAlAbrir({ tipo: 'ninguno' }), od.focoAlAbrir({ tipo: 'gps' }, 'afinar')];
+r.sinRed = od.sitiosSinConexion([d('Gros', 1), { ...d('Madrid', 2), lat: 40.4, lon: -3.7 }], [{ nombre: 'Gros', lat: 43.32, lon: -1.97 }, { nombre: 'Boulevard', lat: 43.32, lon: -1.98 }]).map((x) => x.nombre);
+const paradas = [{ nombre: 'Boulevard', lat: 43.3215, lon: -1.9850 }];
+r.validos = ['mapa', 'parada', 'busqueda', 'otro'].map((origen) => !!og.lugarValido({ lat: 43.3, lon: -1.98, nombre: 'X', origen }));
+r.arrancar = ['granted', 'prompt', 'denied', null, undefined].map(og.pedirAlArrancar);
+r.panel = [ce.textoPanel({ ubicacion: 'sin-pedir' }), ce.textoPanel({ ubicacion: 'denegada' }).clave.slice(0, 18)];
+// El panel con un DOM de mentira
+const estado = { yo: null, aprox: null, puntoCerca: null, modoOrigen: null, todas: paradas, capaCerca: { quitada: 0, puesta: 0, remove() { this.quitada++; }, addTo() { this.puesta++; } } };
+const elegidos = [], viajes = [], hojas = [];
+let viaje = false;
+// Pedir la ubicación con una posición precisa ya presente la usa (usarGps) y avisa del origen nuevo, como cerca.js; sin ella, nada cambia aún
+const cerca = { elegirLugar: (l, o) => { elegidos.push([l, o]); estado.puntoCerca = l; estado.modoOrigen = 'lugar'; },
+  tocarUbicacion: () => { hojas.push('gps'); if (estado.yo) { estado.modoOrigen = 'gps'; globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN }); } } };
+let sugDestinoCerradas = 0, guardadasFav = [];
+const panel = od.crearOrigenDestino({ estado, mapa: {}, cerca, nombreLugar, ponerHoja: (p) => hojas.push(p), cerrarSugDestino: () => { sugDestinoCerradas++; }, paradasGuardadas: () => guardadasFav,
+  hayViaje: () => viaje, irADestino: (x) => viajes.push(x.nombre), replanificar: () => viajes.push('otra vez'), cerrarViaje: () => { viaje = false; viajes.push('cerrado'); } });
+const APART = ['cerca-nota', 'cerca-fallo', 'cerca-panel', 'cerca-lista', 'cerca-acerca'];
+const foto = () => ({ abierto: panel.abierto(), clase: nodo('panel-cerca').classList.contains('od-abierto'), inert: APART.map((x) => nodo(x).inert),
+  cerrarVisible: !nodo('adv-cerrar').hidden, foco: document.activeElement?.id, origen: nodo('adv-desde').value, fijas: !nodo('adv-fijas').hidden, usarYo: !nodo('adv-yo').hidden,
+  mapa: !nodo('adv-mapa').hidden, pildora: !nodo('od-mapa').hidden });
+r.reposo = { ...foto(), recientes: nodo('adv-recientes').hidden };
+// 1) Sin origen: tocar el campo abre el panel con el foco en Origen, la lista apartada y sin marcas
+nodo('hoja-cuerpo').scrollTop = 120;
+nodo('adv-hasta').focus();
+r.sinOrigen = { ...foto(), marcasQuitadas: estado.capaCerca.quitada, hoja: hojas.slice() };
+// 2) Escape: se cierra, el foco vuelve al campo sin reabrirlo y la lista vuelve donde estaba
+disparar('adv', 'keydown', { key: 'Escape' });
+r.trasEscape = { ...foto(), scroll: nodo('hoja-cuerpo').scrollTop, marcasPuestas: estado.capaCerca.puesta };
+// 3) Con GPS: el foco a Destino y Origen dice «Ubicación actual», sin «Usar mi ubicación»
+estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false };
+nodo('adv-hasta').oyentes.click.forEach((f) => f());
+r.conGps = foto();
+disparar('adv-cerrar', 'click');
+// 4) «Afinar» (garaiz:donde): atendido y en Origen; fuera de Cerca nadie lo atiende
+estado.yo = null; estado.aprox = { lat: 43.3, lon: -1.98, precision: 5000 };
+r.afinar = { atendido: og.pedirDonde('afinar'), ...foto() };
+disparar('adv-cerrar', 'click');
+document.body.dataset.vista = 'mapa';
+r.afinarFuera = { atendido: og.pedirDonde('afinar'), abierto: panel.abierto() };
+document.body.dataset.vista = 'cerca';
+// 5) «Toca el mapa» con una chincheta de mentira: solo lo que confirma la persona; fuera de Gipuzkoa, nada
+let llamada = null;
+globalThis.Chincheta = { elegir: (o) => { llamada = o; return { cancelar() { llamada = 'cancelada'; } }; } };
+og.pedirDonde('cambiar');
+r.conChincheta = foto().mapa;
+disparar('adv-mapa', 'click');
+r.firma = Object.keys(llamada).sort();
+r.inicial = llamada.inicial;
+llamada.alConfirmar({ lat: 40.4, lon: -3.7, nombre: 'Fuera de Gipuzkoa', parada: null, origen: 'mapa' });
+r.fueraDeGipuzkoa = { elegidos: elegidos.length, aviso: nodo('adv-n-desde').textContent };
+disparar('adv-mapa', 'click');
+llamada.alConfirmar({ lat: 43.3216, lon: -1.9851, nombre: 'Junto a Boulevard', parada: 'Boulevard', origen: 'parada' });
+r.elegidoEnMapa = { lugar: elegidos.at(-1), foco: document.activeElement?.id, origen: nodo('adv-desde').value, scroll: null };
+disparar('adv-mapa', 'click');
+llamada.alConfirmar({ lat: 43.31, lon: -1.96, nombre: 'Punto del mapa', parada: null, origen: 'mapa' });
+r.punto = { lugar: elegidos.at(-1)[0], origen: nodo('adv-desde').value };
+disparar('adv-mapa', 'click');
+llamada.alCancelar();
+r.cancelado = { elegidos: elegidos.length, foco: document.activeElement?.id };
+// 6) Con un viaje abierto, cambiar el origen lo repite; cerrar el panel cierra el viaje; el origen cambió: la lista arriba
+viaje = true;
+disparar('adv-mapa', 'click');
+llamada.alConfirmar({ lat: 43.30, lon: -1.95, nombre: 'Punto del mapa', parada: null, origen: 'mapa' });
+nodo('hoja-cuerpo').scrollTop = 300;
+disparar('adv-cerrar', 'click');
+r.conViaje = { viajes: viajes.slice(), scroll: nodo('hoja-cuerpo').scrollTop, abierto: panel.abierto() };
+r.peticiones = typeof globalThis.fetch;
+// 7) Probador de #361: una sola lista (la del campo activo) y lo escrito en Origen no se borra al pasar a Destino ni al volver al panel
+estado.puntoCerca = null; estado.modoOrigen = null; viaje = false;
+panel.abrir({ motivo: 'origen' });
+nodo('adv-desde').value = 'Amara';
+disparar('adv-desde', 'input');
+nodo('adv-sug-desde').hidden = false;                 // sus sugerencias, a la vista
+nodo('adv-hasta').focus();
+r.unaLista = { origenCerrada: nodo('adv-sug-desde').hidden, destinoAntes: sugDestinoCerradas };
+nodo('adv-desde').focus();
+r.unaLista.destinoCerrada = sugDestinoCerradas > r.unaLista.destinoAntes;
+panel.abrir({ motivo: 'origen' });                    // lo que hace planifica.js al elegir destino sin origen
+globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+r.escrito = { valor: nodo('adv-desde').value, foco: document.activeElement?.id };
+// 8) Tras ✕ (sin viaje y Destino vacío), al volver a Destino salen ya los recientes, también el recién guardado
+globalThis.localStorage.setItem(od.CLAVE_DESTINOS, JSON.stringify([d('Anoeta', 7)]));
+viaje = true; nodo('adv-hasta').value = 'Anoeta'; disparar('adv-hasta', 'input');
+const ocultosConViaje = nodo('adv-recientes').hidden;
+viaje = false; nodo('adv-hasta').value = '';
+nodo('adv-borrar').focus(); nodo('adv-hasta').focus();
+r.trasBorrar = { conViaje: ocultosConViaje, visibles: !nodo('adv-recientes').hidden, html: nodo('adv-recientes').innerHTML.includes('Anoeta') };
+// 9) Vuelta 4 de #361: con un origen válido (Boulevard, de la chincheta), escribir «Amara» sin elegir lo anula (el viaje se rehace sin él);
+// borrar lo escrito no lo recupera; escribir su mismo nombre o «Usar mi ubicación», sí
+estado.puntoCerca = { lat: 43.3215, lon: -1.985, nombre: 'Boulevard', origen: 'parada' }; estado.modoOrigen = 'lugar';
+globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+panel.abrir({}); viaje = true; viajes.length = 0;
+const nombreValido = nodo('adv-desde').value, anulado = () => panel.origenAnulado?.() ?? null;
+const escribir = (x) => { nodo('adv-desde').value = x; disparar('adv-desde', 'input'); };
+const inicio = anulado();
+escribir('Amara');
+const conEscrito = anulado(), rehecho = viajes.slice();
+escribir('');
+const vacio = anulado();
+escribir(nombreValido);
+const mismoNombre = anulado();
+escribir('Amara');
+disparar('adv-yo', 'click');
+r.anulado = { nombreValido, inicio, conEscrito, rehecho, vacio, mismoNombre, trasUsarYo: anulado() };
+// 10) Vuelta 5 de #361 (revisor): ⌖ sin permiso (no llega ninguna ubicación) no suelta lo escrito; y la guarda misma, justo antes de pedir
+const pedir = () => { const o = panel.origenParaPedir?.(); return o === undefined ? 'sin guarda' : o && o.nombre; };
+estado.puntoCerca = { lat: 43.3245, lon: -1.9735, nombre: 'Gros', origen: 'busqueda' }; estado.modoOrigen = 'lugar';
+globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+escribir('Amara');
+disparar('btn-ubicacion', 'click');
+globalThis.dispatchEvent({ type: od.EVENTO_PIDE_UBICACION });       // lo que avisa app.js al pedir la ubicación (#386)
+r.gpsSinPermiso = { anulado: anulado(), pide: pedir(), campo: nodo('adv-desde').value };
+// La guarda: el estado dice Boulevard pero el campo dice Gros (sin escrito ni evento): no sale; con el campo pintado, sí
+llamada = null; disparar('adv-mapa', 'click');
+llamada.alConfirmar({ lat: 43.3245, lon: -1.9735, nombre: 'Gros', parada: null, origen: 'mapa' });
+const campoAntes = nodo('adv-desde').value, conCampo = pedir();
+estado.puntoCerca = { lat: 43.3215, lon: -1.985, nombre: 'Boulevard', origen: 'parada' };
+r.guarda = { campoAntes, conCampo, distinto: pedir(), anuladoTras: anulado() };
+const pideTipo = () => panel.origenParaPedir()?.tipo ?? null;
+// 11) #386: sin «Usar mi ubicación» entre los campos, el botón de ubicación del mapa suelta lo escrito, pero solo si ya manda tu posición precisa
+estado.puntoCerca = null; estado.modoOrigen = 'gps'; estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false };
+globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+escribir('Amara');
+const conEscritoGps = anulado();
+globalThis.dispatchEvent({ type: od.EVENTO_PIDE_UBICACION });
+r.botonConGps = { antes: conEscritoGps, despues: anulado(), campo: nodo('adv-desde').value, pide: pideTipo() };
+// 12) Las filas fijas de Origen, solo con su foco: «Ubicación actual» si hay posición precisa y el campo dice otra cosa; «Seleccionar en el mapa»
+disparar('adv-cerrar', 'click');
+const fijas = () => ({ fijas: !nodo('adv-fijas').hidden, yo: !nodo('adv-yo').hidden, mapa: !nodo('adv-mapa').hidden, recientes: !nodo('adv-recientes').hidden });
+nodo('adv-desde').focus();                       // tocar «Desde dónde» en reposo abre el panel con el foco ahí
+r.fijas = { abierto: panel.abierto(), foco: document.activeElement?.id, diceUbicacion: fijas() };
+disparar('adv', 'keydown', { key: 'Escape' });      // las filas fijas no son sugerencias: Escape cierra el panel igual (humo de #386)
+r.fijas.escape = { abierto: panel.abierto(), foco: document.activeElement?.id };
+nodo('adv-desde').focus();
+escribir('Amara');
+r.fijas.conEscrito = fijas();
+disparar('adv-yo', 'click');
+r.fijas.trasFila = { campo: nodo('adv-desde').value, foco: document.activeElement?.id, pide: pideTipo(), ...fijas() };
+nodo('adv-hasta').focus();
+r.fijas.enDestino = fijas();
+// 13) El historial en reposo: hasta 3, los recientes y luego las paradas guardadas (★), sin repetir y sin «Borrar recientes»; tocar uno abre el viaje
+globalThis.localStorage.setItem(od.CLAVE_DESTINOS, JSON.stringify([d('Anoeta', 7)]));
+guardadasFav = [{ nombre: 'Boulevard', lat: 43.3215, lon: -1.985 }, { nombre: 'Anoeta', lat: 43.3, lon: -1.97 }, { nombre: 'Gros', lat: 43.32, lon: -1.97 }, { nombre: 'Egia', lat: 43.31, lon: -1.97 }];
+disparar('adv-cerrar', 'click');
+const textosHistorial = () => nodo('adv-recientes').innerHTML.replace(/<[^>]+>/g, '|').split('|').filter(Boolean);
+r.historial = { abierto: panel.abierto(), visible: !nodo('adv-recientes').hidden, filas: textosHistorial(), borrar: !nodo('adv-borrar-recientes').hidden };
+nodo('adv-hasta').focus();
+r.historial.escribiendo = { filas: textosHistorial().length, borrar: !nodo('adv-borrar-recientes').hidden };
+disparar('adv-cerrar', 'click');
+viajes.length = 0;
+nodo('adv-recientes').botones[1].oyentes.click();
+r.historial.tocado = { viajes: viajes.slice(), abierto: panel.abierto(), destino: nodo('adv-hasta').value };
+r.historialPuro = od.historial([d('A', 1)], [{ nombre: 'A', lat: 43.3, lon: -1.98 }, { nombre: 'B', lat: 43.31234567, lon: -1.98 }, { nombre: 'Sin', lat: NaN, lon: 1 }], 3)
+  .map((x) => [x.nombre, !!x.fav, x.valor]);
+// 14) La píldora «Seleccionar en el mapa» sobre el mapa: en Cerca, sin origen o con la zona aproximada, sin viaje, sin chincheta y sin escribir
+const O = { ninguno: { tipo: 'ninguno' }, aprox: { tipo: 'lugar', aproximada: true }, lugar: { tipo: 'lugar' }, gps: { tipo: 'gps' } };
+const base = { vista: 'cerca', viaje: false, chincheta: false, abierto: false };
+r.pildoraPura = [od.pildoraMapa({ ...base, o: O.ninguno }), od.pildoraMapa({ ...base, o: O.aprox }), od.pildoraMapa({ ...base, o: O.lugar }), od.pildoraMapa({ ...base, o: O.gps }),
+  od.pildoraMapa({ ...base, o: O.ninguno, vista: 'mapa' }), od.pildoraMapa({ ...base, o: O.ninguno, viaje: true }), od.pildoraMapa({ ...base, o: O.ninguno, chincheta: true }),
+  od.pildoraMapa({ ...base, o: O.ninguno, abierto: true })];
+disparar('adv-cerrar', 'click'); viaje = false;
+estado.yo = null; estado.puntoCerca = null; estado.modoOrigen = null; estado.aprox = null;
+globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+const sinOrigen = !nodo('od-mapa').hidden;
+llamada = null; disparar('od-mapa', 'click');
+const abreChincheta = !!llamada;
+nodo('od-mapa').hidden = true;     // mientras se elige, la chincheta oculta la hoja y la píldora con ella
+llamada.alCancelar();
+const focoAlCancelar = document.activeElement?.id;
+estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false }; estado.modoOrigen = 'gps';
+globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+r.pildora = { sinOrigen, abreChincheta, focoAlCancelar, conGps: !nodo('od-mapa').hidden };
+// 15) Atrás (capa `od`): hace lo mismo que «‹»; abrir y cerrar con «‹» no deja más de una entrada de más
+const antesPila = pila.length;
+nodo('adv-hasta').focus();
+const conPanel = { abierto: panel.abierto(), entradas: pila.length - antesPila, marca: !!globalThis.history.state?.od };
+atras();
+r.atras = { conPanel, abierto: panel.abierto(), foco: document.activeElement?.id, clase: nodo('panel-cerca').classList.contains('od-abierto'), cerrarVisible: !nodo('adv-cerrar').hidden };
+nodo('adv-hasta').focus(); disparar('adv-cerrar', 'click');
+const libre = globalThis.history.state?.od;
+nodo('adv-hasta').focus();
+r.atras.reabrir = { libre, entradas: pila.length - antesPila, abierto: panel.abierto() };
+disparar('adv-cerrar', 'click');
+// 16) LA GUARDA por todos los caminos (#386): tras cualquier pareja de gestos, lo que se pediría solo sale si el campo dice su nombre
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ lugares: [{ valor: 'B1', nombre: 'Gros', municipio: 'Donostia', tipo: 'barrio', lat: 43.32456, lon: -1.97349 }] }) });
+const GROS = { lat: 43.3245, lon: -1.9735, nombre: 'Gros', origen: 'busqueda' }, PRECISA = { lat: 43.3183, lon: -1.9812, simulada: false };
+const chincheta = async (punto) => { llamada = null; disparar('adv-mapa', 'click'); if (punto) llamada.alConfirmar(punto); else llamada.alCancelar(); };
+const caminos = {
+  escribir: () => escribir('Amara'), borrar: () => escribir(''), mismoNombre: () => escribir(od.textoOrigen(og.origenDe(estado), nombreLugar)),
+  sugerencia: async () => { escribir('Gros'); disparar('adv-desde', 'keydown', { key: 'Enter' }); await new Promise((f) => setTimeout(f, 5)); },
+  filaUbicacion: () => disparar('adv-yo', 'click'),
+  botonUbicacion: () => { cerca.tocarUbicacion(); globalThis.dispatchEvent({ type: od.EVENTO_PIDE_UBICACION }); },
+  chinchetaParada: () => chincheta({ lat: 43.3216, lon: -1.9851, nombre: 'Junto a Boulevard', parada: 'Boulevard', origen: 'parada' }),
+  chinchetaFuera: () => chincheta({ lat: 40.4, lon: -3.7, nombre: 'Fuera de Gipuzkoa', parada: null, origen: 'mapa' }),
+  chinchetaCancelar: () => chincheta(null),
+  llegaPosicion: () => { estado.yo = PRECISA; globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN }); },
+  pierdePosicion: () => { estado.yo = null; globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN }); },
+  cerrarYAbrir: () => { disparar('adv-cerrar', 'click'); nodo('adv-desde').focus(); },
+  atras: () => { atras(); nodo('adv-desde').focus(); },
+  estadoSinAviso: () => { estado.puntoCerca = { lat: 43.3215, lon: -1.985, nombre: 'Boulevard', origen: 'parada' }; estado.modoOrigen = 'lugar'; },
+};
+const violaciones = [];
+let salen = 0, anulados = 0;
+for (const [yo, modo] of [[PRECISA, 'lugar'], [null, 'lugar'], [PRECISA, 'gps']]) {
+  for (const a of Object.keys(caminos)) {
+    for (const b of Object.keys(caminos)) {
+      estado.yo = yo; estado.puntoCerca = GROS; estado.modoOrigen = modo; estado.aprox = null;
+      globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+      if (!panel.abierto()) nodo('adv-desde').focus();
+      escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
+      for (const g of [a, b]) {
+        await caminos[g]();
+        const o = panel.origenParaPedir(), campo = nodo('adv-desde').value;
+        if (!o) { anulados++; continue; }
+        salen++;
+        if (od.textoOrigen(o, nombreLugar) !== campo) violaciones.push(`${yo ? 'con' : 'sin'} posición, ${modo}: ${a} > ${b} (tras ${g}): sale «${od.textoOrigen(o, nombreLugar)}» con «${campo}» en el campo`);
+      }
+    }
+  }
+}
+r.guardaTodos = { violaciones: violaciones.slice(0, 5), n: violaciones.length, salen, anulados, caminos: Object.keys(caminos).length };
+// 17) Con un viaje (#387) la caja va plegada en una línea; tocar un campo la abre (`editando`, capa `od-editar` encima de `od`). Atrás,
+// Escape y «‹» la pliegan otra vez sin pedir de nuevo y sin cerrar el viaje; con lo escrito en Origen sin elegir, se vuelve a pedir (la guarda
+// dirá que falta el origen: el viaje de antes ya no es el del campo). Sin editar, «‹» cierra el panel como siempre.
+for (let i = 0; i < 3 && panel.abierto(); i++) disparar('adv-cerrar', 'click');
+viaje = false; estado.yo = PRECISA; estado.modoOrigen = 'gps'; estado.puntoCerca = null; globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+nodo('adv-hasta').focus();
+viaje = true; panel.dejarDeEditar();                                      // como planifica.entrar al pintar las opciones
+const ed = () => ({ editando: panel.editando(), clase: nodo('panel-cerca').classList.contains('editando'), abierto: panel.abierto(), viaje,
+  entradas: pila.length, pedidas: viajes.length, editar: !!globalThis.history.state?.['od-editar'] });
+r.editar = { plegado: ed() };
+const base17 = pila.length;
+nodo('adv-hasta').focus(); r.editar.tocar = ed();
+atras(); r.editar.atras = ed();
+nodo('adv-desde').focus(); disparar('adv', 'keydown', { key: 'Escape' }); r.editar.escape = ed();
+nodo('adv-hasta').focus(); disparar('adv-cerrar', 'click'); r.editar.flecha = ed();
+for (let k = 0; k < 10; k++) { nodo(k % 2 ? 'adv-desde' : 'adv-hasta').focus(); if (k % 2) disparar('adv', 'keydown', { key: 'Escape' }); else disparar('adv-cerrar', 'click'); }
+r.editar.ciclos = ed();
+nodo('adv-desde').focus(); escribir('Amara'); const antes17 = viajes.length; atras();
+r.editar.escrito = { ...ed(), repide: viajes.slice(antes17) };
+escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
+r.editar.base = base17;
+disparar('adv-cerrar', 'click'); r.editar.cerrar = ed();
+viaje = false;
+// 18) Con ubicación, vaciar Origen y cerrar el panel devuelve «Ubicación actual» (probador de #393); lo escrito sin elegir se queda (#361)
+const vaciar = (texto) => { nodo('adv-desde').focus(); escribir(texto); disparar('adv-cerrar', 'click');
+  return { campo: nodo('adv-desde').value, vale: !!panel.origenParaPedir(), abierto: panel.abierto() }; };
+r.vaciar = { vacio: vaciar(''), espacios: vaciar('  '), escrito: vaciar('Amara') };
+escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
+// 19) #400: el idioma cambia sin recargar (`garaiz:idioma`). Con tu ubicación, Origen pasa a decir «Uneko kokapena» y el origen sigue
+// valiendo (la guarda de #361 no lo toma por algo escrito); lo escrito sin elegir se queda tal cual, y sigue anulando el origen
+{
+  const tES = globalThis.t, EU = { 'Ubicación actual': 'Uneko kokapena' };
+  const enEuskera = () => { globalThis.t = (k, p) => (EU[k] ?? tES(k, p)); globalThis.dispatchEvent({ type: 'garaiz:idioma', detail: 'eu' }); };
+  estado.puntoCerca = null; estado.modoOrigen = 'gps'; estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false };
+  globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+  const antes = nodo('adv-desde').value;
+  enEuskera();
+  r.idioma = { antes, campo: nodo('adv-desde').value, pide: pideTipo() };
+  globalThis.t = tES; globalThis.dispatchEvent({ type: 'garaiz:idioma', detail: 'es' });
+  nodo('adv-desde').focus(); escribir('Amar');
+  enEuskera();
+  r.idioma.escrito = { campo: nodo('adv-desde').value, pide: pideTipo() };
+  globalThis.t = tES; escribir(od.textoOrigen(og.origenDe(estado), nombreLugar)); disparar('adv-cerrar', 'click');
+}
+console.log(JSON.stringify(r));
+"""
+
+
+class TestDeDondeADonde349(unittest.TestCase):
+    """#349 C: «de dónde a dónde». El campo abre Origen y Destino; la lista y las marcas se apartan (`inert`); el foco va a Destino o, si falta
+    el origen, a Origen; Escape y «Cerrar» lo devuelven al campo. Origen dice «Ubicación actual», «Zona aproximada (±N km)» o el sitio, y
+    lo escrito o tocado en el mapa (chincheta) es el lugar de Cerca. Los 5 últimos destinos, solo en el móvil. Al arrancar no se pregunta
+    por la ubicación salvo con el permiso concedido. En pantalla y de principio a fin: comprobar_de_donde_a_donde del humo."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestDeDondeADonde349._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h349c.mjs'
+                guion.write_text(HARNES_349C, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestDeDondeADonde349._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestDeDondeADonde349._salida
+
+    def test_los_destinos_recientes_son_los_5_ultimos_distintos_y_solo_lo_valido(self):
+        s = self.s
+        self.assertEqual(s['seis'], ['Intxaurrondo', 'Loiola', 'Antiguo', 'Egia', 'Gros'])
+        self.assertEqual(s['repetido'], ['Egia', 'Intxaurrondo', 'Loiola', 'Antiguo', 'Gros'], 'uno repetido sube arriba sin duplicarse')
+        self.assertEqual(s['malos'], [{'valor': 'v9', 'nombre': 'Bien', 'lat': 43.3, 'lon': -1.98}])
+        self.assertEqual(s['guardados'], ['Gros', 'Amara'])
+        self.assertEqual(s['rotoEnAlmacen'], [])
+
+    def test_lo_que_dice_origen_en_cada_caso(self):
+        self.assertEqual(self.s['textos'], ['Ubicación actual', 'Zona aproximada (±5\u00a0km)', 'Gros', 'Junto a Boulevard', 'Punto del mapa', ''])
+        self.assertEqual(self.s['foco'], ['adv-hasta', 'adv-desde', 'adv-desde'])
+
+    def test_sin_conexion_origen_ofrece_lo_que_hay_en_el_movil(self):
+        self.assertEqual(self.s['sinRed'], ['Gros', 'Boulevard'], 'recientes y paradas guardadas, en Gipuzkoa y sin repetir')
+
+    def test_un_punto_del_mapa_se_llama_como_la_parada_de_al_lado_y_fuera_no_vale(self):
+        p = self.s['punto']      # lo nombra la chincheta (#355): aquí se guarda la parada sin «Junto a» (se traduce al pintarla) o «Punto del mapa»
+        self.assertEqual((p['lugar']['nombre'], p['lugar']['origen'], p['origen']), ('Punto del mapa', 'mapa', 'Punto del mapa'))
+        self.assertEqual(self.s['elegidoEnMapa']['lugar'][0]['nombre'], 'Boulevard')
+        self.assertEqual(self.s['validos'], [True, True, True, False], 'un punto de la chincheta se guarda como lugar')
+
+    def test_al_arrancar_solo_se_pregunta_con_el_permiso_concedido(self):
+        self.assertEqual(self.s['arrancar'], [True, False, False, False, False])
+        self.assertEqual(self.s['panel'], [{'clave': '', 'reintento': False}, 'No tenemos permiso'])
+        app = (FRONTAL / 'app.js').read_text(encoding='utf-8')
+        self.assertIn('cerca.arrancar();', app)
+        self.assertNotIn('cerca.seguirUbicacion();', app, 'nadie escucha el GPS al arrancar sin mirar el permiso')
+
+    def test_tocar_una_linea_abre_el_panel_con_el_foco_en_ella_y_aparta_la_lista(self):
+        r = self.s['reposo']
+        self.assertEqual((r['abierto'], r['cerrarVisible'], r['fijas'], r['inert']), (False, False, False, [False] * 5), 'en reposo, la caja sola: sin «‹» ni filas fijas')
+        x = self.s['sinOrigen']
+        self.assertEqual((x['abierto'], x['clase'], x['cerrarVisible']), (True, True, True))
+        self.assertEqual(x['inert'], [True] * 5, 'la lista y lo que cuelga de ella, inert')
+        self.assertNotIn("'#cerca-dinos'", (FRONTAL / 'origendestino.js').read_text(encoding='utf-8'), '#391: cinco apartados, sin «Dinos dónde estás»')
+        self.assertEqual(x['foco'], 'adv-hasta', '#386: el foco se queda en la línea tocada (focoAlAbrir solo manda al pedir «¿Dónde estás?»)')
+        self.assertEqual(x['marcasQuitadas'], 1)
+        self.assertEqual(x['origen'], '')
+        self.assertFalse(x['fijas'], 'con el foco en Destino, sin las filas de Origen')
+        self.assertEqual((self.s['fijas']['abierto'], self.s['fijas']['foco']), (True, 'adv-desde'), 'tocar «Desde dónde» en reposo también abre, con el foco ahí')
+        self.assertEqual(self.s['fijas']['escape'], {'abierto': False, 'foco': 'adv-hasta'}, 'con las filas fijas a la vista, Escape cierra el panel')
+
+    def test_escape_devuelve_el_foco_al_campo_y_la_lista_donde_estaba(self):
+        x = self.s['trasEscape']
+        self.assertEqual((x['abierto'], x['clase'], x['cerrarVisible'], x['inert']), (False, False, False, [False] * 5))
+        self.assertNotIn("'#cerca-dinos'", (FRONTAL / 'origendestino.js').read_text(encoding='utf-8'), '#391: Escape devuelve los cinco apartados')
+        self.assertEqual(x['foco'], 'adv-hasta', 'el foco vuelve al campo, que no se reabre')
+        self.assertEqual(x['scroll'], 120, 'el origen no cambió: la lista en el mismo sitio')
+        self.assertEqual(x['marcasPuestas'], 1)
+
+    def test_con_gps_el_foco_va_a_destino_y_origen_dice_ubicacion_actual(self):
+        x = self.s['conGps']
+        self.assertEqual((x['foco'], x['origen'], x['usarYo']), ('adv-hasta', 'Ubicación actual', False))
+
+    def test_afinar_abre_origen_y_queda_atendido_solo_en_cerca(self):
+        a = self.s['afinar']
+        self.assertEqual((a['atendido'], a['abierto'], a['foco'], a['origen']), (True, True, 'adv-desde', 'Zona aproximada (±5\u00a0km)'))
+        self.assertEqual(self.s['afinarFuera'], {'atendido': False, 'abierto': False})
+
+    def test_toca_el_mapa_usa_la_chincheta_y_solo_vale_lo_que_confirma_la_persona(self):
+        s = self.s
+        self.assertTrue(s['conChincheta'], 'con la chincheta, «Toca el mapa»')
+        self.assertEqual(s['firma'], ['alCancelar', 'alConfirmar', 'alUsarUbicacion', 'inicial'], 'Chincheta.elegir({ inicial, alConfirmar, alCancelar, alUsarUbicacion }) (#355)')
+        # #386/#390: la chincheta sale ya en el centro y empieza en el origen actual (aquí, la zona aproximada de «Afinar»)
+        self.assertEqual(s['inicial'], {'lat': 43.3, 'lon': -1.98}, 'el origen actual, de inicial')
+        self.assertEqual(s['fueraDeGipuzkoa']['elegidos'], 0)
+        self.assertEqual(s['fueraDeGipuzkoa']['aviso'], 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.')
+        lugar, opciones = s['elegidoEnMapa']['lugar']
+        self.assertEqual((lugar['nombre'], lugar['origen'], opciones), ('Boulevard', 'parada', {'foco': False}))
+        self.assertEqual((s['elegidoEnMapa']['foco'], s['elegidoEnMapa']['origen']), ('adv-hasta', 'Junto a Boulevard'), 'el paso siguiente es Destino')
+        self.assertEqual(s['cancelado'], {'elegidos': 2, 'foco': 'adv-mapa'})
+
+    def test_solo_se_ve_la_lista_del_campo_activo_y_lo_escrito_en_origen_se_queda(self):
+        u = self.s['unaLista']
+        self.assertTrue(u['origenCerrada'], 'al pasar a Destino se cierran las sugerencias de Origen')
+        self.assertTrue(u['destinoCerrada'], 'al pasar a Origen se cierran las de Destino')
+        self.assertEqual(self.s['escrito'], {'valor': 'Amara', 'foco': 'adv-desde'}, 'lo escrito sin elegir no se borra sin avisar')
+
+    def test_lo_escrito_en_origen_sin_elegir_anula_el_origen_anterior(self):
+        # Probador de #361 (vuelta 4): con «Amara» escrito, el viaje salía de Boulevard en silencio
+        self.assertEqual(self.s['anulado'], {'nombreValido': 'Junto a Boulevard', 'inicio': False, 'conEscrito': True, 'rehecho': ['otra vez'],
+                                             'vacio': True, 'mismoNombre': False, 'trasUsarYo': False})
+
+    def test_el_boton_de_ubicacion_sin_permiso_no_suelta_lo_escrito(self):
+        # Revisor de #361 (vuelta 5): ⌖ tachado, sin ubicación, y el viaje salía de Gros con «Amara» en el campo
+        self.assertEqual(self.s['gpsSinPermiso'], {'anulado': True, 'pide': None, 'campo': 'Amara'})
+
+    def test_la_guarda_no_deja_pedir_un_origen_que_el_campo_no_dice(self):
+        g = self.s['guarda']
+        self.assertEqual((g['campoAntes'], g['conCampo']), ('Punto del mapa', 'Punto del mapa'), 'con el campo y el origen iguales, sale')
+        self.assertIsNone(g['distinto'], 'el estado dice Boulevard y el campo «Punto del mapa»: no se pide nada')
+        self.assertTrue(g['anuladoTras'], 'y el origen queda anulado, como lo escrito sin elegir')
+
+    def test_tras_borrar_el_destino_salen_ya_los_recientes(self):
+        self.assertEqual(self.s['trasBorrar'], {'conViaje': True, 'visibles': True, 'html': True})
+
+    def test_con_viaje_otro_origen_lo_repite_y_al_cerrar_la_lista_vuelve_arriba(self):
+        c = self.s['conViaje']
+        self.assertEqual(c['viajes'], ['otra vez', 'cerrado'])
+        self.assertEqual((c['scroll'], c['abierto']), (0, False), 'el origen cambió: la lista rehecha, desde arriba')
+
+    def test_los_recientes_no_salen_del_movil_y_desde_ya_no_existe(self):
+        ruta = FRONTAL / 'origendestino.js'
+        self.assertTrue(ruta.exists(), 'el panel de Origen y Destino vive en origendestino.js')
+        js = ruta.read_text(encoding='utf-8')
+        self.assertNotIn('fetch(', js, 'el panel no hace peticiones: el historial no viaja')
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('>Desde</label>', html)
+        self.assertIn('<ul class="adv-recientes" id="adv-recientes" aria-label="Destinos recientes" hidden></ul>', html)
+        self.assertIn('placeholder="Desde dónde"', html)
+        self.assertNotIn('cerca-dinos', html, '#391: sin «Dinos dónde estás»: la caja y la píldora ya lo piden')
+        self.assertNotIn('cerca-cambiar', html)
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertRegex(css, r'\.adv-reciente \{[^}]*min-height: 44px')
+
+    def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Seleccionar en el mapa', 'Confirmar', 'Destinos recientes',
+                      'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
+                      'Mueve el mapa para elegir el punto'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
+        self.assertNotIn("'Dinos dónde estás para ver paradas':", i18n, '#391: el enlace se fue y su texto con él')
+
+    def test_otro_idioma_sin_recargar_origen_dice_su_nombre_nuevo_y_sigue_valiendo(self):
+        x = self.s['idioma']
+        self.assertEqual((x['antes'], x['campo'], x['pide']), ('Ubicación actual', 'Uneko kokapena', 'gps'),
+                         '#400: con «Ubicación actual» en castellano la guarda de #361 anulaba tu origen al cambiar de idioma')
+        self.assertEqual(x['escrito'], {'campo': 'Amar', 'pide': None}, 'lo escrito sin elegir no se borra ni se convierte en origen')
+
+    def test_los_resultados_del_viaje_se_repintan_en_el_idioma_nuevo(self):
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        self.assertIn("globalThis.addEventListener?.('garaiz:idioma'", js, '#400: «Salir ahora», la nota y las opciones, en la lengua nueva')
+        oyente = js[js.index("globalThis.addEventListener?.('garaiz:idioma'"):]
+        for pieza in ('titulo()', 'pintarCuando()', 'nota(v.nota)', 'pintarFilas()', 'pintarDetalle(v.abierta)', 'marcarPasadas()'):
+            self.assertIn(pieza, oyente, pieza)
+        self.assertNotIn('buscar(', oyente.split('});')[0], 'sin volver a pedir el plan')
+        self.assertNotRegex(js, r"nota\(t\(", 'cada nota se da como función, para poder reescribirla')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_idioma_viaje(', humo, 'el humo cambia de idioma con resultados a la vista')
+
+    def test_la_barra_de_la_chincheta_explica_al_lector_que_se_mueve_el_mapa(self):
+        # #390: la chincheta se queda en el centro y se mueve el mapa; quien no ve la pantalla lo oye al llegar a la barra
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        barra = re.search(r'<div class="chincheta-barra"[^>]*>(.*?)</div>', html, re.S)
+        self.assertIn('aria-describedby="chincheta-ayuda"', barra.group(0))
+        self.assertIn('<p class="sr" id="chincheta-ayuda">Mueve el mapa para elegir el punto</p>', barra.group(1))
+        # Lo de la chincheta que se arrastraba se fue con #390: ni sus textos ni su estilo
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for muerta in ('Toca el mapa donde estás', 'Haz clic en el mapa donde estás', 'Chincheta: muévela con las flechas', 'Estoy aquí'):
+            self.assertNotIn(f"'{muerta}'", i18n, muerta)
+        self.assertNotIn('.chincheta-marca', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
+
+    def test_la_guarda_no_deja_salir_un_origen_distinto_del_campo_por_ningun_camino(self):
+        # #386 (plan del estratega): sin «Usar mi ubicación» cambian los caminos que sueltan lo escrito; la guarda de #361 no se toca. Tras cada
+        # pareja de gestos (14 caminos, con y sin posición precisa y con el lugar o tu posición mandando), lo que se pediría lleva el nombre del campo
+        g = self.s['guardaTodos']
+        self.assertEqual((g['n'], g['violaciones']), (0, []))
+        self.assertEqual(g['caminos'], 14)
+        self.assertGreater(g['salen'], 100, 'la prueba no es vacía: muchos caminos acaban en un origen que sale')
+        self.assertGreater(g['anulados'], 100, 'y muchos en un origen anulado (lo escrito sin elegir, el estado cambiado sin aviso)')
+
+    def test_el_boton_de_ubicacion_suelta_lo_escrito_solo_con_tu_posicion_mandando(self):
+        self.assertEqual(self.s['botonConGps'], {'antes': True, 'despues': False, 'campo': 'Ubicación actual', 'pide': 'gps'})
+
+    def test_las_filas_fijas_de_origen_solo_con_su_foco(self):
+        f = self.s['fijas']
+        self.assertEqual(f['diceUbicacion'], {'fijas': True, 'yo': False, 'mapa': True, 'recientes': False}, 'el campo ya dice «Ubicación actual»: esa fila sobra')
+        self.assertEqual(f['conEscrito'], {'fijas': True, 'yo': True, 'mapa': True, 'recientes': False}, 'con otra cosa escrita, «Ubicación actual» vuelve a tu posición')
+        self.assertEqual(f['trasFila'], {'campo': 'Ubicación actual', 'foco': 'adv-hasta', 'pide': 'gps', 'fijas': False, 'yo': False, 'mapa': True, 'recientes': True},
+                         'la fila suelta lo escrito y el paso siguiente es Destino')
+        self.assertEqual(f['enDestino'], {'fijas': False, 'yo': False, 'mapa': True, 'recientes': True}, 'una sola lista: la del campo activo')
+
+    def test_el_historial_en_reposo_son_tres_filas_con_recientes_y_paradas_guardadas(self):
+        h = self.s['historial']
+        self.assertEqual((h['abierto'], h['visible'], h['borrar']), (False, True, False), 'en reposo, sin «Borrar recientes»')
+        self.assertEqual(h['filas'], ['Anoeta', '★', 'Boulevard', '★', 'Gros'], 'el reciente primero; luego las paradas guardadas sin repetir nombre; tres como mucho')
+        self.assertEqual(h['escribiendo'], {'filas': 7, 'borrar': True}, 'escribiendo en Destino, más filas y «Borrar recientes»')
+        self.assertEqual(h['tocado'], {'viajes': ['Boulevard'], 'abierto': True, 'destino': 'Boulevard'}, 'tocar una abre el viaje a ese sitio')
+        self.assertEqual(self.s['historialPuro'], [['A', False, 'v1'], ['B', True, '43.31235,-1.98000']], 'las paradas van a coordenadas de 5 decimales')
+
+    def test_seleccionar_en_el_mapa_arriba_solo_sin_ubicacion_precisa_ni_lugar(self):
+        self.assertEqual(self.s['pildoraPura'], [True, True, False, False, False, False, False, False])
+        self.assertEqual(self.s['pildora'], {'sinOrigen': True, 'abreChincheta': True, 'focoAlCancelar': 'od-mapa', 'conGps': False})
+
+    def test_con_viaje_la_caja_se_pliega_y_atras_escape_y_la_flecha_la_vuelven_a_plegar_sin_pedir(self):
+        e = self.s['editar']
+        self.assertEqual({k: e['plegado'][k] for k in ('editando', 'clase', 'abierto', 'viaje', 'editar')},
+                         {'editando': False, 'clase': False, 'abierto': True, 'viaje': True, 'editar': False}, 'con opciones, la caja plegada')
+        b, n = e['base'], e['plegado']['pedidas']
+        self.assertEqual((e['tocar']['editando'], e['tocar']['clase'], e['tocar']['editar'], e['tocar']['entradas']), (True, True, True, b + 1),
+                         'tocar un campo la abre con su propia entrada de Atrás')
+        # Atrás gasta la entrada; Escape y «‹» la dejan «libre» (capa.js) y la siguiente edición la reutiliza: editar no apila historial
+        for gesto, entradas in (('atras', b), ('escape', b + 1), ('flecha', b + 1), ('ciclos', b + 1)):
+            self.assertEqual((e[gesto]['editando'], e[gesto]['clase'], e[gesto]['abierto'], e[gesto]['viaje'], e[gesto]['entradas'], e[gesto]['pedidas']),
+                             (False, False, True, True, entradas, n), f'{gesto}: vuelve a las opciones sin cerrarlas, sin pedir otra vez ni apilar historial')
+        self.assertEqual((e['escrito']['editando'], e['escrito']['repide']), (False, ['otra vez']),
+                         'con lo escrito en Origen sin elegir, Atrás pliega y vuelve a pedir (la guarda dirá que falta elegirlo)')
+        self.assertEqual((e['cerrar']['abierto'], e['cerrar']['editando'], e['cerrar']['entradas']), (False, False, b),
+                         'sin editar, «‹» cierra el panel y su entrada')
+
+    def test_con_ubicacion_vaciar_origen_y_cerrar_devuelve_ubicacion_actual(self):
+        v = self.s['vaciar']
+        for caso in ('vacio', 'espacios'):
+            self.assertEqual(v[caso], {'campo': 'Ubicación actual', 'vale': True, 'abierto': False}, f'{caso}: al cerrar vuelve tu origen')
+        self.assertEqual(v['escrito'], {'campo': 'Amara', 'vale': False, 'abierto': False}, 'lo escrito sin elegir no se borra (#361)')
+
+    def test_atras_cierra_el_panel_como_el_boton_y_no_apila_entradas(self):
+        a = self.s['atras']
+        self.assertEqual(a['conPanel'], {'abierto': True, 'entradas': 0, 'marca': True}, 'la marca de la capa va en la entrada (reutilizada si ya era de la capa)')
+        self.assertEqual((a['abierto'], a['clase'], a['cerrarVisible'], a['foco']), (False, False, False, 'adv-hasta'), 'Atrás hace lo mismo que «‹»')
+        self.assertEqual(a['reabrir'], {'libre': 'libre', 'entradas': 0, 'abierto': True}, 'cerrar con «‹» deja la entrada libre y reabrir la reutiliza')
+
+    def test_al_cerrar_el_seguimiento_la_hoja_vuelve_a_su_altura(self):
+        # Revisor de #356 (nota 3): volvía al reposo aunque estuviera entera. En pantalla, comprobar_cerca_reposo
+        seg = (FRONTAL / 'seguir.js').read_text(encoding='utf-8')
+        self.assertIn("pos: document.querySelector('#hoja-buses')?.dataset.pos", seg)
+        self.assertIn('globalThis.ponerHoja(antes.pos)', seg)
 
 
 def leer_png(ruta):

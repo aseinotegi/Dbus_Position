@@ -11,7 +11,7 @@ import { crearMovimiento } from './movimiento.js';
 import { crearBuses } from './buses.js';
 import { GRUPOS, crearParadas } from './paradas.js';
 import { crearTrenes, REFRESCO_TRENES_MS } from './trenes.js';
-import { crearCerca, centrarAlPrimerFix } from './cerca.js';
+import { crearCerca } from './cerca.js';
 import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada, apodoLinea } from './salidas.js';
 import { crearLineasMapa } from './lineasmapa.js';
 import { crearFavoritas, lineasValidas, REFRESCO_FAV_MS } from './favoritas.js';
@@ -27,7 +27,9 @@ import { crearFavoritos } from './favoritos.js';
 import { crearSeguir } from './seguir.js';
 import { crearTrazados } from './trazados.js';
 import { iniciarBarra } from './barra.js';
-import { centrarEnVisible } from './centrar.js';
+import { centrarEnVisible, crearBotonUbicacion } from './centrar.js';
+import { vigilarPermiso } from './origen.js';
+import { Chincheta } from './chincheta.js';
 import { crearParadasPlan } from './carga.js';
 
 
@@ -61,12 +63,10 @@ const { lineaFoco, lineasMostradas, vehiculoVisible, vehiculoEnMapa, pintarTramo
 
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
-// ⌖ solo te centra en el mapa (la ubicación se pide al empezar; si no la hay, se vuelve a pedir una vez)
-$('#btn-ubicacion').onclick = () => {
-  if (estado.yo) cerca.irAMi();
-  else if (estado.ubicacion === 'denegada') avisoBreve(t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.'));
-  else { avisoBreve(t('Buscando tu ubicación…')); pedirUbicacion(true); }
-};
+// ⌖ vuelve al GPS y te centra; sin posición precisa la pide siempre (origen.js). Sin ubicación es «Activar ubicación» (centrar.js, #349)
+// Tras pedir la ubicación se avisa (#386): «Desde dónde» suelta lo escrito si ya manda tu posición (origendestino.js)
+const botonUbicacion = crearBotonUbicacion({ estado, permiso: vigilarPermiso(() => {}),
+  tocar: () => { cerca.tocarUbicacion(); globalThis.dispatchEvent?.(new Event('garaiz:pide-ubicacion')); } });
 // Aviso que desaparece solo (sin botones: no tapa el mapa)
 function avisoBreve(t) {
   const el = $('#aviso-breve');
@@ -100,7 +100,7 @@ function cambiarSeleccion(nueva) {
   operadores.pintarChips();
   pintar();
   trazados.ajustarVista();
-  if (estado.yo || estado.puntoCerca) cargarCercanas();
+  if (estado.yo || estado.puntoCerca || estado.aprox) cargarCercanas();
 }
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
@@ -115,6 +115,7 @@ const tus = crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, refre
   abrirVista, avisar: (...a) => favoritas.mostrarToast(...a), alCambiar: () => favoritos.pintar(), hayLineas: () => vl.favoritas.length > 0 });
 const pilas = crearPilas({ paradas, tus, etiquetaSalida, htmlSalidas: htmlSalidasTus });
 const { nuevoCluster, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada } = paradas;
+Chincheta.iniciar({ estado, L, mapa, candidatos: paradas.candidatosToque });     // elegir un punto tocando el mapa (#349): las paradas compiten por el toque
 const clusterBuses = nuevoCluster('dbus', ZOOM_DETALLE_BUSES, true).addTo(mapa);
 // De cerca (zoom ≥ 15) los buses nunca se agrupan: van en una capa normal y se mueven fotograma a fotograma sin que la
 // burbuja los quite y los vuelva a poner (renacían con el rumbo viejo y giraban sin control). De lejos, en la burbuja,
@@ -182,7 +183,7 @@ const { pintar, pintarLista, actualizarEdades } = buses;
 const cerca = crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve, cargarFavoritas: () => cargarFavoritas(), pintarLista, visible,
   etiquetaSalida, refrescoMs: REFRESCO_CERCA_MS, alSalidas: (id, d) => seguir.alSalidas(id, d), abrirVista, hayFavoritos: () => tus.lista().length + vl.favoritas.length > 0,
   recargarParadas: () => paradasPlan.cargar() });
-const { pedirUbicacion, marcarYo, cargarCercanas } = cerca;
+const { marcarYo, cargarCercanas } = cerca;
 
 
 // Favoritas y Tus líneas (favoritas.js), la pestaña Líneas con su ficha (lineas.js) y los horarios (horarios.js)
@@ -220,27 +221,13 @@ mapa.on('resize', limitarAlFondo);
 mapa.on('click', () => cerrarMenuOperadores());
 const trazados = crearTrazados({ estado, L, mapa, params, visible, rutaVisible, avisoBreve, fuera: { pintarParadas, cargarTodasLasParadas } });
 const bienvenida = crearBienvenida({ estado, L, mapa, zona: GIPUZKOA, verGrupo, ajustarVista: trazados.ajustarVista, cambiarOperadores });
-if (!estado.visibles && !params.get('parada')) bienvenida.abrirBienvenida();     // #282: en cuanto hay página, sin esperar a ningún dato
+if (!estado.visibles && !params.get('parada') && !params.get('info')) bienvenida.abrirBienvenida();     // #282: en cuanto hay página; #316: no tapa ?info=
 const hoja = crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera: { cargarCercanas, cargarLineas, refrescarCerca: () => lineas.refrescarCerca(), alAbrirFavoritos: () => favoritos.alAbrir(), cerrarSeguir: () => seguir.cerrar({ hoja: false, vista: false }), alSubirHoja: () => seguir.cerrar({ hoja: false }) } });
 // «Seguir este bus» desde una fila de salida (seguir.js): usa la hoja, el mapa y la ficha de la línea, que se crean antes
 const seguir = crearSeguir({ estado, mapa, capas: [estado.capaCerca, lm.capaMias], fuera: {
   alternarHoja, abrirVista, abrirParadaDe, abrirLinea: (o, l) => lineas.abrirLinea(o, l),
   repintar: () => { pintar(); pintarTrenes(); pintarTramos(); }, reloj: () => datos.relojAhora() } });
 seguir.iniciar();
-
-// Ubicación desde el arranque (se da por concedida); el navegador solo la da en https o localhost
-function seguirUbicacion() {
-  if (!navigator.geolocation || !window.isSecureContext) return;
-  navigator.geolocation.watchPosition((pos) => {
-    if (estado.yo?.simulada) return;                       // un punto elegido a mano manda
-    const antes = estado.yo;
-    marcarYo(pos.coords.latitude, pos.coords.longitude, false);
-    const aqui = L.latLng(estado.yo.lat, estado.yo.lon);
-    // con un lugar elegido en Cerca, el mapa no se mueve (la marca no debe quedar bajo la hoja)
-    if (!antes) { if (centrarAlPrimerFix({ dentro: GIPUZKOA.contains(aqui), tramoEncuadrado: estado.tramoEncuadrado, punto: estado.puntoCerca })) centrarEnVisible(mapa, aqui, { zoom: 15, animar: false }); cargarFavoritas(); }
-    else if (aqui.distanceTo([antes.lat, antes.lon]) > 50) cargarFavoritas();
-  }, (err) => cerca.errorUbicacion(err), { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
-}
 
 
 /* ------------------------------------------------------------------ arranque */
@@ -263,7 +250,7 @@ lm.pintarCompletas();               // líneas que dejaste en «recorrido comple
 setInterval(cargarFavoritas, REFRESCO_FAV_MS);
 cargarAvisos();
 setInterval(cargarAvisos, REFRESCO_AVISOS_MS);
-seguirUbicacion();
+cerca.arrancar();                   // origen.js: escucha el GPS solo si el permiso ya está concedido (#349)
 lm.ajustarParadasVisibles();
 (async function iniciar() {
   try {
@@ -287,9 +274,20 @@ lm.ajustarParadasVisibles();
 })();
 
 /* ------------------------------------------------------------------ información e idioma */
+// #400: cambiar de idioma ya no recarga (i18n.js): cada vista vuelve a pintar lo suyo con lo que ya tiene. La ubicación, la pestaña,
+// lo abierto y el encuadre siguen como estaban; la ficha de parada se vuelve a abrir sin mover el mapa
+globalThis.addEventListener('garaiz:idioma', () => {
+  pintarChips(); pintar(); pintarTrenes(); lm.pintarMias(); seguir.pintar(); botonUbicacion.repintar(); lineas.repintar(); favoritos.pintar({ pedir: false });
+  if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
+  if (document.body.dataset.vista === 'cerca') cargarCercanas(false);
+  const ids = estado.paradaAbierta?.ids.join(), c = mapa.getCenter(), z = mapa.getZoom();       // una estación son varios andenes
+  const p = ids && ((estado.estaciones || []).find((x) => (x.ids || [x.id]).join() === ids) || estado.todas.find((x) => x.id === ids));
+  if (p) { abrirParadaDe(p); mapa.setView(c, z, { animate: false }); }
+});
 // Información: cuarta pestaña de la barra (también desde los créditos); «ES ▾» en la cabecera y la fila de idiomas cambian el idioma
 iniciarInformacion({ abrirVista });
 bici.iniciar();
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
-Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo });
+Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, Chincheta, cerca, ponerHoja: (pos) => hoja.ponerPos(pos),
+  pedirUbicacion: (quien) => botonUbicacion.pedir(quien) });

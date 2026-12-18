@@ -35,13 +35,19 @@ candidato (``--candidato modulo.py:fabrica``), con PARADO-FUERA, LENTO-FUERA y l
 E-2026-12-17-P1 (ver el bloque «Pausas del bus dibujado» abajo).
 
 Uso:  python -m operadores.dbus evaluar-posicion --dias 7
-      python -m operadores.dbus evaluar-posicion --dias 7 --pausas semaforos.json [--candidato c.py:fabrica]
+      python -m operadores.dbus evaluar-posicion --dias 7 --pausas semaforos.json [--candidato c.py:fabrica | plan]
+             [--retraso-consulta 20] [--navegador actual|plan]
+
+Con ``--pausas``, el servidor ve cada GPS con el retraso de consulta simulado de la adenda 2 de P2 (por defecto
+0–20 s; ``--retraso-consulta 0`` da las cifras de P1) y ``--candidato plan`` es el dibujo de #337 con su anclaje.
+La guarda de llegada de las posiciones de parada está en ``evaluacion_llegada_paradas``.
 """
 
 from __future__ import annotations
 
 import argparse
 import bisect
+import math
 from array import array
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -453,6 +459,51 @@ def dibujo_mapa(ctx):
     return dibujo
 
 
+def dibujo_plan(ctx):
+    """Candidato de P2 (#334): el dibujo en marcha del servidor con ``--plan-dibujo`` (PR #337,
+    ``Predictor.dibujo(..., marcha=True)``), con los mismos argumentos que ``Motor._dibujo``. El anclaje lo pone
+    ``medir_viaje_pausas`` en ``ctx`` (``dibujo_plan.anclaje``). Necesita el ``Predictor`` de #337."""
+    d = ctx['pred'].dibujo(ctx['shape'], ctx['rec'], ctx['m0'], ctx['salida'], ctx['recibido'], ctx['retener_s'],
+                           ctx['tope'], ctx['base'], marcha=True)
+    return d.posicion
+
+
+dibujo_plan.anclaje = True
+
+
+class DibujoPlanV2:
+    """Candidato de P3 (#358): ``dibujo_plan`` con unos ``AjustesMarcha`` (``perfil_movimiento.VARIANTES_P3``) y la
+    interfaz que fijó el investigador para el servidor (PR #365):
+
+    - mismo viaje con dibujo anterior (``ctx['base']``): ``espera_desde`` = ``quieto_desde(visto)`` de ese dibujo;
+    - primer dibujo de un viaje con ``punto_anterior`` (lo que se dibujaba del viaje anterior del vehículo; ficha P3,
+      C): ``arranque`` = (``arranque_encadenado`` de ese punto en el trazado nuevo, ``visto``), si está a ≤ 150 m.
+
+    Una instancia por medida: guarda el último dibujo para el ``espera_desde`` del siguiente. Solo se mide con la
+    misma lista de semáforos en la medida y en el candidato (``exige_misma_lista``; adenda 2 de P3)."""
+    anclaje = True
+    exige_misma_lista = True
+
+    def __init__(self, ajustes):
+        self.ajustes = ajustes
+        self.previo = None
+
+    def __call__(self, ctx):
+        from operadores.dbus.backend.prediccion.perfil_movimiento import arranque_encadenado
+        espera = arranque = None
+        if ctx['base'] is not None and self.previo is not None:
+            espera = self.previo.quieto_desde(ctx['visto'])
+        elif ctx['base'] is None and ctx.get('punto_anterior') is not None:
+            m = arranque_encadenado(ctx['rec'], *ctx['punto_anterior'])
+            if m is not None:
+                arranque = (m, ctx['visto'])
+        d = ctx['pred'].dibujo(ctx['shape'], ctx['rec'], ctx['m0'], ctx['salida'], ctx['recibido'], ctx['retener_s'],
+                               ctx['tope'], ctx['base'], marcha=True, ajustes=self.ajustes, espera_desde=espera,
+                               arranque=arranque)
+        self.previo = d
+        return d.posicion
+
+
 def semaforos_en_recorrido(rec, puntos, lateral=LATERAL_SEMAFORO_M):
     """Metros a lo largo de ``rec`` de los semáforos ``[(lat, lon)]`` a ≤ ``lateral`` m del trazado (ordenados)."""
     xs, ys = [x for x, _ in rec.xy], [y for _, y in rec.xy]
@@ -491,46 +542,107 @@ class MedidaPausas:
         # MAPA-DETRÁS por día, línea y franja; saltos > 300 m por día: [instantes o saltos, casos]
         self.detras_por = defaultdict(lambda: [0, 0])     # ('dia' | 'linea' | 'franja', valor) -> …
         self.saltos_dia = defaultdict(lambda: [0, 0])
+        self.cambios = []                               # cambios de viaje del mismo vehículo (ficha P3, C)
 
 
-def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforos_m, linea, fecha, segmentos=None):
+def vistos_del_viaje(situados, clave, retraso_max_s):
+    """(puntos, vistos): ``puntos`` = [(gps, metros, recibido)] y ``vistos`` = cuándo ve el servidor cada GPS."""
+    from operadores.dbus.backend.prediccion import evaluacion_navegador as nav
+    puntos = [(t, m, p[4] if len(p) > 4 and p[4] else t) for t, m, p in situados]
+    if retraso_max_s:
+        vistos = [datetime.fromtimestamp(x, timezone.utc)
+                  for x in nav.vistos(clave, [r.timestamp() for _t, _m, r in puntos], retraso_max_s)]
+    else:
+        vistos = [r for _t, _m, r in puntos]
+    return puntos, vistos
+
+
+def dibujados(puntos, vistos):
+    """Índices de los GPS que el bucle de la medida dibuja, en orden, con ``True`` si el anterior dibujado sigue
+    valiendo de base (sin hueco de más de MAX_ESPERA_S entre medias). No depende del dibujo."""
+    salida, seguido = [], False
+    for i in range(len(puntos) - 1):
+        recibido, siguiente = puntos[i][2], puntos[i + 1][2]
+        if siguiente <= recibido or (siguiente - recibido).total_seconds() > MAX_ESPERA_S:
+            seguido = False
+            continue
+        if vistos[i + 1] <= vistos[i]:
+            continue
+        salida.append((i, seguido))
+        seguido = True
+    return salida
+
+
+def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforos_m, linea, fecha, segmentos=None,
+                       clave=None, retraso_max_s=0, punto_anterior=None):
     """Mismo bucle que ``evaluar_viaje`` para la estrategia del mapa, con el dibujo de ``fabrica``.
 
+    Retraso de consulta (adenda 2 de P2, punto 1): con ``retraso_max_s`` > 0, el servidor ve cada GPS en
+    ``visto`` (``evaluacion_navegador.vistos`` con ``clave``) y hasta entonces sigue dando el dibujo del anterior;
+    cada intervalo va de su ``visto`` al del siguiente, y un GPS que se ve a la vez que el siguiente no se dibuja
+    nunca. Con 0, ``visto`` = ``recibido`` y las cifras son las de antes.
+
+    Anclaje (adenda 2, punto 2): si ``fabrica.anclaje`` es cierto (el candidato con plan, ``dibujo_plan``), cada GPS
+    con dibujo anterior del viaje arranca en ``visto``: el contexto lleva ``recibido`` = ``visto``,
+    ``retener_s`` = 240 − (``visto`` − ``recibido``) y ``base`` = el dibujo anterior en ``visto`` (lo ya servido, que
+    nunca va atrás). La referencia conserva su regla: ``base`` = el dibujo anterior un segundo antes de ``visto``.
+
     Si se da ``segmentos`` (lista), se le añaden los intervalos seguidos entre GPS como listas de
-    ``(recibido_s, siguiente_s, dibujo_s)`` en segundos UNIX, para ``evaluacion_navegador``."""
-    puntos = [(t, m, p[4] if len(p) > 4 and p[4] else t) for t, m, p in situados]
+    ``(visto_s, siguiente_visto_s, dibujo_s, recibido_s)`` en segundos UNIX, para ``evaluacion_navegador``.
+
+    Cambio de viaje (ficha P3, C): ``punto_anterior`` = (lat, lon) de lo que el servidor dibujaba del viaje anterior
+    del mismo vehículo; va en el ``ctx`` del primer GPS que se dibuja (``None`` en los demás). Devuelve
+    ``{'primero': (visto, dibujo) | None, 'ultimo': {...} | None}``: el primer dibujo del viaje y el del último GPS
+    (que el bucle no mide, pero que el servidor dibuja hasta MAX_ESTIMACION_S), para encadenar viajes."""
+    puntos, vistos = vistos_del_viaje(situados, clave, retraso_max_s)
     tiempos = [t for t, _m, _r in puntos]
     paradas_m = [d for _, d in rec.paradas]
-    anterior = None
-    for i, (t_gps, m0, recibido) in enumerate(puntos[:-1]):
-        siguiente_recibido = puntos[i + 1][2]
-        if siguiente_recibido <= recibido or (siguiente_recibido - recibido).total_seconds() > MAX_ESPERA_S:
-            anterior = None
-            continue
+    anclaje = getattr(fabrica, 'anclaje', False)
+
+    def dibujar(i, anterior, primero):
+        t_gps, m0, recibido = puntos[i]
+        visto = vistos[i]
         salida = t_gps
         if horario and m0 <= rec.paradas[0][1] + ev.CABECERA_M:
             salida = max(t_gps, horario[0])
         curva = curva_avance(pred, shape, rec, m0, salida)
         if salida > t_gps:
             curva.insert(0, (t_gps, m0))
-        base = anterior(recibido - timedelta(seconds=1)) if anterior else None
+        servido = anterior(visto - timedelta(seconds=1)) if anterior else None
         ctx = {'rec': rec, 'pred': pred, 'shape': shape, 'm0': m0, 't_gps': t_gps, 'recibido': recibido,
                'salida': salida, 'curva': curva, 'tope': paradas_delante(rec, m0, MAX_PARADAS_ADELANTE),
-               'base': base, 'semaforos': semaforos_m, 'retener_s': RETENER_S}
-        dibujo = fabrica(ctx)
+               'base': servido, 'semaforos': semaforos_m, 'retener_s': RETENER_S, 'visto': visto,
+               'punto_anterior': punto_anterior if primero else None}
+        if anclaje and anterior:
+            ctx.update(recibido=visto, base=anterior(visto),
+                       retener_s=max(0.0, RETENER_S - (visto - recibido).total_seconds()))
+        return fabrica(ctx), servido
+
+    anterior, primero = None, None
+    orden = dibujados(puntos, vistos)
+    for i, seguido in orden:
+        if not seguido:
+            anterior = None
+        t_gps, m0, recibido = puntos[i]
+        visto, siguiente_visto = vistos[i], vistos[i + 1]
+        siguiente_recibido = puntos[i + 1][2]
+        dibujo, servido = dibujar(i, anterior, primero is None)
+        if primero is None:
+            primero = (visto, dibujo)
         if segmentos is not None:
             if not anterior or not segmentos:
                 segmentos.append([])
-            segmentos[-1].append((recibido.timestamp(), siguiente_recibido.timestamp(),
-                                  lambda t, d=dibujo: d(datetime.fromtimestamp(t, timezone.utc))))
+            segmentos[-1].append((visto.timestamp(), siguiente_visto.timestamp(),
+                                  lambda t, d=dibujo: d(datetime.fromtimestamp(t, timezone.utc)),
+                                  recibido.timestamp()))
         if anterior:
-            salto = dibujo(recibido) - base
+            salto = dibujo(visto) - servido
             M.saltos.append(salto)
             M.saltos_dia[fecha][0] += 1
             M.saltos_dia[fecha][1] += abs(salto) > 300
-        tau = recibido
+        tau = visto
         previo_real = previo_dib = None
-        while tau < siguiente_recibido:
+        while tau < siguiente_visto:
             j = bisect.bisect_right(tiempos, tau) - 1
             if 0 <= j < len(puntos) - 1 and (puntos[j + 1][0] - puntos[j][0]).total_seconds() <= 330:
                 (ta, ma, _), (tb, mb, _) = puntos[j], puntos[j + 1]
@@ -542,9 +654,9 @@ def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforo
                 detras = dib < real - DETRAS_M
                 M.detras[0] += 1
                 M.detras[1] += detras
-                for clave in (('dia', fecha), ('linea', linea), ('franja', ev.franja(ev.local(tau)))):
-                    M.detras_por[clave][0] += 1
-                    M.detras_por[clave][1] += detras
+                for dim in (('dia', fecha), ('linea', linea), ('franja', ev.franja(ev.local(tau)))):
+                    M.detras_por[dim][0] += 1
+                    M.detras_por[dim][1] += detras
                 if previo_real is not None:
                     _anotar_paso(M, dib, dib - previo_dib, real - previo_real, paradas_m, semaforos_m, linea, fecha)
                 previo_dib = dib
@@ -553,6 +665,16 @@ def medir_viaje_pausas(M, fabrica, pred, shape, rec, horario, situados, semaforo
                 previo_real = None
             tau += timedelta(seconds=PASO_S)
         anterior = dibujo
+    ultimo = None
+    n = len(puntos) - 1
+    if n >= 1 and orden:
+        # el último GPS: el servidor lo dibuja (con el anterior de base si sigue valiendo) hasta MAX_ESTIMACION_S
+        i_prev, _s = orden[-1]
+        sigue = all(0 < (puntos[j + 1][2] - puntos[j][2]).total_seconds() <= MAX_ESPERA_S
+                    for j in range(i_prev, n))
+        dib_ult, _serv = dibujar(n, anterior if sigue else None, False)
+        ultimo = {'t_gps': puntos[n][0], 'recibido': puntos[n][2], 'visto': vistos[n], 'dibujo': dib_ult}
+    return {'primero': primero, 'ultimo': ultimo}
 
 
 def _anotar_paso(M, dib, avance, avance_real, paradas_m, semaforos_m, linea, fecha):
@@ -624,7 +746,16 @@ def resumen_pausas(M, por_dia=False):
 
 
 def cargar_candidato(texto):
-    """``ruta/al/modulo.py:funcion`` -> la función ``fabrica`` del candidato."""
+    """``ruta/al/modulo.py:funcion`` -> la función ``fabrica`` del candidato; ``plan``: ``dibujo_plan`` (P2);
+    ``plan:<variante>`` (``abc``, ``V1``, ``V2``, ``V3``): el plan v2 de P3 con esos ajustes (``DibujoPlanV2``)."""
+    if texto == 'plan':
+        return dibujo_plan
+    if texto.startswith('plan:'):
+        from operadores.dbus.backend.prediccion.perfil_movimiento import VARIANTES_P3
+        variante = texto.split(':', 1)[1]
+        if variante not in VARIANTES_P3:
+            raise ValueError(f'variante desconocida: {variante} (hay {", ".join(VARIANTES_P3)})')
+        return DibujoPlanV2(VARIANTES_P3[variante])
     import importlib.util
     ruta, funcion = texto.rsplit(':', 1)
     spec = importlib.util.spec_from_file_location('candidato_pausas', ruta)
@@ -646,12 +777,157 @@ def real_en(situados):
     return en_t
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Cambio de viaje (ficha E-2026-12-17-P3, C): viajes encadenados por vehículo
+# ---------------------------------------------------------------------------------------------------------------
+
+HUECO_CAMBIO_S = 15 * 60          # pares de viajes seguidos del mismo vehículo con un hueco de como mucho esto
+MAX_ESTIMACION_S = 600            # el servidor deja de dibujar un bus a los 600 s de la hora de su último GPS
+POBLACION_CAMBIO_M = 150          # P a ≤ esto del trazado nuevo (con el P de la referencia)
+SALTO_CAMBIO_M = 300
+
+
+def distancia_plano(rec, a, b):
+    """Metros en el plano de ``rec`` entre dos puntos (lat, lon)."""
+    (ax, ay), (bx, by) = rec.proy.xy(*a), rec.proy.xy(*b)
+    return math.hypot(bx - ax, by - ay)
+
+
+def distancia_al_trazado(rec, punto):
+    return min(c[2] for c in rec.candidatos(*punto))
+
+
+def cambio_de_viaje(previo, puntos, vistos, rec):
+    """Par (viaje anterior, este) de la ficha P3 sin depender del dibujo: ``None`` si no hay par; si lo hay,
+    ``{'hay_p': bool, 'visto': visto del primer GPS dibujado}``. ``previo``: lo que devolvió ``medir_viaje_pausas``
+    del viaje anterior del mismo vehículo y día, con ``recibido_ultimo``."""
+    if previo is None or not puntos:
+        return None
+    hueco = (puntos[0][2] - previo['recibido_ultimo']).total_seconds()
+    if not 0 < hueco <= HUECO_CAMBIO_S:
+        return None
+    orden = dibujados(puntos, vistos)
+    ult = previo.get('ultimo')
+    if not orden or ult is None:
+        return {'hay_p': False, 'visto': None}
+    visto = vistos[orden[0][0]]
+    return {'hay_p': (visto - ult['t_gps']).total_seconds() <= MAX_ESTIMACION_S, 'visto': visto}
+
+
+def resumen_cambios(cambios, por_dia=False):
+    """SALTO-CAMBIO con el P propio del lado medido (en la referencia, la cifra oficial) y SALTO-CAMBIO-TODOS. Sin
+    recuentos."""
+    def bloque(cs):
+        con_p = [c for c in cs if c['hay_p']]
+        pobl = [c for c in con_p if c['dist_m'] <= POBLACION_CAMBIO_M]
+
+        def pc(lista):
+            return round(100 * sum(c['salto_m'] > SALTO_CAMBIO_M for c in lista) / len(lista), 2) if lista else None
+        return {'SALTO_CAMBIO_pc': pc(pobl), 'SALTO_CAMBIO_TODOS_pc': pc(con_p),
+                'salto_p50_m': _redondo(q([c['salto_m'] for c in pobl], .5)) if pobl else None,
+                'salto_p90_m': _redondo(q([c['salto_m'] for c in pobl], .9)) if pobl else None,
+                'todos_salto_p50_m': _redondo(q([c['salto_m'] for c in con_p], .5)) if con_p else None,
+                'todos_salto_p90_m': _redondo(q([c['salto_m'] for c in con_p], .9)) if con_p else None,
+                'en_poblacion_pc': round(100 * len(pobl) / len(con_p), 1) if con_p else None,
+                'sin_p_pc': round(100 * (len(cs) - len(con_p)) / len(cs), 1) if cs else None}
+    r = bloque(cambios)
+    if por_dia:
+        r['por_dia'] = {f: bloque([c for c in cambios if c['fecha'] == f]) for f in sorted({c['fecha'] for c in cambios})}
+    return r
+
+
+def _redondo(x):
+    return round(x, 1)
+
+
+def comparar_cambios(referencia, candidato, por_dia=False):
+    """SALTO-CAMBIO de los dos lados sobre la población de la referencia (su P a ≤ 150 m) y SALTO-CAMBIO-TODOS
+    sobre todos los pares con P. ``referencia`` y ``candidato``: listas de ``M.cambios`` (o leídas de ``--cambios``)."""
+    ref = {tuple(c['par']): c for c in referencia}
+    cand = {tuple(c['par']): c for c in candidato}
+    comunes = [k for k in ref if k in cand and ref[k]['hay_p'] and cand[k]['hay_p']]
+
+    def bloque(claves):
+        pobl = [k for k in claves if ref[k]['dist_m'] <= POBLACION_CAMBIO_M]
+
+        def pc(lado, lista):
+            return round(100 * sum(lado[k]['salto_m'] > SALTO_CAMBIO_M for k in lista) / len(lista), 2) if lista else None
+        return {'referencia': {'SALTO_CAMBIO_pc': pc(ref, pobl), 'SALTO_CAMBIO_TODOS_pc': pc(ref, claves)},
+                'candidato': {'SALTO_CAMBIO_pc': pc(cand, pobl), 'SALTO_CAMBIO_TODOS_pc': pc(cand, claves)}}
+    r = bloque(comunes)
+    r['pares_distintos'] = len(set(ref) ^ set(cand)) > 0
+    if por_dia:
+        r['por_dia'] = {f: bloque([k for k in comunes if ref[k]['fecha'] == f])
+                        for f in sorted({ref[k]['fecha'] for k in comunes})}
+    return r
+
+
+def puntos_de_semaforos(datos):
+    """[(lat, lon)] de una lista de semáforos en cualquiera de sus dos formatos: la de la medida (``[[lat, lon], …]``)
+    o la del predictor (``{'semaforos': [[lat, lon], …], …}``, ``semaforos.guardar``)."""
+    lista = datos['semaforos'] if isinstance(datos, dict) else datos
+    return [(float(a), float(b)) for a, b in lista]
+
+
+def huella_de_puntos(puntos):
+    """sha256 de los puntos normalizados (lat y lon redondeados a 7 decimales, ordenados): la misma para la misma
+    lista aunque el fichero tenga otro formato, otro orden u otra cabecera (adenda 2 de P3)."""
+    import hashlib
+    import json
+    normal = sorted([round(a, 7), round(b, 7)] for a, b in puntos)
+    return hashlib.sha256(json.dumps(normal, separators=(',', ':')).encode()).hexdigest()
+
+
+def huellas_de_semaforos(ruta_medida, ruta_candidato):
+    """Huellas de la lista de la medida (``--pausas``) y de la del candidato (``<DBUS_DATOS>/semaforos.json``): sha256
+    de cada fichero y de sus puntos normalizados, e ``iguales`` si los puntos coinciden. Sin fichero del candidato,
+    sus huellas son None y no son iguales."""
+    import hashlib
+    import json
+
+    def huella(ruta):
+        try:
+            crudo = Path(ruta).read_bytes()
+        except OSError:
+            return {'sha256_fichero': None, 'sha256_puntos': None}
+        return {'sha256_fichero': hashlib.sha256(crudo).hexdigest(),
+                'sha256_puntos': huella_de_puntos(puntos_de_semaforos(json.loads(crudo)))}
+    medida, candidato = huella(ruta_medida), huella(ruta_candidato)
+    return {'medida': medida, 'candidato': candidato,
+            'iguales': medida['sha256_puntos'] is not None and medida['sha256_puntos'] == candidato['sha256_puntos']}
+
+
+def comprobar_misma_lista(fabrica, huellas):
+    """Adenda 2 de P3: un candidato que lo exige (``exige_misma_lista``, las variantes de P3) solo se mide si la
+    medida B y su tope usan la misma lista de semáforos; si no, un semáforo de B sin ancla no tendría tope."""
+    if getattr(fabrica, 'exige_misma_lista', False) and not huellas['iguales']:
+        raise RuntimeError('la medida y el candidato usan listas de semáforos distintas (huellas de los puntos): '
+                           'no se mide')
+
+
+def comprobar_semaforos_del_candidato(fabrica, cargar=None):
+    """Un candidato con plan (``fabrica.anclaje``) espera en los semáforos de ``<DBUS_DATOS>/semaforos.json``; sin ese
+    fichero solo esperaría en las paradas y no sería el que corre en producción. Mejor parar que medir otra cosa."""
+    if not getattr(fabrica, 'anclaje', False):
+        return
+    if cargar is None:
+        from operadores.dbus.backend.prediccion.semaforos import cargar
+    if not cargar(avisar=lambda *a, **k: None):
+        raise RuntimeError('el candidato con plan no tiene semáforos (<DBUS_DATOS>/semaforos.json): no se mide')
+
+
 def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None, por_dia=False, mostrar=print,
-                    navegador=None):
+                    navegador=None, retraso_max_s=None, cambios=None):
     """Mide la ficha de #326 con los viajes de los ``dias`` anteriores a ``hasta`` (por defecto, hoy a las 00:00 de
     Madrid). ``semaforos``: [(lat, lon)]. ``navegador`` ('actual' | 'plan'): añade la medida del navegador de la
-    ficha P2 (#334) sobre la muestra fija de viajes."""
+    ficha P2 (#334) sobre la muestra fija de viajes. ``retraso_max_s``: retraso de consulta simulado (adenda 2 de P2;
+    por defecto ``RETRASO_CONSULTA_MAX_S``, 0 = el GPS se ve al recibirlo, como en P1). Los viajes se recorren por
+    vehículo, día y primera recepción para encadenar los cambios de viaje (ficha P3); ``cambios`` (ruta): escribe
+    los pares para ``comparar_cambios`` (llevan las claves de los viajes: no se publican)."""
     from operadores.dbus.backend.prediccion import evaluacion_navegador as nav
+    if retraso_max_s is None:
+        retraso_max_s = nav.RETRASO_CONSULTA_MAX_S
+    comprobar_semaforos_del_candidato(fabrica)
     N = nav.MedidaNavegador(navegador) if navegador else None
     if hasta is None:
         hasta = datetime.now(ev.LOCAL).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -665,27 +941,76 @@ def ejecutar_pausas(semaforos, dias=7, dsn=None, fabrica=dibujo_mapa, hasta=None
     nombre_linea = {rid: r['corto'] for rid, r in gtfs.resumen.get('rutas', {}).items()}
     semaforos_rec = {}                  # id(rec) -> (rec, metros); rec se guarda para que su id no se reutilice
     M = MedidaPausas()
-    for clave in pasos:
+
+    def orden_viaje(c):
+        v = viajes[c]
+        primera = min((p[4] or p[0]) if len(p) > 4 else p[0] for p in v['puntos']) if v['puntos'] else None
+        return (str(v.get('vehiculo')), v['fecha'], primera.timestamp() if primera else 0.0, c)
+    previo = None                       # viaje anterior del mismo vehículo y día (ficha P3, C)
+    for clave in sorted(viajes, key=orden_viaje):
         v = viajes[clave]
+        mismo = (previo is not None and v.get('vehiculo') is not None
+                 and (previo['vehiculo'], previo['fecha']) == (v.get('vehiculo'), v['fecha']))
+        if clave not in pasos:
+            previo = None
+            continue
         info = gtfs.viaje(v['trip'])
         rec = gtfs.recorrido_de_viaje(v['trip'])
         _p, situados = hist.pasos_de_viaje(gtfs, v['trip'], v['puntos'])
         if len(situados) < 2:
+            previo = None
             continue
         if id(rec) not in semaforos_rec:
             semaforos_rec[id(rec)] = (rec, semaforos_en_recorrido(rec, semaforos))
         horario = ev.horario_del_viaje(gtfs, v['trip'], v['fecha'], rec)
+        linea = nombre_linea.get(info['ruta'], info['ruta'])
+        puntos, vistos = vistos_del_viaje(situados, clave, retraso_max_s)
+        par = cambio_de_viaje(previo if mismo else None, puntos, vistos, rec)
+        punto_p = None
+        if par and par['hay_p']:
+            p_m = previo['ultimo']['dibujo'](par['visto'] - timedelta(seconds=1))
+            punto_p = previo['rec'].punto_en(p_m)
         segmentos = [] if N and nav.en_muestra(clave) else None
-        medir_viaje_pausas(M, fabrica, modelos[v['fecha']], info['shape'], rec, horario, situados,
-                           semaforos_rec[id(rec)][1], nombre_linea.get(info['ruta'], info['ruta']), v['fecha'],
-                           segmentos=segmentos)
+        res = medir_viaje_pausas(M, fabrica, modelos[v['fecha']], info['shape'], rec, horario, situados,
+                                 semaforos_rec[id(rec)][1], linea, v['fecha'], segmentos=segmentos, clave=clave,
+                                 retraso_max_s=retraso_max_s, punto_anterior=punto_p)
+        if par:
+            fila = {'par': [previo['clave'], clave], 'fecha': v['fecha'], 'linea': linea, 'hay_p': par['hay_p'],
+                    'dist_m': None, 'salto_m': None}
+            if par['hay_p'] and res['primero']:
+                visto, dibujo = res['primero']
+                fila['dist_m'] = round(distancia_al_trazado(rec, punto_p), 1)
+                fila['salto_m'] = round(distancia_plano(rec, punto_p, rec.punto_en(dibujo(visto))), 1)
+            else:
+                fila['hay_p'] = False
+            M.cambios.append(fila)
+        previo = {'clave': clave, 'vehiculo': v.get('vehiculo'), 'fecha': v['fecha'], 'rec': rec,
+                  'ultimo': res['ultimo'], 'recibido_ultimo': puntos[-1][2]}
         if segmentos:
             N.viaje(segmentos, real_en(situados), [d for _, d in rec.paradas], semaforos_rec[id(rec)][1],
                     v['fecha'], clave)
     r = resumen_pausas(M, por_dia=por_dia)
+    if r is not None:
+        r['retraso_consulta_max_s'] = retraso_max_s
     if N and r is not None:
         r['navegador'] = nav.resumen(N, por_dia=por_dia)
+    if r is not None:
+        r['cambio_viaje'] = resumen_cambios(M.cambios, por_dia=por_dia)
+    if cambios:
+        escribir_cambios(cambios, M.cambios)
     return r
+
+
+def escribir_cambios(ruta, cambios):
+    """Los pares de ``--cambios``, uno por línea. Llevan claves de viaje y fechas: el fichero queda solo para el
+    usuario que mide (0600, también si ya existía) y va a su estado privado, nunca al scratchpad compartido."""
+    import json
+    import os
+    fd = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with open(fd, 'w', encoding='utf-8') as f:
+        for c in cambios:
+            f.write(json.dumps(c, ensure_ascii=False) + '\n')
 
 
 def main():
@@ -695,19 +1020,39 @@ def main():
     ap.add_argument('--dsn')
     ap.add_argument('--pausas', type=Path, metavar='SEMAFOROS_JSON',
                     help='medida de #326 (PARADO-FUERA, LENTO-FUERA y guardas) con estos semáforos [[lat, lon], …]')
-    ap.add_argument('--candidato', help='con --pausas: dibujo candidato, ruta/modulo.py:fabrica (sin él, el mapa actual)')
+    ap.add_argument('--candidato', help='con --pausas: dibujo candidato, ruta/modulo.py:fabrica, «plan» (P2, #337) o '
+                                        '«plan:V1» (variantes de P3: abc, V1, V2, V3); sin él, el mapa actual')
     ap.add_argument('--hasta', help='con --pausas: día (AAAA-MM-DD, Madrid) en cuyas 00:00 acaba la ventana; por defecto hoy')
     ap.add_argument('--por-dia', action='store_true', help='con --pausas: cifras por día (solo el evaluador)')
+    ap.add_argument('--cambios', type=Path, metavar='FICHERO',
+                    help='con --pausas: escribe los cambios de viaje (ficha P3) para --comparar-cambios; no publicar')
+    ap.add_argument('--comparar-cambios', nargs=2, type=Path, metavar=('REFERENCIA', 'CANDIDATO'),
+                    help='SALTO-CAMBIO de los dos lados con la población de la referencia (ficha P3)')
+    ap.add_argument('--retraso-consulta', type=float, metavar='S',
+                    help='con --pausas: retraso de consulta máximo simulado (por defecto 20; 0 = como en P1)')
     ap.add_argument('--navegador', choices=('actual', 'plan'),
                     help='con --pausas: simula el navegador (movimiento.js actual o el que sigue el plan; ficha P2)')
     args = ap.parse_args()
+    if args.comparar_cambios:
+        import json
+
+        def leer(ruta):
+            return [json.loads(l) for l in ruta.read_text(encoding='utf-8').splitlines() if l.strip()]
+        print(json.dumps(comparar_cambios(*map(leer, args.comparar_cambios), por_dia=args.por_dia),
+                         ensure_ascii=False, indent=1))
+        return 0
     if args.pausas:
         import json
         hasta = (datetime.strptime(args.hasta, '%Y-%m-%d').replace(tzinfo=ev.LOCAL) if args.hasta else None)
         fabrica = cargar_candidato(args.candidato) if args.candidato else dibujo_mapa
+        from operadores.dbus.backend.prediccion import semaforos as sem
+        huellas = huellas_de_semaforos(args.pausas, sem.RUTA)
+        comprobar_misma_lista(fabrica, huellas)
         r = ejecutar_pausas(json.loads(args.pausas.read_text(encoding='utf-8')), args.dias, args.dsn, fabrica,
                             hasta=hasta, por_dia=args.por_dia, mostrar=lambda t: print(t, flush=True),
-                            navegador=args.navegador)
+                            navegador=args.navegador, retraso_max_s=args.retraso_consulta, cambios=args.cambios)
+        if r is not None:
+            r['semaforos'] = huellas
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     r = ejecutar(args.dias, args.salida, args.dsn, mostrar=lambda t: print(t, flush=True))

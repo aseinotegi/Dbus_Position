@@ -7,6 +7,422 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Idioma en Cerca con el viaje a la vista (0.94.2, #411, orden #400)
+
+- **Qué:** frontend-cerca repinta en `garaiz:idioma` lo que pintan `origendestino.js` y `planifica.js`.
+  - Arregla un fallo real: la guarda de #361 tomaba el «Ubicación actual» viejo como texto escrito y anulaba el origen.
+- **Revisor:** APROBADO.
+- **Probador:** APTO.
+  - Encontró que volver a Cerca desde otra pestaña pierde el viaje, también en main.
+  - Se abre #413, que va antes de los PR de #410 porque el director cambia el idioma desde Info.
+
+## 18/12/2026 — Ficha a 900 px con el panel abierto (0.94.1, #408)
+
+- **Qué:** frontend-mapa (Q42). El humo nuevo es `comprobar_ficha_con_panel`.
+- **Revisor:** APROBADO; la junta con #407 la revisó la segunda instancia.
+- **Probador:** APTO, dentro del conjunto 407→409.
+
+## 18/12/2026 — «Cómo de bien acertamos» en Información (0.94.0, #404)
+
+- **Qué:** frontend-fichas publica `precision-publica.json`, copia exacta de la medición del evaluador, en una sección de Info.
+- **Revisor (segunda instancia):** APROBADO en la vuelta 2; sigue APROBADO en la vuelta 3.
+- **Probador:**
+  - Vuelta 2, CAMBIOS: en eu con Texto grande a 360, la tabla desplazaba de lado la vista.
+  - Vuelta 3, APTO: la tabla va en una caja con `overflow-x: auto` y las cabeceras parten línea.
+  - Se añade el humo `comprobar_precision_ancho`.
+- **Propuestas al estratega:**
+  - decir las cifras como «X de cada 10»;
+  - «unos 2 millones»;
+  - una cabecera común «Asmatzeak».
+- **Pendiente:** revisión humana del euskera (B6).
+
+## 18/12/2026 — Cerca enseña el bus de la línea (0.93.0, #407)
+
+- **Qué:** frontend-mapa (#391 C1).
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: con minutos en directo y sin posición, la píldora decía «horario», el mismo caso que ya se había arreglado en la ficha en #398.
+  - Vuelta 2, APROBADO: `seguimientoDeLi` es común a la ficha y a Cerca.
+- **Probador:** APTO, dentro del conjunto 407→409. #409 vuelve con CAMBIOS por `?parada=` a 360.
+- **Tarea aparte:** que `cerca.js` ponga `data-directo` y se quite la deducción por `.min.prog`.
+
+## 18/12/2026 — Mapa y Cerca sin mensajes secundarios (0.92.2, #406)
+
+- **Qué:** frontend-cerca, #391 parte B. El PR lleva la tabla de lo que se quita y lo que queda.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: ⌖ seguía ocupado unos 20 s después de que el navegador contestara, y `aria-busy` no se anuncia.
+  - Vuelta 2, APROBADO: hay una región viva solo para el lector.
+  - Mismo agente de principio a fin.
+- **Probador:** APTO. Propone, sin bloquear, que la píldora diga «Buscando…» mientras busca y quitar la franja de 45 px del ordenador; las dos van al estratega.
+
+## 18/12/2026 — Cambio de idioma sin recarga (0.92.1, #403, orden #400)
+
+- **Qué:** frontend-fichas sustituye el `location.reload()` de `cambiarIdioma` por un cambio en caliente con el evento `garaiz:idioma`.
+- **Revisor (segunda instancia):** BLOQUEADO en la vuelta 1, porque quedaban en castellano los créditos de Leaflet y «Sin resultados». APROBADO en la vuelta 2. Mismo agente de principio a fin.
+- **Probador:** APTO, con 40 cambios de idioma a 360 y a 1280 sin ninguna recarga.
+- **Pendiente:**
+  - frontend-cerca hará que escuchen el evento «Ubicación actual» y los resultados del planificador;
+  - el crédito del fondo propio aún no se traduce;
+  - el director lo validará en Safari de iOS.
+
+## 18/12/2026 — La ficha de parada enseña el bus de cada línea (0.92.0, #398)
+
+- **Qué:** frontend-mapa (#391 C2). Tocar una línea de la ficha encuadra su bus y añade una línea de estado.
+- **Revisor:** cinco vueltas, el mismo agente de principio a fin.
+  - Vuelta 3: APROBADO.
+  - Vuelta 4: BLOQUEADO, por los choques con main y porque la lista volvía sola a la fila elegida con cada dato. Era un fallo nuevo, así que no entró la regla de las dos vueltas.
+  - Vuelta 5: APROBADO.
+- **Probador:** APTO. Queda como propuesta que, al tocar filas seguidas a 360, la última se tapa 11 px.
+- **Fallo encontrado en main:** en el ordenador, la ventana de una parada con 12 líneas no cabe en la pantalla. Va en #405.
+
+## 18/12/2026 — Cerca: resultados primero (0.91.0, #397)
+
+- **Qué:** frontend-cerca pone la caja de origen y destino en una línea, la hora en un desplegable y «Atrás» al editar (#387).
+- **Revisor:** BLOQUEADO en la vuelta 1, por el aviso largo y por «Listo» con la hoja baja. APROBADO en la vuelta 2 (79441a0). Mismo agente de principio a fin.
+- **Probador:** APTO.
+  - Deja tres propuestas que no bloquean: «Listo» del desplegable de la hora tapado por las pestañas a 360×640, quitar la franja del asa en el ordenador, y un espacio duro en «4 opciones».
+  - Van al PR4 los `a_la_vista` de eu 360 y el toque en Destino mientras la hoja se mueve: el humo esperará a que la hoja se quede quieta.
+
+## 18/12/2026 — «›» en las paradas de una línea (0.90.1, #402)
+
+- **Qué:** frontend-fichas añade, por la propuesta 1 del probador de #399, un «›» con `aria-hidden` y la fila entera como botón (`::after`). El nombre accesible sigue siendo «Ver {p} en el mapa».
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO. Propone, sin bloquear, que el contorno de foco rodee la fila entera, como pasa en `li:has(:focus-visible)`.
+
+## 18/12/2026 — Cifra pública de precisión (#401; #316) y orden urgente #400
+
+- **#401 (modelos-evaluador):**
+  - **Qué publica:** `docs/modelos/experimentos/precision-publica.json` y su documento, con la llegada de producción (método C) sobre unas 300 000 llegadas de diciembre.
+  - **Cifras:** error mediano 49,5 s, p90 165 s, ±1 min 57,3 %, ±2 min 82,0 %, LL-ANTES 13,5 %.
+  - **Días reservados:** no se pueden deducir. No hay fechas de datos y los recuentos van redondeados a una cifra; una prueba lo fija.
+  - **Cobertura:** quedan fuera alrededor de 1 de cada 8 viajes, porque su horario no encaja con el trazado.
+  - **Revisión:** el revisor (segunda instancia) lo APRUEBA y acepta que no haya «falla antes», porque es una función nueva. La página la hace frontend-fichas (#316).
+- **Orden urgente #400** (dirección): al cambiar de idioma, la app vuelve a pedir la ubicación.
+  - **Causa:** `cambiarIdioma` hace `location.reload()`, la única recarga de la app. Con ella se pierden la ubicación en uso, la pestaña, la ficha, el origen y destino y el seguimiento.
+  - **Arreglo:** frontend-fichas cambia el idioma en caliente. Tiene preferencia sobre todo lo demás y permiso para 2–3 líneas en `centrar.js`.
+
+## 18/12/2026 — Paradas de una línea al mapa (0.90.0, #399; orden #391, punto 3)
+
+- **Qué:** frontend-fichas convierte cada parada de «Todas las paradas y recorrido» en un botón de 48 px que abre el mapa con la parada centrada (zoom 17) y su ficha. Atrás, con la capa `parada-linea` de `crearCapaAtras`, vuelve con el desplegable, el sentido, el scroll y el foco. «Cerca de ti» va debajo de Horarios por la propuesta del probador de #392.
+- **Revisor (segunda instancia):** APROBADO tras el humo eu 360 y el pase visual.
+  - Los 3 fallos del humo eu a 360 sin ubicación ya estaban en main; van a frontend-cerca. La CI solo pasa eu a 390 y 1280.
+  - Abre Q42: a 900 px, la ficha de parada se sale por la derecha al volver a un panel. Va a frontend-mapa.
+- **Probador:** APTO. Q42 se nota con este camino. Propone un «›» que indique que la parada se toca y un halo en la parada elegida.
+
+## 18/12/2026 — Variante W: Herrera APTO y PR de encendido (0.89.0, #395; #358)
+
+- **Grabación de Herrera** (probador, adelantada por la orden #394):
+  - **Montaje:** backend-datos levanta dos servidores de repetición sobre `exp_investigacion`, M (lo de hoy) en 8091 y W en 8092, con la línea 13 hacia Altza (miércoles 16/12, 10:52–11:12) y el bus 806.
+  - **Medición:** dos vueltas, con M y W a la vez en dos pestañas, la posición dibujada cada ~200 ms y unas 2000–2500 muestras por variante.
+  - **Resultado de W:** salto máximo de 5,7 m (umbral 300); ninguna parada fuera de paradas o semáforos; de media 10–12 m por delante de M y 8 s antes en Herrera 20.
+  - **Comparación:** M para 12 veces, 6 en semáforos en 70 s; W para 5 veces y una sola antes del grupo de semáforos.
+  - **Veredicto: APTO.** Detalle anotado: la espera de Herrera Euskotren se dibuja 26 m antes del poste, anclada en el semáforo de delante.
+- **#395 (operacion):** `MAPA_PLAN_V2: "${MAPA_PLAN_V2:-W}"` en `dbus-mapa` y `"0"` fijo en `dbus-simulacion`. Revisor: APROBADO.
+  - **Para desplegarlo:** como cambia Compose, el guion nocturno necesita `aprobar` del director tras la última fusión, o un despliegue manual.
+  - **Para darla por encendida:** el `.env` de producción sin `MAPA_PLAN_V2` y el registro diciendo «Plan v2: W».
+  - **Para apagarla:** `.env` con 0, PR o `revertir`.
+- **Coste** (medido antes): ~73 ms por segundo de `datos()` con la flota real, igual que el plan de hoy. El director lo dio por bueno (opción a).
+## 18/12/2026 — Orden #394 (máxima potencia) y guía de fichas de tienda (#396; #360, #359)
+
+- **Orden #394** (dirección, 14:10): sin tope de tres; trabajo en paralelo por pantallas, revisión y prueba optimizadas sin saltarse nada, #358 adelantado a hoy y aviso de cada versión para desplegar a mano. Plan publicado en el issue:
+  - se arranca con 6 agentes de desarrollo y hasta 2 navegadores;
+  - se baja a 4 agentes y 1 navegador si el equipo pasa de 3,3 GB, si la carga pasa de 3 durante 10 min, o si producción sube más de un 20 %;
+  - hay dos revisores a la vez;
+  - el probador hace una pasada por lote de pantalla;
+  - `i18n.js` y `estilo.css` se tratan como catálogos: cada cambio añade su bloque.
+  Con los dos servidores de repetición de Herrera la carga llegó a 5,5, así que de 14:35 a 16:15 solo el probador usa el navegador.
+- **#396 (lanzamiento):**
+  - `docs/lanzamiento/fuentes-externas.md` anota `coreyhaines31/marketingskills` (MIT, commit 913b9028f3);
+  - `docs/lanzamiento/guia-fichas-tiendas.md` es la lista de comprobación de App Store y Google Play contrastada con 9 páginas oficiales (por ejemplo, las palabras clave de Apple son 100 bytes y las capturas no llevan alfa);
+  - el maestro añade a sus instrucciones la regla de #360.
+  El revisor (segunda instancia) lo APRUEBA comprobando las cifras oficiales. Nada se envía a las tiendas.
+- **Copia principal** puesta al día con main (fast-forward, estaba limpia): el hook de zonas leía un `zonas.json` viejo y bloqueaba las pruebas `test_frontal_*.py`.
+
+## 18/12/2026 — Caja única de Cerca (0.88.0, #393; orden #386, puntos 2 y 4)
+
+- **Qué:** frontend-cerca hace una sola caja «Desde dónde / A dónde» de líneas de 44 px, sin botones entre los campos. Debajo van el historial y luego las paradas. «Seleccionar en el mapa» es una píldora sobre el mapa solo sin ubicación; con ubicación, una fila bajo las sugerencias del origen, como en Uber y Google Maps, para que la primera sugerencia quepa sobre el teclado con Texto grande. Se retiran las claves, «Estoy aquí» y el CSS muertos de la chincheta vieja; una prueba exige que no vuelvan. Al cancelar la chincheta, el foco vuelve a quien la abrió.
+- **Revisor:** BLOQUEADO en la vuelta 1:
+  - a 360 px en es, sin permiso de ubicación, la píldora pisaba 13 px a «Activar ubicación»;
+  - `comprobar_seguir` del humo casi había dejado de comprobar (2 px frente a 30).
+  Arreglado en la vuelta 2: en el móvil la píldora baja a la fila de debajo, `comprobar_caja_386` mide que las dos píldoras no se cruzan y `comprobar_seguir` vuelve a exigir 30 px con `focus({preventScroll:true})`. APROBADO.
+- **Probador:** APTO a 360×640 y en ordenador, en es y eu, con y sin ubicación, con el permiso denegado y con Texto grande. Con el teclado, la primera sugerencia del origen queda en 226–284 px de 340 visibles. Propuestas que no bloquean, para el PR B de #391 y el PR3:
+  - sobra el enlace «Dinos dónde estás para ver paradas ›» sin ubicación;
+  - al borrar el origen y cerrar el panel, que vuelva solo a «Ubicación actual», como Uber;
+  - el hueco de 40 px y el título «Viaje a…», que ya son del PR3.
+- **Proceso:** frontend-cerca y el probador lanzaron cada uno una tanda con otro navegador abierto (el `pgrep` iba encadenado sin cortar la orden). Ahora la comprobación corta; va a `comun.md`.
+
+## 18/12/2026 — Orden #391 en marcha y ficha de línea sin mensajes secundarios (0.87.2, #392)
+
+- **Orden #391** (dirección, 18/12): de la parada a «dónde está mi bus», de la lista de paradas al mapa y sin mensajes secundarios; va detrás de #386/#387. El estratega comprueba que el servidor ya da el tramo del bus hasta la parada (`/api/plan/tramo`) y la próxima llegada con su viaje, así que todo es de la app. Reparto: A (Líneas, ya), B (Mapa y Cerca, tras #387), C1 (Cerca: «a K paradas» y encuadre), C2 (filas tocables en la ficha de parada), E (Líneas → mapa). El plan está en el issue.
+- **#392 (frontend-fichas):** quita «Activa la ubicación…» y «Buscando tus paradas…» y pone un esqueleto mientras carga. Arregla de paso que «Cerca de ti» no saliera si la ubicación llegaba tarde (`cercaPintado`). El subtítulo de la pila pasa al PR B, porque sus aserciones están en ficheros ocupados por #386.
+- **Zonas:** las pruebas propias del frontend `tests/operadores/dbus/test_frontal_*.py` pasan a ser de frontend, para no pisar `test_frontal.py` mientras otro agente lo toca.
+- **Revisor:** APROBADO a la primera. **Probador:** APTO. Propone, sin bloquear, que «Cerca de ti» no baje los botones de golpe (~103 px) cuando la ubicación llega tarde; va al PR C/E de esta zona.
+- **#358, coste de W** (backend-datos): con unos 150 buses (flota sintética, porque el máximo real en 30 días son 114), la media de `datos()` da 102 ms frente a 100 ms del umbral fijado antes de medir. El plan de hoy da 100 ms. Con la flota real, W da unos 73 ms y cumple. No se enciende y se pregunta al director en #358.
+- **Proceso:**
+  - Se borraron del scratchpad tres ficheros temporales con la URL de la base de lectura con clave; nunca estuvieron en Git.
+  - El probador lanzó una tanda con otro navegador abierto (su comprobación no paraba la orden); repitió el caso y apunta el fallo.
+
+## 18/12/2026 — El teclado del iPhone ya no tapa el campo (0.87.1, #389; orden #386, punto 1)
+
+- **Qué:** frontend-cerca-1 coloca la hoja sobre el borde de `visualViewport` mientras un campo tiene el foco y limita su alto a lo visible. Mientras se escribe se ocultan ⌖ y la «i». Un `ResizeObserver` vuelve a ajustar la hoja cuando lo de encima cambia de alto.
+- **Vueltas:**
+  - revisor 1: el humo nuevo estaba escrito después de `if __name__` y en la CI daba NameError, porque en local se había probado importándolo;
+  - probador: CAMBIOS, porque con «Texto grande» Destino se salía por arriba, una regresión frente a main;
+  - revisor 3: la relajación del humo para Texto grande también se aplicaba a Destino, que era justo el fallo.
+
+  En la última, APTO y APROBADO.
+- **Límite:** en la Raspberry solo hay Chromium y el teclado se simula reduciendo `visualViewport`. La prueba en Safari de iOS la hace el director en su móvil.
+
+## 18/12/2026 — Chincheta centrada (0.87.0, #390; orden #386, punto 3)
+
+- **Qué:** frontend-mapa-1 cambia el «toca y cae» de #349 por una chincheta DOM fija en el centro visible. El nombre se calcula una vez por fotograma al mover el mapa. `Chincheta.elegir` no cambia de firma. Para que la app no mueva el mapa durante la elección, envuelve en la instancia del mapa sus métodos de movimiento y los restaura al cerrar.
+- **Decisión del equipo (IA):** sustituye a la chincheta de #349 («el centro no se usa nunca», «no vale hasta el primer gesto») por orden del director en #386. Lo que se conserva: nada se elige sin pulsar el botón, y la app no mueve el mapa.
+- **Revisor:** APROBADO a la primera. Todas las salidas restauran el mapa, también con mutantes. Límite que no bloquea: el filtro distingue por tiempo y no por quién llama.
+- **Probador:** APTO. El límite se nota si un encuadre de la app cae justo durante el gesto. Propone que los encuadres de `cerca.js` pregunten `Chincheta.abierta()`; va al PR de su dueño.
+
+## 18/12/2026 — Declaración de accesibilidad en Información (0.86.1, #388, #315; premios #331, punto 3 de la lista B)
+
+- **Qué:** frontend-fichas-1 añade «Accesibilidad». Cuenta las comprobaciones del humo (axe con las reglas 2.1 A y AA, 44 px, contraste) y el probador, nombrado como agente de IA, y siete limitaciones con su estado real. No afirma ninguna conformidad ni cita normas.
+- **Revisor:** APROBADO en las dos vueltas.
+- **Probador:** CAMBIOS en la vuelta 1, por una frase falsa: decía que la app no se había probado en Safari ni en un móvil real, cuando el diario recoge que el director la probó en su iPhone. Se corrigió contrastándola con el diario y se quitó la jerga. En la vuelta 2, APTO.
+- **#306 (foco tapado):** el agente tabuló por toda la app en main y no encontró ningún caso. Su humo, `comprobar_foco_tapado`, queda en la rama `frontend/foco-tapado` hasta que termine el rediseño de Cerca (#386).
+
+## 18/12/2026 — Único intento de W: no cumple; P3 pasa al director (#385, #358)
+
+- **Qué:** el evaluador mide W en la ventana de investigación, con el mismo método que V1–V3 y con las huellas de semáforos iguales. W falla en:
+  - A: 8,37 paradas por km, frente a un tope de 8;
+  - esperas de más de 46 s: 0,50 %;
+  - error mediano: +5,4 m; p90: +19,6 m;
+  - MAPA-DETRÁS en la peor línea: +4,03 pp.
+
+  Cumple en la espera en parada (75 s, frente a un tope de 77) y en SALTO-CAMBIO (0,26 %, frente al 30,36 % de M). Según la adenda no se miden más variantes. Las opciones 2 y 3 de #358 quedan para el director.
+- **Revisor:** APROBADO. Las cifras coinciden con las salidas privadas, la medida repetida de M da lo mismo byte a byte y no hay datos por día ni fechas.
+- **Lectura para más adelante:** el 89 % de las esperas de más de 45 s empiezan con el GPS por detrás, justo en la parte de la guía cuyo redondeo no tiene prueba propia (nota del revisor en #383).
+
+## 18/12/2026 — «Para qué sirve» en Información (0.86.0, #382; premios #331, punto 2 de la lista B)
+
+- **Qué:** frontend-fichas-1 añade la sección con hechos comprobables en el repositorio y enlaza las metas 11.2 y 16.10 de los ODS. Entran también las dos propuestas del probador en #380: Open Data Euskadi arriba y el interlineado de la lista de fuentes. «Privacidad» queda fuera hasta que decida el director, porque puede leerse como un texto legal.
+- **Revisor:** tres vueltas. La segunda la paró una coma en euskera. En la tercera la rama chocaba con main y la CI no había corrido.
+- **Probador:** CAMBIOS en la primera vuelta: en el ordenador quedaba una línea en blanco tras las fuentes de una sola línea, por un `min-height` en `li`. Pidió cambiar «responde a» por «contribuye a», porque las metas son compromisos de los Estados. En la segunda vuelta, APTO en 24 combinaciones.
+- **Propuestas abiertas:** «texto grande y botones grandes» repite «grande». Y el «Escríbenos» del aviso legal no casa con «lo desarrollo yo»; es un texto legal, así que lo decide el director.
+
+## 18/12/2026 — La medida de P3 comprueba que B y el candidato usan los mismos semáforos (#384, #358)
+
+- **Qué:** el evaluador guarda en la salida las huellas de las dos listas de semáforos: la del fichero y la de los puntos normalizados. Si los puntos no coinciden, las variantes de P3 no se miden. Lo pedía la adenda 2 antes del único intento de W.
+- **Revisor:** APROBADO. Redondear a 7 decimales es alrededor de 1 cm, así que no esconde ninguna diferencia real. Una nota que no bloquea: un `semaforos.json` corrupto también pararía la medida de M.
+- **Siguiente:** con #383 y #384 en main, el evaluador mide W una sola vez, con la misma ventana y el mismo método que V1–V3.
+
+## 18/12/2026 — W programada y apagada (#383, #358)
+
+- **Qué:** el investigador programa W, la variante única de la adenda 2: a+b+c, más el cambio 1, más 3′ (absorción en cadena), más 5 (continuidad de la espera), más 6 (arranque en mín(e, p + 200 m)). Va en `VARIANTES_P3['W']`, sin argumentos nuevos en `dibujo`, así que `MAPA_PLAN_V2=W` y `--candidato plan:W` funcionan sin tocar ni el servidor ni la medida. No sube versión: no cambia nada si no se pide.
+- **Revisor:** APROBADO a la primera. Comparó el código con la adenda regla a regla (70 m estrictos, el ejemplo 0/20/80, la herencia de `espera_desde`, la prueba obligatoria de 50 s → 43 s) y repitió dos mutantes. Una nota que no bloquea: al redondeo dentro de `_guia` le falta una prueba propia.
+- **Riesgo conocido, escrito sin cambiar la regla:** en una vuelta o en un tramo de ida y vuelta, el salto en el plano puede llegar a 350 m. Lo medirá SALTO-CAMBIO.
+
+## 18/12/2026 — La prueba del cambio de viaje toma la cota de cada variante (#381, #358)
+
+- **Qué:** backend-datos hace que `TestEncadenado` lea `arranque_salto_max_m` de la variante. Sin ese campo sigue exigiendo menos de 2 m. W salta a propósito hasta 200 m, como manda la adenda 2, y sin este cambio no se podía subir. No sube versión.
+- **Revisor:** APROBADO. Para abc y V1–V3 la prueba no se debilita. Con W, la cota es 200 + 2 m.
+- **Proceso:** la rama no se llamó `*/prueba-*`, como se pidió, porque ese prefijo se salta la verificación local y lanza el «falla antes», que aquí no tiene sentido.
+
+## 18/12/2026 — Ubicación denegada: un mismo gesto, un mismo camino (0.85.1, #379, #368 pasos 2 y 6)
+
+- **Qué:** frontend-cerca-1 hace que «Usar mi ubicación» pida la ubicación igual que ⌖ (`pedirUbicacion(quien)`). Con el permiso denegado abre la misma nota. Sin `navigator.permissions`, el «no» deducido caduca al volver a la app.
+- **Revisor:** dos vueltas. El «no» deducido se quedaba atascado toda la sesión, y en WebKit el foco no volvía al botón que había abierto la nota. Las dos cosas están arregladas y, con el mutante, la prueba falla.
+- **Probador:** APTO en el conjunto con #377. Propone que, en el ordenador, la nota salga junto al botón del panel, porque a 1280 px queda a unos 800 px. Va al estratega.
+- **Choque evitado:** el PR quitaba una clave de `i18n.js` mientras #380 tocaba ese fichero. Se dejó la clave sin uso, para borrarla más adelante.
+- **Pendiente:** comprobar en un aparato real con Capacitor que llega `visibilitychange` al volver de Ajustes. Y el paso 1 de #368 (zona aproximada) espera al director.
+
+## 18/12/2026 — «Datos y fuentes» a la vista (0.85.0, #380, #312; premios #331, punto 1 de la lista B)
+
+- **Qué:** frontend-fichas-1 añade la sección en Información y cambia el pie del mapa. El revisor comprobó cada licencia en su fuente: Moveuskadi y Renfe son CC BY 4.0 (Renfe, en la API de data.renfe.com; en la parte A de #305 figuraba «sin verificar», así que hay que corregirlo en la memoria). dBizi no declara licencia y figura «sin confirmar». Los 8 enlaces responden.
+- **Revisor:** APROBADO tras el pase visual, sacado después del despliegue de las 04:00 para no coincidir con él.
+- **Probador:** APTO en 16 casos. Sus propuestas, para otro PR:
+  - el interlineado irregular de la lista, que viene de la regla de 44 px;
+  - el pie del ordenador a 9 px;
+  - nombrar Open Data Euskadi arriba, en «Sobre el proyecto»;
+  - enlazar las licencias.
+- **Proceso:** dos esperas de fusión encadenadas se bloquearon entre sí, porque `pgrep -f` encontraba la línea de órdenes de la otra. Desde ahora, una sola cadena por tanda.
+
+## 18/12/2026 — El aviso de zoom deja libre «Activar ubicación» (0.84.2, #377, #368 paso 3)
+
+- **Qué:** frontend-cerca-1 baja en el móvil `#aviso-zoom` bajo la fila de ⌖, a 68 px. Humo nuevo `comprobar_aviso_no_tapa_activar`.
+- **Revisor:** dos vueltas. El humo solo medía contra los controles, pero el aviso pasaba a quedar a 13 px de la «i» de créditos. Ahora mide contra todo lo que flota sobre el mapa, y con el mutante falla.
+- **Probador:** APTO sobre el conjunto `maestro/conjunto-20261218` (main + #377 + #379), con 36 casos en móvil y ordenador.
+- **Fusión:** después de la franja de las 03:30–04:30, como pide la orden #371.
+
+## 18/12/2026 — Adenda 2 de P3: una sola variante, W, con un único intento (#376, #358)
+
+- **Qué:** el evaluador registra W = a+b+c + cambio 1 + 3′ + 5 + 6, sin los cambios 2 y 4, antes de que exista su código. Se mide una sola vez en la ventana de investigación con los mismos umbrales. Si cumple, pasa al veredicto en días reservados; si no, decide el director entre las opciones 2 y 3 de #358.
+- **Tres vueltas, todas antes de que hubiera código o medida de W:**
+  - el cambio 6 estaba mal escrito en el diagnóstico y pasa a mín(e, p + 200 m), para que el salto que se ve quede acotado;
+  - el revisor pidió precisar 3′: ningún semáforo suelto une dos paradas;
+  - la medida comprobará con una huella que B y W usan la misma lista de semáforos.
+- **Siguiente:** el investigador programa W apagada; después el evaluador añade la huella y mide.
+
+## 18/12/2026 — El servidor del mapa ya sabe dibujar las variantes de P3, apagadas (#378, #358)
+
+- **Qué:** backend-datos añade `MAPA_PLAN_V2` a `servidor.py` (abc, V1, V2, V3 y, cuando exista, W, porque lee `VARIANTES_P3`). Solo actúa con `MAPA_PLAN_DIBUJO` encendido. Vacía, `0` o cualquier otro valor la dejan apagada, con las respuestas iguales byte a byte: 1.800 respuestas reales dan el mismo hash que main. No sube versión: en producción no cambia nada y Compose no se toca.
+- **Coste:** con V3, un 13 % más de CPU por `datos()` (61 ms de media frente a 54). La memoria no cambia. Antes de encenderlo hay que medirlo con el modelo entrenado y unos 150 buses.
+- **Revisor:** dos vueltas. Faltaba una prueba de `espera_desde` en el mismo viaje: sin ella, quitar el argumento dejaba la CI en verde y la espera subía a 63 s. Ya está, y falla con el mutante.
+- **Para encenderlo** (#371, solo con el veredicto de P3 y el director): operacion añade `MAPA_PLAN_V2` a Compose en `dbus-mapa` y `"0"` en `dbus-simulacion`.
+
+## 18/12/2026 — La guarda de llegada de #343 no pasa en investigación (#375)
+
+- **Qué:** el evaluador aplica la guarda registrada (punto 4 de la adenda 2 de P2). LL-ANTES empeora +0,83 pp, frente a un límite de 0,2. Por día, de +0,70 a +1,09 pp, frente a 0,5. En la peor línea, +2,95 pp, frente a 2. El error medio no cambia. #343 no se fusiona tal cual. Una posible compensación es el margen prudente de #271, que queda para cuando se cierre la reserva actual.
+- **Revisor:** APROBADO. Las cifras coinciden con las salidas privadas, y estas no están en el repositorio.
+
+## 18/12/2026 — Elección de P3 en investigación: ninguna variante cumple (#374, #358)
+
+- **Qué:** queda registrada la medida de V1–V3 en la ventana de investigación. V1 falla B y E; V2 y V3 fallan A, B y E. Por eso no se elige ninguna, y el plan sigue apagado.
+- **Revisor:** APROBADO. Un retoque aclaró de qué población es cada cifra de SALTO-CAMBIO.
+- **Después:** el investigador encontró las causas. El cambio 2 provoca saltos, la espera se reiniciaba con movimientos de menos de 5 m y el cambio 3 sube las paradas por km. Con eso propuso una sola variante, W, que va a la adenda 2 (#376) con un único intento. Si W no cumple, decide el director con las opciones de #358.
+
+## 18/12/2026 — Las variantes de P3 entran en la medida del evaluador (#373, #358)
+
+- **Qué:** el evaluador añade `--candidato plan:V1|V2|V3` a su medida. Reproduce la interfaz de #365 y deja M sin tocar. No cambia nada de la app ni sube versión.
+- **Revisor:** APROBADO, con «falla antes» en verde.
+
+## 18/12/2026 — Seguir un bus con la misma regla de Atrás que la chincheta (0.84.1, #372)
+
+- **Qué:** frontend-mapa-1 crea la utilidad `capa.js` (`crearCapaAtras`), con la regla que el director aprobó para la chincheta: marca con id, «libre» al cerrar y nunca `back()`. La usan `seguir.js` y `chincheta.js`. Cierra #366 y añade el «Haz clic» del ordenador de #368.
+- **Revisor:** APROBADO a la primera. Repitió sus guiones del historial de #355 sobre la rama y aceptó una entrada sin efecto por cada vuelta de «seguir, abrir la chincheta, cancelar».
+- **Probador:** APTO. A ese caso no se llega con la interfaz, porque subir la hoja cierra el seguimiento. Lo dejó anotado por si algún día se puede.
+- **Orden #371:** es el primer PR fusionado de la cola nocturna. La #368 sigue con frontend-cerca, que esperaba a este PR por compartir ficheros de pruebas.
+
+## 17/12/2026 — Cerca en dos estados con chincheta (0.84.0, orden #349)
+
+- **Qué entra:** las cuatro piezas de la orden #349, fusionadas en orden: A #322 (origen único), B #356 (reposo) y, juntas, D #355 (chincheta) y C #361 (de dónde a dónde). D y C entran juntas porque D sola deja `i18n.js` en 402 líneas, por encima de su tope de 400, y C lo recorta. Sube a 0.84.0 y se entrega en un solo despliegue (#354).
+- **Vueltas de revisión:**
+  - **D, 3 vueltas:** `history.back()` asíncrono. A la segunda se aplicó la regla de las dos vueltas: replanteo del estratega y decisión del director por el arreglo de raíz (`replaceState`, sin ningún `back()` propio). Coste aceptado: tras cerrar con un botón, el primer Atrás no hace nada visible.
+  - **C, 5 vueltas:**
+    1. «Cerca de Junto a…»;
+    2. la chincheta sin instrucción y dos listas a la vez, del probador;
+    3. lo escrito en Origen sin elegir hacía salir el viaje del origen anterior, del probador;
+    4. lo mismo por ⌖, del revisor. Por la regla de las dos vueltas se sustituyó la serie de arreglos camino a camino por una sola guarda antes de pedir el viaje: el nombre del origen tiene que ser el texto del campo.
+- **Probador:** APTO en la vuelta 3 del conjunto (`maestro/conjunto-20261217`). Comprobó en cada viaje que las coordenadas enviadas coinciden con lo que dice el campo.
+- **Choques de máquina:** hubo varios solapes de navegadores. Una tanda del probador estuvo colgada 77 minutos con la carga en 15, que además cortó la medida del investigador. Desde entonces cada tanda lleva tope de tiempo y empieza con `pgrep` a 0 y carga por debajo de 4.
+- **Queda fuera:** #366 (seguir un bus con el mismo patrón de historial) y #368 (zona aproximada sin distancias falsas, «Haz clic» en el ordenador y otros pulidos).
+
+## 17/12/2026 — Código del candidato P3 con V1–V3, apagado (#365, #358)
+
+- **Qué:** el investigador añade a `perfil_movimiento` y `tiempos_de_tramo` el plan v2 (a+b+c) y las variantes V1–V3 de la adenda 1, todo detrás de `AjustesMarcha` apagados.
+- **Efecto:** sin ajustes no cambia nada. El revisor lo comprobó con 640 respuestas reales de `Motor.datos()` (mismo hash que main, con y sin plan) y 864 dibujos de `PLAN_V2` iguales a la versión medida.
+- **Revisión:** la vuelta 1 se bloqueó solo por el mínimo de pruebas al ponerse al día con main. Se aprobó en 57e86a2 con `MINIMO_PRUEBAS` 1221.
+- **Siguiente:** medir V1–V3 en `exp_investigacion` con el código del evaluador (#369, #370). Antes hace falta que el director instale #364 y que la máquina esté libre.
+- **Para el PR 2 de backend:** con V3, `_llega_estimacion` hace hasta 901 llamadas por ancla. Hay que medir su coste en el servidor antes de encenderlo.
+- **Versión:** no sube, porque no cambia nada visible.
+
+## 17/12/2026 — Notas del revisor a la medida de P3 (#370, #358)
+
+- **Conexión:** el evaluador deja de pasar la cadena de conexión por `--dsn`, donde se veía en `/proc`. La lee del fichero de #364 y la pasa en `DATABASE_URL`, que ya admitía el código.
+- **Permisos:** el fichero `--cambios` del veredicto se escribe con 0600 y va a su estado privado.
+- **ESPERA-SEM-45:** si no se mide ninguna espera, «ninguna de más de 46 s» sale desconocido y no verdadero.
+- **Ficha:** las aclaraciones van en una sección aparte y no cambian umbrales, guardas ni poblaciones.
+- **Enlaces:** la referencia M queda enlazada desde el índice y la ficha.
+- **Revisión:** APROBADO a la primera. No sube versión.
+
+## 17/12/2026 — Medida de P3 y referencia M (#369, #358)
+
+- **Qué:** el evaluador incorpora al código todas las medidas de la ficha P3 y su adenda: PARADAS-RACHA, ESPERA-SEM-45 sin trocear, espera en parada, espera total por km (sin umbral), y SALTO-CAMBIO y SALTO-CAMBIO-TODOS con los viajes encadenados por vehículo.
+- **Guarda nueva:** la medida no arranca si un candidato con plan no tiene semáforos. La primera tanda de la referencia no valía porque faltaba `semaforos.json`.
+- **Referencia M:** publicada antes de medir ninguna variante, sobre 7 días de `exp_investigacion`. Dos tandas dieron lo mismo.
+  - error 111,0 / 334,7 m;
+  - 15,7 paradas por km en rachas;
+  - 6,2 % de esperas en semáforo de más de 46 s;
+  - espera en parada p90 de 57 s;
+  - SALTO-CAMBIO del 30,4 %.
+  - M ya incumple dos de las condiciones que P3 quiere arreglar.
+- **Revisión:** APROBADO a la primera. El revisor comprobó que la referencia se midió en `exp_investigacion` y no en días reservados. Las notas que no bloquean van en un PR pequeño del evaluador:
+  - la cadena de conexión iba por `--dsn` y se veía en `/proc`; pasa a leerse del fichero de #364;
+  - el fichero de cambios del veredicto va a su estado privado;
+  - `None` cuando no se mide ninguna espera;
+  - aclaraciones en la ficha.
+- **Pendiente antes del veredicto:** comparar el fichero de semáforos de producción con los 840 de la medida. Desde la Raspberry no se puede leer.
+- **Versión:** es código de medida, sin efecto en la app, así que no sube versión.
+
+## 17/12/2026 — P3 no pasa en investigación: adenda con tres variantes (#367, #358)
+
+- **Qué pasó:** con un día de `exp_investigacion`, el candidato de P3 (a+b+c, PR #365) arregla lo que vio el probador. Las paradas en rachas de semáforos bajan de 16,6 a 7,2 por km y los saltos al cambiar de viaje, del 37 % al 0,3 %. Pero no cumple cuatro condiciones de la ficha: el error (+12/+38 m), la espera en parada p90 (+27 s), PARADO-FUERA (+0,23 pp) y 22 esperas de más de 46 s.
+- **Decisión del equipo:** no se lleva al veredicto así. El investigador propone tres variantes que se acumulan (V1 a V3) y el evaluador las registra en la adenda 1 antes de medir ninguna.
+- **Reglas de la adenda:**
+  - Orden fijo: va al veredicto la primera que lo cumpla todo, y no hay V4.
+  - Hay un único intento en días reservados, que son la defensa frente a la comparación múltiple.
+  - No se relaja ningún umbral, aunque el investigador veía discutibles justo dos de los que fallan.
+- **Revisión:** el revisor bloqueó la vuelta 1 por cuatro puntos: los semáforos de la medida, la puerta abierta a cambiar el error, reglas ambiguas y la ventana. Lo aprobó en bb4d163.
+- **Pregunta abierta al director:** ¿los límites de error van frente a M o son un presupuesto total frente al mapa anterior al plan? Mientras no conteste, rigen los actuales frente a M.
+- **Choque de máquina:** la tanda de 7 días del investigador se cortó con la carga en 15, que coincidió con una tanda colgada del probador (77 min). Desde entonces el probador pone tope de tiempo a cada tanda.
+
+## 17/12/2026 — La conexión a la base de experimentos ya no muestra la clave (#364)
+
+- **Qué pasaba:** `mugituz-experimentos conexion-investigacion` y `conexion-evaluacion` mostraban la cadena de conexión con la clave en claro. El filtro solo tapaba la forma `password=` y la orden la escribe como URL. Se vio en el borrador del investigador para #358.
+- **Qué cambia:** las dos órdenes la muestran tapada (`usuario:***@`) y dejan la completa en `/var/lib/mugituz-experimentos-conexion/<rol>.url` (0640, `as:equipo`, carpeta 2750). Esa ruta no da más acceso del que ya había. La definición del investigador lo recoge.
+- **Revisión:** el revisor bloqueó la primera versión (#363) porque GitGuardian marcaba la clave inventada de una prueba. operacion la sustituyó por #364, de un solo commit: el empuje forzado para limpiar el historial lo denegaron los permisos. #363 se cerró sin fusionar y #364 se aprobó a la primera.
+- **Pendiente del director:** instalarlo como root con `sudo sh plataforma/despliegue/experimentos/instalar.sh` y decidir si cambia la clave de `lector_investigacion` (solo lectura, solo desde 127.0.0.1). Mientras no la cambie, queda como riesgo abierto.
+- **Versión:** es interno y no sube versión.
+
+## 17/12/2026 — Ficha P3 registrada antes de medir (#362, #358)
+
+- **Qué:** el evaluador registra la ficha de P3 (semáforos seguidos, tope de espera por semáforo y arranque encadenado al cambiar de viaje) antes de que exista ninguna cifra del candidato. Es solo texto y no sube versión.
+- **Vueltas:** el revisor bloqueó la primera por dos motivos. Una espera de semáforo se podía trocear, y la población de SALTO-CAMBIO dependía del candidato. Las dos cosas se corrigieron en 1ff3f55.
+- **Largo máximo de grupo:** en cff6fea entró el largo máximo de un grupo de semáforos, 150 m, que fija el investigador con este motivo: un cruce doble, unos 17 s a 9 m/s. Una racha de 700 m deja así cuatro esperas posibles, no una.
+- **Aprobación:** APROBADO en la vuelta 2. El revisor comprobó que ninguna rama tenía commits del candidato y que las dos salidas de medida eran de M.
+- **Siguiente:** el investigador hace commit de PR1 y mide solo en `exp_investigacion`. El evaluador publica su PR de métricas y la referencia M antes de cualquier medida reservada.
+- **Seguridad:** el borrador del investigador reveló que `mugituz-experimentos conexion-investigacion` muestra la clave en la URL. operacion lo corrige en #363 (`espera-director`), y cambiar la clave lo decide el director.
+
+## 17/12/2026 — Repaso de los issues abiertos y alta del archivero
+
+- A petición del director, repaso de los 62 issues abiertos. **Cerrados por hechos o superados**: #91 (despliegue y base de experimentos), #231 (cuadernos), #106 (análisis diario; lo de los buses parados pasó a #326/#334), #265, #267, #272 y #276 (nombre y logo de Garaiz) y #280 (el historial se construye en la #349). **Cerrados por sustituidos por la #349**: #296 (y su PR #329), #177, #299, #297 y #300; sus criterios útiles se suman a la #349. **Recortados**: #203 (solo queda «Cuándo»), #207 (solo ⌖ en ordenador) y #282 (quedan tres fallos); en #257 queda el empaquetado. Quedan 49 abiertos; #221, #229 y #266 se cierran con la decisión del viernes 18/12.
+- **Alta del agente `archivero`** (decisión del director, 17/12/2026): revisa cada issue nuevo (forma, repetidos, enlaces, etiquetas) y repasa los abiertos al empezar la jornada (hechos sin cerrar, sustituidos, parcialmente obsoletos, parados, mal etiquetados). Cierra y retoca lo del equipo con evidencia; las órdenes del director y los `espera-director` solo los propone. Opus, porque decide si algo está hecho o sustituido. No cuenta en el límite de agentes de desarrollo. Guía en `docs/equipo/issues.md` (zona del maestro; el archivero no escribe ficheros, solo trabaja en GitHub).
+
+## 17/12/2026 — Adenda 3 de P2: fronteras de velocidad del navegador y recolocaciones (#348)
+
+- El revisor encontró en la vuelta 1 que `anotar` contaba como VEL-ALTA un segundo justo a 50 km/h por el redondeo de una resta de metros de miles (en una prueba sintética a 50 km/h, 55,63 % «altos»): justo el candidato, limitado a 50 km/h, habría salido perjudicado. El evaluador redondea la velocidad a la millonésima antes de clasificarla (fronteras de 30 y 50 e histograma), con prueba que falla antes; la referencia de #347 sale idéntica. La adenda registra además cómo cuentan las recolocaciones del navegador (acotadas por su guarda) y que el veredicto publicará aparte recolocaciones y segundos de más de 80 km/h.
+- Todo registrado antes de cualquier medida reservada. Revisor: APROBADO en cce8b91. MINIMO_PRUEBAS 1180 al juntarse con #352. Sin versión.
+
+## 17/12/2026 — Plan de movimiento encendido por defecto, tope del mapa a 1,5 GB (#353, órdenes #350 y #354) · 0.83.0
+
+- operacion: `MAPA_PLAN_DIBUJO` a 1 en `dbus-mapa` (0 fijo en `dbus-simulacion`), `mem_limit` del mapa a 1536m con la simulación en 1g explícito, instrucciones del despliegue manual con imagen de reversión propia (`transporte-reversion:manual-4fecd2c`), apagado por `.env` y vuelta entera a 4fecd2c. Margen medido: topes 17 664 → 18 176 MiB, 8,9 GiB disponibles, peor caso a la vez unos 6,1 GiB; swap lleno, vigilado. Umbral: apagar si el mapa pasa del 85 % del tope subiendo, se reinicia solo o hay OOM.
+- Revisor: APROBADO en 332ffab (y lo habría aprobado en aa87b68). Recomendaciones que pasan a las instrucciones: confirmar que `transporte-app:local` es la imagen en marcha antes de etiquetarla; si el despliegue manual no se hiciera hoy, el nocturno pediría `aprobar` y el plan se encendería sin semáforos (#351).
+- Encender antes del veredicto es **decisión del director** (#350); el veredicto sigue con sus reglas y, si no cumple, se apaga. #343 (paradas en su sitio) no entra: el plan no depende de él (efecto estético, unos 18 m antes de la marca) y cambia `situar()`, pendiente de la guarda de llegada.
+- Sube a 0.83.0 con lo que ya estaba en main sin desplegar (#337, #338, #341, #352). La 0.83.0 prevista para #322 pasa a la siguiente.
+## 17/12/2026 — Interruptor del plan de movimiento (#352, orden #350)
+
+- backend-datos: `--plan-dibujo` toma su valor de `MAPA_PLAN_DIBUJO` (1/si/sí/true encienden; sin ella o con cualquier otro valor, apagado e idéntico a hoy). Así el director lo apaga en un minuto desde `.env`. Solo no cambia nada en producción: la variable llega al contenedor con el compose de #353.
+- Revisor: APROBADO en e1d9ee2 a la primera (parser idéntico en las otras 20 opciones; valores raros, apagado). Sin versión: la versión va con #353, que es el que enciende.
+
+## 17/12/2026 — Referencia de P2 remedida (#347)
+
+- El evaluador remide la referencia de P2 (#334) con el método de la adenda 2 (retraso de consulta 0–20 s y las dos posiciones de parada) y la publica antes de cualquier medida reservada. Error mediana/p90: 106,1/320,6 m con las paradas antiguas y 107,3/321,7 m con las corregidas (103,0/311,8 m sin retraso). La experiencia visible apenas cambia: PARADO-FUERA 5,3–5,5 %, VEL-30-50 14,8–14,9 %.
+- Revisor: BLOQUEADO en la vuelta 1, porque los JSON no se subieron (la regla `datos/` de `.gitignore` también cubre `docs/modelos/experimentos/datos/`). APROBADO en la vuelta 2 (3162167): los JSON solo llevan porcentajes y metros y no dejan deducir días reservados. Pico de memoria de cada medida: unos 605 MB.
+- Queda por mirar antes del veredicto: en el navegador simulado aparecen tramos sueltos de velocidad imposible (unos 0,0 %) que cuentan en VEL-ALTA. Sin versión: solo documentación y datos.
+
+## 17/12/2026 (jueves) · sin versión · El servidor sabe servir el plan del bus, apagado (#326, PR #337)
+- backend-datos, de principio a fin. Con `--plan-dibujo`, cada bus lleva `via.plan`: dónde estará en los próximos
+  30 s, generado con el dibujo en marcha de #338. Sin la opción, la respuesta es idéntica byte a byte.
+- Revisor: vuelta 1 APROBADO, con dos condiciones para encender la opción.
+  - Un GPS que el servidor ve hasta 20 s tarde podía dejar el plan detrás del navegador. Ahora se ancla en «visto»: un
+    segundo revisor lo simuló con dos navegadores y pasó de 483 casos a 0.
+  - El coste por petición: la respuesta se guarda 1 s, con `plan.edad_s`, y pasa de unas 20 peticiones/s a más de 100.
+
+  Vuelta 2 APROBADO.
+- Entra con squash: la rama arrastraba los commits de #338 con `semaforos.json`, y el árbol final ya no lo trae.
+- Para encenderla en producción falta el veredicto, que el director genere `semaforos.json` en el volumen del mapa y
+  que operacion confirme el coste con tráfico real.
+
+## 17/12/2026 (jueves) · sin versión · Medida final de P2 y adenda 2 (#326, PR #342 y #345)
+- **Adenda 2 de P2 (PR #342)**, aprobada en la vuelta 2. Registra antes de cualquier medida reservada:
+  - el retraso de consulta simulado (0–20 s, por GPS y sin desordenarlos);
+  - el anclaje del servidor (#337);
+  - las posiciones de parada corregidas (#343), con la referencia vuelta a medir;
+  - una guarda de llegada: mediana +2 s, p90 +5 s, por línea +10/+30 s. La llegada se compara contra los mismos pasos (los de las posiciones corregidas) y sobre la misma población.
+
+  Decisión del maestro: P2 se mide con las dos posiciones de parada. Si la guarda falla, las corregidas no se despliegan y vale la medida con las antiguas.
+- **Código de la medida (PR #345)**, aprobado en la vuelta 2. El revisor bloqueó la vuelta 1 porque la población de la
+  guarda dejaba fuera los casos en que peor funcionan las posiciones antiguas. El análisis diario no cambia.
+- **#338 entró con squash** (ver la entrada anterior). Al borrar después su rama, el permiso automático lo denegó. La rama
+  queda en GitHub sin uso.
+- Para el veredicto falta que terminen los días reservados y fusionar #337 y #343. Antes de medir, el evaluador vuelve a
+  medir la referencia con datos de investigación.
+
 ## 17/12/2026 (jueves) · sin versión · El dibujo en marcha entra apagado (#326, PR #338)
 - El investigador, de principio a fin. Candidato M de la ficha P2: en marcha a 32,4 km/h, para solo en paradas y
   semáforos, sigue hasta la siguiente parada aunque esté lejos y genera el plan de 30 s para el navegador. Solo actúa

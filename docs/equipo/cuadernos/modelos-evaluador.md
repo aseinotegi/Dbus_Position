@@ -20,6 +20,9 @@ línea con su PR o issue.
   implementa otra regla, ajustar la simulación a su commit antes del veredicto.
 - **Navegador (#334, PR de `evaluacion_navegador.py`)**: `--navegador actual|plan`; la prueba lee las constantes de
   `movimiento.js` y `estado.js`: si frontend las cambia, falla y hay que alinear la simulación antes del veredicto.
+- **Cifra pública (#316)**: `precision-publica.json` sale de `evaluacion_precision.py` sobre la exportación de C
+  con las posiciones de producción, en `exp_investigacion`. Sin fechas de días y con los recuentos a una cifra
+  significativa. Al cambiar la llegada en producción, volver a medir y cambiar a la vez el JSON, la tabla y la fecha.
 
 ## Errores que no se repiten
 - El «74 s» del panel es el método D (respaldo); lo que ve el usuario es C. Presentarlo siempre así (#260).
@@ -39,3 +42,21 @@ línea con su PR o issue.
 - El sha256 publicado es el del guion que midió las cifras: tras cambiar el guion, volver a medir (PR #328).
 - No subir nada a una rama ya APROBADA (PR #332, `85a9ff4`): lo nuevo, en otra rama y avisando (el force push está
   vetado).
+- Un cambio de método que afecta a dos medidas se aplica en un solo sitio (el retraso de consulta, en los intervalos
+  del servidor; el navegador lo hereda) y con un valor que reproduce las cifras de antes (`--retraso-consulta 0`).
+- Antes de medir, comparar en número y huella las listas que usan medida y candidato (semáforos: 840 en la medida,
+  653 en #337); la posición «real» sale de `situar`, con la pista de la parada de Dbus (#344).
+- **Una frontera de umbral no se compara con `>` sobre una resta de coma flotante** (PR #348): a 50 km/h justos,
+  `m1 − m0` con metros de miles daba 50,00000000x y lo contaba como alto. Redondear antes de clasificar y probar el
+  valor exacto del tope, lejos del origen.
+
+- **Sin `semaforos.json` en `DBUS_DATOS`, M (`dibujo_plan`) solo para en paradas y la medida sale «buena»** (P3,
+  primera tanda tirada). La medida ya falla si un candidato con plan no tiene semáforos; aun así, mirar la huella del
+  fichero antes de cada tanda, también la del veredicto de P2.
+- **«Falla antes»: un `AttributeError` sobre una instancia no cuenta** (solo módulo o clase). En la prueba, llamar
+  primero a la función nueva del módulo y después al método.
+- En una adenda escrita después de ver cifras, nada se deja para decidir después: la regla por defecto mientras no
+  conteste el director, reglas que se programen sin interpretar y la ventana nombrada (PR #367, revisor).
+- **La clave de la base, nunca en la línea de órdenes** (`--dsn` sale en `/proc/<pid>/cmdline`): `DATABASE_URL` leída
+  del `.url` del guion. Lo que lleva claves y fechas (`--cambios`), al estado privado, no al scratchpad (PR #369).
+- Una condición «ninguna» sin nada medido es desconocida (`None`), no cumplida (PR #369, revisor).

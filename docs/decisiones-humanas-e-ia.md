@@ -101,6 +101,17 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   y los límites pasan a +5 m, +15 m y +25 m por línea, registrados antes del veredicto. Después, sin bloquear: medir
   contra una posición real que también pare en las paradas y revisar las líneas B8 y 41 (#339). La recomendación fue
   del maestro (IA); la decisión, del director.
+- **Encender el plan antes del veredicto (17/12/2026, órdenes #350 y #354).** Decisión del director: el bus que
+  para solo en paradas y semáforos se enciende hoy en producción sin esperar al veredicto con los días reservados,
+  porque lo visible ya está medido con datos de investigación y el coste de error estaba aceptado. El veredicto sigue
+  sus reglas; si no cumple, se apaga. También del director: el tope de memoria del mapa a 1,5 GB antes de encender y
+  despliegues manuales para esto y para «Cerca» (#349). Decisiones del equipo (IA): no incluir #343 hasta la guarda
+  de llegada y entregar #349 en un solo despliegue.
+- **Chincheta y botón Atrás (17/12/2026, órdenes #296 y #349).** El director eligió la chincheta para elegir un sitio
+  del mapa y, cuando falló dos veces el cierre con el botón Atrás, el arreglo de raíz que propuso el estratega (IA):
+  la chincheta no vuelve atrás en el historial y, tras cerrarla con un botón, el primer Atrás no hace nada visible.
+  Decisiones del equipo (IA): el centro del mapa no vale como origen hasta el primer gesto, y lo que dice el campo
+  Origen es de donde sale el viaje (si se cambia sin elegir, no se calcula nada).
 - **Terminar y parar (17/12/2026, orden #333).** Se acaba lo que está en marcha y el equipo para hasta nuevo aviso,
   para dejar la Raspberry al otro equipo del director (Flow).
 
@@ -220,6 +231,10 @@ detectado. Cada uno se convirtió en una prueba de regresión:
   tiempo real» con la condición de que sea verdad para las tres cosas, el identificador `eus.garaiz.app` para las
   tiendas y entrega él mismo el logotipo y el icono (#268). La IA propuso los lemas, el identificador y el inventario.
 
+- **Variante W del movimiento del bus** (18/12/2026). Viendo las cifras del intento único (#385), el autor elige
+  aceptar su coste y encenderla, con dos condiciones previas: grabar la bajada de Herrera con el probador y medir el
+  coste con unos 150 buses. Si alguna sale mal, no se enciende y se le avisa (#358).
+
 ### 8. Responsabilidad, datos y ética
 - **Titular** de la aplicación, del aviso legal y del contacto.
 - **Fuentes y licencias.** Solo datos abiertos de las administraciones vascas (Moveuskadi, Open Data Euskadi), Renfe
@@ -263,6 +278,8 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 13/12/2026 | Los paseos se miden por la red de calles de OpenStreetMap con un cálculo propio en la Raspberry (sin servicios de terceros); un paseo de más de 30 min no va primero si un bus llega como mucho 10 min después; los metros mostrados cuadran con los minutos | «A pie 9 min» de San Pedro a Donibane cruzando la bahía, cuando son 6 km (#255) |
 | 14/12/2026 | Número de línea: si oscurecer el color de la línea un 10 % o menos basta para leer el blanco a 4,5:1, se oscurece y queda blanco; si no, tinta oscura. La misma línea, igual en todas las pantallas | El verde oliva con tinta oscura se veía apagado junto a la 29 y Lurraldebus en blanco (probador, #139) |
 | 14/12/2026 | Si Cerca conserva datos tras perder la conexión, cada paso da su hora de reloj y no minutos, sin «en directo», y se quitan los ya pasados; sin pasos, «Sin datos ahora» | Una fila vieja decía «Hendaia 4 min» una hora después, con el tren ya pasado (probador, #140) |
+| 18/12/2026 | La chincheta de «Seleccionar en el mapa» queda fija en el centro y se mueve el mapa por debajo; sustituye al «toca y cae» de #349. Los pasos 1, 2 y 6 de #368 quedan sustituidos por el rediseño de Cerca | Orden del director #386 («como Uber»). Se conserva que nada se elige sin pulsar el botón y que la app no mueve el mapa (#390) |
+| 18/12/2026 | #391: al elegir una línea en la ficha de parada del mapa, la ficha sigue abierta; en Cerca se mantiene la píldora; «Acerca el mapa para ver las paradas» se quita | Comparar dos líneas en una parada cuesta un toque y no tres; la hoja de Cerca es grande y debe recogerse |
 
 ## Cómo se ejerce el control humano
 1. **Objetivos del autor, ejecución del equipo.** Hasta el 9/12/2026 cada cambio nacía de una petición del autor o de
