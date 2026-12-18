@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Ficha a 900 px con el panel abierto (0.94.1, #408)
+
+- **Qué:** frontend-mapa (Q42). El humo nuevo es `comprobar_ficha_con_panel`.
+- **Revisor:** APROBADO; la junta con #407 la revisó la segunda instancia.
+- **Probador:** APTO, dentro del conjunto 407→409.
+
 ## 18/12/2026 — «Cómo de bien acertamos» en Información (0.94.0, #404)
 
 - **Qué:** frontend-fichas publica `precision-publica.json`, copia exacta de la medición del evaluador, en una sección de Info.
