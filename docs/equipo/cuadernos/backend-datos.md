@@ -55,8 +55,7 @@ o issue.
   buena (Zaldibar, Amara). Retrocesos: si salen en los dos sentidos es la curva real, no un defecto (#240).
 
 ## Pruebas
-- PBF de prueba: `osmium.SimpleWriter` en un temporal (nodos, vías, relación del límite); la descarga con un `abrir`
-  falso que sirve el cuerpo y su md5. Nada en el árbol ni en la red (`tests/plataforma/test_osm.py`, #226).
+- PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
 - Permiso negativo de una capa: recorrer todo el directorio temporal tras generar y comparar la lista de ficheros
   (solo `osm/`, `vias/`, `bici/`; `red/gtfs/` intacto; cwd vacío) (#226).
 - «Falla antes del arreglo»: cambiar la firma de una clase hace que las pruebas *adaptadas* fallen con `TypeError`, que
@@ -74,7 +73,8 @@ o issue.
 - **El servidor ve un GPS hasta `--intervalo` s después de recibirlo** (revisor de #337): anclar el dibujo nuevo a
   `recibido` lo dejaba por detrás de lo que el navegador ya había seguido y el bus esperaba a media calle con cada
   GPS. Se ancla a `visto` (primera petición que lo ve). Prueba: GPS visto 20 s tarde (`test_plan_dibujo_mapa`).
-- Comparar el resultado nuevo con el de antes entrada a entrada con el extracto real (callejero: 14.327 iguales salvo 2,
-  #241); así salieron los límites mal unidos.
-- Límite por IP del mapa: pensar en varias personas tras una IP (jurado, oficina). Medir la sesión real (abrir = 52
-  peticiones en 10 s + fondo) y subir la ráfaga, no el ritmo sostenido; `test_limite_misma_ip.py` (#318).
+- **Una prueba que no falla al quitar el argumento no cubre la interfaz** (revisor de #378): `espera_desde` pasaba sin
+  prueba porque solo apuntaba `ajustes`. Cada argumento nuevo hacia `dibujo` lleva una prueba de comportamiento que
+  se comprueba quitándolo en local (espera en semáforo con GPS a mitad: 45 s con él, 63 s sin él).
+- Comparar con el extracto real entrada a entrada (callejero: 14.327 iguales salvo 2, #241).
+- Límite por IP: varias personas tras una IP; subir la ráfaga (abrir = 52 peticiones en 10 s), no el ritmo (#318).

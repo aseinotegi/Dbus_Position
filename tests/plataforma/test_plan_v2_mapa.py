@@ -14,7 +14,7 @@ from operadores.dbus.backend.mapa.servidor import crear_parser, plan_v2_por_defe
 from operadores.dbus.backend.prediccion.perfil_movimiento import VARIANTES_P3
 from plataforma.comun.geo import haversine_m
 from plataforma.red_de_transporte.recorrido import Recorrido
-from tests.operadores.dbus.test_prediccion import LAT, LON0, PUNTOS
+from tests.operadores.dbus.test_prediccion import LAT, LON0, PUNTOS, GtfsFalso
 from tests.plataforma.test_plan_dibujo_mapa import (GPS, RECIBIDO, RELOJ, A_250_M, Gtfs, PredictorContado, motor, poner,
                                                     vehiculo, via)
 
@@ -173,6 +173,50 @@ class TestEncadenado(unittest.TestCase):
     def test_pasado_el_hueco_no_se_encadena(self):
         punto, v, m = self.cambio_de_viaje(opciones('1', 'V2'), hueco_s=901)
         self.assertGreater(self.salto(punto, v, m), 100)
+
+
+class GtfsLento(Gtfs):
+    """El recorrido de prueba con 200 s por tramo de 500 m: sobra tiempo de marcha y el bus espera en el semáforo."""
+    def __init__(self):
+        GtfsFalso.__init__(self, tiempos=[0, 200, 400, 600])
+
+
+class TestEsperaEnSemaforo(unittest.TestCase):
+    """Tope de espera en semáforo con un GPS nuevo a mitad de la espera (#358, interfaz de #365): el dibujo nuevo
+    recibe ``espera_desde`` (desde cuándo el anterior tenía al bus quieto) y el tope cuenta desde ahí, no desde el
+    GPS nuevo. Sin ese argumento el bus volvía a esperar 45 s enteros."""
+
+    SEMAFORO_M = 250
+
+    def serie(self, nombre):
+        m = motor_con(opciones('1', nombre))
+        m.gtfs = GtfsLento()
+        rec = m.gtfs._rec
+        m.predictor = PredictorContado(m.gtfs)
+        m.predictor._semaforos = [rec.punto_en(self.SEMAFORO_M)]
+
+        def lon(metros):
+            return rec.punto_en(metros)[1] - LON0
+        poner(m, vehiculo('c1', lon(150), RELOJ - timedelta(seconds=10), RELOJ - timedelta(seconds=2)))
+        serie = []
+        for s in range(200):
+            if s == 25:      # a mitad de la espera, un GPS nuevo del mismo viaje, por detrás del semáforo
+                poner(m, vehiculo('c1', lon(220), RELOJ + timedelta(seconds=s - 8), RELOJ + timedelta(seconds=s - 1)))
+            serie.append(via(m, reloj=RELOJ + timedelta(seconds=s))[1]['m'])
+        return serie
+
+    def test_la_espera_total_en_el_semaforo_no_pasa_de_46_s(self):
+        for nombre, ajustes in VARIANTES_P3.items():
+            with self.subTest(nombre=nombre):
+                serie = self.serie(nombre)
+                racha = mayor = 0
+                for a, b in zip(serie, serie[1:]):
+                    quieto = abs(b - self.SEMAFORO_M) <= 25 and abs(b - a) < 0.05
+                    racha = racha + 1 if quieto else 0
+                    mayor = max(mayor, racha)
+                self.assertGreaterEqual(mayor, 30, f'el caso tiene que esperar en el semáforo: {serie[:60]}')
+                self.assertLessEqual(mayor, ajustes.tope_semaforo_s + 1, f'espera de {mayor} s: {serie[:80]}')
+                self.assertGreater(serie[-1], self.SEMAFORO_M + 100, 'después sigue')
 
 
 if __name__ == '__main__':
