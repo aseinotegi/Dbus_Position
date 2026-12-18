@@ -64,7 +64,9 @@ const { lineaFoco, lineasMostradas, vehiculoVisible, vehiculoEnMapa, pintarTramo
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
 // ⌖ vuelve al GPS y te centra; sin posición precisa la pide siempre (origen.js). Sin ubicación es «Activar ubicación» (centrar.js, #349)
-const botonUbicacion = crearBotonUbicacion({ estado, tocar: () => cerca.tocarUbicacion(), permiso: vigilarPermiso(() => {}) });
+// Tras pedir la ubicación se avisa (#386): «Desde dónde» suelta lo escrito si ya manda tu posición (origendestino.js)
+const botonUbicacion = crearBotonUbicacion({ estado, permiso: vigilarPermiso(() => {}),
+  tocar: () => { cerca.tocarUbicacion(); globalThis.dispatchEvent?.(new Event('garaiz:pide-ubicacion')); } });
 // Aviso que desaparece solo (sin botones: no tapa el mapa)
 function avisoBreve(t) {
   const el = $('#aviso-breve');

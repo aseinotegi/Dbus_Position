@@ -79,9 +79,12 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     asa.setAttribute('aria-expanded', String(pos !== 'barra'));
     $('#hoja-accion').textContent = ` ${t(ACCION_ASA[siguientePos(pos, $('#hoja-buses').classList.contains('viajando'))])}`;
   }
-  // El reposo deja ver entera la primera parada de Cerca con su primera salida (también con la letra grande), sin pasar de media pantalla
+  // El reposo deja ver enteras la caja «Desde dónde / A dónde» y dos filas del historial (#386) o, sin historial, la primera parada de Cerca
+  // con su primera salida (también con la letra grande), sin pasar de media pantalla
   function ajustarReposo() {
-    const cuerpo = $('#hoja-cuerpo'), fila = !$('#panel-cerca').hidden && $('#cerca-lista .cerca-tarjeta .llegadas > li');
+    const cuerpo = $('#hoja-cuerpo'), enCerca = !$('#panel-cerca').hidden;
+    const fila = enCerca && ($('#adv-recientes:not([hidden]) > li:nth-child(2)') || $('#adv-recientes:not([hidden]) > li')
+      || $('#cerca-lista .cerca-tarjeta .llegadas > li'));
     if (ancho.matches || !cuerpo.offsetHeight) return;
     const necesario = fila ? fila.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop + $('#hoja-asa').offsetHeight + 16 : 0;
     $('#hoja-buses').style.setProperty('--alto-reposo', `${altoReposo(globalThis.visualViewport?.height || innerHeight, necesario)}px`);
@@ -108,7 +111,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   ponerAsa();
   ancho.addEventListener('change', ponerAsa);
   globalThis.visualViewport?.addEventListener('resize', ajustarReposo);
-  if (globalThis.ResizeObserver) new ResizeObserver(ajustarReposo).observe($('#cerca-lista'));
+  if (globalThis.ResizeObserver) { const ro = new ResizeObserver(ajustarReposo); ro.observe($('#cerca-lista')); ro.observe($('#adv-recientes')); }
   // Tocar la cabecera da el paso siguiente; arrastrarla sube o baja un paso. El arrastre no llega al navegador (con «touch-action: none»),
   // que antes lo tomaba por «tirar para recargar» y recargaba la página.
   const asa = $('#hoja-asa');
