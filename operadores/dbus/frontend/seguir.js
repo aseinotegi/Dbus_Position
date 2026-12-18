@@ -66,6 +66,15 @@ export function estadoFicha(sel, info) {
   return n > 1 ? { clave: 'A {n} paradas · en directo', n } : n === 1 ? { clave: 'A 1 parada · en directo' } : { clave: 'Llegando' };
 }
 
+// #391 (C1): cuántas paradas le faltan al bus que sigues (el K del recorrido de /api/plan/tramo), o null si no se sabe de verdad:
+// sin posición en directo, antes de su viaje anterior, pasando ya o sin recorrido
+export function paradasQueFaltan(sg, info) {
+  if (sg.pasado || sg.pasando || info?.estado !== 'ok' || !info.pos || info.r.encadenado || info.desde) return null;
+  return info.r.paradas >= 1 ? info.r.paradas : null;
+}
+// «a 3 paradas» (o «a 1 parada»), para la píldora: «4 min · a 3 paradas»
+export const textoFaltan = (k) => t('a {h}', { h: k === 1 ? t('1 parada') : t('{n} paradas', { n: k }) });
+
 export function crearSeguir({ estado, mapa, capas, fuera }) {
   const $ = (s) => document.querySelector(s);
   let antes = null, foco = null, avisoTimer = null;
@@ -94,8 +103,9 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const sg = estado.seguido, pb = $('#pildora-bus');
     if (!sg || !pb) { if (pb) pb.hidden = true; return; }
     const vivo = enVivo();
-    const par = estado.todas.find((p) => p.id === sg.parada);
-    const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, par?.nombre || '');
+    const par = estado.todas.find((p) => p.id === sg.parada), info = sg.tramoInfo, k = paradasQueFaltan(sg, info);
+    const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, k ? textoFaltan(k) : par?.nombre || '');
+    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: 'horario', aviso: estadoFicha(sg, info) });      // sin recorrido: lo mismo que en la ficha
     pb.hidden = false;
     pb.style.setProperty('--c', fondoLegible(sg.color));
     pb.style.setProperty('--tc', tintaSobre(fondoLegible(sg.color)));
@@ -111,6 +121,26 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     ponerTexto($(accion ? '#pb-siguiente' : '#pb-aviso'), texto);
     $('#pb-abrir').disabled = !sg.operador;      // sin operador_id no hay ficha que abrir: no parece pulsable
     ubicar();
+    encuadrarSeguido(sg, info);              // después de ubicar: la píldora ya está en su sitio y cuenta como lo que tapa
+  }
+
+  /* #391: el bus (donde se dibuja), su recorrido y la parada, dentro de lo visible (rectVisible: bajo la cabecera, sobre la hoja, la
+     píldora o la ficha). Al llegar el recorrido y, después, con cada dato nuevo, solo si el bus o la parada se salen y la persona no ha
+     tocado el mapa. Desde Cerca, mientras llega el recorrido (o si no hay), una vez la parada, tu punto y el bus. Lo que se ve,
+     nunca más: si ya pasó, no se mueve el mapa */
+  function encuadrarSeguido(sg, info) {
+    if (!info || sg.pasado || sg.tocado) return;      // `info`: seguimiento.js ya ha dibujado (y sabe dónde está el bus)
+    const par = estado.todas.find((p) => p.id === sg.parada), claves = [par && [par.lat, par.lon], info?.pos].filter(Boolean);
+    if (info.estado === 'ok') {
+      if (sg.enRuta && claves.every((q) => dentroDeVisible(mapa, q))) return;
+      sg.enRuta = sg.enVista = true;
+      encuadrarEnVisible(mapa, [...info.r.puntos, ...claves]);
+    } else if (!sg.enVista && !enFicha()) {
+      const pts = [...claves, estado.yo && [estado.yo.lat, estado.yo.lon]].filter(Boolean);
+      if (!pts.length) return;
+      sg.enVista = true;
+      encuadrarEnVisible(mapa, pts, { maxZoom: 16 });
+    }
   }
 
   function empezar(seg) {
@@ -119,7 +149,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     clearTimeout(avisoTimer);
     if (seg.origen === 'parada') {           // la ficha sigue abierta, sin píldora; el encuadre lo hace pintarFicha (no lineasmapa)
       if (nuevo) capas.forEach((c) => mapa.removeLayer(c));
-      estado.seguido = { ...seg, tocado: false, encuadrado: true, encuadradoRuta: true, enFicha: false, pasado: null };
+      estado.seguido = { ...seg, tocado: false, encuadrado: true, encuadradoRuta: true, enRuta: false, pasado: null };
       fuera.repintar();
       pintar();
       return;
@@ -131,7 +161,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
       capas.forEach((c) => mapa.removeLayer(c));
       capaAtras.abrir();
     }
-    estado.seguido = { ...seg, tocado: false, encuadrado: false, encuadradoRuta: false, pasado: null };
+    // `encuadrado*` (los de lineasmapa, con márgenes fijos) a true: encuadra encuadrarSeguido (`enVista`, `enRuta`)
+    estado.seguido = { ...seg, tocado: false, encuadrado: true, encuadradoRuta: true, enVista: false, enRuta: false, pasado: null };
     fuera.alternarHoja(false);
     fuera.repintar();                       // vehículos y recorrido: solo los de este viaje
     pintar();
@@ -190,13 +221,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
       Object.assign(sg, { pasado: { siguiente: null }, posicion: false });
       fuera.repintar();
     }
-    if (info?.estado === 'ok' && !sg.pasado) {
-      const par = estado.todas.find((p) => p.id === sg.parada), claves = [par && [par.lat, par.lon], info.pos].filter(Boolean);
-      if (!sg.enFicha || (!sg.tocado && claves.some((q) => !dentroDeVisible(mapa, q)))) {
-        sg.enFicha = true;
-        encuadrarEnVisible(mapa, [...info.r.puntos, ...claves]);
-      }
-    }
+    encuadrarSeguido(sg, info);
     marcarFicha();
   }
   function soltarFicha() {

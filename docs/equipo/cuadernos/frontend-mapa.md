@@ -12,8 +12,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   aquí obliga a cambiarla allí. Probada con una «película» a 60 fps en `TestPlanPorTiempo`.
 - **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una de cada operador y rellena hasta 3. El humo
   `comprobar_pilas_reales` recorre el árbol de markercluster (z15–z19) con las paradas reales.
-- **Encuadre del viaje** (#209): zoom mínimo `ZOOM_MIN_VIAJE` (8) y sin límites durante el viaje; se reencuadra con cada
-  cambio de tamaño de la hoja durante 2 s y cualquier gesto cancela lo pendiente.
+- **Encuadre del viaje** (#209): zoom mínimo 8 y sin límites; se reencuadra 2 s con la hoja y cualquier gesto lo cancela.
 - **Chincheta como en Uber** (#386, sustituye al «toca y cae» de #349): un `div` fijo en el centro de lo visible (`centroVisible`,
   contando su barra), con estilos en línea desde `chincheta.js` (index.html y estilo.css eran de otro PR). Nombre recalculado en un
   fotograma por `move`; la región viva solo habla en `moveend` y si cambió. Un click en los panes no llega a Leaflet ni a las marcas:
@@ -29,7 +28,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   en modo `origen:'parada'`: reutiliza `estado.seguido` (lineasmapa y seguimiento lo dibujan), sin píldora ni hoja, una sola capa
   `'ficha'` (reabierta dentro de su Atrás: cambiar de fila no crece el historial). Encuadre propio con `rectVisible`/`encuadrarEnVisible`
   (único sitio que mide lo visible, centrar.js). Estado en `seg.tramoInfo` (seguimiento.js); texto con `estadoFicha`. paradas.js avisa
-  de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js).
+  de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js). En Cerca (C1), la píldora
+  «4 min · a K paradas» (`paradasQueFaltan`, solo en directo) y el mismo `encuadrarSeguido`: lineasmapa ya no encuadra un seguimiento.
 
 ## Trampas
 - **`recordVideo` graba en píxeles CSS** e ignora `deviceScaleFactor`: para un vídeo nítido, viewport al doble con `zoom: 2` en el
@@ -57,7 +57,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
   para ver que no hace nada, `click()` desde `evaluate`.
 - **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo no se dibujan; `pegarAVia` usa pares de una línea.
-- Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.
+- Tope de 400 líneas por módulo (`paradas.js` va justo). Arneses viejos de seguir.js sin `getContainer`: encuadrar solo con `tramoInfo`.
 - **Ficha abierta durante un zoom animado** (Q34): `_onZoomTransitionEnd` devuelve el mapa al destino del zoom.
 
 ## Errores que no se repiten
