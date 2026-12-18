@@ -1480,3 +1480,9 @@ html.grande #vl-fallo { zoom: 1.2; }
 .vl-parada-ir .vl-parada { overflow-wrap: anywhere; }
 .vl-parada-ir:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; border-radius: 6px; }
 /* ================================================================== #391 E: fin */
+/* ================================================================== #316 (informacion.js): «Cómo de bien acertamos» */
+.precision-cifras { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.precision-cifras li { display: flex; flex-direction: column; min-width: 0; font-size: .88rem; color: var(--tinta); }
+.precision-cifras b { font-size: 1.6rem; line-height: 1.15; font-weight: 800; color: var(--primario); }
+.info-precision a { display: inline-block; padding: 11px 0; margin: -11px 0; }   /* 44 px de toque sin separar las líneas */
+/* ================================================================== #316: fin */

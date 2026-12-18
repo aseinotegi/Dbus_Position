@@ -218,6 +218,16 @@
         <p>Owner: Ander Sein Otegui. Contact: <a href="mailto:aseinotegi@gmail.com">aseinotegi@gmail.com</a>. Write to report a problem or suggest an improvement.</p>
         <p>© 2026 Ander Sein Otegui. All rights reserved over the app's code, design and brand. The data belongs to its sources and is used under their licences (below).</p>
       </div>
+      <!-- #316: «Cómo de bien acertamos» (Premios Open Data Euskadi). Lo rellena informacion.js con la cifra vigente del evaluador
+           (PRECISION_URL); sin datos válidos queda oculta: nunca una cifra que no esté medida. Enlace propio: ?info=precision -->
+      <div class="info-precision" id="info-precision" hidden>
+        <h2 id="info-precision-titulo" tabindex="-1"><span lang="es">Cómo de bien acertamos</span><span lang="eu">Zenbat asmatzen dugun</span><span lang="en">How accurate we are</span></h2>
+        <ul class="precision-cifras" id="precision-cifras"></ul>
+        <p data-precision="definicion"></p>
+        <p><b lang="es">Método:</b><b lang="eu">Metodoa:</b><b lang="en">Method:</b> <span data-precision="metodo"></span></p>
+        <p><span lang="es">Medido el <span data-precision="fecha"></span> con <span data-precision="llegadas"></span> llegadas.</span><span lang="eu">Neurketa: <span data-precision="fecha"></span>, <span data-precision="llegadas"></span> iritsiera.</span><span lang="en">Measured on <span data-precision="fecha"></span> over <span data-precision="llegadas"></span> arrivals.</span></p>
+        <p><a id="precision-fuente" href="#" target="_blank" rel="noopener"><span lang="es">El método y las cifras, en el repositorio</span><span lang="eu">Metodoa eta zifrak, biltegian</span><span lang="en">Method and figures, in the repository</span></a></p>
+      </div>
       <!-- #312: cada fuente con qué aporta, su licencia y su enlace (Premios Open Data Euskadi). Licencias comprobadas el 18/12/2026
            en las fichas de Open Data Euskadi y de Renfe Data; dBizi no declara licencia en su GBFS (A8 en oportunidades) -->
       <h2 id="info-datos" tabindex="-1"><span lang="es">Datos y fuentes</span><span lang="eu">Datuak eta iturriak</span><span lang="en">Data and sources</span></h2>
