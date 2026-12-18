@@ -1250,6 +1250,41 @@ def comprobar_ficha_con_panel(nav, base, cache, lengua, capturas=None):
     return fallos
 
 
+def comprobar_enlace_parada_visible(nav, base, cache, lengua, capturas=None):
+    """Probador de #409: con el enlace de una parada (?parada=135, el QR de la marquesina), en el móvil pequeño la parada y su halo quedan
+    por encima de su ficha ya cargada, como al tocarla en el mapa. A 360×640 el halo quedaba en y 320 con la ficha desde y 306."""
+    parada = {**SALIDAS['/api/parada'], 'grupos': [{'linea': f'L{i}', 'destino': f'Destino {i}', 'pasos': [{'minutos': 4 + 5 * i, 'origen': 'gps'}]} for i in range(4)]}
+    salidas = {**SALIDAS, '/api/parada': parada}      # cuatro líneas, como Boulevard: la ficha crece al cargar
+    fallos = []
+    for ancho, alto in ((360, 640), (390, 844)):
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua, is_mobile=True, has_touch=True)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+        donde = f'Enlace de parada ({lengua}, {ancho}×{alto})'
+        try:
+            pag.wait_for_selector('#hoja-parada .salida', timeout=10000)
+            pag.wait_for_timeout(1500)                      # el zoom del enlace y lo que se desplace el mapa al crecer la ficha
+            m = pag.evaluate("""() => { const h = document.querySelector('.parada-elegida')?.getBoundingClientRect(), f = document.querySelector('#hoja-parada').getBoundingClientRect();
+              return { halo: h && h.width ? Math.round(h.top + h.height / 2) : null, ficha: Math.round(f.top) }; }""")
+            if m['halo'] is None:
+                fallos.append(f'{donde}: la parada del enlace no lleva halo ({m})')
+            elif m['halo'] + 14 > m['ficha']:            # la marca, de 28 px, entera por encima de la ficha
+                fallos.append(f'{donde}: la parada queda debajo de su ficha ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-enlace-parada.png')
+        except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
 def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
     """#405: la ventana de una parada suelta con 12 líneas, abierta con su enlace (?parada=135), cabe entera con su nombre a la vista bajo la
     cabecera, en el ordenador (1280×720, 1280×800, 900×700) y en el móvil (360×640, la hoja). Antes medía 665 px y empezaba en y −139."""
@@ -5272,6 +5307,7 @@ def main(argv=None) -> int:
             fallos += comprobar_ubicacion_escritorio(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_ficha_con_panel(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_enlace_parada_visible(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_ficha_suelta_cabe(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)

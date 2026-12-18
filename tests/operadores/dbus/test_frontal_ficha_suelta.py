@@ -42,15 +42,6 @@ abiertas.clear();
 alto = 800;
 await par.abrirTarjeta([43.31, -1.98], async () => '<ul class="pila-lista"></ul>', null, { alMostrar() {} });
 out.pila = ultima().o.maxHeight ?? null;
-// El enlace ?parada=135 (QR de la marquesina): el mapa va a la parada sin animar; con el zoom animado, el autoPan de la ventana se perdía
-process.on('unhandledRejection', () => {});
-const vistas = [];
-mapa.setView = (...a) => { vistas.push(a); };
-const enlace = crearParadas({ estado: { seleccion: new Set(), todas: [{ id: 'dbus:135', nombre: 'Boulevard', lat: 43.31, lon: -1.98, grupo: 'dbus', tipo: 'bus' }] }, L, mapa,
-  params: new URLSearchParams('parada=135'), verGrupo: () => true, lineaFoco: () => null, lineasActivas: () => [], avisosParada: () => [], htmlAvisosTarjeta: () => '',
-  etiquetaSalida: () => '', enfocarBus: () => {}, tus: { ponerEstrella() {} }, alAbrir() {} });
-try { enlace.abrirParadaDelEnlace(); } catch { /* lo que viene después (cargar las salidas) no se mira aquí */ }
-out.enlace = vistas[0] || null;
 console.log(JSON.stringify(out));
 """
 
@@ -77,12 +68,6 @@ class TestFichaSuelta405(unittest.TestCase):
     def test_el_tope_se_rehace_si_el_mapa_cambia_de_alto_y_la_pila_lo_conserva(self):
         self.assertEqual(self.s['trasResize'], 420, 'el mapa, de 720 a 700 px de alto')
         self.assertEqual(self.s['pila'], 480, 'la lista de una pila, con su tope de siempre')
-
-    def test_el_enlace_de_una_parada_va_sin_animar_para_que_la_ventana_encaje(self):
-        v = self.s['enlace']
-        self.assertIsNotNone(v, 'el enlace lleva el mapa a la parada')
-        self.assertEqual(v[1], 17)
-        self.assertEqual((v[2] or {}).get('animate') if len(v) > 2 else None, False, f'sin animar: {v}')
 
 
 if __name__ == '__main__':

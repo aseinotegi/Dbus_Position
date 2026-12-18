@@ -273,7 +273,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     const p = estado.todas.find((x) => x.id === id || x.id === 'dbus:' + id);
     if (!p) return;
     estado.enlaceAbierto = true;
-    mapa.setView([p.lat, p.lon], 17, { animate: false });      // #405: con el zoom animado, el autoPan de la ventana se perdía
+    mapa.setView([p.lat, p.lon], 17, { animate: false });      // sin animar: al acabar, el zoom animado recentraba y deshacía dejarVisible y el autoPan
     abrirParadaDe(p);
   }
 
