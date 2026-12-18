@@ -10,13 +10,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan`, el punto del plan de cada instante a
   50 km/h como mucho desde `estado.recibido`; sin plan, la persecución. Es la regla que simula el evaluador (ficha P2): cambiarla
   aquí obliga a cambiarla allí. Probada con una «película» a 60 fps en `TestPlanPorTiempo`.
-- **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una de cada operador y rellena hasta 3. El humo
-  `comprobar_pilas_reales` recorre el árbol de markercluster (z15–z19) con las paradas reales.
+- **Una cara por operador en las pilas** (#198): `carasPila`, una por operador y hasta 3; humo `comprobar_pilas_reales`.
 - **Encuadre del viaje** (#209): zoom mínimo 8, sin límites; reencuadre 2 s con la hoja salvo gesto.
 - **Chincheta como en Uber** (#386, sustituye al «toca y cae» de #349): un `div` fijo en el centro de lo visible (`centroVisible`,
-  contando su barra), con estilos en línea desde `chincheta.js` (index.html y estilo.css eran de otro PR). Nombre recalculado en un
-  fotograma por `move`; la región viva solo habla en `moveend` y si cambió. Un click en los panes no llega a Leaflet ni a las marcas:
-  lleva ese punto (o la parada de `candidatosToque`) a la punta con `panBy`. Mientras dura, `setView`, `panBy`, `fitBounds`… se
+  contando su barra), estilos en línea desde `chincheta.js`; nombre por fotograma en `move`, la región viva solo en `moveend`. Un click
+  en los panes lleva ese punto (o la parada de `candidatosToque`) a la punta con `panBy`. Mientras dura, `setView`, `panBy`, `fitBounds`… se
   envuelven en la instancia: solo pasan con el dedo puesto, 1 s después (inercia, rueda, teclas) o tras ⌖ hasta que la persona coge
   el mapa; al cerrar se restauran. `panInsideBounds` (el `maxBounds`) pasa siempre.
   ⌖ (`crearBotonUbicacion`, centrar.js) lee `estado` cada 500 ms: píldora «Activar ubicación», nota con los pasos y ⌖ tachado.
@@ -30,8 +28,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (único sitio que mide lo visible, centrar.js). Estado en `seg.tramoInfo` (seguimiento.js); texto con `estadoFicha`. paradas.js avisa
   de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js).
 
-- **Halo de la parada de la ficha abierta** (probador de #399): `marcarElegida` en seguir.js con el mismo `garaiz:ficha`, pane «tramos»
-  (bajo las marcas, sin toques). En el móvil la ficha crece al cargar: `dejarVisible` siempre, no solo en las pilas.
+- **Halo de la parada de la ficha abierta** (probador de #399): `marcarElegida` (seguir.js, `garaiz:ficha`, pane «tramos»); `dejarVisible` siempre.
 
 ## Trampas
 - **`recordVideo` graba en píxeles CSS** e ignora `deviceScaleFactor`: para un vídeo nítido, viewport al doble con `zoom: 2` en el
@@ -78,3 +75,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Encuadrar «en lo visible» olvidando lo que no es banda (revisor y pase visual, #398): en el ordenador la ventana de la parada va encima
   de ella y tapaba al bus que llega desde arriba (se aparta al lado, `apartarVentana`); la píldora «Activar ubicación» tapaba la parada
   (`bajoPildora`); y con 4 filas y el tope del 45 % la línea de estado quedaba bajo el pliegue (`sticky`). Pase visual a 360, 900 y 1280.
+- **Medir antes de escribir el texto que hace crecer** (revisor, #398 vuelta 2): la línea de estado (~44 px) se escribía después de encuadrar
+  y de apartar la ventana; la hoja tapaba la parada a 390 px y la ventana, anclada por abajo, se metía bajo la cabecera. Primero
+  `marcarFicha`, luego `update()` y medir; y la ventana de Leaflet lleva 20 px de `margin-bottom` (leaflet.css). La DOM falsa debe crecer.

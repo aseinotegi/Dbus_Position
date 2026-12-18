@@ -45,7 +45,9 @@ const e = {};
 for (const id of ['#vista-favoritos', '#pildora-bus', '#pb-linea', '#pb-destino', '#pb-cuando', '#pb-etiqueta', '#pb-aviso', '#pb-siguiente', '#pb-abrir', '#pb-cerrar', '#panel-cerca']) e[id] = elem();
 e['#hoja-buses'] = elem({ parentElement: { getBoundingClientRect: () => caja(0, 0, ANCHO, ALTO) } });
 e['.cabecera'] = elem({ getBoundingClientRect: () => caja(0, 0, ANCHO, 56) });
-e['#hoja-parada'] = elem({ getBoundingClientRect() { return this.hidden ? caja(0, 0, 0, 0) : caja(0, TOPE_FICHA, ANCHO, ALTO); } });
+// Con `crece`, la hoja sube 44 px cuando la línea de estado tiene texto (como en el navegador: la DOM falsa de antes no lo veía)
+let crece = false;
+e['#hoja-parada'] = elem({ getBoundingClientRect() { return this.hidden ? caja(0, 0, 0, 0) : caja(0, TOPE_FICHA - (crece && estadoEl.textContent ? 44 : 0), ANCHO, ALTO); } });
 // La ✕ de la ficha: como paradas.js, la oculta y avisa de que ya no hay ficha abierta
 e['#hoja-parada-cerrar'] = elem({ click() { registro.push('cerrar ficha'); e['#hoja-parada'].hidden = true; document.dispatchEvent(new CustomEvent('garaiz:ficha', { detail: null })); } });
 const estadoEl = elem();
@@ -195,6 +197,38 @@ dibujar({ estado: 'ok', r: recorrido(BUS), pos: BUS, desde: null });
 out.pildora = { ajuste: ajustes.at(-1), bus: enPantalla(BUS), parada: enPantalla([PARADA.lat, PARADA.lon]) };
 tocar(0);
 delete e['#btn-ubicacion.pildora'];
+// 13. La línea de estado hace crecer la ficha (revisor, #398 vuelta 2). En el móvil, el encuadre mide la hoja ya crecida: la parada,
+// por encima de ella; en el ordenador, la ventana (anclada por abajo) se aparta con su altura final y no se mete bajo la cabecera
+crece = true;
+const NORTE = [PARADA.lat + 0.006, PARADA.lon + 0.0005];          // recto desde el norte: el alto es lo que manda en el encuadre
+tocar(0);
+dibujar({ estado: 'ok', r: recorrido(NORTE), pos: NORTE, desde: null });
+out.creceMovil = { parada: enPantalla([PARADA.lat, PARADA.lon]), bus: enPantalla(NORTE), hoja: e['#hoja-parada'].getBoundingClientRect().top };
+tocar(0);
+crece = false;
+e['#hoja-parada'].hidden = true;
+const alta = { options: { className: 'popup-parada', offset: [0, 7], autoPan: true }, actualizada: 0, update() { this.actualizada++; }, clases: new Set(),
+  getElement() { const v = this; return { classList: { add: (c) => v.clases.add(c), remove: (c) => v.clases.delete(c) },
+    getBoundingClientRect: () => caja(0, 0, 160, 380 + (estadoEl.textContent ? 22 * Math.ceil(estadoEl.textContent.length / 30) : 0)) }; } };
+mapa.eachLayer = (f) => f(alta);
+const ABAJO = [PARADA.lat - 0.004, PARADA.lon - 0.0004];       // el bus llega desde abajo: la parada queda arriba, junto a la cabecera
+// Como Leaflet con su CSS: el borde de abajo en la parada + offset.y − 20 px de margen (leaflet.css)
+globalThis.getComputedStyle = () => ({ marginBottom: '20px' });
+const topeVentana = () => { const sp = enPantalla([PARADA.lat, PARADA.lon]), h = alta.getElement().getBoundingClientRect().height; return Math.round(sp.y + alta.options.offset[1] - 20 - h); };
+out.creceVentana = [];
+for (const [k, info] of [[0, { estado: 'ok', r: recorrido(ABAJO), pos: ABAJO, desde: null }], [1, { estado: 'ok', r: { ...recorrido(ABAJO), programado: true, aproximado: true }, pos: null }],
+  [0, { estado: 'ok', r: recorrido(ABAJO), pos: ABAJO, desde: null }]]) {
+  tocar(k);
+  dibujar(info);
+  out.creceVentana.push({ fila: k, texto: estadoEl.textContent, arriba: topeVentana(), apartada: !!alta.__antes });
+}
+// Una fila sin bus en camino (el servidor no da recorrido): la ventana vuelve encima de la parada, con su autoPan
+dibujar({ estado: 'ninguno', r: null, pos: null });
+delete globalThis.getComputedStyle;
+out.creceNinguno = { offset: alta.options.offset, autoPan: alta.options.autoPan, apartada: !!alta.__antes, texto: estadoEl.textContent };
+tocar(0);
+delete mapa.eachLayer;
+e['#hoja-parada'].hidden = false;
 // Lo puro: lo visible, medido en un solo sitio
 out.puro = { rect: centrar.rectVisible(mapa).m };
 console.log(JSON.stringify(out));
@@ -324,6 +358,22 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertGreaterEqual(v['ajuste']['paddingTopLeft'][1], 116, f'el margen de arriba llega bajo la píldora: {v["ajuste"]}')
         for k in ('bus', 'parada'):
             self.assertTrue(116 + 8 <= v[k]['y'] <= 352 - 8, f'{k}: {v[k]}')
+
+    def test_en_el_movil_la_parada_queda_sobre_la_hoja_ya_crecida_con_la_linea_de_estado(self):
+        v = self.s['creceMovil']
+        self.assertEqual(v['hoja'], 352 - 44, 'la hoja crece con la línea de estado')
+        # El encuadre deja 32 px de aire sobre lo que tapa; medido con la hoja de antes de crecer, quedaban 8 (y en el navegador, −2)
+        self.assertLessEqual(v['parada']['y'], v['hoja'] - 24, f'la parada, con aire por encima de la hoja crecida: {v}')
+        self.assertLessEqual(v['bus']['y'], v['hoja'] - 24, f'y el bus: {v}')
+
+    def test_en_el_ordenador_otra_fila_no_mete_la_ventana_bajo_la_cabecera(self):
+        filas = self.s['creceVentana']
+        self.assertTrue(all(f['texto'] and f['apartada'] for f in filas), filas)
+        for f in filas:
+            self.assertGreaterEqual(f['arriba'], 56, f'el borde de arriba de la ventana (con su ✕), bajo la cabecera: {filas}')
+        v = self.s['creceNinguno']
+        self.assertEqual((v['offset'], v['autoPan'], v['apartada']), ([0, 7], True, False), f'sin bus en camino, la ventana vuelve a su sitio: {v}')
+        self.assertIn('Ahora no hay ningún bus', v['texto'])
 
     def test_la_ficha_de_dbus_pide_el_recorrido_con_su_viaje_id(self):
         js = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
