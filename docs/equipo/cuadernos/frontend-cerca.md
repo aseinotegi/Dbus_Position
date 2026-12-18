@@ -26,10 +26,8 @@ rejillas de markercluster, en `frontend-mapa.md`.
   `pedirDonde` devuelve si alguien marcó `detail.atendido`; sin panel, «Afinar» explica cómo afinar. El centro del mapa ya no se elige (#322).
 - **Filas del viaje** (#234, #236, #247; «Cuándo» con la hora de `Europe/Madrid`, #209): orden por llegada (`ordenarOpciones`, índices en `v.datos.itinerarios`); cada 30 s
   (`crearRevision`) se marcan las que ya no dan tiempo sin cambiar altos; ↻ junto a `#hoja-asa`. La lista nunca se pide sola.
-- **Lo que sale del móvil**: el plan, `fecha` y `hora` siempre y coordenadas a 5 decimales (~1 m) (#209); el buscador,
-  `cerca` a 3 decimales (#250), del origen de `origenDe` (`cerca()` en las opciones manda).
-- **Estados de carga** (#140, `carga.js`): esqueleto `aria-busy`; nota `#cerca-fallo`/`#vl-fallo`; lo viejo en gris y SIN etiqueta (C1);
-  paradas reintentadas 10/30/90 s; lo demás, al pulsar o al volver la conexión. Humo `comprobar_estados_carga`.
+- **Lo que sale del móvil**: el plan con `fecha`, `hora` y 5 decimales (#209); el buscador, `cerca` a 3 decimales del origen de `origenDe` (#250).
+- **Estados de carga** (#140, `carga.js`): esqueleto `aria-busy`; lo viejo en gris y SIN etiqueta (C1); paradas reintentadas 10/30/90 s.
 
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
@@ -76,5 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   (WebKit no da foco al tocar). Sin API de permisos, **un «no» deducido caduca**: se olvida al volver a la app (revisor de #379).
 - **Lo que flota en el mapa se mide contra los controles de cada estado** (#368, probador): la píldora «Activar ubicación» quedaba tapada por
   el aviso de zoom; en el móvil va debajo (68 px). `comprobar_aviso_no_tapa_activar` mide contra `'.controles .control, .leaflet-control-attribution'`.
+- **El teclado de iOS no encoge la página, solo `visualViewport`** (#386, el director en su iPhone): la hoja pegada al fondo quedaba debajo y se
+  escribía a ciegas. `huecoTeclado` (hoja.js) la sube al borde del teclado; Chromium sí encoge: el humo `comprobar_teclado` usa un `visualViewport` falso.
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).

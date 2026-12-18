@@ -2520,6 +2520,12 @@ console.log(JSON.stringify({
   tipos: [...w.htmlOpcionesBienvenida().matchAll(/g-(\w+) t-(\w+)/g)].map((m) => `${m[1]}:${m[2]}`).join(),
   hoja: [h.panelesDe('buses'), h.panelesDe('cerca'), h.gestoHoja(-40, true), h.gestoHoja(40, true), h.gestoHoja(-20, true), h.gestoHoja(-80, false)],
   recoge: [h.recogeAlTocarMapa(true), h.recogeAlTocarMapa(false), h.recogeAlTocarMapa(undefined)],
+  teclado: [
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 0, height: 844 }),      // sin teclado: nada que mover
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 0, height: 508 }),      // teclado de 336 px en un iPhone de 844
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, { offsetTop: 120, height: 400 }),    // iOS desplazó lo visible para enseñar el campo
+    h.huecoTeclado?.({ top: 76, bottom: 780 }, null),                                // navegador sin visualViewport
+  ],
   toque: (() => {
     const cola = []; let n = 0, hechos = 0;
     const plazo = (f, ms) => { cola.push({ id: ++n, f, ms }); return n; };
@@ -2594,6 +2600,12 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertIn('No hay líneas que coincidan', s['rejilla'][0])
         self.assertIn('aria-selected="true"', s['rejilla'][1])
         self.assertEqual(s['rejilla'][1].count('disabled'), 2, 'sin GPS: ni se abre ni se marca')
+
+    def test_con_el_teclado_abierto_la_hoja_sube_hasta_su_borde_y_cabe_en_lo_visible(self):
+        sin, teclado, desplazado, sin_api = self.salida()['teclado']
+        self.assertEqual(teclado, {'abajo': 272, 'alto': 424}, '#386: el borde de abajo, sobre el teclado; el alto, lo que queda a la vista')
+        self.assertEqual(desplazado, {'abajo': 260, 'alto': 392}, 'con lo visible desplazado, la hoja no sube por encima de su borde de arriba')
+        self.assertEqual((sin, sin_api), (None, None), 'sin teclado (o sin la API) la hoja no se mueve')
 
     def test_bienvenida_ofrece_cada_transporte_con_su_icono(self):
         s = self.salida()

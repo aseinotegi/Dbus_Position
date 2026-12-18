@@ -37,6 +37,15 @@ export function toqueSimple(accion, { plazo = setTimeout, anular = clearTimeout,
   };
 }
 
+// #386: en iOS (y Chrome de Android) el teclado no encoge la página, solo lo visible (`visualViewport`): la hoja, pegada al fondo,
+// quedaba debajo y se escribía a ciegas. Con un campo de la hoja activo, se sube hasta el borde del teclado y no pasa de lo visible.
+// `zona`: el rectángulo de .zona-mapa; `vv`: el visualViewport. null si el teclado no tapa nada
+export const huecoTeclado = (zona, vv) => {
+  if (!zona || !vv) return null;
+  const fondo = vv.offsetTop + vv.height, abajo = Math.round(zona.bottom - fondo);
+  return abajo < 1 ? null : { abajo, alto: Math.max(0, Math.round(fondo - Math.max(zona.top, vv.offsetTop) - 8)) };
+};
+
 export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera }) {
   const $ = (s) => document.querySelector(s);
   const posDe = () => $('#hoja-buses').dataset.pos || 'barra';
@@ -77,6 +86,25 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     const necesario = fila ? fila.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop + $('#hoja-asa').offsetHeight + 16 : 0;
     $('#hoja-buses').style.setProperty('--alto-reposo', `${altoReposo(globalThis.visualViewport?.height || innerHeight, necesario)}px`);
   }
+  // Con el teclado abierto, la hoja sobre él y el campo activo a la vista (huecoTeclado)
+  let tecladoPendiente = false;
+  function ajustarTeclado() {
+    tecladoPendiente = false;
+    const h = $('#hoja-buses'), activo = document.activeElement;
+    const campo = !ancho.matches && activo?.matches?.('input, textarea') && h.contains(activo);
+    const hueco = campo ? huecoTeclado($('.zona-mapa').getBoundingClientRect(), globalThis.visualViewport) : null;
+    h.style.bottom = hueco ? `${hueco.abajo}px` : '';
+    h.style.maxHeight = hueco ? `${hueco.alto}px` : '';
+    h.classList.toggle('teclado', !!hueco);
+    if (!hueco) return;
+    const cuerpo = $('#hoja-cuerpo'), c = cuerpo.getBoundingClientRect(), r = activo.getBoundingClientRect();
+    if (r.top < c.top) cuerpo.scrollTop -= c.top - r.top + 8;
+    else if (r.bottom > c.bottom) cuerpo.scrollTop += r.bottom - c.bottom + 8;
+  }
+  const pedirTeclado = () => { if (!tecladoPendiente) { tecladoPendiente = true; requestAnimationFrame(ajustarTeclado); } };
+  ['resize', 'scroll'].forEach((e) => globalThis.visualViewport?.addEventListener(e, pedirTeclado));
+  document.addEventListener?.('focusin', pedirTeclado);
+  document.addEventListener?.('focusout', pedirTeclado);
   ponerAsa();
   ancho.addEventListener('change', ponerAsa);
   globalThis.visualViewport?.addEventListener('resize', ajustarReposo);
