@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Cifra pública de precisión (#401; #316) y orden urgente #400
+
+- **#401 (modelos-evaluador):**
+  - **Qué publica:** `docs/modelos/experimentos/precision-publica.json` y su documento, con la llegada de producción (método C) sobre unas 300 000 llegadas de diciembre.
+  - **Cifras:** error mediano 49,5 s, p90 165 s, ±1 min 57,3 %, ±2 min 82,0 %, LL-ANTES 13,5 %.
+  - **Días reservados:** no se pueden deducir. No hay fechas de datos y los recuentos van redondeados a una cifra; una prueba lo fija.
+  - **Cobertura:** quedan fuera alrededor de 1 de cada 8 viajes, porque su horario no encaja con el trazado.
+  - **Revisión:** el revisor (segunda instancia) lo APRUEBA y acepta que no haya «falla antes», porque es una función nueva. La página la hace frontend-fichas (#316).
+- **Orden urgente #400** (dirección): al cambiar de idioma, la app vuelve a pedir la ubicación.
+  - **Causa:** `cambiarIdioma` hace `location.reload()`, la única recarga de la app. Con ella se pierden la ubicación en uso, la pestaña, la ficha, el origen y destino y el seguimiento.
+  - **Arreglo:** frontend-fichas cambia el idioma en caliente. Tiene preferencia sobre todo lo demás y permiso para 2–3 líneas en `centrar.js`.
+
 ## 18/12/2026 — Paradas de una línea al mapa (0.90.0, #399; orden #391, punto 3)
 
 - **Qué:** frontend-fichas convierte cada parada de «Todas las paradas y recorrido» en un botón de 48 px que abre el mapa con la parada centrada (zoom 17) y su ficha. Atrás, con la capa `parada-linea` de `crearCapaAtras`, vuelve con el desplegable, el sentido, el scroll y el foco. «Cerca de ti» va debajo de Horarios por la propuesta del probador de #392.

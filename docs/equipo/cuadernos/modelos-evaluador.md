@@ -20,6 +20,9 @@ línea con su PR o issue.
   implementa otra regla, ajustar la simulación a su commit antes del veredicto.
 - **Navegador (#334, PR de `evaluacion_navegador.py`)**: `--navegador actual|plan`; la prueba lee las constantes de
   `movimiento.js` y `estado.js`: si frontend las cambia, falla y hay que alinear la simulación antes del veredicto.
+- **Cifra pública (#316)**: `precision-publica.json` sale de `evaluacion_precision.py` sobre la exportación de C
+  con las posiciones de producción, en `exp_investigacion`. Sin fechas de días y con los recuentos a una cifra
+  significativa. Al cambiar la llegada en producción, volver a medir y cambiar a la vez el JSON, la tabla y la fecha.
 
 ## Errores que no se repiten
 - El «74 s» del panel es el método D (respaldo); lo que ve el usuario es C. Presentarlo siempre así (#260).
