@@ -7,6 +7,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — El teclado del iPhone ya no tapa el campo (0.87.1, #389; orden #386, punto 1)
+
+- **Qué:** frontend-cerca-1 coloca la hoja sobre el borde de `visualViewport` mientras un campo tiene el foco y limita su alto a lo visible. Mientras se escribe se ocultan ⌖ y la «i». Un `ResizeObserver` vuelve a ajustar la hoja cuando lo de encima cambia de alto.
+- **Vueltas:**
+  - revisor 1: el humo nuevo estaba escrito después de `if __name__` y en la CI daba NameError, porque en local se había probado importándolo;
+  - probador: CAMBIOS, porque con «Texto grande» Destino se salía por arriba, una regresión frente a main;
+  - revisor 3: la relajación del humo para Texto grande también se aplicaba a Destino, que era justo el fallo.
+
+  En la última, APTO y APROBADO.
+- **Límite:** en la Raspberry solo hay Chromium y el teclado se simula reduciendo `visualViewport`. La prueba en Safari de iOS la hace el director en su móvil.
+
 ## 18/12/2026 — Chincheta centrada (0.87.0, #390; orden #386, punto 3)
 
 - **Qué:** frontend-mapa-1 cambia el «toca y cae» de #349 por una chincheta DOM fija en el centro visible. El nombre se calcula una vez por fotograma al mover el mapa. `Chincheta.elegir` no cambia de firma. Para que la app no mueva el mapa durante la elección, envuelve en la instancia del mapa sus métodos de movimiento y los restaura al cerrar.
