@@ -7,27 +7,24 @@ o issue.
 - **Capas de OSM sin Overpass (#226)**: vías (`/api/v1/vias`) y bidegorris (`/api/v1/bidegorris`) salen del extracto
   semanal del País Vasco de Geofabrik (`planificador/osm.py`), no de Overpass (nos vetó la IP; decisión del director
   del 13/12/2026). Contrato igual; se añade `datos_osm_utc` (fecha de los datos del extracto) junto a `generado_utc`.
-- **Un solo extracto (#241)**: `Servicio.extracto` (`datos/osm/`) para callejero y capas, bajo `osm.UNA_A_LA_VEZ`;
-  `/api/v1/estado` da en `osm` fechas y `ultimo_error` de cada uno.
+- **Un solo extracto (#241)**: `Servicio.extracto` para callejero y capas, bajo `osm.UNA_A_LA_VEZ`; fechas en `/api/v1/estado`.
 - **Trazados de tren (#220, #240)**: `red_multimodal/saneado.py` quita desvíos a vía vieja, espuelas y giros > 90°;
   `red.VERSION` 6. Si dos PR suben `red.VERSION`, al fusionar el segundo se sube una más.
 - **Nombre hacia fuera en un sitio (#276)**: `plataforma/comun/identidad.py` (nombre, web, `USER_AGENT`, contacto).
   Toda petición nueva a terceros lo importa de ahí; los User-Agent de `despliegue/` y `vigilancia/` son de operacion.
-- **Moveuskadi con respaldo por la pública (#314)**: toda descarga de la ruta directa del almacén S3
-  (`PREFIJO_DIRECTO`) pasa por `catalogo.abrir`: con 403 (S3 da 403, no 404, si no existe), 404 o error de red
-  reintenta **una vez** por `PREFIJO_PUBLICO` (que redirige) con las mismas cabeceras e imprime el fallo y la URL
-  final (`geturl`). La usan el índice, `recolector.descargar_condicional` y `moveuskadi.descargar` (fuentes de
-  Dbus, GTFS estático, captura). La clave del feed sigue siendo la URL directa (idempotencia). 304 y 5xx no.
-  Una descarga nueva de Moveuskadi va por `catalogo.abrir` con el `urlopen` de su módulo (las pruebas lo parchean).
+- **Moveuskadi con respaldo (#314)**: toda descarga de `PREFIJO_DIRECTO` va por `catalogo.abrir` (con el `urlopen`
+  de su módulo): con 403 (S3 da 403 si no existe), 404 o error de red, reintenta **una vez** por `PREFIJO_PUBLICO`.
+  304 y 5xx no. La clave del feed sigue siendo la URL directa (idempotencia).
+- **Dos posiciones por parada (#343, opción A)**: `Recorrido.paradas` (la de siempre, ≤ 40 m y menos metros) es la
+  referencia de la llegada (C, «ya ha pasado», pista de `situar`, pasos, tramos); `Recorrido.marcas` (`posicion_marca`)
+  es la marca real, solo para dibujar. Mover `paradas` retrasaba C ~2 s de media y LL-ANTES +0,83 pp (guarda).
 - **Plan del navegador en `/api/datos` (#326, orden #334)**: con `--plan-dibujo` (apagado por defecto) `via.m` sale
   de `Predictor.dibujo(..., marcha=True)` (zona del investigador: no se copia) y `via.plan` lleva 31 metros a 1 s.
   Un dibujo por vehículo y GPS en `Motor.dibujos` (LRU, `MAX_DIBUJOS`, se olvidan con la fusión); respuesta
   guardada 1 s con `plan.edad_s` (de ~20 a ~106 peticiones/s con 150 buses). Contrato en el README de Dbus.
-- **Interruptor por entorno (orden #350)**: `--plan-dibujo` toma su valor por defecto de `MAPA_PLAN_DIBUJO` (solo
-  «1», «si», «sí», «true» encienden; un valor raro deja apagado y avisa). Apagar = variable a 0 y
-  `docker compose up -d dbus-mapa`. `dbus-simulacion` hereda el `environment` de `dbus-mapa` (`extends`): el compose
-  la apaga a propósito. Los semáforos se leen **una vez** por proceso (`tiempos_de_tramo._SEMAFOROS`, también la
-  lista vacía si falta el fichero): tras generar `semaforos.json`, reiniciar el mapa.
+- **Interruptor por entorno (orden #350)**: `--plan-dibujo` sale de `MAPA_PLAN_DIBUJO` («1», «si», «sí», «true»;
+  otro valor apaga y avisa); `dbus-simulacion` hereda el `environment` de `dbus-mapa` y el compose la apaga. Los
+  semáforos se leen **una vez** por proceso: tras generar `semaforos.json`, reiniciar el mapa.
 - **Plan v2 (#358, orden #371)**: `MAPA_PLAN_V2` = `abc`/`V1`/`V2`/`V3` (`VARIANTES_P3`), solo con el plan encendido;
   vacía, «0» u otro valor = byte a byte lo de antes. `_dibujo_v2`: `espera_desde` en el mismo viaje y `arranque`
   encadenado en otro viaje (hueco ≤ 900 s desde el último uso del dibujo; `rec` guardado con él). Banco con
@@ -73,6 +70,9 @@ o issue.
 - **El servidor ve un GPS hasta `--intervalo` s después de recibirlo** (revisor de #337): anclar el dibujo nuevo a
   `recibido` lo dejaba por detrás de lo que el navegador ya había seguido y el bus esperaba a media calle con cada
   GPS. Se ancla a `visto` (primera petición que lo ve). Prueba: GPS visto 20 s tarde (`test_plan_dibujo_mapa`).
+- **Cambiar dónde está una parada cambia la llegada** (guarda del evaluador, #343): C interpola el horario entre
+  posiciones de parada; moverlas 17 m retrasó C. Todo cambio en `Recorrido` se prueba con `exportar` de
+  `evaluacion_llegada_paradas` en main y en la rama: el CSV debe salir idéntico (sha256), o pasa por la guarda.
 - **Una prueba que no falla al quitar el argumento no cubre la interfaz** (revisor de #378): `espera_desde` pasaba sin
   prueba porque solo apuntaba `ajustes`. Cada argumento nuevo hacia `dibujo` lleva una prueba de comportamiento que
   se comprueba quitándolo en local (espera en semáforo con GPS a mitad: 45 s con él, 63 s sin él).
