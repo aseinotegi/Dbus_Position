@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Cerca: resultados primero (0.91.0, #397)
+
+- **Qué:** frontend-cerca pone la caja de origen y destino en una línea, la hora en un desplegable y «Atrás» al editar (#387).
+- **Revisor:** BLOQUEADO en la vuelta 1, por el aviso largo y por «Listo» con la hoja baja. APROBADO en la vuelta 2 (79441a0). Mismo agente de principio a fin.
+- **Probador:** APTO.
+  - Deja tres propuestas que no bloquean: «Listo» del desplegable de la hora tapado por las pestañas a 360×640, quitar la franja del asa en el ordenador, y un espacio duro en «4 opciones».
+  - Van al PR4 los `a_la_vista` de eu 360 y el toque en Destino mientras la hoja se mueve: el humo esperará a que la hoja se quede quieta.
+
 ## 18/12/2026 — «›» en las paradas de una línea (0.90.1, #402)
 
 - **Qué:** frontend-fichas añade, por la propuesta 1 del probador de #399, un «›» con `aria-hidden` y la fila entera como botón (`::after`). El nombre accesible sigue siendo «Ver {p} en el mapa».

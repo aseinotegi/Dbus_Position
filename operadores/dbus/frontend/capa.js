@@ -4,7 +4,8 @@
    - Abrir: una marca con id en `history.state[clave]`. Si la entrada de ahora ya lleva esa clave (de antes, «libre») y no es la de otra
      capa abierta, se reutiliza con replaceState; si no, pushState. Así abrir y cerrar la misma capa nunca deja más de una entrada de más.
      Encima de otra capa abierta (la chincheta mientras sigues un bus) siempre se apila: si compartieran entrada, el Atrás que cancela la
-     chincheta cerraría también el seguimiento.
+     chincheta cerraría también el seguimiento. Salvo si esa entrada ya es de esta capa (lleva su marca, «libre») y ninguna capa abierta
+     se abrió después de ella (#387: editar la caja con el viaje abierto, cerrar con Escape y volver a editar no apila entradas).
    - Cerrar sin Atrás (un botón, cambiar de pestaña…): replaceState con la clave en «libre». El primer Atrás después gasta esa entrada sin
      hacer nada visible (aceptado por el director).
    - Atrás: un solo oyente de popstate, en captura, para todas las capas. Cierra cada capa abierta cuya marca ya no está en la entrada a la
@@ -22,16 +23,17 @@ export const crearCapaAtras = (() => {
   }
   // `clave`: nombre de la marca en history.state; `alAtras()`: qué hacer cuando la persona vuelve atrás con la capa abierta
   return (clave, alAtras) => {
-    const capa = { clave, alAtras, id: null };
+    const capa = { clave, alAtras, id: null, n: -1 };
     return {
       abrir() {
         const h = globalThis.history;
         if (abiertas.has(capa) || !h?.pushState || !h.replaceState) return;
         if (!escuchando) { globalThis.addEventListener?.('popstate', alVolver, true); escuchando = true; }
-        capa.id = `${clave}-${++contador}`;
-        const st = h.state || {}, marca = { ...st, [clave]: capa.id };
-        const deOtra = [...abiertas].some((c) => st[c.clave] === c.id);
-        if (st[clave] && !deOtra) h.replaceState(marca, ''); else h.pushState(marca, '');
+        const st = h.state || {}, antes = capa.n;
+        const deOtra = [...abiertas].some((c) => st[c.clave] === c.id), encima = [...abiertas].some((c) => st[c.clave] === c.id && c.n > antes);
+        capa.n = ++contador; capa.id = `${clave}-${capa.n}`;
+        const marca = { ...st, [clave]: capa.id };
+        if (st[clave] && (!deOtra || (st[clave] === 'libre' && antes >= 0 && !encima))) h.replaceState(marca, ''); else h.pushState(marca, '');
         abiertas.add(capa);
       },
       cerrar() {
