@@ -56,13 +56,13 @@ o issue.
 
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
-- Permiso negativo de una capa: recorrer todo el directorio temporal tras generar y comparar la lista de ficheros
-  (solo `osm/`, `vias/`, `bici/`; `red/gtfs/` intacto; cwd vacío) (#226).
+- Permiso negativo de una capa: listar el temporal tras generar (solo `osm/`, `vias/`, `bici/`; cwd vacío; #226).
 - «Falla antes del arreglo»: cambiar la firma de una clase hace que las pruebas *adaptadas* fallen con `TypeError`, que
   el workflow no admite; a la rama `*/prueba-*` van solo las pruebas nuevas (#226).
 - Las pruebas que solo comprueban lo que no cambia pasan en main: no van a la rama `*/prueba-*` (#240).
 - Encadenar viajes en una prueba: dos recorridos (el segundo sale de donde acaba el primero). En una recta compartida
-  `arranque_encadenado` toma el vértice más temprano a ≤ 150 m, hasta 150 m por detrás (#358).
+  `arranque_encadenado` toma el vértice más temprano a ≤ 150 m, hasta 150 m por detrás (#358). Una prueba que recorre
+  `VARIANTES_P3` no fija el comportamiento de todas: la cota sale del campo de la variante (`getattr`, W salta ≤ 200 m).
 - «Falla antes del arreglo» no admite un `HTTPError`/`URLError` sin capturar como fallo: envolver la llamada y
   convertirlo en `self.fail` (`_sin_fallo` en `test_moveuskadi_publica.py`, #314).
 - «Sin la opción, igual que hoy»: además de la prueba, comparar byte a byte el JSON de `datos()` de main y de la rama
