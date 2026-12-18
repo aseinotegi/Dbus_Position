@@ -129,16 +129,17 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
      tocado el mapa. Desde Cerca, mientras llega el recorrido (o si no hay), una vez la parada, tu punto y el bus. Lo que se ve,
      nunca más: si ya pasó, no se mueve el mapa */
   function encuadrarSeguido(sg, info) {
-    if (!info || sg.pasado || sg.tocado) return;      // `info`: seguimiento.js ya ha dibujado (y sabe dónde está el bus)
+    if (!info || sg.pasado) return;      // `info`: seguimiento.js ya ha dibujado (y sabe dónde está el bus)
+    const libre = !sg.tocado;            // la persona no ha movido el mapa (en la ficha, el recorrido se encuadra al llegar igualmente)
     const par = estado.todas.find((p) => p.id === sg.parada), claves = [par && [par.lat, par.lon], info?.pos].filter(Boolean);
     if (info.estado === 'ok') {
       const v = enFicha() ? ventanaFicha() : null, lado = v && par ? ladoDeVentana(v, par, info.r.puntos) : null, extra = lado?.extra;
-      if (!sg.enRuta || claves.some((q) => !dentroDeVisible(mapa, q, { extra }))) {
+      if ((!sg.enRuta && (libre || enFicha())) || (libre && claves.some((q) => !dentroDeVisible(mapa, q, { extra })))) {
         sg.enRuta = sg.enVista = true;
         encuadrarEnVisible(mapa, [...info.r.puntos, ...claves], { extra });
       }
       if (lado) apartarVentana(v, par, lado);
-    } else if (!sg.enVista && !enFicha()) {
+    } else if (libre && !sg.enVista && !enFicha()) {
       const pts = [...claves, estado.yo && [estado.yo.lat, estado.yo.lon]].filter(Boolean);
       if (!pts.length) return;
       sg.enVista = true;
@@ -213,8 +214,11 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const sel = enFicha() ? estado.seguido : fichaSin;
     filasFicha().forEach((li) => li.querySelector('.salida-fila')?.setAttribute('aria-pressed', esLaFila(sel, li.dataset) ? 'true' : 'false'));
     document.body.classList.toggle('ficha-con-bus', !!sel);
-    const x = sel ? estadoFicha(sel, sel.tramoInfo) : null;
-    document.querySelectorAll('.ficha-estado').forEach((p) => ponerTexto(p, x ? t(x.clave, x) : ''));
+    const x = sel ? estadoFicha(sel, sel.tramoInfo) : null, texto = x ? t(x.clave, x) : '';
+    let cambia = false;
+    document.querySelectorAll('.ficha-estado').forEach((p) => { cambia ||= p.textContent !== texto; ponerTexto(p, texto); });
+    const v = cambia ? ventanaFicha() : null;
+    if (v && !v.__antes) v.update();       // en su sitio, la ventana ha crecido con el texto: que su autoPan la vuelva a encajar
   }
   // Con el recorrido: el bus (donde se dibuja), su recorrido y la parada dentro de lo visible. Una vez al llegar el recorrido y, si el
   // bus o la parada se salen de lo visible y la persona no ha movido el mapa, otra vez con cada dato nuevo
@@ -225,8 +229,11 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
       Object.assign(sg, { pasado: { siguiente: null }, posicion: false });
       fuera.repintar();
     }
-    encuadrarSeguido(sg, info);
+    // Primero el texto de la línea de estado (y el tope del 45 %): hace crecer la ficha, y lo que se mide después ya es su altura final
+    // (revisor, #398: medida antes, la hoja tapaba la parada y la ventana se metía bajo la cabecera)
     marcarFicha();
+    encuadrarSeguido(sg, info);
+    if (sg.pasado) devolverVentana();               // sin bus en camino no hay recorrido que despejar: la ventana, a su sitio
   }
   /* En el ordenador la ficha es una ventana de Leaflet encima de la parada: tapaba el bus que llega desde arriba y el final de su
      recorrido (revisor, #398). Con una fila elegida se aparta al lado de la parada contrario al recorrido, centrada en ella en vertical
@@ -239,15 +246,19 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
   }
   function ladoDeVentana(v, par, puntos) {
     const el = v.getElement();
-    el.classList.add('al-lado');                     // sin el pico: ya no apunta a la parada desde arriba
-    const { width: w, height: h } = el.getBoundingClientRect();
-    const este = puntos.filter((q) => q[1] > par.lon).length * 2 > puntos.length;
-    return { dx: este ? -1 : 1, w, h, extra: este ? { izq: w + HUECO_VENTANA } : { der: w + HUECO_VENTANA } };
-  }
-  function apartarVentana(v, par, { dx, w, h }) {
     v.__antes ??= { offset: v.options.offset, autoPan: v.options.autoPan };
+    v.options.autoPan = false;
+    el.classList.add('al-lado');                     // sin el pico: ya no apunta a la parada desde arriba
+    v.update();                                      // Leaflet rehace su ancho (y el texto se reparte en líneas): se mide lo definitivo
+    const { width: w, height: h } = el.getBoundingClientRect();
+    const mb = parseFloat(globalThis.getComputedStyle?.(el).marginBottom) || 0;     // leaflet.css: 20 px bajo la ventana (donde iba el pico)
+    const este = puntos.filter((q) => q[1] > par.lon).length * 2 > puntos.length;
+    return { dx: este ? -1 : 1, w, h, mb, extra: este ? { izq: w + HUECO_VENTANA } : { der: w + HUECO_VENTANA } };
+  }
+  // Leaflet pone el borde de abajo de la ventana en la parada + offset.y − su margen de abajo: centrada en la parada, sin pasar de lo visible
+  function apartarVentana(v, par, { dx, w, h, mb }) {
     const { caja, m } = rectVisible(mapa), sy = mapa.latLngToContainerPoint([par.lat, par.lon]).y;
-    const abajo = Math.min(Math.max(h / 2, m.arriba + 8 + h - sy), caja.height - m.abajo - 8 - sy);     // el borde de abajo, desde la parada
+    const abajo = Math.min(Math.max(h / 2, m.arriba + 8 + h - sy), caja.height - m.abajo - 8 - sy) + mb;
     Object.assign(v.options, { offset: [dx * (w / 2 + HUECO_VENTANA), Math.round(abajo)], autoPan: false });
     v.update();
   }
