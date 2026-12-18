@@ -1130,6 +1130,61 @@ console.log(JSON.stringify({ htmlMarca: html.attrs['aria-current'] ?? null, marc
 """
 
 
+class TestDatosYFuentes312(unittest.TestCase):
+    """#312 (Premios Open Data Euskadi, a1 y f2): Información dice de dónde sale cada dato, con qué licencia y su enlace, en las
+    tres lenguas; el pie del mapa nombra Open Data Euskadi y Moveuskadi (no solo Dbus) y lleva a esa sección."""
+
+    MOVEUSKADI = ('https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-'
+                  'horarios-paradas-calendario-tarifas-etc/')
+
+    def fuentes(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        info = html.split('id="vista-info"')[1].split('</section>')[0]
+        return info, {re.search(r'href="([^"]+)"', li).group(1): li
+                      for li in re.findall(r'<li>(.*?)</li>', info.split('<ul class="info-fuentes">')[1].split('</ul>')[0])}
+
+    def test_cada_fuente_con_lo_que_aporta_su_licencia_y_su_enlace_en_tres_lenguas(self):
+        info, fuentes = self.fuentes()
+        titulo = re.search(r'<h2 id="info-datos" tabindex="-1">(.*?)</h2>', info)
+        self.assertIsNotNone(titulo, 'la sección «Datos y fuentes» tiene un ancla para el pie del mapa')
+        for idioma, texto in (('es', 'Datos y fuentes'), ('eu', 'Datuak eta iturriak'), ('en', 'Data and sources')):
+            self.assertIn(f'<span lang="{idioma}">{texto}</span>', titulo.group(1))
+        licencia = {'es': 'Licencia CC BY 4.0', 'eu': 'CC BY 4.0 lizentzia', 'en': 'Licence: CC BY 4.0'}
+        esperado = {
+            self.MOVEUSKADI: licencia,                    # comprobada en su ficha de Open Data Euskadi
+            'https://data.renfe.com/': licencia,          # conjuntos de gtfsrt.renfe.com en Renfe Data: CC-BY-4.0
+            'https://www.dbizi.eus/': {'es': 'Licencia sin confirmar', 'eu': 'Lizentzia baieztatu gabe', 'en': 'Licence not confirmed'},
+            'https://dbus.eus/es/category/avisos/': {'es': 'No son datos abiertos', 'eu': 'Ez dira datu irekiak', 'en': 'Not open data'},
+            'https://www.openstreetmap.org/copyright': {'es': 'Licencia ODbL', 'eu': 'ODbL lizentzia', 'en': 'Licence: ODbL'},
+            'https://openfreemap.org': {'es': 'OpenStreetMap (ODbL)', 'eu': 'OpenStreetMap-eko datuekin (ODbL)', 'en': 'OpenStreetMap data (ODbL)'},
+        }
+        for url, textos in esperado.items():
+            self.assertIn(url, fuentes, f'falta la fuente {url}')
+            li = fuentes[url]
+            for idioma, texto in textos.items():
+                trozo = re.search(f'<span lang="{idioma}">— ([^<]+)</span>', li)
+                self.assertIsNotNone(trozo, f'{url}: sin texto en {idioma}')
+                self.assertIn(texto, trozo.group(1), f'{url} ({idioma})')
+                self.assertGreater(len(trozo.group(1).split('.')[0]), 15, f'{url} ({idioma}): dice qué aporta')
+        for li in fuentes.values():
+            for a in re.findall(r'<a [^>]*>', li):
+                self.assertRegex(a, r'href="https://[^"]+" target="_blank" rel="noopener"', 'enlaces externos en pestaña nueva')
+        self.assertNotIn('Fuentes y licencias', info, 'un solo título para las fuentes')
+
+    def test_el_pie_del_mapa_nombra_el_catalogo_y_lleva_a_datos_y_fuentes(self):
+        mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn("addAttribution(`<a href=\"#\" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`)", mapa)
+        self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Datuak: Open Data Euskadi · Moveuskadi'", i18n)
+        self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Data: Open Data Euskadi · Moveuskadi'", i18n)
+        self.assertIn("getElementById('info-datos')", mapa, 'el enlace lleva a la sección, no al principio de Información')
+        self.assertIn('>Open Data Euskadi · Moveuskadi</a>', html.split('class="atribucion"')[1].split('</p>')[0])
+        for viejo in ('Datos: operadores', 'Dbus / Open Data Euskadi'):
+            for nombre, texto in (('mapa.js', mapa), ('i18n.js', i18n), ('index.html', html)):
+                self.assertNotIn(viejo, texto, f'{nombre}: queda el pie antiguo «{viejo}»')
+
+
 class TestInformacionJs(unittest.TestCase):
     """L1 (#162, Q28 b): el idioma se marca y se cambia solo desde los botones, no desde <html data-idioma>."""
 

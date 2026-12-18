@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.85.0] · 18/12/2026 · «Datos y fuentes»: de dónde salen los datos de la app, con su licencia
+- En Información hay una sección nueva, «Datos y fuentes», en castellano, euskera e inglés. Dice qué aporta cada fuente
+  (Moveuskadi en Open Data Euskadi, Renfe, dBizi, los avisos de dbus.eus, OpenStreetMap y OpenFreeMap), con su licencia y
+  su enlace. Cuando una licencia no está confirmada, lo dice.
+- El pie del mapa dice «Datos: Open Data Euskadi · Moveuskadi» y lleva a esa sección (#312).
+- En el ordenador, el enlace «Información» del pie no hacía nada; ahora abre Información.
+
 ## [0.84.2] · 18/12/2026 · El aviso de acercar el mapa ya no tapa «Activar ubicación»
 - En el móvil, el aviso «Acerca el mapa para ver las paradas» salía en la misma fila que el botón de ubicación y, sin
   ubicación, tapaba la píldora «Activar ubicación». Ahora baja justo debajo de esa fila, sin tocar tampoco la «i» de

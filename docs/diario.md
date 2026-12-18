@@ -7,6 +7,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — «Datos y fuentes» a la vista (0.85.0, #380, #312; premios #331, punto 1 de la lista B)
+
+- **Qué:** frontend-fichas-1 añade la sección en Información y cambia el pie del mapa. El revisor comprobó cada licencia en su fuente: Moveuskadi y Renfe son CC BY 4.0 (Renfe, en la API de data.renfe.com; en la parte A de #305 figuraba «sin verificar», así que hay que corregirlo en la memoria). dBizi no declara licencia y figura «sin confirmar». Los 8 enlaces responden.
+- **Revisor:** APROBADO tras el pase visual, sacado después del despliegue de las 04:00 para no coincidir con él.
+- **Probador:** APTO en 16 casos. Sus propuestas, para otro PR:
+  - el interlineado irregular de la lista, que viene de la regla de 44 px;
+  - el pie del ordenador a 9 px;
+  - nombrar Open Data Euskadi arriba, en «Sobre el proyecto»;
+  - enlazar las licencias.
+- **Proceso:** dos esperas de fusión encadenadas se bloquearon entre sí, porque `pgrep -f` encontraba la línea de órdenes de la otra. Desde ahora, una sola cadena por tanda.
+
 ## 18/12/2026 — El aviso de zoom deja libre «Activar ubicación» (0.84.2, #377, #368 paso 3)
 
 - **Qué:** frontend-cerca-1 baja en el móvil `#aviso-zoom` bajo la fila de ⌖, a 68 px. Humo nuevo `comprobar_aviso_no_tapa_activar`.
