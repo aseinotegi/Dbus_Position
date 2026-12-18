@@ -4619,6 +4619,17 @@ console.log(JSON.stringify({ centrar, origenes, textos, validacion, titulos, tar
 """
 
 
+# #386: lo que se retiró de Cerca con la caja «Desde dónde / A dónde» (y sus textos)
+RETIRADOS_386 = ('cerca-donde', 'cerca-usar-yo', 'cerca-reintentar', 'cerca-acciones', 'adv-usar-yo')
+
+
+def sin_retirados_386(prueba, motivo):
+    html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+    prueba.assertEqual([x for x in RETIRADOS_386 if f'id="{x}"' in html], [], motivo)
+    i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+    prueba.assertEqual([x for x in ('Usar mi ubicación', 'Volver a buscar mi ubicación') if f"'{x}':" in i18n], [], motivo)
+
+
 class TestCercaDesdeUnLugar(unittest.TestCase):
     """A9-1 (#176): Cerca desde un lugar elegido, sin ubicación. El lugar nunca es `estado.yo`."""
 
@@ -4691,6 +4702,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertEqual(e['foco'], ['#cerca-nota'], 'tras la acción, el foco va a la nota')
         # #386: el lugar lo dice la línea «Desde dónde» de la caja: ni «Cerca de …» ni «Usar mi ubicación» bajo la lista
         self.assertEqual((e['panelOculto'], e['dinosOculto']), (True, True))
+        sin_retirados_386(self, 'con un lugar elegido no queda ningún botón para cambiarlo fuera de la caja')
 
     def test_el_arranque_es_un_panel_utilizable_y_cada_error_dice_lo_suyo(self):
         f = self.s['flujo']
@@ -4701,6 +4713,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertIn('No hemos podido obtener', f['falloSinPosicion']['nota'])
         self.assertEqual(self.s['flujo']['noDisponible']['u'], 'no-disponible')
         self.assertIn('Aquí no se puede', self.s['flujo']['noDisponible']['nota'])
+        sin_retirados_386(self, 'sin «Volver a buscar mi ubicación»: tras un error, el botón de ubicación del mapa (#386)')
 
     def test_si_llega_la_ubicacion_con_la_lista_del_lugar_no_cambia_y_se_ofrece_usarla(self):
         f = self.s['flujo']
@@ -4712,9 +4725,11 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertEqual((u['origen'], u['modo']), ('gps', 'gps'))
         self.assertTrue(u['punto'] and u['clave'], 'el lugar queda como «último lugar»')
         self.assertEqual(u['nota'], 'Cerca de ti', '#349: sin «· a menos de 1 km»; la nota solo la oye el lector')
+        sin_retirados_386(self, 'con la ubicación llegada, la lista no ofrece «Usar mi ubicación»: es el botón del mapa (#386)')
 
     def test_sin_origen_dinos_donde_estas_abre_desde_donde(self):
         self.assertEqual(self.s['flujo']['dinos'], {'visible': True, 'pedidos': ['dinos']}, 'pide «¿Dónde estás?» con el evento garaiz:donde')
+        sin_retirados_386(self, 'sin origen, «Dinos dónde estás» es el único botón de Cerca')
 
     def test_si_la_ubicacion_llega_fuera_de_cerca_el_lugar_sigue_mandando(self):
         f = self.s['flujo']
@@ -4761,6 +4776,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         m = self.s['flujo']['madridConLugar']
         self.assertEqual(m, {'misma': True, 'clave': True, 'punto': True, 'origen': 'lugar'},
                          'la condición es «ubicación útil» (dentro de Gipuzkoa), no que exista estado.yo')
+        sin_retirados_386(self, 'el lugar se cambia en la caja, no con «Cerca de …» bajo la lista')
 
     def test_la_marca_del_lugar_queda_sobre_la_hoja_sin_cambiar_el_zoom(self):
         s = self.s['flujo']['sobreLaHoja']
@@ -4793,6 +4809,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         for lengua, (parada, mapa) in esperado.items():
             c = self.s['cercaDe'][lengua]
             self.assertEqual((c['parada']['fila'], c['mapa']['fila']), (parada, mapa), f'{lengua}: «Cerca de …» de la nota del lugar')
+            sin_retirados_386(self, '«Cerca de …» ya no es un botón (#cerca-donde): lo dice la nota')
             for texto in (c['parada']['nota'], c['mapa']['nota']):
                 self.assertNotIn({'es': 'Junto a', 'eu': 'ondoan', 'en': 'Next to'}[lengua], texto, f'{lengua}: la nota tampoco lo repite')
 
@@ -4812,6 +4829,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertEqual(eu['fuera'], 'Gipuzkoatik kanpo zaude: aukeratu leku bat bertako geltokiak ikusteko.')
         self.assertEqual(en['fuera'], 'You are outside Gipuzkoa: choose a place to see its stops.')
         self.assertEqual((eu['cambiar'], en['cambiar']), ('Gros inguruan', 'Near Gros'), '#349: la nota del lugar es «Cerca de …»')
+        sin_retirados_386(self, 'los textos de los botones retirados se fueron con ellos')
         self.assertEqual((eu['nombre'], en['nombre']), ('Maparen erdigunea', 'Centre of the map'))
         self.assertEqual((eu['uno'], eu['varios']), ('Geltoki 1 aukeratutako lekuaren inguruan', '4 geltoki aukeratutako lekuaren inguruan'))
         self.assertEqual((en['uno'], en['varios']), ('1 stop near the chosen place', '4 stops near the chosen place'))
@@ -5346,6 +5364,7 @@ class TestOrigenUnico295(unittest.TestCase):
             self.assertNotIn('min a pie', texto)
         self.assertTrue(f['afinar'] and f['panel'])
         self.assertEqual((f['circulos'], f['puntos']), (1, 0), 'la zona es un círculo del tamaño del error, no un punto')
+        sin_retirados_386(self, 'con la zona aproximada, «Afinar» y la píldora «Seleccionar en el mapa»; ningún botón de cambiar de lugar')
         a = self.s['flujo']['afinar']
         self.assertEqual(a['pedidos'], ['afinar'], '«Afinar» abre «¿Dónde estás?» (garaiz:donde)')
         self.assertEqual(a['ayuda'], 'Para afinar, activa la ubicación precisa del móvil.', 'sin selector que lo atienda, dice cómo afinar')
@@ -5376,6 +5395,7 @@ class TestOrigenUnico295(unittest.TestCase):
             self.assertEqual(x['origen'], 'lugar')
             self.assertEqual(x['nota'], 'Cerca de Gros', '#349: sin «· a menos de 1 km»; la nota solo la oye el lector')
         self.assertEqual(f['modo'], 'lugar')
+        sin_retirados_386(self, 'con el lugar mandando, volver a tu posición es el botón de ubicación del mapa, no «Usar mi ubicación» (#386)')
         b = self.s['flujo']['trasBoton']
         self.assertEqual(b['origen'], 'gps')
         self.assertTrue(b['nota'].startswith('Cerca de ti'))
