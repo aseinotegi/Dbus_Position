@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — «›» en las paradas de una línea (0.90.1, #402)
+
+- **Qué:** frontend-fichas añade, por la propuesta 1 del probador de #399, un «›» con `aria-hidden` y la fila entera como botón (`::after`). El nombre accesible sigue siendo «Ver {p} en el mapa».
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO. Propone, sin bloquear, que el contorno de foco rodee la fila entera, como pasa en `li:has(:focus-visible)`.
+
 ## 18/12/2026 — Cifra pública de precisión (#401; #316) y orden urgente #400
 
 - **#401 (modelos-evaluador):**

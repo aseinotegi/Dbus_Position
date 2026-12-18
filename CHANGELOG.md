@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.90.1] · 18/12/2026 · Las paradas de una línea se ven tocables
+- En «Todas las paradas y recorrido», cada parada lleva un «›» al final y responde en toda la fila (nombre, minutos o
+  flecha): se ve que se puede tocar para abrirla en el mapa (#391).
+
 ## [0.90.0] · 18/12/2026 · De la lista de paradas de una línea, directo al mapa
 - En «Líneas», dentro de una línea, «Todas las paradas y recorrido»: tocar cualquier parada abre el mapa con esa parada
   en el centro y su ficha abierta, sobre el recorrido de la línea. Atrás te devuelve a la lista tal como estaba (#391).
