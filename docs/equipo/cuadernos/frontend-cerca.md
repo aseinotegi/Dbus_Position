@@ -20,11 +20,10 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250, una
   constante), `lugar` (elegido, o la zona aproximada: `aproximada: true`, círculo `.zona-aprox`, aviso y «Afinar») o `ninguno`
   (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en Gipuzkoa** (`plataforma.origen.modo`;
-  tras ⌖ sin ella, `estado.gpsPendienteHasta`, 30 s, ver la tabla del estratega en #322); el lugar ya no se borra («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
+  tras ⌖ sin ella, `estado.gpsPendienteHasta`, 30 s, tabla del estratega en #322); el lugar no se borra. `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
   `pedirDonde` devuelve si alguien marcó `detail.atendido`; sin panel, «Afinar» explica cómo afinar. El centro del mapa ya no se elige (#322).
 - **Filas del viaje** (#234, #236, #247; «Cuándo» con la hora de `Europe/Madrid`, #209): orden por llegada (`ordenarOpciones`, índices en `v.datos.itinerarios`); cada 30 s
-  (`crearRevision`) se marcan las que ya no dan tiempo sin cambiar altos; ↻ junto a `#hoja-asa`. La lista nunca se pide sola.
-- **Lo que sale del móvil**: plan con `fecha`, `hora` y 5 decimales (#209); buscador, `cerca` a 3 (#250). Carga (#140): esqueleto, lo viejo sin etiqueta.
+  (`crearRevision`) se marcan las que ya no dan tiempo; ↻ junto a `#hoja-asa`. Plan con `fecha`, `hora` y 5 decimales; buscador, 3 (#250).
 
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
@@ -75,6 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   a 360 y 390** (probador de #389: Destino salía por arriba; `ResizeObserver`). Una relajación del humo, acotada al caso justo (revisor de #389).
 - **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError`). Probar `humo.py` como guion; importarlo lo esconde.
 - **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN` en vez de `od.`, #386): la prueba pasaba sin probar.
-  Comprobar que el arnés falla con el código roto (la guarda de #361 rota da 290 violaciones en `guardaTodos`; sana, 0).
+  Comprobar que el arnés falla con el código roto (guarda de #361 rota: 290 violaciones en `guardaTodos`). El DOM falso no enfoca lo oculto.
+- **Reutilizar una clase arrastra sus reglas** (#386, humo completo): las filas fijas con `lugar-lista` paraban Escape como si fueran sugerencias.
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas; #361). Tres idiomas (#209).
