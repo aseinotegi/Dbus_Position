@@ -5641,10 +5641,11 @@ def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
 
 
 # ==== #368 (3) (frontend-cerca): el aviso «Acerca el mapa para ver las paradas» no tapa «Activar ubicación» ni los controles de arriba. En
-# Mapa, a zoom 13 (el aviso se ve), en el móvil a 360 y 390 px, con y sin ubicación: ninguna caja de .controles-arriba se cruza con la suya
+# Mapa, a zoom 13 (el aviso se ve), en el móvil a 360 y 390 px, con y sin ubicación: nada de lo que flota sobre el mapa (los controles y la
+# «i» de los créditos, el selector de planifica.js) se cruza con su caja
 JS_AVISO_ACTIVAR = """() => { const c = (e) => { const r = e.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, id: e.id || e.className }; };
   const a = document.querySelector('#aviso-zoom');
-  return { aviso: a.checkVisibility() ? c(a) : null, controles: [...document.querySelectorAll('.controles-arriba .control')].filter((e) => e.checkVisibility()).map(c),
+  return { aviso: a.checkVisibility() ? c(a) : null, controles: [...document.querySelectorAll('.controles .control, .leaflet-control-attribution')].filter((e) => e.checkVisibility()).map(c),
     pildora: document.querySelector('#btn-ubicacion').classList.contains('pildora') }; }"""
 
 

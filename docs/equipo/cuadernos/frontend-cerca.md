@@ -34,7 +34,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
   (`Retry-After`), como mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
-- **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son; cada capa en su pane (#217); `trazoPie` (#255).
+- **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son; cada capa en su pane (#217); el humo nunca da `None` (#256).
 - **Madrugada y hora pasada** (#204, #247): 24:21 es 00:21 «(+1 día)»; hora pasada → mañana; «Actualizar» con el momento pasado → «Ahora».
 - **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes. Un nombre largo
   baja la distancia a la segunda línea: aceptado por el probador (#361), mejor que cortar con «…».
@@ -46,7 +46,6 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **`i18n.js` en el tope de 400 líneas**: al retirar una pieza, quita sus textos (C quitó los del selector viejo: 10 claves sin uso).
 
 ## Errores que no se repiten
-- Capas por pane (#217); un ayudante del humo nunca da `None` (#256); tocar filas que cambian de sitio al ordenar (#236).
 - **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
   lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
@@ -75,6 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   sin más y luego tras ⌖ sin permiso). Una sola guarda, `od.origenParaPedir()`, justo antes de `/api/plan/planificar`: el origen solo sale
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
 - **Lo que flota en el mapa se mide contra los controles de cada estado** (#368, probador): el aviso de zoom compartía fila con ⌖ y, al
-  volverse ⌖ la píldora «Activar ubicación», la tapaba. En el móvil, bajo la fila (68 px). Humo `comprobar_aviso_no_tapa_activar`.
+  volverse ⌖ la píldora «Activar ubicación», la tapaba. En el móvil, bajo la fila (68 px). Humo `comprobar_aviso_no_tapa_activar`: mide
+  contra TODO lo que flota (`'.controles .control, .leaflet-control-attribution'`, como planifica.js), no solo los controles (revisor).
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).
