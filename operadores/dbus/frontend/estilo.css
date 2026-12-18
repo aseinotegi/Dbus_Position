@@ -1379,7 +1379,7 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .vl-sentidos.muchos .vl-sentido, .adonde input, .adv-hora-campo input { border-color: var(--borde-control); }
 /* Enlaces de «Datos y fuentes»: 44 px de toque con relleno que el margen negativo devuelve, sin separar las líneas (#331, probador) */
 .info-fuentes a { display: inline-block; padding: 11px 6px; margin: -11px -6px; }
-.info-fuentes li { min-height: 44px; }   /* una fuente de una sola línea no deja su toque encima del de la siguiente */
+.info-fuentes li + li { margin-top: 22px; }   /* 11 + 11 px de relleno: los toques de dos fuentes se tocan sin montarse, con la misma separación siempre */
 .leaflet-container a.leaflet-popup-close-button { width: 44px; height: 44px; font: 24px/44px Tahoma, Verdana, sans-serif; }
 .popup-parada .parada-card h3 { padding-right: 22px; }        /* la ★ no queda bajo la × de 44 px */
 /* La «i» de «Acerca de los datos», fuera del <summary> (un botón dentro de otro no lo leen bien los lectores) */

@@ -1193,11 +1193,11 @@ class TestParaQueSirve331(unittest.TestCase):
     TITULO = {'es': 'Para qué sirve', 'eu': 'Zertarako balio du', 'en': 'What it is for'}
     HECHOS = {
         'es': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'urbanos', 'dBizi', 'gratis', 'no pide cuenta', 'sin compartir tu ubicación',
-               'euskera, castellano e inglés', 'texto grande', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
+               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'fáciles de tocar', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
         'eu': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'hiri-autobusak', 'dBizi', 'Doakoa', 'ez du konturik', 'kokapena partekatu gabe',
-               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
+               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
         'en': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'town buses', 'dBizi', 'free', 'no account', 'without sharing your location',
-               'Basque, Spanish and English', 'large text', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
+               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'easy to tap', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
     }
 
     def bloque(self, idioma):
@@ -1225,12 +1225,15 @@ class TestParaQueSirve331(unittest.TestCase):
 
     def test_enlaces_de_datos_y_fuentes_sin_separar_las_lineas(self):
         # Probador de #312: con `min-height: 44px` en los enlaces cada línea con enlace se separaba de las demás. El toque sigue
-        # midiendo 44 px (relleno que el margen negativo devuelve; lo mide el humo) y cada fuente ocupa al menos 44 px
+        # midiendo 44 px (relleno que el margen negativo devuelve; lo mide el humo). Probador de #382: `li { min-height: 44px }`
+        # dejaba una línea en blanco bajo las fuentes de una sola línea; la separación entre fuentes es un margen igual (el humo
+        # mide que todos los huecos sean iguales)
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         reglas = ' '.join(re.findall(r'\.info-fuentes a \{([^}]*)\}', css))
         self.assertNotIn('min-height', reglas)
         self.assertIn('padding: 11px 6px; margin: -11px -6px;', reglas)
-        self.assertIn('.info-fuentes li { min-height: 44px; }', css)
+        self.assertNotRegex(css, r'\.info-fuentes li[^{]*\{[^}]*min-height', 'una altura mínima deja huecos según las líneas')
+        self.assertIn('.info-fuentes li + li { margin-top: 22px; }', css)
 
 
 class TestInformacionJs(unittest.TestCase):

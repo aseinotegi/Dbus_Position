@@ -51,7 +51,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 
 ## Errores que no se repiten
 - `min-height: 44px` en enlaces dentro del texto separaba cada línea con enlace (probador de #312): relleno con margen negativo
-  (`padding: 11px 6px; margin: -11px -6px`, inline-block) y `li { min-height: 44px }` para que dos toques no se monten (#331).
+  (`padding: 11px 6px; margin: -11px -6px`, inline-block) y `li + li { margin-top: 22px }` para que dos toques no se monten.
+- `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
+  quedaba con una línea en blanco debajo. Separar con un margen igual; el humo mide el hueco entre el **texto** de cada `li`
+  (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
+- Verbos con las metas de los ODS: «contribuye a», no «responde a» (son compromisos de los Estados; #382).
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.

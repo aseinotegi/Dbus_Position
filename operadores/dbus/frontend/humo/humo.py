@@ -407,6 +407,21 @@ def comprobar_pie_datos(pag, lengua, capturas=None):
         fallos.append(f'Pie del mapa: «Datos y fuentes» no queda a la vista con el foco ({r})')
     if r['texto'] != FUENTES_TITULO[lengua]:
         fallos.append(f'Datos y fuentes: el título dice {r["texto"]!r}')
+    # #382 (probador): la misma separación entre todas las fuentes (una altura mínima dejaba una línea en blanco bajo las de una
+    # sola línea), y el toque de cada enlace de 44 px sin montarse sobre el de la fuente siguiente
+    # Se mide el texto (no la caja del <li>, que con una altura mínima esconde el hueco dentro)
+    m = ev("""(() => { const li = [...document.querySelectorAll('.info-fuentes li')].map((e) => {
+        const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), rs = [];
+        while (w.nextNode()) { if (!w.currentNode.parentElement.checkVisibility() || !w.currentNode.nodeValue.trim()) continue;
+          const r = document.createRange(); r.selectNodeContents(w.currentNode); rs.push(...r.getClientRects()); }
+        return { top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)) }; });
+      const huecos = li.slice(1).map((r, i) => Math.round((r.top - li[i].bottom) * 10) / 10);
+      const a = [...document.querySelectorAll('.info-fuentes li > a:first-child')].map((e) => e.getBoundingClientRect());
+      return { huecos, bajos: a.filter((r) => r.height < 43.5).length, montados: a.slice(1).filter((r, i) => r.top < a[i].bottom - 1).length }; })()""")
+    if m['huecos'] and max(m['huecos']) - min(m['huecos']) > 1:
+        fallos.append(f'Datos y fuentes ({ancho} px): separación desigual entre fuentes {m["huecos"]}')
+    if m['bajos'] or m['montados']:
+        fallos.append(f'Datos y fuentes ({ancho} px): enlaces de menos de 44 px o con el toque montado ({m})')
     if capturas:
         pag.screenshot(path=f'{capturas}/pie-datos-{lengua}-{ancho}-info.png')
     pag.click('.pestana-app[data-vista="mapa"]')
