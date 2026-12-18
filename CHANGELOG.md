@@ -4,6 +4,9 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.94.4] · 18/12/2026 · La ficha de una parada con muchas líneas cabe en el ordenador
+- En el ordenador, la ventana de una parada con muchas líneas ya no se sale por arriba: tiene un tope de alto, enseña el nombre y se desplaza por dentro (#405).
+
 ## [0.94.3] · 18/12/2026 · La parada elegida, marcada; fuera «Acerca el mapa»
 - La parada elegida se marca con un halo y queda por encima de su ficha, también al abrirla por su enlace o desde el QR de la marquesina (#391).
 - Desaparece el aviso «Acerca el mapa para ver las paradas»: no aportaba y tapaba el mapa.
