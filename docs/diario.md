@@ -7,6 +7,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Cambio de idioma sin recarga (0.92.1, #403, orden #400)
+
+- **Qué:** frontend-fichas sustituye el `location.reload()` de `cambiarIdioma` por un cambio en caliente con el evento `garaiz:idioma`.
+- **Revisor (segunda instancia):** BLOQUEADO en la vuelta 1, porque quedaban en castellano los créditos de Leaflet y «Sin resultados». APROBADO en la vuelta 2. Mismo agente de principio a fin.
+- **Probador:** APTO, con 40 cambios de idioma a 360 y a 1280 sin ninguna recarga.
+- **Pendiente:**
+  - frontend-cerca hará que escuchen el evento «Ubicación actual» y los resultados del planificador;
+  - el crédito del fondo propio aún no se traduce;
+  - el director lo validará en Safari de iOS.
+
 ## 18/12/2026 — La ficha de parada enseña el bus de cada línea (0.92.0, #398)
 
 - **Qué:** frontend-mapa (#391 C2). Tocar una línea de la ficha encuadra su bus y añade una línea de estado.

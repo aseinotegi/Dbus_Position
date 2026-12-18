@@ -47,5 +47,11 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
     encuadrePendiente = false;
     if (!estado.mapaTocado && !(estado.yo && zona.contains([estado.yo.lat, estado.yo.lon]))) encuadrarElegidos();
   }
+  // #400: abierta, al cambiar de idioma cambian los textos de cada opción; lo ya elegido se queda
+  globalThis.addEventListener?.('garaiz:idioma', () => {
+    if ($('#bienvenida').hidden) return;
+    const nuevas = new DOMParser().parseFromString(htmlOpcionesBienvenida(), 'text/html');
+    $('#bienvenida-opciones').querySelectorAll('.opcion').forEach((b) => { const n = nuevas.querySelector(`[data-grupo="${b.dataset.grupo}"] .texto`); if (n) b.querySelector('.texto').innerHTML = n.innerHTML; });
+  });
   return { abrirBienvenida, alCargarParadas };
 }

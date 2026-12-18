@@ -6,6 +6,10 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Idioma sin recarga** (#400): `cambiarIdioma` cambia `idioma`/`DICCIONARIO` (`let`), vuelve a traducir lo fijo (`fijos`, con la
+  clave de cada texto y atributo) y lanza `garaiz:idioma`; cada vista repinta lo suyo (app.js, hoja, Información, bienvenida). La
+  recarga perdía la ubicación (Safari vuelve a pedir el permiso), lo abierto y el origen y destino. Texto nuevo que se ponga una vez
+  al arrancar: o lo recoge `traducirPagina` (si es una clave entera) o su módulo escucha `garaiz:idioma`.
 - **Líneas, #391**: «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` y el refresco compara con
   `cercaPintado` (PR A). Desde la parte E va **debajo de Horarios**: al llegar tarde bajaba 103 px los botones bajo el dedo.
   Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
@@ -15,14 +19,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
   #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
-- **#306 aplazado** (rediseño de Cerca, #386/#387): rama `frontend/foco-tapado` sin PR con `comprobar_foco_tapado`. En main no hay
-  ningún foco tapado a 360/390 px; medir con `elementFromPoint` (la geometría sola da falsos positivos: la hoja queda detrás de Líneas).
-- **«Para qué sirve» en Información** (#331, ODS 11.2 y 16.10): solo hechos que el repo demuestra (transportes de `GRUPOS`,
-  sin cuenta, sin ubicación, tres lenguas, axe WCAG 2.1 A/AA y 44 px del humo). `TestParaQueSirve331` rechaza cualquier cifra
-  que no sea 11.2, 16.10, 2.1 o 44. La «Privacidad» no se toca: puede leerse como texto legal (es del director).
-- **«Datos y fuentes» en Información** (#312, Premios Open Data Euskadi): cada fuente con qué aporta, licencia y enlace;
-  ancla `#info-datos`. El pie del mapa es un solo enlace «Datos: Open Data Euskadi · Moveuskadi» que lleva ahí (`irAFuentes`
-  en mapa.js), también en el ordenador, donde el antiguo «Información» del pie no tenía manejador y no hacía nada.
+- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría sola.
+- **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
+  2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
+  fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
 - **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
   (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
   justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`.
@@ -51,7 +51,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Más de 12 líneas a `/api/plan/favoritas`** dan 422 (#163): siempre en tandas. **Foco al quitar** (#174): nunca a `body`.
-- **Topes de líneas** (test_frontal): `app.js` 300 (está lleno: cablear en las líneas que ya existen), el resto 400.
+- **Topes de líneas** (test_frontal): `app.js` 300 (va por 293), el resto 400 (i18n.js, 399).
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)` para probar refrescos de 30 s sin esperar.
   El manejador de `page.route` recibe `(route, request)`: con parámetros por defecto, poner `*_` en medio.
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
@@ -64,7 +64,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
   quedaba con una línea en blanco debajo. Separar con un margen igual; el humo mide el hueco entre el **texto** de cada `li`
   (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
-- Verbos con las metas de los ODS: «contribuye a», no «responde a» (son compromisos de los Estados; #382).
+- Dar por traducido el pie del mapa con el idioma en caliente (#403, revisor): Leaflet rehace su atribución y no pasa por
+  `data-i18n` ni por `fijos`; se quedaba en castellano. Lo que pinta Leaflet (o un innerHTML que se rehace) escucha `garaiz:idioma`
+  (`removeAttribution`/`addAttribution`). El castellano se vigila también **después** del cambio: `castellano_tras_cambio` del humo.
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
@@ -73,8 +75,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   seguido, barra de seguir) cambian en el mismo PR.
 - Un nombre o estado accesible que vale en el móvil y no en el ordenador (#270): a ≥ 900 px la lista no se oculta, así que el
   asa no lleva `aria-expanded`, ni nombre propio, ni foco (`ponerAsa` en hoja.js; el humo lo mide a 1280 px).
-- Regla de tinta (decisión del equipo con el probador, #270): si oscurecer ≤ 10 % basta para el blanco, blanco; si no, oscura.
-- Bajar código de prueba de un CDN sin huella (#270): axe-core lleva versión y SHA-384 fijos (`axe_verificado`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
   recortar solo al añadir.
