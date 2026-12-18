@@ -10,10 +10,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan`, el punto del plan de cada instante a
   50 km/h como mucho desde `estado.recibido`; sin plan, la persecución. Es la regla que simula el evaluador (ficha P2): cambiarla
   aquí obliga a cambiarla allí. Probada con una «película» a 60 fps en `TestPlanPorTiempo`.
-- **Una cara por operador en las pilas** (#198): `carasPila` pinta primero una de cada operador y rellena hasta 3. El humo
-  `comprobar_pilas_reales` recorre el árbol de markercluster (z15–z19) con las paradas reales.
-- **Encuadre del viaje** (#209): zoom mínimo `ZOOM_MIN_VIAJE` (8) y sin límites durante el viaje; se reencuadra con cada
-  cambio de tamaño de la hoja durante 2 s y cualquier gesto cancela lo pendiente.
+- **Una cara por operador en las pilas** (#198): `carasPila`, una por operador y hasta 3; humo `comprobar_pilas_reales`.
+- **Encuadre del viaje** (#209): zoom mínimo 8, sin límites; reencuadre 2 s con la hoja salvo gesto.
 - **Chincheta como en Uber** (#386, sustituye al «toca y cae» de #349): un `div` fijo en el centro de lo visible (`centroVisible`,
   contando su barra), con estilos en línea desde `chincheta.js` (index.html y estilo.css eran de otro PR). Nombre recalculado en un
   fotograma por `move`; la región viva solo habla en `moveend` y si cambió. Un click en los panes no llega a Leaflet ni a las marcas:
@@ -72,9 +70,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
 - Probar una función del humo con un guion propio que la importa: estaba tras `if __name__` y la CI cayó (#355). Antes del push,
   `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
-- Pilas solo con casos inventados: #198 solo salía con las paradas reales, en todo el árbol (`_topClusterLevel`). Y sus capas
-  bajo las vías (pane 450) cortaban los glifos: el humo compara los z-index (#197).
+- Pilas solo con casos inventados: #198 solo salía con las paradas reales (`_topClusterLevel`); el humo compara z-index (#197).
 - Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente.
 - Encuadrar «en lo visible» olvidando lo que no es banda (revisor y pase visual, #398): en el ordenador la ventana de la parada va encima
   de ella y tapaba al bus que llega desde arriba (se aparta al lado, `apartarVentana`); la píldora «Activar ubicación» tapaba la parada
   (`bajoPildora`); y con 4 filas y el tope del 45 % la línea de estado quedaba bajo el pliegue (`sticky`). Pase visual a 360, 900 y 1280.
+- **Medir antes de escribir el texto que hace crecer** (revisor, #398 vuelta 2): la línea de estado (~44 px) se escribía después de encuadrar
+  y de apartar la ventana; la hoja tapaba la parada a 390 px y la ventana, anclada por abajo, se metía bajo la cabecera. Primero
+  `marcarFicha`, luego `update()` y medir; y la ventana de Leaflet lleva 20 px de `margin-bottom` (leaflet.css). La DOM falsa debe crecer.
