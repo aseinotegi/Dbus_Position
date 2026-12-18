@@ -7,6 +7,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — La guarda de llegada de #343 no pasa en investigación (#375)
+
+- **Qué:** el evaluador aplica la guarda registrada (punto 4 de la adenda 2 de P2). LL-ANTES empeora +0,83 pp, frente a un límite de 0,2. Por día, de +0,70 a +1,09 pp, frente a 0,5. En la peor línea, +2,95 pp, frente a 2. El error medio no cambia. #343 no se fusiona tal cual. Una posible compensación es el margen prudente de #271, que queda para cuando se cierre la reserva actual.
+- **Revisor:** APROBADO. Las cifras coinciden con las salidas privadas, y estas no están en el repositorio.
+
 ## 18/12/2026 — Elección de P3 en investigación: ninguna variante cumple (#374, #358)
 
 - **Qué:** queda registrada la medida de V1–V3 en la ventana de investigación. V1 falla B y E; V2 y V3 fallan A, B y E. Por eso no se elige ninguna, y el plan sigue apagado.
