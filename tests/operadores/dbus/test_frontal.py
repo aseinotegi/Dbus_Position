@@ -1245,13 +1245,13 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
     TEXTOS = {
         'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
                                  '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'usan Chromium', 'solo la ha probado el autor, a mano', 'alto contraste', 'se pisan',
-                                 'letra del sistema muy grande', 'tapen el elemento enfocado (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
+                                 'letra del sistema muy grande', 'no tapen el elemento enfocado. Además', 'último GPS', 'sin un borde con contraste suficiente')),
         'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
                                    '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'Chromium erabiltzen', 'egileak bakarrik probatu du, eskuz', 'kontraste handiko', 'elkarren gainean',
-                                   'letra oso handia', 'ez estaltzea (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
+                                   'letra oso handia', 'ez estaltzea ere. Gainera', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
         'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
                                  '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'use Chromium', 'only the author has tried it, by hand', 'high-contrast', 'talk over each other',
-                                 'very large system text', 'hide the focused element (pending)', 'last GPS fix', 'without a border of enough contrast')),
+                                 'very large system text', 'never hide the focused element. On top', 'last GPS fix', 'without a border of enough contrast')),
     }
     # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
     PROHIBIDO = re.compile(r'\b(cumple|conforme|conformidad|certificad|certifica |accesible al 100|betetzen|ziurtatu|complies|compliant|'
@@ -1265,7 +1265,7 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
             seccion = div.split(f'<h2>{titulo}</h2>')[1].split('<h2>')[0]
             for frase in frases:
                 self.assertIn(frase, seccion, f'{idioma}: falta «{frase}»')
-            self.assertGreaterEqual(seccion.count('<li>'), 7, f'{idioma}: las limitaciones conocidas, una por una')
+            self.assertGreaterEqual(seccion.count('<li>'), 6, f'{idioma}: las limitaciones conocidas, una por una')
             self.assertIsNone(self.PROHIBIDO.search(re.sub(r'<[^>]+>', ' ', seccion)), f'{idioma}: no se afirma conformidad')
             self.assertNotIn('mailto:', seccion, f'{idioma}: sin datos de contacto nuevos (remite al de abajo)')
             # Probador de #388: el director la ha probado en su iPhone (diario, v0.67.13), y sin jerga del equipo
@@ -1279,6 +1279,10 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
         self.assertIn('(mínimo 44×44)', humo)
         self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
         self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
+        # #306: dice que se comprueba el foco tapado con el teclado; si el humo deja de hacerlo, mentiría
+        self.assertIn('fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho', humo)
+        for idioma in ('es', 'eu', 'en'):
+            self.assertNotRegex(info.split(f'<div lang="{idioma}">')[1].split('</div>')[0], r'\((pendiente|egiteke|pending)\)', idioma)
 
 
 class TestInformacionJs(unittest.TestCase):

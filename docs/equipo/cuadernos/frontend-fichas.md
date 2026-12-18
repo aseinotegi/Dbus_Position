@@ -16,7 +16,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   centra con `centrarEnVisible` (centrar.js) a zoom 17 al abrir y otra vez cuando la ficha ha cargado (crece y tapa la parada).
   Atrás: capa `'parada-linea'`; la vista oculta pierde el scroll, así que se guarda y se repone, y el foco vuelve al botón.
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
-  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
+  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y sus limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
   #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
 - **Foco tapado** (#306): `comprobar_foco_tapado` del humo tabula 8 pantallas con `elementFromPoint` (la geometría sola engaña).

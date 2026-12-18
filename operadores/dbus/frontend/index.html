@@ -136,13 +136,12 @@
         <p><b>Avisos</b>: las obras, desvíos, paradas trasladadas y ascensores fuera de servicio que publican Dbus y Renfe salen en la ficha de la línea (con un <b>!</b> en Tus líneas) y en la parada afectada, con enlace a la web del operador. Euskotren, Lurraldebus y los urbanos no publican hoy sus avisos en abierto.</p>
         <h2>Accesibilidad</h2>
         <p>Buscamos el nivel AA de las pautas WCAG 2.1. No es una certificación: aquí va lo que comprobamos y lo que sabemos que falta.</p>
-        <p><b>Qué se comprueba</b>: en cada cambio, una prueba automática recorre las pantallas principales en euskera, castellano e inglés, en móvil y ordenador, con la herramienta axe (reglas WCAG 2.1 A y AA), y falla si encuentra un error grave. También comprueba que los botones midan al menos 44 × 44 px y el contraste de bordes, iconos y pestañas. Además, cada cambio visible lo prueba el probador del equipo, un agente de IA, en móvil y ordenador.</p>
+        <p><b>Qué se comprueba</b>: en cada cambio, una prueba automática recorre las pantallas principales en euskera, castellano e inglés, en móvil y ordenador, con la herramienta axe (reglas WCAG 2.1 A y AA), y falla si encuentra un error grave. También comprueba que los botones midan al menos 44 × 44 px y el contraste de bordes, iconos y pestañas, y, en el móvil, que al moverse con el teclado la barra de pestañas o el panel que sube desde abajo no tapen el elemento enfocado. Además, cada cambio visible lo prueba el probador del equipo, un agente de IA, en móvil y ordenador.</p>
         <p><b>Lo que falta o no está probado</b>:</p>
         <ul class="info-limites">
           <li>No se ha probado con lectores de pantalla reales (VoiceOver, TalkBack). Las pruebas automáticas usan Chromium (el motor de Chrome). En un iPhone con Safari solo la ha probado el autor, a mano y sin lector de pantalla.</li>
           <li>Con el modo de alto contraste del sistema, algunos fondos (placas de línea, marcas del mapa y los recuadros grises que salen mientras carga) pueden desaparecer.</li>
           <li>No se ha comprobado si los avisos para el lector de pantalla de Cerca y «¿A dónde vas?» se pisan entre sí.</li>
-          <li>Falta una prueba automática de que, con el teclado, la barra de pestañas o el panel que sube desde abajo no tapen el elemento enfocado (pendiente).</li>
           <li>Con la letra del sistema muy grande, las etiquetas de la barra de pestañas no crecen del todo.</li>
           <li>La marca que señala dónde se recibió el último GPS de cada bus es clara a propósito, y su número no llega al contraste mínimo.</li>
           <li>El campo «¿A dónde vas?» se distingue por su fondo gris, sin un borde con contraste suficiente.</li>
@@ -168,13 +167,12 @@
         <p><b>Oharrak</b>: Dbusek eta Renfek argitaratzen dituzten obrak, desbideratzeak, lekuz aldatutako geralekuak eta matxuratutako igogailuak linearen fitxan agertzen dira (<b>!</b> batekin Zure lineetan) eta ukitutako geltokian, garraiolariaren webgunerako estekarekin. Euskotrenek, Lurraldebusek eta hiri-autobusek ez dituzte gaur egun beren oharrak modu irekian argitaratzen.</p>
         <h2>Irisgarritasuna</h2>
         <p>WCAG 2.1 jarraibideen AA maila bilatzen dugu. Ez da ziurtagiri bat: hemen dago zer egiaztatzen dugun eta zer falta den badakigun.</p>
-        <p><b>Zer egiaztatzen den</b>: aldaketa bakoitzean, proba automatiko batek pantaila nagusiak aztertzen ditu euskaraz, gaztelaniaz eta ingelesez, mugikorrean eta ordenagailuan, axe tresna erabiliz (WCAG 2.1 A eta AA arauak), eta huts egiten du akats larri bat aurkitzen badu. Botoiek gutxienez 44 × 44 px neurtzen dutela eta ertzen, ikonoen eta fitxen kontrastea ere egiaztatzen ditu. Gainera, ikusten den aldaketa bakoitza taldeko probatzaileak probatzen du, IA agente batek, mugikorrean eta ordenagailuan.</p>
+        <p><b>Zer egiaztatzen den</b>: aldaketa bakoitzean, proba automatiko batek pantaila nagusiak aztertzen ditu euskaraz, gaztelaniaz eta ingelesez, mugikorrean eta ordenagailuan, axe tresna erabiliz (WCAG 2.1 A eta AA arauak), eta huts egiten du akats larri bat aurkitzen badu. Botoiek gutxienez 44 × 44 px neurtzen dutela eta ertzen, ikonoen eta fitxen kontrastea ere egiaztatzen ditu, baita, mugikorrean, teklatuarekin mugitzean fitxen barrak edo behetik igotzen den panelak elementu fokuratua ez estaltzea ere. Gainera, ikusten den aldaketa bakoitza taldeko probatzaileak probatzen du, IA agente batek, mugikorrean eta ordenagailuan.</p>
         <p><b>Falta dena edo probatu gabe dagoena</b>:</p>
         <ul class="info-limites">
           <li>Ez da probatu benetako pantaila-irakurgailuekin (VoiceOver, TalkBack). Proba automatikoek Chromium erabiltzen dute (Chromeren motorra). Safari duen iPhone batean egileak bakarrik probatu du, eskuz eta pantaila-irakurgailurik gabe.</li>
           <li>Sistemaren kontraste handiko moduan, atzealde batzuk (linea-plakak, mapako markak eta kargatzen ari denean agertzen diren lauki grisak) desager daitezke.</li>
           <li>Ez da egiaztatu Gertu eta «Nora zoaz?» ataletako pantaila-irakurgailurako oharrak elkarren gainean jartzen diren.</li>
-          <li>Proba automatiko bat falta da: teklatuarekin, fitxen barrak edo behetik igotzen den panelak elementu fokuratua ez estaltzea (egiteke).</li>
           <li>Sistemaren letra oso handia denean, fitxen barrako etiketak ez dira guztiz handitzen.</li>
           <li>Autobus bakoitzaren azken GPSa non jaso zen adierazten duen marka nahita da argia, eta bere zenbakiak ez du gutxieneko kontrasterik.</li>
           <li>«Nora zoaz?» eremua atzealde grisagatik bereizten da, kontraste nahikoko ertzik gabe.</li>
@@ -201,13 +199,12 @@
         <p>Stop, station and line names are shown as each operator publishes them.</p>
         <h2>Accessibility</h2>
         <p>We aim for level AA of the WCAG 2.1 guidelines. This is not a certification: here is what we check and what we know is missing.</p>
-        <p><b>What is checked</b>: with every change, an automatic test goes through the main screens in Basque, Spanish and English, on mobile and desktop, with the axe tool (WCAG 2.1 A and AA rules), and fails if it finds a serious error. It also checks that buttons are at least 44 × 44 px and the contrast of borders, icons and tabs. On top of that, every visible change is tested by the team's tester, an AI agent, on mobile and desktop.</p>
+        <p><b>What is checked</b>: with every change, an automatic test goes through the main screens in Basque, Spanish and English, on mobile and desktop, with the axe tool (WCAG 2.1 A and AA rules), and fails if it finds a serious error. It also checks that buttons are at least 44 × 44 px and the contrast of borders, icons and tabs, and, on mobile, that when moving with the keyboard the tab bar or the panel that slides up from the bottom never hide the focused element. On top of that, every visible change is tested by the team's tester, an AI agent, on mobile and desktop.</p>
         <p><b>What is missing or not tested</b>:</p>
         <ul class="info-limites">
           <li>It has not been tested with real screen readers (VoiceOver, TalkBack). The automatic tests use Chromium (the engine behind Chrome). On an iPhone with Safari, only the author has tried it, by hand and without a screen reader.</li>
           <li>In the system's high-contrast mode, some backgrounds (line badges, map markers and the grey boxes shown while loading) may disappear.</li>
           <li>We have not checked whether the screen-reader announcements in Nearby and “Where are you going?” talk over each other.</li>
-          <li>There is no automatic test yet that, with the keyboard, the tab bar or the panel that slides up from the bottom never hide the focused element (pending).</li>
           <li>With very large system text, the labels of the tab bar do not grow all the way.</li>
           <li>The marker showing where each bus's last GPS fix was received is light on purpose, and its number does not reach the minimum contrast.</li>
           <li>The “Where are you going?” field stands out by its grey background, without a border of enough contrast.</li>
