@@ -267,6 +267,18 @@ filas.forEach((f, k) => { f.closest = (q) => (q.includes('#hoja-parada') ? lista
 tocar(2);                                           // la tercera (sin viaje): de 590 a 646, bajo la línea de estado
 out.filaEntera = { scroll: lista.scrollTop, fila: filas[2].getBoundingClientRect(), pie: estadoEl.getBoundingClientRect().top, texto: estadoEl.textContent };
 tocar(2);
+// (e) Revisor, #398 vuelta 4: con una fila elegida, la persona baja por la lista y los datos nuevos no la devuelven a la fila
+filas.forEach((f, k) => { f.getBoundingClientRect = () => caja(0, 560 + 60 * k - lista.scrollTop, ANCHO, 616 + 60 * k - lista.scrollTop); });
+lista.scrollTop = 0;
+tocar(0);                                           // la primera, de 560 a 616, bajo la línea de estado: se pone entera
+dibujar({ estado: 'ok', r: recorrido(CERCA), pos: CERCA, desde: null });
+const puesta = lista.scrollTop;
+lista.scrollTop = 300;                              // la persona baja por la lista
+dibujar({ estado: 'ok', r: recorrido(CERCA), pos: CERCA, desde: null });
+const conDato = lista.scrollTop;
+dibujar({ estado: 'ninguno', r: null, pos: null });       // y aunque cambie la línea de estado
+out.listaQuieta = { puesta, conDato, conEstado: lista.scrollTop, texto: estadoEl.textContent };
+tocar(0);
 filas.forEach((f) => { delete f.closest; delete f.getBoundingClientRect; });
 delete estadoEl.getBoundingClientRect;
 // Lo puro: lo visible, medido en un solo sitio
@@ -449,6 +461,13 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertGreater(v['scroll'], 0, v)
         self.assertLessEqual(v['fila']['bottom'], v['pie'], f'la fila elegida, entera encima de la línea de estado: {v}')
         self.assertGreaterEqual(v['fila']['top'], 352, 'y sin salirse por arriba')
+
+    def test_los_datos_nuevos_no_mueven_la_lista_que_la_persona_ha_desplazado(self):
+        v = self.s['listaQuieta']
+        self.assertGreater(v['puesta'], 0, f'al elegirla, la fila se pone entera: {v}')
+        self.assertEqual(v['conDato'], 300, f'un dato nuevo no devuelve la lista a la fila elegida: {v}')
+        self.assertEqual(v['conEstado'], 300, f'ni un cambio de la línea de estado, si la persona ha movido la lista: {v}')
+        self.assertTrue(v['texto'], v)
 
     def test_con_una_fila_elegida_no_sale_acerca_el_mapa(self):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')

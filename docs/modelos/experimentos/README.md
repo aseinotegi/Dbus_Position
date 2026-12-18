@@ -19,6 +19,12 @@ hipótesis, la métrica y el umbral, y no se reescribe después: el resultado y 
 - Veredicto: criterio para pasar a producción del 9/12/2026 (llegada, por línea, posición, experiencia y vídeo de
   repetición) más las medidas de abajo, FAVORABLE o DESFAVORABLE con la tabla de cifras.
 
+## Cifra pública
+
+[precision-publica.md](precision-publica.md) da la precisión vigente de la llegada de producción para la página
+«cómo de bien acertamos» (#316), con sus datos en [precision-publica.json](precision-publica.json). No es un
+experimento: se vuelve a medir con cada cambio de la llegada en producción, sin días reservados.
+
 ## Medidas de lo que duele (orden #264 de la dirección, fijadas el 14/12/2026 antes de ver resultados)
 
 Ninguna mejora de modelo se aprueba si empeora cualquiera de estas dos medidas, aunque baje el error medio.
