@@ -94,7 +94,9 @@ conteste a la pregunta de #367, los límites de error se aplican frente a M.
 
 El detalle de cada variante está en `datos/P3-variante-V1.json`, `-V2.json` y `-V3.json`: radios, zonas, líneas,
 franjas, velocidades y P3. No llevan fechas ni recuentos. Su `cambio_viaje` usa la población propia de cada
-variante; el SALTO-CAMBIO oficial es el de la tabla.
+variante, distinta de la de M. El SALTO-CAMBIO oficial es el de la tabla, sobre la población de M (`--comparar-cambios`):
+0,26 / 0,25 / 0,25 % (V1 / V2 / V3), frente a 0,24 % en la población propia de cada variante, que es la cifra de los
+JSON. SALTO-CAMBIO-TODOS no depende de la población y coincide en los dos sitios.
 
 ## a+b+c, solo para comprobar el adaptador
 
@@ -105,7 +107,7 @@ un día). Las cifras están en `datos/P3-variante-abc.json`:
 - error 118,8 / 362,4 m (+7,8 / +27,7 m);
 - PARADAS-RACHA 7,09 por km;
 - espera en parada p90 de 80 s;
-- SALTO-CAMBIO 0,05 %;
+- SALTO-CAMBIO 0,05 % en la población de M (`--comparar-cambios`, como en la tabla), y 0,0 % en su población propia (la del JSON);
 - saltos > 300 m 6,51 % (+0,6 pp).
 
 Va en el mismo sentido que el arnés del investigador, que daba +0,4 pp de saltos y error peor. También falla B y E.
