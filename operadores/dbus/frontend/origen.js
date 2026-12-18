@@ -171,12 +171,14 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     return { precisa: !!r.yo && r.yo !== antes.yo, primeraPrecisa: !!r.yo && !antes.yo, primeraAprox: !!r.aprox && !antes.aprox && !antes.yo };
   }
   // Lo que dice el navegador al fallar: 1 = sin permiso (se van la ubicación y la zona aproximada); 2 y 3 = fallo temporal, solo si no hay posición
-  // ⌖ mientras se busca tu posición (#391): ocupado y con un pulso, sin aviso de texto. Se suelta al llegar una posición o un error, o a los 20 s
+  // ⌖ mientras se busca tu posición (#391): ocupado y con un pulso, sin aviso visible; «Buscando tu ubicación…», solo para el lector (región
+  // viva: aria-busy en un botón no se anuncia). Se suelta con cualquier respuesta del navegador (posición, error o sin geolocalización), o a los 20 s
   let soltarOcupado = null;
   const ocupado = (si) => {
-    const b = globalThis.document?.querySelector?.('#btn-ubicacion');
+    const doc = globalThis.document, b = doc?.querySelector?.('#btn-ubicacion'), oido = doc?.querySelector?.('#ubicacion-oido');
     clearTimeout(soltarOcupado);
     if (b) b.ariaBusy = si ? 'true' : null;
+    if (oido) oido.textContent = si ? t('Buscando tu ubicación…') : '';
     if (si) soltarOcupado = setTimeout(() => ocupado(false), 20000);
   };
   function errorUbicacion(err) {
@@ -192,11 +194,12 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
   }
 
   function pedirUbicacion(centrar) {
-    const sinUbicacion = (texto) => { estado.ubicacion = 'no-disponible'; alPedir(); if (centrar) avisoBreve(texto); };
+    const sinUbicacion = (texto) => { ocupado(false); estado.ubicacion = 'no-disponible'; alPedir(); if (centrar) avisoBreve(texto); };
     if (!navigator.geolocation) return sinUbicacion(t('Este navegador no permite obtener la ubicación.'));
     if (!window.isSecureContext) return sinUbicacion(t('El navegador solo da la ubicación en páginas seguras (https).'));
     if (!estado.yo && !estado.aprox) { estado.ubicacion = 'pendiente'; alPedir(); }
     navigator.geolocation.getCurrentPosition((pos) => {
+      ocupado(false);
       if (centrar) document.querySelector('#aviso-breve').hidden = true;
       recibirPosicion(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, hora(pos));
       if (estado.yo && !estado.yo.simulada) {

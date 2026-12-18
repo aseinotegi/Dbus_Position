@@ -21,13 +21,12 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   hasta la 3.ª opción (`altoViaje`, 35–55 %, `--alto-viaje`; `ResizeObserver` sobre `#adv` entero, no la lista: la nota también cuenta).
   Filas ≤ 75 px con la parada en una línea (…); entera al abrir la opción. Humo `comprobar_resultados_387`.
 - **Mensajes** (#391 B, «ante la duda, se quita»): en Mapa y Cerca solo errores, vacíos y acciones imprescindibles. Títulos, radio y
-  «Cargando…» siguen solo para el lector (`.sr` en `#cerca-nota`); «Buscando tu ubicación» es ⌖ con `aria-busy` y pulso (tope de 20 s).
+  «Cargando…» siguen solo para el lector (`.sr` en `#cerca-nota`); «Buscando tu ubicación» es ⌖ con `aria-busy` y pulso más `#ubicacion-oido`.
   Humo `comprobar_mensajes_391`: texto visible sin lo retirado (con y sin ubicación, denegada, cargando) y lo que queda, provocado y a la vista.
 - **Filas del viaje** (#234, #236, #247; «Cuándo» en `Europe/Madrid`): orden por llegada; cada 30 s se marcan las que ya no dan tiempo (`crearRevision`).
 
 ## Trampas
-- **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
-  (`Retry-After`), como mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
+- **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta `MAX_REINTENTOS` (8); `comprobar_reintentos_plan`.
 - **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son (#217, #256). **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)».
 - **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes.
 - **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px
@@ -73,8 +72,9 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   a 360 y 390** (probador de #389: Destino salía por arriba; `ResizeObserver`). Una relajación del humo, acotada al caso justo (revisor de #389).
 - **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError`). Probar `humo.py` como guion; importarlo lo esconde.
   **Quitar una comprobación por obsoleta obliga a cubrir su riesgo de otra forma** (revisor de #397: la de #234, aviso largo sobre la primera opción).
+- **Un estado «ocupado» se suelta en TODAS las respuestas, y `aria-busy` no se anuncia** (revisor de #406): solo lo soltaba `watchPosition`; con
+  la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
 - **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN`, #386): comprobar que el arnés falla con el código roto.
-- **Reutilizar una clase arrastra sus reglas** (#386): las filas con `lugar-lista` paraban Escape. **Un fallo suelto del humo se compara con
-  main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s; caía en la ventana de 2,8 s una de cada 7 pasadas.
+- **Un fallo suelto del humo se compara con main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s (1 de cada 7).
 - **Navegador con turno** (choques el 17/12 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden.
 - «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).

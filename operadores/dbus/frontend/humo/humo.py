@@ -6327,8 +6327,8 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
                 permiso = ev("t('No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.')")
                 if permiso not in vistos[-1]:
                     fallos.append(f'{donde}: con el permiso denegado no se ve «{permiso}»')
-                if ev("document.querySelector('#btn-ubicacion').ariaBusy"):
-                    fallos.append(f'{donde}: tras el «no», ⌖ sigue ocupado')
+                if ev("document.querySelector('#btn-ubicacion').ariaBusy || document.querySelector('#ubicacion-oido').textContent"):
+                    fallos.append(f'{donde}: tras el «no», ⌖ sigue ocupado o el lector sigue oyendo «Buscando tu ubicación…»')
                 foto('2-denegada')
             def queda(k):                          # lo imprescindible sigue a la vista
                 if (x := ev('(k) => t(k)', k)) not in vistos[-1]:

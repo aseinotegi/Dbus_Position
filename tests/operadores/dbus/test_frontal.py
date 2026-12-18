@@ -5026,6 +5026,30 @@ const flujo = {};
   gps.vigilancias.at(-1).err({ code: 1 });
   flujo.ocupadoError = el('#btn-ubicacion').ariaBusy;
 }
+// #391 (revisor): cualquier respuesta del navegador suelta ⌖ al momento, también la de getCurrentPosition con la escucha ya activa (la
+// posición no cambia y watchPosition no vuelve a llamar) y sin geolocalización; mientras busca, el lector oye «Buscando tu ubicación…»
+{
+  const estadoBoton = () => ({ ocupado: el('#btn-ubicacion').ariaBusy ?? null, oido: el('#ubicacion-oido').textContent });
+  const { cerca } = montar(mem());
+  cerca.seguirUbicacion();
+  await espera();
+  gps.vigilancias.at(-1).ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 3000 }, timestamp: Date.now() });
+  gps.actual = null;                  // el navegador aún no contesta
+  cerca.tocarUbicacion();
+  const buscando = estadoBoton();
+  gps.actual = { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 3000 };
+  cerca.tocarUbicacion();             // aproximada, con la escucha activa: solo contesta getCurrentPosition
+  const aproximada = estadoBoton();
+  gps.actual = { code: 2 };
+  cerca.tocarUbicacion();
+  const error = estadoBoton();
+  globalThis.window.isSecureContext = false;
+  cerca.tocarUbicacion();
+  const sinGeo = estadoBoton();
+  globalThis.window.isSecureContext = true;
+  gps.actual = null;
+  flujo.respuestas = { buscando, aproximada, error, sinGeo };
+}
 // Denegar y conceder sin recargar: ⌖ vuelve a pedir; al conceder, la escucha vuelve a empezar y la posición precisa centra y avisa
 {
   const { estado, cerca } = montar(mem());
@@ -5334,6 +5358,20 @@ class TestOrigenUnico295(unittest.TestCase):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('#btn-ubicacion[aria-busy="true"] svg { animation:', css, 'un pulso mientras busca')
         self.assertRegex(css, r'prefers-reduced-motion: reduce\) \{ #btn-ubicacion\[aria-busy="true"\] svg \{ animation: none')
+
+    def test_cualquier_respuesta_del_navegador_suelta_el_boton_al_momento(self):
+        r = self.s['flujo']['respuestas']
+        self.assertEqual(r['buscando']['ocupado'], 'true')
+        self.assertIsNone(r['aproximada']['ocupado'], 'la respuesta de getCurrentPosition (aproximada, escucha activa) lo suelta sin esperar 20 s')
+        self.assertIsNone(r['error']['ocupado'], 'un error de getCurrentPosition lo suelta')
+        self.assertIsNone(r['sinGeo']['ocupado'], 'sin geolocalización (página no segura) lo suelta al decirlo')
+
+    def test_mientras_busca_el_lector_oye_buscando_tu_ubicacion(self):
+        r = self.s['flujo']['respuestas']
+        self.assertEqual(r['buscando']['oido'], 'Buscando tu ubicación…', 'aria-busy en un botón no se anuncia: región viva, solo para el lector')
+        self.assertEqual([r[k]['oido'] for k in ('aproximada', 'error', 'sinGeo')], ['', '', ''], 'con la respuesta, se calla')
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<p class="sr" id="ubicacion-oido" role="status" aria-live="polite"></p>', html, 'la región viva está siempre en el documento')
 
     def test_el_umbral_es_una_sola_constante_de_250_m(self):
         self.assertEqual(self.s['puro']['umbral'], 250)
