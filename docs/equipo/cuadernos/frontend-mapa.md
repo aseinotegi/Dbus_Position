@@ -33,11 +33,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
   `_animationZoomIn` no mete las marcas sueltas fuera del encuadre de antes y el `moveend` se ignora (`_inZoomAnimation`). Solo se
   ve en el móvil. Las paradas van sin animar; las burbujas de vehículos siguen animadas (Q35 abierto hasta un humo con buses parados).
-- **Zoom mínimo animado** (#209): `setMinZoom` por debajo del zoom actual acerca con animación y, al terminar, deshace
-  la vista que se haya puesto después. Orden al cerrar un viaje: primero el zoom mínimo (y las rejillas), luego la
-  vista y por último los límites.
-- **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde de Gipuzkoa (Oñati a 390 px) no se podía
-  subir a la parte visible. Mientras dura el viaje no hay límite.
+- **Zoom mínimo animado** (#209): `setMinZoom` bajo el zoom actual acerca animando y deshace la vista puesta después. Al cerrar un
+  viaje: primero el zoom mínimo (y las rejillas), luego la vista y por último los límites.
+- **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde no subía a lo visible; durante el viaje, sin límite.
 - **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra; si cambia, se rehacen
   (`rehacerRejillas`) fuera del mapa y de una vez. El fin de `chunkProgress` llega antes del último paso: sacar el grupo con `setTimeout`.
 - **Trenes sobre la vía** (#219): `trenEnVia` a ≤ 250 m de lo dibujado; GTFS y vía OSM difieren hasta 325 m (Hendaia).
@@ -48,6 +46,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
   para ver que no hace nada, `click()` desde `evaluate`.
 - Tope de 400 líneas por módulo (`paradas.js` va justo). Arneses viejos de seguir.js sin `getContainer`: encuadrar solo con `tramoInfo`.
+- **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize({pan:false})` avisa con `resize`; la ventana abierta no se movía
+  y se salía por la derecha a 900 px: `ventana.update()` (autoPan) en `resize`.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, la burbuja recolocaba el bus 60 veces por
