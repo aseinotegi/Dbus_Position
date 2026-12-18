@@ -5835,8 +5835,10 @@ def comprobar_teclado(nav, base, cache, lengua, capturas=None):
                 fallos.append(f'{donde}: el foco sigue en {campo} ({m["id"]})')
             if not m['campo'] or m['campo'][0] < 0 or m['campo'][1] > vis or not m['libres'][0]:
                 fallos.append(f'{donde}: {campo} queda a la vista sobre el teclado (lo visible acaba en {vis}; {m})')
-            # Con «Texto grande» a 360, «Usar mi ubicación» y «Toca el mapa» van en dos filas: de la sugerencia basta que asome (la caja de #386 los quita)
-            fondo = vis + (m['sug'][1] - m['sug'][0] - 24 if m['sug'] and grande else 0)
+            # Solo Origen, con «Texto grande» a 360: «Usar mi ubicación» y «Toca el mapa» van en dos filas y de la sugerencia basta que asome
+            # (la caja de #386, PR2, quita esos botones y vuelve a la comprobación estricta). Destino y 390 px, siempre estrictos
+            relajada = grande and campo == '#adv-desde' and ancho == 360
+            fondo = vis + (m['sug'][1] - m['sug'][0] - 24 if m['sug'] and relajada else 0)
             if not m['sug'] or m['sug'][0] < 0 or m['sug'][1] > fondo or not m['libres'][1]:
                 fallos.append(f'{donde}: la primera sugerencia de {campo} queda a la vista sobre el teclado (lo visible acaba en {vis}; {m})')
         antes = len(fallos)
