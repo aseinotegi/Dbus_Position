@@ -68,12 +68,30 @@ export function dentroDeVisible(mapa, latlng, { margen = 8, extra, ...o } = {}) 
 }
 
 // Encuadra `puntos` ([lat, lon]) dentro de lo visible, con `margen` px de aire en cada lado (sin animar, como el resto de encuadres)
-export function encuadrarEnVisible(mapa, puntos, { margen = 32, maxZoom = 17, extra, ...o } = {}) {
-  if (!puntos.length) return;
-  const { m } = conExtra(rectVisible(mapa, o), extra);
+// `zoomMin` (#398, en el móvil): si no cabe todo a ese zoom, mandan `ancla` (la parada) y el final de `ruta` (el tramo más cercano a
+// ella), lo que quepa. Devuelve true si se ha recortado
+export function encuadrarEnVisible(mapa, puntos, { margen = 32, maxZoom = 17, extra, zoomMin, ancla, ruta = [], ...o } = {}) {
+  if (!puntos.length) return false;
+  const { caja, m } = conExtra(rectVisible(mapa, o), extra);
+  const ancho = caja.width - m.izq - m.der - 2 * margen, alto = caja.height - m.arriba - m.abajo - 2 * margen;
+  const cabe = (pts) => { const p = pts.map((q) => mapa.project(q, zoomMin)), x = p.map((a) => a.x), y = p.map((a) => a.y);
+    return Math.max(...x) - Math.min(...x) <= ancho && Math.max(...y) - Math.min(...y) <= alto; };
+  const recorta = !!(zoomMin && ancla && mapa.project && !cabe(puntos));
+  if (recorta) {          // desde la parada hacia atrás, vértice a vértice; del primero que no cabe, el trozo de su tramo que sí
+    puntos = [ancla];
+    for (let i = ruta.length - 1; i >= 0; i--) {
+      if (cabe([...puntos, ruta[i]])) { puntos.push(ruta[i]); continue; }
+      const a = puntos.at(-1), b = ruta[i], en = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      let si = 0, no = 1;
+      for (let k = 0; k < 12; k++) { const f = (si + no) / 2; if (cabe([...puntos, en(f)])) si = f; else no = f; }
+      if (si > 0) puntos.push(en(si));
+      break;
+    }
+  }
   const lat = puntos.map((q) => q[0]), lon = puntos.map((q) => q[1]);
   mapa.fitBounds([[Math.min(...lat), Math.min(...lon)], [Math.max(...lat), Math.max(...lon)]],
     { paddingTopLeft: [m.izq + margen, m.arriba + margen], paddingBottomRight: [m.der + margen, m.abajo + margen], maxZoom, animate: false });
+  return recorta;
 }
 
 // Mueve el mapa para que `latlng` quede en el centro de lo visible, con `zoom`. Sin animación si la persona pide menos movimiento.
