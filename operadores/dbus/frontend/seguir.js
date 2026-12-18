@@ -109,7 +109,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const vivo = enVivo();
     const par = estado.todas.find((p) => p.id === sg.parada), info = sg.tramoInfo, k = paradasQueFaltan(sg, info);
     const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, k ? textoFaltan(k) : par?.nombre || '');
-    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: 'horario', aviso: estadoFicha(sg, info) });      // sin recorrido: lo mismo que en la ficha
+    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: 'horario', aviso: estadoFicha(sg, info, par?.tipo) });      // sin recorrido: lo mismo que en la ficha (tren en una estación)
     pb.hidden = false;
     pb.style.setProperty('--c', fondoLegible(sg.color));
     pb.style.setProperty('--tc', tintaSobre(fondoLegible(sg.color)));

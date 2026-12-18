@@ -104,6 +104,11 @@ out.tocado = { nuevos: ajustes.length - antes };
 estado.seguido.tocado = false;
 dibujar({ estado: 'ninguno', r: null, pos: null, desde: null });
 out.ninguno = pildora();
+// En una estación de tren, «tren» y «estación», nunca «bus» (probador, #398; se repetía en Cerca)
+PARADA.tipo = 'tren';
+dibujar({ estado: 'ninguno', r: null, pos: null, desde: null });
+out.ningunoTren = pildora();
+delete PARADA.tipo;
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -170,6 +175,10 @@ class TestCercaBus391(unittest.TestCase):
         self.assertEqual(v['aviso'], 'Ahora no hay ningún bus de la 28 en camino hacia esta parada.')
         self.assertEqual(v['etiqueta'], 'horario', 'ni «en directo»')
         self.assertNotIn('paradas', v['cuando'])
+
+    def test_en_una_estacion_de_tren_dice_tren_y_no_bus(self):
+        v = self.s['ningunoTren']
+        self.assertEqual(v['aviso'], 'Ahora no hay ningún tren de la 28 en camino hacia esta estación.', v)
 
 
 if __name__ == '__main__':
