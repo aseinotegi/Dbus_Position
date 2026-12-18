@@ -5802,8 +5802,7 @@ JS_TECLADO = """(vis) => {
 
 def comprobar_teclado(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    fallos, TECLA, ALTO = [], 300, 640
-    vis = ALTO - TECLA
+    fallos = []
 
     def api(route, *_):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
@@ -5811,51 +5810,67 @@ def comprobar_teclado(nav, base, cache, lengua, capturas=None):
         cuerpo = ({'lugares': DDAD_GROS if q.lower().startswith('gr') else DDAD_SEIS} if ruta == '/api/plan/lugares' else SALIDAS.get(ruta))
         route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo or {}))
 
-    donde = f'teclado sobre «¿A dónde vas?» ({lengua}, 360×{ALTO}, teclado de {TECLA} px)'
-    ctx = nav.new_context(viewport={'width': 360, 'height': ALTO}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
-    pag = ctx.new_page()
-    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
-    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
-                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
-    pag.route(re.compile(r'/api/'), api)
-    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-    pag.add_init_script(TECLADO_FALSO)
-    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
-                        "localStorage.setItem('plataforma.paradas', '[]');")
-    pag.goto(f'{base}/index.html', wait_until='load')
-    try:
-        try:
-            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
-            pag.click('#bienvenida-todo')
-        except PlaywrightTimeout:
-            pass
-        tocar(pag, '.pestana-app[data-vista="cerca"]')
-        tocar(pag, '#adv-hasta')
-        for campo, texto, lista in (('#adv-desde', 'gr', '#adv-sug-desde'), ('#adv-hasta', 'am', '#adv-sug-hasta')):
-            pag.focus(campo)
-            pag.evaluate(f'window.__teclado({TECLA})')
-            pag.keyboard.type(texto)
-            pag.wait_for_selector(f'{lista} li', state='attached', timeout=5000)
-            pag.wait_for_timeout(350)                  # el rAF de hoja.js y la transición de la hoja
+    # Con «Texto grande» (probador de #389): al elegir el origen, lo de encima de Destino cambia de alto después de que `aLaVista` desplace
+    for ancho, alto, tecla, grande in ((360, 640, 300, False), (360, 640, 300, True), (390, 844, 336, True)):
+        vis = alto - tecla
+        donde = f'teclado sobre «¿A dónde vas?» ({lengua}, {ancho}×{alto}, teclado de {tecla} px{", texto grande" if grande else ""})'
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(TECLADO_FALSO)
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                            f"localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        medida = f'{ancho}{"-grande" if grande else ""}'
+
+        def mirar(campo):
             m = pag.evaluate(JS_TECLADO, vis)
             if capturas:
-                pag.screenshot(path=f'{capturas}/frontend-386-teclado-{lengua}-{campo[1:]}.png')
+                pag.screenshot(path=f'{capturas}/frontend-386-teclado-{lengua}-{medida}-{campo[1:]}.png')
             if m['id'] != campo[1:]:
                 fallos.append(f'{donde}: el foco sigue en {campo} ({m["id"]})')
             if not m['campo'] or m['campo'][0] < 0 or m['campo'][1] > vis or not m['libres'][0]:
                 fallos.append(f'{donde}: {campo} queda a la vista sobre el teclado (lo visible acaba en {vis}; {m})')
-            if not m['sug'] or m['sug'][0] < 0 or m['sug'][1] > vis or not m['libres'][1]:
+            # Con «Texto grande» a 360, «Usar mi ubicación» y «Toca el mapa» van en dos filas: de la sugerencia basta que asome (la caja de #386 los quita)
+            fondo = vis + (m['sug'][1] - m['sug'][0] - 24 if m['sug'] and grande else 0)
+            if not m['sug'] or m['sug'][0] < 0 or m['sug'][1] > fondo or not m['libres'][1]:
                 fallos.append(f'{donde}: la primera sugerencia de {campo} queda a la vista sobre el teclado (lo visible acaba en {vis}; {m})')
+        antes = len(fallos)
+        try:
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            tocar(pag, '#adv-hasta')
+            # Como la persona: Origen «gr», toca la sugerencia (el foco pasa a Destino) y escribe «am», con el teclado abierto todo el rato
+            pag.focus('#adv-desde')
+            pag.evaluate(f'window.__teclado({tecla})')
+            pag.keyboard.type('gr')
+            pag.wait_for_selector('#adv-sug-desde li', state='attached', timeout=5000)
+            pag.wait_for_timeout(350)                  # el rAF de hoja.js y la transición de la hoja
+            mirar('#adv-desde')
+            pag.tap('#adv-sug-desde li button')
+            pag.wait_for_function("document.activeElement?.id === 'adv-hasta'", timeout=3000)
+            pag.keyboard.type('am')
+            pag.wait_for_selector('#adv-sug-hasta li', state='attached', timeout=5000)
+            pag.wait_for_timeout(500)
+            mirar('#adv-hasta')
             pag.evaluate('window.__teclado(0)')
-        pag.evaluate("document.activeElement.blur()")
-        pag.wait_for_timeout(100)
-        if pag.evaluate("document.querySelector('#hoja-buses').style.bottom"):
-            fallos.append(f'{donde}: sin teclado ni campo activo, la hoja vuelve a su sitio')
-    except PlaywrightTimeout as e:
-        fallos.append(f'{donde}: {e}')
-    finally:
-        ctx.close()
-    print(f'{donde}: {len(fallos)} fallos')
+            pag.evaluate("document.activeElement.blur()")
+            pag.wait_for_timeout(100)
+            if pag.evaluate("document.querySelector('#hoja-buses').style.bottom"):
+                fallos.append(f'{donde}: sin teclado ni campo activo, la hoja vuelve a su sitio')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: {e}')
+        finally:
+            ctx.close()
+        print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
     return fallos
 
 
