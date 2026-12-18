@@ -114,7 +114,7 @@ SIMULACION = {
 
 # Cadenas castellanas que ya salieron en euskera/inglés (P1, 10/12/2026): no deben volver a verse con la app en otra lengua
 CASTELLANO = re.compile(r'Acerca de los datos|Mostrar la lista|Ampliar la lista|Recoger la lista|Ningún vehículo|solo horario, sin posición|'
-                        r'Datos: operadores|Bici: dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
+                        r'Datos: Open Data|Bici: dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
 # Texto visible y atributos accesibles; devuelve los que siguen en castellano: o están en la lista de arriba, o son
 # una clave del diccionario (texto fuente) que no se tradujo
 JS_VISIBLE = '''(patron) => {
@@ -370,6 +370,47 @@ def comprobar_idioma_recarga(pag, lengua):
     pag.wait_for_timeout(800)
     if ev("sessionStorage.getItem('humo.idioma')") != otro:
         fallos.append(f'Idioma: elegir «{otro}» no guarda el idioma antes de recargar')
+    return fallos
+
+
+FUENTES_TITULO = {'es': 'Datos y fuentes', 'eu': 'Datuak eta iturriak', 'en': 'Data and sources'}
+PIE_DATOS = {'es': 'Datos: Open Data Euskadi · Moveuskadi', 'eu': 'Datuak: Open Data Euskadi · Moveuskadi',
+             'en': 'Data: Open Data Euskadi · Moveuskadi'}
+
+
+def comprobar_pie_datos(pag, lengua, capturas=None):
+    """#312: el pie del mapa dice «Datos: Open Data Euskadi · Moveuskadi» en cada lengua y lleva a «Datos y fuentes» de
+    Información, a la vista y con el foco (en el móvil, abriendo antes la «i» de los créditos)."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    ev = pag.evaluate
+    enlace = '.leaflet-control-attribution a[data-info]'
+    texto = ev(f"document.querySelector('{enlace}')?.textContent")
+    if texto != PIE_DATOS[lengua]:
+        return [f'Pie del mapa: dice {texto!r}, no «{PIE_DATOS[lengua]}»']
+    ancho = ev('innerWidth')
+    if ev("!!document.querySelector('.leaflet-control-attribution.compacta')"):
+        pag.click('.leaflet-control-attribution.compacta')
+        pag.wait_for_selector('.leaflet-control-attribution.abierta', timeout=3000)
+    if capturas:
+        Path(capturas).mkdir(parents=True, exist_ok=True)
+        pag.screenshot(path=f'{capturas}/pie-datos-{lengua}-{ancho}-mapa.png')
+    pag.click(enlace)
+    try:
+        pag.wait_for_function("document.body.dataset.vista === 'info'", timeout=3000)
+    except PlaywrightTimeout:
+        return ['Pie del mapa: tocar «Datos» no abre Información']
+    r = ev("""(() => { const h = document.querySelector('#info-datos'), v = document.querySelector('#vista-info').getBoundingClientRect();
+      const b = h.getBoundingClientRect();
+      return { foco: document.activeElement === h, visto: b.top >= v.top - 1 && b.bottom <= v.bottom + 1, texto: h.innerText.trim() }; })()""")
+    fallos = []
+    if not (r['foco'] and r['visto']):
+        fallos.append(f'Pie del mapa: «Datos y fuentes» no queda a la vista con el foco ({r})')
+    if r['texto'] != FUENTES_TITULO[lengua]:
+        fallos.append(f'Datos y fuentes: el título dice {r["texto"]!r}')
+    if capturas:
+        pag.screenshot(path=f'{capturas}/pie-datos-{lengua}-{ancho}-info.png')
+    pag.click('.pestana-app[data-vista="mapa"]')
+    pag.wait_for_function("document.body.dataset.vista === 'mapa'", timeout=3000)
     return fallos
 
 
@@ -4997,6 +5038,7 @@ def main(argv=None) -> int:
         if a.ancho >= 900:         # pantalla ancha: solo lo de la ventana de la pila (el resto del humo es del móvil)
             fallos += comprobar_pila_ancha(pag, a.lengua, a.capturas)
             fallos += comprobar_en_el_mapa(pag, a.con_ubicacion, a.lengua, a.ancho, a.capturas)
+            fallos += comprobar_pie_datos(pag, a.lengua, a.capturas)
             nav.close()
             srv.shutdown()
             fallos += [f'sin dato de prueba para {r}' for r in sorted(sin_dato)]
@@ -5022,6 +5064,8 @@ def main(argv=None) -> int:
             except PlaywrightTimeout:
                 fallos.append(f'la pestaña {vista} no se abre')
             pag.wait_for_load_state('networkidle')
+            if vista == 'mapa':
+                fallos += comprobar_pie_datos(pag, a.lengua, a.capturas)
             if vista == 'cerca' and a.con_ubicacion:
                 # Cerca: 3 tarjetas (los dos andenes de Amara, una sola), numeradas 1..3 como sus marcas y por distancia
                 try:
