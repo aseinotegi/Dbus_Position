@@ -169,6 +169,18 @@ class TestPrecisionPublica316(unittest.TestCase):
         # -eko tras bat, bost y hamar (2025eko, 2030eko, 2021eko); el día 11 (hamaika) ya acaba en «a»
         self.assertEqual(f['eu']['fechas'], ['2025eko martxoaren 1a', '2030eko urtarrilaren 11', '2027ko maiatzaren 21a', '2020ko ekainaren 5a'])
 
+    def test_la_tabla_no_mueve_de_lado_la_vista(self):
+        """Probador de #404: a 360 px en euskera con Texto grande la tabla medía 349 px en 316 y desplazaba toda Información. Las
+        cabeceras parten línea y, de respaldo, la tabla va en su caja con desplazamiento propio. El humo lo mide en el navegador
+        (`comprobar_precision_ancho`, es/eu/en a 360 y 390, con y sin Texto grande)."""
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<div class="precision-tabla-caja">\n        <table class="precision-tabla"', html, 'la tabla va dentro de su caja')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'\.precision-tabla-caja \{[^}]*overflow-x: auto', 'si aún no cabe, se desplaza la caja, no la vista')
+        self.assertRegex(css, r'\.precision-tabla thead th \{[^}]*overflow-wrap: anywhere', 'las cabeceras largas parten línea')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_precision_ancho(nav, base, cache, a.lengua', humo, 'el humo mide la tabla en cada lengua')
+
     def test_el_desplegable_de_las_cifras_se_toca_con_el_dedo(self):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('.precision-significado summary {', css, 'el desplegable «Qué significa cada cifra» tiene su regla')

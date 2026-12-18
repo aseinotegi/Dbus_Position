@@ -51,8 +51,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). «Amara - Ospitaleak - Miramon» no es
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
-- **Más de 12 líneas a `/api/plan/favoritas`** dan 422 (#163): siempre en tandas. **Foco al quitar** (#174): nunca a `body`.
-- **Topes de líneas** (test_frontal): `app.js` 300 (está lleno: cablear en las líneas que ya existen), el resto 400.
+- **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)`: con parámetros por
   defecto, `*_` en medio (en #316 me volvió a pasar en un guion de capturas).
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
@@ -66,15 +65,16 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   quedaba con una línea en blanco debajo. Separar con un margen igual; el humo mide el hueco entre el **texto** de cada `li`
   (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
 - Un `summary` con `padding: 11px 0` mide 40 px (#404, CI en rojo): todo desplegable lleva `min-height: 44px` y flex; con flex el
-  ▸ del navegador desaparece y se pone a mano (`::before`). Mirar el humo de accesibilidad antes de dar un PR por listo.
+  ▸ del navegador desaparece y se pone a mano (`::before`); y una tabla medida solo sin Texto grande (#404, probador): en eu con
+  Texto grande movía de lado toda Info. Toda tabla va en caja con `overflow-x: auto`, cabeceras que parten, y se mide en es/eu/en
+  a 360 y 390 con y sin Texto grande (`comprobar_precision_ancho`). Mirar el humo de accesibilidad antes de dar un PR por listo.
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
 - Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): el número del bus en el mapa seguía blanco con la placa
   de la misma línea oscura. Si una pantalla cambia la tinta, todas las que pintan esa línea a la vez (`.bus2 .num`, destino del
   seguido, barra de seguir) cambian en el mismo PR.
-- Un nombre o estado accesible que vale en el móvil y no en el ordenador (#270): a ≥ 900 px la lista no se oculta, así que el
-  asa no lleva `aria-expanded`, ni nombre propio, ni foco (`ponerAsa` en hoja.js; el humo lo mide a 1280 px).
+- Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
   recortar solo al añadir.
