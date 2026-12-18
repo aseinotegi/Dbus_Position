@@ -17,7 +17,7 @@ const vm = await import('node:vm'), fs = await import('node:fs');
 const dir = process.argv[2];
 const cuenta = { recargas: 0, geo: 0, guardado: [] }, avisos = [];
 const texto = (v) => ({ nodeValue: v, parentElement: { closest: () => null } });
-const nodos = { pestana: texto(' Líneas '), aviso: texto('Activar ubicación'), propio: texto('Garaiz'), suelto: texto('Datos: Open Data Euskadi · Moveuskadi') };
+const nodos = { pestana: texto(' Líneas '), aviso: texto('Activar ubicación'), propio: texto('Garaiz'), suelto: texto('Cerrar') };
 const buscador = { attrs: { placeholder: 'Busca una línea o un destino' }, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; } };
 const ctx = {
   localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? 'es' : null), setItem: (k, v) => cuenta.guardado.push([k, v]) },
@@ -68,6 +68,73 @@ process.exit(0);
 """
 
 
+# Créditos del mapa (revisor de #403): Leaflet rehace su pie con el texto que se le dio y no pasa por los fijos de i18n.js; se
+# imita su control de atribución (cuenta por texto y rehace el contenido en cada cambio) y se cambia de idioma con el aviso
+ARNES_CREDITOS = r"""
+const dir = process.argv[2];
+let dicc = {};
+const oyentes = [];
+Object.assign(globalThis, {
+  t: (k) => dicc[k] || k,
+  addEventListener: (tipo, f) => { if (tipo === 'garaiz:idioma') oyentes.push(f); },
+  matchMedia: () => ({ matches: true }),
+});
+Object.defineProperty(globalThis, 'navigator', { value: { userAgent: '', platform: '', maxTouchPoints: 0 }, configurable: true });
+const caja = () => ({ classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: { setProperty() {} }, attrs: {},
+  setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {} });
+globalThis.document = { getElementById: () => caja() };
+const contenedor = caja();
+const control = { cuentas: {}, getContainer: () => contenedor, setPosition() {},
+  _update() { contenedor.innerHTML = Object.keys(this.cuentas).filter((k) => this.cuentas[k]).join(' | '); },
+  addAttribution(x) { this.cuentas[x] = (this.cuentas[x] || 0) + 1; this._update(); return this; },
+  removeAttribution(x) { if (this.cuentas[x]) { this.cuentas[x]--; this._update(); } return this; } };
+const mapa = { attributionControl: control, setView() { return this; }, createPane: () => ({ style: {} }), on() {}, getZoom: () => 14 };
+const L = { map: () => mapa, tileLayer: (u, o) => ({ addTo: () => control.addAttribution(o.attribution) }), layerGroup: () => ({ remove() {}, addTo() {} }),
+  DomEvent: { on() {}, stop() {} } };
+const m = await import(dir + '/mapa.js'), b = await import(dir + '/bici.js');
+m.crearMapa(L, new URLSearchParams('fondo=osm'), { abrirVista() {} });
+b.crearBici({ estado: {}, L, mapa, verGrupo: () => false, lineaFoco: () => null, abrirTarjeta() {} }).iniciar();
+const foto = () => ({ pie: contenedor.innerHTML, etiqueta: contenedor.attrs['aria-label'] });
+const r = { es: foto() };
+dicc = { 'Datos: Open Data Euskadi · Moveuskadi': 'Datuak: Open Data Euskadi · Moveuskadi', 'Bici: dBizi': 'Bizikleta: dBizi', 'Créditos del mapa': 'Maparen kredituak' };
+oyentes.forEach((f) => f());
+r.eu = foto();
+dicc = { 'Datos: Open Data Euskadi · Moveuskadi': 'Data: Open Data Euskadi · Moveuskadi', 'Bici: dBizi': 'Bike: dBizi', 'Créditos del mapa': 'Map credits' };
+oyentes.forEach((f) => f());
+r.en = foto();
+console.log(JSON.stringify(r));
+process.exit(0);
+"""
+
+# «Sin resultados» de «¿A dónde vas?» (buscalugar.js): con la lista abierta, el aviso pasa a la lengua nueva
+ARNES_BUSCA = r"""
+const dir = process.argv[2];
+let dicc = {};
+const oyentes = [];
+Object.assign(globalThis, {
+  t: (k, p) => (dicc[k] || k).replace('{n}', p?.n),
+  addEventListener: (tipo, f) => { if (tipo === 'garaiz:idioma') oyentes.push(f); },
+  fetch: async () => ({ ok: true, json: async () => ({ lugares: [] }) }),
+  setTimeout: (f) => { f(); return 0; }, clearTimeout() {},
+});
+const el = () => ({ hidden: true, innerHTML: '', textContent: '', value: '', id: 'adv-hasta', manejadores: {},
+  addEventListener(tipo, f) { this.manejadores[tipo] = f; }, querySelectorAll: () => [] });
+const input = el(), lista = el(), recuento = el();
+const m = await import(dir + '/buscalugar.js');
+m.crearBuscaLugar({ input, lista, recuento, alElegir() {}, cerca: () => null });
+input.value = 'zzzz';
+input.manejadores.input?.();
+await new Promise((ok) => setImmediate(ok));
+const r = { es: lista.innerHTML };
+dicc = { 'Sin resultados. Prueba con otro nombre.': 'Ez dago emaitzarik. Saiatu beste izen batekin.' };
+oyentes.forEach((f) => f());
+await new Promise((ok) => setImmediate(ok));
+r.eu = lista.innerHTML; r.recuento = recuento.textContent;
+console.log(JSON.stringify(r));
+process.exit(0);
+"""
+
+
 def ejecutar(test, arnes):
     node = shutil.which('node')
     test.assertIsNotNone(node, 'hace falta Node para ejecutar el frontal (la CI de GitHub lo trae)')
@@ -101,7 +168,7 @@ class TestIdiomaSinRecarga400(unittest.TestCase):
     def test_lo_fijo_de_la_pagina_se_vuelve_a_traducir(self):
         self.assertEqual([self.s[k]['pestana'] for k in ('es', 'eu', 'en', 'vuelta')], [' Líneas ', ' Lineak ', ' Lines ', ' Líneas '])
         self.assertEqual([self.s[k]['buscador'] for k in ('eu', 'en')], ['Bilatu linea edo helmuga bat', 'Search line or destination'])
-        self.assertEqual(self.s['en']['suelto'], 'Data: Open Data Euskadi · Moveuskadi')
+        self.assertEqual(self.s['en']['suelto'], 'Close')
         self.assertEqual(self.s['en']['propio'], 'Garaiz', 'lo que no es una clave no se toca')
 
     def test_avisa_a_cada_vista_para_que_repinte(self):
@@ -125,6 +192,23 @@ class TestIdiomaSinRecarga400(unittest.TestCase):
         self.assertNotIn('tocarUbicacion', manejador)
         for f in ('informacion.js', 'hoja.js', 'bienvenida.js'):
             self.assertIn("addEventListener?.('garaiz:idioma'", (FRONTAL / f).read_text(encoding='utf-8'), f)
+
+    def test_los_creditos_del_mapa_cambian_de_idioma(self):
+        r = ejecutar(self, ARNES_CREDITOS)
+        self.assertIn('Datos: Open Data Euskadi · Moveuskadi', r['es']['pie'])
+        for lengua, datos, bici, etiqueta in (('eu', 'Datuak:', 'Bizikleta: dBizi', 'Maparen kredituak'), ('en', 'Data:', 'Bike: dBizi', 'Map credits')):
+            self.assertIn(f'{datos} Open Data Euskadi · Moveuskadi', r[lengua]['pie'], lengua)
+            self.assertIn(bici, r[lengua]['pie'], lengua)
+            self.assertNotIn('Datos:', r[lengua]['pie'], f'{lengua}: el pie viejo se quita')
+            self.assertNotIn('Bici: dBizi', r[lengua]['pie'], lengua)
+            self.assertEqual(r[lengua]['etiqueta'], etiqueta, f'{lengua}: la «i» de los créditos se lee en la lengua nueva')
+        self.assertEqual(r['en']['pie'].count('dBizi'), 1, 'cada crédito una vez')
+
+    def test_sin_resultados_cambia_de_idioma_con_la_lista_abierta(self):
+        r = ejecutar(self, ARNES_BUSCA)
+        self.assertIn('Sin resultados. Prueba con otro nombre.', r['es'])
+        self.assertIn('Ez dago emaitzarik. Saiatu beste izen batekin.', r['eu'])
+        self.assertEqual(r['recuento'], 'Ez dago emaitzarik. Saiatu beste izen batekin.')
 
 
 if __name__ == '__main__':

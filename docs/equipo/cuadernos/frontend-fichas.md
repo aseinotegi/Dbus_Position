@@ -64,7 +64,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
   quedaba con una línea en blanco debajo. Separar con un margen igual; el humo mide el hueco entre el **texto** de cada `li`
   (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
-- Verbos con las metas de los ODS: «contribuye a», no «responde a» (son compromisos de los Estados; #382).
+- Dar por traducido el pie del mapa con el idioma en caliente (#403, revisor): Leaflet rehace su atribución y no pasa por
+  `data-i18n` ni por `fijos`; se quedaba en castellano. Lo que pinta Leaflet (o un innerHTML que se rehace) escucha `garaiz:idioma`
+  (`removeAttribution`/`addAttribution`). El castellano se vigila también **después** del cambio: `castellano_tras_cambio` del humo.
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
@@ -73,8 +75,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   seguido, barra de seguir) cambian en el mismo PR.
 - Un nombre o estado accesible que vale en el móvil y no en el ordenador (#270): a ≥ 900 px la lista no se oculta, así que el
   asa no lleva `aria-expanded`, ni nombre propio, ni foco (`ponerAsa` en hoja.js; el humo lo mide a 1280 px).
-- Regla de tinta (decisión del equipo con el probador, #270): si oscurecer ≤ 10 % basta para el blanco, blanco; si no, oscura.
-- Bajar código de prueba de un CDN sin huella (#270): axe-core lleva versión y SHA-384 fijos (`axe_verificado`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
   recortar solo al añadir.

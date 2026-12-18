@@ -370,13 +370,29 @@ def comprobar_idioma_recarga(pag, lengua):
         fallos.append(f'Idioma: elegir «{otro}» no cambia el idioma de la página ni el del botón')
     if not ev("document.querySelector('#menu-idioma').hidden"):
         fallos.append('Idioma: elegir un idioma no cierra el menú')
+    fallos += castellano_tras_cambio(pag, otro)
     tocar(pag, '#btn-idioma')
     pag.wait_for_timeout(200)
     tocar(pag, f'#menu-idioma [data-idioma="{lengua}"]')
     pag.wait_for_timeout(600)
     if ev("[window.__antes, document.documentElement.lang]") != [1, lengua]:
         fallos.append(f'Idioma: volver a «{lengua}» recarga o no cambia la página')
+    elif lengua != 'es':
+        fallos += castellano_tras_cambio(pag, lengua)
     return fallos
+
+
+# Revisor de #403: el castellano se vigila también después de cambiar de idioma, no solo al cargar. Los créditos del mapa los rehace
+# Leaflet (no pasan por los textos fijos de i18n.js) y en el móvil van plegados, así que se miran aunque no se vean
+JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-control-attribution'), re = new RegExp(patron);
+  if (!c) return [];
+  return [c.textContent, c.getAttribute('aria-label') || ''].flatMap((x) => x.split(/[|,]/)).map((x) => x.trim())
+    .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
+
+
+def castellano_tras_cambio(pag, lengua):
+    mal = pag.evaluate(JS_VISIBLE, CASTELLANO.pattern) + pag.evaluate(JS_CREDITOS, CASTELLANO.pattern)
+    return [f'Idioma: tras cambiar a «{lengua}» sin recargar, sigue en castellano: «{x}»' for x in dict.fromkeys(mal)]
 
 
 FUENTES_TITULO = {'es': 'Datos y fuentes', 'eu': 'Datuak eta iturriak', 'en': 'Data and sources'}
