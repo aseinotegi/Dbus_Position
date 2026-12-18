@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Tren con GPS o estimado, a la vista (0.96.0, #418)
+
+- **Qué:** frontend-mapa, pieza 6 del plan de premios (#331): sostiene a1 (transparencia) y d3 (adecuación de los datos). Se decide solo por `fuente === 'gps'`.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO.
+- **Propuestas:**
+  - muestras de la leyenda como placas pequeñas en gris;
+  - explicar «estimada» al tocarla.
+
 ## 18/12/2026 — El viaje se conserva al volver a Cerca (0.95.0, #414)
 
 - **Qué:** frontend-cerca cierra #413, encontrado por el probador en #411. Al salir de Cerca, el viaje se aparta y se retoma al volver. El encuadre pasa a `encuadreviaje.js`, porque `planifica.js` estaba en su tope de líneas.
