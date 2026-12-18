@@ -44,7 +44,7 @@ ZONAS = {'Boulevard': (43.3224, -1.9835), 'Amara': (43.3105, -1.9795), 'Gros': (
 
 JS_MARCAS = """() => {
   const mapa = document.querySelector('#mapa').getBoundingClientRect();
-  const cromo = '.cabecera,.barra-pestanas,.hoja-buses,#hoja-parada,.controles-abajo,.chip-lineas,.leaflet-control,.aviso-zoom,.pildora-bus';
+  const cromo = '.cabecera,.barra-pestanas,.hoja-buses,#hoja-parada,.controles-abajo,.chip-lineas,.leaflet-control,.pildora-bus';
   const clave = (m) => `${m.options.title}|${m.getLatLng().lat.toFixed(6)}|${m.getLatLng().lng.toFixed(6)}`;
   const todos = [...document.querySelectorAll('.icono-parada.leaflet-marker-icon')].map((ic) => {
     const r = ic.getBoundingClientRect(), ip = [...ic.querySelectorAll('.ip')].pop().getBoundingClientRect();    // la de delante

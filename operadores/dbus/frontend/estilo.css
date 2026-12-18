@@ -1037,21 +1037,10 @@ body[data-vista="cerca"] .acerca-caja { display: none; }
 :is(.adv-cerrar, .adv-reciente, .adv-borrar-recientes, .cerca-acerca, .od-mapa):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 /* ==== fin #349 frontend-cerca */
 
-/* aviso discreto cuando las paradas de autobús aún no se ven (zoom < 15) */
-.aviso-zoom { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 640; padding: 5px 12px; border-radius: 999px;
-  background: rgba(17, 20, 24, .72); color: #fff; font-size: .78rem; font-weight: 650; pointer-events: none; white-space: nowrap; }
-@media (max-width: 899px) { .aviso-zoom { top: 92px; } }      /* bajo los créditos del mapa */
-body[data-vista="lineas"] .aviso-zoom, body[data-vista="favoritos"] .aviso-zoom, body[data-vista="cerca"] .aviso-zoom { display: none; }
-
 /* ================================================================== mapa despejado (7/12/2026) */
 /* sin fila de operadores arriba: los controles y los avisos suben */
 .controles-arriba { top: 12px; }
 .estado-modo { top: 12px; }
-.aviso-zoom { top: 12px; }
-@media (max-width: 899px) {             /* después de la regla general: si no, esta la pisaba */
-  /* #368 (3): en el móvil, bajo la fila de ⌖ (12 + 46 de alto + 10 de hueco): en la misma fila tapaba «Activar ubicación» */
-  .aviso-zoom { top: calc(12px + 46px + 10px); }
-}
 .control { position: relative; }
 /* menú de operadores */
 .menu-operadores { position: absolute; top: 12px; right: 66px; z-index: 1050; width: min(300px, calc(100vw - 90px)); padding: 10px;
@@ -1512,8 +1501,8 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .ficha-estado { position: sticky; bottom: -16px; margin-bottom: -16px; padding: 8px 0 16px; background: var(--papel); box-shadow: 0 -1px 0 var(--linea-sep); }
 .leaflet-popup-content .ficha-estado { bottom: 0; margin-bottom: 0; padding-bottom: 4px; }
 .leaflet-popup.popup-parada.al-lado .leaflet-popup-tip-container { display: none; }
-/* Con una fila elegida, sin «Acerca el mapa para ver las paradas» (probador, #398; el director lo quita del todo en la parte B de #391) */
-body.ficha-con-bus .aviso-zoom { display: none; }
+/* La parada de la ficha abierta (propuesta del probador de #399): un halo discreto bajo su marca, como la parada seguida en Cerca */
+.parada-elegida { border-radius: 50%; border: 3px solid var(--primario); background: rgba(2, 52, 46, .14); box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 /* ================================================================== #391 E (lineas.js): cada parada de «Todas las paradas», un botón */
 .vl-paradas li { grid-template-columns: minmax(0, 1fr) auto; }
 .vl-parada-ir { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 48px; width: 100%;
@@ -1551,3 +1540,18 @@ body.ficha-con-bus .aviso-zoom { display: none; }
 .precision-eu { font-size: .8rem; font-style: italic; }
 .info-precision a { display: inline-block; padding: 11px 0; margin: -11px 0; }   /* 44 px de toque sin separar las líneas */
 /* ================================================================== #316: fin */
+/* ================================================================== #331 pieza 6 (trenes.js): tren con GPS o con posición estimada */
+/* Sin depender del color: el estimado lleva «≈» delante de la línea, la placa con borde discontinuo y la imagen más tenue */
+.tren-mapa.estimada span { border-style: dashed; grid-auto-flow: column; }
+.tren-mapa.estimada img.vehiculo { opacity: .55; }
+.tren-mapa .aprox { font-style: normal; margin-right: 2px; }
+.leyenda-trenes { position: absolute; bottom: 16px; left: 12px; z-index: 500; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px;
+  background: rgba(255, 255, 255, .94); border-radius: 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); color: #1b1d1f; font-size: .8rem;
+  font-weight: 650; pointer-events: none; }
+.leyenda-trenes[hidden] { display: none; }
+.ley-fila { display: flex; align-items: center; gap: 8px; }
+.ley-muestra { display: inline-grid; place-items: center; width: 24px; height: 16px; box-sizing: border-box; border: 2px solid #1b1d1f; border-radius: 5px;
+  background: #1b1d1f; color: #fff; font-size: .75rem; line-height: 1; }
+.ley-muestra.estimada { background: #fff; color: #1b1d1f; border-style: dashed; }
+body:not([data-vista="mapa"]) .leyenda-trenes { display: none; }
+/* ================================================================== #331 pieza 6: fin */

@@ -70,7 +70,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
 - **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
   #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
-- **Arneses: una constante que no existe convierte el evento en nada** (#386): el arnés debe fallar con el código roto (`?.` si falta el doble, #410).
+- **Arneses**: comprobar que fallan con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391).
 - **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410, humo): tras un viaje, `dejarDeEditar` ponía `campo = null` y la fila
   del mapa de Destino desaparecía al escribir; con el viaje plegado quedaba encima de las opciones. Probar escribir con viaje abierto y plegado.
 - **Al juntar ramas a mano, `ast.parse` no basta**: una unión de conflictos en humo.py dejó una función sin `return fallos` (`+= None`). Correr el humo.

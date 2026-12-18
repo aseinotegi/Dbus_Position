@@ -4387,25 +4387,6 @@ class TestToquesParadasJs(unittest.TestCase):
             self.assertEqual(ultimo(visible), 'auto', f'{visible}: lo que se ve del bus sigue abriendo el bus')
 
 
-class TestAvisoZoomNoTapaActivar368(unittest.TestCase):
-    """#368 (3), probador de #349: en el móvil, «Acerca el mapa para ver las paradas» salía en la fila de ⌖ y tapaba «Activar ubicación».
-    Se arregla con la posición (no con el tiempo): en el móvil, el aviso va bajo la fila de los controles de arriba. Las cajas reales, en el
-    humo `comprobar_aviso_no_tapa_activar` (360 y 390 px, es y eu, con y sin ubicación)."""
-
-    @staticmethod
-    def _px(valor):
-        return sum(float(x) for x in re.findall(r'(-?\d+(?:\.\d+)?)px', valor))
-
-    def test_en_el_movil_el_aviso_va_bajo_la_fila_de_los_controles(self):
-        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
-        movil = ''.join(re.findall(r'@media \(max-width: 899px\) \{((?:[^{}]|\{[^{}]*\})*)\}', css))
-        tops = re.findall(r'\.aviso-zoom \{ top: ([^;]+);', movil)
-        self.assertTrue(tops, 'hay una posición del aviso para el móvil')
-        arriba = self._px(re.findall(r'\.controles-arriba \{ top: ([^;]+);', css)[-1])
-        alto = self._px(re.findall(r'\.control \{ width: \d+px; height: (\d+px);', css)[-1])
-        self.assertGreaterEqual(self._px(tops[-1]), arriba + alto + 8, 'el aviso empieza por debajo de ⌖ («Activar ubicación»)')
-
-
 if __name__ == '__main__':
     unittest.main()
 

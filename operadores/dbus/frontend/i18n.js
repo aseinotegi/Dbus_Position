@@ -22,7 +22,6 @@ const EU = {
   'Transportes en el mapa: {lista}': 'Mapako garraioak: {lista}', 'ninguno': 'bat ere ez',
   'Operadores en el mapa': 'Mapako garraioak', 'Mapa con los autobuses': 'Garraioen mapa',
   'Mi ubicación': 'Nire kokapena', 'Cerrar': 'Itxi', 'Parada': 'Geltokia', 'Créditos del mapa': 'Maparen kredituak',
-  'Acerca el mapa para ver las paradas': 'Hurbildu mapa geltokiak ikusteko',
   'Deja al menos un transporte en el mapa.': 'Utzi gutxienez garraio bat mapan.',
   // Transportes
   'Autobús de Donostia': 'Donostiako autobusa', 'Autobús por Gipuzkoa': 'Autobusa Gipuzkoa osoan',
@@ -57,7 +56,7 @@ const EU = {
   '{n} paradas aquí': '{n} geltoki hemen', '{n} paradas aquí: {lista}': '{n} geltoki hemen: {lista}',
   'Sin dato de puntualidad': 'Puntualtasun daturik ez', 'En hora': 'Garaiz', '{n} min de retraso': '{n} min berandu',
   '{n} min adelantado': '{n} min aurreratuta', 'Posición GPS de hace {n} min': 'Duela {n} min-ko GPS kokapena',
-  'Posición estimada con su horario y su retraso real': 'Ordutegitik eta benetako atzerapenetik kalkulatutako kokapena',
+  'Posición estimada con su horario y su retraso real': 'Ordutegitik eta benetako atzerapenetik kalkulatutako kokapena', /* #331, leyenda de los trenes; euskera B6 */ 'Posición GPS': 'GPS kokapena', 'Posición estimada': 'Kalkulatutako kokapena',
   'Próxima estación:': 'Hurrengo geltokia:', 'Cerca de': 'Non', 'Según Dbus': 'Dbus-en arabera', 'Posición': 'Kokapena',
   ' (antigua)': ' (zaharra)', 'a su hora': 'garaiz', '+{n} min de retraso': '+{n} min berandu', '{x} tarde': '{x} berandu',
   '{x} adelantado': '{x} aurreratuta', 'Línea {l}': '{l} linea', 'Línea {l} hacia {d}': '{l} linea, {d} aldera',
@@ -189,7 +188,6 @@ const EN = {
   'Transportes en el mapa: {lista}': 'Transport on the map: {lista}', 'ninguno': 'none',
   'Operadores en el mapa': 'Transport on the map', 'Mapa con los autobuses': 'Transport map',
   'Mi ubicación': 'My location', 'Cerrar': 'Close', 'Parada': 'Stop', 'Créditos del mapa': 'Map credits',
-  'Acerca el mapa para ver las paradas': 'Zoom in to see the stops',
   'Deja al menos un transporte en el mapa.': 'Keep at least one type of transport on the map.',
   // Transportes
   'Autobús de Donostia': 'San Sebastián city bus', 'Autobús por Gipuzkoa': 'Buses across Gipuzkoa',
@@ -224,7 +222,7 @@ const EN = {
   '{n} paradas aquí': '{n} stops here', '{n} paradas aquí: {lista}': '{n} stops here: {lista}',
   'Sin dato de puntualidad': 'No punctuality data', 'En hora': 'On time', '{n} min de retraso': '{n} min late',
   '{n} min adelantado': '{n} min early', 'Posición GPS de hace {n} min': 'GPS position from {n} min ago',
-  'Posición estimada con su horario y su retraso real': 'Position estimated from its timetable and actual delay',
+  'Posición estimada con su horario y su retraso real': 'Position estimated from its timetable and actual delay', /* #331 */ 'Posición GPS': 'GPS position', 'Posición estimada': 'Estimated position',
   'Próxima estación:': 'Next station:', 'Cerca de': 'Near', 'Según Dbus': 'According to Dbus', 'Posición': 'Position',
   ' (antigua)': ' (old)', 'a su hora': 'on time', '+{n} min de retraso': '+{n} min late', '{x} tarde': '{x} late',
   '{x} adelantado': '{x} early', 'Línea {l}': 'Line {l}', 'Línea {l} hacia {d}': 'Line {l} to {d}',

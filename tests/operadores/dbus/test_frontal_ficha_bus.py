@@ -469,9 +469,12 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertEqual(v['conEstado'], 300, f'ni un cambio de la línea de estado, si la persona ha movido la lista: {v}')
         self.assertTrue(v['texto'], v)
 
-    def test_con_una_fila_elegida_no_sale_acerca_el_mapa(self):
-        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
-        self.assertIn('body.ficha-con-bus .aviso-zoom { display: none; }', css)
+    def test_no_sale_nunca_acerca_el_mapa_para_ver_las_paradas(self):
+        # El director lo quitó del todo (#391); antes solo se escondía con una fila elegida (probador, #398). La página real, en el humo
+        for nombre in ('index.html', 'paradas.js', 'i18n.js', 'estilo.css'):
+            texto = (FRONTAL / nombre).read_text(encoding='utf-8')
+            self.assertNotIn('aviso-zoom', texto, nombre)
+            self.assertNotIn('Acerca el mapa para ver las paradas', texto, nombre)
 
     def test_la_ficha_de_dbus_pide_el_recorrido_con_su_viaje_id(self):
         js = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
