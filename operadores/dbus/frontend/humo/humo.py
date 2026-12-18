@@ -1285,6 +1285,41 @@ def comprobar_enlace_parada_visible(nav, base, cache, lengua, capturas=None):
     return fallos
 
 
+def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
+    """#405: la ventana de una parada suelta con 12 líneas, abierta con su enlace (?parada=135), cabe entera con su nombre a la vista bajo la
+    cabecera, en el ordenador (1280×720, 1280×800, 900×700) y en el móvil (360×640, la hoja). Antes medía 665 px y empezaba en y −139."""
+    parada = {**SALIDAS['/api/parada'], 'grupos': [{'linea': f'L{i}', 'destino': f'Destino {i}', 'pasos': [{'minutos': 3 + i, 'origen': 'horario'}]} for i in range(12)]}
+    salidas = {**SALIDAS, '/api/parada': parada}
+    fallos = []
+    for ancho, alto in ((1280, 720), (1280, 800), (900, 700), (360, 640)):
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua, is_mobile=movil, has_touch=movil)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+        donde = f'Parada suelta ({lengua}, {ancho}×{alto})'
+        try:
+            pag.wait_for_selector('.leaflet-popup.popup-parada .salida, #hoja-parada .salida', timeout=10000)
+            pag.wait_for_timeout(1200)                      # el autoPan de la ventana
+            m = pag.evaluate("""() => { const e = document.querySelector('.leaflet-popup.popup-parada') || document.querySelector('#hoja-parada');
+              const r = e.getBoundingClientRect(), n = e.querySelector('h2, h3').getBoundingClientRect(), c = document.querySelector('.cabecera').getBoundingClientRect();
+              return { arriba: Math.round(r.top), abajo: Math.round(r.bottom), nombre: Math.round(n.top), cabecera: Math.round(c.bottom), alto: innerHeight }; }""")
+            if m['arriba'] < m['cabecera'] - 1 or m['nombre'] < m['cabecera'] or m['abajo'] > m['alto'] + 1:
+                fallos.append(f'{donde}: la ficha de 12 líneas no cabe entera con su nombre a la vista ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta.png')
+        except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
 def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
     """F2 (#159): Cerca ya no trae «Tus paradas» arriba; una guardada que está cerca sale en su posición con la ★ llena (y se quita
     desde ahí sin recargar); sin ubicación, no hay lista y «Ver tus favoritos» lleva a Favoritos."""
@@ -4678,14 +4713,22 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
             ctx.close()
             print(f'{donde}: {len(fallos)} fallos', flush=True)
             return fallos
-        # Cerrar cambiando de pestaña y volver: Cerca empieza arriba (la hoja se había desplazado a la primera opción)
+        # Ir al mapa y volver (#413): el viaje sigue tal como estaba, también el desplazamiento de la hoja (±2 px; a 375×667 la hoja en
+        # «mitad baja» ya baja 14 px al abrir la opción: no es 0). Luego se cierra con ✕ y se sigue desde Cerca sin viaje
+        desplazada_antes = ev("document.querySelector('#hoja-cuerpo').scrollTop")
         tocar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_timeout(300)
         tocar(pag, '.pestana-app[data-vista="cerca"]')
         pag.wait_for_timeout(500)
+        if not ev("document.querySelector('#panel-cerca').classList.contains('viajando') && document.querySelectorAll('#adv-lista .adv-fila').length > 0"):
+            fallos.append(f'{donde}: al volver a Cerca desde el mapa, el viaje se ha perdido')
         desplazada = ev("document.querySelector('#hoja-cuerpo').scrollTop")
-        if desplazada > 1:
-            fallos.append(f'{donde}: al volver a Cerca tras cerrar el viaje, la hoja no empieza arriba ({desplazada} px)')
+        if abs(desplazada - desplazada_antes) > 2:
+            fallos.append(f'{donde}: al volver a Cerca, la hoja no está donde la dejaste ({desplazada_antes} → {desplazada} px)')
+        tocar(pag, '#adv-hasta')
+        tocar(pag, '#adv-borrar')
+        pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
+        pag.wait_for_timeout(800)
         vista_antes = ev("[window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4), window.mapa.getZoom()]")
         marcas_antes = ev(marcas)
         pag.fill('#adv-hasta', 'tol')
@@ -5278,6 +5321,7 @@ def main(argv=None) -> int:
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_ficha_con_panel(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_enlace_parada_visible(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_ficha_suelta_cabe(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
@@ -5334,6 +5378,7 @@ def main(argv=None) -> int:
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             fallos += comprobar_ubicacion_recordada(nav, base, cache, a.lengua, a.capturas)    # #422
+            fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -6651,6 +6696,112 @@ def comprobar_ubicacion_recordada(nav, base, cache, lengua, capturas=None):
             foto('error')
         ctx.close()
         print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    return fallos
+
+
+# #413: con un viaje calculado (+30 min y la opción 1 abierta), ir a Info y cambiar allí el idioma, y también al Mapa y a Líneas, y volver a
+# Cerca: el origen (en la lengua nueva), el destino, la hora, las opciones y la abierta siguen, dibujadas en el mapa, sin pedir el plan otra
+# vez. Fuera de Cerca el viaje no se ve en el mapa. Antes, salir de Cerca lo cerraba: al volver, destino vacío y sin opciones
+def comprobar_viaje_al_volver(nav, base, cache, lengua, capturas=None):
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, pedidas = [], []
+    otro = 'eu' if lengua != 'eu' else 'es'
+    donde = f'viaje al volver a Cerca ({lengua} → {otro} desde Info, 360×640)'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS}
+        elif ruta == '/api/plan/planificar':
+            pedidas.append(q)
+            cuerpo = {'fecha': q.get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario(f'18:{k}0', f'18:{k}4', f'18:{k + 2}0', linea) for k, linea in enumerate(('28', 'BU08', '5', '13'))]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+
+    ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 17, 25, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]');""")
+    ev = pag.evaluate
+    foto = lambda nombre: capturas and pag.screenshot(path=f'{capturas}/frontend-413-{lengua}-{otro}-{nombre}.png')
+    estado_viaje = """() => ({ desde: document.querySelector('#adv-desde').value, hasta: document.querySelector('#adv-hasta').value,
+      filas: document.querySelectorAll('#adv-lista .adv-fila').length, hora: document.querySelector('#adv-hora-texto').textContent,
+      abierta: document.querySelector('#adv-lista .adv-fila[data-i="0"]')?.ariaExpanded,
+      detalle: !!document.querySelector('#adv-det-0:not([hidden]) .adv-ver'), viajando: document.querySelector('#panel-cerca').classList.contains('viajando'),
+      dibujado: [...document.querySelectorAll('.leaflet-plan-pane path')].some((p) => p.getBoundingClientRect().width > 0) })"""
+    dibujado = "[...document.querySelectorAll('.leaflet-plan-pane path, .leaflet-planPuntos-pane path')].some((p) => p.getBoundingClientRect().width > 0)"
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.wait_for_function("document.querySelector('#adv-desde').value === t('Ubicación actual')", timeout=8000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 4", timeout=8000)
+        tocar(pag, '#adv-hora-menu summary')
+        tocar(pag, '#adv [data-cuando="30"]')
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 4", arg=4, timeout=8000)
+        pag.wait_for_timeout(300)
+        tocar(pag, '#adv-lista .adv-fila[data-i="0"]')
+        pag.wait_for_selector('#adv-det-0 .adv-ver', timeout=3000)
+        pag.wait_for_timeout(300)
+        antes, n = ev(estado_viaje), len(pedidas)
+        if antes['hora'] != '+30 min' or not antes['dibujado']:
+            fallos.append(f'{donde}: el viaje de partida no es el esperado ({antes})')
+        foto('1-viaje')
+        recorridos = [('mapa', None), ('lineas', None), ('info', otro)]
+        for vista, idioma in recorridos:
+            tocar(pag, f'.pestana-app[data-vista="{vista}"]')
+            pag.wait_for_timeout(400)
+            if ev(dibujado):
+                fallos.append(f'{donde}: en {vista}, el viaje de Cerca sigue dibujado en el mapa')
+            if idioma:
+                tocar(pag, f'#vista-info [data-idioma="{idioma}"]')
+                pag.wait_for_timeout(400)
+                foto('2-info')
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_timeout(700)
+            d = ev(estado_viaje)
+            esperado = {**antes, 'desde': ev("t('Ubicación actual')")}
+            if d != esperado:
+                fallos.append(f'{donde}: de {vista} a Cerca, el viaje debe seguir igual ({d} ≠ {esperado})')
+            if len(pedidas) != n:
+                fallos.append(f'{donde}: de {vista} a Cerca se vuelve a pedir el plan ({len(pedidas) - n} peticiones)')
+            if ev("[...document.querySelectorAll('.cerca-marca')].some((e) => e.checkVisibility())"):
+                fallos.append(f'{donde}: de {vista} a Cerca, las marcas de Cerca vuelven sobre el viaje')
+        foto('3-de-vuelta')
+        fallos += [f'{donde}: {x}' for x in castellano_tras_cambio(pag, otro)] if otro != 'es' else []
+        tocar(pag, '#adv-actualizar')               # ↻ de vuelta: tu ubicación sigue valiendo como origen
+        pag.wait_for_timeout(800)
+        nota = ev("document.querySelector('#adv-nota').textContent")
+        if len(pedidas) != n + 1 or nota == ev("t('Elige desde dónde sales.')"):
+            fallos.append(f'{donde}: ↻ de vuelta no pide desde tu ubicación ({len(pedidas) - n} peticiones, nota «{nota}»)')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        foto('error')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 

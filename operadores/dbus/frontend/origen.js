@@ -13,7 +13,7 @@ export const ESPERA_GPS_MS = 30000;          // ⌖ con un lugar que manda: plaz
 export const PRECISA_VIGENTE_MS = 120000;     // una posición precisa reciente no la sustituye una imprecisa (el GPS va y viene en interior)
 export const GIPUZKOA_LIMITES = [[42.9, -2.65], [43.45, -1.7]];      // = FONDO_ZONA de fondo.sh: lo que cubre el fondo
 export const CLAVE_PUNTO = 'plataforma.cerca.punto', CLAVE_MODO = 'plataforma.origen.modo';
-// #422: «activada una vez, activada siempre». Se guarda al llegar una posición de verdad y se borra con un «no» (error 1 o `denied`)
+// #422: «activada una vez, activada siempre». «si» al llegar una posición de verdad; «no» con un «no» del sistema (error 1 o `denied`)
 export const CLAVE_UBICACION = 'plataforma.ubicacion.activada';
 export const NOMBRE_MAX = 80, ORIGENES_LUGAR = ['centro', 'busqueda', 'mapa', 'parada'];     // 'mapa' y 'parada': la chincheta (#349)
 export const EVENTO_DONDE = 'garaiz:donde';  // «¿Dónde estás?»: abre el selector de lugar (lo escucha quien lo pinta)
@@ -51,6 +51,13 @@ export const lugarManda = ({ punto, modo }) => !!punto && modo !== 'gps';
 // ubicación»). #422: quien ya la activó (`activada`) la tiene al abrir aunque el navegador diga `prompt` (Safari de iOS, en cada visita) o no
 // tenga API de permisos (`null`); solo `denied` lo para
 export const pedirAlArrancar = (permiso, activada = false) => permiso === 'granted' || (!!activada && permiso !== 'denied');
+// ¿La activó? La marca de #422 o, de antes de ella, el modo «gps» guardado (solo lo pone tocar ⌖ o «Usar mi ubicación»), para que tras el
+// despliegue no haya que volver a activarla. Con `?yo=` (punto de prueba) no cuenta lo de antes; un lugar elegido en el mapa es modo «lugar»
+export function activadaAntes(almacen, { yo } = {}) {
+  let marca = null, modo = null;
+  try { marca = almacen?.getItem(CLAVE_UBICACION); modo = almacen?.getItem(CLAVE_MODO); } catch { /* sin almacén */ }
+  return marca != null ? marca === JSON.stringify('si') : modo === 'gps' && !yo?.simulada;
+}
 export const centrarAlPrimerFix = ({ dentro, tramoEncuadrado, punto }) => !!dentro && !tramoEncuadrado && !punto;
 
 export function origenActual({ yo, aprox, punto, modo }) {
@@ -116,7 +123,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
   const guardar = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacén: vale mientras no se cierre la app */ } };
   const ponerModo = (m) => { estado.modoOrigen = m; guardar(CLAVE_MODO, m); };
   const recordarActivada = () => guardar(CLAVE_UBICACION, JSON.stringify('si'));
-  const olvidarActivada = () => { estado.ubicacionRecordada = false; guardar(CLAVE_UBICACION, null); };
+  const olvidarActivada = () => { estado.ubicacionRecordada = false; guardar(CLAVE_UBICACION, JSON.stringify('no')); };   // «no», y no borrar: el modo de antes no vuelve a contar
   /* ⌖ con un lugar que manda y sin posición precisa en Gipuzkoa es una pregunta con plazo: `estado.gpsPendienteHasta` (instante, medido con
      el reloj de recepción, no con `pos.timestamp`: `maximumAge` da lecturas de hasta 30 s). Se cumple con una posición precisa dentro de
      Gipuzkoa antes del plazo; muere con lo primero que pase de esto: elegir un lugar, abrir «¿Dónde estás?», «Usar mi ubicación», un «no»
@@ -293,7 +300,7 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     let p = null;
     try { p = (await navigator.permissions?.query?.({ name: 'geolocation' }))?.state ?? null; } catch { /* sin API de permisos */ }
     if (p === 'denied') olvidarActivada();
-    if (pedirAlArrancar(p, leerLS(CLAVE_UBICACION, null, localStorage) === 'si')) { estado.ubicacionRecordada = p !== 'granted'; seguirUbicacion(); return; }
+    if (pedirAlArrancar(p, activadaAntes(localStorage, estado))) { estado.ubicacionRecordada = p !== 'granted'; seguirUbicacion(); return; }
     if (estado.yo || estado.aprox) return;                 // ?yo= ya puso el punto
     estado.ubicacion = p === 'denied' ? 'denegada' : 'sin-pedir';
     vigilar();

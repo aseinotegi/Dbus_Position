@@ -5251,7 +5251,7 @@ flujo.regla = regla;
   const llegar = (estado) => { gps.vigilancias.at(-1)?.ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 20 } }); return !!estado.yo; };
   const almacen = mem();
   const primera = await abrir(almacen, 'granted');
-  const r = { primera: { escucha: primera.escucha, yo: llegar(primera.estado), marca: almacen.m[MARCA] != null } };
+  const r = { primera: { escucha: primera.escucha, yo: llegar(primera.estado), marca: almacen.m[MARCA] === JSON.stringify('si') } };
   for (const permiso of ['prompt', null]) {
     const otra = await abrir(almacen, permiso);
     r[String(permiso)] = { escucha: otra.escucha, u: otra.u, yo: llegar(otra.estado) };
@@ -5259,13 +5259,26 @@ flujo.regla = regla;
   const nueva = await abrir(mem(), 'prompt');
   r.sinActivar = { escucha: nueva.escucha, u: nueva.u };
   const denegada = await abrir(almacen, 'denied');
-  r.denegada = { escucha: denegada.escucha, u: denegada.u, marca: almacen.m[MARCA] != null };
+  r.denegada = { escucha: denegada.escucha, u: denegada.u, marca: almacen.m[MARCA] === JSON.stringify('si') };
   const otro = mem();
   await abrir(otro, 'granted').then(({ estado }) => llegar(estado));
   const no = await abrir(otro, 'prompt');
   gps.vigilancias.at(-1)?.err({ code: 1 });
   const trasNo = await abrir(otro, 'prompt');
-  r.trasNo = { u: no.estado.ubicacion, marca: otro.m[MARCA] != null, escucha: trasNo.escucha, uDespues: trasNo.u };
+  r.trasNo = { u: no.estado.ubicacion, marca: otro.m[MARCA] === JSON.stringify('si'), escucha: trasNo.escucha, uDespues: trasNo.u };
+  // Quien la activó antes de #422 (modo «gps» guardado por ⌖ o «Usar mi ubicación»): cuenta como activada, sin volver a tocar nada. Un lugar
+  // elegido (modo «lugar») no; y tras un «no» del sistema, tampoco vuelve a contar el modo de antes
+  const deAntes = mem({ 'plataforma.origen.modo': 'gps' });
+  const sembrada = await abrir(deAntes, 'prompt');
+  r.deAntes = { escucha: sembrada.escucha, u: sembrada.u, yo: llegar(sembrada.estado), marca: deAntes.m[MARCA] === JSON.stringify('si') };
+  const elegido = await abrir(mem({ 'plataforma.origen.modo': 'lugar', 'plataforma.cerca.punto': JSON.stringify({ lat: 43.31, lon: -1.98, nombre: 'Gros', origen: 'mapa' }) }), 'prompt');
+  r.lugarElegido = { escucha: elegido.escucha };
+  const deAntesNo = mem({ 'plataforma.origen.modo': 'gps' });
+  await abrir(deAntesNo, 'prompt');
+  gps.vigilancias.at(-1)?.err({ code: 1 });
+  r.deAntesTrasNo = { escucha: (await abrir(deAntesNo, 'prompt')).escucha };
+  r.puro = { simulada: og.activadaAntes?.(mem({ 'plataforma.origen.modo': 'gps' }), { yo: { simulada: true } }) ?? null,
+    nada: og.activadaAntes?.(mem(), {}) ?? null };
   flujo.recordada = r;
 }
 const lenguas = {};
@@ -5578,6 +5591,14 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual(r['prompt'], {'escucha': 1, 'u': 'pendiente', 'yo': True},
                          'al volver a abrir con «preguntar» (Safari de iOS), se pide sola y llega tu posición, sin el botón')
         self.assertEqual(r['null'], {'escucha': 1, 'u': 'pendiente', 'yo': True}, 'y sin API de permisos (iOS antiguos, WebView), igual')
+
+    def test_quien_ya_la_tenia_activada_antes_no_tiene_que_volver_a_activarla_422(self):
+        r = self.s['flujo']['recordada']
+        self.assertEqual(r['deAntes'], {'escucha': 1, 'u': 'pendiente', 'yo': True, 'marca': True},
+                         'con el modo «gps» de antes (tocó ⌖), tras el despliegue la ubicación sale sola y desde entonces se recuerda')
+        self.assertEqual(r['lugarElegido'], {'escucha': 0}, 'un lugar elegido en el mapa no cuenta como ubicación activada')
+        self.assertEqual(r['deAntesTrasNo'], {'escucha': 0}, 'tras un «no» del sistema, el modo de antes no vuelve a contar')
+        self.assertEqual(r['puro'], {'simulada': False, 'nada': False}, 'con ?yo= (punto de prueba) no se siembra')
 
     def test_sin_activar_o_denegada_no_se_insiste_422(self):
         r = self.s['flujo']['recordada']
@@ -9354,3 +9375,79 @@ class TestDireccionOficial(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         oficial = 'https://gipuzkoa.garaiz.eus/'
         self.assertEqual(json.loads(r.stdout), [oficial, oficial, oficial, 'http://127.0.0.1:8080/index.html'])
+
+
+# #413: con un viaje calculado, salir de Cerca lo aparta y volver lo retoma tal cual. El encuadre (encuadreviaje.js), en Node: apartado no
+# mueve el mapa de otra pestaña (una respuesta tardía tampoco) y al volver se encuadra otra vez. El recorrido entero lo hace el humo
+HARNES_ENCUADRE_413 = r"""
+const dir = process.argv[2];
+const CERO = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+const nodo = () => ({ classList: { contains: () => false, add() {} }, getBoundingClientRect: () => CERO, addEventListener() {} });
+globalThis.document = { querySelector: () => nodo(), querySelectorAll: () => [] };
+Object.assign(globalThis, { innerWidth: 360, innerHeight: 640, window: globalThis, ResizeObserver: class { observe() {} } });
+const hechas = [];
+const mapa = { getZoom: () => 14, getMinZoom: () => 10, project: (ll) => ({ x: ll.lng * 1e4, y: -ll.lat * 1e4 }),
+  getSize: () => ({ subtract: (m) => ({ x: 360 - m.x, y: 640 - m.y }) }), getScaleZoom: (e, z) => z + Math.log2(e), invalidateSize() {},
+  fitBounds: () => hechas.push('encuadra'), setView: () => hechas.push('vuelve'), setZoom() {}, setMaxBounds: (b) => hechas.push(b ? 'con límites' : 'sin límites'),
+  options: { maxBounds: 'gipuzkoa' }, on() {} };
+const limites = { getNorthWest: () => ({ lat: 43.33, lng: -2.0 }), getSouthEast: () => ({ lat: 43.3, lng: -1.95 }) };
+const estado = { minZoomFondo: 10 };
+let apartado = false;
+const { crearEncuadreViaje } = await import(dir + '/encuadreviaje.js');
+const e = crearEncuadreViaje({ mapa, L: { point: (x, y) => ({ x, y }) }, estado, limites: () => limites, apartado: () => apartado,
+  contenedor: { getBoundingClientRect: () => ({ top: 0, left: 0, right: 360, bottom: 640, width: 360, height: 640 }) } });
+const r = {};
+e.encuadrarTrasHoja();
+r.enCerca = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+apartado = true;
+e.soltarMapa({ centro: [43.31, -1.98], zoom: 15 });
+r.alSalir = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+e.encuadrarTrasHoja(); e.encuadrar();
+r.tardia = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+apartado = false;
+e.encuadrarTrasHoja();
+r.alVolver = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+console.log(JSON.stringify(r));
+"""
+
+
+class TestViajeAlVolver413(unittest.TestCase):
+    """#413: ir a Info, Líneas o el Mapa y volver a Cerca conserva el viaje calculado (antes se cerraba)."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestViajeAlVolver413._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / 'encuadre.mjs').write_text(HARNES_ENCUADRE_413, encoding='utf-8')
+                r = subprocess.run([node, str(Path(d) / 'encuadre.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, f'el encuadre del viaje, en su módulo (encuadreviaje.js): {r.stderr[-1500:]}')
+            TestViajeAlVolver413._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestViajeAlVolver413._salida
+
+    def test_apartado_el_viaje_no_mueve_el_mapa_y_al_volver_se_encuadra(self):
+        s = self.s
+        self.assertEqual(s['enCerca'], {'hechas': ['sin límites', 'encuadra'], 'enMapa': True}, 'en Cerca, el viaje se encuadra')
+        self.assertEqual(s['alSalir'], {'hechas': ['vuelve', 'con límites'], 'enMapa': False},
+                         'al salir de Cerca, el mapa vuelve a donde estaba y con los límites de Gipuzkoa')
+        self.assertEqual(s['tardia'], {'hechas': [], 'enMapa': False}, 'apartado, una respuesta tardía no mueve el mapa de otra pestaña')
+        self.assertEqual(s['alVolver'], {'hechas': ['sin límites', 'encuadra'], 'enMapa': True}, 'al volver, el viaje se encuadra otra vez')
+
+    def test_salir_de_cerca_aparta_el_viaje_en_vez_de_cerrarlo(self):
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        observador = re.search(r"new MutationObserver\(\(\) => \{(.*?)\}\)\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-vista'\] \}\)", js, re.S)
+        self.assertIsNotNone(observador, 'planifica.js vigila el cambio de vista')
+        self.assertNotIn('salir(', observador.group(1), 'cambiar de vista no cierra el viaje (se perdía el destino y las opciones)')
+        self.assertIn('aparcar()', observador.group(1), 'fuera de Cerca, el viaje se aparta')
+        self.assertIn('retomar()', observador.group(1), 'y al volver se retoma')
+        limpiar = re.search(r'window\.limpiarPlan = (.*?);\n', js).group(1)
+        self.assertNotIn('salir(', limpiar, 'la pestaña de la hoja tampoco lo cierra (hoja.js la cambia al entrar en Cerca y en el mapa)')
+        retomar = re.search(r'function retomar\(\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertNotIn('buscar(', retomar, 'al volver no se pide el plan otra vez')
+        self.assertIn('marcarPasadas()', retomar, 'lo que ya no da tiempo se marca, como al volver a la app')
+        self.assertIn("window.limpiarPlan?.(tab)", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'))
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_viaje_al_volver(', humo, 'el humo calcula, va a Info, cambia el idioma y vuelve')
