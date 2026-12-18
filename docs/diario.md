@@ -7,6 +7,22 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Orden #394 (máxima potencia) y guía de fichas de tienda (#396; #360, #359)
+
+- **Orden #394** (dirección, 14:10): sin tope de tres; trabajo en paralelo por pantallas, revisión y prueba optimizadas sin saltarse nada, #358 adelantado a hoy y aviso de cada versión para desplegar a mano. Plan publicado en el issue:
+  - se arranca con 6 agentes de desarrollo y hasta 2 navegadores;
+  - se baja a 4 agentes y 1 navegador si el equipo pasa de 3,3 GB, si la carga pasa de 3 durante 10 min, o si producción sube más de un 20 %;
+  - hay dos revisores a la vez;
+  - el probador hace una pasada por lote de pantalla;
+  - `i18n.js` y `estilo.css` se tratan como catálogos: cada cambio añade su bloque.
+  Con los dos servidores de repetición de Herrera la carga llegó a 5,5, así que de 14:35 a 16:15 solo el probador usa el navegador.
+- **#396 (lanzamiento):**
+  - `docs/lanzamiento/fuentes-externas.md` anota `coreyhaines31/marketingskills` (MIT, commit 913b9028f3);
+  - `docs/lanzamiento/guia-fichas-tiendas.md` es la lista de comprobación de App Store y Google Play contrastada con 9 páginas oficiales (por ejemplo, las palabras clave de Apple son 100 bytes y las capturas no llevan alfa);
+  - el maestro añade a sus instrucciones la regla de #360.
+  El revisor (segunda instancia) lo APRUEBA comprobando las cifras oficiales. Nada se envía a las tiendas.
+- **Copia principal** puesta al día con main (fast-forward, estaba limpia): el hook de zonas leía un `zonas.json` viejo y bloqueaba las pruebas `test_frontal_*.py`.
+
 ## 18/12/2026 — Caja única de Cerca (0.88.0, #393; orden #386, puntos 2 y 4)
 
 - **Qué:** frontend-cerca hace una sola caja «Desde dónde / A dónde» de líneas de 44 px, sin botones entre los campos. Debajo van el historial y luego las paradas. «Seleccionar en el mapa» es una píldora sobre el mapa solo sin ubicación; con ubicación, una fila bajo las sugerencias del origen, como en Uber y Google Maps, para que la primera sugerencia quepa sobre el teclado con Texto grande. Se retiran las claves, «Estoy aquí» y el CSS muertos de la chincheta vieja; una prueba exige que no vuelvan. Al cancelar la chincheta, el foco vuelve a quien la abrió.
