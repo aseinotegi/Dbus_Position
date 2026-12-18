@@ -4370,25 +4370,6 @@ class TestToquesParadasJs(unittest.TestCase):
             self.assertEqual(ultimo(visible), 'auto', f'{visible}: lo que se ve del bus sigue abriendo el bus')
 
 
-class TestAvisoZoomNoTapaActivar368(unittest.TestCase):
-    """#368 (3), probador de #349: en el móvil, «Acerca el mapa para ver las paradas» salía en la fila de ⌖ y tapaba «Activar ubicación».
-    Se arregla con la posición (no con el tiempo): en el móvil, el aviso va bajo la fila de los controles de arriba. Las cajas reales, en el
-    humo `comprobar_aviso_no_tapa_activar` (360 y 390 px, es y eu, con y sin ubicación)."""
-
-    @staticmethod
-    def _px(valor):
-        return sum(float(x) for x in re.findall(r'(-?\d+(?:\.\d+)?)px', valor))
-
-    def test_en_el_movil_el_aviso_va_bajo_la_fila_de_los_controles(self):
-        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
-        movil = ''.join(re.findall(r'@media \(max-width: 899px\) \{((?:[^{}]|\{[^{}]*\})*)\}', css))
-        tops = re.findall(r'\.aviso-zoom \{ top: ([^;]+);', movil)
-        self.assertTrue(tops, 'hay una posición del aviso para el móvil')
-        arriba = self._px(re.findall(r'\.controles-arriba \{ top: ([^;]+);', css)[-1])
-        alto = self._px(re.findall(r'\.control \{ width: \d+px; height: (\d+px);', css)[-1])
-        self.assertGreaterEqual(self._px(tops[-1]), arriba + alto + 8, 'el aviso empieza por debajo de ⌖ («Activar ubicación»)')
-
-
 if __name__ == '__main__':
     unittest.main()
 
@@ -6743,7 +6724,10 @@ class TestFilasViaje234(unittest.TestCase):
         cuerpo = re.search(r'function pintar\(d, aviso\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = ordenarOpciones(d.itinerarios);', cuerpo)
         self.assertIn('v.datos = { ...d, itinerarios: its };', cuerpo)
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', cuerpo)
+        self.assertIn('pintarFilas();', cuerpo, '#400: las filas, en una función que también usa el cambio de idioma')
+        filas = re.search(r'function pintarFilas\(\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertIn('const its = v.datos.itinerarios;', filas, 'las filas salen de la lista ordenada que guarda pintar')
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', filas)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
@@ -8774,6 +8758,22 @@ const vaciar = (texto) => { nodo('adv-desde').focus(); escribir(texto); disparar
   return { campo: nodo('adv-desde').value, vale: !!panel.origenParaPedir(), abierto: panel.abierto() }; };
 r.vaciar = { vacio: vaciar(''), espacios: vaciar('  '), escrito: vaciar('Amara') };
 escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
+// 19) #400: el idioma cambia sin recargar (`garaiz:idioma`). Con tu ubicación, Origen pasa a decir «Uneko kokapena» y el origen sigue
+// valiendo (la guarda de #361 no lo toma por algo escrito); lo escrito sin elegir se queda tal cual, y sigue anulando el origen
+{
+  const tES = globalThis.t, EU = { 'Ubicación actual': 'Uneko kokapena' };
+  const enEuskera = () => { globalThis.t = (k, p) => (EU[k] ?? tES(k, p)); globalThis.dispatchEvent({ type: 'garaiz:idioma', detail: 'eu' }); };
+  estado.puntoCerca = null; estado.modoOrigen = 'gps'; estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false };
+  globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+  const antes = nodo('adv-desde').value;
+  enEuskera();
+  r.idioma = { antes, campo: nodo('adv-desde').value, pide: pideTipo() };
+  globalThis.t = tES; globalThis.dispatchEvent({ type: 'garaiz:idioma', detail: 'es' });
+  nodo('adv-desde').focus(); escribir('Amar');
+  enEuskera();
+  r.idioma.escrito = { campo: nodo('adv-desde').value, pide: pideTipo() };
+  globalThis.t = tES; escribir(od.textoOrigen(og.origenDe(estado), nombreLugar)); disparar('adv-cerrar', 'click');
+}
 console.log(JSON.stringify(r));
 """
 
@@ -8921,6 +8921,23 @@ class TestDeDondeADonde349(unittest.TestCase):
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
         self.assertNotIn("'Dinos dónde estás para ver paradas':", i18n, '#391: el enlace se fue y su texto con él')
+
+    def test_otro_idioma_sin_recargar_origen_dice_su_nombre_nuevo_y_sigue_valiendo(self):
+        x = self.s['idioma']
+        self.assertEqual((x['antes'], x['campo'], x['pide']), ('Ubicación actual', 'Uneko kokapena', 'gps'),
+                         '#400: con «Ubicación actual» en castellano la guarda de #361 anulaba tu origen al cambiar de idioma')
+        self.assertEqual(x['escrito'], {'campo': 'Amar', 'pide': None}, 'lo escrito sin elegir no se borra ni se convierte en origen')
+
+    def test_los_resultados_del_viaje_se_repintan_en_el_idioma_nuevo(self):
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        self.assertIn("globalThis.addEventListener?.('garaiz:idioma'", js, '#400: «Salir ahora», la nota y las opciones, en la lengua nueva')
+        oyente = js[js.index("globalThis.addEventListener?.('garaiz:idioma'"):]
+        for pieza in ('titulo()', 'pintarCuando()', 'nota(v.nota)', 'pintarFilas()', 'pintarDetalle(v.abierta)', 'marcarPasadas()'):
+            self.assertIn(pieza, oyente, pieza)
+        self.assertNotIn('buscar(', oyente.split('});')[0], 'sin volver a pedir el plan')
+        self.assertNotRegex(js, r"nota\(t\(", 'cada nota se da como función, para poder reescribirla')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_idioma_viaje(', humo, 'el humo cambia de idioma con resultados a la vista')
 
     def test_la_barra_de_la_chincheta_explica_al_lector_que_se_mueve_el_mapa(self):
         # #390: la chincheta se queda en el centro y se mueve el mapa; quien no ve la pantalla lo oye al llegar a la barra
@@ -9280,3 +9297,79 @@ class TestDireccionOficial(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         oficial = 'https://gipuzkoa.garaiz.eus/'
         self.assertEqual(json.loads(r.stdout), [oficial, oficial, oficial, 'http://127.0.0.1:8080/index.html'])
+
+
+# #413: con un viaje calculado, salir de Cerca lo aparta y volver lo retoma tal cual. El encuadre (encuadreviaje.js), en Node: apartado no
+# mueve el mapa de otra pestaña (una respuesta tardía tampoco) y al volver se encuadra otra vez. El recorrido entero lo hace el humo
+HARNES_ENCUADRE_413 = r"""
+const dir = process.argv[2];
+const CERO = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+const nodo = () => ({ classList: { contains: () => false, add() {} }, getBoundingClientRect: () => CERO, addEventListener() {} });
+globalThis.document = { querySelector: () => nodo(), querySelectorAll: () => [] };
+Object.assign(globalThis, { innerWidth: 360, innerHeight: 640, window: globalThis, ResizeObserver: class { observe() {} } });
+const hechas = [];
+const mapa = { getZoom: () => 14, getMinZoom: () => 10, project: (ll) => ({ x: ll.lng * 1e4, y: -ll.lat * 1e4 }),
+  getSize: () => ({ subtract: (m) => ({ x: 360 - m.x, y: 640 - m.y }) }), getScaleZoom: (e, z) => z + Math.log2(e), invalidateSize() {},
+  fitBounds: () => hechas.push('encuadra'), setView: () => hechas.push('vuelve'), setZoom() {}, setMaxBounds: (b) => hechas.push(b ? 'con límites' : 'sin límites'),
+  options: { maxBounds: 'gipuzkoa' }, on() {} };
+const limites = { getNorthWest: () => ({ lat: 43.33, lng: -2.0 }), getSouthEast: () => ({ lat: 43.3, lng: -1.95 }) };
+const estado = { minZoomFondo: 10 };
+let apartado = false;
+const { crearEncuadreViaje } = await import(dir + '/encuadreviaje.js');
+const e = crearEncuadreViaje({ mapa, L: { point: (x, y) => ({ x, y }) }, estado, limites: () => limites, apartado: () => apartado,
+  contenedor: { getBoundingClientRect: () => ({ top: 0, left: 0, right: 360, bottom: 640, width: 360, height: 640 }) } });
+const r = {};
+e.encuadrarTrasHoja();
+r.enCerca = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+apartado = true;
+e.soltarMapa({ centro: [43.31, -1.98], zoom: 15 });
+r.alSalir = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+e.encuadrarTrasHoja(); e.encuadrar();
+r.tardia = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+apartado = false;
+e.encuadrarTrasHoja();
+r.alVolver = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+console.log(JSON.stringify(r));
+"""
+
+
+class TestViajeAlVolver413(unittest.TestCase):
+    """#413: ir a Info, Líneas o el Mapa y volver a Cerca conserva el viaje calculado (antes se cerraba)."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestViajeAlVolver413._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / 'encuadre.mjs').write_text(HARNES_ENCUADRE_413, encoding='utf-8')
+                r = subprocess.run([node, str(Path(d) / 'encuadre.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, f'el encuadre del viaje, en su módulo (encuadreviaje.js): {r.stderr[-1500:]}')
+            TestViajeAlVolver413._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestViajeAlVolver413._salida
+
+    def test_apartado_el_viaje_no_mueve_el_mapa_y_al_volver_se_encuadra(self):
+        s = self.s
+        self.assertEqual(s['enCerca'], {'hechas': ['sin límites', 'encuadra'], 'enMapa': True}, 'en Cerca, el viaje se encuadra')
+        self.assertEqual(s['alSalir'], {'hechas': ['vuelve', 'con límites'], 'enMapa': False},
+                         'al salir de Cerca, el mapa vuelve a donde estaba y con los límites de Gipuzkoa')
+        self.assertEqual(s['tardia'], {'hechas': [], 'enMapa': False}, 'apartado, una respuesta tardía no mueve el mapa de otra pestaña')
+        self.assertEqual(s['alVolver'], {'hechas': ['sin límites', 'encuadra'], 'enMapa': True}, 'al volver, el viaje se encuadra otra vez')
+
+    def test_salir_de_cerca_aparta_el_viaje_en_vez_de_cerrarlo(self):
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        observador = re.search(r"new MutationObserver\(\(\) => \{(.*?)\}\)\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-vista'\] \}\)", js, re.S)
+        self.assertIsNotNone(observador, 'planifica.js vigila el cambio de vista')
+        self.assertNotIn('salir(', observador.group(1), 'cambiar de vista no cierra el viaje (se perdía el destino y las opciones)')
+        self.assertIn('aparcar()', observador.group(1), 'fuera de Cerca, el viaje se aparta')
+        self.assertIn('retomar()', observador.group(1), 'y al volver se retoma')
+        limpiar = re.search(r'window\.limpiarPlan = (.*?);\n', js).group(1)
+        self.assertNotIn('salir(', limpiar, 'la pestaña de la hoja tampoco lo cierra (hoja.js la cambia al entrar en Cerca y en el mapa)')
+        retomar = re.search(r'function retomar\(\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertNotIn('buscar(', retomar, 'al volver no se pide el plan otra vez')
+        self.assertIn('marcarPasadas()', retomar, 'lo que ya no da tiempo se marca, como al volver a la app')
+        self.assertIn("window.limpiarPlan?.(tab)", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'))
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_viaje_al_volver(', humo, 'el humo calcula, va a Info, cambia el idioma y vuelve')

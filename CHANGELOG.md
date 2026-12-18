@@ -4,6 +4,25 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.96.0] · 18/12/2026 · En el mapa, qué tren va con GPS y cuál es estimado
+- Los trenes cuya posición es una estimación llevan «≈» delante de la línea, borde discontinuo y van más tenues. Los que traen GPS se ven como siempre (#331).
+- Una leyenda abajo a la izquierda lo explica cuando hay trenes a la vista, y solo dice «Posición GPS» si alguno la trae de verdad.
+
+## [0.95.0] · 18/12/2026 · Volver a Cerca no pierde el viaje
+- Si con un viaje calculado vas al Mapa, a Líneas o a Información, por ejemplo para cambiar el idioma, al volver a Cerca sigue igual: origen, destino, hora, opciones y la opción abierta, sin pedirlo otra vez (#413).
+- Para quitar el viaje se toca ✕.
+
+## [0.94.4] · 18/12/2026 · La ficha de una parada con muchas líneas cabe en el ordenador
+- En el ordenador, la ventana de una parada con muchas líneas ya no se sale por arriba: tiene un tope de alto, enseña el nombre y se desplaza por dentro (#405).
+
+## [0.94.3] · 18/12/2026 · La parada elegida, marcada; fuera «Acerca el mapa»
+- La parada elegida se marca con un halo y queda por encima de su ficha, también al abrirla por su enlace o desde el QR de la marquesina (#391).
+- Desaparece el aviso «Acerca el mapa para ver las paradas»: no aportaba y tapaba el mapa.
+
+## [0.94.2] · 18/12/2026 · Cambiar de idioma con un viaje a la vista
+- Si cambias de idioma con un viaje calculado en «¿A dónde vas?», el origen («Ubicación actual»), la hora, las opciones y la opción abierta pasan a la lengua nueva al momento. No se pierde el destino (#400).
+- Arreglado: tras cambiar de idioma, ↻ ya vuelve a calcular el viaje desde tu ubicación.
+
 ## [0.94.1] · 18/12/2026 · La ficha de parada cabe con el panel de Líneas abierto
 - En pantallas de unos 900 px, si se abre el panel de Líneas con la ficha de una parada a la vista, la ficha vuelve a caber entera y ya no se corta por la derecha (Q42, #391).
 
