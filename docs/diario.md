@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Declaración de accesibilidad en Información (0.86.1, #388, #315; premios #331, punto 3 de la lista B)
+
+- **Qué:** frontend-fichas-1 añade «Accesibilidad». Cuenta las comprobaciones del humo (axe con las reglas 2.1 A y AA, 44 px, contraste) y el probador, nombrado como agente de IA, y siete limitaciones con su estado real. No afirma ninguna conformidad ni cita normas.
+- **Revisor:** APROBADO en las dos vueltas.
+- **Probador:** CAMBIOS en la vuelta 1, por una frase falsa: decía que la app no se había probado en Safari ni en un móvil real, cuando el diario recoge que el director la probó en su iPhone. Se corrigió contrastándola con el diario y se quitó la jerga. En la vuelta 2, APTO.
+- **#306 (foco tapado):** el agente tabuló por toda la app en main y no encontró ningún caso. Su humo, `comprobar_foco_tapado`, queda en la rama `frontend/foco-tapado` hasta que termine el rediseño de Cerca (#386).
+
 ## 18/12/2026 — Único intento de W: no cumple; P3 pasa al director (#385, #358)
 
 - **Qué:** el evaluador mide W en la ventana de investigación, con el mismo método que V1–V3 y con las huellas de semáforos iguales. W falla en:

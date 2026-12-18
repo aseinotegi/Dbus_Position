@@ -6,6 +6,12 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
+  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
+  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
+  #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
+- **#306 aplazado** (rediseño de Cerca, #386/#387): rama `frontend/foco-tapado` sin PR con `comprobar_foco_tapado`. En main no hay
+  ningún foco tapado a 360/390 px; medir con `elementFromPoint` (la geometría sola da falsos positivos: la hoja queda detrás de Líneas).
 - **«Para qué sirve» en Información** (#331, ODS 11.2 y 16.10): solo hechos que el repo demuestra (transportes de `GRUPOS`,
   sin cuenta, sin ubicación, tres lenguas, axe WCAG 2.1 A/AA y 44 px del humo). `TestParaQueSirve331` rechaza cualquier cifra
   que no sea 11.2, 16.10, 2.1 o 44. La «Privacidad» no se toca: puede leerse como texto legal (es del director).
@@ -16,15 +22,12 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
   justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`; el nombre del asa
   es su texto visible, «Ver lista» u «Ocultar lista» (WCAG 2.5.3; el resumen va en `aria-describedby`) y «Ver mapa ▾» pasa a «Ocultar lista ▾».
-- **#208 abierto**: «Cerca de ti» no se refresca; arreglo en #223.
 - **El mapa y la ficha cuentan lo mismo** (#201, #199, v0.76.0): el destino que acompaña a unos minutos es el del
   viaje que llega (`destinoDelSentido`), no el principal del sentido. «→ Irun 7 min», nunca «→ Hendaia 7 min». Sin
   burbujas con una ficha de parada abierta; la T1 se llama «Topo» (`apodoLinea`, en los tres idiomas).
 - **Pestaña Favoritos** (#174, #159, v0.72.0): «Tus paradas» y «Tus líneas» salen de Cerca y Líneas. La ★ quita con
   «Deshacer» y el foco pasa a la fila siguiente o al título (`h2 tabindex=-1`). Las salidas de paradas guardadas solo
   se piden con Favoritos abierto.
-- **Favoritos F1** (#163, v0.70.2): tope de 12 líneas solo al añadir; lo guardado nunca se recorta al leer;
-  `/api/plan/favoritas` se pide en tandas de 12 con `allSettled`.
 - **Horarios de otro día y búhos** (C5 v0.64.0, #144, #111): la ficha de un búho que hoy no circula es la del próximo
   día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
@@ -50,6 +53,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
+- Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
+  iPhone (diario, v0.67.13). Cada afirmación sobre lo que se ha probado se contrasta con `docs/diario.md` (#388, probador).
 - `min-height: 44px` en enlaces dentro del texto separaba cada línea con enlace (probador de #312): relleno con margen negativo
   (`padding: 11px 6px; margin: -11px -6px`, inline-block) y `li + li { margin-top: 22px }` para que dos toques no se monten.
 - `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
