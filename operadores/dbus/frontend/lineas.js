@@ -251,6 +251,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
           <button class="vl-parada-ir" data-i="${i}" aria-label="${esc(t('Ver {p} en el mapa', { p: p.nombre }))}"><span class="vl-punto" aria-hidden="true"></span><span class="vl-parada">${esc(p.nombre)}</span></button>
           <span class="vl-proximas">${i === s.paradas.length - 1 ? `<small>${t('Final')}</small>` : p.proximas.length ? p.proximas.map((x, k) =>
             `<span class="${x.tiempo_real ? 'real' : 'prog'}${k ? ' segunda' : ''}">${k ? '· ' : ''}${textoMinutos(x)}</span>`).join('') : '<small>—</small>'}</span>
+          <span class="vl-parada-flecha" aria-hidden="true">›</span>
         </li>`).join('')}</ol>
       </details>
       <details class="vl-plegable" id="vl-horarios"${vl.abierto === 'horarios' ? ' open' : ''}><summary>${t('Horarios')}</summary>
