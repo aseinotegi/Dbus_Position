@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.84.2] · 18/12/2026 · El aviso de acercar el mapa ya no tapa «Activar ubicación»
+- En el móvil, el aviso «Acerca el mapa para ver las paradas» salía en la misma fila que el botón de ubicación y, sin
+  ubicación, tapaba la píldora «Activar ubicación». Ahora baja justo debajo de esa fila, sin tocar tampoco la «i» de
+  créditos. En el ordenador no cambia (#368).
+
 ## [0.84.1] · 18/12/2026 · Seguir un bus y la chincheta ya no te sacan de la app con Atrás
 - Si dejabas de seguir un bus y abrías enseguida la chincheta, la chincheta podía cerrarse sola y el siguiente Atrás
   te sacaba de la app. Ahora seguir un bus y la chincheta usan la misma regla con el botón Atrás: nunca vuelven atrás

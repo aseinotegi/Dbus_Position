@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — El aviso de zoom deja libre «Activar ubicación» (0.84.2, #377, #368 paso 3)
+
+- **Qué:** frontend-cerca-1 baja en el móvil `#aviso-zoom` bajo la fila de ⌖, a 68 px. Humo nuevo `comprobar_aviso_no_tapa_activar`.
+- **Revisor:** dos vueltas. El humo solo medía contra los controles, pero el aviso pasaba a quedar a 13 px de la «i» de créditos. Ahora mide contra todo lo que flota sobre el mapa, y con el mutante falla.
+- **Probador:** APTO sobre el conjunto `maestro/conjunto-20261218` (main + #377 + #379), con 36 casos en móvil y ordenador.
+- **Fusión:** después de la franja de las 03:30–04:30, como pide la orden #371.
+
 ## 18/12/2026 — Adenda 2 de P3: una sola variante, W, con un único intento (#376, #358)
 
 - **Qué:** el evaluador registra W = a+b+c + cambio 1 + 3′ + 5 + 6, sin los cambios 2 y 4, antes de que exista su código. Se mide una sola vez en la ventana de investigación con los mismos umbrales. Si cumple, pasa al veredicto en días reservados; si no, decide el director entre las opciones 2 y 3 de #358.
