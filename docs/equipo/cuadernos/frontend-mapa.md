@@ -40,8 +40,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Zoom mínimo animado** (#209): `setMinZoom` por debajo del zoom actual acerca con animación y, al terminar, deshace
   la vista que se haya puesto después. Orden al cerrar un viaje: primero el zoom mínimo (y las rejillas), luego la
   vista y por último los límites.
-- **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde de Gipuzkoa (Oñati a 390 px) no se podía
-  subir a la parte visible. Mientras dura el viaje no hay límite.
+- **`maxBounds` corto** (#209): con la hoja encima, un viaje junto al borde no subía a lo visible; durante el viaje, sin límite.
 - **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra al mapa; si cambia, se
   rehacen (`rehacerRejillas`) fuera del mapa y de una vez (por trozos se perdían paradas; sin rehacer, TypeError bajo z11).
 - **`getMinZoom` en `chunkProgress`** (#209): el aviso de fin de `chunkProgress` llega antes del último paso del trozo.
@@ -56,7 +55,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): con el límite la punta casi nunca sale de Gipuzkoa. Para probar «Fuera de
   Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
   para ver que no hace nada, `click()` desde `evaluate`.
-- Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.
+- Tope de 400 líneas por módulo (`paradas.js` va justo). **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize({pan:false})`
+  avisa con `resize`; la ventana abierta no se mueve sola y se salía por la derecha a 900 px: `ventana.update()` (autoPan) en `resize`.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, la burbuja recolocaba el bus 60 veces por
