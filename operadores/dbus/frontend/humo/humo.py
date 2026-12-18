@@ -6241,7 +6241,7 @@ CLAVES_SOLO_LECTOR_391 = ['Buscando tu ubicación…', 'Cargando las paradas…'
 def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
-    for caso in ('con', 'sin', 'denegada', 'cargando'):
+    for caso in ('con', 'sin', 'denegada', 'cargando', 'vacia', 'nada'):
         donde = f'mensajes de Mapa y Cerca ({lengua}, 360×640, {caso})'
         antes = len(fallos)
 
@@ -6252,6 +6252,11 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
             if caso == 'cargando' and ruta == '/api/plan/paradas' and not retenidas:
                 retenidas.append(route)            # las paradas tardan: el esqueleto, sin «Cargando las paradas…» a la vista
                 return
+            if caso == 'vacia' and ruta == '/api/plan/paradas':      # lo que queda: el resultado vacío se dice (solo Dbus a la vista, solo Renfe cerca)
+                return route.fulfill(status=200, content_type='application/json',
+                                     body=json.dumps({'paradas': [p for p in SALIDAS[ruta]['paradas'] if p[5] == 'renfe']}))
+            if caso == 'nada' and ruta == '/api/plan/parada':
+                return route.fulfill(status=200, content_type='application/json', body=json.dumps({**SALIDAS[ruta], 'lineas': []}))
             route.fulfill(status=200 if ruta in SALIDAS else 404, content_type='application/json', body=json.dumps(SALIDAS.get(ruta, {})))
         ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
         pag = ctx.new_page()
@@ -6262,6 +6267,8 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
         pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
         pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
           localStorage.setItem('plataforma.paradas', '[]');""")
+        if caso == 'vacia':
+            pag.add_init_script("localStorage.setItem('mapa.operadores', '[\"dbus\"]')")
         ev = pag.evaluate
         vistos = []
 
@@ -6275,7 +6282,7 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
             if re.search(r'\d+ (paradas cerca|geltoki (zure inguruan|aukeratutako)|stops near)', texto):
                 fallos.append(f'{donde}: se ve el título de Cerca con el número de paradas ({paso})')
         foto = lambda n: capturas and pag.screenshot(path=f'{capturas}/frontend-391-{lengua}-{caso}-{n}.png')
-        pag.goto(f'{base}/index.html' + (f'?yo={ORIGEN[0]},{ORIGEN[1]}' if caso in ('con', 'cargando') else ''), wait_until='load')
+        pag.goto(f'{base}/index.html' + (f'?yo={ORIGEN[0]},{ORIGEN[1]}' if caso in ('con', 'cargando', 'vacia', 'nada') else ''), wait_until='load')
         try:
             try:
                 pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
@@ -6320,6 +6327,33 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
                 if ev("document.querySelector('#btn-ubicacion').ariaBusy"):
                     fallos.append(f'{donde}: tras el «no», ⌖ sigue ocupado')
                 foto('2-denegada')
+            def queda(k):                          # lo imprescindible sigue a la vista
+                if (x := ev('(k) => t(k)', k)) not in vistos[-1]:
+                    fallos.append(f'{donde}: no se ve «{x}»')
+            if caso == 'vacia':
+                pag.wait_for_function("document.querySelector('#cerca-nota').textContent === t('No hay paradas de los operadores activos.')", timeout=10000)
+                pag.wait_for_timeout(500)
+                mirar('sin paradas')
+                queda('No hay paradas de los operadores activos.')
+                foto('1-vacia')
+            if caso == 'nada':
+                pag.wait_for_selector('#cerca-salidas-0 li', state='attached', timeout=10000)
+                pag.wait_for_timeout(500)
+                mirar('sin salidas')
+                queda('Nada en las próximas 2 horas')
+                foto('1-nada')
+                tocar(pag, '#btn-operadores')      # quitar todos los transportes menos uno: el último no se deja quitar y se dice
+                for _ in range(12):
+                    activos = pag.locator('#chips .chip.operador[aria-pressed="true"]')
+                    if activos.count() <= 1:
+                        break
+                    activos.last.dispatch_event('click')
+                    pag.wait_for_timeout(100)
+                pag.locator('#chips .chip.operador[aria-pressed="true"]').first.dispatch_event('click')
+                pag.wait_for_selector('#aviso-breve:not([hidden])', timeout=3000)
+                mirar('último transporte')
+                queda('Deja al menos un transporte en el mapa.')
+                foto('2-ultimo-transporte')
         except PlaywrightTimeout as e:
             fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
             foto('error')
