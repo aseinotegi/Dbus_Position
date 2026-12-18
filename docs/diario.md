@@ -7,6 +7,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Variante W: Herrera APTO y PR de encendido (0.89.0, #395; #358)
+
+- **Grabación de Herrera** (probador, adelantada por la orden #394):
+  - **Montaje:** backend-datos levanta dos servidores de repetición sobre `exp_investigacion`, M (lo de hoy) en 8091 y W en 8092, con la línea 13 hacia Altza (miércoles 16/12, 10:52–11:12) y el bus 806.
+  - **Medición:** dos vueltas, con M y W a la vez en dos pestañas, la posición dibujada cada ~200 ms y unas 2000–2500 muestras por variante.
+  - **Resultado de W:** salto máximo de 5,7 m (umbral 300); ninguna parada fuera de paradas o semáforos; de media 10–12 m por delante de M y 8 s antes en Herrera 20.
+  - **Comparación:** M para 12 veces, 6 en semáforos en 70 s; W para 5 veces y una sola antes del grupo de semáforos.
+  - **Veredicto: APTO.** Detalle anotado: la espera de Herrera Euskotren se dibuja 26 m antes del poste, anclada en el semáforo de delante.
+- **#395 (operacion):** `MAPA_PLAN_V2: "${MAPA_PLAN_V2:-W}"` en `dbus-mapa` y `"0"` fijo en `dbus-simulacion`. Revisor: APROBADO.
+  - **Para desplegarlo:** como cambia Compose, el guion nocturno necesita `aprobar` del director tras la última fusión, o un despliegue manual.
+  - **Para darla por encendida:** el `.env` de producción sin `MAPA_PLAN_V2` y el registro diciendo «Plan v2: W».
+  - **Para apagarla:** `.env` con 0, PR o `revertir`.
+- **Coste** (medido antes): ~73 ms por segundo de `datos()` con la flota real, igual que el plan de hoy. El director lo dio por bueno (opción a).
+
 ## 18/12/2026 — Caja única de Cerca (0.88.0, #393; orden #386, puntos 2 y 4)
 
 - **Qué:** frontend-cerca hace una sola caja «Desde dónde / A dónde» de líneas de 44 px, sin botones entre los campos. Debajo van el historial y luego las paradas. «Seleccionar en el mapa» es una píldora sobre el mapa solo sin ubicación; con ubicación, una fila bajo las sugerencias del origen, como en Uber y Google Maps, para que la primera sugerencia quepa sobre el teclado con Texto grande. Se retiran las claves, «Estoy aquí» y el CSS muertos de la chincheta vieja; una prueba exige que no vuelvan. Al cancelar la chincheta, el foco vuelve a quien la abrió.
