@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — El viaje se conserva al volver a Cerca (0.95.0, #414)
+
+- **Qué:** frontend-cerca cierra #413, encontrado por el probador en #411. Al salir de Cerca, el viaje se aparta y se retoma al volver. El encuadre pasa a `encuadreviaje.js`, porque `planifica.js` estaba en su tope de líneas.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: la comprobación nueva exigía la hoja arriba.
+  - Decisión del maestro: al volver se conserva también el desplazamiento.
+  - Vuelta 2, APROBADO.
+- **Probador:** APTO.
+- **Propuestas al estratega:**
+  - una píldora «Viaje a … ›» en el Mapa;
+  - volver a «Salir ahora» después del ✕.
+
 ## 18/12/2026 — Ficha de parada suelta con tope de alto (0.94.4, #412)
 
 - **Qué:** frontend-mapa cierra #405, que encontró el revisor de #398 en main. Tope del 60 % del mapa y `?parada=` sin zoom animado.

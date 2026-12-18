@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.95.0] · 18/12/2026 · Volver a Cerca no pierde el viaje
+- Si con un viaje calculado vas al Mapa, a Líneas o a Información, por ejemplo para cambiar el idioma, al volver a Cerca sigue igual: origen, destino, hora, opciones y la opción abierta, sin pedirlo otra vez (#413).
+- Para quitar el viaje se toca ✕.
+
 ## [0.94.4] · 18/12/2026 · La ficha de una parada con muchas líneas cabe en el ordenador
 - En el ordenador, la ventana de una parada con muchas líneas ya no se sale por arriba: tiene un tope de alto, enseña el nombre y se desplaza por dentro (#405).
 
