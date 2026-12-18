@@ -1,15 +1,19 @@
-/* «De dónde a dónde» en Cerca (#349 C). En reposo, Cerca enseña un campo («¿A dónde vas?»); al tocarlo se abren Origen y Destino, y la lista
-   y las marcas de Cerca se apartan (ocultas e `inert`). Origen dice de dónde sale todo (Cerca y el viaje): «Ubicación actual», «Zona
-   aproximada (±5 km)», el sitio escrito o, vacío, «¿Desde dónde? Escribe o toca el mapa». Lo escrito en Origen es el lugar de Cerca
-   (origen.js), así que se queda al recargar. Bajo Destino, los 5 últimos destinos distintos, guardados solo en el móvil
-   (`plataforma.destinos`) y nunca enviados; los orígenes no se guardan. «Toca el mapa» usa la chincheta de frontend-mapa
-   (`Chincheta.elegir`, en `window.Chincheta` o con `ponerChincheta`), que solo da un punto si lo pone la persona. Lo puro va arriba. */
+/* «Desde dónde / A dónde» en Cerca (#349 C, #386). Una sola caja con dos líneas, la misma en reposo y escribiendo, sin nada entre los
+   campos. En reposo, debajo, el historial (destinos recientes y paradas guardadas) y las paradas cercanas. Al tocar una línea se escribe:
+   la hoja sube entera, la lista y las marcas de Cerca se apartan (ocultas e `inert`) y «‹» (o Atrás, capa `od`) vuelve. Origen dice de dónde
+   sale todo (Cerca y el viaje): «Ubicación actual», «Zona aproximada (±5 km)», el sitio elegido o, vacío, «Desde dónde». Lo elegido en
+   Origen es el lugar de Cerca (origen.js), así que se queda al recargar. Con el foco en Origen, dos filas fijas: «Ubicación actual» (con
+   posición precisa) y «Seleccionar en el mapa»; sin ubicación precisa ni lugar, «Seleccionar en el mapa» también arriba, sobre el mapa.
+   Los 5 últimos destinos se guardan solo en el móvil (`plataforma.destinos`) y nunca se envían. El mapa usa la chincheta de frontend-mapa
+   (`Chincheta.elegir`, en `window.Chincheta` o con `ponerChincheta`), que solo da un punto al confirmarlo la persona. Lo puro va arriba. */
 import { esc, leerLS } from './util.js';
-import { EVENTO_DONDE, origenDe, claveOrigen, textoPrecision, enGipuzkoa, NOMBRE_MAX } from './origen.js';
+import { EVENTO_DONDE, origenDe, claveOrigen, textoPrecision, enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
+import { crearCapaAtras } from './capa.js';
 import { crearBuscaLugar } from './buscalugar.js';
 
 export const CLAVE_DESTINOS = 'plataforma.destinos', MAX_DESTINOS = 5;
 export const EVENTO_ORIGEN = 'garaiz:origen';          // cerca.js avisa cuando el origen puede haber cambiado
+export const EVENTO_PIDE_UBICACION = 'garaiz:pide-ubicacion';   // app.js, cada vez que se pide la ubicación (el botón del mapa)
 const okDestino = (d) => d && typeof d === 'object' && typeof d.nombre === 'string' && d.nombre.trim() && d.nombre.length <= 120
   && typeof d.valor === 'string' && d.valor.length <= 120 && Number.isFinite(d.lat) && Number.isFinite(d.lon);
 // Lo guardado no se fía: solo destinos completos, sin repetir (por valor o por nombre) y como mucho MAX_DESTINOS
@@ -34,29 +38,45 @@ export function textoOrigen(o, nombreLugar) {
   if (o.tipo === 'lugar') return nombreLugar(o);
   return '';
 }
-// Adónde va el foco al abrir: a Destino si ya hay origen; si falta, a Origen (y siempre a Origen si se pidió «¿Dónde estás?»)
+// Adónde va el foco al abrir sin tocar un campo: a Destino si ya hay origen; si falta, a Origen (y siempre a Origen si se pidió «¿Dónde estás?»).
+// Al tocar una línea, el foco se queda en la tocada (#386)
 export const focoAlAbrir = (o, motivo = '') => (motivo || o.tipo === 'ninguno' ? 'adv-desde' : 'adv-hasta');
+// «Seleccionar en el mapa» sobre el mapa (#386): solo en Cerca, sin viaje, sin la chincheta abierta, sin escribir y sin ubicación precisa
+// ni lugar elegido (sin origen o con la zona aproximada). Con uno de ellos, el camino discreto es la fila de Origen
+export const pildoraMapa = ({ o, vista, viaje, chincheta, abierto }) => vista === 'cerca' && !viaje && !chincheta && !abierto && (o.tipo === 'ninguno' || !!o.aproximada);
+// El historial bajo la caja (#386): los recientes y, si faltan, las paradas guardadas (★), sin repetir nombre. En reposo 3; escribiendo, más
+export const MAX_HISTORIAL_REPOSO = 3, MAX_HISTORIAL = 8;
+export function historial(destinos, paradas, max = MAX_HISTORIAL_REPOSO) {
+  const vistos = new Set(destinos.map((d) => d.nombre));
+  const fav = paradas.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon) && !vistos.has(p.nombre) && vistos.add(p.nombre))
+    .map((p) => ({ valor: `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, nombre: p.nombre, lat: p.lat, lon: p.lon, fav: true }));
+  return [...destinos, ...fav].slice(0, max);
+}
 // Sin conexión no se puede buscar: Origen ofrece los destinos recientes y las paradas guardadas que estén en Gipuzkoa, sin repetir
 export function sitiosSinConexion(destinos, paradas) {
   const vistos = new Set();
   return [...destinos.map((d) => ({ nombre: d.nombre, lat: d.lat, lon: d.lon, tipo: 'reciente' })), ...paradas.map((p) => ({ nombre: p.nombre, lat: p.lat, lon: p.lon, tipo: 'parada' }))]
     .filter((s) => enGipuzkoa(s.lat, s.lon) && !vistos.has(s.nombre) && vistos.add(s.nombre)).slice(0, 8);
 }
-const htmlReciente = (d, i) => `<li><button type="button" class="adv-reciente" data-i="${i}">${esc(d.nombre)}</button></li>`;
+const htmlReciente = (d, i) => `<li><button type="button" class="adv-reciente${d.fav ? ' adv-fav' : ''}" data-i="${i}">${d.fav ? '<span class="adv-estrella" aria-hidden="true">★</span>' : ''}${esc(d.nombre)}</button></li>`;
 
 // `cerca`: elegirLugar, usarGps/tocarUbicacion y nombreLugar; `irADestino(d)` abre el viaje (planifica.js); `replanificar()` lo repite
 // con el origen nuevo; `chincheta`: el módulo de frontend-mapa (o null si no está: entonces no se ofrece «Toca el mapa»)
 export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestino, replanificar, hayViaje, cerrarViaje, ponerHoja, chincheta = null, paradasGuardadas = () => [],
   cerrarSugDestino = () => {} }) {
   const $ = (s) => document.querySelector(s);
-  const APARTADOS = ['#cerca-nota', '#cerca-fallo', '#cerca-panel', '#cerca-donde', '#cerca-dinos', '#cerca-lista', '#cerca-acciones'];
+  const APARTADOS = ['#cerca-nota', '#cerca-fallo', '#cerca-panel', '#cerca-dinos', '#cerca-lista', '#cerca-acerca'];
   const panel = $('#panel-cerca'), hasta = $('#adv-hasta'), desde = $('#adv-desde');
   // `escrito`: lo tecleado en Origen sin elegir aún una sugerencia; se queda en el campo hasta que cambie el origen (probador de #361).
   // Mientras está, el origen anterior NO vale (decisión del equipo, vuelta 4 de #361): ningún viaje sale en silencio de un sitio que el campo
-  // ya no dice, ni aunque se borre lo escrito. Vuelve a valer al elegir una sugerencia, la chincheta, «Usar mi ubicación» o ⌖
-  let abierto = false, callar = false, antes = null, eligiendo = null, escrito = null;
+  // ya no dice, ni aunque se borre lo escrito. Vuelve a valer al elegir una sugerencia, la chincheta, «Ubicación actual» o el botón de
+  // ubicación del mapa cuando ya hay posición precisa (#386; sin ella no, revisor de #361)
+  // `campo`: la línea donde se escribe ('desde' o 'hasta'); decide qué lista se ve
+  let abierto = false, callar = false, antes = null, eligiendo = null, escrito = null, campo = null;
   const pin = () => chincheta || globalThis.Chincheta || null;
   const abiertoAhora = () => abierto;
+  const capa = crearCapaAtras('od', () => cerrar());          // Atrás hace lo mismo que «‹»
+  const pildora = $('#od-mapa');
 
   const busca = crearBuscaLugar({ input: desde, lista: $('#adv-sug-desde'), recuento: $('#adv-n-desde'),
     sinConexion: () => sitiosSinConexion(leerDestinos(), paradasGuardadas()),
@@ -74,19 +94,34 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     const o = origenDe(estado);
     if (escrito && escrito.clave === claveOrigen(o)) desde.value = escrito.texto;      // lo escrito no se borra sin avisar
     else { escrito = null; busca.poner(textoOrigen(o, nombreLugar)); }
-    $('#adv-usar-yo').hidden = o.tipo === 'gps';
+    pintarFijas();
+    pintarPildora();
+  }
+  // Las dos filas fijas de Origen, solo con su foco: «Ubicación actual» si hay posición precisa y el campo dice otra cosa
+  function pintarFijas() {
+    $('#adv-fijas').hidden = !abierto || campo !== 'desde';
+    $('#adv-yo').hidden = !ubicacionUtil(estado.yo) || desde.value === t('Ubicación actual');
     $('#adv-mapa').hidden = !pin();
   }
+  function pintarPildora() {
+    if (!pildora) return;
+    pildora.hidden = !pin() || !pildoraMapa({ o: origenDe(estado), vista: document.body.dataset.vista, viaje: hayViaje(),
+      chincheta: !!document.body.classList?.contains('con-chincheta'), abierto });
+  }
+  // En reposo, el historial bajo la caja; escribiendo, solo con Destino vacío y su foco (una sola lista a la vista, probador de #361)
   function pintarRecientes() {
-    const lista = leerDestinos(), ver = abierto && !hayViaje() && !hasta.value.trim() && lista.length > 0;
+    const destinos = leerDestinos(), viaje = hayViaje();
+    const ver = !viaje && (!abierto || (campo !== 'desde' && !hasta.value.trim()));
+    const lista = ver ? historial(destinos, paradasGuardadas(), abierto ? MAX_HISTORIAL : MAX_HISTORIAL_REPOSO) : [];
     const ul = $('#adv-recientes');
-    ul.hidden = !ver;
-    $('#adv-borrar-recientes').hidden = !ver;
-    ul.innerHTML = ver ? lista.map(htmlReciente).join('') : '';
+    ul.hidden = !lista.length;
+    $('#adv-borrar-recientes').hidden = !abierto || !lista.some((d) => !d.fav);
+    ul.innerHTML = lista.map(htmlReciente).join('');
     ul.querySelectorAll('.adv-reciente').forEach((b) => b.addEventListener('click', () => {
       const d = lista[Number(b.dataset.i)];
       busca.cerrar();
       hasta.value = d.nombre;
+      if (!abierto) abrir({ foco: false });
       pintarRecientes();
       irADestino(d);
     }));
@@ -94,7 +129,8 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   // Mover el foco a un campo sin que eso vuelva a abrir el panel (el campo de destino lo abre al recibir el foco)
   function enfocar(el) { callar = true; el?.focus?.(); callar = false; }
 
-  function abrir({ motivo = '' } = {}) {
+  // `campo` ('desde' o 'hasta'): la línea tocada, que se queda con el foco; sin ella, focoAlAbrir. `foco: false`: sin mover el foco
+  function abrir({ motivo = '', campo: tocado = null, foco = true } = {}) {
     const o = origenDe(estado);
     if (!abierto) {
       abierto = true;
@@ -102,13 +138,15 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
       panel.classList.add('od-abierto');
       APARTADOS.forEach((s) => { const el = $(s); if (el) el.inert = true; });
       estado.capaCerca?.remove();                  // las marcas numeradas son de la lista, que no se ve
-      $('#adv-desde-caja').hidden = false;
       $('#adv-cerrar').hidden = false;
+      capa.abrir();
       ponerHoja?.('entera');                     // sitio para las sugerencias, también con el teclado abierto
     }
+    const id = tocado ? `adv-${tocado}` : focoAlAbrir(o, motivo);
+    if (foco) campo = id === 'adv-desde' ? 'desde' : 'hasta';
     pintarOrigen();
     pintarRecientes();
-    enfocar($(`#${focoAlAbrir(o, motivo)}`));
+    if (foco) enfocar($(`#${id}`));
   }
   // Al cerrar vuelve la lista: la misma y en el mismo sitio si el origen no cambió; si cambió, ya está rehecha (y arriba). El foco, al campo
   function cerrar() {
@@ -116,11 +154,14 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     if (eligiendo) eligiendo.cancelar?.();
     if (hayViaje()) cerrarViaje();
     abierto = false;
+    campo = null;
+    capa.cerrar();
     panel.classList.remove('od-abierto');
     APARTADOS.forEach((s) => { const el = $(s); if (el) el.inert = false; });
-    $('#adv-desde-caja').hidden = true;
     $('#adv-cerrar').hidden = true;
     busca.cerrar();
+    cerrarSugDestino();
+    pintarOrigen();
     pintarRecientes();
     if (document.body.dataset.vista === 'cerca') estado.capaCerca?.addTo(mapa);
     ponerHoja?.('reposo');
@@ -130,12 +171,23 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     enfocar(hasta);
   }
   // Una sola lista de sugerencias, la del campo activo (probador de #361). Al volver a un Destino vacío (también tras ✕), los recientes
-  hasta.addEventListener('focus', () => { busca.cerrar(); if (!callar && !abierto) abrir(); else pintarRecientes(); });
-  desde.addEventListener('focus', () => cerrarSugDestino());
+  hasta.addEventListener('focus', () => {
+    busca.cerrar();
+    if (!callar && !abierto) return abrir({ campo: 'hasta' });
+    if (abierto) campo = 'hasta';
+    pintarFijas(); pintarRecientes();
+  });
+  desde.addEventListener('focus', () => {
+    cerrarSugDestino();
+    if (!callar && !abierto) return abrir({ campo: 'desde' });
+    if (abierto) campo = 'desde';
+    pintarFijas(); pintarRecientes();
+  });
   desde.addEventListener('input', () => {
     const o = origenDe(estado), antes = !!escrito;
     escrito = o.tipo !== 'ninguno' && desde.value === textoOrigen(o, nombreLugar) ? null : { texto: desde.value, clave: claveOrigen(o) };
     if (escrito && !antes && hayViaje()) replanificar();          // el viaje de antes ya no vale: «Elige desde dónde sales.»
+    pintarFijas();
   });
   const soltarEscrito = () => { escrito = null; };
   // LA GUARDA (vuelta 5 de #361, decisión del equipo): la única que protege el viaje. Se llama justo antes de pedirlo y solo deja pasar el
@@ -148,13 +200,14 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     escrito = { texto: desde.value, clave: claveOrigen(o) };
     return null;
   }
-  hasta.addEventListener('click', () => { if (!abierto) abrir(); });
+  hasta.addEventListener('click', () => { if (!abierto) abrir({ campo: 'hasta' }); });
+  desde.addEventListener('click', () => { if (!abierto) abrir({ campo: 'desde' }); });
   hasta.addEventListener('input', pintarRecientes);
   $('#adv-cerrar').addEventListener('click', cerrar);
-  // Escape cierra el panel; con sugerencias abiertas, primero las sugerencias (las cierra buscalugar.js)
+  // Escape cierra el panel; con sugerencias abiertas, primero las sugerencias (las cierra buscalugar.js). Las filas fijas no son sugerencias
   $('#adv').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !abierto) return;
-    if ([...document.querySelectorAll('#adv .lugar-lista')].some((l) => !l.hidden)) return;
+    if ([...document.querySelectorAll('#adv .lugar-lista:not(.adv-fijas)')].some((l) => !l.hidden)) return;
     e.preventDefault();
     cerrar();
   });
@@ -170,27 +223,38 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     pintarRecientes();
     enfocar(hasta);
   });
-  // «Usar mi ubicación» pide como ⌖ (app.js publica `pedirUbicacion`): con el permiso denegado, la misma nota con los pasos (#368, 2)
-  $('#adv-usar-yo').addEventListener('click', (e) => {
+  // «Ubicación actual» pide como el botón de ubicación del mapa (app.js publica `pedirUbicacion`; #368, un mismo gesto, un mismo camino)
+  $('#adv-yo').addEventListener('click', (e) => {
     soltarEscrito();
-    if (globalThis.pedirUbicacion) globalThis.pedirUbicacion(e?.currentTarget || $('#adv-usar-yo')); else cerca.tocarUbicacion();
+    if (globalThis.pedirUbicacion) globalThis.pedirUbicacion(e?.currentTarget || $('#adv-yo')); else cerca.tocarUbicacion();
+    pintarOrigen();
+    if (!hayViaje()) enfocar(hasta);
+  });
+  // El botón de ubicación del mapa (#386): sin «Usar mi ubicación» entre los campos, es el camino de vuelta a tu posición. Suelta lo escrito
+  // solo si ya manda una posición precisa; sin ella (sin permiso, por ejemplo), lo escrito sigue anulando el origen (revisor de #361)
+  globalThis.addEventListener?.(EVENTO_PIDE_UBICACION, () => {
+    if (origenDe(estado).tipo !== 'gps') return;
+    soltarEscrito();
     pintarOrigen();
   });
-  // «Toca el mapa»: la chincheta de frontend-mapa (#355) oculta la hoja mientras se elige y devuelve el foco a quien la abrió. Trae el nombre:
-  // la parada a menos de 300 m (origen 'parada') o «Punto del mapa» ('mapa'); fuera de Gipuzkoa no deja confirmar, pero se comprueba igual
-  // Sin `inicial` (probador de #361): hasta el primer gesto la barra dice «Toca el mapa donde estás» y no hay chincheta que parezca valer
-  // sin poder confirmarse. Con el teclado, el camino es escribir el sitio en Origen
-  $('#adv-mapa').addEventListener('click', () => {
-    eligiendo = pin()?.elegir({ inicial: null,
+  // «Seleccionar en el mapa» (la fila de Origen o la píldora de arriba): la chincheta de frontend-mapa (#355) oculta la hoja mientras se elige
+  // y devuelve el foco a quien la abrió. Trae el nombre: la parada a menos de 300 m (origen 'parada') o «Punto del mapa» ('mapa'); fuera
+  // de Gipuzkoa no deja confirmar, pero se comprueba igual. Con el teclado, el camino es escribir el sitio en Origen. La chincheta sale ya en
+  // el centro (#390): `inicial` es el origen actual, si lo hay, para empezar desde ahí
+  function elegirEnMapa(quien) {
+    const o = origenDe(estado);
+    eligiendo = pin()?.elegir({ inicial: o.tipo === 'ninguno' ? null : { lat: o.lat, lon: o.lon },
       alConfirmar: ({ lat, lon, parada, origen }) => {
         eligiendo = null;
-        if (!enGipuzkoa(lat, lon)) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); enfocar($('#adv-mapa')); return; }
+        if (!enGipuzkoa(lat, lon)) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); pintarPildora(); enfocar(quien); return; }
         const nombre = origen === 'parada' && parada ? String(parada).slice(0, NOMBRE_MAX) : 'Punto del mapa';
         elegirOrigen({ lat, lon, nombre, origen: origen === 'parada' && parada ? 'parada' : 'mapa' });
       },
-      alCancelar: () => { eligiendo = null; enfocar($('#adv-mapa')); },
+      alCancelar: () => { eligiendo = null; pintarPildora(); enfocar(quien); },     // la píldora vuelve antes de recibir el foco
       alUsarUbicacion: () => { eligiendo = null; pintarOrigen(); enfocar(hasta); } }) || null;
-  });
+  }
+  $('#adv-mapa').addEventListener('click', () => elegirEnMapa($('#adv-mapa')));
+  pildora?.addEventListener('click', () => elegirEnMapa(pildora));
   // Las sugerencias, enteras a la vista: si la lista pasa del fondo de la hoja (detrás está la barra de pestañas), la hoja sube lo que falte,
   // sin que el campo salga por arriba (probador de #361: a 390 px solo asomaba una)
   const aLaVista = (lista, campo) => {
@@ -205,13 +269,24 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
       if (lista) new globalThis.MutationObserver(() => aLaVista(lista, campo)).observe(lista, { childList: true, attributes: true, attributeFilter: ['hidden'] });
     });
   }
-  // «¿Dónde estás?» (Afinar, «Cerca de…», «Dinos dónde estás», las fichas): el panel abierto en Origen
+  // «¿Dónde estás?» (Afinar, «Dinos dónde estás», las fichas): el panel abierto en Origen
   globalThis.addEventListener?.(EVENTO_DONDE, (e) => {
     if (document.body.dataset.vista !== 'cerca') return;      // solo se pide desde Cerca; fuera, quien pide da otra salida
     if (e.detail) e.detail.atendido = true;
     abrir({ motivo: e.detail?.motivo || 'donde' });
   });
   // Llega otro origen (una ubicación nueva tras ⌖, por ejemplo): Origen dice su nombre; lo escrito solo se pierde si el origen cambió de verdad
-  globalThis.addEventListener?.(EVENTO_ORIGEN, () => { if (abierto) pintarOrigen(); });
+  // También en reposo: la línea «Desde dónde» siempre se ve (#386)
+  globalThis.addEventListener?.(EVENTO_ORIGEN, () => pintarOrigen());
+  // La píldora sigue a la pestaña, a la chincheta y al viaje; al dejar Cerca escribiendo, Atrás ya no es de este panel (y vuelve al volver)
+  if (typeof globalThis.MutationObserver === 'function') {
+    new globalThis.MutationObserver(() => {
+      if (abierto) (document.body.dataset.vista === 'cerca' ? capa.abrir() : capa.cerrar());
+      pintarPildora();
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-vista', 'class'] });
+    new globalThis.MutationObserver(pintarPildora).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  }
+  pintarOrigen();
+  pintarRecientes();
   return { abrir, cerrar, abierto: abiertoAhora, origenAnulado: () => !!escrito, origenParaPedir, ponerChincheta: (c) => { chincheta = c; if (abierto) pintarOrigen(); } };
 }

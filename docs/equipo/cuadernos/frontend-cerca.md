@@ -7,13 +7,11 @@ Desde #295 también `origen.js` (ubicación, lugar y modo). Máximo 80 líneas; 
 rejillas de markercluster, en `frontend-mapa.md`.
 
 ## Cambios recientes y por qué
-- **De dónde a dónde** (#349 C, `origendestino.js`): tocar «¿A dónde vas?» abre Origen y Destino (`#panel-cerca.od-abierto`: lista, nota y
-  marcas fuera e `inert`; hoja entera); foco a Destino, o a Origen si falta o se pidió con `garaiz:donde` (Afinar, «Cerca de…», «Dinos
-  dónde estás»). Escape/«Cerrar» devuelven el foco al campo y la lista (mismo scroll si el origen no cambió). ✕ solo borra el destino.
-  Recientes: 5 destinos en `plataforma.destinos`, nunca en una petición. Sin conexión, Origen ofrece recientes y paradas guardadas.
-  Al arrancar solo se escucha el GPS con el permiso ya concedido (`arrancar`, estado `sin-pedir`). «Toca el mapa» = chincheta de
-  frontend-mapa (#355, `window.Chincheta`, sin `inicial`). Cerca avisa de cada cambio de origen con `garaiz:origen`.
-  Humo `comprobar_de_donde_a_donde` (denegado, ±5 km, denegado siempre). Tras seguir un bus, la hoja vuelve a su posición (`seguir.js`).
+- **Caja de origen y destino** (#349 C, #386 PR2, `origendestino.js`): una caja, dos líneas de 44 px «Desde dónde» / «A dónde», sin botones
+  entre ellas; debajo el historial (recientes + paradas guardadas, filas enteras) y luego las paradas; «Acerca de los datos» es una línea al final.
+  «Seleccionar en el mapa»: píldora arriba solo sin posición precisa ni lugar; si no, fila al enfocar «Desde dónde» junto a «Ubicación actual».
+  Abre la chincheta centrada de frontend-mapa (#390) con el origen actual de `inicial`. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
+  ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
 - **Cerca en reposo** (#349 B): hoja de tres posiciones en el móvil (`data-pos` barra/reposo/entera; `alternarHoja(true)` sube a reposo,
   `false` a la barra, sin nada el paso siguiente; con un viaje, barra↔entera). Reposo = `altoReposo` (40 % de `visualViewport`, ≥ 256 px,
   hasta el 50 % si la primera salida no cabe), en `--alto-reposo`. El asa sin `aria-label`: su nombre es el resumen visible más `#hoja-accion`
@@ -22,11 +20,10 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250, una
   constante), `lugar` (elegido, o la zona aproximada: `aproximada: true`, círculo `.zona-aprox`, aviso y «Afinar») o `ninguno`
   (`fuera`). Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en Gipuzkoa** (`plataforma.origen.modo`;
-  tras ⌖ sin ella, `estado.gpsPendienteHasta`, 30 s, ver la tabla del estratega en #322); el lugar ya no se borra («último lugar»). `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
+  tras ⌖ sin ella, `estado.gpsPendienteHasta`, 30 s, tabla del estratega en #322); el lugar no se borra. `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace solo si cambia `claveOrigen`.
   `pedirDonde` devuelve si alguien marcó `detail.atendido`; sin panel, «Afinar» explica cómo afinar. El centro del mapa ya no se elige (#322).
 - **Filas del viaje** (#234, #236, #247; «Cuándo» con la hora de `Europe/Madrid`, #209): orden por llegada (`ordenarOpciones`, índices en `v.datos.itinerarios`); cada 30 s
-  (`crearRevision`) se marcan las que ya no dan tiempo sin cambiar altos; ↻ junto a `#hoja-asa`. La lista nunca se pide sola.
-- **Lo que sale del móvil**: plan con `fecha`, `hora` y 5 decimales (#209); buscador, `cerca` a 3 (#250). Carga (#140): esqueleto, lo viejo sin etiqueta.
+  (`crearRevision`) se marcan las que ya no dan tiempo; ↻ junto a `#hoja-asa`. Plan con `fecha`, `hora` y 5 decimales; buscador, 3 (#250).
 
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
@@ -70,11 +67,14 @@ rejillas de markercluster, en `frontend-mapa.md`.
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
 - **Un mismo gesto, un mismo camino** (#368, 2+6): «Usar mi ubicación» daba el «no» en un aviso viejo; ahora `window.pedirUbicacion(quien)`
   (WebKit no da foco al tocar). Sin API de permisos, **un «no» deducido caduca**: se olvida al volver a la app (revisor de #379).
-- **Lo que flota en el mapa se mide contra los controles de cada estado** (#368, probador): la píldora «Activar ubicación» quedaba tapada por
-  el aviso de zoom; en el móvil va debajo (68 px). `comprobar_aviso_no_tapa_activar` mide contra `'.controles .control, .leaflet-control-attribution'`.
+- **Lo que flota en el mapa se mide contra los controles de cada estado, a 360 y 390, en es/eu/en y con Texto grande** (#368: el aviso de zoom
+  tapaba «Activar ubicación»; revisor de #393: «Seleccionar en el mapa», con `left` y ancho libre, la pisaba a 360 en es). Cajas que se cortan en `comprobar_caja_386`.
 - **El teclado de iOS no encoge la página, solo `visualViewport`** (#386, el director en su iPhone): la hoja pegada al fondo quedaba debajo y se
   escribía a ciegas. `huecoTeclado` (hoja.js) la sube; Chromium sí encoge: `comprobar_teclado` usa un `visualViewport` falso y **cubre Texto grande
   a 360 y 390** (probador de #389: Destino salía por arriba; `ResizeObserver`). Una relajación del humo, acotada al caso justo (revisor de #389).
 - **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError`). Probar `humo.py` como guion; importarlo lo esconde.
+- **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN` en vez de `od.`, #386): la prueba pasaba sin probar.
+  Comprobar que el arnés falla con el código roto (guarda de #361 rota: 290 violaciones en `guardaTodos`). El DOM falso no enfoca lo oculto.
+- **Reutilizar una clase arrastra sus reglas** (#386, humo completo): las filas fijas con `lugar-lista` paraban Escape como si fueran sugerencias.
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas; #361). Tres idiomas (#209).

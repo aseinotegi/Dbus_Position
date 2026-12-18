@@ -188,14 +188,20 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (!primera || !cuerpo) return;
     const zoom = cuerpo.getBoundingClientRect().height / (cuerpo.clientHeight || 1) || 1;     // «Texto grande» aumenta la hoja con CSS zoom
     const n = aviso?.textContent.trim() ? aviso.getBoundingClientRect() : null;
-    cuerpo.scrollTop += desplazarALista({ cuerpo: cuerpo.getBoundingClientRect().top, fila: primera.getBoundingClientRect().top, zoom,
-      nota: n ? n.top : null, notaFin: n ? n.bottom : null });
+    const paso = desplazarALista({ cuerpo: cuerpo.getBoundingClientRect().top, fila: primera.getBoundingClientRect().top, zoom,
+      nota: n ? n.top : null, notaFin: n ? n.bottom : null }), desde = cuerpo.scrollTop;
+    cuerpo.scrollTop = desde + paso;
+    // Si debajo no hay bastante para llegar (sin nada tras la lista, #386), un hueco al final: nunca media nota asomando arriba
+    const falta = Math.ceil(paso - (cuerpo.scrollTop - desde));
+    const relleno = $p('#adv-viaje');
+    if (falta > 0 && relleno?.style) { relleno.style.paddingBottom = `${falta}px`; cuerpo.scrollTop = desde + paso; }
   }
   // Si desplazas la hoja tú, ya no se mueve sola
   ['touchstart', 'wheel'].forEach((e) => $p('#hoja-cuerpo').addEventListener(e, () => { v.desplazar = false; }, { passive: true }));
   function limpiarResultados() {
     pararRevision();
     v.datos = null; v.abierta = -1; v.limites = null;
+    if ($p('#adv-viaje')?.style) $p('#adv-viaje').style.paddingBottom = '';
     $p('#adv-lista').innerHTML = '';
     $p('#adv-honesta').textContent = '';
     $p('#adv-siguiente').hidden = true;

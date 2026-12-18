@@ -392,7 +392,7 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .lugar-sug:active { background: var(--fondo); }
 .lugar-sug:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; }
-.lugar-glifo { flex: none; width: 22px; height: 22px; }
+.lugar-glifo { flex: none; width: 22px; height: 22px; font-size: 22px; line-height: 22px; text-align: center; }     /* ⌖ de texto, a la medida de los iconos */
 .lugar-glifo svg { width: 22px; height: 22px; fill: var(--suave); }
 .lugar-texto { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .lugar-texto b { font-size: .95rem; line-height: 1.25; }
@@ -400,7 +400,6 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .lugar-vacio { padding: 12px; color: var(--suave); font-size: .88rem; }
 #adv-viaje { display: flex; flex-direction: column; gap: 6px; }
 #adv-viaje[hidden], #adv-desde-caja[hidden], .adv-elegir[hidden] { display: none; }
-#adv-desde-caja { display: flex; flex-direction: column; gap: 6px; }
 .adv-cuando, .adv-dias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 /* «Cuándo»: tres atajos a partes iguales y «Salir a las…» en su propia fila, a todo lo ancho (no salta sola según el idioma o la letra) */
 .adv-cuando { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -962,25 +961,52 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 /* De dónde a dónde (#349 C): con el panel abierto, la lista y lo que cuelga de ella se apartan (además, `inert` desde origendestino.js) */
 /* #386: con el teclado la hoja sube hasta arriba (hoja.js): lo que flota sobre el mapa (⌖, la «i») no tapa el campo mientras se escribe */
 .zona-mapa:has(.hoja-buses.teclado) :is(.leaflet-control-container, .controles) { visibility: hidden; }
-#panel-cerca.od-abierto :is(#cerca-nota, #cerca-fallo, #cerca-panel, #cerca-donde, #cerca-dinos, #cerca-lista, #cerca-acciones) { display: none; }
+#panel-cerca.od-abierto :is(#cerca-nota, #cerca-fallo, #cerca-panel, #cerca-dinos, #cerca-lista, #cerca-acerca) { display: none; }
 .adv { position: relative; }
-.adv-cerrar { align-self: flex-end; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--primario); font: inherit; font-weight: 750; cursor: pointer; }
-.adv-cerrar[hidden], .adv-origen[hidden] { display: none; }
-.adv-origen { display: flex; flex-direction: column; gap: 6px; }
-.adv-op-fila { display: flex; flex-wrap: wrap; gap: 8px; }
-.adv-op { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--primario); border-radius: 12px; background: #fff; color: var(--primario); font: inherit; font-weight: 700; cursor: pointer; }
-.adv-op[hidden] { display: none; }
+/* #386: una sola caja con dos líneas de 44 px (punto, raya y cuadrado a la izquierda); escribiendo, «‹» a su izquierda */
+.adv-cabeza { display: flex; align-items: center; gap: 2px; }
+.adv-cerrar { flex: none; width: 44px; height: 44px; margin-left: -10px; border: 0; border-radius: 50%; background: none; color: var(--tinta);
+  font: 700 1.6rem/1 system-ui, sans-serif; cursor: pointer; }
+.adv-cerrar[hidden] { display: none; }
+.adv-caja { position: relative; flex: 1; min-width: 0; border: 1.5px solid var(--linea-sep); border-radius: 14px; background: #fff; }
+.adv-caja::before { content: ""; position: absolute; left: 14px; top: 26px; bottom: 26px; width: 2px; background: var(--linea-sep); }
+.adv-linea { display: flex; align-items: center; min-height: 44px; padding-left: 10px; }
+.adv-linea + .adv-linea { position: relative; margin-left: 34px; padding-left: 0; }
+.adv-linea + .adv-linea::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--linea-sep); }   /* raya sin sumar alto: 44 px justos */
+.adv-linea + .adv-linea .adv-cuadro { margin-left: -24px; margin-right: 14px; }
+.adv-punto, .adv-cuadro { flex: none; width: 10px; height: 10px; position: relative; z-index: 1; }
+.adv-punto { border-radius: 50%; background: var(--suave); margin-right: 14px; }
+.adv-cuadro { background: var(--tinta); }
+.adv-caja .adv-campo { flex: 1; min-width: 0; }
+.adv-caja .adv-campo input { height: 44px; padding: 0 10px 0 0; background: transparent; border: 0; border-radius: 0; text-overflow: ellipsis; }
+.adv-caja .adv-campo input:focus-visible { background: transparent; box-shadow: inset 0 -3px 0 var(--primario); }
+.adv-caja .adv-borrar { top: 0; }
+.adv-fijas[hidden] { display: none; }
 .adv-recientes { list-style: none; margin: 0; padding: 0; }
-.adv-reciente { display: block; width: 100%; min-height: 48px; padding: 0 4px; border: 0; border-top: 1px solid var(--linea-sep); background: none; font: inherit;
-  text-align: left; color: var(--tinta); cursor: pointer; overflow-wrap: anywhere; }
+.adv-reciente { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-top: 1px solid var(--linea-sep);
+  background: none; font: inherit; text-align: left; color: var(--tinta); cursor: pointer; overflow-wrap: anywhere; }
+.adv-recientes > li:first-child .adv-reciente { border-top: 0; }
+.adv-estrella { flex: none; color: #b8860b; }
 .adv-borrar-recientes { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--suave); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
 .adv-borrar-recientes[hidden], .adv-recientes[hidden] { display: none; }
-.cerca-donde, .cerca-dinos { display: block; width: 100%; min-height: 48px; margin: 4px 0 8px; padding: 0 14px; border: 1.5px solid var(--linea-sep); border-radius: 12px; background: #fff;
-  color: var(--tinta); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.cerca-donde::after, .cerca-dinos::after { content: " ›"; color: var(--suave); }
-.cerca-dinos { border-color: var(--primario); color: var(--primario); }
-.cerca-donde[hidden], .cerca-dinos[hidden] { display: none; }
-:is(.adv-cerrar, .adv-op, .adv-reciente, .adv-borrar-recientes, .cerca-donde, .cerca-dinos):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+/* Sin origen: una línea de texto que lleva a «Desde dónde» (no un botón más) */
+.cerca-dinos { display: block; width: 100%; min-height: 44px; margin: 0; padding: 0 4px; border: 0; background: none; color: var(--primario);
+  font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.cerca-dinos::after { content: " ›"; }
+.cerca-dinos[hidden] { display: none; }
+/* «Acerca de los datos» de Cerca: una línea pequeña al final (lleva a Información); la caja plegable de la hoja no se ve en Cerca */
+.cerca-acerca { display: block; min-height: 44px; margin-top: 8px; padding: 0 4px; border: 0; background: none; color: var(--suave); font: inherit;
+  font-size: .8rem; text-decoration: underline; cursor: pointer; }
+body[data-vista="cerca"] .acerca-caja { display: none; }
+/* «Seleccionar en el mapa» sobre el mapa: 36 px a la vista y 44 al tacto, arriba a la izquierda */
+.od-mapa { position: absolute; top: 12px; left: 10px; z-index: 500; isolation: isolate; min-height: 44px; padding: 0 14px; border: 0; background: none;
+  color: var(--tinta); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.od-mapa::before { content: ""; position: absolute; inset: 4px 0; z-index: -1; border-radius: 18px; background: #fff; box-shadow: var(--sombra); }
+.od-mapa[hidden] { display: none; }
+/* Con «Activar ubicación» en la misma fila (arriba a la derecha), baja a la siguiente: a 360 px se pisaban (#393) */
+@media (max-width: 899px) { body:has(#btn-ubicacion.pildora:not([hidden])) .od-mapa { top: 64px; } }
+@media (min-width: 900px) { .od-mapa { left: calc(var(--ancho-panel) + 12px); } }
+:is(.adv-cerrar, .adv-reciente, .adv-borrar-recientes, .cerca-dinos, .cerca-acerca, .od-mapa):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 /* ==== fin #349 frontend-cerca */
 
 /* aviso discreto cuando las paradas de autobús aún no se ven (zoom < 15) */
@@ -1438,11 +1464,6 @@ html.grande #vl-fallo { zoom: 1.2; }
 .chincheta-barra .boton-principal.desactivado { background: #b8c4d1; cursor: not-allowed; }
 .chincheta-barra:focus { outline: none; }
 .chincheta-barra:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
-.chincheta-marca { background: none; border: 0; cursor: grab; }
-.chincheta-marca svg { width: 32px; height: 44px; display: block; margin: 0 auto; fill: var(--error); stroke: #fff; stroke-width: 2;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
-.chincheta-marca svg circle { fill: #fff; stroke: none; }
-.chincheta-marca:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; border-radius: 8px; }
 @media (max-width: 899px) {
   body.con-chincheta #hoja-buses, body.con-chincheta #hoja-parada, body.con-chincheta #pildora-bus, body.con-chincheta .controles-abajo,
   body.con-chincheta .chip-lineas, body.con-chincheta .favoritas-mapa { display: none !important; }
