@@ -29,17 +29,22 @@ def parada(x, y=0.0):
     return {'lat': la, 'lon': lo}
 
 
+def marca(rec, stop_id):
+    """Metros de la marca de la parada (``Recorrido.posicion_marca``)."""
+    return Recorrido.posicion_marca(rec, stop_id)
+
+
 class TestRecta(unittest.TestCase):
     def test_en_una_recta_con_un_punto_cada_20_m_la_parada_queda_donde_esta(self):
         puntos = [punto(x) for x in range(0, 501, 20)]
         rec = Recorrido(puntos, [('A', parada(250, 4)), ('B', parada(410, -3))])
-        self.assertAlmostEqual(rec.posicion_marca('A'), 250, delta=1, msg='no 219,8 m (el final de un tramo anterior)')
-        self.assertAlmostEqual(rec.posicion_marca('B'), 410, delta=1)
+        self.assertAlmostEqual(marca(rec, 'A'), 250, delta=1, msg='no 219,8 m (el final de un tramo anterior)')
+        self.assertAlmostEqual(marca(rec, 'B'), 410, delta=1)
 
     def test_con_puntos_cada_35_m_tampoco_se_adelanta(self):
         puntos = [punto(x) for x in range(0, 701, 35)]
         rec = Recorrido(puntos, [('A', parada(330, 5))])
-        self.assertAlmostEqual(rec.posicion_marca('A'), 330, delta=1)
+        self.assertAlmostEqual(marca(rec, 'A'), 330, delta=1)
 
 
 class TestDosPasadas(unittest.TestCase):
@@ -51,23 +56,23 @@ class TestDosPasadas(unittest.TestCase):
         rec = Recorrido(ida + vuelta, [('A', parada(210, -3)), ('B', parada(450, -3)),
                                        ('C', parada(330, 9)), ('D', parada(90, 9))])
         largo_ida = 600
-        self.assertAlmostEqual(rec.posicion_marca('A'), 210, delta=1)
-        self.assertAlmostEqual(rec.posicion_marca('B'), 450, delta=1)
-        self.assertAlmostEqual(rec.posicion_marca('C'), largo_ida + 6 + (600 - 330), delta=1)
-        self.assertAlmostEqual(rec.posicion_marca('D'), largo_ida + 6 + (600 - 90), delta=1)
+        self.assertAlmostEqual(marca(rec, 'A'), 210, delta=1)
+        self.assertAlmostEqual(marca(rec, 'B'), 450, delta=1)
+        self.assertAlmostEqual(marca(rec, 'C'), largo_ida + 6 + (600 - 330), delta=1)
+        self.assertAlmostEqual(marca(rec, 'D'), largo_ida + 6 + (600 - 90), delta=1)
 
     def test_junto_al_giro_no_salta_a_la_vuelta(self):
         # Parada a 10 m del final de la calle, donde el bus da la vuelta y vuelve a pasar por delante: es la de ida
         ida = [punto(x) for x in range(0, 601, 20)]
         vuelta = [punto(x, 4) for x in range(600, -1, -20)]
         rec = Recorrido(ida + vuelta, [('A', parada(100)), ('Z', parada(590, 1))])
-        self.assertAlmostEqual(rec.posicion_marca('Z'), 590, delta=1)
+        self.assertAlmostEqual(marca(rec, 'Z'), 590, delta=1)
 
     def test_puntos_repetidos_en_el_trazado(self):
         puntos = [punto(x) for x in range(0, 241, 20)]
         puntos[6:6] = [punto(120)] * 2                         # el trazado repite un punto (tramos de largo cero)
         rec = Recorrido(puntos, [('A', parada(150, 3))])
-        self.assertAlmostEqual(rec.posicion_marca('A'), 150, delta=1)
+        self.assertAlmostEqual(marca(rec, 'A'), 150, delta=1)
 
 
 class TestLaLlegadaNoCambia(unittest.TestCase):
@@ -83,7 +88,7 @@ class TestLaLlegadaNoCambia(unittest.TestCase):
         self.assertAlmostEqual(self.rec.posicion_parada('B'), 480, delta=0.1)
 
     def test_la_marca_queda_donde_esta_la_parada(self):
-        self.assertEqual([round(m, 1) for _s, m in self.rec.marcas], [250.0, 500.0, 750.0])
+        self.assertEqual([round(marca(self.rec, s), 1) for s in 'ABC'], [250.0, 500.0, 750.0])
         self.assertEqual([s for s, _m in self.rec.marcas], [s for s, _m in self.rec.paradas])
 
     def test_situar_con_parada_de_referencia_igual_que_antes(self):
@@ -107,7 +112,7 @@ class TestOrden(unittest.TestCase):
         # está 10 m después en la calle. Antes quedaban las dos en el mismo punto; ahora no se cruzan
         puntos = [punto(x) for x in range(0, 601, 40)]
         rec = Recorrido(puntos, [('P', parada(330, 3)), ('Q', parada(320)), ('R', parada(500))])
-        metros = [m for _s, m in rec.marcas]
+        metros = [marca(rec, s) for s in 'PQR']
         self.assertEqual(metros, sorted(metros), rec.marcas)
         self.assertEqual(rec.ajustadas_por_orden, 1)
 
