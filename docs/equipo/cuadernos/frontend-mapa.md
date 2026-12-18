@@ -11,12 +11,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   50 km/h como mucho desde `estado.recibido`; sin plan, la persecución. Es la regla que simula el evaluador (ficha P2): cambiarla
   aquí obliga a cambiarla allí. Probada con una «película» a 60 fps en `TestPlanPorTiempo`.
 - **Encuadre del viaje** (#209): zoom mínimo 8, sin límites; reencuadre 2 s con la hoja salvo gesto.
-- **Chincheta como en Uber** (#386, sustituye al «toca y cae» de #349): un `div` fijo en el centro de lo visible (`centroVisible`,
-  contando su barra), estilos en línea desde `chincheta.js`; nombre por fotograma en `move`, la región viva solo en `moveend`. Un click
-  en los panes lleva ese punto (o la parada de `candidatosToque`) a la punta con `panBy`. Mientras dura, `setView`, `panBy`, `fitBounds`… se
-  envuelven en la instancia: solo pasan con el dedo puesto, 1 s después (inercia, rueda, teclas) o tras ⌖ hasta que la persona coge
-  el mapa; al cerrar se restauran. `panInsideBounds` (el `maxBounds`) pasa siempre.
-  ⌖ (`crearBotonUbicacion`, centrar.js) lee `estado` cada 500 ms: píldora «Activar ubicación», nota con los pasos y ⌖ tachado.
+- **Chincheta como en Uber** (#386): un `div` fijo en el centro de lo visible (`centroVisible`); nombre por fotograma en `move`, región viva
+  en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
+  con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
+- **Tren con GPS o estimado** (#331, pieza 6): por `fuente` de /api/plan/vehiculos; el estimado con «≈», placa discontinua e imagen tenue.
+  Leyenda abajo a la izquierda (arriba chocaba con «Activar ubicación» a 360), solo con trenes a la vista y «GPS» solo si alguno lo trae.
 - **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
   regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
   cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
