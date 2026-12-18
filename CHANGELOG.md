@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.85.1] · 18/12/2026 · «Usar mi ubicación» con la ubicación denegada te dice cómo activarla
+- En «¿A dónde vas?», si tenías la ubicación denegada, «Usar mi ubicación» solo mostraba un aviso breve. Ahora abre la
+  misma nota que el botón ⌖, con los pasos para activarla en los ajustes, y al cerrarla vuelves al botón (#368).
+- En los navegadores que no dicen si el permiso está denegado, después de un «no» el siguiente toque da los pasos sin
+  volver a preguntar. Al volver a la app, ese «no» se olvida, por si lo has cambiado en los ajustes.
+
 ## [0.85.0] · 18/12/2026 · «Datos y fuentes»: de dónde salen los datos de la app, con su licencia
 - En Información hay una sección nueva, «Datos y fuentes», en castellano, euskera e inglés. Dice qué aporta cada fuente
   (Moveuskadi en Open Data Euskadi, Renfe, dBizi, los avisos de dbus.eus, OpenStreetMap y OpenFreeMap), con su licencia y
