@@ -5487,6 +5487,7 @@ def main(argv=None) -> int:
             fallos += comprobar_precision_ancho(nav, base, cache, a.lengua, a.capturas)    # #316
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
+            fallos += comprobar_ubicacion_recordada(nav, base, cache, a.lengua, a.capturas)    # #422
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
@@ -6740,6 +6741,71 @@ def comprobar_idioma_viaje(nav, base, cache, lengua, capturas=None):
         foto('error')
     ctx.close()
     print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+# #422 (orden de la dirección): «activada una vez, activada siempre». Con el permiso concedido, cerrar y abrir la app (recargar) muestra tu
+# posición sin tocar nada, sin «Activar ubicación», en Mapa y en Cerca. Dos casos: Chromium (`granted`) y como Safari de iOS, que con el sitio
+# en «Preguntar» dice `prompt` en cada visita aunque luego dé la posición: la primera vez se toca «Activar ubicación»; al recargar, ya no
+def comprobar_ubicacion_recordada(nav, base, cache, lengua, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    for permiso in ('prompt', 'granted'):
+        donde = f'ubicación recordada ({lengua}, 360×640, permiso «{permiso}»)'
+        antes = len(fallos)
+        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce',
+                              geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 20}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]) is not None else 404,
+                  content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]) or {})))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"""if (!localStorage.getItem('humo.preparado')) {{ localStorage.setItem('humo.preparado', '1'); localStorage.setItem('plataforma.idioma', '{lengua}');
+          localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]'); }}""")
+        if permiso == 'prompt':
+            pag.add_init_script("""(() => { const q = navigator.permissions.query.bind(navigator.permissions);
+              navigator.permissions.query = (d) => (d?.name === 'geolocation' ? Promise.resolve({ state: 'prompt', addEventListener() {} }) : q(d)); })()""")
+        ev = pag.evaluate
+        foto = lambda n: capturas and pag.screenshot(path=f'{capturas}/frontend-422-{lengua}-{permiso}-{n}.png')
+        pildora = "document.querySelector('#btn-ubicacion').classList.contains('pildora')"
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+            if permiso == 'prompt':                 # la primera vez, como en Safari: «Activar ubicación» y se toca
+                pag.wait_for_function(pildora, timeout=5000)
+                tocar(pag, '#btn-ubicacion')
+            pag.wait_for_function("!!window.estado.yo", timeout=8000)
+            pag.wait_for_timeout(300)
+            foto('1-primera')
+            # Cerrar y abrir la app: sin tocar nada, la posición; en ningún momento «Activar ubicación»
+            pag.reload(wait_until='load')
+            pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+            vistas = ev(f"""() => new Promise((ok) => {{ const t0 = performance.now(), vistas = [];
+              const mirar = () => {{ vistas.push({pildora}); if (window.estado.yo || performance.now() - t0 > 6000) ok({{ yo: !!window.estado.yo, pildora: vistas.some(Boolean) }}); else setTimeout(mirar, 50); }};
+              mirar(); }})""")
+            pag.wait_for_timeout(600)
+            foto('2-al-volver-mapa')
+            if not vistas['yo'] or vistas['pildora'] or ev(pildora):
+                fallos.append(f'{donde}: al volver a abrir, la posición debe salir sola y sin «Activar ubicación» ({vistas})')
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_selector('#adv-desde', state='visible', timeout=5000)
+            pag.wait_for_timeout(600)
+            foto('3-al-volver-cerca')
+            desde = ev("document.querySelector('#adv-desde').value")
+            if desde != ev("t('Ubicación actual')") or ev(pildora):
+                fallos.append(f'{donde}: en Cerca, el origen es tu ubicación sin tocar nada («{desde}»)')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+            foto('error')
+        ctx.close()
+        print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
     return fallos
 
 
