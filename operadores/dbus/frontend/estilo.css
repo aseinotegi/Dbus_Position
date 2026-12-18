@@ -1473,3 +1473,11 @@ html.grande #vl-fallo { zoom: 1.2; }
   body.con-chincheta .aviso-breve { bottom: 150px; }      /* el aviso de ⌖ tapaba la barra */
 }
 /* ================================================================== #349 (chincheta.js y centrar.js): fin */
+/* ================================================================== #391 C2 (seguir.js y paradas.js): inicio */
+/* La ficha de parada con una línea elegida: como mucho el 45 % del alto (el mapa enseña el bus y su recorrido), con desplazamiento dentro */
+body.ficha-con-bus .hoja-parada { max-height: 45%; }
+body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-height: 45vh; overflow-y: auto; }
+.salida-fila[aria-pressed="true"] { background: var(--fondo); box-shadow: inset 4px 0 0 var(--primario); border-radius: 8px; }
+.ficha-estado { margin: 8px 0 0; font-weight: 700; font-size: .95rem; line-height: 1.3; }
+.ficha-estado:empty { display: none; }
+/* ================================================================== #391 C2 (seguir.js y paradas.js): fin */

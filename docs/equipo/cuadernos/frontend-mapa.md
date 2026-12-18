@@ -25,6 +25,12 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
   cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
 
+- **Fila de la ficha de parada = un bus en el mapa** (#391 C2): `li.salida[data-ficha]` (`htmlFilaFicha`, paradas.js) y `seguir.js`
+  en modo `origen:'parada'`: reutiliza `estado.seguido` (lineasmapa y seguimiento lo dibujan), sin píldora ni hoja, una sola capa
+  `'ficha'` (reabierta dentro de su Atrás: cambiar de fila no crece el historial). Encuadre propio con `rectVisible`/`encuadrarEnVisible`
+  (único sitio que mide lo visible, centrar.js). Estado en `seg.tramoInfo` (seguimiento.js); texto con `estadoFicha`. paradas.js avisa
+  de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js).
+
 ## Trampas
 - **`recordVideo` graba en píxeles CSS** e ignora `deviceScaleFactor`: para un vídeo nítido, viewport al doble con `zoom: 2` en el
   documento y lienzos medidos con `clientWidth` (#326).
@@ -41,7 +47,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **`getMinZoom` en `chunkProgress`** (#209): el aviso de fin de `chunkProgress` llega antes del último paso del trozo.
   Sacar el grupo del mapa ahí lanza un TypeError y pierde marcas. Hay que sacarlo después, con `setTimeout`, y nunca
   mientras `pendientes > 0`.
-- **Humo con el mapa quieto** (#212): medir mientras anima da toques a 26 px; `esperar_mapa_quieto` y un solo `tap`.
 - **Trenes sobre la vía** (#219): `trenEnVia` proyecta sobre lo dibujado del operador a ≤ 250 m. El GTFS y la vía OSM difieren
   hasta 200 m (Añorga) y 325 m (Hendaia); diagnóstico con `/api/plan/vias` y `/api/plan/linea` medidos con vias.js en Node.
 - **Dos capas en una entrada** (#366): reutilizar la entrada «libre» aunque sea la de otra capa abierta juntaba seguimiento y chincheta,
@@ -51,12 +56,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): con el límite la punta casi nunca sale de Gipuzkoa. Para probar «Fuera de
   Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
   para ver que no hace nada, `click()` desde `evaluate`.
-- **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo (hasta 120 m) no se dibujan; proyectar
-  sobre ellos dejaba el tren en el aire. `pegarAVia` solo usa pares consecutivos de una misma línea.
+- **Pegar a la vía solo sobre lo dibujado** (#219): los enganches del grafo no se dibujan; `pegarAVia` usa pares de una línea.
 - Tope de 400 líneas por módulo (test_frontal; `paradas.js` va justo): los comentarios largos se resumen.
-- **«Operador» de una pila es `grupo`**, no `grupo + tipo`: Euskotren tren y bus contarían doble (#198).
-- **Ficha abierta durante un zoom animado** (Q34, abierto): `_onZoomTransitionEnd` devuelve el mapa al destino del
-  zoom y se pierde el recentrado de `abrirTarjeta`.
+- **Ficha abierta durante un zoom animado** (Q34): `_onZoomTransitionEnd` devuelve el mapa al destino del zoom.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, la burbuja recolocaba el bus 60 veces por
@@ -65,13 +67,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Mover el icono de un vehículo y olvidar lo que se dibuja a su alrededor: al seguir un tren, el halo, «→ destino» y
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
-- Culpar a Cerca de lo que pasa «tras Cerca» sin reproducir sin ese paso: #215 era el salto de zoom (#225).
 - Medir en el humo «el centro visible» dando por hecho que las bandas anchas van abajo: en el ordenador la barra de pestañas va
   arriba y la prueba arrastraba sobre la cabecera (#386). Arriba o abajo según el borde más cercano, como `centrar.js`.
 - `history.back()` para cerrar un modo (#355, dos vueltas; seguir.js igual hasta #366): en Chromium se aplica tarde, después del
   `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
-- Probar el mapa solo a 1280 px (markercluster cambia en el móvil: humo a 390 px con `humo/paradas-donostia.json`, #225).
 - Probar una función del humo con un guion propio que la importa: estaba tras `if __name__` y la CI cayó (#355). Antes del push,
   `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
 - Pilas solo con casos inventados: #198 solo salía con las paradas reales, en todo el árbol (`_topClusterLevel`). Y sus capas

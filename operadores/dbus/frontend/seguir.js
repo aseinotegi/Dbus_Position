@@ -7,6 +7,7 @@ import { horaLocal } from './util.js';
 import { textoMinutos, tintaSobre, fondoLegible } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
 import { crearCapaAtras } from './capa.js';
+import { dentroDeVisible, encuadrarEnVisible } from './centrar.js';
 
 export const PASADO_CIERRA_MS = 20000;     // «ya ha pasado» se cierra solo si nadie lo toca
 
@@ -50,11 +51,30 @@ export function textosPildora(seg, { enVivo, repeticion = false, relojMs = null 
   return { ...base, aviso: null };
 }
 
+/* #391 (C2): la ficha de parada del mapa. Cada línea es una fila con «›», como en Cerca (`data-origen="parada"`). Al tocarla, la ficha
+   sigue abierta, la fila queda pulsada y el mapa deja solo ese bus con su recorrido hasta la parada (el mismo `estado.seguido`, sin píldora);
+   debajo de la lista, una línea de estado. Otra fila sustituye a la anterior; la misma, la suelta. Atrás: el primero suelta la fila, el
+   segundo cierra la ficha y devuelve el mapa a como estaba. `f`: lo de la fila (en Dbus, `viaje` es el `viaje_id` de /api/parada) */
+// La línea de estado de la fila elegida: {clave, …} para t(), o null mientras no se sabe. `info`: lo que guardó seguimiento.js del recorrido
+export function estadoFicha(sel, info) {
+  const ninguno = { clave: 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.', l: sel.linea };
+  if (!sel.viaje || sel.pasado || info?.estado === 'ninguno') return ninguno;
+  if (info?.estado !== 'ok') return null;
+  if (!info.pos) return { clave: 'Sin posición en directo · según horario {hora}', hora: sel.hora };
+  if (info.r.encadenado || info.desde) return { clave: 'Antes termina su viaje anterior' };
+  const n = sel.pasando ? 0 : info.r.paradas;
+  return n > 1 ? { clave: 'A {n} paradas · en directo', n } : n === 1 ? { clave: 'A 1 parada · en directo' } : { clave: 'Llegando' };
+}
+
 export function crearSeguir({ estado, mapa, capas, fuera }) {
   const $ = (s) => document.querySelector(s);
   let antes = null, foco = null, avisoTimer = null;
   // Atrás cierra el seguimiento (capa.js, #366): una marca con id en el historial, nunca un back() desde el código
   const capaAtras = crearCapaAtras('seguir', () => cerrar());
+  // La ficha con una fila elegida: su propia capa con Atrás; `vistaFicha`, el mapa de antes; `fichaSin`, una fila elegida sin viaje
+  const capaFicha = crearCapaAtras('ficha', () => atrasFicha());
+  let vistaFicha = null, fichaSin = null;
+  const enFicha = () => estado.seguido?.origen === 'parada';
   const modoRepeticion = () => estado.datos?.modo === 'simulacion';
 
   const enVivo = () => !!estado.seguido && estado.seguido.posicion !== false && !!vehiculoQueViene(estado.seguido.grupo, estado.seguido.viaje, estado.datos, estado.trenes);
@@ -70,6 +90,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
   function ponerTexto(el, texto) { if (el.textContent !== texto) el.textContent = texto; }   // el lector de pantalla solo anuncia lo que cambia
 
   function pintar() {
+    if (enFicha()) { pintarFicha(); return; }
     const sg = estado.seguido, pb = $('#pildora-bus');
     if (!sg || !pb) { if (pb) pb.hidden = true; return; }
     const vivo = enVivo();
@@ -93,8 +114,16 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
   }
 
   function empezar(seg) {
+    if (enFicha() && seg.origen !== 'parada') cerrar({ vista: false });
     const nuevo = !estado.seguido;
     clearTimeout(avisoTimer);
+    if (seg.origen === 'parada') {           // la ficha sigue abierta, sin píldora; el encuadre lo hace pintarFicha (no lineasmapa)
+      if (nuevo) capas.forEach((c) => mapa.removeLayer(c));
+      estado.seguido = { ...seg, tocado: false, encuadrado: true, encuadradoRuta: true, enFicha: false, pasado: null };
+      fuera.repintar();
+      pintar();
+      return;
+    }
     if (nuevo) {
       if (vistaDeVuelta(seg.origen)) fuera.abrirVista('mapa', { conservarSeguimiento: true });      // la vista que cubría el mapa, fuera, sin cerrar lo que empieza
       antes = { centro: mapa.getCenter(), zoom: mapa.getZoom(), pos: document.querySelector('#hoja-buses')?.dataset.pos };      // #349: la hoja vuelve a su altura
@@ -114,6 +143,13 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
   function cerrar({ hoja = true, vista = true } = {}) {
     if (!estado.seguido) return;
     clearTimeout(avisoTimer);
+    if (enFicha()) {                         // suelta la fila: vuelven las capas; el mapa y la ficha se quedan
+      estado.seguido = null;
+      capas.forEach((c) => c.addTo(mapa));
+      fuera.repintar();
+      marcarFicha();
+      return;
+    }
     const vuelta = vistaDeVuelta(estado.seguido.origen);
     estado.seguido = null;
     capaAtras.cerrar();                     // sin Atrás: la entrada queda libre; con Atrás, capa.js ya la dio por cerrada
@@ -133,6 +169,66 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
       (fila?.querySelector('.salida-fila') || $(`.pestana-app[data-vista="${vuelta}"]`))?.focus?.();
     }
     antes = null; foco = null;
+  }
+
+  const filasFicha = () => [...document.querySelectorAll('#hoja-parada li.salida[data-ficha], .leaflet-popup li.salida[data-ficha]')];
+  const esLaFila = (sel, d) => !!sel && d.parada === sel.parada && d.linea === sel.linea && d.destino === sel.destino;
+  // La fila pulsada, la ficha con su tope de alto y la línea de estado (solo se escribe si cambia: el lector la anuncia)
+  function marcarFicha() {
+    const sel = enFicha() ? estado.seguido : fichaSin;
+    filasFicha().forEach((li) => li.querySelector('.salida-fila')?.setAttribute('aria-pressed', esLaFila(sel, li.dataset) ? 'true' : 'false'));
+    document.body.classList.toggle('ficha-con-bus', !!sel);
+    const x = sel ? estadoFicha(sel, sel.tramoInfo) : null;
+    document.querySelectorAll('.ficha-estado').forEach((p) => ponerTexto(p, x ? t(x.clave, x) : ''));
+  }
+  // Con el recorrido: el bus (donde se dibuja), su recorrido y la parada dentro de lo visible. Una vez al llegar el recorrido y, si el
+  // bus o la parada se salen de lo visible y la persona no ha movido el mapa, otra vez con cada dato nuevo
+  function pintarFicha() {
+    const sg = estado.seguido, info = sg.tramoInfo;
+    $('#pildora-bus').hidden = true;
+    if (info?.estado === 'ninguno' && !sg.pasado) {      // sin bus en camino: nada dibujado (ni el vehículo)
+      Object.assign(sg, { pasado: { siguiente: null }, posicion: false });
+      fuera.repintar();
+    }
+    if (info?.estado === 'ok' && !sg.pasado) {
+      const par = estado.todas.find((p) => p.id === sg.parada), claves = [par && [par.lat, par.lon], info.pos].filter(Boolean);
+      if (!sg.enFicha || (!sg.tocado && claves.some((q) => !dentroDeVisible(mapa, q)))) {
+        sg.enFicha = true;
+        encuadrarEnVisible(mapa, [...info.r.puntos, ...claves]);
+      }
+    }
+    marcarFicha();
+  }
+  function soltarFicha() {
+    fichaSin = null;
+    if (enFicha()) cerrar({ vista: false }); else marcarFicha();
+  }
+  function alTocarFicha(li) {
+    const d = li.dataset;
+    if (esLaFila(enFicha() ? estado.seguido : fichaSin, d)) { soltarFicha(); return; }
+    if (!capaFicha.abierta()) { vistaFicha = { centro: mapa.getCenter(), zoom: mapa.getZoom() }; capaFicha.abrir(); }
+    const seg = seguimientoDeFila(d);
+    if (seg) { fichaSin = null; empezar(seg); return; }
+    if (enFicha()) cerrar({ vista: false });             // sin viaje: se dice en la línea de estado y no se dibuja nada
+    fichaSin = { parada: d.parada, linea: d.linea, destino: d.destino, viaje: '' };
+    marcarFicha();
+  }
+  // Atrás con la ficha: con una fila elegida, la suelta (y la capa vuelve, para el siguiente Atrás); sin ella, cierra la ficha y el mapa
+  // vuelve a donde estaba antes de elegir
+  function atrasFicha() {
+    if (enFicha() || fichaSin) { soltarFicha(); capaFicha.abrir(); return; }
+    const v = vistaFicha;
+    vistaFicha = null;
+    if (!$('#hoja-parada').hidden) $('#hoja-parada-cerrar').click(); else mapa.closePopup?.();
+    if (v) mapa.setView(v.centro, v.zoom, { animate: false });
+  }
+  // La ficha se cierra o cambia de parada (paradas.js avisa): la fila se suelta y su capa queda libre
+  function alCambiarFicha(ids) {
+    const sel = enFicha() ? estado.seguido : fichaSin;
+    if (sel && ids.includes(sel.parada)) return;
+    soltarFicha();
+    capaFicha.cerrar();
+    vistaFicha = null;
   }
 
   // Lo último que llegó de la parada que sigues: minutos al día, o «ya ha pasado» con el siguiente a un toque
@@ -174,6 +270,9 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     // Las filas de salida de Cerca y de Favoritos (con `data-origen="favoritos"`)
     const alTocar = (e) => { const li = e.target.closest('li.salida'); if (li && e.target.closest('.salida-fila')) alTocarFila(li); };
     $('#panel-cerca').addEventListener('click', alTocar);
+    // La ficha de parada (hoja en el móvil, ventana de Leaflet en el ordenador, que no deja subir los clics): en captura
+    document.addEventListener?.('click', (e) => { const li = e.target.closest?.('li.salida[data-ficha]'); if (li && e.target.closest('.salida-fila')) alTocarFicha(li); }, true);
+    document.addEventListener?.('garaiz:ficha', (e) => alCambiarFicha(e.detail?.ids || []));
     $('#vista-favoritos')?.addEventListener('click', alTocar);
     $('#pb-cerrar').addEventListener('click', () => cerrar());
     $('#pb-siguiente').addEventListener('click', seguirSiguiente);

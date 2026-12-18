@@ -40,9 +40,9 @@ export function centroVisible(caja, m) {
   };
 }
 
-// Mueve el mapa para que `latlng` quede en el centro de lo visible, con `zoom`. `obstaculos` y `vista` se inyectan en las
-// pruebas; en la app salen del documento. Sin animación si la persona pide menos movimiento.
-export function centrarEnVisible(mapa, latlng, { zoom = ZOOM_UBICACION, obstaculos, vista, animar = true } = {}) {
+// El rectángulo del mapa que se ve de verdad (#391): la caja del mapa y lo que tapa cada lado (cabecera, barra, hojas, píldora). El
+// único sitio que lo mide, para centrar y para encuadrar. `obstaculos` y `vista` se inyectan en las pruebas; en la app salen del documento.
+export function rectVisible(mapa, { obstaculos, vista } = {}) {
   // Leaflet centra con el tamaño que cree que tiene el mapa: si la caja cambió (en el ordenador, el panel lateral) y nadie se lo
   // dijo, el punto quedaba media anchura de panel desplazado. Primero, que coincidan.
   mapa.invalidateSize?.({ pan: false });
@@ -50,7 +50,28 @@ export function centrarEnVisible(mapa, latlng, { zoom = ZOOM_UBICACION, obstacul
   const doc = globalThis.document;
   obstaculos ??= doc ? TAPAN_MAPA.map((s) => doc.querySelector(s)?.getBoundingClientRect()).filter(Boolean) : [];
   vista ??= globalThis.innerWidth ? { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight } : caja;
-  const c = centroVisible(caja, margenesTapados(caja, obstaculos, vista));
+  return { caja, m: margenesTapados(caja, obstaculos, vista) };
+}
+
+// ¿Se ve `latlng`, a `margen` px o más de los bordes de lo visible?
+export function dentroDeVisible(mapa, latlng, { margen = 8, ...o } = {}) {
+  const { caja, m } = rectVisible(mapa, o), p = mapa.latLngToContainerPoint(latlng);
+  return p.x >= m.izq + margen && p.x <= caja.width - m.der - margen && p.y >= m.arriba + margen && p.y <= caja.height - m.abajo - margen;
+}
+
+// Encuadra `puntos` ([lat, lon]) dentro de lo visible, con `margen` px de aire en cada lado (sin animar, como el resto de encuadres)
+export function encuadrarEnVisible(mapa, puntos, { margen = 32, maxZoom = 17, ...o } = {}) {
+  if (!puntos.length) return;
+  const { m } = rectVisible(mapa, o);
+  const lat = puntos.map((q) => q[0]), lon = puntos.map((q) => q[1]);
+  mapa.fitBounds([[Math.min(...lat), Math.min(...lon)], [Math.max(...lat), Math.max(...lon)]],
+    { paddingTopLeft: [m.izq + margen, m.arriba + margen], paddingBottomRight: [m.der + margen, m.abajo + margen], maxZoom, animate: false });
+}
+
+// Mueve el mapa para que `latlng` quede en el centro de lo visible, con `zoom`. Sin animación si la persona pide menos movimiento.
+export function centrarEnVisible(mapa, latlng, { zoom = ZOOM_UBICACION, obstaculos, vista, animar = true } = {}) {
+  const { caja, m } = rectVisible(mapa, { obstaculos, vista });
+  const c = centroVisible(caja, m);
   const p = mapa.project(latlng, zoom);
   const centro = mapa.unproject({ x: p.x - (c.x - caja.width / 2), y: p.y - (c.y - caja.height / 2) }, zoom);
   mapa.setView(centro, zoom, { animate: animar && !menosMovimiento() });

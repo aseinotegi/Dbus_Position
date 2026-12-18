@@ -30,7 +30,8 @@ export function posicionDibujada(estado, grupo, veh) {
 
 export function crearSeguimiento({ estado, L, capa, alCambiar }) {
 
-  // Con `pos`, el recorrido desde el vehículo; sin ella (viaje sin posición), el recorrido según horario (se pide una vez)
+  // Con `pos`, el recorrido desde el vehículo; sin ella (viaje sin posición), el recorrido según horario (se pide una vez).
+  // Devuelve lo guardado hasta ahora: `r` (el recorrido, o null si el servidor dijo que no hay) y `t` (cuándo contestó)
   function tramoDe(viaje, parada, pos, desde) {
     const clave = `${viaje}|${parada}|${desde || ''}${pos ? '' : '|horario'}`;
     const c = estado.tramos[clave];
@@ -47,7 +48,7 @@ export function crearSeguimiento({ estado, L, capa, alCambiar }) {
         alCambiar();
       }).catch(() => { estado.tramos[clave] = { ...c, pidiendo: false, t: Date.now() }; });
     }
-    return c?.r || null;
+    return c || null;
   }
 
   // Flechas sobre el recorrido, apuntando hacia la parada: dicen que el autobús viene y por dónde
@@ -82,7 +83,10 @@ export function crearSeguimiento({ estado, L, capa, alCambiar }) {
     const veh = viene?.veh;
     const pos = veh ? posicionDibujada(estado, seg.grupo, veh) : null;
     // Si aún hace su viaje anterior, el recorrido sigue hasta la cabecera y vuelve hasta la parada
-    const t = tramoDe(seg.viaje, seg.parada, pos, viene?.desde);
+    const guardado = tramoDe(seg.viaje, seg.parada, pos, viene?.desde), t = guardado?.r || null;
+    // #391: lo que se sabe, para la línea de estado de la ficha: 'ok', 'ninguno' (el servidor dice que no hay recorrido: ya pasó o no
+    // ha salido) o 'cargando' (aún sin respuesta, o falló la red)
+    seg.tramoInfo = { estado: t ? 'ok' : guardado?.t && guardado.r === null ? 'ninguno' : 'cargando', r: t, pos, desde: viene?.desde || null };
     if (!t) return false;                               // sin recorrido fiable no se dibuja (nunca en línea recta)
     t.puntos.forEach((q) => encuadre?.extend(q));
     L.polyline(t.puntos, { pane: 'tramos', color: '#fff', weight: 9, opacity: 0.95, interactive: false }).addTo(capa);
