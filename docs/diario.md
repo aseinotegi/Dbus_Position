@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — W programada y apagada (#383, #358)
+
+- **Qué:** el investigador programa W, la variante única de la adenda 2: a+b+c, más el cambio 1, más 3′ (absorción en cadena), más 5 (continuidad de la espera), más 6 (arranque en mín(e, p + 200 m)). Va en `VARIANTES_P3['W']`, sin argumentos nuevos en `dibujo`, así que `MAPA_PLAN_V2=W` y `--candidato plan:W` funcionan sin tocar ni el servidor ni la medida. No sube versión: no cambia nada si no se pide.
+- **Revisor:** APROBADO a la primera. Comparó el código con la adenda regla a regla (70 m estrictos, el ejemplo 0/20/80, la herencia de `espera_desde`, la prueba obligatoria de 50 s → 43 s) y repitió dos mutantes. Una nota que no bloquea: al redondeo dentro de `_guia` le falta una prueba propia.
+- **Riesgo conocido, escrito sin cambiar la regla:** en una vuelta o en un tramo de ida y vuelta, el salto en el plano puede llegar a 350 m. Lo medirá SALTO-CAMBIO.
+
 ## 18/12/2026 — La prueba del cambio de viaje toma la cota de cada variante (#381, #358)
 
 - **Qué:** backend-datos hace que `TestEncadenado` lea `arranque_salto_max_m` de la variante. Sin ese campo sigue exigiendo menos de 2 m. W salta a propósito hasta 200 m, como manda la adenda 2, y sin este cambio no se podía subir. No sube versión.
