@@ -182,8 +182,10 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       const y = ` ${t('y')} `;
       $('#resumen').textContent = partes.length ? `${partes.join(y)} · ${sel}` : `${t('Ningún vehículo ahora')} · ${sel}`;
       const soloHorario = ['lurraldebus', 'urbano'].filter(verGrupo).map((g) => GRUPOS[g].nombre);
-      $('#subresumen').textContent = (n ? (nAnt ? `${t('{n} con posición antigua', { n: nAnt })} · ` : '') + t('Toca para ver la lista') : '')
-        + (soloHorario.length ? `${n ? ' · ' : ''}${t('{x}: solo horario, sin posición en vivo', { x: soloHorario.map((g) => t(g)).join(y) })}` : '');
+      // #391: sin «Toca para ver la lista» (el asa ya es un botón); solo lo que avisa
+      const antiguas = n && nAnt ? t('{n} con posición antigua', { n: nAnt }) : '';
+      $('#subresumen').textContent = antiguas
+        + (soloHorario.length ? `${antiguas ? ' · ' : ''}${t('{x}: solo horario, sin posición en vivo', { x: soloHorario.map((g) => t(g)).join(y) })}` : '');
     }
     const ul = $('#lista');
     if (!n) {
