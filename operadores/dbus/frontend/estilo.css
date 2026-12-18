@@ -1539,3 +1539,6 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .precision-eu { font-size: .8rem; font-style: italic; }
 .info-precision a { display: inline-block; padding: 11px 0; margin: -11px 0; }   /* 44 px de toque sin separar las líneas */
 /* ================================================================== #316: fin */
+
+/* #317: en la repetición, la hora con datos es «grabado», nunca «en directo»: gris neutro, sin el verde del directo */
+.etq-grabado { color: var(--suave) !important; font-style: italic; }

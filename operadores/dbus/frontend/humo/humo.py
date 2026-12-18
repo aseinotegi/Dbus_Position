@@ -390,6 +390,24 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
+def comprobar_repeticion_sin_directo(pag, lengua):
+    """#317: en la repetición ninguna salida dice «en directo» (es una grabación: «grabado»), y el marcador de aciertos
+    sale en la lengua elegida. Las opciones de viaje (.adv-*) van aparte: son de viaje.js."""
+    fallos = []
+    directo = pag.evaluate("""[...document.querySelectorAll('.etq-directo')].filter((e) => !e.closest('.adv-fila, .adv-det')
+      && e.getClientRects().length).map((e) => e.textContent).slice(0, 3)""")
+    if directo:
+        fallos.append(f'repetición ({lengua}): salidas que dicen «en directo» ({directo})')
+    if not pag.evaluate("!!document.querySelector('.etq-grabado')"):
+        fallos.append(f'repetición ({lengua}): ninguna salida con datos rotulada «grabado»')
+    if lengua != 'es':
+        marcador = pag.text_content('#marcador') or ''
+        resto = [x for x in ('Acierto de las previsiones', 'Nuestra previsión', 'Método', 'llegadas comparadas', 'Últimas llegadas') if x in marcador]
+        if resto:
+            fallos.append(f'repetición ({lengua}): el marcador sigue en castellano ({resto})')
+    return fallos
+
+
 def castellano_tras_cambio(pag, lengua):
     mal = pag.evaluate(JS_VISIBLE, CASTELLANO.pattern) + pag.evaluate(JS_CREDITOS, CASTELLANO.pattern)
     return [f'Idioma: tras cambiar a «{lengua}» sin recargar, sigue en castellano: «{x}»' for x in dict.fromkeys(mal)]
@@ -5229,6 +5247,8 @@ def main(argv=None) -> int:
                         fallos.append('Cerca: la estación más cercana no va la primera')
                 except PlaywrightTimeout:
                     fallos.append('Cerca: no salen las tres paradas con sus salidas')
+                if a.modo == 'simulacion':
+                    fallos += comprobar_repeticion_sin_directo(pag, a.lengua)
                 fallos += comprobar_ubicacion_con_lugar_sembrado(pag, a.lengua)
                 fallos += comprobar_recoger_hoja(pag)
             if vista == 'cerca':
