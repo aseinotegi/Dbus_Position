@@ -149,8 +149,6 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!foco && deCerca) estado.grupoParadas.addTo(mapa);
     else if (!cargando()) estado.grupoParadas.remove();
     for (const g of Object.keys(GRUPOS)) (!foco && verGrupo(g) && z >= ZOOM_ESTACIONES) ? estado.capasEstacion[g].addTo(mapa) : estado.capasEstacion[g].remove();
-    const hayBus = ['dbus', 'lurraldebus', 'urbano'].some(verGrupo);
-    $('#aviso-zoom').hidden = !(!foco && hayBus && z < ZOOM_PARADAS_BUS && document.body.dataset.vista !== 'lineas');
   }
   mapa.on('zoomend', actualizarParadasPorZoom);
   // Dbus filtrado por líneas: sus paradas solo si son de alguna línea elegida
@@ -275,7 +273,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     const p = estado.todas.find((x) => x.id === id || x.id === 'dbus:' + id);
     if (!p) return;
     estado.enlaceAbierto = true;
-    mapa.setView([p.lat, p.lon], 17);
+    mapa.setView([p.lat, p.lon], 17, { animate: false });      // sin animar: al acabar, el zoom animado recentraba y deshacía dejarVisible y el autoPan
     abrirParadaDe(p);
   }
 
@@ -312,9 +310,10 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!parada) ponerAbierta(null);      // una pila, un tren o una bici: vuelve lo de tus líneas. Otra parada: lo decide al cargar
     if (!esMovil()) {
       // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
-      // La lista de una pila (alMostrar) crece al llegar las salidas: altura máxima del 60 % con desplazamiento dentro
+      // Una parada o una pila crecen al llegar las salidas: altura máxima del 60 % del mapa con desplazamiento dentro (#405: una parada
+      // suelta de 12 líneas medía 665 px y su nombre quedaba fuera de la pantalla)
       const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24],
-        ...(alMostrar ? { maxHeight: Math.round(mapa.getSize().y * 0.6) } : {}) })
+        maxHeight: topeVentana() })
         .setLatLng(latlng).setContent(t('Cargando…'));
       ventana = pop;                    // antes de abrirla: al cerrarse la anterior, esta carga sigue siendo la vigente
       ventanaAbierta = null;            // la anterior se cierra sin devolver las burbujas: esta parada decide al cargar
@@ -349,16 +348,14 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       activarEnlacesBus(cuerpo);
       tus.ponerEstrella(cuerpo, parada);
       alMostrar?.(cuerpo);
-      if (alMostrar) dejarVisible(latlng);
+      dejarVisible(latlng);                // la ficha crece al cargar: su parada (y su halo) por encima de ella
     } catch {
       if (mio !== turno) return;
       cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`;
       ponerAbierta(null);
     }
   }
-  // La hoja de una pila crece al cargar las salidas: si tapa la marca, el mapa se desplaza lo justo para que quede por encima
-  // Al llegar las salidas: en el móvil, con la hoja visible, el mapa se desplaza para que la marca quede sobre ella; en pantallas
-  // anchas (o con la hoja ya cerrada) no se mueve el mapa, y la ventana se vuelve a encajar (autoPan) porque ha crecido.
+  // Al llegar las salidas: en el móvil, el mapa deja la marca sobre la hoja; en pantallas anchas la ventana, que ha crecido, se reencaja
   function dejarVisible(latlng) {
     const hoja = $('#hoja-parada');
     if (!esMovil() || hoja.hidden) { if (ventana && mapa.hasLayer(ventana)) ventana.update(); return; }
@@ -372,6 +369,9 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     turno++;
     ponerAbierta(null);
   }
+  // Q42: el mapa cambia de ancho con un panel (Líneas, a 900 px) y la ventana abierta se salía por la derecha: se vuelve a encajar (autoPan)
+  function topeVentana() { return Math.round(mapa.getSize().y * 0.6); }      // #405: el de la ventana, también al cambiar el mapa de alto
+  mapa.on('resize', () => { if (ventana && mapa.hasLayer(ventana)) { ventana.options.maxHeight = topeVentana(); ventana.update(); } });
   mapa.on('popupclose', (e) => {
     if (e.popup === ventana) turno++;
     if (e.popup === ventanaAbierta) { ventanaAbierta = null; ponerAbierta(null); }

@@ -10,9 +10,7 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   «Seleccionar en el mapa»: píldora arriba solo sin posición precisa ni lugar; si no, fila al enfocar «Desde dónde» junto a «Ubicación actual».
   Abre la chincheta centrada de frontend-mapa (#390) con el origen actual de `inicial`. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
-- **Cerca en reposo** (#349 B): hoja de tres posiciones en el móvil (`data-pos` barra/reposo/entera; con un viaje, barra↔entera). Reposo =
-  `altoReposo` (40 % de `visualViewport`, ≥ 256 px, hasta el 50 %), en `--alto-reposo`. El asa: nombre = resumen visible + `#hoja-accion` (.sr).
-  En Cerca (móvil) el título es el `aria-label` de `#cerca-lista`. Humo `comprobar_cerca_reposo` (360×640, letra grande, es/eu/en).
+- **Cerca en reposo** (#349 B): hoja barra/reposo/entera (`data-pos`); reposo = `altoReposo` (40–50 %, ≥ 256 px). Humo `comprobar_cerca_reposo`.
 - **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250), `lugar` (elegido,
   o la zona aproximada con «Afinar») o `ninguno`. Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en
   Gipuzkoa** (tabla del estratega en #322); `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace si cambia `claveOrigen`.
@@ -26,8 +24,8 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
 - **Filas del viaje** (#234, #236, #247; «Cuándo» en `Europe/Madrid`): orden por llegada; cada 30 s se marcan las que ya no dan tiempo (`crearRevision`).
 
 ## Trampas
-- **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta `MAX_REINTENTOS` (8); `comprobar_reintentos_plan`.
-- **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son (#217, #256). **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)».
+- **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. **Respuestas viejas**: turno `v.pedida` (#217, #256).
+- **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **`planifica.js` está en su tope de 400 líneas** (#400): al añadir, condensa.
 - **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes.
 - **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px
   sobre el borde** (margen negativo, #387): un marcador o botón justo encima de la hoja no se puede tocar en esa franja (la píldora del bus, z 700, sí).
@@ -74,6 +72,8 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   **Quitar una comprobación por obsoleta obliga a cubrir su riesgo de otra forma** (revisor de #397: la de #234, aviso largo sobre la primera opción).
 - **Un estado «ocupado» se suelta en TODAS las respuestas, y `aria-busy` no se anuncia** (revisor de #406): solo lo soltaba `watchPosition`; con
   la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
+- **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
+  #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
 - **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN`, #386): comprobar que el arnés falla con el código roto.
 - **Un fallo suelto del humo se compara con main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s (1 de cada 7).
 - **Navegador con turno** (choques el 17/12 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden.
