@@ -17,6 +17,14 @@ export function seguimientoDeFila(ds) {
   return { viaje: ds.viaje, parada: ds.parada, grupo: ds.grupo, linea: ds.linea, operador: ds.operador || '', destino: ds.destino, color: ds.color || '#555',
     hora: ds.hora || '', minutos: Number(ds.minutos) || 0, pasando: ds.pasando === '1', posicion: ds.posicion === '1', origen: ds.origen || '' };
 }
+// Lo mismo desde la fila del DOM (ficha de parada y Cerca), con `sinPosicion`: minutos en directo sin posición del vehículo. La fila es en
+// directo si no lleva `.min.prog` (o `data-directo="1"`); una sola función para las dos, que la píldora se quedaba sin ello (revisor, #407)
+export function seguimientoDeLi(li) {
+  const seg = seguimientoDeFila(li?.dataset);
+  if (!seg) return null;
+  const directo = li.dataset.directo ? li.dataset.directo === '1' : !!li.querySelector?.('.min') && !li.querySelector('.min.prog');
+  return { ...seg, sinPosicion: directo && !seg.posicion };
+}
 // La vista a la que volver al cerrar (`origen`, p. ej. «favoritos»): Cerca ya vuelve con su hoja y sin origen no hay vuelta
 export const vistaDeVuelta = (origen) => (typeof origen === 'string' && origen && origen !== 'cerca' ? origen : null);
 
@@ -109,7 +117,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const vivo = enVivo();
     const par = estado.todas.find((p) => p.id === sg.parada), info = sg.tramoInfo, k = paradasQueFaltan(sg, info);
     const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, k ? textoFaltan(k) : par?.nombre || '');
-    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: 'horario', aviso: estadoFicha(sg, info, par?.tipo) });      // sin recorrido: lo mismo que en la ficha (tren en una estación)
+    // Sin recorrido: lo mismo que en la ficha (tren en una estación; con minutos en directo, «Sin posición en directo» y la etiqueta en directo)
+    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: sg.sinPosicion ? 'en directo' : 'horario', aviso: estadoFicha(sg, info, par?.tipo) });
     pb.hidden = false;
     pb.style.setProperty('--c', fondoLegible(sg.color));
     pb.style.setProperty('--tc', tintaSobre(fondoLegible(sg.color)));
@@ -305,8 +314,8 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     const d = li.dataset;
     if (esLaFila(enFicha() ? estado.seguido : fichaSin, d)) { soltarFicha(); return; }
     if (!capaFicha.abierta()) { vistaFicha = { centro: mapa.getCenter(), zoom: mapa.getZoom() }; capaFicha.abrir(); }
-    const seg = seguimientoDeFila(d);
-    if (seg) { fichaSin = null; empezar({ ...seg, sinPosicion: d.directo === '1' && !seg.posicion }); return; }      // minutos en directo, sin dónde
+    const seg = seguimientoDeLi(li);
+    if (seg) { fichaSin = null; empezar(seg); return; }
     if (enFicha()) cerrar({ vista: false });             // sin viaje: se dice en la línea de estado y no se dibuja nada
     fichaSin = { parada: d.parada, linea: d.linea, destino: d.destino, viaje: '' };
     marcarFicha();
@@ -356,7 +365,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
   }
 
   function alTocarFila(li) {
-    const seg = seguimientoDeFila(li.dataset);
+    const seg = seguimientoDeLi(li);
     if (seg) { empezar(seg); return; }
     const p = estado.todas.find((x) => x.id === li.dataset.parada);       // sin viaje que seguir: al menos, su parada
     if (!p) return;

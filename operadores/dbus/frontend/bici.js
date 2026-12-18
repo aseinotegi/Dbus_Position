@@ -122,7 +122,9 @@ export function crearBici({ estado, L, mapa, verGrupo, lineaFoco, abrirTarjeta }
   }
   function iniciar() {
     mapa.on('zoomend', pintarBici);
-    mapa.attributionControl.addAttribution(t('Bici: dBizi'));   // los bidegorris son de OpenStreetMap, ya acreditado
+    let credito = t('Bici: dBizi');                              // los bidegorris son de OpenStreetMap, ya acreditado
+    mapa.attributionControl.addAttribution(credito);
+    globalThis.addEventListener?.('garaiz:idioma', () => mapa.attributionControl.removeAttribution(credito).addAttribution(credito = t('Bici: dBizi')));
     pintarBici();
   }
   return { pintarBici, cargarEstacionesBici, abrirEstacionBici, htmlEstacionesBici, hayEstaciones: () => bici.estaciones.length, iniciar };
