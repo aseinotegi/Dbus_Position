@@ -1193,11 +1193,11 @@ class TestParaQueSirve331(unittest.TestCase):
     TITULO = {'es': 'Para qué sirve', 'eu': 'Zertarako balio du', 'en': 'What it is for'}
     HECHOS = {
         'es': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'urbanos', 'dBizi', 'gratis', 'no pide cuenta', 'sin compartir tu ubicación',
-               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'fáciles de tocar', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
+               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'sin errores graves', '«Accesibilidad», abajo', 'fáciles de tocar', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
         'eu': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'hiri-autobusak', 'dBizi', 'Doakoa', 'ez du konturik', 'kokapena partekatu gabe',
-               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'botoi handiak ditu, ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
+               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'akats larririk gabe', '«Irisgarritasuna», behean', 'botoi handiak ditu, ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
         'en': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'town buses', 'dBizi', 'free', 'no account', 'without sharing your location',
-               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'easy to tap', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
+               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'no serious errors', '“Accessibility”, below', 'easy to tap', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
     }
 
     def bloque(self, idioma):
@@ -1242,13 +1242,13 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
 
     TEXTOS = {
         'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
-                                 '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'alto contraste', 'se pisan',
+                                 '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'usan Chromium', 'solo la ha probado el autor, a mano', 'alto contraste', 'se pisan',
                                  'letra del sistema muy grande', 'tapen el elemento enfocado (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
         'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
-                                   '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'kontraste handiko', 'elkarren gainean',
-                                   'letra oso handia', 'ez estaltzea (egiteke)', 'azken GPSaren', 'kontraste nahikoko ertzik gabe')),
+                                   '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'Chromium erabiltzen', 'egileak bakarrik probatu du, eskuz', 'kontraste handiko', 'elkarren gainean',
+                                   'letra oso handia', 'ez estaltzea (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
         'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
-                                 '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'high-contrast', 'talk over each other',
+                                 '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'use Chromium', 'only the author has tried it, by hand', 'high-contrast', 'talk over each other',
                                  'very large system text', 'hide the focused element (pending)', 'last GPS fix', 'without a border of enough contrast')),
     }
     # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
@@ -1266,6 +1266,9 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
             self.assertGreaterEqual(seccion.count('<li>'), 7, f'{idioma}: las limitaciones conocidas, una por una')
             self.assertIsNone(self.PROHIBIDO.search(re.sub(r'<[^>]+>', ' ', seccion)), f'{idioma}: no se afirma conformidad')
             self.assertNotIn('mailto:', seccion, f'{idioma}: sin datos de contacto nuevos (remite al de abajo)')
+            # Probador de #388: el director la ha probado en su iPhone (diario, v0.67.13), y sin jerga del equipo
+            self.assertIsNone(re.search(r'móvil de verdad|benetako mugikor|real phone|barra inferior|beheko barra|bottom bar|'
+                                        r'filas de carga|kargatzeko errenkadak|loading rows|la hoja\b|the sheet', seccion), idioma)
             self.assertLess(div.index(f'<h2>{titulo}</h2>'), div.index('mailto:'), f'{idioma}: el contacto al que remite está debajo')
         # Lo que dice que se comprueba lo comprueba el humo: si deja de pasar axe con WCAG 2.1 A/AA o de medir los 44 px, la
         # declaración mentiría

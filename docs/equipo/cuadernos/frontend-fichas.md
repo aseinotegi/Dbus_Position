@@ -22,15 +22,12 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
   justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`; el nombre del asa
   es su texto visible, «Ver lista» u «Ocultar lista» (WCAG 2.5.3; el resumen va en `aria-describedby`) y «Ver mapa ▾» pasa a «Ocultar lista ▾».
-- **#208 abierto**: «Cerca de ti» no se refresca; arreglo en #223.
 - **El mapa y la ficha cuentan lo mismo** (#201, #199, v0.76.0): el destino que acompaña a unos minutos es el del
   viaje que llega (`destinoDelSentido`), no el principal del sentido. «→ Irun 7 min», nunca «→ Hendaia 7 min». Sin
   burbujas con una ficha de parada abierta; la T1 se llama «Topo» (`apodoLinea`, en los tres idiomas).
 - **Pestaña Favoritos** (#174, #159, v0.72.0): «Tus paradas» y «Tus líneas» salen de Cerca y Líneas. La ★ quita con
   «Deshacer» y el foco pasa a la fila siguiente o al título (`h2 tabindex=-1`). Las salidas de paradas guardadas solo
   se piden con Favoritos abierto.
-- **Favoritos F1** (#163, v0.70.2): tope de 12 líneas solo al añadir; lo guardado nunca se recorta al leer;
-  `/api/plan/favoritas` se pide en tandas de 12 con `allSettled`.
 - **Horarios de otro día y búhos** (C5 v0.64.0, #144, #111): la ficha de un búho que hoy no circula es la del próximo
   día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
@@ -56,6 +53,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
+- Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
+  iPhone (diario, v0.67.13). Cada afirmación sobre lo que se ha probado se contrasta con `docs/diario.md` (#388, probador).
 - `min-height: 44px` en enlaces dentro del texto separaba cada línea con enlace (probador de #312): relleno con margen negativo
   (`padding: 11px 6px; margin: -11px -6px`, inline-block) y `li + li { margin-top: 22px }` para que dos toques no se monten.
 - `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
