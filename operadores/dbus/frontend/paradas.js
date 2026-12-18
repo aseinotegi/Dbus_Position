@@ -23,7 +23,7 @@ export const GLIFO = {
 export const ESTADO_FICHA = '<p class="ficha-estado" role="status"></p>';
 export const htmlFilaFicha = (f) => `<li class="salida" data-ficha="1" data-origen="parada" data-parada="${esc(f.parada)}" data-grupo="${esc(f.grupo)}" data-linea="${esc(f.linea)}"
     data-operador="${esc(f.operador || '')}" data-destino="${esc(f.destino)}" data-viaje="${esc(f.viaje || '')}" data-hora="${esc(f.hora || '')}" data-minutos="${esc(f.minutos)}"
-    data-pasando="${f.pasando ? 1 : 0}" data-posicion="${f.posicion ? 1 : 0}" data-color="${esc(f.color)}" style="${esc(varsPlaca(f.color))}">
+    data-pasando="${f.pasando ? 1 : 0}" data-posicion="${f.posicion ? 1 : 0}" data-directo="${f.prog ? 0 : 1}" data-color="${esc(f.color)}" style="${esc(varsPlaca(f.color))}">
     <button type="button" class="salida-fila" aria-pressed="false" aria-label="${esc(t('Ver en el mapa: {fila}', { fila: `${f.linea} → ${f.destino}, ${f.falta}` }))}"><span class="num">${esc(f.linea)}</span>
     <span class="dest">${esc(f.destino)}</span><span class="min${f.prog ? ' prog' : ''}">${f.falta}${f.etiqueta || ''}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
 // A zoom 13 había medio centenar de burbujas con número (paradas de cinco operadores, autobuses y trenes) y no se

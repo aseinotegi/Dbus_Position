@@ -229,6 +229,46 @@ out.creceNinguno = { offset: alta.options.offset, autoPan: alta.options.autoPan,
 tocar(0);
 delete mapa.eachLayer;
 e['#hoja-parada'].hidden = false;
+// 14. Probador, #398. (a) En una estación de tren, «tren» y «estación», nunca «bus»; (b) minutos en directo sin posición ni recorrido:
+// «Sin posición en directo», no «ninguno»
+out.textosTren = { tren: m.estadoFicha({ viaje: 'e4', linea: 'E4' }, { estado: 'ninguno' }, 'tren'), sinViajeTren: m.estadoFicha({ viaje: '', linea: 'E4' }, null, 'tren'),
+  bus: m.estadoFicha({ viaje: 'V40', linea: '40' }, { estado: 'ninguno' }, 'bus'),
+  directo: m.estadoFicha({ viaje: 'e4', linea: 'E4', sinPosicion: true }, { estado: 'ninguno' }, 'tren'),
+  dataDirecto: [paradas.htmlFilaFicha({ ...base, linea: '1', viaje: 'x', prog: false }).includes('data-directo="1"'), paradas.htmlFilaFicha({ ...base, linea: '1', viaje: 'x', prog: true }).includes('data-directo="0"')] };
+// Y de punta a punta: una fila en directo sin posición cuyo recorrido no existe (404)
+const vivaSin = filaDe(paradas.htmlFilaFicha({ ...base, linea: '9', viaje: 'V9', hora: '14:50', posicion: false, prog: false }));
+filas.push(vivaSin);
+tocar(3);
+dibujar({ estado: 'ninguno', r: null, pos: null });
+out.vivaSin = estadoEl.textContent;
+tocar(3);
+filas.pop();
+// (c) En el móvil, zoom 15 como poco: con el bus a 3 km no cabe todo; mandan la parada y el final del recorrido
+const LEJISIMOS = [PARADA.lat + 0.027, PARADA.lon + 0.002];
+mapa.project = (q, z) => { const [a, b] = ll(q); return proj(a, b, z); };
+tocar(0);
+dibujar({ estado: 'ok', r: recorrido(LEJISIMOS), pos: LEJISIMOS, desde: null });
+const cerca = (f) => { const q = recorrido(LEJISIMOS).puntos[1]; return [PARADA.lat + (q[0] - PARADA.lat) * f, PARADA.lon + (q[1] - PARADA.lon) * f]; };
+out.zoomMin = { zoom, recortado: !!estado.seguido.recortado, parada: enPantalla([PARADA.lat, PARADA.lon]), tramo: enPantalla(cerca(0.1)), ajuste: ajustes.at(-1) };
+const ajustesRecorte = ajustes.length;
+dibujar({ estado: 'ok', r: recorrido(LEJISIMOS), pos: LEJISIMOS, desde: null });
+out.zoomMinQuieto = ajustes.length - ajustesRecorte;
+tocar(0);
+const CERCA = [PARADA.lat + 0.003, PARADA.lon + 0.0005];         // a unos 340 m: cabe a zoom 15
+tocar(0);
+dibujar({ estado: 'ok', r: recorrido(CERCA), pos: CERCA, desde: null });
+out.zoomCerca = { zoom, recortado: !!estado.seguido.recortado, bus: enPantalla(CERCA) };
+tocar(0);
+delete mapa.project;
+// (d) La fila elegida, entera sobre la línea de estado fija: la lista se desplaza lo justo
+const lista = { scrollTop: 0, getBoundingClientRect: () => caja(0, 352, ANCHO, ALTO), querySelector: (q) => (q === '.ficha-estado' ? estadoEl : null) };
+estadoEl.getBoundingClientRect = () => (estadoEl.textContent ? caja(0, 590, ANCHO, ALTO) : caja(0, ALTO, ANCHO, ALTO));
+filas.forEach((f, k) => { f.closest = (q) => (q.includes('#hoja-parada') ? lista : null); f.getBoundingClientRect = () => caja(0, 470 + 60 * k - lista.scrollTop, ANCHO, 470 + 60 * k + 56 - lista.scrollTop); });
+tocar(2);                                           // la tercera (sin viaje): de 590 a 646, bajo la línea de estado
+out.filaEntera = { scroll: lista.scrollTop, fila: filas[2].getBoundingClientRect(), pie: estadoEl.getBoundingClientRect().top, texto: estadoEl.textContent };
+tocar(2);
+filas.forEach((f) => { delete f.closest; delete f.getBoundingClientRect; });
+delete estadoEl.getBoundingClientRect;
 // Lo puro: lo visible, medido en un solo sitio
 out.puro = { rect: centrar.rectVisible(mapa).m };
 console.log(JSON.stringify(out));
@@ -374,6 +414,45 @@ class TestFichaParadaBus391(unittest.TestCase):
         v = self.s['creceNinguno']
         self.assertEqual((v['offset'], v['autoPan'], v['apartada']), ([0, 7], True, False), f'sin bus en camino, la ventana vuelve a su sitio: {v}')
         self.assertIn('Ahora no hay ningún bus', v['texto'])
+
+    def test_en_una_estacion_de_tren_dice_tren_y_nunca_bus(self):
+        x = self.s['textosTren']
+        self.assertEqual(x['tren'], {'clave': 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.', 'l': 'E4'})
+        self.assertEqual(x['sinViajeTren']['clave'], 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.')
+        self.assertEqual(x['bus']['clave'], 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.')
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        for clave, eu, en in (('Ahora no hay ningún tren de la {l} en camino hacia esta estación.', 'trenik', 'train'), ('Sin posición en directo', 'kokapenik', 'position')):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés')
+            self.assertIn(eu, i18n.split(f"'{clave}': '")[1].split("'")[0])
+            self.assertIn(en, i18n.split(f"'{clave}': '")[2].split("'")[0])
+
+    def test_minutos_en_directo_sin_posicion_no_dicen_que_no_viene_ninguno(self):
+        x = self.s['textosTren']
+        self.assertEqual(x['directo'], {'clave': 'Sin posición en directo'})
+        self.assertEqual(x['dataDirecto'], [True, True], 'la fila lleva si sus minutos son en directo')
+        self.assertEqual(self.s['vivaSin'], 'Sin posición en directo', 'de punta a punta, en la ficha')
+
+    def test_en_el_movil_el_encuadre_no_baja_de_zoom_15_y_manda_la_parada(self):
+        v = self.s['zoomMin']
+        self.assertGreaterEqual(v['zoom'], 15, v)
+        self.assertTrue(v['recortado'], v)
+        self.visible(v['parada'], 'la parada, a la vista')
+        self.visible(v['tramo'], 'y el tramo de recorrido más cercano a ella')
+        self.assertEqual(self.s['zoomMinQuieto'], 0, 'con la parada a la vista, el bus lejano no obliga a reencuadrar en cada dato')
+        c = self.s['zoomCerca']
+        self.assertFalse(c['recortado'], c)
+        self.visible(c['bus'], 'si cabe a zoom 15 o más, el bus también')
+
+    def test_la_fila_elegida_queda_entera_sobre_la_linea_de_estado(self):
+        v = self.s['filaEntera']
+        self.assertTrue(v['texto'], v)
+        self.assertGreater(v['scroll'], 0, v)
+        self.assertLessEqual(v['fila']['bottom'], v['pie'], f'la fila elegida, entera encima de la línea de estado: {v}')
+        self.assertGreaterEqual(v['fila']['top'], 352, 'y sin salirse por arriba')
+
+    def test_con_una_fila_elegida_no_sale_acerca_el_mapa(self):
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('body.ficha-con-bus .aviso-zoom { display: none; }', css)
 
     def test_la_ficha_de_dbus_pide_el_recorrido_con_su_viaje_id(self):
         js = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
