@@ -1195,7 +1195,7 @@ class TestParaQueSirve331(unittest.TestCase):
         'es': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'urbanos', 'dBizi', 'gratis', 'no pide cuenta', 'sin compartir tu ubicación',
                'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'fáciles de tocar', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
         'eu': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'hiri-autobusak', 'dBizi', 'Doakoa', 'ez du konturik', 'kokapena partekatu gabe',
-               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
+               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'botoi handiak ditu, ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
         'en': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'town buses', 'dBizi', 'free', 'no account', 'without sharing your location',
                'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'easy to tap', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
     }
