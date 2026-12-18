@@ -59,7 +59,6 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
   denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
   cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
-- **Probar ⌖ y «Afinar» también en Mapa; un aviso nunca pide algo sin hacerlo posible** (#322, probador; en C, «Dinos dónde estás»).
 - **REGLA (tres vueltas: #322 B2, revisor de #322 y de #329): un dato que escriben la app y la persona no sirve como elección; la
   elección va en un objeto que solo crea la persona.** El centro del mapa lo mueven el encuadre, ⌖, `flyTo` y la persona: ninguna
   detección (marca «a mano», ventana de 1 s) los separó. Se retiró «elegir el centro»; si vuelve a hacer falta, un objeto propio (p. ej. una
@@ -69,12 +68,13 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
   «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
 - **Un control que aún no vale dice qué hacer; con dos campos, una sola lista y lo escrito no se borra** (#361, probador): la chincheta con
-  `inicial` salía clavada y «Estoy aquí» muerto (ahora sin `inicial`).
+  `inicial` salía clavada y «Estoy aquí» muerto. Un aviso nunca pide algo sin hacerlo posible; probar ⌖ y «Afinar» también en Mapa (#322).
 - **REGLA: la invariante va donde se gasta, no en cada camino** (#361, vueltas 4 y 5: con «Amara» escrito el viaje salía de Gros, primero
   sin más y luego tras ⌖ sin permiso). Una sola guarda, `od.origenParaPedir()`, justo antes de `/api/plan/planificar`: el origen solo sale
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
-- **Lo que flota en el mapa se mide contra los controles de cada estado** (#368, probador): el aviso de zoom compartía fila con ⌖ y, al
-  volverse ⌖ la píldora «Activar ubicación», la tapaba. En el móvil, bajo la fila (68 px). Humo `comprobar_aviso_no_tapa_activar`: mide
-  contra TODO lo que flota (`'.controles .control, .leaflet-control-attribution'`, como planifica.js), no solo los controles (revisor).
+- **Un mismo gesto, un mismo camino** (#368, 2+6): «Usar mi ubicación» daba el «no» en un aviso viejo; ahora `window.pedirUbicacion(quien)`
+  (WebKit no da foco al tocar). Sin API de permisos, **un «no» deducido caduca**: se olvida al volver a la app (revisor de #379).
+- **Lo que flota en el mapa se mide contra los controles de cada estado** (#368, probador): la píldora «Activar ubicación» quedaba tapada por
+  el aviso de zoom; en el móvil va debajo (68 px). `comprobar_aviso_no_tapa_activar` mide contra `'.controles .control, .leaflet-control-attribution'`.
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).

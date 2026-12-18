@@ -64,7 +64,7 @@ const { lineaFoco, lineasMostradas, vehiculoVisible, vehiculoEnMapa, pintarTramo
 $('#btn-mas').onclick = () => mapa.zoomIn();
 $('#btn-menos').onclick = () => mapa.zoomOut();
 // ⌖ vuelve al GPS y te centra; sin posición precisa la pide siempre (origen.js). Sin ubicación es «Activar ubicación» (centrar.js, #349)
-crearBotonUbicacion({ estado, tocar: () => cerca.tocarUbicacion(), permiso: vigilarPermiso(() => {}) });
+const botonUbicacion = crearBotonUbicacion({ estado, tocar: () => cerca.tocarUbicacion(), permiso: vigilarPermiso(() => {}) });
 // Aviso que desaparece solo (sin botones: no tapa el mapa)
 function avisoBreve(t) {
   const el = $('#aviso-breve');
@@ -277,4 +277,5 @@ iniciarInformacion({ abrirVista });
 bici.iniciar();
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
-Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, Chincheta, cerca, ponerHoja: (pos) => hoja.ponerPos(pos) });
+Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, Chincheta, cerca, ponerHoja: (pos) => hoja.ponerPos(pos),
+  pedirUbicacion: (quien) => botonUbicacion.pedir(quien) });

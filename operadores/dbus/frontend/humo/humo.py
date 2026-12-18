@@ -3043,7 +3043,8 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     espia = "const g = navigator.geolocation; ['watchPosition', 'getCurrentPosition'].forEach((f) => { const o = g[f].bind(g); g[f] = (...a) => { window.__geo = (window.__geo || 0) + 1; return o(...a); }; });"
-    siempre = "navigator.permissions.query = async () => ({ state: 'denied', addEventListener() {} });" if caso == 'siempre' else ''
+    siempre = ("navigator.permissions.query = async () => ({ state: 'denied', addEventListener() {} });" if caso == 'siempre'
+               else "Object.defineProperty(Navigator.prototype, 'permissions', { get: () => undefined, configurable: true });" if caso == 'sinapi' else '')
     pag.add_init_script(f"""{espia} {siempre} if (!sessionStorage.getItem('humo.ddad')) {{ sessionStorage.setItem('humo.ddad', '1');
       localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
       localStorage.setItem('plataforma.destinos', {json.dumps(json.dumps([DDAD_RECIENTE]))}); }}""")
@@ -3073,11 +3074,30 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
             fallos.append(f'{donde}: con ±5 km Origen dice la zona aproximada («{m["origen"]}»)')
         if m['animan']:
             fallos.append(f'{donde}: con «menos movimiento» algo se anima: {m["animan"]}')
-        if caso == 'denegada':          # «Usar mi ubicación» pregunta; el navegador dice que no: lo dice y Origen sigue vacío
+        if caso in ('denegada', 'sinapi'):   # «Usar mi ubicación» pregunta; el navegador dice que no: la nota con los pasos (como ⌖) y Origen vacío
             tocar(pag, '#adv-usar-yo')
             pag.wait_for_function("window.estado.ubicacion === 'denegada'", timeout=5000)
             if ev("document.querySelector('#adv-desde').value"):
                 fallos.append(f'{donde}: tras denegar, Origen sigue vacío')
+            # #368 (2 y 6): la misma nota de ⌖, sin el aviso breve viejo; al cerrarla, el foco a «Usar mi ubicación»; otro toque, otra vez los
+            # pasos sin volver a preguntar (también sin API de permisos: el «no» cuenta como denegado)
+            try:
+                pag.wait_for_selector('#nota-ubicacion', state='visible', timeout=3000)
+            except PlaywrightTimeout:
+                fallos.append(f'{donde}: «Usar mi ubicación» denegado no abre la nota con los pasos («{ev("document.querySelector(`#aviso-breve`).textContent")}»)')
+            else:
+                if ev("!document.querySelector('#aviso-breve').hidden && document.querySelector('#aviso-breve').textContent.includes('centrar')"):
+                    fallos.append(f'{donde}: sigue el aviso breve viejo junto a la nota')
+                pag.click('#nota-ubicacion-cerrar')
+                if ev("document.activeElement?.id") != 'adv-usar-yo':
+                    fallos.append(f'{donde}: al cerrar la nota, el foco vuelve a «Usar mi ubicación» ({ev("document.activeElement?.id")})')
+                pedidas = ev('window.__geo || 0')
+                tocar(pag, '#adv-usar-yo')
+                pag.wait_for_timeout(400)
+                if not ev("!document.querySelector('#nota-ubicacion').hidden") or ev('window.__geo || 0') != pedidas:
+                    fallos.append(f'{donde}: otro toque denegado: los pasos, sin volver a preguntar ({pedidas} → {ev("window.__geo || 0")})')
+                foto('1b-nota-pasos')
+                pag.click('#nota-ubicacion-cerrar')
         # 2) Sin conexión, Origen ofrece lo que hay en el móvil y dice que no puede buscar
         ctx.set_offline(True)
         pag.fill('#adv-desde', 'gr')
@@ -5143,7 +5163,7 @@ def main(argv=None) -> int:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
             fallos += comprobar_cerca_reposo(nav, base, cache, a.lengua, a.capturas)
-            for caso in ('denegada', 'imprecisa', 'siempre'):
+            for caso in ('denegada', 'imprecisa', 'siempre', 'sinapi'):     # sinapi: sin navigator.permissions (WebView), #368 (6)
                 fallos += comprobar_de_donde_a_donde(nav, base, cache, a.lengua, caso, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)

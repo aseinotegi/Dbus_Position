@@ -157,10 +157,17 @@ class TestEncadenado(unittest.TestCase):
         return haversine_m(*punto, *m.gtfs._rec2.punto_en(v['m']))
 
     def test_un_cambio_de_viaje_a_menos_de_150_m_no_salta(self):
+        # Una variante con ``arranque_salto_max_m`` (W, adenda 2 de P3) salta a propósito como mucho esa distancia;
+        # las demás no saltan
         for nombre in VARIANTES_P3:
             with self.subTest(nombre=nombre):
                 punto, v, m = self.cambio_de_viaje(opciones('1', nombre))
-                self.assertLess(self.salto(punto, v, m), 2.0, v)
+                salto = self.salto(punto, v, m)
+                tope = getattr(VARIANTES_P3[nombre], 'arranque_salto_max_m', None)
+                if tope is None:
+                    self.assertLess(salto, 2.0, v)
+                else:
+                    self.assertLessEqual(salto, tope + 2.0, v)
                 metros = v['plan']['metros']
                 self.assertGreater(metros[-1], metros[0], 'alcanza la estimación')
                 pasos = [b - a for a, b in zip(metros, metros[1:])]
