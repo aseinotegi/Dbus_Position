@@ -208,7 +208,8 @@ export function crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, r
     }, (err) => {
       if (centrar) cancelarPendiente();          // el error de la petición de ⌖ cierra la pregunta (los de la escucha de fondo, no)
       errorUbicacion(err);
-      if (centrar) avisoBreve(err.code === 1 ? t('Ubicación desactivada: actívala en el navegador para centrar el mapa en ti.') : t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'));
+      // Un «no» (error 1) lo explica la nota con los pasos de ⌖ (centrar.js), venga de ⌖ o de «Usar mi ubicación» (#368, 2): no un aviso aparte
+      if (centrar && err.code !== 1) avisoBreve(t('No se pudo obtener la ubicación. Vuelve a intentarlo en unos segundos.'));
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   }
   // Tu punto en el centro de lo que se ve (sin la hoja ni la cabecera), a zoom de calle y con un pulso para encontrarlo

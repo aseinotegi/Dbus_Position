@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Ubicación denegada: un mismo gesto, un mismo camino (0.85.1, #379, #368 pasos 2 y 6)
+
+- **Qué:** frontend-cerca-1 hace que «Usar mi ubicación» pida la ubicación igual que ⌖ (`pedirUbicacion(quien)`). Con el permiso denegado abre la misma nota. Sin `navigator.permissions`, el «no» deducido caduca al volver a la app.
+- **Revisor:** dos vueltas. El «no» deducido se quedaba atascado toda la sesión, y en WebKit el foco no volvía al botón que había abierto la nota. Las dos cosas están arregladas y, con el mutante, la prueba falla.
+- **Probador:** APTO en el conjunto con #377. Propone que, en el ordenador, la nota salga junto al botón del panel, porque a 1280 px queda a unos 800 px. Va al estratega.
+- **Choque evitado:** el PR quitaba una clave de `i18n.js` mientras #380 tocaba ese fichero. Se dejó la clave sin uso, para borrarla más adelante.
+- **Pendiente:** comprobar en un aparato real con Capacitor que llega `visibilitychange` al volver de Ajustes. Y el paso 1 de #368 (zona aproximada) espera al director.
+
 ## 18/12/2026 — «Datos y fuentes» a la vista (0.85.0, #380, #312; premios #331, punto 1 de la lista B)
 
 - **Qué:** frontend-fichas-1 añade la sección en Información y cambia el pie del mapa. El revisor comprobó cada licencia en su fuente: Moveuskadi y Renfe son CC BY 4.0 (Renfe, en la API de data.renfe.com; en la parte A de #305 figuraba «sin verificar», así que hay que corregirlo en la memoria). dBizi no declara licencia y figura «sin confirmar». Los 8 enlaces responden.
