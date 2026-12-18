@@ -88,11 +88,13 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     const fila = enCerca && ($('#adv-recientes:not([hidden]) > li:nth-child(2)') || $('#adv-recientes:not([hidden]) > li')
       || $('#cerca-lista .cerca-tarjeta .llegadas > li'));
     if (ancho.matches || !cuerpo.offsetHeight) return;
-    const necesario = fila ? fila.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop + $('#hoja-asa').offsetHeight + 16 : 0;
+    // Lo que ocupa el asa dentro de la hoja: en Cerca sube 20 px por encima del borde (margen negativo) para tener 44 px de toque
+    const asa = $('#hoja-asa'), enAsa = asa.offsetHeight + (globalThis.getComputedStyle ? parseFloat(getComputedStyle(asa).marginTop) || 0 : 0);
+    const necesario = fila ? fila.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop + enAsa + 16 : 0;
     const alto = globalThis.visualViewport?.height || innerHeight, op = $('#adv-lista > li:nth-child(3)') || $('#adv-lista > li:last-child');
     $('#hoja-buses').style.setProperty('--alto-reposo', `${altoReposo(alto, necesario)}px`);
     if (op) $('#hoja-buses').style.setProperty('--alto-viaje', `${altoViaje(alto, op.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
-      + cuerpo.scrollTop + $('#hoja-asa').offsetHeight + 12)}px`);
+      + cuerpo.scrollTop + enAsa + 12)}px`);
   }
   // Con el teclado abierto, la hoja sobre él y el campo activo a la vista (huecoTeclado)
   let tecladoPendiente = false;

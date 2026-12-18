@@ -8696,6 +8696,11 @@ escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
 r.editar.base = base17;
 disparar('adv-cerrar', 'click'); r.editar.cerrar = ed();
 viaje = false;
+// 18) Con ubicación, vaciar Origen y cerrar el panel devuelve «Ubicación actual» (probador de #393); lo escrito sin elegir se queda (#361)
+const vaciar = (texto) => { nodo('adv-desde').focus(); escribir(texto); disparar('adv-cerrar', 'click');
+  return { campo: nodo('adv-desde').value, vale: !!panel.origenParaPedir(), abierto: panel.abierto() }; };
+r.vaciar = { vacio: vaciar(''), espacios: vaciar('  '), escrito: vaciar('Amara') };
+escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
 console.log(JSON.stringify(r));
 """
 
@@ -8900,6 +8905,12 @@ class TestDeDondeADonde349(unittest.TestCase):
                          'con lo escrito en Origen sin elegir, Atrás pliega y vuelve a pedir (la guarda dirá que falta elegirlo)')
         self.assertEqual((e['cerrar']['abierto'], e['cerrar']['editando'], e['cerrar']['entradas']), (False, False, b),
                          'sin editar, «‹» cierra el panel y su entrada')
+
+    def test_con_ubicacion_vaciar_origen_y_cerrar_devuelve_ubicacion_actual(self):
+        v = self.s['vaciar']
+        for caso in ('vacio', 'espacios'):
+            self.assertEqual(v[caso], {'campo': 'Ubicación actual', 'vale': True, 'abierto': False}, f'{caso}: al cerrar vuelve tu origen')
+        self.assertEqual(v['escrito'], {'campo': 'Amara', 'vale': False, 'abierto': False}, 'lo escrito sin elegir no se borra (#361)')
 
     def test_atras_cierra_el_panel_como_el_boton_y_no_apila_entradas(self):
         a = self.s['atras']

@@ -177,6 +177,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     $('#adv-cerrar').hidden = true;
     busca.cerrar();
     cerrarSugDestino();
+    if (escrito && !escrito.texto.trim()) escrito = null;    // Origen vaciado y panel cerrado: vuelve tu origen (probador de #393, como Google Maps)
     pintarOrigen();
     pintarRecientes();
     if (document.body.dataset.vista === 'cerca') estado.capaCerca?.addTo(mapa);

@@ -946,12 +946,11 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
   .hoja-buses[data-pos="entera"]:not(.viajando) { max-height: calc(100% - 112px); }   /* sin tapar ⌖ ni la «i» de los créditos */
   /* En Cerca el título («3 paradas cerca de ti») no se enseña: lo dice la lista al lector. El asa queda en su agarre, de 44 px */
   body[data-vista="cerca"] .hoja-buses .hoja-resumen { display: none; }
-  /* #387: un asa fina (24 px) para que la caja empiece justo debajo; la zona táctil sigue siendo de 44 px, 20 px por encima de la hoja */
-  body[data-vista="cerca"] .hoja-buses .hoja-asa { min-height: 24px; padding-block: 10px 9px; }
-  body[data-vista="cerca"] .hoja-buses .hoja-asa::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; }
+  /* #387: el asa ocupa 24 px en la hoja para que la caja empiece justo debajo; sus 44 px de toque suben 20 px por encima del borde */
+  body[data-vista="cerca"] .hoja-buses .hoja-asa { min-height: 44px; margin-top: -20px; padding-block: 30px 9px; }
 }
 /* #387: con un viaje tampoco hay título, ni en el ordenador: origen y destino van en la caja, y cuándo, en el desplegable de la hora */
-.hoja-buses.viajando .hoja-resumen { display: none; }
+.hoja-buses.viajando .hoja-resumen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* sin título (#387); el asa conserva su nombre */
 /* Cada parada en una línea: nombre, y a la derecha a cuánto está; el operador, para el lector (lo dice el icono con su letra) */
 .cerca-nombre { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; font-weight: 800; }
 .cerca-dist { margin-left: auto; font-size: .8rem; font-weight: 650; color: var(--suave); white-space: nowrap; }
