@@ -7,6 +7,69 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Cerca: resultados primero (0.91.0, #397)
+
+- **Qué:** frontend-cerca pone la caja de origen y destino en una línea, la hora en un desplegable y «Atrás» al editar (#387).
+- **Revisor:** BLOQUEADO en la vuelta 1, por el aviso largo y por «Listo» con la hoja baja. APROBADO en la vuelta 2 (79441a0). Mismo agente de principio a fin.
+- **Probador:** APTO.
+  - Deja tres propuestas que no bloquean: «Listo» del desplegable de la hora tapado por las pestañas a 360×640, quitar la franja del asa en el ordenador, y un espacio duro en «4 opciones».
+  - Van al PR4 los `a_la_vista` de eu 360 y el toque en Destino mientras la hoja se mueve: el humo esperará a que la hoja se quede quieta.
+
+## 18/12/2026 — «›» en las paradas de una línea (0.90.1, #402)
+
+- **Qué:** frontend-fichas añade, por la propuesta 1 del probador de #399, un «›» con `aria-hidden` y la fila entera como botón (`::after`). El nombre accesible sigue siendo «Ver {p} en el mapa».
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO. Propone, sin bloquear, que el contorno de foco rodee la fila entera, como pasa en `li:has(:focus-visible)`.
+
+## 18/12/2026 — Cifra pública de precisión (#401; #316) y orden urgente #400
+
+- **#401 (modelos-evaluador):**
+  - **Qué publica:** `docs/modelos/experimentos/precision-publica.json` y su documento, con la llegada de producción (método C) sobre unas 300 000 llegadas de diciembre.
+  - **Cifras:** error mediano 49,5 s, p90 165 s, ±1 min 57,3 %, ±2 min 82,0 %, LL-ANTES 13,5 %.
+  - **Días reservados:** no se pueden deducir. No hay fechas de datos y los recuentos van redondeados a una cifra; una prueba lo fija.
+  - **Cobertura:** quedan fuera alrededor de 1 de cada 8 viajes, porque su horario no encaja con el trazado.
+  - **Revisión:** el revisor (segunda instancia) lo APRUEBA y acepta que no haya «falla antes», porque es una función nueva. La página la hace frontend-fichas (#316).
+- **Orden urgente #400** (dirección): al cambiar de idioma, la app vuelve a pedir la ubicación.
+  - **Causa:** `cambiarIdioma` hace `location.reload()`, la única recarga de la app. Con ella se pierden la ubicación en uso, la pestaña, la ficha, el origen y destino y el seguimiento.
+  - **Arreglo:** frontend-fichas cambia el idioma en caliente. Tiene preferencia sobre todo lo demás y permiso para 2–3 líneas en `centrar.js`.
+
+## 18/12/2026 — Paradas de una línea al mapa (0.90.0, #399; orden #391, punto 3)
+
+- **Qué:** frontend-fichas convierte cada parada de «Todas las paradas y recorrido» en un botón de 48 px que abre el mapa con la parada centrada (zoom 17) y su ficha. Atrás, con la capa `parada-linea` de `crearCapaAtras`, vuelve con el desplegable, el sentido, el scroll y el foco. «Cerca de ti» va debajo de Horarios por la propuesta del probador de #392.
+- **Revisor (segunda instancia):** APROBADO tras el humo eu 360 y el pase visual.
+  - Los 3 fallos del humo eu a 360 sin ubicación ya estaban en main; van a frontend-cerca. La CI solo pasa eu a 390 y 1280.
+  - Abre Q42: a 900 px, la ficha de parada se sale por la derecha al volver a un panel. Va a frontend-mapa.
+- **Probador:** APTO. Q42 se nota con este camino. Propone un «›» que indique que la parada se toca y un halo en la parada elegida.
+
+## 18/12/2026 — Variante W: Herrera APTO y PR de encendido (0.89.0, #395; #358)
+
+- **Grabación de Herrera** (probador, adelantada por la orden #394):
+  - **Montaje:** backend-datos levanta dos servidores de repetición sobre `exp_investigacion`, M (lo de hoy) en 8091 y W en 8092, con la línea 13 hacia Altza (miércoles 16/12, 10:52–11:12) y el bus 806.
+  - **Medición:** dos vueltas, con M y W a la vez en dos pestañas, la posición dibujada cada ~200 ms y unas 2000–2500 muestras por variante.
+  - **Resultado de W:** salto máximo de 5,7 m (umbral 300); ninguna parada fuera de paradas o semáforos; de media 10–12 m por delante de M y 8 s antes en Herrera 20.
+  - **Comparación:** M para 12 veces, 6 en semáforos en 70 s; W para 5 veces y una sola antes del grupo de semáforos.
+  - **Veredicto: APTO.** Detalle anotado: la espera de Herrera Euskotren se dibuja 26 m antes del poste, anclada en el semáforo de delante.
+- **#395 (operacion):** `MAPA_PLAN_V2: "${MAPA_PLAN_V2:-W}"` en `dbus-mapa` y `"0"` fijo en `dbus-simulacion`. Revisor: APROBADO.
+  - **Para desplegarlo:** como cambia Compose, el guion nocturno necesita `aprobar` del director tras la última fusión, o un despliegue manual.
+  - **Para darla por encendida:** el `.env` de producción sin `MAPA_PLAN_V2` y el registro diciendo «Plan v2: W».
+  - **Para apagarla:** `.env` con 0, PR o `revertir`.
+- **Coste** (medido antes): ~73 ms por segundo de `datos()` con la flota real, igual que el plan de hoy. El director lo dio por bueno (opción a).
+## 18/12/2026 — Orden #394 (máxima potencia) y guía de fichas de tienda (#396; #360, #359)
+
+- **Orden #394** (dirección, 14:10): sin tope de tres; trabajo en paralelo por pantallas, revisión y prueba optimizadas sin saltarse nada, #358 adelantado a hoy y aviso de cada versión para desplegar a mano. Plan publicado en el issue:
+  - se arranca con 6 agentes de desarrollo y hasta 2 navegadores;
+  - se baja a 4 agentes y 1 navegador si el equipo pasa de 3,3 GB, si la carga pasa de 3 durante 10 min, o si producción sube más de un 20 %;
+  - hay dos revisores a la vez;
+  - el probador hace una pasada por lote de pantalla;
+  - `i18n.js` y `estilo.css` se tratan como catálogos: cada cambio añade su bloque.
+  Con los dos servidores de repetición de Herrera la carga llegó a 5,5, así que de 14:35 a 16:15 solo el probador usa el navegador.
+- **#396 (lanzamiento):**
+  - `docs/lanzamiento/fuentes-externas.md` anota `coreyhaines31/marketingskills` (MIT, commit 913b9028f3);
+  - `docs/lanzamiento/guia-fichas-tiendas.md` es la lista de comprobación de App Store y Google Play contrastada con 9 páginas oficiales (por ejemplo, las palabras clave de Apple son 100 bytes y las capturas no llevan alfa);
+  - el maestro añade a sus instrucciones la regla de #360.
+  El revisor (segunda instancia) lo APRUEBA comprobando las cifras oficiales. Nada se envía a las tiendas.
+- **Copia principal** puesta al día con main (fast-forward, estaba limpia): el hook de zonas leía un `zonas.json` viejo y bloqueaba las pruebas `test_frontal_*.py`.
+
 ## 18/12/2026 — Caja única de Cerca (0.88.0, #393; orden #386, puntos 2 y 4)
 
 - **Qué:** frontend-cerca hace una sola caja «Desde dónde / A dónde» de líneas de 44 px, sin botones entre los campos. Debajo van el historial y luego las paradas. «Seleccionar en el mapa» es una píldora sobre el mapa solo sin ubicación; con ubicación, una fila bajo las sugerencias del origen, como en Uber y Google Maps, para que la primera sugerencia quepa sobre el teclado con Texto grande. Se retiran las claves, «Estoy aquí» y el CSS muertos de la chincheta vieja; una prueba exige que no vuelvan. Al cancelar la chincheta, el foco vuelve a quien la abrió.
