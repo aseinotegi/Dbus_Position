@@ -10,13 +10,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **El bus sigue por tiempo el plan del servidor** (#326, orden #334): con `via.plan`, el punto del plan de cada instante a
   50 km/h como mucho desde `estado.recibido`; sin plan, la persecución. Es la regla que simula el evaluador (ficha P2): cambiarla
   aquí obliga a cambiarla allí. Probada con una «película» a 60 fps en `TestPlanPorTiempo`.
-- **Encuadre del viaje** (#209): zoom mínimo 8, sin límites; reencuadre 2 s con la hoja salvo gesto.
-- **Chincheta como en Uber** (#386, sustituye al «toca y cae» de #349): un `div` fijo en el centro de lo visible (`centroVisible`,
-  contando su barra), estilos en línea desde `chincheta.js`; nombre por fotograma en `move`, la región viva solo en `moveend`. Un click
-  en los panes lleva ese punto (o la parada de `candidatosToque`) a la punta con `panBy`. Mientras dura, `setView`, `panBy`, `fitBounds`… se
-  envuelven en la instancia: solo pasan con el dedo puesto, 1 s después (inercia, rueda, teclas) o tras ⌖ hasta que la persona coge
-  el mapa; al cerrar se restauran. `panInsideBounds` (el `maxBounds`) pasa siempre.
-  ⌖ (`crearBotonUbicacion`, centrar.js) lee `estado` cada 500 ms: píldora «Activar ubicación», nota con los pasos y ⌖ tachado.
+- **Chincheta como en Uber** (#386): un `div` fijo en el centro de lo visible (`centroVisible`); nombre por fotograma en `move`, región viva
+  en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
+  con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
+- **Tren con GPS o estimado** (#331, pieza 6): por `fuente` de /api/plan/vehiculos; el estimado con «≈», placa discontinua e imagen tenue.
+  Leyenda abajo a la izquierda (arriba chocaba con «Activar ubicación» a 360), solo con trenes a la vista y «GPS» solo si alguno lo trae.
 - **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
   regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
   cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
@@ -26,6 +24,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (único sitio que mide lo visible, centrar.js). Estado en `seg.tramoInfo` (seguimiento.js); texto con `estadoFicha`. paradas.js avisa
   de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js). En Cerca (C1), la píldora
   «4 min · a K paradas» (`paradasQueFaltan`, solo en directo) y el mismo `encuadrarSeguido`: lineasmapa ya no encuadra un seguimiento.
+- **Halo de la parada de la ficha abierta** (probador de #399): `marcarElegida` (seguir.js, `garaiz:ficha`, pane «tramos»); `dejarVisible` siempre.
+- **Sin «Acerca el mapa para ver las paradas»** (#391, director): fuera el aviso entero; el humo de #368 comprueba que no sale.
 
 ## Trampas
 - **`recordVideo` graba en píxeles CSS** e ignora `deviceScaleFactor`: para un vídeo nítido, viewport al doble con `zoom: 2` en el
@@ -39,30 +39,27 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Rejillas de markercluster y zoom mínimo** (#209): se crean desde el mínimo de cuando el grupo entra; si cambia, se rehacen
   (`rehacerRejillas`) fuera del mapa y de una vez. El fin de `chunkProgress` llega antes del último paso: sacar el grupo con `setTimeout`.
 - **Trenes sobre la vía** (#219): `trenEnVia` a ≤ 250 m de lo dibujado; GTFS y vía OSM difieren hasta 325 m (Hendaia).
-- **Dos capas en una entrada** (#366): reutilizar la entrada «libre» aunque sea la de otra capa abierta juntaba seguimiento y chincheta,
-  y el Atrás que cancela la chincheta cerraba también el seguimiento. Solo se reutiliza si ninguna otra capa abierta la ocupa.
+- **Dos capas en una entrada** (#366): la entrada «libre» solo se reutiliza si ninguna otra capa abierta la ocupa.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): con el límite la punta casi nunca sale de Gipuzkoa. Para probar «Fuera de
   Gipuzkoa», `setMaxBounds(null)` (como en un viaje). Y Playwright no pulsa lo que tiene `aria-disabled="true"` (espera 30 s):
   para ver que no hace nada, `click()` desde `evaluate`.
+- **Navegador de uno en uno**: antes de lanzarlo, `pgrep -fc "[c]hrome-headless-shell --disable-field"` debe dar 0 (con carga alta, #394).
 - Tope de 400 líneas por módulo (`paradas.js` va justo). Arneses viejos de seguir.js sin `getContainer`: encuadrar solo con `tramoInfo`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize({pan:false})` avisa con `resize`; la ventana abierta no se movía
   y se salía por la derecha a 900 px: `ventana.update()` (autoPan) en `resize`.
 
 ## Errores que no se repiten
-- Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, la burbuja recolocaba el bus 60 veces por
-  segundo y markercluster rehacía las burbujas y recreaba los buses con el rumbo viejo (revisor, #341). En la burbuja,
-  como mucho una colocación por respuesta; la prueba cuenta las colocaciones entre respuestas.
+- Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, markercluster rehacía las burbujas 60 veces por segundo
+  y recreaba los buses con el rumbo viejo (revisor, #341). Como mucho una colocación por respuesta; la prueba las cuenta.
 - Mover el icono de un vehículo y olvidar lo que se dibuja a su alrededor: al seguir un tren, el halo, «→ destino» y
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
-- Medir en el humo «el centro visible» dando por hecho que las bandas anchas van abajo: en el ordenador la barra de pestañas va
-  arriba y la prueba arrastraba sobre la cabecera (#386). Arriba o abajo según el borde más cercano, como `centrar.js`.
+- Medir en el humo «el centro visible» suponiendo las bandas abajo: en el ordenador la barra va arriba (#386); como `centrar.js`.
 - `history.back()` para cerrar un modo (#355, dos vueltas; seguir.js igual hasta #366): en Chromium se aplica tarde, después del
   `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
-- Probar una función del humo con un guion propio que la importa: estaba tras `if __name__` y la CI cayó (#355). Antes del push,
-  `humo.py` de verdad o, como mínimo, comprobar que el bloque nuevo va antes del `if __name__`.
+- Probar una función del humo con un guion propio: estaba tras `if __name__` y la CI cayó (#355). El bloque nuevo, antes del `if __name__`.
 - Pilas solo con casos inventados: #198 (`carasPila`) solo salía con las paradas reales (`_topClusterLevel`); el humo compara z-index.
 - Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente.
 - Encuadrar «en lo visible» olvidando lo que no es banda (revisor y pase visual, #398): en el ordenador la ventana de la parada va encima
@@ -78,3 +75,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   fila elegida mientras la persona bajaba. Se coloca al elegir o si cambia el estado, y nunca tras un desplazamiento suyo (`colocar`).
 - **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un
   solo `seguimientoDeLi` para las dos filas; cada arreglo de la ficha se comprueba también en la píldora de Cerca, y al revés.
+- **Caminos de entrada sin probar** (probador de #409 y #405): con `?parada=`, el zoom animado acababa tras `dejarVisible` y el autoPan
+  y recentraba (parada bajo la ficha a 360, ventana fuera de pantalla): va sin animar. Y solo la pila tenía `maxHeight`: ahora toda ventana
+  de parada, 60 %. Cada arreglo de la ficha, también por el enlace (humos `comprobar_enlace_parada_visible` y `comprobar_ficha_suelta_cabe`).

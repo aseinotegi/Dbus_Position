@@ -253,7 +253,7 @@ JS_CREDITO_LIBRE = """() => {
   if (!e || !c.contains(e)) return 'otro elemento encima: ' + (e && (e.id || e.className));
   const cruza = (q) => { const o = q.getBoundingClientRect();
     return o.width > 0 && o.height > 0 && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; };
-  for (const q of document.querySelectorAll('#hoja-buses, #hoja-parada, #btn-ubicacion, .controles, #pildora-bus, .chip-lineas, .aviso-zoom, #menu-operadores')) {
+  for (const q of document.querySelectorAll('#hoja-buses, #hoja-parada, #btn-ubicacion, .controles, #pildora-bus, .chip-lineas, #menu-operadores')) {
     if (q.offsetParent !== null && !q.hidden && cruza(q)) return 'solapa con ' + (q.id || q.className);
   }
   return null; }"""
@@ -1176,6 +1176,55 @@ JS_PUNTO_ESCRITORIO = """(() => {
 })()"""
 
 
+LEYENDA_TRENES = {'es': ('Posición GPS', 'Posición estimada'), 'eu': ('GPS kokapena', 'Kalkulatutako kokapena'), 'en': ('GPS position', 'Estimated position')}
+
+
+def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
+    """#331 (pieza 6): en el Mapa, a 360 y 1280 px, un tren con GPS (Renfe) y uno estimado (Euskotren): el estimado lleva «≈» y la placa
+    discontinua, el de GPS no, y la leyenda dice las dos cosas en su idioma. Sin trenes con GPS, la leyenda no dice «GPS»."""
+    gps, estimada = LEYENDA_TRENES[lengua]
+    tren = SALIDAS['/api/plan/vehiculos']['vehiculos'][0]
+    renfe = {**tren, 'grupo': 'renfe', 'linea': 'C1', 'destino': 'Irun', 'operador': 'Renfe', 'lat': ORIGEN[0] - 0.001, 'viaje': 'r1', 'fuente': 'gps',
+             'hacia_siguiente': None}
+    fallos = []
+    for ancho, alto, trenes in ((360, 640, [tren, renfe]), (1280, 800, [tren, renfe]), (360, 640, [tren])):
+        salidas = {**SALIDAS, '/api/plan/vehiculos': {'vehiculos': trenes}}
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua, is_mobile=ancho < 900, has_touch=ancho < 900)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), (lambda datos: lambda r, *_: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(datos.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))(salidas))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        donde = f'Tren GPS o estimado ({lengua}, {ancho} px, {len(trenes)} trenes)'
+        try:
+            pag.wait_for_function('window.__mapa', timeout=15000)
+            if pag.locator('#bienvenida-todo').is_visible():
+                pag.click('#bienvenida-todo')
+            pag.evaluate(f"() => __mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16, {{ animate: false }})")
+            pag.wait_for_selector('.tren-mapa.estimada', timeout=10000)
+            pag.wait_for_timeout(800)
+            m = pag.evaluate("""() => { const l = document.querySelector('#leyenda-trenes'); const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
+              return { leyenda: l.hidden ? null : l.innerText, visible: !!l.checkVisibility?.(), estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
+            con_gps = len(trenes) > 1
+            if not m['visible'] or not m['leyenda'] or estimada not in m['leyenda']:
+                fallos.append(f'{donde}: la leyenda no dice «{estimada}» con un tren estimado a la vista ({m})')
+            elif (gps in m['leyenda']) != con_gps:
+                fallos.append(f'{donde}: la leyenda {"no " if con_gps else ""}dice «{gps}» ({m})')
+            if not m['estimadas'] or not all(x.startswith('≈') for x in m['estimadas']) or any('≈' in x for x in m['gps']) or con_gps != bool(m['gps']):
+                fallos.append(f'{donde}: el tren estimado no lleva «≈» o el de GPS sí ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}.png')
+        except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
 def comprobar_ubicacion_escritorio(nav, base, cache, lengua, capturas=None):
     """#205 en el ordenador (900 y 1280 px), por el recorrido normal: al cerrar la bienvenida, tu punto queda en el centro de lo
     visible del Mapa; después Mapa → Cerca (el panel lateral estrecha el mapa) → ⌖ y el punto queda en el centro de lo visible
@@ -1247,6 +1296,76 @@ def comprobar_ficha_con_panel(nav, base, cache, lengua, capturas=None):
     except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
         fallos.append(f'Ficha con panel ({lengua}, 900 px): {type(e).__name__}: {str(e).splitlines()[0]}')
     ctx.close()
+    return fallos
+
+
+def comprobar_enlace_parada_visible(nav, base, cache, lengua, capturas=None):
+    """Probador de #409: con el enlace de una parada (?parada=135, el QR de la marquesina), en el móvil pequeño la parada y su halo quedan
+    por encima de su ficha ya cargada, como al tocarla en el mapa. A 360×640 el halo quedaba en y 320 con la ficha desde y 306."""
+    parada = {**SALIDAS['/api/parada'], 'grupos': [{'linea': f'L{i}', 'destino': f'Destino {i}', 'pasos': [{'minutos': 4 + 5 * i, 'origen': 'gps'}]} for i in range(4)]}
+    salidas = {**SALIDAS, '/api/parada': parada}      # cuatro líneas, como Boulevard: la ficha crece al cargar
+    fallos = []
+    for ancho, alto in ((360, 640), (390, 844)):
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua, is_mobile=True, has_touch=True)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+        donde = f'Enlace de parada ({lengua}, {ancho}×{alto})'
+        try:
+            pag.wait_for_selector('#hoja-parada .salida', timeout=10000)
+            pag.wait_for_timeout(1500)                      # el zoom del enlace y lo que se desplace el mapa al crecer la ficha
+            m = pag.evaluate("""() => { const h = document.querySelector('.parada-elegida')?.getBoundingClientRect(), f = document.querySelector('#hoja-parada').getBoundingClientRect();
+              return { halo: h && h.width ? Math.round(h.top + h.height / 2) : null, ficha: Math.round(f.top) }; }""")
+            if m['halo'] is None:
+                fallos.append(f'{donde}: la parada del enlace no lleva halo ({m})')
+            elif m['halo'] + 14 > m['ficha']:            # la marca, de 28 px, entera por encima de la ficha
+                fallos.append(f'{donde}: la parada queda debajo de su ficha ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-enlace-parada.png')
+        except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
+def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
+    """#405: la ventana de una parada suelta con 12 líneas, abierta con su enlace (?parada=135), cabe entera con su nombre a la vista bajo la
+    cabecera, en el ordenador (1280×720, 1280×800, 900×700) y en el móvil (360×640, la hoja). Antes medía 665 px y empezaba en y −139."""
+    parada = {**SALIDAS['/api/parada'], 'grupos': [{'linea': f'L{i}', 'destino': f'Destino {i}', 'pasos': [{'minutos': 3 + i, 'origen': 'horario'}]} for i in range(12)]}
+    salidas = {**SALIDAS, '/api/parada': parada}
+    fallos = []
+    for ancho, alto in ((1280, 720), (1280, 800), (900, 700), (360, 640)):
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua, is_mobile=movil, has_touch=movil)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+        donde = f'Parada suelta ({lengua}, {ancho}×{alto})'
+        try:
+            pag.wait_for_selector('.leaflet-popup.popup-parada .salida, #hoja-parada .salida', timeout=10000)
+            pag.wait_for_timeout(1200)                      # el autoPan de la ventana
+            m = pag.evaluate("""() => { const e = document.querySelector('.leaflet-popup.popup-parada') || document.querySelector('#hoja-parada');
+              const r = e.getBoundingClientRect(), n = e.querySelector('h2, h3').getBoundingClientRect(), c = document.querySelector('.cabecera').getBoundingClientRect();
+              return { arriba: Math.round(r.top), abajo: Math.round(r.bottom), nombre: Math.round(n.top), cabecera: Math.round(c.bottom), alto: innerHeight }; }""")
+            if m['arriba'] < m['cabecera'] - 1 or m['nombre'] < m['cabecera'] or m['abajo'] > m['alto'] + 1:
+                fallos.append(f'{donde}: la ficha de 12 líneas no cabe entera con su nombre a la vista ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta.png')
+        except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
     return fallos
 
 
@@ -2418,7 +2537,7 @@ ZONAS_MARCAS = {'Intxaurrondo': (43.3109, -1.9535), 'Atotxa': (43.3195, -1.9740)
 ANCHOS_MARCAS, ZOOMS_MARCAS = (390, 1280), (13, 14, 15, 16, 17)
 JS_MARCAS_PARADA = """() => {
   const mapa = document.querySelector('#mapa').getBoundingClientRect();
-  const cromo = '.cabecera,.barra-pestanas,.hoja-buses,#hoja-parada,.controles-abajo,.chip-lineas,.leaflet-control,.aviso-zoom,.pildora-bus';
+  const cromo = '.cabecera,.barra-pestanas,.hoja-buses,#hoja-parada,.controles-abajo,.chip-lineas,.leaflet-control,.pildora-bus';
   const centro = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; };
   return [...document.querySelectorAll('.leaflet-marker-icon.icono-parada, .leaflet-marker-icon.cluster')].map((ic) => {
     const [cx, cy] = centro(ic);
@@ -4643,14 +4762,22 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
             ctx.close()
             print(f'{donde}: {len(fallos)} fallos', flush=True)
             return fallos
-        # Cerrar cambiando de pestaña y volver: Cerca empieza arriba (la hoja se había desplazado a la primera opción)
+        # Ir al mapa y volver (#413): el viaje sigue tal como estaba, también el desplazamiento de la hoja (±2 px; a 375×667 la hoja en
+        # «mitad baja» ya baja 14 px al abrir la opción: no es 0). Luego se cierra con ✕ y se sigue desde Cerca sin viaje
+        desplazada_antes = ev("document.querySelector('#hoja-cuerpo').scrollTop")
         tocar(pag, '.pestana-app[data-vista="mapa"]')
         pag.wait_for_timeout(300)
         tocar(pag, '.pestana-app[data-vista="cerca"]')
         pag.wait_for_timeout(500)
+        if not ev("document.querySelector('#panel-cerca').classList.contains('viajando') && document.querySelectorAll('#adv-lista .adv-fila').length > 0"):
+            fallos.append(f'{donde}: al volver a Cerca desde el mapa, el viaje se ha perdido')
         desplazada = ev("document.querySelector('#hoja-cuerpo').scrollTop")
-        if desplazada > 1:
-            fallos.append(f'{donde}: al volver a Cerca tras cerrar el viaje, la hoja no empieza arriba ({desplazada} px)')
+        if abs(desplazada - desplazada_antes) > 2:
+            fallos.append(f'{donde}: al volver a Cerca, la hoja no está donde la dejaste ({desplazada_antes} → {desplazada} px)')
+        tocar(pag, '#adv-hasta')
+        tocar(pag, '#adv-borrar')
+        pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
+        pag.wait_for_timeout(800)
         vista_antes = ev("[window.mapa.getCenter().lat.toFixed(4), window.mapa.getCenter().lng.toFixed(4), window.mapa.getZoom()]")
         marcas_antes = ev(marcas)
         pag.fill('#adv-hasta', 'tol')
@@ -5242,10 +5369,13 @@ def main(argv=None) -> int:
             fallos += comprobar_ubicacion_escritorio(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_ficha_con_panel(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_enlace_parada_visible(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_ficha_suelta_cabe(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
             fallos += comprobar_cerca_reposo(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_tren_gps_o_estimado(nav, base, cache, a.lengua, a.capturas)
             for caso in ('denegada', 'imprecisa', 'siempre', 'sinapi'):     # sinapi: sin navigator.permissions (WebView), #368 (6)
                 fallos += comprobar_de_donde_a_donde(nav, base, cache, a.lengua, caso, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
@@ -5289,7 +5419,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_chincheta(nav, base, cache, a.lengua, ancho, a.capturas)
             fallos += comprobar_historial_chincheta(nav, base, cache, a.lengua, a.ancho)
             fallos += comprobar_capas_atras(nav, base, cache, a.lengua, a.ancho)       # #366: seguir y la chincheta, con Atrás
-            fallos += comprobar_aviso_no_tapa_activar(nav, base, cache, a.lengua, a.capturas)    # #368 (3)
+            fallos += comprobar_sin_aviso_zoom(nav, base, cache, a.lengua, a.capturas)    # #368 (3) y #391
             fallos += comprobar_teclado(nav, base, cache, a.lengua, a.capturas)    # #386 (1)
             fallos += comprobar_caja_386(nav, base, cache, a.lengua, a.capturas)    # #386 (2 y 4)
             for grande in (False, True):
@@ -5298,6 +5428,7 @@ def main(argv=None) -> int:
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
+            fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -5857,16 +5988,14 @@ def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
 # ---------------------------------------------------------------------------------------------- #366 (capa con Atrás): fin
 
 
-# ==== #368 (3) (frontend-cerca): el aviso «Acerca el mapa para ver las paradas» no tapa «Activar ubicación» ni los controles de arriba. En
-# Mapa, a zoom 13 (el aviso se ve), en el móvil a 360 y 390 px, con y sin ubicación: nada de lo que flota sobre el mapa (los controles y la
-# «i» de los créditos, el selector de planifica.js) se cruza con su caja
-JS_AVISO_ACTIVAR = """() => { const c = (e) => { const r = e.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, id: e.id || e.className }; };
-  const a = document.querySelector('#aviso-zoom');
-  return { aviso: a.checkVisibility() ? c(a) : null, controles: [...document.querySelectorAll('.controles .control, .leaflet-control-attribution')].filter((e) => e.checkVisibility()).map(c),
-    pildora: document.querySelector('#btn-ubicacion').classList.contains('pildora') }; }"""
+# ==== #368 (3) y #391 (decisión del director): «Acerca el mapa para ver las paradas» ya no existe. En Mapa, a zoom 13 (donde salía), en el
+# móvil a 360 y 390 px, con y sin ubicación: no hay aviso ni su texto, y ⌖ sigue siendo la píldora «Activar ubicación» sin ubicación
+FRASES_AVISO_ZOOM = ('Acerca el mapa para ver las paradas', 'Hurbildu mapa geltokiak ikusteko', 'Zoom in to see the stops')
+JS_AVISO_ACTIVAR = """(frases) => ({ aviso: !!document.querySelector('#aviso-zoom, .aviso-zoom'), texto: frases.filter((f) => document.body.innerText.includes(f)),
+  pildora: document.querySelector('#btn-ubicacion').classList.contains('pildora') })"""
 
 
-def comprobar_aviso_no_tapa_activar(nav, base, cache, lengua, capturas=None):
+def comprobar_sin_aviso_zoom(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
 
@@ -5876,7 +6005,7 @@ def comprobar_aviso_no_tapa_activar(nav, base, cache, lengua, capturas=None):
 
     for ancho in (360, 390):
         for con_ubicacion in (False, True):
-            donde = f'aviso y «Activar ubicación» ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación)'
+            donde = f'sin aviso de zoom ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación)'
             ctx = nav.new_context(viewport={'width': ancho, 'height': 760}, is_mobile=True, has_touch=True, locale=lengua,
                                   geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 20} if con_ubicacion else None,
                                   permissions=['geolocation'] if con_ubicacion else [])
@@ -5901,24 +6030,20 @@ def comprobar_aviso_no_tapa_activar(nav, base, cache, lengua, capturas=None):
                 pag.wait_for_timeout(600)
                 pag.evaluate('() => __mapa.setZoom(13, { animate: false })')
                 esperar_mapa_quieto(pag)
-                pag.wait_for_selector('#aviso-zoom', state='visible', timeout=5000)
-                d = pag.evaluate(JS_AVISO_ACTIVAR)
-                a = d['aviso']
-                cruzan = [c['id'] for c in d['controles'] if a['x0'] < c['x1'] and c['x0'] < a['x1'] and a['y0'] < c['y1'] and c['y0'] < a['y1']]
-                if cruzan:
-                    fallos.append(f'{donde}: el aviso tapa {cruzan} ({d})')
+                pag.wait_for_timeout(800)
+                d = pag.evaluate(JS_AVISO_ACTIVAR, list(FRASES_AVISO_ZOOM))
+                if d['aviso'] or d['texto']:
+                    fallos.append(f'{donde}: sale el aviso «Acerca el mapa para ver las paradas», que el director quitó (#391) ({d})')
                 if not con_ubicacion and not d['pildora']:
                     fallos.append(f'{donde}: sin ubicación, ⌖ es la píldora «Activar ubicación» ({d})')
-                if a['x0'] < 0 or a['x1'] > ancho:
-                    fallos.append(f'{donde}: el aviso se sale de la pantalla ({a})')
                 if capturas:
                     pag.screenshot(path=f'{capturas}/frontend-368-aviso-{lengua}-{ancho}-{"con" if con_ubicacion else "sin"}.png', clip={'x': 0, 'y': 0, 'width': ancho, 'height': 200})
             except PlaywrightTimeout as e:
-                fallos.append(f'{donde}: no se llega a ver el aviso: {e}')
+                fallos.append(f'{donde}: no se llega al mapa a zoom 13: {e}')
             ctx.close()
-    print(f'aviso y «Activar ubicación» ({lengua}): {len(fallos)} fallos', flush=True)
+    print(f'sin aviso de zoom ({lengua}): {len(fallos)} fallos', flush=True)
     return fallos
-# ==== fin #368 (3)
+# ==== fin #368 (3) y #391
 
 
 # #386 (1): en iOS el teclado no encoge la página, solo `visualViewport`; Chromium sí la encoge, así que se simula con uno falso que
@@ -6653,6 +6778,112 @@ def comprobar_elegir_en_mapa_410(nav, base, cache, lengua, capturas=None):
             foto('error')
         ctx.close()
         print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    return fallos
+
+
+# #413: con un viaje calculado (+30 min y la opción 1 abierta), ir a Info y cambiar allí el idioma, y también al Mapa y a Líneas, y volver a
+# Cerca: el origen (en la lengua nueva), el destino, la hora, las opciones y la abierta siguen, dibujadas en el mapa, sin pedir el plan otra
+# vez. Fuera de Cerca el viaje no se ve en el mapa. Antes, salir de Cerca lo cerraba: al volver, destino vacío y sin opciones
+def comprobar_viaje_al_volver(nav, base, cache, lengua, capturas=None):
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, pedidas = [], []
+    otro = 'eu' if lengua != 'eu' else 'es'
+    donde = f'viaje al volver a Cerca ({lengua} → {otro} desde Info, 360×640)'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS}
+        elif ruta == '/api/plan/planificar':
+            pedidas.append(q)
+            cuerpo = {'fecha': q.get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario(f'18:{k}0', f'18:{k}4', f'18:{k + 2}0', linea) for k, linea in enumerate(('28', 'BU08', '5', '13'))]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+
+    ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 17, 25, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]');""")
+    ev = pag.evaluate
+    foto = lambda nombre: capturas and pag.screenshot(path=f'{capturas}/frontend-413-{lengua}-{otro}-{nombre}.png')
+    estado_viaje = """() => ({ desde: document.querySelector('#adv-desde').value, hasta: document.querySelector('#adv-hasta').value,
+      filas: document.querySelectorAll('#adv-lista .adv-fila').length, hora: document.querySelector('#adv-hora-texto').textContent,
+      abierta: document.querySelector('#adv-lista .adv-fila[data-i="0"]')?.ariaExpanded,
+      detalle: !!document.querySelector('#adv-det-0:not([hidden]) .adv-ver'), viajando: document.querySelector('#panel-cerca').classList.contains('viajando'),
+      dibujado: [...document.querySelectorAll('.leaflet-plan-pane path')].some((p) => p.getBoundingClientRect().width > 0) })"""
+    dibujado = "[...document.querySelectorAll('.leaflet-plan-pane path, .leaflet-planPuntos-pane path')].some((p) => p.getBoundingClientRect().width > 0)"
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.wait_for_function("document.querySelector('#adv-desde').value === t('Ubicación actual')", timeout=8000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 4", timeout=8000)
+        tocar(pag, '#adv-hora-menu summary')
+        tocar(pag, '#adv [data-cuando="30"]')
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 4", arg=4, timeout=8000)
+        pag.wait_for_timeout(300)
+        tocar(pag, '#adv-lista .adv-fila[data-i="0"]')
+        pag.wait_for_selector('#adv-det-0 .adv-ver', timeout=3000)
+        pag.wait_for_timeout(300)
+        antes, n = ev(estado_viaje), len(pedidas)
+        if antes['hora'] != '+30 min' or not antes['dibujado']:
+            fallos.append(f'{donde}: el viaje de partida no es el esperado ({antes})')
+        foto('1-viaje')
+        recorridos = [('mapa', None), ('lineas', None), ('info', otro)]
+        for vista, idioma in recorridos:
+            tocar(pag, f'.pestana-app[data-vista="{vista}"]')
+            pag.wait_for_timeout(400)
+            if ev(dibujado):
+                fallos.append(f'{donde}: en {vista}, el viaje de Cerca sigue dibujado en el mapa')
+            if idioma:
+                tocar(pag, f'#vista-info [data-idioma="{idioma}"]')
+                pag.wait_for_timeout(400)
+                foto('2-info')
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_timeout(700)
+            d = ev(estado_viaje)
+            esperado = {**antes, 'desde': ev("t('Ubicación actual')")}
+            if d != esperado:
+                fallos.append(f'{donde}: de {vista} a Cerca, el viaje debe seguir igual ({d} ≠ {esperado})')
+            if len(pedidas) != n:
+                fallos.append(f'{donde}: de {vista} a Cerca se vuelve a pedir el plan ({len(pedidas) - n} peticiones)')
+            if ev("[...document.querySelectorAll('.cerca-marca')].some((e) => e.checkVisibility())"):
+                fallos.append(f'{donde}: de {vista} a Cerca, las marcas de Cerca vuelven sobre el viaje')
+        foto('3-de-vuelta')
+        fallos += [f'{donde}: {x}' for x in castellano_tras_cambio(pag, otro)] if otro != 'es' else []
+        tocar(pag, '#adv-actualizar')               # ↻ de vuelta: tu ubicación sigue valiendo como origen
+        pag.wait_for_timeout(800)
+        nota = ev("document.querySelector('#adv-nota').textContent")
+        if len(pedidas) != n + 1 or nota == ev("t('Elige desde dónde sales.')"):
+            fallos.append(f'{donde}: ↻ de vuelta no pide desde tu ubicación ({len(pedidas) - n} peticiones, nota «{nota}»)')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        foto('error')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 
