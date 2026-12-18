@@ -44,6 +44,11 @@ ARRANQUE_MAX_M = 150.0        # el punto dibujado del viaje anterior está a ≤
 # Variantes de la adenda 1 de P3 (V1 = 1 + 2, V2 = V1 + 3, V3 = V2 + 4), fijadas antes de medirlas:
 ABSORBER_PARADA_M = 30.0      # cambio 3: la parada solo absorbe los semáforos a ≤ esto (la zona de la medida)
 V_MARCHA_MIN_MS = 8.5         # cambio 4: 30,6 km/h, lo más despacio que va el bus para gastar lo que pasa del tope
+# Variante W de la adenda 2 de P3 (a+b+c + cambios 1, 3′, 5 y 6), fijada antes de medirla:
+ESPERA_ZONA_M = 30.0          # cambio 5: zona de la espera en semáforo, la de la medida (B)
+ESPERA_AVANCE_M = 5.0         # cambio 5: la espera sigue mientras el bus no avance en total más de esto
+EN_MARCHA_M = 0.5             # cambio 5: en un segundo, avanzar menos de esto es estar parado
+ARRANQUE_SALTO_MAX_M = 200.0  # cambio 6: el arranque encadenado salta como mucho esto sobre el trazado
 
 
 @dataclass(frozen=True)
@@ -57,6 +62,9 @@ class AjustesMarcha:
     retencion_en_parada: bool = False        # cambio 2: la retención se queda en la última parada
     absorber_parada_m: float | None = None   # cambio 3: None = el grupo con parada no deja semáforo (a+b+c)
     marcha_sobrante: bool = False            # cambio 4: lo que pasa del tope, primero a la marcha
+    absorcion_en_cadena: bool = False        # cambio 3′: la parada absorbe la cadena; el suelto, solo a ≤ 30 m
+    continuidad_espera: bool = False         # cambio 5: el reloj del tope sigue la regla de la espera de B
+    arranque_salto_max_m: float | None = None  # cambio 6: dibujo = mín(e, p + esto) y persecución del resto
 
 
 PLAN_V2 = AjustesMarcha()                                            # a+b+c (ficha P3)
@@ -64,7 +72,9 @@ PLAN_V2_V1 = AjustesMarcha(arranque_solo_delante=True, retencion_en_parada=True)
 PLAN_V2_V2 = AjustesMarcha(arranque_solo_delante=True, retencion_en_parada=True, absorber_parada_m=ABSORBER_PARADA_M)
 PLAN_V2_V3 = AjustesMarcha(arranque_solo_delante=True, retencion_en_parada=True, absorber_parada_m=ABSORBER_PARADA_M,
                            marcha_sobrante=True)
-VARIANTES_P3 = {'abc': PLAN_V2, 'V1': PLAN_V2_V1, 'V2': PLAN_V2_V2, 'V3': PLAN_V2_V3}
+PLAN_V2_W = AjustesMarcha(arranque_solo_delante=True, absorcion_en_cadena=True, continuidad_espera=True,
+                          arranque_salto_max_m=ARRANQUE_SALTO_MAX_M)
+VARIANTES_P3 = {'abc': PLAN_V2, 'V1': PLAN_V2_V1, 'V2': PLAN_V2_V2, 'V3': PLAN_V2_V3, 'W': PLAN_V2_W}
 
 
 def semaforos_en_recorrido(rec, semaforos, paradas_m=(), max_dist=DIST_SEMAFORO_M):
@@ -99,7 +109,8 @@ def limpiar_semaforos(metros, paradas_m):
     return salida
 
 
-def agrupar_semaforos(paradas_m, semaforos_m, umbral=AGRUPAR_ANCLAS_M, largo_max=GRUPO_MAX_M, absorber_m=None):
+def agrupar_semaforos(paradas_m, semaforos_m, umbral=AGRUPAR_ANCLAS_M, largo_max=GRUPO_MAX_M, absorber_m=None,
+                      en_cadena=False):
     """Semáforos que quedan como espera posible (#358): las anclas (paradas y semáforos) encadenadas a menos de
     ``umbral`` forman un grupo y el bus para una sola vez en él: en la parada si el grupo tiene una (no queda ningún
     semáforo) y si no en su primer semáforo. Un grupo no pasa de ``largo_max`` desde su primera ancla: la que
@@ -107,7 +118,17 @@ def agrupar_semaforos(paradas_m, semaforos_m, umbral=AGRUPAR_ANCLAS_M, largo_max
 
     Con ``absorber_m`` (cambio 3 de la adenda 1 de P3): cada semáforo a ≤ ``absorber_m`` de una parada deja de ser
     ancla, uno por uno, y los demás se agrupan solo entre ellos (la parada ya no entra en los grupos y un semáforo
-    absorbido no une a sus vecinos)."""
+    absorbido no une a sus vecinos).
+
+    Con ``en_cadena`` (cambio 3′ de la adenda 2 de P3): un semáforo con otro a menos de ``umbral`` está encadenado y
+    se agrupa con las paradas como sin el ajuste; uno suelto no entra en los grupos (no une a ninguna pareja de
+    anclas) y sigue siendo ancla salvo que esté a ≤ ``ABSORBER_PARADA_M`` de una parada."""
+    if en_cadena:
+        sems = sorted(semaforos_m)
+        cadena = [x for i, x in enumerate(sems)
+                  if (i > 0 and x - sems[i - 1] < umbral) or (i + 1 < len(sems) and sems[i + 1] - x < umbral)]
+        sueltos = [x for x in sems if x not in cadena and all(abs(x - p) > ABSORBER_PARADA_M for p in paradas_m)]
+        return sorted(agrupar_semaforos(paradas_m, cadena, umbral, largo_max) + sueltos)
     if absorber_m is not None:
         semaforos_m = [x for x in semaforos_m if all(abs(x - p) > absorber_m for p in paradas_m)]
         paradas_m = ()
@@ -355,6 +376,8 @@ class Dibujo:
     arranque_solo_delante: bool = False
     retencion_en_parada: bool = False
     marcha_sobrante: bool = False
+    continuidad_espera: bool = False
+    arranque_salto_max_m: float | None = None
     cap: float = field(init=False)
     espera_hacia: float | None = field(init=False)
     guia: list | None = field(init=False)
@@ -371,6 +394,9 @@ class Dibujo:
         if (self.arranque is not None and self.arranque_solo_delante
                 and not self.crudo(self.arranque[1]) > self.arranque[0]):
             self.arranque = None                     # cambio 1: va por detrás o igual: empieza en la estimación
+        if self.arranque is not None and self.arranque_salto_max_m is not None:     # cambio 6: salto acotado
+            p, desde = self.arranque
+            self.arranque = (min(self.crudo(desde), p + self.arranque_salto_max_m), desde)
         self.espera_hacia = None
         if self.base is not None and self.base > self.crudo(self.recibido) + 0.5:   # el GPS nuevo lo deja detrás
             anterior = ancla_anterior(self.lista_anclas, self.base)
@@ -396,6 +422,13 @@ class Dibujo:
             x = pos = self.espera_hacia                      # sigue hasta el ancla y espera allí
             puntos = [(0.0, self.base), ((x - self.base) / v, x)]
             llegada = puntos[-1][0]
+        elif self.continuidad_espera:                        # cambio 5: el ancla más cercana a ≤ 30 m
+            x = self._ancla_cercana(self.base)
+            if x is None:
+                return None
+            pos = self.base
+            puntos = [(0.0, pos)]
+            llegada = 0.0 if self.espera_desde is None else (self.espera_desde - self.recibido).total_seconds()
         else:
             x = ancla_anterior(lista, self.base)             # ya quieto en un ancla
             if x is None or self.base - x > RADIO_ANCLA_M:
@@ -404,6 +437,8 @@ class Dibujo:
             puntos = [(0.0, pos)]
             llegada = 0.0 if self.espera_desde is None else (self.espera_desde - self.recibido).total_seconds()
         while not self._es_parada(x):
+            if self.continuidad_espera:              # cambio 5: el inicio, redondeado hacia abajo al segundo
+                llegada = self._segundo_entero(llegada)
             salida = llegada + self.tope_semaforo_s
             if salida > puntos[-1][0]:
                 puntos.append((salida, pos))
@@ -416,6 +451,18 @@ class Dibujo:
             puntos.append((puntos[-1][0] + (siguiente - pos) / vel, siguiente))
             llegada, x, pos = puntos[-1][0], siguiente, siguiente
         return puntos
+
+    def _ancla_cercana(self, m):
+        """El ancla más cercana a ``m`` a ≤ ``ESPERA_ZONA_M`` sobre el trazado, o None (cambio 5)."""
+        k = bisect.bisect_left(self.lista_anclas, m)
+        cerca = [self.lista_anclas[i] for i in (k - 1, k) if 0 <= i < len(self.lista_anclas)
+                 and abs(self.lista_anclas[i] - m) <= ESPERA_ZONA_M]
+        return min(cerca, key=lambda a: abs(a - m)) if cerca else None
+
+    def _segundo_entero(self, s):
+        """Segundos desde ``recibido`` del segundo entero (UTC) en o antes de ``recibido + s``."""
+        instante = self.recibido + timedelta(seconds=s)
+        return (instante.replace(microsecond=0) - self.recibido).total_seconds()
 
     def _llega_estimacion(self, m, max_s=900):
         """Segundos desde ``recibido`` en que la estimación (``crudo``) llega a ``m``; infinito si no llega."""
@@ -463,7 +510,16 @@ class Dibujo:
 
     def quieto_desde(self, instante, max_s=900):
         """Instante (a segundos enteros) desde el que el bus está quieto donde se dibuja en ``instante``; para el
-        ``espera_desde`` del dibujo del GPS siguiente (#358)."""
+        ``espera_desde`` del dibujo del GPS siguiente (#358).
+
+        Con ``continuidad_espera`` (cambio 5 de la adenda 2 de P3), junto a un semáforo ancla: el primer segundo
+        parado (avance < ``EN_MARCHA_M``) de la espera en curso, con la regla de la medida B: la espera sigue mientras
+        el bus no sale de los ``ESPERA_ZONA_M`` del semáforo ni avanza en total más de ``ESPERA_AVANCE_M``, también a
+        través de los GPS (hereda ``espera_desde``). Redondeado hacia abajo al segundo entero."""
+        if self.continuidad_espera:
+            inicio = self._inicio_espera(instante, max_s)
+            if inicio is not None:
+                return inicio
         m, t, uno = self.posicion(instante), instante, timedelta(seconds=1)
         while (t - uno >= self.recibido and (instante - t).total_seconds() < max_s
                and abs(self.posicion(t - uno) - m) < 0.05):
@@ -472,6 +528,28 @@ class Dibujo:
                 and abs(self.base - m) < 0.05):
             return min(t, self.espera_desde)
         return t
+
+    def _inicio_espera(self, instante, max_s):
+        m_fin = self.posicion(instante)
+        x = self._ancla_cercana(m_fin)
+        if x is None or self._es_parada(x):
+            return None
+        uno, t, inicio = timedelta(seconds=1), instante, None
+        while (instante - t).total_seconds() < max_s:
+            p = self.posicion(t)
+            if abs(p - x) > ESPERA_ZONA_M or m_fin - p > ESPERA_AVANCE_M:
+                break
+            if t - uno < self.recibido:              # empieza este dibujo: la espera puede venir del anterior
+                if p - self.posicion(t - uno) < EN_MARCHA_M:
+                    inicio = t
+                if (self.espera_desde is not None and self.base is not None
+                        and m_fin - self.base <= ESPERA_AVANCE_M and abs(self.base - x) <= ESPERA_ZONA_M):
+                    inicio = self.espera_desde if inicio is None else min(inicio, self.espera_desde)
+                break
+            if p - self.posicion(t - uno) < EN_MARCHA_M:
+                inicio = t
+            t -= uno
+        return None if inicio is None else inicio.replace(microsecond=0)
 
     def en_pausa(self, instante):
         """True si en ``instante`` el bus está detenido en una parada o semáforo."""

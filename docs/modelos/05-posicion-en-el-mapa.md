@@ -166,6 +166,15 @@ retención se queda en la última parada), **V2** (V1 y la parada solo absorbe l
 lo que pasa del tope se gasta primero yendo hasta la siguiente ancla a máx(8,5, d/(d/9 + S)) m/s). Va al veredicto
 la primera que cumpla en investigación todas las condiciones. Pruebas: `tests/operadores/dbus/test_plan_v2_variantes.py`.
 
+Ninguna de las tres cumplió en investigación. El diagnóstico (un día, por causas) mostró que el cambio 2 provocaba
+los saltos y parte de MAPA-DETRÁS sin arreglar ninguna espera larga, y que las esperas de más de 46 s que quedaban se
+reiniciaban al llegar un GPS que movía el plan unos metros. La adenda 2 registra una sola variante, **W**
+(`VARIANTES_P3['W']`, apagada): a+b+c y el cambio 1, la absorción en cadena (3′: un semáforo suelto a más de 30 m de
+la parada sigue siendo ancla y no une a nadie), la continuidad de la espera (5: el reloj del tope sigue la regla de
+la medida B, también a través de los GPS, redondeado hacia abajo al segundo) y el arranque acotado (6: el dibujo
+empieza en mín(e, p + 200 m) y persigue el resto). No pide argumentos nuevos a `Predictor.dibujo`. Pruebas:
+`tests/operadores/dbus/test_plan_v2_w.py`.
+
 ## Mejoras previstas
 
 - Ajustar la constante de persecución y el tope de paradas con los datos diarios.
