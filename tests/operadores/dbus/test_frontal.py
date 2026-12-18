@@ -5233,6 +5233,54 @@ await caso('sinLugar', async ({ cerca, estado }) => {
 await caso('sinBoton', async ({ precisa }) => { precisa(); });
 Date.now = relojReal;
 flujo.regla = regla;
+// #422: «activada una vez, activada siempre». Cerrar y abrir la app (montar otra vez con el mismo almacén) con el permiso en `prompt` (Safari
+// de iOS en cada visita) o sin API de permisos: se escucha el GPS sin tocar nada y llega tu posición. Sin haberla activado, nadie pregunta;
+// con `denied` o un «no», no se insiste y se olvida
+{
+  const MARCA = 'plataforma.ubicacion.activada';
+  const permisos = globalThis.navigator.permissions;
+  const abrir = async (almacen, permiso) => {
+    const { estado, cerca } = montar(almacen);
+    gps.permiso.state = permiso;
+    globalThis.navigator.permissions = permiso === null ? undefined : permisos;
+    await cerca.arrancar();
+    await espera();
+    globalThis.navigator.permissions = permisos;
+    return { estado, escucha: gps.vigilancias.length, u: estado.ubicacion };
+  };
+  const llegar = (estado) => { gps.vigilancias.at(-1)?.ok({ coords: { latitude: DONOSTIA.lat, longitude: DONOSTIA.lon, accuracy: 20 } }); return !!estado.yo; };
+  const almacen = mem();
+  const primera = await abrir(almacen, 'granted');
+  const r = { primera: { escucha: primera.escucha, yo: llegar(primera.estado), marca: almacen.m[MARCA] === JSON.stringify('si') } };
+  for (const permiso of ['prompt', null]) {
+    const otra = await abrir(almacen, permiso);
+    r[String(permiso)] = { escucha: otra.escucha, u: otra.u, yo: llegar(otra.estado) };
+  }
+  const nueva = await abrir(mem(), 'prompt');
+  r.sinActivar = { escucha: nueva.escucha, u: nueva.u };
+  const denegada = await abrir(almacen, 'denied');
+  r.denegada = { escucha: denegada.escucha, u: denegada.u, marca: almacen.m[MARCA] === JSON.stringify('si') };
+  const otro = mem();
+  await abrir(otro, 'granted').then(({ estado }) => llegar(estado));
+  const no = await abrir(otro, 'prompt');
+  gps.vigilancias.at(-1)?.err({ code: 1 });
+  const trasNo = await abrir(otro, 'prompt');
+  r.trasNo = { u: no.estado.ubicacion, marca: otro.m[MARCA] === JSON.stringify('si'), escucha: trasNo.escucha, uDespues: trasNo.u };
+  // Quien la activó antes de #422 (modo «gps» guardado por ⌖ o «Usar mi ubicación»): cuenta como activada, sin volver a tocar nada. Un lugar
+  // elegido (modo «lugar») no; y tras un «no» del sistema, tampoco vuelve a contar el modo de antes
+  const deAntes = mem({ 'plataforma.origen.modo': 'gps' });
+  const sembrada = await abrir(deAntes, 'prompt');
+  r.deAntes = { escucha: sembrada.escucha, u: sembrada.u, yo: llegar(sembrada.estado), marca: deAntes.m[MARCA] === JSON.stringify('si') };
+  const elegido = await abrir(mem({ 'plataforma.origen.modo': 'lugar', 'plataforma.cerca.punto': JSON.stringify({ lat: 43.31, lon: -1.98, nombre: 'Gros', origen: 'mapa' }) }), 'prompt');
+  r.lugarElegido = { escucha: elegido.escucha };
+  const deAntesNo = mem({ 'plataforma.origen.modo': 'gps' });
+  await abrir(deAntesNo, 'prompt');
+  gps.vigilancias.at(-1)?.err({ code: 1 });
+  r.deAntesTrasNo = { escucha: (await abrir(deAntesNo, 'prompt')).escucha };
+  r.puro = { simulada: og.activadaAntes?.(mem({ 'plataforma.origen.modo': 'gps' }), { yo: { simulada: true } }) ?? null,
+    nada: og.activadaAntes?.(mem(), {}) ?? null };
+  flujo.recordada = r;
+}
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
@@ -5536,6 +5584,28 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual(en['titulo'], '3 stops near your approximate area')
         self.assertEqual(eu['titulo'], '3 geltoki zure gutxi gorabeherako eremuaren inguruan')
         self.assertEqual((eu['zona'], en['zona']), ('Gutxi gorabeherako eremua', 'Approximate area'))
+
+    def test_activada_una_vez_activada_siempre_422(self):
+        r = self.s['flujo']['recordada']
+        self.assertEqual(r['primera'], {'escucha': 1, 'yo': True, 'marca': True}, 'la primera vez, con permiso: tu posición y se recuerda')
+        self.assertEqual(r['prompt'], {'escucha': 1, 'u': 'pendiente', 'yo': True},
+                         'al volver a abrir con «preguntar» (Safari de iOS), se pide sola y llega tu posición, sin el botón')
+        self.assertEqual(r['null'], {'escucha': 1, 'u': 'pendiente', 'yo': True}, 'y sin API de permisos (iOS antiguos, WebView), igual')
+
+    def test_quien_ya_la_tenia_activada_antes_no_tiene_que_volver_a_activarla_422(self):
+        r = self.s['flujo']['recordada']
+        self.assertEqual(r['deAntes'], {'escucha': 1, 'u': 'pendiente', 'yo': True, 'marca': True},
+                         'con el modo «gps» de antes (tocó ⌖), tras el despliegue la ubicación sale sola y desde entonces se recuerda')
+        self.assertEqual(r['lugarElegido'], {'escucha': 0}, 'un lugar elegido en el mapa no cuenta como ubicación activada')
+        self.assertEqual(r['deAntesTrasNo'], {'escucha': 0}, 'tras un «no» del sistema, el modo de antes no vuelve a contar')
+        self.assertEqual(r['puro'], {'simulada': False, 'nada': False}, 'con ?yo= (punto de prueba) no se siembra')
+
+    def test_sin_activar_o_denegada_no_se_insiste_422(self):
+        r = self.s['flujo']['recordada']
+        self.assertEqual(r['sinActivar'], {'escucha': 0, 'u': 'sin-pedir'}, 'quien nunca la activó: nadie pregunta (#349)')
+        self.assertEqual(r['denegada'], {'escucha': 0, 'u': 'denegada', 'marca': False}, 'con el permiso denegado no se insiste y se olvida')
+        self.assertEqual(r['trasNo'], {'u': 'denegada', 'marca': False, 'escucha': 0, 'uDespues': 'sin-pedir'},
+                         'un «no» del navegador (error 1) la olvida: la siguiente vez, el botón')
 
     def test_los_textos_de_la_pila_294_estan_en_las_tres_lenguas(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
@@ -7344,6 +7414,8 @@ out.tabla = {
   sinApiDenegada: formaBoton({ yo: null, aprox: null, ubicacion: 'denegada', permiso: null, notaVista: true }),
   http: formaBoton({ yo: null, aprox: null, ubicacion: 'no-disponible', permiso: null, notaVista: false }),
 };
+// #422: con la ubicación recordada, al abrir con «preguntar» la app ya la está pidiendo: ⌖, no «Activar ubicación»; sin recordar, la píldora
+out.recordada = [true, false].map((r) => formaBoton({ yo: null, aprox: null, ubicacion: 'pendiente', permiso: 'prompt', notaVista: false, ubicacionRecordada: r }));
 console.log(JSON.stringify(out));
 process.exit(0);         // el botón repinta cada medio segundo: sin esto Node no acaba
 """
@@ -7592,6 +7664,9 @@ class TestBotonUbicacion349(unittest.TestCase):
 
     def test_tabla_de_formas(self):
         self.assertEqual(self.s['tabla'], {'yo': 'normal', 'arrancando': 'normal', 'sinApiFallo': 'pildora', 'sinApiDenegada': 'tachada', 'http': 'normal'})
+
+    def test_con_la_ubicacion_recordada_no_sale_activar_al_abrir_422(self):
+        self.assertEqual(self.s['recordada'], ['normal', 'pildora'])
 
     def test_pildora_de_44_px(self):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
@@ -8513,7 +8588,8 @@ r.foco = [od.focoAlAbrir({ tipo: 'gps' }), od.focoAlAbrir({ tipo: 'ninguno' }), 
 r.sinRed = od.sitiosSinConexion([d('Gros', 1), { ...d('Madrid', 2), lat: 40.4, lon: -3.7 }], [{ nombre: 'Gros', lat: 43.32, lon: -1.97 }, { nombre: 'Boulevard', lat: 43.32, lon: -1.98 }]).map((x) => x.nombre);
 const paradas = [{ nombre: 'Boulevard', lat: 43.3215, lon: -1.9850 }];
 r.validos = ['mapa', 'parada', 'busqueda', 'otro'].map((origen) => !!og.lugarValido({ lat: 43.3, lon: -1.98, nombre: 'X', origen }));
-r.arrancar = ['granted', 'prompt', 'denied', null, undefined].map(og.pedirAlArrancar);
+r.arrancar = ['granted', 'prompt', 'denied', null, undefined].map((p) => og.pedirAlArrancar(p));
+r.arrancarActivada = ['granted', 'prompt', 'denied', null, undefined].map((p) => og.pedirAlArrancar(p, true));
 r.panel = [ce.textoPanel({ ubicacion: 'sin-pedir' }), ce.textoPanel({ ubicacion: 'denegada' }).clave.slice(0, 18)];
 // El panel con un DOM de mentira
 const estado = { yo: null, aprox: null, puntoCerca: null, modoOrigen: null, todas: paradas, capaCerca: { quitada: 0, puesta: 0, remove() { this.quitada++; }, addTo() { this.puesta++; } } };
@@ -8822,6 +8898,8 @@ class TestDeDondeADonde349(unittest.TestCase):
 
     def test_al_arrancar_solo_se_pregunta_con_el_permiso_concedido(self):
         self.assertEqual(self.s['arrancar'], [True, False, False, False, False])
+        # #422: o si la persona ya la activó, salvo `denied` (el recorrido entero, en TestOrigenUnico295.test_activada_una_vez_activada_siempre_422)
+        self.assertEqual(self.s['arrancarActivada'], [True, True, False, True, True])
         self.assertEqual(self.s['panel'], [{'clave': '', 'reintento': False}, 'No tenemos permiso'])
         app = (FRONTAL / 'app.js').read_text(encoding='utf-8')
         self.assertIn('cerca.arrancar();', app)
