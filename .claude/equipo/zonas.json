@@ -77,6 +77,7 @@
     "frontend": [
       "operadores/*/frontend/**",
       "tests/operadores/dbus/test_frontal.py",
+      "tests/operadores/dbus/test_frontal_*.py",
       "docs/modelos/09-dibujo-del-movimiento.md",
       "app/**",
       "docs/equipo/cuadernos/frontend-*.md"
