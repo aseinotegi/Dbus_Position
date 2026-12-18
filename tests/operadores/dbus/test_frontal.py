@@ -8337,7 +8337,7 @@ const OCULTOS = ['adv-cerrar', 'adv-fijas', 'adv-yo', 'od-mapa'];
 const botonesDe = (n) => (n.botones = [...n.innerHTML.matchAll(/data-i="(\d+)"/g)].map((m) => ({ dataset: { i: m[1] }, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; } })));
 const nodo = (id) => (els[id] ||= { id, dataset: {}, oyentes: {}, hidden: OCULTOS.includes(id), inert: false, value: '', textContent: '', innerHTML: '', scrollTop: 0, classList: clases(),
   addEventListener(e, f) { (this.oyentes[e] ||= []).push(f); }, querySelectorAll() { return id === 'adv-recientes' ? botonesDe(this) : []; },
-  focus() { document.activeElement = this; enfocados.push(id); (this.oyentes.focus || []).forEach((f) => f()); },
+  focus() { if (this.hidden) return; document.activeElement = this; enfocados.push(id); (this.oyentes.focus || []).forEach((f) => f()); },     // oculto, no recibe el foco
   select() {}, getBoundingClientRect: () => ({ top: 0, bottom: 0 }), closest: () => null });
 const disparar = (id, ev, e = {}) => (nodo(id).oyentes[ev] || []).forEach((f) => f({ preventDefault() {}, ...e }));
 globalThis.document = { body: { dataset: { vista: 'cerca' } }, activeElement: null, querySelector: (s) => nodo(s.replace('#', '')), querySelectorAll: () => [] };
@@ -8530,6 +8530,7 @@ globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
 const sinOrigen = !nodo('od-mapa').hidden;
 llamada = null; disparar('od-mapa', 'click');
 const abreChincheta = !!llamada;
+nodo('od-mapa').hidden = true;     // mientras se elige, la chincheta oculta la hoja y la píldora con ella
 llamada.alCancelar();
 const focoAlCancelar = document.activeElement?.id;
 estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false }; estado.modoOrigen = 'gps';

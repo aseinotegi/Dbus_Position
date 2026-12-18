@@ -5835,7 +5835,7 @@ TECLADO_FALSO = """(() => { let tec = 0; const vv = new EventTarget();
   Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
   window.__teclado = (px) => { tec = px; vv.dispatchEvent(new Event('resize')); }; })();"""
 JS_TECLADO = """(vis) => {
-  const a = document.activeElement, li = document.querySelector(a?.closest('.adv-origen') ? '#adv-sug-desde li' : '#adv-sug-hasta li');
+  const a = document.activeElement, li = document.querySelector(a?.id === 'adv-desde' ? '#adv-sug-desde li' : '#adv-sug-hasta li');
   const caja = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
   const libre = (e) => { if (!e) return false; const r = e.getBoundingClientRect(), y = Math.min(r.top + r.height / 2, vis - 1);   // a la izquierda,
     return [r.left + 8, r.left + r.width / 2, r.right - 8].every((x) => { const d = document.elementFromPoint(x, y); return !!d && e.contains(d); }); };   // centro y derecha
@@ -5930,6 +5930,7 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
         route.fulfill(status=200 if ruta in SALIDAS else 404, content_type='application/json', body=json.dumps(SALIDAS.get(ruta, {})))
 
     for con in (True, False):
+        antes = len(fallos)
         donde = f'caja de Cerca ({lengua}, 360×640, {"con" if con else "sin"} ubicación)'
         ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
         pag = ctx.new_page()
@@ -5998,7 +5999,7 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
             fallos.append(f'{donde}: {e}')
             foto('error')
         ctx.close()
-        print(f'{donde}: {len(fallos)} fallos', flush=True)
+        print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
     return fallos
 
 

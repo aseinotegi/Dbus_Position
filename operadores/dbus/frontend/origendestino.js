@@ -246,11 +246,11 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     eligiendo = pin()?.elegir({ inicial: o.tipo === 'ninguno' ? null : { lat: o.lat, lon: o.lon },
       alConfirmar: ({ lat, lon, parada, origen }) => {
         eligiendo = null;
-        if (!enGipuzkoa(lat, lon)) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); enfocar(quien); return; }
+        if (!enGipuzkoa(lat, lon)) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); pintarPildora(); enfocar(quien); return; }
         const nombre = origen === 'parada' && parada ? String(parada).slice(0, NOMBRE_MAX) : 'Punto del mapa';
         elegirOrigen({ lat, lon, nombre, origen: origen === 'parada' && parada ? 'parada' : 'mapa' });
       },
-      alCancelar: () => { eligiendo = null; enfocar(quien); },
+      alCancelar: () => { eligiendo = null; pintarPildora(); enfocar(quien); },     // la píldora vuelve antes de recibir el foco
       alUsarUbicacion: () => { eligiendo = null; pintarOrigen(); enfocar(hasta); } }) || null;
   }
   $('#adv-mapa').addEventListener('click', () => elegirEnMapa($('#adv-mapa')));

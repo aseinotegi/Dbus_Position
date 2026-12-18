@@ -971,7 +971,8 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 .adv-caja { position: relative; flex: 1; min-width: 0; border: 1.5px solid var(--linea-sep); border-radius: 14px; background: #fff; }
 .adv-caja::before { content: ""; position: absolute; left: 14px; top: 26px; bottom: 26px; width: 2px; background: var(--linea-sep); }
 .adv-linea { display: flex; align-items: center; min-height: 44px; padding-left: 10px; }
-.adv-linea + .adv-linea { border-top: 1px solid var(--linea-sep); margin-left: 34px; padding-left: 0; }
+.adv-linea + .adv-linea { position: relative; margin-left: 34px; padding-left: 0; }
+.adv-linea + .adv-linea::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--linea-sep); }   /* raya sin sumar alto: 44 px justos */
 .adv-linea + .adv-linea .adv-cuadro { margin-left: -24px; margin-right: 14px; }
 .adv-punto, .adv-cuadro { flex: none; width: 10px; height: 10px; position: relative; z-index: 1; }
 .adv-punto { border-radius: 50%; background: var(--suave); margin-right: 14px; }
