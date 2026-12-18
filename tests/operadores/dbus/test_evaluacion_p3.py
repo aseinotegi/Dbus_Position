@@ -315,5 +315,70 @@ class TestVariantesDeP3(unittest.TestCase):
         self.assertIsNone(kw['espera_desde'])
 
 
+
+class TestHuellaDeSemaforos(unittest.TestCase):
+    """Adenda 2 de P3: la medida B y el tope del candidato tienen que usar la misma lista de semáforos."""
+    PUNTOS = [[43.2769058, -2.1243756], [43.0851539, -2.3180639], [43.31, -1.98]]
+
+    def escribir(self, d, nombre, datos):
+        ruta = Path(d) / nombre
+        ruta.write_text(json.dumps(datos), encoding='utf-8')
+        return ruta
+
+    def test_misma_lista_en_dos_formatos_y_otro_orden(self):
+        with tempfile.TemporaryDirectory() as d:
+            medida = self.escribir(d, 'p1.json', self.PUNTOS)
+            pred = self.escribir(d, 'sem.json', {'fuente': 'x', 'semaforos': [[43.31000000001, -1.98]] + self.PUNTOS[:2]})
+            h = ep.huellas_de_semaforos(medida, pred)
+            self.assertTrue(h['iguales'])
+            self.assertEqual(h['medida']['sha256_puntos'], h['candidato']['sha256_puntos'])
+            self.assertNotEqual(h['medida']['sha256_fichero'], h['candidato']['sha256_fichero'])
+            self.assertEqual(len(h['medida']['sha256_fichero']), 64)
+
+    def test_un_semaforo_de_mas_o_sin_fichero_no_son_iguales(self):
+        with tempfile.TemporaryDirectory() as d:
+            medida = self.escribir(d, 'p1.json', self.PUNTOS)
+            otra = self.escribir(d, 'sem.json', {'semaforos': self.PUNTOS + [[43.3, -1.9]]})
+            self.assertFalse(ep.huellas_de_semaforos(medida, otra)['iguales'])
+            sin = ep.huellas_de_semaforos(medida, Path(d) / 'no-existe.json')
+            self.assertFalse(sin['iguales'])
+            self.assertIsNone(sin['candidato']['sha256_puntos'])
+
+    def test_una_variante_de_p3_no_se_mide_con_listas_distintas(self):
+        distintas = {'iguales': False}
+        with self.assertRaises(RuntimeError):
+            ep.comprobar_misma_lista(ep.cargar_candidato('plan:V1'), distintas)
+        ep.comprobar_misma_lista(ep.cargar_candidato('plan:V1'), {'iguales': True})
+        ep.comprobar_misma_lista(ep.dibujo_plan, distintas)          # M y P2: se mide y la huella queda anotada
+        ep.comprobar_misma_lista(ep.dibujo_mapa, distintas)
+
+    def test_la_salida_de_la_medida_lleva_las_huellas_y_corta_antes_de_medir(self):
+        import contextlib
+        import io
+        import sys
+        from unittest import mock
+        from operadores.dbus.backend.prediccion import semaforos as sem
+        with tempfile.TemporaryDirectory() as d:
+            medida = self.escribir(d, 'p1.json', self.PUNTOS)
+            pred = self.escribir(d, 'sem.json', {'semaforos': self.PUNTOS})
+            otra = self.escribir(d, 'otra.json', {'semaforos': self.PUNTOS[:2]})
+            argv = ['evaluar-posicion', '--pausas', str(medida), '--candidato', 'plan:V1']
+            salida = io.StringIO()
+            with mock.patch.object(sem, 'RUTA', pred), mock.patch.object(sys, 'argv', argv), \
+                    mock.patch.object(ep, 'ejecutar_pausas', return_value={'error_mediano_m': 1.0}) as medir, \
+                    contextlib.redirect_stdout(salida):
+                ep.main()
+            medir.assert_called_once()
+            r = json.loads(salida.getvalue())
+            self.assertIn('semaforos', r)
+            self.assertTrue(r['semaforos']['iguales'])
+            self.assertEqual(r['semaforos']['medida']['sha256_puntos'], r['semaforos']['candidato']['sha256_puntos'])
+            with mock.patch.object(sem, 'RUTA', otra), mock.patch.object(sys, 'argv', argv), \
+                    mock.patch.object(ep, 'ejecutar_pausas') as medir:
+                with self.assertRaises(RuntimeError):
+                    ep.main()
+                medir.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -26,6 +26,11 @@ Experimentos de posición y llegada. Máximo 80 líneas; lo viejo se borra. Cada
   proponer un tope, decir adónde va el tiempo que quita (#365, P3: +27 s de p90 en parada, +12 m de error).
 - Un arranque o una espera en un punto que no es ancla (el punto de arranque) también es PARADO-FUERA: revisar todos
   los sitios donde `posicion` puede quedarse quieta, no solo el perfil (#358, cambio 1).
+- Diagnosticar por ablación (un lado sin cada cambio y otro con solo ese cambio, en la misma pasada) separó la causa de
+  cada guarda rota; una causa supuesta sin medir (el cambio 2 para las esperas largas) era errónea (#358).
+- Una fórmula en la propuesta se revisa contra la propiedad que dice garantizar: escribí máx(p, e − 200) queriendo
+  «salto ≤ 200 m», que es mín(e, p + 200). Lo vio el maestro antes de medir (#376).
+- Cada prueba nueva, con su mutante (quitar el cambio) comprobado a mano: tiene que fallar (#378, #358 W).
 - `sudo … conexion-investigacion` imprime la URL con la contraseña: guardarla directo en un fichero 600, nunca por
   pantalla (un `sed 's/password=…'` no la tapa en formato URL).
 

@@ -199,7 +199,8 @@ class Predictor:
         sems = self.semaforos_de(shape, rec)
         v2 = marcha and ajustes is not None
         if v2:
-            sems = agrupar_semaforos(paradas, sems, ajustes.agrupar_m, ajustes.grupo_max_m, ajustes.absorber_parada_m)
+            sems = agrupar_semaforos(paradas, sems, ajustes.agrupar_m, ajustes.grupo_max_m, ajustes.absorber_parada_m,
+                                     ajustes.absorcion_en_cadena)
         curva = self.curva(shape, rec, metros, salida_utc.astimezone(), max(60.0, horizonte), factor, tope, marcha,
                            sems if v2 else None, ajustes.tope_semaforo_s if v2 else None,
                            v2 and ajustes.marcha_sobrante)
@@ -211,7 +212,9 @@ class Predictor:
                       paradas_m=tuple(paradas), tope_semaforo_s=ajustes.tope_semaforo_s, espera_desde=espera_desde,
                       arranque=arranque if base is None else None, v_alcance=ajustes.v_alcance,
                       arranque_solo_delante=ajustes.arranque_solo_delante,
-                      retencion_en_parada=ajustes.retencion_en_parada, marcha_sobrante=ajustes.marcha_sobrante)
+                      retencion_en_parada=ajustes.retencion_en_parada, marcha_sobrante=ajustes.marcha_sobrante,
+                      continuidad_espera=ajustes.continuidad_espera,
+                      arranque_salto_max_m=ajustes.arranque_salto_max_m)
 
     def eta(self, shape, rec, metros, t_local, metros_destino, factor=1.0):
         """Segundos estimados para ir de ``metros`` a ``metros_destino``. Devuelve (segundos, fuente)."""
