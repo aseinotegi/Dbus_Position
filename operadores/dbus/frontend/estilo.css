@@ -400,7 +400,6 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .lugar-vacio { padding: 12px; color: var(--suave); font-size: .88rem; }
 #adv-viaje { display: flex; flex-direction: column; gap: 6px; }
 #adv-viaje[hidden], #adv-desde-caja[hidden], .adv-elegir[hidden] { display: none; }
-#adv-desde-caja { display: flex; flex-direction: column; gap: 6px; }
 .adv-cuando, .adv-dias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 /* «Cuándo»: tres atajos a partes iguales y «Salir a las…» en su propia fila, a todo lo ancho (no salta sola según el idioma o la letra) */
 .adv-cuando { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
