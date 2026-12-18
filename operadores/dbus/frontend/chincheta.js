@@ -8,6 +8,7 @@
 import { enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
 import { paradaDelToque } from './paradas.js';
 import { distHaversine } from './util.js';
+import { crearCapaAtras } from './capa.js';
 
 export const JUNTO_A_M = 300;           // un punto se llama como la parada más cercana si está a menos de esto
 export const MOVIDO_PX = 8;             // entre apoyar y levantar el dedo: más que esto es un arrastre, no un toque
@@ -27,7 +28,9 @@ export function puntoDelMapa(lat, lon, paradas = [], tocada = null, distancia = 
   return { ...p, parada: nombre, origen: nombre ? 'parada' : 'mapa' };
 }
 // Lo que dice la barra (y oye el lector)
-export const textoChincheta = (p) => (!p ? t('Toca el mapa donde estás') : !p.dentro ? t('Fuera de Gipuzkoa')
+// Sin chincheta, la indicación: «Toca» en pantallas táctiles y «Haz clic» con ratón (`pointer: fine`, #368)
+export const conRaton = () => !!globalThis.matchMedia?.('(pointer: fine)')?.matches;
+export const textoChincheta = (p, raton = conRaton()) => (!p ? (raton ? t('Haz clic en el mapa donde estás') : t('Toca el mapa donde estás')) : !p.dentro ? t('Fuera de Gipuzkoa')
   : p.parada ? t('Junto a {parada}', { parada: p.parada }) : t('Punto del mapa'));
 // ¿Es un toque? Sin arrastre del mapa en curso al apoyar (inercia), sin moverse más de MOVIDO_PX y sin que Leaflet lo dé por arrastre
 export const esToque = (abajo, arriba, mapaMovido) => !!abajo && !abajo.enMovimiento && !abajo.sobrePin && !mapaMovido
@@ -35,24 +38,15 @@ export const esToque = (abajo, arriba, mapaMovido) => !!abajo && !abajo.enMovimi
 
 // Un solo modo a la vez: el estado vive aquí dentro (la app lo junta todo en un ámbito en las pruebas: nombres de arriba únicos)
 export const Chincheta = (() => {
-  let dep = null, s = null, sesiones = 0;
-  const LIBRE = 'libre';
+  let dep = null, s = null;
+  // Atrás es «Cancelar» (capa.js, #366: nunca se vuelve atrás desde el código). Tras cerrar con un botón, el primer Atrás gasta la entrada
+  // libre sin hacer nada visible (aceptado por el director en #355)
+  const capa = crearCapaAtras('chincheta', () => cancelar());
   const $ = (id) => dep.doc.getElementById(id);
 
   // La app da el mapa, el estado (paradas en `estado.todas`) y las marcas que compiten por el toque (las de paradas.js)
   function iniciar({ estado, L, mapa, candidatos = () => [], doc = globalThis.document, reloj = () => Date.now() }) {
     dep = { estado, L, mapa, candidatos, doc, reloj };
-    /* Atrás (decisión del director tras #355). La chincheta nunca vuelve atrás en el historial: en Chromium un back() se aplica tarde, después
-       de un pushState posterior, y sacaba de la app. Al abrir pone una entrada con su id (o reutiliza la que ya lleva la marca) y al cerrar
-       por otra vía la deja «libre». Un popstate con la chincheta abierta y otra entrada debajo es «Cancelar»; un solo oyente, en captura,
-       para que no siga hasta seguir.js. Sin chincheta abierta no hace nada. Precio aceptado: tras cerrar con un botón, el primer Atrás
-       gasta la entrada libre sin hacer nada visible (una sola, no se acumulan) */
-    globalThis.addEventListener?.('popstate', (e) => {
-      if (!s?.historial || globalThis.history?.state?.chincheta === s.id) return;
-      s.historial = false;
-      e.stopImmediatePropagation?.();
-      cancelar();
-    }, true);
     $('chincheta-cancelar').onclick = () => cancelar();
     $('chincheta-confirmar').onclick = () => confirmar();
   }
@@ -155,7 +149,7 @@ export const Chincheta = (() => {
   function elegir({ inicial = null, alConfirmar, alCancelar, alUsarUbicacion } = {}) {
     if (!dep) return null;
     cerrar();
-    const { mapa, doc } = dep, cont = mapa.getContainer(), btn = doc.getElementById('btn-ubicacion'), h = globalThis.history;
+    const { mapa, doc } = dep, cont = mapa.getContainer(), btn = doc.getElementById('btn-ubicacion');
     s = { alConfirmar, alCancelar, alUsarUbicacion, pin: null, punto: null, puesta: false, abajo: null, arrastrando: false, abridor: doc.activeElement, quitar: [] };
     const sesion = s;
     const escuchar = (el, ev, fn, opc) => { if (!el?.addEventListener) return; el.addEventListener(ev, fn, opc); s.quitar.push(() => el.removeEventListener(ev, fn, opc)); };
@@ -175,13 +169,7 @@ export const Chincheta = (() => {
       mo.observe(doc.body, { attributes: true, attributeFilter: ['data-vista'] });
       s.quitar.push(() => mo.disconnect());
     }
-    // Atrás es «Cancelar»: una entrada con el id de la sesión; si la de ahora ya es de la chincheta (activa o libre), se reutiliza
-    if (h?.pushState && h.replaceState) {
-      sesion.id = `c${++sesiones}`;
-      const marca = { ...(h.state || {}), chincheta: sesion.id };
-      if (h.state?.chincheta) h.replaceState(marca, ''); else h.pushState(marca, '');
-      sesion.historial = true;
-    }
+    capa.abrir();
     if (inicial && Number.isFinite(inicial.lat) && Number.isFinite(inicial.lon)) colocar(inicial.lat, inicial.lon, null, false);
     doc.body.classList.add('con-chincheta');
     const barra = $('chincheta-barra');
@@ -199,8 +187,7 @@ export const Chincheta = (() => {
     v.quitar.forEach((f) => f());
     clearInterval(v.espera); clearTimeout(v.anuncio);
     v.pin?.remove();
-    const h = globalThis.history;                // cerrar sin Atrás: la entrada queda libre para la próxima, nunca back()
-    if (v.historial && h?.state?.chincheta === v.id) h.replaceState({ ...h.state, chincheta: LIBRE }, '');
+    capa.cerrar();                               // sin Atrás: la entrada queda libre (con Atrás, capa.js ya la dio por cerrada)
     const { doc } = dep;
     doc.body.classList.remove('con-chincheta');
     $('chincheta-barra').hidden = true;

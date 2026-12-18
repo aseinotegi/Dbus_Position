@@ -589,7 +589,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
   // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
-  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     if (!fs.existsSync(`${dir}/${f}`)) continue;
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{[^}]*\} from .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
@@ -2934,7 +2934,10 @@ const nombreFoco = () => (document.activeElement === e['#pb-cerrar'] ? 'cerrar' 
 
 const registro = [];
 const ventana = {}; globalThis.window = { innerWidth: 390, addEventListener: (ev, f) => { ventana[ev] = f; } };
-const historial = { state: null, pushState(s) { this.state = s; registro.push('push'); }, back() { this.state = null; registro.push('back'); setImmediate(() => ventana.popstate?.()); } };
+globalThis.addEventListener = (ev, f) => { ventana[ev] = f; };      // capa.js (#366) escucha Atrás en la ventana
+// replaceState anota si deja la entrada libre (cierre con ✕); back() no debe llamarse nunca (#366)
+const historial = { state: null, pushState(s) { this.state = s; registro.push('push'); }, replaceState(s) { this.state = s; registro.push(s.seguir === 'libre' ? 'libre' : 'reusa'); },
+  back() { registro.push('back'); } };
 globalThis.history = historial;
 const temporizadores = [];
 globalThis.setTimeout = (f, ms) => { temporizadores.push({ f, ms }); return temporizadores.length; }; globalThis.clearTimeout = () => {};
@@ -2997,8 +3000,8 @@ toca({ ...ds, operador: '' });
 const sinOperador = e['#pb-abrir'].disabled;
 // Atrás y subir la hoja
 toca(ds); registro.splice(0);
-historial.state = { seguir: true };
-ventana.popstate();
+historial.state = {};      // Atrás: la entrada anterior, sin la marca del seguimiento
+ventana.popstate({});
 const atras = { seguido: estado.seguido, oculta: e['#pildora-bus'].hidden, registro: registro.splice(0) };
 toca(ds); registro.splice(0);
 s.cerrar({ hoja: false });
@@ -3036,7 +3039,12 @@ document.body.dataset.vista = 'cerca'; registro.splice(0); filasEnPantalla.lengt
 toca(ds); e['#pb-cerrar'].oyentes.click(); await new Promise((r) => setImmediate(r));
 const cercaFocoPropio = nombreFoco();      // Favoritos (oculta) tiene una fila con el mismo viaje: no roba el foco
 const cercaSigueIgual = registro.splice(0).filter((x) => x.startsWith('vista ') && x !== 'vista 43.3 15');
+// #366: 20 veces seguir y cerrar con ✕ en el mismo turno: reutiliza su entrada y nunca vuelve atrás desde el código
+for (let k = 0; k < 20; k++) { toca(ds); e['#pb-cerrar'].oyentes.click(); }
+const veinte = { push: registro.filter((x) => x === 'push').length, back: registro.filter((x) => x === 'back').length, abierto: !!estado.seguido };
+registro.splice(0);
 console.log(JSON.stringify({
+  veinte,
   favoritos: { favAbre, favCierra, favSinFila, favSinViaje, favFocoPropio, cercaFocoPropio, cercaSigueIgual },
   fila: [seg, m.seguimientoDeFila({ ...ds, viaje: '' }), m.seguimientoDeFila(null), m.seguimientoDeFila({ ...ds, posicion: '0' }).posicion],
   reubicar: {
@@ -3154,13 +3162,16 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual(c['otraParada'], 'v2')
         self.assertNotEqual(c['enRepeticion'], 'pasado', 'en repetición los viajes no se comparan con el reloj del servidor')
 
+    def test_veinte_ciclos_de_seguir_sin_back_y_sin_apilar_366(self):
+        self.assertEqual(self.s['veinte'], {'push': 0, 'back': 0, 'abierto': False}, 'reutiliza la entrada libre del seguimiento anterior, sin back()')
+
     def test_cerrar_devuelve_la_vista_la_hoja_y_las_capas_y_atras_hace_lo_mismo(self):
         c = self.s['ciclo']
         self.assertTrue(c['cerrado']['oculta'])
         self.assertIsNone(c['cerrado']['seguido'])
-        self.assertEqual(c['cerrado']['registro'], ['back', '+1', '+2', 'repintar', 'vista 43.3 15', 'hoja true'])
+        self.assertEqual(c['cerrado']['registro'], ['libre', '+1', '+2', 'repintar', 'vista 43.3 15', 'hoja true'], 'el ✕ deja libre la entrada, sin back() (#366)')
         self.assertIsNone(c['atras']['seguido'])
-        self.assertNotIn('back', c['atras']['registro'], 'si el cierre viene de Atrás, no se vuelve a retroceder')
+        self.assertFalse({'back', 'libre'} & set(c['atras']['registro']), 'si el cierre viene de Atrás, no se toca el historial')
         self.assertIn('hoja true', c['atras']['registro'])
         self.assertNotIn('hoja true', c['alSubir'], 'al subir la hoja ya está abierta: no se vuelve a abrir')
         self.assertIn('vista 43.3 15', c['alSubir'])
@@ -6941,6 +6952,43 @@ doc.activeElement = el('chincheta-barra'); el('chincheta-barra').closest = (q) =
 (doc.l.keydown || []).forEach((f) => f({ key: 'Escape' }));
 out.escapeBarra = leer(r);
 
+// #366: el seguimiento con su propia capa (la de seguir.js) y la chincheta encima
+const capaMod = await import(dir + '/capa.js').catch(() => null);
+let seguirCapa = 0;
+if (capaMod) {
+  const seguir = capaMod.crearCapaAtras('seguir', () => { seguirCapa++; });      // su contador: el oyente de mentira de arriba cuenta cualquier popstate
+  await espera(30);
+  // 1) dejar de seguir con un botón y abrir la chincheta en el mismo manejador: la chincheta sigue abierta y Atrás la cancela
+  seguir.abrir(); await espera(30);
+  seguirCapa = 0; salio = 0;
+  seguir.cerrar(); r1 = abrir(); await espera(30);
+  out.capas1 = { abierta: Chincheta.abierta(), c1: r1.cancelado };
+  history.back(); await espera(30);
+  out.capas1Atras = { abierta: Chincheta.abierta(), c1: r1.cancelado, seguir: seguirCapa, salio };
+  // 2) seguir un bus, abrir la chincheta y cerrarla con su botón: el primer Atrás no cierra el seguimiento; el segundo sí
+  seguir.abrir(); r1 = abrir(); el('chincheta-cancelar').onclick(); await espera(30);
+  out.capas2 = { abierta: Chincheta.abierta(), c1: r1.cancelado, siguiendo: seguir.abierta() };
+  history.back(); await espera(30);
+  out.capas2Atras1 = { siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  history.back(); await espera(30);
+  out.capas2Atras2 = { siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  // 3) siguiendo, Atrás con la chincheta abierta: cancela solo la chincheta
+  seguirCapa = 0; seguir.abrir(); r1 = abrir();
+  history.back(); await espera(30);
+  out.capas3 = { abierta: Chincheta.abierta(), c1: r1.cancelado, siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  history.back(); await espera(30);
+  out.capas3Atras = { siguiendo: seguir.abierta(), seguir: seguirCapa, salio };
+  // 4) 20 veces seguir y dejar de seguir con un botón: como mucho una entrada de más
+  const largo = history.length;
+  for (let k = 0; k < 20; k++) { seguir.abrir(); seguir.cerrar(); }
+  out.capasCiclos = history.length - largo;
+}
+// #368: sin chincheta, «Toca» en pantallas táctiles y «Haz clic» con ratón (`pointer: fine`)
+globalThis.matchMedia = (q) => ({ matches: q === '(pointer: fine)' });
+const conRaton = textoChincheta(null);
+globalThis.matchMedia = () => ({ matches: false });
+out.textoSinPunto = { conRaton, tactil: textoChincheta(null) };
+
 // Lo puro: nombre con la parada más cercana (< 300 m) y fuera
 out.puro = { cerca: puntoDelMapa(43.3214, -1.9846, estado.todas), lejos: puntoDelMapa(43.34, -1.95, estado.todas), fuera: textoChincheta(puntoDelMapa(43.6, -1.5, [])),
   pilaLejana: puntoDelMapa(43.34, -1.95, estado.todas, estado.todas[1]) };
@@ -7146,6 +7194,29 @@ class TestChincheta349(unittest.TestCase):
         self.assertEqual(self.s['e'], {'abierta': False, 'c1': 1}, 'e) Atrás y Adelante no reabre')
         self.assertTrue(self.s['eAbre'])
         self.assertEqual(self.s['eAtras'], {'abierta': False, 'c2': 1, 'salio': 0}, 'e) un elegir() posterior se cancela con Atrás')
+
+    def test_capa_atras_366_seguimiento_y_chincheta_con_su_propia_marca(self):
+        # #366: seguir.js con la regla de la chincheta (nunca back(), marca con id, replaceState al cerrar), con la utilidad común capa.js
+        for nombre in ('seguir.js', 'chincheta.js'):
+            js = re.sub(r'/\*.*?\*/|//[^\n]*', '', (FRONTAL / nombre).read_text(encoding='utf-8'), flags=re.S)
+            self.assertNotIn('history.back(', js, nombre)
+            self.assertIn('crearCapaAtras(', js, f'{nombre} usa la capa con Atrás común')
+        self.assertEqual(self.s.get('capas1'), {'abierta': True, 'c1': 0}, '1) dejar de seguir y abrir la chincheta a la vez: sigue abierta')
+        self.assertEqual(self.s.get('capas1Atras'), {'abierta': False, 'c1': 1, 'seguir': 0, 'salio': 0}, '1) y Atrás la cancela')
+        self.assertEqual(self.s.get('capas2'), {'abierta': False, 'c1': 1, 'siguiendo': True})
+        self.assertEqual(self.s.get('capas2Atras1'), {'siguiendo': True, 'seguir': 0, 'salio': 0},
+                         '2) cerrada la chincheta con su botón, el primer Atrás no cierra el seguimiento')
+        self.assertEqual(self.s.get('capas2Atras2'), {'siguiendo': False, 'seguir': 1, 'salio': 0}, '2) el segundo Atrás sí, sin salir de la app')
+        self.assertEqual(self.s.get('capas3'), {'abierta': False, 'c1': 1, 'siguiendo': True, 'seguir': 0, 'salio': 0},
+                         '3) Atrás con la chincheta abierta encima del seguimiento: cancela solo la chincheta')
+        self.assertEqual(self.s.get('capas3Atras'), {'siguiendo': False, 'seguir': 1, 'salio': 0})
+        self.assertLessEqual(self.s.get('capasCiclos', 99), 1, '20 ciclos de seguir y dejar de seguir: como mucho una entrada de más')
+
+    def test_sin_chincheta_haz_clic_con_raton_y_toca_en_tactil_368(self):
+        self.assertEqual(self.s.get('textoSinPunto'), {'conRaton': 'Haz clic en el mapa donde estás', 'tactil': 'Toca el mapa donde estás'})
+        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        self.assertIn("'Haz clic en el mapa donde estás': 'Egin klik mapan zauden lekuan'", i18n)
+        self.assertIn("'Haz clic en el mapa donde estás': 'Click the map where you are'", i18n)
 
     def test_escape_solo_desde_la_chincheta_o_su_barra(self):
         self.assertTrue(self.s['escapeFuera']['abierta'], 'Escape con el foco en otra parte no cancela')

@@ -3116,14 +3116,14 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
             pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
             pag.wait_for_timeout(300)
             antes = ev("({ texto: document.querySelector('#chincheta-texto').textContent, pin: !!document.querySelector('.chincheta-marca'), apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
-            if antes != {'texto': TEXTOS_CHINCHETA[lengua]['toca'], 'pin': False, 'apagado': 'true'}:
+            if antes != {'texto': texto_sin_chincheta(pag, lengua), 'pin': False, 'apagado': 'true'}:
                 fallos.append(f'{donde}: «Toca el mapa» abre con la instrucción y sin chincheta hasta el primer toque ({antes})')
             foto('4-instruccion')
             caja = ev("(() => { const r = document.querySelector('#mapa').getBoundingClientRect(), b = document.querySelector('#chincheta-barra').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(r.top + 120, Math.min(r.top + r.height / 2, b.top - 120)) }; })()")
             pag.touchscreen.tap(caja['x'], caja['y'])
             pag.wait_for_timeout(400)
             tras = ev("({ texto: document.querySelector('#chincheta-texto').textContent, apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
-            if tras['texto'] == TEXTOS_CHINCHETA[lengua]['toca'] or tras['apagado'] == 'true':
+            if tras['texto'] == texto_sin_chincheta(pag, lengua) or tras['apagado'] == 'true':
                 fallos.append(f'{donde}: tras el toque, la barra nombra el sitio y «Estoy aquí» vale ({tras})')
             pag.click('#chincheta-confirmar')
             pag.wait_for_timeout(400)
@@ -5126,6 +5126,7 @@ def main(argv=None) -> int:
             for ancho in (a.ancho, 1280):        # #349: chincheta y ⌖ sin permiso, en el móvil y en el ordenador
                 fallos += comprobar_chincheta(nav, base, cache, a.lengua, ancho, a.capturas)
             fallos += comprobar_historial_chincheta(nav, base, cache, a.lengua, a.ancho)
+            fallos += comprobar_capas_atras(nav, base, cache, a.lengua, a.ancho)       # #366: seguir y la chincheta, con Atrás
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -5246,10 +5247,15 @@ def comprobar_buscalugar_cerca(nav, base, cache, lengua, ancho=390, capturas=Non
 
 # ---------------------------------------------------------------------------------------------- #349 (chincheta y ⌖): inicio
 TEXTOS_CHINCHETA = {
-    'es': {'toca': 'Toca el mapa donde estás', 'activar': 'Activar ubicación', 'junto': 'Junto a {p}', 'punto': 'Punto del mapa'},
-    'eu': {'toca': 'Ukitu mapa zauden lekuan', 'activar': 'Aktibatu kokapena', 'junto': '{p} ondoan', 'punto': 'Mapako puntua'},
-    'en': {'toca': 'Tap the map where you are', 'activar': 'Turn on location', 'junto': 'Next to {p}', 'punto': 'Point on the map'},
+    'es': {'toca': 'Toca el mapa donde estás', 'clic': 'Haz clic en el mapa donde estás', 'activar': 'Activar ubicación', 'junto': 'Junto a {p}', 'punto': 'Punto del mapa'},
+    'eu': {'toca': 'Ukitu mapa zauden lekuan', 'clic': 'Egin klik mapan zauden lekuan', 'activar': 'Aktibatu kokapena', 'junto': '{p} ondoan', 'punto': 'Mapako puntua'},
+    'en': {'toca': 'Tap the map where you are', 'clic': 'Click the map where you are', 'activar': 'Turn on location', 'junto': 'Next to {p}', 'punto': 'Point on the map'},
 }
+
+
+def texto_sin_chincheta(pag, lengua):
+    """#368: la indicación sin chincheta, «Toca…» en pantallas táctiles y «Haz clic…» con ratón (lo que diga `pointer: fine` en esa página)."""
+    return TEXTOS_CHINCHETA[lengua]['clic' if pag.evaluate("matchMedia('(pointer: fine)').matches") else 'toca']
 JS_CHINCHETA = """() => { const b = document.querySelector('#chincheta-barra'), c = document.querySelector('#chincheta-confirmar');
   const pin = document.querySelector('.chincheta-marca'), r = pin && pin.getBoundingClientRect(), m = __mapa.getContainer().getBoundingClientRect();
   const ancla = pin ? __mapa.containerPointToLatLng([r.left + r.width / 2 - m.left, r.top + 43 - m.top]) : null;
@@ -5342,8 +5348,8 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
         pag.evaluate(ABRIR_CHINCHETA)
         pag.wait_for_timeout(300)
         d = leer(pag)
-        if not d['barra'] or d['texto'] != tx['toca'] or not d['desactivado'] or d['pin']:
-            fallos.append(f'{donde}: al abrir, «{tx["toca"]}» con «Estoy aquí» desactivado y sin chincheta ({d})')
+        if not d['barra'] or d['texto'] != texto_sin_chincheta(pag, lengua) or not d['desactivado'] or d['pin']:
+            fallos.append(f'{donde}: al abrir, «{texto_sin_chincheta(pag, lengua)}» con «Estoy aquí» desactivado y sin chincheta ({d})')
         if ancho < 900 and d['hoja']:
             fallos.append(f'{donde}: en el móvil la hoja se aparta mientras se elige')
         if any(b['alto'] < 44 or b['recortado'] for b in d['botones']) or d['textoRecortado']:
@@ -5540,6 +5546,97 @@ def comprobar_historial_chincheta(nav, base, cache, lengua, ancho=390):
     ctx.close()
     return fallos
 # ---------------------------------------------------------------------------------------------- #349 (chincheta y ⌖): fin
+
+
+# ---------------------------------------------------------------------------------------------- #366 (capa con Atrás): inicio
+def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
+    """#366: seguir un bus y la chincheta con la misma regla del historial (capa.js: marca con id, nunca back()). Se entra desde otra
+    página para ver si algo «saca» de la app. 1) dejar de seguir y abrir la chincheta en el mismo manejador: sigue abierta y Atrás la
+    cancela. 2) seguir, abrir la chincheta y cerrarla con su botón: el primer Atrás no cierra el seguimiento, el segundo sí. 3) 20 ciclos
+    de seguir y dejar de seguir: como mucho una entrada de más."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'capas con Atrás ({lengua}, {ancho} px)'
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=ancho < 900, has_touch=ancho < 900, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0] in SALIDAS else 404,
+              content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    pag.goto(f'{base}/LEEME.md', wait_until='load')            # la página de antes: volver a ella es salir de la app
+    pag.goto(f'{base}/index.html', wait_until='load')
+    pag.wait_for_function('() => !!window.Chincheta && !!window.estado', timeout=15000)
+    if pag.is_visible('#bienvenida-todo'):
+        pag.click('#bienvenida-todo')
+    pag.evaluate("""() => { document.querySelector('.pestana-app[data-vista="cerca"]')?.click(); window.__vivo = 1; window.__c = [];
+      window.__abrir = (k) => { window.__c[k] = 0; return Chincheta.elegir({ alConfirmar() {}, alCancelar: () => { window.__c[k]++; } }); };
+      window.__seguir = () => document.querySelector('#cerca-lista li.salida[data-viaje]:not([data-viaje=""]) .salida-fila').click(); }""")
+    try:
+        pag.wait_for_selector('#cerca-lista li.salida[data-viaje]:not([data-viaje=""]) .salida-fila', state='attached', timeout=8000)
+    except PlaywrightTimeout:
+        ctx.close()
+        return fallos + [f'{donde}: Cerca no muestra ninguna salida que se pueda seguir']
+    leer = """() => ({ vivo: window.__vivo === 1, chincheta: !!(window.Chincheta && Chincheta.abierta()), c: window.__c,
+      siguiendo: !document.querySelector('#pildora-bus').hidden, h: history.length })"""
+
+    def vivo():
+        try:
+            return pag.evaluate(leer)
+        except Exception as e:  # noqa: BLE001 — fuera de la app no hay `window.__vivo` (o ni siquiera la página)
+            return {'vivo': False, 'error': str(e)}
+
+    def atras():
+        pag.evaluate('() => history.back()')
+        pag.wait_for_timeout(700)
+
+    def paso(nombre, cond, d):
+        if not cond:
+            fallos.append(f'{donde}: {nombre} ({d})')
+
+    # 1)
+    pag.evaluate('() => __seguir()')
+    pag.wait_for_timeout(500)
+    d = vivo()
+    paso('1) tocar una salida debe empezar a seguirla', d.get('siguiendo'), d)
+    pag.evaluate("() => { document.querySelector('#pb-cerrar').click(); __abrir(0); }")
+    pag.wait_for_timeout(700)
+    d = vivo()
+    paso('1) dejar de seguir y abrir la chincheta a la vez: la chincheta sigue abierta a los 700 ms',
+         d.get('vivo') and d['chincheta'] and not d['siguiendo'] and d['c'][0] == 0, d)
+    atras()
+    d = vivo()
+    paso('1) y Atrás la cancela, sin salir de la app', d.get('vivo') and not d['chincheta'] and d['c'][0] == 1, d)
+    # 2)
+    if d.get('vivo'):
+        pag.evaluate('() => __seguir()')
+        pag.wait_for_timeout(500)
+        pag.evaluate("() => { __abrir(1); }")
+        pag.wait_for_timeout(300)
+        pag.evaluate("() => document.querySelector('#chincheta-cancelar').click()")
+        pag.wait_for_timeout(700)
+        d = vivo()
+        paso('2) cerrar la chincheta con su botón no deja de seguir', d.get('vivo') and not d['chincheta'] and d['siguiendo'], d)
+        atras()
+        d = vivo()
+        paso('2) el primer Atrás después no cierra el seguimiento', d.get('vivo') and d['siguiendo'], d)
+        atras()
+        d = vivo()
+        paso('2) el segundo Atrás lo cierra, sin salir de la app', d.get('vivo') and not d['siguiendo'], d)
+    # 3)
+    if d.get('vivo'):
+        h0 = d['h']
+        for _ in range(20):
+            pag.evaluate("() => { __seguir(); document.querySelector('#pb-cerrar').click(); }")
+        pag.wait_for_timeout(300)
+        d = vivo()
+        paso('3) 20 ciclos de seguir y dejar de seguir: como mucho una entrada de más', d.get('vivo') and d['h'] - h0 <= 1 and not d['siguiendo'],
+             {**d, 'h0': h0})
+    ctx.close()
+    return fallos
+# ---------------------------------------------------------------------------------------------- #366 (capa con Atrás): fin
 
 
 if __name__ == '__main__':

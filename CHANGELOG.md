@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.84.1] · 18/12/2026 · Seguir un bus y la chincheta ya no te sacan de la app con Atrás
+- Si dejabas de seguir un bus y abrías enseguida la chincheta, la chincheta podía cerrarse sola y el siguiente Atrás
+  te sacaba de la app. Ahora seguir un bus y la chincheta usan la misma regla con el botón Atrás: nunca vuelven atrás
+  en el historial por su cuenta, y Atrás cierra solo lo que está abierto encima (#366).
+- En el ordenador, con ratón, la chincheta dice «Haz clic en el mapa donde estás» en vez de «Toca…» (#368).
+
 ## [0.84.0] · 17/12/2026 · Cerca en dos estados: tus paradas al abrir y «de dónde a dónde» con chincheta
 - Al abrir Cerca, el panel ocupa unos dos quintos de la pantalla y enseña tus paradas más próximas con su primera
   salida, con menos textos. Arriba, una fila «Cerca de …» dice desde dónde se calcula; al tocarla se abre
