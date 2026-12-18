@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.96.0] · 18/12/2026 · En el mapa, qué tren va con GPS y cuál es estimado
+- Los trenes cuya posición es una estimación llevan «≈» delante de la línea, borde discontinuo y van más tenues. Los que traen GPS se ven como siempre (#331).
+- Una leyenda abajo a la izquierda lo explica cuando hay trenes a la vista, y solo dice «Posición GPS» si alguno la trae de verdad.
+
 ## [0.95.0] · 18/12/2026 · Volver a Cerca no pierde el viaje
 - Si con un viaje calculado vas al Mapa, a Líneas o a Información, por ejemplo para cambiar el idioma, al volver a Cerca sigue igual: origen, destino, hora, opciones y la opción abierta, sin pedirlo otra vez (#413).
 - Para quitar el viaje se toca ✕.
