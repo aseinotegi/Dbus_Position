@@ -278,4 +278,4 @@ bici.iniciar();
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
 Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, Chincheta, cerca, ponerHoja: (pos) => hoja.ponerPos(pos),
-  pedirUbicacion: () => botonUbicacion.pedir() });
+  pedirUbicacion: (quien) => botonUbicacion.pedir(quien) });
