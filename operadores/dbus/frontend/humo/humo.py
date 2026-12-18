@@ -476,8 +476,8 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
     pildora = lambda: ev("(() => { const p = document.querySelector('#pildora-bus'); return !p.hidden && [p.dataset.estado, p.innerText.replace(/\\s+/g, ' ')]; })()")
     # 1) con posición: un solo vehículo con recorrido, la píldora sobre la hoja recogida
     previos = ev("document.querySelectorAll('.destino-bus').length")      # los de Tus líneas (si hay): vuelven al cerrar
-    pag.focus(fila('E1'))
-    previo = ev("document.querySelector('#hoja-cuerpo').scrollTop")     # el foco pone la fila entera a la vista: ese es el scroll que debe volver (#386)
+    # Foco sin desplazar (#386): el scroll de 30 px es el que debe volver al cerrar; `pag.focus` ponía la fila entera a la vista y lo cambiaba
+    ev("document.querySelector('#cerca-lista li.salida[data-linea=\"E1\"] .salida-fila').focus({ preventScroll: true })")
     pag.keyboard.press('Enter')                 # con teclado: el foco debe ir a la píldora, no quedarse en body
     try:
         pag.wait_for_function(abierta + " === 'false' && !document.querySelector('#pildora-bus').hidden", timeout=3000)
@@ -513,7 +513,7 @@ def comprobar_seguir(pag, estado_humo, lengua, directo, capturas=None):
         fallos.append(f"Seguir: al cerrar el foco no vuelve a la fila de la que venías (en {ev('document.activeElement.tagName')}; filas {detalle})")
     maximo = ev("document.querySelector('#hoja-cuerpo').scrollHeight - document.querySelector('#hoja-cuerpo').clientHeight")
     scroll, restos = ev("document.querySelector('#hoja-cuerpo').scrollTop"), ev("document.querySelectorAll('.destino-bus').length")
-    if abs(scroll - min(previo, maximo)) > 1 or restos != previos:      # con el texto grande (zoom 1,2) el scroll es fraccionario: 29,999998 es 30
+    if abs(scroll - min(30, maximo)) > 1 or restos != previos:      # con el texto grande (zoom 1,2) el scroll es fraccionario: 29,999998 es 30
         fallos.append(f'Seguir: al cerrar no se conserva el scroll de la lista o queda el vehículo en el mapa (scroll {scroll} de {maximo}, vehículos {restos})')
     # 2) sin posición: recorrido discontinuo, «según horario», nunca un bus
     pag.click(fila('E7'))
@@ -6015,6 +6015,40 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
             foto('error')
         ctx.close()
         print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    # Sin permiso de ubicación, «Seleccionar en el mapa» y «Activar ubicación» no se pisan (#393: a 360 px en es se cortaban), con y sin
+    # Texto grande; cuenta la píldora que se ve (el ::before, 4 px más baja que el botón por arriba y por abajo)
+    for ancho in (360, 390):
+        for grande in (False, True):
+            donde = f'caja de Cerca ({lengua}, {ancho} px{", texto grande" if grande else ""}, sin ubicación)'
+            ctx = nav.new_context(viewport={'width': ancho, 'height': 740}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
+            pag = ctx.new_page()
+            pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                                content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+            pag.route(re.compile(r'/api/'), api)
+            pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+            pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+              localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
+            pag.goto(f'{base}/index.html', wait_until='load')
+            try:
+                try:
+                    pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                    pag.click('#bienvenida-todo')
+                except PlaywrightTimeout:
+                    pass
+                tocar(pag, '.pestana-app[data-vista="cerca"]')
+                pag.wait_for_selector('#od-mapa', state='visible', timeout=8000)
+                pag.wait_for_selector('#btn-ubicacion.pildora', state='visible', timeout=8000)
+                pag.wait_for_timeout(300)
+                c = pag.evaluate("""() => { const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+                  const p = r(document.querySelector('#od-mapa')), u = r(document.querySelector('#btn-ubicacion')); p.t += 4; p.b -= 4;
+                  return { pildora: p, ubicacion: u, pisan: p.l < u.r && u.l < p.r && p.t < u.b && u.t < p.b, dentro: p.l >= 0 && p.r <= innerWidth }; }""")
+                if c['pisan'] or not c['dentro']:
+                    fallos.append(f'{donde}: «Seleccionar en el mapa» pisa «Activar ubicación» o se sale ({c})')
+                if capturas and ancho == 360:
+                    pag.screenshot(path=f'{capturas}/frontend-386-{lengua}-sin-{ancho}{"-grande" if grande else ""}-pildoras.png')
+            except PlaywrightTimeout as e:
+                fallos.append(f'{donde}: {e}')
+            ctx.close()
     return fallos
 
 
