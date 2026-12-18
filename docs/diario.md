@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Único intento de W: no cumple; P3 pasa al director (#385, #358)
+
+- **Qué:** el evaluador mide W en la ventana de investigación, con el mismo método que V1–V3 y con las huellas de semáforos iguales. W falla en:
+  - A: 8,37 paradas por km, frente a un tope de 8;
+  - esperas de más de 46 s: 0,50 %;
+  - error mediano: +5,4 m; p90: +19,6 m;
+  - MAPA-DETRÁS en la peor línea: +4,03 pp.
+
+  Cumple en la espera en parada (75 s, frente a un tope de 77) y en SALTO-CAMBIO (0,26 %, frente al 30,36 % de M). Según la adenda no se miden más variantes. Las opciones 2 y 3 de #358 quedan para el director.
+- **Revisor:** APROBADO. Las cifras coinciden con las salidas privadas, la medida repetida de M da lo mismo byte a byte y no hay datos por día ni fechas.
+- **Lectura para más adelante:** el 89 % de las esperas de más de 45 s empiezan con el GPS por detrás, justo en la parte de la guía cuyo redondeo no tiene prueba propia (nota del revisor en #383).
+
 ## 18/12/2026 — «Para qué sirve» en Información (0.86.0, #382; premios #331, punto 2 de la lista B)
 
 - **Qué:** frontend-fichas-1 añade la sección con hechos comprobables en el repositorio y enlaza las metas 11.2 y 16.10 de los ODS. Entran también las dos propuestas del probador en #380: Open Data Euskadi arriba y el interlineado de la lista de fuentes. «Privacidad» queda fuera hasta que decida el director, porque puede leerse como un texto legal.
