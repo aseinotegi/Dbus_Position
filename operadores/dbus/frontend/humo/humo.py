@@ -5784,10 +5784,6 @@ def comprobar_aviso_no_tapa_activar(nav, base, cache, lengua, capturas=None):
 # ==== fin #368 (3)
 
 
-if __name__ == '__main__':
-    sys.exit(main())
-
-
 # #386 (1): en iOS el teclado no encoge la página, solo `visualViewport`; Chromium sí la encoge, así que se simula con uno falso que
 # pierde `tec` px por abajo. Con el teclado, el campo activo y su primera sugerencia quedan dentro de lo visible y sin nada encima
 TECLADO_FALSO = """(() => { let tec = 0; const vv = new EventTarget();
@@ -5861,3 +5857,7 @@ def comprobar_teclado(nav, base, cache, lengua, capturas=None):
         ctx.close()
     print(f'{donde}: {len(fallos)} fallos')
     return fallos
+
+
+if __name__ == '__main__':
+    sys.exit(main())
