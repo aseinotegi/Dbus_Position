@@ -5,6 +5,7 @@
 import { esc, leerLS } from './util.js';
 import { claveFav, colorLinea, textoMinutos, conUbicacion, paradaDe, tonoSentido, destinoCorto, placaTono, anteriorDelCoche, apodoLinea, destinoDelSentido } from './salidas.js';
 import { crearSeguimiento } from './seguimiento.js';
+import { centrarEnVisible, ZOOM_UBICACION } from './centrar.js';
 
 const TRAMO_MAX_MIN = 20;          // más lejos, basta con el tiempo: el recorrido cruzaría media ciudad
 // F5 (#180): el mapa lo enseña todo salvo lo que elijas. Lo elegido se recuerda 3 h desde el último cambio (`plataforma.enMapa`: { t, claves })
@@ -234,7 +235,10 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
   }
 
   // Desde Líneas: «Ver en el mapa» (modo cerca) o «Ver recorrido completo». La línea se suma a las tuyas.
-  function verLineaEnMapa(d, modo = 'cerca') {
+  // Con `parada` (#391 E, una parada de «Todas las paradas»): el recorrido completo, sin encuadrar la línea entera; la parada en el
+  // centro de lo que se ve a zoom 17 y su ficha abierta. Con una línea en foco no se pintan las paradas generales: el recorrido sí
+  let turnoParada = 0;
+  function verLineaEnMapa(d, modo = 'cerca', { parada } = {}) {
     // Sustituye a la que hubiera: antes se iban sumando una encima de otra
     estado.vistas = [{ clave: claveFav(d), operador: d.operador, linea: d.linea, grupo: d.grupo, color: d.color }];
     estado.enMapa.clear();                    // las dos formas de poner líneas en el mapa no conviven
@@ -242,11 +246,22 @@ export function crearLineasMapa({ estado, L, mapa, vl, zoomDetalleParadas, fuera
     estado.detallesFav[claveFav(d)] = { d, cargado: Date.now() };
     cambiaronLineasMapa();
     abrirVista('mapa');
+    const mio = ++turnoParada;
+    if (parada) return verParadaDeLinea(d, parada, mio);
     const lim = L.latLngBounds([]);
     if (modo === 'completo') d.sentidos.forEach((s) => s.trazado.forEach((q) => lim.extend(q)));
     else (vl.cerca?.sentidos || []).forEach((s) => lim.extend([s.parada.lat, s.parada.lon]));
     if (estado.yo) lim.extend([estado.yo.lat, estado.yo.lon]);
     if (lim.isValid()) mapa.fitBounds(lim, { paddingTopLeft: [30, 120], paddingBottomRight: [70, 250], maxZoom: 16 });
+  }
+
+  // La ficha crece al cargar las salidas: se centra otra vez cuando ha cargado (si la persona sigue en el mapa y no ha tocado otra)
+  async function verParadaDeLinea(d, p, mio) {
+    const latlng = L.latLng(p.lat, p.lon);
+    centrarEnVisible(mapa, latlng, { zoom: ZOOM_UBICACION, animar: false });
+    await abrirParadaDe({ ...p, grupo: d.grupo, tipo: d.modo === 'bus' ? 'bus' : 'tren' });
+    const otra = estado.paradaAbierta && !estado.paradaAbierta.ids.includes(p.id);
+    if (mio === turnoParada && !otra && document.body.dataset.vista === 'mapa') centrarEnVisible(mapa, latlng, { zoom: ZOOM_UBICACION, animar: false });
   }
 
   // Desde Favoritos: poner una favorita en el mapa (varias a la vez). Vacía la línea de Líneas. Con `solo`, si la línea no estaba,

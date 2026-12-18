@@ -1473,3 +1473,10 @@ html.grande #vl-fallo { zoom: 1.2; }
   body.con-chincheta .aviso-breve { bottom: 150px; }      /* el aviso de ⌖ tapaba la barra */
 }
 /* ================================================================== #349 (chincheta.js y centrar.js): fin */
+/* ================================================================== #391 E (lineas.js): cada parada de «Todas las paradas», un botón */
+.vl-paradas li { grid-template-columns: minmax(0, 1fr) auto; }
+.vl-parada-ir { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 48px; width: 100%;
+  margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vl-parada-ir .vl-parada { overflow-wrap: anywhere; }
+.vl-parada-ir:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; border-radius: 6px; }
+/* ================================================================== #391 E: fin */
