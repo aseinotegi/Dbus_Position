@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.91.0] · 18/12/2026 · En Cerca, los resultados primero
+- «¿A dónde vas?» ocupa una sola línea y deja ver las opciones de viaje sin tener que bajar (#387).
+- La hora de salida se elige en un desplegable, «Salir a las…», en vez de ocupar la pantalla.
+- Desde la edición del viaje, «Atrás» te devuelve a los resultados.
+- Si hay un aviso largo, va en su propia línea y no tapa las opciones. Al tocar «Listo» con la hoja bajada, la primera opción siempre asoma.
+
+## [0.90.1] · 18/12/2026 · Las paradas de una línea se ven tocables
+- En «Todas las paradas y recorrido», cada parada lleva un «›» al final y responde en toda la fila (nombre, minutos o
+  flecha): se ve que se puede tocar para abrirla en el mapa (#391).
+
 ## [0.90.0] · 18/12/2026 · De la lista de paradas de una línea, directo al mapa
 - En «Líneas», dentro de una línea, «Todas las paradas y recorrido»: tocar cualquier parada abre el mapa con esa parada
   en el centro y su ficha abierta, sobre el recorrido de la línea. Atrás te devuelve a la lista tal como estaba (#391).

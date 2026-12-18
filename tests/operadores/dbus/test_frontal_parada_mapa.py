@@ -4,6 +4,7 @@ de capa.js, nunca history.back()) vuelve a la ficha como estaba; cambiar de pest
 debajo de los botones: si llega tarde, no los mueve. Se ejecutan lineas.js y lineasmapa.js en Node con un DOM mínimo."""
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -153,6 +154,15 @@ class TestParadaDeLineaEnMapa391(unittest.TestCase):
 
     def test_cada_parada_es_un_boton_con_nombre_accesible(self):
         self.assertEqual(self.lin['etiquetas'], [f'Ver Parada {i} en el mapa' for i in range(5)])
+
+    def test_cada_fila_dice_que_se_toca_con_un_signo_que_el_lector_no_lee(self):
+        filas = re.findall(r'<li>\s*<button class="vl-parada-ir"[\s\S]*?</li>', self.lin['html'])
+        self.assertEqual(len(filas), 5)
+        for f in filas:
+            self.assertRegex(f, r'<span class="vl-proximas">[\s\S]*</span>\s*<span class="vl-parada-flecha" aria-hidden="true">›</span>\s*</li>$',
+                             'el «›», al final de la fila y fuera del lector (propuesta del probador de #399)')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'\.vl-parada-ir::after \{ content: \'\'; position: absolute; inset: 0; \}', 'toda la fila es el botón')
 
     def test_tocar_una_parada_lleva_al_mapa_con_el_recorrido_y_esa_parada(self):
         self.assertEqual(self.lin['alMapa'][:1], [{'linea': 'E5', 'modo': 'completo', 'parada': 'dbus:102'}])
