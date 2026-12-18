@@ -275,6 +275,9 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
   - el nombre de la ventana.
 - **Aclaraciones del método** (17/12/2026, tras la revisión de #369, antes de medir ninguna variante): explican cómo
   calcula el código lo que ya estaba escrito. No cambian umbrales ni poblaciones.
+- **Elección en investigación** (18/12/2026): V1, V2 y V3 medidas con la regla de la adenda 1. Ninguna cumple todas
+  las condiciones, así que no hay veredicto. Cifras en
+  [la elección en investigación](E-2026-12-17-P3-variantes-investigacion.md).
 
 ## Aclaraciones del método (17/12/2026, tras la revisión de #369, antes de medir ninguna variante)
 

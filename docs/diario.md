@@ -7,6 +7,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Elección de P3 en investigación: ninguna variante cumple (#374, #358)
+
+- **Qué:** queda registrada la medida de V1–V3 en la ventana de investigación. V1 falla B y E; V2 y V3 fallan A, B y E. Por eso no se elige ninguna, y el plan sigue apagado.
+- **Revisor:** APROBADO. Un retoque aclaró de qué población es cada cifra de SALTO-CAMBIO.
+- **Después:** el investigador encontró las causas. El cambio 2 provoca saltos, la espera se reiniciaba con movimientos de menos de 5 m y el cambio 3 sube las paradas por km. Con eso propuso una sola variante, W, que va a la adenda 2 (#376) con un único intento. Si W no cumple, decide el director con las opciones de #358.
+
+## 18/12/2026 — Las variantes de P3 entran en la medida del evaluador (#373, #358)
+
+- **Qué:** el evaluador añade `--candidato plan:V1|V2|V3` a su medida. Reproduce la interfaz de #365 y deja M sin tocar. No cambia nada de la app ni sube versión.
+- **Revisor:** APROBADO, con «falla antes» en verde.
+
+## 18/12/2026 — Seguir un bus con la misma regla de Atrás que la chincheta (0.84.1, #372)
+
+- **Qué:** frontend-mapa-1 crea la utilidad `capa.js` (`crearCapaAtras`), con la regla que el director aprobó para la chincheta: marca con id, «libre» al cerrar y nunca `back()`. La usan `seguir.js` y `chincheta.js`. Cierra #366 y añade el «Haz clic» del ordenador de #368.
+- **Revisor:** APROBADO a la primera. Repitió sus guiones del historial de #355 sobre la rama y aceptó una entrada sin efecto por cada vuelta de «seguir, abrir la chincheta, cancelar».
+- **Probador:** APTO. A ese caso no se llega con la interfaz, porque subir la hoja cierra el seguimiento. Lo dejó anotado por si algún día se puede.
+- **Orden #371:** es el primer PR fusionado de la cola nocturna. La #368 sigue con frontend-cerca, que esperaba a este PR por compartir ficheros de pruebas.
+
 ## 17/12/2026 — Cerca en dos estados con chincheta (0.84.0, orden #349)
 
 - **Qué entra:** las cuatro piezas de la orden #349, fusionadas en orden: A #322 (origen único), B #356 (reposo) y, juntas, D #355 (chincheta) y C #361 (de dónde a dónde). D y C entran juntas porque D sola deja `i18n.js` en 402 líneas, por encima de su tope de 400, y C lo recorta. Sube a 0.84.0 y se entrega en un solo despliegue (#354).

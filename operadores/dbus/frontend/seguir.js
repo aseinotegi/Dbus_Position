@@ -6,6 +6,7 @@
 import { horaLocal } from './util.js';
 import { textoMinutos, tintaSobre, fondoLegible } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
+import { crearCapaAtras } from './capa.js';
 
 export const PASADO_CIERRA_MS = 20000;     // «ya ha pasado» se cierra solo si nadie lo toca
 
@@ -51,7 +52,9 @@ export function textosPildora(seg, { enVivo, repeticion = false, relojMs = null 
 
 export function crearSeguir({ estado, mapa, capas, fuera }) {
   const $ = (s) => document.querySelector(s);
-  let antes = null, foco = null, avisoTimer = null, empujado = false, ignorarPop = false;
+  let antes = null, foco = null, avisoTimer = null;
+  // Atrás cierra el seguimiento (capa.js, #366): una marca con id en el historial, nunca un back() desde el código
+  const capaAtras = crearCapaAtras('seguir', () => cerrar());
   const modoRepeticion = () => estado.datos?.modo === 'simulacion';
 
   const enVivo = () => !!estado.seguido && estado.seguido.posicion !== false && !!vehiculoQueViene(estado.seguido.grupo, estado.seguido.viaje, estado.datos, estado.trenes);
@@ -97,7 +100,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
       antes = { centro: mapa.getCenter(), zoom: mapa.getZoom(), pos: document.querySelector('#hoja-buses')?.dataset.pos };      // #349: la hoja vuelve a su altura
       foco = { parada: seg.parada, viaje: seg.viaje };       // la fila a la que volver (teclado y lectores de pantalla)
       capas.forEach((c) => mapa.removeLayer(c));
-      if (!empujado) { history.pushState({ seguir: true }, ''); empujado = true; }
+      capaAtras.abrir();
     }
     estado.seguido = { ...seg, tocado: false, encuadrado: false, encuadradoRuta: false, pasado: null };
     fuera.alternarHoja(false);
@@ -113,7 +116,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     clearTimeout(avisoTimer);
     const vuelta = vistaDeVuelta(estado.seguido.origen);
     estado.seguido = null;
-    if (empujado) { empujado = false; if (history.state?.seguir) { ignorarPop = true; history.back(); } }
+    capaAtras.cerrar();                     // sin Atrás: la entrada queda libre; con Atrás, capa.js ya la dio por cerrada
     capas.forEach((c) => c.addTo(mapa));
     fuera.repintar();
     $('#pildora-bus').hidden = true;
@@ -180,10 +183,6 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
       cerrar({ hoja: false, vista: false });
       fuera.abrirVista('lineas');
       fuera.abrirLinea(sg.operador, sg.linea);
-    });
-    window.addEventListener('popstate', () => {
-      if (ignorarPop) { ignorarPop = false; return; }
-      if (estado.seguido) { empujado = false; cerrar(); }
     });
     window.addEventListener('resize', ubicar);
     if (window.ResizeObserver) new ResizeObserver(ubicar).observe($('#hoja-buses'));
