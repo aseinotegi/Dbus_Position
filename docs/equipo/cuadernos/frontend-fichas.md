@@ -10,11 +10,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   clave de cada texto y atributo) y lanza `garaiz:idioma`; cada vista repinta lo suyo (app.js, hoja, Información, bienvenida). La
   recarga perdía la ubicación (Safari vuelve a pedir el permiso), lo abierto y el origen y destino. Texto nuevo que se ponga una vez
   al arrancar: o lo recoge `traducirPagina` (si es una clave entera) o su módulo escucha `garaiz:idioma`.
-- **Líneas, #391**: «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` y el refresco compara con
-  `cercaPintado` (PR A). Desde la parte E va **debajo de Horarios**: al llegar tarde bajaba 103 px los botones bajo el dedo.
-  Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
-  centra con `centrarEnVisible` (centrar.js) a zoom 17 al abrir y otra vez cuando la ficha ha cargado (crece y tapa la parada).
-  Atrás: capa `'parada-linea'`; la vista oculta pierde el scroll, así que se guarda y se repone, y el foco vuelve al botón.
+- **Catálogo partido**: el motor en `i18n.js` y los textos en `i18n-eu.js` e `i18n-en.js` (scripts clásicos, cargados antes). Una clave
+  nueva va en los dos con la misma clave; las pruebas leen los tres con `texto_i18n()`, y los arneses de Node los cargan en ese orden.
+- **Líneas, #391**: «Cerca de ti» va debajo de Horarios (al llegar tarde bajaba los botones bajo el dedo). Cada parada de «Todas
+  las paradas» → `verLineaEnMapa(d, 'completo', { parada })` con `centrarEnVisible` a zoom 17, dos veces (al abrir y al cargar la
+  ficha). Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **«Cómo de bien acertamos»** (#316): `precision-publica.json` del frontal es copia byte a byte del del evaluador (docs/ no se
   sirve; una prueba exige que sean idénticos). Valores en bruto, formato aquí; sin datos válidos la sección queda oculta. Se pide al
   abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
@@ -37,7 +37,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
-- **Información no usa i18n.js** (HTML con `<span lang>`; i18n.js a 399/400): frases con ranuras `data-precision` por lengua. Nada de
+- **Información no usa el catálogo de i18n** (HTML con `<span lang>`): frases con ranuras `data-precision` por lengua. Nada de
   `<section>` dentro de `#vista-info` (test_frontal corta Información en el primer `</section>`), y en informacion.js solo
   `document.querySelector` y `globalThis.location?.` (su arnés no tiene más). Chromium no trae Intl para «eu»: fechas y números a mano.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no

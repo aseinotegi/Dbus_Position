@@ -31,7 +31,7 @@ const ctx = {
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(dir + '/i18n.js', 'utf8') + '\nglobalThis.__i = { t: (k) => t(k), idioma: () => idioma, traducirPagina, cambiarIdioma };', ctx);
+vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(dir + '/' + f, 'utf8')).join('') + '\nglobalThis.__i = { t: (k) => t(k), idioma: () => idioma, traducirPagina, cambiarIdioma };', ctx);
 const i = ctx.__i, foto = () => ({ idioma: i.idioma(), lang: ctx.document.documentElement.lang, marca: ctx.document.documentElement.dataset.idioma,
   t: i.t('Activar ubicación'), pestana: nodos.pestana.nodeValue, aviso: nodos.aviso.nodeValue, propio: nodos.propio.nodeValue,
   suelto: nodos.suelto.nodeValue, buscador: buscador.attrs.placeholder });

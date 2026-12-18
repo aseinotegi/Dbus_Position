@@ -12,13 +12,21 @@ from pathlib import Path
 
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
+# Catálogo de textos: el motor (i18n.js) y sus diccionarios por lengua, que index.html carga antes que él
+CATALOGO_I18N = ('i18n-eu.js', 'i18n-en.js', 'i18n.js')
+
+
+def texto_i18n():
+    """Los tres ficheros del catálogo, juntos: las pruebas de claves y traducciones valen para todos."""
+    return ''.join((FRONTAL / f).read_text(encoding='utf-8') for f in CATALOGO_I18N)
+
 
 MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
-    """app.js y los módulos que cuelgan de él, juntos (menos i18n.js y planifica.js, que tienen sus propias pruebas)."""
-    return '\n'.join(f.read_text(encoding='utf-8') for f in sorted(FRONTAL.glob('*.js')) if f.name not in ('i18n.js', 'planifica.js'))
+    """app.js y los módulos que cuelgan de él, juntos (menos el catálogo de i18n y planifica.js, que tienen sus propias pruebas)."""
+    return '\n'.join(f.read_text(encoding='utf-8') for f in sorted(FRONTAL.glob('*.js')) if f.name not in ('planifica.js',) + CATALOGO_I18N)
 
 
 class TestEstilo(unittest.TestCase):
@@ -298,7 +306,7 @@ class TestPagina(unittest.TestCase):
         # no, saldría en castellano con la app en euskera sin que nadie lo note
         js = frontend_js()
         self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         claves = set(re.findall(r"'([^']*)':\s*'", i18n.split('const EU = {')[1].split('};')[0]))
         usadas = set(re.findall(r"\btr?\('([^']+)'", js))
         for par in (re.findall(r"\btn\([^,]+,\s*'([^']+)',\s*'([^']+)'", js)
@@ -363,7 +371,7 @@ class TestPagina(unittest.TestCase):
         for texto in ("`Hizkuntza / Idioma / Language: ${IDIOMAS[idioma]}`", "e.key === 'Escape'", "boton.focus()", "e.preventDefault()",
                       "cambiarIdioma(b.dataset.idioma)"):
             self.assertIn(texto, js)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertIn("localStorage.setItem('plataforma.idioma', nuevo);", i18n, 'elegir guarda el idioma')
         self.assertNotIn('location.reload()', i18n, '#400: cambiar de idioma no recarga (perdía la ubicación en uso y lo abierto)')
         self.assertIn("localStorage.getItem('plataforma.idioma')", i18n, 'la detección automática no cambia')
@@ -412,14 +420,14 @@ class TestPagina(unittest.TestCase):
         self.assertIn('esc(textoAviso(a))', lista, 'el texto del operador se escapa')
         self.assertIn('rel="noopener"', lista)
         self.assertIn(r'/^https:\/\//.test(url)', lista, 'solo enlaces https')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ("'Avisos': 'Oharrak'", "'Más información':", "'{n} avisos':"):
             self.assertIn(clave, i18n)
 
     def test_ingles_completo_y_texto_grande(self):
         # Competencia C3 (8/12/2026): inglés para quien visita Gipuzkoa y texto grande, como Euskadi Go
         literal = r"'((?:[^'\\]|\\.)*)'"
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
 
         def claves(nombre):
             cuerpo = i18n.split(f'const {nombre} = {{')[1].split('\n};')[0]
@@ -590,7 +598,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
   // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
-  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  for (const f of ['i18n-eu.js', 'i18n-en.js', 'i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     if (!fs.existsSync(`${dir}/${f}`)) continue;
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{[^}]*\} from .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
@@ -731,7 +739,7 @@ const tDe = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] },
     document: { documentElement: { dataset: {}, classList: { add() {} } } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(dir + '/i18n.js', 'utf8') + '\nglobalThis.__t = t;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(dir + '/' + f, 'utf8')).join('') + '\nglobalThis.__t = t;', ctx);
   return ctx.__t;
 };
 const AHORA = Date.parse('2026-12-14T10:00:00Z');
@@ -1174,7 +1182,7 @@ class TestDatosYFuentes312(unittest.TestCase):
 
     def test_el_pie_del_mapa_nombra_el_catalogo_y_lleva_a_datos_y_fuentes(self):
         mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertIn("`<a href=\"#\" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`", mapa)
         self.assertIn('addAttribution(credito', mapa)
@@ -2244,7 +2252,7 @@ class TestListaDePilaJs(unittest.TestCase):
         self.assertIn('Abrir la parada: ', self.s['uls'][0])
 
     def test_la_cadena_nueva_esta_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave, eu, en in (('{n} paradas aquí', '{n} geltoki hemen', '{n} stops here'),
                               ('{n} paradas aquí: {lista}', '{n} geltoki hemen: {lista}', '{n} stops here: {lista}')):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
@@ -2684,7 +2692,7 @@ class TestBiciOperadoresJs(unittest.TestCase):
         # El comportamiento (visible, de 44 px y sin solaparse en cada vista) lo exige el humo en un navegador real
         mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
         self.assertIn("attributionControl.setPosition('topright')", mapa, 'la «i» va arriba, donde no la tapan hojas ni fichas')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertIn("'Mapa ©': 'Map ©'", i18n)
 
     def test_trazados_espera_creciente_con_tope_y_paradas_de_la_linea(self):
@@ -2778,7 +2786,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertIn('r.status === 503', lineas)
         self.assertNotIn('7 días', lineas)
         self.assertNotIn('fechaLocal', lineas)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ("'Sin servicio hoy · horario del {d}'", "'Esta línea no tiene servicio en los próximos días.'", "'Estamos preparando la línea: vuelve a intentarlo en un momento.'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
@@ -2788,7 +2796,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertIn("t('Búhos')", lineas)
         self.assertIn('htmlNotaBuho(d)', lineas)
         self.assertIn('esBuho(l)', (FRONTAL / 'favoritas.js').read_text(encoding='utf-8'))
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ("'Búhos'", "'Solo madrugadas de fin de semana y festivos'", "'Próximo servicio: {d}'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
@@ -2943,7 +2951,7 @@ class TestTusParadasJs(unittest.TestCase):
         self.assertLess(favoritos.index('id="fav-paradas"'), favoritos.index('id="fav-lineas"'), 'paradas primero, líneas después')
 
     def test_tus_paradas_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas',
                       'No se pudo guardar la parada en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
@@ -3373,7 +3381,7 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual(self.s['favoritos']['cercaFocoPropio'], 'fila', 'una fila oculta de Favoritos con el mismo viaje no roba el foco de Cerca')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Ver en el mapa: {fila}', 'Abrir la parada: {fila}', 'Ya ha pasado · seguir el siguiente ({n} min)', 'Ya ha pasado',
                       'Sin posición en directo · según horario {hora}', 'Sin posición en directo · según horario'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
@@ -3523,7 +3531,7 @@ class TestFavoritasPreparacion(unittest.TestCase):
         self.assertEqual(self.s['unir'], ['L1', 'L2', 'L3'])
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
@@ -3876,7 +3884,7 @@ class TestFavoritosJs(unittest.TestCase):
         self.assertNotIn('cerca-tus', html, 'Cerca ya no trae «Tus paradas» arriba')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Favoritos', 'Toca la ★ en una parada para tenerla aquí.', 'Toca la ★ en la ficha de una línea para tenerla aquí.', 'Viendo en el mapa',
                       'Ver tus favoritos', 'Tus paradas y líneas guardadas están ahora en Favoritos', 'Ver', 'Deshacer', 'Parada quitada', 'Línea quitada',
                       'No caben {n} más: máximo {max} líneas.'):
@@ -3891,7 +3899,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
   globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 };
@@ -4121,7 +4129,7 @@ class TestFavoritosRevision(unittest.TestCase):
 
     def test_el_vacio_total_lleva_titulo_frase_y_dos_botones(self):
         vacio = self.s['vacioTotal']
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertEqual(re.findall(r'<button class="([\w-]+)" data-ir="(\w+)">([^<]+)</button>', vacio),
                          [('boton-verde', 'cerca', 'Ver paradas cerca'), ('boton-borde', 'lineas', 'Ver líneas')], 'el primario abre Cerca; el secundario, Líneas')
         self.assertIn('<h2 tabindex="-1">Aquí estarán tus paradas y tus líneas</h2>', vacio)
@@ -4380,7 +4388,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8'), ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join(''), ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
 };
 poner('es');
@@ -4607,7 +4615,7 @@ RETIRADOS_386 = ('cerca-donde', 'cerca-usar-yo', 'cerca-reintentar', 'cerca-acci
 def sin_retirados_386(prueba, motivo):
     html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
     prueba.assertEqual([x for x in RETIRADOS_386 if f'id="{x}"' in html], [], motivo)
-    i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+    i18n = texto_i18n()
     prueba.assertEqual([x for x in ('Usar mi ubicación', 'Volver a buscar mi ubicación') if f"'{x}':" in i18n], [], motivo)
 
 
@@ -4848,7 +4856,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8'), ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join(''), ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
 };
 poner('es');
@@ -5538,7 +5546,7 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual((eu['zona'], en['zona']), ('Gutxi gorabeherako eremua', 'Approximate area'))
 
     def test_los_textos_de_la_pila_294_estan_en_las_tres_lenguas(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         # #349 C: el selector viejo se fue (sus textos, también); quedan los de la chincheta y la zona aproximada
         for clave in ('Confirmar', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
             for nombre in ('EU', 'EN'):
@@ -5552,7 +5560,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
   globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 };
@@ -5894,7 +5902,7 @@ class TestEnElMapaF5(unittest.TestCase):
         self.assertEqual(en['nota'], 'Choose which ones to show on the map. With none, the map shows everything.')
         self.assertEqual((eu['quitar'], en['quitar']), ('Kendu mapatik: 29, 9', 'Remove from the map: 29, 9'))
         self.assertEqual((eu['toast'], en['toast']), ('Mapak dena erakusten du berriro', 'The map shows everything again'))
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertNotIn("'Oculta':", i18n)
         self.assertNotIn("'Tus líneas ›':", i18n)
 
@@ -5914,7 +5922,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
   globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 };
@@ -6346,7 +6354,7 @@ class TestADondeVas203(unittest.TestCase):
         self.assertIn("t('Salir ahora')", js)
 
     def test_los_textos_fijos_de_a_donde_vas_estan_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         eu, en = (i18n.split(f'const {d} = {{')[1].split('\n};')[0] for d in ('EU', 'EN'))
         for texto in ('¿A dónde vas?', 'Borrar el destino', 'Cuándo', 'Salir ahora', 'Listo', 'Dentro de 30 minutos',
                       'Dentro de 1 hora', 'Salir a las…', 'Hora de salida', 'Ver el primero del día siguiente', 'Desde', 'Día'):
@@ -6475,7 +6483,7 @@ const dir = process.argv[2];
 const caja = { localStorage: { getItem: () => null }, navigator: { languages: ['es'] },
   document: { documentElement: { classList: { add() {} }, dataset: {} } } };
 vm.createContext(caja);
-vm.runInContext(readFileSync(dir + '/i18n.js', 'utf8') + '\n;globalThis.__dic = { eu: EU, en: EN };', caja);
+vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => readFileSync(dir + '/' + f, 'utf8')).join('') + '\n;globalThis.__dic = { eu: EU, en: EN };', caja);
 const DIC = { es: {}, ...caja.__dic };
 globalThis.idioma = 'es';
 globalThis.t = (k, p) => { let s = DIC[globalThis.idioma][k] || k; if (p) s = s.replace(/\{(\w+)\}/g, (_, a) => p[a] ?? ''); return s; };
@@ -7790,7 +7798,7 @@ const fs = await import('fs'), vm = await import('vm');
 const raiz = process.argv[2];
 const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? 'es' : null) }, navigator: { languages: ['es'] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
 globalThis.t = (k, p) => ctx.t(k, p);
 globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -8449,7 +8457,7 @@ class TestCercaReposo349(unittest.TestCase):
         self.assertIn("nota.classList.toggle('sr', callada)", cerca, 'desde tu ubicación la nota («Cerca de ti») solo la oye el lector')
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Mostrar la lista', 'Ampliar la lista', 'Recoger la lista', 'a {h}', '{h} a pie'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
 
@@ -8915,7 +8923,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertRegex(css, r'\.adv-reciente \{[^}]*min-height: 44px')
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Seleccionar en el mapa', 'Confirmar', 'Destinos recientes',
                       'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
                       'Mueve el mapa para elegir el punto'):
@@ -8946,7 +8954,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertIn('aria-describedby="chincheta-ayuda"', barra.group(0))
         self.assertIn('<p class="sr" id="chincheta-ayuda">Mueve el mapa para elegir el punto</p>', barra.group(1))
         # Lo de la chincheta que se arrastraba se fue con #390: ni sus textos ni su estilo
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for muerta in ('Toca el mapa donde estás', 'Haz clic en el mapa donde estás', 'Chincheta: muévela con las flechas', 'Estoy aquí'):
             self.assertNotIn(f"'{muerta}'", i18n, muerta)
         self.assertNotIn('.chincheta-marca', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
@@ -9088,7 +9096,7 @@ class TestMarcaGaraiz(unittest.TestCase):
                                        ('name', 'apple-mobile-web-app-title', nombre), ('property', 'og:title', nombre),
                                        ('property', 'og:site_name', nombre), ('property', 'og:description', lema)):
             self.assertEqual(self.meta(atributo, clave), valor, clave)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertEqual(i18n.count(f"'{lema}': "), 2, 'el lema, traducido al euskera y al inglés')
 
     def test_logos_e_iconos_existen_con_su_tamano(self):
