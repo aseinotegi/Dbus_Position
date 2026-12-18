@@ -1840,7 +1840,8 @@ def comprobar_seguir_favoritos(pag, estado_humo, lengua, directo, con_ubicacion,
 
 def comprobar_sin_peticiones_de_favoritas(pag, estado_humo, con_ubicacion):
     """F2 (#159): con otra pestaña abierta no se piden las salidas de las paradas guardadas (solo Favoritos las refresca). Sin
-    ubicación: con ella, Cerca refresca por detrás su propia lista con las mismas peticiones (lo cubren las pruebas unitarias)."""
+    ubicación: con ella, Cerca refresca por detrás su propia lista con las mismas peticiones (lo cubren las pruebas unitarias). Lo mismo con
+    un lugar elegido: si Cerca tiene lista, en Cerca no se cuenta (su refresco de 20 s caía en la ventana una vez de cada 7, #391)."""
     fallos = []
     if con_ubicacion:
         return fallos
@@ -1848,6 +1849,8 @@ def comprobar_sin_peticiones_de_favoritas(pag, estado_humo, con_ubicacion):
         tocar(pag, f'.pestana-app[data-vista="{vista}"]')
         pag.wait_for_function('v => document.body.dataset.vista === v', arg=vista, timeout=3000)
         pag.wait_for_timeout(300)
+        if vista == 'cerca' and pag.evaluate('!!window.estado.cerca'):
+            continue                   # con el lugar guardado de `comprobar_lugar_elegido`, Cerca refresca su lista cada 20 s (como con ubicación)
         antes = estado_humo['parada']
         pag.wait_for_timeout(2500)
         if estado_humo['parada'] != antes:

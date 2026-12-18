@@ -28,8 +28,7 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
   (`Retry-After`), como mucho `MAX_REINTENTOS` (8). `comprobar_reintentos_plan` cuenta las peticiones exactas.
-- **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son; cada capa en su pane (#217); el humo nunca da `None` (#256).
-- **Madrugada y hora pasada** (#204, #247): 24:21 es 00:21 «(+1 día)»; hora pasada → mañana; «Actualizar» con el momento pasado → «Ahora».
+- **Respuestas viejas** (#209): turno `v.pedida`; «en directo» solo si todos lo son (#217, #256). **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)».
 - **Viajes y textos largos** (#209): 360–412 px, letra grande, CPU frenada, nombres reales en eu; ≥ 48/44 px sin solapes.
 - **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px
   sobre el borde** (margen negativo, #387): un marcador o botón justo encima de la hoja no se puede tocar en esa franja (la píldora del bus, z 700, sí).
@@ -75,6 +74,7 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
 - **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError`). Probar `humo.py` como guion; importarlo lo esconde.
   **Quitar una comprobación por obsoleta obliga a cubrir su riesgo de otra forma** (revisor de #397: la de #234, aviso largo sobre la primera opción).
 - **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN`, #386): comprobar que el arnés falla con el código roto.
-- **Reutilizar una clase arrastra sus reglas** (#386, humo completo): las filas fijas con `lugar-lista` paraban Escape como si fueran sugerencias.
+- **Reutilizar una clase arrastra sus reglas** (#386): las filas con `lugar-lista` paraban Escape. **Un fallo suelto del humo se compara con
+  main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s; caía en la ventana de 2,8 s una de cada 7 pasadas.
 - **Navegador con turno** (choques el 17/12 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden.
-- «Falla antes»: fallan TODAS las nuevas (también las adaptadas; #361), y por aserción: un `split()[1]` sin `assertIn` antes da IndexError (#387). Tres idiomas (#209).
+- «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).
