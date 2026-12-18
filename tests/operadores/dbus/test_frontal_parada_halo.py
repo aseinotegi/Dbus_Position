@@ -62,6 +62,26 @@ await par.abrirTarjeta([400, 0], async () => { hoja.getBoundingClientRect = () =
 console.log(JSON.stringify({ yParada: mapa.latLngToContainerPoint([400]).y, bordeFicha: hoja.getBoundingClientRect().top }));
 """
 
+# Probador de #409: con el enlace ?parada=135 (QR de la marquesina) la parada quedaba bajo su ficha a 360×640. abrirParadaDelEnlace iba a la
+# parada con un zoom animado que acababa después de cargar la ficha y recentraba la parada en el mapa, deshaciendo dejarVisible. El mapa
+# falso hace lo mismo que Leaflet: una vista animada vuelve a centrar la parada al acabar su animación
+HARNES_ENLACE = HARNES_MOVIL.split("const { crearParadas }")[0].replace("setView() {},", "setView: (c, z, o) => { if (!o || o.animate !== false) animada = true; else desplazado = 0; },") + r"""
+let animada = false;
+globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ id: '135', nombre: 'Boulevard', grupos: [{ linea: '28', destino: 'Amara', pasos: [{ minutos: 4, origen: 'gps' }] }] }) });
+const { crearParadas } = await import(process.argv[2] + '/paradas.js');
+const hoja = document.querySelector('#hoja-parada');
+const cuerpo = document.querySelector('#hoja-parada-cuerpo');
+let html = '';
+Object.defineProperty(cuerpo, 'innerHTML', { get: () => html, set: (v) => { html = v; if (v.includes('parada-card')) hoja.getBoundingClientRect = () => ({ top: 800 - 460 }); } });
+const par = crearParadas({ estado: { seleccion: new Set(), todas: [{ id: 'dbus:135', nombre: 'Boulevard', lat: 400, lon: 0, grupo: 'dbus', tipo: 'bus' }] }, L, mapa,
+  params: new URLSearchParams('parada=135'), verGrupo: () => true, lineaFoco: () => null, lineasActivas: () => [], avisosParada: () => [], htmlAvisosTarjeta: () => '',
+  etiquetaSalida: () => '', enfocarBus: () => {}, tus: { ponerEstrella() {} }, alAbrir() {} });
+par.abrirParadaDelEnlace();
+await new Promise((r) => setTimeout(r, 50));
+if (animada) desplazado = 0;                         // acaba la animación del zoom: la parada, otra vez en el centro
+console.log(JSON.stringify({ yParada: mapa.latLngToContainerPoint([400]).y, bordeFicha: hoja.getBoundingClientRect().top, cargada: html.includes('parada-card') }));
+"""
+
 
 class TestHaloParadaElegida(unittest.TestCase):
     _salida = None
@@ -106,6 +126,19 @@ class TestParadaSobreSuFicha(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         v = json.loads(r.stdout.strip().splitlines()[-1])
         self.assertLessEqual(v['yParada'], v['bordeFicha'] - 40, f'la parada (y su halo), a la vista sobre la ficha: {v}')
+
+
+    def test_con_el_enlace_de_la_parada_tambien_queda_por_encima_de_su_ficha(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            guion = Path(d) / 'enlace.mjs'
+            guion.write_text(HARNES_ENLACE, encoding='utf-8')
+            r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        v = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertTrue(v['cargada'], v)
+        self.assertLessEqual(v['yParada'], v['bordeFicha'] - 40, f'con ?parada=, la parada (y su halo) sobre la ficha: {v}')
 
 
 if __name__ == '__main__':
