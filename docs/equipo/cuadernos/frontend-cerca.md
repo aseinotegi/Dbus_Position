@@ -71,10 +71,10 @@ rejillas de markercluster, en `frontend-mapa.md`.
 - **Lo que flota en el mapa se mide contra los controles de cada estado** (#368, probador): la píldora «Activar ubicación» quedaba tapada por
   el aviso de zoom; en el móvil va debajo (68 px). `comprobar_aviso_no_tapa_activar` mide contra `'.controles .control, .leaflet-control-attribution'`.
 - **El teclado de iOS no encoge la página, solo `visualViewport`** (#386, el director en su iPhone): la hoja pegada al fondo quedaba debajo y se
-  escribía a ciegas. `huecoTeclado` (hoja.js) la sube al borde del teclado; Chromium sí encoge: el humo `comprobar_teclado` usa un `visualViewport` falso.
-- **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError` en la CI). Se prueba ejecutando `humo.py` como guion
-  (`python humo.py --lengua eu --con-ubicacion`); importarlo como módulo esconde el fallo.
+  escribía a ciegas. `huecoTeclado` (hoja.js) la sube; Chromium sí encoge: `comprobar_teclado` usa un `visualViewport` falso y **cubre Texto grande
+  a 360 y 390** (probador de #389: Destino salía por arriba; `ResizeObserver`). Una relajación del humo, acotada al caso justo (revisor de #389).
+- **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError`). Probar `humo.py` como guion; importarlo lo esconde.
 - **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN` en vez de `od.`, #386): la prueba pasaba sin probar.
   Comprobar que el arnés falla con el código roto (la guarda de #361 rota da 290 violaciones en `guardaTodos`; sana, 0).
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
-- «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).
+- «Falla antes»: fallan TODAS las nuevas (también las adaptadas; #361). Tres idiomas (#209).

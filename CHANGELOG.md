@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.87.1] · 18/12/2026 · En el iPhone, el teclado ya no tapa lo que escribes
+- En «¿A dónde vas?», al escribir el origen o el destino en el iPhone, el teclado tapaba el campo y las sugerencias y se
+  escribía a ciegas. Ahora el panel sube hasta el borde del teclado: ves lo que escribes y puedes tocar las sugerencias,
+  también con «Texto grande». Al cerrar el teclado, todo vuelve a su sitio. En el ordenador no cambia nada (#386).
+
 ## [0.87.0] · 18/12/2026 · Elegir en el mapa como en Uber: la chincheta sale ya en el centro
 - Al elegir tu sitio en el mapa, la chincheta aparece al instante, fija en el centro. Mueves el mapa por debajo, el
   nombre del sitio cambia mientras lo mueves y confirmas con el botón. Antes había que tocar el mapa para que cayera.

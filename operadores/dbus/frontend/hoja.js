@@ -108,6 +108,11 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   ['resize', 'scroll'].forEach((e) => globalThis.visualViewport?.addEventListener(e, pedirTeclado));
   document.addEventListener?.('focusin', pedirTeclado);
   document.addEventListener?.('focusout', pedirTeclado);
+  // Lo de encima del campo puede cambiar de alto después de desplazar la hoja (con «Texto grande», al elegir el origen; probador de #389)
+  if (typeof globalThis.ResizeObserver === 'function') {
+    const vigia = new globalThis.ResizeObserver(() => { if ($('#hoja-buses').classList.contains('teclado')) pedirTeclado(); });
+    [...($('#hoja-cuerpo')?.children || [])].forEach((e) => vigia.observe(e));
+  }
   ponerAsa();
   ancho.addEventListener('change', ponerAsa);
   globalThis.visualViewport?.addEventListener('resize', ajustarReposo);
