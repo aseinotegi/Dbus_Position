@@ -265,6 +265,18 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     vistaFicha = null;
   }
 
+  // Propuesta del probador (#399): la parada de la ficha abierta (tocada en el mapa o elegida desde Líneas) lleva un halo discreto, como
+  // la parada seguida en Cerca, para distinguirla de las demás del recorrido. Debajo de las marcas (pane «tramos»): no tapa ni se toca
+  let halo = null;
+  function marcarElegida(ids) {
+    halo?.remove();
+    halo = null;
+    const p = ids.length ? estado.todas.find((x) => ids.includes(x.id)) : null, L = globalThis.L;
+    if (!p || !L) return;
+    halo = L.marker([p.lat, p.lon], { pane: 'tramos', interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'parada-elegida', iconSize: [52, 52], iconAnchor: [26, 26], html: '' }) }).addTo(mapa);
+  }
+
   // Lo último que llegó de la parada que sigues: minutos al día, o «ya ha pasado» con el siguiente a un toque
   function alSalidas(parada, d) {
     const sg = estado.seguido;
@@ -306,7 +318,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     $('#panel-cerca').addEventListener('click', alTocar);
     // La ficha de parada (hoja en el móvil, ventana de Leaflet en el ordenador, que no deja subir los clics): en captura
     document.addEventListener?.('click', (e) => { const li = e.target.closest?.('li.salida[data-ficha]'); if (li && e.target.closest('.salida-fila')) alTocarFicha(li); }, true);
-    document.addEventListener?.('garaiz:ficha', (e) => alCambiarFicha(e.detail?.ids || []));
+    document.addEventListener?.('garaiz:ficha', (e) => { marcarElegida(e.detail?.ids || []); alCambiarFicha(e.detail?.ids || []); });
     $('#vista-favoritos')?.addEventListener('click', alTocar);
     $('#pb-cerrar').addEventListener('click', () => cerrar());
     $('#pb-siguiente').addEventListener('click', seguirSiguiente);

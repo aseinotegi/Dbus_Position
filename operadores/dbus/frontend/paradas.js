@@ -349,7 +349,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       activarEnlacesBus(cuerpo);
       tus.ponerEstrella(cuerpo, parada);
       alMostrar?.(cuerpo);
-      if (alMostrar) dejarVisible(latlng);
+      dejarVisible(latlng);                // la ficha crece al cargar: su parada (y su halo) por encima de ella
     } catch {
       if (mio !== turno) return;
       cuerpo.innerHTML = `<p class="sin-pasos">${t('No se pudo cargar la parada.')}</p>`;
