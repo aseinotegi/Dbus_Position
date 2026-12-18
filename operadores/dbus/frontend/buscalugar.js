@@ -87,6 +87,7 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, 
       recuento.textContent = t('No se pudo buscar. Inténtalo de nuevo.');
     }
   }
+  globalThis.addEventListener?.('garaiz:idioma', () => { if (!lista.hidden && input.value.trim()) buscar(input.value.trim()); });   // #400: avisos, en la lengua nueva
   input.addEventListener('input', () => {
     elegidos.delete(input.id);
     alEscribir?.();

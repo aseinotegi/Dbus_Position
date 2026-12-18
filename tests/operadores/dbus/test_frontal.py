@@ -364,7 +364,8 @@ class TestPagina(unittest.TestCase):
                       "cambiarIdioma(b.dataset.idioma)"):
             self.assertIn(texto, js)
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        self.assertIn("localStorage.setItem('plataforma.idioma', nuevo);\n  location.reload();", i18n, 'elegir guarda y recarga como antes')
+        self.assertIn("localStorage.setItem('plataforma.idioma', nuevo);", i18n, 'elegir guarda el idioma')
+        self.assertNotIn('location.reload()', i18n, '#400: cambiar de idioma no recarga (perdía la ubicación en uso y lo abierto)')
         self.assertIn("localStorage.getItem('plataforma.idioma')", i18n, 'la detección automática no cambia')
 
     def test_cada_hora_dice_de_donde_sale(self):
@@ -1175,7 +1176,8 @@ class TestDatosYFuentes312(unittest.TestCase):
         mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        self.assertIn("addAttribution(`<a href=\"#\" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`)", mapa)
+        self.assertIn("`<a href=\"#\" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`", mapa)
+        self.assertIn('addAttribution(credito', mapa)
         self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Datuak: Open Data Euskadi · Moveuskadi'", i18n)
         self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Data: Open Data Euskadi · Moveuskadi'", i18n)
         self.assertIn("getElementById('info-datos')", mapa, 'el enlace lleva a la sección, no al principio de Información')

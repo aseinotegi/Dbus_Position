@@ -1498,6 +1498,21 @@ html.grande #vl-fallo { zoom: 1.2; }
   body.con-chincheta .aviso-breve { bottom: 150px; }      /* el aviso de ⌖ tapaba la barra */
 }
 /* ================================================================== #349 (chincheta.js y centrar.js): fin */
+/* ================================================================== #391 C2 (seguir.js y paradas.js): inicio */
+/* La ficha de parada con una línea elegida: como mucho el 45 % del alto (el mapa enseña el bus y su recorrido), con desplazamiento dentro */
+body.ficha-con-bus .hoja-parada { max-height: 45%; }
+body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-height: 45vh; overflow-y: auto; }
+.salida-fila[aria-pressed="true"] { background: var(--fondo); box-shadow: inset 4px 0 0 var(--primario); border-radius: 8px; }
+.ficha-estado { margin: 8px 0 0; font-weight: 700; font-size: .95rem; line-height: 1.3; }
+.ficha-estado:empty { display: none; }
+/* ================================================================== #391 C2 (seguir.js y paradas.js): fin */
+/* #391: la línea de estado siempre a la vista, al pie de la ficha (la lista se desplaza por debajo); en el ordenador, la ventana
+   apartada al lado de la parada va sin pico */
+.ficha-estado { position: sticky; bottom: -16px; margin-bottom: -16px; padding: 8px 0 16px; background: var(--papel); box-shadow: 0 -1px 0 var(--linea-sep); }
+.leaflet-popup-content .ficha-estado { bottom: 0; margin-bottom: 0; padding-bottom: 4px; }
+.leaflet-popup.popup-parada.al-lado .leaflet-popup-tip-container { display: none; }
+/* Con una fila elegida, sin «Acerca el mapa para ver las paradas» (probador, #398; el director lo quita del todo en la parte B de #391) */
+body.ficha-con-bus .aviso-zoom { display: none; }
 /* ================================================================== #391 E (lineas.js): cada parada de «Todas las paradas», un botón */
 .vl-paradas li { grid-template-columns: minmax(0, 1fr) auto; }
 .vl-parada-ir { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 48px; width: 100%;
