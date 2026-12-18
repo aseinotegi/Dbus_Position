@@ -4,6 +4,9 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.94.1] · 18/12/2026 · La ficha de parada cabe con el panel de Líneas abierto
+- En pantallas de unos 900 px, si se abre el panel de Líneas con la ficha de una parada a la vista, la ficha vuelve a caber entera y ya no se corta por la derecha (Q42, #391).
+
 ## [0.94.0] · 18/12/2026 · Cómo de bien acertamos, a la vista
 - En Información hay una sección nueva, «Cómo de bien acertamos», con la medición del evaluador:
   - el error típico de nuestras previsiones de llegada;
