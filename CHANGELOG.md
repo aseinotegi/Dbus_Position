@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.93.0] · 18/12/2026 · En Cerca, dónde está tu bus
+- Al elegir una línea en Cerca, la píldora dice cuánto falta y a cuántas paradas está («3 min · a 2 paradas»), y el mapa encuadra el bus, el recorrido y tu parada (#391).
+- Si los minutos llegan en directo pero no hay posición del bus, lo dice: «Sin posición en directo».
+- En las estaciones de tren se habla de «tren» y «estación».
+
 ## [0.92.2] · 18/12/2026 · Mapa y Cerca más limpios
 - El mapa y Cerca solo enseñan lo que hace falta: errores, resultados vacíos y acciones imprescindibles (#391).
 - Los títulos y avisos de carga que no ayudaban siguen ahí solo para quien usa lector de pantalla.
