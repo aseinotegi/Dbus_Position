@@ -58,9 +58,9 @@ const EU = {
   'Cargando líneas…': 'Lineak kargatzen…', 'No se pudieron cargar.': 'Ezin izan dira kargatu.',
   '{g} · {n} líneas': '{g} · {n} linea', '{g} · 1 línea': '{g} · linea 1', 'Resultados · {n}': 'Emaitzak · {n}',
   'Tus paradas': 'Zure geltokiak', 'Quitar de tus paradas': 'Kendu zure geltokietatik', 'Añadir a tus paradas': 'Gehitu zure geltokietara',
-  'Sin salidas próximas': 'Ez dago hurbileko irteerarik', 'No se pudo guardar la parada en este móvil': 'Ezin izan da geltokia mugikor honetan gorde', 'Desde el punto elegido': 'Aukeratutako puntutik',
+  'Sin salidas próximas': 'Ez dago hurbileko irteerarik', 'No se pudo guardar la parada en este dispositivo': 'Ezin izan da geltokia gailu honetan gorde', 'Desde el punto elegido': 'Aukeratutako puntutik',
   'Máximo {n} paradas guardadas': 'Gehienez {n} geltoki gorde daitezke',
-  'Máximo {n} líneas guardadas': 'Gehienez {n} linea gorde daitezke', 'No se pudo guardar la línea en este móvil': 'Ezin izan da linea mugikor honetan gorde',
+  'Máximo {n} líneas guardadas': 'Gehienez {n} linea gorde daitezke', 'No se pudo guardar la línea en este dispositivo': 'Ezin izan da linea gailu honetan gorde',
   'Ver en el mapa: {fila}': 'Ikusi mapan: {fila}', 'Abrir la parada: {fila}': 'Ireki geltokia: {fila}',
   'Ya ha pasado · seguir el siguiente ({n} min)': 'Jada pasatu da · jarraitu hurrengoari ({n} min)', 'Ya ha pasado': 'Jada pasatu da',
   'Sin posición en directo · según horario {hora}': 'Zuzeneko kokapenik ez · ordutegiaren arabera {hora}', 'Sin posición en directo · según horario': 'Zuzeneko kokapenik ez · ordutegiaren arabera',
@@ -119,8 +119,8 @@ const EU = {
   'Consultando…': 'Kontsultatzen…', 'No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).': 'Ez dago autobusik argitaratuta une honetan hautapen honetarako (ordutegitik kanpo edo iturriaren akatsa).',
   'Cerca de {p}': '{p} ondoan', 'Bus {id}': 'Autobusa {id}', 'Mis líneas': 'Nire lineak',
   'Bus, tren y bici de Gipuzkoa, en tiempo real': 'Gipuzkoako autobusa, trena eta bizikleta, denbora errealean',
-  'Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.': 'Esteka kopiatu da: ireki beste mugikorrean zure gogokoak gehitzeko.',
-  'Copia este enlace y ábrelo en el otro móvil:': 'Kopiatu esteka hau eta ireki beste mugikorrean:', 'Esas favoritas ya las tenías.': 'Gogoko horiek bazenituen jada.',
+  'Enlace copiado: ábrelo en el otro dispositivo para añadir tus favoritas.': 'Esteka kopiatu da: ireki beste gailuan zure gogokoak gehitzeko.',
+  'Copia este enlace y ábrelo en el otro dispositivo:': 'Kopiatu esteka hau eta ireki beste gailuan:', 'Esas favoritas ya las tenías.': 'Gogoko horiek bazenituen jada.',
   'Añadida 1 favorita.': 'Gogoko 1 gehitu da.', 'Añadidas {n} favoritas.': '{n} gogoko gehitu dira.',
   // Planificador (aparcado)
   'Este navegador no da la ubicación aquí: escribe una parada o un municipio.': 'Nabigatzaile honek ez du hemen kokapena ematen: idatzi geltoki bat edo udalerri bat.',
@@ -139,7 +139,7 @@ const EU = {
   'Toca la ★ en una parada para tenerla aquí.': 'Ukitu ★ geltoki batean hemen izateko.', 'Toca la ★ en la ficha de una línea para tenerla aquí.': 'Ukitu ★ linea baten fitxan hemen izateko.',
   'Viendo en el mapa': 'Mapan ikusten', 'Ver tus favoritos': 'Ikusi zure gogokoak', 'Tus paradas y líneas guardadas están ahora en Favoritos': 'Gorde dituzun geltokiak eta lineak orain Gogokoak atalean daude',
   'Ver': 'Ikusi', 'Deshacer': 'Desegin', 'Parada quitada': 'Geltokia kendu da', 'Línea quitada': 'Linea kendu da', 'No caben {n} más: máximo {max} líneas.': 'Ez dira {n} gehiago sartzen: gehienez {max} linea.', 'No cabe 1 más: máximo {max} líneas.': 'Ez da 1 gehiago sartzen: gehienez {max} linea.',
-  'Aquí estarán tus paradas y tus líneas': 'Hemen egongo dira zure geltokiak eta lineak', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.': 'Ukitu geltoki edo linea baten ★ beti eskura izateko. Mugikor honetan bakarrik gordetzen dira.', 'Ver paradas cerca': 'Ikusi inguruko geltokiak', 'Ver líneas': 'Ikusi lineak',
+  'Aquí estarán tus paradas y tus líneas': 'Hemen egongo dira zure geltokiak eta lineak', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este dispositivo.': 'Ukitu geltoki edo linea baten ★ beti eskura izateko. Gailu honetan bakarrik gordetzen dira.', 'Ver paradas cerca': 'Ikusi inguruko geltokiak', 'Ver líneas': 'Ikusi lineak',
   // A9-1 (#176): Cerca desde un lugar elegido. Euskera pendiente de revisión humana (B6).
   'Sin tu ubicación: elige un lugar': 'Kokapenik gabe: aukeratu leku bat', 'Fuera de Gipuzkoa: elige un lugar': 'Gipuzkoatik kanpo: aukeratu leku bat', 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.': 'Ez dugu zure kokapena erabiltzeko baimenik. Ezarpenetan eman dezakezu; bitartean, aukeratu leku bat.', 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.': 'Ezin izan dugu zure kokapena lortu. Saiatu berriro edo aukeratu leku bat.', 'Aquí no se puede obtener la ubicación: elige un lugar.': 'Hemen ezin da kokapena lortu: aukeratu leku bat.', 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.': 'Gipuzkoatik kanpo zaude: aukeratu leku bat bertako geltokiak ikusteko.', 'Centro del mapa': 'Maparen erdigunea', '1 parada cerca del lugar elegido': 'Geltoki 1 aukeratutako lekuaren inguruan', '{n} paradas cerca del lugar elegido': '{n} geltoki aukeratutako lekuaren inguruan', 'Lugar elegido': 'Aukeratutako lekua', 'Estás aquí': 'Hemen zaude', 'Ubicación elegida': 'Aukeratutako kokapena',
   // F5 (#180): el mapa lo enseña todo salvo lo que elijas. Euskera pendiente de revisión humana (B6).

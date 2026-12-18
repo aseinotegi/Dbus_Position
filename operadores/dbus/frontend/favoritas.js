@@ -1,4 +1,4 @@
-/* Favoritas y «Tus líneas»: las líneas que guardas (con estrella, en este móvil), el chip del mapa que lleva a Favoritos,
+/* Favoritas y «Tus líneas»: las líneas que guardas (con estrella, en este dispositivo), el chip del mapa que lleva a Favoritos,
    «Tus líneas» en la pestaña Favoritos (sus dos sentidos, lo que falta y si se ven en el mapa), «Viendo en el mapa» en
    Líneas (la línea que miras sin guardarla) y compartirlas con un enlace sin cuentas. Lo que sale de la lista en el enlace y lo que entra al abrirlo son funciones puras. */
 import { esc } from './util.js';
@@ -83,7 +83,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   // Escribe la lista de líneas; si el móvil no deja (Safari privado o sin espacio), no cambia nada y las estrellas dicen lo que hay
   function guardarLineas(nuevas) {
     try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevas)); } catch {
-      mostrarToast(t('No se pudo guardar la línea en este móvil'));
+      mostrarToast(t('No se pudo guardar la línea en este dispositivo'));
       return false;
     }
     return true;
@@ -329,8 +329,8 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const texto = `${t('Mis líneas')}: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
     try {
       if (navigator.share) await navigator.share({ title: MARCA.nombre, text: texto, url: url.href });
-      else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.')); }
-    } catch { prompt(t('Copia este enlace y ábrelo en el otro móvil:'), url.href); }
+      else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro dispositivo para añadir tus favoritas.')); }
+    } catch { prompt(t('Copia este enlace y ábrelo en el otro dispositivo:'), url.href); }
   }
 
   async function importarFavoritas() {
@@ -350,7 +350,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     } catch { /* se añaden sin destinos */ }
     const nuevasFav = favoritasConImportadas(vl.favoritas, pedidas, datos);
     try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevasFav)); } catch {
-      mostrarToast(t('No se pudo guardar la línea en este móvil'));
+      mostrarToast(t('No se pudo guardar la línea en este dispositivo'));
       return;
     }
     const anadidas = nuevasFav.length - vl.favoritas.length;

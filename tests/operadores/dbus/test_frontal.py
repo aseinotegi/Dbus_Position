@@ -2953,7 +2953,7 @@ class TestTusParadasJs(unittest.TestCase):
     def test_tus_paradas_en_euskera_e_ingles(self):
         i18n = texto_i18n()
         for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas',
-                      'No se pudo guardar la parada en este móvil'):
+                      'No se pudo guardar la parada en este dispositivo'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
         self.assertNotIn("'a menos de {r}':", i18n, '#391: sin «Cerca de ti · a menos de 1 km» visible, la clave sobra')
 
@@ -3499,7 +3499,7 @@ class TestFavoritasPreparacion(unittest.TestCase):
     def test_si_el_movil_no_guarda_la_lista_queda_como_estaba_y_avisa(self):
         añadir, lista, cambios, aviso, quitar, lista2 = self.s['sinEspacio']
         self.assertEqual((añadir, lista, cambios), (False, ['L0', 'L1'], 0), 'no cambia el mapa ni lo que dicen las estrellas')
-        self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')
+        self.assertEqual(aviso, 'No se pudo guardar la línea en este dispositivo')
         self.assertEqual((quitar, lista2), (False, ['L0', 'L1']), 'tampoco quita si no puede guardar')
 
     def test_el_aviso_con_accion_va_abajo_dura_8_s_y_su_boton_actua(self):
@@ -3532,7 +3532,7 @@ class TestFavoritasPreparacion(unittest.TestCase):
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
         i18n = texto_i18n()
-        for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este móvil'):
+        for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este dispositivo'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
 
@@ -3627,7 +3627,7 @@ class TestFavoritasApiEImportar(unittest.TestCase):
     def test_si_el_movil_no_guarda_al_importar_no_cambia_nada(self):
         total, intactas, aviso, _ = self.s['roto']
         self.assertEqual((total, intactas), (5, True))
-        self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')
+        self.assertEqual(aviso, 'No se pudo guardar la línea en este dispositivo')
 
 
 # F2 (#159): pestaña Favoritos. Lo guardado en el formato de v0.70.1 se lee tal cual y no se reescribe hasta editar; las salidas de las
@@ -3831,7 +3831,7 @@ class TestFavoritosJs(unittest.TestCase):
     def test_si_el_movil_no_guarda_la_parada_sigue_y_se_avisa(self):
         quito, lista, avisos = self.s['paradas']['sinEspacio']
         self.assertEqual((quito, lista), (False, ['a', 'b']))
-        self.assertEqual(avisos, ['No se pudo guardar la parada en este móvil'], 'y sin «Deshacer» de algo que no ocurrió')
+        self.assertEqual(avisos, ['No se pudo guardar la parada en este dispositivo'], 'y sin «Deshacer» de algo que no ocurrió')
 
     def test_la_estrella_de_una_linea_en_favoritos_quita_y_deshacer_la_devuelve_al_mapa(self):
         quito, lista, guardado, mapa, favoritos, toast = self.s['lineas']['trasQuitarL']
@@ -3843,7 +3843,7 @@ class TestFavoritosJs(unittest.TestCase):
         self.assertEqual((lista, guardado), (['L0', 'L1', 'L2', 'L3'], ['L0', 'L1', 'L2', 'L3']), 'en su posición, con su objeto')
         self.assertEqual((mapa, favoritos), (2, 2), 'la línea vuelve al mapa')
         quito, lista, aviso = self.s['lineas']['sinEspacioL']
-        self.assertEqual((quito, lista, aviso), (False, ['L0', 'L1'], 'No se pudo guardar la línea en este móvil'))
+        self.assertEqual((quito, lista, aviso), (False, ['L0', 'L1'], 'No se pudo guardar la línea en este dispositivo'))
 
     def test_el_aviso_con_accion_se_pausa_con_el_puntero_o_el_foco(self):
         corriendo, entrar, salir, foco, soltar = self.s['pausa']
@@ -4133,10 +4133,10 @@ class TestFavoritosRevision(unittest.TestCase):
         self.assertEqual(re.findall(r'<button class="([\w-]+)" data-ir="(\w+)">([^<]+)</button>', vacio),
                          [('boton-verde', 'cerca', 'Ver paradas cerca'), ('boton-borde', 'lineas', 'Ver líneas')], 'el primario abre Cerca; el secundario, Líneas')
         self.assertIn('<h2 tabindex="-1">Aquí estarán tus paradas y tus líneas</h2>', vacio)
-        self.assertIn('Se guardan solo en este móvil.', vacio)
+        self.assertIn('Se guardan solo en este dispositivo.', vacio)
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('.fav-vacio-botones button { min-height: 48px; }', css, 'botones de 44 px o más')
-        for clave in ('Aquí estarán tus paradas y tus líneas', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.',
+        for clave in ('Aquí estarán tus paradas y tus líneas', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este dispositivo.',
                       'Ver paradas cerca', 'Ver líneas', 'No cabe 1 más: máximo {max} líneas.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
