@@ -993,7 +993,9 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 #panel-cerca.editando #adv-viaje { display: none; }
 /* La fila de la hora: el desplegable a la izquierda, cuántas opciones en medio y ↻ a la derecha (44 px de zona táctil cada uno) */
 .adv-fila-viaje { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; }
-.adv-fila-viaje .adv-nota { flex: 1 1 5rem; min-width: 0; margin: 0; }   /* un aviso largo baja a su línea, no se queda en columna */
+.adv-fila-viaje .adv-nota { flex: 1 1 5rem; min-width: 0; margin: 0; }
+.adv-fila-viaje.nota-larga .adv-nota { order: 3; flex-basis: 100%; padding-bottom: 4px; }     /* un aviso largo, en su línea a todo lo ancho */
+.adv-fila-viaje.nota-larga .adv-recargar { order: 2; }
 .adv-hora-menu { flex: none; }
 .adv-hora-chip { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; cursor: pointer;
   font-weight: 800; font-size: .92rem; color: var(--primario); }

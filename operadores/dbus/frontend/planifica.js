@@ -18,7 +18,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   const contenedor = document.getElementById('mapa');
   const v = { hasta: null, cuando: 'ahora', eleccion: null, momento: null, datos: null, abierta: -1, pedida: 0, reintento: null, limites: null };
 
-  const nota = (texto) => { $p('#adv-nota').textContent = texto; };
+  // Un aviso largo va en su propia línea, bajo la hora y ↻, a todo lo ancho (#387, revisor: no se queda en una columna estrecha)
+  const nota = (texto) => { const n = $p('#adv-nota'); n.textContent = texto; n.closest?.('.adv-fila-viaje')?.classList.toggle('nota-larga', /\n/.test(texto) || texto.length > 22); };
   const enCerca = () => document.body.dataset.vista === 'cerca';
   // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
   const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;

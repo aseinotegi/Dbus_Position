@@ -3788,9 +3788,10 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         listo = ev("""(() => { const c = document.querySelector('#hoja-cuerpo').getBoundingClientRect(), f = document.querySelector('#adv-fila-0').getBoundingClientRect();
           return { abierto: document.querySelector('#adv-hora-menu').open, texto: document.querySelector('#adv-hora-texto').textContent,
                    arriba: document.querySelector('#hoja-cuerpo').scrollTop, baja: document.querySelector('#hoja-buses').classList.contains('baja'),
+                   empieza: f.top <= Math.min(c.bottom, document.querySelector('.barra-pestanas').getBoundingClientRect().top || innerHeight) - 24,
                    fila: f.top >= c.top - 1 && f.bottom <= c.bottom + 1 }; })()""")
-        # Con la hoja más baja (el encuadre de un viaje que no cabe, PR4 de frontend-mapa) la primera fila puede quedar debajo: no se exige
-        listo['fila'] = listo['fila'] or listo.pop('baja')
+        # Con la hoja más baja (el encuadre de un viaje que no cabe, PR4 de frontend-mapa) basta con que la primera fila empiece a verse
+        listo['fila'] = listo['fila'] or (listo.pop('baja') and listo['empieza'])
         if listo['abierto'] or '08:00' not in listo['texto'] or listo['arriba'] > 1 or not listo['fila']:
             fallos.append(f'{donde}: «Listo» cierra el desplegable con «… · 08:00» y deja la primera opción a la vista ({listo})')
         foto('5b-listo')
@@ -6083,7 +6084,9 @@ JS_RESULTADOS_387 = """() => {
   const filas = [...document.querySelectorAll('#adv-lista > li')].map((li) => li.getBoundingClientRect());
   const caja = c('#adv .adv-caja'), d = c('#adv-desde'), h = c('#adv-hasta'), hoja = c('#hoja-buses');
   return { enteras: filas.filter((r) => r.top >= cuerpo.top - 1 && r.bottom <= fondo + 1).length,
-    asoma: filas.length > 2 && filas[2].top < fondo - 24, n: filas.length,
+    asoma: filas.length > 2 && filas[2].top < fondo - 24, n: filas.length, primera: filas.length ? Math.round(fondo - filas[0].top) : 0,
+    primeraEntera: !!filas.length && filas[0].bottom <= fondo + 1, notaAncho: Math.round(c('#adv-nota').width / c('.adv-fila-viaje').width * 100),
+    scroll: document.querySelector('#hoja-cuerpo').scrollTop, baja: document.querySelector('#hoja-buses').classList.contains('baja'),
     titulo: [...document.querySelectorAll('#resumen, #subresumen, .hoja-resumen')].some((e) => e.checkVisibility() && e.textContent.trim()),
     unaLinea: Math.abs(d.top - h.top) < 2 && caja.height <= 64, alAsa: Math.round(caja.top - hoja.top),
     editando: document.querySelector('#panel-cerca').classList.contains('editando'), od: document.querySelector('#panel-cerca').classList.contains('od-abierto'),
@@ -6172,6 +6175,20 @@ def comprobar_resultados_387(nav, base, cache, lengua, grande=False, capturas=No
         if llega != '30' or m['menu'] or m['chip'] != '+30 min' or m['foco'] != 'chip' or len(pedidas) != n + 1 or pedidas[-1].get('hora') != '18:30':
             fallos.append(f'{donde}: con Tab y Enter, «+30 min» pide las 18:30, cierra y lo dice en el botón ({llega}, {m}, {pedidas[-1:]})')
         foto('2-mas-30')
+        # Regresión de #234: con un aviso de varias líneas (hora pasada → mañana) la primera opción se ve, al menos empezada, sin desplazar;
+        # el aviso va en su línea a todo lo ancho, no en una columna estrecha entre la hora y ↻
+        tocar(pag, '#adv-hora-menu summary')
+        tocar(pag, '#adv [data-cuando="elegir"]')
+        pag.wait_for_selector('#adv-elegir:not([hidden]) #adv-hora', timeout=3000)
+        pag.fill('#adv-hora', '08:00')
+        pag.wait_for_function("(t) => document.querySelector('#adv-nota').textContent.includes(t) && document.querySelectorAll('#adv-lista .adv-fila').length === 4",
+                              arg=ev("t('Esa hora ya ha pasado hoy: te enseñamos mañana.')"), timeout=8000)
+        tocar(pag, '#adv-hora-listo')
+        pag.wait_for_timeout(500)
+        m = ev(JS_RESULTADOS_387)
+        foto('2b-aviso-largo')
+        if m['primera'] < 24 or m['scroll'] > 1 or m['notaAncho'] < 90 or m['menu']:
+            fallos.append(f'{donde}: con un aviso largo, la primera opción a la vista (al menos empezada) y el aviso a todo lo ancho ({m})')
         # Tocar Destino abre la caja; Atrás la pliega sin pedir otra vez; otro Atrás cierra el viaje y sigue en Cerca
         n = len(pedidas)
         tocar(pag, '#adv-hasta')
