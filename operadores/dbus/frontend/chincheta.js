@@ -1,40 +1,66 @@
-/* Chincheta (#349): elegir un punto del mapa tocándolo. El centro del mapa no se usa NUNCA (lo mueven la persona, la app, ⌖ y los encuadres:
-   un dato que escriben a la vez la app y la persona no sirve como elección). Solo cuenta un toque de la persona en el mapa, el arrastre de la
-   propia chincheta o las flechas con ella enfocada. Arrastrar, acercar, la rueda o la inercia no eligen nada.
+/* Chincheta (#349; como en Uber desde #386): elegir un punto moviendo el mapa por debajo de una chincheta fija en el centro de la parte
+   visible (`centroVisible`, sin la cabecera, la hoja ni la barra). Aparece al instante y vale desde el principio, pero nada se elige sin
+   pulsar el botón de confirmar, que enseña antes el nombre del sitio. Mientras dura, la app no mueve el mapa por su cuenta (ni el GPS ni los
+   encuadres): solo la persona (dedo, rueda, teclas) y ⌖. Un toque en el mapa o en una parada lleva ese punto a la chincheta.
    `Chincheta.elegir({ inicial, alConfirmar({ lat, lon, nombre, parada, origen }), alCancelar, alUsarUbicacion })` abre el modo y devuelve
-   `{ cancelar() }`, que lo cierra desde fuera sin avisar (igual que `Chincheta.cerrar()`). `inicial` ({lat, lon}) enseña la chincheta, pero
-   «Estoy aquí» no vale hasta que la persona la ponga o la mueva. «Cancelar», Escape, Atrás y cambiar de pestaña llaman a `alCancelar`.
-   Mientras dura, los marcadores no abren fichas: tocar una parada pone la chincheta allí y lleva su nombre. Lo puro va arriba. */
+   `{ cancelar() }`, que lo cierra desde fuera sin avisar (igual que `Chincheta.cerrar()`). Con `inicial` ({lat, lon}) se centra ahí.
+   «Cancelar», Escape, Atrás y cambiar de pestaña llaman a `alCancelar`. Lo puro va arriba. */
 import { enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
 import { paradaDelToque } from './paradas.js';
 import { distHaversine } from './util.js';
 import { crearCapaAtras } from './capa.js';
+import { TAPAN_MAPA, margenesTapados, centroVisible, centrarEnVisible, menosMovimiento } from './centrar.js';
 
 export const JUNTO_A_M = 300;           // un punto se llama como la parada más cercana si está a menos de esto
-export const MOVIDO_PX = 8;             // entre apoyar y levantar el dedo: más que esto es un arrastre, no un toque
-export const PASO_TECLA_PX = 10, PASO_TECLA_LARGO_PX = 50;      // flechas (con Mayúsculas, el largo)
-export const ESPERA_PRECISA_MS = 30000; // tras ⌖, plazo para que llegue una posición precisa y cierre el modo
-const FLECHAS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+export const ZOOM_MIN = 15, ZOOM_ABRIR = 16;    // por debajo de ZOOM_MIN se abre a ZOOM_ABRIR (de calle), sin animar
+export const ESPERA_PRECISA_MS = 30000; // tras ⌖, plazo para que llegue una posición precisa y cierre el modo (y en el que ⌖ puede mover el mapa)
+export const GESTO_MS = 1000;           // tras soltar el dedo, la rueda o una tecla, lo que mueve el mapa aún es de la persona (inercia, rueda)
+export const MOVIDO_TOQUE_PX = 8;       // entre apoyar y levantar: más que esto es un arrastre (con ratón también llega un click)
+// Lo que mueve el mapa por código. Leaflet los encadena (fitBounds → setView): basta con que el de fuera pase el filtro
+const MUEVEN = ['setView', 'panBy', 'panTo', 'flyTo', 'fitBounds', 'flyToBounds', 'setZoom'];
+// Los que siempre pasan: el límite de Gipuzkoa (`maxBounds`, al acabar un arrastre) y el ajuste de tamaño
+const SIEMPRE = ['panInsideBounds', 'invalidateSize'];
 
-// Cinco decimales (~1 m): lo que se dibuja es exactamente lo que se entrega
+// Cinco decimales (~1 m): lo que se nombra es exactamente lo que se entrega
 export const aCincoDecimales = (lat, lon) => ({ lat: +lat.toFixed(5), lon: +lon.toFixed(5) });
-// El punto con su nombre: la parada tocada si la hay; si no, la más cercana; ninguna ('mapa') si está a JUNTO_A_M o más (una pila de lejos
-// se toca a 22 px de su centro: a zoom 12 son casi 1 km). Fuera de Gipuzkoa no vale
+// El punto con su nombre: la parada tocada si la hay; si no, la más cercana; ninguna ('mapa') si está a JUNTO_A_M o más. Fuera de Gipuzkoa
+// no vale. Se calcula en cada fotograma: las paradas a más de ~330 m en latitud (0,003°) o ~400 m en longitud (0,005°) ni se miden
 export function puntoDelMapa(lat, lon, paradas = [], tocada = null, distancia = distHaversine) {
   const p = { ...aCincoDecimales(lat, lon), dentro: enGipuzkoa(lat, lon) };
   let mejor = tocada, dm = tocada ? distancia([lat, lon], [tocada.lat, tocada.lon]) : Infinity;
-  if (!(dm < JUNTO_A_M)) for (const x of paradas) { const d = distancia([lat, lon], [x.lat, x.lon]); if (d < dm) { dm = d; mejor = x; } }
+  if (!(dm < JUNTO_A_M)) {
+    for (const x of paradas) {
+      if (Math.abs(x.lat - lat) > 0.003 || Math.abs(x.lon - lon) > 0.005) continue;
+      const d = distancia([lat, lon], [x.lat, x.lon]);
+      if (d < dm) { dm = d; mejor = x; }
+    }
+  }
   const nombre = mejor && dm < JUNTO_A_M && typeof mejor.nombre === 'string' && mejor.nombre.trim() ? mejor.nombre.slice(0, NOMBRE_MAX) : null;
   return { ...p, parada: nombre, origen: nombre ? 'parada' : 'mapa' };
 }
 // Lo que dice la barra (y oye el lector)
-// Sin chincheta, la indicación: «Toca» en pantallas táctiles y «Haz clic» con ratón (`pointer: fine`, #368)
-export const conRaton = () => !!globalThis.matchMedia?.('(pointer: fine)')?.matches;
-export const textoChincheta = (p, raton = conRaton()) => (!p ? (raton ? t('Haz clic en el mapa donde estás') : t('Toca el mapa donde estás')) : !p.dentro ? t('Fuera de Gipuzkoa')
+export const textoChincheta = (p) => (!p ? '' : !p.dentro ? t('Fuera de Gipuzkoa')
   : p.parada ? t('Junto a {parada}', { parada: p.parada }) : t('Punto del mapa'));
-// ¿Es un toque? Sin arrastre del mapa en curso al apoyar (inercia), sin moverse más de MOVIDO_PX y sin que Leaflet lo dé por arrastre
-export const esToque = (abajo, arriba, mapaMovido) => !!abajo && !abajo.enMovimiento && !abajo.sobrePin && !mapaMovido
-  && Math.hypot(arriba.x - abajo.x, arriba.y - abajo.y) <= MOVIDO_PX;
+
+// La chincheta: un elemento de la página encima del mapa (no un marcador: no se mueve con él). La punta marca el punto; la sombra se queda
+// en el suelo y la cabeza se levanta un poco mientras el mapa se mueve
+const SVG_CABEZA = '<svg viewBox="0 0 32 44" width="32" height="44" aria-hidden="true" focusable="false" style="display:block;overflow:visible;'
+  + 'fill:var(--error,#c0392b);stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))">'
+  + '<path d="M16 43C16 43 3 26 3 16a13 13 0 0 1 26 0c0 10-13 27-13 27z"/><circle cx="16" cy="16" r="5" style="fill:#fff;stroke:none"/></svg>';
+function crearPin(doc) {
+  const pin = doc.createElement('div');
+  pin.className = 'chincheta-centro';
+  pin.setAttribute('aria-hidden', 'true');
+  Object.assign(pin.style, { position: 'absolute', left: '0px', top: '0px', width: '0px', height: '0px', zIndex: '650', pointerEvents: 'none' });
+  const sombra = doc.createElement('div');
+  Object.assign(sombra.style, { position: 'absolute', left: '-5px', top: '-2px', width: '10px', height: '4px', borderRadius: '50%', background: 'rgba(0,0,0,.35)' });
+  const cabeza = doc.createElement('div');
+  cabeza.className = 'chincheta-cabeza';
+  Object.assign(cabeza.style, { position: 'absolute', left: '-16px', top: '-43px', width: '32px', height: '44px' });
+  cabeza.innerHTML = SVG_CABEZA;
+  pin.append(sombra, cabeza);
+  return pin;
+}
 
 // Un solo modo a la vez: el estado vive aquí dentro (la app lo junta todo en un ámbito en las pruebas: nombres de arriba únicos)
 export const Chincheta = (() => {
@@ -43,6 +69,8 @@ export const Chincheta = (() => {
   // libre sin hacer nada visible (aceptado por el director en #355)
   const capa = crearCapaAtras('chincheta', () => cancelar());
   const $ = (id) => dep.doc.getElementById(id);
+  const fotograma = (f) => (globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(f) : setTimeout(f, 16));
+  const sinFotograma = (n) => (globalThis.cancelAnimationFrame ? globalThis.cancelAnimationFrame(n) : clearTimeout(n));
 
   // La app da el mapa, el estado (paradas en `estado.todas`) y las marcas que compiten por el toque (las de paradas.js)
   function iniciar({ estado, L, mapa, candidatos = () => [], doc = globalThis.document, reloj = () => Date.now() }) {
@@ -51,83 +79,96 @@ export const Chincheta = (() => {
     $('chincheta-confirmar').onclick = () => confirmar();
   }
 
-  function pintarBarra() {
-    const vale = !!s.punto?.dentro && s.puesta;
-    $('chincheta-texto').textContent = textoChincheta(s.punto);
-    const b = $('chincheta-confirmar');
-    b.ariaDisabled = vale ? 'false' : 'true';
-    b.classList.toggle('desactivado', !vale);
+  // Dónde va la punta, relativo a la esquina del mapa: el centro de lo que se ve (la barra de la chincheta también tapa)
+  function centroPin() {
+    const { mapa, doc } = dep, caja = mapa.getContainer().getBoundingClientRect();
+    const obstaculos = [...TAPAN_MAPA, '#chincheta-barra'].map((q) => doc.querySelector?.(q)?.getBoundingClientRect?.()).filter(Boolean);
+    const vista = globalThis.innerWidth ? { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight } : caja;
+    return { c: centroVisible(caja, margenesTapados(caja, obstaculos, vista)), obstaculos, vista };
   }
-  // La región viva siempre está en la página; el texto cambia después de abrir para que se anuncie
-  function anunciar() { const o = $('chincheta-oido'); if (o) o.textContent = textoChincheta(s.punto); }
+  function colocarPin() {
+    s.centro = centroPin().c;
+    s.pin.style.left = `${s.centro.x}px`;
+    s.pin.style.top = `${s.centro.y}px`;
+  }
 
-  function colocar(lat, lon, tocada = null, dePersona = true) {
-    const { L, mapa, estado } = dep;
-    if (dePersona) s.puesta = true;
-    s.punto = puntoDelMapa(lat, lon, estado.todas || [], tocada);
-    const ll = [s.punto.lat, s.punto.lon];
-    if (s.pin) s.pin.setLatLng(ll);
-    else {
-      s.pin = L.marker(ll, { draggable: true, autoPan: false, keyboard: true, zIndexOffset: 8000, icon: L.divIcon({ className: 'chincheta-marca',
-        html: '<svg viewBox="0 0 32 44" aria-hidden="true"><path d="M16 43C16 43 3 26 3 16a13 13 0 0 1 26 0c0 10-13 27-13 27z"/><circle cx="16" cy="16" r="5"/></svg>',
-        iconSize: [44, 44], iconAnchor: [22, 43] }) }).addTo(mapa);
-      s.pin.on('dragend', soltarPin);
-      const el = s.pin.getElement?.();
-      if (el) { el.setAttribute('aria-label', t('Chincheta: muévela con las flechas')); el.addEventListener('keydown', teclaPin); }
+  // El punto bajo la punta, su nombre y el botón. La barra solo se toca si algo cambió (se llama en cada fotograma)
+  function medir() {
+    const ll = dep.mapa.containerPointToLatLng(s.centro);
+    s.punto = puntoDelMapa(ll.lat, ll.lng, dep.estado.todas || []);
+    const texto = textoChincheta(s.punto), vale = s.punto.dentro;
+    if (texto !== s.texto) { $('chincheta-texto').textContent = texto; s.texto = texto; }
+    if (vale !== s.vale) {
+      const b = $('chincheta-confirmar');
+      b.ariaDisabled = vale ? 'false' : 'true';
+      b.classList.toggle('desactivado', !vale);
+      s.vale = vale;
     }
-    pintarBarra();
-    anunciar();
+  }
+  function alMover() {
+    if (!s || s.cuadro != null) return;
+    s.cuadro = fotograma(() => { if (!s) return; s.cuadro = null; medir(); });
+  }
+  // La región viva habla al pararse el mapa, y solo si el nombre cambió (el de abrir lo lee el lector al enfocar la barra)
+  function alParar() {
+    if (!s) return;
+    if (s.cuadro != null) { sinFotograma(s.cuadro); s.cuadro = null; }
+    medir();
+    s.cabeza.style.transform = '';
+    if (s.texto !== s.anunciado) { s.anunciado = s.texto; const o = $('chincheta-oido'); if (o) o.textContent = s.texto; }
   }
 
-  // Se suelta donde está el dedo (más el desfase con el que se cogió), aunque la app haya movido el mapa a mitad del arrastre
-  function soltarPin() {
-    const { mapa } = dep, d = s.cogido, u = s.puntero;
-    let ll = s.pin.getLatLng();
-    if (d && u) {
-      const p = mapa.mouseEventToContainerPoint({ clientX: u.x, clientY: u.y });
-      ll = mapa.containerPointToLatLng({ x: p.x + d.dx, y: p.y + d.dy });
-    }
-    s.cogido = null;
-    colocar(ll.lat, ll.lng);
+  // ¿Puede moverse el mapa ahora? Lo que hace la propia chincheta, lo que pasa con la persona tocándolo (o justo después) y ⌖
+  function puedeMover() {
+    if (!s) return true;
+    const ahora = dep.reloj();
+    return s.propio > 0 || s.dedo || ahora < s.gestoHasta || ahora < s.ubicacionHasta;
   }
-  function teclaPin(e) {
-    if (!s?.pin) return;
-    if (e.key === 'Escape') { e.preventDefault(); cancelar(); return; }
-    const f = FLECHAS[e.key];
-    if (!f) return;
-    e.preventDefault(); e.stopPropagation();         // el mapa no se desplaza: se mueve la chincheta
-    const { mapa } = dep, paso = e.shiftKey ? PASO_TECLA_LARGO_PX : PASO_TECLA_PX, c = mapa.latLngToContainerPoint(s.pin.getLatLng());
-    const ll = mapa.containerPointToLatLng({ x: c.x + f[0] * paso, y: c.y + f[1] * paso });
-    colocar(ll.lat, ll.lng);
+  // Mientras dura el modo, los métodos del mapa que lo mueven pasan por puedeMover (en la instancia; al cerrar vuelven los de siempre)
+  function vigilarMapa() {
+    const { mapa } = dep, antes = [];
+    const envolver = (n, siempre) => {
+      const orig = mapa[n];
+      if (typeof orig !== 'function') return;
+      antes.push([n, Object.getOwnPropertyDescriptor(mapa, n)]);
+      mapa[n] = function (...a) {
+        if (!siempre && !puedeMover()) return this;
+        if (s) s.propio++;
+        try { return orig.apply(this, a); } finally { if (s) s.propio--; }
+      };
+    };
+    MUEVEN.forEach((n) => envolver(n, false));
+    SIEMPRE.forEach((n) => envolver(n, true));
+    return () => antes.forEach(([n, d]) => { if (d) Object.defineProperty(mapa, n, d); else delete mapa[n]; });
   }
+  const propio = (f) => { s.propio++; try { f(); } finally { s.propio--; } };
 
-  /* Los gestos se leen en captura sobre el contenedor del mapa: antes que Leaflet y que las marcas. Un click dentro de los panes del mapa no
-     llega a nadie más (ni fichas, ni pilas, ni buses, ni las marcas numeradas de Cerca); los controles y los créditos siguen como siempre */
+  // Los gestos se leen en captura sobre el contenedor del mapa: antes que Leaflet y que las marcas
   function apoyar(e) {
-    if (e.isPrimary === false) { s.abajo = null; return; }           // dos dedos: pellizco, no es un toque
-    const { mapa } = dep, sobrePin = !!e.target?.closest?.('.chincheta-marca');
-    s.abajo = { x: e.clientX, y: e.clientY, enMovimiento: s.arrastrando, sobrePin };
-    s.puntero = { x: e.clientX, y: e.clientY };
-    if (sobrePin && s.pin) {
-      const p = mapa.mouseEventToContainerPoint(e), c = mapa.latLngToContainerPoint(s.pin.getLatLng());
-      s.cogido = { dx: c.x - p.x, dy: c.y - p.y };
-    }
+    s.dedo = true;
+    if (e.target?.closest?.('.leaflet-pane')) s.ubicacionHasta = 0;       // la persona coge el mapa: ⌖ deja de poder moverlo
+    s.abajo = e.isPrimary === false ? null : { x: e.clientX, y: e.clientY, enMovimiento: s.moviendo };
   }
-  function moverPuntero(e) { if (s && e.isPrimary !== false) s.puntero = { x: e.clientX, y: e.clientY }; }
+  function soltar() { if (s?.dedo) { s.dedo = false; s.gestoHasta = dep.reloj() + GESTO_MS; } }
+  /* Un click dentro de los panes no llega a nadie más (ni fichas, ni pilas, ni buses, ni las marcas de Cerca): lleva ese punto (o la parada
+     tocada) a la punta. Los controles y los créditos siguen como siempre. Un arrastre con ratón también acaba en click: ese no cuenta */
   function clic(e) {
     if (!e.target?.closest?.('.leaflet-pane')) return;
     e.stopPropagation(); e.preventDefault();
     const { mapa, candidatos } = dep, abajo = s.abajo;
     s.abajo = null;
-    if (!esToque(abajo, { x: e.clientX, y: e.clientY }, !!mapa.dragging?.moved?.())) return;
-    const p = mapa.mouseEventToContainerPoint(e), ll = mapa.containerPointToLatLng(p);
-    colocar(ll.lat, ll.lng, paradaDelToque(p, candidatos())?.parada || null);
+    if (!abajo || abajo.enMovimiento || mapa.dragging?.moved?.() || Math.hypot(e.clientX - abajo.x, e.clientY - abajo.y) > MOVIDO_TOQUE_PX) return;
+    const p = mapa.mouseEventToContainerPoint(e), parada = paradaDelToque(p, candidatos())?.parada;
+    const destino = parada ? mapa.latLngToContainerPoint([parada.lat, parada.lon]) : p;
+    propio(() => mapa.panBy([destino.x - s.centro.x, destino.y - s.centro.y], { animate: !menosMovimiento() }));
   }
 
-  // ⌖ durante el modo: con una posición precisa (ya o en ESPERA_PRECISA_MS) se cierra y se usa la ubicación; con una aproximada, el modo sigue
-  function alUbicacion() {
-    if (!s) return;
+  // ⌖ durante el modo: puede mover el mapa hasta que la persona lo coja. Con una posición precisa (ya o en ESPERA_PRECISA_MS) se cierra y se
+  // usa la ubicación; con una aproximada, el modo sigue. Se lee en captura en el documento: antes del propio botón, que ya centra
+  function alUbicacion(e) {
+    if (!s || !e.target?.closest?.('#btn-ubicacion')) return;
     const { estado, reloj } = dep, hasta = reloj() + ESPERA_PRECISA_MS, sesion = s;
+    s.ubicacionHasta = hasta;
     clearInterval(s.espera);
     const mirar = () => {
       if (s !== sesion) return;
@@ -139,7 +180,9 @@ export const Chincheta = (() => {
   }
 
   function confirmar() {
-    if (!s?.punto?.dentro || !s.puesta) return;
+    if (!s) return;
+    alParar();                              // lo último que se ve bajo la punta, aunque el fotograma no haya llegado
+    if (!s.punto?.dentro) return;
     const f = s.alConfirmar, p = { lat: s.punto.lat, lon: s.punto.lon, nombre: textoChincheta(s.punto), parada: s.punto.parada, origen: s.punto.origen };
     cerrar();
     f?.(p);
@@ -149,19 +192,26 @@ export const Chincheta = (() => {
   function elegir({ inicial = null, alConfirmar, alCancelar, alUsarUbicacion } = {}) {
     if (!dep) return null;
     cerrar();
-    const { mapa, doc } = dep, cont = mapa.getContainer(), btn = doc.getElementById('btn-ubicacion');
-    s = { alConfirmar, alCancelar, alUsarUbicacion, pin: null, punto: null, puesta: false, abajo: null, arrastrando: false, abridor: doc.activeElement, quitar: [] };
+    const { mapa, doc } = dep, cont = mapa.getContainer();
+    s = { alConfirmar, alCancelar, alUsarUbicacion, punto: null, texto: null, vale: null, anunciado: null, cuadro: null, abajo: null,
+      dedo: false, moviendo: false, gestoHasta: 0, ubicacionHasta: 0, propio: 0, abridor: doc.activeElement, quitar: [] };
     const sesion = s;
     const escuchar = (el, ev, fn, opc) => { if (!el?.addEventListener) return; el.addEventListener(ev, fn, opc); s.quitar.push(() => el.removeEventListener(ev, fn, opc)); };
+    const gesto = () => { if (s) s.gestoHasta = dep.reloj() + GESTO_MS; };
     escuchar(cont, 'pointerdown', apoyar, true);
     escuchar(cont, 'click', clic, true);
-    escuchar(cont, 'dblclick', (e) => { if (e.target?.closest?.('.leaflet-pane')) e.stopPropagation(); }, true);   // doble toque: ni zoom ni chincheta extra
-    escuchar(doc, 'pointermove', moverPuntero, true);
-    escuchar(doc, 'keydown', (e) => { if (e.key === 'Escape' && doc.activeElement?.closest?.('#chincheta-barra, .chincheta-marca')) cancelar(); });
-    escuchar(btn, 'click', alUbicacion);
-    const empieza = () => { s.arrastrando = true; }, acaba = () => { s.arrastrando = false; };
-    mapa.on('dragstart', empieza); mapa.on('moveend', acaba);
-    s.quitar.push(() => { mapa.off('dragstart', empieza); mapa.off('moveend', acaba); });
+    escuchar(cont, 'dblclick', (e) => { if (e.target?.closest?.('.leaflet-pane')) e.stopPropagation(); }, true);   // doble toque: dos toques, sin zoom
+    escuchar(cont, 'wheel', gesto, true);
+    escuchar(cont, 'keydown', gesto, true);                                // flechas y +/- de Leaflet con el mapa enfocado
+    escuchar(doc, 'pointerup', soltar, true);
+    escuchar(doc, 'pointercancel', soltar, true);
+    escuchar(doc, 'click', alUbicacion, true);
+    escuchar(doc, 'keydown', (e) => { if (e.key === 'Escape' && doc.activeElement?.closest?.('#chincheta-barra, .leaflet-container')) cancelar(); });
+    escuchar(globalThis, 'resize', () => { if (s) { colocarPin(); alParar(); } });
+    const empieza = () => { if (!s) return; s.moviendo = true; s.cabeza.style.transform = menosMovimiento() ? '' : 'translateY(-8px)'; };
+    const acaba = () => { if (s) s.moviendo = false; alParar(); };
+    mapa.on('movestart', empieza); mapa.on('move', alMover); mapa.on('moveend', acaba);
+    s.quitar.push(() => { mapa.off('movestart', empieza); mapa.off('move', alMover); mapa.off('moveend', acaba); });
     // Cambiar de pestaña cierra el modo como «Cancelar»
     const vista = doc.body.dataset.vista;
     if (typeof globalThis.MutationObserver === 'function') {
@@ -170,13 +220,24 @@ export const Chincheta = (() => {
       s.quitar.push(() => mo.disconnect());
     }
     capa.abrir();
-    if (inicial && Number.isFinite(inicial.lat) && Number.isFinite(inicial.lon)) colocar(inicial.lat, inicial.lon, null, false);
+    // Primero la barra (aparta la hoja en el móvil); luego, con lo que se ve ya medido, la chincheta y el mapa
     doc.body.classList.add('con-chincheta');
     const barra = $('chincheta-barra');
     barra.hidden = false;
-    pintarBarra();
+    s.pin = crearPin(doc);
+    s.cabeza = s.pin.lastChild;
+    cont.appendChild(s.pin);
+    colocarPin();
+    medir();                                     // con el nombre puesto, la barra ya tiene su alto: el centro de lo visible, otra vez
+    colocarPin();
+    const zoom = mapa.getZoom(), zoomNuevo = zoom < ZOOM_MIN ? ZOOM_ABRIR : zoom;
+    const dondeIr = inicial && Number.isFinite(inicial.lat) && Number.isFinite(inicial.lon) ? [inicial.lat, inicial.lon]
+      : zoomNuevo !== zoom ? (({ lat, lng }) => [lat, lng])(mapa.containerPointToLatLng(s.centro)) : null;
+    if (dondeIr) { const { obstaculos, vista: v } = centroPin(); propio(() => centrarEnVisible(mapa, dondeIr, { zoom: zoomNuevo, obstaculos, vista: v, animar: false })); }
+    s.quitar.push(vigilarMapa());
+    medir();
+    s.anunciado = s.texto;
     barra.focus?.();
-    s.anuncio = setTimeout(() => s && anunciar(), 100);
     return { cancelar: () => { if (s === sesion) cerrar(); } };
   }
 
@@ -185,14 +246,16 @@ export const Chincheta = (() => {
     const v = s;
     s = null;
     v.quitar.forEach((f) => f());
-    clearInterval(v.espera); clearTimeout(v.anuncio);
+    clearInterval(v.espera);
+    if (v.cuadro != null) sinFotograma(v.cuadro);
     v.pin?.remove();
     capa.cerrar();                               // sin Atrás: la entrada queda libre (con Atrás, capa.js ya la dio por cerrada)
     const { doc } = dep;
     doc.body.classList.remove('con-chincheta');
     $('chincheta-barra').hidden = true;
     const o = $('chincheta-oido'); if (o) o.textContent = '';
-    if (doc.activeElement === $('chincheta-barra') || doc.activeElement?.closest?.('#chincheta-barra, .chincheta-marca')) v.abridor?.focus?.();
+    const foco = doc.activeElement;
+    if (!foco || foco === doc.body || foco.closest?.('#chincheta-barra, .leaflet-container')) v.abridor?.focus?.();
   }
 
   return { iniciar, elegir, cerrar, abierta: () => !!s, punto: () => (s?.punto ? { ...s.punto } : null) };

@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.87.0] · 18/12/2026 · Elegir en el mapa como en Uber: la chincheta sale ya en el centro
+- Al elegir tu sitio en el mapa, la chincheta aparece al instante, fija en el centro. Mueves el mapa por debajo, el
+  nombre del sitio cambia mientras lo mueves y confirmas con el botón. Antes había que tocar el mapa para que cayera.
+- Mientras eliges, la app no mueve el mapa por su cuenta. Atrás cancela y fuera de Gipuzkoa no deja confirmar (#386).
+
+## [0.86.1] · 18/12/2026 · Accesibilidad: qué buscamos, qué comprobamos y qué falta
+- En Información hay una sección nueva, «Accesibilidad», en castellano, euskera e inglés. Dice que buscamos el nivel
+  WCAG 2.1 AA, que no es una certificación, qué se comprueba en cada cambio y qué limitaciones conocemos. Entre ellas:
+  no se ha probado con lectores de pantalla reales y el alto contraste del sistema está pendiente (#315).
+
 ## [0.86.0] · 18/12/2026 · «Para qué sirve»: qué aporta la app, con dos metas de la ONU
 - En Información hay una sección nueva, «Para qué sirve», en castellano, euskera e inglés. Cuenta qué transporte reúne,
   que es gratis y sin cuenta, que funciona sin ubicación, que está en tres lenguas y qué hace por la accesibilidad. También

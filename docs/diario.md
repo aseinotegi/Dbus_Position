@@ -7,6 +7,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Chincheta centrada (0.87.0, #390; orden #386, punto 3)
+
+- **Qué:** frontend-mapa-1 cambia el «toca y cae» de #349 por una chincheta DOM fija en el centro visible. El nombre se calcula una vez por fotograma al mover el mapa. `Chincheta.elegir` no cambia de firma. Para que la app no mueva el mapa durante la elección, envuelve en la instancia del mapa sus métodos de movimiento y los restaura al cerrar.
+- **Decisión del equipo (IA):** sustituye a la chincheta de #349 («el centro no se usa nunca», «no vale hasta el primer gesto») por orden del director en #386. Lo que se conserva: nada se elige sin pulsar el botón, y la app no mueve el mapa.
+- **Revisor:** APROBADO a la primera. Todas las salidas restauran el mapa, también con mutantes. Límite que no bloquea: el filtro distingue por tiempo y no por quién llama.
+- **Probador:** APTO. El límite se nota si un encuadre de la app cae justo durante el gesto. Propone que los encuadres de `cerca.js` pregunten `Chincheta.abierta()`; va al PR de su dueño.
+
+## 18/12/2026 — Declaración de accesibilidad en Información (0.86.1, #388, #315; premios #331, punto 3 de la lista B)
+
+- **Qué:** frontend-fichas-1 añade «Accesibilidad». Cuenta las comprobaciones del humo (axe con las reglas 2.1 A y AA, 44 px, contraste) y el probador, nombrado como agente de IA, y siete limitaciones con su estado real. No afirma ninguna conformidad ni cita normas.
+- **Revisor:** APROBADO en las dos vueltas.
+- **Probador:** CAMBIOS en la vuelta 1, por una frase falsa: decía que la app no se había probado en Safari ni en un móvil real, cuando el diario recoge que el director la probó en su iPhone. Se corrigió contrastándola con el diario y se quitó la jerga. En la vuelta 2, APTO.
+- **#306 (foco tapado):** el agente tabuló por toda la app en main y no encontró ningún caso. Su humo, `comprobar_foco_tapado`, queda en la rama `frontend/foco-tapado` hasta que termine el rediseño de Cerca (#386).
+
 ## 18/12/2026 — Único intento de W: no cumple; P3 pasa al director (#385, #358)
 
 - **Qué:** el evaluador mide W en la ventana de investigación, con el mismo método que V1–V3 y con las huellas de semáforos iguales. W falla en:
