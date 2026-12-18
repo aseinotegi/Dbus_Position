@@ -2249,6 +2249,7 @@ class TestListaDePilaJs(unittest.TestCase):
             for traduccion in (eu, en):
                 if traduccion:
                     self.assertIn(f"'{clave}': '{traduccion}'", i18n)
+        self.assertNotIn("'Toca una parada para ver todas sus salidas':", i18n, '#391: el subtítulo se fue y su texto con él')
 
     def test_tocar_la_cabecera_de_una_tarjeta_abre_la_ficha_de_esa_parada(self):
         self.assertEqual(self.s['abiertas'], ['dbus:12'], 'la 2.ª tarjeta (data-i=1) es la parada dbus:12')
@@ -2944,6 +2945,7 @@ class TestTusParadasJs(unittest.TestCase):
         for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas',
                       'No se pudo guardar la parada en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
+        self.assertNotIn("'a menos de {r}':", i18n, '#391: sin «Cerca de ti · a menos de 1 km» visible, la clave sobra')
 
 
 # #150 S2: «seguimiento» (seguimiento.js). Qué vehículo se elige y qué se dibuja, con un Leaflet de mentira que anota las capas.
@@ -4698,6 +4700,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertEqual(e['foco'], ['#cerca-nota'], 'tras la acción, el foco va a la nota')
         # #386: el lugar lo dice la línea «Desde dónde» de la caja: ni «Cerca de …» ni «Usar mi ubicación» bajo la lista
         self.assertTrue(e['panelOculto'])
+        self.assertNotIn('cerca-dinos', (FRONTAL / 'index.html').read_text(encoding='utf-8'), '#391: tampoco «Dinos dónde estás»')
         sin_retirados_386(self, 'con un lugar elegido no queda ningún botón para cambiarlo fuera de la caja')
 
     def test_el_arranque_es_un_panel_utilizable_y_cada_error_dice_lo_suyo(self):
@@ -8790,6 +8793,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         x = self.s['sinOrigen']
         self.assertEqual((x['abierto'], x['clase'], x['cerrarVisible']), (True, True, True))
         self.assertEqual(x['inert'], [True] * 5, 'la lista y lo que cuelga de ella, inert')
+        self.assertNotIn("'#cerca-dinos'", (FRONTAL / 'origendestino.js').read_text(encoding='utf-8'), '#391: cinco apartados, sin «Dinos dónde estás»')
         self.assertEqual(x['foco'], 'adv-hasta', '#386: el foco se queda en la línea tocada (focoAlAbrir solo manda al pedir «¿Dónde estás?»)')
         self.assertEqual(x['marcasQuitadas'], 1)
         self.assertEqual(x['origen'], '')
@@ -8800,6 +8804,7 @@ class TestDeDondeADonde349(unittest.TestCase):
     def test_escape_devuelve_el_foco_al_campo_y_la_lista_donde_estaba(self):
         x = self.s['trasEscape']
         self.assertEqual((x['abierto'], x['clase'], x['cerrarVisible'], x['inert']), (False, False, False, [False] * 5))
+        self.assertNotIn("'#cerca-dinos'", (FRONTAL / 'origendestino.js').read_text(encoding='utf-8'), '#391: Escape devuelve los cinco apartados')
         self.assertEqual(x['foco'], 'adv-hasta', 'el foco vuelve al campo, que no se reabre')
         self.assertEqual(x['scroll'], 120, 'el origen no cambió: la lista en el mismo sitio')
         self.assertEqual(x['marcasPuestas'], 1)
@@ -8875,6 +8880,7 @@ class TestDeDondeADonde349(unittest.TestCase):
                       'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
+        self.assertNotIn("'Dinos dónde estás para ver paradas':", i18n, '#391: el enlace se fue y su texto con él')
 
     def test_la_barra_de_la_chincheta_explica_al_lector_que_se_mueve_el_mapa(self):
         # #390: la chincheta se queda en el centro y se mueve el mapa; quien no ve la pantalla lo oye al llegar a la barra
