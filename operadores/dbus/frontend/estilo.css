@@ -276,7 +276,6 @@ small.dbus { color: #7a8591; }
   .hoja-asa { cursor: default; padding-top: 16px; }
   .agarre { display: none; }
   .hoja-resumen small { display: none; }
-  .hoja-buses.viajando .hoja-resumen small { display: block; }   /* «Hoy · 18:00»: cuándo es el viaje, también en el ordenador */
   .hoja-cuerpo, .hoja-buses[data-abierta] .hoja-cuerpo { display: block; flex: 1; }
   .hoja-buses ~ .controles-abajo, .hoja-buses[data-abierta="true"] ~ .controles-abajo { display: flex; bottom: 24px; }
   .filtro { left: var(--ancho-panel); }
@@ -366,12 +365,11 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
   .hoja-buses.viajando { max-height: 80%; }
   /* Con las opciones del viaje, la hoja baja a media altura y el viaje se encuadra en el mapa de arriba (como Google Maps o Citymapper);
      al tocar el asa o un campo del formulario vuelve a crecer */
-  .hoja-buses.viajando.mitad[data-abierta="true"] { max-height: 50%; }
+  .hoja-buses.viajando.mitad[data-abierta="true"] { max-height: var(--alto-viaje, 50%); }     /* hasta la tercera opción (#387, hoja.js) */
+  .hoja-buses.viajando.mitad[data-abierta="true"]:has(.adv-hora-menu[open]) { max-height: 85%; }   /* el desplegable de la hora, entero */
   /* Un viaje largo que no cabe sobre la hoja a media altura: la hoja baja un poco más */
   .hoja-buses.viajando.mitad.baja[data-abierta="true"] { max-height: 34%; }
 }
-/* El título del viaje con un destino largo: dos líneas como mucho (el nombre entero está en el campo) */
-.hoja-buses.viajando .hoja-resumen b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* Con un viaje abierto, la lista de Cerca se aparta (sus marcas también: el mapa enseña lo mismo que la hoja) */
 #panel-cerca.viajando > :not(.adv) { display: none !important; }
 .adv { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 10px; }
@@ -416,8 +414,8 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-nota { margin: 6px 2px 0; font-size: .85rem; white-space: pre-line; }
 .adv-lista { list-style: none; margin: 0; padding: 0; border-radius: var(--radio); background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
 .adv-lista > li + li { border-top: 1px solid var(--linea-sep); }
-.adv-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "hora chev" "que chev" "llega chev"; column-gap: 12px; row-gap: 3px;
-  align-items: center; width: 100%; min-height: 56px; padding: 8px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.adv-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "hora chev" "que chev" "llega chev"; column-gap: 12px; row-gap: 2px;
+  align-items: center; width: 100%; min-height: 56px; padding: 3px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .adv-fila:active { background: var(--fondo); }
 .adv-fila:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; border-radius: 10px; }
 /* L1: salida de casa – llegada y la duración a la derecha; si no caben, la duración baja de línea (nada con «…») */
@@ -425,15 +423,15 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-rango { white-space: nowrap; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .adv-dura { white-space: nowrap; font-size: .92rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 /* L2: placas en orden · hora y parada del primer vehículo */
-.adv-que { grid-area: que; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; overflow-wrap: anywhere; font-size: .92rem; }
-.adv-placas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.adv-placas .placa-linea { min-width: 34px; height: 26px; font-size: .82rem; }
+.adv-que { grid-area: que; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; overflow-wrap: anywhere; font-size: .92rem; }
+.adv-placas { flex: none; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.adv-placas .placa-linea { min-width: 34px; height: 24px; font-size: .82rem; }
 .adv-tras { color: var(--suave); font-size: 1rem; line-height: 1; }
-.adv-desde { flex: 1 1 9em; min-width: 0; }
+.adv-desde { flex: 1 1 0; min-width: 4em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* #387: L2 en una línea; entera al abrirla */
 .adv-que .adv-pieza { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
 .adv-sep { color: var(--suave); }
 /* L3: etiqueta · total a pie · en directo u horario, cada pieza entera */
-.adv-llega { grid-area: llega; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--suave); font-size: .85rem; }
+.adv-llega { grid-area: llega; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--suave); font-size: .85rem; line-height: 1.2; }
 .adv-llega > * { white-space: nowrap; }
 .adv-llega .etq { display: inline; }
 .adv-etiqueta { padding: 1px 8px; border-radius: 999px; background: #e7f0fb; color: #0b4a8b; font-size: .78rem; font-weight: 800; }
@@ -947,9 +945,13 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
   .hoja-buses[data-pos="reposo"]:not(.viajando) { max-height: var(--alto-reposo, 40%); }
   .hoja-buses[data-pos="entera"]:not(.viajando) { max-height: calc(100% - 112px); }   /* sin tapar ⌖ ni la «i» de los créditos */
   /* En Cerca el título («3 paradas cerca de ti») no se enseña: lo dice la lista al lector. El asa queda en su agarre, de 44 px */
-  body[data-vista="cerca"] .hoja-buses:not(.viajando) .hoja-resumen { display: none; }
-  body[data-vista="cerca"] .hoja-buses:not(.viajando) .hoja-asa { padding-block: 10px 0; }
+  body[data-vista="cerca"] .hoja-buses .hoja-resumen { display: none; }
+  /* #387: un asa fina (24 px) para que la caja empiece justo debajo; la zona táctil sigue siendo de 44 px, 20 px por encima de la hoja */
+  body[data-vista="cerca"] .hoja-buses .hoja-asa { min-height: 24px; padding-block: 10px 9px; }
+  body[data-vista="cerca"] .hoja-buses .hoja-asa::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; }
 }
+/* #387: con un viaje tampoco hay título, ni en el ordenador: origen y destino van en la caja, y cuándo, en el desplegable de la hora */
+.hoja-buses.viajando .hoja-resumen { display: none; }
 /* Cada parada en una línea: nombre, y a la derecha a cuánto está; el operador, para el lector (lo dice el icono con su letra) */
 .cerca-nombre { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; font-weight: 800; }
 .cerca-dist { margin-left: auto; font-size: .8rem; font-weight: 650; color: var(--suave); white-space: nowrap; }
@@ -981,6 +983,35 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 .adv-caja .adv-campo input { height: 44px; padding: 0 10px 0 0; background: transparent; border: 0; border-radius: 0; text-overflow: ellipsis; }
 .adv-caja .adv-campo input:focus-visible { background: transparent; box-shadow: inset 0 -3px 0 var(--primario); }
 .adv-caja .adv-borrar { top: 0; }
+/* #387: con un viaje, la caja en una línea, «origen → destino», cada campo a la mitad con «…»; tocar uno la abre a dos (`editando`) */
+#panel-cerca.viajando:not(.editando) .adv-caja { display: flex; }
+#panel-cerca.viajando:not(.editando) :is(.adv-punto, .adv-cuadro, .adv-borrar), #panel-cerca.viajando:not(.editando) .adv-caja::before { display: none; }
+#panel-cerca.viajando:not(.editando) .adv-linea { flex: 1 1 50%; min-width: 0; padding-left: 12px; }
+#panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea { margin-left: 0; padding-left: 0; }
+#panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea::after { display: none; }
+#panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea::before { content: "→"; flex: none; padding: 0 8px 0 2px; color: var(--suave); font-weight: 700; }
+/* Cambiando un campo, en vez de las opciones, las sugerencias */
+#panel-cerca.editando #adv-viaje { display: none; }
+/* La fila de la hora: el desplegable a la izquierda, cuántas opciones en medio y ↻ a la derecha (44 px de zona táctil cada uno) */
+.adv-fila-viaje { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; }
+.adv-fila-viaje .adv-nota { flex: 1 1 5rem; min-width: 0; margin: 0; }   /* un aviso largo baja a su línea, no se queda en columna */
+.adv-hora-menu { flex: none; }
+.adv-hora-chip { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; cursor: pointer;
+  font-weight: 800; font-size: .92rem; color: var(--primario); }
+.adv-hora-chip::-webkit-details-marker { display: none; }
+.adv-hora-pildora { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 14px; border: 1.5px solid var(--primario);
+  border-radius: 999px; white-space: nowrap; }
+.adv-hora-chip:focus-visible { outline: none; }
+.adv-hora-chip:focus-visible .adv-hora-pildora { outline: 3px solid var(--primario); outline-offset: 2px; }
+.adv-hora-menu[open] .adv-hora-pildora { background: #e7f0fb; }
+.adv-hora-menu[open] .adv-hora-flecha { transform: scaleY(-1); }
+.adv-hora-panel { position: absolute; z-index: 5; top: 100%; left: -8px; right: -8px; padding: 6px; border-radius: 12px;
+  background: #fff; box-shadow: 0 6px 24px rgba(16, 24, 40, .22); }
+.adv-hora-panel .adv-cuando { display: flex; flex-direction: column; gap: 0; margin: 0; }
+.adv-hora-panel .adv-cuando button { min-height: 44px; border: 0; border-radius: 8px; background: none; color: var(--tinta); text-align: left; font-weight: 650; }
+.adv-hora-panel .adv-cuando button[aria-pressed="true"] { background: #e7f0fb; color: var(--primario); font-weight: 800; }
+.adv-hora-listo { min-height: 44px; }
+.adv-hora-panel .adv-dias { margin-inline: -6px; padding-inline: 6px; }     /* la fila de días llega a los bordes del desplegable */
 .adv-fijas[hidden] { display: none; }
 .adv-recientes { list-style: none; margin: 0; padding: 0; }
 .adv-reciente { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-top: 1px solid var(--linea-sep);
@@ -1384,9 +1415,8 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .idioma-fila button { flex: 1 1 0; min-width: 0; padding: 0 6px; text-align: center; border: 1px solid var(--linea-sep); background: #fff; font-size: .88rem; }
 .idioma-fila button[aria-current="true"] { background: var(--primario); border-color: var(--primario); color: #fff; }
 
-/* ↻ de «¿A dónde vas?» (#236): en la cabecera de la hoja, a la derecha, 44×44 px (en px: no crece con la letra
-   y su hueco es fijo). El asa le reserva el sitio; al caducar solo cambia de color, así que el título se parte igual */
-.adv-recargar { position: absolute; z-index: 2; top: calc(var(--alto-asa, 64px) / 2 - 18px); right: 14px;
+/* ↻ del viaje (#236): a la derecha de la fila de la hora (#387), 44×44 px en px (no crece con la letra); al caducar solo cambia de color */
+.adv-recargar { flex: none; margin-left: auto;
   width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1.5px solid var(--linea-sep); background: var(--papel);
   color: var(--suave); font: 800 22px/1 system-ui, sans-serif; display: grid; place-items: center; cursor: pointer; }
 .adv-recargar[hidden] { display: none; }
@@ -1395,11 +1425,6 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .adv-recargar[aria-busy="true"] span { animation: adv-girar .8s linear infinite; }
 @keyframes adv-girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .adv-recargar[aria-busy="true"] span { animation: none; } }
-.hoja-buses:has(.adv-recargar:not([hidden])) .hoja-asa { padding-right: 70px; }
-@media (min-width: 900px) {
-  .adv-recargar { top: calc(var(--alto-asa, 64px) / 2 - 22px); }
-  .hoja-buses:has(.adv-recargar:not([hidden])) .hoja-asa { padding-right: 70px; }
-}
 
 /* #139: accesibilidad para las tiendas. Bordes de control a 3:1 sobre blanco (WCAG 1.4.11); los separadores siguen claros */
 :root { --borde-control: #767f8a; }

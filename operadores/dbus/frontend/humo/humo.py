@@ -3718,8 +3718,13 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         a_la_vista('ahora: salida y destino', 2)
         medir('ahora')
         foto('2-ahora')
+        # La hora es un desplegable (#387): «+1 h» lo cierra, lo dice en el botón y devuelve allí el foco
+        pulsar('#adv-hora-menu summary')
         pulsar('#adv [data-cuando="60"]')
         pag.wait_for_function("(h) => document.querySelector('#adv-lista .adv-fila .adv-hora')?.textContent.includes(h)", arg='19:00', timeout=8000)
+        chip = ev("({ abierto: document.querySelector('#adv-hora-menu').open, texto: document.querySelector('#adv-hora-texto').textContent, foco: document.activeElement === document.querySelector('#adv-hora-menu summary') })")
+        if chip != {'abierto': False, 'texto': '+1 h', 'foco': True}:
+            fallos.append(f'{donde}: «+1 h» cierra el desplegable, lo dice en el botón y le devuelve el foco ({chip})')
         if pedidas[-1].get('hora') != '19:00':
             fallos.append(f'{donde}: «+1 h» debe pedir las 19:00 ({pedidas[-1]})')
         etiquetas = ev("[...document.querySelectorAll('#adv-lista .adv-fila .etq')].map((e) => [e.className, e.textContent])")
@@ -3753,6 +3758,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         if det != {'placas': 0, 'pie': 1}:
             fallos.append(f'{donde}: al tocar la fila «A pie» se abre otra opción ({det})')
         # Una hora que ya pasó hoy (08:00 con el reloj a las 18:00) salta a Mañana, lo dice y espera a que el día esté preparado
+        pulsar('#adv-hora-menu summary')
         pulsar('#adv [data-cuando="elegir"]')
         pag.wait_for_selector('#adv-elegir:not([hidden]) .adv-dias button', timeout=3000)
         pag.fill('#adv-hora', '08:00')
@@ -3763,26 +3769,35 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         esperar_filas('hora pasada')
         if ev("t('Esa hora ya ha pasado hoy: te enseñamos mañana.')") not in nota():
             fallos.append(f'{donde}: una hora pasada no avisa del salto a mañana («{nota()}»)')
-        # Con un aviso de varias líneas sobre «N opciones», la hoja llega igualmente a la primera opción (#234; medir mira la nota)
-        pag.wait_for_timeout(450)
-        primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), f = document.querySelector('#adv-lista .adv-fila');
-          return { arriba: Math.round(f.getBoundingClientRect().top - c.getBoundingClientRect().top), tope: c.scrollTop >= c.scrollHeight - c.clientHeight - 1 }; })()""")
-        if not (0 <= primera['arriba'] <= 30 or (primera['tope'] and primera['arriba'] >= 0)):
-            fallos.append(f'{donde}: con el aviso de varias líneas, la hoja no llega a la primera opción ({primera})')
         if ev("document.querySelector('#adv-dias [aria-pressed=\"true\"]')?.dataset.fecha") != manana or (pedidas[-1].get('fecha'), pedidas[-1].get('hora')) != (manana, '08:00'):
             fallos.append(f'{donde}: una hora pasada debe pedir mañana a las 08:00 y marcar Mañana ({pedidas[-1]})')
-        # «Salir a las…» no se queda sola en otra fila por el idioma o la letra: va en la de los atajos o a todo lo ancho, en una línea;
-        # con Mañana elegido, la fila de días enseña «Hoy» entero
-        cuando = ev("""(() => { const c = (s) => document.querySelector(s).getBoundingClientRect(), b = c('#adv [data-cuando="elegir"]'),
-          a = c('#adv [data-cuando="ahora"]'), g = c('#adv .adv-cuando'), f = c('#adv-dias'), hoy = c('#adv-dias button');
-          return { alto: b.height, altoAhora: a.height, enSuFila: Math.abs(b.top - a.top) < 2, todoAncho: b.width >= g.width - 2,
+        # Dentro del desplegable, las cuatro opciones van en columna, a todo lo ancho y dentro de la pantalla; la fila de días
+        # enseña «Hoy» entero con Mañana elegido
+        cuando = ev("""(() => { const c = (s) => document.querySelector(s).getBoundingClientRect(), p = c('#adv-hora-menu .adv-hora-panel'),
+          f = c('#adv-dias'), hoy = c('#adv-dias button'), bs = [...document.querySelectorAll('#adv [data-cuando]')].map((b) => b.getBoundingClientRect());
+          return { columna: bs.every((r, i) => !i || r.top >= bs[i - 1].bottom - 1), ancho: bs.every((r) => r.width >= p.width - 34),
+                   dentro: p.left >= 0 && p.right <= innerWidth, alto: Math.min(...bs.map((r) => Math.round(r.height))),
                    hoyIzq: Math.round(hoy.left - f.left), hoyDer: Math.round(f.right - hoy.right) }; })()""")
-        if cuando['alto'] > cuando['altoAhora'] + 2 or not (cuando['enSuFila'] or cuando['todoAncho']) or cuando['hoyIzq'] < -1 or cuando['hoyDer'] < -1:
-            fallos.append(f'{donde}: «Salir a las…» salta sola de línea o la fila de días corta «Hoy» ({cuando})')
+        if not (cuando['columna'] and cuando['ancho'] and cuando['dentro']) or cuando['alto'] < 44 or cuando['hoyIzq'] < -1 or cuando['hoyDer'] < -1:
+            fallos.append(f'{donde}: el desplegable de la hora no va en columna, se sale, tiene botones de menos de 44 px o corta «Hoy» ({cuando})')
         medir('hora pasada')
         foto('5-hora-pasada')
+        # «Listo» cierra el desplegable con la hora en el botón y las opciones a la vista desde la primera
+        pulsar('#adv-hora-listo')
+        pag.wait_for_timeout(300)
+        listo = ev("""(() => { const c = document.querySelector('#hoja-cuerpo').getBoundingClientRect(), f = document.querySelector('#adv-fila-0').getBoundingClientRect();
+          return { abierto: document.querySelector('#adv-hora-menu').open, texto: document.querySelector('#adv-hora-texto').textContent,
+                   arriba: document.querySelector('#hoja-cuerpo').scrollTop, baja: document.querySelector('#hoja-buses').classList.contains('baja'),
+                   fila: f.top >= c.top - 1 && f.bottom <= c.bottom + 1 }; })()""")
+        # Con la hoja más baja (el encuadre de un viaje que no cabe, PR4 de frontend-mapa) la primera fila puede quedar debajo: no se exige
+        listo['fila'] = listo['fila'] or listo.pop('baja')
+        if listo['abierto'] or '08:00' not in listo['texto'] or listo['arriba'] > 1 or not listo['fila']:
+            fallos.append(f'{donde}: «Listo» cierra el desplegable con «… · 08:00» y deja la primera opción a la vista ({listo})')
+        foto('5b-listo')
+        pulsar('#adv-hora-menu summary')
         # El tercer día (pasado mañana) también cabe sin cortar «Hoy»: la fila se mueve solo si el elegido no se ve entero
-        pulsar('#adv-dias button:nth-child(3)')
+        # Sin el desplazamiento que hace Playwright al tocar algo medio oculto: lo que se mide es si la app mueve la fila
+        pag.locator('#adv-dias button:nth-child(3)').dispatch_event('click')
         pag.wait_for_timeout(200)
         dias = ev("(() => { const f = document.querySelector('#adv-dias').getBoundingClientRect(), h = document.querySelector('#adv-dias button').getBoundingClientRect(),"
                  " e = document.querySelector('#adv-dias [aria-pressed=\"true\"]').getBoundingClientRect();"
@@ -3801,6 +3816,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         # Sin viajes: lo dice y ofrece el primero del día siguiente
         pag.fill('#adv-hora', '23:30')
         pag.wait_for_selector('#adv-siguiente:not([hidden])', timeout=8000)
+        pulsar('#adv-hora-listo')
         if ev("t('No hay viajes ese día a partir de esa hora.')") not in nota():
             fallos.append(f'{donde}: sin viajes no lo dice («{nota()}»)')
         medir('sin viajes')
@@ -3810,7 +3826,8 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         if (pedidas[-1].get('fecha'), pedidas[-1].get('hora')) != (manana, '00:00'):
             fallos.append(f'{donde}: «Ver el primero del día siguiente» debe pedir mañana desde las 00:00 ({pedidas[-1]})')
         # ✕ borra el destino y deja Origen y Destino abiertos (#349: el foco en Destino, para escribir otro); «Cerrar» devuelve Cerca: su lista
-        # (o su panel) y sus marcas
+        # (o su panel) y sus marcas. Con opciones la caja va en una línea (#387): ✕ sale al tocar Destino
+        pulsar('#adv-hasta')
         pulsar('#adv-borrar')
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
         if ev("document.activeElement?.id !== 'adv-hasta' || !!document.querySelector('#adv-hasta').value || !document.querySelector('#panel-cerca.od-abierto')"):
@@ -3943,6 +3960,7 @@ def comprobar_viaje_sin_lineas(nav, base, cache, lengua, ancho=390, con_ubicacio
         pulsar('#adv-fila-0')
         pag.wait_for_selector('#adv-det-0', state='hidden', timeout=3000)
         lineas('al cerrar la opción')
+        pulsar('#adv-hasta')
         pulsar('#adv-borrar')
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
         try:
@@ -4171,9 +4189,10 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, c
         for clave in ('asa', 'scroll', 'activo'):
             if abs(antes[clave] - ahora[clave]) > 0.5 if isinstance(antes[clave], (int, float)) else antes[clave] != ahora[clave]:
                 fallos.append(f'{donde}: {paso}: ha cambiado {clave} ({antes[clave]} → {ahora[clave]})')
-        if not ahora['boton'] or abs(ahora['boton']['width'] - 44) > 0.5 or abs(ahora['boton']['height'] - 44) > 0.5 \
+        # ↻ va dentro de la hoja (#387): con Texto grande crece con ella (44 × 1,2); nunca por debajo de 44
+        if not ahora['boton'] or not 43.5 <= ahora['boton']['width'] <= 56 or not 43.5 <= ahora['boton']['height'] <= 56 \
                 or any(abs(antes['boton'][k] - ahora['boton'][k]) > 0.5 for k in ('top', 'left')):
-            fallos.append(f'{donde}: {paso}: ↻ debe medir 44×44 y no moverse ({antes["boton"]} → {ahora["boton"]})')
+            fallos.append(f'{donde}: {paso}: ↻ debe medir de 44 a 56 px y no moverse ({antes["boton"]} → {ahora["boton"]})')
         if pisa(ahora['boton'], ahora['titulo']) or pisa(ahora['boton'], ahora['sub']):
             fallos.append(f'{donde}: {paso}: ↻ se solapa con el título ({ahora["boton"]}, {ahora["titulo"]}, {ahora["sub"]})')
         if any(abs(antes['titulo'][k] - ahora['titulo'][k]) > 0.5 for k in ('width', 'height')):
@@ -4272,6 +4291,7 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, c
         e = ev(JS_LISTA_QUIETA)
         if not e['filas'][0]['pasada'] or e['revisiones'] != 1:
             fallos.append(f'{donde}: al volver a primer plano se marca en el acto y vuelve una sola revisión ({e["filas"][0]}, {e["revisiones"]})')
+        tocar(pag, '#adv-hasta')
         tocar(pag, '#adv-borrar')
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
         e = ev(JS_LISTA_QUIETA)
@@ -4544,11 +4564,11 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         nota = ev("document.querySelector('#adv-nota').textContent")
         if nota != ev("t('{n} opciones', { n: 2 })"):
             fallos.append(f'{donde}: con opciones, la nota debía decir cuántas hay y dice «{nota}»')
-        # La hoja se ha desplazado hasta la primera opción (o hasta donde da de sí)
-        primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), f = document.querySelector('#adv-lista .adv-fila');
-          return { arriba: Math.round(f.getBoundingClientRect().top - c.getBoundingClientRect().top), tope: c.scrollTop >= c.scrollHeight - c.clientHeight - 1 }; })()""")
-        if not (0 <= primera['arriba'] <= 30 or (primera['tope'] and primera['arriba'] >= 0)):
-            fallos.append(f'{donde}: la hoja no se desplaza hasta la primera opción ({primera})')
+        # Con la caja en una línea (#387) las opciones van primero: la hoja empieza arriba, con la hora a la vista y la primera opción empezada
+        primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), r = c.getBoundingClientRect(), f = document.querySelector('#adv-lista .adv-fila').getBoundingClientRect();
+          return { scroll: c.scrollTop, arriba: Math.round(f.top - r.top), asoma: Math.round(r.bottom - f.top) }; })()""")
+        if primera['scroll'] > 1 or primera['arriba'] < 0 or primera['asoma'] < 24:
+            fallos.append(f'{donde}: la hoja no empieza arriba con la primera opción a la vista ({primera})')
         tocar(pag, '#adv-fila-0')
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         a_la_vista('opción abierta', 3)
@@ -4573,6 +4593,7 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
         pag.wait_for_selector('#adv-lista .adv-fila', timeout=8000)
+        tocar(pag, '#adv-hasta')
         tocar(pag, '#adv-borrar')
         pag.wait_for_selector('#adv-viaje', state='hidden', timeout=3000)
         if cdp:
@@ -5205,6 +5226,8 @@ def main(argv=None) -> int:
             fallos += comprobar_aviso_no_tapa_activar(nav, base, cache, a.lengua, a.capturas)    # #368 (3)
             fallos += comprobar_teclado(nav, base, cache, a.lengua, a.capturas)    # #386 (1)
             fallos += comprobar_caja_386(nav, base, cache, a.lengua, a.capturas)    # #386 (2 y 4)
+            for grande in (False, True):
+                fallos += comprobar_resultados_387(nav, base, cache, a.lengua, grande, a.capturas)    # #387
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -6015,6 +6038,129 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
             foto('error')
         ctx.close()
         print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    return fallos
+
+
+# #387: con opciones, la caja en una línea, las opciones primero (3 a 360×640; con Texto grande, 2 enteras y la 3.ª asomando), sin título,
+# la hora en un desplegable que se maneja con teclado, Atrás desde la edición y desde las opciones, y la caja pegada al asa
+JS_RESULTADOS_387 = """() => {
+  const c = (s) => document.querySelector(s)?.getBoundingClientRect(), cuerpo = c('#hoja-cuerpo'), barra = c('.barra-pestanas');
+  const fondo = Math.min(cuerpo.bottom, barra && barra.height ? barra.top : innerHeight);
+  const filas = [...document.querySelectorAll('#adv-lista > li')].map((li) => li.getBoundingClientRect());
+  const caja = c('#adv .adv-caja'), d = c('#adv-desde'), h = c('#adv-hasta'), hoja = c('#hoja-buses');
+  return { enteras: filas.filter((r) => r.top >= cuerpo.top - 1 && r.bottom <= fondo + 1).length,
+    asoma: filas.length > 2 && filas[2].top < fondo - 24, n: filas.length,
+    titulo: [...document.querySelectorAll('#resumen, #subresumen, .hoja-resumen')].some((e) => e.checkVisibility() && e.textContent.trim()),
+    unaLinea: Math.abs(d.top - h.top) < 2 && caja.height <= 64, alAsa: Math.round(caja.top - hoja.top),
+    editando: document.querySelector('#panel-cerca').classList.contains('editando'), od: document.querySelector('#panel-cerca').classList.contains('od-abierto'),
+    menu: document.querySelector('#adv-hora-menu').open, chip: document.querySelector('#adv-hora-texto').textContent,
+    foco: document.activeElement === document.querySelector('#adv-hora-menu summary') ? 'chip' : document.activeElement?.dataset?.cuando || document.activeElement?.id };
+}"""
+
+
+def comprobar_resultados_387(nav, base, cache, lengua, grande=False, capturas=None):
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, pedidas = [], []
+    donde = f'opciones primero ({lengua}, 360×640{", texto grande" if grande else ""})'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS}
+        elif ruta == '/api/plan/planificar':
+            pedidas.append(q)
+            h = q.get('hora', '18:00')
+            m = int(h[:2]) * 60 + int(h[3:])
+            hm = lambda n: f'{(m + n) // 60:02d}:{(m + n) % 60:02d}'
+            cuerpo = {'fecha': q.get('fecha'), 'hora': h, 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario(hm(k * 10), hm(k * 10 + 4), hm(k * 10 + 20), linea) for k, linea in enumerate(('28', 'BU08', '5', '13'))]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+
+    ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.textoGrande', '{"si" if grande else "no"}');""")
+    ev = pag.evaluate
+    foto = lambda nombre: capturas and pag.screenshot(path=f'{capturas}/frontend-387-{lengua}{"-grande" if grande else ""}-{nombre}.png')
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 4", timeout=8000)
+        pag.wait_for_timeout(600)
+        m = ev(JS_RESULTADOS_387)
+        foto('1-opciones')
+        if (m['enteras'] < 2 or not m['asoma']) if grande else m['enteras'] < 3:
+            fallos.append(f'{donde}: a la vista, {"2 opciones enteras y la tercera asomando" if grande else "3 opciones enteras"} ({m})')
+        if m['titulo'] or not m['unaLinea'] or m['editando']:
+            fallos.append(f'{donde}: sin título y con la caja en una línea ({m})')
+        if m['alAsa'] > 40:
+            fallos.append(f'{donde}: la caja queda a {m["alAsa"]} px del borde de la hoja (sin el hueco de unos 40 px de antes)')
+        # El desplegable con teclado: Enter abre, Escape cierra con el foco en el botón; Tab llega a las opciones y Enter elige
+        ev("document.querySelector('#adv-hora-menu summary').focus({ preventScroll: true })")
+        pag.keyboard.press('Enter')
+        abierto = ev(JS_RESULTADOS_387)['menu']
+        pag.keyboard.press('Escape')
+        m = ev(JS_RESULTADOS_387)
+        if not abierto or m['menu'] or m['foco'] != 'chip' or not m['od']:
+            fallos.append(f'{donde}: Enter abre el desplegable y Escape lo cierra, con el foco en el botón y el viaje abierto ({abierto}, {m})')
+        n = len(pedidas)
+        pag.keyboard.press('Enter')
+        pag.keyboard.press('Tab')
+        pag.keyboard.press('Tab')
+        llega = ev(JS_RESULTADOS_387)['foco']
+        pag.keyboard.press('Enter')
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 4", arg=4, timeout=8000)
+        pag.wait_for_timeout(300)
+        m = ev(JS_RESULTADOS_387)
+        if llega != '30' or m['menu'] or m['chip'] != '+30 min' or m['foco'] != 'chip' or len(pedidas) != n + 1 or pedidas[-1].get('hora') != '18:30':
+            fallos.append(f'{donde}: con Tab y Enter, «+30 min» pide las 18:30, cierra y lo dice en el botón ({llega}, {m}, {pedidas[-1:]})')
+        foto('2-mas-30')
+        # Tocar Destino abre la caja; Atrás la pliega sin pedir otra vez; otro Atrás cierra el viaje y sigue en Cerca
+        n = len(pedidas)
+        tocar(pag, '#adv-hasta')
+        pag.wait_for_timeout(300)
+        editando = ev(JS_RESULTADOS_387)['editando']
+        foto('3-editando')
+        pag.go_back()
+        pag.wait_for_timeout(400)
+        m = ev(JS_RESULTADOS_387)
+        if not editando or m['editando'] or not m['unaLinea'] or not m['od'] or len(pedidas) != n or m['n'] != 4:
+            fallos.append(f'{donde}: tocar Destino abre la caja y Atrás vuelve a las opciones sin pedir otra vez ({editando}, {m}, {len(pedidas) - n} peticiones)')
+        pag.go_back()
+        pag.wait_for_timeout(400)
+        m = ev(JS_RESULTADOS_387)
+        if m['od'] or not pag.url.startswith(base) or ev("document.body.dataset.vista") != 'cerca':
+            fallos.append(f'{donde}: desde las opciones, Atrás cierra el viaje y sigue en Cerca ({m["od"]}, {pag.url})')
+        if lengua != 'es':
+            fallos.extend(f'{donde}: sin traducir: «{x}»' for x in ev(JS_VISIBLE, CASTELLANO.pattern))
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        foto('error')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 

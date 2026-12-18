@@ -24,6 +24,8 @@ export const altoReposo = (alto, necesario = 0) => {
   const base = Math.max(Math.round(alto * 0.4), 256);
   return Math.round(Math.min(Math.max(base, necesario), Math.max(base, alto * 0.5)));
 };
+// Alto con un viaje (#387): hasta el final de la tercera opción (o de la última), entre el 35 % y el 55 % de lo visible
+export const altoViaje = (alto, necesario) => Math.round(Math.min(alto * 0.55, Math.max(necesario, alto * 0.35)));
 
 // Un doble toque (zoom) no debe recoger la hoja: Leaflet da «click» en el primer toque y «dblclick» después. Se espera
 // un instante (250 ms, no se nota) y, si llega el doble, se anula. `plazo` y `anular` se inyectan para probarlo.
@@ -87,7 +89,10 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
       || $('#cerca-lista .cerca-tarjeta .llegadas > li'));
     if (ancho.matches || !cuerpo.offsetHeight) return;
     const necesario = fila ? fila.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop + $('#hoja-asa').offsetHeight + 16 : 0;
-    $('#hoja-buses').style.setProperty('--alto-reposo', `${altoReposo(globalThis.visualViewport?.height || innerHeight, necesario)}px`);
+    const alto = globalThis.visualViewport?.height || innerHeight, op = $('#adv-lista > li:nth-child(3)') || $('#adv-lista > li:last-child');
+    $('#hoja-buses').style.setProperty('--alto-reposo', `${altoReposo(alto, necesario)}px`);
+    if (op) $('#hoja-buses').style.setProperty('--alto-viaje', `${altoViaje(alto, op.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
+      + cuerpo.scrollTop + $('#hoja-asa').offsetHeight + 12)}px`);
   }
   // Con el teclado abierto, la hoja sobre él y el campo activo a la vista (huecoTeclado)
   let tecladoPendiente = false;
@@ -116,7 +121,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   ponerAsa();
   ancho.addEventListener('change', ponerAsa);
   globalThis.visualViewport?.addEventListener('resize', ajustarReposo);
-  if (globalThis.ResizeObserver) { const ro = new ResizeObserver(ajustarReposo); ro.observe($('#cerca-lista')); ro.observe($('#adv-recientes')); }
+  if (globalThis.ResizeObserver) { const ro = new ResizeObserver(ajustarReposo); ro.observe($('#cerca-lista')); ro.observe($('#adv-recientes')); ro.observe($('#adv')); }
   // Tocar la cabecera da el paso siguiente; arrastrarla sube o baja un paso. El arrastre no llega al navegador (con «touch-action: none»),
   // que antes lo tomaba por «tirar para recargar» y recargaba la página.
   const asa = $('#hoja-asa');
