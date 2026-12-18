@@ -1285,6 +1285,41 @@ def comprobar_enlace_parada_visible(nav, base, cache, lengua, capturas=None):
     return fallos
 
 
+def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
+    """#405: la ventana de una parada suelta con 12 líneas, abierta con su enlace (?parada=135), cabe entera con su nombre a la vista bajo la
+    cabecera, en el ordenador (1280×720, 1280×800, 900×700) y en el móvil (360×640, la hoja). Antes medía 665 px y empezaba en y −139."""
+    parada = {**SALIDAS['/api/parada'], 'grupos': [{'linea': f'L{i}', 'destino': f'Destino {i}', 'pasos': [{'minutos': 3 + i, 'origen': 'horario'}]} for i in range(12)]}
+    salidas = {**SALIDAS, '/api/parada': parada}
+    fallos = []
+    for ancho, alto in ((1280, 720), (1280, 800), (900, 700), (360, 640)):
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua, is_mobile=movil, has_touch=movil)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+        donde = f'Parada suelta ({lengua}, {ancho}×{alto})'
+        try:
+            pag.wait_for_selector('.leaflet-popup.popup-parada .salida, #hoja-parada .salida', timeout=10000)
+            pag.wait_for_timeout(1200)                      # el autoPan de la ventana
+            m = pag.evaluate("""() => { const e = document.querySelector('.leaflet-popup.popup-parada') || document.querySelector('#hoja-parada');
+              const r = e.getBoundingClientRect(), n = e.querySelector('h2, h3').getBoundingClientRect(), c = document.querySelector('.cabecera').getBoundingClientRect();
+              return { arriba: Math.round(r.top), abajo: Math.round(r.bottom), nombre: Math.round(n.top), cabecera: Math.round(c.bottom), alto: innerHeight }; }""")
+            if m['arriba'] < m['cabecera'] - 1 or m['nombre'] < m['cabecera'] or m['abajo'] > m['alto'] + 1:
+                fallos.append(f'{donde}: la ficha de 12 líneas no cabe entera con su nombre a la vista ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta.png')
+        except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
 def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
     """F2 (#159): Cerca ya no trae «Tus paradas» arriba; una guardada que está cerca sale en su posición con la ★ llena (y se quita
     desde ahí sin recargar); sin ubicación, no hay lista y «Ver tus favoritos» lleva a Favoritos."""
@@ -5278,6 +5313,7 @@ def main(argv=None) -> int:
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_ficha_con_panel(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_enlace_parada_visible(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_ficha_suelta_cabe(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)

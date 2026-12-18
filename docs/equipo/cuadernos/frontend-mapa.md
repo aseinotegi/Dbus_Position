@@ -55,8 +55,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Mover el icono de un vehículo y olvidar lo que se dibuja a su alrededor: al seguir un tren, el halo, «→ destino» y
   `/api/plan/tramo` salían de la posición de los datos, a 80–200 m del icono (revisor, #237). Todo lo que acompaña a
   un vehículo sale de su posición dibujada; buscar con `grep` quién usa `veh.lat`/`t.lat` antes de entregar.
-- Medir en el humo «el centro visible» dando por hecho que las bandas anchas van abajo: en el ordenador la barra de pestañas va
-  arriba y la prueba arrastraba sobre la cabecera (#386). Arriba o abajo según el borde más cercano, como `centrar.js`.
+- Medir en el humo «el centro visible» suponiendo las bandas abajo: en el ordenador la barra va arriba (#386); como `centrar.js`.
 - `history.back()` para cerrar un modo (#355, dos vueltas; seguir.js igual hasta #366): en Chromium se aplica tarde, después del
   `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
@@ -76,5 +75,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   fila elegida mientras la persona bajaba. Se coloca al elegir o si cambia el estado, y nunca tras un desplazamiento suyo (`colocar`).
 - **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un
   solo `seguimientoDeLi` para las dos filas; cada arreglo de la ficha se comprueba también en la píldora de Cerca, y al revés.
-- **Un camino de entrada sin probar** (probador, #409): con `?parada=` a 360 la parada quedaba bajo su ficha: el zoom animado del enlace
-  acababa tras `dejarVisible` y recentraba. Enlace sin animar; cada arreglo de la ficha, también por el enlace (humo `comprobar_enlace_parada_visible`).
+- **Caminos de entrada sin probar** (probador de #409 y #405): con `?parada=`, el zoom animado acababa tras `dejarVisible` y el autoPan
+  y recentraba (parada bajo la ficha a 360, ventana fuera de pantalla): va sin animar. Y solo la pila tenía `maxHeight`: ahora toda ventana
+  de parada, 60 %. Cada arreglo de la ficha, también por el enlace (humos `comprobar_enlace_parada_visible` y `comprobar_ficha_suelta_cabe`).

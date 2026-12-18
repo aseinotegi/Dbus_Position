@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Ficha de parada suelta con tope de alto (0.94.4, #412)
+
+- **Qué:** frontend-mapa cierra #405, que encontró el revisor de #398 en main. Tope del 60 % del mapa y `?parada=` sin zoom animado.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO, dentro del conjunto #409 + #412. Propone, sin bloquear, que la cabecera de la ventana (nombre, ★ y ✕) se quede fija al desplazar.
+
 ## 18/12/2026 — Halo de la parada y fuera el aviso de zoom (0.94.3, #409)
 
 - **Qué:** frontend-mapa (#391). El aviso «Acerca el mapa» se quita por decisión del director.
