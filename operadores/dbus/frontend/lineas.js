@@ -135,7 +135,8 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
 
   async function abrirLinea(operador, linea) {
     notaFallo.ocultar();
-    $('#vl-cuerpo').innerHTML = `<p class="vl-nota">${t('Cargando la línea…')}</p>`;
+    // #391: mientras carga, el esqueleto; el texto, solo para el lector de pantalla
+    $('#vl-cuerpo').innerHTML = `<p class="sr">${t('Cargando la línea…')}</p><ul class="vl-lista">${htmlEsqueleto(4)}</ul>`;
     try {
       const r = await fetch(`/api/plan/linea?operador=${encodeURIComponent(operador)}&linea=${encodeURIComponent(linea)}`);
       if (r.status === 404 && esBuho({ operador, linea })) {
@@ -166,7 +167,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
   // Con la pestaña en otra vista no se pide nada (al volver a Líneas se refresca en el acto). Puede haber varias peticiones a la vez
   // (abrir, cada vuelta, llegar el GPS): cada llamada lleva su turno y una respuesta más vieja que la ya pintada se descarta, igual
   // que una pedida sin ubicación o desde otro sitio (>50 m) si ya la hay, como en las favoritas. Devuelve si repintó la ficha entera
-  let turnoCerca = 0, pintadoCerca = 0;
+  let turnoCerca = 0, pintadoCerca = 0, cercaPintado = '';
   const encaja = (f) => !!f && (f.sin_servicio || !estado.yo || conUbicacion(f, estado.yo));
   const lejos = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180)) > 50;
   async function refrescarCerca(alAbrir = false) {
@@ -187,19 +188,21 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
     }
     if (vl.detalle !== d || !f || turno < pintadoCerca) return false;
     pintadoCerca = turno;
-    const antes = htmlCercaDeTi(d);
     vl.cerca = f;
     if (alAbrir) { pintarDetalle(); return true; }      // la primera vez, la ficha entera (como siempre)
+    // Se compara con lo último pintado, no con un «antes» recalculado: con la ubicación recién llegada los dos salían iguales y el
+    // bloque oculto (#391; antes, «Activa la ubicación…») no se enseñaba hasta reabrir la ficha
     const bloque = $('#vl-cuerpo .vl-cerca'), nuevo = htmlCercaDeTi(d);
-    if (bloque && nuevo !== antes) bloque.outerHTML = nuevo;
+    if (bloque && nuevo !== cercaPintado) { bloque.outerHTML = nuevo; cercaPintado = nuevo; }
     return false;
   }
 
   function htmlCercaDeTi(d) {
     const f = vl.cerca;
-    if (!f) return `<div class="vl-cerca"><p class="vl-nota">${t('Buscando tus paradas…')}</p></div>`;
-    if (f.sin_servicio) return `<div class="vl-cerca"><p class="vl-nota">${t('Hoy no tiene servicio.')}</p></div>`;
-    if (!estado.yo) return `<div class="vl-cerca"><p class="vl-nota">${t('Activa la ubicación para ver tus paradas más cercanas y lo que falta.')}</p></div>`;
+    // #391 (director): sin dato aún o sin ubicación, el bloque no se enseña (ni «Buscando…» ni «Activa la ubicación…»), pero queda en
+    // la ficha, oculto, para que el refresco de 30 s lo encuentre y lo pinte en cuanto haya ubicación
+    if (f?.sin_servicio) return `<div class="vl-cerca"><p class="vl-nota">${t('Hoy no tiene servicio.')}</p></div>`;
+    if (!f || !estado.yo) return '<div class="vl-cerca" hidden></div>';
     // #199: el título es el destino del primer viaje (el de sus minutos); una salida que va a otro sitio lo dice a su lado
     // (la T1 en Lasarte: «→ Irun  14 min / 29 min → Hendaia»). Se compara el nombre corto, que es el que se pinta: «Amara - Ospitaleak
     // - Miramon» no es «otro sitio» que «Amara - Ospitaleak». Con otro destino, cada salida va en su línea y el destino puede partirse:
@@ -239,7 +242,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
       </div>
       ${htmlNotaBuho(d)}
       ${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}
-      ${htmlCercaDeTi(d)}
+      ${(cercaPintado = htmlCercaDeTi(d))}
       <button class="boton-principal vl-mapa" id="vl-ver-mapa">${t('Ver en el mapa')}</button>
       <details class="vl-plegable" id="vl-paradas"${vl.abierto === 'paradas' ? ' open' : ''}><summary>${t('Todas las paradas y recorrido')}</summary>
         <button class="boton-borde vl-completo" id="vl-ver-completo">${t('Ver recorrido completo en el mapa')}</button>
