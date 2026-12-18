@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — La prueba del cambio de viaje toma la cota de cada variante (#381, #358)
+
+- **Qué:** backend-datos hace que `TestEncadenado` lea `arranque_salto_max_m` de la variante. Sin ese campo sigue exigiendo menos de 2 m. W salta a propósito hasta 200 m, como manda la adenda 2, y sin este cambio no se podía subir. No sube versión.
+- **Revisor:** APROBADO. Para abc y V1–V3 la prueba no se debilita. Con W, la cota es 200 + 2 m.
+- **Proceso:** la rama no se llamó `*/prueba-*`, como se pidió, porque ese prefijo se salta la verificación local y lanza el «falla antes», que aquí no tiene sentido.
+
 ## 18/12/2026 — Ubicación denegada: un mismo gesto, un mismo camino (0.85.1, #379, #368 pasos 2 y 6)
 
 - **Qué:** frontend-cerca-1 hace que «Usar mi ubicación» pida la ubicación igual que ⌖ (`pedirUbicacion(quien)`). Con el permiso denegado abre la misma nota. Sin `navigator.permissions`, el «no» deducido caduca al volver a la app.
