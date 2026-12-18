@@ -10,10 +10,8 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   «Seleccionar en el mapa»: píldora arriba solo sin posición precisa ni lugar; si no, fila al enfocar «Desde dónde» junto a «Ubicación actual».
   Abre la chincheta centrada de frontend-mapa (#390) con el origen actual de `inicial`. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
-- **Cerca en reposo** (#349 B): hoja barra/reposo/entera (`data-pos`); reposo = `altoReposo` (40–50 %, ≥ 256 px). Humo `comprobar_cerca_reposo`.
-- **Origen único** (#295, orden #294): `origenDe(estado)` (origen.js) da `gps` (solo precisa, ≤ `PRECISION_MAX_M` = 250), `lugar` (elegido,
-  o la zona aproximada con «Afinar») o `ninguno`. Lo elegido manda sobre el GPS hasta ⌖/«Usar mi ubicación» **con una posición precisa en
-  Gipuzkoa** (tabla del estratega en #322); `crearUbicacion` es lo único que escribe `estado.yo`/`aprox`; Cerca se rehace si cambia `claveOrigen`.
+- **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
+  elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
 - **Resultados** (#387, estado D): caja plegada en una línea (`#panel-cerca.viajando:not(.editando)`); tocar un campo → `editando`, capa
   `od-editar` (Atrás/Escape/«‹» pliegan sin pedir). Hora = `<details id="adv-hora-menu">` (nativo, sin menú ARIA a mano) y ↻ en su fila. Hoja
   hasta la 3.ª opción (`altoViaje`, 35–55 %, `--alto-viaje`; `ResizeObserver` sobre `#adv` entero, no la lista: la nota también cuenta).
@@ -63,6 +61,9 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
 - **Un mismo gesto, un mismo camino** (#368, 2+6): «Usar mi ubicación» daba el «no» en un aviso viejo; ahora `window.pedirUbicacion(quien)`
   (WebKit no da foco al tocar). Sin API de permisos, **un «no» deducido caduca**: se olvida al volver a la app (revisor de #379).
+- **Lo que en un navegador es «ya concedido» en Safari de iOS es «preguntar» en cada visita** (#422, el director en su iPhone): #361 pedía la
+  posición al abrir solo con `granted` y el botón volvía siempre. Quien la activó se recuerda (`CLAVE_UBICACION`) y se pide sola salvo
+  `denied` o error 1. Probar el arranque con `prompt` y sin API de permisos, no solo con Chromium (`comprobar_ubicacion_recordada`).
 - **Lo que flota en el mapa se mide contra los controles de cada estado, a 360 y 390, en es/eu/en y con Texto grande** (#368: el aviso de zoom
   tapaba «Activar ubicación»; revisor de #393: «Seleccionar en el mapa», con `left` y ancho libre, la pisaba a 360 en es). Cajas que se cortan en `comprobar_caja_386`.
 - **El teclado de iOS no encoge la página, solo `visualViewport`** (#386, el director en su iPhone): la hoja pegada al fondo quedaba debajo y se
@@ -76,5 +77,4 @@ Encuadre, zoom mínimo y markercluster, en `frontend-mapa.md`.
   #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
 - **Arneses: una constante que no existe convierte el evento en nada** (`og.EVENTO_ORIGEN`, #386): comprobar que el arnés falla con el código roto.
 - **Un fallo suelto del humo se compara con main** (#391): «sin ubicación» lleva un lugar guardado y Cerca refresca cada 20 s (1 de cada 7).
-- **Navegador con turno** (choques el 17/12 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden.
-- «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).
+- **Navegador con turno** (con carga, uno solo: `pgrep -fc '[c]hrome-headless-shell --disable-field'` en 0, en la misma orden). «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).

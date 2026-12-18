@@ -121,10 +121,11 @@ export function pulsar(elemento, ms = 1800) {
 export const CLAVE_NOTA_UBICACION = 'plataforma.ubicacion.nota';
 export const ESPERA_RESPUESTA_MS = 15000;     // tras tocar, plazo para que un «no» del navegador abra la nota
 // 'normal' | 'pildora' | 'tachada'. Sin la API de permisos (`permiso` null) se decide por lo que pasó: «denegada» o «fallo»
-export function formaBoton({ yo, aprox, ubicacion, permiso, notaVista }) {
+// #422: con la ubicación recordada (`ubicacionRecordada`) y `prompt`, la app ya la está pidiendo al abrir: ⌖, no «Activar ubicación»
+export function formaBoton({ yo, aprox, ubicacion, permiso, notaVista, ubicacionRecordada }) {
   if (yo || aprox || ubicacion === 'no-disponible') return 'normal';      // sin geolocalización (http) la píldora no ayudaría: ⌖ explica
   if (permiso === 'denied' || ubicacion === 'denegada') return notaVista ? 'tachada' : 'pildora';
-  return permiso === 'prompt' || ubicacion === 'fallo' ? 'pildora' : 'normal';
+  return (permiso === 'prompt' && !ubicacionRecordada) || ubicacion === 'fallo' ? 'pildora' : 'normal';
 }
 // Los pasos según dónde corre: la app de Android o de iOS (Capacitor) o el navegador
 export function pasosAjustes(plataforma) {
