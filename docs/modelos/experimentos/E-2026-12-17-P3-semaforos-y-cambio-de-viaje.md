@@ -281,6 +281,8 @@ investigador, frontend y el evaluador, como pide el criterio del 9/12.
 - **Adenda 2** (18/12/2026, 01:20, sobre `main` en `7f4d031` y la rama de #374): registrada **después de ver las
   cifras de V1–V3 y el diagnóstico del investigador**, y antes de que exista código de W o de medirla. Registra una
   sola variante, W, con sus reglas exactas, y un único intento. No cambia ningún umbral.
+  Corregida en el mismo PR (cambio 6: mín(e, p + 200 m) en vez de máx(p, e − 200 m), la fórmula que quería el
+  investigador), también antes de que hubiera código o medida de W.
 
 ## Aclaraciones del método (17/12/2026, tras la revisión de #369, antes de medir ninguna variante)
 
@@ -470,14 +472,20 @@ viaje.
 - **Cambio 6. Arranque acotado.** Al encadenar un viaje (con el cambio 1, solo si la estimación va por delante):
   - sea `e` la estimación del viaje nuevo en `visto` (la posición que dibujaría M, sin arranque) y `p` el punto de
     arranque, los dos en metros del trazado nuevo;
-  - el dibujo empieza en **máx(p, e − 200 m)** y persigue la estimación a 12,5 m/s, como en a+b+c. Los 200 m
-    cuentan como incluidos.
+  - el dibujo empieza en **mín(e, p + 200 m)** y persigue el resto de la estimación a 12,5 m/s, como en a+b+c. Los
+    200 m cuentan como incluidos.
 
-  *Ojo con lo que acota.* La regla acota la **persecución**: el bus empieza como mucho 200 m por detrás de la
-  estimación. **No acota el salto visible**, que sobre el trazado vale máx(0, e − 200 − p). Con la estimación a
-  460 m del punto de arranque (la mediana que midió el investigador), el salto es de 260 m. Si la estimación va más
-  de 500 m por delante, pasa de 300 m. El diagnóstico esperaba un salto de 200 m como mucho, y eso no sale de esta
-  regla. Lo dirá C (SALTO-CAMBIO ≤ 1 %), que no cambia.
+  *Motivo.* El issue pide que no haya ningún salto de más de 300 m. Con esta regla, el salto visible queda acotado
+  por construcción a 200 m o menos sobre el trazado, desde el punto de arranque. En el plano, el salto puede ser
+  como mucho esos 200 m más lo que el punto del viaje anterior diste del trazado nuevo, que el arranque ya limita a
+  150 m y que en la cabecera suele ser casi nada. El coste es que la persecución no se acorta tanto: con la estimación
+  a 460 m del punto de arranque (la mediana del diagnóstico), quedan unos 260 m por perseguir, unos 15 s por detrás
+  frente a los 40 s de a+b+c. La mejora esperada en error y MAPA-DETRÁS será menor de la que estimó el diagnóstico.
+
+  *Corrección antes de medir.* La primera redacción de esta adenda (`3647e29`) decía máx(p, e − 200 m), como lo
+  escribió el investigador. Esa regla acotaba la persecución pero no el salto. El investigador confirmó que su
+  fórmula estaba mal escrita y que quería esta. Se corrigió en el mismo PR, antes de fusionarlo, sin código de W en
+  ninguna rama y sin ninguna medida de W.
 
 **2. Interfaz y medida.**
 
