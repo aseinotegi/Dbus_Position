@@ -51,7 +51,7 @@ r.rotos = {
 const tablaRota = structuredClone(fx); tablaRota.por_antelacion[2].dentro_1min_pc = null;
 r.tablaRota = m.validarPrecision(tablaRota)?.por_antelacion.length;
 r.formato = Object.fromEntries(['es', 'eu', 'en'].map((l) => { const f = m.formatoPrecision(l);
-  return [l, { s165: f.seg(165), s49: f.seg(49.5), s180: f.seg(180), s59: f.seg(59.4), pc: f.pc(57.3), pc82: f.pc(82), num: f.num(2000000), fecha: f.fecha('2026-12-18') }]; }));
+  return [l, { s165: f.seg(165), s49: f.seg(49.5), s180: f.seg(180), s59: f.seg(59.4), pc: f.pc(57.3), pc82: f.pc(82), num: f.num(2000000), fecha: f.fecha('2026-12-18'), fechas: ['2025-03-01', '2030-01-11', '2027-05-21', '2020-06-05'].map(f.fecha) }]; }));
 r.textos = Object.fromEntries(['es', 'eu', 'en'].map((l) => [l, m.textosPrecision(m.validarPrecision(fx), l)]));
 console.log(JSON.stringify(r));
 """
@@ -165,7 +165,16 @@ class TestPrecisionPublica316(unittest.TestCase):
         self.assertEqual((f['es']['num'], f['eu']['num'], f['en']['num']), ('2.000.000', '2.000.000', '2,000,000'))
         self.assertEqual(f['es']['fecha'], '18 de diciembre de 2026')
         self.assertEqual(f['en']['fecha'], 'December 18, 2026')
-        self.assertEqual(f['eu']['fecha'], '2026(e)ko abenduaren 18(a)', 'a mano: Chromium no trae Intl para el euskera')
+        self.assertEqual(f['eu']['fecha'], '2026ko abenduaren 18a', 'a mano: Chromium no trae Intl para el euskera')
+        # -eko tras bat, bost y hamar (2025eko, 2030eko, 2021eko); el día 11 (hamaika) ya acaba en «a»
+        self.assertEqual(f['eu']['fechas'], ['2025eko martxoaren 1a', '2030eko urtarrilaren 11', '2027ko maiatzaren 21a', '2020ko ekainaren 5a'])
+
+    def test_el_desplegable_de_las_cifras_se_toca_con_el_dedo(self):
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('.precision-significado summary {', css, 'el desplegable «Qué significa cada cifra» tiene su regla')
+        regla = css[css.index('.precision-significado summary {'):]
+        regla = regla[:regla.index('}')]
+        self.assertIn('min-height: 44px', regla, '«Qué significa cada cifra»: 44 px de alto como mínimo, también con Texto grande')
 
     def test_textos_en_cada_lengua(self):
         x = self.puras['textos']

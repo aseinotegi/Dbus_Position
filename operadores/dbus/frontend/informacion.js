@@ -73,6 +73,9 @@ export function validarPrecision(d) {
 // separadores son los del castellano, y el % va delante («% 57,3», como en los textos del evaluador)
 const HILABETEAK = ['urtarrilaren', 'otsailaren', 'martxoaren', 'apirilaren', 'maiatzaren', 'ekainaren', 'uztailaren', 'abuztuaren',
   'irailaren', 'urriaren', 'azaroaren', 'abenduaren'];
+// Euskera (pendiente de revisión humana, B6): «2026ko», pero «-eko» tras bat, bost y hamar (2021eko, 2025eko, 2030eko); vale
+// para 2001–2099, los años en que se publica la medición
+const urteKo = (a) => { const n = a % 100; return (n % 10 === 1 && n !== 11) || n % 10 === 5 || [10, 30, 50, 70, 90].includes(n) ? 'eko' : 'ko'; };
 export function formatoPrecision(lengua) {
   const nf = (n, dec) => new Intl.NumberFormat(lengua === 'eu' ? 'es' : lengua, { maximumFractionDigits: dec, useGrouping: true }).format(n);
   const pc = (v) => (lengua === 'eu' ? `% ${nf(v, 1)}` : lengua === 'en' ? `${nf(v, 1)}%` : `${nf(v, 1)} %`);
@@ -83,7 +86,7 @@ export function formatoPrecision(lengua) {
     valor: (c) => (c.unidad === '%' ? pc(c.valor) : seg(c.valor)),
     num: (n) => nf(n, 0), pc, seg,
     fecha: (iso) => { const [a, m, dia] = iso.split('-').map(Number);
-      return lengua === 'eu' ? `${a}(e)ko ${HILABETEAK[m - 1]} ${dia}(a)`
+      return lengua === 'eu' ? `${a}${urteKo(a)} ${HILABETEAK[m - 1]} ${dia}${dia === 11 ? '' : 'a'}`
         : new Intl.DateTimeFormat(lengua, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(a, m - 1, dia)); },
   };
 }
