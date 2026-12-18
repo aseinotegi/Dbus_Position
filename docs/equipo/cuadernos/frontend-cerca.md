@@ -26,8 +26,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   `pedirDonde` devuelve si alguien marcó `detail.atendido`; sin panel, «Afinar» explica cómo afinar. El centro del mapa ya no se elige (#322).
 - **Filas del viaje** (#234, #236, #247; «Cuándo» con la hora de `Europe/Madrid`, #209): orden por llegada (`ordenarOpciones`, índices en `v.datos.itinerarios`); cada 30 s
   (`crearRevision`) se marcan las que ya no dan tiempo sin cambiar altos; ↻ junto a `#hoja-asa`. La lista nunca se pide sola.
-- **Lo que sale del móvil**: el plan con `fecha`, `hora` y 5 decimales (#209); el buscador, `cerca` a 3 decimales del origen de `origenDe` (#250).
-- **Estados de carga** (#140, `carga.js`): esqueleto `aria-busy`; lo viejo en gris y SIN etiqueta (C1); paradas reintentadas 10/30/90 s.
+- **Lo que sale del móvil**: plan con `fecha`, `hora` y 5 decimales (#209); buscador, `cerca` a 3 (#250). Carga (#140): esqueleto, lo viejo sin etiqueta.
 
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 del id o respuesta a > 1 km de lo elegido, **una vez** con `lat,lon`; 503 «preparando»
@@ -59,8 +58,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
 - **REGLA (tres vueltas: #322 B2, revisor de #322 y de #329): un dato que escriben la app y la persona no sirve como elección; la
   elección va en un objeto que solo crea la persona.** El centro del mapa lo mueven el encuadre, ⌖, `flyTo` y la persona: ninguna
-  detección (marca «a mano», ventana de 1 s) los separó. Se retiró «elegir el centro»; si vuelve a hacer falta, un objeto propio (p. ej. una
-  chincheta que solo pone la persona), nunca el centro. Prueba: arrastrar, `setView` y pestañas en cualquier orden → nada elige.
+  detección (marca «a mano», ventana de 1 s) los separó: se retiró «elegir el centro». Prueba: arrastrar, `setView` y pestañas → nada elige.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
 - **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
@@ -76,5 +74,7 @@ rejillas de markercluster, en `frontend-mapa.md`.
   el aviso de zoom; en el móvil va debajo (68 px). `comprobar_aviso_no_tapa_activar` mide contra `'.controles .control, .leaflet-control-attribution'`.
 - **El teclado de iOS no encoge la página, solo `visualViewport`** (#386, el director en su iPhone): la hoja pegada al fondo quedaba debajo y se
   escribía a ciegas. `huecoTeclado` (hoja.js) la sube al borde del teclado; Chromium sí encoge: el humo `comprobar_teclado` usa un `visualViewport` falso.
+- **Lo nuevo del humo va antes de `if __name__ == '__main__'`** (revisor de #389: `NameError` en la CI). Se prueba ejecutando `humo.py` como guion
+  (`python humo.py --lengua eu --con-ubicacion`); importarlo como módulo esconde el fallo.
 - **Navegador de uno en uno** (choques el 17/12): `pgrep -f "[c]hrome-headless"` antes de cada tanda y esperar; `nice`, nada abierto.
 - «Falla antes»: fallan TODAS las nuevas (también las adaptadas: quitar una expectativa no falla; #361). Tres idiomas (#209).
