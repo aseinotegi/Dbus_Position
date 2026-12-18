@@ -176,6 +176,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     antes = null; foco = null;
   }
 
+  let colocada = null;       // { li, top }: la fila que se puso entera y el desplazamiento que dejó
   const filasFicha = () => [...document.querySelectorAll('#hoja-parada li.salida[data-ficha], .leaflet-popup li.salida[data-ficha]')];
   const esLaFila = (sel, d) => !!sel && d.parada === sel.parada && d.linea === sel.linea && d.destino === sel.destino;
   // La fila pulsada, la ficha con su tope de alto y la línea de estado (solo se escribe si cambia: el lector la anuncia)
@@ -188,12 +189,22 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     document.querySelectorAll('.ficha-estado').forEach((p) => { cambia ||= p.textContent !== texto; ponerTexto(p, texto); });
     const v = cambia ? ventanaFicha() : null;
     if (v && !v.__antes) v.update();       // en su sitio, la ventana ha crecido con el texto: que su autoPan la vuelva a encajar
-    filasFicha().forEach((li) => { if (esLaFila(sel, li.dataset)) filaEntera(li); });
+    if (!sel) colocada = null;
+    filasFicha().forEach((li) => { if (esLaFila(sel, li.dataset)) colocar(li, cambia); });
+  }
+  // La fila elegida se pone entera al elegirla y, si la persona no ha movido la lista desde entonces, cuando cambia la línea de estado.
+  // Nunca con cada dato nuevo: la lista se escapaba a la fila elegida mientras la persona bajaba por ella (revisor, #398)
+  function colocar(li, cambia) {
+    const caja = li.closest?.('#hoja-parada, .leaflet-popup-content');
+    if (!caja) return;
+    if (colocada?.li === li && (!cambia || Math.abs(caja.scrollTop - colocada.top) > 1)) return;
+    filaEntera(li, caja);
+    colocada = { li, top: caja.scrollTop };
   }
   // La fila elegida, entera entre el borde de arriba de la lista y la línea de estado fija del pie (probador, #398): se desplaza lo justo
-  function filaEntera(li) {
-    const caja = li.closest?.('#hoja-parada, .leaflet-popup-content'), pie = caja?.querySelector('.ficha-estado');
-    if (!caja || !pie?.textContent) return;
+  function filaEntera(li, caja) {
+    const pie = caja.querySelector('.ficha-estado');
+    if (!pie?.textContent) return;
     const f = li.getBoundingClientRect(), c = caja.getBoundingClientRect(), p = pie.getBoundingClientRect();
     if (f.bottom > p.top - 4) caja.scrollTop += Math.ceil(f.bottom - p.top + 4);
     else if (f.top < c.top) caja.scrollTop -= Math.ceil(c.top - f.top);
