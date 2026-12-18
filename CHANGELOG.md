@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.90.0] · 18/12/2026 · De la lista de paradas de una línea, directo al mapa
+- En «Líneas», dentro de una línea, «Todas las paradas y recorrido»: tocar cualquier parada abre el mapa con esa parada
+  en el centro y su ficha abierta, sobre el recorrido de la línea. Atrás te devuelve a la lista tal como estaba (#391).
+- «Cerca de ti» pasa debajo de Horarios: si la ubicación llega tarde, ya no mueve los botones mientras los tocas.
+
 ## [0.89.0] · 18/12/2026 · Los buses de Dbus se mueven más natural en el mapa
 - En los tramos con muchos semáforos seguidos, como la bajada de Herrera, el bus ya no da tirones parando en cada uno:
   espera en la parada, sigue de un tirón y hace una sola espera antes del cruce grande. Tampoco salta de sitio cuando

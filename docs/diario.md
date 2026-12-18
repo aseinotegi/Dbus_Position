@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Paradas de una línea al mapa (0.90.0, #399; orden #391, punto 3)
+
+- **Qué:** frontend-fichas convierte cada parada de «Todas las paradas y recorrido» en un botón de 48 px que abre el mapa con la parada centrada (zoom 17) y su ficha. Atrás, con la capa `parada-linea` de `crearCapaAtras`, vuelve con el desplegable, el sentido, el scroll y el foco. «Cerca de ti» va debajo de Horarios por la propuesta del probador de #392.
+- **Revisor (segunda instancia):** APROBADO tras el humo eu 360 y el pase visual.
+  - Los 3 fallos del humo eu a 360 sin ubicación ya estaban en main; van a frontend-cerca. La CI solo pasa eu a 390 y 1280.
+  - Abre Q42: a 900 px, la ficha de parada se sale por la derecha al volver a un panel. Va a frontend-mapa.
+- **Probador:** APTO. Q42 se nota con este camino. Propone un «›» que indique que la parada se toca y un halo en la parada elegida.
+
 ## 18/12/2026 — Variante W: Herrera APTO y PR de encendido (0.89.0, #395; #358)
 
 - **Grabación de Herrera** (probador, adelantada por la orden #394):
