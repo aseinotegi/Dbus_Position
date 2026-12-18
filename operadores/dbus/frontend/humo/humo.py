@@ -5296,6 +5296,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_resultados_387(nav, base, cache, a.lengua, grande, a.capturas)    # #387
             fallos += comprobar_precision_ancho(nav, base, cache, a.lengua, a.capturas)    # #316
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
+            fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
         nav.close()
@@ -6463,6 +6464,97 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
             foto('error')
         ctx.close()
         print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    return fallos
+
+
+# #400: cambiar de idioma con «¿A dónde vas?» y sus opciones a la vista (con la opción 1 abierta): sin recargar ni volver a pedir el plan,
+# el destino, las opciones y la abierta siguen; Origen, «Salir ahora», la nota y las filas, en la lengua nueva (`castellano_tras_cambio`), y
+# ↻ vuelve a pedir desde tu ubicación (antes, «Ubicación actual» en castellano anulaba el origen: «Elige desde dónde sales.»)
+def comprobar_idioma_viaje(nav, base, cache, lengua, capturas=None):
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, pedidas = [], []
+    otro = 'eu' if lengua != 'eu' else 'en'
+    donde = f'idioma con el viaje a la vista ({lengua} → {otro}, 360×640)'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS}
+        elif ruta == '/api/plan/planificar':
+            pedidas.append(q)
+            cuerpo = {'fecha': q.get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario(f'18:{k}0', f'18:{k}4', f'18:{k + 2}0', linea) for k, linea in enumerate(('28', 'BU08', '5', '13'))]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+
+    ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 17, 55, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]');""")
+    ev = pag.evaluate
+    foto = lambda nombre: capturas and pag.screenshot(path=f'{capturas}/frontend-400-{lengua}-{otro}-{nombre}.png')
+    estado_viaje = """() => ({ desde: document.querySelector('#adv-desde').value, hasta: document.querySelector('#adv-hasta').value,
+      filas: document.querySelectorAll('#adv-lista .adv-fila').length, hora: document.querySelector('#adv-hora-texto').textContent,
+      nota: document.querySelector('#adv-nota').textContent, abierta: document.querySelector('#adv-lista .adv-fila[data-i="0"]')?.ariaExpanded,
+      detalle: !!document.querySelector('#adv-det-0:not([hidden]) .adv-ver'), viajando: document.querySelector('#panel-cerca').classList.contains('viajando') })"""
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.wait_for_function("document.querySelector('#adv-desde').value === t('Ubicación actual')", timeout=8000)
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 4", timeout=8000)
+        tocar(pag, '#adv-lista .adv-fila[data-i="0"]')
+        pag.wait_for_selector('#adv-det-0 .adv-ver', timeout=3000)
+        antes, n = ev(estado_viaje), len(pedidas)
+        ev("window.__antes = 1")
+        tocar(pag, '#btn-idioma')
+        pag.wait_for_timeout(200)
+        tocar(pag, f'#menu-idioma [data-idioma="{otro}"]')
+        pag.wait_for_timeout(600)
+        if ev("window.__antes") != 1:
+            raise PlaywrightTimeout('la página se recargó al cambiar de idioma')
+        d = ev(estado_viaje)
+        foto('1-cambiado')
+        esperado = {**antes, 'desde': ev("t('Ubicación actual')"), 'hora': ev("t('Salir ahora')"), 'nota': ev("t('{n} opciones', { n: 4 })")}
+        if d != esperado:
+            fallos.append(f'{donde}: tras cambiar de idioma, el viaje debe seguir igual y en la lengua nueva ({d} ≠ {esperado})')
+        if len(pedidas) != n:
+            fallos.append(f'{donde}: cambiar de idioma vuelve a pedir el plan ({len(pedidas) - n} peticiones)')
+        fallos += [f'{donde}: {x}' for x in castellano_tras_cambio(pag, otro)]
+        tocar(pag, '#adv-actualizar')               # ↻ con el idioma nuevo: tu ubicación sigue valiendo como origen
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 4", arg=4, timeout=8000)
+        pag.wait_for_timeout(400)
+        nota = ev("document.querySelector('#adv-nota').textContent")
+        if len(pedidas) != n + 1 or nota == ev("t('Elige desde dónde sales.')"):
+            fallos.append(f'{donde}: ↻ tras cambiar de idioma no vuelve a pedir desde tu ubicación ({len(pedidas) - n} peticiones, nota «{nota}»)')
+        foto('2-actualizado')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        foto('error')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 

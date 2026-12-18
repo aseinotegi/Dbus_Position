@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Idioma en Cerca con el viaje a la vista (0.94.2, #411, orden #400)
+
+- **Qué:** frontend-cerca repinta en `garaiz:idioma` lo que pintan `origendestino.js` y `planifica.js`.
+  - Arregla un fallo real: la guarda de #361 tomaba el «Ubicación actual» viejo como texto escrito y anulaba el origen.
+- **Revisor:** APROBADO.
+- **Probador:** APTO.
+  - Encontró que volver a Cerca desde otra pestaña pierde el viaje, también en main.
+  - Se abre #413, que va antes de los PR de #410 porque el director cambia el idioma desde Info.
+
 ## 18/12/2026 — Ficha a 900 px con el panel abierto (0.94.1, #408)
 
 - **Qué:** frontend-mapa (Q42). El humo nuevo es `comprobar_ficha_con_panel`.

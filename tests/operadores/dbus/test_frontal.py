@@ -6743,7 +6743,10 @@ class TestFilasViaje234(unittest.TestCase):
         cuerpo = re.search(r'function pintar\(d, aviso\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = ordenarOpciones(d.itinerarios);', cuerpo)
         self.assertIn('v.datos = { ...d, itinerarios: its };', cuerpo)
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', cuerpo)
+        self.assertIn('pintarFilas();', cuerpo, '#400: las filas, en una función que también usa el cambio de idioma')
+        filas = re.search(r'function pintarFilas\(\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertIn('const its = v.datos.itinerarios;', filas, 'las filas salen de la lista ordenada que guarda pintar')
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', filas)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
@@ -8774,6 +8777,22 @@ const vaciar = (texto) => { nodo('adv-desde').focus(); escribir(texto); disparar
   return { campo: nodo('adv-desde').value, vale: !!panel.origenParaPedir(), abierto: panel.abierto() }; };
 r.vaciar = { vacio: vaciar(''), espacios: vaciar('  '), escrito: vaciar('Amara') };
 escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
+// 19) #400: el idioma cambia sin recargar (`garaiz:idioma`). Con tu ubicación, Origen pasa a decir «Uneko kokapena» y el origen sigue
+// valiendo (la guarda de #361 no lo toma por algo escrito); lo escrito sin elegir se queda tal cual, y sigue anulando el origen
+{
+  const tES = globalThis.t, EU = { 'Ubicación actual': 'Uneko kokapena' };
+  const enEuskera = () => { globalThis.t = (k, p) => (EU[k] ?? tES(k, p)); globalThis.dispatchEvent({ type: 'garaiz:idioma', detail: 'eu' }); };
+  estado.puntoCerca = null; estado.modoOrigen = 'gps'; estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false };
+  globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+  const antes = nodo('adv-desde').value;
+  enEuskera();
+  r.idioma = { antes, campo: nodo('adv-desde').value, pide: pideTipo() };
+  globalThis.t = tES; globalThis.dispatchEvent({ type: 'garaiz:idioma', detail: 'es' });
+  nodo('adv-desde').focus(); escribir('Amar');
+  enEuskera();
+  r.idioma.escrito = { campo: nodo('adv-desde').value, pide: pideTipo() };
+  globalThis.t = tES; escribir(od.textoOrigen(og.origenDe(estado), nombreLugar)); disparar('adv-cerrar', 'click');
+}
 console.log(JSON.stringify(r));
 """
 
@@ -8921,6 +8940,23 @@ class TestDeDondeADonde349(unittest.TestCase):
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
         self.assertNotIn("'Dinos dónde estás para ver paradas':", i18n, '#391: el enlace se fue y su texto con él')
+
+    def test_otro_idioma_sin_recargar_origen_dice_su_nombre_nuevo_y_sigue_valiendo(self):
+        x = self.s['idioma']
+        self.assertEqual((x['antes'], x['campo'], x['pide']), ('Ubicación actual', 'Uneko kokapena', 'gps'),
+                         '#400: con «Ubicación actual» en castellano la guarda de #361 anulaba tu origen al cambiar de idioma')
+        self.assertEqual(x['escrito'], {'campo': 'Amar', 'pide': None}, 'lo escrito sin elegir no se borra ni se convierte en origen')
+
+    def test_los_resultados_del_viaje_se_repintan_en_el_idioma_nuevo(self):
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        self.assertIn("globalThis.addEventListener?.('garaiz:idioma'", js, '#400: «Salir ahora», la nota y las opciones, en la lengua nueva')
+        oyente = js[js.index("globalThis.addEventListener?.('garaiz:idioma'"):]
+        for pieza in ('titulo()', 'pintarCuando()', 'nota(v.nota)', 'pintarFilas()', 'pintarDetalle(v.abierta)', 'marcarPasadas()'):
+            self.assertIn(pieza, oyente, pieza)
+        self.assertNotIn('buscar(', oyente.split('});')[0], 'sin volver a pedir el plan')
+        self.assertNotRegex(js, r"nota\(t\(", 'cada nota se da como función, para poder reescribirla')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_idioma_viaje(', humo, 'el humo cambia de idioma con resultados a la vista')
 
     def test_la_barra_de_la_chincheta_explica_al_lector_que_se_mueve_el_mapa(self):
         # #390: la chincheta se queda en el centro y se mueve el mapa; quien no ve la pantalla lo oye al llegar a la barra
