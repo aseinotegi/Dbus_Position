@@ -7,6 +7,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — La ficha de parada enseña el bus de cada línea (0.92.0, #398)
+
+- **Qué:** frontend-mapa (#391 C2). Tocar una línea de la ficha encuadra su bus y añade una línea de estado.
+- **Revisor:** cinco vueltas, el mismo agente de principio a fin.
+  - Vuelta 3: APROBADO.
+  - Vuelta 4: BLOQUEADO, por los choques con main y porque la lista volvía sola a la fila elegida con cada dato. Era un fallo nuevo, así que no entró la regla de las dos vueltas.
+  - Vuelta 5: APROBADO.
+- **Probador:** APTO. Queda como propuesta que, al tocar filas seguidas a 360, la última se tapa 11 px.
+- **Fallo encontrado en main:** en el ordenador, la ventana de una parada con 12 líneas no cabe en la pantalla. Va en #405.
+
 ## 18/12/2026 — Cerca: resultados primero (0.91.0, #397)
 
 - **Qué:** frontend-cerca pone la caja de origen y destino en una línea, la hora en un desplegable y «Atrás» al editar (#387).
