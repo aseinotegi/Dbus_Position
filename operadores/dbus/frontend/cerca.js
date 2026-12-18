@@ -41,7 +41,7 @@ export function textoPanel({ ubicacion, fuera }) {
     fallo: 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.',
     'no-disponible': 'Aquí no se puede obtener la ubicación: elige un lugar.',
   }[ubicacion];
-  return { clave: textos || 'Buscando tu ubicación…', reintento: ubicacion === 'fallo' };
+  return { clave: textos || 'Buscando tu ubicación…', reintento: ubicacion === 'fallo', sr: !textos };      // #391: buscando, solo para el lector
 }
 // Título de la hoja según el origen (#349: en el móvil no se ve; es el nombre de la lista para el lector) (`origenActual`): un lugar o la zona aproximada nunca dicen «de ti»
 // Con ubicación real fuera de Gipuzkoa sí hay ubicación: el título no dice «Sin tu ubicación»
@@ -162,11 +162,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     afinar.hidden = !o.aproximada;
     if (!o.aproximada) ayudaAfinar.hidden = true;
     $('#cerca-ver-fav').hidden = !panel || !hayFavoritos();
-    // #349: en reposo, sin origen, «Dinos dónde estás para ver paradas» (una línea que lleva a «Desde dónde»). El lugar elegido ya lo dice
-    // la línea «Desde dónde» de la caja (#386: fuera «Cerca de Gros» y «Usar mi ubicación»: tu posición, con el botón de ubicación del mapa)
-    $('#cerca-dinos').hidden = !panel;
   }
-  $('#cerca-dinos').addEventListener('click', () => pedirDonde('dinos'));
   $('#cerca-ver-fav').addEventListener('click', () => abrirVista('favoritos'));
   // «Acerca de los datos», una línea al final de Cerca: lleva a Información (los créditos del mapa tienen su «i» sobre el mapa)
   $('#cerca-acerca')?.addEventListener('click', () => abrirVista('info'));
@@ -179,6 +175,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     $('#cerca-nota').classList.remove('etiqueta', 'sr');
     $('#cerca-lista').ariaLabel = null;
     const o = origen(), x = textoPanel({ ubicacion: estado.ubicacion, fuera: o.fuera });
+    $('#cerca-nota').classList.toggle('sr', !!x.sr);
     avisoCerca(t(x.clave));
     pintarVerFavoritos();
     estado.cercaTitulo = tituloCerca(o, 0, estado.ubicacion);
@@ -207,20 +204,15 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     if (dentro && a.closest?.('[hidden]')) enfocarNota();
   }
 
-  // Con paradas dentro del radio, desde tu ubicación o un lugar elegido la nota no se ve (#349): lo tuyo ya es la lista y el lugar lo dice
-  // el botón «Cerca de Gros»; la nota lo repite solo al lector («Cerca de ti», «Cerca de Gros») y sigue siendo adonde va el foco. Si no, la frase de siempre
-  const textoRadio = (m) => (m < 1000 ? `${m} m` : `${+(m / 1000).toFixed(1)} km`.replace('.', ','));
+  // Con paradas, la nota no se ve (#349, #391): lo dice la lista; la nota lo repite solo al lector («Cerca de ti», «Cerca de Gros») y sigue
+  // siendo adonde va el foco. Se ven solo la lista vacía y la zona aproximada (con su error, pide afinar: nunca parece «tú»)
   function notaCerca(lista, dentro, o) {
-    const nota = $('#cerca-nota');
-    nota.classList.toggle('etiqueta', !!lista.length && dentro);
-    const callada = !!lista.length && dentro && ((o.tipo === 'gps' && !o.simulada) || (o.tipo === 'lugar' && !o.aproximada));
+    const nota = $('#cerca-nota'), callada = !!lista.length;
+    nota.classList.toggle('etiqueta', callada);
     nota.classList.toggle('sr', callada);
-    const quien = o.tipo === 'lugar' ? nombreLugar(o) : t(o.simulada ? 'Desde el punto elegido' : 'Cerca de ti');
-    // La zona aproximada lo dice siempre (con su error) y pide afinar: nunca parece «tú»
+    const quien = o.tipo === 'lugar' ? textoCercaDe(o) : t(o.simulada ? 'Desde el punto elegido' : 'Cerca de ti');
     if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(o.precision) })); }
-    avisoCerca(!lista.length ? t('No hay paradas de los operadores activos.')
-      : dentro ? (callada ? (o.tipo === 'lugar' ? textoCercaDe(o) : quien) : `${quien} · ${t('a menos de {r}', { r: textoRadio(CERCA_RADIO_M) })}`)
-        : t('No hay muchas paradas a menos de 1 km: estas son las más cercanas.'));
+    avisoCerca(callada ? quien : t('No hay paradas de los operadores activos.'));
   }
 
   function pintarListaCerca(lista, deLugar) {
@@ -294,6 +286,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     if (o.tipo === 'ninguno') return pintarPanel();
     if (encuadrar !== false) cargarFavoritas();
     if (!estado.todas.length) {       // #140: esqueleto mientras llegan las paradas; si fallan, la nota con «Reintentar»
+      $('#cerca-nota').classList.toggle('sr', !estado.falloParadas);      // #391: el esqueleto ya lo dice; el texto, para el lector
       avisoCerca(estado.falloParadas ? '' : t('Cargando las paradas…'));
       $('#cerca-lista').innerHTML = estado.falloParadas ? '' : htmlEsqueleto(3, 'div');
       $('#cerca-lista').ariaBusy = String(!estado.falloParadas);

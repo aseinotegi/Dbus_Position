@@ -522,7 +522,6 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 /* Lista de la pila: título, frase y una tarjeta por parada (como en Cerca) */
 .pila-titulo { margin: 0; padding-right: 44px; font-size: 1.1rem; font-weight: 800; }
 .pila-titulo:focus { outline: none; }
-.pila-sub { margin: 2px 0 16px; color: var(--suave); font-size: .85rem; }
 .pila-lista .parada-card { border-top: 1px solid var(--linea-sep); padding: 16px 0 0; margin-bottom: 16px; }
 .pila-lista .parada-card:last-child { margin-bottom: 0; }
 .pila-lista .parada-card h3 { padding-right: 0; }
@@ -950,6 +949,7 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
   body[data-vista="cerca"] .hoja-buses .hoja-asa { min-height: 44px; margin-top: -20px; padding-block: 30px 9px; }
 }
 /* #387: con un viaje tampoco hay título, ni en el ordenador: origen y destino van en la caja, y cuándo, en el desplegable de la hora */
+body[data-vista="cerca"] .hoja-buses .hoja-resumen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* #391: el título de Cerca, solo para el lector (también en el ordenador) */
 .hoja-buses.viajando .hoja-resumen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* sin título (#387); el asa conserva su nombre */
 /* Cada parada en una línea: nombre, y a la derecha a cuánto está; el operador, para el lector (lo dice el icono con su letra) */
 .cerca-nombre { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; font-weight: 800; }
@@ -962,7 +962,7 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 /* De dónde a dónde (#349 C): con el panel abierto, la lista y lo que cuelga de ella se apartan (además, `inert` desde origendestino.js) */
 /* #386: con el teclado la hoja sube hasta arriba (hoja.js): lo que flota sobre el mapa (⌖, la «i») no tapa el campo mientras se escribe */
 .zona-mapa:has(.hoja-buses.teclado) :is(.leaflet-control-container, .controles) { visibility: hidden; }
-#panel-cerca.od-abierto :is(#cerca-nota, #cerca-fallo, #cerca-panel, #cerca-dinos, #cerca-lista, #cerca-acerca) { display: none; }
+#panel-cerca.od-abierto :is(#cerca-nota, #cerca-fallo, #cerca-panel, #cerca-lista, #cerca-acerca) { display: none; }
 .adv { position: relative; }
 /* #386: una sola caja con dos líneas de 44 px (punto, raya y cuadrado a la izquierda); escribiendo, «‹» a su izquierda */
 .adv-cabeza { display: flex; align-items: center; gap: 2px; }
@@ -1022,10 +1022,6 @@ html, body { overscroll-behavior: none; }                  /* sin «tirar para r
 .adv-borrar-recientes { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--suave); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
 .adv-borrar-recientes[hidden], .adv-recientes[hidden] { display: none; }
 /* Sin origen: una línea de texto que lleva a «Desde dónde» (no un botón más) */
-.cerca-dinos { display: block; width: 100%; min-height: 44px; margin: 0; padding: 0 4px; border: 0; background: none; color: var(--primario);
-  font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.cerca-dinos::after { content: " ›"; }
-.cerca-dinos[hidden] { display: none; }
 /* «Acerca de los datos» de Cerca: una línea pequeña al final (lleva a Información); la caja plegable de la hoja no se ve en Cerca */
 .cerca-acerca { display: block; min-height: 44px; margin-top: 8px; padding: 0 4px; border: 0; background: none; color: var(--suave); font: inherit;
   font-size: .8rem; text-decoration: underline; cursor: pointer; }
@@ -1038,7 +1034,7 @@ body[data-vista="cerca"] .acerca-caja { display: none; }
 /* Con «Activar ubicación» en la misma fila (arriba a la derecha), baja a la siguiente: a 360 px se pisaban (#393) */
 @media (max-width: 899px) { body:has(#btn-ubicacion.pildora:not([hidden])) .od-mapa { top: 64px; } }
 @media (min-width: 900px) { .od-mapa { left: calc(var(--ancho-panel) + 12px); } }
-:is(.adv-cerrar, .adv-reciente, .adv-borrar-recientes, .cerca-dinos, .cerca-acerca, .od-mapa):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+:is(.adv-cerrar, .adv-reciente, .adv-borrar-recientes, .cerca-acerca, .od-mapa):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 /* ==== fin #349 frontend-cerca */
 
 /* aviso discreto cuando las paradas de autobús aún no se ven (zoom < 15) */
@@ -1163,6 +1159,9 @@ body[data-vista="mapa"]:not(.diag) .chip-lineas { bottom: 16px; }
 .menu-operadores { top: 8px; right: 10px; }
 #btn-ubicacion { width: 44px; height: 44px; }
 #btn-ubicacion svg { width: 20px; height: 20px; flex: none; }
+#btn-ubicacion[aria-busy="true"] svg { animation: ubicacion-pulso 1s ease-in-out infinite; }      /* buscando tu posición (#391) */
+@keyframes ubicacion-pulso { 50% { opacity: .35; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { #btn-ubicacion[aria-busy="true"] svg { animation: none; opacity: .5; } }
 @media (min-width: 900px) { .menu-operadores { top: 8px; right: 20px; } }
 
 /* aviso breve (⌖ sin ubicación, último transporte): abajo, sobre el mapa, y se va solo */
@@ -1526,3 +1525,28 @@ body.ficha-con-bus .aviso-zoom { display: none; }
 .vl-parada-ir::after { content: ''; position: absolute; inset: 0; }
 .vl-parada-flecha { color: #6b7480; font-size: 1.15rem; line-height: 1; text-align: right; }
 /* ================================================================== #391 E: fin */
+/* ================================================================== #316 (informacion.js): «Cómo de bien acertamos» */
+.precision-cifras { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.precision-cifras li { display: flex; flex-direction: column; min-width: 0; font-size: .85rem; line-height: 1.3; color: var(--tinta); }
+.precision-cifras b { font-size: 1.55rem; line-height: 1.15; font-weight: 800; color: var(--primario); white-space: nowrap; }
+.precision-significado summary { min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 8px 0; list-style: none; cursor: pointer;
+  font-weight: 650; color: var(--primario); }   /* 44 px también con Texto grande; con flex el ▸ propio se pierde: se pone a mano */
+.precision-significado summary::-webkit-details-marker { display: none; }
+.precision-significado summary::before { content: '▸'; transition: transform .15s; }
+.precision-significado[open] summary::before { transform: rotate(90deg); }
+.precision-significado ul { margin: 0 0 6px; padding-left: 18px; font-size: .88rem; }
+.precision-significado li + li { margin-top: 6px; }
+/* A 360 px en euskera con Texto grande la tabla medía 349 px en 316 y movía de lado toda Información (probador de #404): las
+   cabeceras parten línea (también dentro de una palabra larga) y, de respaldo, la tabla se desplaza dentro de su caja, no la vista */
+.precision-tabla-caja { max-width: 100%; overflow-x: auto; }
+#info-precision-titulo { scroll-margin-top: 12px; }   /* al entrar por ?info=precision, el título y su foco no tocan la cabecera */
+.precision-tabla { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.precision-tabla caption { text-align: left; font-weight: 650; padding-bottom: 4px; }
+.precision-tabla th, .precision-tabla td { padding: 6px 4px; border-bottom: 1px solid var(--linea-sep); text-align: right; vertical-align: bottom; }
+.precision-tabla thead th { font-weight: 650; font-size: .78rem; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+.precision-tabla th:first-child { text-align: left; }
+.precision-tabla th[scope="row"], .precision-tabla td { white-space: nowrap; }
+.precision-pie { font-size: .85rem; }
+.precision-eu { font-size: .8rem; font-style: italic; }
+.info-precision a { display: inline-block; padding: 11px 0; margin: -11px 0; }   /* 44 px de toque sin separar las líneas */
+/* ================================================================== #316: fin */

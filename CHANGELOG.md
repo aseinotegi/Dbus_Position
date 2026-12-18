@@ -4,6 +4,23 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.94.0] · 18/12/2026 · Cómo de bien acertamos, a la vista
+- En Información hay una sección nueva, «Cómo de bien acertamos», con la medición del evaluador:
+  - el error típico de nuestras previsiones de llegada;
+  - cuántas aciertan con un margen de un minuto y de dos;
+  - cómo cambia según la antelación (#316).
+- Un desplegable explica qué significa cada cifra. La tabla cabe en el móvil también con Texto grande.
+
+## [0.93.0] · 18/12/2026 · En Cerca, dónde está tu bus
+- Al elegir una línea en Cerca, la píldora dice cuánto falta y a cuántas paradas está («3 min · a 2 paradas»), y el mapa encuadra el bus, el recorrido y tu parada (#391).
+- Si los minutos llegan en directo pero no hay posición del bus, lo dice: «Sin posición en directo».
+- En las estaciones de tren se habla de «tren» y «estación».
+
+## [0.92.2] · 18/12/2026 · Mapa y Cerca más limpios
+- El mapa y Cerca solo enseñan lo que hace falta: errores, resultados vacíos y acciones imprescindibles (#391).
+- Los títulos y avisos de carga que no ayudaban siguen ahí solo para quien usa lector de pantalla.
+- Mientras se busca tu ubicación, el botón ⌖ late en lugar de enseñar un aviso de texto.
+
 ## [0.92.1] · 18/12/2026 · Cambiar de idioma ya no recarga la app
 - Al cambiar entre castellano, euskera e inglés, la app cambia los textos al momento, sin recargar. No vuelve a pedir la ubicación, y se conservan el mapa donde estaba, la pestaña, la ficha abierta y el destino escrito (#400).
 - También cambian de idioma los créditos del mapa y el aviso «Sin resultados» de la búsqueda.
