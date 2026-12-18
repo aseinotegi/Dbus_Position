@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.89.0] · 18/12/2026 · Los buses de Dbus se mueven más natural en el mapa
+- En los tramos con muchos semáforos seguidos, como la bajada de Herrera, el bus ya no da tirones parando en cada uno:
+  espera en la parada, sigue de un tirón y hace una sola espera antes del cruce grande. Tampoco salta de sitio cuando
+  empieza otro viaje. A cambio, la posición dibujada puede ir unos metros más lejos de la real (unos 5 m de mediana).
+- Se enciende en el mapa en vivo y no en la simulación. Si algo va mal, se apaga sin tocar el código (#358).
+
 ## [0.88.0] · 18/12/2026 · Cerca más sencilla: una sola caja «Desde dónde / A dónde»
 - Cerca empieza con una sola caja de dos líneas, «Desde dónde» y «A dónde», sin botones entre los campos. Debajo están
   tus viajes recientes y, al bajar, las paradas cercanas. «Acerca de los datos» queda en una línea al final.
