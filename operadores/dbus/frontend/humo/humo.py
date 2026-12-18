@@ -1176,6 +1176,55 @@ JS_PUNTO_ESCRITORIO = """(() => {
 })()"""
 
 
+LEYENDA_TRENES = {'es': ('Posición GPS', 'Posición estimada'), 'eu': ('GPS kokapena', 'Kalkulatutako kokapena'), 'en': ('GPS position', 'Estimated position')}
+
+
+def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
+    """#331 (pieza 6): en el Mapa, a 360 y 1280 px, un tren con GPS (Renfe) y uno estimado (Euskotren): el estimado lleva «≈» y la placa
+    discontinua, el de GPS no, y la leyenda dice las dos cosas en su idioma. Sin trenes con GPS, la leyenda no dice «GPS»."""
+    gps, estimada = LEYENDA_TRENES[lengua]
+    tren = SALIDAS['/api/plan/vehiculos']['vehiculos'][0]
+    renfe = {**tren, 'grupo': 'renfe', 'linea': 'C1', 'destino': 'Irun', 'operador': 'Renfe', 'lat': ORIGEN[0] - 0.001, 'viaje': 'r1', 'fuente': 'gps',
+             'hacia_siguiente': None}
+    fallos = []
+    for ancho, alto, trenes in ((360, 640, [tren, renfe]), (1280, 800, [tren, renfe]), (360, 640, [tren])):
+        salidas = {**SALIDAS, '/api/plan/vehiculos': {'vehiculos': trenes}}
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua, is_mobile=ancho < 900, has_touch=ancho < 900)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), (lambda datos: lambda r, *_: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(datos.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))(salidas))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html', wait_until='load')
+        donde = f'Tren GPS o estimado ({lengua}, {ancho} px, {len(trenes)} trenes)'
+        try:
+            pag.wait_for_function('window.__mapa', timeout=15000)
+            if pag.locator('#bienvenida-todo').is_visible():
+                pag.click('#bienvenida-todo')
+            pag.evaluate(f"() => __mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16, {{ animate: false }})")
+            pag.wait_for_selector('.tren-mapa.estimada', timeout=10000)
+            pag.wait_for_timeout(800)
+            m = pag.evaluate("""() => { const l = document.querySelector('#leyenda-trenes'); const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
+              return { leyenda: l.hidden ? null : l.innerText, visible: !!l.checkVisibility?.(), estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
+            con_gps = len(trenes) > 1
+            if not m['visible'] or not m['leyenda'] or estimada not in m['leyenda']:
+                fallos.append(f'{donde}: la leyenda no dice «{estimada}» con un tren estimado a la vista ({m})')
+            elif (gps in m['leyenda']) != con_gps:
+                fallos.append(f'{donde}: la leyenda {"no " if con_gps else ""}dice «{gps}» ({m})')
+            if not m['estimadas'] or not all(x.startswith('≈') for x in m['estimadas']) or any('≈' in x for x in m['gps']) or con_gps != bool(m['gps']):
+                fallos.append(f'{donde}: el tren estimado no lleva «≈» o el de GPS sí ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}.png')
+        except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
 def comprobar_ubicacion_escritorio(nav, base, cache, lengua, capturas=None):
     """#205 en el ordenador (900 y 1280 px), por el recorrido normal: al cerrar la bienvenida, tu punto queda en el centro de lo
     visible del Mapa; después Mapa → Cerca (el panel lateral estrecha el mapa) → ⌖ y el punto queda en el centro de lo visible
@@ -5326,6 +5375,7 @@ def main(argv=None) -> int:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)
             fallos += comprobar_cerca_reposo(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_tren_gps_o_estimado(nav, base, cache, a.lengua, a.capturas)
             for caso in ('denegada', 'imprecisa', 'siempre', 'sinapi'):     # sinapi: sin navigator.permissions (WebView), #368 (6)
                 fallos += comprobar_de_donde_a_donde(nav, base, cache, a.lengua, caso, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
