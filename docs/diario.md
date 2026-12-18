@@ -7,6 +7,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Orden #391 en marcha y ficha de línea sin mensajes secundarios (0.87.2, #392)
+
+- **Orden #391** (dirección, 18/12): de la parada a «dónde está mi bus», de la lista de paradas al mapa y sin mensajes secundarios; va detrás de #386/#387. El estratega comprueba que el servidor ya da el tramo del bus hasta la parada (`/api/plan/tramo`) y la próxima llegada con su viaje, así que todo es de la app. Reparto: A (Líneas, ya), B (Mapa y Cerca, tras #387), C1 (Cerca: «a K paradas» y encuadre), C2 (filas tocables en la ficha de parada), E (Líneas → mapa). El plan está en el issue.
+- **#392 (frontend-fichas):** quita «Activa la ubicación…» y «Buscando tus paradas…» y pone un esqueleto mientras carga. Arregla de paso que «Cerca de ti» no saliera si la ubicación llegaba tarde (`cercaPintado`). El subtítulo de la pila pasa al PR B, porque sus aserciones están en ficheros ocupados por #386.
+- **Zonas:** las pruebas propias del frontend `tests/operadores/dbus/test_frontal_*.py` pasan a ser de frontend, para no pisar `test_frontal.py` mientras otro agente lo toca.
+- **Revisor:** APROBADO a la primera. **Probador:** APTO. Propone, sin bloquear, que «Cerca de ti» no baje los botones de golpe (~103 px) cuando la ubicación llega tarde; va al PR C/E de esta zona.
+- **#358, coste de W** (backend-datos): con unos 150 buses (flota sintética, porque el máximo real en 30 días son 114), la media de `datos()` da 102 ms frente a 100 ms del umbral fijado antes de medir. El plan de hoy da 100 ms. Con la flota real, W da unos 73 ms y cumple. No se enciende y se pregunta al director en #358.
+- **Proceso:**
+  - Se borraron del scratchpad tres ficheros temporales con la URL de la base de lectura con clave; nunca estuvieron en Git.
+  - El probador lanzó una tanda con otro navegador abierto (su comprobación no paraba la orden); repitió el caso y apunta el fallo.
+
 ## 18/12/2026 — El teclado del iPhone ya no tapa el campo (0.87.1, #389; orden #386, punto 1)
 
 - **Qué:** frontend-cerca-1 coloca la hoja sobre el borde de `visualViewport` mientras un campo tiene el foco y limita su alto a lo visible. Mientras se escribe se ocultan ⌖ y la «i». Un `ResizeObserver` vuelve a ajustar la hoja cuando lo de encima cambia de alto.

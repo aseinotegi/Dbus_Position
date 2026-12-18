@@ -6,6 +6,9 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Líneas sin mensajes secundarios** (#391, PR A): «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` (el
+  refresco lo encuentra y lo pinta); compara con `cercaPintado`, no con un «antes» recalculado, que con la ubicación recién llegada
+  salía igual y no repintaba. El subtítulo de la pila va en el PR B (lo exigen `test_frontal` y el humo, de frontend-cerca ahora).
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
@@ -20,11 +23,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   en mapa.js), también en el ordenador, donde el antiguo «Información» del pie no tenía manejador y no hacía nada.
 - **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
   (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
-  justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`; el nombre del asa
-  es su texto visible, «Ver lista» u «Ocultar lista» (WCAG 2.5.3; el resumen va en `aria-describedby`) y «Ver mapa ▾» pasa a «Ocultar lista ▾».
-- **El mapa y la ficha cuentan lo mismo** (#201, #199, v0.76.0): el destino que acompaña a unos minutos es el del
-  viaje que llega (`destinoDelSentido`), no el principal del sentido. «→ Irun 7 min», nunca «→ Hendaia 7 min». Sin
-  burbujas con una ficha de parada abierta; la T1 se llama «Topo» (`apodoLinea`, en los tres idiomas).
+  justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`.
 - **Pestaña Favoritos** (#174, #159, v0.72.0): «Tus paradas» y «Tus líneas» salen de Cerca y Líneas. La ★ quita con
   «Deshacer» y el foco pasa a la fila siguiente o al título (`h2 tabindex=-1`). Las salidas de paradas guardadas solo
   se piden con Favoritos abierto.
@@ -32,6 +31,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   día con servicio (`servicio_hoy: false`, `fecha`); con 503 la ficha dice «Estamos preparando la línea» y no rompe.
 
 ## Trampas
+- **Pruebas en fichero propio**: los nuestros se llaman `tests/operadores/dbus/test_frontal_*.py` (el maestro añadió el patrón
+  a `zonas.json` en #391); otro `test_*.py` en `tests/operadores/dbus/` es de modelos-investigador.
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.

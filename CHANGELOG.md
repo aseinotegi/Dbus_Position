@@ -4,6 +4,13 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.87.2] · 18/12/2026 · La ficha de una línea, sin avisos que estorban
+- Al abrir una línea en «Líneas» ya no salen «Activa la ubicación para ver tus paradas más cercanas…» ni «Buscando tus
+  paradas…». Sin ubicación, la ficha va directa a lo útil: «Ver en el mapa», «Todas las paradas y recorrido» y
+  «Horarios». Mientras carga se ve el hueco de la ficha en vez de un texto.
+- Con ubicación, «Cerca de ti» sigue saliendo. Si la ubicación llega cuando ya estás mirando la ficha, ahora aparece;
+  antes se quedaba oculta (#391).
+
 ## [0.87.1] · 18/12/2026 · En el iPhone, el teclado ya no tapa lo que escribes
 - En «¿A dónde vas?», al escribir el origen o el destino en el iPhone, el teclado tapaba el campo y las sugerencias y se
   escribía a ciegas. Ahora el panel sube hasta el borde del teclado: ves lo que escribes y puedes tocar las sugerencias,
