@@ -24,6 +24,10 @@ línea con su PR o issue.
 - **Despliegue manual de día (#350)**: `revertir` solo deshace el último nocturno (tras uno manual contesta «Revertir
   a mano»); antes de un manual, `docker tag transporte-app:local transporte-reversion:manual-<commit>`. Tras volver a
   mano a la revisión del último nocturno, `revertir` sí actuaría y llevaría a la de la noche anterior.
+- **Interruptores en Compose (#350, #358)**: `${VAR:-encendido}` en `dbus-mapa` y `"0"` fijo en `dbus-simulacion`
+  (hereda con `extends`); se prueba en `tests/compose.py` (resuelto, solo CI) y en `test_despliegue_nocturno.py`
+  pasando el valor por el lector del servidor (falla antes sin Docker). Todo cambio de Compose pide `aprobar` al
+  director después de la última fusión del día, o la noche no despliega.
 
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
