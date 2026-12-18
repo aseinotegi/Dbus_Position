@@ -717,7 +717,9 @@ def comprobar_toque_parada(pag, lengua, capturas=None):
     a ~26 px en diagonal (dentro de la caja, fuera de los 22 px) cuenta como toque al mapa: no abre nada y cierra la ficha."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     ev = pag.evaluate
-    buscar = """(() => { const m = document.querySelector('#mapa').getBoundingClientRect();
+    # #317: la banda del modo tapa el borde de arriba del mapa como la cabecera; sin contarla, la parada elegida caía junto a ⌖
+    buscar = """(() => { const r = document.querySelector('#mapa').getBoundingClientRect(), banda = document.querySelector('#modo:not([hidden])');
+      const m = { y: r.y + (banda ? banda.getBoundingClientRect().height : 0) };
       const todas = [...document.querySelectorAll('.icono-parada.leaflet-marker-icon')].map((i) => { const r = i.getBoundingClientRect();
         return { i, x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; });
       for (const p of todas) {
