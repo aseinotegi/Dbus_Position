@@ -10,12 +10,13 @@ from pathlib import Path
 
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
+# Desde iOS 26 Safari esconde Compartir en el menú ⋯ (probador de #417): el paso lo dice
 TEXTOS = {
-    'es': ('Cómo instalarla', 'Accesibilidad', ('<b>iPhone o iPad</b> (Safari)', 'Compartir', '«Añadir a pantalla de inicio»',
+    'es': ('Cómo instalarla', 'Accesibilidad', ('<b>iPhone o iPad</b> (Safari)', 'Compartir', 'si no lo ves, abre antes el menú ⋯', '«Añadir a pantalla de inicio»',
                                                 '<b>Android</b> (Chrome)', 'menú ⋮', '«Instalar aplicación»', 'con su icono, como una app')),
-    'eu': ('Nola instalatu', 'Irisgarritasuna', ('<b>iPhone edo iPad</b> (Safari)', 'Partekatu', '«Gehitu hasierako pantailan»',
+    'eu': ('Nola instalatu', 'Irisgarritasuna', ('<b>iPhone edo iPad</b> (Safari)', 'Partekatu', 'ez baduzu ikusten, ireki lehenik ⋯ menua', '«Gehitu hasierako pantailan»',
                                                  '<b>Android</b> (Chrome)', '⋮ menua', '«Instalatu aplikazioa»', 'bere ikonoarekin')),
-    'en': ('How to install it', 'Accessibility', ('<b>iPhone or iPad</b> (Safari)', 'Share', '“Add to Home Screen”',
+    'en': ('How to install it', 'Accessibility', ('<b>iPhone or iPad</b> (Safari)', 'Share', 'if you can’t see it, open the ⋯ menu first', '“Add to Home Screen”',
                                                   '<b>Android</b> (Chrome)', '⋮ menu', '“Install app”', 'with its own icon, like an app')),
 }
 PROMESAS = re.compile(r'sin conexión|offline|konexiorik gabe|notificac|jakinarazpen|notification|Google Play|descarga|deskarga|download', re.I)

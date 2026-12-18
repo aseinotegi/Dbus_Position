@@ -76,5 +76,5 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   seguido, barra de seguir) cambian en el mismo PR.
 - Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
-- Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
-  recortar solo al añadir.
+- Recortar al leer lo guardado o al importar un enlace perdía líneas sin aviso (#163): leer sin tocar; recortar al añadir.
+- Pasos de un sistema escritos de memoria (#417, probador): desde iOS 26 Safari esconde Compartir en «⋯». Contrastar con fuentes de la versión actual.
