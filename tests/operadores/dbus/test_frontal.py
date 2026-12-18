@@ -1185,6 +1185,54 @@ class TestDatosYFuentes312(unittest.TestCase):
                 self.assertNotIn(viejo, texto, f'{nombre}: queda el pie antiguo «{viejo}»')
 
 
+class TestParaQueSirve331(unittest.TestCase):
+    """#331 (Premios, a3 y a2): «Para qué sirve» en Información, en las tres lenguas, enlaza con las metas 11.2 y 16.10 de los ODS
+    y solo dice hechos comprobables: qué transporte cubre, gratis y sin cuenta, sin ubicación, datos abiertos, tres lenguas y la
+    accesibilidad que comprueba el humo. Sin cifras inventadas."""
+
+    TITULO = {'es': 'Para qué sirve', 'eu': 'Zertarako balio du', 'en': 'What it is for'}
+    HECHOS = {
+        'es': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'urbanos', 'dBizi', 'gratis', 'no pide cuenta', 'sin compartir tu ubicación',
+               'euskera, castellano e inglés', 'texto grande', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
+        'eu': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'hiri-autobusak', 'dBizi', 'Doakoa', 'ez du konturik', 'kokapena partekatu gabe',
+               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
+        'en': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'town buses', 'dBizi', 'free', 'no account', 'without sharing your location',
+               'Basque, Spanish and English', 'large text', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
+    }
+
+    def bloque(self, idioma):
+        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+        return info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
+
+    def test_para_que_sirve_en_tres_lenguas_con_hechos_y_las_metas_de_los_ods(self):
+        for idioma in ('es', 'eu', 'en'):
+            div = self.bloque(idioma)
+            self.assertIn(f'<h2>{self.TITULO[idioma]}</h2>', div, idioma)
+            seccion = div.split(f'<h2>{self.TITULO[idioma]}</h2>')[1].split('<h2>')[0]
+            for hecho in self.HECHOS[idioma]:
+                self.assertIn(hecho, seccion, f'{idioma}: falta «{hecho}»')
+            base = 'https://www.un.org/sustainabledevelopment/' + ('' if idioma == 'en' else 'es/')
+            self.assertIn(f'<a href="{base}cities/" target="_blank" rel="noopener">11.2</a>', seccion, idioma)
+            self.assertIn(f'<a href="{base}peace-justice/" target="_blank" rel="noopener">16.10</a>', seccion, idioma)
+            texto = re.sub(r'<[^>]+>', ' ', seccion).replace('un.org', '')
+            self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10', '2.1', '44'}, set(),
+                             f'{idioma}: ninguna cifra que no se pueda comprobar')
+            # Sobre el proyecto nombra el catálogo, arriba (probador de #312)
+            sobre = div.split('<h2>')[1]
+            for nombre in ('Open Data Euskadi', 'Moveuskadi'):
+                self.assertIn(nombre, sobre, idioma)
+            self.assertLess(div.index('Open Data Euskadi'), div.index(f'<h2>{self.TITULO[idioma]}</h2>'))
+
+    def test_enlaces_de_datos_y_fuentes_sin_separar_las_lineas(self):
+        # Probador de #312: con `min-height: 44px` en los enlaces cada línea con enlace se separaba de las demás. El toque sigue
+        # midiendo 44 px (relleno que el margen negativo devuelve; lo mide el humo) y cada fuente ocupa al menos 44 px
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        reglas = ' '.join(re.findall(r'\.info-fuentes a \{([^}]*)\}', css))
+        self.assertNotIn('min-height', reglas)
+        self.assertIn('padding: 11px 6px; margin: -11px -6px;', reglas)
+        self.assertIn('.info-fuentes li { min-height: 44px; }', css)
+
+
 class TestInformacionJs(unittest.TestCase):
     """L1 (#162, Q28 b): el idioma se marca y se cambia solo desde los botones, no desde <html data-idioma>."""
 
