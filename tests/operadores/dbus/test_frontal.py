@@ -6281,6 +6281,7 @@ class TestADondeVas203(unittest.TestCase):
     def test_la_hora_es_un_desplegable_nativo_y_sin_titulo_viaje_a(self):
         # #387: un <details> (teclado y lector sin menú hecho a mano) con las cuatro opciones y «Listo»; sin el título «Viaje a…» ni ↻ junto al asa
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('<details class="adv-hora-menu" id="adv-hora-menu">', html, 'la hora, en un desplegable nativo')
         menu = html.split('<details class="adv-hora-menu" id="adv-hora-menu">')[1].split('</details>')[0]
         for pieza in ('<summary class="adv-hora-chip">', 'id="adv-hora-texto">Salir ahora<', 'data-cuando="ahora"', 'data-cuando="30"',
                       'data-cuando="60"', 'data-cuando="elegir"', 'id="adv-hora-listo"'):
