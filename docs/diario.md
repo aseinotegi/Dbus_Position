@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 18/12/2026 — Cerca enseña el bus de la línea (0.93.0, #407)
+
+- **Qué:** frontend-mapa (#391 C1).
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: con minutos en directo y sin posición, la píldora decía «horario», el mismo caso que ya se había arreglado en la ficha en #398.
+  - Vuelta 2, APROBADO: `seguimientoDeLi` es común a la ficha y a Cerca.
+- **Probador:** APTO, dentro del conjunto 407→409. #409 vuelve con CAMBIOS por `?parada=` a 360.
+- **Tarea aparte:** que `cerca.js` ponga `data-directo` y se quite la deducción por `.min.prog`.
+
 ## 18/12/2026 — Mapa y Cerca sin mensajes secundarios (0.92.2, #406)
 
 - **Qué:** frontend-cerca, #391 parte B. El PR lleva la tabla de lo que se quita y lo que queda.
