@@ -219,14 +219,23 @@
         <p>© 2026 Ander Sein Otegui. All rights reserved over the app's code, design and brand. The data belongs to its sources and is used under their licences (below).</p>
       </div>
       <!-- #316: «Cómo de bien acertamos» (Premios Open Data Euskadi). Lo rellena informacion.js con la cifra vigente del evaluador
-           (PRECISION_URL); sin datos válidos queda oculta: nunca una cifra que no esté medida. Enlace propio: ?info=precision -->
+           (precision-publica.json, copia de docs/modelos/experimentos/); sin datos válidos queda oculta: nunca una cifra que no esté
+           medida. Enlace propio: ?info=precision -->
       <div class="info-precision" id="info-precision" hidden>
         <h2 id="info-precision-titulo" tabindex="-1"><span lang="es">Cómo de bien acertamos</span><span lang="eu">Zenbat asmatzen dugun</span><span lang="en">How accurate we are</span></h2>
         <ul class="precision-cifras" id="precision-cifras"></ul>
+        <details class="precision-significado"><summary><span lang="es">Qué significa cada cifra</span><span lang="eu">Zer esan nahi du zifra bakoitzak</span><span lang="en">What each figure means</span></summary><ul id="precision-significado"></ul></details>
         <p data-precision="definicion"></p>
         <p><b lang="es">Método:</b><b lang="eu">Metodoa:</b><b lang="en">Method:</b> <span data-precision="metodo"></span></p>
-        <p><span lang="es">Medido el <span data-precision="fecha"></span> con <span data-precision="llegadas"></span> llegadas.</span><span lang="eu">Neurketa: <span data-precision="fecha"></span>, <span data-precision="llegadas"></span> iritsiera.</span><span lang="en">Measured on <span data-precision="fecha"></span> over <span data-precision="llegadas"></span> arrivals.</span></p>
+        <p data-precision="contexto"></p>
+        <table class="precision-tabla" id="precision-tabla" hidden>
+          <caption><span lang="es">Según cuánto falta</span><span lang="eu">Falta denaren arabera</span><span lang="en">By time left</span></caption>
+          <thead><tr><th scope="col"><span lang="es">Si faltan</span><span lang="eu">Falta dena</span><span lang="en">Time left</span></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="precision-pie"><span lang="es"><span data-precision="periodo"></span>. Medido el <span data-precision="fecha"></span>, con unas <span data-precision="previsiones"></span> previsiones y <span data-precision="llegadas"></span> llegadas.</span><span lang="eu"><span data-precision="periodo"></span>. Neurketa: <span data-precision="fecha"></span>; <span data-precision="previsiones"></span> aurreikuspen eta <span data-precision="llegadas"></span> iritsiera inguru.</span><span lang="en"><span data-precision="periodo"></span>. Measured on <span data-precision="fecha"></span>, with about <span data-precision="previsiones"></span> predictions and <span data-precision="llegadas"></span> arrivals.</span></p>
         <p><a id="precision-fuente" href="#" target="_blank" rel="noopener"><span lang="es">El método y las cifras, en el repositorio</span><span lang="eu">Metodoa eta zifrak, biltegian</span><span lang="en">Method and figures, in the repository</span></a></p>
+        <p class="precision-eu" id="precision-eu" lang="eu" hidden>Euskarazko testua berrikusi gabe dago.</p>
       </div>
       <!-- #312: cada fuente con qué aporta, su licencia y su enlace (Premios Open Data Euskadi). Licencias comprobadas el 18/12/2026
            en las fichas de Open Data Euskadi y de Renfe Data; dBizi no declara licencia en su GBFS (A8 en oportunidades) -->

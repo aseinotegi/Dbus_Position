@@ -11,18 +11,18 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
   centra con `centrarEnVisible` (centrar.js) a zoom 17 al abrir y otra vez cuando la ficha ha cargado (crece y tapa la parada).
   Atrás: capa `'parada-linea'`; la vista oculta pierde el scroll, así que se guarda y se repone, y el foco vuelve al botón.
+- **«Cómo de bien acertamos»** (#316): `precision-publica.json` del frontal es copia byte a byte del del evaluador (docs/ no se
+  sirve; una prueba exige que sean idénticos). Valores en bruto, formato aquí; sin datos válidos la sección queda oculta. Se pide al
+  abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla. #308 (escapado) no va: es seguridad, no accesibilidad;
   #310 tampoco: los esqueletos ya son `aria-hidden` y el buscador ya lleva `role="search"`.
 - **#306 aplazado** (rediseño de Cerca, #386/#387): rama `frontend/foco-tapado` sin PR con `comprobar_foco_tapado`. En main no hay
   ningún foco tapado a 360/390 px; medir con `elementFromPoint` (la geometría sola da falsos positivos: la hoja queda detrás de Líneas).
-- **«Para qué sirve» en Información** (#331, ODS 11.2 y 16.10): solo hechos que el repo demuestra (transportes de `GRUPOS`,
-  sin cuenta, sin ubicación, tres lenguas, axe WCAG 2.1 A/AA y 44 px del humo). `TestParaQueSirve331` rechaza cualquier cifra
-  que no sea 11.2, 16.10, 2.1 o 44. La «Privacidad» no se toca: puede leerse como texto legal (es del director).
-- **«Datos y fuentes» en Información** (#312, Premios Open Data Euskadi): cada fuente con qué aporta, licencia y enlace;
-  ancla `#info-datos`. El pie del mapa es un solo enlace «Datos: Open Data Euskadi · Moveuskadi» que lleva ahí (`irAFuentes`
-  en mapa.js), también en el ordenador, donde el antiguo «Información» del pie no tenía manejador y no hacía nada.
+- **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
+  2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
+  fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
 - **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
   (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
   justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`.
@@ -40,8 +40,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
-- **Información no usa i18n.js**: es HTML con `<span lang>` por idioma (`data-sin-traducir`); i18n.js está a 399/400 líneas,
-  así que un texto nuevo de Información va ahí, y uno de JS sustituye una clave que se retira en vez de añadir líneas.
+- **Información no usa i18n.js** (HTML con `<span lang>`; i18n.js a 399/400): frases con ranuras `data-precision` por lengua. Nada de
+  `<section>` dentro de `#vista-info` (test_frontal corta Información en el primer `</section>`), y en informacion.js solo
+  `document.querySelector` y `globalThis.location?.` (su arnés no tiene más). Chromium no trae Intl para «eu»: fechas y números a mano.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no
   mide bordes ni iconos; por eso `JS_CONTRASTE` aparte. Una placa nueva usa `estiloPlaca`, nunca `--c` con blanco fijo.
 - **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos» va fuera del `<summary>`; los créditos del mapa
@@ -52,8 +53,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Más de 12 líneas a `/api/plan/favoritas`** dan 422 (#163): siempre en tandas. **Foco al quitar** (#174): nunca a `body`.
 - **Topes de líneas** (test_frontal): `app.js` 300 (está lleno: cablear en las líneas que ya existen), el resto 400.
-- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)` para probar refrescos de 30 s sin esperar.
-  El manejador de `page.route` recibe `(route, request)`: con parámetros por defecto, poner `*_` en medio.
+- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)`: con parámetros por
+  defecto, `*_` en medio (en #316 me volvió a pasar en un guion de capturas).
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
@@ -73,8 +74,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   seguido, barra de seguir) cambian en el mismo PR.
 - Un nombre o estado accesible que vale en el móvil y no en el ordenador (#270): a ≥ 900 px la lista no se oculta, así que el
   asa no lleva `aria-expanded`, ni nombre propio, ni foco (`ponerAsa` en hoja.js; el humo lo mide a 1280 px).
-- Regla de tinta (decisión del equipo con el probador, #270): si oscurecer ≤ 10 % basta para el blanco, blanco; si no, oscura.
-- Bajar código de prueba de un CDN sin huella (#270): axe-core lleva versión y SHA-384 fijos (`axe_verificado`).
+- Regla de tinta (#270): si oscurecer ≤ 10 % basta para el blanco, blanco; si no, oscura. axe-core, con versión y SHA-384 fijos.
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
   recortar solo al añadir.
