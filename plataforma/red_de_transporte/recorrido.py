@@ -18,9 +18,17 @@ class Recorrido:
         self.acum = [0.0]
         for (ax, ay), (bx, by) in zip(self.xy, self.xy[1:]):
             self.acum.append(self.acum[-1] + math.hypot(bx - ax, by - ay))
+        # Dos posiciones por parada (#326, #343):
+        # - ``paradas``: la de siempre, la proyección de menos metros a ≤ 40 m (suele ser el final de un tramo anterior,
+        #   hasta 40 m antes de la marca). Es la referencia de la llegada: el retraso medido (interpolación del horario),
+        #   «ya ha pasado», la pista de ``situar``, los pasos por parada y los tramos. Moverla retrasaba la llegada de
+        #   producción unos 2 s de media y no pasaba la guarda LL-ANTES (comentario de backend en el PR #343).
+        # - ``marcas``: donde está de verdad la parada sobre el trazado (el mínimo de distancia de la misma pasada). Para
+        #   dibujar dónde espera el bus; no cambia ningún minuto.
         self.paradas = []          # [(stop_id, metros_desde_origen)] en el orden del viaje
+        self.marcas = []           # [(stop_id, metros_desde_origen)] las mismas paradas, en su marca
         minimo = 0.0
-        self.ajustadas_por_orden = 0   # paradas que el deslizamiento habría dejado detrás de la anterior
+        self.ajustadas_por_orden = 0   # marcas que el deslizamiento habría dejado detrás de la anterior
         for sid, p in paradas:
             if not p:
                 continue
@@ -30,17 +38,16 @@ class Recorrido:
             # recorridos que pasan dos veces cerca (cruces, ida y vuelta por la misma calle)
             validos = [c for c in cand if c[0] >= minimo - 30] or cand
             elegida = min(validos, key=lambda c: (c[2] > 40, c[0]))
-            # La de menos metros de esa pasada suele ser el final de un tramo anterior, hasta 40 m antes de la parada
-            # (26 % de las paradas de Dbus a más de 30 m, #326): se sigue el trazado mientras se acerca a la parada
-            metros = self._mas_cerca_en_su_pasada(todas, elegida)[0]
-            if self.paradas and elegida[0] >= minimo and metros < self.paradas[-1][1]:
+            self.paradas.append((sid, elegida[0]))
+            # La marca: se sigue el trazado mientras se acerca a la parada (26 % de las paradas de Dbus quedaban a más
+            # de 30 m de ella)
+            marca = self._mas_cerca_en_su_pasada(todas, elegida)[0]
+            if self.marcas and elegida[0] >= minimo and marca < self.marcas[-1][1]:
                 # El orden del horario y el trazado no cuadran (dos paradas en el mismo punto antes del ajuste): no
                 # se desordena lo que estaba en orden
-                metros = self.paradas[-1][1]
+                marca = self.marcas[-1][1]
                 self.ajustadas_por_orden += 1
-            self.paradas.append((sid, metros))
-            # La pasada de la siguiente se elige con la posición de antes (sin deslizar), para que ninguna parada
-            # cambie de pasada por este ajuste
+            self.marcas.append((sid, marca))
             minimo = elegida[0]
 
     def _proyecciones(self, lat, lon):
@@ -97,7 +104,12 @@ class Recorrido:
         return min(cand, key=lambda c: c[2])
 
     def posicion_parada(self, stop_id):
+        """Metros de la parada como referencia de la llegada (``paradas``)."""
         return next((d for s, d in self.paradas if s == stop_id), None)
+
+    def posicion_marca(self, stop_id):
+        """Metros de la marca de la parada sobre el trazado (``marcas``): solo para dibujar."""
+        return next((d for s, d in self.marcas if s == stop_id), None)
 
     @property
     def largo(self):
