@@ -1093,6 +1093,7 @@ const rec = { puntos: [[43, -2], [43, -1.99], [43.01, -1.99]], acum: [0, 1000, 2
 r.puntoEn = [u.puntoEn(rec, -5), u.puntoEn(rec, 500), u.puntoEn(rec, 1500), u.puntoEn(rec, 9999)];
 r.rumboEn = [Math.round(u.rumboEn(rec, 500)), Math.round(u.rumboEn(rec, 1500))];
 r.tramo = u.tramoEntre(rec, 500, 1500);
+r.extremos = ['origen', 'destino', 'otro'].map((p) => u.svgExtremo?.(p) ?? null);
 console.log(JSON.stringify(r));
 """
 
@@ -1693,6 +1694,22 @@ class TestUtilJs(unittest.TestCase):
         self.assertAlmostEqual(medio[1], -1.995)
         self.assertEqual(despues, [43.01, -1.99])
         self.assertAlmostEqual(tramo2[0], 43.005)
+
+    def test_salida_y_destino_del_viaje_se_distinguen_por_forma_y_color(self):
+        # #410 (3): no solo el color. ● verde la salida (como «Desde dónde»), ■ rojo el destino (como «A dónde»); un trazo (path) en los dos
+        origen, destino, otro = self.s['extremos']
+        self.assertTrue(origen and destino, 'util.js da el dibujo de los extremos del viaje')
+        forma = lambda svg: re.search(r'<path d="([^"]+)"', svg).group(1)
+        self.assertEqual(forma(origen).count('a8 8 '), 2, f'la salida es un círculo: dos arcos ({forma(origen)})')
+        self.assertRegex(forma(destino), r'^M[\d.]+ [\d.]+h[\d.]+v[\d.]+H[\d.]+z$', f'el destino es un cuadrado ({forma(destino)})')
+        self.assertNotEqual(forma(origen), forma(destino))
+        color = lambda svg: re.search(r'fill="(#[0-9a-f]{6})"', svg).group(1)
+        self.assertEqual((color(origen), color(destino)), ('#2e7d32', '#c62828'))
+        self.assertEqual(otro, origen, 'un valor raro dibuja la salida, no nada')
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        for llamada in ("'origen');", "'destino');"):
+            self.assertEqual(js.count(llamada), 2, f'los extremos del viaje usan esas formas, sin opción abierta y con ella ({llamada})')
+        self.assertIn('html: svgExtremo(para)', js)
 
     def test_rumbo_y_tramo_en_el_recorrido(self):
         self.assertEqual(self.s['rumboEn'][1], 0)
@@ -5559,7 +5576,7 @@ class TestOrigenUnico295(unittest.TestCase):
     def test_los_textos_de_la_pila_294_estan_en_las_tres_lenguas(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         # #349 C: el selector viejo se fue (sus textos, también); quedan los de la chincheta y la zona aproximada
-        for clave in ('Confirmar', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
+        for clave in ('Salgo de aquí', 'Voy aquí', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
             for nombre in ('EU', 'EN'):
                 cuerpo = i18n.split(f'const {nombre} = {{')[1].split('\n};')[0]
                 self.assertIn(f"'{clave}':", cuerpo, f'{clave} en {nombre}')
@@ -9000,7 +9017,7 @@ class TestDeDondeADonde349(unittest.TestCase):
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Confirmar', 'Destinos recientes',
+        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Salgo de aquí', 'Voy aquí', 'Destinos recientes',
                       'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
@@ -9410,3 +9427,79 @@ class TestDireccionOficial(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         oficial = 'https://gipuzkoa.garaiz.eus/'
         self.assertEqual(json.loads(r.stdout), [oficial, oficial, oficial, 'http://127.0.0.1:8080/index.html'])
+
+
+# #413: con un viaje calculado, salir de Cerca lo aparta y volver lo retoma tal cual. El encuadre (encuadreviaje.js), en Node: apartado no
+# mueve el mapa de otra pestaña (una respuesta tardía tampoco) y al volver se encuadra otra vez. El recorrido entero lo hace el humo
+HARNES_ENCUADRE_413 = r"""
+const dir = process.argv[2];
+const CERO = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+const nodo = () => ({ classList: { contains: () => false, add() {} }, getBoundingClientRect: () => CERO, addEventListener() {} });
+globalThis.document = { querySelector: () => nodo(), querySelectorAll: () => [] };
+Object.assign(globalThis, { innerWidth: 360, innerHeight: 640, window: globalThis, ResizeObserver: class { observe() {} } });
+const hechas = [];
+const mapa = { getZoom: () => 14, getMinZoom: () => 10, project: (ll) => ({ x: ll.lng * 1e4, y: -ll.lat * 1e4 }),
+  getSize: () => ({ subtract: (m) => ({ x: 360 - m.x, y: 640 - m.y }) }), getScaleZoom: (e, z) => z + Math.log2(e), invalidateSize() {},
+  fitBounds: () => hechas.push('encuadra'), setView: () => hechas.push('vuelve'), setZoom() {}, setMaxBounds: (b) => hechas.push(b ? 'con límites' : 'sin límites'),
+  options: { maxBounds: 'gipuzkoa' }, on() {} };
+const limites = { getNorthWest: () => ({ lat: 43.33, lng: -2.0 }), getSouthEast: () => ({ lat: 43.3, lng: -1.95 }) };
+const estado = { minZoomFondo: 10 };
+let apartado = false;
+const { crearEncuadreViaje } = await import(dir + '/encuadreviaje.js');
+const e = crearEncuadreViaje({ mapa, L: { point: (x, y) => ({ x, y }) }, estado, limites: () => limites, apartado: () => apartado,
+  contenedor: { getBoundingClientRect: () => ({ top: 0, left: 0, right: 360, bottom: 640, width: 360, height: 640 }) } });
+const r = {};
+e.encuadrarTrasHoja();
+r.enCerca = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+apartado = true;
+e.soltarMapa({ centro: [43.31, -1.98], zoom: 15 });
+r.alSalir = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+e.encuadrarTrasHoja(); e.encuadrar();
+r.tardia = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+apartado = false;
+e.encuadrarTrasHoja();
+r.alVolver = { hechas: hechas.splice(0), enMapa: estado.viajeEnMapa };
+console.log(JSON.stringify(r));
+"""
+
+
+class TestViajeAlVolver413(unittest.TestCase):
+    """#413: ir a Info, Líneas o el Mapa y volver a Cerca conserva el viaje calculado (antes se cerraba)."""
+
+    _salida = None
+
+    @property
+    def s(self):
+        if TestViajeAlVolver413._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / 'encuadre.mjs').write_text(HARNES_ENCUADRE_413, encoding='utf-8')
+                r = subprocess.run([node, str(Path(d) / 'encuadre.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, f'el encuadre del viaje, en su módulo (encuadreviaje.js): {r.stderr[-1500:]}')
+            TestViajeAlVolver413._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestViajeAlVolver413._salida
+
+    def test_apartado_el_viaje_no_mueve_el_mapa_y_al_volver_se_encuadra(self):
+        s = self.s
+        self.assertEqual(s['enCerca'], {'hechas': ['sin límites', 'encuadra'], 'enMapa': True}, 'en Cerca, el viaje se encuadra')
+        self.assertEqual(s['alSalir'], {'hechas': ['vuelve', 'con límites'], 'enMapa': False},
+                         'al salir de Cerca, el mapa vuelve a donde estaba y con los límites de Gipuzkoa')
+        self.assertEqual(s['tardia'], {'hechas': [], 'enMapa': False}, 'apartado, una respuesta tardía no mueve el mapa de otra pestaña')
+        self.assertEqual(s['alVolver'], {'hechas': ['sin límites', 'encuadra'], 'enMapa': True}, 'al volver, el viaje se encuadra otra vez')
+
+    def test_salir_de_cerca_aparta_el_viaje_en_vez_de_cerrarlo(self):
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        observador = re.search(r"new MutationObserver\(\(\) => \{(.*?)\}\)\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-vista'\] \}\)", js, re.S)
+        self.assertIsNotNone(observador, 'planifica.js vigila el cambio de vista')
+        self.assertNotIn('salir(', observador.group(1), 'cambiar de vista no cierra el viaje (se perdía el destino y las opciones)')
+        self.assertIn('aparcar()', observador.group(1), 'fuera de Cerca, el viaje se aparta')
+        self.assertIn('retomar()', observador.group(1), 'y al volver se retoma')
+        limpiar = re.search(r'window\.limpiarPlan = (.*?);\n', js).group(1)
+        self.assertNotIn('salir(', limpiar, 'la pestaña de la hoja tampoco lo cierra (hoja.js la cambia al entrar en Cerca y en el mapa)')
+        retomar = re.search(r'function retomar\(\) \{(.*?)\n  \}', js, re.S).group(1)
+        self.assertNotIn('buscar(', retomar, 'al volver no se pide el plan otra vez')
+        self.assertIn('marcarPasadas()', retomar, 'lo que ya no da tiempo se marca, como al volver a la app')
+        self.assertIn("window.limpiarPlan?.(tab)", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'))
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('comprobar_viaje_al_volver(', humo, 'el humo calcula, va a Info, cambia el idioma y vuelve')
