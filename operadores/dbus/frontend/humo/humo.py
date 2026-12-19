@@ -5451,6 +5451,11 @@ def main(argv=None) -> int:
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             fallos += comprobar_pie_trazado(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
+            if a.lengua != 'es' and a.con_ubicacion:
+                # PR4 de #391: en eu a 360 sin ubicación, la píldora «Aktibatu kokapena» (más ancha) dejaba el viaje bajo la hoja y la CI
+                # no lo veía (eu solo pasaba con ubicación a 390): desde la pasada con ubicación de eu (o en), también sin ella a 360
+                fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, False, a.capturas)
+                fallos += comprobar_pie_trazado(nav, base, cache, a.lengua, 360, False, a.capturas)
             if a.lengua == 'es':
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
