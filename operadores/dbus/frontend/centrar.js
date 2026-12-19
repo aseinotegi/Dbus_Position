@@ -130,6 +130,8 @@ export function formaBoton({ yo, aprox, ubicacion, permiso, notaVista, ubicacion
   if (permiso === 'denied' || ubicacion === 'denegada') return notaVista ? 'tachada' : 'pildora';
   return (permiso === 'prompt' && !ubicacionRecordada) || ubicacion === 'fallo' ? 'pildora' : 'normal';
 }
+// El texto de la píldora (#468): «Activar ubicación» solo si tocarla puede pedirla; con el permiso denegado, el estado
+export const textoPildora = (denegado) => (denegado ? 'Sin permiso de ubicación' : 'Activar ubicación');
 // Los pasos según dónde corre (la app de Android o de iOS, o cada navegador: #425), en pasosubicacion.js
 export { pasosAjustes };
 // #446: con Cerca a la vista sin permiso, su hoja ya lo dice con los mismos pasos. Antes de abrir la nota se pregunta con este aviso; si
@@ -147,7 +149,7 @@ function avisoAtendido() {
 export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.document, almacen = globalThis.localStorage, reloj = () => Date.now() }) {
   const boton = doc.getElementById('btn-ubicacion'), nota = doc.getElementById('nota-ubicacion');
   const leerVista = () => { try { return almacen?.getItem(CLAVE_NOTA_UBICACION) === 'si'; } catch { return false; } };
-  let forma = null, esperaHasta = 0, ubicacionAntes = null, abridor = null, olvidado = false;
+  let forma = null, textoAntes = '', esperaHasta = 0, ubicacionAntes = null, abridor = null, olvidado = false;
   // ¿Denegado? Lo dice la API de permisos; sin ella (WebView, Safari viejo: `null`), lo dice el último «no» del navegador (error 1) (#368, 6).
   // Ese «no» se olvida al volver a la app (quien siguió los pasos y dio el permiso en los ajustes): el siguiente toque vuelve a preguntar
   const sinApi = () => (permiso?.estado?.() ?? null) === null;
@@ -159,13 +161,14 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
     if (esperaHasta && estado.ubicacion === 'denegada' && ubicacionAntes !== 'denegada' && reloj() <= esperaHasta) { esperaHasta = 0; abrirNota(); }
     ubicacionAntes = estado.ubicacion;
     if (estado.ubicacion !== 'denegada') olvidado = false;          // otra respuesta: un «no» nuevo vuelve a contar
-    const f = actual();
-    if (f === forma) return;
-    forma = f;
+    // #468: con el permiso ya denegado, tocar no puede activarla (abre los pasos): la píldora dice lo que pasa, no lo que no hará
+    const f = actual(), texto = f === 'pildora' ? textoPildora(denegado()) : '';
+    if (f === forma && texto === textoAntes) return;
+    forma = f; textoAntes = texto;
     boton.classList.toggle('pildora', f === 'pildora');
     boton.classList.toggle('tachada', f === 'tachada');
-    boton.querySelector('.control-texto').textContent = f === 'pildora' ? t('Activar ubicación') : '';
-    boton.ariaLabel = f === 'pildora' ? t('Activar ubicación') : f === 'tachada' ? t('Ubicación desactivada') : t('Mi ubicación');
+    boton.querySelector('.control-texto').textContent = texto ? t(texto) : '';
+    boton.ariaLabel = texto ? t(texto) : f === 'tachada' ? t('Ubicación desactivada') : t('Mi ubicación');
   }
   function abrirNota() {
     const aviso = doc.getElementById('aviso-breve');

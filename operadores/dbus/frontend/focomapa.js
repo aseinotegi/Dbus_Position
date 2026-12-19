@@ -64,6 +64,20 @@ export function marcasTapadas(marcas, flotan, celda = 64) {
 // pisa nada de lo que ya flota (`ocupado`: la píldora de Seguir, el marcador, la «i», los controles, la etiqueta del bus seguido). Si no
 // cabe en ningún sitio libre, arriba. Coordenadas de la ventana (revisor de #466: en `bottom: 24px` tapaba la píldora, y centrada en toda
 // la zona del mapa caía sobre el panel de Cerca a 900 px)
+// #471: cuánto dura la ayuda del teclado y qué teclas la quitan (las que mueven o acercan el mapa)
+export const SEGUNDOS_AYUDA = 5;
+export const teclaDeMapa = (k) => ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', '_', '−'].includes(k);
+// Puntos de un trazo SVG en la ventana, cada `paso` px (para no poner la ayuda encima del recorrido seguido)
+function puntosDe(trazo, paso = 24) {
+  const largo = trazo.getTotalLength?.() || 0, ctm = trazo.getScreenCTM?.();
+  if (!largo || !ctm) return [];
+  const out = [];
+  for (let l = 0; l <= largo; l += paso) {
+    const p = trazo.getPointAtLength(l), x = ctm.a * p.x + ctm.c * p.y + ctm.e, y = ctm.b * p.x + ctm.d * p.y + ctm.f;
+    out.push({ left: x, right: x, top: y, bottom: y });
+  }
+  return out;
+}
 export function sitioDeAyuda(v, ancho, alto, ocupado, margen = 8) {
   const x = Math.max(v.left + margen, (v.left + v.right - ancho) / 2);
   for (let y = v.top + margen; y + alto <= v.bottom - margen; y += margen) {
@@ -108,12 +122,13 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
       arriba: Math.max(m.arriba, lados.arriba), abajo: Math.max(m.abajo, lados.abajo), izq: Math.max(m.izq, lados.izq), der: Math.max(m.der, lados.der) });
     // Siguiendo un viaje (solo queda ese en el mapa): el vehículo, su destino y la parada, con 8 px de margen (revisor de #466: a 900 px la
     // ayuda caía entre las dos etiquetas, encima del propio vehículo)
+    const apartar = (o, m = 8) => { if (o.width > 0) ocupado.push({ left: o.left - m, right: o.right + m, top: o.top - m, bottom: o.bottom + m }); };
     if (contenedor.querySelector('.destino-bus, .parada-seguida')) {
-      for (const e of contenedor.querySelectorAll(SEGUIDO)) {
-        const o = e.getBoundingClientRect();
-        if (o.width > 0) ocupado.push({ left: o.left - 8, right: o.right + 8, top: o.top - 8, bottom: o.bottom + 8 });
-      }
+      for (const e of contenedor.querySelectorAll(SEGUIDO)) apartar(e.getBoundingClientRect());
+      // #471: y su recorrido (las líneas del panel de tramos), muestreado cada 24 px
+      for (const t of mapa.getPane?.('tramos')?.querySelectorAll?.('path') || []) puntosDe(t).forEach((q) => apartar({ ...q, width: 1 }, 6));
     }
+    for (const e of contenedor.querySelectorAll('.yo-marca')) apartar(e.getBoundingClientRect());     // #471: ni tu posición
     const padre = ayuda.offsetParent?.getBoundingClientRect() || { left: 0, top: 0 }, r = ayuda.getBoundingClientRect();
     const ancho = Math.min(r.width, v.right - v.left - 16), { x, y } = sitioDeAyuda(v, ancho, r.height, ocupado);
     Object.assign(ayuda.style, { left: `${x - padre.left}px`, top: `${y - padre.top}px`, maxWidth: `${ancho}px`, transform: 'none' });
@@ -172,7 +187,17 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
   });
   // Con el foco en el mapa sale la ayuda del teclado (#mapa-ayuda), que puede tapar alguna marca. Si el mapa se toca con el dedo o el ratón,
   // no: Chrome deja el foco «visible» cuando venías del teclado y Leaflet enfoca el mapa al tocarlo. Vuelve con la siguiente tecla
-  contenedor.addEventListener('focus', () => { colocarAyuda(); luego(); });
+  // #471: la ayuda se va con la primera flecha, + o −, o a los SEGUNDOS_AYUDA; vuelve la próxima vez que el foco llegue al mapa. Al irse,
+  // lo que tapaba vuelve al orden del Tab (luego)
+  let plazoAyuda = 0;
+  const quitarAyuda = () => { clearTimeout(plazoAyuda); if (!contenedor.hasAttribute?.('data-sin-ayuda')) { contenedor.setAttribute?.('data-sin-ayuda', ''); luego(); } };
+  contenedor.addEventListener('focus', () => {
+    contenedor.removeAttribute?.('data-sin-ayuda');
+    clearTimeout(plazoAyuda); plazoAyuda = setTimeout(quitarAyuda, SEGUNDOS_AYUDA * 1000);
+    colocarAyuda(); luego();
+  });
+  contenedor.addEventListener('blur', () => clearTimeout(plazoAyuda));
+  contenedor.addEventListener('keydown', (ev) => { if (ev.target === contenedor && teclaDeMapa(ev.key)) quitarAyuda(); });
   contenedor.addEventListener('pointerdown', () => contenedor.setAttribute?.('data-puntero', ''));
   doc.addEventListener('keydown', () => contenedor.removeAttribute?.('data-puntero'), true);
   luego();

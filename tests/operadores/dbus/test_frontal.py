@@ -1229,8 +1229,8 @@ class TestParaQueSirve331(unittest.TestCase):
             texto = re.sub(r'<[^>]+>', ' ', seccion).replace('un.org', '')
             self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10'}, set(),
                              f'{idioma}: ninguna cifra que no se pueda comprobar')
-            # Sobre el proyecto nombra el catálogo, arriba (probador de #312)
-            sobre = div.split('<h2>')[1]
+            # Sobre el proyecto nombra el catálogo, arriba (probador de #312); desde #444 va justo después de la precisión
+            sobre = div.split('<h2>')[2]
             for nombre in ('Open Data Euskadi', 'Moveuskadi'):
                 self.assertIn(nombre, sobre, idioma)
             self.assertLess(div.index('Open Data Euskadi'), div.index(f'<h2>{self.TITULO[idioma]}</h2>'))

@@ -12,10 +12,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   nueva va en los dos con la misma clave; las pruebas leen los tres con `texto_i18n()`, y los arneses de Node los cargan en ese orden.
 - **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
   a zoom 17. Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
-- **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas de cifras. Precisión: una frase («8 de
-  cada 10 … 2 minutos como mucho») atada por `TestPrecisionMedida444` a `docs/modelos/experimentos/precision-publica.json`: si
-  el evaluador mide otra cifra, falla la prueba, no la frase; va en su apartado («Cuánto acertamos»). Accesibilidad: a quién
-  escribir. Si se quita una explicación del mapa (la pastilla del ≈, #448), Info la recoge en «Cómo leer los datos».
+- **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas. La precisión es el PRIMER apartado de cada
+  lengua (dato del director, 19/12): «8 de cada 10» en grande (`.info-cifra b`) y una línea de cómo (GPS + modelo aprendido, sin cantidad de
+  datos: no hay cifra medida), atada por `TestPrecisionMedida444` a `precision-publica.json`. Las pruebas cortan Info por `</div>` y
+  `</section>`: dentro de un `<div lang>` nada de div ni section. Accesibilidad: a quién escribir. El ≈ del mapa, en «Cómo leer los datos».
 - **Al quitar una prueba, mover lo que protegía** (revisor de #449): axe, 44 px, 1280 y foco tapado, en `TestHumoAccesibilidad`.
 - **`.app` no se desplaza** (#461): las capas de Leaflet sobresalen (scrollHeight 1142 de 800) y con `overflow: hidden` un foco
   lo desplazaba. `overflow: clip`; el humo lo fuerza con un bloque alto en cada pestaña (`comprobar_app_quieta`).

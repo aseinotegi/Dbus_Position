@@ -10,9 +10,11 @@ export const recogeAlTocarMapa = (abierta) => abierta === true;
 
 // #349: tres posiciones en el móvil: la barra (solo el asa), el reposo (la primera parada entera, sin tapar el mapa) y entera. Con un
 // viaje la hoja tiene sus propias alturas (planifica.js): de la barra pasa a entera y vuelve
+// #468: si todo cabe en el reposo (Cerca sin permiso: la caja y el aviso), «entera» mide lo mismo y el asa parecía no hacer nada: del
+// reposo baja a la barra (`cabe`)
 export const POSICIONES = ['barra', 'reposo', 'entera'];
-const pasos = (viaje) => (viaje ? ['barra', 'entera'] : POSICIONES);
-export const siguientePos = (pos, viaje = false) => { const p = pasos(viaje); return p[(p.indexOf(pos) + 1) % p.length]; };
+const pasos = (viaje, cabe = false) => (viaje ? ['barra', 'entera'] : cabe ? ['barra', 'reposo'] : POSICIONES);
+export const siguientePos = (pos, viaje = false, cabe = false) => { const p = pasos(viaje, cabe); return p[(p.indexOf(pos) + 1) % p.length]; };
 export const pasoArrastre = (pos, sube, viaje = false) => {
   const p = pasos(viaje), i = Math.max(0, p.indexOf(pos));
   return p[Math.min(p.length - 1, Math.max(0, i + (sube ? 1 : -1)))];
@@ -61,10 +63,12 @@ const TODO_DETRAS = [...DETRAS_SIEMPRE, ...DETRAS_MOVIL];
 export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera }) {
   const $ = (s) => document.querySelector(s);
   const posDe = () => $('#hoja-buses').dataset.pos || 'barra';
+  // ¿Lo de la hoja se ve entero en el reposo? (sin desplazar: «entera» no enseñaría nada más)
+  const cabe = () => { const c = $('#hoja-cuerpo'); return posDe() === 'reposo' && c.clientHeight > 0 && c.scrollHeight <= c.clientHeight + 1; };
   // `abrir`: true sube a reposo (si estaba en la barra), false baja a la barra y sin nada da el paso siguiente (el asa)
   function alternarHoja(abrir) {
     const h = $('#hoja-buses'), antes = posDe(), dos = h.classList.contains('viajando');
-    ponerPos(abrir === true ? (antes === 'barra' ? (dos ? 'entera' : 'reposo') : antes) : abrir === false ? 'barra' : siguientePos(antes, dos));
+    ponerPos(abrir === true ? (antes === 'barra' ? (dos ? 'entera' : 'reposo') : antes) : abrir === false ? 'barra' : siguientePos(antes, dos, cabe()));
   }
   function ponerPos(pos) {
     const h = $('#hoja-buses'), nueva = pos !== 'barra';
@@ -89,7 +93,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     asa.removeAttribute('tabindex');
     asa.setAttribute('aria-controls', 'hoja-cuerpo');
     asa.setAttribute('aria-expanded', String(pos !== 'barra'));
-    $('#hoja-accion').textContent = ` ${t(ACCION_ASA[siguientePos(pos, $('#hoja-buses').classList.contains('viajando'))])}`;
+    $('#hoja-accion').textContent = ` ${t(ACCION_ASA[siguientePos(pos, $('#hoja-buses').classList.contains('viajando'), cabe())])}`;
   }
   // El reposo deja ver enteras la caja «Desde dónde / A dónde» y dos filas del historial (#386) o, sin historial, la primera parada de Cerca
   // con su primera salida (también con la letra grande), sin pasar de media pantalla
@@ -107,6 +111,10 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     const aviso = altoAviso && altoAviso + (parseFloat(globalThis.getComputedStyle?.(filaAviso.parentElement).rowGap) || 0);
     if (op) $('#hoja-buses').style.setProperty('--alto-viaje', `${altoViaje(alto, op.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
       + cuerpo.scrollTop + enAsa + 12, aviso)}px`);
+    // #439: un viaje que no cabe baja la hoja («baja», encuadreviaje.js), pero nunca por encima del final de la primera opción: se aleja más
+    const op1 = $('#adv-lista > li:first-child .adv-fila');      // la fila, sin el detalle abierto
+    if (op1) $('#hoja-buses').style.setProperty('--alto-baja', `${Math.round(op1.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
+      + cuerpo.scrollTop + enAsa + 12)}px`);
   }
   // Con el teclado abierto, la hoja sobre él y el campo activo a la vista (huecoTeclado)
   let tecladoPendiente = false;
@@ -136,7 +144,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   ancho.addEventListener('change', ponerAsa);
   globalThis.addEventListener?.('garaiz:idioma', ponerAsa);       // #400: el idioma cambia sin recargar
   globalThis.visualViewport?.addEventListener('resize', ajustarReposo);
-  if (globalThis.ResizeObserver) { const ro = new ResizeObserver(ajustarReposo); ro.observe($('#cerca-lista')); ro.observe($('#adv-recientes')); ro.observe($('#adv')); }
+  if (globalThis.ResizeObserver) { const ro = new ResizeObserver(() => { ajustarReposo(); ponerAsa(); }); ro.observe($('#cerca-lista')); ro.observe($('#adv-recientes')); ro.observe($('#adv')); }
   // Tocar la cabecera da el paso siguiente; arrastrarla sube o baja un paso. El arrastre no llega al navegador (con «touch-action: none»),
   // que antes lo tomaba por «tirar para recargar» y recargaba la página.
   const asa = $('#hoja-asa');

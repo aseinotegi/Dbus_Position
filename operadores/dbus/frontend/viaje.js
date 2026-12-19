@@ -47,7 +47,11 @@ export function textoMomento(momento, hoy) {
   const i = diasElegibles(hoy).indexOf(momento.fecha);
   return `${i < 0 ? momento.fecha : textoDia(momento.fecha, i)} · ${momento.hora}`;
 }
-export const consultaPlan = (desde, hasta, m) => new URLSearchParams({ desde, hasta, fecha: m.fecha, hora: m.hora }).toString();
+// Lo que sale hacia el planificador: un «lat,lon» (tu posición, una parada guardada o un punto) va a 4 decimales (~11 m), como Cerca: es lo
+// que dice Privacidad («redondeada a unos 10 m», Q17). Un id (parada, lugar) va tal cual
+const COORDS = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
+export const redondearValor = (x) => { const c = COORDS.exec(String(x ?? '')); return c ? `${+(+c[1]).toFixed(4)},${+(+c[2]).toFixed(4)}` : x; };
+export const consultaPlan = (desde, hasta, m) => new URLSearchParams({ desde: redondearValor(desde), hasta: redondearValor(hasta), fecha: m.fecha, hora: m.hora }).toString();
 // Cuánto esperar antes de volver a pedir un día que se está preparando (Retry-After, entre 3 y 30 s; sin cabecera, 10)
 export const esperaReintento = (cabecera) => { const s = Number(cabecera); return Number.isFinite(s) && s > 0 ? Math.min(30, Math.max(3, s)) : 10; };
 

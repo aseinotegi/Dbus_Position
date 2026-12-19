@@ -22,8 +22,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Un aviso largo va en su línea, bajo la hora y ↻, a todo lo ancho (#387). La nota se da como función: se reescribe al cambiar de idioma (#400)
   const nota = (decir) => { const n = $p('#adv-nota'), x = (v.nota = decir)(); n.textContent = x; n.closest?.('.adv-fila-viaje')?.classList.toggle('nota-larga', /\n/.test(x) || x.length > 22); };
   const enCerca = () => document.body.dataset.vista === 'cerca';
-  // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
-  const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
+  // Coordenadas hacia el planificador: 4 decimales (~11 m), como Cerca; es lo que dice Privacidad («redondeada a unos 10 m», Q17)
+  const coordenadas = (lat, lon) => `${lat.toFixed(4)},${lon.toFixed(4)}`;
   // El origen de Cerca (#349) solo sale si Origen dice su nombre: la guarda de origendestino.js (#361, vuelta 5), antes de cada petición
   const origen = () => { const o = od.origenParaPedir(); return o ? { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon, aprox: !!o.aproximada } : null; };
 

@@ -16,7 +16,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Cabecera fija en la ventana de una parada** (#412, #426): `h3` `sticky` con `scroll-padding-top` (con Shift+Tab la fila quedaba debajo) y
   solo con `leaflet-popup-scrolled` (en una ficha corta el nombre bajaba). Probar lo fijo con el caso largo **y** el corto
   (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba (la ✕ va con `z-index` mayor; el humo la exige entera y tocable).
-- **Teclado en el mapa** (#306, #440, #466): `focomapa.js` saca del Tab lo que no se ve; con el foco en el mapa, `#mapa-ayuda` (`:focus-visible`,
+- **Teclado en el mapa** (#306, #440, #466, #471): la ayuda se va con la primera flecha/+/− o a los 5 s (`data-sin-ayuda` hasta otro foco) y en el móvil es la frase corta (`.ayuda-corta`; el lector lee la larga, `#mapa-ayuda-texto`); esquiva tu posición y el recorrido seguido (trazos de `tramos` muestreados cada 24 px). `focomapa.js` saca del Tab lo que no se ve; con el foco en el mapa, `#mapa-ayuda` (`:focus-visible`,
   no tras un toque: `data-puntero`), en el primer hueco libre de lo visible (`colocarAyuda`).
 - **Capa con Atrás** (#366): `crearCapaAtras(clave, alAtras)` (capa.js), regla del director: marca con id, «libre» al cerrar, nunca `back()`,
   un oyente en captura; encima de otra capa siempre apila (Atrás sin efecto y el siguiente cierra). Humo: `comprobar_capas_atras`.
@@ -57,7 +57,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   tres lenguas y con la píldora (`apartarBotones`; el humo de eu pasa también sin ubicación a 360).
 - Encuadrar «en lo visible» olvidando lo que no es banda (#398): la ventana de la parada tapaba al bus (`apartarVentana`), la píldora «Activar
   ubicación» a la parada (`bajoPildora`). Y lo que solo existe en un modo (#464): el marcador de la repetición plegado ocupa el 75 % del ancho
-  en el móvil y no estaba en `TAPAN_MAPA` (bus seguido, chincheta y ⌖ debajo). Todo lo que flota, en la lista: `comprobar_marcador_no_tapa`.
+  en el móvil y no estaba en `TAPAN_MAPA` (bus seguido, chincheta y ⌖ debajo). Todo lo que flota, en la lista: `comprobar_marcador_no_tapa` (también a 768: entre 601 y 899 px medía < 60 % y no contaba; plegado, 75 %, #471).
 - **Medir antes de escribir el texto que hace crecer** (revisor, #398 vuelta 2): la línea de estado (~44 px) se escribía después de encuadrar
   y de apartar la ventana; la hoja tapaba la parada a 390 px y la ventana, anclada por abajo, se metía bajo la cabecera. Primero
   `marcarFicha`, luego `update()` y medir; y la ventana de Leaflet lleva 20 px de `margin-bottom` (leaflet.css). La DOM falsa debe crecer.

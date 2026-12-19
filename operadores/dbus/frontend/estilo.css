@@ -1595,3 +1595,28 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
   max-width: calc(100% - 112px); margin: 0; padding: 8px 14px; border-radius: 10px; background: #1f2a33; color: #fff; font-size: .95rem;
   font-weight: 600; line-height: 1.3; text-align: center; box-shadow: var(--sombra-fuerte); }
 #mapa:focus-visible:not([data-puntero]) ~ .mapa-ayuda { display: block; }
+
+/* #439: con un viaje largo la hoja baja («baja») para que quepan la salida y el destino, pero la primera opción sigue entera (hoja.js,
+   --alto-baja): el mapa aleja un zoom más. Nunca más alta que su altura normal (--alto-viaje) */
+@media (max-width: 899px) {
+  .hoja-buses.viajando.mitad.baja[data-abierta="true"] { max-height: min(var(--alto-viaje, 50%), max(34%, var(--alto-baja, 34%))); }
+}
+
+/* #444 (dato del director del 19/12): la precisión, arriba en Información y en su bloque, con la cifra grande («8 de cada 10») */
+.vista-info [lang] > h2:first-child { margin-top: 8px; }
+.vista-info .info-cifra { margin: 6px 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--primario-suave); }
+.vista-info .info-cifra b { display: block; font-size: 2.1rem; line-height: 1.1; font-weight: 800; color: var(--primario); }
+
+/* #471: en la tableta en vertical (601–899 px) el marcador plegado de la repetición ocupaba menos del 60 % del ancho y margenesTapados no lo
+   contaba: podía quedar encima del bus seguido. Plegado ocupa el 75 %, como en el móvil, y cuenta como lo que tapa por arriba */
+@media (min-width: 601px) and (max-width: 899px) { .marcador:not([open]) { width: 75%; } }
+
+/* #471: la ayuda del teclado, discreta. En el móvil, la frase corta en una línea; y se va con la primera flecha, + o −, o a los pocos
+   segundos (focomapa.js pone data-sin-ayuda en el mapa hasta que el foco sale de él) */
+.mapa-ayuda .ayuda-corta { display: none; }
+@media (max-width: 899px) {
+  .mapa-ayuda .ayuda-larga { display: none; }
+  .mapa-ayuda .ayuda-corta { display: inline; white-space: nowrap; }
+  .mapa-ayuda { padding: 6px 12px; font-size: .9rem; }
+}
+#mapa[data-sin-ayuda]:focus-visible:not([data-puntero]) ~ .mapa-ayuda { display: none; }
