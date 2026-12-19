@@ -13,7 +13,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
   con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
 - **Tren con GPS o estimado** (#331, pieza 6): por `fuente` de /api/plan/vehiculos; el estimado con «≈», placa discontinua e imagen tenue.
-  Leyenda abajo a la izquierda, solo con trenes a la vista y «GPS» solo si alguno lo trae; muestras en placas grises (lisa y discontinua).
+  Sin leyenda (orden #444): «Posición estimada» flotando en el mapa parecía hablar de ti; lo explican el `title` y la ficha del tren.
 - **Cabecera fija en la ventana de una parada** (probador de #412): `h3` `sticky` con `scroll-padding-top` (revisor, #426: con Shift+Tab la fila
   enfocada quedaba bajo ella, WCAG 2.4.11). Todo lo fijo dentro de algo que desplaza lleva su hueco; el humo lo recorre con el teclado.
   Y solo cuando desplaza (`leaflet-popup-scrolled`): en una ficha de 4 líneas el `sticky` se medía contra el mapa y el nombre bajaba al

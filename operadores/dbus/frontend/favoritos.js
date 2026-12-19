@@ -13,7 +13,7 @@ export const htmlNotaVacia = (titulo, texto) => `<h2 class="vl-titulo" tabindex=
 // Nada guardado: qué pasará aquí y dos salidas para llenarlo (Cerca para las paradas, Líneas para las líneas)
 export const htmlVacioTodo = () => `<svg class="fav-vacio-estrella" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>
   <h2 tabindex="-1">${esc(t('Aquí estarán tus paradas y tus líneas'))}</h2>
-  <p>${esc(t('Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.'))}</p>
+  <p>${esc(t('Pulsa la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este dispositivo.'))}</p>
   <div class="fav-vacio-botones"><button class="boton-verde" data-ir="cerca">${esc(t('Ver paradas cerca'))}</button>
     <button class="boton-borde" data-ir="lineas">${esc(t('Ver líneas'))}</button></div>`;
 // Tras quitar con la ★: el foco a la fila que ocupa su lugar (o la anterior); si la lista se vació, al título que ocupa su sitio

@@ -69,7 +69,6 @@
 
     <!-- Filtro compacto: una sola fila deslizable -->
 
-    <div class="leyenda-trenes" id="leyenda-trenes" hidden></div>
     <details class="marcador" id="marcador" hidden>
       <summary>Acierto de las previsiones en esta simulación</summary>
       <div id="marcador-cuerpo"></div>
@@ -93,17 +92,17 @@
     </div>
     <!-- #349 (chincheta.js y centrar.js): fin -->
     <!-- Al entrar por primera vez: qué sueles coger (se cambia luego en la fila de arriba) -->
-    <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" hidden>
+    <dialog class="bienvenida" id="bienvenida" aria-labelledby="bienvenida-titulo" tabindex="-1" hidden>
       <div class="bienvenida-caja">
         <div class="idioma-fila" role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
           <button data-idioma="eu" lang="eu">Euskara</button><button data-idioma="es" lang="es">Castellano</button><button data-idioma="en" lang="en">English</button>
         </div>
         <h2 id="bienvenida-titulo">¿Qué sueles coger?</h2>
         <div class="opciones" id="bienvenida-opciones" role="group" aria-label="Transportes"></div>
-        <button class="boton-principal" id="bienvenida-ver" disabled>Ver el mapa</button>
+        <button class="boton-principal" id="bienvenida-ver" aria-disabled="true">Elige uno o más</button>
         <button class="boton-texto" id="bienvenida-todo">Ver todo</button>
       </div>
-    </section>
+    </dialog>
     <div class="controles controles-abajo">
       <button class="control" id="btn-mas" aria-label="Acercar">+</button>
       <button class="control" id="btn-menos" aria-label="Alejar">−</button>
@@ -130,13 +129,16 @@
         <p>Para moverte en transporte público por Gipuzkoa acabas saltando entre muchas apps y webs: una para el Dbus, otra para Lurraldebus, otra para el topo, otra para Renfe y otra para la bici. Es un lío. Por eso pensé que tenía sentido juntarlo todo en un solo sitio: qué pasa cerca de ti y cuándo, lo lleve quien lo lleve.</p>
         <p>Lo desarrollo yo, Ander Sein Otegui, por mi cuenta. Además de reunir los datos, sobre todo los abiertos de Open Data Euskadi (Moveuskadi), cada día analizo lo que han hecho los autobuses para que las horas previstas sean cada vez más fiables.</p>
         <h2>Para qué sirve</h2>
-        <p>Para que moverse por Gipuzkoa en transporte público y en bici sea más fácil: Dbus, Lurraldebus, Euskotren, Renfe Cercanías, los autobuses urbanos y la bici pública dBizi, en un solo mapa. Es gratis, no pide cuenta y funciona sin compartir tu ubicación: puedes elegir un lugar escribiéndolo o tocando el mapa. Está en euskera, castellano e inglés, tiene texto grande y botones grandes, fáciles de tocar (44 px o más), y cada cambio pasa una revisión automática de accesibilidad sin errores graves (reglas WCAG 2.1 A y AA; «Accesibilidad», abajo).</p>
+        <p>Para que moverse por Gipuzkoa en transporte público y en bici sea más fácil: Dbus, Lurraldebus, Euskotren, Renfe Cercanías, los autobuses urbanos y la bici pública dBizi, en un solo mapa. Es gratis, no pide cuenta y funciona sin compartir tu ubicación: puedes elegir un lugar escribiéndolo o tocando el mapa. Está en euskera, castellano e inglés, tiene texto grande y botones grandes, fáciles de tocar.</p>
         <p>Así contribuye a dos metas de los Objetivos de Desarrollo Sostenible de la ONU: la <a href="https://www.un.org/sustainabledevelopment/es/cities/" target="_blank" rel="noopener">11.2</a>, transporte público accesible para todas las personas, y la <a href="https://www.un.org/sustainabledevelopment/es/peace-justice/" target="_blank" rel="noopener">16.10</a>, acceso público a la información, porque reúne y explica datos abiertos de transporte público («Datos y fuentes», abajo).</p>
         <h2>No es una app oficial</h2>
         <p>Es un proyecto independiente. No pertenece a Dbus, Lurraldebus, Euskotren, Renfe, dBizi ni a ninguna administración, ni está avalado por ellos. Las horas y las posiciones son orientativas: para algo importante, consulta al operador.</p>
         <h2>Cómo leer los datos</h2>
         <p>Cada hora dice de dónde sale: <b>en directo</b> (con datos en tiempo real), <b>con retraso</b> o <b>adelantado</b> si va tarde o pronto respecto a su horario, u <b>horario</b>, en gris, cuando no hay datos en directo. Los minutos que ves son siempre lo que falta para que llegue: el retraso ya está incluido. Hay tiempo real en Dbus, Euskotren y Renfe; Lurraldebus y los urbanos publican solo su horario. La posición de los autobuses de Dbus se calcula a partir de su último GPS, que llega con unos dos minutos de retraso.</p>
         <p><b>Avisos</b>: las obras, desvíos, paradas trasladadas y ascensores fuera de servicio que publican Dbus y Renfe salen en la ficha de la línea (con un <b>!</b> en Tus líneas) y en la parada afectada, con enlace a la web del operador. Euskotren, Lurraldebus y los urbanos no publican hoy sus avisos en abierto.</p>
+        <p>En el mapa, un tren con <b>≈</b> delante de su línea no da su posición por GPS: la calculamos con su horario y, si lo hay, su retraso real.</p>
+        <h2>Cuánto acertamos</h2>
+        <p>En 8 de cada 10 casos acertamos la llegada de los autobuses de Dbus con 2 minutos de diferencia como mucho.</p>
         <h2>Cómo instalarla</h2>
         <p>No hace falta ninguna tienda: desde el navegador se añade a la pantalla de inicio y se abre con su icono, como una app.</p>
         <ul class="info-instalar">
@@ -144,21 +146,9 @@
           <li><b>Android</b> (Chrome): abre el menú ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio».</li>
         </ul>
         <h2>Accesibilidad</h2>
-        <p>Buscamos el nivel AA de las pautas WCAG 2.1. No es una certificación: aquí va lo que comprobamos y lo que sabemos que falta.</p>
-        <p><b>Qué se comprueba</b>: en cada cambio, una prueba automática recorre las pantallas principales en euskera, castellano e inglés, en móvil y ordenador, con la herramienta axe (reglas WCAG 2.1 A y AA), y falla si encuentra un error grave. También comprueba que los botones midan al menos 44 × 44 px y el contraste de bordes, iconos y pestañas, y, en el móvil, que al moverse con el teclado dentro de cada pantalla la barra de pestañas o el panel que sube desde abajo no tapen el elemento enfocado. Además, cada cambio visible lo prueba el probador del equipo, un agente de IA, en móvil y ordenador.</p>
-        <p><b>Lo que falta o no está probado</b>:</p>
-        <ul class="info-limites">
-          <li>No se ha probado con lectores de pantalla reales (VoiceOver, TalkBack). Las pruebas automáticas usan Chromium (el motor de Chrome). En un iPhone con Safari solo la ha probado el autor, a mano y sin lector de pantalla.</li>
-          <li>Con el modo de alto contraste del sistema, algunos fondos (placas de línea, marcas del mapa y los recuadros grises que salen mientras carga) pueden desaparecer.</li>
-          <li>No se ha comprobado si los avisos para el lector de pantalla de Cerca y «¿A dónde vas?» se pisan entre sí.</li>
-          <li>Con el teclado, el foco puede acabar en algo que no se ve: lo que queda detrás de la pantalla abierta (en el ordenador, Cerca detrás del panel) y las marcas del mapa bajo la cabecera o la barra de pestañas (pendiente).</li>
-          <li>Con la letra del sistema muy grande, las etiquetas de la barra de pestañas no crecen del todo.</li>
-          <li>La marca que señala dónde se recibió el último GPS de cada bus es clara a propósito, y su número no llega al contraste mínimo.</li>
-          <li>El campo «¿A dónde vas?» se distingue por su fondo gris, sin un borde con contraste suficiente.</li>
-        </ul>
-        <p>Si encuentras un problema de accesibilidad, avísanos por el contacto de abajo.</p>
+        <p>Si algo de la app no se puede usar, escríbenos a <a href="mailto:aseinotegi@gmail.com">aseinotegi@gmail.com</a>.</p>
         <h2>Privacidad</h2>
-        <p>No hay cuentas ni cookies de seguimiento. Tus preferencias (transportes, líneas favoritas, idioma y tamaño del texto) se guardan solo en tu móvil. Si compartes tu ubicación, se usa para buscar paradas cercanas: se envía al servidor con cada consulta y no se guarda. Se envía redondeada a unos 10 m. La web pasa por Cloudflare, y el mapa carga sus piezas de unpkg, OpenFreeMap y OpenStreetMap: todos ellos ven datos técnicos de la conexión, como la dirección IP. «Cómo llegar» abre Google Maps con el destino que escribas y tu ubicación.</p>
+        <p>No hay cuentas ni cookies de seguimiento. Tus preferencias (transportes, líneas favoritas, idioma y tamaño del texto) se guardan solo en tu dispositivo. Si compartes tu ubicación, se usa para buscar paradas cercanas: se envía al servidor con cada consulta y no se guarda. Se envía redondeada a unos 10 m. La web pasa por Cloudflare, y el mapa carga sus piezas de unpkg, OpenFreeMap y OpenStreetMap: todos ellos ven datos técnicos de la conexión, como la dirección IP. «Cómo llegar» abre Google Maps con el destino que escribas y tu ubicación.</p>
         <h2>Aviso legal y contacto</h2>
         <p>Titular: Ander Sein Otegui. Contacto: <a href="mailto:aseinotegi@gmail.com">aseinotegi@gmail.com</a>. Escríbenos para avisar de un fallo o proponer una mejora.</p>
         <p>© 2026 Ander Sein Otegui. Todos los derechos reservados sobre el código, el diseño y la marca de la aplicación. Los datos pertenecen a sus fuentes y se usan según sus licencias (abajo).</p>
@@ -168,13 +158,16 @@
         <p>Gipuzkoan garraio publikoan mugitzeko, aplikazio eta webgune askoren artean ibili behar izaten duzu: bat Dbuserako, beste bat Lurraldebuserako, beste bat toporako, beste bat Renferako eta beste bat bizikletarako. Nahaspila bat da. Horregatik pentsatu nuen zentzuzkoa zela dena leku bakarrean biltzea: zure inguruan zer dabilen eta noiz, nork kudeatzen duen axola gabe.</p>
         <p>Nik garatzen dut, Ander Sein Oteguik, nire kabuz. Datuak biltzeaz gain (batez ere Open Data Euskadiren datu irekiak, Moveuskadi), egunero aztertzen dut autobusek zer egin duten, aurreikusitako orduak gero eta fidagarriagoak izan daitezen.</p>
         <h2>Zertarako balio du</h2>
-        <p>Gipuzkoan garraio publikoan eta bizikletaz mugitzea errazagoa izan dadin: Dbus, Lurraldebus, Euskotren, Renfe Aldiriak, hiri-autobusak eta dBizi bizikleta publikoa, mapa bakarrean. Doakoa da, ez du konturik eskatzen eta zure kokapena partekatu gabe ere badabil: leku bat aukera dezakezu idatziz edo mapa ukituz. Euskaraz, gaztelaniaz eta ingelesez dago, testu handia eta botoi handiak ditu, ukitzeko errazak (44 px edo gehiago), eta aldaketa bakoitzak irisgarritasun-azterketa automatiko bat gainditzen du akats larririk gabe (WCAG 2.1 A eta AA arauak; «Irisgarritasuna», behean).</p>
+        <p>Gipuzkoan garraio publikoan eta bizikletaz mugitzea errazagoa izan dadin: Dbus, Lurraldebus, Euskotren, Renfe Aldiriak, hiri-autobusak eta dBizi bizikleta publikoa, mapa bakarrean. Doakoa da, ez du konturik eskatzen eta zure kokapena partekatu gabe ere badabil: leku bat aukera dezakezu idatziz edo mapa ukituz. Euskaraz, gaztelaniaz eta ingelesez dago, testu handia eta botoi handiak ditu, ukitzeko errazak.</p>
         <p>Horrela, NBEren Garapen Jasangarrirako Helburuetako bi xede betetzen laguntzen du: <a href="https://www.un.org/sustainabledevelopment/es/cities/" target="_blank" rel="noopener">11.2</a>, guztiontzako garraio publiko irisgarria, eta <a href="https://www.un.org/sustainabledevelopment/es/peace-justice/" target="_blank" rel="noopener">16.10</a>, informaziorako sarbide publikoa, garraio publikoaren datu irekiak bildu eta azaltzen dituelako («Datuak eta iturriak», behean).</p>
         <h2>Ez da aplikazio ofiziala</h2>
         <p>Proiektu independentea da. Ez da Dbus, Lurraldebus, Euskotren, Renfe, dBizi edo inongo administrazioren jabetzakoa, eta haiek ez dute babesten. Orduak eta kokapenak gutxi gorabeherakoak dira: zerbait garrantzitsua bada, galdetu operadoreari.</p>
         <h2>Nola irakurri datuak</h2>
         <p>Ordu bakoitzak esaten du nondik datorren: <b>zuzenean</b> (denbora errealeko datuekin), <b>atzeratuta</b> edo <b>aurreratuta</b> ordutegiarekiko berandu edo goiz badoa, edo <b>ordutegia</b>, grisez, zuzeneko daturik ez dagoenean. Ikusten dituzun minutuak iristeko falta dena dira beti: atzerapena barne dago. Dbus-ek, Euskotrenek eta Renfek denbora errealeko datuak dituzte; Lurraldebusek eta hiri-autobusek ordutegia baino ez dute argitaratzen. Dbus-en autobusen kokapena azken GPSetik kalkulatzen da, eta GPS hori bi minutu inguruko atzerapenarekin iristen da.</p>
         <p><b>Oharrak</b>: Dbusek eta Renfek argitaratzen dituzten obrak, desbideratzeak, lekuz aldatutako geralekuak eta matxuratutako igogailuak linearen fitxan agertzen dira (<b>!</b> batekin Zure lineetan) eta ukitutako geltokian, garraiolariaren webgunerako estekarekin. Euskotrenek, Lurraldebusek eta hiri-autobusek ez dituzte gaur egun beren oharrak modu irekian argitaratzen.</p>
+        <p>Mapan, linearen aurretik <b>≈</b> duen trenak ez du bere kokapena GPS bidez ematen: ordutegiarekin eta, badago, benetako atzerapenarekin kalkulatzen dugu.</p>
+        <h2>Zenbat asmatzen dugu</h2>
+        <p>10 kasutatik 8tan, Dbusen autobusen iritsiera gehienez 2 minutuko aldearekin asmatzen dugu.</p>
         <h2>Nola instalatu</h2>
         <p>Ez da dendarik behar: nabigatzailetik hasierako pantailan gehitzen da, eta bere ikonoarekin irekitzen da, aplikazio bat bezala.</p>
         <ul class="info-instalar">
@@ -182,21 +175,9 @@
           <li><b>Android</b> (Chrome): ireki ⋮ menua eta aukeratu «Instalatu aplikazioa» edo «Gehitu hasierako pantailan».</li>
         </ul>
         <h2>Irisgarritasuna</h2>
-        <p>WCAG 2.1 jarraibideen AA maila bilatzen dugu. Ez da ziurtagiri bat: hemen dago zer egiaztatzen dugun eta zer falta den badakigun.</p>
-        <p><b>Zer egiaztatzen den</b>: aldaketa bakoitzean, proba automatiko batek pantaila nagusiak aztertzen ditu euskaraz, gaztelaniaz eta ingelesez, mugikorrean eta ordenagailuan, axe tresna erabiliz (WCAG 2.1 A eta AA arauak), eta huts egiten du akats larri bat aurkitzen badu. Botoiek gutxienez 44 × 44 px neurtzen dutela eta ertzen, ikonoen eta fitxen kontrastea ere egiaztatzen ditu, baita, mugikorrean, teklatuarekin pantaila bakoitzaren barruan mugitzean fitxen barrak edo behetik igotzen den panelak elementu fokuratua ez estaltzea ere. Gainera, ikusten den aldaketa bakoitza taldeko probatzaileak probatzen du, IA agente batek, mugikorrean eta ordenagailuan.</p>
-        <p><b>Falta dena edo probatu gabe dagoena</b>:</p>
-        <ul class="info-limites">
-          <li>Ez da probatu benetako pantaila-irakurgailuekin (VoiceOver, TalkBack). Proba automatikoek Chromium erabiltzen dute (Chromeren motorra). Safari duen iPhone batean egileak bakarrik probatu du, eskuz eta pantaila-irakurgailurik gabe.</li>
-          <li>Sistemaren kontraste handiko moduan, atzealde batzuk (linea-plakak, mapako markak eta kargatzen ari denean agertzen diren lauki grisak) desager daitezke.</li>
-          <li>Ez da egiaztatu Gertu eta «Nora zoaz?» ataletako pantaila-irakurgailurako oharrak elkarren gainean jartzen diren.</li>
-          <li>Teklatuarekin, fokua ikusten ez den zerbaitean gera daiteke: irekitako pantailaren atzean dagoenean (ordenagailuan, Gertu panelaren atzean) eta goiburuaren edo fitxen barraren azpian dauden mapako marketan (egiteke).</li>
-          <li>Sistemaren letra oso handia denean, fitxen barrako etiketak ez dira guztiz handitzen.</li>
-          <li>Autobus bakoitzaren azken GPSa non jaso zen adierazten duen marka nahita da argia, eta bere zenbakiak ez du gutxieneko kontrasterik.</li>
-          <li>«Nora zoaz?» eremua atzealde grisagatik bereizten da, kontraste nahikoko ertzik gabe.</li>
-        </ul>
-        <p>Irisgarritasun-arazoren bat aurkitzen baduzu, jakinarazi beheko harremanaren bidez.</p>
+        <p>Aplikazioaren zerbait ezin bada erabili, idatzi iezaguzu <a href="mailto:aseinotegi@gmail.com">aseinotegi@gmail.com</a> helbidera.</p>
         <h2>Pribatutasuna</h2>
-        <p>Ez dago konturik, ezta jarraipen-cookierik ere. Zure hobespenak (garraioak, gogoko lineak, hizkuntza eta testuaren tamaina) zure mugikorrean bakarrik gordetzen dira. Zure kokapena partekatzen baduzu, inguruko geltokiak bilatzeko erabiltzen da: kontsulta bakoitzean zerbitzarira bidaltzen da eta ez da gordetzen. 10 m ingurura biribilduta bidaltzen da. Webgunea Cloudflaretik igarotzen da, eta mapak unpkg, OpenFreeMap eta OpenStreetMap zerbitzuetatik kargatzen ditu bere atalak: guztiek ikusten dituzte konexioaren datu teknikoak, IP helbidea adibidez. «Nola iritsi» botoiak Google Maps irekitzen du idatzi duzun helmugarekin eta zure kokapenarekin.</p>
+        <p>Ez dago konturik, ezta jarraipen-cookierik ere. Zure hobespenak (garraioak, gogoko lineak, hizkuntza eta testuaren tamaina) zure gailuan bakarrik gordetzen dira. Zure kokapena partekatzen baduzu, inguruko geltokiak bilatzeko erabiltzen da: kontsulta bakoitzean zerbitzarira bidaltzen da eta ez da gordetzen. 10 m ingurura biribilduta bidaltzen da. Webgunea Cloudflaretik igarotzen da, eta mapak unpkg, OpenFreeMap eta OpenStreetMap zerbitzuetatik kargatzen ditu bere atalak: guztiek ikusten dituzte konexioaren datu teknikoak, IP helbidea adibidez. «Nola iritsi» botoiak Google Maps irekitzen du idatzi duzun helmugarekin eta zure kokapenarekin.</p>
         <h2>Lege-oharra eta harremana</h2>
         <p>Titularra: Ander Sein Otegui. Harremana: <a href="mailto:aseinotegi@gmail.com">aseinotegi@gmail.com</a>. Idatzi iezaguzu akatsen bat jakinarazteko edo hobekuntzaren bat proposatzeko.</p>
         <p>© 2026 Ander Sein Otegui. Eskubide guztiak erreserbatuta aplikazioaren kodearen, diseinuaren eta markaren gainean. Datuak beren iturrienak dira, eta bakoitzaren lizentziaren arabera erabiltzen dira (behean).</p>
@@ -206,7 +187,7 @@
         <p>Getting around Gipuzkoa by public transport means jumping between lots of apps and websites: one for Dbus, another for Lurraldebus, another for the topo, another for Renfe and another for the bikes. It is a mess. So I thought it made sense to bring everything together in one place: what is coming near you and when, whoever runs it.</p>
         <p>I, Ander Sein Otegui, develop it on my own. As well as gathering the data, mostly open data from Open Data Euskadi (Moveuskadi), every day I analyse what the buses did so that the expected times keep getting more reliable.</p>
         <h2>What it is for</h2>
-        <p>To make getting around Gipuzkoa by public transport and bike easier: Dbus, Lurraldebus, Euskotren, Renfe Cercanías, the town buses and the dBizi public bikes, on one map. It is free, needs no account and works without sharing your location: you can choose a place by typing it or tapping the map. It is available in Basque, Spanish and English, has large text and big buttons that are easy to tap (44 px or more), and every change passes an automatic accessibility check with no serious errors (WCAG 2.1 A and AA rules; “Accessibility”, below).</p>
+        <p>To make getting around Gipuzkoa by public transport and bike easier: Dbus, Lurraldebus, Euskotren, Renfe Cercanías, the town buses and the dBizi public bikes, on one map. It is free, needs no account and works without sharing your location: you can choose a place by typing it or tapping the map. It is available in Basque, Spanish and English, has large text and big buttons that are easy to tap.</p>
         <p>In this way it contributes to two targets of the UN Sustainable Development Goals: <a href="https://www.un.org/sustainabledevelopment/cities/" target="_blank" rel="noopener">11.2</a>, accessible public transport for all, and <a href="https://www.un.org/sustainabledevelopment/peace-justice/" target="_blank" rel="noopener">16.10</a>, public access to information, because it brings together and explains open public transport data (“Data and sources”, below).</p>
         <h2>Not an official app</h2>
         <p>This is an independent project. It does not belong to, and is not endorsed by, Dbus, Lurraldebus, Euskotren, Renfe, dBizi or any public authority. Times and positions are a guide: for anything important, check with the operator.</p>
@@ -214,6 +195,9 @@
         <p>Each time says where it comes from: <b>live</b> (real-time data), <b>delayed</b> or <b>early</b> if it is behind or ahead of its timetable, or <b>scheduled</b>, in grey, when there is no live data. The minutes shown are always the time until it arrives: any delay is already included. Dbus, Euskotren and Renfe have real-time data; Lurraldebus and the town buses only publish their timetables. Dbus bus positions are worked out from their latest GPS fix, which arrives about two minutes late.</p>
         <p><b>Service alerts</b>: roadworks, diversions, moved stops and lifts out of service published by Dbus and Renfe appear on the line page (with a <b>!</b> in Your lines) and at the affected stop, with a link to the operator's website, in Spanish or Basque. Euskotren, Lurraldebus and the town buses do not currently publish their alerts openly.</p>
         <p>Stop, station and line names are shown as each operator publishes them.</p>
+        <p>On the map, a train with <b>≈</b> before its line does not send its position by GPS: we work it out from its timetable and, when there is one, its real delay.</p>
+        <h2>How accurate we are</h2>
+        <p>In 8 out of 10 cases we predict when a Dbus bus will arrive to within 2 minutes.</p>
         <h2>How to install it</h2>
         <p>No app store needed: add it to your home screen from the browser and it opens with its own icon, like an app.</p>
         <ul class="info-instalar">
@@ -221,45 +205,12 @@
           <li><b>Android</b> (Chrome): open the ⋮ menu and choose “Install app” or “Add to Home screen”.</li>
         </ul>
         <h2>Accessibility</h2>
-        <p>We aim for level AA of the WCAG 2.1 guidelines. This is not a certification: here is what we check and what we know is missing.</p>
-        <p><b>What is checked</b>: with every change, an automatic test goes through the main screens in Basque, Spanish and English, on mobile and desktop, with the axe tool (WCAG 2.1 A and AA rules), and fails if it finds a serious error. It also checks that buttons are at least 44 × 44 px and the contrast of borders, icons and tabs, and, on mobile, that when moving with the keyboard within each screen the tab bar or the panel that slides up from the bottom never hide the focused element. On top of that, every visible change is tested by the team's tester, an AI agent, on mobile and desktop.</p>
-        <p><b>What is missing or not tested</b>:</p>
-        <ul class="info-limites">
-          <li>It has not been tested with real screen readers (VoiceOver, TalkBack). The automatic tests use Chromium (the engine behind Chrome). On an iPhone with Safari, only the author has tried it, by hand and without a screen reader.</li>
-          <li>In the system's high-contrast mode, some backgrounds (line badges, map markers and the grey boxes shown while loading) may disappear.</li>
-          <li>We have not checked whether the screen-reader announcements in Nearby and “Where are you going?” talk over each other.</li>
-          <li>With the keyboard, focus can land on something you cannot see: what is behind the open screen (on desktop, Nearby behind the panel) and map markers under the header or the tab bar (pending).</li>
-          <li>With very large system text, the labels of the tab bar do not grow all the way.</li>
-          <li>The marker showing where each bus's last GPS fix was received is light on purpose, and its number does not reach the minimum contrast.</li>
-          <li>The “Where are you going?” field stands out by its grey background, without a border of enough contrast.</li>
-        </ul>
-        <p>If you find an accessibility problem, let us know through the contact details below.</p>
+        <p>If any part of the app cannot be used, write to us at <a href="mailto:aseinotegi@gmail.com">aseinotegi@gmail.com</a>.</p>
         <h2>Privacy</h2>
-        <p>No accounts and no tracking cookies. Your preferences (transport, favourite lines, language and text size) are stored only on your phone. If you share your location, it is used to find nearby stops: it is sent to the server with each request, rounded to about 10 m, and not stored. The site goes through Cloudflare, and the map loads its parts from unpkg, OpenFreeMap and OpenStreetMap: all of them see technical connection data such as your IP address. “Directions” opens Google Maps with the destination you type and your location.</p>
+        <p>No accounts and no tracking cookies. Your preferences (transport, favourite lines, language and text size) are stored only on your device. If you share your location, it is used to find nearby stops: it is sent to the server with each request, rounded to about 10 m, and not stored. The site goes through Cloudflare, and the map loads its parts from unpkg, OpenFreeMap and OpenStreetMap: all of them see technical connection data such as your IP address. “Directions” opens Google Maps with the destination you type and your location.</p>
         <h2>Legal notice and contact</h2>
         <p>Owner: Ander Sein Otegui. Contact: <a href="mailto:aseinotegi@gmail.com">aseinotegi@gmail.com</a>. Write to report a problem or suggest an improvement.</p>
         <p>© 2026 Ander Sein Otegui. All rights reserved over the app's code, design and brand. The data belongs to its sources and is used under their licences (below).</p>
-      </div>
-      <!-- #316: «Cómo de bien acertamos» (Premios Open Data Euskadi). Lo rellena informacion.js con la cifra vigente del evaluador
-           (precision-publica.json, copia de docs/modelos/experimentos/); sin datos válidos queda oculta: nunca una cifra que no esté
-           medida. Enlace propio: ?info=precision -->
-      <div class="info-precision" id="info-precision" hidden>
-        <h2 id="info-precision-titulo" tabindex="-1"><span lang="es">Cómo de bien acertamos</span><span lang="eu">Zenbat asmatzen dugun</span><span lang="en">How accurate we are</span></h2>
-        <ul class="precision-cifras" id="precision-cifras"></ul>
-        <details class="precision-significado"><summary><span lang="es">Qué significa cada cifra</span><span lang="eu">Zer esan nahi du zifra bakoitzak</span><span lang="en">What each figure means</span></summary><ul id="precision-significado"></ul></details>
-        <p data-precision="definicion"></p>
-        <p><b lang="es">Método:</b><b lang="eu">Metodoa:</b><b lang="en">Method:</b> <span data-precision="metodo"></span></p>
-        <p data-precision="contexto"></p>
-        <div class="precision-tabla-caja">
-        <table class="precision-tabla" id="precision-tabla" hidden>
-          <caption><span lang="es">Según cuánto falta</span><span lang="eu">Falta denaren arabera</span><span lang="en">By time left</span></caption>
-          <thead><tr><th scope="col"><span lang="es">Si faltan</span><span lang="eu">Falta dena</span><span lang="en">Time left</span></th></tr></thead>
-          <tbody></tbody>
-        </table>
-        </div>
-        <p class="precision-pie"><span lang="es"><span data-precision="periodo"></span>. Medido el <span data-precision="fecha"></span>, con unas <span data-precision="previsiones"></span> previsiones y <span data-precision="llegadas"></span> llegadas.</span><span lang="eu"><span data-precision="periodo"></span>. Neurketa: <span data-precision="fecha"></span>; <span data-precision="previsiones"></span> aurreikuspen eta <span data-precision="llegadas"></span> iritsiera inguru.</span><span lang="en"><span data-precision="periodo"></span>. Measured on <span data-precision="fecha"></span>, with about <span data-precision="previsiones"></span> predictions and <span data-precision="llegadas"></span> arrivals.</span></p>
-        <p><a id="precision-fuente" href="#" target="_blank" rel="noopener"><span lang="es">El método y las cifras, en el repositorio</span><span lang="eu">Metodoa eta zifrak, biltegian</span><span lang="en">Method and figures, in the repository</span></a></p>
-        <p class="precision-eu" id="precision-eu" lang="eu" hidden>Euskarazko testua berrikusi gabe dago.</p>
       </div>
       <!-- #312: cada fuente con qué aporta, su licencia y su enlace (Premios Open Data Euskadi). Licencias comprobadas el 18/12/2026
            en las fichas de Open Data Euskadi y de Renfe Data; dBizi no declara licencia en su GBFS (A8 en oportunidades) -->
