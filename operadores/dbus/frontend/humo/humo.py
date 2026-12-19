@@ -6015,12 +6015,16 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
             fallos.append(f'{donde}: sin permiso, ⌖ es «{tx["activar"]}» de 44 px y cabe ({b})')
         captura(pag, 'activar')
         pulsar(pag, '#btn-ubicacion')
-        pag.wait_for_selector('#nota-ubicacion:not([hidden])', timeout=5000)
-        n = pag.evaluate("() => ({ pasos: document.querySelector('#nota-ubicacion-pasos').textContent, foco: document.activeElement.id, aviso: !document.querySelector('#aviso-breve').hidden })")
-        if '›' not in n['pasos'] or n['foco'] != 'nota-ubicacion' or n['aviso']:
-            fallos.append(f'{donde}: la nota de los ajustes con sus pasos, enfocada y sin el aviso breve encima ({n})')
+        # #446: en Cerca sin origen, con su aviso a la vista, los pasos los da la hoja (un solo aviso) y el foco va a él; si no, la nota
+        pag.wait_for_function("!document.querySelector('#nota-ubicacion').hidden || document.activeElement?.id === 'cerca-nota'", timeout=5000)
+        n = pag.evaluate("""() => { const nota = !document.querySelector('#nota-ubicacion').hidden;
+          return { nota, pasos: document.querySelector(nota ? '#nota-ubicacion-pasos' : '#cerca-nota').textContent, foco: document.activeElement.id,
+                   aviso: !document.querySelector('#aviso-breve').hidden }; }""")
+        if '›' not in n['pasos'] or n['foco'] != ('nota-ubicacion' if n['nota'] else 'cerca-nota') or n['aviso']:
+            fallos.append(f'{donde}: los pasos de los ajustes (en la nota o en la hoja de Cerca), enfocados y sin el aviso breve encima ({n})')
         captura(pag, 'nota')
-        pag.click('#nota-ubicacion-cerrar')
+        if n['nota']:
+            pag.click('#nota-ubicacion-cerrar')
         pag.wait_for_selector('#btn-ubicacion.tachada', timeout=3000)
         t = pag.evaluate("() => { const e = document.querySelector('#btn-ubicacion'); return { ancho: e.getBoundingClientRect().width, raya: getComputedStyle(e.querySelector('.tacha')).display }; }")
         if t['ancho'] > 50 or t['raya'] == 'none':
