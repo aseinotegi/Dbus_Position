@@ -51,7 +51,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)` (#316).
-- **Lo que llega después** (#416, CI en rojo): antes de medir algo que llega por la red, `wait_for_function` hasta que esté pintado.
+- **Medir lo quieto** (#416, #438: CI en rojo al azar): lo que llega por la red, `wait_for_function`; lo que se desplaza al enfocar, dos fotogramas iguales.
 
 ## Errores que no se repiten
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
