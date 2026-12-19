@@ -426,6 +426,8 @@ JS_APP_QUIETA = """() => { const app = document.querySelector('.app'), antes = a
 
 
 def comprobar_app_quieta(pag, donde):
+    if pag.viewport_size['width'] >= 900:      # la barra de pestañas y la cabecera de esta comprobación son las del móvil
+        return []
     m = pag.evaluate(JS_APP_QUIETA)
     if m['antes'] or m['tras'] or m['cabecera'] < 0 or m['barra'] > 1:
         return [f'La página se desplaza ({donde}): la cabecera sale de la pantalla o queda un hueco bajo la barra ({m})']
