@@ -24,6 +24,7 @@ import threading
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 FRONTEND = Path(__file__).resolve().parents[1]
 CDN = re.compile(r'^https://unpkg\.com/')
@@ -5480,10 +5481,12 @@ def main(argv=None) -> int:
             pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
             if a.modo == 'simulacion':
                 pag.wait_for_function("document.querySelector('.bus-animado .cuerpo')?.style.transform === 'rotate(0deg)'", timeout=5000)
-                # #317: siempre rotulada como grabación, en su idioma, empezando por los buses del mapa, con el día grabado (lunes 14/12)
+                # #317: siempre rotulada como grabación, en su idioma, empezando por los buses del mapa, con el día y la hora de la grabación:
+                # los de su reloj (`reloj_utc`, que en el servidor recorre la grabación; aquí, el de los datos de prueba)
                 aviso, rotulo = pag.inner_text('#modo'), GRABACION[a.lengua]
-                if not aviso.startswith(rotulo) or '14/12' not in aviso or '×10' not in aviso:
-                    fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día y la franja grabados ({aviso!r})')
+                dia = datetime.fromisoformat(SIMULACION['reloj_utc']).astimezone(ZoneInfo('Europe/Madrid')).strftime('%d/%m')
+                if not aviso.startswith(rotulo) or dia not in aviso or '×10' not in aviso:
+                    fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día de la grabación ({dia}) ({aviso!r})')
                 if pag.is_hidden('#marcador'):
                     fallos.append('modo simulación: el marcador no se muestra')
                 fallos += comprobar_franja_grabacion(nav, base, cache, a.lengua, a.con_ubicacion, a.capturas)
