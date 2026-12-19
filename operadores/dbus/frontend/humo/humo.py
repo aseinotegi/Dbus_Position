@@ -7217,7 +7217,8 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
                 pag.wait_for_function("window.estado.ubicacion === 'denegada'", timeout=5000)
                 pag.wait_for_timeout(300)
                 mirar('denegada')
-                permiso = ev("t('No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.')")
+                permiso = ev("async () => { const { pasosDeAqui } = await import('./pasosubicacion.js');      // #446: el aviso de la hoja, con los pasos de aquí\n"
+                             "  return t('No tenemos permiso para usar tu ubicación. Para darlo: {pasos}. Mientras tanto, elige un lugar.', { pasos: pasosDeAqui() }); }")
                 if permiso not in vistos[-1]:
                     fallos.append(f'{donde}: con el permiso denegado no se ve «{permiso}»')
                 if ev("document.querySelector('#btn-ubicacion').ariaBusy || document.querySelector('#ubicacion-oido').textContent"):

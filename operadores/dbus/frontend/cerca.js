@@ -121,8 +121,10 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const enfocarNota = () => $('#cerca-nota').focus?.();        // tras algo que hace la persona: el foco va a lo que cambia (nunca en un cambio automático)
   const origen = () => origenDe(estado);
   // #446: sin permiso, el aviso de la hoja (con los pasos) es el único: si se ve, ⌖ no abre la nota encima (centrar.js) y el foco va a él
-  globalThis.addEventListener?.(EVENTO_AVISO_UBICACION, (e) => { const n = $('#cerca-nota'), r = n.getBoundingClientRect?.();
-    if (enCerca() && estado.ubicacion === 'denegada' && origen().tipo === 'ninguno' && n.checkVisibility?.() && r && r.bottom <= innerHeight) { e.detail.atendido = true; enfocarNota(); } });
+  // (visible: por encima de la barra de pestañas del móvil, que la taparía; en el ordenador la barra va arriba y cuenta el borde de la ventana)
+  globalThis.addEventListener?.(EVENTO_AVISO_UBICACION, (e) => { const n = $('#cerca-nota'), r = n.getBoundingClientRect?.(), b = $('.barra-pestanas')?.getBoundingClientRect?.();
+    const suelo = b && b.top > innerHeight / 2 ? b.top : innerHeight;
+    if (enCerca() && estado.ubicacion === 'denegada' && origen().tipo === 'ninguno' && n.checkVisibility?.() && r && r.bottom <= suelo) { e.detail.atendido = true; enfocarNota(); } });
   const repintarHoja = () => pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
   // Ubicación, lugar y modo (origen.js): Cerca solo pinta lo que dice el origen
   const ub = crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar: () => alCambiarOrigen(),

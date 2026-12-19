@@ -71,7 +71,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
 - **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
   #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
-- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410). **Al juntar ramas a mano, `ast.parse` no basta** (una unión dejó una función sin `return fallos`): correr el humo.
+- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Al cambiar o quitar una clave de texto, buscarla con `grep` en `humo.py` y en `tests/`** (revisor 2 de #467: `comprobar_mensajes_391` esperaba la vieja). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410). **Al juntar ramas a mano, `ast.parse` no basta** (una unión dejó una función sin `return fallos`): correr el humo.
   **Al cambiar marcas o capas del mapa, `comprobar_accesibilidad` en local a 390 y 1280 antes de subir** (revisor de #421: los extremos del viaje en
   `divIcon` quitaron el SVG que tapaba los vehículos atenuados y axe midió sus números al 25 %, 1,2:1). Atenuado = sin texto, nombre en el `title`.
 - **Lo que la persona construye no se tira al cambiar de pestaña** (#413, probador de #411: cambiar el idioma en Info borraba el viaje). Al salir
