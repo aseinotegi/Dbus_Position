@@ -4,6 +4,19 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.99.0] · 19/12/2026 · Tanda 1: subir y bajar en la parada más cercana, pestaña «Ir» y pantallas
+
+Primera tanda sin revisor ni probador (órdenes de la dirección #472 y #473): la CI automática ha pasado en cada cambio y la prueba el director en su iPhone.
+
+- **Parada más cercana del mismo bus (#474):** el planificador mandaba andar hasta una parada más lejana para coger el mismo autobús que pasaba al lado (el 33 en Otxoki en vez de Txara II). Ahora sube en la parada más cercana del mismo viaje y baja del último en la más cercana al destino, salvo que otra llegue al menos 5 min antes. Afectaba a una de cada tres búsquedas por Donostia.
+- **La pestaña «Cerca» pasa a llamarse «Ir»** (Joan, Go): lo principal ya es llevarte a un sitio. Dentro no cambia nada.
+- **Sin permiso de ubicación (#468):** la píldora dice «Sin permiso de ubicación» en vez de prometer «Activar», y el asa recoge la hoja de Ir al primer toque.
+- **Viaje largo a 360 px (#439):** se ve entera al menos la primera opción.
+- **Información (#444):** la precisión va arriba, en su bloque, con «8 de cada 10» en grande.
+- **Privacidad (Q17):** el viaje manda tu ubicación redondeada a unos 10 m, como dice Información (mandaba ~1 m).
+- **Repetición y teclado (#471):** el marcador no tapa el bus seguido en tableta vertical, y la ayuda del teclado ocupa una línea en el móvil y se va sola.
+- **Pruebas:** cada cambio con su prueba, que falla antes (50512439991 y 50514121131). Sin cambios de Compose, Dockerfile, dependencias ni esquema.
+
 ## [0.98.28] · 19/12/2026 · En la repetición, el marcador ya no tapa el bus que sigues
 
 - **Qué cambia:** en la repetición, en el móvil, el marcador de aciertos plegado tapaba el bus seguido, su destino, la chincheta y tu punto al pulsar ⌖. Ahora el mapa cuenta con él y deja esas cosas por debajo. El marcador desplegado no cuenta, porque no dejaría mapa. En el ordenador y en directo no cambia nada.
