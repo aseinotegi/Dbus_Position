@@ -1424,6 +1424,10 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 .cerca-boton { display: block; width: calc(100% - 4px); min-height: 44px; margin: 8px 2px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
 #cerca-panel .cerca-ver-fav { width: calc(100% - 4px); }
 .cerca-boton:focus-visible, #cerca-nota:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+/* #446 (probador de #467): al tocar ⌖ sin permiso en Cerca, el aviso con los pasos se resalta ~1 s (cerca.js); con movimiento, un destello */
+#cerca-nota.resalte { background: var(--primario-suave); box-shadow: 0 0 0 5px var(--primario-suave), 0 0 0 7px var(--primario); border-radius: 4px; }   /* el margen, con sombra: nada se mueve */
+@media (prefers-reduced-motion: no-preference) { #cerca-nota.resalte { animation: resalte-aviso .4s ease-out 2 alternate; } }
+@keyframes resalte-aviso { from { box-shadow: 0 0 0 5px var(--primario-suave), 0 0 0 5px var(--primario); } to { box-shadow: 0 0 0 5px var(--primario-suave), 0 0 0 9px var(--primario); } }
 /* El lugar elegido: blanco con borde oscuro, distinto del punto azul de tu ubicación (.yo) */
 .punto-elegido { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 3px solid #1b1d1f; }
 

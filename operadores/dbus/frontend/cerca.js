@@ -120,11 +120,20 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const enCerca = () => document.body.dataset.vista === 'cerca';
   const enfocarNota = () => $('#cerca-nota').focus?.();        // tras algo que hace la persona: el foco va a lo que cambia (nunca en un cambio automático)
   const origen = () => origenDe(estado);
+  // #446 (probador de #467): con el dedo el foco no pinta anillo y el toque parecía no hacer nada: el aviso se resalta ~1 s (sin animación con
+  // «reducir movimiento», solo el resalte) y la hoja se desplaza hasta él si no se ve entero
+  let resalte = null;
+  function resaltarAviso(n) {
+    const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    n.classList.remove('resalte'); void n.offsetWidth; n.classList.add('resalte');
+    n.scrollIntoView?.({ block: 'nearest', behavior: quieto ? 'auto' : 'smooth' });
+    clearTimeout(resalte); resalte = setTimeout(() => n.classList.remove('resalte'), 1200);
+  }
   // #446: sin permiso, el aviso de la hoja (con los pasos) es el único: si se ve, ⌖ no abre la nota encima (centrar.js) y el foco va a él
   // (visible: por encima de la barra de pestañas del móvil, que la taparía; en el ordenador la barra va arriba y cuenta el borde de la ventana)
   globalThis.addEventListener?.(EVENTO_AVISO_UBICACION, (e) => { const n = $('#cerca-nota'), r = n.getBoundingClientRect?.(), b = $('.barra-pestanas')?.getBoundingClientRect?.();
     const suelo = b && b.top > innerHeight / 2 ? b.top : innerHeight;
-    if (enCerca() && estado.ubicacion === 'denegada' && origen().tipo === 'ninguno' && n.checkVisibility?.() && r && r.bottom <= suelo) { e.detail.atendido = true; enfocarNota(); } });
+    if (enCerca() && estado.ubicacion === 'denegada' && origen().tipo === 'ninguno' && n.checkVisibility?.() && r && r.bottom <= suelo) { e.detail.atendido = true; enfocarNota(); resaltarAviso(n); } });
   const repintarHoja = () => pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
   // Ubicación, lugar y modo (origen.js): Cerca solo pinta lo que dice el origen
   const ub = crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar: () => alCambiarOrigen(),

@@ -7937,7 +7937,9 @@ def comprobar_aviso_unico_446(nav, base, cache, lengua, capturas=None):
 
     for caso in ('denegado', 'sinapi'):
         donde = f'aviso único sin permiso ({lengua}, 360×640, {caso})'
-        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, permissions=[])
+        quieto = caso == 'sinapi'           # probador de #467: con «reducir movimiento», el resalte sin animación
+        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, permissions=[],
+                              reduced_motion='reduce' if quieto else 'no-preference')
         pag = ctx.new_page()
         pag.on('pageerror', lambda e, donde=donde: fallos.append(f'{donde}: excepción: {e.stack or e}'))
         pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
@@ -7966,7 +7968,19 @@ def comprobar_aviso_unico_446(nav, base, cache, lengua, capturas=None):
                 if a['nota'] or not a['conPasos'] or not a['seVe']:
                     fallos.append(f'{donde}: al entrar en Cerca, la hoja no da el aviso con los pasos o la nota está abierta ({a})')
             tocar(pag, '#btn-ubicacion')
-            pag.wait_for_timeout(1200)
+            pag.wait_for_timeout(300)
+            # Probador de #467: con el dedo el foco no pinta anillo; el toque tiene que verse: el aviso resaltado, entero en pantalla
+            rs = ev("""() => { const n = document.querySelector('#cerca-nota'), r = n.getBoundingClientRect(), b = document.querySelector('.barra-pestanas').getBoundingClientRect();
+              return { resalte: n.classList.contains('resalte'), fondo: getComputedStyle(n).backgroundColor, animacion: getComputedStyle(n).animationName,
+                       entero: r.top >= 0 && r.bottom <= b.top }; }""")
+            if not rs['resalte'] or rs['fondo'] in ('rgba(0, 0, 0, 0)', 'transparent') or not rs['entero']:
+                fallos.append(f'{donde}: en Cerca, tocar el botón no resalta el aviso de la hoja o no queda entero a la vista ({rs})')
+            if (rs['animacion'] == 'none') != quieto:
+                fallos.append(f'{donde}: el resalte {"se anima con «reducir movimiento»" if quieto else "no destella"} ({rs})')
+            foto('1b-resalte')
+            pag.wait_for_timeout(1500)
+            if ev("document.querySelector('#cerca-nota').classList.contains('resalte')"):
+                fallos.append(f'{donde}: el resalte del aviso no se va solo')
             b = ev(estado)
             foto('1-cerca-boton')
             if b['nota']:

@@ -16,7 +16,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`), destino con `nombreCorto` encima (#446) y origen aproximado «≈ Tu zona» (#447); tocar un campo → capa `od-editar`. Hora = `<details>` nativo. Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
 - **Sin permiso, un solo aviso** (#446 PR B): el de la hoja de Cerca, con `pasosDeAqui()` (pasosubicacion.js). ⌖ lanza `garaiz:aviso-ubicacion` antes de la
-  nota; cerca.js lo atiende (`detail.atendido`, foco al aviso) solo en Cerca, sin origen y con el aviso a la vista; si no, la nota. Humo `comprobar_aviso_unico_446`.
+  nota; cerca.js lo atiende (`detail.atendido`, foco al aviso) solo en Cerca, sin origen y con el aviso a la vista; si no, la nota. **Llevar el foco no es respuesta visible: con el dedo no hay anillo** (probador de #467): el aviso se resalta ~1 s (`.resalte`, sin animación con «reducir movimiento») y `scrollIntoView`. Humo `comprobar_aviso_unico_446`.
 - **Bienvenida** (#446, `bienvenida.js`): `<dialog>` con `showModal()` (lo de fuera, inerte por el navegador); Escape y Atrás (capa `bienvenida`)
   = «ahora no»: nada guardado, foco a `#btn-operadores`. **Chromium deja cerrar un modal con Escape a la primera aunque se anule `cancel`** (norma
   HTML; probador de #452). Sin elegir, «Elige uno o más» (`aria-disabled`). Humo `comprobar_bienvenida_446` y `_ahora_no`.
