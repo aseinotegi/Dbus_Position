@@ -44,7 +44,8 @@ class TestCabeceraFijaYMuestras(unittest.TestCase):
 
     def test_la_x_queda_por_encima_de_la_cabecera_fija(self):
         # Probador del conjunto #426+#428: con la cabecera fija (z-index 2), su fondo tapaba la mitad izquierda de la ✕ y se veía «‹»
-        fija = max(int(z) for c in reglas(['.parada-card', 'h3']) if 'sticky' in c for z in re.findall(r'z-index:\s*(\d+)', c))
+        fija = max((int(z) for c in reglas(['.parada-card', 'h3']) if 'sticky' in c for z in re.findall(r'z-index:\s*(\d+)', c)), default=None)
+        self.assertIsNotNone(fija, 'hay cabecera fija, con su z-index')
         cierre = [int(z) for c in reglas(['.popup-parada', 'leaflet-popup-close-button']) for z in re.findall(r'z-index:\s*(\d+)', c)]
         self.assertTrue(cierre and max(cierre) > fija, f'la ✕ de la ventana, por encima de la cabecera fija (z-index {fija})')
 
