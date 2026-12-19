@@ -244,7 +244,8 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                             'grupo': g['grupo'], 'modo': MODOS.get(g['modo'], g['modo']),
                             'color': color_linea(g['color']),
                             'pasos': [{'minutos': max(0, round((x['salida_s'] - ahora_s) / 60)),
-                                       'hora': hhmm(x['salida_s'])[:5], 'programada': hhmm(x['programada_s'])[:5],
+                                       # hora del reloj (#479): la madrugada siguiente es «00:21», no «24:21»
+                                       'hora': lineas_mod.hhmm(x['salida_s']), 'programada': lineas_mod.hhmm(x['programada_s']),
                                        'retraso_s': x['salida_s'] - x['programada_s'],
                                        'tiempo_real': bool(x['tiempo_real']),
                                        'pasando': bool(x.get('pasando')), 'viaje': x.get('viaje'),

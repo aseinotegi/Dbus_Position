@@ -248,5 +248,24 @@ class TestSinSaltosDeUnMinutoAOtro(Base):
                          ['00:21', '01:21'])
 
 
+class TestFichaDeParadaHoraDeReloj(unittest.TestCase):
+    def test_paso_de_despues_de_medianoche_con_hora_de_reloj(self):
+        """#479: a las 23:55 la ficha de parada decía «24:21» del B3; la hora del reloj es 00:21, en 26 minutos."""
+        servicio = mock.Mock()
+        paso = {'salida_s': 86400 + 21 * 60, 'programada_s': 86400 + 21 * 60, 'tiempo_real': False}
+        servicio.salidas_parada.return_value = (
+            {'nombre': 'Txara II', 'operador': 'dbus'},
+            [{'linea': 'B3', 'destino': 'Boulevard', 'operador': 'dbus', 'grupo': 'dbus', 'modo': 'bus',
+              'color': None, 'pasos': [paso]}],
+            23 * 3600 + 55 * 60)
+        with TestClient(crear_app(servicio, estaciones_bici=mock.Mock(), bidegorris=mock.Mock(),
+                                  vias=mock.Mock())) as cliente:
+            r = cliente.get('/api/v1/parada', params={'id': 'dbus:93'})
+        self.assertEqual(r.status_code, 200, r.text)
+        x = r.json()['lineas'][0]['pasos'][0]
+        self.assertEqual((x['hora'], x['programada'], x['minutos']), ('00:21', '00:21', 26))
+        self.assertEqual(r.json()['hora_local'], '23:55')
+
+
 if __name__ == '__main__':
     unittest.main()

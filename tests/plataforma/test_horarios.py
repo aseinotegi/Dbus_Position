@@ -7,6 +7,7 @@ import time
 import unittest
 from datetime import date, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 from plataforma.planificador import api as api_mod, horarios
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
+from plataforma.red_multimodal import red as red_mod
 from tests.plataforma import test_reloj_fijo as reloj_fijo
 from tests.plataforma.test_red_multimodal import gtfs_bus, gtfs_tren
 
@@ -93,6 +95,14 @@ class TestServicio(unittest.TestCase):
         futuro = time.time() + 60
         os.utime(nuevo, (futuro, futuro))
         self.assertTrue(self.servicio.asegurar_horario(MIERCOLES))
+
+    def test_se_rehace_si_cambia_la_version_de_la_red(self):
+        """#481 sube ``red.VERSION`` (Dbus a las 00:00): los horarios compactos ya hechos deben recogerlo."""
+        self.assertTrue(self.servicio.asegurar_horario(MIERCOLES))
+        self.assertFalse(self.servicio.asegurar_horario(MIERCOLES))
+        with mock.patch.object(red_mod, 'VERSION', red_mod.VERSION + 1):
+            self.assertTrue(self.servicio.asegurar_horario(MIERCOLES))
+            self.assertFalse(self.servicio.asegurar_horario(MIERCOLES))
 
     def test_se_borran_los_dias_pasados(self):
         self.servicio.revisar_horarios(hoy=MIERCOLES)
