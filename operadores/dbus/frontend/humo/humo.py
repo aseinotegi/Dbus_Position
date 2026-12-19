@@ -5623,6 +5623,8 @@ def main(argv=None) -> int:
             fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
             fallos += comprobar_pasos_ubicacion_425(nav, base, cache, a.lengua, a.capturas)    # #425
             fallos += comprobar_viaje_aproximado_368(nav, base, cache, a.lengua, a.capturas)    # #368
+            for tam in ((360, 640), (393, 659)):    # probador de #447: con la salida aproximada, las 3 opciones siguen a la vista
+                fallos += comprobar_aprox_cabe_447(nav, base, cache, a.lengua, tam, a.capturas)
             fallos += comprobar_ubicacion_recordada(nav, base, cache, a.lengua, a.capturas)    # #422
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
@@ -6778,6 +6780,73 @@ JS_RESULTADOS_387 = """() => {
 }"""
 
 
+def comprobar_aprox_cabe_447(nav, base, cache, lengua, tam, capturas=None):
+    """Probador de #447: desde la zona aproximada, el aviso y «Afinar» en dos filas (90 px) dejaban la 3.ª opción bajo la barra a 360×640.
+    Ahora el aviso va en una línea con «Afinar» a su derecha y, plegada, el origen dice «≈ Tu zona» entero, con sitio para el destino."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'salida aproximada a la vista ({lengua}, {tam[0]}×{tam[1]})'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': ADV_DESTINOS}
+        elif ruta == '/api/plan/planificar':
+            cuerpo = {'fecha': q.get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario(f'18:{k}0', f'18:{k}4', f'18:{k + 2}0', linea) for k, linea in enumerate(('28', 'BU08', '5', '13'))]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+
+    ctx = nav.new_context(viewport={'width': tam[0], 'height': tam[1]}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.ubicacion.activada', '"si"');""")
+    ev = pag.evaluate
+    try:
+        pag.goto(f'{base}/index.html', wait_until='load')
+        entrar_en_cerca(pag)
+        pag.wait_for_function('!!window.estado.aprox', timeout=8000)
+        tocar(pag, '#adv-hasta')
+        pag.fill('#adv-hasta', 'ama')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 4", timeout=8000)
+        pag.wait_for_timeout(600)
+        m = ev(JS_RESULTADOS_387)
+        capturas and pag.screenshot(path=f'{capturas}/frontend-447-{lengua}-{tam[0]}x{tam[1]}.png')
+        if m['enteras'] < 3 or not m['unaLinea']:
+            fallos.append(f'{donde}: 3 opciones enteras sobre la barra y la caja en una línea ({m})')
+        aviso = ev("""() => { const p = document.querySelector('#adv-aprox'), b = document.querySelector('#adv-aprox-afinar');
+          const rp = p.getBoundingClientRect(), rb = b.getBoundingClientRect(), lh = parseFloat(getComputedStyle(p).lineHeight) || 20;
+          return { texto: p.textContent, lineas: Math.round(rp.height / lh), alto: Math.round(rb.height), mismaFila: rp.right <= rb.left + 1 && rp.bottom > rb.top && rp.top < rb.bottom,
+            boton: b.checkVisibility() ? b.textContent : '' }; }""")
+        if aviso['texto'] != ev("t('Salida aproximada')") or aviso['lineas'] != 1 or not aviso['mismaFila'] or aviso['alto'] < 44 or aviso['boton'] != ev("t('Afinar')"):
+            fallos.append(f'{donde}: el aviso, en una línea con «Afinar» (44 px) a su derecha ({aviso})')
+        caja = ev("""() => { const o = document.querySelector('#adv-desde-corto'), h = document.querySelector('#adv-hasta-corto');
+          return { origen: o.checkVisibility() ? o.textContent : '', origenEntero: o.scrollWidth <= o.clientWidth + 1, destino: h.textContent,
+            destinoAncho: Math.round(h.getBoundingClientRect().width), oculto: o.getAttribute('aria-hidden'), campo: document.querySelector('#adv-desde').value }; }""")
+        if (caja['origen'] != ev("t('≈ Tu zona')") or not caja['origenEntero'] or caja['oculto'] != 'true'
+                or caja['campo'] != ev("t('Ubicación aproximada')") or caja['destinoAncho'] < 110):
+            fallos.append(f'{donde}: plegada, el origen dice «≈ Tu zona» entero, el lector oye «Ubicación aproximada» y el destino tiene sitio ({caja})')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
 def comprobar_resultados_387(nav, base, cache, lengua, grande=False, capturas=None):
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -7275,7 +7344,7 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
             fallos.append(f'{donde}: ir andando desde la zona aproximada dice solo «A pie», sin duración, metros ni hora ({andar!r})')
         aviso = ev("""() => { const b = document.querySelector('#adv-aprox-afinar'), r = b.getBoundingClientRect();
           return { texto: document.querySelector('#adv-aprox').textContent, rol: document.querySelector('#adv-aprox').getAttribute('role'), boton: b.checkVisibility() ? b.textContent : '', alto: r.height }; }""")
-        if (aviso['texto'] != ev("t('Salida desde una ubicación aproximada. Afina para tiempos a pie fiables.')") or aviso['rol'] != 'status'
+        if (aviso['texto'] != ev("t('Salida aproximada')") or aviso['rol'] != 'status'
                 or aviso['boton'] != ev("t('Afinar')") or aviso['alto'] < 44):
             fallos.append(f'{donde}: el viaje lleva el aviso fijo de la salida aproximada con «Afinar» de 44 px ({aviso})')
         if A_PIE.search(fila) or '18:00' in fila or '18:06' not in fila:      # Q43 (#446): «bus 18:06 → llegas …», sin salida, duración ni minutos a pie

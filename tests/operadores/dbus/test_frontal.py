@@ -5266,7 +5266,7 @@ flujo.regla = regla;
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
-  lenguas[l] = { aviso: t('Ubicación aproximada: paradas de tu zona'), aprox: t('Ubicación aproximada'), avisoViaje: t('Salida desde una ubicación aproximada. Afina para tiempos a pie fiables.'), afinar: t('Afinar'), ayuda: t('Para afinar, activa la ubicación precisa del móvil.'), ahora: t('Ahora usamos tu ubicación'),
+  lenguas[l] = { aviso: t('Ubicación aproximada: paradas de tu zona'), aprox: t('Ubicación aproximada'), avisoViaje: t('Salida aproximada'), corto: t('≈ Tu zona'), afinar: t('Afinar'), ayuda: t('Para afinar, activa la ubicación precisa del móvil.'), ahora: t('Ahora usamos tu ubicación'),
     titulo: ce.tituloCerca(og.origenActual({ aprox: { ...DONOSTIA, precision: 5000 } }), 3, 'ok').resumen, zona: ce.nombreLugar({ origen: 'aprox', nombre: 'Zona aproximada' }) };
 }
 console.log(JSON.stringify({ puro, flujo, lenguas }));
@@ -5562,8 +5562,9 @@ class TestOrigenUnico295(unittest.TestCase):
         self.assertEqual(eu['aviso'], 'Gutxi gorabeherako kokapena: zure inguruko geltokiak')
         self.assertEqual(en['aviso'], 'Approximate location: stops in your area')
         self.assertEqual((eu['aprox'], en['aprox']), ('Gutxi gorabeherako kokapena', 'Approximate location'))
-        self.assertEqual(eu['avisoViaje'], 'Irteera gutxi gorabeherako kokapen batetik. Zehaztu oinezko denbora fidagarriak izateko.')
-        self.assertEqual(en['avisoViaje'], 'Leaving from an approximate location. Refine it for reliable walking times.')
+        # Probador de #447: el aviso del viaje, en una línea con «Afinar» a su derecha; plegada, el origen aproximado, corto
+        self.assertEqual((eu['avisoViaje'], en['avisoViaje']), ('Gutxi gorabeherako irteera', 'Approximate start'))
+        self.assertEqual((eu['corto'], en['corto']), ('≈ Zure ingurua', '≈ Your area'))
         self.assertEqual((eu['afinar'], en['afinar']), ('Zehaztu', 'Refine'))
         self.assertEqual((eu['ayuda'], en['ayuda']), ('Zehazteko, aktibatu mugikorraren kokapen zehatza.', 'To refine, turn on precise location on your phone.'))
         self.assertEqual((eu['ahora'], en['ahora']), ('Orain zure kokapena erabiltzen dugu', 'Now using your location'))
@@ -8434,7 +8435,8 @@ r.subidas = subidas;
 r.puras = { sig: [h.siguientePos('barra'), h.siguientePos('reposo'), h.siguientePos('entera'), h.siguientePos('barra', true), h.siguientePos('entera', true)],
   arrastre: [h.pasoArrastre('barra', false), h.pasoArrastre('entera', true), h.pasoArrastre('reposo', true, true)],
   alto: [h.altoReposo(640), h.altoReposo(800), h.altoReposo(500), h.altoReposo(500, 300), h.altoReposo(640, 290), h.altoReposo(640, 400), h.altoReposo(900, 100)],
-  viaje: [640, 800].flatMap((a) => [0, 300, 330, 600].map((n) => h.altoViaje?.(a, n) ?? null)) };
+  viaje: [640, 800].flatMap((a) => [0, 300, 330, 600].map((n) => h.altoViaje?.(a, n) ?? null)),
+  viajeAviso: [h.altoViaje(640, 410, 52), h.altoViaje(640, 600, 52), h.altoViaje(640, 300, 52)] };
 // La tarjeta de cada parada
 const par = (grupo, tipo, m) => ({ id: `${grupo}:1`, nombre: 'Amara', grupo, tipo, lat: 43.3, lon: -1.98, distancia_m: m });
 const visible = (html) => html.replace(/<span class="sr">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -8506,6 +8508,8 @@ class TestCercaReposo349(unittest.TestCase):
         self.assertEqual(s['puras']['alto'], [256, 320, 256, 256, 290, 320, 360])
         # #387: con opciones, la hoja llega a la tercera (lo que mide hoja.js), entre el 35 % y el 55 % de lo visible
         self.assertEqual(s['puras']['viaje'], [224, 300, 330, 352, 280, 300, 330, 440])
+        # Probador de #447: el aviso de la salida aproximada sube el tope en lo que mide; el sitio sale del mapa, no de la tercera opción
+        self.assertEqual(s['puras']['viajeAviso'], [404, 404, 300])
         self.assertEqual(s['puras']['sig'], ['reposo', 'entera', 'barra', 'entera', 'barra'])
         self.assertEqual(s['puras']['arrastre'], ['barra', 'entera', 'entera'])
 

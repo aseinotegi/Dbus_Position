@@ -24,8 +24,9 @@ export const altoReposo = (alto, necesario = 0) => {
   const base = Math.max(Math.round(alto * 0.4), 256);
   return Math.round(Math.min(Math.max(base, necesario), Math.max(base, alto * 0.5)));
 };
-// Alto con un viaje (#387): hasta el final de la tercera opción (o de la última), entre el 35 % y el 55 % de lo visible
-export const altoViaje = (alto, necesario) => Math.round(Math.min(alto * 0.55, Math.max(necesario, alto * 0.35)));
+// Alto con un viaje (#387): hasta el final de la tercera opción (o de la última), entre el 35 % y el 55 % de lo visible. Un aviso fijo sobre
+// las opciones (la salida aproximada, #447) sube el tope en lo que mide: el sitio se lo quita al mapa, no a las opciones
+export const altoViaje = (alto, necesario, aviso = 0) => Math.round(Math.min(alto * 0.55 + aviso, Math.max(necesario, alto * 0.35)));
 
 // Un doble toque (zoom) no debe recoger la hoja: Leaflet da «click» en el primer toque y «dblclick» después. Se espera
 // un instante (250 ms, no se nota) y, si llega el doble, se anula. `plazo` y `anular` se inyectan para probarlo.
@@ -102,8 +103,10 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     const necesario = fila ? fila.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop + enAsa + 16 : 0;
     const alto = globalThis.visualViewport?.height || innerHeight, op = $('#adv-lista > li:nth-child(3)') || $('#adv-lista > li:last-child');
     $('#hoja-buses').style.setProperty('--alto-reposo', `${altoReposo(alto, necesario)}px`);
+    const filaAviso = $('.adv-aprox-fila'), altoAviso = Number(filaAviso?.getBoundingClientRect().height) || 0;      // con su hueco en #adv-viaje
+    const aviso = altoAviso && altoAviso + (parseFloat(globalThis.getComputedStyle?.(filaAviso.parentElement).rowGap) || 0);
     if (op) $('#hoja-buses').style.setProperty('--alto-viaje', `${altoViaje(alto, op.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
-      + cuerpo.scrollTop + enAsa + 12)}px`);
+      + cuerpo.scrollTop + enAsa + 12, aviso)}px`);
   }
   // Con el teclado abierto, la hoja sobre él y el campo activo a la vista (huecoTeclado)
   let tecladoPendiente = false;

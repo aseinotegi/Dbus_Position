@@ -220,7 +220,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     pararRevision();
     v.datos = null; v.abierta = -1; v.limites = null;
     $p('#adv-lista').innerHTML = '';
-    $p('#adv-aprox').textContent = ''; $p('#adv-aprox-afinar').hidden = true;
+    $p('#adv-aprox').textContent = ''; $p('#adv-aprox-afinar').hidden = true; $p('#adv-desde-corto').textContent = '';
     $p('#adv-honesta').textContent = '';
     $p('#adv-siguiente').hidden = true;
     capaPlan.clearLayers();
@@ -231,8 +231,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
-    $p('#adv-aprox').textContent = v.aprox ? t('Salida desde una ubicación aproximada. Afina para tiempos a pie fiables.') : '';
+    $p('#adv-aprox').textContent = v.aprox ? t('Salida aproximada') : '';
     $p('#adv-aprox-afinar').hidden = !v.aprox;
+    $p('#adv-desde-corto').textContent = v.aprox ? t('≈ Tu zona') : '';     // plegada, el origen aproximado cabe entero (probador de #447)
   }
   function pintar(d, aviso) {
     const its = ordenarOpciones(d.itinerarios);          // por llegada; la fila, el detalle y el mapa usan los mismos índices

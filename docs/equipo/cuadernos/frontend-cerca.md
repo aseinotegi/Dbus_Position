@@ -31,7 +31,8 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 ## Errores que no se repiten
 - **Lo que aparece con el tiempo ocupa un sitio reservado; nunca se inserta ni flota sobre una lista** (#247, tres vueltas: «Actualizar» la bajaba
   50 px, sticky tapaba la opción buena). El humo mide `top`, alto y `elementFromPoint` de TODAS las filas a 360 px y letra grande. **Un aviso nuevo
-  sobre las opciones se mide con las 3 opciones a 360×640 y 393×659** (probador de #447: aviso + «Afinar» en dos filas, 90 px; ahora una fila).
+  sobre las opciones se mide con las 3 opciones a 360×640 y 393×659** (probador de #447: aviso + «Afinar» en dos filas, 90 px). Ahora una fila, y
+  el tope de la hoja (`altoViaje`) sube lo que mide con su hueco: el sitio sale del mapa. Un hijo vacío de un flex con `gap` suma el hueco (6 px).
 - **Los dobles del DOM de test_frontal son parciales** (#140): propiedades (`ariaBusy`, `className`), nodos buscados al usarlos, nombres de
   nivel superior únicos en el arnés de app.js. Su `stub` da `stub` para todo: subir por `parentElement` no acaba (#446; el doble, `parentElement: null`).
 - **REGLA: el atributo `inert` tiene un solo dueño** (revisor 2 de #452): `ponerDetras` (hoja.js) lo reescribe a ciegas al cruzar 900 px y soltaba el

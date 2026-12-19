@@ -4,6 +4,7 @@ En Cerca, la lista conserva las paradas y su orden, sin metros ni minutos a pie.
 (desde una salida que no se sabe) va sin minutos ni metros, el total a pie no lo cuenta y la opción de ir andando no da
 duración ni distancia. Con una posición precisa, o desde un lugar elegido, todo sigue igual. Lo puro, en Node."""
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -105,6 +106,19 @@ class TestZonaAproximada368(unittest.TestCase):
         self.assertTrue(p['precisa'])
         self.assertFalse(p['aprox'], 'desde la zona aproximada cuenta la salida del bus (18:14), no la de casa')
         self.assertTrue(p['aproxBusIdo'], 'a las 18:15 el bus ya salió: pasada también desde la zona aproximada')
+
+
+    def test_el_aviso_del_viaje_va_en_una_fila_con_afinar_y_el_origen_plegado_es_corto(self):
+        # Probador de #447: aviso y «Afinar» en dos filas ocupaban 90 px y la 3.ª opción quedaba bajo la barra a 360×640
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        self.assertRegex(html, r'<div class="adv-aprox-fila">\s*<p class="nota adv-aprox" id="adv-aprox" role="status"></p>\s*'
+                               r'<button type="button" class="boton-borde adv-aprox-afinar" id="adv-aprox-afinar" hidden>')
+        self.assertIn('<span class="adv-corto" id="adv-desde-corto" aria-hidden="true"></span>', html)
+        plan = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        self.assertIn("$p('#adv-aprox').textContent = v.aprox ? t('Salida aproximada') : '';", plan)
+        self.assertIn("$p('#adv-desde-corto').textContent = v.aprox ? t('≈ Tu zona') : '';", plan)
+        css = re.sub(r'/\*.*?\*/', '', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'), flags=re.S)
+        self.assertRegex(css, r'\.adv-aprox-fila \{ display: flex;')
 
 
 if __name__ == '__main__':

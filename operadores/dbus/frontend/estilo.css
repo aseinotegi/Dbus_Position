@@ -460,8 +460,15 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-siguiente { align-self: flex-start; min-height: 44px; height: auto; padding-block: 8px; white-space: normal; text-align: left; }
 .adv-honesta { margin: 4px 2px 0; }
 /* #368: desde la zona aproximada, el aviso y «Afinar» antes de las opciones (se lee: no es una nota secundaria) */
-.adv-aprox { margin: 4px 2px 6px; font-size: .875rem; color: inherit; }
-.adv-aprox-afinar { align-self: flex-start; min-height: 44px; padding: 0 16px; margin: 0 2px 8px; font-weight: 600; }
+/* #368: el aviso en una línea y «Afinar» a su derecha (probador de #447: en dos filas, 90 px, la 3.ª opción quedaba bajo la barra) */
+.adv-aprox-fila { display: flex; align-items: center; gap: 8px; }
+.adv-aprox-fila:has(.adv-aprox-afinar:not([hidden])) { margin: 0 2px; }
+.adv-aprox-fila:not(:has(.adv-aprox-afinar:not([hidden]))) { margin-bottom: -6px; }     /* vacía no suma el hueco de #adv-viaje (6 px) */
+.adv-aprox { flex: 1 1 auto; min-width: 0; margin: 0; font-size: .875rem; color: inherit; }
+.adv-aprox-afinar { flex: none; min-height: 44px; padding: 0 16px; margin: 0; font-weight: 600; }
+/* Plegada, el origen aproximado se rotula corto («≈ Tu zona») y cabe entero; el campo sigue debajo, transparente, para el lector */
+#panel-cerca.viajando:not(.editando) #adv-desde-corto:not(:empty) { display: block; position: static; padding-right: 10px; }
+#panel-cerca.viajando:not(.editando) .adv-campo:has(#adv-desde-corto:not(:empty)) #adv-desde { position: absolute; inset: 0; width: 100%; max-width: none; }
 
 /* ================================================================== paradas y llegadas */
 .parada-card { border-top: 1px solid var(--linea-sep); padding: 10px 0; }
