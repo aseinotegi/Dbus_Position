@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — `inert` detrás de lo abierto (0.98.10, #430)
+
+- **Qué:** frontend-fichas, punto 1 de lo que falta para cerrar #306. Focos tapados a 360: de 13 a 0 en Líneas y de 26 a 0 en Favoritos.
+- **Revisor:** APROBADO. **Probador:** APTO.
+- **Falta:** el punto 2 (marcas del mapa, frontend-mapa) y el 3 (humo desde el principio del documento).
+
 ## 19/12/2026 — El aviso de ubicación se cierra al tocar fuera (0.98.9, #432)
 
 - **Qué:** frontend-fichas. Era el punto 1 del repaso como usuario nuevo (#415, punto 7).

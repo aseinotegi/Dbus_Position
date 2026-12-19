@@ -4,6 +4,9 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.10] · 19/12/2026 · El teclado no se pierde detrás de una pantalla abierta
+- Con Líneas, Favoritos o Información abiertas, lo que queda detrás deja de recibir el foco del teclado y del lector de pantalla. En el móvil, el mapa y la hoja; en el ordenador, la hoja de Cerca tapada por el panel. Al volver a Mapa o Cerca, todo vuelve a estar disponible (#306, primer paso).
+
 ## [0.98.9] · 19/12/2026 · El aviso de ubicación ya no tapa la lista
 - Con el permiso de ubicación denegado, el aviso «Ubicación desactivada» se cierra al tocar fuera de él o al pasar a otro sitio, y ese mismo toque llega a lo que tocaste. Antes se quedaba encima en todas las pestañas y tapaba la primera sugerencia de «¿A dónde vas?» y la primera línea de Líneas (#429).
 
