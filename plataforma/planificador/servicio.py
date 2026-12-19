@@ -257,7 +257,8 @@ class Servicio:
         return self.carpeta_horarios / f'resumen-{dia:%Y%m%d}.json'
 
     def asegurar_horario(self, dia):
-        """Prepara el horario compacto de ``dia`` si falta, es de otra versión o hay un GTFS más nuevo."""
+        """Prepara el horario compacto de ``dia`` si falta, es de otra versión (suya o de la red) o hay un GTFS más
+        nuevo."""
         ruta = self.ruta_horario(dia)
         feeds, reciente = self.gtfs_mas_reciente()
         if not feeds:
@@ -266,8 +267,9 @@ class Servicio:
         red_ok = propia or self._red_al_dia(dia, reciente)
         if red_ok and ruta.exists() and self.ruta_resumen(dia).exists() and ruta.stat().st_mtime >= reciente:
             try:
-                if horarios_mod.cargar(self.ruta_resumen(dia)).get('version') == horarios_mod.VERSION:
-                    return False
+                resumen = horarios_mod.cargar(self.ruta_resumen(dia))
+                if (resumen.get('version'), resumen.get('red')) == (horarios_mod.VERSION, red_mod.VERSION):
+                    return False                        # una red de otra versión (#481) también lo rehace
             except (OSError, ValueError):
                 pass                                    # resumen roto: se rehace
         inicio = time.monotonic()
@@ -280,9 +282,10 @@ class Servicio:
                 if dia > date.today() + timedelta(days=1):  # hoy y mañana son de asegurar_red: un solo escritor
                     red_mod.guardar(red, red_dia)       # la ficha de línea de ese día la carga de aquí, sin construir
         horario = horarios_mod.extraer(red)
+        version_red = red.get('version', 1)             # la de la red de la que sale, no la del código
         del red
         horarios_mod.guardar(horario, ruta)
-        horarios_mod.guardar({'version': horarios_mod.VERSION, 'fecha': horario['fecha'],
+        horarios_mod.guardar({'version': horarios_mod.VERSION, 'red': version_red, 'fecha': horario['fecha'],
                               'salidas': horarios_mod.resumen(horario)}, self.ruta_resumen(dia))
         log(f'Horario del {dia}: {len(horario["lineas"])} líneas ({time.monotonic() - inicio:.0f} s)')
         return True
