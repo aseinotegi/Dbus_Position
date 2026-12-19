@@ -1093,6 +1093,7 @@ const rec = { puntos: [[43, -2], [43, -1.99], [43.01, -1.99]], acum: [0, 1000, 2
 r.puntoEn = [u.puntoEn(rec, -5), u.puntoEn(rec, 500), u.puntoEn(rec, 1500), u.puntoEn(rec, 9999)];
 r.rumboEn = [Math.round(u.rumboEn(rec, 500)), Math.round(u.rumboEn(rec, 1500))];
 r.tramo = u.tramoEntre(rec, 500, 1500);
+r.extremos = ['origen', 'destino', 'otro'].map((p) => u.svgExtremo?.(p) ?? null);
 console.log(JSON.stringify(r));
 """
 
@@ -1696,6 +1697,22 @@ class TestUtilJs(unittest.TestCase):
         self.assertAlmostEqual(medio[1], -1.995)
         self.assertEqual(despues, [43.01, -1.99])
         self.assertAlmostEqual(tramo2[0], 43.005)
+
+    def test_salida_y_destino_del_viaje_se_distinguen_por_forma_y_color(self):
+        # #410 (3): no solo el color. ● verde la salida (como «Desde dónde»), ■ rojo el destino (como «A dónde»); un trazo (path) en los dos
+        origen, destino, otro = self.s['extremos']
+        self.assertTrue(origen and destino, 'util.js da el dibujo de los extremos del viaje')
+        forma = lambda svg: re.search(r'<path d="([^"]+)"', svg).group(1)
+        self.assertEqual(forma(origen).count('a8 8 '), 2, f'la salida es un círculo: dos arcos ({forma(origen)})')
+        self.assertRegex(forma(destino), r'^M[\d.]+ [\d.]+h[\d.]+v[\d.]+H[\d.]+z$', f'el destino es un cuadrado ({forma(destino)})')
+        self.assertNotEqual(forma(origen), forma(destino))
+        color = lambda svg: re.search(r'fill="(#[0-9a-f]{6})"', svg).group(1)
+        self.assertEqual((color(origen), color(destino)), ('#2e7d32', '#c62828'))
+        self.assertEqual(otro, origen, 'un valor raro dibuja la salida, no nada')
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        for llamada in ("'origen');", "'destino');"):
+            self.assertEqual(js.count(llamada), 2, f'los extremos del viaje usan esas formas, sin opción abierta y con ella ({llamada})')
+        self.assertIn('html: svgExtremo(para)', js)
 
     def test_rumbo_y_tramo_en_el_recorrido(self):
         self.assertEqual(self.s['rumboEn'][1], 0)
@@ -5613,7 +5630,7 @@ class TestOrigenUnico295(unittest.TestCase):
     def test_los_textos_de_la_pila_294_estan_en_las_tres_lenguas(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
         # #349 C: el selector viejo se fue (sus textos, también); quedan los de la chincheta y la zona aproximada
-        for clave in ('Confirmar', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
+        for clave in ('Salgo de aquí', 'Voy aquí', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
             for nombre in ('EU', 'EN'):
                 cuerpo = i18n.split(f'const {nombre} = {{')[1].split('\n};')[0]
                 self.assertIn(f"'{clave}':", cuerpo, f'{clave} en {nombre}')
@@ -7144,7 +7161,8 @@ function abrir(inicial = null, z = 16, para = undefined) {
 }
 const leer = (r) => { const p = pinEl(); return { abierta: Chincheta.abierta(), barra: !el('chincheta-barra').hidden, texto: el('chincheta-texto').textContent,
   desactivado: el('chincheta-confirmar').ariaDisabled === 'true', pin: !!p, punta: p ? { x: parseFloat(p.style.left), y: parseFloat(p.style.top) } : null,
-  confirmado: r.confirmado, cancelado: r.cancelado, ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta'), zoom }; };
+  confirmado: r.confirmado, cancelado: r.cancelado, ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta'), zoom,
+  para: el('chincheta-para').textContent, boton: el('chincheta-confirmar').textContent, forma: p ? `${p.className}|${p.lastChild?.innerHTML}` : null }; };
 const confirmar = () => el('chincheta-confirmar').onclick();
 const out = {};
 
@@ -7244,6 +7262,13 @@ estado.yo = { lat: 43.318, lon: -1.981, precision: 12, simulada: false, t: Date.
 await espera(600);
 out.ubicacionDestino = leer(r);
 estado.yo = null;
+Chincheta.cerrar();
+// 7c. #410: elegir la salida y elegir el destino se distinguen en la barra, el botón y la forma de la chincheta
+r = abrir();
+out.paraOrigen = leer(r);
+Chincheta.cerrar();
+r = abrir(null, 16, 'destino');
+out.paraDestino = leer(r);
 Chincheta.cerrar();
 // 8. Cambiar de pestaña cierra como «Cancelar», sin guardar nada
 r = abrir();
@@ -7565,6 +7590,19 @@ class TestChinchetaCentrada386(unittest.TestCase):
         d = self.s['ubicacionDestino']
         self.assertTrue(d['abierta'] and d['pin'], f'eligiendo el destino, ⌖ con ubicación precisa no cierra la chincheta ({d})')
         self.assertEqual((d['ubicacion'], d['confirmado']), (0, None), 'ni usa la ubicación como destino')
+
+    def test_origen_y_destino_se_distinguen_en_barra_boton_y_forma(self):
+        o, d = self.s['paraOrigen'], self.s['paraDestino']
+        self.assertEqual((o['para'], o['boton']), ('Desde dónde', 'Salgo de aquí'), f'eligiendo la salida ({o})')
+        self.assertEqual((d['para'], d['boton']), ('A dónde', 'Voy aquí'), f'eligiendo el destino ({d})')
+        self.assertTrue(o['forma'] and d['forma'], 'las dos chinchetas se dibujan')
+        self.assertIn('chincheta-origen', o['forma'])
+        self.assertIn('chincheta-destino', d['forma'])
+        # forma, no solo color: la marca blanca es un círculo en la salida y un cuadrado en el destino
+        self.assertIn('<circle', o['forma'])
+        self.assertNotIn('<rect', o['forma'])
+        self.assertIn('<rect', d['forma'])
+        self.assertNotIn('<circle', d['forma'])
 
     def test_cambiar_de_pestana_cierra_como_cancelar_sin_guardar(self):
         v = self.s['pestana']
@@ -9041,7 +9079,7 @@ class TestDeDondeADonde349(unittest.TestCase):
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Confirmar', 'Destinos recientes',
+        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Salgo de aquí', 'Voy aquí', 'Destinos recientes',
                       'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
