@@ -3,6 +3,7 @@ horas del planificador son de ahora. Lo grabado (la ficha que sirve el mapa, la 
 sigue diciendo «en directo», la franja lo aclara y el marcador de aciertos sale en la lengua elegida. Se ejecutan salidas.js,
 datos.js y seguir.js de verdad en Node, con los textos cargados como en index.html."""
 
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -37,6 +38,7 @@ console.log(JSON.stringify({
   grabada: s.etiquetaSalida({ tiempo_real: true, retraso_s: 0, minutos: 5, grabada: true }),
   franja: d.avisosModo({ modo, ritmo: 10, fuentes: {}, gtfs: { disponible: true }, simulacion: { inicio_utc: '2026-12-14T06:30:00Z', fin_utc: '2026-12-14T09:30:00Z' } },
     null, Date.parse('2026-12-14T07:12:00Z'), t).avisos,
+  modo: d.htmlModo(['Buses <b>', 'Horas']),
   marcador: d.htmlMarcador(sim), espera: d.htmlMarcador(espera),
   pildora: { grabada: sg.textosPildora(seg, { enVivo: true, repeticion: modo === 'simulacion', grabacion: s.enRepeticion() }).etiqueta,
     cuando: sg.textosPildora(seg, { enVivo: true, repeticion: true, grabacion: true }, 'Amara').cuando,
@@ -44,11 +46,11 @@ console.log(JSON.stringify({
 }));
 """
 
-ACLARACION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
-              'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
-              'en': 'The buses on the map are a recording; the times and trips are current'}
+ACLARACION = {'es': 'Horas y viajes: de ahora', 'eu': 'Orduak eta bidaiak: oraingoak', 'en': 'Times and trips: current'}
+GRABACION = {'es': 'Buses del mapa: grabación del lun. 14/12, 08:12 (×10)', 'eu': 'Mapako autobusak: al. 14/12, 08:12ko grabazioa (×10)',
+             'en': 'Map buses: recorded on Mon 14/12 at 08:12 (×10)'}
 DIRECTO = {'es': 'en directo', 'eu': 'zuzenean', 'en': 'live'}
-GRABADO = {'es': 'grabación', 'eu': 'grabazioa', 'en': 'recording'}   # la palabra de la franja («Grabación, no es en directo»)
+GRABADO = {'es': 'grabación', 'eu': 'grabazioa', 'en': 'recording'}   # la palabra de lo grabado
 # Trozos del marcador que antes salían siempre en castellano
 CASTELLANO = ('Nuestra previsión', 'Solo horario', 'Método', 'Error medio', 'Acierta a', 'llegadas comparadas', 'vuelta 2',
               'Por antelación', 'frente a', 'Últimas llegadas', 'pasó', 'nosotros', 'previsiones esperando')
@@ -89,9 +91,46 @@ class TestRepeticionSinDirecto317(unittest.TestCase):
         self.assertIn("const x = { ...g.pasos[0], grabada: true }", paradas, 'la ficha que sirve el mapa (/api/parada) es de la grabación')
 
     def test_la_franja_aclara_que_es_grabacion_y_que_es_de_ahora(self):
+        # Probador de #445: empieza por lo que separa (antes, «Grabación, no es en directo», que chocaba con el «en directo» de Cerca)
+        # y el reloj de la grabación no se llama «ahora»
         for lengua in ('es', 'eu', 'en'):
             with self.subTest(lengua=lengua):
-                self.assertIn(ACLARACION[lengua], ejecutar(self, lengua, 'simulacion')['franja'], 'tras «Grabación, no es en directo»')
+                franja = ejecutar(self, lengua, 'simulacion')['franja']
+                self.assertEqual(franja[:2], [GRABACION[lengua], ACLARACION[lengua]])
+
+    def test_el_humo_cuenta_las_lineas_de_la_franja_sin_line_height(self):
+        # Revisor de #465: contaba dividiendo entre `line-height`; con «normal» daba NaN, `NaN > 2` es falso y el humo salía en verde
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('JS_LINEAS_FRANJA = """', humo, 'el humo cuenta las líneas de la franja')
+        js = humo[humo.index('JS_LINEAS_FRANJA = """'):]
+        js = js[:js.index('"""', 25)]
+        self.assertIn('getClientRects()', js, 'las líneas, contadas en el texto pintado')
+        self.assertNotIn('lineHeight', js)
+
+    def test_la_franja_se_parte_entre_los_avisos(self):
+        # Probador de #465: se partía donde caía el ancho; «(×10)» empezaba la línea de «de ahora» y parecía que las horas iban aceleradas.
+        # Un bloque por aviso (en el móvil, cada uno en su línea); el «·», oculto para el lector de pantalla, que los lee seguidos
+        # Revisor de #465: con el «·» oculto al lector y sin espacio, oía «(×10)Horas y viajes»: un punto solo para el lector, en cualquier ancho
+        self.assertEqual(ejecutar(self, 'es', 'simulacion')['modo'], '<span class="modo-parte">Buses &lt;b&gt;</span>'
+                         '<span class="modo-sep" aria-hidden="true"> · </span><span class="sr">. </span><span class="modo-parte">Horas</span>')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn("oido = pag.locator('#modo').aria_snapshot()", humo, 'el humo mira lo que oye el lector')
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIn('@media (max-width: 899px) { .estado-modo .modo-parte { display: block; } .estado-modo .modo-sep { display: none; } }', css)
+        self.assertIn('modo.innerHTML = htmlModo(avisos);', (FRONTAL / 'datos.js').read_text(encoding='utf-8'))
+        spec = importlib.util.spec_from_file_location('humo465', FRONTAL / 'humo' / 'humo.py')
+        humo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(humo)
+        mal = humo.lineas_franja_mal
+        self.assertTrue(mal({'total': float('nan'), 'partes': [1, 1]}, 360), 'lo que no es un número es un fallo')
+        self.assertTrue(mal({'total': 2, 'partes': [2, 1]}, 360), 'a 360, la primera mitad en una línea')
+        self.assertTrue(mal({'total': 2, 'partes': [1, 2]}, 390), 'la segunda mitad, en una línea')
+        self.assertTrue(mal({'total': 1, 'partes': [1]}, 360), 'dos bloques en el móvil')
+        self.assertFalse(mal({'total': 2, 'partes': [1, 1]}, 360))
+        self.assertFalse(mal({'total': 3, 'partes': [2, 1]}, 320), 'a 320, el corte dentro de la primera mitad')
+        self.assertTrue(mal({'total': 3, 'partes': [1, 2]}, 320))
+        self.assertTrue(mal({'total': 3, 'partes': [1, 1]}, 1280), 'en pantalla ancha, dos líneas como mucho')
+        self.assertFalse(mal({'total': 1, 'partes': [1, 1]}, 1280))
 
     def test_la_pildora_de_seguir_dice_grabacion_en_la_repeticion(self):
         # Revisor de #445: la píldora decía «en directo» con el bus de la grabación

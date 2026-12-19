@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.26] · 19/12/2026 · La franja de la repetición separa lo grabado de lo de ahora
+
+- **Qué cambia:** en la repetición de una hora punta grabada (#317), la franja empieza por lo que separa: «Buses del mapa: grabación del sáb. 19/12, 08:12 (×10)» y «Horas y viajes: de ahora». En el móvil va cada mitad en su línea, así que el «(×10)» nunca queda junto a las horas de ahora, y el lector de pantalla hace una pausa entre las dos. Sin el tramo 07:30–10:30, que no cabía.
+- **Pruebas:** pruebas en Node del texto en es, eu y en, del HTML partido y de la medida de líneas (falla antes: 50488731175, 50491872696, 50496007139 y 50499017598). El humo mide cada mitad a 320, 360, 390, 900 y 1280 px y lo que oye el lector. Revisor APROBADO en la cuarta vuelta, probador APTO (#465).
+
+## [0.98.25] · 19/12/2026 · Con el teclado, el mapa explica cómo moverse
+
+- **Qué cambia:** quien usa la app con el teclado ve, al llegar al mapa con Tab, «Flechas para moverte por el mapa; + y − para acercar o alejar» (en es, eu y en). El lector de pantalla lo lee como descripción del mapa. Se coloca en un hueco del mapa visible, sin tapar la píldora de Seguir, el panel, el marcador ni el vehículo que sigues. Con el dedo o el ratón no sale.
+- **Pruebas:** prueba en Node de la descripción, las traducciones y la regla CSS (falla antes: 50490373661). Una comprobación de humo nueva a 360, 900 y 1280 px, siguiendo un bus y en la repetición, falla con las vueltas 1 y 2. Revisor APROBADO en la tercera vuelta, probador APTO (#466).
+
 ## [0.98.24] · 19/12/2026 · Con la ubicación aproximada, ya no damos tiempos inventados
 
 - **Qué cambia:** si el móvil solo sabe tu zona aproximada, el viaje deja de dar horas de salida, duración y minutos a pie, que salían de un paseo inventado. Cada opción dice «llegas 18:32» y la línea y hora del bus desde la parada. Encima, un aviso de una línea, «Salida aproximada», con «Afinar» para poner dónde estás. En los resultados plegados el origen se lee «≈ Tu zona» y el destino gana sitio; Cerca y Origen dicen «Ubicación aproximada». Las tres opciones siguen cabiendo en un móvil pequeño. Con la posición precisa no cambia nada. Cierra Q43 (orden de la dirección #446).

@@ -24,6 +24,7 @@ import threading
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 FRONTEND = Path(__file__).resolve().parents[1]
 CDN = re.compile(r'^https://unpkg\.com/')
@@ -100,7 +101,7 @@ SALIDAS = {
 
 # Modo repetición (simulación): el bus va por un recorrido (se mueve a lo largo de él) y hay marcador de aciertos
 _ERR = {'n': 12, 'error_medio_s': 40, 'dentro_2min': 0.8}
-GRABACION = {'es': 'Grabación, no es en directo', 'eu': 'Grabazioa, ez da zuzenekoa', 'en': 'Recording, not live'}
+GRABACION = {'es': 'Buses del mapa: grabación del', 'eu': 'Mapako autobusak:', 'en': 'Map buses: recorded on'}   # la franja empieza por lo grabado
 SIMULACION = {
     'modo': 'simulacion', 'etiqueta': 'Simulación con prueba', 'ritmo': 10, 'reloj_utc': GPS, 'rondas_total': 5,
     'simulacion': {'inicio_utc': '2026-12-14T06:30:00Z', 'fin_utc': '2026-12-14T09:30:00Z', 'vuelta': 2, 'marcador': {
@@ -391,9 +392,7 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
-ACLARACION_REPETICION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
-                         'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
-                         'en': 'The buses on the map are a recording; the times and trips are current'}
+ACLARACION_REPETICION = {'es': 'Horas y viajes: de ahora', 'eu': 'Orduak eta bidaiak: oraingoak', 'en': 'Times and trips: current'}
 
 
 def comprobar_repeticion_sin_directo(pag, lengua):
@@ -2718,11 +2717,33 @@ JS_TAPA_FRANJA = """() => { const m = document.querySelector('#modo'), r = m.get
   return [...tapan]; }"""
 
 
+# Líneas de la franja contadas en el texto pintado (las cajas de cada texto visible, agrupadas por su altura), sin depender de `line-height`
+# (con «normal», dividir entre él daba NaN y `NaN > 2` es falso; revisor de #465), en total y en cada aviso (`.modo-parte`)
+JS_LINEAS_FRANJA = """() => { const modo = document.querySelector('#modo');
+  const lineas = (el) => { const alturas = new Set(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const padre = w.currentNode.parentElement; if (!padre.getClientRects().length || padre.closest('.sr')) continue;
+      const r = document.createRange(); r.selectNodeContents(w.currentNode);
+      for (const c of r.getClientRects()) if (c.width > 0) alturas.add(Math.round(c.top + c.height / 2)); }
+    return alturas.size; };
+  return { total: lineas(modo), partes: [...modo.querySelectorAll('.modo-parte')].map(lineas) }; }"""
+
+
+def lineas_franja_mal(m, ancho):
+    """Probador de #465: en el móvil, el corte cae siempre entre los dos avisos (cada uno en su línea; a 320 px, la primera mitad puede
+    ocupar dos y la segunda, una); en pantalla ancha, dos líneas como mucho. Lo que no es un número cuenta como fallo."""
+    if not isinstance(m, dict) or not isinstance(m.get('total'), int) or not all(isinstance(n, int) for n in m.get('partes', [None])):
+        return True
+    if ancho >= 900:
+        return not 1 <= m['total'] <= 2
+    partes = m['partes']
+    return len(partes) != 2 or partes[1] != 1 or partes[0] not in ((1, 2) if ancho < 360 else (1,))
+
+
 def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **SIMULACION}}
     fallos = []
-    for ancho in (360, 900, 1280):
+    for ancho in (320, 360, 390, 900, 1280):
         movil = ancho < 900
         ctx = nav.new_context(viewport={'width': ancho, 'height': 760}, is_mobile=movil, has_touch=movil, locale=lengua,
                               geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
@@ -2739,12 +2760,19 @@ def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas
             pag.wait_for_selector('#modo:not([hidden])', timeout=15000)
             if pag.locator('#bienvenida-todo').is_visible():
                 pag.click('#bienvenida-todo')
-            for vista in ('mapa', 'cerca', 'lineas', 'favoritos', 'info'):
+            for vista in ('mapa', 'cerca', 'lineas', 'favoritos', 'info') if ancho in (360, 900, 1280) else ('mapa',):
                 pag.click(f'.pestana-app[data-vista="{vista}"]')
                 pag.wait_for_timeout(700)
                 tapan = pag.evaluate(JS_TAPA_FRANJA)
                 if tapan:
                     fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): tapada o cortada por {tapan}')
+                lineas = pag.evaluate(JS_LINEAS_FRANJA)
+                if lineas_franja_mal(lineas, ancho):
+                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): las líneas no se parten entre los avisos ({lineas!r})')
+                if vista == 'mapa' and ancho in (360, 1280):       # revisor de #465: lo que oye el lector, con una pausa entre los avisos
+                    oido = pag.locator('#modo').aria_snapshot()
+                    if '(×10).' not in re.sub(r'\s|-\s*text:', '', oido):      # «(×10)Horas…», sin pausa, falla
+                        fallos.append(f'franja de la grabación ({ancho} px, {lengua}): el lector no hace pausa entre los avisos ({oido!r})')
                 if capturas:
                     pag.screenshot(path=str(Path(capturas) / f'franja-{lengua}-{ancho}-{vista}.png'))
         except PlaywrightTimeout:
@@ -5477,10 +5505,12 @@ def main(argv=None) -> int:
             pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
             if a.modo == 'simulacion':
                 pag.wait_for_function("document.querySelector('.bus-animado .cuerpo')?.style.transform === 'rotate(0deg)'", timeout=5000)
-                # #317: siempre rotulada como grabación, en su idioma, con el día grabado (lunes 14/12) y la franja
+                # #317: siempre rotulada como grabación, en su idioma, empezando por los buses del mapa, con el día y la hora de la grabación:
+                # los de su reloj (`reloj_utc`, que en el servidor recorre la grabación; aquí, el de los datos de prueba)
                 aviso, rotulo = pag.inner_text('#modo'), GRABACION[a.lengua]
-                if not aviso.startswith(rotulo) or '14/12' not in aviso or '–' not in aviso or '×10' not in aviso:
-                    fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día y la franja grabados ({aviso!r})')
+                dia = datetime.fromisoformat(SIMULACION['reloj_utc']).astimezone(ZoneInfo('Europe/Madrid')).strftime('%d/%m')
+                if not aviso.startswith(rotulo) or dia not in aviso or '×10' not in aviso:
+                    fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día de la grabación ({dia}) ({aviso!r})')
                 if pag.is_hidden('#marcador'):
                     fallos.append('modo simulación: el marcador no se muestra')
                 fallos += comprobar_franja_grabacion(nav, base, cache, a.lengua, a.con_ubicacion, a.capturas)
@@ -5664,6 +5694,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho, a.capturas, grande)
             for ancho, vista in ((360, 'mapa'), (1280, 'mapa'), (1280, 'info')):    # #306, punto 2: las marcas del mapa
                 fallos += comprobar_foco_marcas(nav, base, cache, a.lengua, ancho, vista, a.con_ubicacion)
+            fallos += comprobar_ayuda_teclado(nav, base, cache, a.lengua, a.capturas)      # #466: la ayuda del teclado no pisa nada
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
@@ -6368,6 +6399,85 @@ def _coste_del_tab(pag, donde):
         return [f'{donde}: con {n} marcas, cada Tab en el mapa tarda {mediana:.0f} ms (mediana; máximo {tiempos[-1]:.0f}); como mucho {TAB_MS_MAXIMO}']
     return []
 
+
+
+# #466 (revisor 1): la ayuda del teclado («Flechas para moverte por el mapa…»), con el foco en el mapa, no pisa lo que ya flota sobre él: la
+# píldora de Seguir, el panel de Cerca, el marcador de la repetición, los controles, los créditos ni el vehículo seguido con sus etiquetas
+# (vuelta 2: a 900 tapaba el vehículo); y queda dentro del mapa. En `bottom: 24px` tapaba la píldora a 900 y 1280, y centrada en toda la zona del mapa caía sobre el panel a 900
+JS_AYUDA_TECLADO = """() => { const a = document.querySelector('#mapa-ayuda');
+  if (!a.checkVisibility()) return { visible: false, foco: document.activeElement.id, visible_foco: document.querySelector('#mapa').matches(':focus-visible') };
+  const r = a.getBoundingClientRect(), m = document.querySelector('#mapa').getBoundingClientRect();
+  const cortan = (x, y) => Math.min(x.right, y.right) > Math.max(x.left, y.left) && Math.min(x.bottom, y.bottom) > Math.max(x.top, y.top);
+  const pisa = new Set();
+  const siguiendo = !!document.querySelector('#mapa .destino-bus, #mapa .parada-seguida');     // entonces solo queda ese vehículo en el mapa
+  for (const s of ['#pildora-bus', '#hoja-buses', '#hoja-parada', '#marcador', '.controles .control', '.leaflet-control', '#vista-lineas', '#vista-favoritos', '#vista-info',
+                   ...(siguiendo ? ['.destino-bus', '.parada-seguida', '.leaflet-marker-icon:has(.vehiculo)', '.tren-mapa', '.bus-animado'] : [])])
+    for (const e of document.querySelectorAll(s)) if (e.checkVisibility() && cortan(r, e.getBoundingClientRect())) pisa.add(s);
+  return { visible: true, pisa: [...pisa], fuera: r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5,
+    caja: [r.left, r.top, r.right, r.bottom].map(Math.round), mapa: [m.left, m.top, m.right, m.bottom].map(Math.round) }; }"""
+
+
+def comprobar_ayuda_teclado(nav, base, cache, lengua, capturas=None):
+    fallos = []
+    for ancho, caso in ((1280, 'seguir'), (900, 'seguir'), (360, 'seguir'), (900, 'repeticion'), (1280, 'repeticion')):
+        donde = f'ayuda del teclado ({lengua}, {ancho} px, {"siguiendo un bus desde Cerca" if caso == "seguir" else "repetición, con el marcador"})'
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 740 if movil else 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                              geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        datos = {**SALIDAS['/api/datos'], **(SIMULACION if caso == 'repeticion' else {})}
+
+        def api(r, *_, datos=datos):
+            ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+            cuerpo = datos if ruta == '/api/datos' else SALIDAS.get(ruta)
+            r.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo or {}))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                            "localStorage.setItem('plataforma.paradas', JSON.stringify("
+                            f"[{{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}]));")
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            pag.wait_for_function('() => !!window.estado', timeout=15000)
+            if pag.is_visible('#bienvenida-todo'):
+                pag.click('#bienvenida-todo')
+            pag.wait_for_timeout(1200)
+            if caso == 'seguir':
+                pag.click('.pestana-app[data-vista="cerca"]')
+                pag.wait_for_selector('#cerca-lista li.salida[data-linea="E1"] .salida-fila', timeout=10000)
+                pag.evaluate("document.querySelector('#cerca-lista li.salida[data-linea=\"E1\"] .salida-fila').focus()")
+                pag.keyboard.press('Enter')
+                pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=5000)
+                pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
+                pag.wait_for_timeout(600)
+                # El vehículo seguido, arriba y en el centro de lo que se ve del mapa (a la derecha del panel): donde iría la ayuda si no lo esquivara
+                pag.evaluate("""(() => { const v = document.querySelector('#mapa :is(.leaflet-marker-icon:has(.vehiculo), .tren-mapa, .bus-animado)');
+                  if (!v) return; const r = v.getBoundingClientRect(), m = document.querySelector('#mapa').getBoundingClientRect();
+                  const h = document.querySelector('#hoja-buses').getBoundingClientRect(), panel = h.width < m.width * 0.6 && h.right > m.left ? h.right : m.left;
+                  const cab = document.querySelector('.cabecera').getBoundingClientRect().bottom, arriba = Math.max(m.top, cab);
+                  window.__mapa.panBy([r.left + r.width / 2 - (panel + m.right) / 2, r.top + r.height / 2 - (arriba + 30)], { animate: false }); })()""")
+            else:
+                pag.wait_for_function("document.querySelector('#marcador')?.checkVisibility()", timeout=8000)
+                pag.keyboard.press('Shift')        # con el teclado: el foco que pone el código también es «visible»
+            pag.wait_for_timeout(600)
+            pag.evaluate("document.querySelector('#mapa').focus()")
+            pag.wait_for_timeout(300)
+            m = pag.evaluate(JS_AYUDA_TECLADO)
+            if capturas:
+                pag.screenshot(path=f'{capturas}/frontend-466-ayuda-{lengua}-{ancho}-{caso}.png')
+            if not m['visible']:
+                fallos.append(f'{donde}: con el foco del teclado en el mapa no sale la ayuda ({m})')
+            elif m['pisa'] or m['fuera']:
+                fallos.append(f'{donde}: la ayuda {"pisa " + ", ".join(m["pisa"]) if m["pisa"] else "se sale del mapa"} (ayuda {m["caja"]}, mapa {m["mapa"]})')
+        except Exception as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        ctx.close()
+    print(f'ayuda del teclado ({lengua}): {len(fallos)} fallos')
+    return fallos
 
 # #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
 # la salida y el destino bajo la hoja, lo que quedaba a la vista era el mar
