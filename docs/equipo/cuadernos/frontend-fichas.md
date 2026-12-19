@@ -21,7 +21,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
-- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría.
+- **Detrás de la vista, `inert`** (#306, punto 1): `ponerDetras` (hoja.js) aparta con Líneas, Favoritos o Info el mapa, sus botones y
+  las hojas en el móvil, y solo las hojas a ≥ 900 px. Algo nuevo en `.zona-mapa` que quede bajo la vista va en `DETRAS_*`.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
@@ -51,7 +52,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)`: con parámetros por
   defecto, `*_` en medio (en #316 me volvió a pasar en un guion de capturas).
-- **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
