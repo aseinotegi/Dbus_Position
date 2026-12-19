@@ -5,7 +5,7 @@
 
 const EU = {
   // Navegación, cabecera y menú de transportes
-  'Mapa': 'Mapa', 'Líneas': 'Lineak', 'Cerca': 'Gertu', 'Secciones': 'Atalak', 'Información': 'Informazioa',
+  'Mapa': 'Mapa', 'Líneas': 'Lineak', 'Secciones': 'Atalak', 'Información': 'Informazioa',
   'Transportes': 'Garraioak', 'Todos': 'Denak', 'Ninguno': 'Bat ere ez', 'Qué ver en el mapa': 'Zer ikusi mapan',
   'Transportes en el mapa: {lista}': 'Mapako garraioak: {lista}', 'ninguno': 'bat ere ez',
   'Operadores en el mapa': 'Mapako garraioak', 'Mapa con los autobuses': 'Garraioen mapa',
@@ -176,4 +176,5 @@ const EU = {
   /* #317, la repetición no dice «en directo» y su marcador; euskera B6 */ 'grabación': 'grabazioa', 'Hora calculada sobre una grabación, no en directo': 'Grabazio baten gainean kalkulatutako ordua, ez zuzenean', 'Acierto de las previsiones en esta repetición': 'Aurreikuspenen asmatzea errepikapen honetan', 'Nuestra previsión': 'Gure aurreikuspena', 'Dbus hoy': 'Dbus gaur', 'Solo horario': 'Ordutegia soilik', 'horario + retraso medido con el GPS del bus': 'ordutegia + autobusaren GPSarekin neurtutako atzerapena', 'horario + el retraso que publica Dbus': 'ordutegia + Dbusek argitaratzen duen atzerapena', 'la hora programada': 'programatutako ordua', 'Cada vez que llega un GPS se prevé la llegada a las paradas siguientes. Cuando el bus pasa de verdad, se puntúa. {n} previsiones esperando…': 'GPS bat iristen den bakoitzean, hurrengo geltokietarako iritsiera aurreikusten da. Autobusa benetan pasatzen denean, puntuatzen da. {n} aurreikuspen zain…', 'Método': 'Metodoa', 'Error medio': 'Batez besteko errorea', 'Acierta a ≤ 2 min': '≤ 2 min-ra asmatzen du', '{n} llegadas comparadas con el paso real': '{n} iritsiera benetako pasaerarekin alderatuta', 'vuelta {n}': '{n}. itzulia', 'Por antelación (nosotros frente a Dbus):': 'Aurrerapenaren arabera (gu Dbusen aurrean):', '{a} frente a {b}': '{a} {b}-ren aurrean', 'Últimas llegadas (error: + llegó antes, − llegó más tarde):': 'Azken iritsierak (errorea: + lehenago iritsi zen, − beranduago iritsi zen):', 'L{l} · {p} · pasó {h} (previsto {n} min antes)': 'L{l} · {p} · {h}etan pasatu zen ({n} min lehenago aurreikusia)', 'nosotros {a} · Dbus {b} · horario {c}': 'gu {a} · Dbus {b} · ordutegia {c}',
   /* #306, ayuda del teclado en el mapa; euskera B6 */ 'Flechas para moverte por el mapa; + y − para acercar o alejar': 'Mugitu mapa geziekin; + eta −, hurbildu edo urruntzeko',
   /* #468, la píldora con el permiso denegado; euskera B6 */ 'Sin permiso de ubicación': 'Kokapen-baimenik ez',
+  /* decisión del director (19/12): la pestaña «Cerca» pasa a «Ir»; euskera B6 */ 'Ir': 'Joan',
 };

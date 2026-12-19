@@ -5,7 +5,7 @@
 
 const EN = {
   // Navegación, cabecera y menú de transportes
-  'Mapa': 'Map', 'Líneas': 'Lines', 'Cerca': 'Nearby', 'Secciones': 'Sections', 'Información': 'Info',
+  'Mapa': 'Map', 'Líneas': 'Lines', 'Secciones': 'Sections', 'Información': 'Info',
   'Transportes': 'Transport', 'Todos': 'All', 'Ninguno': 'None', 'Qué ver en el mapa': 'What to show on the map',
   'Transportes en el mapa: {lista}': 'Transport on the map: {lista}', 'ninguno': 'none',
   'Operadores en el mapa': 'Transport on the map', 'Mapa con los autobuses': 'Transport map',
@@ -176,4 +176,5 @@ const EN = {
   /* #317, la repetición no dice «en directo» y su marcador */ 'grabación': 'recording', 'Hora calculada sobre una grabación, no en directo': 'Time worked out from a recording, not live', 'Acierto de las previsiones en esta repetición': 'How accurate the predictions are in this replay', 'Nuestra previsión': 'Our prediction', 'Dbus hoy': 'Dbus today', 'Solo horario': 'Timetable only', 'horario + retraso medido con el GPS del bus': 'timetable + delay measured with the bus GPS', 'horario + el retraso que publica Dbus': 'timetable + the delay Dbus publishes', 'la hora programada': 'the scheduled time', 'Cada vez que llega un GPS se prevé la llegada a las paradas siguientes. Cuando el bus pasa de verdad, se puntúa. {n} previsiones esperando…': 'Each time a GPS reading arrives, the arrival at the next stops is predicted. When the bus really passes, it is scored. {n} predictions waiting…', 'Método': 'Method', 'Error medio': 'Average error', 'Acierta a ≤ 2 min': 'Within 2 min', '{n} llegadas comparadas con el paso real': '{n} arrivals compared with the real pass', 'vuelta {n}': 'loop {n}', 'Por antelación (nosotros frente a Dbus):': 'By lead time (us vs Dbus):', '{a} frente a {b}': '{a} vs {b}', 'Últimas llegadas (error: + llegó antes, − llegó más tarde):': 'Latest arrivals (error: + arrived earlier, − arrived later):', 'L{l} · {p} · pasó {h} (previsto {n} min antes)': 'L{l} · {p} · passed at {h} (predicted {n} min before)', 'nosotros {a} · Dbus {b} · horario {c}': 'us {a} · Dbus {b} · timetable {c}',
   /* #306, ayuda del teclado en el mapa */ 'Flechas para moverte por el mapa; + y − para acercar o alejar': 'Arrow keys move the map; + and − zoom in and out',
   /* #468, la píldora con el permiso denegado */ 'Sin permiso de ubicación': 'No location permission',
+  /* decisión del director (19/12): la pestaña «Cerca» pasa a «Ir» */ 'Ir': 'Go',
 };
