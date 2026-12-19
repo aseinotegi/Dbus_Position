@@ -17,6 +17,7 @@ const EN = {
   'dBizi y bidegorris': 'dBizi and bike lanes', 'buses': 'buses',
   // Bienvenida
   '¿Qué sueles coger?': 'What do you usually take?', 'Ver el mapa': 'Show the map', 'Ver todo': 'Show everything',
+  /* #446, la bienvenida dice qué falta; euskera B6 */ 'Elige uno o más': 'Choose one or more',
   // Ubicación y avisos
   'Buscando tu ubicación…': 'Finding your location…',
   'Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.': 'Location is off: turn it on in your browser to see nearby stops.',

@@ -17,6 +17,7 @@ const EU = {
   'dBizi y bidegorris': 'dBizi eta bidegorriak', 'buses': 'bus',
   // Bienvenida
   '¿Qué sueles coger?': 'Zer hartzen duzu normalean?', 'Ver el mapa': 'Mapa ikusi', 'Ver todo': 'Dena ikusi',
+  /* #446, la bienvenida dice qué falta; euskera B6 */ 'Elige uno o más': 'Aukeratu bat edo gehiago',
   // Ubicación y avisos
   'Buscando tu ubicación…': 'Zure kokapena bilatzen…',
   'Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.': 'Kokapena desaktibatuta dago: aktibatu nabigatzailean inguruko geltokiak ikusteko.',
