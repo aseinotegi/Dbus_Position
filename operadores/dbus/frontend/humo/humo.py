@@ -3560,7 +3560,7 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         n_antes = len(urls)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
         pag.wait_for_timeout(800)
-        viejo = f"desde={DDAD_GROS[0]['lat']:.5f}%2C{DDAD_GROS[0]['lon']:.5f}"
+        viejo = f"desde={DDAD_GROS[0]['lat']:.4f}%2C{DDAD_GROS[0]['lon']:.4f}"
         planes = [u for u in urls[n_antes:] if '/api/plan/planificar' in u]
         estado_od = ev("({ nota: document.querySelector('#adv-nota').textContent, origen: document.querySelector('#adv-desde').value, foco: document.activeElement?.id })")
         if any(viejo in u for u in planes) or planes:
@@ -4984,9 +4984,11 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
             fallos.append(f'{donde}: con opciones, la nota debía decir cuántas hay y dice «{nota}»')
         # Con la caja en una línea (#387) las opciones van primero: la hoja empieza arriba, con la hora a la vista y la primera opción empezada
         primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), r = c.getBoundingClientRect(), f = document.querySelector('#adv-lista .adv-fila').getBoundingClientRect();
-          return { scroll: c.scrollTop, arriba: Math.round(f.top - r.top), asoma: Math.round(r.bottom - f.top) }; })()""")
+          return { scroll: c.scrollTop, arriba: Math.round(f.top - r.top), asoma: Math.round(r.bottom - f.top), corta: Math.round(f.bottom - r.bottom) }; })()""")
         if primera['scroll'] > 1 or primera['arriba'] < 0 or primera['asoma'] < 24:
             fallos.append(f'{donde}: la hoja no empieza arriba con la primera opción a la vista ({primera})')
+        if primera['corta'] > 1:        # #439: a 360×640 la hoja bajaba tanto que la primera opción salía cortada
+            fallos.append(f'{donde}: la primera opción no se ve entera antes de abrir ninguna ({primera})')
         tocar(pag, '#adv-fila-0')
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         a_la_vista('opción abierta', 3)
@@ -5343,7 +5345,8 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
         # acción, ni estado, ni foco con el tabulador, y tocarla no cambia nada
         asa = "(() => { const a = document.querySelector('#hoja-asa'); return { nombre: a.getAttribute('aria-label'), estado: a.getAttribute('aria-expanded'), " \
               "tab: a.tabIndex, accion: document.querySelector('#hoja-accion').textContent.trim(), abierta: document.querySelector('#hoja-buses').dataset.abierta, " \
-              "esperada: t({ barra: 'Mostrar la lista', reposo: 'Ampliar la lista', entera: 'Recoger la lista' }[document.querySelector('#hoja-buses').dataset.pos]) }; })()"
+              "esperada: t({ barra: 'Mostrar la lista', reposo: (c => c.scrollHeight <= c.clientHeight + 1 ? 'Recoger la lista' : 'Ampliar la lista')(document.querySelector('#hoja-cuerpo')), " \
+              "entera: 'Recoger la lista' }[document.querySelector('#hoja-buses').dataset.pos]) }; })()"     # #468: si todo cabe en el reposo, el asa lo recoge
         a1 = ev(asa)
         if movil and (a1['nombre'] is not None or a1['accion'] != a1['esperada'] or a1['estado'] != a1['abierta']):
             fallos.append(f'{donde}: el asa: nombre propio «{a1["nombre"]}», dice «{a1["accion"]}» (debe decir «{a1["esperada"]}») con aria-expanded={a1["estado"]} y la lista abierta={a1["abierta"]}')
@@ -5628,6 +5631,7 @@ def main(argv=None) -> int:
             fallos += comprobar_bienvenida_446(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_bienvenida_ahora_no(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_aviso_unico_446(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_sin_permiso_468(nav, base, cache, a.lengua, a.capturas)    # #468: píldora sin promesas y asa
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
@@ -5664,6 +5668,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True, (43.0330, -2.4110), 'Oñati')
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati')
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 640, False, (43.0330, -2.4110), 'Oñati')    # #439
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, gesto='ubicacion')   # ⌖ mientras baja la hoja
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)
@@ -6045,8 +6050,10 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
     try:
         pag.wait_for_selector('#btn-ubicacion.pildora', timeout=8000)
         b = pag.evaluate("() => { const e = document.querySelector('#btn-ubicacion'), r = e.getBoundingClientRect(); return { alto: r.height, texto: e.textContent.trim(), etiqueta: e.getAttribute('aria-label'), dentro: r.left >= 0 && r.right <= innerWidth, recortado: e.scrollWidth > e.clientWidth + 1 }; }")
-        if b['alto'] < 44 or b['texto'] != tx['activar'] or b['etiqueta'] != tx['activar'] or not b['dentro'] or b['recortado']:
-            fallos.append(f'{donde}: sin permiso, ⌖ es «{tx["activar"]}» de 44 px y cabe ({b})')
+        # #468: con el permiso ya denegado (Chromium de la CI lo da así sin permisos) no promete activarla: «Sin permiso de ubicación»
+        quiere = pag.evaluate("navigator.permissions.query({ name: 'geolocation' }).then((p) => p.state === 'denied' ? t('Sin permiso de ubicación') : t('Activar ubicación'))")
+        if b['alto'] < 44 or b['texto'] != quiere or b['etiqueta'] != quiere or not b['dentro'] or b['recortado']:
+            fallos.append(f'{donde}: sin permiso, ⌖ es «{quiere}» de 44 px y cabe ({b})')
         captura(pag, 'activar')
         pulsar(pag, '#btn-ubicacion')
         # #446: en Cerca sin origen, con su aviso a la vista, los pasos los da la hoja (un solo aviso) y el foco va a él; si no, la nota
@@ -6476,6 +6483,16 @@ def comprobar_ayuda_teclado(nav, base, cache, lengua, capturas=None):
                 fallos.append(f'{donde}: con el foco del teclado en el mapa no sale la ayuda ({m})')
             elif m['pisa'] or m['fuera']:
                 fallos.append(f'{donde}: la ayuda {"pisa " + ", ".join(m["pisa"]) if m["pisa"] else "se sale del mapa"} (ayuda {m["caja"]}, mapa {m["mapa"]})')
+            if m['visible']:
+                # #471: en el móvil, una línea; y se va con la primera flecha (lo que tapaba vuelve al Tab)
+                lineas = pag.evaluate("(() => { const a = document.querySelector('#mapa-ayuda'), lh = parseFloat(getComputedStyle(a).lineHeight) || 20;"
+                                      " return Math.round((a.clientHeight - parseFloat(getComputedStyle(a).paddingTop) - parseFloat(getComputedStyle(a).paddingBottom)) / lh); })()")
+                if movil and lineas > 1:
+                    fallos.append(f'{donde}: en el móvil la ayuda ocupa {lineas} líneas (debe ser una)')
+                pag.keyboard.press('ArrowRight')
+                pag.wait_for_timeout(200)
+                if pag.evaluate("document.querySelector('#mapa-ayuda').checkVisibility()"):
+                    fallos.append(f'{donde}: la ayuda sigue a la vista tras la primera flecha')
         except Exception as e:
             fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         ctx.close()
@@ -6508,7 +6525,7 @@ def comprobar_marcador_no_tapa(nav, base, cache, lengua, capturas=None):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
         route.fulfill(status=200 if ruta in salidas else 404, content_type='application/json', body=json.dumps(salidas.get(ruta, {})))
 
-    for ancho, alto in ((360, 640), (390, 664)):
+    for ancho, alto in ((360, 640), (390, 664), (768, 1024)):      # #471: y en la tableta en vertical (601–899 px)
         donde = f'marcador de la repetición ({lengua}, {ancho}×{alto})'
         ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua,
                               geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
@@ -6542,6 +6559,11 @@ def comprobar_marcador_no_tapa(nav, base, cache, lengua, capturas=None):
             tocar(pag, '#cerca-lista li.salida[data-linea="E1"] .salida-fila')
             pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
             mirar('seguir un bus', '.destino-bus > *', 2)     # el destino y el vehículo
+            # #471: lo que se encuadra descuenta el marcador plegado en todos los anchos del móvil y la tableta (a 768 ocupaba el 47 % y no contaba)
+            cuenta = pag.evaluate("""async () => { const { rectVisible } = await import('./centrar.js'); const { caja, m } = rectVisible(window.mapa);
+              const r = document.querySelector('#marcador').getBoundingClientRect(); return { arriba: Math.round(m.arriba), hasta: Math.round(r.bottom - caja.top) }; }""")
+            if cuenta['arriba'] < cuenta['hasta']:
+                fallos.append(f'{donde}: lo que se ve del mapa no descuenta el marcador plegado ({cuenta})')
             tocar(pag, '#pb-cerrar')
             pag.wait_for_selector('#pildora-bus', state='hidden', timeout=3000)
             pag.evaluate("window.Chincheta.elegir({ alConfirmar() {}, alCancelar() {}, alUsarUbicacion() {} })")
@@ -8188,6 +8210,66 @@ def comprobar_aviso_unico_446(nav, base, cache, lengua, capturas=None):
             fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         ctx.close()
         print(f'{donde}: {len([f for f in fallos if donde in f])} fallos', flush=True)
+    return fallos
+
+
+def comprobar_sin_permiso_468(nav, base, cache, lengua, capturas=None):
+    """#468 (probador de #467): en Cerca con el permiso denegado, la píldora decía «Activar ubicación» (tocarla no puede activarla) y el asa
+    no recogía la hoja: todo cabía en el reposo y el primer toque iba a «entera», que medía lo mismo. Ahora la píldora dice «Sin permiso
+    de ubicación», el asa baja la hoja a la barra al primer toque y la vuelve a subir, y tocar el mapa también la recoge. 360×640, con toques."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'sin permiso en Cerca ({lengua}, 360×640)'
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=404 if cuerpo is None else 200, content_type='application/json', body=json.dumps({} if cuerpo is None else cuerpo))
+
+    ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, permissions=[], reduced_motion='reduce')
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script("navigator.permissions.query = async () => ({ state: 'denied', addEventListener() {} });"
+                        f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    leer = """() => { const h = document.querySelector('#hoja-buses'), b = document.querySelector('#btn-ubicacion');
+      return { pos: h.dataset.pos, top: Math.round(h.getBoundingClientRect().top), texto: b.textContent.trim(), etiqueta: b.getAttribute('aria-label'),
+               esperado: t('Sin permiso de ubicación') }; }"""
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+        pag.click('#bienvenida-todo')
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#btn-ubicacion.pildora', state='visible', timeout=5000)
+        pag.wait_for_timeout(800)
+        a = pag.evaluate(leer)
+        if a['texto'] != a['esperado'] or a['etiqueta'] != a['esperado']:
+            fallos.append(f'{donde}: con el permiso denegado la píldora debe decir «{a["esperado"]}», no prometer activarla ({a})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-468-{lengua}-1-reposo.png')
+        tocar(pag, '#hoja-asa')
+        pag.wait_for_timeout(500)
+        b = pag.evaluate(leer)
+        if b['pos'] != 'barra' or b['top'] < a['top'] + 100:
+            fallos.append(f'{donde}: el primer toque del asa no recoge la hoja (antes {a}, después {b})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-468-{lengua}-2-recogida.png')
+        tocar(pag, '#hoja-asa')
+        pag.wait_for_timeout(500)
+        c = pag.evaluate(leer)
+        if c['pos'] != 'reposo' or abs(c['top'] - a['top']) > 2:
+            fallos.append(f'{donde}: el segundo toque del asa no vuelve a subir la hoja ({c})')
+        pag.touchscreen.tap(180, 230)
+        pag.wait_for_timeout(900)
+        d = pag.evaluate(leer)
+        if d['pos'] != 'barra':
+            fallos.append(f'{donde}: tocar el mapa no recoge la hoja ({d})')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 

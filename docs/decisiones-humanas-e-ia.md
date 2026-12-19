@@ -112,6 +112,11 @@ cada día y se publica. Ninguna decisión que afecte a la persona usuaria la tom
   la chincheta no vuelve atrás en el historial y, tras cerrarla con un botón, el primer Atrás no hace nada visible.
   Decisiones del equipo (IA): el centro del mapa no vale como origen hasta el primer gesto, y lo que dice el campo
   Origen es de donde sale el viaje (si se cambia sin elegir, no se calcula nada).
+- **Pestaña «Ir» (19/12/2026, tanda 1, #472).** El director pidió renombrar «Cerca» porque lo principal ya es
+  planificar; eligió «Ir» (Joan, Go) entre las propuestas del maestro (IA), que descartó «Planificador» por largo.
+  El contenido no cambia.
+- **Tandas sin revisor (19/12/2026, órdenes #472 y #473).** Para bajar el gasto, hasta el 25/12 el equipo trabaja
+  sin agentes revisores ni probadores; la CI sigue obligatoria y el director prueba cada tanda con una tabla.
 - **Terminar y parar (17/12/2026, orden #333).** Se acaba lo que está en marcha y el equipo para hasta nuevo aviso,
   para dejar la Raspberry al otro equipo del director (Flow).
 
@@ -279,6 +284,7 @@ El autor puede revocarlas; si lo hace, pasan a la tabla anterior.
 | 14/12/2026 | Número de línea: si oscurecer el color de la línea un 10 % o menos basta para leer el blanco a 4,5:1, se oscurece y queda blanco; si no, tinta oscura. La misma línea, igual en todas las pantallas | El verde oliva con tinta oscura se veía apagado junto a la 29 y Lurraldebus en blanco (probador, #139) |
 | 14/12/2026 | Si Cerca conserva datos tras perder la conexión, cada paso da su hora de reloj y no minutos, sin «en directo», y se quitan los ya pasados; sin pasos, «Sin datos ahora» | Una fila vieja decía «Hendaia 4 min» una hora después, con el tren ya pasado (probador, #140) |
 | 18/12/2026 | La chincheta de «Seleccionar en el mapa» queda fija en el centro y se mueve el mapa por debajo; sustituye al «toca y cae» de #349. Los pasos 1, 2 y 6 de #368 quedan sustituidos por el rediseño de Cerca | Orden del director #386 («como Uber»). Se conserva que nada se elige sin pulsar el botón y que la app no mueve el mapa (#390) |
+| 19/12/2026 | Con el mismo autobús se sube en la parada más cercana al origen y se baja del último en la más cercana al destino, salvo que otra llegue al menos 5 min antes o ahorre más de lo que cuesta andar | El 33 se cogía en Otxoki pasando por Txara II (#474); una de cada tres búsquedas por Donostia mandaba andar de más |
 | 18/12/2026 | #391: al elegir una línea en la ficha de parada del mapa, la ficha sigue abierta; en Cerca se mantiene la píldora; «Acerca el mapa para ver las paradas» se quita | Comparar dos líneas en una parada cuesta un toque y no tres; la hoja de Cerca es grande y debe recogerse |
 
 ## Cómo se ejerce el control humano

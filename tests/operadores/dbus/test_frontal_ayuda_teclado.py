@@ -31,7 +31,8 @@ class TestAyudaDelTecladoEnElMapa(unittest.TestCase):
         self.assertIsNotNone(mapa)
         ref = re.search(r'aria-describedby="([^"]+)"', mapa.group(0))
         self.assertIsNotNone(ref, f'el mapa no tiene descripción para el lector de pantalla: {mapa.group(0)}')
-        ayuda = re.search(rf'<p [^>]*id="{ref.group(1)}"[^>]*>([^<]+)</p>', html[mapa.end():])
+        # #471: la frase larga (la descripción) va en un span de la ayuda; en el móvil se ve otra, corta
+        ayuda = re.search(rf'<p [^>]*>\s*<span [^>]*id="{ref.group(1)}"[^>]*>([^<]+)</span>', html[mapa.end():])
         self.assertIsNotNone(ayuda, 'la ayuda va justo después del mapa (el CSS la enseña con «#mapa:focus-visible ~»)')
         self.assertIn('aria-hidden="true"', ayuda.group(0), 'el lector ya la lee como descripción del mapa: no dos veces')
         texto = ayuda.group(1).strip()
