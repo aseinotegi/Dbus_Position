@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — La pantalla ya no se queda subida (0.98.20, #463)
+
+frontend-fichas. La causa no era la página sino `.app`: las capas del mapa sobresalen y, con `overflow: hidden`, un foco podía desplazarlo según el momento. `overflow: clip` lo impide. Queda acotar `comprobar_app_quieta` a menos de 900 px y el trabajo de humo con texto grande en la CI (operacion, #461).
+
+## 19/12/2026 — Seguir ya no mueve la lista al cerrar con texto grande (0.98.19, #460)
+
+frontend-mapa-1. El fallo era de la app (`focus()` sin `preventScroll` en la rama de Cerca de `cerrar()`), no del redondeo de la comprobación. La CI no lo veía porque no tiene humo con texto grande: va a #461 junto con otro fallo de texto grande que ya estaba en main.
+
 ## 19/12/2026 — Escape o Atrás cierran la bienvenida como «ahora no» (0.98.18, #457)
 
 Decisión del equipo (IA) tras el APTO de #452, hecha por frontend-cerca-2. Falta probar el botón Atrás en la app de Android real.

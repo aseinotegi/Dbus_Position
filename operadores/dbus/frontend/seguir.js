@@ -201,7 +201,7 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     if (hoja && document.body.dataset.vista === 'cerca') {
       if (['reposo', 'entera'].includes(antes?.pos) && globalThis.ponerHoja) globalThis.ponerHoja(antes.pos); else fuera.alternarHoja(true);
       const fila = [...($('#panel-cerca')?.querySelectorAll('li.salida') || [])].find((li) => li.dataset.parada === foco?.parada && li.dataset.viaje === foco?.viaje);      // solo en Cerca: Favoritos, oculta, repite filas
-      (fila?.querySelector('.salida-fila') || $('#hoja-asa'))?.focus?.();      // a la fila de la que venías; si ya no está, al asa de la hoja
+      (fila?.querySelector('.salida-fila') || $('#hoja-asa'))?.focus?.({ preventScroll: true });      // a la fila de la que venías (o al asa) sin mover la lista: cortada, focus() la subía (#458)
     }
     else if (hoja && vista && vuelta) {
       fuera.abrirVista(vuelta);                  // la vista desde la que seguías (Favoritos…), con el foco en la fila de la que venías

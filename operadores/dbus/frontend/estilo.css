@@ -26,7 +26,9 @@ button { font: inherit; color: inherit; }
 
 .app {
   position: relative; display: flex; flex-direction: column; height: 100dvh;
-  background: var(--papel); overflow: hidden;
+  /* #461: `clip`, no solo `hidden`: un foco o un scrollIntoView desplazaban .app (la cabecera fuera de la pantalla y un hueco bajo la
+     barra, con texto grande) y no volvía. `clip` corta igual pero no deja desplazarlo; `hidden` queda para navegadores sin `clip` */
+  background: var(--papel); overflow: hidden; overflow: clip;
 }
 
 /* ------------------------------------------------------------------ cabecera */
