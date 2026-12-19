@@ -287,12 +287,14 @@ class GtfsEstatico:
     def salidas(self, stop_id, ahora_local, rutas=None, antes_min=5, despues_min=90):
         """Pasos programados por ``stop_id`` en la ventana [ahora-antes, ahora+despues].
 
-        Devuelve [(datetime_local_programado, trip_id)] ordenados; contempla viajes del día anterior
-        con horas mayores de 24:00.
+        Devuelve [(datetime_local_programado, trip_id)] ordenados. Mira el día de servicio de ayer (horas de más de
+        24:00), el de hoy y el de mañana: Dbus pone los búhos de la noche en el servicio del día siguiente (el B3 de
+        las 00:21 del sábado por la noche es del domingo), y desde las 22:00 la ventana ya los alcanza (#479). Un
+        viaje no sale dos veces: en cada día de servicio cae 24 h más tarde y la ventana es mucho más corta.
         """
         salida = []
         naive = ahora_local.replace(tzinfo=None)
-        for desfase in (0, -1):
+        for desfase in (-1, 0, 1):
             dia = (naive + timedelta(days=desfase)).date()
             base = datetime(dia.year, dia.month, dia.day)
             activos = self.servicios_activos(dia)
