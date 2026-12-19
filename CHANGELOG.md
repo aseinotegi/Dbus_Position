@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.15] · 19/12/2026 · La bienvenida dice qué falta y no deja tocar lo de detrás
+
+- **Qué cambia:** sin nada elegido, el botón de la bienvenida ya no sale gris y mudo: dice «Elige uno o más» y, al
+  elegir, «Ver el mapa». Con la bienvenida abierta, la barra de pestañas y el mapa ya no responden (antes la barra
+  cambiaba de pestaña pero la pantalla no). En el móvil pequeño, «Ver todo» se ve sin desplazar (orden de la
+  dirección #446, repaso de #415).
+- **Pruebas:** la bienvenida es un `<dialog>` modal; prueba en Node (falla antes: 50463865378 y 50465150200) y humo
+  que también cruza los 900 px y gira la tableta con ella abierta. Revisor APROBADO en la segunda vuelta, probador
+  APTO (#452).
+
 ## [0.98.14] · 19/12/2026 · Información, solo con lo útil
 
 - **Qué cambia:** Información queda con lo que busca quien usa la app: para qué sirve, cómo leer los datos, cómo
