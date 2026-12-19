@@ -77,5 +77,4 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Caminos de entrada sin probar** (probador de #409 y #405): con `?parada=`, el zoom animado acababa tras `dejarVisible` y el autoPan
   y recentraba (parada bajo la ficha a 360, ventana fuera de pantalla): va sin animar. Y solo la pila tenía `maxHeight`: ahora toda ventana
   de parada, 60 %. Cada arreglo de la ficha, también por el enlace (humos `comprobar_enlace_parada_visible` y `comprobar_ficha_suelta_cabe`).
-- **Foco en marcas que no se ven** (#306, punto 2): pilas, vehículos y bicis llevan `tabindex`. `focomapa.js` saca del tabulador las que no se
-  ven enteras (y repasa justo antes de cada Tab); medir sin `invalidateSize`, que con `pan: false` movía el centro (humo de la chincheta).
+- **Foco en marcas que no se ven** (#306): `focomapa.js` (y antes de cada Tab); medir sin `invalidateSize`, que movía el centro.
