@@ -13,18 +13,24 @@ export const tipoLugar = (l) => (TIPOS[l.tipo] ? t(TIPOS[l.tipo]) : '');
 const mismo = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 export const nombreDeLugar = (l) => (l.tipo === 'municipio' || !l.municipio || mismo(l.nombre, l.municipio) ? l.nombre : `${l.nombre} · ${l.municipio}`);
 // #446 (repaso del probador, punto 4): con la caja plegada en una línea, el destino se cortaba antes de lo que lo distingue («Donosti…»).
-// El nombre corto quita el municipio del principio («Donostia-San Sebastián Amara Geltokia / Estación de Amara» → «Amara Geltokia / Estación
-// de Amara») y el «· municipio» del final; si no queda nada que distinga, el nombre entero
+// El municipio solo se quita cuando va repetido al principio («Donostia-San Sebastián Amara Geltokia / Estación de Amara · Donostia» →
+// «Amara Geltokia / Estación de Amara»). Si no va al principio, el «· municipio» se queda: es lo que separa la estación Anoeta de Donostia
+// del pueblo de Anoeta. Y si tras quitarlo solo queda algo genérico («Tolosa Geltokia» → «Geltokia»), el nombre entero (#453, revisor)
 const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const GENERICAS = new Set(['geltokia', 'geltoki', 'geltokian', 'estacion', 'estazioa', 'station', 'tren', 'trena', 'trenbide', 'autobus',
+  'autobusa', 'autobusen', 'bus', 'terminal', 'terminala', 'parada', 'geralekua', 'renfe', 'euskotren', 'adif', 'de', 'del', 'la', 'el', 'eta', 'y']);
+const palabras = (s) => sinTildes(s).split(/[\s/,.·()-]+/).filter(Boolean);
+const generico = (s, m) => palabras(s).every((w) => GENERICAS.has(w) || palabras(m).includes(w) || /^\d+[a-z]?$/.test(w));   // «Estación de Irun»
 export function nombreCorto(l) {
   let nombre = String(l?.nombre || '').trim(), m = String(l?.municipio || '').trim();
   const cola = nombre.lastIndexOf(' · ');                 // el elegido ya trae «· municipio» (nombreDeLugar)
   if (cola > 0 && (!m || mismo(nombre.slice(cola + 3), m))) { m ||= nombre.slice(cola + 3).trim(); nombre = nombre.slice(0, cola).trim(); }
-  if (!m || l.tipo === 'municipio') return nombre;
+  if (!m || l.tipo === 'municipio' || mismo(nombre, m)) return nombre;
   const formas = [`${m}-San Sebastián`, `${m} / San Sebastián`, `${m}/San Sebastián`, m];   // Donostia aparece con su nombre doble
   const forma = formas.find((f) => sinTildes(nombre).startsWith(sinTildes(f)) && /[\s,·-]/.test(nombre[f.length] || ''));
-  const resto = forma ? nombre.slice(forma.length).replace(/^[\s,·-]+/, '') : '';
-  return resto.length >= 3 ? resto : nombre;
+  if (!forma) return `${nombre} · ${m}`;
+  const resto = nombre.slice(forma.length).replace(/^[\s,·-]+/, '');
+  return resto.length >= 3 && !generico(resto, m) ? resto : nombre;
 }
 export const valorDeLugar = (l) => l.valor || l.id || `${l.lat},${l.lon}`;
 // Un destino reciente (sin conexión, #349 C): un reloj en el hueco del icono

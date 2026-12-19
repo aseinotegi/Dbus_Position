@@ -47,10 +47,10 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   detección (marca «a mano», ventana de 1 s) los separó: se retiró «elegir el centro». Prueba: arrastrar, `setView` y pestañas → nada elige.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
-- **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
-  «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
-- **Un control que aún no vale dice qué hacer; con dos campos, una sola lista y lo escrito no se borra** (#361, probador): la chincheta con
-  `inicial` salía clavada y «Estoy aquí» muerto. Un aviso nunca pide algo sin hacerlo posible; probar ⌖ y «Afinar» también en Mapa (#322).
+- **Un nombre que ya trae su frase no se envuelve en otra** (#361): `nombreLugar` da «Junto a {parada}»; para «Cerca de …», `textoCercaDe`.
+  **Acortar un nombre no le quita lo que lo distingue de otro igual** (revisor de #453: «Anoeta · Donostia» quedaba como el pueblo y «Tolosa
+  Geltokia» en «Geltokia»). `nombreCorto` solo quita el municipio repetido al principio, y si queda algo genérico, el nombre entero. Probar con repetidos.
+- **Un control que aún no vale dice qué hacer; un aviso nunca pide algo sin hacerlo posible** (#361, probador). Probar ⌖ y «Afinar» en Mapa (#322).
 - **REGLA: la invariante va donde se gasta, no en cada camino** (#361, vueltas 4 y 5: con «Amara» escrito el viaje salía de Gros, primero
   sin más y luego tras ⌖ sin permiso). Una sola guarda, `od.origenParaPedir()`, justo antes de `/api/plan/planificar`: el origen solo sale
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.

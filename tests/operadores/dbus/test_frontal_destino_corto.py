@@ -1,6 +1,8 @@
 """#446 (repaso del probador como usuario nuevo, punto 4): en los resultados de un viaje, con la caja plegada en una línea, el destino se
 cortaba antes de lo que lo distingue («Ubicación actual → Donosti…»). Con la caja plegada se enseña su nombre corto: sin el municipio del
-principio ni el «· municipio» del final. El campo conserva el nombre entero (es lo que oye el lector). Lo puro, en Node."""
+principio cuando va repetido. Revisor de #453: acortar no puede quitar lo que distingue un nombre de otro igual (la estación Anoeta de
+Donostia frente al pueblo de Anoeta; «Tolosa Geltokia» e «Irun Geltokia» no pueden quedar las dos en «Geltokia»). El campo conserva el
+nombre entero (es lo que oye el lector). Lo puro, en Node."""
 import json
 import re
 import shutil
@@ -23,6 +25,15 @@ const casos = {
   municipio: { nombre: 'Hernani', municipio: 'Hernani', tipo: 'municipio' },
   soloMunicipio: { nombre: 'Tolosa Geltokia', municipio: 'Tolosa', tipo: 'estación' },
   pegado: { nombre: 'Irunberri kalea', municipio: 'Irun', tipo: 'calle' },
+  anoetaDonostia: { nombre: 'Anoeta', municipio: 'Donostia', tipo: 'estación' },
+  anoetaElegido: { nombre: 'Anoeta · Donostia', tipo: 'estación' },
+  anoetaReciente: { nombre: 'Anoeta · Donostia', tipo: 'reciente' },
+  anoetaPueblo: { nombre: 'Anoeta', municipio: 'Anoeta', tipo: 'municipio' },
+  anoetaEnAnoeta: { nombre: 'Anoeta', municipio: 'Anoeta', tipo: 'estación' },
+  hondarribiaArrasate: { nombre: 'Hondarribia', municipio: 'Arrasate', tipo: 'parada' },
+  irunGeltokia: { nombre: 'Irun Geltokia · Irun', tipo: 'estación' },
+  irunEstacion: { nombre: 'Irun Geltokia / Estación de Irun', municipio: 'Irun', tipo: 'estación' },
+  numero: { nombre: 'Donostia 19', municipio: 'Donostia', tipo: 'parada' },
 };
 console.log(JSON.stringify(Object.fromEntries(Object.entries(casos).map(([k, l]) => [k, b.nombreCorto(l)]))));
 """
@@ -44,16 +55,31 @@ class TestDestinoCorto446(unittest.TestCase):
             TestDestinoCorto446._salida = json.loads(r.stdout.strip().splitlines()[-1])
         return TestDestinoCorto446._salida
 
-    def test_el_nombre_corto_quita_el_municipio_del_principio_y_del_final(self):
+    def test_el_nombre_corto_quita_el_municipio_solo_si_va_repetido_al_principio(self):
         self.assertEqual(self.s['amara'], 'Amara Geltokia / Estación de Amara')
         self.assertEqual(self.s['elegido'], 'Amara Geltokia / Estación de Amara', 'el elegido ya trae «· Donostia» al final')
         self.assertEqual(self.s['barra'], 'Boulevard 19')
         self.assertEqual(self.s['irun'], 'Rotonda En Jaizubia')
-        self.assertEqual(self.s['soloMunicipio'], 'Geltokia', 'lo que queda tras el municipio, si tiene algo')
-        # Sin el municipio delante, o con el municipio como parte de otra palabra, el nombre se queda entero
-        self.assertEqual(self.s['sinMunicipio'], 'Errondo Illunbe Etorbidea')
-        self.assertEqual(self.s['pegado'], 'Irunberri kalea')
+        # Sin el municipio delante, o con el municipio como parte de otra palabra, el «· municipio» se queda
+        self.assertEqual(self.s['sinMunicipio'], 'Errondo Illunbe Etorbidea · Donostia')
+        self.assertEqual(self.s['pegado'], 'Irunberri kalea · Irun')
         self.assertEqual(self.s['municipio'], 'Hernani')
+
+    def test_acortar_no_quita_lo_que_distingue_un_nombre_de_otro_igual(self):
+        s = self.s
+        self.assertEqual(s['anoetaDonostia'], 'Anoeta · Donostia', 'la estación Anoeta de Donostia no puede parecer el pueblo')
+        self.assertEqual(s['anoetaElegido'], 'Anoeta · Donostia')
+        self.assertEqual(s['anoetaReciente'], 'Anoeta · Donostia', 'un reciente guardado sin municipio')
+        self.assertEqual(s['anoetaPueblo'], 'Anoeta')
+        self.assertNotEqual(s['anoetaDonostia'], s['anoetaPueblo'])
+        self.assertNotEqual(s['anoetaDonostia'], s['anoetaEnAnoeta'])
+        self.assertEqual(s['hondarribiaArrasate'], 'Hondarribia · Arrasate', 'la parada Hondarribia de Arrasate no puede parecer el pueblo')
+        # Si tras el municipio solo queda algo genérico, el nombre entero
+        self.assertEqual(s['soloMunicipio'], 'Tolosa Geltokia')
+        self.assertEqual(s['irunGeltokia'], 'Irun Geltokia')
+        self.assertEqual(s['irunEstacion'], 'Irun Geltokia / Estación de Irun')
+        self.assertNotEqual(s['soloMunicipio'], s['irunGeltokia'])
+        self.assertEqual(s['numero'], 'Donostia 19')
 
     def test_con_la_caja_plegada_se_ve_el_nombre_corto_y_el_lector_oye_el_campo(self):
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
