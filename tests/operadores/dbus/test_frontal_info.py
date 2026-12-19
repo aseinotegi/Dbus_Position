@@ -1,14 +1,18 @@
 """#444 (orden de la dirección, punto 3): Información, a lo que le sirve a quien usa la app. Fuera lo que describe cómo se prueba la
 accesibilidad (la declaración con axe, 44 px, el probador y la lista de lo que falta) y el bloque de cifras de «Cómo de bien acertamos»
 (57,3 %, 82 %, error típico, peor error, tabla). Se quedan la privacidad, el aviso legal, el contacto, las fuentes de los datos y cómo
-instalarla. De la precisión, una frase llana con la cifra del evaluador (82 % a menos de 2 min → «8 de cada 10»); de la
+instalarla. De la precisión, una frase llana con la cifra del evaluador (82 % a 2 min como mucho → «8 de cada 10»); de la
 accesibilidad, una línea con a quién escribir. En castellano, euskera e inglés."""
 
+import json
+import math
 import re
 import unittest
 from pathlib import Path
 
-FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
+RAIZ = Path(__file__).resolve().parents[3]
+FRONTAL = RAIZ / 'operadores' / 'dbus' / 'frontend'
+MEDIDA = RAIZ / 'docs' / 'modelos' / 'experimentos' / 'precision-publica.json'
 
 QUEDA = {
     'es': ('<h2>Privacidad</h2>', '<h2>Aviso legal y contacto</h2>', '<h2>Cómo instalarla</h2>', 'mailto:aseinotegi@gmail.com'),
@@ -16,8 +20,8 @@ QUEDA = {
     'en': ('<h2>Privacy</h2>', '<h2>Legal notice and contact</h2>', '<h2>How to install it</h2>', 'mailto:aseinotegi@gmail.com'),
 }
 PRECISION = {
-    'es': 'En 8 de cada 10 casos acertamos la llegada de los autobuses de Dbus con menos de 2 minutos de diferencia.',
-    'eu': '10 kasutatik 8tan, Dbusen autobusen iritsiera 2 minutu baino gutxiagoko aldearekin asmatzen dugu.',
+    'es': 'En 8 de cada 10 casos acertamos la llegada de los autobuses de Dbus con 2 minutos de diferencia como mucho.',
+    'eu': '10 kasutatik 8tan, Dbusen autobusen iritsiera gehienez 2 minutuko aldearekin asmatzen dugu.',
     'en': 'In 8 out of 10 cases we predict when a Dbus bus will arrive to within 2 minutes.',
 }
 ACCESIBILIDAD = {'es': 'Accesibilidad', 'eu': 'Irisgarritasuna', 'en': 'Accessibility'}
@@ -88,3 +92,42 @@ class TestInformacionSinCifra444(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestPrecisionMedida444(unittest.TestCase):
+    """La frase de precisión está escrita a mano en index.html, pero la ata la medición del evaluador (#404): si publica otra
+    cifra, falla esta prueba y no se queda en la app una frase que ya no está medida. «N de cada 10» redondea hacia abajo
+    dentro_2min_pc, y los minutos son los de ese campo («como mucho», que es lo que mide: ni antes ni después de ese margen)."""
+
+    FORMAS = {'es': ('En {n} de cada 10 casos', '{m} minutos de diferencia como mucho'),
+              'eu': ('10 kasutatik {n}tan', 'gehienez {m} minutuko aldearekin'),
+              'en': ('In {n} out of 10 cases', 'to within {m} minutes')}
+
+    def test_la_frase_de_cada_lengua_dice_la_cifra_medida(self):
+        medida = json.loads(MEDIDA.read_text(encoding='utf-8'))
+        cifra = next(c for c in medida['cifras'] if c['id'] == 'dentro_2min_pc')
+        self.assertEqual(cifra['unidad'], '%')
+        self.assertIn('como mucho 2 minutos', cifra['definicion']['es'], 'lo que mide: «como mucho», no «menos de»')
+        minutos = int(re.fullmatch(r'dentro_(\d+)min_pc', cifra['id']).group(1))
+        n = math.floor(cifra['valor'] / 10)
+        self.assertTrue(1 <= n <= 10, cifra['valor'])
+        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+        for idioma, (cuantos, margen) in self.FORMAS.items():
+            frase = PRECISION[idioma]
+            self.assertIn(frase, info, f'{idioma}: la frase está en Información')
+            self.assertIn(cuantos.format(n=n), frase, f'{idioma}: {cifra["valor"]} % son {n} de cada 10')
+            self.assertIn(margen.format(m=minutos), frase, f'{idioma}: el margen medido es de {minutos} minutos como mucho')
+
+
+class TestHumoAccesibilidad(unittest.TestCase):
+    """El humo comprueba la accesibilidad en cada pasada: axe con las reglas WCAG 2.1 A y AA, el tamaño táctil de 44×44, también
+    a 1280 px, en las tres lenguas, y que el foco no quede tapado. Antes lo exigía la declaración de Información (#315); al irse
+    la declaración (#444) el control se queda: si alguien quita algo de esto del humo, falla aquí."""
+
+    def test_el_humo_sigue_pasando_axe_44_px_1280_y_foco_tapado(self):
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn("values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']", humo)
+        self.assertIn('(mínimo 44×44)', humo)
+        self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
+        self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
+        self.assertIn('fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho', humo)
