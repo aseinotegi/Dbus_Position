@@ -20,6 +20,7 @@ export function desplazamiento(r, v, margen = 8) {
 const MARCAS = '.leaflet-marker-icon[tabindex]';          // en el pane de marcas o en uno propio (vehículos, bicis)
 // Las que pueden tapar a otra: además, las que reciben toques sin teclado (las estaciones sueltas de tren)
 const TAPAN = `${MARCAS}, .leaflet-marker-icon.leaflet-interactive`;
+const SEGUIDO = '.destino-bus, .parada-seguida, .tren-mapa, .bus-animado, .leaflet-marker-icon:has(.vehiculo)';    // lo que se sigue
 const FLOTAN_DENTRO = '.leaflet-control, .leaflet-popup, .leaflet-tooltip';      // lo que Leaflet pone encima de las marcas
 
 // Cajas que se cortan (con área)
@@ -59,6 +60,19 @@ export function marcasTapadas(marcas, flotan, celda = 64) {
   });
 }
 
+// Dónde poner la ayuda del teclado (#mapa-ayuda, `ancho`×`alto`): centrada en lo visible `v` y, de arriba abajo, en el primer sitio que no
+// pisa nada de lo que ya flota (`ocupado`: la píldora de Seguir, el marcador, la «i», los controles, la etiqueta del bus seguido). Si no
+// cabe en ningún sitio libre, arriba. Coordenadas de la ventana (revisor de #466: en `bottom: 24px` tapaba la píldora, y centrada en toda
+// la zona del mapa caía sobre el panel de Cerca a 900 px)
+export function sitioDeAyuda(v, ancho, alto, ocupado, margen = 8) {
+  const x = Math.max(v.left + margen, (v.left + v.right - ancho) / 2);
+  for (let y = v.top + margen; y + alto <= v.bottom - margen; y += margen) {
+    const r = { left: x, right: x + ancho, top: y, bottom: y + alto };
+    if (!ocupado.some((o) => cortan(r, o))) return { x, y };
+  }
+  return { x, y: v.top + margen };
+}
+
 // `medir`: la caja del mapa y lo que tapa cada lado. Como rectVisible (centrar.js) pero sin invalidateSize: aquí solo se mira, y con
 // `pan: false` cambiar el tamaño en mitad de una transición movía el centro del mapa (la chincheta lo notaba)
 // `reloj`: ms (performance.now en la app; se inyecta en las pruebas)
@@ -69,11 +83,12 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
       { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight }) }; };
   // Lo que flota sobre el mapa: sus hermanos visibles que lo pisan (botones, píldoras, la hoja, paneles); en uno que deja pasar los toques
   // (`pointer-events: none`, como la fila de filtros), lo que lleva dentro. Y los controles, ventanas y etiquetas de Leaflet
-  function flotan(caja) {
+  const ayuda = doc.querySelector?.('#mapa-ayuda');
+  function flotan(caja, sinAyuda = false) {
     const cajas = [];
     const mirar = (padre, hondo) => {
       for (const h of padre?.children || []) {
-        if (h === contenedor || !h.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (h === contenedor || (sinAyuda && h === ayuda) || !h.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
         const r = h.getBoundingClientRect();
         if (r.width * r.height <= 1 || !cortan(r, caja)) continue;       // los textos solo para lectores (.sr) miden 1 px
         if (hondo < 3 && estilo(h).pointerEvents === 'none') mirar(h, hondo + 1); else cajas.push(r);
@@ -83,10 +98,31 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
     for (const e of contenedor.querySelectorAll(FLOTAN_DENTRO)) { const r = e.getBoundingClientRect(); if (r.width > 0) cajas.push(r); }
     return cajas;
   }
+  // La ayuda del teclado, con el foco en el mapa: en lo que se ve del mapa (sin los paneles laterales, que margenesTapados cuenta entre lo
+  // que flota) y sin pisar nada. Lee todo y escribe al final (su sitio y su ancho máximo)
+  function colocarAyuda() {
+    if (!ayuda || doc.activeElement !== contenedor || !ayuda.checkVisibility?.()) return;
+    ayuda.style.maxWidth = '';                       // su ancho natural, no el de la vez anterior
+    const { caja, m } = medir(), ocupado = flotan(caja, true), ventana = { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight };
+    const lados = margenesTapados(caja, ocupado, ventana), v = visibleEnVentana(caja, {
+      arriba: Math.max(m.arriba, lados.arriba), abajo: Math.max(m.abajo, lados.abajo), izq: Math.max(m.izq, lados.izq), der: Math.max(m.der, lados.der) });
+    // Siguiendo un viaje (solo queda ese en el mapa): el vehículo, su destino y la parada, con 8 px de margen (revisor de #466: a 900 px la
+    // ayuda caía entre las dos etiquetas, encima del propio vehículo)
+    if (contenedor.querySelector('.destino-bus, .parada-seguida')) {
+      for (const e of contenedor.querySelectorAll(SEGUIDO)) {
+        const o = e.getBoundingClientRect();
+        if (o.width > 0) ocupado.push({ left: o.left - 8, right: o.right + 8, top: o.top - 8, bottom: o.bottom + 8 });
+      }
+    }
+    const padre = ayuda.offsetParent?.getBoundingClientRect() || { left: 0, top: 0 }, r = ayuda.getBoundingClientRect();
+    const ancho = Math.min(r.width, v.right - v.left - 16), { x, y } = sitioDeAyuda(v, ancho, r.height, ocupado);
+    Object.assign(ayuda.style, { left: `${x - padre.left}px`, top: `${y - padre.top}px`, maxWidth: `${ancho}px`, transform: 'none' });
+  }
   let ultimo = -Infinity, sucio = true, vigia = null;
   // Primero se lee todo (cajas y niveles) y después se escriben los `tabindex` que cambian: escribir entre medida y medida obliga a
   // recalcular la página cada vez. Leer no cambia nada: una sola maquetación por repaso
   function repasar() {
+    colocarAyuda();                    // antes de medir: lo que tape la ayuda sale del orden
     const { caja, m } = medir(), v = visibleEnVentana(caja, m), activa = doc.activeElement, zPanel = new Map();
     const todas = [...contenedor.querySelectorAll(TAPAN)];
     const marcas = todas.map((e, i) => {
@@ -134,6 +170,11 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
       if (d.x || d.y) mapa.panBy([d.x, d.y], { animate: false });
     });
   });
+  // Con el foco en el mapa sale la ayuda del teclado (#mapa-ayuda), que puede tapar alguna marca. Si el mapa se toca con el dedo o el ratón,
+  // no: Chrome deja el foco «visible» cuando venías del teclado y Leaflet enfoca el mapa al tocarlo. Vuelve con la siguiente tecla
+  contenedor.addEventListener('focus', () => { colocarAyuda(); luego(); });
+  contenedor.addEventListener('pointerdown', () => contenedor.setAttribute?.('data-puntero', ''));
+  doc.addEventListener('keydown', () => contenedor.removeAttribute?.('data-puntero'), true);
   luego();
   return { repasar };
 }

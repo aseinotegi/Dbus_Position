@@ -5693,6 +5693,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho, a.capturas, grande)
             for ancho, vista in ((360, 'mapa'), (1280, 'mapa'), (1280, 'info')):    # #306, punto 2: las marcas del mapa
                 fallos += comprobar_foco_marcas(nav, base, cache, a.lengua, ancho, vista, a.con_ubicacion)
+            fallos += comprobar_ayuda_teclado(nav, base, cache, a.lengua, a.capturas)      # #466: la ayuda del teclado no pisa nada
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
@@ -6393,6 +6394,85 @@ def _coste_del_tab(pag, donde):
         return [f'{donde}: con {n} marcas, cada Tab en el mapa tarda {mediana:.0f} ms (mediana; máximo {tiempos[-1]:.0f}); como mucho {TAB_MS_MAXIMO}']
     return []
 
+
+
+# #466 (revisor 1): la ayuda del teclado («Flechas para moverte por el mapa…»), con el foco en el mapa, no pisa lo que ya flota sobre él: la
+# píldora de Seguir, el panel de Cerca, el marcador de la repetición, los controles, los créditos ni el vehículo seguido con sus etiquetas
+# (vuelta 2: a 900 tapaba el vehículo); y queda dentro del mapa. En `bottom: 24px` tapaba la píldora a 900 y 1280, y centrada en toda la zona del mapa caía sobre el panel a 900
+JS_AYUDA_TECLADO = """() => { const a = document.querySelector('#mapa-ayuda');
+  if (!a.checkVisibility()) return { visible: false, foco: document.activeElement.id, visible_foco: document.querySelector('#mapa').matches(':focus-visible') };
+  const r = a.getBoundingClientRect(), m = document.querySelector('#mapa').getBoundingClientRect();
+  const cortan = (x, y) => Math.min(x.right, y.right) > Math.max(x.left, y.left) && Math.min(x.bottom, y.bottom) > Math.max(x.top, y.top);
+  const pisa = new Set();
+  const siguiendo = !!document.querySelector('#mapa .destino-bus, #mapa .parada-seguida');     // entonces solo queda ese vehículo en el mapa
+  for (const s of ['#pildora-bus', '#hoja-buses', '#hoja-parada', '#marcador', '.controles .control', '.leaflet-control', '#vista-lineas', '#vista-favoritos', '#vista-info',
+                   ...(siguiendo ? ['.destino-bus', '.parada-seguida', '.leaflet-marker-icon:has(.vehiculo)', '.tren-mapa', '.bus-animado'] : [])])
+    for (const e of document.querySelectorAll(s)) if (e.checkVisibility() && cortan(r, e.getBoundingClientRect())) pisa.add(s);
+  return { visible: true, pisa: [...pisa], fuera: r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5,
+    caja: [r.left, r.top, r.right, r.bottom].map(Math.round), mapa: [m.left, m.top, m.right, m.bottom].map(Math.round) }; }"""
+
+
+def comprobar_ayuda_teclado(nav, base, cache, lengua, capturas=None):
+    fallos = []
+    for ancho, caso in ((1280, 'seguir'), (900, 'seguir'), (360, 'seguir'), (900, 'repeticion'), (1280, 'repeticion')):
+        donde = f'ayuda del teclado ({lengua}, {ancho} px, {"siguiendo un bus desde Cerca" if caso == "seguir" else "repetición, con el marcador"})'
+        movil = ancho < 900
+        ctx = nav.new_context(viewport={'width': ancho, 'height': 740 if movil else 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+                              geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        datos = {**SALIDAS['/api/datos'], **(SIMULACION if caso == 'repeticion' else {})}
+
+        def api(r, *_, datos=datos):
+            ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+            cuerpo = datos if ruta == '/api/datos' else SALIDAS.get(ruta)
+            r.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo or {}))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                            "localStorage.setItem('plataforma.paradas', JSON.stringify("
+                            f"[{{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: {ORIGEN[0] + 0.001}, lon: {ORIGEN[1]}}}]));")
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            pag.wait_for_function('() => !!window.estado', timeout=15000)
+            if pag.is_visible('#bienvenida-todo'):
+                pag.click('#bienvenida-todo')
+            pag.wait_for_timeout(1200)
+            if caso == 'seguir':
+                pag.click('.pestana-app[data-vista="cerca"]')
+                pag.wait_for_selector('#cerca-lista li.salida[data-linea="E1"] .salida-fila', timeout=10000)
+                pag.evaluate("document.querySelector('#cerca-lista li.salida[data-linea=\"E1\"] .salida-fila').focus()")
+                pag.keyboard.press('Enter')
+                pag.wait_for_function("!document.querySelector('#pildora-bus').hidden", timeout=5000)
+                pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
+                pag.wait_for_timeout(600)
+                # El vehículo seguido, arriba y en el centro de lo que se ve del mapa (a la derecha del panel): donde iría la ayuda si no lo esquivara
+                pag.evaluate("""(() => { const v = document.querySelector('#mapa :is(.leaflet-marker-icon:has(.vehiculo), .tren-mapa, .bus-animado)');
+                  if (!v) return; const r = v.getBoundingClientRect(), m = document.querySelector('#mapa').getBoundingClientRect();
+                  const h = document.querySelector('#hoja-buses').getBoundingClientRect(), panel = h.width < m.width * 0.6 && h.right > m.left ? h.right : m.left;
+                  const cab = document.querySelector('.cabecera').getBoundingClientRect().bottom, arriba = Math.max(m.top, cab);
+                  window.__mapa.panBy([r.left + r.width / 2 - (panel + m.right) / 2, r.top + r.height / 2 - (arriba + 30)], { animate: false }); })()""")
+            else:
+                pag.wait_for_function("document.querySelector('#marcador')?.checkVisibility()", timeout=8000)
+                pag.keyboard.press('Shift')        # con el teclado: el foco que pone el código también es «visible»
+            pag.wait_for_timeout(600)
+            pag.evaluate("document.querySelector('#mapa').focus()")
+            pag.wait_for_timeout(300)
+            m = pag.evaluate(JS_AYUDA_TECLADO)
+            if capturas:
+                pag.screenshot(path=f'{capturas}/frontend-466-ayuda-{lengua}-{ancho}-{caso}.png')
+            if not m['visible']:
+                fallos.append(f'{donde}: con el foco del teclado en el mapa no sale la ayuda ({m})')
+            elif m['pisa'] or m['fuera']:
+                fallos.append(f'{donde}: la ayuda {"pisa " + ", ".join(m["pisa"]) if m["pisa"] else "se sale del mapa"} (ayuda {m["caja"]}, mapa {m["mapa"]})')
+        except Exception as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        ctx.close()
+    print(f'ayuda del teclado ({lengua}): {len(fallos)} fallos')
+    return fallos
 
 # #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
 # la salida y el destino bajo la hoja, lo que quedaba a la vista era el mar
