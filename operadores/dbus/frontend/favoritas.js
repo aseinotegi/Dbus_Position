@@ -1,4 +1,4 @@
-/* Favoritas y «Tus líneas»: las líneas que guardas (con estrella, en este móvil), el chip del mapa que lleva a Favoritos,
+/* Favoritas y «Tus líneas»: las líneas que guardas (con estrella, en este dispositivo), el chip del mapa que lleva a Favoritos,
    «Tus líneas» en la pestaña Favoritos (sus dos sentidos, lo que falta y si se ven en el mapa), «Viendo en el mapa» en
    Líneas (la línea que miras sin guardarla) y compartirlas con un enlace sin cuentas. Lo que sale de la lista en el enlace y lo que entra al abrirlo son funciones puras. */
 import { esc } from './util.js';
@@ -83,7 +83,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
   // Escribe la lista de líneas; si el móvil no deja (Safari privado o sin espacio), no cambia nada y las estrellas dicen lo que hay
   function guardarLineas(nuevas) {
     try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevas)); } catch {
-      mostrarToast(t('No se pudo guardar la línea en este móvil'));
+      mostrarToast(t('No se pudo guardar la línea en este dispositivo'));
       return false;
     }
     return true;
@@ -203,6 +203,8 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
 
   // Cada línea con sus dos sentidos, lo que falta y si se ve en el mapa (Favoritos, y «Viendo en el mapa» en Líneas)
   const textoSinMas = t('sin más hoy');
+  // «En el mapa» y «Recorrido completo», con texto y una casilla que se marca (#415): el ⤢ solo no se entendía
+  const CASILLA = '<span class="tl-casilla" aria-hidden="true"></span>';
   function htmlTarjetaLinea(l) {
     const f = estado.fav.find((x) => claveFav(x) === claveFav(l));
     const enMapa = lineasMostradas().some((m) => claveFav(m) === claveFav(l));
@@ -219,13 +221,13 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}${avisosLinea(l.operador, l.linea).length ? `, ${t('con avisos')}` : ''}">
           <span class="placa-linea" style="${esc(estiloPlaca(colorLinea(l)))}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
             ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
-        <button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}" aria-label="${t('Línea {l} en el mapa', { l: esc(l.linea) })}">${enMapa ? '<span aria-hidden="true">✓ </span>' : ''}${t('En el mapa')}</button>
-        <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" title="${t('Recorrido completo, todas las paradas y autobuses')}">⤢</button>
         <button class="tl-quitar${esVista(l) ? ' tl-vista' : ''}" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
+      <div class="tl-opciones"><button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}" aria-label="${t('Línea {l} en el mapa', { l: esc(l.linea) })}">${CASILLA}${t('En el mapa')}</button>
+        <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" aria-label="${t('Recorrido completo de la línea {l}', { l: esc(l.linea) })}">${CASILLA}${t('Recorrido completo')}</button></div>
       <div class="tl-sentidos">${filas}</div></article>`;
   }
   const htmlTusLineas = (lista) => (!lista.length ? '' : `<div class="vl-titulo-fila"><h2 class="vl-titulo" tabindex="-1">${t('Tus líneas')}</h2><button class="boton-texto vl-compartir" id="vl-compartir">${t('Compartir')}</button></div>
-    <p class="vl-nota">${t('Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.')}</p>
+    <p class="vl-nota">${t('Marca «En el mapa» para ver solo esas líneas; sin ninguna, el mapa lo enseña todo. «Recorrido completo» añade todas sus paradas y autobuses.')}</p>
     <div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
   const htmlViendo = (lista) => (!lista.length ? '' : `<h2 class="vl-titulo">${t('Viendo en el mapa')}</h2><div class="tus-lineas">${lista.map(htmlTarjetaLinea).join('')}</div>`);
   const viendo = () => estado.vistas.filter((l) => !esFavorita(l));      // la línea que miras sin guardarla
@@ -243,7 +245,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const caja = $('#fav-lineas');
     if (!caja) return;
     conFoco(caja, () => {
-      caja.innerHTML = vl.favoritas.length ? htmlTusLineas(vl.favoritas) : fuera.hayParadas?.() ? htmlNotaVacia(t('Tus líneas'), t('Toca la ★ en la ficha de una línea para tenerla aquí.')) : '';
+      caja.innerHTML = vl.favoritas.length ? htmlTusLineas(vl.favoritas) : fuera.hayParadas?.() ? htmlNotaVacia(t('Tus líneas'), t('Pulsa la ★ en la ficha de una línea para tenerla aquí.')) : '';
       enlazar(caja);
       $('#vl-compartir')?.addEventListener('click', compartirFavoritas);
     });
@@ -264,7 +266,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       if (l) (seVe(l) ? quitarDelMapa(l) : ponerEnMapa(l));
       pintarFavoritas();                       // el botón y el chip cambian ya, sin esperar a la respuesta del servidor
     }));
-    // ⤢: al activarlo, la línea se pone en el mapa; al desactivarlo, sigue en él
+    // «Recorrido completo»: al activarlo, la línea se pone en el mapa; al desactivarlo, sigue en él
     caja.querySelectorAll('.tl-completo').forEach((b) => b.addEventListener('click', () => {
       const c = b.dataset.clave, l = linea(c);
       if (estado.modos[c] === 'completo') { delete estado.modos[c]; cambiaronLineasMapa(); }
@@ -329,8 +331,8 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const texto = `${t('Mis líneas')}: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
     try {
       if (navigator.share) await navigator.share({ title: MARCA.nombre, text: texto, url: url.href });
-      else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.')); }
-    } catch { prompt(t('Copia este enlace y ábrelo en el otro móvil:'), url.href); }
+      else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro dispositivo para añadir tus favoritas.')); }
+    } catch { prompt(t('Copia este enlace y ábrelo en el otro dispositivo:'), url.href); }
   }
 
   async function importarFavoritas() {
@@ -350,7 +352,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     } catch { /* se añaden sin destinos */ }
     const nuevasFav = favoritasConImportadas(vl.favoritas, pedidas, datos);
     try { localStorage.setItem('plataforma.favoritas', JSON.stringify(nuevasFav)); } catch {
-      mostrarToast(t('No se pudo guardar la línea en este móvil'));
+      mostrarToast(t('No se pudo guardar la línea en este dispositivo'));
       return;
     }
     const anadidas = nuevasFav.length - vl.favoritas.length;

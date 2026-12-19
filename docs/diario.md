@@ -7,6 +7,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Favoritos que se entienden (0.98.16, #454)
+
+frontend-fichas. Lleva dentro #331 (favoritos del dispositivo). El fallo del humo de Seguir con texto grande ya existía en main: va a #458.
+
+## 19/12/2026 — El humo del viaje junto a la costa mira que nada tape salida y destino (#455)
+
+Idea del revisor de #451: `comprobar_viaje_costa` exige además que ni la píldora, ni la «i», ni la hoja tapen ● y ■
+(`elementFromPoint` en cinco puntos). El revisor lo repitió contra un frontal que no aparta los botones (falla en las
+cuatro ventanas de iPhone) y con el del PR (32 de 32 bien). No cambia la app ni la versión.
+
+## 19/12/2026 — Bienvenida clara (0.98.15, #452, #446)
+
+frontend-cerca-2. El revisor bloqueó la vuelta 1: el `inert` de la bienvenida chocaba con el de `hoja.js` (#430) al
+cruzar los 900 px y el diálogo dejaba de ser modal. La vuelta 2 usa `<dialog>.showModal()`, e `inert` vuelve a tener
+un solo dueño. El probador da APTO, pero ve que Escape la cierra a la primera si no se ha tocado nada (protección de
+Chromium) y entonces no se guarda nada. Decisión del equipo (IA): Escape y atrás la cierran siempre como «ahora no»
+(se ve todo, no se guarda, se vuelve a preguntar) y el foco va al mapa; va en un PR pequeño de frontend-cerca-2.
+
 ## 19/12/2026 — Información útil (0.98.14, #449, #444 punto 3)
 
 El revisor bloqueó la primera vuelta: al borrar la declaración se perdía la única prueba que obligaba al humo a pasar
