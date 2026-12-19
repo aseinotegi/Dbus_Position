@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.20] · 19/12/2026 · La pantalla ya no se queda subida
+
+- **Qué cambia:** a veces, sobre todo con el texto grande y tras abrir «Acerca de los datos» en Cerca, toda la pantalla se quedaba subida: la cabecera fuera y un hueco gris bajo la barra de pestañas (#461). Ahora el contenedor de la app no se puede desplazar. En Safari anterior a la 16 sigue como antes.
+- **Pruebas:** humo `comprobar_app_quieta`, que fuerza el desplazamiento en cada pestaña (falla antes: 50477259528; con main se mueve 400 px). Revisor APROBADO, probador APTO (#463).
+
 ## [0.98.19] · 19/12/2026 · Seguir ya no mueve la lista al cerrar con texto grande
 
 - **Qué cambia:** con el texto grande, al cerrar Seguir, la lista de Cerca se queda donde estaba; antes saltaba unos píxeles porque el foco volvía a una fila cortada por el borde (#458).

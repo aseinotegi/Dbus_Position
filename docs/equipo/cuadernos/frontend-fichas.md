@@ -18,8 +18,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   cada 10 … 2 minutos como mucho») atada por `TestPrecisionMedida444` a `docs/modelos/experimentos/precision-publica.json`: si
   el evaluador mide otra cifra, falla la prueba, no la frase; va en su apartado («Cuánto acertamos»). Accesibilidad: a quién
   escribir. Si se quita una explicación del mapa (la pastilla del ≈, #448), Info la recoge en «Cómo leer los datos».
-- **Al quitar una prueba, mover lo que protegía además de lo que se va** (revisor de #449): la de la declaración de
-  accesibilidad era la única que exigía axe, 44 px, la pasada a 1280 y el foco tapado en el humo; ahora `TestHumoAccesibilidad`.
+- **Al quitar una prueba, mover lo que protegía** (revisor de #449): axe, 44 px, 1280 y foco tapado, en `TestHumoAccesibilidad`.
+- **`.app` no se desplaza** (#461): las capas de Leaflet sobresalen (scrollHeight 1142 de 800) y con `overflow: hidden` un foco
+  lo desplazaba. `overflow: clip`; el humo lo fuerza con un bloque alto en cada pestaña (`comprobar_app_quieta`).
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
@@ -63,8 +64,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
 - Un `summary` con `padding: 11px 0` mide 40 px (#404, CI en rojo): todo desplegable lleva `min-height: 44px` y flex; con flex el
   ▸ del navegador desaparece y se pone a mano (`::before`); y una tabla medida solo sin Texto grande (#404, probador): en eu con
-  Texto grande movía de lado toda Info. Toda tabla va en caja con `overflow-x: auto`, cabeceras que parten, y se mide en es/eu/en
-  a 360 y 390 con y sin Texto grande (`comprobar_precision_ancho`). Mirar el humo de accesibilidad antes de dar un PR por listo.
+  Texto grande movía de lado toda Info: toda tabla, en caja con `overflow-x: auto`, medida con y sin Texto grande a 360 y 390.
 - Dar por traducido el pie del mapa con el idioma en caliente (#403, revisor): Leaflet rehace su atribución y no pasa por
   `data-i18n` ni por `fijos`; se quedaba en castellano. Lo que pinta Leaflet (o un innerHTML que se rehace) escucha `garaiz:idioma`
   (`removeAttribution`/`addAttribution`). El castellano se vigila también **después** del cambio: `castellano_tras_cambio` del humo.
