@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Encuadre del viaje con los botones flotantes (0.98.3, #427)
+
+- **Qué:** frontend-mapa, #391 PR4. `apartarBotones` clasifica cada botón por su centro y no por su borde.
+- **Antes:** en eu a 360 sin ubicación, la píldora recibía un margen de 362 px en un mapa de 360.
+- **Revisor:** APROBADO. Midió también Texto grande.
+- **Probador:** APTO. Deja una propuesta que no bloquea: a 360, al desplegar una opción, el mapa no vuelve a encuadrar cuando la hoja crece. Ya pasaba en main.
+
 ## 19/12/2026 — Salida y destino distintos (0.98.2, #421)
 
 - **Qué:** frontend-cerca, #410 punto 3. Va después de #420.
