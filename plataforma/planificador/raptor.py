@@ -464,12 +464,18 @@ class Planificador:
         return [(self.coords[i], 0.0)] + [(self.coords[h], sep) for h, sep in self.hermanas.get(i, ())]
 
     def _planificar(self, lat_o, lon_o, lat_d, lon_d, salida, max_rondas=MAX_RONDAS, paradas_o=None, paradas_d=None,
-                    andar_poco=True):
-        """(los de la búsqueda principal, todos): los de andar poco no cuentan para buscar salidas siguientes."""
+                    andar_poco=True, salida_min=None):
+        """(los de la búsqueda principal, todos): los de andar poco no cuentan para buscar salidas siguientes. Los
+        principales, tal como salen de RAPTOR: subidos más cerca podrían salir antes que ``salida`` y la búsqueda de
+        la salida siguiente no avanzaría.
+
+        ``salida_min``: la hora pedida, desde la que se puede salir para subir al mismo vehículo en una parada más
+        cercana (``subir_cerca``); por defecto, ``salida``."""
         origen = self.acceso(lat_o, lon_o, paradas_o)
         destino = self.acceso(lat_d, lon_d, paradas_d)
-        resultados = self._buscar(origen, destino, salida, max_rondas)
-        principales = list(resultados)
+        desde = salida if salida_min is None else min(salida, salida_min)
+        principales = self._buscar(origen, destino, salida, max_rondas)
+        resultados = [self.subir_cerca(r, origen, desde) for r in principales]
         # RAPTOR solo optimiza llegada y transbordos: si lo mejor anda más de 400 m al principio o al final, se busca
         # también andando poco, para poder ofrecer el bus que llega algo después pero ahorra el paseo (#216).
         extremos = [t for r in resultados for t in (r.tramos[0], r.tramos[-1])]
@@ -478,9 +484,49 @@ class Planificador:
             corto_d = [x for x in destino if x[2] <= ANDAR_LIBRE_M] or destino
             if len(corto_o) < len(origen) or len(corto_d) < len(destino):
                 vistas = {firma(r) for r in resultados}
-                resultados = resultados + [r for r in self._buscar(corto_o, corto_d, salida, max_rondas)
+                resultados = resultados + [self.subir_cerca(r, origen, desde)
+                                           for r in self._buscar(corto_o, corto_d, salida, max_rondas)
                                            if firma(r) not in vistas]
         return principales, resultados
+
+    def subir_cerca(self, r, origen, salida_min):
+        """``r`` subiendo al primer vehículo en la parada de su recorrido más cercana al origen (#474).
+
+        RAPTOR recorre cada patrón desde la primera parada a la que se llega y solo cambia de parada de subida si en
+        otra se coge un viaje **anterior**: con el mismo viaje se queda la primera. En un recorrido en bucle eso
+        mandaba andar 500 m a Otxoki para coger el 33 que dos minutos después para en Txara II, al lado de casa; y,
+        en una salida siguiente, 1,1 km a Zubiaurre 70 porque a Basotxiki se llegaba 5 s tarde desde esa salida,
+        aunque saliendo medio minuto antes (y después de la hora pedida) se cogía el mismo 8. Aquí se mira cada
+        parada del mismo viaje antes de bajarse a la que se llega andando saliendo desde ``salida_min`` y se sube en
+        la que menos se anda (la llegada no cambia)."""
+        if len(r.tramos) < 2 or r.tramos[0].tipo != 'pie' or r.tramos[1].tipo != 'viaje' or not r.tramos[0].metros:
+            return r
+        viaje = r.tramos[1]
+        pat = self.patrones[viaje.patron]
+        v = pat['viajes'][viaje.viaje]
+        acceso = {}
+        for s, seg, m in origen:
+            if s not in acceso or m < acceso[s][1]:
+                acceso[s] = (seg, m)
+        mejor = None
+        for pos in range(viaje.i_baja):
+            s = pat['paradas'][pos]
+            if s not in acceso or (v['sube'] is not None and not v['sube'][pos]):
+                continue
+            seg, m = acceso[s]
+            if salida_min + seg > v['salidas'][pos]:
+                continue
+            clave = (m, -v['salidas'][pos])
+            if m < r.tramos[0].metros and (mejor is None or clave < mejor[0]):
+                mejor = (clave, pos, seg, m)
+        if mejor is None:
+            return r
+        _clave, pos, seg, m = mejor
+        sube = v['salidas'][pos]
+        nuevo = Tramo('viaje', self.ids[pat['paradas'][pos]], viaje.hasta, sube, viaje.llegada, patron=viaje.patron,
+                      viaje=viaje.viaje, i_sube=pos, i_baja=viaje.i_baja)
+        tramos = ([Tramo('pie', 'origen', nuevo.desde, sube - seg, sube, metros=m)] if m else []) + [nuevo] + r.tramos[2:]
+        return Itinerario(tramos[0].salida, r.llegada, tramos)
 
     def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None):
         """Hasta ``n`` itinerarios distintos: los de Pareto a esta hora y los de las salidas siguientes."""
@@ -489,7 +535,7 @@ class Planificador:
             # la búsqueda de andar poco, solo en la primera vuelta: repetirla en cada salida siguiente subía el coste
             # de la consulta un 50 %; lo que encuentra se retrasa al final (``_retrasar``)
             res, todos = self._planificar(lat_o, lon_o, lat_d, lon_d, desde, paradas_o=paradas_o, paradas_d=paradas_d,
-                                          andar_poco=vuelta == 0)
+                                          andar_poco=vuelta == 0, salida_min=salida)
             for r in todos:
                 vistas.setdefault(firma(r), r)
             # una espera de transbordo de más de una hora no cuenta para el corte, pero sí para buscar la salida
