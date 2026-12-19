@@ -115,7 +115,7 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
     if (!caja || document.body.dataset.vista !== 'favoritos') return;
     orden = [...guardadas];
     caja.innerHTML = orden.length ? htmlTusParadas(orden, html, estado.yo)
-      : hayLineas?.() ? htmlNotaVacia(t('Tus paradas'), t('Toca la ★ en una parada para tenerla aquí.')) : '';
+      : hayLineas?.() ? htmlNotaVacia(t('Tus paradas'), t('Pulsa la ★ en una parada para tenerla aquí.')) : '';
     // Tocar el nombre: al mapa, con su ficha (Favoritos cubre el mapa)
     caja.querySelectorAll('.tus-cab').forEach((b) => b.addEventListener('click', () => { abrirVista?.('mapa'); paradas.abrirParadaDe(orden[b.dataset.i]); }));
     caja.querySelectorAll('.estrella-parada').forEach((b) => b.addEventListener('click', () => quitarConDeshacer(guardadas.find((p) => p.id === b.dataset.id))));
