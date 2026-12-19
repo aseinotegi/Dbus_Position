@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Con la ubicación aproximada, ya no damos tiempos inventados (0.98.24, #447)
+
+frontend-cerca-1, tres vueltas. La 2 la bloqueó el revisor: `salidaPasada` comparaba con la salida de casa inventada y tachaba opciones que sí daban tiempo. En la 3, el probador vio que con la ubicación aproximada la tercera opción quedaba bajo la barra; el aviso pasa a una fila con «Afinar» y el sitio sale del mapa (133 px a 360×640, aceptable según el probador, parecido a otras apps). Decisiones del equipo (IA): «Afinar» abre Origen con el foco, como en Cerca; el origen plegado dice «≈ Tu zona». Propuestas que quedan: con letra grande en euskera el origen plegado se corta («≈ Inguruan» cabría) y con letra grande no caben las tres opciones a 360×640, con o sin este PR. Pendiente: borrar las dos claves viejas de i18n.
+
 ## 19/12/2026 — La repetición dice qué es grabación y qué es de ahora (0.98.23, #445)
 
 frontend-fichas, cuatro vueltas. La 1 la bloqueó el revisor (`globalThis.idioma` no existe en el navegador). Tras la 2, el autor descubrió que en la repetición todo `/api/plan/*` viene del planificador de ahora, y rotular esas horas como «grabación» era falso. Decisión del equipo (IA), opción (a): «grabación» solo en lo grabado y una aclaración en la franja (vuelta 3); la píldora pierde la hora, que era de ahora (vuelta 4). Pendiente: mejorar el texto de la franja (empezar por la separación y no llamar «ahora» al reloj de la grabación), #462 (que el planificador sirva la grabación, para el estratega) y #464 (el marcador tapa el bus seguido). Se cierra #459 con esta opción. Lección para comun.md: editar un guion de cola mientras corre no lo para; hay que cortar el proceso.

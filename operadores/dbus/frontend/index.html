@@ -289,7 +289,7 @@
               <div class="adv-caja">
                 <div class="adv-linea" id="adv-desde-caja">
                   <label class="sr" for="adv-desde">Desde dónde</label><span class="adv-punto" aria-hidden="true"></span>
-                  <div class="adv-campo"><input id="adv-desde" type="search" enterkeyhint="search" autocomplete="off" placeholder="Desde dónde"></div>
+                  <div class="adv-campo"><input id="adv-desde" type="search" enterkeyhint="search" autocomplete="off" placeholder="Desde dónde"><span class="adv-corto" id="adv-desde-corto" aria-hidden="true"></span></div>
                 </div>
                 <div class="adv-linea">
                   <label class="sr" for="adv-hasta">A dónde</label><span class="adv-cuadro" aria-hidden="true"></span>
@@ -341,6 +341,11 @@
                 </details>
                 <p class="nota adv-nota" id="adv-nota" role="status" aria-live="polite" tabindex="-1"></p>
                 <button type="button" class="adv-recargar" id="adv-actualizar" aria-label="Actualizar" title="Actualizar" hidden><span aria-hidden="true">↻</span></button>
+              </div>
+              <!-- #368: desde la zona aproximada, un aviso fijo en una línea con «Afinar» a su derecha (región viva siempre en el documento) -->
+              <div class="adv-aprox-fila">
+                <p class="nota adv-aprox" id="adv-aprox" role="status"></p>
+                <button type="button" class="boton-borde adv-aprox-afinar" id="adv-aprox-afinar" hidden>Afinar</button>
               </div>
               <ol class="adv-lista" id="adv-lista"></ol>
               <!-- #236: el aviso de que algo caducó, para el lector, una sola vez (↻ está en la cabecera de la hoja) -->

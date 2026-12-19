@@ -5,6 +5,7 @@ import { nombreLugar } from './cerca.js';
 import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
 import { leerLS, svgExtremo } from './util.js';
+import { pedirDonde } from './origen.js';
 import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
@@ -219,6 +220,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     pararRevision();
     v.datos = null; v.abierta = -1; v.limites = null;
     $p('#adv-lista').innerHTML = '';
+    $p('#adv-aprox').textContent = ''; $p('#adv-aprox-afinar').hidden = true; $p('#adv-desde-corto').textContent = '';
     $p('#adv-honesta').textContent = '';
     $p('#adv-siguiente').hidden = true;
     capaPlan.clearLayers();
@@ -229,6 +231,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
+    $p('#adv-aprox').textContent = v.aprox ? t('Salida aproximada') : '';
+    $p('#adv-aprox-afinar').hidden = !v.aprox;
+    $p('#adv-desde-corto').textContent = v.aprox ? t('≈ Tu zona') : '';     // plegada, el origen aproximado cabe entero (probador de #447)
   }
   function pintar(d, aviso) {
     const its = ordenarOpciones(d.itinerarios);          // por llegada; la fila, el detalle y el mapa usan los mismos índices
@@ -247,6 +252,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   }
 
   // La lista envejece (#236): cada 30 s se marcan las que ya no dan tiempo sin cambiar el alto de ninguna fila (la L3 se oculta); ↻ cambia de color
+  // «Afinar» del aviso de la zona aproximada (#368): el mismo camino que el de Cerca, «¿Dónde estás?» en Origen
+  $p('#adv-aprox-afinar').addEventListener('click', () => pedirDonde('afinar'));
   const actualizar = $p('#adv-actualizar'), revision = crearRevision(() => marcarPasadas());
   actualizar.addEventListener('click', async () => {
     if (actualizar.ariaBusy) return;
@@ -263,7 +270,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     const ahora = ahoraEn(), antes = actualizar.classList.contains('caducada');
     let alguna = false;
     document.querySelectorAll('#adv-lista .adv-fila').forEach((b) => {
-      const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora);
+      const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora, v.aprox);
       alguna ||= pasada;
       if (b.classList.contains('adv-pasada') === pasada) return;
       b.classList.toggle('adv-pasada', pasada);

@@ -5,7 +5,7 @@
 import { esc, color, metros, distHaversine, varsPlaca, oido } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes } from './carga.js';
-import { lugarValido, origenDe, claveOrigen, textoPrecision, pedirDonde, crearUbicacion } from './origen.js';
+import { lugarValido, origenDe, claveOrigen, pedirDonde, crearUbicacion } from './origen.js';
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
 export const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
@@ -212,7 +212,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     nota.classList.toggle('etiqueta', callada);
     nota.classList.toggle('sr', callada);
     const quien = o.tipo === 'lugar' ? textoCercaDe(o) : t(o.simulada ? 'Desde el punto elegido' : 'Cerca de ti');
-    if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: textoPrecision(o.precision) })); }
+    if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Ubicación aproximada: paradas de tu zona')); }     // #368: sin metros; «Afinar», debajo
     avisoCerca(callada ? quien : t('No hay paradas de los operadores activos.'));
   }
 
