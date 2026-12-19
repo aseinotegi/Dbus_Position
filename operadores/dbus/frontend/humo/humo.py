@@ -391,6 +391,23 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
+# #461: con texto grande, tras abrir «Acerca de los datos» en Cerca, `.app` quedaba desplazado (la cabecera fuera de la pantalla y un
+# hueco bajo la barra) y no volvía. Lo que lo desplazaba (un foco o un scrollIntoView, según el momento) no se repetía siempre: se
+# comprueba lo que no debe pasar nunca, que `.app` se desplace aunque algo lo intente, y que la cabecera y la barra sigan en su sitio
+JS_APP_QUIETA = """() => { const app = document.querySelector('.app'), antes = app.scrollTop;
+  const alto = Object.assign(document.createElement('div'), { style: 'height: 3000px; flex: none' });     // algo que sobresale, siempre
+  app.append(alto); app.scrollTop = 400; const tras = app.scrollTop; app.scrollTop = antes; alto.remove();
+  const cab = document.querySelector('.cabecera, header').getBoundingClientRect(), barra = document.querySelector('.barra-pestanas')?.getBoundingClientRect();
+  return { antes, tras, cabecera: Math.round(cab.top), barra: barra && barra.height ? Math.round(innerHeight - barra.bottom) : 0 }; }"""
+
+
+def comprobar_app_quieta(pag, donde):
+    m = pag.evaluate(JS_APP_QUIETA)
+    if m['antes'] or m['tras'] or m['cabecera'] < 0 or m['barra'] > 1:
+        return [f'La página se desplaza ({donde}): la cabecera sale de la pantalla o queda un hueco bajo la barra ({m})']
+    return []
+
+
 def castellano_tras_cambio(pag, lengua):
     mal = pag.evaluate(JS_VISIBLE, CASTELLANO.pattern) + pag.evaluate(JS_CREDITOS, CASTELLANO.pattern)
     return [f'Idioma: tras cambiar a «{lengua}» sin recargar, sigue en castellano: «{x}»' for x in dict.fromkeys(mal)]
@@ -1186,12 +1203,17 @@ JS_PUNTO_ESCRITORIO = """(() => {
 
 
 LEYENDA_TRENES = {'es': ('Posición GPS', 'Posición estimada'), 'eu': ('GPS kokapena', 'Kalkulatutako kokapena'), 'en': ('GPS position', 'Estimated position')}
+FICHA_TREN_ESTIMADO = {'es': 'Posición estimada con su horario y su retraso real', 'eu': 'Ordutegitik eta benetako atzerapenetik kalkulatutako kokapena',
+                       'en': 'Position estimated from its timetable and actual delay'}
 
 
 def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
     """#331 (pieza 6): en el Mapa, a 360 y 1280 px, un tren con GPS (Renfe) y uno estimado (Euskotren): el estimado lleva «≈» y la placa
-    discontinua, el de GPS no, y la leyenda dice las dos cosas en su idioma. Sin trenes con GPS, la leyenda no dice «GPS»."""
+    discontinua, el de GPS no. Orden #444: nada flotante sobre el mapa dice «Posición GPS» ni «Posición estimada» (la pastilla se leía como
+    un aviso de tu ubicación); al tocar el tren estimado, su ficha lo explica en su idioma."""
     gps, estimada = LEYENDA_TRENES[lengua]
+    explicacion = FICHA_TREN_ESTIMADO[lengua]
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     tren = SALIDAS['/api/plan/vehiculos']['vehiculos'][0]
     renfe = {**tren, 'grupo': 'renfe', 'linea': 'C1', 'destino': 'Irun', 'operador': 'Renfe', 'lat': ORIGEN[0] - 0.001, 'viaje': 'r1', 'fuente': 'gps',
              'hacia_siguiente': None}
@@ -1216,18 +1238,25 @@ def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
             pag.evaluate(f"() => __mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16, {{ animate: false }})")
             pag.wait_for_selector('.tren-mapa.estimada', timeout=10000)
             pag.wait_for_timeout(800)
-            m = pag.evaluate("""() => { const l = document.querySelector('#leyenda-trenes'); const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
-              return { leyenda: l.hidden ? null : l.innerText, visible: !!l.checkVisibility?.(), estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
+            m = pag.evaluate("""() => { const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
+              return { leyenda: !!document.querySelector('#leyenda-trenes, .leyenda-trenes'), texto: document.body.innerText,
+                       estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
             con_gps = len(trenes) > 1
-            if not m['visible'] or not m['leyenda'] or estimada not in m['leyenda']:
-                fallos.append(f'{donde}: la leyenda no dice «{estimada}» con un tren estimado a la vista ({m})')
-            elif (gps in m['leyenda']) != con_gps:
-                fallos.append(f'{donde}: la leyenda {"no " if con_gps else ""}dice «{gps}» ({m})')
+            if m.pop('leyenda') or any(x in m['texto'] for x in (gps, estimada)):
+                fallos.append(f'{donde}: hay una leyenda flotante «{estimada}»/«{gps}» sobre el mapa (#444)')
+            m.pop('texto')
             if not m['estimadas'] or not all(x.startswith('≈') for x in m['estimadas']) or any('≈' in x for x in m['gps']) or con_gps != bool(m['gps']):
                 fallos.append(f'{donde}: el tren estimado no lleva «≈» o el de GPS sí ({m})')
             if capturas:
                 Path(capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}.png')
+            pag.locator('.tren-mapa.estimada').first.click()
+            try:
+                pag.wait_for_function('(t) => document.body.innerText.includes(t)', arg=explicacion, timeout=5000)
+            except PlaywrightTimeout:
+                fallos.append(f'{donde}: al tocar el tren estimado, su ficha no dice «{explicacion}»')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}-ficha.png')
         except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
             fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
         ctx.close()
@@ -5501,6 +5530,7 @@ def main(argv=None) -> int:
                 # Con «Acerca de los datos» desplegado, nada en castellano en ninguna pestaña
                 pag.evaluate("document.querySelector('details.acerca').open = true")
                 fallos += [f'sin traducir al {a.lengua} ({vista}): «{x}»' for x in pag.evaluate(JS_VISIBLE, CASTELLANO.pattern)]
+            fallos += comprobar_app_quieta(pag, f'{vista}, {a.lengua}, {a.ancho} px{", texto grande" if a.texto_grande else ""}')    # #461
             if a.capturas:
                 Path(a.capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{a.capturas}/{a.lengua}-{vista}.png')
@@ -5533,6 +5563,8 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
+            fallos += comprobar_bienvenida_446(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_bienvenida_ahora_no(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
@@ -5540,6 +5572,8 @@ def main(argv=None) -> int:
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             if a.lengua == 'eu':       # #431, en una sola lengua: el humo va justo de tiempo en la CI (25 min)
                 fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, alto=640)
+            for ancho, alto in VENTANAS_IPHONE:     # #444-1: el viaje del director en su iPhone, sin ubicación
+                fallos += comprobar_viaje_costa(nav, base, cache, a.lengua, ancho, alto, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, True, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
@@ -5583,7 +5617,7 @@ def main(argv=None) -> int:
             fallos += comprobar_caja_386(nav, base, cache, a.lengua, a.capturas)    # #386 (2 y 4)
             for grande in (False, True):
                 fallos += comprobar_resultados_387(nav, base, cache, a.lengua, grande, a.capturas)    # #387
-            fallos += comprobar_precision_ancho(nav, base, cache, a.lengua, a.capturas)    # #316
+            fallos += comprobar_info_ancho(nav, base, cache, a.lengua, a.capturas)    # #316, #444
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
@@ -6193,6 +6227,118 @@ def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, gr
     return fallos
 
 
+# #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
+# la salida y el destino bajo la hoja, lo que quedaba a la vista era el mar
+COSTA_DESDE = {'valor': 'TX2', 'id': 'TX2', 'nombre': 'Txara II', 'municipio': 'Donostia', 'tipo': 'parada', 'lat': 43.3112, 'lon': -1.9595, 'operadores': ['Dbus']}
+COSTA_HASTA = {'valor': 'PSP', 'id': 'PSP', 'nombre': 'Pasai San Pedro', 'municipio': 'Pasaia', 'tipo': 'parada', 'lat': 43.3234, 'lon': -1.9236, 'operadores': ['Dbus']}
+# Ventanas de Safari en el iPhone con sus barras (lo que queda para la página): 15 Pro, 12–14, SE / mini, y el Android pequeño de siempre
+VENTANAS_IPHONE = ((393, 659), (390, 664), (375, 553), (360, 640))
+PANTALLA_BAJA = 600      # por debajo, basta con que la salida y el destino queden enteros a la vista, aunque la franja mida menos de 160 px
+
+
+def comprobar_viaje_costa(nav, base, cache, lengua, ancho, alto, capturas=None):
+    """#444-1: sin ubicación, con un viaje calculado y la lista de resultados abierta (sin tocar ninguna opción), la salida y el destino
+    se ven enteros en la franja del mapa entre la cabecera y la hoja, sin nada encima (la píldora, la «i», otra marca); también con una
+    opción abierta. En pantallas de 600 px o más, la franja mide al menos 160 px (como en «¿a dónde vas?»); en las más bajas basta con
+    que los dos marcadores quepan enteros."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'viaje junto a la costa ({lengua}, {ancho}×{alto}, sin ubicación)'
+    a, b = (COSTA_DESDE['lat'], COSTA_DESDE['lon']), (COSTA_HASTA['lat'], COSTA_HASTA['lon'])
+
+    def it(sale):
+        lugar = lambda n, q: {'id': n, 'nombre': n, 'lat': q[0], 'lon': q[1]}
+        medio = ((a[0] + b[0]) / 2 + 0.002, (a[1] + b[1]) / 2)
+        return {'salida': sale, 'llegada': '18:31', 'duracion_min': 25, 'transbordos': 0, 'caminando_m': 300, 'con_tiempo_real': 0, 'vehiculos': 1,
+                'etiqueta': None, 'tramos': [
+                    {'tipo': 'pie', 'desde': lugar('origen', a), 'hasta': lugar('Txara II', a), 'salida': sale, 'llegada': sale, 'minutos': 2, 'metros': 150, 'trazo': [list(a), list(a)]},
+                    {'tipo': 'viaje', 'desde': lugar('Txara II', a), 'hasta': lugar('Pasai San Pedro', b), 'salida': sale, 'llegada': '18:29', 'minutos': 22,
+                     'modo': 'bus', 'modo_texto': 'Bus', 'linea': '29', 'color': '#00843d', 'operador': 'Dbus', 'destino_linea': 'Pasai San Pedro',
+                     'paradas': 12, 'trazo': [list(a), list(medio), list(b)], 'intermedias': [], 'tiempo_real': None},
+                    {'tipo': 'pie', 'desde': lugar('Pasai San Pedro', b), 'hasta': lugar('destino', b), 'salida': '18:29', 'llegada': '18:31', 'minutos': 2, 'metros': 150, 'trazo': [list(b), list(b)]}]}
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get('q', [''])[0].lower()
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': [COSTA_HASTA] if q.startswith('pas') else [COSTA_DESDE]}
+        elif ruta == '/api/plan/planificar':
+            cuerpo = {'fecha': '2099-01-01', 'hora': '18:00', 'desde': {'nombre': 'Txara II', 'lat': a[0], 'lon': a[1]},
+                      'hasta': {'nombre': 'Pasai San Pedro', 'lat': b[0], 'lon': b[1]}, 'tiempo_real': None,
+                      'itinerarios': [it('18:06'), it('18:21'), it('18:36')]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua, permissions=[])
+    pag = ctx.new_page()
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                        "localStorage.setItem('plataforma.paradas', '[]');")
+
+    def a_la_vista(paso):
+        pag.wait_for_timeout(900)          # la hoja sube o baja (0,2 s), se para y el mapa se encuadra una vez (#431)
+        m = pag.evaluate(JS_VIAJE_A_LA_VISTA)
+        extremos = pag.evaluate("""() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+          const cab = r('.cabecera'), hoja = r('#hoja-buses'), arriba = cab && cab.height ? cab.bottom : 0, abajo = hoja && hoja.height ? hoja.top : innerHeight;
+          // ¿Algo encima? ● y ■ no reciben toques (interactive: false), así que elementFromPoint da lo que hay debajo o encima de ellos: el
+          // fondo del mapa o el trazado no tapan; sí la píldora, la «i», cualquier control, una ventana, otra marca o lo de fuera del mapa
+          const mapa = document.querySelector('#mapa');
+          const tapa = (x, y) => { const a = document.elementFromPoint(x, y);
+            if (!a) return null;
+            const o = !mapa.contains(a) ? a : a.closest('.leaflet-control, .leaflet-popup, .leaflet-marker-icon');
+            return o ? (o.id || [...o.classList].filter((c) => !c.startsWith('leaflet-z')).slice(0, 2).join('.') || o.tagName) : null; };
+          return [...document.querySelectorAll('.plan-extremo')].map((e) => e.getBoundingClientRect()).filter((b) => b.width)
+            .map((b) => ({ dentro: b.top >= arriba - 1 && b.bottom <= abajo + 1 && b.left >= -1 && b.right <= innerWidth + 1, caja: [b.left, b.top, b.width, b.height].map(Math.round),
+              tapan: [...new Set([[.5, .5], [.25, .25], [.75, .25], [.25, .75], [.75, .75]].map(([fx, fy]) => tapa(b.left + b.width * fx, b.top + b.height * fy)).filter(Boolean))] })); }""")
+        franja = m['abajo'] - m['arriba']
+        if len(extremos) < 2 or not all(e['dentro'] for e in extremos) or m['fuera']:
+            fallos.append(f'{donde}: la salida y el destino no se ven enteros entre la cabecera y la hoja ({paso}): {m}, extremos {extremos}')
+        elif any(e['tapan'] for e in extremos):
+            fallos.append(f'{donde}: la salida o el destino quedan tapados ({paso}): {[e for e in extremos if e["tapan"]]}')
+        elif alto >= PANTALLA_BAJA and franja < 160:
+            fallos.append(f'{donde}: la franja del mapa con el viaje mide {franja} px, menos de 160 ({paso}): {m}')
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-444-{lengua}-{ancho}x{alto}-{paso.split(":")[0].replace(" ", "-")}.png')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.fill('#adv-hasta', 'pas')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_selector('#adv-desde', state='visible', timeout=3000)
+        pag.fill('#adv-desde', 'txa')
+        pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-desde .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length > 0", timeout=8000)
+        a_la_vista('resultados: la lista abierta')
+        tocar(pag, '#adv-fila-0')
+        pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
+        a_la_vista('opción abierta')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({e})')
+    ctx.close()
+    return fallos
+
+
 def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     """#366: seguir un bus y la chincheta con la misma regla del historial (capa.js: marca con id, nunca back()). Se entra desde otra
     página para ver si algo «saca» de la app. 1) dejar de seguir y abrir la chincheta en el mismo manejador: sigue abierta y Atrás la
@@ -6570,20 +6716,20 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
 
 
 
-# #316 (probador de #404): «Cómo de bien acertamos» cabe en el móvil. A 360 px en euskera con Texto grande la tabla por antelación medía
-# 349 px en un hueco de 316 y movía de lado toda la vista de Información. Ni la vista ni la tabla se salen, a 360 y 390, con y sin Texto grande
-JS_PRECISION_ANCHO = """() => { const v = document.querySelector('#vista-info'), s = document.querySelector('#info-precision'),
-  t = document.querySelector('#precision-tabla'), c = t.parentElement;
-  return { vista: v.scrollWidth - v.clientWidth, tabla: Math.round(t.getBoundingClientRect().width), hueco: Math.round(s.getBoundingClientRect().width),
-    caja: c.scrollWidth - c.clientWidth, visible: !s.hidden && !t.hidden }; }"""
+# #316 (probador de #404): Información cabe en el móvil. A 360 px en euskera con Texto grande la tabla de precisión movía de lado toda la
+# vista. La tabla se fue (#444), pero la vista sigue sin poder moverse de lado: a 360 y 390, con y sin Texto grande, en su idioma
+JS_INFO_ANCHO = """() => { const v = document.querySelector('#vista-info');
+  return { vista: v.scrollWidth - v.clientWidth, visible: !v.hidden,
+    anchos: [...v.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).slice(0, 3)
+      .map((e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.'))) }; }"""
 
 
-def comprobar_precision_ancho(nav, base, cache, lengua, capturas=None):
+def comprobar_info_ancho(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     for ancho in (360, 390):
         for grande in (False, True):
-            donde = f'precisión en Información ({lengua}, {ancho} px{", texto grande" if grande else ""})'
+            donde = f'Información a lo ancho ({lengua}, {ancho} px{", texto grande" if grande else ""})'
             antes = len(fallos)
             ctx = nav.new_context(viewport={'width': ancho, 'height': 740}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
             pag = ctx.new_page()
@@ -6591,17 +6737,21 @@ def comprobar_precision_ancho(nav, base, cache, lengua, capturas=None):
                                                 content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
             pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=404, content_type='application/json', body='{}'))
             pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-            pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
-            pag.goto(f'{base}/index.html?info=precision', wait_until='load')
+            pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');"
+                                f"localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
+            pag.goto(f'{base}/index.html', wait_until='load')
             try:
-                pag.wait_for_selector('#precision-tabla:not([hidden])', timeout=8000)
-                pag.locator('#precision-tabla').scroll_into_view_if_needed()
+                pag.wait_for_function('() => !!window.estado', timeout=15000)
+                if pag.is_visible('#bienvenida-todo'):
+                    pag.click('#bienvenida-todo')
+                pag.click('.pestana-app[data-vista="info"]')
+                pag.wait_for_selector('#vista-info:not([hidden])', timeout=5000)
                 pag.wait_for_timeout(200)
-                m = pag.evaluate(JS_PRECISION_ANCHO)
-                if m['vista'] > 1 or m['caja'] > 1 or m['tabla'] > m['hueco'] + 1:
-                    fallos.append(f'{donde}: la tabla no cabe o mueve de lado la vista ({m})')
+                m = pag.evaluate(JS_INFO_ANCHO)
+                if m['vista'] > 1 or m['anchos']:
+                    fallos.append(f'{donde}: algo se sale y mueve de lado la vista ({m})')
                 if capturas and grande:
-                    pag.screenshot(path=f'{capturas}/precision-{lengua}-{ancho}-grande-tabla.png')
+                    pag.screenshot(path=f'{capturas}/info-{lengua}-{ancho}-grande.png', full_page=True)
             except PlaywrightTimeout as e:
                 fallos.append(f'{donde}: {e}')
             ctx.close()
@@ -6686,6 +6836,17 @@ def comprobar_resultados_387(nav, base, cache, lengua, grande=False, capturas=No
             fallos.append(f'{donde}: a la vista, {"2 opciones enteras y la tercera asomando" if grande else "3 opciones enteras"} ({m})')
         if m['titulo'] or not m['unaLinea'] or m['editando']:
             fallos.append(f'{donde}: sin título y con la caja en una línea ({m})')
+        # #446 (repaso del probador, 4): plegada, el destino se ve por lo que lo distingue (sin «Donostia-San Sebastián» delante) y con sitio
+        corto = ev("""(grande) => { const c = document.querySelector('#adv-hasta-corto'), d = document.querySelector('#adv-desde');
+          if (!c) return { visible: false, texto: '' };
+          const r = c.getBoundingClientRect();
+          const lienzo = document.createElement('canvas').getContext('2d'); lienzo.font = getComputedStyle(c).font;
+          const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, mide = (x) => Math.ceil(lienzo.measureText(x).width * z);
+          return { texto: c.textContent, visible: c.checkVisibility(), ancho: Math.round(r.width), necesita: mide(grande ? 'Amara Gelt' : 'Amara Geltokia'),
+            origenCabe: d.scrollWidth <= d.clientWidth + 1, oculto: c.getAttribute('aria-hidden') }; }""", grande)     # con el texto grande, al menos «Amara Gelt…»
+        if (not corto['visible'] or not corto['texto'].startswith('Amara Geltokia') or corto.get('ancho', 0) < corto.get('necesita', 1) or corto.get('oculto') != 'true'
+                or (not grande and not corto.get('origenCabe'))):
+            fallos.append(f'{donde}: con la caja plegada, el destino enseña lo que lo distingue («Amara Geltokia…») y el origen cabe ({corto})')
         if m['alAsa'] > 40:
             fallos.append(f'{donde}: la caja queda a {m["alAsa"]} px del borde de la hoja (sin el hueco de unos 40 px de antes)')
         # El desplegable con teclado: Enter abre, Escape cierra con el foco en el botón; Tab llega a las opciones y Enter elige
@@ -7417,6 +7578,137 @@ def comprobar_viaje_al_volver(nav, base, cache, lengua, capturas=None):
         foto('error')
     ctx.close()
     print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+def comprobar_bienvenida_446(nav, base, cache, lengua, capturas=None):
+    """#446 (repaso como usuario nuevo de #415, puntos 2 y 3), a 360×640 y con toques. (1) Al abrir, el foco no cae en una opción (su
+    anillo hacía creer que Dbus ya estaba elegido) y «Ver el mapa», sin nada elegido, dice qué falta en vez de salir gris y mudo; «Ver todo»
+    se ve sin desplazar. (2) Con la bienvenida abierta, tocar «Info» en la barra no cambia nada (antes marcaba la pestaña y la pantalla
+    seguía igual): es un <dialog> modal, también al cruzar los 900 px con ella abierta (899→1000, tableta que gira). Al elegir y pulsar «Ver el mapa» se cierra y la barra vuelve a responder.
+    axe sobre la bienvenida abierta, sin violaciones graves."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, retenidas, donde = [], [], f'bienvenida clara ({lengua}, 360×640)'
+    ctx, pag = _contexto_carga(nav, base, cache, lengua, 360, lambda r, *_: retenidas.append(r), geo=False)
+    pag.set_viewport_size({'width': 360, 'height': 640})
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    ev = pag.evaluate
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+        pag.wait_for_timeout(300)
+        a = ev("""() => { const f = document.activeElement, v = document.querySelector('#bienvenida-ver'), todo = document.querySelector('#bienvenida-todo').getBoundingClientRect();
+          return { foco: f.id || f.className, opcion: !!f.closest('.opcion'), texto: v.textContent.trim(), falta: t('Elige uno o más'),
+                   aria: v.getAttribute('aria-disabled'), disabled: v.disabled, todoAbajo: Math.round(todo.bottom), alto: innerHeight }; }""")
+        if a['opcion']:
+            fallos.append(f'{donde}: al abrir, el foco cae en una opción ({a["foco"]}): parece elegida sin estarlo')
+        if (a['texto'], a['aria'], a['disabled']) != (a['falta'], 'true', False):
+            fallos.append(f'{donde}: sin nada elegido, el botón no dice qué falta (texto «{a["texto"]}», aria-disabled {a["aria"]}, disabled {a["disabled"]})')
+        if a['todoAbajo'] > a['alto']:
+            fallos.append(f'{donde}: «Ver todo» queda bajo el borde ({a["todoAbajo"]} > {a["alto"]} px): hay que desplazar para verlo')
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-cerca-2-bienvenida-{lengua}-1-abrir.png')
+        if not ev('!!window.axe'):
+            pag.add_script_tag(content=axe_verificado(cache))
+        fallos.extend(f'{donde}: axe {v["impacto"]} {v["id"]} ×{v["n"]}: {v["nodos"]}' for v in ev(JS_AXE) if v['impacto'] in ('serious', 'critical'))
+        # (2) donde estaba «Info» ya no hay pestaña (lo tapa la bienvenida), es modal y el tabulador no sale del diálogo. También al
+        # cruzar los 900 px con ella abierta (revisor 2 de #452: hoja.js reescribía el `inert` y lo de fuera volvía a responder)
+        def modal_y_encerrada(cuando):
+            caja = pag.locator('.pestana-app[data-vista="info"]').bounding_box()
+            b = ev("""([x, y]) => { const e = document.elementFromPoint(x, y), m = document.querySelector('#btn-mas').getBoundingClientRect(),
+                     f = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2);
+              return { tapa: !!e?.closest('#bienvenida'), tapaMas: !f || !!f.closest('#bienvenida'), modal: document.querySelector('#bienvenida').matches(':modal') }; }""",
+                   [caja['x'] + caja['width'] / 2, caja['y'] + caja['height'] / 2])
+            if b != {'tapa': True, 'tapaMas': True, 'modal': True}:
+                fallos.append(f'{donde}, {cuando}: con la bienvenida abierta, lo de fuera se puede tocar o no es modal ({b})')
+            fuera = []
+            for _ in range(14):
+                pag.keyboard.press('Tab')
+                if not ev("document.activeElement === document.body || !!document.activeElement.closest('#bienvenida')"):   # el body: el foco sale a la barra del navegador
+                    fuera.append(ev("document.activeElement.id || document.activeElement.className || document.activeElement.tagName"))
+            if fuera:
+                fallos.append(f'{donde}, {cuando}: con el tabulador, el foco sale de la bienvenida ({fuera[:3]})')
+        modal_y_encerrada('al abrir')
+        for antes, despues, cuando in (((899, 800), (1000, 800), 'de 899 a 1000 px'), ((820, 1180), (1180, 820), 'tableta que gira'),
+                                       ((1180, 820), (820, 1180), 'tableta que vuelve')):
+            pag.set_viewport_size({'width': antes[0], 'height': antes[1]})
+            pag.wait_for_timeout(250)
+            pag.set_viewport_size({'width': despues[0], 'height': despues[1]})
+            pag.wait_for_timeout(400)
+            modal_y_encerrada(cuando)
+        pag.set_viewport_size({'width': 360, 'height': 640})
+        pag.wait_for_timeout(300)
+        vista = ev("() => ({ vista: document.body.dataset.vista || 'mapa', marcada: document.querySelector('.pestana-app[aria-current=\"page\"]')?.dataset.vista })")
+        if vista != {'vista': 'mapa', 'marcada': 'mapa'}:
+            fallos.append(f'{donde}: con la bienvenida abierta cambió la pestaña ({vista})')
+        pag.locator('#bienvenida-ver').tap(force=True, timeout=5000)    # sin elegir (aria-disabled: Playwright no lo toca sin force): no cierra
+        if ev("document.querySelector('#bienvenida').hidden"):
+            fallos.append(f'{donde}: «Ver el mapa» sin nada elegido cierra la bienvenida')
+        tocar(pag, '.opcion[data-grupo="dbus"]')
+        c = ev("""() => { const v = document.querySelector('#bienvenida-ver'); return { texto: v.textContent.trim(), ver: t('Ver el mapa'), aria: v.getAttribute('aria-disabled') }; }""")
+        if (c['texto'], c['aria']) != (c['ver'], 'false'):
+            fallos.append(f'{donde}: con Dbus elegido, el botón no vuelve a «{c["ver"]}» ({c})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-2-bienvenida-{lengua}-2-elegido.png')
+        tocar(pag, '#bienvenida-ver')
+        pag.wait_for_selector('#bienvenida', state='hidden', timeout=3000)
+        tocar(pag, '.pestana-app[data-vista="info"]')
+        pag.wait_for_function("document.body.dataset.vista === 'info'", timeout=3000)
+        if ev("document.querySelector('#bienvenida').matches(':modal') || document.querySelector('.cabecera').inert || document.querySelector('.barra-pestanas').inert"):
+            fallos.append(f'{donde}: al cerrar la bienvenida, sigue modal o la cabecera o la barra siguen inertes')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    for r in retenidas:
+        try:
+            r.abort()
+        except Exception:     # la página ya se cerró: nada que soltar
+            pass
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+def comprobar_bienvenida_ahora_no(nav, base, cache, lengua, capturas=None):
+    """#446 (probador de #452 y decisión del equipo): Escape y Atrás cierran la bienvenida a la primera, sin haber tocado nada, como «ahora
+    no»: queda `hidden` y sin modal, no se guarda ningún transporte, el foco va al selector de transportes y en la próxima carga se vuelve a
+    preguntar. Antes Escape se anulaba (y Chromium la cerraba igual a la primera, dejándola sin `hidden`) y Atrás no la cerraba. 360×640."""
+    from playwright.sync_api import Error as PlaywrightError
+    fallos, retenidas = [], []
+    for gesto in ('Escape', 'Atrás'):
+        donde = f'bienvenida «ahora no» ({lengua}, 360×640, {gesto})'
+        ctx, pag = _contexto_carga(nav, base, cache, lengua, 360, lambda r, *_: retenidas.append(r), geo=False)
+        pag.set_viewport_size({'width': 360, 'height': 640})
+        pag.on('pageerror', lambda e, donde=donde: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+            pag.wait_for_timeout(300)
+            if gesto == 'Escape':
+                pag.keyboard.press('Escape')
+            else:
+                pag.go_back(wait_until='commit')
+            pag.wait_for_timeout(500)
+            r = pag.evaluate("""() => { const d = document.querySelector('#bienvenida');
+              return { hidden: d.hidden, abierta: d.open, modal: d.matches(':modal'), guardado: localStorage.getItem('mapa.operadores'),
+                       foco: document.activeElement?.id || document.activeElement?.tagName, url: location.pathname }; }""")
+            if r != {'hidden': True, 'abierta': False, 'modal': False, 'guardado': None, 'foco': 'btn-operadores', 'url': '/index.html'}:
+                fallos.append(f'{donde}: no se cierra como «ahora no» ({r})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/frontend-cerca-2-bienvenida-{lengua}-ahora-no-{"escape" if gesto == "Escape" else "atras"}.png')
+            pag.reload(wait_until='load')
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+        except PlaywrightError as e:          # también si Atrás saca de la app (la página ya no está) o al recargar no vuelve a preguntar
+            fallos.append(f'{donde}: no se pudo recorrer, Atrás sale de la app o al recargar no vuelve a preguntar ({str(e).splitlines()[0]})')
+        for q in retenidas:
+            try:
+                q.abort()
+            except Exception:     # la página ya se cerró: nada que soltar
+                pass
+        retenidas.clear()
+        ctx.close()
+        print(f'{donde}: {len([f for f in fallos if donde in f])} fallos', flush=True)
     return fallos
 
 

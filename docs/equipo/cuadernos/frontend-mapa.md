@@ -2,8 +2,7 @@
 
 Zona: marcas y pilas de paradas, markercluster, burbujas de vehículos, trenes y vías, encuadre y zoom, ⌖.
 Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`, `movimiento.js` (regla en
-`docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`,
-`vias.js`, `centrar.js`, `chincheta.js`, `capa.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
+`docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`, `vias.js`, `centrar.js`, `chincheta.js`, `capa.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
@@ -14,7 +13,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
   con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
 - **Tren con GPS o estimado** (#331, pieza 6): por `fuente` de /api/plan/vehiculos; el estimado con «≈», placa discontinua e imagen tenue.
-  Leyenda abajo a la izquierda, solo con trenes a la vista y «GPS» solo si alguno lo trae; muestras en placas grises (lisa y discontinua).
+  Sin leyenda (orden #444): «Posición estimada» flotando en el mapa parecía hablar de ti; lo explican el `title` y la ficha del tren.
 - **Cabecera fija en la ventana de una parada** (probador de #412): `h3` `sticky` con `scroll-padding-top` (revisor, #426: con Shift+Tab la fila
   enfocada quedaba bajo ella, WCAG 2.4.11). Todo lo fijo dentro de algo que desplaza lleva su hueco; el humo lo recorre con el teclado.
   Y solo cuando desplaza (`leaflet-popup-scrolled`): en una ficha de 4 líneas el `sticky` se medía contra el mapa y el nombre bajaba al
@@ -35,7 +34,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
 - **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
   Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
-- **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): para probar «Fuera de Gipuzkoa», `setMaxBounds(null)`. Playwright no pulsa lo que
   tiene `aria-disabled="true"` (espera 30 s): `click()` desde `evaluate`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
@@ -57,6 +55,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Probar una función del humo importándola en un guion propio: estaba tras `if __name__` y la CI cayó (#355). Antes del push, `humo.py` de verdad.
 - Reencuadrar tras un gesto (#209: lo que mueve la app no es gesto) o en cada fotograma de la hoja (#431: 23 `fitBounds` con tirones). Uno con
   la hoja 120 ms quieta y `margenesVerticales` (nunca bajo la hoja); bajarla por falta de sitio escondía las opciones (#387, CI de #435).
+  **Probar con la ventana de Safari del iPhone** (#444: 393×659, 390×664, 375×553), no solo 360×640 y 390×844: `comprobar_viaje_costa`.
 - **Clasificar un botón por su borde y no por su centro** (PR4 de #391): la píldora «Aktibatu kokapena» empieza en la mitad izquierda a 360 y el
   encuadre del viaje le dio un margen izquierdo de 362 px; el viaje quedó bajo la hoja. Solo en eu sin ubicación: lo que mide textos, en las
   tres lenguas y con la píldora (`apartarBotones`; el humo de eu pasa también sin ubicación a 360).
@@ -71,6 +70,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   el operador da minutos en directo sin posición («Sin posición en directo»): la fila y el estado no pueden contradecirse.
 - **Recolocar lo que la persona mueve en cada dato nuevo** (revisor, #398 vuelta 4): `filaEntera` en cada `marcarFicha` devolvía la lista a la
   fila elegida mientras la persona bajaba. Se coloca al elegir o si cambia el estado, y nunca tras un desplazamiento suyo (`colocar`).
+  Tampoco al devolver el foco: `focus()` sube una fila cortada; con el texto grande, al cerrar Seguir la lista no volvía a su sitio (#458): `preventScroll`.
 - **Probar lo flotante solo en la pestaña Mapa** (revisor, #419): la franja la tapaban «Seleccionar en el mapa», «Activar ubicación» a 900 px y
   los paneles. Se mide en las cinco pestañas a 360, 900 y 1280 con `elementFromPoint` (`comprobar_franja_grabacion`), no con una lista.
 - **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un

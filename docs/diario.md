@@ -7,6 +7,65 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — El destino ya no se corta en los resultados (0.98.21, #453)
+
+frontend-cerca-1. El revisor bloqueó la vuelta 1: `nombreCorto` quitaba el municipio y confundía la estación de Anoeta con el pueblo, o dejaba «Geltokia» a secas. La vuelta 2 solo quita el municipio repetido al principio. Probado en conjunto con #447.
+
+## 19/12/2026 — La pantalla ya no se queda subida (0.98.20, #463)
+
+frontend-fichas. La causa no era la página sino `.app`: las capas del mapa sobresalen y, con `overflow: hidden`, un foco podía desplazarlo según el momento. `overflow: clip` lo impide. Queda acotar `comprobar_app_quieta` a menos de 900 px y el trabajo de humo con texto grande en la CI (operacion, #461).
+
+## 19/12/2026 — Seguir ya no mueve la lista al cerrar con texto grande (0.98.19, #460)
+
+frontend-mapa-1. El fallo era de la app (`focus()` sin `preventScroll` en la rama de Cerca de `cerrar()`), no del redondeo de la comprobación. La CI no lo veía porque no tiene humo con texto grande: va a #461 junto con otro fallo de texto grande que ya estaba en main.
+
+## 19/12/2026 — Escape o Atrás cierran la bienvenida como «ahora no» (0.98.18, #457)
+
+Decisión del equipo (IA) tras el APTO de #452, hecha por frontend-cerca-2. Falta probar el botón Atrás en la app de Android real.
+
+## 19/12/2026 — Información explica el ≈ de los trenes (0.98.17, #456)
+
+Propuestas del probador en #448 y #449, hechas por frontend-fichas. El párrafo de los ODS sigue esperando al director.
+
+## 19/12/2026 — Favoritos que se entienden (0.98.16, #454)
+
+frontend-fichas. Lleva dentro #331 (favoritos del dispositivo). El fallo del humo de Seguir con texto grande ya existía en main: va a #458.
+
+## 19/12/2026 — El humo del viaje junto a la costa mira que nada tape salida y destino (#455)
+
+Idea del revisor de #451: `comprobar_viaje_costa` exige además que ni la píldora, ni la «i», ni la hoja tapen ● y ■
+(`elementFromPoint` en cinco puntos). El revisor lo repitió contra un frontal que no aparta los botones (falla en las
+cuatro ventanas de iPhone) y con el del PR (32 de 32 bien). No cambia la app ni la versión.
+
+## 19/12/2026 — Bienvenida clara (0.98.15, #452, #446)
+
+frontend-cerca-2. El revisor bloqueó la vuelta 1: el `inert` de la bienvenida chocaba con el de `hoja.js` (#430) al
+cruzar los 900 px y el diálogo dejaba de ser modal. La vuelta 2 usa `<dialog>.showModal()`, e `inert` vuelve a tener
+un solo dueño. El probador da APTO, pero ve que Escape la cierra a la primera si no se ha tocado nada (protección de
+Chromium) y entonces no se guarda nada. Decisión del equipo (IA): Escape y atrás la cierran siempre como «ahora no»
+(se ve todo, no se guarda, se vuelve a preguntar) y el foco va al mapa; va en un PR pequeño de frontend-cerca-2.
+
+## 19/12/2026 — Información útil (0.98.14, #449, #444 punto 3)
+
+El revisor bloqueó la primera vuelta: al borrar la declaración se perdía la única prueba que obligaba al humo a pasar
+axe, y la cifra quedaba escrita a mano. En la segunda, el control pasa a `TestHumoAccesibilidad` y la frase se ata al
+JSON del evaluador (con 76 % falla). La frase pasa a «como mucho», que es lo que se mide. Probador APTO; propone dar
+sitio propio a la frase y explicar el «≈». El párrafo de los ODS (habla al jurado) queda para el director.
+
+## 19/12/2026 — Fuera «Posición estimada» (0.98.13, #448, #444 punto 2)
+
+frontend-mapa-2 quita la leyenda de trenes que el director leyó como aviso de su ubicación. Revisor APROBADO a la
+primera, probador APTO. El probador propone explicar el «≈» en la frase de la ficha y en Información: va a
+frontend-fichas detrás de Favoritos.
+
+## 19/12/2026 — Prueba del viaje del director junto a la costa (#451, #444 punto 1)
+
+El fallo de Txara II → Pasai San Pedro (la franja visible solo enseñaba el mar) tenía la misma causa que #431 y quedó
+arreglado en 0.98.12 (#435). #451 añade el humo con un viaje equivalente, sin ubicación, a 393×659, 390×664, 375×553 y
+360×640 en es, eu y en: con el código anterior a #435 falla en 24 de 24 comprobaciones (repetido por el revisor) y con
+main pasa. Por debajo de 600 px de alto basta con que salida y destino se vean enteros. No sube versión: no cambia la
+app. Sin WebKit en la Raspberry, «iPhone» es su ventana en Chromium. #439 (viaje largo a Oñati) sigue abierto.
+
 ## 19/12/2026 — El detalle que sale de Información se guarda para los premios (#444)
 
 La orden #444 deja Información con lo útil. El método de accesibilidad, la lista de lo que falta y el bloque de

@@ -14,9 +14,11 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
   **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`).
   **Lo que se esconde no se deduce de lo que queda** (revisor de #434; Q43): con `aprox`, «llegas» y la hora del bus. **Y no se usa por debajo**: `salidaPasada` tachaba con la salida inventada (revisor de #447): buscar cada uso del dato.
-- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`); tocar un campo → capa `od-editar`. Hora = `<details>` nativo.
-  Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
+- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`), destino con `nombreCorto` encima (#446) y origen aproximado «≈ Tu zona» (#447); tocar un campo → capa `od-editar`. Hora = `<details>` nativo. Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
+- **Bienvenida** (#446, `bienvenida.js`): `<dialog>` con `showModal()` (lo de fuera, inerte por el navegador); Escape y Atrás (capa `bienvenida`)
+  = «ahora no»: nada guardado, foco a `#btn-operadores`. **Chromium deja cerrar un modal con Escape a la primera aunque se anule `cancel`** (norma
+  HTML; probador de #452). Sin elegir, «Elige uno o más» (`aria-disabled`). Humo `comprobar_bienvenida_446` y `_ahora_no`.
 
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. Filas por llegada; cada 30 s, las pasadas (#247). **Respuestas viejas**: turno `v.pedida` (#217, #256). **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **Textos largos** (#209): 360–412 px, letra grande, eu real; ≥ 44 px. **`planifica.js`, tope de 400 líneas**: el encuadre del viaje está en `encuadreviaje.js` (#413); lo que crezca, a otro módulo.
@@ -27,30 +29,27 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **`i18n.js` en el tope de 400 líneas**: al retirar una pieza, quita sus textos. **Sin `accuracy` = imprecisa** (#295). Lector: `oido()` (util.js), «·» `aria-hidden`.
 
 ## Errores que no se repiten
-- **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
-  lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
-  buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
-  filas, `elementFromPoint` en cada una y que nada sea `fixed`/`sticky` dentro de `#adv-viaje`, a 360 px y letra grande.
-- **Los dobles del DOM de test_frontal son parciales** (#140): en código nuevo, propiedades (`ariaBusy`, `className`), nodos buscados al
-  usarlos y, en el arnés de app.js, nombres de nivel superior únicos (un módulo nuevo va en su lista; quita `export {…} from`).
-- **Región viva siempre en el documento** (si aparece con su texto, no se anuncia). Cifra y unidad con `\u00a0` (`\u2011` en «min-ko», #286).
-  Nada visible espera a una cadena de peticiones (#282, `comprobar_bienvenida_pronto` < 2,5 s; con la Raspberry cargada falla sola).
-- **Una capa cerrada con un botón deja su entrada «libre»; al reabrirla se reutiliza** (#387, la prueba de editar apilaba una por edición):
-  `capa.js` solo apila si otra capa abierta se abrió después. **Playwright, al tocar algo medio oculto, lo centra**: para medir el scroll de la app, `dispatch_event('click')`.
+- **Lo que aparece con el tiempo ocupa un sitio reservado; nunca se inserta ni flota sobre una lista** (#247, tres vueltas: «Actualizar» la bajaba
+  50 px, sticky tapaba la opción buena). El humo mide `top`, alto y `elementFromPoint` de TODAS las filas a 360 px y letra grande. **Un aviso nuevo
+  sobre las opciones se mide con las 3 opciones a 360×640 y 393×659** (probador de #447: aviso + «Afinar» en dos filas, 90 px; ahora una fila).
+- **Los dobles del DOM de test_frontal son parciales** (#140): propiedades (`ariaBusy`, `className`), nodos buscados al usarlos, nombres de
+  nivel superior únicos en el arnés de app.js. Su `stub` da `stub` para todo: subir por `parentElement` no acaba (#446; el doble, `parentElement: null`).
+- **REGLA: el atributo `inert` tiene un solo dueño** (revisor 2 de #452): `ponerDetras` (hoja.js) lo reescribe a ciegas al cruzar 900 px y soltaba el
+  de la bienvenida. Un modal nuevo, `<dialog>.showModal()`; probar abierto con 899→1000 y la tableta girando. **Región viva siempre en el documento**. Cifra y unidad con `\u00a0` (#286). Nada visible espera a una cadena de peticiones (#282, < 2,5 s).
+- **Una capa cerrada con un botón deja su entrada «libre»; al reabrirla se reutiliza** (#387, la prueba de editar apilaba una por edición): `capa.js` solo apila si otra capa abierta se abrió después. **Playwright, al tocar algo medio oculto, lo centra** (usa `dispatch_event`), **y no toca un `aria-disabled` sin `force`** (#446).
 - **Lo viejo no afirma** (#286, C1): «● en directo» y «Hendaia 4 min» de un tren pasado. Sin etiqueta, hora de reloj, sin pasos pasados
   (`pasosVigentes`, `TestCercaFallos140`). Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
-- **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
-  denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
-  cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
+- **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` sin saber si había posición; denegado, Cerca vacía. Un estado
+  guardado solo cambia cuando llega lo que lo justifica. `TestOrigenUnico295` y humo `comprobar_lugar_persistente` (2b).
 - **REGLA (tres vueltas: #322 B2, revisor de #322 y de #329): un dato que escriben la app y la persona no sirve como elección; la
   elección va en un objeto que solo crea la persona.** El centro del mapa lo mueven el encuadre, ⌖, `flyTo` y la persona: ninguna
   detección (marca «a mano», ventana de 1 s) los separó: se retiró «elegir el centro». Prueba: arrastrar, `setView` y pestañas → nada elige.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
-- **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
-  «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
-- **Un control que aún no vale dice qué hacer; con dos campos, una sola lista y lo escrito no se borra** (#361, probador): la chincheta con
-  `inicial` salía clavada y «Estoy aquí» muerto. Un aviso nunca pide algo sin hacerlo posible; probar ⌖ y «Afinar» también en Mapa (#322).
+- **Un nombre que ya trae su frase no se envuelve en otra** (#361): `nombreLugar` da «Junto a {parada}»; para «Cerca de …», `textoCercaDe`.
+  **Acortar un nombre no le quita lo que lo distingue de otro igual** (revisor de #453: «Anoeta · Donostia» quedaba como el pueblo y «Tolosa
+  Geltokia» en «Geltokia»). `nombreCorto` solo quita el municipio repetido al principio, y si queda algo genérico, el nombre entero. Probar con repetidos.
+- **Un control que aún no vale dice qué hacer; un aviso nunca pide algo sin hacerlo posible** (#361, probador). Probar ⌖ y «Afinar» en Mapa (#322).
 - **REGLA: la invariante va donde se gasta, no en cada camino** (#361, vueltas 4 y 5: con «Amara» escrito el viaje salía de Gros, primero
   sin más y luego tras ⌖ sin permiso). Una sola guarda, `od.origenParaPedir()`, justo antes de `/api/plan/planificar`: el origen solo sale
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.

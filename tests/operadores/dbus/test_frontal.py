@@ -533,7 +533,7 @@ const stub = crear();
 const llamadas = [], temporizadores = [], avisos = [];
 const aviso = new Proxy({}, { set(o, k, v) { if (k === 'textContent') avisos.push(v); o[k] = v; return true; }, get: (o, k) => (k in o ? o[k] : stub) });
 // #282: la bienvenida (lo único que se mira es si se ve) y cuántas respuestas de /api/* han llegado cuando sale
-const bienvenida = new Proxy({ hidden: true }, { get: (o, k) => (k in o ? o[k] : stub) });
+const bienvenida = new Proxy({ hidden: true, parentElement: null }, { get: (o, k) => (k in o ? o[k] : stub) });   // sin padre: #446 aparta lo de fuera subiendo hasta el body
 let respondidas = 0, respondidasAlAbrir = null;
 const espiaBienvenida = new Proxy(bienvenida, { set(o, k, v) { if (k === 'hidden' && !v && respondidasAlAbrir === null) respondidasAlAbrir = respondidas; o[k] = v; return true; } });
 const respuesta = (ok, status, cuerpo, cabeceras = {}) => { respondidas++; return { ok, status, json: async () => cuerpo, headers: { get: (k) => cabeceras[k] ?? null } }; };
@@ -1198,17 +1198,17 @@ class TestDatosYFuentes312(unittest.TestCase):
 
 class TestParaQueSirve331(unittest.TestCase):
     """#331 (Premios, a3 y a2): «Para qué sirve» en Información, en las tres lenguas, enlaza con las metas 11.2 y 16.10 de los ODS
-    y solo dice hechos comprobables: qué transporte cubre, gratis y sin cuenta, sin ubicación, datos abiertos, tres lenguas y la
-    accesibilidad que comprueba el humo. Sin cifras inventadas."""
+    y solo dice hechos comprobables: qué transporte cubre, gratis y sin cuenta, sin ubicación, datos abiertos, tres lenguas, texto y
+    botones grandes. Sin cifras inventadas ni cómo se prueba (#444: eso no es para quien usa la app)."""
 
     TITULO = {'es': 'Para qué sirve', 'eu': 'Zertarako balio du', 'en': 'What it is for'}
     HECHOS = {
         'es': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'urbanos', 'dBizi', 'gratis', 'no pide cuenta', 'sin compartir tu ubicación',
-               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'sin errores graves', '«Accesibilidad», abajo', 'fáciles de tocar', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
+               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'fáciles de tocar', 'datos abiertos', 'Datos y fuentes'),
         'eu': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'hiri-autobusak', 'dBizi', 'Doakoa', 'ez du konturik', 'kokapena partekatu gabe',
-               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'akats larririk gabe', '«Irisgarritasuna», behean', 'botoi handiak ditu, ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
+               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'botoi handiak ditu, ukitzeko errazak', 'datu irekiak', 'Datuak eta iturriak'),
         'en': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'town buses', 'dBizi', 'free', 'no account', 'without sharing your location',
-               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'no serious errors', '“Accessibility”, below', 'easy to tap', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
+               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'easy to tap', 'open public transport data', 'Data and sources'),
     }
 
     def bloque(self, idioma):
@@ -1226,7 +1226,7 @@ class TestParaQueSirve331(unittest.TestCase):
             self.assertIn(f'<a href="{base}cities/" target="_blank" rel="noopener">11.2</a>', seccion, idioma)
             self.assertIn(f'<a href="{base}peace-justice/" target="_blank" rel="noopener">16.10</a>', seccion, idioma)
             texto = re.sub(r'<[^>]+>', ' ', seccion).replace('un.org', '')
-            self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10', '2.1', '44'}, set(),
+            self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10'}, set(),
                              f'{idioma}: ninguna cifra que no se pueda comprobar')
             # Sobre el proyecto nombra el catálogo, arriba (probador de #312)
             sobre = div.split('<h2>')[1]
@@ -1245,52 +1245,6 @@ class TestParaQueSirve331(unittest.TestCase):
         self.assertIn('padding: 11px 6px; margin: -11px -6px;', reglas)
         self.assertNotRegex(css, r'\.info-fuentes li[^{]*\{[^}]*min-height', 'una altura mínima deja huecos según las líneas')
         self.assertIn('.info-fuentes li + li { margin-top: 22px; }', css)
-
-
-class TestDeclaracionAccesibilidad315(unittest.TestCase):
-    """#315 (Premios, e3): Información dice el nivel WCAG que se busca, qué se comprueba (axe-core en el humo, 44 px, el probador,
-    que es un agente de IA) y lo que falta, en las tres lenguas, sin afirmar certificación ni conformidad."""
-
-    TEXTOS = {
-        'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
-                                 '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'usan Chromium', 'solo la ha probado el autor, a mano', 'alto contraste', 'se pisan',
-                                 'letra del sistema muy grande', 'dentro de cada pantalla', 'marcas del mapa bajo la cabecera o la barra de pestañas (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
-        'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
-                                   '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'Chromium erabiltzen', 'egileak bakarrik probatu du, eskuz', 'kontraste handiko', 'elkarren gainean',
-                                   'letra oso handia', 'pantaila bakoitzaren barruan', 'fitxen barraren azpian dauden mapako marketan (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
-        'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
-                                 '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'use Chromium', 'only the author has tried it, by hand', 'high-contrast', 'talk over each other',
-                                 'very large system text', 'within each screen', 'map markers under the header or the tab bar (pending)', 'last GPS fix', 'without a border of enough contrast')),
-    }
-    # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
-    PROHIBIDO = re.compile(r'\b(cumple|conforme|conformidad|certificad|certifica |accesible al 100|betetzen|ziurtatu|complies|compliant|'
-                           r'conformance|certified|EN 301 549|Real Decreto|RD 1112|Directiva)', re.I)
-
-    def test_declaracion_en_tres_lenguas_con_nivel_comprobaciones_y_limites(self):
-        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
-        for idioma, (titulo, frases) in self.TEXTOS.items():
-            div = info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
-            self.assertIn(f'<h2>{titulo}</h2>', div, idioma)
-            seccion = div.split(f'<h2>{titulo}</h2>')[1].split('<h2>')[0]
-            for frase in frases:
-                self.assertIn(frase, seccion, f'{idioma}: falta «{frase}»')
-            self.assertGreaterEqual(seccion.count('<li>'), 7, f'{idioma}: las limitaciones conocidas, una por una')
-            self.assertIsNone(self.PROHIBIDO.search(re.sub(r'<[^>]+>', ' ', seccion)), f'{idioma}: no se afirma conformidad')
-            self.assertNotIn('mailto:', seccion, f'{idioma}: sin datos de contacto nuevos (remite al de abajo)')
-            # Probador de #388: el director la ha probado en su iPhone (diario, v0.67.13), y sin jerga del equipo
-            self.assertIsNone(re.search(r'móvil de verdad|benetako mugikor|real phone|barra inferior|beheko barra|bottom bar|'
-                                        r'filas de carga|kargatzeko errenkadak|loading rows|la hoja\b|the sheet', seccion), idioma)
-            self.assertLess(div.index(f'<h2>{titulo}</h2>'), div.index('mailto:'), f'{idioma}: el contacto al que remite está debajo')
-        # Lo que dice que se comprueba lo comprueba el humo: si deja de pasar axe con WCAG 2.1 A/AA o de medir los 44 px, la
-        # declaración mentiría
-        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
-        self.assertIn("values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']", humo)
-        self.assertIn('(mínimo 44×44)', humo)
-        self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
-        self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
-        # #306: dice que se comprueba el foco tapado dentro de cada pantalla; si el humo deja de hacerlo, mentiría. Desde el
-        # principio del documento aún falla (probador de #416): esa limitación sigue en la lista, «(pendiente)»
-        self.assertIn('fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho', humo)
 
 
 class TestInformacionJs(unittest.TestCase):
@@ -2973,7 +2927,7 @@ class TestTusParadasJs(unittest.TestCase):
     def test_tus_paradas_en_euskera_e_ingles(self):
         i18n = texto_i18n()
         for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas',
-                      'No se pudo guardar la parada en este móvil'):
+                      'No se pudo guardar la parada en este dispositivo'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
         self.assertNotIn("'a menos de {r}':", i18n, '#391: sin «Cerca de ti · a menos de 1 km» visible, la clave sobra')
 
@@ -3519,7 +3473,7 @@ class TestFavoritasPreparacion(unittest.TestCase):
     def test_si_el_movil_no_guarda_la_lista_queda_como_estaba_y_avisa(self):
         añadir, lista, cambios, aviso, quitar, lista2 = self.s['sinEspacio']
         self.assertEqual((añadir, lista, cambios), (False, ['L0', 'L1'], 0), 'no cambia el mapa ni lo que dicen las estrellas')
-        self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')
+        self.assertEqual(aviso, 'No se pudo guardar la línea en este dispositivo')
         self.assertEqual((quitar, lista2), (False, ['L0', 'L1']), 'tampoco quita si no puede guardar')
 
     def test_el_aviso_con_accion_va_abajo_dura_8_s_y_su_boton_actua(self):
@@ -3552,7 +3506,7 @@ class TestFavoritasPreparacion(unittest.TestCase):
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
         i18n = texto_i18n()
-        for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este móvil'):
+        for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este dispositivo'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
 
@@ -3647,7 +3601,7 @@ class TestFavoritasApiEImportar(unittest.TestCase):
     def test_si_el_movil_no_guarda_al_importar_no_cambia_nada(self):
         total, intactas, aviso, _ = self.s['roto']
         self.assertEqual((total, intactas), (5, True))
-        self.assertEqual(aviso, 'No se pudo guardar la línea en este móvil')
+        self.assertEqual(aviso, 'No se pudo guardar la línea en este dispositivo')
 
 
 # F2 (#159): pestaña Favoritos. Lo guardado en el formato de v0.70.1 se lee tal cual y no se reescribe hasta editar; las salidas de las
@@ -3817,7 +3771,7 @@ class TestFavoritosJs(unittest.TestCase):
 
     def test_un_vacio_parcial_dice_que_tocar_y_sin_nada_en_la_otra_lista_no_pinta_nota(self):
         self.assertIn('Tus paradas', self.s['leidas']['unaVacia'])
-        self.assertIn('Toca la ★ en una parada para tenerla aquí.', self.s['leidas']['unaVacia'])
+        self.assertIn('Pulsa la ★ en una parada para tenerla aquí.', self.s['leidas']['unaVacia'])
         self.assertEqual(self.s['leidas']['ninguna'], '', 'con las dos vacías, el estado vacío es de toda la pestaña')
         c = self.s['casos']
         self.assertEqual(c, ['todo', 'paradas', 'lineas', None])
@@ -3851,7 +3805,7 @@ class TestFavoritosJs(unittest.TestCase):
     def test_si_el_movil_no_guarda_la_parada_sigue_y_se_avisa(self):
         quito, lista, avisos = self.s['paradas']['sinEspacio']
         self.assertEqual((quito, lista), (False, ['a', 'b']))
-        self.assertEqual(avisos, ['No se pudo guardar la parada en este móvil'], 'y sin «Deshacer» de algo que no ocurrió')
+        self.assertEqual(avisos, ['No se pudo guardar la parada en este dispositivo'], 'y sin «Deshacer» de algo que no ocurrió')
 
     def test_la_estrella_de_una_linea_en_favoritos_quita_y_deshacer_la_devuelve_al_mapa(self):
         quito, lista, guardado, mapa, favoritos, toast = self.s['lineas']['trasQuitarL']
@@ -3863,7 +3817,7 @@ class TestFavoritosJs(unittest.TestCase):
         self.assertEqual((lista, guardado), (['L0', 'L1', 'L2', 'L3'], ['L0', 'L1', 'L2', 'L3']), 'en su posición, con su objeto')
         self.assertEqual((mapa, favoritos), (2, 2), 'la línea vuelve al mapa')
         quito, lista, aviso = self.s['lineas']['sinEspacioL']
-        self.assertEqual((quito, lista, aviso), (False, ['L0', 'L1'], 'No se pudo guardar la línea en este móvil'))
+        self.assertEqual((quito, lista, aviso), (False, ['L0', 'L1'], 'No se pudo guardar la línea en este dispositivo'))
 
     def test_el_aviso_con_accion_se_pausa_con_el_puntero_o_el_foco(self):
         corriendo, entrar, salir, foco, soltar = self.s['pausa']
@@ -3905,7 +3859,7 @@ class TestFavoritosJs(unittest.TestCase):
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
         i18n = texto_i18n()
-        for clave in ('Favoritos', 'Toca la ★ en una parada para tenerla aquí.', 'Toca la ★ en la ficha de una línea para tenerla aquí.', 'Viendo en el mapa',
+        for clave in ('Favoritos', 'Pulsa la ★ en una parada para tenerla aquí.', 'Pulsa la ★ en la ficha de una línea para tenerla aquí.', 'Viendo en el mapa',
                       'Ver tus favoritos', 'Tus paradas y líneas guardadas están ahora en Favoritos', 'Ver', 'Deshacer', 'Parada quitada', 'Línea quitada',
                       'No caben {n} más: máximo {max} líneas.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
@@ -4153,10 +4107,10 @@ class TestFavoritosRevision(unittest.TestCase):
         self.assertEqual(re.findall(r'<button class="([\w-]+)" data-ir="(\w+)">([^<]+)</button>', vacio),
                          [('boton-verde', 'cerca', 'Ver paradas cerca'), ('boton-borde', 'lineas', 'Ver líneas')], 'el primario abre Cerca; el secundario, Líneas')
         self.assertIn('<h2 tabindex="-1">Aquí estarán tus paradas y tus líneas</h2>', vacio)
-        self.assertIn('Se guardan solo en este móvil.', vacio)
+        self.assertIn('Se guardan solo en este dispositivo.', vacio)
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('.fav-vacio-botones button { min-height: 48px; }', css, 'botones de 44 px o más')
-        for clave in ('Aquí estarán tus paradas y tus líneas', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.',
+        for clave in ('Aquí estarán tus paradas y tus líneas', 'Pulsa la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este dispositivo.',
                       'Ver paradas cerca', 'Ver líneas', 'No cabe 1 más: máximo {max} líneas.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
@@ -5808,7 +5762,7 @@ const fvs = {};
   x.fav.pintarTusLineas();
   const despues = nodos['#fav-lineas'].innerHTML;
   const mapas = (h) => [...h.matchAll(/<button class="tl-mapa" data-clave="dbus\|(\d+)" aria-pressed="(\w+)" aria-label="([^"]*)">(.*?)<\/button>/g)].map((r) => [r[1], r[2], r[3], r[4]]);
-  fvs.tarjetas = { antes: mapas(antes), despues: mapas(despues), fueraAntes: antes.includes(' fuera'), nota: antes.includes('<p class="vl-nota">Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.</p>'), oculta: antes.includes('Oculta') };
+  fvs.tarjetas = { antes: mapas(antes), despues: mapas(despues), fueraAntes: antes.includes(' fuera'), nota: antes.includes('<p class="vl-nota">Marca «En el mapa» para ver solo esas líneas; sin ninguna, el mapa lo enseña todo. «Recorrido completo» añade todas sus paradas y autobuses.</p>'), oculta: antes.includes('Oculta') };
 }
 {
   // El chip: oculto sin líneas; con favoritas, placas, +n y ✕ (sin «Tus líneas ›»); la ✕ quita todo, lleva el foco al mapa y avisa
@@ -5826,7 +5780,7 @@ const fvs = {};
     aria: html.match(/class="chip-quitar" aria-label="([^"]*)"/)?.[1], enMapaTras: [...x.estado.enMapa], oculto2: chip.hidden, foco: x.cuenta.foco || 0, toast: nodos['#toast'].hijos.map((h) => h.textContent), favoritasGuardadas: x.vl.favoritas.length };
 }
 {
-  // Botones de la tarjeta: «En el mapa» pone y quita; ⤢ pone y al desactivar la deja; un sentido deja solo esa línea (con 29 puesta) y abre la parada
+  // Botones de la tarjeta: «En el mapa» pone y quita; «Recorrido completo» pone y al desactivar la deja; un sentido deja solo esa línea (con 29 puesta) y abre la parada
   const x = favoritas(mem());
   document.body.dataset.vista = 'favoritos';
   botones['.chip-cuerpo'] = { onclick: null }; botones['.chip-quitar'] = { addEventListener() {} };
@@ -5869,7 +5823,7 @@ const fvs = {};
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
-  lenguas[l] = { aria: t('Línea {l} en el mapa', { l: '29' }), nota: t('Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.'), quitar: t('Quitar del mapa: {lista}', { lista: '29, 9' }), toast: t('El mapa vuelve a enseñarlo todo') };
+  lenguas[l] = { aria: t('Línea {l} en el mapa', { l: '29' }), nota: t('Marca «En el mapa» para ver solo esas líneas; sin ninguna, el mapa lo enseña todo. «Recorrido completo» añade todas sus paradas y autobuses.'), quitar: t('Quitar del mapa: {lista}', { lista: '29, 9' }), toast: t('El mapa vuelve a enseñarlo todo') };
 }
 console.log(JSON.stringify({ validos, modelo, fvs, lenguas }));
 """
@@ -5952,9 +5906,10 @@ class TestEnElMapaF5(unittest.TestCase):
         t = self.s['fvs']['tarjetas']
         self.assertEqual([x[:2] for x in t['antes']], [['29', 'false'], ['9', 'false'], ['33', 'false']])
         self.assertEqual([x[2] for x in t['antes']], ['Línea 29 en el mapa', 'Línea 9 en el mapa', 'Línea 33 en el mapa'])
-        self.assertEqual([x[3] for x in t['antes']], ['En el mapa'] * 3, 'el texto es fijo: «En el mapa»')
+        casilla = '<span class="tl-casilla" aria-hidden="true"></span>'
+        self.assertEqual([x[3] for x in t['antes']], [casilla + 'En el mapa'] * 3, 'el texto es fijo: «En el mapa», con su casilla (#415)')
         self.assertEqual([x[:2] for x in t['despues']], [['29', 'true'], ['9', 'false'], ['33', 'false']])
-        self.assertEqual(t['despues'][0][3], '<span aria-hidden="true">✓ </span>En el mapa', 'pulsado, con «✓ » oculto al lector')
+        self.assertEqual(t['despues'][0][3], casilla + 'En el mapa', 'pulsado, el mismo texto: la casilla marcada la pinta el CSS con aria-pressed')
         self.assertFalse(t['fueraAntes'] or t['oculta'], 'ninguna tarjeta `fuera` ni «Oculta»')
         self.assertTrue(t['nota'], 'bajo «Tus líneas», la nota de qué hace elegir')
 
@@ -5992,8 +5947,8 @@ class TestEnElMapaF5(unittest.TestCase):
     def test_los_textos_nuevos_en_euskera_e_ingles_y_se_retiran_los_viejos(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
         self.assertEqual((eu['aria'], en['aria']), ('29 linea mapan', 'Line 29 on the map'))
-        self.assertEqual(eu['nota'], 'Aukeratu zein ikusi mapan. Bat ere ez badago, mapak dena erakusten du.')
-        self.assertEqual(en['nota'], 'Choose which ones to show on the map. With none, the map shows everything.')
+        self.assertEqual(eu['nota'], 'Markatu «Mapan» linea horiek bakarrik ikusteko; bat ere ez badago, mapak dena erakusten du. «Ibilbide osoa» aukerak bere geltoki eta autobus guztiak gehitzen ditu.')
+        self.assertEqual(en['nota'], 'Tick “On the map” to see only those lines; with none, the map shows everything. “Full route” adds all their stops and buses.')
         self.assertEqual((eu['quitar'], en['quitar']), ('Kendu mapatik: 29, 9', 'Remove from the map: 29, 9'))
         self.assertEqual((eu['toast'], en['toast']), ('Mapak dena erakusten du berriro', 'The map shows everything again'))
         i18n = texto_i18n()

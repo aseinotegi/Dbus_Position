@@ -14,12 +14,13 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Líneas, #391**: «Cerca de ti» va debajo de Horarios (al llegar tarde bajaba los botones bajo el dedo). Cada parada de «Todas
   las paradas» → `verLineaEnMapa(d, 'completo', { parada })`, centrada a zoom 17 al abrir y al cargar. Atrás: capa `'parada-linea'`;
   el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
-- **«Cómo de bien acertamos»** (#316): `precision-publica.json` del frontal es copia byte a byte del del evaluador (docs/ no se
-  sirve; una prueba exige que sean idénticos). Valores en bruto, formato aquí; sin datos válidos la sección queda oculta. Se pide al
-  abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
-- **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
-  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y sus limitaciones con su estado real. Si el humo deja
-  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
+- **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas de cifras. Precisión: una frase («8 de
+  cada 10 … 2 minutos como mucho») atada por `TestPrecisionMedida444` a `docs/modelos/experimentos/precision-publica.json`: si
+  el evaluador mide otra cifra, falla la prueba, no la frase; va en su apartado («Cuánto acertamos»). Accesibilidad: a quién
+  escribir. Si se quita una explicación del mapa (la pastilla del ≈, #448), Info la recoge en «Cómo leer los datos».
+- **Al quitar una prueba, mover lo que protegía** (revisor de #449): axe, 44 px, 1280 y foco tapado, en `TestHumoAccesibilidad`.
+- **`.app` no se desplaza** (#461): las capas de Leaflet sobresalen (scrollHeight 1142 de 800) y con `overflow: hidden` un foco
+  lo desplazaba. `overflow: clip`; el humo lo fuerza con un bloque alto en cada pestaña (`comprobar_app_quieta`).
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
@@ -38,7 +39,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
-- **Información no usa el catálogo de i18n** (HTML con `<span lang>`): frases con ranuras `data-precision` por lengua. Nada de
+- **Información no usa el catálogo de i18n** (HTML con `<span lang>`): un bloque `<div lang>` por lengua. Nada de
   `<section>` dentro de `#vista-info` (test_frontal corta Información en el primer `</section>`), y en informacion.js solo
   `document.querySelector` y `globalThis.location?.` (su arnés no tiene más). Chromium no trae Intl para «eu»: fechas y números a mano.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no
@@ -63,18 +64,17 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
 - Un `summary` con `padding: 11px 0` mide 40 px (#404, CI en rojo): todo desplegable lleva `min-height: 44px` y flex; con flex el
   ▸ del navegador desaparece y se pone a mano (`::before`); y una tabla medida solo sin Texto grande (#404, probador): en eu con
-  Texto grande movía de lado toda Info. Toda tabla va en caja con `overflow-x: auto`, cabeceras que parten, y se mide en es/eu/en
-  a 360 y 390 con y sin Texto grande (`comprobar_precision_ancho`). Mirar el humo de accesibilidad antes de dar un PR por listo.
+  Texto grande movía de lado toda Info: toda tabla, en caja con `overflow-x: auto`, medida con y sin Texto grande a 360 y 390.
 - Dar por traducido el pie del mapa con el idioma en caliente (#403, revisor): Leaflet rehace su atribución y no pasa por
   `data-i18n` ni por `fijos`; se quedaba en castellano. Lo que pinta Leaflet (o un innerHTML que se rehace) escucha `garaiz:idioma`
   (`removeAttribution`/`addAttribution`). El castellano se vigila también **después** del cambio: `castellano_tras_cambio` del humo.
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
-- Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): el número del bus en el mapa seguía blanco con la placa
-  de la misma línea oscura. Si una pantalla cambia la tinta, todas las que pintan esa línea a la vez (`.bus2 .num`, destino del
-  seguido, barra de seguir) cambian en el mismo PR.
-- Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
+- Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): si una pantalla cambia la tinta de una línea, todas las
+  que la pintan a la vez (`.bus2 .num`, destino del seguido, barra de seguir) cambian en el mismo PR.
+- Pensar solo en el móvil: a ≥ 900 px el asa sin `aria-expanded` ni foco (#270, `ponerAsa`); «en este móvil» y «Toca» en el
+  ordenador (#331 «dispositivo», #446 «Pulsa»). Un icono solo (⤢) no se entiende: texto visible y casilla (#415, Favoritos).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado o al importar un enlace perdía líneas sin aviso (#163): leer sin tocar; recortar al añadir.
 - Pasos de un sistema escritos de memoria (#417, probador): desde iOS 26 Safari esconde Compartir en «⋯». Contrastar con fuentes de la versión actual.

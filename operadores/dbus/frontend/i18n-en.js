@@ -17,6 +17,7 @@ const EN = {
   'dBizi y bidegorris': 'dBizi and bike lanes', 'buses': 'buses',
   // Bienvenida
   '¿Qué sueles coger?': 'What do you usually take?', 'Ver el mapa': 'Show the map', 'Ver todo': 'Show everything',
+  /* #446, la bienvenida dice qué falta; euskera B6 */ 'Elige uno o más': 'Choose one or more',
   // Ubicación y avisos
   'Buscando tu ubicación…': 'Finding your location…',
   'Ubicación desactivada: actívala en el navegador para ver las paradas cercanas.': 'Location is off: turn it on in your browser to see nearby stops.',
@@ -58,9 +59,9 @@ const EN = {
   'Cargando líneas…': 'Loading lines…', 'No se pudieron cargar.': 'Could not load them.',
   '{g} · {n} líneas': '{g} · {n} lines', '{g} · 1 línea': '{g} · 1 line', 'Resultados · {n}': 'Results · {n}',
   'Tus paradas': 'Your stops', 'Quitar de tus paradas': 'Remove from your stops', 'Añadir a tus paradas': 'Add to your stops',
-  'Sin salidas próximas': 'No upcoming departures', 'No se pudo guardar la parada en este móvil': 'Could not save the stop on this phone', 'Desde el punto elegido': 'From the chosen point',
+  'Sin salidas próximas': 'No upcoming departures', 'No se pudo guardar la parada en este dispositivo': 'Could not save the stop on this device', 'Desde el punto elegido': 'From the chosen point',
   'Máximo {n} paradas guardadas': 'Up to {n} stops can be saved',
-  'Máximo {n} líneas guardadas': 'Up to {n} lines can be saved', 'No se pudo guardar la línea en este móvil': 'Could not save the line on this phone',
+  'Máximo {n} líneas guardadas': 'Up to {n} lines can be saved', 'No se pudo guardar la línea en este dispositivo': 'Could not save the line on this device',
   'Ver en el mapa: {fila}': 'Show on map: {fila}', 'Abrir la parada: {fila}': 'Open the stop: {fila}',
   'Ya ha pasado · seguir el siguiente ({n} min)': 'Already gone · follow the next one ({n} min)', 'Ya ha pasado': 'Already gone',
   'Sin posición en directo · según horario {hora}': 'No live position · scheduled {hora}', 'Sin posición en directo · según horario': 'No live position · scheduled',
@@ -93,7 +94,7 @@ const EN = {
   '{n} eléctricas': '{n} electric', '{n} mecánicas': '{n} pedal', 'dBizi · 1 estación': 'dBizi · 1 station',
   // Más de la ficha y de las tarjetas
   'Va': 'Status', 'Autobús': 'Bus', 'Compartir': 'Share', 'Ficha de la línea {l}': 'Line {l} details',
-  'Recorrido completo, todas las paradas y autobuses': 'Full route, all stops and buses', 'Quitar la {l}': 'Remove {l}',
+  'Quitar la {l}': 'Remove {l}',
   'Quitar de favoritas la {l}': 'Remove {l} from favourites', 'Sentido': 'Direction', 'Hacia {d}': 'To {d}',
   'Ver en el mapa': 'Show on the map', 'Ver recorrido completo en el mapa': 'Show full route on the map', 'Horarios de hoy': 'Today’s timetable',
   'Viendo en el mapa {lista}. Abrir tus líneas': 'Showing {lista} on the map. Open your lines',
@@ -119,8 +120,8 @@ const EN = {
   'Consultando…': 'Checking…', 'No hay autobuses publicados ahora para esta selección (fuera de horario o fallo de la fuente).': 'No buses are published right now for this selection (outside service hours or a source failure).',
   'Cerca de {p}': 'Near {p}', 'Bus {id}': 'Bus {id}', 'Mis líneas': 'My lines',
   'Bus, tren y bici de Gipuzkoa, en tiempo real': 'Bus, train and bike in Gipuzkoa, in real time',
-  'Enlace copiado: ábrelo en el otro móvil para añadir tus favoritas.': 'Link copied: open it on the other phone to add your favourites.',
-  'Copia este enlace y ábrelo en el otro móvil:': 'Copy this link and open it on the other phone:', 'Esas favoritas ya las tenías.': 'You already had those favourites.',
+  'Enlace copiado: ábrelo en el otro dispositivo para añadir tus favoritas.': 'Link copied: open it on the other device to add your favourites.',
+  'Copia este enlace y ábrelo en el otro dispositivo:': 'Copy this link and open it on the other device:', 'Esas favoritas ya las tenías.': 'You already had those favourites.',
   'Añadida 1 favorita.': 'Added 1 favourite.', 'Añadidas {n} favoritas.': 'Added {n} favourites.',
   // Planificador (aparcado)
   'Este navegador no da la ubicación aquí: escribe una parada o un municipio.': 'This browser cannot give your location here: type a stop or a town.',
@@ -136,14 +137,15 @@ const EN = {
   'Búhos': 'Night buses', 'Sin servicio hoy · horario del {d}': 'No service today · timetable for {d}', 'Esta línea no tiene servicio en los próximos días.': 'This line has no service in the coming days.', 'Estamos preparando la línea: vuelve a intentarlo en un momento.': 'We are preparing the line: try again in a moment.', 'Próximo servicio: {d}': 'Next service: {d}', 'Solo madrugadas de fin de semana y festivos': 'Early mornings on weekends and public holidays only',
   // F2 (11/12/2026): pestaña Favoritos
   'Favoritos': 'Favourites', 
-  'Toca la ★ en una parada para tenerla aquí.': 'Tap ★ on a stop to keep it here.', 'Toca la ★ en la ficha de una línea para tenerla aquí.': 'Tap ★ on a line page to keep it here.',
+  'Pulsa la ★ en una parada para tenerla aquí.': 'Press ★ on a stop to keep it here.', 'Pulsa la ★ en la ficha de una línea para tenerla aquí.': 'Press ★ on a line page to keep it here.',
   'Viendo en el mapa': 'Showing on the map', 'Ver tus favoritos': 'See your favourites', 'Tus paradas y líneas guardadas están ahora en Favoritos': 'Your saved stops and lines are now in Favourites',
   'Ver': 'View', 'Deshacer': 'Undo', 'Parada quitada': 'Stop removed', 'Línea quitada': 'Line removed', 'No caben {n} más: máximo {max} líneas.': '{n} more do not fit: the limit is {max} lines.', 'No cabe 1 más: máximo {max} líneas.': '1 more does not fit: the limit is {max} lines.',
-  'Aquí estarán tus paradas y tus líneas': 'Your stops and lines will be here', 'Toca la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este móvil.': 'Tap the ★ on a stop or a line to keep it at hand. They are saved only on this phone.', 'Ver paradas cerca': 'See nearby stops', 'Ver líneas': 'See lines',
+  'Aquí estarán tus paradas y tus líneas': 'Your stops and lines will be here', 'Pulsa la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este dispositivo.': 'Press the ★ on a stop or a line to keep it at hand. They are saved only on this device.', 'Ver paradas cerca': 'See nearby stops', 'Ver líneas': 'See lines',
+  /* #415, Favoritos que se entiende */ 'Recorrido completo': 'Full route', 'Recorrido completo de la línea {l}': 'Full route of line {l}', 'Marca «En el mapa» para ver solo esas líneas; sin ninguna, el mapa lo enseña todo. «Recorrido completo» añade todas sus paradas y autobuses.': 'Tick “On the map” to see only those lines; with none, the map shows everything. “Full route” adds all their stops and buses.',
   // A9-1 (#176): Cerca desde un lugar elegido. Euskera pendiente de revisión humana (B6).
   'Sin tu ubicación: elige un lugar': 'No location: choose a place', 'Fuera de Gipuzkoa: elige un lugar': 'Outside Gipuzkoa: choose a place', 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.': 'We don\'t have permission to use your location. You can allow it in settings; meanwhile, choose a place.', 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.': 'We could not get your location. Try again or choose a place.', 'Aquí no se puede obtener la ubicación: elige un lugar.': 'Location is not available here: choose a place.', 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.': 'You are outside Gipuzkoa: choose a place to see its stops.', 'Centro del mapa': 'Centre of the map', '1 parada cerca del lugar elegido': '1 stop near the chosen place', '{n} paradas cerca del lugar elegido': '{n} stops near the chosen place', 'Lugar elegido': 'Chosen place', 'Estás aquí': 'You are here', 'Ubicación elegida': 'Chosen location',
   // F5 (#180): el mapa lo enseña todo salvo lo que elijas. Euskera pendiente de revisión humana (B6).
-  'Línea {l} en el mapa': 'Line {l} on the map', 'Elige cuáles ves en el mapa. Sin ninguna, el mapa lo enseña todo.': 'Choose which ones to show on the map. With none, the map shows everything.', 'Quitar del mapa: {lista}': 'Remove from the map: {lista}', 'El mapa vuelve a enseñarlo todo': 'The map shows everything again',
+  'Línea {l} en el mapa': 'Line {l} on the map', 'Quitar del mapa: {lista}': 'Remove from the map: {lista}', 'El mapa vuelve a enseñarlo todo': 'The map shows everything again',
   // «¿A dónde vas?» (#203)
   /* #294 (#295–#299), origen único; euskera B6 */ 'Junto a {parada}': 'Next to {parada}', 'Punto del mapa': 'Point on the map', 'Tu ubicación es aproximada (±{d}). Dinos dónde estás.': 'Your location is approximate (±{d}). Tell us where you are.', 'Afinar': 'Refine', 'Tu ubicación es aproximada (±{d}).': 'Your location is approximate (±{d}).', 'Para afinar, activa la ubicación precisa del móvil.': 'To refine, turn on precise location on your phone.',
   'Zona aproximada': 'Approximate area', '1 parada cerca de tu zona aproximada': '1 stop near your approximate area', '{n} paradas cerca de tu zona aproximada': '{n} stops near your approximate area', 'La ubicación está desactivada. Puedes activarla en los ajustes o elegir un lugar.': 'Location is off. Turn it on in settings, or choose a place.', 'Ahora usamos tu ubicación': 'Now using your location', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.': 'Garaiz only covers Gipuzkoa. Choose a point inside.',

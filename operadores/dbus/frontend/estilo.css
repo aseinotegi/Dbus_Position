@@ -26,7 +26,9 @@ button { font: inherit; color: inherit; }
 
 .app {
   position: relative; display: flex; flex-direction: column; height: 100dvh;
-  background: var(--papel); overflow: hidden;
+  /* #461: `clip`, no solo `hidden`: un foco o un scrollIntoView desplazaban .app (la cabecera fuera de la pantalla y un hueco bajo la
+     barra, con texto grande) y no volvía. `clip` corta igual pero no deja desplazarlo; `hidden` queda para navegadores sin `clip` */
+  background: var(--papel); overflow: hidden; overflow: clip;
 }
 
 /* ------------------------------------------------------------------ cabecera */
@@ -582,9 +584,12 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .chip .muestra { display: inline-grid; flex: none; }
 .chip .muestra .ip { width: 22px; height: 22px; box-shadow: none; }
 
-/* Bienvenida: una pregunta, toques grandes */
-.bienvenida { position: absolute; inset: 0; z-index: 900; background: rgba(20, 24, 28, .45); display: flex;
-  align-items: flex-end; justify-content: center; }
+/* Bienvenida: una pregunta, toques grandes. #446: un <dialog> modal (showModal, bienvenida.js) que ocupa toda la pantalla, también la
+   cabecera y la barra de pestañas; se quitan los márgenes, bordes y topes que el navegador pone a un <dialog>. Sin [open] no se pinta */
+.bienvenida { position: fixed; inset: 0; z-index: 900; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; color: inherit; background: rgba(20, 24, 28, .45); display: none; align-items: flex-end; justify-content: center; }
+.bienvenida[open] { display: flex; }
+.bienvenida::backdrop { background: transparent; }
 .bienvenida[hidden] { display: none; }
 .bienvenida-caja { width: 100%; max-width: 480px; background: var(--papel); border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.25);
@@ -602,6 +607,9 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .boton-principal { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: #2b7a14; color: #fff;
   font: inherit; font-weight: 800; font-size: 1.05rem; cursor: pointer; }
 .boton-principal:disabled { background: #b9c4b3; cursor: not-allowed; }
+.bienvenida:focus { outline: none; }                    /* el foco va al diálogo al abrir (lo lee el lector); el anillo, en sus botones */
+/* #446 (1): sin nada elegido, el botón dice qué falta («Elige uno o más») en vez de salir gris y mudo; legible (contraste AA) */
+#bienvenida-ver[aria-disabled="true"] { background: var(--fondo); color: var(--suave); box-shadow: inset 0 0 0 2px var(--linea-sep); cursor: default; }
 .boton-texto { width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: none; color: #2b7a14;
   font: inherit; font-weight: 700; cursor: pointer; }
 @media (min-width: 900px) { .bienvenida { align-items: center; } .bienvenida-caja { border-radius: 22px; } }
@@ -993,6 +1001,17 @@ body[data-vista="cerca"] .hoja-buses .hoja-resumen { position: absolute; width: 
 #panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea { margin-left: 0; padding-left: 0; }
 #panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea::after { display: none; }
 #panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea::before { content: "→"; flex: none; padding: 0 8px 0 2px; color: var(--suave); font-weight: 700; }
+/* #446 (repaso del probador, 4): plegada, el destino manda. El origen ocupa lo que dice («Ubicación actual») hasta el 48 % y el destino enseña
+   su nombre corto encima del campo (sin el municipio del principio), que es lo que lo distingue; el lector oye el campo entero */
+.adv-corto { display: none; }
+#panel-cerca.viajando:not(.editando) .adv-linea:first-child { flex: 0 1 auto; max-width: 48%; }
+html.grande #panel-cerca.viajando:not(.editando) .adv-linea:first-child { max-width: 36%; }     /* con el texto grande, aún más para el destino */
+#panel-cerca.viajando:not(.editando) #adv-desde { field-sizing: content; min-width: 4ch; max-width: 100%; padding-right: 2px; }
+#panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea { flex: 1 1 0; }
+#panel-cerca.viajando:not(.editando) .adv-campo { position: relative; }
+#panel-cerca.viajando:not(.editando) .adv-corto:not(:empty) { display: block; position: absolute; inset: 0 10px 0 0; line-height: 44px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; pointer-events: none; color: var(--tinta); font-size: 16px; }
+#panel-cerca.viajando:not(.editando) .adv-campo:has(.adv-corto:not(:empty)) input { color: transparent; }
 /* Cambiando un campo, en vez de las opciones, las sugerencias */
 #panel-cerca.editando #adv-viaje { display: none; }
 /* La fila de la hora: el desplegable a la izquierda, cuántas opciones en medio y ↻ a la derecha (44 px de zona táctil cada uno) */
@@ -1070,11 +1089,15 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="favoritos"] .chip-linea
 .tl { background: #fff; border-radius: var(--radio); padding: 8px 10px; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
 .tl-cab { display: flex; align-items: center; gap: 6px; }
 .tl-ficha { border: 0; background: none; padding: 0; cursor: pointer; }
-.tl-mapa { margin-left: auto; height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--primario); background: var(--primario); color: #fff;
-  font: inherit; font-size: .78rem; font-weight: 750; cursor: pointer; }
-.tl-mapa[aria-pressed="false"] { background: #fff; color: var(--primario); }
-.tl-completo, .tl-quitar { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; font-size: .95rem; }
-.tl-completo[aria-pressed="true"] { background: var(--primario); color: #fff; }
+/* #415: «En el mapa» y «Recorrido completo», con su texto y una casilla que se marca; la ★ (o la ×), al final de la cabecera */
+.tl-opciones { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 6px; }
+.tl-mapa, .tl-completo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 10px; border-radius: 999px;
+  border: 1px solid var(--linea-sep); background: #fff; color: var(--tinta); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.tl-mapa[aria-pressed="true"], .tl-completo[aria-pressed="true"] { border-color: var(--primario); color: var(--primario); }
+.tl-casilla { flex: none; width: 18px; height: 18px; border: 2px solid #6b7380; border-radius: 4px; display: grid; place-items: center; }
+[aria-pressed="true"] > .tl-casilla { border-color: var(--primario); background: var(--primario); }
+[aria-pressed="true"] > .tl-casilla::after { content: ''; width: 5px; height: 10px; margin-top: -2px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.tl-quitar { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; font-size: .95rem; }
 .tl-quitar { color: #c99a00; }
 .tl-quitar.tl-vista { color: var(--tinta); }      /* la × de «Viendo en el mapa» no es una ★: el ámbar es solo de la estrella */
 .tl-sentidos { margin-top: 4px; }
@@ -1284,8 +1307,6 @@ html.grande :is(#hoja-parada-cuerpo, .vl-cabeza, .vl-cuerpo, .vista-info, #hoja-
 /* Probador del PR #273: el lema quedaba a 3–4 px de la fila de idiomas. Con `.vista-info` delante gana a `.vista-info p { margin: 0 }` */
 .vista-info .info-lema { margin: 0 0 12px; }
 .info-fuentes { margin: 0; padding-left: 18px; }
-.info-limites { margin: 6px 0 8px; padding-left: 18px; }   /* #315: lo que falta, en la declaración de accesibilidad */
-.info-limites li + li { margin-top: 4px; }
 .info-fuentes a, .vista-info p a { color: var(--primario); font-weight: 650; }
 .info-version { margin-top: 22px !important; text-align: right; font-size: .72rem !important; color: var(--suave, #777) !important; }
 @media (min-width: 900px) { .vista-info { right: auto; width: 520px; box-shadow: var(--sombra-fuerte); } }
@@ -1519,31 +1540,6 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .vl-parada-ir::after { content: ''; position: absolute; inset: 0; }
 .vl-parada-flecha { color: #6b7480; font-size: 1.15rem; line-height: 1; text-align: right; }
 /* ================================================================== #391 E: fin */
-/* ================================================================== #316 (informacion.js): «Cómo de bien acertamos» */
-.precision-cifras { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
-.precision-cifras li { display: flex; flex-direction: column; min-width: 0; font-size: .85rem; line-height: 1.3; color: var(--tinta); }
-.precision-cifras b { font-size: 1.55rem; line-height: 1.15; font-weight: 800; color: var(--primario); white-space: nowrap; }
-.precision-significado summary { min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 8px 0; list-style: none; cursor: pointer;
-  font-weight: 650; color: var(--primario); }   /* 44 px también con Texto grande; con flex el ▸ propio se pierde: se pone a mano */
-.precision-significado summary::-webkit-details-marker { display: none; }
-.precision-significado summary::before { content: '▸'; transition: transform .15s; }
-.precision-significado[open] summary::before { transform: rotate(90deg); }
-.precision-significado ul { margin: 0 0 6px; padding-left: 18px; font-size: .88rem; }
-.precision-significado li + li { margin-top: 6px; }
-/* A 360 px en euskera con Texto grande la tabla medía 349 px en 316 y movía de lado toda Información (probador de #404): las
-   cabeceras parten línea (también dentro de una palabra larga) y, de respaldo, la tabla se desplaza dentro de su caja, no la vista */
-.precision-tabla-caja { max-width: 100%; overflow-x: auto; }
-#info-precision-titulo { scroll-margin-top: 12px; }   /* al entrar por ?info=precision, el título y su foco no tocan la cabecera */
-.precision-tabla { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: .85rem; font-variant-numeric: tabular-nums; }
-.precision-tabla caption { text-align: left; font-weight: 650; padding-bottom: 4px; }
-.precision-tabla th, .precision-tabla td { padding: 6px 4px; border-bottom: 1px solid var(--linea-sep); text-align: right; vertical-align: bottom; }
-.precision-tabla thead th { font-weight: 650; font-size: .78rem; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
-.precision-tabla th:first-child { text-align: left; }
-.precision-tabla th[scope="row"], .precision-tabla td { white-space: nowrap; }
-.precision-pie { font-size: .85rem; }
-.precision-eu { font-size: .8rem; font-style: italic; }
-.info-precision a { display: inline-block; padding: 11px 0; margin: -11px 0; }   /* 44 px de toque sin separar las líneas */
-/* ================================================================== #316: fin */
 /* ================================================================== #317 (datos.js): la grabación, siempre legible */
 /* Flotando sobre el mapa la tapaban, según la pestaña y el ancho, «Activar ubicación», «Seleccionar en el mapa», la «i» y los paneles:
    es una banda bajo la cabecera (index.html), en el móvil en la columna y en el ordenador en su propia fila de la rejilla */
@@ -1558,16 +1554,6 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .tren-mapa.estimada span { border-style: dashed; grid-auto-flow: column; }
 .tren-mapa.estimada img.vehiculo { opacity: .55; }
 .tren-mapa .aprox { font-style: normal; margin-right: 2px; }
-.leyenda-trenes { position: absolute; bottom: 16px; left: 12px; z-index: 500; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px;
-  background: rgba(255, 255, 255, .94); border-radius: 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); color: #1b1d1f; font-size: .8rem;
-  font-weight: 650; pointer-events: none; }
-.leyenda-trenes[hidden] { display: none; }
-.ley-fila { display: flex; align-items: center; gap: 8px; }
-/* Placas pequeñas en gris neutro, lisa (GPS) y discontinua (estimada); antes un rectángulo negro relleno (probador de #418) */
-.ley-muestra { display: inline-grid; place-items: center; width: 28px; height: 18px; box-sizing: border-box; border: 2px solid #374151; border-radius: 5px;
-  background: #6b7280; color: #fff; font-size: .75rem; line-height: 1; }
-.ley-muestra.estimada { border-style: dashed; }
-body:not([data-vista="mapa"]) .leyenda-trenes { display: none; }
 /* ================================================================== #331 pieza 6: fin */
 /* ================================================================== probador de #412: cabecera fija de la ventana de una parada */
 /* La ventana de una parada (ordenador): al bajar por sus filas, el nombre y la ★ se quedan arriba y la ✕ (44 px) solo cae sobre ellos;
