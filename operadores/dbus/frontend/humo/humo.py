@@ -1179,7 +1179,9 @@ def comprobar_ubicacion_centrada(pag, lengua, capturas=None):
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const yo = r('.yo'), hoja = r('#hoja-buses');
       const abajo = hoja.height ? hoja.top : r('.barra-pestanas').top;
-      return { x: yo.left + yo.width / 2, y: yo.top + yo.height / 2, lado: yo.width, cx: innerWidth / 2, cy: (r('.cabecera').bottom + abajo) / 2,
+      // Arriba, lo que tapa el mapa: la cabecera y, si se ve, la franja del modo (en la repetición ocupa hasta tres líneas a 360 px)
+      const modo = document.querySelector('#modo'), arriba = Math.max(r('.cabecera').bottom, modo && !modo.hidden ? r('#modo').bottom : 0);
+      return { x: yo.left + yo.width / 2, y: yo.top + yo.height / 2, lado: yo.width, cx: innerWidth / 2, cy: (arriba + abajo) / 2,
                zoom: __mapa.getZoom(), pulso: document.querySelector('.yo').classList.contains('yo-pulso') };
     })()""")
     fallos = []
