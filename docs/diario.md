@@ -7,6 +7,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Escape o Atrás cierran la bienvenida como «ahora no» (0.98.18, #457)
+
+Decisión del equipo (IA) tras el APTO de #452, hecha por frontend-cerca-2. Falta probar el botón Atrás en la app de Android real.
+
+## 19/12/2026 — Información explica el ≈ de los trenes (0.98.17, #456)
+
+Propuestas del probador en #448 y #449, hechas por frontend-fichas. El párrafo de los ODS sigue esperando al director.
+
+## 19/12/2026 — Favoritos que se entienden (0.98.16, #454)
+
+frontend-fichas. Lleva dentro #331 (favoritos del dispositivo). El fallo del humo de Seguir con texto grande ya existía en main: va a #458.
+
+## 19/12/2026 — El humo del viaje junto a la costa mira que nada tape salida y destino (#455)
+
+Idea del revisor de #451: `comprobar_viaje_costa` exige además que ni la píldora, ni la «i», ni la hoja tapen ● y ■
+(`elementFromPoint` en cinco puntos). El revisor lo repitió contra un frontal que no aparta los botones (falla en las
+cuatro ventanas de iPhone) y con el del PR (32 de 32 bien). No cambia la app ni la versión.
+
 ## 19/12/2026 — Bienvenida clara (0.98.15, #452, #446)
 
 frontend-cerca-2. El revisor bloqueó la vuelta 1: el `inert` de la bienvenida chocaba con el de `hoja.js` (#430) al
