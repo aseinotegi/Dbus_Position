@@ -1561,3 +1561,7 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .ley-muestra.estimada { background: #fff; color: #1b1d1f; border-style: dashed; }
 body:not([data-vista="mapa"]) .leyenda-trenes { display: none; }
 /* ================================================================== #331 pieza 6: fin */
+
+/* «Cómo instalarla» en Información (#331, e2): los pasos de iPhone y de Android, uno por línea */
+.info-instalar { margin: 6px 0 8px; padding-left: 18px; }
+.info-instalar li + li { margin-top: 6px; }
