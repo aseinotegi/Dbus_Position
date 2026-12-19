@@ -7,6 +7,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — «Elegir en el mapa» en origen y destino (0.98.0, #420, orden #410)
+
+- **Qué:** frontend-cerca, puntos 1 y 2 de la orden #410. Es la forma Uber que eligió el director.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO. Dos toques desde «A dónde» en los seis casos.
+- **Propuestas al estratega:**
+  - «No lo encontramos» sin borde de campo;
+  - el foco a «Desde dónde» al confirmar el destino sin ubicación.
+- **Pendiente:** el punto 3 (chinchetas distintas) va en #421; el punto 4 (buscador) es una propuesta para el director.
+
 ## 19/12/2026 — Rótulo de grabación en la repetición (0.97.0, #419)
 
 - **Qué:** frontend-mapa, parte del frontal de #317 (premios c2).
