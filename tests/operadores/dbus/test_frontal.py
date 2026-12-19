@@ -3254,9 +3254,8 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual((x['horario']['etiqueta'], x['horario']['aviso']['hora']), ('horario', '10:04'), 'sin posición: según horario, nunca «en directo»')
         self.assertEqual(x['pasado']['aviso'], {'clave': 'Ya ha pasado · seguir el siguiente ({n} min)', 'n': 9, 'accion': True})
         self.assertEqual(x['pasadoSin']['aviso'], {'clave': 'Ya ha pasado'})
-        self.assertEqual(x['repeticion'], '10:04 · Amara', 'en repetición la hora, no una cuenta atrás con el reloj del servidor')
-        self.assertEqual(x['simulada'], x['simuladaEsperada'] + ' · Amara', 'en repetición: reloj simulado + los minutos de la fila (no la hora del servidor)')
-        self.assertNotEqual(x['simulada'].split(' ')[0], '10:04')
+        # #317 (revisor de #445): en la repetición, los minutos de la fila son de ahora (planificador) y el bus, de la grabación: sin hora
+        self.assertEqual((x['repeticion'], x['simulada']), ('Amara', 'Amara'), 'en repetición, ni hora ni cuenta atrás: solo la parada')
         self.assertEqual(x['horarioRepeticion'], {'clave': 'Sin posición en directo · según horario'}, 'la hora no sale dos veces')
         self.assertEqual(x['pasando'], 'Pasando')
         self.assertEqual(x['hora'], '10:04', 'pasada la hora, la hora y no «75 min»')

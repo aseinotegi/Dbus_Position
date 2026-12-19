@@ -39,6 +39,7 @@ console.log(JSON.stringify({
     null, Date.parse('2026-12-14T07:12:00Z'), t).avisos,
   marcador: d.htmlMarcador(sim), espera: d.htmlMarcador(espera),
   pildora: { grabada: sg.textosPildora(seg, { enVivo: true, repeticion: modo === 'simulacion', grabacion: s.enRepeticion() }).etiqueta,
+    cuando: sg.textosPildora(seg, { enVivo: true, repeticion: true, grabacion: true }, 'Amara').cuando,
     directo: sg.textosPildora(seg, { enVivo: true }).etiqueta },
 }));
 """
@@ -99,6 +100,7 @@ class TestRepeticionSinDirecto317(unittest.TestCase):
                 p = ejecutar(self, 'es', modo)['pildora']
                 self.assertEqual(p['grabada'], 'grabación', 'el bus dibujado sale de una grabación')
                 self.assertEqual(p['directo'], 'en directo', 'sin repetición, nada cambia')
+                self.assertEqual(p['cuando'], 'Amara', '«grabación» no acompaña a una hora: los minutos de la fila son de ahora')
         seguir = (FRONTAL / 'seguir.js').read_text(encoding='utf-8')
         self.assertIn("etiqueta: sg.sinPosicion ? (enRepeticion() ? 'grabación' : 'en directo') : 'horario'", seguir, 'tampoco sin recorrido')
 
