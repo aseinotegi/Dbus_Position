@@ -16,7 +16,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas de cifras. Precisión: una frase («8 de
   cada 10 … 2 minutos como mucho») atada por `TestPrecisionMedida444` a `docs/modelos/experimentos/precision-publica.json`: si
-  el evaluador mide otra cifra, falla la prueba, no la frase. Accesibilidad: a quién escribir. Lo quitado, en `docs/premios/`.
+  el evaluador mide otra cifra, falla la prueba, no la frase; va en su apartado («Cuánto acertamos»). Accesibilidad: a quién
+  escribir. Si se quita una explicación del mapa (la pastilla del ≈, #448), Info la recoge en «Cómo leer los datos».
 - **Al quitar una prueba, mover lo que protegía además de lo que se va** (revisor de #449): la de la declaración de
   accesibilidad era la única que exigía axe, 44 px, la pasada a 1280 y el foco tapado en el humo; ahora `TestHumoAccesibilidad`.
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el

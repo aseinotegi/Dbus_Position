@@ -131,3 +131,34 @@ class TestHumoAccesibilidad(unittest.TestCase):
         self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
         self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
         self.assertIn('fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho', humo)
+
+
+class TestInformacionTrenesYPrecision444(unittest.TestCase):
+    """Probador de #449: sin la pastilla «Posición estimada» (#448), el «≈» de los trenes no se explicaba en ningún sitio, y la
+    frase de precisión quedaba suelta tras los avisos. «Cómo leer los datos» explica el ≈, y la precisión va en su apartado."""
+
+    LEER = {'es': 'Cómo leer los datos', 'eu': 'Nola irakurri datuak', 'en': 'How to read the data'}
+    PRECISION = {'es': 'Cuánto acertamos', 'eu': 'Zenbat asmatzen dugu', 'en': 'How accurate we are'}
+    GPS = {'es': 'no da su posición por GPS', 'eu': 'ez du bere kokapena GPS bidez ematen', 'en': 'does not send its position by GPS'}
+
+    def setUp(self):
+        self.info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+
+    def seccion(self, idioma, titulo):
+        div = self.info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
+        self.assertIn(f'<h2>{titulo}</h2>', div, f'{idioma}: falta el apartado «{titulo}»')
+        return div.split(f'<h2>{titulo}</h2>')[1].split('<h2>')[0]
+
+    def test_como_leer_los_datos_explica_el_aproximado_de_los_trenes(self):
+        for idioma in ('es', 'eu', 'en'):
+            leer = self.seccion(idioma, self.LEER[idioma])
+            self.assertIn('<b>≈</b>', leer, f'{idioma}: el ≈ de los trenes, explicado')
+            self.assertIn(self.GPS[idioma], leer, f'{idioma}: que no es una posición GPS')
+        trenes = (FRONTAL / 'trenes.js').read_text(encoding='utf-8')
+        self.assertIn("""gps ? '' : '<i class="aprox" aria-hidden="true">≈</i>'""", trenes, 'el mapa sigue pintando el ≈ que se explica')
+
+    def test_la_precision_va_en_su_propio_apartado(self):
+        for idioma in ('es', 'eu', 'en'):
+            propia = self.seccion(idioma, self.PRECISION[idioma])
+            self.assertEqual(propia.strip(), f'<p>{PRECISION[idioma]}</p>', f'{idioma}: solo la frase, en su apartado')
+            self.assertNotIn(PRECISION[idioma], self.seccion(idioma, self.LEER[idioma]), f'{idioma}: ya no suelta tras los avisos')
