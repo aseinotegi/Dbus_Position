@@ -990,6 +990,17 @@ body[data-vista="cerca"] .hoja-buses .hoja-resumen { position: absolute; width: 
 #panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea { margin-left: 0; padding-left: 0; }
 #panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea::after { display: none; }
 #panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea::before { content: "→"; flex: none; padding: 0 8px 0 2px; color: var(--suave); font-weight: 700; }
+/* #446 (repaso del probador, 4): plegada, el destino manda. El origen ocupa lo que dice («Ubicación actual») hasta el 48 % y el destino enseña
+   su nombre corto encima del campo (sin el municipio del principio), que es lo que lo distingue; el lector oye el campo entero */
+.adv-corto { display: none; }
+#panel-cerca.viajando:not(.editando) .adv-linea:first-child { flex: 0 1 auto; max-width: 48%; }
+html.grande #panel-cerca.viajando:not(.editando) .adv-linea:first-child { max-width: 36%; }     /* con el texto grande, aún más para el destino */
+#panel-cerca.viajando:not(.editando) #adv-desde { field-sizing: content; min-width: 4ch; max-width: 100%; padding-right: 2px; }
+#panel-cerca.viajando:not(.editando) .adv-linea + .adv-linea { flex: 1 1 0; }
+#panel-cerca.viajando:not(.editando) .adv-campo { position: relative; }
+#panel-cerca.viajando:not(.editando) .adv-corto:not(:empty) { display: block; position: absolute; inset: 0 10px 0 0; line-height: 44px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; pointer-events: none; color: var(--tinta); font-size: 16px; }
+#panel-cerca.viajando:not(.editando) .adv-campo:has(.adv-corto:not(:empty)) input { color: transparent; }
 /* Cambiando un campo, en vez de las opciones, las sugerencias */
 #panel-cerca.editando #adv-viaje { display: none; }
 /* La fila de la hora: el desplegable a la izquierda, cuántas opciones en medio y ↻ a la derecha (44 px de zona táctil cada uno) */

@@ -14,7 +14,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
   **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`).
   **Lo que se esconde no se deduce de lo que queda** (revisor de #434): andando, «llegas 18:30» menos ahora daba la duración quitada; sin hora.
-- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`); tocar un campo → capa `od-editar`. Hora = `<details>` nativo.
+- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`), destino con `nombreCorto` encima (#446: «Donosti…» no distinguía); tocar → `od-editar`.
   Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
 
