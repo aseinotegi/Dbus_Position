@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Pasos de ubicación según el navegador (0.98.11, #442)
+
+- **Qué:** frontend-cerca, #425. Módulo nuevo `pasosubicacion.js`; el iPad que se presenta como Mac se reconoce por el número de toques.
+- **Revisor:**
+  - Vuelta 1, APROBADO con propuestas: el «aA» oculto en iOS 26, Mac Safari y Android incompleto.
+  - Vuelta 2, APROBADO con las tres recogidas.
+- **Para el director:** el iPhone no tiene interfaz en euskera, así que los pasos en eu nombran menús que se verán en castellano o en inglés.
+
 ## 19/12/2026 — `inert` detrás de lo abierto (0.98.10, #430)
 
 - **Qué:** frontend-fichas, punto 1 de lo que falta para cerrar #306. Focos tapados a 360: de 13 a 0 en Líneas y de 26 a 0 en Favoritos.
