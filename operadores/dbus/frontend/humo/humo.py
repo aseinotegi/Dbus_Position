@@ -1186,12 +1186,17 @@ JS_PUNTO_ESCRITORIO = """(() => {
 
 
 LEYENDA_TRENES = {'es': ('Posición GPS', 'Posición estimada'), 'eu': ('GPS kokapena', 'Kalkulatutako kokapena'), 'en': ('GPS position', 'Estimated position')}
+FICHA_TREN_ESTIMADO = {'es': 'Posición estimada con su horario y su retraso real', 'eu': 'Ordutegitik eta benetako atzerapenetik kalkulatutako kokapena',
+                       'en': 'Position estimated from its timetable and actual delay'}
 
 
 def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
     """#331 (pieza 6): en el Mapa, a 360 y 1280 px, un tren con GPS (Renfe) y uno estimado (Euskotren): el estimado lleva «≈» y la placa
-    discontinua, el de GPS no, y la leyenda dice las dos cosas en su idioma. Sin trenes con GPS, la leyenda no dice «GPS»."""
+    discontinua, el de GPS no. Orden #444: nada flotante sobre el mapa dice «Posición GPS» ni «Posición estimada» (la pastilla se leía como
+    un aviso de tu ubicación); al tocar el tren estimado, su ficha lo explica en su idioma."""
     gps, estimada = LEYENDA_TRENES[lengua]
+    explicacion = FICHA_TREN_ESTIMADO[lengua]
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     tren = SALIDAS['/api/plan/vehiculos']['vehiculos'][0]
     renfe = {**tren, 'grupo': 'renfe', 'linea': 'C1', 'destino': 'Irun', 'operador': 'Renfe', 'lat': ORIGEN[0] - 0.001, 'viaje': 'r1', 'fuente': 'gps',
              'hacia_siguiente': None}
@@ -1216,18 +1221,25 @@ def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
             pag.evaluate(f"() => __mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16, {{ animate: false }})")
             pag.wait_for_selector('.tren-mapa.estimada', timeout=10000)
             pag.wait_for_timeout(800)
-            m = pag.evaluate("""() => { const l = document.querySelector('#leyenda-trenes'); const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
-              return { leyenda: l.hidden ? null : l.innerText, visible: !!l.checkVisibility?.(), estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
+            m = pag.evaluate("""() => { const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
+              return { leyenda: !!document.querySelector('#leyenda-trenes, .leyenda-trenes'), texto: document.body.innerText,
+                       estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
             con_gps = len(trenes) > 1
-            if not m['visible'] or not m['leyenda'] or estimada not in m['leyenda']:
-                fallos.append(f'{donde}: la leyenda no dice «{estimada}» con un tren estimado a la vista ({m})')
-            elif (gps in m['leyenda']) != con_gps:
-                fallos.append(f'{donde}: la leyenda {"no " if con_gps else ""}dice «{gps}» ({m})')
+            if m.pop('leyenda') or any(x in m['texto'] for x in (gps, estimada)):
+                fallos.append(f'{donde}: hay una leyenda flotante «{estimada}»/«{gps}» sobre el mapa (#444)')
+            m.pop('texto')
             if not m['estimadas'] or not all(x.startswith('≈') for x in m['estimadas']) or any('≈' in x for x in m['gps']) or con_gps != bool(m['gps']):
                 fallos.append(f'{donde}: el tren estimado no lleva «≈» o el de GPS sí ({m})')
             if capturas:
                 Path(capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}.png')
+            pag.locator('.tren-mapa.estimada').first.click()
+            try:
+                pag.wait_for_function('(t) => document.body.innerText.includes(t)', arg=explicacion, timeout=5000)
+            except PlaywrightTimeout:
+                fallos.append(f'{donde}: al tocar el tren estimado, su ficha no dice «{explicacion}»')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}-ficha.png')
         except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
             fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
         ctx.close()
