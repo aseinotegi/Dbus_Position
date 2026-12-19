@@ -31,7 +31,7 @@ export function avisosModo(d, errorServidor, relojMs, tr) {
   if (errorServidor) { avisos.push(errorServidor); grave = true; }
   if (d) {
     if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
-    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr));
+    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr), tr('Los buses del mapa son una grabación; las horas y los viajes, de ahora'));   // las horas vienen del planificador, de ahora
     else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
     const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
     if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(tr('Sin datos nuevos: el servicio de posiciones no responde')); grave = true; }
@@ -45,30 +45,34 @@ const METODOS = [
   { id: 'dbus', nombre: 'Dbus hoy', c: '#7a8591', ayuda: 'horario + el retraso que publica Dbus' },
   { id: 'horario', nombre: 'Solo horario', c: '#c4cad1', ayuda: 'la hora programada' },
 ];
+// #317: el marcador, en la lengua elegida (los números con su separador: en euskera, como en castellano; Chromium no trae «eu»).
+// La lengua, de <html lang>, que i18n.js pone al arrancar y al cambiarla: su `let idioma` no está en globalThis
+const numero = (n) => n.toLocaleString(globalThis.document?.documentElement?.lang === 'en' ? 'en-GB' : 'es-ES');
+const sinTraducir = (texto, datos = {}) => texto.replace(/\{(\w+)\}/g, (m, k) => (k in datos ? datos[k] : m));
 // HTML del marcador de la repetición (mientras no haya llegadas puntuadas, el texto de espera)
-export function htmlMarcador(d) {
+export function htmlMarcador(d, tr = globalThis.t || sinTraducir) {
   const m = d.simulacion.marcador;
   const n = m.total.gps.n;
-  if (!n) return `<p class="nota">Cada vez que llega un GPS se prevé la llegada a las paradas siguientes. Cuando el bus pasa de verdad, se puntúa. ${m.pendientes} previsiones esperando…</p>`;
+  if (!n) return `<p class="nota">${tr('Cada vez que llega un GPS se prevé la llegada a las paradas siguientes. Cuando el bus pasa de verdad, se puntúa. {n} previsiones esperando…', { n: numero(m.pendientes) })}</p>`;
   const filas = METODOS.map((x) => {
     const t = m.total[x.id];
     const pct = Math.round(100 * (t.dentro_2min || 0));
-    return `<tr title="${esc(x.ayuda)}"><td><span class="met" style="--c:${x.c}"></span>${x.nombre}</td>
+    return `<tr title="${esc(tr(x.ayuda))}"><td><span class="met" style="--c:${x.c}"></span>${tr(x.nombre)}</td>
       <td class="num">${t.error_medio_s != null ? mmss(t.error_medio_s) : '—'}</td>
       <td><div class="barra"><i style="--c:${x.c};width:${pct}%"></i></div></td><td class="num">${pct} %</td></tr>`;
   }).join('');
   const ante = Object.entries(m.antelacion).filter(([, t]) => t.gps.n).map(([e, t]) =>
-    `${e}: <b>${mmss(t.gps.error_medio_s)}</b> frente a ${mmss(t.dbus.error_medio_s)}`).join(' · ');
+    `${e}: ${tr('{a} frente a {b}', { a: `<b>${mmss(t.gps.error_medio_s)}</b>`, b: mmss(t.dbus.error_medio_s) })}`).join(' · ');
   const ult = m.ultimos.slice(0, 4).map((u) => {
     const e = (k) => { const v = u.errores[k]; const cls = Math.abs(v) <= 60 ? 'bien' : Math.abs(v) > 180 ? 'mal' : '';
       return `<b class="${cls}">${v === 0 ? '0:00' : (v > 0 ? '+' : '−') + mmss(v)}</b>`; };
-    return `<li>L${esc(u.linea)} · ${esc(u.parada)} · pasó ${horaLocal(u.real)} (previsto ${u.antelacion_min} min antes)<br>
-      nosotros ${e('gps')} · Dbus ${e('dbus')} · horario ${e('horario')}</li>`;
+    return `<li>${tr('L{l} · {p} · pasó {h} (previsto {n} min antes)', { l: esc(u.linea), p: esc(u.parada), h: horaLocal(u.real), n: u.antelacion_min })}<br>
+      ${tr('nosotros {a} · Dbus {b} · horario {c}', { a: e('gps'), b: e('dbus'), c: e('horario') })}</li>`;
   }).join('');
-  return `<table><tr><th>Método</th><th>Error medio</th><th colspan="2">Acierta a ≤ 2 min</th></tr>${filas}</table>
-    <p class="nota">${n.toLocaleString('es-ES')} llegadas comparadas con el paso real${d.simulacion.vuelta > 1 ? ` · vuelta ${d.simulacion.vuelta}` : ''}.</p>
-    ${ante ? `<p class="nota">Por antelación (nosotros frente a Dbus): ${ante}</p>` : ''}
-    ${ult ? `<p class="nota">Últimas llegadas (error: + llegó antes, − llegó más tarde):</p><ul>${ult}</ul>` : ''}`;
+  return `<table><tr><th>${tr('Método')}</th><th>${tr('Error medio')}</th><th colspan="2">${tr('Acierta a ≤ 2 min')}</th></tr>${filas}</table>
+    <p class="nota">${tr('{n} llegadas comparadas con el paso real', { n: numero(n) })}${d.simulacion.vuelta > 1 ? ` · ${tr('vuelta {n}', { n: d.simulacion.vuelta })}` : ''}.</p>
+    ${ante ? `<p class="nota">${tr('Por antelación (nosotros frente a Dbus):')} ${ante}</p>` : ''}
+    ${ult ? `<p class="nota">${tr('Últimas llegadas (error: + llegó antes, − llegó más tarde):')}</p><ul>${ult}</ul>` : ''}`;
 }
 
 export function htmlFuentes(d) {

@@ -391,6 +391,30 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
+ACLARACION_REPETICION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
+                         'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
+                         'en': 'The buses on the map are a recording; the times and trips are current'}
+
+
+def comprobar_repeticion_sin_directo(pag, lengua):
+    """#317: en la repetición, los buses del mapa son una grabación, pero las horas de Cerca vienen del planificador, que es
+    de ahora: siguen diciendo «en directo», nunca «grabación», y la franja lo aclara en su idioma. El marcador de aciertos
+    sale en la lengua elegida."""
+    fallos = []
+    grabado = pag.evaluate("""[...document.querySelectorAll('#cerca-lista .etq-grabado')].filter((e) => e.getClientRects().length)
+      .map((e) => e.textContent).slice(0, 3)""")
+    if grabado:
+        fallos.append(f'repetición ({lengua}): horas de Cerca, que son de ahora, rotuladas «grabación» ({grabado})')
+    if ACLARACION_REPETICION[lengua] not in (pag.text_content('#modo') or ''):
+        fallos.append(f'repetición ({lengua}): la franja no aclara qué es grabación y qué es de ahora ({pag.text_content("#modo")!r})')
+    if lengua != 'es':
+        marcador = pag.text_content('#marcador') or ''
+        resto = [x for x in ('Acierto de las previsiones', 'Nuestra previsión', 'Método', 'llegadas comparadas', 'Últimas llegadas') if x in marcador]
+        if resto:
+            fallos.append(f'repetición ({lengua}): el marcador sigue en castellano ({resto})')
+    return fallos
+
+
 # #461: con texto grande, tras abrir «Acerca de los datos» en Cerca, `.app` quedaba desplazado (la cabecera fuera de la pantalla y un
 # hueco bajo la barra) y no volvía. Lo que lo desplazaba (un foco o un scrollIntoView, según el momento) no se repetía siempre: se
 # comprueba lo que no debe pasar nunca, que `.app` se desplace aunque algo lo intente, y que la cabecera y la barra sigan en su sitio
@@ -402,6 +426,8 @@ JS_APP_QUIETA = """() => { const app = document.querySelector('.app'), antes = a
 
 
 def comprobar_app_quieta(pag, donde):
+    if pag.viewport_size['width'] >= 900:      # la barra de pestañas y la cabecera de esta comprobación son las del móvil
+        return []
     m = pag.evaluate(JS_APP_QUIETA)
     if m['antes'] or m['tras'] or m['cabecera'] < 0 or m['barra'] > 1:
         return [f'La página se desplaza ({donde}): la cabecera sale de la pantalla o queda un hueco bajo la barra ({m})']
@@ -1172,7 +1198,9 @@ def comprobar_ubicacion_centrada(pag, lengua, capturas=None):
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const yo = r('.yo'), hoja = r('#hoja-buses');
       const abajo = hoja.height ? hoja.top : r('.barra-pestanas').top;
-      return { x: yo.left + yo.width / 2, y: yo.top + yo.height / 2, lado: yo.width, cx: innerWidth / 2, cy: (r('.cabecera').bottom + abajo) / 2,
+      // Arriba, lo que tapa el mapa: la cabecera y, si se ve, la franja del modo (en la repetición ocupa hasta tres líneas a 360 px)
+      const modo = document.querySelector('#modo'), arriba = Math.max(r('.cabecera').bottom, modo && !modo.hidden ? r('#modo').bottom : 0);
+      return { x: yo.left + yo.width / 2, y: yo.top + yo.height / 2, lado: yo.width, cx: innerWidth / 2, cy: (arriba + abajo) / 2,
                zoom: __mapa.getZoom(), pulso: document.querySelector('.yo').classList.contains('yo-pulso') };
     })()""")
     fallos = []
@@ -5499,6 +5527,8 @@ def main(argv=None) -> int:
                         fallos.append('Cerca: la estación más cercana no va la primera')
                 except PlaywrightTimeout:
                     fallos.append('Cerca: no salen las tres paradas con sus salidas')
+                if a.modo == 'simulacion':
+                    fallos += comprobar_repeticion_sin_directo(pag, a.lengua)
                 fallos += comprobar_ubicacion_con_lugar_sembrado(pag, a.lengua)
                 fallos += comprobar_recoger_hoja(pag)
             if vista == 'cerca':
