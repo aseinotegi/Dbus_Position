@@ -56,7 +56,10 @@ marcas = [marca('pilaBajoCabecera', rect(991, 23, 44, 44)), marca('pilaFuera', r
   marca('biciJuntoAlSr', rect(1200, 600, 26, 26)), marca('biciBajoControl', rect(1230, 750, 26, 26)),
   marca('paradaDebajo', rect(700, 300, 30, 30), paneles.paradas, 100), marca('paradaEncima', rect(712, 312, 30, 30), paneles.paradas, 200),
   marca('borde', rect(800, 300, 30, 30), paneles.paradas, 300), marca('pisaElBorde', rect(822, 292, 30, 30), paneles.paradas, 100),
-  marca('paradaBajoEstacion', rect(910, 310, 30, 30), paneles.paradas, 100), marca('estacionSinTeclado', rect(900, 300, 30, 30), paneles.paradas, 500, {})];
+  marca('paradaBajoEstacion', rect(910, 310, 30, 30), paneles.paradas, 100), marca('estacionSinTeclado', rect(900, 300, 30, 30), paneles.paradas, 500, {}),
+  // Revisor 2 de #440: el borde de una más alta a 0,3 px del centro (x 612,5) ya tapa para el navegador; a 3,1 px, no
+  marca('bordeA03', rect(600, 400, 25, 41), paneles.paradas, 637), marca('encimaA03', rect(612.8, 405, 30, 30), paneles.paradas, 1249),
+  marca('bordeA3', rect(500, 400, 25, 41), paneles.paradas, 637), marca('encimaA3', rect(515.6, 405, 30, 30), paneles.paradas, 1249)];
 m.crearFocoMapa({ mapa, doc, medir, estilo });
 const orden = () => Object.fromEntries(marcas.map((x) => [x.nombre, x.attrs.tabindex ?? null]));
 const antes = orden();
@@ -185,10 +188,12 @@ class TestFocoMarcas(unittest.TestCase):
         self.assertEqual(orden, {'pilaBajoCabecera': '-1', 'pilaFuera': '-1', 'bus': '0', 'biciBajoBus': '-1', 'bici': '0',
                                  'pilaBajoPanel': '-1', 'biciBajoPildora': '-1', 'biciBajoChip': '-1', 'biciBajoLaFila': '0',
                                  'biciJuntoAlSr': '0', 'biciBajoControl': '-1', 'paradaDebajo': '-1', 'paradaEncima': '0',
-                                 'borde': '0', 'pisaElBorde': '0', 'paradaBajoEstacion': '-1', 'estacionSinTeclado': None},
+                                 'borde': '0', 'pisaElBorde': '0', 'paradaBajoEstacion': '-1', 'estacionSinTeclado': None,
+                                 'bordeA03': '-1', 'encimaA03': '0', 'bordeA3': '0', 'encimaA3': '0'},
                          'fuera del tabulador lo que tapa la cabecera, el panel, la píldora, un chip, un control, otra marca más alta '
                          '(también una estación que solo se toca; y a esa no se le pone tabindex) (el panel de los buses va sobre el de las paradas, aunque la bici lleve más z) o el borde; no lo que deja pasar '
-                         'los toques ni un texto para lectores, ni otra marca que solo pisa un borde')
+                         'los toques ni un texto para lectores, ni otra marca que solo pisa un borde; ante la duda (el borde de la otra a 0,3 px '
+                         'del centro), tapada')
 
     def test_el_repaso_lee_todo_antes_de_escribir_y_no_prueba_toques(self):
         # Probador de #440: 225 ms por Tab con 120 marcas en la Raspberry. Cada elementFromPoint costaba 0,1–1,5 ms (cinco por marca) y
@@ -197,8 +202,8 @@ class TestFocoMarcas(unittest.TestCase):
         self.assertEqual(self.s['efp'], 0, 'sin elementFromPoint: lo tapado sale de las cajas ya medidas')
         primero = reg.index('e')
         self.assertNotIn('l', reg[primero:reg.rindex('e')], f'una escritura entre lecturas del mismo repaso: {reg}')
-        # 17 cajas de marcas, 2 paneles y 13 lecturas de lo que flota (5 hermanos del mapa, un hijo de la fila y el control)
-        self.assertLessEqual(reg[:primero].count('l'), 17 + 2 + 13, f'una caja por marca y lo que flota: {reg[:primero]}')
+        # 21 cajas de marcas, 2 paneles y 13 lecturas de lo que flota (5 hermanos del mapa, un hijo de la fila y el control)
+        self.assertLessEqual(reg[:primero].count('l'), 21 + 2 + 13, f'una caja por marca y lo que flota: {reg[:primero]}')
 
     def test_una_marca_enfocada_bajo_la_cabecera_trae_el_mapa(self):
         self.assertEqual(self.s['pan'], [0, -32], f'el mapa baja lo justo para que el bus salga entero bajo la cabecera ({self.s})')

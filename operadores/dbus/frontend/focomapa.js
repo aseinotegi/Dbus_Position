@@ -30,7 +30,7 @@ const encima = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 // Qué marcas quedan tapadas, solo con cuentas (sin elementFromPoint: cada llamada costaba 0,1–1,5 ms en la Raspberry y se hacían cinco por
 // marca, probador de #440). `marcas`: [{ caja, nivel }]; `flotan`: cajas de lo que no es marca y va encima del mapa (botones, píldoras,
 // paneles, controles y ventanas de Leaflet). Tapada si lo que flota pisa su parte central (sin el 20 % de cada borde, que en los iconos
-// redondos es transparente) o si otra marca más alta cubre su centro (una bici bajo un bus; que otra solape un borde no la esconde).
+// redondos es transparente) o si otra marca más alta pisa su centro, ±2 px (una bici bajo un bus; que otra solape un borde no la esconde).
 // Las cajas son rectángulos: ante la duda, tapada (sale del tabulador; nunca se enfoca algo que no se ve). Rejilla de 64 px: 600 marcas
 // no se comparan todas con todas
 export function marcasTapadas(marcas, flotan, celda = 64) {
@@ -49,11 +49,13 @@ export function marcasTapadas(marcas, flotan, celda = 64) {
     if (!(r.width > 0)) return true;
     const dentro = { left: r.left + r.width * 0.2, right: r.right - r.width * 0.2, top: r.top + r.height * 0.2, bottom: r.bottom - r.height * 0.2 };
     if (flotan.some((f) => cortan(dentro, f))) return true;
-    const x = r.left + r.width / 2, y = r.top + r.height / 2;
-    return (rejilla.get(clave(Math.floor(x / celda), Math.floor(y / celda))) || []).some((j) => {
-      const o = marcas[j].caja;
-      return j !== i && x >= o.left && x <= o.right && y >= o.top && y <= o.bottom && encima(marcas[j].nivel, m.nivel) > 0;
-    });
+    // El centro con ±2 px: el navegador redondea las cajas y con el borde de la otra a 0,3 px del centro ya lo ve tapado (revisor 2 de #440)
+    const x = r.left + r.width / 2, y = r.top + r.height / 2, centro = { left: x - 2, right: x + 2, top: y - 2, bottom: y + 2 };
+    const cerca = new Set();
+    for (const cx of [Math.floor(centro.left / celda), Math.floor(centro.right / celda)]) {
+      for (const cy of [Math.floor(centro.top / celda), Math.floor(centro.bottom / celda)]) (rejilla.get(clave(cx, cy)) || []).forEach((j) => cerca.add(j));
+    }
+    return [...cerca].some((j) => j !== i && cortan(centro, marcas[j].caja) && encima(marcas[j].nivel, m.nivel) > 0);
   });
 }
 
