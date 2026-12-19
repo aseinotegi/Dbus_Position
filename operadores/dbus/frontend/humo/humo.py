@@ -1797,10 +1797,10 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
         if capturas:
             pag.screenshot(path=f'{capturas}/frontend-cerca-295-imprecisa-{lengua}-{ancho}.png')
         # B2 del probador y tres vueltas de revisión: «Afinar» nunca convierte la posición aproximada en un lugar. #349: abre Origen con el foco
-        # (Origen dice «Zona aproximada (±5 km)»); arrastrar, acercar, cambiar de pestaña o un movimiento de la app, en cualquier orden, no ofrecen el centro
+        # (Origen dice «Ubicación aproximada», #368); arrastrar, acercar, cambiar de pestaña o un movimiento de la app, en cualquier orden, no ofrecen el centro
         tocar(pag, '#cerca-afinar')
         if pag.evaluate("document.activeElement && document.activeElement.id") != 'adv-desde' or pag.locator('#cerca-afinar-ayuda').is_visible() \
-                or '±5' not in pag.input_value('#adv-desde'):
+                or pag.input_value('#adv-desde') != pag.evaluate("t('Ubicación aproximada')"):
             fallos.append(f'origen único ({lengua}): «Afinar» debe abrir Origen con el foco y la zona aproximada ({pag.input_value("#adv-desde")})')
         if capturas:
             pag.screenshot(path=f'{capturas}/frontend-cerca-295-afinar-{lengua}-{ancho}.png')
@@ -7098,14 +7098,13 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
         andar = next((f['texto'] for f in filas if not f['bus']), '')
         if andar.replace('›', '').strip() != ev("t('A pie')"):     # revisor de #434: «llegas {h}» menos ahora da la duración que no se sabe
             fallos.append(f'{donde}: ir andando desde la zona aproximada dice solo «A pie», sin duración, metros ni hora ({andar!r})')
-        seis_min, doce_min = ev("t('{n} min a pie', { n: 6 })"), ev("t('{n} min a pie', { n: 12 })")
         aviso = ev("""() => { const b = document.querySelector('#adv-aprox-afinar'), r = b.getBoundingClientRect();
           return { texto: document.querySelector('#adv-aprox').textContent, rol: document.querySelector('#adv-aprox').getAttribute('role'), boton: b.checkVisibility() ? b.textContent : '', alto: r.height }; }""")
         if (aviso['texto'] != ev("t('Salida desde una ubicación aproximada. Afina para tiempos a pie fiables.')") or aviso['rol'] != 'status'
                 or aviso['boton'] != ev("t('Afinar')") or aviso['alto'] < 44):
             fallos.append(f'{donde}: el viaje lleva el aviso fijo de la salida aproximada con «Afinar» de 44 px ({aviso})')
-        if doce_min in fila or seis_min not in fila:
-            fallos.append(f'{donde}: la fila cuenta los minutos a pie del primer tramo, que no se saben (debe decir «{seis_min}»: {fila!r})')
+        if A_PIE.search(fila) or '18:00' in fila or '18:06' not in fila:      # Q43 (#446): «bus 18:06 → llegas …», sin salida, duración ni minutos a pie
+            fallos.append(f'{donde}: desde la zona aproximada la fila no da la salida ni minutos a pie inventados, sí la hora del bus ({fila!r})')
         i = next(f['i'] for f in filas if f['bus'])
         tocar(pag, f'#adv-fila-{i}')
         pag.wait_for_selector(f'#adv-det-{i} .adv-pie', timeout=3000)

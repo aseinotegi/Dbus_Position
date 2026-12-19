@@ -68,12 +68,20 @@ class TestZonaAproximada368(unittest.TestCase):
         self.assertNotIn('900 m', aprox['detalle'])
         self.assertIn('6 min a pie · 450 m → Destino', aprox['detalle'], 'el último tramo sale de una parada conocida: se queda')
         self.assertEqual(aprox['minutos'], 6, 'el total a pie solo cuenta lo que se sabe')
-        self.assertIn('6 min a pie', aprox['fila'])
-        self.assertNotIn('18 min a pie', aprox['fila'], aprox['fila'])
+        self.assertNotIn('18:00', aprox['detalle'], 'ni la hora de salir: sale del paseo inventado (Q43)')
+        # Q43 (#446, el director): la fila, «bus 18:14 → llegas 18:40», sin «Sal a las», duración ni minutos a pie (el «6 min a pie» que
+        # quedaba era solo el último tramo y se leía como el total: probador)
+        fila = aprox['fila']
+        self.assertIn('llegas 18:40', fila)
+        self.assertIn('18:14', fila, 'la hora del bus sí se sabe')
+        for falso in ('Sal a las', '18:00', '40 min', 'min a pie'):
+            self.assertNotIn(falso, fila, f'{falso!r} en {fila!r}')
         preciso = self.s['viaje']['preciso']             # con posición precisa, todo igual
         self.assertIn('12 min a pie · 900 m → Okendo', preciso['detalle'])
         self.assertEqual(preciso['minutos'], 18)
         self.assertIn('18 min a pie', preciso['fila'])
+        self.assertIn('Sal a las', preciso['fila'])
+        self.assertIn('40 min', preciso['fila'])
 
     def test_desde_la_zona_aproximada_ir_andando_no_da_duracion_ni_distancia(self):
         fila = self.s['viaje']['aprox']['andando']
