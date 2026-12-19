@@ -28,7 +28,10 @@ const conBus = { salida: '18:00', llegada: '18:40', duracion_min: 40, vehiculos:
 const andando = { salida: '18:00', llegada: '18:30', duracion_min: 30, vehiculos: 0, caminando_m: 2100, tramos: [pie('18:00', '18:30', 30, 2100, 'Destino')] };
 const viaje = (aprox) => ({ fila: texto(v.htmlFila(conBus, 0, [conBus], aprox)), andando: texto(v.htmlFila(andando, 1, [andando], aprox)),
   detalle: texto(v.htmlDetalle(conBus, 'Destino', aprox)), detalleAndando: texto(v.htmlDetalle(andando, 'Destino', aprox)), minutos: v.minutosAPie(conBus, aprox) });
-console.log(JSON.stringify({ cerca: { gps: cerca(false), lugar: cerca(true), aprox: cerca('aprox') }, viaje: { preciso: viaje(false), aprox: viaje(true) } }));
+const momento = { fecha: '2026-12-19', hora: '18:00' }, ahora = { fecha: '2026-12-19', hora: '18:05' };
+const pasada = { aprox: v.salidaPasada(conBus, momento, ahora, true), precisa: v.salidaPasada(conBus, momento, ahora, false),
+  aproxBusIdo: v.salidaPasada(conBus, momento, { fecha: '2026-12-19', hora: '18:15' }, true) };
+console.log(JSON.stringify({ pasada, cerca: { gps: cerca(false), lugar: cerca(true), aprox: cerca('aprox') }, viaje: { preciso: viaje(false), aprox: viaje(true) } }));
 """
 
 
@@ -94,6 +97,14 @@ class TestZonaAproximada368(unittest.TestCase):
         detalle = self.s['viaje']['aprox']['detalleAndando']
         self.assertNotIn('18:30', detalle, f'al abrirla, tampoco la hora de llegada ({detalle})')
         self.assertIn('30 min', self.s['viaje']['preciso']['andando'], 'con posición precisa, la duración se queda')
+
+    def test_desde_la_zona_aproximada_la_salida_pasada_es_la_del_primer_vehiculo(self):
+        # Revisor de #447: salir de casa a las 18:00 (con el paseo inventado), el bus a las 18:14 y ahora las 18:05. Con la posición
+        # precisa ya no da tiempo; desde la zona aproximada sí: no se tacha ni se dice «Algunas opciones ya no dan tiempo»
+        p = self.s['pasada']
+        self.assertTrue(p['precisa'])
+        self.assertFalse(p['aprox'], 'desde la zona aproximada cuenta la salida del bus (18:14), no la de casa')
+        self.assertTrue(p['aproxBusIdo'], 'a las 18:15 el bus ya salió: pasada también desde la zona aproximada')
 
 
 if __name__ == '__main__':

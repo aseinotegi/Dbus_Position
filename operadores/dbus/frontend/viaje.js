@@ -156,10 +156,12 @@ export function htmlFila(it, i, todas = [it], aprox = false) {
 // fecha pedida: a las 00:10, la salida 24:05 del día de servicio anterior ya pasó). Andando no caduca: se sale cuando se quiere.
 // La lista no se vuelve a pedir sola: lo hace «Actualizar»
 export const REVISION_MS = 30_000;
-export function salidaPasada(it, momento, ahora) {
+// Desde la zona aproximada (`aprox`), la salida de casa sale del paseo inventado: cuenta la del primer vehículo (revisor de #447)
+export function salidaPasada(it, momento, ahora, aprox = false) {
   if (!it || !momento || !ahora || soloAndando(it)) return false;
   const dias = Math.round((Date.parse(`${ahora.fecha}T12:00:00Z`) - Date.parse(`${momento.fecha}T12:00:00Z`)) / 86_400_000);
-  return aMin(it.salida) < dias * 1440 + aMin(ahora.hora);
+  const salida = aprox ? tramosVehiculo(it)[0]?.salida ?? it.salida : it.salida;
+  return aMin(salida) < dias * 1440 + aMin(ahora.hora);
 }
 // Se revisa un viaje de hoy, de antes (la app abierta desde anoche) o de mañana: a las 23:50, «+30 min» ya es de mañana y
 // caduca a las 00:20. Uno de pasado mañana o más tarde no puede caducar mientras se mira

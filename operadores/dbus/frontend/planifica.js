@@ -267,7 +267,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     const ahora = ahoraEn(), antes = actualizar.classList.contains('caducada');
     let alguna = false;
     document.querySelectorAll('#adv-lista .adv-fila').forEach((b) => {
-      const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora);
+      const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora, v.aprox);
       alguna ||= pasada;
       if (b.classList.contains('adv-pasada') === pasada) return;
       b.classList.toggle('adv-pasada', pasada);
