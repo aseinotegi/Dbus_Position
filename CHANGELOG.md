@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.97.0] · 19/12/2026 · La repetición dice claro que es una grabación
+- En el modo de repetición, una banda bajo la cabecera dice «Grabación, no es en directo», con el día y la franja grabados y la velocidad, en castellano, euskera e inglés. Sale en todas las pestañas y no la tapa nada (#317).
+- Los avisos de «Sin conexión» van en la misma banda.
+
 ## [0.96.1] · 19/12/2026 · La ubicación, activada una vez, activada siempre
 - Si activaste la ubicación, la app lo recuerda y al abrirse la vuelve a usar sola, en el Mapa y en Cerca, sin enseñar otra vez «Activar ubicación». Pasaba en el iPhone, donde Safari responde «preguntar» en cada visita (#422).
 - Si el iPhone la deniega, la app no insiste: sale el botón y, al tocarlo, los pasos para permitirla. A quien nunca la activó no se le pide nada al abrir.

@@ -42,7 +42,7 @@ const EU = {
   // Avisos de los operadores
   'Avisos': 'Oharrak', '1 aviso': 'Ohar 1', '{n} avisos': '{n} ohar', 'Más información': 'Informazio gehiago',
   'Hay avisos del operador': 'Garraiolariaren oharrak daude', 'con avisos': 'oharrekin',
-  'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', 'con retraso': 'atzeratuta', 'adelantado': 'aurreratuta',
+  /* #317, euskera B6 */ 'Grabación, no es en directo': 'Grabazioa, ez da zuzenekoa', 'lunes': 'astelehena', 'martes': 'asteartea', 'miércoles': 'asteazkena', 'jueves': 'osteguna', 'viernes': 'ostirala', 'sábado': 'larunbata', 'domingo': 'igandea', 'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', 'con retraso': 'atzeratuta', 'adelantado': 'aurreratuta',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': 'Ordutegiarekiko {n} min berandu doa; falta den denborak kontuan hartzen du jada',
   'Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta': 'Ordutegiarekiko {n} min aurreratuta doa; falta den denborak kontuan hartzen du jada',
   'Hora prevista con datos en directo': 'Zuzeneko datuekin aurreikusitako ordua',
@@ -208,7 +208,7 @@ const EN = {
   'Avisos': 'Service alerts', '1 aviso': '1 alert', '{n} avisos': '{n} alerts', 'Más información': 'More information',
   'Hay avisos del operador': 'The operator has posted alerts', 'con avisos': 'with alerts',
   // Tiempos
-  'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
+  /* #317 */ 'Grabación, no es en directo': 'Recording, not live', 'lunes': 'Monday', 'martes': 'Tuesday', 'miércoles': 'Wednesday', 'jueves': 'Thursday', 'viernes': 'Friday', 'sábado': 'Saturday', 'domingo': 'Sunday', 'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min behind schedule; the time shown already includes it',
   'Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min ahead of schedule; the time shown already includes it',
   'Hora prevista con datos en directo': 'Expected time based on live data',
