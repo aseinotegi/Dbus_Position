@@ -65,7 +65,9 @@
     </div>
     <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
     <!-- #349: fin de la barra -->
-    <div id="mapa" aria-label="Mapa con los autobuses"></div>
+    <div id="mapa" aria-label="Mapa con los autobuses" aria-describedby="mapa-ayuda"></div>
+    <!-- #306: con el foco del teclado en el mapa (solo entonces), cómo moverse; el lector de pantalla lo lee como descripción del mapa -->
+    <p class="mapa-ayuda" id="mapa-ayuda" aria-hidden="true">Flechas para moverte por el mapa; + y − para acercar o alejar</p>
 
     <!-- Filtro compacto: una sola fila deslizable -->
 

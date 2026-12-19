@@ -13,11 +13,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
   con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
 - **Tren con GPS o estimado** (#331): por `fuente`; el estimado con «≈» y placa discontinua, sin leyenda (#444): lo dicen `title` y ficha.
-- **Cabecera fija en la ventana de una parada** (probador de #412): `h3` `sticky` con `scroll-padding-top` (revisor, #426: con Shift+Tab la fila
-  enfocada quedaba bajo ella, WCAG 2.4.11). Todo lo fijo dentro de algo que desplaza lleva su hueco; el humo lo recorre con el teclado.
-  Y solo cuando desplaza (`leaflet-popup-scrolled`): en una ficha de 4 líneas el `sticky` se medía contra el mapa y el nombre bajaba al
-  final (probador, #426). Probar lo fijo con el caso largo **y** el corto (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba
-  encima (la ✕ quedó a medias, «‹»: va con `z-index` mayor; el humo exige la ✕ entera y tocable).
+- **Cabecera fija en la ventana de una parada** (#412, #426): `h3` `sticky` con `scroll-padding-top` (con Shift+Tab la fila quedaba debajo) y
+  solo con `leaflet-popup-scrolled` (en una ficha corta el nombre bajaba). Probar lo fijo con el caso largo **y** el corto
+  (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba (la ✕ va con `z-index` mayor; el humo la exige entera y tocable).
+- **Teclado en el mapa** (#306, #440): `focomapa.js` saca del Tab las marcas que no se ven; con el foco en el mapa, `#mapa-ayuda` dice
+  cómo moverse (`:focus-visible`, y no tras un toque: `data-puntero`, porque Chrome hereda el foco «visible» del teclado).
 - **Capa con Atrás** (#366): `crearCapaAtras(clave, alAtras)` (capa.js), regla del director: marca con id, «libre» al cerrar, nunca `back()`,
   un oyente en captura; encima de otra capa siempre apila (Atrás sin efecto y el siguiente cierra). Humo: `comprobar_capas_atras`.
 - **Fila de la ficha de parada = un bus en el mapa** (#391 C2): `li.salida[data-ficha]` (`htmlFilaFicha`, paradas.js) y `seguir.js`
