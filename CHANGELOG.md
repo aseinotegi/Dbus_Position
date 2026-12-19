@@ -4,6 +4,37 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.2] · 19/12/2026 · La salida y el destino se distinguen
+- Al elegir en el mapa, la salida dice «Desde dónde» y «Salgo de aquí», con chincheta verde y un círculo. El destino dice «A dónde» y «Voy aquí», con chincheta roja y un cuadrado. Los mismos símbolos marcan los extremos del viaje (#410, punto 3).
+- Con un viaje abierto, los buses del fondo se quedan en puntos sin número. Atenuados no se leían, y así el viaje destaca. Sin viaje vuelven los números y la leyenda.
+
+## [0.98.1] · 19/12/2026 · «Cómo instalarla» en Información
+- Información explica cómo añadir la app a la pantalla de inicio en iPhone (Safari) y en Android (Chrome), en castellano, euskera e inglés. En iPhone avisa de que, si no ves «Compartir», abras antes el menú «⋯», como pasa desde iOS 26 (parte de #331).
+- Repaso de Información a 1280 px.
+
+## [0.98.0] · 19/12/2026 · Elegir en el mapa también el destino
+- En «¿A dónde vas?», la última fila de las sugerencias es «Elegir en el mapa», tanto en «Desde dónde» como en «A dónde». Se fija el destino en el mapa en dos toques (#410).
+- Si la búsqueda no encuentra nada, ya no se queda en blanco: dice «No lo encontramos» y ofrece elegir en el mapa.
+
+## [0.97.0] · 19/12/2026 · La repetición dice claro que es una grabación
+- En el modo de repetición, una banda bajo la cabecera dice «Grabación, no es en directo», con el día y la franja grabados y la velocidad, en castellano, euskera e inglés. Sale en todas las pestañas y no la tapa nada (#317).
+- Los avisos de «Sin conexión» van en la misma banda.
+
+## [0.96.1] · 19/12/2026 · La ubicación, activada una vez, activada siempre
+- Si activaste la ubicación, la app lo recuerda y al abrirse la vuelve a usar sola, en el Mapa y en Cerca, sin enseñar otra vez «Activar ubicación». Pasaba en el iPhone, donde Safari responde «preguntar» en cada visita (#422).
+- Si el iPhone la deniega, la app no insiste: sale el botón y, al tocarlo, los pasos para permitirla. A quien nunca la activó no se le pide nada al abrir.
+
+## [0.96.0] · 18/12/2026 · En el mapa, qué tren va con GPS y cuál es estimado
+- Los trenes cuya posición es una estimación llevan «≈» delante de la línea, borde discontinuo y van más tenues. Los que traen GPS se ven como siempre (#331).
+- Una leyenda abajo a la izquierda lo explica cuando hay trenes a la vista, y solo dice «Posición GPS» si alguno la trae de verdad.
+
+## [0.95.0] · 18/12/2026 · Volver a Cerca no pierde el viaje
+- Si con un viaje calculado vas al Mapa, a Líneas o a Información, por ejemplo para cambiar el idioma, al volver a Cerca sigue igual: origen, destino, hora, opciones y la opción abierta, sin pedirlo otra vez (#413).
+- Para quitar el viaje se toca ✕.
+
+## [0.94.4] · 18/12/2026 · La ficha de una parada con muchas líneas cabe en el ordenador
+- En el ordenador, la ventana de una parada con muchas líneas ya no se sale por arriba: tiene un tope de alto, enseña el nombre y se desplaza por dentro (#405).
+
 ## [0.94.3] · 18/12/2026 · La parada elegida, marcada; fuera «Acerca el mapa»
 - La parada elegida se marca con un halo y queda por encima de su ficha, también al abrirla por su enlace o desde el QR de la marquesina (#391).
 - Desaparece el aviso «Acerca el mapa para ver las paradas»: no aportaba y tapaba el mapa.

@@ -7,6 +7,82 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Salida y destino distintos (0.98.2, #421)
+
+- **Qué:** frontend-cerca, #410 punto 3. Va después de #420.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: axe `serious color-contrast` en los vehículos atenuados. Al pasar los extremos a `divIcon` desapareció el SVG que los tapaba.
+  - Vuelta 2, APROBADO: CSS sin rebajar axe.
+- **Probador:** APTO. Deja tres propuestas: el ● de la salida se confunde con el punto azul de la ubicación, el destino queda bajo la hoja a 360 (#431) y «Hemendik irtengo naiz» ocupa dos líneas.
+
+## 19/12/2026 — «Cómo instalarla» (0.98.1, #417; entró numerada 0.97.1 por error y se corrige aquí)
+
+- **Qué:** frontend-fichas, parte de #331 (premios).
+- **Probador:**
+  - Vuelta 2, CAMBIOS: en iOS 26, Safari esconde Compartir dentro del menú «⋯».
+  - Vuelta 3, APTO.
+- **Pendiente:** confirmarlo en un iPhone real, que no se ha visto en uno.
+- **Revisor:** APROBADO.
+
+## 19/12/2026 — «Elegir en el mapa» en origen y destino (0.98.0, #420, orden #410)
+
+- **Qué:** frontend-cerca, puntos 1 y 2 de la orden #410. Es la forma Uber que eligió el director.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO. Dos toques desde «A dónde» en los seis casos.
+- **Propuestas al estratega:**
+  - «No lo encontramos» sin borde de campo;
+  - el foco a «Desde dónde» al confirmar el destino sin ubicación.
+- **Pendiente:** el punto 3 (chinchetas distintas) va en #421; el punto 4 (buscador) es una propuesta para el director.
+
+## 19/12/2026 — Rótulo de grabación en la repetición (0.97.0, #419)
+
+- **Qué:** frontend-mapa, parte del frontal de #317 (premios c2).
+- **Pendiente:** el enlace público a la repetición espera al director, porque es exposición pública (#317, `espera-director`).
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: la franja quedaba tapada en Cerca y a 900 px.
+  - Vuelta 2, APROBADO: la franja pasa a ser una banda entre la cabecera y el mapa.
+- **Probador:** APTO.
+- **Proceso:** el probador avisa de que `pgrep -fc` puede contar la orden de otra terminal. Es más fiable `ps -eo comm | grep -c '^chrome-headless'`.
+
+## 19/12/2026 — Ubicación recordada al abrir (0.96.1, #423, orden #422)
+
+- **Causa:** desde #361 (17/12), al abrir solo se pedía la posición si `navigator.permissions` decía `granted`, y Safari de iOS contesta `prompt` en cada visita. No era lo guardado (#327).
+- **Arreglo:** frontend-cerca guarda una marca con la primera posición real y siembra la marca a quien ya tenía el modo «gps». Con `denied` o el error 1 se olvida.
+- **Revisor (segunda instancia):**
+  - Vuelta 1, BLOQUEADO: choques con main.
+  - Siembra añadida por decisión del maestro, porque era el caso del director.
+  - Vuelta 2, APROBADO.
+- **Probador:** APTO, simulando Safari de iOS.
+- **Siguiente:** los pasos para la ubicación denegada dicen «candado», que Safari de iOS no tiene. Va en un issue aparte.
+- **Pendiente:** lo valida el director en su iPhone.
+
+## 18/12/2026 — Tren con GPS o estimado, a la vista (0.96.0, #418)
+
+- **Qué:** frontend-mapa, pieza 6 del plan de premios (#331): sostiene a1 (transparencia) y d3 (adecuación de los datos). Se decide solo por `fuente === 'gps'`.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO.
+- **Propuestas:**
+  - muestras de la leyenda como placas pequeñas en gris;
+  - explicar «estimada» al tocarla.
+
+## 18/12/2026 — El viaje se conserva al volver a Cerca (0.95.0, #414)
+
+- **Qué:** frontend-cerca cierra #413, encontrado por el probador en #411. Al salir de Cerca, el viaje se aparta y se retoma al volver. El encuadre pasa a `encuadreviaje.js`, porque `planifica.js` estaba en su tope de líneas.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: la comprobación nueva exigía la hoja arriba.
+  - Decisión del maestro: al volver se conserva también el desplazamiento.
+  - Vuelta 2, APROBADO.
+- **Probador:** APTO.
+- **Propuestas al estratega:**
+  - una píldora «Viaje a … ›» en el Mapa;
+  - volver a «Salir ahora» después del ✕.
+
+## 18/12/2026 — Ficha de parada suelta con tope de alto (0.94.4, #412)
+
+- **Qué:** frontend-mapa cierra #405, que encontró el revisor de #398 en main. Tope del 60 % del mapa y `?parada=` sin zoom animado.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO, dentro del conjunto #409 + #412. Propone, sin bloquear, que la cabecera de la ventana (nombre, ★ y ✕) se quede fija al desplazar.
+
 ## 18/12/2026 — Halo de la parada y fuera el aviso de zoom (0.94.3, #409)
 
 - **Qué:** frontend-mapa (#391). El aviso «Acerca el mapa» se quita por decisión del director.
