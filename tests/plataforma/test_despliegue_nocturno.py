@@ -631,6 +631,8 @@ class CalidadObligatoriaConMargen(unittest.TestCase):
         self.assertRegex(calidad, r'needs: \[[^\]]*\bhumo\b')
         self.assertIn('HUMO: ${{ needs.humo.result }}', calidad)
         self.assertIn('test "$HUMO" = success', calidad)
+        # Sin `if: always()`, con un trabajo en rojo «Calidad obligatoria» queda saltada y GitHub da por buena una obligatoria saltada
+        self.assertIn('    if: always()', self.trabajo('calidad'))
 
     def test_el_humo_tiene_al_menos_vez_y_media_su_duracion(self):
         # La duración medida es la de un trabajo con una sola pasada (nunca `--modo todos`, que son tres)
