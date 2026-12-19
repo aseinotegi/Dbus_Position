@@ -9,7 +9,6 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   «Elegir en el mapa» (#410, estilo Uber): píldora arriba sin posición precisa ni lugar; fila última de las sugerencias de «Desde dónde» y de
   «A dónde» (`#adv-fijas-hasta`, `para: 'destino'`: sin `inicial` y ⌖ no la cierra). Sin resultados, «No lo encontramos» y la fila debajo. Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
-- **Cerca en reposo** (#349 B): barra/reposo/entera (`data-pos`); reposo = `altoReposo` (40–50 %, ≥ 256 px). `comprobar_cerca_reposo`.
 - **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
 - **Resultados** (#387, estado D): caja plegada en una línea (`#panel-cerca.viajando:not(.editando)`); tocar un campo → `editando`, capa
@@ -17,8 +16,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   hasta la 3.ª opción (`altoViaje`, 35–55 %, `--alto-viaje`; `ResizeObserver` sobre `#adv` entero, no la lista: la nota también cuenta).
   Filas ≤ 75 px con la parada en una línea (…); entera al abrir la opción. Humo `comprobar_resultados_387`.
 - **Mensajes** (#391 B, «ante la duda, se quita»): en Mapa y Cerca solo errores, vacíos y acciones imprescindibles. Títulos, radio y
-  «Cargando…» siguen solo para el lector (`.sr` en `#cerca-nota`); «Buscando tu ubicación» es ⌖ con `aria-busy` y pulso más `#ubicacion-oido`.
-  Humo `comprobar_mensajes_391`: texto visible sin lo retirado (con y sin ubicación, denegada, cargando) y lo que queda, provocado y a la vista.
+  «Cargando…» solo para el lector (`.sr`); «Buscando tu ubicación» es ⌖ con `aria-busy`, pulso y `#ubicacion-oido`. `comprobar_mensajes_391`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
 
 ## Trampas
@@ -61,6 +59,10 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
 - **Un mismo gesto, un mismo camino** (#368, 2+6): «Usar mi ubicación» daba el «no» en un aviso viejo; ahora `window.pedirUbicacion(quien)`
   (WebKit no da foco al tocar). Sin API de permisos, **un «no» deducido caduca**: se olvida al volver a la app (revisor de #379).
+- **Lo que en un navegador es «ya concedido» en Safari de iOS es «preguntar» en cada visita** (#422, el director en su iPhone): #361 pedía la
+  posición al abrir solo con `granted` y el botón volvía siempre. Quien la activó se recuerda (`CLAVE_UBICACION`) y se pide sola salvo
+  `denied` o error 1 (se guarda «no»). Quien la activó antes cuenta (modo «gps»): **un cambio de criterio siembra a quien ya cumplía el antiguo**
+  (maestro, #423). Probar el arranque con `prompt` y sin API de permisos, no solo con Chromium (`comprobar_ubicacion_recordada`).
 - **Lo que flota en el mapa se mide contra los controles de cada estado, a 360 y 390, en es/eu/en y con Texto grande** (#368: el aviso de zoom
   tapaba «Activar ubicación»; revisor de #393: «Seleccionar en el mapa», con `left` y ancho libre, la pisaba a 360 en es). Cajas que se cortan en `comprobar_caja_386`.
 - **El teclado de iOS no encoge la página, solo `visualViewport`** (#386, el director en su iPhone): la hoja pegada al fondo quedaba debajo y se
@@ -71,10 +73,8 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
 - **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
   #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
-- **Arneses**: comprobar que fallan con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391).
-- **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410, humo): tras un viaje, `dejarDeEditar` ponía `campo = null` y la fila
-  del mapa de Destino desaparecía al escribir; con el viaje plegado quedaba encima de las opciones. Probar escribir con viaje abierto y plegado.
+- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410): `campo = null` tras un viaje quitaba la fila del mapa; probar con viaje abierto y plegado.
 - **Lo que la persona construye no se tira al cambiar de pestaña** (#413, probador de #411: cambiar el idioma en Info borraba el viaje). Al salir
   se aparta lo que afecta a otras vistas (dibujo, encuadre, límites) y una respuesta tardía no mueve el mapa de otra pestaña (`apartado()`).
   **El humo compara con el estado de antes, no con un valor fijo** (revisor de #414: «la hoja arriba» fallaba a 375×667, ya bajada 14 px; a 390 no se ve).
-- **Navegador con turno** (choques 17 y 18/12): `[ "$(pgrep -fc '[c]hrome-headless-shell --disable-field')" -lt 2 ] || exit 3` en la misma orden. «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).
+- **Navegador con turno** (con carga, uno solo: `pgrep -fc '[c]hrome-headless-shell --disable-field'` en 0, en la misma orden). «Falla antes»: TODAS las nuevas y adaptadas fallan, por aserción (`split()[1]` sin `assertIn` da IndexError, #387). Tres idiomas (#209).
