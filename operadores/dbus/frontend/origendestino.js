@@ -3,7 +3,7 @@
    la hoja sube entera, la lista y las marcas de Cerca se apartan (ocultas e `inert`) y «‹» (o Atrás, capa `od`) vuelve. Origen dice de dónde
    sale todo (Cerca y el viaje): «Ubicación actual», «Zona aproximada (±5 km)», el sitio elegido o, vacío, «Desde dónde». Lo elegido en
    Origen es el lugar de Cerca (origen.js), así que se queda al recargar. Con el foco en Origen, dos filas fijas: «Ubicación actual» (con
-   posición precisa) y «Seleccionar en el mapa»; sin ubicación precisa ni lugar, «Seleccionar en el mapa» también arriba, sobre el mapa.
+   posición precisa) y «Elegir en el mapa»; sin ubicación precisa ni lugar, «Elegir en el mapa» también arriba, sobre el mapa.
    Los 5 últimos destinos se guardan solo en el móvil (`plataforma.destinos`) y nunca se envían. El mapa usa la chincheta de frontend-mapa
    (`Chincheta.elegir`, en `window.Chincheta` o con `ponerChincheta`), que solo da un punto al confirmarlo la persona. Lo puro va arriba. */
 import { esc, leerLS } from './util.js';
@@ -41,7 +41,7 @@ export function textoOrigen(o, nombreLugar) {
 // Adónde va el foco al abrir sin tocar un campo: a Destino si ya hay origen; si falta, a Origen (y siempre a Origen si se pidió «¿Dónde estás?»).
 // Al tocar una línea, el foco se queda en la tocada (#386)
 export const focoAlAbrir = (o, motivo = '') => (motivo || o.tipo === 'ninguno' ? 'adv-desde' : 'adv-hasta');
-// «Seleccionar en el mapa» sobre el mapa (#386): solo en Cerca, sin viaje, sin la chincheta abierta, sin escribir y sin ubicación precisa
+// «Elegir en el mapa» sobre el mapa (#386): solo en Cerca, sin viaje, sin la chincheta abierta, sin escribir y sin ubicación precisa
 // ni lugar elegido (sin origen o con la zona aproximada). Con uno de ellos, el camino discreto es la fila de Origen
 export const pildoraMapa = ({ o, vista, viaje, chincheta, abierto }) => vista === 'cerca' && !viaje && !chincheta && !abierto && (o.tipo === 'ninguno' || !!o.aproximada);
 // El historial bajo la caja (#386): los recientes y, si faltan, las paradas guardadas (★), sin repetir nombre. En reposo 3; escribiendo, más
@@ -85,7 +85,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     editando = true; panel.classList.add('editando'); capaEditar.abrir();
   }
   function dejarDeEditar({ cancelar = false, foco = true } = {}) {
-    if (!editando) return;
+    if (!editando) { pintarFijas(); return; }             // al abrir un viaje desde Destino, su fila del mapa se va con la caja plegada
     editando = false; panel.classList.remove('editando'); capaEditar.cerrar();
     busca.cerrar(); cerrarSugDestino(); campo = null; pintarFijas();
     if (cancelar && escrito && hayViaje()) replanificar();          // «Elige desde dónde sales.»: vuelve a Origen
@@ -117,6 +117,7 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     $('#adv-fijas').hidden = !abierto || campo !== 'desde';
     $('#adv-yo').hidden = !ubicacionUtil(estado.yo) || desde.value === t('Ubicación actual');
     $('#adv-mapa').hidden = !pin();
+    $('#adv-fijas-hasta').hidden = !abierto || campo !== 'hasta' || !pin() || (hayViaje() && !editando);    // #410; con el viaje plegado, no
   }
   function pintarPildora() {
     if (!pildora) return;
@@ -221,7 +222,8 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
   }
   hasta.addEventListener('click', () => { if (!abierto) abrir({ campo: 'hasta' }); });
   desde.addEventListener('click', () => { if (!abierto) abrir({ campo: 'desde' }); });
-  hasta.addEventListener('input', pintarRecientes);
+  // Escribir otro destino cierra el viaje (y su edición, que suelta el campo): Destino sigue siendo el campo activo, con su «Elegir en el mapa»
+  hasta.addEventListener('input', () => { if (abierto) campo = 'hasta'; pintarFijas(); pintarRecientes(); });
   $('#adv-cerrar').addEventListener('click', () => (editando ? dejarDeEditar({ cancelar: true }) : cerrar()));     // «‹» es Atrás
   // Escape cierra el panel; con sugerencias abiertas, primero las sugerencias (las cierra buscalugar.js). Las filas fijas no son sugerencias
   $('#adv').addEventListener('keydown', (e) => {
@@ -256,34 +258,41 @@ export function crearOrigenDestino({ estado, mapa, cerca, nombreLugar, irADestin
     soltarEscrito();
     pintarOrigen();
   });
-  // «Seleccionar en el mapa» (la fila de Origen o la píldora de arriba): la chincheta de frontend-mapa (#355) oculta la hoja mientras se elige
-  // y devuelve el foco a quien la abrió. Trae el nombre: la parada a menos de 300 m (origen 'parada') o «Punto del mapa» ('mapa'); fuera
-  // de Gipuzkoa no deja confirmar, pero se comprueba igual. Con el teclado, el camino es escribir el sitio en Origen. La chincheta sale ya en
-  // el centro (#390): `inicial` es el origen actual, si lo hay, para empezar desde ahí
-  function elegirEnMapa(quien) {
-    const o = origenDe(estado);
-    eligiendo = pin()?.elegir({ inicial: o.tipo === 'ninguno' ? null : { lat: o.lat, lon: o.lon },
-      alConfirmar: ({ lat, lon, parada, origen }) => {
+  // «Elegir en el mapa» (#410; las filas de Origen y de Destino, o la píldora de arriba): la chincheta de frontend-mapa (#355) oculta la hoja
+  // mientras se elige y devuelve el foco a quien la abrió. Trae el nombre: la parada a menos de 300 m (origen 'parada') o «Punto del mapa»
+  // ('mapa'); fuera de Gipuzkoa no deja confirmar, pero se comprueba igual. Con el teclado, el camino es escribir el sitio. La chincheta sale ya
+  // en el centro (#390): para el origen, desde el origen actual. Para el destino, ⌖ solo mueve el mapa (tu posición no es adonde vas)
+  function elegirEnMapa(quien, para = 'origen') {
+    const o = origenDe(estado), destino = para === 'destino';
+    eligiendo = pin()?.elegir({ inicial: destino || o.tipo === 'ninguno' ? null : { lat: o.lat, lon: o.lon }, para,
+      alConfirmar: ({ lat, lon, parada, origen, nombre: dice }) => {
         eligiendo = null;
-        if (!enGipuzkoa(lat, lon)) { $('#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); pintarPildora(); enfocar(quien); return; }
+        if (!enGipuzkoa(lat, lon)) { $(destino ? '#adv-n-hasta' : '#adv-n-desde').textContent = t('Garaiz solo cubre Gipuzkoa. Elige un punto dentro.'); pintarPildora(); enfocar(quien); return; }
+        if (destino) {
+          const d = { valor: `${lat},${lon}`, nombre: String(dice || t('Punto del mapa')).slice(0, NOMBRE_MAX), lat, lon };
+          cerrarSugDestino(); hasta.value = d.nombre; pintarRecientes(); irADestino(d);
+          return;
+        }
         const nombre = origen === 'parada' && parada ? String(parada).slice(0, NOMBRE_MAX) : 'Punto del mapa';
         elegirOrigen({ lat, lon, nombre, origen: origen === 'parada' && parada ? 'parada' : 'mapa' });
       },
       alCancelar: () => { eligiendo = null; pintarPildora(); enfocar(quien); },     // la píldora vuelve antes de recibir el foco
-      alUsarUbicacion: () => { eligiendo = null; pintarOrigen(); enfocar(hasta); } }) || null;
+      alUsarUbicacion: destino ? null : () => { eligiendo = null; pintarOrigen(); enfocar(hasta); } }) || null;
   }
   $('#adv-mapa').addEventListener('click', () => elegirEnMapa($('#adv-mapa')));
+  $('#adv-mapa-hasta').addEventListener('click', () => elegirEnMapa($('#adv-mapa-hasta'), 'destino'));
   pildora?.addEventListener('click', () => elegirEnMapa(pildora));
   // Las sugerencias, enteras a la vista: si la lista pasa del fondo de la hoja (detrás está la barra de pestañas), la hoja sube lo que falte,
   // sin que el campo salga por arriba (probador de #361: a 390 px solo asomaba una)
   const aLaVista = (lista, campo) => {
     const cuerpo = $('#hoja-cuerpo');
     if (!abierto || lista.hidden || !lista.children?.length || !cuerpo?.getBoundingClientRect) return;
-    const c = cuerpo.getBoundingClientRect(), falta = lista.getBoundingClientRect().bottom - c.bottom;
+    const fila = campo === hasta && !$('#adv-fijas-hasta').hidden ? $('#adv-fijas-hasta') : lista;      // #410: con su «Elegir en el mapa»
+    const c = cuerpo.getBoundingClientRect(), falta = fila.getBoundingClientRect().bottom - c.bottom;
     if (falta > 0) cuerpo.scrollTop += Math.max(0, Math.min(falta, campo.getBoundingClientRect().top - c.top - 8));
   };
   if (typeof globalThis.MutationObserver === 'function') {
-    [['#adv-sug-desde', desde], ['#adv-sug-hasta', hasta]].forEach(([sel, campo]) => {
+    [['#adv-sug-desde', desde], ['#adv-sug-hasta', hasta], ['#adv-fijas-hasta', hasta]].forEach(([sel, campo]) => {
       const lista = $(sel);
       if (lista) new globalThis.MutationObserver(() => aLaVista(lista, campo)).observe(lista, { childList: true, attributes: true, attributeFilter: ['hidden'] });
     });

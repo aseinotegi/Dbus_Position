@@ -4,6 +4,18 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.0] · 19/12/2026 · Elegir en el mapa también el destino
+- En «¿A dónde vas?», la última fila de las sugerencias es «Elegir en el mapa», tanto en «Desde dónde» como en «A dónde». Se fija el destino en el mapa en dos toques (#410).
+- Si la búsqueda no encuentra nada, ya no se queda en blanco: dice «No lo encontramos» y ofrece elegir en el mapa.
+
+## [0.97.0] · 19/12/2026 · La repetición dice claro que es una grabación
+- En el modo de repetición, una banda bajo la cabecera dice «Grabación, no es en directo», con el día y la franja grabados y la velocidad, en castellano, euskera e inglés. Sale en todas las pestañas y no la tapa nada (#317).
+- Los avisos de «Sin conexión» van en la misma banda.
+
+## [0.96.1] · 19/12/2026 · La ubicación, activada una vez, activada siempre
+- Si activaste la ubicación, la app lo recuerda y al abrirse la vuelve a usar sola, en el Mapa y en Cerca, sin enseñar otra vez «Activar ubicación». Pasaba en el iPhone, donde Safari responde «preguntar» en cada visita (#422).
+- Si el iPhone la deniega, la app no insiste: sale el botón y, al tocarlo, los pasos para permitirla. A quien nunca la activó no se le pide nada al abrir.
+
 ## [0.96.0] · 18/12/2026 · En el mapa, qué tren va con GPS y cuál es estimado
 - Los trenes cuya posición es una estimación llevan «≈» delante de la línea, borde discontinuo y van más tenues. Los que traen GPS se ven como siempre (#331).
 - Una leyenda abajo a la izquierda lo explica cuando hay trenes a la vista, y solo dice «Posición GPS» si alguno la trae de verdad.

@@ -42,7 +42,7 @@ const EU = {
   // Avisos de los operadores
   'Avisos': 'Oharrak', '1 aviso': 'Ohar 1', '{n} avisos': '{n} ohar', 'Más información': 'Informazio gehiago',
   'Hay avisos del operador': 'Garraiolariaren oharrak daude', 'con avisos': 'oharrekin',
-  'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', 'con retraso': 'atzeratuta', 'adelantado': 'aurreratuta',
+  /* #317, euskera B6 */ 'Grabación, no es en directo': 'Grabazioa, ez da zuzenekoa', 'lunes': 'astelehena', 'martes': 'asteartea', 'miércoles': 'asteazkena', 'jueves': 'osteguna', 'viernes': 'ostirala', 'sábado': 'larunbata', 'domingo': 'igandea', 'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', 'con retraso': 'atzeratuta', 'adelantado': 'aurreratuta',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': 'Ordutegiarekiko {n} min berandu doa; falta den denborak kontuan hartzen du jada',
   'Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta': 'Ordutegiarekiko {n} min aurreratuta doa; falta den denborak kontuan hartzen du jada',
   'Hora prevista con datos en directo': 'Zuzeneko datuekin aurreikusitako ordua',
@@ -118,7 +118,7 @@ const EU = {
   // P1 (10/12/2026): textos que salían en castellano. Euskera pendiente de revisión humana (B6).
   'Acerca de los datos': 'Datuei buruz', 'Diagnóstico de datos': 'Datuen diagnostikoa', 'Acercar': 'Hurbildu', 'Alejar': 'Urrundu',
   // #349 frontend-cerca: asa de la hoja y distancia de cada parada
-  'Ubicación actual': 'Uneko kokapena', /* #386, euskera B6 */ 'Desde dónde': 'Nondik', 'A dónde': 'Nora', 'Seleccionar en el mapa': 'Aukeratu mapan', 'Confirmar': 'Berretsi', 'Mueve el mapa para elegir el punto': 'Mugitu mapa puntua aukeratzeko', 'Zona aproximada (±{d})': 'Gutxi gorabeherako eremua (±{d})', 'Destinos recientes': 'Azken helmugak', 'Borrar recientes': 'Ezabatu azkenak', 'Cerca de {sitio}': '{sitio} inguruan', 'Cerca del punto del mapa': 'Mapako puntuaren inguruan', 'Sin conexión: no se puede buscar. Elige uno de estos.': 'Konexiorik gabe: ezin da bilatu. Aukeratu hauetako bat.', 'Sin conexión: no se puede buscar.': 'Konexiorik gabe: ezin da bilatu.', 'Mostrar la lista': 'Erakutsi zerrenda', 'Ampliar la lista': 'Handitu zerrenda', 'Recoger la lista': 'Bildu zerrenda', 'a {h}': '{h} urrun', '{h} a pie': '{h} oinez', 'Buses': 'Autobusak',
+  'Ubicación actual': 'Uneko kokapena', /* #386, euskera B6 */ 'Desde dónde': 'Nondik', 'A dónde': 'Nora', 'Elegir en el mapa': 'Aukeratu mapan', 'Confirmar': 'Berretsi', 'Mueve el mapa para elegir el punto': 'Mugitu mapa puntua aukeratzeko', 'Zona aproximada (±{d})': 'Gutxi gorabeherako eremua (±{d})', 'Destinos recientes': 'Azken helmugak', 'Borrar recientes': 'Ezabatu azkenak', 'Cerca de {sitio}': '{sitio} inguruan', 'Cerca del punto del mapa': 'Mapako puntuaren inguruan', 'Sin conexión: no se puede buscar. Elige uno de estos.': 'Konexiorik gabe: ezin da bilatu. Aukeratu hauetako bat.', 'Sin conexión: no se puede buscar.': 'Konexiorik gabe: ezin da bilatu.', 'Mostrar la lista': 'Erakutsi zerrenda', 'Ampliar la lista': 'Handitu zerrenda', 'Recoger la lista': 'Bildu zerrenda', 'a {h}': '{h} urrun', '{h} a pie': '{h} oinez', 'Buses': 'Autobusak',
   'Mover el bus según su posición estimada': 'Mugitu autobusa aurreikusitako kokapenaren arabera',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbusen GPSa ~2 minutu berandu iristen da: autobusa orain egongo den lekuan marrazten da, tarte bakoitzaren denboren arabera; puntu txikia azken GPSa da. Ez da inoiz atzera egiten, ezta 5 geltoki baino gehiago aurreratzen ere. Desaktibatuta: autobusa azken GPSan geratzen da.)',
   'Datos:': 'Datuak:', 'Mapa ©': 'Mapa ©',
@@ -171,7 +171,7 @@ const EU = {
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '«{x}» orduek denbora erreala dute; gainerakoak, ordutegiaren araberakoak dira.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Orduak ordutegiaren araberakoak dira. Denbora erreala autobusa martxan dagoenean agertzen da.',
   'parada': 'geltokia', 'estación': 'geltokia (trena)', 'calle': 'kalea', 'barrio': 'auzoa', 'municipio': 'udalerria', 'lugar': 'lekua',
-  '1 resultado': 'Emaitza 1', '{n} resultados': '{n} emaitza', 'Sin resultados. Prueba con otro nombre.': 'Ez dago emaitzarik. Saiatu beste izen batekin.',
+  '1 resultado': 'Emaitza 1', '{n} resultados': '{n} emaitza', 'No lo encontramos': 'Ez dugu aurkitu',
   'No se pudo buscar. Inténtalo de nuevo.': 'Ezin izan da bilatu. Saiatu berriro.',
   // Estados de carga y de error (#140). Euskera pendiente de revisión humana (B6): «{n} min-ko» va con espacio duro (\u00a0) y guion que no parte (\u2011) para no cortarse; revisar la forma.
   'Sin conexión': 'Konexiorik gabe', 'El servidor no responde': 'Zerbitzariak ez du erantzuten', 'Servidor ocupado': 'Zerbitzaria lanpetuta',
@@ -208,7 +208,7 @@ const EN = {
   'Avisos': 'Service alerts', '1 aviso': '1 alert', '{n} avisos': '{n} alerts', 'Más información': 'More information',
   'Hay avisos del operador': 'The operator has posted alerts', 'con avisos': 'with alerts',
   // Tiempos
-  'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
+  /* #317 */ 'Grabación, no es en directo': 'Recording, not live', 'lunes': 'Monday', 'martes': 'Tuesday', 'miércoles': 'Wednesday', 'jueves': 'Thursday', 'viernes': 'Friday', 'sábado': 'Saturday', 'domingo': 'Sunday', 'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min behind schedule; the time shown already includes it',
   'Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min ahead of schedule; the time shown already includes it',
   'Hora prevista con datos en directo': 'Expected time based on live data',
@@ -284,7 +284,7 @@ const EN = {
   // P1 (10/12/2026): textos que salían en castellano
   'Acerca de los datos': 'About the data', 'Diagnóstico de datos': 'Data diagnostics', 'Acercar': 'Zoom in', 'Alejar': 'Zoom out',
   // #349 frontend-cerca: asa de la hoja y distancia de cada parada
-  'Ubicación actual': 'Current location', 'Desde dónde': 'From', 'A dónde': 'To', 'Seleccionar en el mapa': 'Choose on map', 'Confirmar': 'Confirm', 'Mueve el mapa para elegir el punto': 'Move the map to choose the point', 'Zona aproximada (±{d})': 'Approximate area (±{d})', 'Destinos recientes': 'Recent destinations', 'Borrar recientes': 'Clear recent', 'Cerca de {sitio}': 'Near {sitio}', 'Cerca del punto del mapa': 'Near the point on the map', 'Sin conexión: no se puede buscar. Elige uno de estos.': 'No connection: search is unavailable. Choose one of these.', 'Sin conexión: no se puede buscar.': 'No connection: search is unavailable.', 'Mostrar la lista': 'Show the list', 'Ampliar la lista': 'Expand the list', 'Recoger la lista': 'Collapse the list', 'a {h}': '{h} away', '{h} a pie': '{h} walk', 'Buses': 'Buses',
+  'Ubicación actual': 'Current location', 'Desde dónde': 'From', 'A dónde': 'To', 'Elegir en el mapa': 'Choose on map', 'Confirmar': 'Confirm', 'Mueve el mapa para elegir el punto': 'Move the map to choose the point', 'Zona aproximada (±{d})': 'Approximate area (±{d})', 'Destinos recientes': 'Recent destinations', 'Borrar recientes': 'Clear recent', 'Cerca de {sitio}': 'Near {sitio}', 'Cerca del punto del mapa': 'Near the point on the map', 'Sin conexión: no se puede buscar. Elige uno de estos.': 'No connection: search is unavailable. Choose one of these.', 'Sin conexión: no se puede buscar.': 'No connection: search is unavailable.', 'Mostrar la lista': 'Show the list', 'Ampliar la lista': 'Expand the list', 'Recoger la lista': 'Collapse the list', 'a {h}': '{h} away', '{h} a pie': '{h} walk', 'Buses': 'Buses',
   'Mover el bus según su posición estimada': 'Move the bus to its estimated position',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbus GPS arrives about 2 min late: the bus is drawn where it should be now, based on the time of each section; the small dot is the last GPS. It never moves backwards or ahead by more than 5 stops. Off: the bus stays at its last GPS.)',
   'Datos:': 'Data:', 'Mapa ©': 'Map ©',
@@ -337,7 +337,7 @@ const EN = {
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '“{x}” times use real-time data; the rest follow the timetable.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Times from the timetable. Real-time data appears once the bus is running.',
   'parada': 'stop', 'estación': 'station', 'calle': 'street', 'barrio': 'neighbourhood', 'municipio': 'town', 'lugar': 'place',
-  '1 resultado': '1 result', '{n} resultados': '{n} results', 'Sin resultados. Prueba con otro nombre.': 'No results. Try another name.',
+  '1 resultado': '1 result', '{n} resultados': '{n} results', 'No lo encontramos': 'We couldn\'t find it',
   'No se pudo buscar. Inténtalo de nuevo.': 'The search failed. Try again.',
   // Estados de carga y de error (#140): espacio duro entre la cifra y la unidad («30 s» no se parte)
   'Sin conexión': 'No connection', 'El servidor no responde': 'The server is not responding', 'Servidor ocupado': 'Server busy',

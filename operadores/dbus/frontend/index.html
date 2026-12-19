@@ -51,6 +51,8 @@
       <span class="op-puntos" id="operadores-puntos" aria-hidden="true"></span><span id="operadores-texto">Transportes</span><span class="op-flecha" aria-hidden="true">▾</span>
     </button>
   </header>
+  <!-- #317: el modo (grabación, sin conexión, datos viejos), una banda bajo la cabecera en todas las pestañas: nada flotante la tapa -->
+  <div class="estado-modo" id="modo" hidden></div>
 
   <main class="zona-mapa">
     <!-- #349 (chincheta.js): la barra de la chincheta, antes del mapa para que el tabulador llegue a ella antes que a la chincheta -->
@@ -66,7 +68,6 @@
 
     <!-- Filtro compacto: una sola fila deslizable -->
 
-    <div class="estado-modo" id="modo" hidden></div>
     <div class="leyenda-trenes" id="leyenda-trenes" hidden></div>
     <details class="marcador" id="marcador" hidden>
       <summary>Acierto de las previsiones en esta simulación</summary>
@@ -81,7 +82,7 @@
     </div>
     <p class="sr" id="ubicacion-oido" role="status" aria-live="polite"></p>
     <!-- #386: elegir el origen en el mapa, solo en Cerca y sin ubicación precisa ni lugar elegido (origendestino.js) -->
-    <button type="button" class="od-mapa" id="od-mapa" hidden>Seleccionar en el mapa</button>
+    <button type="button" class="od-mapa" id="od-mapa" hidden>Elegir en el mapa</button>
     <!-- #349 (chincheta.js y centrar.js): inicio -->
     <!-- ⌖ sin permiso: cómo activarlo en los ajustes -->
     <div class="nota-ubicacion" id="nota-ubicacion" role="dialog" aria-labelledby="nota-ubicacion-titulo" aria-describedby="nota-ubicacion-pasos" tabindex="-1" hidden>
@@ -349,13 +350,18 @@
             </div>
             <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
             <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
-            <!-- Con el foco en «Desde dónde»: «Ubicación actual» (con posición precisa) y «Seleccionar en el mapa», con aspecto de sugerencia; debajo de
+            <!-- Con el foco en «Desde dónde»: «Ubicación actual» (con posición precisa) y «Elegir en el mapa», con aspecto de sugerencia; debajo de
                  las sugerencias, para que la primera quepa sobre el teclado también con «Texto grande» (como Uber y Google Maps) -->
             <ul class="lugar-lista adv-fijas" id="adv-fijas" hidden>
               <li><button type="button" class="lugar-sug" id="adv-yo" hidden><span class="lugar-glifo" aria-hidden="true">◎</span><span class="lugar-texto"><b>Ubicación actual</b></span></button></li>
-              <li><button type="button" class="lugar-sug" id="adv-mapa"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Seleccionar en el mapa</b></span></button></li>
+              <li><button type="button" class="lugar-sug" id="adv-mapa"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Elegir en el mapa</b></span></button></li>
             </ul>
             <ul class="lugar-lista" id="adv-sug-hasta" hidden></ul>
+            <!-- #410 (como Uber): con el foco en «A dónde», la última fila de sus sugerencias es «Elegir en el mapa»; sin nada escrito, va la primera,
+                 sobre los recientes, para que se llegue en dos toques; sin resultados, debajo de «No lo encontramos» -->
+            <ul class="lugar-lista adv-fijas" id="adv-fijas-hasta" hidden>
+              <li><button type="button" class="lugar-sug" id="adv-mapa-hasta"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Elegir en el mapa</b></span></button></li>
+            </ul>
             <p class="sr" id="adv-n-hasta" role="status" aria-live="polite"></p>
             <ul class="adv-recientes" id="adv-recientes" aria-label="Destinos recientes" hidden></ul>
             <button type="button" class="adv-borrar-recientes" id="adv-borrar-recientes" hidden>Borrar recientes</button>
