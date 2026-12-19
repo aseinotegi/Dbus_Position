@@ -5595,7 +5595,7 @@ def main(argv=None) -> int:
             fallos += comprobar_caja_386(nav, base, cache, a.lengua, a.capturas)    # #386 (2 y 4)
             for grande in (False, True):
                 fallos += comprobar_resultados_387(nav, base, cache, a.lengua, grande, a.capturas)    # #387
-            fallos += comprobar_precision_ancho(nav, base, cache, a.lengua, a.capturas)    # #316
+            fallos += comprobar_info_ancho(nav, base, cache, a.lengua, a.capturas)    # #316, #444
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
@@ -6683,20 +6683,20 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
 
 
 
-# #316 (probador de #404): «Cómo de bien acertamos» cabe en el móvil. A 360 px en euskera con Texto grande la tabla por antelación medía
-# 349 px en un hueco de 316 y movía de lado toda la vista de Información. Ni la vista ni la tabla se salen, a 360 y 390, con y sin Texto grande
-JS_PRECISION_ANCHO = """() => { const v = document.querySelector('#vista-info'), s = document.querySelector('#info-precision'),
-  t = document.querySelector('#precision-tabla'), c = t.parentElement;
-  return { vista: v.scrollWidth - v.clientWidth, tabla: Math.round(t.getBoundingClientRect().width), hueco: Math.round(s.getBoundingClientRect().width),
-    caja: c.scrollWidth - c.clientWidth, visible: !s.hidden && !t.hidden }; }"""
+# #316 (probador de #404): Información cabe en el móvil. A 360 px en euskera con Texto grande la tabla de precisión movía de lado toda la
+# vista. La tabla se fue (#444), pero la vista sigue sin poder moverse de lado: a 360 y 390, con y sin Texto grande, en su idioma
+JS_INFO_ANCHO = """() => { const v = document.querySelector('#vista-info');
+  return { vista: v.scrollWidth - v.clientWidth, visible: !v.hidden,
+    anchos: [...v.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).slice(0, 3)
+      .map((e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.'))) }; }"""
 
 
-def comprobar_precision_ancho(nav, base, cache, lengua, capturas=None):
+def comprobar_info_ancho(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     for ancho in (360, 390):
         for grande in (False, True):
-            donde = f'precisión en Información ({lengua}, {ancho} px{", texto grande" if grande else ""})'
+            donde = f'Información a lo ancho ({lengua}, {ancho} px{", texto grande" if grande else ""})'
             antes = len(fallos)
             ctx = nav.new_context(viewport={'width': ancho, 'height': 740}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
             pag = ctx.new_page()
@@ -6704,17 +6704,21 @@ def comprobar_precision_ancho(nav, base, cache, lengua, capturas=None):
                                                 content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
             pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=404, content_type='application/json', body='{}'))
             pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-            pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
-            pag.goto(f'{base}/index.html?info=precision', wait_until='load')
+            pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');"
+                                f"localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
+            pag.goto(f'{base}/index.html', wait_until='load')
             try:
-                pag.wait_for_selector('#precision-tabla:not([hidden])', timeout=8000)
-                pag.locator('#precision-tabla').scroll_into_view_if_needed()
+                pag.wait_for_function('() => !!window.estado', timeout=15000)
+                if pag.is_visible('#bienvenida-todo'):
+                    pag.click('#bienvenida-todo')
+                pag.click('.pestana-app[data-vista="info"]')
+                pag.wait_for_selector('#vista-info:not([hidden])', timeout=5000)
                 pag.wait_for_timeout(200)
-                m = pag.evaluate(JS_PRECISION_ANCHO)
-                if m['vista'] > 1 or m['caja'] > 1 or m['tabla'] > m['hueco'] + 1:
-                    fallos.append(f'{donde}: la tabla no cabe o mueve de lado la vista ({m})')
+                m = pag.evaluate(JS_INFO_ANCHO)
+                if m['vista'] > 1 or m['anchos']:
+                    fallos.append(f'{donde}: algo se sale y mueve de lado la vista ({m})')
                 if capturas and grande:
-                    pag.screenshot(path=f'{capturas}/precision-{lengua}-{ancho}-grande-tabla.png')
+                    pag.screenshot(path=f'{capturas}/info-{lengua}-{ancho}-grande.png', full_page=True)
             except PlaywrightTimeout as e:
                 fallos.append(f'{donde}: {e}')
             ctx.close()

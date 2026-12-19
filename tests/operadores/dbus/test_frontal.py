@@ -1198,17 +1198,17 @@ class TestDatosYFuentes312(unittest.TestCase):
 
 class TestParaQueSirve331(unittest.TestCase):
     """#331 (Premios, a3 y a2): «Para qué sirve» en Información, en las tres lenguas, enlaza con las metas 11.2 y 16.10 de los ODS
-    y solo dice hechos comprobables: qué transporte cubre, gratis y sin cuenta, sin ubicación, datos abiertos, tres lenguas y la
-    accesibilidad que comprueba el humo. Sin cifras inventadas."""
+    y solo dice hechos comprobables: qué transporte cubre, gratis y sin cuenta, sin ubicación, datos abiertos, tres lenguas, texto y
+    botones grandes. Sin cifras inventadas ni cómo se prueba (#444: eso no es para quien usa la app)."""
 
     TITULO = {'es': 'Para qué sirve', 'eu': 'Zertarako balio du', 'en': 'What it is for'}
     HECHOS = {
         'es': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'urbanos', 'dBizi', 'gratis', 'no pide cuenta', 'sin compartir tu ubicación',
-               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'sin errores graves', '«Accesibilidad», abajo', 'fáciles de tocar', 'WCAG 2.1 A y AA', 'datos abiertos', 'Datos y fuentes'),
+               'euskera, castellano e inglés', 'texto grande', 'contribuye a dos metas', 'fáciles de tocar', 'datos abiertos', 'Datos y fuentes'),
         'eu': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'hiri-autobusak', 'dBizi', 'Doakoa', 'ez du konturik', 'kokapena partekatu gabe',
-               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'akats larririk gabe', '«Irisgarritasuna», behean', 'botoi handiak ditu, ukitzeko errazak', 'WCAG 2.1 A eta AA', 'datu irekiak', 'Datuak eta iturriak'),
+               'Euskaraz, gaztelaniaz eta ingelesez', 'testu handia', 'laguntzen du', 'botoi handiak ditu, ukitzeko errazak', 'datu irekiak', 'Datuak eta iturriak'),
         'en': ('Dbus', 'Lurraldebus', 'Euskotren', 'Renfe', 'town buses', 'dBizi', 'free', 'no account', 'without sharing your location',
-               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'no serious errors', '“Accessibility”, below', 'easy to tap', 'WCAG 2.1 A and AA', 'open public transport data', 'Data and sources'),
+               'Basque, Spanish and English', 'large text', 'In this way it contributes to', 'easy to tap', 'open public transport data', 'Data and sources'),
     }
 
     def bloque(self, idioma):
@@ -1226,7 +1226,7 @@ class TestParaQueSirve331(unittest.TestCase):
             self.assertIn(f'<a href="{base}cities/" target="_blank" rel="noopener">11.2</a>', seccion, idioma)
             self.assertIn(f'<a href="{base}peace-justice/" target="_blank" rel="noopener">16.10</a>', seccion, idioma)
             texto = re.sub(r'<[^>]+>', ' ', seccion).replace('un.org', '')
-            self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10', '2.1', '44'}, set(),
+            self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10'}, set(),
                              f'{idioma}: ninguna cifra que no se pueda comprobar')
             # Sobre el proyecto nombra el catálogo, arriba (probador de #312)
             sobre = div.split('<h2>')[1]
@@ -1245,52 +1245,6 @@ class TestParaQueSirve331(unittest.TestCase):
         self.assertIn('padding: 11px 6px; margin: -11px -6px;', reglas)
         self.assertNotRegex(css, r'\.info-fuentes li[^{]*\{[^}]*min-height', 'una altura mínima deja huecos según las líneas')
         self.assertIn('.info-fuentes li + li { margin-top: 22px; }', css)
-
-
-class TestDeclaracionAccesibilidad315(unittest.TestCase):
-    """#315 (Premios, e3): Información dice el nivel WCAG que se busca, qué se comprueba (axe-core en el humo, 44 px, el probador,
-    que es un agente de IA) y lo que falta, en las tres lenguas, sin afirmar certificación ni conformidad."""
-
-    TEXTOS = {
-        'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
-                                 '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'usan Chromium', 'solo la ha probado el autor, a mano', 'alto contraste', 'se pisan',
-                                 'letra del sistema muy grande', 'dentro de cada pantalla', 'marcas del mapa bajo la cabecera o la barra de pestañas (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
-        'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
-                                   '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'Chromium erabiltzen', 'egileak bakarrik probatu du, eskuz', 'kontraste handiko', 'elkarren gainean',
-                                   'letra oso handia', 'pantaila bakoitzaren barruan', 'fitxen barraren azpian dauden mapako marketan (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
-        'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
-                                 '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'use Chromium', 'only the author has tried it, by hand', 'high-contrast', 'talk over each other',
-                                 'very large system text', 'within each screen', 'map markers under the header or the tab bar (pending)', 'last GPS fix', 'without a border of enough contrast')),
-    }
-    # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
-    PROHIBIDO = re.compile(r'\b(cumple|conforme|conformidad|certificad|certifica |accesible al 100|betetzen|ziurtatu|complies|compliant|'
-                           r'conformance|certified|EN 301 549|Real Decreto|RD 1112|Directiva)', re.I)
-
-    def test_declaracion_en_tres_lenguas_con_nivel_comprobaciones_y_limites(self):
-        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
-        for idioma, (titulo, frases) in self.TEXTOS.items():
-            div = info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
-            self.assertIn(f'<h2>{titulo}</h2>', div, idioma)
-            seccion = div.split(f'<h2>{titulo}</h2>')[1].split('<h2>')[0]
-            for frase in frases:
-                self.assertIn(frase, seccion, f'{idioma}: falta «{frase}»')
-            self.assertGreaterEqual(seccion.count('<li>'), 7, f'{idioma}: las limitaciones conocidas, una por una')
-            self.assertIsNone(self.PROHIBIDO.search(re.sub(r'<[^>]+>', ' ', seccion)), f'{idioma}: no se afirma conformidad')
-            self.assertNotIn('mailto:', seccion, f'{idioma}: sin datos de contacto nuevos (remite al de abajo)')
-            # Probador de #388: el director la ha probado en su iPhone (diario, v0.67.13), y sin jerga del equipo
-            self.assertIsNone(re.search(r'móvil de verdad|benetako mugikor|real phone|barra inferior|beheko barra|bottom bar|'
-                                        r'filas de carga|kargatzeko errenkadak|loading rows|la hoja\b|the sheet', seccion), idioma)
-            self.assertLess(div.index(f'<h2>{titulo}</h2>'), div.index('mailto:'), f'{idioma}: el contacto al que remite está debajo')
-        # Lo que dice que se comprueba lo comprueba el humo: si deja de pasar axe con WCAG 2.1 A/AA o de medir los 44 px, la
-        # declaración mentiría
-        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
-        self.assertIn("values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']", humo)
-        self.assertIn('(mínimo 44×44)', humo)
-        self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
-        self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
-        # #306: dice que se comprueba el foco tapado dentro de cada pantalla; si el humo deja de hacerlo, mentiría. Desde el
-        # principio del documento aún falla (probador de #416): esa limitación sigue en la lista, «(pendiente)»
-        self.assertIn('fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho', humo)
 
 
 class TestInformacionJs(unittest.TestCase):

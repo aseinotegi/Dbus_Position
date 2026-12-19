@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Información útil (0.98.14, #449, #444 punto 3)
+
+El revisor bloqueó la primera vuelta: al borrar la declaración se perdía la única prueba que obligaba al humo a pasar
+axe, y la cifra quedaba escrita a mano. En la segunda, el control pasa a `TestHumoAccesibilidad` y la frase se ata al
+JSON del evaluador (con 76 % falla). La frase pasa a «como mucho», que es lo que se mide. Probador APTO; propone dar
+sitio propio a la frase y explicar el «≈». El párrafo de los ODS (habla al jurado) queda para el director.
+
 ## 19/12/2026 — Fuera «Posición estimada» (0.98.13, #448, #444 punto 2)
 
 frontend-mapa-2 quita la leyenda de trenes que el director leyó como aviso de su ubicación. Revisor APROBADO a la
