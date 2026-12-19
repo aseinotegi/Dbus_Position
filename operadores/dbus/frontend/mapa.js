@@ -88,32 +88,44 @@ function irAFuentes(abrirVista) {
   h?.focus({ preventScroll: true });
 }
 
-function creditosCompactos(L, mapa, abrirVista) {
-  mapa.attributionControl.setPosition('topright');
-  const creditos = mapa.attributionControl.getContainer();
-  creditos.classList.add('compacta');
-  creditos.setAttribute('aria-label', t('Créditos del mapa'));
-  globalThis.addEventListener?.('garaiz:idioma', () => creditos.setAttribute('aria-label', t('Créditos del mapa')));
-  creditos.tabIndex = 0;
+// Plegados solo en el móvil, y si la ventana cruza los 900 px (girar la tableta, ensanchar la ventana) cambian de forma y de sitio. Antes
+// se decidía al cargar y, ensanchada, la «i» seguía siendo un botón plegado con sus enlaces a la vista y en el orden del tabulador (#306).
+// setPosition rehace la caja de Leaflet: cada vez se le ponen sus atributos y oyentes
+function creditosDelMapa(L, mapa, abrirVista) {
+  const movil = matchMedia('(max-width: 899px)');
+  const caja = () => mapa.attributionControl.getContainer();
   // #139: plegados son un botón; abiertos, un grupo con sus enlaces (un botón con enlaces dentro no se lee bien). Plegados, los
   // enlaces no reciben el foco (CSS: `visibility: hidden`)
-  const poner = (abierta) => {
-    creditos.classList.toggle('abierta', abierta);
-    creditos.setAttribute('role', abierta ? 'group' : 'button');
-    creditos.setAttribute('aria-expanded', String(abierta));
+  const poner = (c, abierta) => {
+    c.classList.toggle('abierta', abierta);
+    c.setAttribute('role', abierta ? 'group' : 'button');
+    c.setAttribute('aria-expanded', String(abierta));
   };
-  poner(false);
-  L.DomEvent.on(creditos, 'click', (e) => {
-    if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); poner(false); irAFuentes(abrirVista); return; }
-    if (e.target.closest('a') && creditos.classList.contains('abierta')) return;   // los enlaces, si está abierta
-    L.DomEvent.stop(e);
-    poner(!creditos.classList.contains('abierta'));
-  });
-  L.DomEvent.on(creditos, 'keydown', (e) => {
-    const abierta = creditos.classList.contains('abierta');
-    if (e.target === creditos && (e.key === 'Enter' || e.key === ' ')) { L.DomEvent.stop(e); poner(!abierta); }
-    else if (e.key === 'Escape' && abierta) { L.DomEvent.stop(e); poner(false); creditos.focus(); }
-  });
+  let plegables = false;
+  function montar(cambia) {
+    const compacta = plegables = movil.matches;
+    if (cambia || compacta) mapa.attributionControl.setPosition(compacta ? 'topright' : 'bottomright');
+    const creditos = caja();
+    L.DomEvent.on(creditos, 'click', (e) => {
+      if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); if (compacta) poner(creditos, false); irAFuentes(abrirVista); return; }
+      if (!compacta || (e.target.closest('a') && creditos.classList.contains('abierta'))) return;   // los enlaces, si está abierta
+      L.DomEvent.stop(e);
+      poner(creditos, !creditos.classList.contains('abierta'));
+    });
+    if (!compacta) return;
+    creditos.classList.add('compacta');
+    creditos.setAttribute('aria-label', t('Créditos del mapa'));
+    creditos.tabIndex = 0;
+    poner(creditos, false);
+    L.DomEvent.on(creditos, 'keydown', (e) => {
+      const abierta = creditos.classList.contains('abierta');
+      if (e.target === creditos && (e.key === 'Enter' || e.key === ' ')) { L.DomEvent.stop(e); poner(creditos, !abierta); }
+      else if (e.key === 'Escape' && abierta) { L.DomEvent.stop(e); poner(creditos, false); creditos.focus(); }
+    });
+  }
+  montar(false);
+  movil.addEventListener?.('change', () => montar(true));
+  globalThis.addEventListener?.('garaiz:idioma', () => { if (plegables) caja().setAttribute('aria-label', t('Créditos del mapa')); });
 }
 
 export function crearMapa(L, params, { abrirVista }) {
@@ -124,8 +136,7 @@ export function crearMapa(L, params, { abrirVista }) {
   let credito = pie();
   mapa.attributionControl.addAttribution(credito);
   globalThis.addEventListener?.('garaiz:idioma', () => mapa.attributionControl.removeAttribution(credito).addAttribution(credito = pie()));
-  if (matchMedia('(max-width: 899px)').matches) creditosCompactos(L, mapa, abrirVista);
-  else L.DomEvent.on(mapa.attributionControl.getContainer(), 'click', (e) => { if (e.target.closest('[data-info]')) { L.DomEvent.stop(e); irAFuentes(abrirVista); } });
+  creditosDelMapa(L, mapa, abrirVista);
   // La «i» de la fila «Acerca de los datos» (Cerca): lleva a Información, donde están los créditos completos
   document.getElementById('acerca-i')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); abrirVista('info'); });
   for (const [nombre, z] of Object.entries(PANES)) mapa.createPane(nombre).style.zIndex = z;

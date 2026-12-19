@@ -5,6 +5,7 @@
 import { leerLS } from './util.js';
 import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
 import { crearMapa, crearRejillas, ZOOM_MIN_VIAJE } from './mapa.js';
+import { crearFocoMapa } from './focomapa.js';
 import { iniciarInformacion } from './informacion.js';
 import { crearDatos } from './datos.js';
 import { crearMovimiento } from './movimiento.js';
@@ -44,6 +45,7 @@ const estado = crearEstado(params, L, localStorage);
 /* ------------------------------------------------------------------ mapa */
 const abrirVista = (v, o) => hoja.abrirVista(v, o), alternarHoja = (a) => hoja.alternarHoja(a), cambiarTab = (t) => hoja.cambiarTab(t);   // la hoja se crea más abajo
 const mapa = crearMapa(L, params, { abrirVista });
+crearFocoMapa({ mapa });                       // con el teclado, solo las marcas que se ven (#306)
 const rehacerRejillas = crearRejillas(L);      // antes de crear ningún grupo de markercluster
 const capaBuses = L.layerGroup().addTo(mapa);
 const ZOOM_DETALLE_PARADAS = 16, ZOOM_DETALLE_BUSES = 15;
