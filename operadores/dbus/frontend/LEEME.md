@@ -1,7 +1,7 @@
 # Frontend: guía corta
 
 La app es JavaScript sin compilar: módulos ES que el navegador carga tal cual desde `index.html`
-(`<script type="module" src="app.js">`, tras `i18n.js`, que publica `t()`, `tn()` e `idioma` como globales).
+(`<script type="module" src="app.js">`, tras `i18n.js` (con sus diccionarios `i18n-eu.js` e `i18n-en.js`, cargados antes), que publica `t()`, `tn()` e `idioma` como globales).
 
 ## Mapa de módulos
 
@@ -44,7 +44,7 @@ y lo que se crea después se pide con funciones (`fuera.cargarLineas()`), así n
   Un arreglo lleva una prueba que falla antes de arreglar.
 - **Imports relativos y con extensión** (`./util.js`), **sin importmap ni especificadores desnudos**: Safari/iOS < 16.4 deja la
   app en blanco. **Sin ciclos.**
-- **Textos siempre por i18n**: todo texto visible o accesible pasa por `t('…')`/`tn(…)` y tiene clave en `i18n.js` en castellano,
+- **Textos siempre por i18n**: todo texto visible o accesible pasa por `t('…')`/`tn(…)` y tiene clave en castellano en `i18n-eu.js` e `i18n-en.js`,
   euskera e inglés (el euskera queda pendiente de revisión humana). Interfaz minimalista: solo los textos imprescindibles.
 - **Accesibilidad**: contraste, objetivos táctiles grandes, `aria-*` y texto grande.
 - **Humo antes de cada push** (Chromium sin cabeza, API simulada): `python operadores/dbus/frontend/humo/humo.py --lengua es|eu|en [--con-ubicacion] [--modo todos|directo|simulacion]`
