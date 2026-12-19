@@ -4,11 +4,6 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
-## [0.98.19] · 19/12/2026 · La repetición ya no dice «en directo»
-
-- **Qué cambia:** en la repetición de una hora punta grabada (#317), las horas con datos dicen «grabación» y no «en directo», la píldora de Seguir también, y el marcador de la repetición sale en tu idioma, con los números en su formato (en inglés, «1,234»).
-- **Pruebas:** pruebas en Node del marcador y de la píldora (falla antes: 50459871979 y 50471826295); el arnés ya no expone la lengua donde el navegador no la pone. Revisor APROBADO en la segunda vuelta, probador APTO (#445).
-
 ## [0.98.18] · 19/12/2026 · Escape o Atrás cierran la bienvenida como «ahora no»
 
 - **Qué cambia:** Escape y el gesto o botón de atrás cierran la bienvenida siempre a la primera: se ve todo, no se guarda nada y se vuelve a preguntar la próxima vez; el foco va al selector de transportes. Antes hacían falta una o dos pulsaciones según si se había tocado algo, y la bienvenida quedaba a medio cerrar. Atrás ya no saca de la app con la bienvenida abierta.
