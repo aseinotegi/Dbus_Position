@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — La repetición ya no dice «en directo» (0.98.19, #445)
+
+frontend-fichas. El revisor bloqueó la vuelta 1: `numero()` leía `globalThis.idioma`, que en el navegador no existe (un `let` de script clásico), y la prueba no lo veía porque el arnés sí lo ponía. Lo que queda de «en directo» en la ficha de parada y en las opciones de viaje va a #459. El enlace público espera a que el director active la dirección en Cloudflare (instrucciones en #317).
+
 ## 19/12/2026 — Escape o Atrás cierran la bienvenida como «ahora no» (0.98.18, #457)
 
 Decisión del equipo (IA) tras el APTO de #452, hecha por frontend-cerca-2. Falta probar el botón Atrás en la app de Android real.
