@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.21] · 19/12/2026 · El destino ya no se corta en los resultados
+
+- **Qué cambia:** con la caja plegada, el destino enseña un nombre corto que conserva lo que lo distingue («Amara Geltokia…», «Anoeta · Donostia», «Tolosa Geltokia») en vez de «Donostia-San Se…» (orden de la dirección #446, repaso de #415). El lector de pantalla sigue oyendo el nombre entero.
+- **Pruebas:** `test_frontal_destino_corto.py` con nombres repetidos (falla antes: 50464080398 y 50467582928) y humo de resultados. Revisor APROBADO en la segunda vuelta, probador APTO.
+
 ## [0.98.20] · 19/12/2026 · La pantalla ya no se queda subida
 
 - **Qué cambia:** a veces, sobre todo con el texto grande y tras abrir «Acerca de los datos» en Cerca, toda la pantalla se quedaba subida: la cabecera fuera y un hueco gris bajo la barra de pestañas (#461). Ahora el contenedor de la app no se puede desplazar. En Safari anterior a la 16 sigue como antes.
