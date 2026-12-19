@@ -3,8 +3,7 @@
 - La ventana de una parada en el ordenador: al bajar por sus filas, el nombre salía por arriba y la ✕ (44 px) quedaba sobre las filas,
   tapando la flecha de la última. La cabecera (nombre y ★) se queda fija arriba. Lo comprueba de verdad el humo
   (`comprobar_ficha_suelta_cabe`, a 1280×720, 1280×800 y 900×700); aquí, que la regla existe y es la de la parada suelta.
-- La leyenda de los trenes: las muestras eran un rectángulo negro relleno (GPS) y uno blanco (estimada). Ahora son placas pequeñas en
-  gris neutro, lisa y discontinua, como las del mapa.
+- La leyenda de los trenes (#418) se quitó por la orden #444: no quedan sus reglas de estilo.
 """
 
 import re
@@ -49,13 +48,9 @@ class TestCabeceraFijaYMuestras(unittest.TestCase):
         cierre = [int(z) for c in reglas(['.popup-parada', 'leaflet-popup-close-button']) for z in re.findall(r'z-index:\s*(\d+)', c)]
         self.assertTrue(cierre and max(cierre) > fija, f'la ✕ de la ventana, por encima de la cabecera fija (z-index {fija})')
 
-    def test_las_muestras_de_la_leyenda_son_placas_grises_lisa_y_discontinua(self):
-        base = ' '.join(reglas(['.ley-muestra'])).lower()
-        self.assertNotIn('#1b1d1f', base, 'sin el rectángulo negro relleno')
-        self.assertIn('#6b7280', base, 'gris neutro')
-        estimada = ' '.join(c for c in reglas(['.ley-muestra.estimada'])).lower()
-        self.assertIn('dashed', estimada, 'la estimada, discontinua')
-        self.assertNotIn('background: #fff', estimada, 'la estimada también es una placa gris, no un hueco blanco')
+    def test_no_quedan_estilos_de_la_leyenda_de_los_trenes(self):
+        # Orden #444: la pastilla «Posición GPS / Posición estimada» sobre el mapa se quitó; sus reglas, también
+        self.assertEqual(reglas(['.ley-muestra']) + reglas(['.ley-fila']) + reglas(['.leyenda-trenes']), [])
 
 
 if __name__ == '__main__':
