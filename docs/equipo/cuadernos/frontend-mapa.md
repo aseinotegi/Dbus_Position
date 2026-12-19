@@ -33,7 +33,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   ve en el móvil. Las paradas van sin animar; las burbujas de vehículos siguen animadas (Q35 abierto hasta un humo con buses parados).
 - **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
   Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
-- **Dos capas en una entrada** (#366): la entrada «libre» solo se reutiliza si ninguna otra capa abierta la ocupa.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): para probar «Fuera de Gipuzkoa», `setMaxBounds(null)`. Playwright no pulsa lo que
   tiene `aria-disabled="true"` (espera 30 s): `click()` desde `evaluate`.
@@ -42,6 +41,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **La banda del modo va bajo la cabecera, no flotando en el mapa** (#317): el mapa sigue por debajo (`--alto-modo`, datos.js) y no cambia
   de tamaño; cuenta en `TAPAN_MAPA` y en el `fitBounds` inicial (trazados.js). Las horas de la grabación, en hora de Madrid.
 - **Navegador de uno en uno**: antes de lanzarlo, `pgrep -fc "[c]hrome-headless-shell --disable-field"` debe dar 0 (con carga alta, #394).
+- **¿Inestable?** «viaje largo a Oñati (eu, 390×844)»: un `tap` agotó sus 5 s en la CI de #426; pasó al relanzar. Si vuelve, tarea.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, markercluster rehacía las burbujas 60 veces por segundo
