@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Escape o Atrás cierran la bienvenida como «ahora no» (0.98.18, #457)
+
+Decisión del equipo (IA) tras el APTO de #452, hecha por frontend-cerca-2. Falta probar el botón Atrás en la app de Android real.
+
 ## 19/12/2026 — Información explica el ≈ de los trenes (0.98.17, #456)
 
 Propuestas del probador en #448 y #449, hechas por frontend-fichas. El párrafo de los ODS sigue esperando al director.
