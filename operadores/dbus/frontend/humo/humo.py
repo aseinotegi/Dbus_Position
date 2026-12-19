@@ -6065,9 +6065,18 @@ def comprobar_historial_chincheta(nav, base, cache, lengua, ancho=390):
 # ---------------------------------------------------------------------------------------------- #366 (capa con Atrás): inicio
 # #306 (WCAG 2.4.11): el elemento con el foco no queda debajo de lo que flota encima (cabecera, barra de pestañas, hojas, píldora).
 # Se tabula desde el primer elemento enfocable de cada contenedor que se desplaza hasta salir de él
-JS_FOCO_TAPADO = """(cont) => {
+JS_FOCO_TAPADO = """async (cont) => {
   const e = document.activeElement, c = document.querySelector(cont);
   if (!e || !c || !c.contains(e)) return { fuera: true };
+  // El navegador desplaza la caja para enseñar lo enfocado, a veces en varios fotogramas: se mide cuando la posición deja de cambiar
+  // (dos fotogramas seguidos iguales, hasta ~1 s). Medir antes daba «tapado por el borde» al azar en la CI (#438)
+  const cuadro = () => new Promise((ok) => requestAnimationFrame(ok));
+  for (let i = 0, antes = '', iguales = 0; i < 60 && iguales < 2; i++) {
+    await cuadro();
+    const b = e.getBoundingClientRect(), ahora = `${b.top}|${b.left}`;
+    iguales = ahora === antes ? iguales + 1 : 0;
+    antes = ahora;
+  }
   const r = e.getBoundingClientRect(), que = (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' «' + (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 30) + '»';
   const tapan = new Set(); let fuera = 0;
   // Rejilla de 5×3 puntos dentro del elemento: ¿qué hay encima de verdad en cada uno? (respeta el apilado, no solo la geometría)
