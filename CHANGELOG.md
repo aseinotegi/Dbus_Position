@@ -4,6 +4,9 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.5] · 19/12/2026 · Con la ubicación aproximada, sin cifras inventadas
+- Cuando la app solo sabe tu zona (±5 km), Cerca enseña las paradas sin metros ni minutos a pie, y en el viaje el primer tramo dice «A pie → parada» sin cifras. Ir andando dice solo «A pie», sin hora de llegada. Con la posición precisa o un lugar elegido, todo sigue igual (#368).
+
 ## [0.98.4] · 19/12/2026 · La declaración de accesibilidad dice la verdad sobre el foco
 - La declaración de accesibilidad dice qué se comprueba con el teclado: que el foco no queda tapado dentro de cada pantalla. También sigue diciendo como «(pendiente)» que el foco puede acabar detrás de una pantalla abierta o en marcas del mapa tapadas (#306).
 - Las pruebas automáticas recorren cada pantalla con el teclado y fallan si el foco queda tapado.
