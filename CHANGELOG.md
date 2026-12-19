@@ -4,7 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
-## [0.97.1] · 19/12/2026 · «Cómo instalarla» en Información
+## [0.98.2] · 19/12/2026 · La salida y el destino se distinguen
+- Al elegir en el mapa, la salida dice «Desde dónde» y «Salgo de aquí», con chincheta verde y un círculo. El destino dice «A dónde» y «Voy aquí», con chincheta roja y un cuadrado. Los mismos símbolos marcan los extremos del viaje (#410, punto 3).
+- Con un viaje abierto, los buses del fondo se quedan en puntos sin número. Atenuados no se leían, y así el viaje destaca. Sin viaje vuelven los números y la leyenda.
+
+## [0.98.1] · 19/12/2026 · «Cómo instalarla» en Información
 - Información explica cómo añadir la app a la pantalla de inicio en iPhone (Safari) y en Android (Chrome), en castellano, euskera e inglés. En iPhone avisa de que, si no ves «Compartir», abras antes el menú «⋯», como pasa desde iOS 26 (parte de #331).
 - Repaso de Información a 1280 px.
 
