@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.22] · 19/12/2026 · Con el teclado, el foco ya no cae en marcas escondidas del mapa
+
+- **Qué cambia:** al recorrer el mapa con el tabulador, el foco ya no cae en marcas escondidas bajo la cabecera, la barra, la hoja u otra marca, ni fuera de la vista; antes había de 4 a 37 según el caso (#306, punto 2). Cada Tab tarda unos 6 ms con 600 marcas, sin retraso que se note.
+- **Pruebas:** `test_frontal_foco_marcas.py` (falla antes: 50458161719, 50478413782 y 50480590288), con un caso exacto en el límite (borde a 0,3 px del centro) y una prueba que impide medir con toques en bucle; humo que mide la mediana del Tab con 600 marcas. Revisor APROBADO en la cuarta vuelta, probador APTO (#440).
+
 ## [0.98.21] · 19/12/2026 · El destino ya no se corta en los resultados
 
 - **Qué cambia:** con la caja plegada, el destino enseña un nombre corto que conserva lo que lo distingue («Amara Geltokia…», «Anoeta · Donostia», «Tolosa Geltokia») en vez de «Donostia-San Se…» (orden de la dirección #446, repaso de #415). El lector de pantalla sigue oyendo el nombre entero.
