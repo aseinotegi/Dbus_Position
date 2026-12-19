@@ -23,6 +23,12 @@ class TestAppQuieta461(unittest.TestCase):
         self.assertIn("app.append(alto); app.scrollTop = 400; const tras = app.scrollTop;", humo, 'con algo que sobresale siempre: no depende del momento')
         self.assertIn("fallos += comprobar_app_quieta(pag, f'{vista}, {a.lengua}, {a.ancho} px", humo)
 
+    def test_solo_comprueba_la_disposicion_del_movil(self):
+        # Revisor de #463: la barra de pestañas y la cabecera que mide son las de menos de 900 px
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        cuerpo = humo[humo.index('def comprobar_app_quieta'):humo.index('m = pag.evaluate(JS_APP_QUIETA)')]
+        self.assertIn("if pag.viewport_size['width'] >= 900:", cuerpo)
+
 
 if __name__ == '__main__':
     unittest.main()

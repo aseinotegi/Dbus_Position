@@ -260,7 +260,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       + htmlAvisosTarjeta(avisosParada([], p.grupos.map((g) => ['dbus', g.linea])));
     if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay buses de estas líneas en las próximas 2 horas.')}</div></div>`;
     // Sin previsión (solo horario): mismo dato, en gris. El recorrido del bus sale de /api/plan/tramo con su `viaje_id` (#391)
-    const filas = p.grupos.filter((g) => g.pasos.length).map((g) => { const x = g.pasos[0], n = Math.round(x.minutos); return htmlFilaFicha({ parada: 'dbus:' + p.id,
+    const filas = p.grupos.filter((g) => g.pasos.length).map((g) => { const x = { ...g.pasos[0], grabada: true }, n = Math.round(x.minutos); return htmlFilaFicha({ parada: 'dbus:' + p.id,
       grupo: 'dbus', linea: g.linea, destino: g.destino, color: color(g.linea), viaje: x.viaje_id, hora: x.prevista || x.programada, minutos: n, pasando: x.pasando,
       posicion: !!(x.bus || x.viene_de), falta: x.pasando ? t('Pasando') : n < 1 ? t('ahora') : t('{n} min', { n }), prog: x.origen === 'horario', etiqueta: etiquetaSalida(x) }); }).join('');
     return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul>${ESTADO_FICHA}</div>`;

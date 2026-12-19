@@ -1579,3 +1579,6 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 /* «Cómo instalarla» en Información (#331, e2): los pasos de iPhone y de Android, uno por línea */
 .info-instalar { margin: 6px 0 8px; padding-left: 18px; }
 .info-instalar li + li { margin-top: 6px; }
+
+/* #317: en la repetición, la hora con datos es «grabación», nunca «en directo»: gris neutro, sin el verde del directo */
+.etq-grabado { color: var(--suave) !important; font-style: italic; }
