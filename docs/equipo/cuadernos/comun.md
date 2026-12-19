@@ -13,9 +13,8 @@ Lista corta y vigente (máximo 80 líneas). Lo de una zona va en el cuaderno de 
   una orden estuvo una hora sin acuse (#221).
 - Para parar un guion de cola en marcha hay que cortar su proceso: editarlo no sirve, porque `sh` ya lo leyó
   (#445 se preparó con la entrada vieja, 19/12).
-- `pkill -f <patrón>` puede encontrar el shell que lo ejecuta y cortarlo: matar por PID propio (19/12, dos veces).
 - Tras juntar main en una rama aprobada, el revisor confirma ese head antes de fusionar (#445, #447).
-- `gh` siempre desde dentro del repositorio, y mirar el cuerpo antes de un PATCH: se subió uno vacío (#464).
+- `gh` siempre desde dentro del repositorio, y mirar el cuerpo antes de un PATCH: se subió uno vacío (issue #464).
 - Dos instancias que comparten cuaderno (frontend-cerca-1 y -2) chocan al juntar main: juntar, no pisar (#453).
 
 ## Pruebas
@@ -24,11 +23,9 @@ Lista corta y vigente (máximo 80 líneas). Lo de una zona va en el cuaderno de 
 - Medir todas las opciones de una respuesta, no solo la primera: las «gemelas» de #224 solo salían así.
 - Varias tandas de navegador a la vez en la Raspberry dan fallos falsos por carga y frenan producción: de una en una.
 - Pruebas de humo que dependen de la hora (madrugada, medianoche UTC) fallan de vez en cuando (#214): fijar la hora.
-- Antes de arrancar un navegador, la cuenta de `chrome-headless` debe dar 0; si no, esperar. Contar sin parar no
-  basta (#465). Nunca `pkill` global de chromium: corta la tanda de otro agente.
-- Al cambiar o quitar una clave de texto, buscarla en `humo.py` y en `tests/`: dos humos esperaban la vieja (#467).
-- Una rama `*/prueba-*` lleva el fichero de pruebas del PR al día con main, o falla por otra causa.
-- Para saber si hay otro navegador: `pgrep -f "[c]hrome-headless"`; sin corchetes pgrep se encuentra a sí mismo (#239).
+- Turno de navegador: `pgrep -c -f "[c]hrome-headless"` (sin corchetes se encuentra a sí mismo) debe dar 0;
+  si no, esperar, no solo contar. Matar solo por PID propio: nunca `pkill -f` (cortó el shell que lo ejecutaba
+  dos veces el 19/12) ni `pkill` global de chromium (#239, #394, #465).
 - «0 fallos» vale si sale de `humo.py` (la CI), no de un guion propio del scratchpad: #239 llegó con la CI en rojo.
 - Ficheros de prueba nuevos: comprobar el dueño antes (`zonas.py dueno`); `tests/operadores/**` es de otra zona.
 
