@@ -10,18 +10,17 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   clave de cada texto y atributo) y lanza `garaiz:idioma`; cada vista repinta lo suyo (app.js, hoja, Información, bienvenida). La
   recarga perdía la ubicación (Safari vuelve a pedir el permiso), lo abierto y el origen y destino. Texto nuevo que se ponga una vez
   al arrancar: o lo recoge `traducirPagina` (si es una clave entera) o su módulo escucha `garaiz:idioma`.
-- **Líneas, #391**: «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` y el refresco compara con
-  `cercaPintado` (PR A). Desde la parte E va **debajo de Horarios**: al llegar tarde bajaba 103 px los botones bajo el dedo.
-  Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
-  centra con `centrarEnVisible` (centrar.js) a zoom 17 al abrir y otra vez cuando la ficha ha cargado (crece y tapa la parada).
-  Atrás: capa `'parada-linea'`; la vista oculta pierde el scroll, así que se guarda y se repone, y el foco vuelve al botón.
+- **Líneas, #391**: «Cerca de ti» va debajo de Horarios (al llegar tarde bajaba los botones bajo el dedo). Cada parada de «Todas
+  las paradas» → `verLineaEnMapa(d, 'completo', { parada })`, centrada a zoom 17 al abrir y al cargar. Atrás: capa `'parada-linea'`;
+  el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **«Cómo de bien acertamos»** (#316): `precision-publica.json` del frontal es copia byte a byte del del evaluador (docs/ no se
   sirve; una prueba exige que sean idénticos). Valores en bruto, formato aquí; sin datos válidos la sección queda oculta. Se pide al
   abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
-  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
+  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y sus limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
-- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría.
+- **Foco tapado** (#306, #416): `comprobar_foco_tapado` tabula 8 pantallas desde dentro de cada panel con `elementFromPoint`. Desde
+  dentro no ve lo de detrás ni las marcas bajo la barra (probador): medir con Tab desde el principio antes de decir «comprobado».
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
@@ -50,8 +49,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
-- **El humo con reloj**: `pag.clock.install` + `fast_forward`. `page.route` llama con `(route, request)`: `*_` antes de los opcionales.
-- **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
+- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)` (#316).
+- **Lo que llega después** (#416, CI en rojo): antes de medir algo que llega por la red, `wait_for_function` hasta que esté pintado.
 
 ## Errores que no se repiten
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
