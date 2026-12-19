@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.13] · 19/12/2026 · Fuera la pastilla «Posición estimada» del mapa
+
+- **Qué cambia:** desaparece la pastilla de abajo a la izquierda («Posición GPS / Posición estimada»). Era la leyenda
+  de los trenes, pero se leía como un aviso sobre tu propia ubicación (orden de la dirección #444, punto 2). El tren
+  estimado sigue con su «≈» y su placa discontinua, y al tocarlo su ficha explica de dónde sale la posición.
+- **Pruebas:** una prueba en Node exige que nada flotante diga «Posición …» y que la ficha lo explique en es, eu y en
+  (falla antes: 50462105796); el humo lo comprueba a 360 y 1280 px. Revisor APROBADO, probador APTO (#448).
+
 ## [0.98.12] · 19/12/2026 · El viaje sigue a la vista al abrir una opción
 - En el móvil, al abrir una de las opciones de un viaje, la hoja crece y la salida y el destino siguen a la vista encima de ella, sin quedar debajo. El mapa ya no da tirones al moverse la hoja (#431).
 

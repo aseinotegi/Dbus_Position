@@ -103,22 +103,9 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
     }
   }
 
-  // #331 (pieza 6): el tren con posición GPS y el de posición estimada se distinguen sin depender del color (≈ y borde discontinuo) y, con
-  // trenes a la vista, una leyenda dice qué es cada uno. Solo sale «Posición GPS» si alguno de los que se ven la trae de verdad
-  let dibujados = [];                 // [{ punto, gps }]: lo que se ha pintado, para la leyenda
-  function pintarLeyenda() {
-    const el = document.querySelector('#leyenda-trenes');
-    if (!el) return;
-    const caja = mapa.getZoom() >= ZOOM_DETALLE_TRENES ? mapa.getBounds() : null;
-    const vistos = caja ? dibujados.filter((d) => caja.contains(d.punto)) : [];
-    const html = htmlLeyendaTrenes(vistos.some((d) => d.gps), vistos.some((d) => !d.gps));
-    if (el.innerHTML !== html) el.innerHTML = html;
-    el.hidden = !html;
-  }
-  mapa.on('moveend', pintarLeyenda);
-
+  // #331 (pieza 6): el tren con posición GPS y el de posición estimada se distinguen sin depender del color (≈ y borde discontinuo);
+  // lo explican su `title` y su ficha al tocarlo. Sin leyenda flotante: el director la leyó como un aviso de su ubicación (#444)
   function pintarTrenes() {
-    dibujados = [];
     Object.values(clustersTrenes).forEach((c) => c.clearLayers());
     capaSiguiente.clearLayers();
     pintarLineasTren();
@@ -135,7 +122,6 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
         ? L.divIcon({ className: clase, iconSize: [44, 24], iconAnchor: [22, 12], html: placa })
         : L.divIcon({ className: `${clase} con-imagen`, iconSize: [60, 60], iconAnchor: [30, 30],
           html: `<div class="cuerpo" style="transform:rotate(${rumbo.toFixed(1)}deg)">${imgVehiculo(t.grupo)}</div>${placa}` });
-      dibujados.push({ punto, gps });
       L.marker(punto, { icon: icono, zIndexOffset: 5000, keyboard: false,
         title: `${t.linea || 'Tren'} → ${t.destino || ''} · ${window.t(gps ? 'Posición GPS' : 'Posición estimada')}` })
         .on('click', () => abrirTarjeta(L.latLng(punto[0], punto[1]), async () => htmlTren(t)))
@@ -147,7 +133,6 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
       L.polyline(redDeVias(tramos), { pane: 'tramos', color: GRUPOS[g].color, weight: 3.5, opacity: 0.95, interactive: false, lineCap: 'round', lineJoin: 'round' })
         .addTo(capaSiguiente);
     }
-    pintarLeyenda();
   }
   return { cargarTrenes, pintarTrenes, pintarLineasTren };
 }
@@ -166,12 +151,6 @@ export function trenesEnVia(estado) {
   const m = new Map();
   for (const t of estado.trenes || []) if (t.viaje != null) m.set(t.viaje, enVia(estado, t));
   return m;
-}
-
-// La leyenda de los trenes: una línea por cada clase que se ve en el mapa (ninguna: vacía y escondida)
-export function htmlLeyendaTrenes(gps, estimada) {
-  const fila = (clase, muestra, texto) => `<span class="ley-fila"><span class="ley-muestra ${clase}" aria-hidden="true">${muestra}</span>${esc(window.t(texto))}</span>`;
-  return (gps ? fila('gps', '', 'Posición GPS') : '') + (estimada ? fila('estimada', '≈', 'Posición estimada') : '');
 }
 
 export function htmlTren(t) {
