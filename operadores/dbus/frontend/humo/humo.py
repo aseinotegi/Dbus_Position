@@ -1198,7 +1198,9 @@ def comprobar_ubicacion_centrada(pag, lengua, capturas=None):
       const yo = r('.yo'), hoja = r('#hoja-buses');
       const abajo = hoja.height ? hoja.top : r('.barra-pestanas').top;
       // Arriba, lo que tapa el mapa: la cabecera y, si se ve, la franja del modo (en la repetición ocupa hasta tres líneas a 360 px)
-      const modo = document.querySelector('#modo'), arriba = Math.max(r('.cabecera').bottom, modo && !modo.hidden ? r('#modo').bottom : 0);
+      // y, en la repetición, el marcador plegado (#464: en el móvil ocupa tres cuartos del ancho; desplegado no cuenta)
+      const modo = document.querySelector('#modo'), marcador = document.querySelector('#marcador:not([open])')?.getBoundingClientRect();
+      const arriba = Math.max(r('.cabecera').bottom, modo && !modo.hidden ? r('#modo').bottom : 0, marcador && marcador.width >= innerWidth * 0.6 ? marcador.bottom : 0);
       return { x: yo.left + yo.width / 2, y: yo.top + yo.height / 2, lado: yo.width, cx: innerWidth / 2, cy: (arriba + abajo) / 2,
                zoom: __mapa.getZoom(), pulso: document.querySelector('.yo').classList.contains('yo-pulso') };
     })()""")
@@ -5625,6 +5627,7 @@ def main(argv=None) -> int:
             fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_bienvenida_446(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_bienvenida_ahora_no(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_aviso_unico_446(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
@@ -6046,12 +6049,16 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
             fallos.append(f'{donde}: sin permiso, ⌖ es «{tx["activar"]}» de 44 px y cabe ({b})')
         captura(pag, 'activar')
         pulsar(pag, '#btn-ubicacion')
-        pag.wait_for_selector('#nota-ubicacion:not([hidden])', timeout=5000)
-        n = pag.evaluate("() => ({ pasos: document.querySelector('#nota-ubicacion-pasos').textContent, foco: document.activeElement.id, aviso: !document.querySelector('#aviso-breve').hidden })")
-        if '›' not in n['pasos'] or n['foco'] != 'nota-ubicacion' or n['aviso']:
-            fallos.append(f'{donde}: la nota de los ajustes con sus pasos, enfocada y sin el aviso breve encima ({n})')
+        # #446: en Cerca sin origen, con su aviso a la vista, los pasos los da la hoja (un solo aviso) y el foco va a él; si no, la nota
+        pag.wait_for_function("!document.querySelector('#nota-ubicacion').hidden || document.activeElement?.id === 'cerca-nota'", timeout=5000)
+        n = pag.evaluate("""() => { const nota = !document.querySelector('#nota-ubicacion').hidden;
+          return { nota, pasos: document.querySelector(nota ? '#nota-ubicacion-pasos' : '#cerca-nota').textContent, foco: document.activeElement.id,
+                   aviso: !document.querySelector('#aviso-breve').hidden }; }""")
+        if '›' not in n['pasos'] or n['foco'] != ('nota-ubicacion' if n['nota'] else 'cerca-nota') or n['aviso']:
+            fallos.append(f'{donde}: los pasos de los ajustes (en la nota o en la hoja de Cerca), enfocados y sin el aviso breve encima ({n})')
         captura(pag, 'nota')
-        pag.click('#nota-ubicacion-cerrar')
+        if n['nota']:
+            pag.click('#nota-ubicacion-cerrar')
         pag.wait_for_selector('#btn-ubicacion.tachada', timeout=3000)
         t = pag.evaluate("() => { const e = document.querySelector('#btn-ubicacion'); return { ancho: e.getBoundingClientRect().width, raya: getComputedStyle(e.querySelector('.tacha')).display }; }")
         if t['ancho'] > 50 or t['raya'] == 'none':
@@ -7398,7 +7405,8 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
                 pag.wait_for_function("window.estado.ubicacion === 'denegada'", timeout=5000)
                 pag.wait_for_timeout(300)
                 mirar('denegada')
-                permiso = ev("t('No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.')")
+                permiso = ev("async () => { const { pasosDeAqui } = await import('./pasosubicacion.js');      // #446: el aviso de la hoja, con los pasos de aquí\n"
+                             "  return t('No tenemos permiso para usar tu ubicación. Para darlo: {pasos}. Mientras tanto, elige un lugar.', { pasos: pasosDeAqui() }); }")
                 if permiso not in vistos[-1]:
                     fallos.append(f'{donde}: con el permiso denegado no se ve «{permiso}»')
                 if ev("document.querySelector('#btn-ubicacion').ariaBusy || document.querySelector('#ubicacion-oido').textContent"):
@@ -8093,6 +8101,91 @@ def comprobar_bienvenida_ahora_no(nav, base, cache, lengua, capturas=None):
             except Exception:     # la página ya se cerró: nada que soltar
                 pass
         retenidas.clear()
+        ctx.close()
+        print(f'{donde}: {len([f for f in fallos if donde in f])} fallos', flush=True)
+    return fallos
+
+
+def comprobar_aviso_unico_446(nav, base, cache, lengua, capturas=None):
+    """#446 (repaso como usuario nuevo de #415, punto 5): en Cerca sin permiso de ubicación, el mismo aviso salía dos veces (la hoja y, al
+    tocar «Activar ubicación», la nota flotante encima del mapa). Ahora uno solo, el de la hoja, con los pasos del navegador: al tocar el
+    botón la nota no sale, el aviso de la hoja se ve y recibe el foco. En Mapa, la nota sigue saliendo. A 360×640 con toques, con la API de
+    permisos («denied») y sin ella (WebView: el «no» llega al pedir)."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=404 if cuerpo is None else 200, content_type='application/json', body=json.dumps({} if cuerpo is None else cuerpo))
+
+    for caso in ('denegado', 'sinapi'):
+        donde = f'aviso único sin permiso ({lengua}, 360×640, {caso})'
+        quieto = caso == 'sinapi'           # probador de #467: con «reducir movimiento», el resalte sin animación
+        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, permissions=[],
+                              reduced_motion='reduce' if quieto else 'no-preference')
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, donde=donde: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        permisos = ("navigator.permissions.query = async () => ({ state: 'denied', addEventListener() {} });" if caso == 'denegado'
+                    else "Object.defineProperty(Navigator.prototype, 'permissions', { get: () => undefined, configurable: true });")
+        pag.add_init_script(f"{permisos} localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+        ev = pag.evaluate
+        foto = lambda nombre, caso=caso: capturas and pag.screenshot(path=f'{capturas}/frontend-cerca-2-aviso-{lengua}-{caso}-{nombre}.png')
+        estado = """async () => { const { pasosDeAqui } = await import('./pasosubicacion.js'); const pasos = pasosDeAqui(), n = document.querySelector('#cerca-nota');
+          const r = n.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          const visibles = [...document.querySelectorAll('body *')].filter((x) => x.children.length === 0 && x.checkVisibility() && x.textContent.includes(pasos));
+          return { nota: !document.querySelector('#nota-ubicacion').hidden, hoja: n.textContent.trim(), pasos, conPasos: n.textContent.includes(pasos),
+                   seVe: !!e?.closest('#cerca-nota'), foco: !!document.activeElement?.closest('#cerca-nota'), veces: visibles.length }; }"""
+        pag.goto(f'{base}/index.html', wait_until='load')
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+            pag.click('#bienvenida-todo')
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_selector('#btn-ubicacion', state='visible', timeout=5000)
+            pag.wait_for_timeout(800)
+            if caso == 'denegado':
+                a = ev(estado)
+                if a['nota'] or not a['conPasos'] or not a['seVe']:
+                    fallos.append(f'{donde}: al entrar en Cerca, la hoja no da el aviso con los pasos o la nota está abierta ({a})')
+            tocar(pag, '#btn-ubicacion')
+            # sin API de permisos, el «no» llega tras preguntar (y centrar.js lo mira cada 500 ms): se espera al resalte, no un tiempo fijo
+            try:
+                pag.wait_for_function("document.querySelector('#cerca-nota').classList.contains('resalte')", timeout=3000)
+            except PlaywrightTimeout:
+                pass
+            # Probador de #467: con el dedo el foco no pinta anillo; el toque tiene que verse: el aviso resaltado, entero en pantalla
+            rs = ev("""() => { const n = document.querySelector('#cerca-nota'), r = n.getBoundingClientRect(), b = document.querySelector('.barra-pestanas').getBoundingClientRect();
+              return { resalte: n.classList.contains('resalte'), fondo: getComputedStyle(n).backgroundColor, animacion: getComputedStyle(n).animationName,
+                       entero: r.top >= 0 && r.bottom <= b.top }; }""")
+            if not rs['resalte'] or rs['fondo'] in ('rgba(0, 0, 0, 0)', 'transparent') or not rs['entero']:
+                fallos.append(f'{donde}: en Cerca, tocar el botón no resalta el aviso de la hoja o no queda entero a la vista ({rs})')
+            if (rs['animacion'] == 'none') != quieto:
+                fallos.append(f'{donde}: el resalte {"se anima con «reducir movimiento»" if quieto else "no destella"} ({rs})')
+            foto('1b-resalte')
+            pag.wait_for_timeout(1500)
+            if ev("document.querySelector('#cerca-nota').classList.contains('resalte')"):
+                fallos.append(f'{donde}: el resalte del aviso no se va solo')
+            b = ev(estado)
+            foto('1-cerca-boton')
+            if b['nota']:
+                fallos.append(f'{donde}: en Cerca, tocar el botón de ubicación abre la nota encima del aviso de la hoja (dos avisos)')
+            if not (b['conPasos'] and b['seVe'] and b['foco']):
+                fallos.append(f'{donde}: en Cerca, el aviso de la hoja no da los pasos, no se ve o no recibe el foco ({b})')
+            if b['veces'] != 1:
+                fallos.append(f'{donde}: los pasos salen {b["veces"]} veces a la vista (deben salir una)')
+            tocar(pag, '.pestana-app[data-vista="mapa"]')
+            pag.wait_for_timeout(500)
+            tocar(pag, '#btn-ubicacion')
+            pag.wait_for_timeout(800)
+            if not ev("!document.querySelector('#nota-ubicacion').hidden"):
+                fallos.append(f'{donde}: en Mapa, el botón de ubicación sin permiso ya no abre la nota con los pasos')
+            foto('2-mapa-boton')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         ctx.close()
         print(f'{donde}: {len([f for f in fallos if donde in f])} fallos', flush=True)
     return fallos

@@ -29,3 +29,8 @@ export function pasosAjustes(plataforma, nav = { tipo: 'otro' }) {
   if (nav.tipo === 'android-chrome') return t('⋮ › Configuración › Configuración de sitios › Ubicación › Bloqueados: este sitio › Permitir');
   return t('Icono a la izquierda de la dirección › Ubicación › Permitir');
 }
+
+// Los pasos de aquí: la app de Android o de iOS (Capacitor) o el navegador en que se abre. Los usan la nota de ⌖ (centrar.js) y el aviso de
+// la hoja de Cerca (#446: un solo aviso, el de la hoja, con estos mismos pasos)
+const plataformaActual = () => { const c = globalThis.Capacitor; return c?.isNativePlatform?.() ? c.getPlatform?.() : 'web'; };
+export const pasosDeAqui = () => pasosAjustes(plataformaActual(), navegadorActual());
