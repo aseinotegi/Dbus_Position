@@ -19,8 +19,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
 
 ## Trampas
-- **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. Filas por llegada; cada 30 s, las pasadas (#247). **Respuestas viejas**: turno `v.pedida` (#217, #256).
-- **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **Textos largos** (#209): 360–412 px, letra grande, eu real; ≥ 44 px. **`planifica.js`, tope de 400 líneas**: el encuadre del viaje está en `encuadreviaje.js` (#413); lo que crezca, a otro módulo.
+- **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. Filas por llegada; cada 30 s, las pasadas (#247). **Respuestas viejas**: turno `v.pedida` (#217, #256). **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **Textos largos** (#209): 360–412 px, letra grande, eu real; ≥ 44 px. **`planifica.js`, tope de 400 líneas**: el encuadre del viaje está en `encuadreviaje.js` (#413); lo que crezca, a otro módulo.
 - **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px
   sobre el borde** (margen negativo, #387): un marcador o botón justo encima de la hoja no se puede tocar en esa franja (la píldora del bus, z 700, sí).
 - `planifica.js` no lo importa `app.js`: usa `window` (mapa, estado, cerca, ponerHoja, Chincheta). `buscalugar.js` lee `window.estado` y
@@ -57,6 +56,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
 - **Un mismo gesto, un mismo camino** (#368, 2+6): «Usar mi ubicación» daba el «no» en un aviso viejo; ahora `window.pedirUbicacion(quien)`
   (WebKit no da foco al tocar). Sin API de permisos, **un «no» deducido caduca**: se olvida al volver a la app (revisor de #379).
+  **Los pasos de un ajuste se escriben con lo que ve cada navegador y versión** (#425: Safari sin candado; revisor de #442: aA dentro de ⋯ en iOS 26, como #417).
 - **Lo que en un navegador es «ya concedido» en Safari de iOS es «preguntar» en cada visita** (#422, el director en su iPhone): #361 pedía la
   posición al abrir solo con `granted` y el botón volvía siempre. Quien la activó se recuerda (`CLAVE_UBICACION`) y se pide sola salvo
   `denied` o error 1 (se guarda «no»). Quien la activó antes cuenta (modo «gps»): **un cambio de criterio siembra a quien ya cumplía el antiguo**

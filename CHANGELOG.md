@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.12] · 19/12/2026 · El viaje sigue a la vista al abrir una opción
+- En el móvil, al abrir una de las opciones de un viaje, la hoja crece y la salida y el destino siguen a la vista encima de ella, sin quedar debajo. El mapa ya no da tirones al moverse la hoja (#431).
+
+## [0.98.11] · 19/12/2026 · Cómo volver a permitir la ubicación, en tu navegador
+- Si negaste la ubicación, la nota explica los pasos del navegador que usas. En Safari de iPhone: «aA › Ajustes del sitio web › Ubicación › Permitir» (si no ves aA, abre antes el menú ⋯). También hay pasos para Safari de Mac, Chrome de Android y los demás. Ya no habla de un «candado» que Safari no tiene (#425).
+
 ## [0.98.10] · 19/12/2026 · El teclado no se pierde detrás de una pantalla abierta
 - Con Líneas, Favoritos o Información abiertas, lo que queda detrás deja de recibir el foco del teclado y del lector de pantalla. En el móvil, el mapa y la hoja; en el ordenador, la hoja de Cerca tapada por el panel. Al volver a Mapa o Cerca, todo vuelve a estar disponible (#306, primer paso).
 
