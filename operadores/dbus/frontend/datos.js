@@ -23,8 +23,10 @@ export function textoGrabacion(d, relojMs, tr) {
 }
 
 // La franja, un bloque por aviso: en el móvil cada uno empieza su línea (el corte cae siempre entre ellos, no donde caiga el ancho) y el
-// «·» se oculta; en pantalla ancha van seguidos con el «·». El «·» no se lee: el lector de pantalla lee los avisos seguidos
-export const htmlModo = (avisos) => avisos.map((a) => `<span class="modo-parte">${esc(a)}</span>`).join('<span class="modo-sep" aria-hidden="true"> · </span>');
+// «·» se oculta; en pantalla ancha van seguidos con el «·». El «·» no se lee; el lector oye en su lugar un punto (`.sr`), en cualquier
+// ancho: sin él decía «(×10)Horas y viajes» todo seguido (revisor de #465)
+export const htmlModo = (avisos) => avisos.map((a) => `<span class="modo-parte">${esc(a)}</span>`)
+  .join('<span class="modo-sep" aria-hidden="true"> · </span><span class="sr">. </span>');
 
 // Avisos de la franja de arriba según el modo y las fuentes; `grave` la pone en rojo
 export function avisosModo(d, errorServidor, relojMs, tr) {

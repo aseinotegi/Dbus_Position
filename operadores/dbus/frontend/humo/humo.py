@@ -2721,7 +2721,7 @@ JS_TAPA_FRANJA = """() => { const m = document.querySelector('#modo'), r = m.get
 # (con «normal», dividir entre él daba NaN y `NaN > 2` es falso; revisor de #465), en total y en cada aviso (`.modo-parte`)
 JS_LINEAS_FRANJA = """() => { const modo = document.querySelector('#modo');
   const lineas = (el) => { const alturas = new Set(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    while (w.nextNode()) { if (!w.currentNode.parentElement.getClientRects().length) continue;
+    while (w.nextNode()) { const padre = w.currentNode.parentElement; if (!padre.getClientRects().length || padre.closest('.sr')) continue;
       const r = document.createRange(); r.selectNodeContents(w.currentNode);
       for (const c of r.getClientRects()) if (c.width > 0) alturas.add(Math.round(c.top + c.height / 2)); }
     return alturas.size; };
@@ -2769,6 +2769,10 @@ def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas
                 lineas = pag.evaluate(JS_LINEAS_FRANJA)
                 if lineas_franja_mal(lineas, ancho):
                     fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): las líneas no se parten entre los avisos ({lineas!r})')
+                if vista == 'mapa' and ancho in (360, 1280):       # revisor de #465: lo que oye el lector, con una pausa entre los avisos
+                    oido = pag.locator('#modo').aria_snapshot()
+                    if '(×10).' not in re.sub(r'\s|-\s*text:', '', oido):      # «(×10)Horas…», sin pausa, falla
+                        fallos.append(f'franja de la grabación ({ancho} px, {lengua}): el lector no hace pausa entre los avisos ({oido!r})')
                 if capturas:
                     pag.screenshot(path=str(Path(capturas) / f'franja-{lengua}-{ancho}-{vista}.png'))
         except PlaywrightTimeout:

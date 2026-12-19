@@ -110,8 +110,11 @@ class TestRepeticionSinDirecto317(unittest.TestCase):
     def test_la_franja_se_parte_entre_los_avisos(self):
         # Probador de #465: se partía donde caía el ancho; «(×10)» empezaba la línea de «de ahora» y parecía que las horas iban aceleradas.
         # Un bloque por aviso (en el móvil, cada uno en su línea); el «·», oculto para el lector de pantalla, que los lee seguidos
+        # Revisor de #465: con el «·» oculto al lector y sin espacio, oía «(×10)Horas y viajes»: un punto solo para el lector, en cualquier ancho
         self.assertEqual(ejecutar(self, 'es', 'simulacion')['modo'], '<span class="modo-parte">Buses &lt;b&gt;</span>'
-                         '<span class="modo-sep" aria-hidden="true"> · </span><span class="modo-parte">Horas</span>')
+                         '<span class="modo-sep" aria-hidden="true"> · </span><span class="sr">. </span><span class="modo-parte">Horas</span>')
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn("oido = pag.locator('#modo').aria_snapshot()", humo, 'el humo mira lo que oye el lector')
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('@media (max-width: 899px) { .estado-modo .modo-parte { display: block; } .estado-modo .modo-sep { display: none; } }', css)
         self.assertIn('modo.innerHTML = htmlModo(avisos);', (FRONTAL / 'datos.js').read_text(encoding='utf-8'))

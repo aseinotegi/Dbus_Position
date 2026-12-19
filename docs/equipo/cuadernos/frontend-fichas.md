@@ -45,9 +45,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `document.querySelector` y `globalThis.location?.` (su arnés no tiene más). Chromium no trae Intl para «eu»: fechas y números a mano.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no
   mide bordes ni iconos; por eso `JS_CONTRASTE` aparte. Una placa nueva usa `estiloPlaca`, nunca `--c` con blanco fijo.
-- **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos» va fuera del `<summary>`; los créditos del mapa
-  son botón plegados y grupo abiertos (con `visibility: hidden` en sus enlaces plegados). En el ordenador la ficha de parada es
-  un popup de Leaflet (su × ya mide 44 px: la ★ lleva sitio a su derecha).
+- **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos», fuera del `<summary>`; créditos del mapa: botón plegados
+  y grupo abiertos (`visibility: hidden` en sus enlaces plegados). En el ordenador la ficha es un popup de Leaflet (la ★, a la izquierda de su ×).
 - **Destino largo o corto** (#201): se compara `destinoCorto`; a 360 px, otro destino va en su línea (`comprobar_cerca_largos`).
 - **Avisos que flotan** (#429): se cierran al tocar fuera o al irse el foco. **Favoritas**, tandas de 12. **Foco al quitar**, nunca a `body`. **Topes**: `app.js` 300, el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`; `page.route` llama con `(route, request)` (#316). **Medir lo quieto** (#416, #438: CI en rojo al azar): lo que llega por la red, `wait_for_function`; lo que se desplaza al enfocar, dos fotogramas iguales.
@@ -57,6 +56,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   pasa con tres líneas. Medir lo pintado (los textos, con `Range.getClientRects()`) y dar por fallo lo que no sea un número del rango.
 - Dar por buena una franja de «dos líneas» que se parte donde cae el ancho (#465, probador): «(×10)» abría la línea de «de ahora». Lo que
   son dos frases va en dos bloques y el humo mira cada uno (320, 360, 390). Y medir en el navegador del humo, no con una fuente supuesta.
+  Ocultar el «·» al lector (`aria-hidden`) sin dejarle una pausa (#465, revisor): oía «(×10)Horas». `.sr` con «. » y `aria_snapshot()` en el humo.
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
   iPhone (diario, v0.67.13). Cada afirmación sobre lo que se ha probado se contrasta con `docs/diario.md` (#388, probador).
 - `min-height: 44px` en enlaces dentro del texto separaba cada línea con enlace (probador de #312): relleno con margen negativo
