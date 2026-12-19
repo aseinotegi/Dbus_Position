@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.27] · 19/12/2026 · En Cerca sin permiso de ubicación, un solo aviso que responde al toque
+
+- **Qué cambia:** en Cerca, sin permiso de ubicación, ya no salen dos avisos con lo mismo: queda solo el de la hoja, que no tapa el mapa y dice cómo dar el permiso en tu navegador («Para darlo: … › Ubicación › Permitir»). Al tocar «Activar ubicación» o ⌖, ese aviso se resalta un momento y la hoja lo trae a la vista, así se nota que el botón responde. En Mapa, con un lugar elegido o con la hoja recogida, la nota flotante sale como siempre. Es el último punto de la orden de la dirección #446.
+- **Pruebas:** pruebas en Node de cuándo sale cada aviso y de los pasos en es, eu y en (falla antes: 50492701864). Humo nuevo del aviso único y del resalte, con y sin «reducir movimiento», que falla con main. Revisor APROBADO y probador APTO en la tercera vuelta (#467).
+
 ## [0.98.26] · 19/12/2026 · La franja de la repetición separa lo grabado de lo de ahora
 
 - **Qué cambia:** en la repetición de una hora punta grabada (#317), la franja empieza por lo que separa: «Buses del mapa: grabación del sáb. 19/12, 08:12 (×10)» y «Horas y viajes: de ahora». En el móvil va cada mitad en su línea, así que el «(×10)» nunca queda junto a las horas de ahora, y el lector de pantalla hace una pausa entre las dos. Sin el tramo 07:30–10:30, que no cabía.
