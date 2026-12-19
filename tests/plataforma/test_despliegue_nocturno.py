@@ -547,9 +547,9 @@ class CalidadObligatoriaConMargen(unittest.TestCase):
     HUMO = RAIZ / 'operadores' / 'dbus' / 'frontend' / 'humo' / 'humo.py'
     # Lo que ejecutaba el trabajo en serie antes de #436: tres llamadas, cada una con `--modo todos`
     LLAMADAS_EN_SERIE = (['--lengua', 'es'], ['--lengua', 'eu', '--con-ubicacion'], ['--lengua', 'en'])
-    # Duración de la combinación más lenta (es, directo: 7 min 59 s con la instalación de Chromium, ejecución
-    # 50443797844 de #437); la pasada en directo es la que crece con cada comprobación nueva
-    HUMO_PASADA_MAX_MIN = 8
+    # Última medida de la combinación más lenta (es, directo: 8 min 41 s en la CI de #441; 7 min 59 s en #437). Es solo
+    # la referencia del tope: quien vigila que no crezca de más es el paso «Vigía del tope del humo» (60 % del tope)
+    HUMO_PASADA_MAX_MIN = 9
 
     def trabajo(self, nombre):
         """Las líneas del trabajo ``nombre`` de calidad.yml (sin PyYAML, que no está en las dependencias)."""
@@ -631,6 +631,8 @@ class CalidadObligatoriaConMargen(unittest.TestCase):
         self.assertRegex(calidad, r'needs: \[[^\]]*\bhumo\b')
         self.assertIn('HUMO: ${{ needs.humo.result }}', calidad)
         self.assertIn('test "$HUMO" = success', calidad)
+        # Sin `if: always()`, con un trabajo en rojo «Calidad obligatoria» queda saltada y GitHub da por buena una obligatoria saltada
+        self.assertIn('    if: always()', self.trabajo('calidad'))
 
     def test_el_humo_tiene_al_menos_vez_y_media_su_duracion(self):
         # La duración medida es la de un trabajo con una sola pasada (nunca `--modo todos`, que son tres)
@@ -638,6 +640,60 @@ class CalidadObligatoriaConMargen(unittest.TestCase):
         self.assertGreaterEqual(self.tope('humo'), 1.5 * self.HUMO_PASADA_MAX_MIN)
         # Y sitio para que el humo siga creciendo sin volver a rozar el tope (cada PR de frontend le añade algo)
         self.assertGreaterEqual(self.tope('humo'), 2 * self.HUMO_PASADA_MAX_MIN)
+
+
+class VigiaDelTopeDelHumo(unittest.TestCase):
+    """Q40 (#436): la duración del humo crece con cada PR de frontend y una cifra escrita a mano se queda vieja. El
+    último paso de cada combinación avisa en el PR (``::warning``) al pasar del 60 % de su tope, y siempre deja su
+    duración en el resumen de la ejecución."""
+
+    def pasos(self):
+        """Los pasos del trabajo humo: {nombre: [líneas]} en orden."""
+        pasos = {}
+        nombre = None
+        for linea in CalidadObligatoriaConMargen().trabajo('humo'):
+            if m := re.fullmatch(r'      - (?:name: (.*)|.*)', linea):
+                nombre = m.group(1) or linea.strip()
+                pasos[nombre] = [linea]
+            elif nombre:
+                pasos[nombre].append(linea)
+        return pasos
+
+    def vigia(self):
+        pasos = self.pasos()
+        self.assertIn('Vigía del tope del humo', pasos, 'el humo no tiene vigía del tope')
+        return pasos['Vigía del tope del humo']
+
+    def ejecutar(self, minutos):
+        """Ejecuta el guion del vigía como si la combinación llevara ``minutos``; devuelve (salida, resumen)."""
+        lineas = self.vigia()
+        entorno = dict(re.fullmatch(r'          (\w+): (\d+)', x).groups() for x in lineas if re.fullmatch(r'          (\w+): (\d+)', x))
+        inicio = lineas.index('        run: |') + 1
+        guion = '\n'.join(x[10:] for x in lineas[inicio:])
+        with tempfile.TemporaryDirectory() as tmp:
+            resumen = Path(tmp) / 'resumen'
+            r = subprocess.run(['sh', '-ec', guion], capture_output=True, text=True, check=True, env={
+                **entorno, 'PATH': '/usr/bin:/bin', 'LENGUA': 'es', 'PASADA': 'directo',
+                'HUMO_INICIO': str(int(dt.datetime.now().timestamp()) - minutos * 60), 'GITHUB_STEP_SUMMARY': str(resumen)})
+            return r.stdout, resumen.read_text(encoding='utf-8')
+
+    def test_avisa_al_pasar_del_60_por_ciento_del_tope(self):
+        salida, resumen = self.ejecutar(13)
+        self.assertIn('::warning title=Humo cerca de su tope::Humo es directo: 13 min', salida)
+        self.assertIn('Humo es directo: 13 min', resumen)
+
+    def test_no_avisa_con_margen_pero_deja_la_duracion(self):
+        salida, resumen = self.ejecutar(9)
+        self.assertNotIn('::warning', salida)
+        self.assertIn('Humo es directo: 9 min', resumen)
+
+    def test_el_vigia_mide_desde_el_principio_y_usa_el_tope_real(self):
+        pasos = list(self.pasos().items())
+        self.assertIn('HUMO_INICIO=$(date +%s)', '\n'.join(pasos[0][1]))
+        self.assertEqual(pasos[-1][0], 'Vigía del tope del humo')
+        self.assertIn('        if: always()', self.vigia())      # también cuando el humo falla
+        self.assertIn(f'          TOPE_MIN: {CalidadObligatoriaConMargen().tope("humo")}', self.vigia())
+        self.assertIn('          AVISO_PORCENTAJE: 60', self.vigia())
 
 
 class VarianteWEnProduccion(unittest.TestCase):

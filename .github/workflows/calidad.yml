@@ -171,6 +171,8 @@ jobs:
       # Versión fijada aquí y no en requirements: es herramienta de la CI, no va en la imagen (#117)
       PLAYWRIGHT: '1.65.3'
     steps:
+      - name: Hora de inicio para el vigía del tope
+        run: echo "HUMO_INICIO=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -202,6 +204,25 @@ jobs:
           OPCIONES: ${{ matrix.opciones }}
         # $UBICACION y $OPCIONES sin comillas: son varias opciones (o ninguna) separadas por espacios
         run: python operadores/dbus/frontend/humo/humo.py --lengua "$LENGUA" $UBICACION $OPCIONES --cache "$RUNNER_TEMP/humo-cdn"
+      # Q40 (#436): avisa en el PR cuando una combinación pasa del 60 % del tope, antes de que GitHub la cancele.
+      # TOPE_MIN repite timeout-minutes (lo comprueba test_despliegue_nocturno.py).
+      - name: Vigía del tope del humo
+        if: always()
+        env:
+          LENGUA: ${{ matrix.lengua }}
+          PASADA: ${{ matrix.pasada }}
+          TOPE_MIN: 20
+          AVISO_PORCENTAJE: 60
+        run: |
+          transcurrido=$(( $(date +%s) - HUMO_INICIO ))
+          umbral=$(( TOPE_MIN * 60 * AVISO_PORCENTAJE / 100 ))
+          resumen="Humo $LENGUA $PASADA: $(( transcurrido / 60 )) min $(( transcurrido % 60 )) s de $TOPE_MIN min de tope"
+          echo "$resumen" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$transcurrido" -gt "$umbral" ]; then
+            echo "::warning title=Humo cerca de su tope::$resumen (más del $AVISO_PORCENTAJE %): hay que partir la pasada (Q40, #436)"
+          else
+            echo "$resumen"
+          fi
   calidad:
     name: Calidad obligatoria
     needs: [pruebas, seguridad, imagen, humo]
