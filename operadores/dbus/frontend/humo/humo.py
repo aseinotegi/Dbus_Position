@@ -4984,9 +4984,11 @@ def comprobar_viaje_largo(nav, base, cache, lengua, ancho, alto, grande=False, h
             fallos.append(f'{donde}: con opciones, la nota debía decir cuántas hay y dice «{nota}»')
         # Con la caja en una línea (#387) las opciones van primero: la hoja empieza arriba, con la hora a la vista y la primera opción empezada
         primera = ev("""(() => { const c = document.querySelector('#hoja-cuerpo'), r = c.getBoundingClientRect(), f = document.querySelector('#adv-lista .adv-fila').getBoundingClientRect();
-          return { scroll: c.scrollTop, arriba: Math.round(f.top - r.top), asoma: Math.round(r.bottom - f.top) }; })()""")
+          return { scroll: c.scrollTop, arriba: Math.round(f.top - r.top), asoma: Math.round(r.bottom - f.top), corta: Math.round(f.bottom - r.bottom) }; })()""")
         if primera['scroll'] > 1 or primera['arriba'] < 0 or primera['asoma'] < 24:
             fallos.append(f'{donde}: la hoja no empieza arriba con la primera opción a la vista ({primera})')
+        if primera['corta'] > 1:        # #439: a 360×640 la hoja bajaba tanto que la primera opción salía cortada
+            fallos.append(f'{donde}: la primera opción no se ve entera antes de abrir ninguna ({primera})')
         tocar(pag, '#adv-fila-0')
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         a_la_vista('opción abierta', 3)
@@ -5666,6 +5668,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 740, True, (43.0330, -2.4110), 'Oñati')
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati')
+                fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 360, 640, False, (43.0330, -2.4110), 'Oñati')    # #439
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, gesto='ubicacion')   # ⌖ mientras baja la hoja
         if a.lengua == 'es' and not a.con_ubicacion and not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_marcas_parada(nav, base, cache, a.lengua, a.capturas)

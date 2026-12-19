@@ -111,6 +111,10 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     const aviso = altoAviso && altoAviso + (parseFloat(globalThis.getComputedStyle?.(filaAviso.parentElement).rowGap) || 0);
     if (op) $('#hoja-buses').style.setProperty('--alto-viaje', `${altoViaje(alto, op.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
       + cuerpo.scrollTop + enAsa + 12, aviso)}px`);
+    // #439: un viaje que no cabe baja la hoja («baja», encuadreviaje.js), pero nunca por encima del final de la primera opción: se aleja más
+    const op1 = $('#adv-lista > li:first-child .adv-fila');      // la fila, sin el detalle abierto
+    if (op1) $('#hoja-buses').style.setProperty('--alto-baja', `${Math.round(op1.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
+      + cuerpo.scrollTop + enAsa + 12)}px`);
   }
   // Con el teclado abierto, la hoja sobre él y el campo activo a la vista (huecoTeclado)
   let tecladoPendiente = false;
