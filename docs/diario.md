@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — La repetición dice qué es grabación y qué es de ahora (0.98.23, #445)
+
+frontend-fichas, cuatro vueltas. La 1 la bloqueó el revisor (`globalThis.idioma` no existe en el navegador). Tras la 2, el autor descubrió que en la repetición todo `/api/plan/*` viene del planificador de ahora, y rotular esas horas como «grabación» era falso. Decisión del equipo (IA), opción (a): «grabación» solo en lo grabado y una aclaración en la franja (vuelta 3); la píldora pierde la hora, que era de ahora (vuelta 4). Pendiente: mejorar el texto de la franja (empezar por la separación y no llamar «ahora» al reloj de la grabación), #462 (que el planificador sirva la grabación, para el estratega) y #464 (el marcador tapa el bus seguido). Se cierra #459 con esta opción. Lección para comun.md: editar un guion de cola mientras corre no lo para; hay que cortar el proceso.
+
 ## 19/12/2026 — Con el teclado, el foco ya no cae en marcas escondidas del mapa (0.98.22, #440)
 
 frontend-mapa-1, cuatro vueltas. La 2 acotó cuándo se repasa, pero el probador midió 225 ms por Tab dentro del mapa: cinco `elementFromPoint` por marca. La 3 decide qué está tapado con cuentas (`marcasTapadas`, rejilla), de 859 a 6 ms. La 4 añade un margen de ±2 px en el centro, porque el navegador ya ve tapado un punto a menos de 0,5 px de un borde. Propuesta abierta: un texto «usa las flechas y + para acercarte» (a zoom 14 en el móvil no se llega a ninguna marca con Tab).
