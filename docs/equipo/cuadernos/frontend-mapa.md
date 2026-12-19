@@ -16,8 +16,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Cabecera fija en la ventana de una parada** (#412, #426): `h3` `sticky` con `scroll-padding-top` (con Shift+Tab la fila quedaba debajo) y
   solo con `leaflet-popup-scrolled` (en una ficha corta el nombre bajaba). Probar lo fijo con el caso largo **y** el corto
   (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba (la ✕ va con `z-index` mayor; el humo la exige entera y tocable).
-- **Teclado en el mapa** (#306, #440): `focomapa.js` saca del Tab las marcas que no se ven; con el foco en el mapa, `#mapa-ayuda` dice
-  cómo moverse (`:focus-visible`, y no tras un toque: `data-puntero`, porque Chrome hereda el foco «visible» del teclado).
+- **Teclado en el mapa** (#306, #440, #466): `focomapa.js` saca del Tab las marcas que no se ven; con el foco en el mapa, `#mapa-ayuda` dice
+  cómo moverse (`:focus-visible`; no tras un toque, `data-puntero`) y la coloca `colocarAyuda` en el primer hueco libre de lo visible.
 - **Capa con Atrás** (#366): `crearCapaAtras(clave, alAtras)` (capa.js), regla del director: marca con id, «libre» al cerrar, nunca `back()`,
   un oyente en captura; encima de otra capa siempre apila (Atrás sin efecto y el siguiente cierra). Humo: `comprobar_capas_atras`.
 - **Fila de la ficha de parada = un bus en el mapa** (#391 C2): `li.salida[data-ficha]` (`htmlFilaFicha`, paradas.js) y `seguir.js`
@@ -50,7 +50,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - `history.back()` para cerrar un modo (#355, dos vueltas; seguir.js igual hasta #366): en Chromium se aplica tarde, después del
   `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
-- Probar una función del humo importándola en un guion propio: estaba tras `if __name__` y la CI cayó (#355). Antes del push, `humo.py` de verdad.
 - Reencuadrar tras un gesto (#209: lo que mueve la app no es gesto) o en cada fotograma de la hoja (#431: 23 `fitBounds` con tirones). Uno con
   la hoja 120 ms quieta y `margenesVerticales` (nunca bajo la hoja); bajarla por falta de sitio escondía las opciones (#387, CI de #435).
   **Probar con la ventana de Safari del iPhone** (#444: 393×659, 390×664, 375×553), no solo 360×640 y 390×844: `comprobar_viaje_costa`.
@@ -68,13 +67,14 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   el operador da minutos en directo sin posición («Sin posición en directo»): la fila y el estado no pueden contradecirse.
 - **Mover la lista que la persona colocó**: `filaEntera` en cada dato la devolvía a la fila elegida (#398 v4: solo al elegir o si cambia el estado,
   `colocar`); y `focus()` al cerrar Seguir subía la fila cortada con el texto grande (#458: `preventScroll`).
+- **Algo nuevo que flota sobre el mapa, en un sitio fijo** (revisor, #466): la ayuda en `bottom: 24px` tapaba la píldora de Seguir y, centrada en la
+  zona, el panel de Cerca a 900. Se coloca midiendo lo que ya flota; humo `comprobar_ayuda_teclado` (900 y 1280, píldora, panel, marcador).
 - **Probar lo flotante solo en la pestaña Mapa** (revisor, #419): la franja la tapaban «Seleccionar en el mapa», «Activar ubicación» a 900 px y
   los paneles. Se mide en las cinco pestañas a 360, 900 y 1280 con `elementFromPoint` (`comprobar_franja_grabacion`), no con una lista.
 - **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un
   solo `seguimientoDeLi` para las dos filas; cada arreglo de la ficha se comprueba también en la píldora de Cerca, y al revés.
-- **Caminos de entrada sin probar** (probador de #409 y #405): con `?parada=`, el zoom animado acababa tras `dejarVisible` y el autoPan
-  y recentraba (parada bajo la ficha a 360, ventana fuera de pantalla): va sin animar. Y solo la pila tenía `maxHeight`: ahora toda ventana
-  de parada, 60 %. Cada arreglo de la ficha, también por el enlace (humos `comprobar_enlace_parada_visible` y `comprobar_ficha_suelta_cabe`).
+- **Caminos de entrada sin probar** (#409, #405): con `?parada=` el zoom animado y el autoPan recentraban (va sin animar) y toda ventana de parada
+  lleva `maxHeight` 60 %. Cada arreglo, también por el enlace (`comprobar_enlace_parada_visible`, `comprobar_ficha_suelta_cabe`).
 - **`elementFromPoint` en bucle, en algo que corre con cada tecla** (probador de #440, dos vueltas): 0,1–1,5 ms por llamada en la Raspberry, cinco
   por marca: 225 ms por Tab. Lo tapado sale de las cajas (`marcasTapadas`) y se escribe después de leer; el humo mide el Tab con 600 marcas.
   Y en el límite, del lado de «tapada» (revisor 2, #440): con el borde de la otra a 0,3 px del centro el navegador ya lo ve tapado; centro ±2 px.
