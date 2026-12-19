@@ -177,4 +177,5 @@ const EU = {
   /* #306, ayuda del teclado en el mapa; euskera B6 */ 'Flechas para moverte por el mapa; + y − para acercar o alejar': 'Mugitu mapa geziekin; + eta −, hurbildu edo urruntzeko',
   /* #468, la píldora con el permiso denegado; euskera B6 */ 'Sin permiso de ubicación': 'Kokapen-baimenik ez',
   /* decisión del director (19/12): la pestaña «Cerca» pasa a «Ir»; euskera B6 */ 'Ir': 'Joan',
+  /* #471, la ayuda del teclado corta, en el móvil; euskera B6 */ 'Flechas: mover · + −: zoom': 'Geziak: mugitu · + −: zooma',
 };

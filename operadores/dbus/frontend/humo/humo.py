@@ -6481,6 +6481,16 @@ def comprobar_ayuda_teclado(nav, base, cache, lengua, capturas=None):
                 fallos.append(f'{donde}: con el foco del teclado en el mapa no sale la ayuda ({m})')
             elif m['pisa'] or m['fuera']:
                 fallos.append(f'{donde}: la ayuda {"pisa " + ", ".join(m["pisa"]) if m["pisa"] else "se sale del mapa"} (ayuda {m["caja"]}, mapa {m["mapa"]})')
+            if m['visible']:
+                # #471: en el móvil, una línea; y se va con la primera flecha (lo que tapaba vuelve al Tab)
+                lineas = pag.evaluate("(() => { const a = document.querySelector('#mapa-ayuda'), lh = parseFloat(getComputedStyle(a).lineHeight) || 20;"
+                                      " return Math.round((a.clientHeight - parseFloat(getComputedStyle(a).paddingTop) - parseFloat(getComputedStyle(a).paddingBottom)) / lh); })()")
+                if movil and lineas > 1:
+                    fallos.append(f'{donde}: en el móvil la ayuda ocupa {lineas} líneas (debe ser una)')
+                pag.keyboard.press('ArrowRight')
+                pag.wait_for_timeout(200)
+                if pag.evaluate("document.querySelector('#mapa-ayuda').checkVisibility()"):
+                    fallos.append(f'{donde}: la ayuda sigue a la vista tras la primera flecha')
         except Exception as e:
             fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         ctx.close()

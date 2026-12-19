@@ -65,9 +65,10 @@
     </div>
     <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
     <!-- #349: fin de la barra -->
-    <div id="mapa" aria-label="Mapa con los autobuses" aria-describedby="mapa-ayuda"></div>
-    <!-- #306: con el foco del teclado en el mapa (solo entonces), cómo moverse; el lector de pantalla lo lee como descripción del mapa -->
-    <p class="mapa-ayuda" id="mapa-ayuda" aria-hidden="true">Flechas para moverte por el mapa; + y − para acercar o alejar</p>
+    <div id="mapa" aria-label="Mapa con los autobuses" aria-describedby="mapa-ayuda-texto"></div>
+    <!-- #306: con el foco del teclado en el mapa (solo entonces), cómo moverse; el lector de pantalla lee la frase larga como descripción del
+         mapa. #471: en el móvil se ve la corta, en una línea; se va con la primera flecha, + o −, o a los pocos segundos (focomapa.js) -->
+    <p class="mapa-ayuda" id="mapa-ayuda" aria-hidden="true"><span class="ayuda-larga" id="mapa-ayuda-texto">Flechas para moverte por el mapa; + y − para acercar o alejar</span><span class="ayuda-corta">Flechas: mover · + −: zoom</span></p>
 
     <!-- Filtro compacto: una sola fila deslizable -->
 

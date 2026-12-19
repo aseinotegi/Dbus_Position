@@ -1610,3 +1610,13 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 /* #471: en la tableta en vertical (601–899 px) el marcador plegado de la repetición ocupaba menos del 60 % del ancho y margenesTapados no lo
    contaba: podía quedar encima del bus seguido. Plegado ocupa el 75 %, como en el móvil, y cuenta como lo que tapa por arriba */
 @media (min-width: 601px) and (max-width: 899px) { .marcador:not([open]) { width: 75%; } }
+
+/* #471: la ayuda del teclado, discreta. En el móvil, la frase corta en una línea; y se va con la primera flecha, + o −, o a los pocos
+   segundos (focomapa.js pone data-sin-ayuda en el mapa hasta que el foco sale de él) */
+.mapa-ayuda .ayuda-corta { display: none; }
+@media (max-width: 899px) {
+  .mapa-ayuda .ayuda-larga { display: none; }
+  .mapa-ayuda .ayuda-corta { display: inline; white-space: nowrap; }
+  .mapa-ayuda { padding: 6px 12px; font-size: .9rem; }
+}
+#mapa[data-sin-ayuda]:focus-visible:not([data-puntero]) ~ .mapa-ayuda { display: none; }

@@ -177,4 +177,5 @@ const EN = {
   /* #306, ayuda del teclado en el mapa */ 'Flechas para moverte por el mapa; + y − para acercar o alejar': 'Arrow keys move the map; + and − zoom in and out',
   /* #468, la píldora con el permiso denegado */ 'Sin permiso de ubicación': 'No location permission',
   /* decisión del director (19/12): la pestaña «Cerca» pasa a «Ir» */ 'Ir': 'Go',
+  /* #471, la ayuda del teclado corta, en el móvil */ 'Flechas: mover · + −: zoom': 'Arrows: move · + −: zoom',
 };
