@@ -5543,6 +5543,7 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
+            fallos += comprobar_bienvenida_446(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
@@ -7524,6 +7525,94 @@ def comprobar_viaje_al_volver(nav, base, cache, lengua, capturas=None):
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         foto('error')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+def comprobar_bienvenida_446(nav, base, cache, lengua, capturas=None):
+    """#446 (repaso como usuario nuevo de #415, puntos 2 y 3), a 360×640 y con toques. (1) Al abrir, el foco no cae en una opción (su
+    anillo hacía creer que Dbus ya estaba elegido) y «Ver el mapa», sin nada elegido, dice qué falta en vez de salir gris y mudo; «Ver todo»
+    se ve sin desplazar. (2) Con la bienvenida abierta, tocar «Info» en la barra no cambia nada (antes marcaba la pestaña y la pantalla
+    seguía igual): es un <dialog> modal, también al cruzar los 900 px con ella abierta (899→1000, tableta que gira). Al elegir y pulsar «Ver el mapa» se cierra y la barra vuelve a responder.
+    axe sobre la bienvenida abierta, sin violaciones graves."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, retenidas, donde = [], [], f'bienvenida clara ({lengua}, 360×640)'
+    ctx, pag = _contexto_carga(nav, base, cache, lengua, 360, lambda r, *_: retenidas.append(r), geo=False)
+    pag.set_viewport_size({'width': 360, 'height': 640})
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    ev = pag.evaluate
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+        pag.wait_for_timeout(300)
+        a = ev("""() => { const f = document.activeElement, v = document.querySelector('#bienvenida-ver'), todo = document.querySelector('#bienvenida-todo').getBoundingClientRect();
+          return { foco: f.id || f.className, opcion: !!f.closest('.opcion'), texto: v.textContent.trim(), falta: t('Elige uno o más'),
+                   aria: v.getAttribute('aria-disabled'), disabled: v.disabled, todoAbajo: Math.round(todo.bottom), alto: innerHeight }; }""")
+        if a['opcion']:
+            fallos.append(f'{donde}: al abrir, el foco cae en una opción ({a["foco"]}): parece elegida sin estarlo')
+        if (a['texto'], a['aria'], a['disabled']) != (a['falta'], 'true', False):
+            fallos.append(f'{donde}: sin nada elegido, el botón no dice qué falta (texto «{a["texto"]}», aria-disabled {a["aria"]}, disabled {a["disabled"]})')
+        if a['todoAbajo'] > a['alto']:
+            fallos.append(f'{donde}: «Ver todo» queda bajo el borde ({a["todoAbajo"]} > {a["alto"]} px): hay que desplazar para verlo')
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-cerca-2-bienvenida-{lengua}-1-abrir.png')
+        if not ev('!!window.axe'):
+            pag.add_script_tag(content=axe_verificado(cache))
+        fallos.extend(f'{donde}: axe {v["impacto"]} {v["id"]} ×{v["n"]}: {v["nodos"]}' for v in ev(JS_AXE) if v['impacto'] in ('serious', 'critical'))
+        # (2) donde estaba «Info» ya no hay pestaña (lo tapa la bienvenida), es modal y el tabulador no sale del diálogo. También al
+        # cruzar los 900 px con ella abierta (revisor 2 de #452: hoja.js reescribía el `inert` y lo de fuera volvía a responder)
+        def modal_y_encerrada(cuando):
+            caja = pag.locator('.pestana-app[data-vista="info"]').bounding_box()
+            b = ev("""([x, y]) => { const e = document.elementFromPoint(x, y), m = document.querySelector('#btn-mas').getBoundingClientRect(),
+                     f = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2);
+              return { tapa: !!e?.closest('#bienvenida'), tapaMas: !f || !!f.closest('#bienvenida'), modal: document.querySelector('#bienvenida').matches(':modal') }; }""",
+                   [caja['x'] + caja['width'] / 2, caja['y'] + caja['height'] / 2])
+            if b != {'tapa': True, 'tapaMas': True, 'modal': True}:
+                fallos.append(f'{donde}, {cuando}: con la bienvenida abierta, lo de fuera se puede tocar o no es modal ({b})')
+            fuera = []
+            for _ in range(14):
+                pag.keyboard.press('Tab')
+                if not ev("document.activeElement === document.body || !!document.activeElement.closest('#bienvenida')"):   # el body: el foco sale a la barra del navegador
+                    fuera.append(ev("document.activeElement.id || document.activeElement.className || document.activeElement.tagName"))
+            if fuera:
+                fallos.append(f'{donde}, {cuando}: con el tabulador, el foco sale de la bienvenida ({fuera[:3]})')
+        modal_y_encerrada('al abrir')
+        for antes, despues, cuando in (((899, 800), (1000, 800), 'de 899 a 1000 px'), ((820, 1180), (1180, 820), 'tableta que gira'),
+                                       ((1180, 820), (820, 1180), 'tableta que vuelve')):
+            pag.set_viewport_size({'width': antes[0], 'height': antes[1]})
+            pag.wait_for_timeout(250)
+            pag.set_viewport_size({'width': despues[0], 'height': despues[1]})
+            pag.wait_for_timeout(400)
+            modal_y_encerrada(cuando)
+        pag.set_viewport_size({'width': 360, 'height': 640})
+        pag.wait_for_timeout(300)
+        vista = ev("() => ({ vista: document.body.dataset.vista || 'mapa', marcada: document.querySelector('.pestana-app[aria-current=\"page\"]')?.dataset.vista })")
+        if vista != {'vista': 'mapa', 'marcada': 'mapa'}:
+            fallos.append(f'{donde}: con la bienvenida abierta cambió la pestaña ({vista})')
+        pag.locator('#bienvenida-ver').tap(force=True, timeout=5000)    # sin elegir (aria-disabled: Playwright no lo toca sin force): no cierra
+        if ev("document.querySelector('#bienvenida').hidden"):
+            fallos.append(f'{donde}: «Ver el mapa» sin nada elegido cierra la bienvenida')
+        tocar(pag, '.opcion[data-grupo="dbus"]')
+        c = ev("""() => { const v = document.querySelector('#bienvenida-ver'); return { texto: v.textContent.trim(), ver: t('Ver el mapa'), aria: v.getAttribute('aria-disabled') }; }""")
+        if (c['texto'], c['aria']) != (c['ver'], 'false'):
+            fallos.append(f'{donde}: con Dbus elegido, el botón no vuelve a «{c["ver"]}» ({c})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-cerca-2-bienvenida-{lengua}-2-elegido.png')
+        tocar(pag, '#bienvenida-ver')
+        pag.wait_for_selector('#bienvenida', state='hidden', timeout=3000)
+        tocar(pag, '.pestana-app[data-vista="info"]')
+        pag.wait_for_function("document.body.dataset.vista === 'info'", timeout=3000)
+        if ev("document.querySelector('#bienvenida').matches(':modal') || document.querySelector('.cabecera').inert || document.querySelector('.barra-pestanas').inert"):
+            fallos.append(f'{donde}: al cerrar la bienvenida, sigue modal o la cabecera o la barra siguen inertes')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    for r in retenidas:
+        try:
+            r.abort()
+        except Exception:     # la página ya se cerró: nada que soltar
+            pass
     ctx.close()
     print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
