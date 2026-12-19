@@ -45,8 +45,9 @@ const METODOS = [
   { id: 'dbus', nombre: 'Dbus hoy', c: '#7a8591', ayuda: 'horario + el retraso que publica Dbus' },
   { id: 'horario', nombre: 'Solo horario', c: '#c4cad1', ayuda: 'la hora programada' },
 ];
-// #317: el marcador, en la lengua elegida (los números con su separador: en euskera, como en castellano; Chromium no trae «eu»)
-const numero = (n) => n.toLocaleString(globalThis.idioma === 'en' ? 'en-GB' : 'es-ES');
+// #317: el marcador, en la lengua elegida (los números con su separador: en euskera, como en castellano; Chromium no trae «eu»).
+// La lengua, de <html lang>, que i18n.js pone al arrancar y al cambiarla: su `let idioma` no está en globalThis
+const numero = (n) => n.toLocaleString(globalThis.document?.documentElement?.lang === 'en' ? 'en-GB' : 'es-ES');
 const sinTraducir = (texto, datos = {}) => texto.replace(/\{(\w+)\}/g, (m, k) => (k in datos ? datos[k] : m));
 // HTML del marcador de la repetición (mientras no haya llegadas puntuadas, el texto de espera)
 export function htmlMarcador(d, tr = globalThis.t || sinTraducir) {

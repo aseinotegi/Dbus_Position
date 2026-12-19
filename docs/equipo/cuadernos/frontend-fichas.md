@@ -21,7 +21,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   accesibilidad era la única que exigía axe, 44 px, la pasada a 1280 y el foco tapado en el humo; ahora `TestHumoAccesibilidad`.
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
-- **Repetición** (#317): `enRepeticion()` (salidas.js) rotula «grabación», como la franja; el marcador, por `t()`. seguir/viaje: pendiente.
+- **Repetición** (#317): `enRepeticion()` (salidas.js) rotula «grabación», como la franja (también la píldora de Seguir); el marcador,
+  por `t()`. La lengua, de `<html lang>`: el `let idioma` de i18n.js (script clásico) no está en `globalThis`, y el arnés no
+  puede exponer lo que el navegador no expone (revisor de #445). Pendiente: estadoFicha («· en directo») y viaje.js.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
@@ -71,9 +73,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
-- Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): el número del bus en el mapa seguía blanco con la placa
-  de la misma línea oscura. Si una pantalla cambia la tinta, todas las que pintan esa línea a la vez (`.bus2 .num`, destino del
-  seguido, barra de seguir) cambian en el mismo PR.
+- Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): si una pantalla cambia la tinta de una línea, todas las
+  que la pintan a la vez (`.bus2 .num`, destino del seguido, barra de seguir) cambian en el mismo PR.
 - Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Pasos de un sistema escritos de memoria (#417, probador): desde iOS 26 Safari esconde Compartir en «⋯». Contrastar con fuentes de la versión actual.

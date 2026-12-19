@@ -19,10 +19,12 @@ Object.defineProperty(globalThis, 'navigator', { value: { languages: [idioma] },
 globalThis.document = { documentElement: { dataset: {}, classList: { add() {} } } };
 const textos = ['i18n-eu.js', 'i18n-en.js', 'i18n.js'].filter((f) => fs.existsSync(dir + '/' + f));
 for (const f of textos) vm.runInThisContext(fs.readFileSync(dir + '/' + f, 'utf8')
-  + '\n;if (typeof t === "function") Object.assign(globalThis, { t, tn, idioma });', { filename: f });
+  + '\n;if (typeof t === "function") Object.assign(globalThis, { t, tn });', { filename: f });
 globalThis.estado = { datos: { modo } };
 const s = await import(url.pathToFileURL(dir + '/salidas.js'));
 const d = await import(url.pathToFileURL(dir + '/datos.js'));
+const sg = await import(url.pathToFileURL(dir + '/seguir.js'));
+const seg = { linea: '28', destino: 'Amara', minutos: 4, hora: '10:04' };
 const met = (e, p) => ({ n: 40, error_medio_s: e, dentro_2min: p });
 const marcador = { pendientes: 1234, total: { gps: met(70, .8), dbus: met(130, .6), horario: met(200, .4) },
   antelacion: { '0-5 min': { gps: met(40, .9), dbus: met(90, .7) } },
@@ -32,6 +34,8 @@ const espera = { simulacion: { vuelta: 1, marcador: { ...marcador, total: { ...m
 console.log(JSON.stringify({
   etiqueta: s.etiquetaSalida({ tiempo_real: true, retraso_s: 0, minutos: 5 }),
   marcador: d.htmlMarcador(sim), espera: d.htmlMarcador(espera),
+  pildora: { grabada: sg.textosPildora(seg, { enVivo: true, repeticion: modo === 'simulacion', grabacion: s.enRepeticion() }).etiqueta,
+    directo: sg.textosPildora(seg, { enVivo: true }).etiqueta },
 }));
 """
 
@@ -67,6 +71,16 @@ class TestRepeticionSinDirecto317(unittest.TestCase):
                 et = ejecutar(self, lengua, 'directo')['etiqueta']
                 self.assertIn('etq-directo', et, 'en directo sigue diciendo «en directo»')
                 self.assertIn(f'>{DIRECTO[lengua]}<', et)
+
+    def test_la_pildora_de_seguir_dice_grabacion_en_la_repeticion(self):
+        # Revisor de #445: la píldora decía «en directo» con el bus de la grabación
+        for modo in ('simulacion', 'reproduccion'):
+            with self.subTest(modo=modo):
+                p = ejecutar(self, 'es', modo)['pildora']
+                self.assertEqual(p['grabada'], 'grabación', 'el bus dibujado sale de una grabación')
+                self.assertEqual(p['directo'], 'en directo', 'sin repetición, nada cambia')
+        seguir = (FRONTAL / 'seguir.js').read_text(encoding='utf-8')
+        self.assertIn("etiqueta: sg.sinPosicion ? (enRepeticion() ? 'grabación' : 'en directo') : 'horario'", seguir, 'tampoco sin recorrido')
 
     def test_el_marcador_sale_en_la_lengua_elegida(self):
         for lengua in ('eu', 'en'):

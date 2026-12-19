@@ -2,7 +2,7 @@
    seguimiento.js); la píldora dice línea, destino, minutos y si es en directo, y la ✕, Atrás, subir la hoja, otra fila u otra pestaña lo
    cierran y todo vuelve como estaba. Sin posición: recorrido discontinuo, nunca un bus inventado. Lo de decidir son funciones puras. */
 import { horaLocal } from './util.js';
-import { textoMinutos, tintaSobre, fondoLegible } from './salidas.js';
+import { textoMinutos, tintaSobre, fondoLegible, enRepeticion } from './salidas.js';
 import { vehiculoQueViene } from './seguimiento.js';
 import { crearCapaAtras } from './capa.js';
 import { dentroDeVisible, encuadrarEnVisible, rectVisible } from './centrar.js';
@@ -40,13 +40,13 @@ export function reubicar(d, seg, parada = '') {
 }
 
 // Lo que dice la píldora. `enVivo`: hay un vehículo dibujado. `repeticion`: el reloj no es el del servidor; se da la hora simulada
-// (la del reloj más los minutos de la fila), no una cuenta atrás que no cuadraría con el mapa
+// (la del reloj más los minutos de la fila), no una cuenta atrás. `grabacion` (#317): el vehículo es de una grabación, no «en directo»
 export const horaSimulada = (relojMs, minutos) => horaLocal(new Date(relojMs + minutos * 60000).toISOString());
-export function textosPildora(seg, { enVivo, repeticion = false, relojMs = null }, parada = '') {
+export function textosPildora(seg, { enVivo, repeticion = false, grabacion = repeticion, relojMs = null }, parada = '') {
   const hora = repeticion && relojMs != null ? horaSimulada(relojMs, seg.minutos) : seg.hora;
   const cuando = repeticion && hora ? hora : textoMinutos({ minutos: seg.minutos, hora: seg.hora, pasando: seg.pasando });
   const base = { linea: seg.linea, destino: seg.destino, cuando: seg.pasado ? '' : [cuando, parada].filter(Boolean).join(' · '),
-    etiqueta: seg.pasado ? '' : enVivo ? 'en directo' : 'horario' };
+    etiqueta: seg.pasado ? '' : enVivo ? (grabacion ? 'grabación' : 'en directo') : 'horario' };
   if (seg.pasado) {
     const s = seg.pasado.siguiente;
     return { ...base, aviso: s ? { clave: 'Ya ha pasado · seguir el siguiente ({n} min)', n: s.minutos, accion: true } : { clave: 'Ya ha pasado' } };
@@ -110,9 +110,9 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     if (!sg || !pb) { if (pb) pb.hidden = true; return; }
     const vivo = enVivo();
     const par = estado.todas.find((p) => p.id === sg.parada), info = sg.tramoInfo, k = paradasQueFaltan(sg, info);
-    const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), relojMs: fuera.reloj?.() ?? null }, k ? textoFaltan(k) : par?.nombre || '');
+    const x = textosPildora(sg, { enVivo: vivo, repeticion: modoRepeticion(), grabacion: enRepeticion(), relojMs: fuera.reloj?.() ?? null }, k ? textoFaltan(k) : par?.nombre || '');
     // Sin recorrido: lo mismo que en la ficha (tren en una estación; con minutos en directo, «Sin posición en directo» y la etiqueta en directo)
-    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: sg.sinPosicion ? 'en directo' : 'horario', aviso: estadoFicha(sg, info, par?.tipo) });
+    if (info?.estado === 'ninguno' && !sg.pasado) Object.assign(x, { etiqueta: sg.sinPosicion ? (enRepeticion() ? 'grabación' : 'en directo') : 'horario', aviso: estadoFicha(sg, info, par?.tipo) });
     pb.hidden = false;
     pb.style.setProperty('--c', fondoLegible(sg.color));
     pb.style.setProperty('--tc', tintaSobre(fondoLegible(sg.color)));
