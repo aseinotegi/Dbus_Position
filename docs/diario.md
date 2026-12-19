@@ -7,6 +7,40 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Encuadre del viaje con los botones flotantes (0.98.3, #427)
+
+- **Qué:** frontend-mapa, #391 PR4. `apartarBotones` clasifica cada botón por su centro y no por su borde.
+- **Antes:** en eu a 360 sin ubicación, la píldora recibía un margen de 362 px en un mapa de 360.
+- **Revisor:** APROBADO. Midió también Texto grande.
+- **Probador:** APTO. Deja una propuesta que no bloquea: a 360, al desplegar una opción, el mapa no vuelve a encuadrar cuando la hoja crece. Ya pasaba en main.
+
+## 19/12/2026 — Salida y destino distintos (0.98.2, #421)
+
+- **Qué:** frontend-cerca, #410 punto 3. Va después de #420.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: axe `serious color-contrast` en los vehículos atenuados. Al pasar los extremos a `divIcon` desapareció el SVG que los tapaba.
+  - Vuelta 2, APROBADO: CSS sin rebajar axe.
+- **Probador:** APTO. Deja tres propuestas: el ● de la salida se confunde con el punto azul de la ubicación, el destino queda bajo la hoja a 360 (#431) y «Hemendik irtengo naiz» ocupa dos líneas.
+
+## 19/12/2026 — «Cómo instalarla» (0.98.1, #417; entró numerada 0.97.1 por error y se corrige aquí)
+
+- **Qué:** frontend-fichas, parte de #331 (premios).
+- **Probador:**
+  - Vuelta 2, CAMBIOS: en iOS 26, Safari esconde Compartir dentro del menú «⋯».
+  - Vuelta 3, APTO.
+- **Pendiente:** confirmarlo en un iPhone real, que no se ha visto en uno.
+- **Revisor:** APROBADO.
+
+## 19/12/2026 — «Elegir en el mapa» en origen y destino (0.98.0, #420, orden #410)
+
+- **Qué:** frontend-cerca, puntos 1 y 2 de la orden #410. Es la forma Uber que eligió el director.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO. Dos toques desde «A dónde» en los seis casos.
+- **Propuestas al estratega:**
+  - «No lo encontramos» sin borde de campo;
+  - el foco a «Desde dónde» al confirmar el destino sin ubicación.
+- **Pendiente:** el punto 3 (chinchetas distintas) va en #421; el punto 4 (buscador) es una propuesta para el director.
+
 ## 19/12/2026 — Rótulo de grabación en la repetición (0.97.0, #419)
 
 - **Qué:** frontend-mapa, parte del frontal de #317 (premios c2).

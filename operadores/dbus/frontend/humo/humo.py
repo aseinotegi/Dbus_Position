@@ -1520,7 +1520,7 @@ def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
     try:
         pag.wait_for_function("(() => { const b = document.querySelector('#od-mapa'); return b.checkVisibility() && b.getBoundingClientRect().height >= 44; })()", timeout=4000)
     except Exception:
-        fallos.append('Cerca sin ubicación: falta la píldora «Seleccionar en el mapa» de 44 px (#391: sin «Dinos dónde estás»)')
+        fallos.append('Cerca sin ubicación: falta la píldora «Elegir en el mapa» de 44 px (#391: sin «Dinos dónde estás»)')
     if ev("!!document.querySelector('#cerca-dinos')"):
         fallos.append('Cerca sin ubicación: sobra «Dinos dónde estás para ver paradas» (#391)')
     if ev("window.estado.ubicacion === 'sin-pedir' && document.querySelector('#cerca-nota').textContent.trim()"):     # tras ⌖ denegado, sí lo dice
@@ -1528,11 +1528,11 @@ def comprobar_panel_sin_ubicacion(pag, lengua, capturas=None):
     botones = {b['id']: b for b in ev(JS_BOTONES)}
     if ev("!!document.querySelector('#cerca-centro')"):
         fallos.append('Cerca sin ubicación: el centro del mapa no se ofrece como lugar (#322)')
-    # #386: sin ubicación, dos salidas: el botón de ubicación y «Desde dónde» (más «Seleccionar en el mapa» arriba); ningún botón más
+    # #386: sin ubicación, dos salidas: el botón de ubicación y «Desde dónde» (más «Elegir en el mapa» arriba); ningún botón más
     if any(x in botones for x in ('cerca-reintentar', 'cerca-usar-yo', 'cerca-donde', 'adv-usar-yo')):
         fallos.append(f'Cerca sin ubicación: sobran botones retirados en #386 ({sorted(botones)})')
     if not ev("document.querySelector('#od-mapa').checkVisibility()"):
-        fallos.append('Cerca sin ubicación: falta «Seleccionar en el mapa» sobre el mapa')
+        fallos.append('Cerca sin ubicación: falta «Elegir en el mapa» sobre el mapa')
     fallos += [f'Cerca sin ubicación: el botón {b["id"]} se recorta o se sale ({b})' for b in botones.values() if b['recortado']]
     if not ev("document.querySelector('#cerca-nota').getAttribute('role') === 'status' && document.querySelector('#cerca-nota').tabIndex === -1"):
         fallos.append('Cerca sin ubicación: #cerca-nota debe ser role=status y aceptar el foco (tabindex -1)')
@@ -1583,7 +1583,7 @@ def comprobar_lugar_elegido(pag, estado_humo, lengua, directo, capturas=None):
     if any(x in d['resumen'] for x in DE_TI):
         fallos.append(f'Lugar: el título habla de ti ({d["resumen"]})')
     if not d['clave'] or not d['panel'] or d['pildora'] or not d['titulo']:
-        fallos.append(f'Lugar: clave guardada, panel oculto, sin «Seleccionar en el mapa» arriba y marca con título ({d["clave"]}, {d["panel"]}, {d["pildora"]}, {d["titulo"]})')
+        fallos.append(f'Lugar: clave guardada, panel oculto, sin «Elegir en el mapa» arriba y marca con título ({d["clave"]}, {d["panel"]}, {d["pildora"]}, {d["titulo"]})')
     botones = ev(JS_BOTONES)
     fallos += [f'Lugar: el botón {b["id"]} mide menos de 44 px o se recorta ({b})' for b in botones if b['alto'] < 44 or b['recortado']]
     # B1 (la marca sobre la hoja) es de la acción de elegir (`subirSobreLaHoja`); desde #322 aquí el lugar llega guardado, sin esa acción.
@@ -1898,10 +1898,10 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
 
     # (3) Denegar y conceder: ⌖ centra sin recargar
     ctx, pag = abrir(None, False)
-    try:                                   # #349: sin permiso concedido nadie pregunta al arrancar: la píldora «Seleccionar en el mapa» (#391)
+    try:                                   # #349: sin permiso concedido nadie pregunta al arrancar: la píldora «Elegir en el mapa» (#391)
         pag.wait_for_selector('#od-mapa', state='visible', timeout=6000)
     except PlaywrightTimeout:
-        fallos.append(f'origen único ({lengua}): sin permiso falta la píldora «Seleccionar en el mapa»')
+        fallos.append(f'origen único ({lengua}): sin permiso falta la píldora «Elegir en el mapa»')
     ctx.grant_permissions(['geolocation'])
     ctx.set_geolocation({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 25})
     pag.evaluate("__mapa.setView([43.25, -2.05], 12, {animate: false}); 0")
@@ -3494,7 +3494,7 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         clave = DDAD_RECIENTE['nombre'].split()[0]
         if any(clave in urllib.parse.unquote(u) or 'Q9' in u for u in urls):
             fallos.append(f'{donde}: un destino reciente ha viajado en una petición')
-        # 7) «Seleccionar en el mapa» (fila de Origen, la chincheta de #355): tocar el mapa y «Confirmar» es el origen; el foco vuelve a Destino
+        # 7) «Elegir en el mapa» (fila de Origen, la chincheta de #355): tocar el mapa y «Confirmar» es el origen; el foco vuelve a Destino
         if caso == 'siempre':
             pag.focus('#adv-desde')
             tocar(pag, '#adv-mapa')
@@ -3502,7 +3502,7 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
             pag.wait_for_timeout(300)
             antes = ev("({ texto: document.querySelector('#chincheta-texto').textContent, pin: !!document.querySelector('.chincheta-centro'), apagado: document.querySelector('#chincheta-confirmar').getAttribute('aria-disabled') })")
             if not antes['pin'] or not antes['texto'] or antes['apagado'] != 'false':
-                fallos.append(f'{donde}: «Seleccionar en el mapa» abre con la chincheta ya en el centro, su nombre y el botón activo (#386) ({antes})')
+                fallos.append(f'{donde}: «Elegir en el mapa» abre con la chincheta ya en el centro, su nombre y el botón activo (#386) ({antes})')
             foto('4-instruccion')
             caja = ev("(() => { const r = document.querySelector('#mapa').getBoundingClientRect(), b = document.querySelector('#chincheta-barra').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(r.top + 120, Math.min(r.top + r.height / 2, b.top - 120)) }; })()")
             pag.touchscreen.tap(caja['x'], caja['y'])
@@ -5526,6 +5526,11 @@ def main(argv=None) -> int:
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             fallos += comprobar_pie_trazado(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
+            if a.lengua != 'es' and a.con_ubicacion:
+                # PR4 de #391: en eu a 360 sin ubicación, la píldora «Aktibatu kokapena» (más ancha) dejaba el viaje bajo la hoja y la CI
+                # no lo veía (eu solo pasaba con ubicación a 390): desde la pasada con ubicación de eu (o en), también sin ella a 360
+                fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, False, a.capturas)
+                fallos += comprobar_pie_trazado(nav, base, cache, a.lengua, 360, False, a.capturas)
             if a.lengua == 'es':
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
@@ -5562,6 +5567,7 @@ def main(argv=None) -> int:
             fallos += comprobar_precision_ancho(nav, base, cache, a.lengua, a.capturas)    # #316
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
+            fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
             fallos += comprobar_ubicacion_recordada(nav, base, cache, a.lengua, a.capturas)    # #422
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
@@ -6271,7 +6277,7 @@ def comprobar_teclado(nav, base, cache, lengua, capturas=None):
 
 
 # #386 (2 y 4): «Desde dónde / A dónde» en una sola caja, sin botones entre los campos; debajo el historial (al menos dos filas enteras sobre la
-# barra de pestañas) y, bajando, las paradas y «Acerca de los datos». Con ubicación (?yo=), sin «Seleccionar en el mapa» arriba: está como fila al
+# barra de pestañas) y, bajando, las paradas y «Acerca de los datos». Con ubicación (?yo=), sin «Elegir en el mapa» arriba: está como fila al
 # enfocar «Desde dónde». Sin ubicación, la píldora arriba abre la chincheta y al cancelar devuelve el foco. Atrás cierra el panel sin salir de la app
 JS_CAJA_386 = """() => { const $ = (s) => document.querySelector(s), r = (e) => e.getBoundingClientRect();
   const desde = $('#adv-desde'), hasta = $('#adv-hasta'), barra = r($('.barra-pestanas')), hoja = r($('#hoja-buses'));
@@ -6329,7 +6335,7 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
             if m['enteras'] < 2:
                 fallos.append(f'{donde}: en reposo, al menos dos filas del historial enteras sobre la barra ({m["enteras"]} de {m["filas"]})')
             if m['pildora'] == con:
-                fallos.append(f'{donde}: «Seleccionar en el mapa» arriba solo sin ubicación (se ve: {m["pildora"]})')
+                fallos.append(f'{donde}: «Elegir en el mapa» arriba solo sin ubicación (se ve: {m["pildora"]})')
             if m['retirados'] or m['acercaCaja']:
                 fallos.append(f'{donde}: quedan botones retirados ({m["retirados"]}) o la caja plegable «Acerca de los datos» ({m["acercaCaja"]})')
             if con:
@@ -6342,13 +6348,13 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
                     fallos.append(f'{donde}: bajando, las paradas y al final «Acerca de los datos» ({bajo})')
                 foto('2-bajando')
                 pag.evaluate("document.querySelector('#hoja-cuerpo').scrollTop = 0")
-                # Escribiendo en «Desde dónde»: la fila «Seleccionar en el mapa» (la vía discreta con ubicación); «Ubicación actual» no, el campo ya lo dice
+                # Escribiendo en «Desde dónde»: la fila «Elegir en el mapa» (la vía discreta con ubicación); «Ubicación actual» no, el campo ya lo dice
                 tocar(pag, '#adv-desde')
                 pag.wait_for_timeout(300)
                 m = pag.evaluate(JS_CAJA_386)
                 foto('3-desde')
                 if not m['abierto'] or m['foco'] != 'adv-desde' or not m['fijas'] or not m['mapa'] or m['yo']:
-                    fallos.append(f'{donde}: al tocar «Desde dónde», el panel con el foco ahí y la fila «Seleccionar en el mapa» ({m})')
+                    fallos.append(f'{donde}: al tocar «Desde dónde», el panel con el foco ahí y la fila «Elegir en el mapa» ({m})')
                 # Atrás hace lo mismo que «‹»: cierra el panel y sigue en Cerca
                 pag.go_back()
                 pag.wait_for_timeout(400)
@@ -6362,13 +6368,13 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
                 pag.click('#chincheta-cancelar')
                 pag.wait_for_timeout(300)
                 if pag.evaluate("document.activeElement?.id") != 'od-mapa':
-                    fallos.append(f'{donde}: al cancelar la chincheta, el foco vuelve a «Seleccionar en el mapa» ({pag.evaluate("document.activeElement?.id")})')
+                    fallos.append(f'{donde}: al cancelar la chincheta, el foco vuelve a «Elegir en el mapa» ({pag.evaluate("document.activeElement?.id")})')
         except PlaywrightTimeout as e:
             fallos.append(f'{donde}: {e}')
             foto('error')
         ctx.close()
         print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
-    # Sin permiso de ubicación, «Seleccionar en el mapa» y «Activar ubicación» no se pisan (#393: a 360 px en es se cortaban), con y sin
+    # Sin permiso de ubicación, «Elegir en el mapa» y «Activar ubicación» no se pisan (#393: a 360 px en es se cortaban), con y sin
     # Texto grande; cuenta la píldora que se ve (el ::before, 4 px más baja que el botón por arriba y por abajo)
     for ancho in (360, 390):
         for grande in (False, True):
@@ -6396,7 +6402,7 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
                   const p = r(document.querySelector('#od-mapa')), u = r(document.querySelector('#btn-ubicacion')); p.t += 4; p.b -= 4;
                   return { pildora: p, ubicacion: u, pisan: p.l < u.r && u.l < p.r && p.t < u.b && u.t < p.b, dentro: p.l >= 0 && p.r <= innerWidth }; }""")
                 if c['pisan'] or not c['dentro']:
-                    fallos.append(f'{donde}: «Seleccionar en el mapa» pisa «Activar ubicación» o se sale ({c})')
+                    fallos.append(f'{donde}: «Elegir en el mapa» pisa «Activar ubicación» o se sale ({c})')
                 if capturas and ancho == 360:
                     pag.screenshot(path=f'{capturas}/frontend-386-{lengua}-sin-{ancho}{"-grande" if grande else ""}-pildoras.png')
             except PlaywrightTimeout as e:
@@ -6876,6 +6882,128 @@ def comprobar_ubicacion_recordada(nav, base, cache, lengua, capturas=None):
             desde = ev("document.querySelector('#adv-desde').value")
             if desde != ev("t('Ubicación actual')") or ev(pildora):
                 fallos.append(f'{donde}: en Cerca, el origen es tu ubicación sin tocar nada («{desde}»)')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+            foto('error')
+        ctx.close()
+        print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    return fallos
+
+
+# #410 (orden de la dirección; forma Uber): «Elegir en el mapa» también para el destino. A 360×640, con y sin ubicación: tocar «A dónde» (1) ya
+# enseña la fila, entera a la vista; tocarla (2) abre la chincheta; al confirmar, ese punto es el destino y se pide el viaje (sin ubicación,
+# falta el origen y lo dice). Una búsqueda sin resultados dice «No lo encontramos» con la fila del mapa debajo, en Destino y en Origen
+JS_FILA_410 = """(sel) => { const e = document.querySelector(sel), r = e?.getBoundingClientRect(), barra = document.querySelector('.barra-pestanas').getBoundingClientRect();
+  return !!e && e.checkVisibility() && r.height >= 44 && r.top >= 0 && r.bottom <= barra.top + 1 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(sel) === e; }"""
+
+JS_CHINCHETA_PARA = """() => { const p = document.querySelector('.chincheta-centro');
+  return { para: document.querySelector('#chincheta-para').textContent, boton: document.querySelector('#chincheta-confirmar').textContent,
+    forma: p?.classList.contains('chincheta-destino') ? 'destino' : p?.classList.contains('chincheta-origen') ? 'origen' : null,
+    cuadrado: !!p?.querySelector('rect'), circulo: !!p?.querySelector('circle') }; }"""
+
+
+def comprobar_elegir_en_mapa_410(nav, base, cache, lengua, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    for con in (True, False):
+        donde = f'elegir en el mapa ({lengua}, 360×640, {"con" if con else "sin"} ubicación)'
+        antes, pedidas = len(fallos), []
+
+        def api(route):
+            url = route.request.url
+            ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+            if ruta == '/api/plan/lugares':
+                cuerpo = {'lugares': [] if q.get('q', '').startswith('zz') else ADV_DESTINOS}
+            elif ruta == '/api/plan/planificar':
+                pedidas.append(q)
+                cuerpo = {'fecha': q.get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                          'hasta': {'nombre': 'y', 'lat': ORIGEN[0] + 0.004, 'lon': ORIGEN[1]}, 'tiempo_real': None,
+                          'itinerarios': [adv_itinerario('18:10', '18:14', '18:30', '28')]}
+            else:
+                cuerpo = SALIDAS.get(ruta)
+            route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+          localStorage.setItem('plataforma.paradas', '[]');""")
+        ev = pag.evaluate
+        foto = lambda n: capturas and pag.screenshot(path=f'{capturas}/frontend-410-{lengua}-{"con" if con else "sin"}-{n}.png')
+        pag.goto(f'{base}/index.html' + (f'?yo={ORIGEN[0]},{ORIGEN[1]}' if con else ''), wait_until='load')
+        try:
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+            tocar(pag, '.pestana-app[data-vista="cerca"]')
+            pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+            pag.wait_for_timeout(500)
+            tocar(pag, '#adv-hasta')                              # toque 1
+            pag.wait_for_timeout(400)
+            foto('1-a-donde')
+            if not ev(JS_FILA_410, '#adv-mapa-hasta') or ev("document.querySelector('#adv-mapa-hasta .lugar-texto').innerText.trim()") != ev("t('Elegir en el mapa')"):
+                fallos.append(f'{donde}: al tocar «A dónde», «Elegir en el mapa» no está entera a la vista (44 px, sin tapar)')
+            tocar(pag, '#adv-mapa-hasta')                         # toque 2
+            pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
+            pag.wait_for_timeout(400)
+            foto('2-chincheta')
+            # #410 (3): eligiendo el destino, la barra dice «A dónde», el botón «Voy aquí» y la chincheta es la del destino (■)
+            ch = ev(JS_CHINCHETA_PARA)
+            if ch != {'para': ev("t('A dónde')"), 'boton': ev("t('Voy aquí')"), 'forma': 'destino', 'cuadrado': True, 'circulo': False}:
+                fallos.append(f'{donde}: la chincheta del destino debe decir «A dónde» / «Voy aquí» y llevar el cuadrado ({ch})')
+            dice = ev("document.querySelector('#chincheta-texto').textContent")
+            pag.click('#chincheta-confirmar')
+            pag.wait_for_timeout(800)
+            hasta = ev("document.querySelector('#adv-hasta').value")
+            if hasta != dice:
+                fallos.append(f'{donde}: tras confirmar, «A dónde» debe decir lo que decía la chincheta («{hasta}» ≠ «{dice}»)')
+            if not ev("document.querySelector('#adv-fijas-hasta').hidden"):
+                fallos.append(f'{donde}: con el viaje abierto, «Elegir en el mapa» no se queda encima de las opciones')
+            if con:
+                pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 1", timeout=8000)
+                if not pedidas or not re.match(r'^-?\d+\.\d+,-?\d+\.\d+$', pedidas[-1].get('hasta', '')):
+                    fallos.append(f'{donde}: el viaje se pide hasta el punto del mapa ({pedidas[-1:] })')
+            elif ev("document.querySelector('#adv-nota').textContent") != ev("t('Elige desde dónde sales.')") or pedidas:
+                fallos.append(f'{donde}: sin origen, el destino queda puesto y se pide el origen, sin pedir el viaje')
+            if con:
+                ex = ev("""() => ['origen', 'destino'].map((p) => { const e = document.querySelector(`.leaflet-planPuntos-pane .plan-${p}`);
+                  return e && e.checkVisibility() ? e.querySelector('path').getAttribute('d') : null; })""")
+                if not all(ex) or ex[0] == ex[1]:
+                    fallos.append(f'{donde}: en el viaje dibujado, la salida y el destino se ven y con forma distinta ({ex})')
+            foto('3-destino')
+            # Y eligiendo la salida: «Desde dónde», «Salgo de aquí» y el círculo. Se cancela
+            tocar(pag, '#adv-desde')
+            pag.wait_for_selector('#adv-mapa', state='visible', timeout=3000)
+            tocar(pag, '#adv-mapa')
+            pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
+            ch = ev(JS_CHINCHETA_PARA)
+            if ch != {'para': ev("t('Desde dónde')"), 'boton': ev("t('Salgo de aquí')"), 'forma': 'origen', 'cuadrado': False, 'circulo': True}:
+                fallos.append(f'{donde}: la chincheta de la salida debe decir «Desde dónde» / «Salgo de aquí» y llevar el círculo ({ch})')
+            foto('3b-chincheta-salida')
+            pag.click('#chincheta-cancelar')
+            pag.wait_for_selector('#chincheta-barra', state='hidden', timeout=3000)
+            # Sin resultados: «No lo encontramos» y la fila del mapa debajo, en Destino y en Origen
+            for campo, fila in (('#adv-hasta', '#adv-mapa-hasta'), ('#adv-desde', '#adv-mapa')):
+                tocar(pag, campo)
+                pag.wait_for_timeout(300)
+                pag.fill(campo, 'zzqx')
+                lista = '#adv-sug-hasta' if campo == '#adv-hasta' else '#adv-sug-desde'
+                pag.wait_for_selector(f'{lista} .lugar-vacio', timeout=5000)
+                pag.wait_for_timeout(300)
+                vacio = ev(f"document.querySelector('{lista} .lugar-vacio').textContent")
+                r = ev(f"""() => {{ const v = document.querySelector('{lista} .lugar-vacio').getBoundingClientRect(), f = document.querySelector('{fila}').getBoundingClientRect();
+                  return f.top >= v.bottom - 1 && f.top - v.bottom < 60; }}""")
+                if vacio != ev("t('No lo encontramos')") or not ev(JS_FILA_410, fila) or not r:
+                    fallos.append(f'{donde}: sin resultados en {campo}, «No lo encontramos» y justo debajo «Elegir en el mapa», a la vista ({vacio})')
+                foto(f'4-sin-resultados-{campo[5:]}')
+                pag.keyboard.press('Escape')
         except PlaywrightTimeout as e:
             fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
             foto('error')
