@@ -7,6 +7,11 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — `filaEntera` contra la cabecera fija (0.98.8, #428)
+
+- **Qué:** frontend-mapa, una línea en `seguir.js`. Va detrás de #426.
+- **Revisor:** APROBADO. El probador le dio APTO en el conjunto con #426.
+
 ## 19/12/2026 — Cabecera de la ficha y foco (0.98.7, #426)
 
 - **Qué:** frontend-mapa. Cuatro vueltas:
