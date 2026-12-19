@@ -533,7 +533,7 @@ const stub = crear();
 const llamadas = [], temporizadores = [], avisos = [];
 const aviso = new Proxy({}, { set(o, k, v) { if (k === 'textContent') avisos.push(v); o[k] = v; return true; }, get: (o, k) => (k in o ? o[k] : stub) });
 // #282: la bienvenida (lo único que se mira es si se ve) y cuántas respuestas de /api/* han llegado cuando sale
-const bienvenida = new Proxy({ hidden: true }, { get: (o, k) => (k in o ? o[k] : stub) });
+const bienvenida = new Proxy({ hidden: true, parentElement: null }, { get: (o, k) => (k in o ? o[k] : stub) });   // sin padre: #446 aparta lo de fuera subiendo hasta el body
 let respondidas = 0, respondidasAlAbrir = null;
 const espiaBienvenida = new Proxy(bienvenida, { set(o, k, v) { if (k === 'hidden' && !v && respondidasAlAbrir === null) respondidasAlAbrir = respondidas; o[k] = v; return true; } });
 const respuesta = (ok, status, cuerpo, cabeceras = {}) => { respondidas++; return { ok, status, json: async () => cuerpo, headers: { get: (k) => cabeceras[k] ?? null } }; };
