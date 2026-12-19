@@ -7968,7 +7968,11 @@ def comprobar_aviso_unico_446(nav, base, cache, lengua, capturas=None):
                 if a['nota'] or not a['conPasos'] or not a['seVe']:
                     fallos.append(f'{donde}: al entrar en Cerca, la hoja no da el aviso con los pasos o la nota está abierta ({a})')
             tocar(pag, '#btn-ubicacion')
-            pag.wait_for_timeout(300)
+            # sin API de permisos, el «no» llega tras preguntar (y centrar.js lo mira cada 500 ms): se espera al resalte, no un tiempo fijo
+            try:
+                pag.wait_for_function("document.querySelector('#cerca-nota').classList.contains('resalte')", timeout=3000)
+            except PlaywrightTimeout:
+                pass
             # Probador de #467: con el dedo el foco no pinta anillo; el toque tiene que verse: el aviso resaltado, entero en pantalla
             rs = ev("""() => { const n = document.querySelector('#cerca-nota'), r = n.getBoundingClientRect(), b = document.querySelector('.barra-pestanas').getBoundingClientRect();
               return { resalte: n.classList.contains('resalte'), fondo: getComputedStyle(n).backgroundColor, animacion: getComputedStyle(n).animationName,
