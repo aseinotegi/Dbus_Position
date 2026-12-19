@@ -240,13 +240,13 @@ export function crearSeguir({ estado, mapa, capas, fuera }) {
     filaEntera(li, caja);
     colocada = { li, top: caja.scrollTop };
   }
-  // La fila elegida, entera entre el borde de arriba de la lista y la línea de estado fija del pie (probador, #398): se desplaza lo justo
+  // La fila elegida, entera entre el borde de arriba de la lista (o la cabecera fija) y la línea de estado del pie (#398): lo justo
   function filaEntera(li, caja) {
-    const pie = caja.querySelector('.ficha-estado');
-    if (!pie?.textContent) return;
+    const pie = caja.querySelector('.ficha-estado'); if (!pie?.textContent) return;
     const f = li.getBoundingClientRect(), c = caja.getBoundingClientRect(), p = pie.getBoundingClientRect();
+    const tope = Math.max(c.top, caja.querySelector('.parada-card > h3')?.getBoundingClientRect().bottom ?? c.top);   // y bajo la cabecera fija (#426)
     if (f.bottom > p.top - 4) caja.scrollTop += Math.ceil(f.bottom - p.top + 4);
-    else if (f.top < c.top) caja.scrollTop -= Math.ceil(c.top - f.top);
+    else if (f.top < tope) caja.scrollTop -= Math.ceil(tope - f.top);
   }
   // Con el recorrido: el bus (donde se dibuja), su recorrido y la parada dentro de lo visible. Una vez al llegar el recorrido y, si el
   // bus o la parada se salen de lo visible y la persona no ha movido el mapa, otra vez con cada dato nuevo

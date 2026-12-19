@@ -1,11 +1,12 @@
 /* Centrar un punto en la parte del mapa que se ve (#205). El mapa ocupa toda la pantalla y por encima van la cabecera,
    la barra de pestañas y las hojas: centrar en todo el mapa dejaba tu punto bajo la hoja. Aquí se descuenta lo que tapa.
    Las funciones de cálculo son puras (cajas como las de getBoundingClientRect) para poder probarlas desde Node. */
+import { pasosAjustes, navegadorActual } from './pasosubicacion.js';
 
 // Zoom de calle al tocar ⌖: siempre el mismo, para que el punto se encuentre a la primera (luego cada uno aleja)
 export const ZOOM_UBICACION = 17;
 // Lo que puede tapar el mapa. Lo oculto (display: none o [hidden]) mide 0 y no cuenta.
-export const TAPAN_MAPA = ['.cabecera', '.barra-pestanas', '#hoja-buses', '#hoja-parada', '#pildora-bus'];
+export const TAPAN_MAPA = ['.cabecera', '#modo', '.barra-pestanas', '#hoja-buses', '#hoja-parada', '#pildora-bus'];
 
 // Cuánto tapa cada lado de `caja` (el mapa), en px, dentro de `vista` (la ventana). Una banda ancha (al menos el 60 % del
 // mapa: cabecera, barra, hoja de abajo) cuenta arriba o abajo según el borde al que esté más cerca; un panel alto (al menos
@@ -121,17 +122,14 @@ export function pulsar(elemento, ms = 1800) {
 export const CLAVE_NOTA_UBICACION = 'plataforma.ubicacion.nota';
 export const ESPERA_RESPUESTA_MS = 15000;     // tras tocar, plazo para que un «no» del navegador abra la nota
 // 'normal' | 'pildora' | 'tachada'. Sin la API de permisos (`permiso` null) se decide por lo que pasó: «denegada» o «fallo»
-export function formaBoton({ yo, aprox, ubicacion, permiso, notaVista }) {
+// #422: con la ubicación recordada (`ubicacionRecordada`) y `prompt`, la app ya la está pidiendo al abrir: ⌖, no «Activar ubicación»
+export function formaBoton({ yo, aprox, ubicacion, permiso, notaVista, ubicacionRecordada }) {
   if (yo || aprox || ubicacion === 'no-disponible') return 'normal';      // sin geolocalización (http) la píldora no ayudaría: ⌖ explica
   if (permiso === 'denied' || ubicacion === 'denegada') return notaVista ? 'tachada' : 'pildora';
-  return permiso === 'prompt' || ubicacion === 'fallo' ? 'pildora' : 'normal';
+  return (permiso === 'prompt' && !ubicacionRecordada) || ubicacion === 'fallo' ? 'pildora' : 'normal';
 }
-// Los pasos según dónde corre: la app de Android o de iOS (Capacitor) o el navegador
-export function pasosAjustes(plataforma) {
-  if (plataforma === 'android') return t('Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación');
-  if (plataforma === 'ios') return t('Ajustes › Privacidad y seguridad › Localización › Garaiz');
-  return t('Candado de la barra de direcciones › Ubicación › Permitir');
-}
+// Los pasos según dónde corre (la app de Android o de iOS, o cada navegador: #425), en pasosubicacion.js
+export { pasosAjustes };
 const plataformaActual = () => { const c = globalThis.Capacitor; return c?.isNativePlatform?.() ? c.getPlatform?.() : 'web'; };
 
 // `estado` (yo, aprox, ubicacion) lo escribe origen.js; aquí solo se lee, cada medio segundo (sin enganches en el origen). `permiso` es vigilarPermiso
@@ -161,14 +159,20 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
   function abrirNota() {
     const aviso = doc.getElementById('aviso-breve');
     if (aviso) aviso.hidden = true;
-    doc.getElementById('nota-ubicacion-pasos').textContent = pasosAjustes(plataformaActual());
+    doc.getElementById('nota-ubicacion-pasos').textContent = pasosAjustes(plataformaActual(), navegadorActual());
     nota.hidden = false;
     nota.focus?.();
     try { almacen?.setItem(CLAVE_NOTA_UBICACION, 'si'); } catch { /* sin almacén: se verá otra vez */ }
     pintar();
   }
   // Al cerrar, el foco vuelve a quien la pidió (⌖ o «Usar mi ubicación»), si sigue en la página
-  function cerrarNota() { nota.hidden = true; (abridor && abridor.isConnected !== false ? abridor : boton).focus?.(); abridor = null; }
+  // (`devolverFoco` false: se cierra porque el foco o el dedo ya se fueron a otra parte, y no se les quita)
+  function cerrarNota(devolverFoco = true) {
+    if (nota.hidden) return;
+    nota.hidden = true;
+    if (devolverFoco) (abridor && abridor.isConnected !== false ? abridor : boton).focus?.();
+    abridor = null;
+  }
   // Pedir la ubicación de la persona: lo mismo desde ⌖ que desde «Usar mi ubicación» (#368, 2). Denegado: los pasos; si no, se pregunta y,
   // si el navegador dice que no, la nota (pintar). `quien` la pidió (en WebKit tocar un botón no le da el foco): ahí vuelve el foco al cerrarla
   function pedir(quien) {
@@ -182,6 +186,12 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
   boton.onclick = () => (nota.hidden ? pedir(boton) : cerrarNota());
   doc.getElementById('nota-ubicacion-cerrar').onclick = cerrarNota;
   nota.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarNota(); });
+  // #429: la nota no se queda encima tapando lo de debajo (la primera sugerencia de «¿A dónde vas?», la primera línea de Líneas). Es un
+  // aviso, no un diálogo modal: tocar fuera de ella (otra pestaña, el mapa, un campo) o llevar el foco a otra parte la cierra, como un
+  // menú. ⌖ queda fuera: tocarlo ya la cierra (onclick)
+  const fuera = (e) => !nota.hidden && !nota.contains?.(e.target) && !boton.contains?.(e.target);
+  doc.addEventListener?.('pointerdown', (e) => { if (fuera(e)) cerrarNota(false); }, true);
+  doc.addEventListener?.('focusin', (e) => { if (fuera(e)) cerrarNota(false); });
   pintar();
   setInterval(pintar, 500);
   // #400: al cambiar de idioma, sus textos de nuevo aunque la forma no cambie

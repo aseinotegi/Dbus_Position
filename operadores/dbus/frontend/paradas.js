@@ -310,9 +310,10 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!parada) ponerAbierta(null);      // una pila, un tren o una bici: vuelve lo de tus líneas. Otra parada: lo decide al cargar
     if (!esMovil()) {
       // El mapa sigue bajo la cabecera translúcida (v0.42): la ventana se aparta de ella al abrirse
-      // La lista de una pila (alMostrar) crece al llegar las salidas: altura máxima del 60 % con desplazamiento dentro
+      // Una parada o una pila crecen al llegar las salidas: altura máxima del 60 % del mapa con desplazamiento dentro (#405: una parada
+      // suelta de 12 líneas medía 665 px y su nombre quedaba fuera de la pantalla)
       const pop = L.popup({ className: 'popup-parada', maxWidth: 320, autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24],
-        ...(alMostrar ? { maxHeight: Math.round(mapa.getSize().y * 0.6) } : {}) })
+        maxHeight: topeVentana() })
         .setLatLng(latlng).setContent(t('Cargando…'));
       ventana = pop;                    // antes de abrirla: al cerrarse la anterior, esta carga sigue siendo la vigente
       ventanaAbierta = null;            // la anterior se cierra sin devolver las burbujas: esta parada decide al cargar
@@ -369,7 +370,8 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     ponerAbierta(null);
   }
   // Q42: el mapa cambia de ancho con un panel (Líneas, a 900 px) y la ventana abierta se salía por la derecha: se vuelve a encajar (autoPan)
-  mapa.on('resize', () => { if (ventana && mapa.hasLayer(ventana)) ventana.update(); });
+  function topeVentana() { return Math.round(mapa.getSize().y * 0.6); }      // #405: el de la ventana, también al cambiar el mapa de alto
+  mapa.on('resize', () => { if (ventana && mapa.hasLayer(ventana)) { ventana.options.maxHeight = topeVentana(); ventana.update(); } });
   mapa.on('popupclose', (e) => {
     if (e.popup === ventana) turno++;
     if (e.popup === ventanaAbierta) { ventanaAbierta = null; ponerAbierta(null); }

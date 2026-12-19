@@ -4,8 +4,8 @@ import { crearBuscaLugar } from './buscalugar.js';
 import { nombreLugar } from './cerca.js';
 import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
-import { leerLS } from './util.js';
-import { margenesTapados, TAPAN_MAPA } from './centrar.js';
+import { leerLS, svgExtremo } from './util.js';
+import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
@@ -24,7 +24,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
   const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
   // El origen de Cerca (#349) solo sale si Origen dice su nombre: la guarda de origendestino.js (#361, vuelta 5), antes de cada petición
-  const origen = () => { const o = od.origenParaPedir(); return o ? { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon } : null; };
+  const origen = () => { const o = od.origenParaPedir(); return o ? { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon, aprox: !!o.aproximada } : null; };
 
   const guardadas = () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage));
   const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'), sinConexion: () => sitiosSinConexion(leerDestinos(), guardadas()),
@@ -36,10 +36,11 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
 
   // Con un viaje no hay título (#387): origen y destino los dice la caja en una línea, y cuándo, el desplegable de la hora
   function titulo() {
-    estado.viaje = { titulo: { resumen: v.hasta.nombre, sub: '' } };
-    $p('#resumen').textContent = v.hasta.nombre; $p('#subresumen').textContent = '';
     $p('#adv-hora-texto').textContent = v.cuando === 'elegir' && v.momento ? textoMomento(v.momento, ahoraEn().fecha)
       : { ahora: t('Salir ahora'), 30: '+30 min', 60: '+1 h' }[v.cuando];
+    if (v.aparcado) return;
+    estado.viaje = { titulo: { resumen: v.hasta.nombre, sub: '' } };
+    $p('#resumen').textContent = v.hasta.nombre; $p('#subresumen').textContent = '';
   }
   function entrar() {
     v.vistaAntes ??= { centro: mapa.getCenter(), zoom: mapa.getZoom() };     // al cerrar el viaje, el mapa vuelve a donde estabas
@@ -59,7 +60,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     clearTimeout(v.reintento);
     pararRevision(); $p('#adv-actualizar').hidden = true;
     v.pedida++;
-    Object.assign(v, { hasta: null, datos: null, abierta: -1, limites: null });
+    Object.assign(v, { hasta: null, datos: null, abierta: -1, limites: null, aparcado: false });
+    capaPlan.addTo(mapa);
     if (!conservarTexto) { hasta.poner(''); Object.assign(v, { cuando: 'ahora', eleccion: null, momento: null }); }   // al borrar el destino, todo de cero
     estado.viaje = null;
     od.dejarDeEditar({ foco: false }); menu.open = false;
@@ -83,10 +85,29 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#subresumen').textContent = estado.cercaTitulo?.sub || '';
   }
   $p('#adv-borrar').addEventListener('click', () => { salir(); $p('#adv-hasta').focus(); });
-  // Fuera de Cerca el viaje se cierra (hoja.js llama a limpiarPlan al cambiar de pestaña; Líneas y Favoritos no la cambian)
-  window.limpiarPlan = () => { if (estado.viaje) salir(); };
+  /* #413: fuera de Cerca el viaje se aparta (su dibujo, sus límites del mapa y la revisión) y al volver sigue igual: origen, destino, hora,
+     opciones y la abierta, sin pedir el plan otra vez; lo que ya no da tiempo se marca, como al volver a la app. Antes se cerraba y se perdía */
+  function aparcar() {
+    if (!v.hasta || v.aparcado) return;
+    v.aparcado = true; revision.parar(); estado.viaje = null;
+    $p('#hoja-buses').classList.remove('viajando', 'mitad', 'baja');
+    capaPlan.remove(); contenedor.classList.remove('planificando');
+    soltarMapa(v.vistaAntes); v.vistaAntes = null;
+    $p('#resumen').textContent = estado.cercaTitulo?.resumen || t('Paradas cerca de ti'); $p('#subresumen').textContent = estado.cercaTitulo?.sub || '';
+  }
+  function retomar() {                                   // antes de que Cerca cargue (sin encuadrar sus paradas: hay viaje)
+    if (!v.aparcado) return;
+    v.aparcado = false; v.vistaAntes = { centro: mapa.getCenter(), zoom: mapa.getZoom() };
+    $p('#hoja-buses').classList.add('viajando'); estado.capaCerca?.remove();
+    capaPlan.addTo(mapa); contenedor.classList.add('planificando');
+    titulo();
+    if (v.datos) { marcarPasadas(); arrancarRevision(); }
+  }
+  // hoja.js llama a limpiarPlan al cambiar la pestaña de la hoja: la de Cerca, al entrar en Cerca; la de buses, al ir al mapa
+  window.limpiarPlan = (tab) => { if (tab === 'cerca' && enCerca()) retomar(); else aparcar(); };
   new MutationObserver(() => {
-    if (!enCerca() && estado.viaje) salir();
+    if (!enCerca()) aparcar();
+    else if (v.hasta) { retomar(); if (v.datos) mediaAltura({ conservarBaja: true }); encuadrarTrasHoja(); }   // tras la altura que pone hoja.js
     if (enCerca() && v.arriba) { v.arriba = false; requestAnimationFrame(() => { $p('#hoja-cuerpo').scrollTop = 0; }); }
   }).observe(document.body, { attributes: true, attributeFilter: ['data-vista'] });
 
@@ -185,6 +206,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (n !== v.pedida) return;
     // Un viaje a otro sitio con el nombre bueno sería falso: se repite una vez con las coordenadas de lo elegido
     if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
+    v.aprox = o.aprox;                                    // #368: el primer tramo a pie desde la zona aproximada, sin minutos
     pintar(d, aviso);
     if (refresco) $p('#adv-nota').focus({ preventScroll: true });
   }
@@ -202,7 +224,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Las filas de las opciones y la nota honesta (al llegar el plan y al cambiar de idioma)
   function pintarFilas() {
     const its = v.datos.itinerarios;
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`).join('');
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
   }
@@ -214,12 +236,12 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);
     nota(() => (its.length ? `${aviso()}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
       : `${aviso()}${t('No hay viajes ese día a partir de esa hora.')}`));
-    mediaAltura();                                        // también sin viajes: la salida y el destino se ven igual
+    if (!v.aparcado) mediaAltura();                       // también sin viajes; con el viaje fuera de Cerca, al volver (retomar)
     v.desplazar = true;                                   // arriba, también cuando la hoja baja a media altura
     aLaPrimera();
     extremos();
     marcarPasadas();
-    arrancarRevision();
+    if (!v.aparcado) arrancarRevision();
   }
 
   // La lista envejece (#236): cada 30 s se marcan las que ya no dan tiempo sin cambiar el alto de ninguna fila (la L3 se oculta); ↻ cambia de color
@@ -257,7 +279,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       const esta = Number(b.dataset.i) === i, det = $p(`#adv-det-${b.dataset.i}`);
       b.setAttribute('aria-expanded', String(esta));
       det.hidden = !esta;
-      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre) : '';
+      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre, v.aprox) : '';
     });
     v.abierta = i;
     if (i >= 0) $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
@@ -269,14 +291,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así
     dibujar(v.datos.itinerarios[i]);
   }
-  const punto = (ll, relleno) => L.circleMarker(ll, { pane: 'planPuntos', radius: 8, color: '#1b1d1f', weight: 3, fillColor: relleno, fillOpacity: 1, interactive: false }).addTo(capaPlan);
-  // Sin opción abierta, el mapa enseña de dónde sales y a dónde vas
-  function extremos() {
+  const punto = (ll, para) => L.marker(ll, { pane: 'planPuntos', interactive: false, keyboard: false,      // ● salida, ■ destino (#410)
+    icon: L.divIcon({ className: `plan-extremo plan-${para}`, html: svgExtremo(para), iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(capaPlan);
+  function extremos() {                                  // sin opción abierta, el mapa enseña de dónde sales y a dónde vas
     capaPlan.clearLayers();
     const o = v.datos?.desde, h = v.datos?.hasta;
     if (!o || !h) { v.limites = null; return; }
-    punto([o.lat, o.lon], '#66b32e');
-    punto([h.lat, h.lon], '#c62828');
+    punto([o.lat, o.lon], 'origen');
+    punto([h.lat, h.lon], 'destino');
     v.limites = L.latLngBounds([[o.lat, o.lon], [h.lat, h.lon]]);
     encuadrarTrasHoja();
   }
@@ -296,8 +318,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       }
     }
     if (!puntos.length) { extremos(); return; }
-    punto(puntos[0], '#66b32e');
-    punto(puntos[puntos.length - 1], '#c62828');
+    punto(puntos[0], 'origen');
+    punto(puntos[puntos.length - 1], 'destino');
     v.limites = L.latLngBounds(puntos);
     encuadrarTrasHoja();
   }
@@ -308,84 +330,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#hoja-buses').classList.add('mitad');
   };
   document.querySelectorAll('#adv-hasta, #adv-desde').forEach((c) => c.addEventListener('focus', () => $p('#hoja-buses').classList.remove('mitad', 'baja')));
-  // Lo que el viaje cambia del mapa (más alejamiento y margen fuera de Gipuzkoa) se deshace al cerrarlo
-  let limitesFondo = null;
-  // En este orden: el zoom mínimo de siempre (rejillas de markercluster rehechas), la vista de antes y los límites (antes, se cruzarían)
-  function soltarMapa(vista) {
-    estado.viajeEnMapa = false;
-    if (estado.minZoomViaje != null) {
-      estado.minZoomViaje = null;
-      // Por debajo del mínimo de siempre, setMinZoom acercaría con animación y, al acabar, desharía la vista que se ponga después
-      if (estado.minZoomFondo != null && mapa.getZoom() < estado.minZoomFondo) mapa.setZoom(estado.minZoomFondo, { animate: false });
-      window.limitarAlFondo?.();
-    }
-    if (vista) mapa.setView(vista.centro, vista.zoom, { animate: false });
-    if (limitesFondo) { mapa.setMaxBounds(limitesFondo); limitesFondo = null; }
-  }
-  // El viaje se encuadra en la parte del mapa que se ve: sin la cabecera, la barra ni la hoja (lo mismo que ⌖, centrar.js)
-  // El zoom con el que `limites` cabe en el mapa menos `margen` (getBoundsZoom de Leaflet no baja del zoom mínimo, que es justo lo que se quiere saber)
-  const BOTONES_SOBRE_MAPA = '.controles .control, .leaflet-control-attribution';
-  function zoomQueCabe(limites, margen) {
-    const z = mapa.getZoom(), a = mapa.project(limites.getNorthWest(), z), b = mapa.project(limites.getSouthEast(), z);
-    const libre = mapa.getSize().subtract(margen);
-    const escala = Math.min(libre.x / Math.max(1, b.x - a.x), libre.y / Math.max(1, b.y - a.y));
-    return escala > 0 ? Math.min(17, Math.floor(mapa.getScaleZoom(escala, z))) : 8;
-  }
-  // Lo que mueve `encuadrar` no cuenta como gesto (abajo: cualquier otro movimiento del mapa cancela los reencuadres pendientes)
-  let encuadrando = false;
-  function encuadrar() {
-    encuadrando = true;
-    try { encuadrarYa(); } finally { encuadrando = false; }
-  }
-  function encuadrarYa() {
-    if (!v.limites) return;
-    estado.viajeEnMapa = true;                     // desde aquí, limitarAlFondo (app.js) nunca anima el zoom
-    mapa.invalidateSize({ pan: false });
-    const caja = contenedor.getBoundingClientRect();
-    const m = margenesTapados(caja, TAPAN_MAPA.map((s) => $p(s)?.getBoundingClientRect()).filter(Boolean),
-      { top: 0, left: 0, right: innerWidth, bottom: innerHeight });
-    const arriba = m.arriba + 30;
-    let abajo = m.abajo + 30;
-    if (caja.height - arriba - abajo < 160) abajo = Math.min(caja.height * 0.3, 160);
-    // Los botones que flotan sobre el mapa (⌖, la «i» de los créditos, + y −) también tapan: la salida no puede quedar debajo
-    let izq = m.izq + 30, der = m.der + 30;
-    for (const b of document.querySelectorAll(BOTONES_SOBRE_MAPA)) {
-      const r = b.getBoundingClientRect();
-      if (!r.width || r.bottom < caja.top + arriba || r.top > caja.bottom - abajo) continue;    // oculto, o fuera de la franja del viaje
-      if (r.left > caja.left + caja.width / 2) der = Math.max(der, caja.right - r.left + 12);
-      else izq = Math.max(izq, r.right - caja.left + 12);
-    }
-    // La salida y el destino, siempre a la vista: si no caben, un zoom menos; si tampoco, en el móvil la hoja baja más; si no, hasta 8
-    const necesita = zoomQueCabe(v.limites, L.point(izq + der, arriba + abajo));
-    const fondo = estado.minZoomFondo ?? mapa.getMinZoom(), hoja = $p('#hoja-buses');
-    if (necesita < fondo - 1 && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
-      hoja.classList.add('baja');
-      reencuadrarHasta = performance.now() + 2000;
-    }
-    estado.minZoomViaje = necesita < fondo ? (hoja.classList.contains('baja') || innerWidth >= 900 ? necesita : Math.max(necesita, fondo - 1)) : null;
-    window.limitarAlFondo?.();
-    // Gipuzkoa limita el mapa: con la hoja encima, un viaje junto al borde no se vería. Mientras dure el viaje no hay límite (soltarMapa)
-    if (!limitesFondo && mapa.options.maxBounds) { limitesFondo = mapa.options.maxBounds; mapa.setMaxBounds(null); }
-    mapa.fitBounds(v.limites, { paddingTopLeft: [izq, arriba], paddingBottomRight: [der, abajo], maxZoom: 17, animate: false });
-  }
-  // La transición de la hoja (0,2 s) puede empezar tarde: se encuadra ya y cada vez que cambia de tamaño (ResizeObserver, por fotograma)
-  // durante 2 s. Pasado ese plazo no se toca el mapa: si mueves la hoja o el mapa a mano, se respeta lo que estás mirando.
-  let reencuadrarHasta = 0, fotograma = 0;
-  new ResizeObserver(() => {
-    if (performance.now() > reencuadrarHasta || fotograma) return;
-    fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); if (v.desplazar) aLaPrimera(); });
-  }).observe($p('#hoja-buses'));
-  // Y otra al terminar la transición (con el móvil cargado, pasado el plazo); ninguno si antes mueves el mapa o tocas la hoja
-  let alAcabarHoja = 0;
-  $p('#hoja-buses').addEventListener('transitionend', (e) => {
-    if (e.target !== e.currentTarget || e.propertyName !== 'max-height' || performance.now() > alAcabarHoja) return;
-    alAcabarHoja = 0;
-    encuadrar(); if (v.desplazar) aLaPrimera();
-  });
-  const soltarHoja = () => { alAcabarHoja = 0; reencuadrarHasta = 0; };
-  mapa.on('movestart zoomstart', () => { if (!encuadrando) soltarHoja(); });
-  $p('#hoja-buses').addEventListener('pointerdown', soltarHoja);
-  function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; alAcabarHoja = performance.now() + 10000; }
+  const { soltarMapa, encuadrar, encuadrarTrasHoja } = crearEncuadreViaje({ mapa, L, estado, contenedor, limites: () => v.limites,
+    apartado: () => v.aparcado, alAcomodar: () => { if (v.desplazar) aLaPrimera(); } });
   window.vistaPlan = () => { if (v.limites && capaPlan.getLayers().length) { encuadrar(); return true; } return false; };
 
   // #400: otro idioma sin recargar: hora, días, nota, filas y la opción abierta, con lo que ya se tenía (sin pedir el plan ni mover nada)

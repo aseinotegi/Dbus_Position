@@ -30,7 +30,7 @@ const EN = {
   'Avisos': 'Service alerts', '1 aviso': '1 alert', '{n} avisos': '{n} alerts', 'Más información': 'More information',
   'Hay avisos del operador': 'The operator has posted alerts', 'con avisos': 'with alerts',
   // Tiempos
-  'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
+  /* #317 */ 'Grabación, no es en directo': 'Recording, not live', 'lunes': 'Monday', 'martes': 'Tuesday', 'miércoles': 'Wednesday', 'jueves': 'Thursday', 'viernes': 'Friday', 'sábado': 'Saturday', 'domingo': 'Sunday', 'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min behind schedule; the time shown already includes it',
   'Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min ahead of schedule; the time shown already includes it',
   'Hora prevista con datos en directo': 'Expected time based on live data',
@@ -44,7 +44,7 @@ const EN = {
   '{n} paradas aquí': '{n} stops here', '{n} paradas aquí: {lista}': '{n} stops here: {lista}',
   'Sin dato de puntualidad': 'No punctuality data', 'En hora': 'On time', '{n} min de retraso': '{n} min late',
   '{n} min adelantado': '{n} min early', 'Posición GPS de hace {n} min': 'GPS position from {n} min ago',
-  'Posición estimada con su horario y su retraso real': 'Position estimated from its timetable and actual delay',
+  'Posición estimada con su horario y su retraso real': 'Position estimated from its timetable and actual delay', /* #331 */ 'Posición GPS': 'GPS position', 'Posición estimada': 'Estimated position',
   'Próxima estación:': 'Next station:', 'Cerca de': 'Near', 'Según Dbus': 'According to Dbus', 'Posición': 'Position',
   ' (antigua)': ' (old)', 'a su hora': 'on time', '+{n} min de retraso': '+{n} min late', '{x} tarde': '{x} late',
   '{x} adelantado': '{x} early', 'Línea {l}': 'Line {l}', 'Línea {l} hacia {d}': 'Line {l} to {d}',
@@ -106,7 +106,7 @@ const EN = {
   // P1 (10/12/2026): textos que salían en castellano
   'Acerca de los datos': 'About the data', 'Diagnóstico de datos': 'Data diagnostics', 'Acercar': 'Zoom in', 'Alejar': 'Zoom out',
   // #349 frontend-cerca: asa de la hoja y distancia de cada parada
-  'Ubicación actual': 'Current location', 'Desde dónde': 'From', 'A dónde': 'To', 'Seleccionar en el mapa': 'Choose on map', 'Confirmar': 'Confirm', 'Mueve el mapa para elegir el punto': 'Move the map to choose the point', 'Zona aproximada (±{d})': 'Approximate area (±{d})', 'Destinos recientes': 'Recent destinations', 'Borrar recientes': 'Clear recent', 'Cerca de {sitio}': 'Near {sitio}', 'Cerca del punto del mapa': 'Near the point on the map', 'Sin conexión: no se puede buscar. Elige uno de estos.': 'No connection: search is unavailable. Choose one of these.', 'Sin conexión: no se puede buscar.': 'No connection: search is unavailable.', 'Mostrar la lista': 'Show the list', 'Ampliar la lista': 'Expand the list', 'Recoger la lista': 'Collapse the list', 'a {h}': '{h} away', '{h} a pie': '{h} walk', 'Buses': 'Buses',
+  'Ubicación actual': 'Current location', 'Desde dónde': 'From', 'A dónde': 'To', 'Elegir en el mapa': 'Choose on map', 'Salgo de aquí': 'Leave from here', 'Voy aquí': 'Go here', 'Mueve el mapa para elegir el punto': 'Move the map to choose the point', 'Zona aproximada (±{d})': 'Approximate area (±{d})', 'Destinos recientes': 'Recent destinations', 'Borrar recientes': 'Clear recent', 'Cerca de {sitio}': 'Near {sitio}', 'Cerca del punto del mapa': 'Near the point on the map', 'Sin conexión: no se puede buscar. Elige uno de estos.': 'No connection: search is unavailable. Choose one of these.', 'Sin conexión: no se puede buscar.': 'No connection: search is unavailable.', 'Mostrar la lista': 'Show the list', 'Ampliar la lista': 'Expand the list', 'Recoger la lista': 'Collapse the list', 'a {h}': '{h} away', '{h} a pie': '{h} walk', 'Buses': 'Buses',
   'Mover el bus según su posición estimada': 'Move the bus to its estimated position',
   '(el GPS de Dbus llega con ~2 min de retraso: el autobús se dibuja donde estará ahora según los tiempos de cada tramo; el punto pequeño es el último GPS. Nunca retrocede ni se adelanta más de 5 paradas. Desactivado: el bus se queda en el último GPS.)': '(Dbus GPS arrives about 2 min late: the bus is drawn where it should be now, based on the time of each section; the small dot is the last GPS. It never moves backwards or ahead by more than 5 stops. Off: the bus stays at its last GPS.)',
   'Datos:': 'Data:', 'Mapa ©': 'Map ©',
@@ -159,12 +159,13 @@ const EN = {
   'Las horas «{x}» llevan tiempo real; el resto, según horario.': '“{x}” times use real-time data; the rest follow the timetable.',
   'Horas según horario. El tiempo real aparece cuando el bus está en marcha.': 'Times from the timetable. Real-time data appears once the bus is running.',
   'parada': 'stop', 'estación': 'station', 'calle': 'street', 'barrio': 'neighbourhood', 'municipio': 'town', 'lugar': 'place',
-  '1 resultado': '1 result', '{n} resultados': '{n} results', 'Sin resultados. Prueba con otro nombre.': 'No results. Try another name.',
+  '1 resultado': '1 result', '{n} resultados': '{n} results', 'No lo encontramos': 'We couldn\'t find it',
   'No se pudo buscar. Inténtalo de nuevo.': 'The search failed. Try again.',
   // Estados de carga y de error (#140): espacio duro entre la cifra y la unidad («30 s» no se parte)
   'Sin conexión': 'No connection', 'El servidor no responde': 'The server is not responding', 'Servidor ocupado': 'Server busy',
   'Servidor ocupado: prueba en {n}\u00a0s': 'Server busy: try again in {n}\u00a0s', 'Reintentar': 'Try again',
   'Datos de hace menos de 1\u00a0min': 'Data from less than 1\u00a0min ago', 'Datos de hace {n}\u00a0min': 'Data from {n}\u00a0min ago', 'Datos de hace {n}\u00a0h': 'Data from {n}\u00a0h ago',
-  /* #349, chincheta y ⌖ sin permiso */ 'Fuera de Gipuzkoa': 'Outside Gipuzkoa', 'Cancelar': 'Cancel', 'Activar ubicación': 'Turn on location', 'Ubicación desactivada': 'Location off', 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación': 'Settings › Apps › Garaiz › Permissions › Location', 'Ajustes › Privacidad y seguridad › Localización › Garaiz': 'Settings › Privacy & Security › Location Services › Garaiz', 'Candado de la barra de direcciones › Ubicación › Permitir': 'Padlock in the address bar › Location › Allow',
+  /* #349, chincheta y ⌖ sin permiso */ 'Fuera de Gipuzkoa': 'Outside Gipuzkoa', 'Cancelar': 'Cancel', 'Activar ubicación': 'Turn on location', 'Ubicación desactivada': 'Location off', 'Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación': 'Settings › Apps › Garaiz › Permissions › Location', 'Ajustes › Privacidad y seguridad › Localización › Garaiz': 'Settings › Privacy & Security › Location Services › Garaiz',
+  /* #425, pasos del permiso según el navegador */ 'aA › Ajustes del sitio web › Ubicación › Permitir (si no ves aA, abre antes el menú ⋯). Si no funciona: Ajustes › Privacidad y seguridad › Localización › Sitios web de Safari': 'aA › Website Settings › Location › Allow (if you can’t see aA, open the ⋯ menu first). If it still does not work: Settings › Privacy & Security › Location Services › Safari Websites', 'Ajustes › Privacidad y seguridad › Localización › {app}': 'Settings › Privacy & Security › Location Services › {app}', 'Safari › Ajustes › Sitios web › Ubicación › Permitir': 'Safari › Settings › Websites › Location › Allow', '⋮ › Configuración › Configuración de sitios › Ubicación › Bloqueados: este sitio › Permitir': '⋮ › Settings › Site settings › Location › Blocked: this site › Allow', 'Icono a la izquierda de la dirección › Ubicación › Permitir': 'Icon to the left of the address › Location › Allow',
   /* #391 (C2), el bus de una línea en la ficha de parada */ 'A {n} paradas · en directo': '{n} stops away · live', 'A 1 parada · en directo': '1 stop away · live', 'Llegando': 'Arriving', 'Antes termina su viaje anterior': 'Finishing its previous trip first', 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.': 'No {l} bus is on its way to this stop right now.', 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.': 'No {l} train is on its way to this station right now.', 'Sin posición en directo': 'No live position', /* #391 E */ 'Ver {p} en el mapa': 'Show {p} on the map',
 };
