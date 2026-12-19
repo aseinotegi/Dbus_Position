@@ -35,9 +35,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
 - **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
   Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
-- **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
-- **`maxBounds` = caja de `enGipuzkoa`** (#386): para probar «Fuera de Gipuzkoa», `setMaxBounds(null)`. Playwright no pulsa lo que
-  tiene `aria-disabled="true"` (espera 30 s): `click()` desde `evaluate`.
+- **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px. Y
+  **`maxBounds` = `enGipuzkoa`** (#386): para «Fuera de Gipuzkoa», `setMaxBounds(null)`; lo `aria-disabled`, `click()` desde `evaluate`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
 - **La banda del modo va bajo la cabecera, no flotando en el mapa** (#317): el mapa sigue por debajo (`--alto-modo`, datos.js) y no cambia
   de tamaño; cuenta en `TAPAN_MAPA` y en el `fitBounds` inicial (trazados.js). Las horas de la grabación, en hora de Madrid.
