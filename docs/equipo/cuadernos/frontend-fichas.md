@@ -21,6 +21,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
   (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y sus limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
+- **Foco tapado medido desde dentro** (#416, probador): tabular empezando en cada panel no ve lo de detrás (Activar ubicación, el
+  asa, Cerca a 1280) ni las marcas bajo la barra. Medir con Tab desde el principio del documento antes de decir «comprobado».
 - **Foco tapado** (#306): `comprobar_foco_tapado` del humo tabula 8 pantallas con `elementFromPoint` (la geometría sola engaña).
   Hoy nada lo tapa: la barra va en el flujo (flex). Si un día flota encima, falla (probado con `margin-bottom` negativo en las vistas).
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
@@ -50,9 +52,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)` (#316).
-- **Lo que llega después** (#416, CI en rojo): tabular Favoritos antes de que lleguen las salidas daba 2 enfocables en la CI
-  (más lenta) y no aquí. Antes de medir algo que se carga por la red, `wait_for_function` hasta que esté pintado.
-- **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
+- **Lo que llega después** (#416, CI en rojo): antes de medir algo que llega por la red, `wait_for_function` hasta que esté pintado.
 
 ## Errores que no se repiten
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
