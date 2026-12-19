@@ -547,8 +547,9 @@ class CalidadObligatoriaConMargen(unittest.TestCase):
     HUMO = RAIZ / 'operadores' / 'dbus' / 'frontend' / 'humo' / 'humo.py'
     # Lo que ejecutaba el trabajo en serie antes de #436: tres llamadas, cada una con `--modo todos`
     LLAMADAS_EN_SERIE = (['--lengua', 'es'], ['--lengua', 'eu', '--con-ubicacion'], ['--lengua', 'en'])
-    # Duración de la combinación más lenta de la matriz (trabajo entero, con la instalación de Chromium)
-    HUMO_PASADA_MAX_MIN = 6
+    # Duración de la combinación más lenta (es, directo: 7 min 59 s con la instalación de Chromium, ejecución
+    # 50443797844 de #437); la pasada en directo es la que crece con cada comprobación nueva
+    HUMO_PASADA_MAX_MIN = 8
 
     def trabajo(self, nombre):
         """Las líneas del trabajo ``nombre`` de calidad.yml (sin PyYAML, que no está en las dependencias)."""

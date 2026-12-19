@@ -152,7 +152,7 @@ jobs:
     # GitHub canceló el de #434 (#436). Cada combinación es una de las tres pasadas que hace `--modo todos`.
     name: Humo del frontend en Chromium (${{ matrix.lengua }}, ${{ matrix.pasada }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
