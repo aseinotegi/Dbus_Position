@@ -2,7 +2,7 @@
    visible (`centroVisible`, sin la cabecera, la hoja ni la barra). Aparece al instante y vale desde el principio, pero nada se elige sin
    pulsar el botón de confirmar, que enseña antes el nombre del sitio. Mientras dura, la app no mueve el mapa por su cuenta (ni el GPS ni los
    encuadres): solo la persona (dedo, rueda, teclas) y ⌖. Un toque en el mapa o en una parada lleva ese punto a la chincheta.
-   `Chincheta.elegir({ inicial, alConfirmar({ lat, lon, nombre, parada, origen }), alCancelar, alUsarUbicacion })` abre el modo y devuelve
+   `Chincheta.elegir({ inicial, para, alConfirmar({ lat, lon, nombre, parada, origen }), alCancelar, alUsarUbicacion })` abre el modo y devuelve
    `{ cancelar() }`, que lo cierra desde fuera sin avisar (igual que `Chincheta.cerrar()`). Con `inicial` ({lat, lon}) se centra ahí.
    «Cancelar», Escape, Atrás y cambiar de pestaña llaman a `alCancelar`. Lo puro va arriba. */
 import { enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
@@ -164,11 +164,13 @@ export const Chincheta = (() => {
   }
 
   // ⌖ durante el modo: puede mover el mapa hasta que la persona lo coja. Con una posición precisa (ya o en ESPERA_PRECISA_MS) se cierra y se
-  // usa la ubicación; con una aproximada, el modo sigue. Se lee en captura en el documento: antes del propio botón, que ya centra
+  // usa la ubicación; con una aproximada, el modo sigue. Eligiendo el destino (#410), ⌖ solo lleva el mapa a ti: tu posición no es adonde
+  // vas. Se lee en captura en el documento: antes del propio botón, que ya centra
   function alUbicacion(e) {
     if (!s || !e.target?.closest?.('#btn-ubicacion')) return;
     const { estado, reloj } = dep, hasta = reloj() + ESPERA_PRECISA_MS, sesion = s;
     s.ubicacionHasta = hasta;
+    if (s.para === 'destino') return;
     clearInterval(s.espera);
     const mirar = () => {
       if (s !== sesion) return;
@@ -189,11 +191,11 @@ export const Chincheta = (() => {
   }
   function cancelar() { if (!s) return; const f = s.alCancelar; cerrar(); f?.(); }
 
-  function elegir({ inicial = null, alConfirmar, alCancelar, alUsarUbicacion } = {}) {
+  function elegir({ inicial = null, para = 'origen', alConfirmar, alCancelar, alUsarUbicacion } = {}) {
     if (!dep) return null;
     cerrar();
     const { mapa, doc } = dep, cont = mapa.getContainer();
-    s = { alConfirmar, alCancelar, alUsarUbicacion, punto: null, texto: null, vale: null, anunciado: null, cuadro: null, abajo: null,
+    s = { para, alConfirmar, alCancelar, alUsarUbicacion, punto: null, texto: null, vale: null, anunciado: null, cuadro: null, abajo: null,
       dedo: false, moviendo: false, gestoHasta: 0, ubicacionHasta: 0, propio: 0, abridor: doc.activeElement, quitar: [] };
     const sesion = s;
     const escuchar = (el, ev, fn, opc) => { if (!el?.addEventListener) return; el.addEventListener(ev, fn, opc); s.quitar.push(() => el.removeEventListener(ev, fn, opc)); };

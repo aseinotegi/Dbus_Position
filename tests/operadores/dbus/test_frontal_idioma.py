@@ -106,7 +106,7 @@ console.log(JSON.stringify(r));
 process.exit(0);
 """
 
-# «Sin resultados» de «¿A dónde vas?» (buscalugar.js): con la lista abierta, el aviso pasa a la lengua nueva
+# «No lo encontramos» de «¿A dónde vas?» (buscalugar.js): con la lista abierta, el aviso pasa a la lengua nueva
 ARNES_BUSCA = r"""
 const dir = process.argv[2];
 let dicc = {};
@@ -126,7 +126,7 @@ input.value = 'zzzz';
 input.manejadores.input?.();
 await new Promise((ok) => setImmediate(ok));
 const r = { es: lista.innerHTML };
-dicc = { 'Sin resultados. Prueba con otro nombre.': 'Ez dago emaitzarik. Saiatu beste izen batekin.' };
+dicc = { 'No lo encontramos': 'Ez dugu aurkitu' };
 oyentes.forEach((f) => f());
 await new Promise((ok) => setImmediate(ok));
 r.eu = lista.innerHTML; r.recuento = recuento.textContent;
@@ -206,9 +206,9 @@ class TestIdiomaSinRecarga400(unittest.TestCase):
 
     def test_sin_resultados_cambia_de_idioma_con_la_lista_abierta(self):
         r = ejecutar(self, ARNES_BUSCA)
-        self.assertIn('Sin resultados. Prueba con otro nombre.', r['es'])
-        self.assertIn('Ez dago emaitzarik. Saiatu beste izen batekin.', r['eu'])
-        self.assertEqual(r['recuento'], 'Ez dago emaitzarik. Saiatu beste izen batekin.')
+        self.assertIn('No lo encontramos', r['es'])
+        self.assertIn('Ez dugu aurkitu', r['eu'])
+        self.assertEqual(r['recuento'], 'Ez dugu aurkitu')
 
 
 if __name__ == '__main__':

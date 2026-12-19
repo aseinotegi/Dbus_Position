@@ -25,9 +25,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
-- **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
-  (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
-  justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`.
+- **Accesibilidad** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), 44×44 y contraste (`comprobar_accesibilidad`, 390 y 1280 px).
+  Placas con `estiloPlaca`/`varsPlaca` (tinta por contraste WCAG, no por brillo). Bordes de control con `--borde-control`.
+- **Cómo instalarla** (#331, e2): pasos de Safari y Chrome en Info, sin prometer lo que no hay (sin conexión, avisos, tiendas);
+  `TestComoInstalar331` exige el manifiesto `standalone`, sus iconos y el `apple-touch-icon`. A 1280 no hay nada que se salga.
 
 ## Trampas
 - **Pruebas en fichero propio**: `tests/operadores/dbus/test_frontal_*.py` (patrón de #391). El hook de zonas lee el `zonas.json`
@@ -49,8 +50,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
   destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
-- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)`: con parámetros por
-  defecto, `*_` en medio (en #316 me volvió a pasar en un guion de capturas).
+- **El humo con reloj**: `pag.clock.install` + `fast_forward`. `page.route` llama con `(route, request)`: `*_` antes de los opcionales.
 - **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
@@ -76,5 +76,5 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   seguido, barra de seguir) cambian en el mismo PR.
 - Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
-- Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
-  recortar solo al añadir.
+- Recortar al leer lo guardado o al importar un enlace perdía líneas sin aviso (#163): leer sin tocar; recortar al añadir.
+- Pasos de un sistema escritos de memoria (#417, probador): desde iOS 26 Safari esconde Compartir en «⋯». Contrastar con fuentes de la versión actual.
