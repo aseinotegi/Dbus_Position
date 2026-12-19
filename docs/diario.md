@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Zona aproximada sin cifras falsas (0.98.5, #434)
+
+- **Qué:** frontend-cerca, #368 punto 1 sin los textos nuevos (esperan a #424); el punto 8 ya estaba bien.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: ir andando seguía diciendo «llegas {h}», y restando se recuperaba la duración escondida.
+  - Vuelta 2, APROBADO. Abre el Q43: «Sal a las» y la duración con zona aproximada, para el estratega.
+- **Probador:** APTO. Propuesta: con zona aproximada, «6 min a pie» es solo el último tramo y se lee como el total.
+
 ## 19/12/2026 — El humo de la CI, en 9 trabajos paralelos (#437, sin versión)
 
 - **Problema:** el humo del frontend tardaba unos 24 min y su tope era de 25. En #434 lo superó dos veces seguidas y «Calidad obligatoria» salió en rojo sin ningún fallo real (#436).
