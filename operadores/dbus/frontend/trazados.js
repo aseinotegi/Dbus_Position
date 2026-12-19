@@ -16,7 +16,8 @@ export function crearTrazados({ estado, L, mapa, params, visible, rutaVisible, a
       .forEach(([, c]) => c.eachLayer((x) => (x.getBounds ? limites.extend(x.getBounds()) : null)));
     if (!limites.isValid()) estado.marcadores.forEach((m) => visible(m.v?.linea) && limites.extend(m.marker.getLatLng()));
     mapa.invalidateSize();
-    if (limites.isValid()) mapa.fitBounds(limites, { paddingTopLeft: [10, 60], paddingBottomRight: [70, 90] });
+    const banda = globalThis.document?.getElementById?.('modo')?.offsetHeight || 0;   // #317: la banda del modo tapa el mapa como la cabecera
+    if (limites.isValid()) mapa.fitBounds(limites, { paddingTopLeft: [10, 60 + banda], paddingBottomRight: [70, 90] });
   }
 
   // Si la persona toca el mapa, ya no se mueve solo (ni el encuadre de arriba ni el del bus que sigue: seguir.js)

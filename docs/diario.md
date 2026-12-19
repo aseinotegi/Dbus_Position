@@ -7,6 +7,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Rótulo de grabación en la repetición (0.97.0, #419)
+
+- **Qué:** frontend-mapa, parte del frontal de #317 (premios c2).
+- **Pendiente:** el enlace público a la repetición espera al director, porque es exposición pública (#317, `espera-director`).
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: la franja quedaba tapada en Cerca y a 900 px.
+  - Vuelta 2, APROBADO: la franja pasa a ser una banda entre la cabecera y el mapa.
+- **Probador:** APTO.
+- **Proceso:** el probador avisa de que `pgrep -fc` puede contar la orden de otra terminal. Es más fiable `ps -eo comm | grep -c '^chrome-headless'`.
+
 ## 19/12/2026 — Ubicación recordada al abrir (0.96.1, #423, orden #422)
 
 - **Causa:** desde #361 (17/12), al abrir solo se pedía la posición si `navigator.permissions` decía `granted`, y Safari de iOS contesta `prompt` en cada visita. No era lo guardado (#327).
