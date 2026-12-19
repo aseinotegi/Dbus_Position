@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — En Cerca sin permiso de ubicación, un solo aviso que responde al toque (0.98.27, #467)
+
+frontend-cerca-2, tres vueltas. Revisor 2 bloqueó la 1 porque la CI estaba en rojo: dos humos (`comprobar_mensajes_391` y `comprobar_chincheta`) esperaban el texto o la nota viejos. Lección en el cuaderno: al cambiar una clave, buscarla en humo.py y tests/. El probador pidió CAMBIOS en la 2: llevar el foco al aviso no es una respuesta visible, porque con el dedo no hay anillo; ahora se resalta 1,2 s. Fuera de este PR, en #468: la píldora sigue diciendo «Activar ubicación» con el permiso denegado y el asa no recoge la hoja de Cerca. Con esto queda todo lo de #446 en main.
+
 ## 19/12/2026 — La franja de la repetición separa lo grabado de lo de ahora (0.98.26, #465)
 
 frontend-fichas, cuatro vueltas, propuesta del probador de #445. Revisor 3: la 1 la bloqueó porque la medida de líneas dividía entre `line-height` y con «normal» daba NaN, que pasaba en verde; la 3, porque el lector oía «(×10)Horas» pegado. El probador pidió en la 2 cortar siempre en el «·». Lecciones en el cuaderno de fichas: medir lo pintado con `Range.getClientRects()`, toda medida no numérica es fallo, y comprobar con `aria_snapshot()` lo que oye el lector. El euskera («lr.») queda pendiente de revisión humana (B6). Propuesta ajena: a 320 px la cabecera solo muestra la «g» del logo.

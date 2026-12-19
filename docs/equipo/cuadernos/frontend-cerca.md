@@ -7,8 +7,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **Caja de origen y destino** (#349 C, #386 PR2, `origendestino.js`): una caja, dos líneas de 44 px «Desde dónde» / «A dónde», sin botones
   entre ellas; debajo el historial (recientes + paradas guardadas, filas enteras) y luego las paradas; «Acerca de los datos» es una línea al final.
   «Elegir en el mapa» (#410, estilo Uber): píldora arriba sin posición precisa ni lugar; fila última de las sugerencias de «Desde dónde» y de
-  «A dónde» (`#adv-fijas-hasta`, `para: 'destino'`: sin `inicial` y ⌖ no la cierra). Sin resultados, «No lo encontramos» y la fila debajo.
-  Origen y destino, por forma y no solo color (#410 3): ● verde / ■ rojo en la chincheta y en el viaje (`EXTREMO`, `svgExtremo` en util.js). Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
+  «A dónde» (`#adv-fijas-hasta`, `para: 'destino'`: sin `inicial` y ⌖ no la cierra). Sin resultados, «No lo encontramos» y la fila debajo. Origen y destino, por forma y no solo color (#410 3): ● verde / ■ rojo en la chincheta y en el viaje (`EXTREMO`, `svgExtremo` en util.js). Panel = capa `od` de `capa.js` (Atrás = «Cerrar»).
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
 - **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
@@ -16,14 +15,15 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   **Lo que se esconde no se deduce de lo que queda** (revisor de #434; Q43): con `aprox`, «llegas» y la hora del bus. **Y no se usa por debajo**: `salidaPasada` tachaba con la salida inventada (revisor de #447): buscar cada uso del dato.
 - **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`), destino con `nombreCorto` encima (#446) y origen aproximado «≈ Tu zona» (#447); tocar un campo → capa `od-editar`. Hora = `<details>` nativo. Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
+- **Sin permiso, un solo aviso** (#446 PR B): el de la hoja de Cerca, con `pasosDeAqui()` (pasosubicacion.js). ⌖ lanza `garaiz:aviso-ubicacion` antes de la
+  nota; cerca.js lo atiende (`detail.atendido`, foco al aviso) solo en Cerca, sin origen y con el aviso a la vista; si no, la nota. **Llevar el foco no es respuesta visible: con el dedo no hay anillo** (probador de #467): el aviso se resalta ~1 s (`.resalte`, sin animación con «reducir movimiento») y `scrollIntoView`. Humo `comprobar_aviso_unico_446`.
 - **Bienvenida** (#446, `bienvenida.js`): `<dialog>` con `showModal()` (lo de fuera, inerte por el navegador); Escape y Atrás (capa `bienvenida`)
   = «ahora no»: nada guardado, foco a `#btn-operadores`. **Chromium deja cerrar un modal con Escape a la primera aunque se anule `cancel`** (norma
   HTML; probador de #452). Sin elegir, «Elige uno o más» (`aria-disabled`). Humo `comprobar_bienvenida_446` y `_ahora_no`.
 
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. Filas por llegada; cada 30 s, las pasadas (#247). **Respuestas viejas**: turno `v.pedida` (#217, #256). **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **Textos largos** (#209): 360–412 px, letra grande, eu real; ≥ 44 px. **`planifica.js`, tope de 400 líneas**: el encuadre del viaje está en `encuadreviaje.js` (#413); lo que crezca, a otro módulo.
-- **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px
-  sobre el borde** (margen negativo, #387): un marcador o botón justo encima de la hoja no se puede tocar en esa franja (la píldora del bus, z 700, sí).
+- **`min-height` en un hijo de flex le quita su mínimo automático** (#349): lo que no debe encoger, `flex: none`. **El asa de Cerca sube 20 px sobre el borde** (margen negativo, #387): un marcador o botón justo encima de la hoja no se puede tocar en esa franja (la píldora del bus, z 700, sí).
 - `planifica.js` no lo importa `app.js`: usa `window` (mapa, estado, cerca, ponerHoja, Chincheta). `buscalugar.js` lee `window.estado` y
   recuerda lo elegido por id de campo (#250). Sin `import()` dinámico de un módulo que quizá no existe: el 404 es un fallo del humo.
 - **`i18n.js` en el tope de 400 líneas**: al retirar una pieza, quita sus textos. **Sin `accuracy` = imprecisa** (#295). Lector: `oido()` (util.js), «·» `aria-hidden`.
@@ -71,7 +71,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
 - **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
   #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
-- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410). **Al juntar ramas a mano, `ast.parse` no basta** (una unión dejó una función sin `return fallos`): correr el humo.
+- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Al cambiar o quitar una clave de texto, o lo que muestra un control, buscarla con `grep` en `humo.py` y en `tests/`** (revisor 2 de #467: `comprobar_mensajes_391` esperaba la clave vieja y `comprobar_chincheta`, la nota de ⌖ en Cerca). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410). **Al juntar ramas a mano, `ast.parse` no basta** (una unión dejó una función sin `return fallos`): correr el humo.
   **Al cambiar marcas o capas del mapa, `comprobar_accesibilidad` en local a 390 y 1280 antes de subir** (revisor de #421: los extremos del viaje en
   `divIcon` quitaron el SVG que tapaba los vehículos atenuados y axe midió sus números al 25 %, 1,2:1). Atenuado = sin texto, nombre en el `title`.
 - **Lo que la persona construye no se tira al cambiar de pestaña** (#413, probador de #411: cambiar el idioma en Info borraba el viaje). Al salir

@@ -1,7 +1,7 @@
 /* Centrar un punto en la parte del mapa que se ve (#205). El mapa ocupa toda la pantalla y por encima van la cabecera,
    la barra de pestañas y las hojas: centrar en todo el mapa dejaba tu punto bajo la hoja. Aquí se descuenta lo que tapa.
    Las funciones de cálculo son puras (cajas como las de getBoundingClientRect) para poder probarlas desde Node. */
-import { pasosAjustes, navegadorActual } from './pasosubicacion.js';
+import { pasosAjustes, pasosDeAqui } from './pasosubicacion.js';
 
 // Zoom de calle al tocar ⌖: siempre el mismo, para que el punto se encuentre a la primera (luego cada uno aleja)
 export const ZOOM_UBICACION = 17;
@@ -130,7 +130,16 @@ export function formaBoton({ yo, aprox, ubicacion, permiso, notaVista, ubicacion
 }
 // Los pasos según dónde corre (la app de Android o de iOS, o cada navegador: #425), en pasosubicacion.js
 export { pasosAjustes };
-const plataformaActual = () => { const c = globalThis.Capacitor; return c?.isNativePlatform?.() ? c.getPlatform?.() : 'web'; };
+// #446: con Cerca a la vista sin permiso, su hoja ya lo dice con los mismos pasos. Antes de abrir la nota se pregunta con este aviso; si
+// alguien lo atiende (`detail.atendido`: la hoja enseña el suyo y le lleva el foco), la nota no sale encima: un solo aviso
+export const EVENTO_AVISO_UBICACION = 'garaiz:aviso-ubicacion';
+function avisoAtendido() {
+  const E = globalThis.CustomEvent;
+  if (typeof E !== 'function' || typeof globalThis.dispatchEvent !== 'function') return false;
+  const e = new E(EVENTO_AVISO_UBICACION, { detail: { atendido: false } });
+  globalThis.dispatchEvent(e);
+  return e.detail.atendido === true;
+}
 
 // `estado` (yo, aprox, ubicacion) lo escribe origen.js; aquí solo se lee, cada medio segundo (sin enganches en el origen). `permiso` es vigilarPermiso
 export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.document, almacen = globalThis.localStorage, reloj = () => Date.now() }) {
@@ -159,9 +168,12 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
   function abrirNota() {
     const aviso = doc.getElementById('aviso-breve');
     if (aviso) aviso.hidden = true;
-    doc.getElementById('nota-ubicacion-pasos').textContent = pasosAjustes(plataformaActual(), navegadorActual());
-    nota.hidden = false;
-    nota.focus?.();
+    const enLaHoja = avisoAtendido();
+    if (!enLaHoja) {
+      doc.getElementById('nota-ubicacion-pasos').textContent = pasosDeAqui();
+      nota.hidden = false;
+      nota.focus?.();
+    }
     try { almacen?.setItem(CLAVE_NOTA_UBICACION, 'si'); } catch { /* sin almacén: se verá otra vez */ }
     pintar();
   }
