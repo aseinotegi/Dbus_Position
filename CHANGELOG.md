@@ -4,6 +4,9 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.7] · 19/12/2026 · La ficha de parada no tapa filas al ir con el teclado
+- En el ordenador, al recorrer con el teclado una ficha de parada larga, la fila con el foco ya no queda tapada bajo el nombre fijo. En una parada con pocas líneas, el nombre sigue arriba, y la ✕ de cerrar se ve y se toca entera (#405).
+
 ## [0.98.6] · 19/12/2026 · Textos en ficheros por idioma
 - Cambio interno sin nada visible: los textos en euskera y en inglés pasan a sus propios ficheros. Así se pueden seguir añadiendo frases, porque el catálogo único había llegado a su tope de tamaño (#424).
 

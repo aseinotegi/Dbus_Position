@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Cabecera de la ficha y foco (0.98.7, #426)
+
+- **Qué:** frontend-mapa. Cuatro vueltas:
+  - vuelta 1, revisor: filas tapadas al subir con Shift+Tab;
+  - vuelta 2, probador: la ficha corta con la cabecera abajo;
+  - vuelta 3, probador: media ✕ tapada;
+  - vuelta 4: APTO, probado en conjunto con #428.
+- **Lección (cuaderno):** lo fijo solo cuando la ventana desplaza, y no puede tapar lo que ya flotaba encima. Probar el caso largo y el corto.
+
 ## 19/12/2026 — Catálogo i18n partido (0.98.6, #433)
 
 - **Qué:** frontend-fichas, #424. `i18n.js` queda con el motor, e `i18n-eu.js` e `i18n-en.js` llevan los diccionarios.
