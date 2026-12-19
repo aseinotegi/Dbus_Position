@@ -1084,11 +1084,15 @@ body[data-vista="lineas"] .chip-lineas, body[data-vista="favoritos"] .chip-linea
 .tl { background: #fff; border-radius: var(--radio); padding: 8px 10px; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
 .tl-cab { display: flex; align-items: center; gap: 6px; }
 .tl-ficha { border: 0; background: none; padding: 0; cursor: pointer; }
-.tl-mapa { margin-left: auto; height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--primario); background: var(--primario); color: #fff;
-  font: inherit; font-size: .78rem; font-weight: 750; cursor: pointer; }
-.tl-mapa[aria-pressed="false"] { background: #fff; color: var(--primario); }
-.tl-completo, .tl-quitar { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; font-size: .95rem; }
-.tl-completo[aria-pressed="true"] { background: var(--primario); color: #fff; }
+/* #415: «En el mapa» y «Recorrido completo», con su texto y una casilla que se marca; la ★ (o la ×), al final de la cabecera */
+.tl-opciones { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 6px; }
+.tl-mapa, .tl-completo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 10px; border-radius: 999px;
+  border: 1px solid var(--linea-sep); background: #fff; color: var(--tinta); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.tl-mapa[aria-pressed="true"], .tl-completo[aria-pressed="true"] { border-color: var(--primario); color: var(--primario); }
+.tl-casilla { flex: none; width: 18px; height: 18px; border: 2px solid #6b7380; border-radius: 4px; display: grid; place-items: center; }
+[aria-pressed="true"] > .tl-casilla { border-color: var(--primario); background: var(--primario); }
+[aria-pressed="true"] > .tl-casilla::after { content: ''; width: 5px; height: 10px; margin-top: -2px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.tl-quitar { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fondo); cursor: pointer; font-size: .95rem; }
 .tl-quitar { color: #c99a00; }
 .tl-quitar.tl-vista { color: var(--tinta); }      /* la × de «Viendo en el mapa» no es una ★: el ámbar es solo de la estrella */
 .tl-sentidos { margin-top: 4px; }

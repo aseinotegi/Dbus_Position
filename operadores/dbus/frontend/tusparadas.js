@@ -1,4 +1,4 @@
-/* «Tus paradas»: las paradas que guardas con la estrella (en este móvil, sin cuentas) y, en la pestaña Favoritos, lo que
+/* «Tus paradas»: las paradas que guardas con la estrella (en este dispositivo, sin cuentas) y, en la pestaña Favoritos, lo que
    falta en cada una, en el orden en que las guardaste; sirve también sin ubicación. Lo que se guarda y lo que se lee son
    funciones puras. Las filas de salida son las mismas que las de Cerca (cerca.js, con los datos del viaje en la fila) para
    que «seguir este bus» (#150) sea uno solo en Cerca, la ficha de parada y aquí. Las salidas solo se piden con Favoritos
@@ -63,7 +63,7 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
   function guardar(nuevas) {
     try { almacen.setItem(CLAVE_PARADAS, JSON.stringify(nuevas)); } catch {
       sincronizar();
-      avisoBreve(t('No se pudo guardar la parada en este móvil'));
+      avisoBreve(t('No se pudo guardar la parada en este dispositivo'));
       return false;
     }
     guardadas = nuevas;
@@ -115,7 +115,7 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
     if (!caja || document.body.dataset.vista !== 'favoritos') return;
     orden = [...guardadas];
     caja.innerHTML = orden.length ? htmlTusParadas(orden, html, estado.yo)
-      : hayLineas?.() ? htmlNotaVacia(t('Tus paradas'), t('Toca la ★ en una parada para tenerla aquí.')) : '';
+      : hayLineas?.() ? htmlNotaVacia(t('Tus paradas'), t('Pulsa la ★ en una parada para tenerla aquí.')) : '';
     // Tocar el nombre: al mapa, con su ficha (Favoritos cubre el mapa)
     caja.querySelectorAll('.tus-cab').forEach((b) => b.addEventListener('click', () => { abrirVista?.('mapa'); paradas.abrirParadaDe(orden[b.dataset.i]); }));
     caja.querySelectorAll('.estrella-parada').forEach((b) => b.addEventListener('click', () => quitarConDeshacer(guardadas.find((p) => p.id === b.dataset.id))));

@@ -4,6 +4,21 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.18] · 19/12/2026 · Escape o Atrás cierran la bienvenida como «ahora no»
+
+- **Qué cambia:** Escape y el gesto o botón de atrás cierran la bienvenida siempre a la primera: se ve todo, no se guarda nada y se vuelve a preguntar la próxima vez; el foco va al selector de transportes. Antes hacían falta una o dos pulsaciones según si se había tocado algo, y la bienvenida quedaba a medio cerrar. Atrás ya no saca de la app con la bienvenida abierta.
+- **Pruebas:** prueba en Node con Escape y Atrás en es y eu (falla antes: 50470447936) y humo `comprobar_bienvenida_ahora_no`. Revisor APROBADO, probador APTO.
+
+## [0.98.17] · 19/12/2026 · Información explica el ≈ de los trenes
+
+- **Qué cambia:** «Cómo leer los datos» explica el ≈ de los trenes (posición calculada con su horario y, si lo hay, su retraso real), ahora que el mapa no tiene leyenda. La frase de precisión pasa a su propio apartado, «Cuánto acertamos».
+- **Pruebas:** `TestInformacionTrenesYPrecision444` (falla antes: 50468582538). Revisor APROBADO, probador APTO.
+
+## [0.98.16] · 19/12/2026 · Favoritos que se entienden
+
+- **Qué cambia:** en Favoritos, cada línea tiene dos opciones con texto y casilla, «En el mapa» y «Recorrido completo», en lugar del ⤢ sin explicar; miden 44 px. Dice «Pulsa la ★» y «en este dispositivo» (orden de la dirección #446, repaso de #415; #331).
+- **Pruebas:** `test_frontal_favoritos_claros.py` (falla antes: 50465090588). Revisor APROBADO, probador APTO.
+
 ## [0.98.15] · 19/12/2026 · La bienvenida dice qué falta y no deja tocar lo de detrás
 
 - **Qué cambia:** sin nada elegido, el botón de la bienvenida ya no sale gris y mudo: dice «Elige uno o más» y, al
