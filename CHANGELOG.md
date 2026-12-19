@@ -4,6 +4,10 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.4] · 19/12/2026 · La declaración de accesibilidad dice la verdad sobre el foco
+- La declaración de accesibilidad dice qué se comprueba con el teclado: que el foco no queda tapado dentro de cada pantalla. También sigue diciendo como «(pendiente)» que el foco puede acabar detrás de una pantalla abierta o en marcas del mapa tapadas (#306).
+- Las pruebas automáticas recorren cada pantalla con el teclado y fallan si el foco queda tapado.
+
 ## [0.98.3] · 19/12/2026 · El viaje se ve entero aunque falte la ubicación
 - Al buscar un viaje sin la ubicación activada, el mapa encuadra la salida y el destino a lo ancho, en vez de dejarlos debajo de la hoja o de abrir un mapa vacío muy de cerca. Pasaba sobre todo en euskera en móviles estrechos, con el botón «Aktibatu kokapena» más ancho (#391).
 
