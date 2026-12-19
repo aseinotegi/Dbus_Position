@@ -14,7 +14,8 @@ export const textoMinutos = (x) => (x.pasando ? t('Pasando') : x.minutos < 1 ? t
 // los minutos de retraso van solo en la ayuda y para el lector de pantalla.
 export const RETRASO_ETIQUETA_S = 120;
 export const enDirecto = (x) => (x.tiempo_real != null ? !!x.tiempo_real : !!x.origen && x.origen !== 'horario');
-// #317: en la repetición (una grabación que corre a su ritmo) ninguna hora es «en directo»: la que trae datos se rotula «grabación», como la franja
+// #317: en la repetición, los buses del mapa son una grabación, pero las horas del planificador (/api/plan/*: Cerca, fichas, Tus
+// líneas, viajes) son de ahora y siguen diciendo «en directo». Solo la salida que viene de la grabación (`x.grabada`, de /api/parada) dice «grabación»
 export const enRepeticion = (d = globalThis.estado?.datos) => d?.modo === 'simulacion' || d?.modo === 'reproduccion';
 export function etiquetaSalida(x) {
   if (!x || x.pasando) return '';
@@ -29,7 +30,7 @@ export function etiquetaSalida(x) {
     const ayuda = t('Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta', { n });
     return `<small class="etq etq-adelanto" title="${ayuda}" aria-label="${ayuda}">${t('adelantado')}</small>`;
   }
-  if (enRepeticion()) return `<small class="etq etq-grabado" title="${t('Hora calculada sobre una grabación, no en directo')}">${t('grabación')}</small>`;
+  if (x.grabada && enRepeticion()) return `<small class="etq etq-grabado" title="${t('Hora calculada sobre una grabación, no en directo')}">${t('grabación')}</small>`;
   return `<small class="etq etq-directo" title="${t('Hora prevista con datos en directo')}">${t('en directo')}</small>`;
 }
 

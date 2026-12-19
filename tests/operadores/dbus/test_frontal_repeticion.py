@@ -1,6 +1,7 @@
-"""#317 (premios c2): durante la repetición (una grabación que corre a su ritmo) la app no puede decir «en directo». La hora
-que trae datos se rotula «grabación» (la palabra de la franja) y el marcador de aciertos sale en la lengua elegida, no siempre en castellano. Se
-ejecutan salidas.js y datos.js de verdad en Node, con los textos cargados como en index.html."""
+"""#317 (premios c2): durante la repetición (una grabación que corre a su ritmo) los buses del mapa son una grabación, pero las
+horas del planificador son de ahora. Lo grabado (la ficha que sirve el mapa, la píldora de Seguir) dice «grabación», lo de ahora
+sigue diciendo «en directo», la franja lo aclara y el marcador de aciertos sale en la lengua elegida. Se ejecutan salidas.js,
+datos.js y seguir.js de verdad en Node, con los textos cargados como en index.html."""
 
 import json
 import shutil
@@ -33,12 +34,18 @@ const sim = { simulacion: { vuelta: 2, marcador } };
 const espera = { simulacion: { vuelta: 1, marcador: { ...marcador, total: { ...marcador.total, gps: { n: 0 } } } } };
 console.log(JSON.stringify({
   etiqueta: s.etiquetaSalida({ tiempo_real: true, retraso_s: 0, minutos: 5 }),
+  grabada: s.etiquetaSalida({ tiempo_real: true, retraso_s: 0, minutos: 5, grabada: true }),
+  franja: d.avisosModo({ modo, ritmo: 10, fuentes: {}, gtfs: { disponible: true }, simulacion: { inicio_utc: '2026-12-14T06:30:00Z', fin_utc: '2026-12-14T09:30:00Z' } },
+    null, Date.parse('2026-12-14T07:12:00Z'), t).avisos,
   marcador: d.htmlMarcador(sim), espera: d.htmlMarcador(espera),
   pildora: { grabada: sg.textosPildora(seg, { enVivo: true, repeticion: modo === 'simulacion', grabacion: s.enRepeticion() }).etiqueta,
     directo: sg.textosPildora(seg, { enVivo: true }).etiqueta },
 }));
 """
 
+ACLARACION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
+              'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
+              'en': 'The buses on the map are a recording; the times and trips are current'}
 DIRECTO = {'es': 'en directo', 'eu': 'zuzenean', 'en': 'live'}
 GRABADO = {'es': 'grabación', 'eu': 'grabazioa', 'en': 'recording'}   # la palabra de la franja («Grabación, no es en directo»)
 # Trozos del marcador que antes salían siempre en castellano
@@ -58,19 +65,32 @@ def ejecutar(test, idioma, modo):
 
 
 class TestRepeticionSinDirecto317(unittest.TestCase):
-    def test_en_la_repeticion_la_hora_con_datos_es_grabacion_nunca_en_directo(self):
+    def test_en_la_repeticion_solo_lo_grabado_dice_grabacion(self):
+        # Vuelta 3 (#445): las horas del planificador (Cerca, fichas, Tus líneas) son de ahora también en la repetición: «en directo».
+        # Solo lo que sale de la grabación (/api/parada) dice «grabación»
         for modo in ('simulacion', 'reproduccion'):
             for lengua in ('es', 'eu', 'en'):
                 with self.subTest(modo=modo, lengua=lengua):
-                    et = ejecutar(self, lengua, modo)['etiqueta']
-                    self.assertNotIn('etq-directo', et)
-                    self.assertNotIn(f'>{DIRECTO[lengua]}<', et, 'una grabación no es «en directo»')
-                    self.assertIn(f'>{GRABADO[lengua]}<', et)
+                    r = ejecutar(self, lengua, modo)
+                    self.assertNotIn('etq-grabado', r['etiqueta'], 'una hora de ahora no es una grabación')
+                    self.assertIn(f'>{DIRECTO[lengua]}<', r['etiqueta'])
+                    self.assertNotIn('etq-directo', r['grabada'])
+                    self.assertIn(f'>{GRABADO[lengua]}<', r['grabada'], 'lo grabado no es «en directo»')
         for lengua in ('es', 'eu', 'en'):
             with self.subTest(modo='directo', lengua=lengua):
-                et = ejecutar(self, lengua, 'directo')['etiqueta']
-                self.assertIn('etq-directo', et, 'en directo sigue diciendo «en directo»')
-                self.assertIn(f'>{DIRECTO[lengua]}<', et)
+                r = ejecutar(self, lengua, 'directo')
+                for et in (r['etiqueta'], r['grabada']):
+                    self.assertIn('etq-directo', et, 'fuera de la repetición, todo sigue diciendo «en directo»')
+                    self.assertIn(f'>{DIRECTO[lengua]}<', et)
+        cerca = (FRONTAL / 'cerca.js').read_text(encoding='utf-8')
+        self.assertIn('${etiquetaSalida(x)}', cerca, 'Cerca, con horas del planificador, sin `grabada`')
+        paradas = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
+        self.assertIn("const x = { ...g.pasos[0], grabada: true }", paradas, 'la ficha que sirve el mapa (/api/parada) es de la grabación')
+
+    def test_la_franja_aclara_que_es_grabacion_y_que_es_de_ahora(self):
+        for lengua in ('es', 'eu', 'en'):
+            with self.subTest(lengua=lengua):
+                self.assertIn(ACLARACION[lengua], ejecutar(self, lengua, 'simulacion')['franja'], 'tras «Grabación, no es en directo»')
 
     def test_la_pildora_de_seguir_dice_grabacion_en_la_repeticion(self):
         # Revisor de #445: la píldora decía «en directo» con el bus de la grabación

@@ -31,7 +31,7 @@ export function avisosModo(d, errorServidor, relojMs, tr) {
   if (errorServidor) { avisos.push(errorServidor); grave = true; }
   if (d) {
     if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
-    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr));
+    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr), tr('Los buses del mapa son una grabación; las horas y los viajes, de ahora'));   // las horas vienen del planificador, de ahora
     else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
     const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
     if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(tr('Sin datos nuevos: el servicio de posiciones no responde')); grave = true; }

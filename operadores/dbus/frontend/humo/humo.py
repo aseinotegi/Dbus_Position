@@ -391,16 +391,22 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
+ACLARACION_REPETICION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
+                         'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
+                         'en': 'The buses on the map are a recording; the times and trips are current'}
+
+
 def comprobar_repeticion_sin_directo(pag, lengua):
-    """#317: en la repetición ninguna salida dice «en directo» (es una grabación: «grabación»), y el marcador de aciertos
-    sale en la lengua elegida. Las opciones de viaje (.adv-*) van aparte: son de viaje.js."""
+    """#317: en la repetición, los buses del mapa son una grabación, pero las horas de Cerca vienen del planificador, que es
+    de ahora: siguen diciendo «en directo», nunca «grabación», y la franja lo aclara en su idioma. El marcador de aciertos
+    sale en la lengua elegida."""
     fallos = []
-    directo = pag.evaluate("""[...document.querySelectorAll('.etq-directo')].filter((e) => !e.closest('.adv-fila, .adv-det')
-      && e.getClientRects().length).map((e) => e.textContent).slice(0, 3)""")
-    if directo:
-        fallos.append(f'repetición ({lengua}): salidas que dicen «en directo» ({directo})')
-    if not pag.evaluate("!!document.querySelector('.etq-grabado')"):
-        fallos.append(f'repetición ({lengua}): ninguna salida con datos rotulada «grabación»')
+    grabado = pag.evaluate("""[...document.querySelectorAll('#cerca-lista .etq-grabado')].filter((e) => e.getClientRects().length)
+      .map((e) => e.textContent).slice(0, 3)""")
+    if grabado:
+        fallos.append(f'repetición ({lengua}): horas de Cerca, que son de ahora, rotuladas «grabación» ({grabado})')
+    if ACLARACION_REPETICION[lengua] not in (pag.text_content('#modo') or ''):
+        fallos.append(f'repetición ({lengua}): la franja no aclara qué es grabación y qué es de ahora ({pag.text_content("#modo")!r})')
     if lengua != 'es':
         marcador = pag.text_content('#marcador') or ''
         resto = [x for x in ('Acierto de las previsiones', 'Nuestra previsión', 'Método', 'llegadas comparadas', 'Últimas llegadas') if x in marcador]

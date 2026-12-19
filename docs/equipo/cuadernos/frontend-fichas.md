@@ -6,14 +6,12 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
-- **Idioma sin recarga** (#400): `cambiarIdioma` cambia `idioma`/`DICCIONARIO` (`let`), vuelve a traducir lo fijo (`fijos`, con la
-  clave de cada texto y atributo) y lanza `garaiz:idioma`; cada vista repinta lo suyo (recargar perdía ubicación y lo abierto). Texto
-  puesto al arrancar: o lo recoge `traducirPagina` (si es una clave entera) o su módulo escucha `garaiz:idioma`.
+- **Idioma sin recarga** (#400): `cambiarIdioma` cambia `idioma`/`DICCIONARIO` (`let`), retraduce lo fijo (`fijos`) y lanza
+  `garaiz:idioma`; cada vista repinta lo suyo. Texto puesto al arrancar: lo recoge `traducirPagina` o su módulo escucha el evento.
 - **Catálogo partido**: el motor en `i18n.js` y los textos en `i18n-eu.js` e `i18n-en.js` (scripts clásicos, cargados antes). Una clave
   nueva va en los dos con la misma clave; las pruebas leen los tres con `texto_i18n()`, y los arneses de Node los cargan en ese orden.
-- **Líneas, #391**: «Cerca de ti» va debajo de Horarios (al llegar tarde bajaba los botones bajo el dedo). Cada parada de «Todas
-  las paradas» → `verLineaEnMapa(d, 'completo', { parada })`, centrada a zoom 17 al abrir y al cargar. Atrás: capa `'parada-linea'`;
-  el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
+- **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
+  a zoom 17. Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas de cifras. Precisión: una frase («8 de
   cada 10 … 2 minutos como mucho») atada por `TestPrecisionMedida444` a `docs/modelos/experimentos/precision-publica.json`: si
   el evaluador mide otra cifra, falla la prueba, no la frase. Accesibilidad: a quién escribir. Lo quitado, en `docs/premios/`.
@@ -21,9 +19,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   accesibilidad era la única que exigía axe, 44 px, la pasada a 1280 y el foco tapado en el humo; ahora `TestHumoAccesibilidad`.
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
-- **Repetición** (#317): `enRepeticion()` (salidas.js) rotula «grabación», como la franja (también la píldora de Seguir); el marcador,
-  por `t()`. La lengua, de `<html lang>`: el `let idioma` de i18n.js (script clásico) no está en `globalThis`, y el arnés no
-  puede exponer lo que el navegador no expone (revisor de #445). Pendiente: estadoFicha («· en directo») y viaje.js.
+- **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación (buses, marcador, píldora de Seguir, ficha antigua:
+  `x.grabada` en `etiquetaSalida`); todo `/api/plan/*` es del planificador, de ahora, también en la repetición, y dice «en
+  directo»; la franja lo aclara. Antes de rotular de dónde sale un dato, seguir la petición hasta el servicio (vuelta 3 de #445).
+  La lengua, de `<html lang>`: el `let idioma` de i18n.js no está en `globalThis`; el arnés no expone lo que el navegador no expone.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
