@@ -5451,6 +5451,11 @@ def main(argv=None) -> int:
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             fallos += comprobar_pie_trazado(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
+            if a.lengua != 'es' and a.con_ubicacion:
+                # PR4 de #391: en eu a 360 sin ubicación, la píldora «Aktibatu kokapena» (más ancha) dejaba el viaje bajo la hoja y la CI
+                # no lo veía (eu solo pasaba con ubicación a 390): desde la pasada con ubicación de eu (o en), también sin ella a 360
+                fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, False, a.capturas)
+                fallos += comprobar_pie_trazado(nav, base, cache, a.lengua, 360, False, a.capturas)
             if a.lengua == 'es':
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844)
                 fallos += comprobar_viaje_largo(nav, base, cache, a.lengua, 390, 844, False, (43.0330, -2.4110), 'Oñati', lento=True)   # muchas paradas y CPU de móvil
@@ -5492,6 +5497,8 @@ def main(argv=None) -> int:
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
+            for grande in (False, True):         # #306: con el teclado, ningún foco queda tapado (en el móvil; letra normal y grande)
+                fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho, a.capturas, grande)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
@@ -5886,8 +5893,12 @@ def comprobar_historial_chincheta(nav, base, cache, lengua, ancho=390):
     pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
     pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
-    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0] in SALIDAS else 404,
-              content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    respuestas = {**SALIDAS, '/api/plan/lugares': {'lugares': ADV_DESTINOS}}     # «¿A dónde vas?» con sugerencias que tabular
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in respuestas else 404, content_type='application/json', body=json.dumps(respuestas.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
     pag.goto(f'{base}/LEEME.md', wait_until='load')            # la página de antes: volver a ella es salir de la app
@@ -5959,6 +5970,124 @@ def comprobar_historial_chincheta(nav, base, cache, lengua, ancho=390):
 
 
 # ---------------------------------------------------------------------------------------------- #366 (capa con Atrás): inicio
+# #306 (WCAG 2.4.11): el elemento con el foco no queda debajo de lo que flota encima (cabecera, barra de pestañas, hojas, píldora).
+# Se tabula desde el primer elemento enfocable de cada contenedor que se desplaza hasta salir de él
+JS_FOCO_TAPADO = """(cont) => {
+  const e = document.activeElement, c = document.querySelector(cont);
+  if (!e || !c || !c.contains(e)) return { fuera: true };
+  const r = e.getBoundingClientRect(), que = (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' «' + (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 30) + '»';
+  const tapan = new Set(); let fuera = 0;
+  // Rejilla de 5×3 puntos dentro del elemento: ¿qué hay encima de verdad en cada uno? (respeta el apilado, no solo la geometría)
+  for (const fx of [.1, .3, .5, .7, .9]) for (const fy of [.2, .5, .8]) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { fuera++; continue; }
+    const arriba = document.elementFromPoint(x, y);
+    if (!arriba || e.contains(arriba) || arriba.contains(e)) continue;
+    const q = arriba.closest('.cabecera, .barra-pestanas, #hoja-buses, #hoja-parada, #pildora-bus');
+    if (q && !q.contains(e)) tapan.add(q.id || q.className.split(' ')[0]);
+  }
+  return { fuera: false, que, tapan: [...tapan], visto: fuera === 0 };
+}"""
+
+
+def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, grande=False):
+    """#306 (WCAG 2.4.11): tabulando con el teclado en Cerca, «¿A dónde vas?», Líneas, la ficha de una línea y Favoritos, ningún
+    elemento enfocado queda tapado (ni en parte) por la cabecera, la barra de pestañas, la hoja o la píldora."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'foco tapado ({lengua}, {ancho} px{", letra grande" if grande else ""})'
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 740}, is_mobile=ancho < 900, has_touch=ancho < 900, locale=lengua,
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    respuestas = {**SALIDAS, '/api/plan/lugares': {'lugares': ADV_DESTINOS}}     # «¿A dónde vas?» con sugerencias que tabular
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in respuestas else 404, content_type='application/json', body=json.dumps(respuestas.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');"
+                        "localStorage.setItem('plataforma.paradas', JSON.stringify([{id: 'euskotren:1', nombre: 'Amara', grupo: 'euskotren', tipo: 'tren', lat: 43.3125, lon: -1.9783}]));")
+    if grande:
+        pag.add_init_script("localStorage.setItem('plataforma.textoGrande', 'si')")
+    pag.goto(f'{base}/index.html', wait_until='load')
+    pag.wait_for_function('() => !!window.estado', timeout=15000)
+    if pag.is_visible('#bienvenida-todo'):
+        pag.click('#bienvenida-todo')
+
+    def tabular(nombre, cont, primero, minimo=3):
+        """Enfoca `primero` (dentro de `cont`) y tabula hasta salir del contenedor; cada parada del foco se mide."""
+        try:
+            pag.wait_for_selector(primero, timeout=6000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: {nombre}: no aparece {primero}')
+            return
+        pag.focus(primero)
+        vistos = 0
+        for _ in range(80):
+            m = pag.evaluate(JS_FOCO_TAPADO, cont)
+            if m['fuera']:
+                break
+            vistos += 1
+            if m['tapan'] or not m['visto']:
+                fallos.append(f'{donde}: {nombre}: {m["que"]} queda tapado por {", ".join(m["tapan"]) or "el borde de la pantalla"}')
+                if capturas:
+                    Path(capturas).mkdir(parents=True, exist_ok=True)
+                    pag.screenshot(path=f'{capturas}/foco-tapado-{lengua}-{ancho}-{nombre.split()[0].lower()}.png')
+                break
+            pag.keyboard.press('Tab')
+        if vistos < minimo:
+            fallos.append(f'{donde}: {nombre}: solo {vistos} elementos enfocables (¿no se ha cargado?)')
+
+    pag.click('.pestana-app[data-vista="cerca"]')
+    pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=8000)
+    for objetivo in ('reposo', 'entera'):   # #349: el asa da el paso siguiente (barra, media altura, entera); se prueban las dos abiertas
+        for _ in range(3):
+            if pag.evaluate("document.querySelector('#hoja-buses').dataset.pos") == objetivo:
+                break
+            pag.evaluate("document.querySelector('#hoja-asa').click()")
+            pag.wait_for_timeout(300)
+        if pag.evaluate("document.querySelector('#hoja-buses').dataset.pos") != objetivo:
+            fallos.append(f'{donde}: la hoja de Cerca no llega a «{objetivo}» con el asa')
+            continue
+        tabular(f'Cerca (hoja {objetivo})', '#hoja-buses', '#hoja-asa')
+    pag.click('#adv-hasta')
+    pag.fill('#adv-hasta', 'Amara')
+    pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=6000)
+    tabular('¿A dónde vas?', '#hoja-buses', '#adv-hasta')
+    pag.click('.pestana-app[data-vista="lineas"]')
+    tabular('Líneas', '#vista-lineas', '.vl-linea[data-linea]')
+    pag.click('.vl-linea[data-linea="E5"]')
+    tabular('Ficha de línea', '#vista-lineas', '#vl-volver')
+    pag.click('.pestana-app[data-vista="favoritos"]')
+    try:     # las salidas de la favorita llegan después (en la CI, más tarde): se tabula con ellas ya pintadas
+        pag.wait_for_function("document.querySelectorAll('#fav-cuerpo a, #fav-cuerpo button').length >= 3", timeout=8000)
+    except PlaywrightTimeout:
+        pass     # lo dirá la cuenta de tabular
+    tabular('Favoritos', '#vista-favoritos', '#fav-cuerpo a, #fav-cuerpo button')
+    pag.click('.pestana-app[data-vista="info"]')
+    tabular('Información', '#vista-info', '#info-volver')
+    # Ficha de parada (hoja propia) y Cerca con un bus seguido (la píldora flota encima de la hoja)
+    pag.click('.pestana-app[data-vista="cerca"]')
+    pag.wait_for_selector('#cerca-lista .cerca-cab', state='attached', timeout=8000)
+    pag.evaluate("document.querySelector('#cerca-lista .cerca-cab').click()")
+    tabular('Ficha de parada', '#hoja-parada', '#hoja-parada-cerrar', minimo=2)   # la × y la ★
+    pag.click('#hoja-parada-cerrar')
+    try:
+        sel = '#cerca-lista li.salida[data-viaje]:not([data-viaje=""]) .salida-fila'
+        pag.wait_for_selector(sel, state='attached', timeout=6000)
+        pag.evaluate('(s) => document.querySelector(s).click()', sel)
+        pag.wait_for_selector('#pildora-bus:not([hidden])', timeout=6000)
+        pag.click('.pestana-app[data-vista="cerca"]')
+        tabular('Cerca siguiendo un bus', '#hoja-buses', '#hoja-asa')
+    except PlaywrightTimeout:
+        fallos.append(f'{donde}: no se pudo seguir un bus desde Cerca')
+    ctx.close()
+    return fallos
+
+
 def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     """#366: seguir un bus y la chincheta con la misma regla del historial (capa.js: marca con id, nunca back()). Se entra desde otra
     página para ver si algo «saca» de la app. 1) dejar de seguir y abrir la chincheta en el mismo manejador: sigue abierta y Atrás la
@@ -5972,8 +6101,12 @@ def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
     pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
-    pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0] in SALIDAS else 404,
-              content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+    respuestas = {**SALIDAS, '/api/plan/lugares': {'lugares': ADV_DESTINOS}}     # «¿A dónde vas?» con sugerencias que tabular
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in respuestas else 404, content_type='application/json', body=json.dumps(respuestas.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
     pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
     pag.goto(f'{base}/LEEME.md', wait_until='load')            # la página de antes: volver a ella es salir de la app

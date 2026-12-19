@@ -1254,13 +1254,13 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
     TEXTOS = {
         'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
                                  '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'usan Chromium', 'solo la ha probado el autor, a mano', 'alto contraste', 'se pisan',
-                                 'letra del sistema muy grande', 'tapen el elemento enfocado (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
+                                 'letra del sistema muy grande', 'dentro de cada pantalla', 'marcas del mapa bajo la cabecera o la barra de pestañas (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
         'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
                                    '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'Chromium erabiltzen', 'egileak bakarrik probatu du, eskuz', 'kontraste handiko', 'elkarren gainean',
-                                   'letra oso handia', 'ez estaltzea (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
+                                   'letra oso handia', 'pantaila bakoitzaren barruan', 'fitxen barraren azpian dauden mapako marketan (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
         'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
                                  '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'use Chromium', 'only the author has tried it, by hand', 'high-contrast', 'talk over each other',
-                                 'very large system text', 'hide the focused element (pending)', 'last GPS fix', 'without a border of enough contrast')),
+                                 'very large system text', 'within each screen', 'map markers under the header or the tab bar (pending)', 'last GPS fix', 'without a border of enough contrast')),
     }
     # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
     PROHIBIDO = re.compile(r'\b(cumple|conforme|conformidad|certificad|certifica |accesible al 100|betetzen|ziurtatu|complies|compliant|'
@@ -1288,6 +1288,9 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
         self.assertIn('(mínimo 44×44)', humo)
         self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
         self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
+        # #306: dice que se comprueba el foco tapado dentro de cada pantalla; si el humo deja de hacerlo, mentiría. Desde el
+        # principio del documento aún falla (probador de #416): esa limitación sigue en la lista, «(pendiente)»
+        self.assertIn('fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho', humo)
 
 
 class TestInformacionJs(unittest.TestCase):
