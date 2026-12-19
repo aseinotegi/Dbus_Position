@@ -16,7 +16,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas de cifras. Precisión: una frase («8 de
   cada 10 … 2 minutos como mucho») atada por `TestPrecisionMedida444` a `docs/modelos/experimentos/precision-publica.json`: si
-  el evaluador mide otra cifra, falla la prueba, no la frase. Accesibilidad: a quién escribir. Lo quitado, en `docs/premios/`.
+  el evaluador mide otra cifra, falla la prueba, no la frase; va en su apartado («Cuánto acertamos»). Accesibilidad: a quién
+  escribir. Si se quita una explicación del mapa (la pastilla del ≈, #448), Info la recoge en «Cómo leer los datos».
 - **Al quitar una prueba, mover lo que protegía además de lo que se va** (revisor de #449): la de la declaración de
   accesibilidad era la única que exigía axe, 44 px, la pasada a 1280 y el foco tapado en el humo; ahora `TestHumoAccesibilidad`.
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
@@ -70,10 +71,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
-- Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): el número del bus en el mapa seguía blanco con la placa
-  de la misma línea oscura. Si una pantalla cambia la tinta, todas las que pintan esa línea a la vez (`.bus2 .num`, destino del
-  seguido, barra de seguir) cambian en el mismo PR.
-- Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
+- Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): si una pantalla cambia la tinta de una línea, todas las
+  que la pintan a la vez (`.bus2 .num`, destino del seguido, barra de seguir) cambian en el mismo PR.
+- Pensar solo en el móvil: a ≥ 900 px el asa sin `aria-expanded` ni foco (#270, `ponerAsa`); «en este móvil» y «Toca» en el
+  ordenador (#331 «dispositivo», #446 «Pulsa»). Un icono solo (⤢) no se entiende: texto visible y casilla (#415, Favoritos).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
 - Recortar al leer lo guardado o al importar un enlace perdía líneas sin aviso (#163): leer sin tocar; recortar al añadir.
 - Pasos de un sistema escritos de memoria (#417, probador): desde iOS 26 Safari esconde Compartir en «⋯». Contrastar con fuentes de la versión actual.
