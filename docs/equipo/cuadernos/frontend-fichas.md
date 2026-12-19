@@ -45,13 +45,13 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos» va fuera del `<summary>`; los créditos del mapa
   son botón plegados y grupo abiertos (con `visibility: hidden` en sus enlaces plegados). En el ordenador la ficha de parada es
   un popup de Leaflet (su × ya mide 44 px: la ★ lleva sitio a su derecha).
-- **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). «Amara - Ospitaleak - Miramon» no es
-  otro sitio que «Amara - Ospitaleak». A 360 px un destino largo dejaba el título en 0 px: cada salida con otro
-  destino va en su línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
+- **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). A 360 px cada salida con otro destino va en su
+  línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
+- **Avisos que flotan** (#429): la nota de ubicación no es modal; se cierra al tocar fuera o al irse el foco (`cerrarNota(false)`, sin
+  robarlo). Un aviso flotante nuevo hace lo mismo o deja libre lo tocable: si no, tapa la primera fila de Líneas o de Cerca.
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)`: con parámetros por
   defecto, `*_` en medio (en #316 me volvió a pasar en un guion de capturas).
-- **Q27** abierto: sin Safari ni móvil real; con letra al 130 % las etiquetas de la barra no crecen enteras.
 
 ## Errores que no se repiten
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
