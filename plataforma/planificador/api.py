@@ -277,18 +277,21 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                 linea: str = Query(..., max_length=40, pattern=r'^[\w.\- ]+$'),
                 fecha: date | None = Query(None)):
         """Horario programado de una línea un día (de hoy a 6 días vista): horas en cada parada de cada sentido, y
-        salidas de cada día con su estado (normal, reducido o sin servicio)."""
-        hoy = date.today()
+        salidas de cada día con su estado (normal, reducido o sin servicio).
+
+        «Hoy» es el día del reloj en Madrid, como en ``planificar`` (#480): ``hoy`` lo dice en la respuesta y la fila
+        de días empieza en él. Cada salida va en el día del reloj en que ocurre (``horarios.extraer``)."""
+        hoy = datetime.now(LOCAL).date()
         fecha = fecha or hoy
         if not hoy <= fecha < hoy + timedelta(days=horarios_mod.DIAS):
             raise HTTPException(422, f'La fecha va de hoy a {horarios_mod.DIAS - 1} días vista')
         try:
-            d = servicio.horario(operador, linea, fecha)
+            d = servicio.horario(operador, linea, fecha, hoy=hoy)
         except LookupError:
             raise HTTPException(503, 'El horario de ese día aún se está preparando', headers={'Retry-After': '60'})
         if d is None:
             raise HTTPException(404, 'Línea desconocida')
-        return dict(d, operador_nombre=operador_texto(operador))
+        return dict(d, operador_nombre=operador_texto(operador), hoy=hoy.isoformat())
 
     @app.get('/api/v1/favoritas')
     def favoritas(l: list[str] = Query(...),
