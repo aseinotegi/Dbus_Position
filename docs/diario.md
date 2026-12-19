@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Fuera «Posición estimada» (0.98.13, #448, #444 punto 2)
+
+frontend-mapa-2 quita la leyenda de trenes que el director leyó como aviso de su ubicación. Revisor APROBADO a la
+primera, probador APTO. El probador propone explicar el «≈» en la frase de la ficha y en Información: va a
+frontend-fichas detrás de Favoritos.
+
 ## 19/12/2026 — Prueba del viaje del director junto a la costa (#451, #444 punto 1)
 
 El fallo de Txara II → Pasai San Pedro (la franja visible solo enseñaba el mar) tenía la misma causa que #431 y quedó
