@@ -3905,14 +3905,15 @@ JS_VIAJE_A_LA_VISTA = """() => {
 }"""
 
 
-def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None, grande=False):
+def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None, grande=False, alto=800):
     """#203: «¿A dónde vas?» en Cerca. Sugerencias de 48 px con recuento; sin ubicación pide «Desde»; la petición lleva fecha y hora;
     la lista y las marcas de Cerca se apartan; «+1 h» da opciones con «horario» y la nota honesta; una opción se despliega y se
     dibuja; una hora pasada salta a Mañana (y lo dice); «Preparando ese día…» con el 503; la madrugada sale «(+1 día)»; sin viajes,
-    «Ver el primero del día siguiente»; ✕ devuelve Cerca. Filas y botones sin solapes con nombres largos."""
+    «Ver el primero del día siguiente»; ✕ devuelve Cerca. Filas y botones sin solapes con nombres largos. Con `alto` 640 (#431), la
+    opción abierta hace crecer la hoja y el viaje sigue entero encima, con un encuadre por cambio de la hoja y no uno por fotograma."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    fallos, donde = [], f'¿a dónde vas? ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación{", letra grande" if grande else ""})'
+    fallos, donde = [], f'¿a dónde vas? ({lengua}, {ancho}{"" if alto == 800 else f"×{alto}"} px, {"con" if con_ubicacion else "sin"} ubicación{", letra grande" if grande else ""})'
     hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
     manana = (hoy + timedelta(days=1)).isoformat()
     pedidas, preparadas = [], set()
@@ -3948,7 +3949,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
 
     movil = ancho < 900
-    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=movil, has_touch=movil, locale=lengua,
                           geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
                           permissions=['geolocation'] if con_ubicacion else [])
     pag = ctx.new_page()
@@ -3968,7 +3969,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
     def foto(nombre):
         if capturas:
             Path(capturas).mkdir(parents=True, exist_ok=True)
-            pag.screenshot(path=f'{capturas}/frontend-203-{lengua}-{ancho}-{"ubic" if con_ubicacion else "sin"}{"-grande" if grande else ""}-{nombre}.png')
+            pag.screenshot(path=f'{capturas}/frontend-203-{lengua}-{ancho}{"" if alto == 800 else f"x{alto}"}-{"ubic" if con_ubicacion else "sin"}{"-grande" if grande else ""}-{nombre}.png')
     def medir(paso):
         m = ev(JS_ADV_FILAS)
         if m['desborda']:
@@ -4056,6 +4057,8 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             fallos.append(f'{donde}: la opción solo andando no lleva rango, etiqueta ni «horario» («{andando}»)')
         medir('+1 h')
         foto('3-mas-1h')
+        # Cuántas veces se encuadra al abrir la opción: la hoja crece en 0,2 s y antes se reencuadraba en cada fotograma (tirones, #431)
+        ev("(() => { const m = window.__mapa, f = m.fitBounds; window.__encuadres = 0; m.fitBounds = function (...a) { window.__encuadres++; return f.apply(this, a); }; })()")
         pulsar('#adv-fila-0')
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         if ev("document.querySelector('#adv-fila-0').getAttribute('aria-expanded')") != 'true' or ev("document.querySelectorAll('.leaflet-plan-pane path').length") < 2:
@@ -4065,8 +4068,17 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         if 'BU08' not in ev("[...document.querySelectorAll('#adv-det-0 .placa-linea')].map((p) => p.textContent).join(' ')"):
             fallos.append(f'{donde}: al tocar la primera fila (BU08) se abre otra opción')
         a_la_vista('opción abierta: su trazado', 5)
+        if movil and ev('window.__encuadres') > 3:
+            fallos.append(f'{donde}: al abrir una opción el mapa se reencuadra {ev("window.__encuadres")} veces (uno al tocar y otro cuando la hoja se para; no uno por fotograma)')
         medir('desplegada')
         foto('4-desplegada')
+        # Plegarla (otro toque) deja la hoja más baja: la salida y el destino siguen a la vista, también con un encuadre por cambio (#431)
+        ev('window.__encuadres = 0')
+        pulsar('#adv-fila-0')
+        pag.wait_for_function("document.querySelector('#adv-fila-0').getAttribute('aria-expanded') === 'false'", timeout=3000)
+        a_la_vista('opción plegada', 2)
+        if movil and ev('window.__encuadres') > 3:
+            fallos.append(f'{donde}: al plegar la opción el mapa se reencuadra {ev("window.__encuadres")} veces (no uno por fotograma)')
         # La última fila es la de andar (en la respuesta era la primera): abre su itinerario a pie, sin vehículos
         pulsar('#adv-fila-2')
         pag.wait_for_selector('#adv-det-2 .adv-pasos', timeout=3000)
@@ -5524,6 +5536,8 @@ def main(argv=None) -> int:
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
+            if a.lengua == 'eu':       # #431, en una sola lengua: el humo va justo de tiempo en la CI (25 min)
+                fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, alto=640)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, True, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)

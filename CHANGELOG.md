@@ -4,6 +4,9 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.12] · 19/12/2026 · El viaje sigue a la vista al abrir una opción
+- En el móvil, al abrir una de las opciones de un viaje, la hoja crece y la salida y el destino siguen a la vista encima de ella, sin quedar debajo. El mapa ya no da tirones al moverse la hoja (#431).
+
 ## [0.98.11] · 19/12/2026 · Cómo volver a permitir la ubicación, en tu navegador
 - Si negaste la ubicación, la nota explica los pasos del navegador que usas. En Safari de iPhone: «aA › Ajustes del sitio web › Ubicación › Permitir» (si no ves aA, abre antes el menú ⋯). También hay pasos para Safari de Mac, Chrome de Android y los demás. Ya no habla de un «candado» que Safari no tiene (#425).
 
