@@ -5503,6 +5503,8 @@ def main(argv=None) -> int:
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
             for grande in (False, True):         # #306: con el teclado, ningún foco queda tapado (en el móvil; letra normal y grande)
                 fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho, a.capturas, grande)
+            for ancho, vista in ((360, 'mapa'), (1280, 'mapa'), (1280, 'info')):    # #306, punto 2: las marcas del mapa
+                fallos += comprobar_foco_marcas(nav, base, cache, a.lengua, ancho, vista, a.con_ubicacion)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
@@ -6091,6 +6093,75 @@ def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, gr
     ctx.close()
     return fallos
 
+
+
+JS_FOCO_MARCA = """() => {
+  const e = document.activeElement, mapa = document.querySelector('#mapa');
+  if (!e || !e.classList.contains('leaflet-marker-icon')) return null;
+  const r = e.getBoundingClientRect(), que = [...e.classList].filter((c) => !c.startsWith('leaflet-')).join('.') + ' ' + [r.left, r.top].map(Math.round).join(',');
+  const tapan = new Set(); let fuera = 0;
+  // Rejilla de 3×3 con elementFromPoint (respeta el apilado). Lo que no es del mapa (cabecera, barra, hoja, panel, píldora), un control o
+  // una ventana no puede tapar ningún punto; otra marca, solo el centro (solapar un poco con otra no la esconde). El fondo no tapa: las
+  // esquinas transparentes del icono lo dejan ver.
+  for (const fx of [.2, .5, .8]) for (const fy of [.2, .5, .8]) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { fuera++; continue; }
+    const a = document.elementFromPoint(x, y);
+    if (!a || e.contains(a)) continue;
+    const centro = fx === .5 && fy === .5;
+    const otro = !mapa.contains(a) ? a : a.closest(centro ? '.leaflet-marker-icon, .leaflet-control, .leaflet-popup' : '.leaflet-control, .leaflet-popup');
+    if (otro) tapan.add(otro.id || [...otro.classList].filter((c) => !c.startsWith('leaflet-z')).slice(0, 2).join('.') || otro.tagName);
+  }
+  return { que, fuera, tapan: [...tapan] };
+}"""
+
+
+def comprobar_foco_marcas(nav, base, cache, lengua, ancho, vista='mapa', con_ubicacion=True):
+    """#306, punto 2 (WCAG 2.4.11): tabulando desde el principio de la página, el foco solo cae en marcas del mapa (pilas, vehículos,
+    bicis) que se ven enteras: ni bajo la cabecera, la barra, la hoja, el panel, la píldora u otra marca, ni fuera de la pantalla."""
+    fallos, donde = [], f'foco en las marcas ({lengua}, {ancho} px, {vista}, {"con" if con_ubicacion else "sin"} ubicación)'
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 740 if ancho < 900 else 800}, is_mobile=ancho < 900, has_touch=ancho < 900,
+                          locale=lengua, geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
+                          permissions=['geolocation'] if con_ubicacion else [])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in SALIDAS else 404, content_type='application/json', body=json.dumps(SALIDAS.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    pag.goto(f'{base}/index.html', wait_until='load')
+    pag.wait_for_function('() => !!window.estado', timeout=15000)
+    if pag.is_visible('#bienvenida-todo'):
+        pag.click('#bienvenida-todo')
+    try:      # con las marcas ya pintadas (los vehículos llegan después)
+        pag.wait_for_function("document.querySelectorAll('#mapa .leaflet-marker-icon').length >= 3", timeout=10000)
+    except Exception:
+        fallos.append(f'{donde}: no se pintan las marcas del mapa')
+    pag.wait_for_timeout(1500)
+    if vista != 'mapa':
+        pag.click(f'.pestana-app[data-vista="{vista}"]')
+        pag.wait_for_timeout(600)
+    pag.evaluate('document.activeElement?.blur()')
+    vistas = set()
+    for _ in range(90):
+        pag.keyboard.press('Tab')
+        m = pag.evaluate(JS_FOCO_MARCA)
+        if not m:
+            continue
+        vistas.add(m['que'])
+        if m['fuera'] or m['tapan']:
+            fallos.append(f'{donde}: el foco cae en una marca que no se ve entera: {m["que"]} '
+                          f'({"fuera de la pantalla" if m["fuera"] else "tapada por " + ", ".join(m["tapan"])})')
+            break
+    if not vistas:
+        fallos.append(f'{donde}: el tabulador no llega a ninguna marca del mapa (deben seguir alcanzándose las que se ven)')
+    ctx.close()
+    return fallos
 
 def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     """#366: seguir un bus y la chincheta con la misma regla del historial (capa.js: marca con id, nunca back()). Se entra desde otra

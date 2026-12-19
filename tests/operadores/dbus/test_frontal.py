@@ -588,7 +588,8 @@ const ctx = {
 ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
 for (const n of ['history', 'matchMedia', 'requestAnimationFrame', 'ResizeObserver', 'Image', 'Capacitor', 'screen', 'visualViewport',
   'addEventListener', 'dispatchEvent', 'getComputedStyle', 'innerWidth', 'innerHeight', 'Audio', 'Notification', 'IntersectionObserver',
-  'AbortController', 'CustomEvent', 'Event', 'sessionStorage', 'performance', 'alert', 'open', 'caches', 'structuredClone', 'NodeFilter']) ctx[n] = stub;
+  'AbortController', 'CustomEvent', 'Event', 'sessionStorage', 'performance', 'alert', 'open', 'caches', 'structuredClone', 'NodeFilter',
+  'MutationObserver']) ctx[n] = stub;
 vm.createContext(ctx);
 const pausa = () => new Promise((r) => setImmediate(r));
 const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
@@ -598,7 +599,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
   // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
-  for (const f of ['i18n-eu.js', 'i18n-en.js', 'i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  for (const f of ['i18n-eu.js', 'i18n-en.js', 'i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'focomapa.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     if (!fs.existsSync(`${dir}/${f}`)) continue;
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{[^}]*\} from .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
@@ -2711,7 +2712,7 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertIn('id="acerca-i"', html)
         # El comportamiento (visible, de 44 px y sin solaparse en cada vista) lo exige el humo en un navegador real
         mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
-        self.assertIn("attributionControl.setPosition('topright')", mapa, 'la «i» va arriba, donde no la tapan hojas ni fichas')
+        self.assertIn("setPosition(compacta ? 'topright' : 'bottomright')", mapa, 'en el móvil, la «i» va arriba, donde no la tapan hojas ni fichas')
         i18n = texto_i18n()
         self.assertIn("'Mapa ©': 'Map ©'", i18n)
 
