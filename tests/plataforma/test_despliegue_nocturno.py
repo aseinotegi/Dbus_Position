@@ -539,26 +539,104 @@ class Entrada(unittest.TestCase):
 
 class CalidadObligatoriaConMargen(unittest.TestCase):
     """El guion nocturno solo despliega con «Calidad obligatoria» en verde: un trabajo cancelado por su tope deja la
-    noche sin despliegue aunque el código esté bien (Q-humo)."""
+    noche sin despliegue aunque el código esté bien (Q-humo, Q40). En serie, el humo llegó a 24 min con tope de 25 y
+    GitHub canceló el de #434; desde #436 va en una matriz lengua × pasada."""
 
-    CALIDAD = Path(__file__).resolve().parents[2] / '.github' / 'workflows' / 'calidad.yml'
-    # Duración del humo en main el 14/12/2026 (cinco ejecuciones): entre 14 min 26 s y 14 min 37 s
-    HUMO_TIPICO_MIN = 14.5
+    RAIZ = Path(__file__).resolve().parents[2]
+    CALIDAD = RAIZ / '.github' / 'workflows' / 'calidad.yml'
+    HUMO = RAIZ / 'operadores' / 'dbus' / 'frontend' / 'humo' / 'humo.py'
+    # Lo que ejecutaba el trabajo en serie antes de #436: tres llamadas, cada una con `--modo todos`
+    LLAMADAS_EN_SERIE = (['--lengua', 'es'], ['--lengua', 'eu', '--con-ubicacion'], ['--lengua', 'en'])
+    # Duración de la combinación más lenta de la matriz (trabajo entero, con la instalación de Chromium)
+    HUMO_PASADA_MAX_MIN = 6
 
-    def tope(self, trabajo):
-        dentro = False
+    def trabajo(self, nombre):
+        """Las líneas del trabajo ``nombre`` de calidad.yml (sin PyYAML, que no está en las dependencias)."""
+        lineas, dentro = [], False
         for linea in self.CALIDAD.read_text(encoding='utf-8').splitlines():
             if re.fullmatch(r'  [\w-]+:', linea):
-                dentro = linea == f'  {trabajo}:'
-            elif dentro and (m := re.fullmatch(r'    timeout-minutes: (\d+)', linea)):
+                dentro = linea == f'  {nombre}:'
+            elif dentro:
+                lineas.append(linea)
+        self.assertTrue(lineas, f'no hay trabajo {nombre}')
+        return lineas
+
+    def tope(self, nombre):
+        for linea in self.trabajo(nombre):
+            if m := re.fullmatch(r'    timeout-minutes: (\d+)', linea):
                 return int(m.group(1))
-        self.fail(f'el trabajo {trabajo} no tiene timeout-minutes')
+        self.fail(f'el trabajo {nombre} no tiene timeout-minutes')
+
+    def matriz(self):
+        """Las combinaciones de ``strategy.matrix`` del humo, expandidas como GitHub (``include`` añade claves)."""
+        ejes, incluir, dentro, en_include = {}, [], False, False
+        for linea in self.trabajo('humo'):
+            if linea == '      matrix:':
+                dentro = True
+            elif dentro and not linea.startswith('        '):
+                break
+            elif dentro and linea == '        include:':
+                en_include = True
+            elif dentro and en_include and (m := re.fullmatch(r'          (- |  )([\w-]+): (.*)', linea)):
+                if m.group(1) == '- ':
+                    incluir.append({})
+                incluir[-1][m.group(2)] = m.group(3)
+            elif dentro and (m := re.fullmatch(r'        ([\w-]+): \[(.*)\]', linea)):
+                ejes[m.group(1)] = [x.strip() for x in m.group(2).split(',')]
+        self.assertTrue(ejes, 'el humo no tiene matriz')
+        combinaciones = [{}]
+        for eje, valores in ejes.items():
+            combinaciones = [{**c, eje: v} for c in combinaciones for v in valores]
+        for extra in incluir:
+            originales = {k: v for k, v in extra.items() if k in ejes}
+            self.assertTrue(originales, f'include sin clave de la matriz: {extra}')
+            for c in combinaciones:
+                if all(c[k] == v for k, v in originales.items()):
+                    c.update({k: v for k, v in extra.items() if k not in ejes})
+        return combinaciones
+
+    def pasadas_de_todos(self, argv):
+        """Las llamadas a sí mismo que hace ``humo.main(argv)`` con ``--modo todos`` (sin abrir ningún navegador)."""
+        falso = mock.MagicMock()
+        with mock.patch.dict('sys.modules', {'playwright': falso, 'playwright.sync_api': falso}):
+            spec = importlib.util.spec_from_file_location('humo_matriz', self.HUMO)
+            humo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(humo)
+            original, llamadas = humo.main, []
+            humo.main = lambda a=None: llamadas.append(list(a)) or 0
+            self.assertEqual(original(list(argv)), 0)
+        return llamadas
+
+    def test_la_matriz_ejecuta_las_mismas_pasadas_que_el_humo_en_serie(self):
+        """Ni una pasada menos ni una de más: cada combinación es una de las que hacía `--modo todos`. Si humo.py
+        añade una pasada a `todos`, esta prueba pide añadirla a la matriz."""
+        esperadas = sorted(p for argv in self.LLAMADAS_EN_SERIE for p in self.pasadas_de_todos(argv))
+        self.assertEqual(len(esperadas), 9)
+        paso = [x.strip() for x in self.trabajo('humo') if 'humo/humo.py' in x]
+        self.assertEqual(paso, ['run: python operadores/dbus/frontend/humo/humo.py --lengua "$LENGUA" $UBICACION $OPCIONES '
+                                '--cache "$RUNNER_TEMP/humo-cdn"'])
+        matriz = sorted(['--lengua', c['lengua'], *c.get('ubicacion', '').split(), *c['opciones'].split()]
+                        for c in self.matriz())
+        self.assertEqual(matriz, esperadas)
+
+    def test_la_matriz_no_se_corta_al_primer_fallo(self):
+        """Con fail-fast, un fallo cancela las demás combinaciones y esconde sus fallos."""
+        self.assertIn('      fail-fast: false', self.trabajo('humo'))
+
+    def test_calidad_obligatoria_exige_todas_las_combinaciones_del_humo(self):
+        """`needs.humo.result` de una matriz solo vale «success» si salen bien todas sus combinaciones."""
+        self.assertEqual(len(self.matriz()), 9)
+        calidad = '\n'.join(self.trabajo('calidad'))
+        self.assertRegex(calidad, r'needs: \[[^\]]*\bhumo\b')
+        self.assertIn('HUMO: ${{ needs.humo.result }}', calidad)
+        self.assertIn('test "$HUMO" = success', calidad)
 
     def test_el_humo_tiene_al_menos_vez_y_media_su_duracion(self):
-        tope = self.tope('humo')
-        self.assertGreaterEqual(tope, 1.5 * self.HUMO_TIPICO_MIN)
-        # Y sitio para lo que añade #286 (estados de carga) sin volver a rozar el tope
-        self.assertGreaterEqual(tope, 25)
+        # La duración medida es la de un trabajo con una sola pasada (nunca `--modo todos`, que son tres)
+        self.assertTrue(all(c['opciones'].startswith('--modo ') and '--modo todos' not in c['opciones'] for c in self.matriz()))
+        self.assertGreaterEqual(self.tope('humo'), 1.5 * self.HUMO_PASADA_MAX_MIN)
+        # Y sitio para que el humo siga creciendo sin volver a rozar el tope (cada PR de frontend le añade algo)
+        self.assertGreaterEqual(self.tope('humo'), 2 * self.HUMO_PASADA_MAX_MIN)
 
 
 class VarianteWEnProduccion(unittest.TestCase):

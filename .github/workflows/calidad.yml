@@ -148,9 +148,25 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
   humo:
-    name: Humo del frontend en Chromium
+    # Las nueve pasadas de humo.py (lengua × pasada) en trabajos paralelos: en serie tardaban 24 min con tope de 25 y
+    # GitHub canceló el de #434 (#436). Cada combinación es una de las tres pasadas que hace `--modo todos`.
+    name: Humo del frontend en Chromium (${{ matrix.lengua }}, ${{ matrix.pasada }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lengua: [es, eu, en]
+        pasada: [directo, simulacion, junto-al-bus]
+        include:
+          - lengua: eu
+            ubicacion: --con-ubicacion
+          - pasada: directo
+            opciones: --modo directo
+          - pasada: simulacion
+            opciones: --modo simulacion
+          - pasada: junto-al-bus
+            opciones: --modo directo --junto-al-bus
     env:
       # Versión fijada aquí y no en requirements: es herramienta de la CI, no va en la imagen (#117)
       PLAYWRIGHT: '1.65.3'
@@ -179,12 +195,13 @@ jobs:
           else
             python -m playwright install --with-deps chromium
           fi
-      - name: Humo es sin ubicación
-        run: python operadores/dbus/frontend/humo/humo.py --lengua es --cache "$RUNNER_TEMP/humo-cdn"
-      - name: Humo eu con ubicación
-        run: python operadores/dbus/frontend/humo/humo.py --lengua eu --con-ubicacion --cache "$RUNNER_TEMP/humo-cdn"
-      - name: Humo en sin ubicación
-        run: python operadores/dbus/frontend/humo/humo.py --lengua en --cache "$RUNNER_TEMP/humo-cdn"
+      - name: Humo ${{ matrix.lengua }} ${{ matrix.ubicacion }} ${{ matrix.opciones }}
+        env:
+          LENGUA: ${{ matrix.lengua }}
+          UBICACION: ${{ matrix.ubicacion }}
+          OPCIONES: ${{ matrix.opciones }}
+        # $UBICACION y $OPCIONES sin comillas: son varias opciones (o ninguna) separadas por espacios
+        run: python operadores/dbus/frontend/humo/humo.py --lengua "$LENGUA" $UBICACION $OPCIONES --cache "$RUNNER_TEMP/humo-cdn"
   calidad:
     name: Calidad obligatoria
     needs: [pruebas, seguridad, imagen, humo]
@@ -196,5 +213,6 @@ jobs:
           PRUEBAS: ${{ needs.pruebas.result }}
           SEGURIDAD: ${{ needs.seguridad.result }}
           IMAGEN: ${{ needs.imagen.result }}
+          # De una matriz, «success» solo si salen bien todas sus combinaciones (#436)
           HUMO: ${{ needs.humo.result }}
         run: test "$PRUEBAS" = success && test "$SEGURIDAD" = success && test "$IMAGEN" = success && test "$HUMO" = success
