@@ -48,6 +48,15 @@ export const huecoTeclado = (zona, vv) => {
   return abajo < 1 ? null : { abajo, alto: Math.max(0, Math.round(fondo - Math.max(zona.top, vv.offsetTop) - 8)) };
 };
 
+// #306 (WCAG 2.4.11): con Líneas, Favoritos o Información abiertas, lo que queda detrás no recibe el foco ni lo lee el lector (`inert`).
+// En el móvil la vista tapa todo el mapa; en el ordenador es un panel a la izquierda, encima de la hoja y de la ficha de parada, y el
+// mapa de la derecha se sigue usando
+export const VISTAS_PANEL = ['lineas', 'favoritos', 'info'];
+const DETRAS_SIEMPRE = ['#hoja-buses', '#hoja-parada'];
+const DETRAS_MOVIL = ['#chincheta-barra', '#mapa', '#marcador', '.controles', '#od-mapa', '#chip-lineas', '#pildora-bus'];
+export const detrasDe = (vista, esAncho) => (VISTAS_PANEL.includes(vista) ? [...DETRAS_SIEMPRE, ...(esAncho ? [] : DETRAS_MOVIL)] : []);
+const TODO_DETRAS = [...DETRAS_SIEMPRE, ...DETRAS_MOVIL];
+
 export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjeta, fuera }) {
   const $ = (s) => document.querySelector(s);
   const posDe = () => $('#hoja-buses').dataset.pos || 'barra';
@@ -143,13 +152,20 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
   mapa.on('click', recoger.toque);
   mapa.on('dblclick zoomstart', recoger.doble);
 
+  // Lo de detrás de la vista abierta, `inert`; lo demás, no. Al pasar de móvil a ordenador (o al revés) cambia lo que queda detrás
+  function ponerDetras() {
+    const detras = new Set(detrasDe(document.body.dataset.vista, ancho.matches));
+    TODO_DETRAS.forEach((s) => document.querySelectorAll(s).forEach((el) => { el.inert = detras.has(s); }));
+  }
+  ancho.addEventListener('change', ponerDetras);
+
   function cambiarTab(tab) {
     estado.tab = tab;
     const p = panelesDe(tab);
     document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     $('#panel-cerca').hidden = p.cerca;
     $('#lista').hidden = p.lista;
-    window.limpiarPlan?.();      // cambiar de pestaña (o volver a tocar Cerca) cierra el viaje: Cerca vuelve con sus marcas
+    window.limpiarPlan?.(tab);   // fuera de Cerca el viaje se aparta y al volver sigue igual (planifica.js, #413)
     if (estado.datos) pintarLista(estado.datos.vehiculos.filter((v) => visible(v.linea)));
   }
   document.querySelectorAll('.pestanas-hoja button').forEach((b) => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
@@ -165,6 +181,7 @@ export function crearHoja({ estado, mapa, vl, visible, pintarLista, cerrarTarjet
     if (v === 'cerca') estado.capaCerca.addTo(mapa); else estado.capaCerca.remove();
     document.querySelectorAll('.pestana-app').forEach((b) => (b.dataset.vista === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     $('#vista-lineas').hidden = v !== 'lineas';
+    ponerDetras();
     cerrarTarjeta();
     if (v === 'cerca') {
       cambiarTab('cerca'); alternarHoja(true);

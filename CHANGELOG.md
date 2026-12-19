@@ -4,6 +4,65 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.11] · 19/12/2026 · Cómo volver a permitir la ubicación, en tu navegador
+- Si negaste la ubicación, la nota explica los pasos del navegador que usas. En Safari de iPhone: «aA › Ajustes del sitio web › Ubicación › Permitir» (si no ves aA, abre antes el menú ⋯). También hay pasos para Safari de Mac, Chrome de Android y los demás. Ya no habla de un «candado» que Safari no tiene (#425).
+
+## [0.98.10] · 19/12/2026 · El teclado no se pierde detrás de una pantalla abierta
+- Con Líneas, Favoritos o Información abiertas, lo que queda detrás deja de recibir el foco del teclado y del lector de pantalla. En el móvil, el mapa y la hoja; en el ordenador, la hoja de Cerca tapada por el panel. Al volver a Mapa o Cerca, todo vuelve a estar disponible (#306, primer paso).
+
+## [0.98.9] · 19/12/2026 · El aviso de ubicación ya no tapa la lista
+- Con el permiso de ubicación denegado, el aviso «Ubicación desactivada» se cierra al tocar fuera de él o al pasar a otro sitio, y ese mismo toque llega a lo que tocaste. Antes se quedaba encima en todas las pestañas y tapaba la primera sugerencia de «¿A dónde vas?» y la primera línea de Líneas (#429).
+
+## [0.98.8] · 19/12/2026 · La fila elegida de la ficha se ve entera
+- Al elegir en la ficha de parada una fila que estaba por encima, queda entera justo bajo el nombre y la ★, y no escondida debajo (#405).
+
+## [0.98.7] · 19/12/2026 · La ficha de parada no tapa filas al ir con el teclado
+- En el ordenador, al recorrer con el teclado una ficha de parada larga, la fila con el foco ya no queda tapada bajo el nombre fijo. En una parada con pocas líneas, el nombre sigue arriba, y la ✕ de cerrar se ve y se toca entera (#405).
+
+## [0.98.6] · 19/12/2026 · Textos en ficheros por idioma
+- Cambio interno sin nada visible: los textos en euskera y en inglés pasan a sus propios ficheros. Así se pueden seguir añadiendo frases, porque el catálogo único había llegado a su tope de tamaño (#424).
+
+## [0.98.5] · 19/12/2026 · Con la ubicación aproximada, sin cifras inventadas
+- Cuando la app solo sabe tu zona (±5 km), Cerca enseña las paradas sin metros ni minutos a pie, y en el viaje el primer tramo dice «A pie → parada» sin cifras. Ir andando dice solo «A pie», sin hora de llegada. Con la posición precisa o un lugar elegido, todo sigue igual (#368).
+
+## [0.98.4] · 19/12/2026 · La declaración de accesibilidad dice la verdad sobre el foco
+- La declaración de accesibilidad dice qué se comprueba con el teclado: que el foco no queda tapado dentro de cada pantalla. También sigue diciendo como «(pendiente)» que el foco puede acabar detrás de una pantalla abierta o en marcas del mapa tapadas (#306).
+- Las pruebas automáticas recorren cada pantalla con el teclado y fallan si el foco queda tapado.
+
+## [0.98.3] · 19/12/2026 · El viaje se ve entero aunque falte la ubicación
+- Al buscar un viaje sin la ubicación activada, el mapa encuadra la salida y el destino a lo ancho, en vez de dejarlos debajo de la hoja o de abrir un mapa vacío muy de cerca. Pasaba sobre todo en euskera en móviles estrechos, con el botón «Aktibatu kokapena» más ancho (#391).
+
+## [0.98.2] · 19/12/2026 · La salida y el destino se distinguen
+- Al elegir en el mapa, la salida dice «Desde dónde» y «Salgo de aquí», con chincheta verde y un círculo. El destino dice «A dónde» y «Voy aquí», con chincheta roja y un cuadrado. Los mismos símbolos marcan los extremos del viaje (#410, punto 3).
+- Con un viaje abierto, los buses del fondo se quedan en puntos sin número. Atenuados no se leían, y así el viaje destaca. Sin viaje vuelven los números y la leyenda.
+
+## [0.98.1] · 19/12/2026 · «Cómo instalarla» en Información
+- Información explica cómo añadir la app a la pantalla de inicio en iPhone (Safari) y en Android (Chrome), en castellano, euskera e inglés. En iPhone avisa de que, si no ves «Compartir», abras antes el menú «⋯», como pasa desde iOS 26 (parte de #331).
+- Repaso de Información a 1280 px.
+
+## [0.98.0] · 19/12/2026 · Elegir en el mapa también el destino
+- En «¿A dónde vas?», la última fila de las sugerencias es «Elegir en el mapa», tanto en «Desde dónde» como en «A dónde». Se fija el destino en el mapa en dos toques (#410).
+- Si la búsqueda no encuentra nada, ya no se queda en blanco: dice «No lo encontramos» y ofrece elegir en el mapa.
+
+## [0.97.0] · 19/12/2026 · La repetición dice claro que es una grabación
+- En el modo de repetición, una banda bajo la cabecera dice «Grabación, no es en directo», con el día y la franja grabados y la velocidad, en castellano, euskera e inglés. Sale en todas las pestañas y no la tapa nada (#317).
+- Los avisos de «Sin conexión» van en la misma banda.
+
+## [0.96.1] · 19/12/2026 · La ubicación, activada una vez, activada siempre
+- Si activaste la ubicación, la app lo recuerda y al abrirse la vuelve a usar sola, en el Mapa y en Cerca, sin enseñar otra vez «Activar ubicación». Pasaba en el iPhone, donde Safari responde «preguntar» en cada visita (#422).
+- Si el iPhone la deniega, la app no insiste: sale el botón y, al tocarlo, los pasos para permitirla. A quien nunca la activó no se le pide nada al abrir.
+
+## [0.96.0] · 18/12/2026 · En el mapa, qué tren va con GPS y cuál es estimado
+- Los trenes cuya posición es una estimación llevan «≈» delante de la línea, borde discontinuo y van más tenues. Los que traen GPS se ven como siempre (#331).
+- Una leyenda abajo a la izquierda lo explica cuando hay trenes a la vista, y solo dice «Posición GPS» si alguno la trae de verdad.
+
+## [0.95.0] · 18/12/2026 · Volver a Cerca no pierde el viaje
+- Si con un viaje calculado vas al Mapa, a Líneas o a Información, por ejemplo para cambiar el idioma, al volver a Cerca sigue igual: origen, destino, hora, opciones y la opción abierta, sin pedirlo otra vez (#413).
+- Para quitar el viaje se toca ✕.
+
+## [0.94.4] · 18/12/2026 · La ficha de una parada con muchas líneas cabe en el ordenador
+- En el ordenador, la ventana de una parada con muchas líneas ya no se sale por arriba: tiene un tope de alto, enseña el nombre y se desplaza por dentro (#405).
+
 ## [0.94.3] · 18/12/2026 · La parada elegida, marcada; fuera «Acerca el mapa»
 - La parada elegida se marca con un halo y queda por encima de su ficha, también al abrirla por su enlace o desde el QR de la marquesina (#391).
 - Desaparece el aviso «Acerca el mapa para ver las paradas»: no aportaba y tapaba el mapa.

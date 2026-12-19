@@ -1,5 +1,5 @@
 """#317 (premios c2): durante la repetición (una grabación que corre a su ritmo) la app no puede decir «en directo». La hora
-que trae datos se rotula «grabado» y el marcador de aciertos sale en la lengua elegida, no siempre en castellano. Se
+que trae datos se rotula «grabación» (la palabra de la franja) y el marcador de aciertos sale en la lengua elegida, no siempre en castellano. Se
 ejecutan salidas.js y datos.js de verdad en Node, con los textos cargados como en index.html."""
 
 import json
@@ -36,7 +36,7 @@ console.log(JSON.stringify({
 """
 
 DIRECTO = {'es': 'en directo', 'eu': 'zuzenean', 'en': 'live'}
-GRABADO = {'es': 'grabado', 'eu': 'grabatua', 'en': 'recorded'}
+GRABADO = {'es': 'grabación', 'eu': 'grabazioa', 'en': 'recording'}   # la palabra de la franja («Grabación, no es en directo»)
 # Trozos del marcador que antes salían siempre en castellano
 CASTELLANO = ('Nuestra previsión', 'Solo horario', 'Método', 'Error medio', 'Acierta a', 'llegadas comparadas', 'vuelta 2',
               'Por antelación', 'frente a', 'Últimas llegadas', 'pasó', 'nosotros', 'previsiones esperando')
@@ -54,7 +54,7 @@ def ejecutar(test, idioma, modo):
 
 
 class TestRepeticionSinDirecto317(unittest.TestCase):
-    def test_en_la_repeticion_la_hora_con_datos_es_grabado_nunca_en_directo(self):
+    def test_en_la_repeticion_la_hora_con_datos_es_grabacion_nunca_en_directo(self):
         for modo in ('simulacion', 'reproduccion'):
             for lengua in ('es', 'eu', 'en'):
                 with self.subTest(modo=modo, lengua=lengua):

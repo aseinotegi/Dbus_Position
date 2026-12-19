@@ -11,6 +11,11 @@ línea con su PR o issue.
 - **Topes de la CI con margen (Q-humo)**: el humo tardaba 14,5 min con tope de 15 y se canceló en #287; un trabajo
   cancelado deja «Calidad obligatoria» en rojo y la noche sin despliegue. Tope ≥ 1,5× la duración típica, con prueba
   en `test_despliegue_nocturno.py`; al añadir pasos lentos, mirar los tiempos por paso (`gh api .../runs/N/jobs`).
+  Subir el tope solo aplaza: en #436 llegó a 24 de 25 min y se repartió en matriz lengua × pasada (las tres de
+  `--modo todos`); la prueba compara la matriz con lo que hace `todos` en `humo.py`, así que una pasada nueva allí
+  pide su combinación aquí. `needs.<matriz>.result` solo es `success` si salen todas.
+  La duración no se vigila con una cifra en la prueba (se quedó vieja en un día): el paso «Vigía del tope del humo»
+  avisa con `::warning` al pasar del 60 % del tope; el revisor mira las anotaciones del PR.
 - **Guiones instalados en `/usr/local/sbin` (#276)**: corren como un único fichero con `python3 -I` y no pueden
   importar `plataforma.*`. Si necesitan algo común (p. ej. `identidad.USER_AGENT`), cadena literal copiada y una
   prueba que la compara con la del paquete. Lo cambiado no llega a producción hasta que el director reinstala.
