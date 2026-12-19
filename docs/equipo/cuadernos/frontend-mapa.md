@@ -55,9 +55,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Clasificar un botón por su borde y no por su centro** (PR4 de #391): la píldora «Aktibatu kokapena» empieza en la mitad izquierda a 360 y el
   encuadre del viaje le dio un margen izquierdo de 362 px; el viaje quedó bajo la hoja. Solo en eu sin ubicación: lo que mide textos, en las
   tres lenguas y con la píldora (`apartarBotones`; el humo de eu pasa también sin ubicación a 360).
-- Encuadrar «en lo visible» olvidando lo que no es banda (revisor y pase visual, #398): en el ordenador la ventana de la parada va encima
-  de ella y tapaba al bus que llega desde arriba (se aparta al lado, `apartarVentana`); la píldora «Activar ubicación» tapaba la parada
-  (`bajoPildora`); y con 4 filas y el tope del 45 % la línea de estado quedaba bajo el pliegue (`sticky`). Pase visual a 360, 900 y 1280.
+- Encuadrar «en lo visible» olvidando lo que no es banda (#398): la ventana de la parada tapaba al bus (`apartarVentana`), la píldora «Activar
+  ubicación» a la parada (`bajoPildora`). Y lo que solo existe en un modo (#464): el marcador de la repetición plegado ocupa el 75 % del ancho
+  en el móvil y no estaba en `TAPAN_MAPA` (bus seguido, chincheta y ⌖ debajo). Todo lo que flota, en la lista: `comprobar_marcador_no_tapa`.
 - **Medir antes de escribir el texto que hace crecer** (revisor, #398 vuelta 2): la línea de estado (~44 px) se escribía después de encuadrar
   y de apartar la ventana; la hoja tapaba la parada a 390 px y la ventana, anclada por abajo, se metía bajo la cabecera. Primero
   `marcarFicha`, luego `update()` y medir; y la ventana de Leaflet lleva 20 px de `margin-bottom` (leaflet.css). La DOM falsa debe crecer.

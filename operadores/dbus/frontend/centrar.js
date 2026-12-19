@@ -5,8 +5,10 @@ import { pasosAjustes, pasosDeAqui } from './pasosubicacion.js';
 
 // Zoom de calle al tocar ⌖: siempre el mismo, para que el punto se encuentre a la primera (luego cada uno aleja)
 export const ZOOM_UBICACION = 17;
-// Lo que puede tapar el mapa. Lo oculto (display: none o [hidden]) mide 0 y no cuenta.
-export const TAPAN_MAPA = ['.cabecera', '#modo', '.barra-pestanas', '#hoja-buses', '#hoja-parada', '#pildora-bus'];
+// Lo que puede tapar el mapa. Lo oculto (display: none o [hidden]) mide 0 y no cuenta. El marcador de la repetición (#464): plegado, en el
+// móvil ocupa el 75 % del ancho y tapaba a medias el bus seguido, la chincheta y el viaje (en el ordenador es estrecho y margenesTapados no
+// lo cuenta). Desplegado no: a 360 px llega a 533 de 640 y no dejaría sitio a ningún encuadre; quien lo abre lo está leyendo
+export const TAPAN_MAPA = ['.cabecera', '#modo', '.barra-pestanas', '#hoja-buses', '#hoja-parada', '#pildora-bus', '#marcador:not([open])'];
 
 // Cuánto tapa cada lado de `caja` (el mapa), en px, dentro de `vista` (la ventana). Una banda ancha (al menos el 60 % del
 // mapa: cabecera, barra, hoja de abajo) cuenta arriba o abajo según el borde al que esté más cerca; un panel alto (al menos

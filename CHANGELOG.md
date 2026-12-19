@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.28] · 19/12/2026 · En la repetición, el marcador ya no tapa el bus que sigues
+
+- **Qué cambia:** en la repetición, en el móvil, el marcador de aciertos plegado tapaba el bus seguido, su destino, la chincheta y tu punto al pulsar ⌖. Ahora el mapa cuenta con él y deja esas cosas por debajo. El marcador desplegado no cuenta, porque no dejaría mapa. En el ordenador y en directo no cambia nada.
+- **Pruebas:** prueba en Node del margen superior con el marcador (falla antes: 50504480152) y humo nuevo en la repetición a 360 y 390 px, que con main falla en 3 casos. Revisor APROBADO y probador APTO (#469).
+
 ## [0.98.27] · 19/12/2026 · En Cerca sin permiso de ubicación, un solo aviso que responde al toque
 
 - **Qué cambia:** en Cerca, sin permiso de ubicación, ya no salen dos avisos con lo mismo: queda solo el de la hoja, que no tapa el mapa y dice cómo dar el permiso en tu navegador («Para darlo: … › Ubicación › Permitir»). Al tocar «Activar ubicación» o ⌖, ese aviso se resalta un momento y la hoja lo trae a la vista, así se nota que el botón responde. En Mapa, con un lugar elegido o con la hoja recogida, la nota flotante sale como siempre. Es el último punto de la orden de la dirección #446.
