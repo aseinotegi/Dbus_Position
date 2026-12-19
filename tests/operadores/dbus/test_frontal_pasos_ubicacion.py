@@ -19,6 +19,7 @@ UA = {
     'android_chrome': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
     'android_samsung': 'Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36',
     'mac_safari': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+    'mac_chrome': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     'windows_chrome': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
 }
 # El iPad con iPadOS se presenta como un Mac, pero con pantalla táctil
@@ -68,6 +69,10 @@ class TestPasosUbicacion425(unittest.TestCase):
             self.assertEqual(self.s['tipo'][ua], {'tipo': 'ios-safari'}, ua)
         es = self.s['pasos']['es']['iphone_safari']
         self.assertTrue(es.startswith('aA › Ajustes del sitio web › Ubicación › Permitir'), es)
+        # Revisor de #442: en iOS 26, con las pestañas por defecto, aA no se ve: se abre desde ⋯ (lo mismo que dice #417 para Compartir)
+        self.assertIn('si no ves aA, abre antes el menú ⋯', es)
+        self.assertIn('aA ikusten ez baduzu, ireki lehenik ⋯ menua', self.s['pasos']['eu']['iphone_safari'])
+        self.assertIn('open the ⋯ menu first', self.s['pasos']['en']['iphone_safari'])
         self.assertIn('Ajustes › Privacidad y seguridad › Localización › Sitios web de Safari', es, 'con la ubicación apagada para todo Safari')
         self.assertTrue(self.s['pasos']['eu']['iphone_safari'].startswith('aA › Webgunearen ezarpenak › Kokapena › Baimendu'))
         self.assertTrue(self.s['pasos']['en']['iphone_safari'].startswith('aA › Website Settings › Location › Allow'))
@@ -86,9 +91,17 @@ class TestPasosUbicacion425(unittest.TestCase):
         self.assertEqual(es['iphone_chrome'], 'Ajustes › Privacidad y seguridad › Localización › Chrome')
         self.assertEqual(eu['iphone_firefox'], 'Ezarpenak › Pribatutasuna eta segurtasuna › Kokapen-zerbitzuak › Firefox')
         self.assertEqual(tipo['android_chrome'], {'tipo': 'android-chrome'})
-        self.assertEqual(es['android_chrome'], '⋮ › Configuración › Configuración de sitios › Ubicación')
-        self.assertEqual(en['android_chrome'], '⋮ › Settings › Site settings › Location')
-        for ua in ('android_samsung', 'mac_safari', 'windows_chrome'):
+        # Revisor de #442: el camino acaba en el sitio, dentro de «Bloqueados», y Permitir
+        self.assertEqual(es['android_chrome'], '⋮ › Configuración › Configuración de sitios › Ubicación › Bloqueados: este sitio › Permitir')
+        self.assertEqual(en['android_chrome'], '⋮ › Settings › Site settings › Location › Blocked: this site › Allow')
+        self.assertEqual(eu['android_chrome'], '⋮ › Ezarpenak › Webguneen ezarpenak › Kokapena › Blokeatuta: webgune hau › Baimendu')
+        # Safari de Mac no tiene icono junto a la dirección (revisor de #442); Chrome de Mac sí
+        self.assertEqual(tipo['mac_safari'], {'tipo': 'mac-safari'})
+        self.assertEqual(es['mac_safari'], 'Safari › Ajustes › Sitios web › Ubicación › Permitir')
+        self.assertEqual(eu['mac_safari'], 'Safari › Ezarpenak › Webguneak › Kokapena › Baimendu')
+        self.assertEqual(en['mac_safari'], 'Safari › Settings › Websites › Location › Allow')
+        self.assertEqual(tipo['mac_chrome'], {'tipo': 'otro'})
+        for ua in ('android_samsung', 'mac_chrome', 'windows_chrome'):
             self.assertEqual(tipo[ua], {'tipo': 'otro'}, ua)
             self.assertEqual(es[ua], 'Icono a la izquierda de la dirección › Ubicación › Permitir', ua)
         self.assertEqual(eu['windows_chrome'], 'Helbidearen ezkerreko ikonoa › Kokapena › Baimendu')

@@ -7110,6 +7110,7 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
 UA_425 = {
     'iphone': ('Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1', 'aA › '),
     'android': ('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', '⋮ › '),
+    'mac': ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15', 'Safari › '),
 }
 CANDADO = re.compile(r'candado|padlock|giltzarrapo', re.I)
 
@@ -7118,8 +7119,10 @@ def comprobar_pasos_ubicacion_425(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     for quien, (ua, empieza) in UA_425.items():
-        donde = f'pasos de la ubicación ({lengua}, {quien}, 360×640)'
-        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce', user_agent=ua)
+        movil = quien != 'mac'
+        donde = f'pasos de la ubicación ({lengua}, {quien}, {"360×640" if movil else "1280×800"})'
+        ctx = nav.new_context(viewport={'width': 360, 'height': 640} if movil else {'width': 1280, 'height': 800}, is_mobile=movil, has_touch=movil,
+                              locale=lengua, reduced_motion='reduce', user_agent=ua)
         pag = ctx.new_page()
         pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
         pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
@@ -7137,9 +7140,14 @@ def comprobar_pasos_ubicacion_425(nav, base, cache, lengua, capturas=None):
             except PlaywrightTimeout:
                 pass
             pag.wait_for_selector('#btn-ubicacion.pildora', timeout=8000)
-            tocar(pag, '#btn-ubicacion')
+            if movil:
+                tocar(pag, '#btn-ubicacion')
+            else:
+                pag.click('#btn-ubicacion')
             pag.wait_for_selector('#nota-ubicacion:not([hidden])', timeout=5000)
             pasos = pag.inner_text('#nota-ubicacion-pasos')
+            if quien == 'iphone' and '⋯' not in pasos:          # revisor de #442: en iOS 26, aA está dentro de ⋯ (como dice #417)
+                fallos.append(f'{donde}: en Safari de iOS, los pasos dicen qué hacer si no se ve aA (el menú ⋯) («{pasos}»)')
             if not pasos.startswith(empieza) or CANDADO.search(pasos):
                 fallos.append(f'{donde}: los pasos son los de su navegador, empiezan por «{empieza.strip()}» y no nombran el candado («{pasos}»)')
             if capturas:
