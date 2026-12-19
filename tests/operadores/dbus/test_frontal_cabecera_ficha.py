@@ -42,6 +42,12 @@ class TestCabeceraFijaYMuestras(unittest.TestCase):
         huecos = [c for c in reglas(['.popup-parada', '.leaflet-popup-content']) if re.search(r'scroll-padding-top:\s*[1-9]', c)]
         self.assertTrue(huecos, 'el contenido de la ventana reserva arriba el alto de la cabecera fija al desplazar')
 
+    def test_la_x_queda_por_encima_de_la_cabecera_fija(self):
+        # Probador del conjunto #426+#428: con la cabecera fija (z-index 2), su fondo tapaba la mitad izquierda de la ✕ y se veía «‹»
+        fija = max(int(z) for c in reglas(['.parada-card', 'h3']) if 'sticky' in c for z in re.findall(r'z-index:\s*(\d+)', c))
+        cierre = [int(z) for c in reglas(['.popup-parada', 'leaflet-popup-close-button']) for z in re.findall(r'z-index:\s*(\d+)', c)]
+        self.assertTrue(cierre and max(cierre) > fija, f'la ✕ de la ventana, por encima de la cabecera fija (z-index {fija})')
+
     def test_las_muestras_de_la_leyenda_son_placas_grises_lisa_y_discontinua(self):
         base = ' '.join(reglas(['.ley-muestra'])).lower()
         self.assertNotIn('#1b1d1f', base, 'sin el rectángulo negro relleno')

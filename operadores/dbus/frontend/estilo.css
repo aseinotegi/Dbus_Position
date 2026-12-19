@@ -1572,4 +1572,6 @@ body:not([data-vista="mapa"]) .leyenda-trenes { display: none; }
 /* Y su hueco al desplazar (revisor, #426): al subir con Shift+Tab, el navegador dejaba la fila con el foco bajo la cabecera (WCAG 2.4.11).
    Un nombre de dos líneas, la de debajo y el margen miden unos 67 px */
 .leaflet-popup.popup-parada .leaflet-popup-content { scroll-padding-top: 4.5rem; }
+/* La ✕ por encima de la cabecera fija (z-index 2): si no, el fondo blanco tapaba su mitad izquierda y se leía «‹» (probador del conjunto #426+#428) */
+.leaflet-popup.popup-parada a.leaflet-popup-close-button { z-index: 3; }
 /* ================================================================== probador de #412: fin */

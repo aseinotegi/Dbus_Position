@@ -1382,6 +1382,11 @@ def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
                 pag.wait_for_timeout(200)
                 if not f['baja'] or abs(f['nombre']) > 1 or f['cierre'] > f['cabeza'] + 1 or f['tapadas']:
                     fallos.append(f'{donde}: al bajar por la ficha, el nombre no se queda arriba o la ✕ tapa filas ({f})')
+                # Probador del conjunto #426+#428: con la cabecera fija, su fondo tapaba la mitad izquierda de la ✕ (se veía «‹»). Entera y tocable
+                x = pag.evaluate("""() => { const b = document.querySelector('.leaflet-popup.popup-parada .leaflet-popup-close-button'), r = b.getBoundingClientRect();
+                  const cy = r.top + r.height / 2; return [r.left + 6, r.left + r.width / 2, r.right - 6].filter((px) => !b.contains(document.elementFromPoint(px, cy))).map(Math.round); }""")
+                if x:
+                    fallos.append(f'{donde}: con la cabecera fija, la ✕ no se ve entera o no recibe el toque (tapada en x {x})')
                 if capturas:
                     Path(capturas).mkdir(parents=True, exist_ok=True)
                     pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta-abajo.png')
