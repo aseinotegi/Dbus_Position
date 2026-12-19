@@ -1428,6 +1428,7 @@ FUERA = {'es': 'Estás fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo zaude', 'en'
 DE_TI = ('de ti', 'zure inguruan', 'near you')
 TITULO_FUERA = {'es': 'Fuera de Gipuzkoa', 'eu': 'Gipuzkoatik kanpo', 'en': 'Outside Gipuzkoa'}
 A_PIE = re.compile(r'min\s+(a pie|oinez|walk)')   # #349: «a pie» va aparte, para el lector (innerText lo separa)
+METROS = re.compile(r'\d\s?(m|km)\b')            # #368: «100 m», «1,2 km» (también con espacio duro)
 CLAVE_LUGAR = 'plataforma.cerca.punto'
 JS_BOTONES = """() => [...document.querySelectorAll('#panel-cerca .cerca-boton, #panel-cerca .cerca-ver-fav')].filter((b) => b.offsetParent).map((b) => {
   const c = b.getBoundingClientRect();
@@ -1710,6 +1711,8 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
             fallos.append(f'origen único ({lengua}): con ±5 km no puede haber «tú» (estado.yo ni marca .yo): {d}')
         if HABLA_DE_TI.search(d['resumen'] + ' ' + d['nota']) or A_PIE.search(d['lista']):
             fallos.append(f'origen único ({lengua}): la zona aproximada habla de ti o de «min a pie» ({d["resumen"]} · {d["nota"]})')
+        if METROS.search(d['lista']):                    # #368: con ±5 km, «a 100 m» es falso; las paradas y su orden se quedan
+            fallos.append(f'origen único ({lengua}): con la zona aproximada la lista no da metros ({METROS.search(d["lista"]).group(0)!r})')
         if d['zonas'] != 1:
             fallos.append(f'origen único ({lengua}): falta el círculo de la zona aproximada ({d["zonas"]})')
         b = {x['id']: x for x in pag.evaluate(JS_BOTONES)}.get('cerca-afinar')
@@ -1760,8 +1763,8 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
         ctx.set_geolocation({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 100})
         if nota_empieza(pag, CERCA_DE_TI[lengua], 'llega una precisa sin tocar nada'):
             d = pag.evaluate(leer)
-            if not d['yo'] or not d['yos'] or d['zonas'] or not A_PIE.search(d['lista']):
-                fallos.append(f'origen único ({lengua}): con ±100 m debe ser «tú», con «min a pie» y sin la zona ({d})')
+            if not d['yo'] or not d['yos'] or d['zonas'] or not A_PIE.search(d['lista']) or not METROS.search(d['lista']):
+                fallos.append(f'origen único ({lengua}): con ±100 m debe ser «tú», con metros y «min a pie» y sin la zona ({d})')
             if capturas:
                 pag.screenshot(path=f'{capturas}/frontend-cerca-295-precisa-{lengua}-{ancho}.png')
     ctx.close()
@@ -5493,6 +5496,7 @@ def main(argv=None) -> int:
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
+            fallos += comprobar_viaje_aproximado_368(nav, base, cache, a.lengua, a.capturas)    # #368
             fallos += comprobar_ubicacion_recordada(nav, base, cache, a.lengua, a.capturas)    # #422
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
@@ -6940,6 +6944,88 @@ def comprobar_ubicacion_recordada(nav, base, cache, lengua, capturas=None):
             foto('error')
         ctx.close()
         print(f'{donde}: {len(fallos) - antes} fallos', flush=True)
+    return fallos
+
+
+# #368 (1 y 8): desde la zona aproximada (±5 km), el viaje no da los minutos ni los metros del primer tramo a pie (sale de un sitio que no se sabe),
+# el total a pie de la fila no lo cuenta y el resto del viaje sigue igual. Con 6 sugerencias en Origen, la última y «Elegir en el mapa» se alcanzan
+# enteras sobre la barra de pestañas (a 360×640, desplazando la lista)
+def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'viaje desde la zona aproximada ({lengua}, 360×640)'
+    seis = [dict(d, nombre=f'{d["nombre"]} {i}', id=f'S{i}', valor=f'{d["valor"]}{i}' if d.get('id') else d['valor']) for i, d in enumerate((ADV_DESTINOS * 3)[:6])]
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': seis}
+        elif ruta == '/api/plan/planificar':
+            cuerpo = {'fecha': q.get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
+                      'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
+                      'itinerarios': [adv_itinerario('18:00', '18:06', '18:26', '28'), adv_andando('18:00', '18:40')]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+    ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]'); localStorage.setItem('plataforma.ubicacion.activada', '"si"');""")
+    ev = pag.evaluate
+    foto = lambda n: capturas and pag.screenshot(path=f'{capturas}/frontend-368-{lengua}-{n}.png')
+    try:
+        pag.goto(f'{base}/index.html', wait_until='load')
+        entrar_en_cerca(pag)
+        pag.wait_for_function('!!window.estado.aprox', timeout=8000)
+        pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=8000)
+        foto('1-cerca')
+        # 8) Origen con 6 sugerencias: al fondo de la lista, la última y «Elegir en el mapa», enteras sobre la barra
+        tocar(pag, '#adv-desde')
+        pag.fill('#adv-desde', 'Amara')
+        pag.wait_for_selector('#adv-sug-desde .lugar-sug >> nth=5', timeout=5000)
+        ev("document.querySelector('#hoja-cuerpo').scrollTop = 1e6")
+        pag.wait_for_timeout(300)
+        abajo = ev("""() => { const barra = document.querySelector('.barra-pestanas').getBoundingClientRect().top;
+          return ['#adv-sug-desde li:last-child', '#adv-mapa'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [s, Math.round(r.bottom - barra)]; }); }""")
+        if any(d > 1 for _, d in abajo):
+            fallos.append(f'{donde}: con 6 sugerencias en Origen, al fondo de la lista lo último queda bajo la barra (px por debajo: {abajo})')
+        foto('2-origen-6')
+        pag.fill('#adv-desde', '')
+        pag.keyboard.press('Escape')
+        pag.wait_for_timeout(300)
+        # 1d) El viaje: el primer tramo a pie sin minutos ni metros; el último, con los suyos; la fila cuenta solo lo que se sabe
+        tocar(pag, '#adv-hasta')
+        pag.fill('#adv-hasta', 'Amara')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_selector('#adv-lista .adv-fila >> nth=1', timeout=8000)
+        filas = ev("[...document.querySelectorAll('#adv-lista .adv-fila')].map((b) => ({ i: b.dataset.i, texto: b.innerText, bus: !!b.querySelector('.adv-placas') }))")
+        fila = next(f['texto'] for f in filas if f['bus'])
+        andar = next((f['texto'] for f in filas if not f['bus']), '')
+        if andar.replace('›', '').strip() != ev("t('A pie')"):     # revisor de #434: «llegas {h}» menos ahora da la duración que no se sabe
+            fallos.append(f'{donde}: ir andando desde la zona aproximada dice solo «A pie», sin duración, metros ni hora ({andar!r})')
+        seis_min, doce_min = ev("t('{n} min a pie', { n: 6 })"), ev("t('{n} min a pie', { n: 12 })")
+        if doce_min in fila or seis_min not in fila:
+            fallos.append(f'{donde}: la fila cuenta los minutos a pie del primer tramo, que no se saben (debe decir «{seis_min}»: {fila!r})')
+        i = next(f['i'] for f in filas if f['bus'])
+        tocar(pag, f'#adv-fila-{i}')
+        pag.wait_for_selector(f'#adv-det-{i} .adv-pie', timeout=3000)
+        pies = ev(f"[...document.querySelectorAll('#adv-det-{i} .adv-pie')].map((e) => e.innerText)")
+        if len(pies) != 2 or A_PIE.search(pies[0]) or METROS.search(pies[0]) or ev("t('A pie')") not in pies[0] or not A_PIE.search(pies[1]):
+            fallos.append(f'{donde}: el primer tramo a pie va sin minutos ni metros y el último con los suyos ({pies})')
+        foto('3-viaje')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        foto('error')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 
