@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Catálogo i18n partido (0.98.6, #433)
+
+- **Qué:** frontend-fichas, #424. `i18n.js` queda con el motor, e `i18n-eu.js` e `i18n-en.js` llevan los diccionarios.
+- **Comparación:** 388 claves por lengua, sin diferencias, comprobado por el autor y por el revisor con guiones distintos.
+- **Revisor:** APROBADO.
+- **Desbloquea:** #317 (etiqueta «Grabación»), Favoritos del dispositivo (#331) y los textos de #368 y #425.
+
 ## 19/12/2026 — Zona aproximada sin cifras falsas (0.98.5, #434)
 
 - **Qué:** frontend-cerca, #368 punto 1 sin los textos nuevos (esperan a #424); el punto 8 ya estaba bien.

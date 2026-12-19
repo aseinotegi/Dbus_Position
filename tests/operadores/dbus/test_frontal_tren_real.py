@@ -91,7 +91,7 @@ class TestTrenRealOEstimado331(unittest.TestCase):
         self.assertEqual(self.s['pura'], ['', True])
 
     def test_textos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = ''.join((FRONTAL / f).read_text(encoding='utf-8') for f in ('i18n.js', 'i18n-eu.js', 'i18n-en.js'))   # el catálogo partido (#424)
         for clave in ('Posición GPS', 'Posición estimada'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés')
         self.assertIn('id="leyenda-trenes"', (FRONTAL / 'index.html').read_text(encoding='utf-8'))

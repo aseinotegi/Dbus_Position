@@ -61,7 +61,7 @@ class TestGrabacionRotulada317(unittest.TestCase):
     def test_en_euskera_y_en_ingles_tambien(self):
         self.assertEqual(self.s['eu'], 'Grabazioa, ez da zuzenekoa · astelehena 14/12, 07:30–10:30 · ×10 · orain 08:12')
         self.assertEqual(self.s['en'], 'Recording, not live · Monday 14/12, 07:30–10:30 · ×10 · now 08:12')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = ''.join((FRONTAL / f).read_text(encoding='utf-8') for f in ('i18n.js', 'i18n-eu.js', 'i18n-en.js'))   # el catálogo partido (#424)
         for clave in ('Grabación, no es en directo', 'lunes', 'domingo'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés (el ICU de Chromium no trae el euskera)')
 
