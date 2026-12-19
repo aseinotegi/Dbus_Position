@@ -41,6 +41,27 @@ console.log(JSON.stringify(out));
 process.exit(0);
 """
 
+# El aviso de la hoja (cerca.js, textoPanel) con los pasos de aquí (pasosubicacion.js), en es, eu y en, con Chrome de Android
+ARNES_HOJA = r"""
+const vm = await import('node:vm'), fs = await import('node:fs'), url = await import('node:url');
+const dir = process.argv[2];
+const ctx = {}; vm.createContext(ctx);
+vm.runInContext(['i18n-eu.js', 'i18n-en.js'].map((f) => fs.readFileSync(dir + '/' + f, 'utf8')).join('\n') + '\nglobalThis.__d = { eu: EU, en: EN };', ctx);
+let DIC = {};
+globalThis.t = (k, d) => { let s = DIC[k] || k; if (d) s = s.replace(/\{(\w+)\}/g, (_, x) => d[x] ?? ''); return s; };
+Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', maxTouchPoints: 5 }, configurable: true });
+const c = await import(url.pathToFileURL(dir + '/cerca.js'));
+const p = await import(url.pathToFileURL(dir + '/pasosubicacion.js'));
+const out = {};
+for (const l of ['es', 'eu', 'en']) {
+  DIC = l === 'es' ? {} : ctx.__d[l];
+  const pasos = p.pasosDeAqui(), x = c.textoPanel({ ubicacion: 'denegada' });
+  out[l] = { aviso: t(x.clave, { pasos }), pasos };
+}
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
+
 
 def ejecutar(test, arnes):
     node = shutil.which('node')
@@ -67,6 +88,16 @@ class TestAvisoUnicoSinPermiso446(unittest.TestCase):
         self.assertEqual((self.c['nadie'], self.c['noAtiende']),
                          ({'nota': True, 'preguntas': 0, 'foco': 'nota-ubicacion', 'vista': True},
                           {'nota': True, 'preguntas': 1, 'foco': 'nota-ubicacion', 'vista': True}))
+
+
+    def test_el_aviso_de_la_hoja_da_los_pasos_del_navegador_en_cada_idioma(self):
+        # antes: «Puedes darlo en los ajustes», sin decir cómo; los pasos solo estaban en la nota flotante, que ahora no sale en Cerca
+        h = ejecutar(self, ARNES_HOJA)
+        for lengua in ('es', 'eu', 'en'):
+            with self.subTest(lengua=lengua):
+                self.assertTrue(h[lengua]['pasos'].startswith('⋮ › '), h[lengua])
+                self.assertIn(h[lengua]['pasos'], h[lengua]['aviso'])
+                self.assertNotIn('{', h[lengua]['aviso'])
 
 
 if __name__ == '__main__':

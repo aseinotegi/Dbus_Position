@@ -6,6 +6,8 @@ import { esc, color, metros, distHaversine, varsPlaca, oido } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
 import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes } from './carga.js';
 import { lugarValido, origenDe, claveOrigen, pedirDonde, crearUbicacion } from './origen.js';
+import { pasosDeAqui } from './pasosubicacion.js';
+import { EVENTO_AVISO_UBICACION } from './centrar.js';
 
 // Paradas cercanas de TODOS los operadores que tienes activos (antes solo Dbus: en Irun proponía paradas a 9,8 km)
 export const CERCA_RADIO_M = 1000, CERCA_MAX = 8, CERCA_MIN = 3;
@@ -37,7 +39,7 @@ export function textoPanel({ ubicacion, fuera }) {
   if (fuera) return { clave: 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.', reintento: false };
   if (ubicacion === 'sin-pedir') return { clave: '', reintento: false };      // #349: nadie ha preguntado aún; lo dice «Dinos dónde estás»
   const textos = {
-    denegada: 'No tenemos permiso para usar tu ubicación. Puedes darlo en los ajustes; mientras tanto, elige un lugar.',
+    denegada: 'No tenemos permiso para usar tu ubicación. Para darlo: {pasos}. Mientras tanto, elige un lugar.',      // #446: con los pasos, el único aviso
     fallo: 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.',
     'no-disponible': 'Aquí no se puede obtener la ubicación: elige un lugar.',
   }[ubicacion];
@@ -118,6 +120,9 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const enCerca = () => document.body.dataset.vista === 'cerca';
   const enfocarNota = () => $('#cerca-nota').focus?.();        // tras algo que hace la persona: el foco va a lo que cambia (nunca en un cambio automático)
   const origen = () => origenDe(estado);
+  // #446: sin permiso, el aviso de la hoja (con los pasos) es el único: si se ve, ⌖ no abre la nota encima (centrar.js) y el foco va a él
+  globalThis.addEventListener?.(EVENTO_AVISO_UBICACION, (e) => { const n = $('#cerca-nota'), r = n.getBoundingClientRect?.();
+    if (enCerca() && estado.ubicacion === 'denegada' && origen().tipo === 'ninguno' && n.checkVisibility?.() && r && r.bottom <= innerHeight) { e.detail.atendido = true; enfocarNota(); } });
   const repintarHoja = () => pintarLista(estado.datos ? estado.datos.vehiculos.filter((v) => visible(v.linea)) : []);
   // Ubicación, lugar y modo (origen.js): Cerca solo pinta lo que dice el origen
   const ub = crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar: () => alCambiarOrigen(),
@@ -177,7 +182,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     $('#cerca-lista').ariaLabel = null;
     const o = origen(), x = textoPanel({ ubicacion: estado.ubicacion, fuera: o.fuera });
     $('#cerca-nota').classList.toggle('sr', !!x.sr);
-    avisoCerca(t(x.clave));
+    avisoCerca(t(x.clave, { pasos: pasosDeAqui() }));
     pintarVerFavoritos();
     estado.cercaTitulo = tituloCerca(o, 0, estado.ubicacion);
     repintarHoja();
