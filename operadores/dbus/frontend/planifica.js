@@ -4,7 +4,7 @@ import { crearBuscaLugar } from './buscalugar.js';
 import { nombreLugar } from './cerca.js';
 import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
-import { leerLS } from './util.js';
+import { leerLS, svgExtremo } from './util.js';
 import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
@@ -24,7 +24,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Coordenadas hacia el planificador: 5 decimales (~1 m) bastan para andar; no se manda más precisión de la necesaria
   const coordenadas = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
   // El origen de Cerca (#349) solo sale si Origen dice su nombre: la guarda de origendestino.js (#361, vuelta 5), antes de cada petición
-  const origen = () => { const o = od.origenParaPedir(); return o ? { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon } : null; };
+  const origen = () => { const o = od.origenParaPedir(); return o ? { valor: coordenadas(o.lat, o.lon), lat: o.lat, lon: o.lon, aprox: !!o.aproximada } : null; };
 
   const guardadas = () => paradasValidas(leerLS(CLAVE_PARADAS, [], localStorage));
   const hasta = crearBuscaLugar({ input: $p('#adv-hasta'), lista: $p('#adv-sug-hasta'), recuento: $p('#adv-n-hasta'), sinConexion: () => sitiosSinConexion(leerDestinos(), guardadas()),
@@ -206,6 +206,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (n !== v.pedida) return;
     // Un viaje a otro sitio con el nombre bueno sería falso: se repite una vez con las coordenadas de lo elegido
     if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
+    v.aprox = o.aprox;                                    // #368: el primer tramo a pie desde la zona aproximada, sin minutos
     pintar(d, aviso);
     if (refresco) $p('#adv-nota').focus({ preventScroll: true });
   }
@@ -223,7 +224,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Las filas de las opciones y la nota honesta (al llegar el plan y al cambiar de idioma)
   function pintarFilas() {
     const its = v.datos.itinerarios;
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`).join('');
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
   }
@@ -278,7 +279,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       const esta = Number(b.dataset.i) === i, det = $p(`#adv-det-${b.dataset.i}`);
       b.setAttribute('aria-expanded', String(esta));
       det.hidden = !esta;
-      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre) : '';
+      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre, v.aprox) : '';
     });
     v.abierta = i;
     if (i >= 0) $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
@@ -290,14 +291,14 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así
     dibujar(v.datos.itinerarios[i]);
   }
-  const punto = (ll, relleno) => L.circleMarker(ll, { pane: 'planPuntos', radius: 8, color: '#1b1d1f', weight: 3, fillColor: relleno, fillOpacity: 1, interactive: false }).addTo(capaPlan);
-  // Sin opción abierta, el mapa enseña de dónde sales y a dónde vas
-  function extremos() {
+  const punto = (ll, para) => L.marker(ll, { pane: 'planPuntos', interactive: false, keyboard: false,      // ● salida, ■ destino (#410)
+    icon: L.divIcon({ className: `plan-extremo plan-${para}`, html: svgExtremo(para), iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(capaPlan);
+  function extremos() {                                  // sin opción abierta, el mapa enseña de dónde sales y a dónde vas
     capaPlan.clearLayers();
     const o = v.datos?.desde, h = v.datos?.hasta;
     if (!o || !h) { v.limites = null; return; }
-    punto([o.lat, o.lon], '#66b32e');
-    punto([h.lat, h.lon], '#c62828');
+    punto([o.lat, o.lon], 'origen');
+    punto([h.lat, h.lon], 'destino');
     v.limites = L.latLngBounds([[o.lat, o.lon], [h.lat, h.lon]]);
     encuadrarTrasHoja();
   }
@@ -317,8 +318,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       }
     }
     if (!puntos.length) { extremos(); return; }
-    punto(puntos[0], '#66b32e');
-    punto(puntos[puntos.length - 1], '#c62828');
+    punto(puntos[0], 'origen');
+    punto(puntos[puntos.length - 1], 'destino');
     v.limites = L.latLngBounds(puntos);
     encuadrarTrasHoja();
   }

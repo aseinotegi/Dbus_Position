@@ -51,14 +51,17 @@
       <span class="op-puntos" id="operadores-puntos" aria-hidden="true"></span><span id="operadores-texto">Transportes</span><span class="op-flecha" aria-hidden="true">▾</span>
     </button>
   </header>
+  <!-- #317: el modo (grabación, sin conexión, datos viejos), una banda bajo la cabecera en todas las pestañas: nada flotante la tapa -->
+  <div class="estado-modo" id="modo" hidden></div>
 
   <main class="zona-mapa">
     <!-- #349 (chincheta.js): la barra de la chincheta, antes del mapa para que el tabulador llegue a ella antes que a la chincheta -->
-    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-texto" aria-describedby="chincheta-ayuda" tabindex="-1" hidden>
+    <div class="chincheta-barra" id="chincheta-barra" role="group" aria-labelledby="chincheta-para chincheta-texto" aria-describedby="chincheta-ayuda" tabindex="-1" hidden>
+      <p class="chincheta-para" id="chincheta-para"></p>
       <p class="chincheta-texto" id="chincheta-texto"></p>
       <p class="sr" id="chincheta-ayuda">Mueve el mapa para elegir el punto</p>
       <button type="button" class="boton-borde" id="chincheta-cancelar">Cancelar</button>
-      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Confirmar</button>
+      <button type="button" class="boton-principal" id="chincheta-confirmar" aria-disabled="true">Salgo de aquí</button>
     </div>
     <p class="sr" id="chincheta-oido" role="status" aria-live="polite"></p>
     <!-- #349: fin de la barra -->
@@ -66,7 +69,6 @@
 
     <!-- Filtro compacto: una sola fila deslizable -->
 
-    <div class="estado-modo" id="modo" hidden></div>
     <div class="leyenda-trenes" id="leyenda-trenes" hidden></div>
     <details class="marcador" id="marcador" hidden>
       <summary>Acierto de las previsiones en esta simulación</summary>
@@ -81,7 +83,7 @@
     </div>
     <p class="sr" id="ubicacion-oido" role="status" aria-live="polite"></p>
     <!-- #386: elegir el origen en el mapa, solo en Cerca y sin ubicación precisa ni lugar elegido (origendestino.js) -->
-    <button type="button" class="od-mapa" id="od-mapa" hidden>Seleccionar en el mapa</button>
+    <button type="button" class="od-mapa" id="od-mapa" hidden>Elegir en el mapa</button>
     <!-- #349 (chincheta.js y centrar.js): inicio -->
     <!-- ⌖ sin permiso: cómo activarlo en los ajustes -->
     <div class="nota-ubicacion" id="nota-ubicacion" role="dialog" aria-labelledby="nota-ubicacion-titulo" aria-describedby="nota-ubicacion-pasos" tabindex="-1" hidden>
@@ -135,15 +137,21 @@
         <h2>Cómo leer los datos</h2>
         <p>Cada hora dice de dónde sale: <b>en directo</b> (con datos en tiempo real), <b>con retraso</b> o <b>adelantado</b> si va tarde o pronto respecto a su horario, u <b>horario</b>, en gris, cuando no hay datos en directo. Los minutos que ves son siempre lo que falta para que llegue: el retraso ya está incluido. Hay tiempo real en Dbus, Euskotren y Renfe; Lurraldebus y los urbanos publican solo su horario. La posición de los autobuses de Dbus se calcula a partir de su último GPS, que llega con unos dos minutos de retraso.</p>
         <p><b>Avisos</b>: las obras, desvíos, paradas trasladadas y ascensores fuera de servicio que publican Dbus y Renfe salen en la ficha de la línea (con un <b>!</b> en Tus líneas) y en la parada afectada, con enlace a la web del operador. Euskotren, Lurraldebus y los urbanos no publican hoy sus avisos en abierto.</p>
+        <h2>Cómo instalarla</h2>
+        <p>No hace falta ninguna tienda: desde el navegador se añade a la pantalla de inicio y se abre con su icono, como una app.</p>
+        <ul class="info-instalar">
+          <li><b>iPhone o iPad</b> (Safari): toca Compartir (el cuadrado con una flecha hacia arriba; si no lo ves, abre antes el menú ⋯) y elige «Añadir a pantalla de inicio».</li>
+          <li><b>Android</b> (Chrome): abre el menú ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio».</li>
+        </ul>
         <h2>Accesibilidad</h2>
         <p>Buscamos el nivel AA de las pautas WCAG 2.1. No es una certificación: aquí va lo que comprobamos y lo que sabemos que falta.</p>
-        <p><b>Qué se comprueba</b>: en cada cambio, una prueba automática recorre las pantallas principales en euskera, castellano e inglés, en móvil y ordenador, con la herramienta axe (reglas WCAG 2.1 A y AA), y falla si encuentra un error grave. También comprueba que los botones midan al menos 44 × 44 px y el contraste de bordes, iconos y pestañas. Además, cada cambio visible lo prueba el probador del equipo, un agente de IA, en móvil y ordenador.</p>
+        <p><b>Qué se comprueba</b>: en cada cambio, una prueba automática recorre las pantallas principales en euskera, castellano e inglés, en móvil y ordenador, con la herramienta axe (reglas WCAG 2.1 A y AA), y falla si encuentra un error grave. También comprueba que los botones midan al menos 44 × 44 px y el contraste de bordes, iconos y pestañas, y, en el móvil, que al moverse con el teclado dentro de cada pantalla la barra de pestañas o el panel que sube desde abajo no tapen el elemento enfocado. Además, cada cambio visible lo prueba el probador del equipo, un agente de IA, en móvil y ordenador.</p>
         <p><b>Lo que falta o no está probado</b>:</p>
         <ul class="info-limites">
           <li>No se ha probado con lectores de pantalla reales (VoiceOver, TalkBack). Las pruebas automáticas usan Chromium (el motor de Chrome). En un iPhone con Safari solo la ha probado el autor, a mano y sin lector de pantalla.</li>
           <li>Con el modo de alto contraste del sistema, algunos fondos (placas de línea, marcas del mapa y los recuadros grises que salen mientras carga) pueden desaparecer.</li>
           <li>No se ha comprobado si los avisos para el lector de pantalla de Cerca y «¿A dónde vas?» se pisan entre sí.</li>
-          <li>Falta una prueba automática de que, con el teclado, la barra de pestañas o el panel que sube desde abajo no tapen el elemento enfocado (pendiente).</li>
+          <li>Con el teclado, el foco puede acabar en algo que no se ve: lo que queda detrás de la pantalla abierta (en el ordenador, Cerca detrás del panel) y las marcas del mapa bajo la cabecera o la barra de pestañas (pendiente).</li>
           <li>Con la letra del sistema muy grande, las etiquetas de la barra de pestañas no crecen del todo.</li>
           <li>La marca que señala dónde se recibió el último GPS de cada bus es clara a propósito, y su número no llega al contraste mínimo.</li>
           <li>El campo «¿A dónde vas?» se distingue por su fondo gris, sin un borde con contraste suficiente.</li>
@@ -167,15 +175,21 @@
         <h2>Nola irakurri datuak</h2>
         <p>Ordu bakoitzak esaten du nondik datorren: <b>zuzenean</b> (denbora errealeko datuekin), <b>atzeratuta</b> edo <b>aurreratuta</b> ordutegiarekiko berandu edo goiz badoa, edo <b>ordutegia</b>, grisez, zuzeneko daturik ez dagoenean. Ikusten dituzun minutuak iristeko falta dena dira beti: atzerapena barne dago. Dbus-ek, Euskotrenek eta Renfek denbora errealeko datuak dituzte; Lurraldebusek eta hiri-autobusek ordutegia baino ez dute argitaratzen. Dbus-en autobusen kokapena azken GPSetik kalkulatzen da, eta GPS hori bi minutu inguruko atzerapenarekin iristen da.</p>
         <p><b>Oharrak</b>: Dbusek eta Renfek argitaratzen dituzten obrak, desbideratzeak, lekuz aldatutako geralekuak eta matxuratutako igogailuak linearen fitxan agertzen dira (<b>!</b> batekin Zure lineetan) eta ukitutako geltokian, garraiolariaren webgunerako estekarekin. Euskotrenek, Lurraldebusek eta hiri-autobusek ez dituzte gaur egun beren oharrak modu irekian argitaratzen.</p>
+        <h2>Nola instalatu</h2>
+        <p>Ez da dendarik behar: nabigatzailetik hasierako pantailan gehitzen da, eta bere ikonoarekin irekitzen da, aplikazio bat bezala.</p>
+        <ul class="info-instalar">
+          <li><b>iPhone edo iPad</b> (Safari): sakatu Partekatu (gorantz begira dagoen gezia duen karratua; ez baduzu ikusten, ireki lehenik ⋯ menua) eta aukeratu «Gehitu hasierako pantailan».</li>
+          <li><b>Android</b> (Chrome): ireki ⋮ menua eta aukeratu «Instalatu aplikazioa» edo «Gehitu hasierako pantailan».</li>
+        </ul>
         <h2>Irisgarritasuna</h2>
         <p>WCAG 2.1 jarraibideen AA maila bilatzen dugu. Ez da ziurtagiri bat: hemen dago zer egiaztatzen dugun eta zer falta den badakigun.</p>
-        <p><b>Zer egiaztatzen den</b>: aldaketa bakoitzean, proba automatiko batek pantaila nagusiak aztertzen ditu euskaraz, gaztelaniaz eta ingelesez, mugikorrean eta ordenagailuan, axe tresna erabiliz (WCAG 2.1 A eta AA arauak), eta huts egiten du akats larri bat aurkitzen badu. Botoiek gutxienez 44 × 44 px neurtzen dutela eta ertzen, ikonoen eta fitxen kontrastea ere egiaztatzen ditu. Gainera, ikusten den aldaketa bakoitza taldeko probatzaileak probatzen du, IA agente batek, mugikorrean eta ordenagailuan.</p>
+        <p><b>Zer egiaztatzen den</b>: aldaketa bakoitzean, proba automatiko batek pantaila nagusiak aztertzen ditu euskaraz, gaztelaniaz eta ingelesez, mugikorrean eta ordenagailuan, axe tresna erabiliz (WCAG 2.1 A eta AA arauak), eta huts egiten du akats larri bat aurkitzen badu. Botoiek gutxienez 44 × 44 px neurtzen dutela eta ertzen, ikonoen eta fitxen kontrastea ere egiaztatzen ditu, baita, mugikorrean, teklatuarekin pantaila bakoitzaren barruan mugitzean fitxen barrak edo behetik igotzen den panelak elementu fokuratua ez estaltzea ere. Gainera, ikusten den aldaketa bakoitza taldeko probatzaileak probatzen du, IA agente batek, mugikorrean eta ordenagailuan.</p>
         <p><b>Falta dena edo probatu gabe dagoena</b>:</p>
         <ul class="info-limites">
           <li>Ez da probatu benetako pantaila-irakurgailuekin (VoiceOver, TalkBack). Proba automatikoek Chromium erabiltzen dute (Chromeren motorra). Safari duen iPhone batean egileak bakarrik probatu du, eskuz eta pantaila-irakurgailurik gabe.</li>
           <li>Sistemaren kontraste handiko moduan, atzealde batzuk (linea-plakak, mapako markak eta kargatzen ari denean agertzen diren lauki grisak) desager daitezke.</li>
           <li>Ez da egiaztatu Gertu eta «Nora zoaz?» ataletako pantaila-irakurgailurako oharrak elkarren gainean jartzen diren.</li>
-          <li>Proba automatiko bat falta da: teklatuarekin, fitxen barrak edo behetik igotzen den panelak elementu fokuratua ez estaltzea (egiteke).</li>
+          <li>Teklatuarekin, fokua ikusten ez den zerbaitean gera daiteke: irekitako pantailaren atzean dagoenean (ordenagailuan, Gertu panelaren atzean) eta goiburuaren edo fitxen barraren azpian dauden mapako marketan (egiteke).</li>
           <li>Sistemaren letra oso handia denean, fitxen barrako etiketak ez dira guztiz handitzen.</li>
           <li>Autobus bakoitzaren azken GPSa non jaso zen adierazten duen marka nahita da argia, eta bere zenbakiak ez du gutxieneko kontrasterik.</li>
           <li>«Nora zoaz?» eremua atzealde grisagatik bereizten da, kontraste nahikoko ertzik gabe.</li>
@@ -200,15 +214,21 @@
         <p>Each time says where it comes from: <b>live</b> (real-time data), <b>delayed</b> or <b>early</b> if it is behind or ahead of its timetable, or <b>scheduled</b>, in grey, when there is no live data. The minutes shown are always the time until it arrives: any delay is already included. Dbus, Euskotren and Renfe have real-time data; Lurraldebus and the town buses only publish their timetables. Dbus bus positions are worked out from their latest GPS fix, which arrives about two minutes late.</p>
         <p><b>Service alerts</b>: roadworks, diversions, moved stops and lifts out of service published by Dbus and Renfe appear on the line page (with a <b>!</b> in Your lines) and at the affected stop, with a link to the operator's website, in Spanish or Basque. Euskotren, Lurraldebus and the town buses do not currently publish their alerts openly.</p>
         <p>Stop, station and line names are shown as each operator publishes them.</p>
+        <h2>How to install it</h2>
+        <p>No app store needed: add it to your home screen from the browser and it opens with its own icon, like an app.</p>
+        <ul class="info-instalar">
+          <li><b>iPhone or iPad</b> (Safari): tap Share (the square with an arrow pointing up; if you can’t see it, open the ⋯ menu first) and choose “Add to Home Screen”.</li>
+          <li><b>Android</b> (Chrome): open the ⋮ menu and choose “Install app” or “Add to Home screen”.</li>
+        </ul>
         <h2>Accessibility</h2>
         <p>We aim for level AA of the WCAG 2.1 guidelines. This is not a certification: here is what we check and what we know is missing.</p>
-        <p><b>What is checked</b>: with every change, an automatic test goes through the main screens in Basque, Spanish and English, on mobile and desktop, with the axe tool (WCAG 2.1 A and AA rules), and fails if it finds a serious error. It also checks that buttons are at least 44 × 44 px and the contrast of borders, icons and tabs. On top of that, every visible change is tested by the team's tester, an AI agent, on mobile and desktop.</p>
+        <p><b>What is checked</b>: with every change, an automatic test goes through the main screens in Basque, Spanish and English, on mobile and desktop, with the axe tool (WCAG 2.1 A and AA rules), and fails if it finds a serious error. It also checks that buttons are at least 44 × 44 px and the contrast of borders, icons and tabs, and, on mobile, that when moving with the keyboard within each screen the tab bar or the panel that slides up from the bottom never hide the focused element. On top of that, every visible change is tested by the team's tester, an AI agent, on mobile and desktop.</p>
         <p><b>What is missing or not tested</b>:</p>
         <ul class="info-limites">
           <li>It has not been tested with real screen readers (VoiceOver, TalkBack). The automatic tests use Chromium (the engine behind Chrome). On an iPhone with Safari, only the author has tried it, by hand and without a screen reader.</li>
           <li>In the system's high-contrast mode, some backgrounds (line badges, map markers and the grey boxes shown while loading) may disappear.</li>
           <li>We have not checked whether the screen-reader announcements in Nearby and “Where are you going?” talk over each other.</li>
-          <li>There is no automatic test yet that, with the keyboard, the tab bar or the panel that slides up from the bottom never hide the focused element (pending).</li>
+          <li>With the keyboard, focus can land on something you cannot see: what is behind the open screen (on desktop, Nearby behind the panel) and map markers under the header or the tab bar (pending).</li>
           <li>With very large system text, the labels of the tab bar do not grow all the way.</li>
           <li>The marker showing where each bus's last GPS fix was received is light on purpose, and its number does not reach the minimum contrast.</li>
           <li>The “Where are you going?” field stands out by its grey background, without a border of enough contrast.</li>
@@ -331,13 +351,18 @@
             </div>
             <ul class="lugar-lista" id="adv-sug-desde" hidden></ul>
             <p class="sr" id="adv-n-desde" role="status" aria-live="polite"></p>
-            <!-- Con el foco en «Desde dónde»: «Ubicación actual» (con posición precisa) y «Seleccionar en el mapa», con aspecto de sugerencia; debajo de
+            <!-- Con el foco en «Desde dónde»: «Ubicación actual» (con posición precisa) y «Elegir en el mapa», con aspecto de sugerencia; debajo de
                  las sugerencias, para que la primera quepa sobre el teclado también con «Texto grande» (como Uber y Google Maps) -->
             <ul class="lugar-lista adv-fijas" id="adv-fijas" hidden>
               <li><button type="button" class="lugar-sug" id="adv-yo" hidden><span class="lugar-glifo" aria-hidden="true">◎</span><span class="lugar-texto"><b>Ubicación actual</b></span></button></li>
-              <li><button type="button" class="lugar-sug" id="adv-mapa"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Seleccionar en el mapa</b></span></button></li>
+              <li><button type="button" class="lugar-sug" id="adv-mapa"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Elegir en el mapa</b></span></button></li>
             </ul>
             <ul class="lugar-lista" id="adv-sug-hasta" hidden></ul>
+            <!-- #410 (como Uber): con el foco en «A dónde», la última fila de sus sugerencias es «Elegir en el mapa»; sin nada escrito, va la primera,
+                 sobre los recientes, para que se llegue en dos toques; sin resultados, debajo de «No lo encontramos» -->
+            <ul class="lugar-lista adv-fijas" id="adv-fijas-hasta" hidden>
+              <li><button type="button" class="lugar-sug" id="adv-mapa-hasta"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Elegir en el mapa</b></span></button></li>
+            </ul>
             <p class="sr" id="adv-n-hasta" role="status" aria-live="polite"></p>
             <ul class="adv-recientes" id="adv-recientes" aria-label="Destinos recientes" hidden></ul>
             <button type="button" class="adv-borrar-recientes" id="adv-borrar-recientes" hidden>Borrar recientes</button>
@@ -429,6 +454,8 @@
         integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS"></script>
 <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js" crossorigin=""
         integrity="sha384-pbKNZbDshUsLnZMIVsn/t+j3xEY9PGfuX5Z22l5rcy/obXz3EwaMx1F5d9sRsJMn"></script>
+<script src="i18n-eu.js"></script>
+<script src="i18n-en.js"></script>
 <script src="i18n.js"></script>
 <script type="module" src="app.js"></script>
 <script type="module" src="planifica.js"></script>

@@ -7,6 +7,94 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — `filaEntera` contra la cabecera fija (0.98.8, #428)
+
+- **Qué:** frontend-mapa, una línea en `seguir.js`. Va detrás de #426.
+- **Revisor:** APROBADO. El probador le dio APTO en el conjunto con #426.
+
+## 19/12/2026 — Cabecera de la ficha y foco (0.98.7, #426)
+
+- **Qué:** frontend-mapa. Cuatro vueltas:
+  - vuelta 1, revisor: filas tapadas al subir con Shift+Tab;
+  - vuelta 2, probador: la ficha corta con la cabecera abajo;
+  - vuelta 3, probador: media ✕ tapada;
+  - vuelta 4: APTO, probado en conjunto con #428.
+- **Lección (cuaderno):** lo fijo solo cuando la ventana desplaza, y no puede tapar lo que ya flotaba encima. Probar el caso largo y el corto.
+
+## 19/12/2026 — Catálogo i18n partido (0.98.6, #433)
+
+- **Qué:** frontend-fichas, #424. `i18n.js` queda con el motor, e `i18n-eu.js` e `i18n-en.js` llevan los diccionarios.
+- **Comparación:** 388 claves por lengua, sin diferencias, comprobado por el autor y por el revisor con guiones distintos.
+- **Revisor:** APROBADO.
+- **Desbloquea:** #317 (etiqueta «Grabación»), Favoritos del dispositivo (#331) y los textos de #368 y #425.
+
+## 19/12/2026 — Zona aproximada sin cifras falsas (0.98.5, #434)
+
+- **Qué:** frontend-cerca, #368 punto 1 sin los textos nuevos (esperan a #424); el punto 8 ya estaba bien.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: ir andando seguía diciendo «llegas {h}», y restando se recuperaba la duración escondida.
+  - Vuelta 2, APROBADO. Abre el Q43: «Sal a las» y la duración con zona aproximada, para el estratega.
+- **Probador:** APTO. Propuesta: con zona aproximada, «6 min a pie» es solo el último tramo y se lee como el total.
+
+## 19/12/2026 — El humo de la CI, en 9 trabajos paralelos (#437, sin versión)
+
+- **Problema:** el humo del frontend tardaba unos 24 min y su tope era de 25. En #434 lo superó dos veces seguidas y «Calidad obligatoria» salió en rojo sin ningún fallo real (#436).
+- **Qué:** operacion lo reparte en una matriz de 3 lenguas por 3 pasadas, con un tope de 20 min por trabajo. Se ejecutan las mismas 152 comprobaciones, contadas línea a línea.
+- **Resultado:** el humo baja de 23 min 47 s a unos 8 min. Una prueba nueva obliga a que la matriz coincida con `--modo todos`.
+- **Lección del maestro:** vigilar la duración de los trabajos de la CI antes de que choquen con su tope. Cada PR de frontend añadía comprobaciones al humo y nadie miraba el total.
+
+## 19/12/2026 — Foco no tapado: medido y declarado (0.98.4, #416)
+
+- **Qué:** frontend-fichas, sobre #306 (WCAG 2.4.11). El PR ya no cierra #306.
+- **Probador:**
+  - Vuelta 2, CAMBIOS: el foco sí acababa detrás de las pantallas abiertas y de los paneles.
+  - Vuelta 3, APTO: la salida elegida es declarar el «(pendiente)» y medir solo dentro de cada pantalla.
+- **Siguiente:** #430 (`inert` detrás de lo abierto) es el punto 1 de lo que falta. Los puntos 2 (marcas del mapa, frontend-mapa) y 3 (humo desde el principio del documento) siguen abiertos.
+
+## 19/12/2026 — Encuadre del viaje con los botones flotantes (0.98.3, #427)
+
+- **Qué:** frontend-mapa, #391 PR4. `apartarBotones` clasifica cada botón por su centro y no por su borde.
+- **Antes:** en eu a 360 sin ubicación, la píldora recibía un margen de 362 px en un mapa de 360.
+- **Revisor:** APROBADO. Midió también Texto grande.
+- **Probador:** APTO. Deja una propuesta que no bloquea: a 360, al desplegar una opción, el mapa no vuelve a encuadrar cuando la hoja crece. Ya pasaba en main.
+
+## 19/12/2026 — Salida y destino distintos (0.98.2, #421)
+
+- **Qué:** frontend-cerca, #410 punto 3. Va después de #420.
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: axe `serious color-contrast` en los vehículos atenuados. Al pasar los extremos a `divIcon` desapareció el SVG que los tapaba.
+  - Vuelta 2, APROBADO: CSS sin rebajar axe.
+- **Probador:** APTO. Deja tres propuestas: el ● de la salida se confunde con el punto azul de la ubicación, el destino queda bajo la hoja a 360 (#431) y «Hemendik irtengo naiz» ocupa dos líneas.
+
+## 19/12/2026 — «Cómo instalarla» (0.98.1, #417; entró numerada 0.97.1 por error y se corrige aquí)
+
+- **Qué:** frontend-fichas, parte de #331 (premios).
+- **Probador:**
+  - Vuelta 2, CAMBIOS: en iOS 26, Safari esconde Compartir dentro del menú «⋯».
+  - Vuelta 3, APTO.
+- **Pendiente:** confirmarlo en un iPhone real, que no se ha visto en uno.
+- **Revisor:** APROBADO.
+
+## 19/12/2026 — «Elegir en el mapa» en origen y destino (0.98.0, #420, orden #410)
+
+- **Qué:** frontend-cerca, puntos 1 y 2 de la orden #410. Es la forma Uber que eligió el director.
+- **Revisor (segunda instancia):** APROBADO.
+- **Probador:** APTO. Dos toques desde «A dónde» en los seis casos.
+- **Propuestas al estratega:**
+  - «No lo encontramos» sin borde de campo;
+  - el foco a «Desde dónde» al confirmar el destino sin ubicación.
+- **Pendiente:** el punto 3 (chinchetas distintas) va en #421; el punto 4 (buscador) es una propuesta para el director.
+
+## 19/12/2026 — Rótulo de grabación en la repetición (0.97.0, #419)
+
+- **Qué:** frontend-mapa, parte del frontal de #317 (premios c2).
+- **Pendiente:** el enlace público a la repetición espera al director, porque es exposición pública (#317, `espera-director`).
+- **Revisor:**
+  - Vuelta 1, BLOQUEADO: la franja quedaba tapada en Cerca y a 900 px.
+  - Vuelta 2, APROBADO: la franja pasa a ser una banda entre la cabecera y el mapa.
+- **Probador:** APTO.
+- **Proceso:** el probador avisa de que `pgrep -fc` puede contar la orden de otra terminal. Es más fiable `ps -eo comm | grep -c '^chrome-headless'`.
+
 ## 19/12/2026 — Ubicación recordada al abrir (0.96.1, #423, orden #422)
 
 - **Causa:** desde #361 (17/12), al abrir solo se pedía la posición si `navigator.permissions` decía `granted`, y Safari de iOS contesta `prompt` en cada visita. No era lo guardado (#327).

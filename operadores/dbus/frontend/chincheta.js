@@ -2,12 +2,12 @@
    visible (`centroVisible`, sin la cabecera, la hoja ni la barra). Aparece al instante y vale desde el principio, pero nada se elige sin
    pulsar el botón de confirmar, que enseña antes el nombre del sitio. Mientras dura, la app no mueve el mapa por su cuenta (ni el GPS ni los
    encuadres): solo la persona (dedo, rueda, teclas) y ⌖. Un toque en el mapa o en una parada lleva ese punto a la chincheta.
-   `Chincheta.elegir({ inicial, alConfirmar({ lat, lon, nombre, parada, origen }), alCancelar, alUsarUbicacion })` abre el modo y devuelve
+   `Chincheta.elegir({ inicial, para, alConfirmar({ lat, lon, nombre, parada, origen }), alCancelar, alUsarUbicacion })` abre el modo y devuelve
    `{ cancelar() }`, que lo cierra desde fuera sin avisar (igual que `Chincheta.cerrar()`). Con `inicial` ({lat, lon}) se centra ahí.
    «Cancelar», Escape, Atrás y cambiar de pestaña llaman a `alCancelar`. Lo puro va arriba. */
 import { enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
 import { paradaDelToque } from './paradas.js';
-import { distHaversine } from './util.js';
+import { distHaversine, EXTREMO } from './util.js';
 import { crearCapaAtras } from './capa.js';
 import { TAPAN_MAPA, margenesTapados, centroVisible, centrarEnVisible, menosMovimiento } from './centrar.js';
 
@@ -42,14 +42,21 @@ export function puntoDelMapa(lat, lon, paradas = [], tocada = null, distancia = 
 export const textoChincheta = (p) => (!p ? '' : !p.dentro ? t('Fuera de Gipuzkoa')
   : p.parada ? t('Junto a {parada}', { parada: p.parada }) : t('Punto del mapa'));
 
+// Origen y destino se distinguen por forma, no solo por color (#410): salida verde con un círculo, como el ● de «Desde dónde» y la marca
+// de salida del viaje; destino rojo con un cuadrado, como el ■ de «A dónde». La barra dice qué se elige y el botón, «Salgo de aquí» o «Voy aquí»
+export const PARA = {
+  origen: { campo: 'Desde dónde', boton: 'Salgo de aquí', color: EXTREMO.origen.color, marca: '<circle cx="16" cy="16" r="5.5" style="fill:#fff;stroke:none"/>' },
+  destino: { campo: 'A dónde', boton: 'Voy aquí', color: EXTREMO.destino.color, marca: '<rect x="10.5" y="10.5" width="11" height="11" style="fill:#fff;stroke:none"/>' },
+};
+const paraDe = (para) => PARA[para] || PARA.origen;
 // La chincheta: un elemento de la página encima del mapa (no un marcador: no se mueve con él). La punta marca el punto; la sombra se queda
 // en el suelo y la cabeza se levanta un poco mientras el mapa se mueve
-const SVG_CABEZA = '<svg viewBox="0 0 32 44" width="32" height="44" aria-hidden="true" focusable="false" style="display:block;overflow:visible;'
-  + 'fill:var(--error,#c0392b);stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))">'
-  + '<path d="M16 43C16 43 3 26 3 16a13 13 0 0 1 26 0c0 10-13 27-13 27z"/><circle cx="16" cy="16" r="5" style="fill:#fff;stroke:none"/></svg>';
-function crearPin(doc) {
+const svgCabeza = ({ color, marca }) => '<svg viewBox="0 0 32 44" width="32" height="44" aria-hidden="true" focusable="false" style="display:block;overflow:visible;'
+  + `fill:${color};stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))">`
+  + `<path d="M16 43C16 43 3 26 3 16a13 13 0 0 1 26 0c0 10-13 27-13 27z"/>${marca}</svg>`;
+function crearPin(doc, para) {
   const pin = doc.createElement('div');
-  pin.className = 'chincheta-centro';
+  pin.className = `chincheta-centro chincheta-${PARA[para] ? para : 'origen'}`;
   pin.setAttribute('aria-hidden', 'true');
   Object.assign(pin.style, { position: 'absolute', left: '0px', top: '0px', width: '0px', height: '0px', zIndex: '650', pointerEvents: 'none' });
   const sombra = doc.createElement('div');
@@ -57,7 +64,7 @@ function crearPin(doc) {
   const cabeza = doc.createElement('div');
   cabeza.className = 'chincheta-cabeza';
   Object.assign(cabeza.style, { position: 'absolute', left: '-16px', top: '-43px', width: '32px', height: '44px' });
-  cabeza.innerHTML = SVG_CABEZA;
+  cabeza.innerHTML = svgCabeza(paraDe(para));
   pin.append(sombra, cabeza);
   return pin;
 }
@@ -77,6 +84,13 @@ export const Chincheta = (() => {
     dep = { estado, L, mapa, candidatos, doc, reloj };
     $('chincheta-cancelar').onclick = () => cancelar();
     $('chincheta-confirmar').onclick = () => confirmar();
+    globalThis.addEventListener?.('garaiz:idioma', () => { if (s) { rotular(); s.texto = null; medir(); } });
+  }
+  // Qué se elige, en la barra y en el botón (en la lengua de ahora)
+  function rotular() {
+    const p = paraDe(s.para);
+    $('chincheta-para').textContent = t(p.campo);
+    $('chincheta-confirmar').textContent = t(p.boton);
   }
 
   // Dónde va la punta, relativo a la esquina del mapa: el centro de lo que se ve (la barra de la chincheta también tapa)
@@ -164,11 +178,13 @@ export const Chincheta = (() => {
   }
 
   // ⌖ durante el modo: puede mover el mapa hasta que la persona lo coja. Con una posición precisa (ya o en ESPERA_PRECISA_MS) se cierra y se
-  // usa la ubicación; con una aproximada, el modo sigue. Se lee en captura en el documento: antes del propio botón, que ya centra
+  // usa la ubicación; con una aproximada, el modo sigue. Eligiendo el destino (#410), ⌖ solo lleva el mapa a ti: tu posición no es adonde
+  // vas. Se lee en captura en el documento: antes del propio botón, que ya centra
   function alUbicacion(e) {
     if (!s || !e.target?.closest?.('#btn-ubicacion')) return;
     const { estado, reloj } = dep, hasta = reloj() + ESPERA_PRECISA_MS, sesion = s;
     s.ubicacionHasta = hasta;
+    if (s.para === 'destino') return;
     clearInterval(s.espera);
     const mirar = () => {
       if (s !== sesion) return;
@@ -189,11 +205,11 @@ export const Chincheta = (() => {
   }
   function cancelar() { if (!s) return; const f = s.alCancelar; cerrar(); f?.(); }
 
-  function elegir({ inicial = null, alConfirmar, alCancelar, alUsarUbicacion } = {}) {
+  function elegir({ inicial = null, para = 'origen', alConfirmar, alCancelar, alUsarUbicacion } = {}) {
     if (!dep) return null;
     cerrar();
     const { mapa, doc } = dep, cont = mapa.getContainer();
-    s = { alConfirmar, alCancelar, alUsarUbicacion, punto: null, texto: null, vale: null, anunciado: null, cuadro: null, abajo: null,
+    s = { para, alConfirmar, alCancelar, alUsarUbicacion, punto: null, texto: null, vale: null, anunciado: null, cuadro: null, abajo: null,
       dedo: false, moviendo: false, gestoHasta: 0, ubicacionHasta: 0, propio: 0, abridor: doc.activeElement, quitar: [] };
     const sesion = s;
     const escuchar = (el, ev, fn, opc) => { if (!el?.addEventListener) return; el.addEventListener(ev, fn, opc); s.quitar.push(() => el.removeEventListener(ev, fn, opc)); };
@@ -223,8 +239,9 @@ export const Chincheta = (() => {
     // Primero la barra (aparta la hoja en el móvil); luego, con lo que se ve ya medido, la chincheta y el mapa
     doc.body.classList.add('con-chincheta');
     const barra = $('chincheta-barra');
+    rotular();
     barra.hidden = false;
-    s.pin = crearPin(doc);
+    s.pin = crearPin(doc, para);
     s.cabeza = s.pin.lastChild;
     cont.appendChild(s.pin);
     colocarPin();
