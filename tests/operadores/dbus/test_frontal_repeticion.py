@@ -44,11 +44,11 @@ console.log(JSON.stringify({
 }));
 """
 
-ACLARACION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
-              'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
-              'en': 'The buses on the map are a recording; the times and trips are current'}
+ACLARACION = {'es': 'Horas y viajes: de ahora', 'eu': 'Orduak eta bidaiak: oraingoak', 'en': 'Times and trips: current'}
+GRABACION = {'es': 'Buses del mapa: grabación del lunes 14/12 a las 08:12 (×10)', 'eu': 'Mapako autobusak: astelehena 14/12, 08:12ko grabazioa (×10)',
+             'en': 'Map buses: recorded on Monday 14/12 at 08:12 (×10)'}
 DIRECTO = {'es': 'en directo', 'eu': 'zuzenean', 'en': 'live'}
-GRABADO = {'es': 'grabación', 'eu': 'grabazioa', 'en': 'recording'}   # la palabra de la franja («Grabación, no es en directo»)
+GRABADO = {'es': 'grabación', 'eu': 'grabazioa', 'en': 'recording'}   # la palabra de lo grabado
 # Trozos del marcador que antes salían siempre en castellano
 CASTELLANO = ('Nuestra previsión', 'Solo horario', 'Método', 'Error medio', 'Acierta a', 'llegadas comparadas', 'vuelta 2',
               'Por antelación', 'frente a', 'Últimas llegadas', 'pasó', 'nosotros', 'previsiones esperando')
@@ -89,9 +89,12 @@ class TestRepeticionSinDirecto317(unittest.TestCase):
         self.assertIn("const x = { ...g.pasos[0], grabada: true }", paradas, 'la ficha que sirve el mapa (/api/parada) es de la grabación')
 
     def test_la_franja_aclara_que_es_grabacion_y_que_es_de_ahora(self):
+        # Probador de #445: empieza por lo que separa (antes, «Grabación, no es en directo», que chocaba con el «en directo» de Cerca)
+        # y el reloj de la grabación no se llama «ahora»
         for lengua in ('es', 'eu', 'en'):
             with self.subTest(lengua=lengua):
-                self.assertIn(ACLARACION[lengua], ejecutar(self, lengua, 'simulacion')['franja'], 'tras «Grabación, no es en directo»')
+                franja = ejecutar(self, lengua, 'simulacion')['franja']
+                self.assertEqual(franja[:2], [GRABACION[lengua], ACLARACION[lengua]])
 
     def test_la_pildora_de_seguir_dice_grabacion_en_la_repeticion(self):
         # Revisor de #445: la píldora decía «en directo» con el bus de la grabación

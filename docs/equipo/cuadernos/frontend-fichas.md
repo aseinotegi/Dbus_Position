@@ -21,17 +21,16 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   lo desplazaba. `overflow: clip`; el humo lo fuerza con un bloque alto en cada pestaña (`comprobar_app_quieta`).
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
-- **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación (buses, marcador, píldora de Seguir, ficha antigua:
-  `x.grabada` en `etiquetaSalida`); todo `/api/plan/*` es del planificador, de ahora, también en la repetición, y dice «en
-  directo»; la franja lo aclara. Antes de rotular de dónde sale un dato, seguir la petición hasta el servicio (vuelta 3 de #445).
-  La lengua, de `<html lang>`: el `let idioma` de i18n.js no está en `globalThis`; el arnés no expone lo que el navegador no expone.
+- **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación (buses, marcador, píldora de Seguir, ficha: `x.grabada`);
+  todo `/api/plan/*` es de ahora y dice «en directo»: seguir la petición hasta el servicio antes de rotular (vuelta 3 de #445). La franja
+  empieza por lo que separa («Buses del mapa: grabación del lunes 14/12 a las 08:12 (×10) · Horas y viajes: de ahora»), su reloj no se llama
+  «ahora» y cabe en dos líneas a 360 (`JS_LINEAS_FRANJA`; medir antes con DejaVu Sans Bold, la de la CI). Fechas, en-GB (es-ES: «1/12»); lengua, de `<html lang>`.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
 - **Accesibilidad** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), 44×44 y contraste (`comprobar_accesibilidad`, 390 y 1280 px).
   Placas con `estiloPlaca`/`varsPlaca` (tinta por contraste WCAG, no por brillo). Bordes de control con `--borde-control`.
-- **Cómo instalarla** (#331, e2): pasos de Safari y Chrome en Info, sin prometer lo que no hay (sin conexión, avisos, tiendas);
-  `TestComoInstalar331` exige el manifiesto `standalone`, sus iconos y el `apple-touch-icon`. A 1280 no hay nada que se salga.
+- **Cómo instalarla** (#331): Safari y Chrome, sin prometer sin conexión, avisos ni tiendas; `TestComoInstalar331` vigila el manifiesto.
 
 ## Trampas
 - **Pruebas en fichero propio**: `tests/operadores/dbus/test_frontal_*.py` (patrón de #391). El hook de zonas lee el `zonas.json`
