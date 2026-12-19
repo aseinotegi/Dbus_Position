@@ -3560,7 +3560,7 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         n_antes = len(urls)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
         pag.wait_for_timeout(800)
-        viejo = f"desde={DDAD_GROS[0]['lat']:.5f}%2C{DDAD_GROS[0]['lon']:.5f}"
+        viejo = f"desde={DDAD_GROS[0]['lat']:.4f}%2C{DDAD_GROS[0]['lon']:.4f}"
         planes = [u for u in urls[n_antes:] if '/api/plan/planificar' in u]
         estado_od = ev("({ nota: document.querySelector('#adv-nota').textContent, origen: document.querySelector('#adv-desde').value, foco: document.activeElement?.id })")
         if any(viejo in u for u in planes) or planes:
