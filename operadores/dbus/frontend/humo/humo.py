@@ -5496,6 +5496,7 @@ def main(argv=None) -> int:
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
+            fallos += comprobar_pasos_ubicacion_425(nav, base, cache, a.lengua, a.capturas)    # #425
             fallos += comprobar_viaje_aproximado_368(nav, base, cache, a.lengua, a.capturas)    # #368
             fallos += comprobar_ubicacion_recordada(nav, base, cache, a.lengua, a.capturas)    # #422
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
@@ -7026,6 +7027,52 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
         foto('error')
     ctx.close()
     print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+# #425 (el director en su iPhone): con el permiso denegado, la nota da los pasos del navegador de cada uno. Safari de iOS no tiene candado
+# en la barra: «aA › Ajustes del sitio web…»; Chrome de Android, su menú «⋮»; el ordenador, el icono junto a la dirección. Nunca el candado
+UA_425 = {
+    'iphone': ('Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1', 'aA › '),
+    'android': ('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', '⋮ › '),
+}
+CANDADO = re.compile(r'candado|padlock|giltzarrapo', re.I)
+
+
+def comprobar_pasos_ubicacion_425(nav, base, cache, lengua, capturas=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos = []
+    for quien, (ua, empieza) in UA_425.items():
+        donde = f'pasos de la ubicación ({lengua}, {quien}, 360×640)'
+        ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce', user_agent=ua)
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, d=donde: fallos.append(f'{d}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200 if SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]) is not None else 404,
+                  content_type='application/json', body=json.dumps(SALIDAS.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]) or {})))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+          localStorage.setItem('plataforma.paradas', '[]');""")
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            try:
+                pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+                pag.click('#bienvenida-todo')
+            except PlaywrightTimeout:
+                pass
+            pag.wait_for_selector('#btn-ubicacion.pildora', timeout=8000)
+            tocar(pag, '#btn-ubicacion')
+            pag.wait_for_selector('#nota-ubicacion:not([hidden])', timeout=5000)
+            pasos = pag.inner_text('#nota-ubicacion-pasos')
+            if not pasos.startswith(empieza) or CANDADO.search(pasos):
+                fallos.append(f'{donde}: los pasos son los de su navegador, empiezan por «{empieza.strip()}» y no nombran el candado («{pasos}»)')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/frontend-425-{lengua}-{quien}.png')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        ctx.close()
+        print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 
