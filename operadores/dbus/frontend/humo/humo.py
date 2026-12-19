@@ -5532,6 +5532,7 @@ def main(argv=None) -> int:
             fallos += comprobar_cerca_vivo(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_bienvenida_pronto(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
             fallos += comprobar_bienvenida_446(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_bienvenida_ahora_no(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
@@ -7496,6 +7497,49 @@ def comprobar_bienvenida_446(nav, base, cache, lengua, capturas=None):
             pass
     ctx.close()
     print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+def comprobar_bienvenida_ahora_no(nav, base, cache, lengua, capturas=None):
+    """#446 (probador de #452 y decisión del equipo): Escape y Atrás cierran la bienvenida a la primera, sin haber tocado nada, como «ahora
+    no»: queda `hidden` y sin modal, no se guarda ningún transporte, el foco va al selector de transportes y en la próxima carga se vuelve a
+    preguntar. Antes Escape se anulaba (y Chromium la cerraba igual a la primera, dejándola sin `hidden`) y Atrás no la cerraba. 360×640."""
+    from playwright.sync_api import Error as PlaywrightError
+    fallos, retenidas = [], []
+    for gesto in ('Escape', 'Atrás'):
+        donde = f'bienvenida «ahora no» ({lengua}, 360×640, {gesto})'
+        ctx, pag = _contexto_carga(nav, base, cache, lengua, 360, lambda r, *_: retenidas.append(r), geo=False)
+        pag.set_viewport_size({'width': 360, 'height': 640})
+        pag.on('pageerror', lambda e, donde=donde: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+            pag.wait_for_timeout(300)
+            if gesto == 'Escape':
+                pag.keyboard.press('Escape')
+            else:
+                pag.go_back(wait_until='commit')
+            pag.wait_for_timeout(500)
+            r = pag.evaluate("""() => { const d = document.querySelector('#bienvenida');
+              return { hidden: d.hidden, abierta: d.open, modal: d.matches(':modal'), guardado: localStorage.getItem('mapa.operadores'),
+                       foco: document.activeElement?.id || document.activeElement?.tagName, url: location.pathname }; }""")
+            if r != {'hidden': True, 'abierta': False, 'modal': False, 'guardado': None, 'foco': 'btn-operadores', 'url': '/index.html'}:
+                fallos.append(f'{donde}: no se cierra como «ahora no» ({r})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/frontend-cerca-2-bienvenida-{lengua}-ahora-no-{"escape" if gesto == "Escape" else "atras"}.png')
+            pag.reload(wait_until='load')
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+        except PlaywrightError as e:          # también si Atrás saca de la app (la página ya no está) o al recargar no vuelve a preguntar
+            fallos.append(f'{donde}: no se pudo recorrer, Atrás sale de la app o al recargar no vuelve a preguntar ({str(e).splitlines()[0]})')
+        for q in retenidas:
+            try:
+                q.abort()
+            except Exception:     # la página ya se cerró: nada que soltar
+                pass
+        retenidas.clear()
+        ctx.close()
+        print(f'{donde}: {len([f for f in fallos if donde in f])} fallos', flush=True)
     return fallos
 
 
