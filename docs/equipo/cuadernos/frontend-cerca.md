@@ -12,8 +12,9 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
 - **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
-  **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`). **Lo que se esconde no se deduce de lo que queda** (revisor de #434): andando, «llegas 18:30» menos ahora daba la duración quitada; sin hora.
-- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`), destino con `nombreCorto` encima (#446); tocar un campo → capa `od-editar`. Hora = `<details>` nativo. Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
+  **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`).
+  **Lo que se esconde no se deduce de lo que queda** (revisor de #434; Q43): con `aprox`, «llegas» y la hora del bus. **Y no se usa por debajo**: `salidaPasada` tachaba con la salida inventada (revisor de #447): buscar cada uso del dato.
+- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`), destino con `nombreCorto` encima (#446) y origen aproximado «≈ Tu zona» (#447); tocar un campo → capa `od-editar`. Hora = `<details>` nativo. Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
 - **Bienvenida** (#446, `bienvenida.js`): `<dialog>` con `showModal()` (lo de fuera, inerte por el navegador); Escape y Atrás (capa `bienvenida`)
   = «ahora no»: nada guardado, foco a `#btn-operadores`. **Chromium deja cerrar un modal con Escape a la primera aunque se anule `cancel`** (norma
@@ -28,10 +29,10 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **`i18n.js` en el tope de 400 líneas**: al retirar una pieza, quita sus textos. **Sin `accuracy` = imprecisa** (#295). Lector: `oido()` (util.js), «·» `aria-hidden`.
 
 ## Errores que no se repiten
-- **Lo que aparece con el tiempo ocupa un sitio reservado desde el primer pintado; nunca se inserta ni flota sobre una
-  lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
-  buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
-  filas, `elementFromPoint` en cada una y que nada sea `fixed`/`sticky` dentro de `#adv-viaje`, a 360 px y letra grande.
+- **Lo que aparece con el tiempo ocupa un sitio reservado; nunca se inserta ni flota sobre una lista** (#247, tres vueltas: «Actualizar» la bajaba
+  50 px, sticky tapaba la opción buena). El humo mide `top`, alto y `elementFromPoint` de TODAS las filas a 360 px y letra grande. **Un aviso nuevo
+  sobre las opciones se mide con las 3 opciones a 360×640 y 393×659** (probador de #447: aviso + «Afinar» en dos filas, 90 px). Ahora una fila, y
+  el tope de la hoja (`altoViaje`) sube lo que mide con su hueco: el sitio sale del mapa. Un hijo vacío de un flex con `gap` suma el hueco (6 px).
 - **Los dobles del DOM de test_frontal son parciales** (#140): propiedades (`ariaBusy`, `className`), nodos buscados al usarlos, nombres de
   nivel superior únicos en el arnés de app.js. Su `stub` da `stub` para todo: subir por `parentElement` no acaba (#446; el doble, `parentElement: null`).
 - **REGLA: el atributo `inert` tiene un solo dueño** (revisor 2 de #452): `ponerDetras` (hoja.js) lo reescribe a ciegas al cruzar 900 px y soltaba el
@@ -39,9 +40,8 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **Una capa cerrada con un botón deja su entrada «libre»; al reabrirla se reutiliza** (#387, la prueba de editar apilaba una por edición): `capa.js` solo apila si otra capa abierta se abrió después. **Playwright, al tocar algo medio oculto, lo centra** (usa `dispatch_event`), **y no toca un `aria-disabled` sin `force`** (#446).
 - **Lo viejo no afirma** (#286, C1): «● en directo» y «Hendaia 4 min» de un tren pasado. Sin etiqueta, hora de reloj, sin pasos pasados
   (`pasosVigentes`, `TestCercaFallos140`). Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
-- **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso
-  denegado Cerca quedaba vacía (también al recargar) y con ±5 km la zona aproximada sustituía a «Gros». Un estado guardado solo cambia
-  cuando llega lo que lo justifica. `TestOrigenUnico295` (⌖ denegado / impreciso con lugar) y humo `comprobar_lugar_persistente`, (2b).
+- **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` sin saber si había posición; denegado, Cerca vacía. Un estado
+  guardado solo cambia cuando llega lo que lo justifica. `TestOrigenUnico295` y humo `comprobar_lugar_persistente` (2b).
 - **REGLA (tres vueltas: #322 B2, revisor de #322 y de #329): un dato que escriben la app y la persona no sirve como elección; la
   elección va en un objeto que solo crea la persona.** El centro del mapa lo mueven el encuadre, ⌖, `flyTo` y la persona: ninguna
   detección (marca «a mano», ventana de 1 s) los separó: se retiró «elegir el centro». Prueba: arrastrar, `setView` y pestañas → nada elige.

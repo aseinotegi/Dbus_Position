@@ -138,25 +138,30 @@ export function htmlFila(it, i, todas = [it], aprox = false) {
       <span class="adv-que">${aprox ? '' : `${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span>`}</span>${cierra}`;
   }
   const salida = hora(it.salida), llegada = hora(it.llegada);
-  const rango = `<span class="adv-rango"><span class="adv-sal">${oido('Sal a las {h}', salida)}</span><span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
+  // Q43 (#446, el director): desde la zona aproximada no hay «Sal a las» ni duración (salen del paseo inventado): «bus 11:18 → llegas 11:40»
+  const rango = aprox ? `<span class="adv-rango">${t('llegas {h}', { h: llegada })}</span>`     // «llegas», visible: sola, la hora no se entiende
+    : `<span class="adv-rango"><span class="adv-sal">${oido('Sal a las {h}', salida)}</span><span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
   // La hora de subir y la parada van en el mismo texto: si el nombre es largo, parte el nombre y no deja un «·» suelto
-  const primero = v[0], subir = primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
+  const primero = v[0], subir = aprox || primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
   const placas = v.map(placa).join('<span class="adv-tras" aria-hidden="true">›</span>');
   const que = `<span class="adv-placas">${placas}</span><span class="adv-desde">${subir}${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
-  const etq = etiquetaOpcion(it, todas), pie = minutosAPie(it, aprox);
+  // Con `aprox`, tampoco el total a pie: solo quedaría el último tramo y se leía como el total (probador, #446)
+  const etq = etiquetaOpcion(it, todas), pie = aprox ? 0 : minutosAPie(it);
   const pies = [etq && `<span class="adv-etiqueta">${esc(etq)}</span>`, pie > 0 && `<span class="adv-pieza">${esc(t('{n} min a pie', { n: pie }))}</span>`,
     etiqueta(enDirecto(v))].filter(Boolean);
-  return `${abre}<span class="adv-hora">${rango}${dura}</span><span class="adv-que">${que}</span>
+  return `${abre}<span class="adv-hora">${rango}${aprox ? '' : dura}</span><span class="adv-que">${que}</span>
     <span class="adv-llega">${pies.join('')}</span>${cierra}`;
 }
 // La lista envejece (#236): cada REVISION_MS, mientras se ve, se marca la opción cuya hora de salir de casa ya pasó (con la
 // fecha pedida: a las 00:10, la salida 24:05 del día de servicio anterior ya pasó). Andando no caduca: se sale cuando se quiere.
 // La lista no se vuelve a pedir sola: lo hace «Actualizar»
 export const REVISION_MS = 30_000;
-export function salidaPasada(it, momento, ahora) {
+// Desde la zona aproximada (`aprox`), la salida de casa sale del paseo inventado: cuenta la del primer vehículo (revisor de #447)
+export function salidaPasada(it, momento, ahora, aprox = false) {
   if (!it || !momento || !ahora || soloAndando(it)) return false;
   const dias = Math.round((Date.parse(`${ahora.fecha}T12:00:00Z`) - Date.parse(`${momento.fecha}T12:00:00Z`)) / 86_400_000);
-  return aMin(it.salida) < dias * 1440 + aMin(ahora.hora);
+  const salida = aprox ? tramosVehiculo(it)[0]?.salida ?? it.salida : it.salida;
+  return aMin(salida) < dias * 1440 + aMin(ahora.hora);
 }
 // Se revisa un viaje de hoy, de antes (la app abierta desde anoche) o de mañana: a las 23:50, «+30 min» ya es de mañana y
 // caduca a las 00:20. Uno de pasado mañana o más tarde no puede caducar mientras se mira
@@ -189,7 +194,7 @@ export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoo
 export function htmlDetalle(it, destino, aprox = false) {
   const hora = horas();
   const pasos = (it.tramos || []).map((x, k) => (x.tipo === 'pie'
-    ? `<li class="adv-pie"><span class="adv-h">${hora(x.salida)}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
+    ? `<li class="adv-pie"><span class="adv-h">${pieIncierto(x, k, aprox) ? '' : hora(x.salida)}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
       : `${esc(t('{n} min a pie', { n: x.minutos }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
     : `<li class="adv-bus"><span class="adv-h">${hora(x.salida)}</span><span>${placa(x)} ${esc(t('hacia {d}', { d: x.destino_linea }))}
         <small>${esc(x.desde.nombre)} → ${esc(x.hasta.nombre)} · ${esc(x.paradas === 1 ? t('1 parada') : t('{n} paradas', { n: x.paradas }))} · ${esc(x.operador)}</small>${etiqueta(!!x.tiempo_real)}</span></li>`)).join('');

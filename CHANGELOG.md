@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.24] · 19/12/2026 · Con la ubicación aproximada, ya no damos tiempos inventados
+
+- **Qué cambia:** si el móvil solo sabe tu zona aproximada, el viaje deja de dar horas de salida, duración y minutos a pie, que salían de un paseo inventado. Cada opción dice «llegas 18:32» y la línea y hora del bus desde la parada. Encima, un aviso de una línea, «Salida aproximada», con «Afinar» para poner dónde estás. En los resultados plegados el origen se lee «≈ Tu zona» y el destino gana sitio; Cerca y Origen dicen «Ubicación aproximada». Las tres opciones siguen cabiendo en un móvil pequeño. Con la posición precisa no cambia nada. Cierra Q43 (orden de la dirección #446).
+- **Pruebas:** pruebas en Node de la fila sin tiempos y de que una opción no sale tachada por una salida de casa inventada (falla antes: 50462467439, 50466688976 y 50486383558). Humo nuevo de que todo cabe a 360×640 y 393×659 en es, eu y en. Revisor APROBADO y probador APTO en la tercera vuelta (#447).
+
 ## [0.98.23] · 19/12/2026 · La repetición dice qué es grabación y qué es de ahora
 
 - **Qué cambia:** en la repetición de una hora punta grabada (#317), la franja aclara «Los buses del mapa son una grabación; las horas y los viajes, de ahora». Dice «grabación» lo que viene de la grabación (la ficha de parada que se abre desde el mapa, la píldora de Seguir, ya sin hora, y el marcador, ahora traducido y con los números en el formato de cada idioma). Las horas de Cerca y los viajes siguen diciendo «en directo», porque lo son.
