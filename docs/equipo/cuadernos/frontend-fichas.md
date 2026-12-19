@@ -23,8 +23,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
 - **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación (buses, marcador, píldora de Seguir, ficha: `x.grabada`);
   todo `/api/plan/*` es de ahora y dice «en directo»: seguir la petición hasta el servicio antes de rotular (vuelta 3 de #445). La franja
-  empieza por lo que separa («Buses del mapa: grabación del lunes 14/12 a las 08:12 (×10) · Horas y viajes: de ahora»), su reloj no se llama
-  «ahora» y cabe en dos líneas a 360 (`JS_LINEAS_FRANJA`; medir antes con DejaVu Sans Bold, la de la CI). Fechas, en-GB (es-ES: «1/12»); lengua, de `<html lang>`.
+  empieza por lo que separa («Buses del mapa: grabación del lun. 14/12, 08:12 (×10)» | «Horas y viajes: de ahora»), un bloque por aviso
+  (`htmlModo`: en el móvil, cada uno en su línea), y su reloj no se llama «ahora». Fechas, en-GB (es-ES: «1/12»); lengua, de `<html lang>`.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
@@ -49,13 +49,14 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   son botón plegados y grupo abiertos (con `visibility: hidden` en sus enlaces plegados). En el ordenador la ficha de parada es
   un popup de Leaflet (su × ya mide 44 px: la ★ lleva sitio a su derecha).
 - **Destino largo o corto** (#201): se compara `destinoCorto`; a 360 px, otro destino va en su línea (`comprobar_cerca_largos`).
-- **Avisos que flotan** (#429): la nota de ubicación se cierra al tocar fuera o al irse el foco (`cerrarNota(false)`); otro aviso igual.
-- **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
+- **Avisos que flotan** (#429): se cierran al tocar fuera o al irse el foco. **Favoritas**, tandas de 12. **Foco al quitar**, nunca a `body`. **Topes**: `app.js` 300, el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`; `page.route` llama con `(route, request)` (#316). **Medir lo quieto** (#416, #438: CI en rojo al azar): lo que llega por la red, `wait_for_function`; lo que se desplaza al enfocar, dos fotogramas iguales.
 
 ## Errores que no se repiten
 - Contar las líneas de la franja dividiendo entre `line-height` (#465, revisor): con «normal» sale NaN, `NaN > 2` es falso y el humo
-  pasa con tres líneas. Medir lo pintado (`Range.getClientRects()`) y dar por fallo toda medida que no sea un número del rango esperado.
+  pasa con tres líneas. Medir lo pintado (los textos, con `Range.getClientRects()`) y dar por fallo lo que no sea un número del rango.
+- Dar por buena una franja de «dos líneas» que se parte donde cae el ancho (#465, probador): «(×10)» abría la línea de «de ahora». Lo que
+  son dos frases va en dos bloques y el humo mira cada uno (320, 360, 390). Y medir en el navegador del humo, no con una fuente supuesta.
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
   iPhone (diario, v0.67.13). Cada afirmación sobre lo que se ha probado se contrasta con `docs/diario.md` (#388, probador).
 - `min-height: 44px` en enlaces dentro del texto separaba cada línea con enlace (probador de #312): relleno con margen negativo
@@ -76,5 +77,4 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   que la pintan a la vez (`.bus2 .num`, destino del seguido, barra de seguir) cambian en el mismo PR.
 - Pensar solo en el móvil: a ≥ 900 px el asa sin `aria-expanded` ni foco (#270, `ponerAsa`); «en este móvil» y «Toca» en el
   ordenador (#331 «dispositivo», #446 «Pulsa»). Un icono solo (⤢) no se entiende: texto visible y casilla (#415, Favoritos).
-- Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
-- Pasos de un sistema escritos de memoria (#417, probador): desde iOS 26 Safari esconde Compartir en «⋯». Contrastar con fuentes de la versión actual.
+- Lo que se ve a la vez sale del mismo cálculo (#201: `destinoDelSentido`). Pasos de un sistema, de fuentes actuales (#417: iOS 26 esconde Compartir en «⋯»).

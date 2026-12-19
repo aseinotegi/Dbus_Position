@@ -31,8 +31,8 @@ const EU = {
   // Avisos de los operadores
   'Avisos': 'Oharrak', '1 aviso': 'Ohar 1', '{n} avisos': '{n} ohar', 'Más información': 'Informazio gehiago',
   'Hay avisos del operador': 'Garraiolariaren oharrak daude', 'con avisos': 'oharrekin',
-  /* #317, euskera B6 */ 'lunes': 'astelehena', 'martes': 'asteartea', 'miércoles': 'asteazkena', 'jueves': 'osteguna', 'viernes': 'ostirala', 'sábado': 'larunbata', 'domingo': 'igandea', 'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', 'con retraso': 'atzeratuta', 'adelantado': 'aurreratuta',
-  /* #317, la franja separa lo grabado de lo de ahora; euskera B6 */ 'Buses del mapa: grabación del {dia} a las {hora} (×{ritmo})': 'Mapako autobusak: {dia}, {hora}ko grabazioa (×{ritmo})', 'Horas y viajes: de ahora': 'Orduak eta bidaiak: oraingoak',
+  /* #317, euskera B6 */ 'lun.': 'al.', 'mar.': 'ar.', 'mié.': 'az.', 'jue.': 'og.', 'vie.': 'or.', 'sáb.': 'lr.', 'dom.': 'ig.', 'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', 'con retraso': 'atzeratuta', 'adelantado': 'aurreratuta',
+  /* #317, la franja separa lo grabado de lo de ahora; euskera B6 */ 'Buses del mapa: grabación del {dia}, {hora} (×{ritmo})': 'Mapako autobusak: {dia}, {hora}ko grabazioa (×{ritmo})', 'Horas y viajes: de ahora': 'Orduak eta bidaiak: oraingoak',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': 'Ordutegiarekiko {n} min berandu doa; falta den denborak kontuan hartzen du jada',
   'Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta': 'Ordutegiarekiko {n} min aurreratuta doa; falta den denborak kontuan hartzen du jada',
   'Hora prevista con datos en directo': 'Zuzeneko datuekin aurreikusitako ordua',

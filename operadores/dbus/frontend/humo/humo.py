@@ -2717,17 +2717,33 @@ JS_TAPA_FRANJA = """() => { const m = document.querySelector('#modo'), r = m.get
   return [...tapan]; }"""
 
 
-# Líneas de la franja contadas en el texto pintado (una caja por trozo de línea, agrupadas por su altura), sin depender de `line-height`:
-# con «normal», dividir entre él daba NaN y `NaN > 2` es falso (revisor de #465)
-JS_LINEAS_FRANJA = """() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('#modo'));
-  return new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top + c.height / 2))).size; }"""
+# Líneas de la franja contadas en el texto pintado (las cajas de cada texto visible, agrupadas por su altura), sin depender de `line-height`
+# (con «normal», dividir entre él daba NaN y `NaN > 2` es falso; revisor de #465), en total y en cada aviso (`.modo-parte`)
+JS_LINEAS_FRANJA = """() => { const modo = document.querySelector('#modo');
+  const lineas = (el) => { const alturas = new Set(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { if (!w.currentNode.parentElement.getClientRects().length) continue;
+      const r = document.createRange(); r.selectNodeContents(w.currentNode);
+      for (const c of r.getClientRects()) if (c.width > 0) alturas.add(Math.round(c.top + c.height / 2)); }
+    return alturas.size; };
+  return { total: lineas(modo), partes: [...modo.querySelectorAll('.modo-parte')].map(lineas) }; }"""
+
+
+def lineas_franja_mal(m, ancho):
+    """Probador de #465: en el móvil, el corte cae siempre entre los dos avisos (cada uno en su línea; a 320 px, la primera mitad puede
+    ocupar dos y la segunda, una); en pantalla ancha, dos líneas como mucho. Lo que no es un número cuenta como fallo."""
+    if not isinstance(m, dict) or not isinstance(m.get('total'), int) or not all(isinstance(n, int) for n in m.get('partes', [None])):
+        return True
+    if ancho >= 900:
+        return not 1 <= m['total'] <= 2
+    partes = m['partes']
+    return len(partes) != 2 or partes[1] != 1 or partes[0] not in ((1, 2) if ancho < 360 else (1,))
 
 
 def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **SIMULACION}}
     fallos = []
-    for ancho in (360, 900, 1280):
+    for ancho in (320, 360, 390, 900, 1280):
         movil = ancho < 900
         ctx = nav.new_context(viewport={'width': ancho, 'height': 760}, is_mobile=movil, has_touch=movil, locale=lengua,
                               geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
@@ -2744,15 +2760,15 @@ def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas
             pag.wait_for_selector('#modo:not([hidden])', timeout=15000)
             if pag.locator('#bienvenida-todo').is_visible():
                 pag.click('#bienvenida-todo')
-            for vista in ('mapa', 'cerca', 'lineas', 'favoritos', 'info'):
+            for vista in ('mapa', 'cerca', 'lineas', 'favoritos', 'info') if ancho in (360, 900, 1280) else ('mapa',):
                 pag.click(f'.pestana-app[data-vista="{vista}"]')
                 pag.wait_for_timeout(700)
                 tapan = pag.evaluate(JS_TAPA_FRANJA)
                 if tapan:
                     fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): tapada o cortada por {tapan}')
                 lineas = pag.evaluate(JS_LINEAS_FRANJA)
-                if not isinstance(lineas, int) or not 1 <= lineas <= 2:      # probador de #445: a 360 se lee de un vistazo, en dos líneas como mucho
-                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): {lineas!r} líneas, no entre una y dos')
+                if lineas_franja_mal(lineas, ancho):
+                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): las líneas no se parten entre los avisos ({lineas!r})')
                 if capturas:
                     pag.screenshot(path=str(Path(capturas) / f'franja-{lengua}-{ancho}-{vista}.png'))
         except PlaywrightTimeout:

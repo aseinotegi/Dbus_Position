@@ -11,16 +11,20 @@ export const haceTexto = (s, tr) => (s < 60 ? tr('hace <1 min') : s < 3600 ? tr(
 
 // #317: la repetición es una grabación y lo dice siempre, en su idioma, empezando por lo que separa: los buses del mapa son la grabación,
 // con el día y la hora de la grabación que se está viendo (el reloj, que corre a su ritmo; no se llama «ahora») y el ritmo, y las horas
-// y los viajes, del planificador, son de ahora (avisosModo). Sin la franja grabada (07:30–10:30): a 360 px no cabía en dos líneas.
-// El día de la semana, con i18n: el ICU de Chromium no trae los nombres en euskera (salía «Mon»). Día y hora, en la hora de Madrid
-// (la de la grabación), aunque el navegador esté en otra zona
-const DIAS_GRABACION = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+// y los viajes, del planificador, son de ahora (avisosModo). Corto, para que cada mitad quepa en una línea a 360 px (probador de #465):
+// sin la franja grabada y con el día abreviado. El día, con i18n: el ICU de Chromium no trae los nombres en euskera (salía «Mon»). Día y
+// hora, en la hora de Madrid (la de la grabación), aunque el navegador esté en otra zona
+const DIAS_GRABACION = ['dom.', 'lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.'];
 const DIAS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const enMadrid = (ms, o) => new Date(ms).toLocaleString(o.weekday ? 'en-US' : 'en-GB', { timeZone: 'Europe/Madrid', ...o });   // en-GB: «01/12» (es-ES da «1/12»)
 export function textoGrabacion(d, relojMs, tr) {
   const dia = `${tr(DIAS_GRABACION[DIAS_EN.indexOf(enMadrid(relojMs, { weekday: 'short' }))])} ${enMadrid(relojMs, { day: '2-digit', month: '2-digit' })}`;
-  return tr('Buses del mapa: grabación del {dia} a las {hora} (×{ritmo})', { dia, hora: enMadrid(relojMs, { hour: '2-digit', minute: '2-digit' }), ritmo: d.ritmo });
+  return tr('Buses del mapa: grabación del {dia}, {hora} (×{ritmo})', { dia, hora: enMadrid(relojMs, { hour: '2-digit', minute: '2-digit' }), ritmo: d.ritmo });
 }
+
+// La franja, un bloque por aviso: en el móvil cada uno empieza su línea (el corte cae siempre entre ellos, no donde caiga el ancho) y el
+// «·» se oculta; en pantalla ancha van seguidos con el «·». El «·» no se lee: el lector de pantalla lee los avisos seguidos
+export const htmlModo = (avisos) => avisos.map((a) => `<span class="modo-parte">${esc(a)}</span>`).join('<span class="modo-sep" aria-hidden="true"> · </span>');
 
 // Avisos de la franja de arriba según el modo y las fuentes; `grave` la pone en rojo
 export function avisosModo(d, errorServidor, relojMs, tr) {
@@ -125,7 +129,7 @@ export function crearDatos({ estado, alRefrescar }) {
     modo.hidden = !avisos.length;
     modo.className = 'estado-modo' + (grave ? ' error' : d?.modo === 'simulacion' ? ' simulacion' : '');
     pintarMarcador(d);
-    modo.textContent = avisos.join(' · ');
+    modo.innerHTML = htmlModo(avisos);
     medirModo();
   }
   // La banda del modo va bajo la cabecera, fuera del mapa (#317); el mapa sigue por debajo de ella con --alto-modo (estilo.css). Su
