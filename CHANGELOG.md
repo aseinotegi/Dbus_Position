@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.19] · 19/12/2026 · Seguir ya no mueve la lista al cerrar con texto grande
+
+- **Qué cambia:** con el texto grande, al cerrar Seguir, la lista de Cerca se queda donde estaba; antes saltaba unos píxeles porque el foco volvía a una fila cortada por el borde (#458).
+- **Pruebas:** `test_frontal_seguir_vuelta.py` (falla antes: 50472242291); el humo con texto grande pasa de fallar a OK. Revisor APROBADO, probador APTO (#460).
+
 ## [0.98.18] · 19/12/2026 · Escape o Atrás cierran la bienvenida como «ahora no»
 
 - **Qué cambia:** Escape y el gesto o botón de atrás cierran la bienvenida siempre a la primera: se ve todo, no se guarda nada y se vuelve a preguntar la próxima vez; el foco va al selector de transportes. Antes hacían falta una o dos pulsaciones según si se había tocado algo, y la bienvenida quedaba a medio cerrar. Atrás ya no saca de la app con la bienvenida abierta.
