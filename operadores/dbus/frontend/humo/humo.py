@@ -1402,6 +1402,42 @@ def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
     return fallos
 
 
+def comprobar_ficha_corta_arriba(nav, base, cache, lengua, capturas=None):
+    """Probador de #426: con la cabecera fija, en una parada de 4 líneas (la ventana no desplaza) el nombre bajaba al final de la ventana,
+    dejaba un hueco arriba y tapaba la última fila. El nombre arriba del todo y las cuatro filas a la vista, sin nada encima."""
+    parada = {**SALIDAS['/api/parada'], 'grupos': [{'linea': f'L{i}', 'destino': f'Destino {i}', 'pasos': [{'minutos': 3 + i, 'origen': 'horario'}]} for i in range(4)]}
+    salidas = {**SALIDAS, '/api/parada': parada}
+    fallos = []
+    for ancho, alto in ((1280, 720), (1280, 900), (900, 700)):
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+        donde = f'Parada de 4 líneas ({lengua}, {ancho}×{alto})'
+        try:
+            pag.wait_for_selector('.leaflet-popup.popup-parada .salida', timeout=10000)
+            pag.wait_for_timeout(1200)
+            m = pag.evaluate("""() => { const v = document.querySelector('.leaflet-popup.popup-parada'), c = v.querySelector('.leaflet-popup-content');
+              const h = v.querySelector('.parada-card h3').getBoundingClientRect(), cr = c.getBoundingClientRect();
+              const filas = [...v.querySelectorAll('.salida')].map((li) => li.getBoundingClientRect());
+              return { nombre: Math.round(h.top - cr.top), cabeza: Math.round(h.bottom), primera: Math.round(filas[0].top), n: filas.length,
+                       tapadas: filas.filter((r) => r.top < h.bottom - 1 && h.top < r.bottom - 1).length }; }""")
+            if m['n'] != 4 or abs(m['nombre']) > 1 or m['cabeza'] > m['primera'] + 1 or m['tapadas']:
+                fallos.append(f'{donde}: el nombre no está arriba o tapa filas ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-corta.png')
+        except Exception as e:
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
 def comprobar_cerca_sin_tus(pag, con_ubicacion, lengua, capturas=None):
     """F2 (#159): Cerca ya no trae «Tus paradas» arriba; una guardada que está cerca sale en su posición con la ★ llena (y se quita
     desde ahí sin recargar); sin ubicación, no hay lista y «Ver tus favoritos» lleva a Favoritos."""
@@ -5404,6 +5440,7 @@ def main(argv=None) -> int:
             fallos += comprobar_ficha_con_panel(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_enlace_parada_visible(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_ficha_suelta_cabe(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_ficha_corta_arriba(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)

@@ -27,6 +27,15 @@ class TestCabeceraFijaYMuestras(unittest.TestCase):
         self.assertTrue(any(re.search(r'top:\s*0', c) and 'background' in c for c in fijas),
                         'arriba del todo y con fondo: las filas pasan por debajo, no se ven a través')
 
+    def test_la_cabecera_solo_es_fija_cuando_la_ventana_desplaza(self):
+        # Probador de #426: en una parada de 4 líneas (sin desplazamiento) el `sticky` se medía contra el mapa y el nombre bajaba al
+        # final de la ventana, tapando la última fila. Solo con `leaflet-popup-scrolled` (o con el tope de la ficha con bus)
+        fijas = [sel for sel, cuerpo in re.findall(r'([^{}]+)\{([^{}]*)\}', re.sub(r'/\*.*?\*/', '', CSS, flags=re.S))
+                 if 'h3' in sel and '.parada-card' in sel and re.search(r'position:\s*sticky', cuerpo)]
+        self.assertTrue(fijas, 'hay cabecera fija')
+        for sel in fijas:
+            self.assertIn('leaflet-popup-scrolled', sel, f'la cabecera fija, solo en la ventana que desplaza: {sel.strip()}')
+
     def test_la_fila_con_el_foco_no_queda_bajo_la_cabecera_fija(self):
         # Revisor de #426 (WCAG 2.4.11): al subir con Shift+Tab, el navegador dejaba la fila enfocada entera bajo el nombre y la ★.
         # Un `sticky` lleva su `scroll-padding` en el contenedor que desplaza; el humo lo recorre con el teclado
