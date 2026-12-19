@@ -4,6 +4,31 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.6] · 19/12/2026 · Textos en ficheros por idioma
+- Cambio interno sin nada visible: los textos en euskera y en inglés pasan a sus propios ficheros. Así se pueden seguir añadiendo frases, porque el catálogo único había llegado a su tope de tamaño (#424).
+
+## [0.98.5] · 19/12/2026 · Con la ubicación aproximada, sin cifras inventadas
+- Cuando la app solo sabe tu zona (±5 km), Cerca enseña las paradas sin metros ni minutos a pie, y en el viaje el primer tramo dice «A pie → parada» sin cifras. Ir andando dice solo «A pie», sin hora de llegada. Con la posición precisa o un lugar elegido, todo sigue igual (#368).
+
+## [0.98.4] · 19/12/2026 · La declaración de accesibilidad dice la verdad sobre el foco
+- La declaración de accesibilidad dice qué se comprueba con el teclado: que el foco no queda tapado dentro de cada pantalla. También sigue diciendo como «(pendiente)» que el foco puede acabar detrás de una pantalla abierta o en marcas del mapa tapadas (#306).
+- Las pruebas automáticas recorren cada pantalla con el teclado y fallan si el foco queda tapado.
+
+## [0.98.3] · 19/12/2026 · El viaje se ve entero aunque falte la ubicación
+- Al buscar un viaje sin la ubicación activada, el mapa encuadra la salida y el destino a lo ancho, en vez de dejarlos debajo de la hoja o de abrir un mapa vacío muy de cerca. Pasaba sobre todo en euskera en móviles estrechos, con el botón «Aktibatu kokapena» más ancho (#391).
+
+## [0.98.2] · 19/12/2026 · La salida y el destino se distinguen
+- Al elegir en el mapa, la salida dice «Desde dónde» y «Salgo de aquí», con chincheta verde y un círculo. El destino dice «A dónde» y «Voy aquí», con chincheta roja y un cuadrado. Los mismos símbolos marcan los extremos del viaje (#410, punto 3).
+- Con un viaje abierto, los buses del fondo se quedan en puntos sin número. Atenuados no se leían, y así el viaje destaca. Sin viaje vuelven los números y la leyenda.
+
+## [0.98.1] · 19/12/2026 · «Cómo instalarla» en Información
+- Información explica cómo añadir la app a la pantalla de inicio en iPhone (Safari) y en Android (Chrome), en castellano, euskera e inglés. En iPhone avisa de que, si no ves «Compartir», abras antes el menú «⋯», como pasa desde iOS 26 (parte de #331).
+- Repaso de Información a 1280 px.
+
+## [0.98.0] · 19/12/2026 · Elegir en el mapa también el destino
+- En «¿A dónde vas?», la última fila de las sugerencias es «Elegir en el mapa», tanto en «Desde dónde» como en «A dónde». Se fija el destino en el mapa en dos toques (#410).
+- Si la búsqueda no encuentra nada, ya no se queda en blanco: dice «No lo encontramos» y ofrece elegir en el mapa.
+
 ## [0.97.0] · 19/12/2026 · La repetición dice claro que es una grabación
 - En el modo de repetición, una banda bajo la cabecera dice «Grabación, no es en directo», con el día y la franja grabados y la velocidad, en castellano, euskera e inglés. Sale en todas las pestañas y no la tapa nada (#317).
 - Los avisos de «Sin conexión» van en la misma banda.

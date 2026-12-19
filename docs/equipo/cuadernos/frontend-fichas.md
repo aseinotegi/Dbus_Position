@@ -7,27 +7,28 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 
 ## Cambios recientes y por qué
 - **Idioma sin recarga** (#400): `cambiarIdioma` cambia `idioma`/`DICCIONARIO` (`let`), vuelve a traducir lo fijo (`fijos`, con la
-  clave de cada texto y atributo) y lanza `garaiz:idioma`; cada vista repinta lo suyo (app.js, hoja, Información, bienvenida). La
-  recarga perdía la ubicación (Safari vuelve a pedir el permiso), lo abierto y el origen y destino. Texto nuevo que se ponga una vez
-  al arrancar: o lo recoge `traducirPagina` (si es una clave entera) o su módulo escucha `garaiz:idioma`.
-- **Líneas, #391**: «Cerca de ti» sin dato o sin ubicación es `<div class="vl-cerca" hidden>` y el refresco compara con
-  `cercaPintado` (PR A). Desde la parte E va **debajo de Horarios**: al llegar tarde bajaba 103 px los botones bajo el dedo.
-  Cada parada de «Todas las paradas» es un botón («Ver {p} en el mapa») → `verLineaEnMapa(d, 'completo', { parada })`, que
-  centra con `centrarEnVisible` (centrar.js) a zoom 17 al abrir y otra vez cuando la ficha ha cargado (crece y tapa la parada).
-  Atrás: capa `'parada-linea'`; la vista oculta pierde el scroll, así que se guarda y se repone, y el foco vuelve al botón.
+  clave de cada texto y atributo) y lanza `garaiz:idioma`; cada vista repinta lo suyo (recargar perdía ubicación y lo abierto). Texto
+  puesto al arrancar: o lo recoge `traducirPagina` (si es una clave entera) o su módulo escucha `garaiz:idioma`.
+- **Catálogo partido**: el motor en `i18n.js` y los textos en `i18n-eu.js` e `i18n-en.js` (scripts clásicos, cargados antes). Una clave
+  nueva va en los dos con la misma clave; las pruebas leen los tres con `texto_i18n()`, y los arneses de Node los cargan en ese orden.
+- **Líneas, #391**: «Cerca de ti» va debajo de Horarios (al llegar tarde bajaba los botones bajo el dedo). Cada parada de «Todas
+  las paradas» → `verLineaEnMapa(d, 'completo', { parada })`, centrada a zoom 17 al abrir y al cargar. Atrás: capa `'parada-linea'`;
+  el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **«Cómo de bien acertamos»** (#316): `precision-publica.json` del frontal es copia byte a byte del del evaluador (docs/ no se
   sirve; una prueba exige que sean idénticos). Valores en bruto, formato aquí; sin datos válidos la sección queda oculta. Se pide al
   abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
 - **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
-  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y siete limitaciones con su estado real. Si el humo deja
+  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y sus limitaciones con su estado real. Si el humo deja
   de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
-- **#306 aplazado**: rama `frontend/foco-tapado` sin PR; medir el foco tapado con `elementFromPoint`, no con la geometría.
+- **Foco tapado** (#306, #416): `comprobar_foco_tapado` tabula 8 pantallas desde dentro de cada panel con `elementFromPoint`. Desde
+  dentro no ve lo de detrás ni las marcas bajo la barra (probador): medir con Tab desde el principio antes de decir «comprobado».
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
-- **Accesibilidad para las tiendas** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), objetivos de 44×44 y contraste
-  (`comprobar_accesibilidad`, 390 y 1280 px, siete pantallas). Placas con `estiloPlaca`/`varsPlaca` de util.js (fondo oscurecido lo
-  justo y tinta por contraste WCAG, no por brillo: la 29 de Dbus llevaba blanco a 4,4:1). Bordes de control con `--borde-control`.
+- **Accesibilidad** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), 44×44 y contraste (`comprobar_accesibilidad`, 390 y 1280 px).
+  Placas con `estiloPlaca`/`varsPlaca` (tinta por contraste WCAG, no por brillo). Bordes de control con `--borde-control`.
+- **Cómo instalarla** (#331, e2): pasos de Safari y Chrome en Info, sin prometer lo que no hay (sin conexión, avisos, tiendas);
+  `TestComoInstalar331` exige el manifiesto `standalone`, sus iconos y el `apple-touch-icon`. A 1280 no hay nada que se salga.
 
 ## Trampas
 - **Pruebas en fichero propio**: `tests/operadores/dbus/test_frontal_*.py` (patrón de #391). El hook de zonas lee el `zonas.json`
@@ -37,7 +38,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
-- **Información no usa i18n.js** (HTML con `<span lang>`; i18n.js a 399/400): frases con ranuras `data-precision` por lengua. Nada de
+- **Información no usa el catálogo de i18n** (HTML con `<span lang>`): frases con ranuras `data-precision` por lengua. Nada de
   `<section>` dentro de `#vista-info` (test_frontal corta Información en el primer `</section>`), y en informacion.js solo
   `document.querySelector` y `globalThis.location?.` (su arnés no tiene más). Chromium no trae Intl para «eu»: fechas y números a mano.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no
@@ -47,11 +48,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   un popup de Leaflet (su × ya mide 44 px: la ★ lleva sitio a su derecha).
 - **Destino largo o corto** (#201): se compara `destinoCorto` (lo que se pinta). A 360 px cada salida con otro destino va en su
   línea (`apiladas`) y el título conserva al menos el 40 % de la fila (`comprobar_cerca_largos`).
-- **Avisos que flotan** (#429): la nota de ubicación no es modal; se cierra al tocar fuera o al irse el foco (`cerrarNota(false)`, sin
-  robarlo). Un aviso flotante nuevo hace lo mismo o deja libre lo tocable: si no, tapa la primera fila de Líneas o de Cerca.
+- **Avisos que flotan** (#429): la nota de ubicación se cierra al tocar fuera o al irse el foco (`cerrarNota(false)`); otro aviso igual.
 - **Favoritas** en tandas de 12 (#163: 422). **Foco al quitar**, nunca a `body` (#174). **Topes**: `app.js` 300 (lleno), el resto 400.
-- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)`: con parámetros por
-  defecto, `*_` en medio (en #316 me volvió a pasar en un guion de capturas).
+- **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`. `page.route` llama con `(route, request)` (#316).
+- **Lo que llega después** (#416, CI en rojo): antes de medir algo que llega por la red, `wait_for_function` hasta que esté pintado.
 
 ## Errores que no se repiten
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
@@ -76,5 +76,5 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   seguido, barra de seguir) cambian en el mismo PR.
 - Accesible en el móvil y no en el ordenador (#270): a ≥ 900 px el asa no lleva `aria-expanded`, nombre ni foco (`ponerAsa`).
 - Lo que se ve a la vez sale de la misma respuesta y del mismo cálculo (#208, #201: `destinoDelSentido` para las tres pantallas).
-- Recortar al leer lo guardado (o al importar un enlace): se perdían líneas sin aviso (#163). Leer sin tocar;
-  recortar solo al añadir.
+- Recortar al leer lo guardado o al importar un enlace perdía líneas sin aviso (#163): leer sin tocar; recortar al añadir.
+- Pasos de un sistema escritos de memoria (#417, probador): desde iOS 26 Safari esconde Compartir en «⋯». Contrastar con fuentes de la versión actual.

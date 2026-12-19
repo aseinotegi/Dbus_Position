@@ -12,13 +12,21 @@ from pathlib import Path
 
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
+# Catálogo de textos: el motor (i18n.js) y sus diccionarios por lengua, que index.html carga antes que él
+CATALOGO_I18N = ('i18n-eu.js', 'i18n-en.js', 'i18n.js')
+
+
+def texto_i18n():
+    """Los tres ficheros del catálogo, juntos: las pruebas de claves y traducciones valen para todos."""
+    return ''.join((FRONTAL / f).read_text(encoding='utf-8') for f in CATALOGO_I18N)
+
 
 MODULOS_R1 = ('vias.js', 'paradas.js', 'trenes.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'buhos.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js')   # R1 (#117): paradas, trenes y Cerca fuera de app.js
 
 
 def frontend_js():
-    """app.js y los módulos que cuelgan de él, juntos (menos i18n.js y planifica.js, que tienen sus propias pruebas)."""
-    return '\n'.join(f.read_text(encoding='utf-8') for f in sorted(FRONTAL.glob('*.js')) if f.name not in ('i18n.js', 'planifica.js'))
+    """app.js y los módulos que cuelgan de él, juntos (menos el catálogo de i18n y planifica.js, que tienen sus propias pruebas)."""
+    return '\n'.join(f.read_text(encoding='utf-8') for f in sorted(FRONTAL.glob('*.js')) if f.name not in ('planifica.js',) + CATALOGO_I18N)
 
 
 class TestEstilo(unittest.TestCase):
@@ -298,7 +306,7 @@ class TestPagina(unittest.TestCase):
         # no, saldría en castellano con la app en euskera sin que nadie lo note
         js = frontend_js()
         self.assertTrue(all((FRONTAL / m).exists() for m in MODULOS_R1), 'paradas, trenes y Cerca están en sus módulos')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         claves = set(re.findall(r"'([^']*)':\s*'", i18n.split('const EU = {')[1].split('};')[0]))
         usadas = set(re.findall(r"\btr?\('([^']+)'", js))
         for par in (re.findall(r"\btn\([^,]+,\s*'([^']+)',\s*'([^']+)'", js)
@@ -363,7 +371,7 @@ class TestPagina(unittest.TestCase):
         for texto in ("`Hizkuntza / Idioma / Language: ${IDIOMAS[idioma]}`", "e.key === 'Escape'", "boton.focus()", "e.preventDefault()",
                       "cambiarIdioma(b.dataset.idioma)"):
             self.assertIn(texto, js)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertIn("localStorage.setItem('plataforma.idioma', nuevo);", i18n, 'elegir guarda el idioma')
         self.assertNotIn('location.reload()', i18n, '#400: cambiar de idioma no recarga (perdía la ubicación en uso y lo abierto)')
         self.assertIn("localStorage.getItem('plataforma.idioma')", i18n, 'la detección automática no cambia')
@@ -412,14 +420,14 @@ class TestPagina(unittest.TestCase):
         self.assertIn('esc(textoAviso(a))', lista, 'el texto del operador se escapa')
         self.assertIn('rel="noopener"', lista)
         self.assertIn(r'/^https:\/\//.test(url)', lista, 'solo enlaces https')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ("'Avisos': 'Oharrak'", "'Más información':", "'{n} avisos':"):
             self.assertIn(clave, i18n)
 
     def test_ingles_completo_y_texto_grande(self):
         # Competencia C3 (8/12/2026): inglés para quien visita Gipuzkoa y texto grande, como Euskadi Go
         literal = r"'((?:[^'\\]|\\.)*)'"
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
 
         def claves(nombre):
             cuerpo = i18n.split(f'const {nombre} = {{')[1].split('\n};')[0]
@@ -590,7 +598,7 @@ const esperar = async () => { for (let i = 0; i < 200; i++) await pausa(); };
   const util = await import(`${dir}/util.js`);
   Object.assign(ctx, util);
   // Un módulo que aún no existe se salta: así las pruebas de #282 y #140 fallan sobre main por lo que miran, no por el fichero
-  for (const f of ['i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
+  for (const f of ['i18n-eu.js', 'i18n-en.js', 'i18n.js', 'estado.js', 'marca.js', 'carga.js', 'centrar.js', 'informacion.js', 'mapa.js', 'datos.js', 'movimiento.js', 'buses.js', 'vias.js', 'paradas.js', 'trenes.js', 'origen.js', 'capa.js', 'chincheta.js', 'cerca.js', 'salidas.js', 'seguimiento.js', 'lineasmapa.js', 'buhos.js', 'favoritas.js', 'horarios.js', 'lineas.js', 'bici.js', 'operadores.js', 'bienvenida.js', 'hoja.js', 'trazados.js', 'tusparadas.js', 'pilas.js', 'seguir.js', 'favoritos.js', 'barra.js', 'app.js']) {
     if (!fs.existsSync(`${dir}/${f}`)) continue;
     const cod = (f === 'app.js' ? "'use strict';" : '') + fs.readFileSync(`${dir}/${f}`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{[^}]*\} from .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(cod, ctx, { filename: f });
@@ -731,7 +739,7 @@ const tDe = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] },
     document: { documentElement: { dataset: {}, classList: { add() {} } } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(dir + '/i18n.js', 'utf8') + '\nglobalThis.__t = t;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(dir + '/' + f, 'utf8')).join('') + '\nglobalThis.__t = t;', ctx);
   return ctx.__t;
 };
 const AHORA = Date.parse('2026-12-14T10:00:00Z');
@@ -1093,6 +1101,7 @@ const rec = { puntos: [[43, -2], [43, -1.99], [43.01, -1.99]], acum: [0, 1000, 2
 r.puntoEn = [u.puntoEn(rec, -5), u.puntoEn(rec, 500), u.puntoEn(rec, 1500), u.puntoEn(rec, 9999)];
 r.rumboEn = [Math.round(u.rumboEn(rec, 500)), Math.round(u.rumboEn(rec, 1500))];
 r.tramo = u.tramoEntre(rec, 500, 1500);
+r.extremos = ['origen', 'destino', 'otro'].map((p) => u.svgExtremo?.(p) ?? null);
 console.log(JSON.stringify(r));
 """
 
@@ -1174,7 +1183,7 @@ class TestDatosYFuentes312(unittest.TestCase):
 
     def test_el_pie_del_mapa_nombra_el_catalogo_y_lleva_a_datos_y_fuentes(self):
         mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
         self.assertIn("`<a href=\"#\" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`", mapa)
         self.assertIn('addAttribution(credito', mapa)
@@ -1245,13 +1254,13 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
     TEXTOS = {
         'es': ('Accesibilidad', ('nivel AA de las pautas WCAG 2.1', 'No es una certificación', 'axe (reglas WCAG 2.1 A y AA)',
                                  '44 × 44 px', 'un agente de IA', 'VoiceOver, TalkBack', 'usan Chromium', 'solo la ha probado el autor, a mano', 'alto contraste', 'se pisan',
-                                 'letra del sistema muy grande', 'tapen el elemento enfocado (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
+                                 'letra del sistema muy grande', 'dentro de cada pantalla', 'marcas del mapa bajo la cabecera o la barra de pestañas (pendiente)', 'último GPS', 'sin un borde con contraste suficiente')),
         'eu': ('Irisgarritasuna', ('WCAG 2.1 jarraibideen AA maila', 'Ez da ziurtagiri bat', 'axe tresna erabiliz (WCAG 2.1 A eta AA arauak)',
                                    '44 × 44 px', 'IA agente batek', 'VoiceOver, TalkBack', 'Chromium erabiltzen', 'egileak bakarrik probatu du, eskuz', 'kontraste handiko', 'elkarren gainean',
-                                   'letra oso handia', 'ez estaltzea (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
+                                   'letra oso handia', 'pantaila bakoitzaren barruan', 'fitxen barraren azpian dauden mapako marketan (egiteke)', 'azken GPSa non jaso zen', 'kontraste nahikoko ertzik gabe')),
         'en': ('Accessibility', ('level AA of the WCAG 2.1 guidelines', 'This is not a certification', 'axe tool (WCAG 2.1 A and AA rules)',
                                  '44 × 44 px', 'an AI agent', 'VoiceOver, TalkBack', 'use Chromium', 'only the author has tried it, by hand', 'high-contrast', 'talk over each other',
-                                 'very large system text', 'hide the focused element (pending)', 'last GPS fix', 'without a border of enough contrast')),
+                                 'very large system text', 'within each screen', 'map markers under the header or the tab bar (pending)', 'last GPS fix', 'without a border of enough contrast')),
     }
     # Lo que no se puede afirmar: ninguna conformidad ni certificación, ni normas citadas como obligación
     PROHIBIDO = re.compile(r'\b(cumple|conforme|conformidad|certificad|certifica |accesible al 100|betetzen|ziurtatu|complies|compliant|'
@@ -1279,6 +1288,9 @@ class TestDeclaracionAccesibilidad315(unittest.TestCase):
         self.assertIn('(mínimo 44×44)', humo)
         self.assertRegex(humo, r"for idioma in|--lengua', default='es', choices=\['es', 'eu', 'en'\]")
         self.assertRegex(humo, r'for ancho in \(a\.ancho, 1280\):\s+# #139')
+        # #306: dice que se comprueba el foco tapado dentro de cada pantalla; si el humo deja de hacerlo, mentiría. Desde el
+        # principio del documento aún falla (probador de #416): esa limitación sigue en la lista, «(pendiente)»
+        self.assertIn('fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho', humo)
 
 
 class TestInformacionJs(unittest.TestCase):
@@ -1693,6 +1705,22 @@ class TestUtilJs(unittest.TestCase):
         self.assertAlmostEqual(medio[1], -1.995)
         self.assertEqual(despues, [43.01, -1.99])
         self.assertAlmostEqual(tramo2[0], 43.005)
+
+    def test_salida_y_destino_del_viaje_se_distinguen_por_forma_y_color(self):
+        # #410 (3): no solo el color. ● verde la salida (como «Desde dónde»), ■ rojo el destino (como «A dónde»); un trazo (path) en los dos
+        origen, destino, otro = self.s['extremos']
+        self.assertTrue(origen and destino, 'util.js da el dibujo de los extremos del viaje')
+        forma = lambda svg: re.search(r'<path d="([^"]+)"', svg).group(1)
+        self.assertEqual(forma(origen).count('a8 8 '), 2, f'la salida es un círculo: dos arcos ({forma(origen)})')
+        self.assertRegex(forma(destino), r'^M[\d.]+ [\d.]+h[\d.]+v[\d.]+H[\d.]+z$', f'el destino es un cuadrado ({forma(destino)})')
+        self.assertNotEqual(forma(origen), forma(destino))
+        color = lambda svg: re.search(r'fill="(#[0-9a-f]{6})"', svg).group(1)
+        self.assertEqual((color(origen), color(destino)), ('#2e7d32', '#c62828'))
+        self.assertEqual(otro, origen, 'un valor raro dibuja la salida, no nada')
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        for llamada in ("'origen');", "'destino');"):
+            self.assertEqual(js.count(llamada), 2, f'los extremos del viaje usan esas formas, sin opción abierta y con ella ({llamada})')
+        self.assertIn('html: svgExtremo(para)', js)
 
     def test_rumbo_y_tramo_en_el_recorrido(self):
         self.assertEqual(self.s['rumboEn'][1], 0)
@@ -2244,7 +2272,7 @@ class TestListaDePilaJs(unittest.TestCase):
         self.assertIn('Abrir la parada: ', self.s['uls'][0])
 
     def test_la_cadena_nueva_esta_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave, eu, en in (('{n} paradas aquí', '{n} geltoki hemen', '{n} stops here'),
                               ('{n} paradas aquí: {lista}', '{n} geltoki hemen: {lista}', '{n} stops here: {lista}')):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
@@ -2684,7 +2712,7 @@ class TestBiciOperadoresJs(unittest.TestCase):
         # El comportamiento (visible, de 44 px y sin solaparse en cada vista) lo exige el humo en un navegador real
         mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
         self.assertIn("attributionControl.setPosition('topright')", mapa, 'la «i» va arriba, donde no la tapan hojas ni fichas')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertIn("'Mapa ©': 'Map ©'", i18n)
 
     def test_trazados_espera_creciente_con_tope_y_paradas_de_la_linea(self):
@@ -2778,7 +2806,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertIn('r.status === 503', lineas)
         self.assertNotIn('7 días', lineas)
         self.assertNotIn('fechaLocal', lineas)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ("'Sin servicio hoy · horario del {d}'", "'Esta línea no tiene servicio en los próximos días.'", "'Estamos preparando la línea: vuelve a intentarlo en un momento.'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
@@ -2788,7 +2816,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertIn("t('Búhos')", lineas)
         self.assertIn('htmlNotaBuho(d)', lineas)
         self.assertIn('esBuho(l)', (FRONTAL / 'favoritas.js').read_text(encoding='utf-8'))
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ("'Búhos'", "'Solo madrugadas de fin de semana y festivos'", "'Próximo servicio: {d}'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
@@ -2943,7 +2971,7 @@ class TestTusParadasJs(unittest.TestCase):
         self.assertLess(favoritos.index('id="fav-paradas"'), favoritos.index('id="fav-lineas"'), 'paradas primero, líneas después')
 
     def test_tus_paradas_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Tus paradas', 'Quitar de tus paradas', 'Añadir a tus paradas', 'Máximo {n} paradas guardadas', 'Sin salidas próximas',
                       'No se pudo guardar la parada en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
@@ -3373,7 +3401,7 @@ class TestSeguirJs(unittest.TestCase):
         self.assertEqual(self.s['favoritos']['cercaFocoPropio'], 'fila', 'una fila oculta de Favoritos con el mismo viaje no roba el foco de Cerca')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Ver en el mapa: {fila}', 'Abrir la parada: {fila}', 'Ya ha pasado · seguir el siguiente ({n} min)', 'Ya ha pasado',
                       'Sin posición en directo · según horario {hora}', 'Sin posición en directo · según horario'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
@@ -3523,7 +3551,7 @@ class TestFavoritasPreparacion(unittest.TestCase):
         self.assertEqual(self.s['unir'], ['L1', 'L2', 'L3'])
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Máximo {n} líneas guardadas', 'No se pudo guardar la línea en este móvil'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
@@ -3876,7 +3904,7 @@ class TestFavoritosJs(unittest.TestCase):
         self.assertNotIn('cerca-tus', html, 'Cerca ya no trae «Tus paradas» arriba')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Favoritos', 'Toca la ★ en una parada para tenerla aquí.', 'Toca la ★ en la ficha de una línea para tenerla aquí.', 'Viendo en el mapa',
                       'Ver tus favoritos', 'Tus paradas y líneas guardadas están ahora en Favoritos', 'Ver', 'Deshacer', 'Parada quitada', 'Línea quitada',
                       'No caben {n} más: máximo {max} líneas.'):
@@ -3891,7 +3919,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
   globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 };
@@ -4121,7 +4149,7 @@ class TestFavoritosRevision(unittest.TestCase):
 
     def test_el_vacio_total_lleva_titulo_frase_y_dos_botones(self):
         vacio = self.s['vacioTotal']
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertEqual(re.findall(r'<button class="([\w-]+)" data-ir="(\w+)">([^<]+)</button>', vacio),
                          [('boton-verde', 'cerca', 'Ver paradas cerca'), ('boton-borde', 'lineas', 'Ver líneas')], 'el primario abre Cerca; el secundario, Líneas')
         self.assertIn('<h2 tabindex="-1">Aquí estarán tus paradas y tus líneas</h2>', vacio)
@@ -4380,7 +4408,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8'), ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join(''), ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
 };
 poner('es');
@@ -4607,7 +4635,7 @@ RETIRADOS_386 = ('cerca-donde', 'cerca-usar-yo', 'cerca-reintentar', 'cerca-acci
 def sin_retirados_386(prueba, motivo):
     html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
     prueba.assertEqual([x for x in RETIRADOS_386 if f'id="{x}"' in html], [], motivo)
-    i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+    i18n = texto_i18n()
     prueba.assertEqual([x for x in ('Usar mi ubicación', 'Volver a buscar mi ubicación') if f"'{x}':" in i18n], [], motivo)
 
 
@@ -4848,7 +4876,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8'), ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join(''), ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
 };
 poner('es');
@@ -5608,9 +5636,9 @@ class TestOrigenUnico295(unittest.TestCase):
                          'un «no» del navegador (error 1) la olvida: la siguiente vez, el botón')
 
     def test_los_textos_de_la_pila_294_estan_en_las_tres_lenguas(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         # #349 C: el selector viejo se fue (sus textos, también); quedan los de la chincheta y la zona aproximada
-        for clave in ('Confirmar', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
+        for clave in ('Salgo de aquí', 'Voy aquí', 'Junto a {parada}', 'Punto del mapa', 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'Afinar'):
             for nombre in ('EU', 'EN'):
                 cuerpo = i18n.split(f'const {nombre} = {{')[1].split('\n};')[0]
                 self.assertIn(f"'{clave}':", cuerpo, f'{clave} en {nombre}')
@@ -5622,7 +5650,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
   globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 };
@@ -5964,7 +5992,7 @@ class TestEnElMapaF5(unittest.TestCase):
         self.assertEqual(en['nota'], 'Choose which ones to show on the map. With none, the map shows everything.')
         self.assertEqual((eu['quitar'], en['quitar']), ('Kendu mapatik: 29, 9', 'Remove from the map: 29, 9'))
         self.assertEqual((eu['toast'], en['toast']), ('Mapak dena erakusten du berriro', 'The map shows everything again'))
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertNotIn("'Oculta':", i18n)
         self.assertNotIn("'Tus líneas ›':", i18n)
 
@@ -5984,7 +6012,7 @@ const raiz = process.argv[2];
 const poner = (lengua) => {
   const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? lengua : null) }, navigator: { languages: [lengua] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+  vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
   globalThis.t = (k, p) => ctx.t(k, p);
   globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 };
@@ -6385,7 +6413,7 @@ class TestADondeVas203(unittest.TestCase):
         self.assertIn('&lt;i&gt;', calle)
         for h in self.s['sug']:
             self.assertNotRegex(h, '[\U0001F300-\U0001FAFF☀-➿]', 'sin emojis como iconos')
-        self.assertEqual(self.s['recuento'], ['Sin resultados. Prueba con otro nombre.', '1 resultado', '4 resultados'])
+        self.assertEqual(self.s['recuento'], ['No lo encontramos', '1 resultado', '4 resultados'], '#410: sin resultados, «No lo encontramos»')
         self.assertEqual(self.s['constantes'], [250, 2, 6, 7])
 
     def test_a_donde_vas_esta_arriba_en_cerca_y_planifica_ya_no_engancha_la_pestana(self):
@@ -6416,7 +6444,7 @@ class TestADondeVas203(unittest.TestCase):
         self.assertIn("t('Salir ahora')", js)
 
     def test_los_textos_fijos_de_a_donde_vas_estan_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         eu, en = (i18n.split(f'const {d} = {{')[1].split('\n};')[0] for d in ('EU', 'EN'))
         for texto in ('¿A dónde vas?', 'Borrar el destino', 'Cuándo', 'Salir ahora', 'Listo', 'Dentro de 30 minutos',
                       'Dentro de 1 hora', 'Salir a las…', 'Hora de salida', 'Ver el primero del día siguiente', 'Desde', 'Día'):
@@ -6545,7 +6573,7 @@ const dir = process.argv[2];
 const caja = { localStorage: { getItem: () => null }, navigator: { languages: ['es'] },
   document: { documentElement: { classList: { add() {} }, dataset: {} } } };
 vm.createContext(caja);
-vm.runInContext(readFileSync(dir + '/i18n.js', 'utf8') + '\n;globalThis.__dic = { eu: EU, en: EN };', caja);
+vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => readFileSync(dir + '/' + f, 'utf8')).join('') + '\n;globalThis.__dic = { eu: EU, en: EN };', caja);
 const DIC = { es: {}, ...caja.__dic };
 globalThis.idioma = 'es';
 globalThis.t = (k, p) => { let s = DIC[globalThis.idioma][k] || k; if (p) s = s.replace(/\{(\w+)\}/g, (_, a) => p[a] ?? ''); return s; };
@@ -6797,7 +6825,7 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertIn('pintarFilas();', cuerpo, '#400: las filas, en una función que también usa el cambio de idioma')
         filas = re.search(r'function pintarFilas\(\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = v.datos.itinerarios;', filas, 'las filas salen de la lista ordenada que guarda pintar')
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', filas)
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`)', filas)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
@@ -7130,18 +7158,19 @@ const L = { divIcon: (o) => o, marker: (ll) => ({ setLatLng() { return this; }, 
   addTo() { return this; }, getElement: () => null, remove() {} }) };
 Chincheta.iniciar({ estado, L, mapa, candidatos: () => candidatos, doc, reloj: () => ahora });
 const abridor = nuevo('adv-mapa');
-function abrir(inicial = null, z = 16) {
+function abrir(inicial = null, z = 16, para = undefined) {
   const r = { confirmado: null, cancelado: 0, ubicacion: 0 };
   centro = { lat: 43.3183, lng: -1.9812 }; zoom = z; movido = false; candidatos = []; guardados.length = 0; vista = 'cerca'; vistas.length = 0;
   doc.activeElement = abridor;
   const t0 = performance.now();
-  r.control = Chincheta.elegir({ inicial, alConfirmar: (p) => { r.confirmado = { p, n: p.nombre }; }, alCancelar: () => { r.cancelado++; }, alUsarUbicacion: () => { r.ubicacion++; } });
+  r.control = Chincheta.elegir({ inicial, ...(para ? { para } : {}), alConfirmar: (p) => { r.confirmado = { p, n: p.nombre }; }, alCancelar: () => { r.cancelado++; }, alUsarUbicacion: () => { r.ubicacion++; } });
   r.ms = performance.now() - t0;
   return r;
 }
 const leer = (r) => { const p = pinEl(); return { abierta: Chincheta.abierta(), barra: !el('chincheta-barra').hidden, texto: el('chincheta-texto').textContent,
   desactivado: el('chincheta-confirmar').ariaDisabled === 'true', pin: !!p, punta: p ? { x: parseFloat(p.style.left), y: parseFloat(p.style.top) } : null,
-  confirmado: r.confirmado, cancelado: r.cancelado, ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta'), zoom }; };
+  confirmado: r.confirmado, cancelado: r.cancelado, ubicacion: r.ubicacion, guardados: guardados.length, clase: doc.clases.has('con-chincheta'), zoom,
+  para: el('chincheta-para').textContent, boton: el('chincheta-confirmar').textContent, forma: p ? `${p.className}|${p.lastChild?.innerHTML}` : null }; };
 const confirmar = () => el('chincheta-confirmar').onclick();
 const out = {};
 
@@ -7234,6 +7263,21 @@ estado.yo = { lat: 43.318, lon: -1.981, precision: 12, simulada: false, t: Date.
 await espera(600);
 out.ubicacionPrecisa = leer(r);
 estado.yo = null;
+// 7b. #410: eligiendo el destino, ⌖ no lo cierra ni usa la ubicación (sería tomar «aquí» como destino)
+r = abrir(null, 16, 'destino');
+lanzar('click', 0, 0, { closest: (q) => (q.includes('btn-ubicacion') ? {} : null) });
+estado.yo = { lat: 43.318, lon: -1.981, precision: 12, simulada: false, t: Date.now() };
+await espera(600);
+out.ubicacionDestino = leer(r);
+estado.yo = null;
+Chincheta.cerrar();
+// 7c. #410: elegir la salida y elegir el destino se distinguen en la barra, el botón y la forma de la chincheta
+r = abrir();
+out.paraOrigen = leer(r);
+Chincheta.cerrar();
+r = abrir(null, 16, 'destino');
+out.paraDestino = leer(r);
+Chincheta.cerrar();
 // 8. Cambiar de pestaña cierra como «Cancelar», sin guardar nada
 r = abrir();
 doc.body.dataset.vista = 'mapa';
@@ -7550,6 +7594,24 @@ class TestChinchetaCentrada386(unittest.TestCase):
         self.assertEqual((p['ubicacion'], p['cancelado']), (1, 0), 'y se usa la ubicación (alUsarUbicacion)')
         self.assertIsNone(p['confirmado'])
 
+    def test_eligiendo_el_destino_la_ubicacion_no_cierra_la_chincheta(self):
+        d = self.s['ubicacionDestino']
+        self.assertTrue(d['abierta'] and d['pin'], f'eligiendo el destino, ⌖ con ubicación precisa no cierra la chincheta ({d})')
+        self.assertEqual((d['ubicacion'], d['confirmado']), (0, None), 'ni usa la ubicación como destino')
+
+    def test_origen_y_destino_se_distinguen_en_barra_boton_y_forma(self):
+        o, d = self.s['paraOrigen'], self.s['paraDestino']
+        self.assertEqual((o['para'], o['boton']), ('Desde dónde', 'Salgo de aquí'), f'eligiendo la salida ({o})')
+        self.assertEqual((d['para'], d['boton']), ('A dónde', 'Voy aquí'), f'eligiendo el destino ({d})')
+        self.assertTrue(o['forma'] and d['forma'], 'las dos chinchetas se dibujan')
+        self.assertIn('chincheta-origen', o['forma'])
+        self.assertIn('chincheta-destino', d['forma'])
+        # forma, no solo color: la marca blanca es un círculo en la salida y un cuadrado en el destino
+        self.assertIn('<circle', o['forma'])
+        self.assertNotIn('<rect', o['forma'])
+        self.assertIn('<rect', d['forma'])
+        self.assertNotIn('<circle', d['forma'])
+
     def test_cambiar_de_pestana_cierra_como_cancelar_sin_guardar(self):
         v = self.s['pestana']
         self.assertFalse(v['abierta'] or v['barra'] or v['pin'] or v['clase'], v)
@@ -7865,7 +7927,7 @@ const fs = await import('fs'), vm = await import('vm');
 const raiz = process.argv[2];
 const ctx = { localStorage: { getItem: (k) => (k === 'plataforma.idioma' ? 'es' : null) }, navigator: { languages: ['es'] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(raiz + '/i18n.js', 'utf8') + '\nthis.__tn = tn;', ctx);
+vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => fs.readFileSync(raiz + '/' + f, 'utf8')).join('') + '\nthis.__tn = tn;', ctx);
 globalThis.t = (k, p) => ctx.t(k, p);
 globalThis.tn = (n, a, b, p) => ctx.__tn(n, a, b, p);
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -8524,7 +8586,7 @@ class TestCercaReposo349(unittest.TestCase):
         self.assertIn("nota.classList.toggle('sr', callada)", cerca, 'desde tu ubicación la nota («Cerca de ti») solo la oye el lector')
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('Mostrar la lista', 'Ampliar la lista', 'Recoger la lista', 'a {h}', '{h} a pie'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
 
@@ -8545,7 +8607,7 @@ const mem = (inicial = {}) => { const m = { ...inicial }; return { getItem: (k) 
 globalThis.localStorage = mem();
 const els = {}, enfocados = [];
 const clases = () => { const c = new Set(); return { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x), toggle: (x, f) => (f ? c.add(x) : c.delete(x)) }; };
-const OCULTOS = ['adv-cerrar', 'adv-fijas', 'adv-yo', 'od-mapa', 'adv-sug-desde', 'adv-sug-hasta'];
+const OCULTOS = ['adv-cerrar', 'adv-fijas', 'adv-fijas-hasta', 'adv-yo', 'od-mapa', 'adv-sug-desde', 'adv-sug-hasta'];
 // Los botones del historial salen de su HTML (data-i), con sus oyentes
 const botonesDe = (n) => (n.botones = [...n.innerHTML.matchAll(/data-i="(\d+)"/g)].map((m) => ({ dataset: { i: m[1] }, oyentes: {}, addEventListener(e, f) { this.oyentes[e] = f; } })));
 const nodo = (id) => (els[id] ||= { id, dataset: {}, oyentes: {}, hidden: OCULTOS.includes(id), inert: false, value: '', textContent: '', innerHTML: '', scrollTop: 0, classList: clases(),
@@ -8554,7 +8616,7 @@ const nodo = (id) => (els[id] ||= { id, dataset: {}, oyentes: {}, hidden: OCULTO
   select() {}, getBoundingClientRect: () => ({ top: 0, bottom: 0 }), closest: () => null });
 const disparar = (id, ev, e = {}) => (nodo(id).oyentes[ev] || []).forEach((f) => f({ preventDefault() {}, ...e }));
 // Las listas del panel (Escape las mira): las fijas de Origen también llevan la clase `lugar-lista`
-const LISTAS = { 'adv-fijas': 'lugar-lista adv-fijas', 'adv-sug-desde': 'lugar-lista', 'adv-sug-hasta': 'lugar-lista' };
+const LISTAS = { 'adv-fijas': 'lugar-lista adv-fijas', 'adv-fijas-hasta': 'lugar-lista adv-fijas', 'adv-sug-desde': 'lugar-lista', 'adv-sug-hasta': 'lugar-lista' };
 const conClase = (sel) => { const [, cls, no] = sel.match(/^#adv \.([\w-]+)(?::not\(\.([\w-]+)\))?$/) || [];
   return cls ? Object.entries(LISTAS).filter(([, c]) => c.split(' ').includes(cls) && !(no && c.split(' ').includes(no))).map(([id]) => nodo(id)) : []; };
 globalThis.document = { body: { dataset: { vista: 'cerca' } }, activeElement: null, querySelector: (s) => nodo(s.replace('#', '')), querySelectorAll: conClase };
@@ -8725,6 +8787,7 @@ disparar('adv-yo', 'click');
 r.fijas.trasFila = { campo: nodo('adv-desde').value, foco: document.activeElement?.id, pide: pideTipo(), ...fijas() };
 nodo('adv-hasta').focus();
 r.fijas.enDestino = fijas();
+r.fijas.mapaDestino = !nodo('adv-fijas-hasta').hidden;
 // 13) El historial en reposo: hasta 3, los recientes y luego las paradas guardadas (★), sin repetir y sin «Borrar recientes»; tocar uno abre el viaje
 globalThis.localStorage.setItem(od.CLAVE_DESTINOS, JSON.stringify([d('Anoeta', 7)]));
 guardadasFav = [{ nombre: 'Boulevard', lat: 43.3215, lon: -1.985 }, { nombre: 'Anoeta', lat: 43.3, lon: -1.97 }, { nombre: 'Gros', lat: 43.32, lon: -1.97 }, { nombre: 'Egia', lat: 43.31, lon: -1.97 }];
@@ -8834,6 +8897,36 @@ const vaciar = (texto) => { nodo('adv-desde').focus(); escribir(texto); disparar
   return { campo: nodo('adv-desde').value, vale: !!panel.origenParaPedir(), abierto: panel.abierto() }; };
 r.vaciar = { vacio: vaciar(''), espacios: vaciar('  '), escrito: vaciar('Amara') };
 escribir(od.textoOrigen(og.origenDe(estado), nombreLugar));
+// 20) #410: «Elegir en el mapa» también en «A dónde» (como Uber): tocar el campo (1) y la fila (2) abre la chincheta para el destino, sin
+// origen inicial; lo confirmado es el destino (el origen no cambia) y abre el viaje; fuera de Gipuzkoa, el aviso va a Destino y nada cambia
+{
+  disparar('adv-cerrar', 'click');
+  estado.puntoCerca = null; estado.modoOrigen = null; estado.yo = null; estado.aprox = null; viaje = false;
+  for (const conYo of [false, true]) {
+    if (conYo) { estado.modoOrigen = 'gps'; estado.yo = { lat: 43.3183, lon: -1.9812, simulada: false }; globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN }); }
+    nodo('adv-hasta').focus();                                     // toque 1
+    const fila = !nodo('adv-fijas-hasta').hidden;
+    llamada = null; disparar('adv-mapa-hasta', 'click');           // toque 2
+    const abre = llamada && { para: llamada.para, inicial: llamada.inicial, usarUbicacion: llamada.alUsarUbicacion };
+    const antesOrigen = nodo('adv-desde').value, n = viajes.length, nElegidos = elegidos.length;
+    llamada?.alConfirmar?.({ lat: 40.4, lon: -3.7, nombre: 'Fuera de Gipuzkoa', parada: null, origen: 'mapa' });
+    const fuera = { aviso: nodo('adv-n-hasta').textContent, viajes: viajes.length - n };
+    nodo('adv-n-hasta').textContent = '';
+    llamada = null; disparar('adv-mapa-hasta', 'click');
+    llamada?.alConfirmar?.({ lat: 43.3216, lon: -1.9851, nombre: 'Junto a Boulevard', parada: 'Boulevard', origen: 'parada' });
+    viaje = true; panel.dejarDeEditar();                           // planifica.js abre el viaje: la caja se pliega
+    r[conYo ? 'destinoMapaConYo' : 'destinoMapa'] = { fila, abre, fuera, viajes: viajes.slice(n), hasta: nodo('adv-hasta').value,
+      origen: [antesOrigen, nodo('adv-desde').value], elegidosOrigen: elegidos.length - nElegidos, filaConViaje: !nodo('adv-fijas-hasta').hidden };
+    viaje = false; disparar('adv-cerrar', 'click');
+  }
+  // Escribir otro destino con un viaje abierto lo cierra (y su edición, que suelta el campo): la fila del mapa sigue con Destino
+  viaje = true; nodo('adv-hasta').focus(); panel.dejarDeEditar({ foco: false });
+  viaje = false;                                                   // planifica.js cierra el viaje al escribir (salir)
+  nodo('adv-hasta').value = 'zzqx'; disparar('adv-hasta', 'input');
+  r.destinoMapaEscribiendo = !nodo('adv-fijas-hasta').hidden;
+  viaje = false; nodo('adv-hasta').value = ''; disparar('adv-cerrar', 'click');
+  estado.modoOrigen = null; estado.yo = null; globalThis.dispatchEvent({ type: od.EVENTO_ORIGEN });
+}
 // 19) #400: el idioma cambia sin recargar (`garaiz:idioma`). Con tu ubicación, Origen pasa a decir «Uneko kokapena» y el origen sigue
 // valiendo (la guarda de #361 no lo toma por algo escrito); lo escrito sin elegir se queda tal cual, y sigue anulando el origen
 {
@@ -8939,7 +9032,7 @@ class TestDeDondeADonde349(unittest.TestCase):
     def test_toca_el_mapa_usa_la_chincheta_y_solo_vale_lo_que_confirma_la_persona(self):
         s = self.s
         self.assertTrue(s['conChincheta'], 'con la chincheta, «Toca el mapa»')
-        self.assertEqual(s['firma'], ['alCancelar', 'alConfirmar', 'alUsarUbicacion', 'inicial'], 'Chincheta.elegir({ inicial, alConfirmar, alCancelar, alUsarUbicacion }) (#355)')
+        self.assertEqual(s['firma'], ['alCancelar', 'alConfirmar', 'alUsarUbicacion', 'inicial', 'para'], 'Chincheta.elegir({ inicial, para, alConfirmar, alCancelar, alUsarUbicacion }) (#355, #410)')
         # #386/#390: la chincheta sale ya en el centro y empieza en el origen actual (aquí, la zona aproximada de «Afinar»)
         self.assertEqual(s['inicial'], {'lat': 43.3, 'lon': -1.98}, 'el origen actual, de inicial')
         self.assertEqual(s['fueraDeGipuzkoa']['elegidos'], 0)
@@ -8993,12 +9086,40 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertRegex(css, r'\.adv-reciente \{[^}]*min-height: 44px')
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
-        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Seleccionar en el mapa', 'Confirmar', 'Destinos recientes',
+        i18n = texto_i18n()
+        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Salgo de aquí', 'Voy aquí', 'Destinos recientes',
                       'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
         self.assertNotIn("'Dinos dónde estás para ver paradas':", i18n, '#391: el enlace se fue y su texto con él')
+
+    def test_el_destino_se_elige_en_el_mapa_en_dos_toques_con_y_sin_ubicacion(self):
+        for clave in ('destinoMapa', 'destinoMapaConYo'):
+            x = self.s[clave]
+            self.assertTrue(x['fila'], f'{clave}: #410, tocar «A dónde» enseña ya «Elegir en el mapa» (toque 1)')
+            self.assertEqual(x['abre'], {'para': 'destino', 'inicial': None, 'usarUbicacion': None},
+                             f'{clave}: la fila (toque 2) abre la chincheta para el destino; ⌖ no la cierra como si fuera tu origen')
+            self.assertEqual(x['fuera'], {'aviso': 'Garaiz solo cubre Gipuzkoa. Elige un punto dentro.', 'viajes': 0}, clave)
+            self.assertEqual((x['viajes'], x['hasta']), (['Junto a Boulevard'], 'Junto a Boulevard'), f'{clave}: lo confirmado es el destino y abre el viaje')
+            self.assertEqual((x['origen'][0], x['elegidosOrigen']), (x['origen'][1], 0), f'{clave}: el origen no cambia')
+            self.assertFalse(x['filaConViaje'], f'{clave}: con el viaje abierto y la caja plegada, la fila del mapa no se queda encima de las opciones')
+        self.assertTrue(self.s['destinoMapaEscribiendo'], 'escribir otro destino con un viaje abierto no esconde «Elegir en el mapa» (humo de #410)')
+
+    def test_sin_resultados_no_lo_encontramos_y_la_salida_al_mapa(self):
+        html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
+        fila = '<li><button type="button" class="lugar-sug" id="adv-mapa-hasta"><span class="lugar-glifo" aria-hidden="true">⌖</span><span class="lugar-texto"><b>Elegir en el mapa</b></span></button></li>'
+        self.assertIn(fila, html, '#410: la fila de Destino, con el mismo aspecto que una sugerencia')
+        sug, fijas, recientes = html.index('id="adv-sug-hasta"'), html.index('id="adv-fijas-hasta"'), html.index('id="adv-recientes"')
+        self.assertLess(sug, fijas, 'debajo de las sugerencias: la última fila')
+        self.assertLess(fijas, recientes, 'sin nada escrito, antes de los recientes: a la vista sin desplazar')
+        self.assertNotIn('Seleccionar en el mapa', html, 'un solo nombre: «Elegir en el mapa»')
+        js = (FRONTAL / 'buscalugar.js').read_text(encoding='utf-8')
+        self.assertIn("`<li class=\"lugar-vacio\">${t('No lo encontramos')}</li>`", js, 'sin resultados, «No lo encontramos» (y debajo la fila del mapa)')
+        i18n = texto_i18n()
+        for clave in ('Elegir en el mapa', 'No lo encontramos'):
+            self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
+        for viejo in ('Seleccionar en el mapa', 'Sin resultados. Prueba con otro nombre.'):
+            self.assertNotIn(f"'{viejo}':", i18n, viejo)
 
     def test_otro_idioma_sin_recargar_origen_dice_su_nombre_nuevo_y_sigue_valiendo(self):
         x = self.s['idioma']
@@ -9024,7 +9145,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertIn('aria-describedby="chincheta-ayuda"', barra.group(0))
         self.assertIn('<p class="sr" id="chincheta-ayuda">Mueve el mapa para elegir el punto</p>', barra.group(1))
         # Lo de la chincheta que se arrastraba se fue con #390: ni sus textos ni su estilo
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for muerta in ('Toca el mapa donde estás', 'Haz clic en el mapa donde estás', 'Chincheta: muévela con las flechas', 'Estoy aquí'):
             self.assertNotIn(f"'{muerta}'", i18n, muerta)
         self.assertNotIn('.chincheta-marca', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
@@ -9048,6 +9169,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertEqual(f['trasFila'], {'campo': 'Ubicación actual', 'foco': 'adv-hasta', 'pide': 'gps', 'fijas': False, 'yo': False, 'mapa': True, 'recientes': True},
                          'la fila suelta lo escrito y el paso siguiente es Destino')
         self.assertEqual(f['enDestino'], {'fijas': False, 'yo': False, 'mapa': True, 'recientes': True}, 'una sola lista: la del campo activo')
+        self.assertTrue(f['mapaDestino'], '#410: con el foco en Destino, su fila «Elegir en el mapa»')
 
     def test_el_historial_en_reposo_son_tres_filas_con_recientes_y_paradas_guardadas(self):
         h = self.s['historial']
@@ -9166,7 +9288,7 @@ class TestMarcaGaraiz(unittest.TestCase):
                                        ('name', 'apple-mobile-web-app-title', nombre), ('property', 'og:title', nombre),
                                        ('property', 'og:site_name', nombre), ('property', 'og:description', lema)):
             self.assertEqual(self.meta(atributo, clave), valor, clave)
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         self.assertEqual(i18n.count(f"'{lema}': "), 2, 'el lema, traducido al euskera y al inglés')
 
     def test_logos_e_iconos_existen_con_su_tamano(self):

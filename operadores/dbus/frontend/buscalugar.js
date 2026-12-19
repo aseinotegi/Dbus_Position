@@ -36,7 +36,8 @@ export function consultaLugares(q, cerca) {
   return new URLSearchParams(p).toString();
 }
 const elegidos = new Map();                            // lo elegido en cada campo, por id; se olvida al escribir
-export const textoRecuento = (n) => (n ? (n === 1 ? t('1 resultado') : t('{n} resultados', { n })) : t('Sin resultados. Prueba con otro nombre.'));
+// Sin resultados, «No lo encontramos»: debajo va siempre «Elegir en el mapa» (#410), nunca una lista vacía
+export const textoRecuento = (n) => (n ? (n === 1 ? t('1 resultado') : t('{n} resultados', { n })) : t('No lo encontramos'));
 
 // `alElegir(lugar)` con { valor, nombre, lat, lon }; `alEscribir()` cuando lo escrito ya no es el lugar elegido; `cerca()`, el punto
 // de la búsqueda (por omisión, `puntoCerca` con lo que publica app.js en `window.estado`)
@@ -73,7 +74,7 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, 
       const d = await r.json();
       if (n !== pedida) return;                       // una respuesta vieja no pisa la de lo último escrito
       lugares = (d.lugares || []).slice(0, MAX_LUGARES);
-      lista.innerHTML = lugares.map(htmlSugerencia).join('') || `<li class="lugar-vacio">${t('Sin resultados. Prueba con otro nombre.')}</li>`;
+      lista.innerHTML = lugares.map(htmlSugerencia).join('') || `<li class="lugar-vacio">${t('No lo encontramos')}</li>`;
       lista.hidden = false;
       recuento.textContent = textoRecuento(lugares.length);
       lista.querySelectorAll('.lugar-sug').forEach((b) => b.addEventListener('click', () => elegir(Number(b.dataset.i))));
