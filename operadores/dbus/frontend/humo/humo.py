@@ -6050,8 +6050,10 @@ def comprobar_chincheta(nav, base, cache, lengua, ancho=390, capturas=None):
     try:
         pag.wait_for_selector('#btn-ubicacion.pildora', timeout=8000)
         b = pag.evaluate("() => { const e = document.querySelector('#btn-ubicacion'), r = e.getBoundingClientRect(); return { alto: r.height, texto: e.textContent.trim(), etiqueta: e.getAttribute('aria-label'), dentro: r.left >= 0 && r.right <= innerWidth, recortado: e.scrollWidth > e.clientWidth + 1 }; }")
-        if b['alto'] < 44 or b['texto'] != tx['activar'] or b['etiqueta'] != tx['activar'] or not b['dentro'] or b['recortado']:
-            fallos.append(f'{donde}: sin permiso, ⌖ es «{tx["activar"]}» de 44 px y cabe ({b})')
+        # #468: con el permiso ya denegado (Chromium de la CI lo da así sin permisos) no promete activarla: «Sin permiso de ubicación»
+        quiere = pag.evaluate("navigator.permissions.query({ name: 'geolocation' }).then((p) => p.state === 'denied' ? t('Sin permiso de ubicación') : t('Activar ubicación'))")
+        if b['alto'] < 44 or b['texto'] != quiere or b['etiqueta'] != quiere or not b['dentro'] or b['recortado']:
+            fallos.append(f'{donde}: sin permiso, ⌖ es «{quiere}» de 44 px y cabe ({b})')
         captura(pag, 'activar')
         pulsar(pag, '#btn-ubicacion')
         # #446: en Cerca sin origen, con su aviso a la vista, los pasos los da la hoja (un solo aviso) y el foco va a él; si no, la nota
