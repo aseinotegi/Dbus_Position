@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Favoritos que se entienden (0.98.16, #454)
+
+frontend-fichas. Lleva dentro #331 (favoritos del dispositivo). El fallo del humo de Seguir con texto grande ya existía en main: va a #458.
+
 ## 19/12/2026 — El humo del viaje junto a la costa mira que nada tape salida y destino (#455)
 
 Idea del revisor de #451: `comprobar_viaje_costa` exige además que ni la píldora, ni la «i», ni la hoja tapen ● y ■
