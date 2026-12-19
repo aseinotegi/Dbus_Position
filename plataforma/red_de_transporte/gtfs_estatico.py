@@ -19,6 +19,11 @@ from datetime import datetime, timedelta
 from ..ingesta.moveuskadi import ErrorFuente, descargar
 from .recorrido import Recorrido
 
+# Dbus escribe «00:00:00», no «24:00:00», los viajes que arrancan a medianoche al final de su día de servicio (el 9
+# a Okendo de las 00:00 del sábado circula el sábado por la noche; el domingo no lo tiene). Ningún otro viaje de Dbus
+# arranca entre las 00:00 y las 05:00 salvo los búhos, que lo hacen de 00:05 en adelante (GTFS del 19/12/2026, #479).
+MEDIANOCHE_AL_FINAL_S = 60
+
 VERSION_RESUMEN = 4      # 4: paradas del trazado = su variante más común + todas sus paradas
 
 
@@ -264,12 +269,14 @@ class GtfsEstatico:
         return activos
 
     def _indice_paradas(self):
+        """{parada: [(segundos del día de servicio, trip)]}; los viajes que Dbus escribe a las 00:00 van al final."""
         if self._por_parada is None:
             idx = defaultdict(list)
             for trip, lista in self.resumen.get('tiempos', {}).items():
+                extra = 86400 if lista and lista[0][1] < MEDIANOCHE_AL_FINAL_S else 0
                 for i, (sid, sec) in enumerate(lista):
                     if i < len(lista) - 1:          # en la última parada no se sube nadie
-                        idx[sid].append((sec, trip))
+                        idx[sid].append((sec + extra, trip))
             for v in idx.values():
                 v.sort()
             self._por_parada = idx

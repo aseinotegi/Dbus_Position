@@ -29,7 +29,10 @@ RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 6                                      # 6: trazados de tren sin quiebros (#240); 5: saneados (#220)
+VERSION = 7                                      # 7: Dbus a las 00:00 = 24:00 (#479); 6: trazados de tren (#240)
+
+# Feeds que escriben «00:00» en vez de «24:00» los viajes que arrancan a medianoche al final del día (#479)
+MEDIANOCHE_AL_FINAL = {'dbus'}
 
 
 def distancia_m(lat1, lon1, lat2, lon2):
@@ -52,7 +55,7 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
 
     paradas, patrones, operadores, trazados = {}, [], {}, {}
     for carpeta, (servicio, ruta) in sorted(feeds.items()):
-        p, rutas, viajes = gtfs.leer(ruta, dia, dentro)
+        p, rutas, viajes = gtfs.leer(ruta, dia, dentro, medianoche_al_final=carpeta in MEDIANOCHE_AL_FINAL)
         avisar(f'  {carpeta:30} {len(viajes):6} viajes en la zona')
         if not viajes:
             continue
