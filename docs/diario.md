@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — El detalle que sale de Información se guarda para los premios (#444)
+
+La orden #444 deja Información con lo útil. El método de accesibilidad, la lista de lo que falta y el bloque de
+precisión pasan tal cual a `docs/premios/informacion-quitado-444.md`, porque la memoria los cita (axe y precisión
+publicada, #316). La app conserva una frase de precisión (82 % con menos de 2 min, #404) y el contacto de accesibilidad.
+
 ## 19/12/2026 — El viaje se reencuadra cuando la hoja crece (0.98.12, #435)
 
 - **Qué:** frontend-mapa, #431. `margenesVerticales` y un encuadre cuando la hoja se queda quieta: de 23 encuadres a 2–4.
