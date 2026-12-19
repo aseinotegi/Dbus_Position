@@ -81,6 +81,9 @@ DESVIO_MIN_M = 150           # y al menos 150 m más: a 0 m de la estación, 10 
 PIE_LARGO_S = 15 * 60
 # Un paseo de más de 30 min no va primero si un vehículo llega como mucho 10 min después (#255)
 ANDAR_NO_PRIMERO_S = 10 * 60
+# Bajarse del último vehículo en una parada que deja más lejos del destino solo vale si se llega claramente antes
+# (#474): bajando en la que menos se anda se llega como mucho 5 min después y no más tarde de lo que se ahorra a pie
+BAJAR_ANTES_S = 5 * 60
 
 
 def a_pie(metros):
@@ -380,6 +383,40 @@ class Planificador:
             tramos = tramos[1:]                                  # empezar en la propia parada: sin tramo andando
         return Itinerario(tramos[0].salida, tramos[-1].llegada, tramos)
 
+    def bajar_cerca(self, r, destino):
+        """``r`` bajando del último vehículo en la parada de su recorrido más cercana al destino (#474), salvo que la
+        que eligió RAPTOR llegue claramente antes (``BAJAR_ANTES_S``). RAPTOR se queda con la llegada más temprana,
+        aunque sea por segundos: bajarse antes y andar 140 m más para llegar 40 s antes."""
+        if len(r.tramos) < 2 or r.tramos[-1].tipo != 'pie' or r.tramos[-2].tipo != 'viaje' or not r.tramos[-1].metros:
+            return r
+        viaje = r.tramos[-2]
+        pat = self.patrones[viaje.patron]
+        v = pat['viajes'][viaje.viaje]
+        egreso = {}
+        for s, seg, m in destino:
+            if s not in egreso or m < egreso[s][1]:
+                egreso[s] = (seg, m)
+        anda_s = r.tramos[-1].llegada - r.tramos[-1].salida
+        mejor = None
+        for pos in range(viaje.i_sube + 1, len(pat['paradas'])):
+            s = pat['paradas'][pos]
+            if s not in egreso or (v['baja'] is not None and not v['baja'][pos]):
+                continue
+            seg, m = egreso[s]
+            retraso = v['llegadas'][pos] + seg - r.llegada
+            if m < r.tramos[-1].metros and retraso < min(BAJAR_ANTES_S, anda_s - seg) \
+                    and (mejor is None or (m, retraso) < mejor[0]):
+                mejor = ((m, retraso), pos, seg, m)
+        if mejor is None:
+            return r
+        _clave, pos, seg, m = mejor
+        baja = v['llegadas'][pos]
+        nuevo = Tramo('viaje', viaje.desde, self.ids[pat['paradas'][pos]], viaje.salida, baja, patron=viaje.patron,
+                      viaje=viaje.viaje, i_sube=viaje.i_sube, i_baja=pos)
+        tramos = r.tramos[:-2] + [nuevo] + ([Tramo('pie', nuevo.hasta, 'destino', baja, baja + seg, metros=m)]
+                                            if m else [])
+        return Itinerario(r.salida, tramos[-1].llegada, tramos)
+
     # -------------------------------------------------------------------------------------- consulta
     def acceso(self, lat, lon, paradas=None):
         """Paradas de partida o llegada: las de un lugar (sin andar) y las de alrededor, o las cercanas a un punto."""
@@ -475,7 +512,7 @@ class Planificador:
         destino = self.acceso(lat_d, lon_d, paradas_d)
         desde = salida if salida_min is None else min(salida, salida_min)
         principales = self._buscar(origen, destino, salida, max_rondas)
-        resultados = [self.subir_cerca(r, origen, desde) for r in principales]
+        resultados = [self.bajar_cerca(self.subir_cerca(r, origen, desde), destino) for r in principales]
         # RAPTOR solo optimiza llegada y transbordos: si lo mejor anda más de 400 m al principio o al final, se busca
         # también andando poco, para poder ofrecer el bus que llega algo después pero ahorra el paseo (#216).
         extremos = [t for r in resultados for t in (r.tramos[0], r.tramos[-1])]
@@ -484,7 +521,7 @@ class Planificador:
             corto_d = [x for x in destino if x[2] <= ANDAR_LIBRE_M] or destino
             if len(corto_o) < len(origen) or len(corto_d) < len(destino):
                 vistas = {firma(r) for r in resultados}
-                resultados = resultados + [self.subir_cerca(r, origen, desde)
+                resultados = resultados + [self.bajar_cerca(self.subir_cerca(r, origen, desde), destino)
                                            for r in self._buscar(corto_o, corto_d, salida, max_rondas)
                                            if firma(r) not in vistas]
         return principales, resultados

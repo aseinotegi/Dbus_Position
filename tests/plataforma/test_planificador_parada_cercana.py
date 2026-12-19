@@ -1,12 +1,15 @@
 """Subir al mismo autobús en la parada más cercana al origen (#474), con trozos de la red real de Dbus.
 
+Lo mismo al bajar: del último vehículo, en la parada más cercana al destino salvo que la otra llegue claramente
+antes (5 min, y no más de lo que se anda de más).
+
 El director, en Hego Intxaurrondo junto a Txara II, pedía ir a Gros a las 17:40 (sábado 19/12/2026): el planificador
 le mandaba andar 500 m a Otxoki para coger el 33 que dos minutos después para en Txara II, y 1,1 km a Zubiaurre 70
 para coger el 8 que antes sale de Basotxiki (467 m). RAPTOR recorre cada línea desde la primera parada a la que se
 llega y solo cambia de parada de subida por un viaje anterior: con el mismo viaje se quedaba la primera.
 
 Los datos son los del GTFS de Dbus del 14/12/2026 (red del sábado 19/12 para Txara II, del lunes 21/12 para los
-otros dos barrios), recortados a las paradas a 1 km del origen o del destino y a los viajes de esa hora: paradas
+demás), recortados a las paradas a 1 km del origen o del destino y a los viajes de esa hora: paradas
 ``id: (nombre, lat, lon)`` y patrones ``(línea, paradas, [salidas de cada viaje en segundos])``.
 """
 
@@ -287,6 +290,165 @@ AIETE = {'origen': (43.28704, -1.99068),
                  44263, 44333, 44382, 44477, 44559]])]}
 
 
+PASAIA = {'origen': (43.31733, -1.95775),
+ 'destino': (43.32377, -1.94126),
+ 'salida': 30127,
+ 'paradas': {'35': ('Urbieta 20', 43.317269, -1.983021),
+             '36': ('Zubieta-San Martin', 43.315497, -1.987293),
+             '76': ('Colón 17', 43.323167, -1.976941),
+             '78': ('Elosegi 22', 43.321547, -1.957149),
+             '93': ('Txara II', 43.314034, -1.95581),
+             '95': ('Mons 77', 43.316539, -1.955989),
+             '106': ('Jai Alai', 43.322042, -1.967044),
+             '107': ('Erlojua / Reloj', 43.321674, -1.960243),
+             '108': ('Intxaurrondo Zaharra', 43.321377, -1.953267),
+             '109': ('Mirakruzgaña / Alto Miracruz', 43.321247, -1.94989),
+             '110': ('J. Elosegi 111', 43.32052, -1.943379),
+             '111': ('Herrera Euskotren', 43.319978, -1.938344),
+             '112': ('Herrera 20', 43.31943, -1.936516),
+             '113': ('Herrera 42', 43.319879, -1.933462),
+             '114': ('Erroteta Behekoa', 43.318555, -1.931524),
+             '115': ('Santa Barbara', 43.317499, -1.930285),
+             '116': ('Nerecan', 43.31668, -1.934147),
+             '120': ('Larratxo I', 43.31218, -1.939281),
+             '158': ('Elosegi 102', 43.321165, -1.944983),
+             '160': ('Juan XXIII 2', 43.322237, -1.942042),
+             '162': ('Bidebietako Anbulatorioa', 43.323346, -1.94032),
+             '163': ('Julio Urkixo 38', 43.323674, -1.941696),
+             '164': ('Serapio Mujika 29', 43.32309, -1.94569),
+             '165': ('Ategorrieta 65', 43.321935, -1.96215),
+             '166': ('Ategorrieta 41', 43.322143, -1.967203),
+             '192': ('Galtzada Nagusia / Gran Vía 27', 43.32348, -1.972767),
+             '207': ('Askatasuna/Libertad 18', 43.319973, -1.981262),
+             '239': ('Zumalakarregi 10', 43.314721, -2.002449),
+             '240': ('Antiguoko Anbulatorioa', 43.313464, -2.004997),
+             '241': ('Majisteritza Tol 14', 43.311455, -2.008976),
+             '242': ('Unibertsitatea Elhuyar', 43.308347, -2.010888),
+             '244': ('Berio 22', 43.306904, -2.015893),
+             '246': ('Aspace', 43.305274, -2.016869),
+             '248': ('Berio 78', 43.303414, -2.015246),
+             '249': ('Portuetxe 2', 43.303149, -2.008593),
+             '251': ('Portuetxe 10', 43.302046, -2.010152),
+             '253': ('Portuetxe 18', 43.30206, -2.012827),
+             '255': ('Errotazar', 43.301487, -2.016264),
+             '257': ('Igara', 43.301621, -2.021465),
+             '367': ('Otxoki', 43.31087, -1.954434),
+             '368': ('Baratzategi 2', 43.313902, -1.959056),
+             '369': ('Zarategi 71', 43.316321, -1.95381),
+             '373': ('Berio 118', 43.303217, -2.011218),
+             '411': ('Altzako Anbulatorioa', 43.316591, -1.932336),
+             '539': ('Pasai San Pedro 25', 43.322055, -1.939936),
+             '587': ('Txingurri 40', 43.315669, -1.94165),
+             '591': ('Kotxerak - Mons', 43.318851, -1.960673),
+             '635': ('Berio Arturo Campion', 43.302791, -2.012926)},
+ 'patrones': [('33',
+               ['120', '587', '367', '368', '93', '369', '95', '591', '165', '166', '192', '76', '207', '35',
+                '36', '239', '240', '241', '242', '244', '246', '248', '635', '373', '249', '251', '253',
+                '255', '257'],
+               [[28800, 28877, 29022, 29102, 29175, 29251, 29329, 29422, 29557, 29644, 29786, 29948, 30122,
+                 30272, 30402, 30600, 30681, 30767, 30883, 31018, 31069, 31182, 31218, 31244, 31303, 31333,
+                 31368, 31426, 31500],
+                [30000, 30077, 30222, 30302, 30375, 30451, 30529, 30622, 30757, 30844, 30986, 31148, 31322,
+                 31472, 31602, 31800, 31881, 31967, 32083, 32218, 32269, 32382, 32418, 32444, 32503, 32533,
+                 32568, 32626, 32700],
+                [31200, 31283, 31429, 31516, 31598, 31686, 31776, 31889, 32023, 32111, 32245, 32400, 32563,
+                 32718, 32861, 33061, 33138, 33224, 33338, 33436, 33477, 33566, 33606, 33631, 33695, 33723,
+                 33763, 33828, 33900],
+                [32400, 32477, 32623, 32713, 32795, 32881, 32977, 33090, 33215, 33311, 33454, 33624, 33803,
+                 33944, 34072, 34261, 34338, 34436, 34533, 34647, 34687, 34771, 34809, 34833, 34900, 34928,
+                 34972, 35022, 35100],
+                [33600, 33677, 33823, 33913, 33995, 34081, 34177, 34290, 34415, 34511, 34654, 34824, 35003,
+                 35144, 35272, 35461, 35538, 35636, 35733, 35847, 35887, 35971, 36009, 36033, 36100, 36128,
+                 36172, 36222, 36300],
+                [34800, 34886, 35041, 35136, 35209, 35291, 35374, 35477, 35590, 35688, 35830, 36005, 36186,
+                 36334, 36467, 36669, 36745, 36842, 36931, 37032, 37077, 37174, 37214, 37241, 37297, 37325,
+                 37369, 37424, 37500]]),
+              ('14', ['106', '107', '78', '108', '109', '158', '539', '160', '162', '163', '164'],
+               [[28551, 28674, 28744, 28794, 28825, 28902, 29026, 29103, 29142, 29232, 29318],
+                [29130, 29245, 29319, 29366, 29409, 29491, 29618, 29697, 29742, 29830, 29915],
+                [29730, 29845, 29919, 29966, 30009, 30091, 30218, 30297, 30342, 30430, 30515],
+                [30330, 30445, 30519, 30566, 30609, 30691, 30818, 30897, 30942, 31030, 31115],
+                [30963, 31093, 31172, 31221, 31271, 31351, 31471, 31558, 31613, 31713, 31800],
+                [31563, 31693, 31772, 31821, 31871, 31951, 32071, 32158, 32213, 32313, 32400],
+                [32163, 32293, 32372, 32421, 32471, 32551, 32671, 32758, 32813, 32913, 33000],
+                [32752, 32866, 32953, 32990, 33037, 33121, 33245, 33315, 33367, 33458, 33547],
+                [33352, 33466, 33553, 33590, 33637, 33721, 33845, 33915, 33967, 34058, 34147],
+                [33952, 34066, 34153, 34190, 34237, 34321, 34445, 34515, 34567, 34658, 34747],
+                [34537, 34657, 34728, 34770, 34813, 34895, 35015, 35092, 35144, 35231, 35319],
+                [35137, 35257, 35328, 35370, 35413, 35495, 35615, 35692, 35744, 35831, 35919]]),
+              ('13', ['106', '107', '108', '109', '110', '111', '112', '113', '114', '115', '411', '116'],
+               [[28502, 28628, 28736, 28781, 28900, 28973, 29109, 29193, 29278, 29323, 29381, 29430],
+                [28802, 28928, 29036, 29081, 29200, 29273, 29409, 29493, 29578, 29623, 29681, 29730],
+                [29102, 29228, 29336, 29381, 29500, 29573, 29709, 29793, 29878, 29923, 29981, 30030],
+                [29701, 29826, 29929, 29977, 30094, 30163, 30293, 30367, 30439, 30483, 30540, 30590],
+                [30001, 30126, 30229, 30277, 30394, 30463, 30593, 30667, 30739, 30783, 30840, 30890],
+                [30301, 30426, 30529, 30577, 30694, 30763, 30893, 30967, 31039, 31083, 31140, 31190],
+                [30601, 30726, 30829, 30877, 30994, 31063, 31193, 31267, 31339, 31383, 31440, 31490],
+                [30901, 31026, 31129, 31177, 31294, 31363, 31493, 31567, 31639, 31683, 31740, 31790],
+                [31598, 31727, 31833, 31886, 32005, 32074, 32207, 32281, 32368, 32415, 32478, 32531],
+                [31958, 32087, 32193, 32246, 32365, 32434, 32567, 32641, 32728, 32775, 32838, 32891],
+                [32318, 32447, 32553, 32606, 32725, 32794, 32927, 33001, 33088, 33135, 33198, 33251],
+                [32738, 32867, 32973, 33026, 33145, 33214, 33347, 33421, 33508, 33555, 33618, 33671],
+                [33448, 33569, 33675, 33727, 33840, 33914, 34038, 34108, 34187, 34238, 34303, 34357],
+                [33928, 34049, 34155, 34207, 34320, 34394, 34518, 34588, 34667, 34718, 34783, 34837],
+                [34408, 34529, 34635, 34687, 34800, 34874, 34998, 35068, 35147, 35198, 35263, 35317],
+                [35355, 35478, 35580, 35626, 35738, 35811, 35942, 36014, 36089, 36135, 36201, 36257]])]}
+
+RIBERAS = {'origen': (43.31695, -1.96871),
+ 'destino': (43.31145, -1.97298),
+ 'salida': 74364,
+ 'paradas': {'9': ('La Salle', 43.3099, -1.967583),
+             '10': ('Loiola 12', 43.308724, -1.966949),
+             '11': ('Hipika 12', 43.306735, -1.966095),
+             '23': ('Patxillardegi', 43.308486, -1.966534),
+             '24': ('Loiola-Topo', 43.31036, -1.967637),
+             '27': ('Madrid 5', 43.305105, -1.977108),
+             '28': ('Antso Jakituna / Sancho Sabio 35', 43.308215, -1.979485),
+             '38': ('Loiola Parking II', 43.311248, -1.969274),
+             '60': ('Nafarroa 34', 43.323837, -1.968333),
+             '93': ('Txara II', 43.314034, -1.95581),
+             '95': ('Mons 77', 43.316539, -1.955989),
+             '96': ('Dbus Kotxerak', 43.318474, -1.961851),
+             '97': ('Karmengo Andre Maria 65', 43.318905, -1.966592),
+             '98': ('Karmengo Andre Maria 43', 43.317908, -1.968915),
+             '152': ('Fernando Sasiain', 43.321687, -1.961648),
+             '201': ('Madrid 3', 43.305305, -1.977339),
+             '204': ('Gernikako Arbola', 43.313905, -1.979353),
+             '205': ('Puente Maria Kristina zubia', 43.317773, -1.978906),
+             '206': ('Groseko Anbulatorioa', 43.32544, -1.970415),
+             '284': ('Barcelona 15', 43.309174, -1.971923),
+             '286': ('Matigotxotegi', 43.318391, -1.963554),
+             '288': ('Karmengo Andre Maria 3', 43.31655, -1.972058),
+             '347': ('Pio XII.a', 43.307427, -1.979967),
+             '368': ('Baratzategi 2', 43.313902, -1.959056),
+             '369': ('Zarategi 71', 43.316321, -1.95381),
+             '399': ('Barcelona 35', 43.311048, -1.972015),
+             '402': ('Barcelona 26', 43.311099, -1.971743),
+             '405': ('Barcelona 10', 43.30927, -1.971613),
+             '498': ('Loiola - Parking', 43.311455, -1.969307),
+             '525': ('Gregorio Ordoñez', 43.305832, -1.973841),
+             '629': ('Loiola', 43.312503, -1.967637)},
+ 'patrones': [('26', ['23', '24', '498', '399', '284', '525', '27', '28', '204', '205'],
+               [[73013, 73065, 73133, 73216, 73271, 73359, 73472, 73615, 73779, 73857],
+                [74202, 74259, 74319, 74401, 74455, 74534, 74657, 74797, 74955, 75018],
+                [75102, 75159, 75219, 75301, 75355, 75434, 75557, 75697, 75855, 75918],
+                [75987, 76037, 76096, 76177, 76235, 76326, 76439, 76590, 76748, 76807],
+                [77187, 77237, 77296, 77377, 77435, 77526, 77639, 77790, 77948, 78007],
+                [78403, 78445, 78508, 78574, 78626, 78710, 78812, 78954, 79105, 79162]]),
+              ('27',
+               ['368', '93', '369', '95', '96', '286', '97', '98', '288', '629', '399', '284', '525', '201',
+                '347'],
+               [[72580, 72631, 72739, 72810, 72969, 73035, 73080, 73129, 73196, 73345, 73458, 73503, 73575,
+                 73689, 73931],
+                [74375, 74424, 74528, 74596, 74756, 74820, 74871, 74924, 74995, 75146, 75253, 75301, 75378,
+                 75498, 75729]]),
+              ('41',
+               ['206', '60', '152', '96', '286', '97', '98', '288', '405', '402', '38', '9', '10', '11'],
+               [[74700, 74750, 74873, 74944, 74984, 75034, 75087, 75156, 75414, 75456, 75546, 75598, 75639,
+                 75690],
+                [76500, 76553, 76685, 76750, 76808, 76852, 76907, 76980, 77287, 77334, 77425, 77490, 77543,
+                 77601]])]}
+
 def red_de(caso):
     paradas = {f'dbus:{pid}': {'nombre': n, 'lat': la, 'lon': lo, 'operador': 'dbus', 'modos': ['bus']}
                for pid, (n, la, lo) in caso['paradas'].items()}
@@ -390,6 +552,73 @@ class TestNingunaOpcionAndaDeMasParaElMismoBus(unittest.TestCase):
     def test_aiete(self):
         self.comprobar(AIETE)
 
+
+class TestBajarCercaDelDestino(unittest.TestCase):
+    """Bajarse en la parada más cercana al destino por la que pasa el mismo autobús (lunes 21/12)."""
+
+    def test_pasaia_el_14_en_julio_urkixo(self):
+        """Intxaurrondo → Pasai San Pedro a las 08:22: se bajaba en Pasai San Pedro 25 (219 m del destino) para
+        llegar 53 s antes que bajando en la siguiente, Julio Urkixo 38, a 37 m."""
+        plan, res, _ = consultar(PASAIA)
+        bajadas = {plan.patrones[r.tramos[-2].patron]['datos']['linea']: r for r in res if r.vehiculos}
+        r = bajadas['14']
+        self.assertEqual(plan.red['paradas'][r.tramos[-1].desde]['nombre'], 'Julio Urkixo 38')
+        self.assertEqual(r.llegada, 8 * 3600 + 49 * 60 + 11)
+
+    def comprobar(self, caso):
+        plan, res, _ = consultar(caso)
+        egreso = {s: (seg, m) for s, seg, m in plan.cercanas(*caso['destino'])}
+        for r in res:
+            if not r.vehiculos or r.tramos[-1].tipo != 'pie':
+                continue
+            t, pie = r.tramos[-2], r.tramos[-1]
+            v = plan.patrones[t.patron]['viajes'][t.viaje]
+            for pos, s in enumerate(plan.patrones[t.patron]['paradas']):
+                if pos <= t.i_sube or s not in egreso or egreso[s][1] >= pie.metros:
+                    continue
+                retraso = v['llegadas'][pos] + egreso[s][0] - r.llegada
+                self.assertGreaterEqual(retraso, min(300, pie.llegada - pie.salida - egreso[s][0]),
+                                        plan.red['paradas'][plan.ids[s]]['nombre'])
+
+    def test_ninguna_opcion_anda_de_mas_al_bajar_pasaia(self):
+        self.comprobar(PASAIA)
+
+    def test_ninguna_opcion_anda_de_mas_al_bajar_riberas(self):
+        """Riberas de Loiola a las 20:39: el 27 pasa por Barcelona 35 (90 m del destino) y antes no se proponía."""
+        self.comprobar(RIBERAS)
+
+
+def linea_recta(c_llega, desde_b=300):
+    """Origen en A; el bus A (8:00) → B (8:10) → C (``c_llega``); el destino a ``desde_b`` metros al este de B y a
+    50 m al oeste de C (2 km de A: andando no compite con el bus)."""
+    lon_d = -1.95
+    grado = 81_000                                  # metros por grado de longitud a 43,3°
+    return {'origen': (43.3, lon_d - 2000 / grado), 'destino': (43.3, lon_d), 'salida': 8 * 3600 - 300,
+            'paradas': {'1': ('A', 43.3, lon_d - 2000 / grado), '2': ('B', 43.3, lon_d - desde_b / grado),
+                        '3': ('C', 43.3, lon_d + 50 / grado)},
+            'patrones': [('1', ['1', '2', '3'], [[8 * 3600, 8 * 3600 + 600, c_llega]])]}
+
+
+class TestBajarCercaLimites(unittest.TestCase):
+    def bajada(self, *args):
+        plan, res, _ = consultar(linea_recta(*args))
+        r = next(r for r in res if r.vehiculos)
+        return plan.red['paradas'][r.tramos[-1].desde]['nombre']
+
+    def test_se_anda_mas_solo_si_se_llega_claramente_antes(self):
+        casos = [
+            # por B se llega a las 8:15:12 y por C a las 8:18:22: 3 min después ahorrando 4 min y medio a pie
+            ((8 * 3600 + 17 * 60 + 30,), 'C'),
+            # a 150 m de B y C a las 8:14: por B se llega 2 min 16 s antes, más de lo que se ahorra a pie (1 min 44 s)
+            ((8 * 3600 + 14 * 60, 150), 'B'),
+            # a 600 m de B (10 min 24 s a pie) y C a las 8:25: por B se llega 5 min 28 s antes, más de 5 min
+            ((8 * 3600 + 25 * 60, 600), 'B'),
+            # con C a las 8:24, por B se llega 4 min 28 s antes: se baja en C
+            ((8 * 3600 + 24 * 60, 600), 'C'),
+        ]
+        for args, parada in casos:
+            with self.subTest(args=args):
+                self.assertEqual(self.bajada(*args), parada)
 
 if __name__ == '__main__':
     unittest.main()
