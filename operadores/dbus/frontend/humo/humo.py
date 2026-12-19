@@ -2715,8 +2715,10 @@ JS_TAPA_FRANJA = """() => { const m = document.querySelector('#modo'), r = m.get
   return [...tapan]; }"""
 
 
-JS_LINEAS_FRANJA = """() => { const m = document.querySelector('#modo'), e = getComputedStyle(m);
-  return Math.round((m.clientHeight - parseFloat(e.paddingTop) - parseFloat(e.paddingBottom)) / parseFloat(e.lineHeight)); }"""
+# Líneas de la franja contadas en el texto pintado (una caja por trozo de línea, agrupadas por su altura), sin depender de `line-height`:
+# con «normal», dividir entre él daba NaN y `NaN > 2` es falso (revisor de #465)
+JS_LINEAS_FRANJA = """() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('#modo'));
+  return new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top + c.height / 2))).size; }"""
 
 
 def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas=None):
@@ -2747,8 +2749,8 @@ def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas
                 if tapan:
                     fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): tapada o cortada por {tapan}')
                 lineas = pag.evaluate(JS_LINEAS_FRANJA)
-                if lineas > 2:      # probador de #445: a 360 se lee de un vistazo, en dos líneas como mucho
-                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): {lineas} líneas, más de dos')
+                if not isinstance(lineas, int) or not 1 <= lineas <= 2:      # probador de #445: a 360 se lee de un vistazo, en dos líneas como mucho
+                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): {lineas!r} líneas, no entre una y dos')
                 if capturas:
                     pag.screenshot(path=str(Path(capturas) / f'franja-{lengua}-{ancho}-{vista}.png'))
         except PlaywrightTimeout:

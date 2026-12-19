@@ -96,6 +96,16 @@ class TestRepeticionSinDirecto317(unittest.TestCase):
                 franja = ejecutar(self, lengua, 'simulacion')['franja']
                 self.assertEqual(franja[:2], [GRABACION[lengua], ACLARACION[lengua]])
 
+    def test_el_humo_cuenta_las_lineas_de_la_franja_sin_line_height(self):
+        # Revisor de #465: contaba dividiendo entre `line-height`; con «normal» daba NaN, `NaN > 2` es falso y el humo salía en verde
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('JS_LINEAS_FRANJA = """', humo, 'el humo cuenta las líneas de la franja')
+        js = humo[humo.index('JS_LINEAS_FRANJA = """'):]
+        js = js[:js.index('"""', 25)]
+        self.assertIn('getClientRects()', js, 'las líneas, contadas en el texto pintado')
+        self.assertNotIn('lineHeight', js)
+        self.assertIn("if not isinstance(lineas, int) or not 1 <= lineas <= 2:", humo, 'una medida que no es un número es un fallo')
+
     def test_la_pildora_de_seguir_dice_grabacion_en_la_repeticion(self):
         # Revisor de #445: la píldora decía «en directo» con el bus de la grabación
         for modo in ('simulacion', 'reproduccion'):
