@@ -14,12 +14,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Líneas, #391**: «Cerca de ti» va debajo de Horarios (al llegar tarde bajaba los botones bajo el dedo). Cada parada de «Todas
   las paradas» → `verLineaEnMapa(d, 'completo', { parada })`, centrada a zoom 17 al abrir y al cargar. Atrás: capa `'parada-linea'`;
   el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
-- **«Cómo de bien acertamos»** (#316): `precision-publica.json` del frontal es copia byte a byte del del evaluador (docs/ no se
-  sirve; una prueba exige que sean idénticos). Valores en bruto, formato aquí; sin datos válidos la sección queda oculta. Se pide al
-  abrir Información (MutationObserver), no al arrancar; `?info=precision` abre Información en ella y no saca la bienvenida.
-- **Declaración de accesibilidad en Información** (#315): nivel buscado (WCAG 2.1 AA, sin certificación), qué se comprueba
-  (axe del humo, 44 px, contraste, el probador, que es un agente de IA) y sus limitaciones con su estado real. Si el humo deja
-  de comprobar algo de lo que dice, `TestDeclaracionAccesibilidad315` falla (#308 y #310 no van: ver el issue).
+- **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas de cifras. Precisión: una frase («8 de cada 10»,
+  del 82 % a ±2 min del evaluador); accesibilidad: a quién escribir. Lo quitado, en `docs/premios/` (maestro). `TestInformacionUtil444`.
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,

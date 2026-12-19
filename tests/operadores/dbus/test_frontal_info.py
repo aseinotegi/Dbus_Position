@@ -1,0 +1,90 @@
+"""#444 (orden de la dirección, punto 3): Información, a lo que le sirve a quien usa la app. Fuera lo que describe cómo se prueba la
+accesibilidad (la declaración con axe, 44 px, el probador y la lista de lo que falta) y el bloque de cifras de «Cómo de bien acertamos»
+(57,3 %, 82 %, error típico, peor error, tabla). Se quedan la privacidad, el aviso legal, el contacto, las fuentes de los datos y cómo
+instalarla. De la precisión, una frase llana con la cifra del evaluador (82 % a menos de 2 min → «8 de cada 10»); de la
+accesibilidad, una línea con a quién escribir. En castellano, euskera e inglés."""
+
+import re
+import unittest
+from pathlib import Path
+
+FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
+
+QUEDA = {
+    'es': ('<h2>Privacidad</h2>', '<h2>Aviso legal y contacto</h2>', '<h2>Cómo instalarla</h2>', 'mailto:aseinotegi@gmail.com'),
+    'eu': ('<h2>Pribatutasuna</h2>', '<h2>Lege-oharra eta harremana</h2>', '<h2>Nola instalatu</h2>', 'mailto:aseinotegi@gmail.com'),
+    'en': ('<h2>Privacy</h2>', '<h2>Legal notice and contact</h2>', '<h2>How to install it</h2>', 'mailto:aseinotegi@gmail.com'),
+}
+PRECISION = {
+    'es': 'En 8 de cada 10 casos acertamos la llegada de los autobuses de Dbus con menos de 2 minutos de diferencia.',
+    'eu': '10 kasutatik 8tan, Dbusen autobusen iritsiera 2 minutu baino gutxiagoko aldearekin asmatzen dugu.',
+    'en': 'In 8 out of 10 cases we predict when a Dbus bus will arrive to within 2 minutes.',
+}
+ACCESIBILIDAD = {'es': 'Accesibilidad', 'eu': 'Irisgarritasuna', 'en': 'Accessibility'}
+# Lo que describía pruebas y método, o las cifras que no se entendían
+FUERA = re.compile(r'WCAG|axe|44 ?× ?44|44 px|agente de IA|IA agente|AI agent|Chromium|VoiceOver|TalkBack|certificaci|ziurtagiri|certification|'
+                   r'57,3|57\.3|82 ?%|% ?82|Error típico|Ohiko errorea|Typical error|10 % peor|worst 10', re.I)
+
+
+class TestInformacionUtil444(unittest.TestCase):
+    """Una prueba por lengua y por cosa, para que el fallo diga en cuál."""
+
+    def setUp(self):
+        self.info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
+
+    def bloque(self, idioma):
+        return self.info.split(f'<div lang="{idioma}">')[1].split('</div>')[0]
+
+    def comprobar_sin_metodo_ni_cifras(self, idioma):
+        texto = re.sub(r'<[^>]+>', ' ', self.bloque(idioma))
+        self.assertIsNone(FUERA.search(texto), f'{idioma}: queda «{(FUERA.search(texto) or [""])[0]}»')
+
+    def comprobar_queda_lo_que_sirve(self, idioma):
+        div = self.bloque(idioma)
+        for cosa in QUEDA[idioma]:
+            self.assertIn(cosa, div, f'{idioma}: se queda {cosa}')
+
+    def comprobar_precision_y_accesibilidad_en_una_linea(self, idioma):
+        div = self.bloque(idioma)
+        self.assertEqual(div.count(PRECISION[idioma]), 1, f'{idioma}: la precisión, en una frase llana')
+        acc = div.split(f'<h2>{ACCESIBILIDAD[idioma]}</h2>')[1].split('<h2>')[0]
+        self.assertEqual(acc.count('<p>'), 1, f'{idioma}: de accesibilidad, una línea')
+        self.assertIn('mailto:aseinotegi@gmail.com', acc, f'{idioma}: con a quién escribir')
+
+    def test_fuera_los_bloques_de_cifras_y_de_limites_y_se_quedan_las_fuentes(self):
+        self.assertNotIn('info-precision', self.info, 'fuera el bloque de cifras de «Cómo de bien acertamos»')
+        self.assertNotIn('info-limites', self.info, 'fuera la lista de lo que falta de accesibilidad')
+        self.assertIn('id="info-datos"', self.info, 'las fuentes de los datos se quedan')
+        self.assertGreaterEqual(self.info.split('class="info-fuentes"')[1].split('</ul>')[0].count('<li>'), 6)
+
+    def test_privacidad_dice_dispositivo_y_no_movil(self):
+        for frase in ('se guardan solo en tu dispositivo.', 'zure gailuan bakarrik gordetzen dira', 'are stored only on your device.'):
+            self.assertIn(frase, self.info, 'decisión del director (#446): «tu dispositivo», no «tu móvil»')
+        self.assertIsNone(re.search(r'tu móvil|zure mugikorrean|your phone', self.info))
+
+    def test_sin_estilos_de_lo_quitado(self):
+        css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
+        self.assertIsNone(re.search(r'\.precision-|#info-precision|\.info-precision|\.info-limites', css), 'sin reglas que ya no pintan nada')
+
+    def test_el_humo_sigue_midiendo_que_informacion_no_se_sale(self):
+        humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
+        self.assertIn('fallos += comprobar_info_ancho(nav, base, cache, a.lengua, a.capturas)', humo,
+                      'sin la tabla, la vista sigue sin poder moverse de lado (#316, probador de #404)')
+
+
+for _l in ('es', 'eu', 'en'):
+    for _q in ('sin_metodo_ni_cifras', 'queda_lo_que_sirve', 'precision_y_accesibilidad_en_una_linea'):
+        setattr(TestInformacionUtil444, f'test_{_l}_{_q}', (lambda l, q: lambda self: getattr(self, f'comprobar_{q}')(l))(_l, _q))
+
+
+class TestInformacionSinCifra444(unittest.TestCase):
+    def test_ya_no_se_sirve_la_copia_de_la_cifra(self):
+        self.assertFalse((FRONTAL / 'precision-publica.json').exists(), 'la copia del frontal ya no hace falta')
+
+    def test_informacion_js_ya_no_la_pide(self):
+        js = (FRONTAL / 'informacion.js').read_text(encoding='utf-8')
+        self.assertNotIn('precision', js.lower(), 'ni se pide ni se pinta')
+
+
+if __name__ == '__main__':
+    unittest.main()
