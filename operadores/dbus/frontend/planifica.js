@@ -1,6 +1,6 @@
 /* El viaje en Cerca (#203, #387): destino, origen (origendestino.js), «Cuándo» y una fila por opción, que se despliega y se dibuja. Con un
    viaje, la lista y las marcas de Cerca se apartan. Usa lo que app.js publica en `window`; lo puro, en viaje.js y buscalugar.js. */
-import { crearBuscaLugar } from './buscalugar.js';
+import { crearBuscaLugar, nombreCorto } from './buscalugar.js';
 import { nombreLugar } from './cerca.js';
 import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
@@ -48,6 +48,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#hoja-buses').classList.add('viajando');
     $p('#adv-viaje').hidden = false;
     $p('#adv-borrar').hidden = false;
+    $p('#adv-hasta-corto').textContent = nombreCorto(v.hasta);          // #446: lo que distingue el destino, con la caja plegada
     estado.capaCerca?.remove();                          // las marcas numeradas de Cerca no son de este viaje
     contenedor.classList.add('planificando');            // el resto de líneas se atenúa
     od.dejarDeEditar();                                  // la caja, en una línea; el foco, a la nota (se cierra el teclado)
@@ -61,6 +62,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     pararRevision(); $p('#adv-actualizar').hidden = true;
     v.pedida++;
     Object.assign(v, { hasta: null, datos: null, abierta: -1, limites: null, aparcado: false });
+    $p('#adv-hasta-corto').textContent = '';
     capaPlan.addTo(mapa);
     if (!conservarTexto) { hasta.poner(''); Object.assign(v, { cuando: 'ahora', eleccion: null, momento: null }); }   // al borrar el destino, todo de cero
     estado.viaje = null;

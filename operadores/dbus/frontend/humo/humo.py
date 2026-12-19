@@ -391,6 +391,23 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
+# #461: con texto grande, tras abrir «Acerca de los datos» en Cerca, `.app` quedaba desplazado (la cabecera fuera de la pantalla y un
+# hueco bajo la barra) y no volvía. Lo que lo desplazaba (un foco o un scrollIntoView, según el momento) no se repetía siempre: se
+# comprueba lo que no debe pasar nunca, que `.app` se desplace aunque algo lo intente, y que la cabecera y la barra sigan en su sitio
+JS_APP_QUIETA = """() => { const app = document.querySelector('.app'), antes = app.scrollTop;
+  const alto = Object.assign(document.createElement('div'), { style: 'height: 3000px; flex: none' });     // algo que sobresale, siempre
+  app.append(alto); app.scrollTop = 400; const tras = app.scrollTop; app.scrollTop = antes; alto.remove();
+  const cab = document.querySelector('.cabecera, header').getBoundingClientRect(), barra = document.querySelector('.barra-pestanas')?.getBoundingClientRect();
+  return { antes, tras, cabecera: Math.round(cab.top), barra: barra && barra.height ? Math.round(innerHeight - barra.bottom) : 0 }; }"""
+
+
+def comprobar_app_quieta(pag, donde):
+    m = pag.evaluate(JS_APP_QUIETA)
+    if m['antes'] or m['tras'] or m['cabecera'] < 0 or m['barra'] > 1:
+        return [f'La página se desplaza ({donde}): la cabecera sale de la pantalla o queda un hueco bajo la barra ({m})']
+    return []
+
+
 def castellano_tras_cambio(pag, lengua):
     mal = pag.evaluate(JS_VISIBLE, CASTELLANO.pattern) + pag.evaluate(JS_CREDITOS, CASTELLANO.pattern)
     return [f'Idioma: tras cambiar a «{lengua}» sin recargar, sigue en castellano: «{x}»' for x in dict.fromkeys(mal)]
@@ -5511,6 +5528,7 @@ def main(argv=None) -> int:
                 # Con «Acerca de los datos» desplegado, nada en castellano en ninguna pestaña
                 pag.evaluate("document.querySelector('details.acerca').open = true")
                 fallos += [f'sin traducir al {a.lengua} ({vista}): «{x}»' for x in pag.evaluate(JS_VISIBLE, CASTELLANO.pattern)]
+            fallos += comprobar_app_quieta(pag, f'{vista}, {a.lengua}, {a.ancho} px{", texto grande" if a.texto_grande else ""}')    # #461
             if a.capturas:
                 Path(a.capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{a.capturas}/{a.lengua}-{vista}.png')
@@ -6921,6 +6939,17 @@ def comprobar_resultados_387(nav, base, cache, lengua, grande=False, capturas=No
             fallos.append(f'{donde}: a la vista, {"2 opciones enteras y la tercera asomando" if grande else "3 opciones enteras"} ({m})')
         if m['titulo'] or not m['unaLinea'] or m['editando']:
             fallos.append(f'{donde}: sin título y con la caja en una línea ({m})')
+        # #446 (repaso del probador, 4): plegada, el destino se ve por lo que lo distingue (sin «Donostia-San Sebastián» delante) y con sitio
+        corto = ev("""(grande) => { const c = document.querySelector('#adv-hasta-corto'), d = document.querySelector('#adv-desde');
+          if (!c) return { visible: false, texto: '' };
+          const r = c.getBoundingClientRect();
+          const lienzo = document.createElement('canvas').getContext('2d'); lienzo.font = getComputedStyle(c).font;
+          const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, mide = (x) => Math.ceil(lienzo.measureText(x).width * z);
+          return { texto: c.textContent, visible: c.checkVisibility(), ancho: Math.round(r.width), necesita: mide(grande ? 'Amara Gelt' : 'Amara Geltokia'),
+            origenCabe: d.scrollWidth <= d.clientWidth + 1, oculto: c.getAttribute('aria-hidden') }; }""", grande)     # con el texto grande, al menos «Amara Gelt…»
+        if (not corto['visible'] or not corto['texto'].startswith('Amara Geltokia') or corto.get('ancho', 0) < corto.get('necesita', 1) or corto.get('oculto') != 'true'
+                or (not grande and not corto.get('origenCabe'))):
+            fallos.append(f'{donde}: con la caja plegada, el destino enseña lo que lo distingue («Amara Geltokia…») y el origen cabe ({corto})')
         if m['alAsa'] > 40:
             fallos.append(f'{donde}: la caja queda a {m["alAsa"]} px del borde de la hoja (sin el hueco de unos 40 px de antes)')
         # El desplegable con teclado: Enter abre, Escape cierra con el foco en el botón; Tab llega a las opciones y Enter elige
