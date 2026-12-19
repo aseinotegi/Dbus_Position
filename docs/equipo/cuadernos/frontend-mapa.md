@@ -25,7 +25,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js). En Cerca (C1), la píldora
   «4 min · a K paradas» (`paradasQueFaltan`, solo en directo) y el mismo `encuadrarSeguido`: lineasmapa ya no encuadra un seguimiento.
 - **Halo de la parada de la ficha abierta** (probador de #399): `marcarElegida` (seguir.js, `garaiz:ficha`, pane «tramos»); `dejarVisible` siempre.
-- **Sin «Acerca el mapa para ver las paradas»** (#391, director): fuera el aviso entero; el humo de #368 comprueba que no sale.
 
 ## Trampas
 - **`recordVideo` graba en píxeles CSS** (#326): vídeo nítido con viewport al doble, `zoom: 2` y lienzos medidos con `clientWidth`.
@@ -55,7 +54,9 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
 - Probar una función del humo importándola en un guion propio: estaba tras `if __name__` y la CI cayó (#355). Antes del push, `humo.py` de verdad.
-- Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente.
+- Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente. Ni
+  **en cada fotograma de la hoja** (#431): 23 `fitBounds` con tirones y, sin sitio, el margen de abajo bajo la hoja. `margenesVerticales` y
+  uno cuando la hoja lleva 120 ms quieta; el humo de «¿a dónde vas?» pasa también a 360×640 y cuenta los encuadres.
 - **Clasificar un botón por su borde y no por su centro** (PR4 de #391): la píldora «Aktibatu kokapena» empieza en la mitad izquierda a 360 y el
   encuadre del viaje le dio un margen izquierdo de 362 px; el viaje quedó bajo la hoja. Solo en eu sin ubicación: lo que mide textos, en las
   tres lenguas y con la píldora (`apartarBotones`; el humo de eu pasa también sin ubicación a 360).

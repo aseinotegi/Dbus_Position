@@ -22,6 +22,17 @@ export function apartarBotones(caja, margenes, botones) {
   return { arriba, abajo, izq, der };
 }
 
+// Los márgenes de arriba y abajo (px) para un mapa de `alto` px con `tapado` (lo que tapan la cabecera y la hoja, de margenesTapados).
+// Holgura de 30 px; si no quedan `minimo` px para el viaje, la holgura encoge hasta 8, pero el encuadre nunca se mete bajo la hoja ni
+// la cabecera. Antes, con la hoja crecida (una opción abierta a 360×640), el margen de abajo se recortaba a 160 px y el destino quedaba
+// debajo de la hoja (#431). `apretado`: ni así quedan 100 px; en el móvil, la hoja baja más (encuadrarYa).
+export function margenesVerticales(alto, tapado, minimo = 160) {
+  const libre = alto - tapado.arriba - tapado.abajo;
+  const holgura = Math.max(8, Math.min(30, Math.floor((libre - minimo) / 2)));
+  const arriba = tapado.arriba + holgura, abajo = tapado.abajo + holgura;
+  return { arriba, abajo, apretado: alto - arriba - abajo < 100 };
+}
+
 // `limites()`: los del viaje; `apartado()`: el viaje está fuera de Cerca (no mueve el mapa de otra pestaña); `alAcomodar()`: tras la hoja
 export function crearEncuadreViaje({ mapa, L, estado, contenedor, limites, apartado = () => false, alAcomodar = () => {} }) {
   const $ = (s) => document.querySelector(s);
@@ -61,17 +72,17 @@ export function crearEncuadreViaje({ mapa, L, estado, contenedor, limites, apart
     const caja = contenedor.getBoundingClientRect();
     const m = margenesTapados(caja, TAPAN_MAPA.map((s) => $(s)?.getBoundingClientRect()).filter(Boolean),
       { top: 0, left: 0, right: innerWidth, bottom: innerHeight });
-    let arriba = m.arriba + 30;
-    let abajo = m.abajo + 30;
-    if (caja.height - arriba - abajo < 160) abajo = Math.min(caja.height * 0.3, 160);
+    const hoja = $('#hoja-buses');
+    hojaEncuadrada = hoja.getBoundingClientRect().top;
+    let { arriba, abajo, apretado } = margenesVerticales(caja.height, m);
     // Los botones que flotan sobre el mapa (⌖, la «i» de los créditos, + y −) también tapan: la salida no puede quedar debajo
     let izq = m.izq + 30, der = m.der + 30;
     ({ arriba, abajo, izq, der } = apartarBotones(caja, { arriba, abajo, izq, der },
       [...document.querySelectorAll(BOTONES_SOBRE_MAPA)].map((b) => b.getBoundingClientRect())));
     // La salida y el destino, siempre a la vista: si no caben, un zoom menos; si tampoco, en el móvil la hoja baja más; si no, hasta 8
     const necesita = zoomQueCabe(limites(), L.point(izq + der, arriba + abajo));
-    const fondo = estado.minZoomFondo ?? mapa.getMinZoom(), hoja = $('#hoja-buses');
-    if (necesita < fondo - 1 && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
+    const fondo = estado.minZoomFondo ?? mapa.getMinZoom();
+    if ((necesita < fondo - 1 || apretado) && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
       hoja.classList.add('baja');
       reencuadrarHasta = performance.now() + 2000;
     }
@@ -81,21 +92,32 @@ export function crearEncuadreViaje({ mapa, L, estado, contenedor, limites, apart
     if (!limitesFondo && mapa.options.maxBounds) { limitesFondo = mapa.options.maxBounds; mapa.setMaxBounds(null); }
     mapa.fitBounds(limites(), { paddingTopLeft: [izq, arriba], paddingBottomRight: [der, abajo], maxZoom: 17, animate: false });
   }
-  // La transición de la hoja (0,2 s) puede empezar tarde: se encuadra ya y cada vez que cambia de tamaño (ResizeObserver, por fotograma)
-  // durante 2 s. Pasado ese plazo no se toca el mapa: si mueves la hoja o el mapa a mano, se respeta lo que estás mirando.
-  let reencuadrarHasta = 0, fotograma = 0;
+  // La transición de la hoja (0,2 s) puede empezar tarde: se encuadra ya y, durante 2 s, otra vez cuando la hoja cambia de altura y se
+  // queda quieta (120 ms con el borde en el mismo sitio; con el móvil cargado, dos fotogramas iguales no bastan). Uno por cambio, no uno
+  // por fotograma: a mitad de transición los márgenes y el lado de la píldora saltaban y el mapa daba tirones (#431). Pasado el plazo,
+  // si mueves la hoja o el mapa a mano, se respeta lo que estás mirando.
+  let reencuadrarHasta = 0, fotograma = 0, hojaEncuadrada = null, hojaVista = null, quietaDesde = 0;
+  function siQuieta() {
+    const borde = $('#hoja-buses').getBoundingClientRect().top, ahora = performance.now();
+    if (borde !== hojaVista) { hojaVista = borde; quietaDesde = ahora; }
+    if (ahora - quietaDesde < 120) { fotograma = requestAnimationFrame(siQuieta); return; }
+    fotograma = 0;
+    if (borde !== hojaEncuadrada) { encuadrar(); alAcomodar(); }
+  }
   new ResizeObserver(() => {
     if (performance.now() > reencuadrarHasta || fotograma) return;
-    fotograma = requestAnimationFrame(() => { fotograma = 0; encuadrar(); alAcomodar(); });
+    hojaVista = null; fotograma = requestAnimationFrame(siQuieta);
   }).observe($('#hoja-buses'));
-  // Y otra al terminar la transición (con el móvil cargado, pasado el plazo); ninguno si antes mueves el mapa o tocas la hoja
+  // Y otra al terminar la transición (con el móvil cargado, pasado el plazo), si la hoja no quedó donde se encuadró; ninguno si antes
+  // mueves el mapa o tocas la hoja
   let alAcabarHoja = 0;
   $('#hoja-buses').addEventListener('transitionend', (e) => {
     if (e.target !== e.currentTarget || e.propertyName !== 'max-height' || performance.now() > alAcabarHoja) return;
     alAcabarHoja = 0;
+    if (fotograma || e.currentTarget.getBoundingClientRect().top === hojaEncuadrada) return;
     encuadrar(); alAcomodar();
   });
-  const soltarHoja = () => { alAcabarHoja = 0; reencuadrarHasta = 0; };
+  const soltarHoja = () => { alAcabarHoja = 0; reencuadrarHasta = 0; cancelAnimationFrame(fotograma); fotograma = 0; };
   mapa.on('movestart zoomstart', () => { if (!encuadrando) soltarHoja(); });
   $('#hoja-buses').addEventListener('pointerdown', soltarHoja);
   function encuadrarTrasHoja() { encuadrar(); reencuadrarHasta = performance.now() + 2000; alAcabarHoja = performance.now() + 10000; }
