@@ -5343,7 +5343,8 @@ def comprobar_accesibilidad(nav, base, cache, lengua, ancho, capturas=None, info
         # acción, ni estado, ni foco con el tabulador, y tocarla no cambia nada
         asa = "(() => { const a = document.querySelector('#hoja-asa'); return { nombre: a.getAttribute('aria-label'), estado: a.getAttribute('aria-expanded'), " \
               "tab: a.tabIndex, accion: document.querySelector('#hoja-accion').textContent.trim(), abierta: document.querySelector('#hoja-buses').dataset.abierta, " \
-              "esperada: t({ barra: 'Mostrar la lista', reposo: 'Ampliar la lista', entera: 'Recoger la lista' }[document.querySelector('#hoja-buses').dataset.pos]) }; })()"
+              "esperada: t({ barra: 'Mostrar la lista', reposo: (c => c.scrollHeight <= c.clientHeight + 1 ? 'Recoger la lista' : 'Ampliar la lista')(document.querySelector('#hoja-cuerpo')), " \
+              "entera: 'Recoger la lista' }[document.querySelector('#hoja-buses').dataset.pos]) }; })()"     # #468: si todo cabe en el reposo, el asa lo recoge
         a1 = ev(asa)
         if movil and (a1['nombre'] is not None or a1['accion'] != a1['esperada'] or a1['estado'] != a1['abierta']):
             fallos.append(f'{donde}: el asa: nombre propio «{a1["nombre"]}», dice «{a1["accion"]}» (debe decir «{a1["esperada"]}») con aria-expanded={a1["estado"]} y la lista abierta={a1["abierta"]}')
@@ -5628,6 +5629,7 @@ def main(argv=None) -> int:
             fallos += comprobar_bienvenida_446(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_bienvenida_ahora_no(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_aviso_unico_446(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_sin_permiso_468(nav, base, cache, a.lengua, a.capturas)    # #468: píldora sin promesas y asa
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_estados_carga(nav, base, cache, a.lengua, 1280, a.capturas)
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
@@ -8188,6 +8190,66 @@ def comprobar_aviso_unico_446(nav, base, cache, lengua, capturas=None):
             fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         ctx.close()
         print(f'{donde}: {len([f for f in fallos if donde in f])} fallos', flush=True)
+    return fallos
+
+
+def comprobar_sin_permiso_468(nav, base, cache, lengua, capturas=None):
+    """#468 (probador de #467): en Cerca con el permiso denegado, la píldora decía «Activar ubicación» (tocarla no puede activarla) y el asa
+    no recogía la hoja: todo cabía en el reposo y el primer toque iba a «entera», que medía lo mismo. Ahora la píldora dice «Sin permiso
+    de ubicación», el asa baja la hoja a la barra al primer toque y la vuelve a subir, y tocar el mapa también la recoge. 360×640, con toques."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'sin permiso en Cerca ({lengua}, 360×640)'
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        cuerpo = SALIDAS.get(ruta)
+        route.fulfill(status=404 if cuerpo is None else 200, content_type='application/json', body=json.dumps({} if cuerpo is None else cuerpo))
+
+    ctx = nav.new_context(viewport={'width': 360, 'height': 640}, is_mobile=True, has_touch=True, locale=lengua, permissions=[], reduced_motion='reduce')
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script("navigator.permissions.query = async () => ({ state: 'denied', addEventListener() {} });"
+                        f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    leer = """() => { const h = document.querySelector('#hoja-buses'), b = document.querySelector('#btn-ubicacion');
+      return { pos: h.dataset.pos, top: Math.round(h.getBoundingClientRect().top), texto: b.textContent.trim(), etiqueta: b.getAttribute('aria-label'),
+               esperado: t('Sin permiso de ubicación') }; }"""
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        pag.wait_for_selector('#bienvenida:not([hidden])', timeout=8000)
+        pag.click('#bienvenida-todo')
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#btn-ubicacion.pildora', state='visible', timeout=5000)
+        pag.wait_for_timeout(800)
+        a = pag.evaluate(leer)
+        if a['texto'] != a['esperado'] or a['etiqueta'] != a['esperado']:
+            fallos.append(f'{donde}: con el permiso denegado la píldora debe decir «{a["esperado"]}», no prometer activarla ({a})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-468-{lengua}-1-reposo.png')
+        tocar(pag, '#hoja-asa')
+        pag.wait_for_timeout(500)
+        b = pag.evaluate(leer)
+        if b['pos'] != 'barra' or b['top'] < a['top'] + 100:
+            fallos.append(f'{donde}: el primer toque del asa no recoge la hoja (antes {a}, después {b})')
+        if capturas:
+            pag.screenshot(path=f'{capturas}/frontend-468-{lengua}-2-recogida.png')
+        tocar(pag, '#hoja-asa')
+        pag.wait_for_timeout(500)
+        c = pag.evaluate(leer)
+        if c['pos'] != 'reposo' or abs(c['top'] - a['top']) > 2:
+            fallos.append(f'{donde}: el segundo toque del asa no vuelve a subir la hoja ({c})')
+        pag.touchscreen.tap(180, 230)
+        pag.wait_for_timeout(900)
+        d = pag.evaluate(leer)
+        if d['pos'] != 'barra':
+            fallos.append(f'{donde}: tocar el mapa no recoge la hoja ({d})')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
 
 
