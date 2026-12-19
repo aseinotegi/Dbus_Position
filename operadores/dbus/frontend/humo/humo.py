@@ -12,7 +12,7 @@ Uso (venv aparte, no es dependencia del proyecto):
 Sale con 1 si hay errores de consola, excepciones de la página o peticiones a la API sin dato de prueba.
 """
 import argparse
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import functools
 import http.server
 import json
@@ -30,7 +30,7 @@ FRONTEND = Path(__file__).resolve().parents[1]
 CDN = re.compile(r'^https://unpkg\.com/')
 ORIGEN = (43.3183, -1.9812)   # Donostia
 GPS = datetime.now(timezone.utc).isoformat()
-FECHAS = [(date.today() + timedelta(days=i)).isoformat() for i in range(7)]
+FECHAS = [(datetime.now(ZoneInfo('Europe/Madrid')).date() + timedelta(days=i)).isoformat() for i in range(7)]   # hoy de Gipuzkoa, como el cliente (#480)
 
 # PA2 (#166), a más de 1 km de todo lo demás (no entran en Cerca): dos paradas de operadores distintos en el mismo punto (una
 # pila) y dos de Dbus a 20 m (a zoom 18, dos marcas sueltas; la segunda no carga: «Sin datos ahora»)
@@ -3997,7 +3997,7 @@ JS_VIAJE_A_LA_VISTA = """() => {
 def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None, grande=False, alto=800):
     """#203: «¿A dónde vas?» en Cerca. Sugerencias de 48 px con recuento; sin ubicación pide «Desde»; la petición lleva fecha y hora;
     la lista y las marcas de Cerca se apartan; «+1 h» da opciones con «horario» y la nota honesta; una opción se despliega y se
-    dibuja; una hora pasada salta a Mañana (y lo dice); «Preparando ese día…» con el 503; la madrugada sale «(+1 día)»; sin viajes,
+    dibuja; una hora pasada salta a Mañana (y lo dice); «Preparando ese día…» con el 503; la madrugada sale como hora de reloj (sin «(+1 día)» a menos de 6 h); sin viajes,
     «Ver el primero del día siguiente»; ✕ devuelve Cerca. Filas y botones sin solapes con nombres largos. Con `alto` 640 (#431), la
     opción abierta hace crecer la hoja y el viaje sigue entero encima, con un encuadre por cambio de la hoja y no uno por fotograma."""
     from zoneinfo import ZoneInfo
@@ -4222,13 +4222,13 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
                  " return { hoyIzq: Math.round(h.left - f.left), elegidoDer: Math.round(f.right - e.right) }; })()")
         if dias['elegidoDer'] >= 0 and dias['hoyIzq'] < -1:
             fallos.append(f'{donde}: con el tercer día elegido y a la vista, la fila de días corta «Hoy» ({dias})')
-        # Hoy a las 22:00, un búho que llega pasada la medianoche (24:21): hora de reloj y «(+1 día)» una sola vez
+        # Hoy a las 22:00, un búho que llega pasada la medianoche (24:21): hora de reloj y sin «(+1 día)», que es para dentro de 2 h (#480)
         pulsar(f'#adv-dias [data-fecha="{hoy.isoformat()}"]')
         pag.fill('#adv-hora', '22:00')
         pag.wait_for_function("document.querySelector('#adv-lista .adv-fila .adv-placas')?.textContent.includes('B4')", timeout=8000)
         fila = ev("document.querySelector('#adv-fila-0').innerText.replace(/\\s+/g, ' ')")
-        if '00:21' not in fila or fila.count(ev("t('(+1 día)')")) != 1 or '24:' in fila:
-            fallos.append(f'{donde}: la llegada de madrugada (24:21) debe salir como 00:21 con «(+1 día)» una vez («{fila}»)')
+        if '00:21' not in fila or ev("t('(+1 día)')") in fila or '24:' in fila:
+            fallos.append(f'{donde}: la llegada de madrugada (24:21) debe salir como 00:21 y sin «(+1 día)» a 2 h vista («{fila}»)')
         medir('madrugada')
         foto('6-madrugada')
         # Sin viajes: lo dice y ofrece el primero del día siguiente

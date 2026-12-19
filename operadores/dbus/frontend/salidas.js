@@ -1,13 +1,13 @@
 /* Textos y colores de las salidas, las líneas y los avisos: funciones puras (sin DOM ni Leaflet), usadas por Tus líneas,
    la ficha de línea, las tarjetas de parada y Cerca. Los textos salen por t()/idioma de i18n.js (globales). */
-import { esc, color, sinTildes, tintaSobre, fondoLegible, estiloPlaca } from './util.js';
+import { esc, color, sinTildes, tintaSobre, fondoLegible, estiloPlaca, horaReloj } from './util.js';
 import { GRUPOS } from './paradas.js';
 
 export const claveFav = (l) => `${l.operador}|${l.linea}`;
 export const colorLinea = (l) => l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
 
 // «Pasando»: su hora pasó y ningún GPS lo ha dejado atrás todavía (nunca «ha pasado» sin confirmar; 7/12/2026)
-export const textoMinutos = (x) => (x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : x.minutos < 60 ? t('{n} min', { n: x.minutos }) : x.hora);
+export const textoMinutos = (x) => (x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : x.minutos < 60 ? t('{n} min', { n: x.minutos }) : horaReloj(x.hora));
 // De dónde sale cada hora (8/12/2026, competencia C1): «en directo», «con retraso» / «adelantado» según el dato en
 // directo, u «horario» si no hay dato en directo. Nunca un horario que parezca tiempo real. Sin cifras (9/12/2026):
 // «3 min» con «+3 min» debajo se leía como «¿6 o 3?»; el número grande es siempre lo que falta (ya con el retraso) y
@@ -82,8 +82,9 @@ export const textoAviso = (a) => a.titulo[idioma] || a.titulo.es || a.titulo.eu 
 export function fechaAviso(a) {
   const f = a.fecha_utc && new Date(a.fecha_utc);
   if (!f || Number.isNaN(f.getTime())) return '';
-  if (idioma === 'eu') return `${MESES.eu[f.getMonth()]}. ${f.getDate()}`;
-  return idioma === 'en' ? `${MESES.en[f.getMonth()]} ${f.getDate()}` : `${f.getDate()} ${MESES.es[f.getMonth()]}`;
+  const [, mes, dia] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(f).split('-').map(Number);   // el día en Gipuzkoa
+  if (idioma === 'eu') return `${MESES.eu[mes - 1]}. ${dia}`;
+  return idioma === 'en' ? `${MESES.en[mes - 1]} ${dia}` : `${dia} ${MESES.es[mes - 1]}`;
 }
 export function htmlListaAvisos(lista) {
   return `<ul class="avisos-lista">${lista.map((a) => {

@@ -121,8 +121,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv [data-cuando="elegir"]').setAttribute('aria-expanded', String(elegir));
     if (!elegir) return;
     const hoy = ahoraEn().fecha;
-    $p('#adv-dias').innerHTML = diasElegibles(hoy).map((f, i) =>
-      `<button type="button" class="adv-dia-b" data-fecha="${f}" aria-pressed="${f === (v.momento?.fecha ?? v.eleccion.fecha)}">${textoDia(f, i)}</button>`).join('');
+    $p('#adv-dias').innerHTML = diasElegibles(hoy).map((f) =>
+      `<button type="button" class="adv-dia-b" data-fecha="${f}" aria-pressed="${f === (v.momento?.fecha ?? v.eleccion.fecha)}">${textoDia(f, hoy)}</button>`).join('');
     $p('#adv-dias').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { v.eleccion.fecha = b.dataset.fecha; pintarCuando(); buscar(); }));
     // El día elegido, a la vista moviendo la fila lo justo; si hay que moverla, asoma el siguiente (se puede deslizar)
     const dia = $p('#adv-dias [aria-pressed="true"]');
@@ -228,7 +228,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Las filas de las opciones y la nota honesta (al llegar el plan y al cambiar de idioma)
   function pintarFilas() {
     const its = v.datos.itinerarios;
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`).join('');
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
     $p('#adv-aprox').textContent = v.aprox ? t('Salida aproximada') : '';
@@ -288,7 +288,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
       const esta = Number(b.dataset.i) === i, det = $p(`#adv-det-${b.dataset.i}`);
       b.setAttribute('aria-expanded', String(esta));
       det.hidden = !esta;
-      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre, v.aprox) : '';
+      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre, v.aprox, v.momento) : '';
     });
     v.abierta = i;
     if (i >= 0) $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });

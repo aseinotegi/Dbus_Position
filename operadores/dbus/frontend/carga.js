@@ -3,6 +3,8 @@
    edad, en vez de una lista vacía. Lo puro va arriba y se prueba con Node; los textos salen por t() (global).
    Nada pide la API de más: los reintentos solos van con espera creciente y tope (ESPERA_AUTO_MS); el resto, al pulsar. */
 
+import { horaReloj } from './util.js';
+
 export const ESPERA_AUTO_MS = [10000, 30000, 90000];
 export const RETRY_MAX_S = 600;
 // Espera del reintento solo número `intento` (0, 1, 2…); null = ya no se reintenta solo
@@ -63,7 +65,7 @@ export function resumirRonda(resultados, ahoraMs) {
 const horaGipuzkoa = (ms) => new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(ms);
 export function pasosVigentes(d, recibido, ahoraMs) {
   const lineas = (d?.lineas || []).map((l) => ({ ...l, pasos: (l.pasos || []).map((x) => ({ x, en: recibido + (x.pasando ? 0 : Math.max(0, x.minutos || 0)) * 60000 }))
-    .filter(({ en }) => en > ahoraMs).map(({ x, en }) => ({ ...x, pasando: false, reloj: /^\d{1,2}:\d{2}$/.test(x.hora || '') ? x.hora : horaGipuzkoa(en),
+    .filter(({ en }) => en > ahoraMs).map(({ x, en }) => ({ ...x, pasando: false, reloj: /^\d{1,2}:\d{2}$/.test(x.hora || '') ? horaReloj(x.hora) : horaGipuzkoa(en),
       minutos: Math.max(0, Math.floor((en - ahoraMs) / 60000)) })) })).filter((l) => l.pasos.length);
   return { ...d, lineas: lineas.sort((a, b) => a.pasos[0].minutos - b.pasos[0].minutos) };
 }

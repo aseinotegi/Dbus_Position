@@ -3,18 +3,15 @@
    opción y la nota honesta, calculada con las opciones que se enseñan. Sin DOM ni Leaflet: se prueba en Node. */
 import { esc, color, metros, oido } from './util.js';
 import { estiloPlaca } from './salidas.js';
-import { textoDia } from './horarios.js';
+import { textoDia, relojMadrid, ZONA } from './horarios.js';
 
-export const ZONA = 'Europe/Madrid', DIAS_ELEGIBLES = 7, MAX_REINTENTOS = 8;
+export { ZONA };
+export const DIAS_ELEGIBLES = 7, MAX_REINTENTOS = 8;
 const dos = (n) => String(n).padStart(2, '0');
 const aMin = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
 
-// La fecha y la hora de Gipuzkoa en un instante: el móvil puede estar en otra zona horaria
-export function ahoraEn(instante = new Date()) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instante).map((x) => [x.type, x.value]));
-  return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` };
-}
+// La fecha y la hora de Gipuzkoa en un instante (el móvil puede estar en otra zona horaria): la misma regla que Horarios (#480)
+export const ahoraEn = relojMadrid;
 export function sumarDias(fecha, n) {
   const d = new Date(`${fecha}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -45,7 +42,7 @@ export function primeroDelDiaSiguiente(momento, hoy) {
 // «Hoy · 18:30», «Mañana · 08:00», «lun 14 · 08:00»: el subtítulo de la hoja recogida
 export function textoMomento(momento, hoy) {
   const i = diasElegibles(hoy).indexOf(momento.fecha);
-  return `${i < 0 ? momento.fecha : textoDia(momento.fecha, i)} · ${momento.hora}`;
+  return `${i < 0 ? momento.fecha : textoDia(momento.fecha, hoy)} · ${momento.hora}`;
 }
 // Lo que sale hacia el planificador: un «lat,lon» (tu posición, una parada guardada o un punto) va a 4 decimales (~11 m), como Cerca: es lo
 // que dice Privacidad («redondeada a unos 10 m», Q17). Un id (parada, lugar) va tal cual
@@ -60,12 +57,17 @@ export function horaReal(h) {
   const m = aMin(h);
   return { hora: `${dos(Math.floor(m / 60) % 24)}:${dos(m % 60)}`, dias: Math.floor(m / 1440) };
 }
-// Las horas de una opción, en orden de lectura: «(+1 día)» va en la primera que cruza la medianoche, no en todas
-function horas() {
+// «(+1 día)» (#480): solo si el viaje es de verdad de otro día, no para dentro de unos minutos. La hora cruza la medianoche del
+// momento pedido Y cae más de HORAS_SIN_MARCA después de él. Con 6 h, toda la noche (búhos, trenes de madrugada, hasta el primer
+// servicio de la mañana) se lee sin marca: a las 23:55, «00:01» es «dentro de 6 min»; a las 20:00, «06:30» lleva «(+1 día)».
+// Sin el momento pedido, la referencia es la salida de la propia opción. Va en la primera hora que lo cumple, no en todas
+export const HORAS_SIN_MARCA = 6;
+export const marcaOtroDia = (h, ref) => horaReal(h).dias > 0 && aMin(h) - aMin(ref) > HORAS_SIN_MARCA * 60;
+function horas(ref) {
   let marcada = false;
   return (h) => {
-    const r = horaReal(h), marca = r.dias > 0 && !marcada;
-    if (r.dias > 0) marcada = true;
+    const r = horaReal(h), marca = !marcada && marcaOtroDia(h, ref);
+    if (marca) marcada = true;
     return `<time>${r.hora}</time>${marca ? ` <small class="adv-dia">${t('(+1 día)')}</small>` : ''}`;
   };
 }
@@ -129,8 +131,8 @@ const punto = '<span class="adv-sep" aria-hidden="true">·</span>';
 //   11:03 – 11:22          19 min ›     salida de casa – llegada · duración
 //   [T1] 11:18 · Kontxa-Zentroa          placas en orden · hora y parada del primer vehículo
 //   (Llega antes) 15 min a pie · horario  etiqueta · total a pie · en directo u horario
-export function htmlFila(it, i, todas = [it], aprox = false) {
-  const v = tramosVehiculo(it), hora = horas();
+export function htmlFila(it, i, todas = [it], aprox = false, momento = null) {
+  const v = tramosVehiculo(it), hora = horas(momento?.hora ?? it.salida);
   const abre = `<button type="button" class="adv-fila" id="adv-fila-${i}" data-i="${i}" aria-expanded="false" aria-controls="adv-det-${i}">`;
   const cierra = `<span class="chev" aria-hidden="true">›</span></button>
     <div class="adv-det" id="adv-det-${i}" role="region" aria-labelledby="adv-fila-${i}" hidden></div>`;
@@ -195,8 +197,8 @@ export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoo
   return ((notaFin ?? fila) - cuerpo) / z;
 }
 // El itinerario de una opción, paso a paso, y «Ver en el mapa»
-export function htmlDetalle(it, destino, aprox = false) {
-  const hora = horas();
+export function htmlDetalle(it, destino, aprox = false, momento = null) {
+  const hora = horas(momento?.hora ?? it.salida);
   const pasos = (it.tramos || []).map((x, k) => (x.tipo === 'pie'
     ? `<li class="adv-pie"><span class="adv-h">${pieIncierto(x, k, aprox) ? '' : hora(x.salida)}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
       : `${esc(t('{n} min a pie', { n: x.minutos }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
