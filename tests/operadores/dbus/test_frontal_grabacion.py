@@ -1,6 +1,7 @@
-"""#317 (premios): la repetición de una hora punta es una grabación y lo dice siempre, en su idioma, con el día y la franja grabados que da
-el servidor (`simulacion.inicio_utc` y `fin_utc` de /api/datos), para que nadie la confunda con el directo. Antes decía «SIMULACIÓN · …»
-solo en castellano y con el día sacado de la etiqueta del servidor. Se ejecuta datos.js de verdad en Node (con la hora de Madrid).
+"""#317 (premios): la repetición de una hora punta es una grabación y lo dice siempre, en su idioma, empezando por lo que separa: los
+buses del mapa son una grabación, con el día y la hora de la grabación (su reloj, en la hora de Madrid), para que nadie la confunda
+con el directo. Antes decía «SIMULACIÓN · …» solo en castellano, y después «Grabación, no es en directo · … · ahora 08:12», que
+chocaba con el «en directo» de las horas de ahora y llamaba «ahora» a la hora de la grabación. Se ejecuta datos.js de verdad en Node.
 """
 
 import json
@@ -15,12 +16,14 @@ FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'fronten
 
 HARNES = r"""
 const d = await import(process.argv[2] + '/datos.js');
-const TR = { eu: { 'Grabación, no es en directo': 'Grabazioa, ez da zuzenekoa', ahora: 'orain', lunes: 'astelehena' }, en: { 'Grabación, no es en directo': 'Recording, not live', ahora: 'now', lunes: 'Monday' } };
+const TR = { eu: { 'Buses del mapa: grabación del {dia}, {hora} (×{ritmo})': 'Mapako autobusak: {dia}, {hora}ko grabazioa (×{ritmo})', 'lun.': 'al.' },
+  en: { 'Buses del mapa: grabación del {dia}, {hora} (×{ritmo})': 'Map buses: recorded on {dia} at {hora} (×{ritmo})', 'lun.': 'Mon' } };
+const tr = (l) => (s, p) => (TR[l]?.[s] ?? s).replace(/\{(\w+)\}/g, (_, k) => p[k]);
 const sim = { modo: 'simulacion', etiqueta: 'Simulación con datos reales del lunes 14/12, 07:30–10:30', ritmo: 10, reloj_utc: '2026-12-14T07:12:00Z', fuentes: {},
   gtfs: { disponible: true }, simulacion: { inicio_utc: '2026-12-14T06:30:00Z', fin_utc: '2026-12-14T09:30:00Z', vuelta: 1 } };
 const reloj = Date.parse('2026-12-14T07:12:00Z');
 const out = {};
-for (const l of ['es', 'eu', 'en']) out[l] = d.avisosModo(sim, null, reloj, (s) => TR[l]?.[s] ?? s).avisos[0];
+for (const l of ['es', 'eu', 'en']) out[l] = d.avisosModo(sim, null, reloj, tr(l)).avisos[0];
 console.log(JSON.stringify(out));
 """
 
@@ -56,13 +59,15 @@ class TestGrabacionRotulada317(unittest.TestCase):
         self.assertTrue(cabecera < modo < mapa, 'la franja del modo va entre la cabecera y la zona del mapa')
 
     def test_la_repeticion_dice_que_es_una_grabacion_con_su_dia_y_su_franja(self):
-        self.assertEqual(self.s['es'], 'Grabación, no es en directo · lunes 14/12, 07:30–10:30 · ×10 · ahora 08:12')
+        # Probador de #445: empieza por lo que separa (los buses del mapa son la grabación) y su reloj no se llama «ahora», que es
+        # lo del planificador: es la hora de la grabación
+        self.assertEqual(self.s['es'], 'Buses del mapa: grabación del lun. 14/12, 08:12 (×10)')
 
     def test_en_euskera_y_en_ingles_tambien(self):
-        self.assertEqual(self.s['eu'], 'Grabazioa, ez da zuzenekoa · astelehena 14/12, 07:30–10:30 · ×10 · orain 08:12')
-        self.assertEqual(self.s['en'], 'Recording, not live · Monday 14/12, 07:30–10:30 · ×10 · now 08:12')
+        self.assertEqual(self.s['eu'], 'Mapako autobusak: al. 14/12, 08:12ko grabazioa (×10)')
+        self.assertEqual(self.s['en'], 'Map buses: recorded on Mon 14/12 at 08:12 (×10)')
         i18n = ''.join((FRONTAL / f).read_text(encoding='utf-8') for f in ('i18n.js', 'i18n-eu.js', 'i18n-en.js'))   # el catálogo partido (#424)
-        for clave in ('Grabación, no es en directo', 'lunes', 'domingo'):
+        for clave in ('Buses del mapa: grabación del {dia}, {hora} (×{ritmo})', 'Horas y viajes: de ahora', 'lun.', 'dom.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés (el ICU de Chromium no trae el euskera)')
 
 

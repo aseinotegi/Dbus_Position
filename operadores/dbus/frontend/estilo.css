@@ -79,10 +79,12 @@ button { font: inherit; color: inherit; }
 
 .estado-modo {
   position: relative; z-index: 801; flex: none; padding: 5px 12px; text-align: center;
-  background: #fff4c2; border-bottom: 1.5px solid #e2b93b; color: #5c4300; font-size: .75rem; font-weight: 700;
+  background: #fff4c2; border-bottom: 1.5px solid #e2b93b; color: #5c4300; font-size: .75rem; font-weight: 700; line-height: 1.35;
 }
 .estado-modo.error { background: #ffe5e5; border-color: #e57373; color: #8e1b1b; }
 .estado-modo.simulacion { background: #e8f1fb; border-color: #6a9fd4; color: #17406b; }
+/* #465: en el móvil, cada aviso de la franja en su bloque (el corte cae entre ellos) y sin el «·»; en pantalla ancha, seguidos */
+@media (max-width: 899px) { .estado-modo .modo-parte { display: block; } .estado-modo .modo-sep { display: none; } }
 
 /* marcador de la simulación: previsión propia frente a Dbus y al horario, contra el paso real */
 .marcador {

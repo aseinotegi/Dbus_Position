@@ -31,8 +31,8 @@ const EN = {
   'Avisos': 'Service alerts', '1 aviso': '1 alert', '{n} avisos': '{n} alerts', 'Más información': 'More information',
   'Hay avisos del operador': 'The operator has posted alerts', 'con avisos': 'with alerts',
   // Tiempos
-  /* #317 */ 'Grabación, no es en directo': 'Recording, not live', 'lunes': 'Monday', 'martes': 'Tuesday', 'miércoles': 'Wednesday', 'jueves': 'Thursday', 'viernes': 'Friday', 'sábado': 'Saturday', 'domingo': 'Sunday', 'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
-  /* #317, la franja aclara qué es grabación */ 'Los buses del mapa son una grabación; las horas y los viajes, de ahora': 'The buses on the map are a recording; the times and trips are current',
+  /* #317 */ 'lun.': 'Mon', 'mar.': 'Tue', 'mié.': 'Wed', 'jue.': 'Thu', 'vie.': 'Fri', 'sáb.': 'Sat', 'dom.': 'Sun', 'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
+  /* #317, la franja separa lo grabado de lo de ahora */ 'Buses del mapa: grabación del {dia}, {hora} (×{ritmo})': 'Map buses: recorded on {dia} at {hora} (×{ritmo})', 'Horas y viajes: de ahora': 'Times and trips: current',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min behind schedule; the time shown already includes it',
   'Va {n} min adelantado respecto a su horario; el tiempo que falta ya lo tiene en cuenta': '{n} min ahead of schedule; the time shown already includes it',
   'Hora prevista con datos en directo': 'Expected time based on live data',

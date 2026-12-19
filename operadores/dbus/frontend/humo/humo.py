@@ -24,6 +24,7 @@ import threading
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 FRONTEND = Path(__file__).resolve().parents[1]
 CDN = re.compile(r'^https://unpkg\.com/')
@@ -100,7 +101,7 @@ SALIDAS = {
 
 # Modo repetición (simulación): el bus va por un recorrido (se mueve a lo largo de él) y hay marcador de aciertos
 _ERR = {'n': 12, 'error_medio_s': 40, 'dentro_2min': 0.8}
-GRABACION = {'es': 'Grabación, no es en directo', 'eu': 'Grabazioa, ez da zuzenekoa', 'en': 'Recording, not live'}
+GRABACION = {'es': 'Buses del mapa: grabación del', 'eu': 'Mapako autobusak:', 'en': 'Map buses: recorded on'}   # la franja empieza por lo grabado
 SIMULACION = {
     'modo': 'simulacion', 'etiqueta': 'Simulación con prueba', 'ritmo': 10, 'reloj_utc': GPS, 'rondas_total': 5,
     'simulacion': {'inicio_utc': '2026-12-14T06:30:00Z', 'fin_utc': '2026-12-14T09:30:00Z', 'vuelta': 2, 'marcador': {
@@ -391,9 +392,7 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
-ACLARACION_REPETICION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
-                         'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
-                         'en': 'The buses on the map are a recording; the times and trips are current'}
+ACLARACION_REPETICION = {'es': 'Horas y viajes: de ahora', 'eu': 'Orduak eta bidaiak: oraingoak', 'en': 'Times and trips: current'}
 
 
 def comprobar_repeticion_sin_directo(pag, lengua):
@@ -2718,11 +2717,33 @@ JS_TAPA_FRANJA = """() => { const m = document.querySelector('#modo'), r = m.get
   return [...tapan]; }"""
 
 
+# Líneas de la franja contadas en el texto pintado (las cajas de cada texto visible, agrupadas por su altura), sin depender de `line-height`
+# (con «normal», dividir entre él daba NaN y `NaN > 2` es falso; revisor de #465), en total y en cada aviso (`.modo-parte`)
+JS_LINEAS_FRANJA = """() => { const modo = document.querySelector('#modo');
+  const lineas = (el) => { const alturas = new Set(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const padre = w.currentNode.parentElement; if (!padre.getClientRects().length || padre.closest('.sr')) continue;
+      const r = document.createRange(); r.selectNodeContents(w.currentNode);
+      for (const c of r.getClientRects()) if (c.width > 0) alturas.add(Math.round(c.top + c.height / 2)); }
+    return alturas.size; };
+  return { total: lineas(modo), partes: [...modo.querySelectorAll('.modo-parte')].map(lineas) }; }"""
+
+
+def lineas_franja_mal(m, ancho):
+    """Probador de #465: en el móvil, el corte cae siempre entre los dos avisos (cada uno en su línea; a 320 px, la primera mitad puede
+    ocupar dos y la segunda, una); en pantalla ancha, dos líneas como mucho. Lo que no es un número cuenta como fallo."""
+    if not isinstance(m, dict) or not isinstance(m.get('total'), int) or not all(isinstance(n, int) for n in m.get('partes', [None])):
+        return True
+    if ancho >= 900:
+        return not 1 <= m['total'] <= 2
+    partes = m['partes']
+    return len(partes) != 2 or partes[1] != 1 or partes[0] not in ((1, 2) if ancho < 360 else (1,))
+
+
 def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **SIMULACION}}
     fallos = []
-    for ancho in (360, 900, 1280):
+    for ancho in (320, 360, 390, 900, 1280):
         movil = ancho < 900
         ctx = nav.new_context(viewport={'width': ancho, 'height': 760}, is_mobile=movil, has_touch=movil, locale=lengua,
                               geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
@@ -2739,12 +2760,19 @@ def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas
             pag.wait_for_selector('#modo:not([hidden])', timeout=15000)
             if pag.locator('#bienvenida-todo').is_visible():
                 pag.click('#bienvenida-todo')
-            for vista in ('mapa', 'cerca', 'lineas', 'favoritos', 'info'):
+            for vista in ('mapa', 'cerca', 'lineas', 'favoritos', 'info') if ancho in (360, 900, 1280) else ('mapa',):
                 pag.click(f'.pestana-app[data-vista="{vista}"]')
                 pag.wait_for_timeout(700)
                 tapan = pag.evaluate(JS_TAPA_FRANJA)
                 if tapan:
                     fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): tapada o cortada por {tapan}')
+                lineas = pag.evaluate(JS_LINEAS_FRANJA)
+                if lineas_franja_mal(lineas, ancho):
+                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): las líneas no se parten entre los avisos ({lineas!r})')
+                if vista == 'mapa' and ancho in (360, 1280):       # revisor de #465: lo que oye el lector, con una pausa entre los avisos
+                    oido = pag.locator('#modo').aria_snapshot()
+                    if '(×10).' not in re.sub(r'\s|-\s*text:', '', oido):      # «(×10)Horas…», sin pausa, falla
+                        fallos.append(f'franja de la grabación ({ancho} px, {lengua}): el lector no hace pausa entre los avisos ({oido!r})')
                 if capturas:
                     pag.screenshot(path=str(Path(capturas) / f'franja-{lengua}-{ancho}-{vista}.png'))
         except PlaywrightTimeout:
@@ -5477,10 +5505,12 @@ def main(argv=None) -> int:
             pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
             if a.modo == 'simulacion':
                 pag.wait_for_function("document.querySelector('.bus-animado .cuerpo')?.style.transform === 'rotate(0deg)'", timeout=5000)
-                # #317: siempre rotulada como grabación, en su idioma, con el día grabado (lunes 14/12) y la franja
+                # #317: siempre rotulada como grabación, en su idioma, empezando por los buses del mapa, con el día y la hora de la grabación:
+                # los de su reloj (`reloj_utc`, que en el servidor recorre la grabación; aquí, el de los datos de prueba)
                 aviso, rotulo = pag.inner_text('#modo'), GRABACION[a.lengua]
-                if not aviso.startswith(rotulo) or '14/12' not in aviso or '–' not in aviso or '×10' not in aviso:
-                    fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día y la franja grabados ({aviso!r})')
+                dia = datetime.fromisoformat(SIMULACION['reloj_utc']).astimezone(ZoneInfo('Europe/Madrid')).strftime('%d/%m')
+                if not aviso.startswith(rotulo) or dia not in aviso or '×10' not in aviso:
+                    fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día de la grabación ({dia}) ({aviso!r})')
                 if pag.is_hidden('#marcador'):
                     fallos.append('modo simulación: el marcador no se muestra')
                 fallos += comprobar_franja_grabacion(nav, base, cache, a.lengua, a.con_ubicacion, a.capturas)
