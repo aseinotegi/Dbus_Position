@@ -4,6 +4,28 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.14] · 19/12/2026 · Información, solo con lo útil
+
+- **Qué cambia:** Información queda con lo que busca quien usa la app: para qué sirve, cómo leer los datos, cómo
+  instalarla, privacidad, aviso legal, contacto y fuentes (orden de la dirección #444, punto 3). Salen el método de
+  accesibilidad y el bloque de cifras; queda una frase («En 8 de cada 10 casos acertamos la llegada de los autobuses
+  de Dbus con 2 minutos de diferencia como mucho») y una línea de contacto de accesibilidad. Privacidad dice «tu
+  dispositivo». El detalle quitado se guarda en `docs/premios/informacion-quitado-444.md` (#450).
+- **Pruebas:** `test_frontal_info.py` (falla antes: 50462173829 y 50463981812); la frase queda atada a
+  `precision-publica.json` y el humo sigue obligado a pasar axe, 44 px, 1280 px y foco tapado. Revisor APROBADO en la
+  segunda vuelta, probador APTO (#449).
+
+## [0.98.13] · 19/12/2026 · Fuera la pastilla «Posición estimada» del mapa
+
+- **Qué cambia:** desaparece la pastilla de abajo a la izquierda («Posición GPS / Posición estimada»). Era la leyenda
+  de los trenes, pero se leía como un aviso sobre tu propia ubicación (orden de la dirección #444, punto 2). El tren
+  estimado sigue con su «≈» y su placa discontinua, y al tocarlo su ficha explica de dónde sale la posición.
+- **Pruebas:** una prueba en Node exige que nada flotante diga «Posición …» y que la ficha lo explique en es, eu y en
+  (falla antes: 50462105796); el humo lo comprueba a 360 y 1280 px. Revisor APROBADO, probador APTO (#448).
+
+## [0.98.12] · 19/12/2026 · El viaje sigue a la vista al abrir una opción
+- En el móvil, al abrir una de las opciones de un viaje, la hoja crece y la salida y el destino siguen a la vista encima de ella, sin quedar debajo. El mapa ya no da tirones al moverse la hoja (#431).
+
 ## [0.98.11] · 19/12/2026 · Cómo volver a permitir la ubicación, en tu navegador
 - Si negaste la ubicación, la nota explica los pasos del navegador que usas. En Safari de iPhone: «aA › Ajustes del sitio web › Ubicación › Permitir» (si no ves aA, abre antes el menú ⋯). También hay pasos para Safari de Mac, Chrome de Android y los demás. Ya no habla de un «candado» que Safari no tiene (#425).
 

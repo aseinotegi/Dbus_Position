@@ -1204,12 +1204,17 @@ JS_PUNTO_ESCRITORIO = """(() => {
 
 
 LEYENDA_TRENES = {'es': ('Posición GPS', 'Posición estimada'), 'eu': ('GPS kokapena', 'Kalkulatutako kokapena'), 'en': ('GPS position', 'Estimated position')}
+FICHA_TREN_ESTIMADO = {'es': 'Posición estimada con su horario y su retraso real', 'eu': 'Ordutegitik eta benetako atzerapenetik kalkulatutako kokapena',
+                       'en': 'Position estimated from its timetable and actual delay'}
 
 
 def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
     """#331 (pieza 6): en el Mapa, a 360 y 1280 px, un tren con GPS (Renfe) y uno estimado (Euskotren): el estimado lleva «≈» y la placa
-    discontinua, el de GPS no, y la leyenda dice las dos cosas en su idioma. Sin trenes con GPS, la leyenda no dice «GPS»."""
+    discontinua, el de GPS no. Orden #444: nada flotante sobre el mapa dice «Posición GPS» ni «Posición estimada» (la pastilla se leía como
+    un aviso de tu ubicación); al tocar el tren estimado, su ficha lo explica en su idioma."""
     gps, estimada = LEYENDA_TRENES[lengua]
+    explicacion = FICHA_TREN_ESTIMADO[lengua]
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     tren = SALIDAS['/api/plan/vehiculos']['vehiculos'][0]
     renfe = {**tren, 'grupo': 'renfe', 'linea': 'C1', 'destino': 'Irun', 'operador': 'Renfe', 'lat': ORIGEN[0] - 0.001, 'viaje': 'r1', 'fuente': 'gps',
              'hacia_siguiente': None}
@@ -1234,18 +1239,25 @@ def comprobar_tren_gps_o_estimado(nav, base, cache, lengua, capturas=None):
             pag.evaluate(f"() => __mapa.setView([{ORIGEN[0]}, {ORIGEN[1]}], 16, {{ animate: false }})")
             pag.wait_for_selector('.tren-mapa.estimada', timeout=10000)
             pag.wait_for_timeout(800)
-            m = pag.evaluate("""() => { const l = document.querySelector('#leyenda-trenes'); const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
-              return { leyenda: l.hidden ? null : l.innerText, visible: !!l.checkVisibility?.(), estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
+            m = pag.evaluate("""() => { const p = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
+              return { leyenda: !!document.querySelector('#leyenda-trenes, .leyenda-trenes'), texto: document.body.innerText,
+                       estimadas: p('.tren-mapa.estimada span'), gps: p('.tren-mapa.gps span') }; }""")
             con_gps = len(trenes) > 1
-            if not m['visible'] or not m['leyenda'] or estimada not in m['leyenda']:
-                fallos.append(f'{donde}: la leyenda no dice «{estimada}» con un tren estimado a la vista ({m})')
-            elif (gps in m['leyenda']) != con_gps:
-                fallos.append(f'{donde}: la leyenda {"no " if con_gps else ""}dice «{gps}» ({m})')
+            if m.pop('leyenda') or any(x in m['texto'] for x in (gps, estimada)):
+                fallos.append(f'{donde}: hay una leyenda flotante «{estimada}»/«{gps}» sobre el mapa (#444)')
+            m.pop('texto')
             if not m['estimadas'] or not all(x.startswith('≈') for x in m['estimadas']) or any('≈' in x for x in m['gps']) or con_gps != bool(m['gps']):
                 fallos.append(f'{donde}: el tren estimado no lleva «≈» o el de GPS sí ({m})')
             if capturas:
                 Path(capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}.png')
+            pag.locator('.tren-mapa.estimada').first.click()
+            try:
+                pag.wait_for_function('(t) => document.body.innerText.includes(t)', arg=explicacion, timeout=5000)
+            except PlaywrightTimeout:
+                fallos.append(f'{donde}: al tocar el tren estimado, su ficha no dice «{explicacion}»')
+            if capturas:
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}-trenes-{len(trenes)}-ficha.png')
         except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
             fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
         ctx.close()
@@ -3923,14 +3935,15 @@ JS_VIAJE_A_LA_VISTA = """() => {
 }"""
 
 
-def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None, grande=False):
+def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=False, capturas=None, grande=False, alto=800):
     """#203: «¿A dónde vas?» en Cerca. Sugerencias de 48 px con recuento; sin ubicación pide «Desde»; la petición lleva fecha y hora;
     la lista y las marcas de Cerca se apartan; «+1 h» da opciones con «horario» y la nota honesta; una opción se despliega y se
     dibuja; una hora pasada salta a Mañana (y lo dice); «Preparando ese día…» con el 503; la madrugada sale «(+1 día)»; sin viajes,
-    «Ver el primero del día siguiente»; ✕ devuelve Cerca. Filas y botones sin solapes con nombres largos."""
+    «Ver el primero del día siguiente»; ✕ devuelve Cerca. Filas y botones sin solapes con nombres largos. Con `alto` 640 (#431), la
+    opción abierta hace crecer la hoja y el viaje sigue entero encima, con un encuadre por cambio de la hoja y no uno por fotograma."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    fallos, donde = [], f'¿a dónde vas? ({lengua}, {ancho} px, {"con" if con_ubicacion else "sin"} ubicación{", letra grande" if grande else ""})'
+    fallos, donde = [], f'¿a dónde vas? ({lengua}, {ancho}{"" if alto == 800 else f"×{alto}"} px, {"con" if con_ubicacion else "sin"} ubicación{", letra grande" if grande else ""})'
     hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
     manana = (hoy + timedelta(days=1)).isoformat()
     pedidas, preparadas = [], set()
@@ -3966,7 +3979,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
 
     movil = ancho < 900
-    ctx = nav.new_context(viewport={'width': ancho, 'height': 800}, is_mobile=movil, has_touch=movil, locale=lengua,
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=movil, has_touch=movil, locale=lengua,
                           geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
                           permissions=['geolocation'] if con_ubicacion else [])
     pag = ctx.new_page()
@@ -3986,7 +3999,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
     def foto(nombre):
         if capturas:
             Path(capturas).mkdir(parents=True, exist_ok=True)
-            pag.screenshot(path=f'{capturas}/frontend-203-{lengua}-{ancho}-{"ubic" if con_ubicacion else "sin"}{"-grande" if grande else ""}-{nombre}.png')
+            pag.screenshot(path=f'{capturas}/frontend-203-{lengua}-{ancho}{"" if alto == 800 else f"x{alto}"}-{"ubic" if con_ubicacion else "sin"}{"-grande" if grande else ""}-{nombre}.png')
     def medir(paso):
         m = ev(JS_ADV_FILAS)
         if m['desborda']:
@@ -4074,6 +4087,8 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             fallos.append(f'{donde}: la opción solo andando no lleva rango, etiqueta ni «horario» («{andando}»)')
         medir('+1 h')
         foto('3-mas-1h')
+        # Cuántas veces se encuadra al abrir la opción: la hoja crece en 0,2 s y antes se reencuadraba en cada fotograma (tirones, #431)
+        ev("(() => { const m = window.__mapa, f = m.fitBounds; window.__encuadres = 0; m.fitBounds = function (...a) { window.__encuadres++; return f.apply(this, a); }; })()")
         pulsar('#adv-fila-0')
         pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
         if ev("document.querySelector('#adv-fila-0').getAttribute('aria-expanded')") != 'true' or ev("document.querySelectorAll('.leaflet-plan-pane path').length") < 2:
@@ -4083,8 +4098,17 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         if 'BU08' not in ev("[...document.querySelectorAll('#adv-det-0 .placa-linea')].map((p) => p.textContent).join(' ')"):
             fallos.append(f'{donde}: al tocar la primera fila (BU08) se abre otra opción')
         a_la_vista('opción abierta: su trazado', 5)
+        if movil and ev('window.__encuadres') > 3:
+            fallos.append(f'{donde}: al abrir una opción el mapa se reencuadra {ev("window.__encuadres")} veces (uno al tocar y otro cuando la hoja se para; no uno por fotograma)')
         medir('desplegada')
         foto('4-desplegada')
+        # Plegarla (otro toque) deja la hoja más baja: la salida y el destino siguen a la vista, también con un encuadre por cambio (#431)
+        ev('window.__encuadres = 0')
+        pulsar('#adv-fila-0')
+        pag.wait_for_function("document.querySelector('#adv-fila-0').getAttribute('aria-expanded') === 'false'", timeout=3000)
+        a_la_vista('opción plegada', 2)
+        if movil and ev('window.__encuadres') > 3:
+            fallos.append(f'{donde}: al plegar la opción el mapa se reencuadra {ev("window.__encuadres")} veces (no uno por fotograma)')
         # La última fila es la de andar (en la respuesta era la primera): abre su itinerario a pie, sin vehículos
         pulsar('#adv-fila-2')
         pag.wait_for_selector('#adv-det-2 .adv-pasos', timeout=3000)
@@ -5544,6 +5568,10 @@ def main(argv=None) -> int:
             fallos += comprobar_origen_unico(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas, a.texto_grande)
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
+            if a.lengua == 'eu':       # #431, en una sola lengua: el humo va justo de tiempo en la CI (25 min)
+                fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, alto=640)
+            for ancho, alto in VENTANAS_IPHONE:     # #444-1: el viaje del director en su iPhone, sin ubicación
+                fallos += comprobar_viaje_costa(nav, base, cache, a.lengua, ancho, alto, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, True, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
@@ -5587,7 +5615,7 @@ def main(argv=None) -> int:
             fallos += comprobar_caja_386(nav, base, cache, a.lengua, a.capturas)    # #386 (2 y 4)
             for grande in (False, True):
                 fallos += comprobar_resultados_387(nav, base, cache, a.lengua, grande, a.capturas)    # #387
-            fallos += comprobar_precision_ancho(nav, base, cache, a.lengua, a.capturas)    # #316
+            fallos += comprobar_info_ancho(nav, base, cache, a.lengua, a.capturas)    # #316, #444
             fallos += comprobar_mensajes_391(nav, base, cache, a.lengua, a.capturas)    # #391 B
             fallos += comprobar_idioma_viaje(nav, base, cache, a.lengua, a.capturas)    # #400
             fallos += comprobar_elegir_en_mapa_410(nav, base, cache, a.lengua, a.capturas)    # #410
@@ -6197,6 +6225,107 @@ def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, gr
     return fallos
 
 
+# #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
+# la salida y el destino bajo la hoja, lo que quedaba a la vista era el mar
+COSTA_DESDE = {'valor': 'TX2', 'id': 'TX2', 'nombre': 'Txara II', 'municipio': 'Donostia', 'tipo': 'parada', 'lat': 43.3112, 'lon': -1.9595, 'operadores': ['Dbus']}
+COSTA_HASTA = {'valor': 'PSP', 'id': 'PSP', 'nombre': 'Pasai San Pedro', 'municipio': 'Pasaia', 'tipo': 'parada', 'lat': 43.3234, 'lon': -1.9236, 'operadores': ['Dbus']}
+# Ventanas de Safari en el iPhone con sus barras (lo que queda para la página): 15 Pro, 12–14, SE / mini, y el Android pequeño de siempre
+VENTANAS_IPHONE = ((393, 659), (390, 664), (375, 553), (360, 640))
+PANTALLA_BAJA = 600      # por debajo, basta con que la salida y el destino queden enteros a la vista, aunque la franja mida menos de 160 px
+
+
+def comprobar_viaje_costa(nav, base, cache, lengua, ancho, alto, capturas=None):
+    """#444-1: sin ubicación, con un viaje calculado y la lista de resultados abierta (sin tocar ninguna opción), la salida y el destino
+    se ven enteros en la franja del mapa entre la cabecera y la hoja; también con una opción abierta. En pantallas de 600 px o más, la
+    franja mide al menos 160 px (como en «¿a dónde vas?»); en las más bajas basta con que los dos marcadores quepan enteros."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'viaje junto a la costa ({lengua}, {ancho}×{alto}, sin ubicación)'
+    a, b = (COSTA_DESDE['lat'], COSTA_DESDE['lon']), (COSTA_HASTA['lat'], COSTA_HASTA['lon'])
+
+    def it(sale):
+        lugar = lambda n, q: {'id': n, 'nombre': n, 'lat': q[0], 'lon': q[1]}
+        medio = ((a[0] + b[0]) / 2 + 0.002, (a[1] + b[1]) / 2)
+        return {'salida': sale, 'llegada': '18:31', 'duracion_min': 25, 'transbordos': 0, 'caminando_m': 300, 'con_tiempo_real': 0, 'vehiculos': 1,
+                'etiqueta': None, 'tramos': [
+                    {'tipo': 'pie', 'desde': lugar('origen', a), 'hasta': lugar('Txara II', a), 'salida': sale, 'llegada': sale, 'minutos': 2, 'metros': 150, 'trazo': [list(a), list(a)]},
+                    {'tipo': 'viaje', 'desde': lugar('Txara II', a), 'hasta': lugar('Pasai San Pedro', b), 'salida': sale, 'llegada': '18:29', 'minutos': 22,
+                     'modo': 'bus', 'modo_texto': 'Bus', 'linea': '29', 'color': '#00843d', 'operador': 'Dbus', 'destino_linea': 'Pasai San Pedro',
+                     'paradas': 12, 'trazo': [list(a), list(medio), list(b)], 'intermedias': [], 'tiempo_real': None},
+                    {'tipo': 'pie', 'desde': lugar('Pasai San Pedro', b), 'hasta': lugar('destino', b), 'salida': '18:29', 'llegada': '18:31', 'minutos': 2, 'metros': 150, 'trazo': [list(b), list(b)]}]}
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get('q', [''])[0].lower()
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': [COSTA_HASTA] if q.startswith('pas') else [COSTA_DESDE]}
+        elif ruta == '/api/plan/planificar':
+            cuerpo = {'fecha': '2099-01-01', 'hora': '18:00', 'desde': {'nombre': 'Txara II', 'lat': a[0], 'lon': a[1]},
+                      'hasta': {'nombre': 'Pasai San Pedro', 'lat': b[0], 'lon': b[1]}, 'tiempo_real': None,
+                      'itinerarios': [it('18:06'), it('18:21'), it('18:36')]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua, permissions=[])
+    pag = ctx.new_page()
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                        "localStorage.setItem('plataforma.paradas', '[]');")
+
+    def a_la_vista(paso):
+        pag.wait_for_timeout(900)          # la hoja sube o baja (0,2 s), se para y el mapa se encuadra una vez (#431)
+        m = pag.evaluate(JS_VIAJE_A_LA_VISTA)
+        extremos = pag.evaluate("""() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+          const cab = r('.cabecera'), hoja = r('#hoja-buses'), arriba = cab && cab.height ? cab.bottom : 0, abajo = hoja && hoja.height ? hoja.top : innerHeight;
+          return [...document.querySelectorAll('.plan-extremo')].map((e) => e.getBoundingClientRect()).filter((b) => b.width)
+            .map((b) => ({ dentro: b.top >= arriba - 1 && b.bottom <= abajo + 1 && b.left >= -1 && b.right <= innerWidth + 1, caja: [b.left, b.top, b.width, b.height].map(Math.round) })); }""")
+        franja = m['abajo'] - m['arriba']
+        if len(extremos) < 2 or not all(e['dentro'] for e in extremos) or m['fuera']:
+            fallos.append(f'{donde}: la salida y el destino no se ven enteros entre la cabecera y la hoja ({paso}): {m}, extremos {extremos}')
+        elif alto >= PANTALLA_BAJA and franja < 160:
+            fallos.append(f'{donde}: la franja del mapa con el viaje mide {franja} px, menos de 160 ({paso}): {m}')
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-444-{lengua}-{ancho}x{alto}-{paso.split(":")[0].replace(" ", "-")}.png')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.fill('#adv-hasta', 'pas')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_selector('#adv-desde', state='visible', timeout=3000)
+        pag.fill('#adv-desde', 'txa')
+        pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-desde .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length > 0", timeout=8000)
+        a_la_vista('resultados: la lista abierta')
+        tocar(pag, '#adv-fila-0')
+        pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
+        a_la_vista('opción abierta')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({e})')
+    ctx.close()
+    return fallos
+
+
 def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     """#366: seguir un bus y la chincheta con la misma regla del historial (capa.js: marca con id, nunca back()). Se entra desde otra
     página para ver si algo «saca» de la app. 1) dejar de seguir y abrir la chincheta en el mismo manejador: sigue abierta y Atrás la
@@ -6574,20 +6703,20 @@ def comprobar_caja_386(nav, base, cache, lengua, capturas=None):
 
 
 
-# #316 (probador de #404): «Cómo de bien acertamos» cabe en el móvil. A 360 px en euskera con Texto grande la tabla por antelación medía
-# 349 px en un hueco de 316 y movía de lado toda la vista de Información. Ni la vista ni la tabla se salen, a 360 y 390, con y sin Texto grande
-JS_PRECISION_ANCHO = """() => { const v = document.querySelector('#vista-info'), s = document.querySelector('#info-precision'),
-  t = document.querySelector('#precision-tabla'), c = t.parentElement;
-  return { vista: v.scrollWidth - v.clientWidth, tabla: Math.round(t.getBoundingClientRect().width), hueco: Math.round(s.getBoundingClientRect().width),
-    caja: c.scrollWidth - c.clientWidth, visible: !s.hidden && !t.hidden }; }"""
+# #316 (probador de #404): Información cabe en el móvil. A 360 px en euskera con Texto grande la tabla de precisión movía de lado toda la
+# vista. La tabla se fue (#444), pero la vista sigue sin poder moverse de lado: a 360 y 390, con y sin Texto grande, en su idioma
+JS_INFO_ANCHO = """() => { const v = document.querySelector('#vista-info');
+  return { vista: v.scrollWidth - v.clientWidth, visible: !v.hidden,
+    anchos: [...v.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).slice(0, 3)
+      .map((e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.'))) }; }"""
 
 
-def comprobar_precision_ancho(nav, base, cache, lengua, capturas=None):
+def comprobar_info_ancho(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos = []
     for ancho in (360, 390):
         for grande in (False, True):
-            donde = f'precisión en Información ({lengua}, {ancho} px{", texto grande" if grande else ""})'
+            donde = f'Información a lo ancho ({lengua}, {ancho} px{", texto grande" if grande else ""})'
             antes = len(fallos)
             ctx = nav.new_context(viewport={'width': ancho, 'height': 740}, is_mobile=True, has_touch=True, locale=lengua, reduced_motion='reduce')
             pag = ctx.new_page()
@@ -6595,17 +6724,21 @@ def comprobar_precision_ancho(nav, base, cache, lengua, capturas=None):
                                                 content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
             pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=404, content_type='application/json', body='{}'))
             pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
-            pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
-            pag.goto(f'{base}/index.html?info=precision', wait_until='load')
+            pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');"
+                                f"localStorage.setItem('plataforma.textoGrande', '{'si' if grande else 'no'}');")
+            pag.goto(f'{base}/index.html', wait_until='load')
             try:
-                pag.wait_for_selector('#precision-tabla:not([hidden])', timeout=8000)
-                pag.locator('#precision-tabla').scroll_into_view_if_needed()
+                pag.wait_for_function('() => !!window.estado', timeout=15000)
+                if pag.is_visible('#bienvenida-todo'):
+                    pag.click('#bienvenida-todo')
+                pag.click('.pestana-app[data-vista="info"]')
+                pag.wait_for_selector('#vista-info:not([hidden])', timeout=5000)
                 pag.wait_for_timeout(200)
-                m = pag.evaluate(JS_PRECISION_ANCHO)
-                if m['vista'] > 1 or m['caja'] > 1 or m['tabla'] > m['hueco'] + 1:
-                    fallos.append(f'{donde}: la tabla no cabe o mueve de lado la vista ({m})')
+                m = pag.evaluate(JS_INFO_ANCHO)
+                if m['vista'] > 1 or m['anchos']:
+                    fallos.append(f'{donde}: algo se sale y mueve de lado la vista ({m})')
                 if capturas and grande:
-                    pag.screenshot(path=f'{capturas}/precision-{lengua}-{ancho}-grande-tabla.png')
+                    pag.screenshot(path=f'{capturas}/info-{lengua}-{ancho}-grande.png', full_page=True)
             except PlaywrightTimeout as e:
                 fallos.append(f'{donde}: {e}')
             ctx.close()
