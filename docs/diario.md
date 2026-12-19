@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Foco no tapado: medido y declarado (0.98.4, #416)
+
+- **Qué:** frontend-fichas, sobre #306 (WCAG 2.4.11). El PR ya no cierra #306.
+- **Probador:**
+  - Vuelta 2, CAMBIOS: el foco sí acababa detrás de las pantallas abiertas y de los paneles.
+  - Vuelta 3, APTO: la salida elegida es declarar el «(pendiente)» y medir solo dentro de cada pantalla.
+- **Siguiente:** #430 (`inert` detrás de lo abierto) es el punto 1 de lo que falta. Los puntos 2 (marcas del mapa, frontend-mapa) y 3 (humo desde el principio del documento) siguen abiertos.
+
 ## 19/12/2026 — Encuadre del viaje con los botones flotantes (0.98.3, #427)
 
 - **Qué:** frontend-mapa, #391 PR4. `apartarBotones` clasifica cada botón por su centro y no por su borde.
