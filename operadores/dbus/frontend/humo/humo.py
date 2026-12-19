@@ -5538,6 +5538,8 @@ def main(argv=None) -> int:
             fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 1280, a.con_ubicacion, a.capturas)
             if a.lengua == 'eu':       # #431, en una sola lengua: el humo va justo de tiempo en la CI (25 min)
                 fallos += comprobar_a_donde_vas(nav, base, cache, a.lengua, 360, a.con_ubicacion, a.capturas, alto=640)
+            for ancho, alto in VENTANAS_IPHONE:     # #444-1: el viaje del director en su iPhone, sin ubicación
+                fallos += comprobar_viaje_costa(nav, base, cache, a.lengua, ancho, alto, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, False, a.capturas)
             fallos += comprobar_salida_pasada(nav, base, cache, a.lengua, 360, True, a.capturas)
             fallos += comprobar_viaje_sin_lineas(nav, base, cache, a.lengua, a.ancho, a.con_ubicacion, a.capturas)
@@ -6261,6 +6263,108 @@ def comprobar_foco_marcas(nav, base, cache, lengua, ancho, vista='mapa', con_ubi
         fallos.append(f'{donde}: el tabulador no llega a ninguna marca del mapa (deben seguir alcanzándose las que se ven)')
     ctx.close()
     return fallos
+
+
+# #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
+# la salida y el destino bajo la hoja, lo que quedaba a la vista era el mar
+COSTA_DESDE = {'valor': 'TX2', 'id': 'TX2', 'nombre': 'Txara II', 'municipio': 'Donostia', 'tipo': 'parada', 'lat': 43.3112, 'lon': -1.9595, 'operadores': ['Dbus']}
+COSTA_HASTA = {'valor': 'PSP', 'id': 'PSP', 'nombre': 'Pasai San Pedro', 'municipio': 'Pasaia', 'tipo': 'parada', 'lat': 43.3234, 'lon': -1.9236, 'operadores': ['Dbus']}
+# Ventanas de Safari en el iPhone con sus barras (lo que queda para la página): 15 Pro, 12–14, SE / mini, y el Android pequeño de siempre
+VENTANAS_IPHONE = ((393, 659), (390, 664), (375, 553), (360, 640))
+PANTALLA_BAJA = 600      # por debajo, basta con que la salida y el destino queden enteros a la vista, aunque la franja mida menos de 160 px
+
+
+def comprobar_viaje_costa(nav, base, cache, lengua, ancho, alto, capturas=None):
+    """#444-1: sin ubicación, con un viaje calculado y la lista de resultados abierta (sin tocar ninguna opción), la salida y el destino
+    se ven enteros en la franja del mapa entre la cabecera y la hoja; también con una opción abierta. En pantallas de 600 px o más, la
+    franja mide al menos 160 px (como en «¿a dónde vas?»); en las más bajas basta con que los dos marcadores quepan enteros."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    fallos, donde = [], f'viaje junto a la costa ({lengua}, {ancho}×{alto}, sin ubicación)'
+    a, b = (COSTA_DESDE['lat'], COSTA_DESDE['lon']), (COSTA_HASTA['lat'], COSTA_HASTA['lon'])
+
+    def it(sale):
+        lugar = lambda n, q: {'id': n, 'nombre': n, 'lat': q[0], 'lon': q[1]}
+        medio = ((a[0] + b[0]) / 2 + 0.002, (a[1] + b[1]) / 2)
+        return {'salida': sale, 'llegada': '18:31', 'duracion_min': 25, 'transbordos': 0, 'caminando_m': 300, 'con_tiempo_real': 0, 'vehiculos': 1,
+                'etiqueta': None, 'tramos': [
+                    {'tipo': 'pie', 'desde': lugar('origen', a), 'hasta': lugar('Txara II', a), 'salida': sale, 'llegada': sale, 'minutos': 2, 'metros': 150, 'trazo': [list(a), list(a)]},
+                    {'tipo': 'viaje', 'desde': lugar('Txara II', a), 'hasta': lugar('Pasai San Pedro', b), 'salida': sale, 'llegada': '18:29', 'minutos': 22,
+                     'modo': 'bus', 'modo_texto': 'Bus', 'linea': '29', 'color': '#00843d', 'operador': 'Dbus', 'destino_linea': 'Pasai San Pedro',
+                     'paradas': 12, 'trazo': [list(a), list(medio), list(b)], 'intermedias': [], 'tiempo_real': None},
+                    {'tipo': 'pie', 'desde': lugar('Pasai San Pedro', b), 'hasta': lugar('destino', b), 'salida': '18:29', 'llegada': '18:31', 'minutos': 2, 'metros': 150, 'trazo': [list(b), list(b)]}]}
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get('q', [''])[0].lower()
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': [COSTA_HASTA] if q.startswith('pas') else [COSTA_DESDE]}
+        elif ruta == '/api/plan/planificar':
+            cuerpo = {'fecha': '2099-01-01', 'hora': '18:00', 'desde': {'nombre': 'Txara II', 'lat': a[0], 'lon': a[1]},
+                      'hasta': {'nombre': 'Pasai San Pedro', 'lat': b[0], 'lon': b[1]}, 'tiempo_real': None,
+                      'itinerarios': [it('18:06'), it('18:21'), it('18:36')]}
+        else:
+            cuerpo = SALIDAS.get(ruta)
+        if cuerpo is None:
+            route.fulfill(status=404, content_type='application/json', body='{}')
+        else:
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(cuerpo))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua, permissions=[])
+    pag = ctx.new_page()
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 18, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); "
+                        "localStorage.setItem('plataforma.paradas', '[]');")
+
+    def a_la_vista(paso):
+        pag.wait_for_timeout(900)          # la hoja sube o baja (0,2 s), se para y el mapa se encuadra una vez (#431)
+        m = pag.evaluate(JS_VIAJE_A_LA_VISTA)
+        extremos = pag.evaluate("""() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+          const cab = r('.cabecera'), hoja = r('#hoja-buses'), arriba = cab && cab.height ? cab.bottom : 0, abajo = hoja && hoja.height ? hoja.top : innerHeight;
+          return [...document.querySelectorAll('.plan-extremo')].map((e) => e.getBoundingClientRect()).filter((b) => b.width)
+            .map((b) => ({ dentro: b.top >= arriba - 1 && b.bottom <= abajo + 1 && b.left >= -1 && b.right <= innerWidth + 1, caja: [b.left, b.top, b.width, b.height].map(Math.round) })); }""")
+        franja = m['abajo'] - m['arriba']
+        if len(extremos) < 2 or not all(e['dentro'] for e in extremos) or m['fuera']:
+            fallos.append(f'{donde}: la salida y el destino no se ven enteros entre la cabecera y la hoja ({paso}): {m}, extremos {extremos}')
+        elif alto >= PANTALLA_BAJA and franja < 160:
+            fallos.append(f'{donde}: la franja del mapa con el viaje mide {franja} px, menos de 160 ({paso}): {m}')
+        if capturas:
+            Path(capturas).mkdir(parents=True, exist_ok=True)
+            pag.screenshot(path=f'{capturas}/frontend-444-{lengua}-{ancho}x{alto}-{paso.split(":")[0].replace(" ", "-")}.png')
+
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        tocar(pag, '.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.fill('#adv-hasta', 'pas')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-hasta .lugar-sug')
+        pag.wait_for_selector('#adv-desde', state='visible', timeout=3000)
+        pag.fill('#adv-desde', 'txa')
+        pag.wait_for_selector('#adv-sug-desde .lugar-sug', timeout=5000)
+        tocar(pag, '#adv-sug-desde .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length > 0", timeout=8000)
+        a_la_vista('resultados: la lista abierta')
+        tocar(pag, '#adv-fila-0')
+        pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
+        a_la_vista('opción abierta')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({e})')
+    ctx.close()
+    return fallos
+
 
 def comprobar_capas_atras(nav, base, cache, lengua, ancho=390):
     """#366: seguir un bus y la chincheta con la misma regla del historial (capa.js: marca con id, nunca back()). Se entra desde otra
