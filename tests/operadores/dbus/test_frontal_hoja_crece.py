@@ -50,10 +50,12 @@ class TestHojaCrecida(unittest.TestCase):
         self.assertGreaterEqual(g['arriba'], 94, f'ni bajo la cabecera ({g})')
         self.assertGreaterEqual(696 - g['arriba'] - g['abajo'], 160, f'encogiendo la holgura, quedan 160 px para el viaje ({g})')
 
-    def test_si_ni_asi_cabe_lo_dice_para_bajar_la_hoja(self):
+    def test_sin_sitio_la_holgura_encoge_pero_no_pasa_de_la_hoja(self):
+        # Con un aviso largo la hoja sube más y quedan 102 px: el viaje se queda en ellos (alejando un zoom si hace falta) y la hoja
+        # no se baja por eso, que las opciones van primero (#387, humo «opciones primero»)
         g = self.s['arriba']
         self.assertGreaterEqual(g['abajo'], 500, f'tampoco aquí se mete bajo la hoja ({g})')
-        self.assertTrue(g.get('apretado'), f'con menos de 100 px para el viaje, avisa para que la hoja baje ({g})')
+        self.assertEqual(696 - g['arriba'] - g['abajo'], 102 - 16, f'holgura mínima de 8 px arriba y abajo ({g})')
 
 
 if __name__ == '__main__':

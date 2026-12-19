@@ -25,12 +25,11 @@ export function apartarBotones(caja, margenes, botones) {
 // Los márgenes de arriba y abajo (px) para un mapa de `alto` px con `tapado` (lo que tapan la cabecera y la hoja, de margenesTapados).
 // Holgura de 30 px; si no quedan `minimo` px para el viaje, la holgura encoge hasta 8, pero el encuadre nunca se mete bajo la hoja ni
 // la cabecera. Antes, con la hoja crecida (una opción abierta a 360×640), el margen de abajo se recortaba a 160 px y el destino quedaba
-// debajo de la hoja (#431). `apretado`: ni así quedan 100 px; en el móvil, la hoja baja más (encuadrarYa).
+// debajo de la hoja (#431). Si ni así cabe el viaje, encuadrarYa aleja un zoom o baja la hoja, como antes.
 export function margenesVerticales(alto, tapado, minimo = 160) {
   const libre = alto - tapado.arriba - tapado.abajo;
   const holgura = Math.max(8, Math.min(30, Math.floor((libre - minimo) / 2)));
-  const arriba = tapado.arriba + holgura, abajo = tapado.abajo + holgura;
-  return { arriba, abajo, apretado: alto - arriba - abajo < 100 };
+  return { arriba: tapado.arriba + holgura, abajo: tapado.abajo + holgura };
 }
 
 // `limites()`: los del viaje; `apartado()`: el viaje está fuera de Cerca (no mueve el mapa de otra pestaña); `alAcomodar()`: tras la hoja
@@ -74,7 +73,7 @@ export function crearEncuadreViaje({ mapa, L, estado, contenedor, limites, apart
       { top: 0, left: 0, right: innerWidth, bottom: innerHeight });
     const hoja = $('#hoja-buses');
     hojaEncuadrada = hoja.getBoundingClientRect().top;
-    let { arriba, abajo, apretado } = margenesVerticales(caja.height, m);
+    let { arriba, abajo } = margenesVerticales(caja.height, m);
     // Los botones que flotan sobre el mapa (⌖, la «i» de los créditos, + y −) también tapan: la salida no puede quedar debajo
     let izq = m.izq + 30, der = m.der + 30;
     ({ arriba, abajo, izq, der } = apartarBotones(caja, { arriba, abajo, izq, der },
@@ -82,7 +81,7 @@ export function crearEncuadreViaje({ mapa, L, estado, contenedor, limites, apart
     // La salida y el destino, siempre a la vista: si no caben, un zoom menos; si tampoco, en el móvil la hoja baja más; si no, hasta 8
     const necesita = zoomQueCabe(limites(), L.point(izq + der, arriba + abajo));
     const fondo = estado.minZoomFondo ?? mapa.getMinZoom();
-    if ((necesita < fondo - 1 || apretado) && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
+    if (necesita < fondo - 1 && innerWidth < 900 && hoja.classList.contains('mitad') && !hoja.classList.contains('baja')) {
       hoja.classList.add('baja');
       reencuadrarHasta = performance.now() + 2000;
     }
