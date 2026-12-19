@@ -1342,7 +1342,7 @@ HARNES_BUSES = r"""
 const d = await import(process.argv[2] + '/datos.js');
 const m = await import(process.argv[2] + '/movimiento.js');
 const b = await import(process.argv[2] + '/buses.js');
-const tr = (k, p) => (p ? k.replace('{n}', p.n) : k);
+const tr = (k, p) => (p ? k.replace(/\{(\w+)\}/g, (_, x) => p[x]) : k);
 const sim = { modo: 'simulacion', etiqueta: 'Simulación con lunes', ritmo: 10, reloj_utc: '2026-12-01T10:00:00Z', fuentes: {}, gtfs: { disponible: true } };
 const base = { modo: 'directo', fuentes: { Posiciones: { estado: 'ok' }, Previsiones: { estado: 'error' } }, gtfs: { disponible: true } };
 const marcador = (n) => ({ simulacion: { vuelta: 2, marcador: { pendientes: 4, total: { gps: { n, error_medio_s: 30, dentro_2min: 0.8 }, dbus: { n, error_medio_s: 70, dentro_2min: 0.5 },
@@ -1356,7 +1356,7 @@ console.log(JSON.stringify({
     d.relojDe({ reloj_utc: '2026-12-01T10:00:00Z', ritmo: 10 }, 1000, 3000, 0) - Date.parse('2026-12-01T10:00:00Z')],
   antiguo: [d.esAntiguoPor(301, null), d.esAntiguoPor(300, null), d.esAntiguoPor(61, { umbral_antiguo_s: 60 })],
   hace: [d.haceTexto(30, tr), d.haceTexto(120, tr), d.haceTexto(7300, tr)],
-  modos: [d.avisosModo(null, 'caído', 0, tr), d.avisosModo(sim, null, Date.parse('2026-12-01T10:00:00Z'), tr).avisos[0].replace(/ahora .*/, 'ahora H'),
+  modos: [d.avisosModo(null, 'caído', 0, tr), d.avisosModo(sim, null, Date.parse('2026-12-01T10:00:00Z'), tr).avisos[0],
     d.avisosModo({ ...base, modo: 'muestra' }, null, 0, tr).avisos, d.avisosModo({ ...base, fuentes: { Posiciones: { estado: 'error' } } }, null, 0, tr),
     d.avisosModo({ ...base, gtfs: { disponible: false } }, null, 0, tr)],
   marcador: [d.htmlMarcador(marcador(0)).includes('4 previsiones esperando'), d.htmlMarcador(marcador(12)).includes('12 llegadas comparadas'),
@@ -1404,7 +1404,7 @@ class TestBusesJs(unittest.TestCase):
     def test_aviso_de_modo(self):
         caido, simulacion, muestra, sin_fuentes, sin_gtfs = self.s['modos']
         self.assertEqual(caido, {'avisos': ['caído'], 'grave': True})
-        self.assertEqual(simulacion, 'Grabación, no es en directo · lunes · ×10 · ahora H', 'sin la franja del servidor, el día de su etiqueta (#317)')
+        self.assertEqual(simulacion, 'Buses del mapa: grabación del martes 01/12 a las 11:00 (×10)', 'el día y la hora, los del reloj de la grabación (#317)')
         self.assertEqual(muestra, ['MUESTRA DE PRUEBA · datos inventados'])
         self.assertEqual(sin_fuentes, {'avisos': ['Sin datos nuevos: el servicio de posiciones no responde'], 'grave': True},
                          '«Previsiones» no cuenta: solo las fuentes de posición')

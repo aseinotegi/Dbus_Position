@@ -9,19 +9,17 @@ export const relojDe = (d, recibido, perfAhora, dateAhora) =>
 export const esAntiguoPor = (s, d) => s > (d?.umbral_antiguo_s ?? 300);
 export const haceTexto = (s, tr) => (s < 60 ? tr('hace <1 min') : s < 3600 ? tr('hace {n} min', { n: Math.floor(s / 60) }) : tr('hace {n} h', { n: Math.floor(s / 3600) }));
 
-// #317: la repetición es una grabación y lo dice siempre, en su idioma: que no es en directo, el día y la franja grabados (del servidor,
-// `simulacion.inicio_utc`/`fin_utc`), el ritmo y la hora de entonces. Sin la franja, el día de la etiqueta del servidor
-// El día de la semana, con i18n: el ICU de Chromium no trae los nombres en euskera (salía «Mon»). Día y horas, en la hora de Madrid
+// #317: la repetición es una grabación y lo dice siempre, en su idioma, empezando por lo que separa: los buses del mapa son la grabación,
+// con el día y la hora de la grabación que se está viendo (el reloj, que corre a su ritmo; no se llama «ahora») y el ritmo, y las horas
+// y los viajes, del planificador, son de ahora (avisosModo). Sin la franja grabada (07:30–10:30): a 360 px no cabía en dos líneas.
+// El día de la semana, con i18n: el ICU de Chromium no trae los nombres en euskera (salía «Mon»). Día y hora, en la hora de Madrid
 // (la de la grabación), aunque el navegador esté en otra zona
 const DIAS_GRABACION = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const DIAS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const enMadrid = (iso, o) => new Date(iso).toLocaleString(o.weekday ? 'en-US' : 'es-ES', { timeZone: 'Europe/Madrid', ...o });
-const horaMadrid = (iso) => enMadrid(iso, { hour: '2-digit', minute: '2-digit' });
+const enMadrid = (ms, o) => new Date(ms).toLocaleString(o.weekday ? 'en-US' : 'en-GB', { timeZone: 'Europe/Madrid', ...o });   // en-GB: «01/12» (es-ES da «1/12»)
 export function textoGrabacion(d, relojMs, tr) {
-  const s = d.simulacion || {};
-  const dia = (iso) => `${tr(DIAS_GRABACION[DIAS_EN.indexOf(enMadrid(iso, { weekday: 'short' }))])} ${enMadrid(iso, { day: '2-digit', month: '2-digit' })}`;
-  const cuando = s.inicio_utc && s.fin_utc ? `${dia(s.inicio_utc)}, ${horaMadrid(s.inicio_utc)}–${horaMadrid(s.fin_utc)}` : (d.etiqueta || '').replace('Simulación con ', '');
-  return [tr('Grabación, no es en directo'), cuando, `×${d.ritmo}`, `${tr('ahora')} ${horaMadrid(relojMs)}`].filter(Boolean).join(' · ');
+  const dia = `${tr(DIAS_GRABACION[DIAS_EN.indexOf(enMadrid(relojMs, { weekday: 'short' }))])} ${enMadrid(relojMs, { day: '2-digit', month: '2-digit' })}`;
+  return tr('Buses del mapa: grabación del {dia} a las {hora} (×{ritmo})', { dia, hora: enMadrid(relojMs, { hour: '2-digit', minute: '2-digit' }), ritmo: d.ritmo });
 }
 
 // Avisos de la franja de arriba según el modo y las fuentes; `grave` la pone en rojo
@@ -31,7 +29,7 @@ export function avisosModo(d, errorServidor, relojMs, tr) {
   if (errorServidor) { avisos.push(errorServidor); grave = true; }
   if (d) {
     if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
-    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr), tr('Los buses del mapa son una grabación; las horas y los viajes, de ahora'));   // las horas vienen del planificador, de ahora
+    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr), tr('Horas y viajes: de ahora'));   // vienen del planificador, de ahora
     else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
     const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
     if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(tr('Sin datos nuevos: el servicio de posiciones no responde')); grave = true; }

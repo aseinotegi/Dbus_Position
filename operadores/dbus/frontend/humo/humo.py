@@ -100,7 +100,7 @@ SALIDAS = {
 
 # Modo repetición (simulación): el bus va por un recorrido (se mueve a lo largo de él) y hay marcador de aciertos
 _ERR = {'n': 12, 'error_medio_s': 40, 'dentro_2min': 0.8}
-GRABACION = {'es': 'Grabación, no es en directo', 'eu': 'Grabazioa, ez da zuzenekoa', 'en': 'Recording, not live'}
+GRABACION = {'es': 'Buses del mapa: grabación del', 'eu': 'Mapako autobusak:', 'en': 'Map buses: recorded on'}   # la franja empieza por lo grabado
 SIMULACION = {
     'modo': 'simulacion', 'etiqueta': 'Simulación con prueba', 'ritmo': 10, 'reloj_utc': GPS, 'rondas_total': 5,
     'simulacion': {'inicio_utc': '2026-12-14T06:30:00Z', 'fin_utc': '2026-12-14T09:30:00Z', 'vuelta': 2, 'marcador': {
@@ -391,9 +391,7 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
-ACLARACION_REPETICION = {'es': 'Los buses del mapa son una grabación; las horas y los viajes, de ahora',
-                         'eu': 'Mapako autobusak grabazio bat dira; orduak eta bidaiak, oraingoak',
-                         'en': 'The buses on the map are a recording; the times and trips are current'}
+ACLARACION_REPETICION = {'es': 'Horas y viajes: de ahora', 'eu': 'Orduak eta bidaiak: oraingoak', 'en': 'Times and trips: current'}
 
 
 def comprobar_repeticion_sin_directo(pag, lengua):
@@ -2716,6 +2714,10 @@ JS_TAPA_FRANJA = """() => { const m = document.querySelector('#modo'), r = m.get
   return [...tapan]; }"""
 
 
+JS_LINEAS_FRANJA = """() => { const m = document.querySelector('#modo'), e = getComputedStyle(m);
+  return Math.round((m.clientHeight - parseFloat(e.paddingTop) - parseFloat(e.paddingBottom)) / parseFloat(e.lineHeight)); }"""
+
+
 def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **SIMULACION}}
@@ -2743,6 +2745,9 @@ def comprobar_franja_grabacion(nav, base, cache, lengua, con_ubicacion, capturas
                 tapan = pag.evaluate(JS_TAPA_FRANJA)
                 if tapan:
                     fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): tapada o cortada por {tapan}')
+                lineas = pag.evaluate(JS_LINEAS_FRANJA)
+                if lineas > 2:      # probador de #445: a 360 se lee de un vistazo, en dos líneas como mucho
+                    fallos.append(f'franja de la grabación ({vista}, {ancho} px, {lengua}): {lineas} líneas, más de dos')
                 if capturas:
                     pag.screenshot(path=str(Path(capturas) / f'franja-{lengua}-{ancho}-{vista}.png'))
         except PlaywrightTimeout:
@@ -5475,9 +5480,9 @@ def main(argv=None) -> int:
             pag.wait_for_selector('.bus-animado .cuerpo', timeout=5000)
             if a.modo == 'simulacion':
                 pag.wait_for_function("document.querySelector('.bus-animado .cuerpo')?.style.transform === 'rotate(0deg)'", timeout=5000)
-                # #317: siempre rotulada como grabación, en su idioma, con el día grabado (lunes 14/12) y la franja
+                # #317: siempre rotulada como grabación, en su idioma, empezando por los buses del mapa, con el día grabado (lunes 14/12)
                 aviso, rotulo = pag.inner_text('#modo'), GRABACION[a.lengua]
-                if not aviso.startswith(rotulo) or '14/12' not in aviso or '–' not in aviso or '×10' not in aviso:
+                if not aviso.startswith(rotulo) or '14/12' not in aviso or '×10' not in aviso:
                     fallos.append(f'modo simulación: el aviso no dice «{rotulo}» con el día y la franja grabados ({aviso!r})')
                 if pag.is_hidden('#marcador'):
                     fallos.append('modo simulación: el marcador no se muestra')
