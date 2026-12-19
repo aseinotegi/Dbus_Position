@@ -21,7 +21,7 @@ actualizan solas cada día en `metricas_diarias.jsonl` (ver [06](06-evaluacion-e
 | Error medio de la hora de llegada | 2:40 | **1:14** |
 | Llegadas acertadas a ≤ 2 min | 54 % | **82 %** |
 | Error a 0–3 min de llegar | 2:23 | **0:39** |
-| Margen de confianza | no tiene | «4–7 min»: acierta el **79 %** (objetivo 80 %) |
+| Margen de confianza | no tiene | «4–7 min»: acertaba el **79 %** con el objetivo anterior del 80 %; desde #264, objetivo 85 % y el bus llega antes del extremo temprano como mucho 1 de cada 20 veces (p95 por línea) |
 | Bus en el mapa | último GPS, ~1:46 de retraso (630 m de error) | posición estimada sobre la calle (**144 m**) |
 
 ## Índice
@@ -30,7 +30,7 @@ actualizan solas cada día en `metricas_diarias.jsonl` (ver [06](06-evaluacion-e
 | --- | --- | --- |
 | 1 | [Datos de entrada](01-datos-de-entrada.md) | Qué ingredientes entran al modelo, cómo se limpian y qué es la «verdad» con la que nos medimos |
 | 2 | [Previsión de llegada](02-prevision-de-llegada.md) | Los cuatro métodos, por qué gana el retraso medido por GPS y la regla de cabecera |
-| 3 | [Margen de confianza](03-margen-de-confianza.md) | Cómo pasamos de «5 min» a «4–7 min» y cómo sabemos que acierta el 80 % |
+| 3 | [Margen de confianza](03-margen-de-confianza.md) | Cómo pasamos de «5 min» a «4–7 min» y cómo sabemos que acierta el 85 % (extremo temprano al 95 % por línea) |
 | 4 | [Tiempos de tramo](04-tiempos-de-tramo.md) | El modelo que aprende cuánto se tarda entre paradas según el día y la hora |
 | 5 | [Posición en el mapa](05-posicion-en-el-mapa.md) | Cómo dibujar el bus entre dos GPS sin saltos ni retrocesos |
 | 6 | [Evaluación e iteración](06-evaluacion-e-iteracion.md) | Cómo medimos, qué trampas evitamos y el protocolo para mejorar un modelo |
