@@ -1528,16 +1528,6 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .tren-mapa.estimada span { border-style: dashed; grid-auto-flow: column; }
 .tren-mapa.estimada img.vehiculo { opacity: .55; }
 .tren-mapa .aprox { font-style: normal; margin-right: 2px; }
-.leyenda-trenes { position: absolute; bottom: 16px; left: 12px; z-index: 500; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px;
-  background: rgba(255, 255, 255, .94); border-radius: 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); color: #1b1d1f; font-size: .8rem;
-  font-weight: 650; pointer-events: none; }
-.leyenda-trenes[hidden] { display: none; }
-.ley-fila { display: flex; align-items: center; gap: 8px; }
-/* Placas pequeñas en gris neutro, lisa (GPS) y discontinua (estimada); antes un rectángulo negro relleno (probador de #418) */
-.ley-muestra { display: inline-grid; place-items: center; width: 28px; height: 18px; box-sizing: border-box; border: 2px solid #374151; border-radius: 5px;
-  background: #6b7280; color: #fff; font-size: .75rem; line-height: 1; }
-.ley-muestra.estimada { border-style: dashed; }
-body:not([data-vista="mapa"]) .leyenda-trenes { display: none; }
 /* ================================================================== #331 pieza 6: fin */
 /* ================================================================== probador de #412: cabecera fija de la ventana de una parada */
 /* La ventana de una parada (ordenador): al bajar por sus filas, el nombre y la ★ se quedan arriba y la ✕ (44 px) solo cae sobre ellos;
