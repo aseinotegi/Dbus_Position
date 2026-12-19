@@ -7,6 +7,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — El detalle que sale de Información se guarda para los premios (#444)
+
+La orden #444 deja Información con lo útil. El método de accesibilidad, la lista de lo que falta y el bloque de
+precisión pasan tal cual a `docs/premios/informacion-quitado-444.md`, porque la memoria los cita (axe y precisión
+publicada, #316). La app conserva una frase de precisión (82 % con menos de 2 min, #404) y el contacto de accesibilidad.
+
+## 19/12/2026 — El viaje se reencuadra cuando la hoja crece (0.98.12, #435)
+
+- **Qué:** frontend-mapa, #431. `margenesVerticales` y un encuadre cuando la hoja se queda quieta: de 23 encuadres a 2–4.
+- **Vuelta 2 por la CI:** bajar la hoja escondía las opciones (#387).
+- **Revisor:** APROBADO.
+- **Probador:** APTO. Avisa de que el viaje largo a 360 corta la primera opción, algo que ya pasaba en main desde #421 (issue aparte).
+
 ## 19/12/2026 — Pasos de ubicación según el navegador (0.98.11, #442)
 
 - **Qué:** frontend-cerca, #425. Módulo nuevo `pasosubicacion.js`; el iPad que se presenta como Mac se reconoce por el número de toques.
