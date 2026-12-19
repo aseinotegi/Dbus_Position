@@ -7,6 +7,35 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Bienvenida clara (0.98.15, #452, #446)
+
+frontend-cerca-2. El revisor bloqueó la vuelta 1: el `inert` de la bienvenida chocaba con el de `hoja.js` (#430) al
+cruzar los 900 px y el diálogo dejaba de ser modal. La vuelta 2 usa `<dialog>.showModal()`, e `inert` vuelve a tener
+un solo dueño. El probador da APTO, pero ve que Escape la cierra a la primera si no se ha tocado nada (protección de
+Chromium) y entonces no se guarda nada. Decisión del equipo (IA): Escape y atrás la cierran siempre como «ahora no»
+(se ve todo, no se guarda, se vuelve a preguntar) y el foco va al mapa; va en un PR pequeño de frontend-cerca-2.
+
+## 19/12/2026 — Información útil (0.98.14, #449, #444 punto 3)
+
+El revisor bloqueó la primera vuelta: al borrar la declaración se perdía la única prueba que obligaba al humo a pasar
+axe, y la cifra quedaba escrita a mano. En la segunda, el control pasa a `TestHumoAccesibilidad` y la frase se ata al
+JSON del evaluador (con 76 % falla). La frase pasa a «como mucho», que es lo que se mide. Probador APTO; propone dar
+sitio propio a la frase y explicar el «≈». El párrafo de los ODS (habla al jurado) queda para el director.
+
+## 19/12/2026 — Fuera «Posición estimada» (0.98.13, #448, #444 punto 2)
+
+frontend-mapa-2 quita la leyenda de trenes que el director leyó como aviso de su ubicación. Revisor APROBADO a la
+primera, probador APTO. El probador propone explicar el «≈» en la frase de la ficha y en Información: va a
+frontend-fichas detrás de Favoritos.
+
+## 19/12/2026 — Prueba del viaje del director junto a la costa (#451, #444 punto 1)
+
+El fallo de Txara II → Pasai San Pedro (la franja visible solo enseñaba el mar) tenía la misma causa que #431 y quedó
+arreglado en 0.98.12 (#435). #451 añade el humo con un viaje equivalente, sin ubicación, a 393×659, 390×664, 375×553 y
+360×640 en es, eu y en: con el código anterior a #435 falla en 24 de 24 comprobaciones (repetido por el revisor) y con
+main pasa. Por debajo de 600 px de alto basta con que salida y destino se vean enteros. No sube versión: no cambia la
+app. Sin WebKit en la Raspberry, «iPhone» es su ventana en Chromium. #439 (viaje largo a Oñati) sigue abierto.
+
 ## 19/12/2026 — El detalle que sale de Información se guarda para los premios (#444)
 
 La orden #444 deja Información con lo útil. El método de accesibilidad, la lista de lo que falta y el bloque de
