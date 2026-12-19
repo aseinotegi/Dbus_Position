@@ -134,6 +134,11 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
       if (d.x || d.y) mapa.panBy([d.x, d.y], { animate: false });
     });
   });
+  // Con el foco en el mapa sale la ayuda del teclado (#mapa-ayuda), que puede tapar alguna marca. Si el mapa se toca con el dedo o el ratón,
+  // no: Chrome deja el foco «visible» cuando venías del teclado y Leaflet enfoca el mapa al tocarlo. Vuelve con la siguiente tecla
+  contenedor.addEventListener('focus', luego);
+  contenedor.addEventListener('pointerdown', () => contenedor.setAttribute?.('data-puntero', ''));
+  doc.addEventListener('keydown', () => contenedor.removeAttribute?.('data-puntero'), true);
   luego();
   return { repasar };
 }
