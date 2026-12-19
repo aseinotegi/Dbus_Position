@@ -5694,6 +5694,7 @@ def main(argv=None) -> int:
             for ancho, vista in ((360, 'mapa'), (1280, 'mapa'), (1280, 'info')):    # #306, punto 2: las marcas del mapa
                 fallos += comprobar_foco_marcas(nav, base, cache, a.lengua, ancho, vista, a.con_ubicacion)
             fallos += comprobar_ayuda_teclado(nav, base, cache, a.lengua, a.capturas)      # #466: la ayuda del teclado no pisa nada
+            fallos += comprobar_marcador_no_tapa(nav, base, cache, a.lengua, a.capturas)      # #464: nada encuadrado bajo el marcador
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
@@ -6472,6 +6473,77 @@ def comprobar_ayuda_teclado(nav, base, cache, lengua, capturas=None):
             fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         ctx.close()
     print(f'ayuda del teclado ({lengua}): {len(fallos)} fallos')
+    return fallos
+
+# #464: en la repetición, el marcador plegado ocupa en el móvil tres cuartos del ancho bajo la cabecera. Lo que la app encuadra en lo que se
+# ve (el vehículo seguido con su destino, la chincheta) no puede quedar debajo: devuelve lo que pisa el marcador
+JS_BAJO_MARCADOR = """(sel) => { const mc = document.querySelector('#marcador'), m = mc.getBoundingClientRect();
+  if (mc.hidden || mc.open || !m.width) return { marcador: mc.hidden ? 'oculto' : mc.open ? 'abierto' : 'sin caja' };
+  const pisa = (r) => r.width && r.height && r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top;
+  const nombre = (e) => e.id || [...e.classList].filter((c) => !c.startsWith('leaflet-')).slice(0, 2).join('.') || e.tagName;
+  const lo = [...document.querySelectorAll(sel)], d = lo[0]?.closest('.destino-bus')?.getBoundingClientRect();
+  // Seguir: el vehículo seguido es el que lleva el destino junto a él (los demás trenes siguen en el mapa)
+  const cerca = d && [...document.querySelectorAll('.tren-mapa, .bus-animado, .leaflet-marker-icon:has(.vehiculo)')].map((e) => [e, e.getBoundingClientRect()])
+    .filter(([, r]) => r.width).sort(([, a], [, b]) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+  if (cerca && Math.hypot(cerca[1].x - d.x, cerca[1].y - d.y) < 60) lo.push(cerca[0]);
+  return { caja: [m.left, m.top, m.right, m.bottom].map(Math.round), vistos: lo.filter((e) => e.getBoundingClientRect().width).map(nombre),
+    pisados: lo.filter((e) => pisa(e.getBoundingClientRect())).map((e) => nombre(e) + ' ' + JSON.stringify([e.getBoundingClientRect().top, e.getBoundingClientRect().bottom].map(Math.round))) }; }"""
+
+
+def comprobar_marcador_no_tapa(nav, base, cache, lengua, capturas=None):
+    """#464: repetición con ubicación, a 360×640 y 390×664 (donde el marcador plegado es más ancho que el 60 % del mapa). Seguir un bus desde
+    Cerca deja el vehículo y su destino fuera del marcador; la chincheta abre entera por debajo de él."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    salidas = {**SALIDAS, '/api/datos': {**SALIDAS['/api/datos'], **SIMULACION}}
+    fallos = []
+
+    def api(route, *_):
+        ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+        route.fulfill(status=200 if ruta in salidas else 404, content_type='application/json', body=json.dumps(salidas.get(ruta, {})))
+
+    for ancho, alto in ((360, 640), (390, 664)):
+        donde = f'marcador de la repetición ({lengua}, {ancho}×{alto})'
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua,
+                              geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
+        pag = ctx.new_page()
+        pag.on('pageerror', lambda e, donde=donde: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), api)
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');")
+
+        def mirar(paso, sel, cuantos=1):
+            pag.wait_for_timeout(1500)         # el encuadre (animado) termina
+            m = pag.evaluate(JS_BAJO_MARCADOR, sel)
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/frontend-464-{lengua}-{ancho}-{paso.split(" ")[0]}.png')
+            if 'marcador' in m:
+                fallos.append(f'{donde}: {paso}: el marcador debería verse plegado ({m["marcador"]})')
+            elif len(m['vistos']) < cuantos:
+                fallos.append(f'{donde}: {paso}: no se ve lo que hay que comprobar ({m["vistos"]})')
+            elif m['pisados']:
+                fallos.append(f'{donde}: {paso}: queda bajo el marcador {m["caja"]}: {m["pisados"]}')
+
+        try:
+            pag.goto(f'{base}/index.html', wait_until='load')
+            entrar_en_cerca(pag)
+            pag.wait_for_selector('#marcador:not([hidden])', timeout=5000)
+            if pag.evaluate("document.querySelector('#hoja-buses').dataset.abierta") != 'true':
+                tocar(pag, '#hoja-asa')
+            tocar(pag, '#cerca-lista li.salida[data-linea="E1"] .salida-fila')
+            pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
+            mirar('seguir un bus', '.destino-bus > *', 2)     # el destino y el vehículo
+            tocar(pag, '#pb-cerrar')
+            pag.wait_for_selector('#pildora-bus', state='hidden', timeout=3000)
+            pag.evaluate("window.Chincheta.elegir({ alConfirmar() {}, alCancelar() {}, alUsarUbicacion() {} })")
+            pag.wait_for_selector('.chincheta-cabeza', state='attached', timeout=3000)
+            mirar('chincheta', '.chincheta-cabeza')
+        except PlaywrightTimeout as e:
+            fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        ctx.close()
+    print(f'marcador de la repetición ({lengua}): {len(fallos)} fallos')
     return fallos
 
 # #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
