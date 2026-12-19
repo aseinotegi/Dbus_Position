@@ -4,6 +4,9 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.3] · 19/12/2026 · El viaje se ve entero aunque falte la ubicación
+- Al buscar un viaje sin la ubicación activada, el mapa encuadra la salida y el destino a lo ancho, en vez de dejarlos debajo de la hoja o de abrir un mapa vacío muy de cerca. Pasaba sobre todo en euskera en móviles estrechos, con el botón «Aktibatu kokapena» más ancho (#391).
+
 ## [0.98.2] · 19/12/2026 · La salida y el destino se distinguen
 - Al elegir en el mapa, la salida dice «Desde dónde» y «Salgo de aquí», con chincheta verde y un círculo. El destino dice «A dónde» y «Voy aquí», con chincheta roja y un cuadrado. Los mismos símbolos marcan los extremos del viaje (#410, punto 3).
 - Con un viaje abierto, los buses del fondo se quedan en puntos sin número. Atenuados no se leían, y así el viaje destaca. Sin viaje vuelven los números y la leyenda.
