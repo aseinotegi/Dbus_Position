@@ -3,9 +3,10 @@
 1. Al abrir, el foco caía en la primera opción (Dbus) con su anillo azul y «Ver el mapa» salía gris (`disabled`) sin decir por qué:
    parecía que Dbus ya estaba elegido y el botón no hacía nada. Ahora el foco va al diálogo, y sin nada elegido el botón dice qué falta
    («Elige uno o más») con `aria-disabled` (sigue en el orden del tabulador y el lector lo lee).
-2. Con la bienvenida abierta, la barra de pestañas seguía respondiendo: marcaba «Info» y la pantalla no cambiaba. Ahora todo lo de fuera
-   del diálogo queda `inert` mientras está abierta (y el velo tapa la pantalla entera, estilo.css); al cerrarla se suelta solo lo que
-   apartó ella. En castellano y en euskera."""
+2. Con la bienvenida abierta, la barra de pestañas seguía respondiendo: marcaba «Info» y la pantalla no cambiaba. Ahora es un <dialog>
+   abierto con showModal(): el navegador vuelve inerte todo lo de fuera sin que la bienvenida escriba `inert` en nada (hoja.js lo reescribe
+   al cruzar los 900 px: revisor 2 de #452; eso lo prueba el humo `comprobar_bienvenida_446` cambiando el ancho). Escape no la cierra.
+   En castellano y en euskera."""
 
 import json
 import shutil
@@ -24,9 +25,12 @@ vm.runInContext(fs.readFileSync(dir + '/i18n-eu.js', 'utf8') + '\nglobalThis.__e
 const DIC = lengua === 'eu' ? ctx.__eu : {};
 globalThis.t = (k) => DIC[k] || k;
 let foco = null;
+const escritosInert = [], modales = [];
 // Un nodo mínimo: árbol (parentElement, children), inert, hidden, atributos y escuchas
 function nodo(tag, id, hijos = []) {
-  const n = { tagName: tag, id, hidden: false, inert: false, textContent: '', innerHTML: '', onclick: null, ariaDisabled: null, dataset: {},
+  let inerte = false;
+  const n = { tagName: tag, id, hidden: false, open: false, get inert() { return inerte; }, set inert(v) { inerte = v; escritosInert.push(id); },
+    showModal() { if (this.open) throw new Error('InvalidStateError'); this.open = true; modales.push(id); }, close() { this.open = false; }, textContent: '', innerHTML: '', onclick: null, ariaDisabled: null, dataset: {},
     attrs: {}, children: [], parentElement: null, escuchas: {},
     setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; },
     addEventListener(tipo, f) { (this.escuchas[tipo] ||= []).push(f); }, click() { this.onclick?.(); (this.escuchas.click || []).forEach((f) => f()); },
@@ -38,7 +42,7 @@ function nodo(tag, id, hijos = []) {
 const ver = nodo('BUTTON', 'bienvenida-ver'), todo = nodo('BUTTON', 'bienvenida-todo'), opciones = nodo('DIV', 'bienvenida-opciones');
 const dialogo = nodo('SECTION', 'bienvenida', [nodo('H2', 'bienvenida-titulo'), opciones, ver, todo]);
 dialogo.hidden = true;
-const hojaInerte = nodo('SECTION', 'hoja-buses'); hojaInerte.inert = true;      // ya apartada por otra pieza (hoja.js): sigue así al cerrar
+const hojaInerte = nodo('SECTION', 'hoja-buses');
 const zona = nodo('MAIN', 'zona-mapa', [nodo('DIV', 'mapa'), hojaInerte, dialogo]);
 const cabecera = nodo('HEADER', 'cabecera'), barra = nodo('NAV', 'barra-pestanas'), modo = nodo('DIV', 'modo');
 const app = nodo('DIV', 'app', [cabecera, modo, zona, barra]);
@@ -52,16 +56,18 @@ const w = await import(dir + '/bienvenida.js');
 let elegidos = null;
 const b = w.crearBienvenida({ estado: { todas: [] }, L: {}, mapa: {}, zona: { contains: () => false }, verGrupo: () => true,
   ajustarVista() {}, cambiarOperadores: (l) => { elegidos = l; } });
-const inertes = () => todos.filter((n) => n.inert).map((n) => n.id).sort();
 const r = {};
 b.abrirBienvenida();
-r.abierta = { foco: foco?.id, ver: { aria: ver.ariaDisabled, texto: ver.textContent }, inertes: inertes() };
+r.abierta = { foco: foco?.id, ver: { aria: ver.ariaDisabled, texto: ver.textContent }, modal: dialogo.open, modales: [...modales] };
+let evitado = false;
+dialogo.oncancel?.({ preventDefault() { evitado = true; } });          // Escape: el navegador lanza «cancel» antes de cerrar
+r.escape = { evitado };
 ver.click();
 r.verSinElegir = { cerrada: dialogo.hidden, elegidos };
 opciones.opciones.find((o) => o.dataset.grupo === 'dbus').click();
 r.conDbus = { aria: ver.ariaDisabled, texto: ver.textContent };
 ver.click();
-r.cerrada = { cerrada: dialogo.hidden, elegidos, inertes: inertes() };
+r.cerrada = { cerrada: dialogo.hidden, elegidos, modal: dialogo.open, escritosInert };
 console.log(JSON.stringify(r));
 """
 
@@ -104,13 +110,15 @@ class TestBienvenidaClara446(unittest.TestCase):
                 # antes: 'op-dbus', con el anillo azul de 3 px que hacía creer que Dbus estaba elegido
                 self.assertEqual(self.s[lengua]['abierta']['foco'], 'bienvenida')
 
-    def test_abierta_lo_de_fuera_queda_inerte_y_al_cerrar_se_suelta_solo_lo_suyo(self):
+    def test_abierta_es_modal_del_navegador_sin_escribir_inert_y_escape_no_la_cierra(self):
         for lengua in self.TEXTOS:
             with self.subTest(lengua=lengua):
-                # antes: solo la hoja que ya estaba apartada; la barra y la cabecera respondían debajo de la bienvenida
-                antes_y_despues = (self.s[lengua]['abierta']['inertes'], self.s[lengua]['cerrada']['inertes'])
-                self.assertEqual(antes_y_despues, (['barra-pestanas', 'cabecera', 'hoja-buses', 'mapa', 'modo', 'selector', 'velo'],
-                                                   ['hoja-buses']), 'la hoja ya apartada por hoja.js sigue apartada al cerrar')
+                a, c = self.s[lengua]['abierta'], self.s[lengua]['cerrada']
+                # antes: ni showModal ni nada: la barra y la cabecera respondían debajo de la bienvenida
+                self.assertEqual((a['modal'], a['modales']), (True, ['bienvenida']), 'se abre con showModal()')
+                self.assertTrue(self.s[lengua]['escape']['evitado'], 'Escape no cierra la pregunta sin responder')
+                self.assertEqual((c['modal'], c['escritosInert']), (False, []),
+                                 'al cerrar deja de ser modal; nunca escribe `inert` (es de hoja.js y origendestino.js)')
 
 if __name__ == '__main__':
     unittest.main()

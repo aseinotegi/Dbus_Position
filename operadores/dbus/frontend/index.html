@@ -93,7 +93,7 @@
     </div>
     <!-- #349 (chincheta.js y centrar.js): fin -->
     <!-- Al entrar por primera vez: qué sueles coger (se cambia luego en la fila de arriba) -->
-    <section class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" tabindex="-1" hidden>
+    <dialog class="bienvenida" id="bienvenida" aria-labelledby="bienvenida-titulo" tabindex="-1" hidden>
       <div class="bienvenida-caja">
         <div class="idioma-fila" role="group" aria-label="Hizkuntza / Idioma / Language" data-sin-traducir>
           <button data-idioma="eu" lang="eu">Euskara</button><button data-idioma="es" lang="es">Castellano</button><button data-idioma="en" lang="en">English</button>
@@ -103,7 +103,7 @@
         <button class="boton-principal" id="bienvenida-ver" aria-disabled="true">Elige uno o más</button>
         <button class="boton-texto" id="bienvenida-todo">Ver todo</button>
       </div>
-    </section>
+    </dialog>
     <div class="controles controles-abajo">
       <button class="control" id="btn-mas" aria-label="Acercar">+</button>
       <button class="control" id="btn-menos" aria-label="Alejar">−</button>

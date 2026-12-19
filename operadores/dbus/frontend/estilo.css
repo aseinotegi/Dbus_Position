@@ -579,10 +579,12 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .chip .muestra { display: inline-grid; flex: none; }
 .chip .muestra .ip { width: 22px; height: 22px; box-shadow: none; }
 
-/* Bienvenida: una pregunta, toques grandes. #446: el velo tapa toda la pantalla, también la cabecera y la barra de pestañas (lo de fuera
-   está `inert`, bienvenida.js): antes la barra cambiaba de pestaña debajo y la pantalla no */
-.bienvenida { position: fixed; inset: 0; z-index: 900; background: rgba(20, 24, 28, .45); display: flex;
-  align-items: flex-end; justify-content: center; }
+/* Bienvenida: una pregunta, toques grandes. #446: un <dialog> modal (showModal, bienvenida.js) que ocupa toda la pantalla, también la
+   cabecera y la barra de pestañas; se quitan los márgenes, bordes y topes que el navegador pone a un <dialog>. Sin [open] no se pinta */
+.bienvenida { position: fixed; inset: 0; z-index: 900; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; color: inherit; background: rgba(20, 24, 28, .45); display: none; align-items: flex-end; justify-content: center; }
+.bienvenida[open] { display: flex; }
+.bienvenida::backdrop { background: transparent; }
 .bienvenida[hidden] { display: none; }
 .bienvenida-caja { width: 100%; max-width: 480px; background: var(--papel); border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.25);

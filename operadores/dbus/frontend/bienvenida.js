@@ -21,21 +21,15 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
   }
   // #446 (1): sin nada elegido, «Ver el mapa» no sale gris sin más: dice qué falta («Elige uno o más») y sigue en el orden del tabulador
   // (aria-disabled, no disabled). Al abrir, el foco va al diálogo y no a la primera opción: su anillo hacía creer que Dbus ya estaba elegido
-  let elegidos = new Set(), apartados = [];
+  let elegidos = new Set();
   function pintarVer() {
     const b = $('#bienvenida-ver');
     b.ariaDisabled = elegidos.size ? 'false' : 'true';
     b.textContent = t(elegidos.size ? 'Ver el mapa' : 'Elige uno o más');
   }
-  // #446 (2): abierta, lo de fuera (cabecera, banda del modo, barra de pestañas y el resto de la zona del mapa) queda `inert`: ni el dedo
-  // (el velo la tapa entera), ni el tabulador ni el lector llegan; al cerrar se suelta solo lo que se apartó aquí
-  function apartarFuera(dialogo) {
-    apartados = [];
-    for (let el = dialogo; el?.parentElement && el !== document.body; el = el.parentElement) {
-      for (const h of el.parentElement.children) if (h !== el && !h.inert && h.tagName !== 'SCRIPT') { h.inert = true; apartados.push(h); }
-    }
-  }
-  function soltarFuera() { apartados.forEach((h) => { h.inert = false; }); apartados = []; }
+  // #446 (2): abierta, nada de fuera responde (la barra de pestañas cambiaba de pestaña debajo). Es un <dialog> abierto con showModal(): el
+  // navegador vuelve inerte todo lo demás sin tocar atributos, así que no choca con el `inert` de hoja.js (#430), que lo reescribe al cruzar
+  // los 900 px (revisor 2 de #452), ni con el de origendestino.js; y va en la capa superior, por encima de todo. Escape no la cierra (se elige)
   function abrirBienvenida() {
     elegidos = new Set();
     const caja = $('#bienvenida-opciones'), dialogo = $('#bienvenida');
@@ -47,8 +41,8 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
       pintarVer();
     }));
     const terminar = (lista) => {
+      dialogo.close?.();
       dialogo.hidden = true;
-      soltarFuera();
       cambiarOperadores(lista);
       if (estado.yo && zona.contains([estado.yo.lat, estado.yo.lon])) centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon], { zoom: 15, animar: false });   // en lo visible, como el arranque (#205)
       else if (!verGrupo('dbus') && !estado.todas.length) encuadrePendiente = true;     // sin paradas aún no hay qué encuadrar
@@ -57,8 +51,9 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
     $('#bienvenida-ver').onclick = () => { if (elegidos.size) terminar([...elegidos]); };
     $('#bienvenida-todo').onclick = () => terminar(Object.keys(GRUPOS));
     pintarVer();
+    dialogo.oncancel = (e) => e.preventDefault();
     dialogo.hidden = false;
-    apartarFuera(dialogo);
+    if (!dialogo.open) dialogo.showModal?.();
     dialogo.focus?.();
   }
   // Llegan las paradas: el encuadre pendiente, salvo que la persona ya haya movido el mapa o esté en Gipuzkoa (el mapa ya la centró)
