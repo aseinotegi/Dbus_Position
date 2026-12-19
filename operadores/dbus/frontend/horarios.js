@@ -6,17 +6,36 @@ import { esc } from './util.js';
 export const DIAS_SEMANA = { es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], eu: ['ig.', 'al.', 'ar.', 'az.', 'og.', 'or.', 'lr.'],
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
 export const claveHorario = (d, fecha) => `${d.operador}:${d.linea}:${fecha || ''}`;
-export function textoDia(fecha, i) {
-  if (i === 0) return t('Hoy');
-  if (i === 1) return t('Mañana');
-  const f = new Date(`${fecha}T12:00:00`);
-  return `${(DIAS_SEMANA[idioma] || DIAS_SEMANA.es)[f.getDay()]} ${f.getDate()}`;
+// La regla de los días (#480), la misma en toda la app: «hoy» es la fecha de reloj de Europe/Madrid (no la del móvil ni el día de
+// servicio, que a las 00:30 aún es ayer); «Mañana», la siguiente; el resto, «lun 21». Se decide por la fecha, nunca por el puesto
+// en una lista (el servidor puede empezarla por ayer: a las 00:03 salía «Hoy · Mañana · lun 21» siendo ya domingo 20)
+export const ZONA = 'Europe/Madrid';
+export function relojMadrid(instante = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instante).map((x) => [x.type, x.value]));
+  return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` };
 }
-export const hhmm = (f) => `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
+export const diasEntre = (desde, hasta) => Math.round((Date.parse(`${hasta}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 86_400_000);
+export const nombreDia = (fecha) => { const f = new Date(`${fecha}T12:00:00Z`); return `${(DIAS_SEMANA[idioma] || DIAS_SEMANA.es)[f.getUTCDay()]} ${f.getUTCDate()}`; };
+export function textoDia(fecha, hoy = relojMadrid().fecha) {
+  const n = diasEntre(hoy, fecha);
+  return n === 0 ? t('Hoy') : n === 1 ? t('Mañana') : nombreDia(fecha);
+}
+// La hora de reloj de Gipuzkoa («07:05»), aunque el móvil esté en otra zona
+export const hhmm = (f = new Date()) => relojMadrid(f).hora;
 // La parada de la que se enseñan las horas: la elegida, si no la más cercana a ti, si no la primera con horas
 export const paradaElegida = (conHoras, elegidaId, cercaId) => conHoras.find((p) => p.id === elegidaId) || conHoras.find((p) => p.id === cercaId) || conHoras[0];
-// Índice de la próxima salida de hoy (-1 si el día no es hoy o ya no quedan): las horas son «HH:MM» y se comparan como texto
-export const indiceProxima = (horas, ahora, esHoy) => (esHoy ? horas.findIndex((x) => x >= ahora) : -1);
+// Índice de la próxima salida de hoy (-1 si el día no es hoy o ya no quedan). Las horas van en el orden del servidor y una que
+// baja («23:34» → «00:04») es de pasada la medianoche: se cuentan seguidas, para que a las 23:50 la próxima sea la de las 00:04
+const minutosSeguidos = (horas) => { let dia = 0, antes = -1; return horas.map((x) => { const [a, b] = String(x).split(':').map(Number), m = a * 60 + b;
+  if (m < antes) dia += 1440; antes = m; return dia + m; }); };
+export function indiceProxima(horas, ahora, esHoy) {
+  if (!esHoy) return -1;
+  const [a, b] = String(ahora).split(':').map(Number);
+  return minutosSeguidos(horas).findIndex((m) => m >= a * 60 + b);
+}
+// El día que se enseña: el elegido si sigue en el futuro; si no (ninguno, o la app abierta desde ayer), hoy
+export const diaVigente = (elegido, hoy) => (elegido && elegido > hoy ? elegido : hoy);
 
 export function crearHorarios({ vl }) {
   const $ = (s) => document.querySelector(s);
@@ -25,10 +44,10 @@ export function crearHorarios({ vl }) {
     const clave = claveHorario(d, fecha);
     if (vl.horarios[clave]) return;
     vl.horarios[clave] = { cargando: true };
-    const q = new URLSearchParams({ operador: d.operador, linea: d.linea });
-    if (fecha) q.set('fecha', fecha);
+    const q = new URLSearchParams({ operador: d.operador, linea: d.linea, fecha });
     try {
-      const r = await fetch(`/api/plan/horario?${q}`);
+      let r = await fetch(`/api/plan/horario?${q}`);
+      if (r.status === 422 && fecha === relojMadrid().fecha) r = await fetch(`/api/plan/horario?${new URLSearchParams({ operador: d.operador, linea: d.linea })}`);   // reloj del móvil desfasado
       vl.horarios[clave] = r.ok ? await r.json() : { error: r.status === 503 ? t('Preparando el horario de ese día…') : t('No se pudo cargar el horario.') };
       if (r.status === 503) setTimeout(() => { delete vl.horarios[clave]; }, 30000);
     } catch { vl.horarios[clave] = { error: t('No se pudo cargar el horario.') }; }
@@ -37,21 +56,21 @@ export function crearHorarios({ vl }) {
   function pintarHorario() {
     const caja = $('#vl-horario-cuerpo'), d = vl.detalle;
     if (!caja || !d) return;
-    caja.innerHTML = htmlHorario(d, d.sentidos[vl.sentido], hhmm(new Date()));
+    caja.innerHTML = htmlHorario(d, d.sentidos[vl.sentido], hhmm());
     activarHorario();
     const elegido = caja.querySelector('.vl-dia[aria-selected="true"]');   // el día elegido, siempre a la vista en la fila
     if (elegido) elegido.parentElement.scrollLeft = elegido.offsetLeft - (elegido.parentElement.clientWidth - elegido.offsetWidth) / 2;
   }
-  function htmlHorario(d, s, hhmmAhora) {
-    const h = vl.horarios[claveHorario(d, vl.dia)];
+  function htmlHorario(d, s, hhmmAhora, hoy = relojMadrid().fecha) {
+    const dia = diaVigente(vl.dia, hoy), h = vl.horarios[claveHorario(d, dia)];
     if (!h || h.cargando) {
-      if (vl.abierto === 'horarios') cargarHorario(d, vl.dia);
+      if (vl.abierto === 'horarios') cargarHorario(d, dia);
       return `<p class="vl-nota">${t('Cargando…')}</p>`;
     }
-    const dias = h.dias || vl.dias || [];
+    const dias = (h.dias || vl.dias || []).filter((x) => x.fecha >= hoy);     // un día ya pasado no se ofrece
     if (h.dias) vl.dias = h.dias;
-    const chips = dias.length ? `<div class="vl-dias" role="tablist" aria-label="${t('Día')}">${dias.map((x, i) =>
-      `<button role="tab" class="vl-dia ${x.estado}" data-fecha="${x.fecha}" aria-selected="${x.fecha === (vl.dia || dias[0].fecha)}">${textoDia(x.fecha, i)}${
+    const chips = dias.length ? `<div class="vl-dias" role="tablist" aria-label="${t('Día')}">${dias.map((x) =>
+      `<button role="tab" class="vl-dia ${x.estado}" data-fecha="${x.fecha}" aria-selected="${x.fecha === dia}">${textoDia(x.fecha, hoy)}${
         x.estado === 'normal' ? '' : `<small>${x.estado === 'reducido' ? t('reducido') : t('sin servicio')}</small>`}</button>`).join('')}</div>` : '';
     if (h.error) return `${chips}<p class="vl-nota">${esc(h.error)}</p>`;
     if (h.estado === 'sin_servicio' || !h.sentidos.length) return `${chips}<p class="vl-aviso-dia">${t('Sin servicio este día.')}</p>`;
@@ -62,7 +81,7 @@ export function crearHorarios({ vl }) {
     if (!elegida) return `${chips}<p class="vl-aviso-dia">${t('Sin servicio este día.')}</p>`;
     const normal = Math.max(...dias.map((x) => x.salidas));
     const aviso = h.estado === 'reducido' ? `<p class="vl-aviso-dia">${t('Servicio reducido: {n} salidas (un día normal, {m}).', { n: h.salidas ?? dias.find((x) => x.fecha === h.fecha)?.salidas, m: normal })}</p>` : '';
-    const esHoy = !vl.dia || vl.dia === dias[0]?.fecha;
+    const esHoy = dia === hoy;
     const proxima = indiceProxima(elegida.horas, hhmmAhora, esHoy);
     return `${chips}${aviso}
       <label class="vl-desde">${t('Desde')} <select id="vl-hor-parada">${conHoras.map((p) =>
@@ -71,7 +90,7 @@ export function crearHorarios({ vl }) {
   }
   function activarHorario() {
     document.querySelectorAll('.vl-dia').forEach((b) => b.addEventListener('click', () => {
-      vl.dia = b.dataset.fecha === vl.dias?.[0]?.fecha ? null : b.dataset.fecha;
+      vl.dia = b.dataset.fecha === relojMadrid().fecha ? null : b.dataset.fecha;
       pintarHorario();
     }));
     $('#vl-hor-parada')?.addEventListener('change', (e) => { vl.paradaHorario = e.target.value; pintarHorario(); });

@@ -474,7 +474,7 @@ class TestPagina(unittest.TestCase):
         self.assertIn("if (k === 'horarios' && e.target.open) pintarHorario();", ficha, 'se pide al abrirlo')
         self.assertNotIn('s.horario.map', ficha, 'ya no solo el de hoy')
         horario = js.split('function htmlHorario(')[1].split('\n  }\n')[0]
-        self.assertIn("if (vl.abierto === 'horarios') cargarHorario(d, vl.dia);", horario)
+        self.assertIn("if (vl.abierto === 'horarios') cargarHorario(d, dia);", horario, '#480: el día vigente (el elegido si es futuro; si no, hoy)')
         for texto in ("t('Sin servicio este día.')", "t('Servicio reducido: {n} salidas (un día normal, {m}).'",
                       "id=\"vl-hor-parada\"", 'esc(p.nombre)'):
             self.assertIn(texto, horario)
@@ -2425,8 +2425,8 @@ console.log(JSON.stringify({
     s.avisosDeLinea([aviso({ operador: undefined })], 'dbus', '5').length],
   deParada: [s.avisosDeParada([aviso({})], ['p1'], []).length, s.avisosDeParada([aviso({})], ['p9'], []).length, s.avisosDeParada([aviso({})], ['p9'], [['dbus', '5']]).length,
     s.avisosDeParada([aviso({ lineas: ['5'] })], ['p9'], [['renfe', '5']]).length],
-  dias: [h.textoDia('2026-12-10', 0), h.textoDia('2026-12-11', 1), h.textoDia('2026-12-12', 2), h.textoDia('2026-12-13', 3), h.claveHorario({ operador: 'dbus', linea: '5' }, null), h.claveHorario({ operador: 'dbus', linea: '5' }, '2026-12-12')],
-  hhmm: [h.hhmm(new Date(2026, 11, 10, 7, 5)), h.hhmm(new Date(2026, 11, 10, 23, 59))],
+  dias: [h.textoDia('2026-12-10', '2026-12-10'), h.textoDia('2026-12-11', '2026-12-10'), h.textoDia('2026-12-12', '2026-12-10'), h.textoDia('2026-12-13', '2026-12-10'), h.claveHorario({ operador: 'dbus', linea: '5' }, null), h.claveHorario({ operador: 'dbus', linea: '5' }, '2026-12-12')],
+  hhmm: [h.hhmm(new Date('2026-12-10T06:05:00Z')), h.hhmm(new Date('2026-12-10T22:59:00Z'))],
   parar: [h.paradaElegida([{ id: 'a' }, { id: 'b' }, { id: 'c' }], 'c', 'b').id, h.paradaElegida([{ id: 'a' }, { id: 'b' }], 'z', 'b').id, h.paradaElegida([{ id: 'a' }, { id: 'b' }], null, null).id,
     h.paradaElegida([], 'a', 'b') ?? null],
   proxima: [h.indiceProxima(['06:00', '12:00', '23:30'], '12:00', true), h.indiceProxima(['06:00', '12:00'], '12:01', true), h.indiceProxima(['06:00', '12:00'], '05:00', false), h.indiceProxima([], '05:00', true)],
@@ -2739,7 +2739,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertIsNone(circula_hoy)
         self.assertIsNone(sin_datos)
         self.assertIsNone(sin_dias)
-        self.assertEqual(self.s['texto'], ['Próximo servicio: sáb 12', ''])
+        self.assertEqual(self.s['texto'], ['Próximo servicio: Mañana', ''], '#480: la misma regla de días que Horarios')
 
     def test_hoy_es_el_de_madrid_y_no_el_del_movil(self):
         madrid, movil, verano, invierno = self.s['fecha']
@@ -6328,16 +6328,16 @@ class TestADondeVas203(unittest.TestCase):
     def test_la_madrugada_sale_como_hora_de_reloj_con_mas_un_dia_una_vez(self):
         self.assertEqual(self.s['hora'], [{'hora': '00:21', 'dias': 1}, {'hora': '23:59', 'dias': 0}, {'hora': '00:05', 'dias': 0}, {'hora': '01:03', 'dias': 1}])
         buho = self.s['filas']['buho']
-        self.assertEqual(buho, 'Sal a las 23:40 – llegas 00:21 (+1 día) 20 min 29 23:50 · desde Okendo 10 min a pie horario ›',
-                         'sale de casa a las 23:40, sube a las 23:50 y llega pasada la medianoche (#234: salida de casa – llegada)')
+        self.assertEqual(buho, 'Sal a las 23:40 – llegas 00:21 20 min 29 23:50 · desde Okendo 10 min a pie horario ›',
+                         'sale de casa a las 23:40 y llega pasada la medianoche, 41 min después: sin «(+1 día)» (#480)')
         self.assertNotIn('24:', buho)
         madrugada = self.s['filas']['madrugada']
-        self.assertEqual(madrugada.count('(+1 día)'), 1, f'«(+1 día)» solo en la primera hora que cruza: {madrugada}')
-        self.assertTrue(madrugada.startswith('Sal a las 00:01 (+1 día)'), f'la marca va en la salida de casa, la primera que se lee: {madrugada}')
+        self.assertEqual(madrugada.count('(+1 día)'), 0, f'#480: la madrugada de dentro de unos minutos no es «otro día»: {madrugada}')
+        self.assertTrue(madrugada.startswith('Sal a las 00:01 – '), madrugada)
         detalle = self.s['detalle']['buho']
-        self.assertEqual(detalle.count('(+1 día)'), 1, detalle)
+        self.assertEqual(detalle.count('(+1 día)'), 0, detalle)
         self.assertNotIn('24:', detalle)
-        self.assertIn('00:15 (+1 día)', detalle, 'en el detalle, la marca va en la llegada del bus, la primera que cruza')
+        self.assertIn('00:15', detalle)
         self.assertTrue(detalle.endswith('00:21 Gros · Donostia Ver en el mapa'), detalle)
 
     def test_horario_salvo_que_todos_los_vehiculos_lleven_tiempo_real(self):
@@ -6711,7 +6711,7 @@ class TestFilasViaje234(unittest.TestCase):
 
     def test_mas_un_dia_una_sola_vez_en_orden_de_lectura(self):
         b = self.s['buho']
-        self.assertEqual(b, '23:40 – 00:15 (+1 día) 35 min B4 23:50 · Bulebar 5 min a pie horario ›')
+        self.assertEqual(b, '23:40 – 00:15 35 min B4 23:50 · Bulebar 5 min a pie horario ›', '#480: 35 min después no es «otro día»')
         self.assertNotIn('24:', b)
 
     def test_la_lista_se_ordena_por_llegada(self):
@@ -6785,7 +6785,7 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertIn('pintarFilas();', cuerpo, '#400: las filas, en una función que también usa el cambio de idioma')
         filas = re.search(r'function pintarFilas\(\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = v.datos.itinerarios;', filas, 'las filas salen de la lista ordenada que guarda pintar')
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`)', filas)
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento)}</li>`)', filas)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 

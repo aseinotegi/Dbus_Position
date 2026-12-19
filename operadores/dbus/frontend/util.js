@@ -10,7 +10,10 @@ export const oido = (clave, visible, campo = 'h') => {
   return `${sr(antes)}${visible}${sr(despues)}`;
 };
 export const color = (l) => HEX[l] || PALETA[[...String(l)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETA.length];
-export const horaLocal = (utc) => new Date(utc).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+// Horas y fechas siempre en Europe/Madrid, aunque el móvil esté en otra zona (#480)
+export const horaLocal = (utc) => new Date(utc).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+// «24:21» (madrugada del día de servicio, como la da el horario) se lee «00:21»; lo que no es una hora, tal cual
+export const horaReloj = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h ?? ''); return m ? `${String(Number(m[1]) % 24).padStart(2, '0')}:${m[2]}` : h; };
 export const metros = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 // Largo dibujado de los vehículos (px) según el zoom. A escala real un autobús de 12 m mide ~7 px a zoom 16 (1,7 m
 // por píxel): se agranda lo justo para reconocerlo, sin que parezca tan largo como un tren. Usuario (9/12/2026): con
