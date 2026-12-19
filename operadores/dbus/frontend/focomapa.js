@@ -20,6 +20,7 @@ export function desplazamiento(r, v, margen = 8) {
 const MARCAS = '.leaflet-marker-icon[tabindex]';          // en el pane de marcas o en uno propio (vehículos, bicis)
 // Las que pueden tapar a otra: además, las que reciben toques sin teclado (las estaciones sueltas de tren)
 const TAPAN = `${MARCAS}, .leaflet-marker-icon.leaflet-interactive`;
+const SEGUIDO = '.destino-bus, .parada-seguida, .tren-mapa, .bus-animado, .leaflet-marker-icon:has(.vehiculo)';    // lo que se sigue
 const FLOTAN_DENTRO = '.leaflet-control, .leaflet-popup, .leaflet-tooltip';      // lo que Leaflet pone encima de las marcas
 
 // Cajas que se cortan (con área)
@@ -105,7 +106,14 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
     const { caja, m } = medir(), ocupado = flotan(caja, true), ventana = { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight };
     const lados = margenesTapados(caja, ocupado, ventana), v = visibleEnVentana(caja, {
       arriba: Math.max(m.arriba, lados.arriba), abajo: Math.max(m.abajo, lados.abajo), izq: Math.max(m.izq, lados.izq), der: Math.max(m.der, lados.der) });
-    for (const e of contenedor.querySelectorAll('.destino-bus')) ocupado.push(e.getBoundingClientRect());
+    // Siguiendo un viaje (solo queda ese en el mapa): el vehículo, su destino y la parada, con 8 px de margen (revisor de #466: a 900 px la
+    // ayuda caía entre las dos etiquetas, encima del propio vehículo)
+    if (contenedor.querySelector('.destino-bus, .parada-seguida')) {
+      for (const e of contenedor.querySelectorAll(SEGUIDO)) {
+        const o = e.getBoundingClientRect();
+        if (o.width > 0) ocupado.push({ left: o.left - 8, right: o.right + 8, top: o.top - 8, bottom: o.bottom + 8 });
+      }
+    }
     const padre = ayuda.offsetParent?.getBoundingClientRect() || { left: 0, top: 0 }, r = ayuda.getBoundingClientRect();
     const ancho = Math.min(r.width, v.right - v.left - 16), { x, y } = sitioDeAyuda(v, ancho, r.height, ocupado);
     Object.assign(ayuda.style, { left: `${x - padre.left}px`, top: `${y - padre.top}px`, maxWidth: `${ancho}px`, transform: 'none' });

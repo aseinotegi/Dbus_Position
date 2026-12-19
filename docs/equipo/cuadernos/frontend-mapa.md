@@ -16,8 +16,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Cabecera fija en la ventana de una parada** (#412, #426): `h3` `sticky` con `scroll-padding-top` (con Shift+Tab la fila quedaba debajo) y
   solo con `leaflet-popup-scrolled` (en una ficha corta el nombre bajaba). Probar lo fijo con el caso largo **y** el corto
   (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba (la ✕ va con `z-index` mayor; el humo la exige entera y tocable).
-- **Teclado en el mapa** (#306, #440, #466): `focomapa.js` saca del Tab las marcas que no se ven; con el foco en el mapa, `#mapa-ayuda` dice
-  cómo moverse (`:focus-visible`; no tras un toque, `data-puntero`) y la coloca `colocarAyuda` en el primer hueco libre de lo visible.
+- **Teclado en el mapa** (#306, #440, #466): `focomapa.js` saca del Tab lo que no se ve; con el foco en el mapa, `#mapa-ayuda` (`:focus-visible`,
+  no tras un toque: `data-puntero`), en el primer hueco libre de lo visible (`colocarAyuda`).
 - **Capa con Atrás** (#366): `crearCapaAtras(clave, alAtras)` (capa.js), regla del director: marca con id, «libre» al cerrar, nunca `back()`,
   un oyente en captura; encima de otra capa siempre apila (Atrás sin efecto y el siguiente cierra). Humo: `comprobar_capas_atras`.
 - **Fila de la ficha de parada = un bus en el mapa** (#391 C2): `li.salida[data-ficha]` (`htmlFilaFicha`, paradas.js) y `seguir.js`
@@ -35,8 +35,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px. Y
   **`maxBounds` = `enGipuzkoa`** (#386): para «Fuera de Gipuzkoa», `setMaxBounds(null)`; lo `aria-disabled`, `click()` desde `evaluate`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
-- **La banda del modo va bajo la cabecera, no flotando en el mapa** (#317): el mapa sigue por debajo (`--alto-modo`, datos.js) y no cambia
-  de tamaño; cuenta en `TAPAN_MAPA` y en el `fitBounds` inicial (trazados.js). Las horas de la grabación, en hora de Madrid.
+- **La banda del modo va bajo la cabecera** (#317): el mapa sigue debajo sin cambiar de tamaño (`--alto-modo`); cuenta en `TAPAN_MAPA` y el `fitBounds` inicial.
 - **Navegador de uno en uno**: antes de lanzarlo, `pgrep -fc "[c]hrome-headless-shell --disable-field"` debe dar 0 (#394). Nunca `pkill -f`/`pgrep -f` con un patrón que
   sale en la propia orden: se encuentra a sí mismo (la shell muere con 144 o la espera no acaba; dos veces en #440). **¿Inestable?** «viaje largo
   a Oñati (390×844)»: un `tap` agota sus 5 s (CI de #426; en local falla 1 de 3 también en main, #440). Si vuelve, tarea.
@@ -68,7 +67,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Mover la lista que la persona colocó**: `filaEntera` en cada dato la devolvía a la fila elegida (#398 v4: solo al elegir o si cambia el estado,
   `colocar`); y `focus()` al cerrar Seguir subía la fila cortada con el texto grande (#458: `preventScroll`).
 - **Algo nuevo que flota sobre el mapa, en un sitio fijo** (revisor, #466): la ayuda en `bottom: 24px` tapaba la píldora de Seguir y, centrada en la
-  zona, el panel de Cerca a 900. Se coloca midiendo lo que ya flota; humo `comprobar_ayuda_teclado` (900 y 1280, píldora, panel, marcador).
+  zona, el panel de Cerca a 900; luego, el vehículo seguido (contaba su destino, no él ni la parada). Se coloca midiendo lo que flota y lo que
+  se sigue (`SEGUIDO`, con margen); el humo `comprobar_ayuda_teclado` pone el vehículo donde iría la ayuda. Un caso de prueba que no dependa del azar.
 - **Probar lo flotante solo en la pestaña Mapa** (revisor, #419): la franja la tapaban «Seleccionar en el mapa», «Activar ubicación» a 900 px y
   los paneles. Se mide en las cinco pestañas a 360, 900 y 1280 con `elementFromPoint` (`comprobar_franja_grabacion`), no con una lista.
 - **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un
