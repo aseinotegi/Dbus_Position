@@ -13,7 +13,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
   **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`). **Lo que se esconde no se deduce de lo que queda** (revisor de #434): andando, «llegas 18:30» menos ahora daba la duración quitada; sin hora.
-- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`); tocar un campo → capa `od-editar`. Hora = `<details>` nativo. Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
+- **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`), destino con `nombreCorto` encima (#446); tocar un campo → capa `od-editar`. Hora = `<details>` nativo. Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
 - **Bienvenida** (#446, `bienvenida.js`): `<dialog>` con `showModal()` (lo de fuera, inerte por el navegador); Escape y Atrás (capa `bienvenida`)
   = «ahora no»: nada guardado, foco a `#btn-operadores`. **Chromium deja cerrar un modal con Escape a la primera aunque se anule `cancel`** (norma
@@ -47,10 +47,10 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   detección (marca «a mano», ventana de 1 s) los separó: se retiró «elegir el centro». Prueba: arrastrar, `setView` y pestañas → nada elige.
 - **Una intención pendiente lleva siempre plazo y una sola función que la cancela; cualquier elección explícita la llama** (#322, dos
   vueltas: `quiereGps` no moría al elegir otro lugar ni con un error). `cancelarPendiente()` y `TestReglaBotonFrenteAlLugar322` (13 casos).
-- **Un nombre que ya trae su frase no se envuelve en otra** (#361, revisor): «Cerca de Junto a Par Uno» / «Near Next to…». `nombreLugar` da
-  «Junto a {parada}»; para «Cerca de …», `textoCercaDe` (parada sin «Junto a», punto con frase propia). Probar es/eu/en con cada `origen`.
-- **Un control que aún no vale dice qué hacer; con dos campos, una sola lista y lo escrito no se borra** (#361, probador): la chincheta con
-  `inicial` salía clavada y «Estoy aquí» muerto. Un aviso nunca pide algo sin hacerlo posible; probar ⌖ y «Afinar» también en Mapa (#322).
+- **Un nombre que ya trae su frase no se envuelve en otra** (#361): `nombreLugar` da «Junto a {parada}»; para «Cerca de …», `textoCercaDe`.
+  **Acortar un nombre no le quita lo que lo distingue de otro igual** (revisor de #453: «Anoeta · Donostia» quedaba como el pueblo y «Tolosa
+  Geltokia» en «Geltokia»). `nombreCorto` solo quita el municipio repetido al principio, y si queda algo genérico, el nombre entero. Probar con repetidos.
+- **Un control que aún no vale dice qué hacer; un aviso nunca pide algo sin hacerlo posible** (#361, probador). Probar ⌖ y «Afinar» en Mapa (#322).
 - **REGLA: la invariante va donde se gasta, no en cada camino** (#361, vueltas 4 y 5: con «Amara» escrito el viaje salía de Gros, primero
   sin más y luego tras ⌖ sin permiso). Una sola guarda, `od.origenParaPedir()`, justo antes de `/api/plan/planificar`: el origen solo sale
   si Origen dice su nombre; si no, se anula. Lo de cada camino (`escrito`) solo pinta. Prueba: estado forzado distinto del campo → nada.
