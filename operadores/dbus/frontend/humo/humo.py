@@ -6816,6 +6816,11 @@ def comprobar_ubicacion_recordada(nav, base, cache, lengua, capturas=None):
 JS_FILA_410 = """(sel) => { const e = document.querySelector(sel), r = e?.getBoundingClientRect(), barra = document.querySelector('.barra-pestanas').getBoundingClientRect();
   return !!e && e.checkVisibility() && r.height >= 44 && r.top >= 0 && r.bottom <= barra.top + 1 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(sel) === e; }"""
 
+JS_CHINCHETA_PARA = """() => { const p = document.querySelector('.chincheta-centro');
+  return { para: document.querySelector('#chincheta-para').textContent, boton: document.querySelector('#chincheta-confirmar').textContent,
+    forma: p?.classList.contains('chincheta-destino') ? 'destino' : p?.classList.contains('chincheta-origen') ? 'origen' : null,
+    cuadrado: !!p?.querySelector('rect'), circulo: !!p?.querySelector('circle') }; }"""
+
 
 def comprobar_elegir_en_mapa_410(nav, base, cache, lengua, capturas=None):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -6869,6 +6874,10 @@ def comprobar_elegir_en_mapa_410(nav, base, cache, lengua, capturas=None):
             pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
             pag.wait_for_timeout(400)
             foto('2-chincheta')
+            # #410 (3): eligiendo el destino, la barra dice «A dónde», el botón «Voy aquí» y la chincheta es la del destino (■)
+            ch = ev(JS_CHINCHETA_PARA)
+            if ch != {'para': ev("t('A dónde')"), 'boton': ev("t('Voy aquí')"), 'forma': 'destino', 'cuadrado': True, 'circulo': False}:
+                fallos.append(f'{donde}: la chincheta del destino debe decir «A dónde» / «Voy aquí» y llevar el cuadrado ({ch})')
             dice = ev("document.querySelector('#chincheta-texto').textContent")
             pag.click('#chincheta-confirmar')
             pag.wait_for_timeout(800)
@@ -6883,7 +6892,23 @@ def comprobar_elegir_en_mapa_410(nav, base, cache, lengua, capturas=None):
                     fallos.append(f'{donde}: el viaje se pide hasta el punto del mapa ({pedidas[-1:] })')
             elif ev("document.querySelector('#adv-nota').textContent") != ev("t('Elige desde dónde sales.')") or pedidas:
                 fallos.append(f'{donde}: sin origen, el destino queda puesto y se pide el origen, sin pedir el viaje')
+            if con:
+                ex = ev("""() => ['origen', 'destino'].map((p) => { const e = document.querySelector(`.leaflet-planPuntos-pane .plan-${p}`);
+                  return e && e.checkVisibility() ? e.querySelector('path').getAttribute('d') : null; })""")
+                if not all(ex) or ex[0] == ex[1]:
+                    fallos.append(f'{donde}: en el viaje dibujado, la salida y el destino se ven y con forma distinta ({ex})')
             foto('3-destino')
+            # Y eligiendo la salida: «Desde dónde», «Salgo de aquí» y el círculo. Se cancela
+            tocar(pag, '#adv-desde')
+            pag.wait_for_selector('#adv-mapa', state='visible', timeout=3000)
+            tocar(pag, '#adv-mapa')
+            pag.wait_for_selector('#chincheta-barra', state='visible', timeout=3000)
+            ch = ev(JS_CHINCHETA_PARA)
+            if ch != {'para': ev("t('Desde dónde')"), 'boton': ev("t('Salgo de aquí')"), 'forma': 'origen', 'cuadrado': False, 'circulo': True}:
+                fallos.append(f'{donde}: la chincheta de la salida debe decir «Desde dónde» / «Salgo de aquí» y llevar el círculo ({ch})')
+            foto('3b-chincheta-salida')
+            pag.click('#chincheta-cancelar')
+            pag.wait_for_selector('#chincheta-barra', state='hidden', timeout=3000)
             # Sin resultados: «No lo encontramos» y la fila del mapa debajo, en Destino y en Origen
             for campo, fila in (('#adv-hasta', '#adv-mapa-hasta'), ('#adv-desde', '#adv-mapa')):
                 tocar(pag, campo)

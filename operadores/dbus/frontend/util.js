@@ -97,4 +97,10 @@ export function fondoLegible(c) {
 // El estilo de una placa de línea: fondo legible y su tinta
 export const estiloPlaca = (c) => { const f = fondoLegible(c); return `--c:${f};color:${tintaSobre(f)}`; };
 // Lo mismo en variables, para las filas cuyo número (`.num`) pinta el CSS: --c (fondo) y --tc (tinta)
+// Salida y destino se distinguen por forma, no solo por color (#410): ● verde como el de «Desde dónde», ■ rojo como el de «A dónde».
+// Los usan la chincheta (la marca blanca dentro) y los extremos del viaje dibujado (un trazo, `path`, para medirlos igual que antes)
+export const EXTREMO = { origen: { color: '#2e7d32', forma: 'circulo' }, destino: { color: '#c62828', forma: 'cuadrado' } };
+export const svgExtremo = (para) => { const { color: c, forma } = EXTREMO[para] || EXTREMO.origen;
+  return `<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true" focusable="false" style="display:block;overflow:visible"><path d="${
+    forma === 'cuadrado' ? 'M4 4h14v14H4z' : 'M11 3a8 8 0 1 1 0 16a8 8 0 1 1 0-16z'}" fill="${c}" stroke="#1b1d1f" stroke-width="3"/></svg>`; };
 export const varsPlaca = (c) => { const f = fondoLegible(c); return `--c:${f};--tc:${tintaSobre(f)}`; };
