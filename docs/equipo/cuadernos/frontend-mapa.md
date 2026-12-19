@@ -14,7 +14,12 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
   con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
 - **Tren con GPS o estimado** (#331, pieza 6): por `fuente` de /api/plan/vehiculos; el estimado con «≈», placa discontinua e imagen tenue.
-  Leyenda abajo a la izquierda (arriba chocaba con «Activar ubicación» a 360), solo con trenes a la vista y «GPS» solo si alguno lo trae.
+  Leyenda abajo a la izquierda, solo con trenes a la vista y «GPS» solo si alguno lo trae; muestras en placas grises (lisa y discontinua).
+- **Cabecera fija en la ventana de una parada** (probador de #412): `h3` `sticky` con `scroll-padding-top` (revisor, #426: con Shift+Tab la fila
+  enfocada quedaba bajo ella, WCAG 2.4.11). Todo lo fijo dentro de algo que desplaza lleva su hueco; el humo lo recorre con el teclado.
+  Y solo cuando desplaza (`leaflet-popup-scrolled`): en una ficha de 4 líneas el `sticky` se medía contra el mapa y el nombre bajaba al
+  final (probador, #426). Probar lo fijo con el caso largo **y** el corto (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba
+  encima (la ✕ quedó a medias, «‹»: va con `z-index` mayor; el humo exige la ✕ entera y tocable).
 - **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
   regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
   cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
@@ -24,13 +29,10 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   (único sitio que mide lo visible, centrar.js). Estado en `seg.tramoInfo` (seguimiento.js); texto con `estadoFicha`. paradas.js avisa
   de ficha cerrada o cambiada con el evento `garaiz:ficha` (no puede importar seguir.js: ciclo con salidas.js). En Cerca (C1), la píldora
   «4 min · a K paradas» (`paradasQueFaltan`, solo en directo) y el mismo `encuadrarSeguido`: lineasmapa ya no encuadra un seguimiento.
-- **Halo de la parada de la ficha abierta** (probador de #399): `marcarElegida` (seguir.js, `garaiz:ficha`, pane «tramos»); `dejarVisible` siempre.
 
 ## Trampas
-- **`recordVideo` graba en píxeles CSS** (#326): vídeo nítido con viewport al doble, `zoom: 2` y lienzos medidos con `clientWidth`.
-- **markercluster 1.5.3 animado y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona,
-  `_animationZoomIn` no mete las marcas sueltas fuera del encuadre de antes y el `moveend` se ignora (`_inZoomAnimation`). Solo se
-  ve en el móvil. Las paradas van sin animar; las burbujas de vehículos siguen animadas (Q35 abierto hasta un humo con buses parados).
+- **markercluster 1.5.3 y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona, `_animationZoomIn` no mete las
+  marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
 - **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
   Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
@@ -53,10 +55,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `pushState` siguiente, y sacaba de la app. Toda capa nueva con Atrás usa `capa.js`; el arnés de Node modela el historial de Chromium y
   la prueba de verdad es el humo entrando desde otra página (`comprobar_historial_chincheta`, `comprobar_capas_atras`).
 - Probar una función del humo importándola en un guion propio: estaba tras `if __name__` y la CI cayó (#355). Antes del push, `humo.py` de verdad.
-- Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente. Ni
-  **en cada fotograma de la hoja** (#431): 23 `fitBounds` con tirones y, sin sitio, el margen de abajo bajo la hoja. `margenesVerticales` y
-  uno cuando la hoja lleva 120 ms quieta (humo de «¿a dónde vas?» a 360×640 en eu). Bajar la hoja por falta de sitio escondía las opciones
-  («opciones primero», #387, CI de #435): solo baja si el viaje no cabe con un zoom menos. Antes del push, los humos de Cerca 360×640.
+- Reencuadrar tras un gesto (#209: lo que mueve la app no es gesto) o en cada fotograma de la hoja (#431: 23 `fitBounds` con tirones). Uno con
+  la hoja 120 ms quieta y `margenesVerticales` (nunca bajo la hoja); bajarla por falta de sitio escondía las opciones (#387, CI de #435).
 - **Clasificar un botón por su borde y no por su centro** (PR4 de #391): la píldora «Aktibatu kokapena» empieza en la mitad izquierda a 360 y el
   encuadre del viaje le dio un margen izquierdo de 362 px; el viaje quedó bajo la hoja. Solo en eu sin ubicación: lo que mide textos, en las
   tres lenguas y con la píldora (`apartarBotones`; el humo de eu pasa también sin ubicación a 360).

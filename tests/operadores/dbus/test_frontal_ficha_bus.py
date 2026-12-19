@@ -16,6 +16,14 @@ from pathlib import Path
 
 FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
 
+# Catálogo de textos: el motor (i18n.js) y sus diccionarios por lengua, que index.html carga antes que él
+CATALOGO_I18N = ('i18n-eu.js', 'i18n-en.js', 'i18n.js')
+
+
+def texto_i18n():
+    """Los tres ficheros del catálogo, juntos: las pruebas de claves y traducciones valen para todos."""
+    return ''.join((FRONTAL / f).read_text(encoding='utf-8') for f in CATALOGO_I18N)
+
 HARNES = r"""
 const dir = process.argv[2];
 globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
@@ -279,6 +287,15 @@ const conDato = lista.scrollTop;
 dibujar({ estado: 'ninguno', r: null, pos: null });       // y aunque cambie la línea de estado
 out.listaQuieta = { puesta, conDato, conEstado: lista.scrollTop, texto: estadoEl.textContent };
 tocar(0);
+// (f) Revisor de #426: con la cabecera fija (nombre y ★, `sticky`) arriba de la lista, la fila elegida no se coloca debajo de ella
+const cabeza = { getBoundingClientRect: () => caja(0, 352, ANCHO, 410) };
+lista.querySelector = (q) => (q === '.ficha-estado' ? estadoEl : q === '.parada-card > h3' ? cabeza : null);
+filas.forEach((f, k) => { f.getBoundingClientRect = () => caja(0, 470 + 60 * k - lista.scrollTop, ANCHO, 470 + 60 * k + 56 - lista.scrollTop); });
+lista.scrollTop = 200;                              // la segunda fila, de 330 a 386: bajo la cabecera (352–410)
+tocar(1);
+dibujar({ estado: 'ok', r: recorrido(CERCA), pos: CERCA, desde: null });      // con su línea de estado: se coloca
+out.bajoCabecera = { scroll: lista.scrollTop, fila: filas[1].getBoundingClientRect(), cabeza: 410, texto: estadoEl.textContent };
+tocar(1);
 filas.forEach((f) => { delete f.closest; delete f.getBoundingClientRect; });
 delete estadoEl.getBoundingClientRect;
 // Lo puro: lo visible, medido en un solo sitio
@@ -432,7 +449,7 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertEqual(x['tren'], {'clave': 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.', 'l': 'E4'})
         self.assertEqual(x['sinViajeTren']['clave'], 'Ahora no hay ningún tren de la {l} en camino hacia esta estación.')
         self.assertEqual(x['bus']['clave'], 'Ahora no hay ningún bus de la {l} en camino hacia esta parada.')
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave, eu, en in (('Ahora no hay ningún tren de la {l} en camino hacia esta estación.', 'trenik', 'train'), ('Sin posición en directo', 'kokapenik', 'position')):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés')
             self.assertIn(eu, i18n.split(f"'{clave}': '")[1].split("'")[0])
@@ -462,6 +479,12 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertLessEqual(v['fila']['bottom'], v['pie'], f'la fila elegida, entera encima de la línea de estado: {v}')
         self.assertGreaterEqual(v['fila']['top'], 352, 'y sin salirse por arriba')
 
+    def test_la_fila_elegida_no_queda_bajo_la_cabecera_fija(self):
+        # Revisor de #426: filaEntera la ponía contra el borde de arriba de la lista, debajo del nombre y la ★ fijos
+        v = self.s['bajoCabecera']
+        self.assertTrue(v['texto'], v)
+        self.assertGreaterEqual(v['fila']['top'], v['cabeza'], f'la fila elegida, entera bajo la cabecera fija: {v}')
+
     def test_los_datos_nuevos_no_mueven_la_lista_que_la_persona_ha_desplazado(self):
         v = self.s['listaQuieta']
         self.assertGreater(v['puesta'], 0, f'al elegirla, la fila se pone entera: {v}')
@@ -471,7 +494,7 @@ class TestFichaParadaBus391(unittest.TestCase):
 
     def test_no_sale_nunca_acerca_el_mapa_para_ver_las_paradas(self):
         # El director lo quitó del todo (#391); antes solo se escondía con una fila elegida (probador, #398). La página real, en el humo
-        for nombre in ('index.html', 'paradas.js', 'i18n.js', 'estilo.css'):
+        for nombre in ('index.html', 'paradas.js', 'estilo.css') + CATALOGO_I18N:
             texto = (FRONTAL / nombre).read_text(encoding='utf-8')
             self.assertNotIn('aviso-zoom', texto, nombre)
             self.assertNotIn('Acerca el mapa para ver las paradas', texto, nombre)
@@ -483,7 +506,7 @@ class TestFichaParadaBus391(unittest.TestCase):
         self.assertEqual(js.count('${ESTADO_FICHA}'), 2, 'la línea de estado, en la ficha de Dbus y en la de los demás operadores')
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
-        i18n = (FRONTAL / 'i18n.js').read_text(encoding='utf-8')
+        i18n = texto_i18n()
         for clave in ('A {n} paradas · en directo', 'A 1 parada · en directo', 'Llegando', 'Antes termina su viaje anterior',
                       'Ahora no hay ningún bus de la {l} en camino hacia esta parada.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés')

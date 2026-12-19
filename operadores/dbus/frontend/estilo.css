@@ -1560,11 +1560,25 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
   font-weight: 650; pointer-events: none; }
 .leyenda-trenes[hidden] { display: none; }
 .ley-fila { display: flex; align-items: center; gap: 8px; }
-.ley-muestra { display: inline-grid; place-items: center; width: 24px; height: 16px; box-sizing: border-box; border: 2px solid #1b1d1f; border-radius: 5px;
-  background: #1b1d1f; color: #fff; font-size: .75rem; line-height: 1; }
-.ley-muestra.estimada { background: #fff; color: #1b1d1f; border-style: dashed; }
+/* Placas pequeñas en gris neutro, lisa (GPS) y discontinua (estimada); antes un rectángulo negro relleno (probador de #418) */
+.ley-muestra { display: inline-grid; place-items: center; width: 28px; height: 18px; box-sizing: border-box; border: 2px solid #374151; border-radius: 5px;
+  background: #6b7280; color: #fff; font-size: .75rem; line-height: 1; }
+.ley-muestra.estimada { border-style: dashed; }
 body:not([data-vista="mapa"]) .leyenda-trenes { display: none; }
 /* ================================================================== #331 pieza 6: fin */
+/* ================================================================== probador de #412: cabecera fija de la ventana de una parada */
+/* La ventana de una parada (ordenador): al bajar por sus filas, el nombre y la ★ se quedan arriba y la ✕ (44 px) solo cae sobre ellos;
+   antes el nombre salía por arriba y la ✕ tapaba la flecha de la última fila. Solo la parada suelta: en la pila, cada parada tiene la suya */
+/* Solo cuando la ventana desplaza (Leaflet le pone `leaflet-popup-scrolled`; con una fila elegida, el tope del 45 %): si no, el `sticky`
+   se medía contra el mapa y el nombre de una parada de 4 líneas bajaba al final y tapaba la última fila (probador de #426) */
+:is(.leaflet-popup-scrolled, body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content) > .popup-parada > .parada-card > h3 { position: sticky; top: 0; z-index: 2; min-height: 32px; padding-bottom: 6px;
+  background: #fff; box-shadow: 0 1px 0 var(--linea-sep); }
+/* Y su hueco al desplazar (revisor, #426): al subir con Shift+Tab, el navegador dejaba la fila con el foco bajo la cabecera (WCAG 2.4.11).
+   Un nombre de dos líneas, la de debajo y el margen miden unos 67 px */
+.leaflet-popup.popup-parada .leaflet-popup-content { scroll-padding-top: 4.5rem; }
+/* La ✕ por encima de la cabecera fija (z-index 2): si no, el fondo blanco tapaba su mitad izquierda y se leía «‹» (probador del conjunto #426+#428) */
+.leaflet-popup.popup-parada a.leaflet-popup-close-button { z-index: 3; }
+/* ================================================================== probador de #412: fin */
 
 /* «Cómo instalarla» en Información (#331, e2): los pasos de iPhone y de Android, uno por línea */
 .info-instalar { margin: 6px 0 8px; padding-left: 18px; }
