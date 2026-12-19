@@ -1601,3 +1601,8 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 @media (max-width: 899px) {
   .hoja-buses.viajando.mitad.baja[data-abierta="true"] { max-height: min(var(--alto-viaje, 50%), max(34%, var(--alto-baja, 34%))); }
 }
+
+/* #444 (dato del director del 19/12): la precisión, arriba en Información y en su bloque, con la cifra grande («8 de cada 10») */
+.vista-info [lang] > h2:first-child { margin-top: 8px; }
+.vista-info .info-cifra { margin: 6px 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--primario-suave); }
+.vista-info .info-cifra b { display: block; font-size: 2.1rem; line-height: 1.1; font-weight: 800; color: var(--primario); }

@@ -20,9 +20,9 @@ QUEDA = {
     'en': ('<h2>Privacy</h2>', '<h2>Legal notice and contact</h2>', '<h2>How to install it</h2>', 'mailto:aseinotegi@gmail.com'),
 }
 PRECISION = {
-    'es': 'En 8 de cada 10 casos acertamos la llegada de los autobuses de Dbus con 2 minutos de diferencia como mucho.',
-    'eu': '10 kasutatik 8tan, Dbusen autobusen iritsiera gehienez 2 minutuko aldearekin asmatzen dugu.',
-    'en': 'In 8 out of 10 cases we predict when a Dbus bus will arrive to within 2 minutes.',
+    'es': '<b>8 de cada 10</b> veces acertamos cuándo llega un autobús de Dbus, con 2 minutos de diferencia como mucho.',
+    'eu': '<b>10etik 8</b> aldiz asmatzen dugu Dbuseko autobus bat noiz iristen den, gehienez 2 minutuko aldearekin.',
+    'en': '<b>8 out of 10</b> times we predict when a Dbus bus will arrive to within 2 minutes.',
 }
 ACCESIBILIDAD = {'es': 'Accesibilidad', 'eu': 'Irisgarritasuna', 'en': 'Accessibility'}
 # Lo que describía pruebas y método, o las cifras que no se entendían
@@ -99,9 +99,9 @@ class TestPrecisionMedida444(unittest.TestCase):
     cifra, falla esta prueba y no se queda en la app una frase que ya no está medida. «N de cada 10» redondea hacia abajo
     dentro_2min_pc, y los minutos son los de ese campo («como mucho», que es lo que mide: ni antes ni después de ese margen)."""
 
-    FORMAS = {'es': ('En {n} de cada 10 casos', '{m} minutos de diferencia como mucho'),
-              'eu': ('10 kasutatik {n}tan', 'gehienez {m} minutuko aldearekin'),
-              'en': ('In {n} out of 10 cases', 'to within {m} minutes')}
+    FORMAS = {'es': ('<b>{n} de cada 10</b> veces', '{m} minutos de diferencia como mucho'),
+              'eu': ('<b>10etik {n}</b> aldiz', 'gehienez {m} minutuko aldearekin'),
+              'en': ('<b>{n} out of 10</b> times', 'to within {m} minutes')}
 
     def test_la_frase_de_cada_lengua_dice_la_cifra_medida(self):
         medida = json.loads(MEDIDA.read_text(encoding='utf-8'))
@@ -157,8 +157,17 @@ class TestInformacionTrenesYPrecision444(unittest.TestCase):
         trenes = (FRONTAL / 'trenes.js').read_text(encoding='utf-8')
         self.assertIn("""gps ? '' : '<i class="aprox" aria-hidden="true">≈</i>'""", trenes, 'el mapa sigue pintando el ≈ que se explica')
 
+    COMO = {'es': ('GPS', 'modelo', 'aprendido'), 'eu': ('GPS', 'eredu', 'ikasitako'), 'en': ('GPS', 'model', 'trained')}
+
     def test_la_precision_va_en_su_propio_apartado(self):
+        # Dato del director (19/12, #444): bloque propio y arriba, con título; la cifra grande y, en una línea, GPS y modelo aprendido
         for idioma in ('es', 'eu', 'en'):
+            div = self.info.split(f'<div lang="{idioma}">')[1]
+            self.assertTrue(div.lstrip().startswith(f'<h2>{self.PRECISION[idioma]}</h2>'), f'{idioma}: la precisión, el primer apartado')
             propia = self.seccion(idioma, self.PRECISION[idioma])
-            self.assertEqual(propia.strip(), f'<p>{PRECISION[idioma]}</p>', f'{idioma}: solo la frase, en su apartado')
+            partes = re.findall(r'<p class="([^"]+)">(.*?)</p>', propia)
+            self.assertEqual([c for c, _ in partes], ['info-cifra', 'info-como'], f'{idioma}: la cifra y cómo se calcula, nada más')
+            self.assertEqual(partes[0][1], PRECISION[idioma], f'{idioma}: la cifra grande, la medida')
+            for palabra in self.COMO[idioma]:
+                self.assertIn(palabra, partes[1][1], f'{idioma}: dice {palabra}')
             self.assertNotIn(PRECISION[idioma], self.seccion(idioma, self.LEER[idioma]), f'{idioma}: ya no suelta tras los avisos')
