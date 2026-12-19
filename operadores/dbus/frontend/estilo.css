@@ -1606,3 +1606,7 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .vista-info [lang] > h2:first-child { margin-top: 8px; }
 .vista-info .info-cifra { margin: 6px 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--primario-suave); }
 .vista-info .info-cifra b { display: block; font-size: 2.1rem; line-height: 1.1; font-weight: 800; color: var(--primario); }
+
+/* #471: en la tableta en vertical (601–899 px) el marcador plegado de la repetición ocupaba menos del 60 % del ancho y margenesTapados no lo
+   contaba: podía quedar encima del bus seguido. Plegado ocupa el 75 %, como en el móvil, y cuenta como lo que tapa por arriba */
+@media (min-width: 601px) and (max-width: 899px) { .marcador:not([open]) { width: 75%; } }

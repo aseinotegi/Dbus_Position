@@ -6513,7 +6513,7 @@ def comprobar_marcador_no_tapa(nav, base, cache, lengua, capturas=None):
         ruta = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
         route.fulfill(status=200 if ruta in salidas else 404, content_type='application/json', body=json.dumps(salidas.get(ruta, {})))
 
-    for ancho, alto in ((360, 640), (390, 664)):
+    for ancho, alto in ((360, 640), (390, 664), (768, 1024)):      # #471: y en la tableta en vertical (601–899 px)
         donde = f'marcador de la repetición ({lengua}, {ancho}×{alto})'
         ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=True, has_touch=True, locale=lengua,
                               geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]}, permissions=['geolocation'])
@@ -6547,6 +6547,11 @@ def comprobar_marcador_no_tapa(nav, base, cache, lengua, capturas=None):
             tocar(pag, '#cerca-lista li.salida[data-linea="E1"] .salida-fila')
             pag.wait_for_selector('.destino-bus', state='attached', timeout=5000)
             mirar('seguir un bus', '.destino-bus > *', 2)     # el destino y el vehículo
+            # #471: lo que se encuadra descuenta el marcador plegado en todos los anchos del móvil y la tableta (a 768 ocupaba el 47 % y no contaba)
+            cuenta = pag.evaluate("""async () => { const { rectVisible } = await import('./centrar.js'); const { caja, m } = rectVisible(window.mapa);
+              const r = document.querySelector('#marcador').getBoundingClientRect(); return { arriba: Math.round(m.arriba), hasta: Math.round(r.bottom - caja.top) }; }""")
+            if cuenta['arriba'] < cuenta['hasta']:
+                fallos.append(f'{donde}: lo que se ve del mapa no descuenta el marcador plegado ({cuenta})')
             tocar(pag, '#pb-cerrar')
             pag.wait_for_selector('#pildora-bus', state='hidden', timeout=3000)
             pag.evaluate("window.Chincheta.elegir({ alConfirmar() {}, alCancelar() {}, alUsarUbicacion() {} })")
