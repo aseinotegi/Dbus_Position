@@ -35,7 +35,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
 - **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
   Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
-- **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): para probar «Fuera de Gipuzkoa», `setMaxBounds(null)`. Playwright no pulsa lo que
   tiene `aria-disabled="true"` (espera 30 s): `click()` desde `evaluate`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
@@ -57,6 +56,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Probar una función del humo importándola en un guion propio: estaba tras `if __name__` y la CI cayó (#355). Antes del push, `humo.py` de verdad.
 - Reencuadrar tras un gesto (#209: lo que mueve la app no es gesto) o en cada fotograma de la hoja (#431: 23 `fitBounds` con tirones). Uno con
   la hoja 120 ms quieta y `margenesVerticales` (nunca bajo la hoja); bajarla por falta de sitio escondía las opciones (#387, CI de #435).
+  **Probar con la ventana de Safari del iPhone** (#444: 393×659, 390×664, 375×553), no solo 360×640 y 390×844: `comprobar_viaje_costa`.
 - **Clasificar un botón por su borde y no por su centro** (PR4 de #391): la píldora «Aktibatu kokapena» empieza en la mitad izquierda a 360 y el
   encuadre del viaje le dio un margen izquierdo de 362 px; el viaje quedó bajo la hoja. Solo en eu sin ubicación: lo que mide textos, en las
   tres lenguas y con la píldora (`apartarBotones`; el humo de eu pasa también sin ubicación a 360).
