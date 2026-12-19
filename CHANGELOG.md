@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.98.9] · 19/12/2026 · El aviso de ubicación ya no tapa la lista
+- Con el permiso de ubicación denegado, el aviso «Ubicación desactivada» se cierra al tocar fuera de él o al pasar a otro sitio, y ese mismo toque llega a lo que tocaste. Antes se quedaba encima en todas las pestañas y tapaba la primera sugerencia de «¿A dónde vas?» y la primera línea de Líneas (#429).
+
+## [0.98.8] · 19/12/2026 · La fila elegida de la ficha se ve entera
+- Al elegir en la ficha de parada una fila que estaba por encima, queda entera justo bajo el nombre y la ★, y no escondida debajo (#405).
+
+## [0.98.7] · 19/12/2026 · La ficha de parada no tapa filas al ir con el teclado
+- En el ordenador, al recorrer con el teclado una ficha de parada larga, la fila con el foco ya no queda tapada bajo el nombre fijo. En una parada con pocas líneas, el nombre sigue arriba, y la ✕ de cerrar se ve y se toca entera (#405).
+
 ## [0.98.6] · 19/12/2026 · Textos en ficheros por idioma
 - Cambio interno sin nada visible: los textos en euskera y en inglés pasan a sus propios ficheros. Así se pueden seguir añadiendo frases, porque el catálogo único había llegado a su tope de tamaño (#424).
 

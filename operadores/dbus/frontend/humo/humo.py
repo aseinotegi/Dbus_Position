@@ -1369,10 +1369,84 @@ def comprobar_ficha_suelta_cabe(nav, base, cache, lengua, capturas=None):
               return { arriba: Math.round(r.top), abajo: Math.round(r.bottom), nombre: Math.round(n.top), cabecera: Math.round(c.bottom), alto: innerHeight }; }""")
             if m['arriba'] < m['cabecera'] - 1 or m['nombre'] < m['cabecera'] or m['abajo'] > m['alto'] + 1:
                 fallos.append(f'{donde}: la ficha de 12 líneas no cabe entera con su nombre a la vista ({m})')
+            if not movil:
+                # Probador de #412: al bajar, el nombre salía por arriba y la ✕ quedaba sobre las filas, tapando la flecha de la última.
+                # La cabecera (nombre y ★) se queda fija arriba y la ✕ solo cae sobre ella
+                f = pag.evaluate("""() => { const v = document.querySelector('.leaflet-popup.popup-parada'), c = v.querySelector('.leaflet-popup-content');
+                  c.scrollTop = c.scrollHeight; const cr = c.getBoundingClientRect(), h = v.querySelector('.parada-card h3').getBoundingClientRect();
+                  const x = v.querySelector('.leaflet-popup-close-button').getBoundingClientRect();
+                  const tapadas = [...v.querySelectorAll('.salida')].filter((li) => { const r = li.getBoundingClientRect();
+                    const top = Math.max(r.top, cr.top, h.bottom), bottom = Math.min(r.bottom, cr.bottom);
+                    return bottom > top && x.left < r.right && r.left < x.right && x.top < bottom && top < x.bottom; }).length;
+                  return { baja: c.scrollTop > 0, nombre: Math.round(h.top - cr.top), cabeza: Math.round(h.bottom), cierre: Math.round(x.bottom), tapadas }; }""")
+                pag.wait_for_timeout(200)
+                if not f['baja'] or abs(f['nombre']) > 1 or f['cierre'] > f['cabeza'] + 1 or f['tapadas']:
+                    fallos.append(f'{donde}: al bajar por la ficha, el nombre no se queda arriba o la ✕ tapa filas ({f})')
+                # Probador del conjunto #426+#428: con la cabecera fija, su fondo tapaba la mitad izquierda de la ✕ (se veía «‹»). Entera y tocable
+                x = pag.evaluate("""() => { const b = document.querySelector('.leaflet-popup.popup-parada .leaflet-popup-close-button'), r = b.getBoundingClientRect();
+                  const cy = r.top + r.height / 2; return [r.left + 6, r.left + r.width / 2, r.right - 6].filter((px) => !b.contains(document.elementFromPoint(px, cy))).map(Math.round); }""")
+                if x:
+                    fallos.append(f'{donde}: con la cabecera fija, la ✕ no se ve entera o no recibe el toque (tapada en x {x})')
+                if capturas:
+                    Path(capturas).mkdir(parents=True, exist_ok=True)
+                    pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta-abajo.png')
+                # Revisor de #426 (WCAG 2.4.11): con la cabecera fija, al subir con Shift+Tab la fila con el foco quedaba entera bajo ella.
+                # Se baja con Tab hasta la última fila y se sube con Shift+Tab hasta la primera: la fila enfocada, siempre entera a la vista
+                foco = """() => { const v = document.querySelector('.leaflet-popup.popup-parada'), c = v.querySelector('.leaflet-popup-content');
+                  const a = document.activeElement; if (!a || !v.contains(a) || !a.closest('.salida')) return null;
+                  const r = a.getBoundingClientRect(), h = v.querySelector('.parada-card h3').getBoundingClientRect(), cr = c.getBoundingClientRect();
+                  return { fila: a.closest('.salida').querySelector('.num')?.textContent, arriba: Math.round(r.top), cabeza: Math.round(h.bottom),
+                           abajo: Math.round(r.bottom), fin: Math.round(cr.bottom) }; }"""
+                pag.evaluate("() => { const c = document.querySelector('.leaflet-popup.popup-parada .leaflet-popup-content'); c.scrollTop = 0; c.querySelector('.salida-fila').focus(); }")
+                tapadas = []
+                for tecla in ['Tab'] * 11 + ['Shift+Tab'] * 11:
+                    pag.keyboard.press(tecla)
+                    pag.wait_for_timeout(60)
+                    f = pag.evaluate(foco)
+                    if f and (f['arriba'] < f['cabeza'] - 1 or f['abajo'] > f['fin'] + 1):
+                        tapadas.append({'tecla': tecla, **f})
+                if tapadas:
+                    fallos.append(f'{donde}: con el teclado, la fila con el foco queda tapada por la cabecera o fuera de la ventana ({tapadas[:3]})')
             if capturas:
                 Path(capturas).mkdir(parents=True, exist_ok=True)
                 pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-suelta.png')
         except Exception as e:      # una espera vencida es un fallo de esta comprobación, no del humo entero
+            fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
+        ctx.close()
+    return fallos
+
+
+def comprobar_ficha_corta_arriba(nav, base, cache, lengua, capturas=None):
+    """Probador de #426: con la cabecera fija, en una parada de 4 líneas (la ventana no desplaza) el nombre bajaba al final de la ventana,
+    dejaba un hueco arriba y tapaba la última fila. El nombre arriba del todo y las cuatro filas a la vista, sin nada encima."""
+    parada = {**SALIDAS['/api/parada'], 'grupos': [{'linea': f'L{i}', 'destino': f'Destino {i}', 'pasos': [{'minutos': 3 + i, 'origen': 'horario'}]} for i in range(4)]}
+    salidas = {**SALIDAS, '/api/parada': parada}
+    fallos = []
+    for ancho, alto in ((1280, 720), (1280, 900), (900, 700)):
+        ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, locale=lengua)
+        pag = ctx.new_page()
+        pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                            content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+        pag.route(re.compile(r'/api/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                  body=json.dumps(salidas.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {}))))
+        pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+        pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.bienvenida', '1')")
+        pag.goto(f'{base}/index.html?parada=135', wait_until='load')
+        donde = f'Parada de 4 líneas ({lengua}, {ancho}×{alto})'
+        try:
+            pag.wait_for_selector('.leaflet-popup.popup-parada .salida', timeout=10000)
+            pag.wait_for_timeout(1200)
+            m = pag.evaluate("""() => { const v = document.querySelector('.leaflet-popup.popup-parada'), c = v.querySelector('.leaflet-popup-content');
+              const h = v.querySelector('.parada-card h3').getBoundingClientRect(), cr = c.getBoundingClientRect();
+              const filas = [...v.querySelectorAll('.salida')].map((li) => li.getBoundingClientRect());
+              return { nombre: Math.round(h.top - cr.top), cabeza: Math.round(h.bottom), primera: Math.round(filas[0].top), n: filas.length,
+                       tapadas: filas.filter((r) => r.top < h.bottom - 1 && h.top < r.bottom - 1).length }; }""")
+            if m['n'] != 4 or abs(m['nombre']) > 1 or m['cabeza'] > m['primera'] + 1 or m['tapadas']:
+                fallos.append(f'{donde}: el nombre no está arriba o tapa filas ({m})')
+            if capturas:
+                Path(capturas).mkdir(parents=True, exist_ok=True)
+                pag.screenshot(path=f'{capturas}/{lengua}-{ancho}x{alto}-parada-corta.png')
+        except Exception as e:
             fallos.append(f'{donde}: {type(e).__name__}: {str(e).splitlines()[0]}')
         ctx.close()
     return fallos
@@ -5434,6 +5508,7 @@ def main(argv=None) -> int:
             fallos += comprobar_ficha_con_panel(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_enlace_parada_visible(nav, base, cache, a.lengua, a.capturas)
             fallos += comprobar_ficha_suelta_cabe(nav, base, cache, a.lengua, a.capturas)
+            fallos += comprobar_ficha_corta_arriba(nav, base, cache, a.lengua, a.capturas)
         if not a.junto_al_bus and a.modo == 'directo' and a.ancho < 900:
             fallos += comprobar_lasarte(nav, base, cache, a.lengua, a.ancho, a.capturas)
             fallos += comprobar_cerca_largos(nav, base, cache, a.lengua, 360, a.capturas)

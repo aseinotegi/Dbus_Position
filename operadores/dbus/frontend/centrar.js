@@ -166,7 +166,13 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
     pintar();
   }
   // Al cerrar, el foco vuelve a quien la pidió (⌖ o «Usar mi ubicación»), si sigue en la página
-  function cerrarNota() { nota.hidden = true; (abridor && abridor.isConnected !== false ? abridor : boton).focus?.(); abridor = null; }
+  // (`devolverFoco` false: se cierra porque el foco o el dedo ya se fueron a otra parte, y no se les quita)
+  function cerrarNota(devolverFoco = true) {
+    if (nota.hidden) return;
+    nota.hidden = true;
+    if (devolverFoco) (abridor && abridor.isConnected !== false ? abridor : boton).focus?.();
+    abridor = null;
+  }
   // Pedir la ubicación de la persona: lo mismo desde ⌖ que desde «Usar mi ubicación» (#368, 2). Denegado: los pasos; si no, se pregunta y,
   // si el navegador dice que no, la nota (pintar). `quien` la pidió (en WebKit tocar un botón no le da el foco): ahí vuelve el foco al cerrarla
   function pedir(quien) {
@@ -180,6 +186,12 @@ export function crearBotonUbicacion({ estado, tocar, permiso, doc = globalThis.d
   boton.onclick = () => (nota.hidden ? pedir(boton) : cerrarNota());
   doc.getElementById('nota-ubicacion-cerrar').onclick = cerrarNota;
   nota.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarNota(); });
+  // #429: la nota no se queda encima tapando lo de debajo (la primera sugerencia de «¿A dónde vas?», la primera línea de Líneas). Es un
+  // aviso, no un diálogo modal: tocar fuera de ella (otra pestaña, el mapa, un campo) o llevar el foco a otra parte la cierra, como un
+  // menú. ⌖ queda fuera: tocarlo ya la cierra (onclick)
+  const fuera = (e) => !nota.hidden && !nota.contains?.(e.target) && !boton.contains?.(e.target);
+  doc.addEventListener?.('pointerdown', (e) => { if (fuera(e)) cerrarNota(false); }, true);
+  doc.addEventListener?.('focusin', (e) => { if (fuera(e)) cerrarNota(false); });
   pintar();
   setInterval(pintar, 500);
   // #400: al cambiar de idioma, sus textos de nuevo aunque la forma no cambie

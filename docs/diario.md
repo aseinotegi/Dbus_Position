@@ -7,6 +7,27 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — El aviso de ubicación se cierra al tocar fuera (0.98.9, #432)
+
+- **Qué:** frontend-fichas. Era el punto 1 del repaso como usuario nuevo (#415, punto 7).
+- **Origen:** no era una regresión de #423. El revisor lo comprobó en el merge de #418, y la nota venía de #349.
+- **Revisor:** APROBADO.
+- **Probador:** APTO.
+
+## 19/12/2026 — `filaEntera` contra la cabecera fija (0.98.8, #428)
+
+- **Qué:** frontend-mapa, una línea en `seguir.js`. Va detrás de #426.
+- **Revisor:** APROBADO. El probador le dio APTO en el conjunto con #426.
+
+## 19/12/2026 — Cabecera de la ficha y foco (0.98.7, #426)
+
+- **Qué:** frontend-mapa. Cuatro vueltas:
+  - vuelta 1, revisor: filas tapadas al subir con Shift+Tab;
+  - vuelta 2, probador: la ficha corta con la cabecera abajo;
+  - vuelta 3, probador: media ✕ tapada;
+  - vuelta 4: APTO, probado en conjunto con #428.
+- **Lección (cuaderno):** lo fijo solo cuando la ventana desplaza, y no puede tapar lo que ya flotaba encima. Probar el caso largo y el corto.
+
 ## 19/12/2026 — Catálogo i18n partido (0.98.6, #433)
 
 - **Qué:** frontend-fichas, #424. `i18n.js` queda con el motor, e `i18n-eu.js` e `i18n-en.js` llevan los diccionarios.
