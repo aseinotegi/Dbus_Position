@@ -77,4 +77,4 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Caminos de entrada sin probar** (probador de #409 y #405): con `?parada=`, el zoom animado acababa tras `dejarVisible` y el autoPan
   y recentraba (parada bajo la ficha a 360, ventana fuera de pantalla): va sin animar. Y solo la pila tenía `maxHeight`: ahora toda ventana
   de parada, 60 %. Cada arreglo de la ficha, también por el enlace (humos `comprobar_enlace_parada_visible` y `comprobar_ficha_suelta_cabe`).
-- **Foco en marcas que no se ven** (#306): `focomapa.js` (y antes de cada Tab); medir sin `invalidateSize`, que movía el centro.
+- **Foco en marcas que no se ven** (#306): `focomapa.js`; el Tab repasa solo junto al mapa y cada ≥ 250 ms (603 marcas: 300 ms, #440).

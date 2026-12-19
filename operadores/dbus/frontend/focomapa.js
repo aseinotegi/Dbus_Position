@@ -24,7 +24,8 @@ const MARCAS = '.leaflet-marker-icon[tabindex]';          // en el pane de marca
 // no esconde la tuya, y las esquinas transparentes del icono dejan ver el fondo). Con elementFromPoint, que respeta el apilado.
 // `medir`: la caja del mapa y lo que tapa cada lado. Como rectVisible (centrar.js) pero sin invalidateSize: aquí solo se mira, y con
 // `pan: false` cambiar el tamaño en mitad de una transición movía el centro del mapa (la chincheta lo notaba)
-export function crearFocoMapa({ mapa, doc = globalThis.document, medir }) {
+// `reloj`: ms (performance.now en la app; se inyecta en las pruebas)
+export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = () => performance.now() }) {
   const contenedor = mapa.getContainer();
   medir ??= () => { const caja = contenedor.getBoundingClientRect();
     return { caja, m: margenesTapados(caja, TAPAN_MAPA.map((s) => doc.querySelector(s)?.getBoundingClientRect()).filter(Boolean),
@@ -36,6 +37,7 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir }) {
   };
   const tapada = (e, r) => tapa(e, r.left + r.width / 2, r.top + r.height / 2, true)
     || [[.2, .2], [.8, .2], [.2, .8], [.8, .8]].some(([fx, fy]) => tapa(e, r.left + r.width * fx, r.top + r.height * fy, false));
+  let ultimo = -Infinity, sucio = true, vigia = null;
   function repasar() {
     const { caja, m } = medir(), v = visibleEnVentana(caja, m);
     for (const e of contenedor.querySelectorAll(MARCAS)) {
@@ -44,20 +46,29 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir }) {
       const quiere = si ? '0' : '-1';
       if (e.getAttribute('tabindex') !== quiere) e.setAttribute('tabindex', quiere);
     }
+    vigia?.takeRecords?.();           // los cambios de tabindex que acabamos de hacer no piden otro repaso
+    ultimo = reloj(); sucio = false;
   }
   let pendiente = 0;
-  const luego = () => { if (!pendiente) pendiente = requestAnimationFrame(() => { pendiente = 0; repasar(); }); };
+  const luego = () => { sucio = true; if (!pendiente) pendiente = requestAnimationFrame(() => { pendiente = 0; repasar(); }); };
   mapa.on('moveend zoomend resize layeradd', luego);
   // Leaflet pone `tabindex=0` cada vez que rehace un icono (los buses en cada dato): se vuelve a repasar
   const esMarca = (n) => n.classList?.contains('leaflet-marker-icon');
-  new MutationObserver((cambios) => { if (cambios.some((c) => esMarca(c.target) || [...c.addedNodes].some(esMarca))) luego(); })
-    .observe(mapa.getPane('mapPane'), { childList: true, subtree: true, attributes: true, attributeFilter: ['tabindex'] });
+  vigia = new MutationObserver((cambios) => { if (cambios.some((c) => esMarca(c.target) || [...c.addedNodes].some(esMarca))) luego(); });
+  vigia.observe(mapa.getPane('mapPane'), { childList: true, subtree: true, attributes: true, attributeFilter: ['tabindex'] });
   // La hoja, la cabecera o un panel que cambian de tamaño cambian lo que se ve
   const ro = new ResizeObserver(luego);
   for (const s of TAPAN_MAPA) { const e = doc.querySelector(s); if (e) ro.observe(e); }
-  // Y justo antes de cada Tab (se mira antes de que el navegador elija el siguiente): un bus que se ha puesto encima de una bici, o la
-  // píldora «Activar ubicación» que acaba de salir, no avisan a nadie
-  doc.addEventListener('keydown', (ev) => { if (ev.key === 'Tab') repasar(); }, true);
+  // Y justo antes de un Tab que puede caer en una marca (se mira antes de que el navegador elija el siguiente): un bus que se ha puesto
+  // encima de una bici, o la píldora «Activar ubicación» que acaba de salir, no avisan a nadie. Solo con el foco en el mapa (hacia delante,
+  // a las marcas se llega siempre desde la caja del mapa) o, con Mayús+Tab, en lo que va detrás de él; y no otra vez antes de 250 ms si
+  // nada ha cambiado: con 603 marcas, cada repaso costaba 140–300 ms en la Raspberry y corría en cualquier Tab de la app (revisor de #440)
+  doc.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Tab') return;
+    const a = doc.activeElement, enMapa = !!a && contenedor.contains(a);
+    const detras = ev.shiftKey && !!a && !enMapa && !!(contenedor.compareDocumentPosition?.(a) & 4);   // 4: DOCUMENT_POSITION_FOLLOWING
+    if ((enMapa || detras) && (sucio || reloj() - ultimo >= 250)) repasar();
+  }, true);
   // Con el teclado, una marca enfocada que no se ve entera trae el mapa (Leaflet solo la mete en la caja del mapa, que va bajo la cabecera)
   contenedor.addEventListener('focusin', (ev) => {
     const e = ev.target;

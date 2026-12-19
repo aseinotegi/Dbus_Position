@@ -78,6 +78,39 @@ console.log(JSON.stringify(r));
 process.exit(0);
 """
 
+# El repaso de cada Tab (revisor de #440): con 603 marcas costaba 140–300 ms en la Raspberry y corría con cualquier Tab de la app. Se
+# cuentan los repasos (llamadas a `medir`) con un reloj de mentira
+HARNES_TAB = r"""
+let ahora = 0, repasos = 0;
+const oyentes = {};
+const fuera = (sigue) => ({ nombre: sigue ? 'hoja' : 'cabecera', sigue });
+const contenedor = { querySelectorAll: () => [], addEventListener() {}, contains: (e) => e === contenedor || e?.enMapa,
+  compareDocumentPosition: (e) => (e.sigue ? 4 : 2) };
+globalThis.requestAnimationFrame = (f) => { f(); return 0; };   // en el acto (0: nada pendiente después)
+globalThis.MutationObserver = class { observe() {} };
+globalThis.ResizeObserver = class { observe() {} };
+const doc = { activeElement: null, querySelector: () => null, addEventListener: (t, f) => { (oyentes[t] ||= []).push(f); } };
+const mapa = { on: (t, f) => { oyentes.mapa = f; }, getPane: () => ({}), getContainer: () => contenedor };
+const m = await import(process.argv[2] + '/focomapa.js');
+m.crearFocoMapa({ mapa, doc, reloj: () => ahora, medir: () => { repasos++; return { caja: { left: 0, top: 0, right: 900, bottom: 800 }, m: { arriba: 0, abajo: 0, izq: 0, der: 0 } }; } });
+const tab = (foco, shiftKey = false, en = 0) => { ahora += en; doc.activeElement = foco; const antes = repasos;
+  (oyentes.keydown || []).forEach((f) => f({ key: 'Tab', shiftKey })); return repasos - antes; };
+const r = {
+  alEmpezar: repasos,
+  tabEnLaHoja: tab(fuera(true), false, 1000),
+  tabEnLaCabecera: tab(fuera(false), false, 1000),
+  mayusTabEnLaCabecera: tab(fuera(false), true, 1000),
+  mayusTabDesdeLaHoja: tab(fuera(true), true, 1000),
+  tabEnElMapa: tab(contenedor, false, 1000),
+  otroTabEnseguida: tab({ enMapa: true }, false, 50),
+  pasados250ms: tab({ enMapa: true }, false, 250),
+};
+oyentes.mapa();                                   // el mapa se mueve: el repaso de después de moverlo ya cuenta
+r.alMoverse = repasos;
+r.tabTrasMoverse = tab({ enMapa: true }, false, 10);
+console.log(JSON.stringify(r));
+"""
+
 
 def _node(harnes, *args):
     node = shutil.which('node')
@@ -97,6 +130,21 @@ class TestCreditosAlCambiarDeAncho(unittest.TestCase):
         self.assertEqual(s['ancho'], {'pos': 'bottomright', 'plegada': False, 'role': None, 'expandida': None, 'tabindex': None},
                          'a 1280 px los créditos son texto con enlaces, abajo a la derecha: ni botón ni «plegados»')
         self.assertEqual(s['otraVez'], s['movil'], 'al estrechar otra vez, la «i» plegada arriba a la derecha')
+
+
+class TestRepasoAcotado(unittest.TestCase):
+    def test_el_tab_solo_repasa_las_marcas_cerca_del_mapa_y_no_dos_veces_seguidas(self):
+        r = _node(HARNES_TAB, str(FRONTAL))
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        s = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(s['alEmpezar'], 1, s)
+        self.assertEqual((s['tabEnLaHoja'], s['tabEnLaCabecera'], s['mayusTabEnLaCabecera']), (0, 0, 0),
+                         f'tabulando por la hoja o la cabecera no se mira el mapa: no se puede llegar a una marca ({s})')
+        self.assertEqual(s['mayusTabDesdeLaHoja'], 1, f'con Mayús+Tab desde lo de detrás sí (la última marca es la anterior) ({s})')
+        self.assertEqual(s['tabEnElMapa'], 1, s)
+        self.assertEqual(s['otroTabEnseguida'], 0, f'sin cambios, no otra vez antes de 250 ms ({s})')
+        self.assertEqual(s['pasados250ms'], 1, f'pasado el plazo, sí: un bus que se mueve no avisa ({s})')
+        self.assertEqual((s['alMoverse'], s['tabTrasMoverse']), (5, 0), f'el repaso al mover el mapa sirve al Tab siguiente ({s})')
 
 
 class TestFocoMarcas(unittest.TestCase):
