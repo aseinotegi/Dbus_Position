@@ -1439,7 +1439,7 @@ class TestBusesJs(unittest.TestCase):
     def test_aviso_de_modo(self):
         caido, simulacion, muestra, sin_fuentes, sin_gtfs = self.s['modos']
         self.assertEqual(caido, {'avisos': ['caído'], 'grave': True})
-        self.assertEqual(simulacion, 'SIMULACIÓN · lunes · ×10 · ahora H')
+        self.assertEqual(simulacion, 'Grabación, no es en directo · lunes · ×10 · ahora H', 'sin la franja del servidor, el día de su etiqueta (#317)')
         self.assertEqual(muestra, ['MUESTRA DE PRUEBA · datos inventados'])
         self.assertEqual(sin_fuentes, {'avisos': ['Sin datos nuevos: el servicio de posiciones no responde'], 'grave': True},
                          '«Previsiones» no cuenta: solo las fuentes de posición')
