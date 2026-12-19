@@ -3995,6 +3995,13 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
             fallos.append(f'{donde}: al abrir una opción el mapa se reencuadra {ev("window.__encuadres")} veces (uno al tocar y otro cuando la hoja se para; no uno por fotograma)')
         medir('desplegada')
         foto('4-desplegada')
+        # Plegarla (otro toque) deja la hoja más baja: la salida y el destino siguen a la vista, también con un encuadre por cambio (#431)
+        ev('window.__encuadres = 0')
+        pulsar('#adv-fila-0')
+        pag.wait_for_function("document.querySelector('#adv-fila-0').getAttribute('aria-expanded') === 'false'", timeout=3000)
+        a_la_vista('opción plegada', 2)
+        if movil and ev('window.__encuadres') > 3:
+            fallos.append(f'{donde}: al plegar la opción el mapa se reencuadra {ev("window.__encuadres")} veces (no uno por fotograma)')
         # La última fila es la de andar (en la respuesta era la primera): abre su itinerario a pie, sin vehículos
         pulsar('#adv-fila-2')
         pag.wait_for_selector('#adv-det-2 .adv-pasos', timeout=3000)
