@@ -27,7 +27,7 @@ const conBus = { salida: '18:00', llegada: '18:40', duracion_min: 40, vehiculos:
   tramos: [pie('18:00', '18:12', 12, 900, 'Okendo'), bus('18:14', '18:34'), pie('18:34', '18:40', 6, 450, 'Destino')] };
 const andando = { salida: '18:00', llegada: '18:30', duracion_min: 30, vehiculos: 0, caminando_m: 2100, tramos: [pie('18:00', '18:30', 30, 2100, 'Destino')] };
 const viaje = (aprox) => ({ fila: texto(v.htmlFila(conBus, 0, [conBus], aprox)), andando: texto(v.htmlFila(andando, 1, [andando], aprox)),
-  detalle: texto(v.htmlDetalle(conBus, 'Destino', aprox)), minutos: v.minutosAPie(conBus, aprox) });
+  detalle: texto(v.htmlDetalle(conBus, 'Destino', aprox)), detalleAndando: texto(v.htmlDetalle(andando, 'Destino', aprox)), minutos: v.minutosAPie(conBus, aprox) });
 console.log(JSON.stringify({ cerca: { gps: cerca(false), lugar: cerca(true), aprox: cerca('aprox') }, viaje: { preciso: viaje(false), aprox: viaje(true) } }));
 """
 
@@ -81,6 +81,10 @@ class TestZonaAproximada368(unittest.TestCase):
         self.assertNotIn('30 min', fila, fila)
         self.assertNotIn('2,1 km', fila, fila)
         self.assertNotIn('2.1 km', fila, fila)
+        self.assertNotIn('18:30', fila, f'«llegas 18:30» menos la hora de ahora da la duración que no se sabe (revisor de #434): {fila}')
+        self.assertEqual(fila.replace('›', '').strip(), 'A pie', fila)
+        detalle = self.s['viaje']['aprox']['detalleAndando']
+        self.assertNotIn('18:30', detalle, f'al abrirla, tampoco la hora de llegada ({detalle})')
         self.assertIn('30 min', self.s['viaje']['preciso']['andando'], 'con posición precisa, la duración se queda')
 
 

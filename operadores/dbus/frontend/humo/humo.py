@@ -6831,7 +6831,7 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
         elif ruta == '/api/plan/planificar':
             cuerpo = {'fecha': q.get('fecha'), 'hora': '18:00', 'desde': {'nombre': 'x', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
                       'hasta': {'nombre': 'y', 'lat': ADV_DESTINOS[0]['lat'], 'lon': ADV_DESTINOS[0]['lon']}, 'tiempo_real': None,
-                      'itinerarios': [adv_itinerario('18:00', '18:06', '18:26', '28')]}
+                      'itinerarios': [adv_itinerario('18:00', '18:06', '18:26', '28'), adv_andando('18:00', '18:40')]}
         else:
             cuerpo = SALIDAS.get(ruta)
         route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
@@ -6872,14 +6872,19 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
         pag.fill('#adv-hasta', 'Amara')
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         tocar(pag, '#adv-sug-hasta .lugar-sug')
-        pag.wait_for_selector('#adv-lista .adv-fila', timeout=8000)
-        fila = ev("document.querySelector('#adv-lista .adv-fila').innerText")
+        pag.wait_for_selector('#adv-lista .adv-fila >> nth=1', timeout=8000)
+        filas = ev("[...document.querySelectorAll('#adv-lista .adv-fila')].map((b) => ({ i: b.dataset.i, texto: b.innerText, bus: !!b.querySelector('.adv-placas') }))")
+        fila = next(f['texto'] for f in filas if f['bus'])
+        andar = next((f['texto'] for f in filas if not f['bus']), '')
+        if andar.replace('›', '').strip() != ev("t('A pie')"):     # revisor de #434: «llegas {h}» menos ahora da la duración que no se sabe
+            fallos.append(f'{donde}: ir andando desde la zona aproximada dice solo «A pie», sin duración, metros ni hora ({andar!r})')
         seis_min, doce_min = ev("t('{n} min a pie', { n: 6 })"), ev("t('{n} min a pie', { n: 12 })")
         if doce_min in fila or seis_min not in fila:
             fallos.append(f'{donde}: la fila cuenta los minutos a pie del primer tramo, que no se saben (debe decir «{seis_min}»: {fila!r})')
-        tocar(pag, '#adv-lista .adv-fila')
-        pag.wait_for_selector('#adv-det-0 .adv-pie', timeout=3000)
-        pies = ev("[...document.querySelectorAll('#adv-det-0 .adv-pie')].map((e) => e.innerText)")
+        i = next(f['i'] for f in filas if f['bus'])
+        tocar(pag, f'#adv-fila-{i}')
+        pag.wait_for_selector(f'#adv-det-{i} .adv-pie', timeout=3000)
+        pies = ev(f"[...document.querySelectorAll('#adv-det-{i} .adv-pie')].map((e) => e.innerText)")
         if len(pies) != 2 or A_PIE.search(pies[0]) or METROS.search(pies[0]) or ev("t('A pie')") not in pies[0] or not A_PIE.search(pies[1]):
             fallos.append(f'{donde}: el primer tramo a pie va sin minutos ni metros y el último con los suyos ({pies})')
         foto('3-viaje')

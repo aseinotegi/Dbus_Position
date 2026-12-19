@@ -13,6 +13,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
 - **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
   **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`).
+  **Lo que se esconde no se deduce de lo que queda** (revisor de #434): andando, «llegas 18:30» menos ahora daba la duración quitada; sin hora.
 - **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`); tocar un campo → capa `od-editar`. Hora = `<details>` nativo.
   Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
@@ -70,8 +71,7 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   la escucha activa contesta `getCurrentPosition` y ⌖ latía 20 s. Lo que se quita de la vista sigue para el lector en una región viva.
 - **Un texto de la app que una guarda compara se repinta al cambiar de idioma** (#400): «Ubicación actual» seguía en castellano y la guarda de
   #361 anulaba tu origen (↻ decía «Elige desde dónde sales.»). Cada pieza escucha `garaiz:idioma`; la nota se guarda como función (`v.nota`).
-- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410): `campo = null` tras un viaje quitaba la fila del mapa; probar con viaje abierto y plegado.
-- **Al juntar ramas a mano, `ast.parse` no basta**: una unión de conflictos en humo.py dejó una función sin `return fallos` (`+= None`). Correr el humo.
+- **Arneses**: que fallen con el código roto (`?.` si falta el doble, #386, #410). **Un fallo suelto del humo se compara con main** (#391). **Lo que depende del campo activo sobrevive a escribir y a plegar** (#410). **Al juntar ramas a mano, `ast.parse` no basta** (una unión dejó una función sin `return fallos`): correr el humo.
   **Al cambiar marcas o capas del mapa, `comprobar_accesibilidad` en local a 390 y 1280 antes de subir** (revisor de #421: los extremos del viaje en
   `divIcon` quitaron el SVG que tapaba los vehículos atenuados y axe midió sus números al 25 %, 1,2:1). Atenuado = sin texto, nombre en el `title`.
 - **Lo que la persona construye no se tira al cambiar de pestaña** (#413, probador de #411: cambiar el idioma en Info borraba el viaje). Al salir

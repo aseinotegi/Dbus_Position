@@ -132,9 +132,10 @@ export function htmlFila(it, i, todas = [it], aprox = false) {
     <div class="adv-det" id="adv-det-${i}" role="region" aria-labelledby="adv-fila-${i}" hidden></div>`;
   const dura = `<span class="adv-dura">${textoDuracion(it.duracion_min)}</span>`;
   if (!v.length) {
-    const m = aprox ? 0 : it.caminando_m ?? (it.tramos || []).reduce((s, x) => s + (Number(x.metros) || 0), 0);
+    // Con `aprox`, solo «A pie»: ni duración, ni metros, ni «llegas» (la hora menos ahora daría la duración que no se sabe; revisor de #434)
+    const m = it.caminando_m ?? (it.tramos || []).reduce((s, x) => s + (Number(x.metros) || 0), 0);
     return `${abre}<span class="adv-hora"><span class="adv-rango">${t('A pie')}</span>${aprox ? '' : dura}</span>
-      <span class="adv-que">${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span></span>${cierra}`;
+      <span class="adv-que">${aprox ? '' : `${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span>`}</span>${cierra}`;
   }
   const salida = hora(it.salida), llegada = hora(it.llegada);
   const rango = `<span class="adv-rango"><span class="adv-sal">${oido('Sal a las {h}', salida)}</span><span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
@@ -192,7 +193,8 @@ export function htmlDetalle(it, destino, aprox = false) {
       : `${esc(t('{n} min a pie', { n: x.minutos }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
     : `<li class="adv-bus"><span class="adv-h">${hora(x.salida)}</span><span>${placa(x)} ${esc(t('hacia {d}', { d: x.destino_linea }))}
         <small>${esc(x.desde.nombre)} → ${esc(x.hasta.nombre)} · ${esc(x.paradas === 1 ? t('1 parada') : t('{n} paradas', { n: x.paradas }))} · ${esc(x.operador)}</small>${etiqueta(!!x.tiempo_real)}</span></li>`)).join('');
-  return `<ol class="adv-pasos">${pasos}<li class="adv-fin"><span class="adv-h">${hora(it.llegada)}</span><span>${esc(destino)}</span></li></ol>
+  const fin = aprox && !tramosVehiculo(it).length ? '' : hora(it.llegada);     // andando desde ±5 km, la llegada tampoco se sabe
+  return `<ol class="adv-pasos">${pasos}<li class="adv-fin"><span class="adv-h">${fin}</span><span>${esc(destino)}</span></li></ol>
     <button type="button" class="boton-borde adv-ver">${t('Ver en el mapa')}</button>`;
 }
 // La nota honesta sale de las opciones que se enseñan: sin tiempo real en ninguna, lo dice; con parte, dice cuáles lo llevan
