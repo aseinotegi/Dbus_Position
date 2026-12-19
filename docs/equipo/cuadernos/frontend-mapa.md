@@ -32,12 +32,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `_animationZoomIn` no mete las marcas sueltas fuera del encuadre de antes y el `moveend` se ignora (`_inZoomAnimation`). Solo se
   ve en el móvil. Las paradas van sin animar; las burbujas de vehículos siguen animadas (Q35 abierto hasta un humo con buses parados).
 - **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
-- **Rejillas de markercluster** (#209): se rehacen (`rehacerRejillas`) si cambia el zoom mínimo; sacar el grupo con `setTimeout`.
+  Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
 - **Dos capas en una entrada** (#366): la entrada «libre» solo se reutiliza si ninguna otra capa abierta la ocupa.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px.
 - **`maxBounds` = caja de `enGipuzkoa`** (#386): para probar «Fuera de Gipuzkoa», `setMaxBounds(null)`. Playwright no pulsa lo que
   tiene `aria-disabled="true"` (espera 30 s): `click()` desde `evaluate`.
-- Tope de 400 líneas por módulo (`paradas.js` va justo). Arneses viejos de seguir.js sin `getContainer`: encuadrar solo con `tramoInfo`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
 - **El ICU de Chromium no trae euskera** (#317): `toLocaleDateString` daba «Mon» en eu y mes/día en en. Día con claves i18n y dd/mm a mano.
 - **La banda del modo va bajo la cabecera, no flotando en el mapa** (#317): el mapa sigue por debajo (`--alto-modo`, datos.js) y no cambia
@@ -56,7 +55,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Probar una función del humo importándola en un guion propio: estaba tras `if __name__` y la CI cayó (#355). Antes del push, `humo.py` de verdad.
 - Reencuadrar tras un gesto de la persona (#209): lo que mueve la app no es gesto; cualquier otro movimiento cancela lo pendiente. Ni
   **en cada fotograma de la hoja** (#431): 23 `fitBounds` con tirones y, sin sitio, el margen de abajo bajo la hoja. `margenesVerticales` y
-  uno cuando la hoja lleva 120 ms quieta; el humo de «¿a dónde vas?» pasa también a 360×640 y cuenta los encuadres.
+  uno cuando la hoja lleva 120 ms quieta (humo de «¿a dónde vas?» a 360×640 en eu). Bajar la hoja por falta de sitio escondía las opciones
+  («opciones primero», #387, CI de #435): solo baja si el viaje no cabe con un zoom menos. Antes del push, los humos de Cerca 360×640.
 - **Clasificar un botón por su borde y no por su centro** (PR4 de #391): la píldora «Aktibatu kokapena» empieza en la mitad izquierda a 360 y el
   encuadre del viaje le dio un margen izquierdo de 362 px; el viaje quedó bajo la hoja. Solo en eu sin ubicación: lo que mide textos, en las
   tres lenguas y con la píldora (`apartarBotones`; el humo de eu pasa también sin ubicación a 360).
