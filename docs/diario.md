@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — En la repetición, el marcador ya no tapa el bus que sigues (0.98.28, #469)
+
+frontend-mapa, una vuelta más el ajuste del humo de ⌖ al juntar #467. Decisión del equipo (IA): el marcador desplegado no cuenta como algo que tapa (a 360 px llega a y=533 de 640). Queda un hueco que no bloquea: entre 601 y 899 px (tableta en vertical) el marcador ocupa menos del 60 % del ancho y aún puede tapar un bus en la mitad izquierda; el probador propone que cuente siempre o que ocupe el 75 % en ese rango.
+
 ## 19/12/2026 — En Cerca sin permiso de ubicación, un solo aviso que responde al toque (0.98.27, #467)
 
 frontend-cerca-2, tres vueltas. Revisor 2 bloqueó la 1 porque la CI estaba en rojo: dos humos (`comprobar_mensajes_391` y `comprobar_chincheta`) esperaban el texto o la nota viejos. Lección en el cuaderno: al cambiar una clave, buscarla en humo.py y tests/. El probador pidió CAMBIOS en la 2: llevar el foco al aviso no es una respuesta visible, porque con el dedo no hay anillo; ahora se resalta 1,2 s. Fuera de este PR, en #468: la píldora sigue diciendo «Activar ubicación» con el permiso denegado y el asa no recoge la hoja de Cerca. Con esto queda todo lo de #446 en main.
