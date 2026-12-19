@@ -5662,6 +5662,8 @@ def main(argv=None) -> int:
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
             for grande in (False, True):         # #306: con el teclado, ningún foco queda tapado (en el móvil; letra normal y grande)
                 fallos += comprobar_foco_tapado(nav, base, cache, a.lengua, a.ancho, a.capturas, grande)
+            for ancho, vista in ((360, 'mapa'), (1280, 'mapa'), (1280, 'info')):    # #306, punto 2: las marcas del mapa
+                fallos += comprobar_foco_marcas(nav, base, cache, a.lengua, ancho, vista, a.con_ubicacion)
         nav.close()
     srv.shutdown()
     # 404 de /api/plan/... sin dato: un fallo de la prueba (falta fixture), no de la app
@@ -6258,6 +6260,109 @@ def comprobar_foco_tapado(nav, base, cache, lengua, ancho=390, capturas=None, gr
         fallos.append(f'{donde}: no se pudo seguir un bus desde Cerca')
     ctx.close()
     return fallos
+
+
+
+JS_FOCO_MARCA = """() => {
+  const e = document.activeElement, mapa = document.querySelector('#mapa');
+  if (!e || !e.classList.contains('leaflet-marker-icon')) return null;
+  const r = e.getBoundingClientRect(), que = [...e.classList].filter((c) => !c.startsWith('leaflet-')).join('.') + ' ' + [r.left, r.top].map(Math.round).join(',');
+  const tapan = new Set(); let fuera = 0;
+  // Rejilla de 3×3 con elementFromPoint (respeta el apilado). Lo que no es del mapa (cabecera, barra, hoja, panel, píldora), un control o
+  // una ventana no puede tapar ningún punto; otra marca, solo el centro (solapar un poco con otra no la esconde). El fondo no tapa: las
+  // esquinas transparentes del icono lo dejan ver.
+  for (const fx of [.2, .5, .8]) for (const fy of [.2, .5, .8]) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { fuera++; continue; }
+    const a = document.elementFromPoint(x, y);
+    if (!a || e.contains(a)) continue;
+    const centro = fx === .5 && fy === .5;
+    const otro = !mapa.contains(a) ? a : a.closest(centro ? '.leaflet-marker-icon, .leaflet-control, .leaflet-popup' : '.leaflet-control, .leaflet-popup');
+    if (otro) tapan.add(otro.id || [...otro.classList].filter((c) => !c.startsWith('leaflet-z')).slice(0, 2).join('.') || otro.tagName);
+  }
+  return { que, fuera, tapan: [...tapan] };
+}"""
+
+
+def comprobar_foco_marcas(nav, base, cache, lengua, ancho, vista='mapa', con_ubicacion=True):
+    """#306, punto 2 (WCAG 2.4.11): tabulando desde el principio de la página, el foco solo cae en marcas del mapa (pilas, vehículos,
+    bicis) que se ven enteras: ni bajo la cabecera, la barra, la hoja, el panel, la píldora u otra marca, ni fuera de la pantalla."""
+    fallos, donde = [], f'foco en las marcas ({lengua}, {ancho} px, {vista}, {"con" if con_ubicacion else "sin"} ubicación)'
+    ctx = nav.new_context(viewport={'width': ancho, 'height': 740 if ancho < 900 else 800}, is_mobile=ancho < 900, has_touch=ancho < 900,
+                          locale=lengua, geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1]} if con_ubicacion else None,
+                          permissions=['geolocation'] if con_ubicacion else [])
+    pag = ctx.new_page()
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+
+    def api(r):
+        ruta = re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0]
+        r.fulfill(status=200 if ruta in SALIDAS else 404, content_type='application/json', body=json.dumps(SALIDAS.get(ruta, {})))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
+    pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
+    pag.goto(f'{base}/index.html', wait_until='load')
+    pag.wait_for_function('() => !!window.estado', timeout=15000)
+    if pag.is_visible('#bienvenida-todo'):
+        pag.click('#bienvenida-todo')
+    try:      # con las marcas ya pintadas (los vehículos llegan después)
+        pag.wait_for_function("document.querySelectorAll('#mapa .leaflet-marker-icon').length >= 3", timeout=10000)
+    except Exception:
+        fallos.append(f'{donde}: no se pintan las marcas del mapa')
+    pag.wait_for_timeout(1500)
+    if vista != 'mapa':
+        pag.click(f'.pestana-app[data-vista="{vista}"]')
+        pag.wait_for_timeout(600)
+    pag.evaluate('document.activeElement?.blur()')
+    vistas = set()
+    for _ in range(90):
+        pag.keyboard.press('Tab')
+        m = pag.evaluate(JS_FOCO_MARCA)
+        if not m:
+            continue
+        vistas.add(m['que'])
+        if m['fuera'] or m['tapan']:
+            fallos.append(f'{donde}: el foco cae en una marca que no se ve entera: {m["que"]} '
+                          f'({"fuera de la pantalla" if m["fuera"] else "tapada por " + ", ".join(m["tapan"])})')
+            break
+    if not vistas:
+        fallos.append(f'{donde}: el tabulador no llega a ninguna marca del mapa (deben seguir alcanzándose las que se ven)')
+    if ancho >= 900 and vista == 'mapa':
+        fallos += _coste_del_tab(pag, donde)
+    ctx.close()
+    return fallos
+
+
+# Probador de #440: con 120 marcas, cada Tab en el mapa tardaba 225 ms en la Raspberry (main, 0): el repaso probaba cinco toques por marca
+# y escribía entre medida y medida. Con 600 marcas de teclado más, tabulando a ritmo de persona (cada 300 ms, más que el plazo de 250 ms
+# del repaso: cada Tab repasa), desde la tecla hasta el foco nuevo; en la CI va más rápido que en la Raspberry (allí, ~12 ms con 745)
+TAB_MS_MAXIMO = 50
+
+
+def _coste_del_tab(pag, donde):
+    n = pag.evaluate("""(() => { const m = window.__mapa, b = m.getBounds(), sw = b.getSouthWest(), ne = b.getNorthEast();
+      for (let i = 0; i < 600; i++) {
+        const lat = sw.lat + (ne.lat - sw.lat) * (0.1 + 0.8 * (Math.floor(i / 25) + 0.5) / 24), lon = sw.lng + (ne.lng - sw.lng) * (0.1 + 0.8 * ((i % 25) + 0.5) / 25);
+        L.marker([lat, lon], { icon: L.divIcon({ className: 'humo-marca', iconSize: [18, 18] }), title: 'humo ' + i }).addTo(m);
+      }
+      window.__tab = []; let t0 = 0;
+      addEventListener('keydown', (e) => { if (e.key === 'Tab') t0 = performance.now(); }, true);
+      document.addEventListener('focusin', () => { if (t0) { window.__tab.push(performance.now() - t0); t0 = 0; } }, true);
+      return document.querySelectorAll('#mapa .leaflet-marker-icon[tabindex]').length; })()""")
+    pag.wait_for_timeout(600)
+    pag.focus('#mapa')
+    for _ in range(15):
+        pag.keyboard.press('Tab')
+        pag.wait_for_timeout(300)
+    tiempos = sorted(pag.evaluate('window.__tab'))
+    if not tiempos:
+        return [f'{donde}: con {n} marcas, el tabulador no se mueve por el mapa']
+    mediana = tiempos[len(tiempos) // 2]
+    if mediana > TAB_MS_MAXIMO:
+        return [f'{donde}: con {n} marcas, cada Tab en el mapa tarda {mediana:.0f} ms (mediana; máximo {tiempos[-1]:.0f}); como mucho {TAB_MS_MAXIMO}']
+    return []
 
 
 # #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
@@ -6869,6 +6974,17 @@ def comprobar_resultados_387(nav, base, cache, lengua, grande=False, capturas=No
             fallos.append(f'{donde}: a la vista, {"2 opciones enteras y la tercera asomando" if grande else "3 opciones enteras"} ({m})')
         if m['titulo'] or not m['unaLinea'] or m['editando']:
             fallos.append(f'{donde}: sin título y con la caja en una línea ({m})')
+        # #446 (repaso del probador, 4): plegada, el destino se ve por lo que lo distingue (sin «Donostia-San Sebastián» delante) y con sitio
+        corto = ev("""(grande) => { const c = document.querySelector('#adv-hasta-corto'), d = document.querySelector('#adv-desde');
+          if (!c) return { visible: false, texto: '' };
+          const r = c.getBoundingClientRect();
+          const lienzo = document.createElement('canvas').getContext('2d'); lienzo.font = getComputedStyle(c).font;
+          const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, mide = (x) => Math.ceil(lienzo.measureText(x).width * z);
+          return { texto: c.textContent, visible: c.checkVisibility(), ancho: Math.round(r.width), necesita: mide(grande ? 'Amara Gelt' : 'Amara Geltokia'),
+            origenCabe: d.scrollWidth <= d.clientWidth + 1, oculto: c.getAttribute('aria-hidden') }; }""", grande)     # con el texto grande, al menos «Amara Gelt…»
+        if (not corto['visible'] or not corto['texto'].startswith('Amara Geltokia') or corto.get('ancho', 0) < corto.get('necesita', 1) or corto.get('oculto') != 'true'
+                or (not grande and not corto.get('origenCabe'))):
+            fallos.append(f'{donde}: con la caja plegada, el destino enseña lo que lo distingue («Amara Geltokia…») y el origen cabe ({corto})')
         if m['alAsa'] > 40:
             fallos.append(f'{donde}: la caja queda a {m["alAsa"]} px del borde de la hoja (sin el hueco de unos 40 px de antes)')
         # El desplegable con teclado: Enter abre, Escape cierra con el foco en el botón; Tab llega a las opciones y Enter elige

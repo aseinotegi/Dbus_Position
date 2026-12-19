@@ -12,16 +12,14 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Chincheta como en Uber** (#386): un `div` fijo en el centro de lo visible (`centroVisible`); nombre por fotograma en `move`, región viva
   en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
   con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
-- **Tren con GPS o estimado** (#331, pieza 6): por `fuente` de /api/plan/vehiculos; el estimado con «≈», placa discontinua e imagen tenue.
-  Sin leyenda (orden #444): «Posición estimada» flotando en el mapa parecía hablar de ti; lo explican el `title` y la ficha del tren.
+- **Tren con GPS o estimado** (#331): por `fuente`; el estimado con «≈» y placa discontinua, sin leyenda (#444): lo dicen `title` y ficha.
 - **Cabecera fija en la ventana de una parada** (probador de #412): `h3` `sticky` con `scroll-padding-top` (revisor, #426: con Shift+Tab la fila
   enfocada quedaba bajo ella, WCAG 2.4.11). Todo lo fijo dentro de algo que desplaza lleva su hueco; el humo lo recorre con el teclado.
   Y solo cuando desplaza (`leaflet-popup-scrolled`): en una ficha de 4 líneas el `sticky` se medía contra el mapa y el nombre bajaba al
   final (probador, #426). Probar lo fijo con el caso largo **y** el corto (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba
   encima (la ✕ quedó a medias, «‹»: va con `z-index` mayor; el humo exige la ✕ entera y tocable).
-- **Capa con Atrás** (#366): `capa.js` (`crearCapaAtras(clave, alAtras)`) lleva el historial de seguir un bus y de la chincheta con la
-  regla del director (marca con id, «libre» al cerrar, nunca `back()`, un oyente en captura). Encima de otra capa abierta siempre apila:
-  cerrar la chincheta con su botón deja un Atrás sin efecto y el siguiente cierra el seguimiento. Humo: `comprobar_capas_atras`.
+- **Capa con Atrás** (#366): `crearCapaAtras(clave, alAtras)` (capa.js), regla del director: marca con id, «libre» al cerrar, nunca `back()`,
+  un oyente en captura; encima de otra capa siempre apila (Atrás sin efecto y el siguiente cierra). Humo: `comprobar_capas_atras`.
 - **Fila de la ficha de parada = un bus en el mapa** (#391 C2): `li.salida[data-ficha]` (`htmlFilaFicha`, paradas.js) y `seguir.js`
   en modo `origen:'parada'`: reutiliza `estado.seguido` (lineasmapa y seguimiento lo dibujan), sin píldora ni hoja, una sola capa
   `'ficha'` (reabierta dentro de su Atrás: cambiar de fila no crece el historial). Encuadre propio con `rectVisible`/`encuadrarEnVisible`
@@ -34,14 +32,14 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
 - **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
   Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
-- **`maxBounds` = caja de `enGipuzkoa`** (#386): para probar «Fuera de Gipuzkoa», `setMaxBounds(null)`. Playwright no pulsa lo que
-  tiene `aria-disabled="true"` (espera 30 s): `click()` desde `evaluate`.
+- **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px. Y
+  **`maxBounds` = `enGipuzkoa`** (#386): para «Fuera de Gipuzkoa», `setMaxBounds(null)`; lo `aria-disabled`, `click()` desde `evaluate`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
-- **El ICU de Chromium no trae euskera** (#317): `toLocaleDateString` daba «Mon» en eu y mes/día en en. Día con claves i18n y dd/mm a mano.
 - **La banda del modo va bajo la cabecera, no flotando en el mapa** (#317): el mapa sigue por debajo (`--alto-modo`, datos.js) y no cambia
   de tamaño; cuenta en `TAPAN_MAPA` y en el `fitBounds` inicial (trazados.js). Las horas de la grabación, en hora de Madrid.
-- **Navegador de uno en uno**: antes de lanzarlo, `pgrep -fc "[c]hrome-headless-shell --disable-field"` debe dar 0 (con carga alta, #394).
-- **¿Inestable?** «viaje largo a Oñati (eu, 390×844)»: un `tap` agotó sus 5 s en la CI de #426; pasó al relanzar. Si vuelve, tarea.
+- **Navegador de uno en uno**: antes de lanzarlo, `pgrep -fc "[c]hrome-headless-shell --disable-field"` debe dar 0 (#394). Nunca `pkill -f`/`pgrep -f` con un patrón que
+  sale en la propia orden: se encuentra a sí mismo (la shell muere con 144 o la espera no acaba; dos veces en #440). **¿Inestable?** «viaje largo
+  a Oñati (390×844)»: un `tap` agota sus 5 s (CI de #426; en local falla 1 de 3 también en main, #440). Si vuelve, tarea.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, markercluster rehacía las burbujas 60 veces por segundo
@@ -68,9 +66,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Un texto que nombra el vehículo, sin mirar el modo** (probador, #398): «ningún bus» en las estaciones de Euskotren y Renfe. El modo
   sale del `tipo` de la parada (`tren` → «tren» y «estación») en **cada** llamada a `estadoFicha` (Cerca lo olvidó, #391 C1); probar con tren. Tampoco decir «ninguno» si
   el operador da minutos en directo sin posición («Sin posición en directo»): la fila y el estado no pueden contradecirse.
-- **Recolocar lo que la persona mueve en cada dato nuevo** (revisor, #398 vuelta 4): `filaEntera` en cada `marcarFicha` devolvía la lista a la
-  fila elegida mientras la persona bajaba. Se coloca al elegir o si cambia el estado, y nunca tras un desplazamiento suyo (`colocar`).
-  Tampoco al devolver el foco: `focus()` sube una fila cortada; con el texto grande, al cerrar Seguir la lista no volvía a su sitio (#458): `preventScroll`.
+- **Mover la lista que la persona colocó**: `filaEntera` en cada dato la devolvía a la fila elegida (#398 v4: solo al elegir o si cambia el estado,
+  `colocar`); y `focus()` al cerrar Seguir subía la fila cortada con el texto grande (#458: `preventScroll`).
 - **Probar lo flotante solo en la pestaña Mapa** (revisor, #419): la franja la tapaban «Seleccionar en el mapa», «Activar ubicación» a 900 px y
   los paneles. Se mide en las cinco pestañas a 360, 900 y 1280 con `elementFromPoint` (`comprobar_franja_grabacion`), no con una lista.
 - **Un arreglo de la ficha que no llega a Cerca** (revisor, #407): «Sin posición en directo» colgaba de `data-directo`, solo de la ficha. Un
@@ -78,3 +75,6 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Caminos de entrada sin probar** (probador de #409 y #405): con `?parada=`, el zoom animado acababa tras `dejarVisible` y el autoPan
   y recentraba (parada bajo la ficha a 360, ventana fuera de pantalla): va sin animar. Y solo la pila tenía `maxHeight`: ahora toda ventana
   de parada, 60 %. Cada arreglo de la ficha, también por el enlace (humos `comprobar_enlace_parada_visible` y `comprobar_ficha_suelta_cabe`).
+- **`elementFromPoint` en bucle, en algo que corre con cada tecla** (probador de #440, dos vueltas): 0,1–1,5 ms por llamada en la Raspberry, cinco
+  por marca: 225 ms por Tab. Lo tapado sale de las cajas (`marcasTapadas`) y se escribe después de leer; el humo mide el Tab con 600 marcas.
+  Y en el límite, del lado de «tapada» (revisor 2, #440): con el borde de la otra a 0,3 px del centro el navegador ya lo ve tapado; centro ±2 px.
