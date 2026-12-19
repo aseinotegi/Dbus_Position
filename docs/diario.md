@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Con el teclado, el mapa explica cómo moverse (0.98.25, #466)
+
+frontend-mapa, tres vueltas, propuesta del probador de #440. El revisor 1 bloqueó la 1 (en el ordenador tapaba la píldora de Seguir y, a 900 px, el panel de Cerca) y la 2 (a 900 px tapaba el vehículo seguido): eran problemas distintos, así que no se aplicó la regla de las dos vueltas. Ahora la ayuda busca un hueco libre en el mapa visible. Propuestas del probador para otra tarea: que se vaya con la primera tecla o a los pocos segundos, que en el móvil no tape tu posición ni el recorrido, un texto más corto en el móvil y que lo tapado no salga del orden del Tab.
+
 ## 19/12/2026 — Con la ubicación aproximada, ya no damos tiempos inventados (0.98.24, #447)
 
 frontend-cerca-1, tres vueltas. La 2 la bloqueó el revisor: `salidaPasada` comparaba con la salida de casa inventada y tachaba opciones que sí daban tiempo. En la 3, el probador vio que con la ubicación aproximada la tercera opción quedaba bajo la barra; el aviso pasa a una fila con «Afinar» y el sitio sale del mapa (133 px a 360×640, aceptable según el probador, parecido a otras apps). Decisiones del equipo (IA): «Afinar» abre Origen con el foco, como en Cerca; el origen plegado dice «≈ Tu zona». Propuestas que quedan: con letra grande en euskera el origen plegado se corta («≈ Inguruan» cabría) y con letra grande no caben las tres opciones a 360×640, con o sin este PR. Pendiente: borrar las dos claves viejas de i18n.
