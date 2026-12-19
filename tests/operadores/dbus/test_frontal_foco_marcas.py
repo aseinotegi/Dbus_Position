@@ -19,34 +19,51 @@ FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'fronten
 
 HARNES = r"""
 const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
-let marcas;
-const encima = new Map(), oyentes = {};
-const marca = (nombre, r) => { const attrs = { tabindex: '0' }; return { nombre, r, attrs,
-  getBoundingClientRect: () => r, getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = String(v); },
-  contains: (o) => o === marcas.find((m) => m.nombre === nombre), matches: (s) => s.includes('leaflet-marker-icon') || s === ':focus-visible' }; };
+const registro = [];                     // lecturas (l) y escrituras (e) del DOM, en orden
+let marcas, efp = 0;
+const oyentes = {};
+const paneles = { paradas: { z: '600' }, buses: { z: '650' } };
+const marca = (nombre, r, panel = paneles.paradas, z = 0, attrs = { tabindex: '0' }) => { return { nombre, attrs, parentElement: panel, style: { zIndex: String(z) },
+  getBoundingClientRect: () => { registro.push('l'); return r; }, getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { registro.push('e'); attrs[k] = String(v); },
+  matches: (s) => s.includes('leaflet-marker-icon') || s === ':focus-visible' }; };
+// Lo que cuelga junto al mapa: visible o no, que deja pasar los toques o no
+const flota = (r, { visible = true, pe = 'auto', hijos = [] } = {}) => ({ pe, children: hijos, checkVisibility: () => { registro.push('l'); return visible; },
+  getBoundingClientRect: () => { registro.push('l'); return r; } });
 const doc = { activeElement: null, querySelector: () => null, addEventListener: (t, f) => { (oyentes['doc:' + t] ||= []).push(f); },
-  elementFromPoint: (x, y) => { for (const [m, otro] of encima) if (x >= m.r.left && x <= m.r.right && y >= m.r.top && y <= m.r.bottom) return otro; return null; } };
+  elementFromPoint: () => { efp++; return null; } };
 globalThis.document = doc;
 globalThis.requestAnimationFrame = (f) => { f(); return 1; };
 globalThis.MutationObserver = class { observe() {} };
 globalThis.ResizeObserver = class { observe() {} };
-const contenedor = { querySelectorAll: () => marcas, addEventListener: (t, f) => { (oyentes['mapa:' + t] ||= []).push(f); } };
+const control = flota(rect(1220, 740, 50, 50));        // un control de Leaflet abajo a la derecha
+const contenedor = { querySelectorAll: (s) => (s.includes('leaflet-control') ? [control] : marcas), addEventListener: (t, f) => { (oyentes['mapa:' + t] ||= []).push(f); } };
+contenedor.parentElement = { children: [
+  contenedor,
+  flota(rect(1090, 490, 120, 44)),                                            // la píldora «Activar ubicación»
+  flota(rect(380, 70, 900, 50), { pe: 'none', hijos: [flota(rect(400, 80, 80, 30))] }),    // la fila de filtros: solo tapa su chip
+  flota(rect(1210, 610, 1, 1)),                                               // un texto para lectores de pantalla (.sr)
+  flota(rect(380, 0, 900, 800), { visible: false }),                          // una vista oculta
+] };
+const estilo = (e) => { registro.push('l'); return { zIndex: e.z ?? 'auto', pointerEvents: e.pe ?? 'auto' }; };
 const pans = [];
 const mapa = { on() {}, getPane: () => ({}), getContainer: () => contenedor, panBy: (p) => pans.push(p) };
 const m = await import(process.argv[2] + '/focomapa.js');
 // 1280×800 con Información abierta: el mapa va de x 380 a 1280 y la cabecera tapa sus 64 px de arriba
 const medir = () => ({ caja: rect(380, 0, 900, 800), m: { arriba: 64, abajo: 0, izq: 0, der: 0 } });
-marcas = [marca('pilaBajoCabecera', rect(991, 23, 44, 44)), marca('pilaFuera', rect(1368, 23, 44, 44)), marca('bus', rect(997, 409, 46, 46)),
-  marca('biciBajoBus', rect(1007, 419, 26, 26)), marca('bici', rect(1053, 355, 26, 26)), marca('pilaBajoPanel', rect(300, 300, 44, 44))];
-encima.set(marcas[3], marcas[2]);                 // el bus encima de la bici
-marcas.forEach((x) => { if (!encima.has(x)) encima.set(x, x); });
-m.crearFocoMapa({ mapa, doc, medir });
-const orden = () => Object.fromEntries(marcas.map((x) => [x.nombre, x.attrs.tabindex]));
+marcas = [marca('pilaBajoCabecera', rect(991, 23, 44, 44)), marca('pilaFuera', rect(1368, 23, 44, 44)), marca('bus', rect(997, 409, 46, 46), paneles.buses),
+  marca('biciBajoBus', rect(1007, 419, 26, 26), paneles.paradas, 9000), marca('bici', rect(1053, 355, 26, 26)), marca('pilaBajoPanel', rect(300, 300, 44, 44)),
+  marca('biciBajoPildora', rect(1100, 500, 26, 26)), marca('biciBajoChip', rect(420, 82, 26, 26)), marca('biciBajoLaFila', rect(1150, 85, 26, 26)),
+  marca('biciJuntoAlSr', rect(1200, 600, 26, 26)), marca('biciBajoControl', rect(1230, 750, 26, 26)),
+  marca('paradaDebajo', rect(700, 300, 30, 30), paneles.paradas, 100), marca('paradaEncima', rect(712, 312, 30, 30), paneles.paradas, 200),
+  marca('borde', rect(800, 300, 30, 30), paneles.paradas, 300), marca('pisaElBorde', rect(822, 292, 30, 30), paneles.paradas, 100),
+  marca('paradaBajoEstacion', rect(910, 310, 30, 30), paneles.paradas, 100), marca('estacionSinTeclado', rect(900, 300, 30, 30), paneles.paradas, 500, {})];
+m.crearFocoMapa({ mapa, doc, medir, estilo });
+const orden = () => Object.fromEntries(marcas.map((x) => [x.nombre, x.attrs.tabindex ?? null]));
 const antes = orden();
 // Un bus enfocado que se ha ido bajo la cabecera: el mapa lo trae de vuelta
 const busArriba = marca('busArriba', rect(700, 40, 46, 46));
 (oyentes['mapa:focusin'] || []).forEach((f) => f({ target: busArriba }));
-console.log(JSON.stringify({ antes, pan: pans.at(-1) || null, mover: m.desplazamiento(rect(700, 40, 46, 46), m.visibleEnVentana(medir().caja, medir().m)) }));
+console.log(JSON.stringify({ antes, efp, registro: registro.join(''), pan: pans.at(-1) || null, mover: m.desplazamiento(rect(700, 40, 46, 46), m.visibleEnVentana(medir().caja, medir().m)) }));
 """
 
 # Créditos: un control de atribución como el de Leaflet (setPosition rehace la caja) y un matchMedia que cambia
@@ -166,7 +183,22 @@ class TestFocoMarcas(unittest.TestCase):
     def test_solo_las_marcas_que_se_ven_enteras_reciben_el_foco(self):
         orden = self.s['antes']
         self.assertEqual(orden, {'pilaBajoCabecera': '-1', 'pilaFuera': '-1', 'bus': '0', 'biciBajoBus': '-1', 'bici': '0',
-                                 'pilaBajoPanel': '-1'}, 'fuera del tabulador lo que tapa la cabecera, el panel, otra marca o el borde')
+                                 'pilaBajoPanel': '-1', 'biciBajoPildora': '-1', 'biciBajoChip': '-1', 'biciBajoLaFila': '0',
+                                 'biciJuntoAlSr': '0', 'biciBajoControl': '-1', 'paradaDebajo': '-1', 'paradaEncima': '0',
+                                 'borde': '0', 'pisaElBorde': '0', 'paradaBajoEstacion': '-1', 'estacionSinTeclado': None},
+                         'fuera del tabulador lo que tapa la cabecera, el panel, la píldora, un chip, un control, otra marca más alta '
+                         '(también una estación que solo se toca; y a esa no se le pone tabindex) (el panel de los buses va sobre el de las paradas, aunque la bici lleve más z) o el borde; no lo que deja pasar '
+                         'los toques ni un texto para lectores, ni otra marca que solo pisa un borde')
+
+    def test_el_repaso_lee_todo_antes_de_escribir_y_no_prueba_toques(self):
+        # Probador de #440: 225 ms por Tab con 120 marcas en la Raspberry. Cada elementFromPoint costaba 0,1–1,5 ms (cinco por marca) y
+        # escribir un tabindex entre medida y medida obligaba a recalcular la página
+        reg = self.s['registro']
+        self.assertEqual(self.s['efp'], 0, 'sin elementFromPoint: lo tapado sale de las cajas ya medidas')
+        primero = reg.index('e')
+        self.assertNotIn('l', reg[primero:reg.rindex('e')], f'una escritura entre lecturas del mismo repaso: {reg}')
+        # 17 cajas de marcas, 2 paneles y 13 lecturas de lo que flota (5 hermanos del mapa, un hijo de la fila y el control)
+        self.assertLessEqual(reg[:primero].count('l'), 17 + 2 + 13, f'una caja por marca y lo que flota: {reg[:primero]}')
 
     def test_una_marca_enfocada_bajo_la_cabecera_trae_el_mapa(self):
         self.assertEqual(self.s['pan'], [0, -32], f'el mapa baja lo justo para que el bus salga entero bajo la cabecera ({self.s})')

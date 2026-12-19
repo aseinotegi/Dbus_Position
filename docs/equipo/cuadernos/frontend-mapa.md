@@ -2,8 +2,7 @@
 
 Zona: marcas y pilas de paradas, markercluster, burbujas de vehículos, trenes y vías, encuadre y zoom, ⌖.
 Ficheros principales: `paradas.js`, `pilas.js`, `mapa.js` (rejillas), `buses.js`, `movimiento.js` (regla en
-`docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`,
-`vias.js`, `centrar.js`, `chincheta.js`, `capa.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
+`docs/modelos/09-dibujo-del-movimiento.md`), `trenes.js`, `vias.js`, `centrar.js`, `chincheta.js`, `capa.js` y, en lo que toca al mapa, `planifica.js` y `app.js` (zoom mínimo y límites).
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
@@ -77,4 +76,5 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Caminos de entrada sin probar** (probador de #409 y #405): con `?parada=`, el zoom animado acababa tras `dejarVisible` y el autoPan
   y recentraba (parada bajo la ficha a 360, ventana fuera de pantalla): va sin animar. Y solo la pila tenía `maxHeight`: ahora toda ventana
   de parada, 60 %. Cada arreglo de la ficha, también por el enlace (humos `comprobar_enlace_parada_visible` y `comprobar_ficha_suelta_cabe`).
-- **Foco en marcas que no se ven** (#306): `focomapa.js`; el Tab repasa solo junto al mapa y cada ≥ 250 ms (603 marcas: 300 ms, #440).
+- **`elementFromPoint` en bucle, en algo que corre con cada tecla** (probador de #440, dos vueltas): 0,1–1,5 ms por llamada en la Raspberry, cinco
+  por marca: 225 ms por Tab. Lo tapado sale de las cajas (`marcasTapadas`) y se escribe después de leer; el humo mide el Tab con 600 marcas.

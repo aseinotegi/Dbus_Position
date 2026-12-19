@@ -18,34 +18,88 @@ export function desplazamiento(r, v, margen = 8) {
 }
 
 const MARCAS = '.leaflet-marker-icon[tabindex]';          // en el pane de marcas o en uno propio (vehículos, bicis)
+// Las que pueden tapar a otra: además, las que reciben toques sin teclado (las estaciones sueltas de tren)
+const TAPAN = `${MARCAS}, .leaflet-marker-icon.leaflet-interactive`;
+const FLOTAN_DENTRO = '.leaflet-control, .leaflet-popup, .leaflet-tooltip';      // lo que Leaflet pone encima de las marcas
 
-// Lo que flota encima también cuenta (el chip de operadores, ⌖, la píldora, una ventana): en el centro, cualquier cosa, también otra
-// marca (una bici bajo un bus); en las esquinas, solo lo que no es del mapa o es un control o una ventana (otra marca que solapa un poco
-// no esconde la tuya, y las esquinas transparentes del icono dejan ver el fondo). Con elementFromPoint, que respeta el apilado.
+// Cajas que se cortan (con área)
+const cortan = (a, b) => Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+// ¿`a` va por encima de `b`? `nivel`: [z del panel, z de la marca, orden en el documento] (en Leaflet, a igual z gana la que va después)
+const encima = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+// Qué marcas quedan tapadas, solo con cuentas (sin elementFromPoint: cada llamada costaba 0,1–1,5 ms en la Raspberry y se hacían cinco por
+// marca, probador de #440). `marcas`: [{ caja, nivel }]; `flotan`: cajas de lo que no es marca y va encima del mapa (botones, píldoras,
+// paneles, controles y ventanas de Leaflet). Tapada si lo que flota pisa su parte central (sin el 20 % de cada borde, que en los iconos
+// redondos es transparente) o si otra marca más alta cubre su centro (una bici bajo un bus; que otra solape un borde no la esconde).
+// Las cajas son rectángulos: ante la duda, tapada (sale del tabulador; nunca se enfoca algo que no se ve). Rejilla de 64 px: 600 marcas
+// no se comparan todas con todas
+export function marcasTapadas(marcas, flotan, celda = 64) {
+  const rejilla = new Map(), clave = (cx, cy) => cx * 100003 + cy;
+  marcas.forEach((m, j) => {
+    const r = m.caja;
+    if (!(r.width > 0)) return;
+    for (let cx = Math.floor(r.left / celda); cx <= Math.floor(r.right / celda); cx++) {
+      for (let cy = Math.floor(r.top / celda); cy <= Math.floor(r.bottom / celda); cy++) {
+        const k = clave(cx, cy); (rejilla.get(k) || rejilla.set(k, []).get(k)).push(j);
+      }
+    }
+  });
+  return marcas.map((m, i) => {
+    const r = m.caja;
+    if (!(r.width > 0)) return true;
+    const dentro = { left: r.left + r.width * 0.2, right: r.right - r.width * 0.2, top: r.top + r.height * 0.2, bottom: r.bottom - r.height * 0.2 };
+    if (flotan.some((f) => cortan(dentro, f))) return true;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    return (rejilla.get(clave(Math.floor(x / celda), Math.floor(y / celda))) || []).some((j) => {
+      const o = marcas[j].caja;
+      return j !== i && x >= o.left && x <= o.right && y >= o.top && y <= o.bottom && encima(marcas[j].nivel, m.nivel) > 0;
+    });
+  });
+}
+
 // `medir`: la caja del mapa y lo que tapa cada lado. Como rectVisible (centrar.js) pero sin invalidateSize: aquí solo se mira, y con
 // `pan: false` cambiar el tamaño en mitad de una transición movía el centro del mapa (la chincheta lo notaba)
 // `reloj`: ms (performance.now en la app; se inyecta en las pruebas)
-export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = () => performance.now() }) {
+export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = () => performance.now(), estilo = (e) => getComputedStyle(e) }) {
   const contenedor = mapa.getContainer();
   medir ??= () => { const caja = contenedor.getBoundingClientRect();
     return { caja, m: margenesTapados(caja, TAPAN_MAPA.map((s) => doc.querySelector(s)?.getBoundingClientRect()).filter(Boolean),
       { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight }) }; };
-  const tapa = (e, x, y, centro) => {
-    const a = doc.elementFromPoint?.(x, y);
-    if (!a || e.contains(a)) return false;
-    return centro || !contenedor.contains(a) || !!a.closest?.('.leaflet-control, .leaflet-popup');
-  };
-  const tapada = (e, r) => tapa(e, r.left + r.width / 2, r.top + r.height / 2, true)
-    || [[.2, .2], [.8, .2], [.2, .8], [.8, .8]].some(([fx, fy]) => tapa(e, r.left + r.width * fx, r.top + r.height * fy, false));
+  // Lo que flota sobre el mapa: sus hermanos visibles que lo pisan (botones, píldoras, la hoja, paneles); en uno que deja pasar los toques
+  // (`pointer-events: none`, como la fila de filtros), lo que lleva dentro. Y los controles, ventanas y etiquetas de Leaflet
+  function flotan(caja) {
+    const cajas = [];
+    const mirar = (padre, hondo) => {
+      for (const h of padre?.children || []) {
+        if (h === contenedor || !h.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
+        const r = h.getBoundingClientRect();
+        if (r.width * r.height <= 1 || !cortan(r, caja)) continue;       // los textos solo para lectores (.sr) miden 1 px
+        if (hondo < 3 && estilo(h).pointerEvents === 'none') mirar(h, hondo + 1); else cajas.push(r);
+      }
+    };
+    mirar(contenedor.parentElement, 0);
+    for (const e of contenedor.querySelectorAll(FLOTAN_DENTRO)) { const r = e.getBoundingClientRect(); if (r.width > 0) cajas.push(r); }
+    return cajas;
+  }
   let ultimo = -Infinity, sucio = true, vigia = null;
+  // Primero se lee todo (cajas y niveles) y después se escriben los `tabindex` que cambian: escribir entre medida y medida obliga a
+  // recalcular la página cada vez. Leer no cambia nada: una sola maquetación por repaso
   function repasar() {
-    const { caja, m } = medir(), v = visibleEnVentana(caja, m);
-    for (const e of contenedor.querySelectorAll(MARCAS)) {
-      if (e === doc.activeElement) continue;          // la enfocada no sale del orden mientras la tienes (si se va, se trae de vuelta)
-      const r = e.getBoundingClientRect(), si = enteraDentro(r, v) && !tapada(e, r);
-      const quiere = si ? '0' : '-1';
-      if (e.getAttribute('tabindex') !== quiere) e.setAttribute('tabindex', quiere);
-    }
+    const { caja, m } = medir(), v = visibleEnVentana(caja, m), activa = doc.activeElement, zPanel = new Map();
+    const todas = [...contenedor.querySelectorAll(TAPAN)];
+    const marcas = todas.map((e, i) => {
+      const panel = e.parentElement;
+      if (!zPanel.has(panel)) zPanel.set(panel, panel ? parseInt(estilo(panel).zIndex, 10) || 0 : 0);
+      return { caja: e.getBoundingClientRect(), nivel: [zPanel.get(panel), parseInt(e.style?.zIndex, 10) || 0, i] };
+    });
+    // Solo puede taparla una que pise lo visible, y solo importa si está tapada la que cabe entera: las demás, fuera sin más cuentas
+    const cerca = marcas.filter((x) => x.caja.width > 0 && cortan(x.caja, v)), tapadas = new Map();
+    marcasTapadas(cerca, flotan(caja)).forEach((t, k) => tapadas.set(cerca[k], t));
+    const quiere = marcas.map((x) => (enteraDentro(x.caja, v) && !tapadas.get(x) ? '0' : '-1'));
+    todas.forEach((e, i) => {                       // la enfocada no sale del orden mientras la tienes (si se va, se trae de vuelta)
+      const ahora = e.getAttribute('tabindex');
+      if (ahora !== null && e !== activa && ahora !== quiere[i]) e.setAttribute('tabindex', quiere[i]);
+    });
     vigia?.takeRecords?.();           // los cambios de tabindex que acabamos de hacer no piden otro repaso
     ultimo = reloj(); sucio = false;
   }
@@ -62,7 +116,7 @@ export function crearFocoMapa({ mapa, doc = globalThis.document, medir, reloj = 
   // Y justo antes de un Tab que puede caer en una marca (se mira antes de que el navegador elija el siguiente): un bus que se ha puesto
   // encima de una bici, o la píldora «Activar ubicación» que acaba de salir, no avisan a nadie. Solo con el foco en el mapa (hacia delante,
   // a las marcas se llega siempre desde la caja del mapa) o, con Mayús+Tab, en lo que va detrás de él; y no otra vez antes de 250 ms si
-  // nada ha cambiado: con 603 marcas, cada repaso costaba 140–300 ms en la Raspberry y corría en cualquier Tab de la app (revisor de #440)
+  // nada ha cambiado (revisor de #440). El repaso no prueba toques (marcasTapadas): con 600 marcas, unos pocos ms en la Raspberry
   doc.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Tab') return;
     const a = doc.activeElement, enMapa = !!a && contenedor.contains(a);

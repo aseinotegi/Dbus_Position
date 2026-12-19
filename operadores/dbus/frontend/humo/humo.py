@@ -6234,6 +6234,7 @@ def comprobar_foco_marcas(nav, base, cache, lengua, ancho, vista='mapa', con_ubi
         r.fulfill(status=200 if ruta in SALIDAS else 404, content_type='application/json', body=json.dumps(SALIDAS.get(ruta, {})))
     pag.route(re.compile(r'/api/'), api)
     pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script("(() => { let _L; Object.defineProperty(window, 'L', { configurable: true, get() { return _L; }, set(v) { _L = v; v.Map.addInitHook(function () { window.__mapa = this; }); } }); })();")
     pag.add_init_script(f"localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');")
     pag.goto(f'{base}/index.html', wait_until='load')
     pag.wait_for_function('() => !!window.estado', timeout=15000)
@@ -6261,8 +6262,40 @@ def comprobar_foco_marcas(nav, base, cache, lengua, ancho, vista='mapa', con_ubi
             break
     if not vistas:
         fallos.append(f'{donde}: el tabulador no llega a ninguna marca del mapa (deben seguir alcanzándose las que se ven)')
+    if ancho >= 900 and vista == 'mapa':
+        fallos += _coste_del_tab(pag, donde)
     ctx.close()
     return fallos
+
+
+# Probador de #440: con 120 marcas, cada Tab en el mapa tardaba 225 ms en la Raspberry (main, 0): el repaso probaba cinco toques por marca
+# y escribía entre medida y medida. Con 600 marcas de teclado más, tabulando a ritmo de persona (cada 300 ms, más que el plazo de 250 ms
+# del repaso: cada Tab repasa), desde la tecla hasta el foco nuevo; en la CI va más rápido que en la Raspberry (allí, ~12 ms con 745)
+TAB_MS_MAXIMO = 50
+
+
+def _coste_del_tab(pag, donde):
+    n = pag.evaluate("""(() => { const m = window.__mapa, b = m.getBounds(), sw = b.getSouthWest(), ne = b.getNorthEast();
+      for (let i = 0; i < 600; i++) {
+        const lat = sw.lat + (ne.lat - sw.lat) * (0.1 + 0.8 * (Math.floor(i / 25) + 0.5) / 24), lon = sw.lng + (ne.lng - sw.lng) * (0.1 + 0.8 * ((i % 25) + 0.5) / 25);
+        L.marker([lat, lon], { icon: L.divIcon({ className: 'humo-marca', iconSize: [18, 18] }), title: 'humo ' + i }).addTo(m);
+      }
+      window.__tab = []; let t0 = 0;
+      addEventListener('keydown', (e) => { if (e.key === 'Tab') t0 = performance.now(); }, true);
+      document.addEventListener('focusin', () => { if (t0) { window.__tab.push(performance.now() - t0); t0 = 0; } }, true);
+      return document.querySelectorAll('#mapa .leaflet-marker-icon[tabindex]').length; })()""")
+    pag.wait_for_timeout(600)
+    pag.focus('#mapa')
+    for _ in range(15):
+        pag.keyboard.press('Tab')
+        pag.wait_for_timeout(300)
+    tiempos = sorted(pag.evaluate('window.__tab'))
+    if not tiempos:
+        return [f'{donde}: con {n} marcas, el tabulador no se mueve por el mapa']
+    mediana = tiempos[len(tiempos) // 2]
+    if mediana > TAB_MS_MAXIMO:
+        return [f'{donde}: con {n} marcas, cada Tab en el mapa tarda {mediana:.0f} ms (mediana; máximo {tiempos[-1]:.0f}); como mucho {TAB_MS_MAXIMO}']
+    return []
 
 
 # #444-1: el viaje del director en su iPhone (0.98.3): Txara II → Pasai San Pedro, sin ubicación. De oeste a este y junto a la costa: con
