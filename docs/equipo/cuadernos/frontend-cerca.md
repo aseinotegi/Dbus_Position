@@ -12,11 +12,12 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   ⌖ avisa a `od` con `garaiz:pide-ubicacion`; suelta lo escrito solo con el GPS mandando (#361). Humo `comprobar_caja_386`, `comprobar_de_donde_a_donde`.
 - **Origen único** (#295): `origenDe(estado)` da `gps` (precisa, ≤ 250 m), `lugar` (elegido, o la zona aproximada con «Afinar») o `ninguno`. Lo
   elegido manda sobre el GPS hasta ⌖ **con una posición precisa en Gipuzkoa** (#322); solo `crearUbicacion` escribe `estado.yo`/`aprox`.
-  **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`).
-  **Lo que se esconde no se deduce de lo que queda** (revisor de #434): andando, «llegas 18:30» menos ahora daba la duración quitada; sin hora.
+  **Zona aproximada sin distancias** (#368): lista sin metros (`deLugar === 'aprox'`); viaje con `v.aprox`, primer tramo a pie sin minutos (`pieIncierto`). **Lo que se esconde no se deduce de lo que queda** (revisor de #434): andando, «llegas 18:30» menos ahora daba la duración quitada; sin hora.
 - **Resultados** (#387, D): caja plegada (`#panel-cerca.viajando:not(.editando)`); tocar un campo → capa `od-editar`. Hora = `<details>` nativo.
   Hoja hasta la 3.ª opción (`altoViaje`, `ResizeObserver` sobre `#adv` entero). Filas ≤ 75 px. **Mensajes** (#391 B): solo errores, vacíos y acciones; lo demás `.sr`.
 - **Viaje al cambiar de pestaña** (#413): fuera de Cerca se aparta (`aparcar`) y al volver sigue igual (`retomar`, sin pedir el plan). `limpiarPlan(tab)`.
+- **Bienvenida** (#446, `bienvenida.js`): velo `fixed` sobre toda la pantalla y lo de fuera `inert` (`apartarFuera`, suelta solo lo suyo); foco al
+  diálogo, no a una opción; sin elegir, «Elige uno o más» con `aria-disabled`. Humo `comprobar_bienvenida_446` (360×640, axe, tabulador).
 
 ## Trampas
 - **Reintentos con tope** (#209, Q33): 404 o > 1 km, una vez con `lat,lon`; 503 hasta 8. Filas por llegada; cada 30 s, las pasadas (#247). **Respuestas viejas**: turno `v.pedida` (#217, #256). **Madrugada** (#204, #247): 24:21 = 00:21 «(+1 día)». **Textos largos** (#209): 360–412 px, letra grande, eu real; ≥ 44 px. **`planifica.js`, tope de 400 líneas**: el encuadre del viaje está en `encuadreviaje.js` (#413); lo que crezca, a otro módulo.
@@ -31,12 +32,11 @@ Zona: Cerca, «¿A dónde vas?» (caja, hora), las opciones con su detalle y los
   lista** (#247, tres vueltas): «Actualizar» encima de la lista la bajaba 50 px; flotando (sticky) tapaba la opción
   buena; el aviso añadido a la L3 hacía crecer la fila 21–24 px con letra grande. El humo mide `top` y alto de TODAS las
   filas, `elementFromPoint` en cada una y que nada sea `fixed`/`sticky` dentro de `#adv-viaje`, a 360 px y letra grande.
-- **Los dobles del DOM de test_frontal son parciales** (#140): en código nuevo, propiedades (`ariaBusy`, `className`), nodos buscados al
-  usarlos y, en el arnés de app.js, nombres de nivel superior únicos (un módulo nuevo va en su lista; quita `export {…} from`).
-- **Región viva siempre en el documento** (si aparece con su texto, no se anuncia). Cifra y unidad con `\u00a0` (`\u2011` en «min-ko», #286).
-  Nada visible espera a una cadena de peticiones (#282, `comprobar_bienvenida_pronto` < 2,5 s; con la Raspberry cargada falla sola).
+- **Los dobles del DOM de test_frontal son parciales** (#140): propiedades (`ariaBusy`, `className`), nodos buscados al usarlos, nombres de
+  nivel superior únicos en el arnés de app.js. Su `stub` da `stub` para todo: subir por `parentElement` no acaba (#446; el doble, `parentElement: null`).
+- **Región viva siempre en el documento**. Cifra y unidad con `\u00a0` (#286). Nada visible espera a una cadena de peticiones (#282, < 2,5 s).
 - **Una capa cerrada con un botón deja su entrada «libre»; al reabrirla se reutiliza** (#387, la prueba de editar apilaba una por edición):
-  `capa.js` solo apila si otra capa abierta se abrió después. **Playwright, al tocar algo medio oculto, lo centra**: para medir el scroll de la app, `dispatch_event('click')`.
+  `capa.js` solo apila si otra capa abierta se abrió después. **Playwright, al tocar algo medio oculto, lo centra** (usa `dispatch_event`), **y no toca un `aria-disabled` sin `force`** (#446).
 - **Lo viejo no afirma** (#286, C1): «● en directo» y «Hendaia 4 min» de un tren pasado. Sin etiqueta, hora de reloj, sin pasos pasados
   (`pasosVigentes`, `TestCercaFallos140`). Un dato relativo («4 min») caduca: al conservarlo, pásalo a absoluto.
 - **Cambiar el modo antes de tener el dato** (#322, revisor): ⌖ pasaba a `gps` antes de saber si había posición; con el permiso

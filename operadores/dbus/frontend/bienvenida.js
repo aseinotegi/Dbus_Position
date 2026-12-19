@@ -19,27 +19,47 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
     const lim = L.latLngBounds(estado.todas.filter((p) => verGrupo(p.grupo)).map((p) => [p.lat, p.lon]));
     if (lim.isValid()) mapa.fitBounds(lim, { padding: [20, 20] });
   }
+  // #446 (1): sin nada elegido, «Ver el mapa» no sale gris sin más: dice qué falta («Elige uno o más») y sigue en el orden del tabulador
+  // (aria-disabled, no disabled). Al abrir, el foco va al diálogo y no a la primera opción: su anillo hacía creer que Dbus ya estaba elegido
+  let elegidos = new Set(), apartados = [];
+  function pintarVer() {
+    const b = $('#bienvenida-ver');
+    b.ariaDisabled = elegidos.size ? 'false' : 'true';
+    b.textContent = t(elegidos.size ? 'Ver el mapa' : 'Elige uno o más');
+  }
+  // #446 (2): abierta, lo de fuera (cabecera, banda del modo, barra de pestañas y el resto de la zona del mapa) queda `inert`: ni el dedo
+  // (el velo la tapa entera), ni el tabulador ni el lector llegan; al cerrar se suelta solo lo que se apartó aquí
+  function apartarFuera(dialogo) {
+    apartados = [];
+    for (let el = dialogo; el?.parentElement && el !== document.body; el = el.parentElement) {
+      for (const h of el.parentElement.children) if (h !== el && !h.inert && h.tagName !== 'SCRIPT') { h.inert = true; apartados.push(h); }
+    }
+  }
+  function soltarFuera() { apartados.forEach((h) => { h.inert = false; }); apartados = []; }
   function abrirBienvenida() {
-    const elegidos = new Set();
-    const caja = $('#bienvenida-opciones');
+    elegidos = new Set();
+    const caja = $('#bienvenida-opciones'), dialogo = $('#bienvenida');
     caja.innerHTML = htmlOpcionesBienvenida();
     caja.querySelectorAll('.opcion').forEach((b) => b.addEventListener('click', () => {
       const g = b.dataset.grupo;
       elegidos.has(g) ? elegidos.delete(g) : elegidos.add(g);
       b.setAttribute('aria-pressed', String(elegidos.has(g)));
-      $('#bienvenida-ver').disabled = !elegidos.size;
+      pintarVer();
     }));
     const terminar = (lista) => {
-      $('#bienvenida').hidden = true;
+      dialogo.hidden = true;
+      soltarFuera();
       cambiarOperadores(lista);
       if (estado.yo && zona.contains([estado.yo.lat, estado.yo.lon])) centrarEnVisible(mapa, [estado.yo.lat, estado.yo.lon], { zoom: 15, animar: false });   // en lo visible, como el arranque (#205)
       else if (!verGrupo('dbus') && !estado.todas.length) encuadrePendiente = true;     // sin paradas aún no hay qué encuadrar
       else encuadrarElegidos();
     };
-    $('#bienvenida-ver').onclick = () => terminar([...elegidos]);
+    $('#bienvenida-ver').onclick = () => { if (elegidos.size) terminar([...elegidos]); };
     $('#bienvenida-todo').onclick = () => terminar(Object.keys(GRUPOS));
-    $('#bienvenida').hidden = false;
-    caja.querySelector('.opcion')?.focus();
+    pintarVer();
+    dialogo.hidden = false;
+    apartarFuera(dialogo);
+    dialogo.focus?.();
   }
   // Llegan las paradas: el encuadre pendiente, salvo que la persona ya haya movido el mapa o esté en Gipuzkoa (el mapa ya la centró)
   function alCargarParadas() {
@@ -52,6 +72,7 @@ export function crearBienvenida({ estado, L, mapa, zona, verGrupo, ajustarVista,
     if ($('#bienvenida').hidden) return;
     const nuevas = new DOMParser().parseFromString(htmlOpcionesBienvenida(), 'text/html');
     $('#bienvenida-opciones').querySelectorAll('.opcion').forEach((b) => { const n = nuevas.querySelector(`[data-grupo="${b.dataset.grupo}"] .texto`); if (n) b.querySelector('.texto').innerHTML = n.innerHTML; });
+    pintarVer();
   });
   return { abrirBienvenida, alCargarParadas };
 }
