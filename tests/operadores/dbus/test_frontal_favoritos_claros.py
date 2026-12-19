@@ -46,6 +46,7 @@ def traducir(test, idioma):
 class TestFavoritosQueSeEntienden415(unittest.TestCase):
     def test_las_dos_opciones_de_cada_linea_tienen_texto_visible_y_casilla(self):
         js = (FRONTAL / 'favoritas.js').read_text(encoding='utf-8')
+        self.assertIn('<div class="tl-opciones">', js, 'las dos opciones, en su propia fila bajo la cabecera')
         opciones = js.split('<div class="tl-opciones">')[1].split('</div>')[0]
         mapa = re.search(r'<button class="tl-mapa"[^>]*>(.*?)</button>', opciones).group(1)
         completo = re.search(r'<button class="tl-completo"[^>]*>(.*?)</button>', opciones).group(1)

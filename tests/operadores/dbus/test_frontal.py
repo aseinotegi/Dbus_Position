@@ -5969,7 +5969,7 @@ class TestEnElMapaF5(unittest.TestCase):
     def test_los_botones_de_la_tarjeta_ponen_y_quitan_del_mapa(self):
         b = self.s['fvs']['botones']
         self.assertEqual((b['a'], b['b']), (['29'], []))
-        self.assertEqual(b['c'], {'mostradas': ['9'], 'modo': 'completo'}, '«Recorrido completo» al activarlo pone la línea en el mapa')
+        self.assertEqual(b['c'], {'mostradas': ['9'], 'modo': 'completo'}, '⤢ al activarlo pone la línea en el mapa')
         self.assertEqual(b['d'], {'mostradas': ['9'], 'modo': None}, 'al desactivarlo, la línea sigue en el mapa')
         self.assertEqual(b['e']['antes'], ['29', '9'])
         self.assertEqual(b['e']['mostradas'], ['33'], 'tocar un sentido con otra línea puesta: solo esa línea')
