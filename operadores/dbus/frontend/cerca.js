@@ -62,10 +62,11 @@ export const nombreLugar = (l) => (l.origen === 'centro' ? t('Centro del mapa') 
 export const textoCercaDe = (l) => (l.origen === 'parada' ? t('Cerca de {sitio}', { sitio: l.nombre })
   : l.origen === 'mapa' ? t('Cerca del punto del mapa') : t('Cerca de {sitio}', { sitio: nombreLugar(l) }));
 // #349: a cuánto está, compacto en la línea del nombre («240 m · 🚶 3 min» con un icono, no un emoji) y entero para el lector («a 240 m, 3 min
-// a pie»). Desde un lugar no hay «a pie» (no vas a salir de ahí) y a menos de 30 m no se dice nada
+// a pie»). Desde un lugar no hay «a pie» (no vas a salir de ahí) y a menos de 30 m no se dice nada. Desde la zona aproximada
+// (`deLugar === 'aprox'`, #368) ni metros: con ±5 km, «a 100 m» es falso
 const PIE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="4" r="2.2"/><path d="M12.5 8 10 15l3.5 3v4M10.5 15l-2.5 7M12.5 8l4 4M12.5 8 8.5 10.5V14"/></svg>';
 export const htmlDistanciaCerca = (p, deLugar) => {
-  if (deLugar && p.distancia_m < 30) return '';
+  if (deLugar === 'aprox' || (deLugar && p.distancia_m < 30)) return '';
   const lejos = oido('a {h}', esc(metros(p.distancia_m)));
   return `<span class="cerca-dist"><span class="sr">, </span>${lejos}${deLugar ? ''
     : `<span aria-hidden="true"> · </span>${PIE}${oido('{h} a pie', esc(t('{n} min', { n: minutosAPie(p.distancia_m) })))}`}</span>`;
@@ -74,7 +75,7 @@ export const htmlDistanciaCerca = (p, deLugar) => {
 // sin la letra del icono, con una coma entre cada parte
 export const etiquetaCabCerca = (p, deLugar) => {
   const nombre = p.tipo === 'tren' ? t('Estación {n}', { n: p.nombre }) : p.nombre;
-  const lejos = p.distancia_m == null || (deLugar && p.distancia_m < 30) ? '' : t('a {h}', { h: metros(p.distancia_m) });
+  const lejos = p.distancia_m == null || deLugar === 'aprox' || (deLugar && p.distancia_m < 30) ? '' : t('a {h}', { h: metros(p.distancia_m) });
   const pie = !lejos || deLugar ? '' : t('{h} a pie', { h: t('{n} min', { n: minutosAPie(p.distancia_m) }) });
   return [nombre, t(GRUPOS[p.grupo]?.nombre || ''), lejos, pie].filter(Boolean).join(', ');
 };
@@ -294,7 +295,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
       return;
     }
     estado.estaciones ||= agruparEstaciones(estado.todas);
-    const desde = L.latLng(o.lat, o.lon), deLugar = o.tipo === 'lugar';
+    const desde = L.latLng(o.lat, o.lon), deLugar = o.aproximada ? 'aprox' : o.tipo === 'lugar';
     const todas = conDistancia(estado.estaciones, o, verGrupo);
     const { lista, dentro } = seleccionarCercanas(todas, CERCA_RADIO_M, CERCA_MAX, CERCA_MIN);
     estado.cerca = { paradas: lista, origen: o.tipo, clave: claveOrigen(o) };

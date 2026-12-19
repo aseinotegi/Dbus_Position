@@ -91,8 +91,11 @@ export function trazoPie(x) {
   const n = t.length, k = Math.min(n, PUNTOS_PIE);
   return Array.from({ length: k }, (_, i) => { const p = t[Math.round((i * (n - 1)) / (k - 1))]; return [p[0], p[1]]; });
 }
-// Minutos andando en total (la suma de los tramos a pie) y si la opción es solo andar
-export const minutosAPie = (it) => (it.tramos || []).filter((x) => x.tipo === 'pie').reduce((s, x) => s + (Number(x.minutos) || 0), 0);
+// #368: desde la zona aproximada (±5 km) el primer tramo a pie no tiene minutos ni metros fiables: no se cuentan ni se enseñan
+export const pieIncierto = (x, k, aprox) => !!aprox && k === 0 && x?.tipo === 'pie';
+// Minutos andando en total (la suma de los tramos a pie que se saben) y si la opción es solo andar
+export const minutosAPie = (it, aprox = false) => (it.tramos || []).filter((x, k) => x.tipo === 'pie' && !pieIncierto(x, k, aprox))
+  .reduce((s, x) => s + (Number(x.minutos) || 0), 0);
 const soloAndando = (it) => tramosVehiculo(it).length === 0;
 // «19 min», «1 h», «1 h 5 min» (como Google Maps)
 export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{h} h {m} min', { h: Math.floor(n / 60), m: n % 60 }) : t('{h} h', { h: n / 60 }));
@@ -122,15 +125,15 @@ const punto = '<span class="adv-sep" aria-hidden="true">·</span>';
 //   11:03 – 11:22          19 min ›     salida de casa – llegada · duración
 //   [T1] 11:18 · Kontxa-Zentroa          placas en orden · hora y parada del primer vehículo
 //   (Llega antes) 15 min a pie · horario  etiqueta · total a pie · en directo u horario
-export function htmlFila(it, i, todas = [it]) {
+export function htmlFila(it, i, todas = [it], aprox = false) {
   const v = tramosVehiculo(it), hora = horas();
   const abre = `<button type="button" class="adv-fila" id="adv-fila-${i}" data-i="${i}" aria-expanded="false" aria-controls="adv-det-${i}">`;
   const cierra = `<span class="chev" aria-hidden="true">›</span></button>
     <div class="adv-det" id="adv-det-${i}" role="region" aria-labelledby="adv-fila-${i}" hidden></div>`;
   const dura = `<span class="adv-dura">${textoDuracion(it.duracion_min)}</span>`;
   if (!v.length) {
-    const m = it.caminando_m ?? (it.tramos || []).reduce((s, x) => s + (Number(x.metros) || 0), 0);
-    return `${abre}<span class="adv-hora"><span class="adv-rango">${t('A pie')}</span>${dura}</span>
+    const m = aprox ? 0 : it.caminando_m ?? (it.tramos || []).reduce((s, x) => s + (Number(x.metros) || 0), 0);
+    return `${abre}<span class="adv-hora"><span class="adv-rango">${t('A pie')}</span>${aprox ? '' : dura}</span>
       <span class="adv-que">${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span></span>${cierra}`;
   }
   const salida = hora(it.salida), llegada = hora(it.llegada);
@@ -139,7 +142,7 @@ export function htmlFila(it, i, todas = [it]) {
   const primero = v[0], subir = primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
   const placas = v.map(placa).join('<span class="adv-tras" aria-hidden="true">›</span>');
   const que = `<span class="adv-placas">${placas}</span><span class="adv-desde">${subir}${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
-  const etq = etiquetaOpcion(it, todas), pie = minutosAPie(it);
+  const etq = etiquetaOpcion(it, todas), pie = minutosAPie(it, aprox);
   const pies = [etq && `<span class="adv-etiqueta">${esc(etq)}</span>`, pie > 0 && `<span class="adv-pieza">${esc(t('{n} min a pie', { n: pie }))}</span>`,
     etiqueta(enDirecto(v))].filter(Boolean);
   return `${abre}<span class="adv-hora">${rango}${dura}</span><span class="adv-que">${que}</span>
@@ -182,10 +185,11 @@ export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoo
   return ((notaFin ?? fila) - cuerpo) / z;
 }
 // El itinerario de una opción, paso a paso, y «Ver en el mapa»
-export function htmlDetalle(it, destino) {
+export function htmlDetalle(it, destino, aprox = false) {
   const hora = horas();
-  const pasos = (it.tramos || []).map((x) => (x.tipo === 'pie'
-    ? `<li class="adv-pie"><span class="adv-h">${hora(x.salida)}</span><span>${esc(t('{n} min a pie', { n: x.minutos }))} · ${metros(x.metros)} → ${esc(x.hasta.nombre)}</span></li>`
+  const pasos = (it.tramos || []).map((x, k) => (x.tipo === 'pie'
+    ? `<li class="adv-pie"><span class="adv-h">${hora(x.salida)}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
+      : `${esc(t('{n} min a pie', { n: x.minutos }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
     : `<li class="adv-bus"><span class="adv-h">${hora(x.salida)}</span><span>${placa(x)} ${esc(t('hacia {d}', { d: x.destino_linea }))}
         <small>${esc(x.desde.nombre)} → ${esc(x.hasta.nombre)} · ${esc(x.paradas === 1 ? t('1 parada') : t('{n} paradas', { n: x.paradas }))} · ${esc(x.operador)}</small>${etiqueta(!!x.tiempo_real)}</span></li>`)).join('');
   return `<ol class="adv-pasos">${pasos}<li class="adv-fin"><span class="adv-h">${hora(it.llegada)}</span><span>${esc(destino)}</span></li></ol>

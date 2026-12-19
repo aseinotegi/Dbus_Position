@@ -1,0 +1,88 @@
+"""#368, punto 1: con la zona aproximada (una posición de ±5 km) no se enseñan distancias falsas.
+
+En Cerca, la lista conserva las paradas y su orden, sin metros ni minutos a pie. En «¿A dónde vas?», el primer tramo a pie
+(desde una salida que no se sabe) va sin minutos ni metros, el total a pie no lo cuenta y la opción de ir andando no da
+duración ni distancia. Con una posición precisa, o desde un lugar elegido, todo sigue igual. Lo puro, en Node."""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'frontend'
+
+HARNES = r"""
+globalThis.idioma = 'es';
+globalThis.t = (k, p) => (p ? Object.entries(p).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), k) : k);
+const c = await import(process.argv[2] + '/cerca.js');
+const v = await import(process.argv[2] + '/viaje.js');
+const texto = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const parada = { id: 'dbus:1', nombre: 'Boulevard 19', grupo: 'dbus', tipo: 'bus', lat: 43.3, lon: -1.98, distancia_m: 100 };
+const cerca = (modo) => ({ tarjeta: texto(c.htmlTarjetaCerca(parada, 0, modo)), lector: c.etiquetaCabCerca(parada, modo) });
+const pie = (salida, llegada, minutos, metros, hasta) => ({ tipo: 'pie', salida, llegada, minutos, metros, desde: { nombre: 'origen' }, hasta: { nombre: hasta }, trazo: [] });
+const bus = (salida, llegada) => ({ tipo: 'viaje', salida, llegada, linea: '28', color: null, operador: 'Dbus', destino_linea: 'Amara', paradas: 4,
+  desde: { nombre: 'Okendo' }, hasta: { nombre: 'Gros' }, tiempo_real: null, trazo: [] });
+const conBus = { salida: '18:00', llegada: '18:40', duracion_min: 40, vehiculos: 1,
+  tramos: [pie('18:00', '18:12', 12, 900, 'Okendo'), bus('18:14', '18:34'), pie('18:34', '18:40', 6, 450, 'Destino')] };
+const andando = { salida: '18:00', llegada: '18:30', duracion_min: 30, vehiculos: 0, caminando_m: 2100, tramos: [pie('18:00', '18:30', 30, 2100, 'Destino')] };
+const viaje = (aprox) => ({ fila: texto(v.htmlFila(conBus, 0, [conBus], aprox)), andando: texto(v.htmlFila(andando, 1, [andando], aprox)),
+  detalle: texto(v.htmlDetalle(conBus, 'Destino', aprox)), minutos: v.minutosAPie(conBus, aprox) });
+console.log(JSON.stringify({ cerca: { gps: cerca(false), lugar: cerca(true), aprox: cerca('aprox') }, viaje: { preciso: viaje(false), aprox: viaje(true) } }));
+"""
+
+
+class TestZonaAproximada368(unittest.TestCase):
+    _salida = None
+
+    @property
+    def s(self):
+        if TestZonaAproximada368._salida is None:
+            node = shutil.which('node')
+            self.assertIsNotNone(node, 'hace falta Node para ejecutar cerca.js y viaje.js (la CI de GitHub lo trae)')
+            with tempfile.TemporaryDirectory() as d:
+                guion = Path(d) / 'h368.mjs'
+                guion.write_text(HARNES, encoding='utf-8')
+                r = subprocess.run([node, str(guion), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            TestZonaAproximada368._salida = json.loads(r.stdout.strip().splitlines()[-1])
+        return TestZonaAproximada368._salida
+
+    def test_con_la_zona_aproximada_la_lista_de_cerca_no_da_metros_ni_minutos(self):
+        aprox = self.s['cerca']['aprox']
+        self.assertIn('Boulevard 19', aprox['tarjeta'], 'la parada se queda')
+        self.assertNotIn('100 m', aprox['tarjeta'], f'±5 km y «100 m»: una distancia falsa ({aprox["tarjeta"]})')
+        self.assertNotIn('a pie', aprox['tarjeta'])
+        self.assertNotIn('100 m', aprox['lector'], f'tampoco para el lector ({aprox["lector"]})')
+        self.assertTrue(aprox['lector'].startswith('Boulevard 19'), aprox['lector'])
+        # Con posición precisa, o desde un lugar elegido, la distancia sigue (desde un lugar, sin «a pie»)
+        self.assertIn('100 m', self.s['cerca']['gps']['tarjeta'])
+        self.assertIn('a pie', self.s['cerca']['gps']['tarjeta'])
+        self.assertIn('100 m', self.s['cerca']['lugar']['tarjeta'])
+        self.assertNotIn('a pie', self.s['cerca']['lugar']['tarjeta'])
+
+    def test_desde_la_zona_aproximada_el_primer_tramo_a_pie_va_sin_minutos_ni_metros(self):
+        aprox = self.s['viaje']['aprox']
+        self.assertIn('A pie → Okendo', aprox['detalle'], aprox['detalle'])
+        self.assertNotIn('12 min a pie', aprox['detalle'])
+        self.assertNotIn('900 m', aprox['detalle'])
+        self.assertIn('6 min a pie · 450 m → Destino', aprox['detalle'], 'el último tramo sale de una parada conocida: se queda')
+        self.assertEqual(aprox['minutos'], 6, 'el total a pie solo cuenta lo que se sabe')
+        self.assertIn('6 min a pie', aprox['fila'])
+        self.assertNotIn('18 min a pie', aprox['fila'], aprox['fila'])
+        preciso = self.s['viaje']['preciso']             # con posición precisa, todo igual
+        self.assertIn('12 min a pie · 900 m → Okendo', preciso['detalle'])
+        self.assertEqual(preciso['minutos'], 18)
+        self.assertIn('18 min a pie', preciso['fila'])
+
+    def test_desde_la_zona_aproximada_ir_andando_no_da_duracion_ni_distancia(self):
+        fila = self.s['viaje']['aprox']['andando']
+        self.assertIn('A pie', fila)
+        self.assertNotIn('30 min', fila, fila)
+        self.assertNotIn('2,1 km', fila, fila)
+        self.assertNotIn('2.1 km', fila, fila)
+        self.assertIn('30 min', self.s['viaje']['preciso']['andando'], 'con posición precisa, la duración se queda')
+
+
+if __name__ == '__main__':
+    unittest.main()

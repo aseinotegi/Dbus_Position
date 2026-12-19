@@ -6814,7 +6814,7 @@ class TestFilasViaje234(unittest.TestCase):
         self.assertIn('pintarFilas();', cuerpo, '#400: las filas, en una función que también usa el cambio de idioma')
         filas = re.search(r'function pintarFilas\(\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = v.datos.itinerarios;', filas, 'las filas salen de la lista ordenada que guarda pintar')
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its)}</li>`)', filas)
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`)', filas)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
