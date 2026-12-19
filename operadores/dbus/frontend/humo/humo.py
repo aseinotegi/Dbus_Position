@@ -1723,7 +1723,9 @@ def comprobar_ubicacion_con_lugar_sembrado(pag, lengua):
 
 
 # #295: textos de la zona aproximada, de «tú» y del aviso al volver al GPS
-APROX = {'es': 'Tu ubicación es aproximada (±5', 'eu': 'Zure kokapena gutxi gorabeherakoa da (±5', 'en': 'Your location is approximate (±5'}
+APROX = {'es': 'Tu ubicación es aproximada (±5', 'eu': 'Zure kokapena gutxi gorabeherakoa da (±5', 'en': 'Your location is approximate (±5'}   # el aviso de ⌖ en Mapa
+# #368: la nota de Cerca con la zona aproximada (plan del estratega; sin «±5 km» ni metros, «Afinar» debajo)
+APROX_CERCA = {'es': 'Ubicación aproximada: paradas de tu zona', 'eu': 'Gutxi gorabeherako kokapena: zure inguruko geltokiak', 'en': 'Approximate location: stops in your area'}
 CERCA_DE_TI = {'es': 'Cerca de ti', 'eu': 'Zure inguruan', 'en': 'Near you'}
 AHORA_GPS = {'es': 'Ahora usamos tu ubicación', 'eu': 'Orain zure kokapena erabiltzen dugu', 'en': 'Now using your location'}
 AFINAR_AYUDA = {'es': 'Para afinar, activa la ubicación precisa del móvil.', 'eu': 'Zehazteko, aktibatu mugikorraren kokapen zehatza.',
@@ -1778,7 +1780,7 @@ def comprobar_origen_unico(nav, base, cache, lengua, ancho=390, capturas=None):
 
     # (1) Imprecisa (±5 km) y después precisa (±100 m)
     ctx, pag = abrir({'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 5000}, True)
-    if nota_empieza(pag, APROX[lengua], 'imprecisa'):
+    if nota_empieza(pag, APROX_CERCA[lengua], 'imprecisa'):
         pag.wait_for_selector('#cerca-lista .cerca-tarjeta', timeout=5000)
         d = pag.evaluate(leer)
         if d['yo'] or d['yos']:
@@ -3381,7 +3383,7 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         m = ev(JS_DDAD)
         if not m['abierto'] or m['foco'] != 'adv-desde' or not m['listaOculta'] or m['marcas']:
             fallos.append(f'{donde}: {boton} abre Origen con el foco, la lista oculta e inert y sin marcas ({m})')
-        if imprecisa and '±5' not in m['origen']:
+        if imprecisa and m['origen'] != ev("t('Ubicación aproximada')"):
             fallos.append(f'{donde}: con ±5 km Origen dice la zona aproximada («{m["origen"]}»)')
         if m['animan']:
             fallos.append(f'{donde}: con «menos movimiento» algo se anima: {m["animan"]}')
@@ -7097,6 +7099,11 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
         if andar.replace('›', '').strip() != ev("t('A pie')"):     # revisor de #434: «llegas {h}» menos ahora da la duración que no se sabe
             fallos.append(f'{donde}: ir andando desde la zona aproximada dice solo «A pie», sin duración, metros ni hora ({andar!r})')
         seis_min, doce_min = ev("t('{n} min a pie', { n: 6 })"), ev("t('{n} min a pie', { n: 12 })")
+        aviso = ev("""() => { const b = document.querySelector('#adv-aprox-afinar'), r = b.getBoundingClientRect();
+          return { texto: document.querySelector('#adv-aprox').textContent, rol: document.querySelector('#adv-aprox').getAttribute('role'), boton: b.checkVisibility() ? b.textContent : '', alto: r.height }; }""")
+        if (aviso['texto'] != ev("t('Salida desde una ubicación aproximada. Afina para tiempos a pie fiables.')") or aviso['rol'] != 'status'
+                or aviso['boton'] != ev("t('Afinar')") or aviso['alto'] < 44):
+            fallos.append(f'{donde}: el viaje lleva el aviso fijo de la salida aproximada con «Afinar» de 44 px ({aviso})')
         if doce_min in fila or seis_min not in fila:
             fallos.append(f'{donde}: la fila cuenta los minutos a pie del primer tramo, que no se saben (debe decir «{seis_min}»: {fila!r})')
         i = next(f['i'] for f in filas if f['bus'])
@@ -7106,6 +7113,10 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
         if len(pies) != 2 or A_PIE.search(pies[0]) or METROS.search(pies[0]) or ev("t('A pie')") not in pies[0] or not A_PIE.search(pies[1]):
             fallos.append(f'{donde}: el primer tramo a pie va sin minutos ni metros y el último con los suyos ({pies})')
         foto('3-viaje')
+        tocar(pag, '#adv-aprox-afinar')                   # «Afinar», como el de Cerca: Origen con el foco
+        pag.wait_for_timeout(400)
+        if ev("document.activeElement && document.activeElement.id") != 'adv-desde':
+            fallos.append(f'{donde}: «Afinar» del viaje abre Origen con el foco ({ev("document.activeElement && document.activeElement.id")})')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         foto('error')

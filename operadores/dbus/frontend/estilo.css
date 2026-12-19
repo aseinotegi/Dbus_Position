@@ -457,6 +457,9 @@ img.vehiculo { position: absolute; left: 50%; top: 50%; height: var(--largo-bus,
 .adv-fin { font-weight: 700; }
 .adv-siguiente { align-self: flex-start; min-height: 44px; height: auto; padding-block: 8px; white-space: normal; text-align: left; }
 .adv-honesta { margin: 4px 2px 0; }
+/* #368: desde la zona aproximada, el aviso y «Afinar» antes de las opciones (se lee: no es una nota secundaria) */
+.adv-aprox { margin: 4px 2px 6px; font-size: .875rem; color: inherit; }
+.adv-aprox-afinar { align-self: flex-start; min-height: 44px; padding: 0 16px; margin: 0 2px 8px; font-weight: 600; }
 
 /* ================================================================== paradas y llegadas */
 .parada-card { border-top: 1px solid var(--linea-sep); padding: 10px 0; }

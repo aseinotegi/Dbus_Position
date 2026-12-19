@@ -5312,7 +5312,7 @@ flujo.regla = regla;
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
-  lenguas[l] = { aviso: t('Tu ubicación es aproximada (±{d}). Dinos dónde estás.', { d: og.textoPrecision(5000) }), afinar: t('Afinar'), ayuda: t('Para afinar, activa la ubicación precisa del móvil.'), ahora: t('Ahora usamos tu ubicación'),
+  lenguas[l] = { aviso: t('Ubicación aproximada: paradas de tu zona'), aprox: t('Ubicación aproximada'), avisoViaje: t('Salida desde una ubicación aproximada. Afina para tiempos a pie fiables.'), afinar: t('Afinar'), ayuda: t('Para afinar, activa la ubicación precisa del móvil.'), ahora: t('Ahora usamos tu ubicación'),
     titulo: ce.tituloCerca(og.origenActual({ aprox: { ...DONOSTIA, precision: 5000 } }), 3, 'ok').resumen, zona: ce.nombreLugar({ origen: 'aprox', nombre: 'Zona aproximada' }) };
 }
 console.log(JSON.stringify({ puro, flujo, lenguas }));
@@ -5486,7 +5486,7 @@ class TestOrigenUnico295(unittest.TestCase):
         f = self.s['flujo']['imprecisa']
         self.assertFalse(f['yo'], 'una posición de ±5 km nunca pasa a estado.yo')
         self.assertEqual(f['origen'], 'lugar')
-        self.assertEqual(f['nota'], 'Tu ubicación es aproximada (±5 km). Dinos dónde estás.')
+        self.assertEqual(f['nota'], 'Ubicación aproximada: paradas de tu zona', '#368: sin «±5 km» ni metros en Cerca; «Afinar» va debajo')
         self.assertEqual(f['titulo'], '4 paradas cerca de tu zona aproximada')
         for texto in (f['nota'], f['titulo'], f['lista']):
             self.assertNotIn('de ti', texto)
@@ -5604,8 +5604,12 @@ class TestOrigenUnico295(unittest.TestCase):
 
     def test_textos_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
-        self.assertEqual(eu['aviso'], 'Zure kokapena gutxi gorabeherakoa da (±5 km). Esan non zauden.')
-        self.assertEqual(en['aviso'], 'Your location is approximate (±5 km). Tell us where you are.')
+        # #368 (plan del estratega): las cadenas exactas; euskera B6, pendiente de revisión
+        self.assertEqual(eu['aviso'], 'Gutxi gorabeherako kokapena: zure inguruko geltokiak')
+        self.assertEqual(en['aviso'], 'Approximate location: stops in your area')
+        self.assertEqual((eu['aprox'], en['aprox']), ('Gutxi gorabeherako kokapena', 'Approximate location'))
+        self.assertEqual(eu['avisoViaje'], 'Irteera gutxi gorabeherako kokapen batetik. Zehaztu oinezko denbora fidagarriak izateko.')
+        self.assertEqual(en['avisoViaje'], 'Leaving from an approximate location. Refine it for reliable walking times.')
         self.assertEqual((eu['afinar'], en['afinar']), ('Zehaztu', 'Refine'))
         self.assertEqual((eu['ayuda'], en['ayuda']), ('Zehazteko, aktibatu mugikorraren kokapen zehatza.', 'To refine, turn on precise location on your phone.'))
         self.assertEqual((eu['ahora'], en['ahora']), ('Orain zure kokapena erabiltzen dugu', 'Now using your location'))
@@ -8978,7 +8982,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         self.assertEqual(s['rotoEnAlmacen'], [])
 
     def test_lo_que_dice_origen_en_cada_caso(self):
-        self.assertEqual(self.s['textos'], ['Ubicación actual', 'Zona aproximada (±5\u00a0km)', 'Gros', 'Junto a Boulevard', 'Punto del mapa', ''])
+        self.assertEqual(self.s['textos'], ['Ubicación actual', 'Ubicación aproximada', 'Gros', 'Junto a Boulevard', 'Punto del mapa', ''])
         self.assertEqual(self.s['foco'], ['adv-hasta', 'adv-desde', 'adv-desde'])
 
     def test_sin_conexion_origen_ofrece_lo_que_hay_en_el_movil(self):
@@ -9027,7 +9031,7 @@ class TestDeDondeADonde349(unittest.TestCase):
 
     def test_afinar_abre_origen_y_queda_atendido_solo_en_cerca(self):
         a = self.s['afinar']
-        self.assertEqual((a['atendido'], a['abierto'], a['foco'], a['origen']), (True, True, 'adv-desde', 'Zona aproximada (±5\u00a0km)'))
+        self.assertEqual((a['atendido'], a['abierto'], a['foco'], a['origen']), (True, True, 'adv-desde', 'Ubicación aproximada'))
         self.assertEqual(self.s['afinarFuera'], {'atendido': False, 'abierto': False})
 
     def test_toca_el_mapa_usa_la_chincheta_y_solo_vale_lo_que_confirma_la_persona(self):
@@ -9088,7 +9092,7 @@ class TestDeDondeADonde349(unittest.TestCase):
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         i18n = texto_i18n()
-        for clave in ('Ubicación actual', 'Zona aproximada (±{d})', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Salgo de aquí', 'Voy aquí', 'Destinos recientes',
+        for clave in ('Ubicación actual', 'Ubicación aproximada', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Salgo de aquí', 'Voy aquí', 'Destinos recientes',
                       'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)

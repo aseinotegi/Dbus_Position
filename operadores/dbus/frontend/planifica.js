@@ -5,6 +5,7 @@ import { nombreLugar } from './cerca.js';
 import { crearOrigenDestino, recordarDestino, sitiosSinConexion, leerDestinos } from './origendestino.js';
 import { paradasValidas, CLAVE_PARADAS } from './tusparadas.js';
 import { leerLS, svgExtremo } from './util.js';
+import { pedirDonde } from './origen.js';
 import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
@@ -217,6 +218,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     pararRevision();
     v.datos = null; v.abierta = -1; v.limites = null;
     $p('#adv-lista').innerHTML = '';
+    $p('#adv-aprox').textContent = ''; $p('#adv-aprox-afinar').hidden = true;
     $p('#adv-honesta').textContent = '';
     $p('#adv-siguiente').hidden = true;
     capaPlan.clearLayers();
@@ -227,6 +229,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
+    $p('#adv-aprox').textContent = v.aprox ? t('Salida desde una ubicación aproximada. Afina para tiempos a pie fiables.') : '';
+    $p('#adv-aprox-afinar').hidden = !v.aprox;
   }
   function pintar(d, aviso) {
     const its = ordenarOpciones(d.itinerarios);          // por llegada; la fila, el detalle y el mapa usan los mismos índices
@@ -245,6 +249,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   }
 
   // La lista envejece (#236): cada 30 s se marcan las que ya no dan tiempo sin cambiar el alto de ninguna fila (la L3 se oculta); ↻ cambia de color
+  // «Afinar» del aviso de la zona aproximada (#368): el mismo camino que el de Cerca, «¿Dónde estás?» en Origen
+  $p('#adv-aprox-afinar').addEventListener('click', () => pedirDonde('afinar'));
   const actualizar = $p('#adv-actualizar'), revision = crearRevision(() => marcarPasadas());
   actualizar.addEventListener('click', async () => {
     if (actualizar.ariaBusy) return;

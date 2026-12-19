@@ -1,13 +1,13 @@
 /* «Desde dónde / A dónde» en Cerca (#349 C, #386). Una sola caja con dos líneas, la misma en reposo y escribiendo, sin nada entre los
    campos. En reposo, debajo, el historial (destinos recientes y paradas guardadas) y las paradas cercanas. Al tocar una línea se escribe:
    la hoja sube entera, la lista y las marcas de Cerca se apartan (ocultas e `inert`) y «‹» (o Atrás, capa `od`) vuelve. Origen dice de dónde
-   sale todo (Cerca y el viaje): «Ubicación actual», «Zona aproximada (±5 km)», el sitio elegido o, vacío, «Desde dónde». Lo elegido en
+   sale todo (Cerca y el viaje): «Ubicación actual», «Ubicación aproximada», el sitio elegido o, vacío, «Desde dónde». Lo elegido en
    Origen es el lugar de Cerca (origen.js), así que se queda al recargar. Con el foco en Origen, dos filas fijas: «Ubicación actual» (con
    posición precisa) y «Elegir en el mapa»; sin ubicación precisa ni lugar, «Elegir en el mapa» también arriba, sobre el mapa.
    Los 5 últimos destinos se guardan solo en el móvil (`plataforma.destinos`) y nunca se envían. El mapa usa la chincheta de frontend-mapa
    (`Chincheta.elegir`, en `window.Chincheta` o con `ponerChincheta`), que solo da un punto al confirmarlo la persona. Lo puro va arriba. */
 import { esc, leerLS } from './util.js';
-import { EVENTO_DONDE, origenDe, claveOrigen, textoPrecision, enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
+import { EVENTO_DONDE, origenDe, claveOrigen, enGipuzkoa, ubicacionUtil, NOMBRE_MAX } from './origen.js';
 import { crearCapaAtras } from './capa.js';
 import { crearBuscaLugar } from './buscalugar.js';
 
@@ -34,7 +34,7 @@ export function recordarDestino(d, almacen = globalThis.localStorage) {
 // Lo que dice el campo Origen. `nombreLugar` viene de cerca.js (traduce los nombres que pone la app)
 export function textoOrigen(o, nombreLugar) {
   if (o.tipo === 'gps') return t('Ubicación actual');
-  if (o.aproximada) return t('Zona aproximada (±{d})', { d: textoPrecision(o.precision) });
+  if (o.aproximada) return t('Ubicación aproximada');                // #368 (plan del estratega); «Afinar» está en Cerca y en el viaje
   if (o.tipo === 'lugar') return nombreLugar(o);
   return '';
 }
