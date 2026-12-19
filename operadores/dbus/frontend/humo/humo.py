@@ -6237,8 +6237,9 @@ PANTALLA_BAJA = 600      # por debajo, basta con que la salida y el destino qued
 
 def comprobar_viaje_costa(nav, base, cache, lengua, ancho, alto, capturas=None):
     """#444-1: sin ubicación, con un viaje calculado y la lista de resultados abierta (sin tocar ninguna opción), la salida y el destino
-    se ven enteros en la franja del mapa entre la cabecera y la hoja; también con una opción abierta. En pantallas de 600 px o más, la
-    franja mide al menos 160 px (como en «¿a dónde vas?»); en las más bajas basta con que los dos marcadores quepan enteros."""
+    se ven enteros en la franja del mapa entre la cabecera y la hoja, sin nada encima (la píldora, la «i», otra marca); también con una
+    opción abierta. En pantallas de 600 px o más, la franja mide al menos 160 px (como en «¿a dónde vas?»); en las más bajas basta con
+    que los dos marcadores quepan enteros."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     fallos, donde = [], f'viaje junto a la costa ({lengua}, {ancho}×{alto}, sin ubicación)'
@@ -6289,11 +6290,21 @@ def comprobar_viaje_costa(nav, base, cache, lengua, ancho, alto, capturas=None):
         m = pag.evaluate(JS_VIAJE_A_LA_VISTA)
         extremos = pag.evaluate("""() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect();
           const cab = r('.cabecera'), hoja = r('#hoja-buses'), arriba = cab && cab.height ? cab.bottom : 0, abajo = hoja && hoja.height ? hoja.top : innerHeight;
+          // ¿Algo encima? ● y ■ no reciben toques (interactive: false), así que elementFromPoint da lo que hay debajo o encima de ellos: el
+          // fondo del mapa o el trazado no tapan; sí la píldora, la «i», cualquier control, una ventana, otra marca o lo de fuera del mapa
+          const mapa = document.querySelector('#mapa');
+          const tapa = (x, y) => { const a = document.elementFromPoint(x, y);
+            if (!a) return null;
+            const o = !mapa.contains(a) ? a : a.closest('.leaflet-control, .leaflet-popup, .leaflet-marker-icon');
+            return o ? (o.id || [...o.classList].filter((c) => !c.startsWith('leaflet-z')).slice(0, 2).join('.') || o.tagName) : null; };
           return [...document.querySelectorAll('.plan-extremo')].map((e) => e.getBoundingClientRect()).filter((b) => b.width)
-            .map((b) => ({ dentro: b.top >= arriba - 1 && b.bottom <= abajo + 1 && b.left >= -1 && b.right <= innerWidth + 1, caja: [b.left, b.top, b.width, b.height].map(Math.round) })); }""")
+            .map((b) => ({ dentro: b.top >= arriba - 1 && b.bottom <= abajo + 1 && b.left >= -1 && b.right <= innerWidth + 1, caja: [b.left, b.top, b.width, b.height].map(Math.round),
+              tapan: [...new Set([[.5, .5], [.25, .25], [.75, .25], [.25, .75], [.75, .75]].map(([fx, fy]) => tapa(b.left + b.width * fx, b.top + b.height * fy)).filter(Boolean))] })); }""")
         franja = m['abajo'] - m['arriba']
         if len(extremos) < 2 or not all(e['dentro'] for e in extremos) or m['fuera']:
             fallos.append(f'{donde}: la salida y el destino no se ven enteros entre la cabecera y la hoja ({paso}): {m}, extremos {extremos}')
+        elif any(e['tapan'] for e in extremos):
+            fallos.append(f'{donde}: la salida o el destino quedan tapados ({paso}): {[e for e in extremos if e["tapan"]]}')
         elif alto >= PANTALLA_BAJA and franja < 160:
             fallos.append(f'{donde}: la franja del mapa con el viaje mide {franja} px, menos de 160 ({paso}): {m}')
         if capturas:

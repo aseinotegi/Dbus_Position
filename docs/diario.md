@@ -7,6 +7,12 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — El humo del viaje junto a la costa mira que nada tape salida y destino (#455)
+
+Idea del revisor de #451: `comprobar_viaje_costa` exige además que ni la píldora, ni la «i», ni la hoja tapen ● y ■
+(`elementFromPoint` en cinco puntos). El revisor lo repitió contra un frontal que no aparta los botones (falla en las
+cuatro ventanas de iPhone) y con el del PR (32 de 32 bien). No cambia la app ni la versión.
+
 ## 19/12/2026 — Bienvenida clara (0.98.15, #452, #446)
 
 frontend-cerca-2. El revisor bloqueó la vuelta 1: el `inert` de la bienvenida chocaba con el de `hoja.js` (#430) al
