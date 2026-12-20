@@ -3,7 +3,7 @@
    Los avisos de los operadores se piden cada 10 min y se pintan donde haya una línea a la vista. */
 import { esc } from './util.js';
 import { GRUPOS } from './paradas.js';
-import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto, conUbicacion } from './salidas.js';
+import { claveFav, colorLinea, estiloPlaca, textoMinutos, etiquetaSalida, textoDistancia, htmlAvisosFicha, avisosDeLinea, apodoLinea, buscaApodo, destinoDelSentido, destinoCorto, conUbicacion, htmlFestivoEstimado } from './salidas.js';
 import { hhmm } from './horarios.js';
 import { DIAS_VENTANA, esBuho, fechaMadrid, repartirBuhos, textoProximo, textoSinServicioHoy } from './buhos.js';
 import { pedirJson, falloDe, htmlEsqueleto, crearNotaFallo } from './carga.js';
@@ -241,7 +241,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
         <div class="vl-texto"><b>${esc(d.nombre || s.destino)}</b><small>${esc([d.operador_nombre, apodoLinea(d)].filter(Boolean).join(' · '))}</small></div>
         <button class="vl-estrella" id="vl-fav" aria-pressed="${fav}" aria-label="${fav ? t('Quitar de favoritas') : t('Añadir a favoritas')}">${ESTRELLA_LLENA}</button>
       </div>
-      ${htmlNotaBuho(d)}
+      ${htmlNotaBuho(d)}${d.servicio_hoy === false ? '' : htmlFestivoEstimado(d)}
       ${htmlAvisosFicha(avisosLinea(d.operador, d.linea))}
       <button class="boton-principal vl-mapa" id="vl-ver-mapa">${t('Ver en el mapa')}</button>
       <details class="vl-plegable" id="vl-paradas"${vl.abierto === 'paradas' ? ' open' : ''}><summary>${t('Todas las paradas y recorrido')}</summary>

@@ -2,6 +2,7 @@
    con el servicio reducido o sin servicio de cada día. El día, la parada y los textos son funciones puras; la carga
    (/api/plan/horario) se pide al abrir el desplegable, no antes, y se guarda por línea y fecha. */
 import { esc } from './util.js';
+import { esFestivoEstimado, textoFestivoEstimado } from './salidas.js';
 
 export const DIAS_SEMANA = { es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], eu: ['ig.', 'al.', 'ar.', 'az.', 'og.', 'or.', 'lr.'],
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -73,14 +74,19 @@ export function crearHorarios({ vl }) {
       `<button role="tab" class="vl-dia ${x.estado}" data-fecha="${x.fecha}" aria-selected="${x.fecha === dia}">${textoDia(x.fecha, hoy)}${
         x.estado === 'normal' ? '' : `<small>${x.estado === 'reducido' ? t('reducido') : t('sin servicio')}</small>`}</button>`).join('')}</div>` : '';
     if (h.error) return `${chips}<p class="vl-nota">${esc(h.error)}</p>`;
-    if (h.estado === 'sin_servicio' || !h.sentidos.length) return `${chips}<p class="vl-aviso-dia">${t('Sin servicio este día.')}</p>`;
+    // #500: el festivo estimado va en el mismo aviso del día (sin servicio, reducido) o solo, si el día es normal. Hoy, si la ficha
+    // ya lo dice arriba (`d` de /linea, de hoy), no se repite
+    const festivo = esFestivoEstimado(h) && !(dia === hoy && d.servicio_hoy !== false && esFestivoEstimado(d));
+    const avisoDia = (texto) => { const x = [texto, festivo && textoFestivoEstimado()].filter(Boolean);
+      return x.length ? `<p class="vl-aviso-dia">${x.join('<br>')}</p>` : ''; };
+    if (h.estado === 'sin_servicio' || !h.sentidos.length) return `${chips}${avisoDia(t('Sin servicio este día.'))}`;
     const sh = h.sentidos.find((x) => x.destino === s.destino) || h.sentidos[0];
     const conHoras = sh.paradas.filter((p) => p.horas.length);
     const cerca = vl.cerca?.sentidos?.find((x) => x.destino === s.destino)?.parada?.id;
     const elegida = paradaElegida(conHoras, vl.paradaHorario, cerca);
-    if (!elegida) return `${chips}<p class="vl-aviso-dia">${t('Sin servicio este día.')}</p>`;
+    if (!elegida) return `${chips}${avisoDia(t('Sin servicio este día.'))}`;
     const normal = Math.max(...dias.map((x) => x.salidas));
-    const aviso = h.estado === 'reducido' ? `<p class="vl-aviso-dia">${t('Servicio reducido. {n} salidas (un día normal, {m}).', { n: h.salidas ?? dias.find((x) => x.fecha === h.fecha)?.salidas, m: normal })}</p>` : '';
+    const aviso = avisoDia(h.estado === 'reducido' ? t('Servicio reducido. {n} salidas (un día normal, {m}).', { n: h.salidas ?? dias.find((x) => x.fecha === h.fecha)?.salidas, m: normal }) : '');
     const esHoy = dia === hoy;
     const proxima = indiceProxima(elegida.horas, hhmmAhora, esHoy);
     return `${chips}${aviso}

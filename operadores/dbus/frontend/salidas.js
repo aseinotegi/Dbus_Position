@@ -100,3 +100,8 @@ export const htmlAvisosTarjeta = (lista) => (lista.length ? `<details class="avi
 export const avisosDeLinea = (avisos, op, linea) => avisos.filter((a) => (a.operador === op || a.grupo === op) && a.lineas.includes(linea));
 export const avisosDeParada = (avisos, ids, lineas) => avisos.filter((a) => a.paradas.some((p) => ids.includes(p))
   || lineas.some(([g, l]) => a.grupo === g && a.lineas.includes(l)));
+// #500: un festivo que el operador no marca en su GTFS se lee con su horario de domingo (`servicio_estimado: 'festivo'` en /horario,
+// /linea y, cuando llegue, /parada y /planificar, arriba o en cada línea o tramo). Es una estimación nuestra y se dice siempre
+export const esFestivoEstimado = (...xs) => xs.flat().some((x) => x?.servicio_estimado === 'festivo');
+export const textoFestivoEstimado = () => t('Festivo. Horario estimado con el de domingo; el operador puede cambiarlo.');
+export const htmlFestivoEstimado = (...xs) => (esFestivoEstimado(...xs) ? `<p class="vl-aviso-dia">${textoFestivoEstimado()}</p>` : '');
