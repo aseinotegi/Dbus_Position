@@ -12,6 +12,8 @@ import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 
+from ..red_de_transporte import festivos
+
 MEDIANOCHE_AL_FINAL_S = 60     # con ``medianoche_al_final``: arranque antes de las 00:01 = 24:00 del día de servicio
 
 DIAS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
@@ -39,20 +41,36 @@ def segundos(hora):
     return int(h) * 3600 + int(m) * 60 + int(s)
 
 
-def servicios_activos(zf, dia: date):
-    """service_id que circulan ``dia`` según calendar.txt y calendar_dates.txt."""
-    clave = dia.strftime('%Y%m%d')
-    activos = set()
-    for c in filas(zf, 'calendar.txt'):
-        if c.get('start_date', '') <= clave <= c.get('end_date', '') and c.get(DIAS[dia.weekday()]) == '1':
-            activos.add(c['service_id'])
+def calendario(zf):
+    """(calendario, excepciones) de calendar.txt y calendar_dates.txt, en la forma de ``festivos.servicios_del_dia``."""
+    cal = {c['service_id']: (''.join('1' if c.get(d) == '1' else '0' for d in DIAS), c.get('start_date', ''),
+                             c.get('end_date', ''))
+           for c in filas(zf, 'calendar.txt') if c.get('service_id')}
+    excepciones = {}
     for c in filas(zf, 'calendar_dates.txt'):
-        if c.get('date') == clave:
+        if c.get('date'):
+            mas, menos = excepciones.setdefault(c['date'], ([], []))
             if c.get('exception_type') == '1':
-                activos.add(c['service_id'])
+                mas.append(c.get('service_id'))
             elif c.get('exception_type') == '2':
-                activos.discard(c['service_id'])
-    return activos
+                menos.append(c.get('service_id'))
+    return cal, excepciones
+
+
+def servicio_del_dia(zf, dia: date):
+    """(service_id que circulan ``dia``, estimado): la regla común de ``festivos`` (#494)."""
+    return festivos.servicios_del_dia(*calendario(zf), dia)
+
+
+def servicios_activos(zf, dia: date):
+    """service_id que circulan ``dia`` según calendar.txt y calendar_dates.txt (y los festivos, #494)."""
+    return servicio_del_dia(zf, dia)[0]
+
+
+def servicio_estimado(ruta_zip, dia: date):
+    """``'festivo'`` si ``dia`` se lee con el servicio de domingo porque el operador no marca ese festivo; si no, None."""
+    with zipfile.ZipFile(ruta_zip) as zf:
+        return servicio_del_dia(zf, dia)[1]
 
 
 def ultimo_por_carpeta(raiz):
@@ -112,7 +130,9 @@ def leer(ruta_zip, dia: date, dentro, medianoche_al_final=False):
             rutas[r['route_id']] = {'linea': r.get('route_short_name') or r.get('route_long_name') or r['route_id'],
                                     'nombre': r.get('route_long_name', ''), 'modo': MODOS.get(tipo, 'bus'),
                                     'color': r.get('route_color') or None}
-        hoy, ayer = servicios_activos(zf, dia), servicios_activos(zf, dia - timedelta(days=1))
+        cal = calendario(zf)
+        hoy = festivos.servicios_del_dia(*cal, dia)[0]
+        ayer = festivos.servicios_del_dia(*cal, dia - timedelta(days=1))[0]
         viajes = {}
         for t in filas(zf, 'trips.txt'):
             sid = t.get('service_id')

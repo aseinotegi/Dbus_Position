@@ -29,7 +29,7 @@ RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 7                                      # 7: Dbus a las 00:00 = 24:00 (#479); 6: trazados de tren (#240)
+VERSION = 8                                      # 8: festivos con servicio de domingo (#494); 7: Dbus 00:00 (#479)
 
 # Feeds que escriben «00:00» en vez de «24:00» los viajes que arrancan a medianoche al final del día (#479)
 MEDIANOCHE_AL_FINAL = {'dbus'}
@@ -53,9 +53,12 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
     def dentro(lat, lon):
         return la0 <= lat <= la1 and lo0 <= lon <= lo1
 
-    paradas, patrones, operadores, trazados = {}, [], {}, {}
+    paradas, patrones, operadores, trazados, estimados = {}, [], {}, {}, {}
     for carpeta, (servicio, ruta) in sorted(feeds.items()):
         p, rutas, viajes = gtfs.leer(ruta, dia, dentro, medianoche_al_final=carpeta in MEDIANOCHE_AL_FINAL)
+        estimado = gtfs.servicio_estimado(ruta, dia)
+        if estimado:
+            estimados[carpeta] = estimado          # festivo que el operador no marca: su servicio de domingo (#494)
         avisar(f'  {carpeta:30} {len(viajes):6} viajes en la zona')
         if not viajes:
             continue
@@ -90,6 +93,7 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
         p['modos'] = sorted(p['modos'])
     transbordos = calcular_transbordos(paradas)
     red = {'version': VERSION, 'fecha': dia.isoformat(), 'zona': list(zona), 'operadores': operadores,
+           'servicio_estimado': estimados,
            'parametros': {'radio_m': RADIO_M, 'rodeo': RODEO, 'velocidad_pie_ms': VELOCIDAD_PIE,
                           'margen_transbordo_s': MARGEN_TRANSBORDO_S},
            'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos, 'trazados': trazados}
