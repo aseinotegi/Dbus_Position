@@ -58,7 +58,10 @@ const topo = it([pie('11:00', '11:04', 4, 300, 'origen', 'Intxaurrondo'), acceso
 const todas = [comoda, alcanzada, ya];
 const fila = (x) => v.htmlFila(x, 0, todas);
 console.log(JSON.stringify({
-  etiquetas: Object.fromEntries(['menos_a_pie', 'cercana', 'mas_rapida', 'sale_ya', 'intermedia', 'a_pie', 'otra_cosa'].map((rol) => [rol, tres(() => v.etiquetaOpcion({ ...comoda, rol }))])),
+  // «intermedia», en una lista donde lo es de verdad (#503): otra llega antes (alcanzada) y otra anda menos (lenta), ninguna mejor en las dos
+  etiquetas: Object.fromEntries(['menos_a_pie', 'cercana', 'mas_rapida', 'sale_ya', 'intermedia', 'a_pie', 'otra_cosa'].map((rol) => [rol, tres(() => {
+    const x = { ...comoda, rol }, lenta = it([pie('11:20', '11:21', 1, 70, 'origen', 'Txara II'), bus('11:21', '11:45', '33', 'Txara II', 'Gros')]);
+    return v.etiquetaOpcion(x, rol === 'intermedia' ? [x, alcanzada, lenta] : [x]); })])),
   // la etiqueta de la API («la más rápida») ya no manda cuando hay `rol`
   conAmbas: v.etiquetaOpcion({ ...comoda, etiqueta: 'la más rápida' }, todas),
   l3: tres(() => pieza(fila(alcanzada), 'adv-llega')),
@@ -241,8 +244,10 @@ class TestMenosAPieVeraz486(unittest.TestCase):
         self.assertTrue(m['es'][1].startswith('Desde cerca 10 min a pie 790 m'), m['es'][1])
         self.assertTrue(m['eu'][0].startswith('Lehenago iristen da '), m['eu'][0])
         self.assertTrue(m['en'][0].startswith('Arrives first '), m['en'][0])
-        self.assertEqual(self.r['menosAPieEmpate'], 'Equilibrada', 'si otra llega en el mismo minuto, no «Llega antes»')
-        self.assertEqual(self.r['menosAPieSinLlegarAntes'], 'Equilibrada', 'otra anda menos y otra llega antes: «Equilibrada»')
+        # #503: la cercana llega en el mismo minuto (o antes) y anda menos: es mejor en las dos cosas, así que la primera no es «Llega
+        # antes» ni «Equilibrada» (antes decía «Equilibrada» y no era verdad): sin etiqueta
+        self.assertEqual(self.r['menosAPieEmpate'], '', 'si otra llega en el mismo minuto y anda menos, ni «Llega antes» ni «Equilibrada»')
+        self.assertEqual(self.r['menosAPieSinLlegarAntes'], '', 'si otra anda menos y llega antes, «Equilibrada» no es verdad')
 
     def test_primera_cercana_y_mas_rapida_la_primera_es_equilibrada(self):
         # lunes 12:23, del recuento del revisor: con el acceso, la primera anda 25 min, la cercana 16 y llega después, la más rápida 27 y

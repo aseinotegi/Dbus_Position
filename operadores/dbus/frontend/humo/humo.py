@@ -5697,6 +5697,8 @@ def main(argv=None) -> int:
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
             for ancho, grande in ((a.ancho, False), (1280, False), (360, True)):    # #486: etiqueta por rol, lo andado y el bus alcanzado
                 fallos += comprobar_opciones_486(nav, base, cache, a.lengua, ancho, a.capturas, grande)
+            for ancho, grande in ((a.ancho, False), (1280, False), (360, True)):    # #503: opciones de ruta y «Llegar a las…»
+                fallos += comprobar_opciones_503(nav, base, cache, a.lengua, ancho, a.capturas, grande)
             for viaje in ('topo', 'sagues'):        # #486: entrar y salir del Topo; Sagüés, una sola opción
                 fallos += comprobar_opciones_486(nav, base, cache, a.lengua, a.ancho, a.capturas, viaje=viaje)
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
@@ -8312,12 +8314,17 @@ def esperado_486(plan):
                 (it['rol'] == 'sale_ya' and any(_min486(x['salida']) <= _min486(it['salida']) for x in otras)):
             f['etq'] = ''
     # «menos_a_pie», comparada con toda la lista (revisor de #487): nadie anda menos → «Menos a pie»; alguna anda menos y ninguna llega
-    # antes → «Llega antes»; alguna anda menos y otra llega antes → «Equilibrada»
+    # antes → «Llega antes»; si no, «Equilibrada» solo si lo es (#503: otra llega antes, otra anda menos y ninguna es mejor o igual en las
+    # dos cosas); si no lo es, sin etiqueta. «intermedia», igual
     for f, it in zip(filas, plan['itinerarios']):
-        if it['rol'] == 'menos_a_pie':
-            otras = [(g, x) for g, x in zip(filas, plan['itinerarios']) if x is not it]
-            if any(g['min'] + g['estacion'] < f['min'] + f['estacion'] for g, _ in otras):
-                f['etq'] = 'Equilibrada' if any(_min486(x['llegada']) <= _min486(it['llegada']) for _, x in otras) else 'Llega antes'
+        otras = [(g, x) for g, x in zip(filas, plan['itinerarios']) if x is not it]
+        anda, llega = f['min'] + f['estacion'], _min486(it['llegada'])
+        equilibrada = any(_min486(x['llegada']) < llega for _, x in otras) and any(g['min'] + g['estacion'] < anda for g, _ in otras) and \
+            not any(_min486(x['llegada']) <= llega and g['min'] + g['estacion'] <= anda for g, x in otras)
+        if it['rol'] == 'menos_a_pie' and any(g['min'] + g['estacion'] < anda for g, _ in otras):
+            f['etq'] = 'Equilibrada' if equilibrada else '' if any(_min486(x['llegada']) <= llega for _, x in otras) else 'Llega antes'
+        elif it['rol'] == 'intermedia':
+            f['etq'] = 'Equilibrada' if equilibrada else ''
     return filas
 
 
@@ -8424,6 +8431,164 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
                 pag.evaluate(f"document.querySelector('#adv-det-{abrir} li.adv-acceso').scrollIntoView({{ block: 'start' }})")
             if capturas:
                 pag.screenshot(path=f'{nombre}-2-detalle.png')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        if capturas:
+            pag.screenshot(path=f'{nombre}-error.png')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grande=False):
+    """#503 (dirección): «Opciones» abre un grupo de radio con «Mejor ruta» marcada; elegir «Menos transbordos» lo pide (`criterio`), cierra,
+    pone «✓ Menos transbordos» en la fila de la hora (dentro de la pantalla, 44 px) y ninguna etiqueta dice «Equilibrada»; al volver a abrir
+    la app sigue elegido; tocar el botón lo quita. «Llegar a las…» pide `llegada` y no `hora`, y la nota dice «Llegar antes de las 12:00»."""
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    plan = PLANES_486['zurriola']
+    alto = 844 if ancho < 900 else 800
+    fallos, donde = [], f'opciones de ruta ({lengua}, {ancho}×{alto}{", texto grande" if grande else ""})'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    o, h = plan['desde'], plan['hasta']
+    destino = {'valor': f'{h["lat"]},{h["lon"]}', 'nombre': h['nombre'], 'municipio': 'Donostia', 'tipo': 'calle', 'lat': h['lat'], 'lon': h['lon']}
+    pedidas = []
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        cuerpo = SALIDAS.get(ruta)
+        if ruta == '/api/plan/lugares':
+            cuerpo = {'lugares': [destino]}
+        elif ruta == '/api/plan/planificar':
+            pedidas.append(q)
+            criterio = q.get('criterio', 'mejor')
+            # el contrato: con otro criterio, los roles que no casan no vienen (aquí, «intermedia»)
+            its = [x if criterio == 'mejor' or x['rol'] != 'intermedia' else {k: v for k, v in x.items() if k != 'rol'} for x in plan['itinerarios']]
+            cuerpo = {**plan, 'itinerarios': its, 'fecha': q.get('fecha'), 'criterio': criterio, 'modo': 'llegada' if 'llegada' in q else 'salida',
+                      **({'llegada_max': q['llegada']} if 'llegada' in q else {})}
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=ancho < 900, has_touch=ancho < 900, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': o['lat'], 'longitude': o['lon'], 'accuracy': 20}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    hh, mm = map(int, plan['hora'].split(':'))
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, hh, mm, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""if (!sessionStorage.getItem('humo503')) {{ sessionStorage.setItem('humo503', '1'); localStorage.setItem('plataforma.idioma', '{lengua}');
+      localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
+      {"localStorage.setItem('plataforma.textoGrande', 'si');" if grande else ''} }}""")
+    pulsar = (lambda sel: tocar(pag, sel)) if ancho < 900 else pag.click
+    nombre = f'{capturas}/frontend-cerca-503-{lengua}-{ancho}{"-grande" if grande else ""}'
+    ev = pag.evaluate
+    # Lo de la fila de la hora, dentro de la pantalla y sin montarse; el botón del filtro, de 44 px y con su nombre para el lector
+    fila_js = """() => { const r = (s) => { const e = document.querySelector(s); if (!e || !e.checkVisibility()) return null; const c = e.getBoundingClientRect();
+        return { l: Math.round(c.left), r: Math.round(c.right), t: Math.round(c.top), b: Math.round(c.bottom), h: Math.round(c.height) }; };
+      const f = document.querySelector('#adv-filtro');
+      return { hora: r('#adv-hora-menu summary'), op: r('#adv-ruta-menu summary'), filtro: r('#adv-filtro'), recargar: r('#adv-actualizar'), ancho: innerWidth,
+        texto: f.hidden ? '' : f.innerText.replace(/\\s+/g, ' ').trim(), nombre: f.getAttribute('aria-label'),
+        etiquetas: [...document.querySelectorAll('#adv-lista .adv-etiqueta')].map((e) => e.textContent), nota: document.querySelector('#adv-nota').textContent,
+        chip: document.querySelector('#adv-hora-texto').textContent }; }"""
+
+    def abrir_viaje():
+        pag.goto(f'{base}/index.html', wait_until='load')
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+        pulsar('.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.wait_for_function("document.querySelector('#adv-desde').value === t('Ubicación actual')", timeout=8000)
+        pag.fill('#adv-hasta', 'dest')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        pulsar('#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("document.querySelectorAll('#adv-lista .adv-fila').length === 3", timeout=8000)
+        pag.wait_for_timeout(500)
+
+    def dentro(f, que):
+        for k in ('hora', 'op', 'filtro', 'recargar'):
+            c = f.get(k)
+            if c and (c['l'] < 0 or c['r'] > f['ancho'] + 1):
+                fallos.append(f'{donde}: {que}: «{k}» se sale de la pantalla ({c}, ancho {f["ancho"]})')
+
+    try:
+        abrir_viaje()
+        f = ev(fila_js)
+        if 'criterio' in pedidas[-1] or f['filtro']:
+            fallos.append(f'{donde}: de entrada, «Mejor ruta» pide como siempre (sin `criterio`) y sin filtro ({pedidas[-1]}, {f["filtro"]})')
+        dentro(f, 'de entrada')
+        if capturas:
+            pag.screenshot(path=f'{nombre}-1-lista.png')
+        pulsar('#adv-ruta-menu summary')
+        pag.wait_for_timeout(250)
+        menu = ev("""() => [...document.querySelectorAll('#adv-ruta .adv-ruta-op')].map((l) => { const c = l.getBoundingClientRect(), k = l.querySelector('.adv-check');
+            return { valor: l.querySelector('input').value, marcado: l.querySelector('input').checked, check: getComputedStyle(k).visibility === 'visible',
+                     alto: Math.round(c.height), dentro: c.left >= 0 && c.right <= innerWidth + 1 && c.bottom <= innerHeight + 1 }; })""")
+        if [m['valor'] for m in menu] != ['mejor', 'transbordos', 'a_pie', 'llegada'] or [m['marcado'] for m in menu] != [True, False, False, False] \
+                or [m['check'] for m in menu] != [True, False, False, False] or any(m['alto'] < 44 or not m['dentro'] for m in menu):
+            fallos.append(f'{donde}: el desplegable de opciones no tiene las cuatro, con el check solo en «Mejor ruta», de 44 px y a la vista ({menu})')
+        if ev("document.querySelector('#adv-ruta legend').textContent") != ev("t('Opciones de ruta')"):
+            fallos.append(f'{donde}: el grupo de radio no se llama «Opciones de ruta»')
+        if capturas:
+            pag.screenshot(path=f'{nombre}-2-opciones.png')
+        n = len(pedidas)
+        pulsar('#adv-ruta .adv-ruta-op:nth-of-type(2)')
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 3 && !document.querySelector('#adv-filtro').hidden", arg=n, timeout=8000)
+        pag.wait_for_timeout(400)
+        f = ev(fila_js)
+        nombre_filtro = ev("t('Menos transbordos')")
+        if len(pedidas) <= n or pedidas[-1].get('criterio') != 'transbordos':
+            fallos.append(f'{donde}: elegir «Menos transbordos» no lo pide ({pedidas[n:]})')
+        if ev("document.querySelector('#adv-ruta-menu').open"):
+            fallos.append(f'{donde}: al elegir con un toque el desplegable no se cierra')
+        if not f['filtro'] or f['filtro']['h'] < 44 or nombre_filtro not in f['texto'] or not f['texto'].startswith('✓') \
+                or f['nombre'] != ev("(x) => t('Quitar el filtro {x}', { x })", nombre_filtro):
+            fallos.append(f'{donde}: falta «✓ {nombre_filtro}» de 44 px con su nombre para el lector ({f})')
+        if ev("t('Equilibrada')") in f['etiquetas']:
+            fallos.append(f'{donde}: con un filtro, una opción dice «Equilibrada» ({f["etiquetas"]})')
+        dentro(f, 'con el filtro')
+        if capturas:
+            pag.screenshot(path=f'{nombre}-3-filtro.png')
+        # Al volver a abrir la app, la elección sigue y se pide con ella
+        abrir_viaje()
+        f = ev(fila_js)
+        if pedidas[-1].get('criterio') != 'transbordos' or not f['filtro']:
+            fallos.append(f'{donde}: al volver a abrir la app no se recuerda «Menos transbordos» ({pedidas[-1]}, {f["filtro"]})')
+        n = len(pedidas)
+        pulsar('#adv-filtro')
+        pag.wait_for_function("document.querySelector('#adv-filtro').hidden && document.querySelectorAll('#adv-lista .adv-fila').length === 3", timeout=8000)
+        if len(pedidas) <= n or 'criterio' in pedidas[-1] or ev("localStorage.getItem('plataforma.criterioRuta')") is not None:
+            fallos.append(f'{donde}: tocar el filtro no lo quita o no vuelve a pedir la mejor ruta ({pedidas[n:]})')
+        if ev("document.activeElement === document.querySelector('#adv-ruta-menu summary')") is not True:
+            fallos.append(f'{donde}: al quitar el filtro el foco se pierde (debe ir a «Opciones»)')
+        # Llegar a las 12:00
+        pulsar('#adv-hora-menu summary')
+        pulsar('#adv [data-cuando="llegada"]')
+        pag.wait_for_selector('#adv-elegir:not([hidden]) .adv-dias button', timeout=3000)
+        if ev("document.querySelector('#adv-hora-etq').textContent") != ev("t('Hora de llegada')"):
+            fallos.append(f'{donde}: con «Llegar a las…» el campo no dice «Hora de llegada»')
+        pag.fill('#adv-hora', '12:00')
+        pag.wait_for_function("(x) => document.querySelector('#adv-nota').textContent.includes(x)", arg=ev("t('Llegar antes de las {h}', { h: '12:00' })"), timeout=8000)
+        if capturas:
+            pag.screenshot(path=f'{nombre}-4-llegada-menu.png')
+        q = pedidas[-1]
+        if q.get('llegada') != '12:00' or 'hora' in q or q.get('fecha') != hoy.isoformat():
+            fallos.append(f'{donde}: «Llegar a las 12:00» debe pedir `llegada=12:00` de hoy y no `hora` ({q})')
+        pulsar('#adv-hora-listo')
+        pag.wait_for_timeout(400)
+        f = ev(fila_js)
+        if ev("t('Llegada')") not in f['chip'] or '12:00' not in f['chip']:
+            fallos.append(f'{donde}: la hora no dice que es de llegada («{f["chip"]}»)')
+        dentro(f, 'con la llegada')
+        if capturas:
+            pag.screenshot(path=f'{nombre}-5-llegada.png')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
         if capturas:

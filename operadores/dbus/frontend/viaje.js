@@ -28,11 +28,13 @@ export const MINUTOS_CUANDO = { ahora: 0, 30: 30, 60: 60 };
 
 // Lo que se pide al planificador. Con «Salir a las…», una hora que ya ha pasado hoy salta a mañana (`salto`, para decirlo)
 // y un día que ya pasó (la app abierta desde ayer) cuenta como hoy
+// #503: «Llegar a las…» (`llegada`) es lo mismo con la hora de llegada: el momento lleva `llegada: true` y se pide `llegada` en vez de `hora`
+export const conHora = (cuando) => cuando === 'elegir' || cuando === 'llegada';
 export function momentoPedido(cuando, ahora, eleccion) {
-  if (cuando !== 'elegir' || !eleccion) return { ...sumarMin(ahora, MINUTOS_CUANDO[cuando] ?? 0), salto: false };
-  const fecha = eleccion.fecha < ahora.fecha ? ahora.fecha : eleccion.fecha;
-  if (fecha === ahora.fecha && aMin(eleccion.hora) < aMin(ahora.hora)) return { fecha: sumarDias(fecha, 1), hora: eleccion.hora, salto: true };
-  return { fecha, hora: eleccion.hora, salto: false };
+  if (!conHora(cuando) || !eleccion) return { ...sumarMin(ahora, MINUTOS_CUANDO[cuando] ?? 0), salto: false };
+  const fecha = eleccion.fecha < ahora.fecha ? ahora.fecha : eleccion.fecha, llegada = cuando === 'llegada' ? { llegada: true } : {};
+  if (fecha === ahora.fecha && aMin(eleccion.hora) < aMin(ahora.hora)) return { fecha: sumarDias(fecha, 1), hora: eleccion.hora, salto: true, ...llegada };
+  return { fecha, hora: eleccion.hora, salto: false, ...llegada };
 }
 // «Ver el primero del día siguiente»: el día después del pedido desde las 00:00 (los búhos de esa madrugada cuentan); null si se sale de los 7 días
 export function primeroDelDiaSiguiente(momento, hoy) {
@@ -48,7 +50,9 @@ export function textoMomento(momento, hoy) {
 // que dice Privacidad («redondeada a unos 10 m», Q17). Un id (parada, lugar) va tal cual
 const COORDS = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
 export const redondearValor = (x) => { const c = COORDS.exec(String(x ?? '')); return c ? `${+(+c[1]).toFixed(4)},${+(+c[2]).toFixed(4)}` : x; };
-export const consultaPlan = (desde, hasta, m) => new URLSearchParams({ desde: redondearValor(desde), hasta: redondearValor(hasta), fecha: m.fecha, hora: m.hora }).toString();
+// #503: con «Llegar a las…», `llegada` en lugar de `hora` (nunca las dos: la API da 422); `criterio`, solo si no es el de siempre («mejor»)
+export const consultaPlan = (desde, hasta, m, criterio = 'mejor') => new URLSearchParams({ desde: redondearValor(desde), hasta: redondearValor(hasta), fecha: m.fecha,
+  ...(m.llegada ? { llegada: m.hora } : { hora: m.hora }), ...(criterio && criterio !== 'mejor' ? { criterio } : {}) }).toString();
 // Cuánto esperar antes de volver a pedir un día que se está preparando (Retry-After, entre 3 y 30 s; sin cabecera, 10)
 export const esperaReintento = (cabecera) => { const s = Number(cabecera); return Number.isFinite(s) && s > 0 ? Math.min(30, Math.max(3, s)) : 10; };
 
@@ -156,15 +160,25 @@ export function textoAlcance(it) {
 //   ninguna otra anda menos → «Menos a pie»; alguna anda menos y todas llegan después → «Llega antes»; alguna anda menos y otra llega
 //   antes → «Equilibrada»
 const minutosAndados = (it) => { const a = andado(it); return a.min + a.estacion; };
-function etiquetaMenosAPie(it, todas) {
+function etiquetaMenosAPie(it, todas, criterio) {
   const otras = todas.filter((x) => x !== it), anda = minutosAndados(it);
   if (!otras.some((x) => minutosAndados(x) < anda)) return t(ROLES.menos_a_pie);
-  return otras.some((x) => aMin(x.llegada) <= aMin(it.llegada)) ? t(ROLES.intermedia) : t('Llega antes');      // «Llega antes», estrictamente
+  if (!otras.some((x) => aMin(x.llegada) <= aMin(it.llegada))) return t('Llega antes');      // «Llega antes», estrictamente
+  return equilibrada(it, todas, criterio) ? t(ROLES.intermedia) : '';
+}
+// #503: «Equilibrada» solo si lo es frente a TODA la lista: otra llega antes, otra anda menos y ninguna es mejor o igual en las dos cosas.
+// Con un filtro puesto (otro criterio que «mejor»), nunca: la lista va por ese criterio y «equilibrada» lo contradice
+export function equilibrada(it, todas, criterio = 'mejor') {
+  if (criterio && criterio !== 'mejor') return false;
+  const otras = todas.filter((x) => x !== it), anda = minutosAndados(it), llega = aMin(it.llegada);
+  return otras.some((x) => aMin(x.llegada) < llega) && otras.some((x) => minutosAndados(x) < anda)
+    && !otras.some((x) => aMin(x.llegada) <= llega && minutosAndados(x) <= anda);
 }
 // La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe).
 // «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad
-export function etiquetaOpcion(it, todas = [it], ya = null, momento = null) {
-  if (tieneRol(it) && it.rol === 'menos_a_pie') return etiquetaMenosAPie(it, todas);
+export function etiquetaOpcion(it, todas = [it], ya = null, momento = null, criterio = 'mejor') {
+  if (tieneRol(it) && it.rol === 'menos_a_pie') return etiquetaMenosAPie(it, todas, criterio);
+  if (it.rol === 'intermedia') return equilibrada(it, todas, criterio) ? t(ROLES.intermedia) : '';
   // «Más rápida» solo si llega antes que todas las demás de la lista; «Sale ya»/«Sale antes» solo si sale antes que todas (probador de
   // #488: Antiguo → Ondarreta, un bus «Más rápida» que llegaba después de ir andando). Si no, sin etiqueta
   const otras = todas.filter((x) => x !== it);
@@ -195,7 +209,7 @@ const punto = '<span class="adv-sep" aria-hidden="true">·</span>';
 //   11:03 – 11:22          19 min ›     salida de casa – llegada · duración
 //   [T1] 11:18 · Kontxa-Zentroa          placas en orden · hora y parada del primer vehículo
 //   (Llega antes) 15 min a pie · horario  etiqueta · total a pie · en directo u horario
-export function htmlFila(it, i, todas = [it], aprox = false, momento = null, ya = null) {
+export function htmlFila(it, i, todas = [it], aprox = false, momento = null, ya = null, criterio = 'mejor') {
   const v = tramosVehiculo(it), hora = horas(momento?.hora ?? it.salida);
   const abre = `<button type="button" class="adv-fila" id="adv-fila-${i}" data-i="${i}" aria-expanded="false" aria-controls="adv-det-${i}">`;
   const cierra = `<span class="chev" aria-hidden="true">›</span></button>
@@ -204,7 +218,7 @@ export function htmlFila(it, i, todas = [it], aprox = false, momento = null, ya 
   if (!v.length) {
     // Con `aprox`, solo «A pie»: ni duración, ni metros, ni «llegas» (la hora menos ahora daría la duración que no se sabe; revisor de #434)
     const m = it.caminando_m ?? (it.tramos || []).reduce((s, x) => s + (Number(x.metros) || 0), 0);
-    const etq = etiquetaOpcion(it, todas, ya, momento);      // #486: con `rol`, también la de solo andar dice por qué está
+    const etq = etiquetaOpcion(it, todas, ya, momento, criterio);      // #486: con `rol`, también la de solo andar dice por qué está
     return `${abre}<span class="adv-hora"><span class="adv-rango">${t('A pie')}</span>${aprox ? '' : dura}</span>
       <span class="adv-que">${aprox ? '' : `${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span>`}</span>${
       etq ? `<span class="adv-llega"><span class="adv-etiqueta">${esc(etq)}</span></span>` : ''}${cierra}`;
@@ -220,7 +234,7 @@ export function htmlFila(it, i, todas = [it], aprox = false, momento = null, ya 
   // Con `aprox`, tampoco el total a pie: solo quedaría el último tramo y se leía como el total (probador, #446)
   // #486: con `rol`, lo andado en minutos y metros («Más rápida · 18 min a pie · 1,3 km») y, si se alcanza el bus más adelante, por qué
   // El acceso a las estaciones, aparte («+6 min estación»): así los minutos a pie cuadran con los metros (revisor de #487)
-  const etq = etiquetaOpcion(it, todas, aprox ? null : ya, momento), a = andado(it);
+  const etq = etiquetaOpcion(it, todas, aprox ? null : ya, momento, criterio), a = andado(it);
   const pie = aprox ? 0 : a.min, m = tieneRol(it) && a.m && pie > 0 ? metros(a.m) : '';
   const pies = [etq && `<span class="adv-etiqueta">${esc(etq)}</span>`, pie > 0 && `<span class="adv-pieza">${esc(t('{n} min a pie', { n: pie }))}</span>`,
     m && `<span class="adv-pieza">${esc(m)}</span>`, a.estacion > 0 && `<span class="adv-pieza">${esc(t('+{n} min estación', { n: a.estacion }))}</span>`,
@@ -245,7 +259,7 @@ export function salidaPasada(it, momento, ahora, aprox = false) {
 export const hayQueRevisar = (momento, ahora) => !!momento && !!ahora && momento.fecha <= sumarDias(ahora.fecha, 1);
 // «Actualizar» con «Salir a las…» cuyo momento (día y hora) ya pasó, pide desde ahora. Pedirlo igual saltaría a mañana (hoy) o
 // pediría esta noche lo de anoche (elegido ayer a las 23:30 y actualizado a las 00:05: momentoPedido lleva un día pasado a hoy)
-export const cuandoAlActualizar = (cuando, ahora, eleccion) => (cuando === 'elegir' && eleccion
+export const cuandoAlActualizar = (cuando, ahora, eleccion) => (conHora(cuando) && eleccion
   && `${eleccion.fecha} ${eleccion.hora}` < `${ahora.fecha} ${ahora.hora}` ? 'ahora' : cuando);
 // La revisión periódica: como mucho un intervalo vivo; `arrancar(false)` y `parar()` no dejan ninguno
 export function crearRevision(revisar, cada = REVISION_MS, reloj = globalThis) {

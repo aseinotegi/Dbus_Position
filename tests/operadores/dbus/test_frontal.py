@@ -6779,13 +6779,15 @@ class TestFilasViaje234(unittest.TestCase):
     def test_la_lista_ordenada_es_la_que_usan_la_fila_el_detalle_y_el_mapa(self):
         # Tras reordenar, al tocar una fila se abre esa opción: pintar guarda la lista ordenada y alternar(i) la usa
         js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
-        cuerpo = re.search(r'function pintar\(d, aviso\) \{(.*?)\n  \}', js, re.S).group(1)
-        self.assertIn('const its = ordenarOpciones(d.itinerarios);', cuerpo)
+        m = re.search(r'function pintar\(d, aviso, criterio\) \{(.*?)\n  \}', js, re.S)
+        self.assertIsNotNone(m, '#503: pintar recibe el criterio con el que se pidió')
+        cuerpo = m.group(1)
+        self.assertIn('const its = hecho.llegada ? ordenarOpciones(d.itinerarios) : [];', cuerpo, '#503: sin `modo: "llegada"`, nada')
         self.assertIn('v.datos = { ...d, itinerarios: its };', cuerpo)
         self.assertIn('pintarFilas();', cuerpo, '#400: las filas, en una función que también usa el cambio de idioma')
         filas = re.search(r'function pintarFilas\(\) \{(.*?)\n  \}', js, re.S).group(1)
         self.assertIn('const its = v.datos.itinerarios;', filas, 'las filas salen de la lista ordenada que guarda pintar')
-        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento, ya)}</li>`)', filas)
+        self.assertIn('its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento, ya, v.criterio)}</li>`)', filas)
         self.assertIn('htmlDetalle(v.datos.itinerarios[i]', js)
         self.assertIn('dibujar(v.datos.itinerarios[i])', js)
 
@@ -9095,7 +9097,7 @@ class TestDeDondeADonde349(unittest.TestCase):
         js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
         self.assertIn("globalThis.addEventListener?.('garaiz:idioma'", js, '#400: «Salir ahora», la nota y las opciones, en la lengua nueva')
         oyente = js[js.index("globalThis.addEventListener?.('garaiz:idioma'"):]
-        for pieza in ('titulo()', 'pintarCuando()', 'nota(v.nota)', 'pintarFilas()', 'pintarDetalle(v.abierta)', 'marcarPasadas()'):
+        for pieza in ('titulo()', 'pintarCuando()', 'nota(v.nota, v.cuenta)', 'pintarFilas()', 'pintarDetalle(v.abierta)', 'marcarPasadas()'):
             self.assertIn(pieza, oyente, pieza)
         self.assertNotIn('buscar(', oyente.split('});')[0], 'sin volver a pedir el plan')
         self.assertNotRegex(js, r"nota\(t\(", 'cada nota se da como función, para poder reescribirla')

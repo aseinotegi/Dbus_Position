@@ -328,14 +328,30 @@
                       <button type="button" data-cuando="30" aria-pressed="false" aria-label="Dentro de 30 minutos">+30 min</button>
                       <button type="button" data-cuando="60" aria-pressed="false" aria-label="Dentro de 1 hora">+1 h</button>
                       <button type="button" data-cuando="elegir" aria-pressed="false" aria-expanded="false" aria-controls="adv-elegir">Salir a las…</button>
+                      <button type="button" data-cuando="llegada" aria-pressed="false" aria-expanded="false" aria-controls="adv-elegir">Llegar a las…</button>
                     </div>
                     <div class="adv-elegir" id="adv-elegir" hidden>
                       <div class="adv-dias" id="adv-dias" role="group" aria-label="Día"></div>
-                      <label class="adv-hora-campo"><span>Hora de salida</span><input id="adv-hora" type="time"></label>
+                      <label class="adv-hora-campo"><span id="adv-hora-etq">Hora de salida</span><input id="adv-hora" type="time"></label>
                       <button type="button" class="boton-principal adv-hora-listo" id="adv-hora-listo">Listo</button>
                     </div>
                   </div>
                 </details>
+                <!-- #503: opciones de ruta (como Google Maps, con lo nuestro): un grupo de radio con check en la elegida; con un filtro puesto,
+                     «✓ Menos transbordos» al lado lo quita con un toque -->
+                <details class="adv-hora-menu adv-ruta-menu" id="adv-ruta-menu">
+                  <summary class="adv-hora-chip"><span class="adv-hora-pildora"><span>Opciones</span><span class="adv-hora-flecha" aria-hidden="true">▾</span></span></summary>
+                  <div class="adv-hora-panel">
+                    <fieldset class="adv-ruta" id="adv-ruta">
+                      <legend class="adv-ruta-titulo">Opciones de ruta</legend>
+                      <label class="adv-ruta-op"><input type="radio" name="adv-criterio" value="mejor" checked><span>Mejor ruta</span><span class="adv-check" aria-hidden="true">✓</span></label>
+                      <label class="adv-ruta-op"><input type="radio" name="adv-criterio" value="transbordos"><span>Menos transbordos</span><span class="adv-check" aria-hidden="true">✓</span></label>
+                      <label class="adv-ruta-op"><input type="radio" name="adv-criterio" value="a_pie"><span>Menos distancia a pie</span><span class="adv-check" aria-hidden="true">✓</span></label>
+                      <label class="adv-ruta-op"><input type="radio" name="adv-criterio" value="llegada"><span>Llegada más temprano</span><span class="adv-check" aria-hidden="true">✓</span></label>
+                    </fieldset>
+                  </div>
+                </details>
+                <button type="button" class="adv-filtro" id="adv-filtro" hidden><span class="adv-filtro-pildora"><span aria-hidden="true">✓</span><span id="adv-filtro-texto"></span><span class="adv-filtro-x" aria-hidden="true">✕</span></span></button>
                 <p class="nota adv-nota" id="adv-nota" role="status" aria-live="polite" tabindex="-1"></p>
                 <button type="button" class="adv-recargar" id="adv-actualizar" aria-label="Actualizar" title="Actualizar" hidden><span aria-hidden="true">↻</span></button>
               </div>

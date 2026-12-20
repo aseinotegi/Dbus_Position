@@ -10,7 +10,8 @@ import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
-  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso } from './viaje.js';
+  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso, conHora } from './viaje.js';
+import { crearOpcionesRuta, horaTope, cumple } from './opcionesruta.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
@@ -20,7 +21,9 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   const v = { hasta: null, cuando: 'ahora', eleccion: null, momento: null, datos: null, abierta: -1, pedida: 0, reintento: null, limites: null };
 
   // Un aviso largo va en su línea, bajo la hora y ↻, a todo lo ancho (#387). La nota se da como función: se reescribe al cambiar de idioma (#400)
-  const nota = (decir) => { const n = $p('#adv-nota'), x = (v.nota = decir)(); n.textContent = x; n.closest?.('.adv-fila-viaje')?.classList.toggle('nota-larga', /\n/.test(x) || x.length > 22); };
+  // #503: «3 opciones» sola (`cuenta`) la dice el lector y no ocupa una línea: la lista ya se ve; la hora, «Opciones» y ↻ van arriba
+  const nota = (decir, cuenta = false) => { const n = $p('#adv-nota'), x = (v.nota = decir)(); v.cuenta = cuenta; n.textContent = x; n.classList.toggle('adv-nota-cuenta', cuenta);
+    n.closest?.('.adv-fila-viaje')?.classList.toggle('nota-larga', /\n/.test(x) || x.length > 22); };
   const enCerca = () => document.body.dataset.vista === 'cerca';
   // Coordenadas hacia el planificador: 4 decimales (~11 m), como Cerca; es lo que dice Privacidad («redondeada a unos 10 m», Q17)
   const coordenadas = (lat, lon) => `${lat.toFixed(4)},${lon.toFixed(4)}`;
@@ -34,10 +37,11 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     irADestino: (d) => { recordarDestino(d); v.hasta = d; entrar(); }, replanificar: () => buscar(), cerrarViaje: () => salir(),
     paradasGuardadas: guardadas, cerrarSugDestino: () => hasta.cerrar() });
   $p('#adv').addEventListener('submit', (e) => e.preventDefault());
+  const ruta = crearOpcionesRuta({ alCambiar: () => { if (v.hasta) buscar(); } });     // #503: el criterio elegido, recordado en el móvil
 
   // Con un viaje no hay título (#387): origen y destino los dice la caja en una línea, y cuándo, el desplegable de la hora
   function titulo() {
-    $p('#adv-hora-texto').textContent = v.cuando === 'elegir' && v.momento ? textoMomento(v.momento, ahoraEn().fecha)
+    $p('#adv-hora-texto').textContent = conHora(v.cuando) && v.momento ? `${v.cuando === 'llegada' ? `${t('Llegada')} · ` : ''}${textoMomento(v.momento, ahoraEn().fecha)}`
       : { ahora: t('Salir ahora'), 30: '+30 min', 60: '+1 h' }[v.cuando];
     if (v.aparcado) return;
     estado.viaje = { titulo: { resumen: v.hasta.nombre, sub: '' } };
@@ -116,9 +120,10 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
 
   function pintarCuando() {
     document.querySelectorAll('#adv [data-cuando]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cuando === v.cuando)));
-    const elegir = v.cuando === 'elegir';
+    const elegir = conHora(v.cuando);                     // «Salir a las…» y «Llegar a las…» (#503) comparten el día y la hora
     $p('#adv-elegir').hidden = !elegir;
-    $p('#adv [data-cuando="elegir"]').setAttribute('aria-expanded', String(elegir));
+    ['elegir', 'llegada'].forEach((c) => $p(`#adv [data-cuando="${c}"]`).setAttribute('aria-expanded', String(v.cuando === c)));
+    $p('#adv-hora-etq').textContent = t(v.cuando === 'llegada' ? 'Hora de llegada' : 'Hora de salida');
     if (!elegir) return;
     const hoy = ahoraEn().fecha;
     $p('#adv-dias').innerHTML = diasElegibles(hoy).map((f) =>
@@ -142,14 +147,15 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   };
   document.querySelectorAll('#adv [data-cuando]').forEach((b) => b.addEventListener('click', () => {
     v.cuando = b.dataset.cuando;
-    if (v.cuando === 'elegir' && !v.eleccion) v.eleccion = ahoraEn();
+    if (conHora(v.cuando) && !v.eleccion) v.eleccion = ahoraEn();
     pintarCuando();
-    if (v.cuando !== 'elegir') cerrarMenu();
+    if (!conHora(v.cuando)) cerrarMenu();
     buscar();
   }));
   $p('#adv-hora-listo').addEventListener('click', () => cerrarMenu());
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { e.stopPropagation(); e.preventDefault(); cerrarMenu(); } });
   document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) cerrarMenu(false); });
+  menu.addEventListener('toggle', () => { if (menu.open) ruta.cerrar(false); });     // un desplegable a la vez
   let tempHora = null;
   const cambiarHora = (inmediato) => {
     const h = $p('#adv-hora').value;
@@ -180,7 +186,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     const o = origen(), n = ++v.pedida;
     const m = momentoPedido(v.cuando, ahoraEn(), v.eleccion);
     v.momento = m;                                        // lo elegido no cambia: si la hora ya pasó hoy, se marca Mañana mientras siga pasada
-    if (v.cuando === 'elegir') pintarCuando();
+    if (conHora(v.cuando)) pintarCuando();
     titulo();
     if (!refresco) limpiarResultados();
     if (!o) { nota(() => t('Elige desde dónde sales.')); od.abrir({ motivo: 'origen' }); return; }
@@ -189,7 +195,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     if (!refresco) nota(() => aviso() + (intento ? t('Preparando ese día…') : t('Buscando…')));
     let d;
     try {                                                 // solo la petición: un fallo al pintar no es que el planificador no responda
-      const r = await fetch(`/api/plan/planificar?${consultaPlan(valor(o, coords), valor(v.hasta, coords), m)}`);
+      const r = await fetch(`/api/plan/planificar?${consultaPlan(valor(o, coords), valor(v.hasta, coords), m, ruta.criterio)}`);
       if (n !== v.pedida) return;
       if (r.status === 404 && !coords) { otra({ coords: true }); return; }
       if (!r.ok) {
@@ -210,7 +216,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     // Un viaje a otro sitio con el nombre bueno sería falso: se repite una vez con las coordenadas de lo elegido
     if (!coords && (lejos(d.hasta, v.hasta) || lejos(d.desde, o))) { otra({ coords: true }); return; }
     v.aprox = o.aprox;                                    // #368: el primer tramo a pie desde la zona aproximada, sin minutos
-    pintar(d, aviso);
+    pintar(d, aviso, ruta.criterio);
     if (refresco) $p('#adv-nota').focus({ preventScroll: true });
   }
   // Con un viaje, la hoja enseña desde arriba la caja, la fila de la hora y las opciones (#387); si la desplazas tú, ya no se mueve sola
@@ -229,21 +235,27 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   function pintarFilas() {
     const its = v.datos.itinerarios;
     const ya = v.cuando === 'ahora' ? ahoraEn() : null;      // #486: «Sale ya» solo con «Salir ahora» y la salida a 2 min o menos
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento, ya)}</li>`).join('');
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento, ya, v.criterio)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its, v.datos);
     $p('#adv-aprox').textContent = v.aprox ? t('Salida aproximada') : '';
     $p('#adv-aprox-afinar').hidden = !v.aprox;
     $p('#adv-desde-corto').textContent = v.aprox ? t('≈ Tu zona') : '';     // plegada, el origen aproximado cabe entero (probador de #447)
   }
-  function pintar(d, aviso) {
-    const its = ordenarOpciones(d.itinerarios);          // por llegada; la fila, el detalle y el mapa usan los mismos índices
+  function pintar(d, aviso, criterio) {
+    // #503: lo que la respuesta no dice haber hecho no se afirma: salidas desde ahora no valen para «Llegar a las…»; sin el filtro, la de siempre
+    const hecho = cumple(d, v.momento, criterio), llegar = v.momento.llegada, tope = horaTope(d, v.momento);
+    const its = hecho.llegada ? ordenarOpciones(d.itinerarios) : [];      // por llegada; la fila, el detalle y el mapa usan los mismos índices
     pararRevision(); actualizar.hidden = false;
-    v.datos = { ...d, itinerarios: its }; v.abierta = -1;
+    v.datos = { ...d, itinerarios: its }; v.abierta = -1; v.criterio = hecho.criterio ? criterio : 'mejor';
     pintarFilas();
-    $p('#adv-siguiente').hidden = its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);
-    nota(() => (its.length ? `${aviso()}${its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length })}`
-      : `${aviso()}${t('No hay viajes ese día a partir de esa hora.')}`));
+    $p('#adv-siguiente').hidden = llegar || its.length > 0 || !primeroDelDiaSiguiente(v.momento, ahoraEn().fecha);
+    const cuantas = () => (its.length === 1 ? t('1 opción') : t('{n} opciones', { n: its.length }));
+    const sinFiltro = () => (hecho.criterio ? '' : `\n${t('Ese filtro aún no está disponible.')}`);
+    const soloCuenta = hecho.llegada && hecho.criterio && its.length > 0 && !llegar && !v.momento.salto;
+    nota(() => (!hecho.llegada ? t('Aún no se puede buscar por hora de llegada.')
+      : its.length ? `${aviso()}${llegar ? `${t('Llegar antes de las {h}', { h: tope })} · ` : ''}${cuantas()}${sinFiltro()}`
+      : `${aviso()}${t(llegar ? 'No hay viajes para llegar a esa hora ese día.' : 'No hay viajes ese día a partir de esa hora.')}`), soloCuenta);
     if (!v.aparcado) mediaAltura();                       // también sin viajes; con el viaje fuera de Cerca, al volver (retomar)
     v.desplazar = true;                                   // arriba, también cuando la hoja baja a media altura
     aLaPrimera();
@@ -347,7 +359,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // #400: otro idioma sin recargar: hora, días, nota, filas y la opción abierta, con lo que ya se tenía (sin pedir el plan ni mover nada)
   globalThis.addEventListener?.('garaiz:idioma', () => {
     if (!v.hasta) return;
-    titulo(); pintarCuando(); if (v.nota) nota(v.nota); caducada(actualizar.classList.contains('caducada'));
+    titulo(); pintarCuando(); if (v.nota) nota(v.nota, v.cuenta); caducada(actualizar.classList.contains('caducada'));
     if (!v.datos) return;
     pintarFilas(); pintarDetalle(v.abierta);
     marcarPasadas();
