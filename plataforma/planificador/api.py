@@ -38,7 +38,7 @@ from . import horarios as horarios_mod
 from . import lineas as lineas_mod
 from . import osm as osm_mod
 from . import vias as vias_mod
-from .raptor import etiquetas
+from .raptor import etiquetas, segundos_a_pie
 from .servicio import FichaEnPreparacion, RedEnPreparacion, Servicio
 
 MODOS = {'bus': 'Bus', 'tren': 'Tren', 'metro': 'Metro', 'tranvía': 'Tranvía', 'funicular': 'Funicular'}
@@ -172,7 +172,35 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
     return {'salida': hhmm(it.salida), 'llegada': hhmm(it.llegada), 'duracion_min': round((it.llegada - it.salida) / 60),
             'transbordos': it.transbordos, 'caminando_m': metros_a_pie(it.caminando_m),
             'con_tiempo_real': sum(1 for x in vehiculos if x.get('tiempo_real')), 'vehiculos': len(vehiculos),
-            'tramos': tramos}
+            **a_pie_json(it), 'rol': it.rol, 'alcance': alcance_json(red, it), 'tramos': tramos}
+
+
+def a_pie_json(it):
+    """Metros (por la calle) y segundos a pie al principio, al final y en total (#486). Sin vehículo, los tres son el
+    paseo entero."""
+    pies = [t for t in it.tramos if t.tipo == 'pie']
+    con = any(t.tipo == 'viaje' for t in it.tramos)
+    ini = it.tramos[0] if it.tramos and it.tramos[0].tipo == 'pie' else None
+    fin = it.tramos[-1] if it.tramos and it.tramos[-1].tipo == 'pie' else None
+    if con:
+        ini = ini if ini is not None and ini.desde == 'origen' else None
+        fin = fin if fin is not None and fin.hasta == 'destino' else None
+
+    def par(t):
+        return (metros_a_pie(t.metros), t.llegada - t.salida) if t is not None else (0, 0)
+    (mi, si), (mf, sf) = par(ini), par(fin)
+    return {'a_pie_inicio_m': mi, 'a_pie_inicio_s': si, 'a_pie_final_m': mf, 'a_pie_final_s': sf,
+            'a_pie_total_m': metros_a_pie(it.caminando_m), 'a_pie_total_s': sum(segundos_a_pie(t) for t in pies)}
+
+
+def alcance_json(red, it):
+    """El bus ya había pasado por una parada cercana y se alcanza en otra (#486), o None."""
+    a = it.alcance
+    if not a:
+        return None
+    return {'parada_cercana_id': a['parada'], 'parada_cercana': red['paradas'][a['parada']]['nombre'],
+            'paso_cercana': hhmm(a['paso']), 'parada_alcance_id': a['alcanza'],
+            'parada_alcance': red['paradas'][a['alcanza']]['nombre']}
 
 
 def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):

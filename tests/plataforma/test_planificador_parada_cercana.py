@@ -483,8 +483,13 @@ class TestTxaraIIAGros(unittest.TestCase):
         self.assertEqual(subidas.get('33'), 'Txara II', subidas)
 
     def test_el_8_se_coge_en_basotxiki(self):
-        plan, res, _ = consultar(TXARA)
-        subidas = dict(subida(plan, r) for r in res if r.vehiculos)
+        """La búsqueda sube al 8 en Basotxiki (#474). Con #486 no sale en las opciones: llega 3 min antes que el 33
+        con 7 min más a pie."""
+        plan = Planificador(red_de(TXARA))
+        todos = []
+        for desde in (TXARA['salida'], 17 * 3600 + 42 * 60 + 2):
+            todos += plan._planificar(*TXARA['origen'], *TXARA['destino'], desde, salida_min=TXARA['salida'])[1]
+        subidas = dict(subida(plan, r) for r in todos if r.vehiculos)
         self.assertEqual(subidas.get('8'), 'Basotxiki', subidas)
 
     def test_se_sale_despues_de_la_hora_pedida_y_se_llega_igual(self):
@@ -496,10 +501,12 @@ class TestTxaraIIAGros(unittest.TestCase):
 
     def test_siguen_las_tres_opciones(self):
         """Subir más cerca no atasca la búsqueda de salidas siguientes: el 29 de las 17:58 se perdía en una versión
-        del arreglo que avanzaba desde la opción ya subida en Basotxiki."""
-        plan, res, _ = consultar(TXARA)
-        self.assertEqual([subida(plan, r) for r in res if r.vehiculos],
-                         [('8', 'Basotxiki'), ('33', 'Txara II'), ('29', 'Txara II')])
+        del arreglo que avanzaba desde la opción ya subida en Basotxiki. Con #486 se mira lo que encuentra la
+        búsqueda (``_recoger``); en pantalla solo queda el 33 (``TestRolesGros``)."""
+        plan = Planificador(red_de(TXARA))
+        vistas, _ = plan._recoger((*TXARA['origen'], *TXARA['destino'], None, None), TXARA['salida'], 3)
+        subidas = {subida(plan, r) for r in vistas.values() if r.vehiculos}
+        self.assertLessEqual({('8', 'Basotxiki'), ('33', 'Txara II'), ('29', 'Txara II')}, subidas)
 
 
 class TestLarratxoYAiete(unittest.TestCase):

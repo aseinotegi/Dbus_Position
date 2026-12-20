@@ -64,15 +64,13 @@ class TestAndarElUltimoTramo(Base):
             patron('bus:7', 'BU07', ['bus:K2', 'bus:D'], [[hm(8, 40), hm(8, 44)]]),
         ])
 
-    def test_anda_desde_la_estacion_si_llega_antes(self):
+    def test_el_bus_que_ahorra_10_min_a_pie_va_primero(self):
+        """#486: el tren y 611 m a pie (unos 10 min) llega 9 min antes que esperar al bus de una parada; el bus ahorra
+        más de los 9 min a pie que compensan un transbordo, así que va primero, y llegar 9 min antes (menos de 10)
+        no basta para ofrecer además el paseo. Antes (#216) iba primero andar desde la estación."""
         plan, res = self.consultar(self.red(), 'bus:D', hm(8, 15))
-        self.assertTrue(res)
-        primera = res[0]
-        self.assertEqual(self.lineas(plan, primera), ['T1'])
-        self.assertEqual([t.tipo for t in primera.tramos], ['viaje', 'pie'])
-        self.assertLess(primera.llegada, hm(8, 37))                    # 08:25 + unos 10 min andando, no 08:44
-        # La opción con el bus, que anda casi 600 m menos, se sigue ofreciendo como alternativa
-        self.assertIn(['T1', 'BU07'], [self.lineas(plan, r) for r in res])
+        self.assertEqual([self.lineas(plan, r) for r in res], [['T1', 'BU07']])
+        self.assertEqual(res[0].rol, 'menos_a_pie')
 
 
 def red_rodeo(llegada_13=hm(8, 55)):
@@ -161,7 +159,8 @@ class TestGemelaQueAndaPocoMenos(Base):
 
 class TestRecargoPorAndarNoImponeTransbordo(Base):
     """E3 de la batería (#228, Azpeitia → Boulevard): andar 775 m desde la parada va antes que un transbordo para
-    llegar menos de 3 min antes, como propone Google Maps."""
+    llegar menos de 3 min antes, como propone Google Maps. Con #486 el transbordo ya no sale: ahorra menos de 9 min a
+    pie y llega menos de 10 min antes."""
 
     def test_directo_y_andar_antes_que_transbordo(self):
         k = -1.975
@@ -181,7 +180,7 @@ class TestRecargoPorAndarNoImponeTransbordo(Base):
         o = paradas['tren:O']
         res = plan.opciones(o['lat'], o['lon'], LAT, destino, hm(7, 30), 3, ['tren:O'], None)
         self.assertEqual(self.lineas(plan, res[0]), ['UK01'])
-        self.assertIn(['UK01', '33'], [self.lineas(plan, r) for r in res])   # el transbordo sigue de alternativa
+        self.assertNotIn(['UK01', '33'], [self.lineas(plan, r) for r in res])
 
 
 if __name__ == '__main__':

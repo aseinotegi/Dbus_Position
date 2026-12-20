@@ -84,12 +84,12 @@ class TestRaptor(unittest.TestCase):
         self.assertEqual(it.tramos[0].llegada, primero.salida)
         self.assertGreater(it.salida, 7 * H + 50 * 60)
 
-    def test_opciones_y_transbordo_que_no_compensa(self):
+    def test_opciones_directo_primero_y_transbordo_si_llega_10_min_antes(self):
+        """#486: el directo va primero (un transbordo cuenta como 9 min a pie); bus + tren llega 10 min antes y se
+        ofrece como «más rápida». Antes iba primero el transbordo, por llegar antes."""
         res = self.plan.opciones(*self.A, *self.D, 7 * H + 55 * 60, n=3)
-        self.assertTrue(res)
-        self.assertEqual(res[0].llegada, 8 * H + 1800)
-        # El directo (llega 10 min más tarde, 0 transbordos) se mantiene como alternativa
-        self.assertIn(['2'], [self.lineas(r) for r in res])
+        self.assertEqual([(self.lineas(r), r.rol) for r in res], [(['2'], 'menos_a_pie'), (['1', 'C1'], 'mas_rapida')])
+        self.assertEqual(res[1].llegada, 8 * H + 1800)
 
     def test_cerca_andando(self):
         res = self.plan.planificar(43.300, -1.980, 43.3008, -1.980, 8 * H)
@@ -101,25 +101,26 @@ class TestOrdenHumano(unittest.TestCase):
 
     def itinerario(self, salida, llegada, tramos):
         from plataforma.planificador.raptor import Itinerario, Tramo
-        ts = [Tramo('viaje', 'a', 'b', salida, llegada, i_sube=0, i_baja=n) for n in tramos]
+        ts = [Tramo('viaje', 'a', 'b', salida, llegada, patron=n, i_sube=0, i_baja=n) for n in tramos]
         return Itinerario(salida, llegada, ts)
 
     def test_directo_antes_que_dos_transbordos_por_4_minutos(self):
-        from plataforma.planificador.raptor import etiquetas, seleccionar
+        from plataforma.planificador.raptor import elegir_roles
         directo = self.itinerario(12 * H + 11 * 60, 12 * H + 36 * 60, [6])          # bus 33, 6 paradas
         enrevesado = self.itinerario(12 * H + 10 * 60, 12 * H + 32 * 60, [2, 1, 1])  # 13 + 28 + topo 1 parada
-        res = seleccionar([enrevesado, directo], 3)
-        self.assertIs(res[0], directo)
-        self.assertNotIn(enrevesado, res)               # 2 transbordos para ganar 4 min: no se propone
+        res = elegir_roles([enrevesado, directo], 3)
+        self.assertEqual(res, [directo])                # 2 transbordos para ganar 4 min: no se propone
 
     def test_transbordo_que_si_compensa_y_etiquetas(self):
-        from plataforma.planificador.raptor import etiquetas, seleccionar
+        """#486: con un transbordo, solo se ofrece si llega 10 min antes (con 9 min antes, ya no)."""
+        from plataforma.planificador.raptor import elegir_roles, etiquetas
         directo = self.itinerario(11 * H + 21 * 60, 11 * H + 47 * 60, [6])
-        rapido = self.itinerario(11 * H + 21 * 60, 11 * H + 38 * 60, [4, 3])        # 9 min antes con 1 transbordo
-        res = seleccionar([rapido, directo], 3)
-        self.assertEqual(len(res), 2)
-        self.assertEqual(etiquetas(res), ['la más rápida', 'la más directa'] if res[0] is rapido
-                         else ['la más directa', 'la más rápida'])
+        casi = self.itinerario(11 * H + 21 * 60, 11 * H + 38 * 60, [4, 3])          # 9 min antes con 1 transbordo
+        self.assertEqual(elegir_roles([casi, directo], 3), [directo])
+        rapido = self.itinerario(11 * H + 21 * 60, 11 * H + 37 * 60, [4, 3])        # 10 min antes
+        res = elegir_roles([rapido, directo], 3)
+        self.assertEqual([(r, r.rol) for r in res], [(directo, 'menos_a_pie'), (rapido, 'mas_rapida')])
+        self.assertEqual(etiquetas(res), ['la más directa', 'la más rápida'])
 
 
 class TestSinTramosAndandoDobles(unittest.TestCase):
