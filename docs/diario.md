@@ -7,6 +7,24 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — «Ir» elige como una persona: llegar pronto, andar poco y pocos transbordos (0.101.0, #499)
+
+backend-planificador, #491 fase 2. La fase 1 tuvo una propuesta con objeciones del revisor; la v2 la aprobó y el director aceptó sus cuatro preguntas.
+
+En la fase 2:
+- primera vuelta BLOQUEADA, por los rodeos de cerca y lejos juntos;
+- segunda vuelta APROBADA.
+
+Decisión del equipo (IA): quitar los rodeos solo por grupos y no aplicar además «nunca quitar lo más barato», porque esto último empeoraba el viaje 6 frente a Maps.
+
+Nuevo en la API (aditivo): `siguientes` (salidas siguientes del mismo recorrido). Frontend lo pintará en otro PR.
+
+Propuestas del probador, para el siguiente lote:
+- un margen mínimo de transbordo, mayor de noche y entre operadores (casa → Zurriola 22:40 con enlaces de 1–2 min; Alegia → Ordizia con 1 min en Tolosa);
+- etiquetas: «Equilibrada» que no es verdad y «Sin transbordo».
+
+Siguen #497 (los fallos vistos con MOTIS) y el parche de `servicio_estimado` en `api.py` de backend-datos.
+
 ## 20/12/2026 — Aviso de que el horario de festivo es una estimación (0.100.3, #501)
 
 frontend-fichas, #500. El aviso reutiliza la caja amarilla del día y no toca `estilo.css`. El código ya lee el campo en `/parada` y `/planificar`, pero no se verá hasta que backend añada el campo en `api.py` después de #491 (parche de backend-datos preparado). Una vuelta de revisor y una de probador. Propuestas del probador para el estratega, que no bloquean:

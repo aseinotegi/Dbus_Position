@@ -41,22 +41,22 @@ def consultar(red):
 
 
 class TestPeoresEnTodo(unittest.TestCase):
-    def test_dos_transbordos_mas_para_andar_9_min_menos_no_se_ofrece(self):
-        """El T1 directo sale a las 16:44:36 (600 m andando) y la cadena a las 16:44:50: el mismo minuto."""
+    def test_la_cadena_desde_la_puerta_y_el_t1_andando_casi_empatan(self):
+        """#491: el T1 directo sale a las 16:44:36 con 10,4 min a pie (779 m por la calle hasta la estación, 5,4 min
+        con recargo) y la cadena a las 16:44:50 desde la puerta con dos transbordos (20 min de coste): cuestan lo mismo
+        a una décima de minuto. Salen las dos, la que menos cuesta primero; las otras salidas del T1 no ocupan huecos
+        (son el mismo recorrido). Con #486 la cadena no salía (cada transbordo contaba 9 min a pie)."""
         lineas, res = consultar(red_egia())
-        self.assertNotIn(['9', '40', 'T1'], lineas)
-        # #486: las otras salidas del T1 son la misma opción (misma línea y parada): ya no ocupan los huecos
-        self.assertEqual([r.llegada for r in res], [hm(17, 20)])
+        self.assertEqual(sorted(lineas), [['9', '40', 'T1'], ['T1']])
+        self.assertEqual([r.llegada for r in res], [hm(17, 20), hm(17, 20)])
 
 
 class TestPeoresEnTodoLimites(unittest.TestCase):
-    """Lo que ya se cumplía y se conserva."""
-
-    def test_dos_transbordos_por_13_7_min_a_pie_ya_no_se_ofrecen(self):
-        """#486: cada transbordo cuenta como 9 min a pie; dos transbordos para ahorrar 13,7 min no compensan (antes
-        bastaban 5 min por transbordo, #252)."""
+    def test_con_la_estacion_a_850_m_va_la_cadena(self):
+        """#491: con la estación a 850 m (14,7 min a pie, 9,7 de ellos con recargo) la cadena desde la puerta cuesta
+        13 min menos y el T1, que anda 13,7 min más para llegar igual, no entra. Con #486 era al revés (#252)."""
         lineas, _ = consultar(red_egia(estacion_m=850))
-        self.assertEqual(lineas, [['T1']])
+        self.assertEqual(lineas, [['9', '40', 'T1']])
 
 
 def it(salida, llegada, vehiculos, metros):

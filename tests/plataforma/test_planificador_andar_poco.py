@@ -319,7 +319,8 @@ class TestZurriola(unittest.TestCase):
         red, plan, res = consultar(ZURRIOLA)
         roles = resumen(plan, res)
         self.assertEqual(roles[0][0], 'menos_a_pie')
-        self.assertIn(roles[0][1:], [('33', 'Txara II'), ('9', 'Txara II')], roles)
+        # #491: el 29, que llega con el 33 andando 3 min menos, o el 33 o el 9, siempre desde Txara II
+        self.assertIn(roles[0][1:], [('29', 'Txara II'), ('33', 'Txara II'), ('9', 'Txara II')], roles)
         ocho = [r for r in res if resumen(plan, [r])[0][1] == '8']
         self.assertEqual(len(ocho), 1, roles)
         self.assertIn(getattr(ocho[0], 'rol', None), ('mas_rapida', 'sale_ya'))
@@ -348,10 +349,14 @@ class TestZurriola(unittest.TestCase):
 class TestZurriolaConTiempoReal(unittest.TestCase):
     def test_el_8_con_retraso_se_coge_en_basotxiki_sin_alcance(self):
         """Si el 8 sale de Basotxiki a las 11:13 (3 min tarde), a las 11:12 se llega a tiempo: es el mismo bus en
-        Basotxiki, sin alcance. Llega a las 11:31:41, 4 min antes que el 9 desde Txara II: no son casi iguales."""
-        red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 3 * 60))
-        self.assertIn(('sale_ya', '8', 'Basotxiki'), resumen(plan, res))
-        for r in res:
+        Basotxiki, sin alcance. Desde #491 no sale en la lista: el 9 desde Txara II sale 3 min después y llega 4 min
+        más tarde andando 3,7 min menos, y el 8 ya no sale 5 min antes que todas."""
+        caso = con_retraso(ZURRIOLA, '8', 'Basotxiki', 3 * 60)
+        red, plan, res = consultar(caso)
+        self.assertEqual(resumen(plan, res), [('menos_a_pie', '29', 'Txara II'), ('mas_rapida', '9', 'Txara II')])
+        rapida = plan.planificar(*caso['origen'], *caso['destino'], caso['salida'])
+        self.assertIn(('8', 'Basotxiki'), [x[1:] for x in resumen(plan, rapida)])
+        for r in res + rapida:
             self.assertIsNone(getattr(r, 'alcance', None))
             if resumen(plan, [r])[0][1] == '8':
                 self.assertEqual(resumen(plan, [r])[0][2], 'Basotxiki')
@@ -359,21 +364,23 @@ class TestZurriolaConTiempoReal(unittest.TestCase):
     def test_con_4_min_de_retraso_el_9_casi_igual_sustituye_al_8(self):
         """Con 4 min de retraso el 8 (sale 11:05:55, llega 11:32:41, 14,7 min a pie) y el 9 desde Txara II (sale 11:08:17,
         llega 11:35:39, 11 min a pie) salen y llegan con menos de 3 min de diferencia: «sale ya» es el 9, que anda
-        menos. El 8 gana 7,6 min por 7,6 min más a pie: con ``AHORRO_POR_MIN_ANDADO`` 0,75 compensa (#488)."""
+        menos. Desde #491 va primero el 29 desde Txara II (llega con el 33 andando 3 min menos) y el 9 debajo, que
+        llega antes que él; el 8 ya no sale 5 min antes que todas."""
         red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 4 * 60))
-        self.assertEqual(resumen(plan, res), [('menos_a_pie', '33', 'Txara II'), ('sale_ya', '9', 'Txara II')])
+        self.assertEqual(resumen(plan, res), [('menos_a_pie', '29', 'Txara II'), ('mas_rapida', '9', 'Txara II')])
 
     def test_sale_ya_casi_igual_gana_la_que_menos_anda(self):
-        """Dos que salen y llegan con menos de 3 min de diferencia: «sale ya» es la que menos anda (Aiete → Boulevard,
-        el 31 y no el T1)."""
-        from plataforma.planificador.raptor import elegir_roles
-        from tests.plataforma.test_planificador_niveles import hecho
+        """Dos que salen y llegan con menos de 3 min de diferencia: de las dos sale solo la que menos anda (Aiete →
+        Boulevard, el 31 y no el T1). Los mismos datos que antes de #491: el ``hecho`` de las pruebas de coste recibe
+        segundos a pie y no metros (100, 300 y 200 m son 80, 240 y 160 s a 1,25 m/s). Con el coste de #491, «poco»
+        llega 5 min antes que «primera» y cuesta menos, así que va primera; «mucho» es casi igual que ella y no sale, y
+        «primera», que anda menos, entra de 2.ª (no anda más y cuesta menos de 15 min más)."""
+        from tests.plataforma.test_planificador_coste import elegir, hecho
         h = 8 * 3600
-        primera = hecho(h + 1800, h + 3600, 100, linea=1)
-        mucho = hecho(h + 1500, h + 3240, 300, linea=2)     # sale 5 min antes que la primera; llega 6 min antes
-        poco = hecho(h + 1560, h + 3300, 200, linea=3)      # sale 1 min después y llega 1 min después, andando menos
-        res = [(r.rol, r) for r in elegir_roles([primera, mucho, poco], 3)]
-        self.assertEqual(res, [('menos_a_pie', primera), ('sale_ya', poco)])
+        primera = hecho(h + 1800, h + 3600, 80, linea=1)     # 100 m
+        mucho = hecho(h + 1500, h + 3240, 240, linea=2)     # 300 m; sale 5 min antes que la primera; llega 6 min antes
+        poco = hecho(h + 1560, h + 3300, 160, linea=3)      # 200 m; sale 1 min después y llega 1 min después que mucho
+        self.assertEqual(elegir([primera, mucho, poco]), [('menos_a_pie', poco), ('intermedia', primera)])
 
     def test_el_8_en_hora_se_alcanza(self):
         red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 0))
@@ -381,12 +388,13 @@ class TestZurriolaConTiempoReal(unittest.TestCase):
 
 
 class TestSagues(unittest.TestCase):
-    def test_primero_el_33_desde_txara_ii_y_ulia_no_sale(self):
+    def test_primero_desde_txara_ii_y_ulia_no_sale(self):
         """El bus desde Ulia llega unos 3,5 min antes con 12 min más a pie: ni más rápida (10 min) ni sale ya
-        (llegar 5 min antes)."""
+        (llegar 5 min antes). #491: primero el 33 o el 29 desde Txara II (el 29 anda 1,9 min menos, pero sale 3 min
+        antes y llega 1 min después: con lo que cuesta salir antes, sobra al lado del 33)."""
         _red, plan, res = consultar(SAGUES)
         roles = resumen(plan, res)
-        self.assertEqual(roles[0], ('menos_a_pie', '33', 'Txara II'))
+        self.assertIn(roles[0], [('menos_a_pie', '33', 'Txara II'), ('menos_a_pie', '29', 'Txara II')])
         self.assertNotIn('Ulia', [x[2] for x in roles])
 
 

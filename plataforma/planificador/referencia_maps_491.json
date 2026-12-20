@@ -1,0 +1,1005 @@
+{
+ "version": 1,
+ "descripcion": "Los 30 viajes de #491 frente a Google Maps: consultas del director para el lunes 21/12/2026 («Salir a las…»), hechas el 20/12/2026, con los GTFS de Moveuskadi del 20/12. Los viajes desde o hasta casa salen de la parada Txara II. «acepta»: las primeras opciones que valen con el criterio del director (líneas en orden, «*» cualquiera, «@» parada de subida por el principio del nombre, «=» sin más vehículos); null si en la fase 1 no se pudo juzgar.",
+ "fecha": "2026-12-21",
+ "objetivo": {
+  "principales_max_retraso_s": 300,
+  "principales_minimo_dentro": 20,
+  "nunca_mas_de_s": 900
+ },
+ "gtfs": [
+  {
+   "carpeta": "arrasate",
+   "servicio": "arrasate",
+   "sha256": "27e3e46331b9461f17b1b290f1d6e7329bd9d55c83dfe66552ff7dfcfc090690",
+   "bytes": 84690,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/arrasate/gtfs_arrasate.zip"
+  },
+  {
+   "carpeta": "dbus",
+   "servicio": "dbus",
+   "sha256": "7661e571a8252712c55da135acdbff14aabb8ab8fe0c855aaed3dc5a13d32609",
+   "bytes": 4556921,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/dbus/gtfs_dbus.zip"
+  },
+  {
+   "carpeta": "eibar",
+   "servicio": "eibar",
+   "sha256": "86d025f25ca72df7236d8146bab76b95d61a811f1064aae6fd209e8ba119eef1",
+   "bytes": 82329,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/eibar/gtfs_udalbus_eibar.zip"
+  },
+  {
+   "carpeta": "errenteria",
+   "servicio": "errenteria",
+   "sha256": "3f25a5639003e8d006cf408a9a89200abfe1aada17f1cb852157b341df9278b3",
+   "bytes": 122439,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/errenteria/gtfs_errenteriako_urbanoa.zip"
+  },
+  {
+   "carpeta": "euskotren",
+   "servicio": "euskotren",
+   "sha256": "e9df22eca2af663c2aff1ff43eb77caeb380745cf2ed10448a9ca6d6aa8a0556",
+   "bytes": 2034358,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/euskotren/gtfs_euskotren.zip"
+  },
+  {
+   "carpeta": "hernaniko-hiribusa",
+   "servicio": "hernani",
+   "sha256": "71cf931676ef45c2d83a35f8ed3673118d9973b9dadd534a71e4213c2d92c291",
+   "bytes": 44089,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/hernaniko_hiribusa/gtfs_hernaniko_hiribusa.zip"
+  },
+  {
+   "carpeta": "irunbus",
+   "servicio": "irunbus",
+   "sha256": "707f897d22253242ff997b820a87bbee98357691afc0760cd15540646711c0cb",
+   "bytes": 179126,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/irunbus/gtfs_irunbus.zip"
+  },
+  {
+   "carpeta": "lurraldebus-ekialdebus",
+   "servicio": "lurraldebus",
+   "sha256": "0fb9490c7cb3097facfb6d5c9478d6667e7c3a3236bfeb451ebcbfbdc29fc01a",
+   "bytes": 1366963,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/ekialdebus/gtfs_ekialdebus.zip"
+  },
+  {
+   "carpeta": "lurraldebus-euskotren-bus",
+   "servicio": "lurraldebus",
+   "sha256": "f52bfad5cd3539c6f2d9bdae5a72b8fb8e2434fccec25c37686d83bdd7c2d42d",
+   "bytes": 935946,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/euskotren_bus/gtfs_euskotren_bus.zip"
+  },
+  {
+   "carpeta": "lurraldebus-goierrialdea",
+   "servicio": "lurraldebus",
+   "sha256": "d3fc766057ce3328660e38a95f5fa436095f10bbd134f778616dc446bb689f83",
+   "bytes": 840264,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/goierrialdea/gtfs_goierrialdea.zip"
+  },
+  {
+   "carpeta": "lurraldebus-guipuzkoana",
+   "servicio": "lurraldebus",
+   "sha256": "07f8fb4b5444c38815c3cec38c3ea041fc8501416b23e47c578f428c34fbbe87",
+   "bytes": 411511,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/guipuzkoana/gtfs_guipuzkoana.zip"
+  },
+  {
+   "carpeta": "lurraldebus-pesa",
+   "servicio": "lurraldebus",
+   "sha256": "2103f1e01a4786850770adfddf2f8b82eec54ace91703341daf1e918ad2a021c",
+   "bytes": 1529779,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/pesa/gtfs_pesa.zip"
+  },
+  {
+   "carpeta": "lurraldebus-tbh",
+   "servicio": "lurraldebus",
+   "sha256": "52cd1df8752f60b1c71d347457feeda5e6363b737709ceafba27c90525c10c90",
+   "bytes": 779306,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/tbh/gtfs_tbh.zip"
+  },
+  {
+   "carpeta": "lurraldebus-tolosa",
+   "servicio": "lurraldebus",
+   "sha256": "87d0a342b9c381d4fe2f3b181c1252ddeb0cce2a18d44ed252d96c86aaf42bab",
+   "bytes": 65030,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/tolosa/gtfs_tolosa.zip"
+  },
+  {
+   "carpeta": "lurraldebus-tolosaldea",
+   "servicio": "lurraldebus",
+   "sha256": "7fd2c214335f3a98d358e73697ef954037ded4f77ba29049d6e1212b2fef06ed",
+   "bytes": 358121,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/lurraldebus/tolosaldea/gtfs_tolosaldea.zip"
+  },
+  {
+   "carpeta": "muittu-manttangorri-lasarte",
+   "servicio": "lasarte",
+   "sha256": "f64c90228e4ca83f31b892f1e756686765f4719ce0f9d47678e0b14031a3f093",
+   "bytes": 25608,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/muittu_manttangorri_lasarte/gtfs_muittu_manttangorri_lasarte.zip"
+  },
+  {
+   "carpeta": "oiartzun",
+   "servicio": "oiartzun",
+   "sha256": "d2e17d7919acb5c92c56a51f6ae273e302b0f85db89b99bc59cfac075602987a",
+   "bytes": 19906,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/oiartzun/gtfs_xorrola_oiartzun.zip"
+  },
+  {
+   "carpeta": "onati",
+   "servicio": "onati",
+   "sha256": "c93299bd65c55a5cbdf4ddfe447e533c206471b30ebd47a24ea09b7ccfa6089c",
+   "bytes": 11674,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/onati/gtfs_onati.zip"
+  },
+  {
+   "carpeta": "renfe-cercanias",
+   "servicio": "renfe",
+   "sha256": "a3c68e10b67f1ce9b55b3dff6196d25f7bbe0aac11ae308746495c961de9c6cb",
+   "bytes": 15680174,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/renfe_cercanias/gtfs_renfe_cercanias.zip"
+  },
+  {
+   "carpeta": "renfe-media",
+   "servicio": "renfe",
+   "sha256": "61aee180b7765fa331e30937ce338f50d6b9105481160b7a6ddf90c03b88720e",
+   "bytes": 614573,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/renfe_media/gtfs_renfe_media.zip"
+  },
+  {
+   "carpeta": "zarauzko-hiribusa",
+   "servicio": "zarautz",
+   "sha256": "5f81c4c6bb6c185de49fbf83cdfd0f0e5e01cb34a33943642886f52a9a7d54b1",
+   "bytes": 119760,
+   "url": "https://s3.itbatera.euskadi.eus/02-pro-e3525cfb1b3d99109c5220a2b24bcb30-inet/transport/moveuskadi/zarauzko_hiribusa/gtfs_zarauzko_hiribusa.zip"
+  }
+ ],
+ "viajes": [
+  {
+   "id": "1",
+   "nombre": "Txara II → Plaza Cataluña",
+   "principal": true,
+   "origen": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "destino": {
+    "nombre": "Plaza Cataluña",
+    "lat": 43.32349,
+    "lon": -1.97462
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:20",
+    "llegada": "08:39",
+    "lineas": [
+     "29"
+    ],
+    "resumen": "29 · 5′ a pie",
+    "otras": []
+   },
+   "acepta": [
+    "29"
+   ]
+  },
+  {
+   "id": "2",
+   "nombre": "Txara II → Playa de la Zurriola",
+   "principal": true,
+   "origen": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "destino": {
+    "nombre": "Playa de la Zurriola",
+    "lat": 43.32633,
+    "lon": -1.97545
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:20",
+    "llegada": "08:42",
+    "lineas": [
+     "29"
+    ],
+    "resumen": "29 · 5′",
+    "otras": []
+   },
+   "acepta": [
+    "29"
+   ]
+  },
+  {
+   "id": "3",
+   "nombre": "Txara II → Sagüés (Scanner, J. M. Barandiaran)",
+   "principal": true,
+   "origen": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "destino": {
+    "nombre": "Sagüés (Scanner, J. M. Barandiaran)",
+    "lat": 43.32845,
+    "lon": -1.97063
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:15",
+    "llegada": "08:38",
+    "lineas": [
+     "24"
+    ],
+    "resumen": "andar → 24 · **18′**",
+    "otras": []
+   },
+   "acepta": [
+    "29",
+    "33"
+   ]
+  },
+  {
+   "id": "4",
+   "nombre": "Txara II → Alameda del Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "destino": {
+    "nombre": "Alameda del Boulevard",
+    "lat": 43.3224,
+    "lon": -1.983
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:20",
+    "llegada": "08:42",
+    "lineas": [
+     "29"
+    ],
+    "resumen": "29 · 3′",
+    "otras": []
+   },
+   "acepta": [
+    "29"
+   ]
+  },
+  {
+   "id": "5",
+   "nombre": "Txara II → Hospital Universitario Donostia",
+   "principal": true,
+   "origen": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "destino": {
+    "nombre": "Hospital Universitario Donostia",
+    "lat": 43.29252,
+    "lon": -1.96865
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:21",
+    "llegada": "08:56",
+    "lineas": [
+     "T0",
+     "17"
+    ],
+    "resumen": "Topo T0 + 17 · 10′ · 1 transb.",
+    "otras": []
+   },
+   "acepta": [
+    "T0+17"
+   ]
+  },
+  {
+   "id": "6",
+   "nombre": "Txara II → Escuela de Ingeniería (Ibaeta)",
+   "principal": true,
+   "origen": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "destino": {
+    "nombre": "Escuela de Ingeniería (Ibaeta)",
+    "lat": 43.30958,
+    "lon": -2.00962
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:21",
+    "llegada": "08:45",
+    "lineas": [
+     "T0"
+    ],
+    "resumen": "Topo T0 · 13′",
+    "otras": []
+   },
+   "acepta": [
+    "=T0"
+   ]
+  },
+  {
+   "id": "7",
+   "nombre": "Txara II → Mikeletegi 53 (Miramon)",
+   "principal": true,
+   "origen": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "destino": {
+    "nombre": "Mikeletegi 53 (Miramon)",
+    "lat": 43.29183,
+    "lon": -1.98506
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:21",
+    "llegada": "09:03",
+    "lineas": [
+     "T0",
+     "17"
+    ],
+    "resumen": "Topo T0 + 17 · 11′ · 1",
+    "otras": []
+   },
+   "acepta": [
+    "T0+17"
+   ]
+  },
+  {
+   "id": "8",
+   "nombre": "Larratxo pasealekua → Calle Matia",
+   "principal": true,
+   "origen": {
+    "nombre": "Larratxo pasealekua",
+    "lat": 43.31346,
+    "lon": -1.93791
+   },
+   "destino": {
+    "nombre": "Calle Matia",
+    "lat": 43.31403,
+    "lon": -2.00197
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:18",
+    "llegada": "08:51",
+    "lineas": [
+     "T1"
+    ],
+    "resumen": "andar → Topo T1 (Altza) · 18′",
+    "otras": []
+   },
+   "acepta": null
+  },
+  {
+   "id": "9",
+   "nombre": "Palacio de Aiete → Plaza Cataluña",
+   "principal": true,
+   "origen": {
+    "nombre": "Palacio de Aiete",
+    "lat": 43.30552,
+    "lon": -1.99202
+   },
+   "destino": {
+    "nombre": "Plaza Cataluña",
+    "lat": 43.32349,
+    "lon": -1.97462
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:16",
+    "llegada": "08:39",
+    "lineas": [
+     "27"
+    ],
+    "resumen": "27 · 11′",
+    "otras": []
+   },
+   "acepta": [
+    "27@Melodi parkea"
+   ]
+  },
+  {
+   "id": "10",
+   "nombre": "Tabakalera → Igara bidea 15",
+   "principal": true,
+   "origen": {
+    "nombre": "Tabakalera",
+    "lat": 43.317,
+    "lon": -1.9757
+   },
+   "destino": {
+    "nombre": "Igara bidea 15",
+    "lat": 43.30281,
+    "lon": -2.00807
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:19",
+    "llegada": "08:46",
+    "lineas": [
+     "45"
+    ],
+    "resumen": "45 · 10′",
+    "otras": []
+   },
+   "acepta": [
+    "45@Estaciones"
+   ]
+  },
+  {
+   "id": "11",
+   "nombre": "Plaza Pío XII → Ategorrieta",
+   "principal": true,
+   "origen": {
+    "nombre": "Plaza Pío XII",
+    "lat": 43.30716,
+    "lon": -1.97986
+   },
+   "destino": {
+    "nombre": "Ategorrieta",
+    "lat": 43.32157,
+    "lon": -1.96098
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:25",
+    "llegada": "08:40",
+    "lineas": [
+     "27"
+    ],
+    "resumen": "27 · 3′",
+    "otras": []
+   },
+   "acepta": [
+    "27@P.M.Collado"
+   ]
+  },
+  {
+   "id": "12",
+   "nombre": "Zarautz kalea 6 → Centro de salud Intxaurrondo",
+   "principal": true,
+   "origen": {
+    "nombre": "Zarautz kalea 6 (Benta Berri)",
+    "lat": 43.31145,
+    "lon": -2.00522
+   },
+   "destino": {
+    "nombre": "Centro de salud Intxaurrondo",
+    "lat": 43.31548,
+    "lon": -1.95561
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:15",
+    "llegada": "08:41",
+    "lineas": [
+     "33"
+    ],
+    "resumen": "33 (Zumalakarregi 21, 8:20) · 7′",
+    "otras": []
+   },
+   "acepta": [
+    "33@Zumalakarregi"
+   ]
+  },
+  {
+   "id": "13",
+   "nombre": "Loiola → Parque Cristina Enea",
+   "principal": true,
+   "origen": {
+    "nombre": "Loiola (junto a Txomin Enea)",
+    "lat": 43.305,
+    "lon": -1.9632
+   },
+   "destino": {
+    "nombre": "Parque Cristina Enea",
+    "lat": 43.31392,
+    "lon": -1.9755
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:23",
+    "llegada": "08:38",
+    "lineas": [
+     "41"
+    ],
+    "resumen": "41 · 4′",
+    "otras": []
+   },
+   "acepta": [
+    "41@Txomin Enea"
+   ]
+  },
+  {
+   "id": "14",
+   "nombre": "Martutene → Alameda del Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Martutene",
+    "lat": 43.2949,
+    "lon": -1.95498
+   },
+   "destino": {
+    "nombre": "Alameda del Boulevard",
+    "lat": 43.3224,
+    "lon": -1.983
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:20",
+    "llegada": "09:00",
+    "lineas": [
+     "26"
+    ],
+    "resumen": "andar → 26 · 13′",
+    "otras": []
+   },
+   "acepta": [
+    "26@Larrunmendi"
+   ]
+  },
+  {
+   "id": "15",
+   "nombre": "Riberas de Loiola → Calle Matia",
+   "principal": true,
+   "origen": {
+    "nombre": "Riberas de Loiola",
+    "lat": 43.3107,
+    "lon": -1.97156
+   },
+   "destino": {
+    "nombre": "Calle Matia",
+    "lat": 43.31403,
+    "lon": -2.00197
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:21",
+    "llegada": "08:48",
+    "lineas": [
+     "27"
+    ],
+    "resumen": "27 · 8′",
+    "otras": []
+   },
+   "acepta": [
+    "27@Barcelona 35"
+   ]
+  },
+  {
+   "id": "16",
+   "nombre": "Bidebieta → Hospital Universitario Donostia",
+   "principal": true,
+   "origen": {
+    "nombre": "Bidebieta",
+    "lat": 43.32267,
+    "lon": -1.94319
+   },
+   "destino": {
+    "nombre": "Hospital Universitario Donostia",
+    "lat": 43.29252,
+    "lon": -1.96865
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:38",
+    "llegada": "09:06",
+    "lineas": [
+     "OR09"
+    ],
+    "resumen": "OR09 · 4′",
+    "otras": []
+   },
+   "acepta": [
+    "OR09"
+   ]
+  },
+  {
+   "id": "17",
+   "nombre": "Añorga → Plaza Cataluña",
+   "principal": true,
+   "origen": {
+    "nombre": "Añorga",
+    "lat": 43.28512,
+    "lon": -2.00057
+   },
+   "destino": {
+    "nombre": "Plaza Cataluña",
+    "lat": 43.32349,
+    "lon": -1.97462
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:23",
+    "llegada": "08:55",
+    "lineas": [
+     "25"
+    ],
+    "resumen": "25 · 10′",
+    "otras": []
+   },
+   "acepta": [
+    "=25@Añorga II"
+   ]
+  },
+  {
+   "id": "18",
+   "nombre": "Igeldo → Plaza Pío XII",
+   "principal": true,
+   "origen": {
+    "nombre": "Igeldo",
+    "lat": 43.30898,
+    "lon": -2.03606
+   },
+   "destino": {
+    "nombre": "Plaza Pío XII",
+    "lat": 43.30716,
+    "lon": -1.97986
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:30",
+    "llegada": "09:08",
+    "lineas": [
+     "16",
+     "24"
+    ],
+    "resumen": "16 + 24 · 2′ · 1",
+    "otras": []
+   },
+   "acepta": [
+    "16@Igeldo Herria+24"
+   ]
+  },
+  {
+   "id": "19",
+   "nombre": "Estación de autobuses → Playa de Ondarreta",
+   "principal": true,
+   "origen": {
+    "nombre": "Estación de autobuses",
+    "lat": 43.31741,
+    "lon": -1.97764
+   },
+   "destino": {
+    "nombre": "Playa de Ondarreta",
+    "lat": 43.31671,
+    "lon": -2.00201
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:24",
+    "llegada": "08:39",
+    "lineas": [
+     "45"
+    ],
+    "resumen": "45 · 4′",
+    "otras": []
+   },
+   "acepta": [
+    "45@Estaciones"
+   ]
+  },
+  {
+   "id": "20",
+   "nombre": "Estación Renfe Donostia → Altza",
+   "principal": true,
+   "origen": {
+    "nombre": "Estación Renfe Donostia",
+    "lat": 43.3177,
+    "lon": -1.97672
+   },
+   "destino": {
+    "nombre": "Altza",
+    "lat": 43.31459,
+    "lon": -1.93452
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:20",
+    "llegada": "08:38",
+    "lineas": [
+     "C1"
+    ],
+    "resumen": "C1 + andar · 11′",
+    "otras": []
+   },
+   "acepta": [
+    "=C1@San Sebastián",
+    "C1@San Sebastián+13"
+   ]
+  },
+  {
+   "id": "21",
+   "nombre": "Alameda del Boulevard → Txara II (Intxaurrondo)",
+   "principal": true,
+   "origen": {
+    "nombre": "Alameda del Boulevard",
+    "lat": 43.3224,
+    "lon": -1.983
+   },
+   "destino": {
+    "nombre": "Txara II (Intxaurrondo)",
+    "lat": 43.314034,
+    "lon": -1.95581
+   },
+   "hora": "23:15",
+   "maps": {
+    "salida": "23:30",
+    "llegada": "23:54",
+    "lineas": [
+     "13"
+    ],
+    "resumen": "13 · 13′",
+    "otras": []
+   },
+   "acepta": [
+    "13@Boulevard 3"
+   ]
+  },
+  {
+   "id": "22",
+   "nombre": "Plaza Cataluña → Larratxo pasealekua",
+   "principal": true,
+   "origen": {
+    "nombre": "Plaza Cataluña",
+    "lat": 43.32349,
+    "lon": -1.97462
+   },
+   "destino": {
+    "nombre": "Larratxo pasealekua",
+    "lat": 43.31346,
+    "lon": -1.93791
+   },
+   "hora": "23:15",
+   "maps": {
+    "salida": "23:30",
+    "llegada": "23:57",
+    "lineas": [
+     "13"
+    ],
+    "resumen": "13 · 10′",
+    "otras": []
+   },
+   "acepta": [
+    "C1"
+   ]
+  },
+  {
+   "id": "23",
+   "nombre": "Alameda del Boulevard → Paseo Colón, Irun",
+   "principal": true,
+   "origen": {
+    "nombre": "Alameda del Boulevard",
+    "lat": 43.3224,
+    "lon": -1.983
+   },
+   "destino": {
+    "nombre": "Paseo Colón, Irun",
+    "lat": 43.34097,
+    "lon": -1.79715
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:32",
+    "llegada": "09:19",
+    "lineas": [
+     "BI09"
+    ],
+    "resumen": "BI09 · 5′",
+    "otras": []
+   },
+   "acepta": [
+    "BI09@Gipuzkoa Plaza 10"
+   ]
+  },
+  {
+   "id": "24",
+   "nombre": "Herriko plaza, Errenteria → Hospital Universitario Donostia",
+   "principal": true,
+   "origen": {
+    "nombre": "Herriko plaza, Errenteria",
+    "lat": 43.31251,
+    "lon": -1.89892
+   },
+   "destino": {
+    "nombre": "Hospital Universitario Donostia",
+    "lat": 43.29252,
+    "lon": -1.96865
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:20",
+    "llegada": "08:56",
+    "lineas": [
+     "T1",
+     "17"
+    ],
+    "resumen": "Topo T1 + 17 · 12′ · 1",
+    "otras": []
+   },
+   "acepta": [
+    "T1@Errenteria+*"
+   ]
+  },
+  {
+   "id": "25",
+   "nombre": "Hernani → Alameda del Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Hernani",
+    "lat": 43.26611,
+    "lon": -1.97474
+   },
+   "destino": {
+    "nombre": "Alameda del Boulevard",
+    "lat": 43.3224,
+    "lon": -1.983
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:17",
+    "llegada": "08:42",
+    "lineas": [
+     "BU13"
+    ],
+    "resumen": "BU13 · 6′",
+    "otras": []
+   },
+   "acepta": [
+    "BU13@Txirrita"
+   ]
+  },
+  {
+   "id": "26",
+   "nombre": "Estación de Lasarte-Oria → Escuela de Ingeniería (Ibaeta)",
+   "principal": true,
+   "origen": {
+    "nombre": "Estación de Lasarte-Oria",
+    "lat": 43.27104,
+    "lon": -2.02027
+   },
+   "destino": {
+    "nombre": "Escuela de Ingeniería (Ibaeta)",
+    "lat": 43.30958,
+    "lon": -2.00962
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:20",
+    "llegada": "08:37",
+    "lineas": [
+     "T1"
+    ],
+    "resumen": "Topo T1 · 7′",
+    "otras": []
+   },
+   "acepta": [
+    "=T1@Lasarte-Oria"
+   ]
+  },
+  {
+   "id": "27",
+   "nombre": "Pasai Donibane → Plaza Pío XII",
+   "principal": true,
+   "origen": {
+    "nombre": "Pasai Donibane (Lezobidea 24)",
+    "lat": 43.32265,
+    "lon": -1.91212
+   },
+   "destino": {
+    "nombre": "Plaza Pío XII",
+    "lat": 43.30716,
+    "lon": -1.97986
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:16",
+    "llegada": "08:43",
+    "lineas": [
+     "OR07"
+    ],
+    "resumen": "OR07 · 8′",
+    "otras": []
+   },
+   "acepta": [
+    "=OR07@Lezobidea 24"
+   ]
+  },
+  {
+   "id": "28",
+   "nombre": "Zarautz, estación de autobuses → Alameda del Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Zarautz, estación de autobuses",
+    "lat": 43.28293,
+    "lon": -2.16091
+   },
+   "destino": {
+    "nombre": "Alameda del Boulevard",
+    "lat": 43.3224,
+    "lon": -1.983
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:15",
+    "llegada": "08:47",
+    "lineas": [
+     "DG07",
+     "26"
+    ],
+    "resumen": "DG07 + 26 · 4′ · 1",
+    "otras": []
+   },
+   "acepta": [
+    "*+26@Puente Maria"
+   ]
+  },
+  {
+   "id": "29",
+   "nombre": "Estación Renfe de Tolosa → Amara Berri",
+   "principal": true,
+   "origen": {
+    "nombre": "Estación Renfe de Tolosa",
+    "lat": 43.13545,
+    "lon": -2.07909
+   },
+   "destino": {
+    "nombre": "Amara Berri",
+    "lat": 43.30538,
+    "lon": -1.9769
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:23",
+    "llegada": "09:16",
+    "lineas": [
+     "C1",
+     "26"
+    ],
+    "resumen": "C1 + 26 · 7′ · 1",
+    "otras": []
+   },
+   "acepta": null
+  },
+  {
+   "id": "30",
+   "nombre": "Hondarribia → Alameda del Boulevard",
+   "principal": true,
+   "origen": {
+    "nombre": "Hondarribia",
+    "lat": 43.36245,
+    "lon": -1.79143
+   },
+   "destino": {
+    "nombre": "Alameda del Boulevard",
+    "lat": 43.3224,
+    "lon": -1.983
+   },
+   "hora": "08:15",
+   "maps": {
+    "salida": "08:30",
+    "llegada": "09:14",
+    "lineas": [
+     "BI02"
+    ],
+    "resumen": "BI02 · 17′",
+    "otras": []
+   },
+   "acepta": [
+    "BI02@Sabin Arana"
+   ]
+  }
+ ]
+}

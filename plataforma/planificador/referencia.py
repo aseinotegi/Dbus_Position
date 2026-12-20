@@ -17,6 +17,12 @@ la primera opción que propone Maps. La batería planifica cada viaje con nuestr
 Objetivo (#227): ninguna opción con rodeo ni gemela; en ≥ 9 de los 10 viajes principales nuestra primera opción
 llega como mucho 5 min después que Maps, y en ninguno más de 10.
 
+Con ``--bateria referencia_maps_491.json``, los 30 viajes de #491 (lunes 21/12/2026), que además llevan el criterio
+del director para cada uno (``acepta``): qué primeras opciones valen. La batería cuenta cuántas lo cumplen y las
+**lejanas**: primeras opciones que empiezan a más de 800 m por la calle cuando otra opción válida (antes de los filtros
+del planificador) empieza a 400 m o menos, con como mucho un transbordo y llegando como mucho 10 min después (#486;
+objetivo 0).
+
 **Red fija sin ficheros de prueba en el repositorio ni dependencia de la fecha local.** El JSON solo guarda el
 día y, por operador, la huella SHA-256 de su GTFS público. La red se reconstruye con ``red.construir`` para ese
 día (nunca ``date.today()``) a partir de los ZIP que casan con esas huellas:
@@ -49,7 +55,7 @@ from urllib.request import Request, urlopen
 
 from ..comun.config import DATOS
 from ..red_multimodal import red as red_mod
-from ..red_multimodal.red import distancia_m
+from ..red_multimodal.red import RODEO, distancia_m
 from .raptor import RODEO_ANDA_MENOS_M, RODEO_COMPENSA_S
 
 FICHERO = Path(__file__).with_name('referencia_viajes.json')
@@ -63,6 +69,12 @@ RODEO_BORDO_MARGEN_S = 600
 # ningún rodeo) se importan del planificador para que no se desincronicen (600 s aquí frente a 300 s allí).
 
 GEMELA_ANDA_MENOS_M = 400         # salir antes para llegar igual solo vale si se anda esto menos
+
+# «Lejana» (#486): la primera empieza a más de 800 m y otra enseñada a 400 m o menos, con un transbordo como mucho y
+# llegando como mucho 10 min después. Copiado aquí para medir igual cualquier versión del planificador.
+LEJANA_M = 800
+CERCANA_M = 400
+LEJANA_MARGEN_S = 600
 
 MAX_GTFS_BYTES = 200_000_000        # tope de descarga por fichero (el mayor, Renfe Cercanías, pesa unos 16 MB)
 
@@ -107,6 +119,9 @@ def cargar_bateria(ruta=FICHERO):
         hm_a_s(v['hora'])
         if hm_a_s(v['maps']['llegada']) < hm_a_s(v['maps']['salida']):
             raise ValueError(f"Maps llega antes de salir en el viaje {v['id']}")
+        acepta = v.get('acepta')
+        if acepta is not None and (not isinstance(acepta, list) or not all(isinstance(x, str) and x for x in acepta)):
+            raise ValueError(f"«acepta» no válido en el viaje {v['id']}")
     return datos
 
 
@@ -233,12 +248,59 @@ def rodeos_justificados(itinerarios, marcas):
             for it, m in zip(itinerarios, marcas)]
 
 
+def andado_m(it):
+    """Metros andados, con lo que se tarda en entrar y salir de las estaciones pasado a metros de calle: bajar al
+    Topo también es andar (#486), y sin contarlo la batería tomaba por gemela el bus que evita la estación (#491)."""
+    estacion_s = sum(t.llegada - t.salida if t.tipo == 'acceso' else sum(getattr(t, 'acceso', None) or (0, 0))
+                     for t in it.tramos if t.tipo in ('pie', 'acceso'))
+    return it.caminando_m + estacion_s * red_mod.VELOCIDAD_PIE / RODEO
+
+
 def gemelas(itinerarios):
     """Por opción: True si otra mostrada sale después y llega igual o antes, sin más transbordos, y esta no anda
-    al menos ``GEMELA_ANDA_MENOS_M`` menos que ella."""
+    (``andado_m``) al menos ``GEMELA_ANDA_MENOS_M`` menos que ella."""
     return [any(o is not it and o.salida > it.salida and o.llegada <= it.llegada and o.transbordos <= it.transbordos
-                and it.caminando_m > o.caminando_m - GEMELA_ANDA_MENOS_M for o in itinerarios)
+                and andado_m(it) > andado_m(o) - GEMELA_ANDA_MENOS_M for o in itinerarios)
             for it in itinerarios]
+
+
+def inicio_m(it):
+    """Metros por la calle hasta el primer vehículo (0 si se empieza en la parada o no hay vehículo)."""
+    t = it.tramos[0]
+    if not any(x.tipo == 'viaje' for x in it.tramos) or t.tipo != 'pie':
+        return 0
+    return (t.metros or 0) * RODEO
+
+
+def lejana(itinerarios, candidatas=None):
+    """True si la primera opción empieza a más de ``LEJANA_M`` y otra a ``CERCANA_M`` o menos, con como mucho un
+    transbordo, llega como mucho ``LEJANA_MARGEN_S`` después (#486). La otra se busca entre ``candidatas`` (las válidas
+    del planificador antes de sus filtros) si las hay, y si no entre las enseñadas: comparar solo con lo que el filtro
+    deja sale 0 por construcción cuando el filtro es el que quita la cercana (revisor en #499)."""
+    if not itinerarios or inicio_m(itinerarios[0]) <= LEJANA_M:
+        return False
+    p = itinerarios[0]
+    otras = itinerarios[1:] if candidatas is None else candidatas
+    return any(o is not p and any(t.tipo == 'viaje' for t in o.tramos) and inicio_m(o) <= CERCANA_M
+               and sum(t.tipo == 'viaje' for t in o.tramos) <= 2 and o.llegada <= p.llegada + LEJANA_MARGEN_S
+               for o in otras)
+
+
+def casa_patron(red, it, patron):
+    """True si ``it`` es la opción que describe ``patron``: líneas en orden separadas por «+» («*», cualquiera), cada
+    una con «@parada» opcional (la de subida, por el principio del nombre); con «=» delante, sin más vehículos."""
+    exacto = patron.startswith('=')
+    partes = patron.lstrip('=').split('+')
+    viajes = [t for t in it.tramos if t.tipo == 'viaje']
+    if len(viajes) < len(partes) or (exacto and len(viajes) != len(partes)):
+        return False
+    for parte, t in zip(partes, viajes):
+        linea, _, parada = parte.partition('@')
+        if linea != '*' and red['patrones'][t.patron]['linea'] != linea:
+            return False
+        if parada and not red['paradas'][t.desde]['nombre'].startswith(parada):
+            return False
+    return True
 
 
 def describir(red, it):
@@ -255,7 +317,9 @@ def medir_viaje(red, plan, viaje, n=3):
     o, d = viaje['origen'], viaje['destino']
     salida = hm_a_s(viaje['hora'])
     t0 = time.perf_counter()
-    its = plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], salida, n)
+    # las candidatas antes de los filtros, si el planificador las da (``traza``, #499; las versiones antiguas no)
+    traza = {} if 'traza' in inspect.signature(plan.opciones).parameters else None
+    its = plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], salida, n, **({} if traza is None else {'traza': traza}))
     ms = (time.perf_counter() - t0) * 1000
     marcas = rodeos(red, its, d['lat'], d['lon'])
     justificados = rodeos_justificados(its, marcas)
@@ -263,8 +327,11 @@ def medir_viaje(red, plan, viaje, n=3):
     llegada_maps = hm_a_s(viaje['maps']['llegada'])
     # Maps da horas en minutos enteros: nuestra llegada se compara igual, truncada al minuto como se muestra
     # (sin esto, hasta 59 s de diferencia decidían si un viaje entraba en el límite de 5 min)
+    acepta = viaje.get('acepta')
     return {
         'id': viaje['id'], 'ms': round(ms),
+        'acierta': (any(casa_patron(red, its[0], p) for p in acepta) if its else False) if acepta else None,
+        'lejana': lejana(its, (traza or {}).get('validas')),
         'retraso_s': its[0].llegada // 60 * 60 - llegada_maps if its else None,
         'rodeos': sum(marcas), 'rodeos_sin_justificar': sum(m and not j for m, j in zip(marcas, justificados)),
         'gemelas': sum(dobles),
@@ -290,10 +357,15 @@ def veredicto(bateria, resultados):
     muy_tarde = sum(1 for x in retrasos if x is None or x > obj['nunca_mas_de_s'])
     rodeo = sum(r['rodeos'] for r in resultados)
     gemela = sum(r['gemelas'] for r in resultados)
-    return {'principales': len(retrasos), 'dentro': dentro, 'mas_de_10': muy_tarde, 'sin_opcion': sin_opcion,
+    juzgados = [r['acierta'] for r in resultados if r.get('acierta') is not None]
+    criterio = sum(juzgados) >= obj.get('criterio_minimo', 0)
+    lejanas = sum(1 for r in resultados if r.get('lejana'))
+    return {'criterio': f'{sum(juzgados)} de {len(juzgados)}' if juzgados else '—', 'lejanas': lejanas,
+            'principales': len(retrasos), 'dentro': dentro, 'mas_de_10': muy_tarde, 'sin_opcion': sin_opcion,
             'rodeos': rodeo, 'rodeos_sin_justificar': sum(r['rodeos_sin_justificar'] for r in resultados),
             'gemelas': gemela,
-            'cumple': (dentro >= obj['principales_minimo_dentro'] and muy_tarde == 0 and rodeo == 0 and gemela == 0)}
+            'cumple': (dentro >= obj['principales_minimo_dentro'] and muy_tarde == 0 and rodeo == 0 and gemela == 0
+                       and criterio and lejanas == 0)}
 
 
 def minutos(s):
@@ -320,6 +392,8 @@ def informe(bateria, red, por_planificador):
             p = r['opciones'][0]
             marcas = ''.join(['' if not r['rodeos'] else f" · {r['rodeos']} rodeo(s)",
                               '' if not r['gemelas'] else f" · {r['gemelas']} gemela(s)"])
+            marcas += {True: ' · ✔ criterio', False: ' · ✘ criterio', None: ''}[r.get('acierta')]
+            marcas += ' · lejana' if r.get('lejana') else ''
             celdas.append(f"{p['salida']}–{p['llegada']} {p['lineas']} (**{minutos(r['retraso_s'])}**){marcas}")
         faltan = lineas_en_red(red, m['lineas'])
         aviso = f" (no en la red: {', '.join(faltan)})" if faltan else ''
@@ -328,14 +402,16 @@ def informe(bateria, red, por_planificador):
     l += ['', 'Entre paréntesis, minutos de llegada de nuestra primera opción frente a la de Maps (negativo: antes), '
               'comparadas en minutos enteros como las da Maps (nuestra hora truncada al minuto, igual que se muestra).',
           '', '| Planificador | Principales ≤ 5 min | > 10 min o sin opción | Rodeos (sin justificar) | Gemelas | '
-          'Opciones por viaje | Consulta media | Cumple |', '| --- | --- | --- | --- | --- | --- | --- | --- |']
+          'Criterio | Lejanas | Opciones por viaje | Consulta media | Cumple |',
+          '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     for n in nombres:
         ve = veredicto(bateria, por_planificador[n])
         total = max(1, len(por_planificador[n]))
         media = sum(r['ms'] for r in por_planificador[n]) / total
         opciones = sum(len(r['opciones']) for r in por_planificador[n]) / total
         l.append(f"| {n} | {ve['dentro']} de {ve['principales']} | {ve['mas_de_10']} | {ve['rodeos']} "
-                 f"({ve['rodeos_sin_justificar']}) | {ve['gemelas']} | {opciones:.1f} | {media:.0f} ms | "
+                 f"({ve['rodeos_sin_justificar']}) | {ve['gemelas']} | {ve['criterio']} | {ve['lejanas']} | "
+                 f"{opciones:.1f} | {media:.0f} ms | "
                  f"{'sí' if ve['cumple'] else 'no'} |")
     return '\n'.join(l)
 

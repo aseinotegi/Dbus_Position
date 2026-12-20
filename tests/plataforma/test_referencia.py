@@ -94,6 +94,96 @@ class TestBateriaVersionada(unittest.TestCase):
                 referencia.cargar_bateria(ruta)
 
 
+class TestBateriaMaps491(unittest.TestCase):
+    """Los 30 viajes de #491 frente a Google Maps, con el criterio del director para cada uno."""
+
+    def test_los_30_viajes_del_lunes_21_con_su_criterio(self):
+        ruta = referencia.FICHERO.with_name('referencia_maps_491.json')
+        self.assertTrue(ruta.is_file())
+        b = referencia.cargar_bateria(ruta)
+        self.assertEqual(date.fromisoformat(b['fecha']), date(2026, 12, 21))
+        self.assertEqual(date.fromisoformat(b['fecha']).weekday(), 0)
+        self.assertEqual([v['id'] for v in b['viajes']], [str(n) for n in range(1, 31)])
+        la0, la1, lo0, lo1 = ZONA_GIPUZKOA
+        for v in b['viajes']:
+            for p in (v['origen'], v['destino']):
+                self.assertTrue(la0 <= p['lat'] <= la1 and lo0 <= p['lon'] <= lo1, v['id'])
+        juzgables = [v for v in b['viajes'] if v['acepta'] is not None]
+        self.assertEqual(len(juzgables), 28)
+        # los viajes desde o hasta casa salen de la parada Txara II, nunca de otro punto
+        txara = [p for v in b['viajes'] for p in (v['origen'], v['destino']) if p['nombre'].startswith('Txara II')]
+        self.assertEqual(len(txara), 8)
+        self.assertEqual({(p['lat'], p['lon']) for p in txara}, {(43.314034, -1.95581)})
+        self.assertEqual({g['carpeta'] for g in b['gtfs']},
+                         {g['carpeta'] for g in referencia.cargar_bateria()['gtfs']})
+
+    def test_acepta_no_valido(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / 'b.json'
+            mala = bateria([])
+            mala['viajes'][0]['acepta'] = ['']
+            ruta.write_text(json.dumps(mala))
+            with self.assertRaises(ValueError):
+                referencia.cargar_bateria(ruta)
+
+
+class TestCriterioYLejanas(unittest.TestCase):
+    def red(self):
+        return {'patrones': [{'linea': 'T0'}, {'linea': '17'}],
+                'paradas': {'a': {'nombre': 'Intxaurrondo'}, 'b': {'nombre': 'Anoeta'}, 'c': {'nombre': 'Otra'}}}
+
+    def opcion(self, lineas, inicio_m=0, llegada=9 * 3600):
+        tramos = [Tramo('pie', 'origen', 'a', 8 * 3600, 8 * 3600 + 60, metros=inicio_m / referencia.RODEO)]
+        paradas = ['a', 'b', 'c', 'a']
+        for k, pt in enumerate(lineas):
+            tramos.append(Tramo('viaje', paradas[k], paradas[k + 1], 8 * 3600 + 60, llegada, patron=pt, i_sube=0,
+                                i_baja=1))
+        return Itinerario(8 * 3600, llegada, tramos)
+
+    def test_patron_de_lineas_parada_y_exacto(self):
+        red, topo_17, topo = self.red(), self.opcion([0, 1]), self.opcion([0])
+        self.assertTrue(referencia.casa_patron(red, topo_17, 'T0+17'))
+        self.assertTrue(referencia.casa_patron(red, topo_17, 'T0@Intxa+17@Anoeta'))
+        self.assertTrue(referencia.casa_patron(red, topo_17, '*+17'))
+        self.assertTrue(referencia.casa_patron(red, topo_17, 'T0'))
+        self.assertFalse(referencia.casa_patron(red, topo_17, '=T0'))
+        self.assertTrue(referencia.casa_patron(red, topo, '=T0'))
+        self.assertFalse(referencia.casa_patron(red, topo, 'T0+17'))
+        self.assertFalse(referencia.casa_patron(red, topo_17, 'T0@Anoeta'))
+        self.assertFalse(referencia.casa_patron(red, topo_17, '17'))
+
+    def test_lejana_primera_con_otra_cerca_que_llega_hasta_10_min_despues(self):
+        lejos = self.opcion([0], inicio_m=referencia.LEJANA_M + 50)
+        for retraso, cuenta in ((referencia.LEJANA_MARGEN_S, True), (referencia.LEJANA_MARGEN_S + 60, False)):
+            cerca = self.opcion([0, 1], inicio_m=300, llegada=9 * 3600 + retraso)
+            self.assertEqual(referencia.lejana([lejos, cerca]), cuenta, retraso)
+        self.assertFalse(referencia.lejana([self.opcion([0], inicio_m=700), self.opcion([1], inicio_m=100)]))
+        self.assertFalse(referencia.lejana([lejos, self.opcion([0, 1, 0], inicio_m=100)]))
+
+    def test_lejana_mira_las_cercanas_validas_aunque_el_filtro_las_quite(self):
+        # Aiete → Boulevard (#499): el filtro de rodeos quitaba el 19 desde la puerta y solo se enseñaba el 31 lejano
+        lejos = self.opcion([0], inicio_m=referencia.LEJANA_M + 50)
+        cerca = self.opcion([1], inicio_m=126, llegada=9 * 3600 + 480)
+        self.assertFalse(referencia.lejana([lejos]))
+        self.assertTrue(referencia.lejana([lejos], [lejos, cerca]))
+        self.assertFalse(referencia.lejana([lejos], [lejos]))
+
+    def test_la_bateria_pide_las_validas_al_planificador(self):
+        lejos = self.opcion([0], inicio_m=referencia.LEJANA_M + 50)
+        cerca = self.opcion([1], inicio_m=126, llegada=9 * 3600 + 480)
+
+        class Plan:
+            def opciones(self, *_a, traza=None):
+                if traza is not None:
+                    traza['validas'] = [lejos, cerca]
+                return [lejos]
+        viaje = bateria([])['viajes'][0]
+        red = self.red()
+        for k, pid in enumerate(red['paradas']):
+            red['paradas'][pid].update(lat=43.30 + k * 0.005, lon=-1.98)
+        self.assertIs(referencia.medir_viaje(red, Plan(), viaje).get('lejana'), True)
+
+
 class TestRedFija(unittest.TestCase):
     def test_localiza_por_huella_completa_y_nunca_otra_version(self):
         with tempfile.TemporaryDirectory() as d:
@@ -204,6 +294,20 @@ class TestMetricas(unittest.TestCase):
         # Con un transbordo más la que sale después no la convierte en gemela
         transbordo = it(600, 1800, [('P', 'Q', 900, 1200), ('Q', 'P', 1300, 1700)], andar=0)
         self.assertEqual(referencia.gemelas([antes, transbordo]), [False, False])
+
+    def test_entrar_y_salir_de_la_estacion_cuenta_como_andar_en_las_gemelas(self):
+        # El 33 sale antes y llega 2 min después que el Topo, pero este baja y sube 12 min de estación (#486, #491)
+        bus = it(0, 1800, [('P', 'Q', 300, 1700)], andar=300)
+        topo = it(60, 1680, [('P', 'Q', 900, 1500)], andar=100)
+        topo.tramos[-1].acceso = (360, 360)
+        self.assertEqual(referencia.gemelas([bus, topo]), [False, False])
+        self.assertGreater(referencia.andado_m(topo), referencia.andado_m(bus) + referencia.GEMELA_ANDA_MENOS_M)
+        # Igual con la estación como tramos propios, como los devuelve ``opciones`` (``con_accesos``)
+        separado = raptor.Planificador.con_accesos(None, topo)
+        self.assertIn('acceso', [t.tipo for t in separado.tramos])
+        self.assertEqual(referencia.gemelas([bus, separado]), [False, False])
+        topo.tramos[-1].acceso = (0, 0)
+        self.assertEqual(referencia.gemelas([bus, topo]), [True, False])
 
     def test_la_llegada_se_compara_en_minutos_enteros_como_maps(self):
         class Plan:

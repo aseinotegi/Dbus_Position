@@ -2,8 +2,8 @@
 probador (GTFS de Dbus y Euskotren del 19/12/2026, domingo 20/12), sin tiempo real.
 
 Nunca se enseña una opción peor en todo que otra posible, ir andando incluido: anda lo mismo o más de verdad, no tiene
-menos transbordos y llega en el mismo minuto o más tarde. «Más rápida» o «sale ya», solo si lo que se gana en la
-llegada es al menos 0,75 min por cada minuto que se anda de más.
+menos transbordos, llega en el mismo minuto o más tarde y sale en el mismo minuto o antes (#491). «Más rápida» o «sale
+ya», solo si lo que se gana en la llegada es al menos 0,75 min por cada minuto que se anda de más.
 
 - Loiola → Egia a las 22:15: salía primero el 28 (28 min a pie, llega 22:59), peor en todo que ir andando (19 min,
   22:34).
@@ -16,7 +16,9 @@ Mismo formato que ``test_planificador_niveles``.
 import unittest
 
 from plataforma.planificador import criterio
-from tests.plataforma.test_planificador_niveles import H8, consultar, hecho, resumen
+from plataforma.red_multimodal.red import VELOCIDAD_PIE
+from tests.plataforma.test_planificador_coste import H8, elegir, hecho
+from tests.plataforma.test_planificador_niveles import consultar, resumen
 
 LOIOLA_EGIA = {'origen': (43.30799, -1.96611),
  'destino': (43.316784, -1.972239),
@@ -349,33 +351,37 @@ class TestSagues(unittest.TestCase):
         self.assertEqual([x[:3] for x in resumen(plan, res)], [('menos_a_pie', '33', 'Txara II')])
 
 
+def m(metros_calle):
+    """Segundos andando ``metros_calle`` por la calle (``hecho`` recibe segundos)."""
+    return metros_calle / VELOCIDAD_PIE
+
+
 class TestDominancia(unittest.TestCase):
-    def test_la_primera_nunca_dominada_aunque_empiece_a_6_m_de_cerca(self):
-        """Egia → Catedral: la parada del 17 a 406 m (nivel 3) y el 9 desde 155 m (nivel 1), que anda más y llega
-        15 min después: el 9 no sale y el 17 va primero."""
-        from plataforma.planificador.raptor import sin_dominadas
-        nueve = hecho(H8 + 600, H8 + 2340, 155, final_s=7 * 60, linea=1)
-        diecisiete = hecho(H8 + 180, H8 + 840 + 600, criterio.CERCA_M + 6, final_s=60, linea=2)
-        self.assertEqual(sin_dominadas([nueve, diecisiete], [nueve, diecisiete]), [diecisiete])
+    def test_la_lejana_que_llega_antes_y_anda_menos_va_primera(self):
+        """Egia → Catedral: la parada del 17 a 406 m y el 9 desde 155 m, que anda más y llega 15 min después: el 9 no
+        sale y el 17 va primero. Desde #491 el 9 ya no está dominado (el 17 sale 7 min antes), pero cuesta 17 min más."""
+        nueve = hecho(H8 + 600, H8 + 2340, m(155), final_s=7 * 60, linea=1)
+        diecisiete = hecho(H8 + 180, H8 + 840 + 600, m(criterio.CERCA_M + 6), final_s=60, linea=2)
+        self.assertEqual(elegir([nueve, diecisiete]), [('menos_a_pie', diecisiete)])
 
     def test_mismo_minuto_es_llegar_igual(self):
         from plataforma.planificador.raptor import a_pie_s, domina
-        a = hecho(H8, H8 + 1800, 100, final_s=120, linea=1)
-        b = hecho(H8, H8 + 1830, 100, final_s=180, linea=2)        # 30 s más tarde, en el mismo minuto, y anda más
+        a = hecho(H8, H8 + 1800, m(100), final_s=120, linea=1)
+        b = hecho(H8, H8 + 1830, m(100), final_s=180, linea=2)     # 30 s más tarde, en el mismo minuto, y anda más
         self.assertGreater(a_pie_s(b), a_pie_s(a))
         self.assertTrue(domina(a, b))
-        c = hecho(H8, H8 + 1740, 100, final_s=180, linea=3)        # un minuto antes: ya no
+        c = hecho(H8, H8 + 1740, m(100), final_s=180, linea=3)     # un minuto antes: ya no
         self.assertFalse(domina(a, c))
         self.assertFalse(domina(a, a))
 
     def test_sin_equivalencias_el_transbordo_que_anda_menos_no_esta_dominado(self):
-        """Peor en todo, sin contar el transbordo como 9 min a pie (#488, segundo bloqueo del revisor): un transbordo
-        que anda 5 s menos y llega a la vez no está dominado por el directo; con lo mismo a pie, el directo sí lo
-        domina (menos transbordos)."""
+        """Peor en todo, sin contar el transbordo como minutos a pie (#488, segundo bloqueo del revisor): un transbordo
+        que anda 1 min menos y llega a la vez no está dominado por el directo; con lo mismo a pie, el directo sí lo
+        domina (menos transbordos). Lo andado se compara en minutos, como se ve (#491)."""
         from plataforma.planificador.raptor import domina
-        directo = hecho(H8, H8 + 1800, 100, final_s=600, linea=1)
-        menos = hecho(H8, H8 + 1800, 100, transbordos=1, final_s=595, linea=2)
-        igual = hecho(H8, H8 + 1800, 100, transbordos=1, final_s=600, linea=3)
+        directo = hecho(H8, H8 + 1800, m(100), final_s=600, linea=1)
+        menos = hecho(H8, H8 + 1800, m(100), transbordos=1, final_s=540, linea=2)
+        igual = hecho(H8, H8 + 1800, m(100), transbordos=1, final_s=600, linea=3)
         self.assertFalse(domina(directo, menos))
         self.assertFalse(domina(menos, directo))
         self.assertTrue(domina(directo, igual))
@@ -383,14 +389,17 @@ class TestDominancia(unittest.TestCase):
 
 
 class TestAhorroPorMinutoAndado(unittest.TestCase):
+    """Las dos salen de lejos (850 m, como el 14 desde Ulia): el empate de coste de #491 no cuenta."""
+
     def otra(self, gana_s, mas_a_pie_s):
-        from plataforma.planificador.raptor import a_pie_s, elegir_roles
-        primera = hecho(H8 + 1800, H8 + 3600, 0, final_s=120, linea=1)
-        otra = hecho(H8 + 600, H8 + 3600 - gana_s, 0, final_s=120 + mas_a_pie_s, linea=2)
-        self.assertEqual(a_pie_s(otra) - a_pie_s(primera), mas_a_pie_s)
-        res = elegir_roles([primera, otra], 3)
-        self.assertIs(res[0], primera)
-        return [r.rol for r in res[1:]]
+        from plataforma.planificador.raptor import a_pie_s
+        lejos = m(850)
+        primera = hecho(H8 + 1800, H8 + 3600, lejos, final_s=120, linea=1)
+        otra = hecho(H8 + 600, H8 + 3600 - gana_s, lejos, final_s=120 + mas_a_pie_s, linea=2)
+        self.assertAlmostEqual(a_pie_s(otra) - a_pie_s(primera), mas_a_pie_s)
+        res = elegir([primera, otra])
+        self.assertIs(res[0][1], primera)
+        return [rol for rol, _ in res[1:]]
 
     def test_los_casos_del_director_y_del_probador(self):
         """0,75 min ganados por minuto andado de más: el 14 desde Ulia a Sagüés (6 min por 9, 0,67) no sale; el 8
