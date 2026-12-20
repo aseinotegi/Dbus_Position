@@ -247,11 +247,19 @@ def rodeos_justificados(itinerarios, marcas):
             for it, m in zip(itinerarios, marcas)]
 
 
+def andado_m(it):
+    """Metros andados, con lo que se tarda en entrar y salir de las estaciones pasado a metros de calle: bajar al
+    Topo también es andar (#486), y sin contarlo la batería tomaba por gemela el bus que evita la estación (#491)."""
+    estacion_s = sum(t.llegada - t.salida if t.tipo == 'acceso' else sum(getattr(t, 'acceso', None) or (0, 0))
+                     for t in it.tramos if t.tipo in ('pie', 'acceso'))
+    return it.caminando_m + estacion_s * red_mod.VELOCIDAD_PIE / RODEO
+
+
 def gemelas(itinerarios):
     """Por opción: True si otra mostrada sale después y llega igual o antes, sin más transbordos, y esta no anda
-    al menos ``GEMELA_ANDA_MENOS_M`` menos que ella."""
+    (``andado_m``) al menos ``GEMELA_ANDA_MENOS_M`` menos que ella."""
     return [any(o is not it and o.salida > it.salida and o.llegada <= it.llegada and o.transbordos <= it.transbordos
-                and it.caminando_m > o.caminando_m - GEMELA_ANDA_MENOS_M for o in itinerarios)
+                and andado_m(it) > andado_m(o) - GEMELA_ANDA_MENOS_M for o in itinerarios)
             for it in itinerarios]
 
 

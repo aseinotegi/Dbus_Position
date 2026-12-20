@@ -272,6 +272,20 @@ class TestMetricas(unittest.TestCase):
         transbordo = it(600, 1800, [('P', 'Q', 900, 1200), ('Q', 'P', 1300, 1700)], andar=0)
         self.assertEqual(referencia.gemelas([antes, transbordo]), [False, False])
 
+    def test_entrar_y_salir_de_la_estacion_cuenta_como_andar_en_las_gemelas(self):
+        # El 33 sale antes y llega 2 min después que el Topo, pero este baja y sube 12 min de estación (#486, #491)
+        bus = it(0, 1800, [('P', 'Q', 300, 1700)], andar=300)
+        topo = it(60, 1680, [('P', 'Q', 900, 1500)], andar=100)
+        topo.tramos[-1].acceso = (360, 360)
+        self.assertEqual(referencia.gemelas([bus, topo]), [False, False])
+        self.assertGreater(referencia.andado_m(topo), referencia.andado_m(bus) + referencia.GEMELA_ANDA_MENOS_M)
+        # Igual con la estación como tramos propios, como los devuelve ``opciones`` (``con_accesos``)
+        separado = raptor.Planificador.con_accesos(None, topo)
+        self.assertIn('acceso', [t.tipo for t in separado.tramos])
+        self.assertEqual(referencia.gemelas([bus, separado]), [False, False])
+        topo.tramos[-1].acceso = (0, 0)
+        self.assertEqual(referencia.gemelas([bus, topo]), [True, False])
+
     def test_la_llegada_se_compara_en_minutos_enteros_como_maps(self):
         class Plan:
             def opciones(self, *_a):
