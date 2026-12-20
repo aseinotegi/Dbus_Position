@@ -24,15 +24,15 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   que se ahorra a pie, `BAJAR_ANTES_S`). Cambiaba 6 de cada 10 consultas de una muestra; una de cada tres andaba de más.
 
 ## Trampas
-- **#474 no cubrió #486 porque el criterio no estaba en las pruebas**: las 14 probaban «mismo bus, parada más cercana»
-  y el cálculo era correcto; lo que fallaba era qué se enseña (12 min a pie primero sin explicarlo). Probar lo que ve
-  una persona (papel y orden de cada opción) con viajes reales, no solo el mecanismo.
+- **#474 no cubrió #486 porque el criterio no estaba en las pruebas**: probaban el mecanismo (mismo bus, parada más
+  cercana), no qué se enseña. Probar el papel y el orden de cada opción con viajes reales.
+- **El criterio por umbrales necesita un filtro de dominancia** (CAMBIOS del probador en #488): con cortes secos de
+  400/800 m, una parada a 406 m daba por primera una opción que andaba más y llegaba después; e ir andando también
+  compite. `sin_dominadas` va antes de los niveles, con andar equivalente y llegada al minuto.
 - **Una cifra que mide la regla con la propia regla sale 0 por construcción** (bloqueo del revisor en #488): la (c)
   «la primera no es la que menos anda» daba 26 → 0 con la regla mal. Medir con cifras de fuera (metros hasta la
   primera parada, opción cercana oculta) y con viajes que empiezan lejos, no solo los casos del director.
-- **Una comprensión dentro de una tupla se evalúa al crearla** (#486): lo que depende de lo ya elegido, como función.
-- **En los transbordos, `Tramo.llegada - salida` incluye el margen de cambio** (`MARGEN_TRANSBORDO_S`): para «andado»,
-  `segundos_a_pie` (metros + acceso), si no un transbordo de 30 m pesaba como 3 min a pie.
+- **En los transbordos, `llegada - salida` incluye el margen de cambio**: lo andado es `segundos_a_pie` (#486).
 - **RAPTOR, con el mismo viaje, se queda la primera parada del recorrido** (#474: Otxoki en vez de Txara II). Y la
   vuelta siguiente de `opciones` debe avanzar con lo que da RAPTOR sin ajustar: con la opción ya subida antes no
   avanzaba (se perdía el 29). La poda por `mejor[s]` también oculta bajadas que llegan antes.
