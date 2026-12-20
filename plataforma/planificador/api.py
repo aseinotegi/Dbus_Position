@@ -167,6 +167,7 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
                         paradas=t.i_baja - t.i_sube,
                         trazo=trazo_por_calle(red, pat, t.i_sube, t.i_baja),
                         tiempo_real=tr)
+            horarios_mod.con_estimado(base, red, pat['operador'])      # festivo estimado como domingo (#494)
             if tr:
                 sp, lp = v['salidas_prog'][t.i_sube], v['llegadas_prog'][t.i_baja]
                 base.update(salida_programada=hhmm(sp), llegada_programada=hhmm(lp),
@@ -285,7 +286,9 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                                        'retraso_s': x['salida_s'] - x['programada_s'],
                                        'tiempo_real': bool(x['tiempo_real']),
                                        'pasando': bool(x.get('pasando')), 'viaje': x.get('viaje'),
-                                       'posicion': bool(x['tiempo_real'])} for x in g['pasos']]}
+                                       'posicion': bool(x['tiempo_real'])} for x in g['pasos']],
+                            # festivo que el operador no marca: horario de domingo, estimado (#494)
+                            **({'servicio_estimado': g['servicio_estimado']} if g.get('servicio_estimado') else {})}
                            for g in grupos]}
 
     @app.get('/api/v1/lineas')
@@ -440,14 +443,19 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         lat_o, lon_o, txt_o, par_o = resolver(servicio, red, desde)
         lat_d, lon_d, txt_d, par_d = resolver(servicio, red, hasta)
         res = plan.opciones(lat_o, lon_o, lat_d, lon_d, h * 3600 + m * 60, opciones, par_o, par_d)
+        itinerarios = [dict(itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d),
+                                            con_tiempo_real=dia == ahora.date()),
+                            etiqueta=e) for it, e in zip(res, etiquetas(res))]
+        # algún tramo con horario de festivo estimado (#494): el campo va también arriba, para avisar una vez
+        estimado = next((t['servicio_estimado'] for i in itinerarios for t in i['tramos'] if t.get('servicio_estimado')),
+                        None)
         return {'fecha': dia.isoformat(), 'hora': f'{h:02d}:{m:02d}',
+                **({'servicio_estimado': estimado} if estimado else {}),
                 'desde': {'nombre': txt_o, 'lat': lat_o, 'lon': lon_o},
                 'hasta': {'nombre': txt_d, 'lat': lat_d, 'lon': lon_d},
                 'tiempo_real': info_tr and {'instante_utc': info_tr['instante_utc'],
                                             'viajes': {operador_texto(o): n for o, n in info_tr['viajes'].items()}},
-                'itinerarios': [dict(itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d),
-                                                     con_tiempo_real=dia == ahora.date()),
-                                     etiqueta=e) for it, e in zip(res, etiquetas(res))]}
+                'itinerarios': itinerarios}
 
     return app
 

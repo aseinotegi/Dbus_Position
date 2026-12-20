@@ -27,7 +27,8 @@ o issue.
 - **Festivos (#494)**: «qué service_id circulan un día» sale **solo** de `festivos.servicios_del_dia`
   (`red_de_transporte/festivos.py`), que usan `red_multimodal/gtfs.py` (red de «Ir», horarios, fichas) y
   `GtfsEstatico` (llegadas de Dbus). Festivo oficial sin marcar por el operador → servicio de domingo y
-  `servicio_estimado: "festivo"` en `/linea` y `/horario` (solo ese día; `/parada` y `/planificar`, pendientes).
+  `servicio_estimado: "festivo"` en `/linea`, `/horario`, cada línea de `/parada` y `/planificar` (arriba y por
+  tramo); el frontal lo lee con `esFestivoEstimado` (#500): mismo nombre y sitios. Sin festivo, sin campo.
   Lista de festivos: datos abiertos del calendario laboral de Euskadi (CAE + Gipuzkoa); 2028 hay que añadirlo.
   Cambiar la regla de servicio sube `red.VERSION` (y `horarios.VERSION`): las redes guardadas de 7 días se rehacen.
 
@@ -52,8 +53,7 @@ o issue.
   `download.geofabrik.de`. El md5 puede cambiar entre bajarlo y bajar el fichero: se reintenta (#226).
 - **Reintentos**: 6 h entre capas fallidas; 60 y 300 s entre descargas (#226). Cambiar la consulta de una capa
   cambia su `ARCHIVO` (#222). Comparar con el extracto real entrada a entrada (#241).
-- **Antes de arreglar o encender, mirar qué código corre en producción** (#240, #350). Cortes de trazado: el que menos
-  puntos quita, ≤ 15 m por estación; retroceso en los dos sentidos = curva (#240).
+- **Antes de arreglar o encender, mirar qué código corre en producción** (#240, #350).
 
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
