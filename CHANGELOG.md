@@ -4,6 +4,25 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.101.0] · 20/12/2026 · «Ir» elige como una persona: llegar pronto, andar poco y pocos transbordos
+
+**Qué cambia:**
+- La primera opción de «Ir» es la que mejor equilibra llegar pronto, andar poco y hacer pocos transbordos. Ir andando lejos hasta el primer autobús pesa mucho, como pidió el director en #486.
+- Debajo salen hasta dos opciones más, solo si de verdad son distintas: una que llega bastante antes, una que sale ya o una desde más cerca.
+- Ya no se repiten la misma línea ni la misma parada.
+
+**Por qué:** orden de la dirección #491. Comparamos «Ir» con 30 viajes de Google Maps del director y lo afinamos con la verificación amplia de #489.
+- En 29 de los 30 viajes, la opción principal de Maps sale entre las nuestras (con 5 minutos de margen); antes, en 26.
+- El criterio del director se cumple en 27 de 28; antes, en 23.
+- Ninguna primera opción manda lejos a coger el autobús.
+- Hay más búsquedas con dos o tres opciones: en los 30 de Maps, la opción única baja de 25 a 13.
+
+**Pruebas:**
+- Batería fija versionada con los 30 viajes de Maps y los 14 de #227 y #228.
+- Pruebas de regresión que fallaban antes del cambio (50655420222, 50656939191, 50660130740 y 50663113215).
+- Dos vueltas de revisor. La primera encontró que un tren lejano podía quitar el autobús de la puerta.
+- El probador dio APTO en móvil y ordenador, con sus casos de #489 resueltos.
+
 ## [0.100.3] · 20/12/2026 · Aviso de que el horario de festivo es una estimación
 
 **Qué cambia:**
