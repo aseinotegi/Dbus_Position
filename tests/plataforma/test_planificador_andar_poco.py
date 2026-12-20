@@ -356,11 +356,12 @@ class TestZurriolaConTiempoReal(unittest.TestCase):
             if resumen(plan, [r])[0][1] == '8':
                 self.assertEqual(resumen(plan, [r])[0][2], 'Basotxiki')
 
-    def test_con_4_min_de_retraso_el_8_ya_no_compensa(self):
-        """Con 4 min de retraso el 8 (sale 11:05:55, llega 11:32:41) gana 7,6 min a cambio de 7,6 min más a pie y no
-        sale como «sale ya» (#488, ``AHORRO_POR_MIN_ANDADO``); el 9 (llega 11:35:39) no llega 5 min antes que el 33."""
+    def test_con_4_min_de_retraso_el_9_casi_igual_sustituye_al_8(self):
+        """Con 4 min de retraso el 8 (sale 11:05:55, llega 11:32:41, 14,7 min a pie) y el 9 desde Txara II (sale 11:08:17,
+        llega 11:35:39, 11 min a pie) salen y llegan con menos de 3 min de diferencia: «sale ya» es el 9, que anda
+        menos. El 8 gana 7,6 min por 7,6 min más a pie: con ``AHORRO_POR_MIN_ANDADO`` 0,75 compensa (#488)."""
         red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 4 * 60))
-        self.assertEqual(resumen(plan, res), [('menos_a_pie', '33', 'Txara II')])
+        self.assertEqual(resumen(plan, res), [('menos_a_pie', '33', 'Txara II'), ('sale_ya', '9', 'Txara II')])
 
     def test_sale_ya_casi_igual_gana_la_que_menos_anda(self):
         """Dos que salen y llegan con menos de 3 min de diferencia: «sale ya» es la que menos anda (Aiete → Boulevard,

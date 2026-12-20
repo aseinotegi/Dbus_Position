@@ -881,13 +881,14 @@ def minuto(s):
 
 
 def domina(p, o):
-    """True si ``p`` anda lo mismo o menos que ``o``, con cada transbordo contado como ``criterio.TRANSBORDO_AHORRO_S`` a
-    pie (``anda_equivalente``, con la estación), llega en el mismo minuto o antes, y es mejor en algo: ``o`` no se
-    enseña (#488). Andar lo mismo o menos sin más transbordos es un caso particular. De Loiola a Egia, de noche, ir
-    andando (19 min, 22:34) domina al 28 (28 min a pie, 22:59) y a dos transbordos con 17 min a pie (23:07)."""
-    ap, ao = anda_equivalente(p), anda_equivalente(o)
+    """True si ``p`` es mejor o igual que ``o`` en todo y mejor en algo: anda lo mismo o menos de verdad (``a_pie_s``:
+    calle y estación, sin equivalencias), no tiene más transbordos y llega en el mismo minuto o antes (#488). Con el
+    transbordo como 9 min a pie, una opción lejana «dominaba» a un transbordo desde la puerta que andaba mucho menos
+    y deshacía los niveles (Ategorrieta → Miramon: el 17 a 823 m quitaba al 33+17 con 3 min a pie)."""
+    ap, ao = a_pie_s(p), a_pie_s(o)
     lp, lo = minuto(p.llegada), minuto(o.llegada)
-    return ap <= ao and lp <= lo and (ap < ao or lp < lo)
+    return (ap <= ao and p.transbordos <= o.transbordos and lp <= lo
+            and (ap < ao or p.transbordos < o.transbordos or lp < lo))
 
 
 def sin_dominadas(itinerarios, todas):
