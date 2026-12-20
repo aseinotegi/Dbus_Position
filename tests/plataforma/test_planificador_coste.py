@@ -98,8 +98,8 @@ class TestDominadas(unittest.TestCase):
 
 class TestMadrugar(unittest.TestCase):
     def test_salir_antes_para_andar_menos_solo_si_compensa(self):
-        """Cada minuto andado de menos paga hasta ``MADRUGAR_POR_MIN_ANDADO_S`` de salir antes: salir 15 min antes para
-        andar 2,4 min menos sobra (E1 de #228); salir 3 min antes para andar 3 min menos, no (el 29 y el 33)."""
+        """Cada minuto de salir antes cuesta ``COSTE_SALIR_ANTES``: salir 15 min antes para andar 2,4 min menos sobra
+        (E1 de #228); salir 3 min antes para andar 3 min menos, no (el 29 y el 33)."""
         from plataforma.planificador.raptor import madruga, sin_madrugar
         tarde = hecho(H8 + 15 * MIN, H8 + 60 * MIN, 5 * MIN, linea=1)
         pronto = hecho(H8, H8 + 60 * MIN, round(2.6 * MIN), linea=2)
@@ -107,9 +107,25 @@ class TestMadrugar(unittest.TestCase):
         self.assertEqual(sin_madrugar([pronto, tarde]), [tarde])
         tres = hecho(H8 + 12 * MIN, H8 + 60 * MIN, 2 * MIN, linea=3)
         self.assertFalse(madruga(tarde, tres))
-        limite = criterio.MADRUGAR_POR_MIN_ANDADO_S * 3
+        limite = round(3 * MIN / criterio.COSTE_SALIR_ANTES)         # 3 min andados de menos pagan 6 de salir antes
         self.assertFalse(madruga(hecho(H8 + limite, H8 + 60 * MIN, 5 * MIN), hecho(H8, H8 + 60 * MIN, 2 * MIN)))
         self.assertTrue(madruga(hecho(H8 + limite + 1, H8 + 60 * MIN, 5 * MIN), hecho(H8, H8 + 60 * MIN, 2 * MIN)))
+
+    def test_un_transbordo_para_no_andar_1_km_no_madruga(self):
+        """Egia → Antiguo: el 9 + 5 desde 146 m sale 5 min antes y llega con el 5 desde Urbieta (1,1 km): se queda."""
+        from plataforma.planificador.raptor import madruga
+        cinco = hecho(H8 + 27 * MIN, H8 + 52 * MIN, round(14.8 * MIN), final_s=round(5.7 * MIN), linea=5)
+        nueve = hecho(H8 + 22 * MIN, H8 + 52 * MIN, 2 * MIN, transbordos=1, final_s=10 * MIN, linea=9)
+        self.assertFalse(madruga(cinco, nueve))
+
+    def test_un_transbordo_mas_para_andar_poco_menos_tambien_madruga(self):
+        """Irun → Hondarribia (#227): el L1 + BI05 sale 2 min antes y llega con el BI05 directo, andando 2,4 min menos
+        con un transbordo más: sobra."""
+        from plataforma.planificador.raptor import madruga
+        directo = hecho(H8 + 5 * MIN, H8 + 22 * MIN, round(5.2 * MIN), final_s=3 * MIN, linea=1)
+        cadena = hecho(H8 + 3 * MIN, H8 + 22 * MIN, round(2.6 * MIN), transbordos=1, final_s=3 * MIN, linea=2)
+        self.assertTrue(madruga(directo, cadena))
+        self.assertFalse(madruga(directo, hecho(H8 + 3 * MIN, H8 + 22 * MIN, round(2.6 * MIN), final_s=3 * MIN)))
 
 
 class TestPrimera(unittest.TestCase):

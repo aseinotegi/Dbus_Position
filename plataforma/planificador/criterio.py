@@ -82,9 +82,10 @@ EMPATE_COSTE_S = 3 * 60
 # Nunca tres opciones desde la misma parada (por nombre) ni con la misma primera línea
 MISMA_PARADA_MAX = 2
 MISMA_LINEA_MAX = 2
-# Salir antes para llegar a la vez: cada minuto que se anda menos paga hasta 2 min de salir antes de casa. Salir 15 min
-# antes para andar 2,4 min menos no se enseña (E1 de #228); salir 3 min antes para andar 3 min menos, sí
-MADRUGAR_POR_MIN_ANDADO_S = 2 * 60
+# Salir antes para llegar a la vez: cada minuto que hace salir antes de casa cuesta medio minuto (sin recargo, un minuto
+# andado de menos paga dos de salir antes). Salir 15 min antes para andar 2,4 min menos no se enseña (E1 de #228);
+# salir 3 min antes para andar 3 min menos, sí
+COSTE_SALIR_ANTES = 0.5
 # Salidas siguientes del mismo recorrido que se dicen con cada opción (``siguientes`` en la API)
 SIGUIENTES_MAX = 3
 # Los directos desde las paradas a ``MEDIO_M`` o menos se buscan aparte (RAPTOR solo guarda la llegada más temprana con

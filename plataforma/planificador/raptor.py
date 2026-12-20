@@ -665,6 +665,8 @@ class Planificador:
             candidatas.setdefault((firma(r), r.salida, r.llegada), r)
         # salir antes para llegar igual andando poco menos no es otra opción (#224): el coste solo mira la llegada
         candidatas = sin_madrugar(list(candidatas.values()))
+        # ni rodeos (#216, #224), como en cada grupo depurado: las válidas sin depurar los traían de vuelta
+        candidatas = self.sin_rodeos(candidatas, lat_d, lon_d)
         andando = self.andando(lat_o, lon_o, lat_d, lon_d, salida)
         # ir andando compite por coste si dura hasta ``ANDAR_SIEMPRE_S``; más, solo sin transporte o si llega mucho antes
         corto = andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
@@ -940,11 +942,14 @@ def sin_gemelas(itinerarios):
 
 def madruga(o, r):
     """True si ``r`` sobra al lado de ``o`` (#224 con el coste de #491): ``o`` sale después, no llega más tarde, no tiene
-    más transbordos y cada minuto que ``r`` ahorra a pie le hace salir más de ``criterio.MADRUGAR_POR_MIN_ANDADO_S``
-    antes. Salir 15 min antes para andar 2,4 min menos, no (E1 de #228); salir 3 min antes para andar 3 min menos
-    desde la misma parada, sí (el 29 frente al 33 en Txara II)."""
-    return (o.salida > r.salida and o.llegada <= r.llegada and o.transbordos <= r.transbordos
-            and (a_pie_s(o) - a_pie_s(r)) * criterio.MADRUGAR_POR_MIN_ANDADO_S / 60 < o.salida - r.salida)
+    más transbordos y ``r`` cuesta más (``coste_opcion``) contando cada minuto que hace salir antes como
+    ``criterio.COSTE_SALIR_ANTES``. Salir 15 min antes para andar 2,4 min menos, no (E1 de #228); salir 2 min antes con
+    un transbordo más para andar 2,4 min menos, tampoco (Irun → Hondarribia); salir 3 min antes para andar 3 min menos
+    desde la misma parada, sí (el 29 frente al 33 en Txara II), y salir 5 min antes con un transbordo para no andar
+    1,1 km, también (el 9 + 5 frente al 5 desde Urbieta)."""
+    if not (o.salida > r.salida and o.llegada <= r.llegada and o.transbordos <= r.transbordos):
+        return False
+    return coste_opcion(r, 0) + criterio.COSTE_SALIR_ANTES * (o.salida - r.salida) / 60 > coste_opcion(o, 0)
 
 
 def sin_madrugar(itinerarios):
