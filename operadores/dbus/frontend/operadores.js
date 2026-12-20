@@ -64,7 +64,7 @@ export function crearOperadores({ estado, mapa, vl, avisoBreve, fuera }) {
     const activos = Object.keys(GRUPOS).filter(verGrupo), total = Object.keys(GRUPOS).length;
     $('#operadores-puntos').innerHTML = activos.map((g) => `<i style="background:${GRUPOS[g].color}"></i>`).join('');
     $('#operadores-texto').textContent = resumenOperadores(activos, total);
-    $('#btn-operadores').setAttribute('aria-label', t('Transportes en el mapa: {lista}', { lista: activos.map((g) => t(GRUPOS[g].nombre)).join(', ') || t('ninguno') }));
+    $('#btn-operadores').setAttribute('aria-label', t('Transportes en el mapa, {lista}', { lista: activos.map((g) => t(GRUPOS[g].nombre)).join(', ') || t('ninguno') }));
     cont.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
       if (b.dataset.accion === 'mas') return abrirSelector();
       const actuales = new Set(estado.visibles || Object.keys(GRUPOS));

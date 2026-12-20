@@ -184,7 +184,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     titulo();
     if (!refresco) limpiarResultados();
     if (!o) { nota(() => t('Elige desde dónde sales.')); od.abrir({ motivo: 'origen' }); return; }
-    const aviso = () => (m.salto ? `${t('Esa hora ya ha pasado hoy: te enseñamos mañana.')} ` : '');     // seguido del recuento: una línea menos (#387)
+    const aviso = () => (m.salto ? `${t('Esa hora ya ha pasado hoy. Te enseñamos mañana.')} ` : '');     // seguido del recuento: una línea menos (#387)
     const otra = (cambio) => buscar({ intento, coords, refresco, ...cambio });      // la misma búsqueda, otra vez
     if (!refresco) nota(() => aviso() + (intento ? t('Preparando ese día…') : t('Buscando…')));
     let d;
@@ -261,7 +261,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
     v.cuando = cuandoAlActualizar(v.cuando, ahoraEn(), v.eleccion); pintarCuando(); actualizar.ariaBusy = 'true';
     try { await buscar({ refresco: true }); } finally { actualizar.ariaBusy = null; }
   });
-  const caducada = (si) => { actualizar.classList.toggle('caducada', si); actualizar.title = actualizar.ariaLabel = t(si ? 'Actualizar: hay opciones con la hora de salir pasada' : 'Actualizar'); };
+  const caducada = (si) => { actualizar.classList.toggle('caducada', si); actualizar.title = actualizar.ariaLabel = t(si ? 'Actualizar. Hay opciones con la hora de salir pasada' : 'Actualizar'); };
   function pararRevision() { revision.parar(); caducada(false); $p('#adv-caduca').textContent = ''; }
   const arrancarRevision = () => revision.arrancar(v.datos?.itinerarios.length && !document.hidden && hayQueRevisar(v.momento, ahoraEn()));
   const pieza = (sr) => Object.assign(document.createElement('span'), { className: `adv-caducada${sr ? ' sr' : ''}`, ariaHidden: sr ? null : 'true',

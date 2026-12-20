@@ -24,7 +24,7 @@ export const ESTADO_FICHA = '<p class="ficha-estado" role="status"></p>';
 export const htmlFilaFicha = (f) => `<li class="salida" data-ficha="1" data-origen="parada" data-parada="${esc(f.parada)}" data-grupo="${esc(f.grupo)}" data-linea="${esc(f.linea)}"
     data-operador="${esc(f.operador || '')}" data-destino="${esc(f.destino)}" data-viaje="${esc(f.viaje || '')}" data-hora="${esc(f.hora || '')}" data-minutos="${esc(f.minutos)}"
     data-pasando="${f.pasando ? 1 : 0}" data-posicion="${f.posicion ? 1 : 0}" data-directo="${f.prog ? 0 : 1}" data-color="${esc(f.color)}" style="${esc(varsPlaca(f.color))}">
-    <button type="button" class="salida-fila" aria-pressed="false" aria-label="${esc(t('Ver en el mapa: {fila}', { fila: `${f.linea} → ${f.destino}, ${f.falta}` }))}"><span class="num">${esc(f.linea)}</span>
+    <button type="button" class="salida-fila" aria-pressed="false" aria-label="${esc(t('Ver en el mapa, {fila}', { fila: `${f.linea} → ${f.destino}, ${f.falta}` }))}"><span class="num">${esc(f.linea)}</span>
     <span class="dest">${esc(f.destino)}</span><span class="min${f.prog ? ' prog' : ''}">${f.falta}${f.etiqueta || ''}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
 // A zoom 13 había medio centenar de burbujas con número (paradas de cinco operadores, autobuses y trenes) y no se
 // sabía qué contaba cada una. Ahora las paradas de autobús solo aparecen de cerca (zoom 15), una a una y sin burbujas;
@@ -66,7 +66,7 @@ export function ordenarPila(lista) {
     || (nombre(a) < nombre(b) ? -1 : nombre(a) > nombre(b) ? 1 : 0)
     || String(a.id ?? '').localeCompare(String(b.id ?? ''), 'en', { numeric: true }));
 }
-export const etiquetaPila = (lista) => t('{n} paradas aquí: {lista}', { n: lista.length, lista: lista.map((p) => p.nombre).join(', ') });
+export const etiquetaPila = (lista) => t('{n} paradas aquí, {lista}', { n: lista.length, lista: lista.map((p) => p.nombre).join(', ') });
 // Cada cara es la parada suelta de su operador (mismo círculo o cuadrado, mismo glifo), a 24 px: nada de color propio de la pila (#195)
 const caraPila = (p, n) => `<span class="cara c${n} g-${esc(p.grupo)} t-${esc(p.tipo || 'bus')}"><span class="ip">${GLIFO[p.tipo] || GLIFO.bus}</span></span>`;
 // `lista` ya va ordenada. Hasta tres caras: primero una por operador, en ese orden, y luego el resto (#198: dos de Dbus escondían la

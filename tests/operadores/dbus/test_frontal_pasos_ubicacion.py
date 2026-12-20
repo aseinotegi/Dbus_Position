@@ -92,9 +92,9 @@ class TestPasosUbicacion425(unittest.TestCase):
         self.assertEqual(eu['iphone_firefox'], 'Ezarpenak › Pribatutasuna eta segurtasuna › Kokapen-zerbitzuak › Firefox')
         self.assertEqual(tipo['android_chrome'], {'tipo': 'android-chrome'})
         # Revisor de #442: el camino acaba en el sitio, dentro de «Bloqueados», y Permitir
-        self.assertEqual(es['android_chrome'], '⋮ › Configuración › Configuración de sitios › Ubicación › Bloqueados: este sitio › Permitir')
-        self.assertEqual(en['android_chrome'], '⋮ › Settings › Site settings › Location › Blocked: this site › Allow')
-        self.assertEqual(eu['android_chrome'], '⋮ › Ezarpenak › Webguneen ezarpenak › Kokapena › Blokeatuta: webgune hau › Baimendu')
+        self.assertEqual(es['android_chrome'], '⋮ › Configuración › Configuración de sitios › Ubicación › Bloqueados › este sitio › Permitir')
+        self.assertEqual(en['android_chrome'], '⋮ › Settings › Site settings › Location › Blocked › this site › Allow')
+        self.assertEqual(eu['android_chrome'], '⋮ › Ezarpenak › Webguneen ezarpenak › Kokapena › Blokeatuta › webgune hau › Baimendu')
         # Safari de Mac no tiene icono junto a la dirección (revisor de #442); Chrome de Mac sí
         self.assertEqual(tipo['mac_safari'], {'tipo': 'mac-safari'})
         self.assertEqual(es['mac_safari'], 'Safari › Ajustes › Sitios web › Ubicación › Permitir')

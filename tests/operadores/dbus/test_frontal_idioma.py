@@ -96,10 +96,10 @@ m.crearMapa(L, new URLSearchParams('fondo=osm'), { abrirVista() {} });
 b.crearBici({ estado: {}, L, mapa, verGrupo: () => false, lineaFoco: () => null, abrirTarjeta() {} }).iniciar();
 const foto = () => ({ pie: contenedor.innerHTML, etiqueta: contenedor.attrs['aria-label'] });
 const r = { es: foto() };
-dicc = { 'Datos: Open Data Euskadi · Moveuskadi': 'Datuak: Open Data Euskadi · Moveuskadi', 'Bici: dBizi': 'Bizikleta: dBizi', 'Créditos del mapa': 'Maparen kredituak' };
+dicc = { 'Datos de Open Data Euskadi · Moveuskadi': 'Open Data Euskadiren datuak · Moveuskadi', 'Bici dBizi': 'dBizi bizikleta', 'Créditos del mapa': 'Maparen kredituak' };
 oyentes.forEach((f) => f());
 r.eu = foto();
-dicc = { 'Datos: Open Data Euskadi · Moveuskadi': 'Data: Open Data Euskadi · Moveuskadi', 'Bici: dBizi': 'Bike: dBizi', 'Créditos del mapa': 'Map credits' };
+dicc = { 'Datos de Open Data Euskadi · Moveuskadi': 'Data from Open Data Euskadi · Moveuskadi', 'Bici dBizi': 'dBizi bikes', 'Créditos del mapa': 'Map credits' };
 oyentes.forEach((f) => f());
 r.en = foto();
 console.log(JSON.stringify(r));
@@ -195,12 +195,13 @@ class TestIdiomaSinRecarga400(unittest.TestCase):
 
     def test_los_creditos_del_mapa_cambian_de_idioma(self):
         r = ejecutar(self, ARNES_CREDITOS)
-        self.assertIn('Datos: Open Data Euskadi · Moveuskadi', r['es']['pie'])
-        for lengua, datos, bici, etiqueta in (('eu', 'Datuak:', 'Bizikleta: dBizi', 'Maparen kredituak'), ('en', 'Data:', 'Bike: dBizi', 'Map credits')):
-            self.assertIn(f'{datos} Open Data Euskadi · Moveuskadi', r[lengua]['pie'], lengua)
+        self.assertIn('Datos de Open Data Euskadi · Moveuskadi', r['es']['pie'])
+        for lengua, datos, bici, etiqueta in (('eu', 'Open Data Euskadiren datuak · Moveuskadi', 'dBizi bizikleta', 'Maparen kredituak'),
+                                              ('en', 'Data from Open Data Euskadi · Moveuskadi', 'dBizi bikes', 'Map credits')):
+            self.assertIn(datos, r[lengua]['pie'], lengua)
             self.assertIn(bici, r[lengua]['pie'], lengua)
-            self.assertNotIn('Datos:', r[lengua]['pie'], f'{lengua}: el pie viejo se quita')
-            self.assertNotIn('Bici: dBizi', r[lengua]['pie'], lengua)
+            self.assertNotIn('Datos', r[lengua]['pie'], f'{lengua}: el pie viejo se quita')
+            self.assertNotIn('Bici dBizi', r[lengua]['pie'], lengua)
             self.assertEqual(r[lengua]['etiqueta'], etiqueta, f'{lengua}: la «i» de los créditos se lee en la lengua nueva')
         self.assertEqual(r['en']['pie'].count('dBizi'), 1, 'cada crédito una vez')
 

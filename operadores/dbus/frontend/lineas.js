@@ -146,7 +146,7 @@ export function crearLineas({ estado, L, vl, lm, favoritas, horarios, verGrupo, 
         return;
       }
       if (r.status === 503) {
-        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Estamos preparando la línea: vuelve a intentarlo en un momento.')}</p>`;
+        $('#vl-cuerpo').innerHTML = `<button class="vl-volver" id="vl-volver">${t('‹ Líneas')}</button><p class="vl-nota">${t('Estamos preparando la línea. Vuelve a intentarlo en un momento.')}</p>`;
         $('#vl-volver').onclick = () => { vl.detalle = null; pintarListaLineas(); };
         return;
       }

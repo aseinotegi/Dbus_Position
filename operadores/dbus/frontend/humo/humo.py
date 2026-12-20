@@ -116,7 +116,7 @@ SIMULACION = {
 
 # Cadenas castellanas que ya salieron en euskera/inglés (P1, 10/12/2026): no deben volver a verse con la app en otra lengua
 CASTELLANO = re.compile(r'Acerca de los datos|Mostrar la lista|Ampliar la lista|Recoger la lista|Ningún vehículo|solo horario, sin posición|'
-                        r'Datos: Open Data|Bici: dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
+                        r'Datos de Open Data|Bici dBizi|Mover el bus|Diagnóstico de datos|No es una app oficial de los')
 # Texto visible y atributos accesibles; devuelve los que siguen en castellano: o están en la lista de arriba, o son
 # una clave del diccionario (texto fuente) que no se tradujo
 JS_VISIBLE = '''(patron) => {
@@ -392,7 +392,7 @@ JS_CREDITOS = """(patron) => { const c = document.querySelector('.leaflet-contro
     .filter((x) => x && (re.test(x) || (DICCIONARIO[x] && DICCIONARIO[x] !== x))); }"""
 
 
-ACLARACION_REPETICION = {'es': 'Horas y viajes: de ahora', 'eu': 'Orduak eta bidaiak: oraingoak', 'en': 'Times and trips: current'}
+ACLARACION_REPETICION = {'es': 'Horas y viajes de ahora', 'eu': 'Oraingo orduak eta bidaiak', 'en': 'Current times and trips'}
 
 
 def comprobar_repeticion_sin_directo(pag, lengua):
@@ -439,12 +439,12 @@ def castellano_tras_cambio(pag, lengua):
 
 
 FUENTES_TITULO = {'es': 'Datos y fuentes', 'eu': 'Datuak eta iturriak', 'en': 'Data and sources'}
-PIE_DATOS = {'es': 'Datos: Open Data Euskadi · Moveuskadi', 'eu': 'Datuak: Open Data Euskadi · Moveuskadi',
-             'en': 'Data: Open Data Euskadi · Moveuskadi'}
+PIE_DATOS = {'es': 'Datos de Open Data Euskadi · Moveuskadi', 'eu': 'Open Data Euskadiren datuak · Moveuskadi',
+             'en': 'Data from Open Data Euskadi · Moveuskadi'}
 
 
 def comprobar_pie_datos(pag, lengua, capturas=None):
-    """#312: el pie del mapa dice «Datos: Open Data Euskadi · Moveuskadi» en cada lengua y lleva a «Datos y fuentes» de
+    """#312: el pie del mapa dice «Datos de Open Data Euskadi · Moveuskadi» en cada lengua y lleva a «Datos y fuentes» de
     Información, a la vista y con el foco (en el móvil, abriendo antes la «i» de los créditos)."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     ev = pag.evaluate
@@ -1783,7 +1783,7 @@ def comprobar_ubicacion_con_lugar_sembrado(pag, lengua):
 # #295: textos de la zona aproximada, de «tú» y del aviso al volver al GPS
 APROX = {'es': 'Tu ubicación es aproximada (±5', 'eu': 'Zure kokapena gutxi gorabeherakoa da (±5', 'en': 'Your location is approximate (±5'}   # el aviso de ⌖ en Mapa
 # #368: la nota de Cerca con la zona aproximada (plan del estratega; sin «±5 km» ni metros, «Afinar» debajo)
-APROX_CERCA = {'es': 'Ubicación aproximada: paradas de tu zona', 'eu': 'Gutxi gorabeherako kokapena: zure inguruko geltokiak', 'en': 'Approximate location: stops in your area'}
+APROX_CERCA = {'es': 'Ubicación aproximada, paradas de tu zona', 'eu': 'Gutxi gorabeherako kokapena, zure inguruko geltokiak', 'en': 'Approximate location, stops in your area'}
 CERCA_DE_TI = {'es': 'Cerca de ti', 'eu': 'Zure inguruan', 'en': 'Near you'}
 AHORA_GPS = {'es': 'Ahora usamos tu ubicación', 'eu': 'Orain zure kokapena erabiltzen dugu', 'en': 'Now using your location'}
 AFINAR_AYUDA = {'es': 'Para afinar, activa la ubicación precisa del móvil.', 'eu': 'Zehazteko, aktibatu mugikorraren kokapen zehatza.',
@@ -3504,7 +3504,7 @@ def comprobar_de_donde_a_donde(nav, base, cache, lengua, caso, capturas=None):
         pag.fill('#adv-desde', 'gr')
         pag.wait_for_timeout(500)
         m = ev(JS_DDAD)
-        if DDAD_RECIENTE['nombre'] not in m['sug'] or not ev("document.querySelector('#adv-sug-desde .lugar-vacio')?.textContent === t('Sin conexión: no se puede buscar. Elige uno de estos.')"):
+        if DDAD_RECIENTE['nombre'] not in m['sug'] or not ev("document.querySelector('#adv-sug-desde .lugar-vacio')?.textContent === t('Sin conexión no se puede buscar. Elige uno de estos.')"):
             fallos.append(f'{donde}: sin conexión, Origen ofrece los recientes y dice que no puede buscar («{m["sug"]}»)')
         tocar(pag, '#adv-hasta')                     # también sin conexión, una sola lista
         pag.wait_for_timeout(300)
@@ -3691,9 +3691,9 @@ def vivo_favoritas(m1, m2):
 
 
 # #140: lo que dice la nota de fallo en cada lengua (la primera frase); y #282: el tope para que salga la bienvenida con la API colgada
-TEXTOS_FALLO = {'es': ('Sin conexión', 'Servidor ocupado: prueba en 30\u00a0s', 'El servidor no responde', 'Datos de hace'),
-                'eu': ('Konexiorik gabe', 'Zerbitzaria lanpetuta: saiatu 30\u00a0s barru', 'Zerbitzariak ez du erantzuten', 'datuak'),
-                'en': ('No connection', 'Server busy: try again in 30\u00a0s', 'The server is not responding', 'Data from')}
+TEXTOS_FALLO = {'es': ('Sin conexión', 'Servidor ocupado, prueba en 30\u00a0s', 'El servidor no responde', 'Datos de hace'),
+                'eu': ('Konexiorik gabe', 'Zerbitzaria lanpetuta, saiatu 30\u00a0s barru', 'Zerbitzariak ez du erantzuten', 'datuak'),
+                'en': ('No connection', 'Server busy, try again in 30\u00a0s', 'The server is not responding', 'Data from')}
 BIENVENIDA_MAX_MS = 2500
 
 
@@ -4184,7 +4184,7 @@ def comprobar_a_donde_vas(nav, base, cache, lengua, ancho=390, con_ubicacion=Fal
         except PlaywrightTimeout:
             fallos.append(f'{donde}: con el 503 no dice «Preparando ese día…» («{nota()}»)')
         esperar_filas('hora pasada')
-        if ev("t('Esa hora ya ha pasado hoy: te enseñamos mañana.')") not in nota():
+        if ev("t('Esa hora ya ha pasado hoy. Te enseñamos mañana.')") not in nota():
             fallos.append(f'{donde}: una hora pasada no avisa del salto a mañana («{nota()}»)')
         if ev("document.querySelector('#adv-dias [aria-pressed=\"true\"]')?.dataset.fecha") != manana or (pedidas[-1].get('fecha'), pedidas[-1].get('hora')) != (manana, '08:00'):
             fallos.append(f'{donde}: una hora pasada debe pedir mañana a las 08:00 y marcar Mañana ({pedidas[-1]})')
@@ -4665,7 +4665,7 @@ def comprobar_salida_pasada(nav, base, cache, lengua, ancho=360, grande=False, c
         pag.wait_for_timeout(300)
         t10 = ev(JS_LISTA_QUIETA)
         comparar('a los 10 min', t0, t10, ['BU08', '28'])
-        if t10['nombre'] != ev("t('Actualizar: hay opciones con la hora de salir pasada')"):
+        if t10['nombre'] != ev("t('Actualizar. Hay opciones con la hora de salir pasada')"):
             fallos.append(f'{donde}: ↻ caducado debe decir al lector que hay opciones pasadas ({t10["nombre"]})')
         if lengua != 'es':
             fallos.extend(f'{donde}: sin traducir: «{x}»' for x in ev(JS_VISIBLE, CASTELLANO.pattern))
@@ -7295,7 +7295,7 @@ def comprobar_resultados_387(nav, base, cache, lengua, grande=False, capturas=No
         pag.wait_for_selector('#adv-elegir:not([hidden]) #adv-hora', timeout=3000)
         pag.fill('#adv-hora', '08:00')
         pag.wait_for_function("(t) => document.querySelector('#adv-nota').textContent.includes(t) && document.querySelectorAll('#adv-lista .adv-fila').length === 4",
-                              arg=ev("t('Esa hora ya ha pasado hoy: te enseñamos mañana.')"), timeout=8000)
+                              arg=ev("t('Esa hora ya ha pasado hoy. Te enseñamos mañana.')"), timeout=8000)
         tocar(pag, '#adv-hora-listo')
         pag.wait_for_timeout(500)
         m = ev(JS_RESULTADOS_387)
@@ -7345,7 +7345,7 @@ RETIRADOS_391 = {
 }
 # Lo que sigue en i18n.js porque el lector lo oye (o es el nombre de la lista): no se ve
 CLAVES_SOLO_LECTOR_391 = ['Buscando tu ubicación…', 'Cargando las paradas…', 'Cerca de ti', 'Desde el punto elegido', 'Paradas cerca de ti',
-                          'Sin tu ubicación: elige un lugar', 'Fuera de Gipuzkoa: elige un lugar']
+                          'Sin tu ubicación, elige un lugar', 'Fuera de Gipuzkoa, elige un lugar']
 
 
 def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
@@ -7432,7 +7432,7 @@ def comprobar_mensajes_391(nav, base, cache, lengua, capturas=None):
                 pag.wait_for_timeout(300)
                 mirar('denegada')
                 permiso = ev("async () => { const { pasosDeAqui } = await import('./pasosubicacion.js');      // #446: el aviso de la hoja, con los pasos de aquí\n"
-                             "  return t('No tenemos permiso para usar tu ubicación. Para darlo: {pasos}. Mientras tanto, elige un lugar.', { pasos: pasosDeAqui() }); }")
+                             "  return t('No tenemos permiso para usar tu ubicación. Para darlo, {pasos}. Mientras tanto, elige un lugar.', { pasos: pasosDeAqui() }); }")
                 if permiso not in vistos[-1]:
                     fallos.append(f'{donde}: con el permiso denegado no se ve «{permiso}»')
                 if ev("document.querySelector('#btn-ubicacion').ariaBusy || document.querySelector('#ubicacion-oido').textContent"):

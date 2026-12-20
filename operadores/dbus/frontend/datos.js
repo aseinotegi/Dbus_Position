@@ -19,7 +19,7 @@ const DIAS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const enMadrid = (ms, o) => new Date(ms).toLocaleString(o.weekday ? 'en-US' : 'en-GB', { timeZone: 'Europe/Madrid', ...o });   // en-GB: «01/12» (es-ES da «1/12»)
 export function textoGrabacion(d, relojMs, tr) {
   const dia = `${tr(DIAS_GRABACION[DIAS_EN.indexOf(enMadrid(relojMs, { weekday: 'short' }))])} ${enMadrid(relojMs, { day: '2-digit', month: '2-digit' })}`;
-  return tr('Buses del mapa: grabación del {dia}, {hora} (×{ritmo})', { dia, hora: enMadrid(relojMs, { hour: '2-digit', minute: '2-digit' }), ritmo: d.ritmo });
+  return tr('Buses del mapa grabados el {dia} a las {hora} (×{ritmo})', { dia, hora: enMadrid(relojMs, { hour: '2-digit', minute: '2-digit' }), ritmo: d.ritmo });
 }
 
 // La franja, un bloque por aviso: en el móvil cada uno empieza su línea (el corte cae siempre entre ellos, no donde caiga el ancho) y el
@@ -35,11 +35,11 @@ export function avisosModo(d, errorServidor, relojMs, tr) {
   if (errorServidor) { avisos.push(errorServidor); grave = true; }
   if (d) {
     if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
-    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr), tr('Horas y viajes: de ahora'));   // vienen del planificador, de ahora
+    else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr), tr('Horas y viajes de ahora'));   // vienen del planificador, de ahora
     else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Europe/Madrid' })}`);
     const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
-    if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(tr('Sin datos nuevos: el servicio de posiciones no responde')); grave = true; }
-    if (!d.gtfs.disponible) avisos.push(tr('Sin recorridos: solo posiciones'));
+    if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(tr('Sin datos nuevos, el servicio de posiciones no responde')); grave = true; }
+    if (!d.gtfs.disponible) avisos.push(tr('Sin recorridos, solo posiciones'));
   }
   return { avisos, grave };
 }
@@ -66,7 +66,7 @@ export function htmlMarcador(d, tr = globalThis.t || sinTraducir) {
       <td><div class="barra"><i style="--c:${x.c};width:${pct}%"></i></div></td><td class="num">${pct} %</td></tr>`;
   }).join('');
   const ante = Object.entries(m.antelacion).filter(([, t]) => t.gps.n).map(([e, t]) =>
-    `${e}: ${tr('{a} frente a {b}', { a: `<b>${mmss(t.gps.error_medio_s)}</b>`, b: mmss(t.dbus.error_medio_s) })}`).join(' · ');
+    `${e}, ${tr('{a} frente a {b}', { a: `<b>${mmss(t.gps.error_medio_s)}</b>`, b: mmss(t.dbus.error_medio_s) })}`).join(' · ');
   const ult = m.ultimos.slice(0, 4).map((u) => {
     const e = (k) => { const v = u.errores[k]; const cls = Math.abs(v) <= 60 ? 'bien' : Math.abs(v) > 180 ? 'mal' : '';
       return `<b class="${cls}">${v === 0 ? '0:00' : (v > 0 ? '+' : '−') + mmss(v)}</b>`; };
@@ -75,8 +75,8 @@ export function htmlMarcador(d, tr = globalThis.t || sinTraducir) {
   }).join('');
   return `<table><tr><th>${tr('Método')}</th><th>${tr('Error medio')}</th><th colspan="2">${tr('Acierta a ≤ 2 min')}</th></tr>${filas}</table>
     <p class="nota">${tr('{n} llegadas comparadas con el paso real', { n: numero(n) })}${d.simulacion.vuelta > 1 ? ` · ${tr('vuelta {n}', { n: d.simulacion.vuelta })}` : ''}.</p>
-    ${ante ? `<p class="nota">${tr('Por antelación (nosotros frente a Dbus):')} ${ante}</p>` : ''}
-    ${ult ? `<p class="nota">${tr('Últimas llegadas (error: + llegó antes, − llegó más tarde):')}</p><ul>${ult}</ul>` : ''}`;
+    ${ante ? `<p class="nota">${tr('Por antelación, nosotros frente a Dbus.')} ${ante}</p>` : ''}
+    ${ult ? `<p class="nota">${tr('Últimas llegadas y su error (+ llegó antes, − llegó más tarde)')}</p><ul>${ult}</ul>` : ''}`;
 }
 
 export function htmlFuentes(d) {
@@ -96,12 +96,12 @@ export function htmlDiagnostico(d) {
   };
   const filas = Object.entries(d.fusion).map(([k, n]) => `<tr><td>${esc(nombres[k] || k)}</td><td>${n}</td></tr>`).join('');
   const rumbos = d.vehiculos.reduce((a, v) => { a[v.rumbo_origen || 'sin rumbo'] = (a[v.rumbo_origen || 'sin rumbo'] || 0) + 1; return a; }, {});
-  const disc = d.discrepancias.map((x) => `<li>Bus ${esc(x.vehiculo_id)} ${horaLocal(x.gps)}: ${x.distancia_m} m</li>`).join('');
+  const disc = d.discrepancias.map((x) => `<li>Bus ${esc(x.vehiculo_id)} ${horaLocal(x.gps)}, ${x.distancia_m} m</li>`).join('');
   return `<p>${esc(d.etiqueta)} · ronda ${d.ronda}${d.rondas_total ? '/' + d.rondas_total : ''}</p>`
-    + `<p>Sentido de los iconos: ${Object.entries(rumbos).map(([k, n]) => `${esc(k)} ${n}`).join(', ')} (no se publica rumbo; se calcula sobre el recorrido)</p>`
+    + `<p>Sentido de los iconos, ${Object.entries(rumbos).map(([k, n]) => `${esc(k)} ${n}`).join(', ')} (no se publica rumbo; se calcula sobre el recorrido)</p>`
     + `<table>${filas || '<tr><td>Sin lecturas aún</td></tr>'}</table>` + (disc ? `<ul>${disc}</ul>` : '')
-    + (d.prediccion ? `<p>Predicción: ${esc(d.prediccion.modelo.estado)} · madurez del modelo ${d.prediccion.modelo.madurez_pct ?? 0} %${d.prediccion.evaluadas
-      ? ` · ${d.prediccion.evaluadas} posiciones evaluadas: error mediano ${d.prediccion.error_mediano_estimacion_m} m con estimación frente a ${d.prediccion.error_mediano_sin_estimar_m} m dejando el bus quieto`
+    + (d.prediccion ? `<p>Predicción · ${esc(d.prediccion.modelo.estado)} · madurez del modelo ${d.prediccion.modelo.madurez_pct ?? 0} %${d.prediccion.evaluadas
+      ? ` · ${d.prediccion.evaluadas} posiciones evaluadas, error mediano ${d.prediccion.error_mediano_estimacion_m} m con estimación frente a ${d.prediccion.error_mediano_sin_estimar_m} m dejando el bus quieto`
       : ' · evaluando con cada GPS nuevo…'}</p>` : '');
 }
 

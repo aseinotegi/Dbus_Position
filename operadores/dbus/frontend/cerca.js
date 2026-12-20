@@ -36,12 +36,12 @@ export { GIPUZKOA_LIMITES, enGipuzkoa, ubicacionUtil } from './origen.js';
 // Qué dice el panel según el estado de la ubicación (`pendiente | ok | denegada | fallo | no-disponible`); el reintento solo tras un error temporal.
 // `fuera`: hay posición, pero fuera de Gipuzkoa
 export function textoPanel({ ubicacion, fuera }) {
-  if (fuera) return { clave: 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.', reintento: false };
+  if (fuera) return { clave: 'Estás fuera de Gipuzkoa. Elige un lugar para ver sus paradas.', reintento: false };
   if (ubicacion === 'sin-pedir') return { clave: '', reintento: false };      // #349: nadie ha preguntado aún; lo dice «Dinos dónde estás»
   const textos = {
-    denegada: 'No tenemos permiso para usar tu ubicación. Para darlo: {pasos}. Mientras tanto, elige un lugar.',      // #446: con los pasos, el único aviso
+    denegada: 'No tenemos permiso para usar tu ubicación. Para darlo, {pasos}. Mientras tanto, elige un lugar.',      // #446: con los pasos, el único aviso
     fallo: 'No hemos podido obtener tu ubicación. Vuelve a intentarlo o elige un lugar.',
-    'no-disponible': 'Aquí no se puede obtener la ubicación: elige un lugar.',
+    'no-disponible': 'Aquí no se puede obtener la ubicación. Elige un lugar.',
   }[ubicacion];
   return { clave: textos || 'Buscando tu ubicación…', reintento: ubicacion === 'fallo', sr: !textos };      // #391: buscando, solo para el lector
 }
@@ -49,8 +49,8 @@ export function textoPanel({ ubicacion, fuera }) {
 // Con ubicación real fuera de Gipuzkoa sí hay ubicación: el título no dice «Sin tu ubicación»
 export function tituloCerca(o, n, ubicacion) {
   if (o.tipo === 'ninguno') {
-    if (o.fuera) return { resumen: t('Fuera de Gipuzkoa: elige un lugar'), sub: '' };
-    return { resumen: t(ubicacion === 'pendiente' ? 'Paradas cerca de ti' : 'Sin tu ubicación: elige un lugar'), sub: '' };
+    if (o.fuera) return { resumen: t('Fuera de Gipuzkoa, elige un lugar'), sub: '' };
+    return { resumen: t(ubicacion === 'pendiente' ? 'Paradas cerca de ti' : 'Sin tu ubicación, elige un lugar'), sub: '' };
   }
   const [uno, varios] = o.aproximada ? ['1 parada cerca de tu zona aproximada', '{n} paradas cerca de tu zona aproximada']
     : o.tipo === 'lugar' ? ['1 parada cerca del lugar elegido', '{n} paradas cerca del lugar elegido'] : ['1 parada cerca de ti', '{n} paradas cerca de ti'];
@@ -98,7 +98,7 @@ export const textoFila = (l, x) => `${l.linea} → ${l.destino}, ${cuandoFila(x)
 export const htmlSalidasCerca = (d, etiquetaSalida, parada = '', max = 4, vacio = t('Nada en las próximas 2 horas'), origen = '') => d.lineas.slice(0, max).map((l) => {
   const x = l.pasos[0];
   const c = l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
-  const etiqueta = t(x.viaje ? 'Ver en el mapa: {fila}' : 'Abrir la parada: {fila}', { fila: textoFila(l, x) });
+  const etiqueta = t(x.viaje ? 'Ver en el mapa, {fila}' : 'Abrir la parada, {fila}', { fila: textoFila(l, x) });
   return `<li class="salida" data-parada="${esc(l.parada || parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-operador="${esc(l.operador_id || '')}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}" data-origen="${esc(origen)}"
           data-hora="${esc(x.hora || '')}" data-minutos="${esc(x.minutos)}" data-pasando="${x.pasando ? 1 : 0}" data-posicion="${x.posicion ? 1 : 0}" data-color="${esc(c)}" style="${esc(varsPlaca(c))}">
           <button type="button" class="salida-fila" aria-label="${esc(etiqueta)}"><span class="num">${esc(l.linea)}</span>
@@ -228,7 +228,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
     nota.classList.toggle('etiqueta', callada);
     nota.classList.toggle('sr', callada);
     const quien = o.tipo === 'lugar' ? textoCercaDe(o) : t(o.simulada ? 'Desde el punto elegido' : 'Cerca de ti');
-    if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Ubicación aproximada: paradas de tu zona')); }     // #368: sin metros; «Afinar», debajo
+    if (o.aproximada) { nota.classList.remove('etiqueta', 'sr'); return avisoCerca(t('Ubicación aproximada, paradas de tu zona')); }     // #368: sin metros; «Afinar», debajo
     avisoCerca(callada ? quien : t('No hay paradas de los operadores activos.'));
   }
 

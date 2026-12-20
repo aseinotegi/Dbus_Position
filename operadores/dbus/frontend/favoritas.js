@@ -188,7 +188,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
       ? `<button class="chip-cuerpo" aria-label="${t('Ficha de la línea {l}', { l: esc(foco.linea) })}">${placas}</button>
          <button class="chip-quitar" aria-label="${t('Quitar la {l}', { l: esc(foco.linea) })}">✕</button>`
       : `<button class="chip-cuerpo" aria-label="${t('Viendo en el mapa {lista}. Abrir tus líneas', { lista })}">${placas}</button>
-         <button class="chip-quitar" aria-label="${t('Quitar del mapa: {lista}', { lista })}">✕</button>`;
+         <button class="chip-quitar" aria-label="${t('Quitar del mapa, {lista}', { lista })}">✕</button>`;
     if (vistas.length) {
       chip.querySelector('.chip-cuerpo').onclick = () => { if (foco) { abrirVista('lineas'); abrirLinea(foco.operador, foco.linea); } else irATusLineas(); };
       chip.querySelector('.chip-quitar').addEventListener('click', () => {
@@ -328,11 +328,11 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
 
   async function compartirFavoritas() {
     const url = enlaceDeFavoritas(baseCompartir(location), vl.favoritas);
-    const texto = `${t('Mis líneas')}: ${vl.favoritas.map((f) => f.linea).join(', ')}`;
+    const texto = `${t('Mis líneas')} · ${vl.favoritas.map((f) => f.linea).join(', ')}`;
     try {
       if (navigator.share) await navigator.share({ title: MARCA.nombre, text: texto, url: url.href });
-      else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado: ábrelo en el otro dispositivo para añadir tus favoritas.')); }
-    } catch { prompt(t('Copia este enlace y ábrelo en el otro dispositivo:'), url.href); }
+      else { await navigator.clipboard.writeText(url.href); mostrarToast(t('Enlace copiado. Ábrelo en el otro dispositivo para añadir tus favoritas.')); }
+    } catch { prompt(t('Copia este enlace y ábrelo en el otro dispositivo.'), url.href); }
   }
 
   async function importarFavoritas() {
@@ -358,7 +358,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     const anadidas = nuevasFav.length - vl.favoritas.length;
     vl.favoritas = nuevasFav;
     const sobran = nuevas.length - pedidas.length;
-    mostrarToast(tn(anadidas, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.') + (sobran > 0 ? ` ${tn(sobran, 'No cabe 1 más: máximo {max} líneas.', 'No caben {n} más: máximo {max} líneas.', { max: MAX_FAVORITAS })}` : ''));
+    mostrarToast(tn(anadidas, 'Añadida 1 favorita.', 'Añadidas {n} favoritas.') + (sobran > 0 ? ` ${tn(sobran, 'No cabe 1 más. Máximo {max} líneas.', 'No caben {n} más. Máximo {max} líneas.', { max: MAX_FAVORITAS })}` : ''));
     cargarFavoritas();
   }
 

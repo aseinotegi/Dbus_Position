@@ -130,10 +130,10 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
         const notas = [
           e.espera_cabecera ? 'ha esperado en cabecera hasta su hora de salida' : '',
           e.factor > 1.15 ? `va un ${Math.round((e.factor - 1) * 100)} % más lento de lo normal` : e.factor < 0.87 ? 'va más rápido de lo normal' : '',
-          e.esperando ? 'el GPS nuevo iba algo por detrás: el bus espera aquí en vez de retroceder' : '',
-          e.retenida ? 'detenida: esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 5 paradas' : '',
+          e.esperando ? 'el GPS nuevo iba algo por detrás, así que el bus espera aquí en vez de retroceder' : '',
+          e.retenida ? 'detenida, esperando una posición GPS nueva' : e.tope_paradas ? 'no se adelanta más de 5 paradas' : '',
         ].filter(Boolean);
-        f.marker.bindTooltip(`Último GPS (${horaLocal(v.gps_utc)}). El bus se dibuja ${metros(e.avance_m)} más adelante: lo que habrá avanzado desde entonces según ${esc(e.fuente || 'el modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}.`);
+        f.marker.bindTooltip(`Último GPS (${horaLocal(v.gps_utc)}). El bus se dibuja ${metros(e.avance_m)} más adelante, lo que habrá avanzado desde entonces según ${esc(e.fuente || 'el modelo')}${notas.length ? ' · ' + notas.join(' · ') : ''}.`);
         f.linea.setLatLngs(r ? tramoEntre(r, v.via.m_gps, v.via.m) : e.tramo);
       }
     }
@@ -185,7 +185,7 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       // #391: sin «Toca para ver la lista» (el asa ya es un botón); solo lo que avisa
       const antiguas = n && nAnt ? t('{n} con posición antigua', { n: nAnt }) : '';
       $('#subresumen').textContent = antiguas
-        + (soloHorario.length ? `${antiguas ? ' · ' : ''}${t('{x}: solo horario, sin posición en vivo', { x: soloHorario.map((g) => t(g)).join(y) })}` : '');
+        + (soloHorario.length ? `${antiguas ? ' · ' : ''}${t('{x}, solo horario, sin posición en vivo', { x: soloHorario.map((g) => t(g)).join(y) })}` : '');
     }
     const ul = $('#lista');
     if (!n) {

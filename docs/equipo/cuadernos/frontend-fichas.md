@@ -14,20 +14,21 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Catálogo partido**: motor en `i18n.js`, textos en `i18n-eu.js`/`i18n-en.js` (misma clave en los dos; arneses: `vm` con `EU`/`EN`).
 - **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
   a zoom 17. Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
-- **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas. La precisión es el PRIMER apartado de cada
-  lengua (dato del director, 19/12): «8 de cada 10» en grande (`.info-cifra b`) y una línea de cómo (GPS + modelo aprendido, sin cantidad de
-  datos: no hay cifra medida), atada por `TestPrecisionMedida444` a `precision-publica.json`. Las pruebas cortan Info por `</div>` y
+- **Información, solo lo que sirve** (#444): nada de cómo se prueba ni tablas, y desde el 20/12 (dato de la dirección) tampoco
+  «Cuánto acertamos»: empieza por «Sobre el proyecto» (la cifra vive en `docs/premios/`). Las pruebas cortan Info por `<div lang>` y
   `</section>`: dentro de un `<div lang>` nada de div ni section. Accesibilidad: a quién escribir. El ≈ del mapa, en «Cómo leer los datos».
+- **Sin dos puntos** (#444, dirección, 20/12): ningún texto visible lleva «:» salvo horas, URL y {marcadores}, en las tres lenguas
+  (`test_frontal_sin_dos_puntos.py`: catálogo, literales de t()/tr()/tn() e index.html). «Título: valor» pasa a coma, punto o « · ».
 - **`.app` no se desplaza** (#461): las capas de Leaflet sobresalen (scrollHeight 1142 de 800) y con `overflow: hidden` un foco
   lo desplazaba. `overflow: clip`; el humo lo fuerza con un bloque alto en cada pestaña (`comprobar_app_quieta`).
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
   principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
 - **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación (buses, marcador, píldora de Seguir, ficha: `x.grabada`);
   todo `/api/plan/*` es de ahora y dice «en directo»: seguir la petición hasta el servicio antes de rotular (vuelta 3 de #445). La franja
-  empieza por lo que separa («Buses del mapa: grabación del lun. 14/12, 08:12 (×10)» | «Horas y viajes: de ahora»), un bloque por aviso
+  empieza por lo que separa («Buses del mapa grabados el lun. 14/12 a las 08:12 (×10)» | «Horas y viajes de ahora»), un bloque por aviso
   (`htmlModo`: en el móvil, cada uno en su línea), y su reloj no se llama «ahora». Fechas, en-GB (es-ES: «1/12»); lengua, de `<html lang>`.
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
-  2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
+  2.1 o 44); «Privacidad» y el aviso legal, solo con orden del director (#444 les quitó los dos puntos). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
 - **Accesibilidad** (#139): axe-core, 44×44 y contraste en el humo (390 y 1280 px); placas con `estiloPlaca`/`varsPlaca`. **Cómo instalarla** (#331): sin prometer sin conexión ni tiendas.
 
@@ -38,6 +39,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   del árbol principal, que puede ir atrasado: si bloquea un fichero que `zonas.py dueno` (en el worktree) da a frontend, se
   escribe por Bash y se dice en el PR. Los arneses de `test_frontal.py` tienen un DOM mínimo: usar `document.querySelectorAll`
   (no `$('#vl-cuerpo').querySelectorAll`) o rompen 18 pruebas ajenas.
+- **Cambiar un texto es cambiar su clave** (#444): la clave es el castellano; cambian el JS que la pide, EU, EN, el humo y las pruebas que
+  fijan la salida entera («2 paradas aquí, A, B»). Sustituir entre comillas (`'viejo'` → `'nuevo'`) y después buscar los fragmentos.
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
@@ -48,8 +51,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   mide bordes ni iconos; por eso `JS_CONTRASTE` aparte. Una placa nueva usa `estiloPlaca`, nunca `--c` con blanco fijo.
 - **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos», fuera del `<summary>`; créditos del mapa: botón plegados
   y grupo abiertos (`visibility: hidden` en sus enlaces plegados). En el ordenador la ficha es un popup de Leaflet (la ★, a la izquierda de su ×).
-- **Destino largo o corto** (#201): se compara `destinoCorto`; a 360 px, otro destino va en su línea (`comprobar_cerca_largos`).
-- **Avisos que flotan** (#429): se cierran al tocar fuera o al irse el foco. **Favoritas**, tandas de 12. **Foco al quitar**, nunca a `body`. **Topes**: `app.js` 300, el resto 400.
+- **Destino largo** (#201): `destinoCorto`; a 360 px, en su línea. **Avisos que flotan** (#429): se cierran al tocar fuera o perder el foco.
+  **Favoritas**, tandas de 12. **Foco al quitar**, nunca a `body`. **Topes**: `app.js` 300, el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`; `page.route` llama con `(route, request)` (#316). **Medir lo quieto** (#416, #438: CI en rojo al azar): lo que llega por la red, `wait_for_function`; lo que se desplaza al enfocar, dos fotogramas iguales.
 
 ## Errores que no se repiten
@@ -60,11 +63,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   Ocultar el «·» al lector (`aria-hidden`) sin dejarle una pausa (#465, revisor): oía «(×10)Horas». `.sr` con «. » y `aria_snapshot()` en el humo.
 - Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
   iPhone (diario, v0.67.13). Cada afirmación sobre lo que se ha probado se contrasta con `docs/diario.md` (#388, probador).
-- `min-height: 44px` en enlaces dentro del texto separaba cada línea con enlace (probador de #312): relleno con margen negativo
-  (`padding: 11px 6px; margin: -11px -6px`, inline-block) y `li + li { margin-top: 22px }` para que dos toques no se monten.
-- `min-height` en elementos de lista deja huecos según el número de líneas (#382, probador): a 1280 px una fuente de una línea
-  quedaba con una línea en blanco debajo. Separar con un margen igual; el humo mide el hueco entre el **texto** de cada `li`
-  (la caja del `li` esconde el hueco dentro: mi primera medida no lo veía).
+- `min-height` en enlaces del texto (#312) o en `li` (#382) separa líneas y deja huecos: relleno con margen negativo (`padding: 11px 6px;
+  margin: -11px -6px`) y margen igual entre `li`; el humo mide el hueco entre el **texto** de cada `li`, no su caja.
 - Un `summary` con `padding: 11px 0` mide 40 px (#404, CI en rojo): todo desplegable lleva `min-height: 44px` y flex; con flex el
   ▸ del navegador desaparece y se pone a mano (`::before`); y una tabla medida solo sin Texto grande (#404, probador): en eu con
   Texto grande movía de lado toda Info: toda tabla, en caja con `overflow-x: auto`, medida con y sin Texto grande a 360 y 390.
