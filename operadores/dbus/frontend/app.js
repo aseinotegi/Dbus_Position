@@ -13,7 +13,7 @@ import { crearBuses } from './buses.js';
 import { GRUPOS, crearParadas } from './paradas.js';
 import { crearTrenes, REFRESCO_TRENES_MS } from './trenes.js';
 import { crearCerca } from './cerca.js';
-import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada, apodoLinea } from './salidas.js';
+import { etiquetaSalida, colorLinea, htmlAvisosTarjeta, avisosDeParada, apodoLinea, htmlFestivoEstimado } from './salidas.js';
 import { crearLineasMapa } from './lineasmapa.js';
 import { crearFavoritas, lineasValidas, REFRESCO_FAV_MS } from './favoritas.js';
 import { crearHorarios } from './horarios.js';
@@ -107,7 +107,7 @@ function cambiarSeleccion(nueva) {
 
 /* ------------------------------------------------------------------ operadores, paradas y clustering */
 const paradas = crearParadas({ estado, L, mapa, params, verGrupo: (g) => operadores.verGrupo(g), lineaFoco: () => lineaFoco(), lineasActivas: () => lineasActivas(),
-  avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, apodoLinea, enfocarBus: (id) => enfocarBus(id),
+  avisosParada: (ids, lineas) => avisosDeParada(estado.avisos, ids, lineas), htmlAvisosTarjeta, etiquetaSalida, apodoLinea, htmlFestivoEstimado, enfocarBus: (id) => enfocarBus(id),
   tus: { ponerEstrella: (raiz, p) => tus.ponerEstrella(raiz, p) },
   abrirPila: (lista, latlng) => pilas.abrir(lista, latlng),
   alAbrir: () => seguir.cerrar({ hoja: false, vista: false }),   // «Tus paradas» se crea justo debajo, ya con las paradas

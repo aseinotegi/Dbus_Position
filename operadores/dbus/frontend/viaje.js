@@ -2,7 +2,7 @@
    hora), las horas de madrugada (el planificador da 24:21, 25:03… del día de servicio), la fila y el detalle de cada
    opción y la nota honesta, calculada con las opciones que se enseñan. Sin DOM ni Leaflet: se prueba en Node. */
 import { esc, color, metros, oido } from './util.js';
-import { estiloPlaca } from './salidas.js';
+import { estiloPlaca, esFestivoEstimado, textoFestivoEstimado } from './salidas.js';
 import { textoDia, relojMadrid, ZONA } from './horarios.js';
 
 export { ZONA };
@@ -282,10 +282,12 @@ export function htmlDetalle(it, destino, aprox = false, momento = null) {
   return `<ol class="adv-pasos">${pasos}<li class="adv-fin"><span class="adv-h">${fin}</span><span>${esc(destino)}</span></li></ol>
     <button type="button" class="boton-borde adv-ver">${t('Ver en el mapa')}</button>`;
 }
-// La nota honesta sale de las opciones que se enseñan: sin tiempo real en ninguna, lo dice; con parte, dice cuáles lo llevan
-export function notaHonesta(itinerarios) {
+// La nota honesta sale de las opciones que se enseñan: sin tiempo real en ninguna, lo dice; con parte, dice cuáles lo llevan.
+// #500: si el plan, una opción o un tramo es de un festivo estimado (`servicio_estimado`), lo añade
+export function notaHonesta(itinerarios, plan = null) {
   const v = itinerarios.flatMap(tramosVehiculo), con = v.filter((x) => x.tiempo_real).length;
-  if (!v.length || con === v.length) return '';
-  return con ? t('Las horas «{x}» llevan tiempo real; el resto, según horario.', { x: t('en directo') })
+  const festivo = esFestivoEstimado(plan, itinerarios, itinerarios.flatMap((it) => it.tramos || [])) ? textoFestivoEstimado() : '';
+  const tr = !v.length || con === v.length ? '' : con ? t('Las horas «{x}» llevan tiempo real; el resto, según horario.', { x: t('en directo') })
     : t('Horas según horario. El tiempo real aparece cuando el bus está en marcha.');
+  return [tr, festivo].filter(Boolean).join(' ');
 }

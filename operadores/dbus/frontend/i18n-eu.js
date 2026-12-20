@@ -190,4 +190,5 @@ const EU = {
   /* #486, «sale_ya» si no sale ahora mismo; euskera B6 */ 'Sale antes': 'Lehenago irteten da',
   /* #486, entrar y salir de las estaciones, aparte de lo andado; euskera B6 */ '+{n} min estación': '+{n} min geltokian',
   /* #486, la mejor opción desde cerca cuando la primera empieza lejos; euskera B6 */ 'Desde cerca': 'Gertutik',
+  /* #500, festivo que el operador no marca, leído con el horario de domingo; euskera B6 */ 'Festivo. Horario estimado con el de domingo; el operador puede cambiarlo.': 'Jaieguna. Igandeko ordutegiarekin estimatua; operadoreak alda dezake.',
 };
