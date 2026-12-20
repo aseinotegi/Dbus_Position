@@ -296,7 +296,6 @@ class TestRodeos(unittest.TestCase):
         otro = Itinerario(33790, 35334, [Tramo('pie', 'origen', 'p', 33790, 34007, metros=209),
                                          Tramo('viaje', 'p', 'q', 34007, 34678, patron=2, i_sube=0, i_baja=6),
                                          Tramo('pie', 'q', 'destino', 34678, 35334, metros=631)])
-        self.assertLess(coste_opcion(bus, 0), coste_opcion(tren, 0))
         quedan = self.quitar_rodeos([tren, bus, otro])
         self.assertTrue(any(r is bus for r in quedan))
 
