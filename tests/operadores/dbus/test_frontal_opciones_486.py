@@ -83,6 +83,11 @@ console.log(JSON.stringify({
     pasos: tres(() => [...v.htmlDetalle(topo, 'Amara').matchAll(/<li class="([^"]+)">([\s\S]*?)<\/li>/g)].map((m) => [m[1], visible(m[2])])),
     sinAcceso: /adv-acceso/.test(v.htmlDetalle(comoda, 'Zurriola')),
     duracionRara: v.minutosAcceso({ modo: 'acceso', salida: '11:04', llegada: '11:06' }),
+    // Revisor de #488: nunca un vehículo fantasma («hacia undefined»), ni con solo `tipo: "acceso"` ni con solo `modo` (y `tipo: "pie"`)
+    fantasma: (() => { const variantes = [topo, { ...topo, tramos: topo.tramos.map((x) => (x.modo === 'acceso' ? quita(x, 'modo') : x)) },
+      { ...topo, tramos: topo.tramos.map((x) => (x.modo === 'acceso' ? { ...quita(x, 'duracion_s'), tipo: 'pie' } : x)) }];
+      return variantes.map((x) => tres(() => { const h = v.htmlFila(x, 0) + v.htmlDetalle(x, 'Amara'), vis = visible(h);
+        return [/undefined|null|NaN/.test(vis), (h.match(/class="adv-bus"/g) || []).length, (h.match(/adv-acceso/g) || []).length, v.tramosVehiculo(x).length]; })); })(),
   },
   aPie: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'a_pie' }, 0), 'adv-llega'),
   soloAndar: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'mas_rapida' }, 0), 'adv-llega'),
@@ -193,6 +198,12 @@ class TestAccesoEstaciones486(unittest.TestCase):
         self.assertEqual([x[1] for x in p['en'] if 'adv-acceso' in x[0]], ['11:04 3 min · down to the platform', '11:15 3 min · out of the station'])
         self.assertFalse(self.r['acceso']['sinAcceso'], 'sin tramos de acceso, el detalle de siempre')
         self.assertEqual(self.r['acceso']['duracionRara'], 2, 'sin `duracion_s`, de las horas del tramo')
+
+    def test_el_acceso_nunca_es_un_vehiculo_fantasma(self):
+        for k, x in enumerate(self.r['acceso']['fantasma']):
+            for lengua, (raro, buses, accesos, vehiculos) in x.items():
+                self.assertFalse(raro, f'variante {k}, {lengua}: «undefined», «null» o «NaN» a la vista')
+                self.assertEqual([buses, accesos, vehiculos], [1, 2, 1], f'variante {k}, {lengua}: un solo vehículo y dos accesos')
 
     def test_el_acceso_cuenta_como_andado_y_no_como_vehiculo(self):
         a = self.r['acceso']
