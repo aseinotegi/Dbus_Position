@@ -22,7 +22,7 @@ FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'fronten
 ARNES = r"""
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-const dir = process.argv[2];
+const dir = process.argv[2], PLANES = JSON.parse(readFileSync(dir + '/humo/planes-486.json', 'utf8'));
 const caja = { localStorage: { getItem: () => null }, navigator: { languages: ['es'] }, document: { documentElement: { classList: { add() {} }, dataset: {} } } };
 vm.createContext(caja);
 vm.runInContext(['i18n-eu.js', 'i18n-en.js', 'i18n.js'].map((f) => readFileSync(dir + '/' + f, 'utf8')).join('') + '\n;globalThis.__dic = { eu: EU, en: EN };', caja);
@@ -107,6 +107,14 @@ console.log(JSON.stringify({
       enIngles: en('en', () => [e(sale('11:04'), { fecha: hoy, hora: '11:02' }), e(sale('11:30'), { fecha: hoy, hora: '11:02' })]),
       fila: pieza(v.htmlFila(sale('11:04'), 0, todas, false, m, { fecha: hoy, hora: '11:02' }), 'adv-llega'),
       filaAprox: pieza(v.htmlFila(sale('11:04'), 0, todas, true, m, { fecha: hoy, hora: '11:02' }), 'adv-llega') }; })(),
+  // «Menos a pie» solo si ninguna otra de la lista anda menos (revisor de #487). Respuestas reales de #488 (humo/planes-486.json):
+  // Ibaeta → Miramon, lunes 14:17: la 1.ª anda 17 min · 1,3 km y la «cercana» 10 min · 790 m, y llega 20 min después
+  menosAPie: Object.fromEntries(['ibaeta', 'zurriola', 'sagues'].map((k) => { const its = PLANES[k].itinerarios;
+    return [k, tres(() => its.map((x) => pieza(v.htmlFila(x, 0, its), 'adv-llega')))]; })),
+  menosAPieSinLlegarAntes: (() => { const its = PLANES.ibaeta.itinerarios.map((x, k) => (k ? { ...x, llegada: '14:50' } : x));
+    return v.etiquetaOpcion(its[0], its); })(),
+  // Un tramo a pie de menos de 1 min (0 en la API) dice «1 min a pie», no «0 min a pie»
+  cortos: [...v.htmlDetalle(PLANES.topo_corto.itinerarios[0], 'Miramon').matchAll(/<li class="adv-pie">([\s\S]*?)<\/li>/g)].map((m) => visible(m[1])),
   aPie: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'a_pie' }, 0), 'adv-llega'),
   soloAndar: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'mas_rapida' }, 0), 'adv-llega'),
   // Un planificador anterior: sin `rol` ni `alcance`, la fila es la de siempre (etiqueta de la API, sin metros) y el orden, por llegada
@@ -205,6 +213,36 @@ class TestOpcionesPorRol486(unittest.TestCase):
         self.assertFalse(a['alcance'])
         self.assertEqual(a['orden'], ['11:27', '11:35', '11:37'], 'sin `rol`, por hora de llegada')
         self.assertEqual(a['etiqueta'], 'Lehenago iristen da')
+
+
+class TestMenosAPieVeraz486(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        TestOpcionesPorRol486.setUpClass.__func__(cls)
+
+    def setUp(self):
+        if self.error:
+            self.fail(self.error)
+
+    def test_si_otra_anda_menos_la_primera_dice_llega_antes(self):
+        m = self.r['menosAPie']['ibaeta']
+        self.assertEqual([x.split(' ')[0:2] for x in m['es']], [['Llega', 'antes'], ['Desde', 'cerca']], m['es'])
+        self.assertTrue(m['es'][0].startswith('Llega antes 17 min a pie 1,3 km'), m['es'][0])
+        self.assertTrue(m['es'][1].startswith('Desde cerca 10 min a pie 790 m'), m['es'][1])
+        self.assertTrue(m['eu'][0].startswith('Lehenago iristen da '), m['eu'][0])
+        self.assertTrue(m['en'][0].startswith('Arrives first '), m['en'][0])
+        self.assertEqual(self.r['menosAPieSinLlegarAntes'], '', 'si tampoco llega antes, ninguna etiqueta: nada falso')
+
+    def test_si_es_la_que_menos_anda_sigue_diciendo_menos_a_pie(self):
+        for k in ('zurriola', 'sagues'):
+            m = self.r['menosAPie'][k]
+            self.assertTrue(m['es'][0].startswith('Menos a pie '), (k, m['es']))
+            self.assertTrue(m['eu'][0].startswith('Oinez gutxien '), (k, m['eu']))
+
+    def test_un_tramo_de_menos_de_un_minuto_dice_1_min(self):
+        c = self.r['cortos']
+        self.assertTrue(c and not any(' 0 min' in x or x.split(' ')[1:2] == ['0'] for x in c), c)
+        self.assertIn('10:33 1 min a pie · 30 m → Miramon', c)
 
 
 class TestAccesoEstaciones486(unittest.TestCase):

@@ -151,9 +151,19 @@ export function textoAlcance(it) {
   return /^\d{1,2}:\d{2}$/.test(a.paso_cercana ?? '') ? t('En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}', { p, q, h: horaReal(a.paso_cercana).hora })
     : t('En {p} pasa antes de que llegues; lo alcanzas en {q}', { p, q });
 }
+// «menos_a_pie» es la primera, pero no siempre la que menos anda: si la cercana tarda mucho, la primera es la alternativa (#488). Si otra
+// opción de la lista anda menos (calle + estación, en los minutos que se ven), «Menos a pie» sería falso a la vista (revisor de #487):
+// dice «Llega antes» si llega antes que todas esas, y si no, nada
+const minutosAndados = (it) => { const a = andado(it); return a.min + a.estacion; };
+function etiquetaMenosAPie(it, todas) {
+  const anda = minutosAndados(it), menos = todas.filter((x) => x !== it && minutosAndados(x) < anda);
+  if (!menos.length) return t(ROLES.menos_a_pie);
+  return menos.every((x) => aMin(x.llegada) > aMin(it.llegada)) ? t('Llega antes') : '';
+}
 // La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe).
 // «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad
 export function etiquetaOpcion(it, todas = [it], ya = null, momento = null) {
+  if (tieneRol(it) && it.rol === 'menos_a_pie') return etiquetaMenosAPie(it, todas);
   if (tieneRol(it)) return it.rol === 'sale_ya' && saleYa(it, ya, momento) ? t('Sale ya') : ROLES[it.rol] ? t(ROLES[it.rol]) : '';
   if (soloAndando(it)) return '';
   if (it.etiqueta === 'la más rápida') return todas.some((x) => x !== it && aMin(x.llegada) === aMin(it.llegada)) ? '' : t('Llega antes');
@@ -259,7 +269,7 @@ export function htmlDetalle(it, destino, aprox = false, momento = null) {
       : '{n} min · bajar al andén', { n: minutosAcceso(x) }))}</span></li>`
     : x.tipo === 'pie'
     ? `<li class="adv-pie"><span class="adv-h">${pieIncierto(x, k, aprox) ? '' : hora(x.salida)}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
-      : `${esc(t('{n} min a pie', { n: x.minutos }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
+      : `${esc(t('{n} min a pie', { n: Math.max(1, Number(x.minutos) || 0) }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
     : `<li class="adv-bus"><span class="adv-h">${hora(x.salida)}</span><span>${placa(x)} ${esc(t('hacia {d}', { d: x.destino_linea }))}
         <small>${esc(x.desde.nombre)} → ${esc(x.hasta.nombre)} · ${esc(x.paradas === 1 ? t('1 parada') : t('{n} paradas', { n: x.paradas }))} · ${esc(x.operador)}</small>${etiqueta(!!x.tiempo_real)}</span></li>`)).join('');
   const fin = aprox && !tramosVehiculo(it).length ? '' : hora(it.llegada);     // andando desde ±5 km, la llegada tampoco se sabe
