@@ -789,7 +789,7 @@ class Servicio:
         ahora_s = ahora.hour * 3600 + ahora.minute * 60 + ahora.second
         d = lineas_mod.detalle(self._con_madrugada(red, ahora_s)[0], operador, linea, ahora_s)
         if d is not None:
-            return dict(d, fecha=ahora.date().isoformat(), servicio_hoy=True)
+            return horarios_mod.con_estimado(dict(d, fecha=ahora.date().isoformat(), servicio_hoy=True), red, operador)
         return self._linea_otro_dia(operador, linea, ahora.date())
 
     def _linea_otro_dia(self, operador, linea, hoy):
@@ -839,8 +839,9 @@ class Servicio:
             if red.get('version', 1) < red_mod.VERSION:
                 raise FichaEnPreparacion(f'Red del {dia} de versión antigua')
             d = lineas_mod.detalle(red, operador, linea, 0, proximas=0)
+            ficha = None if d is None else horarios_mod.con_estimado(dict(d, fecha=dia.isoformat(), servicio_hoy=False),
+                                                                     red, operador)
             del red
-            ficha = None if d is None else dict(d, fecha=dia.isoformat(), servicio_hoy=False)
             with self.lock:
                 self._fichas[k] = ficha
                 while len(self._fichas) > 32:
@@ -901,7 +902,9 @@ class Servicio:
             if c is None or c[0] is not red:
                 c = self._cache_indice = (red, paradas_mapa.indice(red))
             idx = c[1]
-        return p, paradas_mapa.salidas(red, pid, ahora_s, idx), ahora_s
+        grupos = [horarios_mod.con_estimado(dict(g), red, g['operador'])     # festivo estimado (#494)
+                  for g in paradas_mapa.salidas(red, pid, ahora_s, idx)]
+        return p, grupos, ahora_s
 
     def estado(self):
         with self.lock:

@@ -17,6 +17,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 
 from ..ingesta.moveuskadi import ErrorFuente, descargar
+from . import festivos
 from .recorrido import Recorrido
 
 # Dbus escribe «00:00:00», no «24:00:00», los viajes que arrancan a medianoche al final de su día de servicio (el 9
@@ -256,17 +257,16 @@ class GtfsEstatico:
         return {'type': 'FeatureCollection', 'features': features}
 
     # ---- horarios
+    def servicio_del_dia(self, dia):
+        """(service_id que circulan el ``dia``, estimado): la regla común de ``festivos`` (#494)."""
+        if dia not in self._servicios:
+            self._servicios[dia] = festivos.servicios_del_dia(self.resumen.get('calendario', {}),
+                                                              self.resumen.get('excepciones', {}), dia)
+        return self._servicios[dia]
+
     def servicios_activos(self, dia):
-        """service_id que circulan el ``dia`` (date) según calendar.txt y calendar_dates.txt."""
-        if dia in self._servicios:
-            return self._servicios[dia]
-        clave = dia.strftime('%Y%m%d')
-        activos = {sid for sid, (dias, ini, fin) in self.resumen.get('calendario', {}).items()
-                   if ini <= clave <= fin and dias[dia.weekday()] == '1'}
-        mas, menos = self.resumen.get('excepciones', {}).get(clave, [[], []])
-        activos = (activos | set(mas)) - set(menos)
-        self._servicios[dia] = activos
-        return activos
+        """service_id que circulan el ``dia`` (date) según calendar.txt, calendar_dates.txt y los festivos."""
+        return self.servicio_del_dia(dia)[0]
 
     def _indice_paradas(self):
         """{parada: [(segundos del día de servicio, trip)]}; los viajes que Dbus escribe a las 00:00 van al final."""

@@ -7,6 +7,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — En Navidad, Año Nuevo y Reyes, horario de festivo y no de laborable (0.100.2, #495)
+
+backend-datos, issue #494, aviso grave del probador en #489.
+
+- La regla de qué servicios valen cada día está ahora en un solo sitio (`plataforma/red_de_transporte/festivos.py`), que usan la red de «Ir» y `GtfsEstatico`.
+- Los datos abiertos de Euskadi de 2027 no traen el 1/11, y el revisor lo vio contrastando con el RD 2001/1983. Ahora una prueba fija 13 fiestas por año.
+- El revisor registra los riesgos abiertos en Q45:
+  - siete GTFS caducan el 31/12 (#498);
+  - el calendario se mantiene a mano;
+  - el campo todavía no sale en `/parada` ni en `/planificar`, porque `api.py` lo tiene #491 (parche preparado).
+- El probador propone avisar en la pantalla antes del 25/12. Se encarga a frontend.
+- Dato del operador que hay que vigilar: la E1 de Euskotren no tiene viajes del 4 al 7/1 en el GTFS del 19/12.
+- Dos vueltas de revisor y una de probador.
+
 ## 20/12/2026 — MOTIS como segunda opinión de «Ir» (interno, #492, PR #496)
 
 operacion, por orden de la dirección #492. MOTIS v2.11.4 (MIT) queda instalado en la Raspberry como herramienta de pruebas:
