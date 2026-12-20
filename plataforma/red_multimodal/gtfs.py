@@ -12,6 +12,8 @@ import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 
+MEDIANOCHE_AL_FINAL_S = 60     # con ``medianoche_al_final``: arranque antes de las 00:01 = 24:00 del día de servicio
+
 DIAS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
 MODOS = {0: 'tranvía', 1: 'metro', 2: 'tren', 3: 'bus', 4: 'barco', 5: 'teleférico', 6: 'teleférico', 7: 'funicular',
          11: 'trolebús', 12: 'monorraíl'}
@@ -81,8 +83,11 @@ def leer_trazados(ruta_zip, ids):
     return {sid: [[round(a, 5), round(b, 5)] for _n, a, b in sorted(v)] for sid, v in puntos.items()}
 
 
-def leer(ruta_zip, dia: date, dentro):
+def leer(ruta_zip, dia: date, dentro, medianoche_al_final=False):
     """Viajes que circulan ``dia`` (incluidos los nocturnos del día anterior que pasan de las 24:00).
+
+    ``medianoche_al_final``: el feed escribe «00:00» en vez de «24:00» los viajes que arrancan a medianoche al final
+    de su día de servicio (Dbus, #479); los que arrancan antes de las 00:01 se leen 24 h más tarde.
 
     ``dentro(lat, lon)`` decide qué paradas pertenecen a la zona. Devuelve
     (paradas, rutas, viajes): paradas {stop_id: {...}}, rutas {route_id: {...}},
@@ -129,6 +134,8 @@ def leer(ruta_zip, dia: date, dentro):
     salida = []
     for trip_id, v in viajes.items():
         secuencia = sorted(v['paradas'])
+        if medianoche_al_final and secuencia and secuencia[0][3] < MEDIANOCHE_AL_FINAL_S:
+            secuencia = [(n, sid, ll + 86400, sa + 86400, sube, baja) for n, sid, ll, sa, sube, baja in secuencia]
         for desfase, vale in ((0, v['hoy']), (-86400, v['ayer'])):
             if not vale or (desfase and (not secuencia or secuencia[-1][3] < 86400)):
                 continue                                       # del día anterior solo lo que pasa de las 24:00

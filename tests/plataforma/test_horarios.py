@@ -1,18 +1,22 @@
 """Horarios de otro día (C5): horario compacto por día, estado del servicio y API."""
 
 import os
+import sys
 import tempfile
 import time
 import unittest
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
 
-from plataforma.planificador import horarios
+from plataforma.planificador import api as api_mod, horarios
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
+from plataforma.red_multimodal import red as red_mod
+from tests.plataforma import test_reloj_fijo as reloj_fijo
 from tests.plataforma.test_red_multimodal import gtfs_bus, gtfs_tren
 
 MIERCOLES = date(2026, 12, 2)        # GTFS de prueba: 4 salidas de lunes a viernes, 1 el domingo, nada el sábado
@@ -20,27 +24,30 @@ MIERCOLES = date(2026, 12, 2)        # GTFS de prueba: 4 salidas de lunes a vier
 
 
 class TestExtraer(unittest.TestCase):
-    def test_horas_por_parada_sin_la_final_ni_las_de_solo_bajar(self):
+    def test_horas_por_parada_del_dia_del_reloj_sin_la_final_ni_las_de_solo_bajar(self):
+        """Regla de #480: cada salida va en el día del reloj en que ocurre. Las de 24:00 en adelante son del día
+        siguiente y las del nocturno de la víspera que pasan de las 24:00 (``@ayer``) son de hoy, al principio."""
         red = {'fecha': '2026-12-02', 'paradas': {k: {'nombre': k.upper()} for k in 'abcd'}, 'patrones': [
             {'operador': 'op', 'linea': '1', 'destino': 'D', 'nombre': 'Uno', 'paradas': ['a', 'b', 'c', 'd'],
              'viajes': [{'salidas': [28800, 29100, 29400, 29700]},
                         {'salidas': [86100, 86460, 86700, 87000], 'sube': [True, False, True, True]}]},
             {'operador': 'op', 'linea': '1', 'destino': 'D', 'paradas': ['b', 'c', 'd'],
              'viajes': [{'salidas': [30000, 30300, 30600]}]},
-            # nocturno de la víspera que pasa de las 24:00: es del horario de ayer, no del de hoy
+            # nocturno de la víspera que pasa de las 24:00: sus salidas de después de medianoche son de hoy
             {'operador': 'op', 'linea': '1', 'destino': 'D', 'paradas': ['a', 'b', 'c', 'd'],
              'viajes': [{'id': 'n1@ayer', 'salidas': [-600, 300, 600, 900]}]},
             {'operador': 'op', 'linea': 'N', 'destino': 'D', 'paradas': ['a', 'd'],
              'viajes': [{'id': 'n2@ayer', 'salidas': [-300, 600]}]}]}
         h = horarios.extraer(red)
         sentido = h['lineas']['op:1']['sentidos'][0]
-        self.assertEqual(sentido['viajes'], 3)
+        self.assertEqual(sentido['viajes'], 4, 'los que salen alguna vez hoy, también el nocturno de la víspera')
         self.assertEqual([p[0] for p in sentido['paradas']], ['a', 'b', 'c', 'd'], 'recorrido principal')
-        self.assertEqual(sentido['paradas'][0][2], [480, 1435])
-        self.assertEqual(sentido['paradas'][1][2], [485, 500], 'el viaje de solo bajar no sale de b')
+        self.assertEqual(sentido['paradas'][0][2], [480, 1435], 'el de las 23:50 de la víspera no sale hoy de a')
+        self.assertEqual(sentido['paradas'][1][2], [5, 485, 500], 'el de solo bajar no sale de b; el de ayer, sí')
+        self.assertEqual(sentido['paradas'][2][2], [10, 490, 505], 'el «24:05» de hoy es de mañana')
         self.assertEqual(sentido['paradas'][3][2], [], 'en la final no se sale')
-        self.assertEqual(horarios.hhmm(1445), '00:05', 'pasada la medianoche del día de servicio')
-        self.assertEqual(horarios.resumen(h), {'op:1': 3})
+        self.assertEqual(horarios.hhmm(5), '00:05')
+        self.assertEqual(horarios.resumen(h), {'op:1': 4}, 'la N no sale hoy de ninguna parada')
 
     def test_estado_de_cada_dia(self):
         dias = horarios.estado_dias([('d1', {'x': 100}), ('d2', {'x': 74}), ('d3', {}), ('d4', {'x': 75})], 'x')
@@ -89,6 +96,14 @@ class TestServicio(unittest.TestCase):
         os.utime(nuevo, (futuro, futuro))
         self.assertTrue(self.servicio.asegurar_horario(MIERCOLES))
 
+    def test_se_rehace_si_cambia_la_version_de_la_red(self):
+        """#481 sube ``red.VERSION`` (Dbus a las 00:00): los horarios compactos ya hechos deben recogerlo."""
+        self.assertTrue(self.servicio.asegurar_horario(MIERCOLES))
+        self.assertFalse(self.servicio.asegurar_horario(MIERCOLES))
+        with mock.patch.object(red_mod, 'VERSION', red_mod.VERSION + 1):
+            self.assertTrue(self.servicio.asegurar_horario(MIERCOLES))
+            self.assertFalse(self.servicio.asegurar_horario(MIERCOLES))
+
     def test_se_borran_los_dias_pasados(self):
         self.servicio.revisar_horarios(hoy=MIERCOLES)
         self.servicio.revisar_horarios(hoy=MIERCOLES + timedelta(days=1))
@@ -100,11 +115,15 @@ class TestServicio(unittest.TestCase):
 
 class TestApi(unittest.TestCase):
     def setUp(self):
+        # «hoy» de la API es el de Madrid (#480): la prueba y la API, con el mismo reloj, aunque la máquina esté en UTC
+        reloj_fijo.fijar(self, reloj_fijo.UTC_2337, (sys.modules[__name__],), solo_datetime=(api_mod,),
+                         zona=timezone.utc)
+        self.hoy = date(2026, 12, 15)                   # 00:37 en Madrid; en la máquina (UTC), aún el 14
         self.servicio = Mock()
         self.cliente = TestClient(crear_app(self.servicio))
 
     def test_fechas_fuera_de_rango(self):
-        for fecha in (date.today() - timedelta(days=1), date.today() + timedelta(days=horarios.DIAS)):
+        for fecha in (self.hoy - timedelta(days=1), self.hoy + timedelta(days=horarios.DIAS)):
             r = self.cliente.get('/api/v1/horario', params={'operador': 'dbus', 'linea': '13', 'fecha': fecha.isoformat()})
             self.assertEqual(r.status_code, 422, fecha)
         self.servicio.horario.assert_not_called()
@@ -123,7 +142,9 @@ class TestApi(unittest.TestCase):
         r = self.cliente.get('/api/v1/horario', params=q)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['operador_nombre'], 'Dbus')
-        self.assertEqual(self.servicio.horario.call_args.args, ('dbus', '13', date.today()))
+        self.assertEqual(self.servicio.horario.call_args.args, ('dbus', '13', self.hoy))
+        self.assertEqual(self.servicio.horario.call_args.kwargs, {'hoy': self.hoy})
+        self.assertEqual(r.json()['hoy'], self.hoy.isoformat())
 
 
 if __name__ == '__main__':
