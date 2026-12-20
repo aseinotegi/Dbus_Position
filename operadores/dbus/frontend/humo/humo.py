@@ -8330,11 +8330,11 @@ def plan_topo_486(fecha):
                 veh('E2', '#e4002b', 'Euskotren', 'Lasarte-Oria', 'Intxaurrondo', 'Amara', p1, p2, '11:10', '11:18', 'metro'),
                 acceso('salir', 'Amara', p2, '11:18', '11:21'), pie('Amara', 'Easo plaza', p2, p2, '11:21', '11:22', 1, 70),
                 veh('28', '#0f8a3c', 'Dbus', 'Hospitales', 'Easo plaza', 'Hospitales', p2, z, '11:24', '11:34'), pie('Hospitales', 'destino', z, z, '11:34', '11:35', 1, 60)]}
-    bus = {'rol': 'sale_ya', 'alcance': None, 'salida': '11:05', 'llegada': '11:38', 'duracion_min': 33, 'transbordos': 0, 'vehiculos': 1, 'caminando_m': 900,
-           'con_tiempo_real': 0, 'etiqueta': None, 'a_pie_inicio_m': 600, 'a_pie_inicio_s': 480, 'a_pie_final_m': 300, 'a_pie_final_s': 240,
-           'a_pie_total_m': 900, 'a_pie_total_s': 720, 'tramos': [
-               pie('origen', 'Baratzategi', a, p1, '11:05', '11:09', 4, 300), veh('17', '#1d5fa8', 'Dbus', 'Hospitales', 'Baratzategi', 'Hospitales', p1, z, '11:09', '11:34'),
-               pie('Hospitales', 'destino', z, z, '11:34', '11:38', 4, 300)]}
+    bus = {'rol': 'sale_ya', 'alcance': None, 'salida': '11:05', 'llegada': '11:41', 'duracion_min': 36, 'transbordos': 0, 'vehiculos': 1, 'caminando_m': 1050,
+           'con_tiempo_real': 0, 'etiqueta': None, 'a_pie_inicio_m': 600, 'a_pie_inicio_s': 480, 'a_pie_final_m': 450, 'a_pie_final_s': 420,
+           'a_pie_total_m': 1050, 'a_pie_total_s': 900, 'tramos': [
+               pie('origen', 'Baratzategi', a, p1, '11:05', '11:13', 8, 600), veh('17', '#1d5fa8', 'Dbus', 'Hospitales', 'Baratzategi', 'Hospitales', p1, z, '11:13', '11:34'),
+               pie('Hospitales', 'destino', z, z, '11:34', '11:41', 7, 450)]}
     return {'fecha': fecha, 'hora': '11:00', 'desde': {'nombre': 'Ubicación actual', 'lat': a[0], 'lon': a[1]},
             'hasta': {'nombre': 'Hospitales', 'lat': z[0], 'lon': z[1]}, 'tiempo_real': None, 'itinerarios': [topo, bus]}
 
