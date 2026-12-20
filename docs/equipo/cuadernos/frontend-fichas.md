@@ -40,7 +40,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   escribe por Bash y se dice en el PR. Los arneses de `test_frontal.py` tienen un DOM mínimo: usar `document.querySelectorAll`
   (no `$('#vl-cuerpo').querySelectorAll`) o rompen 18 pruebas ajenas.
 - **Cambiar un texto es cambiar su clave** (#444): la clave es el castellano; cambian el JS que la pide, EU, EN, el humo y las pruebas que
-  fijan la salida entera («2 paradas aquí, A, B»). Sustituir entre comillas (`'viejo'` → `'nuevo'`) y después buscar los fragmentos.
+  fijan la salida entera («2 paradas aquí, A, B»), también el humo (CI en rojo en #490). Con `oido()`, el texto oído va antes del hueco:
+  detrás, el `.sr` absoluto ensancha una fila `nowrap` («{p} geltokitik» desbordó «¿A dónde vas?» en euskera, #490).
 - **Licencias: solo lo comprobado** (#312). Moveuskadi CC BY 4.0 (su ficha en Open Data Euskadi), Renfe tiempo real CC BY 4.0
   (API de data.renfe.com: `package_show?id=ubicacion-vehiculos`, `horarios-viaje-cercanias`, `incidencias-avisos`), OSM ODbL;
   dBizi «sin confirmar» (A8) y avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
@@ -51,8 +52,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   mide bordes ni iconos; por eso `JS_CONTRASTE` aparte. Una placa nueva usa `estiloPlaca`, nunca `--c` con blanco fijo.
 - **Nada pulsable dentro de otro pulsable**: la «i» de «Acerca de los datos», fuera del `<summary>`; créditos del mapa: botón plegados
   y grupo abiertos (`visibility: hidden` en sus enlaces plegados). En el ordenador la ficha es un popup de Leaflet (la ★, a la izquierda de su ×).
-- **Destino largo** (#201): `destinoCorto`; a 360 px, en su línea. **Avisos que flotan** (#429): se cierran al tocar fuera o perder el foco.
-  **Favoritas**, tandas de 12. **Foco al quitar**, nunca a `body`. **Topes**: `app.js` 300, el resto 400.
+- **Destino largo** (#201): `destinoCorto`; a 360 px, en su línea. **Avisos que flotan** (#429): se cierran al tocar fuera o perder el foco. **Favoritas**, tandas de 12. **Foco al quitar**, nunca a `body`. **Topes**: `app.js` 300, el resto 400.
 - **El humo con reloj**: `pag.clock.install` + `fast_forward(31_000)`; `page.route` llama con `(route, request)` (#316). **Medir lo quieto** (#416, #438: CI en rojo al azar): lo que llega por la red, `wait_for_function`; lo que se desplaza al enfocar, dos fotogramas iguales.
 
 ## Errores que no se repiten
