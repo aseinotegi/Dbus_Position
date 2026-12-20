@@ -626,12 +626,13 @@ class Planificador:
                   else []) + [nuevo] + r.tramos[2:]
         return Itinerario(tramos[0].salida, r.llegada, tramos)
 
-    def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None):
+    def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None, traza=None):
         """Hasta ``n`` (como mucho ``criterio.MAX_OPCIONES``) itinerarios con el criterio de ``criterio`` (#486, #491),
         cada uno con su papel (``rol``) y las salidas siguientes del mismo recorrido (``siguientes``): primero la de
         menor coste (``coste_opcion``) y después, por coste, las que entran por sus reglas (``elegir_opciones``). Si un
         bus se alcanza lejos porque ya pasó por una parada cercana, se dice (``alcance``) y el siguiente de esa línea
-        desde la parada cercana también es candidato."""
+        desde la parada cercana también es candidato. ``traza`` (un dict, para medir): recibe en 'validas' las
+        candidatas antes de quitar dominadas, rodeos y madrugones, para que la batería no mida el filtro con su salida."""
         consulta = (lat_o, lon_o, lat_d, lon_d, paradas_o, paradas_d)
         vistas, principales = self._recoger(consulta, salida, n)
         origen = self.acceso(lat_o, lon_o, paradas_o)
@@ -659,6 +660,8 @@ class Planificador:
             return nueva
         validas = [r for r in vistas.values() if r.vehiculos and espera_max(r) <= ESPERA_TRANSBORDO_MAX_S]
         validas += self._comodas(validas, consulta, salida, origen)
+        if traza is not None:
+            traza['validas'] = list(validas)
         # cada grupo se depura por separado (una opción de lejos nunca quita una de cerca), para retrasar lo que se
         # encontró saliendo antes de lo necesario; las válidas sin retrasar también son candidatas (#491)
         cercanas = self._depurar([r for r in validas if es_cercana(r)], principales, retrasar, lat_d, lon_d)
@@ -668,8 +671,11 @@ class Planificador:
             candidatas.setdefault((firma(r), r.salida, r.llegada), r)
         # salir antes para llegar igual andando poco menos no es otra opción (#224): el coste solo mira la llegada
         candidatas = sin_madrugar(list(candidatas.values()))
-        # ni rodeos (#216, #224), como en cada grupo depurado: las válidas sin depurar los traían de vuelta
-        candidatas = self.sin_rodeos(candidatas, lat_d, lon_d)
+        # ni rodeos (#216, #224), como en cada grupo depurado: las válidas sin depurar los traían de vuelta. También por
+        # grupos: con todas juntas, el tren de 1 km a pie era la referencia y el bus desde la puerta, «rodeo» (#499)
+        sin_rodeo = {id(r) for grupo in (True, False)
+                     for r in self.sin_rodeos([r for r in candidatas if es_cercana(r) == grupo], lat_d, lon_d)}
+        candidatas = [r for r in candidatas if id(r) in sin_rodeo]
         andando = self.andando(lat_o, lon_o, lat_d, lon_d, salida)
         # ir andando compite por coste si dura hasta ``ANDAR_SIEMPRE_S``; más, solo sin transporte o si llega mucho antes
         corto = andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
@@ -885,18 +891,21 @@ class Planificador:
 
     def sin_rodeos(self, itinerarios, lat_d, lon_d):
         """Quita los rodeos (``RODEO_*``) salvo que lleguen al menos 5 min antes, o anden 600 m menos, que cualquier
-        opción sin rodeo."""
+        opción sin rodeo. Nunca quita una opción de menor coste (``coste_opcion``) que la de referencia (#499)."""
         con_vehiculo = [r for r in itinerarios if r.vehiculos]
         if not con_vehiculo:
             return itinerarios
         # referencia: la mejor con vehículo (ir andando tiene 0 min a bordo y haría rodeo de cualquier bus)
-        bordo_mejor = a_bordo(min(con_vehiculo, key=lambda r: (coste(r), r.caminando_m)))
+        referencia = min(con_vehiculo, key=lambda r: (coste(r), r.caminando_m))
+        bordo_mejor, coste_ref = a_bordo(referencia), coste_opcion(referencia, 0)
 
         def lejos(pid):
             la, lo = self.coords[self.indice[pid]]
             return distancia_m(la, lo, lat_d, lon_d)
 
         def rodeo(r):
+            if r.vehiculos and coste_opcion(r, 0) < coste_ref:
+                return False
             if a_bordo(r) > RODEO_BORDO_FACTOR * bordo_mejor + RODEO_BORDO_MARGEN_S:
                 return True
             return any(lejos(t.hasta) - lejos(t.desde) > RODEO_ALEJA_M for t in r.tramos if t.tipo == 'viaje')

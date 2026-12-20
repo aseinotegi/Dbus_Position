@@ -160,6 +160,29 @@ class TestCriterioYLejanas(unittest.TestCase):
         self.assertFalse(referencia.lejana([self.opcion([0], inicio_m=700), self.opcion([1], inicio_m=100)]))
         self.assertFalse(referencia.lejana([lejos, self.opcion([0, 1, 0], inicio_m=100)]))
 
+    def test_lejana_mira_las_cercanas_validas_aunque_el_filtro_las_quite(self):
+        # Aiete → Boulevard (#499): el filtro de rodeos quitaba el 19 desde la puerta y solo se enseñaba el 31 lejano
+        lejos = self.opcion([0], inicio_m=referencia.LEJANA_M + 50)
+        cerca = self.opcion([1], inicio_m=126, llegada=9 * 3600 + 480)
+        self.assertFalse(referencia.lejana([lejos]))
+        self.assertTrue(referencia.lejana([lejos], [lejos, cerca]))
+        self.assertFalse(referencia.lejana([lejos], [lejos]))
+
+    def test_la_bateria_pide_las_validas_al_planificador(self):
+        lejos = self.opcion([0], inicio_m=referencia.LEJANA_M + 50)
+        cerca = self.opcion([1], inicio_m=126, llegada=9 * 3600 + 480)
+
+        class Plan:
+            def opciones(self, *_a, traza=None):
+                if traza is not None:
+                    traza['validas'] = [lejos, cerca]
+                return [lejos]
+        viaje = bateria([])['viajes'][0]
+        red = self.red()
+        for k, pid in enumerate(red['paradas']):
+            red['paradas'][pid].update(lat=43.30 + k * 0.005, lon=-1.98)
+        self.assertIs(referencia.medir_viaje(red, Plan(), viaje).get('lejana'), True)
+
 
 class TestRedFija(unittest.TestCase):
     def test_localiza_por_huella_completa_y_nunca_otra_version(self):

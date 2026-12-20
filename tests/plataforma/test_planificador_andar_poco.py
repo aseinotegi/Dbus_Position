@@ -370,16 +370,17 @@ class TestZurriolaConTiempoReal(unittest.TestCase):
         self.assertEqual(resumen(plan, res), [('menos_a_pie', '29', 'Txara II'), ('mas_rapida', '9', 'Txara II')])
 
     def test_sale_ya_casi_igual_gana_la_que_menos_anda(self):
-        """Dos que salen y llegan con menos de 3 min de diferencia: «sale ya» es la que menos anda (Aiete → Boulevard,
-        el 31 y no el T1). Desde #491, la que menos cuesta de las dos."""
+        """Dos que salen y llegan con menos de 3 min de diferencia: de las dos sale solo la que menos anda (Aiete →
+        Boulevard, el 31 y no el T1). Los mismos datos que antes de #491: el ``hecho`` de las pruebas de coste recibe
+        segundos a pie y no metros (100, 300 y 200 m son 80, 240 y 160 s a 1,25 m/s). Con el coste de #491, «poco»
+        llega 5 min antes que «primera» y cuesta menos, así que va primera; «mucho» es casi igual que ella y no sale, y
+        «primera», que anda menos, entra de 2.ª (no anda más y cuesta menos de 15 min más)."""
         from tests.plataforma.test_planificador_coste import elegir, hecho
         h = 8 * 3600
-        primera = hecho(h + 1800, h + 3600, 80, linea=1)
-        mucho = hecho(h + 1500, h + 3240, 240, linea=2)     # sale 5 min antes que la primera; llega 6 min antes
-        poco = hecho(h + 1560, h + 3300, 160, linea=3)      # sale 1 min después y llega 1 min después, andando menos
-        elegidas = [r for _, r in elegir([primera, mucho, poco])]
-        self.assertIn(poco, elegidas)
-        self.assertNotIn(mucho, elegidas)
+        primera = hecho(h + 1800, h + 3600, 80, linea=1)     # 100 m
+        mucho = hecho(h + 1500, h + 3240, 240, linea=2)     # 300 m; sale 5 min antes que la primera; llega 6 min antes
+        poco = hecho(h + 1560, h + 3300, 160, linea=3)      # 200 m; sale 1 min después y llega 1 min después que mucho
+        self.assertEqual(elegir([primera, mucho, poco]), [('menos_a_pie', poco), ('intermedia', primera)])
 
     def test_el_8_en_hora_se_alcanza(self):
         red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 0))

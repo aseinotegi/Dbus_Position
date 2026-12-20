@@ -19,8 +19,9 @@ llega como mucho 5 min después que Maps, y en ninguno más de 10.
 
 Con ``--bateria referencia_maps_491.json``, los 30 viajes de #491 (lunes 21/12/2026), que además llevan el criterio
 del director para cada uno (``acepta``): qué primeras opciones valen. La batería cuenta cuántas lo cumplen y las
-**lejanas**: primeras opciones que empiezan a más de 800 m por la calle cuando otra opción enseñada empieza a 400 m o
-menos, con como mucho un transbordo y llegando como mucho 10 min después (#486; objetivo 0).
+**lejanas**: primeras opciones que empiezan a más de 800 m por la calle cuando otra opción válida (antes de los filtros
+del planificador) empieza a 400 m o menos, con como mucho un transbordo y llegando como mucho 10 min después (#486;
+objetivo 0).
 
 **Red fija sin ficheros de prueba en el repositorio ni dependencia de la fecha local.** El JSON solo guarda el
 día y, por operador, la huella SHA-256 de su GTFS público. La red se reconstruye con ``red.construir`` para ese
@@ -271,15 +272,18 @@ def inicio_m(it):
     return (t.metros or 0) * RODEO
 
 
-def lejana(itinerarios):
-    """True si la primera opción empieza a más de ``LEJANA_M`` y otra enseñada a ``CERCANA_M`` o menos, con como mucho
-    un transbordo, llega como mucho ``LEJANA_MARGEN_S`` después (#486)."""
+def lejana(itinerarios, candidatas=None):
+    """True si la primera opción empieza a más de ``LEJANA_M`` y otra a ``CERCANA_M`` o menos, con como mucho un
+    transbordo, llega como mucho ``LEJANA_MARGEN_S`` después (#486). La otra se busca entre ``candidatas`` (las válidas
+    del planificador antes de sus filtros) si las hay, y si no entre las enseñadas: comparar solo con lo que el filtro
+    deja sale 0 por construcción cuando el filtro es el que quita la cercana (revisor en #499)."""
     if not itinerarios or inicio_m(itinerarios[0]) <= LEJANA_M:
         return False
     p = itinerarios[0]
-    return any(any(t.tipo == 'viaje' for t in o.tramos) and inicio_m(o) <= CERCANA_M
+    otras = itinerarios[1:] if candidatas is None else candidatas
+    return any(o is not p and any(t.tipo == 'viaje' for t in o.tramos) and inicio_m(o) <= CERCANA_M
                and sum(t.tipo == 'viaje' for t in o.tramos) <= 2 and o.llegada <= p.llegada + LEJANA_MARGEN_S
-               for o in itinerarios[1:])
+               for o in otras)
 
 
 def casa_patron(red, it, patron):
@@ -313,7 +317,9 @@ def medir_viaje(red, plan, viaje, n=3):
     o, d = viaje['origen'], viaje['destino']
     salida = hm_a_s(viaje['hora'])
     t0 = time.perf_counter()
-    its = plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], salida, n)
+    # las candidatas antes de los filtros, si el planificador las da (``traza``, #499; las versiones antiguas no)
+    traza = {} if 'traza' in inspect.signature(plan.opciones).parameters else None
+    its = plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], salida, n, **({} if traza is None else {'traza': traza}))
     ms = (time.perf_counter() - t0) * 1000
     marcas = rodeos(red, its, d['lat'], d['lon'])
     justificados = rodeos_justificados(its, marcas)
@@ -325,7 +331,7 @@ def medir_viaje(red, plan, viaje, n=3):
     return {
         'id': viaje['id'], 'ms': round(ms),
         'acierta': (any(casa_patron(red, its[0], p) for p in acepta) if its else False) if acepta else None,
-        'lejana': lejana(its),
+        'lejana': lejana(its, (traza or {}).get('validas')),
         'retraso_s': its[0].llegada // 60 * 60 - llegada_maps if its else None,
         'rodeos': sum(marcas), 'rodeos_sin_justificar': sum(m and not j for m, j in zip(marcas, justificados)),
         'gemelas': sum(dobles),
