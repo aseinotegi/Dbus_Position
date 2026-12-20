@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.100.3] · 20/12/2026 · Aviso de que el horario de festivo es una estimación
+
+**Qué cambia:**
+- El 25/12, el 1/1 y el 6/1, en las líneas cuyo operador no marca el festivo, la ficha de línea y el horario avisan «Festivo. Horario estimado con el de domingo; el operador puede cambiarlo.» (también en euskera e inglés).
+- Las líneas que no circulan en domingo dicen «Sin servicio este día» con el mismo aviso, así que se entiende el motivo.
+- Dbus, Euskotren y Renfe no lo llevan, porque marcan el día en sus horarios.
+
+**Por qué:** desde 0.100.2 usamos el horario de domingo en esos días. Es una suposición nuestra y quien mira el horario tiene que saberlo (#500).
+
+**Pruebas:** 8 pruebas nuevas, con el reloj en el 25/12 y en los tres idiomas. Las de «hay aviso» fallaban antes del cambio (50661032922). Lo aprobaron el revisor y el probador, con capturas a 360, 390 y 1280.
+
 ## [0.100.2] · 20/12/2026 · En Navidad, Año Nuevo y Reyes, horario de festivo y no de laborable
 
 **Qué cambia:**
