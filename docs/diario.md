@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — Información sin «Cuánto acertamos» y textos sin dos puntos (0.100.1, #490)
+
+frontend-fichas, orden #444 (dato del 20/12). Cambian 74 frases en castellano, 67 en euskera y 68 en inglés, y la tabla está en el PR #490. La cifra que se quita («8 de cada 10», el 82 % de la evaluación del 30/11/2026 con 592.005 llegadas) queda guardada en `docs/premios/precision-informacion.md` para la memoria. Para el director: las fichas de tienda (`docs/lanzamiento/fichas-borrador.md`) usan esa frase en ES, EU y EN, y la captura 8 enseña el bloque quitado. Lo decide él. El euskera nuevo queda pendiente de revisión humana (B6).
+
 ## 20/12/2026 — «Ir» manda andar lo menos posible (0.100.0, #487)
 
 Orden #486, hecha el mismo domingo por backend-planificador (#488) y frontend-cerca (#487). El revisor bloqueó cuatro veces el #488 y tres el #487, y el probador pidió cambios una vez. Por qué:
