@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.101.1] · 20/12/2026 · El aviso de festivo también en la ficha de parada y en «Ir»
+
+**Qué cambia:** el aviso «Festivo. Horario estimado con el de domingo; el operador puede cambiarlo.» sale ahora también en la ficha de parada de Lurraldebus y de los urbanos, y en «Ir» cuando el viaje usa una de esas líneas, los días 25/12, 1/1 y 6/1. Dbus, Euskotren y Renfe no lo llevan, porque marcan el festivo en sus propios horarios.
+
+**Por qué:** cierra lo que faltaba de #494. Hasta ahora, el aviso solo salía en la ficha de línea y en el horario.
+
+**Pruebas:** 3 nuevas. Las dos que comprueban que el aviso sale fallaban antes del cambio (50668669321). Aprobado por el revisor. El probador dio APTO con reloj falso el 25/12.
+
 ## [0.101.0] · 20/12/2026 · «Ir» elige como una persona: llegar pronto, andar poco y pocos transbordos
 
 **Qué cambia:**
