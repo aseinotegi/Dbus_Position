@@ -356,12 +356,23 @@ class TestZurriolaConTiempoReal(unittest.TestCase):
             if resumen(plan, [r])[0][1] == '8':
                 self.assertEqual(resumen(plan, [r])[0][2], 'Basotxiki')
 
-    def test_sale_ya_casi_igual_gana_la_que_menos_anda(self):
-        """El otro lado del umbral: con 4 min de retraso el 8 (sale 11:05:55, llega 11:32:41, 14,7 min a pie) y el 9
-        desde Txara II (sale 11:08:17, llega 11:35:39, 11 min a pie) salen y llegan con menos de 3 min de diferencia:
-        «sale ya» es el 9, que anda menos, y el 8 no sale (Aiete → Boulevard, el T1 y el 31)."""
+    def test_con_4_min_de_retraso_el_8_ya_no_compensa(self):
+        """Con 4 min de retraso el 8 (sale 11:05:55, llega 11:32:41) gana 7,6 min a cambio de 7,6 min más a pie y no
+        sale como «sale ya» (#488, ``AHORRO_POR_MIN_ANDADO``); el 9 (llega 11:35:39) no llega 5 min antes que el 33."""
         red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 4 * 60))
-        self.assertEqual(resumen(plan, res), [('menos_a_pie', '33', 'Txara II'), ('sale_ya', '9', 'Txara II')])
+        self.assertEqual(resumen(plan, res), [('menos_a_pie', '33', 'Txara II')])
+
+    def test_sale_ya_casi_igual_gana_la_que_menos_anda(self):
+        """Dos que salen y llegan con menos de 3 min de diferencia: «sale ya» es la que menos anda (Aiete → Boulevard,
+        el 31 y no el T1)."""
+        from plataforma.planificador.raptor import elegir_roles
+        from tests.plataforma.test_planificador_niveles import hecho
+        h = 8 * 3600
+        primera = hecho(h + 1800, h + 3600, 100, linea=1)
+        mucho = hecho(h + 1500, h + 3240, 300, linea=2)     # sale 5 min antes que la primera; llega 6 min antes
+        poco = hecho(h + 1560, h + 3300, 200, linea=3)      # sale 1 min después y llega 1 min después, andando menos
+        res = [(r.rol, r) for r in elegir_roles([primera, mucho, poco], 3)]
+        self.assertEqual(res, [('menos_a_pie', primera), ('sale_ya', poco)])
 
     def test_el_8_en_hora_se_alcanza(self):
         red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 0))
@@ -420,11 +431,11 @@ class TestEmpateYMargen(unittest.TestCase):
         self.assertEqual(res[0], ('menos_a_pie', 'L1'))
 
     def test_mas_rapida_solo_si_ahorra_10_min(self):
-        """9 min antes no es «más rápida»; como sale antes y llega 5 min antes o más, sale como «sale ya». Si llega
-        solo 4 min antes, no sale."""
-        res = opciones_lineal([50, 600], [(hm(8, 29), hm(8, 59)), (hm(8, 20), hm(8, 50))])
+        """9 min antes no es «más rápida»; como sale antes y llega 5 min antes o más, y anda 7 min más (menos que lo que
+        gana, #488), sale como «sale ya». Si llega solo 4 min antes, no sale."""
+        res = opciones_lineal([50, 450], [(hm(8, 29), hm(8, 59)), (hm(8, 20), hm(8, 50))])
         self.assertEqual(res, [('menos_a_pie', 'L0'), ('sale_ya', 'L1')])
-        res = opciones_lineal([50, 600], [(hm(8, 24), hm(8, 54)), (hm(8, 20), hm(8, 50))])
+        res = opciones_lineal([50, 450], [(hm(8, 24), hm(8, 54)), (hm(8, 20), hm(8, 50))])
         self.assertEqual(res, [('menos_a_pie', 'L0')])
 
 
