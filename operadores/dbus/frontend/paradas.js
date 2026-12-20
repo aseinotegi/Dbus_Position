@@ -107,7 +107,7 @@ export function agruparEstaciones(paradas, distancia = distHaversine) {
   return salida;
 }
 
-export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, apodoLinea = () => '', enfocarBus, tus, alAbrir, abrirPila, alCambiarAbierta, reloj = Date.now }) {
+export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, apodoLinea = () => '', htmlFestivoEstimado = () => '', enfocarBus, tus, alAbrir, abrirPila, alCambiarAbierta, reloj = Date.now }) {
   const $ = (s) => document.querySelector(s);
   const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
   const iconos = {};
@@ -244,7 +244,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     const sub = [d.municipio, d.operador, ...new Set(d.lineas.map(apodoLinea).filter(Boolean))].filter(Boolean).map(esc).join(' · ');
     const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`
       // Renfe da sus avisos de línea con la estación solo en el texto («LOIOLA. Ascensores…»): en cada estación, solo los suyos
-      + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea])));
+      + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea]))) + htmlFestivoEstimado(d, d.lineas);
     if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
     // #391: cada línea, una fila que enseña su próximo bus en el mapa (seguir.js)
     const filas = d.lineas.map((l) => { const x = l.pasos[0]; return htmlFilaFicha({ ...x, parada: l.parada || p.id, grupo: l.grupo, linea: l.linea, operador: l.operador_id,
