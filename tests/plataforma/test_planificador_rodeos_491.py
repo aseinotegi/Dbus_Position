@@ -4,7 +4,7 @@
 era un tren al que se llega andando 1 km, y el bus desde la puerta, con más tiempo a bordo, salía como «rodeo» y se
 quitaba. Main no lo tenía porque quita los rodeos por grupos (cerca y lejos) en ``_depurar``; la rama lo rompió al
 pasar ``sin_rodeos`` al conjunto de candidatas. Por eso estos dos casos pasan en main y quedan fuera de la rama de
-«falla antes»; allí va la regla de ``sin_rodeos`` (``test_planificador_coste.TestRodeos``).
+«falla antes»; allí va ``sin_rodeos_por_grupos`` (``test_planificador_coste.TestRodeos``).
 
 Trozos de la red real (GTFS públicos de Moveuskadi de diciembre de 2026, sin tiempo real) que usó el revisor: paradas
 a 900 m (Loiola) o 700 m (Aiete) o menos del origen o del destino, más las paradas por las que pasan los vehículos de

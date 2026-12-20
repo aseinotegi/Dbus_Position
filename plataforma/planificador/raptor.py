@@ -671,11 +671,8 @@ class Planificador:
             candidatas.setdefault((firma(r), r.salida, r.llegada), r)
         # salir antes para llegar igual andando poco menos no es otra opción (#224): el coste solo mira la llegada
         candidatas = sin_madrugar(list(candidatas.values()))
-        # ni rodeos (#216, #224), como en cada grupo depurado: las válidas sin depurar los traían de vuelta. También por
-        # grupos: con todas juntas, el tren de 1 km a pie era la referencia y el bus desde la puerta, «rodeo» (#499)
-        sin_rodeo = {id(r) for grupo in (True, False)
-                     for r in self.sin_rodeos([r for r in candidatas if es_cercana(r) == grupo], lat_d, lon_d)}
-        candidatas = [r for r in candidatas if id(r) in sin_rodeo]
+        # ni rodeos (#216, #224), como en cada grupo depurado: las válidas sin depurar los traían de vuelta
+        candidatas = self.sin_rodeos_por_grupos(candidatas, lat_d, lon_d)
         andando = self.andando(lat_o, lon_o, lat_d, lon_d, salida)
         # ir andando compite por coste si dura hasta ``ANDAR_SIEMPRE_S``; más, solo sin transporte o si llega mucho antes
         corto = andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
@@ -897,6 +894,14 @@ class Planificador:
             r = max(mejores, key=lambda x: (x.salida, -x.llegada))
         return r
 
+    def sin_rodeos_por_grupos(self, itinerarios, lat_d, lon_d):
+        """``sin_rodeos`` por separado en las que empiezan cerca y en las que empiezan lejos (``es_cercana``), como
+        ``_depurar``: con todas juntas, el tren al que se llega andando 1 km era la referencia y el bus desde la puerta
+        salía como «rodeo» (Loiola y Aiete → Boulevard, revisor en #499). Una opción lejana nunca quita una cercana."""
+        quedan = {id(r) for grupo in (True, False)
+                  for r in self.sin_rodeos([r for r in itinerarios if es_cercana(r) == grupo], lat_d, lon_d)}
+        return [r for r in itinerarios if id(r) in quedan]
+
     def rodeo_de(self, r, p, lat_d, lon_d):
         """True si ``r`` es un rodeo frente a ``p`` (``RODEO_*``: a bordo más de 1,5 × ``p`` + 10 min, o un tramo que
         acaba 500 m más lejos del destino) y no lo compensa llegando 5 min antes o andando 600 m menos."""
@@ -912,21 +917,18 @@ class Planificador:
 
     def sin_rodeos(self, itinerarios, lat_d, lon_d):
         """Quita los rodeos (``RODEO_*``) salvo que lleguen al menos 5 min antes, o anden 600 m menos, que cualquier
-        opción sin rodeo. Nunca quita una opción de menor coste (``coste_opcion``) que la de referencia (#499)."""
+        opción sin rodeo."""
         con_vehiculo = [r for r in itinerarios if r.vehiculos]
         if not con_vehiculo:
             return itinerarios
         # referencia: la mejor con vehículo (ir andando tiene 0 min a bordo y haría rodeo de cualquier bus)
-        referencia = min(con_vehiculo, key=lambda r: (coste(r), r.caminando_m))
-        bordo_mejor, coste_ref = a_bordo(referencia), coste_opcion(referencia, 0)
+        bordo_mejor = a_bordo(min(con_vehiculo, key=lambda r: (coste(r), r.caminando_m)))
 
         def lejos(pid):
             la, lo = self.coords[self.indice[pid]]
             return distancia_m(la, lo, lat_d, lon_d)
 
         def rodeo(r):
-            if r.vehiculos and coste_opcion(r, 0) < coste_ref:
-                return False
             if a_bordo(r) > RODEO_BORDO_FACTOR * bordo_mejor + RODEO_BORDO_MARGEN_S:
                 return True
             return any(lejos(t.hasta) - lejos(t.desde) > RODEO_ALEJA_M for t in r.tramos if t.tipo == 'viaje')

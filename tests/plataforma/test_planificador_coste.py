@@ -275,18 +275,22 @@ class TestVariedad(unittest.TestCase):
 
 
 class TestRodeos(unittest.TestCase):
-    """``sin_rodeos`` nunca quita una opción de menor coste que su referencia (bloqueo del revisor en #499)."""
+    """Los rodeos se quitan por grupos de cerca y lejos: una opción lejana no quita una cercana (revisor en #499)."""
 
     @staticmethod
-    def quitar_rodeos(its):
+    def sitio():
         # todas las paradas en el destino: aquí solo cuenta el tiempo a bordo frente a la referencia
-        sitio = types.SimpleNamespace(coords=[(43.3218, -1.9844)], indice={p: 0 for p in ('p', 'q', 'a', 'b')})
-        return Planificador.sin_rodeos(sitio, its, 43.3218, -1.9844)
+        s = types.SimpleNamespace(coords=[(43.3218, -1.9844)], indice={p: 0 for p in ('p', 'q', 'a', 'b')})
+        s.sin_rodeos = lambda its, la, lo: Planificador.sin_rodeos(s, its, la, lo)
+        return s
+
+    def quitar_rodeos(self, its):
+        return Planificador.sin_rodeos(self.sitio(), its, 43.3218, -1.9844)
 
     def test_loiola_boulevard_el_bus_desde_la_puerta_no_es_rodeo_del_tren_lejano(self):
         """Los números reales de Loiola → Boulevard del domingo a las 07:25. El E1 desde Anoeta (818 m de recta, 4 min a
-        bordo) es la referencia y el 28 desde Txiskuenea va 16 min a bordo: más de 1,5 × 4 + 10. Pero cuesta 50,7 frente
-        a 77,9 y anda 1 km menos; el 17 (840 m) impide la excepción de los 600 m menos."""
+        bordo) sería la referencia y el 28 desde Txiskuenea va 16 min a bordo: más de 1,5 × 4 + 10; el 17 (840 m) impide
+        la excepción de los 600 m menos. Juntas, el tren lo quita; por grupos, el 28 (cerca) no se compara con él."""
         tren = Itinerario(26869, 28870, [Tramo('pie', 'origen', 'a', 26869, 27900, metros=818, acceso=(0, 180)),
                                          Tramo('viaje', 'a', 'b', 27900, 28140, patron=0, i_sube=0, i_baja=2),
                                          Tramo('pie', 'b', 'destino', 28140, 28870, metros=529, acceso=(180, 0))])
@@ -296,8 +300,9 @@ class TestRodeos(unittest.TestCase):
         otro = Itinerario(33790, 35334, [Tramo('pie', 'origen', 'p', 33790, 34007, metros=209),
                                          Tramo('viaje', 'p', 'q', 34007, 34678, patron=2, i_sube=0, i_baja=6),
                                          Tramo('pie', 'q', 'destino', 34678, 35334, metros=631)])
-        quedan = self.quitar_rodeos([tren, bus, otro])
+        quedan = Planificador.sin_rodeos_por_grupos(self.sitio(), [tren, bus, otro], 43.3218, -1.9844)
         self.assertTrue(any(r is bus for r in quedan))
+        self.assertFalse(any(r is bus for r in self.quitar_rodeos([tren, bus, otro])))
 
     def test_una_alternativa_que_es_rodeo_de_la_primera_no_sale(self):
         """E4 de #228 (Andoain → Hospital): el BU06 directo va 61 min a bordo frente a los 31 del C1 + 17, que es la
@@ -314,15 +319,14 @@ class TestRodeos(unittest.TestCase):
         primera.llegada = bu06.llegada + 300
         self.assertFalse(Planificador.rodeo_de(sitio, bu06, primera, 43.29, -1.97))
 
-    def test_el_rodeo_que_cuesta_mas_se_sigue_quitando(self):
+    def test_dentro_del_mismo_grupo_el_rodeo_se_sigue_quitando(self):
         tren = Itinerario(0, 1200, [Tramo('pie', 'origen', 'a', 0, 300, metros=200),
                                     Tramo('viaje', 'a', 'b', 300, 540, patron=0, i_sube=0, i_baja=2),
                                     Tramo('pie', 'b', 'destino', 540, 1200, metros=500)])
         vuelta = Itinerario(0, 2400, [Tramo('pie', 'origen', 'p', 0, 300, metros=200),
                                       Tramo('viaje', 'p', 'q', 300, 2300, patron=1, i_sube=0, i_baja=9),
                                       Tramo('pie', 'q', 'destino', 2300, 2400, metros=80)])
-        self.assertGreater(coste_opcion(vuelta, 0), coste_opcion(tren, 0))
-        self.assertEqual(self.quitar_rodeos([tren, vuelta]), [tren])
+        self.assertEqual(Planificador.sin_rodeos_por_grupos(self.sitio(), [tren, vuelta], 43.3218, -1.9844), [tren])
 
 
 if __name__ == '__main__':
