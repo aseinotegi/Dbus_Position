@@ -34,6 +34,11 @@ línea con su PR o issue.
   pasando el valor por el lector del servidor (falla antes sin Docker). Todo cambio de Compose pide `aprobar` al
   director después de la última fusión del día, o la noche no despliega.
 
+- **MOTIS de pruebas (#492)**: identificadores de conjunto de datos sin «_» (MOTIS no importa); el GTFS de Renfe
+  rellena campos y cabeceras con espacios (hay que quitarlos al recortar o `routes` sale vacío). Medir memoria con
+  `memory.peak` de la unidad transitoria (`systemd-run --user --wait`), no a ojo; apagar siempre al acabar. Andar
+  se compara en minutos: los metros de MOTIS no cuentan el trozo hasta la calle y daban falsos «Ir anda más».
+
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
 - Base de experimentos (Q38): comprobar en la Raspberry `--cgroup-parent user-1002.slice` y el tiempo de `preparar`
