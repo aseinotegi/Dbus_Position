@@ -52,27 +52,34 @@ class Base(unittest.TestCase):
 class TestAndarElUltimoTramo(Base):
     """Bajarse del tren y andar 611 m llega antes que esperar un bus de una parada (Kontxa-Zentroa → Boulevard)."""
 
-    def red(self):
+    def red(self, al_norte=0.0055):
         paradas = {
             'tren:O': parada('tren', 'O', LAT, -1.950),
             'tren:K': parada('tren', 'K', LAT, -1.975),
             'bus:K2': parada('bus', 'K2', LAT + 0.0003, -1.975),           # 33 m de K
-            'bus:D': parada('bus', 'D', LAT + 0.0055, -1.975),             # 611 m de K, 578 m de K2
+            'bus:D': parada('bus', 'D', LAT + al_norte, -1.975),           # 611 m de K, 578 m de K2
         }
         return red_de(paradas, [
             patron('tren:T1', 'T1', ['tren:O', 'tren:K'], [[hm(8, 19), hm(8, 25)]]),
             patron('bus:7', 'BU07', ['bus:K2', 'bus:D'], [[hm(8, 40), hm(8, 44)]]),
         ])
 
-    def test_anda_desde_la_estacion_si_llega_antes(self):
-        plan, res = self.consultar(self.red(), 'bus:D', hm(8, 15))
-        self.assertTrue(res)
-        primera = res[0]
-        self.assertEqual(self.lineas(plan, primera), ['T1'])
-        self.assertEqual([t.tipo for t in primera.tramos], ['viaje', 'pie'])
-        self.assertLess(primera.llegada, hm(8, 37))                    # 08:25 + unos 10 min andando, no 08:44
-        # La opción con el bus, que anda casi 600 m menos, se sigue ofreciendo como alternativa
-        self.assertIn(['T1', 'BU07'], [self.lineas(plan, r) for r in res])
+    def test_el_bus_que_ahorra_mas_de_9_min_a_pie_va_primero(self):
+        """#486: con D a 780 m de la estación, el tren y andar (13,5 min) llega 5,5 min antes que esperar al bus de
+        una parada, que solo anda 34 s: el bus ahorra más de los 9 min a pie que compensan un transbordo (y de 1 min
+        de empate), así que va primero, y llegar 5,5 min antes no basta para ofrecer además el paseo. Antes (#216) iba
+        primero andar desde la estación. Con los 611 m de antes quedaba a 2 s del empate: se aleja del umbral."""
+        plan, res = self.consultar(self.red(al_norte=0.0070), 'bus:D', hm(8, 15))
+        self.assertEqual([self.lineas(plan, r) for r in res], [['T1', 'BU07']])
+        self.assertEqual(res[0].rol, 'menos_a_pie')
+
+    def test_andar_desde_la_estacion_si_el_bus_ahorra_menos_de_9_min(self):
+        """El otro lado: con D a 500 m (unos 8,7 min a pie) el bus no ahorra ni los 9 min del transbordo: va primero
+        bajarse del tren y andar, que además llega antes, y el bus no sale (llega después y no anda menos contando el
+        transbordo)."""
+        plan, res = self.consultar(self.red(al_norte=0.0045), 'bus:D', hm(8, 15))
+        self.assertEqual([self.lineas(plan, r) for r in res], [['T1']])
+        self.assertEqual([t.tipo for t in res[0].tramos], ['viaje', 'pie'])
 
 
 def red_rodeo(llegada_13=hm(8, 55)):
@@ -161,7 +168,8 @@ class TestGemelaQueAndaPocoMenos(Base):
 
 class TestRecargoPorAndarNoImponeTransbordo(Base):
     """E3 de la batería (#228, Azpeitia → Boulevard): andar 775 m desde la parada va antes que un transbordo para
-    llegar menos de 3 min antes, como propone Google Maps."""
+    llegar menos de 3 min antes, como propone Google Maps. Con #486 el transbordo ya no sale: ahorra menos de 9 min a
+    pie y llega menos de 10 min antes."""
 
     def test_directo_y_andar_antes_que_transbordo(self):
         k = -1.975
@@ -181,7 +189,7 @@ class TestRecargoPorAndarNoImponeTransbordo(Base):
         o = paradas['tren:O']
         res = plan.opciones(o['lat'], o['lon'], LAT, destino, hm(7, 30), 3, ['tren:O'], None)
         self.assertEqual(self.lineas(plan, res[0]), ['UK01'])
-        self.assertIn(['UK01', '33'], [self.lineas(plan, r) for r in res])   # el transbordo sigue de alternativa
+        self.assertNotIn(['UK01', '33'], [self.lineas(plan, r) for r in res])
 
 
 if __name__ == '__main__':

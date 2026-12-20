@@ -22,7 +22,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-from plataforma.planificador import api as api_mod, servicio as srv
+from plataforma.planificador import api as api_mod, criterio, servicio as srv
 from plataforma.planificador.api import crear_app
 from plataforma.planificador.servicio import Servicio
 from tests.plataforma import test_reloj_fijo as reloj_fijo
@@ -150,11 +150,11 @@ class Base(unittest.TestCase):
     def horas(h, parada):
         return next((p['horas'] for s in h['sentidos'] for p in s['paradas'] if p['id'].endswith(f':{parada}')), [])
 
-    def proxima_en_horario(self, instante, parada, operador='euskotren', linea='T1'):
+    def proxima_en_horario(self, instante, parada, operador='euskotren', linea='T1', margen_min=0):
         """Próxima salida según los horarios de línea, como la vería alguien: la primera de «Hoy» desde la hora del
-        reloj y, si hoy no quedan, la primera de «Mañana». Minutos desde la medianoche de hoy."""
+        reloj (más ``margen_min``) y, si hoy no quedan, la primera de «Mañana». Minutos desde la medianoche de hoy."""
         hoy = self.horario(instante, operador=operador, linea=linea)
-        ahora = instante.hour * 60 + instante.minute
+        ahora = instante.hour * 60 + instante.minute + margen_min
         quedan = [minutos(x) for x in self.horas(hoy, parada) if minutos(x) >= ahora]
         if quedan:
             return quedan[0]
@@ -207,11 +207,13 @@ class TestHorarioDeLineaPorDiaDelReloj(Base):
 
 class TestHoyIgualQueIr(Base):
     def test_a_las_2355_0003_y_0300_horario_e_ir_dan_la_misma_proxima_salida(self):
-        """#480: a la misma hora, la próxima T1 de Intxaurrondo es la misma en los horarios de línea y en «Ir»."""
+        """#480: a la misma hora, la próxima T1 de Intxaurrondo es la misma en los horarios de línea y en «Ir». Desde
+        #486, «Ir» cuenta los 3 min de bajar al andén: es la primera del horario a la que se llega con ellos."""
+        bajar = criterio.ACCESO_EUSKOTREN_S // 60
         for nombre, antes, despues in CAMBIOS:
             for instante in (madrid(antes, 23, 55), madrid(despues, 0, 3), madrid(despues, 3, 0)):
                 with self.subTest(cambio=nombre, instante=instante.strftime('%d %H:%M')):
-                    horario = self.proxima_en_horario(instante, 'INT')
+                    horario = self.proxima_en_horario(instante, 'INT', margen_min=bajar)
                     plan = self.proxima_en_plan(instante, INT, LAS, 'T1')
                     if plan is None:             # «Ir» no mira más allá de su ventana: el horario tampoco da nada antes
                         ahora = instante.hour * 60 + instante.minute

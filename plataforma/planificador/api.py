@@ -38,7 +38,7 @@ from . import horarios as horarios_mod
 from . import lineas as lineas_mod
 from . import osm as osm_mod
 from . import vias as vias_mod
-from .raptor import etiquetas
+from .raptor import etiquetas, segundos_a_pie
 from .servicio import FichaEnPreparacion, RedEnPreparacion, Servicio
 
 MODOS = {'bus': 'Bus', 'tren': 'Tren', 'metro': 'Metro', 'tranvía': 'Tranvía', 'funicular': 'Funicular'}
@@ -145,7 +145,11 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
         hasta = punto(red, t.hasta, *destino) if t.hasta == 'destino' else punto(red, t.hasta)
         base = {'tipo': t.tipo, 'desde': desde, 'hasta': hasta, 'salida': hhmm(t.salida), 'llegada': hhmm(t.llegada),
                 'minutos': round((t.llegada - t.salida) / 60)}
-        if t.tipo == 'pie':
+        if t.tipo == 'acceso':
+            # entrar o salir de una estación (#486): tramo propio, de la calle al andén o al revés
+            base.update(modo='acceso', accion=t.accion, estacion=desde['nombre'], estacion_id=t.desde,
+                        duracion_s=t.llegada - t.salida)
+        elif t.tipo == 'pie':
             # metros que cuadran con los minutos (#255): los de la calle, o la recta × ``RODEO`` si no hay grafo
             base.update(metros=metros_a_pie(t.metros), trazo=[[desde['lat'], desde['lon']], [hasta['lat'], hasta['lon']]])
             if t.trazado:
@@ -172,7 +176,35 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
     return {'salida': hhmm(it.salida), 'llegada': hhmm(it.llegada), 'duracion_min': round((it.llegada - it.salida) / 60),
             'transbordos': it.transbordos, 'caminando_m': metros_a_pie(it.caminando_m),
             'con_tiempo_real': sum(1 for x in vehiculos if x.get('tiempo_real')), 'vehiculos': len(vehiculos),
-            'tramos': tramos}
+            **a_pie_json(it), 'rol': it.rol, 'alcance': alcance_json(red, it), 'tramos': tramos}
+
+
+def a_pie_json(it):
+    """Metros (por la calle) y segundos a pie al principio (hasta el primer vehículo), al final (desde el último) y en
+    total (#486). Los segundos incluyen entrar y salir de las estaciones; los metros, no. Sin vehículo, los tres son el
+    paseo entero."""
+    def suma(tramos):
+        m = sum(metros_a_pie(t.metros) for t in tramos if t.tipo == 'pie')
+        return m, sum(segundos_a_pie(t) if t.tipo == 'pie' else t.llegada - t.salida for t in tramos)
+    andar = [t for t in it.tramos if t.tipo in ('pie', 'acceso')]
+    viajes = [k for k, t in enumerate(it.tramos) if t.tipo == 'viaje']
+    if not viajes:
+        mi, si = mf, sf = suma(andar)
+    else:
+        mi, si = suma(it.tramos[:viajes[0]])
+        mf, sf = suma(it.tramos[viajes[-1] + 1:])
+    return {'a_pie_inicio_m': mi, 'a_pie_inicio_s': si, 'a_pie_final_m': mf, 'a_pie_final_s': sf,
+            'a_pie_total_m': metros_a_pie(it.caminando_m), 'a_pie_total_s': suma(andar)[1]}
+
+
+def alcance_json(red, it):
+    """El bus ya había pasado por una parada cercana y se alcanza en otra (#486), o None."""
+    a = it.alcance
+    if not a:
+        return None
+    return {'parada_cercana_id': a['parada'], 'parada_cercana': red['paradas'][a['parada']]['nombre'],
+            'paso_cercana': hhmm(a['paso']), 'parada_alcance_id': a['alcanza'],
+            'parada_alcance': red['paradas'][a['alcanza']]['nombre']}
 
 
 def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):

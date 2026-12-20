@@ -4,38 +4,43 @@ Planificador de viajes (`plataforma/planificador/raptor.py`, RAPTOR sobre `plata
 líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 
 ## Cambios recientes y su porqué
-- **Radio de acceso único de 900 m en línea recta** (unos 1,2 km por la calle con `RODEO` 1,3), para puntos y lugares.
-  Con 500 m alrededor de un lugar no se podía andar de Kontxa-Zentroa a Boulevard y salía un bus de una parada (#224).
-- **Recargo por andar** en `coste()`: 0,25 min por minuto andado a partir de 400 m. Con 0,5 se imponía un transbordo
-  para llegar 3 min antes (E3 de la batería, Azpeitia); con 0 se perdía la mejora de E2, Beasain (#224, #228).
+- **Radio de acceso único de 900 m en línea recta** (~1,2 km por la calle), para puntos y lugares (#224).
+- **Andar lo menos posible** (#486, niveles del director tras el bloqueo del revisor en #488; valores en
+  `criterio.py`): primera = mejor del nivel más bajo (1 directo ≤ 400 m, 2 un transbordo ≤ 400 m, juntos con el
+  transbordo = 9 min a pie; 3 directo ≤ 800 m; 4 resto) entre las que llegan ≤ 20 min tras la más rápida; si empieza
+  lejos, la mejor cercana detrás («cercana», ≤ 30 min después); luego más rápida, sale ya (5 min antes; de las casi
+  iguales, la que menos anda) e intermedia. Lo cercano se busca aparte (`_recoger(solo_cerca)`).
+- **Topo: 3 min al entrar y 3 al salir** (#486): suman en `acceso()` y en `self.pie`; `Tramo.acceso` lo guarda y
+  `con_accesos` lo separa en tramos 'acceso' al final de `opciones` (el resto del código solo ve 'pie' y 'viaje').
 - **Búsqueda «andando poco»**: si lo mejor anda más de 400 m al principio o al final, una segunda `_buscar` solo con
   paradas a menos de 400 m, y **solo en la primera vuelta** de `opciones`. Repetirla en cada vuelta costaba un +50 %.
   Lo que encuentra se lleva a la salida más tardía que llega igual (`_retrasar`) (#224).
 - **Poda de rodeos** (`sin_rodeos`): tramo que acaba 500 m más lejos del destino, o a bordo > 1,5 × la mejor + 10 min.
   Se salva si llega 5 min antes o anda 600 m menos que toda opción sin rodeo (#224).
-- **Espera de transbordo ≤ 60 min y «solo a pie» siempre** (#251). Las de más de una hora se filtran en `opciones`
-  (no en `_buscar`) y no cuentan para el corte `n + 2`; la vuelta siguiente salta lo justo (`salto`) para esperar
-  una hora. A pie se ofrece si dura ≤ 30 min o llega antes que la mejor en transporte (tope 90 min): corto entra en
-  `seleccionar` como referencia; largo solo ocupa el último hueco. Sale siempre a la hora pedida.
-- **Sin peores en todo** (`sin_peores`, #252): fuera A si B sale igual o después, llega igual o antes, sin más
-  transbordos, y A no ahorra 5 min a pie **por transbordo de más** (Egia → Lasarte: 2 más por 7 min). Horas en
-  minutos, como se ven. Antes de recortar a `n`; las de andar poco que se irían se retrasan antes de juzgarlas.
+- **Espera de transbordo ≤ 60 min** (#251), en `opciones`. «Solo a pie» (#486): primero si ≤ 10 min; hasta 30, al final.
+- **Sin peores en todo** (`sin_peores`, #252), con horas en minutos como se ven (no al segundo), en cada grupo.
 - **Subir y bajar cerca** (#474): tras cada `_buscar`, `subir_cerca` (mismo viaje, parada que menos se anda,
   alcanzable desde la hora pedida, `salida_min`) y `bajar_cerca` (salvo que la otra llegue 5 min antes o más de lo
   que se ahorra a pie, `BAJAR_ANTES_S`). Cambiaba 6 de cada 10 consultas de una muestra; una de cada tres andaba de más.
 
 ## Trampas
+- **#474 no cubrió #486 porque el criterio no estaba en las pruebas**: probaban el mecanismo (mismo bus, parada más
+  cercana), no qué se enseña. Probar el papel y el orden de cada opción con viajes reales.
+- **El criterio por umbrales necesita un filtro de dominancia** (probador en #488), y **un filtro que compara con
+  equivalencias puede deshacer la regla de niveles; dominar es ser peor en todo** (revisor en #488): con el transbordo
+  = 9 min, el 17 a 823 m quitaba al 33+17 con 3 min a pie. `domina`: a pie real, transbordos y llegada al minuto.
+- **Una cifra que mide la regla con la propia regla sale 0 por construcción** (bloqueo del revisor en #488): la (c)
+  «la primera no es la que menos anda» daba 26 → 0 con la regla mal. Medir con cifras de fuera (metros hasta la
+  primera parada, opción cercana oculta) y con viajes que empiezan lejos, no solo los casos del director.
+- **En los transbordos, `llegada - salida` incluye el margen de cambio**: lo andado es `segundos_a_pie` (#486).
 - **RAPTOR, con el mismo viaje, se queda la primera parada del recorrido** (#474: Otxoki en vez de Txara II). Y la
   vuelta siguiente de `opciones` debe avanzar con lo que da RAPTOR sin ajustar: con la opción ya subida antes no
   avanzaba (se perdía el 29). La poda por `mejor[s]` también oculta bajadas que llegan antes.
 - **Podar la espera dentro de `_buscar` deja sin opciones** (#251): cada parada guarda solo la llegada más temprana;
   la posterior que enlazaría no existe y el bucle de `opciones` se corta (de 40 a 50 sin opción de 400).
-- **Comparar horas al segundo** (#252): «9 › 40 › T1» salía 12 s después del T1 y no era «peor».
 - **Un filtro que quita opciones juzga las de andar poco ya retrasadas, y lleva su prueba** (#252, bloqueo del
   revisor): sin retrasar, Donostizarra → Kursaal perdía su mejor opción y ninguna prueba lo veía. Si una red real
   no reproduce el caso, fijar las búsquedas (`_planificar`) en la prueba y comprobarla con la mutación `if False:`.
-- **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
-  a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
 - **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar.
 - **Reloj en las pruebas (#214)**: la API decide «hoy» en Madrid y el servicio con `date.today()` (UTC en la CI).
   Toda prueba con fecha usa `test_reloj_fijo.fijar(test, instante_con_zona, (servicio,), solo_datetime=(api,))`;
@@ -60,16 +65,11 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   servidor daba lo mismo cada minuto. Mirar primero qué guarda el cliente.
 - `/api/v1/horario`: «hoy» con `datetime.now(LOCAL)`, como `planificar`, y lo devuelve en `hoy`. Contra «Ir»: el plan
   no mira más de `VENTANA_PLAN_S` del día siguiente; sin opción, el horario tampoco tiene nada antes.
-- Dbus pone las últimas salidas de la noche (9 a las «00:00», viernes y sábado) en el mismo día de servicio con hora
-  00:00 en vez de 24:00; los búhos B, en el día siguiente. Sin arreglar (está en `red_multimodal/gtfs.py`).
-
-## Buscador de lugares (#235)
-- Misma escala en `paradas.buscar` y `callejero.buscar`; fuera de `INTERES` no existe; cambiar lo indexado sube `VERSION`.
+- Dbus pone las últimas de la noche a las «00:00» del mismo día de servicio (no 24:00). Sin arreglar (`gtfs.py`).
 
 ## Batería de referencia (#228; de backend-planificador-2)
 - El 19/12 ningún GTFS casaba ya con las huellas. Para casos reales: GTFS actual de Moveuskadi al scratchpad,
   `red.construir` con la fecha, y en la prueba solo el trozo (paradas a 1 km, viajes de esa hora) (#474).
-- Red fija del 14/12/2026 (huellas en `referencia_viajes.json`), ZIP por huella o `--descargar`; Maps, en minutos.
 - **PELIGRO: nunca escribir ningún ZIP en `…/red/gtfs/<carpeta>/`.** `ultimo_por_carpeta` ordena por nombre: uno
   que ordene después de `AAAAMMDD-…` congela la red de producción sin aviso (bloqueo del revisor en #228).
 

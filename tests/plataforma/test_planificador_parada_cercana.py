@@ -483,8 +483,13 @@ class TestTxaraIIAGros(unittest.TestCase):
         self.assertEqual(subidas.get('33'), 'Txara II', subidas)
 
     def test_el_8_se_coge_en_basotxiki(self):
-        plan, res, _ = consultar(TXARA)
-        subidas = dict(subida(plan, r) for r in res if r.vehiculos)
+        """La búsqueda sube al 8 en Basotxiki (#474). Con #486 no sale en las opciones: llega 3 min antes que el 33
+        con 7 min más a pie."""
+        plan = Planificador(red_de(TXARA))
+        todos = []
+        for desde in (TXARA['salida'], 17 * 3600 + 42 * 60 + 2):
+            todos += plan._planificar(*TXARA['origen'], *TXARA['destino'], desde, salida_min=TXARA['salida'])[1]
+        subidas = dict(subida(plan, r) for r in todos if r.vehiculos)
         self.assertEqual(subidas.get('8'), 'Basotxiki', subidas)
 
     def test_se_sale_despues_de_la_hora_pedida_y_se_llega_igual(self):
@@ -496,10 +501,13 @@ class TestTxaraIIAGros(unittest.TestCase):
 
     def test_siguen_las_tres_opciones(self):
         """Subir más cerca no atasca la búsqueda de salidas siguientes: el 29 de las 17:58 se perdía en una versión
-        del arreglo que avanzaba desde la opción ya subida en Basotxiki."""
-        plan, res, _ = consultar(TXARA)
-        self.assertEqual([subida(plan, r) for r in res if r.vehiculos],
-                         [('8', 'Basotxiki'), ('33', 'Txara II'), ('29', 'Txara II')])
+        del arreglo que avanzaba desde la opción ya subida en Basotxiki. Con #486 se mira lo que encuentra la
+        búsqueda (``_recoger``); en pantalla solo queda el 33 (``TestRolesGros``)."""
+        plan = Planificador(red_de(TXARA))
+        consulta = (*TXARA['origen'], *TXARA['destino'], None, None)
+        vistas, _ = Planificador._recoger(plan, consulta, TXARA['salida'], 3)
+        subidas = {subida(plan, r) for r in vistas.values() if r.vehiculos}
+        self.assertLessEqual({('8', 'Basotxiki'), ('33', 'Txara II'), ('29', 'Txara II')}, subidas)
 
 
 class TestLarratxoYAiete(unittest.TestCase):
@@ -508,9 +516,14 @@ class TestLarratxoYAiete(unittest.TestCase):
     Mikeletegi-Miramon (672 m) y no en Intxaurdegi (230 m)."""
 
     def test_larratxo_el_33_en_la_parada_mas_cercana(self):
-        plan, res, _ = consultar(LARRATXO)
-        subidas = dict(subida(plan, r) for r in res if r.vehiculos)
-        self.assertEqual(subidas.get('33'), 'Otxoki', subidas)
+        """Con los niveles de #486 el 33 directo desde Otxoki (536 m por la calle, nivel 3) ya no sale en pantalla: el
+        9+33 desde Baratzategi 21 (259 m, un transbordo, nivel 2) llega a la vez. Se comprueba en lo que encuentra la
+        búsqueda (``_recoger``): todo 33 directo se coge en Otxoki, ninguno en Larratxo I."""
+        plan = Planificador(red_de(LARRATXO))
+        consulta = (*LARRATXO['origen'], *LARRATXO['destino'], None, None)
+        vistas, _ = Planificador._recoger(plan, consulta, LARRATXO['salida'], 3)
+        directos = {subida(plan, r) for r in vistas.values() if r.vehiculos == 1 and subida(plan, r)[0] == '33'}
+        self.assertEqual(directos, {('33', 'Otxoki')})
 
     def test_aiete_el_35_en_la_parada_mas_cercana(self):
         plan, res, _ = consultar(AIETE)
@@ -560,7 +573,8 @@ class TestBajarCercaDelDestino(unittest.TestCase):
         """Intxaurrondo → Pasai San Pedro a las 08:22: se bajaba en Pasai San Pedro 25 (219 m del destino) para
         llegar 53 s antes que bajando en la siguiente, Julio Urkixo 38, a 37 m."""
         plan, res, _ = consultar(PASAIA)
-        bajadas = {plan.patrones[r.tramos[-2].patron]['datos']['linea']: r for r in res if r.vehiculos}
+        # el 14 directo (con #486 también sale el 33+14 desde Mons 77, la cercana, que acaba en el mismo 14)
+        bajadas = {plan.patrones[r.tramos[-2].patron]['datos']['linea']: r for r in res if r.vehiculos == 1}
         r = bajadas['14']
         self.assertEqual(plan.red['paradas'][r.tramos[-1].desde]['nombre'], 'Julio Urkixo 38')
         self.assertEqual(r.llegada, 8 * 3600 + 49 * 60 + 11)

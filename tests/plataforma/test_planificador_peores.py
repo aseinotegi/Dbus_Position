@@ -45,16 +45,18 @@ class TestPeoresEnTodo(unittest.TestCase):
         """El T1 directo sale a las 16:44:36 (600 m andando) y la cadena a las 16:44:50: el mismo minuto."""
         lineas, res = consultar(red_egia())
         self.assertNotIn(['9', '40', 'T1'], lineas)
-        # el hueco lo ocupa otra salida del T1
-        self.assertEqual([r.llegada for r in res], [hm(17, 20), hm(17, 35), hm(17, 50)])
+        # #486: las otras salidas del T1 son la misma opción (misma línea y parada): ya no ocupan los huecos
+        self.assertEqual([r.llegada for r in res], [hm(17, 20)])
 
 
 class TestPeoresEnTodoLimites(unittest.TestCase):
     """Lo que ya se cumplía y se conserva."""
 
-    def test_si_ahorra_5_min_a_pie_por_transbordo_se_ofrece(self):
-        lineas, _ = consultar(red_egia(estacion_m=850))         # ahorra unos 13,7 min a pie con dos transbordos
-        self.assertIn(['9', '40', 'T1'], lineas)
+    def test_dos_transbordos_por_13_7_min_a_pie_ya_no_se_ofrecen(self):
+        """#486: cada transbordo cuenta como 9 min a pie; dos transbordos para ahorrar 13,7 min no compensan (antes
+        bastaban 5 min por transbordo, #252)."""
+        lineas, _ = consultar(red_egia(estacion_m=850))
+        self.assertEqual(lineas, [['T1']])
 
 
 def it(salida, llegada, vehiculos, metros):
