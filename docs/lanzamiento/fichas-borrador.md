@@ -142,7 +142,7 @@ e inglés.» (en: «First release in the store: map of buses, trains and bikes i
 timetables, in Basque, Spanish and English.»)
 
 **Categoría**: propuesta, Navegación (Apple) y «Mapas y navegación» (Google); alternativa, Viajes. Decide el director.
-**Precio**: gratis. **Copyright**: `2026 Ander Sein Otegui`. **URL de soporte y de privacidad**: ver «Decide el director».
+**Precio**: gratis. **Copyright**: `2026 Ander Sein Otegui`. **Correo de soporte y de contacto** (es, eu, en): `kaixo@garaiz.eus`. **URL de soporte y de privacidad**: ver «Decide el director».
 
 **Notas para el revisor de Apple** (en inglés; Apple 2.3.1 pide describir las funciones con precisión):
 
@@ -216,8 +216,10 @@ Todo lo que sigue exige una cuenta, dinero, un texto legal o una elección suya.
 2. **Política de privacidad pública (A7).** Texto legal: la publica el director. Hoy solo existe la sección «Privacidad» de
    Información (no hay página con URL propia, requisito de las dos tiendas). Antes de publicarla, arreglar la
    incoherencia del «redondeada a unos 10 m» (ver [formularios-tiendas.md](formularios-tiendas.md), apartado 4).
-3. **URL de soporte y correo de contacto en la ficha.** Hoy el único contacto público es `aseinotegi@gmail.com` (personal).
-   ¿Se usa ese o uno propio de Garaiz? También la dirección de la página de soporte.
+3. **URL de soporte y correo de contacto en la ficha.** Decidido por la dirección (#506): el correo de soporte y de contacto
+   de las fichas de App Store y Google Play (es, eu y en) es `kaixo@garaiz.eus`, con reenvío al buzón del director; el correo
+   personal deja de ser público. Falta la dirección de la página de soporte (URL) y que el director confirme que la cuenta de
+   desarrollador, si usa el correo personal, no se cambia (es una cuenta, no un contacto).
 4. **Subtítulo «en directo»**: cierto para tres de cinco operadores y la bici; ¿se mantiene o se cambia a «en tiempo real»
    (igual de limitado)? Recomiendo mantenerlo y que la descripción explique el matiz, como hace.
 5. **Nombrar a los operadores en la descripción** (como fuente de datos, con «no oficial») y la fórmula de atribución que exige
