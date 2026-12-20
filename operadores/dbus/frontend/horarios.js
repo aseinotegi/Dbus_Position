@@ -74,8 +74,10 @@ export function crearHorarios({ vl }) {
       `<button role="tab" class="vl-dia ${x.estado}" data-fecha="${x.fecha}" aria-selected="${x.fecha === dia}">${textoDia(x.fecha, hoy)}${
         x.estado === 'normal' ? '' : `<small>${x.estado === 'reducido' ? t('reducido') : t('sin servicio')}</small>`}</button>`).join('')}</div>` : '';
     if (h.error) return `${chips}<p class="vl-nota">${esc(h.error)}</p>`;
-    // #500: el festivo estimado va en el mismo aviso del día (sin servicio, reducido) o solo, si el día es normal
-    const avisoDia = (texto) => { const x = [texto, esFestivoEstimado(h) && textoFestivoEstimado()].filter(Boolean);
+    // #500: el festivo estimado va en el mismo aviso del día (sin servicio, reducido) o solo, si el día es normal. Hoy, si la ficha
+    // ya lo dice arriba (`d` de /linea, de hoy), no se repite
+    const festivo = esFestivoEstimado(h) && !(dia === hoy && d.servicio_hoy !== false && esFestivoEstimado(d));
+    const avisoDia = (texto) => { const x = [texto, festivo && textoFestivoEstimado()].filter(Boolean);
       return x.length ? `<p class="vl-aviso-dia">${x.join('<br>')}</p>` : ''; };
     if (h.estado === 'sin_servicio' || !h.sentidos.length) return `${chips}${avisoDia(t('Sin servicio este día.'))}`;
     const sh = h.sentidos.find((x) => x.destino === s.destino) || h.sentidos[0];

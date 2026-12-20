@@ -81,6 +81,17 @@ for (const id of ['es', 'eu', 'en']) {
     salida.horario[id][estado] = { con: horario(estado, true), sin: horario(estado, false) };
 }
 idioma = 'es';
+// Hoy festivo y la ficha (/linea) ya lo dice arriba: el horario de hoy no lo repite; el de otro día festivo, sí
+{
+  const hoyFestivo = { ...linea, servicio_hoy: true, servicio_estimado: 'festivo' };
+  const r = { estado: 'normal', fecha: '2026-12-25', salidas: 28, dias, sentidos: conHoras, servicio_estimado: 'festivo' };
+  const vl = { horarios: { [h.claveHorario(hoyFestivo, '2026-12-25')]: r, [h.claveHorario(hoyFestivo, '2026-12-26')]: { ...r, fecha: '2026-12-26' } },
+    dia: null, dias: null, abierto: null, sentido: 0 };
+  const hor = h.crearHorarios({ vl });
+  salida.horarioConFicha = { hoy: avisos(hor.htmlHorario(hoyFestivo, linea.sentidos[0], '10:00')) };
+  vl.dia = '2026-12-26';
+  salida.horarioConFicha.otroDia = avisos(hor.htmlHorario(hoyFestivo, linea.sentidos[0], '10:00'));
+}
 
 // 2. Ficha de línea (/linea): hoy festivo estimado, sin el campo, y ficha de otro día
 const ficha = (extra) => ({ operador: 'lurraldebus', linea: 'BU08', nombre: 'Donostia - Tolosa', grupo: 'lurraldebus', operador_nombre: 'Lurraldebus',
@@ -179,6 +190,10 @@ class TestFestivoEstimado500(unittest.TestCase):
                 self.assertNotIn(aviso, h['reducido']['sin'][0])
                 self.assertNotIn(' | ', h['reducido']['sin'][0])
                 self.assertEqual(h['sin_servicio']['sin'], [SIN_SERVICIO[idioma]])
+
+    def test_el_horario_de_hoy_no_repite_el_aviso_de_la_ficha(self):
+        self.assertEqual(self.s['horarioConFicha']['hoy'], [], 'la ficha ya lo dice arriba: una vez por pantalla')
+        self.assertEqual(self.s['horarioConFicha']['otroDia'], [AVISO['es']], 'otro día festivo elegido en el horario, sí')
 
     def test_la_ficha_de_linea_avisa_si_hoy_es_festivo_estimado(self):
         for idioma, aviso in AVISO.items():
