@@ -6,6 +6,9 @@ Renfe), domingo 20 y lunes 21/12, sin tiempo real; mismo formato que ``test_plan
 - Ategorrieta → Miramon, domingo 17:17: salía solo el 17 desde 823 m; el 33+17 desde 213 m anda 3,3 min y llega en el
   mismo minuto.
 - Egia → Antiguo, lunes 08:20: salía solo el 5 desde Urbieta 20, a 1108 m; el 9+5 desde Karmengo Andre Maria 3, a 146 m.
+- Amara → Hospital, domingo 07:50: andando (25 min, 08:15) es lo más rápido; debajo, el 28 desde 389 m (08:38, 23 min
+  después, dentro de CERCANA_MARGEN_S). El otro lado es Loiola → Egia (test_planificador_dominadas): el
+  transporte llega 33 min después y va solo ir andando.
 """
 
 import unittest
@@ -645,6 +648,63 @@ EGIA_ANTIGUO = {'origen': (43.3175, -1.9725),
                [[29580, 29700, 29820, 29940, 30120, 30240], [33180, 33300, 33420, 33540, 33720, 33840]])]}
 
 
+AMARA_HOSPITAL = {'origen': (43.305463, -1.98093),
+ 'destino': (43.2925, -1.984),
+ 'salida': 28220,
+ 'paradas': {'dbus:195': ('Ehunurteurrena / Centenario', 43.312626, -1.980386, 'bus'),
+             'dbus:199': ('Anoeta', 43.302792, -1.975187, 'bus'),
+             'dbus:260': ('Begiristain I', 43.299975, -1.968293, 'bus'),
+             'dbus:262': ('Lorearte', 43.295971, -1.96666, 'bus'),
+             'dbus:264': ('Donostia Ospitalea I', 43.293565, -1.968488, 'bus'),
+             'dbus:266': ('Ospitalea / Hospital I', 43.29308, -1.970653, 'bus'),
+             'dbus:267': ('Ospitalea / Hospital II', 43.292842, -1.970226, 'bus'),
+             'dbus:268': ('Onkologikoa I', 43.291554, -1.974094, 'bus'),
+             'dbus:270': ('Onkologikoa II', 43.291674, -1.973414, 'bus'),
+             'dbus:271': ('Miramon', 43.290114, -1.983252, 'bus'),
+             'dbus:3': ('Urbieta 58', 43.314152, -1.980853, 'bus'),
+             'dbus:4': ('Antso Jakituna / Sancho Sabio 12', 43.310076, -1.980157, 'bus'),
+             'dbus:426': ('Poliklinika II', 43.290245, -1.979761, 'bus'),
+             'dbus:427': ('Poliklinika I', 43.290626, -1.9801, 'bus'),
+             'dbus:5': ('Antso Jakituna / Sancho Sabio 28', 43.30801, -1.979748, 'bus'),
+             'dbus:590': ('Mikeletegi-Miramon', 43.287982, -1.982474, 'bus'),
+             'dbus:6': ('Madrid 14', 43.3045, -1.976884, 'bus'),
+             'euskotren:ES:Euskotren:Quay:2590_Plataforma_Q2:': ('Anoeta', 43.302124, -1.975369, 'tren'),
+             'euskotren:ES:Euskotren:Quay:2608_Plataforma_Q2:': ('Loiola', 43.310455, -1.968129, 'tren'),
+             'euskotren:ES:Euskotren:Quay:2621_Plataforma_Q2:': ('Lugaritz', 43.302499, -2.000706, 'tren'),
+             'euskotren:ES:Euskotren:Quay:2647_Plataforma_Q2:': ('Añorga', 43.291618, -1.994592, 'tren'),
+             'euskotren:ES:Euskotren:Quay:2802_Plataforma_Q2:': ('Amara', 43.310355, -1.982234, 'tren'),
+             'euskotren:ES:Euskotren:Quay:2803_Plataforma_Q2:': ('Bentaberri', 43.310572, -2.004009, 'tren'),
+             'euskotren:ES:Euskotren:Quay:2804_Plataforma_Q2:': ('Kontxa-Zentroa', 43.317072, -1.983645, 'tren')},
+ 'patrones': [('28', 'bus',
+               ['dbus:3', 'dbus:4', 'dbus:5', 'dbus:6', 'dbus:199', 'dbus:260', 'dbus:262', 'dbus:264', 'dbus:266',
+                'dbus:268', 'dbus:427', 'dbus:426', 'dbus:270', 'dbus:267'],
+               [[27230, 27351, 27391, 27486, 27567, 27709, 27762, 27795, 27860, 27919, 27996, 28033, 28112, 28172],
+                [31746, 31877, 31913, 31996, 32086, 32228, 32266, 32296, 32338, 32398, 32475, 32512, 32592, 32657],
+                [32659, 32779, 32809, 32915, 32995, 33151, 33190, 33224, 33271, 33332, 33427, 33488, 33578, 33644],
+                [33319, 33439, 33469, 33575, 33655, 33811, 33850, 33884, 33931, 33992, 34087, 34148, 34238,
+                 34304]]),
+              ('17', 'bus',
+               ['dbus:195', 'dbus:5', 'dbus:6', 'dbus:199', 'dbus:260', 'dbus:262', 'dbus:264', 'dbus:266',
+                'dbus:268', 'dbus:427', 'dbus:590', 'dbus:271'],
+               [[31282, 31385, 31501, 31604, 31765, 31810, 31855, 31919, 31984, 32085, 32152, 32204],
+                [32482, 32585, 32701, 32804, 32965, 33010, 33055, 33119, 33184, 33285, 33352, 33404]]),
+              ('28', 'bus',
+               ['dbus:3', 'dbus:4', 'dbus:5', 'dbus:6', 'dbus:199', 'dbus:260', 'dbus:262', 'dbus:264', 'dbus:266',
+                'dbus:268', 'dbus:427', 'dbus:590', 'dbus:271'],
+               [[29937, 30073, 30115, 30217, 30310, 30466, 30513, 30541, 30590, 30657, 30730, 30779, 30820]]),
+              ('T1', 'tren',
+               ['euskotren:ES:Euskotren:Quay:2608_Plataforma_Q2:',
+                'euskotren:ES:Euskotren:Quay:2590_Plataforma_Q2:',
+                'euskotren:ES:Euskotren:Quay:2802_Plataforma_Q2:',
+                'euskotren:ES:Euskotren:Quay:2804_Plataforma_Q2:',
+                'euskotren:ES:Euskotren:Quay:2803_Plataforma_Q2:',
+                'euskotren:ES:Euskotren:Quay:2621_Plataforma_Q2:',
+                'euskotren:ES:Euskotren:Quay:2647_Plataforma_Q2:'],
+               [[27360, 27480, 27600, 27720, 27900, 28020, 28140],
+                [29160, 29280, 29400, 29520, 29700, 29820, 29940],
+                [30960, 31080, 31200, 31320, 31500, 31620, 31740],
+                [32760, 32880, 33000, 33120, 33300, 33420, 33540]])]}
+
 class TestLaCercanaSigueYendoPrimera(unittest.TestCase):
     def test_ategorrieta_miramon_el_33_y_el_17_desde_cerca(self):
         red, plan, res = consultar(ATEGORRIETA_MIRAMON)
@@ -656,3 +716,11 @@ class TestLaCercanaSigueYendoPrimera(unittest.TestCase):
         red, plan, res = consultar(EGIA_ANTIGUO)
         roles = resumen(plan, res)
         self.assertEqual(roles[0][:3], ('menos_a_pie', '9+5', 'Karmengo Andre Maria 3'), roles)
+
+
+class TestAndarPrimeroYElTransporteDebajo(unittest.TestCase):
+    def test_amara_hospital_andar_y_el_28_debajo(self):
+        red, plan, res = consultar(AMARA_HOSPITAL)
+        roles = resumen(plan, res)
+        self.assertEqual([x[:2] for x in roles], [('a_pie', ''), ('menos_a_pie', '28')], roles)
+        self.assertLessEqual(res[1].llegada - res[0].llegada, criterio.CERCANA_MARGEN_S)
