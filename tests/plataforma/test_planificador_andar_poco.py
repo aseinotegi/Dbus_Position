@@ -7,9 +7,10 @@ Desde casa del director (Hego Intxaurrondo, junto a Txara II), «salir ahora»:
 - a Sagüés a las 11:10, la primera era un bus desde Ulia (18 min a pie en total), y el 33 desde Txara II llega solo
   unos minutos después.
 
-Criterio (``plataforma/planificador/criterio.py``): primero la de menos a pie de entre las que llegan como mucho 20 min
-después de la más rápida; después, si de verdad aportan, la más rápida (10 min antes), la que sale ya (y llega 5 min
-antes) y una intermedia. Cada una con su ``rol``.
+Criterio (``plataforma/planificador/criterio.py``): primero la mejor del nivel más bajo (lo que pasa cerca) de entre
+las que llegan como mucho 20 min después de la más rápida; después, si de verdad aportan, la más rápida (10 min
+antes), la que sale ya (5 min antes, y llega 5 min antes) y una intermedia. Cada una con su ``rol``. Los niveles y sus
+umbrales se prueban en ``test_planificador_niveles``.
 
 Datos: GTFS de Dbus del 14/12/2026, red del domingo 20/12, recortada a las paradas a 1 km del origen o del destino y a
 los viajes de esa hora: paradas ``id: (nombre, lat, lon)`` y patrones ``(línea, paradas, [salidas de cada viaje])``.
@@ -346,15 +347,21 @@ class TestZurriola(unittest.TestCase):
 
 class TestZurriolaConTiempoReal(unittest.TestCase):
     def test_el_8_con_retraso_se_coge_en_basotxiki_sin_alcance(self):
-        """Si el 8 sale de Basotxiki a las 11:14 (4 min tarde), a las 11:12 se llega a tiempo: es el mismo bus en
-        Basotxiki, sin alcance."""
-        red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 4 * 60))
-        # llega a las 11:32, 6 min antes que el 33: sale como «sale ya», desde Basotxiki
+        """Si el 8 sale de Basotxiki a las 11:13 (3 min tarde), a las 11:12 se llega a tiempo: es el mismo bus en
+        Basotxiki, sin alcance. Llega a las 11:31:41, 4 min antes que el 9 desde Txara II: no son casi iguales."""
+        red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 3 * 60))
         self.assertIn(('sale_ya', '8', 'Basotxiki'), resumen(plan, res))
         for r in res:
             self.assertIsNone(getattr(r, 'alcance', None))
             if resumen(plan, [r])[0][1] == '8':
                 self.assertEqual(resumen(plan, [r])[0][2], 'Basotxiki')
+
+    def test_sale_ya_casi_igual_gana_la_que_menos_anda(self):
+        """El otro lado del umbral: con 4 min de retraso el 8 (sale 11:05:55, llega 11:32:41, 14,7 min a pie) y el 9
+        desde Txara II (sale 11:08:17, llega 11:35:39, 11 min a pie) salen y llegan con menos de 3 min de diferencia:
+        «sale ya» es el 9, que anda menos, y el 8 no sale (Aiete → Boulevard, el T1 y el 31)."""
+        red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 4 * 60))
+        self.assertEqual(resumen(plan, res), [('menos_a_pie', '33', 'Txara II'), ('sale_ya', '9', 'Txara II')])
 
     def test_el_8_en_hora_se_alcanza(self):
         red, plan, res = consultar(con_retraso(ZURRIOLA, '8', 'Basotxiki', 0))

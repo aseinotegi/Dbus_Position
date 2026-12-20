@@ -627,8 +627,9 @@ class Planificador:
 
     def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None):
         """Hasta ``n`` (como mucho ``criterio.MAX_OPCIONES``) itinerarios con el criterio «andar lo menos posible»
-        (``criterio``, #486), cada uno con su papel (``rol``): primero el de menos a pie; después, si los hay y son
-        distintos, el más rápido, el que sale ya y uno intermedio. Si un bus se alcanza lejos porque ya pasó por una
+        (``criterio``, #486), cada uno con su papel (``rol``): primero el de menos a pie según los niveles del director
+        (``elegir_roles``); después, si empieza lejos, la mejor cercana y, si los hay y son distintos, el más rápido,
+        el que sale ya y uno intermedio. Si un bus se alcanza lejos porque ya pasó por una
         parada cercana, se dice (``alcance``) y el siguiente de esa línea desde la parada cercana también se propone."""
         consulta = (lat_o, lon_o, lat_d, lon_d, paradas_o, paradas_d)
         vistas, principales = self._recoger(consulta, salida, n)
@@ -930,52 +931,79 @@ def segundos_a_pie(t):
 
 
 def anda_equivalente(it):
-    """Lo andado con cada transbordo contado como ``criterio.TRANSBORDO_AHORRO_S`` a pie: lo que decide «menos a pie»."""
+    """Lo andado con cada transbordo contado como ``criterio.TRANSBORDO_AHORRO_S`` a pie: para no enseñar una opción que
+    anda más (o lo mismo) y llega después que otra ya elegida."""
     return a_pie_s(it) + criterio.TRANSBORDO_AHORRO_S * it.transbordos
 
 
-def coste_andar(it, salida):
-    """Minutos equivalentes desde ``salida``: espera y viaje valen 1 y cada segundo a pie ``criterio.PESO_ANDAR``
-    (más los transbordos, contados como andar)."""
-    return it.llegada - salida + (criterio.PESO_ANDAR - 1) * a_pie_s(it) \
-        + criterio.PESO_ANDAR * criterio.TRANSBORDO_AHORRO_S * it.transbordos
+def nivel(it):
+    """Nivel del director (#486), de mejor a peor: 1, directo desde ``criterio.CERCA_M`` o menos; 2, con como mucho
+    ``criterio.NIVEL_TRANSBORDOS`` transbordos desde ``CERCA_M`` o menos; 3, directo desde ``criterio.MEDIO_M`` o
+    menos; 4, el resto. Distancias por la calle hasta la primera parada."""
+    ini = acceso_m(it) * RODEO
+    if ini <= criterio.CERCA_M:
+        if it.transbordos == 0:
+            return 1
+        if it.transbordos <= criterio.NIVEL_TRANSBORDOS:
+            return 2
+    elif ini <= criterio.MEDIO_M and it.transbordos == 0:
+        return 3
+    return 4
+
+
+def mejor_de_nivel(itinerarios):
+    """La del nivel más bajo y, dentro del nivel, la que menos anda (menos de ``criterio.EMPATE_A_PIE_S`` de diferencia
+    es andar lo mismo) y después la que antes llega. Los niveles 1 y 2 se comparan juntos con cada transbordo contado
+    como ``criterio.TRANSBORDO_AHORRO_S`` a pie (``anda_equivalente``): el transbordo desde cerca va primero solo si
+    ahorra más que eso andando (de Ibaeta a Egia, el 40 directo dejaba 14 min a pie y el 40+9, 4 min, llegando antes)."""
+    def grupo_de(r):
+        return 1 if nivel(r) <= 2 else nivel(r)
+    nv = min(grupo_de(r) for r in itinerarios)
+    grupo = [r for r in itinerarios if grupo_de(r) == nv]
+    menos = min(anda_equivalente(r) for r in grupo)
+    return min((r for r in grupo if anda_equivalente(r) <= menos + criterio.EMPATE_A_PIE_S),
+               key=lambda r: (r.llegada, anda_equivalente(r), -r.salida))
 
 
 def casi_iguales(a, b):
-    """Misma línea y parada de subida, o menos de ``criterio.CASI_IGUAL_S`` de diferencia a pie y en la llegada."""
+    """Misma línea y parada de subida; o menos de ``criterio.CASI_IGUAL_S`` de diferencia en la llegada y, además, a pie
+    o en la salida (salir y llegar casi a la vez es la misma opción con más o menos paseo)."""
     pa, pb = primer_vehiculo(a), primer_vehiculo(b)
     if (pa.patron, pa.desde) == (pb.patron, pb.desde):
         return True
-    return (abs(a_pie_s(a) - a_pie_s(b)) < criterio.CASI_IGUAL_S
-            and abs(a.llegada - b.llegada) < criterio.CASI_IGUAL_S)
+    return (abs(a.llegada - b.llegada) < criterio.CASI_IGUAL_S
+            and (abs(a_pie_s(a) - a_pie_s(b)) < criterio.CASI_IGUAL_S
+                 or abs(a.salida - b.salida) < criterio.CASI_IGUAL_S))
 
 
 def elegir_roles(candidatas, n):
     """Hasta ``n`` opciones de papeles distintos (``criterio``, #486), cada una con su ``rol``:
 
-    1. «menos_a_pie», siempre la primera: la que menos anda (``anda_equivalente``) de entre las que llegan como mucho
-       ``COMODA_MARGEN_S`` después de la más rápida; con lo mismo a pie (``EMPATE_A_PIE_S``), la de menor
-       ``coste_andar``.
-    2. «mas_rapida», si llega al menos ``MAS_RAPIDA_AHORRO_S`` antes que la primera.
-    3. «sale_ya», la que sale antes que todas las elegidas, si llega al menos ``SALE_YA_AHORRO_S`` antes que la
-       primera.
-    4. «intermedia», entre la primera y una más rápida ya elegida: la de menor ``coste_andar`` que llega al menos
-       ``CASI_IGUAL_S`` antes que la primera, después que la más rápida elegida y andando menos que ella.
+    1. «menos_a_pie», siempre la primera: de las que llegan como mucho ``COMODA_MARGEN_S`` después de la más rápida,
+       la mejor del nivel más bajo (``nivel``, ``mejor_de_nivel``).
+    2. «cercana», si la primera empieza a más de ``CERCA_M``: la mejor de las que empiezan cerca con como mucho
+       ``NIVEL_TRANSBORDOS`` transbordos (niveles 1 y 2), siempre que llegue como mucho ``CERCANA_MARGEN_S`` después
+       de la primera (dos transbordos desde la puerta para llegar a la vez que el tren directo no, #252).
+    3. «mas_rapida», si llega al menos ``MAS_RAPIDA_AHORRO_S`` antes que la primera.
+    4. «sale_ya», si sale al menos ``SALE_YA_ANTES_S`` antes que todas las elegidas y llega al menos
+       ``SALE_YA_AHORRO_S`` antes que la primera, y no hay otra casi igual que ande menos.
+    5. «intermedia», entre la primera y una más rápida ya elegida: llega al menos ``CASI_IGUAL_S`` antes que la
+       primera, después que la más rápida elegida y andando menos que ella.
 
-    Ninguna anda más (o igual) que otra elegida que llega igual o antes.
-
-    Ninguna casi igual a otra elegida (``casi_iguales``). Las que llegan después que la primera no salen: andan más
-    (o lo mismo) y llegan más tarde."""
+    Salvo la cercana, ninguna anda más (o igual) que otra elegida que llega igual o antes, y ninguna es casi igual a
+    otra elegida (``casi_iguales``)."""
     if not candidatas or n < 1:
         return []
-    salida = min(r.salida for r in candidatas)
     rapida = min(r.llegada for r in candidatas)
-    margen = [r for r in candidatas if r.llegada <= rapida + criterio.COMODA_MARGEN_S]
-    menos = min(anda_equivalente(r) for r in margen)
-    primera = min((r for r in margen if anda_equivalente(r) <= menos + criterio.EMPATE_A_PIE_S),
-                  key=lambda r: (coste_andar(r, salida), r.llegada))
+    primera = mejor_de_nivel([r for r in candidatas if r.llegada <= rapida + criterio.COMODA_MARGEN_S])
     primera.rol = 'menos_a_pie'
     elegidas = [primera]
+    cercanas = [r for r in candidatas if r is not primera and nivel(r) <= 2
+                and r.llegada <= primera.llegada + criterio.CERCANA_MARGEN_S]
+    if n > 1 and cercanas and not es_cercana(primera):
+        cercana = mejor_de_nivel(cercanas)
+        cercana.rol = 'cercana'
+        elegidas.append(cercana)
 
     def admisible(r):
         if any(r is e or casi_iguales(r, e) for e in elegidas):
@@ -988,8 +1016,14 @@ def elegir_roles(candidatas, n):
         return [r for r in antes if r.llegada <= primera.llegada - criterio.MAS_RAPIDA_AHORRO_S]
 
     def sale_ya():                              # antes que todas las ya elegidas (la más rápida puede salir antes)
-        return [r for r in antes if r.salida < min(e.salida for e in elegidas)
-                and r.llegada <= primera.llegada - criterio.SALE_YA_AHORRO_S]
+        primero = min(e.salida for e in elegidas)
+        grupo = [r for r in antes if r.salida <= primero - criterio.SALE_YA_ANTES_S
+                 and r.llegada <= primera.llegada - criterio.SALE_YA_AHORRO_S]
+        # de las que salen y llegan casi a la vez, la que menos anda (Aiete → Boulevard: el 31 desde Oriamendi, no el
+        # T1 desde Lugaritz, que sale 1 min antes con 16 min a pie)
+        return [min((o for o in antes if o.salida < primero and (o is r or casi_iguales(o, r)
+                                                                 and abs(o.salida - r.salida) < criterio.CASI_IGUAL_S)),
+                    key=lambda o: (a_pie_s(o), o.salida)) for r in grupo]
 
     def intermedia():                           # entre la primera y la más rápida de las otras elegidas
         if len(elegidas) < 2:
@@ -1000,7 +1034,7 @@ def elegir_roles(candidatas, n):
     for rol, grupo, clave in (
             ('mas_rapida', rapidas, lambda r: (r.llegada, anda_equivalente(r))),
             ('sale_ya', sale_ya, lambda r: (r.salida, r.llegada, anda_equivalente(r))),
-            ('intermedia', intermedia, lambda r: (coste_andar(r, salida), r.llegada))):
+            ('intermedia', intermedia, lambda r: (anda_equivalente(r), r.llegada))):
         if len(elegidas) >= n:
             break
         for r in sorted(grupo(), key=clave):

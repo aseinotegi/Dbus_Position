@@ -52,25 +52,34 @@ class Base(unittest.TestCase):
 class TestAndarElUltimoTramo(Base):
     """Bajarse del tren y andar 611 m llega antes que esperar un bus de una parada (Kontxa-Zentroa → Boulevard)."""
 
-    def red(self):
+    def red(self, al_norte=0.0055):
         paradas = {
             'tren:O': parada('tren', 'O', LAT, -1.950),
             'tren:K': parada('tren', 'K', LAT, -1.975),
             'bus:K2': parada('bus', 'K2', LAT + 0.0003, -1.975),           # 33 m de K
-            'bus:D': parada('bus', 'D', LAT + 0.0055, -1.975),             # 611 m de K, 578 m de K2
+            'bus:D': parada('bus', 'D', LAT + al_norte, -1.975),           # 611 m de K, 578 m de K2
         }
         return red_de(paradas, [
             patron('tren:T1', 'T1', ['tren:O', 'tren:K'], [[hm(8, 19), hm(8, 25)]]),
             patron('bus:7', 'BU07', ['bus:K2', 'bus:D'], [[hm(8, 40), hm(8, 44)]]),
         ])
 
-    def test_el_bus_que_ahorra_10_min_a_pie_va_primero(self):
-        """#486: el tren y 611 m a pie (unos 10 min) llega 9 min antes que esperar al bus de una parada; el bus ahorra
-        más de los 9 min a pie que compensan un transbordo, así que va primero, y llegar 9 min antes (menos de 10)
-        no basta para ofrecer además el paseo. Antes (#216) iba primero andar desde la estación."""
-        plan, res = self.consultar(self.red(), 'bus:D', hm(8, 15))
+    def test_el_bus_que_ahorra_mas_de_9_min_a_pie_va_primero(self):
+        """#486: con D a 780 m de la estación, el tren y andar (13,5 min) llega 5,5 min antes que esperar al bus de
+        una parada, que solo anda 34 s: el bus ahorra más de los 9 min a pie que compensan un transbordo (y de 1 min
+        de empate), así que va primero, y llegar 5,5 min antes no basta para ofrecer además el paseo. Antes (#216) iba
+        primero andar desde la estación. Con los 611 m de antes quedaba a 2 s del empate: se aleja del umbral."""
+        plan, res = self.consultar(self.red(al_norte=0.0070), 'bus:D', hm(8, 15))
         self.assertEqual([self.lineas(plan, r) for r in res], [['T1', 'BU07']])
         self.assertEqual(res[0].rol, 'menos_a_pie')
+
+    def test_andar_desde_la_estacion_si_el_bus_ahorra_menos_de_9_min(self):
+        """El otro lado: con D a 500 m (unos 8,7 min a pie) el bus no ahorra ni los 9 min del transbordo: va primero
+        bajarse del tren y andar, que además llega antes, y el bus no sale (llega después y no anda menos contando el
+        transbordo)."""
+        plan, res = self.consultar(self.red(al_norte=0.0045), 'bus:D', hm(8, 15))
+        self.assertEqual([self.lineas(plan, r) for r in res], [['T1']])
+        self.assertEqual([t.tipo for t in res[0].tramos], ['viaje', 'pie'])
 
 
 def red_rodeo(llegada_13=hm(8, 55)):

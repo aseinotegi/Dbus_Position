@@ -4,23 +4,27 @@ Criterio del director (20/12/2026) con sus números de partida; son valores de c
 reales sin tocar ``raptor.py``. La persona de referencia es alguien a quien le cuesta andar: primero lo que pasa
 cerca y deja cerca, aunque haya que esperar un poco; andar más, o un transbordo, solo si compensa de verdad.
 
-- **Lo andado manda**, sumando principio, final y transbordos a pie: un minuto andando pesa ``PESO_ANDAR`` minutos de
-  espera o de viaje.
+- **Lo andado manda**, sumando principio, final, transbordos a pie y entrar y salir de las estaciones.
 - Un transbordo cuenta como ``TRANSBORDO_AHORRO_S`` andando: compensa frente a andar si ahorra más que eso a pie.
-- **La primera opción** («menos a pie») es la que menos se anda (con los transbordos así contados) de entre las que
-  llegan como mucho ``COMODA_MARGEN_S`` después de la más rápida. Si la de la puerta tarda demasiado, queda fuera del
-  margen y la primera pasa a ser la de menos a pie de las alternativas (transbordo o tramo medio a pie).
+- **La primera opción** («menos a pie»), de entre las que llegan como mucho ``COMODA_MARGEN_S`` después de la más
+  rápida, sale de lo que pasa cerca, por niveles: 1, directo desde ``CERCA_M`` o menos; 2, con un transbordo desde
+  ``CERCA_M`` o menos; 3, directo desde ``MEDIO_M`` o menos; 4, el resto. Es la mejor del nivel más bajo que tenga
+  alguna: la que menos anda y, con lo mismo a pie, la que antes llega. Los niveles 1 y 2 se comparan juntos, con el
+  transbordo como ``TRANSBORDO_AHORRO_S`` a pie: el directo desde la puerta que deja a 15 min del destino no gana a un
+  transbordo desde la puerta que deja en él. Una opción que empieza a más de ``MEDIO_M`` nunca va primera si hay otra
+  desde ``CERCA_M`` o menos con como mucho un transbordo dentro del margen.
+- Si la primera empieza a más de ``CERCA_M``, la mejor de las cercanas (niveles 1 y 2) sale siempre detrás
+  («cercana»), si no llega más de ``CERCANA_MARGEN_S`` después.
 - Como mucho tres opciones, cada una con un papel distinto: «más rápida» si llega al menos ``MAS_RAPIDA_AHORRO_S``
-  antes que la primera; «sale ya», la que sale antes si llega al menos ``SALE_YA_AHORRO_S`` antes que la primera;
+  antes que la primera; «sale ya», la que sale al menos ``SALE_YA_ANTES_S`` antes y llega al menos
+  ``SALE_YA_AHORRO_S`` antes que la primera (de varias que salen y llegan casi a la vez, la que menos anda);
   «intermedia», entre la primera y una de esas dos: llega al menos ``CASI_IGUAL_S`` antes que la primera y anda menos
   que la más rápida elegida. Dos opciones casi iguales (misma línea y parada de subida, o menos de ``CASI_IGUAL_S``
-  de diferencia a pie y en la llegada) no salen juntas.
+  de diferencia en la llegada y, además, a pie o en la salida) no salen juntas.
 
 Las distancias de este módulo son **por la calle**, como las enseña la API (``Tramo.metros`` × ``RODEO``).
 """
 
-# Un minuto andando pesa como tres de espera o de viaje (coste con el que se eligen las alternativas)
-PESO_ANDAR = 3
 # «Cerca»: hasta 5 min a pie a la primera parada, unos 400 m por la calle (Txara II desde la casa del director, sí;
 # Basotxiki, unos 600 m, no). Lo cercano se busca aparte para que no lo tapen opciones más rápidas de más lejos.
 CERCA_M = 400
@@ -36,13 +40,24 @@ MAS_RAPIDA_AHORRO_S = 10 * 60
 # «Sale ya» solo si, además de salir antes, llega al menos 5 min antes que la primera: salir antes para llegar casi a la
 # vez es solo andar más (a Sagüés, el bus desde Ulia salía 10 min antes, llegaba 3,5 min antes con 12 min más a pie)
 SALE_YA_AHORRO_S = 5 * 60
-# Casi iguales: menos de 3 min de diferencia a pie y en la llegada
+# …y si sale al menos 5 min antes que todas las elegidas: salir 1 min antes no es «salir ya» (Aiete → Boulevard, el T1
+# desde Lugaritz frente al 31 desde Oriamendi, que sale y llega 1 min después andando mucho menos)
+SALE_YA_ANTES_S = 5 * 60
+# Casi iguales: menos de 3 min de diferencia en la llegada y, además, a pie o en la salida
 CASI_IGUAL_S = 3 * 60
-# Para elegir la primera, menos de 1 min de diferencia a pie (unos 75 m) es andar lo mismo: decide el coste con
-# ``PESO_ANDAR`` (a Gros, el 33 y el 29 desde Txara II se diferencian en 42 m, y el 33 llega 7 min antes)
+# Para elegir la primera dentro de su nivel, menos de 1 min de diferencia a pie (unos 75 m) es andar lo mismo: decide
+# la llegada (a Gros, el 33 y el 29 desde Txara II se diferencian en 42 m, y el 33 llega 7 min antes)
 EMPATE_A_PIE_S = 60
 # Como mucho tres opciones, de papeles distintos
 MAX_OPCIONES = 3
+# Niveles para la primera opción: un transbordo desde cerca (nivel 2) va antes que un directo desde el tramo medio
+# (nivel 3); con más transbordos, aunque se empiece cerca, es del nivel 4
+NIVEL_TRANSBORDOS = 1
+# Si la primera empieza a más de ``CERCA_M``, la mejor de las que empiezan cerca con como mucho ``NIVEL_TRANSBORDOS``
+# transbordos sale siempre en la lista («cercana»), mientras no llegue más de 30 min después que la primera. Tiene que
+# pasar de ``COMODA_MARGEN_S``: una cercana dentro de ese margen ya sería la primera. De Loiola a Lasarte, el 37+T1
+# desde 290 m llegaba una hora más tarde que el 28+T1 desde 436 m, andando 2 min menos: no sale
+CERCANA_MARGEN_S = 30 * 60
 # Ir andando todo el camino va primero si no pasa de 10 min. Hasta ``raptor.ANDAR_SIEMPRE_S`` (30 min) se ofrece en el
 # último hueco; más largo, solo si no hay transporte o llega ``COMODA_MARGEN_S`` antes que la primera (de noche, 43 min
 # a pie frente a esperar al topo de la mañana, #251)
