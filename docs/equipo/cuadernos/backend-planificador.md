@@ -26,9 +26,9 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 ## Trampas
 - **#474 no cubrió #486 porque el criterio no estaba en las pruebas**: probaban el mecanismo (mismo bus, parada más
   cercana), no qué se enseña. Probar el papel y el orden de cada opción con viajes reales.
-- **El criterio por umbrales necesita un filtro de dominancia** (CAMBIOS del probador en #488): con cortes secos de
-  400/800 m, una parada a 406 m daba por primera una opción que andaba más y llegaba después; e ir andando también
-  compite. `sin_dominadas` va antes de los niveles, con andar equivalente y llegada al minuto.
+- **El criterio por umbrales necesita un filtro de dominancia** (probador en #488), y **un filtro que compara con
+  equivalencias puede deshacer la regla de niveles; dominar es ser peor en todo** (revisor en #488): con el transbordo
+  = 9 min, el 17 a 823 m quitaba al 33+17 con 3 min a pie. `domina`: a pie real, transbordos y llegada al minuto.
 - **Una cifra que mide la regla con la propia regla sale 0 por construcción** (bloqueo del revisor en #488): la (c)
   «la primera no es la que menos anda» daba 26 → 0 con la regla mal. Medir con cifras de fuera (metros hasta la
   primera parada, opción cercana oculta) y con viajes que empiezan lejos, no solo los casos del director.
