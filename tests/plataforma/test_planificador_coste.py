@@ -299,6 +299,21 @@ class TestRodeos(unittest.TestCase):
         quedan = self.quitar_rodeos([tren, bus, otro])
         self.assertTrue(any(r is bus for r in quedan))
 
+    def test_una_alternativa_que_es_rodeo_de_la_primera_no_sale(self):
+        """E4 de #228 (Andoain → Hospital): el BU06 directo va 61 min a bordo frente a los 31 del C1 + 17, que es la
+        primera, y no llega antes ni anda 600 m menos. Si llegara 5 min antes que la primera, ya no sería rodeo."""
+        sitio = types.SimpleNamespace(coords=[(43.29, -1.97)], indice={p: 0 for p in ('p', 'q', 'a', 'b', 'c')})
+        primera = Itinerario(27600, 30240, [Tramo('pie', 'origen', 'a', 27600, 27840, metros=240),
+                                            Tramo('viaje', 'a', 'b', 27840, 29040, patron=0, i_sube=0, i_baja=5),
+                                            Tramo('viaje', 'b', 'c', 29400, 30000, patron=1, i_sube=0, i_baja=5),
+                                            Tramo('pie', 'c', 'destino', 30000, 30240, metros=90)])
+        bu06 = Itinerario(27360, 31380, [Tramo('pie', 'origen', 'p', 27360, 27600, metros=150),
+                                         Tramo('viaje', 'p', 'q', 27600, 31260, patron=2, i_sube=0, i_baja=30),
+                                         Tramo('pie', 'q', 'destino', 31260, 31380, metros=100)])
+        self.assertTrue(Planificador.rodeo_de(sitio, bu06, primera, 43.29, -1.97))
+        primera.llegada = bu06.llegada + 300
+        self.assertFalse(Planificador.rodeo_de(sitio, bu06, primera, 43.29, -1.97))
+
     def test_el_rodeo_que_cuesta_mas_se_sigue_quitando(self):
         tren = Itinerario(0, 1200, [Tramo('pie', 'origen', 'a', 0, 300, metros=200),
                                     Tramo('viaje', 'a', 'b', 300, 540, patron=0, i_sube=0, i_baja=2),

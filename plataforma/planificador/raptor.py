@@ -681,6 +681,14 @@ class Planificador:
         corto = andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
         maximo = min(n, criterio.MAX_OPCIONES)
         elegidas = elegir_opciones(candidatas + ([andando] if corto else []), maximo, salida, self.claves)
+        # y ninguna de las otras es un rodeo de la primera (#227): la primera es la de menor coste, así que esto nunca
+        # quita una opción que cuesta menos ni cambia cuál va primera (E4 de #228: el BU06 de 67 min frente al C1 + 17)
+        if elegidas and elegidas[0].vehiculos:
+            primera = elegidas[0]
+            sobran = {id(r) for r in candidatas if r is not primera and self.rodeo_de(r, primera, lat_d, lon_d)}
+            if sobran:
+                candidatas = [r for r in candidatas if id(r) not in sobran]
+                elegidas = elegir_opciones(candidatas + ([andando] if corto else []), maximo, salida, self.claves)
         if andando is not None and not corto and (
                 not elegidas or andando.llegada <= elegidas[0].llegada - criterio.COMODA_MARGEN_S):
             andando.rol = 'a_pie'
@@ -888,6 +896,19 @@ class Planificador:
                 return r
             r = max(mejores, key=lambda x: (x.salida, -x.llegada))
         return r
+
+    def rodeo_de(self, r, p, lat_d, lon_d):
+        """True si ``r`` es un rodeo frente a ``p`` (``RODEO_*``: a bordo más de 1,5 × ``p`` + 10 min, o un tramo que
+        acaba 500 m más lejos del destino) y no lo compensa llegando 5 min antes o andando 600 m menos."""
+        if not r.vehiculos or r.llegada <= p.llegada - RODEO_COMPENSA_S or r.caminando_m <= p.caminando_m - RODEO_ANDA_MENOS_M:
+            return False
+        if a_bordo(r) > RODEO_BORDO_FACTOR * a_bordo(p) + RODEO_BORDO_MARGEN_S:
+            return True
+
+        def lejos(pid):
+            la, lo = self.coords[self.indice[pid]]
+            return distancia_m(la, lo, lat_d, lon_d)
+        return any(lejos(t.hasta) - lejos(t.desde) > RODEO_ALEJA_M for t in r.tramos if t.tipo == 'viaje')
 
     def sin_rodeos(self, itinerarios, lat_d, lon_d):
         """Quita los rodeos (``RODEO_*``) salvo que lleguen al menos 5 min antes, o anden 600 m menos, que cualquier
