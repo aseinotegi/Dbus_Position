@@ -47,3 +47,13 @@ MAX_OPCIONES = 3
 # último hueco; más largo, solo si no hay transporte o llega ``COMODA_MARGEN_S`` antes que la primera (de noche, 43 min
 # a pie frente a esperar al topo de la mañana, #251)
 A_PIE_PRIMERO_S = 10 * 60
+
+# Entrar y salir de las estaciones (decisión del director, 20/12): en todas las de Euskotren (el Topo) se suman 3 min
+# de la calle al andén al entrar y 3 min del andén a la calle al salir («es mejor llegar 2 minutos antes que perder un
+# transbordo»); en Renfe, que va a pie de calle, nada. Cuenta para salir de casa, alcanzar el tren, los transbordos y la
+# llegada, y como camino a pie al comparar opciones. Entre dos trenes de la misma estación no se sale a la calle.
+ACCESO_EUSKOTREN_S = 3 * 60
+# Por estación, si alguna se afina: {id de parada (``euskotren:<stop_id>``): segundos}. Vacío por ahora.
+ACCESO_ESTACION_S = {}
+# Dos paradas de tren con acceso y el mismo nombre, o a menos de esta distancia, son la misma estación (andenes)
+MISMA_ESTACION_M = 60

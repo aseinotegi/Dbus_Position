@@ -104,6 +104,10 @@ class Tramo:
     i_sube: int | None = None
     i_baja: int | None = None
     trazado: list | None = None  # a pie: [[lat, lon], …] por la calle, simplificado (``pie.simplificar``)
+    # a pie: (salir de la estación de ``desde``, entrar en la de ``hasta``) en segundos, incluidos en la duración
+    # (``criterio.ACCESO_EUSKOTREN_S``); 'acceso': 'entrar' o 'salir' (tramo propio, ``con_accesos``)
+    acceso: tuple = (0, 0)
+    accion: str | None = None
 
 
 @dataclass
@@ -136,6 +140,9 @@ class Planificador:
         self.ids = list(red['paradas'])
         self.indice = {pid: i for i, pid in enumerate(self.ids)}
         self.coords = [(red['paradas'][p]['lat'], red['paradas'][p]['lon']) for p in self.ids]
+        # segundos de entrar o salir de cada estación (#486): Euskotren, salvo las afinadas a mano
+        self.acceso_est = [criterio.ACCESO_ESTACION_S.get(p, criterio.ACCESO_EUSKOTREN_S if es_euskotren(red['paradas'][p])
+                                                          else 0) for p in self.ids]
         # andenes y paradas de un mismo lugar a pocos metros: comparten acceso a pie (``pie.hermanas``)
         self.hermanas = {self.indice[a]: [(self.indice[b], m) for b, m in lista if b in self.indice]
                          for a, lista in pie_mod.hermanas(red['paradas']).items() if a in self.indice}
@@ -167,7 +174,44 @@ class Planificador:
                         calle = max(calle, metros * RODEO)
                         segundos = MARGEN_TRANSBORDO_S + round(calle / VELOCIDAD_PIE)
                         metros = round(calle / RODEO)
-                self.pie[ia].append((ib, segundos, metros))
+                self.pie[ia].append((ib, segundos + sum(self.acceso_entre(ia, ib)), metros))
+
+    # -------------------------------------------------------------------------------------- estaciones
+    def misma_estacion(self, ia, ib):
+        """True si ``ia`` e ``ib`` son la misma estación con acceso (andenes): mismo nombre o a ``MISMA_ESTACION_M``."""
+        if ia == ib:
+            return True
+        if not (self.acceso_est[ia] and self.acceso_est[ib]):
+            return False
+        pa, pb = self.red['paradas'][self.ids[ia]], self.red['paradas'][self.ids[ib]]
+        return pa['nombre'] == pb['nombre'] or distancia_m(*self.coords[ia], *self.coords[ib]) <= criterio.MISMA_ESTACION_M
+
+    def acceso_entre(self, ia, ib):
+        """(salir de ``ia``, entrar en ``ib``) en segundos para un transbordo a pie: nada en la misma estación."""
+        if self.misma_estacion(ia, ib):
+            return (0, 0)
+        return (self.acceso_est[ia], self.acceso_est[ib])
+
+    def con_accesos(self, it):
+        """``it`` con la entrada y la salida de las estaciones como tramos propios (``tipo`` 'acceso', #486): se
+        separan de los tramos a pie que las incluyen."""
+        if not any(t.tipo == 'pie' and any(t.acceso) for t in it.tramos):
+            return it
+        tramos = []
+        for t in it.tramos:
+            if t.tipo != 'pie' or not any(t.acceso):
+                tramos.append(t)
+                continue
+            salir, entrar = t.acceso
+            ini, fin = t.salida + salir, t.llegada - entrar
+            if salir:
+                tramos.append(Tramo('acceso', t.desde, t.desde, t.salida, ini, accion='salir'))
+            if t.metros or fin > ini:
+                tramos.append(Tramo('pie', t.desde, t.hasta, ini, fin, metros=t.metros, trazado=t.trazado))
+            if entrar:
+                tramos.append(Tramo('acceso', t.hasta, t.hasta, fin, t.llegada, accion='entrar'))
+        nuevo = Itinerario(it.salida, it.llegada, tramos, rol=it.rol, alcance=it.alcance)
+        return nuevo
 
     # -------------------------------------------------------------------------------------- acceso andando
     def cercanas(self, lat, lon, radio=None):
@@ -363,26 +407,29 @@ class Planificador:
             previa = etiqueta[k][s]                              # cómo se llegó a la parada donde se subió
             if previa[0] == 'acceso':
                 _t, seg, m = previa
-                tramos.append(Tramo('pie', 'origen', self.ids[s], salida, salida + seg, metros=m))
+                tramos.append(Tramo('pie', 'origen', self.ids[s], salida, salida + seg, metros=m,
+                                    acceso=(0, self.acceso_est[s])))
                 break
             if previa[0] == 'pie':
                 _t, desde, seg, m = previa
                 t_llega = llegada[k][s]
-                tramos.append(Tramo('pie', self.ids[desde], self.ids[s], t_llega - seg, t_llega, metros=m))
+                tramos.append(Tramo('pie', self.ids[desde], self.ids[s], t_llega - seg, t_llega, metros=m,
+                                    acceso=self.acceso_entre(desde, s)))
                 s = desde
                 e = etiqueta_vehiculo[k][desde]
             else:
                 e = previa
         tramos.reverse()
         ultimo = tramos[-1]
-        tramos.append(Tramo('pie', ultimo.hasta, 'destino', ultimo.llegada, ultimo.llegada + seg_eg, metros=m_eg))
+        tramos.append(Tramo('pie', ultimo.hasta, 'destino', ultimo.llegada, ultimo.llegada + seg_eg, metros=m_eg,
+                            acceso=(self.acceso_est[self.indice[ultimo.hasta]], 0)))
         # El primer tramo andando se ajusta para salir lo más tarde posible sin perder el primer vehículo
         if len(tramos) > 2 and tramos[0].tipo == 'pie' and tramos[1].tipo == 'viaje':
             espera = tramos[1].salida - tramos[0].llegada
             tramos[0].salida += espera
             tramos[0].llegada += espera
         tramos = [t for t in tramos if not (t.tipo == 'pie' and t.metros == 0 and t.salida == t.llegada)]
-        if tramos and tramos[0].tipo == 'pie' and tramos[0].metros == 0:
+        if tramos and tramos[0].tipo == 'pie' and tramos[0].metros == 0 and not any(tramos[0].acceso):
             tramos = tramos[1:]                                  # empezar en la propia parada: sin tramo andando
         return Itinerario(tramos[0].salida, tramos[-1].llegada, tramos)
 
@@ -416,19 +463,22 @@ class Planificador:
         baja = v['llegadas'][pos]
         nuevo = Tramo('viaje', viaje.desde, self.ids[pat['paradas'][pos]], viaje.salida, baja, patron=viaje.patron,
                       viaje=viaje.viaje, i_sube=viaje.i_sube, i_baja=pos)
-        tramos = r.tramos[:-2] + [nuevo] + ([Tramo('pie', nuevo.hasta, 'destino', baja, baja + seg, metros=m)]
-                                            if m else [])
+        acc = self.acceso_est[pat['paradas'][pos]]
+        tramos = r.tramos[:-2] + [nuevo] + ([Tramo('pie', nuevo.hasta, 'destino', baja, baja + seg, metros=m,
+                                                   acceso=(acc, 0))] if m or acc else [])
         return Itinerario(r.salida, tramos[-1].llegada, tramos)
 
     # -------------------------------------------------------------------------------------- consulta
     def acceso(self, lat, lon, paradas=None):
-        """Paradas de partida o llegada: las de un lugar (sin andar) y las de alrededor, o las cercanas a un punto."""
+        """Paradas de partida o llegada: las de un lugar (sin andar) y las de alrededor, o las cercanas a un punto. Los
+        segundos incluyen entrar o salir de la estación (``acceso_est``, #486)."""
         if not paradas:
-            return self.cercanas(lat, lon)
-        propias = {self.indice[p] for p in paradas if p in self.indice}
-        lista = [(i, 0, 0) for i in propias]
-        lista += [x for x in self.cercanas(lat, lon) if x[0] not in propias]
-        return lista
+            lista = self.cercanas(lat, lon)
+        else:
+            propias = {self.indice[p] for p in paradas if p in self.indice}
+            lista = [(i, 0, 0) for i in propias]
+            lista += [x for x in self.cercanas(lat, lon) if x[0] not in propias]
+        return [(i, seg + self.acceso_est[i], m) for i, seg, m in lista]
 
     def planificar(self, lat_o, lon_o, lat_d, lon_d, salida, max_rondas=MAX_RONDAS, paradas_o=None, paradas_d=None):
         """Itinerarios de Pareto (más rápido / menos transbordos) saliendo a partir de ``salida`` (segundos).
@@ -441,7 +491,7 @@ class Planificador:
             resultados.insert(0, andando)
         elif andando and (not resultados or andando.llegada <= resultados[0].llegada):
             resultados.insert(1, andando)
-        return resultados
+        return [self.con_accesos(r) for r in resultados]
 
     def andando(self, lat_o, lon_o, lat_d, lon_d, salida):
         """«Solo a pie» desde ``salida``, o None si pasa de ``ANDAR_MAX_S`` (por la calle si hay grafo: de Pasai San
@@ -570,7 +620,9 @@ class Planificador:
         sube = v['salidas'][pos]
         nuevo = Tramo('viaje', self.ids[pat['paradas'][pos]], viaje.hasta, sube, viaje.llegada, patron=viaje.patron,
                       viaje=viaje.viaje, i_sube=pos, i_baja=viaje.i_baja)
-        tramos = ([Tramo('pie', 'origen', nuevo.desde, sube - seg, sube, metros=m)] if m else []) + [nuevo] + r.tramos[2:]
+        acc = self.acceso_est[pat['paradas'][pos]]
+        tramos = ([Tramo('pie', 'origen', nuevo.desde, sube - seg, sube, metros=m, acceso=(0, acc))] if m or acc
+                  else []) + [nuevo] + r.tramos[2:]
         return Itinerario(tramos[0].salida, r.llegada, tramos)
 
     def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None):
@@ -612,7 +664,7 @@ class Planificador:
             else:
                 elegidas = elegidas + [andando]
             elegidas = elegidas[:min(n, criterio.MAX_OPCIONES)]
-        return [self.trazar(r, lat_o, lon_o, lat_d, lon_d) for r in elegidas]
+        return [self.con_accesos(self.trazar(r, lat_o, lon_o, lat_d, lon_d)) for r in elegidas]
 
     def _recoger(self, consulta, salida, n, solo_cerca=False):
         """({firma: itinerario}, firmas principales) de la hora pedida y de las salidas siguientes."""
@@ -848,6 +900,11 @@ def a_bordo(it):
     return sum(t.llegada - t.salida for t in it.tramos if t.tipo == 'viaje')
 
 
+def es_euskotren(parada):
+    """True si es una estación de tren de Euskotren (no sus autobuses de Lurraldebus, ni el bus del propio feed)."""
+    return parada.get('operador') == 'euskotren' and any(m != 'bus' for m in parada.get('modos') or ())
+
+
 def es_cercana(it):
     """True si la primera parada (o estación) está a ``criterio.CERCA_M`` o menos por la calle (#486)."""
     return acceso_m(it) * RODEO <= criterio.CERCA_M
@@ -865,10 +922,11 @@ def a_pie_s(it):
 
 def segundos_a_pie(t):
     """Lo que se anda en un tramo a pie: al principio y al final, su duración (por la calle si la hay); en un
-    transbordo, sin el margen para cambiar de vehículo (``MARGEN_TRANSBORDO_S``), que es espera."""
+    transbordo, sin el margen para cambiar de vehículo (``MARGEN_TRANSBORDO_S``), que es espera. Entrar y salir de
+    las estaciones cuenta como andar (#486)."""
     if t.desde == 'origen' or t.hasta == 'destino':
         return t.llegada - t.salida
-    return a_pie(t.metros or 0)
+    return a_pie(t.metros or 0) + sum(t.acceso)
 
 
 def anda_equivalente(it):
