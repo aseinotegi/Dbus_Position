@@ -20,7 +20,7 @@ import unittest
 
 from plataforma.planificador import criterio
 from plataforma.planificador.api import itinerario_json
-from plataforma.planificador.raptor import Planificador, nivel
+from plataforma.planificador.raptor import Planificador
 from plataforma.red_multimodal.red import RODEO, calcular_transbordos
 
 MIRAMON = {'origen': (43.315, -1.956),
@@ -485,89 +485,3 @@ class TestTopoDirecto(unittest.TestCase):
         self.assertEqual(accesos, [('entrar', 'Intxaurrondo', 180), ('salir', 'Kontxa-Zentroa', 180)])
         viaje = next(t for t in j['tramos'] if t['tipo'] == 'viaje')
         self.assertEqual((viaje['salida'], viaje['llegada']), ('10:11', '10:19'))
-
-
-# --- Los umbrales, a los dos lados, con itinerarios hechos a mano -------------------------------------------------
-
-def hecho(sale, llega, ini_m, transbordos=0, final_s=0, linea=1):
-    """Itinerario que sale de casa a ``sale``, anda ``ini_m`` metros por la calle hasta la primera parada, va con
-    ``transbordos`` cambios en la misma parada y anda ``final_s`` segundos al final."""
-    from plataforma.planificador.raptor import Itinerario, Tramo, a_pie
-    recta = ini_m / RODEO
-    sube = sale + a_pie(recta)
-    baja = llega - final_s
-    tramos = [Tramo('pie', 'origen', 'p0', sale, sube, metros=recta)]
-    paso = (baja - sube) / (transbordos + 1)
-    for k in range(transbordos + 1):
-        if k:
-            tramos.append(Tramo('pie', f'p{k}', f'p{k}', round(sube + paso * k), round(sube + paso * k), metros=0))
-        tramos.append(Tramo('viaje', f'p{k}', f'p{k + 1}', round(sube + paso * k), round(sube + paso * (k + 1)),
-                            patron=linea * 10 + k, i_sube=0, i_baja=3))
-    if final_s:
-        tramos.append(Tramo('pie', f'p{transbordos + 1}', 'destino', baja, llega))
-    return Itinerario(sale, llega, tramos)
-
-
-H8 = 8 * 3600
-
-
-def roles(res):
-    return [(r.rol, r) for r in res]
-
-
-class TestNiveles(unittest.TestCase):
-    def test_limites_de_cerca_y_medio(self):
-        self.assertEqual(nivel(hecho(H8, H8 + 1800, criterio.CERCA_M)), 1)
-        self.assertEqual(nivel(hecho(H8, H8 + 1800, criterio.CERCA_M + 2)), 3)
-        self.assertEqual(nivel(hecho(H8, H8 + 1800, criterio.CERCA_M, transbordos=1)), 2)
-        self.assertEqual(nivel(hecho(H8, H8 + 1800, criterio.CERCA_M, transbordos=2)), 4)
-        self.assertEqual(nivel(hecho(H8, H8 + 1800, criterio.CERCA_M + 2, transbordos=1)), 4)
-        self.assertEqual(nivel(hecho(H8, H8 + 1800, criterio.MEDIO_M)), 3)
-        self.assertEqual(nivel(hecho(H8, H8 + 1800, criterio.MEDIO_M + 2)), 4)
-
-    def test_lejos_no_va_primera_si_hay_cerca_con_un_transbordo_en_el_margen(self):
-        from plataforma.planificador.raptor import elegir_roles
-        lejos = hecho(H8, H8 + 1800, 900, linea=1)                                    # nivel 4, la más rápida
-        cerca = hecho(H8, H8 + 1800 + criterio.COMODA_MARGEN_S, 100, transbordos=1, linea=2)
-        self.assertEqual(roles(elegir_roles([lejos, cerca], 3))[0], ('menos_a_pie', cerca))
-
-    def test_fuera_del_margen_la_cercana_sale_detras(self):
-        from plataforma.planificador.raptor import elegir_roles
-        lejos = hecho(H8, H8 + 1800, 900, linea=1)
-        cerca = hecho(H8, H8 + 1800 + criterio.COMODA_MARGEN_S + 60, 100, transbordos=1, linea=2)
-        self.assertEqual(roles(elegir_roles([lejos, cerca], 3)), [('menos_a_pie', lejos), ('cercana', cerca)])
-
-    def test_la_cercana_hasta_30_min_despues_de_la_primera(self):
-        from plataforma.planificador.raptor import elegir_roles
-        lejos = hecho(H8, H8 + 1800, 900, linea=1)
-        justo = hecho(H8, H8 + 1800 + criterio.CERCANA_MARGEN_S, 100, linea=2)
-        tarde = hecho(H8, H8 + 1800 + criterio.CERCANA_MARGEN_S + 60, 100, linea=2)
-        self.assertEqual(roles(elegir_roles([lejos, justo], 3)), [('menos_a_pie', lejos), ('cercana', justo)])
-        self.assertEqual(roles(elegir_roles([lejos, tarde], 3)), [('menos_a_pie', lejos)])
-
-    def test_dos_transbordos_desde_cerca_no_tienen_sitio_reservado(self):
-        from plataforma.planificador.raptor import elegir_roles
-        lejos = hecho(H8, H8 + 1800, 900, linea=1)
-        cadena = hecho(H8, H8 + 1800 + criterio.COMODA_MARGEN_S + 60, 100, transbordos=2, linea=2)
-        self.assertEqual(roles(elegir_roles([lejos, cadena], 3)), [('menos_a_pie', lejos)])
-
-    def test_un_transbordo_desde_cerca_gana_al_directo_si_ahorra_mas_de_9_min_a_pie(self):
-        """Niveles 1 y 2 juntos: el transbordo cuenta 9 min a pie y menos de 1 min de diferencia es empate (decide la
-        llegada). El directo anda 16 min (1 al principio, 15 al final); el transbordo llega 1 min antes."""
-        from plataforma.planificador.raptor import a_pie_s, elegir_roles
-        directo = hecho(H8, H8 + 2400, 80, final_s=15 * 60, linea=1)
-        anda = a_pie_s(directo)
-        for final, gana in ((anda - criterio.TRANSBORDO_AHORRO_S + criterio.EMPATE_A_PIE_S, 'transbordo'),
-                            (anda - criterio.TRANSBORDO_AHORRO_S + criterio.EMPATE_A_PIE_S + 5, 'directo')):
-            transbordo = hecho(H8, H8 + 2340, 0, transbordos=1, final_s=final, linea=2)
-            self.assertEqual(a_pie_s(transbordo), final)
-            primera = elegir_roles([directo, transbordo], 3)[0]
-            self.assertIs(primera, transbordo if gana == 'transbordo' else directo, (final, gana))
-
-    def test_sale_ya_si_sale_al_menos_5_min_antes(self):
-        from plataforma.planificador.raptor import elegir_roles
-        for antes, sale in ((criterio.SALE_YA_ANTES_S, True), (criterio.SALE_YA_ANTES_S - 1, False)):
-            primera = hecho(H8 + 1200, H8 + 3000, 100, linea=1)
-            pronto = hecho(H8 + 1200 - antes, H8 + 3000 - criterio.SALE_YA_AHORRO_S, 420, linea=2)   # anda 4,3 min más
-            res = roles(elegir_roles([primera, pronto], 3))
-            self.assertEqual(res, [('menos_a_pie', primera)] + ([('sale_ya', pronto)] if sale else []), antes)

@@ -176,7 +176,11 @@ def itinerario_json(red, plan, it, origen, destino, con_tiempo_real=True):
     return {'salida': hhmm(it.salida), 'llegada': hhmm(it.llegada), 'duracion_min': round((it.llegada - it.salida) / 60),
             'transbordos': it.transbordos, 'caminando_m': metros_a_pie(it.caminando_m),
             'con_tiempo_real': sum(1 for x in vehiculos if x.get('tiempo_real')), 'vehiculos': len(vehiculos),
-            **a_pie_json(it), 'rol': it.rol, 'alcance': alcance_json(red, it), 'tramos': tramos}
+            **a_pie_json(it), 'rol': it.rol, 'alcance': alcance_json(red, it),
+            # #491: el mismo recorrido más tarde (subiendo y bajando en las mismas paradas), sin repetirlo como opción
+            'siguientes': [{'salida': hhmm(s), 'llegada': hhmm(ll), 'lineas': list(lin)}
+                           for s, ll, lin in (it.siguientes or ())],
+            'tramos': tramos}
 
 
 def a_pie_json(it):

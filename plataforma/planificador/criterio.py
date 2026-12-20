@@ -1,29 +1,31 @@
-"""Criterio «andar lo menos posible» del planificador (#486): qué opciones se enseñan, con qué papel y en qué orden.
+"""Criterio del planificador: qué opciones se enseñan, con qué papel y en qué orden (#486, coste de #491).
 
-Criterio del director (20/12/2026) con sus números de partida; son valores de configuración para ajustarlos con viajes
-reales sin tocar ``raptor.py``. La persona de referencia es alguien a quien le cuesta andar: primero lo que pasa
-cerca y deja cerca, aunque haya que esperar un poco; andar más, o un transbordo, solo si compensa de verdad.
+Criterio del director (20/12/2026, #486) afinado con el coste generalizado de #491 (aprobado por el director el
+20/12/2026 tras comparar con 30 viajes de Google Maps); son valores de configuración para ajustarlos con viajes reales
+sin tocar ``raptor.py``. La persona de referencia es alguien a quien le cuesta andar, pero que no quiere perder media
+hora para ahorrarse dos minutos de paseo.
 
-- **Lo andado manda**, sumando principio, final, transbordos a pie y entrar y salir de las estaciones.
-- Un transbordo cuenta como ``TRANSBORDO_AHORRO_S`` andando: compensa frente a andar si ahorra más que eso a pie.
-- **La primera opción** («menos a pie»), de entre las que llegan como mucho ``COMODA_MARGEN_S`` después de la más
-  rápida, sale de lo que pasa cerca, por niveles: 1, directo desde ``CERCA_M`` o menos; 2, con un transbordo desde
-  ``CERCA_M`` o menos; 3, directo desde ``MEDIO_M`` o menos; 4, el resto. Es la mejor del nivel más bajo que tenga
-  alguna: la que menos anda y, con lo mismo a pie, la que antes llega. Los niveles 1 y 2 se comparan juntos, con el
-  transbordo como ``TRANSBORDO_AHORRO_S`` a pie: el directo desde la puerta que deja a 15 min del destino no gana a un
-  transbordo desde la puerta que deja en él. Una opción que empieza a más de ``MEDIO_M`` nunca va primera si hay otra
-  desde ``CERCA_M`` o menos con como mucho un transbordo dentro del margen.
-- Si la primera empieza a más de ``CERCA_M``, la mejor de las cercanas (niveles 1 y 2) sale siempre detrás
-  («cercana»), si no llega más de ``CERCANA_MARGEN_S`` después.
-- Antes de todo, fuera las opciones peores en todo que otra posible, ir andando incluido: andan lo mismo o más de
-  verdad (calle y estación, sin equivalencias), no tienen menos transbordos y llegan en el mismo minuto o más tarde.
-- Como mucho tres opciones, cada una con un papel distinto: «más rápida» si llega al menos ``MAS_RAPIDA_AHORRO_S``
-  antes que la primera; «sale ya», la que sale al menos ``SALE_YA_ANTES_S`` antes y llega al menos
-  ``SALE_YA_AHORRO_S`` antes que la primera (de varias que salen y llegan casi a la vez, la que menos anda); las dos,
-  solo si lo ganado en la llegada paga lo andado de más (``AHORRO_POR_MIN_ANDADO``);
-  «intermedia», entre la primera y una de esas dos: llega al menos ``CASI_IGUAL_S`` antes que la primera y anda menos
-  que la más rápida elegida. Dos opciones casi iguales (misma línea y parada de subida, o menos de ``CASI_IGUAL_S``
-  de diferencia en la llegada y, además, a pie o en la salida) no salen juntas.
+- **Fuera lo peor en todo**: una opción que anda lo mismo o más, con los mismos transbordos o más, llega en el mismo
+  minuto o más tarde y sale en el mismo minuto o antes que otra posible (ir andando incluido) no se enseña.
+- **La primera opción es la de menor coste**, en minutos:
+  llegada (desde la hora pedida) + ``COSTE_PIE`` × minutos a pie por la calle + ``COSTE_ESTACION`` × minutos de
+  entrar y salir de estaciones + ``COSTE_TRANSBORDO_S`` por transbordo + ``RECARGO_PRIMERA`` × cada minuto andado por
+  la calle hasta la primera parada a partir de ``RECARGO_DESDE_S``. El recargo hace que una parada lejana tenga que
+  ganar mucho para ir primera (Ategorrieta → Boulevard, lunes 17:17: el 13 desde la puerta y no el 5 a 12 min).
+- **La 2.ª y la 3.ª**, por orden de coste, si entran por una de estas puertas:
+  - andan como mucho ``IGUAL_PIE_S`` más que la primera y cuestan como mucho ``MARGEN_COSTE_S`` más;
+  - andan más, pero lo pagan (ganan en la llegada al menos ``AHORRO_POR_MIN_ANDADO`` min por minuto andado de más) y
+    son «más rápida» (llegan ``MAS_RAPIDA_AHORRO_S`` antes) o «sale antes» (salen ``SALE_YA_ANTES_S`` antes que todas
+    las elegidas y llegan ``SALE_YA_AHORRO_S`` antes que la primera);
+  - empate: cuestan como mucho ``EMPATE_COSTE_S`` más que la primera y empiezan a ``MEDIO_M`` o menos (que elija la
+    persona: el Topo desde Loiola frente al bus).
+- **«Cercana»**: si la primera empieza a más de ``CERCA_M``, la mejor (por coste) de las que empiezan a ``CERCA_M`` o
+  menos, con ``CERCANA_TRANSBORDOS`` transbordos como mucho, que llegue como mucho ``CERCANA_MARGEN_S`` después **y
+  ande menos en total que la primera** (si anda más, no es la opción de quien no quiere andar).
+- **Variedad**: el mismo recorrido (mismas líneas desde las mismas paradas) a otra hora no es otra opción, va en las
+  «salidas siguientes» de la que se enseña (``SIGUIENTES_MAX``); dos casi iguales (menos de ``CASI_IGUAL_S`` de
+  diferencia en la llegada y en lo andado) no salen juntas; y nunca tres desde la misma parada (``MISMA_PARADA_MAX``)
+  ni con la misma primera línea (``MISMA_LINEA_MAX``).
 
 Las distancias de este módulo son **por la calle**, como las enseña la API (``Tramo.metros`` × ``RODEO``).
 """
@@ -34,11 +36,8 @@ CERCA_M = 400
 # Tramo medio: hasta 10–12 min, unos 800 m. Un bus que ya había pasado por una parada a esta distancia o menos, y se
 # alcanza en otra más lejana, lleva la explicación («alcance») y se busca el siguiente desde la parada cercana.
 MEDIO_M = 800
-# Un transbordo compensa frente a andar si ahorra más de 9 min a pie
-TRANSBORDO_AHORRO_S = 9 * 60
-# La de menos a pie va primera mientras llegue como mucho 20 min después que la más rápida (ir andando incluido, si
-# dura hasta 30 min: si ningún transporte cabe en el margen, va primero ir andando y, debajo, el mejor transporte si
-# llega como mucho ``CERCANA_MARGEN_S`` después)
+# Ir andando más de ``raptor.ANDAR_SIEMPRE_S`` solo se ofrece si no hay transporte o llega al menos 20 min antes que la
+# primera opción
 COMODA_MARGEN_S = 20 * 60
 # «Más rápida» solo si llega al menos 10 min antes que la primera
 MAS_RAPIDA_AHORRO_S = 10 * 60
@@ -54,23 +53,49 @@ AHORRO_POR_MIN_ANDADO = 0.75
 SALE_YA_ANTES_S = 5 * 60
 # Casi iguales: menos de 3 min de diferencia en la llegada y, además, a pie o en la salida
 CASI_IGUAL_S = 3 * 60
-# Para elegir la primera dentro de su nivel, menos de 1 min de diferencia a pie (unos 75 m) es andar lo mismo: decide
-# la llegada (a Gros, el 33 y el 29 desde Txara II se diferencian en 42 m, y el 33 llega 7 min antes)
-EMPATE_A_PIE_S = 60
 # Como mucho tres opciones, de papeles distintos
 MAX_OPCIONES = 3
-# Niveles para la primera opción: un transbordo desde cerca (nivel 2) va antes que un directo desde el tramo medio
-# (nivel 3); con más transbordos, aunque se empiece cerca, es del nivel 4
-NIVEL_TRANSBORDOS = 1
-# Si la primera empieza a más de ``CERCA_M``, la mejor de las que empiezan cerca con como mucho ``NIVEL_TRANSBORDOS``
-# transbordos sale siempre en la lista («cercana»), mientras no llegue más de 30 min después que la primera. Tiene que
-# pasar de ``COMODA_MARGEN_S``: una cercana dentro de ese margen ya sería la primera. De Loiola a Lasarte, el 37+T1
-# desde 290 m llegaba una hora más tarde que el 28+T1 desde 436 m, andando 2 min menos: no sale
+# La «cercana» admite como mucho un transbordo
+CERCANA_TRANSBORDOS = 1
+# Si la primera empieza a más de ``CERCA_M``, la mejor de las que empiezan cerca con como mucho ``CERCANA_TRANSBORDOS``
+# transbordos sale en la lista («cercana») si anda menos en total que la primera y no llega más de 30 min después. De
+# Loiola a Lasarte, el 37+T1 desde 290 m llegaba una hora más tarde que el 28+T1 desde 436 m: no sale
 CERCANA_MARGEN_S = 30 * 60
-# Ir andando todo el camino va primero si no pasa de 10 min. Hasta ``raptor.ANDAR_SIEMPRE_S`` (30 min) se ofrece en el
-# último hueco; más largo, solo si no hay transporte o llega ``COMODA_MARGEN_S`` antes que la primera (de noche, 43 min
-# a pie frente a esperar al topo de la mañana, #251)
-A_PIE_PRIMERO_S = 10 * 60
+
+# ---------------------------------------------------------------------------------------------- coste (#491)
+# Cada minuto a pie por la calle cuesta como un minuto de viaje; entrar y salir de una estación, medio (es andar, pero
+# a cubierto y sin cuestas)
+COSTE_PIE = 1.0
+COSTE_ESTACION = 0.5
+# Cada transbordo, como 10 min más de viaje
+COSTE_TRANSBORDO_S = 10 * 60
+# Recargo de la primera parada: cada minuto por la calle hasta ella a partir del 5.º cuenta el doble más (2 × encima de
+# ``COSTE_PIE``). Con 1, el 5 a 12 min ganaba al 13 desde la puerta en Ategorrieta → Boulevard (lunes 17:17); con 8
+# (o más) se perdía la Topo + 28 de Bidebieta y el C1 + 13 de Atotxa
+RECARGO_PRIMERA = 2.0
+RECARGO_DESDE_S = 5 * 60
+# Una alternativa que no anda más que la primera (como mucho 1 min) entra si cuesta como mucho 15 min más
+IGUAL_PIE_S = 60
+MARGEN_COSTE_S = 15 * 60
+# Empate: si cuesta como mucho 3 min más que la primera y empieza a ``MEDIO_M`` o menos, que elija la persona
+EMPATE_COSTE_S = 3 * 60
+# Nunca tres opciones desde la misma parada (por nombre) ni con la misma primera línea
+MISMA_PARADA_MAX = 2
+MISMA_LINEA_MAX = 2
+# Salir antes para llegar a la vez: cada minuto que se anda menos paga hasta 2 min de salir antes de casa. Salir 15 min
+# antes para andar 2,4 min menos no se enseña (E1 de #228); salir 3 min antes para andar 3 min menos, sí
+MADRUGAR_POR_MIN_ANDADO_S = 2 * 60
+# Salidas siguientes del mismo recorrido que se dicen con cada opción (``siguientes`` en la API)
+SIGUIENTES_MAX = 3
+# Los directos desde las paradas a ``MEDIO_M`` o menos se buscan aparte (RAPTOR solo guarda la llegada más temprana con
+# cada número de transbordos y perdía el 33 desde la esquina que llega 2 min después que el Topo, #491 F3)
+DIRECTOS_M = 800
+# La salida siguiente de la línea desde la parada cercana (``alcance``) solo si sale como mucho 1 h después: para las
+# 08:15 aparecía un 33 de las 22:41 (#491 F4)
+SIGUIENTE_MAX_S = 60 * 60
+# Ir andando todo el camino hasta ``raptor.ANDAR_SIEMPRE_S`` (30 min) compite por coste con el transporte; más largo,
+# solo si no hay transporte o llega ``COMODA_MARGEN_S`` antes que la primera (de noche, 43 min a pie frente a esperar al
+# topo de la mañana, #251)
 
 # Entrar y salir de las estaciones (decisión del director, 20/12): en todas las de Euskotren (el Topo) se suman 3 min
 # de la calle al andén al entrar y 3 min del andén a la calle al salir («es mejor llegar 2 minutos antes que perder un

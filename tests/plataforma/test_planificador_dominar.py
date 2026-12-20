@@ -722,5 +722,6 @@ class TestAndarPrimeroYElTransporteDebajo(unittest.TestCase):
     def test_amara_hospital_andar_y_el_28_debajo(self):
         red, plan, res = consultar(AMARA_HOSPITAL)
         roles = resumen(plan, res)
-        self.assertEqual([x[:2] for x in roles], [('a_pie', ''), ('menos_a_pie', '28')], roles)
+        # #491: ir andando cuesta menos y va primero; el 28, que anda menos, debajo («intermedia»: ni llega ni sale antes)
+        self.assertEqual([x[:2] for x in roles], [('a_pie', ''), ('intermedia', '28')], roles)
         self.assertLessEqual(res[1].llegada - res[0].llegada, criterio.CERCANA_MARGEN_S)
