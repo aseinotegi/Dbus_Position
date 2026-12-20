@@ -421,5 +421,13 @@ class TestEmpateYMargen(unittest.TestCase):
         self.assertEqual(res, [('menos_a_pie', 'L0')])
 
 
+class TestTresPapeles(unittest.TestCase):
+    def test_sale_ya_solo_si_sale_antes_que_las_demas(self):
+        """L0 a 50 m llega a las 9:00 (menos a pie); L1 a 600 m sale a las 8:15 y llega a las 8:40 (más rápida); L2 a
+        450 m sale a las 8:20 y llega a las 8:50: no es «sale ya» (sale después que L1) sino la intermedia."""
+        res = opciones_lineal([50, 600, 450], [(hm(8, 30), hm(9, 0)), (hm(8, 15), hm(8, 40)), (hm(8, 20), hm(8, 50))])
+        self.assertEqual(res, [('menos_a_pie', 'L0'), ('mas_rapida', 'L1'), ('intermedia', 'L2')])
+
+
 if __name__ == '__main__':
     unittest.main()

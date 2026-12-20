@@ -957,7 +957,8 @@ def elegir_roles(candidatas, n):
        ``COMODA_MARGEN_S`` después de la más rápida; con lo mismo a pie (``EMPATE_A_PIE_S``), la de menor
        ``coste_andar``.
     2. «mas_rapida», si llega al menos ``MAS_RAPIDA_AHORRO_S`` antes que la primera.
-    3. «sale_ya», la que sale antes, si llega al menos ``SALE_YA_AHORRO_S`` antes que la primera.
+    3. «sale_ya», la que sale antes que todas las elegidas, si llega al menos ``SALE_YA_AHORRO_S`` antes que la
+       primera.
     4. «intermedia», entre la primera y una más rápida ya elegida: la de menor ``coste_andar`` que llega al menos
        ``CASI_IGUAL_S`` antes que la primera, después que la más rápida elegida y andando menos que ella.
 
@@ -982,22 +983,27 @@ def elegir_roles(candidatas, n):
         # no anda más (o igual) que otra elegida que llega igual o antes
         return not any(e.llegada <= r.llegada and anda_equivalente(e) <= anda_equivalente(r) for e in elegidas)
     antes = [r for r in candidatas if r.llegada < primera.llegada]
-    rapidas = [r for r in antes if r.llegada <= primera.llegada - criterio.MAS_RAPIDA_AHORRO_S]
+
+    def rapidas():
+        return [r for r in antes if r.llegada <= primera.llegada - criterio.MAS_RAPIDA_AHORRO_S]
+
+    def sale_ya():                              # antes que todas las ya elegidas (la más rápida puede salir antes)
+        return [r for r in antes if r.salida < min(e.salida for e in elegidas)
+                and r.llegada <= primera.llegada - criterio.SALE_YA_AHORRO_S]
+
+    def intermedia():                           # entre la primera y la más rápida de las otras elegidas
+        if len(elegidas) < 2:
+            return []
+        otra = min(elegidas[1:], key=lambda e: e.llegada)
+        return [r for r in antes if otra.llegada <= r.llegada <= primera.llegada - criterio.CASI_IGUAL_S
+                and anda_equivalente(r) < anda_equivalente(otra)]
     for rol, grupo, clave in (
             ('mas_rapida', rapidas, lambda r: (r.llegada, anda_equivalente(r))),
-            ('sale_ya', [r for r in antes if r.salida < primera.salida
-                         and r.llegada <= primera.llegada - criterio.SALE_YA_AHORRO_S],
-             lambda r: (r.salida, r.llegada, anda_equivalente(r))),
-            ('intermedia', None, lambda r: (coste_andar(r, salida), r.llegada))):
+            ('sale_ya', sale_ya, lambda r: (r.salida, r.llegada, anda_equivalente(r))),
+            ('intermedia', intermedia, lambda r: (coste_andar(r, salida), r.llegada))):
         if len(elegidas) >= n:
             break
-        if grupo is None:                       # intermedia: entre la primera y la más rápida de las otras elegidas
-            if len(elegidas) < 2:
-                break
-            otra = min(elegidas[1:], key=lambda e: e.llegada)
-            grupo = [r for r in antes if otra.llegada <= r.llegada <= primera.llegada - criterio.CASI_IGUAL_S
-                     and anda_equivalente(r) < anda_equivalente(otra)]
-        for r in sorted(grupo, key=clave):
+        for r in sorted(grupo(), key=clave):
             if admisible(r):
                 r.rol = rol
                 elegidas.append(r)
