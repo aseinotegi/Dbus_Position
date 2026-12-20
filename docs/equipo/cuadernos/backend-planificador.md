@@ -20,7 +20,6 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **Sin peores en todo** (`sin_peores`, #252): fuera A si B sale igual o después, llega igual o antes, sin más
   transbordos, y A no ahorra 5 min a pie **por transbordo de más** (Egia → Lasarte: 2 más por 7 min). Horas en
   minutos, como se ven. Antes de recortar a `n`; las de andar poco que se irían se retrasan antes de juzgarlas.
-
 - **Subir y bajar cerca** (#474): tras cada `_buscar`, `subir_cerca` (mismo viaje, parada que menos se anda,
   alcanzable desde la hora pedida, `salida_min`) y `bajar_cerca` (salvo que la otra llegue 5 min antes o más de lo
   que se ahorra a pie, `BAJAR_ANTES_S`). Cambiaba 6 de cada 10 consultas de una muestra; una de cada tres andaba de más.
@@ -31,16 +30,12 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   avanzaba (se perdía el 29). La poda por `mejor[s]` también oculta bajadas que llegan antes.
 - **Podar la espera dentro de `_buscar` deja sin opciones** (#251): cada parada guarda solo la llegada más temprana;
   la posterior que enlazaría no existe y el bucle de `opciones` se corta (de 40 a 50 sin opción de 400).
-- **Comparar horas al segundo** (#252): «9 › 40 › T1» salía 12 s después del T1 y no era «peor». Y un
-  `str.replace` cambió también la línea igual de `gemela`: comprobar el diff tras cada sustitución.
-- **RAPTOR solo optimiza llegada y transbordos**: lo que anda menos y llega después sale de «andando poco».
+- **Comparar horas al segundo** (#252): «9 › 40 › T1» salía 12 s después del T1 y no era «peor».
 - **Un filtro que quita opciones juzga las de andar poco ya retrasadas, y lleva su prueba** (#252, bloqueo del
   revisor): sin retrasar, Donostizarra → Kursaal perdía su mejor opción y ninguna prueba lo veía. Si una red real
   no reproduce el caso, fijar las búsquedas (`_planificar`) en la prueba y comprobarla con la mutación `if False:`.
 - **Dominancia y cadenas.** Si cualquier opción puede descartar a otra, una opción ya descartada se lleva por delante
   a otra mejor (la 29 quitaba a T1+28). Solo descartan las que se quedan, en orden `(coste, llegada, -salida)` (#224).
-- **El corte `n + 2`** cuenta solo la búsqueda principal; con las de andar poco se perdían salidas (viaje 4, #228).
-- **La regla de rodeo castiga la red radial de Dbus**: «36 al centro y 8 de vuelta» vale si ahorra un paseo (#224).
 - **`cercanas()` lee `RADIO_ACCESO_M` al llamarla**: un valor por defecto en la firma se congela al importar.
 - **Reloj en las pruebas (#214)**: la API decide «hoy» en Madrid y el servicio con `date.today()` (UTC en la CI).
   Toda prueba con fecha usa `test_reloj_fijo.fijar(test, instante_con_zona, (servicio,), solo_datetime=(api,))`;
@@ -50,15 +45,23 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 ## Paseos por la calle (#255)
 - `pie.py`: grafo peatonal del extracto (arrays, componente mayor, ~49 MB, 80 s y 200 MB de pico al construirlo una
   vez por semana), en `datos/calles/`; `pie.Calles` lo comparte con todos los `Planificador` (puede llegar después).
-- `Tramo.metros` sigue siendo la **recta equivalente** (`a_pie(metros)` = tiempo): los umbrales no cambian. La API
-  muestra `metros × RODEO` (cuadra con los minutos) y `trazado` solo si lo hay.
-- Paseo corto: recta × 1,3 salvo `desvio()` (×1,25 **y** +150 m); > 15 min, la calle pero nunca menos que la recta:
-  acortarlos cambió opciones buenas (Fanderia, viaje 7). Sin el +150 m, a 0 m de la estación se perdía el tren (viaje 9).
-- Pegar a la calle solo al nodo más cercano metía rodeos falsos en avenidas con dos calzadas (`CRUZAR_M`) y en
-  andenes Q1/Q2 pegados a vías distintas: las paradas de un lugar a ≤ 60 m comparten acceso (`pie.hermanas`; Morlans
-  → Amara salía por 1,4 km, CAMBIOS del probador en #259). Medir con `--calles` y `andenes.py` del probador.
+- `Tramo.metros` es la **recta equivalente** (`a_pie(metros)` = tiempo); la API muestra `metros × RODEO` y `trazado`.
+- Paseo corto: recta × 1,3 salvo `desvio()` (×1,25 **y** +150 m); > 15 min, la calle pero nunca menos que la recta.
+- Pegar a la calle solo al nodo más cercano metía rodeos falsos (dos calzadas, `CRUZAR_M`; andenes Q1/Q2): las
+  paradas de un lugar a ≤ 60 m comparten acceso (`pie.hermanas`, CAMBIOS del probador en #259).
 - **Un fichero derivado que no se carga se aparta (`.corrupto`) y se rehace en la misma pasada, y se valida al
   cargarlo** (longitudes, índices, nada al final). Toda consulta al grafo cae a la recta si falla (bloqueo en #259).
+
+## Días y medianoche (#480)
+- **Regla única: «hoy» es el día del reloj en Madrid y cada salida va en el día del reloj en que ocurre.** El horario
+  de línea de D = salidas < 24:00 del servicio D + las ≥ 24:00 del de D-1 (`@ayer`); las «24:04» de D son de D+1.
+  Igual lo modele el operador como «24:04» del sábado (Euskotren, Dbus) o «00:34» del domingo (búhos). `VERSION` 2.
+- El salto de la T1 a las 00:03 (#479) era la **caché del navegador** («hoy» sin fecha, de antes de medianoche): el
+  servidor daba lo mismo cada minuto. Mirar primero qué guarda el cliente.
+- `/api/v1/horario`: «hoy» con `datetime.now(LOCAL)`, como `planificar`, y lo devuelve en `hoy`. Contra «Ir»: el plan
+  no mira más de `VENTANA_PLAN_S` del día siguiente; sin opción, el horario tampoco tiene nada antes.
+- Dbus pone las últimas salidas de la noche (9 a las «00:00», viernes y sábado) en el mismo día de servicio con hora
+  00:00 en vez de 24:00; los búhos B, en el día siguiente. Sin arreglar (está en `red_multimodal/gtfs.py`).
 
 ## Buscador de lugares (#235)
 - Misma escala en `paradas.buscar` y `callejero.buscar`; fuera de `INTERES` no existe; cambiar lo indexado sube `VERSION`.
@@ -69,12 +72,9 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - Red fija del 14/12/2026 (huellas en `referencia_viajes.json`), ZIP por huella o `--descargar`; Maps, en minutos.
 - **PELIGRO: nunca escribir ningún ZIP en `…/red/gtfs/<carpeta>/`.** `ultimo_por_carpeta` ordena por nombre: uno
   que ordene después de `AAAAMMDD-…` congela la red de producción sin aviso (bloqueo del revisor en #228).
-- Medir una rama sin tocar `raptor.py`: `git show origin/<rama>:plataforma/planificador/raptor.py > /tmp/x.py` y
-  después `python -m plataforma referencia --raptor nombre=/tmp/x.py`. Con `--red` se reutiliza la red ya construida.
 
 ## Errores que no se repiten
 - Prueba con el reloj sin fijar (#214), o repetida «en los cambios de hora» sin una mutación que la haga fallar: 30
   de 36 no detectaban nada (bloqueo del revisor en #243).
-- Cambiar un umbral sin la batería (#228) y 400 consultas de laborable y domingo, «ningún viaje peor que en main».
 - «Falla antes» frente a main no sirve para un fallo que solo existió en la rama (las gemelas de #224): se demuestra
   frente al commit anterior de la rama y se dice así en el PR.

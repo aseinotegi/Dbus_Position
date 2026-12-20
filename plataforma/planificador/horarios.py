@@ -14,8 +14,9 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2                  # 2: salidas por día del reloj (#480); la 1 las agrupaba por día de servicio
 DIAS = 7                     # hoy y los seis siguientes
+MINUTOS_DIA = 24 * 60
 REDUCIDO = 0.75              # menos de este porcentaje de las salidas de su día más completo: «servicio reducido»
 
 
@@ -25,13 +26,15 @@ def extraer(red):
     Cada sentido (por destino, como la ficha de la línea) trae las paradas de su recorrido principal con las horas de
     salida de todos sus viajes, en minutos; la última parada no lleva horas (allí no se sale).
 
-    Solo cuentan los viajes de ese día de servicio, como en los horarios de los operadores: los nocturnos de la víspera
-    que la red incluye (``@ayer``, horas negativas) pertenecen al horario del día anterior, donde salen al final."""
+    **Regla del día (#480): una salida es del día del reloj en que ocurre**, de 00:00 a 23:59 en Madrid, como la ve
+    quien mira la pantalla. Entran las de los viajes de ese día de servicio antes de las 24:00 y las de los nocturnos
+    de la víspera que pasan de las 24:00 (``@ayer``, que la red ya trae desplazados -24 h); las de 24:00 en adelante
+    de este día son del día siguiente y salen allí. Así cada salida aparece una sola vez en la fila de días, igual
+    lo modele el operador como «24:04» del sábado (Euskotren, Dbus) o como «00:34» del domingo (búhos), y coincide
+    con la ficha de parada y con «Ir» a esa misma hora. ``viajes`` cuenta los que salen alguna vez ese día."""
     por_linea = defaultdict(list)
     for p in red['patrones']:
-        viajes = [v for v in p['viajes'] if not str(v.get('id', '')).endswith('@ayer')]
-        if viajes:
-            por_linea[(p['operador'], p['linea'])].append(dict(p, viajes=viajes))
+        por_linea[(p['operador'], p['linea'])].append(p)
     lineas = {}
     for (operador, linea), patrones in por_linea.items():
         por_destino = defaultdict(list)
@@ -39,19 +42,29 @@ def extraer(red):
             por_destino[p['destino']].append(p)
         sentidos = []
         for destino, grupo in por_destino.items():
-            principal = max(grupo, key=lambda p: (len(p['viajes']), len(p['paradas'])))
-            final = principal['paradas'][-1]
             horas = defaultdict(set)
-            for p in grupo:
+            usados = defaultdict(int)                                 # patrón -> viajes que salen hoy
+            for i, p in enumerate(grupo):
                 for v in p['viajes']:
+                    sale = False
                     for pos, pid in enumerate(p['paradas'][:-1]):
                         if v.get('sube') and not v['sube'][pos]:
                             continue                                  # solo para bajar
-                        horas[pid].add(int(v['salidas'][pos]) // 60)
+                        minuto = int(v['salidas'][pos]) // 60
+                        if 0 <= minuto < MINUTOS_DIA:                 # del reloj de este día (regla de arriba)
+                            horas[pid].add(minuto)
+                            sale = True
+                    usados[i] += sale
+            if not usados or not any(usados.values()):
+                continue                                              # ningún viaje sale este día
+            principal = grupo[max(range(len(grupo)), key=lambda i: (usados[i], len(grupo[i]['paradas'])))]
+            final = principal['paradas'][-1]
             sentidos.append({
-                'destino': destino, 'viajes': sum(len(p['viajes']) for p in grupo),
+                'destino': destino, 'viajes': sum(usados.values()),
                 'paradas': [[pid, red['paradas'][pid]['nombre'], [] if pid == final else sorted(horas.get(pid, ()))]
                             for pid in principal['paradas']]})
+        if not sentidos:
+            continue
         sentidos.sort(key=lambda s: -s['viajes'])
         lineas[f'{operador}:{linea}'] = {'nombre': patrones[0].get('nombre') or '', 'sentidos': sentidos}
     return {'version': VERSION, 'fecha': red['fecha'], 'lineas': lineas}

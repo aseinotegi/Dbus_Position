@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Los horarios de línea van por el día del reloj (0.99.2, #482)
+
+backend-planificador, orden #480. Lo de la T1 (los trenes de 03:04 a 06:34 que desaparecían al pasar de las 00:02 a las 00:03) era sobre todo del navegador, que guardaba «hoy» sin fecha: lo arregla #483. Aquí se añade la regla de día del reloj, el campo `hoy` en /api/v1/horario y `horarios.VERSION` 2. Hallazgo para el director: Lurraldebus y los urbanos publican el 25/12, el 1/1 y el 6/1 como laborables, y siete de ellos acaban su calendario el 31/12. Corrección a la entrada de 0.99.1: el riesgo de una previsión con 24 h de error en los viajes de las 00:00 de Dbus (Q44, punto b) sigue **sin comprobar**; no se ha medido si salen en `posiciones` y `previsiones`.
+
 ## 19/12/2026 — A medianoche, la ficha de parada enseña los búhos y el último bus (0.99.1, #481)
 
 backend-datos, orden #480 (noche con revisor y probador). Pasaba desde el primer commit (27/11, 35ba2f3). Revisor 1 abrió Q44: la regla «arranque antes de las 00:01 = 24:00» sale de leer los datos de Dbus del 19/12; el riesgo de previsión con 24 h de error no se da (Dbus no publica en tiempo real los viajes de las 00:00). Al mirarlo salió otro fallo, anterior y de la zona de modelos: los viajes de las 23:30–23:55 reciben la fecha del día siguiente tras medianoche y su retraso sale con −24 h (#484, para que lo marque el director).
