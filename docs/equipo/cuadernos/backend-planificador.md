@@ -4,7 +4,7 @@ Planificador de viajes (`plataforma/planificador/raptor.py`, RAPTOR sobre `plata
 líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 
 ## Cambios recientes y su porqué
-- **Radio de acceso único de 900 m en línea recta** (#224). Espera de transbordo ≤ 60 min (#251). A pie ≤ 30 min compite.
+- **Acceso: 900 m en línea recta** (#224). Espera de transbordo ≤ 60 min (#251). A pie ≤ 30 min compite por coste.
 - **Coste generalizado** (#491, sustituye a los niveles de #486; valores en `criterio.py`): primera = menor
   `coste_opcion` (llegada + pie + estación × 0,5 + 10 min/transbordo + 2 × lo andado hasta la 1.ª parada desde el
   5.º min). 2.ª y 3.ª en `elegir_opciones`: margen de 15 min si no andan más, pagar lo andado (0,75) siendo más
