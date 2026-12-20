@@ -26,8 +26,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 
 ## Trampas
 - **El coste solo mira la llegada: salir 15 min antes para andar 2 min menos salía primero** (E1 de #228, al meter
-  las válidas sin depurar en #491). `sin_madrugar` compara costes con medio minuto por minuto de salir antes; con
-  minutos a pie sin coste, el transbordo pesaba de más y se perdía el 9 + 5 frente al 5 a 1,1 km (#491).
+  las válidas sin depurar en #491). `sin_madrugar` compara costes (medio minuto por minuto de salir antes, desde 5
+  min): con minutos a pie se perdía el 9 + 5 frente al 5 a 1,1 km; con menos de 5 min, el 33 del F3 (#491).
 - **Todo lo que se busca «a partir de» necesita tope**: directos y salidas siguientes de las 20:22 para las 08:15, y
   el 33 de las 22:41 de `_siguiente_desde` (F4). Tope `SIGUIENTE_MAX_S` (#491).
 - **#474 no cubrió #486 porque el criterio no estaba en las pruebas**: probaban el mecanismo (mismo bus, parada más

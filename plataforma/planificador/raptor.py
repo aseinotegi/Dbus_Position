@@ -942,14 +942,16 @@ def sin_gemelas(itinerarios):
 
 def madruga(o, r):
     """True si ``r`` sobra al lado de ``o`` (#224 con el coste de #491): ``o`` sale después, no llega más tarde, no tiene
-    más transbordos y ``r`` cuesta más (``coste_opcion``) contando cada minuto que hace salir antes como
-    ``criterio.COSTE_SALIR_ANTES``. Salir 15 min antes para andar 2,4 min menos, no (E1 de #228); salir 2 min antes con
-    un transbordo más para andar 2,4 min menos, tampoco (Irun → Hondarribia); salir 3 min antes para andar 3 min menos
-    desde la misma parada, sí (el 29 frente al 33 en Txara II), y salir 5 min antes con un transbordo para no andar
-    1,1 km, también (el 9 + 5 frente al 5 desde Urbieta)."""
+    más transbordos y ``r`` cuesta más (``coste_opcion``), contando, si sale al menos ``criterio.MADRUGAR_DESDE_S``
+    antes, cada minuto de salir antes como ``criterio.COSTE_SALIR_ANTES``. Salir 15 min antes para andar 2,4 min menos,
+    no (E1 de #228); salir 2 min antes con un transbordo más para andar 2,4 min menos, tampoco (Irun → Hondarribia);
+    salir 1,6 min antes desde la esquina y llegar 1,5 min después que el Topo costando lo mismo, sí (Benta Berri →
+    Intxaurrondo, #491 F3), y salir 5 min antes con un transbordo para no andar 1,1 km, también (Egia → Antiguo)."""
     if not (o.salida > r.salida and o.llegada <= r.llegada and o.transbordos <= r.transbordos):
         return False
-    return coste_opcion(r, 0) + criterio.COSTE_SALIR_ANTES * (o.salida - r.salida) / 60 > coste_opcion(o, 0)
+    antes = o.salida - r.salida
+    salir = criterio.COSTE_SALIR_ANTES * antes / 60 if antes >= criterio.MADRUGAR_DESDE_S else 0
+    return coste_opcion(r, 0) + salir > coste_opcion(o, 0)
 
 
 def sin_madrugar(itinerarios):

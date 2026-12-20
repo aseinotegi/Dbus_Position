@@ -98,8 +98,8 @@ class TestDominadas(unittest.TestCase):
 
 class TestMadrugar(unittest.TestCase):
     def test_salir_antes_para_andar_menos_solo_si_compensa(self):
-        """Cada minuto de salir antes cuesta ``COSTE_SALIR_ANTES``: salir 15 min antes para andar 2,4 min menos sobra
-        (E1 de #228); salir 3 min antes para andar 3 min menos, no (el 29 y el 33)."""
+        """Saliendo al menos ``MADRUGAR_DESDE_S`` antes, cada minuto cuesta ``COSTE_SALIR_ANTES``: salir 15 min antes para
+        andar 2,4 min menos sobra (E1 de #228); salir 3 min antes para andar 3 min menos, no (el 29 y el 33)."""
         from plataforma.planificador.raptor import madruga, sin_madrugar
         tarde = hecho(H8 + 15 * MIN, H8 + 60 * MIN, 5 * MIN, linea=1)
         pronto = hecho(H8, H8 + 60 * MIN, round(2.6 * MIN), linea=2)
@@ -110,6 +110,17 @@ class TestMadrugar(unittest.TestCase):
         limite = round(3 * MIN / criterio.COSTE_SALIR_ANTES)         # 3 min andados de menos pagan 6 de salir antes
         self.assertFalse(madruga(hecho(H8 + limite, H8 + 60 * MIN, 5 * MIN), hecho(H8, H8 + 60 * MIN, 2 * MIN)))
         self.assertTrue(madruga(hecho(H8 + limite + 1, H8 + 60 * MIN, 5 * MIN), hecho(H8, H8 + 60 * MIN, 2 * MIN)))
+
+    def test_con_menos_de_5_min_decide_el_coste(self):
+        """Benta Berri → Intxaurrondo (F3): el 33 desde la esquina sale 1,5 min antes que el Topo y llega 2 min después
+        andando 3,5 min menos; cuesta medio minuto menos y se queda. Si costara más, sobraría."""
+        from plataforma.planificador.raptor import madruga
+        topo = hecho(H8 + 3 * MIN, H8 + 25 * MIN, 7 * MIN, linea=1)
+        bus = hecho(H8 + 90, H8 + 27 * MIN, round(3.5 * MIN), linea=33)
+        self.assertLess(coste_opcion(bus, H8), coste_opcion(topo, H8))
+        self.assertFalse(madruga(topo, bus))
+        lento = hecho(H8 + 90, H8 + 33 * MIN, round(3.5 * MIN), linea=33)
+        self.assertTrue(madruga(topo, lento))
 
     def test_un_transbordo_para_no_andar_1_km_no_madruga(self):
         """Egia → Antiguo: el 9 + 5 desde 146 m sale 5 min antes y llega con el 5 desde Urbieta (1,1 km): se queda."""
