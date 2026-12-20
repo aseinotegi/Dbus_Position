@@ -156,7 +156,7 @@ const EU = {
   'Ver el primero del día siguiente': 'Hurrengo eguneko lehena ikusi', 'Elige desde dónde sales.': 'Aukeratu nondik irtengo zaren.',
   'Esa hora ya ha pasado hoy. Te enseñamos mañana.': 'Ordu hori gaur pasatu da. Biharkoa erakusten dizugu.', 'Preparando ese día…': 'Egun hori prestatzen…',
   '1 opción': '1 aukera', '{n} opciones': '{n} aukera', 'No hay viajes ese día a partir de esa hora.': 'Ez dago bidaiarik egun horretan ordu horretatik aurrera.',
-  '(+1 día)': '(+1 egun)', 'desde {p}': '{p} geltokitik', 'llegas {h}': 'iritsiera {h}',
+  '(+1 día)': '(+1 egun)', 'desde {p}': 'abiapuntua, {p}', 'llegas {h}': 'iritsiera {h}',
   // La fila de cada opción (#234). Euskera pendiente de revisión humana (B6).
   'Llega antes': 'Lehenago iristen da', 'Sin transbordo': 'Aldaketarik gabe', 'Menos transbordos': 'Aldaketa gutxiago', 'A pie': 'Oinez',
   'Sal a las {h}': 'Irteera {h}', 'Hora de salir pasada': 'Irteera-ordua igarota', 'Hora de salir pasada.': 'Irteera-ordua igarota.', 'Actualizar. Hay opciones con la hora de salir pasada': 'Eguneratu. Irteera-ordua igarota duten aukerak daude', 'Actualizar': 'Eguneratu', 'Algunas opciones ya no dan tiempo.': 'Aukera batzuek ez dute denborarik ematen jada.', '{h} h {m} min': '{h} h {m} min', '{h} h': '{h} h',

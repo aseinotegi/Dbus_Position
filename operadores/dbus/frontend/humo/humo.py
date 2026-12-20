@@ -101,7 +101,7 @@ SALIDAS = {
 
 # Modo repetición (simulación): el bus va por un recorrido (se mueve a lo largo de él) y hay marcador de aciertos
 _ERR = {'n': 12, 'error_medio_s': 40, 'dentro_2min': 0.8}
-GRABACION = {'es': 'Buses del mapa: grabación del', 'eu': 'Mapako autobusak:', 'en': 'Map buses: recorded on'}   # la franja empieza por lo grabado
+GRABACION = {'es': 'Buses del mapa grabados el', 'eu': 'Mapako autobusak,', 'en': 'Map buses recorded on'}   # la franja empieza por lo grabado
 SIMULACION = {
     'modo': 'simulacion', 'etiqueta': 'Simulación con prueba', 'ritmo': 10, 'reloj_utc': GPS, 'rondas_total': 5,
     'simulacion': {'inicio_utc': '2026-12-14T06:30:00Z', 'fin_utc': '2026-12-14T09:30:00Z', 'vuelta': 2, 'marcador': {
@@ -869,7 +869,7 @@ def comprobar_pila(pag, lengua, capturas=None):
         return ['Pila: dos paradas de operadores distintos en el mismo punto no salen como una pila']
     if abs(pila['w'] - 44) > .5 or abs(pila['h'] - 44) > .5:
         fallos.append(f'Pila: la caja tocable mide {pila["w"]:.0f}×{pila["h"]:.0f} y debe medir 44×44')
-    if not re.search(r'(2 paradas aquí|2 geltoki hemen|2 stops here): Plaza Pila, Plaza Pila', pila['etiqueta']):
+    if not re.search(r'(2 paradas aquí|2 geltoki hemen|2 stops here), Plaza Pila, Plaza Pila', pila['etiqueta']):
         fallos.append(f'Pila: etiqueta accesible inesperada ({pila["etiqueta"]!r})')
     if ev("document.querySelectorAll('.icono-parada:not(.pila)[title=\"Plaza Pila\"]').length"):
         fallos.append('Pila: además de la pila salen marcas sueltas de sus paradas')
