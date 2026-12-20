@@ -23,10 +23,10 @@ export const navegadorActual = () => navegadorWeb(globalThis.navigator?.userAgen
 export function pasosAjustes(plataforma, nav = { tipo: 'otro' }) {
   if (plataforma === 'android') return t('Ajustes › Aplicaciones › Garaiz › Permisos › Ubicación');
   if (plataforma === 'ios') return t('Ajustes › Privacidad y seguridad › Localización › Garaiz');
-  if (nav.tipo === 'ios-safari') return t('aA › Ajustes del sitio web › Ubicación › Permitir (si no ves aA, abre antes el menú ⋯). Si no funciona: Ajustes › Privacidad y seguridad › Localización › Sitios web de Safari');
+  if (nav.tipo === 'ios-safari') return t('aA › Ajustes del sitio web › Ubicación › Permitir (si no ves aA, abre antes el menú ⋯). Si no funciona, Ajustes › Privacidad y seguridad › Localización › Sitios web de Safari');
   if (nav.tipo === 'ios-app') return t('Ajustes › Privacidad y seguridad › Localización › {app}', { app: nav.app });
   if (nav.tipo === 'mac-safari') return t('Safari › Ajustes › Sitios web › Ubicación › Permitir');
-  if (nav.tipo === 'android-chrome') return t('⋮ › Configuración › Configuración de sitios › Ubicación › Bloqueados: este sitio › Permitir');
+  if (nav.tipo === 'android-chrome') return t('⋮ › Configuración › Configuración de sitios › Ubicación › Bloqueados › este sitio › Permitir');
   return t('Icono a la izquierda de la dirección › Ubicación › Permitir');
 }
 

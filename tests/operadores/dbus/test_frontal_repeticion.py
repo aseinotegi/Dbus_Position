@@ -46,9 +46,9 @@ console.log(JSON.stringify({
 }));
 """
 
-ACLARACION = {'es': 'Horas y viajes: de ahora', 'eu': 'Orduak eta bidaiak: oraingoak', 'en': 'Times and trips: current'}
-GRABACION = {'es': 'Buses del mapa: grabación del lun. 14/12, 08:12 (×10)', 'eu': 'Mapako autobusak: al. 14/12, 08:12ko grabazioa (×10)',
-             'en': 'Map buses: recorded on Mon 14/12 at 08:12 (×10)'}
+ACLARACION = {'es': 'Horas y viajes de ahora', 'eu': 'Oraingo orduak eta bidaiak', 'en': 'Current times and trips'}
+GRABACION = {'es': 'Buses del mapa grabados el lun. 14/12 a las 08:12 (×10)', 'eu': 'Mapako autobusak, al. 14/12, 08:12ko grabazioa (×10)',
+             'en': 'Map buses recorded on Mon 14/12 at 08:12 (×10)'}
 DIRECTO = {'es': 'en directo', 'eu': 'zuzenean', 'en': 'live'}
 GRABADO = {'es': 'grabación', 'eu': 'grabazioa', 'en': 'recording'}   # la palabra de lo grabado
 # Trozos del marcador que antes salían siempre en castellano

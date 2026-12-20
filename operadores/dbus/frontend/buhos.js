@@ -28,7 +28,7 @@ export function proximoServicio(l, hoy) {
 
 export function textoProximo(l, hoy) {
   const f = proximoServicio(l, hoy);
-  return f ? t('Próximo servicio: {d}', { d: textoDia(f, hoy) }) : '';
+  return f ? t('Próximo servicio, {d}', { d: textoDia(f, hoy) }) : '';
 }
 
 // Ficha de un búho que hoy no circula: el servidor da la del próximo día con servicio y `servicio_hoy: false` con su `fecha`

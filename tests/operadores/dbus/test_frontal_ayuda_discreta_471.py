@@ -51,7 +51,7 @@ p?.f();
 r.trasPlazo = 'data-sin-ayuda' in contenedor.attrs;
 const ctx = {}; vm.createContext(ctx);
 vm.runInContext(['i18n-eu.js', 'i18n-en.js'].map((f) => fs.readFileSync(dir + '/' + f, 'utf8')).join('\n') + '\nglobalThis.__d = { eu: EU, en: EN };', ctx);
-r.corta = { eu: ctx.__d.eu['Flechas: mover · + −: zoom'] ?? null, en: ctx.__d.en['Flechas: mover · + −: zoom'] ?? null };
+r.corta = { eu: ctx.__d.eu['Flechas para mover · zoom + −'] ?? null, en: ctx.__d.en['Flechas para mover · zoom + −'] ?? null };
 console.log(JSON.stringify(r));
 process.exit(0);
 """
@@ -85,7 +85,7 @@ class TestAyudaDiscreta471(unittest.TestCase):
         corta = re.search(r'<span class="ayuda-corta">([^<]+)</span>', html)
         self.assertIsNotNone(corta, 'falta la frase corta')
         self.assertLessEqual(len(corta.group(1)), 30)
-        self.assertEqual(self.s['corta'], {'eu': 'Geziak: mugitu · + −: zooma', 'en': 'Arrows: move · + −: zoom'})
+        self.assertEqual(self.s['corta'], {'eu': 'Geziekin mugitu · zooma + −', 'en': 'Arrows to move · zoom + −'})
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertRegex(css, r'@media \(max-width: 899px\) \{\s*\.mapa-ayuda \.ayuda-larga \{ display: none; \}\s*\.mapa-ayuda \.ayuda-corta \{ display: inline; white-space: nowrap; \}')
         self.assertIn('#mapa[data-sin-ayuda]:focus-visible:not([data-puntero]) ~ .mapa-ayuda { display: none; }', css)

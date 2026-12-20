@@ -394,7 +394,7 @@ class TestPagina(unittest.TestCase):
         self.assertIn('el tiempo que falta ya lo tiene en cuenta', cuerpo)
         self.assertIn('.etq-horario', (FRONTAL / 'estilo.css').read_text(encoding='utf-8'))
         info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
-        for texto in ('<b>en directo</b>', '<b>zuzenean</b>', '<b>con retraso</b>', '<b>delayed</b>', 'el retraso ya está incluido'):
+        for texto in ('<b>en directo</b>', '<b>zuzenean</b>', '<b>con retraso</b>', '<b>delayed</b>', 'con el retraso ya incluido'):
             self.assertIn(texto, info)
         self.assertNotIn('<b>+3 min</b>', info)
 
@@ -475,7 +475,7 @@ class TestPagina(unittest.TestCase):
         self.assertNotIn('s.horario.map', ficha, 'ya no solo el de hoy')
         horario = js.split('function htmlHorario(')[1].split('\n  }\n')[0]
         self.assertIn("if (vl.abierto === 'horarios') cargarHorario(d, dia);", horario, '#480: el día vigente (el elegido si es futuro; si no, hoy)')
-        for texto in ("t('Sin servicio este día.')", "t('Servicio reducido: {n} salidas (un día normal, {m}).'",
+        for texto in ("t('Sin servicio este día.')", "t('Servicio reducido. {n} salidas (un día normal, {m}).'",
                       "id=\"vl-hor-parada\"", 'esc(p.nombre)'):
             self.assertIn(texto, horario)
         self.assertIn("fetch(`/api/plan/horario?${q}`)", js)
@@ -824,11 +824,11 @@ class TestCargaPura140(unittest.TestCase):
         q = lambda l: [(x['que'], x['de']) for x in self.s['textos'][l]]
         n, g = '\u00a0', '\u2011'
         self.assertEqual(q('es'), [('Sin conexión', ''), ('El servidor no responde', f'Datos de hace menos de 1{n}min'),
-                                   (f'Servidor ocupado: prueba en 45{n}s', f'Datos de hace 3{n}min'), ('Servidor ocupado', f'Datos de hace 2{n}h')])
+                                   (f'Servidor ocupado, prueba en 45{n}s', f'Datos de hace 3{n}min'), ('Servidor ocupado', f'Datos de hace 2{n}h')])
         self.assertEqual(q('eu'), [('Konexiorik gabe', ''), ('Zerbitzariak ez du erantzuten', 'Duela minutu bat baino gutxiagoko datuak'),
-                                   (f'Zerbitzaria lanpetuta: saiatu 45{n}s barru', f'Duela 3{n}min{g}ko datuak'), ('Zerbitzaria lanpetuta', f'Duela 2{n}h{g}ko datuak')])
+                                   (f'Zerbitzaria lanpetuta, saiatu 45{n}s barru', f'Duela 3{n}min{g}ko datuak'), ('Zerbitzaria lanpetuta', f'Duela 2{n}h{g}ko datuak')])
         self.assertEqual(q('en'), [('No connection', ''), ('The server is not responding', f'Data from less than 1{n}min ago'),
-                                   (f'Server busy: try again in 45{n}s', f'Data from 3{n}min ago'), ('Server busy', f'Data from 2{n}h ago')])
+                                   (f'Server busy, try again in 45{n}s', f'Data from 3{n}min ago'), ('Server busy', f'Data from 2{n}h ago')])
 
     def test_pasos_vigentes_hora_de_reloj_y_sin_lo_que_ya_paso(self):
         v = self.s['vigentes']
@@ -985,7 +985,7 @@ class TestCercaFallos140(unittest.TestCase):
 
     def test_un_429_frena_el_refresco_solo_y_reintentar_espera_lo_pedido(self):
         s = self.s['saturado']
-        self.assertEqual(s['texto'], 'Servidor ocupado: prueba en 30\u00a0s. Datos de hace 3\u00a0min.')
+        self.assertEqual(s['texto'], 'Servidor ocupado, prueba en 30\u00a0s. Datos de hace 3\u00a0min.')
         self.assertEqual(s['desactivado'], 'true')
         self.assertEqual(self.s['refrescoEnEspera']['pedidas'], s['pedidas'], 'el refresco solo no pide durante la espera')
         self.assertEqual(self.s['refrescoEnEspera']['filas'], 1)
@@ -1077,7 +1077,7 @@ class TestLineasFallos140(unittest.TestCase):
     def test_un_429_desactiva_reintentar_y_solo_se_pide_lo_que_falta(self):
         s = self.s['saturado']
         self.assertEqual(s['pedidas'], ['renfe'], 'Dbus ya estaba: no se vuelve a pedir')
-        self.assertEqual((s['texto'], s['desactivado']), ('Servidor ocupado: prueba en 40\u00a0s.', 'true'))
+        self.assertEqual((s['texto'], s['desactivado']), ('Servidor ocupado, prueba en 40\u00a0s.', 'true'))
         self.assertEqual(self.s['pulsarEnEspera']['pedidas'], [], 'desactivado no pide')
 
     def test_reintentar_pide_lo_que_falta_y_la_nota_se_va(self):
@@ -1160,13 +1160,13 @@ class TestDatosYFuentes312(unittest.TestCase):
         self.assertIsNotNone(titulo, 'la sección «Datos y fuentes» tiene un ancla para el pie del mapa')
         for idioma, texto in (('es', 'Datos y fuentes'), ('eu', 'Datuak eta iturriak'), ('en', 'Data and sources')):
             self.assertIn(f'<span lang="{idioma}">{texto}</span>', titulo.group(1))
-        licencia = {'es': 'Licencia CC BY 4.0', 'eu': 'CC BY 4.0 lizentzia', 'en': 'Licence: CC BY 4.0'}
+        licencia = {'es': 'Licencia CC BY 4.0', 'eu': 'CC BY 4.0 lizentzia', 'en': 'Licence CC BY 4.0'}
         esperado = {
             self.MOVEUSKADI: licencia,                    # comprobada en su ficha de Open Data Euskadi
             'https://data.renfe.com/': licencia,          # conjuntos de gtfsrt.renfe.com en Renfe Data: CC-BY-4.0
             'https://www.dbizi.eus/': {'es': 'Licencia sin confirmar', 'eu': 'Lizentzia baieztatu gabe', 'en': 'Licence not confirmed'},
             'https://dbus.eus/es/category/avisos/': {'es': 'No son datos abiertos', 'eu': 'Ez dira datu irekiak', 'en': 'Not open data'},
-            'https://www.openstreetmap.org/copyright': {'es': 'Licencia ODbL', 'eu': 'ODbL lizentzia', 'en': 'Licence: ODbL'},
+            'https://www.openstreetmap.org/copyright': {'es': 'Licencia ODbL', 'eu': 'ODbL lizentzia', 'en': 'Licence ODbL'},
             'https://openfreemap.org': {'es': 'OpenStreetMap (ODbL)', 'eu': 'OpenStreetMap-eko datuekin (ODbL)', 'en': 'OpenStreetMap data (ODbL)'},
         }
         for url, textos in esperado.items():
@@ -1186,10 +1186,10 @@ class TestDatosYFuentes312(unittest.TestCase):
         mapa = (FRONTAL / 'mapa.js').read_text(encoding='utf-8')
         i18n = texto_i18n()
         html = (FRONTAL / 'index.html').read_text(encoding='utf-8')
-        self.assertIn("`<a href=\"#\" data-info>${t('Datos: Open Data Euskadi · Moveuskadi')}</a>`", mapa)
+        self.assertIn("`<a href=\"#\" data-info>${t('Datos de Open Data Euskadi · Moveuskadi')}</a>`", mapa)
         self.assertIn('addAttribution(credito', mapa)
-        self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Datuak: Open Data Euskadi · Moveuskadi'", i18n)
-        self.assertIn("'Datos: Open Data Euskadi · Moveuskadi': 'Data: Open Data Euskadi · Moveuskadi'", i18n)
+        self.assertIn("'Datos de Open Data Euskadi · Moveuskadi': 'Open Data Euskadiren datuak · Moveuskadi'", i18n)
+        self.assertIn("'Datos de Open Data Euskadi · Moveuskadi': 'Data from Open Data Euskadi · Moveuskadi'", i18n)
         self.assertIn("getElementById('info-datos')", mapa, 'el enlace lleva a la sección, no al principio de Información')
         self.assertIn('>Open Data Euskadi · Moveuskadi</a>', html.split('class="atribucion"')[1].split('</p>')[0])
         for viejo in ('Datos: operadores', 'Dbus / Open Data Euskadi'):
@@ -1229,8 +1229,8 @@ class TestParaQueSirve331(unittest.TestCase):
             texto = re.sub(r'<[^>]+>', ' ', seccion).replace('un.org', '')
             self.assertEqual(set(re.findall(r'\d+(?:\.\d+)*', texto)) - {'11.2', '16.10'}, set(),
                              f'{idioma}: ninguna cifra que no se pueda comprobar')
-            # Sobre el proyecto nombra el catálogo, arriba (probador de #312); desde #444 va justo después de la precisión
-            sobre = div.split('<h2>')[2]
+            # Sobre el proyecto nombra el catálogo, arriba (probador de #312); desde el 20/12 (#444) es el primer apartado
+            sobre = div.split('<h2>')[1]
             for nombre in ('Open Data Euskadi', 'Moveuskadi'):
                 self.assertIn(nombre, sobre, idioma)
             self.assertLess(div.index('Open Data Euskadi'), div.index(f'<h2>{self.TITULO[idioma]}</h2>'))
@@ -1405,11 +1405,11 @@ class TestBusesJs(unittest.TestCase):
     def test_aviso_de_modo(self):
         caido, simulacion, muestra, sin_fuentes, sin_gtfs = self.s['modos']
         self.assertEqual(caido, {'avisos': ['caído'], 'grave': True})
-        self.assertEqual(simulacion, 'Buses del mapa: grabación del mar. 01/12, 11:00 (×10)', 'el día y la hora, los del reloj de la grabación (#317)')
+        self.assertEqual(simulacion, 'Buses del mapa grabados el mar. 01/12 a las 11:00 (×10)', 'el día y la hora, los del reloj de la grabación (#317)')
         self.assertEqual(muestra, ['MUESTRA DE PRUEBA · datos inventados'])
-        self.assertEqual(sin_fuentes, {'avisos': ['Sin datos nuevos: el servicio de posiciones no responde'], 'grave': True},
+        self.assertEqual(sin_fuentes, {'avisos': ['Sin datos nuevos, el servicio de posiciones no responde'], 'grave': True},
                          '«Previsiones» no cuenta: solo las fuentes de posición')
-        self.assertEqual(sin_gtfs, {'avisos': ['Sin recorridos: solo posiciones'], 'grave': False})
+        self.assertEqual(sin_gtfs, {'avisos': ['Sin recorridos, solo posiciones'], 'grave': False})
 
     def test_marcador_de_la_repeticion(self):
         self.assertEqual(self.s['marcador'], [True, True, True, True],
@@ -2018,7 +2018,7 @@ class TestPilasDeParadasJs(unittest.TestCase):
         self.assertLess(html.index('cara c2 g-lurraldebus'), html.index('cara c1 g-dbus'), 'la cara de detrás (2.ª parada) va antes en el DOM que la de delante (1.ª)')
         self.assertEqual(html.count('<svg'), 2, '#195: cada cara lleva su glifo (la de detrás ya no es un disco liso)')
         self.assertNotIn('atras', html)
-        self.assertIn('aria-label="2 paradas aquí: A, B"', html)
+        self.assertIn('aria-label="2 paradas aquí, A, B"', html)
         self.assertNotRegex(re.sub(r'aria-label="[^"]*"', '', html), r'>\s*\d', 'sin número en la marca')
 
     def test_una_pila_pinta_hasta_tres_caras_sin_contador(self):
@@ -2067,7 +2067,7 @@ class TestPilasDeParadasJs(unittest.TestCase):
         self.assertTrue(self.s['mismo_orden'], 'ordenar no altera la lista recibida')
 
     def test_la_etiqueta_accesible_dice_cuantas_y_cuales(self):
-        self.assertEqual(self.s['etiqueta'], '2 paradas aquí: Plaza, Atotxa')
+        self.assertEqual(self.s['etiqueta'], '2 paradas aquí, Plaza, Atotxa')
 
 
 HARNES_CARAS_OPERADORES = r"""
@@ -2129,7 +2129,7 @@ class TestCarasDePilaPorOperadorJs(unittest.TestCase):
     def test_dos_operadores_en_cuatro_paradas_se_ven_los_dos(self):
         self.assertEqual(self.s['tres_dbus'], [['dbus', 'bus'], ['lurraldebus', 'bus'], ['dbus', 'bus']],
                          'una por operador primero (Dbus, Lurraldebus) y el hueco que queda, con la siguiente de Dbus')
-        self.assertIn('4 paradas aquí: A, B, C, Z', self.s['etiqueta'], 'la etiqueta accesible sigue nombrando las cuatro')
+        self.assertIn('4 paradas aquí, A, B, C, Z', self.s['etiqueta'], 'la etiqueta accesible sigue nombrando las cuatro')
         self.assertIn('pila-caja de3', self.s['etiqueta'])
         # lo que no cambia: hasta tres paradas, sus caras en el orden de la pila; un solo operador, sus tres primeras
         self.assertEqual([c[0] for c in self.s['tres']], ['renfe', 'dbus', 'lurraldebus'])
@@ -2224,12 +2224,12 @@ class TestListaDePilaJs(unittest.TestCase):
 
     def test_las_filas_no_siguen_ningun_bus_y_llevan_a_la_ficha_de_su_parada(self):
         self.assertNotIn('data-viaje="v', self.s['uls'][0], 'en la lista no se sigue un viaje (eso es de Cerca)')
-        self.assertIn('Abrir la parada: ', self.s['uls'][0])
+        self.assertIn('Abrir la parada, ', self.s['uls'][0])
 
     def test_la_cadena_nueva_esta_en_euskera_e_ingles(self):
         i18n = texto_i18n()
         for clave, eu, en in (('{n} paradas aquí', '{n} geltoki hemen', '{n} stops here'),
-                              ('{n} paradas aquí: {lista}', '{n} geltoki hemen: {lista}', '{n} stops here: {lista}')):
+                              ('{n} paradas aquí, {lista}', '{n} geltoki hemen, {lista}', '{n} stops here, {lista}')):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
             for traduccion in (eu, en):
                 if traduccion:
@@ -2612,7 +2612,7 @@ class TestBiciOperadoresJs(unittest.TestCase):
         self.assertIn('apps.apple.com', con)
         self.assertNotIn('play.google.com', con, 'en un iPhone, solo su tienda')
         self.assertNotIn('sin-pasos', con)
-        for texto in ('Llena: no se puede dejar', 'Ahora no se pueden dejar bicis', 'Ahora no se puede alquilar', 'App Store', 'Google Play'):
+        for texto in ('Llena, no se puede dejar', 'Ahora no se pueden dejar bicis', 'Ahora no se puede alquilar', 'App Store', 'Google Play'):
             self.assertIn(texto, sin)
 
     def test_operadores_guardados_lista_rota_o_vacia_vale_por_todos_y_la_bici_se_suma(self):
@@ -2739,7 +2739,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertIsNone(circula_hoy)
         self.assertIsNone(sin_datos)
         self.assertIsNone(sin_dias)
-        self.assertEqual(self.s['texto'], ['Próximo servicio: Mañana', ''], '#480: la misma regla de días que Horarios')
+        self.assertEqual(self.s['texto'], ['Próximo servicio, Mañana', ''], '#480: la misma regla de días que Horarios')
 
     def test_hoy_es_el_de_madrid_y_no_el_del_movil(self):
         madrid, movil, verano, invierno = self.s['fecha']
@@ -2762,7 +2762,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertNotIn('7 días', lineas)
         self.assertNotIn('fechaLocal', lineas)
         i18n = texto_i18n()
-        for clave in ("'Sin servicio hoy · horario del {d}'", "'Esta línea no tiene servicio en los próximos días.'", "'Estamos preparando la línea: vuelve a intentarlo en un momento.'"):
+        for clave in ("'Sin servicio hoy · horario del {d}'", "'Esta línea no tiene servicio en los próximos días.'", "'Estamos preparando la línea. Vuelve a intentarlo en un momento.'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
     def test_lista_de_lineas_pide_los_dias_y_la_ficha_y_la_tarjeta_lo_dicen(self):
@@ -2772,7 +2772,7 @@ class TestBuhosJs(unittest.TestCase):
         self.assertIn('htmlNotaBuho(d)', lineas)
         self.assertIn('esBuho(l)', (FRONTAL / 'favoritas.js').read_text(encoding='utf-8'))
         i18n = texto_i18n()
-        for clave in ("'Búhos'", "'Solo madrugadas de fin de semana y festivos'", "'Próximo servicio: {d}'"):
+        for clave in ("'Búhos'", "'Solo madrugadas de fin de semana y festivos'", "'Próximo servicio, {d}'"):
             self.assertEqual(i18n.count(clave + ':'), 2, f'{clave} en euskera e inglés')
 
 
@@ -3265,8 +3265,8 @@ class TestSeguirJs(unittest.TestCase):
         h = self.s['html']
         self.assertEqual(h.count('class="salida-fila"'), 2)
         self.assertEqual(h.count('<span class="chev" aria-hidden="true">›</span>'), 2)
-        self.assertIn('aria-label="Ver en el mapa: E1 → Hendaia, 4 min"', h)
-        self.assertIn('aria-label="Abrir la parada: 5 → Amara, 7 min"', h, 'sin viaje que seguir, la fila abre la parada')
+        self.assertIn('aria-label="Ver en el mapa, E1 → Hendaia, 4 min"', h)
+        self.assertIn('aria-label="Abrir la parada, 5 → Amara, 7 min"', h, 'sin viaje que seguir, la fila abre la parada')
         self.assertIn('data-parada="euskotren:2"', h, 'el andén del que sale cada línea, no el de la estación')
         self.assertIn('data-parada="euskotren:1"', h)
         self.assertIn('data-posicion="1"', h)
@@ -3356,7 +3356,7 @@ class TestSeguirJs(unittest.TestCase):
 
     def test_textos_nuevos_en_euskera_e_ingles(self):
         i18n = texto_i18n()
-        for clave in ('Ver en el mapa: {fila}', 'Abrir la parada: {fila}', 'Ya ha pasado · seguir el siguiente ({n} min)', 'Ya ha pasado',
+        for clave in ('Ver en el mapa, {fila}', 'Abrir la parada, {fila}', 'Ya ha pasado · seguir el siguiente ({n} min)', 'Ya ha pasado',
                       'Sin posición en directo · según horario {hora}', 'Sin posición en directo · según horario'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
@@ -3596,7 +3596,7 @@ class TestFavoritasApiEImportar(unittest.TestCase):
     def test_importar_avisa_de_las_que_se_añaden_de_verdad(self):
         total, intactas, aviso, escrituras = self.s['hueco']
         self.assertEqual((total, intactas, escrituras), (12, True, 1))
-        self.assertEqual(aviso, 'Añadidas 2 favoritas. No caben 3 más: máximo 12 líneas.', 'con 10 guardadas y 5 pedidas, caben 2 y se avisa de las otras 3')
+        self.assertEqual(aviso, 'Añadidas 2 favoritas. No caben 3 más. Máximo 12 líneas.', 'con 10 guardadas y 5 pedidas, caben 2 y se avisa de las otras 3')
 
     def test_si_el_movil_no_guarda_al_importar_no_cambia_nada(self):
         total, intactas, aviso, _ = self.s['roto']
@@ -3861,7 +3861,7 @@ class TestFavoritosJs(unittest.TestCase):
         i18n = texto_i18n()
         for clave in ('Favoritos', 'Pulsa la ★ en una parada para tenerla aquí.', 'Pulsa la ★ en la ficha de una línea para tenerla aquí.', 'Viendo en el mapa',
                       'Ver tus favoritos', 'Tus paradas y líneas guardadas están ahora en Favoritos', 'Ver', 'Deshacer', 'Parada quitada', 'Línea quitada',
-                      'No caben {n} más: máximo {max} líneas.'):
+                      'No caben {n} más. Máximo {max} líneas.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
 
@@ -4072,9 +4072,9 @@ class TestFavoritosRevision(unittest.TestCase):
 
     def test_no_caben_dice_uno_o_varios_en_las_tres_lenguas(self):
         s = self.s['sobran']
-        for lengua, (uno, varios) in {'es': ('No cabe 1 más: máximo 12 líneas.', 'No caben 2 más: máximo 12 líneas.'),
-                                      'en': ('1 more does not fit: the limit is 12 lines.', '2 more do not fit: the limit is 12 lines.'),
-                                      'eu': ('Ez da 1 gehiago sartzen: gehienez 12 linea.', 'Ez dira 2 gehiago sartzen: gehienez 12 linea.')}.items():
+        for lengua, (uno, varios) in {'es': ('No cabe 1 más. Máximo 12 líneas.', 'No caben 2 más. Máximo 12 líneas.'),
+                                      'en': ('1 more does not fit. The limit is 12 lines.', '2 more do not fit. The limit is 12 lines.'),
+                                      'eu': ('Ez da 1 gehiago sartzen. Gehienez 12 linea.', 'Ez dira 2 gehiago sartzen. Gehienez 12 linea.')}.items():
             self.assertTrue(s[lengua][0].endswith(uno), f'{lengua} n=1: {s[lengua][0]}')
             self.assertTrue(s[lengua][1].endswith(varios), f'{lengua} n=2: {s[lengua][1]}')
 
@@ -4111,7 +4111,7 @@ class TestFavoritosRevision(unittest.TestCase):
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('.fav-vacio-botones button { min-height: 48px; }', css, 'botones de 44 px o más')
         for clave in ('Aquí estarán tus paradas y tus líneas', 'Pulsa la ★ de una parada o de una línea para tenerlas siempre a mano. Se guardan solo en este dispositivo.',
-                      'Ver paradas cerca', 'Ver líneas', 'No cabe 1 más: máximo {max} líneas.'):
+                      'Ver paradas cerca', 'Ver líneas', 'No cabe 1 más. Máximo {max} líneas.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera e inglés')
 
     def test_las_etiquetas_de_las_pestanas_crecen_con_la_letra_hasta_donde_caben(self):
@@ -4564,7 +4564,7 @@ for (const l of ['eu', 'en']) {
   lenguas[l] = { fuera: t(ce.textoPanel({ ubicacion: 'ok', fuera: true }).clave), denegada: t(textos.denegada.clave), fallo: t(textos.fallo.clave), noDisp: t(textos.noDisponible.clave),
     cambiar: t('Cerca de {sitio}', { sitio: 'Gros' }), nombre: t('Centro del mapa'),
     uno: ce.tituloCerca(LUGAR, 1, 'ok').resumen, varios: ce.tituloCerca(LUGAR, 4, 'ok').resumen, lugarElegido: t('Lugar elegido'), aqui: t('Estás aquí'), ubicacionElegida: t('Ubicación elegida'),
-    sin: t('Sin tu ubicación: elige un lugar'), tituloFuera: ce.tituloCerca(FUERA, 0, 'ok').resumen };
+    sin: t('Sin tu ubicación, elige un lugar'), tituloFuera: ce.tituloCerca(FUERA, 0, 'ok').resumen };
 }
 // #349 C (revisor de #361): la fila «Cerca de …» con lo que nombra la chincheta, en las tres lenguas: la parada sin «Junto a» y el punto del mapa
 const cercaDe = {};
@@ -4626,7 +4626,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertTrue(t['fallo']['reintento'])
         self.assertIn('Aquí no se puede obtener la ubicación', t['noDisponible']['clave'])
         self.assertFalse(t['noDisponible']['reintento'])
-        self.assertEqual(t['fuera'], {'clave': 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.', 'reintento': False})
+        self.assertEqual(t['fuera'], {'clave': 'Estás fuera de Gipuzkoa. Elige un lugar para ver sus paradas.', 'reintento': False})
 
     def test_solo_vale_un_lugar_guardado_con_coordenadas_dentro_de_gipuzkoa_y_nombre_corto(self):
         v = self.s['validacion']
@@ -4639,7 +4639,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         t = self.s['titulos']
         self.assertEqual((t['uno'], t['tres']), ('1 parada cerca del lugar elegido', '3 paradas cerca del lugar elegido'))
         self.assertEqual(t['tuyo'], '3 paradas cerca de ti')
-        self.assertEqual((t['panelPendiente'], t['panelSin']), ('Paradas cerca de ti', 'Sin tu ubicación: elige un lugar'))
+        self.assertEqual((t['panelPendiente'], t['panelSin']), ('Paradas cerca de ti', 'Sin tu ubicación, elige un lugar'))
 
     def test_las_tarjetas_de_un_lugar_no_dicen_min_a_pie_y_a_menos_de_30_m_solo_el_operador(self):
         t = self.s['tarjetas']
@@ -4730,11 +4730,11 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertIn('No tenemos permiso', c['nota'])
 
     def test_fuera_de_gipuzkoa_tiene_su_propio_titulo_porque_si_hay_ubicacion(self):
-        self.assertEqual(self.s['titulos']['fuera'], 'Fuera de Gipuzkoa: elige un lugar')
-        self.assertEqual(self.s['flujo']['madrid']['titulo'], 'Fuera de Gipuzkoa: elige un lugar')
+        self.assertEqual(self.s['titulos']['fuera'], 'Fuera de Gipuzkoa, elige un lugar')
+        self.assertEqual(self.s['flujo']['madrid']['titulo'], 'Fuera de Gipuzkoa, elige un lugar')
         self.assertNotIn('Sin tu ubicación', self.s['flujo']['madrid']['titulo'])
-        self.assertEqual(self.s['lenguas']['eu']['tituloFuera'], 'Gipuzkoatik kanpo: aukeratu leku bat')
-        self.assertEqual(self.s['lenguas']['en']['tituloFuera'], 'Outside Gipuzkoa: choose a place')
+        self.assertEqual(self.s['lenguas']['eu']['tituloFuera'], 'Gipuzkoatik kanpo, aukeratu leku bat')
+        self.assertEqual(self.s['lenguas']['en']['tituloFuera'], 'Outside Gipuzkoa, choose a place')
 
     def test_con_ubicacion_real_fuera_de_gipuzkoa_y_un_lugar_se_ve_cambiar_de_lugar_y_se_conserva_la_clave(self):
         m = self.s['flujo']['madridConLugar']
@@ -4755,7 +4755,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
 
     def test_ubicacion_real_en_madrid_es_un_panel_sin_paradas(self):
         m = self.s['flujo']['madrid']
-        self.assertEqual(m['nota'], 'Estás fuera de Gipuzkoa: elige un lugar para ver sus paradas.')
+        self.assertEqual(m['nota'], 'Estás fuera de Gipuzkoa. Elige un lugar para ver sus paradas.')
         self.assertEqual((m['cerca'], m['lista'], m['marcas'], m['panelOculto'], m['favoritas']), (None, '', 0, False, 0))
 
     def test_el_lugar_guardado_se_restaura_solo_si_es_valido(self):
@@ -4790,8 +4790,8 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
 
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
-        self.assertEqual(eu['fuera'], 'Gipuzkoatik kanpo zaude: aukeratu leku bat bertako geltokiak ikusteko.')
-        self.assertEqual(en['fuera'], 'You are outside Gipuzkoa: choose a place to see its stops.')
+        self.assertEqual(eu['fuera'], 'Gipuzkoatik kanpo zaude. Aukeratu leku bat bertako geltokiak ikusteko.')
+        self.assertEqual(en['fuera'], 'You are outside Gipuzkoa. Choose a place to see its stops.')
         self.assertEqual((eu['cambiar'], en['cambiar']), ('Gros inguruan', 'Near Gros'), '#349: la nota del lugar es «Cerca de …»')
         sin_retirados_386(self, 'los textos de los botones retirados se fueron con ellos')
         self.assertEqual((eu['nombre'], en['nombre']), ('Maparen erdigunea', 'Centre of the map'))
@@ -4799,7 +4799,7 @@ class TestCercaDesdeUnLugar(unittest.TestCase):
         self.assertEqual((en['uno'], en['varios']), ('1 stop near the chosen place', '4 stops near the chosen place'))
         self.assertEqual((eu['lugarElegido'], en['lugarElegido']), ('Aukeratutako lekua', 'Chosen place'))
         self.assertEqual((eu['aqui'], en['aqui'], eu['ubicacionElegida'], en['ubicacionElegida']), ('Hemen zaude', 'You are here', 'Aukeratutako kokapena', 'Chosen location'))
-        self.assertEqual((eu['sin'], en['sin']), ('Kokapenik gabe: aukeratu leku bat', 'No location: choose a place'))
+        self.assertEqual((eu['sin'], en['sin']), ('Kokapenik gabe, aukeratu leku bat', 'No location, choose a place'))
         self.assertIn('baimenik', eu['denegada'])
         self.assertIn('permission', en['denegada'])
         self.assertIn('Saiatu berriro', eu['fallo'])
@@ -5266,7 +5266,7 @@ flujo.regla = regla;
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
-  lenguas[l] = { aviso: t('Ubicación aproximada: paradas de tu zona'), aprox: t('Ubicación aproximada'), avisoViaje: t('Salida aproximada'), corto: t('≈ Tu zona'), afinar: t('Afinar'), ayuda: t('Para afinar, activa la ubicación precisa del móvil.'), ahora: t('Ahora usamos tu ubicación'),
+  lenguas[l] = { aviso: t('Ubicación aproximada, paradas de tu zona'), aprox: t('Ubicación aproximada'), avisoViaje: t('Salida aproximada'), corto: t('≈ Tu zona'), afinar: t('Afinar'), ayuda: t('Para afinar, activa la ubicación precisa del móvil.'), ahora: t('Ahora usamos tu ubicación'),
     titulo: ce.tituloCerca(og.origenActual({ aprox: { ...DONOSTIA, precision: 5000 } }), 3, 'ok').resumen, zona: ce.nombreLugar({ origen: 'aprox', nombre: 'Zona aproximada' }) };
 }
 console.log(JSON.stringify({ puro, flujo, lenguas }));
@@ -5440,7 +5440,7 @@ class TestOrigenUnico295(unittest.TestCase):
         f = self.s['flujo']['imprecisa']
         self.assertFalse(f['yo'], 'una posición de ±5 km nunca pasa a estado.yo')
         self.assertEqual(f['origen'], 'lugar')
-        self.assertEqual(f['nota'], 'Ubicación aproximada: paradas de tu zona', '#368: sin «±5 km» ni metros en Cerca; «Afinar» va debajo')
+        self.assertEqual(f['nota'], 'Ubicación aproximada, paradas de tu zona', '#368: sin «±5 km» ni metros en Cerca; «Afinar» va debajo')
         self.assertEqual(f['titulo'], '4 paradas cerca de tu zona aproximada')
         for texto in (f['nota'], f['titulo'], f['lista']):
             self.assertNotIn('de ti', texto)
@@ -5559,8 +5559,8 @@ class TestOrigenUnico295(unittest.TestCase):
     def test_textos_en_euskera_e_ingles(self):
         eu, en = self.s['lenguas']['eu'], self.s['lenguas']['en']
         # #368 (plan del estratega): las cadenas exactas; euskera B6, pendiente de revisión
-        self.assertEqual(eu['aviso'], 'Gutxi gorabeherako kokapena: zure inguruko geltokiak')
-        self.assertEqual(en['aviso'], 'Approximate location: stops in your area')
+        self.assertEqual(eu['aviso'], 'Gutxi gorabeherako kokapena, zure inguruko geltokiak')
+        self.assertEqual(en['aviso'], 'Approximate location, stops in your area')
         self.assertEqual((eu['aprox'], en['aprox']), ('Gutxi gorabeherako kokapena', 'Approximate location'))
         # Probador de #447: el aviso del viaje, en una línea con «Afinar» a su derecha; plegada, el origen aproximado, corto
         self.assertEqual((eu['avisoViaje'], en['avisoViaje']), ('Gutxi gorabeherako irteera', 'Approximate start'))
@@ -5824,7 +5824,7 @@ const fvs = {};
 const lenguas = {};
 for (const l of ['eu', 'en']) {
   poner(l);
-  lenguas[l] = { aria: t('Línea {l} en el mapa', { l: '29' }), nota: t('Marca «En el mapa» para ver solo esas líneas; sin ninguna, el mapa lo enseña todo. «Recorrido completo» añade todas sus paradas y autobuses.'), quitar: t('Quitar del mapa: {lista}', { lista: '29, 9' }), toast: t('El mapa vuelve a enseñarlo todo') };
+  lenguas[l] = { aria: t('Línea {l} en el mapa', { l: '29' }), nota: t('Marca «En el mapa» para ver solo esas líneas; sin ninguna, el mapa lo enseña todo. «Recorrido completo» añade todas sus paradas y autobuses.'), quitar: t('Quitar del mapa, {lista}', { lista: '29, 9' }), toast: t('El mapa vuelve a enseñarlo todo') };
 }
 console.log(JSON.stringify({ validos, modelo, fvs, lenguas }));
 """
@@ -5920,7 +5920,7 @@ class TestEnElMapaF5(unittest.TestCase):
         self.assertTrue(c['visibleCon5'])
         self.assertEqual((c['placas'], c['mas']), (4, True), 'hasta 4 placas y +n')
         self.assertFalse(c['ir'], 'se retira «Tus líneas ›»')
-        self.assertEqual(c['aria'], 'Quitar del mapa: 1, 2, 3, 4, 5')
+        self.assertEqual(c['aria'], 'Quitar del mapa, 1, 2, 3, 4, 5')
         self.assertEqual((c['enMapaTras'], c['oculto2'], c['foco']), ([], True, 1), 'la ✕ lo quita todo y el foco va al mapa')
         self.assertEqual(c['toast'], ['El mapa vuelve a enseñarlo todo'])
         self.assertEqual(c['favoritasGuardadas'], 6, 'las favoritas siguen guardadas')
@@ -5950,7 +5950,7 @@ class TestEnElMapaF5(unittest.TestCase):
         self.assertEqual((eu['aria'], en['aria']), ('29 linea mapan', 'Line 29 on the map'))
         self.assertEqual(eu['nota'], 'Markatu «Mapan» linea horiek bakarrik ikusteko; bat ere ez badago, mapak dena erakusten du. «Ibilbide osoa» aukerak bere geltoki eta autobus guztiak gehitzen ditu.')
         self.assertEqual(en['nota'], 'Tick “On the map” to see only those lines; with none, the map shows everything. “Full route” adds all their stops and buses.')
-        self.assertEqual((eu['quitar'], en['quitar']), ('Kendu mapatik: 29, 9', 'Remove from the map: 29, 9'))
+        self.assertEqual((eu['quitar'], en['quitar']), ('Kendu mapatik, 29, 9', 'Remove from the map, 29, 9'))
         self.assertEqual((eu['toast'], en['toast']), ('Mapak dena erakusten du berriro', 'The map shows everything again'))
         i18n = texto_i18n()
         self.assertNotIn("'Oculta':", i18n)
@@ -9052,7 +9052,7 @@ class TestDeDondeADonde349(unittest.TestCase):
     def test_los_textos_nuevos_estan_en_euskera_e_ingles(self):
         i18n = texto_i18n()
         for clave in ('Ubicación actual', 'Ubicación aproximada', 'Desde dónde', 'A dónde', 'Elegir en el mapa', 'Salgo de aquí', 'Voy aquí', 'Destinos recientes',
-                      'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión: no se puede buscar. Elige uno de estos.',
+                      'Borrar recientes', 'Cerca de {sitio}', 'Sin conexión no se puede buscar. Elige uno de estos.',
                       'Mueve el mapa para elegir el punto'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, clave)
         self.assertNotIn("'Dinos dónde estás para ver paradas':", i18n, '#391: el enlace se fue y su texto con él')

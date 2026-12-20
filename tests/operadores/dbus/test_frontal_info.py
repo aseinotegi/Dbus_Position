@@ -1,28 +1,20 @@
 """#444 (orden de la dirección, punto 3): Información, a lo que le sirve a quien usa la app. Fuera lo que describe cómo se prueba la
 accesibilidad (la declaración con axe, 44 px, el probador y la lista de lo que falta) y el bloque de cifras de «Cómo de bien acertamos»
 (57,3 %, 82 %, error típico, peor error, tabla). Se quedan la privacidad, el aviso legal, el contacto, las fuentes de los datos y cómo
-instalarla. De la precisión, una frase llana con la cifra del evaluador (82 % a 2 min como mucho → «8 de cada 10»); de la
-accesibilidad, una línea con a quién escribir. En castellano, euskera e inglés."""
+instalarla. De la accesibilidad, una línea con a quién escribir. La frase de la precisión («8 de cada 10») también se fue el 20/12 (dato
+de la dirección): test_frontal_sin_dos_puntos.py exige que no está. En castellano, euskera e inglés."""
 
-import json
-import math
 import re
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
 FRONTAL = RAIZ / 'operadores' / 'dbus' / 'frontend'
-MEDIDA = RAIZ / 'docs' / 'modelos' / 'experimentos' / 'precision-publica.json'
 
 QUEDA = {
     'es': ('<h2>Privacidad</h2>', '<h2>Aviso legal y contacto</h2>', '<h2>Cómo instalarla</h2>', 'mailto:aseinotegi@gmail.com'),
     'eu': ('<h2>Pribatutasuna</h2>', '<h2>Lege-oharra eta harremana</h2>', '<h2>Nola instalatu</h2>', 'mailto:aseinotegi@gmail.com'),
     'en': ('<h2>Privacy</h2>', '<h2>Legal notice and contact</h2>', '<h2>How to install it</h2>', 'mailto:aseinotegi@gmail.com'),
-}
-PRECISION = {
-    'es': '<b>8 de cada 10</b> veces acertamos cuándo llega un autobús de Dbus, con 2 minutos de diferencia como mucho.',
-    'eu': '<b>10etik 8</b> aldiz asmatzen dugu Dbuseko autobus bat noiz iristen den, gehienez 2 minutuko aldearekin.',
-    'en': '<b>8 out of 10</b> times we predict when a Dbus bus will arrive to within 2 minutes.',
 }
 ACCESIBILIDAD = {'es': 'Accesibilidad', 'eu': 'Irisgarritasuna', 'en': 'Accessibility'}
 # Lo que describía pruebas y método, o las cifras que no se entendían
@@ -48,9 +40,8 @@ class TestInformacionUtil444(unittest.TestCase):
         for cosa in QUEDA[idioma]:
             self.assertIn(cosa, div, f'{idioma}: se queda {cosa}')
 
-    def comprobar_precision_y_accesibilidad_en_una_linea(self, idioma):
+    def comprobar_accesibilidad_en_una_linea(self, idioma):
         div = self.bloque(idioma)
-        self.assertEqual(div.count(PRECISION[idioma]), 1, f'{idioma}: la precisión, en una frase llana')
         acc = div.split(f'<h2>{ACCESIBILIDAD[idioma]}</h2>')[1].split('<h2>')[0]
         self.assertEqual(acc.count('<p>'), 1, f'{idioma}: de accesibilidad, una línea')
         self.assertIn('mailto:aseinotegi@gmail.com', acc, f'{idioma}: con a quién escribir')
@@ -77,7 +68,7 @@ class TestInformacionUtil444(unittest.TestCase):
 
 
 for _l in ('es', 'eu', 'en'):
-    for _q in ('sin_metodo_ni_cifras', 'queda_lo_que_sirve', 'precision_y_accesibilidad_en_una_linea'):
+    for _q in ('sin_metodo_ni_cifras', 'queda_lo_que_sirve', 'accesibilidad_en_una_linea'):
         setattr(TestInformacionUtil444, f'test_{_l}_{_q}', (lambda l, q: lambda self: getattr(self, f'comprobar_{q}')(l))(_l, _q))
 
 
@@ -92,31 +83,6 @@ class TestInformacionSinCifra444(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-
-
-class TestPrecisionMedida444(unittest.TestCase):
-    """La frase de precisión está escrita a mano en index.html, pero la ata la medición del evaluador (#404): si publica otra
-    cifra, falla esta prueba y no se queda en la app una frase que ya no está medida. «N de cada 10» redondea hacia abajo
-    dentro_2min_pc, y los minutos son los de ese campo («como mucho», que es lo que mide: ni antes ni después de ese margen)."""
-
-    FORMAS = {'es': ('<b>{n} de cada 10</b> veces', '{m} minutos de diferencia como mucho'),
-              'eu': ('<b>10etik {n}</b> aldiz', 'gehienez {m} minutuko aldearekin'),
-              'en': ('<b>{n} out of 10</b> times', 'to within {m} minutes')}
-
-    def test_la_frase_de_cada_lengua_dice_la_cifra_medida(self):
-        medida = json.loads(MEDIDA.read_text(encoding='utf-8'))
-        cifra = next(c for c in medida['cifras'] if c['id'] == 'dentro_2min_pc')
-        self.assertEqual(cifra['unidad'], '%')
-        self.assertIn('como mucho 2 minutos', cifra['definicion']['es'], 'lo que mide: «como mucho», no «menos de»')
-        minutos = int(re.fullmatch(r'dentro_(\d+)min_pc', cifra['id']).group(1))
-        n = math.floor(cifra['valor'] / 10)
-        self.assertTrue(1 <= n <= 10, cifra['valor'])
-        info = (FRONTAL / 'index.html').read_text(encoding='utf-8').split('id="vista-info"')[1].split('</section>')[0]
-        for idioma, (cuantos, margen) in self.FORMAS.items():
-            frase = PRECISION[idioma]
-            self.assertIn(frase, info, f'{idioma}: la frase está en Información')
-            self.assertIn(cuantos.format(n=n), frase, f'{idioma}: {cifra["valor"]} % son {n} de cada 10')
-            self.assertIn(margen.format(m=minutos), frase, f'{idioma}: el margen medido es de {minutos} minutos como mucho')
 
 
 class TestHumoAccesibilidad(unittest.TestCase):
@@ -134,11 +100,11 @@ class TestHumoAccesibilidad(unittest.TestCase):
 
 
 class TestInformacionTrenesYPrecision444(unittest.TestCase):
-    """Probador de #449: sin la pastilla «Posición estimada» (#448), el «≈» de los trenes no se explicaba en ningún sitio, y la
-    frase de precisión quedaba suelta tras los avisos. «Cómo leer los datos» explica el ≈, y la precisión va en su apartado."""
+    """Probador de #449: sin la pastilla «Posición estimada» (#448), el «≈» de los trenes no se explicaba en ningún sitio. «Cómo leer
+    los datos» explica el ≈. La precisión tuvo apartado propio (19/12) y se fue entera el 20/12 (dato de la dirección)."""
 
     LEER = {'es': 'Cómo leer los datos', 'eu': 'Nola irakurri datuak', 'en': 'How to read the data'}
-    PRECISION = {'es': 'Cuánto acertamos', 'eu': 'Zenbat asmatzen dugu', 'en': 'How accurate we are'}
+    SOBRE = {'es': 'Sobre el proyecto', 'eu': 'Proiektuari buruz', 'en': 'About the project'}
     GPS = {'es': 'no da su posición por GPS', 'eu': 'ez du bere kokapena GPS bidez ematen', 'en': 'does not send its position by GPS'}
 
     def setUp(self):
@@ -157,17 +123,10 @@ class TestInformacionTrenesYPrecision444(unittest.TestCase):
         trenes = (FRONTAL / 'trenes.js').read_text(encoding='utf-8')
         self.assertIn("""gps ? '' : '<i class="aprox" aria-hidden="true">≈</i>'""", trenes, 'el mapa sigue pintando el ≈ que se explica')
 
-    COMO = {'es': ('GPS', 'modelo', 'aprendido'), 'eu': ('GPS', 'eredu', 'ikasitako'), 'en': ('GPS', 'model', 'trained')}
-
-    def test_la_precision_va_en_su_propio_apartado(self):
-        # Dato del director (19/12, #444): bloque propio y arriba, con título; la cifra grande y, en una línea, GPS y modelo aprendido
+    def test_informacion_empieza_por_sobre_el_proyecto(self):
+        # Dato de la dirección (20/12, #444): fuera el apartado de la precisión; Información vuelve a empezar por «Sobre el proyecto»
         for idioma in ('es', 'eu', 'en'):
             div = self.info.split(f'<div lang="{idioma}">')[1]
-            self.assertTrue(div.lstrip().startswith(f'<h2>{self.PRECISION[idioma]}</h2>'), f'{idioma}: la precisión, el primer apartado')
-            propia = self.seccion(idioma, self.PRECISION[idioma])
-            partes = re.findall(r'<p class="([^"]+)">(.*?)</p>', propia)
-            self.assertEqual([c for c, _ in partes], ['info-cifra', 'info-como'], f'{idioma}: la cifra y cómo se calcula, nada más')
-            self.assertEqual(partes[0][1], PRECISION[idioma], f'{idioma}: la cifra grande, la medida')
-            for palabra in self.COMO[idioma]:
-                self.assertIn(palabra, partes[1][1], f'{idioma}: dice {palabra}')
-            self.assertNotIn(PRECISION[idioma], self.seccion(idioma, self.LEER[idioma]), f'{idioma}: ya no suelta tras los avisos')
+            self.assertTrue(div.lstrip().startswith(f'<h2>{self.SOBRE[idioma]}</h2>'), f'{idioma}: el primer apartado')
+            self.assertNotIn('class="info-cifra"', div)
+            self.assertNotIn('class="info-como"', div)

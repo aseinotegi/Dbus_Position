@@ -79,7 +79,7 @@ export function crearBuscaLugar({ input, lista, recuento, alElegir, alEscribir, 
   function sinRed() {
     pedida++;
     lugares = (sinConexion?.() || []).map((x) => ({ ...x, valor: `${x.lat},${x.lon}` }));
-    const aviso = t(lugares.length ? 'Sin conexión: no se puede buscar. Elige uno de estos.' : 'Sin conexión: no se puede buscar.');
+    const aviso = t(lugares.length ? 'Sin conexión no se puede buscar. Elige uno de estos.' : 'Sin conexión no se puede buscar.');
     lista.innerHTML = `<li class="lugar-vacio">${aviso}</li>${lugares.map(htmlSugerencia).join('')}`;
     lista.hidden = false;
     recuento.textContent = aviso;

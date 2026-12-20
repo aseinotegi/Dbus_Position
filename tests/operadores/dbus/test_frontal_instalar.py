@@ -12,12 +12,12 @@ FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'fronten
 
 # Desde iOS 26 Safari esconde Compartir en el menú ⋯ (probador de #417): el paso lo dice
 TEXTOS = {
-    'es': ('Cómo instalarla', 'Accesibilidad', ('<b>iPhone o iPad</b> (Safari)', 'Compartir', 'si no lo ves, abre antes el menú ⋯', '«Añadir a pantalla de inicio»',
-                                                '<b>Android</b> (Chrome)', 'menú ⋮', '«Instalar aplicación»', 'con su icono, como una app')),
-    'eu': ('Nola instalatu', 'Irisgarritasuna', ('<b>iPhone edo iPad</b> (Safari)', 'Partekatu', 'ez baduzu ikusten, ireki lehenik ⋯ menua', '«Gehitu hasierako pantailan»',
-                                                 '<b>Android</b> (Chrome)', '⋮ menua', '«Instalatu aplikazioa»', 'bere ikonoarekin')),
-    'en': ('How to install it', 'Accessibility', ('<b>iPhone or iPad</b> (Safari)', 'Share', 'if you can’t see it, open the ⋯ menu first', '“Add to Home Screen”',
-                                                  '<b>Android</b> (Chrome)', '⋮ menu', '“Install app”', 'with its own icon, like an app')),
+    'es': ('Cómo instalarla', 'Accesibilidad', ('En <b>iPhone o iPad</b> (Safari)', 'Compartir', 'si no lo ves, abre antes el menú ⋯', '«Añadir a pantalla de inicio»',
+                                                'En <b>Android</b> (Chrome)', 'menú ⋮', '«Instalar aplicación»', 'con su icono, como una app')),
+    'eu': ('Nola instalatu', 'Irisgarritasuna', ('<b>iPhone edo iPad</b> gailuan (Safari)', 'Partekatu', 'ez baduzu ikusten, ireki lehenik ⋯ menua', '«Gehitu hasierako pantailan»',
+                                                 '<b>Android</b> gailuan (Chrome)', '⋮ menua', '«Instalatu aplikazioa»', 'bere ikonoarekin')),
+    'en': ('How to install it', 'Accessibility', ('On <b>iPhone or iPad</b> (Safari)', 'Share', 'if you can’t see it, open the ⋯ menu first', '“Add to Home Screen”',
+                                                  'On <b>Android</b> (Chrome)', '⋮ menu', '“Install app”', 'with its own icon, like an app')),
 }
 PROMESAS = re.compile(r'sin conexión|offline|konexiorik gabe|notificac|jakinarazpen|notification|Google Play|descarga|deskarga|download', re.I)
 

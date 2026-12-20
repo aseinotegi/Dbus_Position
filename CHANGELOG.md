@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.100.1] · 20/12/2026 · Información sin «Cuánto acertamos» y textos sin dos puntos
+
+- **Qué cambia:** Información ya no tiene el bloque «Cuánto acertamos» y vuelve a empezar por «Sobre el proyecto». Ningún texto de la app usa dos puntos, en castellano, euskera e inglés: las frases van con punto o con coma. Las horas no cambian. En Privacidad y Aviso legal solo cambia la puntuación, salvo el titular, que ahora dice «El titular es…».
+- **Por qué:** decisión del director (#444, 20/12).
+- **Pruebas:** una prueba impide que vuelvan los dos puntos en los textos visibles de los tres idiomas, y otra que vuelva el bloque. Las dos fallan antes del cambio (50642303724). Tanda sin revisor (#473), con la CI en verde.
+
 ## [0.100.0] · 20/12/2026 · «Ir» manda andar lo menos posible
 
 - **Qué cambia:** la primera opción de «Ir» es la que menos se anda. Primero va lo que pasa cerca (parada a 400 m o menos), aunque llegue algo más tarde, y solo se amplía a paradas lejanas o transbordos si lo cercano llega más de 20 min después. Como mucho salen tres opciones, cada una con una etiqueta que dice por qué está ahí: «Menos a pie», «Desde cerca», «Más rápida», «Sale ya» o «Sale antes», «Equilibrada» y «Sin esperas». Junto a cada una se ve lo que se anda, en minutos y metros. Si un bus se coge más adelante porque en la parada cercana pasa antes de que llegues, se dice en una línea. Las estaciones de Euskotren cuentan 3 min para bajar al andén y 3 para salir, y se ven como pasos propios en el detalle. En Renfe no se suma nada.

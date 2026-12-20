@@ -16,8 +16,8 @@ FRONTAL = Path(__file__).resolve().parents[3] / 'operadores' / 'dbus' / 'fronten
 
 HARNES = r"""
 const d = await import(process.argv[2] + '/datos.js');
-const TR = { eu: { 'Buses del mapa: grabación del {dia}, {hora} (×{ritmo})': 'Mapako autobusak: {dia}, {hora}ko grabazioa (×{ritmo})', 'lun.': 'al.' },
-  en: { 'Buses del mapa: grabación del {dia}, {hora} (×{ritmo})': 'Map buses: recorded on {dia} at {hora} (×{ritmo})', 'lun.': 'Mon' } };
+const TR = { eu: { 'Buses del mapa grabados el {dia} a las {hora} (×{ritmo})': 'Mapako autobusak, {dia}, {hora}ko grabazioa (×{ritmo})', 'lun.': 'al.' },
+  en: { 'Buses del mapa grabados el {dia} a las {hora} (×{ritmo})': 'Map buses recorded on {dia} at {hora} (×{ritmo})', 'lun.': 'Mon' } };
 const tr = (l) => (s, p) => (TR[l]?.[s] ?? s).replace(/\{(\w+)\}/g, (_, k) => p[k]);
 const sim = { modo: 'simulacion', etiqueta: 'Simulación con datos reales del lunes 14/12, 07:30–10:30', ritmo: 10, reloj_utc: '2026-12-14T07:12:00Z', fuentes: {},
   gtfs: { disponible: true }, simulacion: { inicio_utc: '2026-12-14T06:30:00Z', fin_utc: '2026-12-14T09:30:00Z', vuelta: 1 } };
@@ -61,13 +61,13 @@ class TestGrabacionRotulada317(unittest.TestCase):
     def test_la_repeticion_dice_que_es_una_grabacion_con_su_dia_y_su_franja(self):
         # Probador de #445: empieza por lo que separa (los buses del mapa son la grabación) y su reloj no se llama «ahora», que es
         # lo del planificador: es la hora de la grabación
-        self.assertEqual(self.s['es'], 'Buses del mapa: grabación del lun. 14/12, 08:12 (×10)')
+        self.assertEqual(self.s['es'], 'Buses del mapa grabados el lun. 14/12 a las 08:12 (×10)')
 
     def test_en_euskera_y_en_ingles_tambien(self):
-        self.assertEqual(self.s['eu'], 'Mapako autobusak: al. 14/12, 08:12ko grabazioa (×10)')
-        self.assertEqual(self.s['en'], 'Map buses: recorded on Mon 14/12 at 08:12 (×10)')
+        self.assertEqual(self.s['eu'], 'Mapako autobusak, al. 14/12, 08:12ko grabazioa (×10)')
+        self.assertEqual(self.s['en'], 'Map buses recorded on Mon 14/12 at 08:12 (×10)')
         i18n = ''.join((FRONTAL / f).read_text(encoding='utf-8') for f in ('i18n.js', 'i18n-eu.js', 'i18n-en.js'))   # el catálogo partido (#424)
-        for clave in ('Buses del mapa: grabación del {dia}, {hora} (×{ritmo})', 'Horas y viajes: de ahora', 'lun.', 'dom.'):
+        for clave in ('Buses del mapa grabados el {dia} a las {hora} (×{ritmo})', 'Horas y viajes de ahora', 'lun.', 'dom.'):
             self.assertEqual(i18n.count(f"'{clave}':"), 2, f'«{clave}» en euskera y en inglés (el ICU de Chromium no trae el euskera)')
 
 

@@ -162,7 +162,7 @@ export function htmlTren(t) {
     : tr('Posición estimada con su horario y su retraso real');
   return `<div class="parada-card"><h3><span>${esc(t.linea || 'Tren')} → ${esc(t.destino || '')}<small class="nombre">${esc(t.operador)}</small></span></h3>
     <ul class="llegadas tren-datos"><li><span class="dest">${esc(puntualidad)}</span></li>
-    ${t.proxima ? `<li><span class="dest">${tr('Próxima estación:')} <b>${esc(t.proxima)}</b></span></li>` : ''}</ul>
+    ${t.proxima ? `<li><span class="dest">${tr('Próxima estación')} <b>${esc(t.proxima)}</b></span></li>` : ''}</ul>
     <p class="sin-pasos">${esc(fuente)}</p></div>`;
 }
 

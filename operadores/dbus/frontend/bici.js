@@ -37,7 +37,7 @@ export function htmlEstacionBici(s, sistema) {
   const plural = (n, uno, varios) => `<b>${n}</b> ${t(n === 1 ? uno : varios)}`;
   const tipos = s.electricas != null && s.bicis ? `<small><i class="punto-elec"></i>${t('{n} eléctricas', { n: s.electricas })} · <i class="punto-mec"></i>${t('{n} mecánicas', { n: s.mecanicas })}</small>` : '';
   return `<div class="parada-card bici-card"><h3><span>${esc(s.nombre)}<small class="nombre">dBizi${s.direccion ? ' · ' + esc(s.direccion) : ''}</small></span></h3>
-    <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}${s.huecos ? '' : `<small>${t('Llena: no se puede dejar')}</small>`}</li></ul>
+    <ul class="bici-datos"><li>${plural(s.bicis, 'bici', 'bicis')}${tipos}</li><li>${plural(s.huecos, 'anclaje libre', 'anclajes libres')}${s.huecos ? '' : `<small>${t('Llena, no se puede dejar')}</small>`}</li></ul>
     ${s.devuelve ? '' : `<p class="sin-pasos">${t('Ahora no se pueden dejar bicis en esta estación.')}</p>`}
     ${s.alquila ? '' : `<p class="sin-pasos">${t('Ahora no se puede alquilar en esta estación.')}</p>`}
     ${sistema ? `<a class="bici-app" href="${TIENDAS_DBIZI[sistema]}" target="_blank" rel="noopener">${t('Alquilar en la app de dBizi ›')}</a>`
@@ -95,7 +95,7 @@ export function crearBici({ estado, L, mapa, verGrupo, lineaFoco, abrirTarjeta }
     bici.capaEstaciones.clearLayers();
     for (const s of bici.estaciones) {
       L.marker([s.lat, s.lon], { icon: iconoBici(s, bici.compacto), pane: 'paradas',
-        title: t('{nombre}: {b} bicis, {h} anclajes libres', { nombre: s.nombre, b: s.bicis, h: s.huecos }) })
+        title: t('{nombre}, {b} bicis y {h} anclajes libres', { nombre: s.nombre, b: s.bicis, h: s.huecos }) })
         .on('click', (e) => { L.DomEvent.stop(e); abrirEstacionBici(s.id); }).addTo(bici.capaEstaciones);
     }
   }
@@ -122,9 +122,9 @@ export function crearBici({ estado, L, mapa, verGrupo, lineaFoco, abrirTarjeta }
   }
   function iniciar() {
     mapa.on('zoomend', pintarBici);
-    let credito = t('Bici: dBizi');                              // los bidegorris son de OpenStreetMap, ya acreditado
+    let credito = t('Bici dBizi');                              // los bidegorris son de OpenStreetMap, ya acreditado
     mapa.attributionControl.addAttribution(credito);
-    globalThis.addEventListener?.('garaiz:idioma', () => mapa.attributionControl.removeAttribution(credito).addAttribution(credito = t('Bici: dBizi')));
+    globalThis.addEventListener?.('garaiz:idioma', () => mapa.attributionControl.removeAttribution(credito).addAttribution(credito = t('Bici dBizi')));
     pintarBici();
   }
   return { pintarBici, cargarEstacionesBici, abrirEstacionBici, htmlEstacionesBici, hayEstaciones: () => bici.estaciones.length, iniciar };

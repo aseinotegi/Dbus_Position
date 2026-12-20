@@ -80,7 +80,7 @@ export function crearHorarios({ vl }) {
     const elegida = paradaElegida(conHoras, vl.paradaHorario, cerca);
     if (!elegida) return `${chips}<p class="vl-aviso-dia">${t('Sin servicio este día.')}</p>`;
     const normal = Math.max(...dias.map((x) => x.salidas));
-    const aviso = h.estado === 'reducido' ? `<p class="vl-aviso-dia">${t('Servicio reducido: {n} salidas (un día normal, {m}).', { n: h.salidas ?? dias.find((x) => x.fecha === h.fecha)?.salidas, m: normal })}</p>` : '';
+    const aviso = h.estado === 'reducido' ? `<p class="vl-aviso-dia">${t('Servicio reducido. {n} salidas (un día normal, {m}).', { n: h.salidas ?? dias.find((x) => x.fecha === h.fecha)?.salidas, m: normal })}</p>` : '';
     const esHoy = dia === hoy;
     const proxima = indiceProxima(elegida.horas, hhmmAhora, esHoy);
     return `${chips}${aviso}
