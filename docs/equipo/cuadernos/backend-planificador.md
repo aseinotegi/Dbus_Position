@@ -4,12 +4,12 @@ Planificador de viajes (`plataforma/planificador/raptor.py`, RAPTOR sobre `plata
 líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 
 ## Cambios recientes y su porqué
-- **Radio de acceso único de 900 m en línea recta** (unos 1,2 km por la calle con `RODEO` 1,3), para puntos y lugares.
-  Con 500 m alrededor de un lugar no se podía andar de Kontxa-Zentroa a Boulevard y salía un bus de una parada (#224).
-- **Andar lo menos posible** (#486, criterio del director; valores en `criterio.py`): primera = menos a pie (transbordo
-  = 9 min a pie) entre las que llegan ≤ 20 min después de la más rápida; luego más rápida (10 min), sale ya (antes que
-  todas y 5 min antes) e intermedia, sin casi iguales. Lo cercano (≤ 400 m) se busca aparte (`_recoger(solo_cerca)`),
-  y cercanas y lejanas se depuran por separado. `coste()` (recargo 0,25) solo queda para los filtros internos.
+- **Radio de acceso único de 900 m en línea recta** (~1,2 km por la calle), para puntos y lugares (#224).
+- **Andar lo menos posible** (#486, niveles del director tras el bloqueo del revisor en #488; valores en
+  `criterio.py`): primera = mejor del nivel más bajo (1 directo ≤ 400 m, 2 un transbordo ≤ 400 m, juntos con el
+  transbordo = 9 min a pie; 3 directo ≤ 800 m; 4 resto) entre las que llegan ≤ 20 min tras la más rápida; si empieza
+  lejos, la mejor cercana detrás («cercana», ≤ 30 min después); luego más rápida, sale ya (5 min antes; de las casi
+  iguales, la que menos anda) e intermedia. Lo cercano se busca aparte (`_recoger(solo_cerca)`).
 - **Topo: 3 min al entrar y 3 al salir** (#486): suman en `acceso()` y en `self.pie`; `Tramo.acceso` lo guarda y
   `con_accesos` lo separa en tramos 'acceso' al final de `opciones` (el resto del código solo ve 'pie' y 'viaje').
 - **Búsqueda «andando poco»**: si lo mejor anda más de 400 m al principio o al final, una segunda `_buscar` solo con
@@ -17,9 +17,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   Lo que encuentra se lleva a la salida más tardía que llega igual (`_retrasar`) (#224).
 - **Poda de rodeos** (`sin_rodeos`): tramo que acaba 500 m más lejos del destino, o a bordo > 1,5 × la mejor + 10 min.
   Se salva si llega 5 min antes o anda 600 m menos que toda opción sin rodeo (#224).
-- **Espera de transbordo ≤ 60 min** (#251): se filtra en `opciones`, no en `_buscar`; `salto` para la vuelta siguiente.
-  «Solo a pie» (#486): primero si ≤ 10 min; hasta 30 min en el último hueco; más, solo sin transporte o 20 min antes.
-- **Sin peores en todo** (`sin_peores`, #252), con horas en minutos como se ven, dentro de cada grupo.
+- **Espera de transbordo ≤ 60 min** (#251), en `opciones`. «Solo a pie» (#486): primero si ≤ 10 min; hasta 30, al final.
+- **Sin peores en todo** (`sin_peores`, #252), con horas en minutos como se ven (no al segundo), en cada grupo.
 - **Subir y bajar cerca** (#474): tras cada `_buscar`, `subir_cerca` (mismo viaje, parada que menos se anda,
   alcanzable desde la hora pedida, `salida_min`) y `bajar_cerca` (salvo que la otra llegue 5 min antes o más de lo
   que se ahorra a pie, `BAJAR_ANTES_S`). Cambiaba 6 de cada 10 consultas de una muestra; una de cada tres andaba de más.
@@ -28,8 +27,10 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **#474 no cubrió #486 porque el criterio no estaba en las pruebas**: las 14 probaban «mismo bus, parada más cercana»
   y el cálculo era correcto; lo que fallaba era qué se enseña (12 min a pie primero sin explicarlo). Probar lo que ve
   una persona (papel y orden de cada opción) con viajes reales, no solo el mecanismo.
-- **Una lista por comprensión dentro de una tupla se evalúa al crearla** (#486): «sale ya» miraba las elegidas antes
-  de elegir la más rápida. Lo que depende de lo ya elegido, como función que se llama dentro del bucle.
+- **Una cifra que mide la regla con la propia regla sale 0 por construcción** (bloqueo del revisor en #488): la (c)
+  «la primera no es la que menos anda» daba 26 → 0 con la regla mal. Medir con cifras de fuera (metros hasta la
+  primera parada, opción cercana oculta) y con viajes que empiezan lejos, no solo los casos del director.
+- **Una comprensión dentro de una tupla se evalúa al crearla** (#486): lo que depende de lo ya elegido, como función.
 - **En los transbordos, `Tramo.llegada - salida` incluye el margen de cambio** (`MARGEN_TRANSBORDO_S`): para «andado»,
   `segundos_a_pie` (metros + acceso), si no un transbordo de 30 m pesaba como 3 min a pie.
 - **RAPTOR, con el mismo viaje, se queda la primera parada del recorrido** (#474: Otxoki en vez de Txara II). Y la
@@ -37,7 +38,6 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   avanzaba (se perdía el 29). La poda por `mejor[s]` también oculta bajadas que llegan antes.
 - **Podar la espera dentro de `_buscar` deja sin opciones** (#251): cada parada guarda solo la llegada más temprana;
   la posterior que enlazaría no existe y el bucle de `opciones` se corta (de 40 a 50 sin opción de 400).
-- **Comparar horas al segundo** (#252): «9 › 40 › T1» salía 12 s después del T1 y no era «peor».
 - **Un filtro que quita opciones juzga las de andar poco ya retrasadas, y lleva su prueba** (#252, bloqueo del
   revisor): sin retrasar, Donostizarra → Kursaal perdía su mejor opción y ninguna prueba lo veía. Si una red real
   no reproduce el caso, fijar las búsquedas (`_planificar`) en la prueba y comprobarla con la mutación `if False:`.
