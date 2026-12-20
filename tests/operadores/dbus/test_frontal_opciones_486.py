@@ -68,8 +68,8 @@ console.log(JSON.stringify({
     v.textoAlcance({ alcance: { parada_cercana: '', parada_alcance: 'Zubiaurre 39' } })],
   conAlcance: { clase: /class="adv-fila adv-con-alcance"/.test(fila(alcanzada)), otras: [comoda, ya].map((x) => /adv-alcance|adv-con-alcance/.test(fila(x))),
     oculta: /<span class="adv-alcance"[^>]*aria-hidden/.test(fila(alcanzada)), etiquetaOculta: /<span class="adv-etiqueta"[^>]*aria-hidden/.test(fila(alcanzada)) },
-  // el planificador ordena: la de menos a pie delante aunque llegue más tarde; el resto, en su orden
-  orden: v.ordenarOpciones([alcanzada, ya, comoda]).map((x) => x.rol),
+  // el planificador ordena (la de menos a pie primera, o ir andando si es corto): se respeta aunque otra llegue antes
+  orden: v.ordenarOpciones([{ ...it([pie('11:04', '11:12', 8, 600)]), rol: 'a_pie' }, comoda, alcanzada]).map((x) => x.rol),
   ordenApi: v.ordenarOpciones(todas).map((x) => x.rol),
   andado: [v.andado(alcanzada), v.andado(alcanzada, true)],
   // Los totales del planificador (contrato de #486: a_pie_inicio/final/total en metros y segundos) mandan sobre la suma de los tramos
@@ -78,7 +78,7 @@ console.log(JSON.stringify({
              roto: v.andado({ ...alcanzada, a_pie_total_m: 'x', a_pie_total_s: 1072 }) }; })(),
   acceso: {
     l3: pieza(v.htmlFila(topo, 0), 'adv-llega'),
-    l3Rol: pieza(v.htmlFila({ ...topo, rol: 'menos_a_pie', a_pie_total_m: 650, a_pie_total_s: 540 }, 0), 'adv-llega'),
+    l3Rol: pieza(v.htmlFila({ ...topo, rol: 'menos_a_pie', a_pie_total_m: 650, a_pie_total_s: 900 }, 0), 'adv-llega'),
     placas: (v.htmlFila(topo, 0).match(/class="placa-linea"/g) || []).length, vehiculos: v.tramosVehiculo(topo).length,
     pasos: tres(() => [...v.htmlDetalle(topo, 'Amara').matchAll(/<li class="([^"]+)">([\s\S]*?)<\/li>/g)].map((m) => [m[1], visible(m[2])])),
     sinAcceso: /adv-acceso/.test(v.htmlDetalle(comoda, 'Zurriola')),
@@ -162,7 +162,7 @@ class TestOpcionesPorRol486(unittest.TestCase):
         self.assertRegex(css, r'\.adv-alcance \{ grid-area: alcance;[^}]*color: var\(--tinta\)')
 
     def test_con_rol_manda_el_orden_del_planificador(self):
-        self.assertEqual(self.r['orden'], ['menos_a_pie', 'mas_rapida', 'sale_ya'])
+        self.assertEqual(self.r['orden'], ['a_pie', 'menos_a_pie', 'mas_rapida'])
         self.assertEqual(self.r['ordenApi'], ['menos_a_pie', 'mas_rapida', 'sale_ya'], 'no se reordena por llegada')
 
     def test_sin_rol_todo_como_antes(self):
@@ -196,7 +196,7 @@ class TestAccesoEstaciones486(unittest.TestCase):
     def test_el_acceso_cuenta_como_andado_y_no_como_vehiculo(self):
         a = self.r['acceso']
         self.assertEqual(a['l3'], '15 min a pie horario', '4 + 3 + 3 + 5 min')
-        self.assertEqual(a['l3Rol'], 'Menos a pie 15 min a pie 650 m horario', '540 s por la calle más los dos accesos de 3 min')
+        self.assertEqual(a['l3Rol'], 'Menos a pie 15 min a pie 650 m horario', 'a_pie_total_s ya trae los dos accesos de 3 min (contrato): 900 s, sin sumarlos otra vez')
         self.assertEqual([a['placas'], a['vehiculos']], [1, 1], 'el acceso no es otro vehículo ni otra placa')
 
 

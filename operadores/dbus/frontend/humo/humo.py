@@ -8324,8 +8324,8 @@ def plan_topo_486(fecha):
                                                                            'modo': modo, 'modo_texto': modo, 'linea': linea, 'color': color, 'operador': op, 'destino_linea': dest,
                                                                            'paradas': 4, 'trazo': [list(q1), list(q2)], 'intermedias': [], 'tiempo_real': None}
     topo = {'rol': 'menos_a_pie', 'alcance': None, 'salida': '11:03', 'llegada': '11:35', 'duracion_min': 32, 'transbordos': 1, 'vehiculos': 2, 'caminando_m': 380,
-            'con_tiempo_real': 0, 'etiqueta': None, 'a_pie_inicio_m': 250, 'a_pie_inicio_s': 240, 'a_pie_final_m': 60, 'a_pie_final_s': 60,
-            'a_pie_total_m': 380, 'a_pie_total_s': 360, 'tramos': [
+            'con_tiempo_real': 0, 'etiqueta': None, 'a_pie_inicio_m': 250, 'a_pie_inicio_s': 420, 'a_pie_final_m': 130, 'a_pie_final_s': 240,
+            'a_pie_total_m': 380, 'a_pie_total_s': 720, 'tramos': [
                 pie('origen', 'Intxaurrondo', a, p1, '11:03', '11:07', 4, 250), acceso('entrar', 'Intxaurrondo', p1, '11:07', '11:10'),
                 veh('E2', '#e4002b', 'Euskotren', 'Lasarte-Oria', 'Intxaurrondo', 'Amara', p1, p2, '11:10', '11:18', 'metro'),
                 acceso('salir', 'Amara', p2, '11:18', '11:21'), pie('Amara', 'Easo plaza', p2, p2, '11:21', '11:22', 1, 70),

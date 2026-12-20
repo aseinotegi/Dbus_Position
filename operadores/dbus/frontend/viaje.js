@@ -73,7 +73,7 @@ function horas(ref) {
 }
 // #486: entrar o salir de una estación de Euskotren (`modo: "acceso"`, `accion` «entrar»/«salir», `duracion_s`) es un tramo propio, corto:
 // no es un vehículo, se pinta aparte en el detalle y su tiempo cuenta como andado. Un planificador anterior no lo manda
-export const esAcceso = (x) => x?.modo === 'acceso';
+export const esAcceso = (x) => x?.tipo === 'acceso' || x?.modo === 'acceso';
 export const minutosAcceso = (x) => Math.round((Number.isFinite(x.duracion_s) && x.duracion_s > 0 ? x.duracion_s : Math.max(0, aMin(x.llegada) - aMin(x.salida)) * 60) / 60);
 export const tramosVehiculo = (it) => (it.tramos || []).filter((x) => x.tipo !== 'pie' && !esAcceso(x));
 // «en directo» solo si cada vehículo de la opción lleva tiempo real; si no, «horario» (nunca más de lo que se sabe)
@@ -109,8 +109,8 @@ export const minutosAPie = (it, aprox = false) => (it.tramos || []).filter((x, k
 const soloAndando = (it) => tramosVehiculo(it).length === 0;
 // «19 min», «1 h», «1 h 5 min» (como Google Maps)
 export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{h} h {m} min', { h: Math.floor(n / 60), m: n % 60 }) : t('{h} h', { h: n / 60 }));
-// #486: el planificador dice por qué está cada opción (`rol`): como mucho tres, para personas distintas, y la de menos a pie siempre
-// primera. Sin `rol` (un planificador anterior), la etiqueta y el orden de siempre. Un rol que no conocemos no se pinta
+// #486: el planificador dice por qué está cada opción (`rol`): como mucho tres, para personas distintas, en su orden (la de menos a
+// pie primera, salvo ir andando si son 10 min o menos). Sin `rol` (un planificador anterior), la etiqueta y el orden de siempre. Un rol que no conocemos no se pinta
 // («a_pie», ir andando todo el camino, no lleva etiqueta: su fila ya dice «A pie»)
 export const ROLES = { menos_a_pie: 'Menos a pie', mas_rapida: 'Más rápida', sale_ya: 'Sale ya', intermedia: 'Equilibrada' };
 export const tieneRol = (it) => typeof it?.rol === 'string';
@@ -121,9 +121,8 @@ export function andado(it, aprox = false) {
   const [tm, ts] = [entero(it.a_pie_total_m), entero(it.a_pie_total_s)];
   if (tm != null && ts != null) {
     const [im, is] = aprox ? [entero(it.a_pie_inicio_m) ?? 0, entero(it.a_pie_inicio_s) ?? 0] : [0, 0];
-    // `a_pie_total_s` es solo lo andado por la calle (contrato de #486): el acceso a las estaciones se suma aparte
-    const acceso = (it.tramos || []).filter(esAcceso).reduce((s, x) => s + minutosAcceso(x) * 60, 0);
-    return { min: Math.round((Math.max(0, ts - is) + acceso) / 60), m: Math.max(0, tm - im) };
+    // contrato de #486: los segundos de entrar y salir de las estaciones ya van en `a_pie_*_s` (no en los metros)
+    return { min: Math.round(Math.max(0, ts - is) / 60), m: Math.max(0, tm - im) };
   }
   return { min: minutosAPie(it, aprox), m: (it.tramos || []).filter((x, k) => x.tipo === 'pie' && !esAcceso(x) && !pieIncierto(x, k, aprox))
     .reduce((s, x) => s + (Number(x.metros) || 0), 0) };
@@ -147,9 +146,9 @@ export function etiquetaOpcion(it, todas = [it]) {
 const transbordos = (it) => it.transbordos ?? Math.max(0, tramosVehiculo(it).length - 1);
 // La lista se lee por la hora de llegada: antes la que llega antes; si empatan, la de menos transbordos (como Google Maps y
 // Citymapper; #236), andando primero, luego la que deja salir más tarde, luego la que menos se anda y, al final, el orden
-// de la API. Las horas crudas (24:05 va después de 23:50). Con `rol` (#486), el orden del planificador, la de menos a pie delante
+// de la API. Las horas crudas (24:05 va después de 23:50). Con `rol` (#486), el orden del planificador, tal cual
 export function ordenarOpciones(its) {
-  if ((its || []).some(tieneRol)) return its.map((it, i) => ({ it, i })).sort((a, b) => Number(b.it.rol === 'menos_a_pie') - Number(a.it.rol === 'menos_a_pie') || a.i - b.i).map((x) => x.it);
+  if ((its || []).some(tieneRol)) return [...its];       // el planificador ya las da en su orden («a_pie» puede ir primera)
   return (its || []).map((it, i) => ({ it, i })).sort((a, b) => aMin(a.it.llegada) - aMin(b.it.llegada)
     || transbordos(a.it) - transbordos(b.it)
     || Number(soloAndando(b.it)) - Number(soloAndando(a.it))
