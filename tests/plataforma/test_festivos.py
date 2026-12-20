@@ -7,8 +7,8 @@ Red sintética construida desde GTFS como en producción, con tres operadores:
 - Dbus 28: marca el 25/12 en calendar_dates con su propio servicio de festivo, que se respeta.
 
 Se comprueba «Ir», el horario de línea, la ficha de parada y la de línea, y las llegadas programadas de Dbus.
-``servicio_estimado`` se comprueba en el horario y la ficha de línea; en ``/parada`` y ``/planificar`` irá en otro PR
-(``api.py`` está ocupado por #491).
+``servicio_estimado`` se comprueba en el horario, la ficha de línea, la ficha de parada (en cada línea) y «Ir» (arriba y
+en cada tramo), donde lo lee el frontal (``esFestivoEstimado``, #500).
 """
 
 import tempfile
@@ -273,3 +273,23 @@ class TestFestivosEnLaApi(unittest.TestCase):
     def test_ir_un_dia_normal(self):
         plan = self.ir(LUNES, '07:50')
         self.assertEqual(min(t['salida'] for t in self.bu08(plan)), '08:15')
+
+    def test_ficha_de_parada_el_25_avisa_en_cada_linea_estimada(self):
+        bu08 = self.get(madrid(NAVIDAD, 10, 0), '/api/v1/parada', id='lurraldebus-tbh:DON')['lineas'][0]
+        self.assertEqual(bu08.get('servicio_estimado'), 'festivo')
+        dbus = self.get(madrid(NAVIDAD, 9, 0), '/api/v1/parada', id='dbus:D1')['lineas'][0]
+        self.assertNotIn('servicio_estimado', dbus)            # Dbus marca su festivo: no es estimado
+
+    def test_ir_el_25_avisa_arriba_y_en_cada_tramo(self):
+        plan = self.ir(NAVIDAD, '07:50')
+        tramos = self.bu08(plan)
+        self.assertTrue(tramos)
+        self.assertEqual({t.get('servicio_estimado') for t in tramos}, {'festivo'})
+        self.assertEqual(plan.get('servicio_estimado'), 'festivo')
+
+    def test_sin_festivo_no_hay_campo_en_parada_ni_en_ir(self):
+        r = self.get(madrid(LUNES, 10, 0), '/api/v1/parada', id='lurraldebus-tbh:DON')
+        self.assertFalse(any('servicio_estimado' in l for l in r['lineas']))
+        plan = self.ir(LUNES, '07:50')
+        self.assertNotIn('servicio_estimado', plan)
+        self.assertFalse(any('servicio_estimado' in t for it in plan['itinerarios'] for t in it['tramos']))

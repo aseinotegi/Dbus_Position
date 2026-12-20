@@ -7,6 +7,20 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — El aviso de festivo también en la ficha de parada y en «Ir» (0.101.1, #502)
+
+backend-datos, #494, Q45 punto 2. Solo cambia `plataforma/planificador/api.py`. El frontal ya leía el campo desde #501, así que no hizo falta PR de frontend.
+
+Queda abierto en Q45:
+- los búhos de madrugada llevan el aviso del día de la red y no del suyo (caso menor);
+- la vigilancia de la caducidad de los GTFS (#498);
+- el aviso de que falta el año siguiente en `FESTIVOS`.
+
+Propuestas del probador para frontend, que no bloquean:
+- en «Ir», el aviso en caja amarilla encima de las opciones;
+- el color de la placa del BU08, que no coincide entre «Ir» y las fichas;
+- la fila del 9 sin hora de paso en casa → Parte Vieja del 25.
+
 ## 20/12/2026 — «Ir» elige como una persona: llegar pronto, andar poco y pocos transbordos (0.101.0, #499)
 
 backend-planificador, #491 fase 2. La fase 1 tuvo una propuesta con objeciones del revisor; la v2 la aprobó y el director aceptó sus cuatro preguntas.
