@@ -58,7 +58,7 @@ const topo = it([pie('11:00', '11:04', 4, 300, 'origen', 'Intxaurrondo'), acceso
 const todas = [comoda, alcanzada, ya];
 const fila = (x) => v.htmlFila(x, 0, todas);
 console.log(JSON.stringify({
-  etiquetas: Object.fromEntries(['menos_a_pie', 'mas_rapida', 'sale_ya', 'intermedia', 'a_pie', 'otra_cosa'].map((rol) => [rol, tres(() => v.etiquetaOpcion({ ...comoda, rol }, todas))])),
+  etiquetas: Object.fromEntries(['menos_a_pie', 'cercana', 'mas_rapida', 'sale_ya', 'intermedia', 'a_pie', 'otra_cosa'].map((rol) => [rol, tres(() => v.etiquetaOpcion({ ...comoda, rol }, todas))])),
   // la etiqueta de la API («la más rápida») ya no manda cuando hay `rol`
   conAmbas: v.etiquetaOpcion({ ...comoda, etiqueta: 'la más rápida' }, todas),
   l3: tres(() => pieza(fila(alcanzada), 'adv-llega')),
@@ -149,6 +149,7 @@ class TestOpcionesPorRol486(unittest.TestCase):
     def test_cada_rol_lleva_su_etiqueta_en_los_tres_idiomas(self):
         e = self.r['etiquetas']
         self.assertEqual(e['menos_a_pie'], {'es': 'Menos a pie', 'eu': 'Oinez gutxien', 'en': 'Least walking'})
+        self.assertEqual(e['cercana'], {'es': 'Desde cerca', 'eu': 'Gertutik', 'en': 'From nearby'})
         self.assertEqual(e['mas_rapida'], {'es': 'Más rápida', 'eu': 'Azkarrena', 'en': 'Fastest'})
         self.assertEqual(e['sale_ya'], {'es': 'Sale antes', 'eu': 'Lehenago irteten da', 'en': 'Leaves earlier'}, 'sin «Salir ahora», «Sale antes»')
         self.assertEqual(e['intermedia'], {'es': 'Equilibrada', 'eu': 'Orekatua', 'en': 'Balanced'})
@@ -250,7 +251,7 @@ class TestAccesoEstaciones486(unittest.TestCase):
 class TestTextosNuevos486(unittest.TestCase):
     def test_cada_clave_nueva_en_su_propia_linea_en_eu_y_en(self):
         claves = ['Menos a pie', 'Más rápida', 'Sale ya', 'Equilibrada', 'En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}',
-                  'En {p} pasa antes de que llegues; lo alcanzas en {q}', 'Sin esperas', 'Sale antes', '+{n} min estación', '{n} min · bajar al andén', '{n} min · salir de la estación']
+                  'En {p} pasa antes de que llegues; lo alcanzas en {q}', 'Sin esperas', 'Sale antes', '+{n} min estación', 'Desde cerca', '{n} min · bajar al andén', '{n} min · salir de la estación']
         for nombre in ('i18n-eu.js', 'i18n-en.js'):
             lineas = (FRONTAL / nombre).read_text(encoding='utf-8').splitlines()
             for k in claves:

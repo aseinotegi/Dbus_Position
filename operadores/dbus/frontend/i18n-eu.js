@@ -189,4 +189,5 @@ const EU = {
   /* #486, ir andando todo el camino; euskera B6 */ 'Sin esperas': 'Itxaron gabe',
   /* #486, «sale_ya» si no sale ahora mismo; euskera B6 */ 'Sale antes': 'Lehenago irteten da',
   /* #486, entrar y salir de las estaciones, aparte de lo andado; euskera B6 */ '+{n} min estación': '+{n} min geltokian',
+  /* #486, la mejor opción desde cerca cuando la primera empieza lejos; euskera B6 */ 'Desde cerca': 'Gertutik',
 };

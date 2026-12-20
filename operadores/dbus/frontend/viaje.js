@@ -113,9 +113,10 @@ export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('
 // #486: el planificador dice por qué está cada opción (`rol`): como mucho tres, para personas distintas, en su orden (la de menos a
 // pie primera, salvo ir andando si son 10 min o menos). Sin `rol` (un planificador anterior), la etiqueta y el orden de siempre. Un rol que no conocemos no se pinta
 // «a_pie» (ir andando todo el camino): su fila ya dice «A pie»; la etiqueta dice por qué está, como las demás
-// «sale_ya» es «sale antes que las demás», no «sale ahora»: «Sale ya» solo con «Salir ahora» y la salida a SALE_YA_MIN o menos; si no,
-// «Sale antes» (decisión del equipo, revisor de #487; la valida el director)
-export const ROLES = { menos_a_pie: 'Menos a pie', mas_rapida: 'Más rápida', sale_ya: 'Sale antes', intermedia: 'Equilibrada', a_pie: 'Sin esperas' };
+// «cercana»: la mejor que empieza cerca cuando la primera empieza lejos. «sale_ya» es «sale antes que las demás», no «sale ahora»:
+// «Sale ya» solo con «Salir ahora» y la salida a SALE_YA_MIN o menos; si no, «Sale antes» (decisión del equipo, revisor de #487; la
+// valida el director)
+export const ROLES = { menos_a_pie: 'Menos a pie', cercana: 'Desde cerca', mas_rapida: 'Más rápida', sale_ya: 'Sale antes', intermedia: 'Equilibrada', a_pie: 'Sin esperas' };
 export const SALE_YA_MIN = 2;
 // `ya`: el reloj ({ fecha, hora }) si se buscó con «Salir ahora»; null en otro caso
 export function saleYa(it, ya, momento = null) {

@@ -189,4 +189,5 @@ const EN = {
   /* #486, ir andando todo el camino */ 'Sin esperas': 'No waiting',
   /* #486, «sale_ya» si no sale ahora mismo */ 'Sale antes': 'Leaves earlier',
   /* #486, entrar y salir de las estaciones, aparte de lo andado */ '+{n} min estación': '+{n} min in stations',
+  /* #486, la mejor opción desde cerca cuando la primera empieza lejos */ 'Desde cerca': 'From nearby',
 };
