@@ -37,7 +37,8 @@ MEDIO_M = 800
 # Un transbordo compensa frente a andar si ahorra más de 9 min a pie
 TRANSBORDO_AHORRO_S = 9 * 60
 # La de menos a pie va primera mientras llegue como mucho 20 min después que la más rápida (ir andando incluido, si
-# dura hasta 30 min: si ningún transporte cabe en el margen, va solo ir andando)
+# dura hasta 30 min: si ningún transporte cabe en el margen, va primero ir andando y, debajo, el mejor transporte si
+# llega como mucho ``CERCANA_MARGEN_S`` después)
 COMODA_MARGEN_S = 20 * 60
 # «Más rápida» solo si llega al menos 10 min antes que la primera
 MAS_RAPIDA_AHORRO_S = 10 * 60

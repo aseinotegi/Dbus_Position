@@ -663,17 +663,24 @@ class Planificador:
         if andando is not None and not sin_dominadas([andando], todas):
             andando = None
         # ir andando también cuenta como «la más rápida» para el margen de la primera, si es de las que se ofrecen
-        # (hasta ``ANDAR_SIEMPRE_S``): de Loiola a Egia de noche, andando se llega a las 22:34 y dos transbordos a las
-        # 23:07; ningún transporte llega en el margen y va solo ir andando (#488)
+        # (hasta ``ANDAR_SIEMPRE_S``): si ningún transporte llega en el margen, va primero ir andando (#488)
         pie_rapido = (andando.llegada if andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
                       else None)
+        pie_primero = False
         if pie_rapido is not None and all(r.llegada > pie_rapido + criterio.COMODA_MARGEN_S for r in candidatas):
-            candidatas = []
-        elegidas = elegir_roles(candidatas, min(n, criterio.MAX_OPCIONES), pie_rapido)
+            # ir andando va primero y, debajo, el mejor transporte si llega como mucho ``CERCANA_MARGEN_S`` después
+            # (Amara → Hospital, domingo 07:50: a pie 08:15 y el 28 a las 08:38; de Loiola a Egia, 33 min después, no)
+            pie_primero = True
+            tarde = [r for r in candidatas if r.llegada <= pie_rapido + criterio.CERCANA_MARGEN_S]
+            elegidas = [mejor_de_nivel(tarde)] if tarde and n > 1 else []
+            for r in elegidas:
+                r.rol = 'menos_a_pie'
+        else:
+            elegidas = elegir_roles(candidatas, min(n, criterio.MAX_OPCIONES), pie_rapido)
         if andando is not None and (not elegidas or andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
                                     or andando.llegada <= elegidas[0].llegada - criterio.COMODA_MARGEN_S):
             andando.rol = 'a_pie'
-            if not elegidas or andando.llegada - andando.salida <= criterio.A_PIE_PRIMERO_S:
+            if pie_primero or not elegidas or andando.llegada - andando.salida <= criterio.A_PIE_PRIMERO_S:
                 elegidas = [andando] + elegidas
             else:
                 elegidas = elegidas + [andando]
