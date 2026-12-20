@@ -11,7 +11,7 @@ import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
   crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso, conHora } from './viaje.js';
-import { crearOpcionesRuta, horaTope, cumple } from './opcionesruta.js';
+import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTemprana } from './opcionesruta.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
@@ -190,6 +190,7 @@ import { crearOpcionesRuta, horaTope, cumple } from './opcionesruta.js';
     titulo();
     if (!refresco) limpiarResultados();
     if (!o) { nota(() => t('Elige desde dónde sales.')); od.abrir({ motivo: 'origen' }); return; }
+    if (llegadaMuyTemprana(m)) { nota(textoLlegadaTemprana); return; }      // #503: la API no busca por llegada antes de las 04:00
     const aviso = () => (m.salto ? `${t('Esa hora ya ha pasado hoy. Te enseñamos mañana.')} ` : '');     // seguido del recuento: una línea menos (#387)
     const otra = (cambio) => buscar({ intento, coords, refresco, ...cambio });      // la misma búsqueda, otra vez
     if (!refresco) nota(() => aviso() + (intento ? t('Preparando ese día…') : t('Buscando…')));
@@ -207,7 +208,8 @@ import { crearOpcionesRuta, horaTope, cumple } from './opcionesruta.js';
           v.reintento = setTimeout(() => otra({ intento: intento + 1 }), esperaReintento(r.headers.get('Retry-After')) * 1000);
           return;
         }
-        nota(() => (r.status === 503 ? t('El planificador no responde. Inténtalo de nuevo en unos segundos.') : t('No se pudo calcular el viaje.')));
+        nota(() => (r.status === 503 ? t('El planificador no responde. Inténtalo de nuevo en unos segundos.')
+          : r.status === 422 && m.llegada ? textoLlegadaTemprana() : t('No se pudo calcular el viaje.')));
         return;
       }
       d = await r.json();

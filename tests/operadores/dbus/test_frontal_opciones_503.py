@@ -112,6 +112,9 @@ r.etiquetas = { mejor: [rapida, media, comoda].map((x) => v.etiquetaOpcion(x, [r
   filtro: Object.fromEntries(['transbordos', 'a_pie', 'llegada'].map((c) => [c, [rapida, media, comoda].map((x) => fila(x, [rapida, media, comoda], c))])),
   filaMejor: fila(media, [rapida, media, comoda], 'mejor') };
 
+// #504: la API da 422 a una llegada antes de las 04:00: no se pide y se dice que se busque por salida
+r.temprana = { casos: [['03:59', true], ['00:30', true], ['4:00', false], ['04:00', false], ['12:00', false]].map(([h]) => o.llegadaMuyTemprana({ fecha: '2026-12-21', hora: h, llegada: true })),
+  salida: o.llegadaMuyTemprana({ fecha: '2026-12-21', hora: '03:00' }), sinMomento: o.llegadaMuyTemprana(null), texto: tres(() => o.textoLlegadaTemprana()) };
 console.log(JSON.stringify(r));
 process.exit(0);
 """
@@ -208,10 +211,23 @@ class TestOpcionesDeRuta503(unittest.TestCase):
             self.assertEqual(etqs, ['Más rápida', '', 'Menos a pie'], c)
         self.assertEqual(e['filaMejor'], 'Equilibrada')
 
+    def test_llegada_antes_de_las_4_no_se_pide_y_dice_que_busques_por_salida(self):
+        tp = self.r['temprana']
+        self.assertEqual(tp['casos'], [True, True, False, False, False])
+        self.assertFalse(tp['salida'], 'salir a las 03:00 sí se pide')
+        self.assertFalse(tp['sinMomento'])
+        self.assertEqual(tp['texto'], {'es': 'Para llegar antes de las 04:00, busca por hora de salida.',
+                                       'eu': '04:00 baino lehen iristeko, bilatu irteteko orduaren arabera.',
+                                       'en': 'To arrive before 04:00, search by departure time.'})
+        js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
+        antes = js.split('/api/plan/planificar?')[0]
+        self.assertIn('if (llegadaMuyTemprana(m)) { nota(textoLlegadaTemprana); return; }', antes, 'se corta antes de pedir')
+        self.assertIn("r.status === 422 && m.llegada ? textoLlegadaTemprana()", js, 'y si aun así llega un 422, el mismo texto')
+
     def test_planifica_pide_con_el_criterio_elegido(self):
         js = (FRONTAL / 'planifica.js').read_text(encoding='utf-8')
         self.assertRegex(js, r'consultaPlan\([^)]*\), valor\(v\.hasta, coords\), m, ruta\.criterio\)')
-        self.assertIn("import { crearOpcionesRuta, horaTope, cumple } from './opcionesruta.js';", js)
+        self.assertRegex(js, r"import \{ crearOpcionesRuta, horaTope, cumple[^}]*\} from './opcionesruta.js';")
 
 
 if __name__ == '__main__':

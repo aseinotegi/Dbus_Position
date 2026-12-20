@@ -22,6 +22,12 @@ export function cumple(d, m, criterio) {
   return { llegada: !m?.llegada || d?.modo === 'llegada', criterio: criterioValido(criterio) === 'mejor' || d?.criterio === criterio };
 }
 
+/* La API no busca por llegada antes de LLEGADA_DESDE (422; el día de servicio empieza ahí): no se pide y se dice qué hacer. Si aun así
+   llega un 422 con una llegada, el mismo texto */
+export const LLEGADA_DESDE = '04:00';
+export const llegadaMuyTemprana = (m) => !!m?.llegada && /^\d{1,2}:\d\d$/.test(m.hora ?? '') && m.hora.padStart(5, '0') < LLEGADA_DESDE;
+export const textoLlegadaTemprana = () => t('Para llegar antes de las {h}, busca por hora de salida.', { h: LLEGADA_DESDE });
+
 // La pieza en la página: `alCambiar()` vuelve a pedir el plan con el criterio nuevo
 export function crearOpcionesRuta({ almacen = globalThis.localStorage, alCambiar = () => {} } = {}) {
   const $ = (s) => document.querySelector(s);

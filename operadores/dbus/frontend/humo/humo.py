@@ -8440,6 +8440,9 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
     return fallos
 
 
+NOTA_503 = "document.querySelector('#adv-nota').textContent"
+
+
 def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grande=False):
     """#503 (dirección): «Opciones» abre un grupo de radio con «Mejor ruta» marcada; elegir «Menos transbordos» lo pide (`criterio`), cierra,
     pone «✓ Menos transbordos» en la fila de la hora (dentro de la pantalla, 44 px) y ninguna etiqueta dice «Equilibrada»; al volver a abrir
@@ -8574,6 +8577,18 @@ def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grand
         pag.wait_for_selector('#adv-elegir:not([hidden]) .adv-dias button', timeout=3000)
         if ev("document.querySelector('#adv-hora-etq').textContent") != ev("t('Hora de llegada')"):
             fallos.append(f'{donde}: con «Llegar a las…» el campo no dice «Hora de llegada»')
+        # #504: antes de las 04:00 la API no busca por llegada: no se pide y se dice que se busque por salida
+        n = len(pedidas)
+        pag.fill('#adv-hora', '03:30')
+        try:
+            pag.wait_for_function("(x) => document.querySelector('#adv-nota').textContent === x",
+                                  arg=ev("t('Para llegar antes de las {h}, busca por hora de salida.', { h: '04:00' })"), timeout=5000)
+        except PlaywrightTimeout:
+            fallos.append(f'{donde}: llegar a las 03:30 no dice que se busque por hora de salida («{ev(NOTA_503)}»)')
+        if any('llegada' in q for q in pedidas[n:]) or ev("document.querySelectorAll('#adv-lista .adv-fila').length"):
+            fallos.append(f'{donde}: llegar a las 03:30 se pide o deja opciones a la vista ({pedidas[n:]})')
+        if capturas:
+            pag.screenshot(path=f'{nombre}-4b-llegada-temprana.png')
         pag.fill('#adv-hora', '12:00')
         pag.wait_for_function("(x) => document.querySelector('#adv-nota').textContent.includes(x)", arg=ev("t('Llegar antes de las {h}', { h: '12:00' })"), timeout=8000)
         if capturas:
