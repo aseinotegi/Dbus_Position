@@ -504,7 +504,8 @@ class TestTxaraIIAGros(unittest.TestCase):
         del arreglo que avanzaba desde la opción ya subida en Basotxiki. Con #486 se mira lo que encuentra la
         búsqueda (``_recoger``); en pantalla solo queda el 33 (``TestRolesGros``)."""
         plan = Planificador(red_de(TXARA))
-        vistas, _ = plan._recoger((*TXARA['origen'], *TXARA['destino'], None, None), TXARA['salida'], 3)
+        consulta = (*TXARA['origen'], *TXARA['destino'], None, None)
+        vistas, _ = Planificador._recoger(plan, consulta, TXARA['salida'], 3)
         subidas = {subida(plan, r) for r in vistas.values() if r.vehiculos}
         self.assertLessEqual({('8', 'Basotxiki'), ('33', 'Txara II'), ('29', 'Txara II')}, subidas)
 
@@ -519,7 +520,8 @@ class TestLarratxoYAiete(unittest.TestCase):
         9+33 desde Baratzategi 21 (259 m, un transbordo, nivel 2) llega a la vez. Se comprueba en lo que encuentra la
         búsqueda (``_recoger``): todo 33 directo se coge en Otxoki, ninguno en Larratxo I."""
         plan = Planificador(red_de(LARRATXO))
-        vistas, _ = plan._recoger((*LARRATXO['origen'], *LARRATXO['destino'], None, None), LARRATXO['salida'], 3)
+        consulta = (*LARRATXO['origen'], *LARRATXO['destino'], None, None)
+        vistas, _ = Planificador._recoger(plan, consulta, LARRATXO['salida'], 3)
         directos = {subida(plan, r) for r in vistas.values() if r.vehiculos == 1 and subida(plan, r)[0] == '33'}
         self.assertEqual(directos, {('33', 'Otxoki')})
 

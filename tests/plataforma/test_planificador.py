@@ -88,7 +88,8 @@ class TestRaptor(unittest.TestCase):
         """#486: el directo va primero (un transbordo cuenta como 9 min a pie); bus + tren llega 10 min antes y se
         ofrece como «más rápida». Antes iba primero el transbordo, por llegar antes."""
         res = self.plan.opciones(*self.A, *self.D, 7 * H + 55 * 60, n=3)
-        self.assertEqual([(self.lineas(r), r.rol) for r in res], [(['2'], 'menos_a_pie'), (['1', 'C1'], 'mas_rapida')])
+        self.assertEqual([(self.lineas(r), getattr(r, 'rol', None)) for r in res],
+                         [(['2'], 'menos_a_pie'), (['1', 'C1'], 'mas_rapida')])
         self.assertEqual(res[1].llegada, 8 * H + 1800)
 
     def test_cerca_andando(self):
