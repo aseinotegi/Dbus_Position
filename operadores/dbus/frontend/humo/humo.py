@@ -5698,6 +5698,7 @@ def main(argv=None) -> int:
             for ancho, grande in ((a.ancho, False), (1280, False), (360, True)):    # #486: etiqueta por rol, lo andado y el bus alcanzado
                 fallos += comprobar_opciones_486(nav, base, cache, a.lengua, ancho, a.capturas, grande)
             fallos += comprobar_opciones_486(nav, base, cache, a.lengua, a.ancho, a.capturas, viaje='topo')    # #486: entrar y salir del Topo
+            fallos += comprobar_opciones_486(nav, base, cache, a.lengua, a.ancho, a.capturas, viaje='una')    # #486: una sola opción
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
             for grande in (False, True):         # #306: con el teclado, ningún foco queda tapado (en el móvil; letra normal y grande)
@@ -8338,6 +8339,11 @@ def plan_topo_486(fecha):
     return {'fecha': fecha, 'hora': '11:00', 'desde': {'nombre': 'Ubicación actual', 'lat': a[0], 'lon': a[1]},
             'hasta': {'nombre': 'Hospitales', 'lat': z[0], 'lon': z[1]}, 'tiempo_real': None, 'itinerarios': [topo, bus]}
 
+
+def plan_una_486(fecha):
+    p = plan_zurriola_486(fecha)
+    return {**p, 'itinerarios': p['itinerarios'][:1]}
+
 JS_OPCIONES_486 = """() => { const filas = [...document.querySelectorAll('#adv-lista .adv-fila')];
   const cajas = filas.map((b) => b.getBoundingClientRect());      // todas a la vez, sin desplazar: si una se monta sobre otra
   return filas.map((b, i) => {
@@ -8384,7 +8390,7 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     alto = 844 if ancho < 900 else 800
-    topo = viaje == 'topo'
+    topo, una = viaje == 'topo', viaje == 'una'
     fallos, donde = [], f'opciones con rol, {"Topo Intxaurrondo → Hospitales" if topo else "casa → Zurriola"} ({lengua}, {ancho}×{alto}{", texto grande" if grande else ""})'
     hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
 
@@ -8393,7 +8399,7 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
         ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
         q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
         cuerpo = ({'lugares': [HOSPITALES if topo else ZURRIOLA]} if ruta == '/api/plan/lugares'
-                  else (plan_topo_486 if topo else plan_zurriola_486)(q.get('fecha')) if ruta == '/api/plan/planificar'
+                  else (plan_topo_486 if topo else plan_una_486 if una else plan_zurriola_486)(q.get('fecha')) if ruta == '/api/plan/planificar'
                   else SALIDAS.get(ruta))
         route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
 
@@ -8424,12 +8430,19 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
         pag.fill('#adv-hasta', 'hosp' if topo else 'zurr')
         pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
         pulsar('#adv-sug-hasta .lugar-sug')
-        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === n", arg=2 if topo else 3, timeout=8000)
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === n", arg=2 if topo else 1 if una else 3, timeout=8000)
         pag.wait_for_timeout(700)
         if capturas:
             pag.screenshot(path=f'{nombre}-1-lista.png')
         if topo:
             fallos += _acceso_486(pag, donde, nombre if capturas else None)
+            raise _Fin486
+        if una:     # dos de cada tres búsquedas dan una sola opción (#488): su etiqueta, entera y a la vista, y «1 opción»
+            u = pag.evaluate(JS_OPCIONES_486)[0]
+            quiere = pag.evaluate("[t('Menos a pie'), t('1 opción')]")
+            nota = pag.evaluate("document.querySelector('#adv-nota').textContent")
+            if u['etiqueta'] != quiere[0] or u['etq'] != [True, True, True] or quiere[1] not in nota:
+                fallos.append(f'{donde}: con una sola opción, su etiqueta o la nota «1 opción» no se ven ({u}, «{nota}»)')
             raise _Fin486
         esperado = pag.evaluate("""() => ({ etiquetas: [t('Menos a pie'), t('Más rápida'), t('Sale ya')], pie: t('{n} min a pie', { n: 18 }),
           alcance: t('En {p} pasa antes que tú ({h}); lo alcanzas en {q}', { p: 'Basotxiki', h: '11:10', q: 'Zubiaurre 39' }) })""")

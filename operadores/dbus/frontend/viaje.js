@@ -111,8 +111,8 @@ const soloAndando = (it) => tramosVehiculo(it).length === 0;
 export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{h} h {m} min', { h: Math.floor(n / 60), m: n % 60 }) : t('{h} h', { h: n / 60 }));
 // #486: el planificador dice por qué está cada opción (`rol`): como mucho tres, para personas distintas, en su orden (la de menos a
 // pie primera, salvo ir andando si son 10 min o menos). Sin `rol` (un planificador anterior), la etiqueta y el orden de siempre. Un rol que no conocemos no se pinta
-// («a_pie», ir andando todo el camino, no lleva etiqueta: su fila ya dice «A pie»)
-export const ROLES = { menos_a_pie: 'Menos a pie', mas_rapida: 'Más rápida', sale_ya: 'Sale ya', intermedia: 'Equilibrada' };
+// «a_pie» (ir andando todo el camino): su fila ya dice «A pie»; la etiqueta dice por qué está, como las demás
+export const ROLES = { menos_a_pie: 'Menos a pie', mas_rapida: 'Más rápida', sale_ya: 'Sale ya', intermedia: 'Equilibrada', a_pie: 'Sin esperas' };
 export const tieneRol = (it) => typeof it?.rol === 'string';
 // Lo que se anda en total (principio, transbordos y final, más entrar y salir de las estaciones), en minutos y metros: `a_pie_total_m`
 // y `a_pie_total_s` del planificador o, si no vienen, la suma de los tramos a pie. Desde la zona aproximada no cuenta el primer tramo (`a_pie_inicio_*`)

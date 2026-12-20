@@ -186,4 +186,5 @@ const EU = {
   /* #486; euskera B6 */ 'En {p} pasa antes que tú; lo alcanzas en {q}': '{p} geltokitik zu baino lehen pasatzen da; {q} geltokian harrapatuko duzu',
   /* #486, entrar y salir de una estación de Euskotren; euskera B6 */ '{n} min · bajar al andén': '{n} min · nasara jaitsi',
   /* #486; euskera B6 */ '{n} min · salir de la estación': '{n} min · geltokitik irten',
+  /* #486, ir andando todo el camino; euskera B6 */ 'Sin esperas': 'Itxaron gabe',
 };

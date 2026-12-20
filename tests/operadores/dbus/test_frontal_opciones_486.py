@@ -56,7 +56,7 @@ const topo = it([pie('11:00', '11:04', 4, 300, 'origen', 'Intxaurrondo'), acceso
 const todas = [comoda, alcanzada, ya];
 const fila = (x) => v.htmlFila(x, 0, todas);
 console.log(JSON.stringify({
-  etiquetas: Object.fromEntries(['menos_a_pie', 'mas_rapida', 'sale_ya', 'intermedia', 'otra_cosa'].map((rol) => [rol, tres(() => v.etiquetaOpcion({ ...comoda, rol }, todas))])),
+  etiquetas: Object.fromEntries(['menos_a_pie', 'mas_rapida', 'sale_ya', 'intermedia', 'a_pie', 'otra_cosa'].map((rol) => [rol, tres(() => v.etiquetaOpcion({ ...comoda, rol }, todas))])),
   // la etiqueta de la API («la más rápida») ya no manda cuando hay `rol`
   conAmbas: v.etiquetaOpcion({ ...comoda, etiqueta: 'la más rápida' }, todas),
   l3: tres(() => pieza(fila(alcanzada), 'adv-llega')),
@@ -84,7 +84,7 @@ console.log(JSON.stringify({
     sinAcceso: /adv-acceso/.test(v.htmlDetalle(comoda, 'Zurriola')),
     duracionRara: v.minutosAcceso({ modo: 'acceso', salida: '11:04', llegada: '11:06' }),
   },
-  aPie: v.etiquetaOpcion({ ...it([pie('11:04', '11:40', 36, 2500)]), rol: 'a_pie' }),
+  aPie: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'a_pie' }, 0), 'adv-llega'),
   soloAndar: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'mas_rapida' }, 0), 'adv-llega'),
   // Un planificador anterior: sin `rol` ni `alcance`, la fila es la de siempre (etiqueta de la API, sin metros) y el orden, por llegada
   antiguo: (() => {
@@ -129,6 +129,7 @@ class TestOpcionesPorRol486(unittest.TestCase):
         self.assertEqual(e['mas_rapida'], {'es': 'Más rápida', 'eu': 'Azkarrena', 'en': 'Fastest'})
         self.assertEqual(e['sale_ya'], {'es': 'Sale ya', 'eu': 'Orain irteten da', 'en': 'Leaves now'})
         self.assertEqual(e['intermedia'], {'es': 'Equilibrada', 'eu': 'Orekatua', 'en': 'Balanced'})
+        self.assertEqual(e['a_pie'], {'es': 'Sin esperas', 'eu': 'Itxaron gabe', 'en': 'No waiting'})
         self.assertEqual(e['otra_cosa'], {'es': '', 'eu': '', 'en': ''}, 'un rol que no conocemos no se pinta')
         self.assertEqual(self.r['conAmbas'], 'Menos a pie', 'con `rol`, la etiqueta vieja de la API no manda')
 
@@ -139,7 +140,7 @@ class TestOpcionesPorRol486(unittest.TestCase):
         self.assertEqual(self.r['l3Comoda'], 'Menos a pie 8 min a pie 560 m horario')
         self.assertEqual(self.r['andado'], [{'min': 18, 'm': 1380}, {'min': 6, 'm': 440}], 'desde la zona aproximada no cuenta el primer tramo')
         self.assertEqual(self.r['soloAndar'], 'Más rápida', 'también la de solo andar dice por qué está')
-        self.assertEqual(self.r['aPie'], '', '«a_pie» no lleva etiqueta: la fila ya dice «A pie»')
+        self.assertEqual(self.r['aPie'], 'Sin esperas', 'ir andando dice por qué está (la fila ya dice «A pie»)')
         c = self.r['contrato']
         self.assertEqual(c['l3'], 'Más rápida 18 min a pie 1,3 km horario', 'con los totales del planificador: 1072 s y 1340 m')
         self.assertEqual(c['andado'], [{'min': 18, 'm': 1340}, {'min': 5, 'm': 400}])
@@ -203,7 +204,7 @@ class TestAccesoEstaciones486(unittest.TestCase):
 class TestTextosNuevos486(unittest.TestCase):
     def test_cada_clave_nueva_en_su_propia_linea_en_eu_y_en(self):
         claves = ['Menos a pie', 'Más rápida', 'Sale ya', 'Equilibrada', 'En {p} pasa antes que tú ({h}); lo alcanzas en {q}',
-                  'En {p} pasa antes que tú; lo alcanzas en {q}', '{n} min · bajar al andén', '{n} min · salir de la estación']
+                  'En {p} pasa antes que tú; lo alcanzas en {q}', 'Sin esperas', '{n} min · bajar al andén', '{n} min · salir de la estación']
         for nombre in ('i18n-eu.js', 'i18n-en.js'):
             lineas = (FRONTAL / nombre).read_text(encoding='utf-8').splitlines()
             for k in claves:

@@ -186,4 +186,5 @@ const EN = {
   /* #486 */ 'En {p} pasa antes que tú; lo alcanzas en {q}': 'It passes {p} before you get there; catch it at {q}',
   /* #486, entrar y salir de una estación de Euskotren */ '{n} min · bajar al andén': '{n} min · down to the platform',
   /* #486 */ '{n} min · salir de la estación': '{n} min · out of the station',
+  /* #486, ir andando todo el camino */ 'Sin esperas': 'No waiting',
 };
