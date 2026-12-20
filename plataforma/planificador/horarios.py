@@ -14,7 +14,7 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
-VERSION = 2                  # 2: salidas por día del reloj (#480); la 1 las agrupaba por día de servicio
+VERSION = 3                  # 3: servicio_estimado de los festivos (#494); 2: salidas por día del reloj (#480)
 DIAS = 7                     # hoy y los seis siguientes
 MINUTOS_DIA = 24 * 60
 REDUCIDO = 0.75              # menos de este porcentaje de las salidas de su día más completo: «servicio reducido»
@@ -67,7 +67,8 @@ def extraer(red):
             continue
         sentidos.sort(key=lambda s: -s['viajes'])
         lineas[f'{operador}:{linea}'] = {'nombre': patrones[0].get('nombre') or '', 'sentidos': sentidos}
-    return {'version': VERSION, 'fecha': red['fecha'], 'lineas': lineas}
+    return {'version': VERSION, 'fecha': red['fecha'], 'lineas': lineas,
+            'servicio_estimado': red.get('servicio_estimado', {})}
 
 
 def resumen(horario):
@@ -116,6 +117,16 @@ def respuesta(horario_dia, salidas_por_dia, operador, linea):
         {'destino': s['destino'], 'salidas': s['viajes'],
          'paradas': [{'id': pid, 'nombre': nombre, 'horas': [hhmm(m) for m in horas]} for pid, nombre, horas in s['paradas']]}
         for s in l['sentidos']]
-    return {'operador': operador, 'linea': linea, 'fecha': horario_dia['fecha'],
-            'nombre': (l or {}).get('nombre') or '', 'sentidos': sentidos,
-            'estado': next(d['estado'] for d in dias if d['fecha'] == horario_dia['fecha']), 'dias': dias}
+    salida = {'operador': operador, 'linea': linea, 'fecha': horario_dia['fecha'],
+              'nombre': (l or {}).get('nombre') or '', 'sentidos': sentidos,
+              'estado': next(d['estado'] for d in dias if d['fecha'] == horario_dia['fecha']), 'dias': dias}
+    return con_estimado(salida, horario_dia, operador)
+
+
+def con_estimado(respuesta_api, red_o_horario, operador):
+    """``respuesta_api`` con ``servicio_estimado`` (p. ej. ``'festivo'``) si ese día el servicio de ``operador`` se
+    estima (#494): festivo que su GTFS no marca, leído con el de domingo. Sin el campo los demás días."""
+    estimado = (red_o_horario.get('servicio_estimado') or {}).get(operador)
+    if estimado:
+        respuesta_api['servicio_estimado'] = estimado
+    return respuesta_api

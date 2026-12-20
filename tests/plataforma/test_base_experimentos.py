@@ -1,5 +1,6 @@
 """Base de experimentos (#91): solo la copia verificada, fuera de producción, en solo lectura y sin los días reservados."""
 
+import csv
 import datetime as dt
 import hashlib
 import io
@@ -12,6 +13,7 @@ import subprocess
 import tempfile
 import unittest
 import unittest.mock
+import zipfile
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -549,6 +551,448 @@ class SQLExperimentos(unittest.TestCase):
                 self.assertFalse(any(privilegios))
                 self.assertIn('default_transaction_read_only=on', config)
 
+
+
+# --------------------------------------------------------------------------- MOTIS de pruebas (#492)
+
+from plataforma.despliegue.experimentos.motis import comparar as mc, datos as md, muestra as mm  # noqa: E402
+
+RUTA_MOTIS_SH = Path(md.__file__).resolve().parent / 'motis.sh'
+
+
+def _gtfs(ruta, ficheros):
+    with zipfile.ZipFile(ruta, 'w') as z:
+        for nombre, texto in ficheros.items():
+            z.writestr(nombre, texto)
+
+
+def _leer_zip(ruta, nombre):
+    with zipfile.ZipFile(ruta) as z:
+        return list(csv.DictReader(io.TextIOWrapper(z.open(nombre), encoding='utf-8')))
+
+
+class RecorteMotis(unittest.TestCase):
+    """MOTIS recibe los mismos viajes que «Ir»: solo la parte dentro de Gipuzkoa (#492)."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        _gtfs(self.dir / 'o.zip', {
+            'agency.txt': 'agency_id,agency_name,agency_url,agency_timezone\nR,Renfe,https://x,Europe/Madrid\n',
+            'stops.txt': ('stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station   \n'
+                          'EST,Estación,43.31,-1.98,1,\n'
+                          'A  ,Donostia,43.317,-1.977,0,EST\n'
+                          'B,Irun,43.339,-1.789,0,\n'
+                          'M,Madrid,40.40,-3.69,0,\n'
+                          'S,Sin hora,43.30,-1.90,0,\n'),
+            'routes.txt': 'route_id,route_short_name,route_type\nC1  ,C1  ,2\nX,X,2\n',
+            'trips.txt': 'route_id,service_id,trip_id,shape_id\nC1,L,t1,sh\nX,L,t2,sh\n',
+            'stop_times.txt': ('trip_id,arrival_time,departure_time,stop_id,stop_sequence\n'
+                               't1,08:00:00,08:00:00,M,1\nt1,13:00:00,13:01:00,A,2\nt1,,,S,3\n'
+                               't1,13:30:00,,B,4\n'
+                               't2,07:00:00,07:00:00,M,1\nt2,12:00:00,12:00:00,B,2\n'),
+            'calendar.txt': 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n'
+                            'L,1,1,1,1,1,0,0,20261201,20261231\n',
+            'shapes.txt': 'shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\nsh,43,-2,1\n'})
+
+    def test_misma_zona_que_ir(self):
+        from plataforma.red_multimodal.red import ZONA_GIPUZKOA
+        self.assertEqual(md.ZONA, ZONA_GIPUZKOA)
+
+    def test_recorta_a_la_zona_como_ir(self):
+        r = md.recortar(self.dir / 'o.zip', self.dir / 'r.zip')
+        self.assertEqual(r['viajes'], 1)                     # t2 solo tiene una parada dentro
+        horas = _leer_zip(self.dir / 'r.zip', 'stop_times.txt')
+        self.assertEqual([(h['stop_id'], h['arrival_time'], h['departure_time']) for h in horas],
+                         [('A', '13:00:00', '13:01:00'), ('B', '13:30:00', '13:30:00')])
+        paradas = {p['stop_id']: p for p in _leer_zip(self.dir / 'r.zip', 'stops.txt')}
+        self.assertEqual(set(paradas), {'A', 'B', 'EST'})    # sin Madrid ni la parada sin hora; con su estación
+        self.assertEqual(paradas['A']['parent_station'], 'EST')
+        self.assertEqual([x['route_id'] for x in _leer_zip(self.dir / 'r.zip', 'routes.txt')], ['C1'])
+        self.assertNotIn('shape_id', _leer_zip(self.dir / 'r.zip', 'trips.txt')[0])
+        with zipfile.ZipFile(self.dir / 'r.zip') as z:
+            self.assertNotIn('shapes.txt', z.namelist())
+            self.assertIn('calendar.txt', z.namelist())
+
+    def test_sin_viajes_en_la_zona_no_escribe_nada(self):
+        self.assertIsNone(md.recortar(self.dir / 'o.zip', self.dir / 'r.zip', zona=(0, 1, 0, 1)))
+        self.assertFalse((self.dir / 'r.zip').exists())
+
+    def test_config_solo_local_y_sin_extras(self):
+        cfg = md.config_yml(Path('/d/o.pbf'), {'lurraldebus_pesa': Path('/d/p.zip')}, dt.date(2026, 12, 20), 9)
+        self.assertIn('  host: 127.0.0.1\n', cfg)
+        self.assertNotIn('0.0.0.0', cfg)
+        self.assertNotIn('tiles', cfg)
+        self.assertIn('geocoding: false', cfg)
+        self.assertIn('    lurraldebus-pesa:\n', cfg)          # MOTIS rechaza «_» en el identificador
+        self.assertIn('first_day: 2026-12-20', cfg)
+
+
+class GuionMotis(unittest.TestCase):
+    """Versión fija con su suma, tope propio, solo 127.0.0.1 y nada permanente (#492)."""
+
+    def test_version_fija_tope_y_sin_servicio_permanente(self):
+        texto = RUTA_MOTIS_SH.read_text(encoding='utf-8')
+        self.assertIn('VERSION=v2.11.4', texto)
+        self.assertIn('SHA256=76f41df5bb4db14ccd163dad0a23dd85bebbb9f21a9736834e9b3d4201080f3b', texto)
+        self.assertIn('sha256sum -c', texto)
+        self.assertIn('MemoryMax=$TOPE', texto)
+        self.assertIn('TOPE=2G', texto)
+        self.assertIn('Nice=19', texto)
+        self.assertNotIn('enable', texto)
+        self.assertNotIn('linger', texto)
+        self.assertEqual(md.PUERTO, int(re.search(r'^PUERTO=(\d+)$', texto, re.M).group(1)))
+
+    def test_sintaxis_del_guion(self):
+        subprocess.run(['sh', '-n', str(RUTA_MOTIS_SH)], check=True)
+
+
+def _op(salida, llegada, pie=0, tr=0, veh=1):
+    """``pie`` en minutos andando (lo que se compara); los metros, a 75 m/min."""
+    return mc.Opcion(salida, llegada, pie * 75, tr, veh, ['1'] * veh, pie)
+
+
+class DiscrepanciasMotis(unittest.TestCase):
+    """Los cuatro tipos de la orden #492, con sus umbrales."""
+
+    def tipos(self, ir, motis, **umbrales):
+        return [t for t, _g, _e in mc.discrepancias(ir, motis, mc.Umbrales(**umbrales))]
+
+    def test_iguales_no_discrepan(self):
+        self.assertEqual(self.tipos([_op(500, 520, 4)], [_op(500, 520, 4)]), [])
+        self.assertEqual(self.tipos([], []), [])
+
+    def test_sin_viaje_en_los_dos_sentidos_y_arriba(self):
+        self.assertEqual(self.tipos([], [_op(500, 520)]), ['sin_viaje'])
+        self.assertEqual(self.tipos([_op(500, 520)], []), ['sin_viaje'])
+        self.assertEqual(mc.discrepancias([], [_op(500, 520)])[0][1], mc.SIN_VIAJE)
+
+    def test_sin_viaje_dice_la_espera_y_lo_lejano_pesa_menos(self):
+        cerca = mc.discrepancias([], [_op(500, 520, 4)], pedida=490)[0]
+        lejos = mc.discrepancias([], [_op(1500, 1520, 4)], pedida=490)[0]
+        self.assertIn('sale 0 h 10 min después', cerca[2])
+        self.assertIn('16 h 50 min', lejos[2])
+        self.assertGreater(cerca[1], lejos[1])
+        self.assertIn('anda 4 min', mc.discrepancias([_op(500, 520, 4)], [], pedida=500)[0][2])
+
+    def test_llegada_tarde_desde_el_umbral(self):
+        self.assertEqual(self.tipos([_op(500, 535)], [_op(500, 520)]), ['llegada_tarde'])
+        self.assertEqual(self.tipos([_op(500, 534)], [_op(500, 520)]), [])
+        self.assertEqual(self.tipos([_op(500, 534)], [_op(500, 520)], llegada=10), ['llegada_tarde'])
+
+    def test_anda_mas_solo_con_llegada_parecida(self):
+        self.assertEqual(self.tipos([_op(500, 520, 12)], [_op(500, 524, 5)]), ['anda_mas'])
+        self.assertEqual(self.tipos([_op(500, 520, 12)], [_op(500, 526, 5)]), [])   # llega 6 min después
+        self.assertEqual(self.tipos([_op(500, 520, 9)], [_op(500, 520, 5)]), [])    # 4 min < 5
+
+    def test_mas_transbordos_sin_ganar_nada(self):
+        self.assertEqual(self.tipos([_op(500, 520, 4, tr=1, veh=2)], [_op(500, 522, 5)]), ['mas_transbordos'])
+        self.assertEqual(self.tipos([_op(500, 520, 4, tr=1, veh=2)], [_op(500, 522, 8)]), [])  # anda 4 min más
+
+    def test_la_primera_es_la_de_la_app(self):
+        """Orden de ``ordenarOpciones`` (viaje.js): llegada, transbordos, solo andando, salida más tarde, a pie."""
+        tramo = lambda l: {'tipo': 'viaje', 'linea': l}
+        r = {'itinerarios': [
+            {'salida': '08:00', 'llegada': '08:40', 'caminando_m': 100, 'transbordos': 1, 'vehiculos': 2,
+             'tramos': [tramo('A'), tramo('B')]},
+            {'salida': '08:10', 'llegada': '08:40', 'caminando_m': 100, 'transbordos': 0, 'vehiculos': 1,
+             'tramos': [tramo('C')]},
+            {'salida': '08:20', 'llegada': '08:40', 'caminando_m': 900, 'transbordos': 0, 'vehiculos': 1,
+             'tramos': [tramo('D')]},
+            {'salida': '08:00', 'llegada': '24:10', 'caminando_m': 0, 'transbordos': 0, 'vehiculos': 1,
+             'tramos': [tramo('E')]}]}
+        r['itinerarios'][0]['tramos'].insert(0, {'tipo': 'pie', 'minutos': 7, 'metros': 100})
+        ops = mc.opciones_ir(r)
+        self.assertEqual([o.lineas for o in ops], [['D'], ['C'], ['A', 'B'], ['E']])
+        self.assertEqual(ops[2].pie_min, 7)                     # de los tramos a pie
+        self.assertEqual(ops[0].pie_min, 12)                    # sin tramos a pie: 900 m a 75 m/min
+        self.assertEqual(ops[-1].llegada, 24 * 60 + 10)
+
+    def test_motis_horas_locales_y_metros_a_pie(self):
+        r = {'itineraries': [{'startTime': '2026-12-21T07:20:00Z', 'endTime': '2026-12-21T23:39:00Z', 'transfers': 1,
+                              'legs': [{'mode': 'WALK', 'distance': 42.4, 'duration': 300},
+                                       {'mode': 'BUS', 'routeShortName': '29'},
+                                       {'mode': 'WALK', 'distance': 0, 'duration': 120},
+                                       {'mode': 'WALK', 'distance': 100, 'duration': 90},
+                                       {'mode': 'RAIL', 'displayName': 'C1'}]}],
+             'direct': [{'startTime': '2026-12-21T07:15:00Z', 'endTime': '2026-12-21T08:15:00Z',
+                         'legs': [{'mode': 'WALK', 'distance': 4000, 'duration': 3600}]}]}
+        ops = mc.opciones_motis(r, dt.date(2026, 12, 21))
+        # los minutos andando cuentan la duración (no los metros) y no los cambios de 0 m en la misma parada
+        self.assertEqual([(o.salida, o.llegada, o.pie_m, o.pie_min, o.transbordos, o.lineas) for o in ops],
+                         [(8 * 60 + 15, 9 * 60 + 15, 4000, 60, 0, []),
+                          (8 * 60 + 20, 24 * 60 + 39, 142, 6, 1, ['29', 'C1'])])
+
+
+class ConsultasMotis(unittest.TestCase):
+
+    def respuesta(self, cuerpo):
+        r = unittest.mock.MagicMock()
+        r.__enter__.return_value = io.BytesIO(json.dumps(cuerpo).encode())
+        return r
+
+    def error(self, codigo, cabeceras=None):
+        import urllib.error
+        return urllib.error.HTTPError('u', codigo, 'x', cabeceras or {}, None)
+
+    def test_reintenta_503_con_retry_after_y_429(self):
+        esperas, salidas = [], [self.error(503, {'Retry-After': '7'}), self.error(429), self.respuesta({'ok': 1})]
+
+        def abrir(_req, timeout):
+            s = salidas.pop(0)
+            if isinstance(s, Exception):
+                raise s
+            return s
+        self.assertEqual(mc.pedir_json('http://x', esperar=esperas.append, abrir=abrir), ({'ok': 1}, None))
+        self.assertEqual(esperas, [7, 30])
+
+    def test_se_rinde_y_404_aborta(self):
+        def siempre(codigo):
+            def abrir(_req, timeout):
+                raise self.error(codigo)
+            return abrir
+        self.assertEqual(mc.pedir_json('http://x', intentos=3, esperar=lambda s: None, abrir=siempre(503)),
+                         (None, 'sin respuesta tras reintentos'))
+        with self.assertRaises(mc.Abortar):          # con coordenadas «Ir» no da 404: URL o puerto equivocados
+            mc.pedir_json('http://x', abrir=siempre(404))
+        self.assertEqual(mc.pedir_json('http://x', abrir=siempre(500)), (None, 'HTTP 500'))
+
+    def test_cortes_de_red_son_error_del_viaje(self):
+        import http.client
+        for exc in (ConnectionResetError(), http.client.RemoteDisconnected('x'), http.client.IncompleteRead(b''),
+                    TimeoutError()):
+            def abrir(_req, timeout, exc=exc):
+                raise exc
+            with self.subTest(type(exc).__name__):
+                datos, error = mc.pedir_json('http://x', abrir=abrir)
+                self.assertIsNone(datos)
+                self.assertEqual(error, type(exc).__name__)
+
+    def test_lo_hecho_se_guarda_aunque_se_corte(self):
+        v = {'id': 'X', 'origen_lat': 1, 'origen_lon': 1, 'destino_lat': 2, 'destino_lon': 2, 'fecha': '2026-12-21',
+             'hora': '08:00', 'modo': 'salir'}
+        guardados, llamadas = [], []
+
+        def pedir(url):
+            llamadas.append(url)
+            if len(llamadas) > 2:
+                raise mc.Abortar('404')
+            return {'itinerarios': []} if 'planificar' in url else {'itineraries': []}, None
+        with self.assertRaises(mc.Abortar):
+            mc.comparar([v, dict(v, id='Y')], 'http://ir', pedir=pedir, pausa=0, avisar=lambda s: None,
+                        guardar=lambda r: guardados.append([x['viaje']['id'] for x in r]))
+        self.assertEqual(guardados[-1], ['X'])                  # el primero quedó escrito antes de parar
+
+    def test_orden_por_hora_como_hora(self):
+        base = {'origen_lat': 1, 'origen_lon': 1, 'destino_lat': 2, 'destino_lon': 2, 'fecha': '2026-12-21'}
+        viajes = mc.validar([dict(base, id='B', hora='10:00'), dict(base, id='A', hora='9:05')])
+        self.assertEqual(viajes[1]['hora'], '09:05')
+        vistos = []
+        mc.comparar(viajes, 'http://ir', pausa=0, avisar=lambda s: vistos.append(s.split()[1]),
+                    pedir=lambda u: ({'itinerarios': []} if 'planificar' in u else {'itineraries': []}, None))
+        self.assertEqual(vistos, ['A', 'B'])
+
+    def test_servicios_que_no_son_los_esperados_abortan(self):
+        with self.assertRaises(mc.Abortar):
+            mc.comprobar_servicios('http://ir', 'http://m', pedir=lambda u: ({'otra': 'cosa'}, None))
+        with self.assertRaises(mc.Abortar):
+            mc.comprobar_servicios('http://ir', 'http://m',
+                                   pedir=lambda u: ({'redes_en_memoria': []}, None) if 'estado' in u else (None, 'x'))
+        mc.comprobar_servicios('http://ir', 'http://m', pedir=lambda u: ({'redes_en_memoria': []}, None))
+
+    def test_a_pie_total_de_la_api_incluye_los_accesos(self):
+        r = {'itinerarios': [{'salida': '08:00', 'llegada': '08:30', 'caminando_m': 300, 'transbordos': 0,
+                              'vehiculos': 1, 'a_pie_total_s': 540,
+                              'tramos': [{'tipo': 'pie', 'minutos': 4}, {'tipo': 'acceso', 'minutos': 3},
+                                         {'tipo': 'viaje', 'linea': 'E1'}]}]}
+        self.assertEqual(mc.opciones_ir(r)[0].pie_min, 9)
+        del r['itinerarios'][0]['a_pie_total_s']
+        self.assertEqual(mc.opciones_ir(r)[0].pie_min, 7)
+
+    def test_urls_como_la_app_y_hora_local(self):
+        v = {'origen_lat': '43.3', 'origen_lon': '-1.9', 'destino_lat': '43.2', 'destino_lon': '-2.0',
+             'fecha': '2026-12-21', 'hora': '08:15', 'modo': 'salir'}
+        self.assertIn('opciones=3', mc.url_ir('http://ir/', v))
+        self.assertIn('hora=08%3A15', mc.url_ir('http://ir/', v))
+        self.assertIn('time=2026-12-21T08%3A15%3A00%2B01%3A00', mc.url_motis('http://m', v))
+        self.assertIn('arriveBy=false', mc.url_motis('http://m', v))
+        self.assertIn('maxPreTransitTime=1800', mc.url_motis('http://m', v, {'maxPreTransitTime': '1800'}))
+
+    def test_limites_a_pie_alineados_con_ir(self):
+        from plataforma.planificador import raptor
+        from plataforma.red_multimodal import red
+        acceso = raptor.RADIO_ACCESO_M * red.RODEO / red.VELOCIDAD_PIE + red.MARGEN_TRANSBORDO_S
+        self.assertAlmostEqual(int(mc.ALINEADO_CON_IR['maxPreTransitTime']), acceso, delta=30)
+        self.assertEqual(mc.ALINEADO_CON_IR['maxPostTransitTime'], mc.ALINEADO_CON_IR['maxPreTransitTime'])
+        self.assertEqual(float(mc.ALINEADO_CON_IR['pedestrianSpeed']), red.VELOCIDAD_PIE)
+        self.assertEqual(int(mc.ALINEADO_CON_IR['maxDirectTime']), raptor.ANDAR_MAX_S)
+
+    def test_llegar_a_no_se_pide_a_ir(self):
+        pedidas = []
+        v = {'id': 'X', 'origen_lat': 1, 'origen_lon': 1, 'destino_lat': 2, 'destino_lon': 2, 'fecha': '2026-12-21',
+             'hora': '08:00', 'modo': 'llegar'}
+        r = mc.comparar([v], 'http://ir', pedir=lambda u: pedidas.append(u), avisar=lambda s: None)
+        self.assertEqual(pedidas, [])
+        self.assertIn('llegar a', r[0]['error'])
+
+    def test_reclasificar_sin_preguntar_a_ir(self):
+        guardado = [{'viaje': {'id': 'X', 'fecha': '2026-12-21', 'hora': '08:00', 'origen_lat': 1, 'origen_lon': 1,
+                               'destino_lat': 2, 'destino_lon': 2}, 'error': None, 'discrepancias': [],
+                     'ir': [_op(480, 520, 12).__dict__ | {'pie_min': 0}], 'motis': [_op(480, 518, 4).__dict__]}]
+        r = mc.reclasificar(guardado, mc.Umbrales())
+        self.assertEqual([t for t, _g, _e in r[0]['discrepancias']], ['anda_mas'])   # 900 m de «Ir» = 12 min
+        pedidas = []
+        mc.reclasificar(guardado, mc.Umbrales(), 'http://m', {'k': 'v'},
+                        pedir=lambda u: (pedidas.append(u), ({}, None))[1])
+        self.assertEqual(len(pedidas), 1)
+        self.assertIn('k=v', pedidas[0])
+        self.assertEqual([t for t, _g, _e in guardado[0]['discrepancias']], ['sin_viaje'])
+
+    def test_informe_ordenado_por_gravedad(self):
+        def res(i, d):
+            return {'viaje': {'id': i, 'fecha': '2026-12-21', 'hora': '08:00', 'comarca_origen': 'Goierri'},
+                    'ir': [], 'motis': [], 'error': None, 'discrepancias': d}
+        md_ = mc.informe([res('B', [('llegada_tarde', 20, 'x')]), res('A', [('sin_viaje', mc.SIN_VIAJE, 'y')]),
+                          res('C', [('anda_mas', 40, 'z')])])
+        filas = [l for l in md_.splitlines() if re.match(r'^\| \d+ \|', l)]
+        self.assertEqual([f.split('|')[2].strip()[0] for f in filas], ['A', 'C', 'B'])
+        self.assertIn('| Goierri | 1 | 1 | 1 | 0 |', md_)
+
+
+class MuestraMotis(unittest.TestCase):
+    """Muestra al azar por las nueve comarcas, con mínimo por comarca y repetible (#492)."""
+
+    PARADAS = {'campos': ['id', 'nombre', 'municipio', 'lat', 'lon', 'grupo', 'tipo'],
+               'paradas': [[f'p{i}', f'P{i}', m, la, lo, 'bus', 'bus'] for i, (m, la, lo) in enumerate([
+                   ('Irun', 43.338, -1.789), ('Lezo', 43.320, -1.899), ('Donostia', 43.318, -1.981),
+                   ('Hernani', 43.266, -1.976), ('Tolosa', 43.135, -2.078), ('Zarautz', 43.284, -2.170),
+                   ('Beasain', 43.047, -2.201), ('Eibar', 43.184, -2.472), ('Arrasate', 43.064, -2.490),
+                   ('Ermua', 43.187, -2.502), (None, 43.2, -2.0)])]}
+
+    def test_cada_municipio_en_una_sola_comarca(self):
+        todos = [m for ms in mm.COMARCAS.values() for m in ms]
+        self.assertEqual(len(todos), len(set(todos)))
+        self.assertEqual(len(mm.COMARCAS), 9)
+
+    def test_minimo_por_comarca_mitad_dentro_y_repetible(self):
+        dias = mm.dias_de_muestra(dt.date(2026, 12, 20))
+        viajes = mm.aleatoria(self.PARADAS, por_comarca=6, semilla=1, dias=dias)
+        self.assertEqual(viajes, mm.aleatoria(self.PARADAS, por_comarca=6, semilla=1, dias=dias))
+        por = {}
+        for v in viajes:
+            por.setdefault(v['comarca_origen'], []).append(v)
+        self.assertEqual({c: len(l) for c, l in por.items()}, {c: 6 for c in mm.COMARCAS})
+        for c, l in por.items():
+            self.assertEqual(sum(v['comarca_destino'] == c for v in l), 3)
+        self.assertTrue({v['fecha'] for v in viajes} <= {f for _t, f, _p in dias})
+        self.assertEqual(len({v['id'] for v in viajes}), len(viajes))
+
+    def test_comarca_sin_paradas_es_un_error(self):
+        with self.assertRaises(ValueError):
+            mm.aleatoria({'campos': self.PARADAS['campos'], 'paradas': self.PARADAS['paradas'][:3]})
+
+    def test_tuberias_y_csv_que_lee_comparar(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        (d / 'v.txt').write_text('1|08:15|Txara II|43.314034,-1.95581|Gros|43.32349,-1.97462\n', encoding='utf-8')
+        viajes = mm.tuberias(d / 'v.txt', '2026-12-21', self.PARADAS)
+        buf = io.StringIO()
+        mm.escribir(viajes, buf)
+        (d / 'v.csv').write_text(buf.getvalue(), encoding='utf-8')
+        leidos = mc.leer_viajes(d / 'v.csv')
+        self.assertEqual((leidos[0]['id'], leidos[0]['hora'], leidos[0]['comarca_origen']), ('M1', '08:15', 'Donostialdea'))
+
+    def test_dias_desde_dos_fechas_de_partida(self):
+        """La muestra no caduca: los días salen de ``--desde``, dentro de la semana que acepta «Ir»."""
+        for desde in (dt.date(2026, 12, 20), dt.date(2027, 3, 3)):
+            with self.subTest(desde=desde):
+                dias = mm.dias_de_muestra(desde)
+                fechas = [dt.date.fromisoformat(f) for _t, f, _p in dias]
+                self.assertTrue(all(desde < f <= desde + dt.timedelta(days=7) for f in fechas))
+                tipos = [t for t, _f, _p in dias]
+                self.assertEqual(tipos, ['laborable', 'laborable', 'sabado', 'domingo'])
+                self.assertEqual([f.weekday() for f in fechas[2:]], [5, 6])
+                self.assertTrue(all(f.weekday() < 5 for f in fechas[:2]))
+        self.assertNotEqual(mm.dias_de_muestra(dt.date(2026, 12, 20)), mm.dias_de_muestra(dt.date(2027, 3, 3)))
+
+    def test_festivo_con_el_calendario_de_la_red(self):
+        from plataforma.red_de_transporte.calendario import Calendario, tipo_semana
+        inicio = dt.date(2026, 11, 23)
+        viajes = {}
+        for i in range(40):
+            d = inicio + dt.timedelta(days=i)
+            viajes[d] = {'L': 3000, 'S': 2600, 'D': 1900}[tipo_semana(d)]
+        viajes[dt.date(2026, 12, 25)] = 1500                    # viernes con servicio de domingo
+        dias = mm.dias_de_muestra(dt.date(2026, 12, 20), Calendario(viajes))
+        self.assertIn(('festivo', '2026-12-25', 0.5), dias)
+        self.assertIn(('domingo', '2026-12-27', 0.5), dias)
+        self.assertNotIn('2026-12-25', [f for t, f, _p in dias if t == 'laborable'])
+        for i in range(7):
+            d = dt.date(2026, 12, 20) + dt.timedelta(days=i)
+            self.assertEqual(mm.tipo_semana(d), tipo_semana(d))
+
+    def test_viajes_por_dia_del_gtfs(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        _gtfs(d / 'g.zip', {
+            'trips.txt': 'route_id,service_id,trip_id\nr,L,1\nr,L,2\nr,D,3\n',
+            'calendar.txt': 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n'
+                            'L,1,1,1,1,1,0,0,20261201,20261231\nD,0,0,0,0,0,0,1,20261201,20261231\n',
+            'calendar_dates.txt': 'service_id,date,exception_type\nL,20261225,2\nD,20261225,1\n'})
+        n = mm.viajes_por_dia(d / 'g.zip', dt.date(2026, 12, 24), dt.date(2026, 12, 27))
+        self.assertEqual(n, {dt.date(2026, 12, 24): 2, dt.date(2026, 12, 25): 1, dt.date(2026, 12, 26): 0,
+                             dt.date(2026, 12, 27): 1})
+
+
+class EntradaMotis(unittest.TestCase):
+    """La lista de viajes se lee de CSV o JSON y se valida entera antes de preguntar a nadie (#492)."""
+
+    BUENO = {'id': 'V1', 'origen_lat': '43.31', 'origen_lon': '-1.95', 'destino_lat': '43.32', 'destino_lon': '-1.97',
+             'fecha': '2026-12-21', 'hora': '8:15', 'modo': 'salir'}
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def test_json_lista_y_objeto_con_viajes(self):
+        (self.dir / 'l.json').write_text(json.dumps([self.BUENO]), encoding='utf-8')
+        (self.dir / 'o.json').write_text(json.dumps({'viajes': [self.BUENO]}), encoding='utf-8')
+        for nombre in ('l.json', 'o.json'):
+            with self.subTest(nombre):
+                v = mc.leer_viajes(self.dir / nombre)
+                self.assertEqual((v[0]['id'], v[0]['hora']), ('V1', '08:15'))
+
+    def test_errores_de_entrada_dicen_la_fila(self):
+        malos = {'faltan destino_lat': dict(self.BUENO, destino_lat=''),
+                 'fecha «21/12/2026»': dict(self.BUENO, fecha='21/12/2026'),
+                 'hora «25:00»': dict(self.BUENO, hora='25:00'),
+                 'origen_lon «x»': dict(self.BUENO, origen_lon='x'),
+                 'origen_lat fuera de rango': dict(self.BUENO, origen_lat='95'),
+                 'modo «ir»': dict(self.BUENO, modo='ir')}
+        for mensaje, fila in malos.items():
+            with self.subTest(mensaje), self.assertRaises(mc.EntradaMala) as e:
+                mc.validar([self.BUENO, dict(fila, id='V2')])
+            self.assertIn('fila 2 (V2)', str(e.exception))
+            self.assertIn(mensaje, str(e.exception))
+        for contenido in ('{no es json', '{"otra": 1}', '[]'):
+            (self.dir / 'm.json').write_text(contenido, encoding='utf-8')
+            with self.subTest(contenido), self.assertRaises(mc.EntradaMala):
+                mc.leer_viajes(self.dir / 'm.json')
+
+    def test_entrada_mala_para_sin_preguntar_ni_escribir(self):
+        (self.dir / 'v.json').write_text(json.dumps([self.BUENO, dict(self.BUENO, hora='mañana')]), encoding='utf-8')
+        with unittest.mock.patch.object(mc, 'pedir_json') as pedir, \
+                unittest.mock.patch('sys.stderr', new_callable=io.StringIO):
+            codigo = mc.main([str(self.dir / 'v.json'), '--ir', 'http://ir', '--salida', str(self.dir / 'inf')])
+        self.assertEqual(codigo, 2)
+        pedir.assert_not_called()
+        self.assertFalse((self.dir / 'inf.json').exists())
+
+    def test_aviso_si_casi_todo_es_error_o_sin_viaje(self):
+        r = [{'viaje': {'id': str(i), 'fecha': '2026-12-21', 'hora': '08:00'}, 'ir': [], 'motis': [],
+              'error': 'HTTP 422' if i else None, 'discrepancias': []} for i in range(3)]
+        self.assertIn('**Aviso**', mc.informe(r))
+        self.assertNotIn('**Aviso**', mc.informe(r[:1]))
 
 
 if __name__ == '__main__':

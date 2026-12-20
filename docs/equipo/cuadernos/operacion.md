@@ -34,6 +34,17 @@ línea con su PR o issue.
   pasando el valor por el lector del servidor (falla antes sin Docker). Todo cambio de Compose pide `aprobar` al
   director después de la última fusión del día, o la noche no despliega.
 
+- **MOTIS de pruebas (#492)**: identificadores de conjunto de datos sin «_» (MOTIS no importa); el GTFS de Renfe
+  rellena campos y cabeceras con espacios (hay que quitarlos al recortar o `routes` sale vacío). Medir memoria con
+  `memory.peak` de la unidad transitoria (`systemd-run --user --wait`), no a ojo; apagar siempre al acabar. Andar
+  se compara en minutos: los metros de MOTIS no cuentan el trozo hasta la calle y daban falsos «Ir anda más».
+
+- **Datos personales en pruebas (#496)**: el revisor paró una prueba con el punto de origen habitual del director
+  copiado de una lista de trabajo. En fixtures, solo paradas o lugares públicos; si se cuela, se rehace la rama sin él
+  (push forzado de la propia rama) y se comprueba con `git log -G` sobre `origin/main..rama`.
+- **Herramientas que se repiten (#496)**: nada de fechas fijas (calcular desde `--desde`), validar toda la entrada
+  antes de la primera consulta y guardar lo hecho en un `finally`; un 404 de una API propia es una URL mal escrita.
+
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
 - Base de experimentos (Q38): comprobar en la Raspberry `--cgroup-parent user-1002.slice` y el tiempo de `preparar`

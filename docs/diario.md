@@ -7,6 +7,38 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — En Navidad, Año Nuevo y Reyes, horario de festivo y no de laborable (0.100.2, #495)
+
+backend-datos, issue #494, aviso grave del probador en #489.
+
+- La regla de qué servicios valen cada día está ahora en un solo sitio (`plataforma/red_de_transporte/festivos.py`), que usan la red de «Ir» y `GtfsEstatico`.
+- Los datos abiertos de Euskadi de 2027 no traen el 1/11, y el revisor lo vio contrastando con el RD 2001/1983. Ahora una prueba fija 13 fiestas por año.
+- El revisor registra los riesgos abiertos en Q45:
+  - siete GTFS caducan el 31/12 (#498);
+  - el calendario se mantiene a mano;
+  - el campo todavía no sale en `/parada` ni en `/planificar`, porque `api.py` lo tiene #491 (parche preparado).
+- El probador propone avisar en la pantalla antes del 25/12. Se encarga a frontend.
+- Dato del operador que hay que vigilar: la E1 de Euskotren no tiene viajes del 4 al 7/1 en el GTFS del 19/12.
+- Dos vueltas de revisor y una de probador.
+
+## 20/12/2026 — MOTIS como segunda opinión de «Ir» (interno, #492, PR #496)
+
+operacion, por orden de la dirección #492. MOTIS v2.11.4 (MIT) queda instalado en la Raspberry como herramienta de pruebas:
+- huella sha256 fija;
+- solo escucha en 127.0.0.1;
+- tope de 2 GB, sin swap y con la prioridad más baja;
+- se enciende solo durante las pruebas;
+- usa los mismos datos que «Ir».
+
+`plataforma/despliegue/experimentos/motis/comparar.py` compara viajes leídos de un fichero.
+
+Primera pasada, con 404 viajes:
+- 72 con alguna discrepancia, y solo una en los 30 de Maps;
+- la mejor llegada coincide en 235 de 365;
+- nuestra primera opción anda menos en 190.
+
+Los fallos nuestros quedan en #497. Dos vueltas de revisor: la primera bloqueó, entre otras cosas, por un punto privado en una prueba. Se rehízo la rama sin él y se anotó en el cuaderno de operacion. No sube versión porque no cambia lo que se despliega.
+
 ## 20/12/2026 — Información sin «Cuánto acertamos» y textos sin dos puntos (0.100.1, #490)
 
 frontend-fichas, orden #444 (dato del 20/12). Cambian 74 frases en castellano, 67 en euskera y 68 en inglés, y la tabla está en el PR #490. La cifra que se quita («8 de cada 10», el 82 % de la evaluación del 30/11/2026 con 592.005 llegadas) queda guardada en `docs/premios/precision-informacion.md` para la memoria. Para el director: las fichas de tienda (`docs/lanzamiento/fichas-borrador.md`) usan esa frase en ES, EU y EN, y la captura 8 enseña el bloque quitado. Lo decide él. El euskera nuevo queda pendiente de revisión humana (B6).
