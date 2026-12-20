@@ -36,7 +36,7 @@ export function avisosModo(d, errorServidor, relojMs, tr) {
   if (d) {
     if (d.modo === 'muestra') avisos.push('MUESTRA DE PRUEBA · datos inventados');
     else if (d.modo === 'simulacion') avisos.push(textoGrabacion(d, relojMs, tr), tr('Horas y viajes: de ahora'));   // vienen del planificador, de ahora
-    else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`);
+    else if (d.modo === 'reproduccion') avisos.push(`Reproducción de captura · ${new Date(d.reloj_utc).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Europe/Madrid' })}`);
     const fs = Object.entries(d.fuentes).filter(([n]) => n !== 'Previsiones').map(([, f]) => f);
     if (fs.length && fs.every((f) => f.estado === 'error')) { avisos.push(tr('Sin datos nuevos: el servicio de posiciones no responde')); grave = true; }
     if (!d.gtfs.disponible) avisos.push(tr('Sin recorridos: solo posiciones'));
@@ -82,7 +82,7 @@ export function htmlMarcador(d, tr = globalThis.t || sinTraducir) {
 export function htmlFuentes(d) {
   return Object.entries(d.fuentes).map(([nombre, f]) => {
     const clase = f.estado === 'ok' ? 'ok' : f.estado === 'error' ? 'error' : '';
-    const det = f.estado === 'error' ? `error ×${f.errores_consecutivos}` : f.ultima_ok_utc ? `leída ${new Date(f.ultima_ok_utc).toLocaleTimeString('es-ES')}` : 'sin datos';
+    const det = f.estado === 'error' ? `error ×${f.errores_consecutivos}` : f.ultima_ok_utc ? `leída ${new Date(f.ultima_ok_utc).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid' })}` : 'sin datos';
     return `<span class="${clase}" title="${esc(f.ultimo_error || '')}">${esc(nombre)} · ${det}</span>`;
   }).join('') + `<span>${d.gtfs.disponible ? 'GTFS ' + esc(d.gtfs.version || '') : 'sin GTFS'}</span>`;
 }

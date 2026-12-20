@@ -6,17 +6,18 @@ e Info. Ficheros principales: `lineas.js`, `horarios.js`, `buhos.js`, `favoritas
 Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `comun.md`.
 
 ## Cambios recientes y por qué
+- **Días y medianoche** (#480): una regla, `textoDia(fecha, hoy)` con `hoy = relojMadrid().fecha` (horarios.js): Hoy/Mañana por la
+  fecha, nunca por el puesto en `dias` (el servidor la empezaba por el día de servicio a las 00:03). Horarios pide siempre `fecha` y la
+  clave lleva la fecha (a medianoche recarga); un día pasado no sale. «(+1 día)» solo a más de `HORAS_SIN_MARCA` (6 h) del momento pedido.
 - **Idioma sin recarga** (#400): `cambiarIdioma` cambia `idioma`/`DICCIONARIO` (`let`), retraduce lo fijo (`fijos`) y lanza
   `garaiz:idioma`; cada vista repinta lo suyo. Texto puesto al arrancar: lo recoge `traducirPagina` o su módulo escucha el evento.
-- **Catálogo partido**: el motor en `i18n.js` y los textos en `i18n-eu.js` e `i18n-en.js` (scripts clásicos, cargados antes). Una clave
-  nueva va en los dos con la misma clave; las pruebas leen los tres con `texto_i18n()`, y los arneses de Node los cargan en ese orden.
+- **Catálogo partido**: motor en `i18n.js`, textos en `i18n-eu.js`/`i18n-en.js` (misma clave en los dos; arneses: `vm` con `EU`/`EN`).
 - **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
   a zoom 17. Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **Información, solo lo que sirve** (#444, director): nada de cómo se prueba ni tablas. La precisión es el PRIMER apartado de cada
   lengua (dato del director, 19/12): «8 de cada 10» en grande (`.info-cifra b`) y una línea de cómo (GPS + modelo aprendido, sin cantidad de
   datos: no hay cifra medida), atada por `TestPrecisionMedida444` a `precision-publica.json`. Las pruebas cortan Info por `</div>` y
   `</section>`: dentro de un `<div lang>` nada de div ni section. Accesibilidad: a quién escribir. El ≈ del mapa, en «Cómo leer los datos».
-- **Al quitar una prueba, mover lo que protegía** (revisor de #449): axe, 44 px, 1280 y foco tapado, en `TestHumoAccesibilidad`.
 - **`.app` no se desplaza** (#461): las capas de Leaflet sobresalen (scrollHeight 1142 de 800) y con `overflow: hidden` un foco
   lo desplazaba. `overflow: clip`; el humo lo fuerza con un bloque alto en cada pestaña (`comprobar_app_quieta`).
 - **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
@@ -28,11 +29,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Información, #331 y #312**: solo hechos que el repo demuestra (`TestParaQueSirve331` rechaza cifras que no sean 11.2, 16.10,
   2.1 o 44); «Privacidad» no se toca (texto legal, del director). «Datos y fuentes» (`#info-datos`) con licencia y enlace de cada
   fuente; el pie del mapa lleva ahí (`irAFuentes` en mapa.js).
-- **Accesibilidad** (#139): el humo pasa axe-core (WCAG 2.1 A/AA), 44×44 y contraste (`comprobar_accesibilidad`, 390 y 1280 px).
-  Placas con `estiloPlaca`/`varsPlaca` (tinta por contraste WCAG, no por brillo). Bordes de control con `--borde-control`.
-- **Cómo instalarla** (#331): Safari y Chrome, sin prometer sin conexión, avisos ni tiendas; `TestComoInstalar331` vigila el manifiesto.
+- **Accesibilidad** (#139): axe-core, 44×44 y contraste en el humo (390 y 1280 px); placas con `estiloPlaca`/`varsPlaca`. **Cómo instalarla** (#331): sin prometer sin conexión ni tiendas.
 
 ## Trampas
+- **Horas y fechas, en Europe/Madrid** (#480): nada de `getHours`, `getDay`, `toLocale…` sin `timeZone` ni `toISOString().slice(0, 10)` de un
+  instante; «24:21» del servidor pasa por `horaReloj` (util.js). Las pruebas fijan `Date` y corren con `TZ` de Madrid y de Nueva York.
 - **Pruebas en fichero propio**: `tests/operadores/dbus/test_frontal_*.py` (patrón de #391). El hook de zonas lee el `zonas.json`
   del árbol principal, que puede ir atrasado: si bloquea un fichero que `zonas.py dueno` (en el worktree) da a frontend, se
   escribe por Bash y se dice en el PR. Los arneses de `test_frontal.py` tienen un DOM mínimo: usar `document.querySelectorAll`
@@ -73,8 +74,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270, vuelta 1): las filas con `.num` (Cerca, ficha de parada,
   lista de buses, seguir) usan `varsPlaca` (--c y --tc). Para encontrarlas: `grep -n 'style="--c:' *.js` y `color: #fff`
   junto a `var(--c)` en el CSS. Los datos del humo deben traer colores difíciles (la 29, `#ef6c00`), o axe no los ve.
-- Dejar en «Pendientes» lo que contradice el arreglo (#270, probador): si una pantalla cambia la tinta de una línea, todas las
-  que la pintan a la vez (`.bus2 .num`, destino del seguido, barra de seguir) cambian en el mismo PR.
+- Dejar en «Pendientes» lo que contradice el arreglo (#270): si cambia la tinta de una línea, cambian todas las pantallas que la pintan.
 - Pensar solo en el móvil: a ≥ 900 px el asa sin `aria-expanded` ni foco (#270, `ponerAsa`); «en este móvil» y «Toca» en el
   ordenador (#331 «dispositivo», #446 «Pulsa»). Un icono solo (⤢) no se entiende: texto visible y casilla (#415, Favoritos).
-- Lo que se ve a la vez sale del mismo cálculo (#201: `destinoDelSentido`). Pasos de un sistema, de fuentes actuales (#417: iOS 26 esconde Compartir en «⋯»).
+- Lo que se ve a la vez sale del mismo cálculo (#201: `destinoDelSentido`; #480: un solo `textoDia` para Horarios, Ir y búhos). Al quitar una prueba, mover lo que protegía (#449). Pasos de un sistema, de fuentes actuales (#417: iOS 26 esconde Compartir en «⋯»).

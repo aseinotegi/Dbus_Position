@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 19/12/2026 — Una sola regla para «Hoy», «Mañana» y «(+1 día)» (0.99.3, #483)
+
+frontend-fichas, orden #480. Causa de la fila de días: «Hoy» y «Mañana» se ponían a los dos primeros de la lista del servidor, y la caché de hoy no llevaba fecha, así que la respuesta de antes de medianoche seguía después. Decisión del equipo (IA): el umbral de 6 h para «(+1 día)». Queda: con Horarios abierto al cruzar la medianoche no se repinta hasta la siguiente interacción.
+
 ## 19/12/2026 — Los horarios de línea van por el día del reloj (0.99.2, #482)
 
 backend-planificador, orden #480. Lo de la T1 (los trenes de 03:04 a 06:34 que desaparecían al pasar de las 00:02 a las 00:03) era sobre todo del navegador, que guardaba «hoy» sin fecha: lo arregla #483. Aquí se añade la regla de día del reloj, el campo `hoy` en /api/v1/horario y `horarios.VERSION` 2. Hallazgo para el director: Lurraldebus y los urbanos publican el 25/12, el 1/1 y el 6/1 como laborables, y siete de ellos acaban su calendario el 31/12. Corrección a la entrada de 0.99.1: el riesgo de una previsión con 24 h de error en los viajes de las 00:00 de Dbus (Q44, punto b) sigue **sin comprobar**; no se ha medido si salen en `posiciones` y `previsiones`.

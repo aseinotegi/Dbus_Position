@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.99.3] · 19/12/2026 · Una sola regla para «Hoy», «Mañana» y «(+1 día)»
+
+- **Qué cambia:** la fila de días de Horarios, el «Cuándo» de Ir y los búhos salen de la fecha de Gipuzkoa, no del orden de la lista: a las 00:03 del domingo ya no sale «Hoy · Mañana · lun 21» saltándose un día, ni cambia de un minuto a otro. «(+1 día)» solo aparece si el viaje es para dentro de más de 6 horas: el búho de las 00:01 pedido a las 23:55 va sin marca. Ninguna hora sale como «24:21». Todas las horas son de Gipuzkoa aunque el móvil esté en otra zona.
+- **Pruebas:** en Node, con el reloj a las 23:55, 00:02, 00:03 y 03:00 en cuatro noches y con el móvil en Madrid y en Nueva York (falla antes: 50552863873). Revisor APROBADO (#483), probador en el conjunto de la noche (#480).
+
 ## [0.99.2] · 19/12/2026 · Los horarios de línea van por el día del reloj
 
 - **Qué cambia:** cada salida va en el día del reloj en que pasa, y «Hoy» es el día de Madrid. El domingo trae el tren de las 00:04 y toda la madrugada al principio (T1 desde Intxaurrondo, de 00:04 a 06:34), y el sábado ya no acaba con un «00:04». Así «Hoy» da lo mismo que «Ir» y que la ficha de parada a la misma hora. La lista de salidas de una parada en «Ir» escribe «00:21» y no «24:21».

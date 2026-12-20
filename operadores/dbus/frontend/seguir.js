@@ -2,6 +2,7 @@
    seguimiento.js); la píldora dice línea, destino, minutos y si es en directo, y la ✕, Atrás, subir la hoja, otra fila u otra pestaña lo
    cierran y todo vuelve como estaba. Sin posición: recorrido discontinuo, nunca un bus inventado. Lo de decidir son funciones puras. */
 import { textoMinutos, tintaSobre, fondoLegible, enRepeticion } from './salidas.js';
+import { horaReloj } from './util.js';
 import { vehiculoQueViene } from './seguimiento.js';
 import { crearCapaAtras } from './capa.js';
 import { dentroDeVisible, encuadrarEnVisible, rectVisible } from './centrar.js';
@@ -49,7 +50,7 @@ export function textosPildora(seg, { enVivo, repeticion = false, grabacion = rep
     return { ...base, aviso: s ? { clave: 'Ya ha pasado · seguir el siguiente ({n} min)', n: s.minutos, accion: true } : { clave: 'Ya ha pasado' } };
   }
   // En repetición, sin hora (los minutos de la fila son de ahora)
-  if (!enVivo) return { ...base, aviso: repeticion ? { clave: 'Sin posición en directo · según horario' } : { clave: 'Sin posición en directo · según horario {hora}', hora: seg.hora } };
+  if (!enVivo) return { ...base, aviso: repeticion ? { clave: 'Sin posición en directo · según horario' } : { clave: 'Sin posición en directo · según horario {hora}', hora: horaReloj(seg.hora) } };
   return { ...base, aviso: null };
 }
 
@@ -64,7 +65,7 @@ export function estadoFicha(sel, info, tipo = 'bus') {
   if (sel.viaje && sel.sinPosicion && !sel.pasando && info?.estado === 'ninguno') return { clave: 'Sin posición en directo' };
   if (!sel.viaje || sel.pasado || info?.estado === 'ninguno') return ninguno;
   if (info?.estado !== 'ok') return null;
-  if (!info.pos) return { clave: 'Sin posición en directo · según horario {hora}', hora: sel.hora };
+  if (!info.pos) return { clave: 'Sin posición en directo · según horario {hora}', hora: horaReloj(sel.hora) };
   if (info.r.encadenado || info.desde) return { clave: 'Antes termina su viaje anterior' };
   const n = sel.pasando ? 0 : info.r.paradas;
   return n > 1 ? { clave: 'A {n} paradas · en directo', n } : n === 1 ? { clave: 'A 1 parada · en directo' } : { clave: 'Llegando' };
