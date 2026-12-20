@@ -165,6 +165,11 @@ function etiquetaMenosAPie(it, todas) {
 // «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad
 export function etiquetaOpcion(it, todas = [it], ya = null, momento = null) {
   if (tieneRol(it) && it.rol === 'menos_a_pie') return etiquetaMenosAPie(it, todas);
+  // «Más rápida» solo si llega antes que todas las demás de la lista; «Sale ya»/«Sale antes» solo si sale antes que todas (probador de
+  // #488: Antiguo → Ondarreta, un bus «Más rápida» que llegaba después de ir andando). Si no, sin etiqueta
+  const otras = todas.filter((x) => x !== it);
+  if (it.rol === 'mas_rapida' && otras.some((x) => aMin(x.llegada) <= aMin(it.llegada))) return '';
+  if (it.rol === 'sale_ya' && otras.some((x) => aMin(x.salida) <= aMin(it.salida))) return '';
   if (tieneRol(it)) return it.rol === 'sale_ya' && saleYa(it, ya, momento) ? t('Sale ya') : ROLES[it.rol] ? t(ROLES[it.rol]) : '';
   if (soloAndando(it)) return '';
   if (it.etiqueta === 'la más rápida') return todas.some((x) => x !== it && aMin(x.llegada) === aMin(it.llegada)) ? '' : t('Llega antes');

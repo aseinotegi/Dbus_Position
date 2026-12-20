@@ -58,7 +58,7 @@ const topo = it([pie('11:00', '11:04', 4, 300, 'origen', 'Intxaurrondo'), acceso
 const todas = [comoda, alcanzada, ya];
 const fila = (x) => v.htmlFila(x, 0, todas);
 console.log(JSON.stringify({
-  etiquetas: Object.fromEntries(['menos_a_pie', 'cercana', 'mas_rapida', 'sale_ya', 'intermedia', 'a_pie', 'otra_cosa'].map((rol) => [rol, tres(() => v.etiquetaOpcion({ ...comoda, rol }, todas))])),
+  etiquetas: Object.fromEntries(['menos_a_pie', 'cercana', 'mas_rapida', 'sale_ya', 'intermedia', 'a_pie', 'otra_cosa'].map((rol) => [rol, tres(() => v.etiquetaOpcion({ ...comoda, rol }))])),
   // la etiqueta de la API («la más rápida») ya no manda cuando hay `rol`
   conAmbas: v.etiquetaOpcion({ ...comoda, etiqueta: 'la más rápida' }, todas),
   l3: tres(() => pieza(fila(alcanzada), 'adv-llega')),
@@ -76,7 +76,7 @@ console.log(JSON.stringify({
   andado: [v.andado(alcanzada), v.andado(alcanzada, true)],
   // Los totales del planificador (contrato de #486: a_pie_inicio/final/total en metros y segundos) mandan sobre la suma de los tramos
   contrato: (() => { const c = { ...alcanzada, a_pie_inicio_m: 940, a_pie_inicio_s: 752, a_pie_final_m: 400, a_pie_final_s: 320, a_pie_total_m: 1340, a_pie_total_s: 1072 };
-    return { l3: pieza(v.htmlFila(c, 0, todas), 'adv-llega'), andado: [v.andado(c), v.andado(c, true)],
+    return { l3: pieza(v.htmlFila(c, 0, [comoda, c, ya]), 'adv-llega'), andado: [v.andado(c), v.andado(c, true)],
              roto: v.andado({ ...alcanzada, a_pie_total_m: 'x', a_pie_total_s: 1072 }) }; })(),
   acceso: {
     l3: pieza(v.htmlFila(topo, 0), 'adv-llega'),
@@ -99,14 +99,14 @@ console.log(JSON.stringify({
   },
   // «sale_ya» es «sale antes que las demás»: «Sale ya» solo con «Salir ahora» (`ya`, el reloj) y la salida a 2 min o menos
   saleYa: (() => { const hoy = '2026-12-20', m = { fecha: hoy, hora: '11:02' }, sale = (h) => ({ ...ya, salida: h });
-    const e = (x, reloj, mom = m) => v.etiquetaOpcion(x, todas, reloj, mom);
+    const e = (x, reloj, mom = m) => v.etiquetaOpcion(x, [x], reloj, mom); const s4 = sale('11:04');
     return { dos: e(sale('11:04'), { fecha: hoy, hora: '11:02' }), tres: e(sale('11:05'), { fecha: hoy, hora: '11:02' }),
       pasada: e(sale('11:01'), { fecha: hoy, hora: '11:02' }), sinAhora: e(sale('11:04'), null), otroDia: e(sale('11:04'), { fecha: '2026-12-19', hora: '11:02' }),
       medianoche: e(sale('24:01'), { fecha: '2026-12-21', hora: '00:00' }, { fecha: hoy, hora: '23:59' }),
       eu: en('eu', () => [e(sale('11:04'), { fecha: hoy, hora: '11:02' }), e(sale('11:30'), { fecha: hoy, hora: '11:02' })]),
       enIngles: en('en', () => [e(sale('11:04'), { fecha: hoy, hora: '11:02' }), e(sale('11:30'), { fecha: hoy, hora: '11:02' })]),
-      fila: pieza(v.htmlFila(sale('11:04'), 0, todas, false, m, { fecha: hoy, hora: '11:02' }), 'adv-llega'),
-      filaAprox: pieza(v.htmlFila(sale('11:04'), 0, todas, true, m, { fecha: hoy, hora: '11:02' }), 'adv-llega') }; })(),
+      fila: pieza(v.htmlFila(s4, 0, [comoda, s4], false, m, { fecha: hoy, hora: '11:02' }), 'adv-llega'),
+      filaAprox: pieza(v.htmlFila(s4, 0, [comoda, s4], true, m, { fecha: hoy, hora: '11:02' }), 'adv-llega') }; })(),
   // «Menos a pie» solo si ninguna otra de la lista anda menos (revisor de #487). Respuestas reales de #488 (humo/planes-486.json):
   // Ibaeta → Miramon, lunes 14:17: la 1.ª anda 17 min · 1,3 km y la «cercana» 10 min · 790 m, y llega 20 min después
   menosAPie: Object.fromEntries(['ibaeta', 'zurriola', 'sagues', 'lunes1223'].map((k) => { const its = PLANES[k].itinerarios;
@@ -115,6 +115,13 @@ console.log(JSON.stringify({
     return v.etiquetaOpcion(its[0], its); })(),
   // Un tramo a pie de menos de 1 min (0 en la API) dice «1 min a pie», no «0 min a pie»
   cortos: [...v.htmlDetalle(PLANES.topo_corto.itinerarios[0], 'Miramon').matchAll(/<li class="adv-pie">([\s\S]*?)<\/li>/g)].map((m) => visible(m[1])),
+  // Probador de #488 (Antiguo → Ondarreta): «Más rápida» solo si llega antes que todas; «Sale ya»/«Sale antes» solo si sale antes que todas
+  blindaje: (() => { const andar = { ...it([pie('10:00', '10:15', 15, 1100)]), rol: 'a_pie' }, lenta = { ...alcanzada, salida: '10:02', llegada: '10:20' };
+    const r = (x, l) => v.etiquetaOpcion(x, l);
+    return { rapidaTarde: r(lenta, [comoda, lenta, andar]), rapidaEmpate: r({ ...lenta, llegada: '10:15' }, [lenta, andar]),
+      rapidaBuena: r(alcanzada, todas), yaTarde: r({ ...ya, salida: '10:05' }, [{ ...ya, salida: '10:05' }, andar]),
+      yaEmpate: r({ ...ya, salida: '10:00' }, [{ ...ya, salida: '10:00' }, andar]), yaBueno: r(ya, [comoda, ya]),
+      fila: pieza(v.htmlFila(lenta, 0, [comoda, lenta, andar]), 'adv-llega') }; })(),
   aPie: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'a_pie' }, 0), 'adv-llega'),
   soloAndar: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'mas_rapida' }, 0), 'adv-llega'),
   // Un planificador anterior: sin `rol` ni `alcance`, la fila es la de siempre (etiqueta de la API, sin metros) y el orden, por llegada
@@ -252,6 +259,22 @@ class TestMenosAPieVeraz486(unittest.TestCase):
         c = self.r['cortos']
         self.assertTrue(c and not any(' 0 min' in x or x.split(' ')[1:2] == ['0'] for x in c), c)
         self.assertIn('10:33 1 min a pie · 30 m → Miramon', c)
+
+
+class TestEtiquetaRapidezVeraz486(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        TestOpcionesPorRol486.setUpClass.__func__(cls)
+
+    def setUp(self):
+        if self.error:
+            self.fail(self.error)
+
+    def test_mas_rapida_y_sale_antes_solo_si_lo_son_en_toda_la_lista(self):
+        b = self.r['blindaje']
+        self.assertEqual([b['rapidaTarde'], b['rapidaEmpate'], b['rapidaBuena']], ['', '', 'Más rápida'], 'un bus que llega después de ir andando no es «Más rápida»')
+        self.assertEqual([b['yaTarde'], b['yaEmpate'], b['yaBueno']], ['', '', 'Sale antes'])
+        self.assertFalse(b['fila'].startswith('Más rápida'), b['fila'])
 
 
 class TestAccesoEstaciones486(unittest.TestCase):
