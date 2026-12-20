@@ -568,6 +568,6 @@ class TestNiveles(unittest.TestCase):
         from plataforma.planificador.raptor import elegir_roles
         for antes, sale in ((criterio.SALE_YA_ANTES_S, True), (criterio.SALE_YA_ANTES_S - 1, False)):
             primera = hecho(H8 + 1200, H8 + 3000, 100, linea=1)
-            pronto = hecho(H8 + 1200 - antes, H8 + 3000 - criterio.SALE_YA_AHORRO_S, 700, linea=2)
+            pronto = hecho(H8 + 1200 - antes, H8 + 3000 - criterio.SALE_YA_AHORRO_S, 420, linea=2)   # anda 4,3 min más
             res = roles(elegir_roles([primera, pronto], 3))
             self.assertEqual(res, [('menos_a_pie', primera)] + ([('sale_ya', pronto)] if sale else []), antes)

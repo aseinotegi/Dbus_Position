@@ -655,8 +655,14 @@ class Planificador:
         cercanas = self._depurar([r for r in validas if es_cercana(r)], principales, retrasar, lat_d, lon_d)
         lejanas = self._depurar([r for r in validas if not es_cercana(r)], principales, retrasar, lat_d, lon_d)
         candidatas = sin_gemelas([retrasar(r) for r in cercanas + lejanas])
-        elegidas = elegir_roles(candidatas, min(n, criterio.MAX_OPCIONES))
         andando = self.andando(lat_o, lon_o, lat_d, lon_d, salida)
+        # antes de los niveles: nada que ande lo mismo o más y llegue igual o más tarde que otra opción posible, ir
+        # andando incluido (los cortes de 400 y 800 m daban por primera una opción peor en todo, #488)
+        todas = candidatas + ([andando] if andando is not None else [])
+        candidatas = sin_dominadas(candidatas, todas)
+        if andando is not None and not sin_dominadas([andando], todas):
+            andando = None
+        elegidas = elegir_roles(candidatas, min(n, criterio.MAX_OPCIONES))
         if andando is not None and (not elegidas or andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
                                     or andando.llegada <= elegidas[0].llegada - criterio.COMODA_MARGEN_S):
             andando.rol = 'a_pie'
@@ -874,6 +880,21 @@ def minuto(s):
     return s // 60
 
 
+def domina(p, o):
+    """True si ``p`` anda lo mismo o menos que ``o``, con cada transbordo contado como ``criterio.TRANSBORDO_AHORRO_S`` a
+    pie (``anda_equivalente``, con la estación), llega en el mismo minuto o antes, y es mejor en algo: ``o`` no se
+    enseña (#488). Andar lo mismo o menos sin más transbordos es un caso particular. De Loiola a Egia, de noche, ir
+    andando (19 min, 22:34) domina al 28 (28 min a pie, 22:59) y a dos transbordos con 17 min a pie (23:07)."""
+    ap, ao = anda_equivalente(p), anda_equivalente(o)
+    lp, lo = minuto(p.llegada), minuto(o.llegada)
+    return ap <= ao and lp <= lo and (ap < ao or lp < lo)
+
+
+def sin_dominadas(itinerarios, todas):
+    """Los de ``itinerarios`` que ninguna opción de ``todas`` domina (``domina``)."""
+    return [o for o in itinerarios if not any(p is not o and domina(p, o) for p in todas)]
+
+
 def espera_max(itinerario):
     """La espera de transbordo más larga: de llegar a una parada (en vehículo o andando) a salir el vehículo siguiente."""
     esperas = [t.salida - antes.llegada for i, (antes, t) in enumerate(zip(itinerario.tramos, itinerario.tramos[1:]))
@@ -984,7 +1005,8 @@ def elegir_roles(candidatas, n):
     2. «cercana», si la primera empieza a más de ``CERCA_M``: la mejor de las que empiezan cerca con como mucho
        ``NIVEL_TRANSBORDOS`` transbordos (niveles 1 y 2), siempre que llegue como mucho ``CERCANA_MARGEN_S`` después
        de la primera (dos transbordos desde la puerta para llegar a la vez que el tren directo no, #252).
-    3. «mas_rapida», si llega al menos ``MAS_RAPIDA_AHORRO_S`` antes que la primera.
+    3. «mas_rapida», si llega al menos ``MAS_RAPIDA_AHORRO_S`` antes que la primera y lo que gana en la llegada es al
+       menos ``AHORRO_POR_MIN_ANDADO`` veces lo que anda de más (igual para «sale_ya»).
     4. «sale_ya», si sale al menos ``SALE_YA_ANTES_S`` antes que todas las elegidas y llega al menos
        ``SALE_YA_AHORRO_S`` antes que la primera, y no hay otra casi igual que ande menos.
     5. «intermedia», entre la primera y una más rápida ya elegida: llega al menos ``CASI_IGUAL_S`` antes que la
@@ -1012,13 +1034,16 @@ def elegir_roles(candidatas, n):
         return not any(e.llegada <= r.llegada and anda_equivalente(e) <= anda_equivalente(r) for e in elegidas)
     antes = [r for r in candidatas if r.llegada < primera.llegada]
 
+    def compensa(r):                            # lo que se gana en la llegada paga lo que se anda de más
+        return primera.llegada - r.llegada >= criterio.AHORRO_POR_MIN_ANDADO * (a_pie_s(r) - a_pie_s(primera))
+
     def rapidas():
-        return [r for r in antes if r.llegada <= primera.llegada - criterio.MAS_RAPIDA_AHORRO_S]
+        return [r for r in antes if r.llegada <= primera.llegada - criterio.MAS_RAPIDA_AHORRO_S and compensa(r)]
 
     def sale_ya():                              # antes que todas las ya elegidas (la más rápida puede salir antes)
         primero = min(e.salida for e in elegidas)
         grupo = [r for r in antes if r.salida <= primero - criterio.SALE_YA_ANTES_S
-                 and r.llegada <= primera.llegada - criterio.SALE_YA_AHORRO_S]
+                 and r.llegada <= primera.llegada - criterio.SALE_YA_AHORRO_S and compensa(r)]
         # de las que salen y llegan casi a la vez, la que menos anda (Aiete → Boulevard: el 31 desde Oriamendi, no el
         # T1 desde Lugaritz, que sale 1 min antes con 16 min a pie)
         return [min((o for o in antes if o.salida < primero and (o is r or casi_iguales(o, r)

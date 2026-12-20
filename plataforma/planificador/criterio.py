@@ -15,9 +15,12 @@ cerca y deja cerca, aunque haya que esperar un poco; andar más, o un transbordo
   desde ``CERCA_M`` o menos con como mucho un transbordo dentro del margen.
 - Si la primera empieza a más de ``CERCA_M``, la mejor de las cercanas (niveles 1 y 2) sale siempre detrás
   («cercana»), si no llega más de ``CERCANA_MARGEN_S`` después.
+- Antes de todo, fuera las opciones dominadas: las que andan lo mismo o más (con el transbordo como
+  ``TRANSBORDO_AHORRO_S`` a pie) y llegan en el mismo minuto o más tarde que otra opción posible, ir andando incluido.
 - Como mucho tres opciones, cada una con un papel distinto: «más rápida» si llega al menos ``MAS_RAPIDA_AHORRO_S``
   antes que la primera; «sale ya», la que sale al menos ``SALE_YA_ANTES_S`` antes y llega al menos
-  ``SALE_YA_AHORRO_S`` antes que la primera (de varias que salen y llegan casi a la vez, la que menos anda);
+  ``SALE_YA_AHORRO_S`` antes que la primera (de varias que salen y llegan casi a la vez, la que menos anda); las dos,
+  solo si lo ganado en la llegada paga lo andado de más (``AHORRO_POR_MIN_ANDADO``);
   «intermedia», entre la primera y una de esas dos: llega al menos ``CASI_IGUAL_S`` antes que la primera y anda menos
   que la más rápida elegida. Dos opciones casi iguales (misma línea y parada de subida, o menos de ``CASI_IGUAL_S``
   de diferencia en la llegada y, además, a pie o en la salida) no salen juntas.
@@ -40,6 +43,9 @@ MAS_RAPIDA_AHORRO_S = 10 * 60
 # «Sale ya» solo si, además de salir antes, llega al menos 5 min antes que la primera: salir antes para llegar casi a la
 # vez es solo andar más (a Sagüés, el bus desde Ulia salía 10 min antes, llegaba 3,5 min antes con 12 min más a pie)
 SALE_YA_AHORRO_S = 5 * 60
+# «Más rápida» y «sale ya» solo si lo que se gana en la llegada es al menos lo que se anda de más (1 min por min): a
+# Sagüés, el 14 desde Ulia llegaba 6 min antes andando 9 min más (CAMBIOS del probador en #488)
+AHORRO_POR_MIN_ANDADO = 1.0
 # …y si sale al menos 5 min antes que todas las elegidas: salir 1 min antes no es «salir ya» (Aiete → Boulevard, el T1
 # desde Lugaritz frente al 31 desde Oriamendi, que sale y llega 1 min después andando mucho menos)
 SALE_YA_ANTES_S = 5 * 60

@@ -98,10 +98,11 @@ def corto(bus=(hm(8, 2), hm(8, 8))):
 
 
 class TestSoloAPie(Base):
-    def test_andar_20_min_se_ofrece_aunque_el_bus_llegue_antes(self):
+    def test_andar_20_min_no_sale_si_el_bus_anda_menos_y_llega_antes(self):
+        """#488: ir andando (20 min, 8:20) anda más y llega más tarde que el bus desde la puerta (8:08): está dominado y
+        no se enseña. Antes se ofrecía en el último hueco."""
         res, lineas = self.consultar(*corto(), hm(8, 0))
-        self.assertEqual(lineas[0], ['1'])
-        self.assertIn([], lineas)
+        self.assertEqual(lineas, [['1']])
 
 
 class TestSoloAPieLimites(Base):
