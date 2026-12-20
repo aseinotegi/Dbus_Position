@@ -10,7 +10,7 @@ import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
-  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie } from './viaje.js';
+  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso } from './viaje.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
@@ -228,7 +228,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Las filas de las opciones y la nota honesta (al llegar el plan y al cambiar de idioma)
   function pintarFilas() {
     const its = v.datos.itinerarios;
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento)}</li>`).join('');
+    const ya = v.cuando === 'ahora' ? ahoraEn() : null;      // #486: «Sale ya» solo con «Salir ahora» y la salida a 2 min o menos
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento, ya)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
     $p('#adv-aprox').textContent = v.aprox ? t('Salida aproximada') : '';
@@ -314,7 +315,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   function dibujar(it) {
     capaPlan.clearLayers();
     const puntos = [];
-    for (const [x, trazo] of it.tramos.map((x) => [x, x.tipo === 'pie' ? trazoPie(x) : x.trazo])) {   // a pie, por la calle si hay trazado (#255)
+    for (const [x, trazo] of it.tramos.filter((x) => !esAcceso(x)).map((x) => [x, x.tipo === 'pie' ? trazoPie(x) : x.trazo])) {   // a pie, por la calle (#255); el acceso, no (#486)
       if (!trazo?.length) continue;
       puntos.push(...trazo);
       if (x.tipo === 'pie') {

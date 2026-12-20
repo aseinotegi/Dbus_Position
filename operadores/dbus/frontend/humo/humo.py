@@ -5695,6 +5695,10 @@ def main(argv=None) -> int:
                 fallos += comprobar_aprox_cabe_447(nav, base, cache, a.lengua, tam, a.capturas)
             fallos += comprobar_ubicacion_recordada(nav, base, cache, a.lengua, a.capturas)    # #422
             fallos += comprobar_viaje_al_volver(nav, base, cache, a.lengua, a.capturas)    # #413
+            for ancho, grande in ((a.ancho, False), (1280, False), (360, True)):    # #486: etiqueta por rol, lo andado y el bus alcanzado
+                fallos += comprobar_opciones_486(nav, base, cache, a.lengua, ancho, a.capturas, grande)
+            for viaje in ('topo', 'sagues'):        # #486: entrar y salir del Topo; Sagüés, una sola opción
+                fallos += comprobar_opciones_486(nav, base, cache, a.lengua, a.ancho, a.capturas, viaje=viaje)
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
                 fallos += comprobar_accesibilidad(nav, base, cache, a.lengua, ancho, a.capturas, avisos_a11y)
             for grande in (False, True):         # #306: con el teclado, ningún foco queda tapado (en el móvil; letra normal y grande)
@@ -8268,6 +8272,149 @@ def comprobar_sin_permiso_468(nav, base, cache, lengua, capturas=None):
             fallos.append(f'{donde}: tocar el mapa no recoge la hoja ({d})')
     except PlaywrightTimeout as e:
         fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+    ctx.close()
+    print(f'{donde}: {len(fallos)} fallos', flush=True)
+    return fallos
+
+
+# #486 (dirección): los viajes del director con el planificador nuevo. Las respuestas salen de `itinerario_json` de #488 (planes-486.json):
+# casa → Zurriola (11:04, con el 8 alcanzado), casa → Sagüés (11:10, una sola opción) y el Topo desde Intxaurrondo con acceso a las estaciones y
+# transbordo al bus. Lo esperado sale de la propia respuesta: cada fila con la etiqueta de su `rol` («Sale ya» solo si sale en 2 min o menos con
+# «Salir ahora»), los minutos de calle (`a_pie_total_s` menos el acceso) con sus metros y el acceso aparte, la línea del alcance donde la hay, y
+# en el detalle los pasos de acceso. Todo visible, dentro de su fila, sin cortar ni tapar nada y en el texto que lee el lector de pantalla
+PLANES_486 = json.loads((Path(__file__).parent / 'planes-486.json').read_text(encoding='utf-8'))
+ROLES_486 = {'menos_a_pie': 'Menos a pie', 'cercana': 'Desde cerca', 'mas_rapida': 'Más rápida', 'sale_ya': 'Sale antes', 'intermedia': 'Equilibrada',
+             'a_pie': 'Sin esperas'}
+
+
+def _min486(h):
+    return int(h[:2]) * 60 + int(h[3:5])
+
+
+def _metros486(m):
+    return f'{int(m / 10 + .5) * 10} m' if m < 1000 else f'{m / 1000:.1f}'.replace('.', ',') + ' km'
+
+
+def esperado_486(plan):
+    """Por cada opción: la clave de su etiqueta, los minutos de calle, los metros, los minutos de estación y el alcance."""
+    ahora, filas = _min486(plan['hora']), []
+    for it in plan['itinerarios']:
+        acc = sum(x.get('duracion_s', 180) for x in it['tramos'] if x.get('modo') == 'acceso' or x['tipo'] == 'acceso')
+        etq = 'Sale ya' if it['rol'] == 'sale_ya' and 0 <= _min486(it['salida']) - ahora <= 2 else ROLES_486.get(it['rol'], '')
+        a = it.get('alcance')
+        filas.append({'etq': etq, 'min': int((it['a_pie_total_s'] - acc) / 60 + .5), 'm': _metros486(it['a_pie_total_m']), 'estacion': int(acc / 60 + .5),
+                      'alcance': a and {'p': a['parada_cercana'], 'h': a['paso_cercana'], 'q': a['parada_alcance']},
+                      'accesos': [(x['salida'], x['accion'], int(x.get('duracion_s', 180) / 60 + .5)) for x in it['tramos'] if x['tipo'] == 'acceso' or x.get('modo') == 'acceso']})
+    return filas
+
+
+JS_OPCIONES_486 = """() => { const filas = [...document.querySelectorAll('#adv-lista .adv-fila')];
+  const cajas = filas.map((b) => b.getBoundingClientRect());      // todas a la vez, sin desplazar: si una se monta sobre otra
+  return filas.map((b, i) => {
+  b.scrollIntoView({ block: 'center' });
+  const r = b.getBoundingClientRect(), caja = (x) => x.getBoundingClientRect();
+  const ve = (x) => !!x && x.checkVisibility() && caja(x).width > 0 && caja(x).height > 0;
+  const dentro = (x) => { const c = caja(x); return c.left >= r.left - 1 && c.right <= r.right + 1 && c.top >= r.top - 1 && c.bottom <= r.bottom + 1; };
+  const libre = (x) => { const c = caja(x), e = document.elementFromPoint(c.left + Math.min(c.width / 2, 12), c.top + c.height / 2); return !!e && x.contains(e); };
+  const e = b.querySelector('.adv-etiqueta'), a = b.querySelector('.adv-alcance'), l = b.querySelector('.adv-llega');
+  return { etiqueta: e ? e.textContent : null, etq: e ? [ve(e), dentro(e), libre(e)] : null, piezas: l ? [...l.children].map((x) => x.textContent.trim()) : [],
+    alcance: a ? a.textContent : null, alc: a ? [ve(a), dentro(a), libre(a), a.scrollWidth <= a.clientWidth + 1] : null,
+    lector: b.textContent.replace(/\\s+/g, ' '), oculto: !!b.closest('[aria-hidden="true"], [inert]'),
+    topAbs: Math.round(cajas[i].top), bottomAbs: Math.round(cajas[i].bottom) };
+}); }"""
+
+
+def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grande=False, viaje='zurriola'):
+    from zoneinfo import ZoneInfo
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    plan = PLANES_486[viaje]
+    alto = 844 if ancho < 900 else 800
+    fallos, donde = [], f'opciones con rol, {viaje} ({lengua}, {ancho}×{alto}{", texto grande" if grande else ""})'
+    hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
+    o, h = plan['desde'], plan['hasta']
+    destino = {'valor': f'{h["lat"]},{h["lon"]}', 'nombre': h['nombre'], 'municipio': 'Donostia', 'tipo': 'calle', 'lat': h['lat'], 'lon': h['lon']}
+
+    def api(route):
+        url = route.request.url
+        ruta = re.sub(r'^https?://[^/]+', '', url).split('?')[0]
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        cuerpo = ({'lugares': [destino]} if ruta == '/api/plan/lugares' else {**plan, 'fecha': q.get('fecha')} if ruta == '/api/plan/planificar'
+                  else SALIDAS.get(ruta))
+        route.fulfill(status=200 if cuerpo is not None else 404, content_type='application/json', body=json.dumps(cuerpo if cuerpo is not None else {}))
+
+    ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=ancho < 900, has_touch=ancho < 900, locale=lengua, reduced_motion='reduce',
+                          geolocation={'latitude': o['lat'], 'longitude': o['lon'], 'accuracy': 20}, permissions=['geolocation'])
+    pag = ctx.new_page()
+    hh, mm = map(int, plan['hora'].split(':'))         # «Salir ahora» a la hora de la búsqueda del director
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, hh, mm, tzinfo=ZoneInfo('Europe/Madrid')))
+    pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
+    pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
+                                        content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
+    pag.route(re.compile(r'/api/'), api)
+    pag.route(lambda u: not (u.startswith(base) or CDN.match(u)), lambda r: r.abort())
+    pag.add_init_script(f"""localStorage.setItem('plataforma.idioma', '{lengua}'); localStorage.setItem('plataforma.favoritos.visto', 'si');
+      localStorage.setItem('plataforma.paradas', '[]'); {"localStorage.setItem('plataforma.textoGrande', 'si');" if grande else ''}""")
+    pulsar = (lambda sel: tocar(pag, sel)) if ancho < 900 else pag.click
+    nombre = f'{capturas}/frontend-cerca-486-{viaje}-{lengua}-{ancho}{"-grande" if grande else ""}'
+    esperado = esperado_486(plan)
+    pag.goto(f'{base}/index.html', wait_until='load')
+    try:
+        try:
+            pag.wait_for_selector('#bienvenida:not([hidden])', timeout=3000)
+            pag.click('#bienvenida-todo')
+        except PlaywrightTimeout:
+            pass
+        pag.wait_for_function("!!window.mapa && !!window.estado", timeout=20000)
+        pulsar('.pestana-app[data-vista="cerca"]')
+        pag.wait_for_selector('#adv-hasta', state='visible', timeout=5000)
+        pag.wait_for_function("document.querySelector('#adv-desde').value === t('Ubicación actual')", timeout=8000)
+        pag.fill('#adv-hasta', 'dest')
+        pag.wait_for_selector('#adv-sug-hasta .lugar-sug', timeout=5000)
+        pulsar('#adv-sug-hasta .lugar-sug')
+        pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === n", arg=len(esperado), timeout=8000)
+        pag.wait_for_timeout(700)
+        if capturas:
+            pag.screenshot(path=f'{nombre}-1-lista.png')
+        textos = pag.evaluate("""(e) => e.map((f) => ({ etq: f.etq ? t(f.etq) : null, pie: t('{n} min a pie', { n: f.min }),
+          estacion: f.estacion ? t('+{n} min estación', { n: f.estacion }) : null,
+          alcance: f.alcance ? t('En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}', f.alcance) : null }))""", esperado)
+        filas = pag.evaluate(JS_OPCIONES_486)
+        if [f['etiqueta'] for f in filas] != [x['etq'] for x in textos]:
+            fallos.append(f'{donde}: las etiquetas no son las de cada `rol`, en su orden ({[f["etiqueta"] for f in filas]} ≠ {[x["etq"] for x in textos]})')
+        for i, (f, x, e) in enumerate(zip(filas, textos, esperado)):
+            if f['etq'] != [True, True, True]:
+                fallos.append(f'{donde}: la etiqueta de la opción {i + 1} no se ve entera dentro de su fila o algo la tapa ({f})')
+            if f['oculto'] or (f['etiqueta'] and f['etiqueta'] not in f['lector']):
+                fallos.append(f'{donde}: la etiqueta de la opción {i + 1} no la lee el lector de pantalla ({f})')
+            if i and f['topAbs'] < filas[i - 1]['bottomAbs'] - 1:
+                fallos.append(f'{donde}: la opción {i + 1} se monta sobre la anterior ({filas[i - 1]["bottomAbs"]} > {f["topAbs"]})')
+            # minutos de calle y sus metros, el acceso aparte (revisor de #487: «12 min a pie · 380 m» no cuadraba)
+            quiere = [x['pie'], e['m']] + ([x['estacion']] if x['estacion'] else [])
+            if any(q not in f['piezas'] for q in quiere):
+                fallos.append(f'{donde}: la opción {i + 1} no dice {quiere} ({f["piezas"]})')
+            if f['alcance'] != x['alcance'] or (x['alcance'] and f['alc'] != [True, True, True, True]):
+                fallos.append(f'{donde}: la línea del bus alcanzado de la opción {i + 1} falta, sobra o no se ve entera ({f["alcance"]} {f["alc"]} ≠ {x["alcance"]})')
+        abrir = next((k for k, e in enumerate(esperado) if e['accesos'] or e['alcance']), None)
+        if abrir is not None:
+            pag.evaluate(f"document.querySelector('#adv-fila-{abrir}').scrollIntoView({{ block: 'center' }})")
+            pulsar(f'#adv-fila-{abrir}')
+            pag.wait_for_selector(f'#adv-det-{abrir} .adv-pasos', timeout=3000)
+            pag.wait_for_timeout(500)
+            if esperado[abrir]['accesos']:
+                pasos = pag.evaluate(f"""(acc) => [...document.querySelectorAll('#adv-det-{abrir} li.adv-acceso')].map((li, k) => {{
+                  li.scrollIntoView({{ block: 'center' }}); const r = li.getBoundingClientRect();
+                  return {{ texto: [...li.children].map((x) => x.textContent.trim()).join(' '), ve: li.checkVisibility() && r.width > 0 && r.height > 0,
+                    quiere: acc[k] ? acc[k][0] + ' ' + t(acc[k][1] === 'salir' ? '{{n}} min · salir de la estación' : '{{n}} min · bajar al andén', {{ n: acc[k][2] }}) : null }}; }})""",
+                                      esperado[abrir]['accesos'])
+                if len(pasos) != len(esperado[abrir]['accesos']) or any(p['texto'] != p['quiere'] or not p['ve'] for p in pasos):
+                    fallos.append(f'{donde}: en el detalle, bajar al andén y salir de la estación no son pasos propios a la vista ({pasos})')
+                pag.evaluate(f"document.querySelector('#adv-det-{abrir} li.adv-acceso').scrollIntoView({{ block: 'start' }})")
+            if capturas:
+                pag.screenshot(path=f'{nombre}-2-detalle.png')
+    except PlaywrightTimeout as e:
+        fallos.append(f'{donde}: no se pudo recorrer ({str(e).splitlines()[0]})')
+        if capturas:
+            pag.screenshot(path=f'{nombre}-error.png')
     ctx.close()
     print(f'{donde}: {len(fallos)} fallos', flush=True)
     return fallos
