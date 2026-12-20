@@ -8305,12 +8305,19 @@ def esperado_486(plan):
         filas.append({'etq': etq, 'min': int((it['a_pie_total_s'] - acc) / 60 + .5), 'm': _metros486(it['a_pie_total_m']), 'estacion': int(acc / 60 + .5),
                       'alcance': a and {'p': a['parada_cercana'], 'h': a['paso_cercana'], 'q': a['parada_alcance']},
                       'accesos': [(x['salida'], x['accion'], int(x.get('duracion_s', 180) / 60 + .5)) for x in it['tramos'] if x['tipo'] == 'acceso' or x.get('modo') == 'acceso']})
-    # «Menos a pie» solo si ninguna otra anda menos; si no, «Llega antes» si llega antes que esas (revisor de #487), y si no, nada
+    # «Más rápida» solo si llega antes que todas; «Sale ya»/«Sale antes» solo si sale antes que todas; si no, sin etiqueta
+    for f, it in zip(filas, plan['itinerarios']):
+        otras = [x for x in plan['itinerarios'] if x is not it]
+        if (it['rol'] == 'mas_rapida' and any(_min486(x['llegada']) <= _min486(it['llegada']) for x in otras)) or \
+                (it['rol'] == 'sale_ya' and any(_min486(x['salida']) <= _min486(it['salida']) for x in otras)):
+            f['etq'] = ''
+    # «menos_a_pie», comparada con toda la lista (revisor de #487): nadie anda menos → «Menos a pie»; alguna anda menos y ninguna llega
+    # antes → «Llega antes»; alguna anda menos y otra llega antes → «Equilibrada»
     for f, it in zip(filas, plan['itinerarios']):
         if it['rol'] == 'menos_a_pie':
-            menos = [(g, x) for g, x in zip(filas, plan['itinerarios']) if x is not it and g['min'] + g['estacion'] < f['min'] + f['estacion']]
-            if menos:
-                f['etq'] = 'Llega antes' if all(_min486(x['llegada']) > _min486(it['llegada']) for _, x in menos) else ''
+            otras = [(g, x) for g, x in zip(filas, plan['itinerarios']) if x is not it]
+            if any(g['min'] + g['estacion'] < f['min'] + f['estacion'] for g, _ in otras):
+                f['etq'] = 'Equilibrada' if any(_min486(x['llegada']) <= _min486(it['llegada']) for _, x in otras) else 'Llega antes'
     return filas
 
 
