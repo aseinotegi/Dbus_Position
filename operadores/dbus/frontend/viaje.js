@@ -151,14 +151,15 @@ export function textoAlcance(it) {
   return /^\d{1,2}:\d{2}$/.test(a.paso_cercana ?? '') ? t('En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}', { p, q, h: horaReal(a.paso_cercana).hora })
     : t('En {p} pasa antes de que llegues; lo alcanzas en {q}', { p, q });
 }
-// «menos_a_pie» es la primera, pero no siempre la que menos anda: si la cercana tarda mucho, la primera es la alternativa (#488). Si otra
-// opción de la lista anda menos (calle + estación, en los minutos que se ven), «Menos a pie» sería falso a la vista (revisor de #487):
-// dice «Llega antes» si llega antes que todas esas, y si no, nada
+// «menos_a_pie» es la primera, pero no siempre la que menos anda: si la cercana tarda mucho, la primera es la alternativa (#488). Una
+// etiqueta comparativa se compara con TODA la lista, con los minutos que se ven (calle + estación) (revisor de #487, vueltas 3 y 4):
+//   ninguna otra anda menos → «Menos a pie»; alguna anda menos y ninguna llega antes → «Llega antes»; alguna anda menos y otra llega
+//   antes → «Equilibrada»
 const minutosAndados = (it) => { const a = andado(it); return a.min + a.estacion; };
 function etiquetaMenosAPie(it, todas) {
-  const anda = minutosAndados(it), menos = todas.filter((x) => x !== it && minutosAndados(x) < anda);
-  if (!menos.length) return t(ROLES.menos_a_pie);
-  return menos.every((x) => aMin(x.llegada) > aMin(it.llegada)) ? t('Llega antes') : '';
+  const otras = todas.filter((x) => x !== it), anda = minutosAndados(it);
+  if (!otras.some((x) => minutosAndados(x) < anda)) return t(ROLES.menos_a_pie);
+  return otras.some((x) => aMin(x.llegada) < aMin(it.llegada)) ? t(ROLES.intermedia) : t('Llega antes');
 }
 // La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe).
 // «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad

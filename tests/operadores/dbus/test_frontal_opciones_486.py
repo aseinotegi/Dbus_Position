@@ -109,7 +109,7 @@ console.log(JSON.stringify({
       filaAprox: pieza(v.htmlFila(sale('11:04'), 0, todas, true, m, { fecha: hoy, hora: '11:02' }), 'adv-llega') }; })(),
   // «Menos a pie» solo si ninguna otra de la lista anda menos (revisor de #487). Respuestas reales de #488 (humo/planes-486.json):
   // Ibaeta → Miramon, lunes 14:17: la 1.ª anda 17 min · 1,3 km y la «cercana» 10 min · 790 m, y llega 20 min después
-  menosAPie: Object.fromEntries(['ibaeta', 'zurriola', 'sagues'].map((k) => { const its = PLANES[k].itinerarios;
+  menosAPie: Object.fromEntries(['ibaeta', 'zurriola', 'sagues', 'lunes1223'].map((k) => { const its = PLANES[k].itinerarios;
     return [k, tres(() => its.map((x) => pieza(v.htmlFila(x, 0, its), 'adv-llega')))]; })),
   menosAPieSinLlegarAntes: (() => { const its = PLANES.ibaeta.itinerarios.map((x, k) => (k ? { ...x, llegada: '14:50' } : x));
     return v.etiquetaOpcion(its[0], its); })(),
@@ -231,7 +231,16 @@ class TestMenosAPieVeraz486(unittest.TestCase):
         self.assertTrue(m['es'][1].startswith('Desde cerca 10 min a pie 790 m'), m['es'][1])
         self.assertTrue(m['eu'][0].startswith('Lehenago iristen da '), m['eu'][0])
         self.assertTrue(m['en'][0].startswith('Arrives first '), m['en'][0])
-        self.assertEqual(self.r['menosAPieSinLlegarAntes'], '', 'si tampoco llega antes, ninguna etiqueta: nada falso')
+        self.assertEqual(self.r['menosAPieSinLlegarAntes'], 'Equilibrada', 'otra anda menos y otra llega antes: «Equilibrada»')
+
+    def test_primera_cercana_y_mas_rapida_la_primera_es_equilibrada(self):
+        # lunes 12:23, del recuento del revisor: con el acceso, la primera anda 25 min, la cercana 16 y llega después, la más rápida 27 y
+        # llega antes (en pantalla: 19, 10 y 21 min de calle, cada una con «+6 min estación»)
+        m = self.r['menosAPie']['lunes1223']
+        self.assertEqual([x.split(' min a pie')[0] for x in m['es']], ['Equilibrada 19', 'Desde cerca 10', 'Más rápida 21'], m['es'])
+        self.assertTrue(all('+6 min estación' in x for x in m['es']), m['es'])
+        self.assertEqual([x.split(' ')[0] for x in m['eu']], ['Orekatua', 'Gertutik', 'Azkarrena'], m['eu'])
+        self.assertEqual([x.split(' ')[0] for x in m['en']], ['Balanced', 'From', 'Fastest'], m['en'])
 
     def test_si_es_la_que_menos_anda_sigue_diciendo_menos_a_pie(self):
         for k in ('zurriola', 'sagues'):
