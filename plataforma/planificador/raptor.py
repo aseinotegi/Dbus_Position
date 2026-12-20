@@ -693,14 +693,15 @@ class Planificador:
         return [self.patrones[t.patron]['datos']['linea'] for t in it.tramos if t.tipo == 'viaje']
 
     def siguientes(self, it, candidatas):
-        """[(salida, llegada, líneas)] del mismo recorrido (``claves``) que salen después que ``it``, como mucho
-        ``criterio.SIGUIENTES_MAX``, una por minuto de salida y sin las que andan más de 1 min más (otro camino a pie
-        hasta las mismas paradas no es el mismo recorrido)."""
+        """[(salida, llegada, líneas)] del mismo recorrido (``claves``) que salen después que ``it`` y en la hora
+        siguiente (``criterio.SIGUIENTE_MAX_S``), como mucho ``criterio.SIGUIENTES_MAX``, una por minuto de salida y sin
+        las que andan más de 1 min más (otro camino a pie hasta las mismas paradas no es el mismo recorrido)."""
         if not it.vehiculos:
             return []
         ruta, anda = self.claves(it)[0], a_pie_s(it)
         vistas, res = {minuto(it.salida)}, []
-        for r in sorted((r for r in candidatas if r.salida > it.salida and self.claves(r)[0] == ruta
+        for r in sorted((r for r in candidatas if it.salida < r.salida <= it.salida + criterio.SIGUIENTE_MAX_S
+                         and self.claves(r)[0] == ruta
                          and a_pie_s(r) <= anda + criterio.IGUAL_PIE_S), key=lambda r: (r.salida, r.llegada)):
             if minuto(r.salida) not in vistas and len(res) < criterio.SIGUIENTES_MAX:
                 vistas.add(minuto(r.salida))
@@ -709,8 +710,8 @@ class Planificador:
 
     def _directos(self, origen, destino, salida):
         """Sin transbordo desde cada parada a ``criterio.DIRECTOS_M`` o menos por la calle: en cada patrón, el primer
-        viaje que se coge y la parada de bajada con la que antes se llega (``bajar_cerca`` después). Uno por viaje: el
-        que menos anda (#491 F3)."""
+        viaje que se coge, si sale como mucho ``criterio.SIGUIENTE_MAX_S`` después, y la parada de bajada con la que
+        antes se llega (``bajar_cerca`` después). Uno por viaje: el que menos anda (#491 F3)."""
         egreso = {}
         for b, seg, m in destino:
             if b not in egreso or m < egreso[b][1]:
@@ -725,8 +726,8 @@ class Planificador:
                 j = bisect.bisect_left(columna, salida + seg)
                 while j < len(columna) and viajes[j]['sube'] is not None and not viajes[j]['sube'][pos]:
                     j += 1
-                if j >= len(columna):
-                    continue
+                if j >= len(columna) or columna[j] > salida + criterio.SIGUIENTE_MAX_S:
+                    continue                                  # ni el de las 20:22 para las 08:15
                 v = viajes[j]
                 bajada = None
                 for q in range(pos + 1, len(pat['paradas'])):

@@ -1,12 +1,18 @@
-"""Trozo de la red real de domingo que usó el revisor de #491 en su muestra (GTFS públicos de Moveuskadi de
-diciembre de 2026, sin tiempo real) para las pruebas del coste de #491: paradas a 900 m o menos del origen o del
-destino, más las de subida y bajada de las candidatas, y los viajes de 10 min antes a 75 min después de la hora pedida.
-Formato de ``test_planificador_niveles.red_de``: paradas ``id: (nombre, lat, lon, modo)`` y patrones ``(línea, modo,
-paradas, [salidas de cada viaje])``.
+"""La «cercana» solo si anda menos en total que la primera (#491, observación del revisor), con un trozo de la red real.
 
-Ategorrieta → Boulevard, domingo 08:01: la primera es el 13 desde Jesuitak (432 m por la calle, 8,8 min a pie); el 17
+``ATEGORRIETA_BOULEVARD``: trozo de la red de domingo que usó el revisor de #491 en su muestra (GTFS públicos de
+Moveuskadi de diciembre de 2026, sin tiempo real): paradas a 900 m o menos del origen o del destino, más las de subida y
+bajada de las candidatas, y los viajes de 10 min antes a 75 min después de la hora pedida. Formato de
+``test_planificador_niveles.red_de``. La primera es el 13 desde Jesuitak (432 m por la calle, 8,8 min a pie); el 17
 desde Ategorrieta 41 (274 m) anda 14,4 min y llega 18 min después.
+
+Main tampoco lo enseña (con #486 solo salía el 13): el riesgo era la regla de la «cercana» de la propuesta de #491, y
+esta prueba la vigila con la red real. Las reglas, a los dos lados, en ``test_planificador_coste.TestCercana``.
 """
+
+import unittest
+
+from tests.plataforma.test_planificador_niveles import consultar, resumen
 
 ATEGORRIETA_BOULEVARD = {'destino': (43.3218, -1.9844),
  'origen': (43.320605, -1.965667),
@@ -183,3 +189,18 @@ ATEGORRIETA_BOULEVARD = {'destino': (43.3218, -1.9844),
               ('C1', 'tren', ['renfe-cercanias:11511', 'renfe-cercanias:11512', 'renfe-cercanias:11513'],
                [[31980, 32100, 32220]])],
  'salida': 28860}
+
+
+class TestCercanaQueAndaMas(unittest.TestCase):
+    def test_ategorrieta_boulevard_domingo_0801(self):
+        """Con su trozo de red: el 13 desde Jesuitak va primero y el 17 desde Ategorrieta 41, que anda 5,6 min más y
+        llega 18 min después, no sale."""
+        red, plan, res = consultar(ATEGORRIETA_BOULEVARD)
+        roles = resumen(plan, res)
+        self.assertEqual(roles[0][:3], ('menos_a_pie', '13', 'Jesuitak'), roles)
+        self.assertNotIn('Ategorrieta 41', [x[2] for x in roles], roles)
+        self.assertNotIn('cercana', [x[0] for x in roles], roles)
+
+
+if __name__ == '__main__':
+    unittest.main()
