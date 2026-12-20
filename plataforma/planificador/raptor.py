@@ -644,8 +644,11 @@ class Planificador:
             principales |= principales_cerca
         # los directos desde cerca, aparte: RAPTOR se queda con la llegada más temprana y perdía el que sale de la
         # esquina y llega 2 min después (#491 F3)
+        # (ya salen lo más tarde posible: no se retrasan, que cada retraso son varias búsquedas)
         for r in self._directos(origen, self.acceso(lat_d, lon_d, paradas_d), salida):
-            vistas.setdefault(firma(r), r)
+            if firma(r) not in vistas:
+                vistas[firma(r)] = r
+                principales.add(firma(r))
         retrasadas = set()
 
         def retrasar(r):
