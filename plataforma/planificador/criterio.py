@@ -74,6 +74,26 @@ COSTE_TRANSBORDO_S = 10 * 60
 # (o más) se perdía la Topo + 28 de Bidebieta y el C1 + 13 de Atotxa
 RECARGO_PRIMERA = 2.0
 RECARGO_DESDE_S = 5 * 60
+# Opciones de ruta (#503): cada una es un juego de pesos que sustituye a los de arriba en la elección de la lista
+# (``raptor.elegir_opciones``); los filtros de sentido común (peor en todo, madrugar, rodeos por grupos, repetidas,
+# estación del Topo) son los mismos con todas. «mejor» son los pesos de #491 tal cual. Subir solo el peso de los
+# transbordos, o solo el de andar (calle, estación y recargo a la vez), no puede dar una primera con más transbordos, o
+# que ande más, que la de «mejor»; con andar y transbordos a 0, la primera es la que antes llega.
+CRITERIOS = {
+    'mejor': {},
+    'transbordos': {'COSTE_TRANSBORDO_S': 60 * 60},
+    'a_pie': {'COSTE_PIE': 6 * COSTE_PIE, 'COSTE_ESTACION': 6 * COSTE_ESTACION, 'RECARGO_PRIMERA': 6 * RECARGO_PRIMERA},
+    'llegada': {'COSTE_PIE': 0.0, 'COSTE_ESTACION': 0.0, 'COSTE_TRANSBORDO_S': 0, 'RECARGO_PRIMERA': 0.0},
+}
+CRITERIO_POR_DEFECTO = 'mejor'
+# «Llegar a» una hora (#503): se busca desde la duración del viaje más este margen antes, a partir de una primera
+# búsqueda que sale ``LLEGADA_SONDEO_S`` antes de esa hora; y si con ella nada llega a tiempo, desde
+# ``LLEGADA_VENTANA_MAX_S`` antes. Las búsquedas siguientes avanzan hasta que nada llega a tiempo, como mucho
+# ``LLEGADA_VUELTAS`` (tope de coste: nunca todo el día)
+LLEGADA_SONDEO_S = 90 * 60
+LLEGADA_MARGEN_S = 20 * 60
+LLEGADA_VENTANA_MAX_S = 3 * 60 * 60
+LLEGADA_VUELTAS = 10
 # Una alternativa que no anda más que la primera (como mucho 1 min) entra si cuesta como mucho 15 min más
 IGUAL_PIE_S = 60
 MARGEN_COSTE_S = 15 * 60
