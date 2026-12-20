@@ -4,6 +4,11 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.99.1] · 19/12/2026 · A medianoche, la ficha de parada enseña los búhos y el último bus
+
+- **Qué cambia:** de noche, la ficha de parada del mapa decía «No hay buses en las próximas 2 horas» aunque pasaran búhos o el último bus (Txara II el sábado a las 23:51, con el 9 de las 00:01 y el B3 de las 00:21). Ahora los enseña. Había dos causas: la ficha no miraba el horario del día siguiente, donde Dbus pone los búhos, y Dbus escribe «00:00» en vez de «24:00» en el último viaje de la noche de las líneas 9, 13, 16, 19, 23, 25, 26 y 29, que se leía 24 h antes (tampoco salía en «Ir»).
+- **Pruebas:** Txara II a las 23:51 y a las 00:30, y la matriz de #480 (23:55, 00:03 y 03:00 en cinco noches, festivos incluidos), comparando la ficha del mapa con «Ir» (falla antes: 50552021212). Revisor APROBADO (#481), probador en el conjunto de la noche (#480).
+
 ## [0.99.0] · 19/12/2026 · Tanda 1: subir y bajar en la parada más cercana, pestaña «Ir» y pantallas
 
 Primera tanda sin revisor ni probador (órdenes de la dirección #472 y #473): la CI automática ha pasado en cada cambio y la prueba el director en su iPhone.
