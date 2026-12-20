@@ -331,13 +331,12 @@ SAGUES_19 = {'origen': (43.3142, -1.9555),
 
 
 class TestNadaPeorQueAndar(unittest.TestCase):
-    def test_loiola_egia_de_noche_el_28_no_sale(self):
-        """El 28 (28 min a pie, 22:59) es peor en todo que ir andando (19 min, 22:34): no sale, y andar sí. Lo que va
-        primero (dos transbordos que andan algo menos y llegan a las 23:07) no es peor en todo y se queda (#488)."""
+    def test_loiola_egia_de_noche_solo_andar(self):
+        """El 28 (28 min a pie, 22:59) es peor en todo que ir andando (19 min, 22:34); dos transbordos que andan algo
+        menos llegan a las 23:07, más de 20 min después que andar, la más rápida: ningún transporte cabe en el margen
+        de la primera y va solo ir andando (#488)."""
         red, plan, res = consultar(LOIOLA_EGIA)
-        roles = resumen(plan, res)
-        self.assertNotIn('28', [x[1] for x in roles], roles)
-        self.assertIn(('a_pie', 0), [(getattr(r, 'rol', None), r.vehiculos) for r in res], roles)
+        self.assertEqual([(getattr(r, 'rol', None), r.vehiculos) for r in res], [('a_pie', 0)], resumen(plan, res))
 
     def test_antiguo_ondarreta_sin_buses_peores_que_andar(self):
         red, plan, res = consultar(ANTIGUO_ONDARRETA)

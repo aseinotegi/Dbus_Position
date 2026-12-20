@@ -662,7 +662,14 @@ class Planificador:
         candidatas = sin_dominadas(candidatas, todas)
         if andando is not None and not sin_dominadas([andando], todas):
             andando = None
-        elegidas = elegir_roles(candidatas, min(n, criterio.MAX_OPCIONES))
+        # ir andando también cuenta como «la más rápida» para el margen de la primera, si es de las que se ofrecen
+        # (hasta ``ANDAR_SIEMPRE_S``): de Loiola a Egia de noche, andando se llega a las 22:34 y dos transbordos a las
+        # 23:07; ningún transporte llega en el margen y va solo ir andando (#488)
+        pie_rapido = (andando.llegada if andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
+                      else None)
+        if pie_rapido is not None and all(r.llegada > pie_rapido + criterio.COMODA_MARGEN_S for r in candidatas):
+            candidatas = []
+        elegidas = elegir_roles(candidatas, min(n, criterio.MAX_OPCIONES), pie_rapido)
         if andando is not None and (not elegidas or andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
                                     or andando.llegada <= elegidas[0].llegada - criterio.COMODA_MARGEN_S):
             andando.rol = 'a_pie'
@@ -998,10 +1005,11 @@ def casi_iguales(a, b):
                  or abs(a.salida - b.salida) < criterio.CASI_IGUAL_S))
 
 
-def elegir_roles(candidatas, n):
+def elegir_roles(candidatas, n, rapida_a_pie=None):
     """Hasta ``n`` opciones de papeles distintos (``criterio``, #486), cada una con su ``rol``:
 
-    1. «menos_a_pie», siempre la primera: de las que llegan como mucho ``COMODA_MARGEN_S`` después de la más rápida,
+    1. «menos_a_pie», siempre la primera: de las que llegan como mucho ``COMODA_MARGEN_S`` después de la más rápida
+       (ir andando incluido, ``rapida_a_pie``),
        la mejor del nivel más bajo (``nivel``, ``mejor_de_nivel``).
     2. «cercana», si la primera empieza a más de ``CERCA_M``: la mejor de las que empiezan cerca con como mucho
        ``NIVEL_TRANSBORDOS`` transbordos (niveles 1 y 2), siempre que llegue como mucho ``CERCANA_MARGEN_S`` después
@@ -1017,7 +1025,7 @@ def elegir_roles(candidatas, n):
     otra elegida (``casi_iguales``)."""
     if not candidatas or n < 1:
         return []
-    rapida = min(r.llegada for r in candidatas)
+    rapida = min([r.llegada for r in candidatas] + ([rapida_a_pie] if rapida_a_pie is not None else []))
     primera = mejor_de_nivel([r for r in candidatas if r.llegada <= rapida + criterio.COMODA_MARGEN_S])
     primera.rol = 'menos_a_pie'
     elegidas = [primera]
