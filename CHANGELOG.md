@@ -4,6 +4,23 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.100.2] · 20/12/2026 · En Navidad, Año Nuevo y Reyes, horario de festivo y no de laborable
+
+**Qué cambia:**
+- Lurraldebus y casi todos los urbanos (Irunbus, Errenteria, Eibar, Arrasate, Hernani, Zarautz, Oñati, Oiartzun y Lasarte) no marcan los festivos en sus horarios. Hasta ahora, el 25/12, el 1/1 y el 6/1 la app daba el horario de un laborable. Por ejemplo, el Donostia–Tolosa salía con 61 salidas en lugar de 28.
+- Ahora esos días se usa su horario de domingo en «Ir», en los horarios de línea, en las fichas de parada y en las llegadas.
+- Los operadores que sí marcan el día (Dbus, Euskotren y Renfe) siguen con el suyo.
+- Las líneas sin servicio en domingo salen como «sin servicio».
+
+**Por qué:** la verificación amplia de la orden #489 encontró el fallo (#494). Con él, la app enseñaba en Navidad autobuses que casi seguro no salen.
+
+**Límites:**
+- Es una estimación. La mañana especial del 25/12 y del 1/1 no se reproduce.
+- El aviso «horario de festivo estimado» en la pantalla llega en un PR aparte.
+- El calendario de festivos incluye 2026 y 2027.
+
+**Pruebas:** 19 nuevas. Las del 25/12 fallaban antes del arreglo (50651665769). El revisor lo aprobó en la segunda vuelta, después de encontrar que faltaba el 1/11/2027. El probador dio APTO con los GTFS reales.
+
 ## [0.100.1] · 20/12/2026 · Información sin «Cuánto acertamos» y textos sin dos puntos
 
 - **Qué cambia:** Información ya no tiene el bloque «Cuánto acertamos» y vuelve a empezar por «Sobre el proyecto». Ningún texto de la app usa dos puntos, en castellano, euskera e inglés: las frases van con punto o con coma. Las horas no cambian. En Privacidad y Aviso legal solo cambia la puntuación, salvo el titular, que ahora dice «El titular es…».
