@@ -627,7 +627,7 @@ class Planificador:
         return Itinerario(tramos[0].salida, r.llegada, tramos)
 
     def opciones(self, lat_o, lon_o, lat_d, lon_d, salida, n=3, paradas_o=None, paradas_d=None, traza=None,
-                 pesos=None, llegada_max=None):
+                 pesos=None, llegada_max=None, no_antes=None):
         """Hasta ``n`` (como mucho ``criterio.MAX_OPCIONES``) itinerarios con el criterio de ``criterio`` (#486, #491),
         cada uno con su papel (``rol``) y las salidas siguientes del mismo recorrido (``siguientes``): primero la de
         menor coste (``coste_opcion``) y después, por coste, las que entran por sus reglas (``elegir_opciones``). Si un
@@ -637,12 +637,17 @@ class Planificador:
 
         Opciones de ruta (#503): ``pesos`` (``criterio.CRITERIOS``) cambia solo la elección de la lista; los filtros son
         los mismos. ``llegada_max`` («llegar a»): ``salida`` no cuenta; se busca desde antes de esa hora
-        (``_desde_para_llegar``), solo valen los viajes que llegan a tiempo y, de ellos, mejor los que salen más tarde."""
+        (``_desde_para_llegar``), solo valen los viajes que llegan a tiempo y, de ellos, mejor los que salen más tarde.
+        La hora vale por minutos, como se enseña: llegar a las 09:14:40 es llegar a las 09:14 (probador en #504).
+        ``no_antes`` (hoy, la hora actual): «llegar a» no busca desde antes ni da nada que salga antes."""
         consulta = (lat_o, lon_o, lat_d, lon_d, paradas_o, paradas_d)
         filtro = pesos is not None or llegada_max is not None
         sondeo = []
         if llegada_max is not None:
-            salida, sondeo = self._desde_para_llegar(consulta, llegada_max)
+            llegada_max = hasta_el_minuto(llegada_max)
+            salida, sondeo = self._desde_para_llegar(consulta, llegada_max, no_antes)
+        else:
+            no_antes = None
         vistas, principales = self._recoger(consulta, salida, n, hasta=llegada_max)
         for r in sondeo:              # lo que llega a tiempo desde el sondeo (de noche, el último tren sale antes)
             vistas.setdefault(firma(r), r)
@@ -687,6 +692,8 @@ class Planificador:
         validas += self._comodas(validas, consulta, salida, origen)
         if llegada_max is not None:
             validas = [r for r in validas if r.llegada <= llegada_max]
+        if no_antes is not None:
+            validas = [r for r in validas if r.salida >= no_antes]
         if traza is not None:
             traza['validas'] = list(validas)
         # cada grupo se depura por separado (una opción de lejos nunca quita una de cerca), para retrasar lo que se
@@ -704,7 +711,8 @@ class Planificador:
         if andando is not None and llegada_max is not None:
             # «llegar a»: andando se sale justo para llegar a esa hora
             inicio = llegada_max - (andando.llegada - andando.salida)
-            andando = self.andando(lat_o, lon_o, lat_d, lon_d, inicio) if inicio >= 0 else None
+            andando = (self.andando(lat_o, lon_o, lat_d, lon_d, inicio)
+                       if inicio >= max(0, no_antes or 0) else None)
         # ir andando compite por coste si dura hasta ``ANDAR_SIEMPRE_S``; más, solo sin transporte o si llega mucho antes
         corto = andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
         maximo = min(n, criterio.MAX_OPCIONES)
@@ -844,21 +852,23 @@ class Planificador:
             desde = siguiente_salida(r0)
         return vistas, principales
 
-    def _desde_para_llegar(self, consulta, llegada_max):
+    def _desde_para_llegar(self, consulta, llegada_max, no_antes=None):
         """Desde qué hora buscar para llegar a ``llegada_max`` (#503): una búsqueda de sondeo que sale
         ``criterio.LLEGADA_SONDEO_S`` antes da lo que dura el viaje más corto, y se empieza ``criterio.LLEGADA_MARGEN_S``
         antes de esa duración. Si desde el sondeo nada llega a tiempo, desde ``criterio.LLEGADA_VENTANA_MAX_S`` antes.
         Devuelve (hora, itinerarios del sondeo que llegan a tiempo): con un tren cada hora, el que llega a tiempo puede
-        salir antes de esa hora."""
+        salir antes de esa hora. Con ``no_antes`` (hoy, la hora actual) no se busca desde antes de ella."""
         lat_o, lon_o, lat_d, lon_d, paradas_o, paradas_d = consulta
-        inicio = max(0, llegada_max - criterio.LLEGADA_VENTANA_MAX_S)
-        sondeo = max(0, llegada_max - criterio.LLEGADA_SONDEO_S)
+        cero = max(0, no_antes or 0)
+        inicio = max(cero, llegada_max - criterio.LLEGADA_VENTANA_MAX_S)
+        sondeo = max(cero, llegada_max - criterio.LLEGADA_SONDEO_S)
         res, todos = self._planificar(lat_o, lon_o, lat_d, lon_d, sondeo, paradas_o=paradas_o, paradas_d=paradas_d,
                                       salida_min=sondeo)
         # ``res`` y ``todos`` no son los mismos objetos (``res`` sale ajustado): se mira cada lista por separado; con
         # ``r in a_tiempo`` nunca se reconocían y se empezaba siempre 3 h antes (revisor en #504)
         principales = [r for r in res if r.vehiculos and r.llegada <= llegada_max]
-        a_tiempo = principales + [r for r in todos if r.vehiculos and r.llegada <= llegada_max]
+        a_tiempo = [r for r in principales + [r for r in todos if r.vehiculos and r.llegada <= llegada_max]
+                    if r.salida >= cero]
         if not principales:
             return inicio, a_tiempo
         dura = min(r.llegada - r.salida for r in principales)
@@ -1099,6 +1109,11 @@ def sin_peores(itinerarios):
 
 def minuto(s):
     return s // 60
+
+
+def hasta_el_minuto(s):
+    """Último segundo del minuto de ``s``: «llegar a las 09:14» admite llegar a las 09:14:59, que se enseña 09:14."""
+    return s // 60 * 60 + 59
 
 
 def domina(p, o):

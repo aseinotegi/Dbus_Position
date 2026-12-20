@@ -56,7 +56,7 @@ from urllib.request import Request, urlopen
 from ..comun.config import DATOS
 from ..red_multimodal import red as red_mod
 from ..red_multimodal.red import RODEO, distancia_m
-from .raptor import RODEO_ANDA_MENOS_M, RODEO_COMPENSA_S
+from .raptor import RODEO_ANDA_MENOS_M, RODEO_COMPENSA_S, hasta_el_minuto
 
 FICHERO = Path(__file__).with_name('referencia_viajes.json')
 
@@ -365,6 +365,7 @@ def medir_llegar(plan, viaje, minutos):
     o, d = viaje['origen'], viaje['destino']
     lim = hm_a_s(viaje['hora']) + minutos * 60
     its = plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], 0, 3, llegada_max=lim)
+    lim = hasta_el_minuto(lim)                  # como en ``opciones``: vale todo el minuto que se enseña
     con = [it for it in its if any(t.tipo == 'viaje' for t in it.tramos)]
     otra = salida_mas_tarde(plan, viaje, con[0], lim) if con else None
     return {'id': viaje['id'], 'llegada_max': s_a_hm(lim), 'tarde': sum(it.llegada > lim for it in its),

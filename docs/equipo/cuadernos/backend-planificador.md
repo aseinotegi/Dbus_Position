@@ -19,9 +19,9 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   **Trampas (revisor en #504):** `res` de `_planificar` sale ajustado y no es igual a su copia en `todos` (`r in` no
   sirve); pasada final desde la salida más tardía a tiempo; en rodeos, salir 5 min más tarde compensa (el conjunto
   abarca más de una hora); antes de las 04:00 la API da 422 (falta planificar sobre el día de servicio anterior).
-- **Topo: 3 min al entrar y 3 al salir** (#486): suman en `acceso()` y en `self.pie`; `Tramo.acceso` lo guarda y
-  `con_accesos` lo separa en tramos 'acceso' al final de `opciones`. Lo andado en un transbordo es `segundos_a_pie`.
-- **Búsqueda «andando poco»** (#224): segunda `_buscar` con paradas a < 400 m, solo en la primera vuelta (+50 % si no).
+  **Probador en #504:** la hora vale por minutos, como se enseña (`hasta_el_minuto`: 09:14 admite 09:14:59); y hoy
+  `no_antes` = ahora: ni se busca ni se da nada que salga antes. Probar siempre con el reloj fijo y una llegada a :30 s.
+- **Topo: 3 + 3 min** (#486): en `acceso()` y `self.pie`; `con_accesos` los separa en tramos 'acceso' al final.
 - **Poda de rodeos** (`sin_rodeos`): tramo que acaba 500 m más lejos del destino, o a bordo > 1,5 × la mejor + 10 min.
   Se salva si llega 5 min antes o anda 600 m menos que toda opción sin rodeo (#224).
 - **Subir y bajar cerca** (#474): tras cada `_buscar`, `subir_cerca` (mismo viaje, parada que menos se anda,

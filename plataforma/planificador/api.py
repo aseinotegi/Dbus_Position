@@ -454,7 +454,8 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         lat_d, lon_d, txt_d, par_d = resolver(servicio, red, hasta)
         pesos = criterio_mod.CRITERIOS[criterio] if criterio != criterio_mod.CRITERIO_POR_DEFECTO else None
         res = plan.opciones(lat_o, lon_o, lat_d, lon_d, h * 3600 + m * 60, opciones, par_o, par_d, pesos=pesos,
-                            llegada_max=h * 3600 + m * 60 if llegada is not None else None)
+                            llegada_max=h * 3600 + m * 60 if llegada is not None else None,
+                            no_antes=ahora.hour * 3600 + ahora.minute * 60 if dia == ahora.date() else None)
         itinerarios = [dict(itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d),
                                             con_tiempo_real=dia == ahora.date()),
                             etiqueta=e) for it, e in zip(res, etiquetas(res))]

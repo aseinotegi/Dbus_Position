@@ -12,7 +12,7 @@ import types
 import unittest
 from datetime import timedelta
 
-from plataforma.planificador import criterio
+from plataforma.planificador import api as api_mod, criterio
 from plataforma.planificador import raptor
 from plataforma.planificador.raptor import Itinerario, Planificador, Tramo, a_pie_s, minuto
 from tests.plataforma.test_planificador_niveles import red_de
@@ -1001,6 +1001,20 @@ class TestApi(Base):
         for it in r.json()['itinerarios']:
             self.assertRegex(it['salida'], r'^\d\d:\d\d$')
 
+    def test_hoy_nada_que_salga_antes_de_ahora(self):
+        # probador en #504 (Bidebieta → Hospital, llegar a las 09:00): salían opciones cuya salida ya había pasado
+        self.assertGreater(criterio.LLEGADA_PASADAS, 0)
+        self.s.redes[self.hoy] = red_dia(self.hoy, [patron('8', [viaje('h1', 11 * H + 20 * 60),
+                                                                 viaje('h2', 11 * H + 40 * 60),
+                                                                 viaje('h3', 12 * H + 10 * 60)])])
+        ahora = api_mod.datetime.now(api_mod.LOCAL).strftime('%H:%M')
+        self.assertEqual(ahora, '12:00')                       # reloj fijo de ``Base``
+        for llegada, esperada in (('12:20', []), ('12:40', [[('8', '12:10')]])):
+            r = self.pedir(llegada=llegada, fecha=self.hoy.isoformat())
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertTrue(all(it['salida'] >= ahora for it in r.json()['itinerarios']), (llegada, r.json()))
+            self.assertEqual(self.lineas(r)[:1], esperada, llegada)
+
 
 def linea_cada(minutos):
     """Una línea de A a Bx y B cada ``minutos`` de 06:00 a 11:00: 10 min hasta Bx, a 300 m del destino, y 16 min 40 s
@@ -1029,6 +1043,19 @@ class TestLlegarALaUltima(unittest.TestCase):
             ultima = max(t for t in range(6 * 3600, 11 * 3600, cada * 60) if t + 1000 + 60 <= hora)
             self.assertEqual(subida, ultima, (cada, [(r.salida, r.llegada) for r in res]))
             self.assertLessEqual(res[0].llegada, hora)
+
+    def test_la_hora_vale_por_minutos_como_se_ensena(self):
+        # probador en #504 (Hondarribia → Boulevard 09:14): llegar a las 09:06:5x quedaba fuera de «llegar a las 09:06»
+        self.assertGreater(criterio.LLEGADA_PASADAS, 0)
+        caso = linea_cada(10)
+        plan = Planificador(red_de(caso))
+        hora = 9 * 3600 + 6 * 60                             # la de las 08:50 llega a B a las 09:06:40
+        res = plan.opciones(*caso['origen'], *caso['destino'], 0, 3, llegada_max=hora)
+        subida = [t.salida for t in res[0].tramos if t.tipo == 'viaje'][0]
+        self.assertEqual(subida, 8 * 3600 + 50 * 60, [(r.salida, r.llegada) for r in res])
+        self.assertEqual(res[0].llegada // 60, hora // 60)
+        self.assertGreaterEqual(res[0].llegada % 60, 30)    # a medio minuto o más: el corte por segundos la quitaba
+        self.assertTrue(all(r.llegada // 60 <= hora // 60 for r in res))
 
     def test_el_sondeo_reconoce_lo_que_ya_llega_a_tiempo(self):
         """La causa: lo que devuelve ``_planificar`` como resultado sale ajustado (``subir_cerca``/``bajar_cerca``) y no
@@ -1073,10 +1100,10 @@ class TestLlegarA(unittest.TestCase):
             hora = caso['salida'] + 45 * 60
             plan, res = consultar(caso, llegada_max=hora)
             self.assertTrue(res, k)
-            self.assertTrue(all(r.llegada <= hora for r in res), (k, [(r.salida, r.llegada) for r in res]))
+            self.assertTrue(all(minuto(r.llegada) <= minuto(hora) for r in res), (k, [(r.salida, r.llegada) for r in res]))
             # ninguna otra válida que llegue a tiempo con lo mismo sale más tarde que la primera
             _plan, adelante = consultar(caso)
-            mas_tarde = [r for r in adelante if r.llegada <= hora and r.transbordos <= res[0].transbordos
+            mas_tarde = [r for r in adelante if minuto(r.llegada) <= minuto(hora) and r.transbordos <= res[0].transbordos
                          and r.caminando_m <= res[0].caminando_m and r.salida > res[0].salida]
             self.assertEqual(mas_tarde, [], k)
 
@@ -1085,13 +1112,13 @@ class TestLlegarA(unittest.TestCase):
             for k, caso in CASOS.items():
                 hora = caso['salida'] + 40 * 60
                 _plan, res = consultar(caso, pesos=pesos or None, llegada_max=hora)
-                self.assertTrue(all(r.llegada <= hora for r in res), (nombre, k))
+                self.assertTrue(all(minuto(r.llegada) <= minuto(hora) for r in res), (nombre, k))
 
     def test_a_una_hora_sin_nada_a_tiempo_no_da_nada_que_llegue_tarde(self):
         caso = EGIA_IBAETA
         hora = caso['salida'] - criterio.LLEGADA_VENTANA_MAX_S    # antes de los viajes del trozo
         _plan, res = consultar(caso, llegada_max=hora)
-        self.assertTrue(all(r.llegada <= hora for r in res))
+        self.assertTrue(all(minuto(r.llegada) <= minuto(hora) for r in res))
 
 
 if __name__ == '__main__':
