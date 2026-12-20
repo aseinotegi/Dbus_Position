@@ -121,6 +121,13 @@ class TestReglaDeFestivos(unittest.TestCase):
         cal = {k: (d, '20270101', f) for k, (d, _i, f) in self.CAL.items()}
         self.assertEqual(regla().servicios_del_dia(cal, {}, date(2027, 1, 1)), ({'DOM'}, 'festivo'))
 
+    def test_solo_excepciones_de_quitar_tambien_marcan_el_dia(self):
+        """Comportamiento elegido: si el operador solo quita servicios ese día (tipo 2), ha revisado la fecha; se
+        respeta su calendario menos lo quitado y no se pasa a domingo ni se marca como estimado."""
+        cal = dict(self.CAL, ESC=('1111100', '20261201', '20271231'))
+        exc = {'20261225': ([], ['ESC'])}
+        self.assertEqual(regla().servicios_del_dia(cal, exc, NAVIDAD), ({'LAB'}, None))
+
     def test_dia_normal_y_domingo_sin_cambios(self):
         self.assertEqual(regla().servicios_del_dia(self.CAL, {}, LUNES), ({'LAB'}, None))
         self.assertEqual(regla().servicios_del_dia(self.CAL, {}, DOMINGO), ({'DOM'}, None))
@@ -130,9 +137,13 @@ class TestReglaDeFestivos(unittest.TestCase):
         self.assertEqual(regla().servicios_del_dia(cal, {}, date(2027, 1, 1)), (set(), 'festivo'))
 
     def test_festivos_de_2026_y_2027(self):
-        for dia in (NAVIDAD, date(2027, 1, 1), date(2027, 1, 6), date(2027, 12, 25), date(2026, 7, 31)):
-            self.assertIn(dia, regla().FESTIVOS)
-        self.assertTrue(all(d.year in (2026, 2027) for d in regla().FESTIVOS))
+        festivos = regla().FESTIVOS
+        for dia in (NAVIDAD, date(2027, 1, 1), date(2027, 1, 6), date(2027, 12, 25), date(2026, 7, 31),
+                    date(2027, 11, 1)):          # Todos los Santos 2027: el JSON de Euskadi lo omite (revisor de #495)
+            self.assertIn(dia, festivos)
+        # 12 fiestas de Euskadi (las que pide la ley) más San Ignacio en Gipuzkoa: un hueco de la fuente hace fallar
+        self.assertEqual({a: sum(d.year == a for d in festivos) for a in (2026, 2027)}, {2026: 13, 2027: 13})
+        self.assertTrue(all(d.year in (2026, 2027) for d in festivos))
 
 
 class TestLlegadasProgramadasDbus(unittest.TestCase):

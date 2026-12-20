@@ -7,7 +7,6 @@ o issue.
 - **Capas de OSM sin Overpass (#226)**: vías (`/api/v1/vias`) y bidegorris (`/api/v1/bidegorris`) salen del extracto
   semanal del País Vasco de Geofabrik (`planificador/osm.py`), no de Overpass (nos vetó la IP; decisión del director
   del 13/12/2026). Contrato igual; se añade `datos_osm_utc` (fecha de los datos del extracto) junto a `generado_utc`.
-- **Un solo extracto (#241)**: `Servicio.extracto` para callejero y capas, bajo `osm.UNA_A_LA_VEZ`.
 - **Trazados de tren (#220, #240)**: `red_multimodal/saneado.py` quita desvíos a vía vieja, espuelas y giros > 90°;
   `red.VERSION` 6. Si dos PR suben `red.VERSION`, al fusionar el segundo se sube una más.
 - **Nombre hacia fuera en un sitio (#276)**: `plataforma/comun/identidad.py` (nombre, web, `USER_AGENT`, contacto).
@@ -53,8 +52,8 @@ o issue.
   `download.geofabrik.de`. El md5 puede cambiar entre bajarlo y bajar el fichero: se reintenta (#226).
 - **Reintentos**: 6 h entre capas fallidas; 60 y 300 s entre descargas (#226). Cambiar la consulta de una capa
   cambia su `ARCHIVO` (#222). Comparar con el extracto real entrada a entrada (#241).
-- **Antes de arreglar o encender, mirar qué código corre en producción** (#240, #350).
-- **Cortes de trazado**: el que menos puntos quita, ≤ 15 m por estación; retroceso en los dos sentidos = curva (#240).
+- **Antes de arreglar o encender, mirar qué código corre en producción** (#240, #350). Cortes de trazado: el que menos
+  puntos quita, ≤ 15 m por estación; retroceso en los dos sentidos = curva (#240).
 
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
@@ -77,4 +76,5 @@ o issue.
 - **Una prueba que no falla al quitar el argumento no cubre la interfaz** (revisor de #378): `espera_desde` pasaba sin
   prueba porque solo apuntaba `ajustes`. Cada argumento nuevo hacia `dibujo` lleva una prueba de comportamiento que
   se comprueba quitándolo en local (espera en semáforo con GPS a mitad: 45 s con él, 63 s sin él).
-- Límite por IP: varias personas tras una IP; subir la ráfaga, no el ritmo (#318).
+- **Los datos abiertos oficiales traen huecos** (revisor de #495): el JSON de festivos de Euskadi 2027 omitía el 1/11
+  (fiesta nacional fija). Contrastar con la ley (12 fiestas al año, RD 2001/1983 art. 45) y fijar el número por año.

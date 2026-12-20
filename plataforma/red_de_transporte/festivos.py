@@ -6,6 +6,8 @@ parada y de línea, las llegadas programadas de Dbus):
 - Si el operador marca ese día, se respeta lo suyo: con ``calendar_dates`` (Dbus, Euskotren, Renfe Media Distancia)
   o con un servicio de calendar.txt que solo vale ese día (Renfe Cercanías publica así cada fecha, 20261225-20261225).
   Un servicio que solo *empieza* ese día no cuenta: un GTFS nuevo que arranca el 1/1 no es un festivo marcado.
+  Una fila de ``calendar_dates`` de cualquier tipo marca el día, también si solo quita servicios (tipo 2): el operador
+  ha revisado esa fecha y se respeta su calendar.txt menos lo quitado, sin pasar a domingo.
 - Si no trae nada para ese día y es festivo oficial (``FESTIVOS``), se aplica su servicio de **domingo** y se dice que
   es estimado (``'festivo'``): Lurraldebus y casi todos los urbanos no publican ``calendar_dates`` y el 25/12 salía el
   horario de un viernes laborable. En ningún caso es un laborable; el operador puede ajustarlo (servicio de mañana).
@@ -28,6 +30,9 @@ VERSION = 1
 #   https://opendata.euskadi.eus/contenidos/ds_eventos/calendario_laboral_2027/opendata/calendario_laboral_2027.json
 # Descargados el 20/12/2026. Entran las filas de ámbito «CAE» (todo Euskadi) y la de «Gipuzkoa» (territorial); no las
 # locales de cada municipio. Las fiestas que caen en domingo y no se trasladan (1/11/2026, 6/12/2026) no figuran.
+# El JSON de 2027 omite el 1/11/2027 (Todos los Santos, lunes): trae 11 filas «CAE» y la ley pide 12. Se añade a mano
+# porque es fiesta nacional fija que ninguna comunidad puede sustituir (RD 2001/1983, art. 45: solo el 6/1, el 19/3,
+# el Jueves Santo y el 25/7). Cada año debe tener 12 fiestas de Euskadi más San Ignacio (Gipuzkoa): 13.
 FESTIVOS = {
     date(2026, 1, 1): 'Año Nuevo',
     date(2026, 1, 6): 'Epifanía del Señor',
@@ -51,6 +56,7 @@ FESTIVOS = {
     date(2027, 7, 31): 'San Ignacio de Loyola (Gipuzkoa)',
     date(2027, 10, 7): 'Aniversario del Primer Gobierno de Euskadi',
     date(2027, 10, 12): 'Fiesta Nacional de España',
+    date(2027, 11, 1): 'Todos los Santos',
     date(2027, 12, 6): 'Día de la Constitución Española',
     date(2027, 12, 8): 'Inmaculada Concepción',
     date(2027, 12, 25): 'Natividad del Señor',
