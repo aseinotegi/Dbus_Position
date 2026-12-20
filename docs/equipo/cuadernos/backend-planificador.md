@@ -12,14 +12,13 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   de subida y bajada por nombre, sin línea) va a `siguientes`. Candidatas: todas las válidas + retrasadas + directos
   desde ≤ 800 m (`_directos`, F3); `domina` mira también la salida. Batería: `referencia_maps_491.json` (30 viajes).
 - **Topo: 3 min al entrar y 3 al salir** (#486): suman en `acceso()` y en `self.pie`; `Tramo.acceso` lo guarda y
-  `con_accesos` lo separa en tramos 'acceso' al final de `opciones` (el resto del código solo ve 'pie' y 'viaje').
+  `con_accesos` lo separa en tramos 'acceso' al final de `opciones`. Lo andado en un transbordo es `segundos_a_pie`.
 - **Búsqueda «andando poco»**: si lo mejor anda más de 400 m al principio o al final, una segunda `_buscar` solo con
   paradas a menos de 400 m, y **solo en la primera vuelta** de `opciones`. Repetirla en cada vuelta costaba un +50 %.
   Lo que encuentra se lleva a la salida más tardía que llega igual (`_retrasar`) (#224).
 - **Poda de rodeos** (`sin_rodeos`): tramo que acaba 500 m más lejos del destino, o a bordo > 1,5 × la mejor + 10 min.
   Se salva si llega 5 min antes o anda 600 m menos que toda opción sin rodeo (#224).
-- **Espera de transbordo ≤ 60 min** (#251). «Solo a pie» ≤ 30 min compite por coste; más, solo si llega 20 min antes.
-- **Sin peores en todo** (`sin_peores`, #252), con horas en minutos como se ven (no al segundo), en cada grupo.
+- **Espera de transbordo ≤ 60 min** (#251). «Solo a pie» ≤ 30 min compite por coste. `sin_peores` (#252), al minuto.
 - **Subir y bajar cerca** (#474): tras cada `_buscar`, `subir_cerca` (mismo viaje, parada que menos se anda,
   alcanzable desde la hora pedida, `salida_min`) y `bajar_cerca` (salvo que la otra llegue 5 min antes o más de lo
   que se ahorra a pie, `BAJAR_ANTES_S`). Cambiaba 6 de cada 10 consultas de una muestra; una de cada tres andaba de más.
@@ -37,7 +36,6 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   = 9 min, el 17 a 823 m quitaba al 33+17 con 3 min a pie. `domina`: a pie real, transbordos y llegada al minuto.
 - **Una cifra que mide la regla con la propia regla sale 0 por construcción** (#488); y **validar ajustando y midiendo
   en los mismos viajes infla el acierto** (#491: 26/26 → 22,8 honesto con dejar-uno-fuera). Medir con cifras de fuera.
-- **En los transbordos, `llegada - salida` incluye el margen de cambio**: lo andado es `segundos_a_pie` (#486).
 - **RAPTOR, con el mismo viaje, se queda la primera parada del recorrido** (#474: Otxoki en vez de Txara II). Y la
   vuelta siguiente de `opciones` debe avanzar con lo que da RAPTOR sin ajustar: con la opción ya subida antes no
   avanzaba (se perdía el 29). La poda por `mejor[s]` también oculta bajadas que llegan antes.
@@ -55,8 +53,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   vez por semana), en `datos/calles/`; `pie.Calles` lo comparte con todos los `Planificador` (puede llegar después).
 - `Tramo.metros` es la **recta equivalente** (`a_pie(metros)` = tiempo); la API muestra `metros × RODEO` y `trazado`.
 - Paseo corto: recta × 1,3 salvo `desvio()` (×1,25 **y** +150 m); > 15 min, la calle pero nunca menos que la recta.
-- Pegar a la calle solo al nodo más cercano metía rodeos falsos (dos calzadas, `CRUZAR_M`; andenes Q1/Q2): las
-  paradas de un lugar a ≤ 60 m comparten acceso (`pie.hermanas`, CAMBIOS del probador en #259).
+- Pegar a la calle solo al nodo más cercano metía rodeos falsos: las paradas a ≤ 60 m comparten acceso
+  (`pie.hermanas`, dos calzadas `CRUZAR_M`, andenes Q1/Q2; CAMBIOS del probador en #259).
 - **Un fichero derivado que no se carga se aparta (`.corrupto`) y se rehace en la misma pasada, y se valida al
   cargarlo** (longitudes, índices, nada al final). Toda consulta al grafo cae a la recta si falla (bloqueo en #259).
 
@@ -72,6 +70,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   `<carpeta>/<sha256>.zip` en enlaces. Casos reales en pruebas: el trozo de red (paradas a 900 m, viajes de esa hora).
 - **PELIGRO: nunca escribir ningún ZIP en `…/red/gtfs/<carpeta>/`.** `ultimo_por_carpeta` ordena por nombre: uno
   que ordene después de `AAAAMMDD-…` congela la red de producción sin aviso (bloqueo del revisor en #228).
+- Las métricas de la batería miden el andar como el planificador (estación incluida, `andado_m`): `opciones` devuelve
+  la estación como tramos `acceso` aparte, no en `Tramo.acceso` (#491, la gemela falsa del Topo del viaje 12).
 
 ## Errores que no se repiten
 - «Falla antes» frente a main no sirve para un fallo que solo existió en la rama (las gemelas de #224, la «cercana»
