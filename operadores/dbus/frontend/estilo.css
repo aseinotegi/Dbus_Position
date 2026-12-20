@@ -1620,3 +1620,7 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
   .mapa-ayuda { padding: 6px 12px; font-size: .9rem; }
 }
 #mapa[data-sin-ayuda]:focus-visible:not([data-puntero]) ~ .mapa-ayuda { display: none; }
+/* #486: la línea que explica por qué se anda más (el bus se alcanza en una parada posterior), debajo de la L3, en el color del texto */
+.adv-fila.adv-con-alcance { grid-template-areas: "hora chev" "que chev" "llega chev" "alcance chev"; }
+.adv-alcance { grid-area: alcance; min-width: 0; overflow-wrap: anywhere; font-size: .85rem; line-height: 1.25; color: var(--tinta); }
+.adv-pasada .adv-alcance { color: var(--suave); }

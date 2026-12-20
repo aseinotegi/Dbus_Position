@@ -10,7 +10,7 @@ import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
-  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie } from './viaje.js';
+  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso } from './viaje.js';
 (function () {
   const $p = (s) => document.querySelector(s);
   mapa.createPane('plan').style.zIndex = 460;            // por encima de las líneas y las paradas
@@ -314,7 +314,7 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   function dibujar(it) {
     capaPlan.clearLayers();
     const puntos = [];
-    for (const [x, trazo] of it.tramos.map((x) => [x, x.tipo === 'pie' ? trazoPie(x) : x.trazo])) {   // a pie, por la calle si hay trazado (#255)
+    for (const [x, trazo] of it.tramos.filter((x) => !esAcceso(x)).map((x) => [x, x.tipo === 'pie' ? trazoPie(x) : x.trazo])) {   // a pie, por la calle (#255); el acceso, no (#486)
       if (!trazo?.length) continue;
       puntos.push(...trazo);
       if (x.tipo === 'pie') {

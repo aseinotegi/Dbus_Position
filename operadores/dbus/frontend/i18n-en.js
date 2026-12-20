@@ -178,4 +178,12 @@ const EN = {
   /* #468, la píldora con el permiso denegado */ 'Sin permiso de ubicación': 'No location permission',
   /* decisión del director (19/12): la pestaña «Cerca» pasa a «Ir» */ 'Ir': 'Go',
   /* #471, la ayuda del teclado corta, en el móvil */ 'Flechas: mover · + −: zoom': 'Arrows: move · + −: zoom',
+  /* #486, por qué está cada opción del viaje */ 'Menos a pie': 'Least walking',
+  /* #486 */ 'Más rápida': 'Fastest',
+  /* #486 */ 'Sale ya': 'Leaves now',
+  /* #486 */ 'Equilibrada': 'Balanced',
+  /* #486, el bus se alcanza en una parada posterior */ 'En {p} pasa antes que tú ({h}); lo alcanzas en {q}': 'It passes {p} before you get there ({h}); catch it at {q}',
+  /* #486 */ 'En {p} pasa antes que tú; lo alcanzas en {q}': 'It passes {p} before you get there; catch it at {q}',
+  /* #486, entrar y salir de una estación de Euskotren */ '{n} min · bajar al andén': '{n} min · down to the platform',
+  /* #486 */ '{n} min · salir de la estación': '{n} min · out of the station',
 };

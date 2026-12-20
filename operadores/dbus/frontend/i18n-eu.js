@@ -178,4 +178,12 @@ const EU = {
   /* #468, la píldora con el permiso denegado; euskera B6 */ 'Sin permiso de ubicación': 'Kokapen-baimenik ez',
   /* decisión del director (19/12): la pestaña «Cerca» pasa a «Ir»; euskera B6 */ 'Ir': 'Joan',
   /* #471, la ayuda del teclado corta, en el móvil; euskera B6 */ 'Flechas: mover · + −: zoom': 'Geziak: mugitu · + −: zooma',
+  /* #486, por qué está cada opción del viaje; euskera B6 */ 'Menos a pie': 'Oinez gutxien',
+  /* #486; euskera B6 */ 'Más rápida': 'Azkarrena',
+  /* #486; euskera B6 */ 'Sale ya': 'Orain irteten da',
+  /* #486; euskera B6 */ 'Equilibrada': 'Orekatua',
+  /* #486, el bus se alcanza en una parada posterior; euskera B6 */ 'En {p} pasa antes que tú ({h}); lo alcanzas en {q}': '{p} geltokitik zu baino lehen pasatzen da ({h}); {q} geltokian harrapatuko duzu',
+  /* #486; euskera B6 */ 'En {p} pasa antes que tú; lo alcanzas en {q}': '{p} geltokitik zu baino lehen pasatzen da; {q} geltokian harrapatuko duzu',
+  /* #486, entrar y salir de una estación de Euskotren; euskera B6 */ '{n} min · bajar al andén': '{n} min · nasara jaitsi',
+  /* #486; euskera B6 */ '{n} min · salir de la estación': '{n} min · geltokitik irten',
 };
