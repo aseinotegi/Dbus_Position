@@ -72,7 +72,8 @@ function horas(ref) {
   };
 }
 // #486: entrar o salir de una estación de Euskotren (`modo: "acceso"`, `accion` «entrar»/«salir», `duracion_s`) es un tramo propio, corto:
-// no es un vehículo, se pinta aparte en el detalle y su tiempo cuenta como andado. Un planificador anterior no lo manda
+// no es un vehículo, se pinta aparte en el detalle y en la fila va aparte («+6 min estación»), nunca dentro de «min a pie»: esos minutos
+// tienen que cuadrar con los metros (revisor de #487). Un planificador anterior no lo manda
 export const esAcceso = (x) => x?.tipo === 'acceso' || x?.modo === 'acceso';
 export const minutosAcceso = (x) => Math.round((Number.isFinite(x.duracion_s) && x.duracion_s > 0 ? x.duracion_s : Math.max(0, aMin(x.llegada) - aMin(x.salida)) * 60) / 60);
 export const tramosVehiculo = (it) => (it.tramos || []).filter((x) => x.tipo !== 'pie' && !esAcceso(x));
@@ -103,41 +104,56 @@ export function trazoPie(x) {
 }
 // #368: desde la zona aproximada (±5 km) el primer tramo a pie no tiene minutos ni metros fiables: no se cuentan ni se enseñan
 export const pieIncierto = (x, k, aprox) => !!aprox && k === 0 && x?.tipo === 'pie';
-// Minutos andando en total (la suma de los tramos a pie que se saben) y si la opción es solo andar
-export const minutosAPie = (it, aprox = false) => (it.tramos || []).filter((x, k) => (x.tipo === 'pie' && !esAcceso(x) && !pieIncierto(x, k, aprox)) || esAcceso(x))
-  .reduce((s, x) => s + (esAcceso(x) ? minutosAcceso(x) : Number(x.minutos) || 0), 0);
+// Minutos andando por la calle en total (la suma de los tramos a pie que se saben; el acceso a las estaciones, no) y si la opción es solo andar
+export const minutosAPie = (it, aprox = false) => (it.tramos || []).filter((x, k) => x.tipo === 'pie' && !esAcceso(x) && !pieIncierto(x, k, aprox))
+  .reduce((s, x) => s + (Number(x.minutos) || 0), 0);
 const soloAndando = (it) => tramosVehiculo(it).length === 0;
 // «19 min», «1 h», «1 h 5 min» (como Google Maps)
 export const textoDuracion = (n) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{h} h {m} min', { h: Math.floor(n / 60), m: n % 60 }) : t('{h} h', { h: n / 60 }));
 // #486: el planificador dice por qué está cada opción (`rol`): como mucho tres, para personas distintas, en su orden (la de menos a
 // pie primera, salvo ir andando si son 10 min o menos). Sin `rol` (un planificador anterior), la etiqueta y el orden de siempre. Un rol que no conocemos no se pinta
 // «a_pie» (ir andando todo el camino): su fila ya dice «A pie»; la etiqueta dice por qué está, como las demás
-export const ROLES = { menos_a_pie: 'Menos a pie', mas_rapida: 'Más rápida', sale_ya: 'Sale ya', intermedia: 'Equilibrada', a_pie: 'Sin esperas' };
+// «sale_ya» es «sale antes que las demás», no «sale ahora»: «Sale ya» solo con «Salir ahora» y la salida a SALE_YA_MIN o menos; si no,
+// «Sale antes» (decisión del equipo, revisor de #487; la valida el director)
+export const ROLES = { menos_a_pie: 'Menos a pie', mas_rapida: 'Más rápida', sale_ya: 'Sale antes', intermedia: 'Equilibrada', a_pie: 'Sin esperas' };
+export const SALE_YA_MIN = 2;
+// `ya`: el reloj ({ fecha, hora }) si se buscó con «Salir ahora»; null en otro caso
+export function saleYa(it, ya, momento = null) {
+  if (!ya || !/^\d{1,2}:\d{2}$/.test(it?.salida ?? '')) return false;
+  const dias = momento?.fecha ? Math.round((Date.parse(`${ya.fecha}T12:00:00Z`) - Date.parse(`${momento.fecha}T12:00:00Z`)) / 86_400_000) : 0;
+  const falta = aMin(it.salida) - (dias * 1440 + aMin(ya.hora));
+  return falta >= 0 && falta <= SALE_YA_MIN;
+}
 export const tieneRol = (it) => typeof it?.rol === 'string';
-// Lo que se anda en total (principio, transbordos y final, más entrar y salir de las estaciones), en minutos y metros: `a_pie_total_m`
-// y `a_pie_total_s` del planificador o, si no vienen, la suma de los tramos a pie. Desde la zona aproximada no cuenta el primer tramo (`a_pie_inicio_*`)
+// Lo que se anda por la calle (principio, transbordos y final), en minutos y metros que cuadran entre sí, y aparte los minutos de entrar y
+// salir de las estaciones (`estacion`). Con `a_pie_total_m` y `a_pie_total_s` del planificador (sus segundos traen el acceso: se resta) o,
+// si no vienen, la suma de los tramos. Desde la zona aproximada no cuenta el primer tramo (`a_pie_inicio_*`, que también trae el acceso
+// de entrada: ese sí se sabe y sigue en `estacion`)
 const entero = (x) => (Number.isFinite(x) && x >= 0 ? x : null);
+const segAcceso = (x) => minutosAcceso(x) * 60;
 export function andado(it, aprox = false) {
+  const tramos = it.tramos || [], primero = tramos.findIndex((x) => x.tipo !== 'pie' && !esAcceso(x));
+  const acc = tramos.filter(esAcceso).reduce((s, x) => s + segAcceso(x), 0);
+  const accIni = tramos.filter((x, k) => esAcceso(x) && (primero < 0 || k < primero)).reduce((s, x) => s + segAcceso(x), 0);
   const [tm, ts] = [entero(it.a_pie_total_m), entero(it.a_pie_total_s)];
   if (tm != null && ts != null) {
-    const [im, is] = aprox ? [entero(it.a_pie_inicio_m) ?? 0, entero(it.a_pie_inicio_s) ?? 0] : [0, 0];
-    // contrato de #486: los segundos de entrar y salir de las estaciones ya van en `a_pie_*_s` (no en los metros)
-    return { min: Math.round(Math.max(0, ts - is) / 60), m: Math.max(0, tm - im) };
+    const [im, is] = aprox ? [entero(it.a_pie_inicio_m) ?? 0, Math.max(0, (entero(it.a_pie_inicio_s) ?? 0) - accIni)] : [0, 0];
+    return { min: Math.round(Math.max(0, ts - acc - is) / 60), m: Math.max(0, tm - im), estacion: Math.round(acc / 60) };
   }
-  return { min: minutosAPie(it, aprox), m: (it.tramos || []).filter((x, k) => x.tipo === 'pie' && !esAcceso(x) && !pieIncierto(x, k, aprox))
-    .reduce((s, x) => s + (Number(x.metros) || 0), 0) };
+  return { min: minutosAPie(it, aprox), m: tramos.filter((x, k) => x.tipo === 'pie' && !esAcceso(x) && !pieIncierto(x, k, aprox))
+    .reduce((s, x) => s + (Number(x.metros) || 0), 0), estacion: Math.round(acc / 60) };
 }
 // Con `alcance`, el bus ya ha pasado por la parada cercana cuando llegas y se le alcanza andando hasta otra: una línea lo explica
 export function textoAlcance(it) {
   const a = it?.alcance, p = a?.parada_cercana, q = a?.parada_alcance;
   if (typeof p !== 'string' || typeof q !== 'string' || !p || !q) return '';
-  return /^\d{1,2}:\d{2}$/.test(a.paso_cercana ?? '') ? t('En {p} pasa antes que tú ({h}); lo alcanzas en {q}', { p, q, h: horaReal(a.paso_cercana).hora })
-    : t('En {p} pasa antes que tú; lo alcanzas en {q}', { p, q });
+  return /^\d{1,2}:\d{2}$/.test(a.paso_cercana ?? '') ? t('En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}', { p, q, h: horaReal(a.paso_cercana).hora })
+    : t('En {p} pasa antes de que llegues; lo alcanzas en {q}', { p, q });
 }
 // La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe).
 // «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad
-export function etiquetaOpcion(it, todas = [it]) {
-  if (tieneRol(it)) return ROLES[it.rol] ? t(ROLES[it.rol]) : '';
+export function etiquetaOpcion(it, todas = [it], ya = null, momento = null) {
+  if (tieneRol(it)) return it.rol === 'sale_ya' && saleYa(it, ya, momento) ? t('Sale ya') : ROLES[it.rol] ? t(ROLES[it.rol]) : '';
   if (soloAndando(it)) return '';
   if (it.etiqueta === 'la más rápida') return todas.some((x) => x !== it && aMin(x.llegada) === aMin(it.llegada)) ? '' : t('Llega antes');
   if (it.etiqueta !== 'la más directa') return '';
@@ -162,7 +178,7 @@ const punto = '<span class="adv-sep" aria-hidden="true">·</span>';
 //   11:03 – 11:22          19 min ›     salida de casa – llegada · duración
 //   [T1] 11:18 · Kontxa-Zentroa          placas en orden · hora y parada del primer vehículo
 //   (Llega antes) 15 min a pie · horario  etiqueta · total a pie · en directo u horario
-export function htmlFila(it, i, todas = [it], aprox = false, momento = null) {
+export function htmlFila(it, i, todas = [it], aprox = false, momento = null, ya = null) {
   const v = tramosVehiculo(it), hora = horas(momento?.hora ?? it.salida);
   const abre = `<button type="button" class="adv-fila" id="adv-fila-${i}" data-i="${i}" aria-expanded="false" aria-controls="adv-det-${i}">`;
   const cierra = `<span class="chev" aria-hidden="true">›</span></button>
@@ -171,7 +187,7 @@ export function htmlFila(it, i, todas = [it], aprox = false, momento = null) {
   if (!v.length) {
     // Con `aprox`, solo «A pie»: ni duración, ni metros, ni «llegas» (la hora menos ahora daría la duración que no se sabe; revisor de #434)
     const m = it.caminando_m ?? (it.tramos || []).reduce((s, x) => s + (Number(x.metros) || 0), 0);
-    const etq = etiquetaOpcion(it, todas);      // #486: con `rol`, también la de solo andar dice por qué está
+    const etq = etiquetaOpcion(it, todas, ya, momento);      // #486: con `rol`, también la de solo andar dice por qué está
     return `${abre}<span class="adv-hora"><span class="adv-rango">${t('A pie')}</span>${aprox ? '' : dura}</span>
       <span class="adv-que">${aprox ? '' : `${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span>`}</span>${
       etq ? `<span class="adv-llega"><span class="adv-etiqueta">${esc(etq)}</span></span>` : ''}${cierra}`;
@@ -186,10 +202,12 @@ export function htmlFila(it, i, todas = [it], aprox = false, momento = null) {
   const que = `<span class="adv-placas">${placas}</span><span class="adv-desde">${subir}${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
   // Con `aprox`, tampoco el total a pie: solo quedaría el último tramo y se leía como el total (probador, #446)
   // #486: con `rol`, lo andado en minutos y metros («Más rápida · 18 min a pie · 1,3 km») y, si se alcanza el bus más adelante, por qué
-  const etq = etiquetaOpcion(it, todas), a = tieneRol(it) ? andado(it) : { min: minutosAPie(it) };
-  const pie = aprox ? 0 : a.min, m = a.m && pie > 0 ? metros(a.m) : '';
+  // El acceso a las estaciones, aparte («+6 min estación»): así los minutos a pie cuadran con los metros (revisor de #487)
+  const etq = etiquetaOpcion(it, todas, aprox ? null : ya, momento), a = andado(it);
+  const pie = aprox ? 0 : a.min, m = tieneRol(it) && a.m && pie > 0 ? metros(a.m) : '';
   const pies = [etq && `<span class="adv-etiqueta">${esc(etq)}</span>`, pie > 0 && `<span class="adv-pieza">${esc(t('{n} min a pie', { n: pie }))}</span>`,
-    m && `<span class="adv-pieza">${esc(m)}</span>`, etiqueta(enDirecto(v))].filter(Boolean);
+    m && `<span class="adv-pieza">${esc(m)}</span>`, a.estacion > 0 && `<span class="adv-pieza">${esc(t('+{n} min estación', { n: a.estacion }))}</span>`,
+    etiqueta(enDirecto(v))].filter(Boolean);
   const alcance = textoAlcance(it);
   return `${alcance ? abre.replace('class="adv-fila"', 'class="adv-fila adv-con-alcance"') : abre}<span class="adv-hora">${rango}${aprox ? '' : dura}</span><span class="adv-que">${que}</span>
     <span class="adv-llega">${pies.join('')}</span>${alcance ? `<span class="adv-alcance">${esc(alcance)}</span>` : ''}${cierra}`;

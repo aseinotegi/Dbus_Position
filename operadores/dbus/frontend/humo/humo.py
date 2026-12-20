@@ -8279,7 +8279,7 @@ def comprobar_sin_permiso_468(nav, base, cache, lengua, capturas=None):
 
 # #486 (dirección): el viaje del director (casa → Zurriola, domingo 11:04) con el planificador nuevo: cada opción con su `rol` y la del 8
 # alcanzado en Zubiaurre 39 con `alcance`. Cada fila dice por qué está («Menos a pie», «Más rápida», «Sale ya»), cuánto se anda en minutos y
-# metros, y la del 8 lleva la línea «En Basotxiki pasa antes que tú (11:10); lo alcanzas en Zubiaurre 39»: todo visible, dentro de su fila, sin
+# metros, y la del 8 lleva la línea «En Basotxiki pasa a las 11:10, antes de que llegues; lo alcanzas en Zubiaurre 39»: todo visible, dentro de su fila, sin
 # cortar ni tapar nada, en el orden del planificador y en el texto que lee el lector de pantalla
 ZURRIOLA = {'valor': 'zurriola', 'id': 'zurriola', 'nombre': 'Zurriola', 'municipio': 'Donostia', 'tipo': 'playa', 'lat': ORIGEN[0] + 0.007, 'lon': ORIGEN[1] + 0.005}
 
@@ -8300,9 +8300,9 @@ def plan_zurriola_486(fecha):
                 'con_tiempo_real': 0, 'etiqueta': None, 'a_pie_inicio_m': m0, 'a_pie_inicio_s': s0, 'a_pie_final_m': m1, 'a_pie_final_s': s1,
                 'a_pie_total_m': m0 + m1, 'a_pie_total_s': s0 + s1, 'tramos': tramos}
     its = [opcion('menos_a_pie', '33', '#0f8a3c', 'Txara II', 'Gros', ('11:20', '11:21', '11:30', '11:37'), ((70, 60), (490, 420))),
-           opcion('mas_rapida', '8', '#d62d20', 'Zubiaurre 39', 'Gran Vía 21', ('11:04', '11:16', '11:21', '11:27'), ((940, 752), (400, 320)),
+           opcion('sale_ya', '8', '#d62d20', 'Zubiaurre 39', 'Gran Vía 21', ('11:04', '11:16', '11:21', '11:27'), ((940, 752), (400, 320)),
                   {'parada_cercana_id': 'dbus:68', 'parada_cercana': 'Basotxiki', 'paso_cercana': '11:10', 'parada_alcance_id': 'dbus:73', 'parada_alcance': 'Zubiaurre 39'}),
-           opcion('sale_ya', '9', '#1d5fa8', 'Txara II', 'Ategorrieta', ('11:07', '11:08', '11:25', '11:35'), ((70, 60), (700, 600)))]
+           opcion('intermedia', '9', '#1d5fa8', 'Txara II', 'Ategorrieta', ('11:07', '11:08', '11:25', '11:35'), ((70, 60), (700, 600)))]
     for it in its:
         it['duracion_min'] = (int(it['llegada'][:2]) * 60 + int(it['llegada'][3:])) - (int(it['salida'][:2]) * 60 + int(it['salida'][3:]))
     return {'fecha': fecha, 'hora': '11:04', 'desde': {'nombre': 'Ubicación actual', 'lat': ORIGEN[0], 'lon': ORIGEN[1]},
@@ -8331,10 +8331,10 @@ def plan_topo_486(fecha):
                 veh('E2', '#e4002b', 'Euskotren', 'Lasarte-Oria', 'Intxaurrondo', 'Amara', p1, p2, '11:10', '11:18', 'metro'),
                 acceso('salir', 'Amara', p2, '11:18', '11:21'), pie('Amara', 'Easo plaza', p2, p2, '11:21', '11:22', 1, 70),
                 veh('28', '#0f8a3c', 'Dbus', 'Hospitales', 'Easo plaza', 'Hospitales', p2, z, '11:24', '11:34'), pie('Hospitales', 'destino', z, z, '11:34', '11:35', 1, 60)]}
-    bus = {'rol': 'sale_ya', 'alcance': None, 'salida': '11:05', 'llegada': '11:41', 'duracion_min': 36, 'transbordos': 0, 'vehiculos': 1, 'caminando_m': 1050,
+    bus = {'rol': 'sale_ya', 'alcance': None, 'salida': '11:01', 'llegada': '11:41', 'duracion_min': 40, 'transbordos': 0, 'vehiculos': 1, 'caminando_m': 1050,
            'con_tiempo_real': 0, 'etiqueta': None, 'a_pie_inicio_m': 600, 'a_pie_inicio_s': 480, 'a_pie_final_m': 450, 'a_pie_final_s': 420,
            'a_pie_total_m': 1050, 'a_pie_total_s': 900, 'tramos': [
-               pie('origen', 'Baratzategi', a, p1, '11:05', '11:13', 8, 600), veh('17', '#1d5fa8', 'Dbus', 'Hospitales', 'Baratzategi', 'Hospitales', p1, z, '11:13', '11:34'),
+               pie('origen', 'Baratzategi', a, p1, '11:01', '11:09', 8, 600), veh('17', '#1d5fa8', 'Dbus', 'Hospitales', 'Baratzategi', 'Hospitales', p1, z, '11:09', '11:34'),
                pie('Hospitales', 'destino', z, z, '11:34', '11:41', 7, 450)]}
     return {'fecha': fecha, 'hora': '11:00', 'desde': {'nombre': 'Ubicación actual', 'lat': a[0], 'lon': a[1]},
             'hasta': {'nombre': 'Hospitales', 'lat': z[0], 'lon': z[1]}, 'tiempo_real': None, 'itinerarios': [topo, bus]}
@@ -8368,9 +8368,9 @@ def _acceso_486(pag, donde, nombre):
     fallos = []
     pulsar = (lambda sel: tocar(pag, sel)) if pag.viewport_size['width'] < 900 else pag.click
     e = pag.evaluate("""() => ({ etiquetas: [...document.querySelectorAll('#adv-lista .adv-etiqueta')].map((x) => x.textContent), quiere: [t('Menos a pie'), t('Sale ya')],
-      pie: document.querySelector('#adv-fila-0 .adv-llega').textContent, minutos: t('{n} min a pie', { n: 12 }) })""")
-    if e['etiquetas'] != e['quiere'] or e['minutos'] not in e['pie']:
-        fallos.append(f'{donde}: etiquetas o minutos a pie (6 por la calle + 3 + 3 de las estaciones) no esperados ({e})')
+      pie: document.querySelector('#adv-fila-0 .adv-llega').textContent, minutos: t('{n} min a pie', { n: 6 }), estacion: t('+{n} min estación', { n: 6 }) })""")
+    if e['etiquetas'] != e['quiere'] or e['minutos'] not in e['pie'] or e['estacion'] not in e['pie'] or '380 m' not in e['pie']:
+        fallos.append(f'{donde}: etiquetas, o lo andado (6 min · 380 m por la calle y aparte +6 min de estación), no esperados ({e})')
     pulsar('#adv-fila-0')
     pag.wait_for_selector('#adv-det-0 .adv-pasos', timeout=3000)
     pag.wait_for_timeout(500)
@@ -8406,7 +8406,8 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
     ctx = nav.new_context(viewport={'width': ancho, 'height': alto}, is_mobile=ancho < 900, has_touch=ancho < 900, locale=lengua, reduced_motion='reduce',
                           geolocation={'latitude': ORIGEN[0], 'longitude': ORIGEN[1], 'accuracy': 20}, permissions=['geolocation'])
     pag = ctx.new_page()
-    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 11, 2, tzinfo=ZoneInfo('Europe/Madrid')))
+    # «Salir ahora» a las 11:02 (11:00 en el Topo): la que sale antes lo hace a 2 min o menos y es «Sale ya»
+    pag.clock.set_fixed_time(datetime(hoy.year, hoy.month, hoy.day, 11, 0 if topo else 2, tzinfo=ZoneInfo('Europe/Madrid')))
     pag.on('pageerror', lambda e: fallos.append(f'{donde}: excepción: {e.stack or e}'))
     pag.route(CDN, lambda r: r.fulfill(body=desde_cache(cache, r.request.url), headers={'access-control-allow-origin': '*'},
                                         content_type=mimetypes.guess_type(r.request.url.split('?')[0])[0] or 'application/octet-stream'))
@@ -8444,8 +8445,8 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
             if u['etiqueta'] != quiere[0] or u['etq'] != [True, True, True] or quiere[1] not in nota:
                 fallos.append(f'{donde}: con una sola opción, su etiqueta o la nota «1 opción» no se ven ({u}, «{nota}»)')
             raise _Fin486
-        esperado = pag.evaluate("""() => ({ etiquetas: [t('Menos a pie'), t('Más rápida'), t('Sale ya')], pie: t('{n} min a pie', { n: 18 }),
-          alcance: t('En {p} pasa antes que tú ({h}); lo alcanzas en {q}', { p: 'Basotxiki', h: '11:10', q: 'Zubiaurre 39' }) })""")
+        esperado = pag.evaluate("""() => ({ etiquetas: [t('Menos a pie'), t('Sale ya'), t('Equilibrada')], pie: t('{n} min a pie', { n: 18 }),
+          alcance: t('En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}', { p: 'Basotxiki', h: '11:10', q: 'Zubiaurre 39' }) })""")
         filas = pag.evaluate(JS_OPCIONES_486)
         if [f['etiqueta'] for f in filas] != esperado['etiquetas']:
             fallos.append(f'{donde}: las etiquetas no van en el orden del planificador ({[f["etiqueta"] for f in filas]} ≠ {esperado["etiquetas"]})')
@@ -8458,7 +8459,7 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
                 fallos.append(f'{donde}: la opción {i + 1} se monta sobre la anterior ({filas[i - 1]["bottomAbs"]} > {f["topAbs"]})')
         rapida = filas[1] if len(filas) > 1 else {}
         if esperado['pie'] not in rapida.get('llega', '') or '1,3 km' not in rapida.get('llega', ''):
-            fallos.append(f'{donde}: la «Más rápida» no dice lo que se anda en minutos y metros («{rapida.get("llega")}»)')
+            fallos.append(f'{donde}: la «Sale ya» no dice lo que se anda en minutos y metros («{rapida.get("llega")}»)')
         if rapida.get('alcance') != esperado['alcance'] or rapida.get('alc') != [True, True, True, True]:
             fallos.append(f'{donde}: falta la línea del bus alcanzado, no se ve entera o se sale de su fila ({rapida.get("alcance")} {rapida.get("alc")})')
         if any(f['alcance'] for k, f in enumerate(filas) if k != 1):
@@ -8468,7 +8469,7 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
             pulsar('#adv-fila-1')
             pag.wait_for_selector('#adv-det-1 .adv-pasos', timeout=3000)
             pag.wait_for_timeout(500)
-            pag.screenshot(path=f'{nombre}-2-mas-rapida.png')
+            pag.screenshot(path=f'{nombre}-2-sale-ya.png')
     except _Fin486:
         pass
     except PlaywrightTimeout as e:

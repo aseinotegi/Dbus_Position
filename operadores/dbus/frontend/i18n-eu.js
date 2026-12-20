@@ -182,9 +182,11 @@ const EU = {
   /* #486; euskera B6 */ 'Más rápida': 'Azkarrena',
   /* #486; euskera B6 */ 'Sale ya': 'Orain irteten da',
   /* #486; euskera B6 */ 'Equilibrada': 'Orekatua',
-  /* #486, el bus se alcanza en una parada posterior; euskera B6 */ 'En {p} pasa antes que tú ({h}); lo alcanzas en {q}': '{p} geltokitik zu baino lehen pasatzen da ({h}); {q} geltokian harrapatuko duzu',
-  /* #486; euskera B6 */ 'En {p} pasa antes que tú; lo alcanzas en {q}': '{p} geltokitik zu baino lehen pasatzen da; {q} geltokian harrapatuko duzu',
+  /* #486, el bus se alcanza en una parada posterior; euskera B6 */ 'En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}': '{p} geltokitik pasatzen da ({h}), zu iritsi baino lehen; {q} geltokian harrapatuko duzu',
+  /* #486; euskera B6 */ 'En {p} pasa antes de que llegues; lo alcanzas en {q}': '{p} geltokitik zu iritsi baino lehen pasatzen da; {q} geltokian harrapatuko duzu',
   /* #486, entrar y salir de una estación de Euskotren; euskera B6 */ '{n} min · bajar al andén': '{n} min · nasara jaitsi',
   /* #486; euskera B6 */ '{n} min · salir de la estación': '{n} min · geltokitik irten',
   /* #486, ir andando todo el camino; euskera B6 */ 'Sin esperas': 'Itxaron gabe',
+  /* #486, «sale_ya» si no sale ahora mismo; euskera B6 */ 'Sale antes': 'Lehenago irteten da',
+  /* #486, entrar y salir de las estaciones, aparte de lo andado; euskera B6 */ '+{n} min estación': '+{n} min geltokian',
 };

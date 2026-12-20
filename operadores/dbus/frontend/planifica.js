@@ -228,7 +228,8 @@ import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMom
   // Las filas de las opciones y la nota honesta (al llegar el plan y al cambiar de idioma)
   function pintarFilas() {
     const its = v.datos.itinerarios;
-    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento)}</li>`).join('');
+    const ya = v.cuando === 'ahora' ? ahoraEn() : null;      // #486: «Sale ya» solo con «Salir ahora» y la salida a 2 min o menos
+    $p('#adv-lista').innerHTML = its.map((it, i) => `<li>${htmlFila(it, i, its, v.aprox, v.momento, ya)}</li>`).join('');
     $p('#adv-lista').querySelectorAll('.adv-fila').forEach((b) => b.addEventListener('click', () => alternar(Number(b.dataset.i))));
     $p('#adv-honesta').textContent = notaHonesta(its);
     $p('#adv-aprox').textContent = v.aprox ? t('Salida aproximada') : '';

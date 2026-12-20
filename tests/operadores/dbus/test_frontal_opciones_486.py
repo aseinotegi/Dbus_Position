@@ -1,10 +1,12 @@
 """#486 (dirección): «Ir» mandaba andar casi un kilómetro sin decir por qué. El planificador da ahora a cada opción su `rol` (como mucho
 tres, de roles distintos, la de menos a pie siempre primera) y, si el bus se alcanza andando hasta una parada posterior, `alcance`. La
-lista dice por qué está cada opción con una etiqueta de texto («Menos a pie», «Más rápida», «Sale ya», «Equilibrada»), lo que se anda
-en minutos y metros, y la línea «En Basotxiki pasa antes que tú (11:10); lo alcanzas en Zubiaurre 39». Sin `rol` (un planificador
+lista dice por qué está cada opción con una etiqueta de texto («Menos a pie», «Más rápida», «Sale ya» o «Sale antes», «Equilibrada»,
+«Sin esperas»), lo que se anda en minutos y metros que cuadran, y la línea «En Basotxiki pasa a las 11:10, antes de que llegues; lo
+alcanzas en Zubiaurre 39». Sin `rol` (un planificador
 anterior), todo como antes: misma etiqueta, mismo orden por llegada y ni metros ni línea nueva. Entrar y salir de una estación de
 Euskotren (3 min, decisión del director) llega como tramo propio (`modo: "acceso"`): en el detalle, «3 min · bajar al andén» y «3 min ·
-salir de la estación», no dentro de «a pie»; en la fila, suma a lo que se anda; sin esos tramos, el detalle de siempre."""
+salir de la estación», no dentro de «a pie»; en la fila, aparte («+6 min estación»), para que los minutos a pie cuadren con los metros
+(revisor de #487); sin esos tramos, el detalle de siempre."""
 
 import json
 import re
@@ -79,6 +81,12 @@ console.log(JSON.stringify({
   acceso: {
     l3: pieza(v.htmlFila(topo, 0), 'adv-llega'),
     l3Rol: pieza(v.htmlFila({ ...topo, rol: 'menos_a_pie', a_pie_total_m: 650, a_pie_total_s: 900 }, 0), 'adv-llega'),
+    l3RolEu: en('eu', () => pieza(v.htmlFila({ ...topo, rol: 'menos_a_pie', a_pie_total_m: 650, a_pie_total_s: 900 }, 0), 'adv-llega')),
+    l3RolEn: en('en', () => pieza(v.htmlFila({ ...topo, rol: 'menos_a_pie', a_pie_total_m: 650, a_pie_total_s: 900 }, 0), 'adv-llega')),
+    // Desde la zona aproximada: `a_pie_inicio_s` (240 de calle + 180 de entrar) se quita de la calle, no del acceso
+    aprox: v.andado({ ...topo, a_pie_inicio_m: 300, a_pie_inicio_s: 420, a_pie_total_m: 650, a_pie_total_s: 900 }, true),
+    // Minutos y metros que cuadran (revisor de #487): con los totales del contrato y sin ellos, a un paso de 40 a 100 m por minuto
+    cuadran: [v.andado(topo), v.andado({ ...topo, a_pie_total_m: 650, a_pie_total_s: 900 })].map((a) => [a.min, a.m, a.estacion]),
     placas: (v.htmlFila(topo, 0).match(/class="placa-linea"/g) || []).length, vehiculos: v.tramosVehiculo(topo).length,
     pasos: tres(() => [...v.htmlDetalle(topo, 'Amara').matchAll(/<li class="([^"]+)">([\s\S]*?)<\/li>/g)].map((m) => [m[1], visible(m[2])])),
     sinAcceso: /adv-acceso/.test(v.htmlDetalle(comoda, 'Zurriola')),
@@ -89,6 +97,16 @@ console.log(JSON.stringify({
       return variantes.map((x) => tres(() => { const h = v.htmlFila(x, 0) + v.htmlDetalle(x, 'Amara'), vis = visible(h);
         return [/undefined|null|NaN/.test(vis), (h.match(/class="adv-bus"/g) || []).length, (h.match(/adv-acceso/g) || []).length, v.tramosVehiculo(x).length]; })); })(),
   },
+  // «sale_ya» es «sale antes que las demás»: «Sale ya» solo con «Salir ahora» (`ya`, el reloj) y la salida a 2 min o menos
+  saleYa: (() => { const hoy = '2026-12-20', m = { fecha: hoy, hora: '11:02' }, sale = (h) => ({ ...ya, salida: h });
+    const e = (x, reloj, mom = m) => v.etiquetaOpcion(x, todas, reloj, mom);
+    return { dos: e(sale('11:04'), { fecha: hoy, hora: '11:02' }), tres: e(sale('11:05'), { fecha: hoy, hora: '11:02' }),
+      pasada: e(sale('11:01'), { fecha: hoy, hora: '11:02' }), sinAhora: e(sale('11:04'), null), otroDia: e(sale('11:04'), { fecha: '2026-12-19', hora: '11:02' }),
+      medianoche: e(sale('24:01'), { fecha: '2026-12-21', hora: '00:00' }, { fecha: hoy, hora: '23:59' }),
+      eu: en('eu', () => [e(sale('11:04'), { fecha: hoy, hora: '11:02' }), e(sale('11:30'), { fecha: hoy, hora: '11:02' })]),
+      enIngles: en('en', () => [e(sale('11:04'), { fecha: hoy, hora: '11:02' }), e(sale('11:30'), { fecha: hoy, hora: '11:02' })]),
+      fila: pieza(v.htmlFila(sale('11:04'), 0, todas, false, m, { fecha: hoy, hora: '11:02' }), 'adv-llega'),
+      filaAprox: pieza(v.htmlFila(sale('11:04'), 0, todas, true, m, { fecha: hoy, hora: '11:02' }), 'adv-llega') }; })(),
   aPie: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'a_pie' }, 0), 'adv-llega'),
   soloAndar: pieza(v.htmlFila({ ...it([pie('11:04', '11:40', 36, 2500)]), caminando_m: 2500, rol: 'mas_rapida' }, 0), 'adv-llega'),
   // Un planificador anterior: sin `rol` ni `alcance`, la fila es la de siempre (etiqueta de la API, sin metros) y el orden, por llegada
@@ -132,32 +150,41 @@ class TestOpcionesPorRol486(unittest.TestCase):
         e = self.r['etiquetas']
         self.assertEqual(e['menos_a_pie'], {'es': 'Menos a pie', 'eu': 'Oinez gutxien', 'en': 'Least walking'})
         self.assertEqual(e['mas_rapida'], {'es': 'Más rápida', 'eu': 'Azkarrena', 'en': 'Fastest'})
-        self.assertEqual(e['sale_ya'], {'es': 'Sale ya', 'eu': 'Orain irteten da', 'en': 'Leaves now'})
+        self.assertEqual(e['sale_ya'], {'es': 'Sale antes', 'eu': 'Lehenago irteten da', 'en': 'Leaves earlier'}, 'sin «Salir ahora», «Sale antes»')
         self.assertEqual(e['intermedia'], {'es': 'Equilibrada', 'eu': 'Orekatua', 'en': 'Balanced'})
         self.assertEqual(e['a_pie'], {'es': 'Sin esperas', 'eu': 'Itxaron gabe', 'en': 'No waiting'})
-        self.assertEqual(e['otra_cosa'], {'es': '', 'eu': '', 'en': ''}, 'un rol que no conocemos no se pinta')
+        self.assertEqual(e['otra_cosa'], {'es': '', 'eu': '', 'en': ''}, 'un rol que no conocemos (#488 puede añadir otro) no se pinta')
         self.assertEqual(self.r['conAmbas'], 'Menos a pie', 'con `rol`, la etiqueta vieja de la API no manda')
+
+    def test_sale_ya_solo_si_sale_ahora_mismo(self):
+        y = self.r['saleYa']
+        self.assertEqual([y['dos'], y['tres'], y['pasada'], y['sinAhora'], y['otroDia'], y['medianoche']],
+                         ['Sale ya', 'Sale antes', 'Sale antes', 'Sale antes', 'Sale antes', 'Sale ya'])
+        self.assertEqual(y['eu'], ['Orain irteten da', 'Lehenago irteten da'])
+        self.assertEqual(y['enIngles'], ['Leaves now', 'Leaves earlier'])
+        self.assertTrue(y['fila'].startswith('Sale ya '), y['fila'])
+        self.assertTrue(y['filaAprox'].startswith('Sale antes'), 'desde la zona aproximada la salida de casa no se sabe: «Sale antes»')
 
     def test_lo_andado_en_minutos_y_metros_junto_a_la_etiqueta(self):
         # 12 min · 940 m hasta Zubiaurre 39 y 6 min · 440 m al final: 18 min y 1,4 km
         self.assertEqual(self.r['l3'], {'es': 'Más rápida 18 min a pie 1,4 km horario', 'eu': 'Azkarrena 18 min oinez 1,4 km ordutegia',
                                         'en': 'Fastest 18 min walk 1,4 km scheduled'})
         self.assertEqual(self.r['l3Comoda'], 'Menos a pie 8 min a pie 560 m horario')
-        self.assertEqual(self.r['andado'], [{'min': 18, 'm': 1380}, {'min': 6, 'm': 440}], 'desde la zona aproximada no cuenta el primer tramo')
+        self.assertEqual(self.r['andado'], [{'min': 18, 'm': 1380, 'estacion': 0}, {'min': 6, 'm': 440, 'estacion': 0}], 'desde la zona aproximada no cuenta el primer tramo')
         self.assertEqual(self.r['soloAndar'], 'Más rápida', 'también la de solo andar dice por qué está')
         self.assertEqual(self.r['aPie'], 'Sin esperas', 'ir andando dice por qué está (la fila ya dice «A pie»)')
         c = self.r['contrato']
         self.assertEqual(c['l3'], 'Más rápida 18 min a pie 1,3 km horario', 'con los totales del planificador: 1072 s y 1340 m')
-        self.assertEqual(c['andado'], [{'min': 18, 'm': 1340}, {'min': 5, 'm': 400}])
-        self.assertEqual(c['roto'], {'min': 18, 'm': 1380}, 'un total que no es un número no se cree: la suma de los tramos')
+        self.assertEqual(c['andado'], [{'min': 18, 'm': 1340, 'estacion': 0}, {'min': 5, 'm': 400, 'estacion': 0}])
+        self.assertEqual(c['roto'], {'min': 18, 'm': 1380, 'estacion': 0}, 'un total que no es un número no se cree: la suma de los tramos')
 
     def test_la_linea_del_bus_alcanzado(self):
         self.assertEqual(self.r['alcance'], {
-            'es': 'En Basotxiki pasa antes que tú (11:10); lo alcanzas en Zubiaurre 39',
-            'eu': 'Basotxiki geltokitik zu baino lehen pasatzen da (11:10); Zubiaurre 39 geltokian harrapatuko duzu',
-            'en': 'It passes Basotxiki before you get there (11:10); catch it at Zubiaurre 39'})
-        self.assertEqual(self.r['sinHora'], 'En Basotxiki pasa antes que tú; lo alcanzas en Zubiaurre 39')
-        self.assertEqual(self.r['horaMadrugada'], 'En Basotxiki pasa antes que tú (00:10); lo alcanzas en Zubiaurre 39')
+            'es': 'En Basotxiki pasa a las 11:10, antes de que llegues; lo alcanzas en Zubiaurre 39',
+            'eu': 'Basotxiki geltokitik pasatzen da (11:10), zu iritsi baino lehen; Zubiaurre 39 geltokian harrapatuko duzu',
+            'en': 'It leaves Basotxiki at 11:10, before you get there; catch it at Zubiaurre 39'})
+        self.assertEqual(self.r['sinHora'], 'En Basotxiki pasa antes de que llegues; lo alcanzas en Zubiaurre 39')
+        self.assertEqual(self.r['horaMadrugada'], 'En Basotxiki pasa a las 00:10, antes de que llegues; lo alcanzas en Zubiaurre 39')
         self.assertEqual(self.r['alcanceRoto'], ['', '', '', ''], 'sin las dos paradas no se afirma nada')
         c = self.r['conAlcance']
         self.assertTrue(c['clase'], 'la fila reserva la fila de la rejilla para la línea')
@@ -207,15 +234,23 @@ class TestAccesoEstaciones486(unittest.TestCase):
 
     def test_el_acceso_cuenta_como_andado_y_no_como_vehiculo(self):
         a = self.r['acceso']
-        self.assertEqual(a['l3'], '15 min a pie horario', '4 + 3 + 3 + 5 min')
-        self.assertEqual(a['l3Rol'], 'Menos a pie 15 min a pie 650 m horario', 'a_pie_total_s ya trae los dos accesos de 3 min (contrato): 900 s, sin sumarlos otra vez')
+        self.assertEqual(a['l3'], '9 min a pie +6 min estación horario', '4 + 5 min por la calle; los dos accesos, aparte')
+        self.assertEqual(a['l3Rol'], 'Menos a pie 9 min a pie 650 m +6 min estación horario', 'a_pie_total_s (900) trae los 360 s de acceso: se restan')
+        self.assertEqual(a['l3RolEu'], 'Oinez gutxien 9 min oinez 650 m +6 min geltokian ordutegia')
+        self.assertEqual(a['l3RolEn'], 'Least walking 9 min walk 650 m +6 min in stations scheduled')
+        self.assertEqual(a['aprox'], {'min': 5, 'm': 350, 'estacion': 6})
         self.assertEqual([a['placas'], a['vehiculos']], [1, 1], 'el acceso no es otro vehículo ni otra placa')
+
+    def test_minutos_y_metros_a_pie_cuadran(self):
+        for minutos, m, estacion in self.r['acceso']['cuadran']:
+            self.assertEqual(estacion, 6)
+            self.assertTrue(40 <= m / minutos <= 100, f'{minutos} min a pie y {m} m no cuadran ({m / minutos:.0f} m/min)')
 
 
 class TestTextosNuevos486(unittest.TestCase):
     def test_cada_clave_nueva_en_su_propia_linea_en_eu_y_en(self):
-        claves = ['Menos a pie', 'Más rápida', 'Sale ya', 'Equilibrada', 'En {p} pasa antes que tú ({h}); lo alcanzas en {q}',
-                  'En {p} pasa antes que tú; lo alcanzas en {q}', 'Sin esperas', '{n} min · bajar al andén', '{n} min · salir de la estación']
+        claves = ['Menos a pie', 'Más rápida', 'Sale ya', 'Equilibrada', 'En {p} pasa a las {h}, antes de que llegues; lo alcanzas en {q}',
+                  'En {p} pasa antes de que llegues; lo alcanzas en {q}', 'Sin esperas', 'Sale antes', '+{n} min estación', '{n} min · bajar al andén', '{n} min · salir de la estación']
         for nombre in ('i18n-eu.js', 'i18n-en.js'):
             lineas = (FRONTAL / nombre).read_text(encoding='utf-8').splitlines()
             for k in claves:
