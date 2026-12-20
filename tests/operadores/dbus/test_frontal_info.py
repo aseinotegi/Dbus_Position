@@ -12,9 +12,9 @@ RAIZ = Path(__file__).resolve().parents[3]
 FRONTAL = RAIZ / 'operadores' / 'dbus' / 'frontend'
 
 QUEDA = {
-    'es': ('<h2>Privacidad</h2>', '<h2>Aviso legal y contacto</h2>', '<h2>Cómo instalarla</h2>', 'mailto:aseinotegi@gmail.com'),
-    'eu': ('<h2>Pribatutasuna</h2>', '<h2>Lege-oharra eta harremana</h2>', '<h2>Nola instalatu</h2>', 'mailto:aseinotegi@gmail.com'),
-    'en': ('<h2>Privacy</h2>', '<h2>Legal notice and contact</h2>', '<h2>How to install it</h2>', 'mailto:aseinotegi@gmail.com'),
+    'es': ('<h2>Privacidad</h2>', '<h2>Aviso legal y contacto</h2>', '<h2>Cómo instalarla</h2>', 'mailto:kaixo@garaiz.eus'),
+    'eu': ('<h2>Pribatutasuna</h2>', '<h2>Lege-oharra eta harremana</h2>', '<h2>Nola instalatu</h2>', 'mailto:kaixo@garaiz.eus'),
+    'en': ('<h2>Privacy</h2>', '<h2>Legal notice and contact</h2>', '<h2>How to install it</h2>', 'mailto:kaixo@garaiz.eus'),
 }
 ACCESIBILIDAD = {'es': 'Accesibilidad', 'eu': 'Irisgarritasuna', 'en': 'Accessibility'}
 # Lo que describía pruebas y método, o las cifras que no se entendían
@@ -44,7 +44,7 @@ class TestInformacionUtil444(unittest.TestCase):
         div = self.bloque(idioma)
         acc = div.split(f'<h2>{ACCESIBILIDAD[idioma]}</h2>')[1].split('<h2>')[0]
         self.assertEqual(acc.count('<p>'), 1, f'{idioma}: de accesibilidad, una línea')
-        self.assertIn('mailto:aseinotegi@gmail.com', acc, f'{idioma}: con a quién escribir')
+        self.assertIn('mailto:kaixo@garaiz.eus', acc, f'{idioma}: con a quién escribir')
 
     def test_fuera_los_bloques_de_cifras_y_de_limites_y_se_quedan_las_fuentes(self):
         self.assertNotIn('info-precision', self.info, 'fuera el bloque de cifras de «Cómo de bien acertamos»')
