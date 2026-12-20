@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.101.2] · 20/12/2026 · El correo de contacto pasa a ser kaixo@garaiz.eus
+
+**Qué cambia:** el contacto de Información (Accesibilidad y Aviso legal y contacto, en castellano, euskera e inglés) es ahora `kaixo@garaiz.eus`. Al tocarlo se abre el correo. El correo personal del director deja de verse en la app.
+
+**Por qué:** orden de la dirección #506. Así hay un correo de soporte del proyecto para las tiendas y los premios.
+
+**Pruebas:** una prueba falla si cualquier fichero que se sirve al navegador lleva un correo que no sea de `garaiz.eus`. Fallaba antes del cambio (50690437788). Tanda sin revisor, con la CI en verde.
+
 ## [0.101.1] · 20/12/2026 · El aviso de festivo también en la ficha de parada y en «Ir»
 
 **Qué cambia:** el aviso «Festivo. Horario estimado con el de domingo; el operador puede cambiarlo.» sale ahora también en la ficha de parada de Lurraldebus y de los urbanos, y en «Ir» cuando el viaje usa una de esas líneas, los días 25/12, 1/1 y 6/1. Dbus, Euskotren y Renfe no lo llevan, porque marcan el festivo en sus propios horarios.
