@@ -4,6 +4,12 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.100.0] · 20/12/2026 · «Ir» manda andar lo menos posible
+
+- **Qué cambia:** la primera opción de «Ir» es la que menos se anda. Primero va lo que pasa cerca (parada a 400 m o menos), aunque llegue algo más tarde, y solo se amplía a paradas lejanas o transbordos si lo cercano llega más de 20 min después. Como mucho salen tres opciones, cada una con una etiqueta que dice por qué está ahí: «Menos a pie», «Desde cerca», «Más rápida», «Sale ya» o «Sale antes», «Equilibrada» y «Sin esperas». Junto a cada una se ve lo que se anda, en minutos y metros. Si un bus se coge más adelante porque en la parada cercana pasa antes de que llegues, se dice en una línea. Las estaciones de Euskotren cuentan 3 min para bajar al andén y 3 para salir, y se ven como pasos propios en el detalle. En Renfe no se suma nada.
+- **Por qué:** orden de la dirección #486. «Ir» mandaba andar cerca de un kilómetro (el 8 en Zubiaurre 39, el 46 desde Ulia) teniendo el 33 en la puerta.
+- **Pruebas:** casos reales de los viajes del director y del revisor (Zurriola, Sagüés, Intxaurrondo → Miramon, Egia → Miramon), los dos lados de cada umbral, el Topo con transbordo y la pantalla en tres idiomas. Todas fallaban antes del arreglo (50618924717, 50623616033). En 200 búsquedas reales, la primera opción ya nunca empieza a más de 800 m habiendo otra cerca (antes, 18). Revisor APROBADO en #488 y #487 tras varias vueltas; probador APTO en el conjunto.
+
 ## [0.99.3] · 19/12/2026 · Una sola regla para «Hoy», «Mañana» y «(+1 día)»
 
 - **Qué cambia:** la fila de días de Horarios, el «Cuándo» de Ir y los búhos salen de la fecha de Gipuzkoa, no del orden de la lista: a las 00:03 del domingo ya no sale «Hoy · Mañana · lun 21» saltándose un día, ni cambia de un minuto a otro. «(+1 día)» solo aparece si el viaje es para dentro de más de 6 horas: el búho de las 00:01 pedido a las 23:55 va sin marca. Ninguna hora sale como «24:21». Todas las horas son de Gipuzkoa aunque el móvil esté en otra zona.
