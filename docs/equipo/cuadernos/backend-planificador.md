@@ -71,7 +71,7 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 ## Errores que no se repiten
 - **Un filtro con referencia (rodeos, dominadas) se aplica por grupos de cerca y lejos** (bloqueo del revisor en #499):
   con todo junto, el tren a 1 km era la referencia de `sin_rodeos` y quitaba el bus desde la puerta (Loiola y Aiete →
-  Boulevard). Y nunca se quita por rodeo lo que cuesta menos que la referencia. Las métricas miran las válidas antes
+  Boulevard; un guarda de coste además estropeaba el viaje 6). Las métricas miran las válidas antes
   de los filtros (`opciones(..., traza=)`): con lo enseñado, «lejanas» salía 0 por construcción.
 - «Falla antes» frente a main no sirve para un fallo que solo existió en la rama (#224, #491, #499): el caso va en otro
   fichero fuera de la rama de prueba; si se puede, una prueba de la función que sí falla en main (`TestRodeos`).
