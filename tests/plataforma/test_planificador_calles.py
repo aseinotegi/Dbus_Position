@@ -178,8 +178,12 @@ class TestBajarseAlOtroLado(unittest.TestCase):
         return [plan.patrones[t.patron]['datos']['linea'] for t in it.tramos if t.tipo == 'viaje']
 
     def test_no_se_baja_al_otro_lado_del_agua(self):
-        plan, res = self.opciones(None)
-        self.assertEqual(self.lineas(plan, res[0]), ['1'])               # en línea recta, el 1 «gana»
+        # en línea recta, la búsqueda da el 1 (con #486 ya no sale en las opciones: el 2 anda menos)
+        red = self.red()
+        plan = Planificador(red)
+        o = red['paradas']['bus:O']
+        todos = plan._planificar(o['lat'], o['lon'], *B, 8 * H - 60, paradas_o=['bus:O'])[1]
+        self.assertIn(['1'], [self.lineas(plan, r) for r in todos])
         plan, res = self.opciones(pie.Calles(grafo_bahia()))
         self.assertEqual(self.lineas(plan, res[0]), ['2'])
         self.assertNotIn(['1'], [self.lineas(plan, r) for r in res])
@@ -189,17 +193,16 @@ class TestBajarseAlOtroLado(unittest.TestCase):
 
 
 class TestAndarLargoNoVaPrimero(unittest.TestCase):
-    def test_paseo_de_mas_de_30_min_detras_del_bus_que_llega_9_min_despues(self):
+    def test_paseo_de_mas_de_30_min_no_sale_si_el_bus_llega_9_min_despues(self):
+        """#486: más de 30 min a pie solo se ofrece si llega 20 min antes que la primera (antes iba detrás, #255)."""
         o, d = en(0, 0), en(0, 2000)                                    # 2 km: 34,7 min a pie en recta
         andar = a_pie(distancia_m(*o, *d))
         paradas = {'bus:P': parada('P', *en(0, 50)), 'bus:Q': parada('Q', *en(0, 1950))}
         red = red_de(paradas, [patron('bus:1', '1', ['bus:P', 'bus:Q'],
                                       [[8 * H + 120, 8 * H + andar + 540 - 50]])])
         res = Planificador(red).opciones(*o, *d, 8 * H, 3)
-        self.assertEqual(len(res), 2)
-        self.assertTrue(res[0].vehiculos, 'el bus va primero')
-        self.assertLessEqual(res[0].llegada - res[1].llegada, 600)
-        self.assertFalse(res[1].vehiculos)
+        self.assertEqual(len(res), 1)
+        self.assertTrue(res[0].vehiculos, 'el bus')
 
     def test_regla(self):
         pie_largo = Itinerario(0, 31 * 60, [Tramo('pie', 'origen', 'destino', 0, 31 * 60, metros=2000)])

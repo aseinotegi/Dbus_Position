@@ -63,14 +63,15 @@ class TestNocheSinEsperaLarga(Base):
         self.assertEqual((andando.salida, len(andando.tramos)), (hm(0, 5), 1))
         self.assertTrue(hm(0, 40) < andando.llegada < hm(0, 55))              # unos 43 min
 
-    def test_el_buho_que_no_espera_sale_junto_a_ir_a_pie(self):
+    def test_el_buho_que_no_espera_y_no_43_min_a_pie(self):
+        """#486: andando se llega a las 00:48 y en el búho a las 00:57; 43 min a pie para llegar 9 min antes ya no se
+        ofrece (hace falta llegar 20 min antes). Antes salían los dos (#251)."""
         paradas, patrones = noche()
         paradas['bus:D2'] = parada('bus', 'D2', LAT + 0.0009, paradas['tren:D']['lon'])   # 100 m del destino
         patrones.append(patron('bus:N', 'N', ['bus:O', 'bus:D2'], [[hm(0, 40), hm(0, 55)]]))
         res, lineas = self.consultar(paradas, patrones, hm(0, 5))
         self.assertSinEsperasLargas(res)
-        self.assertIn(['N'], lineas)
-        self.assertIn([], lineas)                    # andando llega a las 00:48, antes que el búho (00:55 + 100 m)
+        self.assertEqual(lineas, [['N']])
 
     def test_busca_la_salida_que_enlaza_sin_esperar_mas_de_una_hora(self):
         """Búhos cada media hora: solo los de las 04:27 y 04:57 enlazan con el primer topo. Andar no es opción
@@ -97,10 +98,11 @@ def corto(bus=(hm(8, 2), hm(8, 8))):
 
 
 class TestSoloAPie(Base):
-    def test_andar_20_min_se_ofrece_aunque_el_bus_llegue_antes(self):
+    def test_andar_20_min_no_sale_si_el_bus_anda_menos_y_llega_antes(self):
+        """#488: ir andando (20 min, 8:20) anda más y llega más tarde que el bus desde la puerta (8:08): está dominado y
+        no se enseña. Antes se ofrecía en el último hueco."""
         res, lineas = self.consultar(*corto(), hm(8, 0))
-        self.assertEqual(lineas[0], ['1'])
-        self.assertIn([], lineas)
+        self.assertEqual(lineas, [['1']])
 
 
 class TestSoloAPieLimites(Base):
