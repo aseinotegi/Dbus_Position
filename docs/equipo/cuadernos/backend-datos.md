@@ -23,17 +23,20 @@ o issue.
   de `Predictor.dibujo(..., marcha=True)` (zona del investigador: no se copia) y `via.plan` lleva 31 metros a 1 s.
   Un dibujo por vehículo y GPS en `Motor.dibujos` (LRU, `MAX_DIBUJOS`, se olvidan con la fusión); respuesta
   guardada 1 s con `plan.edad_s` (de ~20 a ~106 peticiones/s con 150 buses). Contrato en el README de Dbus.
-- **Interruptor por entorno (orden #350)**: `--plan-dibujo` toma su valor por defecto de `MAPA_PLAN_DIBUJO` (solo
-  «1», «si», «sí», «true» encienden; un valor raro deja apagado y avisa). Apagar = variable a 0 y
-  `docker compose up -d dbus-mapa`. `dbus-simulacion` hereda el `environment` de `dbus-mapa` (`extends`): el compose
-  la apaga a propósito. Los semáforos se leen **una vez** por proceso (`tiempos_de_tramo._SEMAFOROS`, también la
-  lista vacía si falta el fichero): tras generar `semaforos.json`, reiniciar el mapa.
+- **Interruptor por entorno (orden #350)**: `MAPA_PLAN_DIBUJO` («1», «si», «sí», «true»; lo raro apaga y avisa).
+  `dbus-simulacion` hereda el entorno de `dbus-mapa` y el compose la apaga. Semáforos leídos una vez por proceso.
+- **Medianoche (#479)**: Dbus pone los búhos en el servicio del día siguiente (B3 00:21 del sábado noche = domingo) y
+  escribe «00:00:00», no «24:00», el último viaje que arranca a medianoche (9 a Okendo del sábado). `salidas` mira
+  ayer, hoy y mañana; los viajes que arrancan antes de las 00:01 van +24 h en `GtfsEstatico` y en la red
+  (`red.MEDIANOCHE_AL_FINAL`, solo Dbus; `red.VERSION` 7). Otros operadores también arrancan a las 00:00: sin mirar.
 - **Plan v2 (#358, orden #371)**: `MAPA_PLAN_V2` = `abc`/`V1`/`V2`/`V3` (`VARIANTES_P3`), solo con el plan encendido;
   vacía, «0» u otro valor = byte a byte lo de antes. `_dibujo_v2`: `espera_desde` en el mismo viaje y `arranque`
   encadenado en otro viaje (hueco ≤ 900 s desde el último uso del dibujo; `rec` guardado con él). Banco con
   `Motor.datos()` real y una mañana de `exp_investigacion` (guion en el scratchpad, `DATABASE_URL` sin imprimirla).
 
 ## Trampas de la zona
+- **Horas de una parada cerca de medianoche**: probar 23:55, 00:03 y 03:00 de sábado, domingo y vísperas de festivo
+  comparando mapa e «Ir» con lo que circula (`test_medianoche.py`, #480); la API de «Ir» da 86400 + s («24:21»).
 - **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
   (`with_locations`, `with_areas`) suma 290–390 MB de pico con el extracto; `osmium.filter.IdFilter` con ids de
   nodo (hasta ~14.000 millones) reserva un conjunto denso de **1,3 GB**, y con los 1.828 tramos de los límites
@@ -44,15 +47,13 @@ o issue.
 - **Python en el proceso de la API** comparte el GIL (bucles largos solo semanales); sin `TagFilter` previo, el millón
   de vías a Python tarda 25 s en vez de 2 (#226). Lo que se calcula por petición dentro de `Motor.lock` limita las
   peticiones/s de todo el mapa: medirlo con hilos (#337).
-- **Geofabrik**: la ruta del País Vasco es `europe/spain/pais-vasco/pais-vasco-latest.osm.pbf` (la antigua sin
-  subcarpeta da 301) y «latest» redirige (307) al fichero del día: aceptar redirecciones **solo** dentro de
-  `download.geofabrik.de`. El md5 de «latest» puede cambiar entre bajar el md5 y el fichero: se reintenta (#226).
-- **Reintentos con espera**: `ESPERA_FALLO_S` (6 h) entre capas fallidas; 60 y 300 s entre descargas (#226, Q36).
-- **Cambiar la consulta de una capa** cambia su `ARCHIVO` (si no, la guardada dura 7 días; #222); la fuente sola no.
+- **Geofabrik**: `europe/spain/pais-vasco/pais-vasco-latest.osm.pbf`; «latest» redirige (307): solo dentro de
+  `download.geofabrik.de`. El md5 puede cambiar entre bajarlo y bajar el fichero: se reintenta (#226).
+- **Reintentos**: 6 h entre capas fallidas; 60 y 300 s entre descargas (#226). Cambiar la consulta de una capa
+  cambia su `ARCHIVO` (#222). Comparar con el extracto real entrada a entrada (#241).
 - **Antes de arreglar o encender, mirar qué código corre en producción**: no tenía #222 (#240); #337/#338 se fusionaron
   tras el despliegue de las 04:00 y encender hoy pide despliegue manual (#350).
-- **Cortes de trazado**: el que menos puntos quita y 15 m como mucho por estación; «el que más quita» se llevaba vía
-  buena (Zaldibar, Amara). Retrocesos: si salen en los dos sentidos es la curva real, no un defecto (#240).
+- **Cortes de trazado**: el que menos puntos quita, ≤ 15 m por estación; retroceso en los dos sentidos = curva (#240).
 
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
@@ -76,5 +77,4 @@ o issue.
 - **Una prueba que no falla al quitar el argumento no cubre la interfaz** (revisor de #378): `espera_desde` pasaba sin
   prueba porque solo apuntaba `ajustes`. Cada argumento nuevo hacia `dibujo` lleva una prueba de comportamiento que
   se comprueba quitándolo en local (espera en semáforo con GPS a mitad: 45 s con él, 63 s sin él).
-- Comparar con el extracto real entrada a entrada (callejero: 14.327 iguales salvo 2, #241).
 - Límite por IP: varias personas tras una IP; subir la ráfaga (abrir = 52 peticiones en 10 s), no el ritmo (#318).
