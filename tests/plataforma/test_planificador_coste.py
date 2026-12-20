@@ -281,7 +281,7 @@ class TestRodeos(unittest.TestCase):
     def sitio():
         # todas las paradas en el destino: aquí solo cuenta el tiempo a bordo frente a la referencia
         s = types.SimpleNamespace(coords=[(43.3218, -1.9844)], indice={p: 0 for p in ('p', 'q', 'a', 'b')})
-        s.sin_rodeos = lambda its, la, lo: Planificador.sin_rodeos(s, its, la, lo)
+        s.sin_rodeos = lambda its, la, lo, *resto: Planificador.sin_rodeos(s, its, la, lo, *resto)
         return s
 
     def quitar_rodeos(self, its):

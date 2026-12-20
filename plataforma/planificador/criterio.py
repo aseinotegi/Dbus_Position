@@ -94,6 +94,11 @@ LLEGADA_SONDEO_S = 90 * 60
 LLEGADA_MARGEN_S = 20 * 60
 LLEGADA_VENTANA_MAX_S = 3 * 60 * 60
 LLEGADA_VUELTAS = 10
+# y al final, como mucho estas pasadas desde la salida más tardía que llega a tiempo (si una encuentra otra más tardía)
+LLEGADA_PASADAS = 2
+# «Llegar a» antes de esta hora sería planificar sobre el día de servicio anterior (con horas de más de 24:00): aún no
+# se hace, y la API lo rechaza con un 422 en vez de mandar salidas de la víspera (revisor en #504)
+LLEGADA_MIN_S = 4 * 60 * 60
 # Una alternativa que no anda más que la primera (como mucho 1 min) entra si cuesta como mucho 15 min más
 IGUAL_PIE_S = 60
 MARGEN_COSTE_S = 15 * 60

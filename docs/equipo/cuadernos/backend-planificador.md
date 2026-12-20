@@ -16,6 +16,9 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   peso no puede empeorar esa medida (estática comparativa). `llegada_max`: sondeo a T − 90 min → desde T − duración
   − 20 min, vueltas hasta que nada llega a tiempo (≤ 10); el sondeo entra en el conjunto (de noche el último tren sale
   antes); el coste cuenta T − salida y «ganar» es salir más tarde. Con filtro, `roles_ciertos` quita papeles falsos.
+  **Trampas (revisor en #504):** `res` de `_planificar` sale ajustado y no es igual a su copia en `todos` (`r in` no
+  sirve); pasada final desde la salida más tardía a tiempo; en rodeos, salir 5 min más tarde compensa (el conjunto
+  abarca más de una hora); antes de las 04:00 la API da 422 (falta planificar sobre el día de servicio anterior).
 - **Topo: 3 min al entrar y 3 al salir** (#486): suman en `acceso()` y en `self.pie`; `Tramo.acceso` lo guarda y
   `con_accesos` lo separa en tramos 'acceso' al final de `opciones`. Lo andado en un transbordo es `segundos_a_pie`.
 - **Búsqueda «andando poco»** (#224): segunda `_buscar` con paradas a < 400 m, solo en la primera vuelta (+50 % si no).
@@ -25,20 +28,17 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   `salida_min`) y `bajar_cerca` (salvo que la otra llegue 5 min antes o más de lo que se ahorra, `BAJAR_ANTES_S`).
 
 ## Trampas
-- **El coste solo mira la llegada: salir 15 min antes para andar 2 min menos salía primero** (E1 de #228, al meter
-  las válidas sin depurar en #491). `sin_madrugar` compara costes (medio minuto por minuto de salir antes, desde 5
-  min): con minutos a pie se perdía el 9 + 5 frente al 5 a 1,1 km; con menos de 5 min, el 33 del F3 (#491).
+- **El coste solo mira la llegada: salir 15 min antes para andar 2 min menos salía primero** (E1 de #228).
+  `sin_madrugar` compara costes (medio minuto por minuto de salir antes, desde 5 min; con menos, el 33 del F3).
 - **Todo lo que se busca «a partir de» necesita tope** (#491 F4: el 33 de las 22:41 para las 08:15; `SIGUIENTE_MAX_S`).
 - **#474 no cubrió #486 porque el criterio no estaba en las pruebas**: probaban el mecanismo (mismo bus, parada más
   cercana), no qué se enseña. Probar el papel y el orden de cada opción con viajes reales.
 - **El criterio por umbrales necesita un filtro de dominancia** (probador en #488), y **un filtro que compara con
   equivalencias puede deshacer la regla de niveles; dominar es ser peor en todo** (revisor en #488): con el transbordo
   = 9 min, el 17 a 823 m quitaba al 33+17 con 3 min a pie. `domina`: a pie real, transbordos y llegada al minuto.
-- **Validar ajustando y midiendo en los mismos viajes infla el acierto** (#491: 26/26 → 22,8 con dejar-uno-fuera).
 - **RAPTOR, con el mismo viaje, se queda la primera parada del recorrido** (#474: Otxoki en vez de Txara II). Y la
   vuelta siguiente de `opciones` debe avanzar con lo que da RAPTOR sin ajustar: con la opción ya subida antes no
   avanzaba (se perdía el 29). La poda por `mejor[s]` también oculta bajadas que llegan antes.
-- **Podar la espera dentro de `_buscar` deja sin opciones** (#251): cada parada guarda solo la llegada más temprana.
 - **Un filtro que quita opciones juzga las de andar poco ya retrasadas, y lleva su prueba** (#252: Donostizarra →
   Kursaal). Si una red real no reproduce el caso, fijar las búsquedas (`_planificar`) en la prueba.
 - **Reloj en las pruebas (#214, #243)**: toda prueba con fecha usa `test_reloj_fijo.fijar(test, instante_con_zona,

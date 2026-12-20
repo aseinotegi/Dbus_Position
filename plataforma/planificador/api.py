@@ -441,6 +441,9 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         if not ahora.date() <= dia <= ahora.date() + timedelta(days=7):
             raise HTTPException(422, 'La fecha debe estar entre hoy y los próximos 7 días')
         h, m = (int(x) for x in (hora or llegada or ahora.strftime('%H:%M')).split(':'))
+        if llegada is not None and h * 3600 + m * 60 < criterio_mod.LLEGADA_MIN_S:
+            raise HTTPException(422, f'Para llegar antes de las {criterio_mod.LLEGADA_MIN_S // 3600:02d}:00, pide la hora '
+                                     'de salida')
         try:
             red, plan, info_tr = servicio.para_planificar(dia, h * 3600 + m * 60)
         except RedEnPreparacion:

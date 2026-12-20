@@ -644,14 +644,22 @@ class Planificador:
         if llegada_max is not None:
             salida, sondeo = self._desde_para_llegar(consulta, llegada_max)
         vistas, principales = self._recoger(consulta, salida, n, hasta=llegada_max)
-        if sondeo and not any(r.vehiculos and r.llegada <= llegada_max for r in vistas.values()):
-            # el último que llega a tiempo salía antes de esa hora: desde él, con sus salidas siguientes
-            otras, principales_otras = self._recoger(consulta, max(r.salida for r in sondeo), n, hasta=llegada_max)
-            for f, r in otras.items():
-                vistas.setdefault(f, r)
-            principales |= principales_otras
         for r in sondeo:              # lo que llega a tiempo desde el sondeo (de noche, el último tren sale antes)
             vistas.setdefault(firma(r), r)
+        if llegada_max is not None:
+            # pasada final desde la salida más tardía que llega a tiempo, con sus salidas siguientes hasta esa hora:
+            # las vueltas desde antes podían acabarse sin llegar a ella (el 33 de las 17:30 de Añorga, revisor en #504)
+            hecho = set()
+            for _ in range(criterio.LLEGADA_PASADAS):
+                ultimo = max((r.salida for r in vistas.values() if r.vehiculos and r.llegada <= llegada_max),
+                             default=None)
+                if ultimo is None or ultimo in hecho:
+                    break
+                hecho.add(ultimo)
+                otras, principales_otras = self._recoger(consulta, ultimo, n, hasta=llegada_max)
+                for f, r in otras.items():
+                    vistas.setdefault(f, r)
+                principales |= principales_otras
         origen = self.acceso(lat_o, lon_o, paradas_o)
         if any(m * RODEO > criterio.CERCA_M for _s, _seg, m in origen):
             # lo cercano se busca aparte, con sus propias salidas siguientes: la búsqueda completa no lo encuentra
@@ -691,11 +699,12 @@ class Planificador:
         # salir antes para llegar igual andando poco menos no es otra opción (#224): el coste solo mira la llegada
         candidatas = sin_madrugar(list(candidatas.values()))
         # ni rodeos (#216, #224), como en cada grupo depurado: las válidas sin depurar los traían de vuelta
-        candidatas = self.sin_rodeos_por_grupos(candidatas, lat_d, lon_d)
+        candidatas = self.sin_rodeos_por_grupos(candidatas, lat_d, lon_d, llegada_max)
         andando = self.andando(lat_o, lon_o, lat_d, lon_d, salida)
         if andando is not None and llegada_max is not None:
             # «llegar a»: andando se sale justo para llegar a esa hora
-            andando = self.andando(lat_o, lon_o, lat_d, lon_d, llegada_max - (andando.llegada - andando.salida))
+            inicio = llegada_max - (andando.llegada - andando.salida)
+            andando = self.andando(lat_o, lon_o, lat_d, lon_d, inicio) if inicio >= 0 else None
         # ir andando compite por coste si dura hasta ``ANDAR_SIEMPRE_S``; más, solo sin transporte o si llega mucho antes
         corto = andando is not None and andando.llegada - andando.salida <= ANDAR_SIEMPRE_S
         maximo = min(n, criterio.MAX_OPCIONES)
@@ -705,7 +714,8 @@ class Planificador:
         # quita una opción que cuesta menos ni cambia cuál va primera (E4 de #228: el BU06 de 67 min frente al C1 + 17)
         if elegidas and elegidas[0].vehiculos:
             primera = elegidas[0]
-            sobran = {id(r) for r in candidatas if r is not primera and self.rodeo_de(r, primera, lat_d, lon_d)}
+            sobran = {id(r) for r in candidatas
+                      if r is not primera and self.rodeo_de(r, primera, lat_d, lon_d, llegada_max)}
             if sobran:
                 candidatas = [r for r in candidatas if id(r) not in sobran]
                 elegidas = elegir_opciones(candidatas + ([andando] if corto else []), maximo, salida, self.claves,
@@ -841,15 +851,18 @@ class Planificador:
         Devuelve (hora, itinerarios del sondeo que llegan a tiempo): con un tren cada hora, el que llega a tiempo puede
         salir antes de esa hora."""
         lat_o, lon_o, lat_d, lon_d, paradas_o, paradas_d = consulta
-        sondeo = llegada_max - criterio.LLEGADA_SONDEO_S
+        inicio = max(0, llegada_max - criterio.LLEGADA_VENTANA_MAX_S)
+        sondeo = max(0, llegada_max - criterio.LLEGADA_SONDEO_S)
         res, todos = self._planificar(lat_o, lon_o, lat_d, lon_d, sondeo, paradas_o=paradas_o, paradas_d=paradas_d,
                                       salida_min=sondeo)
-        a_tiempo = [r for r in todos if r.vehiculos and r.llegada <= llegada_max]
-        if not any(r in a_tiempo for r in res):
-            return llegada_max - criterio.LLEGADA_VENTANA_MAX_S, a_tiempo
-        dura = min(r.llegada - r.salida for r in res if r in a_tiempo)
-        return (max(llegada_max - criterio.LLEGADA_VENTANA_MAX_S, llegada_max - dura - criterio.LLEGADA_MARGEN_S),
-                a_tiempo)
+        # ``res`` y ``todos`` no son los mismos objetos (``res`` sale ajustado): se mira cada lista por separado; con
+        # ``r in a_tiempo`` nunca se reconocían y se empezaba siempre 3 h antes (revisor en #504)
+        principales = [r for r in res if r.vehiculos and r.llegada <= llegada_max]
+        a_tiempo = principales + [r for r in todos if r.vehiculos and r.llegada <= llegada_max]
+        if not principales:
+            return inicio, a_tiempo
+        dura = min(r.llegada - r.salida for r in principales)
+        return max(inicio, llegada_max - dura - criterio.LLEGADA_MARGEN_S), a_tiempo
 
     def _depurar(self, itinerarios, principales, retrasar, lat_d, lon_d):
         """Sin dominadas, gemelas, rodeos ni peores en todo (#224, #252), dentro de un grupo."""
@@ -948,19 +961,22 @@ class Planificador:
             r = max(mejores, key=lambda x: (x.salida, -x.llegada))
         return r
 
-    def sin_rodeos_por_grupos(self, itinerarios, lat_d, lon_d):
+    def sin_rodeos_por_grupos(self, itinerarios, lat_d, lon_d, llegada_max=None):
         """``sin_rodeos`` por separado en las que empiezan cerca y en las que empiezan lejos (``es_cercana``), como
         ``_depurar``: con todas juntas, el tren al que se llega andando 1 km era la referencia y el bus desde la puerta
         salía como «rodeo» (Loiola y Aiete → Boulevard, revisor en #499). Una opción lejana nunca quita una cercana."""
         quedan = {id(r) for grupo in (True, False)
-                  for r in self.sin_rodeos([r for r in itinerarios if es_cercana(r) == grupo], lat_d, lon_d)}
+                  for r in self.sin_rodeos([r for r in itinerarios if es_cercana(r) == grupo], lat_d, lon_d,
+                                           llegada_max)}
         return [r for r in itinerarios if id(r) in quedan]
 
-    def rodeo_de(self, r, p, lat_d, lon_d):
+    def rodeo_de(self, r, p, lat_d, lon_d, llegada_max=None):
         """True si ``r`` es un rodeo frente a ``p`` (``RODEO_*``: a bordo más de 1,5 × ``p`` + 10 min, o un tramo que
         acaba 500 m más lejos del destino) y no lo compensa llegando 5 min antes o andando 600 m menos."""
         if not r.vehiculos or r.llegada <= p.llegada - RODEO_COMPENSA_S or r.caminando_m <= p.caminando_m - RODEO_ANDA_MENOS_M:
             return False
+        if llegada_max is not None and r.salida >= p.salida + RODEO_COMPENSA_S:
+            return False                  # «llegar a» (#503): salir 5 min más tarde también lo compensa
         if a_bordo(r) > RODEO_BORDO_FACTOR * a_bordo(p) + RODEO_BORDO_MARGEN_S:
             return True
 
@@ -969,9 +985,11 @@ class Planificador:
             return distancia_m(la, lo, lat_d, lon_d)
         return any(lejos(t.hasta) - lejos(t.desde) > RODEO_ALEJA_M for t in r.tramos if t.tipo == 'viaje')
 
-    def sin_rodeos(self, itinerarios, lat_d, lon_d):
+    def sin_rodeos(self, itinerarios, lat_d, lon_d, llegada_max=None):
         """Quita los rodeos (``RODEO_*``) salvo que lleguen al menos 5 min antes, o anden 600 m menos, que cualquier
-        opción sin rodeo."""
+        opción sin rodeo. Con ``llegada_max`` («llegar a», #503), también se salvan los que salen al menos 5 min más
+        tarde que todas las opciones sin rodeo: el conjunto abarca más de una hora y el bus de las 22:52 hacía rodeo del
+        13 de las 23:35, el único que salía tarde (viaje 22, revisor en #504)."""
         con_vehiculo = [r for r in itinerarios if r.vehiculos]
         if not con_vehiculo:
             return itinerarios
@@ -992,8 +1010,10 @@ class Planificador:
         directas = [r for r, x in zip(itinerarios, rodeos) if not x]
         llega = min(r.llegada for r in directas)
         anda = min(r.caminando_m for r in directas)
+        sale = max(r.salida for r in directas)
         return [r for r, x in zip(itinerarios, rodeos)
-                if not x or r.llegada <= llega - RODEO_COMPENSA_S or r.caminando_m <= anda - RODEO_ANDA_MENOS_M]
+                if not x or r.llegada <= llega - RODEO_COMPENSA_S or r.caminando_m <= anda - RODEO_ANDA_MENOS_M
+                or (llegada_max is not None and r.salida >= sale + RODEO_COMPENSA_S)]
 
 
 def desvio(calle, recta):

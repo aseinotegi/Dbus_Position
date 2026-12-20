@@ -68,6 +68,7 @@ RODEO_BORDO_MARGEN_S = 600
 # Las excepciones que #224 permite (RODEO_COMPENSA_S, RODEO_ANDA_MENOS_M; informativo: el objetivo de #227 es
 # ningún rodeo) se importan del planificador para que no se desincronicen (600 s aquí frente a 300 s allí).
 
+LLEGAR_BARRIDO_S = 5 * 60          # «llegar a» se mide con un barrido en modo salida cada 5 min (#503)
 GEMELA_ANDA_MENOS_M = 400         # salir antes para llegar igual solo vale si se anda esto menos
 
 # «Lejana» (#486): la primera empieza a más de 800 m y otra enseñada a 400 m o menos, con un transbordo como mucho y
@@ -341,6 +342,36 @@ def medir_viaje(red, plan, viaje, n=3):
     }
 
 
+def salida_mas_tarde(plan, viaje, primera, llegada_max, paso=LLEGAR_BARRIDO_S):
+    """«Llegar a» (#503): la opción más tardía que encuentra un barrido en modo salida cada ``paso`` segundos, desde la
+    salida de ``primera`` hasta ``llegada_max``, que llega a tiempo, sale más de 2 min después que ``primera``, no anda
+    más de 5 min más ni tiene más transbordos; o None. Mide «llegar a» contra otra búsqueda, no contra sí misma."""
+    from .raptor import a_pie_s
+    o, d = viaje['origen'], viaje['destino']
+    mejor, t = None, primera.salida + 180
+    while t < llegada_max:
+        for r in plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], t, 3):
+            if (any(x.tipo == 'viaje' for x in r.tramos) and r.llegada <= llegada_max and r.salida > primera.salida + 120
+                    and a_pie_s(r) <= a_pie_s(primera) + 300 and r.transbordos <= primera.transbordos
+                    and (mejor is None or r.salida > mejor.salida)):
+                mejor = r
+        t += paso
+    return mejor
+
+
+def medir_llegar(plan, viaje, minutos):
+    """Para «llegar a» a la hora del viaje + ``minutos`` (#503): {'id', 'llegada_max', 'tarde' (opciones que llegan
+    después), 'mas_tarde' (la salida más tardía del barrido, si hay una que mejora la primera)}."""
+    o, d = viaje['origen'], viaje['destino']
+    lim = hm_a_s(viaje['hora']) + minutos * 60
+    its = plan.opciones(o['lat'], o['lon'], d['lat'], d['lon'], 0, 3, llegada_max=lim)
+    con = [it for it in its if any(t.tipo == 'viaje' for t in it.tramos)]
+    otra = salida_mas_tarde(plan, viaje, con[0], lim) if con else None
+    return {'id': viaje['id'], 'llegada_max': s_a_hm(lim), 'tarde': sum(it.llegada > lim for it in its),
+            'primera': f'{s_a_hm(con[0].salida)}–{s_a_hm(con[0].llegada)}' if con else None,
+            'mas_tarde': f'{s_a_hm(otra.salida)}–{s_a_hm(otra.llegada)}' if otra else None}
+
+
 def lineas_en_red(red, lineas):
     """Las líneas de la primera opción de Maps que no están en nuestra red ese día."""
     hay = {p['linea'] for p in red['patrones']}
@@ -444,6 +475,8 @@ def main(argv=None):
     ap.add_argument('--raptor', action='append', default=[], metavar='NOMBRE=RUTA',
                     help='otro raptor.py a comparar con el actual (repetible)')
     ap.add_argument('--json', type=Path, help='escribe aquí los resultados completos')
+    ap.add_argument('--llegar', type=int, metavar='MIN',
+                    help='mide también «llegar a» la hora de cada viaje + MIN minutos, contra un barrido (#503)')
     ap.add_argument('--bateria', type=Path, default=FICHERO)
     ap.add_argument('--calles', type=Path, metavar='RUTA',
                     help='grafo de calles (calles-vN.bin de ``python -m plataforma.planificador.pie``) para los '
@@ -490,6 +523,15 @@ def main(argv=None):
         admite = 'calles' in inspect.signature(modulo.Planificador).parameters
         plan = modulo.Planificador(red, calles=calles) if calles and admite else modulo.Planificador(red)
         resultados[nombre] = [medir_viaje(red, plan, v) for v in bateria['viajes']]
+        if args.llegar is not None and 'llegada_max' in inspect.signature(plan.opciones).parameters:
+            llegar = [medir_llegar(plan, v, args.llegar) for v in bateria['viajes']]
+            peores = [x for x in llegar if x['mas_tarde'] or x['tarde']]
+            print(f"«Llegar a» +{args.llegar} min ({nombre}): {len(peores)} de {len(llegar)} con una salida más tarde "
+                  f"que llega a tiempo o con opciones tarde: "
+                  + '; '.join(f"{x['id']} ({x['llegada_max']}: {x['primera']} frente a {x['mas_tarde']}, "
+                              f"{x['tarde']} tarde)" for x in peores))
+            for r, x in zip(resultados[nombre], llegar):
+                r['llegar'] = x
     print(informe(bateria, red, resultados))
     if args.json:
         args.json.write_text(json.dumps({'fecha': bateria['fecha'], 'resultados': resultados},

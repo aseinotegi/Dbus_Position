@@ -8,6 +8,7 @@ que pasan los vehículos de las candidatas, y los viajes de 10 min antes a 90 mi
 anda menos (33 + 14), el 5 no hace transbordo (31) y el 10 llega antes (5).
 """
 
+import types
 import unittest
 from datetime import timedelta
 
@@ -989,6 +990,80 @@ class TestApi(Base):
         self.assertEqual(self.pedir(hora='08:00', llegada='09:30').status_code, 422)
         self.assertEqual(self.pedir(hora='08:00', criterio='rapido').status_code, 422)
         self.assertEqual(self.pedir(llegada='25:00').status_code, 422)
+
+    def test_llegar_de_madrugada_422_y_nunca_una_salida_que_no_sea_hora(self):
+        # revisor en #504: con llegada=00:15 salía «23:20 (víspera)»; el día de servicio anterior aún no se usa
+        r = self.pedir(llegada='00:15')
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertIn('salida', r.json()['detail'])
+        r = self.pedir(llegada=f'{criterio.LLEGADA_MIN_S // 3600:02d}:30')
+        self.assertEqual(r.status_code, 200, r.text)
+        for it in r.json()['itinerarios']:
+            self.assertRegex(it['salida'], r'^\d\d:\d\d$')
+
+
+def linea_cada(minutos):
+    """Una línea de A a Bx y B cada ``minutos`` de 06:00 a 11:00: 10 min hasta Bx, a 300 m del destino, y 16 min 40 s
+    hasta B, junto a él. Origen junto a A (formato de ``red_de``). RAPTOR baja en Bx (llega antes andando) y
+    ``bajar_cerca`` lo cambia a B, así que lo que devuelve la búsqueda no son los mismos objetos que el resto de
+    candidatas: eso hacía caer el sondeo en «3 h antes» (revisor en #504)."""
+    viajes = [[t, t + 600, t + 1000] for t in range(6 * 3600, 11 * 3600, minutos * 60)]
+    return {'origen': (43.3001, -1.98), 'destino': (43.3201, -1.98), 'salida': 8 * 3600,
+            'paradas': {'dbus:A': ('A', 43.30, -1.98, 'bus'), 'dbus:BX': ('Bx', 43.3174, -1.98, 'bus'),
+                        'dbus:B': ('B', 43.32, -1.98, 'bus')},
+            'patrones': [('7', 'bus', ['dbus:A', 'dbus:BX', 'dbus:B'], viajes)]}
+
+
+class TestLlegarALaUltima(unittest.TestCase):
+    """«Llegar a» da la salida más tardía que llega a tiempo (revisor en #504: el sondeo caía siempre en «3 h antes» y
+    las vueltas se acababan antes de llegar a esa hora; Añorga → Boulevard daba el 33 de las 17:10 y no el de las 17:30)."""
+
+    def test_con_una_linea_cada_10_o_20_min_la_ultima_que_llega_a_tiempo(self):
+        self.assertGreater(criterio.LLEGADA_PASADAS, 0)
+        for cada in (10, 20):
+            caso = linea_cada(cada)
+            plan = Planificador(red_de(caso))
+            hora = 9 * 3600 + 8 * 60                         # la de las 08:50 llega a B a las 09:06:40
+            res = plan.opciones(*caso['origen'], *caso['destino'], 0, 3, llegada_max=hora)
+            subida = [t.salida for t in res[0].tramos if t.tipo == 'viaje'][0]
+            ultima = max(t for t in range(6 * 3600, 11 * 3600, cada * 60) if t + 1000 + 60 <= hora)
+            self.assertEqual(subida, ultima, (cada, [(r.salida, r.llegada) for r in res]))
+            self.assertLessEqual(res[0].llegada, hora)
+
+    def test_el_sondeo_reconoce_lo_que_ya_llega_a_tiempo(self):
+        """La causa: lo que devuelve ``_planificar`` como resultado sale ajustado (``subir_cerca``/``bajar_cerca``) y no
+        es igual a su copia en «todos»; con ``r in a_tiempo`` el sondeo no lo reconocía y empezaba 3 h antes."""
+        self.assertGreater(criterio.LLEGADA_PASADAS, 0)
+        caso = linea_cada(10)
+        plan = Planificador(red_de(caso))
+        hora = 9 * 3600
+        crudo = Itinerario(27000, 28200, [Tramo('pie', 'origen', 'dbus:A', 27000, 27060, metros=11),
+                                          Tramo('viaje', 'dbus:A', 'dbus:BX', 27060, 27660, patron=0, i_sube=0, i_baja=1),
+                                          Tramo('pie', 'dbus:BX', 'destino', 27660, 28200, metros=300)])
+        ajustado = Itinerario(27000, 28100, [Tramo('pie', 'origen', 'dbus:A', 27000, 27060, metros=11),
+                                             Tramo('viaje', 'dbus:A', 'dbus:B', 27060, 28060, patron=0, i_sube=0,
+                                                   i_baja=2),
+                                             Tramo('pie', 'dbus:B', 'destino', 28060, 28100, metros=11)])
+        plan._planificar = lambda *a, **k: ([ajustado], [crudo])
+        desde, a_tiempo = plan._desde_para_llegar((*caso['origen'], *caso['destino'], None, None), hora)
+        self.assertEqual(desde, hora - (28100 - 27000) - criterio.LLEGADA_MARGEN_S)
+        self.assertIn(ajustado, a_tiempo)
+
+    def test_un_rodeo_que_sale_mas_tarde_se_queda(self):
+        self.assertGreater(criterio.LLEGADA_PASADAS, 0)
+        # viaje 22 (Plaza Cataluña → Larratxo, llegar a las 00:15): el bus de las 22:52 hacía rodeo del 13 de las 23:35
+        sitio = types.SimpleNamespace(coords=[(43.3218, -1.9844)], indice={p: 0 for p in ('p', 'q', 'a', 'b')})
+        corto = Itinerario(82320, 83760, [Tramo('pie', 'origen', 'a', 82320, 82500, metros=150),
+                                          Tramo('viaje', 'a', 'b', 82500, 83160, patron=0, i_sube=0, i_baja=3),
+                                          Tramo('pie', 'b', 'destino', 83160, 83760, metros=400)])
+        tarde = Itinerario(84720, 86820, [Tramo('pie', 'origen', 'p', 84720, 84900, metros=150),
+                                          Tramo('viaje', 'p', 'q', 84900, 86700, patron=1, i_sube=0, i_baja=9),
+                                          Tramo('pie', 'q', 'destino', 86700, 86820, metros=100)])
+        self.assertEqual(Planificador.sin_rodeos(sitio, [corto, tarde], 43.3218, -1.9844), [corto])
+        self.assertEqual(Planificador.sin_rodeos(sitio, [corto, tarde], 43.3218, -1.9844, llegada_max=87300),
+                         [corto, tarde])
+        self.assertTrue(Planificador.rodeo_de(sitio, tarde, corto, 43.3218, -1.9844))
+        self.assertFalse(Planificador.rodeo_de(sitio, tarde, corto, 43.3218, -1.9844, llegada_max=87300))
 
 
 class TestLlegarA(unittest.TestCase):
