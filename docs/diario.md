@@ -7,6 +7,23 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — «Ir» manda andar lo menos posible (0.100.0, #487)
+
+Orden #486, hecha el mismo domingo por backend-planificador (#488) y frontend-cerca (#487). El revisor bloqueó cuatro veces el #488 y tres el #487, y el probador pidió cambios una vez. Por qué:
+- la primera regla elegía por «andar equivalente» y la distancia «cerca» no influía;
+- una cifra de la muestra medía la regla con la propia regla y salía 0 por construcción;
+- el filtro de dominadas, al usar equivalencias, deshacía los niveles. Ahora dominar es «peor en todo».
+Todo queda en los cuadernos, y se aplicó la regla de las dos vueltas: la regla exacta la fijó el maestro.
+El revisor aceptó dos desviaciones de la regla literal del director: el directo y el transbordo desde cerca se comparan contando el transbordo como 9 min a pie, y la cercana solo con un transbordo como mucho y hasta 30 min después.
+Decisiones del equipo (IA), pendientes de que las valide el director:
+- AHORRO_POR_MIN_ANDADO = 0,75: con él salen el 8 alcanzado de Zurriola y el 31 de Aiete, y no sale el 14 desde Ulia;
+- «Sale ya» solo si sale en 2 min o menos; si no, «Sale antes»;
+- la etiqueta «Llega antes» o «Equilibrada» cuando la primera no es la que menos anda.
+Queda:
+- la muestra se hizo sin tiempo real y sin el grafo de calles;
+- unas dos de cada tres búsquedas dan una sola opción;
+- «sale_ya» casi igual no vuelve a comprobar los 5 min (tarea aparte).
+
 ## 19/12/2026 — Una sola regla para «Hoy», «Mañana» y «(+1 día)» (0.99.3, #483)
 
 frontend-fichas, orden #480. Causa de la fila de días: «Hoy» y «Mañana» se ponían a los dos primeros de la lista del servidor, y la caché de hoy no llevaba fecha, así que la respuesta de antes de medianoche seguía después. Decisión del equipo (IA): el umbral de 6 h para «(+1 día)». Queda: con Horarios abierto al cruzar la medianoche no se repinta hasta la siguiente interacción.
