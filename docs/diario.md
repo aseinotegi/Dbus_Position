@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — El correo de contacto pasa a ser kaixo@garaiz.eus (0.101.2, #509)
+
+Orden #506, en tres PR por zonas:
+- frontend-fichas, #509: Información y prueba de regresión;
+- lanzamiento, #507: el correo de soporte de las fichas de tienda;
+- operacion: `LICENSE` y la revisión de avisos y despliegue.
+
+La historia de Git no se reescribe. En `docs/premios/` no aparecía. Para el director: la URL de soporte de las tiendas, y si las cuentas de Apple y Google usan el correo personal (son cuentas, no se tocan).
+
 ## 20/12/2026 — El aviso de festivo también en la ficha de parada y en «Ir» (0.101.1, #502)
 
 backend-datos, #494, Q45 punto 2. Solo cambia `plataforma/planificador/api.py`. El frontal ya leía el campo desde #501, así que no hizo falta PR de frontend.
