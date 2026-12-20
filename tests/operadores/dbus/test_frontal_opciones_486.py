@@ -111,6 +111,9 @@ console.log(JSON.stringify({
   // Ibaeta → Miramon, lunes 14:17: la 1.ª anda 17 min · 1,3 km y la «cercana» 10 min · 790 m, y llega 20 min después
   menosAPie: Object.fromEntries(['ibaeta', 'zurriola', 'sagues', 'lunes1223'].map((k) => { const its = PLANES[k].itinerarios;
     return [k, tres(() => its.map((x) => pieza(v.htmlFila(x, 0, its), 'adv-llega')))]; })),
+  // Empate: la cercana llega en el mismo minuto que la primera (14:58): «Llega antes» exige llegar estrictamente antes
+  menosAPieEmpate: (() => { const its = PLANES.ibaeta.itinerarios.map((x, k) => (k ? { ...x, llegada: PLANES.ibaeta.itinerarios[0].llegada } : x));
+    return v.etiquetaOpcion(its[0], its); })(),
   menosAPieSinLlegarAntes: (() => { const its = PLANES.ibaeta.itinerarios.map((x, k) => (k ? { ...x, llegada: '14:50' } : x));
     return v.etiquetaOpcion(its[0], its); })(),
   // Un tramo a pie de menos de 1 min (0 en la API) dice «1 min a pie», no «0 min a pie»
@@ -238,6 +241,7 @@ class TestMenosAPieVeraz486(unittest.TestCase):
         self.assertTrue(m['es'][1].startswith('Desde cerca 10 min a pie 790 m'), m['es'][1])
         self.assertTrue(m['eu'][0].startswith('Lehenago iristen da '), m['eu'][0])
         self.assertTrue(m['en'][0].startswith('Arrives first '), m['en'][0])
+        self.assertEqual(self.r['menosAPieEmpate'], 'Equilibrada', 'si otra llega en el mismo minuto, no «Llega antes»')
         self.assertEqual(self.r['menosAPieSinLlegarAntes'], 'Equilibrada', 'otra anda menos y otra llega antes: «Equilibrada»')
 
     def test_primera_cercana_y_mas_rapida_la_primera_es_equilibrada(self):

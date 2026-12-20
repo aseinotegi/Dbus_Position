@@ -8317,7 +8317,7 @@ def esperado_486(plan):
         if it['rol'] == 'menos_a_pie':
             otras = [(g, x) for g, x in zip(filas, plan['itinerarios']) if x is not it]
             if any(g['min'] + g['estacion'] < f['min'] + f['estacion'] for g, _ in otras):
-                f['etq'] = 'Equilibrada' if any(_min486(x['llegada']) < _min486(it['llegada']) for _, x in otras) else 'Llega antes'
+                f['etq'] = 'Equilibrada' if any(_min486(x['llegada']) <= _min486(it['llegada']) for _, x in otras) else 'Llega antes'
     return filas
 
 

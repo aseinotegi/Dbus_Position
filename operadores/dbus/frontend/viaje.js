@@ -153,13 +153,13 @@ export function textoAlcance(it) {
 }
 // «menos_a_pie» es la primera, pero no siempre la que menos anda: si la cercana tarda mucho, la primera es la alternativa (#488). Una
 // etiqueta comparativa se compara con TODA la lista, con los minutos que se ven (calle + estación) (revisor de #487, vueltas 3 y 4):
-//   ninguna otra anda menos → «Menos a pie»; alguna anda menos y ninguna llega antes → «Llega antes»; alguna anda menos y otra llega
+//   ninguna otra anda menos → «Menos a pie»; alguna anda menos y todas llegan después → «Llega antes»; alguna anda menos y otra llega
 //   antes → «Equilibrada»
 const minutosAndados = (it) => { const a = andado(it); return a.min + a.estacion; };
 function etiquetaMenosAPie(it, todas) {
   const otras = todas.filter((x) => x !== it), anda = minutosAndados(it);
   if (!otras.some((x) => minutosAndados(x) < anda)) return t(ROLES.menos_a_pie);
-  return otras.some((x) => aMin(x.llegada) < aMin(it.llegada)) ? t(ROLES.intermedia) : t('Llega antes');
+  return otras.some((x) => aMin(x.llegada) <= aMin(it.llegada)) ? t(ROLES.intermedia) : t('Llega antes');      // «Llega antes», estrictamente
 }
 // La etiqueta de la API, en palabras de quien viaja; un valor que no conocemos no se pinta (nunca afirmar lo que no se sabe).
 // «Llega antes» no se pinta si otra de las opciones que se enseñan (`todas`) llega en el mismo minuto: no sería verdad
