@@ -184,6 +184,28 @@ class TestCriterioYLejanas(unittest.TestCase):
         self.assertIs(referencia.medir_viaje(red, Plan(), viaje).get('lejana'), True)
 
 
+class TestLlegar503(unittest.TestCase):
+    """«Llegar a» se mide contra un barrido en modo salida, no contra sí mismo (revisor en #504)."""
+
+    def test_el_barrido_encuentra_una_salida_mas_tarde_que_llega_a_tiempo(self):
+        self.assertEqual(referencia.LLEGAR_BARRIDO_S, 300)
+        temprana = it(8 * 3600, 8 * 3600 + 1200, [('P', 'Q', 8 * 3600, 8 * 3600 + 1200)])
+        tardia = it(8 * 3600 + 1800, 8 * 3600 + 3000, [('P', 'Q', 8 * 3600 + 1800, 8 * 3600 + 3000)])
+
+        class Plan:
+            def opciones(self, *_a, llegada_max=None):
+                if llegada_max is not None:
+                    return [temprana]
+                salida = _a[4]
+                return [r for r in (temprana, tardia) if r.salida >= salida]
+        viaje = bateria([])['viajes'][0]                                  # hora 08:00
+        x = referencia.medir_llegar(Plan(), viaje, 60)
+        self.assertEqual((x['llegada_max'], x['primera'], x['mas_tarde'], x['tarde']),
+                         ('09:00', '08:00–08:20', '08:30–08:50', 0))
+        tardia.llegada = 9 * 3600 + 60                                    # ya no llega a tiempo
+        self.assertIsNone(referencia.medir_llegar(Plan(), viaje, 60)['mas_tarde'])
+
+
 class TestRedFija(unittest.TestCase):
     def test_localiza_por_huella_completa_y_nunca_otra_version(self):
         with tempfile.TemporaryDirectory() as d:

@@ -7,6 +7,29 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 21/12/2026 — API de opciones de ruta y «llegar a» (#503, PR #504; la versión va con #505)
+
+backend-planificador, por la orden de la dirección #503.
+- `/planificar` acepta `criterio=mejor|transbordos|a_pie|llegada`. Cada criterio es un juego de pesos en `criterio.CRITERIOS`, y los filtros de sentido común siguen con los pesos de «mejor».
+- `llegada=HH:MM` sirve para «llegar a»: busca la salida más tardía que llega a tiempo, con el corte por minutos y sin salidas anteriores a ahora si la fecha es hoy.
+- Antes de las 04:00, `llegada` responde 422; la madrugada con el día anterior queda pendiente.
+- «mejor» da exactamente lo de 0.101.0, comprobado viaje a viaje.
+
+Tres vueltas:
+- el revisor bloqueó la primera, porque «llegar a» no daba la salida más tardía y había salidas negativas cerca de medianoche;
+- el probador pidió cambios en la tercera: segundos frente a minutos, y salidas ya pasadas.
+
+Pendiente de validar por el director: los pesos (transbordo 60 min, andar ×6) y el tope de 3 h hacia atrás.
+
+## 20/12/2026 — El correo de contacto pasa a ser kaixo@garaiz.eus (0.101.2, #509)
+
+Orden #506, en tres PR por zonas:
+- frontend-fichas, #509: Información y prueba de regresión;
+- lanzamiento, #507: el correo de soporte de las fichas de tienda;
+- operacion: `LICENSE` y la revisión de avisos y despliegue.
+
+La historia de Git no se reescribe. En `docs/premios/` no aparecía. Para el director: la URL de soporte de las tiendas, y si las cuentas de Apple y Google usan el correo personal (son cuentas, no se tocan).
+
 ## 20/12/2026 — El aviso de festivo también en la ficha de parada y en «Ir» (0.101.1, #502)
 
 backend-datos, #494, Q45 punto 2. Solo cambia `plataforma/planificador/api.py`. El frontal ya leía el campo desde #501, así que no hizo falta PR de frontend.

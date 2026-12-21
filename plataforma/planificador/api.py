@@ -34,6 +34,7 @@ from ..red_multimodal import paradas as paradas_mod
 from ..red_multimodal.red import RODEO, hora as hhmm
 from ..tiempo_real.previsto import LOCAL
 from . import bici as bici_mod
+from . import criterio as criterio_mod
 from . import horarios as horarios_mod
 from . import lineas as lineas_mod
 from . import osm as osm_mod
@@ -428,12 +429,21 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
     def planificar(desde: str = Query(..., max_length=120), hasta: str = Query(..., max_length=120),
                    hora: str | None = Query(None, pattern=r'^(?:[01]?\d|2[0-3]):[0-5]\d$'),
                    fecha: date | None = None,
-                   opciones: int = Query(3, ge=1, le=5)):
+                   opciones: int = Query(3, ge=1, le=5),
+                   criterio: str = Query(criterio_mod.CRITERIO_POR_DEFECTO,
+                                         pattern='^(' + '|'.join(criterio_mod.CRITERIOS) + ')$'),
+                   llegada: str | None = Query(None, pattern=r'^(?:[01]?\d|2[0-3]):[0-5]\d$')):
+        # opciones de ruta y «llegar a» (#503): ``criterio`` elige los pesos; ``llegada``, en vez de ``hora``
+        if hora is not None and llegada is not None:
+            raise HTTPException(422, 'Se pide la hora de salida o la de llegada, no las dos')
         ahora = datetime.now(LOCAL)
         dia = fecha or ahora.date()
         if not ahora.date() <= dia <= ahora.date() + timedelta(days=7):
             raise HTTPException(422, 'La fecha debe estar entre hoy y los próximos 7 días')
-        h, m = (int(x) for x in (hora or ahora.strftime('%H:%M')).split(':'))
+        h, m = (int(x) for x in (hora or llegada or ahora.strftime('%H:%M')).split(':'))
+        if llegada is not None and h * 3600 + m * 60 < criterio_mod.LLEGADA_MIN_S:
+            raise HTTPException(422, f'Para llegar antes de las {criterio_mod.LLEGADA_MIN_S // 3600:02d}:00, pide la hora '
+                                     'de salida')
         try:
             red, plan, info_tr = servicio.para_planificar(dia, h * 3600 + m * 60)
         except RedEnPreparacion:
@@ -442,7 +452,10 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
             info_tr = None                       # otro día: nunca horas previstas de hoy
         lat_o, lon_o, txt_o, par_o = resolver(servicio, red, desde)
         lat_d, lon_d, txt_d, par_d = resolver(servicio, red, hasta)
-        res = plan.opciones(lat_o, lon_o, lat_d, lon_d, h * 3600 + m * 60, opciones, par_o, par_d)
+        pesos = criterio_mod.CRITERIOS[criterio] if criterio != criterio_mod.CRITERIO_POR_DEFECTO else None
+        res = plan.opciones(lat_o, lon_o, lat_d, lon_d, h * 3600 + m * 60, opciones, par_o, par_d, pesos=pesos,
+                            llegada_max=h * 3600 + m * 60 if llegada is not None else None,
+                            no_antes=ahora.hour * 3600 + ahora.minute * 60 if dia == ahora.date() else None)
         itinerarios = [dict(itinerario_json(red, plan, it, (lat_o, lon_o, txt_o), (lat_d, lon_d, txt_d),
                                             con_tiempo_real=dia == ahora.date()),
                             etiqueta=e) for it, e in zip(res, etiquetas(res))]
@@ -450,6 +463,8 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         estimado = next((t['servicio_estimado'] for i in itinerarios for t in i['tramos'] if t.get('servicio_estimado')),
                         None)
         return {'fecha': dia.isoformat(), 'hora': f'{h:02d}:{m:02d}',
+                'criterio': criterio, 'modo': 'llegada' if llegada is not None else 'salida',
+                **({'llegada_max': f'{h:02d}:{m:02d}'} if llegada is not None else {}),
                 **({'servicio_estimado': estimado} if estimado else {}),
                 'desde': {'nombre': txt_o, 'lat': lat_o, 'lon': lon_o},
                 'hasta': {'nombre': txt_d, 'lat': lat_d, 'lon': lon_d},
