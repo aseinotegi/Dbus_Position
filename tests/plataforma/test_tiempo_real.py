@@ -58,7 +58,6 @@ class TestAplicar(unittest.TestCase):
         self.assertEqual(res[0].llegada // 60, (8 * H + 2400) // 60)
 
 
-
 def proveedor(previsiones, **extra):
     """Un operador falso con tiempo real para ``previsto.recoger``."""
     return types.SimpleNamespace(__name__='falso', CARPETAS=('bus',), previsiones=lambda con, ahora: previsiones,
