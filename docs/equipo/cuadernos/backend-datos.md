@@ -17,13 +17,8 @@ o issue.
 - **Plan del navegador en `/api/datos` (#326, orden #334)**: con `--plan-dibujo` `via.m` sale de
   `Predictor.dibujo(..., marcha=True)` (zona del investigador) y `via.plan` lleva 31 metros a 1 s; LRU de dibujos en
   `Motor.dibujos` y respuesta guardada 1 s con `plan.edad_s`. Contrato en el README de Dbus.
-- **Interruptor por entorno (orden #350)**: `--plan-dibujo` toma su defecto de `MAPA_PLAN_DIBUJO` («1», «si», «sí»,
-  «true»; otro valor apaga y avisa). `dbus-simulacion` hereda el `environment` de `dbus-mapa` (`extends`). Los
-  semáforos se leen una vez por proceso: tras generar `semaforos.json`, reiniciar el mapa.
-- **Plan v2 (#358, orden #371)**: `MAPA_PLAN_V2` = `abc`/`V1`/`V2`/`V3` (`VARIANTES_P3`), solo con el plan encendido;
-  vacía, «0» u otro valor = byte a byte lo de antes. `_dibujo_v2`: `espera_desde` en el mismo viaje y `arranque`
-  encadenado en otro viaje (hueco ≤ 900 s desde el último uso del dibujo; `rec` guardado con él). Banco con
-  `Motor.datos()` real y una mañana de `exp_investigacion` (guion en el scratchpad, `DATABASE_URL` sin imprimirla).
+- **Interruptores (#350, #358)**: `MAPA_PLAN_DIBUJO` («1», «si», «sí», «true») y `MAPA_PLAN_V2` (`VARIANTES_P3`, solo
+  con el plan; otro valor = byte a byte lo de antes). Semáforos: una vez por proceso (reiniciar tras regenerarlos).
 - **Festivos (#494)**: «qué service_id circulan un día» sale **solo** de `festivos.servicios_del_dia`
   (`red_de_transporte/festivos.py`), que usan `red_multimodal/gtfs.py` (red de «Ir», horarios, fichas) y
   `GtfsEstatico` (llegadas de Dbus). Festivo oficial sin marcar por el operador → servicio de domingo y
@@ -31,6 +26,12 @@ o issue.
   tramo); el frontal lo lee con `esFestivoEstimado` (#500): mismo nombre y sitios. Sin festivo, sin campo.
   Lista de festivos: datos abiertos del calendario laboral de Euskadi (CAE + Gipuzkoa); 2028 hay que añadirlo.
   Cambiar la regla de servicio sube `red.VERSION` (y `horarios.VERSION`): las redes guardadas de 7 días se rehacen.
+- **Buses aparcados con su último viaje (#515)**: Dbus siguió publicando el 491 con la B1 del domingo (GPS fresco,
+  116.700 s de retraso el lunes). `Motor.aparcado`: a más de `RETRASO_IMPOSIBLE_S` (2 h) del horario de su fecha de
+  servicio, o con el retraso de Dbus si queda fuera del trazado, no sale en `datos()`, `buses_por_viaje` (feed y
+  heredados) ni `detalle_parada`. `previsto.recoger` tira las previsiones de más de 2 h salvo que el módulo del
+  operador declare `MAX_RETRASO_S` (Renfe y Euskotren: `None`). `operadores/dbus/backend/tiempo_real.py` es del
+  investigador: el límite de Dbus vive en `previsto`, no allí.
 
 ## Trampas de la zona
 - **«Marcar un día» no es solo calendar_dates (#494)**: Renfe Cercanías no trae calendar_dates y publica cada fecha
@@ -44,15 +45,12 @@ o issue.
   nodo (hasta ~14.000 millones) reserva un conjunto denso de **1,3 GB**, y con los 1.828 tramos de los límites
   municipales (ids de vía) subía el callejero a 411 MB. Leer las vías, luego los nodos en Python (`osm.ubicaciones`,
   ~30 s; 100–150 MB de pico por capa con la capa hecha; callejero 382 → 231 MB) y nunca IdFilter (#226, #241).
-- **Límites municipales**: `inner` que son contorno (Zaldibia), enclaves (Aia): todos los anillos, par/impar, y unir
-  tramos en el orden de miembros prefiriendo el que cierra (`osm.anillos`, #241).
-- **Python en el proceso de la API** comparte el GIL (bucles largos solo semanales); sin `TagFilter` previo, el millón
-  de vías a Python tarda 25 s en vez de 2 (#226). Lo que se calcula por petición dentro de `Motor.lock` limita las
-  peticiones/s de todo el mapa: medirlo con hilos (#337).
-- **Geofabrik**: `europe/spain/pais-vasco/pais-vasco-latest.osm.pbf`; «latest» redirige (307): solo dentro de
-  `download.geofabrik.de`. El md5 puede cambiar entre bajarlo y bajar el fichero: se reintenta (#226).
-- **Reintentos**: 6 h entre capas fallidas; 60 y 300 s entre descargas (#226). Cambiar la consulta de una capa
-  cambia su `ARCHIVO` (#222). Comparar con el extracto real entrada a entrada (#241).
+- **Límites municipales**: todos los anillos par/impar, cerrando en orden de miembros (`osm.anillos`, #241).
+- **Python en la API** comparte el GIL; sin `TagFilter` previo, el millón de vías a Python tarda 25 s, no 2 (#226).
+  Lo que se calcula por petición dentro de `Motor.lock` limita las peticiones/s del mapa: medirlo con hilos (#337).
+- **Geofabrik**: «latest» redirige (307) solo dentro de `download.geofabrik.de`; el md5 puede cambiar entre bajarlo y
+  bajar el fichero: se reintenta (6 h entre capas, 60 y 300 s entre descargas; #226). Cambiar la consulta de una capa
+  cambia su `ARCHIVO` (#222).
 - **Antes de arreglar o encender, mirar qué código corre en producción** (#240, #350).
 
 ## Pruebas
@@ -61,8 +59,6 @@ o issue.
 - «Falla antes»: a la rama `*/prueba-*` solo pruebas nuevas que fallen (una adaptada a otra firma da `TypeError`, que
   no vale; las que solo guardan lo que no cambia pasan en main y se quedan fuera; #226, #240). Un módulo nuevo se
   importa dentro de su prueba, no arriba: así las de la API fallan por aserción, no todas por `ImportError` (#494).
-- Encadenar viajes: dos recorridos, el segundo desde donde acaba el primero; en recta compartida `arranque_encadenado`
-  toma el vértice más temprano a ≤ 150 m (#358). La cota de cada variante sale de su campo (`getattr`).
 - «Falla antes del arreglo» no admite un `HTTPError`/`URLError` sin capturar como fallo: envolver la llamada y
   convertirlo en `self.fail` (`_sin_fallo` en `test_moveuskadi_publica.py`, #314).
 - «Sin la opción, igual que hoy»: además de la prueba, comparar byte a byte el JSON de `datos()` de main y de la rama
@@ -70,6 +66,9 @@ o issue.
   `object.__new__(Motor)` con lo justo y la fusión a mano (`test_plan_dibujo_mapa.py`).
 
 ## Errores que no se repiten
+- **Los Motor de prueba hechos con `__new__` no tienen todos los atributos** (#515): `test_viaje_anterior` (del
+  investigador) no pone `retrasos`; un método nuevo llamado desde `buses_por_viaje` tiene que tolerarlo (`getattr`)
+  o romper pruebas de otra zona que no se pueden tocar.
 - **El servidor ve un GPS hasta `--intervalo` s después de recibirlo** (revisor de #337): anclar el dibujo nuevo a
   `recibido` lo dejaba por detrás de lo que el navegador ya había seguido y el bus esperaba a media calle con cada
   GPS. Se ancla a `visto` (primera petición que lo ve). Prueba: GPS visto 20 s tarde (`test_plan_dibujo_mapa`).

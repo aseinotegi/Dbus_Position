@@ -17,6 +17,7 @@ from plataforma.tiempo_real.previsto import TERMINADO, feed_vivo
 CARPETAS = ('euskotren',)
 ORIGEN = 'Euskotren en tiempo real'
 ESQUEMA = 'euskotren'
+MAX_RETRASO_S = None                     # publica su propio retraso: se aplica aunque pase de 2 h (#515)
 HISTORIA = timedelta(hours=20)           # se publica de madrugada y solo se guardan los cambios: todo el día
 
 
