@@ -4,6 +4,24 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.102.0] · 20/12/2026 · Opciones de ruta y «Llegar a las…» en «Ir»
+
+**Qué cambia:**
+- En «Ir», el botón «Opciones», junto a la hora, deja elegir entre Mejor ruta (por defecto), Menos transbordos, Menos distancia a pie y Llegada más temprano. La opción elegida lleva un check.
+- Con un filtro puesto se ve «✓ Menos transbordos ✕», que se quita con un toque. La elección se recuerda en el dispositivo.
+- En la hora, además de «Ahora» y «Salir a las…», está «Llegar a las…», con día y hora. La app propone los viajes que salen lo más tarde posible y llegan a tiempo, y la lista dice «Llegar antes de las 10:30».
+- Las etiquetas de cada opción nunca contradicen el filtro elegido, y «Equilibrada» solo sale cuando es verdad.
+
+**Por qué:** orden de la dirección #503. Un solo criterio no vale para todo el mundo, así que «Mejor ruta» queda como criterio por defecto y quien quiera otra cosa la elige con un toque.
+
+**Límites:** para llegar antes de las 04:00 hay que buscar por hora de salida, y la app lo dice.
+
+**Pruebas:**
+- Cada criterio cumple lo que promete en tus 30 viajes de Maps y en 15 de la verificación amplia de #489.
+- «Mejor ruta» da lo mismo que 0.101.0.
+- Con «Llegar a», nada llega tarde.
+- Revisión de los dos PR (#504 y #505) y prueba del probador sobre el conjunto, en móvil pequeño con letra grande y en ordenador.
+
 ## [0.101.2] · 20/12/2026 · El correo de contacto pasa a ser kaixo@garaiz.eus
 
 **Qué cambia:** el contacto de Información (Accesibilidad y Aviso legal y contacto, en castellano, euskera e inglés) es ahora `kaixo@garaiz.eus`. Al tocarlo se abre el correo. El correo personal del director deja de verse en la app.

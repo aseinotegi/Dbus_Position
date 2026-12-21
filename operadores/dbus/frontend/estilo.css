@@ -1622,3 +1622,32 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .adv-fila.adv-con-alcance { grid-template-areas: "hora chev" "que chev" "llega chev" "alcance chev"; }
 .adv-alcance { grid-area: alcance; min-width: 0; overflow-wrap: anywhere; font-size: .85rem; line-height: 1.25; color: var(--tinta); }
 .adv-pasada .adv-alcance { color: var(--suave); }
+/* #503: «Opciones de ruta» junto a la hora. Arriba la hora, «Opciones» y ↻; el filtro puesto, debajo a la izquierda (en el móvil no cabe
+   en la misma línea); cuántas opciones, debajo a todo lo ancho */
+.adv-fila-viaje .adv-nota { order: 4; flex-basis: 100%; }
+.adv-fila-viaje .adv-nota.adv-nota-cuenta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; }
+.adv-fila-viaje .adv-recargar, .adv-fila-viaje.nota-larga .adv-recargar { order: 1; }
+.adv-fila-viaje:has(.adv-filtro:not([hidden]))::after { content: ''; order: 2; flex-basis: 100%; height: 0; }     /* el filtro, siempre en su línea */
+.adv-fila-viaje .adv-filtro { order: 3; }
+.adv-ruta { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; }
+.adv-ruta-titulo { padding: 6px 10px 4px; font-size: .8rem; font-weight: 800; color: var(--suave); }
+.adv-ruta-op { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+  font-weight: 650; color: var(--tinta); }
+.adv-ruta-op input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.adv-ruta-op > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.adv-ruta-op:has(input:checked) { background: #e7f0fb; color: var(--primario); font-weight: 800; }
+.adv-ruta-op:has(input:focus-visible) { outline: 3px solid var(--primario); outline-offset: -3px; }
+.adv-check { flex: none; font-weight: 900; visibility: hidden; }
+.adv-ruta-op:has(input:checked) .adv-check { visibility: visible; }
+.adv-filtro { flex: none; display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; padding: 0 2px; border: 0; background: none; cursor: pointer; font: inherit; }
+.adv-filtro[hidden] { display: none; }
+.adv-filtro-pildora { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px 0 12px; border-radius: 999px; background: var(--primario);
+  color: #fff; font-weight: 800; font-size: .92rem; min-width: 0; }
+.adv-filtro-pildora > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.adv-filtro-x { font-weight: 700; opacity: .85; }
+.adv-filtro:focus-visible { outline: none; }
+.adv-filtro:focus-visible .adv-filtro-pildora { outline: 3px solid var(--primario); outline-offset: 2px; }
+/* la hora, «Opciones» y ↻ caben en una línea a 360 px también con «Texto grande» */
+.adv-fila-viaje { column-gap: 4px; }
+.adv-fila-viaje .adv-hora-chip { padding: 0; }
+.adv-fila-viaje .adv-hora-pildora { gap: 4px; padding: 0 10px 0 12px; }
