@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.102.2] · 21/12/2026 · Los autobuses aparcados ya no salen en el mapa como si hicieran una línea
+
+**Qué cambia:**
+- Un autobús aparcado que Dbus sigue publicando con el último viaje que hizo ya no sale en el mapa como si estuviera haciendo esa línea. Se reconoce porque va más de dos horas por detrás o por delante de su horario. Pasaba con un bus de la B1, un búho que no circula entre semana, que salía parado desde el domingo.
+- Ese autobús tampoco cuenta para las horas de llegada, las fichas de parada ni los viajes de «Ir».
+
+**Por qué:** un bus urbano real no va dos horas tarde. Lo que se veía era un vehículo que había terminado su servicio.
+
 ## [0.102.1] · 21/12/2026 · Al elegir la hora o las opciones de ruta, la hoja sube y se ve la lista entera
 
 **Qué cambia:**
