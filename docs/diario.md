@@ -7,6 +7,25 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 20/12/2026 — Opciones de ruta y «Llegar a las…» en «Ir» (0.102.0, #505)
+
+frontend-cerca, #503. Decisiones de detalle pendientes de validar por el director:
+- se mantienen «+30 min» y «+1 h», y «Llegar a las…» se añade en el mismo desplegable;
+- «3 opciones» queda solo para el lector de pantalla;
+- el filtro va en su propia línea;
+- con llegada, el botón dice «Llegada · Hoy · 12:00»;
+- la app no afirma nada que la respuesta no confirme;
+- «Mejor ruta» no manda `criterio`;
+- las flechas piden un plan por pulsación;
+- antes de las 04:00, el corte se hace sin preguntar al servidor.
+
+El euskera nuevo queda pendiente de revisión humana (B6).
+
+Propuestas para el siguiente lote:
+- con «Menos distancia a pie», los metros en todas las filas;
+- «esa hora ya ha pasado» cuando se pide llegar a una hora pasada;
+- ↻ relleno con «Llegar a las…».
+
 ## 21/12/2026 — API de opciones de ruta y «llegar a» (#503, PR #504; la versión va con #505)
 
 backend-planificador, por la orden de la dirección #503.
