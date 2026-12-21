@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 21/12/2026 — Al elegir la hora o las opciones de ruta, la hoja sube y se ve la lista entera (0.102.1, #512)
+
+frontend-cerca, #511, unos 20 minutos desde la orden hasta el PR con la CI en verde.
+- La altura se resuelve solo en CSS, con `:has(...[open])`, sin tocar el estado de la hoja.
+- Queda pendiente de validar el redondeo al cuarto de la hora de «Llegada».
+- No probado: el selector nativo de hora del iPhone.
+- Solo cambia el frontend; ni Compose ni Dockerfile.
+
 ## 20/12/2026 — Opciones de ruta y «Llegar a las…» en «Ir» (0.102.0, #505)
 
 frontend-cerca, #503. Decisiones de detalle pendientes de validar por el director:

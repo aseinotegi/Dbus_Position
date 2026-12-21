@@ -1651,3 +1651,12 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .adv-fila-viaje { column-gap: 4px; }
 .adv-fila-viaje .adv-hora-chip { padding: 0; }
 .adv-fila-viaje .adv-hora-pildora { gap: 4px; padding: 0 10px 0 12px; }
+/* #511 (dirección): con el desplegable de la hora o el de «Opciones» abierto, la hoja del viaje sube entera (el mapa no hace falta) y se ve
+   todo lo del desplegable; al cerrarlo vuelve a la altura que tenía (mitad, baja o la del asa). Gana a las reglas de media altura */
+@media (max-width: 899px) {
+  .hoja-buses.viajando[data-abierta="true"]:has(#adv-hora-menu[open], #adv-ruta-menu[open]) { height: calc(100% - 8px); max-height: calc(100% - 8px); }
+  .hoja-buses.viajando[data-abierta="true"]:has(#adv-hora-menu[open], #adv-ruta-menu[open]) .hoja-cuerpo { flex: 1 1 auto; min-height: 0; }
+}
+@media (max-width: 899px) {     /* #511: con la hoja entera, los botones del mapa (créditos, ⌖) no se montan sobre ella */
+  .zona-mapa:has(.hoja-buses.viajando[data-abierta="true"] :is(#adv-hora-menu, #adv-ruta-menu)[open]) :is(.leaflet-control-container, .controles) { visibility: hidden; }
+}

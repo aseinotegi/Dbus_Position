@@ -30,6 +30,9 @@ export const MINUTOS_CUANDO = { ahora: 0, 30: 30, 60: 60 };
 // y un día que ya pasó (la app abierta desde ayer) cuenta como hoy
 // #503: «Llegar a las…» (`llegada`) es lo mismo con la hora de llegada: el momento lleva `llegada: true` y se pide `llegada` en vez de `hora`
 export const conHora = (cuando) => cuando === 'elegir' || cuando === 'llegada';
+// #511: «Llegar a las…» propone dentro de una hora, redondeada hacia arriba al cuarto (09:28 → 10:30): la hora de ahora no da viajes
+export const llegadaPorDefecto = (ahora, min = 60, paso = 15) => { const m = aMin(ahora.hora) + min, r = Math.ceil(m / paso) * paso;
+  return sumarMin({ fecha: ahora.fecha, hora: '00:00' }, r); };
 export function momentoPedido(cuando, ahora, eleccion) {
   if (!conHora(cuando) || !eleccion) return { ...sumarMin(ahora, MINUTOS_CUANDO[cuando] ?? 0), salto: false };
   const fecha = eleccion.fecha < ahora.fecha ? ahora.fecha : eleccion.fecha, llegada = cuando === 'llegada' ? { llegada: true } : {};

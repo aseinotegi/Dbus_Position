@@ -10,7 +10,7 @@ import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
   htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
-  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso, conHora } from './viaje.js';
+  crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso, conHora, llegadaPorDefecto } from './viaje.js';
 import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTemprana } from './opcionesruta.js';
 (function () {
   const $p = (s) => document.querySelector(s);
@@ -146,8 +146,9 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
     if (foco) menu.querySelector('summary').focus({ preventScroll: true });
   };
   document.querySelectorAll('#adv [data-cuando]').forEach((b) => b.addEventListener('click', () => {
-    v.cuando = b.dataset.cuando;
-    if (conHora(v.cuando) && !v.eleccion) v.eleccion = ahoraEn();
+    const antes = v.cuando; v.cuando = b.dataset.cuando;
+    if (v.cuando === 'llegada' && antes !== 'llegada') v.eleccion = llegadaPorDefecto(ahoraEn());     // #511
+    else if (conHora(v.cuando) && !v.eleccion) v.eleccion = ahoraEn();
     pintarCuando();
     if (!conHora(v.cuando)) cerrarMenu();
     buscar();
@@ -156,6 +157,11 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { e.stopPropagation(); e.preventDefault(); cerrarMenu(); } });
   document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) cerrarMenu(false); });
   menu.addEventListener('toggle', () => { if (menu.open) ruta.cerrar(false); });     // un desplegable a la vez
+  /* #511 (dirección): con un desplegable abierto la hoja sube entera (CSS, `:has([open])`) y el desplegable se ve entero; al cerrarlo vuelve a su
+     altura. Cuando la hoja termina de crecer, el panel a la vista dentro de la hoja (sin mover la página) */
+  const aLaVista = (det) => { if (!det.open) return; const ir = () => det.open && det.querySelector('.adv-hora-panel')?.scrollIntoView({ block: 'nearest' });
+    requestAnimationFrame(ir); setTimeout(ir, 260); };
+  [menu, $p('#adv-ruta-menu')].forEach((d) => d.addEventListener('toggle', () => aLaVista(d)));
   let tempHora = null;
   const cambiarHora = (inmediato) => {
     const h = $p('#adv-hora').value;
@@ -222,7 +228,9 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
     if (refresco) $p('#adv-nota').focus({ preventScroll: true });
   }
   // Con un viaje, la hoja enseña desde arriba la caja, la fila de la hora y las opciones (#387); si la desplazas tú, ya no se mueve sola
-  const aLaPrimera = () => { $p('#hoja-cuerpo').scrollTop = 0; };
+  // #511: con un desplegable abierto (la hora que cambia vuelve a pedir el plan), lo que se mantiene a la vista es el desplegable
+  const aLaPrimera = () => { const d = [menu, $p('#adv-ruta-menu')].find((x) => x.open);
+    if (d) d.querySelector('.adv-hora-panel')?.scrollIntoView({ block: 'nearest' }); else $p('#hoja-cuerpo').scrollTop = 0; };
   ['touchstart', 'wheel'].forEach((e) => $p('#hoja-cuerpo').addEventListener(e, () => { v.desplazar = false; }, { passive: true }));
   function limpiarResultados() {
     pararRevision();
