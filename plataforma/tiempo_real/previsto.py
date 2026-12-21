@@ -5,7 +5,10 @@ Cada operador que tiene tiempo real aporta ``operadores/<operador>/backend/tiemp
 - ``CARPETAS``: las carpetas de la red multimodal a las que se aplica (p. ej. Renfe: Cercanías y Media Distancia);
 - ``previsiones(con, ahora) -> {trip_id: previsión}``, donde una previsión es
   ``{'retraso_s': s, 'paradas': {stop_id: (llegada_utc, salida_utc)}, 'origen': texto, 'edad_s': s}``.
-  Si una parada tiene hora prevista se usa esa; si no, la programada + ``retraso_s``.
+  Si una parada tiene hora prevista se usa esa; si no, la programada + ``retraso_s``;
+- opcional, ``MAX_RETRASO_S``: las previsiones con más retraso (o adelanto) que esto se descartan; ``None``, ninguna.
+  Sin declararlo, ``MAX_RETRASO_S`` de aquí (2 h): un bus que «va» más tarde es un coche aparcado con su último
+  viaje (#515). Renfe y Euskotren declaran ``None``: publican su propio retraso y un tren sí puede ir 2 h tarde.
 
 La plataforma no sabe cómo predice cada operador (Dbus usa nuestro modelo; Renfe y Euskotren, lo que publican):
 solo aplica el resultado. Los viajes sin previsión se quedan con la hora programada y así se indica.
@@ -29,6 +32,7 @@ except Exception:  # pragma: no cover
 
 FEED_VIVO = timedelta(minutes=10)        # el operador tiene que seguir publicando para dar por buena su previsión
 TERMINADO = timedelta(minutes=5)         # un viaje cuya última hora prevista ya pasó ha terminado
+MAX_RETRASO_S = 2 * 3600                 # por defecto: más es un viaje que el vehículo ya no hace (#515)
 
 
 def feed_vivo(con, esquema, ahora, feed='previsiones'):
@@ -62,6 +66,9 @@ def recoger(con, ahora, avisar=lambda t: None):
             avisar(f'Tiempo real de {modulo.__name__}: {type(exc).__name__}: {exc}')
             con.rollback() if hasattr(con, 'rollback') else None
             continue
+        limite = getattr(modulo, 'MAX_RETRASO_S', MAX_RETRASO_S)
+        if limite is not None:
+            prev = {t: p for t, p in prev.items() if abs(p.get('retraso_s') or 0) <= limite}
         for c in carpetas:
             por_carpeta[c] = prev
     return por_carpeta

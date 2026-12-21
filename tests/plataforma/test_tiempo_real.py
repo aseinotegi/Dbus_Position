@@ -1,7 +1,9 @@
 """Aplicar horas previstas a la red multimodal y planificar con ellas."""
 
+import types
 import unittest
 from datetime import timedelta
+from unittest import mock
 
 from plataforma.planificador.raptor import Planificador
 from plataforma.tiempo_real import previsto
@@ -54,6 +56,44 @@ class TestAplicar(unittest.TestCase):
         red = previsto.aplicar(self.red, {'bus': {'b1': {'retraso_s': 600}}}, self.ahora)
         res = Planificador(red).planificar(43.300, -1.980, 43.400, -1.900, 7 * H + 55 * 60)
         self.assertEqual(res[0].llegada // 60, (8 * H + 2400) // 60)
+
+
+
+def proveedor(previsiones, **extra):
+    """Un operador falso con tiempo real para ``previsto.recoger``."""
+    return types.SimpleNamespace(__name__='falso', CARPETAS=('bus',), previsiones=lambda con, ahora: previsiones,
+                                 **extra)
+
+
+class TestRetrasoImposible(unittest.TestCase):
+    """#515: el 491 aparcado anunciaba la B1 del domingo con 32 h de retraso; no puede mover un viaje de hoy."""
+
+    def recoger(self, modulo):
+        with mock.patch.object(previsto, 'proveedores', return_value=[(modulo.CARPETAS, modulo)]):
+            return previsto.recoger(None, None)['bus']
+
+    def test_bus_con_32_h_de_retraso_no_da_prevision(self):
+        prev = self.recoger(proveedor({'buho': {'retraso_s': 116700}, 'b1': {'retraso_s': 1200}}))
+        self.assertEqual(set(prev), {'b1'})
+
+    def test_bus_adelantado_2_h_tampoco(self):
+        self.assertEqual(self.recoger(proveedor({'b1': {'retraso_s': -7300}})), {})
+
+    def test_retraso_normal_y_de_2_h_justas_siguen(self):
+        prev = self.recoger(proveedor({'b1': {'retraso_s': 1200}, 'b2': {'retraso_s': 7200}, 'b3': {}}))
+        self.assertEqual(set(prev), {'b1', 'b2', 'b3'})
+
+    def test_operador_sin_limite_conserva_todo(self):
+        prev = self.recoger(proveedor({'t1': {'retraso_s': 3 * 3600}}, MAX_RETRASO_S=None))
+        self.assertEqual(set(prev), {'t1'})
+
+    def test_dbus_usa_el_limite_y_los_trenes_no(self):
+        from operadores.dbus.backend import tiempo_real as dbus
+        from operadores.euskotren.backend import tiempo_real as euskotren
+        from operadores.renfe.backend import tiempo_real as renfe
+        self.assertEqual(getattr(dbus, 'MAX_RETRASO_S', previsto.MAX_RETRASO_S), 7200)
+        self.assertIsNone(renfe.MAX_RETRASO_S)
+        self.assertIsNone(euskotren.MAX_RETRASO_S)
 
 
 if __name__ == '__main__':

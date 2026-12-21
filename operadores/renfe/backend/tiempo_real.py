@@ -16,6 +16,7 @@ from plataforma.tiempo_real.previsto import TERMINADO, feed_vivo
 CARPETAS = ('renfe-cercanias', 'renfe-media')
 ORIGEN = 'Renfe en tiempo real'
 ESQUEMA = 'renfe'
+MAX_RETRASO_S = None                     # publica su propio retraso: se aplica aunque pase de 2 h (#515)
 HISTORIA = timedelta(hours=20)           # se publica de madrugada y solo se guardan los cambios: todo el día
 SIN_HORAS = timedelta(minutes=30)        # tren sin horas por estación: vale si publicó en esta ventana
 
