@@ -5699,6 +5699,7 @@ def main(argv=None) -> int:
                 fallos += comprobar_opciones_486(nav, base, cache, a.lengua, ancho, a.capturas, grande)
             for ancho, grande in ((a.ancho, False), (1280, False), (360, True)):    # #503: opciones de ruta y «Llegar a las…»
                 fallos += comprobar_opciones_503(nav, base, cache, a.lengua, ancho, a.capturas, grande)
+            fallos += comprobar_opciones_503(nav, base, cache, a.lengua, 360, a.capturas, True, alto=640)    # #511: móvil pequeño
             for viaje in ('topo', 'sagues'):        # #486: entrar y salir del Topo; Sagüés, una sola opción
                 fallos += comprobar_opciones_486(nav, base, cache, a.lengua, a.ancho, a.capturas, viaje=viaje)
             for ancho in (a.ancho, 1280):        # #139: axe, objetivos de 44 px y contraste, en el móvil y en el ordenador
@@ -8441,16 +8442,23 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
 
 
 NOTA_503 = "document.querySelector('#adv-nota').textContent"
+# #511: dónde está la hoja y si lo último del desplegable abierto se ve dentro de la hoja, sobre la barra de pestañas y sin nada encima
+HOJA_511 = """(sel) => { const h = document.querySelector('#hoja-buses').getBoundingClientRect(), c = document.querySelector('#hoja-cuerpo').getBoundingClientRect();
+  const b = document.querySelector('.barra-pestanas')?.getBoundingClientRect(), tope = b && b.top > innerHeight / 2 ? b.top : innerHeight;
+  const u = [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).at(-1)?.getBoundingClientRect();
+  const e = u && document.elementFromPoint(u.left + Math.min(12, u.width / 2), u.top + u.height / 2);
+  return { arriba: Math.round(h.top), ultima: u ? [Math.round(u.top), Math.round(u.bottom)] : null, tope: Math.round(tope),
+           ve: !!u && u.top >= c.top - 1 && u.bottom <= Math.min(c.bottom, tope) + 1, libre: !!e?.closest('details[open]') }; }"""
 
 
-def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grande=False):
+def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grande=False, alto=None):
     """#503 (dirección): «Opciones» abre un grupo de radio con «Mejor ruta» marcada; elegir «Menos transbordos» lo pide (`criterio`), cierra,
     pone «✓ Menos transbordos» en la fila de la hora (dentro de la pantalla, 44 px) y ninguna etiqueta dice «Equilibrada»; al volver a abrir
     la app sigue elegido; tocar el botón lo quita. «Llegar a las…» pide `llegada` y no `hora`, y la nota dice «Llegar antes de las 12:00»."""
     from zoneinfo import ZoneInfo
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     plan = PLANES_486['zurriola']
-    alto = 844 if ancho < 900 else 800
+    alto = alto or (844 if ancho < 900 else 800)
     fallos, donde = [], f'opciones de ruta ({lengua}, {ancho}×{alto}{", texto grande" if grande else ""})'
     hoy = datetime.now(ZoneInfo('Europe/Madrid')).date()
     o, h = plan['desde'], plan['hasta']
@@ -8487,7 +8495,7 @@ def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grand
       localStorage.setItem('plataforma.favoritos.visto', 'si'); localStorage.setItem('plataforma.paradas', '[]');
       {"localStorage.setItem('plataforma.textoGrande', 'si');" if grande else ''} }}""")
     pulsar = (lambda sel: tocar(pag, sel)) if ancho < 900 else pag.click
-    nombre = f'{capturas}/frontend-cerca-503-{lengua}-{ancho}{"-grande" if grande else ""}'
+    nombre = f'{capturas}/frontend-cerca-503-{lengua}-{ancho}x{alto}{"-grande" if grande else ""}'
     ev = pag.evaluate
     # Lo de la fila de la hora, dentro de la pantalla y sin montarse; el botón del filtro, de 44 px y con su nombre para el lector
     fila_js = """() => { const r = (s) => { const e = document.querySelector(s); if (!e || !e.checkVisibility()) return null; const c = e.getBoundingClientRect();
@@ -8529,8 +8537,14 @@ def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grand
         dentro(f, 'de entrada')
         if capturas:
             pag.screenshot(path=f'{nombre}-1-lista.png')
+        movil = ancho < 900
+        antes = ev(HOJA_511, '#adv-lista .adv-fila')
         pulsar('#adv-ruta-menu summary')
-        pag.wait_for_timeout(250)
+        pag.wait_for_timeout(450)
+        # #511 (dirección): con el desplegable abierto, la hoja sube arriba y se ve hasta la última opción, sin que la tape la barra
+        abierta = ev(HOJA_511, '#adv-ruta .adv-ruta-op')
+        if not abierta['ve'] or not abierta['libre'] or (movil and abierta['arriba'] > 130):
+            fallos.append(f'{donde}: con «Opciones» abierto la hoja no sube o la última opción no se ve entera ({abierta}; antes {antes})')
         menu = ev("""() => [...document.querySelectorAll('#adv-ruta .adv-ruta-op')].map((l) => { const c = l.getBoundingClientRect(), k = l.querySelector('.adv-check');
             return { valor: l.querySelector('input').value, marcado: l.querySelector('input').checked, check: getComputedStyle(k).visibility === 'visible',
                      alto: Math.round(c.height), dentro: c.left >= 0 && c.right <= innerWidth + 1 && c.bottom <= innerHeight + 1 }; })""")
@@ -8545,6 +8559,9 @@ def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grand
         pulsar('#adv-ruta .adv-ruta-op:nth-of-type(2)')
         pag.wait_for_function("(n) => document.querySelectorAll('#adv-lista .adv-fila').length === 3 && !document.querySelector('#adv-filtro').hidden", arg=n, timeout=8000)
         pag.wait_for_timeout(400)
+        despues = ev(HOJA_511, '#adv-lista .adv-fila')
+        if movil and despues['arriba'] < abierta['arriba'] + 100:
+            fallos.append(f'{donde}: al elegir, la hoja no vuelve a bajar para ver el mapa ({despues}; abierta {abierta})')
         f = ev(fila_js)
         nombre_filtro = ev("t('Menos transbordos')")
         if len(pedidas) <= n or pedidas[-1].get('criterio') != 'transbordos':
@@ -8577,6 +8594,15 @@ def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grand
         pag.wait_for_selector('#adv-elegir:not([hidden]) .adv-dias button', timeout=3000)
         if ev("document.querySelector('#adv-hora-etq').textContent") != ev("t('Hora de llegada')"):
             fallos.append(f'{donde}: con «Llegar a las…» el campo no dice «Hora de llegada»')
+        # #511: la llegada propone dentro de una hora, redondeada al cuarto (el reloj está en la hora del plan); y todo el desplegable a la vista
+        hh2, mm2 = divmod(-(-(hh * 60 + mm + 60) // 15) * 15, 60)
+        propuesta = ev("document.querySelector('#adv-hora').value")
+        if propuesta != f'{hh2 % 24:02d}:{mm2:02d}':
+            fallos.append(f'{donde}: «Llegar a las…» no propone dentro de una hora ({propuesta})')
+        pag.wait_for_timeout(300)
+        hora_abierta = ev(HOJA_511, '#adv-hora-menu .adv-hora-panel button')
+        if not hora_abierta['ve'] or not hora_abierta['libre'] or (movil and hora_abierta['arriba'] > 130):
+            fallos.append(f'{donde}: con la hora abierta la hoja no sube o «Listo» no se ve entero ({hora_abierta})')
         # #504: antes de las 04:00 la API no busca por llegada: no se pide y se dice que se busque por salida
         n = len(pedidas)
         pag.fill('#adv-hora', '03:30')
@@ -8591,6 +8617,10 @@ def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grand
             pag.screenshot(path=f'{nombre}-4b-llegada-temprana.png')
         pag.fill('#adv-hora', '12:00')
         pag.wait_for_function("(x) => document.querySelector('#adv-nota').textContent.includes(x)", arg=ev("t('Llegar antes de las {h}', { h: '12:00' })"), timeout=8000)
+        pag.wait_for_timeout(400)
+        tras_buscar = ev(HOJA_511, '#adv-hora-menu .adv-hora-panel button')      # al llegar el plan nuevo, el desplegable sigue a la vista
+        if not tras_buscar['ve'] or not tras_buscar['libre']:
+            fallos.append(f'{donde}: al cambiar la hora con el desplegable abierto, «Listo» deja de verse ({tras_buscar})')
         if capturas:
             pag.screenshot(path=f'{nombre}-4-llegada-menu.png')
         q = pedidas[-1]
@@ -8598,6 +8628,9 @@ def comprobar_opciones_503(nav, base, cache, lengua, ancho, capturas=None, grand
             fallos.append(f'{donde}: «Llegar a las 12:00» debe pedir `llegada=12:00` de hoy y no `hora` ({q})')
         pulsar('#adv-hora-listo')
         pag.wait_for_timeout(400)
+        cerrada = ev(HOJA_511, '#adv-lista .adv-fila')
+        if movil and cerrada['arriba'] < hora_abierta['arriba'] + 100:
+            fallos.append(f'{donde}: con «Listo» la hoja no vuelve a bajar ({cerrada}; abierta {hora_abierta})')
         f = ev(fila_js)
         if ev("t('Llegada')") not in f['chip'] or '12:00' not in f['chip']:
             fallos.append(f'{donde}: la hora no dice que es de llegada («{f["chip"]}»)')
