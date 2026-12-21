@@ -4,6 +4,18 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.102.1] · 21/12/2026 · Al elegir la hora o las opciones de ruta, la hoja sube y se ve la lista entera
+
+**Qué cambia:**
+- En «Ir», al abrir «Salir ahora» o «Opciones», la hoja sube arriba del todo y se ve la lista entera, sin que la tape la barra de pestañas, también en móvil pequeño y con letra grande.
+- Al elegir, al tocar «Listo» o al cerrar, la hoja vuelve a su altura y se ve el mapa con el viaje.
+- «Llegar a las…» propone ahora dentro de una hora, redondeada al cuarto.
+- Los campos de origen y destino ya no subrayan los nombres como faltas de ortografía.
+
+**Por qué:** orden de la dirección #511. En el iPhone, con la hoja baja, solo se veía la primera opción y era muy difícil elegir.
+
+**Pruebas:** 3 pruebas nuevas, y el humo comprueba que con el desplegable abierto se ve la última opción, a 360 con letra grande, 390 y 1280. Tanda sin revisor ni probador, con la CI en verde.
+
 ## [0.102.0] · 20/12/2026 · Opciones de ruta y «Llegar a las…» en «Ir»
 
 **Qué cambia:**
