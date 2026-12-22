@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.104.4] · 22/12/2026 · Las horas lejanas de Renfe llevan «aprox.»
+
+**Qué cambia:**
+- Un tren de Renfe en directo al que le faltan 10 minutos o más muestra su minuto o su hora con «aprox.» («inguru» en euskera, «approx.» en inglés).
+- Con la ficha abierta, la marca desaparece sola al bajar de 10 minutos.
+- En «Ir» la llevan la hora de subir al tren, la de bajar y la de llegada.
+- A menos de 10 minutos, lo que es solo horario, Dbus y Euskotren siguen como antes.
+
+**Por qué:** con 20 días de datos, el retraso de los trenes crece por el camino. A partir de 10–15 minutos el error pasa de 2 minutos en 1 de cada 5 trenes, así que un minuto exacto prometería más de lo que sabemos (orden #537, decisión del director: «aprox.» en vez de una franja).
+
 ## [0.104.3] · 22/12/2026 · Los trenes dicen de cuándo es su dato y dejan de decir «en directo» si es viejo
 
 **Qué cambia:**

@@ -7,6 +7,19 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Las horas lejanas de Renfe llevan «aprox.» (0.104.4, #544)
+
+- **#537 aprox. / #544 (0.104.4).** frontend-fichas.
+  - **Decisión del director** (22/12, por el chat): «aprox.» en vez de franja. La franja promete un intervalo y algún día el tren se saldrá; «aprox.» avisa sin prometer límites.
+  - **Decisión del equipo (IA):** umbral de 10 min, solo Renfe, según las cifras de B (#540). Queda en una constante, `APROX` en `carga.js`, para moverla si #527 se aprueba.
+  - En euskera, «inguru» detrás de la cifra; pendiente de revisión humana (B6).
+  - Tres pruebas; «Falla antes del arreglo» en verde (ejecución 51177621330). Humo a 360×640 en tres lenguas, con datos simulados.
+  - Quedan dos cosas:
+    - la lista de «Ir» conserva la marca hasta pulsar Actualizar;
+    - Media Distancia también la lleva, aunque las cifras de B son de Cercanías.
+- **#537 B / #540, sin versión.** El informe del retraso a lo largo de la línea, fusionado.
+- **Base de experimentos:** el director reinstaló `mugituz-experimentos` el 22/12 por la noche. Lo comprobé: la copia instalada es igual a la de main y ya filtra `viajes_vistos`.
+
 ## 22/12/2026 — Los trenes dicen de cuándo es su dato y dejan de decir «en directo» si es viejo (0.104.3, #543)
 
 - **#537 D / #543 (0.104.3).** frontend-fichas.
