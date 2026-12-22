@@ -55,6 +55,11 @@ línea con su PR o issue.
 - **Qué cede primero (#519)**: el mapa es un solo proceso Python con 48 peticiones a la vez como máximo (luego da
   503). Si el planificador se satura, las peticiones de «Ir» que esperan ocupan esos 48 huecos y el mapa entero
   devuelve 503. Desde fuera, todo sale de casa por la interfaz de red de la Raspberry: mirar su subida.
+- **Navegadores en la prueba de carga (#519)**: «ver los buses» sale bimodal (1,4 u 8 s) también sin carga; medir
+  aparte la llegada del directo (`datos_s`) y tomar una base sin carga antes de comparar. El generador y Chromium
+  comparten el tope de `equipo` (2 núcleos, 4 GB) con quien trabaje a la vez: si `generador_slice_frenado` sube,
+  los tiempos de esa tanda salen peores de lo real y se dice. Para esperar a un proceso, por PID, no con `pgrep -f`
+  de un texto que también lleva el propio bucle de espera.
 
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
