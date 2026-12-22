@@ -20,6 +20,11 @@ GENERAL_POR_MINUTO, GENERAL_RAFAGA = 600, 600
 # El planificador (aparcado) es lo único caro: una búsqueda de viaje puede costar segundos
 CARAS_POR_MINUTO, CARAS_RAFAGA = 20, 10
 SIMULTANEAS = 48            # hilos atendiendo a la vez; más allá, 503 en vez de agotar la memoria
+# Prueba de carga (#519, #529): con ~100 personas en «Ir» el planificador se saturaba y cada búsqueda esperando tenía
+# uno de los 48 huecos; el directo daba 503. Las búsquedas de viaje tienen su propio tope y todo lo que va al
+# planificador, otro: así quedan siempre huecos para el mapa.
+BUSQUEDAS = 8               # búsquedas de viaje (/api/plan/planificar) a la vez; más, «ocupado» (503)
+HACIA_PLANIFICADOR = 24     # peticiones esperando al planificador a la vez (cualquier ruta); más, 503
 
 
 class Limitador:
@@ -57,10 +62,13 @@ class Limites:
     caras: Limitador = field(default_factory=lambda: Limitador(CARAS_POR_MINUTO, CARAS_RAFAGA))
     simultaneas: threading.BoundedSemaphore | int = SIMULTANEAS
     cabecera_ip: str | None = None
+    busquedas: threading.BoundedSemaphore | int = BUSQUEDAS
+    planificador: threading.BoundedSemaphore | int = HACIA_PLANIFICADOR
 
     def __post_init__(self):
-        if isinstance(self.simultaneas, int):
-            self.simultaneas = threading.BoundedSemaphore(self.simultaneas)
+        for nombre in ('simultaneas', 'busquedas', 'planificador'):
+            if isinstance(getattr(self, nombre), int):
+                setattr(self, nombre, threading.BoundedSemaphore(getattr(self, nombre)))
 
     @classmethod
     def desde_entorno(cls):

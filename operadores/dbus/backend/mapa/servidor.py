@@ -37,6 +37,7 @@ from operadores.dbus.backend.fuentes import FUENTES, URL_TRIP_UPDATES, cargar_gt
 from plataforma.comun.config import DATOS, HISTORICO_DB, MODELO_TRAMOS
 from plataforma.comun.geo import haversine_m
 from plataforma.comun.limites import Limites
+from operadores.dbus.backend.mapa import respuestas as rs
 from plataforma.ingesta.moveuskadi import (ErrorFuente, ahora_utc,
                                                             consultar, descargar, iso, read_trip_updates)
 from operadores.dbus.backend.historico import pasos_por_parada as hist
@@ -79,6 +80,10 @@ PLAN_HORIZONTE_S = 30
 PLAN_PASO_S = 1
 MAX_DIBUJOS = 2000            # dibujos guardados como mucho (uno por vehículo); se van los menos usados
 GUARDAR_RESPUESTA_S = 1.0     # con --plan-dibujo, /api/datos se reutiliza durante este tiempo (coste por petición)
+# ``plan.edad_s`` de la respuesta guardada va en pasos de este tamaño (#529): así hay como mucho 1/PASO cuerpos
+# distintos por segundo y cada uno se serializa y comprime una vez, haya 10 o 1000 personas (antes, en cada petición)
+PASO_EDAD_S = 0.2
+TROZO_ENVIO = 256 * 1024      # el fondo se lee y se envía en trozos de este tamaño (sin Range, 22 MB enteros)
 # Interruptor del plan en producción (orden #350): --plan-dibujo toma su valor por defecto de esta variable. Solo
 # estos valores lo encienden; sin ella, vacía, «0» o cualquier otro valor queda apagado (se apaga sin tocar el código)
 PLAN_DIBUJO_ENTORNO = 'MAPA_PLAN_DIBUJO'
@@ -1320,7 +1325,7 @@ class Motor:
         edad = (reloj - reloj_calculo).total_seconds()
         if time.monotonic() - instante >= GUARDAR_RESPUESTA_S or ronda != self.ronda or edad < 0:
             return None
-        return dict(respuesta, plan=dict(respuesta['plan'], edad_s=round(edad, 2)))
+        return dict(respuesta, plan=dict(respuesta['plan'], edad_s=round(round(edad / PASO_EDAD_S) * PASO_EDAD_S, 2)))
 
     def _via(self, v, viaje, metros, con_plan):
         """Posición sobre el recorrido: el navegador mueve el bus a lo largo de su trazado (sin cortar curvas)."""
@@ -1575,6 +1580,9 @@ def crear_manejador(motor, limites=None):
     web = FRONTEND
     limites = limites or Limites.desde_entorno()
     pagina = None
+    fijas = rs.CacheFijas()                                   # capas fijas del planificador, guardadas en el mapa
+    a_json = lambda v: json.dumps(v, ensure_ascii=False).encode('utf-8')
+    codificadas = rs.PorObjeto(a_json, maximo=1024)          # directo por línea, líneas, catálogo y recorridos
 
     class Manejador(SimpleHTTPRequestHandler):
         # La imagen de producción (python slim) no trae /etc/mime.types: sin esto, .webp sale como octet-stream
@@ -1586,8 +1594,23 @@ def crear_manejador(motor, limites=None):
         def log_message(self, *a):
             pass
 
+        def send_response(self, codigo, mensaje=None):
+            self._codigo, self._con_cache = codigo, False
+            super().send_response(codigo, mensaje)
+
+        def send_header(self, nombre, valor):
+            if nombre.lower() == 'cache-control':
+                self._con_cache = True                       # una sola Cache-Control por respuesta (#529)
+            super().send_header(nombre, valor)
+
         def end_headers(self):
-            if '?v=' in self.path and not self.path.startswith('/api/'):
+            # Lo público, solo en respuestas buenas: un error guardado en Cloudflare lo verían todos (#529)
+            bueno = getattr(self, '_codigo', 200) in (200, 206, 304)
+            if getattr(self, '_con_cache', False):
+                pass
+            elif not bueno:
+                self.send_header('Cache-Control', rs.CACHE_PRIVADO)
+            elif '?v=' in self.path and not self.path.startswith('/api/'):
                 self.send_header('Cache-Control', 'public, max-age=31536000, immutable')   # la huella cambia con él
             elif self.path.startswith('/fondo/'):
                 self.send_header('Cache-Control', 'public, max-age=86400')   # el fondo cambia una vez por semana
@@ -1595,17 +1618,45 @@ def crear_manejador(motor, limites=None):
                 self.send_header('Cache-Control', 'no-cache')    # nuevas versiones del mapa sin recargar a la fuerza
             super().end_headers()
 
-        def _json(self, cuerpo, codigo=200, reintentar=None):
-            if not isinstance(cuerpo, bytes):
-                cuerpo = json.dumps(cuerpo, ensure_ascii=False).encode('utf-8')
+        def _json(self, cuerpo, codigo=200, reintentar=None, cache=rs.CACHE_PRIVADO, huella=False, codificacion=None):
+            """Respuesta JSON. ``cuerpo``: dict, bytes o ``rs.Codificada`` (ya serializada y, si hace falta,
+            comprimida una vez). ``cache``: Cache-Control (por defecto ``no-store``); ``huella``: ETag del contenido
+            y 304 si el cliente ya lo tiene. ``codificacion``: los bytes ya vienen comprimidos (del planificador)."""
+            if not isinstance(cuerpo, rs.Codificada):
+                cuerpo = rs.Codificada(cuerpo if isinstance(cuerpo, bytes) else a_json(cuerpo))
+            if codigo != 200:
+                cache = rs.CACHE_PRIVADO                 # un 429, 503 o 404 nunca es público (#529)
+            etag = cuerpo.etag if huella and codigo == 200 else None
+            if etag and rs.coincide_etag(self.headers.get('If-None-Match'), etag):
+                self.send_response(304)
+                self.send_header('ETag', etag)
+                self.send_header('Cache-Control', cache)
+                self.send_header('Vary', 'Accept-Encoding')
+                self.end_headers()
+                return None
+            if codificacion:
+                datos = cuerpo.json
+            else:
+                datos, codificacion = cuerpo.cuerpo(rs.acepta_gzip(self.headers.get('Accept-Encoding')))
             self.send_response(codigo)
             if reintentar:
                 self.send_header('Retry-After', str(reintentar))
             self.send_header('Content-Type', 'application/json; charset=utf-8')
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('Content-Length', str(len(cuerpo)))
+            self.send_header('Cache-Control', cache)
+            self.send_header('Vary', 'Accept-Encoding')
+            if codificacion:
+                self.send_header('Content-Encoding', codificacion)
+            if etag:
+                self.send_header('ETag', etag)
+            self.send_header('Content-Length', str(len(datos)))
             self.end_headers()
-            self.wfile.write(cuerpo)
+            self.wfile.write(datos)
+            return None
+
+        def _fijo(self, clave, objeto, valor=None, marca=None):
+            """Algo que no cambia mientras ``objeto`` sea el mismo: serializado y comprimido una vez, público y con huella."""
+            cod = codificadas.obtener(clave, objeto, objeto if valor is None else valor, marca)
+            return self._json(cod, cache=rs.cache_fijo(), huella=True)
 
         def _analitica_pagina(self):
             cuerpo = (web / 'analitica.html').read_bytes()
@@ -1616,20 +1667,51 @@ def crear_manejador(motor, limites=None):
             self.end_headers()
             self.wfile.write(cuerpo)
 
-        def _planificador(self, ruta, consulta):
-            """Reenvía al servicio planificador (misma dirección para el navegador, sin CORS)."""
-            import os
+        def _pedir_planificador(self, ruta, consulta, con_gzip=False):
+            """(código, bytes, cabeceras) del planificador. Como mucho ``limites.planificador`` a la vez: el resto,
+            503 al momento en vez de ocupar un hueco del mapa esperando (#529)."""
             import urllib.error
             import urllib.request
-            base = os.environ.get('PLANIFICADOR_URL', 'http://planificador:8000').rstrip('/')
+            if not limites.planificador.acquire(blocking=False):
+                return 503, a_json({'detail': 'El planificador está ocupado, inténtalo en unos segundos',
+                                    'ocupado': True}), {'reintentar': 5}
             try:
-                with urllib.request.urlopen(f'{base}/api/v1/{ruta}?{consulta}', timeout=25) as r:
-                    return self._json(r.read(), r.status)
+                base = os.environ.get('PLANIFICADOR_URL', 'http://planificador:8000').rstrip('/')
+                pedida = urllib.request.Request(f'{base}/api/v1/{ruta}?{consulta}',
+                                                headers={'Accept-Encoding': 'gzip' if con_gzip else 'identity'})
+                with urllib.request.urlopen(pedida, timeout=25) as r:
+                    codificacion = (r.headers.get('Content-Encoding') or '').strip().lower() or None
+                    return r.status, r.read(), {'codificacion': codificacion if codificacion == 'gzip' else None}
             except urllib.error.HTTPError as e:
                 espera = (e.headers.get('Retry-After') or '').strip() if e.headers else ''
-                return self._json(e.read() or b'{}', e.code, reintentar=espera if espera.isdigit() else None)
+                codificacion = (e.headers.get('Content-Encoding') or '').strip().lower() if e.headers else ''
+                return e.code, e.read() or b'{}', {'reintentar': espera if espera.isdigit() else None,
+                                                   'codificacion': 'gzip' if codificacion == 'gzip' else None}
             except OSError:
-                return self._json({'detail': 'El planificador no responde'}, 503)
+                return 503, a_json({'detail': 'El planificador no responde'}), {}
+            finally:
+                limites.planificador.release()
+
+        def _planificador(self, ruta, consulta):
+            """Reenvía al servicio planificador (misma dirección para el navegador, sin CORS). Las capas fijas del día
+            se guardan en el mapa (públicas y con huella); lo demás lleva la consulta de cada persona y no se guarda.
+            Las búsquedas de viaje tienen su propio tope (``limites.busquedas``): «Ir» no se come los huecos del mapa."""
+            clave = rs.clave_fija(ruta, consulta)
+            if clave:
+                codigo, cod, cache, extra = fijas.obtener(clave, lambda: self._pedir_planificador(ruta, consulta),
+                                                          del_dia=ruta in rs.PLAN_FIJAS_DEL_DIA)
+                return self._json(cod, codigo, reintentar=extra.get('reintentar'), cache=cache, huella=codigo == 200)
+            busqueda = '/api/plan/' + ruta in RUTAS_CARAS
+            if busqueda and not limites.busquedas.acquire(blocking=False):
+                return self._json({'detail': 'Hay muchas búsquedas a la vez, inténtalo en unos segundos',
+                                   'ocupado': True}, 503, reintentar=5)
+            try:
+                codigo, cuerpo, extra = self._pedir_planificador(
+                    ruta, consulta, rs.acepta_gzip(self.headers.get('Accept-Encoding')))
+            finally:
+                if busqueda:
+                    limites.busquedas.release()
+            return self._json(cuerpo, codigo, reintentar=extra.get('reintentar'), codificacion=extra.get('codificacion'))
 
         def _fondo(self, solo_cabeceras=False):
             """Fondo de mapa propio (PMTiles) por trozos. Solo ese fichero: nunca otra ruta del disco."""
@@ -1647,8 +1729,8 @@ def crear_manejador(motor, limites=None):
                 self.end_headers()
                 return None
             inicio, fin = trozo or (0, tamano - 1)
-            if trozo is None and tamano > rangos.MAX_TROZO and not solo_cabeceras:
-                return self._json({'detail': 'Pide el fichero por trozos (Range)'}, 416)
+            # Sin Range, entero (#529): Cloudflare, para guardarlo, lo pide así. Se envía a trozos de TROZO_ENVIO
+            # leídos del disco, nunca entero en memoria (antes, 416 y el mapa sin fondo tras la regla de caché)
             self.send_response(206 if trozo else 200)
             self.send_header('Content-Type', 'application/vnd.pmtiles')
             self.send_header('Accept-Ranges', 'bytes')
@@ -1660,7 +1742,13 @@ def crear_manejador(motor, limites=None):
             if not solo_cabeceras:
                 with ruta.open('rb') as f:
                     f.seek(inicio)
-                    self.wfile.write(f.read(fin - inicio + 1))
+                    quedan = fin - inicio + 1
+                    while quedan > 0:
+                        datos = f.read(min(TROZO_ENVIO, quedan))
+                        if not datos:
+                            break
+                        self.wfile.write(datos)
+                        quedan -= len(datos)
             return None
 
         def _con_limites(self, atender):
@@ -1741,9 +1829,17 @@ def crear_manejador(motor, limites=None):
                 return self._planificador(url.path.rsplit('/', 1)[1], url.query)
             if url.path == '/api/datos':
                 linea = (parse_qs(url.query).get('linea') or [None])[0]
-                return self._json(motor.datos(linea if linea in motor.lineas else None))
+                linea = linea if linea in motor.lineas else None
+                respuesta = motor.datos(linea)
+                # Con el plan, la respuesta guardada 1 s comparte la lista de vehículos y cambia solo plan.edad_s (en
+                # pasos de PASO_EDAD_S): un cuerpo serializado y comprimido por paso, no por petición (#529)
+                plan = respuesta.get('plan')
+                cod = codificadas.obtener(('datos', linea), respuesta.get('vehiculos'), respuesta,
+                                          (respuesta.get('ronda'), respuesta.get('reloj_utc'),
+                                           plan.get('edad_s') if plan else None)) if plan else respuesta
+                return self._json(cod, cache=rs.CACHE_DIRECTO)
             if url.path == '/api/lineas':
-                return self._json(motor.geojson)
+                return self._fijo('lineas', motor.geojson)
             if url.path == '/gtfs-rt/estado.json':
                 return self._json(motor.estado_feed())
             if url.path in ('/gtfs-rt/trip-updates.pb', '/gtfs-rt/trip-updates.json'):
@@ -1760,10 +1856,14 @@ def crear_manejador(motor, limites=None):
                 self.wfile.write(cuerpo)
                 return None
             if url.path == '/api/rutas':
-                return self._json(motor.catalogo)
+                return self._fijo('rutas', motor.catalogo)
             if url.path == '/api/recorrido':
-                r = motor.recorrido((parse_qs(url.query).get('shape') or [''])[0])
-                return self._json(r if r else {'error': 'recorrido desconocido'}, 200 if r else 404)
+                shape = (parse_qs(url.query).get('shape') or [''])[0]
+                r = motor.recorrido(shape)
+                if not r:
+                    return self._json({'error': 'recorrido desconocido'}, 404)
+                # el mismo trazado mientras no cambie el GTFS (solo los que existen: no se guardan inventados)
+                return self._fijo(('recorrido', shape), getattr(motor, 'gtfs', None), r)
             if url.path == '/salud':
                 seguidos = getattr(motor, 'fallos_bucle_seguidos', 0)
                 ok = (motor.modo != 'vivo' or (motor.ultima_ronda_ok and
