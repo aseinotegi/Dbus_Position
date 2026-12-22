@@ -328,19 +328,19 @@ con `?v=`, por su extensión; todo lo demás sale `DYNAMIC`, también el fondo, 
 **Principio: el servidor decide cuánto se guarda y la regla solo dice dónde se puede guardar.** Cada regla tiene
 una lista cerrada de rutas exactas de `gipuzkoa.garaiz.eus` (nunca `/api/*` ni `grabacion`), «Eligible for cache» y
 Edge TTL «Use cache-control header if present, bypass cache if not». Así, con el `no-store` de hoy, la regla no
-guarda nada (`cf-cache-status: BYPASS`). Empieza a guardar cuando el servidor manda `Cache-Control` público (#529).
+guarda nada (`cf-cache-status: BYPASS`). Empieza a guardar cuando el servidor manda `Cache-Control` público (#529, PR #533).
 En el plan gratuito el TTL fijo del panel no baja de un mínimo de horas, según la documentación de Cloudflare.
 Por eso los 5 s del directo los pone el servidor.
 
 | Regla | Expresión | Cuándo ponerla |
 | --- | --- | --- |
-| Directo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path eq "/api/datos")` | Cuando el servidor mande `s-maxage=5` solo en los 200 (#529) y la app corrija su reloj con la cabecera `Age` (abajo) |
-| Fijo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path in {"/api/lineas" "/api/rutas" "/api/recorrido" "/api/plan/paradas" "/api/plan/lineas" "/api/plan/linea" "/api/plan/vias" "/api/plan/bidegorris"})`, **lista a confirmar con #529** | Cuando se despliegue #529 |
-| Fondo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path eq "/fondo/gipuzkoa.pmtiles")` | Cuando el servidor sirva el fichero entero sin `Range` (abajo) |
+| Directo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path eq "/api/datos")` | Cuando esté en producción #533 (`public, max-age=0, s-maxage=5`) y la app corrija su reloj con la cabecera `Age` (abajo) |
+| Fijo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path in {"/api/lineas" "/api/rutas" "/api/recorrido" "/api/plan/paradas" "/api/plan/lineas" "/api/plan/estaciones" "/api/plan/vias" "/api/plan/bidegorris"})`, la lista de backend en #533: una hora (las tres primeras con `ETag`, y vías y bidegorris) o hasta la medianoche de Madrid (paradas, líneas y estaciones) | Cuando esté en producción #533 |
+| Fondo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path eq "/fondo/gipuzkoa.pmtiles")` | Cuando esté en producción #533, que sirve el fichero entero sin `Range` (abajo) |
 
 **Nunca en una regla**: `/api/cercanas`, `/api/plan/planificar`, `/api/plan/lugares` (llevan la ubicación o lo que
 busca la persona), `/api/plan/favoritas` (sus favoritos), ni lo que cambia en cada consulta (`/api/parada`,
-`/api/plan/parada`, `/api/plan/tramo`, `/api/plan/bici`, `/api/plan/vehiculos`, `/salud`, `/api/analitica`,
+`/api/plan/parada`, `/api/plan/linea` (lleva las próximas salidas), `/api/plan/tramo`, `/api/plan/bici`, `/api/plan/vehiculos`, `/salud`, `/api/analitica`,
 `/gtfs-rt/*`). Añadir un parámetro de ubicación a una ruta de la lista obliga a sacarla antes de la regla.
 
 **Comprobar** (dos veces seguidas; el `HIT` es por centro de datos de Cloudflare). Las cabeceras `no-cache` imitan
@@ -355,22 +355,22 @@ curl -s -o /dev/null -D - 'https://gipuzkoa.garaiz.eus/api/cercanas?lat=43.32&lo
 ```
 
 Lo esperado es la segunda respuesta en `HIT` (directo con `age` ≤ 5; fondo `206`) y `/api/cercanas` en `DYNAMIC`.
-Antes de #529, `BYPASS` en lo de la lista: quiere decir que la regla se aplica y que el servidor aún no deja guardar.
+Antes de #533, `BYPASS` en lo de la lista: quiere decir que la regla se aplica y que el servidor aún no deja guardar.
 Después, abrir la app con los datos del móvil: buses, fondo del mapa y Cerca.
 
 **Deshacer**: desactivar la regla con su interruptor en Cache Rules (o borrarla) y después Caching → Configuration
 → Purge Cache → Custom Purge con la URL (o Purge Everything, que solo cuesta unos segundos de peticiones extra a la
-Raspberry). Sin purgar, lo guardado caduca solo: 5 s el directo, un día el fondo.
+Raspberry). Sin purgar, lo guardado caduca solo: 5 s el directo, como mucho una hora lo fijo y un día el fondo.
 
 **Riesgos y condiciones**
 - **Reloj de la app**: el directo guardado llega hasta 5 s viejo y la app pone su hora con `reloj_utc` más lo que ha
   pasado desde que llegó. Sin corregirlo, la edad de las posiciones y el movimiento de los buses irían hasta 5 s
   atrasados. La corrección es sumar la cabecera `Age`, que Cloudflare manda en cada `HIT` (frontend). 5 s, no 10.
 - **Errores guardados**: si un 503 «ocupado» o un 429 saliera con `Cache-Control` público, todos los que usan ese
-  centro de datos lo verían 5 s. El servidor marca público solo los 200 (#529).
+  centro de datos lo verían 5 s. El servidor marca público solo los 200 y los 304 (#533).
 - **Fondo sin `Range`**: cuando Cloudflare no tiene el fondo, pide el fichero entero al origen (según su
-  documentación; sin comprobar aquí). Hoy el mapa contesta 416 sin `Range` y la regla rompería el fondo, así que el
-  servidor tiene que servir el fichero entero (unos 22 MB, por trozos y no en memoria) antes de la regla. Tras la
+  documentación; sin comprobar aquí). Hasta #533 el mapa contesta 416 sin `Range` y la regla rompería el fondo; #533 sirve el fichero entero (200,
+  unos 22 MB), así que la regla va después de que #533 esté en producción. Tras la
   regeneración semanal, el borde sirve el viejo hasta un día. La biblioteca PMTiles lo nota por la `ETag` y recarga.
   Se puede purgar esa URL.
 - **Límites por IP**: un `HIT` no llega a la Raspberry ni gasta el cupo de nadie, así que hay menos 429 para quien
@@ -420,7 +420,7 @@ https://gipuzkoa.garaiz.eus/salud`. Corta la app pública unos segundos.
 
 **Medir si mejora**: repetir el workflow «Prueba de carga» (#526) con los mismos escalones que el 22/12 (20
 máquinas, escalones `2,5,10`, 120 s) y, a la vez, `--solo-vigilar` en la Raspberry y la subida por el cable con los
-contadores. Hacerlo **antes** de que se desplieguen #529 o las reglas de caché, o no se sabrá qué mejoró. El wifi no
+contadores. Hacerlo **antes** de que se desplieguen #533 o las reglas de caché, o no se sabrá qué mejoró. El wifi no
 llegó a ser el cuello de botella (40 Mbit/s de media y picos de 77 con 190 personas, sin errores). El límite de unas
 200–250 personas es el núcleo del mapa, así que lo esperable es menos variación (peor 5 %) y más margen de subida,
 no más personas.
