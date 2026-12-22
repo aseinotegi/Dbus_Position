@@ -18,8 +18,9 @@ from ..ingesta.servicios import ESQUEMAS
 
 TABLAS = ('posiciones', 'previsiones', 'alertas', 'gtfs_versiones', 'consultas')
 # Qué viajes salen en cada lectura del feed de previsiones (#537), para los servicios cuyo tiempo real lo usa: Renfe
-# publica solo la estación siguiente y sin esto no se distingue «no ha cambiado nada» de «ya no da este tren».
-CON_VIAJES_VISTOS = ('renfe',)
+# publica solo la estación siguiente y sin esto no se distingue «no ha cambiado nada» de «ya no da este tren»; con
+# Renfe y Euskotren, además, la edad del dato es desde la última vez que el operador dio el viaje (#537 D).
+CON_VIAJES_VISTOS = ('renfe', 'euskotren')
 # Un viaje que vuelve a salir antes de HUECO_VISTO alarga su tramo; después, abre otro. No más que el CADUCA de quien
 # lo lee (Renfe: 2 min): así un hueco que se une nunca habría caducado y repetir un instante pasado da lo mismo.
 HUECO_VISTO = timedelta(minutes=2)

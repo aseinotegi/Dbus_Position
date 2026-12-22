@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.104.2] · 22/12/2026 · La API dice cuánto hace que llegó el dato de cada tren
+
+**Qué cambia:** por ahora nada visible.
+- Cada paso en directo de una parada lleva su edad, `edad_s`: cuánto hace que Renfe o Euskotren dieron ese tren por última vez.
+- Cada tren del mapa lleva además la edad de su previsión, `edad_prevision_s`.
+
+**Por qué:** es el dato que necesita la app para dejar de llamar «directo» a un dato viejo (orden #537, punto D). La parte visible llega en la siguiente versión.
+
 ## [0.104.1] · 22/12/2026 · Un tren de Renfe que deja de aparecer ya no sigue «en directo»
 
 **Qué cambia:**

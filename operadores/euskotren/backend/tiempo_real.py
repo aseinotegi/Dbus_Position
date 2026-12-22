@@ -5,14 +5,15 @@ Euskotren no publica posiciones, pero sí la hora prevista de llegada y salida e
 
 Solo se guardan los cambios de cada previsión, así que una previsión sigue vigente mientras no la sustituya otra,
 siempre que el operador siga publicando (consulta correcta en los últimos ``FEED_VIVO``) y el tren no haya
-terminado (su última hora prevista no ha pasado).
+terminado (su última hora prevista no ha pasado). ``edad_s`` cuenta desde la última lectura del feed en que salió
+el viaje (``viajes_vistos``, #537 D), no desde su último cambio; sin registro (datos de antes), desde el último cambio.
 """
 
 from __future__ import annotations
 
 from datetime import timedelta
 
-from plataforma.tiempo_real.previsto import TERMINADO, feed_vivo
+from plataforma.tiempo_real.previsto import TERMINADO, edad_s, feed_vivo, viajes_vistos
 
 CARPETAS = ('euskotren',)
 ORIGEN = 'Euskotren en tiempo real'
@@ -39,10 +40,11 @@ def previsiones(con, ahora, gtfs=None):
             v['recibido'] = recibido
             if retraso is not None:
                 v['retraso_s'] = int(retraso)
+    vistos = viajes_vistos(con, ESQUEMA, ahora, ahora - HISTORIA) if viajes else {}
     salida = {}
     for trip, v in viajes.items():
         if v['fin'] is not None and v['fin'] < ahora - TERMINADO:
             continue                                    # ya terminó
         salida[trip] = {'retraso_s': v['retraso_s'], 'paradas': v['paradas'], 'origen': ORIGEN,
-                        'edad_s': round((ahora - v['recibido']).total_seconds())}
+                        'edad_s': edad_s(ahora, v['recibido'], vistos.get(trip))}
     return salida

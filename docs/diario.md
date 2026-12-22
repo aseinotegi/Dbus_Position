@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — La API dice cuánto hace que llegó el dato de cada tren (0.104.2, #542)
+
+- **#537 D API / #542 (0.104.2).** backend-datos.
+  - `edad_s` en los pasos con tiempo real de `/api/plan/parada` (`null` en los de horario) y `edad_prevision_s` en `/api/plan/vehiculos`.
+  - Renfe y Euskotren cuentan desde la última lectura en que salió el tren (`viajes_vistos`), no desde el último cambio de la previsión. Euskotren entra en los vistos solo para la edad: no caduca trenes.
+  - La trampa de las lecturas sin cambios se descarta con datos. Un contenido idéntico byte a byte quiere decir que el operador no ha generado un fichero nuevo, así que esa edad es real. En 47 lecturas de Renfe hubo 48 versiones distintas.
+  - Contrato v1 con campos añadidos y sin migración. El filtro de la base de experimentos (#541) ya cubre la tabla en cualquier esquema.
+  - Seis pruebas; «Falla antes del arreglo» en verde (ejecución 51130516189).
+
 ## 22/12/2026 — Un tren de Renfe que deja de aparecer ya no sigue «en directo» (0.104.1, #538)
 
 - **#537 C / #538 (0.104.1), orden de la dirección.** backend-datos.

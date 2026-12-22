@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from plataforma.tiempo_real.previsto import TERMINADO, ultima_consulta, viajes_vistos
+from plataforma.tiempo_real.previsto import TERMINADO, edad_s, ultima_consulta, viajes_vistos
 
 CARPETAS = ('renfe-cercanias', 'renfe-media')
 ORIGEN = 'Renfe en tiempo real'
@@ -61,5 +61,5 @@ def previsiones(con, ahora, gtfs=None):
             continue
         salida[trip] = {'retraso_s': v['retraso_s'], 'paradas': v['paradas'], 'referencia': v['referencia'],
                         'origen': ORIGEN,
-                        'edad_s': round((ahora - v['recibido']).total_seconds())}
+                        'edad_s': edad_s(ahora, v['recibido'], visto)}        # desde que salió por última vez
     return salida

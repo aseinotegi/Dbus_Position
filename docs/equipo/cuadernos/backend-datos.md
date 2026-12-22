@@ -7,12 +7,12 @@ o issue.
 - **Capas de OSM sin Overpass (#226)**: vías y bidegorris salen del extracto semanal de Geofabrik (`planificador/osm.py`;
   Overpass nos vetó la IP, director 13/12/2026), con `datos_osm_utc` junto a `generado_utc`.
 - **Nombre hacia fuera (#276)**: toda petición nueva a terceros importa `USER_AGENT` de `comun/identidad.py`.
-- **Plan del navegador (#326, #350, #358)**: `--plan-dibujo` (`MAPA_PLAN_DIBUJO`) y `MAPA_PLAN_V2` (`abc`/`V1`-`V3`);
-  vacío u otro valor = byte a byte lo de antes. Contrato en el README de Dbus; semáforos se leen una vez por proceso.
-- **Trenes que desaparecen del feed (#537)**: `renfe.viajes_vistos` (esquema v2, solo Renfe: `CON_VIAJES_VISTOS`)
+- **Plan del navegador (#326, #358)**: `MAPA_PLAN_DIBUJO`, `MAPA_PLAN_V2`; vacío = byte a byte lo de antes.
+- **Trenes que desaparecen del feed (#537)**: `renfe.viajes_vistos` (esquema v2, `CON_VIAJES_VISTOS`)
   guarda tramos de presencia de cada viaje en TripUpdates, escritos en la misma transacción que las previsiones.
   `renfe.previsiones` quita el tren cuyo último «visto» es > 2 min anterior a la última consulta «ok» (no a `ahora`:
   sin lecturas nuevas no caduca). Viaje sin tramos (datos de antes) = como antes. El GPS no cuenta como visto.
+- **Edad del dato (#537 D)**: `aplicar` guarda `dato_ts` y la API resta al responder; Euskotren, vistos solo para edad.
 - **Festivos (#494)**: «qué service_id circulan un día» sale **solo** de `festivos.servicios_del_dia`
   (`red_de_transporte/festivos.py`), que usan `red_multimodal/gtfs.py` (red de «Ir», horarios, fichas) y
   `GtfsEstatico` (llegadas de Dbus). Festivo oficial sin marcar por el operador → servicio de domingo y

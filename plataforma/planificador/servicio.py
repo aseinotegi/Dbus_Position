@@ -395,7 +395,8 @@ class Servicio:
         ahora_s = local.hour * 3600 + local.minute * 60 + local.second
         incoherentes = []
         trenes = (vehiculos_mod.con_gps(red_prevista, filas_gps, ahora, ahora_s)
-                  + vehiculos_mod.estimados(red_prevista, ahora_s, self._geometrias[1], incoherentes=incoherentes))
+                  + vehiculos_mod.estimados(red_prevista, ahora_s, self._geometrias[1], incoherentes=incoherentes,
+                                            ahora=ahora))
         if incoherentes:
             log(f'Viajes incoherentes saltados: {len(incoherentes)}; p. ej. {incoherentes[0][0]}:{str(incoherentes[0][1])[:60]}')
         self.incoherentes = (len(incoherentes), self.incoherentes[1] + 1 if incoherentes else 0)
