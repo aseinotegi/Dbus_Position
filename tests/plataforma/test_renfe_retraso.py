@@ -12,14 +12,22 @@ from plataforma.tiempo_real import previsto
 from tests.plataforma.test_planificador import H, red_prueba
 
 
+class _Cursor(list):
+    def fetchone(self):
+        return self[0] if self else None
+
+
 class ConFalsa:
-    """Conexión que devuelve las filas de ``renfe.previsiones`` (o ``euskotren.previsiones``) ya elegidas."""
+    """Conexión que devuelve las filas de ``renfe.previsiones`` (o ``euskotren.previsiones``) ya elegidas; sin
+    tabla ``viajes_vistos`` (#537), como una base de antes de la versión 2."""
 
     def __init__(self, filas):
         self.filas = filas
 
     def execute(self, sql, params=None):
-        return iter(self.filas)
+        if 'to_regclass' in str(sql):
+            return _Cursor([(None,)])
+        return _Cursor(self.filas)
 
 
 class TestRetrasoRenfe(unittest.TestCase):
@@ -33,7 +41,7 @@ class TestRetrasoRenfe(unittest.TestCase):
 
     def renfe(self, filas):
         from operadores.renfe.backend import tiempo_real as renfe
-        with mock.patch.object(renfe, 'feed_vivo', return_value=True):
+        with mock.patch.object(renfe, 'ultima_consulta', return_value=self.ahora):
             return renfe.previsiones(ConFalsa(filas), self.ahora)
 
     def viaje(self, red, vid):

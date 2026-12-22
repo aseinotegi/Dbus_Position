@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 
@@ -59,6 +60,14 @@ def color_linea(c):
     except ValueError:
         return None
     return None if 0.299 * r + 0.587 * g + 0.114 * b > 215 else '#' + c.upper()
+
+
+def edad_dato(paso, ahora_ts):
+    """Segundos desde el último dato del operador sobre el viaje de un paso (#537 D): Renfe y Euskotren, desde la
+    última lectura del feed en que salió; Dbus, desde su último GPS. None en los pasos de horario."""
+    if not paso.get('tiempo_real') or paso.get('dato_ts') is None:
+        return None
+    return max(0, round(ahora_ts - paso['dato_ts']))
 
 
 def punto(red, pid, lat=None, lon=None, texto=None):
@@ -275,6 +284,7 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         if r is None:
             raise HTTPException(404, 'Parada desconocida')
         p, grupos, ahora_s = r
+        ahora_ts = time.time()
         return {'id': id, 'nombre': p['nombre'], 'municipio': p.get('municipio'),
                 'operador': operador_texto(p['operador']), 'hora_local': hhmm(ahora_s)[:5],
                 'lineas': [{'linea': g['linea'], 'destino': g['destino'], 'operador': operador_texto(g['operador']),
@@ -286,6 +296,9 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
                                        'hora': lineas_mod.hhmm(x['salida_s']), 'programada': lineas_mod.hhmm(x['programada_s']),
                                        'retraso_s': x['salida_s'] - x['programada_s'],
                                        'tiempo_real': bool(x['tiempo_real']),
+                                       # s desde el último dato del operador sobre ese viaje; None sin tiempo real
+                                       # (#537 D), calculados al responder: las previsiones se refrescan cada 30 s
+                                       'edad_s': edad_dato(x, ahora_ts),
                                        'pasando': bool(x.get('pasando')), 'viaje': x.get('viaje'),
                                        'posicion': bool(x['tiempo_real'])} for x in g['pasos']],
                             # festivo que el operador no marca: horario de domingo, estimado (#494)

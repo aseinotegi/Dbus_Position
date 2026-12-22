@@ -5,7 +5,9 @@ Cada operador que tiene tiempo real aporta ``operadores/<operador>/backend/tiemp
 - ``CARPETAS``: las carpetas de la red multimodal a las que se aplica (p. ej. Renfe: Cercanías y Media Distancia);
 - ``previsiones(con, ahora) -> {trip_id: previsión}``, donde una previsión es
   ``{'retraso_s': s, 'paradas': {stop_id: (llegada_utc, salida_utc)}, 'referencia': stop_id, 'origen': texto,
-  'edad_s': s}``.
+  'edad_s': s}``. ``edad_s``: segundos, en ``ahora``, desde el último dato del operador sobre ese viaje (Renfe y
+  Euskotren: la última lectura del feed en que salió, de ``viajes_vistos``; Dbus: su último GPS). ``aplicar`` lo
+  guarda como instante (``dato_ts``, epoch UTC) para que la API calcule la edad al responder (#537 D).
   Si una parada tiene hora prevista se usa esa; si no, la programada + ``retraso_s``. ``retraso_s`` ``None`` es «el
   operador no lo publicó» (nunca se convierte en 0): se calcula con la hora prevista de la estación ``referencia``
   (opcional; si falta, la última del viaje con hora) menos la programada y, sin ninguna, el viaje queda con
@@ -39,13 +41,44 @@ TERMINADO = timedelta(minutes=5)         # un viaje cuya última hora prevista y
 MAX_RETRASO_S = 2 * 3600                 # por defecto: más es un viaje que el vehículo ya no hace (#515)
 
 
-def feed_vivo(con, esquema, ahora, feed='previsiones'):
-    """¿Hubo una consulta correcta de ese feed en los últimos FEED_VIVO? (los cambios se guardan solo si cambian)."""
+def ultima_consulta(con, esquema, ahora, feed='previsiones'):
+    """Instante de la última consulta correcta de ese feed en los últimos FEED_VIVO, o ``None``.
+
+    El recolector solo apunta una consulta «ok» cuando el contenido cambió y ya se guardó (también los viajes vistos
+    en ``viajes_vistos``, #537): es la última lectura del feed que se puede comparar con lo guardado."""
     from psycopg import sql
-    ultima = con.execute(sql.SQL('''SELECT max(recepcion_utc) FROM {}.consultas
+    return con.execute(sql.SQL('''SELECT max(recepcion_utc) FROM {}.consultas
         WHERE feed = %s AND estado = 'ok' AND recepcion_utc <= %s AND recepcion_utc > %s''').format(
         sql.Identifier(esquema)), (feed, ahora, ahora - FEED_VIVO)).fetchone()[0]
-    return ultima is not None
+
+
+def feed_vivo(con, esquema, ahora, feed='previsiones'):
+    """¿Hubo una consulta correcta de ese feed en los últimos FEED_VIVO? (los cambios se guardan solo si cambian)."""
+    return ultima_consulta(con, esquema, ahora, feed) is not None
+
+
+def edad_s(ahora, recibido, visto=None):
+    """Segundos desde el último dato del operador sobre un viaje: el más reciente entre su último cambio
+    (``recibido``) y la última lectura en que salió (``visto``, de ``viajes_vistos``), sin pasar de ``ahora`` (#537 D).
+
+    Una lectura correcta sin cambios (304 o el mismo contenido) no avanza ninguno de los dos: el operador no ha
+    vuelto a generar el fichero, así que su dato sí es así de viejo."""
+    ultimo = min(max(recibido, visto) if visto is not None else recibido, ahora)
+    return round((ahora - ultimo).total_seconds())
+
+
+def viajes_vistos(con, esquema, ahora, desde):
+    """{viaje_id: último instante en que salió en el feed de previsiones}, mirando lo visto entre ``desde`` y
+    ``ahora`` (#537). Un tramo que empezó después de ``ahora`` no cuenta (repeticiones del pasado); uno que sigue
+    después de ``ahora`` da un instante posterior, que es «visto». Un viaje sin tramos no se registró (datos de antes
+    de la versión 2 del esquema): quien lo use debe tratarlo como antes, no como desaparecido. Sin la tabla (base
+    sin migrar, copia antigua), ``{}``: sin un error que deje al operador sin tiempo real."""
+    from psycopg import sql
+    if con.execute('SELECT to_regclass(%s)', (f'{esquema}.viajes_vistos',)).fetchone()[0] is None:
+        return {}
+    return dict(con.execute(sql.SQL('''SELECT viaje_id, max(ultima_vista_utc) FROM {}.viajes_vistos
+        WHERE primera_vista_utc <= %s AND ultima_vista_utc > %s GROUP BY viaje_id''').format(
+        sql.Identifier(esquema)), (ahora, desde)))
 
 
 def proveedores():
@@ -138,7 +171,8 @@ def aplicar(red, previsiones, ahora):
                 salidas[i] = max(salidas[i], llegadas[i])
             nuevo = dict(v, llegadas=llegadas, salidas=salidas, llegadas_prog=v['llegadas'],
                          salidas_prog=v['salidas'], tiempo_real=p.get('origen', 'tiempo real'),
-                         retraso_s=retraso, edad_s=p.get('edad_s'))
+                         retraso_s=retraso, edad_s=p.get('edad_s'),
+                         dato_ts=(ahora.timestamp() - p['edad_s']) if p.get('edad_s') is not None else None)
             if 'pasadas' in p:              # con GPS: la última parada que un GPS ya dejó atrás (-1 si ninguna)
                 pasadas = set(p['pasadas'])
                 nuevo['confirmado_hasta'] = max((i for i, pid in enumerate(pat['paradas'])

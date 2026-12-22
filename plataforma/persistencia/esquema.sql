@@ -46,3 +46,13 @@ CREATE TABLE IF NOT EXISTS version_esquema (
     version INTEGER PRIMARY KEY, aplicada_utc TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 INSERT INTO version_esquema(version) VALUES (1) ON CONFLICT DO NOTHING;
+-- Versión 2 (#537). Solo añade: nada de la versión 1 cambia. Qué viajes salen en cada lectura del feed de
+-- previsiones, aunque no cambie nada (previsiones solo guarda cambios): un tramo por viaje mientras siga saliendo
+-- sin huecos de más de 2 min. Lo escribe el recolector en la misma transacción que las previsiones (hoy, Renfe).
+CREATE TABLE IF NOT EXISTS viajes_vistos (
+    operador TEXT NOT NULL, viaje_id TEXT NOT NULL,
+    primera_vista_utc TIMESTAMPTZ NOT NULL, ultima_vista_utc TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (operador, viaje_id, primera_vista_utc)
+);
+CREATE INDEX IF NOT EXISTS viajes_vistos_t ON viajes_vistos(ultima_vista_utc DESC, viaje_id);
+INSERT INTO version_esquema(version) VALUES (2) ON CONFLICT DO NOTHING;

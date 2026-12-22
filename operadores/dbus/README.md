@@ -127,6 +127,19 @@ python -m operadores.dbus mapa --origen postgres --lineas todas
 python -m operadores.dbus mapa --origen postgres --lineas todas --simular "2026-11-30 07:30" --ritmo 10
 ```
 
+### Edad del dato de los trenes en `/api/plan/parada` y `/api/plan/vehiculos` (#537 D)
+
+Campos añadidos al contrato `v1` (los clientes que no los lean siguen igual):
+
+- `/api/plan/parada`: cada paso lleva `edad_s`, en segundos al responder, desde el último dato del operador sobre ese
+  viaje. Renfe y Euskotren: la última lectura de su feed en que salió el viaje (`viajes_vistos`). Dbus: su último
+  GPS. `null` en los pasos de horario (`tiempo_real` false).
+- `/api/plan/vehiculos`: cada tren lleva `edad_prevision_s`, la misma edad para la hora prevista, en el instante de
+  `instante_utc`. `edad_s` sigue siendo la del GPS. `null` sin tiempo real.
+
+Si el feed del operador no cambia (304 o el mismo contenido), la edad sigue creciendo: el operador no ha generado
+un fichero nuevo. Un tren de Renfe que deja de salir en su feed pasa a horario a los 2 min (#538).
+
 ## Análisis diario y margen de confianza (`dbus-analisis`)
 
 Cada día a las 04:30 (`ANALISIS_HORA`), con los últimos 14 días (`ANALISIS_DIAS`):

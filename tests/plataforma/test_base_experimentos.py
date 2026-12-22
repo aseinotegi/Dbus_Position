@@ -475,6 +475,13 @@ class SQLExperimentos(unittest.TestCase):
             con.execute('CREATE TABLE previsiones (viaje_id text, recepcion_utc timestamptz, llegada_utc timestamptz)')
             con.execute('CREATE TABLE previsiones_actuales (viaje_id text)')
             con.execute('CREATE TABLE otra (momento timestamptz)')
+            # Como renfe.viajes_vistos (#537): un tramo por viaje mientras sale en el feed
+            con.execute('CREATE TABLE viajes_vistos (operador text, viaje_id text, '
+                        'primera_vista_utc timestamptz, ultima_vista_utc timestamptz)')
+            con.execute('INSERT INTO viajes_vistos VALUES (%s, %s, %s, %s), (%s, %s, %s, %s), (%s, %s, %s, %s)',
+                        ('renfe', 'antes', t(antes, 23, 50), t(antes, 23, 59, 59),
+                         'renfe', 'cruza', t(antes, 23, 58), t(cls.DIA, 0, 1),       # termina ya en el día reservado
+                         'renfe', 'despues', t(despues, 0), t(despues, 0, 5)))
             # Como legado_dbus: fechas ISO en UTC guardadas como texto, alguna ilegible
             con.execute(f'CREATE TABLE {cls.ESQUEMA}.legado (id text, gps_utc text, hecha_utc text, nota text)')
             u = dt.timezone.utc
@@ -518,7 +525,12 @@ class SQLExperimentos(unittest.TestCase):
         quedan = {r[0] for r in self.filas('vehiculo_id FROM posiciones')}
         self.assertEqual(quedan, {str(i) for i, (_, _, quitar) in enumerate(self.posiciones) if not quitar})
         self.assertEqual([r[0] for r in self.filas('viaje_id FROM previsiones')], ['b'])
-        self.assertEqual(self.quitadas, 4 + 4)
+        self.assertEqual(self.quitadas, 4 + 4 + 1)
+
+    def test_quita_los_tramos_de_viajes_vistos_que_tocan_el_dia_reservado(self):
+        self.assertEqual({r[0] for r in self.filas('viaje_id FROM viajes_vistos')}, {'antes', 'despues'})
+        self.assertNotIn(f'{self.ESQUEMA}.viajes_vistos.primera_vista_utc', self.sin_filtrar)
+        self.assertNotIn(f'{self.ESQUEMA}.viajes_vistos.ultima_vista_utc', self.sin_filtrar)
 
     def test_quita_tambien_las_fechas_en_texto_del_legado(self):
         quedan = {r[0] for r in self.filas('id FROM legado')}

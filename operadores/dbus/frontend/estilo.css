@@ -1660,3 +1660,8 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 @media (max-width: 899px) {     /* #511: con la hoja entera, los botones del mapa (créditos, ⌖) no se montan sobre ella */
   .zona-mapa:has(.hoja-buses.viajando[data-abierta="true"] :is(#adv-hora-menu, #adv-ruta-menu)[open]) :is(.leaflet-control-container, .controles) { visibility: hidden; }
 }
+/* #535: la ficha abierta con lo último viejo (sin red, móvil bloqueado): horas de reloj en gris, como Cerca, y de cuándo es */
+.parada-card.viejo .llegadas .min, .parada-card.viejo .llegadas .min * { color: var(--suave); }
+.parada-card .ficha-viejo { margin: 6px 0 0; }
+/* #537 D: dato del operador de 60 s o más, «hace N min» en gris como el horario (no lleva el punto verde de «en directo») */
+.etq-edad { color: var(--suave) !important; font-weight: 600 !important; }

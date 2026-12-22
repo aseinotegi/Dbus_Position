@@ -4,6 +4,44 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.104.3] · 22/12/2026 · Los trenes dicen de cuándo es su dato y dejan de decir «en directo» si es viejo
+
+**Qué cambia:**
+- En las fichas de parada y estación, en Cerca y en Tus paradas, un tren de Renfe o Euskotren cuyo dato tiene 60 s o más ya no pone «en directo» ni «con retraso». Pone «hace 1 min», «hace 2 min»…, en gris.
+- Con la ficha abierta, esa edad sigue contando aunque no llegue nada nuevo.
+- En la ficha del tren, la puntualidad dice de cuándo es si es vieja, y «Posición GPS de hace N min» avanza con el reloj.
+- Lo que es solo horario sigue poniendo «horario».
+
+**Por qué:** un dato que ya no se renueva no debe presentarse como de ahora (orden #537, punto D).
+
+## [0.104.2] · 22/12/2026 · La API dice cuánto hace que llegó el dato de cada tren
+
+**Qué cambia:** por ahora nada visible.
+- Cada paso en directo de una parada lleva su edad, `edad_s`: cuánto hace que Renfe o Euskotren dieron ese tren por última vez.
+- Cada tren del mapa lleva además la edad de su previsión, `edad_prevision_s`.
+
+**Por qué:** es el dato que necesita la app para dejar de llamar «directo» a un dato viejo (orden #537, punto D). La parte visible llega en la siguiente versión.
+
+## [0.104.1] · 22/12/2026 · Un tren de Renfe que deja de aparecer ya no sigue «en directo»
+
+**Qué cambia:**
+- Si Renfe deja de dar un tren en su feed, a los 2 minutos la app pasa a mostrar su horario con «Sin dato de puntualidad», en vez de seguir anunciándolo en directo con un retraso que ya nadie confirma. Si el tren vuelve a aparecer, recupera el directo.
+- Si se cae el feed entero de Renfe, la app hace lo mismo que hasta ahora.
+
+**Por qué:** el 22/12, un tren que iba con 42 minutos de retraso desapareció del feed de Renfe y la app lo seguía dando en directo (orden #537, punto C). En 16 minutos de feed real se vieron 2 casos así, los dos al llegar a su final con retraso.
+
+## [0.104.0] · 22/12/2026 · Las fichas de parada y estación se actualizan solas
+
+**Qué cambia:**
+- Con la ficha de una parada o estación abierta, los tiempos se ponen al día solos cada 30 s y los minutos de lo que va en directo bajan con el reloj. Ya no hace falta cerrarla y volver a abrirla.
+- Lo que es solo horario no hace cuenta atrás ni aparenta ir en directo.
+- Al volver a la app (por ejemplo, al desbloquear el móvil) o al recuperar la conexión, la ficha se pone al día al momento. Si el dato tiene más de 45 s, cada fila enseña su hora de reloj y una línea dice de cuándo es el dato.
+- La ficha de un tren también se actualiza con cada dato nuevo.
+
+**Por qué:** quien espera en la parada deja la ficha abierta y la mira cada poco. Si no cambia, la app parece parada o da un tiempo viejo (orden #535).
+
+**Coste:** con la ficha abierta y a la vista, unos 3 KB por minuto, cuando la app ya descarga unos 125 KB por minuto del directo. Con la ficha cerrada o la app en segundo plano no pide nada.
+
 ## [0.103.4] · 22/12/2026 · El mapa aguanta más gente: datos comprimidos, guardados y un tope propio para «Ir»
 
 **Qué cambia:**

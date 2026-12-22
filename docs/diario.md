@@ -7,6 +7,49 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Los trenes dicen de cuándo es su dato y dejan de decir «en directo» si es viejo (0.104.3, #543)
+
+- **#537 D / #543 (0.104.3).** frontend-fichas.
+  - Usa `edad_s` y `edad_prevision_s` de #542. Por debajo de 60 s, como hasta ahora; desde 60 s, «hace N min» en gris y sin «directo». Renfe pasa a horario a los 2 min en el servidor (#538). Euskotren no caduca: sigue con la edad a la vista.
+  - Sin textos nuevos.
+  - Tres pruebas en Node; «Falla antes del arreglo» en verde (ejecución 51139047934).
+  - El humo se hizo con respuestas reales de producción y las edades añadidas a mano, porque producción aún no daba los campos. Hay que comprobar con datos reales tras el despliegue si Renfe ronda a menudo los 60 s.
+
+## 22/12/2026 — La API dice cuánto hace que llegó el dato de cada tren (0.104.2, #542)
+
+- **#537 D API / #542 (0.104.2).** backend-datos.
+  - `edad_s` en los pasos con tiempo real de `/api/plan/parada` (`null` en los de horario) y `edad_prevision_s` en `/api/plan/vehiculos`.
+  - Renfe y Euskotren cuentan desde la última lectura en que salió el tren (`viajes_vistos`), no desde el último cambio de la previsión. Euskotren entra en los vistos solo para la edad: no caduca trenes.
+  - La trampa de las lecturas sin cambios se descarta con datos. Un contenido idéntico byte a byte quiere decir que el operador no ha generado un fichero nuevo, así que esa edad es real. En 47 lecturas de Renfe hubo 48 versiones distintas.
+  - Contrato v1 con campos añadidos y sin migración. El filtro de la base de experimentos (#541) ya cubre la tabla en cualquier esquema.
+  - Seis pruebas; «Falla antes del arreglo» en verde (ejecución 51130516189).
+
+## 22/12/2026 — Un tren de Renfe que deja de aparecer ya no sigue «en directo» (0.104.1, #538)
+
+- **#537 C / #538 (0.104.1), orden de la dirección.** backend-datos.
+  - Tabla nueva y aditiva `renfe.viajes_vistos` (esquema v2). La v1 no cambia ni un byte y hay prueba de migración desde la v1 con datos.
+  - El recolector anota en cada lectura cuándo empieza y cuándo deja de verse cada tren, en la misma transacción que las previsiones.
+  - Un tren que lleva más de 2 min sin aparecer, contando desde la última consulta correcta, pasa a horario. El GPS no cuenta como «visto».
+  - Tres pruebas sobre PostgreSQL; «Falla antes del arreglo» en verde (ejecución 51110326866).
+  - Feed real: 47 lecturas, 12 trenes, 2 desaparecen.
+  - Va en el despliegue de las 04:00, justo detrás de la copia verificada, porque cambia la base.
+  - Fallo del agente, anotado en su cuaderno: durante unos 6 min leyó los feeds públicos de Renfe dos veces por segundo.
+- **#537 C / #541, sin versión.** operacion añade `viajes_vistos` a `COLUMNAS_RESERVADAS` de la base de experimentos, con prueba sobre PostgreSQL. No se aplica hasta que el director reinstale `mugituz-experimentos`.
+- **#537 D:** necesita la edad del dato en la API. Primero un PR de backend (`edad_s` desde el último «visto», con cuidado de que una lectura sin cambios también cuente) y después uno de frontend. Umbral propuesto: 60 s.
+- **#537 E:** borrador del mensaje a Renfe en el issue; lo envía el director.
+- **Lección del maestro:** `pgrep -f "esperar-fusionar.sh N"` dentro de un bucle de espera se encuentra a sí mismo y no termina nunca. Hay que esperar por el log o por el PID.
+
+## 22/12/2026 — Las fichas de parada y estación se actualizan solas (0.104.0, #539)
+
+- **#535 / #539 (0.104.0), orden de la dirección.** frontend-fichas.
+  - Diagnóstico: la ficha de parada o estación se pedía una sola vez al abrirla y nada recalculaba la cuenta atrás. La ficha del tren era una foto fija. El bus de Dbus seleccionado sí se actualizaba, con `/api/datos` cada 15 s, el popup rehecho y la petición al volver. «Ir» no se vuelve a pedir solo a propósito.
+  - Arreglo: `fichaviva.js`. Vuelve a pedir cada 30 s con la ficha abierta y a la vista, la cuenta atrás de lo que va en directo baja cada 5 s, se pide al momento con `visibilitychange` y `online`, y por encima de 45 s el dato se marca como viejo (el mismo criterio que Cerca). Se actualiza fila a fila, sin parpadeo.
+  - Cinco pruebas con reloj simulado; «Falla antes del arreglo» en verde (ejecución 51109065199).
+  - Humo con la API real: Dbus, Euskotren, bus seleccionado y pestaña oculta 1 min. Las cuatro comprobaciones del criterio cumplen.
+  - Coste para #519: 2 peticiones por minuto por ficha de Dbus (0,7–1,5 KB comprimidas) y 2 por andén en las estaciones.
+  - Queda: la lista de una pila de paradas no se refresca sola, y en ordenador el popup no se reencaja si cambian las filas. Tanda sin revisor (#473).
+- **#537 B / #540, sin versión.** modelos-investigador. Con 20 días de GPS de la C1, el retraso de Renfe crece por el camino en vez de recuperarse. Copiar el retraso publicado se queda corto lejos de la estación. Un patrón por tramo baja la mediana a 15–30 min de 63 a 41 s y sube el porcentaje a 2 min o menos del 74 al 87 %. No va a producción sin el veredicto del evaluador: el candidato de #527 ya aplica la idea. Franja 8 de 10 por distancia; la propuesta del estratega (franja «15–18 min» desde 10 min) espera la decisión del director en #537.
+
 ## 22/12/2026 — El mapa aguanta más gente: datos comprimidos, guardados y un tope propio para «Ir» (0.103.4, #533)
 
 - **#529 / #533 (0.103.4), carga 1–3.** backend-datos:

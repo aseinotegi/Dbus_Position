@@ -3,6 +3,8 @@
 import { esc, rumboTren } from './util.js';
 import { IMG_VEHICULO, imgVehiculo } from './buses.js';
 import { redDeVias, grafoVias, fundirVias, trenEnVia } from './vias.js';
+import { TIC_FICHA_MS } from './fichaviva.js';
+import { EDAD_VIEJA_S, htmlEdad } from './carga.js';
 
 export const GRUPOS_TREN = ['euskotren', 'renfe'];
 export const REFRESCO_TRENES_MS = 30000;
@@ -17,6 +19,7 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
       const r = await fetch('/api/plan/vehiculos');
       if (!r.ok) return;
       estado.trenes = (await r.json()).vehiculos || [];
+      estado.trenesT = Date.now();            // las edades de la respuesta son de ahora: en la ficha abierta siguen contando (#537 D)
       if (!estado.vias && !estado.viasCargando) cargarVias();
       if (estado.vias === false && (!estado.lineasTren || Date.now() - (estado.lineasTrenT || 0) > 3600 * 1000)) { estado.lineasTrenT = Date.now(); cargarLineasTren(); }
       pintarTrenes();
@@ -104,7 +107,8 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
   }
 
   // #331 (pieza 6): el tren con posición GPS y el de posición estimada se distinguen sin depender del color (≈ y borde discontinuo);
-  // lo explican su `title` y su ficha al tocarlo. Sin leyenda flotante: el director la leyó como un aviso de su ubicación (#444)
+  // lo explican su `title` y su ficha al tocarlo. Sin leyenda flotante: el director la leyó como un aviso de su ubicación (#444).
+  // #535: su ficha abierta se rehace con lo último que llegó de ese viaje (cada 30 s); no pide nada por su cuenta
   function pintarTrenes() {
     Object.values(clustersTrenes).forEach((c) => c.clearLayers());
     capaSiguiente.clearLayers();
@@ -124,7 +128,7 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
           html: `<div class="cuerpo" style="transform:rotate(${rumbo.toFixed(1)}deg)">${imgVehiculo(t.grupo)}</div>${placa}` });
       L.marker(punto, { icon: icono, zIndexOffset: 5000, keyboard: false,
         title: `${t.linea || 'Tren'} → ${t.destino || ''} · ${window.t(gps ? 'Posición GPS' : 'Posición estimada')}` })
-        .on('click', () => abrirTarjeta(L.latLng(punto[0], punto[1]), async () => htmlTren(t)))
+        .on('click', () => abrirTarjeta(L.latLng(punto[0], punto[1]), async () => htmlTren(estado.trenes?.find((x) => x.viaje === t.viaje) || t, (Date.now() - (estado.trenesT || Date.now())) / 1000), null, { vivo: TIC_FICHA_MS }))
         .addTo(clusterTrenes(t.grupo));
     }
     // Varios trenes por la misma vía (en sentidos contrarios, con trazados a pocos metros) daban líneas paralelas:
@@ -153,15 +157,16 @@ export function trenesEnVia(estado) {
   return m;
 }
 
-export function htmlTren(t) {
+// `pasados`: segundos desde que llegaron los datos (las edades crecen). #537 D: la puntualidad con 60 s o más dice de cuándo es
+export function htmlTren(t, pasados = 0) {
   const tr = (texto, datos) => window.t(texto, datos);
   const r = t.retraso_s;
   const puntualidad = r == null || !t.tiempo_real ? tr('Sin dato de puntualidad')
     : Math.abs(r) < 60 ? tr('En hora') : r > 0 ? tr('{n} min de retraso', { n: Math.round(r / 60) }) : tr('{n} min adelantado', { n: Math.round(-r / 60) });
-  const fuente = t.fuente === 'gps' ? tr('Posición GPS de hace {n} min', { n: Math.max(1, Math.round((t.edad_s || 0) / 60)) })
+  const fuente = t.fuente === 'gps' ? tr('Posición GPS de hace {n} min', { n: Math.max(1, Math.round(((t.edad_s || 0) + pasados) / 60)) })
     : tr('Posición estimada con su horario y su retraso real');
   return `<div class="parada-card"><h3><span>${esc(t.linea || 'Tren')} → ${esc(t.destino || '')}<small class="nombre">${esc(t.operador)}</small></span></h3>
-    <ul class="llegadas tren-datos"><li><span class="dest">${esc(puntualidad)}</span></li>
+    <ul class="llegadas tren-datos"><li><span class="dest">${esc(puntualidad)}</span>${t.tiempo_real && t.edad_prevision_s != null && t.edad_prevision_s + pasados >= EDAD_VIEJA_S ? htmlEdad(t.edad_prevision_s + pasados) : ''}</li>
     ${t.proxima ? `<li><span class="dest">${tr('Próxima estación')} <b>${esc(t.proxima)}</b></span></li>` : ''}</ul>
     <p class="sin-pasos">${esc(fuente)}</p></div>`;
 }
