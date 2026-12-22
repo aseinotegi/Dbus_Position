@@ -30,8 +30,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 ## Trampas
 - **markercluster 1.5.3 y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona, `_animationZoomIn` no mete las
   marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
-- **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
-  Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
+- **Zoom mínimo animado** (#209): al cerrar un viaje, zoom mínimo, vista y límites; las rejillas, con `rehacerRejillas` (`setTimeout`).
+- **`estado.recibido` es cuándo el servidor hizo la respuesta** (#531): ahora menos la cabecera `Age` (caché de Cloudflare); reloj y plan cuelgan de ahí.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px. Y
   **`maxBounds` = `enGipuzkoa`** (#386): para «Fuera de Gipuzkoa», `setMaxBounds(null)`; lo `aria-disabled`, `click()` desde `evaluate`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
