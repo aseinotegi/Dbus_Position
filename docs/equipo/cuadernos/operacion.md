@@ -45,6 +45,17 @@ línea con su PR o issue.
 - **Herramientas que se repiten (#496)**: nada de fechas fijas (calcular desde `--desde`), validar toda la entrada
   antes de la primera consulta y guardar lo hecho en un `finally`; un 404 de una API propia es una URL mal escrita.
 
+- **Prueba de carga (#519)**: `python -m plataforma.vigilancia.carga`; en casa con `--ip-simulada` (los límites
+  por IP siguen puestos) y desde fuera con el workflow «Prueba de carga». `workflow_dispatch` no existe hasta que
+  el fichero está en main: antes, empujar la rama de disparo `operacion/carga-externa` (y borrarla al acabar).
+  Sin Docker se mide igual: `/sys/fs/cgroup/system.slice/docker-*.scope/{cpu.stat,memory.current}` y
+  `/proc/net/dev` se leen como `equipo`. El contenedor `mugituz-experimentos` corre dentro de `user-1002.slice`
+  y compite con el generador por los 2 núcleos. No redondear los instantes con los que se cortan los tramos: un
+  `round(t, 3)` dejaba fuera del escalón la primera petición.
+- **Qué cede primero (#519)**: el mapa es un solo proceso Python con 48 peticiones a la vez como máximo (luego da
+  503). Si el planificador se satura, las peticiones de «Ir» que esperan ocupan esos 48 huecos y el mapa entero
+  devuelve 503. Desde fuera, todo sale de casa por la interfaz de red de la Raspberry: mirar su subida.
+
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
 - Base de experimentos (Q38): comprobar en la Raspberry `--cgroup-parent user-1002.slice` y el tiempo de `preparar`
