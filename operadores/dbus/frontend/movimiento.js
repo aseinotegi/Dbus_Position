@@ -16,6 +16,7 @@ export const VEL_MIN_MS = 3;
 export const VEL_MAX_MS = 22;          // ~80 km/h: más rápido que un autobús urbano no se dibuja
 export const PAUSA_LARGA_MS = 2000;
 export const VEL_PLAN_MS = 13.9;       // 50 km/h: tope al seguir el plan (ficha E-2026-12-17-P2)
+export const JUNTAR_RECORRIDOS_MS = 100; // los recorridos que llegan en este rato se dibujan con un solo repintado (#528)
 
 // Metros que avanza el bus en `dt` s hacia el objetivo (0 si falta menos de 0,3 m; nunca más de lo que falta)
 export function pasoM(falta, dt) {
@@ -76,13 +77,20 @@ export function avanzar(a, ahora, dt, sueltos) {
 
 export function crearMovimiento({ estado, alCargarRecorrido, alVolver }) {
   const recorridos = new Map();          // shape -> {puntos, acum} | 'cargando'
+  // #528: al abrir llegan casi cien recorridos seguidos y cada uno repintaba todos los buses (con la burbuja rehaciéndose):
+  // 4–5 s de hilo ocupado en la Raspberry, el mapa a tirones y los buses tarde. Los que llegan juntos, un solo repintado.
+  let repintoPendiente = null;
+  function avisarRecorrido() {
+    if (repintoPendiente) return;
+    repintoPendiente = setTimeout(() => { repintoPendiente = null; if (estado.datos) alCargarRecorrido(); }, JUNTAR_RECORRIDOS_MS);
+  }
   function recorridoDe(shape) {
     const r = recorridos.get(shape);
     if (r && r !== 'cargando') return r;
     if (!r) {
       recorridos.set(shape, 'cargando');
       fetch(`/api/recorrido?shape=${encodeURIComponent(shape)}`).then((x) => (x.ok ? x.json() : null)).then((j) => {
-        if (j && j.puntos?.length === j.acum?.length) { recorridos.set(shape, j); if (estado.datos) alCargarRecorrido(); } else recorridos.delete(shape);
+        if (j && j.puntos?.length === j.acum?.length) { recorridos.set(shape, j); avisarRecorrido(); } else recorridos.delete(shape);
       }).catch(() => recorridos.delete(shape));
     }
     return null;

@@ -49,6 +49,21 @@ línea con su PR o issue.
   `Cache-Control` del servidor. Antes de proponer guardar algo, mirar qué hace el origen sin `Range` y con errores, y
   qué hace el frontal con la hora de la respuesta (`reloj_utc` + `Age`). Lo que ve `equipo` sin sudo: rutas,
   contadores de `/sys/class/net`, `addr_assign_type` y `nmcli -g`; las conexiones del túnel en conntrack, no.
+- **Prueba de carga (#519)**: `python -m plataforma.vigilancia.carga`; en casa con `--ip-simulada` (los límites
+  por IP siguen puestos) y desde fuera con el workflow «Prueba de carga». `workflow_dispatch` no existe hasta que
+  el fichero está en main: antes, empujar la rama de disparo `operacion/carga-externa` (y borrarla al acabar).
+  Sin Docker se mide igual: `/sys/fs/cgroup/system.slice/docker-*.scope/{cpu.stat,memory.current}` y
+  `/proc/net/dev` se leen como `equipo`. El contenedor `mugituz-experimentos` corre dentro de `user-1002.slice`
+  y compite con el generador por los 2 núcleos. No redondear los instantes con los que se cortan los tramos: un
+  `round(t, 3)` dejaba fuera del escalón la primera petición.
+- **Qué cede primero (#519)**: el mapa es un solo proceso Python con 48 peticiones a la vez como máximo (luego da
+  503). Si el planificador se satura, las peticiones de «Ir» que esperan ocupan esos 48 huecos y el mapa entero
+  devuelve 503. Desde fuera, todo sale de casa por la interfaz de red de la Raspberry: mirar su subida.
+- **Navegadores en la prueba de carga (#519)**: «ver los buses» sale bimodal (1,4 u 8 s) también sin carga; medir
+  aparte la llegada del directo (`datos_s`) y tomar una base sin carga antes de comparar. El generador y Chromium
+  comparten el tope de `equipo` (2 núcleos, 4 GB) con quien trabaje a la vez: si `generador_slice_frenado` sube,
+  los tiempos de esa tanda salen peores de lo real y se dice. Para esperar a un proceso, por PID, no con `pgrep -f`
+  de un texto que también lleva el propio bucle de espera.
 
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).

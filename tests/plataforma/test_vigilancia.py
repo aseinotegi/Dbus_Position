@@ -293,3 +293,284 @@ class TestFallaAntes(unittest.TestCase):
             'test_asercion': [('falla', 'AssertionError')], 'test_errata': [('error', 'NameError')],
             'test_omitida': [('omitida', 'motivo')], 'test_esperada': [('fallo-esperado', 'AssertionError')],
             'test_subprueba': [('falla', 'AssertionError')]})
+
+
+# --------------------------------------------------------------------------- prueba de carga (#519)
+
+def _carga():
+    from plataforma.vigilancia import carga     # dentro: el resto del fichero no depende de este módulo
+    return carga
+
+
+class _ServidorFalso:
+    """Servidor del mapa de mentira en 127.0.0.1: la página, un módulo, datos y paradas públicas inventadas. Con
+    ``salud_ok`` a False, /salud da 503; con ``fallar_desde`` = N, todo lo demás da 500 a partir de la petición N
+    (la preparación del escenario va antes). Anota la IP de cada petición."""
+
+    def __init__(self):
+        import http.server
+        import threading
+        self.salud_ok, self.fallar_desde, self.n, self.ips = True, None, 0, set()
+        falso = self
+        datos = {'vehiculos': [{'viaje_id': 'v1', 'parada': {'id': '7'}, 'lat': 43.31, 'lon': -1.98,
+                                'via': {'shape': 's1'}}]}
+        paradas = {'campos': ['id', 'nombre', 'municipio', 'lat', 'lon'],
+                   'paradas': [['dbus:7', 'Parada Uno', 'Donostia', 43.31, -1.98],
+                               ['dbus:8', 'Parada Dos', 'Donostia', 43.33, -1.95],
+                               ['x:9', 'Parada Tres', 'Tolosa', 43.13, -2.07]]}
+        cuerpos = {'/': b'<link href="estilo.css?v=aa"><script src="app.js?v=bb"></script>',
+                   '/app.js': b"import { x } from './util.js?v=cc';", '/api/datos': json.dumps(datos).encode(),
+                   '/api/plan/paradas': json.dumps(paradas).encode()}
+
+        class Manejador(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                ruta = self.path.split('?')[0]
+                falso.ips.add(self.headers.get('CF-Connecting-IP'))
+                if ruta == '/salud':
+                    codigo = 200 if falso.salud_ok else 503
+                else:
+                    falso.n += 1
+                    codigo = 500 if falso.fallar_desde is not None and falso.n > falso.fallar_desde else 200
+                cuerpo = cuerpos.get(ruta, b'{}')
+                self.send_response(codigo)
+                self.send_header('Content-Length', str(len(cuerpo)))
+                self.end_headers()
+                self.wfile.write(cuerpo)
+
+        self.servidor = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Manejador)
+        self.base = f'http://127.0.0.1:{self.servidor.server_address[1]}'
+        threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
+
+    def cerrar(self):
+        self.servidor.shutdown()
+        self.servidor.server_close()
+
+
+class TestCargaUnidades(unittest.TestCase):
+    """#519: lo que decide la prueba de carga antes y durante la medida."""
+
+    def test_escalones_crecientes_y_con_tope_antes_de_empezar(self):
+        c = _carga()
+        self.assertEqual(c.escalones('5,10,20', 20), [5, 10, 20])
+        for malo in ('10,5', '5,5', '0,5', 'a', '', '5,-1'):
+            with self.assertRaises(ValueError, msg=malo):
+                c.escalones(malo, 100)
+        with self.assertRaisesRegex(ValueError, 'tope'):
+            c.escalones('5,500', 300)
+
+    def test_ventana_nocturna_con_margen(self):
+        c = _carga()
+        dia = datetime(2026, 12, 22, tzinfo=c.LOCAL)
+        self.assertTrue(c.pisa_ventana_nocturna(dia.replace(hour=3), 25 * 60))        # llega a las 03:25
+        self.assertTrue(c.pisa_ventana_nocturna(dia.replace(hour=4, minute=10), 60))
+        self.assertFalse(c.pisa_ventana_nocturna(dia.replace(hour=3), 10 * 60))       # acaba a las 03:10
+        self.assertFalse(c.pisa_ventana_nocturna(dia.replace(hour=10), 3600))
+
+    def test_ips_simuladas_unicas_y_de_pruebas(self):
+        import ipaddress
+        c = _carga()
+        red = ipaddress.ip_network('198.18.0.0/15')
+        ips = [c.ip_simulada(n) for n in (0, 1, 255, 256, 65535, 65536, 100000)]
+        self.assertEqual(len(set(ips)), len(ips))
+        self.assertTrue(all(ipaddress.ip_address(ip) in red for ip in ips), ips)
+        with self.assertRaises(ValueError):
+            c.ip_simulada(2 ** 17)
+
+    def test_los_429_no_son_errores_y_la_tasa_solo_decide_con_muestra(self):
+        c = _carga()
+        P = c.Peticion
+        peticiones = [P(0, 'datos', 200, 0.1, 10), P(0, 'datos', 429, 0.0, 0), P(0, 'plan', 503, 1.0, 0),
+                      P(0, 'datos', 0, 30.0, 0), P(0, 'datos', 404, 0.0, 0)]
+        r = c.resumen(peticiones, 10)
+        self.assertEqual((r['errores'], r['limitadas_429'], r['otros_4xx']), (2, 1, 1))
+        self.assertEqual(r['mediana_s'], 0.1)        # los tiempos, solo de las atendidas
+        self.assertIsNone(c.decidir_parada(peticiones, 0.05))              # 5 peticiones: no es una tasa
+        sanas = [P(0, 'datos', 200, 0.1, 1)] * 95
+        self.assertIsNone(c.decidir_parada(sanas + [P(0, 'datos', 500, 0.1, 0)] * 5, 0.05))
+        self.assertIn('errores', c.decidir_parada(sanas + [P(0, 'datos', 500, 0.1, 0)] * 6, 0.05))
+        self.assertIsNone(c.decidir_parada(sanas + [P(0, 'datos', 429, 0.1, 0)] * 50, 0.05))
+
+    def test_vigia_para_con_fallos_seguidos_y_olvida_tras_uno_bueno(self):
+        v = _carga().Vigia(2)
+        self.assertIsNone(v.anotar(0, 503, 1))
+        self.assertIsNone(v.anotar(5, 200, 0.1))
+        self.assertIsNone(v.anotar(10, 0, 5))
+        self.assertIn('/salud', v.anotar(15, 503, 1))
+
+    def test_viajes_variados_entre_paradas_alejadas(self):
+        import random
+        c = _carga()
+        esc = c.Escenario(paradas=[('a', 'A', 43.31, -1.98), ('b', 'B', 43.3105, -1.98), ('c', 'C', 43.20, -2.0)])
+        vistos = set()
+        for i in range(30):
+            desde, hasta = c.viaje_al_azar(esc, random.Random(i))
+            a, b = (tuple(map(float, x.split(','))) for x in (desde, hasta))
+            self.assertGreaterEqual(c.distancia_m(a, b), 1000)
+            vistos.add((desde, hasta))
+        self.assertGreater(len(vistos), 1)
+
+    def test_cuerpo_con_longitud_troceado_y_hasta_el_cierre(self):
+        import asyncio
+        c = _carga()
+
+        def leer(datos, cab):
+            async def uno():
+                lector = asyncio.StreamReader()
+                lector.feed_data(datos)
+                lector.feed_eof()
+                return await c.Cliente._cuerpo(lector, cab)
+            return asyncio.run(uno())
+        self.assertEqual(leer(b'hola', {'content-length': '4'}), 4)
+        self.assertEqual(leer(b'4\r\nhola\r\n3;x=1\r\nabc\r\n0\r\n\r\n', {'transfer-encoding': 'chunked'}), 7)
+        self.assertEqual(leer(b'hasta el cierre', {}), 15)
+        with self.assertRaises(asyncio.IncompleteReadError):
+            leer(b'ho', {'content-length': '4'})
+
+    def test_localiza_cada_contenedor_por_su_proceso_y_mide_su_cgroup(self):
+        c = _carga()
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            procesos = {'10': ('python -m operadores.dbus mapa --origen=postgres --intervalo=15', 'docker-a.scope'),
+                        '11': ('python -m operadores.dbus mapa --simular=auto', 'docker-b.scope'),
+                        '12': ('cloudflared tunnel run --token-file /run/secrets/tunel_token', 'docker-c.scope'),
+                        '13': ('cloudflared tunnel run --token-file /run/secrets/otro', 'docker-d.scope'),
+                        '14': ('postgres: lector transporte 172.0.0.1(1) idle', 'docker-e.scope'),
+                        '15': ('postgres: lector transporte 172.0.0.1(2) idle', 'docker-e.scope'),
+                        '16': ('uvicorn plataforma.planificador.api:app', 'docker-f.scope'),
+                        '17': ('uvicorn plataforma.planificador.api:app', 'docker-g.scope')}   # ambiguo
+            for pid, (linea, grupo) in procesos.items():
+                (raiz / 'proc' / pid).mkdir(parents=True)
+                (raiz / 'proc' / pid / 'cmdline').write_bytes(linea.replace(' ', '\0').encode())
+                (raiz / 'proc' / pid / 'cgroup').write_text(f'0::/system.slice/{grupo}\n')
+            (raiz / 'proc' / 'self').mkdir()
+            encontrados = c.localizar_cgroups(raiz / 'proc', raiz / 'cg')
+            self.assertEqual({k: v.name for k, v in encontrados.items()},
+                             {'mapa': 'docker-a.scope', 'simulacion': 'docker-b.scope', 'tunel': 'docker-c.scope',
+                              'postgres': 'docker-e.scope'})
+            grupo = encontrados['mapa']
+            grupo.mkdir(parents=True)
+            (grupo / 'cpu.stat').write_text('usage_usec 1000000\nnr_throttled 0\n')
+            (grupo / 'memory.current').write_text(str(300 * 2 ** 20))
+            m = c.Muestreo({'mapa': grupo})
+            m.muestra(0)
+            (grupo / 'cpu.stat').write_text('usage_usec 99000000\nnr_throttled 3\n')   # mucho uso en poco tiempo
+            m.muestra(1)
+            self.assertEqual(m.muestras[0]['mapa_mem_mb'], 300)
+            self.assertEqual(m.muestras[0]['mapa_frenado'], 3)
+            self.assertGreater(m.muestras[0]['mapa_cpu_pct_nucleo'], 100)
+
+
+class TestCargaContraServidor(unittest.TestCase):
+    """#519: el guion entero contra un servidor de mentira, con escalones de un segundo."""
+
+    def setUp(self):
+        from unittest import mock
+        c = _carga()
+        self.servidor = _ServidorFalso()
+        self.addCleanup(self.servidor.cerrar)
+        for nombre in ('CADA_SALUD_S', 'CADA_ERRORES_S', 'CADA_MUESTRA_S'):
+            parche = mock.patch.object(c, nombre, 0.05)
+            parche.start()
+            self.addCleanup(parche.stop)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.salida = Path(self.tmp.name) / 'carga.json'
+
+    def lanzar(self, *extra):
+        import contextlib
+        import io
+        c = _carga()
+        with contextlib.redirect_stdout(io.StringIO()):
+            c.main(['--base', self.servidor.base, '--ip-simulada', '--escalones', '1,3', '--duracion', '1',
+                    '--rampa', '0', '--recuperacion', '0.2', '--salida', str(self.salida), *extra])
+        return json.loads(self.salida.read_text())
+
+    def test_sube_por_escalones_con_una_ip_por_usuario(self):
+        informe = self.lanzar()
+        self.assertIsNone(informe['motivo_parada'])
+        self.assertEqual([r['usuarios'] for r in informe['resultados']], [1, 3])
+        for r in informe['resultados']:
+            self.assertEqual(r['errores'], 0, r)
+            self.assertGreater(r['peticiones'], 0)
+        self.assertEqual(informe['escenario']['estaticos'], 6)    # estilo, app, util (importado) y 3 imágenes
+        usuarios = {ip for ip in self.servidor.ips if ip and ip.startswith('198.18.')}
+        self.assertGreaterEqual(len(usuarios), 3, self.servidor.ips)
+        self.assertNotIn(None, self.servidor.ips)                   # con --ip-simulada, todas la llevan
+
+    def test_para_sola_si_salud_falla(self):
+        self.servidor.salud_ok = False
+        informe = self.lanzar('--escalones', '1,2,3', '--duracion', '2')
+        self.assertIn('/salud', informe['motivo_parada'])
+        self.assertLess(len(informe['resultados']), 3)
+        self.assertIsNone(informe['recuperacion']['salud_ok_a_los_s'])
+
+    def test_para_sola_si_los_errores_pasan_del_umbral(self):
+        self.servidor.fallar_desde = 10
+        informe = self.lanzar('--escalones', '4,5', '--duracion', '2')   # 4 × 18 peticiones al abrir: hay muestra
+        self.assertIn('errores', informe['motivo_parada'])
+        self.assertEqual(len(informe['resultados']), 1)
+
+    def test_no_se_lanza_si_pisa_la_ventana_nocturna(self):
+        from unittest import mock
+        c = _carga()
+
+        class Madrugada(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 22, 3, 19, tzinfo=tz)   # 2,2 s de prueba + 2 min de margen
+        with mock.patch.object(c, 'datetime', Madrugada), self.assertRaisesRegex(SystemExit, 'nocturno'):
+            self.lanzar()
+        self.assertFalse(self.salida.exists())
+        self.assertEqual(self.servidor.ips, set())                   # ni una petición
+
+    def test_solo_vigilar_no_necesita_servidor(self):
+        from unittest import mock
+        c = _carga()
+        salida = Path(self.tmp.name) / 'recursos.json'
+        with mock.patch.object(c, 'localizar_cgroups', return_value={}):
+            c.main(['--solo-vigilar', '0.3', '--salida', str(salida)])
+        informe = json.loads(salida.read_text())
+        self.assertGreaterEqual(len(informe['muestras']), 1)
+        self.assertIn('cpu_host_pct', informe['muestras'][0])
+        self.assertEqual(self.servidor.ips, set())
+
+    def test_juntar_maquinas_que_se_pararon_en_escalones_distintos(self):
+        c = _carga()
+
+        def escalon(usuarios, tiempos, errores=0):
+            return {'usuarios': usuarios, 'por_s': 1.0, 'peticiones': len(tiempos) + errores, 'errores': errores,
+                    'limitadas_429': 0, 'tiempos_ms': tiempos, 'abrir_app_s': {'mediana': 1.0, 'p95': 2.0},
+                    'cache': {'HIT': 1}, 'inicio_epoch': 10}
+        completa = {'resultados': [escalon(2, [100, 200]), escalon(5, [300])], 'motivo_parada': None}
+        parada = {'resultados': [escalon(2, [400], errores=1)], 'motivo_parada': 'errores 6 %'}
+        junta = c.juntar([completa, parada])
+        self.assertEqual([(r['usuarios'], r['maquinas']) for r in junta['resultados']], [(4, 2), (5, 1)])
+        self.assertEqual(junta['resultados'][0]['mediana_s'], 0.2)
+        self.assertEqual(junta['resultados'][0]['errores'], 1)
+        self.assertEqual(junta['resultados'][0]['cache'], {'HIT': 2})
+        self.assertEqual(junta['motivo_parada'], 'errores 6 %')
+
+
+    def test_tabla_separa_el_directo_recibido_de_ver_los_buses(self):
+        # Si el directo llega a 1 s y los buses a 8 s, el retraso es de la app, no del servidor: la tabla lo enseña.
+        r = {'usuarios': 5, 'por_s': 1.0, 'mediana_s': 0.1, 'p95_s': 0.2, 'errores': 0, 'tasa_errores': 0.0,
+             'limitadas_429': 0, 'abrir_app_s': {'mediana': 1.0, 'p95': 2.0}, 'recursos': {},
+             'navegadores': [{'carga_s': 0.9, 'datos_s': 1.1, 'buses_s': 8.4, 'error': None},
+                             {'carga_s': None, 'datos_s': None, 'buses_s': None, 'error': 'TimeoutError'}]}
+        ultima = _carga().tabla_markdown({'resultados': [r]}).splitlines()[-1]
+        self.assertTrue(ultima.endswith('| 1.1 / 8.4 s |'), ultima)
+
+
+class TestCargaRed(unittest.TestCase):
+    def test_red_solo_cuenta_interfaces_fisicas(self):
+        texto = ('Inter-|   Receive |  Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes\n'
+                 '    lo: 900 1 0 0 0 0 0 0 900 1 0 0 0 0 0 0\n'
+                 '  eth0: 1000 1 0 0 0 0 0 0 5000 1 0 0 0 0 0 0\n'
+                 ' wlan0: 10 1 0 0 0 0 0 0 20 1 0 0 0 0 0 0\n'
+                 'docker0: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n'
+                 'veth1a: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n'
+                 '   wg0: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n')
+        self.assertEqual(_carga().red_bytes(texto), (1010, 5020))

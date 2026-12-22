@@ -9539,3 +9539,42 @@ class TestViajeAlVolver413(unittest.TestCase):
         self.assertIn("window.limpiarPlan?.(tab)", (FRONTAL / 'hoja.js').read_text(encoding='utf-8'))
         humo = (FRONTAL / 'humo' / 'humo.py').read_text(encoding='utf-8')
         self.assertIn('comprobar_viaje_al_volver(', humo, 'el humo calcula, va a Info, cambia el idioma y vuelve')
+
+
+HARNES_RECORRIDOS_528 = r"""
+globalThis.document = { addEventListener() {}, body: { classList: { add() {}, remove() {} } } };
+globalThis.requestAnimationFrame = () => 0;
+const respuestas = [];
+globalThis.fetch = () => new Promise((ok) => respuestas.push(() => ok({ ok: true, json: async () => ({ puntos: [[43, -2], [43.1, -2]], acum: [0, 100] }) })));
+const m = await import(process.argv[2] + '/movimiento.js');
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+let repintados = 0;
+const mov = m.crearMovimiento({ estado: { datos: { vehiculos: [] }, marcadores: new Map() }, alCargarRecorrido: () => { repintados++; }, alVolver() {} });
+for (let i = 0; i < 90; i++) mov.recorridoDe('S' + i);           // al abrir: un recorrido por bus visible
+respuestas.forEach((r) => r());                                   // llegan todos seguidos
+await espera(400);
+const alAbrir = repintados;
+const cargados = Array.from({ length: 90 }, (_, i) => mov.recorridoDe('S' + i)).filter(Boolean).length;
+mov.recorridoDe('T');                                             // más tarde, otro bus con un viaje nuevo
+respuestas[90]();
+await espera(400);
+console.log(JSON.stringify({ alAbrir, cargados, solo: repintados - alAbrir, pedidos: respuestas.length }));
+"""
+
+
+class TestRecorridosJuntos528(unittest.TestCase):
+    """#528: al abrir llegan casi cien recorridos seguidos; cada uno repintaba todos los buses y el hilo de la página
+    quedaba 4–5 s ocupado (los buses, a 5–8 s del directo en la Raspberry). Los que llegan juntos, un solo repintado."""
+
+    def test_los_recorridos_que_llegan_juntos_se_dibujan_con_un_solo_repintado(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar movimiento.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'recorridos.mjs').write_text(HARNES_RECORRIDOS_528, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'recorridos.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+        s = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(s['pedidos'], 91, 'cada recorrido se pide una sola vez')
+        self.assertEqual(s['cargados'], 90, 'todos quedan guardados para dibujar el bus por su calle')
+        self.assertEqual(s['alAbrir'], 1, f'90 recorridos seguidos, {s["alAbrir"]} repintados de todos los buses')
+        self.assertEqual(s['solo'], 1, 'uno que llega solo, más tarde, también se dibuja')
