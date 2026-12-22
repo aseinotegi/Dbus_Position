@@ -34,6 +34,13 @@ Experimentos de posición y llegada. Máximo 80 líneas; lo viejo se borra. Cada
 - `sudo … conexion-investigacion` imprime la URL con la contraseña: guardarla directo en un fichero 600, nunca por
   pantalla (un `sed 's/password=…'` no la tapa en formato URL).
 
+## Renfe con su GPS (#527, 22/12/2026)
+- GPS cada 20 s con 17 s de retraso. El retraso de **salida** de la última estación (no el de llegada: en cabecera y
+  en paradas largas el tren llega pronto y espera) más lo que cambia de esa estación a cada siguiente gana a Renfe
+  los 20 días; tomar el máximo con Renfe («suelo») sube TREN-ANTES +4–8 pp: el suelo útil es «aún no ha llegado».
+- Entrenar con una rejilla de instantes (cada 60 s), nunca con las muestras ancladas a la llegada de la medida.
+- Cuantil 0,45 en vez de la mediana: mismo error y −2 pp de trenes que llegan antes de lo dicho.
+
 ## Errores que no se repiten
 - **No arreglar la métrica en vez del problema**: el avance lento fuera de zona (fe628fb, revertido) bajaba
   PARADO-FUERA sin que el bus esperase en una parada. Preguntarse qué vería el director, no qué cuenta la medida (#328).
