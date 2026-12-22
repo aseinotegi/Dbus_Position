@@ -64,3 +64,16 @@ Si no se cumple, se sigue copiando igual y se dice.
 Con el método que quede (a o b), por banda de distancia de 5 en 5 min: mediana de |err| (el «error típico») y el
 p80 de |err|; la distancia a partir de la cual la mediana pasa de 120 s; y la franja de los cuantiles 10 y 90 del
 error ajustada con los otros días, con su ancho y su acierto medido en el día dejado fuera (objetivo 80 %).
+
+## Resultado (22/12/2026, añadido tras medir; detalle en `docs/modelos/10-renfe-retraso-por-la-linea.md`)
+
+15–30 min, validación por día, observación de Renfe: copiar igual 63 s de mediana, p90 207 s, 74,3 % ≤ 2 min,
+14,2 % llega antes; b3 41 s, 145 s, 86,9 %, 14,3 %. Con GPS: 82 s, 238 s, 67,1 %, 32,9 % → 49 s, 174 s, 82,8 %,
+17,5 %. b3 gana los 20 días y en las dos mitades (63 → 43 s en ambas). b1 no cumple; b2 sube «llega antes» 1,2 pp.
+**b3 cumple el umbral.** Fuera de lo que pedía la ficha: a más de 25 min b3 sube «llega antes» (> 30 min: 10,4 →
+15,9 %). Franja de 8 de cada 10: acierto medido 80,0–80,9 % en cada banda de 5 min.
+
+## Decisión
+
+Patrón claro y estable, pero no va a producción con esta medida: necesita veredicto en días no vistos y corregir
+«llega antes» lejos. Si A (#527) sale favorable el 24/12, B queda dentro de A; si no, ficha nueva de B sobre #525.

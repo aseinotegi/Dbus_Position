@@ -35,6 +35,7 @@ actualizan solas cada día en `metricas_diarias.jsonl` (ver [06](06-evaluacion-e
 | 5 | [Posición en el mapa](05-posicion-en-el-mapa.md) | Cómo dibujar el bus entre dos GPS sin saltos ni retrocesos |
 | 6 | [Evaluación e iteración](06-evaluacion-e-iteracion.md) | Cómo medimos, qué trampas evitamos y el protocolo para mejorar un modelo |
 | 7 | [Hoja de ruta de los modelos](07-hoja-de-ruta.md) | Qué viene: tráfico en vivo, modelos más potentes, otras redes y planificador |
+| 10 | [Renfe: retraso a lo largo de la línea](10-renfe-retraso-por-la-linea.md) | Si el retraso de la C1 se recupera o se pierde por el camino, el error en las estaciones lejanas y la franja que acierta 8 de cada 10 (#537) |
 | | [Glosario](08-glosario.md) | Términos y siglas |
 
 ## Mapa del sistema

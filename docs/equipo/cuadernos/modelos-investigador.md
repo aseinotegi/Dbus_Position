@@ -34,6 +34,12 @@ Experimentos de posición y llegada. Máximo 80 líneas; lo viejo se borra. Cada
 - `sudo … conexion-investigacion` imprime la URL con la contraseña: guardarla directo en un fichero 600, nunca por
   pantalla (un `sed 's/password=…'` no la tapa en formato URL).
 
+## Retraso de Renfe por la línea (#537 B, 22/12/2026)
+- El retraso de la C1 crece por el camino (copiar el de Renfe: sesgo +54 s a 15–30 min); el patrón es por par de
+  estaciones (±2 min), no por hora. Centrar la previsión lejos sube «llega antes»: medirlo en cada distancia.
+- 850 000 filas en dicts caben en 1,9 GB. psycopg solo está en el venv del equipo: `cargar` allí (una vez),
+  `medir` (Python puro, 10 min) en cualquiera.
+
 ## Errores que no se repiten
 - **No arreglar la métrica en vez del problema**: el avance lento fuera de zona (fe628fb, revertido) bajaba
   PARADO-FUERA sin que el bus esperase en una parada. Preguntarse qué vería el director, no qué cuenta la medida (#328).
