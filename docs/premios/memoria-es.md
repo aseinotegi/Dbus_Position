@@ -26,7 +26,7 @@ Todo esto es posible gracias a los datos abiertos. Los horarios, las paradas y e
 
 No todos los operadores publican lo mismo, y Garaiz indica siempre si una hora es en directo o de horario. Euskotren publica sus propias previsiones en tiempo real y las integramos tal cual. Lurraldebus solo publica sus horarios, y eso es lo que mostramos.
 
-## Dónde está el autobús y cuándo llega
+## Previsiones propias de llegada
 
 Donde más hemos trabajado es en Dbus. Hemos creado un algoritmo que estima la posición de cada autobús en cada momento. Aprende de las posiciones reales que publica Dbus, unas 38.000 al día. A finales de diciembre de 2026 serán cerca de 1,2 millones, y a este ritmo unos 15 millones al terminar 2027.
 

@@ -26,7 +26,7 @@ Hori guztia datu irekiei esker da posible. Autobusen ordutegiak, geltokiak eta d
 
 Operadore guztiek ez dute gauza bera argitaratzen, eta Garaizek beti adierazten du ordu bat zuzenekoa den ala ordutegikoa. Euskotrenek bere aurreikuspenak denbora errealean argitaratzen ditu, eta bere horretan integratzen ditugu. Lurraldebusek ordutegiak baino ez ditu argitaratzen, eta horixe erakusten dugu.
 
-## Autobusa non dagoen eta noiz iritsiko den
+## Iritsieren aurreikuspen propioak
 
 Dbusen egin dugu lan gehien. Autobus bakoitzaren kokapena une oro estimatzen duen algoritmo bat sortu dugu. Dbusek argitaratzen dituen benetako kokapenetatik ikasten du, egunean 38.000 inguru. 2026ko abenduaren amaieran ia 1,2 milioi izango dira, eta erritmo honetan 15 milioi inguru 2027a amaitzean.
 
