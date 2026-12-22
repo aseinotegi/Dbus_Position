@@ -43,6 +43,35 @@ Detalles comprobados con el histórico:
   compara cada previsión hecha al recibir un GPS con la hora a la que el bus pasó de verdad.
 - `/movil.html` muestra la vista de teléfono; `?yo=43.3215,-1.9785` fija una ubicación de ejemplo.
 
+### Caché y compresión de las respuestas JSON (#529)
+
+Todas las respuestas JSON salen con gzip si el navegador lo acepta (`Accept-Encoding`, desde 1.400 bytes) y con
+`Vary: Accept-Encoding`. Lo que no cambia se serializa y comprime una vez; el directo, una vez por respuesta
+guardada (paso de `plan.edad_s`), no por petición. `Cache-Control` por ruta:
+
+| Ruta | `Cache-Control` | Huella |
+| --- | --- | --- |
+| `/api/datos` (con o sin `linea`) | `public, max-age=0, s-maxage=5` (igual para todos; Cloudflare puede guardarlo 5 s) | no |
+| `/api/lineas`, `/api/rutas`, `/api/recorrido?shape=` (si existe) | `public, max-age=3600` | `ETag` débil, 304 |
+| `/api/plan/vias`, `/api/plan/bidegorris` | `public, max-age=3600` | `ETag` débil, 304 |
+| `/api/plan/paradas`, `/api/plan/lineas?grupo=&dias=`, `/api/plan/estaciones?grupo=` | `public, max-age=` hasta la medianoche de Madrid (60–3600 s) | `ETag` débil, 304 |
+| Todo lo demás (`/api/cercanas`, `/api/parada`, `/api/plan/planificar`, `lugares`, `directos`, `parada`, `linea`, `horario`, `tramo`, `favoritas`, `avisos`, `bici`, `vehiculos`, errores, otras variantes de consulta) | `no-store` | no |
+
+Solo los 200 (y sus 304) son públicos: un 429, 503, 404 o 416 sale siempre con un único `no-store`, para que
+Cloudflare no reparta un «ocupado» a todo un centro de datos. `/fondo/gipuzkoa.pmtiles` sigue con
+`public, max-age=86400` y, sin `Range`, se sirve entero leído y enviado a trozos de 256 KB (Cloudflare lo pide así
+para guardarlo; antes era 416). `/api/plan/linea` no es fija: lleva las próximas salidas.
+Nada que lleve la ubicación o la consulta de una persona es público. Las cinco capas del planificador de la tabla se
+guardan también en el mapa (`CacheFijas`, 64 claves como mucho, solo respuestas 200, una petición al planificador
+por clave aunque lleguen cien a la vez). **Si el directo llega de una caché** (Cloudflare), la cabecera `Age` dice los
+segundos que lleva guardado: el navegador debe sumarlos a `plan.edad_s` y a la edad de `reloj_utc`, o verá los buses
+hasta 5 s por detrás.
+
+**Tope de búsquedas (#529)**: como mucho `BUSQUEDAS` (8) búsquedas de viaje (`/api/plan/planificar`) y
+`HACIA_PLANIFICADOR` (24) peticiones de cualquier ruta esperando al planificador a la vez
+(`plataforma/comun/limites.py`). Por encima, 503 al momento con `Retry-After: 5` y
+`{"detail": "…", "ocupado": true}`; el directo y lo demás del mapa siguen con sus 48 huecos.
+
 ### Posición sobre el trazado en `/api/datos` (`via`, y `via.plan` con `--plan-dibujo`)
 
 Cada vehículo situado sobre su recorrido lleva `via = {"shape", "m_gps", "m"}`: metros a lo largo del trazado
@@ -68,6 +97,7 @@ contrato sigue):
 - `edad_s`: segundos de reloj entre `reloj_utc` (cuando se calculó la respuesta) y su envío. La respuesta se
   reutiliza durante `GUARDAR_RESPUESTA_S` (1 s de la máquina, misma ronda), así que el navegador pone el segundo
   `edad_s` del plan (interpolado) en el instante en que la recibe. Ignorarlo cuesta como mucho 1 s de retraso.
+  Va en pasos de 0,2 s (`PASO_EDAD_S`, #529): así cada cuerpo se serializa y se comprime una vez por paso.
 - Con el mismo GPS, el plan de cada petición continúa el de la anterior (el dibujo se hace una vez por GPS y se
   guarda).
 - **GPS nuevo del mismo viaje**: arranca en `visto`, la primera petición que lo encuentra (hasta `--intervalo` s
