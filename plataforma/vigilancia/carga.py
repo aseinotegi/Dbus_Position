@@ -527,6 +527,20 @@ def cpu_host():
     return sum(campos) - inactivo, sum(campos)
 
 
+def red_bytes(texto=None):
+    """(recibidos, enviados) por las interfaces físicas de la máquina (sin lo, docker, br-, veth, wg ni tun)."""
+    texto = texto if texto is not None else Path('/proc/net/dev').read_text()
+    rx = tx = 0
+    for linea in texto.splitlines()[2:]:
+        nombre, _, datos = linea.partition(':')
+        nombre = nombre.strip()
+        if not datos or nombre == 'lo' or nombre.startswith(('docker', 'br-', 'veth', 'wg', 'tun')):
+            continue
+        campos = datos.split()
+        rx, tx = rx + int(campos[0]), tx + int(campos[8])
+    return rx, tx
+
+
 def memoria_host_mb():
     info = {x.split(':')[0]: int(x.split()[1]) for x in Path('/proc/meminfo').read_text().splitlines() if ':' in x}
     return round((info['MemTotal'] - info['MemAvailable']) / 1024)
@@ -543,6 +557,10 @@ class Muestreo:
 
     def leer(self):
         lectura = {'t': time.monotonic(), 'host': cpu_host(), 'proc': time.process_time(), 'grupos': {}}
+        try:
+            lectura['red'] = red_bytes()
+        except (OSError, ValueError, IndexError):
+            lectura['red'] = None
         for nombre, ruta in {**self.cgroups, **({'generador_slice': self.propio} if self.propio else {})}.items():
             try:
                 lectura['grupos'][nombre] = (leer_clave(ruta / 'cpu.stat', 'usage_usec'),
@@ -562,6 +580,9 @@ class Muestreo:
                  'cpu_host_pct': round(100 * ocupado / total, 1) if total else None,
                  'mem_host_mb': memoria_host_mb(),
                  'generador_proceso_pct_nucleo': round(100 * (ahora['proc'] - self.antes['proc']) / dt, 1)}
+            if ahora['red'] and self.antes['red']:      # subida de casa: lo que sale hacia el túnel y los clientes
+                m['red_subida_mbit_s'] = round((ahora['red'][1] - self.antes['red'][1]) * 8 / dt / 1e6, 2)
+                m['red_bajada_mbit_s'] = round((ahora['red'][0] - self.antes['red'][0]) * 8 / dt / 1e6, 2)
             for nombre, (uso, frenado, mem) in ahora['grupos'].items():
                 if nombre in self.antes['grupos'] and uso is not None:
                     previo = self.antes['grupos'][nombre]
@@ -808,7 +829,8 @@ def tabla_markdown(informe):
 def juntar(informes):
     """Suma los informes de varias máquinas lanzadas a la vez (workflow «Prueba de carga»), escalón a escalón."""
     salida = []
-    for pasos in zip(*(i['resultados'] for i in informes)):
+    for k in range(max((len(i['resultados']) for i in informes), default=0)):
+        pasos = [i['resultados'][k] for i in informes if len(i['resultados']) > k]   # las que no se pararon antes
         tiempos = sorted(t for r in pasos for t in r.get('tiempos_ms', []))
         total = sum(r['peticiones'] for r in pasos)
         errores = sum(r['errores'] for r in pasos)
@@ -863,14 +885,14 @@ def main(argv=None):
         if args.salida:
             args.salida.write_text(json.dumps(informe, ensure_ascii=False, indent=1))
         return 0
-    if not args.base:
+    if not args.base and not args.solo_vigilar:
         parser.error('falta --base')
     if not 0 < args.umbral_errores < 1:
         raise SystemExit('--umbral-errores debe estar entre 0 y 1')
     try:
         pasos = escalones(args.escalones, args.tope)
         mezcla(args.mezcla)
-        cliente = Cliente(args.base)
+        cliente = Cliente(args.base) if args.base else None
     except ValueError as e:
         raise SystemExit(str(e)) from None
     duracion_prevista = (args.solo_vigilar or len(pasos) * args.duracion + args.recuperacion) + 120
@@ -885,7 +907,7 @@ def main(argv=None):
         muestreo = Muestreo(cgroups, slice_usuario)
         print(f'Vigilando: {", ".join(sorted(cgroups)) or "solo la máquina"}'
               f'{" y el propio usuario" if slice_usuario else ""}', flush=True)
-    informe = {'inicio': datetime.now(LOCAL).isoformat(timespec='seconds'), 'base_publica': cliente.tls,
+    informe = {'inicio': datetime.now(LOCAL).isoformat(timespec='seconds'), 'base_publica': bool(cliente and cliente.tls),
                'parametros': {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()
                               if k not in ('base',)}}
     if args.solo_vigilar:

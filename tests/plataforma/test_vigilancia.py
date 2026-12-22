@@ -525,3 +525,42 @@ class TestCargaContraServidor(unittest.TestCase):
             self.lanzar()
         self.assertFalse(self.salida.exists())
         self.assertEqual(self.servidor.ips, set())                   # ni una petición
+
+    def test_solo_vigilar_no_necesita_servidor(self):
+        from unittest import mock
+        c = _carga()
+        salida = Path(self.tmp.name) / 'recursos.json'
+        with mock.patch.object(c, 'localizar_cgroups', return_value={}):
+            c.main(['--solo-vigilar', '0.3', '--salida', str(salida)])
+        informe = json.loads(salida.read_text())
+        self.assertGreaterEqual(len(informe['muestras']), 1)
+        self.assertIn('cpu_host_pct', informe['muestras'][0])
+        self.assertEqual(self.servidor.ips, set())
+
+    def test_juntar_maquinas_que_se_pararon_en_escalones_distintos(self):
+        c = _carga()
+
+        def escalon(usuarios, tiempos, errores=0):
+            return {'usuarios': usuarios, 'por_s': 1.0, 'peticiones': len(tiempos) + errores, 'errores': errores,
+                    'limitadas_429': 0, 'tiempos_ms': tiempos, 'abrir_app_s': {'mediana': 1.0, 'p95': 2.0},
+                    'cache': {'HIT': 1}, 'inicio_epoch': 10}
+        completa = {'resultados': [escalon(2, [100, 200]), escalon(5, [300])], 'motivo_parada': None}
+        parada = {'resultados': [escalon(2, [400], errores=1)], 'motivo_parada': 'errores 6 %'}
+        junta = c.juntar([completa, parada])
+        self.assertEqual([(r['usuarios'], r['maquinas']) for r in junta['resultados']], [(4, 2), (5, 1)])
+        self.assertEqual(junta['resultados'][0]['mediana_s'], 0.2)
+        self.assertEqual(junta['resultados'][0]['errores'], 1)
+        self.assertEqual(junta['resultados'][0]['cache'], {'HIT': 2})
+        self.assertEqual(junta['motivo_parada'], 'errores 6 %')
+
+
+class TestCargaRed(unittest.TestCase):
+    def test_red_solo_cuenta_interfaces_fisicas(self):
+        texto = ('Inter-|   Receive |  Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes\n'
+                 '    lo: 900 1 0 0 0 0 0 0 900 1 0 0 0 0 0 0\n'
+                 '  eth0: 1000 1 0 0 0 0 0 0 5000 1 0 0 0 0 0 0\n'
+                 ' wlan0: 10 1 0 0 0 0 0 0 20 1 0 0 0 0 0 0\n'
+                 'docker0: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n'
+                 'veth1a: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n'
+                 '   wg0: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n')
+        self.assertEqual(_carga().red_bytes(texto), (1010, 5020))
