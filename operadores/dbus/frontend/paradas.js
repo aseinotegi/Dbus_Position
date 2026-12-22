@@ -2,7 +2,7 @@
    tarjeta con lo que falta para cada línea (hoja en el móvil, ventana en pantallas anchas). Recibe del resto de la app
    lo que toca (visibilidad, avisos) para no depender de app.js. */
 import { esc, color, metros, distHaversine, sinTildes, varsPlaca } from './util.js';
-import { pedirJson } from './carga.js';
+import { pedirJson, esAprox, htmlAprox, oidoAprox } from './carga.js';
 import { crearFichaViva } from './fichaviva.js';
 // De lejos, burbujas con cuántas paradas (o buses) hay; al acercarse se abren y se ve el detalle. Una burbuja por
 // operador, con su color, para que se distinga qué hay en cada zona. Solo los operadores elegidos.
@@ -25,8 +25,8 @@ export const ESTADO_FICHA = '<p class="ficha-estado" role="status"></p>';
 export const htmlFilaFicha = (f) => `<li class="salida" data-ficha="1" data-origen="parada" data-parada="${esc(f.parada)}" data-grupo="${esc(f.grupo)}" data-linea="${esc(f.linea)}"
     data-operador="${esc(f.operador || '')}" data-destino="${esc(f.destino)}" data-viaje="${esc(f.viaje || '')}" data-hora="${esc(f.hora || '')}" data-en="${esc(f.en ?? '')}" data-dato="${esc(f.dato ?? '')}" data-minutos="${esc(f.minutos)}"
     data-pasando="${f.pasando ? 1 : 0}" data-posicion="${f.posicion ? 1 : 0}" data-directo="${f.prog ? 0 : 1}" data-color="${esc(f.color)}" style="${esc(varsPlaca(f.color))}">
-    <button type="button" class="salida-fila" aria-pressed="false" aria-label="${esc(t('Ver en el mapa, {fila}', { fila: `${f.linea} → ${f.destino}, ${f.falta}` }))}"><span class="num">${esc(f.linea)}</span>
-    <span class="dest">${esc(f.destino)}</span><span class="min${f.prog ? ' prog' : ''}">${f.falta}${f.etiqueta || ''}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
+    <button type="button" class="salida-fila" aria-pressed="false" aria-label="${esc(t('Ver en el mapa, {fila}', { fila: `${f.linea} → ${f.destino}, ${oidoAprox(f.falta, f.aprox)}` }))}"><span class="num">${esc(f.linea)}</span>
+    <span class="dest">${esc(f.destino)}</span><span class="min${f.prog ? ' prog' : ''}">${f.falta}${f.aprox ? htmlAprox() : ''}${f.etiqueta || ''}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
 // A zoom 13 había medio centenar de burbujas con número (paradas de cinco operadores, autobuses y trenes) y no se
 // sabía qué contaba cada una. Ahora las paradas de autobús solo aparecen de cerca (zoom 15), una a una y sin burbujas;
 // las estaciones de tren, pocas y útiles para orientarse, siempre. Las únicas burbujas con número son de vehículos.
@@ -249,7 +249,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
     // #391: cada línea, una fila que enseña su próximo bus en el mapa (seguir.js)
     const filas = d.lineas.map((l) => { const x = l.pasos[0]; return htmlFilaFicha({ ...x, parada: l.parada || p.id, grupo: l.grupo, linea: l.linea, operador: l.operador_id,
-      destino: l.destino, color: l.color || GRUPOS[l.grupo]?.color || '#555', hora: x.hora, en: Date.now() + x.minutos * 60000, dato: x.edad_s != null ? Date.now() - x.edad_s * 1000 : null, falta: x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos }), prog: !x.tiempo_real, etiqueta: etiquetaSalida(x) }); }).join('');
+      destino: l.destino, color: l.color || GRUPOS[l.grupo]?.color || '#555', hora: x.hora, en: Date.now() + x.minutos * 60000, dato: x.edad_s != null ? Date.now() - x.edad_s * 1000 : null, aprox: !x.pasando && esAprox(l.grupo, x.tiempo_real, x.minutos), falta: x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos }), prog: !x.tiempo_real, etiqueta: etiquetaSalida(x) }); }).join('');
     return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul>${ESTADO_FICHA}</div>`;
   }
 

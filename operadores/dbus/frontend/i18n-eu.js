@@ -205,4 +205,6 @@ const EU = {
   /* #503, opciones de ruta y llegada; euskera B6 */ 'Ese filtro aún no está disponible.': 'Iragazki hori ez dago oraindik erabilgarri.',
   /* #503, opciones de ruta y llegada; euskera B6 */ 'Aún no se puede buscar por hora de llegada.': 'Oraindik ezin da iritsiera-orduaren arabera bilatu.',
   /* #503, llegada antes de las 04:00; euskera B6 */ 'Para llegar antes de las {h}, busca por hora de salida.': '{h} baino lehen iristeko, bilatu irteteko orduaren arabera.',
+  /* #537, horas lejanas de Renfe; euskera B6 */ 'aprox.': 'inguru',
+  /* #537, horas lejanas de Renfe; euskera B6 */ 'aproximadamente': 'gutxi gorabehera',
 };
