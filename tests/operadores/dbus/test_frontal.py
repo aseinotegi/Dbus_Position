@@ -9578,3 +9578,44 @@ class TestRecorridosJuntos528(unittest.TestCase):
         self.assertEqual(s['cargados'], 90, 'todos quedan guardados para dibujar el bus por su calle')
         self.assertEqual(s['alAbrir'], 1, f'90 recorridos seguidos, {s["alAbrir"]} repintados de todos los buses')
         self.assertEqual(s['solo'], 1, 'uno que llega solo, más tarde, también se dibuja')
+
+
+HARNES_AGE_531 = r"""
+globalThis.t = (x) => x;
+const { crearDatos } = await import(process.argv[2] + '/datos.js');
+const estado = { datos: null, recibido: 0 };
+let age;
+globalThis.fetch = async () => ({ ok: true, headers: { get: (k) => (k.toLowerCase() === 'age' ? age : null) },
+  json: async () => ({ reloj_utc: '2026-12-22T10:00:00Z', ritmo: 1 }) });
+const datos = crearDatos({ estado, alRefrescar() {} });
+const vida = {};
+for (const [caso, valor] of [['sin', null], ['cuatro', '4'], ['espacios', ' 5 '], ['texto', 'abc'], ['negativo', '-3'], ['decimal', '2.5'], ['vacio', '']]) {
+  age = valor;
+  await datos.refrescar();
+  vida[caso] = Math.round((performance.now() - estado.recibido) / 100) / 10;   // segundos que la app da a la respuesta al recibirla
+}
+vida.edadGps = Math.round(datos.edadS('2026-12-22T09:59:50Z'));                 // con la última (sin Age válida)
+age = '4'; await datos.refrescar();
+vida.edadGpsConAge = Math.round(datos.edadS('2026-12-22T09:59:50Z'));
+console.log(JSON.stringify(vida));
+"""
+
+
+class TestEdadDeLaCache531(unittest.TestCase):
+    """#531: con el directo guardado en Cloudflare, la respuesta llega con `Age` segundos de vida; la hora de la app, la edad
+    de las posiciones y el movimiento de los buses los cuentan (si no, irían hasta 5 s atrasados)."""
+
+    def test_la_hora_de_la_app_suma_la_cabecera_age_si_es_valida(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'hace falta Node para ejecutar datos.js (la CI de GitHub lo trae)')
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'age.mjs').write_text(HARNES_AGE_531, encoding='utf-8')
+            r = subprocess.run([node, str(Path(d) / 'age.mjs'), str(FRONTAL)], capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+        v = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(v['cuatro'], 4, 'Age: 4 → la respuesta ya tenía 4 s al llegar')
+        self.assertEqual(v['espacios'], 5)
+        for caso in ('sin', 'texto', 'negativo', 'decimal', 'vacio'):
+            self.assertEqual(v[caso], 0, f'Age {caso}: se ignora, como sin caché')
+        self.assertEqual(v['edadGps'], 10, 'sin Age, la edad del GPS es la de reloj_utc')
+        self.assertEqual(v['edadGpsConAge'], 14, 'con Age, la posición es 4 s más vieja de lo que diría reloj_utc')
