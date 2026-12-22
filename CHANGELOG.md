@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.104.1] · 22/12/2026 · Un tren de Renfe que deja de aparecer ya no sigue «en directo»
+
+**Qué cambia:**
+- Si Renfe deja de dar un tren en su feed, a los 2 minutos la app pasa a mostrar su horario con «Sin dato de puntualidad», en vez de seguir anunciándolo en directo con un retraso que ya nadie confirma. Si el tren vuelve a aparecer, recupera el directo.
+- Si se cae el feed entero de Renfe, la app hace lo mismo que hasta ahora.
+
+**Por qué:** el 22/12, un tren que iba con 42 minutos de retraso desapareció del feed de Renfe y la app lo seguía dando en directo (orden #537, punto C). En 16 minutos de feed real se vieron 2 casos así, los dos al llegar a su final con retraso.
+
 ## [0.104.0] · 22/12/2026 · Las fichas de parada y estación se actualizan solas
 
 **Qué cambia:**

@@ -7,6 +7,21 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Un tren de Renfe que deja de aparecer ya no sigue «en directo» (0.104.1, #538)
+
+- **#537 C / #538 (0.104.1), orden de la dirección.** backend-datos.
+  - Tabla nueva y aditiva `renfe.viajes_vistos` (esquema v2). La v1 no cambia ni un byte y hay prueba de migración desde la v1 con datos.
+  - El recolector anota en cada lectura cuándo empieza y cuándo deja de verse cada tren, en la misma transacción que las previsiones.
+  - Un tren que lleva más de 2 min sin aparecer, contando desde la última consulta correcta, pasa a horario. El GPS no cuenta como «visto».
+  - Tres pruebas sobre PostgreSQL; «Falla antes del arreglo» en verde (ejecución 51110326866).
+  - Feed real: 47 lecturas, 12 trenes, 2 desaparecen.
+  - Va en el despliegue de las 04:00, justo detrás de la copia verificada, porque cambia la base.
+  - Fallo del agente, anotado en su cuaderno: durante unos 6 min leyó los feeds públicos de Renfe dos veces por segundo.
+- **#537 C / #541, sin versión.** operacion añade `viajes_vistos` a `COLUMNAS_RESERVADAS` de la base de experimentos, con prueba sobre PostgreSQL. No se aplica hasta que el director reinstale `mugituz-experimentos`.
+- **#537 D:** necesita la edad del dato en la API. Primero un PR de backend (`edad_s` desde el último «visto», con cuidado de que una lectura sin cambios también cuente) y después uno de frontend. Umbral propuesto: 60 s.
+- **#537 E:** borrador del mensaje a Renfe en el issue; lo envía el director.
+- **Lección del maestro:** `pgrep -f "esperar-fusionar.sh N"` dentro de un bucle de espera se encuentra a sí mismo y no termina nunca. Hay que esperar por el log o por el PID.
+
 ## 22/12/2026 — Las fichas de parada y estación se actualizan solas (0.104.0, #539)
 
 - **#535 / #539 (0.104.0), orden de la dirección.** frontend-fichas.
