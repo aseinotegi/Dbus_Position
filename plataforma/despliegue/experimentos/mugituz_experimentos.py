@@ -50,6 +50,7 @@ COLUMNAS_RESERVADAS = {
     'previsiones': ('recepcion_utc', 'hora_utc', 'llegada_utc', 'salida_utc'),
     'consultas': ('recepcion_utc', 'hora_feed_utc'),
     'alertas': ('primera_vista_utc', 'ultima_vista_utc'),
+    'viajes_vistos': ('primera_vista_utc', 'ultima_vista_utc'),   # renfe, esquema v2 (#537): tramos en el feed
 }
 # Además, toda columna de TEXTO cuyo nombre acaba en _utc (legado_dbus guarda así sus fechas ISO en UTC)
 # Estado de funcionamiento (no histórico) que retrata el momento de la copia: se vacía en exp_investigacion

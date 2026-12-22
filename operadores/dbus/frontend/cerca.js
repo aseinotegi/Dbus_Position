@@ -4,7 +4,7 @@
    hoja pueda recogerse al tocar fuera (#119) sin tocar esta lógica. */
 import { esc, color, metros, distHaversine, varsPlaca, oido } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
-import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes } from './carga.js';
+import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes, VIEJO_MS } from './carga.js';
 import { lugarValido, origenDe, claveOrigen, pedirDonde, crearUbicacion } from './origen.js';
 import { pasosDeAqui } from './pasosubicacion.js';
 import { EVENTO_AVISO_UBICACION } from './centrar.js';
@@ -139,7 +139,7 @@ export function crearCerca({ estado, tus, L, mapa, paradas, verGrupo, avisoBreve
   const ub = crearUbicacion({ estado, L, mapa, avisoBreve, cargarFavoritas, refrescoMs, alCambiar: () => alCambiarOrigen(),
     alPedir: () => repintarPanel(), recargar: () => cargarCercanas(false) });
   // #140: lo último que se supo de cada parada (no se vacía al fallar; con más de VIEJO_MS se pinta como viejo) y hasta cuándo pidió esperar el servidor
-  const ultimas = new Map(), VIEJO_MS = 45000;
+  const ultimas = new Map();
   // C1 (salidas.js): un dato viejo no dice «en directo», «con retraso» ni «adelantado»; sin etiqueta (la nota dice de cuándo es)
   const sinEtiqueta = () => '';
   const htmlViejas = (u, p) => htmlSalidasCerca(pasosVigentes(u.d, u.recibido, Date.now()), sinEtiqueta, p.id, 4, t('Sin datos ahora'));
