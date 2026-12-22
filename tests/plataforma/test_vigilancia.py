@@ -554,6 +554,16 @@ class TestCargaContraServidor(unittest.TestCase):
         self.assertEqual(junta['motivo_parada'], 'errores 6 %')
 
 
+    def test_tabla_separa_el_directo_recibido_de_ver_los_buses(self):
+        # Si el directo llega a 1 s y los buses a 8 s, el retraso es de la app, no del servidor: la tabla lo enseña.
+        r = {'usuarios': 5, 'por_s': 1.0, 'mediana_s': 0.1, 'p95_s': 0.2, 'errores': 0, 'tasa_errores': 0.0,
+             'limitadas_429': 0, 'abrir_app_s': {'mediana': 1.0, 'p95': 2.0}, 'recursos': {},
+             'navegadores': [{'carga_s': 0.9, 'datos_s': 1.1, 'buses_s': 8.4, 'error': None},
+                             {'carga_s': None, 'datos_s': None, 'buses_s': None, 'error': 'TimeoutError'}]}
+        ultima = _carga().tabla_markdown({'resultados': [r]}).splitlines()[-1]
+        self.assertTrue(ultima.endswith('| 1.1 / 8.4 s |'), ultima)
+
+
 class TestCargaRed(unittest.TestCase):
     def test_red_solo_cuenta_interfaces_fisicas(self):
         texto = ('Inter-|   Receive |  Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes\n'

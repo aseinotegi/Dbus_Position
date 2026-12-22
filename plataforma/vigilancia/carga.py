@@ -623,9 +623,12 @@ def otros_navegadores(proc=Path('/proc')):
 
 
 def medir_navegador(base, ip=None, tiempo_max_s=60):
-    """Lo que nota una persona: segundos hasta la carga de la página y hasta ver los buses en el mapa."""
+    """Lo que nota una persona: segundos hasta la carga de la página, hasta recibir el directo y hasta ver los buses.
+
+    Si el directo llega pronto y los buses tardan, el retraso está en la app y no en el servidor (#519).
+    """
     from playwright.sync_api import sync_playwright   # venv aparte: no es dependencia del proyecto
-    resultado = {'carga_s': None, 'buses_s': None, 'error': None}
+    resultado = {'carga_s': None, 'datos_s': None, 'buses_s': None, 'error': None}
     with sync_playwright() as p:
         nav = p.chromium.launch()
         try:
@@ -636,6 +639,11 @@ def medir_navegador(base, ip=None, tiempo_max_s=60):
                           lambda ruta: ruta.continue_(headers={**ruta.request.headers, 'cf-connecting-ip': ip}))
             pagina = ctx.new_page()
             t0 = time.monotonic()
+
+            def directo_recibido(peticion):
+                if resultado['datos_s'] is None and '/api/datos' in peticion.url:
+                    resultado['datos_s'] = round(time.monotonic() - t0, 2)
+            pagina.on('requestfinished', directo_recibido)
             pagina.goto(base.rstrip('/') + '/', wait_until='load', timeout=tiempo_max_s * 1000)
             resultado['carga_s'] = round(time.monotonic() - t0, 2)
             pagina.wait_for_selector('.bus-animado', state='attached', timeout=tiempo_max_s * 1000)
@@ -805,7 +813,7 @@ def imprimir_escalon(r):
 def tabla_markdown(informe):
     filas = ['| Usuarios a la vez | Pet./s | Mediana | Peor 5 % | Errores | 429 | Abrir la app (mediana / peor 5 %) '
              '| CPU Raspberry (media / máx.) | Memoria usada | Mapa CPU | Planificador CPU | PostgreSQL CPU '
-             '| Generador CPU (proceso / usuario) | Navegador: ver buses |',
+             '| Generador CPU (proceso / usuario) | Navegador: directo / ver buses |',
              '|' + '---|' * 14]
 
     def mm(rec, clave, suf=''):
@@ -814,7 +822,7 @@ def tabla_markdown(informe):
 
     for r in informe['resultados']:
         rec = r.get('recursos', {})
-        navs = [n.get('buses_s') for n in r.get('navegadores', []) if n.get('buses_s')]
+        navs = [f'{n.get("datos_s") or "—"} / {n["buses_s"]}' for n in r.get('navegadores', []) if n.get('buses_s')]
         filas.append(f'| {r["usuarios"]} | {r["por_s"]} | {r["mediana_s"]} s | {r["p95_s"]} s | '
                      f'{r["errores"]} ({r["tasa_errores"]:.1%}) | {r["limitadas_429"]} | '
                      f'{r["abrir_app_s"]["mediana"]} / {r["abrir_app_s"]["p95"]} s | {mm(rec, "cpu_host_pct", " %")} | '
