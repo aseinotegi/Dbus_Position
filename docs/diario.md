@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Los trenes de Renfe vuelven a mostrar su retraso (0.103.1, #525)
+
+- **#524 / #525 (0.103.1), Renfe «En hora» en falso.** El director preguntó si Renfe informa de sus retrasos. El evaluador lo midió (ficha E-2026-12-22-R1, PR #523): hasta el 16/12 Renfe informaba bien (58 s de error mediano a 10 min, 80 % a 2 min o menos), pero después dejó de publicar `delay` y nosotros lo leíamos como 0. backend-datos calcula el retraso con la hora publicada menos la programada, y sin dato da `null` («Sin dato de puntualidad»), también en Euskotren. Con el feed del 22/12, 4 de 11 trenes C1 iban con retraso (24, 9, 9 y 4 min) y salían «En hora». Tanda sin revisor (#473). «Falla antes» en verde. Siguiente: previsión propia de Renfe con su GPS (investigador), que según la medición pasaría del 54 % al 82 % a 2 min o menos.
+
 ## 22/12/2026 — La app avisa cuando un operador aún no ha publicado sus horarios (0.103.0, #522)
 
 - **#520 fase 1 / #522 (0.103.0), aviso de horarios sin publicar.** backend-datos calcula el último día publicado de cada GTFS por tipo de día y lo convierte en un aviso de `/api/v1/avisos` (`fuente: "garaiz"`, aditivo) desde 7 días antes. Hallazgo de la comprobación: además de los siete urbanos que acaban el 31/12 (#498), Euskotren no trae trenes laborables del 4 al 29/1. Tanda sin revisor (#473). «Falla antes» en verde. El probador lo verá en producción el 25/12, porque con los datos de hoy no sale ningún aviso antes. Pendiente: fase 2 (texto «aún no publicado» en lugar de «Sin servicio»), euskera revisado por una persona y los mensajes a Lurraldebus y Euskotren, que decide el director.
