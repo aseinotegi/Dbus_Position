@@ -6,17 +6,13 @@ o issue.
 ## Qué cambió y por qué
 - **Capas de OSM sin Overpass (#226)**: vías y bidegorris salen del extracto semanal de Geofabrik (`planificador/osm.py`;
   Overpass nos vetó la IP, director 13/12/2026), con `datos_osm_utc` junto a `generado_utc`.
-- **Trazados de tren (#220, #240)**: `red_multimodal/saneado.py` quita desvíos a vía vieja, espuelas y giros > 90°;
-  `red.VERSION` 6. Si dos PR suben `red.VERSION`, al fusionar el segundo se sube una más.
 - **Nombre hacia fuera (#276)**: toda petición nueva a terceros importa `USER_AGENT` de `comun/identidad.py`.
-- **Moveuskadi con respaldo por la pública (#314)**: toda descarga de `PREFIJO_DIRECTO` pasa por `catalogo.abrir`:
-  con 403/404/error de red reintenta **una vez** por `PREFIJO_PUBLICO` (que redirige). La clave del feed sigue
-  siendo la URL directa (idempotencia).
-- **Plan del navegador en `/api/datos` (#326, orden #334)**: con `--plan-dibujo` `via.m` sale de
-  `Predictor.dibujo(..., marcha=True)` (zona del investigador) y `via.plan` lleva 31 metros a 1 s; LRU de dibujos en
-  `Motor.dibujos` y respuesta guardada 1 s con `plan.edad_s`. Contrato en el README de Dbus.
-- **Interruptores (#350, #358)**: `MAPA_PLAN_DIBUJO` («1», «si», «sí», «true») y `MAPA_PLAN_V2` (`VARIANTES_P3`, solo
-  con el plan; otro valor = byte a byte lo de antes). Semáforos: una vez por proceso (reiniciar tras regenerarlos).
+- **Plan del navegador (#326, #350, #358)**: `--plan-dibujo` (`MAPA_PLAN_DIBUJO`) y `MAPA_PLAN_V2` (`abc`/`V1`-`V3`);
+  vacío u otro valor = byte a byte lo de antes. Contrato en el README de Dbus; semáforos se leen una vez por proceso.
+- **Trenes que desaparecen del feed (#537)**: `renfe.viajes_vistos` (esquema v2, solo Renfe: `CON_VIAJES_VISTOS`)
+  guarda tramos de presencia de cada viaje en TripUpdates, escritos en la misma transacción que las previsiones.
+  `renfe.previsiones` quita el tren cuyo último «visto» es > 2 min anterior a la última consulta «ok» (no a `ahora`:
+  sin lecturas nuevas no caduca). Viaje sin tramos (datos de antes) = como antes. El GPS no cuenta como visto.
 - **Festivos (#494)**: «qué service_id circulan un día» sale **solo** de `festivos.servicios_del_dia`
   (`red_de_transporte/festivos.py`), que usan `red_multimodal/gtfs.py` (red de «Ir», horarios, fichas) y
   `GtfsEstatico` (llegadas de Dbus). Festivo oficial sin marcar por el operador → servicio de domingo y
@@ -50,11 +46,13 @@ o issue.
   (`osm.ubicaciones`, ~30 s, 100–150 MB por capa) y nunca IdFilter (#226, #241).
 - **Límites municipales**: anillos par/impar en orden de miembros (`osm.anillos`, #241). **El GIL**: lo que se hace
   por petición (y `json.dumps`: 35 ms el GeoJSON de líneas, #529) limita las peticiones/s del mapa (#226, #337).
-- **Geofabrik**: «latest» redirige (307) solo dentro de `download.geofabrik.de`; md5 cambiante: se reintenta (6 h
-  entre capas, 60 y 300 s entre descargas; #226). Cambiar la consulta de una capa cambia su `ARCHIVO` (#222).
 - **Antes de arreglar o encender, mirar qué código corre en producción** (#240, #350).
 - **`public` = igual para todos** (#529): nada con lat/lon o consulta personal; variantes inventadas fuera de la caché
   (`clave_fija`). El directo cacheado retrasa `reloj_utc` y `plan.edad_s` lo que diga `Age` (frontal).
+- **Esquema versionado (#537)**: `esquema.sql` solo crece por el final con `-- Versión N`; la prueba de migración
+  ejecuta lo anterior al marcador como base vieja con datos. Tabla nueva con columnas `_utc`: avisar a operacion
+  para `COLUMNAS_RESERVADAS` de la base de experimentos (si no, sale en `columnas_sin_filtrar`).
+- **Consulta «ok» solo si el contenido cambió** (304 o mismo sha: nada): comparar con ella, no con el reloj (#537).
 
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
@@ -66,6 +64,8 @@ o issue.
   dentro de la prueba (#494); un `HTTPError` se convierte en `self.fail` (`_sin_fallo`, #314).
 - «Sin la opción, igual que hoy»: comparar byte a byte el JSON de `datos()` de main y de la rama (#326). Motor sin
   construirlo: `object.__new__(Motor)` con lo justo (`test_plan_dibujo_mapa.py`).
+- **Medir un feed real**: `time.sleep(20)` literal y revisar el ritmo en la primera lectura; una fórmula de espera
+  mal hecha consultó a Renfe ~2 veces/s durante 6 min (#537).
 
 ## Errores que no se repiten
 - **Un campo vacío nunca es 0** (#524): Renfe dejó de publicar `delay` (solo `arrival.time` de una estación) y
