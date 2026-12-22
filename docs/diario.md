@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Fin de la reserva nocturna del evaluador
+
+- La reserva nocturna automática del evaluador (permiso puntual del director del 14/12) terminó su periodo. El guion se desactivó solo y quitó su línea del crontab, y se ha comprobado que la marca ya no está. También se ha retirado la revisión matinal del maestro. Desde ahora el evaluador reserva a mano, como antes.
+
 ## 21/12/2026 — Los autobuses aparcados ya no salen en el mapa como si hicieran una línea (0.102.2, #516)
 
 - **#515 / #516 (0.102.2), bus aparcado en el mapa.** El director vio una B1 parada durante días. Era el vehículo 491: Dbus lo seguía emitiendo con la B1 de la madrugada del domingo, más de 32 h de «retraso». backend-datos filtra lo que va a más de 2 h del horario del viaje en el mapa, las fichas y el planificador, con un límite por operador (Renfe y Euskotren sin límite). No se toca el histórico. Tanda sin revisor (#473). «Falla antes» en verde. Pendiente para el evaluador: sus predicciones guardadas siguen viendo los aparcados (`Motor.aparcado`).
