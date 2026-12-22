@@ -45,6 +45,11 @@ línea con su PR o issue.
 - **Herramientas que se repiten (#496)**: nada de fechas fijas (calcular desde `--desde`), validar toda la entrada
   antes de la primera consulta y guardar lo hecho en un `finally`; un 404 de una API propia es una URL mal escrita.
 
+- **Caché de Cloudflare y red (#519)**: las reglas solo dicen dónde (rutas exactas del host público); cuánto, el
+  `Cache-Control` del servidor. Antes de proponer guardar algo, mirar qué hace el origen sin `Range` y con errores, y
+  qué hace el frontal con la hora de la respuesta (`reloj_utc` + `Age`). Lo que ve `equipo` sin sudo: rutas,
+  contadores de `/sys/class/net`, `addr_assign_type` y `nmcli -g`; las conexiones del túnel en conntrack, no.
+
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
 - Base de experimentos (Q38): comprobar en la Raspberry `--cgroup-parent user-1002.slice` y el tiempo de `preparar`
