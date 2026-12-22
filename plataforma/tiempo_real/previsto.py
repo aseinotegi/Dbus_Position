@@ -4,8 +4,12 @@ Cada operador que tiene tiempo real aporta ``operadores/<operador>/backend/tiemp
 
 - ``CARPETAS``: las carpetas de la red multimodal a las que se aplica (p. ej. Renfe: Cercanías y Media Distancia);
 - ``previsiones(con, ahora) -> {trip_id: previsión}``, donde una previsión es
-  ``{'retraso_s': s, 'paradas': {stop_id: (llegada_utc, salida_utc)}, 'origen': texto, 'edad_s': s}``.
-  Si una parada tiene hora prevista se usa esa; si no, la programada + ``retraso_s``;
+  ``{'retraso_s': s, 'paradas': {stop_id: (llegada_utc, salida_utc)}, 'referencia': stop_id, 'origen': texto,
+  'edad_s': s}``.
+  Si una parada tiene hora prevista se usa esa; si no, la programada + ``retraso_s``. ``retraso_s`` ``None`` es «el
+  operador no lo publicó» (nunca se convierte en 0): se calcula con la hora prevista de la estación ``referencia``
+  (opcional; si falta, la última del viaje con hora) menos la programada y, sin ninguna, el viaje queda con
+  ``retraso_s`` ``None`` y sus horas programadas (#524);
 - opcional, ``MAX_RETRASO_S``: las previsiones con más retraso (o adelanto) que esto se descartan; ``None``, ninguna.
   Sin declararlo, ``MAX_RETRASO_S`` de aquí (2 h): un bus que «va» más tarde es un coche aparcado con su último
   viaje (#515). Renfe y Euskotren declaran ``None``: publican su propio retraso y un tren sí puede ir 2 h tarde.
@@ -79,6 +83,22 @@ def medianoche_utc(fecha_iso):
     return d.replace(tzinfo=LOCAL).astimezone(timezone.utc)
 
 
+def _retraso_por_hora(paradas, viaje, por_parada, referencia, relativo):
+    """Retraso (s) de un viaje sin retraso publicado: hora publicada menos programada en la estación ``referencia``
+    (la de la última hora recibida) o, si no está en el viaje, en la última del viaje con hora. ``None`` si no hay
+    ninguna (#524: Renfe solo publica ``arrival.time`` de una estación; un vacío no es «en hora»)."""
+    sids = [pid.split(':', 1)[1] for pid in paradas]
+    if referencia not in por_parada or referencia not in sids:
+        referencia = next((s for s in reversed(sids) if s in por_parada), None)
+    if referencia is None:
+        return None
+    i = sids.index(referencia)
+    llegada, salida = por_parada[referencia]
+    if llegada is not None:
+        return relativo(llegada) - viaje['llegadas'][i]
+    return relativo(salida) - viaje['salidas'][i] if salida is not None else None
+
+
 def aplicar(red, previsiones, ahora):
     """Copia de la red con las horas previstas. Los viajes cambiados conservan las programadas en
     ``llegadas_prog``/``salidas_prog`` y llevan ``tiempo_real`` (origen del dato) y ``retraso_s``."""
@@ -100,16 +120,18 @@ def aplicar(red, previsiones, ahora):
                 viajes.append(v)
                 continue
             llegadas, salidas = list(v['llegadas']), list(v['salidas'])
-            retraso = p.get('retraso_s') or 0
             por_parada = p.get('paradas') or {}
+            retraso = p.get('retraso_s')
+            if retraso is None:
+                retraso = _retraso_por_hora(pat['paradas'], v, por_parada, p.get('referencia'), relativo)
             for i, pid in enumerate(pat['paradas']):
                 sid = pid.split(':', 1)[1]
                 if sid in por_parada:
                     a, d = por_parada[sid]
                     llegadas[i], salidas[i] = relativo(a), relativo(d or a)
                 else:
-                    llegadas[i] += retraso
-                    salidas[i] += retraso
+                    llegadas[i] += retraso or 0         # sin dato, la programada; el viaje dice retraso None
+                    salidas[i] += retraso or 0
             for i in range(len(llegadas)):                # un viaje no puede ir hacia atrás en el tiempo
                 if i:
                     llegadas[i] = max(llegadas[i], salidas[i - 1])

@@ -30,7 +30,7 @@ def previsiones(con, ahora, gtfs=None):
                viaje_id, parada, llegada_utc, salida_utc, coalesce(llegada_retraso, salida_retraso), recepcion_utc
         FROM {ESQUEMA}.previsiones WHERE recepcion_utc > %s AND recepcion_utc <= %s
         ORDER BY viaje_id, parada, recepcion_utc DESC''', (ahora - HISTORIA, ahora)):
-        v = viajes.setdefault(trip, {'retraso_s': 0, 'paradas': {}, 'origen': ORIGEN, 'recibido': recibido,
+        v = viajes.setdefault(trip, {'retraso_s': None, 'paradas': {}, 'origen': ORIGEN, 'recibido': recibido,
                                      'fin': None})
         if llegada or salida:
             v['paradas'][parada] = (llegada or salida, salida or llegada)

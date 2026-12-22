@@ -52,9 +52,8 @@ o issue.
   (`osm.ubicaciones`, ~30 s, 100–150 MB por capa) y nunca IdFilter (#226, #241).
 - **Límites municipales**: anillos par/impar en orden de miembros (`osm.anillos`, #241). **Python en la API** comparte el GIL; sin `TagFilter` previo, el millón de vías a Python tarda 25 s, no 2 (#226).
   Lo que se calcula por petición dentro de `Motor.lock` limita las peticiones/s del mapa: medirlo con hilos (#337).
-- **Geofabrik**: «latest» redirige (307) solo dentro de `download.geofabrik.de`; el md5 puede cambiar entre bajarlo y
-  bajar el fichero: se reintenta (6 h entre capas, 60 y 300 s entre descargas; #226). Cambiar la consulta de una capa
-  cambia su `ARCHIVO` (#222).
+- **Geofabrik**: «latest» redirige (307) solo dentro de `download.geofabrik.de`; md5 cambiante: se reintenta (6 h
+  entre capas, 60 y 300 s entre descargas; #226). Cambiar la consulta de una capa cambia su `ARCHIVO` (#222).
 - **Antes de arreglar o encender, mirar qué código corre en producción** (#240, #350).
 
 ## Pruebas
@@ -67,14 +66,15 @@ o issue.
   construirlo: `object.__new__(Motor)` con lo justo (`test_plan_dibujo_mapa.py`).
 
 ## Errores que no se repiten
+- **Un campo vacío nunca es 0** (#524): Renfe dejó de publicar `delay` (solo `arrival.time` de una estación) y
+  `int(retraso or 0)` convirtió el vacío en «En hora» para todos los trenes. Sin dato, `None` hasta el final
+  (`previsto.aplicar` y `/vehiculos`); el retraso sale de la hora publicada menos la programada (`_retraso_por_hora`).
+  Al leer un feed de terceros, contar cada día cuántas filas traen cada campo: un formato puede cambiar sin aviso.
 - **Los Motor de prueba hechos con `__new__` no tienen todos los atributos** (#515): `test_viaje_anterior` (del
-  investigador) no pone `retrasos`; un método nuevo llamado desde `buses_por_viaje` tiene que tolerarlo (`getattr`)
-  o romper pruebas de otra zona que no se pueden tocar.
-- **El servidor ve un GPS hasta `--intervalo` s después de recibirlo** (revisor de #337): anclar el dibujo nuevo a
-  `recibido` lo dejaba por detrás de lo que el navegador ya había seguido y el bus esperaba a media calle con cada
-  GPS. Se ancla a `visto` (primera petición que lo ve). Prueba: GPS visto 20 s tarde (`test_plan_dibujo_mapa`).
-- **Una prueba que no falla al quitar el argumento no cubre la interfaz** (revisor de #378): `espera_desde` pasaba sin
-  prueba porque solo apuntaba `ajustes`. Cada argumento nuevo hacia `dibujo` lleva una prueba de comportamiento que
-  se comprueba quitándolo en local (espera en semáforo con GPS a mitad: 45 s con él, 63 s sin él).
+  investigador) no pone `retrasos`; un método nuevo llamado desde `buses_por_viaje` lo tolera con `getattr`.
+- **El servidor ve un GPS hasta `--intervalo` s después de recibirlo** (revisor de #337): el dibujo se ancla a
+  `visto` (primera petición que lo ve), no a `recibido`. Prueba: GPS visto 20 s tarde (`test_plan_dibujo_mapa`).
+- **Una prueba que no falla al quitar el argumento no cubre la interfaz** (revisor de #378): cada argumento nuevo
+  hacia `dibujo` lleva una prueba de comportamiento comprobada quitándolo en local (45 s con él, 63 s sin él).
 - **Los datos abiertos oficiales traen huecos** (revisor de #495): el JSON de festivos de Euskadi 2027 omitía el 1/11
   (fiesta nacional fija). Contrastar con la ley (12 fiestas al año, RD 2001/1983 art. 45) y fijar el número por año.

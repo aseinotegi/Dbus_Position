@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.103.1] · 22/12/2026 · Los trenes de Renfe vuelven a mostrar su retraso
+
+**Qué cambia:**
+- Los trenes de Renfe vuelven a mostrar su retraso en el mapa, en «Ir», en las fichas y en los horarios. Desde hace unos días todos salían «En hora», aunque fueran 20 minutos tarde.
+- Cuando no hay dato de puntualidad, la app dice «Sin dato de puntualidad» en lugar de «En hora». También en Euskotren.
+
+**Por qué:** Renfe ha cambiado cómo publica su tiempo real. Ya no da el retraso de cada tren, solo la hora prevista en una estación. Ahora calculamos el retraso con esa hora y el horario, y no damos por puntual un tren del que no sabemos nada.
+
 ## [0.103.0] · 22/12/2026 · La app avisa cuando un operador aún no ha publicado sus horarios
 
 **Qué cambia:**
