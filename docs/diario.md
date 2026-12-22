@@ -7,6 +7,17 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Las fichas de parada y estación se actualizan solas (0.104.0, #539)
+
+- **#535 / #539 (0.104.0), orden de la dirección.** frontend-fichas.
+  - Diagnóstico: la ficha de parada o estación se pedía una sola vez al abrirla y nada recalculaba la cuenta atrás. La ficha del tren era una foto fija. El bus de Dbus seleccionado sí se actualizaba, con `/api/datos` cada 15 s, el popup rehecho y la petición al volver. «Ir» no se vuelve a pedir solo a propósito.
+  - Arreglo: `fichaviva.js`. Vuelve a pedir cada 30 s con la ficha abierta y a la vista, la cuenta atrás de lo que va en directo baja cada 5 s, se pide al momento con `visibilitychange` y `online`, y por encima de 45 s el dato se marca como viejo (el mismo criterio que Cerca). Se actualiza fila a fila, sin parpadeo.
+  - Cinco pruebas con reloj simulado; «Falla antes del arreglo» en verde (ejecución 51109065199).
+  - Humo con la API real: Dbus, Euskotren, bus seleccionado y pestaña oculta 1 min. Las cuatro comprobaciones del criterio cumplen.
+  - Coste para #519: 2 peticiones por minuto por ficha de Dbus (0,7–1,5 KB comprimidas) y 2 por andén en las estaciones.
+  - Queda: la lista de una pila de paradas no se refresca sola, y en ordenador el popup no se reencaja si cambian las filas. Tanda sin revisor (#473).
+- **#537 B / #540, sin versión.** modelos-investigador. Con 20 días de GPS de la C1, el retraso de Renfe crece por el camino en vez de recuperarse. Copiar el retraso publicado se queda corto lejos de la estación. Un patrón por tramo baja la mediana a 15–30 min de 63 a 41 s y sube el porcentaje a 2 min o menos del 74 al 87 %. No va a producción sin el veredicto del evaluador: el candidato de #527 ya aplica la idea. Franja 8 de 10 por distancia; la propuesta del estratega (franja «15–18 min» desde 10 min) espera la decisión del director en #537.
+
 ## 22/12/2026 — El mapa aguanta más gente: datos comprimidos, guardados y un tope propio para «Ir» (0.103.4, #533)
 
 - **#529 / #533 (0.103.4), carga 1–3.** backend-datos:

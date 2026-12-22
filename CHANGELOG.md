@@ -4,6 +4,18 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.104.0] · 22/12/2026 · Las fichas de parada y estación se actualizan solas
+
+**Qué cambia:**
+- Con la ficha de una parada o estación abierta, los tiempos se ponen al día solos cada 30 s y los minutos de lo que va en directo bajan con el reloj. Ya no hace falta cerrarla y volver a abrirla.
+- Lo que es solo horario no hace cuenta atrás ni aparenta ir en directo.
+- Al volver a la app (por ejemplo, al desbloquear el móvil) o al recuperar la conexión, la ficha se pone al día al momento. Si el dato tiene más de 45 s, cada fila enseña su hora de reloj y una línea dice de cuándo es el dato.
+- La ficha de un tren también se actualiza con cada dato nuevo.
+
+**Por qué:** quien espera en la parada deja la ficha abierta y la mira cada poco. Si no cambia, la app parece parada o da un tiempo viejo (orden #535).
+
+**Coste:** con la ficha abierta y a la vista, unos 3 KB por minuto, cuando la app ya descarga unos 125 KB por minuto del directo. Con la ficha cerrada o la app en segundo plano no pide nada.
+
 ## [0.103.4] · 22/12/2026 · El mapa aguanta más gente: datos comprimidos, guardados y un tope propio para «Ir»
 
 **Qué cambia:**
