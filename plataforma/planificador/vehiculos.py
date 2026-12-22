@@ -95,7 +95,14 @@ def con_siguiente(red, indice, trenes, ahora_s):
     return trenes
 
 
-def estimados(red, ahora_s, cache, operadores=ESTIMADOS, incoherentes=None):
+def edad_prevision(v, ahora):
+    """Segundos desde el último dato de la previsión del viaje ``v`` (#537 D); None sin tiempo real o sin ``ahora``."""
+    if not v or not v.get('tiempo_real') or v.get('dato_ts') is None or ahora is None:
+        return None
+    return max(0, round(ahora.timestamp() - v['dato_ts']))
+
+
+def estimados(red, ahora_s, cache, operadores=ESTIMADOS, incoherentes=None, ahora=None):
     """Trenes de ``operadores`` en marcha ahora, con posición estimada por sus horas de paso (previstas si las hay).
     Un viaje con llegadas y salidas de distinta longitud (o vacías) se salta y se anota en ``incoherentes``."""
     salida = []
@@ -122,7 +129,8 @@ def estimados(red, ahora_s, cache, operadores=ESTIMADOS, incoherentes=None):
             salida.append({'id': v['id'], 'viaje': v['id'], 'grupo': grupo(pat['operador']), 'operador': pat['operador'],
                            'linea': pat['linea'], 'destino': pat['destino'], 'lat': round(lat, 6),
                            'lon': round(lon, 6), 'fuente': 'estimada', 'tiempo_real': bool(v.get('tiempo_real')),
-                           'retraso_s': v.get('retraso_s'), 'proxima': _proxima(red, pat, v, ahora_s)})
+                           'retraso_s': v.get('retraso_s'), 'edad_prevision_s': edad_prevision(v, ahora),
+                           'proxima': _proxima(red, pat, v, ahora_s)})
     return salida
 
 
@@ -153,5 +161,6 @@ def con_gps(red, filas, ahora, ahora_s):
                        'lat': round(lat, 6), 'lon': round(lon, 6), 'fuente': 'gps',
                        'tiempo_real': bool(v and v.get('tiempo_real')), 'retraso_s': v.get('retraso_s') if v else None,
                        'proxima': _proxima(red, pat, v, ahora_s) if pat else None,
-                       'edad_s': round((ahora - gps).total_seconds())})
+                       'edad_s': round((ahora - gps).total_seconds()),          # del GPS
+                       'edad_prevision_s': edad_prevision(v, ahora)})           # de la hora prevista (#537 D)
     return salida
