@@ -23,12 +23,9 @@ o issue.
   `servicio_estimado: "festivo"` en `/linea`, `/horario`, cada línea de `/parada` y `/planificar` (arriba y por
   tramo; frontal: `esFestivoEstimado`, #500). Lista: calendario laboral de Euskadi; 2028 hay que añadirlo.
   Cambiar la regla de servicio sube `red.VERSION` (y `horarios.VERSION`): las redes guardadas de 7 días se rehacen.
-- **Buses aparcados con su último viaje (#515)**: Dbus siguió publicando el 491 con la B1 del domingo (GPS fresco,
-  116.700 s de retraso el lunes). `Motor.aparcado`: a más de `RETRASO_IMPOSIBLE_S` (2 h) del horario de su fecha de
-  servicio, o con el retraso de Dbus si queda fuera del trazado, no sale en `datos()`, `buses_por_viaje` (feed y
-  heredados) ni `detalle_parada`. `previsto.recoger` tira las previsiones de más de 2 h salvo que el módulo del
-  operador declare `MAX_RETRASO_S` (Renfe y Euskotren: `None`). `operadores/dbus/backend/tiempo_real.py` es del
-  investigador: el límite de Dbus vive en `previsto`, no allí.
+- **Buses aparcados con su último viaje (#515)**: `Motor.aparcado` (a más de `RETRASO_IMPOSIBLE_S`, 2 h, de su
+  horario) los quita de `datos()`, `buses_por_viaje` y `detalle_parada`; `previsto.recoger` tira previsiones de más
+  de 2 h salvo `MAX_RETRASO_S` del operador (Renfe, Euskotren: `None`). `dbus/backend/tiempo_real.py` es del investigador.
 - **Caché, gzip y tope de «Ir» (#529)**: política por ruta en `mapa/respuestas.py` (tabla en el README de Dbus).
   `_json` acepta dict, bytes o `Codificada` (JSON, gzip perezoso y ETag débil); `PorObjeto` la reutiliza mientras el
   objeto de origen sea el mismo (`is`). `plan.edad_s` en pasos de 0,2 s: el directo se comprime ≤ 5 veces/s. Capas
@@ -62,6 +59,8 @@ o issue.
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
 - Permiso negativo de una capa: listar el temporal tras generar (solo `osm/`, `vias/`, `bici/`; cwd vacío; #226).
+- Servidor en un hilo: nunca cambiar `limites.simultaneas` por otro semáforo a mitad de prueba; el hilo de la
+  petición anterior suelta el suyo después de responder («released too many times», solo en el pre-push; #529).
 - «Falla antes»: solo pruebas nuevas que fallen por aserción, `ImportError` o `AttributeError` de un módulo o una
   clase (de una instancia no vale: `Clase.metodo(obj)`, #520; `TypeError` tampoco, #226). Un módulo nuevo se importa
   dentro de la prueba (#494); un `HTTPError` se convierte en `self.fail` (`_sin_fallo`, #314).
@@ -73,9 +72,9 @@ o issue.
   `int(retraso or 0)` convirtió el vacío en «En hora» para todos los trenes. Sin dato, `None` hasta el final
   (`previsto.aplicar` y `/vehiculos`); el retraso sale de la hora publicada menos la programada (`_retraso_por_hora`).
   Al leer un feed de terceros, contar cada día cuántas filas traen cada campo: un formato puede cambiar sin aviso.
-- **Los Motor de prueba con `__new__` no tienen todos los atributos** (#515): lo nuevo los lee con `getattr`.
 - **El servidor ve un GPS hasta `--intervalo` s después de recibirlo** (revisor de #337): el dibujo se ancla a
   `visto` (primera petición que lo ve), no a `recibido`. Prueba: GPS visto 20 s tarde (`test_plan_dibujo_mapa`).
 - **Una prueba que no falla al quitar el argumento no cubre la interfaz** (revisor de #378): comprobarla quitándolo.
+  Los Motor de prueba con `__new__` no tienen todos los atributos (#515): lo nuevo los lee con `getattr`.
 - **Los datos abiertos oficiales traen huecos** (revisor de #495): el JSON de festivos de Euskadi 2027 omitía el 1/11
   (fiesta nacional fija). Contrastar con la ley (12 fiestas al año, RD 2001/1983 art. 45) y fijar el número por año.

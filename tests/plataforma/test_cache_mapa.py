@@ -191,13 +191,17 @@ class TestErroresNuncaPublicos(Base):
             codigo, cab, _ = self.pedir(ruta)
             self.assertEqual((codigo, cab.get_all('Cache-Control')), (429, ['no-store']), ruta)
         self.limites.general = Limitador(6000, 1000)
-        self.limites.simultaneas = threading.BoundedSemaphore(1)
-        self.limites.simultaneas.acquire()
+        # Se ocupan todos los huecos del mismo semáforo (cambiarlo por otro chocaría con el hilo de la petición
+        # anterior, que suelta el suyo después de responder)
+        ocupados = 0
+        while self.limites.simultaneas.acquire(timeout=1):
+            ocupados += 1
         try:
             codigo, cab, _ = self.pedir('/api/datos')
             self.assertEqual((codigo, cab.get_all('Cache-Control')), (503, ['no-store']))
         finally:
-            self.limites.simultaneas.release()
+            for _ in range(ocupados):
+                self.limites.simultaneas.release()
 
     def test_404_de_un_fichero_versionado_no_es_inmutable(self):
         codigo, cab, _ = self.pedir('/no-existe.js?v=abc')
