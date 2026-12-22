@@ -62,7 +62,9 @@ export function resumirRonda(resultados, ahoraMs) {
 // Una lista vieja (#286, decisión del equipo por C1): «4 min» de hace una hora se lee como «faltan 4 min». Cada paso pasa a su hora de
 // reloj («10:04», la que dio el servidor o, si no la dio, recibido + minutos, en hora de Gipuzkoa), que sigue siendo cierta, y se quita el que
 // ya ha pasado; la línea sin pasos se quita. `reloj` es lo que se pinta en vez de los minutos; `minutos`, lo que falta ahora (para seguir el viaje)
-const horaGipuzkoa = (ms) => new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(ms);
+export const horaGipuzkoa = (ms) => new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(ms);
+// Lo recibido hace más de esto ya no se enseña como bueno (Cerca y la ficha abierta, #535): las horas pasan a ser de reloj
+export const VIEJO_MS = 45000;
 export function pasosVigentes(d, recibido, ahoraMs) {
   const lineas = (d?.lineas || []).map((l) => ({ ...l, pasos: (l.pasos || []).map((x) => ({ x, en: recibido + (x.pasando ? 0 : Math.max(0, x.minutos || 0)) * 60000 }))
     .filter(({ en }) => en > ahoraMs).map(({ x, en }) => ({ ...x, pasando: false, reloj: /^\d{1,2}:\d{2}$/.test(x.hora || '') ? horaReloj(x.hora) : horaGipuzkoa(en),

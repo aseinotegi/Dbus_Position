@@ -3,6 +3,7 @@
    lo que toca (visibilidad, avisos) para no depender de app.js. */
 import { esc, color, metros, distHaversine, sinTildes, varsPlaca } from './util.js';
 import { pedirJson } from './carga.js';
+import { crearFichaViva } from './fichaviva.js';
 // De lejos, burbujas con cuántas paradas (o buses) hay; al acercarse se abren y se ve el detalle. Una burbuja por
 // operador, con su color, para que se distinga qué hay en cada zona. Solo los operadores elegidos.
 // En este orden en todas partes (menú, bienvenida, Líneas): de Donostia hacia la provincia (decisión del 7/12/2026)
@@ -22,7 +23,7 @@ export const GLIFO = {
 // #391 (C2): cada línea de la ficha de parada, una fila con «›» como en Cerca; al tocarla, seguir.js enseña su próximo bus en el mapa
 export const ESTADO_FICHA = '<p class="ficha-estado" role="status"></p>';
 export const htmlFilaFicha = (f) => `<li class="salida" data-ficha="1" data-origen="parada" data-parada="${esc(f.parada)}" data-grupo="${esc(f.grupo)}" data-linea="${esc(f.linea)}"
-    data-operador="${esc(f.operador || '')}" data-destino="${esc(f.destino)}" data-viaje="${esc(f.viaje || '')}" data-hora="${esc(f.hora || '')}" data-minutos="${esc(f.minutos)}"
+    data-operador="${esc(f.operador || '')}" data-destino="${esc(f.destino)}" data-viaje="${esc(f.viaje || '')}" data-hora="${esc(f.hora || '')}" data-en="${esc(f.en ?? '')}" data-minutos="${esc(f.minutos)}"
     data-pasando="${f.pasando ? 1 : 0}" data-posicion="${f.posicion ? 1 : 0}" data-directo="${f.prog ? 0 : 1}" data-color="${esc(f.color)}" style="${esc(varsPlaca(f.color))}">
     <button type="button" class="salida-fila" aria-pressed="false" aria-label="${esc(t('Ver en el mapa, {fila}', { fila: `${f.linea} → ${f.destino}, ${f.falta}` }))}"><span class="num">${esc(f.linea)}</span>
     <span class="dest">${esc(f.destino)}</span><span class="min${f.prog ? ' prog' : ''}">${f.falta}${f.etiqueta || ''}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
@@ -248,7 +249,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
     // #391: cada línea, una fila que enseña su próximo bus en el mapa (seguir.js)
     const filas = d.lineas.map((l) => { const x = l.pasos[0]; return htmlFilaFicha({ ...x, parada: l.parada || p.id, grupo: l.grupo, linea: l.linea, operador: l.operador_id,
-      destino: l.destino, color: l.color || GRUPOS[l.grupo]?.color || '#555', falta: x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos }), prog: !x.tiempo_real, etiqueta: etiquetaSalida(x) }); }).join('');
+      destino: l.destino, color: l.color || GRUPOS[l.grupo]?.color || '#555', hora: x.hora, en: Date.now() + x.minutos * 60000, falta: x.pasando ? t('Pasando') : x.minutos < 1 ? t('ahora') : t('{n} min', { n: x.minutos }), prog: !x.tiempo_real, etiqueta: etiquetaSalida(x) }); }).join('');
     return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul>${ESTADO_FICHA}</div>`;
   }
 
@@ -261,7 +262,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay buses de estas líneas en las próximas 2 horas.')}</div></div>`;
     // Sin previsión (solo horario): mismo dato, en gris. El recorrido del bus sale de /api/plan/tramo con su `viaje_id` (#391)
     const filas = p.grupos.filter((g) => g.pasos.length).map((g) => { const x = { ...g.pasos[0], grabada: true }, n = Math.round(x.minutos); return htmlFilaFicha({ parada: 'dbus:' + p.id,
-      grupo: 'dbus', linea: g.linea, destino: g.destino, color: color(g.linea), viaje: x.viaje_id, hora: x.prevista || x.programada, minutos: n, pasando: x.pasando,
+      grupo: 'dbus', linea: g.linea, destino: g.destino, color: color(g.linea), viaje: x.viaje_id, hora: x.prevista || x.programada, en: Date.now() + x.minutos * 60000, minutos: n, pasando: x.pasando,
       posicion: !!(x.bus || x.viene_de), falta: x.pasando ? t('Pasando') : n < 1 ? t('ahora') : t('{n} min', { n }), prog: x.origen === 'horario', etiqueta: etiquetaSalida(x) }); }).join('');
     return `<div class="parada-card">${cab}<ul class="llegadas">${filas}</ul>${ESTADO_FICHA}</div>`;
   }
@@ -293,6 +294,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   // pila, un tren o una estación de bici no cuentan. `turno` descarta la carga de una ficha que ya se cerró o se sustituyó;
   // `ventanaAbierta`: en pantallas anchas, la ventana de esa parada (al cerrarla, el mapa vuelve a como estaba)
   let turno = 0, ventanaAbierta = null;
+  const viva = crearFichaViva();      // #535: la ficha abierta (y la de un tren, `vivo`) se pone al día sola (fichaviva.js)
   estado.paradaAbierta ??= null;
   function ponerAbierta(p) {
     const nueva = p ? { ids: [...(p.ids || [p.id])] } : null;
@@ -302,7 +304,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     document.dispatchEvent?.(new CustomEvent('garaiz:ficha', { detail: nueva }));      // seguir.js suelta la fila elegida (#391)
   }
   // `alMostrar(raiz)`: lo que hace falta una vez pintada la tarjeta (la lista de una pila); `zoomMin`: hasta dónde acerca el mapa en el móvil
-  async function abrirTarjeta(latlng, cargar, parada, { alMostrar, zoomMin = 16, foco = null } = {}) {
+  async function abrirTarjeta(latlng, cargar, parada, { alMostrar, zoomMin = 16, foco = null, vivo } = {}) {
     focoAlCerrar = foco;
     alAbrir?.();       // abrir una parada cierra «seguir este bus»: su píldora taparía la ficha entera (z-index igual, más abajo en el DOM)
     abiertaEn = reloj();
@@ -325,6 +327,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
         nodo.innerHTML = await cargar();
         pop.setContent(nodo);
         if (parada && mio === turno) { ventanaAbierta = pop; ponerAbierta(parada); }
+        if ((parada || vivo) && mio === turno) viva.abrir(nodo, cargar, () => mio === turno && mapa.hasLayer(pop), vivo);
         activarEnlacesBus(pop.getElement());
         tus.ponerEstrella(pop.getElement(), parada);
         alMostrar?.(pop.getElement());
@@ -345,6 +348,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
       if (mio !== turno) return;           // se cerró o se abrió otra mientras cargaba
       cuerpo.innerHTML = html;
       if (parada) ponerAbierta(parada);
+      if (parada || vivo) viva.abrir(cuerpo, cargar, () => mio === turno && !hoja.hidden, vivo);
       activarEnlacesBus(cuerpo);
       tus.ponerEstrella(cuerpo, parada);
       alMostrar?.(cuerpo);
@@ -388,12 +392,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   });
 
   function abrirParada(stopId, latlng, parada) {
-    return abrirTarjeta(latlng, async () => {
-      const r = await fetch(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const p = await r.json();
-      return htmlParada(p, false);
-    }, parada);
+    return abrirTarjeta(latlng, async () => htmlParada(await pedirJson(`/api/parada?id=${encodeURIComponent(stopId)}&lineas=${lineasActivas().join(',')}`), false), parada);
   }
 
   return { nuevoCluster: cluster, dejarVisible, candidatosToque, actualizarParadasPorZoom, pintarParadas, abrirParadaDe, abrirTarjeta, cerrarTarjeta, salidasDe, abrirParadaDelEnlace, abrirParada };
