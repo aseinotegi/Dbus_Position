@@ -69,7 +69,8 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       if (!m) {
         const marker = L.marker([v.lat, v.lon], { zIndexOffset: 5000, icon: icono(v, ant, v.estimado?.rumbo ?? v.rumbo), title: v.destino ? t('Línea {l} hacia {d}', { l: v.linea, d: v.destino }) : t('Línea {l}', { l: v.linea }) });
         marker.bindTooltip('', { permanent: true, direction: 'bottom', className: 'hace' });
-        marker.bindPopup('', { autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] });   // libre de la cabecera
+        // El texto se hace al abrirla (y se rehace si está abierta): rehacerlo para todos en cada repintado ocupaba el arranque (#528)
+        marker.bindPopup(() => popupHtml(m.v), { autoPanPaddingTopLeft: [20, 84], autoPanPaddingBottomRight: [20, 24] });   // libre de la cabecera
         const rastro = L.polyline([], { color: color(v.linea), weight: 2, opacity: 0.7, dashArray: '2 6' });
         m = { marker, rastro, gps: v.gps_utc, ant, rumbo: v.rumbo, anim: null, v };
         // Las burbujas rehacen el icono al agrupar/desagrupar: se le vuelve a poner el rumbo de la calle
@@ -88,7 +89,8 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
         else if (estado.alVolver) { m.anim.m = m.anim.t; colocar(m); }
       } else {
         m.anim = null;                        // sin recorrido (aún cargando o fuera de él): último GPS tal cual
-        m.marker.setLatLng([v.lat, v.lon]);
+        // Solo si se ha movido: en la burbuja cada setLatLng la rehace, aunque el punto sea el mismo (#528)
+        if (!m.marker.getLatLng().equals([v.lat, v.lon])) m.marker.setLatLng([v.lat, v.lon]);
         if (m.rumbo !== v.rumbo) {
           const cuerpo = m.marker.getElement()?.querySelector('.cuerpo');
           if (cuerpo && v.rumbo != null && m.rumbo != null) cuerpo.style.transform = `rotate(${v.rumbo}deg)`;
@@ -98,7 +100,7 @@ export function crearBuses({ estado, L, datos, movimiento, capas, visible, vehic
       }
       m.rastro.setLatLngs(v.rastro);
       m.v = v;
-      m.marker.getPopup().setContent(popupHtml(v));
+      if (m.marker.isPopupOpen()) m.marker.getPopup().update();
     }
     if (estado.alVolver && estado.datos) estado.alVolver = false;
     pintarFantasmas(visibles);

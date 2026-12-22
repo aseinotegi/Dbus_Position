@@ -11,7 +11,9 @@ export const oido = (clave, visible, campo = 'h') => {
 };
 export const color = (l) => HEX[l] || PALETA[[...String(l)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETA.length];
 // Horas y fechas siempre en Europe/Madrid, aunque el móvil esté en otra zona (#480)
-export const horaLocal = (utc) => new Date(utc).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+// Un solo formateador: crear uno en cada llamada costaba ~1 ms y cada repintado hace cientos (#528)
+const FORMATO_HORA = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+export const horaLocal = (utc) => FORMATO_HORA.format(new Date(utc));
 // «24:21» (madrugada del día de servicio, como la da el horario) se lee «00:21»; lo que no es una hora, tal cual
 export const horaReloj = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h ?? ''); return m ? `${String(Number(m[1]) % 24).padStart(2, '0')}:${m[2]}` : h; };
 export const metros = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
