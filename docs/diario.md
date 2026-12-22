@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Los trenes dicen de cuándo es su dato y dejan de decir «en directo» si es viejo (0.104.3, #543)
+
+- **#537 D / #543 (0.104.3).** frontend-fichas.
+  - Usa `edad_s` y `edad_prevision_s` de #542. Por debajo de 60 s, como hasta ahora; desde 60 s, «hace N min» en gris y sin «directo». Renfe pasa a horario a los 2 min en el servidor (#538). Euskotren no caduca: sigue con la edad a la vista.
+  - Sin textos nuevos.
+  - Tres pruebas en Node; «Falla antes del arreglo» en verde (ejecución 51139047934).
+  - El humo se hizo con respuestas reales de producción y las edades añadidas a mano, porque producción aún no daba los campos. Hay que comprobar con datos reales tras el despliegue si Renfe ronda a menudo los 60 s.
+
 ## 22/12/2026 — La API dice cuánto hace que llegó el dato de cada tren (0.104.2, #542)
 
 - **#537 D API / #542 (0.104.2).** backend-datos.
