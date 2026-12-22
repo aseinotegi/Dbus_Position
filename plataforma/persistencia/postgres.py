@@ -2,6 +2,7 @@
 
 import os
 import json
+from datetime import timedelta
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -16,6 +17,23 @@ from ..ingesta.moveuskadi import iso
 from ..ingesta.servicios import ESQUEMAS
 
 TABLAS = ('posiciones', 'previsiones', 'alertas', 'gtfs_versiones', 'consultas')
+# Qué viajes salen en cada lectura del feed de previsiones (#537), para los servicios cuyo tiempo real lo usa: Renfe
+# publica solo la estación siguiente y sin esto no se distingue «no ha cambiado nada» de «ya no da este tren».
+CON_VIAJES_VISTOS = ('renfe',)
+# Un viaje que vuelve a salir antes de HUECO_VISTO alarga su tramo; después, abre otro. No más que el CADUCA de quien
+# lo lee (Renfe: 2 min): así un hueco que se une nunca habría caducado y repetir un instante pasado da lo mismo.
+HUECO_VISTO = timedelta(minutes=2)
+# Alarga el último tramo de cada viaje o abre uno nuevo. Repetir la misma captura no cambia nada (GREATEST y
+# ON CONFLICT), y una captura antigua dentro de un tramo ya lo encuentra.
+VISTOS = '''WITH v AS (SELECT DISTINCT unnest(%(viajes)s::text[]) AS viaje_id),
+alargados AS (
+    UPDATE viajes_vistos t SET ultima_vista_utc = GREATEST(t.ultima_vista_utc, %(r)s)
+    FROM v WHERE t.operador = %(op)s AND t.viaje_id = v.viaje_id AND t.primera_vista_utc <= %(r)s
+      AND t.ultima_vista_utc >= %(r)s - %(hueco)s
+    RETURNING t.viaje_id)
+INSERT INTO viajes_vistos (operador, viaje_id, primera_vista_utc, ultima_vista_utc)
+SELECT %(op)s, viaje_id, %(r)s, %(r)s FROM v WHERE viaje_id NOT IN (SELECT viaje_id FROM alargados)
+ON CONFLICT DO NOTHING'''
 
 
 def conexion_config():
@@ -129,6 +147,9 @@ class AlmacenPostgres:
                 fila.update(operador=operador, parada=parada, recepcion_utc=recepcion, hora_utc=f['hora'],
                             llegada_utc=f['llegada'], salida_utc=f['salida'], relacion=f['relacion_parada'])
                 nuevas.append(fila)
+            viajes = sorted({f['viaje_id'] for f in filas if f['viaje_id']})
+            if viajes and self.servicio in CON_VIAJES_VISTOS:
+                con.execute(VISTOS, {'viajes': viajes, 'r': recepcion, 'op': operador, 'hueco': HUECO_VISTO})
             return insertar(con, 'previsiones', nuevas)
 
     def alertas(self, operador, recepcion, lista):

@@ -39,13 +39,34 @@ TERMINADO = timedelta(minutes=5)         # un viaje cuya última hora prevista y
 MAX_RETRASO_S = 2 * 3600                 # por defecto: más es un viaje que el vehículo ya no hace (#515)
 
 
-def feed_vivo(con, esquema, ahora, feed='previsiones'):
-    """¿Hubo una consulta correcta de ese feed en los últimos FEED_VIVO? (los cambios se guardan solo si cambian)."""
+def ultima_consulta(con, esquema, ahora, feed='previsiones'):
+    """Instante de la última consulta correcta de ese feed en los últimos FEED_VIVO, o ``None``.
+
+    El recolector solo apunta una consulta «ok» cuando el contenido cambió y ya se guardó (también los viajes vistos
+    en ``viajes_vistos``, #537): es la última lectura del feed que se puede comparar con lo guardado."""
     from psycopg import sql
-    ultima = con.execute(sql.SQL('''SELECT max(recepcion_utc) FROM {}.consultas
+    return con.execute(sql.SQL('''SELECT max(recepcion_utc) FROM {}.consultas
         WHERE feed = %s AND estado = 'ok' AND recepcion_utc <= %s AND recepcion_utc > %s''').format(
         sql.Identifier(esquema)), (feed, ahora, ahora - FEED_VIVO)).fetchone()[0]
-    return ultima is not None
+
+
+def feed_vivo(con, esquema, ahora, feed='previsiones'):
+    """¿Hubo una consulta correcta de ese feed en los últimos FEED_VIVO? (los cambios se guardan solo si cambian)."""
+    return ultima_consulta(con, esquema, ahora, feed) is not None
+
+
+def viajes_vistos(con, esquema, ahora, desde):
+    """{viaje_id: último instante en que salió en el feed de previsiones}, mirando lo visto entre ``desde`` y
+    ``ahora`` (#537). Un tramo que empezó después de ``ahora`` no cuenta (repeticiones del pasado); uno que sigue
+    después de ``ahora`` da un instante posterior, que es «visto». Un viaje sin tramos no se registró (datos de antes
+    de la versión 2 del esquema): quien lo use debe tratarlo como antes, no como desaparecido. Sin la tabla (base
+    sin migrar, copia antigua), ``{}``: sin un error que deje al operador sin tiempo real."""
+    from psycopg import sql
+    if con.execute('SELECT to_regclass(%s)', (f'{esquema}.viajes_vistos',)).fetchone()[0] is None:
+        return {}
+    return dict(con.execute(sql.SQL('''SELECT viaje_id, max(ultima_vista_utc) FROM {}.viajes_vistos
+        WHERE primera_vista_utc <= %s AND ultima_vista_utc > %s GROUP BY viaje_id''').format(
+        sql.Identifier(esquema)), (ahora, desde)))
 
 
 def proveedores():
