@@ -1,61 +1,55 @@
-# Garaiz: Gipuzkoako garraio publiko osoa, aplikazio bakarrean
+# Gipuzkoako autobusa, trena eta bizikleta, denbora errealean
 
-URLa: https://gipuzkoa.garaiz.eus · Kategoria: Orokorra · Egilea: Ander Sein Otegui
+**Proiektuaren azalpena** · 2026ko Euskadiko datu irekien berrerabilera onenetarako sariak
 
-**Zer da.** Garaizek Gipuzkoako garraio publikoa web-aplikazio bakarrean biltzen du: hiri-autobusak eta hiriartekoak, trenak eta bizikleta publikoa. Euskaraz, gaztelaniaz eta ingelesez dago. Doakoa da, ez-ofiziala, iragarkirik eta konturik gabea. Proiektu partikularra da, pertsona batek Gipuzkoatik egina [DIRECTOR: confirmar la redacción], eta etxeko zerbitzari batean dago ostatatuta.
+**Ander Sein Otegui** · gipuzkoa.garaiz.eus · 2026ko abendua
 
-**1. Berrerabilitako datu irekiak**
-- Moveuskadi (Open Data Euskadi, CC BY 4.0): 13 zerbitzuren ordutegiak, geltokiak eta ibilbideak (GTFS): Dbus, Lurraldebus, Euskotren, Renfe Aldiriak, eta Irun, Errenteria, Hernani, Lasarte-Oria, Oiartzun, Eibar, Zarautz, Arrasate eta Oñatiko hiri-autobusak. [PENDIENTE: lineak berriro zenbatu; 2026/12/02an 168 ziren.] Baita denbora errealeko datuak ere (GTFS-RT eta SIRI): Dbuseko autobusen posizioa eta atzerapena 2 minututik behin, eta Euskotrenen geltokiz geltokiko ordu aurreikusia.
-- Euskadiko katalogoetatik kanpo: Renferen posizioak eta atzerapenak (Renfe Data), dBizi bizikleta publikoa [DIRECTOR: licencia y si figura en Datos Abiertos de Donostia] eta OpenStreetMap (kaleak, trenbideak eta bidegorriak).
+*Texto final del director (22/12/2026), copiado tal cual del documento que se presenta.*
 
-**2. Nola konbinatzen diren**
-- Operadore guztien ordutegiak sare bakarrean batzen dira, eta oinezko aldaketak OpenStreetMapeko kaleetan zehar neurtzen dira.
-- Dbuseko posizio bakoitza ibilbidearen gainean kokatzen da eta ordutegiarekin alderatzen da: hortik ateratzen dira benetako atzerapena, segundotan, eta iritsiera-aurreikuspen propioa.
-- Jasotako posizio guztiak gordetzen dira. Historiko horrekin eredu estatistikoak doitzen dira, eta gauero neurtzen da haien errorea, benetako iritsierekin alderatuta.
+## Arazoa
 
-**3. Zer eskaintzen duen**
-- **«Gertu»**: hurbilen dauden geltokiak, tren-geltokiak eta bizikletak, hurrengo irteerekin.
-- **«Nora zoaz?»** [PENDIENTE: izena aplikazioan agertzen den bezala]: planifikatzaile propioa, operadore guztien autobusa, trena eta oinezko tarteak konbinatzen dituena, irteteko eta iristeko orduekin.
-- **Dbuserako aurreikuspen propioa.** Iritsierak: batez besteko errorea 1 min 14 s, mediana 50 s, eta % 82k 2 minutuko edo gutxiagoko errorea (592.005 iritsiera, 2026/11/30eko ebaluazioa). Posizioa: GPSa ia 2 minutuko atzerapenarekin iristen da; azken GPSa marraztuta errorearen mediana 622 m zen, eta posizio estimatuarekin 135 m da (3,9 milioi une, 2026/11/23tik 2026/12/07ra). [PENDIENTE: cifra y ventana actuales, las fija el evaluador.] [DIRECTOR: decidir si se cita la comparación con el retraso que publica Dbus.]
-- **Trenak mapan.** Renfe: operadoreak argitaratzen duen GPS posizioa. Euskotrenek ez du posiziorik argitaratzen: geltokien artean kalkulatzen da, denbora errealeko ordu aurreikusitik abiatuta, eta estimazio bat da.
-- **Bizikleta**: dBiziren geltokiak, bizikleta elektrikoekin, mekanikoekin eta toki libreekin, eta bidegorriak mapan.
+Gipuzkoak garraio publiko asko du, eta oso ona. Baina Dbusek, Lurraldebusek, Euskotrenek, Renfek, hiri-autobusek eta bizikleta publikoak, bakoitzak bere aplikazioa edo bere webgunea du. Mugitzen denak batetik bestera saltoka ibili behar du, eta askotan ez daki zer komeni zaion, autobusa, trena ala bien konbinazioa.
 
-**4. Balio publikoa eta soziala**
-- Gardentasuna: aplikazioak adierazten du datu bakoitza nondik datorren eta zer den estimatua. [PENDIENTE #312: «Datuak eta iturriak» orria. PENDIENTE #316: zehaztasuna argitaratzea.]
-- Eragin soziala: itxaronaldi eta ziurgabetasun gutxiago garraio publikoaren mende dagoenarentzat. [PENDIENTE: iturri ofizialeko datua.] Kokapena ez da zerbitzarian gordetzen.
-- GIH: 11.2 helmuga (garraio publiko irisgarria eta jasangarria) eta 16.10 helmuga (informazioa eskuratzeko aukera publikoa).
-- Euskara: interfaze osoa, gaztelaniaz dituen funtzio berberekin. Itzulpena AAk egin zuen. [PENDIENTE: giza berrikuspena.]
+## Proposamena
 
-**5. Balio ekonomikoa**
-- Negozio-eredua: [DIRECTOR. Gaur: doakoa, iragarkirik gabea eta diru-sarrerarik gabea.]
-- Eragin ekonomikoa: [DIRECTOR/PENDIENTE: estimación con cifras públicas citadas.]
-- Eskalagarritasuna: plataforma komun bat eta operadore bakoitzeko karpeta bat; biltzaileak Moveuskadiren aurkibidea irakurtzen du, Euskadi osoa hartzen duena.
+Garaizek sare hori guztia aplikazio bakarrean eta mapa bakarrean biltzen du, eta operadore guztiak bidaia berean konbinatzeko aukera ematen du.
 
-**6. Berrikuntza eta erabilgarritasuna**
-- Berezkoa: ez da datuak erakustera mugatzen; bere aurreikuspena eta autobusen eta trenen posizioa kalkulatzen ditu, eta gauero neurtzen du bere errorea. [DIRECTOR: decidir si se nombra a otras aplicaciones.]
-- Arazoa: geltokira orain abiatu behar den jakitea, eta gaur bereiz kontsultatzen diren operadoreak konbinatuz nola iritsi jakitea.
-- Erabiltzaile potentzialak: bertakoak eta bisitariak. [PENDIENTE: urteko bidaiariak, iturri ofizialarekin.] Gaur egun sustapenik gabeko prototipo publikoa da: egileak erabiltzen du.
-- Mugikortasuna (EB) 2019/1024 Zuzentarauaren balio handiko datuen kategoria bat da.
+Mapan autobus bakoitza mugitzen ikusten da, zenbat geltoki falta zaizkion eta nola hurbiltzen den zure geltokira. Lineak atalean edozein linearen ibilbidea, geltokiak, zirkulazioan dauden ibilgailuak eta edozein egunetako ordutegiak kontsultatzen dira, eta gogokoak gordetzen dira.
 
-**7. Erabilerraztasuna eta irisgarritasuna**
-- Lau fitxa, garraio-hautatzaile bat eta bilatzaile bat. [PENDIENTE #295–#300: kokapena eman gabe erabat erabiltzea.]
-- Web instalagarria, 360 eta 1.280 px bitarteko zabaleretan probatua. Ez dago aplikazio-dendetan.
-- Irisgarritasuna: axe-core tresnaren analisi automatikoak ez du akatsik ematen lau zabaleratan eta hiru hizkuntzatan (v0.80.4, 2026/12/14); testu handia eta 4,5:1 kontrastea linea-zenbakietan. VoiceOver eta TalkBack bidezko probak falta dira. [PENDIENTE #315 eta #306.]
+Joan fitxa da ekarpen handiena egiten duena. Abiapuntua eta helmuga adierazten dira, eta aukeratzen da orain irten, ordu jakin batean irten edo ordu jakin bat baino lehen iritsi, edozein egunetan. Garaizek atez ateko ibilbide onenak bilatzen ditu, eta autobusa, trena eta oinezko tarteak konbinatzen ditu.
 
-**8. Kalitate teknikoa**
-- 1.000 proba automatiko baino gehiago, aldaketa bakoitzean nahitaezkoak; eguneroko babeskopia egiaztatua; eta gaueko hedapena, zerbaitek huts egiten badu aurreko bertsiora bere kabuz itzultzen dena. [PENDIENTE #313: erabilgarritasun-zifra.]
-- Estandarrak: GTFS, GTFS-RT, SIRI, GBFS eta OpenAPI. Kodea eta garapen-egunkaria publikoak dira.
+Mapak Gipuzkoako bidegorriak eta dBiziren geltokiak ere erakusten ditu, libre dauden bizikletekin.
 
-**9. Hurrengo urratsa: Lurraldebus**
-Gaur Garaizek Lurraldebusen ordutegiak, geltokiak eta lineak ditu, eta mapan, «Gertu» atalean eta planifikatzailean erabiltzen ditu. Moveuskadiko haren denbora errealeko kanalak hutsik iristen ziren 2026/11/27ko eta 2026/11/30eko egiaztapenetan; beraz, ez dago posiziorik, ezta aurreikuspen propiorik ere. Hurrengo urratsa Dbusi emandako tratamendu bera ematea da, datuak dauden bezain laster; bitartean, haren orduak ordutegi gisa erakusten dira.
+## Datu irekiak
 
-**10. Adimen artifizialaren erabilera (laugarren oinarria, 6. puntua)**
+Hori guztia datu irekiei esker da posible. Autobusen ordutegiak, geltokiak eta denbora errealeko informazioa Moveuskaditik datoz, Open Data Euskadin. Aldirietako trenenak, Renfe Datatik. Mapa eta bidegorriak, OpenStreetMapetik. Bizikletak, dBizitik.
 
-Garapena AArekin egin da, pertsona bakar batek, egileak, zuzenduta eta kontrolatuta. Tresnak eta faseak: Claude Code tresnak (Anthropic) idatzi du kodearen, proben, dokumentazioaren eta itzulpenen zatirik handiena 2026/11/27tik aurrera; markaren eta ibilgailuen irudiak egileak sortu zituen ChatGPTrekin (OpenAI). [DIRECTOR: confirmar si usó Codex (OpenAI) al principio.] Memoria hau AAk idatzi du, eta egileak berrikusi.
+Operadore guztiek ez dute gauza bera argitaratzen, eta Garaizek beti adierazten du ordu bat zuzenekoa den ala ordutegikoa. Euskotrenek bere aurreikuspenak denbora errealean argitaratzen ditu, eta bere horretan integratzen ditugu. Lurraldebusek ordutegiak baino ez ditu argitaratzen, eta horixe erakusten dugu.
 
-Egileak proiektua asmatu zuen eta hasierako datu-biltzailea ekarri zuen; arazoa, datuak eta lehentasunak aukeratu zituen; produktua eta diseinua erabaki zituen; kalitate-arauak eta mugak ezarri zituen; idatzizko aginduak ematen ditu, erregistratuta geratzen direnak; eta aplikazioa kalean balioztatzen du. 2026/12/09tik aurrera AAk agente-talde gisa lan egiten du: arau horien barruan, taldeak zereginak aukeratzen ditu, eta kodea berrikusi, bateratu eta hedatzen du, egileak aldaketa bakoitza onartu gabe. Egilearen kontrola helburuen, arauen eta emaitzaren gainean gauzatzen da, eta edozein erabaki baliogabetu dezake. Dena biltegian jasota dago, egileak erabakitakoa eta AAk erabakitakoa bereizita. Aplikazioak ez du AA sortzailerik erabiltzen: aurreikuspenak eredu estatistikoak dira.
+## Autobusa non dagoen eta noiz iritsiko den
 
----
-Hitz-kopurua (testutik kanpo, `wc -w`, 2026/12/15): 794 hitz markarik gabe eta 907 markekin.
+Dbusen egin dugu lan gehien. Autobus bakoitzaren kokapena une oro estimatzen duen algoritmo bat sortu dugu. Dbusek argitaratzen dituen benetako kokapenetatik ikasten du, egunean 38.000 inguru. 2026ko abenduaren amaieran ia 1,2 milioi izango dira, eta erritmo honetan 15 milioi inguru 2027a amaitzean.
 
-**Oharra: testu hau adimen artifizialak idatzi du euskaraz. Euskaldun batek berrikusi behar du aurkeztu aurretik.** Las marcas van en castellano a propósito.
+2026ko abenduaren 9tik 21era, 3,6 milioi aurreikuspen alderatu ditugu autobusa geltokitik benetan igaro zen orduarekin. Garaizek ematen duen orduak, batez beste, minutu 1 eta 15 segundoko errorea du, denbora errealeko datuek argitaratzen duten estimazioak duenaren erdia baino gutxiago (2 minutu eta 49 segundo). Eta 10etik 8tan asmatzen du bi minutuko edo gutxiagoko errorearekin; denbora errealeko datuen estimazioak, berriz, 10etik 5etan. Gauero berriro neurtzen da.
+
+Datu gehiagok ez dute errorea zerora eramango. Baina urte oso batek gaur ia ikusi ez duena irakatsiko dio ereduari, hala nola uda, jaiak edo obrak.
+
+Renfe Aldirietako trenekin gauza bera egiten dugu, haien GPSa oinarri hartuta. Lehen neurketa batean, 2026ko azaroaren 27tik abenduaren 16ra Gipuzkoako geltokietara izandako 33.891 iritsierarekin, hamar minutu lehenago egindako aurreikuspen propioak bi minutuko edo gutxiagoko errorearekin asmatzen du kasuen % 82an. Ordutegiko orduak, % 54an. Gauza bera egin ahal izango dugu Lurraldebusekin, bere denbora erreala argitaratzen duen egunean.
+
+## Hizkuntzak, irisgarritasuna eta pribatutasuna
+
+Aplikazioa oso-osorik dago euskaraz, gaztelaniaz eta ingelesez, funtzio berekin. Testu handiarekin eta teklatuarekin erabil daiteke.
+
+Ez da erregistratu beharrik, eta ez da inoren jarraipenik egiten. Kokapena ematea aukerakoa da. Kontsulta bakoitzari erantzuteko baino ez da erabiltzen, eta ez da inoiz zerbitzarian gordetzen. Hobespenak eta gogokoak telefonoan bertan geratzen dira.
+
+## Egungo egoera eta etorkizuna
+
+Garaiz proiektu pertsonala da, atzean enpresarik edo erakunderik gabe, eta diru-sarrerarik eta iragarkirik gabe. Gaur egun webean dabil prototipo publiko gisa, eta App Store eta Google Play dendetan argitaratzeko prestatzen ari da.
+
+Gipuzkoatik hasi gara, proiektua mugatzeko. Moveuskadiren datuek Euskadi osoa hartzen dute; beraz, beste lurralde batzuetara eramatea urrats naturala da.
+
+Euskadik badu jada Estatuko garraio publikoko sistema onenetako bat. Horrelako tresnekin, Europan ere erreferente izan daiteke. Garaiz aurkezten dugu balora dadin ea bat datorren Euskadik bere garraio publikorako nahi duenarekin. Eusko Jaurlaritzaren eta operadoreen babesarekin, askoz urrunago irits liteke.
+
+## Adimen artifizialaren erabilera
+
+Garaiz egile-proiektua da. Ideia, diseinua, erabakiak eta bertsio bakoitzaren baliozkotzea, kalean probatuta, egilearenak dira. Laguntza-tresna gisa, adimen artifizialean oinarritutako programazio-laguntzaile bat erabili da, betiere egilearen zuzendaritzapean eta gainbegiratupean.
