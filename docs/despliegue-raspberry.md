@@ -315,6 +315,41 @@ regla: comprobaciones con 200 y la palabra `Garaiz`, divididas entre todas las d
 memoria. Si el director no quiere cuentas nuevas, la alternativa es GitHub Actions + ntfy: operacion lo prepara en
 un PR (workflow en `.github/`) cuando el director dé de alta el secreto.
 
+## Prueba de carga (#519)
+
+`plataforma/vigilancia/carga.py` simula personas con la app abierta: la abren como un navegador (página, módulos,
+datos de arranque, un recorrido por bus visible y 14 trozos del fondo; unas 140 peticiones y 2,6 MB), piden el
+directo cada 15 s y los trenes y bicis cada 30 s y, según su perfil (mezcla por defecto: mapa 25, parada 20, seguir
+15, «Ir» 20, Cerca 20), miran una parada, siguen un bus, buscan viajes con orígenes y destinos al azar entre paradas
+a más de 1 km o consultan las paradas cercanas. Solo biblioteca estándar; los navegadores reales (`--navegadores`)
+necesitan Playwright en un venv aparte y miden cuánto tarda una persona en ver los buses.
+
+**Se para solo** con reglas fijadas antes de empezar: `/salud` mal dos veces seguidas (se mira cada 5 s), más del 5 %
+de errores (5xx, tiempo agotado de 30 s o conexión cortada; los 429 aparte) en los últimos 30 s con al menos 50
+peticiones, un escalón con el peor 5 % por encima de 10 s, o la ventana 03:20–04:40 (copia y despliegue). No arranca
+si la duración prevista la pisa, ni pasa de `--tope` (300). Al terminar, un minuto con un usuario dice si se recupera.
+
+**Límites por IP sin quitarlos.** El mapa cuenta por `CF-Connecting-IP` (`MAPA_CABECERA_IP`). En la red de casa,
+`--ip-simulada` pone a cada usuario virtual su dirección de pruebas (198.18.0.0/15, RFC 2544): cada uno tiene su cubo
+como una persona real y los 429 que salgan serían los que vería la gente. Desde fuera, Cloudflare escribe la IP de la
+máquina, así que el workflow «Prueba de carga» reparte los usuarios en varias máquinas de GitHub (10 por máquina con
+la llegada repartida en 60 s quedan por debajo de 600/min y 20 viajes/min por IP).
+
+```bash
+# Raspberry sola, desde el usuario equipo (2 núcleos y 4 GB: el generador compite con la app y se mide aparte)
+python3 -m plataforma.vigilancia.carga --base http://<raspberry>:8002 --ip-simulada --vigilar-local \
+    --escalones 5,10,20,40 --duracion 120 --salida carga.json
+# más escalones solo si los anteriores salen sin errores; --sin-apertura aísla el uso continuo, --mezcla ir=1 «Ir»
+# Desde fuera: Actions → «Prueba de carga» → Run workflow (máquinas × escalones ≤ 300), o empujar la rama
+# operacion/carga-externa; a la vez, en la Raspberry, solo medir recursos:
+python3 -m plataforma.vigilancia.carga --solo-vigilar 900 --salida recursos.json
+```
+
+`--vigilar-local` lee sin sudo el cgroup de cada contenedor (mapa, simulación, planificador, PostgreSQL, túnel),
+localizado por su proceso, y el del usuario que lanza la prueba (`*_frenado` > 0: el tope de 2 núcleos frenó al
+generador). Con navegadores, solo si no hay otra tanda de navegador en marcha (lo comprueba). Resultados del 22/12/2026
+en #519. Repetirla tras cada mejora con los mismos escalones y comparar la tabla.
+
 ## Copias y restauración
 
 La base está en el volumen Docker `postgres-datos`, independiente de `DATOS`.
