@@ -4,9 +4,8 @@ Ingesta, tiempo real, persistencia y capas de OpenStreetMap. Máximo 80 líneas;
 o issue.
 
 ## Qué cambió y por qué
-- **Capas de OSM sin Overpass (#226)**: vías (`/api/v1/vias`) y bidegorris (`/api/v1/bidegorris`) salen del extracto
-  semanal del País Vasco de Geofabrik (`planificador/osm.py`), no de Overpass (nos vetó la IP; decisión del director
-  del 13/12/2026). Contrato igual; se añade `datos_osm_utc` (fecha de los datos del extracto) junto a `generado_utc`.
+- **Capas de OSM sin Overpass (#226)**: vías y bidegorris salen del extracto semanal de Geofabrik (`planificador/osm.py`;
+  Overpass nos vetó la IP, director 13/12/2026), con `datos_osm_utc` junto a `generado_utc`.
 - **Trazados de tren (#220, #240)**: `red_multimodal/saneado.py` quita desvíos a vía vieja, espuelas y giros > 90°;
   `red.VERSION` 6. Si dos PR suben `red.VERSION`, al fusionar el segundo se sube una más.
 - **Nombre hacia fuera en un sitio (#276)**: `plataforma/comun/identidad.py` (nombre, web, `USER_AGENT`, contacto).
@@ -32,21 +31,26 @@ o issue.
   heredados) ni `detalle_parada`. `previsto.recoger` tira las previsiones de más de 2 h salvo que el módulo del
   operador declare `MAX_RETRASO_S` (Renfe y Euskotren: `None`). `operadores/dbus/backend/tiempo_real.py` es del
   investigador: el límite de Dbus vive en `previsto`, no allí.
+- **Horarios sin publicar (#520)**: `red_de_transporte/vigencia.py` da, por GTFS y línea con parada en la zona, el
+  último día con viajes de cada tipo (L–V, sábado, domingo; festivos aparte) con `servicios_del_dia`. A 7 días o menos
+  del primer día sin horario, `/api/v1/avisos` lleva un aviso `fuente: "garaiz"` con `sin_horario_desde`
+  (`avisos.avisos_vigencia`; el frontal ya pinta avisos). `Servicio.revisar_vigencia` en `bucle_horarios` relee solo
+  el GTFS que cambia (15 s y 21 MB con los 21). A mano: `python -m plataforma.red_de_transporte.vigencia --descargar`.
 
 ## Trampas de la zona
 - **«Marcar un día» no es solo calendar_dates (#494)**: Renfe Cercanías no trae calendar_dates y publica cada fecha
   como un servicio de un día en calendar.txt (20261225-20261225); sin contarlo, el 25/12 se quedaba sin trenes. Un
   servicio que solo *empieza* ese día no cuenta (un GTFS nuevo puede arrancar el 1/1). Antes de cambiar una regla
-  de calendario, pasarla por los GTFS reales de Moveuskadi (guion de vigencia en el PR #494).
+  de calendario, pasarla por los GTFS reales de Moveuskadi (`python -m plataforma.red_de_transporte.vigencia`).
+- **La fecha de fin del GTFS no basta (#520)**: Euskotren llegaba al 31/01 sin un tren de L–V en enero; el hueco solo
+  se ve por línea y tipo de día, filtrando por paradas en la zona (su tranvía de Bilbao seguía) y con regularidad
+  (2 días en 2 semanas) para no avisar de un servicio especial de un día.
 - **Horas de una parada cerca de medianoche**: probar 23:55, 00:03 y 03:00 de sábado, domingo y vísperas de festivo
   comparando mapa e «Ir» con lo que circula (`test_medianoche.py`, #480); la API de «Ir» da 86400 + s («24:21»).
-- **Memoria del planificador**: 1 GiB de límite y ~340 MB en uso (13/12). La caché de ubicaciones de pyosmium
-  (`with_locations`, `with_areas`) suma 290–390 MB de pico con el extracto; `osmium.filter.IdFilter` con ids de
-  nodo (hasta ~14.000 millones) reserva un conjunto denso de **1,3 GB**, y con los 1.828 tramos de los límites
-  municipales (ids de vía) subía el callejero a 411 MB. Leer las vías, luego los nodos en Python (`osm.ubicaciones`,
-  ~30 s; 100–150 MB de pico por capa con la capa hecha; callejero 382 → 231 MB) y nunca IdFilter (#226, #241).
-- **Límites municipales**: todos los anillos par/impar, cerrando en orden de miembros (`osm.anillos`, #241).
-- **Python en la API** comparte el GIL; sin `TagFilter` previo, el millón de vías a Python tarda 25 s, no 2 (#226).
+- **Memoria del planificador**: 1 GiB de límite, ~340 MB en uso (13/12). pyosmium `with_locations` suma 290–390 MB
+  de pico e `IdFilter` con ids de nodo reserva **1,3 GB**: leer las vías y luego los nodos en Python
+  (`osm.ubicaciones`, ~30 s, 100–150 MB por capa) y nunca IdFilter (#226, #241).
+- **Límites municipales**: anillos par/impar en orden de miembros (`osm.anillos`, #241). **Python en la API** comparte el GIL; sin `TagFilter` previo, el millón de vías a Python tarda 25 s, no 2 (#226).
   Lo que se calcula por petición dentro de `Motor.lock` limita las peticiones/s del mapa: medirlo con hilos (#337).
 - **Geofabrik**: «latest» redirige (307) solo dentro de `download.geofabrik.de`; el md5 puede cambiar entre bajarlo y
   bajar el fichero: se reintenta (6 h entre capas, 60 y 300 s entre descargas; #226). Cambiar la consulta de una capa
@@ -56,14 +60,11 @@ o issue.
 ## Pruebas
 - PBF de prueba: `osmium.SimpleWriter` en un temporal; descarga con un `abrir` falso con su md5 (`test_osm.py`, #226).
 - Permiso negativo de una capa: listar el temporal tras generar (solo `osm/`, `vias/`, `bici/`; cwd vacío; #226).
-- «Falla antes»: a la rama `*/prueba-*` solo pruebas nuevas que fallen (una adaptada a otra firma da `TypeError`, que
-  no vale; las que solo guardan lo que no cambia pasan en main y se quedan fuera; #226, #240). Un módulo nuevo se
-  importa dentro de su prueba, no arriba: así las de la API fallan por aserción, no todas por `ImportError` (#494).
-- «Falla antes del arreglo» no admite un `HTTPError`/`URLError` sin capturar como fallo: envolver la llamada y
-  convertirlo en `self.fail` (`_sin_fallo` en `test_moveuskadi_publica.py`, #314).
-- «Sin la opción, igual que hoy»: además de la prueba, comparar byte a byte el JSON de `datos()` de main y de la rama
-  con el mismo escenario (guion en el scratchpad, 27 peticiones, #326). Pruebas del Motor sin construirlo:
-  `object.__new__(Motor)` con lo justo y la fusión a mano (`test_plan_dibujo_mapa.py`).
+- «Falla antes»: solo pruebas nuevas que fallen por aserción, `ImportError` o `AttributeError` de un módulo o una
+  clase (de una instancia no vale: `Clase.metodo(obj)`, #520; `TypeError` tampoco, #226). Un módulo nuevo se importa
+  dentro de la prueba (#494); un `HTTPError` se convierte en `self.fail` (`_sin_fallo`, #314).
+- «Sin la opción, igual que hoy»: comparar byte a byte el JSON de `datos()` de main y de la rama (#326). Motor sin
+  construirlo: `object.__new__(Motor)` con lo justo (`test_plan_dibujo_mapa.py`).
 
 ## Errores que no se repiten
 - **Los Motor de prueba hechos con `__new__` no tienen todos los atributos** (#515): `test_viaje_anterior` (del

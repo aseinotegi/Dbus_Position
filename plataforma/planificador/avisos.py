@@ -7,6 +7,9 @@ Qué publica cada operador (medido el 8/12/2026):
   ``DIAS_DBUS`` días. Se enseña el título, la fecha y el enlace a dbus.eus (el texto completo es suyo).
 - **Renfe**: GTFS-RT ``alerts`` de toda España (ya lo guarda el recolector en ``renfe.alertas``); aquí solo los que
   tocan Gipuzkoa (rutas del núcleo 61 y estaciones de nuestra red). El texto viene «euskera // castellano».
+- **Garaiz** (``fuente: 'garaiz'``, orden #520): cuando un operador no ha publicado horarios a ``UMBRAL_DIAS`` días
+  vista, sea todo su GTFS o un tipo de día de algunas líneas (``red_de_transporte.vigencia``). Llevan además
+  ``sin_horario_desde`` (fecha ISO), sin ``fecha_utc`` ni enlace.
 - **Euskotren, Lurraldebus y urbanos**: sus feeds de avisos GTFS-RT llegan siempre vacíos y el SIRI-SX de Euskotren
   devuelve una página de error. El RSS de Euskotren mezcla noticias y cambios de servicio, solo en euskera y sin
   líneas: pendiente.
@@ -27,6 +30,9 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from ..comun.identidad import USER_AGENT
+from ..red_de_transporte import vigencia as vigencia_mod
+from ..tiempo_real.previsto import LOCAL
+from . import paradas_mapa
 
 DBUS_RSS = {'es': 'https://dbus.eus/es/category/avisos/feed/', 'eu': 'https://dbus.eus/category/oharrak/feed/'}
 TTL_S = 600                  # se consulta a Dbus como mucho cada 10 min
@@ -162,6 +168,19 @@ def leer_renfe(con, ahora):
     return list(con.execute(CONSULTA_RENFE, (ahora - VIGENTE_RENFE,)))
 
 
+# ------------------------------------------------------------------ Garaiz (horarios sin publicar, #520)
+def avisos_vigencia(resumenes, hoy, umbral=vigencia_mod.UMBRAL_DIAS):
+    """Avisos de ``{operador: resumen de vigencia}`` (``vigencia.Vigencias.actualizar``) para ``hoy``."""
+    salida = []
+    for operador, res in sorted(resumenes.items()):
+        for desde, tipo, lineas in vigencia_mod.huecos(res, hoy, umbral):
+            salida.append({'id': f"vigencia-{operador}-{tipo or 'todo'}-{desde:%Y%m%d}", 'operador': operador,
+                           'grupo': paradas_mapa.grupo(operador), 'lineas': lineas, 'paradas': [],
+                           'titulo': vigencia_mod.titulo(desde, tipo), 'url': {}, 'fecha_utc': None,
+                           'fuente': 'garaiz', 'sin_horario_desde': desde.isoformat()})
+    return salida
+
+
 # ------------------------------------------------------------------ servicio
 def descargar(url):
     with urlopen(Request(url, headers={'User-Agent': USER_AGENT}), timeout=TIMEOUT_S) as r:
@@ -182,10 +201,14 @@ class Avisos:
         self.dbus = None                     # (instante, [avisos])
         self.huellas = {}
         self.renfe = []
+        self.vigencia = {}                   # {operador: resumen de vigencia}: los avisos se arman con el día de hoy
         self.reintento = 0.0                 # tras un fallo, no se vuelve a pedir a Dbus hasta este instante
 
     def poner_renfe(self, avisos):
         self.renfe = avisos
+
+    def poner_vigencia(self, resumenes):
+        self.vigencia = resumenes
 
     def _guardar_original(self, idioma, cuerpo):
         if not self.originales:
@@ -226,5 +249,9 @@ class Avisos:
     def obtener(self):
         with self.cerrojo:
             dbus = self._dbus()
-        return {'instante_utc': datetime.fromtimestamp(self.reloj(), timezone.utc).isoformat(timespec='seconds'),
-                'avisos': dbus + list(self.renfe)}
+        ahora = datetime.fromtimestamp(self.reloj(), timezone.utc)
+        try:                                 # un fallo aquí no se lleva los avisos de los operadores
+            propios = avisos_vigencia(self.vigencia, ahora.astimezone(LOCAL).date())
+        except Exception:                    # noqa: BLE001
+            propios = []
+        return {'instante_utc': ahora.isoformat(timespec='seconds'), 'avisos': dbus + list(self.renfe) + propios}

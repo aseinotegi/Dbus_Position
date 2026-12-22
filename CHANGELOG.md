@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.103.0] · 22/12/2026 · La app avisa cuando un operador aún no ha publicado sus horarios
+
+**Qué cambia:**
+- Cuando un operador aún no ha publicado los horarios de los próximos días, la ficha de la línea, las favoritas y las paradas lo avisan una semana antes. Por ejemplo, «Aún no hay horarios publicados a partir del 1 de enero. Puede que la línea circule igualmente».
+- Si solo faltan algunos días, el aviso lo dice, por ejemplo «de lunes a viernes».
+- Con los datos de hoy saldrá desde el 25/12 en siete urbanos (Arrasate, Errenteria, Eibar, Zarautz, Hernani, Oiartzun y Tolosa) y desde el 28/12 en los trenes de Euskotren.
+
+**Por qué:** hasta ahora un día sin horario publicado se veía como «Sin servicio», aunque el autobús circule. No inventamos horarios; decimos que faltan.
+
 ## [0.102.2] · 21/12/2026 · Los autobuses aparcados ya no salen en el mapa como si hicieran una línea
 
 **Qué cambia:**
