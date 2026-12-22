@@ -1,0 +1,104 @@
+name: Prueba de carga
+# Garaiz desde fuera de casa (#519): Cloudflare + conexión de casa + Raspberry. Solo a mano (o empujando la rama
+# operacion/carga-externa) y siempre contra la dirección pública fija, nunca contra otra. Cada máquina es una IP
+# distinta para los límites por IP del servidor (600/min y 20 viajes/min por IP): con 10 usuarios por máquina y la
+# llegada repartida en 60 s no se tocan, y los 429 se cuentan aparte. El guion se para solo (/salud, errores,
+# lentitud, ventana nocturna 03:20–04:40). Ver «Prueba de carga» en docs/despliegue-raspberry.md.
+on:
+  workflow_dispatch:
+    inputs:
+      maquinas:
+        description: 'Máquinas a la vez (1–20)'
+        default: '10'
+      escalones:
+        description: 'Usuarios por máquina en cada escalón, crecientes'
+        default: '2,5,10'
+      duracion:
+        description: 'Segundos por escalón'
+        default: '120'
+  push:
+    branches: ['operacion/carga-externa']
+permissions:
+  contents: read
+concurrency:
+  group: prueba-de-carga
+  cancel-in-progress: false
+env:
+  BASE: https://gipuzkoa.garaiz.eus
+jobs:
+  plan:
+    name: Comprobar el plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      maquinas: ${{ steps.plan.outputs.maquinas }}
+    steps:
+      - id: plan
+        env:
+          MAQUINAS: ${{ inputs.maquinas || '10' }}
+          ESCALONES: ${{ inputs.escalones || '2,5,10' }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, sys
+          n, esc = os.environ['MAQUINAS'], os.environ['ESCALONES']
+          if not n.isdigit() or not 1 <= int(n) <= 20 or not re.fullmatch(r'\d+(,\d+)*', esc):
+              sys.exit('maquinas: 1–20; escalones: enteros separados por comas')
+          if int(n) * max(map(int, esc.split(','))) > 300:
+              sys.exit('Más de 300 usuarios en total: el tope de la prueba')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'maquinas={json.dumps(list(range(1, int(n) + 1)))}\n')
+          EOF
+  carga:
+    name: Máquina ${{ matrix.maquina }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: ${{ fromJSON(needs.plan.outputs.maquinas) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Carga por escalones
+        env:
+          ESCALONES: ${{ inputs.escalones || '2,5,10' }}
+          DURACION: ${{ inputs.duracion || '120' }}
+          MAQUINA: ${{ matrix.maquina }}
+        run: |
+          python -m plataforma.vigilancia.carga --base "$BASE" --escalones "$ESCALONES" --duracion "$DURACION" \
+            --rampa 60 --recuperacion 60 --semilla "$MAQUINA" --salida "carga-$MAQUINA.json" | tee resumen.txt
+          { echo "### Máquina $MAQUINA"; grep '^|' resumen.txt; grep '^Parada' resumen.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: carga-${{ matrix.maquina }}
+          path: carga-${{ matrix.maquina }}.json
+          retention-days: 14
+  juntar:
+    name: Todas las máquinas juntas
+    needs: carga
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: carga-*
+          merge-multiple: true
+      - name: Tabla conjunta
+        run: |
+          python -m plataforma.vigilancia.carga --juntar carga-*.json --salida carga-junta.json | tee junta.txt
+          { echo "### Todas las máquinas"; cat junta.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: carga-junta
+          path: carga-junta.json
+          retention-days: 14

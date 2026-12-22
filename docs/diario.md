@@ -7,6 +7,10 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — Prueba de carga (#519, PR #526)
+
+- operacion midió cuánta gente aguanta Garaiz. Aguanta bien hasta unas 200 personas a la vez, si no llegan más de unas 40 cada medio minuto. Falla desde unas 250, o con unas 80 de golpe. Cede primero el proceso del mapa (un núcleo, 48 peticiones a la vez); con mucho «Ir», el planificador. Cloudflare sirve 1 de cada 4 peticiones y menos del 10 % de los datos. Se recupera sola. Con llegada en masa, ver los buses pasa de 1,4–8,4 s a 9–19 s. Hallazgo aparte: sin carga, los buses tardan a veces 8 s en dibujarse con los datos ya recibidos. Hubo lentitud breve para usuarios reales en los escalones altos, entre las 09:52 y las 11:05. El guion queda en `plataforma/vigilancia/carga.py` y en el workflow «Prueba de carga». La tarea se paró por error a mitad y la retomó otro agente de operacion con la nota de relevo. Propuestas 0–3 del equipo; 4–8 del director (Cloudflare, cable, Compose, servidor).
+
 ## 22/12/2026 — Los trenes de Renfe vuelven a mostrar su retraso (0.103.1, #525)
 
 - **#524 / #525 (0.103.1), Renfe «En hora» en falso.** El director preguntó si Renfe informa de sus retrasos. El evaluador lo midió (ficha E-2026-12-22-R1, PR #523): hasta el 16/12 Renfe informaba bien (58 s de error mediano a 10 min, 80 % a 2 min o menos), pero después dejó de publicar `delay` y nosotros lo leíamos como 0. backend-datos calcula el retraso con la hora publicada menos la programada, y sin dato da `null` («Sin dato de puntualidad»), también en Euskotren. Con el feed del 22/12, 4 de 11 trenes C1 iban con retraso (24, 9, 9 y 4 min) y salían «En hora». Tanda sin revisor (#473). «Falla antes» en verde. Siguiente: previsión propia de Renfe con su GPS (investigador), que según la medición pasaría del 54 % al 82 % a 2 min o menos.
