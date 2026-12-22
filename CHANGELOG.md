@@ -4,6 +4,20 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.103.3] · 22/12/2026 · La app tiene en cuenta los datos guardados por Cloudflare
+
+**Qué cambia:**
+- La app tiene en cuenta cuánto tiempo lleva guardado el directo cuando viene de la caché de Cloudflare, así que los buses no se ven atrasados. Hoy no cambia nada de lo que se ve. Es lo que hace falta antes de poner esa caché.
+
+**Por qué:** la prueba de carga (#519) recomienda que Cloudflare guarde el directo unos segundos para aguantar a mucha más gente a la vez.
+
+## [0.103.2] · 22/12/2026 · Los autobuses aparecen antes al abrir la app
+
+**Qué cambia:**
+- Al abrir la app, los autobuses aparecen en el mapa en menos de 2 segundos desde que llegan los datos. Antes tardaban a veces hasta 6 segundos más, porque el teléfono repintaba todos los buses cada vez que llegaba el recorrido de uno.
+
+**Por qué:** lo descubrió la prueba de carga (#519). No cambia nada de lo que se ve, solo llega antes.
+
 ## [0.103.1] · 22/12/2026 · Los trenes de Renfe vuelven a mostrar su retraso
 
 **Qué cambia:**

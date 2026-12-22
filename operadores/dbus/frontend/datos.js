@@ -6,6 +6,9 @@ import { esc, horaLocal, mmss } from './util.js';
 // Hora del servidor ahora: la del último /api/datos más lo transcurrido en el móvil, multiplicado por el ritmo de la repetición
 export const relojDe = (d, recibido, perfAhora, dateAhora) =>
   (d ? Date.parse(d.reloj_utc) + (perfAhora - recibido) * (d.ritmo || 1) : dateAhora);
+// #531: con el directo guardado unos segundos en Cloudflare, la respuesta ya llega con `Age` segundos de vida; sin contarlos, la hora de
+// la app, la edad de las posiciones y el movimiento irían atrasados. Solo segundos enteros (RFC 9111); lo demás, como si no viniera
+export const edadCacheS = (age) => (/^\s*\d+\s*$/.test(age ?? '') ? Number(age) : 0);
 export const esAntiguoPor = (s, d) => s > (d?.umbral_antiguo_s ?? 300);
 export const haceTexto = (s, tr) => (s < 60 ? tr('hace <1 min') : s < 3600 ? tr('hace {n} min', { n: Math.floor(s / 60) }) : tr('hace {n} h', { n: Math.floor(s / 3600) }));
 
@@ -117,7 +120,7 @@ export function crearDatos({ estado, alRefrescar }) {
       const r = await fetch('/api/datos', { cache: 'no-store' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       estado.datos = await r.json();
-      estado.recibido = performance.now();
+      estado.recibido = performance.now() - edadCacheS(r.headers?.get?.('Age')) * 1000;   // el instante en que el servidor la hizo
       estado.errorServidor = null;
     } catch (e) {
       estado.errorServidor = t('Sin conexión con el servidor');

@@ -12,7 +12,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Chincheta como en Uber** (#386): un `div` fijo en el centro de lo visible (`centroVisible`); nombre por fotograma en `move`, región viva
   en `moveend`; un click lleva ese punto (o la parada de `candidatosToque`) a la punta. Mientras dura, `setView`/`panBy`/`fitBounds` solo pasan
   con el dedo puesto, 1 s después o tras ⌖ (`panInsideBounds` siempre). ⌖ lee `estado` cada 500 ms: píldora «Activar ubicación» y ⌖ tachado.
-- **Tren con GPS o estimado** (#331): por `fuente`; el estimado con «≈» y placa discontinua, sin leyenda (#444): lo dicen `title` y ficha.
+- **Arranque sin atascos** (#528): cada recorrido que llegaba repintaba los 96 buses (burbuja rehecha): 4–5 s de hilo ocupado y buses a
+  5–6 s del directo. Ahora un repintado por tanda (`JUNTAR_RECORRIDOS_MS`), popup perezoso, `setLatLng` solo si se mueve, un `Intl` fijo.
 - **Cabecera fija en la ventana de una parada** (#412, #426): `h3` `sticky` con `scroll-padding-top` (con Shift+Tab la fila quedaba debajo) y
   solo con `leaflet-popup-scrolled` (en una ficha corta el nombre bajaba). Probar lo fijo con el caso largo **y** el corto
   (`comprobar_ficha_corta_arriba`), y que no tape lo que ya flotaba (la ✕ va con `z-index` mayor; el humo la exige entera y tocable).
@@ -30,15 +31,14 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 ## Trampas
 - **markercluster 1.5.3 y saltos de zoom** (#225, Q35): con `setView(..., { animate: false })` a otra zona, `_animationZoomIn` no mete las
   marcas sueltas de fuera y el `moveend` se ignora. Las paradas van sin animar; las burbujas de vehículos, animadas (Q35 abierto).
-- **Zoom mínimo animado** (#209): `setMinZoom` acerca animando; al cerrar un viaje, zoom mínimo, luego la vista y por último los límites.
-  Si cambia, las rejillas de markercluster se rehacen (`rehacerRejillas`; sacar el grupo con `setTimeout`).
+- **Zoom mínimo animado** (#209): al cerrar un viaje, zoom mínimo, vista y límites; las rejillas, con `rehacerRejillas` (`setTimeout`).
+- **`estado.recibido` es cuándo el servidor hizo la respuesta** (#531): ahora menos la cabecera `Age` (caché de Cloudflare); reloj y plan cuelgan de ahí.
 - **Un toque no es un click cualquiera** (#349): tras arrastrar llega un click (`dragging.moved()`); apoyar quieto, < 8 px. Y
   **`maxBounds` = `enGipuzkoa`** (#386): para «Fuera de Gipuzkoa», `setMaxBounds(null)`; lo `aria-disabled`, `click()` desde `evaluate`.
 - **El mapa cambia de ancho con los paneles** (Q42): `invalidateSize` avisa con `resize`; ahí `ventana.update()` (autoPan) o se sale.
 - **La banda del modo va bajo la cabecera** (#317): el mapa sigue debajo sin cambiar de tamaño (`--alto-modo`); cuenta en `TAPAN_MAPA` y el `fitBounds` inicial.
-- **Navegador de uno en uno**: antes de lanzarlo, `pgrep -fc "[c]hrome-headless-shell --disable-field"` debe dar 0 (#394). Nunca `pkill -f`/`pgrep -f` con un patrón que
-  sale en la propia orden: se encuentra a sí mismo (la shell muere con 144 o la espera no acaba; dos veces en #440). **¿Inestable?** «viaje largo
-  a Oñati (390×844)»: un `tap` agota sus 5 s (CI de #426; en local falla 1 de 3 también en main, #440). Si vuelve, tarea.
+- **Navegador de uno en uno**: `pgrep -c chrome` (nombre, sin `-f`: con `-f` cuentan shells ajenas con el patrón, #528) da 0; nunca
+  `pkill -f`. Arranque: perfil CDP + `longtask`. **¿Inestable?** «viaje largo a Oñati (390×844)», `tap` de 5 s (#426, #440): si vuelve, tarea.
 
 ## Errores que no se repiten
 - Mover en cada fotograma sin mirar quién consume `colocar()`: con plan, markercluster rehacía las burbujas 60 veces por segundo

@@ -7,6 +7,14 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — La app tiene en cuenta los datos guardados por Cloudflare (0.103.3, #534)
+
+- **#531 / #534 (0.103.3), hora del directo con caché.** frontend-mapa resta la cabecera `Age` al instante de llegada de `/api/datos`, para que la regla de Cloudflare de 5 s (propuesta 4 de #519) no atrase los buses. Va sin probador porque no se ve (#473). «Falla antes» en verde. Hasta que esto esté en producción, el director no pone la regla del directo.
+
+## 22/12/2026 — Los autobuses aparecen antes al abrir la app (0.103.2, #532)
+
+- **#528 / #532 (0.103.2), los buses tardaban en dibujarse.** Hallazgo de la prueba de carga. frontend-mapa vio que unos 90 recorridos llegaban al abrir y cada uno repintaba todos los buses. Ahora se agrupan en 100 ms. Midió 10 aperturas sin carga: antes 1,6–6,1 s entre los datos y los buses, después 0,5–1,2 s. Sin cambio visible, así que va sin probador (tanda sin revisor, #473). «Falla antes» en verde. Lección para comun.md: `pgrep -c -f "[c]hrome-headless"` cuenta también las órdenes de otros agentes que llevan ese texto; mejor `pgrep -c chrome`.
+
 ## 22/12/2026 — Prueba de carga (#519, PR #526)
 
 - operacion midió cuánta gente aguanta Garaiz. Aguanta bien hasta unas 200 personas a la vez, si no llegan más de unas 40 cada medio minuto. Falla desde unas 250, o con unas 80 de golpe. Cede primero el proceso del mapa (un núcleo, 48 peticiones a la vez); con mucho «Ir», el planificador. Cloudflare sirve 1 de cada 4 peticiones y menos del 10 % de los datos. Se recupera sola. Con llegada en masa, ver los buses pasa de 1,4–8,4 s a 9–19 s. Hallazgo aparte: sin carga, los buses tardan a veces 8 s en dibujarse con los datos ya recibidos. Hubo lentitud breve para usuarios reales en los escalones altos, entre las 09:52 y las 11:05. El guion queda en `plataforma/vigilancia/carga.py` y en el workflow «Prueba de carga». La tarea se paró por error a mitad y la retomó otro agente de operacion con la nota de relevo. Propuestas 0–3 del equipo; 4–8 del director (Cloudflare, cable, Compose, servidor).
