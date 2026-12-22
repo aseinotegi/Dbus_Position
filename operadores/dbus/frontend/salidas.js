@@ -2,6 +2,7 @@
    la ficha de línea, las tarjetas de parada y Cerca. Los textos salen por t()/idioma de i18n.js (globales). */
 import { esc, color, sinTildes, tintaSobre, fondoLegible, estiloPlaca, horaReloj } from './util.js';
 import { GRUPOS } from './paradas.js';
+import { EDAD_VIEJA_S, htmlEdad } from './carga.js';
 
 export const claveFav = (l) => `${l.operador}|${l.linea}`;
 export const colorLinea = (l) => l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
@@ -20,6 +21,7 @@ export const enRepeticion = (d = globalThis.estado?.datos) => d?.modo === 'simul
 export function etiquetaSalida(x) {
   if (!x || x.pasando) return '';
   if (!enDirecto(x)) return `<small class="etq etq-horario" title="${t('Hora del horario, sin datos en directo')}">${t('horario')}</small>`;
+  if (x.edad_s >= EDAD_VIEJA_S) return htmlEdad(x.edad_s);          // #537 D: dato viejo del operador, ni «en directo» ni «con retraso»
   const r = x.retraso_s;
   const n = r == null ? 0 : Math.round(Math.abs(r) / 60);
   if (r != null && r >= RETRASO_ETIQUETA_S) {

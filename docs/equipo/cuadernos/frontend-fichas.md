@@ -13,10 +13,12 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `online`); entre medias, las filas en directo cuentan contra el reloj cada 5 s con `data-en` (las de horario, quietas). Lo nuevo se funde
   fila a fila (`fundirFicha`): nunca `innerHTML` sobre la hoja (foco, scroll y `aria-pressed`). Más de `VIEJO_MS` (carga.js, el de Cerca):
   hora de reloj, fuera lo pasado y nota de `textosFallo`. La ficha de un tren (`vivo`) se rehace con `estado.trenes`, sin pedir nada.
+- **Edad del dato de los trenes** (#537 D): `edad_s` del paso y `edad_prevision_s` del tren (API #542). Con 60 s o más (`EDAD_VIEJA_S`,
+  carga.js) la etiqueta pasa a «hace N min» en gris (`htmlEdad`, desde `etiquetaSalida`), nunca «en directo» ni «con retraso»; `data-dato`
+  sigue contando en la ficha abierta y `htmlTren(t, pasados)` en la del tren. Renfe caduca a los 2 min en el servidor; Euskotren no.
 - **Idioma sin recarga** (#400): `cambiarIdioma` retraduce lo fijo (`fijos`) y lanza `garaiz:idioma`; cada vista repinta lo suyo. Textos
   en `i18n-eu.js`/`i18n-en.js` (misma clave en los dos; arneses: `vm` con `EU`/`EN`).
-- **Festivo estimado** (#500): `servicio_estimado: 'festivo'` → `htmlFestivoEstimado` (salidas.js) en la ficha de línea (si es de hoy), en
-  el aviso del día del horario, en la parada y en la nota de «Ir» (`notaHonesta(its, plan)`). Sin el campo, igual que antes.
+- **Festivo estimado** (#500): `servicio_estimado: 'festivo'` → `htmlFestivoEstimado` (salidas.js) en ficha de línea, horario, parada e «Ir».
 - **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
   a zoom 17. Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **Información** (#444, #331, #312): solo lo que sirve y lo que el repo demuestra (`TestParaQueSirve331`: 11.2, 16.10, 2.1 o 44); sin
@@ -25,8 +27,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Sin dos puntos** (#444, dirección, 20/12): ningún texto visible lleva «:» salvo horas, URL y {marcadores}, en las tres lenguas
   (`test_frontal_sin_dos_puntos.py`: catálogo, literales de t()/tr()/tn() e index.html). «Título: valor» pasa a coma, punto o « · ».
 - **`.app` no se desplaza** (#461): con `overflow: hidden` un foco la desplazaba (Leaflet sobresale): `overflow: clip` y `comprobar_app_quieta`.
-- **Foco tapado** (#306, #416, #430): el humo tabula desde dentro de cada panel y no ve lo de detrás (probador): medir con Tab desde el
-  principio. `ponerDetras` (hoja.js) deja `inert` lo que tapa la vista (móvil: mapa, botones, hojas; ≥ 900 px: hojas); lo nuevo, a `DETRAS_*`.
+- **Foco tapado** (#306, #416, #430): medir con Tab desde el principio; `ponerDetras` (hoja.js) deja `inert` lo de detrás (lo nuevo, a `DETRAS_*`).
 - **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación (`x.grabada`); `/api/plan/*` es de ahora («en directo»; seguir
   la petición hasta el servicio antes de rotular, #445). Franja: un bloque por aviso (`htmlModo`), reloj sin «ahora», fechas en-GB.
 - **Accesibilidad** (#139): axe-core, 44×44 y contraste en el humo (390 y 1280 px); placas con `estiloPlaca`/`varsPlaca`. **Cómo instalarla** (#331): sin prometer sin conexión ni tiendas.
@@ -40,8 +41,7 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **Cambiar un texto es cambiar su clave** (#444): la clave es el castellano; cambian el JS que la pide, EU, EN, el humo y las pruebas que
   fijan la salida entera («2 paradas aquí, A, B»), también el humo (CI en rojo en #490). Con `oido()`, el texto oído va antes del hueco:
   detrás, el `.sr` absoluto ensancha una fila `nowrap` («{p} geltokitik» desbordó «¿A dónde vas?» en euskera, #490).
-- **Licencias: solo lo comprobado** (#312). Moveuskadi y Renfe tiempo real (data.renfe.com) CC BY 4.0, OSM ODbL; dBizi «sin
-  confirmar» (A8), avisos de Dbus «no son datos abiertos». Si cambia una, cambia el texto y `TestDatosYFuentes312`.
+- **Licencias: solo lo comprobado** (#312): Moveuskadi y Renfe CC BY 4.0, OSM ODbL, dBizi «sin confirmar»; si cambia, `TestDatosYFuentes312`.
 - **Información no usa el catálogo de i18n**: un `<div lang>` por lengua, sin div ni `<section>` dentro (las pruebas cortan por ahí); en
   informacion.js solo `document.querySelector` y `globalThis.location?.`. Chromium no trae Intl para «eu»: fechas y números a mano.
 - **axe no ve todo** (#139): sobre fondos translúcidos (barra de pestañas, cabecera) deja el contraste «incompleto» y no

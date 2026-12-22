@@ -65,6 +65,12 @@ export function resumirRonda(resultados, ahoraMs) {
 export const horaGipuzkoa = (ms) => new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(ms);
 // Lo recibido hace más de esto ya no se enseña como bueno (Cerca y la ficha abierta, #535): las horas pasan a ser de reloj
 export const VIEJO_MS = 45000;
+// #537 D: un dato del operador (Renfe, Euskotren: `edad_s` de la API) de 60 s o más ya no se llama «en directo» ni «con retraso»: dice de
+// cuándo es, en gris. Renfe se lee cada 30 s (lo normal, 0–30 s): con 60 s ha faltado al menos una lectura. A los 2 min el servidor pasa
+// Renfe a horario (#538); Euskotren no caduca allí y aquí sigue diciendo su edad, que crece (lo último que dio vale más que el horario)
+export const EDAD_VIEJA_S = 60;
+export const textoEdad = (s) => t('hace {n} min', { n: Math.max(1, Math.floor(s / 60)) });
+export const htmlEdad = (s) => `<small class="etq etq-edad" title="${t('Datos de hace {n}\u00a0min', { n: Math.max(1, Math.floor(s / 60)) })}">${textoEdad(s)}</small>`;
 export function pasosVigentes(d, recibido, ahoraMs) {
   const lineas = (d?.lineas || []).map((l) => ({ ...l, pasos: (l.pasos || []).map((x) => ({ x, en: recibido + (x.pasando ? 0 : Math.max(0, x.minutos || 0)) * 60000 }))
     .filter(({ en }) => en > ahoraMs).map(({ x, en }) => ({ ...x, pasando: false, reloj: /^\d{1,2}:\d{2}$/.test(x.hora || '') ? horaReloj(x.hora) : horaGipuzkoa(en),
