@@ -282,6 +282,9 @@ Lo que puede impedir que vuelva sola:
   todavía fallan y se espera que Docker los reintente hasta que queden sanos; **sin comprobar** hasta la prueba de
   reinicio, que dará también el tiempo real.
   `dbus-analisis` tarda hasta 30 min en darse por sano (`start_period`), y `fondo-mapa` también es lento.
+- Los puertos 8001–8004 se publican en la IP del wifi (`API_HOST`). Si al arrancar el wifi aún no tiene esa IP, o
+  tiene otra, Docker no puede crear los contenedores con puertos publicados (también `dbus-mapa`, del que vive la app
+  pública) ni el despliegue nocturno recrearlos: **sin comprobar**. Ver «Red: cable y wifi».
 - Si se apaga con el botón o con `shutdown -h`, se queda apagada hasta pulsar el botón. Tras un corte de luz debería arrancar
   sola al volver la corriente: es lo que hace la Pi 5 por defecto, pero en esta está **sin comprobar** hasta que el
   director lo mire con `sudo rpi-eeprom-config` o en una prueba real. La conexión a internet de casa no depende de nosotros.
@@ -315,6 +318,112 @@ regla: comprobaciones con 200 y la palabra `Garaiz`, divididas entre todas las d
 memoria. Si el director no quiere cuentas nuevas, la alternativa es GitHub Actions + ntfy: operacion lo prepara en
 un PR (workflow en `.github/`) cuando el director dé de alta el secreto.
 
+## Caché de Cloudflare (#519, propuesta 4)
+
+Las reglas las pone y las quita **el director** en el panel (zona `garaiz.eus` → Caching → Cache Rules). El equipo
+no toca Cloudflare. Estado el 22/12/2026: sin reglas propias. Lo que sí guarda Cloudflare (`HIT`) son los módulos y el estilo
+con `?v=`, por su extensión; todo lo demás sale `DYNAMIC`, también el fondo, aunque lleva `public, max-age=86400`
+(Cloudflare no guarda `.pmtiles` ni JSON sin una regla).
+
+**Principio: el servidor decide cuánto se guarda y la regla solo dice dónde se puede guardar.** Cada regla tiene
+una lista cerrada de rutas exactas de `gipuzkoa.garaiz.eus` (nunca `/api/*` ni `grabacion`), «Eligible for cache» y
+Edge TTL «Use cache-control header if present, bypass cache if not». Así, con el `no-store` de hoy, la regla no
+guarda nada (`cf-cache-status: BYPASS`). Empieza a guardar cuando el servidor manda `Cache-Control` público (#529, PR #533).
+En el plan gratuito el TTL fijo del panel no baja de un mínimo de horas, según la documentación de Cloudflare.
+Por eso los 5 s del directo los pone el servidor.
+
+| Regla | Expresión | Cuándo ponerla |
+| --- | --- | --- |
+| Directo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path eq "/api/datos")` | Cuando esté en producción #533 (`public, max-age=0, s-maxage=5`) y la app corrija su reloj con la cabecera `Age` (abajo) |
+| Fijo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path in {"/api/lineas" "/api/rutas" "/api/recorrido" "/api/plan/paradas" "/api/plan/lineas" "/api/plan/estaciones" "/api/plan/vias" "/api/plan/bidegorris"})`, la lista de backend en #533: una hora (las tres primeras con `ETag`, y vías y bidegorris) o hasta la medianoche de Madrid (paradas, líneas y estaciones) | Cuando esté en producción #533 |
+| Fondo | `(http.host eq "gipuzkoa.garaiz.eus" and http.request.uri.path eq "/fondo/gipuzkoa.pmtiles")` | Cuando esté en producción #533, que sirve el fichero entero sin `Range` (abajo) |
+
+**Nunca en una regla**: `/api/cercanas`, `/api/plan/planificar`, `/api/plan/lugares` (llevan la ubicación o lo que
+busca la persona), `/api/plan/favoritas` (sus favoritos), ni lo que cambia en cada consulta (`/api/parada`,
+`/api/plan/parada`, `/api/plan/linea` (lleva las próximas salidas), `/api/plan/tramo`, `/api/plan/bici`, `/api/plan/vehiculos`, `/salud`, `/api/analitica`,
+`/gtfs-rt/*`). Añadir un parámetro de ubicación a una ruta de la lista obliga a sacarla antes de la regla.
+
+**Comprobar** (dos veces seguidas; el `HIT` es por centro de datos de Cloudflare). Las cabeceras `no-cache` imitan
+lo que manda la app (`fetch` con `cache: 'no-store'`), para ver que Cloudflare las ignora:
+
+```bash
+for i in 1 2; do curl -s -o /dev/null -D - -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
+  https://gipuzkoa.garaiz.eus/api/datos | grep -iE '^HTTP|cf-cache-status|cache-control|^age'; done
+for i in 1 2; do curl -s -o /dev/null -D - -H 'Range: bytes=0-16383' \
+  https://gipuzkoa.garaiz.eus/fondo/gipuzkoa.pmtiles | grep -iE '^HTTP|cf-cache-status|content-range'; done
+curl -s -o /dev/null -D - 'https://gipuzkoa.garaiz.eus/api/cercanas?lat=43.32&lon=-1.98' | grep -i cf-cache-status
+```
+
+Lo esperado es la segunda respuesta en `HIT` (directo con `age` ≤ 5; fondo `206`) y `/api/cercanas` en `DYNAMIC`.
+Antes de #533, `BYPASS` en lo de la lista: quiere decir que la regla se aplica y que el servidor aún no deja guardar.
+Después, abrir la app con los datos del móvil: buses, fondo del mapa y Cerca.
+
+**Deshacer**: desactivar la regla con su interruptor en Cache Rules (o borrarla) y después Caching → Configuration
+→ Purge Cache → Custom Purge con la URL (o Purge Everything, que solo cuesta unos segundos de peticiones extra a la
+Raspberry). Sin purgar, lo guardado caduca solo: 5 s el directo, como mucho una hora lo fijo y un día el fondo.
+
+**Riesgos y condiciones**
+- **Reloj de la app**: el directo guardado llega hasta 5 s viejo y la app pone su hora con `reloj_utc` más lo que ha
+  pasado desde que llegó. Sin corregirlo, la edad de las posiciones y el movimiento de los buses irían hasta 5 s
+  atrasados. La corrección es sumar la cabecera `Age`, que Cloudflare manda en cada `HIT` (frontend). 5 s, no 10.
+- **Errores guardados**: si un 503 «ocupado» o un 429 saliera con `Cache-Control` público, todos los que usan ese
+  centro de datos lo verían 5 s. El servidor marca público solo los 200 y los 304 (#533).
+- **Fondo sin `Range`**: cuando Cloudflare no tiene el fondo, pide el fichero entero al origen (según su
+  documentación; sin comprobar aquí). Hasta #533 el mapa contesta 416 sin `Range` y la regla rompería el fondo; #533 sirve el fichero entero (200,
+  unos 22 MB), así que la regla va después de que #533 esté en producción. Tras la
+  regeneración semanal, el borde sirve el viejo hasta un día. La biblioteca PMTiles lo nota por la `ETag` y recarga.
+  Se puede purgar esa URL.
+- **Límites por IP**: un `HIT` no llega a la Raspberry ni gasta el cupo de nadie, así que hay menos 429 para quien
+  comparte IP (un colegio, una red móvil). Un `MISS` cuenta para quien lo provocó (`CF-Connecting-IP`). Los límites
+  no cambian: siguen protegiendo lo que no se guarda (viajes, Cerca, búsquedas).
+- Opcional y gratis: Caching → Tiered Cache → *Smart Tiered Caching*. Así los centros de datos piden primero a uno
+  superior y menos peticiones llegan a casa. Se quita con el mismo interruptor.
+
+## Red: cable y wifi (#519, propuesta 5)
+
+Desde el 22/12/2026 la Raspberry tiene **cable** (tarjeta PCIe, 1 Gb/s) y **wifi** a la vez. El cable es la ruta por
+defecto (métrica 100) y el wifi queda de reserva (600). La placa de serie (`eth0`) no se usa. Comprobado ese día desde
+`equipo`:
+- **Salida a internet, también la del túnel**: por el cable. `ip route get` desde la red de Docker sale por el
+  cable, y en 20 s de contadores (`/sys/class/net/<interfaz>/statistics/{tx,rx}_bytes`) todo el tráfico iba por el
+  cable y el wifi estaba parado, aunque el contenedor del túnel llevaba dos semanas en marcha. Linux elige la salida
+  en cada paquete y la Raspberry contesta por cualquier interfaz a la IP de la otra (`rp_filter` y `arp_ignore` a 0).
+  Una conexión antigua del túnel no se queda atada al wifi.
+- **Acceso local y VPN**: siguen en la IP del wifi. Los puertos 8001–8004 se publican ahí (`API_HOST` en `.env`) y el
+  router reenvía WireGuard (UDP 51820) a esa IP. Funcionan mientras el wifi conserve esa IP, aunque los paquetes
+  pasen físicamente por el cable.
+- **No apagar el wifi** mientras los puertos sigan en su IP. Sin ella, Docker no puede crear `backend`, `dbus-mapa`,
+  `dbus-simulacion` ni `planificador`. La app pública se caería y el despliegue nocturno acabaría en «reversión
+  fallida».
+- **La tarjeta del cable no tiene una MAC propia**: el controlador le pone una al azar en cada arranque
+  (`/sys/class/net/<interfaz>/addr_assign_type` = 1). Con DHCP, su IP puede cambiar en cada reinicio y el router
+  no puede reservarla hasta fijar la MAC.
+
+Comprobar por dónde va el tráfico (el director, o `equipo` sin sudo): leer `tx_bytes` de las dos interfaces, esperar
+10 s y volver a leer. El túnel solo se reinicia si el tráfico siguiera en el wifi, fuera de 03:20–04:40:
+`docker compose restart tunel`, después `docker compose ps tunel` (*healthy*) y `curl -sI
+https://gipuzkoa.garaiz.eus/salud`. Corta la app pública unos segundos.
+
+**Pasar del todo al cable** (el director, con sudo, en una hora tranquila fuera de 03:15–05:30):
+1. Fijar la MAC del cable en NetworkManager: `nmcli con mod "<conexión del cable>" 802-3-ethernet.cloned-mac-address
+   <la MAC de ahora>` y `nmcli con up "<conexión del cable>"`. Comprobar tras el próximo reinicio que no cambia.
+2. En el router, reservar una IP para esa MAC. **Opción A (recomendada)**: el cable hereda la IP que hoy tiene el
+   wifi, y el wifi recibe otra reservada. Así no cambian `.env`, Compose, la regla de WireGuard, los documentos ni
+   los marcadores. Se aplica renovando primero el wifi (`nmcli con up "<conexión wifi>"`) y después el cable. **Opción B**:
+   IP nueva para el cable. Hace falta cambiar `API_HOST` en `.env` (aprueba el director) y recrear esos cuatro
+   servicios (un minuto sin app pública), apuntar el reenvío UDP 51820 a la IP nueva y actualizar los documentos y
+   las definiciones de agentes que citan la IP.
+3. Justo después: `ip -br addr`, 8001–8004 en la IP nueva, `https://gipuzkoa.garaiz.eus/salud`, la VPN desde fuera y
+   `mugituz-despliegue estado`. Si los puertos no responden, `docker compose up -d --force-recreate --no-build
+   backend dbus-mapa dbus-simulacion planificador`.
+4. Dejar el wifi encendido como reserva: si el cable cae, la salida (y el túnel) pasa sola al wifi.
+
+**Medir si mejora**: repetir el workflow «Prueba de carga» (#526) con los mismos escalones que el 22/12 (20
+máquinas, escalones `2,5,10`, 120 s) y, a la vez, `--solo-vigilar` en la Raspberry y la subida por el cable con los
+contadores. Hacerlo **antes** de que se desplieguen #533 o las reglas de caché, o no se sabrá qué mejoró. El wifi no
+llegó a ser el cuello de botella (40 Mbit/s de media y picos de 77 con 190 personas, sin errores). El límite de unas
+200–250 personas es el núcleo del mapa, así que lo esperable es menos variación (peor 5 %) y más margen de subida,
+no más personas.
 ## Prueba de carga (#519)
 
 `plataforma/vigilancia/carga.py` simula personas con la app abierta: la abren como un navegador (página, módulos,

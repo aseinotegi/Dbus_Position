@@ -45,6 +45,10 @@ línea con su PR o issue.
 - **Herramientas que se repiten (#496)**: nada de fechas fijas (calcular desde `--desde`), validar toda la entrada
   antes de la primera consulta y guardar lo hecho en un `finally`; un 404 de una API propia es una URL mal escrita.
 
+- **Caché de Cloudflare y red (#519)**: las reglas solo dicen dónde (rutas exactas del host público); cuánto, el
+  `Cache-Control` del servidor. Antes de proponer guardar algo, mirar qué hace el origen sin `Range` y con errores, y
+  qué hace el frontal con la hora de la respuesta (`reloj_utc` + `Age`). Lo que ve `equipo` sin sudo: rutas,
+  contadores de `/sys/class/net`, `addr_assign_type` y `nmcli -g`; las conexiones del túnel en conntrack, no.
 - **Prueba de carga (#519)**: `python -m plataforma.vigilancia.carga`; en casa con `--ip-simulada` (los límites
   por IP siguen puestos) y desde fuera con el workflow «Prueba de carga». `workflow_dispatch` no existe hasta que
   el fichero está en main: antes, empujar la rama de disparo `operacion/carga-externa` (y borrarla al acabar).
