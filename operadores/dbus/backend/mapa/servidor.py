@@ -67,6 +67,11 @@ ANTELACIONES = ((0, 5, '0–5 min'), (5, 15, '5–15 min'), (15, 60, '15–60 mi
 METODOS_MARCADOR = ('gps', 'dbus', 'horario')
 DUPLICADO = 'otro bus más reciente en el mismo viaje'
 HORIZONTE_SIGUIENTE_S = 3600  # viajes sin salir: solo los que empiezan en la próxima hora (lo evaluado)
+# Un bus que va más de 2 h por detrás (o por delante) del horario del viaje que anuncia no lo está haciendo: es un
+# coche aparcado que se quedó con su último viaje (el 491 con la B1 del domingo, 116.700 s el lunes; #515). Un bus
+# urbano real no llega a eso (cabeceras.py ya tira los de más de 30 min al aprender); con otro día de servicio la
+# diferencia es de 20 h o más. No se sirve al mapa, ni al feed, ni a las fichas de parada (el histórico no cambia).
+RETRASO_IMPOSIBLE_S = 2 * 3600
 # Plan del navegador (#326, contrato de la ficha del candidato M): con --plan-dibujo, cada vehículo lleva en
 # ``via.plan`` dónde estará los próximos PLAN_HORIZONTE_S segundos, uno por PLAN_PASO_S
 PLAN_VERSION = 1
@@ -216,6 +221,7 @@ class Motor:
         self.origen = self.sim = None
         self.fecha_viaje = {}                 # trip_id -> fecha de servicio (los trip_id se repiten cada día)
         self.horarios = {}
+        self.aparcados = {}                   # vehículo -> ((gps, viaje), aparcado) del último cálculo
         self.marcador = Marcador()
         self.puntuados = {}                   # vehículo -> hora GPS ya usada para prever
         self.mostrado = {}                    # vehículo -> {'viaje', 'metros'} dibujados (el bus no retrocede)
@@ -530,7 +536,7 @@ class Motor:
         descartados = 0
         for v in self.fusion.vehiculos.values():
             trip = v.get('viaje_id')
-            if not trip or (reloj - v['gps']).total_seconds() > max_edad_s:
+            if not trip or (reloj - v['gps']).total_seconds() > max_edad_s or self.aparcado(v):
                 continue
             otro = por_viaje.get(trip)
             if otro is not None:
@@ -641,6 +647,34 @@ class Motor:
         if metros <= rec.paradas[0][1] + ev.CABECERA_M:
             retraso = cab.retraso_en_cabecera(self.tabla_cabeceras(), v.get('linea'), rec.paradas[0][0], retraso)
         return retraso
+
+    def aparcado(self, v):
+        """¿El viaje que anuncia el vehículo no es el que hace? Sí si su GPS está a más de RETRASO_IMPOSIBLE_S de la
+        hora programada en ese punto, con el horario de su fecha de servicio; si no encaja con el recorrido (fuera
+        del trazado, en las cocheras), con el retraso que publica Dbus. Sin ninguno de los dos, no. Se recuerda por
+        GPS y viaje: se pregunta en cada petición del mapa y de las fichas."""
+        trip = v.get('viaje_id')
+        if not trip:
+            return False
+        clave = (v['gps'], trip)
+        if getattr(self, 'aparcados', None) is None:      # como ``retrasos``: un Motor de prueba hecho con __new__
+            self.aparcados = {}
+        previo = self.aparcados.get(v['vehiculo_id'])
+        if previo and previo[0] == clave:
+            return previo[1]
+        retraso = None
+        if self.gtfs.disponible and self.gtfs.viaje(trip):
+            rec, metros, _r, _o = self.situar(v)
+            hor = self.horario(trip, rec) if rec and metros is not None else None
+            if hor:
+                retraso = (v['gps'] - ev.hora_programada_en(hor, rec, metros)).total_seconds()
+        if retraso is None:
+            dbus = ((getattr(self, 'retrasos', None) or {}).get(trip) or {}).get('retraso_s')
+            return dbus is not None and abs(dbus) > RETRASO_IMPOSIBLE_S      # el de Dbus cambia: no se recuerda
+        if len(self.aparcados) > 5000:
+            self.aparcados.clear()
+        self.aparcados[v['vehiculo_id']] = (clave, abs(retraso) > RETRASO_IMPOSIBLE_S)
+        return self.aparcados[v['vehiculo_id']][1]
 
     def llegada_gps(self, v, rec, metros, stop_id):
         """(hora_llegada_utc, retraso_s) a ``stop_id`` según el retraso medido por GPS, o (None, None)."""
@@ -1220,7 +1254,7 @@ class Motor:
                 self._olvidar_dibujos()
             vehiculos = []
             for v in self.fusion.vehiculos.values():
-                if linea and v['linea'] != linea:
+                if (linea and v['linea'] != linea) or self.aparcado(v):
                     continue
                 viaje = self.gtfs.viaje(v['viaje_id']) if self.gtfs.disponible else None
                 parada = self.gtfs.parada(v['parada_ref']) if self.gtfs.disponible and v['parada_ref'] else None
@@ -1326,7 +1360,7 @@ class Motor:
         rutas = {self.rutas_por_linea[l] for l in lineas}
         reloj = self.reloj_actual()
         ahora = reloj.astimezone()
-        por_viaje = {v['viaje_id']: v for v in self.fusion.vehiculos.values() if v['viaje_id']}
+        por_viaje = {v['viaje_id']: v for v in self.fusion.vehiculos.values() if v['viaje_id'] and not self.aparcado(v)}
         siguientes = self.previsiones_siguientes(reloj) if self.origen else {}
         grupos = {}
         for t_prog, trip in self.gtfs.salidas(stop_id, ahora, rutas, antes_min=20, despues_min=120):

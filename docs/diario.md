@@ -7,6 +7,18 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — La app avisa cuando un operador aún no ha publicado sus horarios (0.103.0, #522)
+
+- **#520 fase 1 / #522 (0.103.0), aviso de horarios sin publicar.** backend-datos calcula el último día publicado de cada GTFS por tipo de día y lo convierte en un aviso de `/api/v1/avisos` (`fuente: "garaiz"`, aditivo) desde 7 días antes. Hallazgo de la comprobación: además de los siete urbanos que acaban el 31/12 (#498), Euskotren no trae trenes laborables del 4 al 29/1. Tanda sin revisor (#473). «Falla antes» en verde. El probador lo verá en producción el 25/12, porque con los datos de hoy no sale ningún aviso antes. Pendiente: fase 2 (texto «aún no publicado» en lugar de «Sin servicio»), euskera revisado por una persona y los mensajes a Lurraldebus y Euskotren, que decide el director.
+
+## 22/12/2026 — Fin de la reserva nocturna del evaluador
+
+- La reserva nocturna automática del evaluador (permiso puntual del director del 14/12) terminó su periodo. El guion se desactivó solo y quitó su línea del crontab, y se ha comprobado que la marca ya no está. También se ha retirado la revisión matinal del maestro. Desde ahora el evaluador reserva a mano, como antes.
+
+## 21/12/2026 — Los autobuses aparcados ya no salen en el mapa como si hicieran una línea (0.102.2, #516)
+
+- **#515 / #516 (0.102.2), bus aparcado en el mapa.** El director vio una B1 parada durante días. Era el vehículo 491: Dbus lo seguía emitiendo con la B1 de la madrugada del domingo, más de 32 h de «retraso». backend-datos filtra lo que va a más de 2 h del horario del viaje en el mapa, las fichas y el planificador, con un límite por operador (Renfe y Euskotren sin límite). No se toca el histórico. Tanda sin revisor (#473). «Falla antes» en verde. Pendiente para el evaluador: sus predicciones guardadas siguen viendo los aparcados (`Motor.aparcado`).
+
 ## 21/12/2026 — Al elegir la hora o las opciones de ruta, la hoja sube y se ve la lista entera (0.102.1, #512)
 
 frontend-cerca, #511, unos 20 minutos desde la orden hasta el PR con la CI en verde.
