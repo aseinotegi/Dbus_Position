@@ -30,6 +30,7 @@ from pathlib import Path
 import os
 
 from ..comun.config import DATOS
+from ..red_de_transporte import vigencia as vigencia_mod
 from ..red_multimodal import callejero as callejero_mod, gtfs, paradas as paradas_mod, red as red_mod
 from ..tiempo_real import previsto
 from . import osm as osm_mod, pie as pie_mod
@@ -112,6 +113,7 @@ class Servicio:
         self.calles = pie_mod.Calles()         # red peatonal (#255); sin ella, los paseos van en línea recta
         self.parar = threading.Event()
         self.avisos = avisos_mod.Avisos(originales=self.carpeta_red.parent / 'avisos')   # obras, desvíos, ascensores
+        self.vigencias = vigencia_mod.Vigencias()   # hasta qué día ha publicado horarios cada GTFS (#520)
         self.carpeta_horarios = self.carpeta_red.parent / 'horarios'
         self._horarios = {}              # fecha -> (mtime, horario compacto): como mucho dos en memoria
         self._fichas = {}                # (operador, línea, día, mtime de la red) -> ficha de otro día
@@ -314,6 +316,18 @@ class Servicio:
             if not hoy <= dia < hoy + timedelta(days=horarios_mod.DIAS):
                 ruta.unlink(missing_ok=True)
 
+    def revisar_vigencia(self, hoy=None):
+        """Hasta qué día ha publicado horarios cada GTFS, para los avisos de horarios sin publicar (#520). Solo relee
+        los GTFS que han cambiado; deja en el registro una línea por cambio del último día de cada uno."""
+        hoy = hoy or date.today()
+        antes = {op: r['fin'] for op, r in self.avisos.vigencia.items()}
+        resumenes = self.vigencias.actualizar(self.gtfs_mas_reciente()[0], hoy)
+        self.avisos.poner_vigencia(resumenes)
+        for op, r in sorted(resumenes.items()):
+            if antes.get(op, 0) != r['fin']:
+                log(f"Vigencia {op}: último día con horario {r['fin'] or '—'}")
+        return resumenes
+
     def bucle_horarios(self):
         while not self.parar.is_set():
             try:
@@ -321,6 +335,11 @@ class Servicio:
             except Exception as exc:   # noqa: BLE001 - sin horarios de otro día, el resto sigue
                 self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} horarios: {type(exc).__name__}: {exc}'])[-10:]
                 log('Horarios: ' + traceback.format_exc(limit=3))
+            try:
+                self.revisar_vigencia()
+            except Exception as exc:   # noqa: BLE001 - sin avisos de vigencia, el resto sigue
+                self.errores = (self.errores + [f'{datetime.now():%H:%M:%S} vigencia: {type(exc).__name__}: {exc}'])[-10:]
+                log('Vigencia: ' + traceback.format_exc(limit=3))
             self.parar.wait(REVISAR_S)
 
     def _leer_cacheado(self, cache, ruta, maximo):
